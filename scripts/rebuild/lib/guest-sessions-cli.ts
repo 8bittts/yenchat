@@ -29,6 +29,7 @@ export const CLI_TEXT = {
 	noFile: "Config file does not exist. Using YEN defaults.",
 	notDirectory: "not a directory",
 	paneUsage: "Run 'yen pane --help' for usage.",
+	lazygitMissing: "lazygit is not available.",
 } as const;
 
 /** The pane the `yen pane` checks name; no app has it. */
@@ -78,7 +79,7 @@ const SETUP = `H="$W/home"; S="$W/stub"; F="$W/fake"; V="$W/floor"; O="$W/out"; 
 mkdir "$W"
 mkdir -p "$H" "$S" "$F" "$V" "$O" "$C/bin"
 P="$S:$F:/usr/bin:/bin:/usr/sbin:/sbin"
-PP=""; SID=""; CL=""
+PP=""; SID=""; CL=""; XT=""; FB=""; TD=""
 ${heredoc(
 	'"$S/yen"',
 	`#!/bin/sh
@@ -91,7 +92,7 @@ chmod 755 "$S/yen" "$F/browse" "$F/files" "$F/fm" "$F/fastfetch" "$F/btop"
 cli() {
   _n=$1; _i=$2; shift 2
   rc=0
-  env -i HOME="$H" PATH="\${PP:-$P}" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
+  env -i HOME="$H" PATH="\${PP:-$P}" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${CL:+YEN_LIB=$CL} \${XT:+SHELLOPTS=xtrace} \${FB:+YEN_ALLOW_SYSTEM_BIN_FALLBACK=$FB} \${TD:+TERM=dumb} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
   perl -pi -e 's/\\e\\[[0-9;]*m//g' "$O/$_n.out"
   echo "$rc" > "$O/$_n.rc"
 }
@@ -221,6 +222,131 @@ cli floor /dev/null version
 PP=""
 echo "c_floor.exit=$(rc floor)"
 ${heredoc('"$W/e-floor"', CLI_TEXT.floor.replace(/\n$/, ""), "YEN_CLI_FLOOR")}${ok("floor.text", `cmp -s "$W/e-floor" "$O/floor.out"`)}
+`;
+}
+
+/** The flags with which `yen bios` hands everything to plain fastfetch (tests/258). */
+const LOGO_FLAGS = [
+	"--logo",
+	"--logo-type",
+	"--file",
+	"--file-raw",
+	"--data",
+	"--data-raw",
+	"--raw",
+	"--sixel",
+	"--kitty",
+	"--kitty-direct",
+	"--kitty-icat",
+	"--iterm",
+	"--chafa",
+];
+/** The config and structure flags that keep the logo and drop the layout (tests/258). */
+const LAYOUT_FORMS = [
+	["-c", "mine.jsonc"],
+	["--config", "mine.jsonc"],
+	["--config=mine.jsonc"],
+	["-s", "os:cpu"],
+	["--structure", "os:cpu"],
+	["--structure=os:cpu"],
+];
+
+/** Reads the arguments and input the fastfetch stand-in recorded: `plain`, `tail <args>` or `exact <args>`. */
+const BIOS_PL = String.raw`use strict; use warnings; use JSON::PP;
+my ($mode, $args, $stdin, @want) = @ARGV;
+local $/;
+open(my $f, '<', $args) or exit 1; my $raw = <$f>; close $f;
+my @a = split /\0/, $raw, -1; pop @a if @a && $a[-1] eq '';
+open(my $s, '<', $stdin) or exit 1; my $in = <$s>; $in = '' unless defined $in; close $s;
+sub after { my ($k) = @_; for my $i (0 .. $#a - 1) { return $a[$i + 1] if $a[$i] eq $k } return '' }
+if ($mode eq 'plain') {
+  exit 1 unless after('--logo-type') eq 'data-raw' && after('--config') eq '-';
+  my @rows = split /\n/, after('--logo'), -1;
+  exit 1 unless @rows > 2 && $rows[0] eq '' && $rows[1] eq '';
+  my @drawn = grep { $_ ne '' } @rows[2 .. $#rows];
+  exit 1 unless @drawn == 7 && !grep { !/^\e\[38;2;\d+;\d+;\d+m.*\xE2\x96\x88/ } @drawn;
+  my $d = eval { decode_json($in) };
+  exit 1 unless ref $d eq 'HASH' && ref $d->{modules} eq 'ARRAY' && grep { !ref($_) && $_ eq 'title' } @{ $d->{modules} };
+  exit 0;
+}
+if ($mode eq 'tail') {
+  exit 1 unless @a >= @want && join("\0", @a[$#a - $#want .. $#a]) eq join("\0", @want);
+  exit 1 unless grep { $_ eq '--logo' } @a;
+  exit 1 if grep { $_ eq '-' } @a;
+  exit 1 if $in ne '';
+  exit 0;
+}
+exit(join("\0", @a) eq join("\0", @want) ? 0 : 1) if $mode eq 'exact';
+exit 1;`;
+
+/**
+ * The commands that start a bundled tool, run from a copy of the candidate's
+ * `lib` and `commands` (`YEN_LIB`) whose `bin` holds recording stand-ins, as
+ * tests/258 runs them; `browse` runs from the installed app, and bash traces
+ * which launcher it starts.
+ */
+function copyChecks(control: boolean): string {
+	const bios = (name: string, args: string[], check: string) =>
+		`/bin/rm -f "$K/bin/args" "$K/bin/stdin"
+cli ${name} /dev/null bios ${args.join(" ")}
+if [ "$(rc ${name})" = 0 ] && perl "$W/bios.pl" ${check} "$K/bin/args" "$K/bin/stdin"${check === "plain" ? "" : ` ${args.join(" ")}`}; then n_ok=$((n_ok+1)); fi`;
+	const layout = LAYOUT_FORMS.map((form, i) =>
+		bios(`bios-form-${i + 1}`, control ? ["--pipe"] : form, "tail"),
+	);
+	const pass = LOGO_FLAGS.flatMap((flag) =>
+		control ? [["--color", "x"], ["--color=x"]] : [[flag, "x"], [`${flag}=x`]],
+	).map((given, i) =>
+		bios(`bios-pass-${i + 1}`, ["--pipe", ...given], "exact"),
+	);
+	return `K="$W/kopy"
+mkdir -p "$K/bin"
+cp -R "$R/lib" "$R/commands" "$K/"
+${heredoc('"$W/bios.pl"', BIOS_PL, "YEN_CLI_BIOS")}${heredoc(
+	'"$K/bin/fastfetch"',
+	`#!/bin/sh
+d=$(dirname "$0")
+printf '%s\\0' "$@" > "$d/args"
+cat > "$d/stdin"`,
+	"YEN_CLI_FF",
+)}${heredoc(
+	'"$K/bin/lazygit"',
+	`#!/bin/sh
+l=""; for a in "$@"; do l="$l$a|"; done
+printf '%s\\n' "$l" >> "$(dirname "$0")/lazygit.log"`,
+	"YEN_CLI_LG",
+)}printf '#!/bin/sh\\nl=""; for a in "$@"; do l="$l$a|"; done\\nprintf "%%s\\\\n" "$l" >> "%s/path-lazygit.log"\\n' "$W" > "$F/lazygit"
+chmod 755 "$K/bin/fastfetch" "$K/bin/lazygit" "$F/lazygit"
+CL="$K/lib"
+n_ok=0
+${bios("bios-plain", control ? ["--logo", "x"] : [], "plain")}
+echo "c_bios-plain.exit=$(rc bios-plain)"
+if [ "$n_ok" = 1 ]; then echo "c_bios-plain.logo=yes"; else echo "c_bios-plain.logo=no"; fi
+n_ok=0
+${layout.join("\n")}
+echo "c_bios-layout.forms=$n_ok"
+n_ok=0
+${pass.join("\n")}
+echo "c_bios-pass.exact=$n_ok"
+cli yengit /dev/null yengit --version
+echo "c_yengit.exit=$(rc yengit)"
+${ok("yengit.bundled", `tail -1 "$K/bin/lazygit.log" 2> /dev/null | grep -q -- '--version|$'`)}
+${ok("yengit.path-unused", `[ ! -e "$W/path-lazygit.log" ]`)}
+${control ? "" : 'mv "$K/bin/lazygit" "$K/lazygit.off"\n'}cli yengit-refused /dev/null yengit --version
+echo "c_yengit-refused.exit=$(rc yengit-refused)"
+${ok("yengit-refused.text", `has yengit-refused '${CLI_TEXT.lazygitMissing}' && [ ! -e "$W/path-lazygit.log" ]`)}
+FB=1
+cli yengit-fallback /dev/null yengit --version
+FB=""
+echo "c_yengit-fallback.exit=$(rc yengit-fallback)"
+${ok("yengit-fallback.path", `tail -1 "$W/path-lazygit.log" 2> /dev/null | grep -q -- '--version|$'`)}
+CL=${control ? '"$C/lib"' : '""'}; XT=1; TD=1
+cli browse-1 /dev/null browse a 'b c'
+cli browse-2 /dev/null files a 'b c'
+cli browse-3 /dev/null fm a 'b c'
+CL=""; XT=""; TD=""
+routes=0
+for k in 1 2 3; do if awk '/^[+]+ exec / { sub(/^[+]+ exec /, ""); print }' "$O/browse-$k.out" | grep -qxF "$B/browse a 'b c'"; then routes=$((routes+1)); fi; done
+echo "c_browse.routes=$routes"
 `;
 }
 
@@ -355,7 +481,7 @@ Y="${at.app}/Contents/Resources/bin/yen"
 W="${at.dir}"
 DEFAULTS="${at.defaults}"
 test -x "$Y"
-${SETUP}${initChecks(control)}${wrapperChecks(control)}${toolChecks(control)}${helpChecks(control)}${configChecks(control)}${suggestChecks(control, builtins)}${paneChecks(control)}`;
+${SETUP}${initChecks(control)}${wrapperChecks(control)}${toolChecks(control)}${copyChecks(control)}${helpChecks(control)}${configChecks(control)}${suggestChecks(control, builtins)}${paneChecks(control)}`;
 }
 
 /** The guest step: the bundle in place, the checks against the installed app, and the marker. */

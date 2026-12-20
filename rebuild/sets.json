@@ -1938,6 +1938,9 @@
 					"adopted",
 					"attach-never-creates",
 					"attached",
+					"bios-logo",
+					"bios-logo-passthrough",
+					"browse-without-integration",
 					"btop-fastfetch-run",
 					"client",
 					"close-ends",
@@ -1997,7 +2000,8 @@
 					"working-directory",
 					"wrapped-rows",
 					"wrapper-browse",
-					"xtversion"
+					"xtversion",
+					"yengit-launch"
 				],
 				"result": [
 					"fails",

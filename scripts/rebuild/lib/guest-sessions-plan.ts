@@ -455,6 +455,22 @@ export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
 		yes("btop.bundled"),
 		yes("path-copy.never"),
 	],
+	"bios-logo": [
+		exit("bios-plain", 0),
+		yes("bios-plain.logo"),
+		{ label: "bios-layout.forms", expect: "6" },
+	],
+	"bios-logo-passthrough": [{ label: "bios-pass.exact", expect: "26" }],
+	"yengit-launch": [
+		exit("yengit", 0),
+		yes("yengit.bundled"),
+		yes("yengit.path-unused"),
+		exit("yengit-refused", 1),
+		yes("yengit-refused.text"),
+		exit("yengit-fallback", 0),
+		yes("yengit-fallback.path"),
+	],
+	"browse-without-integration": [{ label: "browse.routes", expect: "3" }],
 	"macos-floor": [exit("floor", 1), yes("floor.text")],
 	"unknown-command": [exit("unknown", 1), yes("unknown.text")],
 	"help-per-command": [
@@ -853,10 +869,13 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	// and the other way round, `init zsh` for fish and `init bash` for tcsh;
 	// the shells source neither the integration nor the `yen init` output, so
 	// the fake on PATH answers; `YEN_LIB` names a copy of the CLI whose `bin`
-	// holds stand-ins; the macOS stand-in prints 27.0; `yen help` is asked for
-	// the unknown command and `yen help nope` for each command's help; each
-	// config form gets an unknown word and the unknown word none; the reset
-	// answers `y` before `n`; `frobnicate` is suggested for `sess`; the
+	// holds stand-ins; the macOS stand-in prints 27.0; `yen bios` gets a logo
+	// source of the user's, then `--pipe` alone, and the passthrough cases a
+	// flag that is not a logo source; the bundled lazygit stays for the refused
+	// and fallback cases; `browse` runs from that copy, which has no launcher;
+	// `yen help` is asked for the unknown command and `yen help nope` for each
+	// command's help; each config form gets an unknown word and the unknown
+	// word none; the reset answers `y` before `n`; `frobnicate` is suggested for `sess`; the
 	// baseline loses its last builtin; the report and the missing-directory
 	// check swap their directories; and `yen pane --help` replaces both usage
 	// errors.

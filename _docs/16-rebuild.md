@@ -2054,7 +2054,8 @@ The control removes that copy (`missing-copy`), so the listing cannot reach `a` 
 
 `se-cli-contracts` and its control are the `cli` family: no pane and no launch, the installed candidate's `bin/yen` and shell integration run from a synthetic home with `NODE_ENV=test`, stand-ins on PATH, and `/usr/bin/defaults` for the reset check (`lib/guest-sessions-cli.ts`).
 Each fact is one pending ECA row of `rebuild/rows/entry-shell-cli.jsonl`, and `CLI_FACTS` lists the checks it reads and the value each must give, quoted from the row or the reference test it cites (tests/258, 51 and 150).
-The facts are `init-zsh`, `init-bash`, `init-fish`, `wrapper-browse`, `btop-fastfetch-run`, `macos-floor`, `unknown-command`, `help-per-command`, `config-guidance`, `config-reset`, `suggest-hidden-builtin`, `suggest-list-baseline`, `pane-cwd` and `pane-clear-and-usage`.
+The facts are `init-zsh`, `init-bash`, `init-fish`, `wrapper-browse`, `btop-fastfetch-run`, `macos-floor`, `bios-logo`, `bios-logo-passthrough`, `yengit-launch`, `browse-without-integration`, `unknown-command`, `help-per-command`, `config-guidance`, `config-reset`, `suggest-hidden-builtin`, `suggest-list-baseline`, `pane-cwd` and `pane-clear-and-usage`.
+The bios and lazygit checks run the candidate's `lib` and `commands` from a copy (`YEN_LIB`) whose `bin` holds recording stand-ins, as tests/258 does; `browse` runs from the installed app.
 A stand-in `yen` records each call in one write, because the bash integration starts its own `yen ide detect` beside a wrapper's call; bash traces the system tools, so the trace names the binary `exec` ran.
 The control changes one input of each check (`CONTROL_FAILS.cli`), so every fact must fail.
 The facts reach the SCF rows only; no generator writes these ECA rows yet.
