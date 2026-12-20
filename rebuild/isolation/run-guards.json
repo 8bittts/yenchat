@@ -15,6 +15,7 @@
 		"83-budget-runtime.ts cannot launch, key, quit or record without the guards": "passed",
 		"a change during the quiet window refuses the run": "passed",
 		"a clean run leaves nothing and counts the processes it checked": "passed",
+		"a config line without an equals sign is not read as a config-file": "passed",
 		"a file added under a hashed operator root fails and names the file": "passed",
 		"a fixture config that does not turn the update feed off is refused": "passed",
 		"a fixture config that includes a file outside the fixture home is refused": "passed",
@@ -76,6 +77,6 @@
 		"two backends writing one session socket are refused": "passed",
 		"writes inside the run's own fixture pass, with every snapshot counted": "passed"
 	},
-	"tests_passed": 63,
-	"tests_total": 64
+	"tests_passed": 64,
+	"tests_total": 65
 }
