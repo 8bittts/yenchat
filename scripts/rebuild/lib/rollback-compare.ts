@@ -113,6 +113,34 @@ export function compareWith(
 	return out;
 }
 
+/**
+ * The checkout side of the comparison, as `compareWith` takes it. A catalog
+ * digest depends on the reader that made the dump, and the snapshot records
+ * its reader while `bundles.json` records none. A reference catalog whose
+ * bytes are the release file's is the release file, so the release entry of
+ * the same record stands for it and the offline-versus-release result holds.
+ * Any other reference catalog keeps its own entry, and when its reader is not
+ * the offline entry's its digest is not compared: the bytes differ, so the
+ * path is a difference.
+ */
+export function checkoutSide(
+	reference: SnapEntry[],
+	offline: SnapEntry[],
+	release: SnapEntry[],
+): SnapEntry[] {
+	const at = (list: SnapEntry[], path: string) =>
+		list.find((e) => e.path === path);
+	return reference.map((e) => {
+		if (e.catalog_sha256 === undefined) return e;
+		const shipped = at(release, e.path);
+		if (shipped?.sha256 !== undefined && shipped.sha256 === e.sha256)
+			return shipped;
+		if (e.catalog_reader === at(offline, e.path)?.catalog_reader) return e;
+		const { catalog_sha256: _digest, ...rest } = e;
+		return rest;
+	});
+}
+
 /** The name of zmx in the list of compared links. */
 export const ZMX_LINK = "zmx";
 

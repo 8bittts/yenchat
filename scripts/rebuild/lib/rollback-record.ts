@@ -28,6 +28,7 @@ import {
 	BUNDLE_RECORD,
 	type BundleRecord,
 	type Comparison,
+	checkoutSide,
 	compareWith,
 	compareWithRoot,
 	linkFindings,
@@ -322,7 +323,13 @@ export function judge(root: string = REPO_ROOT): Judged {
 	const against = (other: BundleRecord["offline"]) =>
 		compareWith(bundles.offline, other, known, bundles.release_record);
 	const comparisons = {
-		checkout: against(read<Snapshot>(SNAPSHOT_FILE).reference),
+		checkout: against(
+			checkoutSide(
+				read<Snapshot>(SNAPSHOT_FILE).reference,
+				bundles.offline,
+				bundles.release,
+			),
+		),
 		release: against(bundles.release),
 	};
 	return {

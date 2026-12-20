@@ -2493,6 +2493,12 @@ The other 27 each have a proven cause, and the same 27 differ from the checkout-
 | `Metadata.appintents/extract.actionsdata` | List order | The digests with keys and lists sorted are equal |
 | `yen/version.json` | The release is built before its DMG exists, so its record has an empty `sha256` | The rebuilt file with that value emptied has the released digest |
 
+A catalog digest depends on the reader that made the dump, so two digests made by different readers do not compare.
+The snapshot records its reader beside each catalog digest (`catalog_reader`, the dump's `DumpToolVersion`); `bundles.json` records none, and all its digests come from one `--compare` run.
+Read on macOS 27.3, the reference `Assets.car`, which has the release file's bytes, gave another digest than `bundles.json`'s; with only `DumpToolVersion` set back from 1011.5 to 1011.4, today's dump of that file gives the old digest `3895ef8c`, and no stored 27.2 dump exists.
+So in the checkout comparison a reference catalog whose bytes are the release file's is the release file, and the offline-versus-release result of `bundles.json` stands for it (`checkoutSide` in `scripts/rebuild/lib/rollback-compare.ts`, `tests/301-rollback-catalog-reader.test.ts`).
+Nothing else substitutes: a reference catalog with other bytes keeps the old comparison, and a reader that is not the offline entry's is then a finding.
+
 Each of the two executables and zmx is also compared as a copy without signature and debug map, and each differing byte must fit one decoded cause; a byte that fits none fails `--check`.
 - The app differs in 1,081 of 30,227,240 bytes: its UUID, seven constants that are each 39 larger, as the root's folder path is 39 characters longer, and 1,052 stubs that load the other of two import slots, which both bind `_objc_msgSend`.
 - The Dock tile plug-in differs in its UUID alone.
