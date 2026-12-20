@@ -24,7 +24,11 @@ import {
 	HOST_BUILD_FILE,
 	scratchOf,
 } from "../scripts/rebuild/54-tracked-build";
-import type { Recorded, Snapshot } from "../scripts/rebuild/57-host-bundle";
+import {
+	type Recorded,
+	type Snapshot,
+	toolchainWrittenOut,
+} from "../scripts/rebuild/57-host-bundle";
 import {
 	bundlePart,
 	dropFindings,
@@ -199,9 +203,11 @@ describe("removing one Info.plist key fails the exit", () => {
 		l.find((e) => e.path === "Contents/Info.plist")?.plist_keys ?? {};
 	const host = keys(snap.host);
 	const reference = keys(snap.reference);
-	const recorded = json<{ differences: Recorded[] }>(
-		"rebuild/tracked/bundle-differences.json",
-	).differences;
+	// The toolchain cause stands for each key it lists, as 58 reads it.
+	const recorded = toolchainWrittenOut(
+		json<{ differences: Recorded[] }>("rebuild/tracked/bundle-differences.json")
+			.differences,
+	);
 	const key = runs.plist_key?.key as string;
 
 	test("the committed snapshot passes", () => {
@@ -911,9 +917,11 @@ describe("each row rule fails on the record it exists to refuse", () => {
 		const of = (l: Snapshot["host"]) =>
 			l.find((e) => e.path === "Contents/Info.plist")?.plist_keys ?? {};
 		const keys = { host: of(snap.host), reference: of(snap.reference) };
-		const recorded = json<{ differences: Recorded[] }>(
-			"rebuild/tracked/bundle-differences.json",
-		).differences;
+		const recorded = toolchainWrittenOut(
+			json<{ differences: Recorded[] }>(
+				"rebuild/tracked/bundle-differences.json",
+			).differences,
+		);
 		const c = runs.plist_key as NonNullable<Runs["plist_key"]>;
 		expect(plistControlFindings(c, keys, recorded)).toEqual([]);
 		expect(plistControlFindings(undefined, keys, recorded)).toEqual([
