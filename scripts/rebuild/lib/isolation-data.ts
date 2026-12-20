@@ -125,6 +125,16 @@ function capture(keys: (string | number)[], equals: unknown): Proof {
 	return { kind: "field", path: CAPTURE, keys, equals };
 }
 
+/** The same field in both guest isolation records, reference and candidate (101-guest-isolation.ts). */
+function guestRuns(keys: (string | number)[], equals: unknown): Proof[] {
+	return ["reference", "candidate"].map((app) => ({
+		kind: "field",
+		path: `rebuild/guest/isolation/${app}.json`,
+		keys,
+		equals,
+	}));
+}
+
 const FOUNDATION_PROBE: Proof = {
 	kind: "command",
 	command:
@@ -513,6 +523,26 @@ const C = {
 		11,
 		"removeObject(forKey: Self.customIconKeyOld)",
 	),
+	iconReadsNewKey: mirror(
+		"macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
+		15,
+		"guard let data = data(forKey: Self.customIconKeyNew) else {",
+	),
+	iconWritesNewKey: mirror(
+		"macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
+		26,
+		"set(newData, forKey: Self.customIconKeyNew)",
+	),
+	appIconUpdaterWrites: mirror(
+		"macos/Sources/Features/Custom App Icon/AppIcon.swift",
+		92,
+		"UserDefaults.yen.appIcon = icon",
+	),
+	yenDefaultsStandard: mirror(
+		"macos/Sources/Helpers/Extensions/UserDefaults+Extension.swift",
+		13,
+		"yenSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard",
+	),
 	bashHistfileHome: mirror(
 		"src/termio/shell_integration.zig",
 		397,
@@ -588,6 +618,8 @@ const C = {
 // ---- Overrides -----------------------------------------------------------
 
 const FIXTURE = "<fixture-home>";
+const RELEASE_PLIST_CHANGED =
+	"FAIL|run-guard|after|operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist";
 const SUPPORT = `${FIXTURE}/Library/Application Support/com.yenchat.yen`;
 
 const V = {
@@ -747,19 +779,61 @@ export const PROFILES: Profile[] = [
 	{
 		key: "prefs-release-domain",
 		class: "preferences",
-		ups: [
-			"UPS-prefs.domain",
-			"UPS-pref.CustomYENIcon",
-			"UPS-pref.CustomYENIcon2",
-		],
+		ups: ["UPS-prefs.domain", "UPS-pref.CustomYENIcon"],
 		owner: "_docs/16-rebuild.md",
 		cells: {
 			vm: GUEST,
 			second_user: OWN_HOME,
-			shared_mac: unverified(
-				"The app's own reads and writes follow the verify copy's identifier, but the Dock tile plug-in opens the release domain com.yenchat.yen by name and deletes CustomYENIcon from it on every read.",
-				"Whether the Dock loads the verify copy's plug-in, and so writes the operator's release domain, is not observed; the before-and-after hash of that domain would detect it.",
-				[C.dockTileReleaseDomain, C.dockTileRemovesKey, C.verifySetId],
+			shared_mac: notIsolated(
+				"The app's own reads and writes follow the verify copy's identifier, because UserDefaults.yen is the standard domain in a release build, but the Dock tile plug-in opens the release domain com.yenchat.yen by name.",
+				"In a guest with each app's verify copy running, and again kept in the Dock, the Dock's tile extension loaded the copy's plug-in, CustomYENIcon went from present to absent, and the write guard failed on the release plist; the only observed write is the removal of the legacy key CustomYENIcon, which the release app's own plug-in removes at every read.",
+				[
+					C.dockTileReleaseDomain,
+					C.dockTileRemovesKey,
+					C.yenDefaultsStandard,
+					C.verifySetId,
+					...guestRuns(
+						["facts", "phases", "running", "after", 0],
+						RELEASE_PLIST_CHANGED,
+					),
+					...guestRuns(
+						["facts", "phases", "docked", "after", 0],
+						RELEASE_PLIST_CHANGED,
+					),
+					...guestRuns(
+						["facts", "phases", "running", "keys", "CustomYENIcon"],
+						["present", "absent"],
+					),
+					...guestRuns(
+						["facts", "phases", "docked", "keys", "CustomYENIcon"],
+						["present", "absent"],
+					),
+				],
+			),
+		},
+		hash: hashRoots("Library/Preferences/com.yenchat.yen.plist"),
+		vm_requirement: null,
+	},
+	{
+		key: "prefs-release-icon2",
+		class: "preferences",
+		ups: ["UPS-pref.CustomYENIcon2"],
+		owner: "_docs/16-rebuild.md",
+		cells: {
+			vm: GUEST,
+			second_user: OWN_HOME,
+			shared_mac: override(
+				"Isolation here is of writes. The app writes CustomYENIcon2 only through UserDefaults.yen (AppIconUpdater.update), which is the verify copy's own domain; the Dock tile plug-in reads the release domain's CustomYENIcon2 and never writes it, so the verify copy's Dock tile follows the operator's release icon. Its value was unchanged across both verify phases in both guest runs.",
+				[V.bundleId],
+				[
+					C.appIconUpdaterWrites,
+					C.iconWritesNewKey,
+					C.yenDefaultsStandard,
+					C.dockTileReleaseDomain,
+					C.iconReadsNewKey,
+					C.verifySetId,
+					...guestRuns(["judgment", "icon2"], "isolated"),
+				],
 			),
 		},
 		hash: hashRoots("Library/Preferences/com.yenchat.yen.plist"),
@@ -966,10 +1040,10 @@ export const PROFILES: Profile[] = [
 		owner: "_docs/16-rebuild.md",
 		cells: {
 			vm: GUEST,
-			second_user: unverified(
-				"An include resolves relative to the including file, or as written when absolute.",
-				"An absolute include can name a file outside the account, such as /Users/Shared; whether the fixture needs one is not decided.",
-				[C.configRecursive],
+			second_user: override(
+				"The plan guard refuses a fixture config whose config-file line resolves outside the fixture home (rule plan.config-include); the guest runs saw it refuse /Users/Shared/yen-iso-include, which the engine would have read.",
+				[V.noIncludes],
+				[C.configRecursive, ...guestRuns(["judgment", "includes"], "refused")],
 			),
 			shared_mac: override(
 				"The engine loads the files a config-file line names after the main file; the fixture config names only files inside the fixture home.",
@@ -1434,9 +1508,12 @@ export const PROFILES: Profile[] = [
 		ups: [],
 		owner: "_docs/16-rebuild.md",
 		cells: {
-			vm: host(
-				"The guest's pasteboard is its own while clipboard sharing with the host is off.",
-			),
+			vm: {
+				...host(
+					"The guest's pasteboard is its own while clipboard sharing with the host is off.",
+				),
+				cites: guestRuns(["judgment", "clipboard"], "own"),
+			},
 			second_user: unverified(
 				"The general pasteboard belongs to a login session.",
 				"Whether two accounts' sessions share it was not observed.",
