@@ -48,7 +48,8 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
-- [ ] Pass the full declared gates on the rebuild after guest renewal.
+- [ ] Give the four waived budgets a passing measurement or a recorded decision.
+  The full declared gates pass on the rebuild after the guest renewal; keep them passing.
   Keep the source reconciliation at zero uncovered rows and review changes against the defect and prerequisite lists.
   The budget record has 47 measured rows and four waivers.
   Idle CPU, key latency, scroll throughput and the zmx upstream commit count have no passing measurement under those waivers.
@@ -79,8 +80,12 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 - [ ] Prove `main-thread-calls` and `userdata-outlives-surface` under multi-pane resize, focus, cancellation and teardown.
   Verify callback order, thread ownership and lifetime against the linked arm64 engine.
   Include the bundle path patch alongside cursor modifiers and background images when comparing the engine with 1.313.
-- [ ] Account for 106 distinct native tests outside the executed reference set.
-  Map the 75 without a selected lane, 22 UI cases and nine microphone cases to executions or explicit prerequisites.
+- [ ] Run the 74 native tests routed to a lane and settle the 32 that need a prerequisite.
+  Each of the 106 tests outside the executed reference set has one disposition (`52-compare-native-lane.ts --dispositions`).
+  Add the 68 upstream unit tests to the `native-fast` allowlist and capture the lane and the 6 isolated browser cases; this needs the Mac's screen.
+  Stub the docs URL load in `coordinatorReplaysCurrentRequestAfterWebViewReplacement`, which sends a request when the host is online.
+  Run the 22 UI cases by hand in a disposable guest user, because two suites change the system appearance and clear the pasteboard.
+  Run the 9 microphone cases as a hardware check, and keep `BenchmarkTests` as upstream's disabled profile case.
   Require every reference identifier and newly added invocation, including the isolated browser suite.
   Allow a reference skip only for its documented reason.
 - [ ] Close `HEX-matrix-non-vt-rows`, the remaining host exit row out of 15.
@@ -102,15 +107,7 @@ The operator decided that this version ships on the extracted host with the pinn
 
 ##### Guest sequence
 
-- [ ] Renew the 23 stale guest records on the same candidate and regenerate dependent evidence.
-  Run seven parity probes, two privacy records, three survival cases, two CLI records and nine session cases.
-  Regenerate reconciliation after the probes and require checks `12`, `29`, `39`, `49`, `98` and `99` to pass.
-  Preserve the 8 valid automation records unless their inputs change.
-  Rerun the full suite, including the 12 failed guest tests.
-  Resolve the skipped generated inventory comparison against the restored vendor inputs.
-- [ ] Explain the late first pane, the different terminal retention intervals and the extra crash reporter session file in a command home.
-  The renewed CLI records move the session file from 1.313 in `cli-reverse` to the candidate in `cli-parity`, so `98 --check` reports two findings.
-  Show what keeps the file with a run of each app's last command, then state the cause from that run and bring `98 --check` back to no finding.
+- [ ] Explain the late first pane and the different terminal retention intervals.
   Retire a recorded cause only when a fresh run resolves it or shows it no longer occurs.
 
 ##### Product acceptance
