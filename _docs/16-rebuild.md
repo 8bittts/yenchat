@@ -2167,6 +2167,16 @@ What the restart runs show:
   With the signal-safe harness and a control pane, 24 restarts of each app kept every session, 12 of them after a `SIGKILL` end: the same shell and daemon in the control pane and in the four instrumented panes, with rising counters.
   A new loss fails the check.
 - In two earlier 1.313 runs the control pane's `open -a` did not return within 300 s; in four later 1.313 runs it returned within 22.8 s, so the reason is not known.
+- The first pane's wait and the time a closed pane's terminal stays were read again from 67 kept runs and seven diagnostic guest runs, and no judged record changed.
+  A closed pane's terminal goes 4.5 to 6.8 s after the close in both apps: the undo expiry is 5 s in both, and it held for 50 of 50 lone closes in five diagnostic runs and for every cycle pane.
+  A hold through all 13 looks of a count occurred in 12 of 22 runs of 1.313 and in 13 of 32 runs of candidates without the bounded zmx queue; the signed candidate of `b195df3a` had none in 13 kept runs and none in four diagnostic runs.
+  Later panes ended such a hold in 23 of 25 runs, so time alone does not.
+  A first cycle pane opened more than 10 s after its request in 15 of 25 runs with such a hold and in none of the other 42; the candidate of `b195df3a` had none in 15 runs.
+  In the one sampled case, 1.313 opened the pane 208 s after the request while its main thread ran at priority 4 with about 0.3% of a processor, zmx held 1.8 GB and the compressor ran about 500,000 compressions in 5 s; no diagnostic run reached that state, so the starved main thread is an account that fits one run and is not shown.
+  With App Nap off and window restoration on, the candidate released 7 of 10 lone closes after 27.4 to 29.6 s; 1.313 with App Nap off released all 10 within 13.1 s, and the candidate with `window-save-state = never` released all 10 within 5.7 s.
+  Memory graphs of the candidate name the holders of the closed view in that interval: a block registered with the notification center in 3 of 3 closes and the restoration archiver's visited set in 2 of 3, and the view count returns from 6 to 5 each time, so nothing leaks.
+  The restoration code is the same in both apps, each of these three conditions is one run, and what makes the candidate's restoration save keep the view longer is not found.
+  Releases after 9 to 16 s occur in both apps and have no named owner.
 
 Each restart run opens one control pane in `work/control` after the cycles.
 Its `open -a` runs under a 120 s alarm on the guest, and the step records the call's time and exit status (`control_open_s`, `control_open_rc`), with `control_open_limit=reached` when the alarm ends the call.

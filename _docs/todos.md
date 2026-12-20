@@ -31,8 +31,8 @@ A public release uses the existing release process and its own acceptance decisi
 
 #### Batch order
 
-1. Restore the build inputs, then complete the [guest sequence](#resume-guest-acceptance) in order.
-   These results unblock the earlier phase checks.
+1. Restore the build inputs.
+   The clean roots unblock the earlier phase checks.
 2. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 3. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
 4. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
@@ -59,6 +59,8 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 #### Phase 2 — Isolate the build, dependencies and user state
 
 - [ ] Restore separate clean roots, caches and homes for 1.313 and the candidate before resuming.
+  The installed Xcode is 27.3 (27C47) and the declared inputs pin 27B52, so no root builds until Xcode 27.2 is installed beside it and the root environment passes `DEVELOPER_DIR`.
+  The official artifact check (`10`) and the offline rebuild (`27`) pass with the installed tools.
   Check engine, zmx, dependency and link maps against each revision, including the signed offline inputs.
   Compare the resulting artifact with the signed candidate record before reusing any result.
   Reject foreign paths, stale frameworks, wrong headers, undeclared files and incremental builds that retain removed sources.
@@ -103,13 +105,6 @@ The operator decided that this version ships on the extracted host with the pinn
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
 
-<a id="resume-guest-acceptance"></a>
-
-##### Guest sequence
-
-- [ ] Explain the late first pane and the different terminal retention intervals.
-  Retire a recorded cause only when a fresh run resolves it or shows it no longer occurs.
-
 ##### Product acceptance
 
 - [ ] **Sessions and remote attach.** Exercise login shells, explicit ephemeral commands, inherited environment, cwd, pane UUIDs, undo-close, quit, crash, restart, orphan recovery and intentional end.
@@ -128,6 +123,7 @@ The operator decided that this version ships on the extracted host with the pinn
   Verify password detection, mixed tabs, host discovery and the actual peer executable with a person.
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
   Exercise keyboard and accessibility navigation, reduced motion, notifications, screenshots, browser isolation and file previews.
+  Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return, because the restoration save holds a closed pane's view that long in the candidate.
   Run dictation through permission grant, denial, Secure Input and fallback in the documented live matrix. [Desktop features](13-desktop-features.md) · [File browser](14-file-browser.md) · [Design system](02-design-system.md)
 - [ ] **Shell, CLI and automation.** Test installed bundle paths, bash and zsh integration, external shell initialization, prompts, PATH, terminfo, clipboard, CLI exit codes and output, IDE commands, helper launches, AppleScript event codes and Shortcuts grants.
   Verify allowed, denied and disabled actions.
