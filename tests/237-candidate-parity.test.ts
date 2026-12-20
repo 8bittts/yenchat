@@ -822,6 +822,95 @@ function entryOf(list: SnapEntry[], path: string): SnapEntry {
 	return entry;
 }
 
+// On Xcode 27B52 two builds of one commit list the App Intents action data in
+// different orders (the pair in `tests/fixtures/candidate-pair`); on 27C47
+// five builds give one order. The cause holds only for a build whose receipt
+// records 27B52, so on 27C47 an order difference is a finding.
+describe("intents-order holds only for a build on Xcode 27B52", () => {
+	const INTENTS = "Contents/Resources/Metadata.appintents/extract.actionsdata";
+	type Recorded = { toolchain?: { xcode_build: string } };
+	const onXcode = (build: string) => (i: BundleInput) => {
+		const r = i.receipt as unknown as Recorded;
+		if (!r.toolchain) throw new Error("the receipt records no toolchain");
+		r.toolchain.xcode_build = build;
+	};
+	/** The host's action data in another order: other raw bytes, the same sorted digest. */
+	const reordered = (i: BundleInput) => {
+		entryOf(i.snapshot.host, INTENTS).sha256 = ZERO;
+	};
+	const both =
+		(...edits: ((i: BundleInput) => void)[]) =>
+		(i: BundleInput) => {
+			for (const edit of edits) edit(i);
+		};
+	const NO_CAUSE = `rule:app-intents-order ${INTENTS}: a difference with no cause`;
+
+	test("the committed candidate's receipt records 27C47 and its action data has one order", () => {
+		const input = bundleInput();
+		expect((input.receipt as unknown as Recorded).toolchain?.xcode_build).toBe(
+			"27C47",
+		);
+		expect(entryOf(input.snapshot.host, INTENTS).sha256).toBe(
+			entryOf(input.bundle.entries, INTENTS).sha256,
+		);
+	});
+
+	test("on 27B52 an order difference has the cause", () => {
+		const j = bundleJudgment(bundleInput(both(onXcode("27B52"), reordered)));
+		expect(j.findings).toEqual([]);
+		expect(
+			j.assigned.filter((d) => d.path === INTENTS).map((d) => d.cause),
+		).toEqual(["intents-order"]);
+	});
+
+	test("on 27C47 an order difference is a finding", () => {
+		expect(bundleJudgment(bundleInput(reordered)).findings).toEqual([NO_CAUSE]);
+	});
+
+	test("a receipt that records no toolchain gives the cause no scope", () => {
+		const j = bundleJudgment(
+			bundleInput(
+				both(reordered, (i) => {
+					Reflect.deleteProperty(i.receipt, "toolchain");
+				}),
+			),
+		);
+		expect(j.findings).toEqual([NO_CAUSE]);
+	});
+
+	test("on 27B52 a cause that explains no difference still fails", () => {
+		expect(bundleJudgment(bundleInput(onXcode("27B52"))).findings).toEqual([
+			"intents-order: explains no difference",
+		]);
+	});
+
+	test("on 27B52, action data that differs once sorted, or equal raw bytes, refute intents-order", () => {
+		const cause = PARITY_CAUSES.find((c) => c.id === "intents-order");
+		if (!cause) throw new Error("no cause intents-order");
+		const d = {
+			path: INTENTS,
+			kind: "file" as const,
+			key: "rule:app-intents-order",
+		};
+		const verdict = (edit: (i: BundleInput) => void) =>
+			cause.refuted(d, bundleInput(both(onXcode("27B52"), reordered, edit)));
+		expect(verdict(() => undefined)).toBeNull();
+		expect(
+			verdict((i) => {
+				entryOf(i.bundle.entries, INTENTS).order_free_sha256 = ZERO;
+			}),
+		).toBe("the files differ once keys and lists are sorted");
+		expect(
+			verdict((i) => {
+				entryOf(i.snapshot.host, INTENTS).sha256 = entryOf(
+					i.bundle.entries,
+					INTENTS,
+				).sha256;
+			}),
+		).toBe("the raw bytes are equal");
+	});
+});
+
 describe("each bundle cause holds only by its own fact", () => {
 	const DIFFERENCES = parityDifferences(
 		readJson<ParityBundle>(PARITY_BUNDLE).entries,
