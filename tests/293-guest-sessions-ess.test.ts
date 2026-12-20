@@ -301,3 +301,26 @@ describe("the ESS rows file", () => {
 		expect(essFindings(ROOT)).toEqual([]);
 	});
 });
+
+describe("ruling (a): zmx protocol versions", () => {
+	const doc = readFileSync(join(ROOT, "_docs/16-rebuild.md"), "utf8");
+	const security = readFileSync(join(ROOT, "_docs/04-security.md"), "utf8");
+
+	test("are closed by a recorded delegated decision that cites the upgrade floor", () => {
+		const start = doc.indexOf("Old and new zmx protocol versions are closed");
+		expect(start).toBeGreaterThan(-1);
+		const decision = doc.slice(start, doc.indexOf("\n\n", start));
+		expect(decision).toContain("under the operator's delegation");
+		expect(decision).toContain("[Upgrade from 1.313](#upgrade-from-1313)");
+		expect(decision).toContain("v1.0.2");
+		expect(decision).toContain("no older DMG is pinned");
+	});
+
+	test("cite a floor the doc defines and a zmx pin the security doc holds", () => {
+		expect(doc).toContain("\n## Upgrade from 1.313\n");
+		expect(doc).toContain(
+			"The floor: an upgrade accepts the state, config and live sessions of 1.313 and every later release, and nothing older.",
+		);
+		expect(security).toContain("zmx_version=v1.0.2");
+	});
+});
