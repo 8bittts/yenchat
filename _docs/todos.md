@@ -148,6 +148,10 @@ The operator decided that this version ships on the extracted host with the pinn
   Retain the undo-timeout patch retirement, the bounded zmx queue and the CLI targeting fixes.
   Recheck every new shipping decision and renew records invalidated by integration.
   Require clean gates and review the full merge before moving product changes onto the shipping line.
+- [ ] Land the kept `yen web` fixes with the next candidate build.
+  The local branch `rebuild-webcli` holds them: the CLI reads the app's answer with `plutil`, because `python3` is a developer-tools stub on a Mac without the Command Line Tools and every `yen web` command opened the install window there, and a rejected answer no longer leaves a file in `/tmp`.
+  Merging them makes the candidate records stale, so merge only when a candidate can be built.
+  Then prove in a guest without the Command Line Tools that `yen web status` and `yen web open` answer and no install window opens.
 - [ ] Produce a clean arm64 release candidate through the real build entry point.
   Its version is `2.000`, build number 2000; `is_valid_release_version` refuses a form such as `2.0`.
   Verify macOS floor, bundle identifiers, entitlements, nested signatures, hardened runtime, notices, fingerprints, helper inventory and the bundled shell CLI.
