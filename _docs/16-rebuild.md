@@ -1669,6 +1669,10 @@ Xcode writes a root under `/private/tmp` into its file lists as `/tmp/...`, so 5
 - Every source the Swift compiler read must be one the admission plan admits to the YEN or Dock tile target, or a file Xcode derives inside the root; a source from outside the root is a finding.
 - The app executable's debug map is recorded: its object-file entries and how many name the root.
 The tracked host's Swift driver names `-clang-scanner-module-cache-path` and `-sdk-module-cache-path`, which the reference build does not; both are outputs and must be in the root.
+The link map compares install names without their versions, a weak link with its `, weak` marker, so a weak link that changes to strong, or the reverse, is a finding (`installName`).
+The release link map was captured from a 27B52 build and the candidate builds with 27C47 and SDK 26C57, so the three thumbnail tools under `Contents/Resources/bin/` take new UUIDs.
+One cause covers exactly those paths (`rebuild/build/candidate/toolchain-uuids.json`, `lib/toolchain-uuids.ts`): it names both toolchains, the release's UUIDs and the UUIDs the candidate root and the tracked host build gave, and it holds only for that toolchain pair while the two builds agree.
+`87 --toolchain-uuids --host-app <tracked host YEN.app>` writes it and refuses when the two builds, made in different folders, give other UUIDs; any other path whose UUID must match and does not stays a finding (`tests/297-candidate-toolchain-links.test.ts`).
 A build log is read without the disk watchdog's `BUDGET_OTHER` lines, which list busy programs outside the build and can name one in the home folder; a line of any other form counts.
 The candidate root has no finding over 4,585 path arguments, 52,892 Zig inputs, 18 Mach-O files, 1,710 bundle paths and 403 compiled sources (`rebuild/build/candidate/audit.json`).
 The app executable has 533 debug map entries, all in the candidate root, and names the root 1,067 times, as each reference root's executable names its own; the audit allows a root's own path, and whether a signed release keeps these entries is not checked.
@@ -1694,6 +1698,7 @@ The admission and the section rule compare names, kinds and sizes, so they do no
 bun scripts/rebuild/86-candidate-root.ts --engine-structure --check
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha> --trace-tools
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha>
+bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root> --toolchain-uuids --host-app <tracked host YEN.app>
 bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root>
 bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root> --controls --vt-header <vt.h>
 bun scripts/rebuild/88-candidate-maps.ts --check

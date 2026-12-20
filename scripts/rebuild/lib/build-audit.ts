@@ -721,9 +721,9 @@ export interface DeclaredMacho {
 	uuid_must_match: boolean;
 }
 
-/** An install name without the version the capture appends. */
+/** An install name without the version the capture appends; a weak link keeps its ", weak" marker. */
 export function installName(entry: string): string {
-	return entry.replace(/ \d+(\.\d+)*$/, "");
+	return entry.replace(/ \d+(\.\d+)*(, weak)?$/, "$2");
 }
 
 /** Mach-O files, linked libraries and UUIDs against the declared link map. */
