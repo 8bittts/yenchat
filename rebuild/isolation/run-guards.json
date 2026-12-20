@@ -2,13 +2,13 @@
 	"by_guard": {
 		"entry": 4,
 		"leftover": 6,
-		"plan": 9,
+		"plan": 10,
 		"script": 17,
 		"target": 8,
 		"write": 11
 	},
-	"rows": 55,
-	"set_digest": "abea1cf260dfb885f4c2a22952cda7d1a4aa1b21840d6104497e342985e9ce99",
+	"rows": 56,
+	"set_digest": "7d569ac4d6ad1882f41b0ac5980ded6a3e7660eb65f2729fb327c529f65c3299",
 	"test_file": "tests/207-rebuild-run-guards.test.ts",
 	"tests": {
 		"04-capture-runtime.ts cannot launch without before or report without after": "passed",
@@ -17,6 +17,7 @@
 		"a clean run leaves nothing and counts the processes it checked": "passed",
 		"a file added under a hashed operator root fails and names the file": "passed",
 		"a fixture config that does not turn the update feed off is refused": "passed",
+		"a fixture config that includes a file outside the fixture home is refused": "passed",
 		"a fixture path that leaves its root through a symlink is refused": "passed",
 		"a held lock file fails and an unheld one does not": "passed",
 		"a plan with separate writers inside each fixture passes": "passed",
@@ -75,6 +76,6 @@
 		"two backends writing one session socket are refused": "passed",
 		"writes inside the run's own fixture pass, with every snapshot counted": "passed"
 	},
-	"tests_passed": 62,
-	"tests_total": 63
+	"tests_passed": 63,
+	"tests_total": 64
 }
