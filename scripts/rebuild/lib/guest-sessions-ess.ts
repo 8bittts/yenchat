@@ -95,6 +95,9 @@ const toolsWith = (by: EssBy[]) =>
 		by,
 	);
 const tools = (what: string) => waits("the tools base", `${TOOLS} ${what}`);
+/** RemotePanes.open is called only from the palette and the Hosts sidebar, and RemotePanes.prepare honors only a token issued in the process. */
+const REMOTE_PANE =
+	"A remote pane opens only from the palette or the Hosts sidebar, by a key or a click, and the pane token is one-time and in-process, so no Apple event, action or loopback run opens one.";
 
 export const ESS_JUDGES: Record<string, EssJudge> = {
 	// Judged by the session operations runs (R1).
@@ -237,18 +240,13 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		"The row attaches to a session on a consenting second Mac on the same tailnet.",
 	),
 	// A guest run that is not coded: each goes to the lead as a question.
-	"ESS-quit-skips-remote-pane": waits(
-		"a guest run that is not coded",
-		"No run opens a remote pane in the app on the loopback peer.",
-	),
+	// The lead's ruling on question 1.
+	"ESS-quit-skips-remote-pane": waits("a person", REMOTE_PANE),
 	"ESS-remote-pane-restore": waits(
-		"a guest run that is not coded",
-		"No run restores saved remote panes against the loopback peer.",
+		"a person",
+		`${REMOTE_PANE} The saved state that restores one is written from such a pane.`,
 	),
-	"ESS-remote-pane-split-is-local": waits(
-		"a guest run that is not coded",
-		"No run opens a remote pane in the app on the loopback peer.",
-	),
+	"ESS-remote-pane-split-is-local": waits("a person", REMOTE_PANE),
 	// Ruling 5.
 	"ESS-rollback-after-candidate-state": waits(
 		"a guest probe of the window names",
