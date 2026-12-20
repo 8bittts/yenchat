@@ -1833,11 +1833,12 @@ Every path whose raw bytes are not compared equal is a difference and needs exac
 | `ad-hoc-signature` | 16 Mach-O files | `codesign -d` reads `Signature=adhoc`, and the copies without signatures and with `__LINKEDIT`'s vmsize zeroed are byte-equal |
 | `debug-map-root` | The app and Dock tile executables | Every debug map entry (533 and 8) lies under one root folder, which the files name 1,067 and 17 times, and the structures are equal |
 | `catalog-build-time` | `Assets.car` | One Timestamp and 7 icon-export renditions; `assetutil --info` without them is equal |
-| `intents-order` | `Metadata.appintents/extract.actionsdata` | The raw digests differ and the digests with keys and lists sorted are equal |
 | `build-commit` | `YENCommit` in `Contents/Info.plist` | The candidate's key digest is the digest of the commit its root fetched, and the snapshot's the digest of the commit it was built at |
 
-The 1,710 paths split into 202 folders, 6 links and 1,470 files that are equal, 5 property lists equal in every key, and the 27 differences above.
-The snapshot holds no bytes of the host's `Assets.car` or action data, so the comparison shows the difference only to the precision of the normalized digests: the candidate's files differ from the host's at most in the build time and icon renditions, and in list order.
+The 1,710 paths split into 202 folders, 6 links and 1,471 files that are equal, 5 property lists equal in every key, and the 26 differences above.
+The snapshot holds no bytes of the host's `Assets.car`, so the comparison shows that difference only to the precision of the normalized digest: the candidate's file differs from the host's at most in the build time and icon renditions.
+On Xcode 27.3 the App Intents action data has one order: the candidate root, the tracked host build and the second builds, in 4 folders, give byte-equal `extract.actionsdata`, so the candidate and the host have no difference there, and one in a later build is a finding.
+Against the release the order still differs, and 57's `app-intents-order` rule with the build-toolchain cause settles that comparison.
 The archive's bundle carries an ad hoc signature with the hardened runtime and no team identifier; `codesign --verify --deep --strict` accepts it.
 The guest probes run the [signed copy](#signed-copy) of that archive.
 

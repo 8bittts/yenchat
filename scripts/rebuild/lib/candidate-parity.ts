@@ -133,14 +133,6 @@ function catalogRefuted(d: Difference, ctx: ParityContext): string | null {
 	return c.sha256 !== h.sha256 ? null : "the raw bytes are equal";
 }
 
-function intentsRefuted(d: Difference, ctx: ParityContext): string | null {
-	const c = candidateEntry(ctx, d.path);
-	const h = hostEntry(ctx, d.path);
-	if (!c?.order_free_sha256 || c.order_free_sha256 !== h?.order_free_sha256)
-		return "the files differ once keys and lists are sorted";
-	return c.sha256 !== h.sha256 ? null : "the raw bytes are equal";
-}
-
 function commitRefuted(d: Difference, ctx: ParityContext): string | null {
 	const commit = ctx.bundle.facts.info_commit;
 	if (!ctx.receipt.commit.startsWith(commit) || commit.length < 7)
@@ -189,13 +181,6 @@ export const PARITY_CAUSES: ParityCause[] = [
 		explanation:
 			"actool writes the build time into the catalog header, and each Icon Composer export renames and re-encodes the app-icon renditions; `assetutil --info` without the Timestamp and those renditions' names and digests is equal (57's asset-catalog-time rule).",
 		refuted: catalogRefuted,
-	},
-	{
-		id: "intents-order",
-		matches: (d) => d.key === ruleKey("app-intents-order"),
-		explanation:
-			"The App Intents action data lists parameters and key-value pairs in build order; with keys and list elements sorted the two files are equal (57's app-intents-order rule).",
-		refuted: intentsRefuted,
 	},
 	{
 		id: "build-commit",

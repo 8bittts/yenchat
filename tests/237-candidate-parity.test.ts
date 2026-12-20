@@ -836,7 +836,6 @@ describe("each bundle cause holds only by its own fact", () => {
 	const SIGNED = pathOf("rule:macho-signature");
 	const EXECUTABLE = pathOf("rule:macho-structure");
 	const CATALOG = pathOf("rule:asset-catalog-time");
-	const INTENTS = pathOf("rule:app-intents-order");
 	const PLIST = "Contents/Info.plist";
 
 	/** The cause's verdict on its committed difference at `path`, after an edit to the records. */
@@ -950,22 +949,6 @@ describe("each bundle cause holds only by its own fact", () => {
 				entryOf(i.snapshot.host, CATALOG).sha256 = entryOf(
 					i.bundle.entries,
 					CATALOG,
-				).sha256;
-			}),
-		).toBe("the raw bytes are equal");
-	});
-
-	test("action data that differs once sorted, or equal raw bytes, refute intents-order", () => {
-		expect(
-			refute("intents-order", INTENTS, (i) => {
-				entryOf(i.bundle.entries, INTENTS).order_free_sha256 = ZERO;
-			}),
-		).toBe("the files differ once keys and lists are sorted");
-		expect(
-			refute("intents-order", INTENTS, (i) => {
-				entryOf(i.snapshot.host, INTENTS).sha256 = entryOf(
-					i.bundle.entries,
-					INTENTS,
 				).sha256;
 			}),
 		).toBe("the raw bytes are equal");
