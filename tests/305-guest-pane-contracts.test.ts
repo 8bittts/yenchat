@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -403,4 +405,47 @@ describe("the ECA rows of the pane runs", () => {
 			"| `rebuild/104-guest-pane-contracts.ts [--check]`",
 		);
 	});
+});
+
+describe("the line feeder in an interactive zsh", () => {
+	test("runs each line at its own prompt, in order, and the last line ends the shell", () => {
+		const d = realpathSync(mkdtempSync(join(tmpdir(), "pc-feed-")));
+		for (const sub of ["z", "job", "out", "work/demo"])
+			mkdirSync(join(d, sub), { recursive: true });
+		writeFileSync(join(d, "z/.zshrc"), `export PC="${d}"\n${ZSHRC}`);
+		writeFileSync(
+			join(d, "job/demo.lines"),
+			[
+				"cd /tmp",
+				'print -r -- "p_one=$PWD" >> "$_pc_out.txt"',
+				"false",
+				"_pc_put two $?",
+				"exit",
+			].join("\n"),
+		);
+		// script(1) gives zsh a terminal; the loop keeps its input open until zsh has ended.
+		const r = spawnSync(
+			"/bin/sh",
+			[
+				"-c",
+				`while [ ! -e "${d}/ended" ]; do sleep 0.2; done | { perl -e 'alarm 12; exec @ARGV' /usr/bin/script -q /dev/null /bin/zsh -i > /dev/null 2>&1; rc=$?; : > "${d}/ended"; exit $rc; }`,
+			],
+			{
+				cwd: join(d, "work/demo"),
+				env: {
+					NODE_ENV: "test",
+					HOME: d,
+					ZDOTDIR: join(d, "z"),
+					TERM: "xterm",
+					PATH: "/usr/bin:/bin",
+				},
+				timeout: 15_000,
+			},
+		);
+		expect(r.status).toBe(0);
+		expect(readFileSync(join(d, "out/demo.txt"), "utf8")).toBe(
+			"p_one=/tmp\np_two=1\n",
+		);
+		rmSync(d, { recursive: true, force: true });
+	}, 20_000);
 });

@@ -2061,6 +2061,11 @@ A stand-in `yen` records each call in one write, because the bash integration st
 The control changes one input of each check (`CONTROL_FAILS.cli`), so every fact must fail.
 `lib/guest-sessions-eca.ts` is the judge table of the 22 ECA rows of these facts, written with the ESS rows by `99-guest-sessions.ts`.
 Each row passes only when its fact holds and both records stand; a failing fact keeps the row pending and goes to the lead.
+
+`104-guest-pane-contracts.ts` runs `pc-candidate` and its control `pc-control` for the ECA rows that need a pane of a running app, modeled on `102-guest-runtime-capture.ts`: one clone, a pushed verify copy, persistent sessions off, and three launches that differ only in `shell-integration-features` (`lib/guest-pane-contracts.ts`).
+Each pane opens through LaunchServices in its own folder, and its `.zshrc` feeds the folder's lines to the line editor from `zle-line-init`, so each line runs as a typed command with a real prompt between lines; no key, mouse or clipboard event is sent.
+It judges the 9 pane rows and version and pane-hook: the version comes from the copy's Info.plist, and the hook's directory must be `/tmp` or `/private/tmp`, which a listener reads from the posted report.
+The generator writes those 11 ECA rows through its own table (`PANE_JUDGES`) and leaves every other row alone; no run has a record yet.
 tests/304 runs the same checks against the checkout's CLI in the app's folder shape, where the contract holds every fact and the control fails every fact.
 
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.
