@@ -11,7 +11,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	PANE_EPV_JUDGES,
 	PANE_JUDGES,
+	paneEpvFindingsOf,
+	paneEpvText,
 	paneFindingsOf,
 	paneRowsText,
 } from "../scripts/rebuild/104-guest-pane-contracts";
@@ -21,7 +24,10 @@ import {
 	HOOK_DIRS,
 	judgePane,
 	LAUNCHES,
+	OSC52_DATA_PL,
+	OSC52_PL,
 	PANE_FACTS,
+	PANE_OTHER_ROWS,
 	type PaneRecord,
 	PC_RUNS,
 	paneFindings,
@@ -142,7 +148,11 @@ describe("the pane-hook row (ruling Q4)", () => {
 
 describe("the pane contract runs (ruling Q5)", () => {
 	test("judge the 9 pane rows, the pane halves of version and pane-hook, and resources-missing", () => {
-		expect(Object.keys(PANE_FACTS).sort()).toEqual([...PANE_ROWS].sort());
+		expect(
+			Object.keys(PANE_FACTS)
+				.filter((f) => !(f in PANE_OTHER_ROWS))
+				.sort(),
+		).toEqual([...PANE_ROWS].sort());
 		for (const fact of PANE_ROWS)
 			expect({ fact, status: rowOf(`ECA-${fact}`).status }).toEqual({
 				fact,
@@ -480,5 +490,117 @@ describe("the resources-missing fact of the pane run", () => {
 		expect(script(false)).not.toContain("YEN_LIB=");
 		expect(script(false)).not.toContain('cp -R "$A/lib"');
 		expect(script(true)).toContain('cp -R "$A/lib"');
+	});
+});
+
+// S9m (Phase 5 privacy and reliability), the lead's rulings on P2 and OSC 52:
+// a fourth launch with Show Token Usage on and synthetic records, judged into
+// EPV-token-sources, and a pane that asks for the clipboard by OSC 52 with
+// clipboard-read = deny. The allow control puts the run's own fixture on the
+// guest's clipboard with pbcopy, so it proves a reply can be seen. The ask
+// case opens a prompt and waits for a person, so nothing is coded for it.
+
+describe("the token and clipboard facts of the pane run", () => {
+	const stepOf = (name: string, control: boolean) =>
+		paneSteps("a".repeat(64), control).find((x) => x.name === name)?.script ??
+		"";
+
+	test("map the token fact to its EPV row and keep the clipboard fact in the record only", () => {
+		expect(PANE_OTHER_ROWS).toEqual({
+			"token-sources": "EPV-token-sources",
+			"clipboard-deny": null,
+		});
+		expect(PANE_FACTS["token-sources"]).toEqual([
+			{ label: "token.report", expect: "yes" },
+			{ label: "token.total", expect: "1234" },
+			{ label: "token.dir-mode", expect: "700" },
+			{ label: "token.file-mode", expect: "600" },
+			{ label: "token.text", expect: "absent" },
+			{ label: "token.remote", expect: "0" },
+			{ label: "token.sampled", expect: "yes" },
+		]);
+		expect(PANE_FACTS["clipboard-deny"]).toEqual([
+			{ label: "clip.ran", expect: "yes" },
+			{ label: "clip.data", expect: "none" },
+		]);
+	});
+
+	test("add a fourth launch with the clip pane, token usage on and the clipboard setting", () => {
+		expect(LAUNCHES).toHaveLength(4);
+		expect(LAUNCHES[3]?.panes).toEqual(["clip"]);
+		const launch = (control: boolean) => stepOf("pc-launch-4", control);
+		expect(launch(false)).toContain("'clipboard-read = deny'");
+		expect(launch(true)).toContain("'clipboard-read = allow'");
+		expect(launch(false)).toContain(
+			"defaults write com.yenchat.yenverify com.yenchat.yen.showTokenUsage -bool true",
+		);
+		for (const n of [1, 2, 3])
+			expect(stepOf(`pc-launch-${n}`, false)).toContain(
+				"defaults write com.yenchat.yenverify com.yenchat.yen.showTokenUsage -bool false",
+			);
+		expect(launch(false)).toContain('"$HOME/.claude/projects/-tmp-pv-token"');
+		expect(launch(false)).toContain(`"cwd":"/tmp/pv-token"`);
+		expect(launch(true)).toContain(`"cwd":"/tmp/pv-record-text-5c1a"`);
+	});
+
+	test("watch the token report between the clip pane and the end of the fourth launch", () => {
+		const names = paneSteps("a".repeat(64), false).map((x) => x.name);
+		const at = names.indexOf("pc-token");
+		expect(at).toBe(names.indexOf("pc-panes-4") + 1);
+		expect(names[at + 1]).toBe("pc-end-4");
+		const script = stepOf("pc-token", false);
+		expect(script).toContain('lsof -a -p "$pid" -i -n -P');
+		expect(script).toContain("$HOME/.local/state/yen/token-usage.json");
+		expect(script).toContain("pv-record-text-5c1a");
+	});
+
+	test("ask by OSC 52 in the clip pane; only the control puts a fixture on the clipboard", () => {
+		const lines = (control: boolean) => paneLines("clip", control).join("\n");
+		expect(lines(true)).toContain("printf 'pv-clip-fixture-3b9d' | pbcopy");
+		expect(lines(false)).not.toContain("pbcopy");
+		expect(lines(false)).not.toContain("pbpaste");
+		expect(OSC52_PL).toContain("\\e]52;c;?\\a");
+		expect(filesOf(false)["/Users/Shared/yen-run/pc/bin/osc52.pl"]).toBe(
+			OSC52_PL,
+		);
+	});
+
+	test("judge EPV-token-sources by its fact and the control, and change only that row", () => {
+		expect(Object.keys(PANE_EPV_JUDGES)).toEqual(["EPV-token-sources"]);
+		expect(PANE_EPV_JUDGES["EPV-token-sources"]?.by).toEqual([
+			{ run: "pc-candidate", facts: ["token-sources"] },
+			{ run: "pc-control", facts: [] },
+		]);
+		const path = "rebuild/rows/entry-privacy.jsonl";
+		const text = readFileSync(join(ROOT, path), "utf8");
+		const before = text.trim().split("\n");
+		const after = paneEpvText(text, [], COMMIT).trim().split("\n");
+		expect(after).toHaveLength(before.length);
+		for (const [i, line] of after.entries()) {
+			const row = JSON.parse(line) as Row;
+			if (row.id !== "EPV-token-sources") expect(line).toBe(before[i]);
+			else expect(row.status).toBe("pending");
+		}
+		expect(paneEpvFindingsOf(ROOT)).toEqual([]);
+	});
+
+	test("read an OSC 52 reply: no data, the fixture, or other data", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-osc52-"));
+		try {
+			const read = (reply: string) => {
+				writeFileSync(join(dir, "reply"), reply);
+				return spawnSync("perl", ["-e", OSC52_DATA_PL, join(dir, "reply")], {
+					encoding: "utf8",
+				}).stdout.trim();
+			};
+			const b64 = Buffer.from("pv-clip-fixture-3b9d").toString("base64");
+			expect(read("")).toBe("none");
+			expect(read("\u001b]52;c;\u0007")).toBe("none");
+			expect(read(`\u001b]52;c;${b64}\u0007`)).toBe("fixture");
+			expect(read(`\u001b]52;c;${b64}\u001b\\`)).toBe("fixture");
+			expect(read("\u001b]52;c;b3RoZXI=\u0007")).toBe("other");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
