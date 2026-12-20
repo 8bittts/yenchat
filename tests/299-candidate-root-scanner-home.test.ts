@@ -118,7 +118,7 @@ describe("86 refuses such a root", () => {
 			"utf8",
 		);
 		const prepare =
-			/\nfunction prepare\(\)[^{]*\{\n([\s\S]*?)\n\}\n/.exec(text)?.[1] ?? "";
+			/\nfunction prepare\(\)[^\n]*\{\n([\s\S]*?)\n\}\n/.exec(text)?.[1] ?? "";
 		const check = prepare.indexOf("scannerHomeFindings(");
 		expect(check).toBeGreaterThan(-1);
 		expect(prepare).toContain("scannerHomePattern(REPO_ROOT)");

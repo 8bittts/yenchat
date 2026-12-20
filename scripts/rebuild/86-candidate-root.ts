@@ -15,6 +15,8 @@
 //     Write (or compare) the declared library's member and symbol facts.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> [--commit <sha>]
 //     Build in <work>/root-c. The inputs folder holds exactly engine.tar.gz.
+//     A root whose path the release scanner's HOME_FOLDER_REGEX matches is
+//     refused (lib/scanner-home.ts), so no root goes under /Users.
 //     With --build 2 here and at --pack, the receipt is the second build's root-2.json.
 //     The root must have the candidate toolchain (CANDIDATE_TOOLCHAIN), not the
 //     reference toolchain that declared-inputs.json declares, and its PATH
@@ -42,7 +44,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import {
 	isolationFailures,
@@ -120,6 +122,7 @@ import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
 import { hostInputs, stampFile, type WorkStamp } from "./lib/host-inputs";
 import { traceLog, traceRecord, traceSelfTest } from "./lib/host-tools-trace";
+import { scannerHomeFindings, scannerHomePattern } from "./lib/scanner-home";
 import {
 	ENGINE_FILE,
 	ENGINE_SHARE_FILE,
@@ -562,11 +565,19 @@ function prepare(): { layout: RootLayout; canonical: string } {
 	if (!workArg) throw new Error("--work is required");
 	const work = realpathSync(workArg);
 	const canonical = canonicalCheckout();
-	const where = rootLocationFindings(rootIn(work, NAME), [
-		{ label: "the worktree", path: REPO_ROOT },
-		{ label: "the canonical checkout", path: canonical },
-		{ label: "the home folder", path: homedir() },
-	]);
+	const where = [
+		...rootLocationFindings(rootIn(work, NAME), [
+			{ label: "the worktree", path: REPO_ROOT },
+			{ label: "the canonical checkout", path: canonical },
+			{ label: "the home folder", path: homedir() },
+		]),
+		// The executables as built carry the root path; 08's as-built controls
+		// fail when the release scanner reads it as a home folder.
+		...scannerHomeFindings(
+			[...new Set([rootIn(work, NAME), rootIn(resolve(workArg), NAME)])],
+			scannerHomePattern(REPO_ROOT),
+		),
+	];
 	if (where.length > 0) throw new Error(where.join("; "));
 	const layout = layoutOf(createRoot(work, NAME));
 	mkdirSync(layout.logs, { recursive: true });
