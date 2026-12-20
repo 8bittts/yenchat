@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { readRows } from "../scripts/rebuild/60-persisted-state";
+import { ACCEPTANCE_ROWS } from "../scripts/rebuild/63-upgrade-acceptance";
 import {
 	transitionOf,
 	UPGRADE_RUNS,
@@ -47,6 +50,10 @@ import {
 	type UpgradeRecord,
 	type Verdict,
 } from "../scripts/rebuild/lib/guest-upgrade-judge";
+import {
+	outcomeRow,
+	upgradeOutcomes,
+} from "../scripts/rebuild/lib/upgrade-outcomes";
 
 const ALT = "xterm-256color";
 const CORE_IDE = "/Applications/YEN.app/Contents/Resources/commands/core/ide";
@@ -862,5 +869,122 @@ describe("guest upgrade wallpaper entries", () => {
 				"/Users/dev",
 			),
 		).toThrow("unparsed");
+	});
+});
+
+describe("guest upgrade outcomes in the acceptance rows", () => {
+	const base: Row = {
+		id: "UPG-config.fixture",
+		check: "signed-app",
+		carry: "must-carry",
+		cites: ["UPS-config.fixture"],
+		candidate_evidence: null,
+		evidence: "source-inspected",
+		status: "pending",
+	};
+	function runRecord(name: string): UpgradeRecord {
+		const r = record();
+		r.run = name;
+		return r;
+	}
+	const records = Object.fromEntries(
+		["up-u1b", "up-u2a", "up-u2b", "up-c0", "up-c1"].map((n) => [
+			n,
+			runRecord(n),
+		]),
+	);
+	const v = (over: Partial<Verdict>): Verdict => ({
+		id: base.id,
+		outcome: "pass",
+		reason: "",
+		run: "up-u1b",
+		facts: [],
+		...over,
+	});
+
+	test("a pass names its run record and the transition method field", () => {
+		const got = outcomeRow(base, v({}), records);
+		expect(got.status).toBe("pass");
+		expect(got.evidence).toBe("executed");
+		expect(got.candidate_evidence).toBe("rebuild/guest/upgrade/up-u1b.json");
+		expect(String(got.transition)).toContain("transition.method");
+		expect(String(got.transition)).toContain(TRANSITION_METHOD.replace);
+		expect(String(got.notes)).toContain("Phase 6");
+	});
+
+	test("a floor pass cites the candidate record and lists both", () => {
+		const got = outcomeRow(base, v({ run: "up-u2a+up-u2b" }), records);
+		expect(got.candidate_evidence).toBe("rebuild/guest/upgrade/up-u2b.json");
+		expect(got.records).toEqual([
+			"rebuild/guest/upgrade/up-u2a.json",
+			"rebuild/guest/upgrade/up-u2b.json",
+		]);
+	});
+
+	test("a pass that rests on a named cause names the cause and its control records", () => {
+		const cause = {
+			id: "macos-media-library" as const,
+			rests_on: ["up-c0"],
+			entries: ["./Movies"],
+		};
+		const got = outcomeRow(base, v({ cause }), records);
+		expect(got.cause).toEqual({
+			id: "macos-media-library",
+			rests_on: ["rebuild/guest/upgrade/up-c0.json"],
+			entries: ["./Movies"],
+		});
+		expect(got.records).toContain("rebuild/guest/upgrade/up-c0.json");
+	});
+
+	test("display owed keeps the row pending with the stored-state verdict and the checklist", () => {
+		const got = outcomeRow(
+			base,
+			v({ outcome: "pending", reason: DISPLAY_OWED, state: "pass" }),
+			records,
+		);
+		expect(got.status).toBe("pending");
+		expect(got.state).toBe("pass");
+		expect(got.candidate_evidence).toBe("rebuild/guest/upgrade/up-u1b.json");
+		expect(String(got.notes)).toContain(DISPLAY_OWED);
+		expect(String(got.notes)).toContain("rebuild/upgrade/display-checklist.md");
+	});
+
+	test("any other pending row keeps its reason and cites no record", () => {
+		const got = outcomeRow(
+			base,
+			v({ outcome: "pending", reason: "person: a step", run: null }),
+			records,
+		);
+		expect(got.status).toBe("pending");
+		expect(got.candidate_evidence).toBeNull();
+		expect(got.evidence).toBe("source-inspected");
+		expect(got.notes).toBe("Pending: person: a step.");
+	});
+
+	test("a pass or fail whose record is missing stops instead of closing the row", () => {
+		expect(() => outcomeRow(base, v({ run: "up-u9" }), records)).toThrow(
+			"up-u9",
+		);
+		expect(() => outcomeRow(base, v({ run: null }), records)).toThrow("no run");
+	});
+
+	test("legacy-userinfo waits on a person, by the operator's decision", () => {
+		const id = "UPG-floor.notification.legacy-userinfo";
+		const out = judgeRow(
+			row(id, ["UPF-notification.legacy-userinfo"]),
+			{ main: null, floorRelease: null, floorCandidate: null, coverage },
+			ALT,
+		);
+		expect(out.outcome).toBe("pending");
+		expect(out.reason.startsWith("person: ")).toBe(true);
+	});
+
+	test("the committed rows carry exactly the judge's outcomes", () => {
+		const root = join(import.meta.dir, "..");
+		const rows = readRows(root, ACCEPTANCE_ROWS);
+		const outcomes = upgradeOutcomes(root, rows as unknown as Row[]);
+		expect(rows.map((r) => r.status)).toEqual(outcomes.map((r) => r.status));
+		expect(rows.filter((r) => r.status === "pass").length).toBeGreaterThan(0);
+		expect(rows.filter((r) => r.status === "fail")).toEqual([]);
 	});
 });

@@ -76,6 +76,7 @@ import {
 	type ManifestEntry,
 	manifestOf,
 } from "../scripts/rebuild/lib/upgrade-fixture";
+import { upgradeOutcomes } from "../scripts/rebuild/lib/upgrade-outcomes";
 import {
 	commitSurfaces,
 	DECISIONS,
@@ -329,6 +330,8 @@ describe("committed upgrade sets", () => {
 			ups,
 			coverage,
 			floorCoverage,
+			floorRows(),
+			(rows) => upgradeOutcomes(repoRoot, rows),
 		);
 		expect(output.rowsText).toBe(text(ACCEPTANCE_ROWS));
 		expect(output.recordText).toBe(text(ACCEPTANCE_RECORD));
@@ -362,7 +365,14 @@ describe("committed upgrade sets", () => {
 		expect(
 			String(upg.find((u) => u.id === "UPG-release-config-path")?.expected),
 		).toContain("YEN_CONFIG_PATH");
-		expect(new Set(upg.map((row) => row.status))).toEqual(new Set(["pending"]));
+		// The guest judge fills each outcome from the committed run records (lib/upgrade-outcomes.ts); no row fails and none is closed without a record.
+		expect(new Set(upg.map((row) => row.status))).toEqual(
+			new Set(["pass", "pending"]),
+		);
+		for (const row of upg.filter((u) => u.status === "pass"))
+			expect(String(row.candidate_evidence)).toMatch(
+				/^rebuild\/guest\/upgrade\/up-[a-z0-9]+\.json$/,
+			);
 		// Negative control: a guarded row without fixture coverage stops the generator.
 		const partial = { ...coverage };
 		delete partial[String(guarded[0]?.id)];
