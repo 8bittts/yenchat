@@ -13,8 +13,8 @@ import {
 	HOUR_SECONDS,
 	judgeWatch,
 	readingsOf,
+	shellLines,
 	TW_RUNS,
-	useLines,
 	type WatchRecord,
 	watchFindings,
 	watchSteps,
@@ -149,7 +149,7 @@ describe("the telemetry watch steps", () => {
 
 	test("type shell lines for longer than the watch", () => {
 		for (const run of Object.keys(TW_RUNS)) {
-			const lines = useLines(TW_RUNS[run]?.seconds ?? 0);
+			const lines = shellLines(TW_RUNS[run]?.seconds ?? 0);
 			expect(lines.length * 5).toBeGreaterThan(TW_RUNS[run]?.seconds ?? 0);
 			const zsh = spawnSync("/bin/zsh", ["-n"], {
 				input: lines.join("\n"),

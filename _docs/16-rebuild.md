@@ -2148,6 +2148,12 @@ The 21 differences are the detect file's name (`detect-file-private`) and a dete
 Both runs show each cause, and no other cause appears.
 The `GPV` rows are `rebuild/rows/guest-privacy.jsonl`.
 
+`105-guest-telemetry-watch.ts` watches a pushed verify copy for the hour that `EPV-no-account-no-telemetry` asks for, in its own clone, so it can run unattended (`lib/guest-telemetry-watch.ts`).
+One pane types a shell line every 5 s through the pane run's feeder, and the privacy tracker follows the copy in one-minute chunks.
+After each chunk the watch prints a reading with the guest clock: listeners, remote ends of a class the privacy run does not allow, whether the copy lives, and the sample count.
+The hour fails when the watch is shorter than 3,600 s or two readings are more than 90 s apart; the control is a 5-minute watch, which stands only when it fails the hour by its length.
+The row passes only when both facts hold in `tw-candidate` and both records stand; no run has a record yet.
+
 What each app may open on the network, read from source (`source-inspected`; paths are under `yen-terminal/overlays/macos/Sources/` unless they name another folder):
 
 | When | Remote end | Where |
