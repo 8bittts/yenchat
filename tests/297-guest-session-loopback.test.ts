@@ -311,7 +311,7 @@ describe("the check of the loopback runs", () => {
 			pins,
 			[],
 			[],
-			[],
+			{},
 		)
 			.filter((f) => f.startsWith(`${SESSIONS_DIR}/${run}.json: `))
 			.map((f) => f.replace(`${SESSIONS_DIR}/${run}.json: `, ""));

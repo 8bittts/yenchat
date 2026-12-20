@@ -2016,6 +2016,7 @@ bun scripts/rebuild/98-guest-cli.ts --check
 #### Session contracts and faults in the guest
 
 `99-guest-sessions.ts --run <name>` runs one plan of `lib/guest-sessions-plan.ts` in one clone of the guest baseline and writes `rebuild/guest/sessions/<name>.json`.
+`AWAITING` maps each declared run that has no record yet to the reason; `--check` fails a listed run with no reason, a listed name the plan does not declare, and a missing record of any run not listed, and the list is empty when the slice that added the runs closes.
 The 19 records are committed, and their facts are the `SCF` rows; the candidate of each run is the signed copy.
 Each family has a run of 1.313, a run of the candidate and a control, and every family but the contracts also runs 1.313 with the candidate in its place:
 

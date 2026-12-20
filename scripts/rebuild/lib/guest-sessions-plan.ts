@@ -363,15 +363,22 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-cli-loopback-control": loopback(true),
 };
 
-/** Declared runs that have not run yet: `--check` counts them and needs no record for them. */
-export const AWAITING: string[] = [
-	"se-ops-release",
-	"se-ops-candidate",
-	"se-ops-control",
-	"se-upgrade-killone",
-	"se-cli-loopback",
-	"se-cli-loopback-control",
-];
+/**
+ * Declared runs that have not run yet, each with the reason: `--check`
+ * counts them and needs no record for them. Only a declared run with a reason
+ * may be listed, and the list is empty when the slice that added the runs
+ * closes.
+ */
+const CODED =
+	"coded and tested in the desk slice; waits for its first guest run";
+export const AWAITING: Record<string, string> = {
+	"se-ops-release": CODED,
+	"se-ops-candidate": CODED,
+	"se-ops-control": CODED,
+	"se-upgrade-killone": CODED,
+	"se-cli-loopback": CODED,
+	"se-cli-loopback-control": CODED,
+};
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
 export const planDigest = (plan: SessionPlan): string =>

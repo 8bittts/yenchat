@@ -843,16 +843,25 @@ export function caseFindings(
 	pins: Pins,
 	forbid: string[],
 	causes: Cause[] = CAUSES,
-	awaiting: string[] = AWAITING,
+	awaiting: Record<string, string> = AWAITING,
 ): string[] {
 	const table = new CauseTable(causes);
 	const records = new Map<string, SessionCaseRecord>();
 	const ids = files.map((f) => parse(f).id);
-	const out = Object.keys(SESSION_RUNS).flatMap((id) => {
-		const n = ids.filter((x) => x === id).length;
-		if (n === 1 || (n === 0 && awaiting.includes(id))) return [];
-		return [`${id}: ${n} committed records, not 1`];
+	const out = Object.entries(awaiting).flatMap(([id, reason]) => {
+		if (!SESSION_RUNS[id])
+			return [`${id}: awaits a first record but is not a declared run`];
+		if (reason.trim() === "")
+			return [`${id}: awaits its first record with no reason`];
+		return [];
 	});
+	const excused = (id: string) =>
+		SESSION_RUNS[id] !== undefined && (awaiting[id] ?? "").trim() !== "";
+	for (const id of Object.keys(SESSION_RUNS)) {
+		const n = ids.filter((x) => x === id).length;
+		if (n === 1 || (n === 0 && excused(id))) continue;
+		out.push(`${id}: ${n} committed records, not 1`);
+	}
 	for (const f of files) {
 		const { found, record } = fileFindings(f, pins, forbid, table);
 		out.push(...found.map((x) => `${f.path}: ${x}`));
@@ -923,7 +932,7 @@ export function checkCases(
 	root: string,
 	forbid: string[],
 	causes: Cause[] = CAUSES,
-	awaiting: string[] = AWAITING,
+	awaiting: Record<string, string> = AWAITING,
 ): { status: number; errors: string[]; receipt: string } {
 	const files = readCases(root);
 	const path = join(root, SESSIONS_ROWS);
@@ -937,7 +946,7 @@ export function checkCases(
 		awaiting,
 	);
 	const ids = new Set(files.map((f) => parse(f).id));
-	const missing = awaiting.filter((id) => !ids.has(id)).length;
+	const missing = Object.keys(awaiting).filter((id) => !ids.has(id)).length;
 	const counts = `records=${files.length} of ${Object.keys(SESSION_RUNS).length} awaiting=${missing} rows=${rows.split("\n").filter(Boolean).length} causes=${causes.length} findings=${findings.length}`;
 	const failed = findings.length > 0;
 	return {
