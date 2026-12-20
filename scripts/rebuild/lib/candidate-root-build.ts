@@ -5,6 +5,7 @@
 
 import { spawnSync } from "node:child_process";
 import {
+	existsSync,
 	lstatSync,
 	readdirSync,
 	readFileSync,
@@ -13,6 +14,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
+import type { HostTool } from "./build-root";
 import { CANDIDATE_DIR } from "./candidate-root";
 import { mustRun, REPO_ROOT } from "./host";
 
@@ -51,6 +53,28 @@ export function checkCandidateToolchain(facts: Record<string, string>): void {
 				`toolchain ${key} is ${facts[key]}; the candidate pins ${pinned}`,
 			);
 	}
+}
+
+/**
+ * The candidate's host tools: the record `86-candidate-root.ts --trace-tools`
+ * writes from a trace build of the candidate on this Mac. The reference keeps
+ * its own list in `declared-inputs.json`, which the 1.313 builds read.
+ */
+export const CANDIDATE_HOST_TOOLS = `${CANDIDATE_DIR}/host-tools-trace.json`;
+
+/** The pinned host tools of the candidate tree at `root`; throws when the pin is missing or empty. */
+export function candidateHostTools(root = REPO_ROOT): HostTool[] {
+	const path = join(root, CANDIDATE_HOST_TOOLS);
+	if (!existsSync(path))
+		throw new Error(
+			`${CANDIDATE_HOST_TOOLS} is missing; run 86-candidate-root.ts --trace-tools to pin the candidate's host tools`,
+		);
+	const tools = (
+		JSON.parse(readFileSync(path, "utf8")) as { tools?: HostTool[] }
+	).tools;
+	if (!Array.isArray(tools) || tools.length === 0)
+		throw new Error(`${CANDIDATE_HOST_TOOLS}: no host tools pinned`);
+	return tools;
 }
 
 export const CANDIDATE_DEVIATIONS = [

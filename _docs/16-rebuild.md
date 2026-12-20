@@ -1641,6 +1641,13 @@ A clean candidate root holds the fetched commit, the declared inputs with the ro
 It has the reference root's own home, temp folder, caches, `xcodebuild` shim, declared host tools and before-and-after listing of the operator's folders (`24-clean-root.ts`).
 Its toolchain is the candidate's own pin, `CANDIDATE_TOOLCHAIN` in `scripts/rebuild/lib/candidate-root-build.ts` (Xcode 27C47, SDK 26C57, Zig 0.17.0), and `86` builds nothing on another Zig, Xcode or SDK build (`tests/231-rebuild-candidate-root.test.ts`).
 The toolchain in `declared-inputs.json` stays the reference's: `24` and the 1.313 rollback records bind it.
+The host tools are the candidate's own pin too, `rebuild/build/candidate/host-tools-trace.json`, and only builds of the candidate tree read it: `86`, the root's own `54`, `54`'s host builds in the checkout and `87`'s control build (`candidateHostTools` in `scripts/rebuild/lib/candidate-root-build.ts`).
+The 1.313 builds (`24` and the rollback build) keep the list in `declared-inputs.json`.
+`86 --trace-tools` writes the pin: it builds the candidate with 24's logging wrappers where Homebrew stood, passes the same folder to the root's `54` with `--trace-tools`, and records each tool the build ran with its path, version line and digest; it writes no receipt, and its `54` build is never recorded and is stamped as a scratch build.
+The root's `54` comes from the commit the root builds, so a trace builds a commit that holds this `54`, and a candidate build needs a commit that holds the pin.
+A build fails when a pinned tool's file is missing or has another digest (`tests/231-rebuild-candidate-root.test.ts`).
+The two lists differ because the macOS 27.3 update changed the bytes of `/usr/bin/git` under the same version line, and Homebrew replaced the node version.
+The node path carries its version (`/opt/homebrew/Cellar/node/<version>/bin/node`), so a Homebrew upgrade invalidates the pin, and the trace must run again before the next build; the check compares the exact path and digest, never a version range.
 The mirror comes from the engine archive through the same overlay and version-sync steps, and the engine builds with the `zig build` line of `04-build.sh` plus `-Demit-macos-app=false`, under `set -eo pipefail` as `build-release.sh` runs it.
 The built engine artifact must equal `yen-app/engine.json` by size and SHA-256 in every file except `macos-arm64/libyen-internal.a`.
 That library embeds the absolute paths of the tree and the Zig installation it was built in, so a library built in another root cannot have the declared digest.
@@ -1685,6 +1692,7 @@ The admission and the section rule compare names, kinds and sizes, so they do no
 
 ```bash
 bun scripts/rebuild/86-candidate-root.ts --engine-structure --check
+bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha> --trace-tools
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha>
 bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root>
 bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <reference root> --controls --vt-header <vt.h>

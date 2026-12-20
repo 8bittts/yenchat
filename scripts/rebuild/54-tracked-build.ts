@@ -9,6 +9,13 @@
 //          [--action build|build-for-testing] [--clean] [--record]
 //          [--drop <generated path>] [--drop-test <generated path>]
 //          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
+//          [--trace-tools <folder>]
+//
+// The build's PATH holds a wrapper for each host tool the candidate's trace
+// pinned (lib/candidate-root-build.ts, candidateHostTools), and fails when one
+// lost its digest or path. --trace-tools puts the given folder of trace
+// wrappers there instead, for 86-candidate-root.ts --trace-tools: such a
+// build is never recorded, and its stamp names it a scratch build.
 //
 // --admit-rebuilt-engine is for a clean root that builds its own engine
 // (86-candidate-root.ts): the engine library may differ from yen-app/engine.json
@@ -54,8 +61,9 @@ import {
 	diskFreeKb,
 	mustSpawn,
 } from "./lib/budget-host";
-import { type HostTool, writeToolsFolder } from "./lib/build-root";
+import { writeToolsFolder } from "./lib/build-root";
 import { type Admission, admitEngine } from "./lib/candidate-root";
+import { candidateHostTools } from "./lib/candidate-root-build";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
@@ -180,24 +188,34 @@ export function buildEnv(work: string, tools: string): NodeJS.ProcessEnv {
 	};
 }
 
-/** The host tools the reference build traced, which the bundle script phase runs. */
-export const DECLARED_INPUTS = "rebuild/build/declared-inputs.json";
-
 /**
- * Write the declared-tools folder under the work folder: one wrapper per
- * traced host tool, after its digest matches (`lib/build-root.ts`).
+ * Write the pinned-tools folder under the work folder: one wrapper per host
+ * tool the candidate's trace pinned, after its digest matches
+ * (`lib/build-root.ts`). 54 builds only the candidate tree, so it never reads
+ * the 1.313 host-tools list.
  */
 export function toolsFolder(work: string, root = REPO_ROOT): string {
-	const declared = (
-		JSON.parse(readFileSync(join(root, DECLARED_INPUTS), "utf8")) as {
-			host_tools: HostTool[];
-		}
-	).host_tools;
-	if (declared.length === 0)
-		throw new Error(`${DECLARED_INPUTS}: no host tools declared`);
 	const dir = join(work, "tools");
-	writeToolsFolder(dir, declared);
+	writeToolsFolder(dir, candidateHostTools(root));
 	return dir;
+}
+
+/** The `--trace-tools` folder, when given and allowed with these arguments. */
+function traceFolder(): string | undefined {
+	const trace = argValue("--trace-tools");
+	if (!trace) return undefined;
+	const problem = traceToolsProblem(process.argv);
+	if (problem) throw new Error(problem);
+	if (!existsSync(trace))
+		throw new Error(`--trace-tools: ${trace} does not exist`);
+	return trace;
+}
+
+/** Why `--trace-tools <folder>` cannot run with these arguments, or null. */
+export function traceToolsProblem(args: string[]): string | null {
+	if (args.includes("--record"))
+		return "--trace-tools is a trace build and cannot be recorded";
+	return null;
 }
 
 export function xcodebuildArgs(
@@ -408,7 +426,10 @@ function buildOne(
 			"/usr/bin/xcodebuild",
 			...xcodebuildArgs(work, config, action),
 		],
-		{ cwd: work, env: buildEnv(work, toolsFolder(work)) },
+		{
+			cwd: work,
+			env: buildEnv(work, argValue("--trace-tools") ?? toolsFolder(work)),
+		},
 	);
 	const text = `${r.stdout}\n${r.stderr}`;
 	writeFileSync(log, text);
@@ -679,9 +700,11 @@ function planFor(drop: string | undefined, action: string): Loaded {
 export function scratchOf(build: {
 	drop: string | undefined;
 	dropTest: string | undefined;
+	trace?: string | undefined;
 	through: number;
 	last: number;
 }): string | null {
+	if (build.trace) return "--trace-tools";
 	if (build.drop) return `--drop ${build.drop}`;
 	if (build.dropTest) return `--drop-test ${build.dropTest}`;
 	if (build.through !== build.last) return `--through ${build.through}`;
@@ -720,6 +743,7 @@ function main(): void {
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? "build-for-testing";
 	const drop = argValue("--drop");
+	const trace = traceFolder();
 	const loaded = planFor(drop, action);
 	preflight(work, loaded);
 	requireDropStart(work, config, drop);
@@ -746,6 +770,7 @@ function main(): void {
 	const scratch = scratchOf({
 		drop,
 		dropTest: argValue("--drop-test"),
+		trace,
 		through: receipts.at(-1)?.through ?? -1,
 		last: lastOrder(loaded.admission),
 	});

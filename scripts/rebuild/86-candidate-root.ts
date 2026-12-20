@@ -17,7 +17,12 @@
 //     Build in <work>/root-c. The inputs folder holds exactly engine.tar.gz.
 //     With --build 2 here and at --pack, the receipt is the second build's root-2.json.
 //     The root must have the candidate toolchain (CANDIDATE_TOOLCHAIN), not the
-//     reference toolchain that declared-inputs.json declares.
+//     reference toolchain that declared-inputs.json declares, and its PATH
+//     holds only the host tools the candidate pin lists (candidateHostTools).
+//   bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha> --trace-tools
+//     The same build with logging wrappers where Homebrew stood (24's trace);
+//     writes the candidate pin rebuild/build/candidate/host-tools-trace.json,
+//     not the receipt. The commit must hold this 54, which takes the wrappers.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
 //     Pack the built app with its digest, commit and host inputs. The archive
 //     is an input of later guest runs: keep it outside temporary storage.
@@ -42,6 +47,9 @@ import {
 	NEUTRALIZE,
 	rootSpellings,
 	toolchainFacts,
+	traceLog,
+	traceRecord,
+	traceSelfTest,
 	UNREDIRECTABLE,
 	zigDir,
 } from "./24-clean-root";
@@ -69,6 +77,7 @@ import {
 	vendoredPinsSha256,
 	watchedLocations,
 	writeToolsFolder,
+	writeTraceFolder,
 } from "./lib/build-root";
 import {
 	DISK_FLOOR_KB,
@@ -88,6 +97,8 @@ import {
 import {
 	bundleManifest,
 	CANDIDATE_DEVIATIONS,
+	CANDIDATE_HOST_TOOLS,
+	candidateHostTools,
 	canonicalCheckout,
 	checkCandidateToolchain,
 	ENGINE_BUILD_LINE,
@@ -124,6 +135,8 @@ interface Ctx {
 	pins: [string, string][];
 	steps: StepRecord[];
 	disk: { step: string; free_kb: number }[];
+	/** A trace build: logging wrappers stand where Homebrew stood, and the build pins the host tools it ran. */
+	trace: boolean;
 }
 
 // ---------------------------------------------------------------- structure
@@ -203,9 +216,32 @@ function step(
 	return marker;
 }
 
+/**
+ * The root's tools folder, which stands where Homebrew stood on PATH: in a
+ * trace build a logging wrapper for every Homebrew tool and listed system
+ * tool (24's trace); otherwise a wrapper for each tool the candidate pin
+ * holds, after its digest matches, and a probe that no other Homebrew tool
+ * resolves.
+ */
 function hostTools(ctx: Ctx): void {
-	writeToolsFolder(ctx.layout.tools, ctx.manifest.host_tools);
-	const declared = new Set(ctx.manifest.host_tools.map((t) => t.name));
+	if (ctx.trace) {
+		traceSelfTest(ctx);
+		const n = writeTraceFolder(
+			ctx.layout.tools,
+			traceLog(ctx),
+			traceCandidates(),
+		);
+		ctx.steps.push({
+			step: "host-tools",
+			marker: `trace: ${n} logging wrappers for the Homebrew and listed system tools`,
+			product: null,
+			sha256: null,
+		});
+		return;
+	}
+	const pinned = candidateHostTools();
+	writeToolsFolder(ctx.layout.tools, pinned);
+	const declared = new Set(pinned.map((t) => t.name));
 	const undeclared = traceCandidates(HOMEBREW_BIN, [])
 		.map((c) => c.name)
 		.filter((n) => !declared.has(n));
@@ -441,11 +477,13 @@ function buildHost(ctx: Ctx): void {
 			"--admit-rebuilt-engine",
 			"--disk-margin-gib",
 			"3",
+			...(ctx.trace ? ["--trace-tools", ctx.layout.tools] : []),
 		],
 		{
 			cwd: ctx.layout.src,
-			marker:
-				/^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=none$/m,
+			marker: ctx.trace
+				? /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=--trace-tools$/m
+				: /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=none$/m,
 		},
 	);
 }
@@ -478,7 +516,9 @@ function rootSteps(ctx: Ctx): Record<string, unknown> {
 	const stamp = hostInputFacts(ctx);
 	const bundle = join(ctx.layout.root, HOST_BUNDLE);
 	const manifest = bundleManifest(bundle);
-	const findings = hostToolFindings(ctx.manifest.host_tools, fileDigest);
+	const findings = ctx.trace
+		? []
+		: hostToolFindings(candidateHostTools(), fileDigest);
 	if (findings.length > 0) throw new Error(findings.join("; "));
 	return {
 		bundle: {
@@ -538,6 +578,7 @@ function buildMode(): void {
 	) as DeclaredInputs;
 	// Read before the root exists, so a commit without its pins builds nothing.
 	const pins = commitVendorPins(REPO_ROOT, commit);
+	const trace = process.argv.includes("--trace-tools");
 	const { layout, canonical } = prepare();
 	const env = rootEnv(layout, zigDir());
 	const toolchain = toolchainFacts(env);
@@ -551,6 +592,7 @@ function buildMode(): void {
 		pins,
 		steps: [],
 		disk: [],
+		trace,
 	};
 	const userCache = mustRun("/usr/bin/getconf", [
 		"DARWIN_USER_CACHE_DIR",
@@ -579,10 +621,12 @@ function buildMode(): void {
 		disk: { root_kb: rootKb, steps: ctx.disk },
 		env_names: [...ENV_NAMES],
 		evidence: "executed",
-		host_tools: manifest.host_tools.map((t) => ({
-			name: t.name,
-			version: t.version,
-		})),
+		host_tools: trace
+			? "trace"
+			: candidateHostTools().map((t) => ({
+					name: t.name,
+					version: t.version,
+				})),
 		isolation,
 		isolation_failures: failures,
 		steps: ctx.steps,
@@ -595,6 +639,18 @@ function buildMode(): void {
 		JSON.stringify({ ...record, root: layout.root }, null, 1),
 	);
 	if (failures.length > 0) throw new Error(failures.join("; "));
+	// A trace build pins the host tools; the receipt comes from a build that uses them.
+	if (trace) {
+		writeOrCheck(
+			REPO_ROOT,
+			[[CANDIDATE_HOST_TOOLS, canonicalJson(traceRecord(ctx))]],
+			false,
+		);
+		console.log(
+			`RAN|candidate-root|trace commit=${commit.slice(0, 12)} steps=${ctx.steps.length} ${field} isolation_failures=0 out=${CANDIDATE_HOST_TOOLS}`,
+		);
+		return;
+	}
 	writeOrCheck(REPO_ROOT, [[receipt, canonicalJson(record)]], false);
 	console.log(
 		`RAN|candidate-root|commit=${commit.slice(0, 12)} steps=${ctx.steps.length} engine_library=${(value.engine as { admission: { library: string } }).admission.library} bundle_files=${(value.bundle as { files: number }).files} host_inputs=${(value.host_inputs as { sha256: string }).sha256} root_kb=${rootKb} ${field} isolation_failures=0`,
