@@ -412,8 +412,15 @@ describe("yen web reads the app's answer without python3", () => {
 		);
 	const answer = (reply: string, args = ["web", "reload"]) => {
 		const r = app.run(args, { env: { YEN_TEST_REPLY: reply } });
+		// The CLI leaves the answer file behind when it exits non-zero.
+		const left = userInfo()?.response_path;
+		if (left) rmSync(left, { force: true });
 		return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 	};
+	const userInfo = () =>
+		existsSync(posted)
+			? (JSON.parse(readFileSync(posted, "utf8")) as Record<string, string>)
+			: null;
 	const noPython = () =>
 		expect(app.calls().filter((c) => c[0] === "python3")).toEqual([]);
 
