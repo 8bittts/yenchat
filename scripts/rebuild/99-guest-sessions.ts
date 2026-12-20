@@ -12,8 +12,11 @@
 // Usage:
 //   bun scripts/rebuild/99-guest-sessions.ts --run <name> --ssh <target> --work <scratch dir>
 //     --forbid <user>,<host> [--tar <candidate tar>] [--baseline yen-ref-base]
-//   bun scripts/rebuild/99-guest-sessions.ts           # write the rows
+//   bun scripts/rebuild/99-guest-sessions.ts           # write the rows and the judged ESS rows
 //   bun scripts/rebuild/99-guest-sessions.ts --check   # judge the committed records offline
+//
+// The SCF rows come from the records, and the ESS rows that the judge table of
+// `lib/guest-sessions-ess.ts` names take their outcome from those rows.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -75,6 +78,7 @@ import {
 	watchScript,
 } from "./lib/guest-sessions";
 import { caseRows, checkCases, readCases } from "./lib/guest-sessions-check";
+import { ESS_FILE, essFindings, essFor } from "./lib/guest-sessions-ess";
 import { FLOWS, type Steps } from "./lib/guest-sessions-flow";
 import {
 	type Answer,
@@ -696,14 +700,21 @@ function runCase(forbid: string[]): void {
 	);
 }
 
-/** Judge the committed records offline; without `--check`, write their rows first. */
+/** Judge the committed records offline; without `--check`, write their rows and the judged ESS rows first. */
 function check(forbid: string[], write: boolean): void {
-	if (write) writeChecked(SESSIONS_ROWS, caseRows(readCases(REPO_ROOT)));
+	if (write) {
+		writeChecked(SESSIONS_ROWS, caseRows(readCases(REPO_ROOT)));
+		writeChecked(ESS_FILE, essFor(REPO_ROOT));
+	}
 	const report = checkCases(REPO_ROOT, forbid);
-	for (const line of report.errors) console.error(line);
-	if (report.status === 0) console.log(report.receipt);
-	else console.error(report.receipt);
-	process.exitCode = report.status;
+	const ess = essFindings(REPO_ROOT);
+	const errors = [...report.errors, ...ess.map((f) => `FAIL ${f}`)];
+	const status = errors.length > 0 ? 1 : 0;
+	const receipt = `${report.receipt} ess=${ess.length === 0 ? "current" : "stale"}`;
+	for (const line of errors) console.error(line);
+	if (status === 0) console.log(receipt);
+	else console.error(receipt.replace(/^RAN\|/, "FAIL|"));
+	process.exitCode = status;
 }
 
 function main(): void {

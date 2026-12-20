@@ -2037,6 +2037,13 @@ Each `PASS` or `FAIL` line of a planned check comes back with its actual and exp
 A second step starts a session with each app's own `zmx` in a home of its own, writes its build record as the app does, kills its daemon, and lists it with that app's CLI under a 10 s limit: `stale-not-live` needs neither listing to show it live, and `stale-parity` needs the same exit status, the same listing with the UUID and start time replaced, and the same socket left behind.
 The control (`--control`) gives the unknown host the trusted key, the jump case the refusing jump host, starts no session before the listing, starts one under the id the attach asks for, and keeps the candidate's stale daemon alive, so every loopback fact must fail.
 
+`lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.
+Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, or a guest run that is not coded.
+Writing the rows (`99-guest-sessions.ts` without `--check`) gives each named ESS row its status, evidence and notes.
+A row passes only when every named fact holds and every named record stands; otherwise it stays pending with the reason, and a failing fact keeps it pending, because a fail goes to the lead before it reaches a row file.
+A row that waits names the half a run observes, and its notes say how that half stands.
+`--check` fails when the ESS rows differ from what the table gives.
+
 Each pane shell keeps the nonce, counter and `SIGUSR1` answer of the survival runs, and `SIGUSR2` asks it to run one command of a fixed list inside it.
 Panes open through LaunchServices with a folder, and splits and the pane list come from `osascript` in a pane of the running app, so no key, mouse or clipboard event is sent and no privacy setting changes.
 The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so only the orphan reaper brings sessions back.
