@@ -1,0 +1,419 @@
+{
+	"capture": {
+		"evidence": "executed",
+		"explained_by": {
+			"cause": "dock-tile-release-domain",
+			"problems": [
+				"operator state changed: Library/Preferences/com.yenchat.yen.plist",
+				"run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist"
+			]
+		},
+		"host": "guest",
+		"isolation_proof": "guest: a disposable clone of the guest baseline with no other YEN, deleted after the run (the record's guest block); rebuild/guest/isolation/candidate.json judges the state isolation of this app",
+		"isolation_record": "rebuild/guest/isolation/candidate.json",
+		"kind": "runtime",
+		"provisional": false,
+		"run_problems": [
+			"operator state changed: Library/Preferences/com.yenchat.yen.plist",
+			"run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist"
+		],
+		"script": "scripts/rebuild/04-capture-runtime.ts --guest"
+	},
+	"cleanup": {
+		"descendants_left": 0,
+		"preferences_restored": true,
+		"stopped_by": "sigterm",
+		"yenverify_left": 0
+	},
+	"copy": {
+		"built_by": "scripts/manual/18-make-verify-copy.sh on the host, pushed to the guest clone",
+		"bundle_identifier": "com.yenchat.yenverify",
+		"executable": "yenverify",
+		"source": {
+			"kind": "app",
+			"manifest_sha256": "dc1110506873097ceff864bd9e772e3671ab7c0fe1fc0a1500e9e9199157af95",
+			"tar_sha256": null,
+			"yen_commit": "b195df3"
+		},
+		"source_dmg_sha256": null
+	},
+	"facts_sha256": "e21a537146ccc34a681cc86ae03b814112f567bce0666635845c9f7339b1b23d",
+	"fixture": {
+		"config": [
+			"window-save-state = never",
+			"confirm-close-surface = false",
+			"macos-applescript = true",
+			"shell-integration-features = cursor:blink,path,title,sudo",
+			"auto-update = off",
+			"theme = YEN"
+		],
+		"entry_shell": "zsh: passwd login shell with ZDOTDIR probe .zshrc",
+		"home": "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
+		"persistent_sessions": "on: defaults write com.yenchat.yenverify com.yenchat.yen.persistentSessions true before launch",
+		"zdotdir": "ZDOTDIR=<fixture-home>/zdot with a probe-only .zshrc"
+	},
+	"guest": {
+		"baseline": "yen-ref-base",
+		"cleanup": {
+			"deleted": true,
+			"host_after": {
+				"disk_free_gib": 88,
+				"memory_free_percent": 76,
+				"pressure_level": 1
+			},
+			"stop_seconds": 9
+		},
+		"clone": "rc-on",
+		"copy": {
+			"commit": "b195df3",
+			"exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+			"team": "GRNGR33Z8A",
+			"version": "1.313"
+		},
+		"generator": "scripts/rebuild/102-guest-runtime-capture.ts --run",
+		"host_before": {
+			"disk_free_gib": 88,
+			"memory_free_percent": 78,
+			"pressure_level": 1
+		},
+		"release_domain": {
+			"after": {
+				"bytes": 42,
+				"keys": [],
+				"state": "present"
+			},
+			"before": {
+				"bytes": null,
+				"keys": [],
+				"state": "absent"
+			}
+		},
+		"steps": [
+			{
+				"markers": {},
+				"name": "clone",
+				"seconds": 0
+			},
+			{
+				"markers": {
+					"build": "26B123",
+					"macos": "27.2",
+					"marker": "identify"
+				},
+				"name": "identify",
+				"seconds": 1
+			},
+			{
+				"markers": {
+					"bun": "1.5.0",
+					"developer_tools": "absent",
+					"marker": "rc-tools",
+					"release_domain_before": "absent",
+					"release_domain_before_bytes": "none",
+					"release_domain_before_keys": "",
+					"yen_before": "absent"
+				},
+				"name": "rc-tools",
+				"seconds": 4
+			},
+			{
+				"markers": {
+					"marker": "rc-app",
+					"verify_commit": "b195df3",
+					"verify_exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+					"verify_id": "com.yenchat.yenverify",
+					"verify_team": "GRNGR33Z8A",
+					"verify_version": "1.313"
+				},
+				"name": "rc-app",
+				"seconds": 1
+			},
+			{
+				"markers": {
+					"capture_exit": "1",
+					"capture_fail": "FAIL|runtime-capture|operator state changed: Library/Preferences/com.yenchat.yen.plist; run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist raw=/Users/Shared/yen-run/rc/work/runtime-run-33bTNi",
+					"capture_json": "present",
+					"copy_pid": "1269",
+					"marker": "rc-capture"
+				},
+				"name": "rc-capture",
+				"seconds": 13
+			},
+			{
+				"markers": {
+					"clt_installer_processes": "0",
+					"marker": "rc-logs",
+					"release_domain_after": "present",
+					"release_domain_after_bytes": "42",
+					"release_domain_after_keys": "",
+					"reload_signal_lines": "1",
+					"tcc_ax_accessing": "com.yenchat.yenverify",
+					"tcc_ax_functions": "<private>,TCCAccessCopyInformation,TCCAccessRequest,TCCAccessSetInternal",
+					"tcc_ax_lines": "24",
+					"tcc_ax_requesting": "com.yenchat.yenverify",
+					"tcc_ax_requests": "4",
+					"tcc_copy_lines": "188",
+					"tcc_lines": "27902",
+					"tcc_read_exit": "0",
+					"yenverify_left": "0"
+				},
+				"name": "rc-logs",
+				"seconds": 3
+			}
+		]
+	},
+	"launch": {
+		"copy_executable": "<verify-copy>/Contents/MacOS/yenverify",
+		"copy_front_ms": null,
+		"copy_launched_to_front": null,
+		"executable_in_copy": true,
+		"front_app_after": null,
+		"front_app_before": null,
+		"launched": true,
+		"method": "open -n -a <verify-copy> --env ... in a disposable guest clone with no other YEN; the probe shell in the app's first window, counted as one by the copy's own dictionary sent from that pane; no front app read; no focus, web, split or link step and no Apple event from the harness; the copy ended by SIGTERM to its recorded pid",
+		"probe_completed": true,
+		"window_count": 1,
+		"window_created": true
+	},
+	"operator_state": {
+		"changed": [
+			"Library/Preferences/com.yenchat.yen.plist"
+		],
+		"changed_paths": 1,
+		"digest_after": "f3725a0dc434ee8ccf71d1e7752cb34d3ac912be58690dede2100a4e3eeac25c",
+		"digest_before": "dfda07932aca931beec590b3b0d6fc421119196ad008dfa7d92b0e9999271e86",
+		"entries": 17,
+		"roots": "rebuild/lib operator-state OPERATOR_ROOTS",
+		"unchanged": false
+	},
+	"process": {
+		"descendants": [
+			"login",
+			"zmx-9a266eae42bd06fb",
+			"zmx-9a266eae42bd06fb",
+			"zsh",
+			"sleep"
+		],
+		"name": "yenverify"
+	},
+	"raw_manifest": [
+		{
+			"bytes": 0,
+			"name": "app-stderr.log",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 0,
+			"name": "app-stdout.log",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 0,
+			"name": "done",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 2406,
+			"name": "env.txt",
+			"sha256": "f5d42a037b44f17c709da1e543c01fbb82036217c784d0905b80f1e5c2497db5"
+		},
+		{
+			"bytes": 0,
+			"name": "guest",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 160,
+			"name": "osc133-hook.txt",
+			"sha256": "631c1d38e8d1ccf16552680d797f68eeb258644b42c50939ab13891051121235"
+		},
+		{
+			"bytes": 75,
+			"name": "osc7-spaced.txt",
+			"sha256": "b61a6beb0086f3de6a225596c88c0d6d554a160118fe69f49d8db9c34581bcff"
+		},
+		{
+			"bytes": 0,
+			"name": "pane-cwd.txt",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 0,
+			"name": "probe-env",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 6,
+			"name": "probe-go",
+			"sha256": "25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909"
+		},
+		{
+			"bytes": 183,
+			"name": "relay",
+			"sha256": "6356057e799cd2970b93e64a3bbf871d75976ab02ab686e3e9642150df344f93"
+		},
+		{
+			"bytes": 134,
+			"name": "reload-other.txt",
+			"sha256": "d409a696aae8b29c032e223197b96b63eaa6d4149b073101a3fa0596072885ab"
+		},
+		{
+			"bytes": 38,
+			"name": "reload-own.txt",
+			"sha256": "e7310f08780073c3ce2678dc772ea8fc0a5f62fc2ccf143edc9c07e52969e5f8"
+		},
+		{
+			"bytes": 99,
+			"name": "replies.txt",
+			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
+		},
+		{
+			"bytes": 573,
+			"name": "shell.txt",
+			"sha256": "c06e15a4124e271552012e0dfc5d9eb0677058c17bafff7dc12436676bebc77b"
+		},
+		{
+			"bytes": 85,
+			"name": "sudo-stub.log",
+			"sha256": "b234219684e4e27abb5f7d2b8473e95767dc0031007968a56e4ac2994e169ef3"
+		},
+		{
+			"bytes": 0,
+			"name": "tree-snapshot",
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		{
+			"bytes": 69,
+			"name": "web-target",
+			"sha256": "baf5377889cb04ab715889b9911a69b35c3d594800d3d0b95ec0f6f17030556a"
+		}
+	],
+	"shell": {
+		"credential_names_seen": 0,
+		"environment_names": [
+			"CFFIXED_USER_HOME",
+			"COLORTERM",
+			"COMMAND_MODE",
+			"HOME",
+			"LANG",
+			"LOGNAME",
+			"MANPATH",
+			"OLDPWD",
+			"OSLogRateLimit",
+			"P1_OUT",
+			"PATH",
+			"PWD",
+			"SHELL",
+			"SHLVL",
+			"SSH_AUTH_SOCK",
+			"TERM",
+			"TERMINFO",
+			"TERM_PROGRAM",
+			"TERM_PROGRAM_VERSION",
+			"TMPDIR",
+			"USER",
+			"XDG_CACHE_HOME",
+			"XDG_CONFIG_HOME",
+			"XDG_DATA_DIRS",
+			"XDG_STATE_HOME",
+			"XPC_FLAGS",
+			"XPC_SERVICE_NAME",
+			"YEN_AGENTS_STATE_DIR",
+			"YEN_BIN_DIR",
+			"YEN_CLAUDE_BIN",
+			"YEN_CONFIG_PATH",
+			"YEN_IDE_LAST_STATUS",
+			"YEN_IDE_LSP_SOCKET_DIR",
+			"YEN_IDE_STATE_DIR",
+			"YEN_P1_RUN",
+			"YEN_RESOURCES_DIR",
+			"YEN_RUN_GUARD_TOKEN",
+			"YEN_SESSIONS_DIR",
+			"YEN_SHELL_FEATURES",
+			"YEN_SURFACE_ID",
+			"YEN_TOKEN_USAGE_REPORT",
+			"YEN_UPDATE_STATE_FILE",
+			"YEN_VERSION",
+			"YEN_WELCOME_SHOWN",
+			"ZDOTDIR",
+			"ZMX_DIR",
+			"ZMX_DIR_MODE",
+			"ZMX_SESSION",
+			"_",
+			"__CFBundleIdentifier",
+			"__CF_USER_TEXT_ENCODING"
+		],
+		"harness_canary_seen": false,
+		"identity": {
+			"COLORTERM": "truecolor",
+			"TERM": "xterm-yen",
+			"TERMINFO": "<verify-copy>/Contents/Resources/terminfo",
+			"TERM_PROGRAM": "yen",
+			"TERM_PROGRAM_VERSION": "1.313"
+		},
+		"interactive": true,
+		"login": true,
+		"path_yen_bin_dir_entries": 1,
+		"replies": {
+			"da1": "\\x1b[?62;22;52c",
+			"da2": "\\x1b[>1;10;0c",
+			"xtversion": "\\x1bP>|yen 1.0.313\\x1b\\"
+		},
+		"size": {
+			"columns": 96,
+			"lines": 37
+		},
+		"surface_id_matches_zmx_session": true,
+		"tty": "/dev/ttys<N>",
+		"yen_bin_dir_seen": true,
+		"yen_browse_function_loaded": true,
+		"yen_cd_spaced_pwd": "<fixture-home>/out/tree/a b",
+		"yen_chpwd_loaded": true,
+		"yen_cli_exit": 0,
+		"yen_cli_version": "yen 1.313",
+		"yen_deferred_init_gone": true,
+		"yen_osc133_has_c": true,
+		"yen_osc133_has_d0": true,
+		"yen_osc133_has_d1": true,
+		"yen_osc133_ps1_has_a": true,
+		"yen_osc7_spaced_unescaped": true,
+		"yen_pane_cwd_exit": 0,
+		"yen_precmd_loaded": true,
+		"yen_preexec_loaded": true,
+		"yen_reload_other_exit": 1,
+		"yen_reload_other_not_running": true,
+		"yen_reload_own_exit": 0,
+		"yen_reload_own_not_found": false,
+		"yen_reload_own_reloaded": true,
+		"yen_sudo_function_loaded": true,
+		"yen_sudo_stub_calls": [
+			[
+				"--preserve-env=TERMINFO",
+				"ls"
+			],
+			[
+				"-e",
+				"f"
+			],
+			[
+				"--edit",
+				"g"
+			]
+		],
+		"yen_variables": {
+			"YEN_BIN_DIR": "<verify-copy>/Contents/Resources/bin",
+			"YEN_IDE_LAST_STATUS": "0",
+			"YEN_RESOURCES_DIR": "<verify-copy>/Contents/Resources/yen",
+			"YEN_SHELL_FEATURES": "cursor:blink,path,title,sudo",
+			"YEN_SURFACE_ID": "<uuid>",
+			"YEN_VERSION": "1.313",
+			"YEN_WELCOME_SHOWN": "1"
+		},
+		"yen_welcome_nested": "1",
+		"yen_which": "<verify-copy>/Contents/Resources/bin/yen",
+		"yen_y_cd_pwd": "<fixture-home>/out/tree/a/b",
+		"yen_y_function_loaded": true,
+		"zmx_dir_mode": "0700",
+		"zsh_version": "5.9"
+	}
+}
