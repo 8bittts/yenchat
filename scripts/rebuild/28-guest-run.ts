@@ -617,7 +617,7 @@ export function executeIn<T>(
 	const after = cleanup(target, clone);
 	if (failure || !result) {
 		console.error(
-			`FAIL|guest-run|run=${runId} step=${steps.at(-1)?.name ?? "none"} ${failure}`,
+			`FAIL|guest-run|run=${runId} last_finished_step=${steps.at(-1)?.name ?? "none"} ${failure}`,
 		);
 		process.exit(1);
 	}

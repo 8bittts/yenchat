@@ -972,8 +972,9 @@ export function orphanSessionScript(label: string): string {
 if pgrep -x yen > /dev/null; then echo "app_before=yes"; exit 1; fi
 Z="$HOME/${ZMX_STATE}"
 B="${APP_PATH}/Contents/Resources/bin/zmx"
-test -x "$B"
-test -d "$Z"
+test -x "$B" || { echo "stopped=the installed app has no zmx"; exit 1; }
+mkdir -p "$Z"
+chmod 700 "$Z"
 u=$(uuidgen)
 cd "${SE_DIR}/work/${label}"
 env -u ZMX_SESSION ZMX_DIR="$Z" ZMX_DIR_MODE=0700 perl -e 'alarm 20; exec @ARGV' "$B" run "$u" -d exec /bin/zsh -il < /dev/null > /dev/null 2>&1
