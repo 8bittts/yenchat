@@ -34,7 +34,6 @@ enum DictationPreviewPreferences {
 /// `com.yenchat.yen.dictationEnabled`: absent or false is off, and nothing of
 /// Dictation runs; true is on, and launch starts the Option + Space event tap,
 /// its timers and the menu bar item.
-@MainActor
 enum DictationEnablement {
     static let preferenceKey = "com.yenchat.yen.dictationEnabled"
 

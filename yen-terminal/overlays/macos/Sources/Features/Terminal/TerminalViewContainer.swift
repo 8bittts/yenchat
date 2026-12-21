@@ -75,7 +75,6 @@ enum DockedSidebarGeometry {
 }
 
 /// Focus, occlusion and full-screen events of one container's window, for the terminal view it hosts.
-@MainActor
 final class TerminalWindowEvents {
 	enum Event {
 		case stateChanged(NSWindow)
