@@ -315,6 +315,10 @@ describe("remove-pbxproj-target.py", () => {
 		);
 		const opens = r.text.split("{").length;
 		expect(opens).toBe(r.text.split("}").length);
+		// Xcode writes no empty section; the copy, proxy, dependency and
+		// sources sections held only removed objects.
+		expect(r.text).not.toMatch(/Begin (\w+) section \*\/\n\/\* End \1 section/);
+		expect(r.text).not.toContain("PBXCopyFilesBuildPhase");
 	});
 
 	test("a second run on the converged project changes nothing", () => {

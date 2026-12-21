@@ -10,8 +10,6 @@
 		29C15B1D2CDC3B2900520DD4 /* bat in Resources */ = {isa = PBXBuildFile; fileRef = 29C15B1C2CDC3B2000520DD4; };
 		55154BE02B33911F001622DC /* yen in Resources */ = {isa = PBXBuildFile; fileRef = 55154BDF2B33911F001622DC; };
 		552964E62B34A9B400030505 /* vim in Resources */ = {isa = PBXBuildFile; fileRef = 552964E52B34A9B400030505; };
-		819324582F24E78800A9ED8F /* DockTilePlugin.plugin in Copy DockTilePlugin */ = {isa = PBXBuildFile; fileRef = 8193244D2F24E6C000A9ED8F; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		819324642F24FF2100A9ED8F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A5B30538299BEAAB0047F10C; };
 		8F3A9B4C2FA6B88000A18D13 /* YEN.sdef in Resources */ = {isa = PBXBuildFile; fileRef = 8F3A9B4B2FA6B88000A18D13; };
 		9351BE8E3D22937F003B3499 /* nvim in Resources */ = {isa = PBXBuildFile; fileRef = 9351BE8E2D22937F003B3499; };
 		A51BFC272B30F1B800E92F16 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A51BFC262B30F1B800E92F16; };
@@ -35,13 +33,6 @@
 			remoteGlobalIDString = A5B30530299BEAAA0047F10C /* YEN */;
 			remoteInfo = YEN;
 		};
-		819324672F2502FB00A9ED8F = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A5B30529299BEAAA0047F10C;
-			proxyType = 1;
-			remoteGlobalIDString = 8193244C2F24E6C000A9ED8F /* DockTilePlugin */;
-			remoteInfo = DockTilePlugin;
-		};
 		A54F45F72E1F047A0046BD5C = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A5B30529299BEAAA0047F10C;
@@ -51,27 +42,12 @@
 		};
 /* End PBXContainerItemProxy section */
 
-/* Begin PBXCopyFilesBuildPhase section */
-		819324572F24E74E00A9ED8F /* Copy DockTilePlugin */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (
-				819324582F24E78800A9ED8F /* DockTilePlugin.plugin in Copy DockTilePlugin */,
-			);
-			name = "Copy DockTilePlugin";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
-
 /* Begin PBXFileReference section */
 		29C15B1C2CDC3B2000520DD4 /* bat */ = {isa = PBXFileReference; lastKnownFileType = folder; name = bat; path = "../yen-terminal/ghostty/zig-out/share/bat"; sourceTree = "<group>"; };
 		3B39CAA42B33949B00DABEB8 /* YENReleaseLocal.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = YENReleaseLocal.entitlements; path = inherited/macos/YENReleaseLocal.entitlements; sourceTree = "<group>"; };
 		55154BDF2B33911F001622DC /* yen */ = {isa = PBXFileReference; lastKnownFileType = folder; name = yen; path = "../yen-terminal/ghostty/zig-out/share/yen"; sourceTree = "<group>"; };
 		552964E52B34A9B400030505 /* vim */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vim; path = "../yen-terminal/ghostty/zig-out/share/vim"; sourceTree = "<group>"; };
 		810ACC9F2E9D3301004F8F92 /* YENUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YENUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		8193244D2F24E6C000A9ED8F /* DockTilePlugin.plugin */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DockTilePlugin.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
 		8F3A9B4B2FA6B88000A18D13 /* YEN.sdef */ = {isa = PBXFileReference; lastKnownFileType = text.sdef; name = YEN.sdef; path = "../yen-terminal/overlays/macos/YEN.sdef"; sourceTree = "<group>"; };
 		9351BE8E2D22937F003B3499 /* nvim */ = {isa = PBXFileReference; lastKnownFileType = folder; name = nvim; path = "../yen-terminal/ghostty/zig-out/share/nvim"; sourceTree = "<group>"; };
 		A51BFC282B30F26D00E92F16 /* YENDebug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = YENDebug.entitlements; path = inherited/macos/YENDebug.entitlements; sourceTree = "<group>"; };
@@ -92,21 +68,6 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		735A2172D31D8C02BAF34F6D = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"Features/Custom App Icon/AppIcon.swift",
-				"Features/Custom App Icon/DockTilePlugin.swift",
-				"Features/Custom App Icon/Extensions/Notification+AppIcon.swift",
-				"Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift",
-				"Helpers/Extensions/NSImage+Extension.swift",
-				"Helpers/Extensions/OSColor+Extension.swift",
-				"Helpers/Extensions/OSPasteboard+Extension.swift",
-				YEN/Ghostty.ConfigTypes.swift,
-				YEN/GhosttyPackageMeta.swift,
-			);
-			target = 8193244C2F24E6C000A9ED8F /* DockTilePlugin */;
-		};
 		CA9D6D2A905E756A0B5091B6 = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -114,32 +75,18 @@
 			);
 			target = A5B30530299BEAAA0047F10C /* YEN */;
 		};
-		E6DD7D319902E6F10C606825 = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"Features/Custom App Icon/ColorizedYENIcon.swift",
-			);
-			target = 8193244C2F24E6C000A9ED8F /* DockTilePlugin */;
-		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		2ABB271FFECFE9D5D48BA58E /* Inherited Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = "Inherited Tests"; path = inherited/macos/Tests; sourceTree = "<group>"; };
-		3DFB9247AE28BE303A6FF9C5 /* Inherited Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (735A2172D31D8C02BAF34F6D, CA9D6D2A905E756A0B5091B6, ); explicitFileTypes = {}; explicitFolders = (); name = "Inherited Sources"; path = inherited/macos/Sources; sourceTree = "<group>"; };
+		3DFB9247AE28BE303A6FF9C5 /* Inherited Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (CA9D6D2A905E756A0B5091B6, ); explicitFileTypes = {}; explicitFolders = (); name = "Inherited Sources"; path = inherited/macos/Sources; sourceTree = "<group>"; };
 		810ACCA02E9D3302004F8F92 /* YENUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = YENUITests; path = inherited/macos/YENUITests; sourceTree = "<group>"; };
-		81F82BC72E82815D001EDFA7 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (E6DD7D319902E6F10C606825, ); explicitFileTypes = {}; explicitFolders = (); name = Sources; path = "../yen-terminal/overlays/macos/Sources"; sourceTree = "<group>"; };
+		81F82BC72E82815D001EDFA7 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Sources; path = "../yen-terminal/overlays/macos/Sources"; sourceTree = "<group>"; };
 		A54F45F42E1F047A0046BD5C /* Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Tests; path = "../yen-terminal/overlays/macos/Tests"; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		810ACC9C2E9D3301004F8F92 = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		8193244A2F24E6C000A9ED8F = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -202,7 +149,6 @@
 				A5B30531299BEAAA0047F10C /* YEN.app */,
 				A54F45F32E1F047A0046BD5C /* YENTests.xctest */,
 				810ACC9F2E9D3301004F8F92 /* YENUITests.xctest */,
-				8193244D2F24E6C000A9ED8F /* DockTilePlugin.plugin */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -242,25 +188,6 @@
 			productReference = 810ACC9F2E9D3301004F8F92 /* YENUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
-		8193244C2F24E6C000A9ED8F /* DockTilePlugin */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 819324512F24E6C000A9ED8F;
-			buildPhases = (
-				819324492F24E6C000A9ED8F,
-				8193244A2F24E6C000A9ED8F,
-				8193244B2F24E6C000A9ED8F,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = DockTilePlugin;
-			packageProductDependencies = (
-			);
-			productName = DockTilePlugin;
-			productReference = 8193244D2F24E6C000A9ED8F /* DockTilePlugin.plugin */;
-			productType = "com.apple.product-type.bundle";
-		};
 		A54F45F22E1F047A0046BD5C /* YENTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A54F45FC2E1F047A0046BD5C;
@@ -292,13 +219,11 @@
 				A5B3052D299BEAAA0047F10C,
 				A5B3052E299BEAAA0047F10C,
 				A5B3052F299BEAAA0047F10C,
-				819324572F24E74E00A9ED8F /* Copy DockTilePlugin */,
 				C7CA0ACB1015DE268981E1C9 /* Bundle YEN resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				819324682F2502FB00A9ED8F,
 			);
 			fileSystemSynchronizedGroups = (
 				81F82BC72E82815D001EDFA7 /* Sources */,
@@ -325,9 +250,6 @@
 					810ACC9E2E9D3301004F8F92 = {
 						CreatedOnToolsVersion = 26.1;
 						TestTargetID = A5B30530299BEAAA0047F10C /* YEN */;
-					};
-					8193244C2F24E6C000A9ED8F = {
-						CreatedOnToolsVersion = 26.2;
 					};
 					A54F45F22E1F047A0046BD5C = {
 						CreatedOnToolsVersion = 26.0;
@@ -356,7 +278,6 @@
 			projectRoot = "";
 			targets = (
 				A5B30530299BEAAA0047F10C /* YEN */,
-				8193244C2F24E6C000A9ED8F /* DockTilePlugin */,
 				A54F45F22E1F047A0046BD5C /* YENTests */,
 				810ACC9E2E9D3301004F8F92 /* YENUITests */,
 			);
@@ -368,14 +289,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		8193244B2F24E6C000A9ED8F = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				819324642F24FF2100A9ED8F /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -467,13 +380,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		819324492F24E6C000A9ED8F = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		A54F45EF2E1F047A0046BD5C = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -495,11 +401,6 @@
 			isa = PBXTargetDependency;
 			target = A5B30530299BEAAA0047F10C /* YEN */;
 			targetProxy = 810ACCA52E9D3302004F8F92;
-		};
-		819324682F2502FB00A9ED8F = {
-			isa = PBXTargetDependency;
-			target = 8193244C2F24E6C000A9ED8F /* DockTilePlugin */;
-			targetProxy = 819324672F2502FB00A9ED8F;
 		};
 		A54F45F82E1F047A0046BD5C = {
 			isa = PBXTargetDependency;
@@ -680,93 +581,6 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TEST_TARGET_NAME = YEN;
-			};
-			name = ReleaseLocal;
-		};
-		8193244E2F24E6C000A9ED8F = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Manual;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1313;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "YEN Dock Tile Plugin";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSPrincipalClass = "";
-				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Bundles";
-				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.313;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.yenchat.yen-dock-tile";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "";
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DOCK_TILE_PLUGIN DEBUG";
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 6.0;
-				WRAPPER_EXTENSION = plugin;
-			};
-			name = Debug;
-		};
-		8193244F2F24E6C000A9ED8F = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Manual;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1313;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "YEN Dock Tile Plugin";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSPrincipalClass = "";
-				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Bundles";
-				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.313;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.yenchat.yen-dock-tile";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "";
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DOCK_TILE_PLUGIN;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 6.0;
-				WRAPPER_EXTENSION = plugin;
-			};
-			name = Release;
-		};
-		819324502F24E6C000A9ED8F = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Manual;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1313;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "YEN Dock Tile Plugin";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSPrincipalClass = "";
-				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Bundles";
-				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.313;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.yenchat.yen-dock-tile";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "";
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DOCK_TILE_PLUGIN;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 6.0;
-				WRAPPER_EXTENSION = plugin;
 			};
 			name = ReleaseLocal;
 		};
@@ -1065,16 +879,6 @@
 				810ACCA82E9D3302004F8F92,
 				810ACCA92E9D3302004F8F92,
 				810ACCAA2E9D3302004F8F92,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = ReleaseLocal;
-		};
-		819324512F24E6C000A9ED8F = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				8193244E2F24E6C000A9ED8F,
-				8193244F2F24E6C000A9ED8F,
-				819324502F24E6C000A9ED8F,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = ReleaseLocal;

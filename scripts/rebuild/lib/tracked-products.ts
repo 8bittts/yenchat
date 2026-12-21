@@ -1,4 +1,4 @@
-// Facts of a built app and plug-in for the tracked-host comparison
+// Facts of a built app for the tracked-host comparison
 // (`_docs/16-rebuild.md` → Tracked host): the executable and bundle
 // identifier from each bundle's Info.plist, the libraries and frameworks its
 // executable links, the Swift module the build emitted, and each target's
@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { mustSpawn } from "./budget-host";
 
-export const BUNDLES = ["YEN.app", "DockTilePlugin.plugin"] as const;
+export const BUNDLES = ["YEN.app"] as const;
 
 export interface BundleFacts {
 	bundle_id: string;

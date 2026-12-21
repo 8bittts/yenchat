@@ -104,19 +104,11 @@
 				"path": "inherited/macos/Assets.xcassets",
 				"target": "YEN",
 				"type": "folder.assetcatalog"
-			},
-			{
-				"build_file": "819324642F24FF2100A9ED8F",
-				"file_ref": "A5B30538299BEAAB0047F10C",
-				"name": "Assets.xcassets",
-				"path": "inherited/macos/Assets.xcassets",
-				"target": "DockTilePlugin",
-				"type": "folder.assetcatalog"
 			}
 		],
 		"scripts": [
 			{
-				"after": "Copy DockTilePlugin",
+				"after": "Resources",
 				"edits": [
 					"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/YEN.icns",
@@ -254,83 +246,6 @@
 		}
 	],
 	"settings": {
-		"DockTilePlugin": {
-			"Debug": {
-				"CODE_SIGN_STYLE": "Manual",
-				"COMBINE_HIDPI_IMAGES": "YES",
-				"CURRENT_PROJECT_VERSION": "1313",
-				"DEVELOPMENT_TEAM": "",
-				"ENABLE_USER_SCRIPT_SANDBOXING": "YES",
-				"GCC_C_LANGUAGE_STANDARD": "gnu17",
-				"GENERATE_INFOPLIST_FILE": "YES",
-				"INFOPLIST_KEY_CFBundleDisplayName": "YEN Dock Tile Plugin",
-				"INFOPLIST_KEY_NSHumanReadableCopyright": "",
-				"INFOPLIST_KEY_NSPrincipalClass": "",
-				"INSTALL_PATH": "$(LOCAL_LIBRARY_DIR)/Bundles",
-				"LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
-				"MACOSX_DEPLOYMENT_TARGET": "27.0",
-				"MARKETING_VERSION": "1.313",
-				"PRODUCT_BUNDLE_IDENTIFIER": "com.yenchat.yen-dock-tile",
-				"PRODUCT_NAME": "$(TARGET_NAME)",
-				"PROVISIONING_PROFILE_SPECIFIER": "",
-				"SKIP_INSTALL": "YES",
-				"STRING_CATALOG_GENERATE_SYMBOLS": "YES",
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DOCK_TILE_PLUGIN DEBUG",
-				"SWIFT_EMIT_LOC_STRINGS": "YES",
-				"SWIFT_VERSION": "6.0",
-				"WRAPPER_EXTENSION": "plugin"
-			},
-			"Release": {
-				"CODE_SIGN_STYLE": "Manual",
-				"COMBINE_HIDPI_IMAGES": "YES",
-				"CURRENT_PROJECT_VERSION": "1313",
-				"DEVELOPMENT_TEAM": "",
-				"ENABLE_USER_SCRIPT_SANDBOXING": "YES",
-				"GCC_C_LANGUAGE_STANDARD": "gnu17",
-				"GENERATE_INFOPLIST_FILE": "YES",
-				"INFOPLIST_KEY_CFBundleDisplayName": "YEN Dock Tile Plugin",
-				"INFOPLIST_KEY_NSHumanReadableCopyright": "",
-				"INFOPLIST_KEY_NSPrincipalClass": "",
-				"INSTALL_PATH": "$(LOCAL_LIBRARY_DIR)/Bundles",
-				"LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
-				"MACOSX_DEPLOYMENT_TARGET": "27.0",
-				"MARKETING_VERSION": "1.313",
-				"PRODUCT_BUNDLE_IDENTIFIER": "com.yenchat.yen-dock-tile",
-				"PRODUCT_NAME": "$(TARGET_NAME)",
-				"PROVISIONING_PROFILE_SPECIFIER": "",
-				"SKIP_INSTALL": "YES",
-				"STRING_CATALOG_GENERATE_SYMBOLS": "YES",
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DOCK_TILE_PLUGIN",
-				"SWIFT_EMIT_LOC_STRINGS": "YES",
-				"SWIFT_VERSION": "6.0",
-				"WRAPPER_EXTENSION": "plugin"
-			},
-			"ReleaseLocal": {
-				"CODE_SIGN_STYLE": "Manual",
-				"COMBINE_HIDPI_IMAGES": "YES",
-				"CURRENT_PROJECT_VERSION": "1313",
-				"DEVELOPMENT_TEAM": "",
-				"ENABLE_USER_SCRIPT_SANDBOXING": "YES",
-				"GCC_C_LANGUAGE_STANDARD": "gnu17",
-				"GENERATE_INFOPLIST_FILE": "YES",
-				"INFOPLIST_KEY_CFBundleDisplayName": "YEN Dock Tile Plugin",
-				"INFOPLIST_KEY_NSHumanReadableCopyright": "",
-				"INFOPLIST_KEY_NSPrincipalClass": "",
-				"INSTALL_PATH": "$(LOCAL_LIBRARY_DIR)/Bundles",
-				"LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
-				"MACOSX_DEPLOYMENT_TARGET": "27.0",
-				"MARKETING_VERSION": "1.313",
-				"PRODUCT_BUNDLE_IDENTIFIER": "com.yenchat.yen-dock-tile",
-				"PRODUCT_NAME": "$(TARGET_NAME)",
-				"PROVISIONING_PROFILE_SPECIFIER": "",
-				"SKIP_INSTALL": "YES",
-				"STRING_CATALOG_GENERATE_SYMBOLS": "YES",
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DOCK_TILE_PLUGIN",
-				"SWIFT_EMIT_LOC_STRINGS": "YES",
-				"SWIFT_VERSION": "6.0",
-				"WRAPPER_EXTENSION": "plugin"
-			}
-		},
 		"YEN": {
 			"Debug": {
 				"ASSETCATALOG_COMPILER_APPICON_NAME": "YEN",

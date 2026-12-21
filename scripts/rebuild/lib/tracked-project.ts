@@ -20,7 +20,6 @@ export const CONFIGS = ["Debug", "Release", "ReleaseLocal"] as const;
 export const SCOPES = [
 	"project",
 	"YEN",
-	"DockTilePlugin",
 	"YENTests",
 	"YENUITests",
 ] as const;
@@ -96,8 +95,6 @@ const ID = {
 	entRelease: "A5B3053D299BEAAB0047F10C",
 	entDebug: "A51BFC282B30F26D00E92F16",
 	entReleaseLocal: "3B39CAA42B33949B00DABEB8",
-	copyDockTile: "819324572F24E74E00A9ED8F",
-	copyDockTileBuild: "819324582F24E78800A9ED8F",
 } as const;
 
 interface TargetIds {
@@ -135,29 +132,6 @@ const TARGETS: Record<string, TargetIds> = {
 			Debug: "A5B30541299BEAAB0047F10C",
 			Release: "A5B30542299BEAAB0047F10C",
 			ReleaseLocal: "3B39CAA32B33946300DABEB8",
-		},
-		dependency: {
-			id: "819324682F2502FB00A9ED8F",
-			proxy: "819324672F2502FB00A9ED8F",
-			target: "DockTilePlugin",
-			info: "DockTilePlugin",
-		},
-		group: null,
-	},
-	DockTilePlugin: {
-		id: "8193244C2F24E6C000A9ED8F",
-		product: "8193244D2F24E6C000A9ED8F",
-		productName: "DockTilePlugin.plugin",
-		productType: "com.apple.product-type.bundle",
-		explicitType: "wrapper.cfbundle",
-		sources: "819324492F24E6C000A9ED8F",
-		frameworks: "8193244A2F24E6C000A9ED8F",
-		resources: "8193244B2F24E6C000A9ED8F",
-		list: "819324512F24E6C000A9ED8F",
-		configs: {
-			Debug: "8193244E2F24E6C000A9ED8F",
-			Release: "8193244F2F24E6C000A9ED8F",
-			ReleaseLocal: "819324502F24E6C000A9ED8F",
 		},
 		dependency: null,
 		group: null,
@@ -209,6 +183,13 @@ const TARGETS: Record<string, TargetIds> = {
 		group: null,
 	},
 };
+
+/**
+ * Targets the reference project once had and the host no longer builds. A
+ * host plan row that still names one adds no membership exception; any other
+ * unknown target fails the render.
+ */
+const RETIRED_TARGETS = new Set(["DockTilePlugin"]);
 
 const PROJECT_CONFIGS: Record<string, string> = {
 	Debug: "A5B3053E299BEAAB0047F10C",
@@ -272,11 +253,15 @@ function exceptionObjects(
 ): Map<string, string[]> {
 	const byGroup = new Map<string, string[]>();
 	for (const set of sets) {
+		if (RETIRED_TARGETS.has(set.target)) continue;
+		const target = TARGETS[set.target];
+		if (!target)
+			throw new Error(`exception set for unknown target ${set.target}`);
 		const id = newId(`exceptions:${set.group}:${set.target}`);
 		objects[id] = {
 			isa: "PBXFileSystemSynchronizedBuildFileExceptionSet",
 			membershipExceptions: set.paths,
-			target: TARGETS[set.target]?.id ?? "",
+			target: target.id,
 		};
 		byGroup.set(set.group, [...(byGroup.get(set.group) ?? []), id]);
 	}
@@ -374,18 +359,9 @@ function addFiles(
 	};
 	objects[ID.carbonBuild] = { isa: "PBXBuildFile", fileRef: ID.carbonRef };
 	objects[ID.engineBuild] = { isa: "PBXBuildFile", fileRef: ID.engineRef };
-	objects[ID.copyDockTileBuild] = {
-		isa: "PBXBuildFile",
-		fileRef: TARGETS.DockTilePlugin?.product as string,
-		settings: { ATTRIBUTES: ["CodeSignOnCopy", "RemoveHeadersOnCopy"] },
-	};
 	names.set(ID.sparkleBuild, "Sparkle in Frameworks");
 	names.set(ID.carbonBuild, "Carbon.framework in Frameworks");
 	names.set(ID.engineBuild, "YENKit.xcframework in Frameworks");
-	names.set(
-		ID.copyDockTileBuild,
-		"DockTilePlugin.plugin in Copy DockTilePlugin",
-	);
 }
 
 function addResources(
@@ -505,17 +481,15 @@ function addTarget(
 			.map((r) => r.build_file),
 	);
 	const phases = [t.sources, t.frameworks, t.resources];
-	if (isApp) {
-		objects[ID.copyDockTile] = {
-			...phase("PBXCopyFilesBuildPhase", [ID.copyDockTileBuild]),
-			dstPath: "",
-			dstSubfolderSpec: "13",
-			name: "Copy DockTilePlugin",
-		};
-		phases.push(ID.copyDockTile);
-	}
+	const kinds = new Map([
+		[t.sources, "Sources"],
+		[t.frameworks, "Frameworks"],
+		[t.resources, "Resources"],
+	]);
 	for (const s of model.bundle.scripts.filter((x) => x.target === name)) {
-		const after = phases.findIndex((id) => names.get(id) === s.after);
+		const after = phases.findIndex(
+			(id) => (names.get(id) ?? kinds.get(id)) === s.after,
+		);
 		if (after < 0)
 			throw new Error(`${s.name}: no phase named ${s.after} in ${name}`);
 		phases.splice(after + 1, 0, scriptId(s));
@@ -568,9 +542,6 @@ function addProject(objects: Record<string, PDict>, model: ProjectModel): void {
 					CreatedOnToolsVersion: "26.1",
 					TestTargetID: TARGETS.YEN?.id as string,
 				},
-				[TARGETS.DockTilePlugin?.id as string]: {
-					CreatedOnToolsVersion: "26.2",
-				},
 				[TARGETS.YENTests?.id as string]: {
 					CreatedOnToolsVersion: "26.0",
 					TestTargetID: TARGETS.YEN?.id as string,
@@ -591,7 +562,7 @@ function addProject(objects: Record<string, PDict>, model: ProjectModel): void {
 		productRefGroup: ID.products,
 		projectDirPath: "",
 		projectRoot: "",
-		targets: ["YEN", "DockTilePlugin", "YENTests", "YENUITests"].map(
+		targets: ["YEN", "YENTests", "YENUITests"].map(
 			(n) => TARGETS[n]?.id as string,
 		),
 	};
@@ -623,7 +594,7 @@ function addMainGroups(
 	};
 	objects[ID.products] = {
 		isa: "PBXGroup",
-		children: ["YEN", "YENTests", "YENUITests", "DockTilePlugin"].map(
+		children: ["YEN", "YENTests", "YENUITests"].map(
 			(n) => TARGETS[n]?.product as string,
 		),
 		name: "Products",
@@ -659,7 +630,6 @@ export function renderProject(
 	addFiles(objects, names);
 	addResources(objects, model, names);
 	addScripts(objects, model, names);
-	names.set(ID.copyDockTile, "Copy DockTilePlugin");
 	for (const name of Object.keys(TARGETS))
 		addTarget(objects, model, name, names);
 	addProject(objects, model);

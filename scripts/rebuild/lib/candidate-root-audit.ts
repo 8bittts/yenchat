@@ -16,7 +16,7 @@ export const CANDIDATE_AUDIT = `${CANDIDATE_DIR}/audit.json`;
 export const CANDIDATE_CONTROLS = `${CANDIDATE_DIR}/controls.json`;
 
 /** The targets a plain ReleaseLocal build of the scheme compiles. */
-const BUILT_TARGETS = ["YEN", "DockTilePlugin"];
+const BUILT_TARGETS = ["YEN"];
 
 /**
  * Header copies in the host build's products (`Build/Products/<config>/include`,

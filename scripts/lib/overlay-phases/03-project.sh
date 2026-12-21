@@ -70,4 +70,12 @@ if [ -f "$INFO_PLIST" ]; then
     # Remove screen capture usage description: own-window screenshot capture does not request
     # system-wide screen recording permission, so this key only broadens prompt surface.
     plist_delete "$INFO_PLIST" "NSScreenCaptureUsageDescription"
+
+    # 2.000 ships no Dock tile plug-in, so the app names none to load.
+    plist_delete "$INFO_PLIST" "NSDockTilePlugIn"
 fi
+
+# 2.000 ships no Dock tile plug-in: remove its target, its build phases and
+# the app's step that embeds it. The script fails when a part is left behind.
+PBXPROJ_FILE="macos/YEN.xcodeproj/project.pbxproj"
+python3 "$REPO_ROOT/scripts/lib/remove-pbxproj-target.py" "$PBXPROJ_FILE" DockTilePlugin || exit 1

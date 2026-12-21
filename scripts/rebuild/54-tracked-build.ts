@@ -101,12 +101,7 @@ export interface FullBuild {
 	compiled: Record<string, string[]>;
 	bundles: Record<string, BundleFacts>;
 }
-export const SWIFT_TARGETS = [
-	"YEN",
-	"DockTilePlugin",
-	"YENTests",
-	"YENUITests",
-];
+export const SWIFT_TARGETS = ["YEN", "YENTests", "YENUITests"];
 
 /** Space a build needs above the shared floor before it starts. */
 const BUILD_MARGIN_KB = 6 * 1024 * 1024;
@@ -167,9 +162,9 @@ export function undefinedSymbols(log: string): string[] {
 	return [...out].sort();
 }
 
-/** Targets an action builds: plain `build` of the scheme builds the app and its plug-in only. */
+/** Targets an action builds: plain `build` of the scheme builds the app only. */
 export function builtTargets(action: string): string[] {
-	return action === "build" ? ["YEN", "DockTilePlugin"] : SWIFT_TARGETS;
+	return action === "build" ? ["YEN"] : SWIFT_TARGETS;
 }
 
 /** The build environment: scratch HOME, TMPDIR and caches, no operator variables. */

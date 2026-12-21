@@ -41,9 +41,9 @@ export const ROWS_FILE = "rebuild/rows/tracked-host.jsonl";
 export const LEDGER_FILE = "rebuild/tracked/ledger.json";
 export const REFERENCE_FILE = "rebuild/tracked/reference-build.json";
 const OWNER = "_docs/16-rebuild.md";
-/** The reference pipeline builds the app and plug-in in ReleaseLocal only. */
+/** The reference pipeline builds the app in ReleaseLocal only. */
 const REFERENCE_CONFIG = "ReleaseLocal";
-const REFERENCE_TARGETS = ["YEN", "DockTilePlugin"];
+const REFERENCE_TARGETS = ["YEN"];
 
 export interface Reference {
 	configuration: string;
