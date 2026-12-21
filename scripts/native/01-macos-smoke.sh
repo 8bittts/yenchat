@@ -252,6 +252,18 @@ case "$MODE" in
                 -only-testing:YENTests/UpdateSignalTests
                 -only-testing:YENTests/UpdateDownloadSizeTests
                 -only-testing:YENTests/AutoUpdateConfigTests
+                -only-testing:YENTests/CommandLineOpenFileFilterTests
+                -only-testing:YENTests/CommandPaletteFilterTests
+                -only-testing:YENTests/KeyboardLayoutTests
+                -only-testing:YENTests/KeyboardShortcutTranslationTests
+                -only-testing:YENTests/KeyEventSynthesizeTests
+                -only-testing:YENTests/NSColorDistanceTests
+                -only-testing:YENTests/QuickTerminalScreenStateCacheTests
+                -only-testing:YENTests/ScriptKeyEventCommandTests
+                -only-testing:YENTests/SurfaceViewAppKitTests
+                -only-testing:YENTests/SurfaceView_SearchStateTests
+                -only-testing:YENTests/URLTests
+                -only-testing:YENTests/UntrustedURLTests
             )
 
             echo "YEN macOS fast smoke"

@@ -32,11 +32,12 @@ import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT, run } from "./lib/host";
 import {
 	type CapturedTest,
+	HOST_PROJECT,
 	type Invocation,
 	LANES,
 	type LaneCapture,
 	type LaneResult,
-	laneInvocations,
+	treeInvocations,
 } from "./lib/native-lanes";
 import {
 	diffSnapshots,
@@ -45,7 +46,6 @@ import {
 	snapshotLaneState,
 } from "./lib/operator-state";
 
-const MIRROR_PROJECT = "yen-terminal/ghostty/macos/YEN.xcodeproj";
 const TEST_BINARY =
 	"Build/Products/Debug/YEN.app/Contents/PlugIns/YENTests.xctest/Contents/MacOS/YENTests";
 const LANE_TIMEOUT_MS = 60 * 60 * 1000;
@@ -286,11 +286,11 @@ function runLane(name: string, work: string, derived: string): void {
 	if (lane.blocked) throw new Error(`lane ${name} is blocked: ${lane.blocked}`);
 	if (lane.desktop && !process.argv.includes("--dedicated-session"))
 		throw new Error(`lane ${name} ${lane.desktop}`);
-	const project = join(REPO_ROOT, argValue("--project") ?? MIRROR_PROJECT);
+	const project = join(REPO_ROOT, argValue("--project") ?? HOST_PROJECT);
 	const dir = join(work, "lanes", name);
 	if (existsSync(dir)) throw new Error(`${dir} exists; use a fresh work dir`);
 	mkdirSync(dir, { recursive: true });
-	const invocations = laneInvocations(lane, (p) =>
+	const invocations = treeInvocations(lane, (p) =>
 		readFileSync(join(REPO_ROOT, p), "utf8"),
 	);
 	const sampler = startWindowSampler(work, name, derived);
