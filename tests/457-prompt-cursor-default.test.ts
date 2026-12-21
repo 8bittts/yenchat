@@ -13,9 +13,8 @@ import { installShellIntegration } from "./fixtures/engine-shell";
 import { scratch, underScript, zshrc } from "./fixtures/scripted-pane";
 
 // The cursor style that Settings shows is the style the prompt shows, before
-// and after the first save. Settings writes `no-cursor`; a config that it
-// never saved has no `shell-integration-features` line, so the engine's own
-// default must be the same. The engine names the features that are on in
+// and after the first save. Settings writes no `shell-integration-features`
+// line (tests/474), so the engine's own default decides. The engine names the features that are on in
 // YEN_SHELL_FEATURES, and its scripts change the cursor only for `cursor`. An
 // explicit `cursor` in the user's file still turns the engine's bar on.
 
@@ -108,22 +107,13 @@ describe("the engine's default for the cursor feature", () => {
 		expect(r.status).not.toBe(0);
 	});
 
-	test("is applied with YEN's other option defaults, and Settings has the same one", () => {
+	test("is applied with YEN's other option defaults", () => {
 		expect(
 			readFileSync(
 				join(ROOT, "scripts/lib/overlay-phases/07-patches.sh"),
 				"utf8",
 			),
 		).toMatch(new RegExp(`^apply_overlay_patch ${PATCH}$`, "m"));
-		expect(
-			readFileSync(
-				join(
-					ROOT,
-					"yen-terminal/overlays/macos/Sources/Features/Settings/ManagedConfigSetting.swift",
-				),
-				"utf8",
-			),
-		).toContain('static let defaultShellIntegrationFeatures = "no-cursor"');
 	});
 });
 

@@ -34,6 +34,7 @@ import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
 const ROOT = join(import.meta.dir, "..");
 const SETTINGS =
 	"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsController.swift";
+const RETIRED_KEY = "shell-integration-features";
 const reference = JSON.parse(
 	readFileSync(join(ROOT, "rebuild/reference.json"), "utf8"),
 ) as { app: { commit: string } };
@@ -65,7 +66,7 @@ const mainText = () => {
 };
 
 describe("the 1.313 config fixture", () => {
-	test("holds a line for every key the Settings table manages, in the release and in this tree", () => {
+	test("holds a line for every key the release's Settings table manages, and this tree manages all but the retired one", () => {
 		const head = managedKeys(readFileSync(join(ROOT, SETTINGS), "utf8"));
 		const shown = spawnSync(
 			"git",
@@ -75,7 +76,9 @@ describe("the 1.313 config fixture", () => {
 		expect(shown.status).toBe(0);
 		const release = managedKeys(shown.stdout);
 		expect(release.length).toBeGreaterThan(15);
-		expect(release).toEqual(head);
+		// The release wrote this key on each save; this tree leaves it to the user.
+		expect(release).toContain(RETIRED_KEY);
+		expect(head).toEqual(release.filter((key) => key !== RETIRED_KEY));
 		expect([...COMPAT_MANAGED_KEYS].sort()).toEqual(release);
 		const lines = mainText().split("\n");
 		for (const key of COMPAT_MANAGED_KEYS)

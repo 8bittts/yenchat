@@ -1885,7 +1885,6 @@ struct SettingsConfigMergeTests {
             "notify-on-command-finish",
             "notify-on-command-finish-action",
             "notify-on-command-finish-after",
-            "shell-integration-features",
             "background-opacity",
             "window-padding-x",
             "window-padding-y",
@@ -2080,6 +2079,26 @@ struct SettingsConfigMergeTests {
         #expect(doc.merged(intoExistingLines: existing) == existing)
     }
 
+    @Test func managedDocumentKeepsEveryLineOfAKeyItDoesNotWrite() {
+        // The engine uses the last line, so dropping it would change the setting.
+        let doc = ManagedConfigDocument(
+            settings: [ManagedConfigDocument.Entry(key: "font-size", value: "16")],
+            hasSelectedTheme: false,
+            hasBackgroundImage: false
+        )
+        let merged = doc.merged(intoExistingLines: [
+            "shell-integration-features = sudo",
+            "font-size = 12",
+            "shell-integration-features = cursor",
+            "font-size = 14",
+        ])
+        #expect(merged == [
+            "shell-integration-features = sudo",
+            "font-size = 16",
+            "shell-integration-features = cursor",
+        ])
+    }
+
     @Test func managedDocumentDropsLegacyTabSidebarAndKeepsSplitOpacity() {
         let doc = ManagedConfigDocument(
             settings: [],
@@ -2135,6 +2154,23 @@ struct SettingsConfigMergeTests {
         #expect(written.contains("font-size = 16"))
         #expect(!written.contains("font-size = 13.5"))
         #expect(written.contains("window-padding-x = 2,4"))
+    }
+
+    @Test func aSaveLeavesTheUsersShellIntegrationFeaturesAlone() {
+        let controller = SettingsController.shared
+
+        for line in [
+            "shell-integration-features = cursor:blink, sudo",
+            "shell-integration-features = no-cursor,no-title",
+        ] {
+            let saved = controller.mergedManagedConfigForTesting(existingContents: line)
+                .components(separatedBy: .newlines)
+            #expect(saved.filter { $0.hasPrefix("shell-integration-features") } == [line])
+            #expect(saved.contains { $0.hasPrefix("font-size = ") })
+        }
+
+        let withoutTheKey = controller.mergedManagedConfigForTesting(existingContents: "font-size = 12")
+        #expect(!withoutTheKey.contains("shell-integration-features"))
     }
 
     @Test func aRepeatedManagedKeyIsNotPreserved() throws {
