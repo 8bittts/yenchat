@@ -8,6 +8,7 @@ import {
 	codeSlotAt,
 	MSGSEND,
 	machoOf,
+	OBJC_BRANCH,
 	OBJC_LOAD,
 	OBJC_SELECTOR,
 	OBJC_STUBS_AT,
@@ -162,6 +163,14 @@ describe("a later build is refused", () => {
 		expect(findings(broken(false), broken(true))).toEqual([
 			`${hex(STUB_LOAD(0) + 1)} (__TEXT,__stubs): the stub at ${hex(BASE + STUBS_AT)} is not a GOT load and a branch`,
 		]);
+		const tail = (swap: boolean) => {
+			const out = machoOf(variant(swap));
+			out.writeUInt32LE(0xd503201f, OBJC_BRANCH(0)); // nop in place of br x16
+			return out;
+		};
+		expect(findings(tail(false), tail(true))).toEqual([
+			`${hex(OBJC_LOAD(0) + 1)} (__TEXT,__objc_stubs): the stub at ${hex(BASE + OBJC_STUBS_AT)} is not a GOT load and a branch`,
+		]);
 	});
 
 	test("for a difference in a stub section none of whose stubs was read", () => {
@@ -219,6 +228,21 @@ describe("the link form, which each build records alone", () => {
 		expect(
 			linkForm(machoOf(variant(true, { objc: [-1, 0, 0] }))).sha256,
 		).not.toBe(base);
+	});
+
+	test("differs when the slots the stubs load are no binds", () => {
+		const unbound = (objc: number) =>
+			linkForm(
+				machoOf(
+					variant(false, {
+						slots: [0, null, null, 1],
+						stubs: [0, 3],
+						objc: [objc],
+					}),
+				),
+			);
+		expect(unbound(1).sha256).not.toBe(unbound(2).sha256);
+		expect(unbound(1).stubs).toBe(2);
 	});
 
 	test("of a signed file sets aside only the code hashes of the pages it masks", () => {
