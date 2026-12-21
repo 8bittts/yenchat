@@ -85,7 +85,7 @@ const linkOf = (b: CandidateBuild) => {
 
 describe("a later build whose executable is a link variant of the first", () => {
 	test("is admitted when both link forms hold", () => {
-		expect(judge(() => {})).toEqual([]);
+		expect(judge(() => undefined)).toEqual([]);
 	});
 
 	test("the pair fixture, with equal bytes and no link records, is admitted as before", () => {

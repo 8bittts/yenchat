@@ -1757,7 +1757,7 @@ Each file whose raw digest differs must be of one of these kinds; any other diff
 
 | Kind | Proof | File that differs in the pair |
 |------|-------|--------------------------|
-| Mach-O file | The same `unsigned_sha256`, and a signature record that differs explains the signature | `Contents/MacOS/yen` |
+| Mach-O file | The same `unsigned_sha256`, or the same link form without the signature (below), and a signature record that differs explains the signature | `Contents/MacOS/yen` |
 | Asset catalog | The same `catalog_sha256` | `Contents/Resources/Assets.car` |
 | JSON file | The same `order_free_sha256` | `Metadata.appintents/extract.actionsdata` |
 | Signature record | Its content and its executable, as below | `Contents/_CodeSignature/CodeResources` |
@@ -1775,8 +1775,20 @@ With the first build's record digest in that place, the second executable has ex
 On Xcode 27.3 (27C47) two builds of one commit at one path differ in 1,071 bytes of `Contents/MacOS/yen` with signatures removed: the 16 bytes of `LC_UUID`, and one byte in each of 1,054 `__objc_stubs` stubs and one `__stubs` stub, which load one or the other of two GOT slots that both bind `_objc_msgSend`.
 Everything else is byte-equal.
 The two Xcode 27.2 builds of the pair fixture have equal unsigned bytes.
-So on 27.3 a later build of a commit is not admitted as the first build; the choice between a link setting that fixes the slot order and a proof that sets these bytes aside is open.
 The comparison used `codesign --remove-signature`, `cmp`, `otool -v -s __TEXT __objc_stubs` and `dyld_info -fixups` on the two archives' executables, and of the other files only the app's signature record and `Assets.car`, whose `catalog_sha256` is equal, differ.
+The plain stub is the one the engine's direct calls of `_objc_msgSend` use, and the selector stubs are the ones the linker makes for the app's `objc_msgSend$<selector>` calls.
+Both slots bind import 0x3DC of the chained fixups, `_objc_msgSend` of `libobjc` (library ordinal 5).
+Which of the two slots each kind of stub loads changes from build to build, and the app's link command already passes `-reproducible`.
+
+A later executable whose bytes without a signature differ is admitted only as a link variant (`scripts/rebuild/lib/link-variant.ts`).
+`linkVariantProof` judges two executables byte by byte: every differing byte must be inside `LC_UUID`, or in the `adrp` and `ldr` of a stub that loads a GOT slot, where the slots both builds' stubs load are binds of one symbol of one library ordinal, by the chained fixups of each file.
+Any other byte, a stub that is not a GOT load and a branch, a stub section of a layout it does not read, a slot that is a rebase or no GOT slot, files of two sizes and a file it cannot read are findings (`tests/308-link-variant.test.ts`).
+`linkForm` is the same rule for one file alone: the digest of the file with those bytes zeroed, and each such stub's binding listed.
+Of a signed file it also zeroes the code hash of each page that holds a zeroed byte, so the entitlements, the requirements and every other signature byte are still compared.
+`49 --bundle` records both link forms of each thin arm64 Mach-O file as `links` in the build's bundle record, and `sealOf` records the resealed executable's link form.
+The equality rule then admits a Mach-O file whose `unsigned_sha256` differs only when both records hold one link form without the signature, and the seal holds when the resealed later executable has the first build's signed link form (`resealedIsFirst`, `tests/309-link-variant-builds.test.ts`).
+A record made before the rule holds no link forms, so the pinned candidate admits no second build until its own bundle record is made again with `49 --bundle`.
+`107-link-variant.ts --first-tar <tar> --later-tar <tar> --dir <empty dir>` applies the rule to two archives and admits the 27.3 pair: 1,071 differing bytes, 16 in `LC_UUID` and 1,055 stub loads (`tests/310-link-variant-script.test.ts`).
 
 `admittedBuilds` gives the digests of each build together and throws when a build's records disagree or a later build is not equal.
 A guest record names its archive by the tar, and its manifest, commit and executable digests must be of that same archive (`pinsOfBuild` in `scripts/rebuild/lib/guest-survival-check.ts`); digests of two archives in one record fail.
@@ -1790,7 +1802,8 @@ The equality does not prove these points:
 - `order_free_sha256` leaves out list order, so an effect of the order of App Intents parameters is not excluded.
 - The manifests hold no file modes and no extended attributes.
 - The audit, its controls and the maps are of the first build's root; a second root has a receipt and no audit.
-- `49 --bundle` reads the resealed digest and the tar digest from the archive; the offline checks cannot compute either again, because the archive is not in the repository.
+- `49 --bundle` reads the resealed digest, the link forms and the tar digest from the archive; the offline checks cannot compute them again, because the archive is not in the repository.
+- A link variant's set-aside code hashes are not compared; the bytes of their pages are, through the link form.
 
 ```bash
 bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha> --build 2
