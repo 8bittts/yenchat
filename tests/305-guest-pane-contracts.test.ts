@@ -21,6 +21,7 @@ import {
 } from "../scripts/rebuild/104-guest-pane-contracts";
 import {
 	checksOf,
+	configLines,
 	filesOf,
 	HOOK_DIRS,
 	judgePane,
@@ -807,5 +808,84 @@ describe("the ide-auto-context fact against the real CLI and integration", () =>
 		expect(control.rc).toBe(0);
 		expect(control.checks["ide.outside"]).toBe("no");
 		expect(factHolds(control.checks, "ide-auto-context")).toBe(false);
+	}, 60_000);
+});
+
+describe("the resources-dir-only fact against the bundled .zshenv", () => {
+	const resLaunch = () =>
+		LAUNCHES.findIndex((l) => l.panes.includes("res")) + 1;
+
+	test("the res pane has a launch of its own, appended after the others", () => {
+		expect(LAUNCHES.at(-1)?.panes).toEqual(["res"]);
+		expect(LAUNCHES[0]?.panes).not.toContain("res");
+		expect(LAUNCHES.findIndex((l) => l.privacy)).toBe(3);
+		const env = (control: boolean) =>
+			configLines(resLaunch(), control).filter((l) => l.startsWith("env = "));
+		expect(env(false)).toEqual([
+			`env = YEN_RESOURCES_DIR=${PC_DIR}/res`,
+			`env = PATH=${PC_DIR}/pathres:/usr/bin:/bin:/usr/sbin:/sbin`,
+		]);
+		expect(env(true)).toEqual([
+			`env = PATH=${PC_DIR}/pathres:/usr/bin:/bin:/usr/sbin:/sbin`,
+		]);
+		for (let n = 1; n < LAUNCHES.length; n++)
+			expect(configLines(n, false).join("\n")).not.toContain("env = ");
+		for (const control of [false, true])
+			expect(filesOf(control)["$HOME/.zshenv"]).not.toContain(
+				"YEN_RESOURCES_DIR",
+			);
+	});
+
+	test("the synthetic copy runs only when YEN_RESOURCES_DIR is set before the shell starts", async () => {
+		/** The engine sets the bundle's own folder; a config `env` entry, applied after it, wins. */
+		const run = async (name: string, control: boolean, late: boolean) => {
+			const d = materialize(name, control);
+			const bundle = join(dirname(d.pc), "bundle/yen");
+			for (const [dir, mark] of [
+				[bundle, "welcome-bundle"],
+				[join(d.pc, "res"), "welcome-synthetic"],
+			] as const) {
+				mkdirSync(join(dir, "shell-integration"), { recursive: true });
+				writeFileSync(
+					join(dir, "shell-integration/yen-welcome.sh"),
+					`: > "${d.pc}/out/${mark}"\n`,
+				);
+			}
+			const env: Record<string, string> = { YEN_RESOURCES_DIR: bundle };
+			for (const l of configLines(resLaunch(), control)) {
+				const m = /^env = ([A-Z_]+)=(.*)$/.exec(l);
+				if (m) env[m[1] as string] = (m[2] as string).replaceAll(PC_DIR, d.pc);
+			}
+			// The first record's way: the user's .zshenv sets both, after the welcome has run.
+			if (late)
+				writeFileSync(
+					join(d.home, ".zshenv"),
+					`export PC="${d.pc}"\nexport YEN_RESOURCES_DIR="$PC/res"; export PATH="$PC/pathres:$PATH"\n`,
+				);
+			const rc = await paneShell(d, "res", env, ["exit"]);
+			const out = {
+				rc,
+				checks: outChecks(d, "res"),
+				bundleRan: existsSync(join(d.pc, "out/welcome-bundle")),
+			};
+			dropRun(d);
+			return out;
+		};
+		const [candidate, control, late] = await Promise.all([
+			run("res", false, false),
+			run("res-control", true, false),
+			run("res-late", false, true),
+		]);
+		expect(candidate).toEqual({
+			rc: 0,
+			checks: { "res.synthetic": "yes", "res.path-unused": "yes" },
+			bundleRan: false,
+		});
+		expect(factHolds(candidate.checks, "resources-dir-only")).toBe(true);
+		expect(control).toMatchObject({ rc: 0, bundleRan: true });
+		expect(control.checks["res.synthetic"]).toBe("no");
+		expect(factHolds(control.checks, "resources-dir-only")).toBe(false);
+		expect(late).toMatchObject({ rc: 0, bundleRan: true });
+		expect(late.checks["res.synthetic"]).toBe("no");
 	}, 60_000);
 });
