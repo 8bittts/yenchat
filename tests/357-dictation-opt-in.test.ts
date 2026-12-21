@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 
 // Dictation is opt-in in 2.000. A new install starts no event tap, timer,
 // menu bar item, permission request or onboarding window until the user turns
-// Dictation on; a 1.313 install that already granted Accessibility keeps it on.
+// Dictation on. That holds for a 1.313 install too: 2.000 carries no continuity.
 // Nothing here compiles, so these contracts read the overlay sources.
 
 const repoRoot = process.cwd();
@@ -73,37 +73,32 @@ describe("dictation opt-in", () => {
 		const calls = launch.match(/DictationController\.shared\.setup\(\)/g) ?? [];
 		expect(calls).toHaveLength(1);
 		expect(launch).toMatch(
-			/if DictationEnablement\.resolveAtLaunch\(\) \{\s*DictationController\.shared\.setup\(\)\s*\}/,
+			/if DictationEnablement\.isEnabled \{\s*DictationController\.shared\.setup\(\)\s*\}/,
 		);
 		expect(filesContaining("DictationController.shared.setup()")).toEqual([
 			appDelegatePath,
 		]);
 	});
 
-	test("one preference holds the choice and the launch decision is pure", () => {
+	test("one preference holds the choice, with no upgrade rule", () => {
 		const enablement = enablementSource();
 		expect(enablement).toContain(
 			'static let preferenceKey = "com.yenchat.yen.dictationEnabled"',
 		);
-		const decision = body(enablement, "static func launchDecision(");
-		expect(decision).not.toContain("UserDefaults");
-		expect(decision).not.toContain("AXIsProcessTrusted");
-		expect(enablement).toMatch(
-			/nonisolated static func launchDecision\(\s*storedChoice: Bool\?,\s*hasEarlierLaunchEvidence: Bool,\s*accessibilityTrusted: \(\) -> Bool\s*\) -> LaunchDecision/,
-		);
-	});
-
-	test("earlier-launch evidence is read from the stored domain only", () => {
-		const enablement = enablementSource();
-		const resolve = body(enablement, "static func resolveAtLaunch()");
-		expect(resolve).toContain("isRunningUnderXCTest()");
-		expect(resolve).toContain("persistentDomain(forName:");
-		expect(resolve).toContain("AXIsProcessTrusted()");
-		expect(enablement).toContain("OnboardingController.hasCompletedSetupKey");
-		expect(enablement).toContain("OnboardingController.hasDismissedSetupKey");
-		// Accessibility is asked only by the launch decision, never by a getter
-		// that SwiftUI may read on every render.
-		expect(enablement.match(/AXIsProcessTrusted\(\)/g) ?? []).toHaveLength(1);
+		// Absent or false is off and true is on, for every install: 2.000 carries
+		// no 1.313 continuity, so launch reads no earlier-launch evidence, asks no
+		// Accessibility state and writes no key.
+		for (const retired of [
+			"AXIsProcessTrusted",
+			"persistentDomain",
+			"hasCompletedSetup",
+			"hasDismissedSetup",
+			"launchDecision",
+			"resolveAtLaunch",
+		]) {
+			expect(enablement).not.toContain(retired);
+		}
+		expect(filesContaining("resolveAtLaunch")).toEqual([]);
 		const getter = body(read(settingsPath), "var dictationEnabled: Bool");
 		expect(getter).toContain("access(keyPath: \\.dictationEnabled)");
 		expect(getter).toContain("DictationEnablement.isEnabled");
