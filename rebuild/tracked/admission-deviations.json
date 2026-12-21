@@ -9,7 +9,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift",
+			"cause": "reads AppDelegate@macos/Sources/App/AppDelegate.swift; TabSidebarBuildStatusStore@macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift",
 			"path": "macos/Sources/App/AppDelegate+Build.swift",
 			"recorded_order": 47,
 			"source": "resolver"
@@ -765,7 +765,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; WorkspaceTabAccessory@macos/Sources/Features/Terminal/WorkspaceTabAccessory.swift; remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift",
+			"cause": "reads PaneSessionRecords@macos/Sources/Features/Sessions/PaneSessionState.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift; TerminalController@macos/Sources/Features/Terminal/TerminalController.swift; WorkspaceTabAccessory@macos/Sources/Features/Terminal/WorkspaceTabAccessory.swift; remotePaneIdentity@macos/Sources/Features/Sessions/RemotePanes.swift",
 			"path": "macos/Sources/Features/Splits/PaneActivity.swift",
 			"recorded_order": 46,
 			"source": "resolver"
@@ -1500,7 +1500,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; applicationWillTerminate,panelFrame,registerScratchpadObservers@macos/Sources/Features/Scratchpad/ScratchpadAnchoring.swift; flushPendingSave,loadPersistedText@macos/Sources/Features/Scratchpad/ScratchpadPersistence.swift; isToggleHotkey,toggleAction,validateMenuItem@macos/Sources/Features/Scratchpad/ScratchpadMenuWiring.swift; shouldCloseForClick,shouldCloseForMouseDown,shouldHandleCommandKey@macos/Sources/Features/Scratchpad/ScratchpadEventMonitor.swift; validateMenuItem@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"cause": "reads ScratchpadController@macos/Sources/Features/Scratchpad/ScratchpadController.swift; applicationWillTerminate,panelFrame,registerScratchpadObservers@macos/Sources/Features/Scratchpad/ScratchpadAnchoring.swift; flushPendingSave,loadPersistedText@macos/Sources/Features/Scratchpad/ScratchpadPersistence.swift; isToggleHotkey,toggleAction,validateMenuItem@macos/Sources/Features/Scratchpad/ScratchpadMenuWiring.swift; shouldCloseForClick,shouldCloseForMouseDown,shouldDismissForEscape@macos/Sources/Features/Scratchpad/ScratchpadEventMonitor.swift; validateMenuItem@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Tests/Scratchpad/ScratchpadControllerTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
@@ -1871,7 +1871,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads PaneActivity,PaneActivityRefresh@macos/Sources/Features/Splits/PaneActivity.swift; SplitPaneLabelCommit,SplitPaneLabelEdit,SplitPaneLabelEditEnd@macos/Sources/Features/Splits/SplitPaneLabelState.swift; SplitPaneLabelRules@macos/Sources/Features/Splits/TerminalSplitTreeView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+			"cause": "reads ForegroundSource,PaneActivity,PaneActivityRefresh@macos/Sources/Features/Splits/PaneActivity.swift; PersistentSessions@macos/Sources/Features/Sessions/PersistentSessions.swift; SplitPaneLabelCommit,SplitPaneLabelEdit,SplitPaneLabelEditEnd@macos/Sources/Features/Splits/SplitPaneLabelState.swift; SplitPaneLabelRules@macos/Sources/Features/Splits/TerminalSplitTreeView.swift; SurfaceView@macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
 			"path": "macos/Tests/Splits/SplitPaneLabelRulesTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"

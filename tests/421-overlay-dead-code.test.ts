@@ -29,7 +29,6 @@ const removed = [
 	"clampedLength",
 	"resolveAutomationCommandAllowingLegacyIdentity",
 	"syncFixedRegistryShortcut",
-	"ttyRecordPath",
 	"setExtent",
 	"testingTrackedOnlyStatusArguments",
 	"_testPreviewCacheEntryCount",

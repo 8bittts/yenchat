@@ -68,6 +68,13 @@ enum PersistentSessions {
         paneID.uuidString
     }
 
+    /// The patched zmx daemon records a session's inner pty path here; the
+    /// engine reads it for password-prompt detection (yen_session.zig), and a
+    /// session pane reads its foreground program from it (PaneActivity).
+    nonisolated static func ttyRecordPath(for paneID: UUID, socketDirectory: String) -> String {
+        socketPath(for: paneID, socketDirectory: socketDirectory) + ".tty"
+    }
+
     /// Which zmx build started a session. A Sparkle update or vendor bump can
     /// ship a zmx with another protocol, so a session is always attached and
     /// ended with the build that created it.
