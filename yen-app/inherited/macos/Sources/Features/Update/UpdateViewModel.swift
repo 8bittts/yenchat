@@ -208,10 +208,6 @@ enum UpdateState: Equatable {
         return false
     }
 
-    var isCancellable: Bool {
-        cancelAction != nil
-    }
-
     func cancel() {
         cancelAction?()
     }

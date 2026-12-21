@@ -95,7 +95,7 @@ extension TerminalCommandPaletteView {
                     id: "terminal:rename-tab-title",
                     title: "Rename Tab…",
                     description: "Set the selected tab's title",
-                    leadingIcon: "uiwindow.split.2x1",
+                    leadingIcon: "pencil",
                     searchTags: ["tab", "title", "rename", "window title", "name"]
                 ) {
                     presentTabTitleRenamePrompt()
@@ -176,15 +176,13 @@ extension TerminalCommandPaletteView {
             )
         }
 
-        // Only offer the cancel command when the state actually has something
-        // to cancel (upstream ccb08f35).
-        if updateViewModel.state.isCancellable {
+        if Self.offersCancel(for: updateViewModel.state) {
             descriptors.append(
                 actionDescriptor(
                     id: "update:cancel",
-                    title: "Cancel or Skip Update",
+                    title: "Cancel Update",
                     description: "Dismiss the current update process",
-                    searchTags: ["update", "cancel", "skip"]
+                    searchTags: ["update", "cancel"]
                 ) {
                     updateViewModel.state.cancel()
                 }
@@ -385,7 +383,7 @@ extension TerminalCommandPaletteView {
         reduceMotion: Bool,
         differentiateWithoutColor: Bool
     ) -> [WindowBorderActionSnapshot] {
-        [
+        let modeRows: [WindowBorderActionSnapshot] = [
             .init(
                 id: "window-border:toggle",
                 title: "Window Border: Toggle",
@@ -415,24 +413,25 @@ extension TerminalCommandPaletteView {
                 leadingIcon: scope == .window ? "rectangle.split.2x1" : "macwindow",
                 searchTags: ["window", "border", "scope", "split", "pane", "focused pane", "focused split"]
             ),
+        ]
+        // Match Theme picks the colors, so there is no palette to cycle.
+        let paletteRows: [WindowBorderActionSnapshot] = colorMode == .matchTheme ? [] : [
             .init(
                 id: "window-border:cycle-focused",
                 title: "Window Border: Cycle Focused Palette",
-                description: colorMode == .matchTheme
-                    ? "Unavailable in Match Theme mode"
-                    : "Focused palette: \(focusedPalette.displayName)",
+                description: "Focused palette: \(focusedPalette.displayName)",
                 leadingIcon: "circle.lefthalf.filled",
                 searchTags: ["window", "border", "focused", "palette", "colors"] + windowBorderPaletteSearchTags(focusedPalette)
             ),
             .init(
                 id: "window-border:cycle-unfocused",
                 title: "Window Border: Cycle Unfocused Palette",
-                description: colorMode == .matchTheme
-                    ? "Unavailable in Match Theme mode"
-                    : "Unfocused palette: \(unfocusedPalette.displayName)",
+                description: "Unfocused palette: \(unfocusedPalette.displayName)",
                 leadingIcon: "circle.dashed.inset.filled",
                 searchTags: ["window", "border", "unfocused", "palette", "colors"] + windowBorderPaletteSearchTags(unfocusedPalette)
             ),
+        ]
+        let systemRows: [WindowBorderActionSnapshot] = [
             .init(
                 id: "window-border:accessibility-display",
                 title: "Window Border: Open Accessibility Display Settings",
@@ -446,6 +445,7 @@ extension TerminalCommandPaletteView {
                 ]
             ),
         ]
+        return modeRows + paletteRows + systemRows
     }
 
     private func performWindowBorderAction(_ actionID: String) {

@@ -156,8 +156,8 @@ private struct SidebarHeaderView: View {
 					.contentShape(Rectangle())
 			}
 			.buttonStyle(.plain)
-			.accessibilityLabel(settings.tabSidebarPresentationMode == .persistent ? "Switch to transient tab sidebar" : "Pin tab sidebar inside terminal windows")
-			.help(settings.tabSidebarPresentationMode == .persistent ? "Switch to transient sidebar" : "Pin sidebar inside terminal windows")
+			.accessibilityLabel(settings.tabSidebarPresentationMode == .persistent ? "Switch the tab sidebar to Floating" : "Switch the tab sidebar to Docked")
+			.help(settings.tabSidebarPresentationMode == .persistent ? "Switch to Floating" : "Switch to Docked")
 
 			Button(action: openWorkspaceSettings) {
 				Image(systemName: "gearshape")

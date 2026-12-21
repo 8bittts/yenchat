@@ -56,7 +56,7 @@ describe("the palette's update row", () => {
 			/case \.checking, \.updateAvailable, \.downloading:\s*return true\s*default:\s*return false/,
 		);
 		expect(catalog).toMatch(
-			/if Self\.offersCancel\(for: updateViewModel\.state\) \{[\s\S]{0,120}title: "Cancel Update"/,
+			/if Self\.offersCancel\(for: updateViewModel\.state\) \{\s*descriptors\.append\(\s*actionDescriptor\(\s*id: "update:cancel",\s*title: "Cancel Update"/,
 		);
 		expect(presentation).toContain(
 			"let isCancellable = offersCancel(for: updateViewModel.state)",

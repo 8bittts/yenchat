@@ -507,7 +507,6 @@
                                     </items>
                                 </menu>
                             </menuItem>
-                            <menuItem isSeparatorItem="YES" id="dgt-Tx-d4e"/>
                             <menuItem title="Return To Default Size" id="Gbx-Vi-OGC" userLabel="Return To Default Size">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>

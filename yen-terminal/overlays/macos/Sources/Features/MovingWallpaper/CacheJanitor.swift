@@ -3,21 +3,6 @@ import Foundation
 /// Deletes Moving Wallpaper cache files that no wallpaper can use. Pure file
 /// IO — the caller decides when to run (on engine start).
 enum CacheJanitor {
-
-    /// Delete what the retired YouTube source left in Application Support: the
-    /// cached YouTube videos and the downloaded yt-dlp binary. Nothing else is
-    /// touched. A saved YouTube wallpaper no longer loads
-    /// (`WallpaperPersistedRecord`), so no wallpaper refers to these files.
-    /// Safe to call from any actor.
-    static func removeRetiredYouTubeFiles(
-        cache: URL = MovingWallpaperPaths.youtubeCache,
-        binary: URL = MovingWallpaperPaths.ytdlpBinary,
-        fileManager: FileManager = .default
-    ) {
-        try? fileManager.removeItem(at: cache)
-        try? fileManager.removeItem(at: binary)
-    }
-
     /// Delete files in `directory` not referenced by any live wallpaper. This
     /// only removes genuinely orphaned files (no assignment points at them),
     /// so it is safe for the Photos picker/shuffle

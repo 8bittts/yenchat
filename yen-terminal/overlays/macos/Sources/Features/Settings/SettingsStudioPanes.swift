@@ -960,8 +960,7 @@ struct SettingsDictationPane: View {
 
     static let enableHint = "Hold ⌥Space in any app to type what you say."
     static let translateHint = "Translates what you say before it is typed."
-    static let permissionsFooter =
-        "Hold ⌥Space to dictate. Speech is recognized only on this Mac."
+    static let permissionsFooter = "Speech is recognized only on this Mac."
 
     static func translationTargetFallbackLabel(
         translationSupportedOnThisMac: Bool,

@@ -12,7 +12,6 @@ final class WallpaperControls {
         let protected = wallpaperManager.referencedLocalPaths
         let start = Date()
         cleanup = Task.detached(priority: .background) {
-            CacheJanitor.removeRetiredYouTubeFiles()
             guard !Task.isCancelled else { return }
             CacheJanitor.pruneUnreferencedPhotosCaches(referencedPaths: protected, modifiedBefore: start)
         }

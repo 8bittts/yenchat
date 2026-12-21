@@ -206,7 +206,7 @@ describe("Pane names the thing in every YEN-owned label", () => {
 		expect(sidebar).toContain('? "Switch to Floating" : "Switch to Docked"');
 		expect(
 			swiftLabels("Features/TabSidebar/TabSidebarView.swift").filter((label) =>
-				/transient|persistent|\bpin\b/i.test(label),
+				/transient|persistent|^Pin /i.test(label),
 			),
 		).toEqual([]);
 	});

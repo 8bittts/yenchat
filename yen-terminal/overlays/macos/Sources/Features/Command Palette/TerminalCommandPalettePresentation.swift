@@ -145,7 +145,7 @@ extension TerminalCommandPaletteView {
         guard let updateViewModel else { return nil }
 
         let copy = updateActionCopy(for: updateViewModel.state)
-        let isCancellable = updateViewModel.state.isCancellable
+        let isCancellable = offersCancel(for: updateViewModel.state)
         guard copy != nil || isCancellable else { return nil }
 
         return ActionCatalogUpdateKey(
@@ -155,6 +155,16 @@ extension TerminalCommandPaletteView {
             badge: copy == nil ? nil : updateViewModel.badge,
             isCancellable: isCancellable
         )
+    }
+
+    /// The notice that no update was found, a failure and the later steps have nothing to cancel.
+    static func offersCancel(for state: UpdateState) -> Bool {
+        switch state {
+        case .checking, .updateAvailable, .downloading:
+            return true
+        default:
+            return false
+        }
     }
 
     /// The update row's copy, or nil for a state that a press cannot move on.

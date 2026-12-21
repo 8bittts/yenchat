@@ -350,7 +350,7 @@ enum KeybindRegistry {
             editable: false,
             lockDescription: "Shift-only; not editable."
         ))
-        entries.append(keybind("quit", "Quit", .terminal, cmd: true, key: "q"))
+        entries.append(keybind("quit", "Quit YEN", .terminal, cmd: true, key: "q"))
         entries.append(keybind("undo", "Undo", .terminal, cmd: true, key: "z"))
         entries.append(keybind("redo", "Redo", .terminal, cmd: true, shift: true, key: "z"))
         entries.append(keybind("undo", "Reopen Closed Tab", .terminal, cmd: true, shift: true, key: "t"))
@@ -361,11 +361,11 @@ enum KeybindRegistry {
         entries.append(keybind("close_tab", "Close Tab", .window, cmd: true, option: true, key: "w"))
         entries.append(keybind("close_window", "Close Window", .window, cmd: true, shift: true, key: "w"))
         entries.append(keybind("close_all_windows", "Close All Windows", .window, cmd: true, option: true, shift: true, key: "w"))
-        entries.append(keybind("toggle_fullscreen", "Toggle Fullscreen", .window, cmd: true, key: "enter"))
-        entries.append(keybind("toggle_fullscreen", "Toggle Fullscreen (Alt)", .window, cmd: true, ctrl: true, key: "f"))
-        entries.append(keybind("toggle_split_zoom", "Toggle Pane Zoom", .window, cmd: true, shift: true, key: "enter"))
+        entries.append(keybind("toggle_fullscreen", "Toggle Full Screen", .window, cmd: true, key: "enter"))
+        entries.append(keybind("toggle_fullscreen", "Toggle Full Screen (Alt)", .window, cmd: true, ctrl: true, key: "f"))
+        entries.append(keybind("toggle_split_zoom", "Zoom Pane", .window, cmd: true, shift: true, key: "enter"))
         entries.append(keybind("toggle_command_palette", "Command Palette", .window, cmd: true, shift: true, key: "p"))
-        entries.append(keybind("inspector:toggle", "Toggle Inspector", .window, cmd: true, option: true, key: "i"))
+        entries.append(keybind("inspector:toggle", "Terminal Inspector", .window, cmd: true, option: true, key: "i"))
 
         // -- Tabs --
         entries.append(keybind("new_tab", "New Tab", .tabs, cmd: true, key: "t"))
@@ -384,16 +384,16 @@ enum KeybindRegistry {
         // -- Panes --
         entries.append(keybind("new_split:right", "Split Right", .splits, cmd: true, key: "d"))
         entries.append(keybind("new_split:down", "Split Down", .splits, cmd: true, shift: true, key: "d"))
-        entries.append(keybind("goto_split:previous", "Previous Pane", .splits, cmd: true, key: "left_bracket"))
-        entries.append(keybind("goto_split:next", "Next Pane", .splits, cmd: true, key: "right_bracket"))
+        entries.append(keybind("goto_split:previous", "Select Previous Pane", .splits, cmd: true, key: "left_bracket"))
+        entries.append(keybind("goto_split:next", "Select Next Pane", .splits, cmd: true, key: "right_bracket"))
         entries.append(keybind("goto_split:up", "Select Pane Above", .splits, cmd: true, option: true, key: "up"))
         entries.append(keybind("goto_split:down", "Select Pane Below", .splits, cmd: true, option: true, key: "down"))
         entries.append(keybind("goto_split:left", "Select Pane Left", .splits, cmd: true, option: true, key: "left"))
         entries.append(keybind("goto_split:right", "Select Pane Right", .splits, cmd: true, option: true, key: "right"))
-        entries.append(keybind("resize_split:up,10", "Resize Pane Up", .splits, cmd: true, ctrl: true, key: "up"))
-        entries.append(keybind("resize_split:down,10", "Resize Pane Down", .splits, cmd: true, ctrl: true, key: "down"))
-        entries.append(keybind("resize_split:left,10", "Resize Pane Left", .splits, cmd: true, ctrl: true, key: "left"))
-        entries.append(keybind("resize_split:right,10", "Resize Pane Right", .splits, cmd: true, ctrl: true, key: "right"))
+        entries.append(keybind("resize_split:up,10", "Move Divider Up", .splits, cmd: true, ctrl: true, key: "up"))
+        entries.append(keybind("resize_split:down,10", "Move Divider Down", .splits, cmd: true, ctrl: true, key: "down"))
+        entries.append(keybind("resize_split:left,10", "Move Divider Left", .splits, cmd: true, ctrl: true, key: "left"))
+        entries.append(keybind("resize_split:right,10", "Move Divider Right", .splits, cmd: true, ctrl: true, key: "right"))
         entries.append(keybind("equalize_splits", "Equalize Panes", .splits, cmd: true, ctrl: true, key: "equal"))
 
         // -- Navigation --
@@ -401,7 +401,7 @@ enum KeybindRegistry {
         entries.append(keybind("scroll_to_bottom", "Scroll to Bottom", .navigation, cmd: true, key: "end"))
         entries.append(keybind("scroll_page_up", "Page Up", .navigation, cmd: true, key: "page_up"))
         entries.append(keybind("scroll_page_down", "Page Down", .navigation, cmd: true, key: "page_down"))
-        entries.append(keybind("scroll_to_selection", "Scroll to Selection", .navigation, cmd: true, key: "j"))
+        entries.append(keybind("scroll_to_selection", "Jump to Selection", .navigation, cmd: true, key: "j"))
         entries.append(keybind("jump_to_prompt:-1", "Previous Prompt", .navigation, cmd: true, shift: true, key: "up"))
         entries.append(keybind("jump_to_prompt:1", "Next Prompt", .navigation, cmd: true, shift: true, key: "down"))
         entries.append(keybind("jump_to_prompt_alt:-1", "Previous Prompt (Cmd + Up)", .navigation, cmd: true, key: "up", editable: false))
@@ -418,16 +418,16 @@ enum KeybindRegistry {
         entries.append(keybind("reset_font_size", "Reset Font Size", .font, cmd: true, key: "0"))
 
         // -- Search --
-        entries.append(keybind("start_search", "Find", .search, cmd: true, key: "f"))
-        entries.append(keybind("search_selection", "Find Selection", .search, cmd: true, key: "e"))
-        entries.append(keybind("end_search", "Close Find Bar", .search, cmd: true, shift: true, key: "f"))
+        entries.append(keybind("start_search", "Find…", .search, cmd: true, key: "f"))
+        entries.append(keybind("search_selection", "Use Selection for Find", .search, cmd: true, key: "e"))
+        entries.append(keybind("end_search", "Hide Find Bar", .search, cmd: true, shift: true, key: "f"))
         entries.append(keybind("navigate_search:next", "Find Next", .search, cmd: true, key: "g"))
         entries.append(keybind("navigate_search:previous", "Find Previous", .search, cmd: true, shift: true, key: "k"))
 
         // -- Custom (YEN-specific) --
         entries.append(keybind("toggle_quick_terminal", "Quick Terminal", .custom, ctrl: true, key: "backquote"))
         entries.append(keybind(
-            "yen_show_settings", "Settings", .custom,
+            "yen_show_settings", "Settings…", .custom,
             cmd: true, key: "comma",
             editable: false,
             lockDescription: fixedShortcutLock,
