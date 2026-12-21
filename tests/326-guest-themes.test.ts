@@ -21,6 +21,7 @@ import {
 	expectedOf,
 	identifyScript,
 	judgeThemes,
+	listScript,
 	MISSING,
 	MISSING_FOR,
 	nameKey,
@@ -375,6 +376,13 @@ const shipped = (r: Rig) =>
 			.digest("hex"),
 	}));
 
+/** The engine's theme list as `th-app` records it when the list is the manifest's. */
+const listOf = (want: ReturnType<typeof expectedOf>) => ({
+	list_count: String(want.count),
+	list_resources: String(want.count),
+	list_digest: want.listDigest,
+});
+
 /** The record a run of the steps would give for this rig. */
 function recordOf(r: Rig, control: boolean): ThemeRecord {
 	const want = expectedOf(COMMIT, shipped(r));
@@ -386,6 +394,7 @@ function recordOf(r: Rig, control: boolean): ThemeRecord {
 		items: splitCollect(kvOf(r.items)).items,
 		steps: {
 			"th-tools": { user_config_before: "absent" },
+			"th-app": listOf(want),
 			"th-user": control
 				? { user_themes: "2", user_changed_bytes: "1" }
 				: { user_themes: "0" },
@@ -502,6 +511,7 @@ describe("the judge of a record", () => {
 		},
 		steps: {
 			"th-tools": { user_config_before: "absent" },
+			"th-app": listOf(expectedOf(COMMIT, [{ name: "A", sha256: SHA }])),
 			"th-user": { user_themes: "0" },
 			"th-validate": { "v.exit": "0", "v.quiet": "yes" },
 			"th-sweep": { sweep: "done" },
@@ -513,6 +523,47 @@ describe("the judge of a record", () => {
 	test("a record where every fact holds stands", () => {
 		expect(judgeThemes(base()).every((f) => f.holds)).toBe(true);
 		expect(themeFindings(base(), want)).toEqual([]);
+	});
+
+	test("an engine theme list that is not the manifest's names is a finding", () => {
+		const wrong = [
+			{ list_count: "2", list_resources: "2", list_digest: want.listDigest },
+			{ list_count: "1", list_resources: "0", list_digest: want.listDigest },
+			{ list_count: "1", list_resources: "1", list_digest: "0".repeat(64) },
+			{},
+		];
+		for (const list of wrong) {
+			const r = base();
+			r.steps["th-app"] = list;
+			expect(themeFindings(r, want)).toEqual([
+				"th-candidate: the engine's theme list (+list-themes --plain) is not the candidate's theme names",
+			]);
+		}
+	});
+
+	test("the list step records the engine's resource themes, counted and digested by byte order", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-326-list-"));
+		const exe = join(dir, "yenverify");
+		writeFileSync(
+			exe,
+			`#!/bin/sh\n[ "$1" = "+list-themes" ] && [ "$2" = "--plain" ] || exit 2\nprintf '%s\\n' 'b (resources)' '${NFD_NAME} (resources)' 'A (resources)'\necho 'noise' >&2\n`,
+		);
+		chmodSync(exe, 0o755);
+		const out = spawnSync(
+			"/bin/sh",
+			["-c", `stop() { echo "stopped=$1"; exit 1; }\n${listScript(exe, dir)}`],
+			{ encoding: "utf8" },
+		);
+		expect(out.status).toBe(0);
+		const want3 = expectedOf(
+			COMMIT,
+			["b", NFD_NAME, "A"].map((name) => ({ name, sha256: SHA })),
+		);
+		expect(out.stdout.trim().split("\n")).toEqual([
+			"list_count=3",
+			"list_resources=3",
+			`list_digest=${want3.listDigest}`,
+		]);
 	});
 
 	test("a reply that differs from the file fails that theme's fact, and is not a finding", () => {

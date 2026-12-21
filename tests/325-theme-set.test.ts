@@ -184,6 +184,11 @@ function contract(): ThemeRecord {
 		},
 		steps: {
 			"th-tools": { user_config_before: "absent" },
+			"th-app": {
+				list_count: String(want.count),
+				list_resources: String(want.count),
+				list_digest: want.listDigest,
+			},
 			"th-user": { user_themes: "0" },
 			"th-validate": { "v.exit": "0", "v.quiet": "yes" },
 			"th-sweep": { sweep: "done" },
@@ -209,6 +214,11 @@ function control(): ThemeRecord {
 		},
 		steps: {
 			"th-tools": { user_config_before: "absent" },
+			"th-app": {
+				list_count: String(want.count),
+				list_resources: String(want.count),
+				list_digest: want.listDigest,
+			},
 			"th-user": { user_themes: "2", user_changed_bytes: "1" },
 			"th-validate": { "v.exit": "1", "v.notfound": "yes" },
 			"th-sweep": { sweep: "done" },
