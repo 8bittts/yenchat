@@ -120,6 +120,7 @@ final class OverlayTokenLintTests: XCTestCase {
     /// active or drop-target state uses `Color.selectionAccent`, never the brand.
     private static let brandMarkFiles: Set<String> = [
         "Helpers/YENBrandColor.swift",
+        "Features/About/AboutView.swift",
         "Features/Dictation/DictationOverlay.swift",
         "Features/Settings/SettingsPreferenceTypes.swift",
         "Features/Settings/SettingsStudioPreview.swift",

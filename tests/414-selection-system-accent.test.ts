@@ -82,6 +82,8 @@ describe("one definition of the selection color", () => {
 		expect(countsOf(/\b(?:yenBrand|overlayAccent)\b/g)).toEqual({
 			// `yenBrand`, and `overlayAccent` with its value.
 			[definitionFile]: 3,
+			// The About window's glow behind the app icon.
+			"Features/About/AboutView.swift": 1,
 			// The Dictation pill's glyph and its stroke.
 			"Features/Dictation/DictationOverlay.swift": 2,
 			// The Aura color default.
