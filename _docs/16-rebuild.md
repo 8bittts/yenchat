@@ -420,6 +420,7 @@ Each item is judged by the source it was captured from:
 - A hidden action holds when `+help` does not list it, the candidate refuses it with 1.313's probe message, and the candidate runs it with its tier variable.
 
 A `source-inspected` item never holds, so the Swift-built menu, palette and fixed-shortcut items stay pending until a record of the signed bundle shows them.
+An adopted theme row takes its status from `117-theme-set.ts` (Session contracts and faults in the guest).
 
 `22 --check`, `71 --check` and `122 --check` fail when a committed status differs from its judge (`tests/336-rebuild-baseline-judges.test.ts`).
 Its controls break one fact of a copy of the evidence each: an agreement, a cause, a keybind line, a receipt, the set digest, a bundle file, a theme, a probe message, the `98` check and the archive.
@@ -2185,11 +2186,10 @@ Its clip pane asks for the clipboard by OSC 52 with `clipboard-read = deny`, and
 The generator writes those 12 ECA rows and the EPV row through its own table (`PANE_JUDGES`) and leaves every other row alone.
 tests/304 runs the same checks against the checkout's CLI in the app's folder shape, where the contract holds every fact and the control fails every fact.
 
-`117-theme-set.ts` judges the bundled theme set: the 1,226 `GFB-theme.*` rows of the adopted set, `REC-shared.theme` and `REC-yen-only.theme` (`lib/theme-set.ts`).
-The offline half reads committed records only: the candidate's bundle manifest must hold each row's theme under its shipped name, decomposed, with the digest of the upstream file at the engine pin.
+`117-theme-set.ts` judges the 1,226 adopted `GFB-theme.*` rows, and `22` writes that outcome into each row (`lib/theme-set.ts`); the REC theme rows are judged in Baseline judges.
+The offline half reads committed records only: the signed candidate's manifest must hold each row's theme under its shipped name, decomposed, with the digest of the upstream file at the engine pin, which `yen-app/engine-share.json` must also declare.
 `116-upstream-themes.ts` writes those upstream digests to `rebuild/upstream-themes.json` from the engine mirror's pinned theme package, and its `--check` fails without the mirror.
 The one row whose name the bundle lacks is `Ghostty Default Style Dark`, which ships as `YEN Default Style Dark` with Ghostty's bytes (`_docs/02-design-system.md` → Bundling).
-The REC rows need the 17 shared and 3 YEN-only themes with 1.313's bytes.
 The live half is one guest launch of a pushed verify copy, modeled on `104-guest-pane-contracts.ts` (`lib/guest-themes.ts`).
 `th-app` records the engine's own `+list-themes --plain`, which must name exactly the bundled themes.
 In the pane, one program writes `theme = <name>` for every bundled theme, runs `yen reload`, waits for a sentinel palette entry, and compares the OSC 10, 11 and 4 replies for 0 to 15 with the shipped file.
