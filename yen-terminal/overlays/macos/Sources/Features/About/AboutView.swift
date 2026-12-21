@@ -4,7 +4,6 @@ struct AboutView: View {
     @Environment(\.openURL) var openURL
 
     private let docsURL = URL(string: "https://yen.chat/#guide")
-    private let bitcoinEmailURL = URL(string: "https://btc.email")
 
     private var version: String? { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String }
     private var copyright: String? { Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String }
@@ -33,14 +32,6 @@ struct AboutView: View {
 
                 if let url = docsURL {
                     Button("Docs") {
-                        openURL(url)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-
-                if let url = bitcoinEmailURL {
-                    Button("Bitcoin") {
                         openURL(url)
                     }
                     .buttonStyle(.bordered)

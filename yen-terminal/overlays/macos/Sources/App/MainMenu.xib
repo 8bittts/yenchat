@@ -28,7 +28,6 @@
                 <outlet property="menuEqualizeSplits" destination="3gH-VD-vL9" id="SiZ-ce-FOF"/>
                 <outlet property="menuFloatOnTop" destination="uRj-7z-1Nh" id="94n-o9-Jol"/>
                 <outlet property="menuIncreaseFontSize" destination="CIH-ey-Z6x" id="hkc-9C-80E"/>
-                <outlet property="menuBitcoinEmail" destination="YEN-BtcEmail-001" id="YEN-BtcEmail-Out"/>
                 <outlet property="menuYENHelp" destination="FKE-Sm-Kum" id="YEN-YENHelp-Out"/>
                 <outlet property="menuMoveSplitDividerDown" destination="Zj7-2W-fdF" id="997-LL-nlN"/>
                 <outlet property="menuMoveSplitDividerLeft" destination="wSR-ny-j1a" id="HCZ-CI-2ob"/>
@@ -547,12 +546,6 @@
                             <menuItem title="YEN Help" keyEquivalent="?" id="FKE-Sm-Kum">
                                 <connections>
                                     <action selector="showHelp:" target="bbz-4X-AYv" id="tiy-ow-xSw"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Bitcoin Email" id="YEN-BtcEmail-001">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="openBitcoinEmail:" target="bbz-4X-AYv" id="YEN-BtcEmail-Act"/>
                                 </connections>
                             </menuItem>
                         </items>

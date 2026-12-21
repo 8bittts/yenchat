@@ -53,7 +53,7 @@ describe("Native macOS HIG alignment guardrails", () => {
 		expect(preview).toContain("accessibilityReduceMotion");
 	});
 
-	test("Help holds YEN Help and Bitcoin Email, and no link to the retired JP the Cat", () => {
+	test("Help holds YEN Help, and no link to the retired JP the Cat", () => {
 		const xib = readOverlay("Sources/App/MainMenu.xib");
 		const appDelegate = readOverlay("Sources/App/AppDelegate.swift");
 		const helpMenu = xib.match(
@@ -64,15 +64,12 @@ describe("Native macOS HIG alignment guardrails", () => {
 			helpMenu?.matchAll(/<menuItem title="([^"]+)"/g) ?? [],
 			(match) => match[1],
 		);
-		expect(titles).toEqual(["YEN Help", "Bitcoin Email"]);
+		expect(titles).toEqual(["YEN Help"]);
 		// A menu item, outlet, action or link left behind would still reach the retired site.
 		expect(xib).not.toMatch(/JP ?the ?Cat/i);
 		expect(appDelegate).not.toMatch(/JP ?the ?Cat/i);
 		expect(appDelegate).not.toContain('systemSymbolName: "pawprint"');
-		expect(appDelegate).toContain('systemSymbolName: "bitcoinsign.circle"');
 		expect(appDelegate).toContain('systemSymbolName: "lightbulb"');
-		expect(appDelegate).toContain("func openBitcoinEmail");
-		expect(appDelegate).toContain('"https://btc.email"');
 	});
 
 	test("idle dictation status item uses a template SF Symbol", () => {
@@ -88,8 +85,7 @@ describe("Native macOS HIG alignment guardrails", () => {
 	test("About uses Dynamic Type and a system button", () => {
 		const about = readOverlay("Sources/Features/About/AboutView.swift");
 		expect(about).toContain(".font(YENTypography.title.weight(.semibold))");
-		expect(about).toContain('"https://btc.email"');
-		for (const title of ["Docs", "Bitcoin"]) {
+		for (const title of ["Docs"]) {
 			const modifiers = about.match(
 				new RegExp(
 					`Button\\("${title}"\\)\\s*\\{[^}]*\\}((?:\\s*\\.[^\\n]+)*)`,
