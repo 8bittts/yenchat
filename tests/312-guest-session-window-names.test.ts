@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
@@ -131,9 +131,16 @@ describe("the window names runs", () => {
 		expect(CONTROL_FAILS.rollback).toEqual([["run", "no-config-errors"]]);
 	});
 
-	test("wait for their first guest run, each with a reason", () => {
-		for (const run of [PROBE, RUN, CONTROL])
-			expect((AWAITING[run] ?? "").length).toBeGreaterThan(0);
+	test("have a committed record or wait for their first guest run with a reason, never both", () => {
+		for (const run of [PROBE, RUN, CONTROL]) {
+			const committed = existsSync(
+				join(ROOT, "rebuild/guest/sessions", `${run}.json`),
+			);
+			expect({ run, awaiting: (AWAITING[run] ?? "").length > 0 }).toEqual({
+				run,
+				awaiting: !committed,
+			});
+		}
 	});
 
 	test("use a config line both apps reject as an unknown field", () => {

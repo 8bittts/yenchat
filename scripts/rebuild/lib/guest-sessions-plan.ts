@@ -791,8 +791,6 @@ export const CODED =
 /** The rollback runs tell the Configuration Errors window by the shape the probe must confirm. */
 const NAMES_CODED = `${CODED}; it tells the Configuration Errors window by its level or its name, which se-names-probe must confirm`;
 export const AWAITING: Record<string, string> = {
-	"se-names-probe":
-		"coded and tested in the desk slice; waits for its first guest run, whose readings show how a pane can tell the Configuration Errors window",
 	"se-rollback-names": NAMES_CODED,
 	"se-rollback-names-control": NAMES_CODED,
 };
