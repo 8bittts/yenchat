@@ -886,7 +886,7 @@ NESTED_IDS
     CLI_HELP=$("$RESOURCES/bin/yen" help 2>&1 || echo "")
     echo "$CLI_HELP" | grep -qE "^  sessions " || fail "CLI help missing sessions command"
     # 2.000 removed these names; neither the init output nor the help may offer one.
-    for removed_name in bios btop monitor resources fastfetch fetch fast yengit lazygit gitlazy gityen web update chat mail email calendar; do
+    for removed_name in bios btop monitor resources fastfetch fetch fast yengit lazygit gitlazy gityen web update files fm chat mail email calendar; do
         echo "$INIT_ZSH" | grep -q "^${removed_name}()" && fail "CLI init zsh still defines removed name: $removed_name"
         echo "$CLI_HELP" | grep -qE "^  ${removed_name}( |\$)" && fail "CLI help still lists removed command: $removed_name"
     done

@@ -325,14 +325,11 @@ describe("yen usage", () => {
 	});
 });
 
-describe("the file browser names", () => {
-	test("run the bundled browse with the user's arguments", () => {
+describe("yen browse", () => {
+	test("runs the bundled browse with the user's arguments", () => {
 		app.bundled("browse");
 		app.onPath("osascript");
-		for (const name of ["browse", "files", "fm"]) {
-			app.forget();
-			expect(app.run([name, "folder"]).status).toBe(0);
-			expect(app.calls()).toEqual([["bundled browse", "folder"]]);
-		}
+		expect(app.run(["browse", "folder"]).status).toBe(0);
+		expect(app.calls()).toEqual([["bundled browse", "folder"]]);
 	});
 });

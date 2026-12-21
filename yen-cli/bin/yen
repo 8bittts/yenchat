@@ -133,7 +133,7 @@ Core:
   usage  Today's agent tokens, plan limits and top folders (--json/--here)
 
 Apps:
-  browse (files, fm)  File browser
+  browse  File browser
 
 Settings:
   config (settings, prefs, preferences)  Show config file location
@@ -366,7 +366,7 @@ suggest_command() {
     fi
 
     # Add built-in commands and app binaries
-    commands+=(help version init pane sessions usage config reload browse files fm settings prefs preferences commands)
+    commands+=(help version init pane sessions usage config reload browse settings prefs preferences commands)
 
     # Prefix/substring matching; case-insensitivity via `nocasematch` (bash 3.1+,
     # still Bash 3.x compatible) — no subshell per candidate on this path.
@@ -487,11 +487,6 @@ main() {
             ;;
         suggest)
             suggest_command "$@"
-            ;;
-        # 'cal' intentionally NOT aliased — preserves system calendar utility
-        files|fm)
-            # Alias: files/fm → browse
-            route_command "browse" "$@"
             ;;
         settings|prefs|preferences)
             # Alias: settings/prefs → config

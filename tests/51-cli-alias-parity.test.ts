@@ -75,7 +75,7 @@ describe("CLI alias parity guards", () => {
 		const output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`;
 
 		expect(res.status).toBe(0);
-		expect(output).toContain("browse (files, fm)");
+		expect(output).toContain("browse");
 	});
 
 	test("shell integrations route browse back through the YEN CLI", () => {

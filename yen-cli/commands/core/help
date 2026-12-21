@@ -22,7 +22,7 @@ echo ""
 # APPS
 # ─────────────────────────────────────────────────────────────────────────────
 printf "${ORANGE}Apps${RESET}\n"
-printf "  ${BOLD}browse (files, fm)${RESET}                 File browser (no cd-on-quit)\n"
+printf "  ${BOLD}browse${RESET}                             File browser (no cd-on-quit)\n"
 echo ""
 
 # ─────────────────────────────────────────────────────────────────────────────
