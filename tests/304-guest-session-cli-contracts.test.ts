@@ -20,11 +20,13 @@ import {
 	cliContractsBody,
 	cliContractsScript,
 	terminalCommands,
+	wrapperSet,
 } from "../scripts/rebuild/lib/guest-sessions-cli";
 import {
 	ECA_FILE,
 	ECA_JUDGES,
 	ECA_REMARKS,
+	ECA_WAITS,
 	ecaFindings,
 	ecaText,
 } from "../scripts/rebuild/lib/guest-sessions-eca";
@@ -184,7 +186,10 @@ describe("the CLI contract runs", () => {
 				CLI_PRIVACY_ROWS[fact] ?? CLI_JOINT_ROWS[fact] ?? `ECA-${fact}`;
 			const row = rows.find((r) => r.id === id);
 			expect([fact, row?.check]).toEqual([fact, "automated"]);
-			const pass = cliHalf(fact) && (!(fact in CLI_JOINT_ROWS) || sdHalf());
+			const pass =
+				!(id in ECA_WAITS) &&
+				cliHalf(fact) &&
+				(!(fact in CLI_JOINT_ROWS) || sdHalf());
 			if (pass) passing.push(id);
 			expect([id, row?.status]).toEqual([id, pass ? "pass" : "pending"]);
 		}
@@ -594,7 +599,18 @@ describe("the ECA judge table of the CLI contract runs", () => {
 				.sort(),
 		);
 		expect(Object.keys(ECA_JUDGES)).toHaveLength(25);
+		expect(Object.keys(ECA_WAITS)).toEqual(["ECA-init-wrapper-set"]);
 		for (const [id, j] of Object.entries(ECA_JUDGES)) {
+			if (id in ECA_WAITS) {
+				expect(j).toEqual({
+					by: [],
+					waits: {
+						for: "the candidate build that carries 2.000",
+						reason: expect.stringContaining("ide-removal"),
+					},
+				});
+				continue;
+			}
 			expect(j.by).toEqual([
 				{ run: RUN, facts: [id.replace(/^ECA-/, "")] },
 				{ run: CONTROL, facts: [] },
@@ -611,7 +627,6 @@ describe("the ECA judge table of the CLI contract runs", () => {
 	test("keeps each authored remark after the outcome", () => {
 		expect(Object.keys(ECA_REMARKS).sort()).toEqual([
 			"ECA-init-fish",
-			"ECA-init-wrapper-set",
 			"ECA-suggest-hidden-builtin",
 			"ECA-suggest-list-baseline",
 		]);
@@ -793,15 +808,17 @@ describe("the wrapper rows (ruling Q2)", () => {
 		);
 	});
 
-	test("the wrapper set names yenide and yenwhy, and gives no count", () => {
+	test("the wrapper set names the yenide and yenwhy stubs, and gives no count", () => {
 		const text = row("init-wrapper-set");
 		for (const name of [...CLI_WRAPPERS, "yenide", "yenwhy"])
 			expect({ name, said: text.includes(name) }).toEqual({ name, said: true });
-		expect(ZSH).toContain('yenide() { _yen_run_app_command ide "$@"; }');
-		expect(ZSH).toContain(
-			'yenwhy() { _yen_run_app_command ide explain --last "$@"; }',
+		expect(ZSH).toContain("yenide() { _yen_retired_command yenide; }");
+		expect(ZSH).toContain("yenwhy() { _yen_retired_command yenwhy; }");
+		expect(text).toContain(
+			"the in-app integrations also define yenide and yenwhy as stubs that print the retired-command line and return 127",
 		);
-		expect(text).toContain("except yenide and yenwhy");
+		expect(wrapperSet(true)).toContain("yenide retired-command");
+		expect(wrapperSet(false)).not.toContain("yenide");
 		expect(text).not.toMatch(/\b\d+ (app )?wrappers\b/);
 		expect(text).not.toContain("equals the in-app wrapper list");
 	});

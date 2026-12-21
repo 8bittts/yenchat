@@ -253,7 +253,7 @@ echo "c_${name}.refused=$n"
 `;
 }
 
-/** Reads a shell file and prints each single-line app wrapper as `<name> <what it passes>` and each retirement stub as `<name> retired`, sorted. */
+/** Reads a shell file and prints each single-line app wrapper as `<name> <what it passes>`, each companion retirement stub as `<name> retired` and each retired-command stub as `<name> retired-command`, sorted. */
 const SET_PL = String.raw`use strict; use warnings;
 my %out;
 while (<>) {
@@ -261,23 +261,24 @@ while (<>) {
   if (/^(?:function )?([a-z]+)(?:\(\))? \{ _yen_run_app_command (.+?) "\$@"; \}$/) { $out{$1} = $2; next }
   if (/^([a-z]+)\(\) \{ yen (.+?) "\$@"; \}$/) { $out{$1} = $2; next }
   if (/^(?:function )?([a-z]+)(?:\(\))? \{ (?:_yen_retired_companion_command ([a-z]+);|echo "([a-z]+): retired YEN companion command; [^"]*" >&2; return 127;) \}$/) { $out{$1} = 'retired' if ($2 // $3) eq $1; next }
+  if (/^(?:function )?([a-z]+)(?:\(\))? \{ _yen_retired_command ([a-z]+); \}$/) { $out{$1} = 'retired-command' if $2 eq $1; next }
 }
 print "$_ $out{$_}\n" for sort keys %out;`;
 
-/** What each wrapper passes: files and fm pass browse, yenide and yenwhy pass ide, the others their own name. */
+/** What each wrapper passes: files and fm pass browse, the others their own name. */
 const PASSES: Record<string, string> = {
 	files: "browse",
 	fm: "browse",
-	yenide: "ide",
-	yenwhy: "ide explain --last",
 };
 const RETIRED = ["chat", "mail", "email", "calendar"];
+/** The in-app stubs of the wrappers of the retired `yen ide` (decision ide-removal). */
+const RETIRED_COMMANDS = ["yenide", "yenwhy"];
 /** The wrapper set of the in-app integration (`inApp`) or of `yen init`, in the checker's order. */
 export function wrapperSet(inApp: boolean): string {
-	const names = [...CLI_WRAPPERS, ...(inApp ? ["yenide", "yenwhy"] : [])];
 	return [
-		...names.map((n) => `${n} ${PASSES[n] ?? n}`),
+		...CLI_WRAPPERS.map((n) => `${n} ${PASSES[n] ?? n}`),
 		...RETIRED.map((n) => `${n} retired`),
+		...(inApp ? RETIRED_COMMANDS.map((n) => `${n} retired-command`) : []),
 	]
 		.sort()
 		.join("\n");
