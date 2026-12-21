@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	chmodSync,
 	cpSync,
 	existsSync,
 	mkdirSync,
@@ -13,9 +14,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-// Gates 05 and 13 read a built app. The app that ships is the host that
+// Gates 05 and 13 and the verify copy read a built app. The app that ships is the host that
 // `scripts/lib/host-app.sh` builds, so an app in the engine mirror, which an
-// old build may have left there, must not satisfy either gate.
+// old build may have left there, must not satisfy any of them.
 
 const repoRoot = join(import.meta.dir, "..");
 const PRODUCTS = "work/dd/Build/Products/ReleaseLocal";
@@ -41,8 +42,11 @@ beforeAll(() => {
 		mkdirSync(dirname(at(path)), { recursive: true });
 		cpSync(join(repoRoot, path), at(path), { recursive: true });
 	}
-	// The app an old build left in the mirror.
+	// The app and the entitlements an old build left in the mirror.
 	put(`${MIRROR_APP}/Contents/Info.plist`, "x\n");
+	put(`${MIRROR_APP}/Contents/MacOS/yen`, "#!/bin/bash\n");
+	chmodSync(at(`${MIRROR_APP}/Contents/MacOS/yen`), 0o755);
+	put("yen-terminal/ghostty/macos/YEN.entitlements", "x\n");
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -54,7 +58,11 @@ function run(
 		cwd: root,
 		encoding: "utf8",
 		timeout: 120_000,
-		env: { ...process.env, YEN_HOST_WORK: at("work") },
+		env: {
+			...process.env,
+			YEN_HOST_WORK: at("work"),
+			YEN_VERIFY_DIR: at("verify"),
+		},
 	});
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
@@ -143,5 +151,28 @@ describe("13-scan-artifact-fingerprints.sh", () => {
 		const { out } = scan(["--help"]);
 		expect(out).toContain("the host app that scripts/lib/host-app.sh names");
 		expect(out).not.toContain("zig-out");
+	});
+});
+
+describe("18-make-verify-copy.sh", () => {
+	const copy = () => run("scripts/manual/18-make-verify-copy.sh");
+
+	test("copies nothing without the host app although the mirror holds one", () => {
+		const r = copy();
+		expect(r.out).toContain(`ERROR: no built app at ${at(PRODUCTS)}/YEN.app`);
+		expect(r.status).toBe(1);
+		expect(existsSync(at("verify"))).toBe(false);
+	});
+
+	test("copies nothing without the host's release entitlements although the mirror holds some", () => {
+		const r = withHostApp({ "Contents/MacOS/yen": "#!/bin/bash\n" }, () => {
+			chmodSync(at(`${PRODUCTS}/YEN.app/Contents/MacOS/yen`), 0o755);
+			return copy();
+		});
+		expect(r.out).toContain(
+			`ERROR: release entitlements not found at ${at("yen-app/inherited/macos/YEN.entitlements")}`,
+		);
+		expect(r.status).toBe(1);
+		expect(existsSync(at("verify"))).toBe(false);
 	});
 });
