@@ -47,6 +47,18 @@ export interface EntryData {
 	exemptions: Row[];
 }
 
+/** One citation: unknown, a live row citing a retired item, or covered by a live row. */
+function citeProblem(
+	item: string,
+	live: boolean,
+	known: Set<string>,
+	retired: Set<string>,
+): string | null {
+	if (!known.has(item)) return `cites unknown item ${item}`;
+	if (live && retired.has(item)) return `cites retired item ${item}`;
+	return null;
+}
+
 function citationFindings(
 	acceptance: Row[],
 	known: Set<string>,
@@ -64,11 +76,9 @@ function citationFindings(
 		// A retired row keeps its citations as history; it covers nothing.
 		const live = !isRetiredRow(row);
 		for (const item of cites.map(String)) {
-			if (!known.has(item)) {
-				findings.push({ where, problem: `cites unknown item ${item}` });
-			} else if (live && retired.has(item)) {
-				findings.push({ where, problem: `cites retired item ${item}` });
-			} else if (live) cited.add(item);
+			const problem = citeProblem(item, live, known, retired);
+			if (problem) findings.push({ where, problem });
+			else if (live) cited.add(item);
 		}
 	}
 	return { findings, cited };
