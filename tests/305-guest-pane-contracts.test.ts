@@ -263,8 +263,6 @@ describe("the control of the pane runs", () => {
 			});
 		}
 		const env = (control: boolean) => filesOf(control)["$HOME/.zshenv"];
-		expect(env(false)).toContain('YEN_RESOURCES_DIR="$PC/res"');
-		expect(env(true)).not.toContain("YEN_RESOURCES_DIR");
 		expect(env(false)).toContain("alias '??'='print user-alias'");
 		expect(env(true)).not.toContain("user-alias");
 		const config = (control: boolean) =>
@@ -277,6 +275,8 @@ describe("the control of the pane runs", () => {
 			"shell-integration-features = ssh-terminfo",
 		);
 		expect(config(true)).not.toContain("shell-integration-features");
+		expect(config(false)).toContain(`'env = YEN_RESOURCES_DIR=${PC_DIR}/res'`);
+		expect(config(true)).not.toContain("YEN_RESOURCES_DIR");
 	});
 });
 
@@ -539,7 +539,7 @@ describe("the token and clipboard facts of the pane run", () => {
 	});
 
 	test("add a fourth launch with the clip pane, token usage on and the clipboard setting", () => {
-		expect(LAUNCHES).toHaveLength(4);
+		expect(LAUNCHES).toHaveLength(5);
 		expect(LAUNCHES[3]?.panes).toEqual(["clip"]);
 		const launch = (control: boolean) => stepOf("pc-launch-4", control);
 		expect(launch(false)).toContain("'clipboard-read = deny'");
@@ -547,7 +547,7 @@ describe("the token and clipboard facts of the pane run", () => {
 		expect(launch(false)).toContain(
 			"defaults write com.yenchat.yenverify com.yenchat.yen.showTokenUsage -bool true",
 		);
-		for (const n of [1, 2, 3])
+		for (const n of [1, 2, 3, 5])
 			expect(stepOf(`pc-launch-${n}`, false)).toContain(
 				"defaults write com.yenchat.yenverify com.yenchat.yen.showTokenUsage -bool false",
 			);
@@ -811,6 +811,24 @@ describe("the ide-auto-context fact against the real CLI and integration", () =>
 	}, 60_000);
 });
 
+/** A welcome script that only writes its mark, in a resources folder. */
+function markWelcome(dir: string, run: LocalRun, mark: string): void {
+	mkdirSync(join(dir, "shell-integration"), { recursive: true });
+	writeFileSync(
+		join(dir, "shell-integration/yen-welcome.sh"),
+		`: > "${run.pc}/out/${mark}"\n`,
+	);
+}
+
+/** The `env = NAME=value` entries of a launch's config, as the engine applies them after its own variables. */
+const configEnv = (lines: string[], run: LocalRun): Record<string, string> =>
+	Object.fromEntries(
+		lines
+			.map((l) => /^env = ([A-Z_]+)=(.*)$/.exec(l))
+			.filter((m): m is RegExpExecArray => m !== null)
+			.map((m) => [m[1], (m[2] as string).replaceAll(PC_DIR, run.pc)]),
+	);
+
 describe("the resources-dir-only fact against the bundled .zshenv", () => {
 	const resLaunch = () =>
 		LAUNCHES.findIndex((l) => l.panes.includes("res")) + 1;
@@ -841,22 +859,13 @@ describe("the resources-dir-only fact against the bundled .zshenv", () => {
 		const run = async (name: string, control: boolean, late: boolean) => {
 			const d = materialize(name, control);
 			const bundle = join(dirname(d.pc), "bundle/yen");
-			for (const [dir, mark] of [
-				[bundle, "welcome-bundle"],
-				[join(d.pc, "res"), "welcome-synthetic"],
-			] as const) {
-				mkdirSync(join(dir, "shell-integration"), { recursive: true });
-				writeFileSync(
-					join(dir, "shell-integration/yen-welcome.sh"),
-					`: > "${d.pc}/out/${mark}"\n`,
-				);
-			}
-			const env: Record<string, string> = { YEN_RESOURCES_DIR: bundle };
-			for (const l of configLines(resLaunch(), control)) {
-				const m = /^env = ([A-Z_]+)=(.*)$/.exec(l);
-				if (m) env[m[1] as string] = (m[2] as string).replaceAll(PC_DIR, d.pc);
-			}
-			// The first record's way: the user's .zshenv sets both, after the welcome has run.
+			markWelcome(bundle, d, "welcome-bundle");
+			markWelcome(join(d.pc, "res"), d, "welcome-synthetic");
+			const env = {
+				YEN_RESOURCES_DIR: bundle,
+				...(late ? {} : configEnv(configLines(resLaunch(), control), d)),
+			};
+			// The first record's way: no config entry, and the user's .zshenv sets both after the welcome has run.
 			if (late)
 				writeFileSync(
 					join(d.home, ".zshenv"),

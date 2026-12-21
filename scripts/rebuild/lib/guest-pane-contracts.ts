@@ -2,8 +2,9 @@
 // (`_docs/16-rebuild.md` → Session contracts and faults in the guest, the ECA
 // rows that need a pane of a running app): one clone per run, a verify copy
 // (com.yenchat.yenverify) pushed as in 102-guest-runtime-capture.ts, persistent
-// sessions off, and three launches that differ only in
-// `shell-integration-features`. Each pane is opened through LaunchServices in
+// sessions off, and five launches (`LAUNCHES`): three that differ only in
+// `shell-integration-features`, the privacy launch, and the resources launch,
+// whose config sets the pane's environment. Each pane is opened through LaunchServices in
 // its own folder; its `.zshrc` feeds the folder's lines to the line editor one
 // prompt at a time (`zle-line-init`), so each line runs as a typed command with
 // a real prompt between lines. No key, mouse or clipboard event is sent, no
@@ -132,19 +133,24 @@ export const PANE_LABELS = new Set(
 );
 
 /**
- * The four launches: the panes each opens, in order, its shell features (none
- * keeps the copy's default), and whether it is the privacy launch, which turns
- * Show Token Usage on with synthetic records and sets `clipboard-read`.
+ * The five launches: the panes each opens, in order, its shell features (none
+ * keeps the copy's default), whether it is the privacy launch, which turns
+ * Show Token Usage on with synthetic records and sets `clipboard-read`, and
+ * whether it is the resources launch, whose config sets YEN_RESOURCES_DIR and
+ * PATH for every pane before the shell starts. The resources launch comes
+ * last, so the numbers of the others stay as they were.
  */
 export const LAUNCHES: {
 	panes: string[];
 	features: string | null;
 	privacy?: boolean;
+	resources?: boolean;
 }[] = [
-	{ panes: ["res", "main", "alias", "ide", "hist", "exit"], features: null },
+	{ panes: ["main", "alias", "ide", "hist", "exit"], features: null },
 	{ panes: ["sshenv"], features: "ssh-env" },
 	{ panes: ["sshti"], features: "ssh-terminfo" },
 	{ panes: ["clip"], features: null, privacy: true },
+	{ panes: ["res"], features: null, resources: true },
 ];
 
 /** The text of the synthetic record that the token report must never hold; the control puts it in the record's folder. */
@@ -203,8 +209,7 @@ case "\${PWD##*/}" in
 ${
 	control
 		? ""
-		: `  res) export YEN_RESOURCES_DIR="$PC/res"; export PATH="$PC/pathres:$PATH" ;;
-  alias) alias '??'='print user-alias' ;;
+		: `  alias) alias '??'='print user-alias' ;;
   ide|exit) export YEN_IDE_AUTO_CONTEXT=1 ;;
 `
 }esac
@@ -338,6 +343,10 @@ export function paneLines(label: string, control: boolean): string[] {
 				done("clip"),
 			];
 		case "res":
+			// The resources launch's only pane. With YEN_RESOURCES_DIR=$PC/res the
+			// bundled .zshenv reads $PC/res/version.json, finds no $PC/res/bin and puts
+			// $PC/bin first on PATH, which holds no command these lines run; the
+			// integration still loads from the engine's own ZDOTDIR.
 			return [
 				"sleep 3",
 				'_pc_ok res.synthetic test -e "$PC/out/welcome-synthetic"; _pc_ok res.path-unused test ! -e "$PC/out/welcome-path"',
@@ -553,6 +562,15 @@ export function configLines(n: number, control: boolean): string[] {
 		...(launch.privacy
 			? [`clipboard-read = ${control ? "allow" : "deny"}`]
 			: []),
+		// The bundled .zshenv sources the welcome before the user's .zshenv, so
+		// only the engine's environment reaches it; the engine applies config
+		// `env` after its own variables. The control keeps the bundle's folder.
+		...(launch.resources
+			? [
+					...(control ? [] : [`env = YEN_RESOURCES_DIR=${P}/res`]),
+					`env = PATH=${P}/pathres:/usr/bin:/bin:/usr/sbin:/sbin`,
+				]
+			: []),
 	];
 }
 
@@ -597,7 +615,7 @@ echo "marker=pc-token"
 export function launchScript(n: number, control: boolean): string {
 	const lines = configLines(n, control);
 	for (const l of lines)
-		need(/^[a-z-]+ = [A-Za-z0-9:/._-]+$/.test(l), "config line");
+		need(/^[a-z-]+ = (?:[A-Z_]+=)?[A-Za-z0-9:/._-]+$/.test(l), "config line");
 	const first = LAUNCHES[n - 1]?.panes[0] ?? "";
 	return `set -e
 if pgrep -x yenverify > /dev/null; then echo "app_before=yes"; exit 1; fi
