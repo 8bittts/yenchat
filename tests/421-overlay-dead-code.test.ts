@@ -34,6 +34,7 @@ const removed = [
 	"testingTrackedOnlyStatusArguments",
 	"_testPreviewCacheEntryCount",
 	"attachCommandLine",
+	"hasCommits",
 ];
 
 describe("dead overlay members are gone", () => {
