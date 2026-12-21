@@ -1176,9 +1176,6 @@ class AppDelegate: NSObject,
         }
 
         updateGlobalEventTap()
-        Task {
-            await updateAppIcon(from: config)
-        }
     }
 
     /// Install the global event tap when the config has a `global:` keybind and
