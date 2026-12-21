@@ -139,6 +139,23 @@ struct UpdateStateTests {
         #expect(failure.error.localizedDescription == "Your macOS is too old for the newest YEN.")
     }
 
+    @MainActor @Test func anUpdaterErrorEndsTheSessionAndStaysForTryAgain() {
+        let model = UpdateViewModel()
+        let driver = YENUpdateDriver(viewModel: model, hostBundle: .main)
+        var acknowledgements = 0
+        driver.showUpdaterError(NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)) {
+            acknowledgements += 1
+        }
+        #expect(acknowledgements == 1, "A held error session would stop the daily check")
+        driver.dismissUpdateInstallation()
+        guard case .error = model.state else {
+            Issue.record("The failure must stay in the Updates section after the session ends")
+            return
+        }
+        driver.reportCurrentVersion()
+        #expect(model.state == .idle, "A later check that finds the current version clears the failure")
+    }
+
     @Test func idleEquality() {
         let state1: UpdateState = .idle
         let state2: UpdateState = .idle
