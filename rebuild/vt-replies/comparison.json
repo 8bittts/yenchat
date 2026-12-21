@@ -1,36 +1,7 @@
 {
-	"causes": [
-		{
-			"explanation": "1.313 does not answer DA3: src/termio/stream_handler.zig logs it as unimplemented. The library answers DCS ! | 00000000 ST whenever a device-attributes callback is registered, and the pane needs that callback for DA1 and DA2 (Direct VT pane → Identity, EFD-device-attributes).",
-			"id": "da3-library-answers",
-			"kind": "library-default",
-			"pair": "direct-off",
-			"queries": [
-				"da3"
-			]
-		},
-		{
-			"explanation": "The guest window gives 1.313's pane a 96 by 37 grid; the test pane is 80 by 24. The bottom margin is the last row, so DECSTBM differs with the size.",
-			"id": "window-grid",
-			"kind": "window-size",
-			"pair": "direct-off",
-			"queries": [
-				"decrqss-margins",
-				"text-area-cells"
-			]
-		},
-		{
-			"explanation": "1.313 reports the window's appearance, and the guest session is light (2); the test pane is created with the dark scheme (1). The host sets the pane's scheme from the system appearance.",
-			"id": "system-appearance",
-			"kind": "pane-setting",
-			"pair": "direct-off",
-			"queries": [
-				"color-scheme"
-			]
-		}
-	],
-	"differences": 4,
-	"equal": 23,
+	"causes": [],
+	"differences": 0,
+	"equal": 27,
 	"evidence": "executed",
 	"findings": 0,
 	"generator": "scripts/rebuild/96-app-replies.ts",
@@ -38,7 +9,6 @@
 		{
 			"asks": "XTVERSION, the terminal's name and version",
 			"differences": [],
-			"direct": "\\eP>|yen 1.0.313\\e\\\\",
 			"off": "\\eP>|yen 1.0.313\\e\\\\",
 			"on": "\\eP>|yen 1.0.313\\e\\\\",
 			"query": "xtversion"
@@ -46,7 +16,6 @@
 		{
 			"asks": "primary device attributes",
 			"differences": [],
-			"direct": "\\e[?62;22;52c",
 			"off": "\\e[?62;22;52c",
 			"on": "\\e[?62;22;52c",
 			"query": "da1"
@@ -54,21 +23,13 @@
 		{
 			"asks": "secondary device attributes",
 			"differences": [],
-			"direct": "\\e[>1;10;0c",
 			"off": "\\e[>1;10;0c",
 			"on": "\\e[>1;10;0c",
 			"query": "da2"
 		},
 		{
 			"asks": "tertiary device attributes",
-			"differences": [
-				{
-					"cause": "da3-library-answers",
-					"pair": "direct-off",
-					"query": "da3"
-				}
-			],
-			"direct": "\\eP!|00000000\\e\\\\",
+			"differences": [],
 			"off": "<none>",
 			"on": "<none>",
 			"query": "da3"
@@ -76,7 +37,6 @@
 		{
 			"asks": "device status report (operating status)",
 			"differences": [],
-			"direct": "\\e[0n",
 			"off": "\\e[0n",
 			"on": "\\e[0n",
 			"query": "dsr-status"
@@ -84,7 +44,6 @@
 		{
 			"asks": "cursor position report",
 			"differences": [],
-			"direct": "\\e[1;1R",
 			"off": "\\e[1;1R",
 			"on": "\\e[1;1R",
 			"query": "dsr-cursor"
@@ -92,7 +51,6 @@
 		{
 			"asks": "DEC extended cursor position report",
 			"differences": [],
-			"direct": "\\e[?1;1;1R",
 			"off": "\\e[?1;1;1R",
 			"on": "\\e[?1;1;1R",
 			"query": "dsr-cursor-dec"
@@ -100,7 +58,6 @@
 		{
 			"asks": "DECRQM for private mode 2026 (synchronized output)",
 			"differences": [],
-			"direct": "\\e[?2026;2$y",
 			"off": "\\e[?2026;2$y",
 			"on": "\\e[?2026;2$y",
 			"query": "mode-2026"
@@ -108,7 +65,6 @@
 		{
 			"asks": "DECRQM for private mode 2004 (bracketed paste)",
 			"differences": [],
-			"direct": "\\e[?2004;2$y",
 			"off": "\\e[?2004;2$y",
 			"on": "\\e[?2004;2$y",
 			"query": "mode-2004"
@@ -116,7 +72,6 @@
 		{
 			"asks": "DECRQM for private mode 1004 (focus reports)",
 			"differences": [],
-			"direct": "\\e[?1004;2$y",
 			"off": "\\e[?1004;2$y",
 			"on": "\\e[?1004;2$y",
 			"query": "mode-1004"
@@ -124,7 +79,6 @@
 		{
 			"asks": "DECRQM for private mode 1 (cursor keys)",
 			"differences": [],
-			"direct": "\\e[?1;2$y",
 			"off": "\\e[?1;2$y",
 			"on": "\\e[?1;2$y",
 			"query": "mode-1"
@@ -132,7 +86,6 @@
 		{
 			"asks": "DECRQM for private mode 1049 (alternate screen)",
 			"differences": [],
-			"direct": "\\e[?1049;2$y",
 			"off": "\\e[?1049;2$y",
 			"on": "\\e[?1049;2$y",
 			"query": "mode-1049"
@@ -140,7 +93,6 @@
 		{
 			"asks": "DECRQM for private mode 2027 (grapheme clustering)",
 			"differences": [],
-			"direct": "\\e[?2027;1$y",
 			"off": "\\e[?2027;1$y",
 			"on": "\\e[?2027;1$y",
 			"query": "mode-2027"
@@ -148,21 +100,13 @@
 		{
 			"asks": "DECRQM for private mode 2031 (color-scheme reports)",
 			"differences": [],
-			"direct": "\\e[?2031;2$y",
 			"off": "\\e[?2031;2$y",
 			"on": "\\e[?2031;2$y",
 			"query": "mode-2031"
 		},
 		{
 			"asks": "the color-scheme report itself (CSI ? 996 n)",
-			"differences": [
-				{
-					"cause": "system-appearance",
-					"pair": "direct-off",
-					"query": "color-scheme"
-				}
-			],
-			"direct": "\\e[?997;1n",
+			"differences": [],
 			"off": "\\e[?997;2n",
 			"on": "\\e[?997;2n",
 			"query": "color-scheme"
@@ -170,7 +114,6 @@
 		{
 			"asks": "the Kitty keyboard protocol flags",
 			"differences": [],
-			"direct": "\\e[?0u",
 			"off": "\\e[?0u",
 			"on": "\\e[?0u",
 			"query": "kitty-keyboard"
@@ -178,7 +121,6 @@
 		{
 			"asks": "XTGETTCAP for the TN capability",
 			"differences": [],
-			"direct": "\\eP1+r544E=787465726D2D79656E\\e\\\\",
 			"off": "\\eP1+r544E=787465726D2D79656E\\e\\\\",
 			"on": "\\eP1+r544E=787465726D2D79656E\\e\\\\",
 			"query": "xtgettcap-tn"
@@ -186,7 +128,6 @@
 		{
 			"asks": "XTGETTCAP for the colors capability",
 			"differences": [],
-			"direct": "\\eP1+r636F6C6F7273=323536\\e\\\\",
 			"off": "\\eP1+r636F6C6F7273=323536\\e\\\\",
 			"on": "\\eP1+r636F6C6F7273=323536\\e\\\\",
 			"query": "xtgettcap-colors"
@@ -194,21 +135,13 @@
 		{
 			"asks": "DECRQSS for the SGR pen",
 			"differences": [],
-			"direct": "\\eP1$r0m\\e\\\\",
 			"off": "\\eP1$r0m\\e\\\\",
 			"on": "\\eP1$r0m\\e\\\\",
 			"query": "decrqss-sgr"
 		},
 		{
 			"asks": "DECRQSS for the top and bottom margins",
-			"differences": [
-				{
-					"cause": "window-grid",
-					"pair": "direct-off",
-					"query": "decrqss-margins"
-				}
-			],
-			"direct": "\\eP1$r1;24r\\e\\\\",
+			"differences": [],
 			"off": "\\eP1$r1;37r\\e\\\\",
 			"on": "\\eP1$r1;37r\\e\\\\",
 			"query": "decrqss-margins"
@@ -216,7 +149,6 @@
 		{
 			"asks": "DECRQSS for the cursor style",
 			"differences": [],
-			"direct": "\\eP1$r1 q\\e\\\\",
 			"off": "\\eP1$r1 q\\e\\\\",
 			"on": "\\eP1$r1 q\\e\\\\",
 			"query": "decrqss-cursor-style"
@@ -224,7 +156,6 @@
 		{
 			"asks": "the default foreground color",
 			"differences": [],
-			"direct": "\\e]10;rgb:ffff/ffff/ffff\\e\\\\",
 			"off": "\\e]10;rgb:ffff/ffff/ffff\\e\\\\",
 			"on": "\\e]10;rgb:ffff/ffff/ffff\\e\\\\",
 			"query": "color-foreground"
@@ -232,7 +163,6 @@
 		{
 			"asks": "the default background color",
 			"differences": [],
-			"direct": "\\e]11;rgb:2626/2b2b/3636\\e\\\\",
 			"off": "\\e]11;rgb:2626/2b2b/3636\\e\\\\",
 			"on": "\\e]11;rgb:2626/2b2b/3636\\e\\\\",
 			"query": "color-background"
@@ -240,7 +170,6 @@
 		{
 			"asks": "the cursor color",
 			"differences": [],
-			"direct": "\\e]12;rgb:ffff/5151/0000\\e\\\\",
 			"off": "\\e]12;rgb:ffff/5151/0000\\e\\\\",
 			"on": "\\e]12;rgb:ffff/5151/0000\\e\\\\",
 			"query": "color-cursor"
@@ -248,7 +177,6 @@
 		{
 			"asks": "palette entry 1",
 			"differences": [],
-			"direct": "\\e]4;1;rgb:e0e0/6c6c/7575\\e\\\\",
 			"off": "\\e]4;1;rgb:e0e0/6c6c/7575\\e\\\\",
 			"on": "\\e]4;1;rgb:e0e0/6c6c/7575\\e\\\\",
 			"query": "palette-1"
@@ -256,21 +184,13 @@
 		{
 			"asks": "the Kitty graphics support query (a=q, one RGB pixel, direct)",
 			"differences": [],
-			"direct": "\\e_Gi=31;OK\\e\\\\",
 			"off": "\\e_Gi=31;OK\\e\\\\",
 			"on": "\\e_Gi=31;OK\\e\\\\",
 			"query": "kitty-graphics"
 		},
 		{
 			"asks": "the text area size in cells (CSI 18 t)",
-			"differences": [
-				{
-					"cause": "window-grid",
-					"pair": "direct-off",
-					"query": "text-area-cells"
-				}
-			],
-			"direct": "\\e[8;24;80t",
+			"differences": [],
 			"off": "\\e[8;37;96t",
 			"on": "\\e[8;37;96t",
 			"query": "text-area-cells"
@@ -278,8 +198,6 @@
 	],
 	"queries_sha256": "b0f9610ac2957afd178452e5f1898012febffec80be726a010e33d4223bcc616",
 	"sources": {
-		"direct": "rebuild/vt-replies/direct.json",
-		"direct_sha256": "68e4fa9f2a2ce49be7a64aeffdeeef293f27665a7355885d9f5a47c7cd7b5aef",
 		"off": "rebuild/guest/probes/ar-replies-off.json",
 		"off_sha256": "06161998d3d32669c9f3cfc6026d73b09e27a8a5d00871920d849b11c9b3e7b2",
 		"on": "rebuild/guest/probes/ar-replies-on.json",

@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 const repoRoot = process.cwd();
 const macos = "yen-terminal/overlays/macos";
-const NATIVE_ROOTS = ["yen-terminal/overlays", "yen-app", "yen-vt"];
+const NATIVE_ROOTS = ["yen-terminal/overlays", "yen-app"];
 
 function read(rel: string): string {
 	return readFileSync(join(repoRoot, rel), "utf8");

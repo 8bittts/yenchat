@@ -21,6 +21,8 @@ import { download, mustRun, REPO_ROOT, run } from "./host";
 import {
 	headerVersion,
 	minisignVerify,
+	ROLES,
+	releasePin,
 	requireMinisign,
 	unzipXcframework,
 } from "./official-release";
@@ -61,11 +63,25 @@ export interface Candidate {
 	header_version: string;
 }
 
-/** Download SHA256SUMS and its signature, verify both, then the XCFramework (as 93-vt-pane-run.ts does). */
+/** The pinned release of `rebuild/reference.json` and its XCFramework, the candidate core's inputs. */
+export function replayPin(root: string = REPO_ROOT): VtInputs {
+	const pin = releasePin(root);
+	const name = ROLES.find((r) => r.role === "xcframework")?.name(pin.version);
+	const xcframework = pin.artifacts.find((a) => a.name === name);
+	if (!xcframework)
+		throw new Error(`rebuild/reference.json pins no ${String(name)}`);
+	return {
+		version: pin.version,
+		release_dir: pin.release_dir,
+		xcframework: { name: xcframework.name, sha256: xcframework.sha256 },
+		sha256sums_sha256: pin.sha256sums_sha256,
+		minisign_public_key: pin.public_key,
+	};
+}
+
+/** Download SHA256SUMS and its signature, verify both, then the XCFramework. */
 export function fetchCandidate(work: string, minisign: string): Candidate {
-	const inputs = JSON.parse(
-		readFileSync(join(REPO_ROOT, "yen-vt/vt-inputs.json"), "utf8"),
-	) as VtInputs;
+	const inputs = replayPin();
 	requireMinisign(minisign);
 	const sums = download(
 		`${inputs.release_dir}SHA256SUMS`,
@@ -100,7 +116,7 @@ export function fetchCandidate(work: string, minisign: string): Candidate {
 	const version = headerVersion(join(slice, "Headers"));
 	if (version !== inputs.version)
 		throw new Error(
-			`headers say ${version}, vt-inputs.json pins ${inputs.version}`,
+			`headers say ${version}, rebuild/reference.json pins ${inputs.version}`,
 		);
 	return {
 		headers: join(slice, "Headers"),

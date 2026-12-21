@@ -472,7 +472,7 @@ export function failedRuns(rec: RunRecord): DriverRun[] {
 }
 
 const PANE_EXIT =
-	"The exit status of a program in a pane needs the candidate app's process wiring (rebuild/vt-pane covers the yen-vt package).";
+	"The exit status of a program in a pane needs the candidate app's process wiring.";
 
 /** Every driver run of both cores exited 0. */
 export function exitRow(rec: RunRecord, causes: Cause[] = CAUSES): Row {

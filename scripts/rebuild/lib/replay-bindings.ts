@@ -5,17 +5,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
-import { DRIVER_SOURCE } from "./replay-build";
+import { DRIVER_SOURCE, replayPin } from "./replay-build";
 import type { Bindings } from "./replay-record";
 
 export function currentBindings(root: string): Bindings {
-	const inputs = JSON.parse(
-		readFileSync(join(root, "yen-vt/vt-inputs.json"), "utf8"),
-	) as {
-		version: string;
-		sha256sums_sha256: string;
-		xcframework: { sha256: string };
-	};
+	const inputs = replayPin(root);
 	const reference = JSON.parse(
 		readFileSync(join(root, "rebuild/reference.json"), "utf8"),
 	) as { engine: { commit: string }; app: { commit: string } };

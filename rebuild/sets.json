@@ -1541,65 +1541,6 @@
 			"name": "tracked-host"
 		},
 		{
-			"description": "One row per effect option of the pinned libghostty-vt headers: the yen-vt callback or off decision, why, the reference engine's behavior with file and line, and the Swift tests that prove it (scripts/rebuild/94-vt-effect-decisions.ts).",
-			"enums": {
-				"decision": [
-					"callback",
-					"off"
-				]
-			},
-			"fields": [
-				"checks",
-				"decision",
-				"difference",
-				"differs_from_reference",
-				"option",
-				"reason",
-				"reference",
-				"reference_behavior",
-				"reference_quote",
-				"sequence"
-			],
-			"file": "rows/vt-effect-decisions.jsonl",
-			"id_prefix": "EFD",
-			"kind": "record",
-			"name": "vt-effect-decisions"
-		},
-		{
-			"description": "One row per requirement sentence of the two pane items of the direct backend plan and per pane capability the throwaway pane did not make work: the yen-vt state, its checks and negative controls, and the run that would close a gap (scripts/rebuild/95-vt-pane-ledger.ts).",
-			"enums": {
-				"state": [
-					"missing",
-					"needs-person",
-					"needs-window",
-					"not-done",
-					"partial",
-					"proven",
-					"works"
-				],
-				"subject": [
-					"pan-capability",
-					"requirement"
-				]
-			},
-			"fields": [
-				"checkbox",
-				"checks",
-				"gap",
-				"group",
-				"negative_controls",
-				"pan",
-				"proving_run",
-				"sentence",
-				"state",
-				"subject"
-			],
-			"file": "rows/vt-pane-wiring.jsonl",
-			"id_prefix": "VTP",
-			"kind": "record",
-			"name": "vt-pane-wiring"
-		},
-		{
 			"description": "One row per path of the tracked host's ReleaseLocal bundle or the reference bundle: how the two compare (equal, equal under a named rule, or a recorded difference with its cause), its BND row, and the host mechanism that produces it (scripts/rebuild/57-host-bundle.ts).",
 			"enums": {
 				"result": [
@@ -1693,31 +1634,6 @@
 			"name": "vt-replay-open"
 		},
 		{
-			"description": "One row per finding of the rehearsed libghostty-vt update from the release before the pin to the pin: the releases found, each archive's verification, the header diff, each staged package build and suite run, the replay across the two releases, the package files the update edits, the two known differences and what an update reruns (scripts/rebuild/77-vt-update-rehearsal.ts).",
-			"enums": {
-				"topic": [
-					"headers",
-					"known-difference",
-					"package",
-					"regenerate",
-					"releases",
-					"replay",
-					"suite",
-					"verification"
-				]
-			},
-			"fields": [
-				"facts",
-				"finding",
-				"source",
-				"topic"
-			],
-			"file": "rows/vt-update.jsonl",
-			"id_prefix": "VUR",
-			"kind": "record",
-			"name": "vt-update"
-		},
-		{
 			"description": "One row per dependency and linked Mach-O file of the candidate clean root, and per reference row with no candidate entry, each compared with the reference root's DLM row of the same subject, with the differing fields and the cause of each (scripts/rebuild/88-candidate-maps.ts).",
 			"enums": {
 				"kind": [
@@ -1746,7 +1662,7 @@
 			"name": "candidate-link-map"
 		},
 		{
-			"description": "One row per terminal query of the app-reply comparison: the 1.313 release's reply with sessions off and on, the direct pane's reply, and each difference's cause (scripts/rebuild/96-app-replies.ts).",
+			"description": "One row per terminal query of the app-reply comparison: the 1.313 release's reply with sessions off and with sessions on, and each difference's cause (scripts/rebuild/96-app-replies.ts).",
 			"enums": {
 				"result": [
 					"equal",
@@ -1758,7 +1674,6 @@
 				"asks",
 				"causes",
 				"query",
-				"reply_direct",
 				"reply_off",
 				"reply_on",
 				"result"
@@ -1767,31 +1682,6 @@
 			"id_prefix": "AQR",
 			"kind": "record",
 			"name": "app-query-replies"
-		},
-		{
-			"description": "One row per claim of the direct pane app: the bundle built on the released libghostty-vt alone, its start-time version check, and each self-test step run in a guest clone, with the record that shows it (scripts/rebuild/78-direct-app.ts, 79-direct-guest.ts).",
-			"enums": {
-				"source": [
-					"build",
-					"guest",
-					"person"
-				],
-				"state": [
-					"needs-person",
-					"not-observed",
-					"observed"
-				]
-			},
-			"fields": [
-				"claim",
-				"record",
-				"source",
-				"state"
-			],
-			"file": "rows/vt-direct-app.jsonl",
-			"id_prefix": "VDA",
-			"kind": "record",
-			"name": "vt-direct-app"
 		},
 		{
 			"description": "One row per real run of 24-clean-root, 27-offline-rebuild and 82-budget-build with its unregister step: the receipt's unregistered and remaining fields and the LaunchServices counts read outside the script around the run (scripts/rebuild/59-unregister-runs.ts).",
@@ -1839,41 +1729,6 @@
 			"id_prefix": "CPR",
 			"kind": "record",
 			"name": "candidate-parity"
-		},
-		{
-			"description": "One row per input that answers a question of the Phase 4 exit rule (correctness and coverage, maintenance work, budgets): the record field that gives its state, met, not-met or pending, what a pending row needs and who can do it (scripts/rebuild/97-phase4-exit.ts).",
-			"enums": {
-				"question": [
-					"budgets",
-					"coverage",
-					"maintenance"
-				],
-				"state": [
-					"met",
-					"not-met",
-					"pending"
-				],
-				"who": [
-					"agent",
-					"none",
-					"operator",
-					"person"
-				]
-			},
-			"fields": [
-				"field",
-				"input",
-				"needs",
-				"question",
-				"record",
-				"state",
-				"value",
-				"who"
-			],
-			"file": "rows/phase4-exit.jsonl",
-			"id_prefix": "PFE",
-			"kind": "record",
-			"name": "phase4-exit"
 		},
 		{
 			"description": "One row per transition and fact of the session-survival runs in the guest: app, daemon, shell, trap, counter and client before and after an in-place replacement (scripts/rebuild/39-guest-survival.ts).",

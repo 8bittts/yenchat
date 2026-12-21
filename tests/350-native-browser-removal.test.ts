@@ -118,7 +118,6 @@ describe("native browser removal", () => {
 	const sources = {
 		...textFiles(overlays),
 		...textFiles(join(repoRoot, "yen-app")),
-		...textFiles(join(repoRoot, "yen-vt")),
 	};
 
 	test("the scan has a file set and a pattern list", () => {
@@ -127,7 +126,7 @@ describe("native browser removal", () => {
 		expect(FORBIDDEN_TEXT.length).toBeGreaterThan(5);
 	});
 
-	test("no overlay, tracked host or VT source names the browser, its listener or its settings", () => {
+	test("no overlay or tracked host source names the browser, its listener or its settings", () => {
 		const hits: string[] = [];
 		for (const [path, text] of Object.entries(sources)) {
 			text.split("\n").forEach((line, index) => {

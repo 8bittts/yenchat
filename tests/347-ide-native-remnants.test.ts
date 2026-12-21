@@ -16,11 +16,10 @@ const SCAN_ROOTS = [
 	"yen-terminal/overlays",
 	"yen-terminal/customizations",
 	"yen-app",
-	"yen-vt",
 	"yen-cli",
 	"scripts",
 ];
-const NATIVE_ROOTS = ["yen-terminal/overlays", "yen-app", "yen-vt"];
+const NATIVE_ROOTS = ["yen-terminal/overlays", "yen-app"];
 
 /** Overlay files the removal deletes, as a path under `yen-terminal/overlays/`. */
 const REMOVED_FILES = [

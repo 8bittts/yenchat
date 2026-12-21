@@ -1,13 +1,12 @@
-// The comparison of the 1.313 app's query replies with the direct pane's
-// (`_docs/16-rebuild.md` → VT core replay → App query replies). Per query it
-// sets the release's reply with sessions off, with sessions on, and the
-// direct pane's reply side by side; each difference needs exactly one cause
-// from `CAUSES`, and each cause must explain at least one difference.
+// The comparison of the 1.313 app's query replies with sessions off and with
+// sessions on (`_docs/16-rebuild.md` → VT core replay → App query replies).
+// Per query it sets the release's two replies side by side; each difference
+// needs exactly one cause from `CAUSES`, and each cause must explain at least
+// one difference.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-	canonicalJson,
 	machinePrivacyContext,
 	type Row,
 	sha256,
@@ -22,13 +21,6 @@ import {
 	QUERIES,
 	queriesDigest,
 } from "./app-replies";
-import {
-	DIRECT_PANE,
-	DIRECT_RECORD,
-	PROBE_SUITE,
-	probeTestSource,
-} from "./app-replies-direct";
-import { INPUTS_FILE, PACKAGE_DIR, readSources } from "./vt-pane-run";
 
 export const COMPARISON_RECORD = "rebuild/vt-replies/comparison.json";
 export const ROWS_FILE = "rebuild/rows/app-query-replies.jsonl";
@@ -39,18 +31,11 @@ export const REFERENCE_PROBES = {
 	on: "app-replies-on",
 } as const;
 
-export type Side = "off" | "on" | "direct";
-/** The two comparisons: the direct pane against the release with sessions off, and the release with sessions on against off. */
-export type Pair = "direct-off" | "on-off";
+export type Side = "off" | "on";
+/** The one comparison: the release with sessions on against sessions off. */
+export type Pair = "on-off";
 
-export const CAUSE_KINDS = [
-	"release-version",
-	"window-size",
-	"zmx-answer",
-	"library-default",
-	"pane-setting",
-	"finding",
-] as const;
+export const CAUSE_KINDS = ["zmx-answer", "finding"] as const;
 export type CauseKind = (typeof CAUSE_KINDS)[number];
 
 export interface ReplyCause {
@@ -59,37 +44,12 @@ export interface ReplyCause {
 	queries: string[];
 	kind: CauseKind;
 	explanation: string;
-	/** For a finding: what in the direct pane would close the gap. */
+	/** For a finding: what change would close the gap. */
 	close?: string;
 }
 
-/** The declared causes; filled from the committed runs. */
-export const CAUSES: ReplyCause[] = [
-	{
-		id: "da3-library-answers",
-		pair: "direct-off",
-		queries: ["da3"],
-		kind: "library-default",
-		explanation:
-			"1.313 does not answer DA3: src/termio/stream_handler.zig logs it as unimplemented. The library answers DCS ! | 00000000 ST whenever a device-attributes callback is registered, and the pane needs that callback for DA1 and DA2 (Direct VT pane → Identity, EFD-device-attributes).",
-	},
-	{
-		id: "window-grid",
-		pair: "direct-off",
-		queries: ["decrqss-margins", "text-area-cells"],
-		kind: "window-size",
-		explanation:
-			"The guest window gives 1.313's pane a 96 by 37 grid; the test pane is 80 by 24. The bottom margin is the last row, so DECSTBM differs with the size.",
-	},
-	{
-		id: "system-appearance",
-		pair: "direct-off",
-		queries: ["color-scheme"],
-		kind: "pane-setting",
-		explanation:
-			"1.313 reports the window's appearance, and the guest session is light (2); the test pane is created with the dark scheme (1). The host sets the pane's scheme from the system appearance.",
-	},
-];
+/** The declared causes; filled from the committed runs. Sessions on changes no reply. */
+export const CAUSES: ReplyCause[] = [];
 
 export interface SideRecord {
 	path: string;
@@ -100,7 +60,6 @@ export interface SideRecord {
 export interface Records {
 	off: SideRecord | null;
 	on: SideRecord | null;
-	direct: SideRecord | null;
 	problems: string[];
 }
 
@@ -109,7 +68,7 @@ function load(root: string, path: string): SideRecord {
 	return { path, text, record: JSON.parse(text) as Record<string, unknown> };
 }
 
-/** The committed reference probes and the direct record; a missing or doubled side is a problem. */
+/** The committed reference probes; a missing or doubled side is a problem. */
 export function readRecords(root: string): Records {
 	const problems: string[] = [];
 	const found: Record<"off" | "on", SideRecord[]> = { off: [], on: [] };
@@ -134,11 +93,7 @@ export function readRecords(root: string): Records {
 			);
 		return found[key][0] ?? null;
 	};
-	const direct = existsSync(join(root, DIRECT_RECORD))
-		? load(root, DIRECT_RECORD)
-		: null;
-	if (!direct) problems.push(`${DIRECT_RECORD} is missing`);
-	return { off: one("off"), on: one("on"), direct, problems };
+	return { off: one("off"), on: one("on"), problems };
 }
 
 const REPLIES = (r: Record<string, unknown>) =>
@@ -175,7 +130,7 @@ function sideProblems(
 		forbid,
 	});
 	for (const f of findings) out.push(`${at}: private token (${f.problem})`);
-	if (side !== "direct") out.push(...releaseProblems(root, side, s));
+	out.push(...releaseProblems(root, side, s));
 	return out;
 }
 
@@ -223,36 +178,8 @@ function releaseProblems(
 	return out;
 }
 
-/** The direct record must come from this tree's package sources, its pinned library archive and a passing run of this probe test in the pane it declares. */
-function directSourceProblems(root: string, s: SideRecord): string[] {
-	const out: string[] = [];
-	// The sources digest covers the Swift files only, so the pin needs its own rule.
-	const pinned = (
-		JSON.parse(readFileSync(join(root, INPUTS_FILE), "utf8")) as {
-			xcframework?: { sha256?: unknown };
-		}
-	).xcframework?.sha256;
-	const artifact = (s.record.artifact ?? {}) as Record<string, unknown>;
-	if (typeof pinned !== "string" || artifact.xcframework_sha256 !== pinned)
-		out.push(
-			`${s.path}: made with another library archive than ${INPUTS_FILE} pins`,
-		);
-	const tree = sha256(canonicalJson(readSources(root, PACKAGE_DIR)));
-	if (s.record.package_sources_sha256 !== tree)
-		out.push(`${s.path}: made from other package sources than the tree's`);
-	if (s.record.probe_test_sha256 !== sha256(probeTestSource()))
-		out.push(`${s.path}: made with another probe test`);
-	const test = (s.record.test ?? {}) as Record<string, unknown>;
-	if (test.exit !== 0 || test.passed !== 1 || test.suite !== PROBE_SUITE)
-		out.push(`${s.path}: the probe test did not pass`);
-	// The probe test is written from DIRECT_PANE, so the record's pane block must name the same pane.
-	if (canonicalJson(s.record.pane ?? null) !== canonicalJson(DIRECT_PANE))
-		out.push(`${s.path}: not the pane the probe starts`);
-	return out;
-}
-
 /** Every rule a record must meet before the comparison may use it. */
-export function directProblems(
+export function recordProblems(
 	root: string,
 	records: Records,
 	forbid: string[],
@@ -260,10 +187,6 @@ export function directProblems(
 	const out = [...records.problems];
 	if (records.off) out.push(...sideProblems(root, "off", records.off, forbid));
 	if (records.on) out.push(...sideProblems(root, "on", records.on, forbid));
-	if (records.direct) {
-		out.push(...sideProblems(root, "direct", records.direct, forbid));
-		out.push(...directSourceProblems(root, records.direct));
-	}
 	return out;
 }
 
@@ -278,7 +201,6 @@ export interface QueryResult {
 	asks: string;
 	off: string;
 	on: string;
-	direct: string;
 	differences: Difference[];
 }
 
@@ -299,30 +221,23 @@ const outcomeAt = (s: SideRecord | null, name: string): Outcome | null => {
 	return o[name] ?? null;
 };
 
-/** The three sides of one query as comparable strings. */
+/** The two sides of one query as comparable strings. */
 function sidesOf(records: Records, name: string) {
 	const key = (s: SideRecord | null) => {
 		const o = outcomeAt(s, name);
 		return o ? outcomeKey(o) : "<missing>";
 	};
-	return {
-		off: key(records.off),
-		on: key(records.on),
-		direct: key(records.direct),
-	};
+	return { off: key(records.off), on: key(records.on) };
 }
 
 /** The differences of one query, each with the one cause that names its pair and query. */
 function differencesOf(
 	name: string,
-	sides: { off: string; on: string; direct: string },
+	sides: { off: string; on: string },
 	causes: ReplyCause[],
 	problems: string[],
 ): Difference[] {
-	const pairs: [Pair, string, string][] = [
-		["direct-off", sides.direct, sides.off],
-		["on-off", sides.on, sides.off],
-	];
+	const pairs: [Pair, string, string][] = [["on-off", sides.on, sides.off]];
 	const out: Difference[] = [];
 	for (const [pair, a, b] of pairs) {
 		if (a === b) continue;
@@ -359,7 +274,7 @@ function causeProblems(
 	return out;
 }
 
-/** Compare the three sides with the declared causes (or `causes` in a test). */
+/** Compare the two sides with the declared causes (or `causes` in a test). */
 export function compareReplies(
 	records: Records,
 	causes: ReplyCause[] = CAUSES,
@@ -400,8 +315,6 @@ export function compareReplies(
 			queries,
 			queries_sha256: queriesDigest(),
 			sources: {
-				direct: records.direct?.path ?? null,
-				direct_sha256: records.direct ? sha256(records.direct.text) : null,
 				off: records.off?.path ?? null,
 				off_sha256: records.off ? sha256(records.off.text) : null,
 				on: records.on?.path ?? null,
@@ -433,7 +346,6 @@ export function replyRows(c: Comparison, causes: ReplyCause[] = CAUSES): Row[] {
 			asks: q.asks,
 			reply_off: q.off,
 			reply_on: q.on,
-			reply_direct: q.direct,
 			result,
 			causes: q.differences.map((d) => `${d.pair}:${d.cause}`),
 			...(finding ? { gap: finding.close } : {}),

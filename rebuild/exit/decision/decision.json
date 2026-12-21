@@ -190,7 +190,7 @@
 		"pane": "f60ded14f3849af6ee185e517cdfb024cc2c27d7475eb09915190e5d7b0a0e2f",
 		"tradeoff": "d328539fe5fa3ab7c2a4a1914080933ae2904015683d1b36e3e4d3f5881e14bc"
 	},
-	"operator": "This record states the evidence the rows give. The operator decided at the Phase 4 exit to ship on the extracted host (rebuild/exit/phase4.json, operator_decision), which answers the threshold question: the pane budgets served only the direct backend. The reference runtime budgets stay open.",
+	"operator": "This record states the evidence the rows give. The operator decided that this version ships on the extracted host (_docs/todos.md, Phase 4), which answers the threshold question: the pane budgets served only the direct backend. The reference runtime budgets stay open.",
 	"outcome": "undecided",
 	"rule": "Stop at the extracted host when a threshold fails, and record the decision here.",
 	"stop_by": [],

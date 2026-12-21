@@ -14,7 +14,6 @@ import { join } from "node:path";
 import {
 	canonicalJson,
 	machinePrivacyContext,
-	sha256,
 } from "../scripts/lib/rebuild-data";
 import {
 	fragmentDigest,
@@ -30,30 +29,21 @@ import {
 } from "../scripts/rebuild/lib/app-replies";
 import {
 	compareReplies,
-	directProblems,
 	type ReplyCause,
 	readRecords,
+	recordProblems,
 } from "../scripts/rebuild/lib/app-replies-compare";
-import {
-	DIRECT_PANE,
-	DIRECT_RECORD,
-	PROBE_SUITE,
-	parseTheme,
-	probeTestSource,
-	THEME_FILE,
-} from "../scripts/rebuild/lib/app-replies-direct";
 import { repliesFactsOf } from "../scripts/rebuild/lib/guest-replies";
 import {
 	APP_PROBES,
 	appHomeScript,
 	appWatchScript,
 } from "../scripts/rebuild/lib/guest-run";
-import { readSources } from "../scripts/rebuild/lib/vt-pane-run";
 
 // The app query replies (`_docs/16-rebuild.md` → VT core replay → App query
 // replies): one zsh first-prompt fragment sends each query of the list to its
-// tty and reads the reply; the release in the guest and the direct pane run
-// it, and 96-app-replies.ts compares the records. These tests run the
+// tty and reads the reply; the release in the guest runs it with sessions off
+// and on, and 96-app-replies.ts compares the records. These tests run the
 // fragment against a fake tty responder (zsh's zpty module), so the reader's
 // waits and the grammar rules are tested without a terminal, and break each
 // rule of the comparison on a fixture.
@@ -275,15 +265,10 @@ describe("the reader and the grammar", () => {
 			`${E}[?1c`,
 		]);
 		expect(privacyText("RECORD", undefined)).toBe("RECORD");
-		// Both writers of a reply record scan that text, not the record alone.
-		for (const [file, call] of [
-			[
-				"scripts/rebuild/28-guest-run.ts",
-				"privacyText(record, replies?.replies.outcomes)",
-			],
-			["scripts/rebuild/96-app-replies.ts", "privacyText(record, outcomes)"],
-		] as const)
-			expect(readFileSync(join(REPO, file), "utf8")).toContain(call);
+		// The writer of a reply record scans that text, not the record alone.
+		expect(
+			readFileSync(join(REPO, "scripts/rebuild/28-guest-run.ts"), "utf8"),
+		).toContain("privacyText(record, replies?.replies.outcomes)");
 	});
 
 	test("the fragment refuses an unsafe folder, a wait out of range and a query name that is not a plain word", () => {
@@ -464,32 +449,22 @@ const replies = (o: ReturnType<typeof outcomes>) => ({
 	reader_waits: { first: 2, quiet: 0.3 },
 });
 
-const ARCHIVE = "a".repeat(64);
 const DAEMON = "zmx-0123456789abcdef";
 
-/** A root with the three records, the release pin, the library pin and a one-file package. */
+/** A root with the two records and the release pin. */
 function fixtureRoot(
 	edit: (r: {
 		off: Record<string, unknown>;
 		on: Record<string, unknown>;
-		direct: Record<string, unknown>;
 	}) => void = () => undefined,
 ): string {
 	const root = mkdtempSync(join(temp, "root-"));
 	mkdirSync(join(root, "rebuild/guest/probes"), { recursive: true });
-	mkdirSync(join(root, "rebuild/vt-replies"), { recursive: true });
-	mkdirSync(join(root, "yen-vt/Sources"), { recursive: true });
 	cpSync(
 		join(REPO, "rebuild/reference.json"),
 		join(root, "rebuild/reference.json"),
 	);
-	writeFileSync(join(root, "yen-vt/Sources/A.swift"), "let a = 1\n");
-	const tree = sha256(canonicalJson(readSources(root, "yen-vt")));
 	const app = { source: "release", version: PIN.version, sha256: PIN.sha256 };
-	writeFileSync(
-		join(root, "yen-vt/vt-inputs.json"),
-		JSON.stringify({ xcframework: { sha256: ARCHIVE } }),
-	);
 	const r = {
 		off: {
 			app: { ...app, tree: "login,zsh,zsh,bash" },
@@ -503,14 +478,6 @@ function fixtureRoot(
 			sessions: { probe: "on", value: "1" },
 			replies: replies(outcomes()),
 		},
-		direct: {
-			artifact: { xcframework_sha256: ARCHIVE },
-			package_sources_sha256: tree,
-			pane: DIRECT_PANE,
-			probe_test_sha256: sha256(probeTestSource()),
-			replies: replies(outcomes()),
-			test: { exit: 0, passed: 1, suite: PROBE_SUITE },
-		},
 	};
 	edit(r);
 	writeFileSync(
@@ -521,7 +488,6 @@ function fixtureRoot(
 		join(root, "rebuild/guest/probes/x-on.json"),
 		canonicalJson(r.on),
 	);
-	writeFileSync(join(root, DIRECT_RECORD), canonicalJson(r.direct));
 	return root;
 }
 
@@ -529,7 +495,7 @@ const FORBID = ["fixture-guest-host"];
 const problemsOf = (root: string, causes: ReplyCause[] = []) => {
 	const records = readRecords(root);
 	return [
-		...directProblems(root, records, FORBID),
+		...recordProblems(root, records, FORBID),
 		...compareReplies(records, causes).problems,
 	];
 };
@@ -549,7 +515,7 @@ describe("96 --check rules", () => {
 
 	test("a query in the list with no line in a record fails", () => {
 		const root = fixtureRoot((r) => {
-			const rep = r.direct.replies as { outcomes: Record<string, unknown> };
+			const rep = r.off.replies as { outcomes: Record<string, unknown> };
 			Reflect.deleteProperty(rep.outcomes, "palette-1");
 		});
 		expect(problemsOf(root).join("\n")).toContain("palette-1 has no line");
@@ -567,16 +533,16 @@ describe("96 --check rules", () => {
 
 	test("a difference with no cause fails, and its cause clears it", () => {
 		const root = fixtureRoot((r) => {
-			r.direct.replies = replies(outcomes({ xtversion: `${E}P>|other${ST}` }));
+			r.on.replies = replies(outcomes({ xtversion: `${E}P>|other${ST}` }));
 		});
-		expect(problemsOf(root).join("\n")).toContain(
-			"xtversion: the direct-off difference has no cause",
-		);
+		expect(problemsOf(root)).toEqual([
+			"xtversion: the on-off difference has no cause",
+		]);
 		const cause: ReplyCause = {
 			id: "fixture-version",
-			pair: "direct-off",
+			pair: "on-off",
 			queries: ["xtversion"],
-			kind: "release-version",
+			kind: "zmx-answer",
 			explanation: "fixture",
 		};
 		expect(problemsOf(root, [cause])).toEqual([]);
@@ -595,13 +561,6 @@ describe("96 --check rules", () => {
 		);
 	});
 
-	test("a direct record of other package sources than the tree's fails", () => {
-		const root = fixtureRoot((r) => {
-			r.direct.package_sources_sha256 = "0".repeat(64);
-		});
-		expect(problemsOf(root).join("\n")).toContain("other package sources");
-	});
-
 	test("a record made with another query list or another fragment fails", () => {
 		const list = fixtureRoot((r) => {
 			(r.off.replies as Record<string, unknown>).queries_sha256 = "0".repeat(
@@ -612,11 +571,12 @@ describe("96 --check rules", () => {
 			"rebuild/guest/probes/x-off.json: made with another query list",
 		]);
 		const fragment = fixtureRoot((r) => {
-			(r.direct.replies as Record<string, unknown>).fragment_sha256 =
-				"0".repeat(64);
+			(r.on.replies as Record<string, unknown>).fragment_sha256 = "0".repeat(
+				64,
+			);
 		});
 		expect(problemsOf(fragment)).toEqual([
-			`${DIRECT_RECORD}: made with another fragment`,
+			"rebuild/guest/probes/x-on.json: made with another fragment",
 		]);
 	});
 
@@ -662,40 +622,7 @@ describe("96 --check rules", () => {
 		]);
 	});
 
-	test("a direct record made with another probe test fails", () => {
-		const root = fixtureRoot((r) => {
-			r.direct.probe_test_sha256 = "0".repeat(64);
-		});
-		expect(problemsOf(root)).toEqual([
-			`${DIRECT_RECORD}: made with another probe test`,
-		]);
-	});
-
-	test("a direct record of another pane than the probe starts, or of a probe test that did not pass, fails", () => {
-		const pane = `${DIRECT_RECORD}: not the pane the probe starts`;
-		const otherTheme = fixtureRoot((r) => {
-			r.direct.pane = { ...DIRECT_PANE, theme: "themes/Other" };
-		});
-		expect(problemsOf(otherTheme)).toEqual([pane]);
-		const noPane = fixtureRoot((r) => {
-			r.direct.pane = undefined;
-		});
-		expect(problemsOf(noPane)).toEqual([pane]);
-		const test = `${DIRECT_RECORD}: the probe test did not pass`;
-		for (const run of [
-			{ exit: 1, passed: 1, suite: PROBE_SUITE },
-			{ exit: 0, passed: 0, suite: PROBE_SUITE },
-			{ exit: 0, passed: 1, suite: "AnotherSuite" },
-			undefined,
-		]) {
-			const root = fixtureRoot((r) => {
-				r.direct.test = run;
-			});
-			expect(problemsOf(root)).toEqual([test]);
-		}
-	});
-
-	test("two records of one probe, or no direct record, fail", () => {
+	test("two records of one probe, or none, fail", () => {
 		const two = fixtureRoot();
 		cpSync(
 			join(two, "rebuild/guest/probes/x-off.json"),
@@ -705,8 +632,10 @@ describe("96 --check rules", () => {
 			"2 committed app-replies-off records, not 1",
 		);
 		const none = fixtureRoot();
-		rmSync(join(none, DIRECT_RECORD));
-		expect(problemsOf(none)).toContain(`${DIRECT_RECORD} is missing`);
+		rmSync(join(none, "rebuild/guest/probes/x-on.json"));
+		expect(problemsOf(none)).toContain(
+			"0 committed app-replies-on records, not 1",
+		);
 	});
 
 	test("a difference between sessions on and off needs its own cause", () => {
@@ -716,33 +645,33 @@ describe("96 --check rules", () => {
 		expect(problemsOf(root)).toEqual([
 			"xtversion: the on-off difference has no cause",
 		]);
-		const direct: ReplyCause = {
-			id: "fixture-direct",
-			pair: "direct-off",
-			queries: ["xtversion"],
-			kind: "release-version",
+		const other: ReplyCause = {
+			id: "fixture-other",
+			pair: "on-off",
+			queries: ["da1"],
+			kind: "zmx-answer",
 			explanation: "fixture",
 		};
-		expect(problemsOf(root, [direct])).toEqual([
+		expect(problemsOf(root, [other])).toEqual([
 			"xtversion: the on-off difference has no cause",
-			"fixture-direct: explains no difference",
+			"fixture-other: explains no difference",
 		]);
 	});
 
 	test("two causes for one difference, an undeclared kind, a finding with no fix and a cause that names more queries than differ fail", () => {
 		const root = fixtureRoot((r) => {
-			r.direct.replies = replies(outcomes({ xtversion: `${E}P>|other${ST}` }));
+			r.on.replies = replies(outcomes({ xtversion: `${E}P>|other${ST}` }));
 		});
 		const cause = (over: Partial<ReplyCause>): ReplyCause => ({
 			id: "fixture-a",
-			pair: "direct-off",
+			pair: "on-off",
 			queries: ["xtversion"],
-			kind: "release-version",
+			kind: "zmx-answer",
 			explanation: "fixture",
 			...over,
 		});
 		expect(problemsOf(root, [cause({}), cause({ id: "fixture-b" })])).toEqual([
-			"xtversion: the direct-off difference has two causes",
+			"xtversion: the on-off difference has two causes",
 			"fixture-b: explains no difference",
 		]);
 		expect(
@@ -761,16 +690,15 @@ describe("96 --check rules", () => {
 	test("a private name inside a reply's bytes fails, though the record holds the reply as hex", () => {
 		const reply = `${E}P>|fixture-guest-host 1.0${ST}`;
 		const root = fixtureRoot((r) => {
-			for (const side of [r.off, r.on, r.direct])
+			for (const side of [r.off, r.on])
 				side.replies = replies(outcomes({ xtversion: reply }));
 		});
-		expect(readFileSync(join(root, DIRECT_RECORD), "utf8")).not.toContain(
-			"fixture-guest-host",
-		);
+		expect(
+			readFileSync(join(root, "rebuild/guest/probes/x-off.json"), "utf8"),
+		).not.toContain("fixture-guest-host");
 		expect(problemsOf(root)).toEqual([
 			"rebuild/guest/probes/x-off.json: private token (forbidden name)",
 			"rebuild/guest/probes/x-on.json: private token (forbidden name)",
-			`${DIRECT_RECORD}: private token (forbidden name)`,
 		]);
 	});
 
@@ -804,21 +732,6 @@ describe("96 --check rules", () => {
 		]);
 	});
 
-	test("a direct record made with another library archive than the tree pins fails", () => {
-		const reason = `${DIRECT_RECORD}: made with another library archive than yen-vt/vt-inputs.json pins`;
-		const other = fixtureRoot((r) => {
-			r.direct.artifact = { xcframework_sha256: "b".repeat(64) };
-		});
-		expect(problemsOf(other)).toEqual([reason]);
-		const none = fixtureRoot((r) => {
-			Reflect.deleteProperty(r.direct, "artifact");
-		});
-		expect(problemsOf(none)).toEqual([reason]);
-		// A tree that pins no archive backs no record, even one that names none.
-		writeFileSync(join(none, "yen-vt/vt-inputs.json"), "{}");
-		expect(problemsOf(none)).toEqual([reason]);
-	});
-
 	test("a private token in a record fails", () => {
 		const root = fixtureRoot((r) => {
 			r.off.note = "ran on fixture-guest-host";
@@ -845,101 +758,5 @@ describe("the committed records", () => {
 		expect(r.stderr).toBe("");
 		expect(r.stdout).toContain("RAN|app-replies|");
 		expect(r.status).toBe(0);
-	});
-});
-
-describe("the direct probe's theme", () => {
-	const text = readFileSync(join(REPO, THEME_FILE), "utf8");
-
-	test("the theme file is the one the app writes into a config with no theme", () => {
-		expect(THEME_FILE).toBe("yen-terminal/customizations/themes/YEN");
-		expect(DIRECT_PANE.theme).toBe(THEME_FILE);
-		const repair = readFileSync(
-			join(
-				REPO,
-				"yen-terminal/overlays/macos/Sources/Features/Settings/ThemeConfigRepair.swift",
-			),
-			"utf8",
-		);
-		expect(repair).toContain('static let defaultThemeName = "YEN"');
-	});
-
-	test("its colors are the ones 1.313 answered in the guest", () => {
-		const theme = parseTheme(text);
-		const outcomes = JSON.parse(
-			readFileSync(
-				join(REPO, "rebuild/guest/probes/ar-replies-off.json"),
-				"utf8",
-			),
-		).replies.outcomes as Record<string, { replies: string[] }>;
-		const reply = (q: string) =>
-			Buffer.from(outcomes[q]?.replies[0] ?? "", "hex").toString("latin1");
-		// 1.313 reports each 8-bit channel doubled to 16 bits.
-		const rgb = (hex: string) =>
-			`rgb:${[0, 2, 4].map((i) => hex.slice(i, i + 2).repeat(2)).join("/")}`;
-		expect(reply("color-foreground")).toContain(`]10;${rgb(theme.foreground)}`);
-		expect(reply("color-background")).toContain(`]11;${rgb(theme.background)}`);
-		expect(reply("color-cursor")).toContain(`]12;${rgb(theme.cursor ?? "")}`);
-		expect(reply("palette-1")).toContain(`]4;1;${rgb(theme.palette[1] ?? "")}`);
-	});
-
-	test("the probe passes the theme file's colors to the pane", () => {
-		const src = probeTestSource();
-		expect(src).toContain("theme: PaneTheme(");
-		expect(src).toContain(
-			"background: RGBColor(red: 0x26, green: 0x2b, blue: 0x36)",
-		);
-		expect(src).toContain(
-			"cursor: RGBColor(red: 0xff, green: 0x51, blue: 0x00)",
-		);
-		expect(src).toContain("1: RGBColor(red: 0xe0, green: 0x6c, blue: 0x75)");
-		expect(src).toContain("15: RGBColor(red: 0xff, green: 0xff, blue: 0xff)");
-	});
-
-	test("a changed theme file changes the probe, so 96 --check asks for a new direct run", () => {
-		expect(probeTestSource(text)).toBe(probeTestSource());
-		expect(
-			sha256(probeTestSource(text.replace("#262b36", "#262b37"))),
-		).not.toBe(sha256(probeTestSource(text)));
-	});
-
-	test("a theme without a foreground or background, or with a bad color or palette index, is refused", () => {
-		expect(() => parseTheme(text.replace(/^background = .*$/m, ""))).toThrow(
-			"the theme names no background",
-		);
-		expect(() => parseTheme(text.replace(/^foreground = .*$/m, ""))).toThrow(
-			"the theme names no foreground",
-		);
-		expect(() =>
-			parseTheme(text.replace("foreground = #ffffff", "foreground = #fff")),
-		).toThrow("foreground: #fff is not a #rrggbb color");
-		expect(() => parseTheme(`${text}\npalette = 256=#000000\n`)).toThrow(
-			"palette index 256 is outside 0 to 255",
-		);
-		expect(parseTheme(text.replace(/^cursor-color = .*$/m, "")).cursor).toBe(
-			null,
-		);
-		expect(() =>
-			parseTheme(
-				text.replace("foreground = #ffffff", "foreground = #ffffff00"),
-			),
-		).toThrow("foreground: #ffffff00 is not a #rrggbb color");
-		expect(() => parseTheme(`${text}\npalette = red\n`)).toThrow(
-			"palette: red is not N=#rrggbb",
-		);
-	});
-
-	test("a theme's colors are read in lower case, and a theme with no palette passes an empty one", () => {
-		const plain = "foreground = #FFFFFF\nbackground = #0A0B0C\n";
-		expect(parseTheme(plain)).toEqual({
-			foreground: "ffffff",
-			background: "0a0b0c",
-			cursor: null,
-			palette: {},
-		});
-		const src = probeTestSource(plain);
-		expect(src).toContain(
-			"background: RGBColor(red: 0x0a, green: 0x0b, blue: 0x0c), cursor: nil, palette: [:])",
-		);
 	});
 });

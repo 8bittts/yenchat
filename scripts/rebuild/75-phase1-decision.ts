@@ -104,7 +104,7 @@ export function decisionOutput(data: DecisionData): string {
 			Object.entries(data.texts).map(([name, text]) => [name, sha256(text)]),
 		),
 		operator:
-			"This record states the evidence the rows give. The operator decided at the Phase 4 exit to ship on the extracted host (rebuild/exit/phase4.json, operator_decision), which answers the threshold question: the pane budgets served only the direct backend. The reference runtime budgets stay open.",
+			"This record states the evidence the rows give. The operator decided that this version ships on the extracted host (_docs/todos.md, Phase 4), which answers the threshold question: the pane budgets served only the direct backend. The reference runtime budgets stay open.",
 		outcome: decision.outcome,
 		rule: RULE,
 		stop_by: decision.stop_by,
