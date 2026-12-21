@@ -19,11 +19,15 @@ extension Notification.Name {
     static let yenConfigDidReload = Notification.Name("com.yenchat.yen.configDidReload")
 
     /// A disabled-feature toggle hotkey (⇧⌘B / ⇧⌘J) was pressed and swallowed
-    /// because the feature is off. Shows a toast explaining why nothing happened.
+    /// because the feature is off, or macOS blocked a notification. Shows a toast
+    /// with an Open Settings action (`DisabledFeatureToast`).
     static let yenHotkeyDisabledToast = Notification.Name("com.yenchat.yen.hotkeyDisabledToast")
 
-    /// `String`: toast copy naming the disabled feature and how to enable it.
+    /// `String`: toast copy naming what is off and the pane that changes it.
     static let yenHotkeyDisabledMessageKey = "YENHotkeyDisabledMessage"
+
+    /// `String`: `SettingsPane` raw value that the toast's Open Settings action opens.
+    static let yenHotkeyDisabledSettingsPaneKey = "YENHotkeyDisabledSettingsPane"
 
     /// `Int`: target window number for the disabled-hotkey toast presentation.
     static let yenHotkeyDisabledWindowNumberKey = "YENHotkeyDisabledWindowNumber"

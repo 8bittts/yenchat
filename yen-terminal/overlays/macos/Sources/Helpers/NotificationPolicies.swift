@@ -183,24 +183,41 @@ enum BellNotificationPolicy {
     }
 }
 
-enum ManagedNotificationRecoveryAction: Equatable {
-    case none
-    case requestAttention
-    case showInAppRecovery
-}
+/// The toast for a notification macOS refused to deliver. The Notifications
+/// pane's status row is the lasting record, so the toast appears at most once
+/// per denied state, and only where the user can see it.
+enum NotificationsBlockedToastPolicy {
+    static let message = "Notifications are blocked — see Settings › \(SettingsPane.notifications.title)"
 
-enum ManagedNotificationRecoveryPolicy {
-    static func action(
+    /// The window that shows the toast, or nil to show nothing.
+    static func hostWindowNumber(
         authorizationStatus: UNAuthorizationStatus,
         appIsActive: Bool,
-        hasRequestedAttentionRecovery: Bool,
-        hasPresentedRecoveryUI: Bool
-    ) -> ManagedNotificationRecoveryAction {
-        guard authorizationStatus == .denied else { return .none }
-        if appIsActive {
-            return hasPresentedRecoveryUI ? .none : .showInAppRecovery
-        }
-        return hasRequestedAttentionRecovery ? .none : .requestAttention
+        hasShownToast: Bool,
+        terminalWindowNumber: Int?
+    ) -> Int? {
+        guard authorizationStatus == .denied, appIsActive, !hasShownToast else { return nil }
+        return terminalWindowNumber
+    }
+}
+
+/// A window that might host a terminal toast.
+struct TerminalToastHostCandidate: Equatable {
+    let windowNumber: Int
+    let isTerminalHost: Bool
+    let isOnScreen: Bool
+}
+
+enum TerminalToastHostPolicy {
+    /// The key window, then the main window, when it hosts a terminal and is on screen.
+    static func windowNumber(
+        key: TerminalToastHostCandidate?,
+        main: TerminalToastHostCandidate?
+    ) -> Int? {
+        [key, main]
+            .compactMap { $0 }
+            .first { $0.isTerminalHost && $0.isOnScreen }?
+            .windowNumber
     }
 }
 

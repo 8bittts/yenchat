@@ -1542,15 +1542,18 @@ extension AppDelegate {
         NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: .unixExecutable) { error in
             guard let error else { return }
             Task { @MainActor in
-                let alert = NSAlert()
-                alert.messageText = "Failed to Set Default Terminal"
-                alert.informativeText = """
-                YEN could not be set as the default terminal application.
-
-                Error: \(error.localizedDescription)
-                """
-                alert.alertStyle = .warning
-                alert.runModal()
+                AppDelegate.logger.error("Failed to set the default terminal: \(error.localizedDescription, privacy: .public)")
+                guard let windowNumber = AppDelegate.terminalToastHostWindowNumber() else { return }
+                NotificationCenter.default.post(
+                    name: .yenLayoutStatusToast,
+                    object: nil,
+                    userInfo: [
+                        Notification.Name.yenLayoutStatusMessageKey:
+                            "YEN could not become the default terminal: \(error.localizedDescription)",
+                        Notification.Name.yenLayoutStatusWindowNumberKey: windowNumber,
+                        Notification.Name.yenLayoutStatusSeverityKey: LayoutStatusSeverity.error.rawValue,
+                    ]
+                )
             }
         }
     }

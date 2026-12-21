@@ -69,6 +69,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
 
     @State private var hotkeyDisabledTrigger: UUID?
     @State private var hotkeyDisabledMessage = ""
+    @State private var hotkeyDisabledSettingsPane: SettingsPane = .general
     @State private var layoutStatusTrigger: UUID?
     @State private var layoutStatusMessage = ""
     @State private var layoutStatusSeverity: LayoutStatusSeverity = .info
@@ -291,10 +292,11 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     // Config reload toast
                     ConfigReloadToast(trigger: $configReloadTrigger)
 
-                    // Disabled-feature hotkey toast (⇧⌘B / ⇧⌘J while the feature is off)
+                    // Open Settings toast: a disabled feature (⇧⌘B / ⇧⌘J) or blocked notifications
                     HotkeyDisabledToast(
                         trigger: $hotkeyDisabledTrigger,
-                        message: $hotkeyDisabledMessage
+                        message: $hotkeyDisabledMessage,
+                        settingsPane: $hotkeyDisabledSettingsPane
                     )
 
                     // Layout status, for when Settings is closed and its footer — the
@@ -354,6 +356,8 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     windowNumberKey: Notification.Name.yenHotkeyDisabledWindowNumberKey,
                     messageKey: Notification.Name.yenHotkeyDisabledMessageKey
                 ) else { return }
+                let rawPane = notification.userInfo?[Notification.Name.yenHotkeyDisabledSettingsPaneKey] as? String
+                hotkeyDisabledSettingsPane = rawPane.flatMap(SettingsPane.init(rawValue:)) ?? .general
                 hotkeyDisabledMessage = message
                 hotkeyDisabledTrigger = UUID()
             }

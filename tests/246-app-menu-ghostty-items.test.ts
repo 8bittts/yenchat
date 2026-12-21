@@ -107,7 +107,7 @@ describe("Make YEN the Default Terminal", () => {
 		expect(body).toMatch(
 			/NSWorkspace\.shared\.setDefaultApplication\(\s*at: Bundle\.main\.bundleURL,\s*toOpen: \.unixExecutable\s*\)/,
 		);
-		expect(body).toContain("Failed to Set Default Terminal");
+		expect(body).toContain("YEN could not become the default terminal: ");
 		expect(body).toContain("error.localizedDescription");
 	});
 

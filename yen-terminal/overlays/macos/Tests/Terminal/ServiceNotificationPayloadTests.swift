@@ -201,39 +201,70 @@ struct ServiceNotificationPayloadTests {
         #expect(decision.setDockBadge)
     }
 
-    @Test func managedNotificationRecoveryPolicyShowsUiOnlyOncePerDeniedState() {
+    @Test func notificationsBlockedToastShowsOncePerDeniedStateInAVisibleTerminal() {
         #expect(
-            ManagedNotificationRecoveryPolicy.action(
+            NotificationsBlockedToastPolicy.hostWindowNumber(
                 authorizationStatus: .denied,
                 appIsActive: true,
-                hasRequestedAttentionRecovery: false,
-                hasPresentedRecoveryUI: false
-            ) == .showInAppRecovery
+                hasShownToast: false,
+                terminalWindowNumber: 42
+            ) == 42
         )
+        // Shown once already this denied state: the Settings row is the record.
         #expect(
-            ManagedNotificationRecoveryPolicy.action(
+            NotificationsBlockedToastPolicy.hostWindowNumber(
+                authorizationStatus: .denied,
+                appIsActive: true,
+                hasShownToast: true,
+                terminalWindowNumber: 42
+            ) == nil
+        )
+        // In the background or with no visible terminal window, nothing shows.
+        #expect(
+            NotificationsBlockedToastPolicy.hostWindowNumber(
                 authorizationStatus: .denied,
                 appIsActive: false,
-                hasRequestedAttentionRecovery: false,
-                hasPresentedRecoveryUI: false
-            ) == .requestAttention
+                hasShownToast: false,
+                terminalWindowNumber: 42
+            ) == nil
         )
         #expect(
-            ManagedNotificationRecoveryPolicy.action(
+            NotificationsBlockedToastPolicy.hostWindowNumber(
                 authorizationStatus: .denied,
                 appIsActive: true,
-                hasRequestedAttentionRecovery: true,
-                hasPresentedRecoveryUI: true
-            ) == .none
+                hasShownToast: false,
+                terminalWindowNumber: nil
+            ) == nil
         )
-        #expect(
-            ManagedNotificationRecoveryPolicy.action(
-                authorizationStatus: .denied,
-                appIsActive: true,
-                hasRequestedAttentionRecovery: true,
-                hasPresentedRecoveryUI: false
-            ) == .showInAppRecovery
-        )
+        for status: UNAuthorizationStatus in [.authorized, .provisional, .ephemeral, .notDetermined] {
+            #expect(
+                NotificationsBlockedToastPolicy.hostWindowNumber(
+                    authorizationStatus: status,
+                    appIsActive: true,
+                    hasShownToast: false,
+                    terminalWindowNumber: 42
+                ) == nil
+            )
+        }
+    }
+
+    @Test func notificationsBlockedToastNamesTheNotificationsPane() {
+        #expect(NotificationsBlockedToastPolicy.message == "Notifications are blocked — see Settings › Notifications")
+        #expect(SettingsPane.notifications.title == "Notifications")
+    }
+
+    @Test func terminalToastHostIsTheKeyThenMainTerminalWindowOnScreen() {
+        let keyTerminal = TerminalToastHostCandidate(windowNumber: 1, isTerminalHost: true, isOnScreen: true)
+        let mainTerminal = TerminalToastHostCandidate(windowNumber: 2, isTerminalHost: true, isOnScreen: true)
+        let settings = TerminalToastHostCandidate(windowNumber: 3, isTerminalHost: false, isOnScreen: true)
+        let hiddenTerminal = TerminalToastHostCandidate(windowNumber: 4, isTerminalHost: true, isOnScreen: false)
+
+        #expect(TerminalToastHostPolicy.windowNumber(key: keyTerminal, main: mainTerminal) == 1)
+        #expect(TerminalToastHostPolicy.windowNumber(key: settings, main: mainTerminal) == 2)
+        #expect(TerminalToastHostPolicy.windowNumber(key: nil, main: mainTerminal) == 2)
+        #expect(TerminalToastHostPolicy.windowNumber(key: settings, main: settings) == nil)
+        #expect(TerminalToastHostPolicy.windowNumber(key: hiddenTerminal, main: nil) == nil)
+        #expect(TerminalToastHostPolicy.windowNumber(key: nil, main: nil) == nil)
     }
 
     @Test func notificationFallbackWindowPolicyPrefersFocusedTerminalHosts() {

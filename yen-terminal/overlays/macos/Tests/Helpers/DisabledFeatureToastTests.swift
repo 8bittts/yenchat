@@ -25,12 +25,33 @@ struct DisabledFeatureToastTests {
 
         let userInfo = try #require(received?.userInfo)
         let message = userInfo[Notification.Name.yenHotkeyDisabledMessageKey] as? String
-        #expect(message == "Tab Sidebar is off — enable it in Settings › Workspace")
+        #expect(message == "Tab Sidebar is off — enable it in Settings › General")
         // Window number is always present (falls back to 0 when no key/main window),
         // because TerminalView's observed-window filter reads it unconditionally.
         #expect(userInfo[Notification.Name.yenHotkeyDisabledWindowNumberKey] is Int)
+        // The Open Settings action opens General, which holds the Workspace switches.
+        #expect(userInfo[Notification.Name.yenHotkeyDisabledSettingsPaneKey] as? String == SettingsPane.general.rawValue)
         // The post must not retain a window — object is intentionally nil.
         #expect(received?.object == nil)
+    }
+
+    @Test func postCarriesTheNamedPaneAndTargetWindow() throws {
+        var received: Notification?
+        let cancellable = NotificationCenter.default
+            .publisher(for: .yenHotkeyDisabledToast)
+            .sink { received = $0 }
+        defer { cancellable.cancel() }
+
+        DisabledFeatureToast.post(
+            message: NotificationsBlockedToastPolicy.message,
+            settingsPane: .notifications,
+            windowNumber: 42
+        )
+
+        let userInfo = try #require(received?.userInfo)
+        #expect(userInfo[Notification.Name.yenHotkeyDisabledMessageKey] as? String == NotificationsBlockedToastPolicy.message)
+        #expect(userInfo[Notification.Name.yenHotkeyDisabledSettingsPaneKey] as? String == "notifications")
+        #expect(userInfo[Notification.Name.yenHotkeyDisabledWindowNumberKey] as? Int == 42)
     }
 
     @Test func postInterpolatesEachFeatureNameIntoTheSharedCopy() {
@@ -48,19 +69,19 @@ struct DisabledFeatureToastTests {
         DisabledFeatureToast.post(featureName: "Tab Sidebar")
 
         #expect(messages == [
-            "Scratchpad is off — enable it in Settings › Workspace",
-            "Tab Sidebar is off — enable it in Settings › Workspace",
+            "Scratchpad is off — enable it in Settings › General",
+            "Tab Sidebar is off — enable it in Settings › General",
         ])
     }
 
     @Test func sharedToastAnnouncementUsesMessageAndHighPriority() {
         let userInfo = MessageToastAccessibility.announcementUserInfo(
-            "Tab Sidebar is off — enable it in Settings › Workspace"
+            "Tab Sidebar is off — enable it in Settings › General"
         )
 
         #expect(
             userInfo[.announcement] as? String
-                == "Tab Sidebar is off — enable it in Settings › Workspace"
+                == "Tab Sidebar is off — enable it in Settings › General"
         )
         #expect(
             userInfo[.priority] as? Int

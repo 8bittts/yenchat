@@ -16,8 +16,8 @@ private struct ManagedNotificationRequest {
 private final class ManagedNotificationAuthorizationState {
     var pendingRequests: [ManagedNotificationRequest] = []
     var requestInFlight: Bool = false
-    var hasRequestedDeniedAttentionRecovery: Bool = false
-    var hasPresentedDeniedRecoveryUI: Bool = false
+    /// Reset whenever delivery is allowed again, so each denied state shows one toast.
+    var hasShownBlockedToast: Bool = false
 }
 
 private enum ManagedNotificationQueuePolicy {
@@ -220,8 +220,7 @@ extension AppDelegate {
                 let systemSoundEnabled = settings.soundSetting == .enabled
                 let systemVisualEnabled = settings.alertSetting == .enabled || settings.notificationCenterSetting == .enabled
                 Task { @MainActor in
-                    managedNotificationAuthorizationState.hasRequestedDeniedAttentionRecovery = false
-                    managedNotificationAuthorizationState.hasPresentedDeniedRecoveryUI = false
+                    managedNotificationAuthorizationState.hasShownBlockedToast = false
                     await presentManagedNotification(
                         request,
                         systemSoundEnabled: systemSoundEnabled,
@@ -230,8 +229,7 @@ extension AppDelegate {
                 }
             } else if settings.authorizationStatus == .notDetermined {
                 Task { @MainActor in
-                    managedNotificationAuthorizationState.hasRequestedDeniedAttentionRecovery = false
-                    managedNotificationAuthorizationState.hasPresentedDeniedRecoveryUI = false
+                    managedNotificationAuthorizationState.hasShownBlockedToast = false
                     enqueuePendingManagedNotification(request)
                     requestNotificationAuthorizationIfNeededOnMainActor()
                 }
@@ -274,8 +272,7 @@ extension AppDelegate {
                     managedNotificationAuthorizationState.pendingRequests.removeAll()
                     return
                 }
-                managedNotificationAuthorizationState.hasRequestedDeniedAttentionRecovery = false
-                managedNotificationAuthorizationState.hasPresentedDeniedRecoveryUI = false
+                managedNotificationAuthorizationState.hasShownBlockedToast = false
                 replayPendingManagedNotifications()
             }
         }
@@ -384,41 +381,35 @@ extension AppDelegate {
 
     @MainActor
     private static func handleDeniedManagedNotificationDelivery(_ authorizationStatus: UNAuthorizationStatus) {
-        let action = ManagedNotificationRecoveryPolicy.action(
+        guard let windowNumber = NotificationsBlockedToastPolicy.hostWindowNumber(
             authorizationStatus: authorizationStatus,
             appIsActive: NSApp.isActive,
-            hasRequestedAttentionRecovery: managedNotificationAuthorizationState.hasRequestedDeniedAttentionRecovery,
-            hasPresentedRecoveryUI: managedNotificationAuthorizationState.hasPresentedDeniedRecoveryUI
+            hasShownToast: managedNotificationAuthorizationState.hasShownBlockedToast,
+            terminalWindowNumber: terminalToastHostWindowNumber()
+        ) else { return }
+        managedNotificationAuthorizationState.hasShownBlockedToast = true
+        DisabledFeatureToast.post(
+            message: NotificationsBlockedToastPolicy.message,
+            settingsPane: .notifications,
+            windowNumber: windowNumber
         )
-        // .none is handled below as a no-op (was an unreachable case behind a
-        // redundant early-return guard).
-        switch action {
-        case .none:
-            break
-        case .requestAttention:
-            managedNotificationAuthorizationState.hasRequestedDeniedAttentionRecovery = true
-            NSApp.requestUserAttention(.informationalRequest)
-        case .showInAppRecovery:
-            managedNotificationAuthorizationState.hasPresentedDeniedRecoveryUI = true
-            let alert = NSAlert()
-            alert.messageText = "Notifications Are Blocked"
-            alert.informativeText =
-                "YEN couldn't deliver this notification. Open Sounds settings to review notification permission and recovery actions."
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: "Open Sounds")
-            alert.addButton(withTitle: "Not Now")
+    }
 
-            let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
-                guard response == .alertFirstButtonReturn else { return }
-                SettingsController.shared.showNotificationSettings()
-            }
-
-            if let window = NSApp.keyWindow ?? NSApp.mainWindow, window.attachedSheet == nil {
-                alert.beginSheetModal(for: window, completionHandler: handleResponse)
-            } else {
-                handleResponse(alert.runModal())
-            }
+    /// The visible terminal window that can show a toast now, or nil.
+    @MainActor
+    static func terminalToastHostWindowNumber() -> Int? {
+        func candidate(_ window: NSWindow?) -> TerminalToastHostCandidate? {
+            guard let window else { return nil }
+            return TerminalToastHostCandidate(
+                windowNumber: window.windowNumber,
+                isTerminalHost: Self.isTerminalHostWindow(window),
+                isOnScreen: window.isVisible && window.occlusionState.contains(.visible)
+            )
         }
+        return TerminalToastHostPolicy.windowNumber(
+            key: candidate(NSApp.keyWindow),
+            main: candidate(NSApp.mainWindow)
+        )
     }
 
     private func focusSurfaceForNotification(_ surface: YEN.SurfaceView) {
