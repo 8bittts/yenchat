@@ -165,3 +165,108 @@ describe("the CLI library", () => {
 		expect(uncalled).toEqual([]);
 	});
 });
+
+describe("a command name", () => {
+	// Stand-ins in each place a name could resolve to: the bundle's bin, a
+	// command file, and a command file below a folder of its own.
+	const plant = () => {
+		app.bundled("zmx");
+		app.bundled("probe");
+		app.stub(join(app.resources, "commands/core/zz-probe"), "core zz-probe");
+		app.stub(join(app.resources, "commands/extra/deep"), "nested deep");
+	};
+	const HOSTILE = [
+		"../../bin/zmx",
+		"../bin/zmx",
+		"../core/usage",
+		"core/zz-probe",
+		"./zz-probe",
+		"/bin/echo",
+		"zz-probe/",
+		".zz-probe",
+		"zz.probe",
+		"*",
+		"h*",
+		"z*",
+		"s*s",
+		"zz-prob?",
+		"[z]z-probe",
+		"-zz-probe",
+		"--zz-probe",
+		"Zz-probe",
+		"zz probe",
+		"",
+	];
+
+	test("that is not a plain word is unknown and resolves to no file", () => {
+		plant();
+		const results = HOSTILE.map((name) => {
+			const r = app.run([name, "list"]);
+			return {
+				name,
+				status: r.status,
+				stdout: plain(r.stdout),
+				stderr: r.stderr,
+			};
+		});
+		expect(results).toEqual(
+			HOSTILE.map((name) => ({
+				name,
+				status: 1,
+				stdout: `\nUnknown command: ${name}\n\nRun yen help to see available commands.\n\n`,
+				stderr: "",
+			})),
+		);
+		expect(app.calls()).toEqual([]);
+	}, 60_000);
+
+	test("that is not a plain word gets no help from a file", () => {
+		plant();
+		for (const name of HOSTILE.filter((n) => n !== "")) {
+			const r = app.run(["help", name]);
+			expect([name, r.status, plain(r.stdout)]).toEqual([
+				name,
+				0,
+				`Unknown command: ${name}\nRun: yen help\n`,
+			]);
+		}
+		expect(app.calls()).toEqual([]);
+	}, 60_000);
+
+	test("of a program in the bundle's bin, or of a nested file, runs nothing", () => {
+		plant();
+		for (const name of ["zmx", "probe", "deep"]) {
+			const r = app.run([name, "list"]);
+			expect([name, r.status, plain(r.stdout)]).toEqual([
+				name,
+				1,
+				`\nUnknown command: ${name}\n\nRun yen help to see available commands.\n\n`,
+			]);
+		}
+		expect(app.calls()).toEqual([]);
+	}, 60_000);
+
+	test("of a command file still runs it", () => {
+		plant();
+		expect(app.run(["zz-probe", "a b"]).status).toBe(0);
+		expect(app.calls()).toEqual([["core zz-probe", "a b"]]);
+	});
+});
+
+describe("yen browse", () => {
+	test("runs the bundled browse with the arguments and returns its status", () => {
+		app.bundled("browse", "exit 3");
+		const r = app.run(["browse", "a folder", "-x"]);
+		expect([r.status, r.stdout, r.stderr]).toEqual([3, "", ""]);
+		expect(app.calls()).toEqual([["bundled browse", "a folder", "-x"]]);
+	});
+
+	test("is unknown when the bundle has no browse", () => {
+		const r = app.run(["browse", "folder"]);
+		expect([r.status, plain(r.stdout)]).toEqual([
+			1,
+			"\nUnknown command: browse\n\nRun yen help to see available commands.\n\n",
+		]);
+		expect(app.calls()).toEqual([]);
+	});
+});
