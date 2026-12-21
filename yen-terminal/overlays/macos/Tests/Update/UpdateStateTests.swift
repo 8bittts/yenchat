@@ -46,6 +46,99 @@ struct UpdateStateTests {
         }
     }
 
+    /// Sparkle's reply, recorded from the closure the driver holds.
+    private final class Replies: @unchecked Sendable {
+        var choices: [SPUUserUpdateChoice] = []
+    }
+
+    @MainActor @Test func theYENDriverNeverHandsAStateToSparklesWindows() {
+        // With no terminal window the inherited driver falls back to Sparkle's
+        // standard windows; YEN's Settings section needs no terminal window.
+        let driver = YENUpdateDriver(viewModel: UpdateViewModel(), hostBundle: .main)
+        #expect(driver.hasUnobtrusiveTarget)
+    }
+
+    @MainActor @Test func theReadyReplyIsHeldUntilRestartToUpdate() {
+        let model = UpdateViewModel()
+        let driver = YENUpdateDriver(viewModel: model, hostBundle: .main)
+        let replies = Replies()
+        driver.showReady { replies.choices.append($0) }
+        #expect(replies.choices.isEmpty, "Nothing installs before the user presses Restart to Update")
+        guard case .installing(let ready) = model.state else {
+            Issue.record("A downloaded update must wait in the ready state")
+            return
+        }
+        #expect(ready.appcastItem != nil)
+        #expect(!model.state.shouldTerminateWithoutWarning, "A plain quit still asks before it ends sessions")
+        model.state.confirm()
+        #expect(replies.choices == [.install])
+        #expect(model.state.shouldTerminateWithoutWarning)
+    }
+
+    @MainActor @Test func theFoundItemNamesTheReadyUpdate() {
+        let model = UpdateViewModel()
+        let driver = YENUpdateDriver(viewModel: model, hostBundle: .main)
+        let item = SUAppcastItem.empty()
+        driver.rememberFoundItem(item)
+        driver.showReady { _ in }
+        guard case .installing(let ready) = model.state else {
+            Issue.record("Expected the ready state")
+            return
+        }
+        #expect(ready.appcastItem === item)
+        driver.dismissUpdateInstallation()
+        #expect(model.state == .idle)
+        #expect(driver.foundItem == nil, "A finished session forgets its item")
+    }
+
+    @Test func anAlreadyDownloadedUpdateOpensReady() {
+        #expect(!YENUpdateDriver.isAlreadyDownloaded(.notDownloaded))
+        #expect(YENUpdateDriver.isAlreadyDownloaded(.downloaded))
+        #expect(YENUpdateDriver.isAlreadyDownloaded(.installing))
+    }
+
+    @MainActor @Test func installedAndRelaunchedEndsTheSessionWithoutSparklesAlert() {
+        let model = UpdateViewModel()
+        let driver = YENUpdateDriver(viewModel: model, hostBundle: .main)
+        model.state = .installing(.init(appcastItem: nil, retryTerminatingApplication: {}))
+        var acknowledgements = 0
+        driver.showUpdateInstalledAndRelaunched(false) { acknowledgements += 1 }
+        #expect(acknowledgements == 1)
+        #expect(model.state == .idle)
+    }
+
+    @MainActor @Test func aCurrentVersionReportsAndAcknowledges() {
+        let model = UpdateViewModel()
+        let driver = YENUpdateDriver(viewModel: model, hostBundle: .main)
+        driver.announcesCurrentVersion = false
+        var current = 0
+        driver.onCurrentVersion = { current += 1 }
+        var acknowledgements = 0
+        let latest = NSError(domain: SUSparkleErrorDomain, code: 1001, userInfo: [
+            SPUNoUpdateFoundReasonKey: NSNumber(value: SPUNoUpdateFoundReason.onLatestVersion.rawValue),
+        ])
+        driver.showUpdateNotFoundWithError(latest) { acknowledgements += 1 }
+        #expect(acknowledgements == 1 && current == 1)
+        #expect(model.state == .idle)
+    }
+
+    @MainActor @Test func anotherNoUpdateReasonBecomesAnErrorWithTheSessionEnded() {
+        let model = UpdateViewModel()
+        let driver = YENUpdateDriver(viewModel: model, hostBundle: .main)
+        var acknowledgements = 0
+        let tooOld = NSError(domain: SUSparkleErrorDomain, code: 1001, userInfo: [
+            SPUNoUpdateFoundReasonKey: NSNumber(value: SPUNoUpdateFoundReason.systemIsTooOld.rawValue),
+            NSLocalizedDescriptionKey: "Your macOS is too old for the newest YEN.",
+        ])
+        driver.showUpdateNotFoundWithError(tooOld) { acknowledgements += 1 }
+        #expect(acknowledgements == 1, "No session may stay open waiting on a hidden notice")
+        guard case .error(let failure) = model.state else {
+            Issue.record("The reason must reach the Updates section")
+            return
+        }
+        #expect(failure.error.localizedDescription == "Your macOS is too old for the newest YEN.")
+    }
+
     @Test func idleEquality() {
         let state1: UpdateState = .idle
         let state2: UpdateState = .idle

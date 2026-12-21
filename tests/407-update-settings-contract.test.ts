@@ -98,3 +98,55 @@ describe("the pure update functions compile outside the app", () => {
 		);
 	});
 });
+
+const delegate = () => read(`${update}/UpdateDelegate.swift`);
+
+/** The text from `marker` to the brace that closes the block opening after it. */
+function block(text: string, marker: string): string {
+	const start = text.indexOf(marker);
+	expect(start, marker).toBeGreaterThanOrEqual(0);
+	const open = text.indexOf("{", start);
+	let depth = 0;
+	for (let i = open; i < text.length; i++) {
+		if (text[i] === "{") depth++;
+		if (text[i] === "}") depth--;
+		if (depth === 0) return text.slice(start, i + 1);
+	}
+	throw new Error(`unclosed block after ${marker}`);
+}
+
+describe("the driver waits for the user at every step", () => {
+	test("the feed address and the verify-copy guard stay as they are", () => {
+		const text = delegate();
+		expect(text).toContain('"https://yen.chat/stable/appcast.xml"');
+		expect(text).toContain(
+			'if updater.hostBundle.bundleIdentifier == "com.yenchat.yenverify" {',
+		);
+		expect(text).toContain(
+			'"An update is available. Open YEN in Applications to install it."',
+		);
+	});
+
+	test("Sparkle never asks for permission and never installs on its own", () => {
+		const text = delegate();
+		expect(text).not.toContain("willInstallUpdateOnQuit");
+		expect(
+			block(text, "func updaterShouldPromptForPermissionToCheckForUpdates("),
+		).toContain("false");
+	});
+
+	test("YEN's driver shows no Sparkle window and holds the ready reply", () => {
+		const driver = block(delegate(), "final class YENUpdateDriver: UpdateDriver");
+		expect(driver).toMatch(
+			/override var hasUnobtrusiveTarget: Bool \{\s*true\s*\}/,
+		);
+		expect(driver).not.toContain("standard.");
+		const ready = block(driver, "override func showReady(toInstallAndRelaunch");
+		expect(ready).toContain("viewModel.state = .installing(");
+		expect(ready).toContain("retryTerminatingApplication: { reply(.install) }");
+		expect(ready.replace(/\{ reply\(\.install\) \}/g, "")).not.toContain(
+			"reply(",
+		);
+		expect(driver).toContain("override func showUpdateInstalledAndRelaunched(");
+	});
+});
