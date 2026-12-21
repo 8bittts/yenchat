@@ -17,7 +17,6 @@ import {
 	BUNDLED_CLI,
 	normalizePath,
 } from "./guest-cli";
-import { paneWake } from "./guest-pane-wake";
 import {
 	CONTROL_PL,
 	FILES_PL,
@@ -140,54 +139,18 @@ const NOW = `perl -MTime::HiRes=time -e 'printf "%.2f", time'`;
 /**
  * The pane shell's fragment. Its precmd function runs once per shell: it
  * writes the first prompt (`<label> <pid> <epoch>`) and, while the load flag
- * exists, runs the load in the foreground. `SIGUSR1` makes the shell itself
- * take the detect step of the app's integration again with 1.313's next
- * `mktemp` name already taken (`detectProbe`); a build with random names asks
- * for another name. The trap counts the request and wakes the line editor
- * (`paneWake`): the detect forks and writes, so `_yen_pv_work` takes it from
- * the line editor, on the wake or from `_yen_pv_beat`, which `sched` runs once
- * a second. The snapshot step relies on the pane being at its prompt; a pane
- * that runs the load answers once the load ends.
+ * exists, runs the load in the foreground. The snapshot step relies on the
+ * pane being at its prompt; a pane that runs the load answers once the load
+ * ends.
  */
 export function privacyRcFragment(dir = PV_DIR): string {
 	need(/^\/[A-Za-z0-9._/-]+$/.test(dir), "folder");
-	const wake = paneWake("pv", `${dir}/wake-$$`);
 	return `_yen_pv_start() {
   precmd_functions=(\${precmd_functions:#_yen_pv_start})
-  zmodload zsh/datetime zsh/system zsh/sched || return
-${wake.setup}  sched +1 _yen_pv_beat
+  zmodload zsh/datetime zsh/system || return
   local label; label=$(<"${dir}/label")
   print -r -- "$label $sysparams[pid] $EPOCHREALTIME" >> "${dir}/prompts.txt"
   [[ -e "${dir}/load" ]] && /usr/bin/perl "${dir}/load.pl" "${dir}/load-$label.txt"
-}
-typeset -gi _yen_pv_asked=0 _yen_pv_done=0 _yen_pv_pend=1 _yen_pv_wake=-1
-TRAPUSR1() { (( ++_yen_pv_asked )); _yen_pv_nudge; return 0; }
-_yen_pv_beat() {
-  sched +1 _yen_pv_beat
-  _yen_pv_work
-}
-${wake.functions}_yen_pv_work() {
-  if (( _yen_pv_done < _yen_pv_asked )); then
-    _yen_pv_done=$_yen_pv_asked
-    _yen_pv_detect
-  fi
-  return 0
-}
-_yen_pv_detect() {
-  local first="$_YEN_IDE_DETECT_FILE" out="${dir}/detect.txt"
-  local taken="\${_YEN_IDE_DETECT_PREFIX}-$((_YEN_IDE_DETECT_SEQ + 1)).XXXXXX.env"
-  {
-    print -r -- "first_name=\${first:t}"
-    [[ "\${first:h}/" == "$(getconf DARWIN_USER_TEMP_DIR)" || "\${first:h}" == "$(getconf DARWIN_USER_TEMP_DIR)" ]] && print -r -- "first_folder=per-user" || print -r -- "first_folder=other"
-    print -r -- "first_mode=$(/usr/bin/stat -f %04Lp "$first" 2> /dev/null)"
-    : > "$taken"
-    _yen_ide_start_detect
-    print -r -- "taken_name=\${taken:t}"
-    print -r -- "second_name=\${_YEN_IDE_DETECT_FILE:t}"
-    print -r -- "second_mode=$(/usr/bin/stat -f %04Lp "$_YEN_IDE_DETECT_FILE" 2> /dev/null)"
-    command rm -f -- "$taken"
-    print -r -- "done=yes"
-  } > "$out"
 }
 typeset -ga precmd_functions
 precmd_functions+=(_yen_pv_start)
@@ -289,17 +252,10 @@ installers() { pgrep -f 'Install Command Line Developer Tools' | wc -l | tr -d '
 const FILE_CONTROL = "/private/tmp/yen-pv-control";
 export const FILE_CONTROL_PATH = "TMP/yen-pv-control";
 
-/** While the app still runs: the file snapshot, then the detect step of the recorded pane shell. */
+/** While the app still runs: the file snapshot. */
 const SNAPSHOT = `test ! -e "${FILE_CONTROL}"; (umask 022; : > "${FILE_CONTROL}")
 perl "${PV_DIR}/files.pl" "$O.marker"
-/bin/rm "${FILE_CONTROL}"
-spid=$(awk -v l="$label" '$1 == l { print $2; exit }' "${PV_DIR}/prompts.txt")
-if [ -n "$spid" ] && ps -o comm= -p "$spid" | grep -q zsh; then
-  : > "${PV_DIR}/detect.txt"
-  kill -USR1 "$spid"
-  i=0; while ! grep -q '^done=yes' "${PV_DIR}/detect.txt" && [ $i -lt 60 ]; do sleep 0.5; i=$((i+1)); done
-  sed 's/^/detect_/' "${PV_DIR}/detect.txt"
-fi`;
+/bin/rm "${FILE_CONTROL}"`;
 
 const LOAD_FACTS = `L="${PV_DIR}/load-$label.txt"
 if [ -s "$L" ]; then
@@ -756,18 +712,6 @@ function weakest(a: FileFact, b: FileFact): FileFact {
 		read: a.read || b.read,
 		write: a.write || b.write,
 		acl: a.acl || b.acl,
-	};
-}
-
-export function detectOf(kv: KV): DetectFacts | null {
-	if (kv.get("detect_done") !== "yes") return null;
-	const text = (k: string) => kv.get(`detect_${k}`) ?? "";
-	return {
-		first_name: generalPath(text("first_name")),
-		first_folder: text("first_folder"),
-		first_mode: text("first_mode"),
-		second_name: generalPath(text("second_name")),
-		second_mode: text("second_mode"),
 	};
 }
 

@@ -211,21 +211,6 @@ describe("a burst of signals", () => {
 	test("the survival fragment answers every look sent during a SIGWINCH burst once, in time", () => {
 		burstLooks(pane(survivalRcFragment), "winch", "answers.txt", "done.txt");
 	});
-
-	test("the privacy fragment takes the detect step while a SIGWINCH burst still runs", () => {
-		const dir = pane(
-			(d) =>
-				`_yen_ide_start_detect() { _YEN_IDE_DETECT_FILE="${d}/second"; : > "$_YEN_IDE_DETECT_FILE"; }\n${privacyRcFragment(d)}`,
-		);
-		const [ready, burst, detect] = drive(dir, [
-			["ready", "prompts.txt", 1],
-			["burst", 10, "winch", "done.txt", 0],
-			["lines", "detect.txt"],
-		]) as [boolean, Burst, string[] | null];
-		expect(ready).toBe(true);
-		expect(burst.looks.length).toBeGreaterThan(1);
-		expect(detect).toContain("done=yes");
-	});
 });
 
 describe("the survival fragment", () => {
@@ -247,20 +232,8 @@ describe("the survival fragment", () => {
 });
 
 describe("the privacy fragment", () => {
-	test("takes the detect step on SIGUSR1 from the beat", () => {
-		const dir = pane(
-			(d) =>
-				`_yen_ide_start_detect() { _YEN_IDE_DETECT_FILE="${d}/second"; : > "$_YEN_IDE_DETECT_FILE"; }\n${privacyRcFragment(d)}`,
-		);
-		const [ready, detected, detect] = drive(dir, [
-			["ready", "prompts.txt", 1],
-			["usr1"],
-			["ready", "detect.txt", 7],
-			["lines", "detect.txt"],
-		]) as [boolean, boolean, string[]];
-		expect([ready, detected]).toEqual([true, true]);
-		expect(detect).toContain("second_name=second");
-		expect(detect).toContain("done=yes");
+	test("sets no trap: the IDE detect step it answered is gone (decision ide-removal)", () => {
+		expect(privacyRcFragment()).not.toMatch(/^\s*TRAP[A-Z0-9]+\(\)/m);
 	});
 });
 
@@ -274,7 +247,6 @@ describe("every pane trap only counts", () => {
 	for (const [name, text] of [
 		["sessions", sessionsRcFragment()],
 		["survival", survivalRcFragment()],
-		["privacy", privacyRcFragment()],
 	] as const)
 		test(`the ${name} fragment`, () => {
 			const found = traps(text);

@@ -136,7 +136,8 @@ export interface PrivacyRecord {
 	files: Record<App, FileFact[]>;
 	/** The run's own file in the shared temporary folder, as the same snapshot saw it. */
 	file_control: Record<App, FileFact | null>;
-	detect: Record<App, DetectFacts | null>;
+	/** The IDE detect step, held only by records made before decision ide-removal. */
+	detect?: Record<App, DetectFacts | null>;
 	ssh: Record<App, SshFacts>;
 	offline: Record<App, Offline>;
 	left_open: Record<string, string>;
@@ -355,7 +356,14 @@ function subjectsOf(
 			([name, c]): [string, Record<string, string>] => [name, cycleFields(c)],
 		),
 		["files", fileFields(record.files[app])],
-		["detect", textFields(record.detect[app])],
+		...(record.detect
+			? [
+					["detect", textFields(record.detect[app])] as [
+						string,
+						Record<string, string>,
+					],
+				]
+			: []),
 		...SSH_CASES.map((c): [string, Record<string, string>] => [
 			`ssh:${c.id}`,
 			textFields(record.ssh[app].cases[c.id] ?? null),
@@ -570,7 +578,6 @@ export function coverageFindings(record: PrivacyRecord): string[] {
 				record.cycles?.[id]?.[app],
 			]),
 			["file snapshot", record.files?.[app]],
-			["detect step", record.detect?.[app]],
 			...SSH_CASES.map((c): [string, unknown] => [
 				`ssh ${c.id}`,
 				record.ssh?.[app]?.cases?.[c.id],
@@ -890,11 +897,27 @@ function cyclesRow(record: PrivacyRecord, app: App): RowFacts {
 	};
 }
 
+/** The detect row of a record made before decision ide-removal, which still held the IDE detect step. */
+function detectRows(record: PrivacyRecord, app: App): RowFacts[] {
+	const d = record.detect?.[app];
+	if (!d) return [];
+	const s = judged(record, app, ["detect"]);
+	return [
+		{
+			kind: "files",
+			subject: "detect",
+			app,
+			result: `${d.first_name} ${d.first_mode} in a ${d.first_folder} folder`,
+			detail: `with the next name taken: ${d.second_name} ${d.second_mode}`,
+			agrees: s.agrees,
+			cause: s.cause,
+		},
+	];
+}
+
 function fileRows(record: PrivacyRecord, app: App): RowFacts[] {
 	const files = record.files[app];
-	const d = record.detect[app] as DetectFacts;
 	const f = judged(record, app, ["files"]);
-	const s = judged(record, app, ["detect"]);
 	return [
 		{
 			kind: "files",
@@ -905,15 +928,7 @@ function fileRows(record: PrivacyRecord, app: App): RowFacts[] {
 			agrees: f.agrees,
 			cause: f.cause,
 		},
-		{
-			kind: "files",
-			subject: "detect",
-			app,
-			result: `${d.first_name} ${d.first_mode} in a ${d.first_folder} folder`,
-			detail: `with the next name taken: ${d.second_name} ${d.second_mode}`,
-			agrees: s.agrees,
-			cause: s.cause,
-		},
+		...detectRows(record, app),
 	];
 }
 

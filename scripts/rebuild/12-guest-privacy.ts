@@ -47,8 +47,6 @@ import {
 	type Cycle,
 	controlScript,
 	cycleOf,
-	type DetectFacts,
-	detectOf,
 	type FileFact,
 	LAUNCHES,
 	type Launch,
@@ -99,7 +97,6 @@ interface AppFacts {
 	cycles: Record<string, Cycle>;
 	files: FileFact[];
 	file_control: FileFact | null;
-	detect: DetectFacts | null;
 	ssh: SshFacts;
 	offline: Offline;
 }
@@ -163,7 +160,6 @@ function appPart(g: Run, app: App, pins: Pins, cycles: string[]): AppFacts {
 		cycles: Object.fromEntries(cycled),
 		files: snapshot.files,
 		file_control: snapshot.control,
-		detect: detectOf(sessions),
 		ssh: {
 			exe_sha256: ssh.get("exe_sha256") ?? "",
 			terminal: ssh.get("terminal") ?? "",
@@ -270,7 +266,6 @@ function buildRecord(
 		),
 		files: both((a) => raw.apps[a].files),
 		file_control: both((a) => raw.apps[a].file_control),
-		detect: both((a) => raw.apps[a].detect),
 		ssh: both((a) => raw.apps[a].ssh),
 		offline: both((a) => raw.apps[a].offline),
 		left_open: LEFT_OPEN,

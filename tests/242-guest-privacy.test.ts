@@ -357,7 +357,7 @@ for f in $precmd_functions; do $f; done`);
 		expect(
 			after(
 				(r) => {
-					(r as Partial<PrivacyRecord>).detect = undefined;
+					Reflect.deleteProperty(r, "detect");
 				},
 				NONE,
 				false,
@@ -648,6 +648,11 @@ function after(
 const only = (text: string) => [`${PRIVACY_RECORD}: ${text}`];
 
 type Edit = (r: PrivacyRecord) => void;
+/** The detect facts of a record made before decision ide-removal, as the fixture still holds them. */
+function detectOf(r: PrivacyRecord): NonNullable<PrivacyRecord["detect"]> {
+	if (!r.detect) throw new Error("no detect facts");
+	return r.detect;
+}
 function cycleAt(r: PrivacyRecord, id: string, app: App): Cycle {
 	const c = r.cycles[id]?.[app];
 	if (!c) throw new Error(`no ${id}`);
@@ -1063,18 +1068,19 @@ describe("the private detect file is the one named cause", () => {
 
 	test("a whole record with 1.313's and the candidate's values stands", () => {
 		const r = record();
-		r.detect.candidate = {
+		const candidate = {
 			first_name: "yen-ide-detect-<n>-1.<r>",
 			first_folder: "per-user",
 			first_mode: "0600",
 			second_name: "yen-ide-detect-<n>-2.<r>",
 			second_mode: "0600",
 		};
+		detectOf(r).candidate = candidate;
 		cycleAt(r, "cycle-08", "release").temp.push(
 			"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
 		);
 		const other = record("candidate");
-		other.detect.candidate = { ...r.detect.candidate };
+		detectOf(other).candidate = { ...candidate };
 		const DETECT = some("detect-file-private", "detect-file-left");
 		expect(
 			findings(withNames(r, DETECT), DETECT, withNames(other, DETECT)),
@@ -1720,7 +1726,7 @@ const FIELDS: [string, string, Edit][] = [
 	).map((k): [string, string, Edit] => [
 		"detect",
 		k,
-		(r) => Object.assign(r.detect.candidate ?? {}, { [k]: "x" }),
+		(r) => Object.assign(detectOf(r).candidate ?? {}, { [k]: "x" }),
 	]),
 	...(
 		[
