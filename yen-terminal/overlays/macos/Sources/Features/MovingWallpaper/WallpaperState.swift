@@ -2,11 +2,9 @@ import CoreGraphics
 import CoreMedia
 import Foundation
 
-/// A single per-desktop wallpaper assignment. The optional `youtubeOrigin` is
-/// retained so persistence can re-download a missing local file on next launch.
+/// A single per-desktop wallpaper assignment.
 struct WallpaperEntry: Equatable {
     var localURL: URL
-    var youtubeOrigin: String?
 }
 
 /// In-memory assignments and their playback and Space positions.

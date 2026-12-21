@@ -89,3 +89,10 @@ web-preview	ghostty/macos/Tests/Browser/WebPreviewURLPolicyTests.swift
 screenshot	ghostty/macos/Sources/App/AppDelegate+Screenshot.swift
 screenshot	ghostty/macos/Sources/Features/Terminal/ScreenshotToast.swift
 screenshot	ghostty/macos/Tests/Terminal/ScreenshotNotificationStatusTests.swift
+wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/AsyncSerialGate.swift
+wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/MenuBarLabelFormatter.swift
+wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/YTDLPInstaller.swift
+wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/YouTubeDownloader.swift
+wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/YouTubeStreamMerger.swift
+wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/YouTubeURLParser.swift
+wallpaper-youtube	ghostty/macos/Tests/MovingWallpaper/YouTubeDownloaderTests.swift

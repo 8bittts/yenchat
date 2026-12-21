@@ -1,14 +1,6 @@
 import CoreGraphics
 import Foundation
 
-struct WallpaperRedownloadRequest: Equatable {
-    let key: DesktopKey
-    let youtubeURL: String
-    /// The persisted cache path this YouTube video should occupy once redownloaded.
-    /// Kept so an in-flight request can be re-persisted verbatim across saves.
-    let localURL: URL
-}
-
 /// One on-disk wallpaper record. Schema v1 keys are `displayID`, `spaceID`,
 /// `path` and optional `youtubeURL`; v2 adds optional `displayUUID`, which
 /// survives a restart where `displayID` may not, and optional `bookmark`, which
@@ -16,12 +8,13 @@ struct WallpaperRedownloadRequest: Equatable {
 /// `spaceIndex`, the Space's position on its display, which finds the desktop
 /// again after macOS gives the display new Space ids. Keys must stay stable unless
 /// `currentSchemaVersion` bumps. `displayID` is still written, so an older build
-/// can read a v2 record.
+/// can read a v2 record. A record with `youtubeURL` is a YouTube wallpaper
+/// from YEN 1.313 or earlier, which this build does not play, so it is no
+/// record: its desktop starts without a wallpaper.
 struct WallpaperPersistedRecord: Equatable {
     var displayID: CGDirectDisplayID
     var spaceID: UInt64
     var path: String
-    var youtubeURL: String?
     var displayUUID: String?
     var bookmark: Data?
     var spaceIndex: Int?
@@ -29,7 +22,6 @@ struct WallpaperPersistedRecord: Equatable {
     init(
         key: DesktopKey,
         path: String,
-        youtubeURL: String?,
         displayUUID: String? = nil,
         bookmark: Data? = nil,
         spaceIndex: Int? = nil
@@ -37,7 +29,6 @@ struct WallpaperPersistedRecord: Equatable {
         self.displayID = key.displayID
         self.spaceID = key.spaceID
         self.path = path
-        self.youtubeURL = youtubeURL
         self.displayUUID = displayUUID
         self.bookmark = bookmark
         self.spaceIndex = spaceIndex
@@ -47,14 +38,14 @@ struct WallpaperPersistedRecord: Equatable {
         guard
             let displayIDNum = plistObject["displayID"] as? NSNumber,
             let spaceIDNum = plistObject["spaceID"] as? NSNumber,
-            let path = plistObject["path"] as? String
+            let path = plistObject["path"] as? String,
+            plistObject["youtubeURL"] == nil
         else {
             return nil
         }
         self.displayID = displayIDNum.uint32Value
         self.spaceID = spaceIDNum.uint64Value
         self.path = path
-        self.youtubeURL = plistObject["youtubeURL"] as? String
         self.displayUUID = plistObject["displayUUID"] as? String
         self.bookmark = plistObject["bookmark"] as? Data
         self.spaceIndex = (plistObject["spaceIndex"] as? NSNumber)?.intValue
@@ -70,9 +61,6 @@ struct WallpaperPersistedRecord: Equatable {
             "spaceID": NSNumber(value: spaceID),
             "path": path,
         ]
-        if let youtubeURL {
-            record["youtubeURL"] = youtubeURL
-        }
         if let displayUUID {
             record["displayUUID"] = displayUUID
         }
@@ -90,13 +78,11 @@ struct WallpaperPersistedState: Equatable {
     var mode: WallpaperMode
     var isMuted: Bool
     var state: WallpaperState
-    var needsRedownload: [WallpaperRedownloadRequest]
 
     static let empty = WallpaperPersistedState(
         mode: .allDesktops,
         isMuted: true,
-        state: WallpaperState(),
-        needsRedownload: []
+        state: WallpaperState()
     )
 }
 
@@ -126,16 +112,14 @@ struct WallpaperPersistenceStore {
         self.displayIdentity = displayIdentity
     }
 
-    private func record(key: DesktopKey, path: URL, youtubeURL: String?, spaceIndex: Int? = nil) -> [String: Any] {
+    private func record(key: DesktopKey, path: URL, spaceIndex: Int? = nil) -> [String: Any] {
         WallpaperPersistedRecord(
             key: key,
             path: path.path(percentEncoded: false),
-            youtubeURL: youtubeURL,
             displayUUID: displayIdentity.uuid(key.displayID),
-            // A YouTube file is fetched again from its URL, so only other files
-            // need a bookmark. Apple: a bookmark "offers a more sure way of
-            // locating the file or directory later."
-            bookmark: youtubeURL == nil ? try? path.bookmarkData() : nil,
+            // Apple: a bookmark "offers a more sure way of locating the file
+            // or directory later."
+            bookmark: try? path.bookmarkData(),
             spaceIndex: spaceIndex
         ).plistObject()
     }
@@ -183,18 +167,10 @@ struct WallpaperPersistenceStore {
     func save(
         mode: WallpaperMode,
         isMuted: Bool,
-        state: WallpaperState,
-        pendingRedownloads: [WallpaperRedownloadRequest] = []
+        state: WallpaperState
     ) {
-        var encoded: [[String: Any]] = state.entries.map { key, entry in
-            record(key: key, path: entry.localURL, youtubeURL: entry.youtubeOrigin, spaceIndex: state.spacePositions[key])
-        }
-
-        // Re-emit still-pending YouTube redownloads (cache file missing, not yet
-        // resolved) so an unrelated save during the redownload window doesn't
-        // erase them. Skip any key the user has since assigned directly.
-        for request in pendingRedownloads where state.entries[request.key] == nil {
-            encoded.append(record(key: request.key, path: request.localURL, youtubeURL: request.youtubeURL))
+        let encoded: [[String: Any]] = state.entries.map { key, entry in
+            record(key: key, path: entry.localURL, spaceIndex: state.spacePositions[key])
         }
 
         userDefaults.set(encoded, forKey: Defaults.desktopFiles)
@@ -227,18 +203,7 @@ struct WallpaperPersistenceStore {
             }
 
             if let file = resolvedFile(for: parsed) {
-                persisted.state.entries[key] = WallpaperEntry(
-                    localURL: file,
-                    youtubeOrigin: parsed.youtubeURL
-                )
-            } else if let youtubeURL = parsed.youtubeURL {
-                persisted.needsRedownload.append(
-                    WallpaperRedownloadRequest(
-                        key: key,
-                        youtubeURL: youtubeURL,
-                        localURL: URL(filePath: parsed.path)
-                    )
-                )
+                persisted.state.entries[key] = WallpaperEntry(localURL: file)
             }
         }
 

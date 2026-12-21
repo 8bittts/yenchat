@@ -12,7 +12,7 @@ final class WallpaperControls {
         let protected = wallpaperManager.referencedLocalPaths
         let start = Date()
         cleanup = Task.detached(priority: .background) {
-            CacheJanitor.enforceDefaultPolicies(protecting: protected, modifiedBefore: start)
+            CacheJanitor.removeRetiredYouTubeFiles()
             guard !Task.isCancelled else { return }
             CacheJanitor.pruneUnreferencedPhotosCaches(referencedPaths: protected, modifiedBefore: start)
         }
@@ -43,46 +43,9 @@ final class WallpaperControls {
     func shufflePhotos() { wallpaperManager.shuffleFromPhotos() }
     func choosePhotos() { presentPhotosPicker(for: nil) }
     func remove() { wallpaperManager.clearCurrentWallpaper() }
-    func cancelDownload() { wallpaperManager.cancelDownload() }
     func togglePause() { wallpaperManager.togglePause() }
     func toggleMute() { wallpaperManager.toggleMute() }
     func togglePerDesktop() { wallpaperManager.togglePerDesktop() }
-
-    func pasteYouTube() {
-        guard let urlString = promptForYouTubeURL() else { return }
-        wallpaperManager.setYouTubeWallpaper(urlString: urlString)
-    }
-
-    private func promptForYouTubeURL() -> String? {
-        WallpaperPresentation.withForegroundActivation {
-            let alert = NSAlert()
-            alert.messageText = "Paste YouTube URL"
-            alert.informativeText = "Enter a YouTube video URL to use as your wallpaper."
-            alert.alertStyle = .informational
-            alert.addButton(withTitle: "Download")
-            alert.addButton(withTitle: "Cancel")
-
-            let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 380, height: 24))
-            input.placeholderString = "https://youtube.com/watch?v=..."
-            // A pasted clipboard value hides the placeholder, so the field needs its own name.
-            input.setAccessibilityLabel("YouTube URL")
-            input.lineBreakMode = .byTruncatingMiddle
-            input.usesSingleLineMode = true
-            // Prefill only a YouTube URL: any other clipboard text is not what
-            // this field is for and may be something private.
-            if let clip = NSPasteboard.general.string(forType: .string)?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-               YouTubeURLParser.isYouTubeURL(clip) {
-                input.stringValue = clip
-            }
-            alert.accessoryView = input
-            alert.window.initialFirstResponder = input
-
-            guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-            let value = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            return value.isEmpty ? nil : value
-        }
-    }
 
     /// Run the Photos picker and assign the pick (nil display = all).
     /// One picker at a time: a second request while one is open does nothing.

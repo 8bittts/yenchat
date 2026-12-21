@@ -150,7 +150,7 @@ case "$MODE" in
                 -only-testing:YENTests/WallpaperToggleTests
                 -only-testing:YENTests/WallpaperDisplayReplugTests
                 -only-testing:YENTests/WallpaperControlsTests
-                -only-testing:YENTests/YouTubeDownloaderTests
+                -only-testing:YENTests/WallpaperRetiredYouTubeTests
                 -only-testing:YENTests/SettingsKeyboardStateTests
                 -only-testing:YENTests/SettingsSoundsStateTests
                 -only-testing:YENTests/SettingsThemeStateTests

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Filesystem locations for the Moving Wallpaper caches and tools.
+/// Filesystem locations for the Moving Wallpaper caches.
 /// All paths live under `~/Library/Application Support/<rootName>/`.
 enum MovingWallpaperPaths {
     private static let rootName = (Bundle.main.bundleIdentifier ?? "com.yenchat.yen") + "/MovingWallpaper"
@@ -9,7 +9,7 @@ enum MovingWallpaperPaths {
         URL.applicationSupportDirectory.appending(path: rootName, directoryHint: .isDirectory)
     }
 
-    /// Cache directory for downloaded YouTube videos.
+    /// Where YEN 1.313 and earlier cached YouTube videos; `CacheJanitor` deletes it.
     static var youtubeCache: URL {
         applicationSupport.appending(path: "YouTube", directoryHint: .isDirectory)
     }
@@ -29,7 +29,7 @@ enum MovingWallpaperPaths {
         applicationSupport.appending(path: "Demo", directoryHint: .isDirectory)
     }
 
-    /// On-disk location of the yt-dlp binary (downloaded on first use).
+    /// Where YEN 1.313 and earlier installed yt-dlp; `CacheJanitor` deletes it.
     static var ytdlpBinary: URL {
         applicationSupport.appending(path: "yt-dlp", directoryHint: .notDirectory)
     }

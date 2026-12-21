@@ -1,6 +1,5 @@
 /// The wallpaper controls shown in Settings. Equal values need no redraw.
 struct WallpaperControlsState: Equatable {
-    var isDownloading = false
     var perDesktop = false
     var isMuted = true
     var isPaused = false

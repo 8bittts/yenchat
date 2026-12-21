@@ -50,6 +50,8 @@ remove_overlay_retired_files ide-native
 remove_overlay_retired_files web-preview
 # The 2.000 trim removed the window screenshot and its toast.
 remove_overlay_retired_files screenshot
+# The 2.000 trim removed the moving wallpaper's YouTube source and yt-dlp.
+remove_overlay_retired_files wallpaper-youtube
 
 # Keep the App Intents permission helper byte-aligned with the overlay source.
 # This file now carries the test-only prompt planning seams that native

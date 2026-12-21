@@ -181,11 +181,7 @@ private struct WallpaperControlRows: View {
     ]
 
     var body: some View {
-        if state.isDownloading {
-            LabeledContent("Downloading…") {
-                Button("Cancel") { run { $0.cancelDownload() } }
-            }
-        } else if let fileName = state.fileName {
+        if let fileName = state.fileName {
             LabeledContent("Showing") {
                 Text(fileName)
                     .lineLimit(1)
@@ -197,7 +193,6 @@ private struct WallpaperControlRows: View {
         LazyVGrid(columns: columns, spacing: SettingsSpacing.controlSpacing) {
             command("Demo", symbol: "sparkles", help: "Play a random sample video from yen.chat.") { $0.playDemo() }
             command("Choose File…", symbol: "folder", help: "Choose a video or GIF on this Mac.") { $0.chooseFile() }
-            command("YouTube URL…", symbol: "link", help: "Paste a YouTube link to download and play.") { $0.pasteYouTube() }
             command("From Photos…", symbol: "photo.on.rectangle", help: "Choose a video from Photos.") { $0.choosePhotos() }
             command("Shuffle Photos", symbol: "shuffle", help: "Play a random video from Photos.") { $0.shufflePhotos() }
             command("Remove", symbol: "trash", help: removeHelp) { $0.remove() }
