@@ -31,8 +31,7 @@ A public release uses the existing release process and its own acceptance decisi
 
 #### Batch order
 
-1. Judge the pane contract runs on the Xcode 27.3 candidate and write their rows; every other coded guest run has its record and rows.
-   Every earlier guest record is renewed against that candidate, and the earlier phase checks and every guest row rest on it.
+1. Keep every guest record and row current against the Xcode 27.3 candidate: each coded guest run has its record, and the earlier phase checks and every guest row rest on it.
 2. [Remove the IDE features](#ide-removal--trim-the-product-before-the-candidate-is-built) before the next signed build and before more work on a row the removal retires.
    That build carries the removal, and every guest record is renewed against it once.
 3. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
@@ -118,13 +117,10 @@ Do not build a new check for a row this removal retires.
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
-- [ ] Judge the pane contract runs on the Xcode 27.3 candidate and write their rows.
+- [ ] Keep the guest records current, and renew each one whose harness, fixture or candidate changes.
   Every coded guest run has its record against the candidate: the 31 session records of `99-guest-sessions.ts`, and both records of `104`, `105` and `106`.
-  The checks of `99`, `105` and `106` pass, and their rows are written: 21 of 76 session entry rows, 41 of 92 shell and CLI rows and 5 of 22 privacy rows pass, and no row fails.
-  `104-guest-pane-contracts.ts --check` fails, so the pane rows stay pending; four points are open, and each needs a decision between a harness fault and a candidate defect before any change.
-  In `pc-candidate`, 3 of 14 facts do not hold: `version` (`version.cli` is 0, expected 3), `ide-auto-context` (`ide.outside` is `no`, expected `yes`) and `resources-dir-only` (`res.synthetic` is `no`, expected `yes`).
-  In `pc-control`, the fact `ide-cleanup-on-exit` holds, so the control does not break it and proves nothing for that fact.
-  Read the expected values in `PANE_FACTS` (`scripts/rebuild/lib/guest-pane-contracts.ts`) against the rulings in [the rebuild guide](16-rebuild.md), fix with a failing test first, rerun `pc-candidate` and `pc-control` (about 4 minutes each), then run the write mode and `--check`.
+  All four checks pass, and their rows are written: 21 of 76 session entry rows, 53 of 92 shell and CLI rows and 6 of 22 privacy rows pass, and no row fails.
+  The next signed build carries the [IDE removal](#ide-removal--trim-the-product-before-the-candidate-is-built), so renew every record against it once, after that build.
   The earlier guest records are renewed against the candidate; one build-toolchain cause covers the differences from the reference bundle, and [the rebuild guide](16-rebuild.md) lists its exact scope.
   A failed guest run prints `last_finished_step`, which names the step before the one that failed.
   Keep the two-reading load gate between guest runs: with one reading, the 1.313 run `up-u2a` sampled before the Dock's icon plug-in had read, and `UPG-floor.pref.custom-icon-v1` failed until that run was repeated.
@@ -195,9 +191,8 @@ The operator decided that this version ships on the extracted host with the pinn
   Use the loopback SSH fixture and a consenting second Mac for end-to-end acceptance.
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
   Verify password detection, mixed tabs, host discovery and the actual peer executable with a person.
-  Coded and not run, with their records listed as awaiting by `99 --check`: the session operations runs (`se-ops-*`), the upgrade run with one daemon killed (`se-upgrade-killone`), the loopback SSH runs (`se-cli-loopback`), the reaper runs across a quit (`se-reaper-restart`) and the runs that keep each session on the zmx build that created it (`se-zmx-build`); each of the last three has a control.
-  Run them on the new candidate, then write the rows with `99`; they judge 23 of the 72 pending rows.
-  `scripts/rebuild/lib/guest-sessions-ess.ts` names what judges each pending row or what the row waits for: the tools base (38 rows), a person (13), and one row each for the second Mac, another signed identity, a guest probe of the window names and the 2.000 build.
+  Every session run of `99` has its record against the candidate, and 21 of the 76 session entry rows pass.
+  `scripts/rebuild/lib/guest-sessions-ess.ts` names what each pending row waits for: the tools base, a person, the second Mac, another signed identity, a guest probe of the window names or the 2.000 build.
   A remote pane opens only from the palette or the Hosts sidebar, so the three remote pane rows wait for a person.
   If zmx ends a session when its client hangs up, the `killed` fact of `se-zmx-build` fails; if the candidate's zmx has the bytes of 1.313's, its `copy-kept` fact fails by design and `same_as_current` in the record shows it.
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
@@ -209,15 +204,14 @@ The operator decided that this version ships on the extracted host with the pinn
   Verify allowed, denied and disabled actions.
   Compare older user config, themes, keybindings, preferences and saved state, including malformed input and interrupted writes. [Command contracts](12-commands.md)
   Confirm automatic bash integration, real key and mouse effects, Shortcuts grants, clipboard access and malformed saved windows in the running app.
-  Of the 92 rows of this area, 16 pass and 76 are pending.
-  Coded and not run: `se-cli-contracts` in `99` judges 25 rows from the installed CLI and shell integration with no pane, and `104-guest-pane-contracts.ts` (`pc-candidate`, `pc-control`) judges 12 rows in a pane with sessions off.
-  The agent, IDE, update check, native web and Git rows (38) wait for the tools base, and `ECA-terminal-links` stays with the runtime capture writer.
+  Of the 92 rows of this area, 53 pass and 39 are pending.
+  The pending rows wait for the tools base or for the IDE removal, which retires the agent and IDE rows, and `ECA-terminal-links` stays with the runtime capture writer.
 - [ ] **Privacy and reliability.** Exercise offline launch, SSH host-key refusal, clipboard authorization, private temporary files and session permissions.
   Verify the documented network activity for each opt-in feature, no terminal-content telemetry, and no new listeners or relays.
   Run repeated open, close, sleep, wake, resize, reconnect and app-restart cycles under load.
   Check for lost input, leaks, hangs, crashes and stranded processes.
   Check typed input, clipboard, sleep and wake with a person, leaks on an unhardened build and opt-in network activity outside the offline guest.
-  Coded and not run, 7 rows in all: three facts in `se-cli-contracts` (fixed SSH options, no password prompt on the remote path, the listing helper's digest), the token usage launch in `104`, the one-hour watch `105-guest-telemetry-watch.ts` (`tw-control`, `tw-candidate`) and the session directory run `106-guest-session-dir.ts` (`sd-candidate`, `sd-control`).
+  Of the 22 rows of this area, 6 pass and 16 are pending; the token usage launch, the one-hour watch and the session directory run have their records.
   `EPV-session-dir-modes` needs the records of both `se-cli-contracts` and `106`.
   `EPV-session-dir-private` stays pending for a person until its clause about a file owned by another user is judged, because that file needs root or a second account.
   The clipboard read with `clipboard-read = ask` opens a prompt, so it waits for a person; the deny case is a fact in the `104` record.
