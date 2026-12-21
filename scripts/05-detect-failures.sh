@@ -25,6 +25,7 @@ source "$REPO_ROOT/scripts/lib/copy-on-select-compat.sh"
 source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
 source "$REPO_ROOT/scripts/lib/appcast-notes.sh"
 source "$REPO_ROOT/scripts/lib/sparkle-update-keys.sh"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
 ## privileged-surface-utils.sh — no longer needed here (promoted to 03-verify-components.sh)
 
 FAILED=0
@@ -408,7 +409,7 @@ VERSION_FILENAME=""
 DMG_FILENAME=""
 VERSION_SIG="$REPO_ROOT/public/stable/version.sig"
 APPCAST_XML="$REPO_ROOT/public/stable/appcast.xml"
-BUILT_APP="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app"
+BUILT_APP="$YEN_HOST_APP"
 INFO_PLIST="$BUILT_APP/Contents/Info.plist"
 ## CLI_ENTRYPOINT / APP_INTENTS_PERMISSION_POLICY — only needed by privileged surface check (now in 03)
 EXPECTED_BUNDLE_ID=""
@@ -477,6 +478,8 @@ else
             fail "Packaged executable architecture, platform, or macOS deployment target is invalid"
         fi
     fi
+
+    cmp -s "$REPO_ROOT/yen-terminal/customizations/icons/Yen.icns" "$RESOURCES/YEN.icns" || fail "The app's icon file is not Yen.icns"
 
     # App Intents metadata. The build phase only reports its absence unless
     # YEN_APP_INTENTS_GATE_MODE=enforce, so the post-build gate requires it.
@@ -1087,19 +1090,19 @@ gate_unit_ran security "signed_payloads=$(codesign -dv "$BUILT_APP" 2>&1 | grep 
 
 CRITICAL_FILES=(
     "$VERSION_JSON"
-    "$REPO_ROOT/yen-terminal/ghostty/macos/YEN-Info.plist"
+    "$YEN_HOST_INFO_PLIST"
     "$REPO_ROOT/yen-cli/lib/common.sh"
 )
 
 for file in "${CRITICAL_FILES[@]}"; do
-    [ -f "$file" ] && [ ! -s "$file" ] && fail "Empty: $(basename "$file")"
+    [ -s "$file" ] || fail "Missing or empty: $(basename "$file")"
 done
 
 ## App Intent source-level hardening checks — covered by 04-verify-branding.sh Check 12d.
 ## Removed from post-build: source files don't change during compilation.
 
 # ============================================================================
-gate_unit_ran critical-files "version.json+Info.plist+common.sh+themes checked=4"
+gate_unit_ran critical-files "version.json+Info.plist+common.sh checked=${#CRITICAL_FILES[@]}"
 
 # Check 4: Consistency
 # ============================================================================

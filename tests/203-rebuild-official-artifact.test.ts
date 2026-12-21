@@ -646,19 +646,25 @@ describe("scratch copies with no generated tree", () => {
 	test("05-detect-failures fails on a built app without App Intents metadata", () => {
 		const message = "App Intents metadata bundle missing";
 		const dir = scratchCopy(["scripts", "public/stable/version.json"]);
-		const resources = join(dir, MIRROR, "zig-out/YEN.app/Contents/Resources");
+		const work = join(dir, "work");
+		const resources = join(
+			work,
+			"dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources",
+		);
 		mkdirSync(resources, { recursive: true });
-		const absent = runIn(dir, "bash", ["scripts/05-detect-failures.sh"], false);
+		const gate = () =>
+			runIn(
+				dir,
+				"env",
+				[`YEN_HOST_WORK=${work}`, "bash", "scripts/05-detect-failures.sh"],
+				false,
+			);
+		const absent = gate();
 		expect(absent.status).not.toBe(0);
 		expect(absent.out).toContain(message);
 		// The stub app fails other checks too, so the control is the message.
 		mkdirSync(join(resources, "Metadata.appintents"));
-		const present = runIn(
-			dir,
-			"bash",
-			["scripts/05-detect-failures.sh"],
-			false,
-		);
+		const present = gate();
 		expect(present.out).toContain("RECEIPT gate=05-detect-failures");
 		expect(present.out).not.toContain(message);
 	}, 120_000);
