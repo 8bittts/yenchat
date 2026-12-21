@@ -13,14 +13,14 @@ import {
 	unlimitedSpawningHooks,
 } from "./fixtures/hook-limits";
 
-// `yen ide` tests launch the real CLI, and a busy machine slows every launch
+// Tests that launch the real CLI slow down on a busy machine, at every launch
 // and every temp-directory removal. Bun's 5-second default then fails healthy
-// tests. The shared fixture owns one limit policy for the whole family; these
-// cases run a real `bun test` child against it, so they hold whatever the
-// fixture does internally.
+// tests. The shared CLI temp fixture owns one limit policy for every file that
+// imports it; these cases run a real `bun test` child against it, so they hold
+// whatever the fixture does internally.
 
 const repoRoot = process.cwd();
-const fixturePath = join(repoRoot, "tests/fixtures/ide-temp");
+const fixturePath = join(repoRoot, "tests/fixtures/cli-temp");
 const remoteHarnessPath = join(
 	repoRoot,
 	"tests/fixtures/sessions-remote-harness",
@@ -33,7 +33,7 @@ async function runChildTestFile(source: string): Promise<{
 	exitCode: number;
 	output: string;
 }> {
-	const dir = mkdtempSync(join(tmpdir(), "yen-ide-limits-"));
+	const dir = mkdtempSync(join(tmpdir(), "yen-cli-limits-"));
 	try {
 		const file = join(dir, "child.test.ts");
 		writeFileSync(file, source, "utf8");
@@ -56,12 +56,12 @@ async function runChildTestFile(source: string): Promise<{
 const slowCliCallFile = `
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { createIdeTemp } from ${JSON.stringify(fixturePath)};
+import { createCliTemp } from ${JSON.stringify(fixturePath)};
 
-const { ideTemp } = createIdeTemp();
+const { cliTemp } = createCliTemp();
 
 test("a CLI call slower than Bun's default limit", () => {
-	ideTemp("yen-ide-limits-child-");
+	cliTemp("yen-cli-limits-child-");
 	const call = spawnSync("/bin/sleep", ["${SLOWER_THAN_DEFAULT_SECONDS}"]);
 	expect({ status: call.status, signal: call.signal }).toEqual({
 		status: 0,
@@ -86,12 +86,12 @@ mock.module("node:fs", () => ({
 	},
 }));
 
-const { createIdeTemp } = await import(${JSON.stringify(fixturePath)});
-const { ideTemp } = createIdeTemp();
+const { createCliTemp } = await import(${JSON.stringify(fixturePath)});
+const { cliTemp } = createCliTemp();
 let tracked = "";
 
 test("a test whose cleanup is slower than Bun's default limit", () => {
-	tracked = ideTemp("yen-ide-limits-child-");
+	tracked = cliTemp("yen-cli-limits-child-");
 	expect(realFs.existsSync(tracked)).toBe(true);
 });
 
@@ -136,9 +136,9 @@ test("a remote sessions case slower than Bun's default limit", () => {
 });
 `;
 
-describe("IDE CLI test limits", () => {
+describe("CLI test limits", () => {
 	test(
-		"a slow CLI call and a slow cleanup both pass in a file that uses the IDE fixture",
+		"a slow CLI call and a slow cleanup both pass in a file that uses the CLI temp fixture",
 		async () => {
 			const [slowCall, slowCleanup] = await Promise.all([
 				runChildTestFile(slowCliCallFile),
@@ -156,16 +156,22 @@ describe("IDE CLI test limits", () => {
 		CHILD_RUN_LIMIT_MS,
 	);
 
-	test("no IDE test sets its own numeric limit below the shared policy", () => {
-		const ideTestFiles = readdirSync(join(repoRoot, "tests"))
-			.filter((name) => /-ide-.*\.(test|integration)\.ts$/.test(name))
+	test("no test that uses the CLI temp fixture sets its own numeric limit below the shared policy", () => {
+		const importsFixture = /^import [^;]+ from "\.\/fixtures\/cli-temp";$/m;
+		const fixtureTestFiles = readdirSync(join(repoRoot, "tests"))
+			.filter((name) => /\.(test|integration)\.ts$/.test(name))
+			.filter((name) =>
+				importsFixture.test(
+					readFileSync(join(repoRoot, "tests", name), "utf8"),
+				),
+			)
 			.sort();
-		expect(ideTestFiles.length).toBeGreaterThan(0);
+		expect(fixtureTestFiles.length).toBeGreaterThan(0);
 
 		// A literal such as a 15-second option is tighter than the shared
 		// default and fails first under load; the shared constants replace it.
 		const numericTestLimit = /\{\s*timeout:\s*[\d_]+\s*[,}]|\},\s*[\d_]+\s*\);/;
-		const offenders = ideTestFiles.filter((name) =>
+		const offenders = fixtureTestFiles.filter((name) =>
 			numericTestLimit.test(
 				readFileSync(join(repoRoot, "tests", name), "utf8"),
 			),
@@ -230,7 +236,8 @@ describe("hook limits", () => {
 	test("every test hook that starts a process has a limit", () => {
 		const testsDir = join(repoRoot, "tests");
 		const names = fixtureSpawningNames(testsDir);
-		expect(names.has("ok")).toBe(true);
+		expect(names.has("launch")).toBe(true);
+		expect(names.has("sweep")).toBe(true);
 		const files = readdirSync(testsDir)
 			.filter((name) => name.endsWith(".test.ts"))
 			.sort();

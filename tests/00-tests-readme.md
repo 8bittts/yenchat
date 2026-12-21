@@ -8,7 +8,6 @@ Behavior and release verification tests for YEN.
 bun run test
 bun run test:policy
 bun run test:prod
-bun run test:ide-integration
 ```
 
 ## Test Surfaces
@@ -20,7 +19,6 @@ bun run test:ide-integration
 - `bun run test:policy`: editorial and shipped-data policy gates that should not run on every default test pass.
   Documentation-copy contracts live in `tests/154-documentation-contracts.policy.ts`.
 - `bun run test:prod`: live production probes against `https://yen.chat` and the GitHub Release it points to.
-- `bun run test:ide-integration`: opt-in managed-debugger, remote, and devcontainer IDE integration coverage in `tests/*.integration.ts`; it is not part of default `bun test` or `/update-yen`.
 
 ## Key Live Suites
 
@@ -42,26 +40,22 @@ The one carve-out is a **process guardrail**: a test that reads a shipped doc in
 The line is intent — asserting a gate's behavior is in scope, asserting prose is not.
 Two rules keep that carve-out honest: mirror-parity proves copies match each other and never that they match reality, so `tests/120` also resolves every `tests/` path those surfaces advertise against the real directory; and every such scan needs a per-surface non-empty floor, because one global counter lets a surface go silently empty.
 
-Use `.integration.ts` only for process-spawning IDE coverage that is too slow or environment-sensitive for the default lane. Keep cheap unit/contract coverage in `.test.ts`.
-
-`yen ide` tests create temps through `tests/fixtures/ide-temp.ts` (`createIdeTemp()`), never `mkdtempSync(join(tmpdir(), ...))`.
+A test that launches the CLI may create temps through `tests/fixtures/cli-temp.ts` (`createCliTemp()`) instead of `mkdtempSync(join(tmpdir(), ...))`.
 The harness deletes those directories after each test and tears down any process whose argv contains the path.
-`tests/146-ide-temp-harness.test.ts` fails the suite if an ide test file goes back to raw `mkdtemp`.
 The same call sets the time limits for the file: a 30-second default for each test and each cleanup hook, because Bun's 5-second default fails healthy CLI tests on a loaded machine.
 A test that reads a process ID from a file or from output and then signals it reads it through `pidIn` or `checkedPid` (`tests/fixtures/pid.ts`): an empty read gives 0 through `Number()`, and a signal to 0 ends the test's own process group.
-A test that chains many CLI calls or waits on a daemon passes `IDE_CLI_SLOW_TEST_TIMEOUT_MS` as its `timeout`, never a number; `tests/170-cli-test-limits.test.ts` proves the limits and refuses a numeric one.
+A test that chains many CLI calls or waits on a daemon passes `CLI_SLOW_TEST_TIMEOUT_MS` as its `timeout`, never a number; `tests/170-cli-test-limits.test.ts` proves the limits and refuses a numeric one.
 
 A test process never holds a live provider credential.
 `bun test` skips `.env.local` but inherits the shell, and the operator shell exports `RESEND_API_KEY`; `tests/01-preload.ts` strips every credential-shaped variable before any file loads, and `tests/160-credential-strip.test.ts` asserts that strip.
 A test that needs a provider injects a fake client, and a test whose behavior depends on `new Date()` pins the clock with `setSystemTime` — guarding only the assertion still runs the side effect, which is how a Monday run once sent a real production email.
 
 A test process never writes into the home directory of whoever runs the suite.
-`tests/01-preload.ts` creates a scratch directory and points `YEN_IDE_STATE_DIR`, `YEN_AGENTS_STATE_DIR`, `HISTFILE`, `GH_CONFIG_DIR` and the npm cache and user config into it.
+`tests/01-preload.ts` creates a scratch directory and points `HISTFILE`, `GH_CONFIG_DIR` and the npm cache and user config into it, plus `YEN_IDE_STATE_DIR` and `YEN_AGENTS_STATE_DIR`, which only a 1.313 `yen` still reads.
 Under `--parallel` the preload runs again for each file, so each file gets its own directory, removed after that file; without it, every file in the run shares one.
-A test that asserts on IDE state still passes its own `YEN_IDE_STATE_DIR`.
 It also puts two kinds of shim first on `PATH`: a `gh` that always fails, so a test does not reach GitHub, and Go tool wrappers that run the real tool with a scratch `HOME`, `GOTOOLCHAIN=local` and `GOPROXY=off`.
 A test that needs `gh` puts its own fake earlier on `PATH`.
 Two spawn forms look past the shims: `Bun.spawn` and `Bun.spawnSync` without `env` find the command on the `PATH` the process started with, and a login shell (`bash -lc`) reorders `PATH` through `path_helper`.
 Spawn such a tool through `node:child_process` or pass `env`, and give a login-shell step a scratch `HOME`.
 The variables reach every child in every form, so a real `gh` reached that way still finds no login.
-`tests/201-test-home-isolation.test.ts` runs the IDE commands and tools with an empty `HOME` and fails if any file lands there.
+`tests/201-test-home-isolation.test.ts` runs the tools with an empty `HOME` and fails if any file lands there.

@@ -5,7 +5,7 @@ import { join } from "node:path";
 // Bun's 5-second default otherwise, whatever limit the test itself has; when
 // the limit ends, Bun kills a process the hook started. A hook that starts a
 // process therefore needs its own limit, or a `setDefaultTimeout` or
-// `createIdeTemp()` call above it in the file. This module finds, by reading
+// `createCliTemp()` call above it in the file. This module finds, by reading
 // the source, every hook in a test file that starts a process, directly or
 // through a named function, and has neither.
 //
@@ -21,7 +21,7 @@ const SPAWN =
 	/\b(?:spawnSync|spawn|execSync|execFileSync)\(|(?<![.\w])(?:execFile|exec)\(|Bun\.\$`/;
 const HOOK = /\b(beforeEach|afterEach|beforeAll|afterAll)\(/g;
 // A call, not an import: an import names the function without parentheses.
-const FILE_DEFAULT = /\b(?:setDefaultTimeout|createIdeTemp)\(/;
+const FILE_DEFAULT = /\b(?:setDefaultTimeout|createCliTemp)\(/;
 const CALL = /(\w+)\(/g;
 const NOT_A_FUNCTION = new Set(["if", "for", "while", "switch", "catch"]);
 const DEFINITION =

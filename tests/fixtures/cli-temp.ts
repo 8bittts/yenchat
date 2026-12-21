@@ -5,26 +5,26 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
- * Limits for every `yen ide` test file.
+ * Limits for a test file that launches the real CLI.
  *
- * Each test launches the real CLI, so a busy machine slows it: under generated
+ * Each such test starts the CLI, so a busy machine slows it: under generated
  * CPU and disk load these tests ran up to 3.6 times slower than idle, and Bun's
  * 5-second default failed healthy ones. Both limits leave about twice that
  * margin and stay finite, so a CLI call that hangs still fails its test.
  *
- * - `IDE_CLI_TEST_TIMEOUT_MS` is the default for a test and for the cleanup
+ * - `CLI_TEST_TIMEOUT_MS` is the default for a test and for the cleanup
  *   hooks. It fits a test that takes up to about 4 seconds on an idle machine.
- * - `IDE_CLI_SLOW_TEST_TIMEOUT_MS` is for a test that chains many CLI calls or
+ * - `CLI_SLOW_TEST_TIMEOUT_MS` is for a test that chains many CLI calls or
  *   waits on a daemon, up to about 16 seconds idle. Pass it as the test's
  *   `timeout` in place of a number; `tests/170-cli-test-limits.test.ts`
  *   refuses a numeric limit in these files.
  */
-export const IDE_CLI_TEST_TIMEOUT_MS = 30_000;
-export const IDE_CLI_SLOW_TEST_TIMEOUT_MS = 120_000;
+export const CLI_TEST_TIMEOUT_MS = 30_000;
+export const CLI_SLOW_TEST_TIMEOUT_MS = 120_000;
 
 /**
- * Per-file temp tracker for `yen ide` tests.
- * Import and call `createIdeTemp()` once at module scope, then use `ideTemp`
+ * Per-file temp tracker for tests that launch the CLI.
+ * Import and call `createCliTemp()` once at module scope, then use `cliTemp`
  * instead of `mkdtempSync(join(tmpdir(), ...))`.
  *
  * Each file gets its own set, so parallel bun test files cannot sweep
@@ -35,11 +35,11 @@ export const IDE_CLI_SLOW_TEST_TIMEOUT_MS = 120_000;
  * `setDefaultTimeout` to one file, and a hook keeps Bun's 5-second default
  * unless it is given its own limit.
  */
-export function createIdeTemp(): {
-	ideTemp: (prefix: string) => string;
+export function createCliTemp(): {
+	cliTemp: (prefix: string) => string;
 	sweep: () => void;
 } {
-	setDefaultTimeout(IDE_CLI_TEST_TIMEOUT_MS);
+	setDefaultTimeout(CLI_TEST_TIMEOUT_MS);
 	const dirs = new Set<string>();
 
 	function track(dir: string): void {
@@ -51,7 +51,7 @@ export function createIdeTemp(): {
 		}
 	}
 
-	function ideTemp(prefix: string): string {
+	function cliTemp(prefix: string): string {
 		const dir = mkdtempSync(join(tmpdir(), prefix));
 		track(dir);
 		return dir;
@@ -66,9 +66,9 @@ export function createIdeTemp(): {
 		dirs.clear();
 	}
 
-	afterEach(sweep, { timeout: IDE_CLI_TEST_TIMEOUT_MS });
-	afterAll(sweep, { timeout: IDE_CLI_TEST_TIMEOUT_MS });
-	return { ideTemp, sweep };
+	afterEach(sweep, { timeout: CLI_TEST_TIMEOUT_MS });
+	afterAll(sweep, { timeout: CLI_TEST_TIMEOUT_MS });
+	return { cliTemp, sweep };
 }
 
 function killProcessesTouching(dirs: ReadonlySet<string>): void {

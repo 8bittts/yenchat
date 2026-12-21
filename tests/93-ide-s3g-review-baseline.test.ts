@@ -8,9 +8,9 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { createIdeTemp } from "./fixtures/ide-temp";
+import { createCliTemp } from "./fixtures/cli-temp";
 
-const { ideTemp } = createIdeTemp();
+const { cliTemp } = createCliTemp();
 
 const repoRoot = process.cwd();
 const yenBinPath = join(repoRoot, "yen-cli/bin/yen");
@@ -33,7 +33,7 @@ function runCommand(
 }
 
 function createReviewRepo() {
-	const root = ideTemp("yen-yengit-review-");
+	const root = cliTemp("yen-yengit-review-");
 	mkdirSync(join(root, "src"), { recursive: true });
 	runCommand("git", ["init"], root);
 	runCommand("git", ["config", "user.name", "YEN Tests"], root);
@@ -64,7 +64,7 @@ function createReviewRepo() {
 }
 
 function createYenResourcesSandbox() {
-	const root = ideTemp("yen-yengit-resources-");
+	const root = cliTemp("yen-yengit-resources-");
 	mkdirSync(join(root, "bin"), { recursive: true });
 	mkdirSync(join(root, "commands", "core"), { recursive: true });
 	symlinkSync(join(repoRoot, "yen-cli", "lib"), join(root, "lib"));

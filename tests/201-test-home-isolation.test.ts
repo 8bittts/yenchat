@@ -2,18 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, relative } from "node:path";
-import { createIdeTemp } from "./fixtures/ide-temp";
+import { createCliTemp } from "./fixtures/cli-temp";
 
 // A test process must never write into the home directory of whoever runs the
-// suite: `yen ide` keeps trust lists and evidence under `~/.config/yen/ide`, and
-// the real `gh`, `npm` and `go` write device ids, logs and telemetry under
-// `$HOME`. Each case below runs a command the suite runs, with the environment
+// suite: the real `gh`, `npm` and `go` write device ids, logs and telemetry
+// under `$HOME`. Each case below runs a command the suite runs, with the environment
 // every test file inherits, and points `HOME` at an empty directory so any
 // write that still resolves through `$HOME` lands where this test can see it.
 
-const repoRoot = process.cwd();
-const yenBinPath = join(repoRoot, "yen-cli/bin/yen");
-const { ideTemp } = createIdeTemp();
+const { cliTemp } = createCliTemp();
 
 function filesUnder(root: string): string[] {
 	const found: string[] = [];
@@ -28,7 +25,7 @@ function filesUnder(root: string): string[] {
 }
 
 function createProject(): string {
-	const project = ideTemp("yen-home-isolation-project-");
+	const project = cliTemp("yen-home-isolation-project-");
 	writeFileSync(join(project, "go.mod"), "module example.com/x\n\ngo 1.22\n");
 	writeFileSync(
 		join(project, "package.json"),
@@ -49,7 +46,7 @@ function runWithScratchHome(
 	args: string[],
 	cwd: string,
 ): string[] {
-	const home = ideTemp("yen-home-isolation-home-");
+	const home = cliTemp("yen-home-isolation-home-");
 	const result = spawnSync(command, args, {
 		cwd,
 		encoding: "utf8",
@@ -60,28 +57,6 @@ function runWithScratchHome(
 }
 
 describe("test processes leave the home directory untouched", () => {
-	test("yen ide doctor writes no state under HOME", () => {
-		const project = createProject();
-		expect(
-			runWithScratchHome(
-				yenBinPath,
-				["ide", "doctor", "--format", "json", project],
-				project,
-			),
-		).toEqual([]);
-	});
-
-	test("yen ide merge-readiness writes no state under HOME", () => {
-		const project = createProject();
-		expect(
-			runWithScratchHome(
-				yenBinPath,
-				["ide", "merge-readiness", project, "--format", "json"],
-				project,
-			),
-		).toEqual([]);
-	});
-
 	test("gh, npm and the Go tools on the test PATH write nothing under HOME", () => {
 		const project = createProject();
 		const probes: [string, string[]][] = [
@@ -113,7 +88,7 @@ describe("test processes leave the home directory untouched", () => {
 		if (!real) return;
 		// HOME stays real, so only GH_CONFIG_DIR hides the login. gh keeps a
 		// device id under its state folder, so that one moves to a scratch one.
-		const state = ideTemp("yen-home-isolation-gh-state-");
+		const state = cliTemp("yen-home-isolation-gh-state-");
 		const result = spawnSync(real, ["auth", "status"], {
 			encoding: "utf8",
 			env: {

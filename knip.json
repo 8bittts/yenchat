@@ -14,13 +14,11 @@
 	"entry": [
 		"app/**/*.tsx",
 		"app/**/*.ts",
-		"tests/*.integration.ts",
 		"tests/*.policy.ts",
 		"tests/*.prod.ts",
 		"scripts/**/*.ts"
 	],
 	"project": ["**/*.{ts,tsx}"],
-	"ignore": ["yen-cli/fixtures/**"],
 	"rules": {
 		"duplicates": "off",
 		"exports": "warn",

@@ -858,10 +858,12 @@ describe("resource bundling phases", () => {
 				bundlePhases.slice(0, 2).map((name) => `phase=${name}`),
 			);
 		}));
-	test("CLI phase copies resources and updates an actual bundle plist", () =>
+	test("CLI phase copies resources, ships no fixtures and updates an actual bundle plist", () =>
 		fixture((root) => {
 			for (const name of ["commands", "lib", "fixtures"])
 				write(join(root, "cli", name, "payload"), name);
+			const staleFixtures = join(root, "YEN.app/Contents/Resources/fixtures");
+			write(join(staleFixtures, "ide-benchmark/payload"), "stale");
 			const custom = "yen-terminal/customizations";
 			const resources: [string, string][] = [
 				["icons/YENMenuMark.svg", "YENMenuMark.svg"],
@@ -890,13 +892,14 @@ describe("resource bundling phases", () => {
 				],
 			);
 			expect(result.status, result.stdout + result.stderr).toBe(0);
-			for (const name of ["commands", "lib", "fixtures"])
+			for (const name of ["commands", "lib"])
 				expect(
 					readFileSync(
 						join(root, "YEN.app/Contents/Resources", name, "payload"),
 						"utf8",
 					),
 				).toBe(name);
+			expect(existsSync(staleFixtures)).toBe(false);
 			for (const [source, destination] of resources) {
 				expect(
 					readFileSync(join(root, "YEN.app/Contents/Resources", destination)),

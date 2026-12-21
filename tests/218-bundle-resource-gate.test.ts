@@ -221,7 +221,6 @@ describe("the required resource list", () => {
 		const sources: Record<string, string> = {
 			"Contents/Resources/commands": "yen-cli/commands",
 			"Contents/Resources/lib": "yen-cli/lib",
-			"Contents/Resources/fixtures": "yen-cli/fixtures",
 		};
 		const folders = readList().filter(
 			(entry) => entry.cls === "cli-resources" && entry.kind === "dir",
@@ -263,7 +262,7 @@ describe("verify_bundle_required_resources", () => {
 		["icons", ["Contents/Resources/Assets.car"]],
 		["info-plist", ["Contents/PkgInfo"]],
 		["applescript", ["Contents/Resources/YEN.sdef"]],
-		["cli-resources", ["Contents/Resources/fixtures"]],
+		["cli-resources", ["Contents/Resources/lib"]],
 		["locales", ["Contents/Resources/locale"]],
 	];
 	for (const [cls, paths] of removals) {

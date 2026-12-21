@@ -25,18 +25,10 @@ for (const name of Object.keys(process.env)) {
 	if (LIVE_CREDENTIAL_NAME.test(name)) delete process.env[name];
 }
 
-// Run the `yen ide verify` step harness in a non-login shell during tests. Production
-// defaults to a login shell (so user toolchains via login profiles resolve), but in
-// tests a login shell re-sources /etc/profile (path_helper) — slow and PATH-reordering,
-// which both times out fixture steps and bypasses injected fake binaries. Tests that
-// spawn the CLI inherit this via process.env. See yen-cli/lib/ide/verify-test.sh.
-process.env.YEN_IDE_VERIFY_LOGIN_SHELL ??= "0";
-
 // A test process must never write into the home directory of whoever runs the suite.
-// Measured: `yen ide` spawns without `YEN_IDE_STATE_DIR` wrote trust lists, evidence and
-// logs into the real `~/.config/yen/ide`, and the real `gh`, `npm` and `go` wrote a device
-// id, debug logs, an update check and telemetry under `$HOME`. Every run of this preload gets
-// its own scratch directory; a test that asserts on state still passes its own.
+// Measured: the real `gh`, `npm` and `go` wrote a device id, debug logs, an update check and
+// telemetry under `$HOME`. Every run of this preload gets its own scratch directory; a test
+// that asserts on state still passes its own.
 // `tests/201-test-home-isolation.test.ts` proves nothing lands under `$HOME`.
 const scratch = mkdtempSync(join(tmpdir(), "yen-test-home-"));
 // Bun emits no `exit` event here, so a hook removes the directory. Measured: without
@@ -44,6 +36,8 @@ const scratch = mkdtempSync(join(tmpdir(), "yen-test-home-"));
 // preload runs again for each file and the hook fires after that file.
 afterAll(() => rmSync(scratch, { force: true, recursive: true }));
 
+// The retired `yen ide` and `yen agents` read these; a 1.313 build on PATH still does, and
+// it must not reach the real `~/.config/yen/ide` or `~/.config/yen/agents` from a test.
 process.env.YEN_IDE_STATE_DIR = join(scratch, "ide");
 process.env.YEN_AGENTS_STATE_DIR = join(scratch, "agents");
 // The `gh` stub below is only a `PATH` entry, and `Bun.spawn` without `env` and a login
