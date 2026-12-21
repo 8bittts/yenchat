@@ -2269,7 +2269,8 @@ The control removes `-o ForwardX11=no` from `lib/sessions-remote.sh` in a copy o
 A control whose tests all pass is a finding of `--check`.
 The generator writes 11 rows through its table (`GT_JUDGES`) and leaves every other row alone: ESS-attach-exit-status, ESS-reconnecting-mark-cli, ESS-remote-attach-failure-under-login, ESS-remote-command-fixed-text, ESS-remote-kill-stays-local, ESS-remote-reconnect-backoff, ESS-remote-signals-clean-up, ESS-remote-status-in-band, ESS-retry-unreachable-flag, ESS-tailscale-check-approval and ECA-web-removal-boundary.
 Each row names its test files, and passes only when every test of them passed in `gt-candidate` and both records stand.
-The other tools-base rows keep that wait: tests/165 and tests/181 run python3, the IDE and agent tests run python3 or git or reach them through the CLI, tests/47 needs curl and an OpenSSL with `-rawin`, and the native suites need `xcodebuild`.
+The other tools-base rows keep that wait: tests/165 and tests/181 run python3, tests/47 needs curl and an OpenSSL with `-rawin`, and the native suites need `xcodebuild`.
+The IDE, agents and review-workspace rows get no guest check, because 2.000 ships without those features.
 ESS-remote-exit-1, -2, -13 and -17 also name the app's mapping, which only native tests check; the local halves of ESS-cli-kill-local and ESS-cli-porcelain are in tests/165; and tests/179 does not attach, which ESS-inherited-zmx-session-dropped asks for.
 No run has a record yet.
 
