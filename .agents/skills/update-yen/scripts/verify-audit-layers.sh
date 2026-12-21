@@ -123,12 +123,20 @@ for tool_path in \
     "yen-terminal/apply-overlays.sh" \
     "scripts/04-verify-branding.sh" \
     "scripts/03-verify-components.sh" \
-    "_docs/04-security.md"
+    "_docs/04-security.md" \
+    "yen-app/YEN.xcodeproj/project.pbxproj" \
+    "yen-app/engine.json" \
+    "yen-app/engine-share.json" \
+    "scripts/lib/host-app.sh" \
+    "scripts/rebuild/35-inherited-bump.ts" \
+    "scripts/rebuild/36-upstream-surface.ts"
 do
-    # apply-overlays.sh only matters for the source vendor.
-    if [ "$tool_path" = "yen-terminal/apply-overlays.sh" ] && [ "$vendor_type" != "source" ]; then
-        continue
-    fi
+    # The overlays and the host that links the engine matter only for the
+    # source vendor.
+    case "$vendor_type:$tool_path" in
+        source:*) ;;
+        *:yen-terminal/apply-overlays.sh|*:yen-app/*|*:scripts/lib/host-app.sh|*:scripts/rebuild/*) continue ;;
+    esac
     if [ -f "${REPO_ROOT}/${tool_path}" ]; then
         note_pass "${tool_path}"
     else
