@@ -556,4 +556,61 @@ describe("documentation contracts", () => {
 		expect(publicDocs).toContain("with raw selectable previews");
 		expect(publicDocs).not.toContain("with delta-backed previews");
 	});
+
+	// YEN 2.000 ships without the IDE features: the `yen ide` family and its
+	// shell hooks, the `IDE:` palette rows, the palette's project search, the
+	// pull request and merge conflict workspaces, and `yen agents`.
+	test("public surfaces describe no retired IDE feature", () => {
+		const retired = [
+			"yen ide",
+			"yen agents",
+			"yenide",
+			"yenwhy",
+			"YEN_IDE_",
+			"YEN_PROJECT_",
+			"IDE:",
+			"Review Pull Request",
+			"Resolve Merge Conflicts",
+			"PR review",
+			"merge-conflict",
+			'href="#ide-workflows"',
+			"IDE Workflows",
+		];
+		for (const path of [
+			"app/docs/docs-client.tsx",
+			"public/llms.txt",
+			"README.md",
+			"public/skills.md",
+			"app/terms/terms-client.tsx",
+			"components/docs/legal-privacy-content.tsx",
+		]) {
+			const text = read(path);
+			for (const phrase of retired) {
+				expect(text.includes(phrase), `${path} names ${phrase}`).toBe(false);
+			}
+			expect(/\bIDE\b/.test(text), `${path} calls YEN an IDE`).toBe(false);
+		}
+
+		// The palette keeps actions; its project search results are gone.
+		const llms = read("public/llms.txt");
+		for (const phrase of ["`??`", "symbols", "diagnostic"]) {
+			expect(llms.includes(phrase), `llms.txt names ${phrase}`).toBe(false);
+		}
+
+		// The manual keeps both old anchors on the Workspace chapter.
+		const manual = read("app/docs/docs-client.tsx");
+		expect(manual).toContain(
+			'<DocSection id="terminal-ide" title="Workspace">',
+		);
+		expect(manual).toMatch(/ id="ide-workflows"/);
+
+		// The CLI readme lists no IDE module and states the retirement behavior.
+		const coreReadme = read("yen-cli/00-core-readme.md");
+		expect(coreReadme).not.toContain("lib/ide/");
+		expect(coreReadme).not.toMatch(/^yen (ide|agents) /m);
+		expect(coreReadme).toContain(
+			"`yen ide` and `yen agents` print one line on stderr that says the command is retired",
+		);
+		expect(coreReadme).toContain("exit 127");
+	});
 });

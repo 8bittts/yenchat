@@ -50,6 +50,7 @@ const { Header } = await import("@/components/shared/header");
 const { PageShell } = await import("@/components/shared/page-shell");
 const { HomeClient } = await import("@/app/home-client");
 const { ManualChapters } = await import("@/app/docs/docs-client");
+const { OperatorGuide } = await import("@/components/home/operator-guide");
 const { TermsPageClient } = await import("@/app/terms/terms-client");
 const { NotFoundClient } = await import("@/app/not-found-client");
 const { default: ReleaseNotesPage } = await import("@/app/blog/releases/page");
@@ -408,6 +409,44 @@ describe("web client UI smoke", () => {
 				?.querySelector(":scope > div details summary")?.textContent,
 		).toContain("Workflow commands");
 	});
+
+	test("the manual has no IDE chapter and names no retired IDE command", async () => {
+		await render(<ManualChapters />);
+		const chapterTitles = Array.from(
+			document.querySelectorAll(".ph-manual-chapter > summary"),
+		).map((summary) => summary.textContent?.trim());
+		expect(chapterTitles).toContain("Workspace");
+		expect(chapterTitles).not.toContain("IDE Workflows");
+		const text = document.body.textContent ?? "";
+		for (const phrase of [
+			"yen ide",
+			"yen agents",
+			"Review Pull Request",
+			"Resolve Merge Conflicts",
+			"PR review",
+			"merge-conflict",
+			"project search",
+		]) {
+			expect(text, phrase).not.toContain(phrase);
+		}
+		expect(text).not.toMatch(/\bIDE\b/);
+	});
+
+	for (const hash of ["terminal-ide", "ide-workflows"]) {
+		test(`an old #${hash} link opens the Workspace chapter`, async () => {
+			dom.window.close();
+			installDom(`https://yen.chat/#${hash}`);
+			await render(<OperatorGuide />);
+			const target = document.getElementById(hash);
+			expect(target).not.toBeNull();
+			const chapter = target?.closest("details");
+			expect(chapter?.id).toBe("terminal-ide");
+			expect(chapter?.querySelector(":scope > summary")?.textContent).toBe(
+				"Workspace",
+			);
+			expect(chapter?.open).toBe(true);
+		});
+	}
 });
 
 describe("public web surface render smoke", () => {
