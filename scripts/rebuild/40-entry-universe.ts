@@ -202,6 +202,21 @@ export function caseArmTokens(text: string): string[] {
 	return tokens;
 }
 
+/**
+ * The words a script compares its first argument with in an if-test, such as
+ * `if [[ "${1:-}" == "review" ]]`: a subcommand that no `case` arm names.
+ */
+export function ifTestTokens(text: string): string[] {
+	const tokens: string[] = [];
+	for (const m of text.matchAll(
+		/^\s*(?:el)?if \[\[ "\$(?:\{1(?::-)?\}|1)" == "?([^"\s\]]+)"? \]\]/gm,
+	)) {
+		const token = group(m, 1);
+		if (WORD.test(token)) tokens.push(token);
+	}
+	return tokens;
+}
+
 function functionBody(text: string, name: string): string {
 	const start = text.indexOf(`\n${name}() {`);
 	if (start < 0) throw new Error(`function ${name} not found`);
@@ -273,7 +288,8 @@ function extractCli(tree: SourceTree): Row[] {
 			{ command, kind: "command", name: command },
 			path,
 		);
-		for (const token of caseArmTokens(tree.read(path))) {
+		const text = tree.read(path);
+		for (const token of [...caseArmTokens(text), ...ifTestTokens(text)]) {
 			addCliToken(bag, command, token, path);
 		}
 	}

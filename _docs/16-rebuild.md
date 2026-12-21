@@ -460,6 +460,7 @@ The entry-point sets list every public and supported entry point and the accepta
 | `entry-doc-headings` | `EDH` | Owner-doc heading and bold lead, public manual section (`app/docs/docs-client.tsx`) and `public/llms.txt` heading |
 
 Each generated row names its source file.
+A command's subcommands and flags come from its `case` arm labels and from the words an if-test compares its first argument with, as `yengit` does `review` (`ifTestTokens`, `tests/194-rebuild-entry-points.test.ts`).
 The engine-facing surfaces (config keys, keybind actions, menu items, command-palette items, App Intents, AppleScript commands and engine CLI `+action`) are in the Ghostty feature baseline sets and are not part of this universe.
 
 Five authored `acceptance` sets hold one row per contract, grouped by the Phase 5 areas: `entry-sessions` (`ESS`), `entry-workspace` (`EWS`), `entry-shell-cli` (`ECA`), `entry-privacy` (`EPV`) and `entry-identity` (`EID`).
