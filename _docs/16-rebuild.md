@@ -209,6 +209,37 @@ bun scripts/rebuild/102-guest-runtime-capture.ts --mark --forbid <ssh-user>,<hos
 bun scripts/rebuild/102-guest-runtime-capture.ts --check --forbid <ssh-user>,<host>
 ```
 
+### The yen web fix in the guest
+
+`scripts/rebuild/113-guest-web-fix.ts --run` proves the `yen web` fix in a disposable clone of the guest baseline, which has no Command Line Tools, so `/usr/bin/python3` there is the developer-tools stub.
+`wf-candidate` pushes a verify copy of the signed candidate made by `18-make-verify-copy.sh`.
+`wf-control` installs the pinned 1.313 DMG of `rebuild/reference.json`; its CLI posts with no target and reaches every YEN, which is safe only because the clone holds no other YEN and is deleted after the run.
+Both runs write the same config, with `shell-integration = none` so that the 1.313 first-prompt detect cannot start `python3`, and with sessions off.
+The tools step reads the stub without running it: `xcode-select -p` fails, no Command Line Tools or Xcode `python3` exists, `/usr/bin/python3` has the digest of `/usr/bin/git`, and `plutil` and `osascript` do not.
+The app starts by `open -a`, and at its first prompt the pane's zsh runs one job: a 10 s quiet window, then the bundled CLI's `web status`, `web open http://127.0.0.1:9/yen-web-fix`, `web status` and `web back --split`, which the app rejects because no split is open.
+After each command the job counts the `yen-web-command.*` files in `/tmp`.
+The SSH side polls the process table every 0.1 s from before the launch to 10 s after the job, then reads the libxcselect install requests from the unified log.
+Nothing answers a prompt, sends an Apple event, clicks or types, and the app ends by `SIGTERM` to its recorded pid.
+
+The record `rebuild/guest/web-fix/<run>.json` holds five facts (`scripts/rebuild/lib/guest-web-fix.ts`):
+1. `status-answers`: the first status exits 0 and prints `window=closed split=closed`, then the CLI's target as `acknowledged_executable=<path>`, or no second line when the CLI names no target.
+2. `open-answers`: the open exits 0 with `Browser window opened.`, and the next status prints `window=open split=closed`.
+3. `rejected-answers`: the back exits 2 with `yen web: No browser split is open for back.` on standard error.
+4. `no-answer-file-left`: no answer file is in `/tmp` after any command or at the end.
+5. `no-install-window`: a poll of at least 100 samples that covers every command sights no developer-tools shim, `xcode-select`, `xcrun` or `Install Command Line Developer Tools`, and the log holds no install request.
+
+The candidate must hold every fact and the control must fail every fact, because its CLI reads the answer with `python3` under `set -e`: the stub opens the install window, and the CLI exits 1 before it deletes the answer file.
+`--check` fails on a candidate fact that fails, on a control fact that holds, and on a control whose `python3` did not start under the app after its first command.
+It also fails on a shim or install window before the first command, a guest with the developer tools, another YEN, an unfinished job, an app that did not end, or a clone that was not deleted (`tests/316-guest-web-fix.test.ts`).
+No row judges the record yet.
+`yen web open` opens the browser window without a front window, so the run needs no person; page rendering and splits stay with the five web and link rows, which need a front window.
+
+```bash
+bun scripts/rebuild/113-guest-web-fix.ts --run wf-candidate --ssh <target> --work <scratch dir> --forbid <ssh-user>,<host> --verify <YENVerify.app>
+bun scripts/rebuild/113-guest-web-fix.ts --run wf-control --ssh <target> --work <scratch dir> --forbid <ssh-user>,<host>
+bun scripts/rebuild/113-guest-web-fix.ts --check
+```
+
 ## Source inventory
 
 `05-source-inventory.ts` explains every file of the generated tree (`yen-terminal/ghostty`) by replaying the overlay pipeline, not by reading a directory.
