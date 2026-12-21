@@ -19,15 +19,6 @@ struct TerminalSurfaceCommandLauncherTests {
         #expect(events[2].text == "\r")
     }
 
-    @Test func gitTUILaunchEventsUseBundledWrapperCommand() {
-        let rendered = TerminalSurfaceCommandLauncher
-            .launchEvents(for: TerminalSurfaceCommandLauncher.gitTUICommand)
-            .compactMap(\.text)
-            .joined()
-
-        #expect(rendered == "yengit\r")
-    }
-
     @Test func commandInputStepsPreserveExpectedCharacters() {
         let rendered = TerminalSurfaceCommandLauncher
             .commandInputSteps(for: "git log --oneline -n 20 --no-color")

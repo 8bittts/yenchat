@@ -5,7 +5,6 @@ import YENKit
 enum TerminalSurfaceCommandLauncher {
     nonisolated static let dispatchDelay: TimeInterval = 0.05
     nonisolated static let fileBrowserCommand = "y"
-    nonisolated static let gitTUICommand = "yengit"
 
     struct CommandInputStep: Equatable {
         let key: YEN.Input.Key
@@ -113,12 +112,6 @@ enum TerminalSurfaceCommandLauncher {
     static func launchFileBrowser(in window: NSWindow?) -> Bool {
         guard let surfaceView = resolvedSurface(in: window) else { return false }
         return dispatch(command: fileBrowserCommand, to: surfaceView)
-    }
-
-    @discardableResult
-    static func launchGitTUI(in window: NSWindow?) -> Bool {
-        guard let surfaceView = resolvedSurface(in: window) else { return false }
-        return dispatch(command: gitTUICommand, to: surfaceView)
     }
 
     @discardableResult
