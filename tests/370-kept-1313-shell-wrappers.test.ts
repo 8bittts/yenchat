@@ -13,6 +13,9 @@ import { CliBundle, plain } from "./fixtures/cli-bundle";
 // name starts; the 1.313 IDE hooks evaluate nothing and print nothing; the
 // wrappers of the file browser keep working.
 
+const BEL = String.fromCharCode(7);
+/** An operating-system command, such as the title or current-folder report. */
+const OSC = new RegExp(`${String.fromCharCode(27)}\\][^${BEL}]*${BEL}`, "g");
 const V1313 = "44849a16b55adeb85fdf7ef3fd8802f7babf747f";
 const SOURCES = {
 	bash: "yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
@@ -150,9 +153,7 @@ for (const shell of ["zsh", "bash"] as const)
 				`echo "left=$(ls "$TMPDIR" | grep -c yen-ide-detect)"`,
 			]);
 			expect(r.error).toBeUndefined();
-			expect(plain(r.stdout).replace(/\x1b\][^\x07]*\x07/g, "")).toBe(
-				"root=unset\nleft=0\n",
-			);
+			expect(plain(r.stdout).replace(OSC, "")).toBe("root=unset\nleft=0\n");
 			// 1.313's bash prints the job number of the background detect when
 			// job control is off, as it is without a terminal; 2.000 adds nothing.
 			expect(said(r.stderr).filter((l) => !/^\[1\] \d+$/.test(l))).toEqual([]);
