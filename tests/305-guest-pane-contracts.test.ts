@@ -613,3 +613,58 @@ describe("the token and clipboard facts of the pane run", () => {
 		}
 	});
 });
+
+// The lead's four pane faults after the first pc-candidate and pc-control
+// records: each is shown here on both sides without the app, with the
+// checkout's CLI and shell integration in plain subprocesses.
+
+/** The checkout's CLI folder; its version comes from public/stable/version.json. */
+const CLI_BIN = join(ROOT, "yen-cli/bin");
+const bundleVersion = () =>
+	(
+		JSON.parse(
+			readFileSync(join(ROOT, "public/stable/version.json"), "utf8"),
+		) as { version: string }
+	).version;
+
+describe("the version fact against the real CLI", () => {
+	/** Run the main pane's version line in zsh with the given V and print its marker. */
+	const versionCli = (v: string, control: boolean) => {
+		const line = paneLines("main", control).find((l) =>
+			l.includes("version.cli"),
+		);
+		if (!line) throw new Error("no version.cli line");
+		const r = spawnSync(
+			"/bin/zsh",
+			[
+				"-f",
+				"-c",
+				`_pc_put() { print -r -- "p_$1=$2"; }; V=${v}; ${line}`,
+			],
+			{
+				encoding: "utf8",
+				env: { HOME: tmpdir(), PATH: "/usr/bin:/bin", YEN_BIN_DIR: CLI_BIN },
+				timeout: 30_000,
+			},
+		);
+		return r.stdout.trim();
+	};
+
+	test("the CLI prints more than one line, and the first is yen <version>", () => {
+		const r = spawnSync(join(CLI_BIN, "yen"), ["version"], {
+			encoding: "utf8",
+			timeout: 30_000,
+		});
+		expect(r.status).toBe(0);
+		const lines = r.stdout.split("\n");
+		expect(lines[0]).toBe(`yen ${bundleVersion()}`);
+		expect(lines.length).toBeGreaterThan(2);
+	});
+
+	test("counts all three forms for the bundle's version and none for the control's", () => {
+		expect(versionCli(bundleVersion(), false)).toBe("p_version.cli=3");
+		const controlV = paneLines("main", true)[0];
+		expect(controlV).toBe("V=0.0.0");
+		expect(versionCli("0.0.0", true)).toBe("p_version.cli=0");
+	});
+});
