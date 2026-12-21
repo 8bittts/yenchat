@@ -626,7 +626,7 @@
 			"upg": []
 		},
 		{
-			"commit": "79ad174976fca366e2befaacf198183174a6727c",
+			"commit": "65f3c4b291a553497e740b728459b33ee26534c7",
 			"paths": [
 				"yen-cli/00-core-readme.md"
 			],
@@ -637,7 +637,7 @@
 			"upg": []
 		},
 		{
-			"commit": "d27175001e8084d51599c896cb21a653ae97627c",
+			"commit": "3c87b421c25b2d8e2ab6a3dbe0579cac22edaef2",
 			"paths": [
 				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/BlockingProcessRunner.swift",
 				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift",
@@ -655,7 +655,7 @@
 			"upg": []
 		},
 		{
-			"commit": "c333509b8375283f430eca58309cfac6fea4be50",
+			"commit": "aefa6e996bccfdc1760edb03ae000ad9b0a6220f",
 			"paths": [
 				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
 				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteActionResults.swift",
@@ -696,7 +696,7 @@
 			]
 		},
 		{
-			"commit": "6b680866ac68cc099de29c33fcc18584331739cb",
+			"commit": "5cfc4b58b085ef10ed6cd0951722d0fbc4ad2ead",
 			"paths": [
 				"scripts/lib/overlay-data/retired-paths.tsv",
 				"scripts/lib/overlay-phases/06-copy.sh",
@@ -736,7 +736,7 @@
 			]
 		},
 		{
-			"commit": "f42680a79b675bffe1a84ba73936ad64f1e6780e",
+			"commit": "a813e65ea611cb4be80b785b4add8813ebc67b1a",
 			"paths": [
 				"scripts/lib/overlay-data/retired-paths.tsv",
 				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift",
@@ -750,7 +750,7 @@
 			"upg": []
 		},
 		{
-			"commit": "c069c4de2af72a38f5ff64f06ab1c209612bd09f",
+			"commit": "ef77e0aeaf3ecb6b02651b562b93ba1151dea038",
 			"paths": [
 				"scripts/lib/overlay-data/retired-paths.tsv",
 				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
@@ -768,7 +768,7 @@
 			"upg": []
 		},
 		{
-			"commit": "5aab83e05878ca97744d6ecfc4f7807ca15f863e",
+			"commit": "6ffb1f8584b27fdf1646cb257c5b14415e80aa91",
 			"paths": [
 				"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalSurfaceCommandLauncher.swift",
 				"yen-terminal/overlays/macos/Tests/Terminal/TerminalSurfaceCommandLauncherTests.swift"
@@ -780,7 +780,7 @@
 			"upg": []
 		},
 		{
-			"commit": "10254b09cf7f8cf05d61b1b2d387ddaefd2d362e",
+			"commit": "44866ec12b7cc357c5435653a288e367d56d92b9",
 			"paths": [
 				"yen-cli/lib/editor-handoff.sh",
 				"yen-cli/lib/ide/editor-handoff.sh",
@@ -799,7 +799,7 @@
 			"upg": []
 		},
 		{
-			"commit": "e849ae891db743495532e82b347a5fe29a32cbbb",
+			"commit": "1844d03efc3f6476f25950e55a27fcfd89a3314c",
 			"paths": [
 				"scripts/lib/privileged-action-surface-baseline.txt",
 				"yen-cli/00-core-readme.md",
@@ -865,7 +865,7 @@
 			]
 		},
 		{
-			"commit": "c31a4891726dac36820b6822a8aa95fe983f8d52",
+			"commit": "012db47c12070dc01003060dc498e3f244df3830",
 			"paths": [
 				"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
 				"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh"
@@ -885,7 +885,7 @@
 			]
 		},
 		{
-			"commit": "0fd0d09f1bb85ee243ff8875c27c4a2f3675c870",
+			"commit": "e4f708128216614045603e473512ca6030c890e0",
 			"paths": [
 				"scripts/lib/bundle-required-resources.txt",
 				"scripts/lib/bundle-resource-phases/02-cli-resources.sh"
