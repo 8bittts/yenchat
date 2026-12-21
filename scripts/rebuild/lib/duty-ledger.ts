@@ -805,12 +805,12 @@ export const DUTIES: DutyDef[] = [
 		key: "shell-integration",
 		area: "resources",
 		responsibility:
-			"Install the shell integration scripts, rename upstream integrations and remove the upstream ones",
+			"Install the engine's shell scripts for this brand with YEN's addenda, and rename the upstream integrations",
 		steps: [
 			ZIG_BUILD,
 			{
 				file: SHELL,
-				anchor: 'cp -f "$CUSTOMIZATIONS_DIR/shell-integration/zsh/.zshenv" \\',
+				anchor: "install_shell_integration \\",
 			},
 		],
 		inputs: [
@@ -835,19 +835,19 @@ export const DUTIES: DutyDef[] = [
 			{
 				file: SHELL,
 				anchor:
-					'if [ ! -f "$APP_PATH/Contents/Resources/yen/shell-integration/bash/bash-preexec.sh" ]; then',
+					'"$APP_PATH/Contents/Resources/yen/shell-integration" || exit 1',
 				absent: "fails",
-				what: "The bundle step stops without bash-preexec.",
+				what: "The bundle step stops without an engine script or an addendum.",
 			},
 			{
 				file: DETECT,
-				anchor: 'fail "zsh yen-integration not found"',
+				anchor: '[ -n "$shell_issue" ] && fail "$shell_issue"',
 				absent: "fails",
-				what: "Fails on a missing integration file.",
+				what: "Fails on a missing or changed integration file.",
 			},
 			{
-				file: DETECT,
-				anchor: 'fail "legacy bash ghostty.bash still bundled"',
+				file: "scripts/lib/shell-integration-files.sh",
+				anchor: "upstream-named shell integration file still bundled",
 				absent: "absence-required",
 				what: "Requires the upstream file to be absent.",
 			},
