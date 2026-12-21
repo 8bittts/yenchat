@@ -1,0 +1,6 @@
+# Lines of the bundled scripts and config that may name python3, perl, ruby,
+# ya, fd or rg, read by scripts/lib/bundled-script-tools.sh. One line each:
+# <path under Contents/Resources>|<exact line>. The 2 search keys start the
+# user's own fd and rg and say so when the tool is missing.
+yazi-config/keymap.toml|    { on = "s", run = "plugin search-guard fd", desc = "Search names with your own fd" },
+yazi-config/keymap.toml|    { on = "S", run = "plugin search-guard rg", desc = "Search contents with your own rg" },

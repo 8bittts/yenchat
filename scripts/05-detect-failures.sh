@@ -18,6 +18,7 @@ source "$REPO_ROOT/scripts/lib/signing-constants.sh"
 source "$REPO_ROOT/scripts/lib/signature-utils.sh"
 source "$REPO_ROOT/scripts/lib/bundle-arch-policy.sh"
 source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
+source "$REPO_ROOT/scripts/lib/bundled-script-tools.sh"
 source "$REPO_ROOT/scripts/lib/release-constants.sh"
 source "$REPO_ROOT/scripts/lib/copy-on-select-compat.sh"
 source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
@@ -668,6 +669,20 @@ NESTED_IDS
     grep -q 'run = "yen-yazi-extract %s"' "$YAZI_CONFIG" || fail "Yazi config missing native archive extractor opener"
     [ ! -f "$RESOURCES/bin/yen-yazi-extract" ] || [ ! -x "$RESOURCES/bin/yen-yazi-extract" ] && fail "Archive extract helper not bundled"
 
+    # No bundled script starts python3, perl, ruby, ya, fd or rg
+    # (scripts/lib/bundled-script-tools.sh).
+    if ! SCRIPT_TOOLS_OUT=$(verify_bundled_script_tools "$RESOURCES" 2>&1); then
+        fail "Bundled script tool check failed"
+        while IFS= read -r script_tools_line; do
+            case "$script_tools_line" in
+                ERROR:*) fail "Bundled script: ${script_tools_line#ERROR: }" ;;
+            esac
+        done <<< "$SCRIPT_TOOLS_OUT"
+    else
+        SCRIPT_TOOLS_RECEIPT=$(printf '%s\n' "$SCRIPT_TOOLS_OUT" | sed -n 's/^Verified bundled scripts: \([0-9][0-9]*\) files .*/script_tools=\1/p')
+        [ -n "$SCRIPT_TOOLS_RECEIPT" ] || fail "Bundled script tool check passed but printed no count"
+    fi
+
     # Lua syntax validation on bundled plugins (fail-closed; no silent skip)
     if command -v luac &>/dev/null; then
         while IFS= read -r lua_file; do
@@ -1028,7 +1043,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================
