@@ -3,7 +3,12 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
+import { readSessionDirRecords } from "../scripts/rebuild/106-guest-session-dir";
 import { keyValues } from "../scripts/rebuild/lib/guest-remote";
+import {
+	judgeSessionDir,
+	sessionDirFindings,
+} from "../scripts/rebuild/lib/guest-session-dir";
 import {
 	type CaseFile,
 	caseFindings,
@@ -32,6 +37,7 @@ import {
 import {
 	type EssJudge,
 	essJudgment,
+	judgedInputs,
 	type ScfRow,
 } from "../scripts/rebuild/lib/guest-sessions-ess";
 import {
@@ -123,18 +129,63 @@ describe("the CLI contract runs", () => {
 		);
 	});
 
-	// A row is pending until its runs have their records and passes after; the
-	// first records landed, so the state is no longer pending for every row.
+	// A row passes only when its fact holds and its records stand, and is
+	// pending otherwise; the status each committed row must have comes from the
+	// committed records, not from a fixed list.
 	test("judge one fact per automated ECA row, or per EPV row for a privacy fact or a fact shared with another run", () => {
 		expect([...FAMILY_FACTS.cli].sort()).toEqual(Object.keys(CLI_FACTS).sort());
 		const rows = [...ECA, ...rowsOf("entry-privacy.jsonl")];
+		const { scf, notStanding } = judgedInputs(ROOT);
+		const factHolds = (run: string, fact: string) => {
+			const mine = scf.filter((r) => r.run === run && r.fact === fact);
+			return mine.length > 0 && mine.every((r) => r.result === "holds");
+		};
+		const cliHalf = (fact: string) =>
+			factHolds(RUN, fact) &&
+			!notStanding.has(RUN) &&
+			!notStanding.has(CONTROL);
+		// The shared row also needs the session-directory run's half: its fact,
+		// both of its records standing, and the same candidate as the CLI record.
+		const json = (path: string) =>
+			JSON.parse(readFileSync(join(ROOT, path), "utf8")) as {
+				source?: { commit: string };
+				apps?: { candidate?: { commit?: string } };
+			};
+		const commit = String(
+			json("rebuild/build/candidate/signed.json").source?.commit,
+		).slice(0, 7);
+		const cliCommit = String(
+			json(`${SESSIONS_DIR}/${RUN}.json`).apps?.candidate?.commit,
+		);
+		const sd = readSessionDirRecords(ROOT);
+		const sdOf = (run: string) => sd.find((r) => r.id === run);
+		const sdHalf = () => {
+			const candidate = sdOf("sd-candidate");
+			const control = sdOf("sd-control");
+			return (
+				candidate !== undefined &&
+				control !== undefined &&
+				judgeSessionDir(candidate).some(
+					(f) => f.fact === "app-modes" && f.holds,
+				) &&
+				sessionDirFindings(candidate, commit).length === 0 &&
+				sessionDirFindings(control, commit).length === 0 &&
+				cliCommit.startsWith(candidate.copy.commit)
+			);
+		};
+		const passing: string[] = [];
 		for (const fact of FAMILY_FACTS.cli) {
 			const id =
 				CLI_PRIVACY_ROWS[fact] ?? CLI_JOINT_ROWS[fact] ?? `ECA-${fact}`;
 			const row = rows.find((r) => r.id === id);
 			expect([fact, row?.check]).toEqual([fact, "automated"]);
-			expect(/^(pending|pass)$/.test(String(row?.status))).toBe(true);
+			const pass = cliHalf(fact) && (!(fact in CLI_JOINT_ROWS) || sdHalf());
+			if (pass) passing.push(id);
+			expect([id, row?.status]).toEqual([id, pass ? "pass" : "pending"]);
 		}
+		// Once the CLI records stand, a row stays pending only for its own fact.
+		if (!notStanding.has(RUN) && !notStanding.has(CONTROL))
+			expect(passing.length).toBeGreaterThan(0);
 	});
 
 	test("take the wrapper names from the CLI universe, not from the CLI", () => {
