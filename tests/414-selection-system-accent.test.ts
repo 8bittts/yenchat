@@ -127,7 +127,7 @@ describe("every selection site uses the shared definition", () => {
 		[
 			"Features/Command Palette/CommandPalette.swift",
 			"badge text",
-			".foregroundStyle(Color.selectionAccent)",
+			".foregroundStyle(Color.selectionAccentText)",
 		],
 		[
 			"Features/Settings/SettingsSegmentedControl.swift",
