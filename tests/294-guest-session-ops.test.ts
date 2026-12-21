@@ -674,6 +674,45 @@ describe("the operations scripts", () => {
 		expect(runner).not.toMatch(/["`]se-action-/);
 		expect(runner.match(/this\.g\(\s*actionStep\(/g)?.length).toBe(2);
 	});
+
+	// The second guest run stopped at "step se-wait-1 printed no marker", and the
+	// kill step had the same fault unreached: se-kill-<label> for a script that
+	// prints se-kill-<stage>-<label>.
+	test("the wait and kill steps are named by the markers their scripts print", async () => {
+		const lib = (await import(
+			"../scripts/rebuild/lib/guest-sessions"
+		)) as Record<string, unknown>;
+		const killStep = lib.killStep as
+			| ((stage: string, label: string) => string)
+			| undefined;
+		const waitStep = lib.waitStep as ((seconds: number) => string) | undefined;
+		const waitScript = lib.waitScript as
+			| ((seconds: number) => string)
+			| undefined;
+		expect(typeof killStep).toBe("function");
+		expect(typeof waitStep).toBe("function");
+		expect(typeof waitScript).toBe("function");
+		if (!killStep || !waitStep || !waitScript) return;
+		expect(killSessionScript("d", "g1")).toContain(
+			`echo "marker=${killStep("g1", "d")}"`,
+		);
+		for (const seconds of [1, 20, 60]) {
+			expect(waitScript(seconds)).toBe(
+				`sleep ${seconds}\necho "marker=${waitStep(seconds)}"\n`,
+			);
+		}
+		expect(() => waitScript(0)).toThrow();
+		expect(() => waitScript(61)).toThrow();
+		const runner = readFileSync(
+			join(import.meta.dir, "../scripts/rebuild/99-guest-sessions.ts"),
+			"utf8",
+		);
+		expect(runner).not.toMatch(/["`]se-(wait|kill)-/);
+		expect(runner).toMatch(/this\.g\(\s*killStep\(stage, label\)/);
+		expect(runner).toMatch(
+			/this\.g\(\s*waitStep\(seconds\), waitScript\(seconds\)\)/,
+		);
+	});
 	const parses = (text: string) => {
 		const r = spawnSync("/bin/sh", ["-n"], { input: text, encoding: "utf8" });
 		expect(r.stderr).toBe("");
