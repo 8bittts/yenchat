@@ -63,7 +63,7 @@ export const INPUT_CLASSES: InputClass[] = [
 		required_of_tracked_host:
 			"Compile YEN-owned Swift, xib, assets, entitlements and the AppleScript dictionary from the same tracked files the overlay copy reads; if a file moves, the overlay copy must read the new path in the same commit.",
 		check_today:
-			"53-tracked-host.ts --check fails when a YEN-owned file also lies under yen-app/inherited, and, with the generated tree, when the overlay the host compiles differs from the copy the reference compiles; tests/212 has a negative control for each.",
+			"53-tracked-host.ts --check fails when a YEN-owned file also lies under yen-app/inherited (negative control in tests/212); the host compiles the overlay in place, and no check compares it with the generated tree.",
 		status: "holds",
 		depends_on_tracked_host: true,
 		cites: [
@@ -113,9 +113,9 @@ export const INPUT_CLASSES: InputClass[] = [
 			"the mirror after the branding, rename and patch phases, applied at build time",
 		mechanism: "equality-check",
 		required_of_tracked_host:
-			"Hold the patched result as a tracked file; a check must fail when it differs from what the patch pipeline produces at the same pin.",
+			"Hold the patched result as a tracked file, the source of the host, with its derivation from the pinned upstream blob; a check must fail when the derivation does not reverse to the pin.",
 		check_today:
-			"53-tracked-host.ts --check fails when a patched copy's derivation no longer applies to its pinned blob, and, with the generated tree, when the copy differs from the patch pipeline's output (negative controls in tests/212). Without the tree, 48-two-pipelines.ts fails when a patch pipeline input (the overlay driver, the phase, data, patch and icon files, each scripts/lib file they name, and the engine pin) or a patched copy changes from rebuild/duties/patch-lock.json; --lock writes that lock only when every copy equals the generated file (negative controls in tests/223). It cannot tell a tree generated before an input changed, so the vendor bump and shipping fix steps generate the tree first.",
+			"53-tracked-host.ts --check fails when a patched copy's derivation no longer reverses to its pinned blob, or when a copy differs from its blob with no derivation (negative controls in tests/212 and tests/402). The copy is the source: no check compares it with the patch pipeline's output.",
 		status: "holds",
 		depends_on_tracked_host: true,
 		cites: [
@@ -126,14 +126,6 @@ export const INPUT_CLASSES: InputClass[] = [
 			{
 				file: "scripts/rebuild/lib/tracked-host.ts",
 				anchor: "derivation no longer applies:",
-			},
-			{
-				file: "scripts/rebuild/lib/duty-holds.ts",
-				anchor: "patch pipeline input(s) changed since the copies were locked",
-			},
-			{
-				file: "scripts/rebuild/lib/duty-holds.ts",
-				anchor: "differs from the generated ${c.path}",
 			},
 		],
 	},
@@ -244,7 +236,7 @@ export const VENDOR_BUMP: Step[] = [
 		],
 	},
 	{
-		step: "Apply each take or adapt disposition to the tracked host's copy in the same working tree, so the equality check passes, and write the patch lock again with 48-two-pipelines.ts --lock. Generate the tree again from the changed inputs first: --lock compares each copy with the tree and cannot tell a tree that predates the change.",
+		step: "Apply each take or adapt disposition to the tracked host's copy in the same working tree, then write its derivation with 53-tracked-host.ts --write --ghostty-repo <clone>.",
 		depends_on_tracked_host: true,
 		cites: [],
 	},
@@ -279,7 +271,7 @@ export const SHIPPING_FIX: Step[] = [
 		cites: [],
 	},
 	{
-		step: "When the fix touches an inherited or patched file, change the overlay or patch for the reference pipeline and the tracked copy in the same commit, generate the tree again, and write the patch lock again with 48-two-pipelines.ts --lock; the equality check and the lock fail when they differ, and --lock cannot tell a tree that predates the change.",
+		step: "When the fix touches an inherited file, edit the tracked copy and write its derivation with 53-tracked-host.ts --write in the same commit; 53-tracked-host.ts --check fails on a copy whose derivation does not reverse to its pin.",
 		depends_on_tracked_host: true,
 		cites: [],
 	},

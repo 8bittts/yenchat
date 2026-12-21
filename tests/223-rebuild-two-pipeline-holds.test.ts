@@ -1,7 +1,7 @@
-// The patched-file and version-and-identity classes of the two-pipeline
-// statement hold only while their checks pass (`_docs/16-rebuild.md` →
-// Build responsibilities → Two pipelines). Each check fails on a fixture
-// where the two pipelines would read different content.
+// The version-and-identity class of the two-pipeline statement holds only
+// while its check passes (`_docs/16-rebuild.md` → Build responsibilities →
+// Two pipelines). Each check fails on a fixture where the two pipelines would
+// read different content.
 
 import { afterAll, describe, expect, test } from "bun:test";
 import {
@@ -16,14 +16,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { classChecks } from "../scripts/rebuild/48-two-pipelines";
 import {
-	lockBody,
-	lockText,
-	PATCH_LOCK,
-	patchedFindings,
-	patchInputs,
 	type RepoFiles,
 	repoFiles,
-	treeFindings,
 	versionFindings,
 } from "../scripts/rebuild/lib/duty-holds";
 
@@ -51,126 +45,6 @@ function fixture(files: Record<string, string>): RepoFiles {
 function write(rf: RepoFiles, path: string, text: string): void {
 	writeFileSync(join(rf.root, path), text);
 }
-
-const COPY = "macos/Sources/App/Patched.swift";
-const HOST = `yen-app/inherited/${COPY}`;
-
-function patchRepo(): RepoFiles {
-	const rf = fixture({
-		"yen-terminal/apply-overlays.sh":
-			'source "$REPO_ROOT/scripts/lib/overlay-files.sh"\n',
-		"yen-terminal/.ghostty-baseline": "pin-1\n",
-		"yen-terminal/VENDOR_INFO.txt": "Version: pin-1\n",
-		"scripts/lib/overlay-files.sh": "apply() { :; }\n",
-		"scripts/lib/overlay-phases/07-patches.sh":
-			'python3 "$REPO_ROOT/scripts/lib/patch-file.py" scripts/lib/patches/focus.old\n',
-		"scripts/lib/patch-file.py": "print('patch')\n",
-		"scripts/lib/patches/focus.old": "old\n",
-		"scripts/lib/patches/focus.new": "new\n",
-		"rebuild/rows/tracked-host.jsonl": `${JSON.stringify({ class: "inherited-patched", path: COPY, host: HOST })}\n${JSON.stringify({ class: "overlay", path: "macos/Other.swift", host: "yen-terminal/x" })}\n`,
-		[HOST]: "patched\n",
-	});
-	const { body, findings } = lockBody(rf);
-	expect(findings).toEqual([]);
-	mkdirSync(join(rf.root, "rebuild/duties"), { recursive: true });
-	write(rf, PATCH_LOCK, lockText(body));
-	return rf;
-}
-
-describe("patched files: the patch lock", () => {
-	test("the inputs follow every scripts/lib file the pipeline names", () => {
-		const rf = patchRepo();
-		expect(patchInputs(rf).paths).toEqual([
-			"scripts/lib/overlay-files.sh",
-			"scripts/lib/overlay-phases/07-patches.sh",
-			"scripts/lib/patch-file.py",
-			"scripts/lib/patches/focus.new",
-			"scripts/lib/patches/focus.old",
-			"yen-terminal/.ghostty-baseline",
-			"yen-terminal/VENDOR_INFO.txt",
-			"yen-terminal/apply-overlays.sh",
-		]);
-		expect(patchedFindings(rf)).toEqual([]);
-	});
-
-	test("a patch that changes without its copy fails", () => {
-		const rf = patchRepo();
-		write(rf, "scripts/lib/patches/focus.new", "newer\n");
-		const f = patchedFindings(rf);
-		expect(f).toHaveLength(1);
-		expect(f[0]).toContain(
-			"1 patch pipeline input(s) changed since the copies were locked (scripts/lib/patches/focus.new)",
-		);
-	});
-
-	test("an engine pin that moves without the copies fails", () => {
-		const rf = patchRepo();
-		write(rf, "yen-terminal/.ghostty-baseline", "pin-2\n");
-		expect(patchedFindings(rf)[0]).toContain("yen-terminal/.ghostty-baseline");
-	});
-
-	test("a copy edited without a pipeline change fails", () => {
-		const rf = patchRepo();
-		write(rf, HOST, "edited by hand\n");
-		expect(patchedFindings(rf)).toEqual([
-			expect.stringContaining(
-				`1 patched copy(ies) changed since the lock (${COPY})`,
-			),
-		]);
-	});
-
-	test("a pipeline file that names an untracked helper fails", () => {
-		const rf = patchRepo();
-		write(
-			rf,
-			"scripts/lib/overlay-files.sh",
-			'source "$REPO_ROOT/scripts/lib/overlay-gone.sh"\n',
-		);
-		expect(patchedFindings(rf)).toContain(
-			"patched-file|input|scripts/lib/overlay-gone.sh is named by the pipeline but not tracked",
-		);
-	});
-
-	test("a missing lock fails", () => {
-		const rf = patchRepo();
-		rmSync(join(rf.root, PATCH_LOCK));
-		expect(patchedFindings(rf)).toEqual([
-			`patched-file|lock|${PATCH_LOCK} is missing`,
-		]);
-	});
-
-	test("a pipeline file that leaves the repository fails", () => {
-		const rf = patchRepo();
-		rf.files.delete("scripts/lib/patches/focus.new");
-		expect(patchedFindings(rf)[0]).toContain(
-			"1 patch pipeline input(s) changed since the copies were locked (scripts/lib/patches/focus.new)",
-		);
-	});
-
-	test("a lock whose text is not what --lock writes fails", () => {
-		const rf = patchRepo();
-		const lock = readFileSync(join(rf.root, PATCH_LOCK), "utf8");
-		write(rf, PATCH_LOCK, lock.replace('"written_when"', '"written_once"'));
-		expect(patchedFindings(rf)).toEqual([
-			`patched-file|lock|${PATCH_LOCK} is not the text --lock writes; write it again with 48-two-pipelines.ts --lock`,
-		]);
-	});
-
-	test("--lock refuses a copy that differs from the generated file", () => {
-		const rf = patchRepo();
-		const tree = join(rf.root, "tree");
-		mkdirSync(dirname(join(tree, COPY)), { recursive: true });
-		writeFileSync(join(tree, COPY), "patched\n");
-		expect(treeFindings(rf, tree)).toEqual([]);
-		writeFileSync(join(tree, COPY), "patched differently\n");
-		expect(treeFindings(rf, tree)).toEqual([
-			`patched-file|tree|${HOST} differs from the generated ${COPY}`,
-		]);
-		expect(treeFindings(rf, join(rf.root, "no-tree"))[0]).toContain(
-			"is missing",
-		);
-	});
-});
 
 const PROJECT = "yen-app/YEN.xcodeproj/project.pbxproj";
 const PROJECT_TEXT = [
@@ -245,12 +119,10 @@ describe("version and identity: the host stamps what the reference writes", () =
 });
 
 describe("the committed repository", () => {
-	test("both classes hold", () => {
+	test("the version and identity class holds", () => {
 		const { findings, receipts } = classChecks(repoFiles(ROOT));
 		expect(findings).toEqual([]);
-		const patched = receipts["patched-file"] as Record<string, number>;
-		expect(patched.copies).toBeGreaterThan(100);
-		expect(patched.inputs).toBeGreaterThan(100);
+		expect(Object.keys(receipts)).toEqual(["version-and-identity"]);
 		expect(
 			(receipts["version-and-identity"] as Record<string, number>)
 				.host_settings_compared,

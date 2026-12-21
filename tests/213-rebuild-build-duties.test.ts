@@ -30,7 +30,7 @@ import {
 	fromOverlaySites,
 	type PdgInput,
 } from "../scripts/rebuild/lib/duty-gates";
-import { PATCH_LOCK, repoFiles } from "../scripts/rebuild/lib/duty-holds";
+import { repoFiles } from "../scripts/rebuild/lib/duty-holds";
 import { DUTIES, REQUIRED_KEYS } from "../scripts/rebuild/lib/duty-ledger";
 import {
 	buildLedger,
@@ -334,7 +334,6 @@ describe("committed build-responsibility files carry no private data", () => {
 		PDG_FILE,
 		PDG_RECORD,
 		PIPELINES_RECORD,
-		PATCH_LOCK,
 		"scripts/rebuild/46-build-duties.ts",
 		"scripts/rebuild/47-path-gates.ts",
 		"scripts/rebuild/48-two-pipelines.ts",
