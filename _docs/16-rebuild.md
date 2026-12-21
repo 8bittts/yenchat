@@ -2919,9 +2919,6 @@ Each admitted file of `host-admission` has exactly one class and one host path:
 - Deferred: a resource that only bundling needs (asset catalogs, the icon, the `zig-out/share` folders, the Dock tile plug-in's assets); the build-responsibilities slice admits it.
 - Retired: a file whose inventory label is retire; never present.
 
-An overlay file that a shipping change renamed is hosted at its new path, and `MOVED_OVERLAYS` (`lib/tracked-host.ts`) maps the reference's path to it, so the reference's row and the new file are one host file.
-The IDE removal moved the blocking process runner and its test from `Review/` to `GitDrawer/` this way.
-
 The agreement check fails when an overlay differs from its generated-tree file, when an inherited copy differs from the file the reference pipeline generated at the same pin, when a derivation no longer reverses to the pin, when one generated-tree path has two host paths, and when a retired file is in the host.
 A vendor bump or a shipping fix that changes an inherited file therefore fails `53 --check` until `53 --write` refreshes the copy and its diff in the same commit, so the fix reaches both pipelines together.
 A shipping fix that changes a YEN-owned overlay file fails `53 --check` until `yen-terminal/apply-overlays.sh` copies the file into the generated tree, and fails `55 --check` until `55` rewrites the deviations when the names the file reads or declares change.
@@ -2943,8 +2940,6 @@ The recorded order (`37-admission-order.ts`) resolves type names, so a file that
 `55` adds those dependencies: it moves a file to the step of the latest file it reads, carries the move to every file that names the moved file's types, and repeats until nothing moves.
 A move only goes later, never earlier, and each one is a deviation with its cause in `admission-deviations.json`.
 The resolver reads names only, so a build can still fail on a name it missed; `55 --learn <log> --through <order>` reads the compiler's missing-name errors from that build and records the move with the message as its cause.
-A learned build move keeps the files that declare the name (`(declared in A, B)` in its cause), not their order, so a renumbered plan settles each move again (`settledDeviations`): the move goes to the latest declarer's step, follows that step when the resolver moves it, and drops when its target is no later than the reader.
-A move whose cause names no declarer, or a declarer that no step admits, fails closed.
 `main.swift` holds the app's entry point and reads members declared late, so until its step the app compiles but cannot link; a build whose only error is the undefined `_main` before that step counts as a compile pass and says so in its receipt.
 
 `54 --through <order>` writes the project with the steps up to that `host-admission` order, builds it in scratch, reads the compiled Swift file list of each target from the build, and records the receipt; `--through all` is the full build.
