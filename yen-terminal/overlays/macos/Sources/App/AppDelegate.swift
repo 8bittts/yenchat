@@ -956,27 +956,32 @@ class AppDelegate: NSObject,
 
         // Cmd+Shift+J / Cmd+Shift+B overlap Ghostty/terminal bindings; when the
         // target feature is disabled, consume and beep instead of falling through.
-        if ScratchpadController.isToggleHotkey(
-            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
-            modifierFlags: event.modifierFlags
-        ),
-           consumeDisabledToggleHotkey(
-               !ScratchpadController.scratchpadEnabled,
-               featureName: "Scratchpad",
-               event: event
-           ) {
-            return nil
-        }
-        if TabSidebarController.isToggleHotkey(
-            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
-            modifierFlags: event.modifierFlags
-        ),
-           consumeDisabledToggleHotkey(
-               !TabSidebarController.tabSidebarEnabled,
-               featureName: "Tab Sidebar",
-               event: event
-           ) {
-            return nil
+        if let pressed = DisabledToggleHotkey.pressedKey(
+            modifierFlags: event.modifierFlags,
+            charactersIgnoringModifiers: { event.charactersIgnoringModifiers }
+        ) {
+            if ScratchpadController.isToggleHotkey(
+                charactersIgnoringModifiers: pressed,
+                modifierFlags: event.modifierFlags
+            ),
+               consumeDisabledToggleHotkey(
+                   !ScratchpadController.scratchpadEnabled,
+                   featureName: "Scratchpad",
+                   event: event
+               ) {
+                return nil
+            }
+            if TabSidebarController.isToggleHotkey(
+                charactersIgnoringModifiers: pressed,
+                modifierFlags: event.modifierFlags
+            ),
+               consumeDisabledToggleHotkey(
+                   !TabSidebarController.tabSidebarEnabled,
+                   featureName: "Tab Sidebar",
+                   event: event
+               ) {
+                return nil
+            }
         }
 
         // If we have a main window then we don't process any of the keys

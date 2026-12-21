@@ -194,6 +194,45 @@ struct TabSidebarPreferencesTests {
         }
     }
 
+    @Test func dockedSidebarShowsOnlyForAnEnabledVisiblePersistentRail() {
+        for enabled in [false, true] {
+            for mode in [TabSidebarPresentationMode.transient, .persistent] {
+                for visible in [false, true] {
+                    for canShow in [false, true] {
+                        #expect(
+                            TabSidebarController.showsDockedSidebar(
+                                enabled: enabled, mode: mode, visible: visible, canShow: canShow
+                            ) == (enabled && mode == .persistent && visible && canShow)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func dockedSidebarStateFollowsTheSettingsChanges() {
+        withIsolatedWorkspacePreferences {
+            let controller = SettingsController.shared
+            let sidebarController = TabSidebarController.shared
+
+            controller.tabSidebarEnabled = true
+            controller.tabSidebarPresentationMode = .persistent
+            sidebarController.setPersistentVisiblePreference(true)
+            #expect(sidebarController.currentEnabled)
+            #expect(sidebarController.currentMode == .persistent)
+            #expect(sidebarController.visible)
+
+            controller.tabSidebarEnabled = false
+            #expect(!sidebarController.currentEnabled)
+            #expect(!sidebarController.visible)
+
+            controller.tabSidebarEnabled = true
+            #expect(sidebarController.currentEnabled)
+            sidebarController.setPersistentVisiblePreference(false)
+            #expect(!sidebarController.visible)
+        }
+    }
+
     @Test func workspaceControllerWritesSplitLabelPreferenceOnChange() {
         withIsolatedWorkspacePreferences {
             let defaults = UserDefaults.standard

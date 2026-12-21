@@ -105,6 +105,20 @@ struct TabSidebarBehaviorTests {
 		#expect(floating.bounds.height == panelHeight)
 	}
 
+	@Test func toggleHotkeyReadsCharactersOnlyAfterTheModifierTest() {
+		var reads = 0
+		let characters: () -> String? = {
+			reads += 1
+			return "J"
+		}
+		for modifiers: NSEvent.ModifierFlags in [[], [.shift], [.command], [.command, .option, .shift], [.control, .shift]] {
+			#expect(DisabledToggleHotkey.pressedKey(modifierFlags: modifiers, charactersIgnoringModifiers: characters) == nil)
+		}
+		#expect(reads == 0)
+		#expect(DisabledToggleHotkey.pressedKey(modifierFlags: [.command, .shift], charactersIgnoringModifiers: characters) == "j")
+		#expect(reads == 1)
+	}
+
 	@Test func toggleHotkeyMatchesCommandShiftB() {
 		#expect(
 			TabSidebarController.isToggleHotkey(

@@ -154,18 +154,37 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         windowControllerIsTerminal && !isFullscreen && !isMiniaturized
     }
 
+    /// Called on every layout of a terminal window.
     static func shouldShowDockedSidebar(in window: NSWindow?) -> Bool {
-        guard tabSidebarEnabled else { return false }
+        shared.showsDockedSidebar(in: window)
+    }
+
+    /// In persistent mode `visible` is the enabled state and the stored rail
+    /// visibility together, so the rule is the stored preferences' rule.
+    nonisolated static func showsDockedSidebar(
+        enabled: Bool,
+        mode: TabSidebarPresentationMode,
+        visible: Bool,
+        canShow: Bool
+    ) -> Bool {
+        enabled && mode == .persistent && visible && canShow
+    }
+
+    private func showsDockedSidebar(in window: NSWindow?) -> Bool {
+        guard currentEnabled else { return false }
         if let window, window.styleMask.contains(.fullScreen), window.windowController is TerminalController {
-            return shared.isFullscreenSidebarOpen(in: window)
+            return isFullscreenSidebarOpen(in: window)
         }
-        guard presentationMode == .persistent else { return false }
-        guard persistentVisible else { return false }
         guard let window else { return false }
-        return canShowDockedSidebar(
-            windowControllerIsTerminal: window.windowController is TerminalController,
-            isFullscreen: window.yenIsEffectivelyFullscreen,
-            isMiniaturized: window.isMiniaturized
+        return Self.showsDockedSidebar(
+            enabled: currentEnabled,
+            mode: currentMode,
+            visible: visible,
+            canShow: Self.canShowDockedSidebar(
+                windowControllerIsTerminal: window.windowController is TerminalController,
+                isFullscreen: window.yenIsEffectivelyFullscreen,
+                isMiniaturized: window.isMiniaturized
+            )
         )
     }
 
@@ -181,6 +200,9 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private(set) var currentMode: TabSidebarPresentationMode = .transient {
         didSet { syncWindowObservers() }
     }
+
+    /// The stored enabled preference, kept current with `currentMode`.
+    private(set) var currentEnabled = true
 
     /// The transient panel hides itself while YEN is inactive
     /// (`hidesOnDeactivate`) but stays logically open, so the Hosts section
@@ -230,6 +252,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     private override init() {
         super.init()
+        currentEnabled = Self.tabSidebarEnabled
         currentMode = Self.presentationMode
         visible = Self.tabSidebarEnabled && currentMode == .persistent ? Self.persistentVisible : false
     }
@@ -306,6 +329,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         to state: WorkspacePreferenceState,
         preserveTransientVisibility: Bool = false
     ) {
+        currentEnabled = state.tabSidebarEnabled
         currentMode = state.tabSidebarPresentationMode
         let previousVisible = visible
         let hadTransientPanel =
@@ -1023,6 +1047,7 @@ extension TabSidebarController {
     }
 
     func testingReloadVisibleStateFromPreferences() {
+        currentEnabled = Self.tabSidebarEnabled
         currentMode = Self.presentationMode
         visible = Self.tabSidebarEnabled && currentMode == .persistent ? Self.persistentVisible : false
         if !visible {

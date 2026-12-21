@@ -92,7 +92,7 @@ describe("app key monitor", () => {
 			["TabSidebarController", "tabSidebarEnabled", "Tab Sidebar"],
 		] as const) {
 			const guarded = new RegExp(
-				`if ${controller}\\.isToggleHotkey\\(\\s*charactersIgnoringModifiers: event\\.charactersIgnoringModifiers,\\s*modifierFlags: event\\.modifierFlags\\s*\\),\\s*consumeDisabledToggleHotkey\\(\\s*!${controller}\\.${setting},\\s*featureName: "${name}",`,
+				`if ${controller}\\.isToggleHotkey\\(\\s*charactersIgnoringModifiers: pressed,\\s*modifierFlags: event\\.modifierFlags\\s*\\),\\s*consumeDisabledToggleHotkey\\(\\s*!${controller}\\.${setting},\\s*featureName: "${name}",`,
 			);
 			expect(monitor).toMatch(guarded);
 			expect(monitor.match(new RegExp(`\\.${setting}\\b`, "g"))?.length).toBe(
