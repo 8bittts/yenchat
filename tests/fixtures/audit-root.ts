@@ -11,6 +11,16 @@ import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+/** The host files a Ghostty audit compares and builds. */
+export const HOST_AUDIT_INPUTS = [
+	"yen-app/YEN.xcodeproj/project.pbxproj",
+	"yen-app/engine.json",
+	"yen-app/engine-share.json",
+	"scripts/lib/host-app.sh",
+	"scripts/rebuild/35-inherited-bump.ts",
+	"scripts/rebuild/36-upstream-surface.ts",
+];
+
 const VERIFIER = ".agents/skills/update-yen/scripts/verify-audit-layers.sh";
 
 export interface AuditRoot {
@@ -46,6 +56,7 @@ export function makeAuditRoot(
 		"scripts/04-verify-branding.sh",
 		"scripts/03-verify-components.sh",
 		"_docs/04-security.md",
+		...HOST_AUDIT_INPUTS,
 	]) {
 		write(path, "stand-in\n");
 	}

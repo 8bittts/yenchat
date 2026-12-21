@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { HOST_AUDIT_INPUTS, makeAuditRoot } from "./fixtures/audit-root";
 
 // Gates 05 and 13 and the verify copy read a built app. The app that ships is the host that
 // `scripts/lib/host-app.sh` builds, so an app in the engine mirror, which an
@@ -175,4 +176,51 @@ describe("18-make-verify-copy.sh", () => {
 		expect(r.status).toBe(1);
 		expect(existsSync(at("verify"))).toBe(false);
 	});
+});
+
+describe("verify-audit-layers.sh", () => {
+	const audit = makeAuditRoot(repoRoot, { binaryVendors: ["yazi"] });
+	afterAll(() => rmSync(audit.root, { recursive: true, force: true }));
+	const verify = (vendor: string, layers: number[]) => {
+		const log = join(audit.root, `${vendor}.log`);
+		const range = `from=${audit.tracked12} to=${audit.pin12}`;
+		writeFileSync(
+			log,
+			[
+				...layers.map(
+					(n) =>
+						`LAYER ${n}: recorded finding; baseline: added=0 inherited=0 adopted=0 pending=0 opted-out=0 not-applicable=0 asked=0 vt=1.0.2`,
+				),
+				`RAN|upstream-inherited-bump|${range} changed=0 renamed=0 removed=0 added=0 retired=0 disposed=0 findings=0`,
+				`RAN|upstream-surface-bump|${range} added=0 removed=0 changed=0 disposed=0 findings=0`,
+			].join("\n"),
+		);
+		const r = spawnSync("/bin/bash", [audit.script, vendor, log], {
+			encoding: "utf8",
+		});
+		return { status: r.status, out: `${r.stdout}${r.stderr}` };
+	};
+	const ghostty = () => verify("ghostty", [1, 2, 3, 4, 5, 6]);
+
+	test("passes a Ghostty audit with the host's files, and names each one", () => {
+		const r = ghostty();
+		expect([r.status, r.out]).toEqual([
+			0,
+			expect.stringContaining("all checks passed"),
+		]);
+		for (const path of HOST_AUDIT_INPUTS)
+			expect(r.out).toContain(`[PASS] ${path}`);
+	});
+
+	for (const path of HOST_AUDIT_INPUTS)
+		test(`fails a Ghostty audit without ${path}, but not one of a bundled tool`, () => {
+			const file = join(audit.root, path);
+			renameSync(file, `${file}.away`);
+			const r = ghostty();
+			const tool = verify("yazi", [3, 4, 5, 6]);
+			renameSync(`${file}.away`, file);
+			expect(r.out).toContain(`[FAIL] ${path} missing`);
+			expect(r.status).toBe(1);
+			expect(tool.status).toBe(0);
+		});
 });
