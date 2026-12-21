@@ -172,7 +172,9 @@ export const DETECT_SOURCE = "yen-cli/lib/ide/common.sh";
 /**
  * The fix of BDF-app.first-prompt-folder-access as it stands in that file: the
  * function that names the folders macOS asks about, and the guard that keeps
- * the descendant scan from starting at one of them (tests/215 runs both).
+ * the descendant scan from starting at one of them. tests/215 ran both until
+ * decision ide-removal deleted the detect; the candidate's commit still holds
+ * the file.
  */
 export const FOLDER_FIX_LINES = [
 	"ide_detect_skips_folder() {",

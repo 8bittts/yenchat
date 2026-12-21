@@ -1517,10 +1517,8 @@ describe("each guest cause and probe rule holds by its own fact", () => {
 					"lib/ide/common.sh"
 				],
 			).toBe(digest);
-		// The tree's own file still holds the fix.
-		expect(
-			folderFixHolds(readFileSync(join(ROOT, DETECT_SOURCE), "utf8")),
-		).toBe(true);
+		// Decision ide-removal deleted the detect, so the tree holds the file no more.
+		expect(existsSync(join(ROOT, DETECT_SOURCE))).toBe(false);
 	});
 
 	test("a record that differs from the candidate in any bound field is not its probe", () => {
