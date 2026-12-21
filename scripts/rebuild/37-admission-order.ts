@@ -34,6 +34,7 @@ import {
 	stepNeeds,
 	stepRow,
 	steps,
+	TARGET_ORDER,
 } from "./lib/host-admission";
 import { referenceReplayRoot, replayBytes } from "./lib/reference-replay";
 
@@ -75,6 +76,21 @@ export function readText(replay: string, row: Row): string | null {
 	return bytes.toString("utf8");
 }
 
+function xcodeTargets(row: Row): string[] {
+	return [
+		...new Set(
+			list(row, "units")
+				.filter((u) => u.startsWith("xcode:"))
+				.map((u) => u.split(":")[1] as string),
+		),
+	].sort();
+}
+
+/** The reference targets the host still has; a file only a retired target compiled leaves the universe. */
+function hostTargets(row: Row): string[] {
+	return xcodeTargets(row).filter((t) => TARGET_ORDER.includes(t));
+}
+
 export function universeFiles(root: string, withText: boolean): AdmFile[] {
 	const labels = inventoryLabels(root);
 	const acceptance = new Map(
@@ -87,18 +103,15 @@ export function universeFiles(root: string, withText: boolean): AdmFile[] {
 	const replay = withText ? referenceReplayRoot(root) : "";
 	return setRows(root, "rows/source-files.jsonl")
 		.filter(inUniverse)
+		.filter(
+			(row) => xcodeTargets(row).length === 0 || hostTargets(row).length > 0,
+		)
 		.map((row) => {
 			const label = labels.get(`source-files:${row.id}`);
 			return {
 				path: String(row.path),
 				kind: String(row.kind),
-				targets: [
-					...new Set(
-						list(row, "units")
-							.filter((u) => u.startsWith("xcode:"))
-							.map((u) => u.split(":")[1] as string),
-					),
-				].sort(),
+				targets: hostTargets(row),
 				label: label?.disposition ?? "none",
 				group: label?.group ?? "none",
 				acceptance: label ? (acceptance.get(label.group) ?? []) : [],

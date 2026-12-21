@@ -24,7 +24,6 @@ import {
 	checkFindings,
 	DEVIATIONS_FILE,
 	loadPlan,
-	resourcePhaseFindings,
 } from "../scripts/rebuild/53-tracked-host";
 import {
 	type FullBuild,
@@ -93,7 +92,7 @@ const overlay = loaded.plan.find(
 
 describe("committed tracked host", () => {
 	test("every admitted file has one class and at most one host path", () => {
-		expect(loaded.plan.length).toBe(649);
+		expect(loaded.plan.length).toBe(535);
 		const hosts = loaded.plan.map((f) => f.host).filter(Boolean);
 		expect(new Set(hosts).size).toBe(hosts.length);
 		expect(new Set(loaded.plan.map((f) => f.path)).size).toBe(
@@ -195,7 +194,7 @@ describe("committed tracked host", () => {
 		).toContain("stale exception name:none");
 	});
 
-	test("the copies, scheme, settings and engine pin agree with the generated tree", () => {
+	test("the engine pin and the engine headers agree with the generated tree", () => {
 		const tree = join(root, REF_TREE);
 		if (
 			!requireGeneratedPath(
@@ -298,23 +297,6 @@ describe("negative controls", () => {
 				tree: null,
 			}),
 		).toEqual([`${stray}: file in the inherited folder with no admission row`]);
-	});
-
-	test("a host file that differs from the generated tree, or is absent there, fails", () => {
-		const dir = fixture("tree-host", [inherited]);
-		const tree = join(scratch, "tree-generated");
-		const gen = join(tree, inherited.path);
-		const opts = { root: dir, plan: [inherited], retired: [], tree };
-		expect(agreementFindings(opts)).toEqual([
-			`${inherited.path}: absent from the generated tree`,
-		]);
-		mkdirSync(dirname(gen), { recursive: true });
-		writeFileSync(gen, readFileSync(join(dir, inherited.host as string)));
-		expect(agreementFindings(opts)).toEqual([]);
-		writeFileSync(gen, "// the pipeline generated other text\n");
-		expect(agreementFindings(opts)).toEqual([
-			`${inherited.path}: ${inherited.host} differs from the file the reference pipeline generated`,
-		]);
 	});
 
 	test("a YEN-owned file at two paths fails", () => {
@@ -622,18 +604,6 @@ describe("bundle admission controls", () => {
 		]);
 	});
 
-	test("a Resources phase that differs from the reference's fails", () => {
-		const host = read("yen-app/YEN.xcodeproj/project.pbxproj");
-		expect(resourcePhaseFindings(loaded.model, host)).toEqual([]);
-		const model = structuredClone(loaded.model);
-		model.bundle.resources = model.bundle.resources.filter(
-			(r) => r.name !== "terminfo",
-		);
-		expect(resourcePhaseFindings(model, host)).toEqual([
-			"rebuild/tracked/project-model.json: the YEN Resources phase differs from the reference (12 host, 13 reference entries)",
-		]);
-	});
-
 	test("a resource or view entry outside its authority fails", () => {
 		expect(bundleModelFindings(root, loaded)).toEqual([]);
 		const model = structuredClone(loaded.model);
@@ -667,7 +637,7 @@ describe("bundle admission controls", () => {
 	test("a target with an admitted asset catalog expects the generated asset symbols", () => {
 		const all = expectedSwift(loaded.plan, 67);
 		expect(all.get("YEN")).toContain(ASSET_SYMBOLS);
-		expect(all.get("DockTilePlugin")).toContain(ASSET_SYMBOLS);
+		expect(all.has("DockTilePlugin")).toBe(false);
 		const catalog = Math.min(
 			...loaded.plan
 				.filter((f) => f.path.startsWith("macos/Assets.xcassets/"))

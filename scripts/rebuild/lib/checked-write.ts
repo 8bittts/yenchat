@@ -6,13 +6,17 @@ import { dirname, join } from "node:path";
 import { machinePrivacyContext, privacyFindings } from "../../lib/rebuild-data";
 import { REPO_ROOT } from "./host";
 
-export function writeChecked(path: string, text: string): void {
+export function writeChecked(
+	path: string,
+	text: string,
+	root: string = REPO_ROOT,
+): void {
 	const findings = privacyFindings(text, path, machinePrivacyContext());
 	if (findings.length > 0) {
 		throw new Error(
 			`${path}: refusing to write: ${findings.map((f) => f.problem).join(", ")}`,
 		);
 	}
-	mkdirSync(dirname(join(REPO_ROOT, path)), { recursive: true });
-	writeFileSync(join(REPO_ROOT, path), text);
+	mkdirSync(dirname(join(root, path)), { recursive: true });
+	writeFileSync(join(root, path), text);
 }

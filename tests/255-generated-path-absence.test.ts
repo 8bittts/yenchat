@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { RULES } from "../scripts/rebuild/11-gate-predicates";
 import { buildSources } from "../scripts/rebuild/42-adapter-operations";
-import { ALIASES, aliasFindings } from "../scripts/rebuild/53-tracked-host";
 import { extractReference } from "../scripts/rebuild/60-persisted-state";
 import {
 	checkProof,
@@ -325,19 +324,6 @@ describe("the generators", () => {
 		// The replay's file gone fails the proof.
 		expect(checkProof({ ...ctx, replay: tmp() }, proof as ProofArg)).toContain(
 			"is missing from the reference replay",
-		);
-	});
-
-	test("the tracked host's alias check needs each alias as a symbolic link", () => {
-		const tree = join(root, "yen-terminal/ghostty");
-		expect(aliasFindings(tree)).toEqual([]);
-		const dir = tmp();
-		expect(aliasFindings(dir)).toEqual(
-			[...ALIASES].map((a) => `${a}: missing from the generated tree`),
-		);
-		for (const a of ALIASES) put(join(dir, a));
-		expect(aliasFindings(dir)).toEqual(
-			[...ALIASES].map((a) => `${a}: no longer a symbolic link`),
 		);
 	});
 

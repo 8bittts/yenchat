@@ -103,20 +103,13 @@ describe("the committed host is its own source", () => {
 	});
 
 	test("the command passes without the generated tree and without the opt-out", () => {
-		const env = Object.fromEntries(
-			Object.entries(process.env).filter(
-				([k]) => k !== "YEN_ALLOW_MISSING_VENDOR_TREE",
-			),
-		);
-		const r = spawnSync(
-			"bun",
-			["scripts/rebuild/53-tracked-host.ts", "--check"],
-			{
-				cwd: root,
-				encoding: "utf8",
-				env,
-			},
-		);
+		const env = { ...process.env, YEN_ALLOW_MISSING_VENDOR_TREE: "" };
+		const script = join(root, "scripts", "rebuild", "53-tracked-host.ts");
+		const r = spawnSync("bun", [script, "--check"], {
+			cwd: root,
+			encoding: "utf8",
+			env,
+		});
 		expect(`${r.status} ${r.stdout}${r.stderr}`).toMatch(
 			/^0 [\s\S]*RAN\|tracked-host\|check files=\d+ /,
 		);

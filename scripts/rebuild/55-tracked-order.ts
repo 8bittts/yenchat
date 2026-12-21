@@ -16,9 +16,38 @@ import { canonicalJson } from "../lib/rebuild-data";
 import { DEVIATIONS_FILE, type Deviation, loadPlan } from "./53-tracked-host";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, REPO_ROOT } from "./lib/host";
+import type { HostFile } from "./lib/tracked-host";
 import { declarations, memberOrder, type OrderFile } from "./lib/tracked-order";
 
 const COMPILED = new Set(["overlay", "inherited", "inherited-patched"]);
+
+/** The files a build move's cause names as declarers, as `--learn` writes them. */
+function declarersOf(cause: string): string[] {
+	const m = /\(declared in ([^)]*)\)$/.exec(cause);
+	return m ? (m[1] as string).split(", ") : [];
+}
+
+/**
+ * Each recorded build move of a planned file, at the current step of the
+ * latest declarer its cause names, so a renumbered or removed step cannot
+ * leave it pointing at another step. A move whose declarers are all gone,
+ * or that no longer moves the file later, is dropped.
+ */
+export function buildMoves(prior: Deviation[], plan: HostFile[]): Deviation[] {
+	const order = new Map(plan.map((f) => [f.path, f.order]));
+	const out: Deviation[] = [];
+	for (const d of prior) {
+		const at = order.get(d.path);
+		if (d.source !== "build" || at === undefined) continue;
+		const steps = declarersOf(d.cause)
+			.map((p) => order.get(p))
+			.filter((n): n is number => n !== undefined);
+		const to = Math.max(...steps);
+		if (steps.length > 0 && to > at)
+			out.push({ ...d, recorded_order: at, admitted_order: to });
+	}
+	return out;
+}
 
 /** The deviations file with the resolver's moves recomputed and the build moves kept. */
 export function deviations(root: string): Deviation[] {
@@ -27,8 +56,8 @@ export function deviations(root: string): Deviation[] {
 		? (JSON.parse(readFileSync(path, "utf8")) as { deviations: Deviation[] })
 				.deviations
 		: [];
-	const build = prior.filter((d) => d.source === "build");
 	const loaded = loadPlan(root, { deviations: false });
+	const build = buildMoves(prior, loaded.plan);
 	const files: OrderFile[] = loaded.plan
 		.filter((f) => f.host && COMPILED.has(f.cls) && f.path.endsWith(".swift"))
 		.map((f) => ({

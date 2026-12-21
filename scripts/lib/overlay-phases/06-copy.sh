@@ -104,8 +104,8 @@ remove_overlay_retired_files restorable-tests
 remove_overlay_retired_files dock-tile
 
 # Two YEN-named links to shared sources the retired Dock tile plug-in target
-# compiled. No target compiles them now; `53-tracked-host.ts` (ALIASES)
-# requires both, so they go when that list does.
+# compiled. No target compiles them now and the tracked host leaves them out;
+# `04-verify-branding.sh` still requires both in the generated tree.
 YEN_SHARED_SOURCES_DIR="ghostty/macos/Sources/YEN"
 if [ -d "$YEN_SHARED_SOURCES_DIR" ]; then
     rm -f "$YEN_SHARED_SOURCES_DIR/YEN.ConfigTypes.swift"

@@ -1,17 +1,20 @@
-// Write and check the tracked host (`_docs/16-rebuild.md` → Tracked host):
-// the inherited copies under yen-app/inherited/, their derivation diffs, the
-// project copies, the rendered project and scheme, and the engine
-// declaration.
+// Write and check the tracked host (`_docs/16-rebuild.md` → Tracked host).
+// The inherited copies under yen-app/inherited/ are the source; this script
+// writes their derivation diffs, the composed-folder links, the rendered
+// project and, when the engine artifact exists, the engine declarations.
 //
-// Usage: bun scripts/rebuild/53-tracked-host.ts --write --ghostty-repo <blobless upstream clone>
+// Usage: bun scripts/rebuild/53-tracked-host.ts --write [--ghostty-repo <blobless upstream clone>]
 //        bun scripts/rebuild/53-tracked-host.ts --check
 //
-// --write reads the generated tree and the upstream clone at the engine pin.
-// --check needs neither: it renders the project again, checks every copy
-// against its pin and every derivation, and, when the generated tree exists,
-// requires each host file to equal the file the reference pipeline generated
-// and the model's reference settings to equal the generated project's.
+// --write needs no generated tree: each derivation is the diff from the
+// pinned upstream blob to the copy, and the blob's bytes come from the
+// committed copy and derivation, verified by the pinned blob id; the clone
+// is needed only for a blob the repository does not hold, as after a pin
+// change. --check renders the project again and checks every copy against
+// its pin and every derivation; when the generated tree exists it also
+// checks the engine artifact and its 2 headers.
 
+import { spawnSync } from "node:child_process";
 import {
 	copyFileSync,
 	existsSync,
@@ -19,18 +22,19 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
 	rmSync,
 	symlinkSync,
+	unlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { canonicalJson, type Row } from "../lib/rebuild-data";
 import { universeFiles } from "./37-admission-order";
 import { writeChecked } from "./lib/checked-write";
-import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
 import { readBlobs } from "./lib/host-git";
-import { makeDiff } from "./lib/tracked-diff";
+import { applyDiff, gitBlobId, makeDiff } from "./lib/tracked-diff";
 import {
 	type AdmissionRow,
 	agreementFindings,
@@ -51,28 +55,10 @@ import {
 	MODEL_FILE,
 	PBXPROJ,
 	REF_TREE,
-	SCHEME,
 	type SourceRow,
 	STEP_COPIES,
 } from "./lib/tracked-host";
-import {
-	list,
-	objectsOf,
-	type PDict,
-	parsePbxproj,
-	str,
-} from "./lib/tracked-pbxproj";
-import {
-	type ProjectModel,
-	renderProject,
-	renderScheme,
-} from "./lib/tracked-project";
-
-/** The two `06-copy.sh` symbolic links; no target compiles them. */
-export const ALIASES = new Set([
-	"macos/Sources/YEN/YEN.ConfigTypes.swift",
-	"macos/Sources/YEN/YENPackageMeta.swift",
-]);
+import { type ProjectModel, renderProject } from "./lib/tracked-project";
 
 function jsonl(root: string, file: string): Row[] {
 	return readFileSync(join(root, "rebuild", file), "utf8")
@@ -92,18 +78,6 @@ export interface Deviation {
 }
 
 export const DEVIATIONS_FILE = "rebuild/tracked/admission-deviations.json";
-
-/** Each alias of the generated tree must be there, as a symbolic link. */
-export function aliasFindings(tree: string): string[] {
-	const out: string[] = [];
-	for (const a of ALIASES) {
-		const stat = lstatSync(join(tree, a), { throwIfNoEntry: false });
-		if (!stat) out.push(`${a}: missing from the generated tree`);
-		else if (!stat.isSymbolicLink())
-			out.push(`${a}: no longer a symbolic link`);
-	}
-	return out;
-}
 
 /** Apply the recorded deviations; each must name a planned file at its recorded order. */
 export function applyDeviations(
@@ -161,6 +135,7 @@ export function loadPlan(
 			origin: String(r.origin),
 			mechanisms: (r.mechanisms as string[]) ?? [],
 			targets: targets.get(path) ?? [],
+			link: String(r.sha256).startsWith("link:"),
 		});
 	}
 	const inherited = new Map<string, InheritedRow>();
@@ -178,7 +153,12 @@ export function loadPlan(
 		sources,
 		inherited,
 		retired: record.retired,
-		isLink: (p) => ALIASES.has(p),
+		blobAt: (p) => {
+			const full = join(root, p);
+			return existsSync(full) && !lstatSync(full).isDirectory()
+				? gitBlobId(readFileSync(full))
+				: null;
+		},
 	});
 	const model = JSON.parse(
 		readFileSync(join(root, MODEL_FILE), "utf8"),
@@ -200,37 +180,7 @@ export function lastOrder(admission: AdmissionRow[]): number {
 	return Math.max(...admission.map((a) => a.order));
 }
 
-/** The reference settings per scope and configuration, read from a project file. */
-export function referenceSettings(
-	pbxproj: string,
-): Record<string, Record<string, PDict>> {
-	const p = parsePbxproj(pbxproj);
-	const o = objectsOf(p);
-	const out: Record<string, Record<string, PDict>> = {};
-	const scope = (name: string, listId: string) => {
-		out[name] = {};
-		for (const id of list(o[listId]?.buildConfigurations)) {
-			const c = o[id] as PDict;
-			(out[name] as Record<string, PDict>)[str(c.name)] =
-				c.buildSettings as PDict;
-		}
-	};
-	const proj = o[str(p.rootObject)] as PDict;
-	scope("project", str(proj.buildConfigurationList));
-	for (const t of list(proj.targets))
-		scope(str(o[t]?.name), str(o[t]?.buildConfigurationList));
-	return out;
-}
-
-function copiedClass(f: HostFile): boolean {
-	return (
-		f.cls === "inherited" ||
-		f.cls === "inherited-patched" ||
-		f.cls === "project-copy"
-	);
-}
-
-/** Text outputs `--write` produces and `--check` compares. */
+/** Text outputs `--write` produces and `--check` compares; the engine declarations only when the generated tree exists. */
 function renderedOutputs(
 	root: string,
 	loaded: Loaded,
@@ -243,15 +193,6 @@ function renderedOutputs(
 		],
 	];
 	if (tree) {
-		out.push([
-			SCHEME,
-			renderScheme(
-				readFileSync(
-					join(tree, "macos/YEN.xcodeproj/xcshareddata/xcschemes/YEN.xcscheme"),
-					"utf8",
-				),
-			),
-		]);
 		out.push([ENGINE_FILE, canonicalJson(engineOnDisk(root))]);
 		out.push([
 			ENGINE_SHARE_FILE,
@@ -261,119 +202,124 @@ function renderedOutputs(
 	return out;
 }
 
-function write(root: string, upstream: string): void {
-	const tree = join(root, REF_TREE);
-	if (
-		!requireGeneratedPath(
-			tree,
-			"53-tracked-host --write",
-			"rebuild the generated tree with /update-yen",
-		)
-	)
-		throw new Error("--write copies from the generated tree, which is absent");
-	const loaded = loadPlan(root);
-	const copies = loaded.plan.filter(copiedClass);
-	const inheritedDir = join(root, INHERITED_DIR);
-	if (existsSync(inheritedDir) && !lstatSync(inheritedDir).isSymbolicLink())
-		rmSync(inheritedDir, { recursive: true });
-	const derivDir = join(root, DERIVATIONS_DIR);
-	if (existsSync(derivDir) && !lstatSync(derivDir).isSymbolicLink())
-		rmSync(derivDir, { recursive: true });
-	const patched = copies.filter((f) => f.cls === "inherited-patched");
-	const blobs = readBlobs(
-		upstream,
-		patched.map((f) => f.upstreamBlob as string),
-	);
-	for (const f of copies) {
-		const data = readFileSync(join(tree, f.path));
-		mkdirSync(dirname(join(root, f.host as string)), { recursive: true });
-		writeFileSync(join(root, f.host as string), data);
-		if (f.cls !== "inherited-patched") continue;
-		const diff = makeDiff(
-			blobs.get(f.upstreamBlob as string) as Buffer,
-			data,
-			f.upstreamPath as string,
-			f.path,
+function gitBytes(root: string, args: string[]): Buffer | null {
+	const r = spawnSync("git", args, { cwd: root, maxBuffer: 64 * 1024 * 1024 });
+	return r.status === 0 ? r.stdout : null;
+}
+
+/** The upstream text a copy and its derivation reverse to, or null. */
+function reversed(copy: Buffer | null, diff: Buffer | null): Buffer | null {
+	if (!copy || !diff) return null;
+	try {
+		return Buffer.from(
+			applyDiff(copy.toString("utf8"), diff.toString("utf8"), true),
 		);
-		if (!diff)
-			throw new Error(
-				`${f.path}: labeled patched but equal to its upstream blob`,
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The bytes of a patched copy's pinned upstream blob, accepted only by its
+ * blob id. Sources, in order: the working copy and derivation, the git
+ * object itself, the copy and derivation at HEAD (a copy unchanged at HEAD
+ * is the blob), then the upstream clone. No source fails closed.
+ */
+export function upstreamBytes(
+	root: string,
+	f: HostFile,
+	upstream: string | null,
+): Buffer {
+	const want = f.upstreamBlob as string;
+	const host = f.host as string;
+	const diff = derivationPath(f.path);
+	const disk = (p: string) =>
+		existsSync(join(root, p)) ? readFileSync(join(root, p)) : null;
+	const candidates: (() => Buffer | null)[] = [
+		() => reversed(disk(host), disk(diff)),
+		() => gitBytes(root, ["cat-file", "blob", want]),
+		() => gitBytes(root, ["show", `HEAD:${host}`]),
+		() =>
+			reversed(
+				gitBytes(root, ["show", `HEAD:${host}`]),
+				gitBytes(root, ["show", `HEAD:${diff}`]),
+			),
+		() => (upstream ? (readBlobs(upstream, [want]).get(want) ?? null) : null),
+	];
+	for (const next of candidates) {
+		const bytes = next();
+		if (bytes && gitBlobId(bytes) === want) return bytes;
+	}
+	throw new Error(
+		`${f.path}: no source holds upstream blob ${want}; pass --ghostty-repo <blobless upstream clone>`,
+	);
+}
+
+/** Each patched copy's derivation path and text, from the copy and its pinned upstream blob. */
+export function derivationTexts(
+	root: string,
+	upstream: string | null,
+	loaded: Loaded = loadPlan(root),
+): [string, string][] {
+	return loaded.plan
+		.filter((f) => f.cls === "inherited-patched")
+		.map((f) => {
+			const diff = makeDiff(
+				upstreamBytes(root, f, upstream),
+				readFileSync(join(root, f.host as string)),
+				f.upstreamPath as string,
+				f.path,
 			);
+			if (!diff) throw new Error(`${f.path}: equal to its upstream blob`);
+			return [derivationPath(f.path), diff];
+		});
+}
+
+/** Make the composed entry at `f.link` a link to, or a copy of, its host file. */
+function writeLink(root: string, f: HostFile): void {
+	const at = join(root, f.link as string);
+	const host = join(root, f.host as string);
+	const want = linkTarget(f.link as string, f.host as string);
+	const stat = lstatSync(at, { throwIfNoEntry: false });
+	if (f.regular) {
+		if (stat?.isFile() && readFileSync(at).equals(readFileSync(host))) return;
+	} else if (stat?.isSymbolicLink() && readlinkSync(at) === want) return;
+	if (stat) unlinkSync(at);
+	mkdirSync(dirname(at), { recursive: true });
+	if (f.regular) copyFileSync(host, at);
+	else symlinkSync(want, at);
+}
+
+/** Remove a derivation and each folder the removal leaves empty, up to the derivations folder. */
+function removeDerivation(root: string, path: string): void {
+	rmSync(join(root, path));
+	let dir = dirname(path);
+	while (dir !== DERIVATIONS_DIR && readdirSync(join(root, dir)).length === 0) {
+		rmSync(join(root, dir), { recursive: true });
+		dir = dirname(dir);
+	}
+}
+
+/** Write the derivations, links and rendered outputs; the copies are the source and stay as they are. */
+export function writeHost(root: string, upstream: string | null): void {
+	const loaded = loadPlan(root);
+	const texts = derivationTexts(root, upstream, loaded);
+	const stale = staleDerivations(root, loaded.plan);
+	for (const s of stale) removeDerivation(root, s.slice(0, s.indexOf(": ")));
+	for (const [path, text] of texts) {
 		// Upstream text, not generated data: the privacy check would flag an
 		// English word such as a key name, and the blob check proves the bytes.
-		mkdirSync(dirname(join(root, derivationPath(f.path))), { recursive: true });
-		writeFileSync(join(root, derivationPath(f.path)), diff);
+		mkdirSync(dirname(join(root, path)), { recursive: true });
+		writeFileSync(join(root, path), text);
 	}
 	const links = loaded.plan.filter((f) => f.link);
-	for (const f of links) {
-		const at = join(root, f.link as string);
-		mkdirSync(dirname(at), { recursive: true });
-		if (f.regular) copyFileSync(join(root, f.host as string), at);
-		else symlinkSync(linkTarget(f.link as string, f.host as string), at);
-	}
+	for (const f of links) writeLink(root, f);
+	const tree = existsSync(join(root, REF_TREE)) ? join(root, REF_TREE) : null;
 	for (const [path, text] of renderedOutputs(root, loaded, tree))
-		writeChecked(path, text);
+		writeChecked(path, text, root);
 	console.log(
-		`RAN|tracked-host|write files=${loaded.plan.length} copies=${copies.length} derivations=${patched.length} links=${links.length}`,
+		`RAN|tracked-host|write files=${loaded.plan.length} derivations=${texts.length} removed=${stale.length} links=${links.length} engine=${tree ? "written" : "absent"}`,
 	);
-}
-
-function settingsFindings(model: ProjectModel, tree: string): string[] {
-	const ref = referenceSettings(
-		readFileSync(join(tree, "macos/YEN.xcodeproj/project.pbxproj"), "utf8"),
-	);
-	return canonicalJson(ref) === canonicalJson(model.settings)
-		? []
-		: [
-				`${MODEL_FILE}: reference settings differ from the generated project; record the change`,
-			];
-}
-
-/** The Resources phases of a project, per target name: build file, file reference, name and type. */
-export function resourcePhases(pbxproj: string): Map<string, string[]> {
-	const p = parsePbxproj(pbxproj);
-	const o = objectsOf(p);
-	const out = new Map<string, string[]>();
-	const proj = o[str(p.rootObject)] as PDict;
-	for (const t of list(proj.targets)) {
-		const target = o[t] as PDict;
-		const entries: string[] = [];
-		for (const ph of list(target.buildPhases)) {
-			if (str(o[ph]?.isa) !== "PBXResourcesBuildPhase") continue;
-			for (const bf of list(o[ph]?.files)) {
-				const ref = str(o[bf]?.fileRef);
-				const f = o[ref] as PDict;
-				const name = str(f?.name) || str(f?.path).split("/").pop() || "";
-				entries.push(`${bf} ${ref} ${name} ${str(f?.lastKnownFileType)}`);
-			}
-		}
-		out.set(str(target.name), entries);
-	}
-	return out;
-}
-
-/** Host Resources phases that differ from the reference's in entries, objects, names or types. */
-export function resourcePhaseFindings(
-	model: ProjectModel,
-	referencePbxproj: string,
-): string[] {
-	const ref = resourcePhases(referencePbxproj);
-	const out: string[] = [];
-	for (const [target, entries] of ref) {
-		const host = model.bundle.resources
-			.filter((r) => r.target === target)
-			.map((r) => `${r.build_file} ${r.file_ref} ${r.name} ${r.type}`);
-		if (canonicalJson(host) !== canonicalJson(entries))
-			out.push(
-				`${MODEL_FILE}: the ${target} Resources phase differs from the reference (${host.length} host, ${entries.length} reference entries)`,
-			);
-	}
-	for (const r of model.bundle.resources)
-		if (!ref.has(r.target))
-			out.push(
-				`${MODEL_FILE}: resource ${r.name} names target ${r.target}, which the reference lacks`,
-			);
-	return out;
 }
 
 function underTree(path: string): boolean {
@@ -471,7 +417,8 @@ export function bundleModelFindings(root: string, loaded: Loaded): string[] {
 	];
 }
 
-function staleDerivations(root: string, plan: HostFile[]): string[] {
+/** Derivation files with no patched copy in the plan. */
+export function staleDerivations(root: string, plan: HostFile[]): string[] {
 	const dir = join(root, DERIVATIONS_DIR);
 	if (!existsSync(dir)) return [];
 	const want = new Set(
@@ -518,27 +465,12 @@ export function checkFindings(
 					JSON.parse(readFileSync(join(root, file), "utf8")) as EngineDecl,
 				),
 			);
-		findings.push(
-			...settingsFindings(loaded.model, tree),
-			...resourcePhaseFindings(
-				loaded.model,
-				readFileSync(join(tree, "macos/YEN.xcodeproj/project.pbxproj"), "utf8"),
-			),
-		);
-		findings.push(...aliasFindings(tree));
 	}
 	return { findings, loaded };
 }
 
 function check(root: string): void {
-	const treePath = join(root, REF_TREE);
-	const tree = requireGeneratedPath(
-		treePath,
-		"53-tracked-host --check against the generated tree",
-		"rebuild the generated tree with /update-yen",
-	)
-		? treePath
-		: null;
+	const tree = existsSync(join(root, REF_TREE)) ? join(root, REF_TREE) : null;
 	const { findings, loaded } = checkFindings(root, tree);
 	for (const f of findings) console.log(`FAIL|tracked-host|${f}`);
 	const counts = new Map<string, number>();
@@ -548,17 +480,14 @@ function check(root: string): void {
 		.map(([k, v]) => `${k}=${v}`)
 		.join(" ");
 	console.log(
-		`${findings.length === 0 ? "RAN" : "FAIL"}|tracked-host|check files=${loaded.plan.length} ${byClass} tree=${tree ? "compared" : "absent"} findings=${findings.length}`,
+		`${findings.length === 0 ? "RAN" : "FAIL"}|tracked-host|check files=${loaded.plan.length} ${byClass} engine=${tree ? "compared" : "absent"} findings=${findings.length}`,
 	);
 	if (findings.length > 0) process.exit(1);
 }
 
 function main(): void {
 	if (process.argv.includes("--write")) {
-		const upstream = argValue("--ghostty-repo");
-		if (!upstream)
-			throw new Error("--write needs --ghostty-repo <blobless upstream clone>");
-		write(REPO_ROOT, upstream);
+		writeHost(REPO_ROOT, argValue("--ghostty-repo") ?? null);
 		return;
 	}
 	if (process.argv.includes("--check")) {
@@ -566,7 +495,7 @@ function main(): void {
 		return;
 	}
 	throw new Error(
-		"usage: 53-tracked-host.ts --write --ghostty-repo <clone> | --check",
+		"usage: 53-tracked-host.ts --write [--ghostty-repo <clone>] | --check",
 	);
 }
 

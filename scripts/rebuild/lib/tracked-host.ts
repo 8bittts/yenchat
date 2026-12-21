@@ -1,7 +1,9 @@
 // The tracked host (`_docs/16-rebuild.md` → Tracked host): which host path
-// each admitted file has, and the checks that keep the host and the
-// reference pipeline in agreement. Every function takes the repository root,
-// so the tests run the same checks on a small synthetic repository.
+// each admitted file has, and the checks that keep each copy, derivation and
+// link true to its pin. The tracked files are the source; only the engine
+// headers, which the engine build writes, are compared with the generated
+// tree. Every function takes the repository root, so the tests run the same
+// checks on a small synthetic repository.
 
 import { createHash } from "node:crypto";
 import {
@@ -38,7 +40,6 @@ export type FileClass =
 	| "project-copy"
 	| "host-project"
 	| "engine-header"
-	| "alias"
 	| "step-copy";
 
 /** One admitted file of `host-admission` and where the host keeps it. */
@@ -54,6 +55,7 @@ export interface HostFile {
 	/** `host-inherited` fields for an inherited copy. */
 	upstreamBlob: string | null;
 	upstreamPath: string | null;
+	/** Recorded text of the 1.313 pipeline steps; no check resolves it against a file. */
 	via: string[];
 	/**
 	 * A relative symbolic link inside a composed folder that names `host`,
@@ -84,8 +86,7 @@ const HOST_PROJECT: Record<string, string> = {
 
 /**
  * Generated-tree files that a reference overlay step copies from one tracked
- * file. The host reads that file, so nothing is copied into yen-app/; the
- * agreement check requires the two to be equal.
+ * file. The host reads that file, so nothing is copied into yen-app/.
  */
 export const STEP_COPIES: Record<string, { source: string; step: string }> = {
 	"images/YEN.icon/Assets/YEN.png": {
@@ -144,6 +145,8 @@ export interface SourceRow {
 	origin: string;
 	mechanisms: string[];
 	targets: string[];
+	/** A symbolic link of the generated tree, which the host never holds. */
+	link: boolean;
 }
 
 export interface InheritedRow {
@@ -159,32 +162,43 @@ export interface PlanInputs {
 	sources: Map<string, SourceRow>;
 	inherited: Map<string, InheritedRow>;
 	retired: string[];
-	/** True when the generated-tree path is a symbolic link. */
-	isLink: (path: string) => boolean;
+	/** The git blob id of a repository file, or null when the file is absent. */
+	blobAt: (path: string) => string | null;
 }
 
+/**
+ * The class and host path of one admitted file, or null when the host does
+ * not hold it: a link of the generated tree, or an overlay or inherited copy
+ * that a removal deleted. An inherited copy is patched exactly when its bytes
+ * differ from the pinned upstream blob.
+ */
 function classify(
 	path: string,
 	src: SourceRow,
 	inputs: PlanInputs,
-): { cls: FileClass; host: string | null } {
+): { cls: FileClass; host: string | null } | null {
 	const step = STEP_COPIES[path];
 	if (step) return { cls: "step-copy", host: step.source };
 	const overlay = src.mechanisms.find((m) => m.startsWith("overlay:"));
-	if (overlay)
-		return { cls: "overlay", host: `${OVERLAYS}/${overlay.slice(8)}` };
+	if (overlay) {
+		const host = `${OVERLAYS}/${overlay.slice(8)}`;
+		return inputs.blobAt(host) === null ? null : { cls: "overlay", host };
+	}
 	if (path.startsWith("include/"))
 		return { cls: "engine-header", host: `${ENGINE_HEADERS}/${path.slice(8)}` };
-	if (inputs.isLink(path)) return { cls: "alias", host: null };
+	if (src.link) return null;
 	const copy = PROJECT_COPIES[path];
 	if (copy) return { cls: "project-copy", host: copy };
 	const own = HOST_PROJECT[path];
 	if (own) return { cls: "host-project", host: own };
 	const row = inputs.inherited.get(path);
 	if (!row) throw new Error(`${path}: no host-inherited row and no overlay`);
+	const host = `${INHERITED_DIR}/${path}`;
+	const blob = inputs.blobAt(host);
+	if (blob === null) return null;
 	return {
-		cls: row.use === "patched" ? "inherited-patched" : "inherited",
-		host: `${INHERITED_DIR}/${path}`,
+		cls: blob === row.upstream_blob ? "inherited" : "inherited-patched",
+		host,
 	};
 }
 
@@ -192,10 +206,12 @@ function hostFile(
 	inputs: PlanInputs,
 	path: string,
 	step: AdmissionRow,
-): HostFile {
+): HostFile | null {
 	const src = inputs.sources.get(path);
 	if (!src) throw new Error(`${path}: no source-files row`);
-	const { cls, host } = classify(path, src, inputs);
+	const held = classify(path, src, inputs);
+	if (!held) return null;
+	const { cls, host } = held;
 	const inh =
 		cls === "inherited" || cls === "inherited-patched"
 			? inputs.inherited.get(path)
@@ -219,12 +235,13 @@ function hostFile(
 	};
 }
 
-/** Every admitted file with its class, host path, targets and admission step. */
+/** Every admitted file the host holds, with its class, host path, targets and admission step. */
 export function hostPlan(inputs: PlanInputs): HostFile[] {
 	const out: HostFile[] = [];
 	for (const step of inputs.admission) {
 		for (const path of [...step.files, ...step.tests, ...step.resources]) {
-			out.push(hostFile(inputs, path, step));
+			const f = hostFile(inputs, path, step);
+			if (f) out.push(f);
 		}
 	}
 	return out.sort((a, b) => a.path.localeCompare(b.path));
@@ -434,13 +451,13 @@ export function engineFindings(root: string, decl: EngineDecl): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Agreement of the two pipelines
+// Copies, derivations and the engine headers
 
 export interface AgreementOptions {
 	root: string;
 	plan: HostFile[];
 	retired: string[];
-	/** Generated tree to compare with; null skips the byte comparison only. */
+	/** Generated tree for the engine-header comparison; null skips it only. */
 	tree: string | null;
 }
 
@@ -482,19 +499,9 @@ function copyFindings(root: string, f: HostFile): string[] {
 	return [];
 }
 
-function treeFindings(opts: AgreementOptions, f: HostFile): string[] {
-	if (!opts.tree || !f.host) return [];
-	if (
-		![
-			"overlay",
-			"inherited",
-			"inherited-patched",
-			"project-copy",
-			"engine-header",
-			"step-copy",
-		].includes(f.cls)
-	)
-		return [];
+/** The engine artifact's headers are built from the generated tree's `include/`, so the two must agree. */
+function headerFindings(opts: AgreementOptions, f: HostFile): string[] {
+	if (!opts.tree || !f.host || f.cls !== "engine-header") return [];
 	const gen = join(opts.tree, f.path);
 	const host = join(opts.root, f.host);
 	if (!existsSync(gen)) return [`${f.path}: absent from the generated tree`];
@@ -588,16 +595,25 @@ function retiredFindings(opts: AgreementOptions): string[] {
 	return out;
 }
 
-/** Every disagreement between the host and the reference pipeline. */
+const TRACKED_SOURCE = new Set<FileClass>([
+	"step-copy",
+	"project-copy",
+	"host-project",
+]);
+
+/** Every copy, derivation, link and engine header that is not true to its pin. */
 export function agreementFindings(opts: AgreementOptions): string[] {
 	const out = [...pathFindings(opts), ...retiredFindings(opts)];
 	for (const f of opts.plan) {
 		if (f.cls === "inherited" || f.cls === "inherited-patched")
 			out.push(...copyFindings(opts.root, f));
-		if (f.cls === "step-copy" && !existsSync(join(opts.root, f.host as string)))
+		if (
+			TRACKED_SOURCE.has(f.cls) &&
+			!existsSync(join(opts.root, f.host as string))
+		)
 			out.push(`${f.path}: tracked source missing at ${f.host}`);
 		if (f.link) out.push(...linkFindings(opts.root, f));
-		out.push(...treeFindings(opts, f));
+		out.push(...headerFindings(opts, f));
 	}
 	return out;
 }

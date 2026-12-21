@@ -179,13 +179,6 @@ const TARGETS: Record<string, TargetIds> = {
 	},
 };
 
-/**
- * Targets the reference project once had and the host no longer builds. A
- * host plan row that still names one adds no membership exception; any other
- * unknown target fails the render.
- */
-const RETIRED_TARGETS = new Set(["DockTilePlugin"]);
-
 const PROJECT_CONFIGS: Record<string, string> = {
 	Debug: "A5B3053E299BEAAB0047F10C",
 	Release: "A5B3053F299BEAAB0047F10C",
@@ -248,7 +241,6 @@ function exceptionObjects(
 ): Map<string, string[]> {
 	const byGroup = new Map<string, string[]>();
 	for (const set of sets) {
-		if (RETIRED_TARGETS.has(set.target)) continue;
 		const target = TARGETS[set.target];
 		if (!target)
 			throw new Error(`exception set for unknown target ${set.target}`);
@@ -634,17 +626,4 @@ export function renderProject(
 		objects,
 		names,
 	);
-}
-
-/** The reference scheme with the test plan at its host path. */
-export function renderScheme(referenceScheme: string): string {
-	const out = referenceScheme.replace(
-		'reference = "container:YEN.xctestplan"',
-		'reference = "container:inherited/macos/YEN.xctestplan"',
-	);
-	if (out === referenceScheme)
-		throw new Error(
-			"reference scheme names no test plan at container:YEN.xctestplan",
-		);
-	return out;
 }

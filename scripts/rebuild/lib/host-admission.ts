@@ -13,13 +13,7 @@ import { lexSwift } from "./swift-lex";
 
 export const ADM_SET_FILE = "rows/host-admission.jsonl";
 export const ADMISSION_RECORD = "rebuild/host/admission.json";
-export const TARGET_ORDER = [
-	"project",
-	"YEN",
-	"DockTilePlugin",
-	"YENTests",
-	"YENUITests",
-];
+export const TARGET_ORDER = ["project", "YEN", "YENTests", "YENUITests"];
 export const TEST_TARGETS = new Set(["YENTests", "YENUITests"]);
 export const PRECISION =
 	"Type-level: a Swift file depends on the files of its module that declare a type, protocol or typealias it names or extends; a name declared in several files links to all of them. Members added in extensions, free functions, globals and operators are not resolved. A xib depends on the files declaring its customClass names; ObjC files, headers, asset catalogs, plists, entitlements and project files need only their target.";

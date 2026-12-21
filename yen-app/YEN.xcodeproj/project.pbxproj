@@ -67,19 +67,9 @@
 		FC9ABA9B2D0F538D0020D4C8 /* bash-completion */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "bash-completion"; path = "../yen-terminal/ghostty/zig-out/share/bash-completion"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		CA9D6D2A905E756A0B5091B6 = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"Features/Custom App Icon/DockTilePlugin.swift",
-			);
-			target = A5B30530299BEAAA0047F10C /* YEN */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		2ABB271FFECFE9D5D48BA58E /* Inherited Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = "Inherited Tests"; path = inherited/macos/Tests; sourceTree = "<group>"; };
-		3DFB9247AE28BE303A6FF9C5 /* Inherited Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (CA9D6D2A905E756A0B5091B6, ); explicitFileTypes = {}; explicitFolders = (); name = "Inherited Sources"; path = inherited/macos/Sources; sourceTree = "<group>"; };
+		3DFB9247AE28BE303A6FF9C5 /* Inherited Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = "Inherited Sources"; path = inherited/macos/Sources; sourceTree = "<group>"; };
 		810ACCA02E9D3302004F8F92 /* YENUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = YENUITests; path = inherited/macos/YENUITests; sourceTree = "<group>"; };
 		81F82BC72E82815D001EDFA7 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Sources; path = "../yen-terminal/overlays/macos/Sources"; sourceTree = "<group>"; };
 		A54F45F42E1F047A0046BD5C /* Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Tests; path = "../yen-terminal/overlays/macos/Tests"; sourceTree = "<group>"; };

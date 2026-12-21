@@ -88,7 +88,7 @@ describe("the via field is recorded text", () => {
 		const inherited = loadPlan(root).plan.filter((f) =>
 			f.cls.startsWith("inherited"),
 		);
-		expect(inherited.length).toBeGreaterThan(200);
+		expect(inherited.length).toBeGreaterThan(150);
 		for (const f of inherited)
 			expect(`${f.path} ${JSON.stringify(f.via)}`).toBe(
 				`${f.path} ${JSON.stringify(rows.get(f.path))}`,

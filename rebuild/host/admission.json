@@ -1,5 +1,5 @@
 {
-	"admitted": 649,
+	"admitted": 648,
 	"ambiguous_names": {
 		"YEN.Action": [
 			"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
@@ -163,7 +163,6 @@
 		]
 	},
 	"by_target": {
-		"DockTilePlugin": 1,
 		"YEN": 474,
 		"YENTests": 155,
 		"YENUITests": 8,
@@ -401,9 +400,9 @@
 		"macos/build.nu"
 	],
 	"retired_dependencies": {},
-	"set_sha256": "70ebda9aa515036fe89e57b2ec62aa693b80a58d5c143aa10d656c7b52c5c764",
-	"steps": 67,
-	"universe": 650,
+	"set_sha256": "1decfde1ab8d8f82dabb059ad464e3bc828e9a5f2f99b43bb4cf6c6ae9c5a562",
+	"steps": 66,
+	"universe": 649,
 	"unresolved": {
 		"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmation.xib": [
 			"PasteProtectionController"
