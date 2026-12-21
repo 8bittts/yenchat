@@ -1,15 +1,10 @@
 #!/bin/bash
 # Single declaration of the vendor roster.
 #
-# WHY THIS EXISTS
-# The roster used to be hardcoded in eleven-plus independent enumerations —
-# four inside 14-vendor.sh alone (arg parsing, help text, the twelve
-# process_binary_vendor call sites with nine to eleven positional args each,
-# and the status prefetch), plus arrays in 11-sync-vendor-audit.sh and
-# 12-verify-vendor-audit.sh, plus prose copies in the owner docs. Missing one
-# copy degrades silently rather than failing: a vendor absent from
+# Every script that walks the vendors reads this roster. A hand-kept copy
+# degrades silently rather than failing: a vendor absent from
 # 12-verify-vendor-audit.sh is simply never verified, and one absent from the
-# prefetch falls back to a synchronous fetch with no warning.
+# 14-vendor.sh prefetch falls back to a synchronous fetch with no warning.
 #
 # RECORD FORMAT (pipe-delimited, Bash 3.2 safe — no associative arrays)
 #   key|type|title|subtitle|repo|binary|script
