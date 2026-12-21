@@ -29,6 +29,10 @@ The candidate runs use the Developer ID signed copy of app commit `89092a06`, bu
 The shipping line remains on the [existing pipeline](../yen-terminal/overlays/build.zig) until cutover.
 A public release uses the existing release process and its own acceptance decision.
 
+`2.000` is a reset ([Decisions](00-foundation.md#decisions)): the product is judged as an app built from the ground up, and the only promise to a `1.313` user is that the update installs and the app runs.
+No item below may add migration code, a compatibility path or a stub for an earlier version, and an item that only proves continuity of `1.313` state, parity with `1.313` or a return to `1.313` is retired, not worked.
+The phases below predate this rule; the lead re-scopes each one against it before work starts on it, and records the result here.
+
 #### Batch order
 
 1. Keep every guest record and row current against the Xcode 27.3 candidate: each coded guest run has its record, and the earlier phase checks and every guest row rest on it.
@@ -48,6 +52,8 @@ Run screen tests when the operator makes the screen available.
 Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite).
 
 #### IDE removal — trim the product before the candidate is built
+
+The reset rule above overrides each statement in this section about a retirement line, a kept `1.313` shell or state left untouched: a removed command is an unknown command, and no row is added for continuity.
 
 This work makes YEN worse if a removed command leaves a caller behind, if it deletes or breaks a user's state, or if a page still promises a removed feature.
 The operator decided that `2.000` ships without the IDE features: YEN is a terminal, and a user who needs a debugger, a language server or a review tool installs one. [Decisions](00-foundation.md#decisions)
@@ -112,10 +118,10 @@ Rulings from the inventory:
 
 #### 2.000 trim — remove what a user installs in one command, and what is not terminal work
 
-This work makes YEN worse if a removed tool leaves a caller behind, if a kept feature loses a file it needs, or if a 1.313 user's state or muscle memory breaks without a clear line of text.
+This work makes YEN worse if a removed tool leaves a caller behind, or if a kept feature loses a file it needs.
 The operator decided each item below by name on 2026-12-21, after an audit of every feature YEN adds to the engine ([Decisions](00-foundation.md#decisions)).
-The rules of the IDE removal apply here too: a failing test before each change, a retirement line for a removed `yen` subcommand, no read or write of the state 1.313 left, and no new check for a row this work retires.
-A removed bare wrapper gets no stub, so that the user's own installed tool runs.
+A failing test comes before each change, and no new check is built for a row this work retires.
+A removed command, wrapper or setting leaves nothing behind: no stub, no retirement line and no reader of its stored state.
 Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layouts, the tab sidebar, the Scratchpad, image paste, Settings and the bundled themes stay.
 
 - [ ] **Bundled tools.** Remove `lazygit` with `yengit`, `btop`, `fastfetch` and `yen bios`, and from the file browser `ya`, `fd` and `rg`.
@@ -124,12 +130,12 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
 - [ ] **Native browser.** Remove the browser preview, `yen web`, its 2 palette actions, its 2 link settings, its launch listener and its 2 link patches; a link opens in the default browser.
   The guest harness for the `yen web` fix (`113-guest-web-fix.ts`) goes with it, and the question of that fix for 1.313 users is closed.
 - [ ] **Screenshot, `yen update` and the wallpaper's YouTube source.** Remove the window capture and its shortcut, the CLI version probe, and the run-time download of a third-party program; a YouTube wallpaper falls back to Demo, and its cached files are deleted by the cache cleanup.
-- [ ] **Dictation is opt-in.** A new install starts no key event tap, no timer and no onboarding window; a 1.313 user who already granted Accessibility keeps Dictation on.
+- [ ] **Dictation is opt-in.** The app starts no key event tap, no timer and no onboarding window until the user turns Dictation on, and that holds after an update from `1.313` too.
 - [ ] **Shell start.** Remove the welcome banner, the short wrapper names (`fm`, `files`, `fetch`, `fast`, `monitor`, `resources`), the stubs that hide the system's `mail`, `calendar` and `chat`, and the `sw_vers` call of every `yen` command.
 - [ ] **Menu and build trims.** Remove the `btc.email` Help item and About button, the benchmark hook of the Release build, and the watch for the retired wallpaper app.
-- [ ] **Custom app icon.** Remove the Dock tile plug-in and record the `macos-icon` opt-out in the [baseline decisions](#ghostty-feature-baseline-decisions); a 1.313 user with a custom icon gets the YEN icon.
+- [ ] **Custom app icon.** Remove the Dock tile plug-in and record the `macos-icon` opt-out in the [baseline decisions](#ghostty-feature-baseline-decisions); the app shows the YEN icon, and a stale custom icon is reset.
 - [ ] **Simplify the shell integration.** Load the engine's zsh and bash scripts unchanged and keep YEN's additions in one addendum file each, after a line-by-line account of what the forks changed.
-- [ ] **Simplify notification sounds and worktree labels.** Keep one sound choice, with a mapping for the stored per-stream keys, and refresh a worktree label from the pane's own signals instead of a `git` poll.
+- [ ] **Simplify notification sounds and worktree labels.** Keep one sound choice, and refresh a worktree label from the pane's own signals instead of a `git` poll.
 - [ ] **Vendor `zmx` once.** The patch plan changes with the browser patches, so vendor `zmx` again from the merged tree and renew its build input id.
 - [ ] **Rows, documentation and public pages.** Retire each affected row as `not-applicable` with a reason that cites the decision, align the owner documents, and prepare the manual, `public/llms.txt`, the privacy text and the release note on the rebuild branch.
   At the release, remove `public/whitepaper.pdf`, redirect its URL to the homepage and give `scripts/manual/28` another fixture.

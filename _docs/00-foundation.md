@@ -31,6 +31,7 @@ Dates are the evidence in this doc; the owner docs carry none.
 - 2026-12-06: the operator approves rebuilding the native app as one tracked YEN app on libghostty, to replace the generated mirror and the overlay pipeline ([todos.md](todos.md)).
 - 2026-12-21: the operator decides that `2.000` ships without the IDE features, so that YEN is the fastest and trimmest complete terminal on libghostty ([todos.md](todos.md)).
 - 2026-12-21: after an audit of every feature YEN adds to the engine, the operator names the further removals for `2.000` ([todos.md](todos.md)).
+- 2026-12-21: the operator decides that `2.000` is a reset with no continuity for `1.313` users beyond a working update ([todos.md](todos.md)).
   Two rules come with it: Ghostty is the feature baseline, and the rebuild admits code by acceptance row instead of porting legacy code.
   It ships as the next major release, and its upgrade floor is 1.313, the most recent release that day.
 
@@ -81,6 +82,8 @@ Dates are the evidence in this doc; the owner docs carry none.
   Each vendor audit gives every upstream Ghostty and `libghostty-vt` addition a disposition, and one table lists the opt-outs ([04-security.md](04-security.md#ghostty-feature-baseline)).
 - **YEN is a terminal, not an IDE.** `2.000` removes the `yen ide` command family, its shell hooks, the IDE palette actions and project search, the review workspaces and the `yen agents` board, because they made the CLI and each shell start heavier and a user who needs such a tool installs one (Timeline, 2026-12-21).
   A removed command prints a retirement line, and the app leaves the state 1.313 wrote for these features untouched ([todos.md](todos.md)).
+- **`2.000` is a reset.** YEN is built and judged as an app made from the ground up: the trimmest, lightest and fastest complete terminal on libghostty.
+  A `1.313` user can update to `2.000` and the app runs; nothing else carries over by promise, so the app holds no migration code, compatibility path or stub for an earlier version, and may reset state an earlier version left (Timeline, 2026-12-21).
 - **YEN bundles only what a terminal needs.** `2.000` removes `lazygit`, `btop`, `fastfetch`, the file browser's `ya`, `fd` and `rg`, the native browser, the window capture, `yen update`, the wallpaper's YouTube source, the welcome banner, the short wrapper names and the custom app icon, and Dictation starts only when the user turns it on (Timeline, 2026-12-21).
   A user installs such a tool in one command, and macOS already provides the rest; `zmx` stays because sessions fail without it, and `yazi` stays as the file browser ([todos.md](todos.md)).
 - **The rebuild admits code; it does not port legacy.** The tracked app starts empty and takes one acceptance row at a time: code with a passing test moves unchanged, and a workaround, shim or path with no user contract stays behind ([todos.md](todos.md)).
