@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import {
+	collectSessionsScript,
 	loopbackScript,
 	staleListScript,
 } from "../scripts/rebuild/lib/guest-sessions";
@@ -57,6 +58,18 @@ const holds = (r: SessionCaseRecord, fact: string, run = RUN) =>
 type Change = (r: SessionCaseRecord) => void;
 
 describe("the loopback runs", () => {
+	// The first guest run of se-cli-loopback passed every step and then stopped at
+	// "the folder was not collected": the run launches no app, so no step had
+	// written the start time the collection reads under `set -e`.
+	test("the collection does not need a launch to have written the start time", () => {
+		const script = collectSessionsScript();
+		const guard = script.indexOf('/t0.txt" || date +%s > "');
+		const use = script.indexOf('$(cat "');
+		expect(use).toBeGreaterThan(-1);
+		expect(guard).toBeGreaterThan(-1);
+		expect(guard).toBeLessThan(use);
+	});
+
 	test("run the candidate and a control of it", () => {
 		expect(planOf(RUN)).toMatchObject({
 			family: "loopback",
