@@ -76,7 +76,7 @@ function build(): string {
 	return binary;
 }
 
-type Reading = Record<string, Record<string, RGBA>>;
+type Reading = Map<string, RGBA>;
 
 function resolve(binary: string, accent: number): Reading {
 	const ran = spawnSync(
@@ -88,11 +88,10 @@ function resolve(binary: string, accent: number): Reading {
 		},
 	);
 	expect(ran.status, `${ran.stdout}${ran.stderr}`).toBe(0);
-	const reading: Reading = {};
+	const reading: Reading = new Map();
 	for (const row of ran.stdout.trim().split("\n")) {
 		const [group, key, ...values] = row.split(" ");
-		reading[group] ??= {};
-		reading[group][key] = values.map(Number) as RGBA;
+		reading.set(`${group} ${key}`, values.map(Number) as RGBA);
 	}
 	return reading;
 }
@@ -102,8 +101,8 @@ const linear = (v: number) =>
 const luminance = ([r, g, b]: RGB) =>
 	0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 const ratio = (a: RGB, b: RGB) => {
-	const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-	return (high + 0.05) / (low + 0.05);
+	const [first, second] = [luminance(a), luminance(b)];
+	return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 };
 const over = ([r, g, b, a]: RGBA, under: RGB): RGB => [
 	r * a + under[0] * (1 - a),
@@ -124,34 +123,35 @@ const accents: [string, number][] = [
 	["Pink", 6],
 ];
 
-let readings = new Map<string, Reading>();
+const readings = new Map<string, Reading>();
 beforeAll(() => {
 	const binary = build();
-	readings = new Map(
-		accents.map(([name, value]) => [name, resolve(binary, value)]),
-	);
+	for (const [name, value] of accents)
+		readings.set(name, resolve(binary, value));
 }, 600_000);
-const reading = (name: string) => {
-	const found = readings.get(name);
-	if (!found) throw new Error(`no reading for ${name}`);
+
+/** One printed color: `pick("Blue", "light", "controlAccent")`. */
+function pick(accent: string, group: string, key: string): RGBA {
+	const found = readings.get(accent)?.get(`${group} ${key}`);
+	if (!found) throw new Error(`no ${group} ${key} for ${accent}`);
 	return found;
-};
+}
 
 function expectReadable(
 	accent: RGBA,
 	text: RGBA,
 	fill: RGBA,
-	colors: Record<string, RGBA>,
+	background: RGB,
+	label: RGBA,
 	fillOpacity: number,
 ) {
-	const background = rgb(colors.windowBackground);
 	// Text and thin strokes in the accent keep 4.5:1 on the window background.
 	expect(ratio(rgb(text), background)).toBeGreaterThanOrEqual(4.5);
 	// White label text on a solid accent fill keeps 4.5:1.
 	expect(ratio([1, 1, 1], rgb(fill))).toBeGreaterThanOrEqual(4.5);
 	// The palette's selected row: label text on the accent tint.
 	const row = over([accent[0], accent[1], accent[2], fillOpacity], background);
-	expect(ratio(over(colors.label, row), row)).toBeGreaterThanOrEqual(4.5);
+	expect(ratio(over(label, row), row)).toBeGreaterThanOrEqual(4.5);
 	// An accent that already reads stays the accent.
 	if (ratio(rgb(accent), background) >= 4.5) {
 		expect(text).toEqual(accent);
@@ -160,32 +160,30 @@ function expectReadable(
 
 describe("selection colors under every system accent", () => {
 	test("the brand color is #ff5100 in both of its names", () => {
-		const { brand } = reading("Blue");
 		for (const key of ["yenBrand", "overlayAccent"]) {
-			expect(brand[key][0], key).toBeCloseTo(1, 4);
-			expect(brand[key][1], key).toBeCloseTo(81 / 255, 4);
-			expect(brand[key][2], key).toBeCloseTo(0, 4);
-			expect(brand[key][3], key).toBeCloseTo(1, 4);
+			const [r, g, b, a] = pick("Blue", "brand", key);
+			expect(r, key).toBeCloseTo(1, 4);
+			expect(g, key).toBeCloseTo(81 / 255, 4);
+			expect(b, key).toBeCloseTo(0, 4);
+			expect(a, key).toBeCloseTo(1, 4);
 		}
 	});
 
 	test("Increase Contrast and Differentiate Without Color add the outline", () => {
-		const { style } = reading("Blue");
-		expect(style["outline-false-false"][0]).toBe(0);
-		expect(style["outline-true-false"][0]).toBe(1);
-		expect(style["outline-false-true"][0]).toBe(1);
+		expect(pick("Blue", "style", "outline-false-false")[0]).toBe(0);
+		expect(pick("Blue", "style", "outline-true-false")[0]).toBe(1);
+		expect(pick("Blue", "style", "outline-false-true")[0]).toBe(1);
 	});
 
 	for (const scheme of ["light", "dark"]) {
 		test(`Multicolor, ${scheme}`, () => {
-			const blue = reading("Blue");
-			const colors = blue[scheme];
 			expectReadable(
-				blue.brand.yenBrand,
-				colors.brandText,
-				colors.brandFill,
-				colors,
-				blue.style.fillOpacity[0],
+				pick("Blue", "brand", "yenBrand"),
+				pick("Blue", scheme, "brandText"),
+				pick("Blue", scheme, "brandFill"),
+				rgb(pick("Blue", scheme, "windowBackground")),
+				pick("Blue", scheme, "label"),
+				pick("Blue", "style", "fillOpacity")[0],
 			);
 		});
 	}
@@ -193,15 +191,17 @@ describe("selection colors under every system accent", () => {
 	for (const [name] of accents) {
 		for (const scheme of ["light", "dark"]) {
 			test(`${name}, ${scheme}`, () => {
-				const colors = reading(name)[scheme];
 				// The selection color is the system accent itself.
-				expect(colors.selectionAccent).toEqual(colors.controlAccent);
+				expect(pick(name, scheme, "selectionAccent")).toEqual(
+					pick(name, scheme, "controlAccent"),
+				);
 				expectReadable(
-					colors.controlAccent,
-					colors.selectionAccentText,
-					colors.selectionAccentFill,
-					colors,
-					reading(name).style.fillOpacity[0],
+					pick(name, scheme, "controlAccent"),
+					pick(name, scheme, "selectionAccentText"),
+					pick(name, scheme, "selectionAccentFill"),
+					rgb(pick(name, scheme, "windowBackground")),
+					pick(name, scheme, "label"),
+					pick(name, "style", "fillOpacity")[0],
 				);
 			});
 		}
