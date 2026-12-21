@@ -31,7 +31,7 @@ A public release uses the existing release process and its own acceptance decisi
 
 #### Batch order
 
-1. Run the coded guest runs of the sessions, shell and privacy areas on the Xcode 27.3 candidate and write their rows.
+1. Judge the pane contract runs on the Xcode 27.3 candidate and write their rows; every other coded guest run has its record and rows.
    Every earlier guest record is renewed against that candidate, and the earlier phase checks and every guest row rest on it.
 2. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 3. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
