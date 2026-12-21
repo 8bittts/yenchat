@@ -185,6 +185,21 @@ Compile only with `54-tracked-build.ts`, and add no row to `retired-paths.tsv`.
   Search the tree for each retired identifier and require zero references.
 - [ ] **Exit.** A clean-root build through `build-release.sh --build-only` gives the host app with the HEAD commit, and every gate prints a passing receipt on it.
 
+#### Runtime weight — an idle YEN does no work the stock engine app does not do
+
+This work makes YEN worse if a removed poll hides a state change a user relies on, or if a reordered key path changes what a key does.
+A code reading of the launch path, the idle timers, the key path and the bundle found the items below; each number is an estimate until the measurement at the end, and no speed claim is made before it. [Decisions](00-foundation.md#decisions)
+
+- [ ] **No global key tap in a default install.** The default `Ctrl+backquote` Quick Terminal keybind loses its `global` flag, as in the engine baseline: a default install adds no session-wide key tap, asks for no Accessibility grant at launch and runs no 1 Hz poll.
+  A user makes a keybind global in Settings, and the grant is asked for there.
+- [ ] **No polls.** Pane activity follows the engine's own signals instead of a 2 s loop per split header, and the session patch keeps the inner tty open instead of opening it 5 times a second.
+- [ ] **The key path tests the key first.** The split, menu and toggle checks read key state and settings only after the key matches.
+- [ ] **Window events reach one window.** A tab reads per-window state from one observer with an object filter, not 14 app-wide subscriptions.
+- [ ] **Launch does only launch work.** The Scratchpad and the tab sidebar set up on first use, the Settings model resolves the selected theme only and builds the 1,246-file catalog when a picker opens, the config is read once, and the `zmx` digest is cached by size and time.
+- [ ] **Bundle.** The alternate icon images leave the asset catalog with the custom app icon (5,968,005 of its 8,575,701 bytes), and `YEN.icns` carries the sizes the stock file carries.
+- [ ] **Measure.** On the signed build, against stock Ghostty and `1.313`, with the `/benchmark` rules: launch to first prompt, idle wakeups and CPU, memory with 1 and 10 panes, key to screen, scroll throughput with sessions on and off and with both pane styles, and the app and DMG sizes.
+  Sessions and the rounded pane clip stay; if either is the limiter, test a `ReleaseFast` `zmx` and corner covers instead of a clip.
+
 #### Phase 1 — Establish the reference and the acceptance matrix
 
 - [ ] Give the four waived budgets a passing measurement or a recorded decision.
