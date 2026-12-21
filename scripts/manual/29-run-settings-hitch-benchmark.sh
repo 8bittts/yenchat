@@ -142,6 +142,13 @@ if [ ! -x "$EXECUTABLE" ]; then
     exit 1
 fi
 
+# SettingsHitchBenchmark compiles only in Debug builds. A build without it
+# ignores the scenario and never quits, so xctrace would record forever.
+if ! LC_ALL=C grep -aFq "YEN_SETTINGS_HITCH_SCENARIO" "$EXECUTABLE"; then
+    echo "ERROR: $EXECUTABLE has no Settings hitch benchmark (it compiles only in Debug builds)"
+    exit 1
+fi
+
 mkdir -p "$OUTPUT_DIR"
 codesign -dv "$APP_PATH" >"$OUTPUT_DIR/codesign.txt" 2>&1
 

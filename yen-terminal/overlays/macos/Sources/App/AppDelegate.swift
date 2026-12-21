@@ -469,8 +469,8 @@ class AppDelegate: NSObject,
 #if DEBUG
         SettingsMemoryBenchmark.maybeStart()
         MemoryFixesBenchmark.maybeStart()
-#endif
         SettingsHitchBenchmark.maybeStart()
+#endif
     }
 
     func applicationDidHide(_ notification: Notification) {

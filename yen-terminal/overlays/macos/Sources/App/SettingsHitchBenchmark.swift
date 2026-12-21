@@ -1,3 +1,4 @@
+#if DEBUG
 import AppKit
 import OSLog
 
@@ -90,3 +91,4 @@ enum SettingsHitchBenchmark {
     }
 
 }
+#endif
