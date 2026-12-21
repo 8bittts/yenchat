@@ -12,6 +12,7 @@ commands/core/          # One script per subcommand
   bios btop fastfetch yengit
                         # Bundled-tool launchers; fetch, lazygit and the other aliases route to them
 lib/common.sh           # Colors, prompts, formatting
+lib/editor-handoff.sh   # Editor argument planner for the file browser's edit key
 lib/                    # Other sourced modules: shell init, sessions, Git review tools
 ```
 

@@ -14,6 +14,16 @@
 
 set -e
 
+# Retired commands end here, before any other line runs: one line on stderr,
+# nothing on stdout, exit 127, and no other process. A 1.313 shell that a
+# persistent session keeps alive still runs `yen ide detect` on every `cd`.
+case "${1-}" in
+    ide|agents)
+        echo "$1: retired YEN command; use the dedicated app or current workflow instead" >&2
+        exit 127
+        ;;
+esac
+
 # Query Spotlight for the YEN.app bundle path — shared by the PATH-resolution
 # block below and detect_yen_app (each then applies its own file/dir contract).
 # Prefers /Applications over transient build artifacts. Echoes the bundle path or
@@ -133,8 +143,6 @@ Core:
   help (commands)  Show help
   version  Show version
   init  Print shell integration code
-  ide  IDE helpers (detect/doctor/env/lsp/ast/devcontainer/vscode/history/replay/profile/open/debug/benchmark/ports/parse/search/explain/verify/merge-readiness/gate/pr-review/pr-notify/workflow/timeline/non-interference)
-  agents  Adapter board + workspace templates (list/open/timeline/note/export/templates; timeline supports --tail/--event/--source/--kind)
   web  Native browser commands (open/back/forward/reload/close/status; open supports --split, stateful supports targets)
   pane  Report an agent's working directory for this pane (cwd <dir>/--hook/--clear)
   sessions  Persistent pane sessions (list/attach/kill; list and attach take --host for another Mac)
@@ -407,7 +415,7 @@ suggest_command() {
     fi
 
     # Add built-in commands and app binaries
-    commands+=(help version init ide agents web pane sessions usage config reload update btop monitor fastfetch fetch fast bios resources browse files fm lazygit gitlazy yengit gityen settings prefs preferences commands)
+    commands+=(help version init web pane sessions usage config reload update btop monitor fastfetch fetch fast bios resources browse files fm lazygit gitlazy yengit gityen settings prefs preferences commands)
 
     # Prefix/substring matching; case-insensitivity via `nocasematch` (bash 3.1+,
     # still Bash 3.x compatible) — no subshell per candidate on this path.
