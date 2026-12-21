@@ -22,6 +22,8 @@ import {
 import {
 	checksOf,
 	configLines,
+	endScript,
+	exitLeftScript,
 	filesOf,
 	HOOK_DIRS,
 	judgePane,
@@ -913,10 +915,19 @@ describe("the ide-cleanup-on-exit fact against the real integration", () => {
 			try {
 				const rc = await paneShell(d, "exit", { YEN_BIN_DIR: CLI_BIN });
 				await Bun.sleep(1000);
-				const left = stubDetects(d);
-				for (const pid of left) process.kill(pid, "SIGTERM");
-				return { rc, checks: outChecks(d, "exit"), left: left.length };
+				const left = stubDetects(d).length;
+				// The end step's own count and cleanup, on the same processes.
+				const script = join(d.pc, "out/exit-left.sh");
+				writeFileSync(script, exitLeftScript(d.pc));
+				const end = Object.fromEntries(
+					spawnSync("/bin/sh", [script], { encoding: "utf8", timeout: 20_000 })
+						.stdout.split("\n")
+						.filter((l) => l.includes("="))
+						.map((l) => l.split("=")),
+				);
+				return { rc, checks: outChecks(d, "exit"), left, end };
 			} finally {
+				for (const pid of stubDetects(d)) process.kill(pid, "SIGTERM");
 				rmSync(join(d.pc, "out/exit-stub.log.block"), { force: true });
 				dropRun(d);
 			}
@@ -926,11 +937,44 @@ describe("the ide-cleanup-on-exit fact against the real integration", () => {
 			rc: 0,
 			checks: { "exit.running": "yes" },
 			left: 0,
+			end: { "p_exit.left": "0", exit_left_after: "0" },
 		});
 		expect(control).toEqual({
 			rc: 0,
 			checks: { "exit.running": "yes" },
 			left: 1,
+			end: { "p_exit.left": "1", exit_left_after: "0" },
 		});
 	}, 60_000);
+
+	test("the end step reads the new labels and ends what it counted by pid", () => {
+		expect(PANE_FACTS["ide-cleanup-on-exit"]).toEqual([
+			{ label: "exit.running", expect: "yes" },
+			{ label: "exit.ended", expect: "yes" },
+			{ label: "exit.left", expect: "0" },
+		]);
+		const end = endScript(1);
+		expect(end).toContain(exitLeftScript(PC_DIR));
+		expect(end).not.toContain("[/]bin/yen ide");
+		expect(exitLeftScript(PC_DIR)).not.toContain("/stub/yen ide detect");
+		for (const n of [2, 3, 4, 5])
+			expect(endScript(n)).not.toContain("exit-left.pids");
+	});
+
+	test("only the exit pane writes the stub's block mark", () => {
+		for (const control of [false, true])
+			for (const label of LAUNCHES.flatMap((l) => l.panes)) {
+				const lines = paneLines(label, control).join("\n");
+				expect({ label, marks: lines.includes(".block") }).toEqual({
+					label,
+					marks: label === "exit",
+				});
+			}
+		expect(paneLines("exit", false)[0]).toContain(
+			': > "$PC/out/exit-stub.log.block"',
+		);
+		expect(paneLines("exit", false)[0]).toContain(
+			'YEN_STUB_LOG="$PC/out/exit-stub.log"',
+		);
+	});
 });

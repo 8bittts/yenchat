@@ -96,7 +96,7 @@ export const PANE_FACTS: Record<string, Expect[]> = {
 		yes("hist.last"),
 	],
 	"ide-cleanup-on-exit": [
-		eq("exit.context", "on"),
+		yes("exit.running"),
 		yes("exit.ended"),
 		eq("exit.left", "0"),
 	],
@@ -296,10 +296,19 @@ function run(argv) {
 }
 `;
 
-/** The stand-in \`yen\`: records each call as one line in one write, and keeps the ssh host cache. */
+/**
+ * The stand-in \`yen\`: records each call as one line in one write, and keeps
+ * the ssh host cache. Its \`ide detect\` waits, up to 120 s, while the mark
+ * \`<log>.block\` of its own log exists, so only the pane that writes the mark
+ * beside its log gets a detect that is still running.
+ */
 export const STUB_YEN = `#!/bin/sh
 l=""; for a in "$@"; do l="$l$a|"; done
 printf '%s\\n' "$l" >> "\${YEN_STUB_LOG:-/dev/null}"
+if [ "$1 $2" = "ide detect" ]; then
+  n=0
+  while [ -e "\${YEN_STUB_LOG:-/dev/null}.block" ] && [ $n -lt 600 ]; do sleep 0.2; n=$((n+1)); done
+fi
 c="${P}/out/ssh-cache"
 case "$1" in
   +ssh-cache)
@@ -439,11 +448,17 @@ export function paneLines(label: string, control: boolean): string[] {
 				done("hist"),
 			];
 		case "exit":
+			// The stub's detect waits while the mark exists, so the cd into the
+			// project leaves a detect running when the shell exits; the control
+			// removes the two cleanup hooks first.
 			return [
-				control ? "export YEN_IDE_AUTO_CONTEXT=0" : ":",
+				`${toStub("exit-stub.log")}; : > "$PC/out/exit-stub.log.block"`,
 				'cd "$PC/proj"',
-				"sleep 3",
-				"_pc_put exit.context ${YEN_PROJECT_ROOT:+on}",
+				"sleep 1",
+				`_pc_ok exit.running eval 'kill -0 "$_YEN_IDE_DETECT_PID" 2> /dev/null && [[ "$(ps -o command= -p "$_YEN_IDE_DETECT_PID")" == *"$PC/stub/yen ide detect"* ]]'`,
+				control
+					? "zshexit_functions=(${${zshexit_functions:#_yen_ide_cleanup}:#_yen_ide_cleanup_again})"
+					: ":",
 				`print -r -- $$ > "$PC/out/exit.shell"; ${done("exit")}`,
 				"exit",
 			];
@@ -652,9 +667,30 @@ echo "marker=pc-panes-${n}"
 }
 
 /**
+ * Count the stand-in's \`ide detect\` processes left after the exit pane's
+ * shell has ended, from one ps snapshot; then end each one by the pid found
+ * for that exact stub path, count again, and lift the mark. Every pattern keeps a bracket in
+ * \`[y]en\`, so no shell or grep that carries the pattern matches itself.
+ */
+export function exitLeftScript(p: string): string {
+	const re = `${p}/stub/[y]en ide detect`;
+	return `ps -A -o pid=,command= > "${p}/out/exit-ps.txt"
+grep -- "${re}" "${p}/out/exit-ps.txt" | awk '{print $1}' > "${p}/out/exit-left.pids" || true
+echo "p_exit.left=$(grep -c . "${p}/out/exit-left.pids" || true)"
+for q in $(cat "${p}/out/exit-left.pids"); do
+  if ps -o command= -p "$q" 2> /dev/null | grep -q -- "${re}"; then kill -TERM "$q" 2> /dev/null || true; fi
+done
+i=0
+while [ $i -lt 20 ] && ps -A -o command= | grep -q -- "${re}"; do sleep 0.25; i=$((i+1)); done
+echo "exit_left_after=$(ps -A -o command= | grep -c -- "${re}" || true)"
+rm -f "${p}/out/exit-stub.log.block"
+`;
+}
+
+/**
  * End the launch: for the first launch, wait for the exit pane's shell to end
- * and count the \`yen ide\` processes left; then SIGTERM the recorded pid and
- * wait up to 30 s for it to end.
+ * and count the stand-in's detects left (\`exitLeftScript\`); then SIGTERM the
+ * recorded pid and wait up to 30 s for it to end.
  */
 export function endScript(n: number): string {
 	const exitPane =
@@ -663,9 +699,8 @@ export function endScript(n: number): string {
 i=0
 while [ "$s" != 0 ] && kill -0 "$s" 2> /dev/null && [ $i -lt 120 ]; do sleep 0.25; i=$((i+1)); done
 if [ "$s" != 0 ] && ! kill -0 "$s" 2> /dev/null; then echo "p_exit.ended=yes"; else echo "p_exit.ended=no"; fi
-sleep 3
-echo "p_exit.left=$(ps -A -o command= | grep -c '[/]bin/yen ide' || true)"
-`
+sleep 2
+${exitLeftScript(P)}`
 			: "";
 	return `${exitPane}pid=$(cat "${P}/out/app-pid-${n}")
 test "$(ps -o comm= -p "$pid")" = "${PC_APP}/Contents/MacOS/yenverify"
