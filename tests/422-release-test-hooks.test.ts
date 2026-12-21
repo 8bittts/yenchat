@@ -40,8 +40,25 @@ function debugLines(source: string): { line: string; debug: boolean }[] {
 	});
 }
 
-const declaration =
-	/\b(?:func|var|let)\s+(\w*ForTesting\w*|_test\w*|testing[A-Z]\w*|test[A-Z]\w*|travelBuildCount|glowDrawCount|cliPathOverride)\b/;
+// Members only tests call, named like product code: each forwards to the code
+// the app runs, which the tests check through it.
+const testOnly = [
+	"travelBuildCount",
+	"glowDrawCount",
+	"cliPathOverride",
+	"hostsSearchDescriptors",
+	"terminalCommandInputSteps",
+	"transientAnimationDuration",
+	"loadThemesAsync",
+	"writeWholeWindowBackgroundRuntimeConfig",
+	"writeCurrentManagedSurfaceConfig",
+	"wholeWindowBackgroundRuntimeConfigContents",
+	"currentManagedSurfaceConfigContents",
+];
+
+const declaration = new RegExp(
+	`\\b(?:func|var|let)\\s+(\\w*ForTesting\\w*|_test\\w*|testing[A-Z]\\w*|test[A-Z]\\w*|${testOnly.join("|")})\\b`,
+);
 
 const files = swiftFiles(sources).filter(
 	(path) => !excluded.some((pattern) => pattern.test(path)),
