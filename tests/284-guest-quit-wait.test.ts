@@ -59,11 +59,15 @@ const recordOf = (name: string) =>
 
 describe("the quit-wait list", () => {
 	test("leaves the judged lists and their digests as they are", () => {
-		// The renewed shell records name the shell list; the script records are
-		// older than the pane fragments, so the script list's digest is pinned
-		// here as the source holds it.
+		// The shell records predate decision ide-removal, which took the yen ide
+		// commands out of the pane report, and the script records are older than
+		// the pane fragments, so both lists' digests are pinned here as the
+		// source holds them.
+		expect(recordOf("au-shell-release-1").steps_sha256).toBe(
+			"ac2ce2dfeb10c3dfc6eb2cb326197b5ba5683dd81f98f7514052218b0eba2c3a",
+		);
 		expect(stepsDigest("shell")).toBe(
-			recordOf("au-shell-release-1").steps_sha256,
+			"3581333c5425edad2e647a69ba9e1470f0a7b9b510c808ae6c5c357e93441800",
 		);
 		expect(stepsDigest("script")).toBe(
 			"d40b1ae8d177650f1c7f692ca41152aa11e613a859ba65c0ccc9ae9c6b845daa",

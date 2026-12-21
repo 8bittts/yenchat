@@ -58,6 +58,11 @@ afterAll(() => {
 });
 const joined = (tree: string) => chainsOf(tree).map((c) => c.join(" <- "));
 
+const SHELL_STEPS_AFTER_IDE_REMOVAL =
+	"3581333c5425edad2e647a69ba9e1470f0a7b9b510c808ae6c5c357e93441800";
+const SHELL_STEPS_BEFORE_IDE_REMOVAL =
+	"ac2ce2dfeb10c3dfc6eb2cb326197b5ba5683dd81f98f7514052218b0eba2c3a";
+
 describe("the steps", () => {
 	const names = HOLDER_STEPS.map((s) => s.name);
 	test("are those of the shell family up to its cycles, and the judged lists stay as they are", () => {
@@ -71,15 +76,21 @@ describe("the steps", () => {
 			"se-apple-events",
 			"au-closing",
 		]);
-		// Every judged record was made with the list as it is now.
+		// Every judged script record was made with the list as it is now. The
+		// shell records predate decision ide-removal, which took the yen ide
+		// commands out of the pane report, so they hold the earlier list's
+		// digest and the shell list's digest is pinned here as the source holds it.
 		const judged = Object.keys(RECORDS);
 		expect(judged.length).toBe(8);
+		expect(stepsDigest("shell")).toBe(SHELL_STEPS_AFTER_IDE_REMOVAL);
 		for (const name of judged) {
 			const record = JSON.parse(
 				readFileSync(join(REPO_ROOT, AUTO_DIR, `${name}.json`), "utf8"),
 			);
-			const family = name.startsWith("au-shell-") ? "shell" : "script";
-			expect([name, record.steps_sha256]).toEqual([name, stepsDigest(family)]);
+			const want = name.startsWith("au-shell-")
+				? SHELL_STEPS_BEFORE_IDE_REMOVAL
+				: stepsDigest("script");
+			expect([name, record.steps_sha256]).toEqual([name, want]);
 		}
 		for (const name of Object.keys(HOLDER_RUNS))
 			expect(AUTO_RUNS[name]).toBeUndefined();

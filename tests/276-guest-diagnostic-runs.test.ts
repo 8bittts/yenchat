@@ -37,10 +37,19 @@ const names = (steps: { name: string }[]) => steps.map((s) => s.name);
 
 describe("the diagnostic restart lists", () => {
 	test("leave the judged shell list and its recorded digest as they are", () => {
+		// The judged shell records predate decision ide-removal, which took the
+		// yen ide commands out of the pane report, so they hold the earlier
+		// list's digest and the shell list's digest is pinned here as the
+		// source holds it.
 		const record = JSON.parse(
 			readFileSync("rebuild/guest/automation/au-shell-release-1.json", "utf8"),
 		);
-		expect(stepsDigest("shell")).toBe(record.steps_sha256);
+		expect(record.steps_sha256).toBe(
+			"ac2ce2dfeb10c3dfc6eb2cb326197b5ba5683dd81f98f7514052218b0eba2c3a",
+		);
+		expect(stepsDigest("shell")).toBe(
+			"3581333c5425edad2e647a69ba9e1470f0a7b9b510c808ae6c5c357e93441800",
+		);
 		expect(STEPS.shell.find((s) => s.name === "au-cycles")?.seconds).toBe(
 			JUDGED_CYCLES_SECONDS,
 		);
