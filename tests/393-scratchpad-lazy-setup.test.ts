@@ -47,9 +47,13 @@ describe("scratchpad setup on first use", () => {
 		expect(remove).not.toContain("willTerminateNotification");
 	});
 
-	test("the quit flush is installed once, with the load", () => {
-		const load = swiftBlock(persistence, "func loadPersistedTextIfNeeded()");
-		expect(load).toContain("registerTerminationObserver()");
+	test("the quit flush is installed at the first show and kept", () => {
+		expect(swiftBlock(controller, "func present()")).toContain(
+			"registerTerminationObserver()",
+		);
+		expect(swiftBlock(controller, "func dismiss(")).not.toContain(
+			"registerTerminationObserver",
+		);
 		const register = swiftBlock(
 			anchoring,
 			"func registerTerminationObserver()",

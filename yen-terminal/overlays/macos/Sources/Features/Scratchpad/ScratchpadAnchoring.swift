@@ -78,51 +78,48 @@ extension ScratchpadController {
         }
     }
 
+    /// Every handler here returns at once while the panel is hidden, so these
+    /// observers exist only from `present()` to `dismiss()`. They are block
+    /// observers because the controller is also the panel's delegate: AppKit
+    /// registers a delegate for the window notifications it implements, and a
+    /// name-based `removeObserver(self, ...)` would drop those registrations too.
+    private static let shownStateNotificationNames: [Notification.Name] = [
+        NSWindow.didBecomeKeyNotification,
+        NSWindow.didMoveNotification,
+        NSWindow.didResizeNotification,
+        NSWindow.willCloseNotification,
+        NSWindow.didMiniaturizeNotification,
+        .yenNativeFullscreenTransitionDidChange,
+        NSApplication.didResignActiveNotification,
+    ]
+
     func registerScratchpadObservers() {
+        guard windowObservers.isEmpty else { return }
         let center = NotificationCenter.default
-        center.addObserver(
-            self,
-            selector: #selector(windowDidBecomeKey(_:)),
-            name: NSWindow.didBecomeKeyNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowDidChangeFrame(_:)),
-            name: NSWindow.didMoveNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowDidChangeFrame(_:)),
-            name: NSWindow.didResizeNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowWillClose(_:)),
-            name: NSWindow.willCloseNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowDidMiniaturize(_:)),
-            name: NSWindow.didMiniaturizeNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowFullscreenStateDidChange(_:)),
-            name: .yenNativeFullscreenTransitionDidChange,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(applicationDidResignActive(_:)),
-            name: NSApplication.didResignActiveNotification,
-            object: nil
-        )
-        center.addObserver(
+        windowObservers = Self.shownStateNotificationNames.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
+                let window = notification.object as? NSWindow
+                MainActor.assumeIsolated {
+                    self?.handleShownStateNotification(name, window: window)
+                }
+            }
+        }
+    }
+
+    func removeScratchpadObservers() {
+        let center = NotificationCenter.default
+        for observer in windowObservers {
+            center.removeObserver(observer)
+        }
+        windowObservers = []
+    }
+
+    /// Kept after the panel hides: the quit must still drain the write that
+    /// `dismiss()` queued.
+    func registerTerminationObserver() {
+        guard !observingTermination else { return }
+        observingTermination = true
+        NotificationCenter.default.addObserver(
             self,
             selector: #selector(applicationWillTerminate(_:)),
             name: NSApplication.willTerminateNotification,
@@ -130,9 +127,21 @@ extension ScratchpadController {
         )
     }
 
-    @objc func windowDidBecomeKey(_ notification: Notification) {
+    func handleShownStateNotification(_ name: Notification.Name, window: NSWindow?) {
+        switch name {
+        case NSWindow.didBecomeKeyNotification: handleWindowDidBecomeKey(window)
+        case NSWindow.didMoveNotification, NSWindow.didResizeNotification: handleWindowFrameChange(window)
+        case NSWindow.willCloseNotification: handleWindowWillClose(window)
+        case NSWindow.didMiniaturizeNotification: handleWindowDidMiniaturize(window)
+        case .yenNativeFullscreenTransitionDidChange: handleFullscreenTransition(window)
+        case NSApplication.didResignActiveNotification: handleApplicationDidResignActive()
+        default: return
+        }
+    }
+
+    private func handleWindowDidBecomeKey(_ window: NSWindow?) {
         guard visible else { return }
-        guard let window = notification.object as? NSWindow,
+        guard let window,
               window.windowController is TerminalController,
               let panel else { return }
 
@@ -141,9 +150,9 @@ extension ScratchpadController {
         focusTextEditor()
     }
 
-    @objc func windowDidChangeFrame(_ notification: Notification) {
+    private func handleWindowFrameChange(_ window: NSWindow?) {
         guard visible, let panel else { return }
-        guard let window = notification.object as? NSWindow,
+        guard let window,
               window.windowController is TerminalController else { return }
         guard window === anchorWindow || window.isKeyWindow else { return }
         if window.isKeyWindow {
@@ -152,9 +161,9 @@ extension ScratchpadController {
         positionPanel(panel, relativeTo: window)
     }
 
-    @objc func windowWillClose(_ notification: Notification) {
+    private func handleWindowWillClose(_ window: NSWindow?) {
         guard visible else { return }
-        guard let window = notification.object as? NSWindow,
+        guard let window,
               window.windowController is TerminalController else { return }
         guard window === anchorWindow else { return }
 
@@ -166,17 +175,17 @@ extension ScratchpadController {
         }
     }
 
-    @objc func windowDidMiniaturize(_ notification: Notification) {
+    private func handleWindowDidMiniaturize(_ window: NSWindow?) {
         guard visible else { return }
-        guard let window = notification.object as? NSWindow,
+        guard let window,
               window.windowController is TerminalController else { return }
         guard window === anchorWindow else { return }
         dismiss()
     }
 
-    @objc func windowFullscreenStateDidChange(_ notification: Notification) {
+    private func handleFullscreenTransition(_ window: NSWindow?) {
         guard visible, let panel else { return }
-        guard let window = notification.object as? NSWindow,
+        guard let window,
               window.windowController is TerminalController else { return }
         guard window === anchorWindow || window.isKeyWindow else { return }
 
@@ -191,7 +200,7 @@ extension ScratchpadController {
         focusTextEditor()
     }
 
-    @objc func applicationDidResignActive(_ notification: Notification) {
+    private func handleApplicationDidResignActive() {
         guard visible else { return }
         dismiss(restoringFocus: false)
     }

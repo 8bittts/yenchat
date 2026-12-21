@@ -9,6 +9,7 @@ extension ScratchpadController {
     )
 
     func scheduleSave() {
+        guard hasLoadedPersistedText else { return }
         preserveExistingFileUntilEdit = false
         saveWorkItem?.cancel()
         let snapshot = text
@@ -28,13 +29,13 @@ extension ScratchpadController {
     /// it stalls the main thread on `createDirectory` plus an atomic write — and
     /// `persistenceQueue` is `.utility`, so a main-thread `sync` is also a priority
     /// inversion. The close path pays that cost on every app switch away from YEN,
-    /// because `applicationDidResignActive` calls `dismiss`.
+    /// because `handleApplicationDidResignActive` calls `dismiss`.
     ///
     /// The queue is serial, so the async write still lands in order.
     func flushPendingSave(blocking: Bool = false) {
         saveWorkItem?.cancel()
         saveWorkItem = nil
-        guard !preserveExistingFileUntilEdit else { return }
+        guard hasLoadedPersistedText, !preserveExistingFileUntilEdit else { return }
         let snapshot = text
         if blocking {
             persistenceQueue.sync { [storage] in
@@ -47,7 +48,14 @@ extension ScratchpadController {
         }
     }
 
+    /// The notes file is read when the panel is first built, not at launch.
+    func loadPersistedTextIfNeeded() {
+        guard !hasLoadedPersistedText else { return }
+        loadPersistedText()
+    }
+
     func loadPersistedText() {
+        hasLoadedPersistedText = true
         isLoadingPersistedText = true
         do {
             text = try storage.load()

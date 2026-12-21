@@ -40,6 +40,57 @@ struct ScratchpadControllerTests {
         #expect(try String(contentsOf: fileURL, encoding: .utf8) == "replacement")
     }
 
+    @Test func notesLoadWhenThePanelIsFirstBuilt() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let fileURL = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
+        try "my notes".write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
+        #expect(controller.text.isEmpty)
+
+        let panel = controller.ensurePanel()
+        defer { panel.orderOut(nil) }
+        #expect(controller.text == "my notes")
+    }
+
+    @Test func quitBeforeTheFirstOpenLeavesTheNotesFileUntouched() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let fileURL = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
+        try "my notes".write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
+        controller.flushPendingSave()
+        controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+
+        #expect(try String(contentsOf: fileURL, encoding: .utf8) == "my notes")
+    }
+
+    @Test func windowObserversExistOnlyWhileShown() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let controller = ScratchpadController(
+            storage: ScratchpadStorage(fileURL: root.appendingPathComponent("scratchpad.txt"))
+        )
+        #expect(controller.windowObservers.isEmpty)
+
+        controller.visible = true
+        controller.registerScratchpadObservers()
+        let shownCount = controller.windowObservers.count
+        #expect(shownCount > 0)
+        controller.registerScratchpadObservers()
+        #expect(controller.windowObservers.count == shownCount)
+
+        controller.dismiss(restoringFocus: false)
+        #expect(controller.windowObservers.isEmpty)
+    }
+
     @Test func shouldHandleCommandKeyWhenPanelHasTextViewResponder() {
         let shouldHandle = ScratchpadController.shouldHandleCommandKey(
             panelFirstResponderIsTextView: true,

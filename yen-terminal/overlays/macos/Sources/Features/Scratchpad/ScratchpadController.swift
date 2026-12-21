@@ -49,6 +49,11 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
     var escapeMonitor: Any?
     var saveWorkItem: DispatchWorkItem?
     var isLoadingPersistedText = false
+    /// No save may run before the notes file was read, or it would replace the
+    /// user's notes with the empty buffer.
+    var hasLoadedPersistedText = false
+    var windowObservers: [NSObjectProtocol] = []
+    var observingTermination = false
     var preserveExistingFileUntilEdit = false
     let persistenceQueue = DispatchQueue(
         label: "com.yenchat.yen.scratchpad-persistence",
@@ -85,11 +90,7 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
         guard !hasSetup else { return }
         hasSetup = true
         UserDefaults.standard.register(defaults: [Self.scratchpadEnabledPreferenceKey: true])
-
-        loadPersistedText()
-
         installScratchpadMenuItem()
-        registerScratchpadObservers()
     }
 
     func toggle() {
@@ -104,6 +105,7 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
             return
         }
         visible = false
+        removeScratchpadObservers()
         present()
     }
 
@@ -115,6 +117,7 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
     }
 
     func ensurePanel() -> ScratchpadPanel {
+        loadPersistedTextIfNeeded()
         if let existing = panel { return existing }
         let panel = ScratchpadPanel()
         let host = NSHostingView(rootView: ScratchpadView(controller: self))
@@ -131,6 +134,8 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
 
         visible = true
         anchorWindow = terminalWindow
+        registerScratchpadObservers()
+        registerTerminationObserver()
         installEscapeMonitor()
 
         let panel = ensurePanel()
@@ -144,6 +149,7 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
     func dismiss(restoringFocus: Bool = true) {
         guard visible else { return }
         visible = false
+        removeScratchpadObservers()
         removeEscapeMonitor()
         flushPendingSave()
         panel?.orderOut(nil)
