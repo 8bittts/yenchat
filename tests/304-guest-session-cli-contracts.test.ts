@@ -133,7 +133,7 @@ describe("the CLI contract runs", () => {
 				CLI_PRIVACY_ROWS[fact] ?? CLI_JOINT_ROWS[fact] ?? `ECA-${fact}`;
 			const row = rows.find((r) => r.id === id);
 			expect([fact, row?.check]).toEqual([fact, "automated"]);
-			expect(["pending", "pass"]).toContain(row?.status);
+			expect(["pending", "pass"]).toContain(row?.status ?? "");
 		}
 	});
 
