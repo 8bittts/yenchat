@@ -40,7 +40,7 @@ The phases below predate this rule; the lead re-scopes each one against it befor
    That build carries all three, and every guest record is renewed against it once.
 3. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 4. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
-5. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
+5. Reconcile the branches and rehearse release and recovery in Phase 6; the [pipeline retirement](#pipeline-retirement--one-build-path-before-the-candidate-is-built) lands with batch 2, before the candidate.
 6. Complete Phase 7 against the accepted build, then verify the published artifacts and pages.
 
 For each batch, trace the changed contracts back to their source commits, tests and raw evidence.
@@ -164,6 +164,26 @@ Use only the tokens and shared components of the [design system](02-design-syste
   Check the split outline with Spark and Aura first, because the operator treats it as the product's signature.
   Record each finding with a capture, fix it, and repeat the walk until it finds nothing.
 - [ ] **Exit.** No YEN code presents a window or modal that the inventory did not keep, the design review finds nothing in two walks in a row, and the manual and `public/llms.txt` describe the consolidated views.
+
+#### Pipeline retirement — one build path before the candidate is built
+
+This work makes YEN worse if the signed build comes from another path than the tested one, if a rewritten engine step changes the engine library, or if a gate keeps passing on files that are no longer shipped.
+The old pipeline generates a whole macOS app that 2.000 does not ship; the release scripts and the gates `03`, `04` and `05` still build and inspect that app, and none of them names `yen-app`.
+Every deletion lands before the commit of the next candidate, because the host inputs digest covers `scripts/lib/` and `yen-terminal/overlays/`, and the `zmx` input id hashes the patch plan and 5 pipeline scripts: a later deletion opens every guest and build record again, and an id change always gives other `zmx` bytes.
+Compile only with `54-tracked-build.ts`, and add no row to `retired-paths.tsv`.
+
+- [ ] **Inherited copies are the source.** `53 --check` stops comparing `yen-app/inherited/` with the generated tree, and `53 --write` writes each derivation diff from the tracked copy and the upstream blob; the patch lock goes.
+  A native change to an inherited file is then one edit of the copy plus its diff.
+- [ ] **One build entry point.** `02-sync-versions.sh` writes the host, and the tree becomes `2.000`, build 2000, before the candidate build, because the version is an input of the engine library; `public/stable/version.json` stays until the release.
+  `build-release.sh` prepares the engine, builds it with `-Demit-macos-app=false` and builds `yen-app`; `finalize-build.sh` signs that app with the host's entitlements and dSYMs.
+  The release signs the admitted candidate and does not build again.
+- [ ] **The gates read the host.** `03`, `04`, `05`, `13`, `42`, native test discovery, the verify copy script and `verify-audit-layers.sh` inspect the host's sources and bundle, each with a control that fails when its input is removed.
+- [ ] **One engine and `zmx` step.** Delete every step, patch, pair and helper that changes only `ghostty/macos`; rename what is left to `yen-terminal/prepare-engine.sh` and `scripts/lib/engine-prep/`; define the `zmx` id over the engine inputs only; vendor `zmx` once.
+  Prove that the engine sources did not change with a `diff -r` of two prepared mirrors outside `macos/`, with a file count above 0.
+  Narrow the bundle view from all of `scripts/lib` to the files the resource driver reads.
+- [ ] **Records, tests and documents.** Delete the two-pipeline records (`46`, `47`, `48`, the duty files, `tests/213`, `222`, `223`), regenerate the records that cite pipeline lines, split `tests/45` into its engine part, and rewrite the build sections of [05-infrastructure.md](05-infrastructure.md), [16-rebuild.md](16-rebuild.md), `AGENTS.md` and the `/update-yen` procedure.
+  Search the tree for each retired identifier and require zero references.
+- [ ] **Exit.** A clean-root build through `build-release.sh --build-only` gives the host app with the HEAD commit, and every gate prints a passing receipt on it.
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
@@ -334,18 +354,7 @@ The operator decided that this version ships on the extracted host with the pinn
   Name the recovery owner and verify the restored app and state.
   Use voluntary support reports and local diagnostics.
   Add no desktop telemetry.
-- [ ] Retire the old app-generation pipeline when the release is ready, after recovery is rehearsed.
-  Inventory remaining consumers before removing each overlay, brand rewrite, private header, toolchain workaround or gate.
-  Delete every item whose row says retire, then search the tree for each retired identifier; a hit fails the phase.
-  The engine and zmx still build from the generated mirror, so `INV-overlay-pipeline` and `INV-branding-steps` say keep; their members that change only `ghostty/macos` retire with the reference app, and the overlay files the tracked host reads in place are host sources, not pipeline members.
-  Update the project’s source-editing rule when the tracked host becomes authoritative.
-  Migrate the release workflow, native test discovery, vendor audit and fingerprint checks before deleting the inputs they inspect.
-  A first pass over the tree finds 45 inline steps, 52 macOS patch rows and 37 macOS replacement pairs that only the reference app reads; derive the list again before the removal.
-  Work in this order: the release path builds and signs the tracked host; the gates `03`, `04` and `42`, native test discovery and `verify-audit-layers.sh` read the host; then the macOS-only steps, patches, pairs and helpers go.
-  zmx hashes the phase files 01, 02 and 05 and its patch inputs, so an edit to one gives zmx a new build input id.
-  Remove those steps before the release only if the rebuilt zmx is byte-identical to the rehearsed one; otherwise leave them for the first release after `2.000`.
-  Replace obsolete checks with checks on the new build.
-  Verify clean and incremental rebuilds, run one more upstream update, and retain only dependencies with a demonstrated consumer.
+- [ ] Build the engine bump for inherited copies before the first engine update after `2.000`: `53 --write --to <rev>` makes each new copy as a three-way merge of the current copy and the old and new upstream blobs, and a conflict is an `adapt` disposition.
 - [ ] **Phase exit.** Publish verified build, vendor, test, support and recovery instructions in their owner docs.
   Update project rules, the docs map and public release surfaces to match what shipped.
   Run the declared gates and release checks, record the resulting measurements, and remove completed items from this backlog.
@@ -432,7 +441,7 @@ What is proven:
   The key encoders agree on all 672 cells, and the option-as-alt flip changes the legacy bytes. [VT core replay](16-rebuild.md#vt-core-replay)
 - **Query replies.** `scripts/rebuild/96-app-replies.ts` compares 27 query replies of 1.313 in the guest, with sessions off and on, with the direct pane's; sessions on changes no reply, 23 queries are equal, and the 4 differences have causes, none of them a finding (the DA3 reply, the window grid, the system appearance). [App query replies](16-rebuild.md#app-query-replies)
 - **Linked engines.** `rebuild/rows/linked-engines.jsonl` judges the 18 Mach-O files of 1.313 with no problem, and the same bundle in direct mode fails on the internal framework in the main executable. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)
-- **zmx.** `rebuild/rows/zmx-trace.jsonl` traces the shipped zmx from the pinned archive through nine edit anchors and the input id over 73 inputs to the bundled binary.
+- **zmx.** `rebuild/rows/zmx-trace.jsonl` traces the shipped zmx from the pinned archive through nine edit anchors and the input id over 79 inputs to the bundled binary.
   `rebuild/rows/zmx-options.jsonl` recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
   `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)
 - **A library update.** `rebuild/vt-update/rehearsal.json` exercises the last real library update, 1.0.1 to the pinned 1.0.2, in scratch: both archives verify, no header declaration changes, the package builds and passes on both once `Library.swift`'s second pin moves with `vt-inputs.json`, and 370 of 390 replay runs leave equal states: both releases panic on the reflow fixture, and 1.0.1 answers OSC 72 where 1.0.2 does not. [Library update rehearsal](16-rebuild.md#library-update-rehearsal)

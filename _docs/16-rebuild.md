@@ -2795,7 +2795,7 @@ bun scripts/rebuild/68-linked-engines.ts --bundle <YEN.app> [--direct]
 
 `65-zmx-trace.ts` writes one `zmx-trace` (`ZBT`) row per step of the shipped build, from a fresh download of the pinned archive and the text of `scripts/48-vendor-zmx.sh`.
 The recipe's seven listed source edits are nine anchors, and the trace runs them from an empty environment on a scratch copy.
-The engine input id is recomputed over 73 inputs and must equal both the baseline and the recipe's `--print-input-id`.
+The engine input id is recomputed over 79 inputs and must equal both the baseline and the recipe's `--print-input-id`.
 Further rows name the branded `yen-vt` module, the Zig version, the build flags and fixed build root, the vendored binary, its bundle row and every gate predicate that names zmx.
 `rebuild/zmx/trace.json` adds the attach contract as file and line proofs in the zmx source and the reference app source.
 
