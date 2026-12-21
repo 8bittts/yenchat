@@ -101,9 +101,12 @@ describe("one alert sound", () => {
 	test("Settings shows one sound row with the existing picker", () => {
 		const panes = source("Sources/Features/Settings/SettingsStudioPanes.swift");
 		const pane = block(panes, "struct SettingsNotificationsPane: View");
-		const section = block(pane, 'Section("Alert Sounds")');
-		expect(section).not.toContain("ForEach");
-		expect(section).toContain("soundPicker");
+		// The one sound row sits under the Notifications status row.
+		const section = block(pane, "SettingsStudioForm {");
+		const first = block(section.slice(section.indexOf("Section")), "Section");
+		expect(first).toContain('LabeledContent("Notifications")');
+		expect(first.match(/soundPicker\(/g)?.length).toBe(1);
+		expect(pane.match(/soundPicker\(/g)?.length).toBe(2);
 		expect(pane.match(/\bPicker\(/g)?.length).toBe(2);
 		for (const gone of ["volume", "deliveryMode"])
 			expect(pane, gone).not.toContain(gone);

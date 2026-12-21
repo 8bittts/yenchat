@@ -819,6 +819,8 @@ struct SettingsNotificationsPane: View {
                     }
                 }
                 .help(controller.notificationAuthorizationDetailLine)
+
+                soundPicker(sounds: sounds)
             }
 
             Section("When a Command Finishes") {
@@ -875,10 +877,6 @@ struct SettingsNotificationsPane: View {
                         SettingsStudioCaution(text: Self.noDeliveryWarning)
                     }
                 }
-            }
-
-            Section("Alert Sounds") {
-                soundPicker(sounds: sounds)
             }
 
             Section("While YEN Is Active") {

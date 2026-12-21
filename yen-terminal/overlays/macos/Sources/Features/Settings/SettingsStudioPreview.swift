@@ -144,7 +144,7 @@ struct SettingsStudioPreview: View {
             line(prompt + [("swift build", theme.foreground), (" -c release", dim)]),
             line([("Compiling", theme.palette[5]), (" YEN", theme.foreground), (" (42 sources)", dim)]),
             line([("Build complete!", theme.palette[1]), (" (3.41s)", dim)]),
-            line(prompt + [("yen", theme.palette[0]), (" theme", theme.foreground), (" --list", theme.palette[2])]),
+            line(prompt + [("yen", theme.palette[0]), (" sessions", theme.foreground), (" list", theme.palette[2])]),
         ]
     }
 

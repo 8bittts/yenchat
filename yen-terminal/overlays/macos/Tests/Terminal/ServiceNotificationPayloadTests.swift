@@ -144,6 +144,8 @@ struct ServiceNotificationPayloadTests {
         #expect(NotificationAuthorizationStatusPolicy.statusLabel(for: .denied) == "Blocked")
         #expect(NotificationAuthorizationStatusPolicy.actionTitle(for: .notDetermined) == "Grant")
         #expect(NotificationAuthorizationStatusPolicy.actionTitle(for: .authorized) == "Open Settings")
+        // Blocked opens System Settings, as the Dictation permission rows do.
+        #expect(NotificationAuthorizationStatusPolicy.actionTitle(for: .denied) == "Open Settings")
         #expect(NotificationAuthorizationStatusPolicy.actionHint(for: .notDetermined) == "Requests notification permission")
         #expect(NotificationAuthorizationStatusPolicy.actionHint(for: .denied) == "Opens notification settings")
     }

@@ -31,9 +31,7 @@ enum NotificationAuthorizationStatusPolicy {
         switch status {
         case .notDetermined:
             return "Grant"
-        case .denied:
-            return "Fix"
-        case .authorized, .provisional, .ephemeral:
+        case .denied, .authorized, .provisional, .ephemeral:
             return "Open Settings"
         @unknown default:
             return "Open Settings"

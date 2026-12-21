@@ -93,7 +93,7 @@ struct LimitAlertsPreference: View {
     var body: some View {
         Toggle(isOn: $enabled) {
             SettingsStudioLabel(title: "Limit Alerts",
-                                hint: "Notify at 80% and 95% of a plan limit. Notifications → Alert Sounds sets the sound.")
+                                hint: "Notify at 80% and 95% of a plan limit.")
         }
         .accessibilityLabel("Limit Alerts")
     }
