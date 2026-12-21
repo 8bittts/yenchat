@@ -34,6 +34,7 @@ import {
 	PANE_OTHER_ROWS,
 	type PaneRecord,
 	PC_DIR,
+	PC_RECORDS,
 	PC_RUNS,
 	paneFindings,
 	paneLines,
@@ -159,10 +160,36 @@ describe("the pane contract runs (ruling Q5)", () => {
 				.filter((f) => !(f in PANE_OTHER_ROWS))
 				.sort(),
 		).toEqual([...PANE_ROWS].sort());
+		// A pane row passes only when both committed records stand and the
+		// candidate's record holds the row's fact; otherwise it stays pending.
+		const committed = (id: string) => {
+			const path = join(ROOT, PC_RECORDS, `${id}.json`);
+			return existsSync(path)
+				? (JSON.parse(readFileSync(path, "utf8")) as PaneRecord)
+				: null;
+		};
+		const signed = JSON.parse(
+			readFileSync(join(ROOT, "rebuild/build/candidate/signed.json"), "utf8"),
+		) as { source: { commit: string } };
+		const commit = signed.source.commit.slice(0, 7);
+		const candidate = committed("pc-candidate");
+		const control = committed("pc-control");
+		const stand =
+			candidate !== null &&
+			control !== null &&
+			paneFindings(candidate, commit).length === 0 &&
+			paneFindings(control, commit).length === 0;
+		const held = new Set(
+			candidate
+				? judgePane(candidate)
+						.filter((f) => f.holds)
+						.map((f) => f.fact)
+				: [],
+		);
 		for (const fact of PANE_ROWS)
 			expect({ fact, status: rowOf(`ECA-${fact}`).status }).toEqual({
 				fact,
-				status: "pending",
+				status: stand && held.has(fact) ? "pass" : "pending",
 			});
 	});
 
