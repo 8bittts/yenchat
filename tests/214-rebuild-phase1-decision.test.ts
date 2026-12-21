@@ -361,7 +361,7 @@ describe("owner docs agree with the tracked sources they describe", () => {
 		}
 		expect(menu.length).toBeGreaterThan(0);
 		expect(committed("_docs/13-desktop-features.md")).toContain(
-			`**Quick Terminal** (\`Ctrl + Backtick\`, global, shown in the ${menu} menu).`,
+			`**Quick Terminal** (\`Ctrl + Backtick\` while YEN is active, shown in the ${menu} menu).`,
 		);
 	});
 
