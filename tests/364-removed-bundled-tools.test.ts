@@ -27,7 +27,6 @@ const PIPELINE_FILES = [
 	"scripts/13-scan-artifact-fingerprints.sh",
 	"scripts/03-verify-components.sh",
 	"scripts/04-verify-branding.sh",
-	"scripts/05-detect-failures.sh",
 	"scripts/40-vendor-parity-snapshot.sh",
 	"scripts/lib/vendor-manifest.sh",
 	"scripts/lib/vendor-binary.sh",
@@ -186,6 +185,16 @@ describe("bundle and release lists", () => {
 			"scripts/lib/bundle-resource-phases/05-shell-integration.sh",
 		);
 		expect(shell).not.toMatch(/lazygit/i);
+	});
+
+	test("the release check requires no removed binary or its config", () => {
+		// The shell wrappers, command files, init and help names in this file
+		// belong to the CLI removal and its own contract.
+		const text = read("scripts/05-detect-failures.sh");
+		expect(text).not.toMatch(
+			/\$RESOURCES\/bin\/(lazygit|btop|fastfetch|fd|rg|ya)["/]/,
+		);
+		expect(text).not.toMatch(/yen\/lazygit\/|companion \(ya\)/);
 	});
 
 	test("the release check still requires every kept binary", () => {
