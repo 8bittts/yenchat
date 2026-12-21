@@ -806,6 +806,8 @@ describe("generated-tree predicates: scratch copies with no generated tree", () 
 			"scripts/lib/units/02-sync-versions.units",
 			"public/stable/version.json",
 			"package.json",
+			"rebuild/tracked/project-model.json",
+			"yen-app/YEN.xcodeproj/project.pbxproj",
 		]);
 		const closed = runIn(dir, "bash", ["scripts/02-sync-versions.sh"], false);
 		expect(closed.status).not.toBe(0);

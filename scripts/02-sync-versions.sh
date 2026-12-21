@@ -85,10 +85,37 @@ if [ -f "$REPO_ROOT/package.json" ]; then
     fi
 fi
 
+# 2. The tracked host: its project and the model 53-tracked-host.ts renders
+# that project from. Both are tracked, so the generated-tree opt-out does not
+# cover them.
+for host_file in "rebuild/tracked/project-model.json" "yen-app/YEN.xcodeproj/project.pbxproj"; do
+    if [ ! -f "$REPO_ROOT/$host_file" ]; then
+        echo "ERROR: $host_file is missing, so the host version cannot be synced"
+        gate_unit_skipped version-validation "precondition failed"
+        gate_unit_skipped file-sync "not reached"
+        gate_end 1
+    fi
+done
+HOST_MODEL="$REPO_ROOT/rebuild/tracked/project-model.json"
+HOST_PROJECT="$REPO_ROOT/yen-app/YEN.xcodeproj/project.pbxproj"
+sed -i '' -E "s/\"MARKETING_VERSION\": \"[0-9]+\.[0-9]+\"/\"MARKETING_VERSION\": \"$VERSION\"/g; s/\"CURRENT_PROJECT_VERSION\": \"[0-9]+\"/\"CURRENT_PROJECT_VERSION\": \"$VERSION_INT\"/g" "$HOST_MODEL"
+sed -i '' -E "s/MARKETING_VERSION = [0-9]+\.[0-9]+;/MARKETING_VERSION = $VERSION;/g; s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $VERSION_INT;/g" "$HOST_PROJECT"
+if grep -Eq "\"MARKETING_VERSION\": \"([^\"]*)\"" "$HOST_MODEL" &&
+    ! grep -E "\"(MARKETING_VERSION|CURRENT_PROJECT_VERSION)\": " "$HOST_MODEL" | grep -Ev "\"MARKETING_VERSION\": \"$VERSION\"|\"CURRENT_PROJECT_VERSION\": \"$VERSION_INT\"" > /dev/null &&
+    grep -q "MARKETING_VERSION = $VERSION;" "$HOST_PROJECT" &&
+    ! grep -E "(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = " "$HOST_PROJECT" | grep -Ev "MARKETING_VERSION = $VERSION;|CURRENT_PROJECT_VERSION = $VERSION_INT;" > /dev/null; then
+    UPDATED+=("tracked host")
+else
+    echo "ERROR: a version field of the tracked host was not set to $VERSION ($VERSION_INT)"
+    gate_unit_skipped version-validation "precondition failed"
+    gate_unit_skipped file-sync "not reached"
+    gate_end 1
+fi
+
 # Note: CLI version is now dynamic (reads from bundled version.json at runtime)
 # No need to update yen-cli/lib/common.sh or yen-cli/bin/yen
 
-# 2. Update Xcode project
+# 3. Update the generated Xcode project
 XCODE_PROJECT="$REPO_ROOT/yen-terminal/ghostty/macos/YEN.xcodeproj/project.pbxproj"
 if [ -f "$XCODE_PROJECT" ]; then
     sed -i '' "s/MARKETING_VERSION = [0-9][0-9]*\.[0-9][0-9]*/MARKETING_VERSION = $VERSION/g" "$XCODE_PROJECT"
@@ -123,7 +150,7 @@ else
     missing_generated_target "Xcode project" "$XCODE_PROJECT"
 fi
 
-# 3. Update YEN-Info.plist
+# 4. Update the generated YEN-Info.plist
 INFO_PLIST="$REPO_ROOT/yen-terminal/ghostty/macos/YEN-Info.plist"
 if [ -f "$INFO_PLIST" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$INFO_PLIST" 2>/dev/null || \
