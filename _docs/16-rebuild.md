@@ -2028,6 +2028,14 @@ Each family has a run of 1.313, a run of the candidate and a control, and every 
 - `interrupt`: the app is killed after the first and before the last of seven sessions is back; the session of the interrupted launch's own window is the eighth.
 - `limit`: eleven sessions in two windows with splits, with a sweep each 10 s and a grace of 40 s.
 
+`se-ops-release`, `se-ops-candidate` and `se-ops-control` are the `ops` family: the operations a person does in a running app, each with one control break (`ops` in `lib/guest-sessions-plan.ts`, `opsFlow` in `lib/guest-sessions-flow.ts`).
+Each run keeps one app through four launches, the first three ended by a quit and the last by `SIGKILL`; the control runs 1.313, the release and candidate runs must agree (`PAIRS`), and the ESS rows read the candidate and the control.
+The first launch opens pane `a`, makes a split and a tab from it through the app's actions, opens four more panes, undoes the close of `u` within the 5 s undo window, closes `k` and waits past the window and a sweep at the 10 s interval, and closes `q` just before the quit.
+While no app runs the run kills the daemon of `d`; the second launch opens `p`, turns persistent sessions off and makes a tab `n` from it.
+The third launch keeps sessions off with the reaper at 5 s and an orphan `o` that another copy owns, and the last launch turns sessions on in a home whose socket path passes 103 bytes and opens pane `l`.
+The facts are `own-session` (the split and the tab each have a session of their own), `undo-keeps`, `close-ends` (the session ends and a sweep removes its records), `quit-ends` (`q` ends at the quit and gets no window back), `fresh-shell` (`d` gets a new shell in its folder), `owner-rewritten` (the owner record names each launch's process), `new-tab-ephemeral`, the survival facts and the client of `p` in the third launch, `reaper-off` (no sweep runs and the orphan outlives three intervals) and `long-path-ephemeral` (pane `l` runs with no session and no socket).
+The control breaks each fact once (`CONTROL_FAILS.ops`): it makes the split and the tab with sessions off, undoes after 8 s, closes neither `k` nor `q`, leaves `d` alive, locks the owner record of `a`, opens `p` with sessions off and turns them on for the tab and the reaper, and uses a home whose socket path fits.
+
 `se-upgrade-killone` is the `relaunch` plan of `se-upgrade` with one relaunch, to the candidate by a quit, and the daemon of pane `a` ended while no app runs (`killed` in the plan).
 The restore gives that pane a new session under the same UUID, so the run asks the old shell nothing after the relaunch and finds the pane's fresh shell in its folder instead.
 The killed session's daemon, shell, trap and counter facts must fail, and its row names the cause `killed-before-relaunch`; a survival fact of it that holds is a finding, because the check then cannot tell it from the session the restore built.
