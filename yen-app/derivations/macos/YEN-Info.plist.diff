@@ -26,31 +26,34 @@
 +	<string>YEN uses your microphone for Option + Space speech-to-text dictation in any app.</string>
 +	<key>NSPhotoLibraryUsageDescription</key>
 +	<string>YEN uses Photos to shuffle videos when you choose Shuffle from Photos for your wallpaper.</string>
-@@ -107,2 +105,8 @@
+@@ -107 +105,5 @@
 -	<key>SUEnableAutomaticChecks</key>
--	<false/>
 +	<key>NSSpeechRecognitionUsageDescription</key>
 +	<string>YEN uses speech recognition to convert speech to text when you hold Option + Space to dictate.</string>
 +	<key>OSAScriptingDefinition</key>
 +	<string>YEN.sdef</string>
++	<key>SUAllowsAutomaticUpdates</key>
+@@ -108,0 +111,6 @@
++	<key>SUEnableAutomaticChecks</key>
++	<true/>
 +	<key>SUEnableInstallerLauncherService</key>
 +	<true/>
 +	<key>SUFeedURL</key>
 +	<string>https://yen.chat/stable/appcast.xml</string>
-@@ -110 +114 @@
+@@ -110 +118 @@
 -	<string>wsNcGf5hirwtdXMVnYoxRIX/SqZQLMOsYlD3q3imeok=</string>
 +	<string>0Gr0zoQweDjkOPIj9VSnNZzlTSTrnHlHnAIcwaXbmkU=</string>
-@@ -114,4 +117,0 @@
+@@ -114,4 +121,0 @@
 -			<key>UTTypeIdentifier</key>
 -			<string>com.mitchellh.ghosttySurfaceId</string>
 -			<key>UTTypeDescription</key>
 -			<string>Ghostty Surface Identifier</string>
-@@ -121,0 +122,4 @@
+@@ -121,0 +126,4 @@
 +			<key>UTTypeDescription</key>
 +			<string>YEN Surface Identifier</string>
 +			<key>UTTypeIdentifier</key>
 +			<string>com.yenchat.yenSurfaceId</string>
-@@ -125,0 +130,4 @@
+@@ -125,0 +134,4 @@
 +	<key>YENBuild</key>
 +	<string></string>
 +	<key>YENCommit</key>

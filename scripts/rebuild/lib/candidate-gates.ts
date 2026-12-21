@@ -358,7 +358,7 @@ export const SKIPPED: Skipped[] = [
 	skip(
 		"05-sparkle-keys",
 		DETECT,
-		"SUEnableInstallerLauncherService, SUFeedURL and SUPublicEDKey checks",
+		"SUEnableInstallerLauncherService, SUFeedURL, SUPublicEDKey, SUEnableAutomaticChecks and SUAllowsAutomaticUpdates checks",
 		"The candidate root is given no Sparkle key.",
 	),
 	skip(

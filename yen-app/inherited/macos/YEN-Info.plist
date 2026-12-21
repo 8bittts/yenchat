@@ -106,6 +106,10 @@
 	<string>YEN uses speech recognition to convert speech to text when you hold Option + Space to dictate.</string>
 	<key>OSAScriptingDefinition</key>
 	<string>YEN.sdef</string>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 	<key>SUFeedURL</key>

@@ -12,6 +12,7 @@ source "$REPO_ROOT/scripts/lib/gate-receipt.sh"
 source "$REPO_ROOT/scripts/lib/upstream.sh"
 source "$REPO_ROOT/scripts/lib/ghostty-paths.sh"
 source "$REPO_ROOT/scripts/lib/sparkle-runtime-floor.sh"
+source "$REPO_ROOT/scripts/lib/sparkle-update-keys.sh"
 cd "$REPO_ROOT/yen-terminal"
 
 gate_begin 04-verify-branding
@@ -155,17 +156,15 @@ if subject_present f "ghostty/macos/Sources/Features/Update/UpdateController.swi
     grep -q "SPUStandardUpdaterController\|SPUUpdater" ghostty/macos/Sources/Features/Update/UpdateController.swift || add_issue "UpdateController not using Sparkle API"
 fi
 
-# Check 12: Sparkle auto-update defaults to permission dialog (SUEnableAutomaticChecks absent)
-AUTO_UPDATE=0
-# Plist must NOT contain SUEnableAutomaticChecks (let Sparkle show first-launch permission dialog)
-if [ -f "ghostty/macos/YEN-Info.plist" ] && ! grep -q '<key>SUEnableAutomaticChecks</key>' ghostty/macos/YEN-Info.plist; then
-    AUTO_UPDATE=$((AUTO_UPDATE + 1))
+# Check 12: Sparkle checks daily without a question and downloads nothing on its own
+SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "ghostty/macos/YEN-Info.plist")" || add_issue "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"
+# AppDelegate must not force-disable checks or turn on automatic downloads
+if [ ! -f "ghostty/macos/Sources/App/AppDelegate.swift" ]; then
+    add_issue "AppDelegate.swift missing, so the Sparkle update defaults cannot be checked"
+elif grep -q 'automaticallyChecksForUpdates = false' ghostty/macos/Sources/App/AppDelegate.swift ||
+    grep -q 'automaticallyDownloadsUpdates' ghostty/macos/Sources/App/AppDelegate.swift; then
+    add_issue "AppDelegate overrides the Sparkle update defaults (automaticallyChecksForUpdates = false or automaticallyDownloadsUpdates)"
 fi
-# AppDelegate must not force-disable checks when config is unset (let Sparkle manage its own defaults)
-if [ -f "ghostty/macos/Sources/App/AppDelegate.swift" ] && ! grep -q 'automaticallyChecksForUpdates = false' ghostty/macos/Sources/App/AppDelegate.swift; then
-    AUTO_UPDATE=$((AUTO_UPDATE + 1))
-fi
-[ "$AUTO_UPDATE" -lt 2 ] && add_issue "Sparkle auto-update permission dialog not properly configured (SUEnableAutomaticChecks must be absent, AppDelegate must not force-disable)"
 
 # Check 12b: Screen capture usage key stays removed (own-window capture path)
 if [ -f "ghostty/macos/YEN-Info.plist" ] && grep -q '<key>NSScreenCaptureUsageDescription</key>' ghostty/macos/YEN-Info.plist; then

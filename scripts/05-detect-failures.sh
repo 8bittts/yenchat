@@ -22,6 +22,7 @@ source "$REPO_ROOT/scripts/lib/release-constants.sh"
 source "$REPO_ROOT/scripts/lib/copy-on-select-compat.sh"
 source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
 source "$REPO_ROOT/scripts/lib/appcast-notes.sh"
+source "$REPO_ROOT/scripts/lib/sparkle-update-keys.sh"
 ## privileged-surface-utils.sh — no longer needed here (promoted to 03-verify-components.sh)
 
 FAILED=0
@@ -493,6 +494,9 @@ else
         PUB_KEY=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$INFO_PLIST" 2>/dev/null || echo "")
         [ -z "$PUB_KEY" ] && fail "SUPublicEDKey missing"
 
+        # Daily checks without a question; nothing downloads before Download.
+        SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "$INFO_PLIST")" || fail "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"
+
         # The privacy prompts must carry YEN's own text. A project build setting
         # for the same key overrides YEN-Info.plist and ships upstream's generic
         # "A program running within YEN" text instead.
@@ -554,6 +558,8 @@ NESTED_IDS
             echo "$MAIN_VERSION" | grep -Eq -- '-[A-Za-z0-9._-]+\+[0-9a-f]{7,}$' && \
                 fail "Main binary version leaks branch/hash provenance: $MAIN_VERSION"
         fi
+    else
+        fail "Info.plist or PlistBuddy missing, so the Sparkle keys cannot be checked: $INFO_PLIST"
     fi
 
     # Tiered CLI action policy checks

@@ -48,10 +48,12 @@ if [ -f "$INFO_PLIST" ]; then
     plist_upsert "$INFO_PLIST" "SUFeedURL" "string" "https://yen.chat/stable/appcast.xml"
     plist_upsert "$INFO_PLIST" "SUEnableInstallerLauncherService" "bool" "true"
 
-    # Remove SUEnableAutomaticChecks so Sparkle uses its built-in first-launch permission
-    # dialog (best practice). When absent, Sparkle asks the user on first launch whether to
-    # enable automatic update checks. Explicit `auto-update` config values override in AppDelegate.
-    plist_delete "$INFO_PLIST" "SUEnableAutomaticChecks"
+    # Check once a day without a question, and download nothing before the user
+    # presses Download in Settings > General. `auto-update` in config.yen can
+    # turn the checks off; it never turns on automatic downloads.
+    plist_upsert "$INFO_PLIST" "SUEnableAutomaticChecks" "bool" "true"
+    plist_upsert "$INFO_PLIST" "SUAllowsAutomaticUpdates" "bool" "false"
+    plist_delete "$INFO_PLIST" "SUAutomaticallyUpdate"
 
     # Ensure minimum supported macOS is explicit in app metadata.
     plist_upsert "$INFO_PLIST" "LSMinimumSystemVersion" "string" "$YEN_MIN_MACOS"
