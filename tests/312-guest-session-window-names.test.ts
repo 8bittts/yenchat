@@ -35,8 +35,8 @@ import {
 	ERRORS_TITLE,
 	FAMILY_FACTS,
 	NAMES_STATES,
-	planDigest,
 	POP_UP_MENU_LEVEL,
+	planDigest,
 	SESSION_RUNS,
 	SESSIONS_DIR,
 	type SessionPlan,
@@ -293,7 +293,9 @@ describe("what the check reads of the window names", () => {
 			findingsOf(RUN, (r) => {
 				must(r.windows?.t2).running_pid = 1;
 			}),
-		).toEqual(["the window reading t2 ran beside another process than launch 3"]);
+		).toEqual([
+			"the window reading t2 ran beside another process than launch 3",
+		]);
 		expect(
 			findingsOf(RUN, (r) => {
 				must(r.windows?.t2).installed_sha256 = pins.candidate.executable_sha256;
@@ -353,7 +355,9 @@ describe("the window names scripts", () => {
 			"utf8",
 		);
 		expect(runner).not.toMatch(/["`]se-(config|names)-/);
-		expect(runner).toMatch(/this\.g\(\s*NAMES_FILES_STEP, namesFilesScript\(\)\)/);
+		expect(runner).toMatch(
+			/this\.g\(\s*NAMES_FILES_STEP, namesFilesScript\(\)\)/,
+		);
 		expect(runner).toMatch(
 			/this\.g\(\s*on \? CONFIG_STEPS\.add : CONFIG_STEPS\.remove,/,
 		);
@@ -361,19 +365,16 @@ describe("the window names scripts", () => {
 
 	test("name the reason before a stop", () => {
 		const text = configLineScript(BAD_CONFIG, true);
-		expect(text).toContain('echo "stopped=an app runs while the config changes"');
+		expect(text).toContain(
+			'echo "stopped=an app runs while the config changes"',
+		);
 		expect(text).toContain('echo "stopped=the home has no config file"');
 		for (const line of text.split("\n").filter((l) => /\bexit 1\b/.test(l)))
 			expect(line).toContain("stopped=");
 	});
 
 	test("send no input event and touch no privacy setting", () => {
-		for (const text of [
-			...scripts,
-			NAMES_AE_SCRIPT,
-			NAMES_WL_SCRIPT,
-			NAMES_JS,
-		])
+		for (const text of [...scripts, NAMES_AE_SCRIPT, NAMES_WL_SCRIPT, NAMES_JS])
 			expect(text).not.toMatch(
 				/pkill|killall|keystroke|key code|System Events|pbcopy|pbpaste|tccutil|TCC\.db|sudo|python|AXIsProcessTrustedWithOptions/,
 			);
@@ -389,7 +390,9 @@ describe("the window names scripts", () => {
 
 	test("ask the app's dictionary under a timeout, and keep a refusal as a value", () => {
 		expect(NAMES_AE_SCRIPT).toMatch(/^try\nwith timeout of 12 seconds\n/);
-		expect(NAMES_AE_SCRIPT).toContain('on error m number e\nreturn "ae=error " & e');
+		expect(NAMES_AE_SCRIPT).toContain(
+			'on error m number e\nreturn "ae=error " & e',
+		);
 	});
 
 	const compiles = (language: string, text: string, ext: string) => {
@@ -417,7 +420,13 @@ describe("the window names scripts", () => {
 				"cg_window=0|1|800x600|=caf\u00e9",
 			].join("\n"),
 			encoding: "utf8",
-			env: { HOME: "/Users/dev", YEN_U: "dev", YEN_N: "lima-x", YEN_F: "" },
+			env: {
+				NODE_ENV: "test",
+				HOME: "/Users/dev",
+				YEN_U: "dev",
+				YEN_N: "lima-x",
+				YEN_F: "",
+			},
 		});
 		expect(r.status).toBe(0);
 		expect(r.stdout).toBe(
@@ -429,12 +438,8 @@ describe("the window names scripts", () => {
 			].join("\n"),
 		);
 		// Only the names asks are rewritten; a layout keeps its lines.
-		expect(askScript("a", "script", "t0-a", "layout")).not.toContain(
-			"YEN_U=",
-		);
-		expect(askScript("a", "script", "t0-a-ae", "names-ae")).toContain(
-			"YEN_U=",
-		);
+		expect(askScript("a", "script", "t0-a", "layout")).not.toContain("YEN_U=");
+		expect(askScript("a", "script", "t0-a-ae", "names-ae")).toContain("YEN_U=");
 	});
 
 	test("refuse an argument that could leave its quotes", () => {
@@ -510,8 +515,8 @@ describe("what a window reading keeps", () => {
 
 	test("a refused, timed-out or unanswered event is a status", () => {
 		const status = (lines: string[], extra = {}) =>
-			windowsOf(ae(lines, extra), ae(["cg=ok", "cg_count=0"]), null)
-				.dictionary.status;
+			windowsOf(ae(lines, extra), ae(["cg=ok", "cg_count=0"]), null).dictionary
+				.status;
 		expect(status(["ae=error -1743"])).toBe("refused");
 		expect(status(["ae=error -1712"])).toBe("timeout");
 		expect(status(["ae=error -600"])).toBe("not-running");
@@ -523,11 +528,8 @@ describe("what a window reading keeps", () => {
 
 	test("a name that could hold a private path is not kept", () => {
 		const name = (n: string) =>
-			windowsOf(
-				ae(["ae=ok", `ae_window=1|${UUID} |${n}`]),
-				ae(["cg=ok"]),
-				null,
-			).dictionary.windows[0]?.name;
+			windowsOf(ae(["ae=ok", `ae_window=1|${UUID} |${n}`]), ae(["cg=ok"]), null)
+				.dictionary.windows[0]?.name;
 		expect(name("/Users/Shared/yen-run/se/work/a")).toBe(
 			"/Users/Shared/yen-run/se/work/a",
 		);

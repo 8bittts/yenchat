@@ -252,8 +252,13 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 	// Ruling 5.
 	"ESS-rollback-after-candidate-state": waits(
 		"a guest probe of the window names",
-		"The window names after the rollback are read from a pane, with a bad config line that must show the Configuration Errors window as the control; nothing is coded until the probe.",
-		[{ run: "se-upgrade", facts: SURVIVAL }, RELAUNCH_CONTROL],
+		"se-names-probe reads the app's windows from a pane, by the app's dictionary and by the window server's list, with one normal window and with a bad config line; se-rollback-names and its control, which adds that line before the rollback's launch, tell the Configuration Errors window by its level or its name, and the probe must confirm that shape before the row is judged.",
+		[
+			{ run: "se-upgrade", facts: [...SURVIVAL, "layout"] },
+			RELAUNCH_CONTROL,
+			{ run: "se-rollback-names", facts: ["no-config-errors"] },
+			{ run: "se-rollback-names-control", facts: [] },
+		],
 	),
 	// Judged by the zmx build runs: a session 1.313 started, used with the candidate's CLI.
 	"ESS-zmx-build-per-session": {

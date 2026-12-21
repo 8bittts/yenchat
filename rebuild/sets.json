@@ -1970,6 +1970,7 @@
 					"long-quit",
 					"macos-floor",
 					"new-tab-ephemeral",
+					"no-config-errors",
 					"not-adopted",
 					"own-session",
 					"owner-rewritten",

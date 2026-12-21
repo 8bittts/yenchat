@@ -717,6 +717,39 @@ describe("the operations scripts", () => {
 			/this\.g\(\s*waitStep\(seconds\), waitScript\(seconds\)\)/,
 		);
 	});
+	test("the window names and config steps are named by the markers their scripts print", async () => {
+		const lib = (await import(
+			"../scripts/rebuild/lib/guest-sessions"
+		)) as Record<string, unknown>;
+		const namesStep = lib.NAMES_FILES_STEP as string | undefined;
+		const configSteps = lib.CONFIG_STEPS as
+			| { add: string; remove: string }
+			| undefined;
+		const namesFiles = lib.namesFilesScript as (() => string) | undefined;
+		const configLine = lib.configLineScript as
+			| ((line: string, on: boolean) => string)
+			| undefined;
+		expect(typeof namesStep).toBe("string");
+		expect(typeof namesFiles).toBe("function");
+		expect(typeof configLine).toBe("function");
+		if (!namesStep || !configSteps || !namesFiles || !configLine) return;
+		expect(namesFiles()).toContain(`echo "marker=${namesStep}"`);
+		expect(configLine("no-such-key = 1", true)).toContain(
+			`echo "marker=${configSteps.add}"`,
+		);
+		expect(configLine("no-such-key = 1", false)).toContain(
+			`echo "marker=${configSteps.remove}"`,
+		);
+		const runner = readFileSync(
+			join(import.meta.dir, "../scripts/rebuild/99-guest-sessions.ts"),
+			"utf8",
+		);
+		expect(runner).not.toMatch(/["`]se-(names|config)-/);
+		// The names asks take their step from the ask's own tag, as every ask does.
+		expect(runner).toMatch(
+			/`se-ask-\$\{tag\}`,\s*askScript\(label, "script", tag,/,
+		);
+	});
 	const parses = (text: string) => {
 		const r = spawnSync("/bin/sh", ["-n"], { input: text, encoding: "utf8" });
 		expect(r.stderr).toBe("");

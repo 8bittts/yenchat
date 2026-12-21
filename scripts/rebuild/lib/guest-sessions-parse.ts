@@ -8,6 +8,7 @@ import type {
 	BuildUse,
 	CliSeen,
 	CommandResult,
+	ConfigEdit,
 	CopiesSeen,
 	CounterLine,
 	Ephemeral,
@@ -20,6 +21,7 @@ import type {
 	PaneRecord,
 	SessionLook,
 	StaleListing,
+	WindowReading,
 } from "./guest-sessions-judge";
 import { CLI_FACTS, LOOPBACK_FACTS } from "./guest-sessions-plan";
 import type { ProcessFact } from "./guest-survival";
@@ -424,3 +426,126 @@ export function cliOf(kv: Markers): CliSeen {
 	}
 	return { ...inPlace(kv), checks };
 }
+
+// ---- window names ----
+
+/** The `line_<n>` values of a names ask, in order. */
+const linesOf = (kv: Markers): string[] => {
+	const out: string[] = [];
+	for (let i = 1; kv.has(`line_${i}`); i++) out.push(kv.get(`line_${i}`) ?? "");
+	return out;
+};
+
+/** The value of the first `<key>=<value>` line, or undefined. */
+const lineValue = (lines: string[], key: string): string | undefined =>
+	lines.find((l) => l.startsWith(`${key}=`))?.slice(key.length + 1);
+
+/**
+ * A window title as the guest printed it, its home, user and host names
+ * already replaced: kept when it is printable ASCII of at most 120 bytes that
+ * names no home folder, else only its length.
+ */
+function titleOf(v: string): string {
+	const kept =
+		/^[\x20-\x7e]{0,120}$/.test(v) && !/\/Users\/(?!Shared(\/|$))/.test(v);
+	return kept ? v : `<other ${v.length}>`;
+}
+
+/** How one names ask went when it printed no status line of its own. */
+function askStatus(kv: Markers): string | null {
+	if (kv.get("asked") !== "yes") return "no-answer";
+	const exit = num(kv.get("exit"));
+	if (exit !== 0) return `exit-${exit ?? "none"}`;
+	return null;
+}
+
+/** The AppleScript error numbers a refused, timed-out or absent app gives. */
+const AE_ERRORS: Record<string, string> = {
+	"-1743": "refused",
+	"-1712": "timeout",
+	"-600": "not-running",
+	"-609": "not-running",
+};
+
+function dictionaryOf(
+	kv: Markers,
+	probe: string | null,
+): WindowReading["dictionary"] {
+	const lines = linesOf(kv);
+	const status = askStatus(kv) ?? lineValue(lines, "ae");
+	const error = status?.match(/^error (-?\d+)$/)?.[1];
+	const windows = (status === "ok" ? lines : [])
+		.filter((l) => l.startsWith("ae_window="))
+		.map((l) => {
+			const [, ids = "", ...name] = l.slice("ae_window=".length).split("|");
+			const panes = ids.split(" ").filter((id) => UUID.test(id));
+			return {
+				name: titleOf(name.join("|")),
+				panes,
+				probe: probe !== null && panes.includes(probe),
+			};
+		});
+	return {
+		asked: word(kv.get("asked")),
+		exit: num(kv.get("exit")),
+		status:
+			status === undefined
+				? "no-output"
+				: error !== undefined
+					? (AE_ERRORS[error] ?? `error-${Math.abs(Number(error))}`)
+					: word(status),
+		windows,
+	};
+}
+
+function serverOf(kv: Markers): WindowReading["server"] {
+	const lines = linesOf(kv);
+	const raw = askStatus(kv) ?? lineValue(lines, "cg");
+	const status =
+		raw === undefined
+			? "no-output"
+			: raw.startsWith("error")
+				? "error"
+				: word(raw);
+	const windows = (status === "ok" ? lines : [])
+		.filter((l) => l.startsWith("cg_window="))
+		.map((l) => {
+			const [layer, on, size = "", ...name] = l
+				.slice("cg_window=".length)
+				.split("|");
+			const title = name.join("|");
+			return {
+				layer: num(layer),
+				onscreen: on === "1",
+				size: /^\d{1,5}x\d{1,5}$/.test(size) ? size : "none",
+				name: title.startsWith("=") ? titleOf(title.slice(1)) : null,
+			};
+		});
+	return {
+		asked: word(kv.get("asked")),
+		exit: num(kv.get("exit")),
+		status,
+		pid: num(lineValue(lines, "cg_pid")),
+		screen_capture: word(lineValue(lines, "cg_screen")),
+		accessibility: word(lineValue(lines, "cg_ax")),
+		windows,
+	};
+}
+
+/** One window reading from its two asks; `probe` is the pane id of the pane that read, whose window is marked. */
+export const windowsOf = (
+	dictionary: Markers,
+	server: Markers,
+	probe: string | null,
+): WindowReading => ({
+	...inPlace(dictionary),
+	dictionary: dictionaryOf(dictionary, probe),
+	server: serverOf(server),
+});
+
+/** One config edit as its step reported it. */
+export const configEditOf = (
+	kv: Markers,
+	line: string,
+	on: boolean,
+): ConfigEdit => ({ line, on, count: num(kv.get("config_count")) });

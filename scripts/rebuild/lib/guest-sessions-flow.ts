@@ -10,11 +10,14 @@ import type {
 	WatchMode,
 } from "./guest-sessions";
 import {
+	BAD_CONFIG,
 	BUILD_STAGE,
 	BUILD_WATCH,
 	COPIES_STAGE,
 	INHERITED,
 	LONG_HOME,
+	NAMES_SETTLE_SECONDS,
+	NAMES_STATES,
 	type Pane,
 	PLANTED_SESSION,
 	REAPER_FIRST_WATCH,
@@ -37,8 +40,12 @@ export interface Steps {
 	screen(stage: string, label: string): void;
 	history(stage: string, label: string): void;
 	layout(stage: string, label: string): void;
-	/** Read the layout from a pane this app opened, and close that pane. */
-	layoutFromProbe(stage: string): void;
+	/** Read the layout from a pane this app opened, and the window names when asked, and close that pane. */
+	layoutFromProbe(stage: string, names?: boolean): void;
+	/** Read the names of the app's windows from a recorded pane this app opened. */
+	names(stage: string, label: string): void;
+	/** Add a config line, or remove it, while no app runs. */
+	config(line: string, on: boolean): void;
 	look(stage: string): void;
 	/** Returns whether the watch ended the app. */
 	watch(stage: string, seconds: number, mode: WatchMode): boolean;
@@ -131,6 +138,10 @@ const contractsFlow: Flow = (run, plan) => {
  * text its daemon holds. After a relaunch the killed session's shell is gone,
  * so its pane is found as the fresh shell in its folder instead.
  */
+/** The relaunch family's own control, which breaks pane `c` while no app runs; the rollback control breaks only the config. */
+const relaunchControl = (plan: SessionPlan) =>
+	plan.control && plan.family === "relaunch";
+
 const askAll = (run: Steps, plan: SessionPlan, stage: string) => {
 	for (const p of plan.panes) {
 		if (stage !== "t0" && p.label === plan.killed) {
@@ -139,8 +150,8 @@ const askAll = (run: Steps, plan: SessionPlan, stage: string) => {
 		}
 		run.info(stage, p.label);
 		run.history(stage, p.label);
-		// The control asked `c` while no app ran; that answer stands.
-		if (!(plan.control && p.label === "c" && stage !== "t0"))
+		// The relaunch control asked `c` while no app ran; that answer stands.
+		if (!(relaunchControl(plan) && p.label === "c" && stage !== "t0"))
 			run.screen(stage, p.label);
 	}
 };
@@ -158,17 +169,20 @@ const relaunchFlow: Flow = (run, plan) => {
 		run.end(to.end, `t${i}`);
 		run.look(`g${k}`);
 		for (const f of plan.faults) run.fault(f.label, f.fault);
-		if (plan.control) {
+		if (relaunchControl(plan)) {
 			run.ask("c", "wipe", "g1");
 			run.ask("c", "cd", "g1", "b");
 			run.screen("t1", "c");
 		}
 		run.replace(to.to);
+		if (plan.lateConfig && k === plan.relaunches.length)
+			run.config(plan.lateConfig, true);
 		run.launch(null);
 		run.watch(`t${k}`, SETTLE_SECONDS, "watch");
 		askAll(run, plan, `t${k}`);
 		run.look(`t${k}`);
-		run.layoutFromProbe(`t${k}`);
+		// The rollback runs read the window names from the same probe pane.
+		run.layoutFromProbe(`t${k}`, plan.family === "rollback");
 	});
 	run.end("kill", `t${plan.relaunches.length}`);
 };
@@ -380,6 +394,30 @@ const cliFlow: Flow = (run, plan) => {
 	run.cliContracts(plan.control);
 };
 
+/**
+ * The window names probe: one launch per state, persistent sessions off and
+ * no window restore, the bad config line added before the first errors state
+ * and removed before the last normal one, and the names read from the
+ * launch's own pane after the config load had time to open its window.
+ */
+const namesFlow: Flow = (run) => {
+	run.sessions(false);
+	let bad = false;
+	NAMES_STATES.forEach((s, i) => {
+		// The run installed the first state's app before the flow.
+		if (i > 0) run.replace(s.app);
+		if (s.bad !== bad) run.config(BAD_CONFIG, s.bad);
+		bad = s.bad;
+		run.launch(s.label);
+		run.open({ label: s.label, by: "launch" });
+		run.wait(NAMES_SETTLE_SECONDS);
+		run.names(s.stage, s.label);
+		// The end reads the app start from this look.
+		run.look(s.stage);
+		run.end("kill", s.stage);
+	});
+};
+
 export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	contracts: contractsFlow,
 	relaunch: relaunchFlow,
@@ -391,4 +429,6 @@ export const FLOWS: Record<SessionPlan["family"], Flow> = {
 	reaper: reaperFlow,
 	build: buildFlow,
 	cli: cliFlow,
+	names: namesFlow,
+	rollback: relaunchFlow,
 };

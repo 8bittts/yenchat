@@ -15,12 +15,15 @@ import {
 	askScript,
 	backupRecordsScript,
 	collectSessionsScript,
+	configLineScript,
 	ENV_PL,
 	ephemeralScript,
 	FAULTS,
 	faultScript,
 	historyScript,
 	launchSessionsScript,
+	NAMES_SANITIZE_PL,
+	namesFilesScript,
 	openPaneScript,
 	PANE_COMMANDS,
 	repairScript,
@@ -57,6 +60,7 @@ import {
 } from "../scripts/rebuild/lib/guest-sessions-parse";
 import {
 	ADOPTION_LIMIT,
+	BAD_CONFIG,
 	CAUSES,
 	type Cause,
 	CONTROL_FAILS,
@@ -1969,6 +1973,11 @@ describe("the guest scripts", () => {
 		events: appleEventsScript(),
 		backup: backupRecordsScript(),
 		repair: repairScript("a"),
+		names: namesFilesScript(),
+		"config add": configLineScript(BAD_CONFIG, true),
+		"config remove": configLineScript(BAD_CONFIG, false),
+		"ask names-ae": askScript("a", "script", "t1-a-ae", "names-ae"),
+		"ask names-wl": askScript("a", "script", "t1-a-wl", "names-wl"),
 		...Object.fromEntries(
 			PANE_COMMANDS.map((c) => [`ask ${c}`, askScript("a", c, "t0")]),
 		),
@@ -2001,7 +2010,7 @@ describe("the guest scripts", () => {
 	});
 
 	test("the perl programs compile", () => {
-		for (const text of [ENV_PL, SCREEN_PL, WATCH_PL])
+		for (const text of [ENV_PL, SCREEN_PL, WATCH_PL, NAMES_SANITIZE_PL])
 			parses("/usr/bin/perl", ["-c"], text);
 	});
 

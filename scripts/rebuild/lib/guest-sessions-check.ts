@@ -102,6 +102,8 @@ class Replay implements Steps {
 	readonly cliSteps: Beside[] = [];
 	readonly builds: ({ key: string } & Beside)[] = [];
 	readonly copyLists: ({ stage: string } & Beside)[] = [];
+	readonly readings: ({ stage: string } & Beside)[] = [];
+	readonly edits: string[] = [];
 	private now: Beside;
 
 	constructor(
@@ -147,9 +149,16 @@ class Replay implements Steps {
 		this.ask(label, "script", stage);
 		this.layouts.push(stage);
 	}
-	layoutFromProbe(stage: string): void {
+	layoutFromProbe(stage: string, names = false): void {
 		this.layout(stage, `probe-${stage}`);
+		if (names) this.names(stage);
 		this.ask(`probe-${stage}`, "exit", stage);
+	}
+	names(stage: string): void {
+		this.readings.push({ stage, ...this.now });
+	}
+	config(line: string, on: boolean): void {
+		this.edits.push(`${line}:${on}:${on ? 1 : 0}`);
 	}
 	look(stage: string): void {
 		this.looks.push({ stage, ...this.now });
@@ -371,6 +380,20 @@ function stepFindings(r: SessionCaseRecord, want: Replay): string[] {
 				want.copyLists.map((c) => c.stage),
 			),
 		],
+		[
+			"window readings",
+			sameSet(
+				Object.keys(r.windows ?? {}),
+				want.readings.map((w) => w.stage),
+			),
+		],
+		[
+			"config edits",
+			sameList(
+				(r.config_edits ?? []).map((e) => `${e.line}:${e.on}:${e.count}`),
+				want.edits,
+			),
+		],
 	];
 	const out = held
 		.filter(([, ok]) => !ok)
@@ -471,6 +494,12 @@ function besideFindings(
 				? placeFindings(r, `the copy listing ${w.stage}`, got, w, pins)
 				: [];
 		}),
+		...want.readings.flatMap((w) => {
+			const got = r.windows?.[w.stage];
+			return got
+				? placeFindings(r, `the window reading ${w.stage}`, got, w, pins)
+				: [];
+		}),
 		...want.loopbacks.flatMap((w) =>
 			r.loopback ? placeFindings(r, "the loopback", r.loopback, w, pins) : [],
 		),
@@ -501,6 +530,8 @@ const SCRIPTED: SessionPlan["family"][] = [
 	"relaunch",
 	"limit",
 	"ops",
+	"names",
+	"rollback",
 ];
 
 function eventFindings(r: SessionCaseRecord, plan: SessionPlan): string[] {

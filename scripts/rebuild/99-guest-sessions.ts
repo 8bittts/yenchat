@@ -54,8 +54,10 @@ import {
 	askScript,
 	backupRecordsScript,
 	buildUseScript,
+	CONFIG_STEPS,
 	closeFileScript,
 	collectSessionsScript,
+	configLineScript,
 	copiesScript,
 	ephemeralScript,
 	type Fault,
@@ -67,6 +69,8 @@ import {
 	killStep,
 	launchSessionsScript,
 	loopbackScript,
+	NAMES_FILES_STEP,
+	namesFilesScript,
 	type OpsAction,
 	openPaneScript,
 	orphanSessionScript,
@@ -100,6 +104,7 @@ import {
 	judge,
 	killedOf,
 	type SessionCaseRecord,
+	type WindowReading,
 } from "./lib/guest-sessions-judge";
 import {
 	answerInfo,
@@ -107,6 +112,7 @@ import {
 	buildUseOf,
 	cliOf,
 	commandResult,
+	configEditOf,
 	copiesOf,
 	counterLine,
 	environmentOf,
@@ -120,6 +126,7 @@ import {
 	paneRecord,
 	staleOf,
 	stampOf,
+	windowsOf,
 } from "./lib/guest-sessions-parse";
 import {
 	FIXTURE_TEXT,
@@ -173,6 +180,8 @@ export type Observed = Pick<
 	| "cli"
 	| "builds"
 	| "copies"
+	| "windows"
+	| "config_edits"
 >;
 
 /** Read one file of a collected `se` tar; null when the run wrote none. */
@@ -205,8 +214,11 @@ class CaseRun implements Steps {
 		cli: null,
 		builds: {},
 		copies: {},
+		windows: {},
+		config_edits: [],
 	};
 	private current: AppKind = "release";
+	private namesWritten = false;
 	private readonly histories: [string, string][] = [];
 	private live = new Map<string, string>();
 
@@ -337,7 +349,7 @@ class CaseRun implements Steps {
 	 * Read the layout from a pane this app opened: a shell that outlived its
 	 * app would ask as another program, and macOS would ask a person.
 	 */
-	layoutFromProbe(stage: string): void {
+	layoutFromProbe(stage: string, names = false): void {
 		const label = `probe-${stage}`;
 		const kv = this.g(`se-open-${label}`, openPaneScript(label, true));
 		const probe = paneRecord(label, kv);
@@ -346,8 +358,50 @@ class CaseRun implements Steps {
 		this.seen.layouts[stage] = (this.seen.layouts[stage] ?? []).filter((w) =>
 			w.flat().some((id) => known.includes(id)),
 		);
+		if (names) this.readNames(stage, label, probe.session);
 		this.ask(label, "exit", stage);
 		this.g("se-forget", forgetProbe(label));
+	}
+
+	names(stage: string, label: string): void {
+		this.readNames(stage, label, null);
+	}
+
+	/**
+	 * Read the window names from a pane this app opened: the dictionary by an
+	 * Apple event, then the window server's list with none. Neither ask is a
+	 * command of the plan, so a refused or timed-out event stays a value of
+	 * the reading and never stops the run.
+	 */
+	private readNames(stage: string, label: string, probe: string | null) {
+		if (!this.namesWritten) {
+			this.g(NAMES_FILES_STEP, namesFilesScript());
+			this.namesWritten = true;
+		}
+		const ask = (which: "ae" | "wl") => {
+			const tag = `${stage}-${label}-${which}`;
+			return this.g(
+				`se-ask-${tag}`,
+				askScript(label, "script", tag, `names-${which}`),
+			);
+		};
+		const dictionary = ask("ae");
+		const server = ask("wl");
+		this.seen.windows = {
+			...this.seen.windows,
+			[stage]: windowsOf(dictionary, server, probe),
+		};
+	}
+
+	config(line: string, on: boolean): void {
+		const kv = this.g(
+			on ? CONFIG_STEPS.add : CONFIG_STEPS.remove,
+			configLineScript(line, on),
+		);
+		this.seen.config_edits = [
+			...(this.seen.config_edits ?? []),
+			configEditOf(kv, line, on),
+		];
 	}
 
 	watch(stage: string, seconds: number, mode: WatchMode): boolean {
@@ -746,12 +800,24 @@ function runCase(forbid: string[]): void {
 		);
 	}
 	writeChecked(`${SESSIONS_DIR}/${name}.json`, text);
-	const { facts } = JSON.parse(text) as SessionCaseRecord;
+	const { facts, windows } = JSON.parse(text) as SessionCaseRecord;
+	for (const line of readingLines(windows ?? {})) console.log(line);
 	for (const f of facts.filter((x) => !x.holds))
 		console.log(`FAILS ${f.session}.${f.stage}.${f.fact}: ${f.observed}`);
 	console.log(
 		`RAN|guest-sessions|run=${name} control=${plan.control} facts=${facts.length} holds=${facts.filter((f) => f.holds).length} deleted=${after.deleted}`,
 	);
+}
+
+/** One line per window reading, so a run's output says what each way of reading showed. */
+export function readingLines(windows: Record<string, WindowReading>): string[] {
+	return Object.entries(windows).map(([stage, w]) => {
+		const d = w.dictionary;
+		const s = w.server;
+		const listed = (names: string[]) =>
+			names.length > 0 ? ` [${names.join("; ")}]` : "";
+		return `NAMES ${stage}: dictionary ${d.status} ${d.windows.length}${listed(d.windows.map((x) => `${x.name}${x.probe ? " (probe)" : ""}`))}; window list ${s.status} ${s.windows.length}${listed(s.windows.map((x) => `level ${x.layer ?? "none"} ${x.onscreen ? "on" : "off"} ${x.size} ${x.name ?? "no title"}`))}; screen capture ${s.screen_capture}, accessibility ${s.accessibility}`;
+	});
 }
 
 /** Judge the committed records offline; without `--check`, write their rows and the judged ESS rows first. */

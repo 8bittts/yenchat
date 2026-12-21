@@ -2075,6 +2075,18 @@ The control changes one input of each check (`CONTROL_FAILS.cli`), so every fact
 The `session-dir-modes` fact judges half of `EPV-session-dir-modes` (`CLI_JOINT_ROWS`), which `106-guest-session-dir.ts` writes.
 Each row passes only when its fact holds and both records stand; a failing fact keeps the row pending and goes to the lead.
 
+`se-names-probe` is the `names` family, a probe that judges no fact: it records what a pane can read of the app's windows.
+It has four states, each one launch with persistent sessions off and no window restore: the candidate with a normal config, the candidate with the bad line `no-such-key = 1`, 1.313 with that line, and 1.313 with the line removed.
+Both apps reject that line as an unknown field (`rebuild/guest/cli/fixtures/unknown-key`), so each shows its Configuration Errors window.
+The line is added and removed only while no app runs, and each step reports how many copies of it the config holds.
+Each state's pane reads the names twice: the app's dictionary through `names-ae.applescript`, and the window server's list for the recorded app PID through `names-wl.applescript`, which runs `names.js` (`CGWindowListCopyWindowInfo`) with no Apple event.
+The list gives each window's level, whether it is on screen, its size, and a title only where macOS lets the pane's app see it; `CGPreflightScreenCaptureAccess` and `AXIsProcessTrusted` only report the pane's grants and ask no one.
+A refused, timed-out or failed Apple event is kept as the reading's status (`refused`, `timeout`, `error-<n>`), never as a stop, and a title that could hold a home folder is kept only as its length.
+`se-rollback-names` and its control are the `rollback` family: the `se-upgrade` plan, 1.313 then the candidate then 1.313 by a quit, with the names read from each relaunch's probe pane before it exits.
+Its one fact, `no-config-errors` at `t2`, needs a window list that was read and no Configuration Errors window by its title in either list or by an on-screen window of the app at the pop-up menu level (101), which `ConfigurationErrorsController` sets.
+The control adds the bad line before the rollback's launch, so that window must show and the fact must fail.
+Which of those three signs a pane sees is what the probe shows, so `ESS-rollback-after-candidate-state` waits for the probe and names both rollback runs as its observed half.
+
 `104-guest-pane-contracts.ts` runs `pc-candidate` and its control `pc-control` for the ECA rows that need a pane of a running app, modeled on `102-guest-runtime-capture.ts`: one clone, a pushed verify copy, persistent sessions off, three launches that differ only in `shell-integration-features`, a fourth privacy launch, and a fifth resources launch (`lib/guest-pane-contracts.ts`).
 Each pane opens through LaunchServices in its own folder, and its `.zshrc` feeds the folder's lines to the line editor from `zle-line-init`, so each line runs as a typed command with a real prompt between lines; no key, mouse or clipboard event is sent.
 It judges the 9 pane rows, version, pane-hook and resources-missing: the version comes from the copy's Info.plist, and the hook's directory must be `/tmp` or `/private/tmp`, which a listener reads from the posted report.
@@ -2096,7 +2108,7 @@ A row that waits names the half a run observes, and its notes say how that half 
 `--check` fails when the ESS rows differ from what the table gives.
 
 Each pane shell keeps the nonce, counter and `SIGUSR1` answer of the survival runs, and `SIGUSR2` asks it to run one command of a fixed list inside it.
-Panes open through LaunchServices with a folder, and splits and the pane list come from `osascript` in a pane of the running app, so no key, mouse or clipboard event is sent and no privacy setting changes.
+Panes open through LaunchServices with a folder, and splits, the pane list and the window names come from `osascript` in a pane of the running app, so no key, mouse or clipboard event is sent and no privacy setting changes.
 The `faults`, `interrupt` and `limit` runs set `window-save-state = never`, so only the orphan reaper brings sessions back.
 The scrollback and wrapped rows are digests of a known text that the zmx daemon holds, compared with that text at the pane's width; no screen content is read.
 XTVERSION is asked by a full-screen program in the old session, and both apps give the same reply, so the reply does not tell which app answered.
