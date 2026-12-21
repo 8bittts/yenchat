@@ -32,6 +32,16 @@ extension Notification.Name {
     /// `Int`: target window number for the disabled-hotkey toast presentation.
     static let yenHotkeyDisabledWindowNumberKey = "YENHotkeyDisabledWindowNumber"
 
+    /// A tab cannot open in the named window. Shows a toast with the step that
+    /// works there (`NewTabRefusal`).
+    static let yenNewTabRefusedToast = Notification.Name("com.yenchat.yen.newTabRefusedToast")
+
+    /// `String`: `NewTabRefusal` raw value.
+    static let yenNewTabRefusedReasonKey = "YENNewTabRefusedReason"
+
+    /// `Int`: target window number for the refused-tab toast presentation.
+    static let yenNewTabRefusedWindowNumberKey = "YENNewTabRefusedWindowNumber"
+
     /// A layout preset was applied, rejected, or needs confirmation while the Settings
     /// window is CLOSED. Every `applyLayout` status used to render only in the Settings
     /// footer, so applying a layout from the File menu, a hotkey, or the command palette

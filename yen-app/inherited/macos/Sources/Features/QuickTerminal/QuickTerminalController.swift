@@ -653,15 +653,6 @@ class QuickTerminalController: BaseTerminalController {
         return await super.confirmCloseAsync(messageText: messageText, informativeText: informativeText, confirmButtonTitle: confirmButtonTitle)
     }
 
-    private func showNoNewTabAlert() {
-        guard let window else { return }
-        let alert = NSAlert()
-        alert.messageText = "Cannot Create New Tab"
-        alert.informativeText = "Tabs aren't supported in the Quick Terminal."
-        alert.addButton(withTitle: "OK")
-        alert.alertStyle = .warning
-        alert.beginSheetModal(for: window)
-    }
     // MARK: First Responder
 
     @IBAction override func closeWindow(_ sender: Any) {
@@ -670,7 +661,7 @@ class QuickTerminalController: BaseTerminalController {
     }
 
     @IBAction func newTab(_ sender: Any?) {
-        showNoNewTabAlert()
+        NewTabRefusal.quickTerminal.post(in: window)
     }
 
     @IBAction func toggleYENFullScreen(_ sender: Any) {
@@ -743,7 +734,7 @@ class QuickTerminalController: BaseTerminalController {
         guard let window = surfaceView.window else { return }
         guard window.windowController is QuickTerminalController else { return }
         // Tabs aren't supported with Quick Terminals or derivatives
-        showNoNewTabAlert()
+        NewTabRefusal.quickTerminal.post(in: window)
     }
 
     private struct DerivedConfig {

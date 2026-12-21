@@ -423,12 +423,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         // See: https://github.com/mitchellh/yen/issues/392
         if let fullscreenStyle = parentController.fullscreenStyle,
            fullscreenStyle.isFullscreen && !fullscreenStyle.supportsTabs {
-            let alert = NSAlert()
-            alert.messageText = "Cannot Create New Tab"
-            alert.informativeText = "New tabs are unsupported while in non-native fullscreen. Exit fullscreen and try again."
-            alert.addButton(withTitle: "OK")
-            alert.alertStyle = .warning
-            alert.beginSheetModal(for: parent)
+            NewTabRefusal.fullScreen.post(in: parent)
             return nil
         }
 

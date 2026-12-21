@@ -68,6 +68,8 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     @State private var hotkeyDisabledTrigger: UUID?
     @State private var hotkeyDisabledMessage = ""
     @State private var hotkeyDisabledSettingsPane: SettingsPane = .general
+    @State private var newTabRefusedTrigger: UUID?
+    @State private var newTabRefusal: NewTabRefusal = .fullScreen
     @State private var layoutStatusTrigger: UUID?
     @State private var layoutStatusMessage = ""
     @State private var layoutStatusSeverity: LayoutStatusSeverity = .info
@@ -276,8 +278,8 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                 }
 
 
-                // Shared toast stack: the config-reload, hotkey-disabled, and
-                // layout-status toasts render in one bottom-anchored column so
+                // Shared toast stack: the config-reload, hotkey-disabled, refused-tab
+                // and layout-status toasts render in one bottom-anchored column so
                 // concurrent toasts stack vertically instead of overlapping at the
                 // same bottom-center spot.
                 VStack(spacing: 8) {
@@ -291,6 +293,12 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                         trigger: $hotkeyDisabledTrigger,
                         message: $hotkeyDisabledMessage,
                         settingsPane: $hotkeyDisabledSettingsPane
+                    )
+
+                    NewTabRefusedToast(
+                        trigger: $newTabRefusedTrigger,
+                        refusal: newTabRefusal,
+                        window: hostingWindow
                     )
 
                     // Layout status, for when Settings is closed and its footer — the
@@ -354,6 +362,15 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                 hotkeyDisabledSettingsPane = rawPane.flatMap(SettingsPane.init(rawValue:)) ?? .general
                 hotkeyDisabledMessage = message
                 hotkeyDisabledTrigger = UUID()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .yenNewTabRefusedToast)) { notification in
+                guard let reason = TerminalToastPayload.message(
+                    from: notification, observedWindowNumbers: observedWindowNumbers,
+                    windowNumberKey: Notification.Name.yenNewTabRefusedWindowNumberKey,
+                    messageKey: Notification.Name.yenNewTabRefusedReasonKey
+                ), let refusal = NewTabRefusal(rawValue: reason) else { return }
+                newTabRefusal = refusal
+                newTabRefusedTrigger = UUID()
             }
             .onReceive(NotificationCenter.default.publisher(for: .yenLayoutStatusToast)) { notification in
                 guard let message = TerminalToastPayload.message(

@@ -10,6 +10,8 @@ struct TerminalToastPayloadTests {
              Notification.Name.yenHotkeyDisabledWindowNumberKey, Notification.Name.yenHotkeyDisabledMessageKey),
             (Notification.Name.yenLayoutStatusToast,
              Notification.Name.yenLayoutStatusWindowNumberKey, Notification.Name.yenLayoutStatusMessageKey),
+            (Notification.Name.yenNewTabRefusedToast,
+             Notification.Name.yenNewTabRefusedWindowNumberKey, Notification.Name.yenNewTabRefusedReasonKey),
         ] {
             let notification = Notification(name: name, userInfo: [
                 windowKey: NSNumber(value: 17), messageKey: "  Message\n",
@@ -28,6 +30,31 @@ struct TerminalToastPayloadTests {
             ])
             #expect(TerminalToastPayload.message(from: malformed, observedWindowNumbers: [17],
                 windowNumberKey: windowKey, messageKey: messageKey) == nil)
+        }
+    }
+
+    @MainActor
+    @Test func aRefusedTabReachesItsOwnWindowWithItsReason() {
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 200, height: 100),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        for refusal in NewTabRefusal.allCases {
+            var posts: [Notification] = []
+            let observer = NotificationCenter.default.addObserver(
+                forName: .yenNewTabRefusedToast, object: nil, queue: nil) { posts.append($0) }
+            defer { NotificationCenter.default.removeObserver(observer) }
+
+            refusal.post(in: nil)
+            #expect(posts.isEmpty)
+            refusal.post(in: window)
+            #expect(posts.count == 1)
+            let reason = posts.first.flatMap {
+                TerminalToastPayload.message(from: $0, observedWindowNumbers: [window.windowNumber],
+                    windowNumberKey: Notification.Name.yenNewTabRefusedWindowNumberKey,
+                    messageKey: Notification.Name.yenNewTabRefusedReasonKey)
+            }
+            #expect(reason.flatMap(NewTabRefusal.init(rawValue:)) == refusal)
         }
     }
 

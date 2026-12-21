@@ -35,9 +35,13 @@ struct MessageToast: View {
                         .font(YENTypography.body.weight(.medium))
                         .foregroundColor(.primary)
                     if let actionTitle, let action {
-                        Button(actionTitle, action: action)
-                            .buttonStyle(.link)
-                            .accessibilityHint(actionAccessibilityHint ?? "")
+                        Button(actionTitle) {
+                            generation += 1
+                            isVisible = false
+                            action()
+                        }
+                        .buttonStyle(.link)
+                        .accessibilityHint(actionAccessibilityHint ?? "")
                         Button {
                             generation += 1
                             isVisible = false
