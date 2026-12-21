@@ -542,3 +542,4 @@
 {"command":"yengit","evidence":"source-inspected","id":"ECL-yengit.--list-hunks","kind":"flag","name":"--list-hunks","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/yengit"]}
 {"command":"yengit","evidence":"source-inspected","id":"ECL-yengit.--staged","kind":"flag","name":"--staged","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/yengit"]}
 {"command":"yengit","evidence":"source-inspected","id":"ECL-yengit.-h","kind":"flag","name":"-h","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/yengit"]}
+{"command":"yengit","evidence":"source-inspected","id":"ECL-yengit.review","kind":"word","name":"review","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/yengit"]}
