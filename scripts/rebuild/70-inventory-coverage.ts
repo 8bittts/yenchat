@@ -23,6 +23,7 @@ import {
 	type Row,
 	readRegistry,
 } from "../lib/rebuild-data";
+import { GROUP_RETIRE_REASON } from "../lib/rebuild-decisions";
 import { writeChecked } from "./lib/checked-write";
 
 /** The generated fact sets the inventory must partition. */
@@ -60,6 +61,7 @@ export const RETIRE_REASONS = [
 	"archived-code",
 	"duplicate-path",
 	"not-in-product",
+	GROUP_RETIRE_REASON,
 ];
 
 /** A classification row names a library pattern only when the library provides it. */
@@ -255,9 +257,30 @@ function acceptanceFindings(group: Row, data: InventoryData): Finding[] {
 	return findings;
 }
 
+/** `product-decision` and a named decision go together; the validator checks the decision itself. */
+function decisionReasonFindings(group: Row): Finding[] {
+	const where = String(group.id);
+	const named = typeof group.retirement === "string";
+	if (group.retire_reason === GROUP_RETIRE_REASON && !named)
+		return [
+			{
+				where,
+				problem: `retire_reason ${GROUP_RETIRE_REASON} without a decision`,
+			},
+		];
+	if (named && group.retire_reason !== GROUP_RETIRE_REASON)
+		return [
+			{
+				where,
+				problem: `names decision ${String(group.retirement)}, so its retire_reason must be ${GROUP_RETIRE_REASON}`,
+			},
+		];
+	return [];
+}
+
 function retireFindings(group: Row): Finding[] {
 	const where = String(group.id);
-	const findings: Finding[] = [];
+	const findings: Finding[] = decisionReasonFindings(group);
 	const reason = group.retire_reason;
 	if (group.disposition === "retire") {
 		if (!RETIRE_REASONS.includes(String(reason))) {

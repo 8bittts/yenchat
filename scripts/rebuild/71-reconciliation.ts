@@ -27,6 +27,7 @@ import {
 	type Row,
 	sha256,
 } from "../lib/rebuild-data";
+import { isRetiredRow } from "../lib/rebuild-decisions";
 import { keyOf } from "./22-baseline-compare";
 import { type EntryData, readEntryData } from "./41-entry-coverage";
 import { appCommit } from "./60-persisted-state";
@@ -618,11 +619,18 @@ function featureSide(
 	result.counts[side] = counts;
 }
 
+/**
+ * A heading is covered by a live entry row that cites it; a retired row's
+ * citations are history and cover nothing. A heading a product decision
+ * removed is exempt through that decision.
+ */
 function documentedFeatures(entry: EntryData, result: FeatureResult): void {
 	const cited = new Set(
-		entry.acceptance.flatMap((row) =>
-			Array.isArray(row.cites) ? row.cites.map(String) : [],
-		),
+		entry.acceptance
+			.filter((row) => !isRetiredRow(row))
+			.flatMap((row) =>
+				Array.isArray(row.cites) ? row.cites.map(String) : [],
+			),
 	);
 	const exempt = new Set(entry.exemptions.map((row) => String(row.item)));
 	const headings = entry.universe.filter((row) =>
@@ -632,11 +640,15 @@ function documentedFeatures(entry: EntryData, result: FeatureResult): void {
 		items: headings.length,
 		covered: 0,
 		exempt: 0,
+		retired: 0,
 		uncovered: 0,
 	};
 	for (const row of headings) {
 		const id = String(row.id);
-		if (cited.has(id)) counts.covered++;
+		if (isRetiredRow(row)) {
+			counts.exempt++;
+			counts.retired++;
+		} else if (cited.has(id)) counts.covered++;
 		else if (exempt.has(id)) counts.exempt++;
 		else {
 			counts.uncovered++;
@@ -707,7 +719,7 @@ function sum(tallies: Tally[]): Tally {
 
 const DEFINITIONS = {
 	feature:
-		"Every item of the Ghostty and YEN baseline captures (config keys, config values, keybind actions, default keybinds, menu and palette items, App Intents, AppleScript, engine CLI actions and themes) has a ghostty-baseline gap row or the parity row of its surface and class; every heading of the owner docs, the public manual and public/llms.txt is cited by an entry acceptance row or exempt as no-contract.",
+		"Every item of the Ghostty and YEN baseline captures (config keys, config values, keybind actions, default keybinds, menu and palette items, App Intents, AppleScript, engine CLI actions and themes) has a ghostty-baseline gap row or the parity row of its surface and class; every heading of the owner docs, the public manual and public/llms.txt is cited by a live entry acceptance row, exempt as no-contract, or retired by a product decision.",
 	group:
 		"Every inventory group cites at least one acceptance row whose status is not not-applicable, or records a decision to drop its members.",
 	not_proven: [

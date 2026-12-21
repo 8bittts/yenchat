@@ -115,6 +115,7 @@ describe("authored inventory on the committed data", () => {
 				"archived-code",
 				"duplicate-path",
 				"not-in-product",
+				"product-decision",
 			].sort(),
 		);
 		const data = readInventoryData(repoRoot);

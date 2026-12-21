@@ -276,14 +276,14 @@
 		},
 		"INV-macos-git-review": {
 			"by_origin": {
-				"none": 22,
-				"yen-owned": 22
+				"none": 19,
+				"yen-owned": 19
 			},
 			"by_set": {
-				"change-inputs": 22,
-				"source-files": 22
+				"change-inputs": 19,
+				"source-files": 19
 			},
-			"members": 44
+			"members": 38
 		},
 		"INV-macos-intents-scripting": {
 			"by_origin": {
@@ -333,6 +333,17 @@
 				"source-files": 42
 			},
 			"members": 81
+		},
+		"INV-macos-sidebar-git": {
+			"by_origin": {
+				"none": 3,
+				"yen-owned": 3
+			},
+			"by_set": {
+				"change-inputs": 3,
+				"source-files": 3
+			},
+			"members": 6
 		},
 		"INV-macos-terminal-windows": {
 			"by_origin": {
@@ -744,17 +755,17 @@
 		}
 	},
 	"totals": {
-		"groups": 67,
+		"groups": 68,
 		"groups_by_disposition": {
 			"keep": 44,
 			"replace": 4,
-			"retire": 19
+			"retire": 20
 		},
 		"rows": 3053,
 		"rows_by_disposition": {
-			"keep": 2387,
+			"keep": 2349,
 			"replace": 367,
-			"retire": 299
+			"retire": 337
 		},
 		"rows_by_set": {
 			"bundle-entitlements": 8,

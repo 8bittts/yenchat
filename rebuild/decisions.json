@@ -60,6 +60,9 @@
 					"EWS-git-drawer",
 					"EWS-merge-conflict",
 					"EWS-pr-review-trust"
+				],
+				"inventory-groups": [
+					"INV-macos-git-review"
 				]
 			},
 			"summary": "YEN 2.000 ships without the IDE features: the yen ide and yen agents commands, their shell hooks and variables, the IDE palette actions and project search, and the pull request review and merge conflict workspaces."

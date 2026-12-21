@@ -518,7 +518,8 @@
 					"brand-rewrite",
 					"build-workaround",
 					"duplicate-path",
-					"not-in-product"
+					"not-in-product",
+					"product-decision"
 				]
 			},
 			"fields": [

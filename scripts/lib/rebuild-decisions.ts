@@ -13,6 +13,8 @@ import type { Finding, Row, RowSetSpec } from "./rebuild-data";
 export const DECISIONS_PATH = "rebuild/decisions.json";
 export const RETIRED_STATUS = "not-applicable";
 export const DECISION_RECORD = "_docs/00-foundation.md#decisions";
+/** An inventory group has no status: a decision retires it as a `retire` group with this reason, and its `drop` is the reason text. */
+export const GROUP_RETIRE_REASON = "product-decision";
 
 export interface Decision {
 	id: string;
@@ -195,6 +197,13 @@ export function decisionTableFindings(
 	return findings;
 }
 
+/** The field that holds a row's retired state, and the value it must have. */
+function retiredState(spec: RowSetSpec): { field: string; value: string } {
+	return spec.kind === "inventory"
+		? { field: "disposition", value: "retire" }
+		: { field: "status", value: RETIRED_STATUS };
+}
+
 function citedDecisionFindings(
 	row: Row,
 	spec: RowSetSpec,
@@ -205,10 +214,11 @@ function citedDecisionFindings(
 	const decision = decisions.find((d) => d.id === name);
 	if (!decision) return [{ where, problem: `unknown decision ${name}` }];
 	const findings: Finding[] = [];
-	if (row.status !== RETIRED_STATUS) {
+	const state = retiredState(spec);
+	if (row[state.field] !== state.value) {
 		findings.push({
 			where,
-			problem: `names decision ${name} but its status is ${String(row.status)}`,
+			problem: `names decision ${name} but its ${state.field} is ${String(row[state.field])}`,
 		});
 	}
 	const listed = (decision.retires?.[spec.name] ?? []).some((p) =>
@@ -223,10 +233,22 @@ function citedDecisionFindings(
 	return findings;
 }
 
+/** A retired row's reason: `reason`, or an inventory group's `drop`. */
+function reasonProblem(row: Row, spec: RowSetSpec): string | null {
+	if (spec.kind === "acceptance") return null;
+	const field = spec.kind === "inventory" ? "drop" : "reason";
+	const text = row[field];
+	if (typeof text === "string" && text.trim() !== "") return null;
+	return spec.kind === "inventory"
+		? "retired without a drop"
+		: "not-applicable without a reason";
+}
+
 /**
  * A row that names a decision must be retired by it and listed in it; a row a
- * decision lists must be retired; a record or inventory row is not-applicable
- * only through a decision, because those kinds have no case to judge.
+ * decision lists must be retired; a record row is not-applicable only through
+ * a decision, because that kind has no case to judge. An inventory group is
+ * retired as a `retire` group whose `drop` gives the reason.
  */
 export function retirementFindings(
 	row: Row,
@@ -236,11 +258,8 @@ export function retirementFindings(
 ): Finding[] {
 	if ("retirement" in row) {
 		const findings = citedDecisionFindings(row, spec, where, decisions);
-		const reasonless =
-			typeof row.reason !== "string" || row.reason.trim() === "";
-		if (spec.kind !== "acceptance" && reasonless) {
-			findings.push({ where, problem: "not-applicable without a reason" });
-		}
+		const problem = reasonProblem(row, spec);
+		if (problem) findings.push({ where, problem });
 		return findings;
 	}
 	const findings: Finding[] = [];
