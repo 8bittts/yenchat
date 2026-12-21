@@ -556,7 +556,7 @@ private struct CommandRow: View {
                         .background(
                             Capsule().fill(Color.selectionAccent.opacity(0.15))
                         )
-                        .foregroundStyle(Color.selectionAccent)
+                        .foregroundStyle(Color.selectionAccentText)
                 }
 
                 if let symbols = option.symbols {
