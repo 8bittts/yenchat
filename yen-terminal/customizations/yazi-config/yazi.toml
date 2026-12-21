@@ -60,6 +60,13 @@ edit = [{ run = "yen-yazi-edit %s", block = true, desc = "$EDITOR", for = "unix"
 # as a background task, and a failure shows in the task list.
 extract = [{ run = "yen-yazi-extract %s", desc = "Extract here (native)" }]
 
+# Yazi's preset download and Trash bin openers run `ya emit` and `ya pub`.
+# An [opener] key here replaces the preset rules of that name, so these empty
+# lists keep the file browser from offering an action that cannot run; Finder
+# restores and empties the Trash.
+download = []
+trash = []
+
 [open]
 # Keep default open behavior for non-text files, but make text opens
 # read-only by default while preserving edit/reveal choices.
