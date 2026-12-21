@@ -205,13 +205,14 @@ struct TerminalChromeAppearanceTests {
         #expect(tabs.frame.minX < update.frame.maxX)
     }
 
-    @Test func windowsWithoutTitlebarTabsKeepTheInWindowUpdateOverlay() {
+    /// A window without titlebar tabs has no place for the capsule, and nothing
+    /// is drawn over its terminal content: the menu badge is its only signal.
+    @Test func windowsWithoutTitlebarTabsHaveNoUpdateCapsule() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
                               styleMask: [.titled], backing: .buffered, defer: true)
         window.toolbar = NSToolbar(identifier: "plain")
-        #expect(!UpdateTitlebarStatus.isShown(in: window))
-        #expect(!UpdateTitlebarStatus.isShown(in: nil))
-        #expect(UpdateTitlebarStatus(window: window, model: UpdateViewModel()) == nil)
+        #expect(UpdateTitlebarStatus(window: window, controller: UpdateController()) == nil)
+        #expect(UpdateTitlebarStatus(window: nil, controller: UpdateController()) == nil)
     }
 
     @Test func startsFromTheEngineResolvedBackground() throws {

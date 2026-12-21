@@ -289,30 +289,58 @@ struct UpdateStateTests {
     }
 }
 
-/// AppKit refuses `NSApp.terminate` while a window has a sheet attached ("App termination
-/// blocked by modal sheet"), so Sparkle's quit for a manual install never happened and the
-/// update sheet stayed on "Installing…" with the installer waiting.
+/// `UpdateController` maps Sparkle's state onto the Updates section and leaves
+/// every quit to Sparkle, because no sheet or alert can hold one up.
 @MainActor
-struct UpdateSheetInstallTests {
-    private func hostWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 320),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.orderFront(nil)
-        return window
+struct UpdateControllerTests {
+    @Test func aFoundUpdateFeedsTheUpdatesSection() throws {
+        let controller = UpdateController()
+        let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
+        controller.viewModel.state = .updateAvailable(.init(appcastItem: item, reply: { _ in }))
+        #expect(controller.settingsModel.kind == .available)
+        #expect(controller.settingsModel.item?.version == "2.001")
+        #expect(controller.settingsModel.showsMenuBadge)
+        #expect(!controller.settingsModel.signalVisible, "A found update waits for the next activation")
     }
 
-    @Test func manualInstallEndsTheSheetAndQuitsAgain() async throws {
+    @Test func aHeldReadyReplyIsTheReadyRowAndARestartIsInstalling() throws {
         let controller = UpdateController()
-        let host = hostWindow()
-        defer { host.orderOut(nil) }
-        controller.presentUpdateWindow(on: host)
-        #expect(host.attachedSheet != nil)
-        var retries = 0
-        controller.viewModel.state = .installing(.init(appcastItem: nil, retryTerminatingApplication: { retries += 1 }))
-        #expect(host.attachedSheet == nil, "A sheet left on the window blocks the quit the install needs")
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(retries == 1, "The quit Sparkle asked for while the sheet was up must be asked again")
+        let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
+        var installs = 0
+        controller.viewModel.state = .installing(.init(appcastItem: item, retryTerminatingApplication: { installs += 1 }))
+        #expect(controller.settingsModel.kind == .ready)
+        controller.settingsModel.run(.restart)
+        #expect(installs == 1)
+        #expect(controller.settingsModel.kind == .installing)
+        #expect(controller.shouldTerminateWithoutWarning)
+    }
+
+    @Test func downloadProgressBecomesAFraction() {
+        let controller = UpdateController()
+        controller.viewModel.state = .downloading(.init(cancel: {}, expectedLength: 200, progress: 50))
+        #expect(controller.settingsModel.kind == .downloading(fraction: 0.25))
+        controller.viewModel.state = .downloading(.init(cancel: {}, expectedLength: nil, progress: 50))
+        #expect(controller.settingsModel.kind == .downloading(fraction: nil))
+        controller.viewModel.state = .extracting(.init(progress: 0.5))
+        #expect(controller.settingsModel.kind == .preparing(fraction: 0.5))
+    }
+
+    @Test func theSessionEndAfterUpToDateKeepsUpToDate() {
+        let controller = UpdateController()
+        controller.settingsModel.show(.current, item: nil)
+        controller.noteCurrentVersion()
+        controller.viewModel.state = .idle
+        #expect(controller.settingsModel.kind == .current)
+        controller.viewModel.state = .checking(.init(cancel: {}))
+        controller.viewModel.state = .idle
+        #expect(controller.settingsModel.kind == .idle, "A check that ends without a result is not Up to Date")
+    }
+
+    @Test func aFailureShowsItsMessage() {
+        let controller = UpdateController()
+        let error = NSError(domain: "fixture", code: 1, userInfo: [NSLocalizedDescriptionKey: "The feed could not be read."])
+        controller.viewModel.state = .error(.init(error: error, retry: {}, dismiss: {}))
+        #expect(controller.settingsModel.kind == .failed(message: "The feed could not be read."))
     }
 
     @Test func manualInstallWithoutTheSheetLeavesTheQuitToSparkle() async throws {

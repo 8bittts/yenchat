@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Version 2.000 moves the updater into one Updates section, the first section
@@ -154,5 +154,117 @@ describe("the driver waits for the user at every step", () => {
 			"reply(",
 		);
 		expect(driver).toContain("override func showUpdateInstalledAndRelaunched(");
+	});
+});
+
+const overlays = "yen-terminal/overlays/macos/Sources";
+
+function updateSources(): [string, string][] {
+	const files = readdirSync(join(repoRoot, update)).filter((name) =>
+		name.endsWith(".swift"),
+	);
+	expect(files.length).toBeGreaterThan(0);
+	return files.map((name) => [name, read(`${update}/${name}`)]);
+}
+
+describe("Settings is the only update window", () => {
+	test("no popover, sheet, modal alert or simulator is left in the update code", () => {
+		for (const [name, text] of updateSources()) {
+			for (const banned of [
+				"UpdatePopoverView",
+				"runModal",
+				"beginSheet",
+				"UpdateSimulator",
+				".popover(",
+				"NSAlert",
+			]) {
+				expect(text.includes(banned), `${name} holds ${banned}`).toBe(false);
+			}
+		}
+	});
+
+	test("nothing in the app turns on automatic downloads", () => {
+		const delegate = read(`${overlays}/App/AppDelegate.swift`);
+		expect(delegate).not.toContain("automaticallyDownloadsUpdates");
+		expect(delegate).not.toContain("UpdateSimulator");
+		expect(delegate).toContain("if let autoUpdate = config.autoUpdate {");
+		expect(delegate).toContain(
+			"AutoUpdateConfig.effective(autoUpdate.rawValue)",
+		);
+	});
+
+	test("the in-content overlay is gone; a window without titlebar tabs has the menu badge only", () => {
+		const view = read(`${overlays}/Features/Terminal/TerminalView.swift`);
+		expect(view).not.toContain("UpdateOverlay");
+		expect(view).not.toContain("updateOverlayIsVisible");
+	});
+
+	test("the capsule opens Settings on General and shows only after the reveal event", () => {
+		const status = read(`${update}/UpdateTitlebarStatus.swift`);
+		const tab = block(status, "struct UpdateTab: View");
+		expect(tab).toContain("settings.signalVisible");
+		expect(tab).toContain("settings.openSettings()");
+		expect(tab).toContain("settings.capsule.capsuleText");
+		const controller = read(`${update}/UpdateController.swift`);
+		expect(controller).toContain(
+			"SettingsController.shared.show(pane: .general)",
+		);
+		const delegate = read(`${overlays}/App/AppDelegate.swift`);
+		expect(block(delegate, "func applicationDidBecomeActive(")).toContain(
+			"settingsModel.appBecameActive()",
+		);
+		expect(
+			read(`${overlays}/Features/Terminal/TerminalViewContainer.swift`),
+		).toContain("settingsModel.windowOrTabOpened()");
+	});
+
+	test("Check for Updates… carries the badge", () => {
+		const controller = read(`${update}/UpdateController.swift`);
+		expect(controller).toContain(
+			".badge = showsBadge ? .updates(count: 1) : nil",
+		);
+		expect(read(`${overlays}/App/AppDelegate.swift`)).toContain(
+			"updateController.bindMenuBadge(to: menuCheckForUpdates)",
+		);
+	});
+
+	test("the Updates section is the first section of General", () => {
+		const panes = read(
+			`${overlays}/Features/Settings/SettingsStudioPanes.swift`,
+		);
+		const general = block(panes, "struct SettingsGeneralPane: View");
+		const body = general.slice(general.indexOf("var body: some View"));
+		const first = body.indexOf("Section");
+		expect(first).toBeGreaterThan(0);
+		expect(body.slice(first, first + 80)).toContain(
+			"UpdateSettingsPresentation.sectionTitle",
+		);
+		expect(panes).toContain("struct SettingsUpdatesSection: View");
+		const section = block(panes, "struct SettingsUpdatesSection: View");
+		expect(section).toContain("UpdateSettingsPresentation.switchTitle");
+		expect(section).toContain(
+			"UpdateSettingsPresentation.allReleaseNotesTitle",
+		);
+		expect(section).toContain("$controller.automaticUpdateChecks");
+		expect(section).not.toContain("WebView");
+		expect(section).not.toContain("WKWebView");
+		const settings = read(
+			`${overlays}/Features/Settings/SettingsController.swift`,
+		);
+		expect(settings).toContain("var automaticUpdateChecks: Bool {");
+	});
+
+	test("the verify-copy fixture sits behind the delegate's bundle-id guard and touches no Sparkle call", () => {
+		const controller = read(`${update}/UpdateController.swift`);
+		const fixture = block(controller, "func applyVerifyFixture(");
+		expect(fixture).toContain(
+			'Bundle.main.bundleIdentifier == "com.yenchat.yenverify"',
+		);
+		expect(fixture).toContain('environment["YEN_UPDATE_FIXTURE"]');
+		expect(fixture).not.toContain("updater.");
+		const delegate = read(`${overlays}/App/AppDelegate.swift`);
+		expect(delegate).toContain(
+			"if !updateController.applyVerifyFixture() { updateController.startUpdater() }",
+		);
 	});
 });
