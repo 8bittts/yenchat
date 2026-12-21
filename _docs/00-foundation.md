@@ -32,6 +32,7 @@ Dates are the evidence in this doc; the owner docs carry none.
 - 2026-12-21: the operator decides that `2.000` ships without the IDE features, so that YEN is the fastest and trimmest complete terminal on libghostty ([todos.md](todos.md)).
 - 2026-12-21: after an audit of every feature YEN adds to the engine, the operator names the further removals for `2.000` ([todos.md](todos.md)).
 - 2026-12-21: the operator decides that `2.000` is a reset with no continuity for `1.313` users beyond a working update ([todos.md](todos.md)).
+- 2026-12-21: the operator asks for one view per task: a permission is asked for in the Settings pane that owns the feature, not in a window of its own, followed by a full design review of the trimmed app ([todos.md](todos.md)).
   Two rules come with it: Ghostty is the feature baseline, and the rebuild admits code by acceptance row instead of porting legacy code.
   It ships as the next major release, and its upgrade floor is 1.313, the most recent release that day.
 

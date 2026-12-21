@@ -36,8 +36,8 @@ The phases below predate this rule; the lead re-scopes each one against it befor
 #### Batch order
 
 1. Keep every guest record and row current against the Xcode 27.3 candidate: each coded guest run has its record, and the earlier phase checks and every guest row rest on it.
-2. [Remove the IDE features](#ide-removal--trim-the-product-before-the-candidate-is-built) and finish the [2.000 trim](#2000-trim--remove-what-a-user-installs-in-one-command-and-what-is-not-terminal-work) before the next signed build and before more work on a row either one retires.
-   That build carries both, and every guest record is renewed against it once.
+2. [Remove the IDE features](#ide-removal--trim-the-product-before-the-candidate-is-built), finish the [2.000 trim](#2000-trim--remove-what-a-user-installs-in-one-command-and-what-is-not-terminal-work) and the [one-view consolidation](#one-view--fold-separate-windows-into-the-place-the-user-already-is-then-review-the-design) before the next signed build and before more work on a row any of them retires.
+   That build carries all three, and every guest record is renewed against it once.
 3. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 4. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
 5. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
@@ -142,6 +142,25 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
 - [ ] **Exit.** Every declared gate passes, the merged tree compiles, and the native lanes pass on the main Mac.
   The operator approved one Developer ID signing of that build, local only, and one sitting at the second Mac's guest after it.
   Then renew the guest and build records, and measure the app and DMG sizes against the `1.313` budgets.
+
+#### One view — fold separate windows into the place the user already is, then review the design
+
+This work makes YEN worse if a consolidated view hides a step the system requires, if a moved control loses its keyboard or VoiceOver path, or if a new layout is invented where a shared component already fits.
+The operator asked on 2026-12-21 for one view per task: a permission is asked for in the Settings pane that owns the feature, not in a window of its own, and the same holds for every other separate surface that can live where the user already is.
+Use only the tokens and shared components of the [design system](02-design-system.md) and the [desktop surfaces](13-desktop-features.md); a consolidation adds no new visual design.
+
+- [ ] **Dictation permissions in Settings.** Show the Microphone, Speech Recognition and Accessibility states and their grant actions in Settings > Dictation, under the switch that turns Dictation on.
+  Remove the onboarding window, its controller, its launch path and its stored setup keys; turning Dictation on with a missing grant shows the pane, not a window.
+  A grant made in System Settings updates the pane without a relaunch, and a denied grant names the System Settings page that changes it.
+- [ ] **Inventory every separate surface.** List each window, panel, sheet, alert, popover, toast and menu-bar item that YEN's own code presents, with what opens it and what it asks or shows.
+  Give each one verdict: fold it into the pane or the Settings section that owns the feature, remove it, or keep it with the reason a separate surface is required (a system rule, or a task that outlives the window behind it).
+- [ ] **Fold the surfaces the inventory marks.** One change per surface, with a failing contract first, and with its keyboard, focus and VoiceOver path kept.
+- [ ] **Review every surface the removals touched.** After the removals merge, read each Settings pane, each menu, the command palette, the Shortcuts list, the tab sidebar and About for an empty group, an orphaned row, a lone separator, a label that names a removed feature, and a pane that no longer earns its own entry.
+  Merge or reorder panes only where the review shows a pane with too little left; keep the Studio panel's row and control types.
+- [ ] **Review the running app.** In the signed verify copy, on the main Mac's screen: walk every pane, menu and palette group at the default and the smallest window size, in light and dark, with reduced motion and increased contrast, and with the keyboard alone.
+  Check the split outline with Spark and Aura first, because the operator treats it as the product's signature.
+  Record each finding with a capture, fix it, and repeat the walk until it finds nothing.
+- [ ] **Exit.** No YEN code presents a window or modal that the inventory did not keep, the design review finds nothing in two walks in a row, and the manual and `public/llms.txt` describe the consolidated views.
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
