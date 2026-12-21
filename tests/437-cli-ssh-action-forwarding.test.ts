@@ -97,7 +97,7 @@ describe("the engine's zsh ssh wrapper in a YEN pane", () => {
 			join(dir, "z/.zshrc"),
 			zshrc().replace(/^source .*integration\.zsh"$/m, ""),
 		);
-		writeFileSync(join(dir, "lines"), "ssh mini -p 2222\nexit\n");
+		writeFileSync(join(dir, "lines"), "ssh mini -p 2222\nexit 0\n");
 		const pane = underScript(
 			dir,
 			{

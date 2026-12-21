@@ -14,6 +14,8 @@ app-intent-scope:control
 app-intent-scope:input
 app-intent-scope:read
 cli-builtins:commands+=(help version init pane sessions usage config reload browse settings prefs preferences commands)
+cli-case:+ssh->app-action
+cli-case:+ssh-cache->app-action
 cli-case:browse->exec-bin:browse
 cli-case:commands->show-usage
 cli-case:init->show-init

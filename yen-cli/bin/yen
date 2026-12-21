@@ -440,6 +440,20 @@ show_command_help() {
 # MAIN
 # =============================================================================
 
+# The engine's shell integration wraps ssh as `"$YEN_BIN_DIR/yen" +ssh ...`,
+# and YEN_BIN_DIR is this CLI's folder; `+ssh` and `+ssh-cache` are actions of
+# the app executable, so the CLI hands them over with every argument unchanged.
+run_app_action() {
+    local action="$1" target status=0
+    shift
+    target=$(yen_own_executable_path) || status=$?
+    if [[ ${status} -ne 0 ]]; then
+        yen_error "yen ${action}: this CLI cannot name its app's executable, so ${action} did not run"
+        exit 1
+    fi
+    exec "${target}" "${action}" "$@"
+}
+
 main() {
     # No arguments - show usage
     if [[ $# -eq 0 ]]; then
@@ -481,6 +495,9 @@ main() {
         commands)
             # Alias: commands → help
             show_usage
+            ;;
+        +ssh|+ssh-cache)
+            run_app_action "$cmd" "$@"
             ;;
         *)
             # Route to subcommand

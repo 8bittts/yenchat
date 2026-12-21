@@ -31,7 +31,7 @@ snapshot_privileged_action_surface() {
             /case "\$cmd" in/ { in_case = 1; next }
             in_case && /^[[:space:]]*esac/ { in_case = 0 }
             in_case {
-                if ($0 ~ /^[[:space:]]*[A-Za-z0-9_|-]+\)/) {
+                if ($0 ~ /^[[:space:]]*[A-Za-z0-9_|+-]+\)/) {
                     labels = $0
                     sub(/^[[:space:]]*/, "", labels)
                     sub(/\).*/, "", labels)
@@ -62,6 +62,8 @@ snapshot_privileged_action_surface() {
                     action = "suggest-command"
                 } else if ($0 ~ /show_command_help/) {
                     action = "show-command-help"
+                } else if ($0 ~ /run_app_action/) {
+                    action = "app-action"
                 }
 
                 if ($0 ~ /;;/) {
