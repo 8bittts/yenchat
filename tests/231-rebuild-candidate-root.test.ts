@@ -553,7 +553,7 @@ describe("the candidate host-tools pin", () => {
 		);
 	});
 
-	test("a pinned tool whose path moved, as a Homebrew upgrade moves it, fails the build", () => {
+	test("a pinned tool that is gone, with no tool of its name on this Mac, fails the build", () => {
 		const t = tree((real, sha) => [
 			tool(real.replace("bin-real", "bin-older"), sha),
 		]);
