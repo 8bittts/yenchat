@@ -184,6 +184,7 @@ case "$MODE" in
                 -only-testing:YENTests/FixedShortcutCatalogTests
                 -only-testing:YENTests/GitDrawerSnapshotParserTests
                 -only-testing:YENTests/KeyRecorderBehaviorTests
+                -only-testing:YENTests/LaunchWindowLifecycleTests
                 -only-testing:YENTests/LayoutPresetTests
                 -only-testing:YENTests/MenuShortcutManagerTests
                 -only-testing:YENTests/NSPasteboardTypeExtensionTests
@@ -191,7 +192,6 @@ case "$MODE" in
                 -only-testing:YENTests/NativeFullscreenTransitionTests
                 -only-testing:YENTests/NormalizedMenuShortcutKeyTests
                 -only-testing:YENTests/NotificationSoundImportTests
-                -only-testing:YENTests/OnboardingWindowLifecycleTests
                 -only-testing:YENTests/ReleaseNotesTests
                 -only-testing:YENTests/ServiceNotificationPayloadTests
                 -only-testing:YENTests/SettingsAppearanceControlsTests

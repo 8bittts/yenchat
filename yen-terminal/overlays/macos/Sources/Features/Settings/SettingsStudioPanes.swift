@@ -913,20 +913,16 @@ struct SettingsDictationPane: View {
     }
 
     @ViewBuilder
-    private func permissionRow(
-        _ name: String,
-        granted: Bool,
-        actionTitle: String,
-        destination: DictationController.PrivacyDestination
-    ) -> some View {
-        LabeledContent(name) {
+    private func permissionRow(_ row: DictationPermissionRow) -> some View {
+        LabeledContent(row.name) {
             HStack(spacing: SettingsSpacing.controlSpacing) {
-                SettingsStudioStatusLabel(isOK: granted, text: granted ? "Allowed" : "Not Allowed")
-                if !granted {
+                SettingsStudioStatusLabel(isOK: row.status == .allowed, text: row.statusLabel)
+                if let actionTitle = row.actionTitle {
                     Button(actionTitle) {
-                        DictationController.shared.openSettings(for: destination)
+                        controller.performDictationPermissionAction(for: row.destination)
                     }
-                    .accessibilityLabel("\(actionTitle) \(name)")
+                    .accessibilityLabel(row.actionAccessibilityLabel ?? actionTitle)
+                    .accessibilityHint(row.actionHint ?? "")
                 }
             }
         }
@@ -948,35 +944,22 @@ struct SettingsDictationPane: View {
                 }
             }
 
-            Section {
-                permissionRow(
-                    "Accessibility",
-                    granted: controller.accessibilityGranted,
-                    actionTitle: "Grant",
-                    destination: .accessibility
-                )
-                permissionRow(
-                    "Microphone",
-                    granted: controller.microphoneGranted,
-                    actionTitle: DictationController.permissionActionTitle(for: .microphone),
-                    destination: .microphone
-                )
-                permissionRow(
-                    "Speech Recognition",
-                    granted: controller.speechRecognitionGranted,
-                    actionTitle: DictationController.permissionActionTitle(for: .speechRecognition),
-                    destination: .speechRecognition
-                )
+            // macOS is read only while Dictation is on, so the rows show then.
+            if controller.dictationEnabled {
+                Section {
+                    ForEach(controller.dictationPermissionRows) { row in
+                        permissionRow(row)
+                    }
 
-                if !controller.dictationLocalSpeechServiceReady {
-                    SettingsStudioCaution(text: controller.dictationLocalServiceIssueDetail)
+                    if !controller.dictationLocalSpeechServiceReady {
+                        SettingsStudioCaution(text: controller.dictationLocalServiceIssueDetail)
+                    }
+                } header: {
+                    Text("Permissions")
+                } footer: {
+                    Text(Self.permissionsFooter)
                 }
-            } header: {
-                Text("Permissions")
-            } footer: {
-                Text(Self.permissionsFooter)
             }
-            .disabled(!controller.dictationEnabled)
 
             Section {
                 Picker(

@@ -52,6 +52,9 @@ remove_overlay_retired_files web-preview
 remove_overlay_retired_files screenshot
 # The 2.000 trim removed the moving wallpaper's YouTube source and yt-dlp.
 remove_overlay_retired_files wallpaper-youtube
+# Dictation asks for its permissions in Settings > Dictation; the onboarding
+# window and its launch hook are gone.
+remove_overlay_retired_files onboarding
 
 # Keep the App Intents permission helper byte-aligned with the overlay source.
 # This file now carries the test-only prompt planning seams that native

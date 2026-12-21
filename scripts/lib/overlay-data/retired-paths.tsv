@@ -107,3 +107,6 @@ dock-tile	ghostty/macos/Sources/Features/About/CyclingIconView.swift
 dock-tile	ghostty/macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift
 dock-tile	ghostty/macos/Tests/ColorizedGhosttyIconTests.swift
 dock-tile	ghostty/macos/Tests/App/AppDelegateIconTests.swift
+onboarding	ghostty/macos/Sources/Features/Onboarding/OnboardingController.swift
+onboarding	ghostty/macos/Sources/Features/Onboarding/OnboardingPanel.swift
+onboarding	ghostty/macos/Sources/App/AppDelegate+Onboarding.swift

@@ -3560,7 +3560,6 @@ ${hiddenTitlebarPatchBlock}`;
 			const menuPath = join(appDir, "AppMenuShortcutController.swift");
 			const hooks = [
 				"DictationController.shared.setup()",
-				"showOnboardingIfNeeded()",
 				"TabSidebarController.shared.setup()",
 				"LayoutShortcutController.shared.setup()",
 				"setupBuildNotificationObserver()",

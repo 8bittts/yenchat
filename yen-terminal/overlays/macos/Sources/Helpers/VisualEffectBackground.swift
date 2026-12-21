@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Frosted glass background for SwiftUI panels hosted in AppKit windows.
-/// Used by SettingsPanel, OnboardingPanel, and AboutView.
+/// Used by AboutView and the tab sidebar.
 struct VisualEffectBackground: NSViewRepresentable {
     let material: NSVisualEffectView.Material
     let blendingMode: NSVisualEffectView.BlendingMode

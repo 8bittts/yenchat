@@ -6,6 +6,37 @@ struct DictationPermissionSnapshot: Equatable {
     let missing: [DictationController.PrivacyDestination]
 }
 
+/// macOS's answer for one Dictation permission, as the Settings row shows it.
+/// Accessibility reports only trusted or not, so it is never `notAsked`.
+enum DictationPermissionStatus: Equatable {
+    case allowed
+    case notAsked
+    case denied
+}
+
+/// What a permission row's button does.
+enum DictationPermissionRowAction: Equatable {
+    /// Shows the macOS request in place.
+    case request
+    /// Opens the permission's page in System Settings > Privacy & Security.
+    case openSystemSettings
+}
+
+/// One row of Settings > Dictation > Permissions.
+struct DictationPermissionRow: Equatable, Identifiable {
+    let destination: DictationController.PrivacyDestination
+    let name: String
+    let status: DictationPermissionStatus
+    let statusLabel: String
+    /// Nil when the permission is allowed: the row shows no button.
+    let action: DictationPermissionRowAction?
+    let actionTitle: String?
+    let actionAccessibilityLabel: String?
+    let actionHint: String?
+
+    var id: DictationController.PrivacyDestination { destination }
+}
+
 @MainActor
 enum DictationPermissionMenuPolicy {
     static func localServiceRecoveryBody(for issue: DictationController.LocalServiceIssue) -> String {
@@ -96,20 +127,106 @@ enum DictationPermissionMenuPolicy {
         )
     }
 
-    static func permissionActionTitle(
+    /// The rows Settings > Dictation shows, in pane order, from states the
+    /// caller read. Pure, so a render never asks macOS.
+    static func permissionRows(
+        accessibilityTrusted: Bool,
+        microphoneStatus: AVAuthorizationStatus,
+        speechStatus: SFSpeechRecognizerAuthorizationStatus
+    ) -> [DictationPermissionRow] {
+        [
+            row(for: .accessibility, status: accessibilityTrusted ? .allowed : .denied),
+            row(for: .microphone, status: status(of: microphoneStatus)),
+            row(for: .speechRecognition, status: status(of: speechStatus)),
+        ]
+    }
+
+    /// Reads macOS now. Called only from an explicit Settings refresh.
+    static func livePermissionRows() -> [DictationPermissionRow] {
+        permissionRows(
+            accessibilityTrusted: AXIsProcessTrusted(),
+            microphoneStatus: AVCaptureDevice.authorizationStatus(for: .audio),
+            speechStatus: SFSpeechRecognizer.authorizationStatus()
+        )
+    }
+
+    static func status(of status: AVAuthorizationStatus) -> DictationPermissionStatus {
+        switch status {
+        case .authorized: return .allowed
+        case .notDetermined: return .notAsked
+        case .denied, .restricted: return .denied
+        @unknown default: return .denied
+        }
+    }
+
+    static func status(of status: SFSpeechRecognizerAuthorizationStatus) -> DictationPermissionStatus {
+        switch status {
+        case .authorized: return .allowed
+        case .notDetermined: return .notAsked
+        case .denied, .restricted: return .denied
+        @unknown default: return .denied
+        }
+    }
+
+    /// macOS shows no request of YEN's choosing for Accessibility, so that row
+    /// always opens System Settings; the others ask in place until answered.
+    static func row(
         for destination: DictationController.PrivacyDestination,
-        speechStatus: SFSpeechRecognizerAuthorizationStatus,
-        microphoneStatus: AVAuthorizationStatus
-    ) -> String {
-        switch permissionSettingsActionPlan(
-            for: destination,
-            speechStatus: speechStatus,
-            microphoneStatus: microphoneStatus
-        ) {
-        case .requestSpeechRecognitionAuthorization, .requestMicrophoneAccess:
-            return "Grant"
-        case .promptAccessibilityThenOpenPrivacySettings, .openPrivacySettings:
-            return "Fix"
+        status: DictationPermissionStatus
+    ) -> DictationPermissionRow {
+        let name = destination.title
+        let action: DictationPermissionRowAction?
+        switch status {
+        case .allowed:
+            action = nil
+        case .notAsked:
+            action = destination == .accessibility ? .openSystemSettings : .request
+        case .denied:
+            action = .openSystemSettings
+        }
+
+        let statusLabel: String
+        switch status {
+        case .allowed: statusLabel = "Allowed"
+        case .notAsked: statusLabel = "Not Set"
+        case .denied: statusLabel = "Not Allowed"
+        }
+
+        guard let action else {
+            return DictationPermissionRow(
+                destination: destination,
+                name: name,
+                status: status,
+                statusLabel: statusLabel,
+                action: nil,
+                actionTitle: nil,
+                actionAccessibilityLabel: nil,
+                actionHint: nil
+            )
+        }
+        switch action {
+        case .request:
+            return DictationPermissionRow(
+                destination: destination,
+                name: name,
+                status: status,
+                statusLabel: statusLabel,
+                action: .request,
+                actionTitle: "Grant",
+                actionAccessibilityLabel: "Grant \(name)",
+                actionHint: "Asks macOS to allow \(name) for YEN"
+            )
+        case .openSystemSettings:
+            return DictationPermissionRow(
+                destination: destination,
+                name: name,
+                status: status,
+                statusLabel: statusLabel,
+                action: .openSystemSettings,
+                actionTitle: "Open Settings",
+                actionAccessibilityLabel: "Open \(name) Settings",
+                actionHint: "Opens \(name) in System Settings, Privacy and Security"
+            )
         }
     }
 

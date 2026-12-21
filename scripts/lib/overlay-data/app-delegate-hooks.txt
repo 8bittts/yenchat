@@ -1,5 +1,4 @@
 DictationController.shared.setup()
-showOnboardingIfNeeded()
 TabSidebarController.shared.setup()
 LayoutShortcutController.shared.setup()
 setupBuildNotificationObserver()

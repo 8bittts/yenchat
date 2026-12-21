@@ -624,9 +624,8 @@ final class SettingsController: PermissionRefreshing {
     private var activeThemeInfo: ThemeInfo? { themeCatalog.activeThemeInfo }
 
     // Permissions and system status, refreshed while a pane that shows them is visible.
-    var accessibilityGranted = false
-    var microphoneGranted = false
-    var speechRecognitionGranted = false
+    /// Empty until the Dictation pane first reads macOS with Dictation on.
+    var dictationPermissionRows: [DictationPermissionRow] = []
     var notificationAuthorizationStatus: UNAuthorizationStatus = .notDetermined
     var dictationLocalServiceIssueDetail = ""
 
@@ -642,6 +641,7 @@ final class SettingsController: PermissionRefreshing {
             withMutation(keyPath: \.dictationEnabled) {
                 DictationController.shared.setEnabled(newValue)
             }
+            refreshDictationPermissionRowsIfShown()
         }
     }
 
@@ -1035,12 +1035,64 @@ final class SettingsController: PermissionRefreshing {
         enforceDictationTranslationAvailability()
     }
 
-    /// `SMAppService` status has no change notification, so Open YEN at Login
-    /// is read again when the General pane comes on screen and when the app
-    /// becomes active with it showing.
+    /// `SMAppService` status and the Dictation permissions have no change
+    /// notification, so each is read again when its pane comes on screen and
+    /// when the app becomes active with it showing: a grant made in System
+    /// Settings ends with the user back in YEN.
     private func refreshSystemOwnedStateAfterActivation() {
-        guard window?.isVisible == true, selectedSettingsPane == .general else { return }
-        refreshLoginItemStatus()
+        guard window?.isVisible == true else { return }
+        if selectedSettingsPane == .general {
+            refreshLoginItemStatus()
+        }
+        refreshDictationPermissionRowsIfShown()
+    }
+
+    /// The Dictation permission rows read macOS only while they are on screen:
+    /// Settings visible, on the Dictation pane, with Dictation on.
+    static func readsDictationPermissions(
+        windowVisible: Bool,
+        selectedPane: SettingsPane,
+        dictationEnabled: Bool
+    ) -> Bool {
+        windowVisible && selectedPane == .dictation && dictationEnabled
+    }
+
+    /// Whether turning Dictation on must bring Settings up on the Dictation
+    /// pane, because the pane is not on screen already.
+    static func needsDictationPaneShown(windowVisible: Bool, selectedPane: SettingsPane) -> Bool {
+        !(windowVisible && selectedPane == .dictation)
+    }
+
+    func refreshDictationPermissionRowsIfShown() {
+        guard Self.readsDictationPermissions(
+            windowVisible: window?.isVisible == true,
+            selectedPane: selectedSettingsPane,
+            dictationEnabled: dictationEnabled
+        ) else { return }
+        refreshPermissions()
+        refreshDictationLocalSpeechServiceStatus()
+    }
+
+    /// Runs a permission row's action. macOS answers a request through its
+    /// completion, which reads the rows again.
+    func performDictationPermissionAction(for destination: DictationController.PrivacyDestination) {
+        DictationController.shared.openSettings(for: destination) { [weak self] in
+            self?.refreshDictationPermissionRowsIfShown()
+        }
+    }
+
+    /// Shows Settings on the Dictation pane, whose rows say what Dictation
+    /// still needs. Turning Dictation on with a permission missing calls this
+    /// in place of opening a window of its own.
+    func showDictationPaneIfHidden() {
+        guard Self.needsDictationPaneShown(
+            windowVisible: window?.isVisible == true,
+            selectedPane: selectedSettingsPane
+        ) else {
+            refreshDictationPermissionRowsIfShown()
+            return
+        }
+        show(pane: .dictation)
     }
 
     /// Opens System Settings at Login Items, where a pending approval is granted.
@@ -1145,7 +1197,10 @@ final class SettingsController: PermissionRefreshing {
     }
 
     /// Panes that show system permission state, which has no change notification.
-    private static let permissionPollingPanes: Set<SettingsPane> = [.notifications, .dictation]
+    private static let permissionPanes: Set<SettingsPane> = [.notifications, .dictation]
+    /// The Dictation pane reads its permissions on activation and after a
+    /// request instead, so only the Notifications pane polls.
+    private static let permissionPollingPanes: Set<SettingsPane> = [.notifications]
 
     private func startPermissionPolling() {
         guard Self.permissionPollingPanes.contains(selectedSettingsPane), window?.isVisible == true else {
@@ -1153,9 +1208,7 @@ final class SettingsController: PermissionRefreshing {
             return
         }
         permissionPolling.start { [weak self] in
-            self?.refreshPermissions()
             self?.refreshNotificationAuthorizationStatus()
-            self?.refreshDictationLocalSpeechServiceStatus()
         }
     }
 
@@ -1227,7 +1280,7 @@ final class SettingsController: PermissionRefreshing {
             scheduleFontCatalogLoadIfNeeded()
         }
 
-        if Self.permissionPollingPanes.contains(selectedSettingsPane) {
+        if Self.permissionPanes.contains(selectedSettingsPane) {
             ensureNotificationSoundStateLoadedForVisibleSession()
         }
 
@@ -1236,7 +1289,7 @@ final class SettingsController: PermissionRefreshing {
         // Capture baseline theme for preview revert.
         originalThemeName = selectedTheme
 
-        if Self.permissionPollingPanes.contains(selectedSettingsPane) {
+        if Self.permissionPanes.contains(selectedSettingsPane) {
             refreshVisibleSoundsState()
         }
         updatePermissionPollingForCurrentPane()
@@ -1250,7 +1303,7 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func refreshVisibleSoundsState() {
-        refreshPermissions()
+        refreshDictationPermissionRowsIfShown()
         refreshNotificationAuthorizationStatus()
         refreshDictationLocalSpeechServiceStatus()
         refreshDictationTranslationLanguageOptions()

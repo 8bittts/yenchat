@@ -105,11 +105,17 @@ describe("Native macOS HIG alignment guardrails", () => {
 		expect(palette).not.toContain(".font(.system(size:");
 	});
 
-	test("onboarding permission status respects Differentiate Without Color", () => {
-		const onboarding = readOverlay(
-			"Sources/Features/Onboarding/OnboardingPanel.swift",
+	test("Dictation permission status reads without color", () => {
+		const panes = readOverlay(
+			"Sources/Features/Settings/SettingsStudioPanes.swift",
 		);
-		expect(onboarding).toContain("accessibilityDifferentiateWithoutColor");
-		expect(onboarding).toContain("statusColor");
+		// The status label differs in symbol shape and carries its text, so a
+		// permission's state never depends on color alone.
+		expect(panes).toContain(
+			'Image(systemName: isOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")',
+		);
+		expect(panes).toContain(
+			"SettingsStudioStatusLabel(isOK: row.status == .allowed, text: row.statusLabel)",
+		);
 	});
 });

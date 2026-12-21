@@ -534,7 +534,7 @@ struct SettingsWindowLifecycleTests {
         #expect(SettingsSpacing.panelMinWidth == 980)
     }
 
-    @Test func permissionPollingOnlyRunsForThePanesThatShowPermissions() {
+    @Test func permissionPollingRunsOnlyForTheNotificationsPane() {
         let controller = SettingsController.shared
         reset(controller)
         defer { reset(controller) }
@@ -547,12 +547,14 @@ struct SettingsWindowLifecycleTests {
         drainMainRunLoop()
         #expect(controller._testPermissionPollingActive)
 
+        // The Dictation pane reads its permissions on activation and after a
+        // request, so it starts no timer.
         controller.selectedSettingsPane = .dictation
         drainMainRunLoop()
-        #expect(controller._testPermissionPollingActive)
+        #expect(!controller._testPermissionPollingActive)
 
-        for pane in [SettingsPane.appearance, .general, .shortcuts] {
-            controller.selectedSettingsPane = .dictation
+        for pane in [SettingsPane.appearance, .general, .shortcuts, .dictation] {
+            controller.selectedSettingsPane = .notifications
             controller.selectedSettingsPane = pane
             drainMainRunLoop()
             #expect(!controller._testPermissionPollingActive)
@@ -711,18 +713,15 @@ struct SettingsWindowLifecycleTests {
         #expect(controller.windowBorderColorMode == .manual)
     }
 
-    @Test func aboutAndOnboardingRemainIndependentAfterSettingsClose() {
+    @Test func aboutRemainsIndependentAfterSettingsClose() {
         let settings = SettingsController.shared
         let about = AboutController.shared
-        let onboarding = OnboardingController.shared
 
         reset(settings)
         about._testResetState()
-        onboarding._testResetState()
         defer {
             about.hide()
             about._testResetState()
-            onboarding._testResetState()
             reset(settings)
         }
 
@@ -736,13 +735,6 @@ struct SettingsWindowLifecycleTests {
         about.hide()
         drainMainRunLoop()
         #expect(!about._testHasWindow)
-
-        onboarding.show()
-        drainMainRunLoop()
-        #expect(onboarding._testHasWindow)
-        onboarding.dismiss()
-        drainMainRunLoop()
-        #expect(!onboarding._testHasWindow)
     }
 
     @Test func configReloadRefreshesKeybindsImmediatelyWhenShortcutsPaneIsVisibleAndIdle() {
@@ -1206,23 +1198,7 @@ struct SettingsWindowLifecycleTests {
 }
 
 @MainActor
-struct OnboardingWindowLifecycleTests {
-    @Test func appLaunchAutoShowIsSuppressedUnderXCTest() throws {
-        let controller = OnboardingController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        let appDelegate = try #require(NSApp.delegate as? AppDelegate)
-        #expect(isRunningUnderXCTest())
-        #expect(OnboardingController.needsOnboarding)
-
-        appDelegate.showOnboardingIfNeeded()
-        drainMainRunLoop()
-
-        #expect(!controller._testHasWindow)
-        #expect(OnboardingController.needsOnboarding)
-    }
-
+struct LaunchWindowLifecycleTests {
     @Test func initialTerminalWindowAutoShowIsSuppressedUnderXCTest() async throws {
         // Assert the DELTA, not a globally empty registry. Earlier suites in a
         // whole-target run leave windowless TerminalControllers in `.all` that no
@@ -1242,133 +1218,6 @@ struct OnboardingWindowLifecycleTests {
 
         #expect(TerminalController.all.count == before)
         await closeAllTerminalWindows()
-    }
-
-    @Test func dismissCancelsPollingMarksDismissalAndReleasesWindow() throws {
-        let controller = OnboardingController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show()
-        let firstWindow = try #require(controller.window)
-        #expect(controller._testPollingActive)
-        #expect(controller._testHasWindow)
-
-        controller.dismiss()
-        drainMainRunLoop()
-
-        #expect(!controller._testPollingActive)
-        #expect(!controller._testHasWindow)
-        #expect(firstWindow.contentView == nil)
-        #expect(firstWindow.delegate == nil)
-        #expect(
-            UserDefaults.standard.bool(
-                forKey: OnboardingController._testHasDismissedSetupKey
-            )
-        )
-        #expect(
-            !UserDefaults.standard.bool(
-                forKey: OnboardingController._testHasCompletedSetupKey
-            )
-        )
-        #expect(!OnboardingController.needsOnboarding)
-
-        reset(controller)
-        controller.show()
-        let completedWindow = try #require(controller.window)
-        controller.dismiss(markComplete: true)
-        drainMainRunLoop()
-
-        #expect(
-            UserDefaults.standard.bool(
-                forKey: OnboardingController._testHasCompletedSetupKey
-            )
-        )
-        #expect(
-            !UserDefaults.standard.bool(
-                forKey: OnboardingController._testHasDismissedSetupKey
-            )
-        )
-        #expect(!OnboardingController.needsOnboarding)
-        #expect(!controller._testHasWindow)
-        #expect(completedWindow.contentView == nil)
-        #expect(completedWindow.delegate == nil)
-
-        reset(controller)
-        controller.show()
-        let window = try #require(controller.window)
-        window.performClose(nil)
-        drainMainRunLoop()
-
-        #expect(
-            UserDefaults.standard.bool(
-                forKey: OnboardingController._testHasDismissedSetupKey
-            )
-        )
-        #expect(
-            !UserDefaults.standard.bool(
-                forKey: OnboardingController._testHasCompletedSetupKey
-            )
-        )
-        #expect(!controller._testHasWindow)
-        #expect(window.contentView == nil)
-        #expect(window.delegate == nil)
-    }
-
-    @Test func preparingForSettingsOpenCancelsPendingFocusReassert() {
-        let controller = OnboardingController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show()
-
-        #expect(controller._testHasPendingFocusReassert)
-        controller._testPrepareForExternalSettingsTransition()
-        #expect(!controller._testHasPendingFocusReassert)
-    }
-
-    @Test func completingAfterSkippingClearsTheDismissalPreference() {
-        let controller = OnboardingController.shared
-        reset(controller)
-        defer { reset(controller) }
-        controller.show()
-        controller.dismiss()
-        #expect(UserDefaults.yen.bool(forKey: OnboardingController._testHasDismissedSetupKey))
-        controller.show()
-        controller.dismiss(markComplete: true)
-        #expect(UserDefaults.yen.bool(forKey: OnboardingController._testHasCompletedSetupKey))
-        #expect(!UserDefaults.yen.bool(forKey: OnboardingController._testHasDismissedSetupKey))
-        #expect(!OnboardingController.needsOnboarding)
-    }
-
-    @Test func visibleOnboardingRefreshesStalePermissionStatusFromTheLiveProvider() async {
-        let controller = OnboardingController.shared
-        reset(controller)
-        defer { reset(controller) }
-        let dictation = DictationController.shared
-        let accessibility = dictation.isAccessibilityGranted
-        let microphone = dictation.isMicrophoneGranted
-        let speech = dictation.isSpeechRecognitionGranted
-        controller.show()
-        controller.accessibilityGranted = !accessibility
-        controller.microphoneGranted = !microphone
-        controller.speechRecognitionGranted = !speech
-        let deadline = Date().addingTimeInterval(3)
-        while Date() < deadline {
-            if controller.accessibilityGranted == accessibility,
-               controller.microphoneGranted == microphone,
-               controller.speechRecognitionGranted == speech { break }
-            try? await Task.sleep(nanoseconds: 20_000_000)
-        }
-        #expect(controller.accessibilityGranted == accessibility)
-        #expect(controller.microphoneGranted == microphone)
-        #expect(controller.speechRecognitionGranted == speech)
-        #expect(controller.allGranted == (accessibility && microphone && speech))
-    }
-
-    private func reset(_ controller: OnboardingController) {
-        controller._testResetState()
-        drainMainRunLoop()
     }
 
     private func closeAllTerminalWindows() async {

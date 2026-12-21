@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-SETUP = "-com.yenchat.yen.hasCompletedSetup"
+DICTATION = "-com.yenchat.yen.dictationEnabled"
 SESSIONS = "-com.yenchat.yen.persistentSessions"
 TOKENS = "-com.yenchat.yen.showTokenUsage"
 CHILD_OPTION = "-com.yenchat.yen.childArgument"
@@ -92,5 +92,5 @@ if __name__ == "__main__":
     if bundle["CFBundleIdentifier"] == "com.yenchat.yen":
         sys.exit("Pass the re-identified test bundle from 18-make-verify-copy.sh.")
     binary = contents / "MacOS" / bundle["CFBundleExecutable"]
-    check(binary, [SETUP, "YES", SESSIONS, "NO", TOKENS, "NO"])
-    check(binary, [SETUP, "YES", TOKENS, "YES", SESSIONS, "NO"])
+    check(binary, [DICTATION, "NO", SESSIONS, "NO", TOKENS, "NO"])
+    check(binary, [DICTATION, "NO", TOKENS, "YES", SESSIONS, "NO"])

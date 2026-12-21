@@ -1,29 +1,17 @@
 #if os(macOS)
 
-/// Shared permission refresh logic — used by SettingsController and OnboardingController.
+/// Holds the Dictation permission rows that Settings shows. macOS is read only
+/// in `refreshPermissions()`, so a view that renders the rows asks nothing.
 @MainActor
 protocol PermissionRefreshing: AnyObject {
-    var accessibilityGranted: Bool { get set }
-    var microphoneGranted: Bool { get set }
-    var speechRecognitionGranted: Bool { get set }
+    var dictationPermissionRows: [DictationPermissionRow] { get set }
 }
 
 extension PermissionRefreshing {
     func refreshPermissions() {
-        let dc = DictationController.shared
-        let newAccessibilityGranted = dc.isAccessibilityGranted
-        if accessibilityGranted != newAccessibilityGranted {
-            accessibilityGranted = newAccessibilityGranted
-        }
-
-        let newMicrophoneGranted = dc.isMicrophoneGranted
-        if microphoneGranted != newMicrophoneGranted {
-            microphoneGranted = newMicrophoneGranted
-        }
-
-        let newSpeechRecognitionGranted = dc.isSpeechRecognitionGranted
-        if speechRecognitionGranted != newSpeechRecognitionGranted {
-            speechRecognitionGranted = newSpeechRecognitionGranted
+        let rows = DictationPermissionMenuPolicy.livePermissionRows()
+        if dictationPermissionRows != rows {
+            dictationPermissionRows = rows
         }
     }
 }

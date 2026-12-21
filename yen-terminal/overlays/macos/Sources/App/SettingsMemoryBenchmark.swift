@@ -101,7 +101,6 @@ enum SettingsMemoryBenchmark {
 
     private static func run(mode: Mode, iterations: Int, pauseMilliseconds: Int) async {
         let settings = SettingsController.shared
-        let onboarding = OnboardingController.shared
         let about = AboutController.shared
         let snapshot = PreferenceSnapshot(controller: settings)
 
@@ -112,13 +111,11 @@ enum SettingsMemoryBenchmark {
             snapshot.restore(on: settings)
             about.hide()
             about._testResetState()
-            onboarding._testResetState()
         }
 
         SettingsWindowController._testSetCloseMemoryModeOverride(mode.windowCloseModeOverride)
         settings._testResetWindowState()
         about._testResetState()
-        onboarding._testResetState()
         configureScenario(on: settings)
 
         let panes = SettingsPane.allCases
@@ -162,13 +159,6 @@ enum SettingsMemoryBenchmark {
         await pause(milliseconds: pauseMilliseconds)
         let aboutWindowRetainedAfterHide = about._testHasWindow
 
-        onboarding.show()
-        await pause(milliseconds: pauseMilliseconds)
-        let onboardingWindowAvailable = onboarding._testHasWindow
-        onboarding.dismiss()
-        await pause(milliseconds: pauseMilliseconds)
-        let onboardingWindowRetainedAfterHide = onboarding._testHasWindow
-
         let preReloadState = PreferenceState(controller: settings)
 
         NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
@@ -189,9 +179,7 @@ enum SettingsMemoryBenchmark {
                 preReloadState: preReloadState,
                 retainedWindowAfterHide: retainedWindowAfterHide,
                 aboutWindowAvailable: aboutWindowAvailable,
-                aboutWindowRetainedAfterHide: aboutWindowRetainedAfterHide,
-                onboardingWindowAvailable: onboardingWindowAvailable,
-                onboardingWindowRetainedAfterHide: onboardingWindowRetainedAfterHide
+                aboutWindowRetainedAfterHide: aboutWindowRetainedAfterHide
             )
         )
 
@@ -220,9 +208,7 @@ enum SettingsMemoryBenchmark {
         preReloadState: PreferenceState,
         retainedWindowAfterHide: Bool,
         aboutWindowAvailable: Bool,
-        aboutWindowRetainedAfterHide: Bool,
-        onboardingWindowAvailable: Bool,
-        onboardingWindowRetainedAfterHide: Bool
+        aboutWindowRetainedAfterHide: Bool
     ) -> String {
         let residentStart = startSample?.residentBytes ?? 0
         let residentEnd = endSample?.residentBytes ?? 0
@@ -252,8 +238,6 @@ enum SettingsMemoryBenchmark {
             "window_border_color_mode=\(preReloadState.windowBorderColorMode.rawValue)",
             "about_window_available=\(aboutWindowAvailable)",
             "about_window_retained_after_hide=\(aboutWindowRetainedAfterHide)",
-            "onboarding_window_available=\(onboardingWindowAvailable)",
-            "onboarding_window_retained_after_hide=\(onboardingWindowRetainedAfterHide)",
         ].joined(separator: " ")
     }
 

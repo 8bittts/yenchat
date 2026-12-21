@@ -8,29 +8,26 @@ import UserNotifications
 struct SettingsSoundsStateTests {
     @Test func aPermissionPollTellsThePaneOnlyWhenAGrantChanges() {
         let controller = SettingsController.shared
-        let originalAccessibilityGranted = controller.accessibilityGranted
-        let originalMicrophoneGranted = controller.microphoneGranted
-        let originalSpeechRecognitionGranted = controller.speechRecognitionGranted
+        let originalPermissionRows = controller.dictationPermissionRows
         let originalNotificationAuthorizationStatus = controller.notificationAuthorizationStatus
         let originalLocalServiceIssueDetail = controller.dictationLocalServiceIssueDetail
         defer {
-            controller.accessibilityGranted = originalAccessibilityGranted
-            controller.microphoneGranted = originalMicrophoneGranted
-            controller.speechRecognitionGranted = originalSpeechRecognitionGranted
+            controller.dictationPermissionRows = originalPermissionRows
             controller.notificationAuthorizationStatus = originalNotificationAuthorizationStatus
             controller.dictationLocalServiceIssueDetail = originalLocalServiceIssueDetail
         }
-        controller.accessibilityGranted = false
-        controller.microphoneGranted = false
-        controller.speechRecognitionGranted = false
+        let nothingAllowed = DictationPermissionMenuPolicy.permissionRows(
+            accessibilityTrusted: false,
+            microphoneStatus: .notDetermined,
+            speechStatus: .notDetermined
+        )
+        controller.dictationPermissionRows = nothingAllowed
         controller.notificationAuthorizationStatus = .notDetermined
         controller.dictationLocalServiceIssueDetail = ""
 
         func watchPermissionRows() -> SettingsObservationProbe {
             SettingsObservationProbe {
-                _ = controller.accessibilityGranted
-                _ = controller.microphoneGranted
-                _ = controller.speechRecognitionGranted
+                _ = controller.dictationPermissionRows
                 _ = controller.notificationAuthorizationAllowsDelivery
                 _ = controller.notificationAuthorizationStatusLabel
                 _ = controller.dictationLocalSpeechServiceReady
@@ -39,15 +36,17 @@ struct SettingsSoundsStateTests {
 
         // The poll writes every value on each tick. Unchanged values are silent.
         let unchanged = watchPermissionRows()
-        controller.accessibilityGranted = false
-        controller.microphoneGranted = false
-        controller.speechRecognitionGranted = false
+        controller.dictationPermissionRows = nothingAllowed
         controller.notificationAuthorizationStatus = .notDetermined
         controller.dictationLocalServiceIssueDetail = ""
         #expect(!unchanged.wasTold)
 
         let microphone = watchPermissionRows()
-        controller.microphoneGranted = true
+        controller.dictationPermissionRows = DictationPermissionMenuPolicy.permissionRows(
+            accessibilityTrusted: false,
+            microphoneStatus: .authorized,
+            speechStatus: .notDetermined
+        )
         #expect(microphone.wasTold)
 
         let notifications = watchPermissionRows()

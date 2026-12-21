@@ -568,7 +568,8 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     /// Turns Dictation on or off in the running app and stores the choice.
-    /// Turning it on shows the onboarding window when a permission is missing.
+    /// Turning it on with a permission missing shows Settings > Dictation,
+    /// whose rows say what is missing; it opens no window of its own.
     func setEnabled(_ enabled: Bool) {
         DictationEnablement.storeChoice(enabled)
         guard enabled else {
@@ -577,7 +578,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
         setup()
         if !suppressInteractiveUI, !missingPrivacyDestinations().isEmpty {
-            OnboardingController.shared.show()
+            SettingsController.shared.showDictationPaneIfHidden()
         }
     }
 
@@ -2078,18 +2079,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         case requestMicrophoneAccess
     }
 
-    static func permissionActionTitle(
-        for destination: PrivacyDestination,
-        speechStatus: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus(),
-        microphoneStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-    ) -> String {
-        DictationPermissionMenuPolicy.permissionActionTitle(
-            for: destination,
-            speechStatus: speechStatus,
-            microphoneStatus: microphoneStatus
-        )
-    }
-
     static func permissionSettingsActionPlan(
         for destination: PrivacyDestination,
         speechStatus: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus(),
@@ -2117,15 +2106,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         permissions.missingPrivacyDestinations()
     }
 
-    // MARK: - Permission Status
-
-    var isAccessibilityGranted: Bool { AXIsProcessTrusted() }
-    var isMicrophoneGranted: Bool {
-        AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-    }
-    var isSpeechRecognitionGranted: Bool {
-        SFSpeechRecognizer.authorizationStatus() == .authorized
-    }
     private func startupLocalServiceIssue() -> LocalServiceIssue? {
         if let override = Self.startupLocalServiceIssueOverrideForTesting {
             return override()
@@ -2217,8 +2197,12 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     /// Open the most specific System Settings pane available for the destination.
     /// For first-time speech/mic states, trigger the native permission prompt first
-    /// so YEN is registered in the relevant Privacy list.
-    func openSettings(for destination: PrivacyDestination) {
+    /// so YEN is registered in the relevant Privacy list. `onRequestFinished`
+    /// runs after macOS answers that prompt.
+    func openSettings(
+        for destination: PrivacyDestination,
+        onRequestFinished: (@MainActor @Sendable () -> Void)? = nil
+    ) {
         NSApp.unhide(nil)
         NSApp.yenActivateCompat()
 
@@ -2231,6 +2215,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             SFSpeechRecognizer.requestAuthorization { [weak self] status in
                 DispatchQueue.main.async {
                     self?.refreshPermissionState(showRevocationNotice: false)
+                    onRequestFinished?()
                     if Self.shouldOpenPrivacySettingsAfterSpeechAuthorization(status) {
                         self?.openPrivacySettings(for: destination)
                     }
@@ -2241,6 +2226,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
                 DispatchQueue.main.async {
                     self?.refreshPermissionState(showRevocationNotice: false)
+                    onRequestFinished?()
                     if Self.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted) {
                         self?.openPrivacySettings(for: destination)
                     }

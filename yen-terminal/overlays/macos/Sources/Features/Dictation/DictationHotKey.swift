@@ -53,7 +53,7 @@ final class DictationHotKey {
     }
 
     /// Explicitly request the macOS Accessibility trust prompt.
-    /// Called only from user-initiated actions (Settings / onboarding),
+    /// Called only from a user-initiated action in Settings > Dictation,
     /// never automatically at app startup.
     func requestAccessibilityPrompt() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]

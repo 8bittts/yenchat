@@ -491,10 +491,6 @@ class AppDelegate: NSObject,
         applicationHasBecomeActive = true
 
         launchInitialTerminalWindowIfNeeded()
-
-        // Present onboarding after initial activation/window setup so it
-        // does not get buried behind startup windows.
-        showOnboardingIfNeeded()
     }
 
     func launchInitialTerminalWindowIfNeeded() {

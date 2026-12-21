@@ -3946,42 +3946,96 @@ struct DictationPermissionStateTests {
         #expect(speechCandidates.first == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_SpeechRecognition")
     }
 
-    @Test func permissionActionTitlesUseSharedGrantVsFixPolicy() {
-        #expect(
-            DictationController.permissionActionTitle(
-                for: .accessibility,
-                speechStatus: .denied,
-                microphoneStatus: .authorized
-            ) == "Fix"
+    @Test func permissionRowsListAccessibilityMicrophoneAndSpeechInPaneOrder() {
+        let rows = DictationPermissionMenuPolicy.permissionRows(
+            accessibilityTrusted: true,
+            microphoneStatus: .authorized,
+            speechStatus: .authorized
         )
-        #expect(
-            DictationController.permissionActionTitle(
-                for: .speechRecognition,
-                speechStatus: .notDetermined,
-                microphoneStatus: .authorized
-            ) == "Grant"
+        #expect(rows.map(\.destination) == [.accessibility, .microphone, .speechRecognition])
+        #expect(rows.map(\.name) == ["Accessibility", "Microphone", "Speech Recognition"])
+        for row in rows {
+            #expect(row.status == .allowed)
+            #expect(row.statusLabel == "Allowed")
+            #expect(row.action == nil)
+            #expect(row.actionTitle == nil)
+        }
+    }
+
+    @Test func aPermissionNotAskedYetIsRequestedInPlace() {
+        let rows = DictationPermissionMenuPolicy.permissionRows(
+            accessibilityTrusted: true,
+            microphoneStatus: .notDetermined,
+            speechStatus: .notDetermined
         )
-        #expect(
-            DictationController.permissionActionTitle(
-                for: .speechRecognition,
-                speechStatus: .denied,
-                microphoneStatus: .authorized
-            ) == "Fix"
+        for row in rows where row.destination != .accessibility {
+            #expect(row.status == .notAsked)
+            #expect(row.statusLabel == "Not Set")
+            #expect(row.action == .request)
+            #expect(row.actionTitle == "Grant")
+            #expect(row.actionAccessibilityLabel == "Grant \(row.name)")
+        }
+    }
+
+    @Test func aDeniedOrRestrictedPermissionOpensSystemSettings() {
+        for (microphone, speech) in [
+            (AVAuthorizationStatus.denied, SFSpeechRecognizerAuthorizationStatus.denied),
+            (.restricted, .restricted),
+        ] {
+            let rows = DictationPermissionMenuPolicy.permissionRows(
+                accessibilityTrusted: true,
+                microphoneStatus: microphone,
+                speechStatus: speech
+            )
+            for row in rows where row.destination != .accessibility {
+                #expect(row.status == .denied)
+                #expect(row.statusLabel == "Not Allowed")
+                #expect(row.action == .openSystemSettings)
+                #expect(row.actionTitle == "Open Settings")
+            }
+        }
+    }
+
+    @Test func untrustedAccessibilityAlwaysOpensSystemSettings() {
+        let rows = DictationPermissionMenuPolicy.permissionRows(
+            accessibilityTrusted: false,
+            microphoneStatus: .notDetermined,
+            speechStatus: .authorized
         )
-        #expect(
-            DictationController.permissionActionTitle(
-                for: .microphone,
-                speechStatus: .authorized,
-                microphoneStatus: .notDetermined
-            ) == "Grant"
-        )
-        #expect(
-            DictationController.permissionActionTitle(
-                for: .microphone,
-                speechStatus: .authorized,
-                microphoneStatus: .denied
-            ) == "Fix"
-        )
+        let accessibility = rows[0]
+        #expect(accessibility.destination == .accessibility)
+        #expect(accessibility.status == .denied)
+        #expect(accessibility.statusLabel == "Not Allowed")
+        #expect(accessibility.action == .openSystemSettings)
+        #expect(accessibility.actionAccessibilityLabel == "Open Accessibility Settings")
+        #expect(DictationPermissionMenuPolicy.row(for: .accessibility, status: .notAsked).action == .openSystemSettings)
+        #expect(rows[1].action == .request)
+        #expect(rows[2].action == nil)
+    }
+
+    @Test func settingsReadsDictationPermissionsOnlyWhileThePaneShowsThem() {
+        #expect(SettingsController.readsDictationPermissions(
+            windowVisible: true, selectedPane: .dictation, dictationEnabled: true
+        ))
+        #expect(!SettingsController.readsDictationPermissions(
+            windowVisible: true, selectedPane: .dictation, dictationEnabled: false
+        ))
+        #expect(!SettingsController.readsDictationPermissions(
+            windowVisible: false, selectedPane: .dictation, dictationEnabled: true
+        ))
+        for pane in SettingsPane.allCases where pane != .dictation {
+            #expect(!SettingsController.readsDictationPermissions(
+                windowVisible: true, selectedPane: pane, dictationEnabled: true
+            ))
+        }
+    }
+
+    @Test func turningDictationOnShowsTheDictationPaneUnlessItIsOnScreen() {
+        #expect(!SettingsController.needsDictationPaneShown(windowVisible: true, selectedPane: .dictation))
+        #expect(SettingsController.needsDictationPaneShown(windowVisible: false, selectedPane: .dictation))
+        for pane in SettingsPane.allCases where pane != .dictation {
+            #expect(SettingsController.needsDictationPaneShown(windowVisible: true, selectedPane: pane))
+        }
     }
 
     @Test func permissionActionPlansMatchPermissionState() {

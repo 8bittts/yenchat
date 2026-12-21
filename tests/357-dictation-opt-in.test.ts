@@ -3,8 +3,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 // Dictation is opt-in in 2.000. A new install starts no event tap, timer,
-// menu bar item, permission request or onboarding window until the user turns
-// Dictation on. That holds for a 1.313 install too: 2.000 carries no continuity.
+// menu bar item or permission request until the user turns Dictation on.
+// That holds for a 1.313 install too: 2.000 carries no continuity.
 // Nothing here compiles, so these contracts read the overlay sources.
 
 const repoRoot = process.cwd();
@@ -12,7 +12,6 @@ const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");
 const read = (path: string) => readFileSync(join(sources, path), "utf8");
 
 const appDelegatePath = "App/AppDelegate.swift";
-const onboardingHookPath = "App/AppDelegate+Onboarding.swift";
 const controllerPath = "Features/Dictation/DictationController.swift";
 const hotKeyPath = "Features/Dictation/DictationHotKey.swift";
 const settingsPath = "Features/Settings/SettingsController.swift";
@@ -158,33 +157,15 @@ describe("dictation opt-in", () => {
 		);
 	});
 
-	test("onboarding opens only from the opt-in path", () => {
-		const hook = body(
-			read(onboardingHookPath),
-			"func showOnboardingIfNeeded()",
-		);
-		const enabledGuard = hook.indexOf("guard DictationEnablement.isEnabled");
-		expect(enabledGuard).toBeGreaterThanOrEqual(0);
-		expect(enabledGuard).toBeLessThan(
-			hook.indexOf("OnboardingController.shared.show()"),
-		);
-		expect(filesContaining("OnboardingController.shared.show()")).toEqual([
-			onboardingHookPath,
-			controllerPath,
-		]);
-		const setEnabled = body(
-			read(controllerPath),
-			"func setEnabled(_ enabled: Bool)",
-		);
-		expect(setEnabled).toContain("OnboardingController.shared.show()");
-	});
-
 	test("Settings turns Dictation on and off and disables the other rows while off", () => {
 		const pane = body(read(panesPath), "struct SettingsDictationPane: View");
 		expect(pane).toContain("isOn: $controller.dictationEnabled");
+		// The Permissions section shows only while Dictation is on
+		// (tests/380-dictation-permissions-inline.test.ts); the other 2 sections
+		// stay visible and disabled.
 		expect(
 			pane.match(/\.disabled\(!controller\.dictationEnabled\)/g) ?? [],
-		).toHaveLength(3);
+		).toHaveLength(2);
 		const setter = body(read(settingsPath), "var dictationEnabled: Bool");
 		expect(setter).toContain("DictationController.shared.setEnabled(newValue)");
 		const reset = body(
