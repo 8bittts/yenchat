@@ -409,38 +409,38 @@ export const DECISIONS: Record<string, Decision> = {
 		upg: [],
 		reason: WEB_FIX_MERGE,
 	},
-	a905fff5581cf62a0c176425762abf9eeb8c94f8: {
+	"79ad174976fca366e2befaacf198183174a6727c": {
 		upg: [],
 		reason: IDE_REMOVAL_TEXT,
 	},
-	"45683e6a6483a98de6315bec9aedf6134819ae80": {
+	d27175001e8084d51599c896cb21a653ae97627c: {
 		upg: [],
 		reason: IDE_REMOVAL_NO_STATE,
 	},
-	a2191b1520a47ee90ec5b049750296bc8dae2831: {
+	c333509b8375283f430eca58309cfac6fea4be50: {
 		upg: [
 			"UPG-home.ide-records.after-ide-removal",
 			"UPG-home.ide-trust.after-ide-removal",
 		],
 		reason: IDE_REMOVAL_PALETTE,
 	},
-	fc3a00972fce74d3ed07f089fe7248e4eafc5a8a: {
+	"6b680866ac68cc099de29c33fcc18584331739cb": {
 		upg: ["UPG-home.ide-records.after-ide-removal"],
 		reason: IDE_REMOVAL_REVIEW,
 	},
-	d4e784803418362182e5d1e1180fe5ef217de2c0: {
+	f42680a79b675bffe1a84ba73936ad64f1e6780e: {
 		upg: [],
 		reason: IDE_REMOVAL_NO_STATE,
 	},
-	d091e088f56a1eaa85ae52f39d564fb0362e7140: {
+	c069c4de2af72a38f5ff64f06ab1c209612bd09f: {
 		upg: [],
 		reason: IDE_REMOVAL_NO_STATE,
 	},
-	aa2117be6da9e1d35c6e8e55ca0252962b7260ba: {
+	"5aab83e05878ca97744d6ecfc4f7807ca15f863e": {
 		upg: [],
 		reason: IDE_REMOVAL_NO_STATE,
 	},
-	be54da6b38056cbbce5ca0fe31c8b6c9f8f91646: {
+	"10254b09cf7f8cf05d61b1b2d387ddaefd2d362e": {
 		upg: [],
 		reason: IDE_REMOVAL_HANDOFF,
 		unchanged: {
@@ -450,7 +450,7 @@ export const DECISIONS: Record<string, Decision> = {
 				"The helper moved from lib/ide to lib; it keeps its state in shell variables and reads or writes nothing under ~/.config/yen/ide.",
 		},
 	},
-	"67a556fc2cf10b99bf621ec5e69423cacef43c6c": {
+	e849ae891db743495532e82b347a5fe29a32cbbb: {
 		upg: [
 			"UPG-home.agents.after-ide-removal",
 			"UPG-home.ide-records.after-ide-removal",
@@ -459,7 +459,7 @@ export const DECISIONS: Record<string, Decision> = {
 		],
 		reason: IDE_REMOVAL_CLI,
 	},
-	b0c7261a1864fe4e6b445c928c27dcf66131990e: {
+	c31a4891726dac36820b6822a8aa95fe983f8d52: {
 		upg: ["UPG-kept-shell-cli"],
 		reason: IDE_REMOVAL_HOOKS,
 		unchanged: {
@@ -469,7 +469,7 @@ export const DECISIONS: Record<string, Decision> = {
 				"The change removes the IDE hooks; no added or removed line names ZDOTDIR or a startup file, so the user's startup files are read as before.",
 		},
 	},
-	"00471a713a8a2663668a0a1deb6deabc9b9369bb": {
+	"0fd0d09f1bb85ee243ff8875c27c4a2f3675c870": {
 		upg: [],
 		reason: IDE_REMOVAL_RELEASE,
 	},
