@@ -170,6 +170,7 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 | Command + Comma opens the config file | Opted out | It opens Settings, as macOS apps do; the menu still opens the config file |
 | Command + Shift + B, O and S unbound | Opted out | They open the tab sidebar and the file browser and take a screenshot |
 | Preferences… menu label | Opted out | Settings and Open Configuration File name the two paths |
+| Custom app icon (`macos-icon` and its frame, colors and file keys) | Opted out | YEN ships one icon; the engine still accepts the keys, and no YEN code reads them |
 | Change Terminal Title and Quick Terminal menu labels | Opted out | The labels differ and the actions are the same |
 | Use as Default menu label | Opted out | Always Float on Top says what the action does |
 | AppKit's handler for Bring All to Front | Opted out | YEN's handler has the same intent; the signed-app check is in [todos.md](todos.md) |

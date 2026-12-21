@@ -406,6 +406,7 @@ Verify them in a running signed copy before closing their [baseline rows](../reb
 - [ ] Hear the system alert for the system bell. Decision: adopt. `GFB-config-value.bell-features-system.4a0c158c`
 - [ ] Set the default terminal from the menu and verify the handler. Decision: adopt. `GFB-menu.app-Make-app-the-Default-Terminal.0f8c0d2a`
 - [ ] Verify the Secure Keyboard Entry name and toggle. Decision: adopt. `GFB-menu.app-Secure-Keyboard-Entry.3b957740`
+- `macos-icon`, the custom app icon. Decision: opt out. The reason is in the [baseline table](04-security.md#ghostty-feature-baseline).
 
 ---
 ## WATCH
