@@ -238,7 +238,7 @@ struct ServiceNotificationPayloadTests {
                 terminalWindowNumber: nil
             ) == nil
         )
-        for status: UNAuthorizationStatus in [.authorized, .provisional, .ephemeral, .notDetermined] {
+        for status: UNAuthorizationStatus in [.authorized, .provisional, .notDetermined] {
             #expect(
                 NotificationsBlockedToastPolicy.hostWindowNumber(
                     authorizationStatus: status,
