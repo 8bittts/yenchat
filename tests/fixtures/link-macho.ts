@@ -34,6 +34,8 @@ export interface Spec {
 	uuid: number;
 	/** Add an ad hoc signature with this entitlements text. */
 	signed?: string;
+	/** The signature record whose SHA-256 the signature holds in its resources slot. */
+	record?: string;
 	/** Bytes of `__objc_stubs` per stub; a size the rule does not read is refused when it differs. */
 	objcSize?: number;
 }
@@ -219,7 +221,12 @@ const linkedit = (at: number, size: number): Buffer => {
 };
 
 /** An ad hoc signature: one CodeDirectory over `limit` bytes, and an entitlements blob. */
-function signature(code: Buffer, limit: number, entitlements: string): Buffer {
+function signature(
+	code: Buffer,
+	limit: number,
+	entitlements: string,
+	record = "",
+): Buffer {
 	const ent = Buffer.from(entitlements);
 	const entBlob = Buffer.alloc(8 + ent.length);
 	entBlob.writeUInt32BE(0xfade7171, 0);
@@ -245,6 +252,7 @@ function signature(code: Buffer, limit: number, entitlements: string): Buffer {
 	ident.copy(cd, 88);
 	const sha = (b: Buffer) => createHash("sha256").update(b).digest();
 	sha(entBlob).copy(cd, hashOffset - 5 * 32);
+	if (record) sha(Buffer.from(record)).copy(cd, hashOffset - 3 * 32);
 	for (let i = 0; i < nCode; i++)
 		sha(
 			code.subarray(
@@ -313,7 +321,10 @@ export function machoOf(spec: Spec): Buffer {
 	writeGot(code, spec);
 	fix.copy(code, LINKEDIT_AT);
 	if (spec.signed === undefined) return code;
-	return Buffer.concat([code, signature(code, sigAt, spec.signed)]);
+	return Buffer.concat([
+		code,
+		signature(code, sigAt, spec.signed, spec.record),
+	]);
 }
 
 /** The file offset of each CodeDirectory code-slot hash of a signed `machoOf` file, by page. */
