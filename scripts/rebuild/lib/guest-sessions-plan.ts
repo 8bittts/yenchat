@@ -723,22 +723,9 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
  * may be listed, and the list is empty when the slice that added the runs
  * closes.
  */
-const CODED =
+export const CODED =
 	"coded and tested in the desk slice; waits for its first guest run";
-export const AWAITING: Record<string, string> = {
-	"se-ops-release": CODED,
-	"se-ops-candidate": CODED,
-	"se-ops-control": CODED,
-	"se-upgrade-killone": CODED,
-	"se-cli-loopback": CODED,
-	"se-cli-loopback-control": CODED,
-	"se-reaper-restart": CODED,
-	"se-reaper-restart-control": CODED,
-	"se-zmx-build": CODED,
-	"se-zmx-build-control": CODED,
-	"se-cli-contracts": CODED,
-	"se-cli-contracts-control": CODED,
-};
+export const AWAITING: Record<string, string> = {};
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
 export const planDigest = (plan: SessionPlan): string =>

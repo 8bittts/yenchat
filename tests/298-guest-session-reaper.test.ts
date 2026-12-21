@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, readRegistry } from "../scripts/lib/rebuild-data";
 import { APP_PATH } from "../scripts/rebuild/lib/guest-run";
@@ -91,10 +92,14 @@ describe("the reaper runs", () => {
 		]);
 	});
 
-	test("await their first record", () => {
-		expect(Object.keys(AWAITING)).toEqual(
-			expect.arrayContaining([RUN, CONTROL]),
-		);
+	test("have their committed records and no longer await one", () => {
+		for (const run of [RUN, CONTROL]) {
+			expect([
+				run,
+				existsSync(join(ROOT, SESSIONS_DIR, `${run}.json`)),
+			]).toEqual([run, true]);
+			expect(Object.keys(AWAITING)).not.toContain(run);
+		}
 	});
 
 	test("judge the grace, the restart and the other copy's orphan", () => {

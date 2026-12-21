@@ -35,6 +35,7 @@ import {
 import { foundOf } from "../scripts/rebuild/lib/guest-sessions-parse";
 import {
 	AWAITING,
+	CODED,
 	CONTROL_FAILS,
 	FAMILY_FACTS,
 	LONG_HOME,
@@ -547,7 +548,11 @@ describe("the operations record", () => {
 describe("runs awaiting their first record", () => {
 	const temp = mkdtempSync(join(tmpdir(), "yen-294-"));
 	afterAll(() => rmSync(temp, { recursive: true, force: true }));
-	const tree = (name: string, list: CaseFile[]) => {
+	const tree = (
+		name: string,
+		list: CaseFile[],
+		listed: Record<string, string> = AWAITING,
+	) => {
 		const root = join(temp, name);
 		const put = (path: string, text: string) => {
 			mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -563,7 +568,7 @@ describe("runs awaiting their first record", () => {
 			put(path, readFileSync(join(from, path), "utf8"));
 		for (const f of list) put(f.path, f.text);
 		put(SESSIONS_ROWS, caseRows(list, []));
-		return checkCases(root, [], []);
+		return checkCases(root, [], [], listed);
 	};
 	const all = Object.keys(SESSION_RUNS).map((name) => ({
 		path: `${SESSIONS_DIR}/${name}.json`,
@@ -572,26 +577,25 @@ describe("runs awaiting their first record", () => {
 
 	const awaiting = Object.keys(AWAITING);
 
-	test("include the operations runs", () => {
-		expect(awaiting).toEqual(
-			expect.arrayContaining([
-				"se-ops-candidate",
-				"se-ops-control",
-				"se-ops-release",
-			]),
-		);
+	// The operations runs have their committed records, so none of them
+	// awaits one, and a missing record of theirs is a finding.
+	test("do not list the operations runs, which have records", () => {
+		for (const run of ["se-ops-candidate", "se-ops-control", "se-ops-release"])
+			expect(awaiting).not.toContain(run);
 	});
 
-	test("may lack a record, and the receipt counts them", () => {
+	test("may lack a record while listed, and the receipt counts them", () => {
+		const listed = { "se-ops-release": CODED };
 		const report = tree(
 			"awaiting",
-			all.filter((f) => !awaiting.some((a) => f.path.endsWith(`/${a}.json`))),
+			all.filter((f) => !f.path.endsWith("/se-ops-release.json")),
+			listed,
 		);
 		expect(report.errors).toEqual([]);
 		expect(report.receipt).toContain(
-			`records=${Object.keys(SESSION_RUNS).length - awaiting.length} of ${Object.keys(SESSION_RUNS).length}`,
+			`records=${Object.keys(SESSION_RUNS).length - 1} of ${Object.keys(SESSION_RUNS).length}`,
 		);
-		expect(report.receipt).toContain(`awaiting=${awaiting.length}`);
+		expect(report.receipt).toContain("awaiting=1");
 	});
 
 	test("are judged once they have one", () => {

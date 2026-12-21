@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, readRegistry } from "../scripts/lib/rebuild-data";
 import {
@@ -69,8 +70,9 @@ describe("the upgrade with one daemon killed", () => {
 		expect(plan.panes.map((p) => p.label)).toEqual(["a", "b", "c", "d"]);
 	});
 
-	test("awaits its first record", () => {
-		expect(Object.keys(AWAITING)).toContain(RUN);
+	test("has its committed record and no longer awaits one", () => {
+		expect(existsSync(join(ROOT, SESSIONS_DIR, `${RUN}.json`))).toBe(true);
+		expect(Object.keys(AWAITING)).not.toContain(RUN);
 	});
 
 	test("fails the killed session's survival facts and holds every other fact", () => {

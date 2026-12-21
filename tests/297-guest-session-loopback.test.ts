@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import {
@@ -87,10 +87,14 @@ describe("the loopback runs", () => {
 		}
 	});
 
-	test("await their first record", () => {
-		expect(Object.keys(AWAITING)).toEqual(
-			expect.arrayContaining([RUN, CONTROL]),
-		);
+	test("have their committed records and no longer await one", () => {
+		for (const run of [RUN, CONTROL]) {
+			expect([
+				run,
+				existsSync(join(ROOT, SESSIONS_DIR, `${run}.json`)),
+			]).toEqual([run, true]);
+			expect(Object.keys(AWAITING)).not.toContain(run);
+		}
 	});
 
 	test("judge the loopback script's checks and the stale socket", () => {

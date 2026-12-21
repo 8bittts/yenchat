@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { readSessionDirRecords } from "../scripts/rebuild/106-guest-session-dir";
@@ -51,6 +51,7 @@ import {
 	CLI_JOINT_ROWS,
 	CLI_PRIVACY_ROWS,
 	CLI_WRAPPERS,
+	CODED,
 	CONTROL_FAILS,
 	FAMILY_FACTS,
 	SESSION_RUNS,
@@ -123,10 +124,14 @@ describe("the CLI contract runs", () => {
 		}
 	});
 
-	test("await their first record", () => {
-		expect(Object.keys(AWAITING)).toEqual(
-			expect.arrayContaining([RUN, CONTROL]),
-		);
+	test("have their committed records and no longer await one", () => {
+		for (const run of [RUN, CONTROL]) {
+			expect([
+				run,
+				existsSync(join(ROOT, SESSIONS_DIR, `${run}.json`)),
+			]).toEqual([run, true]);
+			expect(Object.keys(AWAITING)).not.toContain(run);
+		}
 	});
 
 	// A row passes only when its fact holds and its records stand, and is
@@ -659,7 +664,7 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		const got = essJudgment(
 			ECA_JUDGES["ECA-pane-cwd"] as EssJudge,
 			[],
-			new Map([[RUN, `awaits its first record: ${AWAITING[RUN]}`]]),
+			new Map([[RUN, `awaits its first record: ${CODED}`]]),
 		);
 		expect(got.status).toBe("pending");
 		expect(got.notes).toContain(`${RUN} awaits its first record`);
