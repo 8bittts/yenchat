@@ -29,7 +29,6 @@ import {
 	type Cycle,
 	controlScript,
 	cycleEnd,
-	detectOf,
 	FILE_CONTROL_PATH,
 	type FileFact,
 	filesOf,
@@ -322,92 +321,48 @@ test("the load's progress stops when nothing reads its output", async () => {
 	child.kill("SIGKILL");
 }, 20_000);
 
-describe("the pane shell's fragment, with the detect step of the app's own integration", () => {
-	const SHELLS = "yen-terminal/customizations/shell-integration";
-	/** The integration's own functions of the step, cut from the tracked file. */
-	function detectStep(shell: "zsh" | "bash"): string {
-		const text = readFileSync(
-			join(import.meta.dir, "..", SHELLS, shell, `yen-integration.${shell}`),
-			"utf8",
-		);
-		// The start ends the detect before it, with the two functions it calls.
-		return ["detect_running", "end_detect", "start_detect"]
-			.map((name) => {
-				const found = new RegExp(
-					`^( *)(?:function _)?_yen_ide_${name}\\(\\) \\{\\n[\\s\\S]*?\\n\\1\\}$`,
-					"m",
-				).exec(text);
-				if (!found)
-					throw new Error(`no _yen_ide_${name} in the ${shell} integration`);
-				return found[0];
-			})
-			.join("\n");
-	}
-	function shellRun(shell: "zsh" | "bash", body: string): void {
-		const r = spawnSync(
-			`/bin/${shell}`,
-			[shell === "zsh" ? "-f" : "--norc", "-c", body],
-			{
-				encoding: "utf8",
-				env: { NODE_ENV: "test", HOME: temp, PATH: "/usr/bin:/bin" },
-			},
-		);
+describe("the pane shell's fragment records the first prompt and runs no IDE detect (decision ide-removal)", () => {
+	function zshRun(body: string): void {
+		const r = spawnSync("/bin/zsh", ["-f", "-c", body], {
+			encoding: "utf8",
+			env: { NODE_ENV: "test", HOME: temp, PATH: "/usr/bin:/bin" },
+		});
 		expect([r.status, r.stderr]).toEqual([0, ""]);
 	}
 
-	test("zsh: the name is random and only the owner reads the file, also beside 1.313's next name", () => {
+	test("one prompt per shell, whatever the number of prompts it draws", () => {
 		const dir = join(temp, "pane");
 		mkdirSync(dir);
 		writeFileSync(join(dir, "label"), "release-sessions\n");
-		shellRun(
-			"zsh",
-			`umask 022
-_YEN_IDE_DETECT_PREFIX="${dir}/yen-ide-detect-$$"; _YEN_IDE_DETECT_FILE=""; _YEN_IDE_DETECT_PID=""
-typeset -gi _YEN_IDE_DETECT_SEQ=0
-_yen_app_bin() { return 1 }
-${detectStep("zsh")}
+		zshRun(`umask 022
 ${privacyRcFragment(dir)}
 for f in $precmd_functions; do $f; done
-_yen_ide_start_detect
-kill -USR1 $$
-# The trap only counts; sched runs the beat from an interactive prompt.
-_yen_pv_beat
-for f in $precmd_functions; do $f; done`,
-		);
-		const kv = keyValues(
-			readFileSync(join(dir, "detect.txt"), "utf8").replace(/^/gm, "detect_"),
-		);
-		expect(detectOf(kv)).toEqual({
-			first_name: "yen-ide-detect-<n>-1.<r>",
-			first_folder: "other",
-			first_mode: "0600",
-			second_name: "yen-ide-detect-<n>-2.<r>",
-			second_mode: "0600",
-		});
-		// The run's own file goes, so it is no file an app left.
-		expect(readdirSync(dir).filter((n) => n.includes("XXXXXX"))).toEqual([]);
-		// One prompt per shell, whatever the number of prompts it draws.
+for f in $precmd_functions; do $f; done`);
 		expect(readFileSync(join(dir, "prompts.txt"), "utf8")).toMatch(
 			/^release-sessions \d+ \d+\.\d+\n$/,
 		);
+		expect(readdirSync(dir).sort()).toEqual(["label", "prompts.txt"]);
 	});
 
-	test("bash: the same step does the same", () => {
-		const dir = join(temp, "bash");
-		mkdirSync(dir);
-		shellRun(
-			"bash",
-			`umask 022
-_yen_ide_detect_prefix="${dir}/d"; _yen_ide_detect_file=""; _yen_ide_detect_pid=""; _yen_ide_detect_seq=0
-_yen_app_bin() { return 1; }
-${detectStep("bash")}
-__yen_ide_start_detect; echo "$_yen_ide_detect_file $(/usr/bin/stat -f %04Lp "$_yen_ide_detect_file")" > "${dir}/out"
-: > "${dir}/d-2.XXXXXX.env"
-__yen_ide_start_detect; echo "$_yen_ide_detect_file $(/usr/bin/stat -f %04Lp "$_yen_ide_detect_file")" >> "${dir}/out"`,
-		);
-		expect(readFileSync(join(dir, "out"), "utf8")).toMatch(
-			/\/d-1\.[A-Za-z0-9]{8} 0600\n.*\/d-2\.[A-Za-z0-9]{8} 0600\n$/,
-		);
+	test("neither the fragment nor a launch asks the pane's shell for a detect step", () => {
+		expect(privacyRcFragment()).not.toMatch(/detect|_yen_ide_|TRAPUSR1|sched/);
+		for (const app of APPS)
+			for (const id of LAUNCHES) {
+				const script = launchScript(app, id);
+				expect([id, /kill -USR1|detect/.test(script)]).toEqual([id, false]);
+			}
+	});
+
+	test("a record without detect facts holds every planned result", () => {
+		expect(
+			after(
+				(r) => {
+					(r as Partial<PrivacyRecord>).detect = undefined;
+				},
+				NONE,
+				false,
+			),
+		).toEqual([]);
 	});
 });
 
@@ -816,7 +771,6 @@ describe("a planned result that is missing is named", () => {
 		["launch default", (r) => gone(r.launches.default, "candidate")],
 		["cycle cycle-20", (r) => gone(r.cycles["cycle-20"] ?? {}, "candidate")],
 		["file snapshot", (r) => gone(r.files, "candidate")],
-		["detect step", (r) => (r.detect.candidate = null)],
 		["ssh list-changed", (r) => gone(r.ssh.candidate.cases, "list-changed")],
 		["offline proof", (r) => gone(r.offline, "candidate")],
 	];
