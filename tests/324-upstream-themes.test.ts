@@ -144,6 +144,10 @@ describe("the check of the committed record", () => {
 describe("the committed record", () => {
 	const record = readUpstreamRecord(ROOT);
 
+	test("lives beside the upstream VT record, outside the tracked host folder that tests/212 reserves", () => {
+		expect(UPSTREAM_THEMES_RECORD).toBe("rebuild/upstream-themes.json");
+	});
+
 	test("pins the engine commit of the vendor info and the generator", () => {
 		expect(record.engine_commit).toBe(
 			engineCommitOf(
