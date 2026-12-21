@@ -11,7 +11,8 @@ import {
 
 // YEN 2.000 removes the IDE hooks from the shell integration (_docs/todos.md,
 // IDE removal). A new pane's shell starts no background process at startup or
-// on `cd`, exports no YEN_IDE_* or YEN_PROJECT_* variable, defines no `??`,
+// on `cd`, exports no YEN_IDE_* or YEN_PROJECT_* variable, defines no `??`
+// and no `yenide` or `yenwhy` (2.000 is a reset: a removed name is unknown),
 // and in bash leaves the user's own EXIT trap as the user set it. The shells
 // here are interactive under script(1), so each typed line runs at a real
 // prompt with the real hooks; the home, the temporary folder and the CLI are
@@ -23,8 +24,6 @@ const INTEGRATIONS = join(
 	import.meta.dir,
 	"../yen-terminal/customizations/shell-integration",
 );
-const RETIRED_TAIL =
-	": retired YEN command; use the dedicated app or current workflow instead";
 const NO_FORK = "(version 1)(allow default)(deny process-fork)";
 
 const scratch = () => paneScratch("yen-no-ide-hooks-");
@@ -86,7 +85,7 @@ describe("an interactive zsh with the integration", () => {
 				zshexit: "",
 			});
 			expect(readFileSync(join(dir, "err"), "utf8")).toBe(
-				`yenide${RETIRED_TAIL}\nyenwhy${RETIRED_TAIL}\n`,
+				"zsh: command not found: yenide\nzsh: command not found: yenwhy\n",
 			);
 			expect(pane.calls).toEqual([]);
 			expect(pane.tmp).toEqual([]);
@@ -171,7 +170,7 @@ describe("an interactive bash with the integration", () => {
 			});
 			expect(readFileSync(join(dir, "out"), "utf8")).toEndWith("user-exit\n");
 			expect(readFileSync(join(dir, "err"), "utf8")).toBe(
-				`yenide${RETIRED_TAIL}\nyenwhy${RETIRED_TAIL}\n`,
+				"bash: yenide: command not found\nbash: yenwhy: command not found\n",
 			);
 			expect(pane.calls).toEqual([]);
 			expect(pane.tmp).toEqual([]);
