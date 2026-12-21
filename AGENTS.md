@@ -11,6 +11,7 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 - Also in scope: the always-on sessions feature (persistent panes, Tailscale remote attach, and its window-chrome and split design pass).
 - The opt-in token menu, the built-in experimental moving wallpaper and the window border effects (Spark and Aura) are also operator-approved; see `_docs/13-desktop-features.md`.
 - Also in scope: the rebuild of the native app on libghostty (`_docs/todos.md`), and adopting a Ghostty feature YEN lacks, because Ghostty is the feature baseline ([_docs/04-security.md](_docs/04-security.md) → Ghostty Feature Baseline).
+- Also in scope: the removal of the IDE features for `2.000` (`_docs/todos.md` → IDE removal); add no IDE feature and repair none on the rebuild branch.
 - Out of scope unless the operator asks: other new features, redesigns, refactors, performance work, and growth or SEO work.
 - `_docs/todos.md` holds only in-scope work; record an out-of-scope finding in the final report, not the backlog.
 - Maintenance mode covers the desktop app and the yen.chat website.

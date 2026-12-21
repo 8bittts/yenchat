@@ -33,10 +33,12 @@ A public release uses the existing release process and its own acceptance decisi
 
 1. Judge the pane contract runs on the Xcode 27.3 candidate and write their rows; every other coded guest run has its record and rows.
    Every earlier guest record is renewed against that candidate, and the earlier phase checks and every guest row rest on it.
-2. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
-3. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
-4. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
-5. Complete Phase 7 against the accepted build, then verify the published artifacts and pages.
+2. [Remove the IDE features](#ide-removal--trim-the-product-before-the-candidate-is-built) before the next signed build and before more work on a row the removal retires.
+   That build carries the removal, and every guest record is renewed against it once.
+3. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
+4. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
+5. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
+6. Complete Phase 7 against the accepted build, then verify the published artifacts and pages.
 
 For each batch, trace the changed contracts back to their source commits, tests and raw evidence.
 Check new shipping commits with `64-shipping-commits.ts --check` and repeat affected runs after any input change.
@@ -45,6 +47,64 @@ A missing result, empty suite or unexplained skip keeps the affected item open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
 Run screen tests when the operator makes the screen available.
 Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite).
+
+#### IDE removal — trim the product before the candidate is built
+
+This work makes YEN worse if a removed command leaves a caller behind, if it deletes or breaks a user's state, or if a page still promises a removed feature.
+The operator decided that `2.000` ships without the IDE features: YEN is a terminal, and a user who needs a debugger, a language server or a review tool installs one. [Decisions](00-foundation.md#decisions)
+The IDE features are every surface built for coding inside YEN: the `yen ide` command family, its shell hooks and variables, the `IDE:` palette actions and the palette's project search, the pull request review and merge conflict workspaces, and the `yen agents` board.
+This removal does not touch the terminal, sessions and remote attach, splits and tabs, the browser preview, the file browser, lazygit, btop, fastfetch, dictation, the token menu, the wallpaper or the borders.
+A separate audit reviews the other features YEN added, and the operator decides each further removal by name.
+A shared item that a kept surface still calls stays, and loses only its IDE call.
+Work in this order, because each step removes the callers of the next.
+Do not build a new check for a row this removal retires.
+
+- [ ] **Inventory and rulings.** List every file, symbol, variable, row, test and sentence the IDE features own, and give each shared item one disposition: go, keep, or keep without its IDE call.
+  The measured start: `yen-cli/lib/ide` and `yen-cli/commands/core/ide` hold 31 files and 36,454 of the CLI's 44,643 lines, and those files call `python3` 214 times.
+  The zsh and bash integration files carry 62 and 67 lines that name the IDE hooks or variables, and each pane starts `yen ide detect` at startup and on every `cd`.
+  `Features/Review` holds 17 Swift files and 6,035 lines, and the palette catalog names 23 `IDE:` actions.
+  A whole-word search finds the features in 85 Bun test files, 5 Swift test files and 26 row sets, among them all 72 rows of `entry-ide-flags.jsonl` and 368 of the 544 rows of `entry-cli.jsonl`.
+  Rule on each of these before a code change: `yen-cli/lib/git-review-tools.sh` and `yengit`, the `YEN_PROJECT_*` variables, the `ide` folder the palette reads, the `yen-cli/fixtures/ide-benchmark` packages, and each bundled tool whose last caller goes.
+  The review workspaces call `git` and `gh` directly, and `yen agents` sources two IDE library files, so neither falls with `yen ide` on its own; each goes by the operator's scope, and the operator can keep one by name before its step starts.
+- [ ] **State the new contracts as failing tests.** Commit each test before the change that makes it pass.
+  `yen ide` and `yen agents` with any arguments print one retirement line to standard error and exit 127, the form the retired `chat`, `mail` and `calendar` commands use, and start no other process.
+  A new pane starts no background process from the shell integration, at startup or on `cd`, and exports no `YEN_IDE_*` or `YEN_PROJECT_*` variable.
+  The palette lists no `IDE:` action, no review action and no project search result.
+  The built bundle holds no `lib/ide` folder and no file from the removed set.
+  A scan of the tracked tree for each removed path, command, variable and symbol finds zero references outside the retirement line, the decision record and the retired rows; the scan fails when its identifier list or its file set is empty.
+- [ ] **Remove the CLI family and the shell hooks.** Delete `yen-cli/lib/ide`, `yen-cli/commands/core/ide`, `yen-cli/commands/core/agents`, their fixtures, help entries and completions, and every `_yen_ide_*` function and call in the zsh and bash integration.
+  Keep `yen web`, `yen pane`, `yen sessions`, `yen usage`, `yen config`, `yen reload`, `yen update` and the tool launchers unchanged, and prove each with its existing tests.
+  `yen web` keeps one `python3` call today; record whether the shipped CLI still needs `python3` anywhere.
+  Check the zmx build input id after the edit; if it moved, vendor zmx again from this branch.
+- [ ] **Remove the native surfaces.** Delete the review workspaces (`Features/Review`), the `IDE:` and review palette actions, the palette's project search, and their menu items, shortcuts, settings rows and tests.
+  Remove the same files from the tracked host's source list and target membership, and give each removed native test a disposition in `52-compare-native-lane.ts --dispositions`.
+  Verify in the signed verify copy that the palette, the menus and Settings show no removed entry and no empty group; this needs the Mac's screen.
+- [ ] **Remove what only the IDE features used.** Drop each bundled tool, helper and resource with no remaining caller, with its notice, its vendor audit entry, its fingerprint entry and its place in the arm64 policy list.
+  Prove the vendor and license checks still fail on a missing input, and that the notices file lists nothing the bundle no longer holds.
+- [ ] **Leave the user's state alone.** 1.313 writes IDE state under `~/.config/yen/ide` and agent state under `~/.config/yen/agents`.
+  The candidate must not read, write, move or delete either folder, and 1.313 must find both intact after a rollback.
+  A config file, keybinding or saved window that names a removed action must load with no error and no crash; state what the user sees for each.
+  Replace the three automated upgrade rows that cover agent state, IDE records and IDE trust with rows that state this, and prove each in the guest with a control.
+- [ ] **Retire the rows.** Give every acceptance row the removal makes untrue the disposition `removed` with a reference to the decision, in the generator that owns the row, and never by hand in a row file.
+  A removed command row then passes only when the candidate prints the retirement line; a row that still expects the 1.313 behavior fails.
+  Each generator fails on an IDE row with no disposition and on a `removed` row whose surface the candidate still ships.
+  Remove the pane facts `ide-auto-context` and `ide-cleanup-on-exit` from `PANE_FACTS`, and recount the rows that wait for the tools base in `scripts/rebuild/lib/guest-sessions-ess.ts` and in Phases 2 and 5 below.
+  Rerun `validate.ts`, every `--check` and the source reconciliation, and require zero uncovered rows.
+- [ ] **Align the internal documentation.** Run `/docs` across `_docs/`, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `yen-cli/00-core-readme.md`, the script and test readmes and the skill procedures.
+  The owners with the most text are [12-commands.md](12-commands.md), [13-desktop-features.md](13-desktop-features.md), [01-architecture.md](01-architecture.md), [04-security.md](04-security.md) and [14-file-browser.md](14-file-browser.md).
+  Remove each statement about a removed surface, and rewrite each statement about a kept surface that named an IDE call.
+- [ ] **Prepare the public surfaces, and publish them with `2.000`.** yen.chat describes 1.313 until the release, so these edits stay on the rebuild branch until Phase 7.
+  In the manual (`app/docs/docs-client.tsx`), remove the `IDE Workflows` section, rewrite the `Workspace` section that calls YEN "a native macOS terminal with IDE tools around it", and remove each link to `#ide-workflows`; keep the `#terminal-ide` and `#ide-workflows` anchors resolving to a section that exists.
+  In `public/llms.txt`, remove the nine lines that name the features, among them the summary line, the palette list, the IDE workflow lists and the IDE prerequisites.
+  Correct `public/skills.md`, which calls YEN "a modern Terminal-first IDE", and the terms page, which lists "terminal-first IDE workflows"; check the privacy text for the share and devcontainer data flows.
+  `public/whitepaper.pdf` is titled "YEN: A Terminal-First IDE for macOS": the operator decides between a new edition and retiring the file with a redirect.
+  Label the blog posts `ide`, `ide2` and `ide3` as history and change no claim in them; keep `/use-cases/terminal-ide-local-workflows` in the retired pages.
+  Name the removal in the `2.000` release entry in `lib/release-notes/release-notes-copy.ts`, with the retirement line a user will see.
+  Search `lib/seo.ts`, the metadata, the structured data and `tests/` for each removed phrase.
+  The hero and taglines stay locked: propose wording for each one the removal makes inaccurate, and change one only after the operator picks.
+- [ ] **Exit.** The zero-reference scan passes, and the declared gates pass with no skipped test that was not skipped before.
+  Measure what the removal bought against 1.313 with the `/benchmark` rules: the size of the bundled CLI and of the app bundle, and the time from pane start to first prompt in zsh and in bash.
+  The operator approves the next signed build; then renew every guest record against it and run the native lanes.
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
