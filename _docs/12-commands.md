@@ -16,7 +16,7 @@ Feature behavior behind a command lives in its owner doc.
 
 ## Terminal Commands
 
-Run as `yen <command>`; in YEN shells the app commands (`browse`, `btop`, ...) also work bare.
+Run as `yen <command>`; in YEN shells `browse` also works bare.
 
 | Command | Description | Public |
 |---------|-------------|--------|
@@ -39,10 +39,8 @@ Run as `yen <command>`; in YEN shells the app commands (`browse`, `btop`, ...) a
 
 Write aliases as `primary (alias1, alias2)` in every help table and list.
 
-Integrated shells wrap `btop`, `monitor`, `resources`, `fastfetch`, `fetch`, `fast`, `bios`, `browse`, `files`, `fm`, `yengit`, `lazygit`, `gitlazy` and `gityen` so they reach YEN, not a system binary.
-The retired names `chat`, `mail`, `email` and `calendar` print a retirement error; `cal` and `top` stay system commands.
+YEN shells define two functions, `y` and `browse`, and no other name, so every other command is the user's own.
 `yen ide` and `yen agents`, with any arguments, print `<name>: retired YEN command; use the dedicated app or current workflow instead` on standard error and exit 127; they print nothing on standard output and start no other process (`tests/340-retired-cli-commands.test.ts`).
-In YEN shells, `yenide` and `yenwhy` print the same line and return 127.
 YEN and its CLI never read, write, move or delete `~/.config/yen/ide` or `~/.config/yen/agents`.
 
 `yengit` uses bundled `lazygit`; `yengit review` prints plain unified diffs through `less` on a terminal.
@@ -55,22 +53,28 @@ Dev mode uses `customizations/vendor/lazygit`; a system copy is used only with `
 
 ## Shell Integration
 
-YEN-launched shells get engine integration automatically (`shell-integration = detect`); the YEN command wrappers and `y` function are provided for bash and zsh.
+YEN-launched shells get the engine's integration automatically (`shell-integration = detect`); zsh and bash also get YEN's `y` and `browse` functions.
+macOS's own `/bin/bash` 3.2 gets no automatic integration; source `$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash` from `.bashrc` there.
 `yen init zsh` and `yen init bash` print code for external shells; they do not install or evaluate it.
 Review the output and add it to the matching startup file; neither init output defines `y`.
 
 | Behavior | YEN shells | `yen init` |
 |----------|-----------|------------|
-| App command wrappers and retirement stubs | Yes | Yes |
+| `browse` | Yes | Yes |
 | `PATH` to bundled tools (`YEN_BIN_DIR` → `Resources/bin`) | Yes | Yes |
 | `y` with cd-on-quit, `Cmd + Shift + O` | Yes | No; use `browse` |
-| OSC 133 prompts, pwd, title, sudo and cursor hooks | Yes | No |
+| OSC 133 prompts, pwd, title; opt-in sudo, ssh and cursor hooks | Yes | No |
 
-- Entry point `.zshenv`, then `yen-integration.zsh` or `yen-integration.bash`, then `yen-welcome.sh` once per session tree (`YEN_WELCOME_SHOWN`).
-- Resources resolve from `YEN_RESOURCES_DIR` only.
-- Cursor hooks reset to the terminal default (`CSI 0 q`) so the Settings cursor wins.
-- `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the bundled `version.json`, so tools report the release, not a build hash.
-- The integration starts no `yen` process at startup or on `cd`, and bash leaves the user's own `EXIT` trap in place (`tests/341-shell-integration-retired-hooks.test.ts`).
+- The bundle ships the engine's zsh and bash scripts unchanged except for the brand, and one YEN addendum per shell (`yen-terminal/customizations/shell-integration/`).
+  The engine's loader opens the addendum, which defines `y` and `browse`, sets `YEN_VERSION` and loads the engine's script; change YEN behavior only in the addendum ([01-architecture.md](01-architecture.md#shell-integration)).
+- The addendum loads before the user's `.zshrc` or `.bashrc`, so a user's own `y`, `browse`, alias or option wins, and `y` never calls a user's `rm` or `mktemp` function.
+- Programs resolve from `YEN_BIN_DIR`, then from the `bin` folder beside `YEN_RESOURCES_DIR`; with neither, `y` and `browse` return 127.
+- The prompt keeps the `cursor-style` value: YEN's default for the `cursor` feature is off, as Settings writes it.
+  `shell-integration-features = cursor` turns on the engine's bar at the prompt.
+- `YEN_VERSION` and `TERM_PROGRAM_VERSION` carry the release name (`2.000`), which the addendum derives from the engine's semantic version (`2.0.0`).
+- The integration starts no program at shell start or on `cd` and prints nothing.
+  The engine's bash script forks one subshell for each typed command to read the history; it runs no program.
+- With `ssh-env` or `ssh-terminfo` in `shell-integration-features`, the engine's `ssh` function calls `yen +ssh`, and the CLI hands `+ssh` and `+ssh-cache` to the app executable with their arguments unchanged.
 - A wrapper missing inside YEN is bundled-integration drift: fix the build, never dotfiles.
 
 ## Keyboard Shortcuts

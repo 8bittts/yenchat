@@ -43,6 +43,19 @@ Each patch fails closed when its anchor drifts or when its already-applied marke
 It compiles each overlay source in place and each inherited upstream file from a byte copy under `yen-app/inherited/`, with no overlay step, and links the engine artifact that `yen-app/engine.json` declares without rebuilding it ([One path per file](16-rebuild.md#one-path-per-file)).
 `scripts/rebuild/53-tracked-host.ts --write` writes `yen-app/`, so change the overlay, the patch or `rebuild/tracked/project-model.json`, never a file under `yen-app/`; `53-tracked-host.ts --check` fails when a host copy differs from the file the reference pipeline generated ([Host layout](16-rebuild.md#host-layout)).
 
+### Shell integration
+
+The engine injects its integration into a new zsh, and into a bash newer than macOS's own.
+`scripts/lib/shell-integration-files.sh` installs the engine build's scripts with only the brand renamed, plus one YEN addendum per shell at the path the engine's loader opens; `scripts/05-detect-failures.sh` compares the built app with the engine build byte for byte.
+
+| Shell | The engine's loader | YEN addendum | The engine's script, loaded by the addendum |
+|-------|---------------------|--------------|---------------------------------------------|
+| zsh | `zsh/.zshenv` through `ZDOTDIR`, which it restores | `zsh/yen-integration` | `zsh/engine-integration` |
+| bash | `ENV` with a POSIX-mode start | `bash/yen.bash` | `bash/engine.bash` |
+
+An engine change to these scripts reaches YEN with the next vendor update, with no merge.
+Never copy an engine script into `customizations/`; report an engine defect upstream, or change it through the patch plan.
+
 ### Persistent sessions
 
 A persistent pane runs inside the bundled zmx (`Contents/Resources/bin/zmx`, vendored by `scripts/48-vendor-zmx.sh`), so its shell keeps running when the app quits, crashes or updates.
