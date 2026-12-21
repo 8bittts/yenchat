@@ -404,9 +404,13 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		id: "name-in-allowed-text",
 		change:
 			"add a comment with the upstream name to a file that has an allowance",
-		...on(`${RES}/lib/ide/common.sh`, (f) => appendFileSync(f, "# Ghostty\n")),
+		...on(`${RES}/yen/shell-integration/bash/bash-preexec.sh`, (f) =>
+			appendFileSync(f, "# Ghostty\n"),
+		),
 		expect: {
-			fingerprints: [`text:ghostty|app:${RES}/lib/ide/common.sh|# Ghostty`],
+			fingerprints: [
+				`text:ghostty|app:${RES}/yen/shell-integration/bash/bash-preexec.sh|# Ghostty`,
+			],
 		},
 	},
 	{
