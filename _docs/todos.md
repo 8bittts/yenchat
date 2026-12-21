@@ -152,6 +152,9 @@ Use only the tokens and shared components of the [design system](02-design-syste
 - [ ] **Dictation permissions in Settings.** Show the Microphone, Speech Recognition and Accessibility states and their grant actions in Settings > Dictation, under the switch that turns Dictation on.
   Remove the onboarding window, its controller, its launch path and its stored setup keys; turning Dictation on with a missing grant shows the pane, not a window.
   A grant made in System Settings updates the pane without a relaunch, and a denied grant names the System Settings page that changes it.
+- [ ] **Updates in Settings.** Review the Sparkle flow and move it into Settings: the app checks quietly, never downloads or installs until the user chooses, and shows the available version, its release notes and the update action in one Settings section.
+  The signal that an update exists must not take keyboard focus from a terminal, cover terminal content or appear at launch.
+  The operator picks the placement from a proposal with plain-text mocks before any code changes; signature checks, the feed and the installer-free verify copy stay as they are.
 - [ ] **Inventory every separate surface.** List each window, panel, sheet, alert, popover, toast and menu-bar item that YEN's own code presents, with what opens it and what it asks or shows.
   Give each one verdict: fold it into the pane or the Settings section that owns the feature, remove it, or keep it with the reason a separate surface is required (a system rule, or a task that outlives the window behind it).
 - [ ] **Fold the surfaces the inventory marks.** One change per surface, with a failing contract first, and with its keyboard, focus and VoiceOver path kept.
