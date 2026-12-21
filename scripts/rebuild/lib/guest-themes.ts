@@ -73,6 +73,11 @@ export const SPECIALS = ["renamed", "ref", "pair", "missing", "override"];
 /** The facts each run judges besides the sweep; the control must fail each for its own reason. */
 export const SPECIAL_FACTS = ["renamed", "pair", "missing", "override"];
 
+/** The `theme =` value the sweep writes for a theme name: a name with a comma, an equal sign or a colon goes on both sides of a pair, the only form the engine reads it in (`value_of` in `SWEEP_PL`). */
+export function themeValue(name: string): string {
+	return /[,=:]/.test(name) ? `light:${name},dark:${name}` : name;
+}
+
 /** The record key of a bundled theme: the first 16 hex digits of the SHA-256 of its composed (NFC) name. */
 export function nameKey(name: string): string {
 	return `t.${createHash("sha256").update(name.normalize("NFC")).digest("hex").slice(0, 16)}`;
@@ -253,6 +258,10 @@ sub item {
 
 sub composed { return encode("UTF-8", NFC(decode("UTF-8", $_[0]))); }
 sub key_of { return "t." . substr(sha256_hex(composed($_[0])), 0, 16); }
+# The engine reads a value with a comma, an equal sign or a colon as a
+# light:,dark: pair (Config.zig Theme.parseCLI), so such a name loads only
+# as the same name on both sides.
+sub value_of { my $v = $_[0]; return $v =~ /[,=:]/ ? "light:$v,dark:$v" : $v; }
 
 # The launch config names the engine's name of the renamed theme; the app's
 # repair must point it at the shipped name before the engine reads it.
@@ -286,7 +295,7 @@ if ($mode eq "contract") {
   my @names = sort grep { !/^\./ && -f "$dir/$_" } readdir($d);
   closedir $d;
   for my $name (@names) {
-    item(key_of($name), composed($name), sub { expect_of(parse("$dir/$name")) }, undef);
+    item(key_of($name), value_of(composed($name)), sub { expect_of(parse("$dir/$name")) }, undef);
   }
 }
 print $o "sweep.items=$n\n";

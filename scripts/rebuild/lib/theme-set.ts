@@ -36,6 +36,7 @@ import {
 	type ThemeFact,
 	type ThemeRecord,
 	themeFindings,
+	themeValue,
 } from "./guest-themes";
 import { REPO_ROOT } from "./host";
 
@@ -396,7 +397,7 @@ export function judgedThemeRows(
 					[nameKey(g.shipped)],
 					off.findings,
 					live,
-					`\`theme = ${g.shipped}\``,
+					`\`theme = ${themeValue(g.shipped)}\``,
 				),
 			};
 		const r = off.rec.get(id);
