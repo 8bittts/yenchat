@@ -19,7 +19,7 @@ export function traceLog(layout: RootLayout): string {
 }
 
 /** The first line a tool prints for --version, or a note when it prints none. */
-function versionLine(path: string): string {
+export function versionLine(path: string): string {
 	const r = spawnSync(path, ["--version"], {
 		encoding: "utf8",
 		timeout: 10_000,

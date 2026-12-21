@@ -56,6 +56,7 @@ import {
 	ENV_NAMES,
 	fileDigest,
 	HOMEBREW_BIN,
+	type HostTool,
 	hostToolFindings,
 	inputFindings,
 	layoutOf,
@@ -97,6 +98,7 @@ import {
 	checkCandidateToolchain,
 	HOST_BUNDLE,
 	HOST_WORK,
+	movedHostTools,
 	pathCounts,
 	sectionDifferences,
 } from "./lib/candidate-root-build";
@@ -145,6 +147,8 @@ interface Ctx {
 	/** The vendored binaries' pins at `commit` (`commitVendorPins`). */
 	pins: [string, string][];
 	steps: StepRecord[];
+	/** The host tools the build runs, at the paths it runs them from; empty in a trace build. */
+	tools: HostTool[];
 	disk: { step: string; free_kb: number }[];
 	/** A trace build: logging wrappers stand where Homebrew stood, and the build pins the host tools it ran. */
 	trace: boolean;
@@ -251,7 +255,10 @@ function hostTools(ctx: Ctx): void {
 		return;
 	}
 	const pinned = candidateHostTools();
+	for (const moved of movedHostTools(REPO_ROOT, pinned))
+		console.log(`RAN|candidate-root|host tool ${moved}`);
 	writeToolsFolder(ctx.layout.tools, pinned);
+	ctx.tools = pinned;
 	const declared = new Set(pinned.map((t) => t.name));
 	const undeclared = traceCandidates(HOMEBREW_BIN, [])
 		.map((c) => c.name)
@@ -526,9 +533,9 @@ function rootSteps(ctx: Ctx): Record<string, unknown> {
 	const stamp = hostInputFacts(ctx);
 	const bundle = join(ctx.layout.root, HOST_BUNDLE);
 	const manifest = bundleManifest(bundle);
-	const findings = ctx.trace
-		? []
-		: hostToolFindings(candidateHostTools(), fileDigest);
+	const findings = hostToolFindings(ctx.tools, fileDigest);
+	if (!ctx.trace && ctx.tools.length === 0)
+		findings.push("the build recorded no host tools");
 	if (findings.length > 0) throw new Error(findings.join("; "));
 	return {
 		bundle: {
@@ -609,6 +616,7 @@ function buildMode(): void {
 		commit,
 		pins,
 		steps: [],
+		tools: [],
 		disk: [],
 		trace,
 	};
@@ -641,7 +649,7 @@ function buildMode(): void {
 		evidence: "executed",
 		host_tools: trace
 			? "trace"
-			: candidateHostTools().map((t) => ({
+			: ctx.tools.map((t) => ({
 					name: t.name,
 					version: t.version,
 				})),

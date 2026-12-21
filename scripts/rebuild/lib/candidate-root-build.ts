@@ -13,9 +13,16 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
-import type { HostTool } from "./build-root";
+import {
+	fileDigest,
+	HOMEBREW_BIN,
+	type HostTool,
+	hostToolFindings,
+	traceCandidates,
+} from "./build-root";
 import { CANDIDATE_DIR } from "./candidate-root";
 import { mustRun, REPO_ROOT } from "./host";
+import { versionLine } from "./host-tools-trace";
 
 /** The canonical checkout: the folder that holds the shared git directory. */
 export function canonicalCheckout(): string {
@@ -57,8 +64,8 @@ export function checkCandidateToolchain(facts: Record<string, string>): void {
  */
 export const CANDIDATE_HOST_TOOLS = `${CANDIDATE_DIR}/host-tools-trace.json`;
 
-/** The pinned host tools of the candidate tree at `root`; throws when the pin is missing or empty. */
-export function candidateHostTools(root = REPO_ROOT): HostTool[] {
+/** The host tools the candidate tree at `root` pins; throws when the pin is missing or empty. */
+export function pinnedHostTools(root = REPO_ROOT): HostTool[] {
 	const path = join(root, CANDIDATE_HOST_TOOLS);
 	if (!existsSync(path))
 		throw new Error(
@@ -70,6 +77,56 @@ export function candidateHostTools(root = REPO_ROOT): HostTool[] {
 	if (!Array.isArray(tools) || tools.length === 0)
 		throw new Error(`${CANDIDATE_HOST_TOOLS}: no host tools pinned`);
 	return tools;
+}
+
+/** Why `tool` cannot run from `path`, or null when its digest and version are the pinned ones. */
+function toolProblem(tool: HostTool, path: string | undefined): string | null {
+	if (!path) return "no tool of that name on this Mac";
+	if (fileDigest(path) !== tool.sha256) return `${path} has another digest`;
+	// A launcher keeps its bytes while the library it loads changes.
+	const version = versionLine(path);
+	return version === tool.version
+		? null
+		: `${path} reports "${version}", not "${tool.version}"`;
+}
+
+/**
+ * The pinned host tools, each at the file that has its pinned digest today:
+ * the pinned path, or else the one its name resolves to in Homebrew's folder
+ * or the listed system tools, because a Homebrew revision bump moves a tool
+ * and keeps its bytes. Throws for a missing or different tool; the pin
+ * changes only through 86-candidate-root.ts --trace-tools.
+ */
+export function candidateHostTools(
+	root = REPO_ROOT,
+	homebrew = HOMEBREW_BIN,
+): HostTool[] {
+	const today = traceCandidates(homebrew);
+	const problems: string[] = [];
+	const tools = pinnedHostTools(root).map((tool) => {
+		const [atPin] = hostToolFindings([tool], fileDigest);
+		if (!atPin) return tool;
+		const path = today.find((c) => c.name === tool.name)?.real;
+		const problem = toolProblem(tool, path);
+		if (problem || !path) {
+			problems.push(`${atPin}; ${problem}`);
+			return tool;
+		}
+		return { ...tool, path };
+	});
+	if (problems.length > 0) throw new Error(problems.join("; "));
+	return tools;
+}
+
+/** One line for each tool that no longer runs from its pinned path. */
+export function movedHostTools(root: string, tools: HostTool[]): string[] {
+	const pinned = new Map(pinnedHostTools(root).map((t) => [t.name, t.path]));
+	return tools
+		.filter((t) => pinned.get(t.name) !== t.path)
+		.map(
+			(t) =>
+				`${t.name} runs from ${t.path}, pinned at ${pinned.get(t.name)} with the same digest`,
+		);
 }
 
 export const CANDIDATE_DEVIATIONS = [

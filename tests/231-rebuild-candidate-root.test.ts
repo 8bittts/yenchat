@@ -572,7 +572,7 @@ describe("the candidate host-tools pin", () => {
 		const host = read("scripts/rebuild/54-tracked-build.ts");
 		const root = read("scripts/rebuild/86-candidate-root.ts");
 		expect(host).not.toContain("declared-inputs.json");
-		expect(host).toContain("candidateHostTools(root)");
+		expect(host).toContain("candidateHostTools(root, homebrew)");
 		expect(root).not.toContain("manifest.host_tools");
 		expect(root.match(/candidateHostTools\(\)/g)?.length).toBeGreaterThan(0);
 	});

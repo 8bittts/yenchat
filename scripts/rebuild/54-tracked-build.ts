@@ -49,9 +49,9 @@ import {
 	diskFreeKb,
 	mustSpawn,
 } from "./lib/budget-host";
-import { writeToolsFolder } from "./lib/build-root";
+import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
 import { type Admission, admitEngine } from "./lib/candidate-root";
-import { candidateHostTools } from "./lib/candidate-root-build";
+import { candidateHostTools, movedHostTools } from "./lib/candidate-root-build";
 import { writeChecked } from "./lib/checked-write";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
@@ -179,9 +179,16 @@ export function buildEnv(work: string, tools: string): NodeJS.ProcessEnv {
  * (`lib/build-root.ts`). 54 builds only the candidate tree, so it never reads
  * the 1.313 host-tools list.
  */
-export function toolsFolder(work: string, root = REPO_ROOT): string {
+export function toolsFolder(
+	work: string,
+	root = REPO_ROOT,
+	homebrew = HOMEBREW_BIN,
+): string {
 	const dir = join(work, "tools");
-	writeToolsFolder(dir, candidateHostTools(root));
+	const tools = candidateHostTools(root, homebrew);
+	for (const moved of movedHostTools(root, tools))
+		console.log(`RAN|tracked-build|host tool ${moved}`);
+	writeToolsFolder(dir, tools);
 	return dir;
 }
 
