@@ -395,10 +395,10 @@ export function replaceScript(kind: AppKind): string {
 	const from = `${STAGE_DIR}/${kind}/YEN.app`;
 	return `set -e
 if pgrep -x yen > /dev/null; then echo "app_running=yes"; exit 1; fi
-test -d "${from}"
-/bin/rm -R "${APP_PATH}"
-test ! -e "${APP_PATH}"
-ditto "${from}" "${APP_PATH}"
+test -d "${from}" || { echo "stopped=the staged app is absent"; exit 1; }
+/bin/rm -R "${APP_PATH}" 2>&1 || { echo "stopped=the installed app was not removed"; exit 1; }
+test ! -e "${APP_PATH}" || { echo "stopped=the installed app is still there"; exit 1; }
+ditto "${from}" "${APP_PATH}" 2>&1 || { echo "stopped=the copy failed"; exit 1; }
 echo "codesign=$(codesign --verify --deep --strict "${APP_PATH}" > /dev/null 2>&1 && echo verified || echo failed)"
 echo "installed_exe_sha256=$(shasum -a 256 "${APP_EXECUTABLE}" | cut -d' ' -f1)"
 echo "bundle_id=$(defaults read "${APP_PATH}/Contents/Info.plist" CFBundleIdentifier)"
