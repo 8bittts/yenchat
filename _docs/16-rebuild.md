@@ -2251,6 +2251,35 @@ bun scripts/rebuild/99-guest-sessions.ts
 bun scripts/rebuild/99-guest-sessions.ts --check
 ```
 
+#### Reference tests in the guest
+
+A row leaves the tools base only when its reference test runs in the guest against the installed signed candidate's own files, with a pushed `bun` and no developer tool.
+A run of the reference tests on host product files is not candidate evidence.
+`119-guest-tests.ts` runs 8 CLI reference test files that way, `gt-candidate` and its control `gt-control`, each in its own clone (`lib/guest-tests.ts`).
+The files are tests/172, 176, 177, 180, 182, 183, 184 and 258; none of them, their imports or the CLI paths they run uses python3, git, a compiler, the network or a folder outside a temporary one.
+The run pushes the `bun` the generator runs under, the test files and their support files from HEAD, the product map and a manifest of every pushed file's digest.
+The guest checks the archive and the manifest by digest, each file against the manifest, and that no file is unlisted.
+The candidate is the signed tar that the session runs stage, unpacked in the run folder and never launched.
+The tests read product files by repository path, so the run copies each product file of the bundle to its path in a tree: `yen-cli/` from `Contents/Resources/`, the notices, the menu mark and `version.json`.
+Before the tests, the run proves that no developer folder exists, that `DEVELOPER_DIR` is unset, and that neither the install window nor its in-progress file is present; a sampler reads the process table once a second during the tests, and the after step reads it again.
+Each file runs alone under `bun test` with a JUnit report and a 300 s limit, with `HOME` and `TMPDIR` in the run folder and the pushed `bun` first on `PATH`.
+The record holds each product file's digest, the digest of the product files each test file reads as it stood after that file ran, and each test's name and result.
+The contract stands only when those digests equal the candidate manifest in `rebuild/build/candidate/root.json`.
+The control removes `-o ForwardX11=no` from `lib/sessions-remote.sh` in a copy of the staged bundle; it stands only when its product differs in that file alone and the two fixed-option tests of tests/176 fail.
+A control whose tests all pass is a finding of `--check`.
+The generator writes 11 rows through its table (`GT_JUDGES`) and leaves every other row alone: ESS-attach-exit-status, ESS-reconnecting-mark-cli, ESS-remote-attach-failure-under-login, ESS-remote-command-fixed-text, ESS-remote-kill-stays-local, ESS-remote-reconnect-backoff, ESS-remote-signals-clean-up, ESS-remote-status-in-band, ESS-retry-unreachable-flag, ESS-tailscale-check-approval and ECA-web-removal-boundary.
+Each row names its test files, and passes only when every test of them passed in `gt-candidate` and both records stand.
+The other tools-base rows keep that wait: tests/165 and tests/181 run python3, the IDE and agent tests run python3 or git or reach them through the CLI, tests/47 needs curl and an OpenSSL with `-rawin`, and the native suites need `xcodebuild`.
+ESS-remote-exit-1, -2, -13 and -17 also name the app's mapping, which only native tests check; the local halves of ESS-cli-kill-local and ESS-cli-porcelain are in tests/165; and tests/179 does not attach, which ESS-inherited-zmx-session-dropped asks for.
+No run has a record yet.
+
+```bash
+bun scripts/rebuild/119-guest-tests.ts --run gt-candidate --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
+bun scripts/rebuild/119-guest-tests.ts --run gt-control --ssh <target> --work <scratch> --forbid <ssh-user>,<host> --tar <dir>/YEN-signed.tar
+bun scripts/rebuild/119-guest-tests.ts
+bun scripts/rebuild/119-guest-tests.ts --check
+```
+
 #### Privacy and reliability in the guest
 
 `12-guest-privacy.ts --run` installs 1.313 and then the candidate in one clone of the guest baseline, takes each through the same launches, restarts and host-key cases, and writes `rebuild/guest/privacy/privacy.json`.
