@@ -25,7 +25,6 @@ enum DictationRecognitionContext {
 /// picks a supported language. Uses async/await internally, bridged to the
 /// callback-based `DictationRecognizerProtocol` interface.
 /// Metrics are printed to console for latency profiling.
-@available(macOS 26, *)
 final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     private struct SupportedLocaleCacheState {
         var normalizedIdentifiers: Set<String> = []

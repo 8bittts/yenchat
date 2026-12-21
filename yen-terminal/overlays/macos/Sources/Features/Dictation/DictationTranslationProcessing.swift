@@ -1,19 +1,12 @@
 import Cocoa
-#if canImport(Translation)
 import Translation
-#endif
 
 enum DictationTranslationRuntime {
     static func supportsInstalledTranslationSession() -> Bool {
-        #if canImport(Translation)
-        if #available(macOS 26.0, *) {
-            // Runtime probe keeps settings/runtime parity and avoids assuming
-            // Translation symbols are present just from OS version checks.
-            return NSClassFromString("Translation.TranslationSession") != nil
-                || NSClassFromString("TranslationSession") != nil
-        }
-        #endif
-        return false
+        // Runtime probe keeps settings/runtime parity and avoids assuming
+        // Translation symbols are present just from OS version checks.
+        NSClassFromString("Translation.TranslationSession") != nil
+            || NSClassFromString("TranslationSession") != nil
     }
 }
 
@@ -75,23 +68,18 @@ struct TranslationFrameworkDictationEngine: DictationTranslationEngine {
         source: Locale.Language,
         target: Locale.Language
     ) async -> DictationTranslationAvailability {
-        #if canImport(Translation)
-        if #available(macOS 26.0, *) {
-            let availability = LanguageAvailability()
-            let status = await availability.status(from: source, to: target)
-            switch status {
-            case .installed:
-                return .installed
-            case .supported:
-                return .supported
-            case .unsupported:
-                return .unsupported
-            @unknown default:
-                return .unsupported
-            }
+        let availability = LanguageAvailability()
+        let status = await availability.status(from: source, to: target)
+        switch status {
+        case .installed:
+            return .installed
+        case .supported:
+            return .supported
+        case .unsupported:
+            return .unsupported
+        @unknown default:
+            return .unsupported
         }
-        #endif
-        return .unsupported
     }
 
     func translate(
@@ -99,22 +87,13 @@ struct TranslationFrameworkDictationEngine: DictationTranslationEngine {
         source: Locale.Language,
         target: Locale.Language
     ) async throws -> String {
-        #if canImport(Translation)
-        if #available(macOS 26.0, *) {
-            let session = TranslationSession(installedSource: source, target: target)
-            let response = try await withTaskCancellationHandler(operation: {
-                try await session.translate(text)
-            }, onCancel: {
-                session.cancel()
-            })
-            return response.targetText
-        }
-        #endif
-        throw TranslationProcessingError.unsupportedPlatform
-    }
-
-    private enum TranslationProcessingError: Error {
-        case unsupportedPlatform
+        let session = TranslationSession(installedSource: source, target: target)
+        let response = try await withTaskCancellationHandler(operation: {
+            try await session.translate(text)
+        }, onCancel: {
+            session.cancel()
+        })
+        return response.targetText
     }
 }
 

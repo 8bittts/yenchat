@@ -1834,7 +1834,6 @@ struct DictationPermissionStateTests {
     }
 
     @Test func speechAnalyzerResultErrorsAreSuppressedOnlyForStopOrCancellation() {
-        guard #available(macOS 26, *) else { return }
         #expect(
             SpeechAnalyzerRecognizer.shouldSurfaceResultStreamError(
                 isTaskCancelled: false,
@@ -1856,8 +1855,6 @@ struct DictationPermissionStateTests {
     }
 
     @Test func speechAnalyzerStopListeningPathSeparatesStartupImmediateDeliveryAndFinalize() {
-        guard #available(macOS 26, *) else { return }
-
         #expect(
             SpeechAnalyzerRecognizer.stopListeningPath(
                 hasActiveAudioPipeline: false,
@@ -1879,8 +1876,6 @@ struct DictationPermissionStateTests {
     }
 
     @Test func speechAnalyzerStopResultKeepsVolatileTailOutOfAuthoritativeFinalText() {
-        guard #available(macOS 26, *) else { return }
-
         let result = SpeechAnalyzerRecognizer.makeStopResult(
             finalizedText: "final text",
             volatileText: "preview tail"
@@ -1905,8 +1900,6 @@ struct DictationPermissionStateTests {
     }
 
     @Test func speechAnalyzerAudioConversionErrorsBecomeRecoverableRecognizerFailures() {
-        guard #available(macOS 26, *) else { return }
-
         #expect(
             SpeechAnalyzerRecognizer.didAudioConversionFail(status: .error)
         )
@@ -1916,8 +1909,6 @@ struct DictationPermissionStateTests {
     }
 
     @Test func speechAnalyzerFragmentMergeAvoidsExtraSpaceBeforePunctuation() {
-        guard #available(macOS 26, *) else { return }
-
         #expect(
             SpeechAnalyzerRecognizer.mergeTranscriptFragments("hello", "world")
             == "hello world"
