@@ -104,7 +104,7 @@
 			"cites": [
 				{
 					"file": "scripts/lib/vendor-manifest.sh",
-					"text": "\"zmx|source-built|zmx|Session Persistence|neurosnap/zmx|zmx|48-vendor-zmx.sh||false\""
+					"text": "\"zmx|source-built|zmx|Session Persistence|neurosnap/zmx|zmx|48-vendor-zmx.sh\""
 				},
 				{
 					"file": "scripts/lib/build-release-phases/01-preflight.sh",
