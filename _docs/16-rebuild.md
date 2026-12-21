@@ -54,6 +54,7 @@ Common fields on every row: `id`, `owner` (an existing `_docs/NN-*.md` owner doc
 
 An acceptance row's `status` is `pending`, `pass`, `fail`, `blocked` or `not-applicable`.
 A `not-applicable` row carries a `reason` and sets `fixture`, `expected` and `check` to `null`.
+A row that a product decision retired also names it in `retirement` ([Retired rows](#retired-rows)).
 Any other row needs a non-empty `fixture` and `expected` and a `check`.
 A `pass` or `fail` needs `candidate_evidence`.
 `reference_evidence` and `candidate_evidence` are a path or receipt, or `null` while nothing has run.
@@ -83,6 +84,45 @@ A line the default branch already holds is exempt, so a clean checkout passes fo
 The user names are the login, the `USER` and `LOGNAME` variables and the home folder's name, so a generator started from an empty environment still checks the real login.
 An image scale file name (`icon_16@2x.png`) and a gettext catalog name (`sr@latin.po`) are not email addresses.
 A checkout with no `origin/main` has every line checked.
+
+## Retired rows
+
+A product decision can remove a surface that rows cover.
+`rebuild/decisions.json` holds each such decision once, with `id`, `date`, `record`, `summary`, `reason` and `retires`.
+`record` is always `_docs/00-foundation.md#decisions`, which owns the decision itself.
+`reason` is the text a generator writes on a row it retires.
+`retires` lists the retired ids per row set, each an exact id or a prefix that ends in `*`.
+The table holds one decision today: `ide-removal` (2026-12-21), by which YEN 2.000 ships without the IDE features.
+
+A row whose subject a decision removed is never deleted, and its id is never reused.
+An acceptance or record row takes `status` `not-applicable`, a `reason` and `retirement`, the decision id.
+A retired acceptance row sets `fixture`, `expected` and `check` to `null` and keeps its `reference_evidence`.
+An inventory group has no status, so it becomes a `retire` group with `retire_reason` `product-decision`, `retirement` and a `drop` that gives the reason.
+`retirement` stays optional on an acceptance row, because 11 `VTC` rows are `not-applicable` for a reason that is no product decision.
+
+`validate.ts` fails on each of these (`scripts/lib/rebuild-decisions.ts`):
+
+- a decision with a bad id or date, another `record`, an empty `summary` or `reason`, an unregistered set, or a pattern without the set's prefix;
+- a row that names an unknown decision, or a decision that does not list it;
+- a retired record row with no `reason`, or a retired group with no `drop`;
+- a record row that is `not-applicable` with no decision;
+- a row that a decision lists and that is still live.
+
+A generator keeps retired rows through `carryRetiredRows`.
+A committed row that vanished from the tree and that a decision lists is written retired, and a row already retired stays as it is.
+A fresh row that a decision lists is a finding, because the tree still has the surface the decision removed.
+A row with a new contract for a surface the decision changed takes the id `<old id>.after-<decision>` (`successorId`), as `UPG-home.ide-records.after-ide-removal` does.
+An authored set is edited in its own file; a generated set changes only through its generator.
+
+A retired row counts as no evidence anywhere:
+
+- `41` lets no live acceptance row cite a retired universe item, and a retired row's citations cover nothing;
+- `71` reconciles a group only through a live acceptance row, and counts a retired heading as exempt;
+- `72` does not ask a retired defect for a proof in the checkout, whose files the decision removed;
+- `58` and `100` leave retired rows out of the host-exit and offline matrices;
+- `63` writes no verdict on a retired upgrade row.
+
+`tests/374` to `tests/379` check the table, each retired set, and that no row of a removed surface is left `pending` or `pass`.
 
 ## The reference record
 
@@ -453,7 +493,7 @@ The entry-point sets list every public and supported entry point and the accepta
 
 | Set | Prefix | One row per |
 |-----|--------|-------------|
-| `entry-cli` | `ECL` | `yen` command, subcommand, alias, `init` shell, `init` wrapper and flag in `yen-cli/bin/yen`, `yen-cli/commands/core/*` and `yen-cli/lib/ide/*` |
+| `entry-cli` | `ECL` | `yen` command, subcommand, alias, `init` shell, `init` wrapper and flag in `yen-cli/bin/yen` and `yen-cli/commands/core/*` |
 | `entry-shell` | `ESH` | Shell-integration function, alias, `YEN_SHELL_FEATURES` feature, hook and `YEN_*` variable |
 | `entry-preferences` | `EPR` | `UserDefaults` key, distributed notification, Settings-managed config key, Settings control label and Settings pane |
 | `entry-native-suites` | `ENS` | Native test suite (file and suite name) under `yen-terminal/overlays/macos/Tests` |
@@ -465,7 +505,7 @@ A command's subcommands and flags come from its `case` arm labels and from the w
 The engine-facing surfaces (config keys, keybind actions, menu items, command-palette items, App Intents, AppleScript commands and engine CLI `+action`) are in the Ghostty feature baseline sets and are not part of this universe.
 
 Five authored `acceptance` sets hold one row per contract, grouped by the Phase 5 areas: `entry-sessions` (`ESS`), `entry-workspace` (`EWS`), `entry-shell-cli` (`ECA`), `entry-privacy` (`EPV`) and `entry-identity` (`EID`).
-A sixth, `entry-ide-flags` (`EIF`), covers the flags and enum words of `yen ide`, one row per subcommand or flag family and reference test.
+A sixth, `entry-ide-flags` (`EIF`), covers the flags and enum words of `yen ide`, one row per subcommand or flag family and reference test; decision `ide-removal` retired every row of it.
 Each row adds `contract` and `cites`, the universe IDs it covers, to the acceptance fields, and `notes` where the code and an owner doc disagree or a fixture is still owed.
 Rows start `pending` with `source-inspected` evidence; `reference_evidence` names a tracked test, check script or capture, or is `null`.
 The `entry-identity` rows come from the guest records, with `rebuild/captures/guest/reference-runtime.json` as their reference ([Captures in the guest](#captures-in-the-guest)).
@@ -513,8 +553,9 @@ Origin stays on each fact row, so a group never restates it; the summary counts 
 - `acceptance`: IDs of acceptance rows that prove the behavior, from `entry-sessions`, `entry-workspace`, `entry-shell-cli`, `entry-privacy`, `entry-identity`, `ghostty-baseline`, `upstream-vt` or `inventory-acceptance`.
 - `drop`: the recorded decision to drop the members and its reason; required when `acceptance` is empty.
 - `pattern`: on a `replace` group only, the documented library pattern as `ESR-` release IDs or `ESC-` classification IDs whose provider is `library` or `host-callback`.
-- `retire_reason`: on a `retire` group only, one of `build-workaround`, `brand-rewrite`, `below-upgrade-floor`, `archived-code`, `duplicate-path` or `not-in-product`.
+- `retire_reason`: on a `retire` group only, one of `build-workaround`, `brand-rewrite`, `below-upgrade-floor`, `archived-code`, `duplicate-path`, `not-in-product` or `product-decision`.
   `not-in-product` is source the compiler reads but the shipped macOS app never runs: another platform's code or a development harness.
+  `product-decision` is a surface a decision removed; the group also names it in `retirement` ([Retired rows](#retired-rows)).
 - `notes`: free text, used for a review finding the group records.
 
 An inherited group with no caller still gets a disposition: `replace` when the released library provides it, `keep` when the host must own it, or `retire` with a `drop` when the rebuild does not build it.
@@ -712,8 +753,10 @@ The record names it in `transition.method`, and each passing row names that fiel
 A row whose contract is the update transport itself, such as `UPG-home.install-location`, stays pending until that rehearsal.
 
 Text reaches the kept 1.313 shell through `zmx send` from the session's own 1.313 copy, so the next prompt is a real prompt of that shell.
-The `chpwd` hook of 1.313's zsh integration starts `yen ide detect` in the background; `bin/yen` execs `commands/core/ide`, so a process watcher records each call of either path with its full path in the installed bundle, whether it runs under the kept shell, and its time after the `cd`.
-`UPG-kept-shell-cli` passes when the call runs under the kept shell, `$YEN_BIN_DIR` is the bundle's `Resources/bin`, a watched call ran from the installed bundle, the digest of `lib/ide/common.sh` there at the prompt equals the candidate's staged copy and differs from 1.313's (`bin/yen` itself is the same file in both), and the next prompt exports `YEN_PROJECT_ROOT`.
+The `chpwd` hook of 1.313's zsh integration starts `yen ide detect` in the background through `$YEN_BIN_DIR/yen`, so a process watcher records each call of `bin/yen` and `commands/core/ide` with its full path in the installed bundle, whether it runs under the kept shell, and its time after the `cd`.
+2.000 ships without `yen ide` (decision `ide-removal`), so that call reaches the candidate's retired-command stub.
+`UPG-kept-shell-cli` passes when the kept shell answers, the next prompt exports no `YEN_PROJECT_ROOT`, and no watched call ran `commands/core/ide` (`keptCliVerdict`).
+A record whose candidate still pins `lib/ide/common.sh` predates the removal, so the row stays pending until a guest upgrade run of a 2.000 candidate.
 
 A row is judged only on its own transition: preference and file rows from the 1.313 snapshot to the candidate snapshot, and the downgrade from the candidate snapshot to the 1.313 snapshot after it.
 A preference or Application Support row whose stored value held stays `pending` with the reason `display owed`, and its verdict on the stored state is in `state`.
@@ -2300,6 +2343,8 @@ A trusted host lists with exit 0, an unknown host exits 11 and a changed host ex
 No file in the sessions snapshot is readable by another user.
 The 36 differences are the detect file's name (`detect-file-private`) and a detect file left after a restart (`detect-file-left`).
 Both runs show each cause, and no other cause appears.
+Both records predate decision `ide-removal`, so they also hold a detect step: on `SIGUSR1` the pane's shell ran its integration's detect again, and the check still judges those facts and their rows.
+2.000 has no detect, so the pane fragment no longer sets a trap, the sessions launch takes only the file snapshot, and a new record holds no `detect` facts.
 The `GPV` rows are `rebuild/rows/guest-privacy.jsonl`.
 
 `105-guest-telemetry-watch.ts` watches a pushed verify copy for the hour that `EPV-no-account-no-telemetry` asks for, in its own clone, so it can run unattended (`lib/guest-telemetry-watch.ts`).
@@ -2340,7 +2385,7 @@ What each app may open on the network, read from source (`source-inspected`; pat
 | `yen update` | `version.json` and its signature on `yen.chat` | `yen-cli/commands/core/update` |
 
 The engine's crash reporter writes reports to disk and has no network transport (`yen-terminal/ghostty/src/crash/sentry.zig`, `Transport`).
-No tracked Swift file creates a listener; the `ide` helpers listen only on Unix sockets (`yen-cli/lib/ide/lsp.sh`, `debug-session-helper.py`).
+No tracked Swift file creates a listener; 1.313's `ide` helpers listened only on Unix sockets, and 2.000 has none.
 
 A watched launch lives 60 s.
 Every 0.2 s a tracker in the guest follows the recorded app PID, every process whose parent it already follows, and every process that runs from the app's bundle or session folder.
@@ -2421,7 +2466,9 @@ A pane whose folder has a job runs it in the foreground at its first prompt, so 
 The `au-shell` runs send no Apple event:
 
 - Shells: a bare `/bin/bash`, one that sources the bundled integration, one that evaluates `yen init bash`, an external zsh with `yen init zsh`, and the default zsh; each says which wrappers, hooks and tools it has, and the app's CLI says which folder the session reported. The bundled tools print their version with the same stand-ins first on `PATH`, because lazygit starts git.
-- `yen ide` in a project: 15 commands of the bundled CLI that need no developer tool in the candidate, with `python3`, `git` and `swift` replaced by programs that fail as the system's shims do, and `yen pane cwd --dry-run` inside and outside a pane.
+- The pane report: `yen pane cwd --dry-run` inside and outside a pane, written as the `ide` step so earlier records keep their step names (`paneReportJob`).
+  Records made before decision `ide-removal` also ran 15 `yen ide` commands; their `ide.*` facts are no longer read (`RETIRED_VALUE`), and their 24 `GAU` rows are carried as retired rows.
+  The changed steps make the six `au-shell` records report that the run followed other steps, so the shell rows wait for new runs.
 - Window size: a program asks for 12 sizes with `CSI 8 t` while `vt-window-resize-allowed` is on, and for two while it has its default.
 - Remote attach: a pane runs `yen sessions attach --host` against the loopback server of the privacy runs, the session's shell answers with a digest that only it has, and the connection is cut five times; a second session ends during its cut.
 - Cycles: 20 panes opened and ended, with a count before them, after ten and after all, and six restarts by quit and by `SIGKILL` with persistent sessions on, while another pane prints without a pause.
@@ -2872,6 +2919,9 @@ Each admitted file of `host-admission` has exactly one class and one host path:
 - Deferred: a resource that only bundling needs (asset catalogs, the icon, the `zig-out/share` folders, the Dock tile plug-in's assets); the build-responsibilities slice admits it.
 - Retired: a file whose inventory label is retire; never present.
 
+An overlay file that a shipping change renamed is hosted at its new path, and `MOVED_OVERLAYS` (`lib/tracked-host.ts`) maps the reference's path to it, so the reference's row and the new file are one host file.
+The IDE removal moved the blocking process runner and its test from `Review/` to `GitDrawer/` this way.
+
 The agreement check fails when an overlay differs from its generated-tree file, when an inherited copy differs from the file the reference pipeline generated at the same pin, when a derivation no longer reverses to the pin, when one generated-tree path has two host paths, and when a retired file is in the host.
 A vendor bump or a shipping fix that changes an inherited file therefore fails `53 --check` until `53 --write` refreshes the copy and its diff in the same commit, so the fix reaches both pipelines together.
 A shipping fix that changes a YEN-owned overlay file fails `53 --check` until `yen-terminal/apply-overlays.sh` copies the file into the generated tree, and fails `55 --check` until `55` rewrites the deviations when the names the file reads or declares change.
@@ -2893,6 +2943,8 @@ The recorded order (`37-admission-order.ts`) resolves type names, so a file that
 `55` adds those dependencies: it moves a file to the step of the latest file it reads, carries the move to every file that names the moved file's types, and repeats until nothing moves.
 A move only goes later, never earlier, and each one is a deviation with its cause in `admission-deviations.json`.
 The resolver reads names only, so a build can still fail on a name it missed; `55 --learn <log> --through <order>` reads the compiler's missing-name errors from that build and records the move with the message as its cause.
+A learned build move keeps the files that declare the name (`(declared in A, B)` in its cause), not their order, so a renumbered plan settles each move again (`settledDeviations`): the move goes to the latest declarer's step, follows that step when the resolver moves it, and drops when its target is no later than the reader.
+A move whose cause names no declarer, or a declarer that no step admits, fails closed.
 `main.swift` holds the app's entry point and reads members declared late, so until its step the app compiles but cannot link; a build whose only error is the undefined `_main` before that step counts as a compile pass and says so in its receipt.
 
 `54 --through <order>` writes the project with the steps up to that `host-admission` order, builds it in scratch, reads the compiled Swift file list of each target from the build, and records the receipt; `--through all` is the full build.
