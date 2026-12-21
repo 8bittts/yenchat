@@ -733,6 +733,19 @@ describe("the operations scripts", () => {
 		launchSessionsScript(4, "l", { CFFIXED_USER_HOME: LONG_HOME }),
 	];
 
+	// The reaper run starts its orphans before any launch, so no app had made
+	// the zmx state folder; a bare test stopped the step with exit 1 and no text.
+	test("the orphan makes the state folder its copy would have left, and names a stop", () => {
+		const s = orphanSessionScript("o");
+		expect(s).not.toContain('test -d "$Z"\n');
+		const made = s.indexOf('mkdir -p "$Z"\nchmod 700 "$Z"\n');
+		expect(made).toBeGreaterThan(-1);
+		expect(made).toBeLessThan(s.indexOf('"$B" run'));
+		expect(s).toContain(
+			'test -x "$B" || { echo "stopped=the installed app has no zmx"; exit 1; }\n',
+		);
+	});
+
 	test("parse as sh", () => {
 		for (const text of scripts) parses(text);
 	});
