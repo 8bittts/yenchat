@@ -831,18 +831,12 @@ NESTED_IDS
     if [ -f "$SHELL_ZSH_INTEG" ]; then
         grep -q "_yen_precmd" "$SHELL_ZSH_INTEG" || fail "zsh integration missing terminal features (OSC 133)"
         grep -q "function y()" "$SHELL_ZSH_INTEG" || fail "zsh integration missing y() function (cd-on-quit)"
-        grep -q "lazygit() { _yen_run_app_command lazygit" "$SHELL_ZSH_INTEG" || fail "zsh integration missing lazygit wrapper"
-        grep -q "gitlazy() { _yen_run_app_command gitlazy" "$SHELL_ZSH_INTEG" || fail "zsh integration missing gitlazy wrapper"
-        grep -q "yengit() { _yen_run_app_command yengit" "$SHELL_ZSH_INTEG" || fail "zsh integration missing yengit wrapper"
-        grep -q "gityen() { _yen_run_app_command gityen" "$SHELL_ZSH_INTEG" || fail "zsh integration missing gityen wrapper"
+        grep -q "browse() { _yen_run_app_command browse" "$SHELL_ZSH_INTEG" || fail "zsh integration missing browse wrapper"
     fi
     if [ -f "$SHELL_BASH" ]; then
         grep -q "__yen_precmd" "$SHELL_BASH" || fail "bash integration missing terminal features (OSC 133)"
         grep -q "function y()" "$SHELL_BASH" || fail "bash integration missing y() function (cd-on-quit)"
-        grep -q "function lazygit { _yen_run_app_command lazygit" "$SHELL_BASH" || fail "bash integration missing lazygit wrapper"
-        grep -q "function gitlazy { _yen_run_app_command gitlazy" "$SHELL_BASH" || fail "bash integration missing gitlazy wrapper"
-        grep -q "function yengit { _yen_run_app_command yengit" "$SHELL_BASH" || fail "bash integration missing yengit wrapper"
-        grep -q "function gityen { _yen_run_app_command gityen" "$SHELL_BASH" || fail "bash integration missing gityen wrapper"
+        grep -q "function browse { _yen_run_app_command browse" "$SHELL_BASH" || fail "bash integration missing browse wrapper"
     fi
 
     # Lazygit config overlays + aliases

@@ -205,8 +205,8 @@ for (const name of ["zsh", "bash"] as const)
 		test("takes the CLI from the resource root, not from PATH", () => {
 			app.bundled("yen");
 			app.onPath("yen");
-			shell(name, ["bios status"], { env: { YEN_BIN_DIR: "" } });
-			expect(app.calls()).toEqual([["bundled yen", "bios", "status"]]);
+			shell(name, ["browse status"], { env: { YEN_BIN_DIR: "" } });
+			expect(app.calls()).toEqual([["bundled yen", "browse", "status"]]);
 		});
 
 		test("keeps the user's traps, exit hooks and exit status at exit", () => {

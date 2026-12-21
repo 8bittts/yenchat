@@ -82,40 +82,7 @@ _yen_run_app_command() {
     fi
 }
 
-_yen_retired_companion_command() {
-    builtin emulate -L zsh
-    local retired_cmd="$1"
-    builtin echo "${retired_cmd}: retired YEN companion command; use the dedicated app or current workflow instead" >&2
-    return 127
-}
-
-_yen_retired_command() {
-    builtin emulate -L zsh
-    builtin echo "$1: retired YEN command; use the dedicated app or current workflow instead" >&2
-    return 127
-}
-
-btop() { _yen_run_app_command btop "$@"; }
-monitor() { _yen_run_app_command monitor "$@"; }
-fastfetch() { _yen_run_app_command fastfetch "$@"; }
-fetch() { _yen_run_app_command fetch "$@"; }
-fast() { _yen_run_app_command fast "$@"; }
-bios() { _yen_run_app_command bios "$@"; }
-resources() { _yen_run_app_command resources "$@"; }
 browse() { _yen_run_app_command browse "$@"; }
-files() { _yen_run_app_command browse "$@"; }
-fm() { _yen_run_app_command browse "$@"; }
-lazygit() { _yen_run_app_command lazygit "$@"; }
-gitlazy() { _yen_run_app_command gitlazy "$@"; }
-yengit() { _yen_run_app_command yengit "$@"; }
-gityen() { _yen_run_app_command gityen "$@"; }
-yenide() { _yen_retired_command yenide; }
-yenwhy() { _yen_retired_command yenwhy; }
-chat() { _yen_retired_companion_command chat; }
-mail() { _yen_retired_companion_command mail; }
-email() { _yen_retired_companion_command email; }
-calendar() { _yen_retired_companion_command calendar; }
-# Intentionally do NOT override `cal` (preserve system calendar utility).
 
 _entrypoint() {
     builtin emulate -L zsh -o no_warn_create_global -o no_aliases

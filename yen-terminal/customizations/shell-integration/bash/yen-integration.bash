@@ -183,38 +183,7 @@ function _yen_run_app_command {
     fi
 }
 
-function _yen_retired_companion_command {
-    local retired_cmd="$1"
-    builtin echo "${retired_cmd}: retired YEN companion command; use the dedicated app or current workflow instead" >&2
-    return 127
-}
-
-function _yen_retired_command {
-    builtin echo "$1: retired YEN command; use the dedicated app or current workflow instead" >&2
-    return 127
-}
-
-function btop { _yen_run_app_command btop "$@"; }
-function monitor { _yen_run_app_command monitor "$@"; }
-function fastfetch { _yen_run_app_command fastfetch "$@"; }
-function fetch { _yen_run_app_command fetch "$@"; }
-function fast { _yen_run_app_command fast "$@"; }
-function bios { _yen_run_app_command bios "$@"; }
-function resources { _yen_run_app_command resources "$@"; }
 function browse { _yen_run_app_command browse "$@"; }
-function files { _yen_run_app_command browse "$@"; }
-function fm { _yen_run_app_command browse "$@"; }
-function lazygit { _yen_run_app_command lazygit "$@"; }
-function gitlazy { _yen_run_app_command gitlazy "$@"; }
-function yengit { _yen_run_app_command yengit "$@"; }
-function gityen { _yen_run_app_command gityen "$@"; }
-function yenide { _yen_retired_command yenide; }
-function yenwhy { _yen_retired_command yenwhy; }
-function chat { _yen_retired_companion_command chat; }
-function mail { _yen_retired_companion_command mail; }
-function email { _yen_retired_companion_command email; }
-function calendar { _yen_retired_companion_command calendar; }
-# Intentionally do NOT override `cal` (preserve system calendar utility).
 
 # ============================================================================
 # Terminal Integration Features

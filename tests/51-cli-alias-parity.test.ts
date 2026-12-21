@@ -78,7 +78,7 @@ describe("CLI alias parity guards", () => {
 		expect(output).toContain("browse (files, fm)");
 	});
 
-	test("shell integrations route representative aliases back through the YEN CLI", () => {
+	test("shell integrations route browse back through the YEN CLI", () => {
 		withSandbox(({ binDir, logFile }) => {
 			const commonEnv = {
 				...process.env,
@@ -88,10 +88,7 @@ describe("CLI alias parity guards", () => {
 			const zshScript = `
 YEN_BIN_DIR=${JSON.stringify(binDir)}
 source ${JSON.stringify(zshIntegrationPath)}
-files repo
-monitor --cpu
-fast --brief
-gitlazy status
+browse repo
 `;
 			const zshRes = spawnSync("zsh", ["-f", "-c", zshScript], {
 				cwd: repoRoot,
@@ -103,10 +100,7 @@ gitlazy status
 			const bashScript = `
 YEN_BIN_DIR=${JSON.stringify(binDir)}
 source ${JSON.stringify(bashIntegrationPath)}
-fm docs
-fetch --logo
-fast --logo
-gityen diff
+browse docs
 `;
 			const bashRes = spawnSync(
 				"bash",
@@ -119,64 +113,10 @@ gityen diff
 			);
 			expect(bashRes.status).toBe(0);
 
-			const log = readLog(logFile);
-			expect(log).toContain("yen\tbrowse repo");
-			expect(log).toContain("yen\tmonitor --cpu");
-			expect(log).toContain("yen\tgitlazy status");
-			expect(log).toContain("yen\tbrowse docs");
-			expect(log).toContain("yen\tfetch --logo");
-			expect(log).toContain("yen\tfast --brief");
-			expect(log).toContain("yen\tfast --logo");
-			expect(log).toContain("yen\tgityen diff");
-			expect(log.every((entry) => entry.startsWith("yen\t"))).toBe(true);
-		});
-	});
-
-	test("shell integrations shadow retired companion commands with a consistent error", () => {
-		withSandbox(({ binDir, logFile }) => {
-			const commonEnv = {
-				...process.env,
-				HOME: join(binDir, ".."),
-			};
-
-			const zshScript = `
-YEN_BIN_DIR=${JSON.stringify(binDir)}
-source ${JSON.stringify(zshIntegrationPath)}
-chat
-`;
-			const zshRes = spawnSync("zsh", ["-f", "-c", zshScript], {
-				cwd: repoRoot,
-				encoding: "utf8",
-				env: commonEnv,
-			});
-			expect(zshRes.status).toBe(127);
-			expect(zshRes.stderr).toContain(
-				"chat: retired YEN companion command; use the dedicated app or current workflow instead",
-			);
-
-			const bashScript = `
-YEN_BIN_DIR=${JSON.stringify(binDir)}
-source ${JSON.stringify(bashIntegrationPath)}
-calendar
-`;
-			const bashRes = spawnSync(
-				"bash",
-				["--noprofile", "--norc", "-ic", bashScript],
-				{
-					cwd: repoRoot,
-					encoding: "utf8",
-					env: commonEnv,
-				},
-			);
-			expect(bashRes.status).toBe(127);
-			expect(bashRes.stderr).toContain(
-				"calendar: retired YEN companion command; use the dedicated app or current workflow instead",
-			);
-
-			const unexpectedDelegates = readLog(logFile).filter(
-				(entry) => !entry.startsWith("yen\tide detect --cached --format env"),
-			);
-			expect(unexpectedDelegates).toEqual([]);
+			expect(readLog(logFile)).toEqual([
+				"yen\tbrowse repo",
+				"yen\tbrowse docs",
+			]);
 		});
 	});
 });

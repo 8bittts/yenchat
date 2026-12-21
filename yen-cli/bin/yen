@@ -196,27 +196,13 @@ detect_yen_app() {
 # suggest_command() and the routing `case "$cmd" in` in main() must stay
 # hand-written verbatim; do not drive them from here.
 # Rows are "<function> <yen-subcommand>" (bash 3.2: a newline string, not declare -A).
-_YEN_ALIASES='btop btop
-monitor monitor
-fastfetch fastfetch
-fetch fetch
-fast fast
-bios bios
-resources resources
-browse browse
-files browse
-fm browse
-lazygit lazygit
-gitlazy gitlazy
-yengit yengit
-gityen gityen'
+_YEN_ALIASES='browse browse'
 
 # Single source of truth for the "App shortcuts" wrapper block emitted into both
-# the zsh and bash integrations. The plain delegating wrappers are generated from
-# _YEN_ALIASES; the retired-companion shadows and the 'cal' note stay literal
-# because their bodies are not plain wrappers. show_init splices the output
-# verbatim via command substitution so the rendered block is byte-identical across
-# shells. The command-not-found handlers stay per-shell (they differ).
+# the zsh and bash integrations, generated from _YEN_ALIASES. show_init splices
+# the output verbatim via command substitution so the rendered block is
+# byte-identical across shells. The command-not-found handlers stay per-shell
+# (they differ).
 emit_app_shortcuts() {
     echo "# App shortcuts"
     local fn target
@@ -224,13 +210,6 @@ emit_app_shortcuts() {
         [[ -z "$fn" ]] && continue
         printf '%s() { yen %s "$@"; }\n' "$fn" "$target"
     done <<< "$_YEN_ALIASES"
-    cat << 'SHORTCUTS'
-chat() { echo "chat: retired YEN companion command; use the dedicated app or current workflow instead" >&2; return 127; }
-mail() { echo "mail: retired YEN companion command; use the dedicated app or current workflow instead" >&2; return 127; }
-email() { echo "email: retired YEN companion command; use the dedicated app or current workflow instead" >&2; return 127; }
-calendar() { echo "calendar: retired YEN companion command; use the dedicated app or current workflow instead" >&2; return 127; }
-# Intentionally do NOT override 'cal' (preserve system calendar utility)
-SHORTCUTS
 }
 
 # Emit a per-shell command-not-found handler. $1 = handler function name,
