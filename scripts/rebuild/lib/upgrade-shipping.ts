@@ -194,6 +194,31 @@ const INTEGRATION_UNCHANGED = {
 const NOTIFICATION_UNCHANGED =
 	"The bell-sound change reads bell-features only; no added or removed line names a defaults key, so the stored notification preference is read and migrated as before.";
 
+/** The commits of the ide-removal decision (`rebuild/decisions.json`). */
+const IDE_REMOVAL_TEXT =
+	"Changes the text of the README, the CLI readme, the guide, the terms and the agent files to describe YEN without the IDE features; no code the shipped app runs, so no persisted state, config or session contract moves.";
+
+const IDE_REMOVAL_NO_STATE =
+	"Removes or renames native code of the IDE features that keeps no state: no file, preference or session record an upgrade carries is read or written by it, so none moves.";
+
+const IDE_REMOVAL_PALETTE =
+	"The palette no longer searches files, content, diagnostics or history and no longer reads the workspace trust and history files under ~/.config/yen/ide; those files stay as the upgrade found them, and the palette's action search keeps no state.";
+
+const IDE_REMOVAL_REVIEW =
+	"The PR review and merge conflict windows, and the evidence they wrote under the IDE state folder, are gone; the files 1.313 wrote stay as the upgrade found them.";
+
+const IDE_REMOVAL_CLI =
+	"`yen ide` and `yen agents` become a stub that prints the retired-command line and exits 127, so a 1.313 shell that a persistent session keeps reaches the stub, and YEN never reads, writes, moves or deletes ~/.config/yen/ide or ~/.config/yen/agents.";
+
+const IDE_REMOVAL_HOOKS =
+	"New zsh and bash shells start no IDE detect, history or env hook and export no YEN_IDE variable; a shell a persistent session keeps runs 1.313's hooks, which reach the stub of `yen ide`.";
+
+const IDE_REMOVAL_HANDOFF =
+	"The file browser's edit key calls the editor handoff helper at its new bundle path from the same bundle; it keeps no state, so no file, preference or session record moves.";
+
+const IDE_REMOVAL_RELEASE =
+	"Changes the release gates and the bundle's CLI resource copy so the bundle no longer carries the IDE library and fixtures; no file, preference or session record an upgrade carries moves.";
+
 export const DECISIONS: Record<string, Decision> = {
 	"3df0c2877af04152209844b107c3239013e00273": { upg: [], reason: GATE_ONLY },
 	f63c170efe7a40b0152a91f47d8d297f72081622: { upg: [], reason: GATE_ONLY },
@@ -383,6 +408,70 @@ export const DECISIONS: Record<string, Decision> = {
 	"1fc35a92ff9a4add782df0062be3759bf49a20ed": {
 		upg: [],
 		reason: WEB_FIX_MERGE,
+	},
+	a905fff5581cf62a0c176425762abf9eeb8c94f8: {
+		upg: [],
+		reason: IDE_REMOVAL_TEXT,
+	},
+	"45683e6a6483a98de6315bec9aedf6134819ae80": {
+		upg: [],
+		reason: IDE_REMOVAL_NO_STATE,
+	},
+	a2191b1520a47ee90ec5b049750296bc8dae2831: {
+		upg: [
+			"UPG-home.ide-records.after-ide-removal",
+			"UPG-home.ide-trust.after-ide-removal",
+		],
+		reason: IDE_REMOVAL_PALETTE,
+	},
+	fc3a00972fce74d3ed07f089fe7248e4eafc5a8a: {
+		upg: ["UPG-home.ide-records.after-ide-removal"],
+		reason: IDE_REMOVAL_REVIEW,
+	},
+	d4e784803418362182e5d1e1180fe5ef217de2c0: {
+		upg: [],
+		reason: IDE_REMOVAL_NO_STATE,
+	},
+	d091e088f56a1eaa85ae52f39d564fb0362e7140: {
+		upg: [],
+		reason: IDE_REMOVAL_NO_STATE,
+	},
+	aa2117be6da9e1d35c6e8e55ca0252962b7260ba: {
+		upg: [],
+		reason: IDE_REMOVAL_NO_STATE,
+	},
+	be54da6b38056cbbce5ca0fe31c8b6c9f8f91646: {
+		upg: [],
+		reason: IDE_REMOVAL_HANDOFF,
+		unchanged: {
+			"UPS-home.agents":
+				"The helper moved from lib/ide to lib; it keeps its state in shell variables and reads or writes nothing under ~/.config/yen/agents.",
+			"UPS-home.ide-records":
+				"The helper moved from lib/ide to lib; it keeps its state in shell variables and reads or writes nothing under ~/.config/yen/ide.",
+		},
+	},
+	"67a556fc2cf10b99bf621ec5e69423cacef43c6c": {
+		upg: [
+			"UPG-home.agents.after-ide-removal",
+			"UPG-home.ide-records.after-ide-removal",
+			"UPG-home.ide-trust.after-ide-removal",
+			"UPG-kept-shell-cli",
+		],
+		reason: IDE_REMOVAL_CLI,
+	},
+	b0c7261a1864fe4e6b445c928c27dcf66131990e: {
+		upg: ["UPG-kept-shell-cli"],
+		reason: IDE_REMOVAL_HOOKS,
+		unchanged: {
+			"UPS-home.remote-terminfo":
+				"The change removes the IDE hooks; no added or removed line names terminfo or ssh, so the terminfo install over SSH is the same.",
+			"UPS-home.shell-startup":
+				"The change removes the IDE hooks; no added or removed line names ZDOTDIR or a startup file, so the user's startup files are read as before.",
+		},
+	},
+	"00471a713a8a2663668a0a1deb6deabc9b9369bb": {
+		upg: [],
+		reason: IDE_REMOVAL_RELEASE,
 	},
 };
 

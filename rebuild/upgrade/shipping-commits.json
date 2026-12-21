@@ -624,9 +624,280 @@
 			"surfaces": [],
 			"unchanged": {},
 			"upg": []
+		},
+		{
+			"commit": "a905fff5581cf62a0c176425762abf9eeb8c94f8",
+			"paths": [
+				"yen-cli/00-core-readme.md"
+			],
+			"reason": "Changes the text of the README, the CLI readme, the guide, the terms and the agent files to describe YEN without the IDE features; no code the shipped app runs, so no persisted state, config or session contract moves.",
+			"subject": "Describe YEN without the IDE features on the public surfaces",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
+		},
+		{
+			"commit": "45683e6a6483a98de6315bec9aedf6134819ae80",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/BlockingProcessRunner.swift",
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/IDEBlockingProcessRunner.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/IDESemanticLocation.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/MergeConflictWorkspace.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewShellClient.swift",
+				"yen-terminal/overlays/macos/Tests/GitDrawer/BlockingProcessRunnerTests.swift",
+				"yen-terminal/overlays/macos/Tests/Review/IDEBlockingProcessRunnerTests.swift"
+			],
+			"reason": "Removes or renames native code of the IDE features that keeps no state: no file, preference or session record an upgrade carries is read or written by it, so none moves.",
+			"subject": "Move the blocking process runner to the Git drawer without the IDE prefix",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
+		},
+		{
+			"commit": "a2191b1520a47ee90ec5b049750296bc8dae2831",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteActionResults.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteContentResults.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteFileResults.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPalettePresentation.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchModel.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteSymbolResults.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift",
+				"yen-terminal/overlays/macos/Tests/Settings/CommandPaletteViewTests.swift",
+				"yen-terminal/overlays/macos/Tests/Settings/RemoteHostsPaletteRowsTests.swift",
+				"yen-terminal/overlays/macos/Tests/Settings/TerminalCommandPaletteAuditEdgeCaseTests.swift",
+				"yen-terminal/overlays/macos/Tests/Settings/TerminalCommandPalettePresentationTests.swift",
+				"yen-terminal/overlays/macos/Tests/Settings/TerminalCommandPaletteSearchTests.swift",
+				"yen-terminal/overlays/macos/Tests/Terminal/TerminalSurfaceCommandLauncherTests.swift"
+			],
+			"reason": "The palette no longer searches files, content, diagnostics or history and no longer reads the workspace trust and history files under ~/.config/yen/ide; those files stay as the upgrade found them, and the palette's action search keeps no state.",
+			"subject": "Reduce the command palette to YEN and terminal actions",
+			"surfaces": [
+				"UPS-home.ide-records",
+				"UPS-home.ide-trust"
+			],
+			"unchanged": {},
+			"upg": [
+				"UPG-home.ide-records.after-ide-removal",
+				"UPG-home.ide-trust.after-ide-removal"
+			]
+		},
+		{
+			"commit": "fc3a00972fce74d3ed07f089fe7248e4eafc5a8a",
+			"paths": [
+				"scripts/lib/overlay-data/retired-paths.tsv",
+				"scripts/lib/overlay-phases/06-copy.sh",
+				"yen-terminal/overlays/macos/Sources/App/MemoryFixesBenchmark.swift",
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/IDEDiffPreview.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/IDESemanticLocation.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/MergeConflictController.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/MergeConflictView.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/MergeConflictWorkspace.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewAuditWriter.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewController.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewDiffParser.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewDraftFormatter.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewEvidenceContext.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewShellClient.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewTypes.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewView.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/PRReviewWorkspace.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/ReviewUtilityWindow.swift",
+				"yen-terminal/overlays/macos/Sources/Features/Review/ReviewWorkingDirectory.swift",
+				"yen-terminal/overlays/macos/Sources/Helpers/CopyOnSelectClipboard.swift",
+				"yen-terminal/overlays/macos/Tests/App/UtilityWindowLifecycleTests.swift",
+				"yen-terminal/overlays/macos/Tests/GitDrawer/BlockingProcessRunnerTests.swift",
+				"yen-terminal/overlays/macos/Tests/Review/MergeConflictWorkspaceTests.swift",
+				"yen-terminal/overlays/macos/Tests/Review/PRReviewWorkspaceTests.swift",
+				"yen-terminal/overlays/macos/Tests/Review/ReviewWorkingDirectoryTests.swift"
+			],
+			"reason": "The PR review and merge conflict windows, and the evidence they wrote under the IDE state folder, are gone; the files 1.313 wrote stay as the upgrade found them.",
+			"subject": "Remove the PR review and merge conflict workspaces",
+			"surfaces": [
+				"UPS-home.ide-records"
+			],
+			"unchanged": {},
+			"upg": [
+				"UPG-home.ide-records.after-ide-removal"
+			]
+		},
+		{
+			"commit": "d4e784803418362182e5d1e1180fe5ef217de2c0",
+			"paths": [
+				"scripts/lib/overlay-data/retired-paths.tsv",
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift",
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift",
+				"yen-terminal/overlays/macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift"
+			],
+			"reason": "Removes or renames native code of the IDE features that keeps no state: no file, preference or session record an upgrade carries is read or written by it, so none moves.",
+			"subject": "Remove the Git drawer snapshot model and resolver",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
+		},
+		{
+			"commit": "d091e088f56a1eaa85ae52f39d564fb0362e7140",
+			"paths": [
+				"scripts/lib/overlay-data/retired-paths.tsv",
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
+				"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerPresentation.swift",
+				"yen-terminal/overlays/macos/Sources/Helpers/CopyOnSelectClipboard.swift",
+				"yen-terminal/overlays/macos/Tests/GitDrawer/GitDrawerDiffAttributedStringTests.swift",
+				"yen-terminal/overlays/macos/Tests/GitDrawer/GitDrawerDiffCopyOnSelectIntegrationTests.swift",
+				"yen-terminal/overlays/macos/Tests/GitDrawer/GitDrawerDiffFocusProbeTests.swift",
+				"yen-terminal/overlays/macos/Tests/GitDrawer/GitDrawerPresentationTests.swift"
+			],
+			"reason": "Removes or renames native code of the IDE features that keeps no state: no file, preference or session record an upgrade carries is read or written by it, so none moves.",
+			"subject": "Remove the Git drawer diff view and its presentation",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
+		},
+		{
+			"commit": "aa2117be6da9e1d35c6e8e55ca0252962b7260ba",
+			"paths": [
+				"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalSurfaceCommandLauncher.swift",
+				"yen-terminal/overlays/macos/Tests/Terminal/TerminalSurfaceCommandLauncherTests.swift"
+			],
+			"reason": "Removes or renames native code of the IDE features that keeps no state: no file, preference or session record an upgrade carries is read or written by it, so none moves.",
+			"subject": "Remove the unused lazygit launcher from the command launcher",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
+		},
+		{
+			"commit": "be54da6b38056cbbce5ca0fe31c8b6c9f8f91646",
+			"paths": [
+				"yen-cli/lib/editor-handoff.sh",
+				"yen-cli/lib/ide/editor-handoff.sh",
+				"yen-terminal/customizations/bin/yen-yazi-edit"
+			],
+			"reason": "The file browser's edit key calls the editor handoff helper at its new bundle path from the same bundle; it keeps no state, so no file, preference or session record moves.",
+			"subject": "Move the editor handoff helper out of lib/ide",
+			"surfaces": [
+				"UPS-home.agents",
+				"UPS-home.ide-records"
+			],
+			"unchanged": {
+				"UPS-home.agents": "The helper moved from lib/ide to lib; it keeps its state in shell variables and reads or writes nothing under ~/.config/yen/agents.",
+				"UPS-home.ide-records": "The helper moved from lib/ide to lib; it keeps its state in shell variables and reads or writes nothing under ~/.config/yen/ide."
+			},
+			"upg": []
+		},
+		{
+			"commit": "67a556fc2cf10b99bf621ec5e69423cacef43c6c",
+			"paths": [
+				"scripts/lib/privileged-action-surface-baseline.txt",
+				"yen-cli/00-core-readme.md",
+				"yen-cli/bin/yen",
+				"yen-cli/commands/core/agents",
+				"yen-cli/commands/core/help",
+				"yen-cli/commands/core/ide",
+				"yen-cli/fixtures/ide-benchmark/lsp/package.json",
+				"yen-cli/fixtures/ide-benchmark/lsp/src/app.ts",
+				"yen-cli/fixtures/ide-benchmark/lsp/src/router.ts",
+				"yen-cli/fixtures/ide-benchmark/lsp/tsconfig.json",
+				"yen-cli/fixtures/ide-benchmark/mock-bin/claude",
+				"yen-cli/fixtures/ide-benchmark/mock-bin/codex",
+				"yen-cli/fixtures/ide-benchmark/orchestration/.yen/workflows/bench.toml",
+				"yen-cli/fixtures/ide-benchmark/orchestration/README.md",
+				"yen-cli/fixtures/ide-benchmark/verify/package.json",
+				"yen-cli/fixtures/ide-benchmark/verify/scripts/lint.js",
+				"yen-cli/fixtures/ide-benchmark/verify/scripts/test.js",
+				"yen-cli/lib/ide/ast.sh",
+				"yen-cli/lib/ide/benchmark.sh",
+				"yen-cli/lib/ide/bootstrap.sh",
+				"yen-cli/lib/ide/common.sh",
+				"yen-cli/lib/ide/debug-execution.sh",
+				"yen-cli/lib/ide/debug-session-helper.py",
+				"yen-cli/lib/ide/debug-targets.sh",
+				"yen-cli/lib/ide/debug-ui.sh",
+				"yen-cli/lib/ide/debugger.sh",
+				"yen-cli/lib/ide/devcontainer.sh",
+				"yen-cli/lib/ide/env.sh",
+				"yen-cli/lib/ide/lsp.sh",
+				"yen-cli/lib/ide/quality.sh",
+				"yen-cli/lib/ide/remote-planning-probe.py",
+				"yen-cli/lib/ide/remote-share-helper.py",
+				"yen-cli/lib/ide/reports.sh",
+				"yen-cli/lib/ide/review-context.sh",
+				"yen-cli/lib/ide/search-history.sh",
+				"yen-cli/lib/ide/share.sh",
+				"yen-cli/lib/ide/state-trust.sh",
+				"yen-cli/lib/ide/timeline.sh",
+				"yen-cli/lib/ide/verify-test.sh",
+				"yen-cli/lib/ide/vscode.sh",
+				"yen-cli/lib/ide/workflow-quality.sh",
+				"yen-cli/lib/ide/workspace-capabilities.sh",
+				"yen-cli/lib/ide/workspace-doctor.sh",
+				"yen-cli/lib/ide/workspace-identity.sh",
+				"yen-cli/lib/ide/workspace-summary.sh",
+				"yen-cli/lib/ide/workspace-trust.sh"
+			],
+			"reason": "`yen ide` and `yen agents` become a stub that prints the retired-command line and exits 127, so a 1.313 shell that a persistent session keeps reaches the stub, and YEN never reads, writes, moves or deletes ~/.config/yen/ide or ~/.config/yen/agents.",
+			"subject": "Remove the yen ide and yen agents command families",
+			"surfaces": [
+				"UPS-home.agents",
+				"UPS-home.ide-records",
+				"UPS-home.ide-trust",
+				"UPS-home.install-location"
+			],
+			"unchanged": {},
+			"upg": [
+				"UPG-home.agents.after-ide-removal",
+				"UPG-home.ide-records.after-ide-removal",
+				"UPG-home.ide-trust.after-ide-removal",
+				"UPG-kept-shell-cli"
+			]
+		},
+		{
+			"commit": "b0c7261a1864fe4e6b445c928c27dcf66131990e",
+			"paths": [
+				"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
+				"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh"
+			],
+			"reason": "New zsh and bash shells start no IDE detect, history or env hook and export no YEN_IDE variable; a shell a persistent session keeps runs 1.313's hooks, which reach the stub of `yen ide`.",
+			"subject": "Remove the IDE hooks from the zsh and bash integrations",
+			"surfaces": [
+				"UPS-home.remote-terminfo",
+				"UPS-home.shell-startup"
+			],
+			"unchanged": {
+				"UPS-home.remote-terminfo": "The change removes the IDE hooks; no added or removed line names terminfo or ssh, so the terminfo install over SSH is the same.",
+				"UPS-home.shell-startup": "The change removes the IDE hooks; no added or removed line names ZDOTDIR or a startup file, so the user's startup files are read as before."
+			},
+			"upg": [
+				"UPG-kept-shell-cli"
+			]
+		},
+		{
+			"commit": "00471a713a8a2663668a0a1deb6deabc9b9369bb",
+			"paths": [
+				"scripts/lib/bundle-required-resources.txt",
+				"scripts/lib/bundle-resource-phases/02-cli-resources.sh"
+			],
+			"reason": "Changes the release gates and the bundle's CLI resource copy so the bundle no longer carries the IDE library and fixtures; no file, preference or session record an upgrade carries moves.",
+			"subject": "Drop the IDE CLI from the release scripts",
+			"surfaces": [],
+			"unchanged": {},
+			"upg": []
 		}
 	],
-	"count": 36,
+	"count": 47,
 	"excluded": [
 		"scripts/lib/rebuild-*.ts"
 	],
