@@ -171,7 +171,6 @@ case "$MODE" in
                 -only-testing:YENTests/DictationInputDeviceOptionsTests
                 -only-testing:YENTests/DictationTwoDeviceSwitchTests
                 -only-testing:YENTests/DictationAudioEngineTapConfigurationTests
-                -only-testing:YENTests/DictationAudioEngineTapConfigurationTests
                 -only-testing:YENTests/OverlayTokenLintTests
                 -only-testing:YENTests/BackgroundImageScopePreferencesTests
                 -only-testing:YENTests/BackgroundImageStoreTests
