@@ -317,7 +317,6 @@ struct DictationPermissionStateTests {
         let state = DictationController.menuState(
             missing: [],
             localServiceIssue: nil,
-            isPaused: false,
             launchNeedsApproval: false
         )
 
@@ -325,8 +324,6 @@ struct DictationPermissionStateTests {
         #expect(state.detailTitle == DictationCopy.enabledDetail)
         #expect(state.openPrimaryTitle == DictationCopy.openAllGrantedTitle)
         #expect(state.openPrimaryEnabled == false)
-        #expect(state.pauseTitle == DictationCopy.pauseActionTitle)
-        #expect(state.pauseEnabled == true)
         #expect(state.toolTip == DictationCopy.enabledToolTip(launchNeedsApproval: false))
     }
 
@@ -334,7 +331,6 @@ struct DictationPermissionStateTests {
         let state = DictationController.menuState(
             missing: [],
             localServiceIssue: nil,
-            isPaused: false,
             launchNeedsApproval: true
         )
 
@@ -347,7 +343,6 @@ struct DictationPermissionStateTests {
         let state = DictationController.menuState(
             missing: [.accessibility, .microphone],
             localServiceIssue: nil,
-            isPaused: false,
             launchNeedsApproval: true
         )
 
@@ -356,45 +351,24 @@ struct DictationPermissionStateTests {
         #expect(state.openPrimaryTitle == "Open Accessibility Settings")
         #expect(state.openPrimaryEnabled == true)
         #expect(state.openPrimaryAction == .openMissingPermission)
-        #expect(state.pauseEnabled == false)
         #expect(state.toolTip == "YEN — Dictation blocked (Accessibility, Microphone; Launch at Login pending approval)")
     }
 
-    @Test func menuStateShowsPausedStatusAndResumeAction() {
-        let state = DictationController.menuState(
-            missing: [],
-            localServiceIssue: nil,
-            isPaused: true,
-            launchNeedsApproval: false
-        )
-
-        #expect(state.summaryTitle == DictationCopy.pausedSummary)
-        #expect(state.detailTitle == DictationCopy.pausedDetail)
-        #expect(state.pauseTitle == DictationCopy.resumeActionTitle)
-        #expect(state.pauseEnabled == true)
-        #expect(state.openPrimaryEnabled == false)
-        #expect(state.toolTip == DictationCopy.pausedToolTip(launchNeedsApproval: false))
-    }
-
-    @Test func blockedStateOverridesPausedStatus() {
+    @Test func missingPermissionOverridesLocalServiceIssue() {
         let state = DictationController.menuState(
             missing: [.microphone],
             localServiceIssue: .runtimeFailure,
-            isPaused: true,
             launchNeedsApproval: false
         )
 
         #expect(state.summaryTitle == DictationCopy.blockedSummary)
         #expect(state.detailTitle == "Blocked: enable Microphone")
-        #expect(state.pauseTitle == DictationCopy.resumeActionTitle)
-        #expect(state.pauseEnabled == false)
     }
 
     @Test func localServiceFailureMapsToDedicatedBlockedCopyAndActions() {
         let state = DictationController.menuState(
             missing: [],
             localServiceIssue: .noAudioInput,
-            isPaused: false,
             launchNeedsApproval: false
         )
 
@@ -404,14 +378,12 @@ struct DictationPermissionStateTests {
         #expect(state.openPrimaryEnabled == true)
         #expect(state.openPrimaryAction == .openSoundInputSettings)
         #expect(state.recheckTitle == DictationCopy.recheckLocalServiceTitle)
-        #expect(state.pauseEnabled == false)
     }
 
     @Test func foregroundInstallRequirementMapsToBringAppForwardRecovery() {
         let state = DictationController.menuState(
             missing: [],
             localServiceIssue: .foregroundInstallRequired,
-            isPaused: false,
             launchNeedsApproval: false
         )
 
@@ -421,25 +393,16 @@ struct DictationPermissionStateTests {
         #expect(state.openPrimaryEnabled == true)
         #expect(state.openPrimaryAction == .activateYEN)
         #expect(state.recheckTitle == DictationCopy.recheckLocalServiceTitle)
-        #expect(state.pauseEnabled == false)
     }
 
-    @Test func hotkeyEligibilityPrioritizesLocalBlockThenPause() {
+    @Test func hotkeyEligibilityBlocksOnlyOnLocalServiceIssue() {
         #expect(
             DictationController.hotkeyEligibility(
-                isPaused: false,
                 localServiceIssue: nil
             ) == .allowed
         )
         #expect(
             DictationController.hotkeyEligibility(
-                isPaused: true,
-                localServiceIssue: nil
-            ) == .paused
-        )
-        #expect(
-            DictationController.hotkeyEligibility(
-                isPaused: true,
                 localServiceIssue: .runtimeFailure
             ) == .blocked(.runtimeFailure)
         )
@@ -647,7 +610,6 @@ struct DictationPermissionStateTests {
     @Test func fallbackTranscriptPolicyMatchesStopCauseContract() {
         #expect(DictationController.shouldAllowFallbackTranscript(for: .hotkeyRelease) == false)
         #expect(DictationController.shouldAllowFallbackTranscript(for: .legacyTimeout) == false)
-        #expect(DictationController.shouldAllowFallbackTranscript(for: .paused) == false)
         #expect(DictationController.shouldAllowFallbackTranscript(for: .recognizerError) == true)
         #expect(DictationController.shouldAllowFallbackTranscript(for: .watchdog) == true)
         #expect(DictationController.shouldAllowFallbackTranscript(for: .forcedReset) == true)
@@ -989,13 +951,6 @@ struct DictationPermissionStateTests {
                     bodyText: DictationCopy.overlayProcessingLine
                 )
         )
-        #expect(
-            DictationOverlay.presentation(for: DictationCopy.pausedAttemptOverlayLine)
-                == DictationOverlay.Presentation(
-                    eyebrowText: nil,
-                    bodyText: DictationCopy.pausedAttemptOverlayLine
-                )
-        )
     }
 
     @Test func dictationOverlayAudioMeterTracksListeningAndClampsSignalLevel() {
@@ -1003,7 +958,6 @@ struct DictationPermissionStateTests {
         #expect(DictationOverlay.shouldShowAudioMeter(for: DictationCopy.overlayListeningLine))
         #expect(DictationOverlay.shouldShowAudioMeter(for: "live transcript preview"))
         #expect(!DictationOverlay.shouldShowAudioMeter(for: DictationCopy.overlayProcessingLine))
-        #expect(!DictationOverlay.shouldShowAudioMeter(for: DictationCopy.pausedAttemptOverlayLine))
         #expect(DictationOverlay.clampedAudioLevel(-0.5) == 0)
         #expect(DictationOverlay.clampedAudioLevel(0.42) == 0.42)
         #expect(DictationOverlay.clampedAudioLevel(2) == 1)
@@ -1190,7 +1144,6 @@ struct DictationPermissionStateTests {
         let normalStopCauses: [DictationController.StopCause] = [
             .hotkeyRelease,
             .legacyTimeout,
-            .paused,
         ]
 
         for stopCause in normalStopCauses {
@@ -2540,26 +2493,6 @@ struct DictationPermissionStateTests {
 
         #expect(controller.testingOverlayVisible == true)
         #expect(controller.testingOverlayText == "preview text")
-    }
-
-    @Test func headlessControllerPausedHotkeyAttemptShowsPausedOverlayWithoutStartingCapture() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true }
-        )
-
-        controller.setPausedForTesting(true)
-        defer {
-            controller.setPausedForTesting(false)
-        }
-
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.pausedAttemptOverlayLine)
     }
 
     @Test func headlessControllerNormalizesLivePreviewBeforeRendering() {

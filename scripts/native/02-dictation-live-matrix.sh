@@ -166,7 +166,7 @@ run_report() {
             printf "  events          : %s\n", events[s]
 
             # Verdict heuristics grounded in DictationController insertion policy.
-            # NOTE: a normal (hotkeyRelease/legacyTimeout/paused) stop MAY carry
+            # NOTE: a normal (hotkeyRelease/legacyTimeout) stop MAY carry
             # fallback legitimately when SpeechAnalyzer finalization genuinely
             # fails: transcriptForInsertion() allows fallback on
             # stopResult.stopMarkedAsFailure, which is NOT in the log. So this is
@@ -174,7 +174,7 @@ run_report() {
             # FAIL the log cannot prove.
             verdict = "OK"; note = ""
             sc = stopcause[s]; fb = fallback[s]; src = source[s]
-            normalStop = (sc == "hotkeyRelease" || sc == "legacyTimeout" || sc == "paused")
+            normalStop = (sc == "hotkeyRelease" || sc == "legacyTimeout")
             failStop   = (sc == "recognizerError" || sc == "watchdog" || sc == "forcedReset")
             hasTerminal = (outcome[s] != "" || events[s] ~ /insert_completed|insert_manual_recovery_required|start_blocked|start_cancelled|stop_completion_without_insert|stop_completion_ignored/)
             if (hasTerminal) terminal_count++

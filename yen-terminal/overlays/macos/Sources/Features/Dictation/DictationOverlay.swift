@@ -375,10 +375,7 @@ final class DictationOverlay {
 
     static func shouldShowAudioMeter(for rawText: String) -> Bool {
         let resolvedText = rawText.isEmpty ? DictationCopy.overlayListeningLine : rawText
-        return ![
-            DictationCopy.overlayProcessingLine,
-            DictationCopy.pausedAttemptOverlayLine,
-        ].contains(resolvedText)
+        return resolvedText != DictationCopy.overlayProcessingLine
     }
 
     static func clampedAudioLevel(_ level: Float) -> Float {
@@ -424,7 +421,6 @@ final class DictationOverlay {
         [
             DictationCopy.overlayListeningLine,
             DictationCopy.overlayProcessingLine,
-            DictationCopy.pausedAttemptOverlayLine,
         ].contains(text)
     }
 }

@@ -55,10 +55,8 @@ enum DictationPermissionMenuPolicy {
     static func menuState(
         missing: [DictationController.PrivacyDestination],
         localServiceIssue: DictationController.LocalServiceIssue?,
-        isPaused: Bool,
         launchNeedsApproval: Bool
     ) -> DictationController.MenuState {
-        let pauseTitle = isPaused ? DictationCopy.resumeActionTitle : DictationCopy.pauseActionTitle
         if missing.isEmpty {
             if let localServiceIssue {
                 return DictationController.MenuState(
@@ -69,27 +67,10 @@ enum DictationPermissionMenuPolicy {
                     openPrimaryAction: localServiceIssue.openAction,
                     recheckTitle: DictationCopy.recheckLocalServiceTitle,
                     recheckEnabled: true,
-                    pauseTitle: pauseTitle,
-                    pauseEnabled: false,
                     toolTip: DictationCopy.blockedLocalServiceToolTip(
                         detail: localServiceIssue.detailTitle,
                         launchNeedsApproval: launchNeedsApproval
                     )
-                )
-            }
-
-            if isPaused {
-                return DictationController.MenuState(
-                    summaryTitle: DictationCopy.pausedSummary,
-                    detailTitle: DictationCopy.pausedDetail,
-                    openPrimaryTitle: DictationCopy.openAllGrantedTitle,
-                    openPrimaryEnabled: false,
-                    openPrimaryAction: .none,
-                    recheckTitle: DictationCopy.recheckPermissionsTitle,
-                    recheckEnabled: true,
-                    pauseTitle: pauseTitle,
-                    pauseEnabled: true,
-                    toolTip: DictationCopy.pausedToolTip(launchNeedsApproval: launchNeedsApproval)
                 )
             }
 
@@ -103,8 +84,6 @@ enum DictationPermissionMenuPolicy {
                 openPrimaryAction: .none,
                 recheckTitle: DictationCopy.recheckPermissionsTitle,
                 recheckEnabled: true,
-                pauseTitle: pauseTitle,
-                pauseEnabled: true,
                 toolTip: DictationCopy.enabledToolTip(launchNeedsApproval: launchNeedsApproval)
             )
         }
@@ -118,8 +97,6 @@ enum DictationPermissionMenuPolicy {
             openPrimaryAction: .openMissingPermission,
             recheckTitle: DictationCopy.recheckPermissionsTitle,
             recheckEnabled: true,
-            pauseTitle: pauseTitle,
-            pauseEnabled: false,
             toolTip: DictationCopy.blockedPermissionsToolTip(
                 names: names,
                 launchNeedsApproval: launchNeedsApproval

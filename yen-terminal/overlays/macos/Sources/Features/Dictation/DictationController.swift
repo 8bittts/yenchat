@@ -60,7 +60,6 @@ enum DictationEnablement {
 @MainActor
 final class DictationController: NSObject, NSMenuDelegate {
     static let shared = DictationController()
-    private static let pausedPreferenceKey = "com.yenchat.yen.dictationPaused"
     private static var startupLocalServiceIssueOverrideForTesting: (@MainActor () -> LocalServiceIssue?)?
 
     /// Whether Launch at Login is enabled — used to keep app alive after last window closes.
@@ -153,7 +152,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         case hotkeyRelease
         case recognizerError
         case legacyTimeout
-        case paused
         case watchdog
         case forcedReset
 
@@ -161,7 +159,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             switch self {
             case .recognizerError, .watchdog, .forcedReset:
                 return true
-            case .hotkeyRelease, .legacyTimeout, .paused:
+            case .hotkeyRelease, .legacyTimeout:
                 return false
             }
         }
@@ -235,8 +233,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     private var localServiceIssue: LocalServiceIssue?
     private var cachedStartupLocalServiceIssue: LocalServiceIssue?
     private var startupIssueLastRefreshedAt: CFAbsoluteTime = 0
-    private var isPaused = UserDefaults.standard.bool(forKey: DictationController.pausedPreferenceKey)
-    private var pausedOverlayDismissWorkItem: DispatchWorkItem?
     private var latestPartialTranscript: String?
     private var insertionQueueTask: Task<Void, Never>?
     private var insertionQueueTaskID: UUID?
@@ -326,8 +322,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         return item
     }()
 
-    private lazy var pauseResumeItem: NSMenuItem = {
-        let item = NSMenuItem(title: DictationCopy.pauseActionTitle, action: #selector(toggleDictationPaused), keyEquivalent: "")
+    private lazy var turnOffItem: NSMenuItem = {
+        let item = NSMenuItem(title: DictationCopy.turnOffActionTitle, action: #selector(turnOffDictation), keyEquivalent: "")
         item.target = self
         return item
     }()
@@ -379,7 +375,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         menu.addItem(statusSummaryItem)
         menu.addItem(statusDetailItem)
         menu.addItem(hotkeyConflictHintItem)
-        menu.addItem(pauseResumeItem)
+        menu.addItem(turnOffItem)
         menu.addItem(.separator())
         menu.addItem(openMissingPermissionsItem)
         menu.addItem(recheckPermissionsItem)
@@ -561,8 +557,6 @@ final class DictationController: NSObject, NSMenuDelegate {
             forceStopAndResetSession(reason: "dictation-turned-off")
         }
         stopBlinkTimer()
-        pausedOverlayDismissWorkItem?.cancel()
-        pausedOverlayDismissWorkItem = nil
         hideOverlay()
         removeStatusItem()
     }
@@ -586,6 +580,12 @@ final class DictationController: NSObject, NSMenuDelegate {
         SettingsController.shared.show()
     }
 
+    /// Goes through the Settings switch, so an open Settings window shows the
+    /// change and the stored choice is written in one place.
+    @objc private func turnOffDictation() {
+        SettingsController.shared.dictationEnabled = false
+    }
+
     @objc private func quitApp() {
         NSApp.terminate(nil)
     }
@@ -595,7 +595,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         let state = Self.menuState(
             missing: missing,
             localServiceIssue: currentLocalServiceIssue,
-            isPaused: isPaused,
             launchNeedsApproval: Self.launchAtLoginNeedsApproval
         )
         switch state.openPrimaryAction {
@@ -655,10 +654,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         _ = permissions.refreshSnapshot()
     }
 
-    @objc private func toggleDictationPaused() {
-        setPaused(!isPaused)
-    }
-
     func menuWillOpen(_ menu: NSMenu) {
         refreshPermissionState(showRevocationNotice: false)
     }
@@ -672,7 +667,6 @@ final class DictationController: NSObject, NSMenuDelegate {
             let state = Self.menuState(
                 missing: missing,
                 localServiceIssue: currentLocalServiceIssue,
-                isPaused: isPaused,
                 launchNeedsApproval: Self.launchAtLoginNeedsApproval
             )
             statusItem.button?.toolTip = state.toolTip
@@ -681,33 +675,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         } else {
             statusItemStorage?.isVisible = false
         }
-    }
-
-    private func setPaused(_ paused: Bool) {
-        isPaused = paused
-        UserDefaults.standard.set(paused, forKey: Self.pausedPreferenceKey)
-
-        if paused {
-            clearQueuedRestartAfterStop()
-            if isListening {
-                stopAndInsert(trigger: .paused)
-            }
-        }
-
-        refreshPermissionState(showRevocationNotice: false)
-    }
-
-    private func showPausedAttemptOverlay() {
-        pausedOverlayDismissWorkItem?.cancel()
-        showOverlay()
-        updateOverlay(text: DictationCopy.pausedAttemptOverlayLine)
-
-        let dismissWork = DispatchWorkItem { [weak self] in
-            guard let self, !self.isListening else { return }
-            self.hideOverlay()
-        }
-        pausedOverlayDismissWorkItem = dismissWork
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: dismissWork)
     }
 
     private func clearQueuedRestartAfterStop() {
@@ -783,10 +750,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     func permissionMonitorTickForTesting() {
         permissionMonitorTick()
-    }
-
-    func setPausedForTesting(_ paused: Bool) {
-        setPaused(paused)
     }
 
     func triggerStopForTesting(_ trigger: StopCause) {
@@ -870,15 +833,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
 
         switch Self.hotkeyEligibility(
-            isPaused: self.isPaused,
             localServiceIssue: self.currentLocalServiceIssue
         ) {
-        case .paused:
-            self.captureSession.finishPendingStartPermissionCheck()
-            self.showPausedAttemptOverlay()
-            self.refreshPermissionState(showRevocationNotice: false)
-            self.abortPendingStart(sessionID: sessionID, reason: "paused")
-            return
         case .blocked(let issue):
             self.captureSession.finishPendingStartPermissionCheck()
             self.localServiceIssue = issue
@@ -1586,14 +1542,11 @@ final class DictationController: NSObject, NSMenuDelegate {
         let openPrimaryAction: PrimaryAction
         let recheckTitle: String
         let recheckEnabled: Bool
-        let pauseTitle: String
-        let pauseEnabled: Bool
         let toolTip: String
     }
 
     enum HotkeyEligibility: Equatable {
         case allowed
-        case paused
         case blocked(LocalServiceIssue)
     }
 
@@ -1716,14 +1669,10 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     static func hotkeyEligibility(
-        isPaused: Bool,
         localServiceIssue: LocalServiceIssue?
     ) -> HotkeyEligibility {
         if let localServiceIssue {
             return .blocked(localServiceIssue)
-        }
-        if isPaused {
-            return .paused
         }
         return .allowed
     }
@@ -1914,13 +1863,11 @@ final class DictationController: NSObject, NSMenuDelegate {
     static func menuState(
         missing: [PrivacyDestination],
         localServiceIssue: LocalServiceIssue?,
-        isPaused: Bool,
         launchNeedsApproval: Bool
     ) -> MenuState {
         DictationPermissionMenuPolicy.menuState(
             missing: missing,
             localServiceIssue: localServiceIssue,
-            isPaused: isPaused,
             launchNeedsApproval: launchNeedsApproval
         )
     }
@@ -1963,7 +1910,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         let state = Self.menuState(
             missing: missing,
             localServiceIssue: currentLocalServiceIssue,
-            isPaused: isPaused,
             launchNeedsApproval: Self.launchAtLoginNeedsApproval
         )
         statusSummaryItem.title = state.summaryTitle
@@ -1972,8 +1918,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         openMissingPermissionsItem.isEnabled = state.openPrimaryEnabled
         recheckPermissionsItem.title = state.recheckTitle
         recheckPermissionsItem.isEnabled = state.recheckEnabled
-        pauseResumeItem.title = state.pauseTitle
-        pauseResumeItem.isEnabled = state.pauseEnabled
         if !isListening || !missing.isEmpty {
             statusItemStorage?.button?.toolTip = state.toolTip
         }

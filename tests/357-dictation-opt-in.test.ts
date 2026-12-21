@@ -112,7 +112,6 @@ describe("dictation opt-in", () => {
 			"permissions.stopMonitoring()",
 			"forceStopAndResetSession(",
 			"stopBlinkTimer()",
-			"pausedOverlayDismissWorkItem?.cancel()",
 			"removeStatusItem()",
 		]) {
 			expect(stop).toContain(call);
