@@ -126,23 +126,6 @@ struct TabSidebarBehaviorTests {
 		)
 	}
 
-	@Test func disabledToggleHotkeyOnlyConsumesWhenSidebarIsDisabled() {
-		#expect(
-			TabSidebarController.shouldConsumeDisabledToggleHotkey(
-				charactersIgnoringModifiers: "b",
-				modifierFlags: [.command, .shift],
-				tabSidebarEnabled: false
-			)
-		)
-		#expect(
-			!TabSidebarController.shouldConsumeDisabledToggleHotkey(
-				charactersIgnoringModifiers: "b",
-				modifierFlags: [.command, .shift],
-				tabSidebarEnabled: true
-			)
-		)
-	}
-
 	@Test func observationSessionRefreshesWhenSplitTopologyChanges() async throws {
 		let appDelegate = try requireAppDelegate()
 		let controller = TerminalController(appDelegate.yen)

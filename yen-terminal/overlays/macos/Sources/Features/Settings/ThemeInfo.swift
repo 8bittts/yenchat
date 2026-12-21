@@ -153,13 +153,6 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
         previewCacheLock.unlock()
     }
 
-    static var _testPreviewCacheEntryCount: Int {
-        previewCacheLock.lock()
-        let count = previewCache.count
-        previewCacheLock.unlock()
-        return count
-    }
-
     static func _testPreviewParseCount(for path: String) -> Int {
         previewCacheLock.lock()
         let count = previewParseCounts[path, default: 0]

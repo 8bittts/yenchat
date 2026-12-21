@@ -290,61 +290,20 @@ struct ScratchpadControllerTests {
         #expect(ScratchpadController.shared.validateMenuItem(item))
     }
 
-    @Test func disabledToggleHotkeyConsumesCmdShiftJ() {
-        let shouldConsume = ScratchpadController.shouldConsumeDisabledToggleHotkey(
-            charactersIgnoringModifiers: "j",
-            modifierFlags: [.command, .shift],
-            scratchpadEnabled: false
-        )
-
-        #expect(shouldConsume)
-    }
-
-    @Test func disabledToggleHotkeyDoesNotConsumeWhenEnabled() {
-        let shouldConsume = ScratchpadController.shouldConsumeDisabledToggleHotkey(
-            charactersIgnoringModifiers: "j",
-            modifierFlags: [.command, .shift],
-            scratchpadEnabled: true
-        )
-
-        #expect(!shouldConsume)
-    }
-
     /// Verify helpers are callable from nonisolated context (regression guard for
     /// event-monitor callbacks that run outside @MainActor).
     @Test func nonisolatedStaticHelpersCompile() {
         nonisolatedCallSite()
-    }
-
-    @Test func disabledToggleHotkeyIgnoresNonScratchpadShortcuts() {
-        let wrongKey = ScratchpadController.shouldConsumeDisabledToggleHotkey(
-            charactersIgnoringModifiers: "k",
-            modifierFlags: [.command, .shift],
-            scratchpadEnabled: false
-        )
-        let wrongModifiers = ScratchpadController.shouldConsumeDisabledToggleHotkey(
-            charactersIgnoringModifiers: "j",
-            modifierFlags: [.command],
-            scratchpadEnabled: false
-        )
-
-        #expect(!wrongKey)
-        #expect(!wrongModifiers)
     }
 }
 
 // MARK: - Nonisolated regression guard
 
 /// Free function outside @MainActor — proves the static helpers stay nonisolated.
-/// If someone removes `nonisolated` from shouldConsumeDisabledToggleHotkey,
-/// isToggleHotkey, shouldCloseForClick, shouldCloseForMouseDown, or scratchpadEnabled,
-/// this will fail to compile.
+/// If someone removes `nonisolated` from isToggleHotkey, shouldCloseForClick,
+/// shouldCloseForMouseDown, or scratchpadEnabled, this will fail to compile.
 private func nonisolatedCallSite() {
-    _ = ScratchpadController.shouldConsumeDisabledToggleHotkey(
-        charactersIgnoringModifiers: "j",
-        modifierFlags: [.command, .shift],
-        scratchpadEnabled: ScratchpadController.scratchpadEnabled
-    )
+    _ = ScratchpadController.scratchpadEnabled
     _ = ScratchpadController.isToggleHotkey(
         charactersIgnoringModifiers: "j",
         modifierFlags: [.command, .shift]

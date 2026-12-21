@@ -120,15 +120,6 @@ final class EdgeRevealView: NSView {
         alphaValue = 0
     }
 
-    /// Resizes without moving: a resting surface stays flush, a parked one stays hidden.
-    func setExtent(_ extent: CGFloat) {
-        guard let extentConstraint, extentConstraint.constant != extent else { return }
-        extentConstraint.constant = extent
-        if !isRevealed {
-            slideConstraint?.constant = parkedOffset
-        }
-    }
-
     /// Vendor `setInitial`: hidden behind the edge at alpha 0, laid out without animation.
     func park(layoutRoot: NSView? = nil) {
         isRevealed = false

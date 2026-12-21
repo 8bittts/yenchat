@@ -230,41 +230,6 @@ struct WindowBorderRenderingPolicyTests {
         )
     }
 
-    @Test func shouldHandleWindowNotificationAcceptsTrackedWindowFallbackForTabTransitions() {
-        #expect(
-            WindowBorderRenderingPolicy.shouldHandleWindowNotification(
-                observedWindowNumber: 22,
-                hostingWindowNumber: 11,
-                activeSurfaceWindowNumber: 33,
-                trackedWindowNumber: 22
-            )
-        )
-        #expect(
-            WindowBorderRenderingPolicy.shouldHandleWindowNotification(
-                observedWindowNumber: 33,
-                hostingWindowNumber: 11,
-                activeSurfaceWindowNumber: 33,
-                trackedWindowNumber: 22
-            )
-        )
-        #expect(
-            WindowBorderRenderingPolicy.shouldHandleWindowNotification(
-                observedWindowNumber: 11,
-                hostingWindowNumber: 11,
-                activeSurfaceWindowNumber: nil,
-                trackedWindowNumber: nil
-            )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.shouldHandleWindowNotification(
-                observedWindowNumber: 44,
-                hostingWindowNumber: 11,
-                activeSurfaceWindowNumber: 33,
-                trackedWindowNumber: 22
-            )
-        )
-    }
-
     @Test func focusedSplitBorderFrameFlipsWindowYCoordinates() {
         let terminalFrameInWindow = CGRect(x: 100, y: 200, width: 900, height: 600)
         let topPaneFrameInWindow = CGRect(x: 400, y: 500, width: 300, height: 300)

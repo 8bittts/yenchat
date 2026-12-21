@@ -168,12 +168,6 @@ enum RemoteSessions {
         return ["sessions", "attach", "--host", host] + (retryUnreachable ? ["--retry-unreachable"] : []) + [id.uuidString]
     }
 
-    /// `attachArguments` as one shell command line for a pane's `command`.
-    nonisolated static func attachCommandLine(host: String, id: UUID, cliPath: String, retryUnreachable: Bool = false) -> String? {
-        guard let arguments = attachArguments(host: host, id: id, retryUnreachable: retryUnreachable) else { return nil }
-        return ([cliPath] + arguments).map(shellQuoted).joined(separator: " ")
-    }
-
     nonisolated static func shellQuoted(_ word: String) -> String {
         "'" + word.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }

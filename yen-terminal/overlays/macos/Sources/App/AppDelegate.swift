@@ -410,9 +410,7 @@ class AppDelegate: NSObject,
         LayoutShortcutController.shared.setup()
 
         // These distributed notifications are machine-wide, so a test host would also receive the
-        // ones real agent hooks post while the suite runs. A build notification there raised the
-        // modal "Notifications Are Blocked" alert and stalled the native suite until dismissed.
-        // Tests drive these receivers directly instead.
+        // ones real agent hooks post while the suite runs. Tests drive these receivers directly instead.
         if !isRunningUnderXCTest() {
             // Listen for agent working-directory reports from `yen pane cwd`
             AgentWorkingDirectoryReceiver.shared.setup()

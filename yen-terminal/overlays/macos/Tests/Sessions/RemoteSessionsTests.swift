@@ -86,10 +86,10 @@ struct RemoteSessionsTests {
         #expect(RemoteSessions.attachArguments(host: target, id: first) == nil)
     }
 
-    @Test func attachCommandQuotesTheBundledCLIPath() {
-        let line = RemoteSessions.attachCommandLine(host: "mini", id: first, cliPath: "/Applications/YEN's copy.app/Contents/Resources/bin/yen")
-        #expect(line == "'/Applications/YEN'\\''s copy.app/Contents/Resources/bin/yen' 'sessions' 'attach' '--host' 'mini' '\(first.uuidString)'")
-        #expect(RemoteSessions.attachCommandLine(host: "-oProxyCommand=sh", id: first, cliPath: "/x/yen") == nil)
+    @Test func attachQuotingKeepsTheBundledCLIPathOneWord() {
+        let path = "/Applications/YEN's copy.app/Contents/Resources/bin/yen"
+        #expect(RemoteSessions.shellQuoted(path) == "'/Applications/YEN'\\''s copy.app/Contents/Resources/bin/yen'")
+        #expect(RemoteSessions.attachArguments(host: "-oProxyCommand=sh", id: first) == nil)
     }
 
     /// The listing runs the CLI it is given and reads its porcelain.

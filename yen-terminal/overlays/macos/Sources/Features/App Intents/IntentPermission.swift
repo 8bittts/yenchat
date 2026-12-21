@@ -157,15 +157,6 @@ func resolveAutomationCommand(_ identity: String) -> YEN.Command? {
 }
 
 @MainActor
-func resolveAutomationCommandAllowingLegacyIdentity(_ identity: String) -> YEN.Command? {
-    resolveAutomationCommandIdentity(
-        identity,
-        commands: resolveAllowlistedAutomationCommands(),
-        allowLegacyActionKeyFallback: true
-    )
-}
-
-@MainActor
 func isAutomationActionAllowed(_ action: String) -> Bool {
     let normalized = normalizedAutomationAction(action)
     guard !normalized.isEmpty else { return false }

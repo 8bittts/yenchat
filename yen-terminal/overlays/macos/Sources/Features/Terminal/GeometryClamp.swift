@@ -8,10 +8,6 @@ enum YENGeometryClamp {
         )
     }
 
-    static func clampedLength(_ proposed: CGFloat, minimum: CGFloat, maximum: CGFloat) -> CGFloat {
-        min(max(proposed, minimum), maximum)
-    }
-
     static func sanitize(frame: NSRect, visibleFrame: NSRect) -> NSRect {
         guard frame.width > 0, frame.height > 0 else {
             return NSRect(origin: visibleFrame.origin, size: .zero)

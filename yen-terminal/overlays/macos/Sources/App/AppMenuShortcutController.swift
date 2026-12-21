@@ -211,22 +211,6 @@ final class AppMenuShortcutController {
         index(menu, keyEquivalent: keyEquivalent, modifiers: modifierMask)
     }
 
-    private func syncFixedRegistryShortcut(action: String, menuItem: NSMenuItem?) {
-        guard let menu = menuItem else { return }
-        guard let entry = KeybindRegistry.defaults.first(where: { $0.action == action }) else {
-            menu.keyEquivalent = ""
-            menu.keyEquivalentModifierMask = []
-            return
-        }
-
-        let shortcut = entry.defaultTrigger
-        let keyEquivalent = Self.keyEquivalent(for: shortcut.key)
-        let modifierMask = NSEvent.ModifierFlags(keyModifiers: shortcut.modifiers)
-        menu.keyEquivalent = keyEquivalent
-        menu.keyEquivalentModifierMask = modifierMask
-        index(menu, keyEquivalent: keyEquivalent, modifiers: modifierMask)
-    }
-
     private func indexReservedSettingsShortcut(_ menu: NSMenuItem?) {
         guard let menu else { return }
         index(menu, keyEquivalent: menu.keyEquivalent, modifiers: menu.keyEquivalentModifierMask)

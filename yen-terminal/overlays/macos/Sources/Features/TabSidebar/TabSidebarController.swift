@@ -367,19 +367,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         return Self.tabSidebarEnabled
     }
 
-    nonisolated static func shouldConsumeDisabledToggleHotkey(
-        charactersIgnoringModifiers: String?,
-        modifierFlags: NSEvent.ModifierFlags,
-        tabSidebarEnabled: Bool
-    ) -> Bool {
-        DisabledToggleHotkey.shouldConsume(
-            charactersIgnoringModifiers: charactersIgnoringModifiers,
-            modifierFlags: modifierFlags,
-            key: "b",
-            featureEnabled: tabSidebarEnabled
-        )
-    }
-
     nonisolated static func isToggleHotkey(
         charactersIgnoringModifiers: String?,
         modifierFlags: NSEvent.ModifierFlags
@@ -994,10 +981,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
 #if DEBUG
 extension TabSidebarController {
-    nonisolated static var testingTrackedOnlyStatusArguments: [String] {
-        TabSidebarGitStatusSemantics.trackedOnlyStatusArguments
-    }
-
     static var testingMetadataCacheBuildCount: Int {
         metadataCache.buildCount
     }

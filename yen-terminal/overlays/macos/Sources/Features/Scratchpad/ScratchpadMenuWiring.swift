@@ -26,19 +26,6 @@ extension ScratchpadController {
         return Self.scratchpadEnabled
     }
 
-    nonisolated static func shouldConsumeDisabledToggleHotkey(
-        charactersIgnoringModifiers: String?,
-        modifierFlags: NSEvent.ModifierFlags,
-        scratchpadEnabled: Bool
-    ) -> Bool {
-        DisabledToggleHotkey.shouldConsume(
-            charactersIgnoringModifiers: charactersIgnoringModifiers,
-            modifierFlags: modifierFlags,
-            key: "j",
-            featureEnabled: scratchpadEnabled
-        )
-    }
-
     nonisolated static func isToggleHotkey(
         charactersIgnoringModifiers: String?,
         modifierFlags: NSEvent.ModifierFlags

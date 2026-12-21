@@ -101,24 +101,6 @@ enum WindowBorderRenderingPolicy {
         panesAreFramed ? .paneGrid : .windowEdge
     }
 
-    static func shouldHandleWindowNotification(
-        observedWindowNumber: Int,
-        hostingWindowNumber: Int?,
-        activeSurfaceWindowNumber: Int?,
-        trackedWindowNumber: Int?
-    ) -> Bool {
-        if let hostingWindowNumber, observedWindowNumber == hostingWindowNumber {
-            return true
-        }
-        if let activeSurfaceWindowNumber, observedWindowNumber == activeSurfaceWindowNumber {
-            return true
-        }
-        if let trackedWindowNumber, observedWindowNumber == trackedWindowNumber {
-            return true
-        }
-        return false
-    }
-
     static func isWindowFocused(
         windowIsKey: Bool,
         windowIsMain: Bool,
