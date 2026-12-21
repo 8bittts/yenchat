@@ -287,8 +287,45 @@ struct SettingsPaneTests {
         #expect(defaultStyle.showsOutline == false)
         #expect(increasedContrast.showsOutline == true)
         #expect(differentiateWithoutColor.showsOutline == true)
-        #expect(defaultStyle.foreground == Color.overlayAccentOnFill)
-        #expect(increasedContrast.fill != defaultStyle.fill)
+        // The tint stays the system accent in every mode; only the outline is added.
+        #expect(increasedContrast.fill == defaultStyle.fill)
+        #expect(defaultStyle.fill == Color.selectionAccent.opacity(OverlayAccentSelection.fillOpacity))
+        #expect(increasedContrast.outline == Color.selectionAccentText)
+    }
+
+    @Test func accentContrastMatchesWCAG() {
+        let black = NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+        let white = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+        #expect(abs(YENAccentContrast.ratio(black, white) - 21) < 0.001)
+        #expect(abs(YENAccentContrast.ratio(white, white) - 1) < 0.001)
+        // #777777 on white is 4.48:1 by the WCAG formula.
+        let gray = NSColor(srgbRed: 0x77 / 255.0, green: 0x77 / 255.0, blue: 0x77 / 255.0, alpha: 1)
+        #expect(abs(YENAccentContrast.ratio(gray, white) - 4.48) < 0.01)
+    }
+
+    @Test func readableAccentReachesTheTextRatio() {
+        let white = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+        let dark = NSColor(srgbRed: 0.1176, green: 0.1176, blue: 0.1176, alpha: 1)
+        // The light and dark system Yellow, Green and Blue, and the brand orange.
+        let accents = [
+            NSColor(srgbRed: 1.0, green: 0.7804, blue: 0.149, alpha: 1),
+            NSColor(srgbRed: 0.3843, green: 0.7294, blue: 0.2745, alpha: 1),
+            NSColor(srgbRed: 0.0, green: 0.4784, blue: 1.0, alpha: 1),
+            NSColor(srgbRed: 1.0, green: 81.0 / 255.0, blue: 0.0, alpha: 1),
+        ]
+        for accent in accents {
+            for background in [white, dark] {
+                let readable = YENAccentContrast.readable(accent, on: background)
+                #expect(YENAccentContrast.ratio(readable, background) >= YENAccentContrast.minimumTextRatio)
+            }
+        }
+        // Yellow on white moves toward black, and Blue on near black toward white.
+        let yellow = YENAccentContrast.readable(accents[0], on: white).usingColorSpace(.sRGB)!
+        #expect(yellow.redComponent < 1.0 && yellow.greenComponent < 0.7804)
+        let blue = YENAccentContrast.readable(accents[2], on: dark).usingColorSpace(.sRGB)!
+        #expect(blue.redComponent > 0 && blue.greenComponent > 0.4784)
+        // A color that already reads comes back unchanged.
+        #expect(YENAccentContrast.readable(accents[0], on: dark) === accents[0])
     }
 
     private func rgb(_ color: Color) -> [Int] {

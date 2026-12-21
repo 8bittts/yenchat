@@ -338,7 +338,7 @@ private struct SettingsStudioThemeSwatch: View {
             .overlay(
                 shape
                     .inset(by: -Self.selectionWidth)
-                    .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: Self.selectionWidth)
+                    .strokeBorder(isSelected ? Color.selectionAccent : Color.clear, lineWidth: Self.selectionWidth)
             )
             .contentShape(shape)
         }

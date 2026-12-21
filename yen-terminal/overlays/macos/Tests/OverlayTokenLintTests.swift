@@ -115,5 +115,43 @@ final class OverlayTokenLintTests: XCTestCase {
         XCTAssertGreaterThan(scanned, 0, "No overlay Swift sources were scanned")
         XCTAssertTrue(offenders.isEmpty, "Use a YENTypography role instead of a point size:\n\(offenders.joined(separator: "\n"))")
     }
+
+    /// Files that draw a brand mark or a brand default. A selected, focused,
+    /// active or drop-target state uses `Color.selectionAccent`, never the brand.
+    private static let brandMarkFiles: Set<String> = [
+        "Helpers/YENBrandColor.swift",
+        "Features/Dictation/DictationOverlay.swift",
+        "Features/Settings/SettingsPreferenceTypes.swift",
+        "Features/Settings/SettingsStudioPreview.swift",
+        "Features/Settings/ThemeInfo.swift",
+        "Features/TokenUsage/TokenUsageOverview.swift",
+    ]
+
+    /// Fails if the brand color appears outside the brand-mark files, so a
+    /// selection site that reaches for brand orange cannot land.
+    func test_brand_color_marks_brand_surfaces_only() throws {
+        let fileManager = FileManager.default
+        let basePath = yenOverlaySourcesURL().path
+        let enumerator = try XCTUnwrap(fileManager.enumerator(atPath: basePath))
+        let regex = try NSRegularExpression(pattern: "\\b(yenBrand|overlayAccent)\\b")
+        var offenders: [String] = []
+        var scanned = 0
+        while let casePath = enumerator.nextObject() as? String {
+            guard casePath.hasSuffix(".swift") else { continue }
+            let contents = try String(contentsOfFile: basePath + "/" + casePath, encoding: .utf8)
+            scanned += 1
+            if Self.brandMarkFiles.contains(casePath) { continue }
+            for (index, rawLine) in contents.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                let line = String(rawLine)
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("//") || trimmed.hasPrefix("*") || trimmed.hasPrefix("/*") { continue }
+                if regex.firstMatch(in: line, range: NSRange(line.startIndex..<line.endIndex, in: line)) != nil {
+                    offenders.append("\(casePath):\(index + 1)")
+                }
+            }
+        }
+        XCTAssertGreaterThan(scanned, 0, "No overlay Swift sources were scanned")
+        XCTAssertTrue(offenders.isEmpty, "Use Color.selectionAccent for a selection state, not the brand color:\n\(offenders.joined(separator: "\n"))")
+    }
 }
 #endif // os(macOS)

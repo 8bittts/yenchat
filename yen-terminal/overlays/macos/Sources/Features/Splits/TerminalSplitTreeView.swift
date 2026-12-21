@@ -553,7 +553,7 @@ private struct SplitPaneLabelView: View {
                 prompt: displayTitle(for: activity, explicitLabel: nil),
                 font: YENDesignTokens.paneTitle,
                 foreground: headerTextColor,
-                accentColor: Color.overlayAccent,
+                accentColor: Color.selectionAccent,
                 focus: $labelFieldFocused,
                 onCommit: { endLabelEdit(.commit) },
                 onCancel: { endLabelEdit(.cancel) },
@@ -632,7 +632,7 @@ enum TerminalSplitDropZone: String, Equatable {
 
     @ViewBuilder
     func overlay(in geometry: GeometryProxy) -> some View {
-        let overlayColor = Color.accentColor.opacity(0.3)
+        let overlayColor = Color.selectionAccent.opacity(0.3)
 
         switch self {
         case .top:

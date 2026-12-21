@@ -8,10 +8,6 @@ enum TokenBarTone {
         dark ? [[0.78, 0.73, 0.65], [0.66, 0.70, 0.76], [0.54, 0.62, 0.57]]
              : [[0.60, 0.52, 0.40], [0.42, 0.48, 0.58], [0.33, 0.45, 0.38]]
     }
-
-    /// Hover color for a label that opens a dashboard: brand orange, darkened on a light panel
-    /// so small text keeps 4.5:1. The system accent does not, and it changes with the user's choice.
-    static func link(dark: Bool) -> [Double] { dark ? [1.0, 81.0 / 255.0, 0.0] : [0.70, 0.16, 0.0] }
 }
 
 struct TokenUsageOverview: View {
@@ -323,7 +319,6 @@ struct TokenUsageOverview: View {
                     Button("Connect") { connection.connect(apiKey); apiKey = "" }
                         .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || connection.loading)
                 }
-                // The panel's own link style: the system accent is not used here (`TokenBarTone.link`).
                 TokenLinkLabel(title: "Get a Cursor API key ↗", site: "Cursor’s API key page",
                                address: "https://cursor.com/dashboard/api").font(YENTypography.caption)
             }
@@ -340,15 +335,13 @@ private struct TokenLinkLabel: View {
     let site: String
     let address: String
     @Environment(\.openURL) private var openURL
-    @Environment(\.colorScheme) private var scheme
     @State private var hovering = false
 
     var body: some View {
-        let tone = TokenBarTone.link(dark: scheme == .dark)
-        return Button {
+        Button {
             if let url = URL(string: address) { openURL(url) }
         } label: {
-            Text(title).foregroundStyle(hovering ? AnyShapeStyle(Color(red: tone[0], green: tone[1], blue: tone[2])) : AnyShapeStyle(.foreground))
+            Text(title).foregroundStyle(hovering ? AnyShapeStyle(Color.selectionAccentText) : AnyShapeStyle(.foreground))
         }.buttonStyle(.plain).onHover { hovering = $0 }.pointerStyle(.link)
             .help("Open " + site + " in your browser").accessibilityAddTraits(.isLink)
     }

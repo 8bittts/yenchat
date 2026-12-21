@@ -508,6 +508,15 @@ private struct CommandRow: View {
     var isSelected: Bool
     @Binding var hoveredID: String?
     var action: () -> Void
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+
+    private var selection: OverlayAccentSelection {
+        OverlayAccentSelection.style(
+            increasedContrast: colorSchemeContrast == .increased,
+            differentiateWithoutColor: differentiateWithoutColor
+        )
+    }
 
     var body: some View {
         Button(action: action) {
@@ -520,7 +529,7 @@ private struct CommandRow: View {
 
                 if let icon = option.leadingIcon {
                     Image(systemName: icon)
-                        .foregroundStyle(option.emphasis ? Color.accentColor : .secondary)
+                        .foregroundStyle(option.emphasis ? Color.selectionAccent : .secondary)
                         .font(YENTypography.body.weight(.medium))
                 }
 
@@ -543,9 +552,9 @@ private struct CommandRow: View {
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(
-                            Capsule().fill(Color.accentColor.opacity(0.15))
+                            Capsule().fill(Color.selectionAccent.opacity(0.15))
                         )
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.selectionAccent)
                 }
 
                 if let symbols = option.symbols {
@@ -557,14 +566,17 @@ private struct CommandRow: View {
             .contentShape(Rectangle())
             .background(
                 isSelected
-                    ? Color.accentColor.opacity(0.2)
+                    ? selection.fill
                     : (hoveredID == option.id
                        ? Color.secondary.opacity(0.2)
                        : Color.clear)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 5)
-                    .strokeBorder(Color.accentColor.opacity(option.emphasis && !isSelected ? 0.3 : 0), lineWidth: 1.5)
+                    .strokeBorder(
+                        isSelected ? (selection.outline ?? .clear) : Color.selectionAccent.opacity(option.emphasis ? 0.3 : 0),
+                        lineWidth: 1.5
+                    )
             )
             .cornerRadius(5)
         }

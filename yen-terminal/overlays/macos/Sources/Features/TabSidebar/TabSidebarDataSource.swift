@@ -21,7 +21,7 @@ enum TabSidebarStatusTone: Equatable {
         case .idle:
             return .secondary
         case .running:
-            return Color.overlayAccent
+            return Color.selectionAccentText
         case .success:
             return Color(NSColor.systemGreen)
         case .warning:

@@ -251,8 +251,6 @@ struct TokenPlanUsageTests {
             for tone in TokenBarTone.neutrals(dark: dark) {
                 #expect(contrast(tone) >= 3, "tone \(tone) on a \(dark ? "dark" : "light") panel")
             }
-            // A hovered label is small text, so it needs the body-text ratio.
-            #expect(contrast(TokenBarTone.link(dark: dark)) >= 4.5, "link tone on a \(dark ? "dark" : "light") panel")
         }
     }
 

@@ -53,10 +53,10 @@ describe("one inline rename field for the tab sidebar and the split header", () 
 		);
 	});
 
-	test("the split header uses the same field and the overlay accent", () => {
+	test("the split header uses the same field and the system accent", () => {
 		expect(splitTree).not.toContain("TextField(");
 		const call = splitTree.slice(splitTree.indexOf("InlineRenameField("));
-		expect(call).toContain("accentColor: Color.overlayAccent");
+		expect(call).toContain("accentColor: Color.selectionAccent");
 		expect(call).toContain("focus: $labelFieldFocused");
 	});
 });

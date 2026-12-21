@@ -92,7 +92,7 @@ struct TabSidebarView<Model: TabSidebarDataSource>: View {
 			ScrollView {
 				LazyVStack(alignment: .leading, spacing: 3) {
 					ForEach(model.tabs) { tab in
-						TabSidebarRow(tab: tab, style: style, accentColor: Color.overlayAccent) {
+						TabSidebarRow(tab: tab, style: style, accentColor: Color.selectionAccent) {
 							model.switchToTab(tab.window)
 						}
 					}
@@ -154,7 +154,7 @@ private struct SidebarHeaderView: View {
 			Button(action: togglePersistentMode) {
 				Image(systemName: settings.tabSidebarPresentationMode == .persistent ? "pin.fill" : "pin")
 					.font(YENTypography.callout.weight(.semibold))
-					.foregroundColor(settings.tabSidebarPresentationMode == .persistent ? Color.overlayAccent : .secondary)
+					.foregroundColor(settings.tabSidebarPresentationMode == .persistent ? Color.selectionAccent : .secondary)
 					.frame(width: 28, height: 28)
 					.contentShape(Rectangle())
 			}

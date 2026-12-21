@@ -80,7 +80,8 @@ describe("one definition of the selection color", () => {
 
 	test("the brand color marks brand surfaces only", () => {
 		expect(countsOf(/\b(?:yenBrand|overlayAccent)\b/g)).toEqual({
-			[definitionFile]: 2,
+			// `yenBrand`, and `overlayAccent` with its value.
+			[definitionFile]: 3,
 			// The Dictation pill's glyph and its stroke.
 			"Features/Dictation/DictationOverlay.swift": 2,
 			// The Aura color default.
