@@ -2171,7 +2171,8 @@ A refused, timed-out or failed Apple event is kept as the reading's status (`ref
 `se-rollback-names` and its control are the `rollback` family: the `se-upgrade` plan, 1.313 then the candidate then 1.313 by a quit, with the names read from each relaunch's probe pane before it exits.
 Its one fact, `no-config-errors` at `t2`, needs a window list that was read and no Configuration Errors window by its title in either list or by an on-screen window of the app at the pop-up menu level (101), which `ConfigurationErrorsController` sets.
 The control adds the bad line before the rollback's launch, so that window must show and the fact must fail.
-Which of those three signs a pane sees is what the probe shows, so `ESS-rollback-after-candidate-state` waits for the probe and names both rollback runs as its observed half.
+The probe shows which of those three signs a pane sees: no title in either list, and an on-screen window at level 101 in both apps only while the bad line is in the config.
+So the level judges `ESS-rollback-after-candidate-state`, with `se-upgrade`, its relaunch control and both rollback runs.
 
 `104-guest-pane-contracts.ts` runs `pc-candidate` and its control `pc-control` for the ECA rows that need a pane of a running app, modeled on `102-guest-runtime-capture.ts`: one clone, a pushed verify copy, persistent sessions off, three launches that differ only in `shell-integration-features`, a fourth privacy launch, and a fifth resources launch (`lib/guest-pane-contracts.ts`).
 Each pane opens through LaunchServices in its own folder, and its `.zshrc` feeds the folder's lines to the line editor from `zle-line-init`, so each line runs as a typed command with a real prompt between lines; no key, mouse or clipboard event is sent.
@@ -2198,7 +2199,7 @@ A name with a colon goes on both sides of a `light:,dark:` pair, because the eng
 A row passes only when its offline fact and its live fact hold and both records stand; otherwise it stays pending with the reason, and no run has a record yet.
 
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.
-Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, a guest run that is not coded, or a guest probe of the window names.
+Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, or a guest run that is not coded.
 Writing the rows (`99-guest-sessions.ts` without `--check`) gives each named ESS row its status, evidence and notes.
 A row passes only when every named fact holds and every named record stands; otherwise it stays pending with the reason, and a failing fact keeps it pending, because a fail goes to the lead before it reaches a row file.
 A row that waits names the half a run observes, and its notes say how that half stands.

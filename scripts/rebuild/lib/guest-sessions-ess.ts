@@ -28,7 +28,6 @@ export const WAITS = [
 	"another signed identity",
 	"the candidate build that carries 2.000",
 	"a guest run that is not coded",
-	"a guest probe of the window names",
 ] as const;
 export type Wait = (typeof WAITS)[number];
 
@@ -249,17 +248,16 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		`${REMOTE_PANE} The saved state that restores one is written from such a pane.`,
 	),
 	"ESS-remote-pane-split-is-local": waits("a person", REMOTE_PANE),
-	// Ruling 5.
-	"ESS-rollback-after-candidate-state": waits(
-		"a guest probe of the window names",
-		"se-names-probe reads the app's windows from a pane, by the app's dictionary and by the window server's list, with one normal window and with a bad config line; se-rollback-names and its control, which adds that line before the rollback's launch, tell the Configuration Errors window by its level or its name, and the probe must confirm that shape before the row is judged.",
-		[
+	// Ruling 5: se-names-probe showed that a pane reads no window title and that the
+	// Configuration Errors window is an on-screen window at the pop-up menu level.
+	"ESS-rollback-after-candidate-state": {
+		by: [
 			{ run: "se-upgrade", facts: [...SURVIVAL, "layout"] },
 			RELAUNCH_CONTROL,
 			{ run: "se-rollback-names", facts: ["no-config-errors"] },
 			{ run: "se-rollback-names-control", facts: [] },
 		],
-	),
+	},
 	// Judged by the zmx build runs: a session 1.313 started, used with the candidate's CLI.
 	"ESS-zmx-build-per-session": {
 		by: [

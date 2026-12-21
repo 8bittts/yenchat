@@ -198,7 +198,7 @@ The operator decided that this version ships on the extracted host with the pinn
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
   Verify password detection, mixed tabs, host discovery and the actual peer executable with a person.
   Every session run of `99` has its record against the candidate, and 21 of the 76 session entry rows pass.
-  `scripts/rebuild/lib/guest-sessions-ess.ts` names what each pending row waits for: the tools base, a person, the second Mac, another signed identity, a guest probe of the window names or the 2.000 build.
+  `scripts/rebuild/lib/guest-sessions-ess.ts` names what each pending row waits for: the tools base, a person, the second Mac, another signed identity or the 2.000 build.
   A remote pane opens only from the palette or the Hosts sidebar, so the three remote pane rows wait for a person.
   If zmx ends a session when its client hangs up, the `killed` fact of `se-zmx-build` fails; if the candidate's zmx has the bytes of 1.313's, its `copy-kept` fact fails by design and `same_as_current` in the record shows it.
 - [ ] **Native workspace.** Reconcile the full desktop catalog with the matrix, including Quick Terminal, splits, tabs, fullscreen and multi-display restore, focus, layouts, palettes, sidebar, settings migrations, shortcuts, themes, wallpaper, borders, tokens, scratchpad, Git and review panels.
