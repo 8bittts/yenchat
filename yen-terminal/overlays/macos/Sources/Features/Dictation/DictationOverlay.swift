@@ -117,9 +117,11 @@ final class DictationOverlay {
         textStorage.audioLevel = Self.clampedAudioLevel(level)
     }
 
+#if DEBUG
     var testingAudioLevel: Float {
         textStorage.audioLevel
     }
+#endif
 
     private func announceTranscriptIfNeeded(_ text: String) {
         let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)

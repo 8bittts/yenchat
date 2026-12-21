@@ -59,7 +59,9 @@ enum DictationEnablement {
 @MainActor
 final class DictationController: NSObject, NSMenuDelegate {
     static let shared = DictationController()
+#if DEBUG
     private static var startupLocalServiceIssueOverrideForTesting: (@MainActor () -> LocalServiceIssue?)?
+#endif
 
     /// Whether Launch at Login is enabled — used to keep app alive after last window closes.
     /// Duplicated in SettingsController.launchAtLogin (getter) for SwiftUI binding.
@@ -230,9 +232,11 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
     )
     private(set) var isRunning = false
+#if DEBUG
     private var overlayVisibleForTesting = false
     private var overlayTextForTesting: String?
     private var overlayUpdateCountForTesting = 0
+#endif
 
     enum LocalServiceIssue: Equatable {
         case recognizerUnavailable
@@ -654,6 +658,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         stopAndInsert(trigger: .hotkeyRelease)
     }
 
+#if DEBUG
     var testingSessionState: SessionState {
         sessionState
     }
@@ -714,6 +719,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     func triggerStopForTesting(_ trigger: StopCause) {
         stopAndInsert(trigger: trigger)
     }
+#endif
 
     /// Start listening for speech input.
     private func startListening() {
@@ -1330,22 +1336,28 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     private func showOverlay() {
+#if DEBUG
         overlayVisibleForTesting = true
+#endif
         guard !suppressInteractiveUI else { return }
         overlay.show()
     }
 
     private func updateOverlay(text: String, announceTranscript: Bool = false) {
+#if DEBUG
         overlayVisibleForTesting = true
         overlayTextForTesting = text
         overlayUpdateCountForTesting += 1
+#endif
         guard !suppressInteractiveUI else { return }
         overlay.update(text: text, announceTranscript: announceTranscript)
     }
 
     private func hideOverlay() {
+#if DEBUG
         overlayVisibleForTesting = false
         overlayTextForTesting = nil
+#endif
         guard !suppressInteractiveUI else { return }
         overlay.hide()
     }
@@ -1668,6 +1680,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         )
     }
 
+#if DEBUG
     static func restoredPasteboardItemsForTesting(
         _ items: [NSPasteboardItem]?
     ) -> [NSPasteboardItem]? {
@@ -1676,6 +1689,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         snapshot.restore(to: pasteboard)
         return pasteboard.pasteboardItems
     }
+#endif
 
     static func stopCompletionEventName(hasInsertionDecision: Bool) -> String {
         hasInsertionDecision
@@ -1926,9 +1940,11 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     private func startupLocalServiceIssue() -> LocalServiceIssue? {
+#if DEBUG
         if let override = Self.startupLocalServiceIssueOverrideForTesting {
             return override()
         }
+#endif
         return Self.mapRecognizerErrorToLocalServiceIssue(recognizer.startupIssue())
     }
 
@@ -1984,6 +2000,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         updateMenuState(missing: missingPrivacyDestinations())
     }
 
+#if DEBUG
     static func _testSetStartupLocalServiceIssueOverride(
         _ override: (@MainActor () -> LocalServiceIssue?)?
     ) {
@@ -1996,6 +2013,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         startupIssueLastRefreshedAt = 0
         updateMenuState(missing: missingPrivacyDestinations())
     }
+#endif
 
     /// Open the most specific System Settings pane available for the destination.
     /// For first-time speech/mic states, trigger the native permission prompt first
