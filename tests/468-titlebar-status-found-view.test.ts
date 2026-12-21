@@ -26,7 +26,7 @@ describe("the titlebar status", () => {
 	});
 
 	test("returns the kept view before it searches", () => {
-		const find = member("private func toolbarView() -> NSView? {");
+		const find = member("private func currentToolbarView() -> NSView? {");
 		const kept = find.indexOf(
 			"if let foundToolbarView, foundToolbarView.isDescendant(of: titlebar) { return foundToolbarView }",
 		);
@@ -38,7 +38,7 @@ describe("the titlebar status", () => {
 	});
 
 	test("reads the titlebar from the window, which holds it in full screen too", () => {
-		expect(member("private func toolbarView() -> NSView? {")).toContain(
+		expect(member("private func currentToolbarView() -> NSView? {")).toContain(
 			"window?.titlebarView",
 		);
 	});
@@ -46,7 +46,7 @@ describe("the titlebar status", () => {
 	test("searches by class name in one place", () => {
 		expect(status.match(/firstDescendant\(/g)?.length).toBe(1);
 		expect(member("func attach() {")).toContain(
-			"let toolbarView = toolbarView()",
+			"let toolbarView = currentToolbarView()",
 		);
 	});
 });

@@ -15,6 +15,7 @@ final class UpdateTitlebarStatus {
     private weak var window: TitlebarTabsTahoeTerminalWindow?
     private let host: NSView
     private var hostConstraints: [NSLayoutConstraint] = []
+    private weak var foundToolbarView: NSView?
 
     /// Space between the zoom button and the status, matching the gap
     /// between the window buttons.
@@ -43,7 +44,7 @@ final class UpdateTitlebarStatus {
     /// status is already in place.
     func attach() {
         guard let window else { return }
-        let toolbarView = window.titlebarView?.firstDescendant(withClassName: "NSToolbarView")
+        let toolbarView = currentToolbarView()
         if host.superview !== toolbarView {
             NSLayoutConstraint.deactivate(hostConstraints)
             hostConstraints = []
@@ -68,6 +69,17 @@ final class UpdateTitlebarStatus {
         NSLayoutConstraint.deactivate(hostConstraints)
         hostConstraints = []
         host.removeFromSuperview()
+    }
+
+    /// The toolbar view of the window's titlebar. A layout pass runs this, so it
+    /// searches by class name only when the view it found has left the titlebar.
+    /// The window names its titlebar in full screen too, where AppKit shows it
+    /// in another window.
+    private func currentToolbarView() -> NSView? {
+        guard let titlebar = window?.titlebarView else { return nil }
+        if let foundToolbarView, foundToolbarView.isDescendant(of: titlebar) { return foundToolbarView }
+        foundToolbarView = titlebar.firstDescendant(withClassName: "NSToolbarView")
+        return foundToolbarView
     }
 
     private func leadingInset(in toolbarView: NSView) -> CGFloat {
