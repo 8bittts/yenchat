@@ -1,0 +1,532 @@
+{
+	"control": false,
+	"copy": {
+		"commit": "89092a0",
+		"exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
+		"version": "1.313"
+	},
+	"guest": {
+		"baseline": "yen-ref-base",
+		"cleanup": {
+			"deleted": true,
+			"host_after": {
+				"disk_free_gib": 74,
+				"memory_free_percent": 71,
+				"pressure_level": 1
+			},
+			"stop_seconds": 8
+		},
+		"generator": "scripts/rebuild/105-guest-telemetry-watch.ts --run"
+	},
+	"id": "tw-candidate",
+	"steps": {
+		"tw-app": {
+			"marker": "tw-app",
+			"verify_commit": "89092a0",
+			"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
+			"verify_id": "com.yenchat.yenverify",
+			"verify_version": "1.313"
+		},
+		"tw-end": {
+			"ended": "yes",
+			"marker": "tw-end"
+		},
+		"tw-launch": {
+			"marker": "tw-launch"
+		},
+		"tw-tools": {
+			"marker": "tw-tools",
+			"update_addresses": "1",
+			"yen_before": "absent"
+		},
+		"tw-watch": {
+			"marker": "tw-watch",
+			"reading_1": "1797825158|0|0|yes|52",
+			"reading_10": "1797825700|0|0|yes|56",
+			"reading_11": "1797825760|0|0|yes|56",
+			"reading_12": "1797825820|0|0|yes|56",
+			"reading_13": "1797825880|0|0|yes|56",
+			"reading_14": "1797825940|0|0|yes|57",
+			"reading_15": "1797826001|0|0|yes|56",
+			"reading_16": "1797826061|0|0|yes|57",
+			"reading_17": "1797826121|0|0|yes|56",
+			"reading_18": "1797826181|0|0|yes|56",
+			"reading_19": "1797826241|0|0|yes|57",
+			"reading_2": "1797825218|0|0|yes|54",
+			"reading_20": "1797826301|0|0|yes|56",
+			"reading_21": "1797826361|0|0|yes|56",
+			"reading_22": "1797826422|0|0|yes|56",
+			"reading_23": "1797826482|0|0|yes|56",
+			"reading_24": "1797826542|0|0|yes|56",
+			"reading_25": "1797826602|0|0|yes|56",
+			"reading_26": "1797826662|0|0|yes|56",
+			"reading_27": "1797826723|0|0|yes|56",
+			"reading_28": "1797826783|0|0|yes|57",
+			"reading_29": "1797826843|0|0|yes|53",
+			"reading_3": "1797825279|0|0|yes|55",
+			"reading_30": "1797826903|0|0|yes|52",
+			"reading_31": "1797826963|0|0|yes|56",
+			"reading_32": "1797827024|0|0|yes|56",
+			"reading_33": "1797827084|0|0|yes|56",
+			"reading_34": "1797827144|0|0|yes|56",
+			"reading_35": "1797827204|0|0|yes|56",
+			"reading_36": "1797827264|0|0|yes|56",
+			"reading_37": "1797827324|0|0|yes|56",
+			"reading_38": "1797827384|0|0|yes|56",
+			"reading_39": "1797827444|0|0|yes|56",
+			"reading_4": "1797825339|0|0|yes|56",
+			"reading_40": "1797827505|0|0|yes|56",
+			"reading_41": "1797827565|0|0|yes|57",
+			"reading_42": "1797827625|0|0|yes|57",
+			"reading_43": "1797827685|0|0|yes|56",
+			"reading_44": "1797827745|0|0|yes|56",
+			"reading_45": "1797827805|0|0|yes|57",
+			"reading_46": "1797827866|0|0|yes|56",
+			"reading_47": "1797827926|0|0|yes|56",
+			"reading_48": "1797827986|0|0|yes|56",
+			"reading_49": "1797828046|0|0|yes|56",
+			"reading_5": "1797825399|0|0|yes|56",
+			"reading_50": "1797828106|0|0|yes|57",
+			"reading_51": "1797828166|0|0|yes|57",
+			"reading_52": "1797828227|0|0|yes|57",
+			"reading_53": "1797828287|0|0|yes|56",
+			"reading_54": "1797828347|0|0|yes|57",
+			"reading_55": "1797828407|0|0|yes|56",
+			"reading_56": "1797828467|0|0|yes|56",
+			"reading_57": "1797828528|0|0|yes|57",
+			"reading_58": "1797828588|0|0|yes|57",
+			"reading_59": "1797828648|0|0|yes|57",
+			"reading_6": "1797825459|0|0|yes|56",
+			"reading_60": "1797828708|0|0|yes|57",
+			"reading_7": "1797825519|0|0|yes|57",
+			"reading_8": "1797825579|0|0|yes|56",
+			"reading_9": "1797825639|0|0|yes|56",
+			"watch_start": "1797825098"
+		}
+	},
+	"watch": {
+		"readings": [
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 52,
+				"t": 1797825158
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 54,
+				"t": 1797825218
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 55,
+				"t": 1797825279
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825339
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825399
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825459
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797825519
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825579
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825639
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825700
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825760
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825820
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797825880
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797825940
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826001
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797826061
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826121
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826181
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797826241
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826301
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826361
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826422
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826482
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826542
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826602
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826662
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826723
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797826783
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 53,
+				"t": 1797826843
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 52,
+				"t": 1797826903
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797826963
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827024
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827084
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827144
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827204
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827264
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827324
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827384
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827444
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827505
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797827565
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797827625
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827685
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827745
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797827805
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827866
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827926
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797827986
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797828046
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797828106
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797828166
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797828227
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797828287
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797828347
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797828407
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797828467
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797828528
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797828588
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797828648
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 57,
+				"t": 1797828708
+			}
+		],
+		"start": 1797825098
+	}
+}

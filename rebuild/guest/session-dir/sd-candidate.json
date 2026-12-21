@@ -1,0 +1,66 @@
+{
+	"control": false,
+	"copy": {
+		"commit": "89092a0",
+		"exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
+		"version": "1.313"
+	},
+	"guest": {
+		"baseline": "yen-ref-base",
+		"cleanup": {
+			"deleted": true,
+			"host_after": {
+				"disk_free_gib": 74,
+				"memory_free_percent": 74,
+				"pressure_level": 1
+			},
+			"stop_seconds": 9
+		},
+		"generator": "scripts/rebuild/106-guest-session-dir.ts --run"
+	},
+	"id": "sd-candidate",
+	"steps": {
+		"sd-app": {
+			"marker": "sd-app",
+			"verify_commit": "89092a0",
+			"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
+			"verify_id": "com.yenchat.yenverify",
+			"verify_version": "1.313"
+		},
+		"sd-end": {
+			"ended": "yes",
+			"marker": "sd-end"
+		},
+		"sd-launch": {
+			"marker": "sd-launch"
+		},
+		"sd-observe": {
+			"after_dir": "700",
+			"after_file": "640",
+			"after_logfile": "600",
+			"after_logs": "700",
+			"after_target": "755",
+			"bin_link": "yes",
+			"late": "yes",
+			"marker": "sd-observe",
+			"pane_mode": "0700",
+			"shell_alive": "yes",
+			"shell_under_zmx": "yes",
+			"socket_count": "1",
+			"socket_gow": "0"
+		},
+		"sd-plant": {
+			"before_dir": "755",
+			"before_file": "640",
+			"before_logfile": "600",
+			"before_logs": "775",
+			"before_target": "755",
+			"bin_link": "yes",
+			"marker": "sd-plant"
+		},
+		"sd-tools": {
+			"marker": "sd-tools",
+			"yen_before": "absent"
+		}
+	}
+}

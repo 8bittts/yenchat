@@ -1,0 +1,235 @@
+{
+	"answers": {},
+	"apple_events": {
+		"prompts": 0,
+		"requests": 35
+	},
+	"apps": {
+		"candidate": {
+			"commit": "89092a06114aab6269ec1fc1fb72efe8d3c35c51",
+			"executable_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+			"manifest_sha256": "80d55df58feed44b66ee10956c61c68dea77379a64a7d3233ee3a5adf3599e31",
+			"tar_sha256": "9e8b011e100ffeeb22d9cbc64526f9e4aff0cec30880d43b8d28e68898d8505b"
+		},
+		"release": {
+			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+			"executable_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+			"version": "1.313"
+		}
+	},
+	"boot": {
+		"kickstart": false,
+		"ready_seconds": 36,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		},
+		"start_exit": 0,
+		"start_seconds": 35
+	},
+	"builds": {},
+	"cleanup": {
+		"deleted": true,
+		"host_after": {
+			"disk_free_gib": 73,
+			"memory_free_percent": 75,
+			"pressure_level": 1
+		},
+		"stop_seconds": 11
+	},
+	"cli": null,
+	"commands": [],
+	"copies": {},
+	"counters": {},
+	"ends": [],
+	"environment": {},
+	"ephemeral": null,
+	"evidence": "executed",
+	"facts": [
+		{
+			"fact": "failure-classes",
+			"holds": false,
+			"observed": "unknown host key under BatchMode: 0; changed host key: 15; no key signs in without a prompt: 16; connection refused: 10; YEN not installed on the peer: 12",
+			"session": "run",
+			"stage": "loopback"
+		},
+		{
+			"fact": "user-config",
+			"holds": false,
+			"observed": "RemoteCommand in the config: 0; RequestTTY force in the config: 0; a LocalForward that cannot bind: 0; ProxyJump through a jump host: 16; control: the jump host is on the path (its key refused): 16; control: plain ssh with that LocalForward fails: 255",
+			"session": "run",
+			"stage": "loopback"
+		},
+		{
+			"fact": "list-detached",
+			"holds": false,
+			"observed": "list: 0; session listed as detached: empty",
+			"session": "run",
+			"stage": "loopback"
+		},
+		{
+			"fact": "reattach",
+			"holds": false,
+			"observed": "reattach after the link is cut (kill): 141; reattach after the link is cut (stall): 141; list after reconnects: 0; same session, same start time: empty",
+			"session": "run",
+			"stage": "loopback"
+		},
+		{
+			"fact": "attach-never-creates",
+			"holds": false,
+			"observed": "attach to a session the peer does not have: 0; the attach created no socket on the peer: socket",
+			"session": "run",
+			"stage": "loopback"
+		},
+		{
+			"fact": "stale-not-live",
+			"holds": false,
+			"observed": "1.313 unreachable, candidate detached",
+			"session": "run",
+			"stage": "loopback"
+		},
+		{
+			"fact": "stale-parity",
+			"holds": false,
+			"observed": "exit 0 and 0, listing differs, socket after absent and socket",
+			"session": "run",
+			"stage": "loopback"
+		}
+	],
+	"faults": [],
+	"finished": true,
+	"found": {},
+	"generator": "scripts/rebuild/99-guest-sessions.ts --run",
+	"host_before": {
+		"disk_free_gib": 73,
+		"memory_free_percent": 75,
+		"pressure_level": 1
+	},
+	"id": "se-cli-loopback-control",
+	"idle_wait_seconds": 0,
+	"kind": "session-cases",
+	"launches": [],
+	"layouts": {},
+	"looks": {},
+	"loopback": {
+		"checks": {
+			"ProxyJump through a jump host": {
+				"actual": "16",
+				"expected": "0"
+			},
+			"RemoteCommand in the config": {
+				"actual": "0",
+				"expected": "0"
+			},
+			"RequestTTY force in the config": {
+				"actual": "0",
+				"expected": "0"
+			},
+			"YEN not installed on the peer": {
+				"actual": "12",
+				"expected": "12"
+			},
+			"a LocalForward that cannot bind": {
+				"actual": "0",
+				"expected": "0"
+			},
+			"attach to a session the peer does not have": {
+				"actual": "0",
+				"expected": "14"
+			},
+			"changed host key": {
+				"actual": "15",
+				"expected": "15"
+			},
+			"connection refused": {
+				"actual": "10",
+				"expected": "10"
+			},
+			"control: plain ssh with that LocalForward fails": {
+				"actual": "255",
+				"expected": "255"
+			},
+			"control: the jump host is on the path (its key refused)": {
+				"actual": "16",
+				"expected": "16"
+			},
+			"list": {
+				"actual": "0",
+				"expected": "0"
+			},
+			"list after reconnects": {
+				"actual": "0",
+				"expected": "0"
+			},
+			"no key signs in without a prompt": {
+				"actual": "16",
+				"expected": "16"
+			},
+			"reattach after the link is cut (kill)": {
+				"actual": "141",
+				"expected": "0"
+			},
+			"reattach after the link is cut (stall)": {
+				"actual": "141",
+				"expected": "0"
+			},
+			"same session, same start time": {
+				"actual": "",
+				"expected": ""
+			},
+			"session listed as detached": {
+				"actual": "",
+				"expected": "detached"
+			},
+			"the attach created no socket on the peer": {
+				"actual": "socket",
+				"expected": "absent"
+			},
+			"unknown host key under BatchMode": {
+				"actual": "0",
+				"expected": "11"
+			}
+		},
+		"exit": 1,
+		"installed_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+		"running_pid": null,
+		"stale": {
+			"candidate": {
+				"exit": 0,
+				"output_sha256": "1eabca2e06aef9da6037629b216bc475404343a02ab7648805487020c873b882",
+				"socket_after": "socket",
+				"state": "detached"
+			},
+			"release": {
+				"exit": 0,
+				"output_sha256": "dd66f0aecdc02ebdcacc525ac6bf915adcb6f74b72213846c907e222f91bd1c9",
+				"socket_after": "absent",
+				"state": "unreachable"
+			}
+		}
+	},
+	"panes": [],
+	"plan_sha256": "fc9d9f26e3e00d2cc49569f1a95a8b3a73c33bdcc2cca83a36de30c4fb5c2158",
+	"stamps": {},
+	"steps": [
+		"clone 0",
+		"identify 1",
+		"sv-tools 1",
+		"install 30",
+		"sv-stage-release 1",
+		"sv-stage-candidate 2",
+		"cli 2",
+		"se-tools 0",
+		"se-scripts 0",
+		"se-home 0",
+		"sessions 0",
+		"sv-replace-candidate 1",
+		"se-loopback 7",
+		"se-stale 3",
+		"se-apple-events 4"
+	],
+	"watches": {}
+}
