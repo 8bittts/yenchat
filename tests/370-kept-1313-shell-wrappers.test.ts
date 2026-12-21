@@ -41,6 +41,9 @@ const REMOVED: [string, string][] = [
 	["gitlazy", "gitlazy"],
 	["yengit", "yengit"],
 	["gityen", "gityen"],
+	["yenide", "ide"],
+	["yenwhy", "ide"],
+	["eval '??'", "ide"],
 ];
 /** The 1.313 companion stubs, which live in the kept shell's own memory. */
 const COMPANIONS = ["chat", "mail", "email", "calendar"];

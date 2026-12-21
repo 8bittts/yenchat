@@ -5,28 +5,17 @@ import { join } from "node:path";
 import { CliBundle, plain } from "./fixtures/cli-bundle";
 
 // YEN 2.000 ships without the IDE command family and the agents board
-// (_docs/todos.md, IDE removal). `yen ide` and `yen agents` stay retired names:
-// with any arguments each prints one line on standard error, nothing on
-// standard output, exits 127, and starts no other process. A 1.313 shell that
-// a persistent session keeps alive still runs `yen ide detect` on `cd`, so the
-// stub must end before anything else runs. The text follows the retired
-// companion commands (chat, mail, calendar) in the shell integration.
+// (_docs/todos.md, IDE removal). 2.000 is a reset: `yen ide` and `yen agents`
+// are unknown commands with no retirement stub. With any arguments each exits
+// 1, names itself and points to help on standard output, and runs no program
+// of that name. A 1.313 shell that a persistent session keeps alive still runs
+// `yen ide detect` on `cd`; tests/370 proves that it evaluates none of that
+// output.
 
 const ROOT = join(import.meta.dir, "..");
 const YEN = join(ROOT, "yen-cli/bin/yen");
-const retired = (name: string) =>
-	`${name}: retired YEN command; use the dedicated app or current workflow instead\n`;
-
-// A process that tries to start another one gets EPERM from fork(2), and bash
-// prints the error, so a stub that starts nothing is the only clean run.
-const NO_FORK = "(version 1)(allow default)(deny process-fork)";
-const noFork = (args: string[]) =>
-	spawnSync("/usr/bin/sandbox-exec", ["-p", NO_FORK, YEN, ...args], {
-		cwd: ROOT,
-		encoding: "utf8",
-		env: { HOME: "/Users/dev", NODE_ENV: "test", PATH: "/usr/bin:/bin" },
-		timeout: 30_000,
-	});
+const unknown = (name: string) =>
+	`\nUnknown command: ${name}\n\nRun yen help to see available commands.\n\n`;
 
 const CALLS: [string, string[]][] = [
 	["ide", []],
@@ -40,41 +29,30 @@ const CALLS: [string, string[]][] = [
 	["agents", ["timeline", "--tail", "5"]],
 ];
 
-describe("yen ide and yen agents are retired", () => {
-	for (const [name, args] of CALLS) {
-		test(`yen ${[name, ...args].join(" ")} prints the retirement line and exits 127 without starting a process`, () => {
-			const r = noFork([name, ...args]);
-			expect(r.error).toBeUndefined();
-			expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({
-				status: 127,
-				stdout: "",
-				stderr: retired(name),
-			});
-		});
-	}
-
-	test("the same sandbox stops a command that starts a process", () => {
-		const r = noFork(["version"]);
-		expect(r.status).not.toBe(0);
-		expect(r.stderr).toContain("fork: Operation not permitted");
-	});
-});
-
 describe("the bundled CLI", () => {
 	let app: CliBundle | undefined;
 	afterEach(() => app?.remove());
 
-	test("retires both commands in the app's folder shape", () => {
+	test("treats yen ide and yen agents as unknown commands that run nothing", () => {
 		app = new CliBundle();
-		for (const name of ["ide", "agents"]) {
-			const r = app.run([name, "status"]);
-			expect({ status: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({
-				status: 127,
-				stdout: "",
-				stderr: retired(name),
+		app.onPath("ide");
+		app.onPath("agents");
+		for (const [name, args] of CALLS) {
+			const r = app.run([name, ...args]);
+			expect({
+				call: [name, ...args].join(" "),
+				status: r.status,
+				stdout: plain(r.stdout),
+				stderr: r.stderr,
+			}).toEqual({
+				call: [name, ...args].join(" "),
+				status: 1,
+				stdout: unknown(name),
+				stderr: "",
 			});
 		}
-	});
+		expect(app.calls()).toEqual([]);
+	}, 60_000);
 
 	test("holds no IDE library, command or fixture", () => {
 		app = new CliBundle();
