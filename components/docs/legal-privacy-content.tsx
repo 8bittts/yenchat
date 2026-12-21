@@ -80,13 +80,10 @@ function DesktopPrivacy() {
 			<div>
 				<h3 className="text-heading-sm mb-2">Speech-to-text</h3>
 				<p className="text-body-sm text-text-muted mb-4">
-					Voice dictation uses Apple&apos;s macOS Speech frameworks. YEN does
-					not receive audio or transcripts and does not run a YEN speech
-					service. YEN uses Apple&apos;s on-device SpeechAnalyzer when
-					available. Its fallback uses the legacy recognizer, which requests
-					on-device recognition when Apple reports support; otherwise
-					Apple&apos;s Speech framework can use Apple&apos;s network service.
-					Apple controls its processing and speech assets.
+					Voice dictation uses Apple&apos;s on-device SpeechAnalyzer. Dictation
+					runs entirely on your Mac and never sends audio off it. YEN does not
+					receive audio or transcripts and does not run a YEN speech service.
+					macOS downloads and manages the speech assets.
 				</p>
 			</div>
 
@@ -257,9 +254,7 @@ function DataSharingPrivacy() {
 				<ul className="list-disc pl-6 text-body-sm text-text-muted space-y-1 mb-4">
 					<li>
 						<code className="inline-code-brand">Apple macOS Speech</code> —
-						speech recognition and language-asset management by macOS, including
-						Apple&apos;s service when the legacy recognizer cannot run
-						on-device.
+						on-device speech recognition and language-asset management by macOS.
 					</li>
 					<li>
 						<code className="inline-code-brand">Sparkle</code> — embedded macOS

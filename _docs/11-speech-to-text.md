@@ -5,16 +5,15 @@ Code is in `yen-terminal/overlays/macos/Sources/Features/Dictation/`; `Dictation
 
 ## Platform Policy
 
-| Recognizer selection | Recognizer | Session limit |
-|-------|------------|---------------|
-| Default | `SpeechAnalyzer` with `DictationTranscriber`, on-device after language assets install | None from YEN; Apple can still end a session on an input, asset or resource error |
-| Runtime fallback | `SFSpeechRecognizer`, on-device when Apple reports support, otherwise Apple's service | YEN stops at 60 seconds and inserts what it has; release and re-press to continue |
+Dictation has one recognizer: `SpeechAnalyzer` with `DictationTranscriber`, on this Mac after the language assets install.
+YEN sets no session limit; Apple can still end a session on an input, asset or resource error.
+Dictation never sends audio off the Mac, and YEN runs no speech service and never receives audio or transcripts.
+When no on-device model serves the current language, the recognizer reports `recognizerIsUnavailable` and Dictation shows a plain "not available on this Mac" state: the Settings > Dictation caution, the menu detail with an Open Language & Region Settings action, and the recovery toast or notification on a press.
 
-If `SpeechAnalyzer` reports hard unavailability at runtime, YEN falls back to the legacy recognizer, including its 60-second limit and on-device availability rules.
-YEN runs no speech service and never receives audio or transcripts.
+**Public claims.** Say what the public APIs guarantee: Apple frameworks, on this Mac only, no YEN service, no API key, no added binary size, language support that follows macOS and the installed assets.
+Never claim an accuracy figure, a private model architecture, a daemon topology, or "unlimited" duration.
 
-**Public claims.** Say what the public APIs guarantee: Apple frameworks, no YEN service, no API key, no added binary size, language support that follows macOS and the installed assets.
-Never claim an accuracy figure, a private model architecture, a daemon topology, or "unlimited" duration, and never justify the 60-second timer with undocumented Apple behavior; it is YEN's own safeguard.
+**Speech Recognition permission.** The Settings row and the Speech Recognition authorization check stay, because the macOS 27 SDK and Apple's documentation do not say that on-device `SpeechAnalyzer` works without it; drop them only after a running-app test proves it.
 
 ## Session Contract
 
@@ -22,13 +21,13 @@ States: `idle -> starting -> listening -> stopping -> inserting -> idle`, with e
 
 - `onReady` is the only entry to `listening`: locale and model work, `prepareToAnalyze(in:)`, tap installation and `AVAudioEngine.start()` all finish first.
   Releasing the key during startup cancels the pending start, and the overlay never appears.
-- Normal stops (key release, legacy timeout, pause) insert only the recognizer's final result.
+- A normal stop (key release) inserts only the recognizer's final result.
   Partial text is used only for failure stops (recognizer error, watchdog, forced reset) or a `SpeechAnalyzer` stop that finalized with an error.
 - Recognizers return an explicit stop payload with separate `finalText` and `fallbackText`; the controller never infers "final" from the last preview string.
 - Insertions are serialized in completion order so a stop-and-restart cannot cancel a finished transcript; a hard reset bumps the queue epoch and drops stale work.
 - A completed task clears the queue only if it still owns the tail, restoring immediate insertion when translation is disabled.
 - A stop watchdog force-resets a wedged finalization.
-- Each session logs `session`, `state`, `stop_cause`, `fallback_used`, the recognizer, and `key_up_to_insert_ms` to stdout through `print()`.
+- Each session logs `session`, `state`, `stop_cause`, `fallback_used` and `key_up_to_insert_ms` to stdout through `print()`.
 
 **`SpeechAnalyzer` finalization.** `finalizeAndFinishThroughEndOfInput()` guarantees results are published, not that `resultsTask` has drained them.
 Never call `deliverFinalResult()` from the finalization task: its `reset()` cancels `resultsTask` and drops buffered final segments, which is how transcripts were clipped.
@@ -38,12 +37,9 @@ Snapshot the active analyzer before launching the finalization task, and finish 
 **Startup guards.** Authorization decisions, abort cleanup, and recognizer callbacks have separate controller methods.
 A permission reply must still match the active session before it can start capture or abort that session.
 Model prepare times out at 20s and install at 180s; a stalled asset reservation is released and retried once.
-A microphone conversion failure stops the session through the recoverable error path, keeps the last partial, and selects the legacy recognizer for the next session.
+A microphone conversion failure stops the session through the recoverable error path and keeps the last partial.
 Result-stream errors surface through recognizer error callbacks, never only the console.
 There is no eager init-time warm-up; it front-loads launch latency and shows "listening" before capture is live.
-
-**Legacy recognizer.** Shutdown keeps both `request.endAudio()` and `task.finish()`; removing either clips the last partial.
-It refreshes its locale when `Locale.current` changed since the last session and on `NSLocale.currentLocaleDidChangeNotification`, deferring while a session is active.
 
 **Measured, left alone.** The converter uses `primeMethod = .none`, and a stop-path measurement found no frames after the first pass, so there is no drain loop.
 The macOS 27 SDK includes `AnalyzerInputConverter` and `CaptureInputSequenceProvider`, but YEN still uses its existing converter and capture pipeline.
@@ -73,7 +69,6 @@ After cross-app paste the transcript stays on the clipboard, because delivery ca
 
 `DictationHotKey` uses a session-level `CGEventTap`, not Carbon hot keys, so it consumes the event before any app sees it.
 It requires exact Option + Space, consumes every keyDown including repeats (otherwise the terminal bell rings), stops when Option is released first, and re-enables the tap if the system disables it.
-"Pause Dictation" does not release the tap.
 macOS delivers no key event to the tap while Secure Input is on, so the hotkey starts nothing when a password field already has focus, and that field receives Option + Space as a character.
 The Secure Input rule in Insertion therefore runs only when Secure Input turns on after the session starts.
 
@@ -85,10 +80,10 @@ The session controller keeps the raw partial for finalization; each deferred fra
 A partial that returns to the displayed text cancels any superseded queued frame.
 VoiceOver sees one updating `Dictation` element.
 A generation counter stops a late fade-out from hiding a new session.
-Startup and local-speech failures never show the overlay; recovery lives in the menu and notifications.
+Startup and local-speech failures never show the overlay; recovery lives in the menu, the recovery toast and notifications.
 
 The menu bar item blinks `record.circle` while recording (not a microphone, which macOS already shows) and is a template `waveform` when idle under Launch at Login.
-Its menu shows the state (`enabled`, `paused`, `blocked`, pending login approval), the fixed shortcut, pause and resume, and recovery actions for each permission, sound input, and the local speech service.
+Its menu shows the state (`enabled`, `blocked`, pending login approval), the fixed shortcut, Turn Off Dictation, and recovery actions for each permission, sound input, the language, and the local speech service.
 
 ## Permissions
 
@@ -96,8 +91,10 @@ Accessibility (hotkey), Microphone and Speech Recognition are required.
 `DictationPermissionController` owns authorization, permission snapshots, polling, and background recovery delivery.
 `DictationController` retains session teardown and foreground recovery presentation.
 Onboarding and Settings > Dictation > Permissions show live status; Microphone and Speech trigger the native prompt first, and Accessibility is requested only from an explicit Grant.
-A hotkey press never raises a permission prompt; it posts a non-modal recovery notification.
-The permission monitor ticks every 4s (0.6s tolerance) but queries permissions only during capture or finalization, where a revocation tears the session down; at idle it makes no system call, the menu refreshes when it opens, and each hotkey start refreshes the permission snapshot and the speech-service readiness check, unthrottled, before its permission check, so a revocation made at idle gets the permission notice and the legacy fallback can activate before capture.
+A hotkey press never raises a permission prompt or an alert.
+While YEN is active, a missing or revoked permission and a blocked start show the existing Open Settings toast in the visible terminal window, and its action opens Settings > Dictation; with no visible terminal window nothing shows, and the Settings rows and the menu keep the state.
+In the background the same states post a system notification.
+The permission monitor ticks every 4s (0.6s tolerance) but queries permissions only during capture or finalization, where a revocation tears the session down; at idle it makes no system call, the menu refreshes when it opens, and each hotkey start refreshes the permission snapshot and the speech-service readiness check, unthrottled, before its permission check, so a revocation made at idle gets the permission notice and a language change unblocks the start.
 Deep links prefer `Privacy_Accessibility`, `Privacy_Microphone` and `Privacy_SpeechRecognition`, with fallbacks for older releases.
 
 ## Translate-on-Dictate
@@ -114,7 +111,7 @@ Any failure, timeout, missing asset or unsupported pair inserts the original tra
 YEN enumerates Core Audio HAL input devices (aggregate and virtual included, no permission needed) and persists the choice as a device UID in `com.yenchat.yen.dictationSelectedInputDeviceUID`; no value means System Default.
 `AudioObjectID` is never persisted.
 `DictationInputDeviceBinder.apply(to:)` sets the device before the engine's format is read and confirms it by reading `deviceID` back; System Default skips the call so macOS keeps tracking the default.
-A missing or rejected device falls back to the default and records `fallbackReason`, which both recognizers must expose.
+A missing or rejected device falls back to the default and records `fallbackReason`, which the recognizer protocol exposes.
 A device change mid-session stops with `RecognizerError.audioDeviceChanged` instead of splicing in another microphone; a picker change applies to the next session.
 
 `SettingsController.dictationInputDeviceOptions` is seeded eagerly by `makeDictationInputDeviceOptions()`.
@@ -122,19 +119,19 @@ Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
 
 ## Design Decisions
 
-- **`DictationTranscriber`, not `SpeechTranscriber`.** It shares the keyboard-dictation model, formats punctuation and capitalization for field insertion, covers the broader legacy locale set, and keeps one recognizer path whose fixes are already proven.
+- **`DictationTranscriber`, not `SpeechTranscriber`.** It shares the keyboard-dictation model, formats punctuation and capitalization for field insertion, and covers the broader keyboard-dictation locale set.
   `SpeechTranscriber`'s advantage was measured on far-field long-form audio; switch only for real meeting transcription, and only after a hardware A/B on short hold-to-talk utterances.
 - **Assets.** Resolve the locale with `DictationTranscriber.supportedLocale(equivalentTo:)`, request assets through `AssetInventory`, and start capture only when they are ready; setup state goes to status surfaces, never transcript text.
 - **No voice activity detection.** Hold-to-talk stays the default for an explicit privacy boundary; `SpeechDetector` would need an opt-in setting, debounce, and false-trigger measurement first.
-- **Audio tap API.** `DictationAudioEngineTap` installs the tap for both recognizers with `installAudioTap(onBus:bufferSize:format:tapProvider:)`; `installTap(onBus:bufferSize:format:block:)` is deprecated in macOS 27.
-  The tap provider is `@Sendable` and receives a read-only buffer, so the tap hands each recognizer its own copy (`AVAudioPCMBuffer(copying:)`) and keeps its level throttle behind a lock.
-  `install` throws when the node rejects the format, and both recognizers treat that as a failed start.
+- **Audio tap API.** `DictationAudioEngineTap` installs the tap with `installAudioTap(onBus:bufferSize:format:tapProvider:)`; `installTap(onBus:bufferSize:format:block:)` is deprecated in macOS 27.
+  The tap provider is `@Sendable` and receives a read-only buffer, so the tap hands the recognizer its own copy (`AVAudioPCMBuffer(copying:)`) and keeps its level throttle behind a lock.
+  `install` throws when the node rejects the format, and the recognizer treats that as a failed start.
   `DictationInputDeviceBinder` reaches the input unit through `withAUAudioUnit`, never the deprecated `auAudioUnit` property.
   The test host has no microphone permission, so the tests that need a live tap are skipped there; a change to the tap needs the live matrix in [09-quality.md](09-quality.md) before it ships.
 
 ## Verification
 
-Automated coverage drives the coordinator and controller headlessly: short utterances, sessions past 60 seconds, re-press during finalization, insertion ordering, final-only versus fallback insertion, the watchdog, and revocation at each phase.
+Automated coverage drives the coordinator and controller headlessly: short utterances, re-press during finalization, insertion ordering, final-only versus fallback insertion, the watchdog, revocation at each phase, a language with no on-device model, and the recovery toast.
 Real TCC timing and live target apps need the manual matrix: `scripts/native/02-dictation-live-matrix.sh capture`, the runbook `_docs/09-quality.md`, then `... report`.
 Run it from Terminal.app or iTerm2 with `/Applications/YEN.app` quit, because two instances fight for the always-on hotkey tap.
 
@@ -146,5 +143,5 @@ Run it from Terminal.app or iTerm2 with `/Applications/YEN.app` quit, because tw
 | No microphone or speech prompt, or YEN missing from the list | Use Grant to trigger the native prompt; in a release build verify entitlements with `codesign -d --entitlements -` |
 | Dictation shows a local speech warning | Follow the detail under Settings > Dictation > Permissions; the status refreshes every few seconds while the pane is open |
 | Launch at Login stays pending | Approve YEN in System Settings > General > Login Items |
-| Stops at 60 seconds | Expected whenever the legacy recognizer is active |
+| Says Dictation is not available on this Mac | No on-device model serves the language; choose a supported language in System Settings > General > Language & Region, then use Re-check Local Speech Service |
 | Bell rings while holding the key | The hotkey stopped consuming key repeats |

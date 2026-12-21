@@ -56,7 +56,7 @@ enum DictationEnablement {
 }
 
 /// Orchestrates speech-to-text dictation with Option + Space hotkey.
-/// Uses SpeechAnalyzer (macOS 26+) or SFSpeechRecognizer (fallback) for speech-to-text conversion.
+/// Speech is recognized on this Mac only, through `SpeechAnalyzerRecognizer`.
 @MainActor
 final class DictationController: NSObject, NSMenuDelegate {
     static let shared = DictationController()
@@ -98,10 +98,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     ) -> Void
     typealias PrivacyDestinationProvider = @MainActor () -> [PrivacyDestination]
     typealias HotkeyPressedProvider = @MainActor () -> Bool
-    typealias MaxDurationScheduler = @MainActor (
-        _ interval: TimeInterval,
-        _ handler: @escaping @Sendable @MainActor () -> Void
-    ) -> ScheduledWork
     typealias StopWatchdogScheduler = @MainActor (
         _ delay: Duration,
         _ handler: @escaping @Sendable @MainActor () -> Void
@@ -114,26 +110,13 @@ final class DictationController: NSObject, NSMenuDelegate {
     typealias SecureEventInputProvider = @MainActor () -> Bool
     typealias BackgroundRecoveryReporter = @MainActor (_ title: String, _ body: String) -> Void
 
-    private var recognizer: DictationRecognizerProtocol
-    /// Allocate the legacy recognizer and its locale observer only when fallback is needed.
-    private var legacyRecognizerInstance: DictationRecognizerProtocol?
-    /// Lazily materializes (and caches) the legacy recognizer on first read. The class and
-    /// its only reader (`activateLegacyRecognizerFallback`) are `@MainActor`, so the cache
-    /// mutation inside this getter is race-free.
-    private var legacyRecognizer: DictationRecognizerProtocol {
-        if let legacyRecognizerInstance { return legacyRecognizerInstance }
-        let created = DictationRecognizer()
-        legacyRecognizerInstance = created
-        return created
-    }
-    private var usingLegacyRecognizerFallback: Bool
+    private let recognizer: DictationRecognizerProtocol
     private let translationPostProcessor: DictationTranslationPostProcessor
     private let permissions: DictationPermissionController
     private let insertionCoordinator: DictationInsertionCoordinator
     private typealias CapturedInsertionTarget = DictationInsertionCoordinator.CapturedInsertionTarget
     private let overlay = DictationOverlay()
     private let hotkeyPressedProvider: HotkeyPressedProvider
-    private let maxDurationScheduler: MaxDurationScheduler
     private let stopWatchdogScheduler: StopWatchdogScheduler
     private let appIsActiveProvider: AppIsActiveProvider
     private let suppressInteractiveUI: Bool
@@ -151,7 +134,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     enum StopCause: String, Equatable {
         case hotkeyRelease
         case recognizerError
-        case legacyTimeout
         case watchdog
         case forcedReset
 
@@ -159,7 +141,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             switch self {
             case .recognizerError, .watchdog, .forcedReset:
                 return true
-            case .hotkeyRelease, .legacyTimeout:
+            case .hotkeyRelease:
                 return false
             }
         }
@@ -175,11 +157,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         case responderChainPaste = "responder-chain-paste"
         case remoteCommandVPaste = "remote-command-v-paste"
         case manualRecoveryRequired = "manual-recovery-required"
-    }
-
-    private enum StopCompletionStrategy {
-        case stopRecognizer
-        case completeImmediatelyWithFallback
     }
 
     enum InsertionTargetGate: Equatable {
@@ -227,7 +204,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         set { captureSession.pendingStart = newValue }
     }
     private var pendingStopInsertionTarget: (token: UUID, target: CapturedInsertionTarget?)?
-    private var maxDurationTimer: ScheduledWork?
     private var blinkTimer: Timer?
     private var indicatorVisible = true
     private var localServiceIssue: LocalServiceIssue?
@@ -279,7 +255,9 @@ final class DictationController: NSObject, NSMenuDelegate {
 
         var openActionTitle: String {
             switch self {
-            case .recognizerUnavailable, .runtimeFailure:
+            case .recognizerUnavailable:
+                return DictationCopy.openLanguageSettingsTitle
+            case .runtimeFailure:
                 return DictationCopy.openSpeechRecognitionSettingsTitle
             case .noAudioInput:
                 return DictationCopy.openSoundInputSettingsTitle
@@ -290,7 +268,9 @@ final class DictationController: NSObject, NSMenuDelegate {
 
         var openAction: MenuState.PrimaryAction {
             switch self {
-            case .recognizerUnavailable, .runtimeFailure:
+            case .recognizerUnavailable:
+                return .openLanguageSettings
+            case .runtimeFailure:
                 return .openSpeechRecognitionSettings
             case .noAudioInput:
                 return .openSoundInputSettings
@@ -413,9 +393,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         return image
     }
 
-    /// Maximum dictation duration — safety limit for the SFSpeechRecognizer runtime fallback
-    private let maxDurationSeconds: TimeInterval = 60.0
-
     /// Blink interval for recording indicator
     private let blinkIntervalSeconds: TimeInterval = 0.5
     private static let startupIssueRefreshIntervalSeconds: CFAbsoluteTime = 8.0
@@ -427,14 +404,11 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     init(
         recognizer: DictationRecognizerProtocol,
-        legacyRecognizer: DictationRecognizerProtocol? = nil,
-        usingLegacyRecognizerFallback: Bool = false,
         translationPostProcessor: DictationTranslationPostProcessor = DictationTranslationPostProcessor(),
         clipboardRestoreScheduler: DictationClipboardRestoreScheduler? = nil,
         permissionAuthorizer: PermissionAuthorizer? = nil,
         privacyDestinationProvider: PrivacyDestinationProvider? = nil,
         hotkeyPressedProvider: @escaping HotkeyPressedProvider = { DictationHotKey.shared.isPressed },
-        maxDurationScheduler: @escaping MaxDurationScheduler = DictationController.liveMaxDurationScheduler,
         stopWatchdogScheduler: @escaping StopWatchdogScheduler = DictationController.liveStopWatchdogScheduler,
         transcriptInserter: TranscriptInserter? = nil,
         appIsActiveProvider: @escaping AppIsActiveProvider = { NSApp.isActive },
@@ -450,8 +424,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         syntheticEventSource: CGEventSource? = nil
     ) {
         self.recognizer = recognizer
-        self.legacyRecognizerInstance = legacyRecognizer
-        self.usingLegacyRecognizerFallback = usingLegacyRecognizerFallback
         self.translationPostProcessor = translationPostProcessor
         self.permissions = DictationPermissionController(
             permissionAuthorizer: permissionAuthorizer,
@@ -460,7 +432,6 @@ final class DictationController: NSObject, NSMenuDelegate {
             suppressInteractiveUI: suppressInteractiveUI
         )
         self.hotkeyPressedProvider = hotkeyPressedProvider
-        self.maxDurationScheduler = maxDurationScheduler
         self.stopWatchdogScheduler = stopWatchdogScheduler
         self.appIsActiveProvider = appIsActiveProvider
         self.suppressInteractiveUI = suppressInteractiveUI
@@ -482,21 +453,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     deinit {
         if let livePreviewPreferenceObserver {
             NotificationCenter.default.removeObserver(livePreviewPreferenceObserver)
-        }
-    }
-
-    private static func liveMaxDurationScheduler(
-        interval: TimeInterval,
-        handler: @escaping @Sendable @MainActor () -> Void
-    ) -> ScheduledWork {
-        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
-            Task { @MainActor in
-                handler()
-            }
-        }
-        timer.tolerance = min(1.0, interval * 0.1)
-        return ScheduledWork {
-            timer.invalidate()
         }
     }
 
@@ -611,6 +567,11 @@ final class DictationController: NSObject, NSMenuDelegate {
             }
         case .openSpeechRecognitionSettings:
             openSettings(for: .speechRecognition)
+        case .openLanguageSettings:
+            SystemSettingsOpener.open(candidates: [
+                "x-apple.systempreferences:com.apple.Localization-Settings.extension",
+                "x-apple.systempreferences:com.apple.Localization"
+            ])
         case .openSoundInputSettings:
             openSoundInputSettings()
         case .activateYEN:
@@ -640,8 +601,8 @@ final class DictationController: NSObject, NSMenuDelegate {
     ///   start's permission check as a denial, not as a teardown of the new
     ///   session that would skip the permission notice;
     /// - the startup service issue, unthrottled and replacing a persisted
-    ///   one, so the legacy fallback can activate before capture and a
-    ///   microphone connected since the last check unblocks the start.
+    ///   one, so a microphone connected or a language changed since the last
+    ///   check unblocks the start.
     private func refreshStartReadinessWhileIdle() {
         guard !Self.hasActiveCaptureSession(
             pendingStart: pendingStart,
@@ -715,12 +676,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     var testingOverlayVisible: Bool {
         overlayVisibleForTesting
-    }
-
-    /// True once the legacy recognizer has actually been materialized. Guards the
-    /// macOS 26 optimization that keeps it nil until the first fallback activation.
-    var testingLegacyRecognizerMaterialized: Bool {
-        legacyRecognizerInstance != nil
     }
 
     var testingOverlayText: String? {
@@ -879,7 +834,6 @@ final class DictationController: NSObject, NSMenuDelegate {
                     sessionID: sessionID
                 )
                 self.setRecordingIndicator(true)
-                self.startSessionTimeoutIfNeeded()
                 self.showOverlay()
                 self.updateOverlay(text: DictationCopy.overlayListeningLine)
             },
@@ -908,19 +862,9 @@ final class DictationController: NSObject, NSMenuDelegate {
                     activeSessionID: self.activeSessionID,
                     callbackSessionID: sessionID
                 ) else { return }
-                let activatedLegacyFallback = self.tryActivateLegacyRecognizerFallback(
-                    after: error
-                )
-                let notificationIssue: LocalServiceIssue?
-                if activatedLegacyFallback {
-                    self.localServiceIssue = self.startupLocalServiceIssue()
-                    notificationIssue = self.localServiceIssue
-                } else {
-                    let mappedIssue = Self.mapRecognizerErrorToLocalServiceIssue(error)
-                    let startupIssue = self.startupLocalServiceIssue()
-                    self.localServiceIssue = mappedIssue ?? startupIssue
-                    notificationIssue = mappedIssue ?? startupIssue
-                }
+                let notificationIssue = Self.mapRecognizerErrorToLocalServiceIssue(error)
+                    ?? self.startupLocalServiceIssue()
+                self.localServiceIssue = notificationIssue
                 self.refreshPermissionState(showRevocationNotice: false)
                 if let issue = notificationIssue ?? self.currentLocalServiceIssue,
                    !self.appIsActiveProvider() {
@@ -931,21 +875,13 @@ final class DictationController: NSObject, NSMenuDelegate {
                     sessionID: sessionID,
                     stopCause: .recognizerError
                 )
-                self.stopAndInsert(
-                    trigger: .recognizerError,
-                    completionStrategy: activatedLegacyFallback
-                        ? .completeImmediatelyWithFallback
-                        : .stopRecognizer
-                )
+                self.stopAndInsert(trigger: .recognizerError)
             }
         )
     }
 
     /// Stop listening and insert transcribed text at cursor.
-    private func stopAndInsert(
-        trigger: StopCause,
-        completionStrategy: StopCompletionStrategy = .stopRecognizer
-    ) {
+    private func stopAndInsert(trigger: StopCause) {
         // Cancel pending start if permission check is still in flight
         if let sessionID = captureSession.cancelPendingStartOnStopRequest() {
             recognizer.cancel()
@@ -973,7 +909,6 @@ final class DictationController: NSObject, NSMenuDelegate {
             token: stopRequest.token,
             target: insertionCoordinator.captureInsertionTarget()
         )
-        cancelMaxDurationTimer()
         transitionSessionState(
             to: .stopping,
             reason: "stop-requested-\(trigger.rawValue)",
@@ -988,22 +923,13 @@ final class DictationController: NSObject, NSMenuDelegate {
             stopCause: trigger
         )
 
-        switch completionStrategy {
-        case .stopRecognizer:
-            scheduleStopWatchdog(for: stopRequest.token)
-            recognizer.stopListening { [weak self] stopResult in
-                guard let self else { return }
-                self.completeStopSession(
-                    token: stopRequest.token,
-                    stopResult: stopResult,
-                    fallbackTranscript: self.latestPartialTranscript
-                )
-            }
-        case .completeImmediatelyWithFallback:
-            completeStopSession(
+        scheduleStopWatchdog(for: stopRequest.token)
+        recognizer.stopListening { [weak self] stopResult in
+            guard let self else { return }
+            self.completeStopSession(
                 token: stopRequest.token,
-                stopResult: .empty,
-                fallbackTranscript: latestPartialTranscript
+                stopResult: stopResult,
+                fallbackTranscript: self.latestPartialTranscript
             )
         }
     }
@@ -1028,7 +954,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
         let insertionTarget = takePendingStopInsertionTarget(for: token)
         cancelStopWatchdog(for: token)
-        cancelMaxDurationTimer()
         livePreview.reset()
         setRecordingIndicator(false)
         let fallbackUsed = outcome.insertionDecision?.source == .fallback
@@ -1263,21 +1188,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// Start timeout only for recognizers with fixed session limits (legacy fallback).
-    private func startSessionTimeoutIfNeeded() {
-        cancelMaxDurationTimer()
-        guard recognizer.requiresSessionTimeout else { return }
-        maxDurationTimer = maxDurationScheduler(maxDurationSeconds) { [weak self] in
-            self?.stopAndInsert(trigger: .legacyTimeout)
-        }
-    }
-
-    /// Cancel the max duration timer.
-    private func cancelMaxDurationTimer() {
-        maxDurationTimer?.cancel()
-        maxDurationTimer = nil
-    }
-
     private func completeQueuedInsertion(taskID: UUID) {
         guard insertionQueueTaskID == taskID else { return }
         insertionQueueTask = nil
@@ -1340,7 +1250,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         )
         recognizer.cancel()
         cancelStopWatchdog()
-        cancelMaxDurationTimer()
         livePreview.reset()
         resetQueuedInsertions()
         pendingStopInsertionTarget = nil
@@ -1374,7 +1283,7 @@ final class DictationController: NSObject, NSMenuDelegate {
 
         sessionState = newState
         print(
-            "DictationController: session_state_transition session=\(sessionID?.uuidString ?? "none") from=\(previousState.rawValue) to=\(newState.rawValue) reason=\(reason) recognizer=\(activeRecognizerLabel)"
+            "DictationController: session_state_transition session=\(sessionID?.uuidString ?? "none") from=\(previousState.rawValue) to=\(newState.rawValue) reason=\(reason)"
         )
     }
 
@@ -1390,8 +1299,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         var fields: [String] = [
             "event=\(event)",
             "session=\(sessionID?.uuidString ?? "none")",
-            "state=\(sessionState.rawValue)",
-            "recognizer=\(activeRecognizerLabel)"
+            "state=\(sessionState.rawValue)"
         ]
 
         if let stopCause {
@@ -1418,30 +1326,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     /// what made the original downgrade silent.
     var lastInputDeviceFallbackReason: String? {
         recognizer.inputDeviceBinding.fallbackReason
-    }
-
-    private var activeRecognizerLabel: String {
-        recognizer.requiresSessionTimeout ? "SFSpeechRecognizer" : "SpeechAnalyzer"
-    }
-
-    private func tryActivateLegacyRecognizerFallback(
-        after error: DictationRecognizer.RecognizerError
-    ) -> Bool {
-        guard Self.shouldActivateLegacyRecognizerFallback(
-            usingLegacyRecognizerFallback: usingLegacyRecognizerFallback,
-            isSpeechAnalyzerActive: !recognizer.requiresSessionTimeout,
-            error: error
-        ) else { return false }
-        activateLegacyRecognizerFallback(reason: "runtime-\(error)")
-        return true
-    }
-
-    private func activateLegacyRecognizerFallback(reason: String) {
-        guard !usingLegacyRecognizerFallback else { return }
-        print("DictationController: switching to legacy recognizer fallback (\(reason))")
-        recognizer.cancel()
-        recognizer = legacyRecognizer
-        usingLegacyRecognizerFallback = true
     }
 
     private func showOverlay() {
@@ -1530,7 +1414,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             case none
             case openMissingPermission
             case openSpeechRecognitionSettings
-
+            case openLanguageSettings
             case openSoundInputSettings
             case activateYEN
         }
@@ -1601,16 +1485,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         stopTokenMatches: Bool
     ) -> Bool {
         isStopping && stopTokenMatches
-    }
-
-    static func shouldActivateLegacyRecognizerFallback(
-        usingLegacyRecognizerFallback: Bool,
-        isSpeechAnalyzerActive: Bool,
-        error: DictationRecognizer.RecognizerError
-    ) -> Bool {
-        guard !usingLegacyRecognizerFallback else { return false }
-        guard isSpeechAnalyzerActive else { return false }
-        return error == .recognizerIsUnavailable
     }
 
     static func shouldAcceptSessionCallback(
@@ -1827,7 +1701,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
     }
 
-    static func mapRecognizerErrorToLocalServiceIssue(_ error: DictationRecognizer.RecognizerError?) -> LocalServiceIssue? {
+    static func mapRecognizerErrorToLocalServiceIssue(_ error: DictationRecognizerError?) -> LocalServiceIssue? {
         guard let error else { return nil }
         switch error {
         case .recognizerIsUnavailable:
@@ -2054,23 +1928,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         if let override = Self.startupLocalServiceIssueOverrideForTesting {
             return override()
         }
-        let issue = Self.mapRecognizerErrorToLocalServiceIssue(recognizer.startupIssue())
-        guard issue == .recognizerUnavailable else { return issue }
-        guard !usingLegacyRecognizerFallback else { return issue }
-        guard !recognizer.requiresSessionTimeout else { return issue }
-        if let analyzer = recognizer as? SpeechAnalyzerRecognizer,
-           analyzer.startupLocaleSupportStatus() == nil {
-            return nil
-        }
-        guard !Self.hasActiveCaptureSession(
-            pendingStart: pendingStart,
-            isListening: isListening,
-            isStopping: isStopping
-        ) else {
-            return issue
-        }
-
-        activateLegacyRecognizerFallback(reason: "startup-readiness")
         return Self.mapRecognizerErrorToLocalServiceIssue(recognizer.startupIssue())
     }
 

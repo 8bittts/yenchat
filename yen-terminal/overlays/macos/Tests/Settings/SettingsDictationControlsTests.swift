@@ -63,10 +63,10 @@ struct SettingsDictationControlsTests {
         )
     }
 
-    @Test func dictationPermissionsFooterNeverClaimsSpeechAlwaysStaysOnThisMac() {
-        // On-device recognition is the normal path, and the legacy recognizer can
-        // use Apple's service when it is unavailable, so the copy states a condition.
-        #expect(SettingsDictationPane.permissionsFooter.contains("when on-device recognition is available"))
+    @Test func dictationPermissionsFooterSaysSpeechStaysOnThisMac() {
+        // Dictation has no recognizer that sends audio off the Mac.
+        #expect(SettingsDictationPane.permissionsFooter.contains("Speech is recognized only on this Mac."))
+        #expect(!SettingsDictationPane.permissionsFooter.contains("when on-device recognition is available"))
         #expect(SettingsDictationPane.permissionsFooter.hasPrefix("Hold ⌥Space to dictate."))
     }
 }

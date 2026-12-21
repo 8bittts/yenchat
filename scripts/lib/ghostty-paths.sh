@@ -52,7 +52,7 @@ GHOSTTY_REQUIRED_PATHS=(
     "f|ghostty/macos/Sources/Features/Dictation/DictationController.swift"
     "f|ghostty/macos/Sources/Features/Dictation/DictationHotKey.swift"
     "f|ghostty/macos/Sources/Features/Dictation/DictationOverlay.swift"
-    "f|ghostty/macos/Sources/Features/Dictation/DictationRecognizer.swift"
+    "f|ghostty/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.swift"
     "f|ghostty/macos/Sources/Features/Settings/SettingsController.swift"
     "f|ghostty/macos/Sources/Features/Settings/SettingsPanel.swift"
     "f|ghostty/macos/Sources/Features/TabSidebar/TabSidebarController.swift"

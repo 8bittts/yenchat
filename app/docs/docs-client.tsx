@@ -331,14 +331,16 @@ function VoiceDictationSection() {
 			</div>
 			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
-					<strong>On your Mac:</strong> Apple&apos;s SpeechAnalyzer transcribes
-					on-device once its language assets are installed. Prepare missing
-					assets in Settings. YEN receives no audio or transcripts.
+					<strong>On your Mac:</strong> Dictation runs only on this Mac.
+					Apple&apos;s SpeechAnalyzer transcribes on-device once its language
+					assets are installed. Prepare missing assets in Settings. YEN receives
+					no audio or transcripts.
 				</li>
 				<li>
-					<strong>Fallback:</strong> when SpeechAnalyzer is unavailable, YEN
-					uses Apple&apos;s legacy recognizer. It stops after 60 seconds and may
-					use Apple&apos;s service. For longer text, release and press again.
+					<strong>Language:</strong> if no on-device model serves your language,
+					Settings &gt; Dictation says Dictation is not available on this Mac
+					for your language. Choose a supported language in System Settings &gt;
+					General &gt; Language &amp; Region.
 				</li>
 				<li>
 					<strong>Live transcript and translation:</strong> turn on Show Live

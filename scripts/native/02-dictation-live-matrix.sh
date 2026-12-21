@@ -30,7 +30,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOCAL_APP="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app"
 LOCAL_APP_BIN="$LOCAL_APP/Contents/MacOS/yen"
 LOG_DIR="$HOME/.yen-dictation-matrix"
-DICTATION_FILTER='(DictationController|DictationHotKey|DictationRecognizer|SpeechAnalyzerRecognizer):'
+DICTATION_FILTER='(DictationController|DictationHotKey|SpeechAnalyzerRecognizer):'
 
 usage() {
     cat <<EOF
@@ -133,7 +133,6 @@ run_report() {
         if (events[s] == "") events[s] = ev
         else events[s] = events[s] ", " ev
 
-        rec = kv(line, "recognizer"); if (rec != "") recognizer[s] = rec
         sc  = kv(line, "stop_cause"); if (sc != "") stopcause[s] = sc
         fb  = kv(line, "fallback_used"); if (fb != "") fallback[s] = fb
         ms  = kv(line, "key_up_to_insert_ms"); if (ms != "") latency[s] = ms
@@ -156,7 +155,6 @@ run_report() {
         for (i = 1; i <= n; i++) {
             s = order[i]
             printf "Session %d: %s\n", i, s
-            printf "  recognizer      : %s\n", (recognizer[s] == "" ? "-" : recognizer[s])
             printf "  states          : %s\n", (transitions[s] == "" ? "-" : transitions[s])
             printf "  stop_cause      : %s\n", (stopcause[s] == "" ? "-" : stopcause[s])
             printf "  fallback_used   : %s\n", (fallback[s] == "" ? "-" : fallback[s])
@@ -166,7 +164,7 @@ run_report() {
             printf "  events          : %s\n", events[s]
 
             # Verdict heuristics grounded in DictationController insertion policy.
-            # NOTE: a normal (hotkeyRelease/legacyTimeout) stop MAY carry
+            # NOTE: a normal (hotkeyRelease) stop MAY carry
             # fallback legitimately when SpeechAnalyzer finalization genuinely
             # fails: transcriptForInsertion() allows fallback on
             # stopResult.stopMarkedAsFailure, which is NOT in the log. So this is
@@ -174,7 +172,7 @@ run_report() {
             # FAIL the log cannot prove.
             verdict = "OK"; note = ""
             sc = stopcause[s]; fb = fallback[s]; src = source[s]
-            normalStop = (sc == "hotkeyRelease" || sc == "legacyTimeout")
+            normalStop = (sc == "hotkeyRelease")
             failStop   = (sc == "recognizerError" || sc == "watchdog" || sc == "forcedReset")
             hasTerminal = (outcome[s] != "" || events[s] ~ /insert_completed|insert_manual_recovery_required|start_blocked|start_cancelled|stop_completion_without_insert|stop_completion_ignored/)
             if (hasTerminal) terminal_count++
@@ -261,7 +259,7 @@ run_capture() {
     source "$REPO_ROOT/yen-cli/lib/macos-version.sh"
     require_yen_macos || exit 1
     echo "macOS $(sw_vers -productVersion)"
-    echo "Default recognizer: SpeechAnalyzer. Runtime fallback: SFSpeechRecognizer (60-second limit)."
+    echo "Recognizer: SpeechAnalyzer, on this Mac only."
 
     # Detect other running YEN instances (session-host conflict / tap fight).
     # Match the executable, not the arguments: a shell or an editor that only

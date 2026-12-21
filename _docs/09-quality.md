@@ -255,7 +255,7 @@ This run is human-in-the-loop.
 Non-obvious facts that will otherwise burn operator time (verified from source):
 
 - **Logs are `print()` to STDOUT, not `os_log`.** `DictationController`,
-  `DictationHotKey`, `DictationRecognizer`, and `SpeechAnalyzerRecognizer` all
+  `DictationHotKey`, and `SpeechAnalyzerRecognizer` all
   log via `print(...)`.
   `log stream` / Console.app will NOT show them.
   The only
@@ -263,8 +263,7 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
   The harness does this for you.
 - **The test build must be the SOLE running YEN instance.** Dictation installs a
   session-level Option+Space `CGEventTap` unconditionally at launch and only
-  releases it on Accessibility-trust loss. "Pause Dictation" does NOT release the
-  tap — the resolver consumes Option+Space before the pause check.
+  releases it on Accessibility-trust loss.
   Two instances
   therefore fight for the global hotkey (`.headInsertEventTap`, newest-at-head
   wins, and either can re-steal head on a tap-disable rebuild) — non-deterministic
@@ -305,10 +304,8 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
      If a Claude/Codex session
      lives inside it, save/close that first — it will terminate.
    - Confirm none remain: `pgrep -fl 'YEN.app/Contents/MacOS/yen'` prints nothing.
-4. Confirm platform: `sw_vers -productVersion` -> `27.x` or later uses `SpeechAnalyzer`
-   when available (no YEN timer; Translate-on-Dictate available).
-   Runtime fallback uses
-   `SFSpeechRecognizer` (60s cap; Case 2 expectations differ — see below).
+4. Confirm platform: `sw_vers -productVersion` -> `27.x` or later.
+   Dictation uses only `SpeechAnalyzer`, on this Mac, with no YEN timer.
 5. Permissions must already be granted (Accessibility, Microphone, Speech
    Recognition).
    If prompted on first capture, that is itself a valid onboarding
@@ -348,20 +345,20 @@ The harness refuses to launch a second instance when another YEN is running (pas
 
 ### Log vocabulary (grounded in source)
 
-Structured line shape: `DictationController: event=<e> session=<uuid> state=<s> recognizer=<r> [stop_cause=<c>] [fallback_used=<b>] [key_up_to_insert_ms=<n>] [insertion_outcome=<o>] [transcript_source=<t>]`
+Structured line shape: `DictationController: event=<e> session=<uuid> state=<s> [stop_cause=<c>] [fallback_used=<b>] [key_up_to_insert_ms=<n>] [insertion_outcome=<o>] [transcript_source=<t>]`
 
 | Field | Values |
 |-------|--------|
 | `state` | `idle` `starting` `listening` `stopping` `inserting` `failed` |
-| `stop_cause` | `hotkeyRelease` `legacyTimeout` `paused` (final-only) · `recognizerError` `watchdog` `forcedReset` (fallback-eligible) |
+| `stop_cause` | `hotkeyRelease` (final-only) · `recognizerError` `watchdog` `forcedReset` (fallback-eligible) |
 | `fallback_used` | `true` / `false` |
 | `transcript_source` | `final` / `fallback` |
 | `insertion_outcome` | `direct-surface-paste` (YEN terminal) · `responder-chain-paste` (YEN non-terminal) · `remote-command-v-paste` (cross-app) · `manual-recovery-required` (Secure Input / synthetic-paste failure) |
 | key `event=` names | `start_requested` `start_blocked_permissions` `start_cancelled_on_stop_request` `listening_started` `stop_requested` `stop_completion_ready_for_insert` `stop_completion_without_insert[_finalized]` `stop_completion_ignored` `insert_completed` `insert_manual_recovery_required` `recognizer_error` `force_stop_reset` |
 
-Also emitted: `DictationController: session_state_transition session=<uuid> from=<s> to=<s> reason=<r> recognizer=<r>`.
+Also emitted: `DictationController: session_state_transition session=<uuid> from=<s> to=<s> reason=<r>`.
 
-Policy invariant the run must confirm: on a **normal** stop (`hotkeyRelease` / `legacyTimeout` / `paused`) insertion binds only to the final recognizer result — `fallback_used=false`, `transcript_source=final`.
+Policy invariant the run must confirm: on a **normal** stop (`hotkeyRelease`) insertion binds only to the final recognizer result — `fallback_used=false`, `transcript_source=final`.
 Fallback is allowed on failure stops (`recognizerError` / `watchdog` / `forcedReset`) and on the one normal-stop exception where SpeechAnalyzer finalization genuinely fails (`transcriptForInsertion` allows fallback on `stopResult.stopMarkedAsFailure`).
 That flag is not logged, so a normal stop showing `fallback_used=true` is only a violation if the utterance actually finalized cleanly — confirm against what you said.
 
@@ -377,10 +374,8 @@ Expected log: states `starting -> listening -> stopping -> inserting`; `stop_cau
 
 #### Case 2 — Long utterance (past 60s)
 Steps: dictate continuously past 60 seconds, then release.
-Expected (SpeechAnalyzer active): no forced timeout, no mid-session auto-paste, menu-bar indicator stays visible, final insert only on release.
-NO event with `stop_cause=legacyTimeout`.
-Expected (legacy recognizer): auto-stops at ~60s with `stop_cause=legacyTimeout` and auto-paste; release+re-press to continue.
-- Observed: `________`  saw legacyTimeout?
+Expected: no forced timeout, no mid-session auto-paste, menu-bar indicator stays visible, final insert only on release.
+- Observed: `________`  auto-stop before release?
   `____`  Verdict: `____`
 
 #### Case 3 — Stop/re-press during finalization
@@ -399,7 +394,7 @@ Expected log: `stop_cause` in `watchdog` / `forcedReset` / `recognizerError`; `f
 
 #### Case 5 — Permission revocation while capture/finalization active
 Steps: start dictation, revoke Microphone OR Speech Recognition while capture or finalization is active, wait for the permission-monitor tick (~4s interval, 0.6s tolerance).
-Expected: active session tears down; menu state -> blocked; recovery guidance + alert (frontmost) or notification (background).
+Expected: active session tears down; menu state -> blocked; no alert; with YEN frontmost the Open Settings toast names the permission in the visible terminal window and opens Settings > Dictation; in the background a notification.
 Expected log: `event=force_stop_reset` with `stop_cause=forcedReset` (reason `permission-revoked`).
 Record **teardown timing** = wall-clock from the revocation to the `force_stop_reset` line.
 - Observed teardown delay: `____ s`  menu blocked?
@@ -409,8 +404,15 @@ Record **teardown timing** = wall-clock from the revocation to the `force_stop_r
 Steps: revoke permissions while no capture is active; then repeat while translation or delayed insertion is still completing after capture ended.
 Expected: blocked state updates WITHOUT an unnecessary force reset; a post-capture insertion tail is NOT silently dropped by the unrelated permission change.
 Expected log: idle revocation flips menu to blocked with NO `force_stop_reset` (no active session); the in-flight insertion still reaches `insert_completed`.
+The next press with YEN frontmost logs `start_blocked_permissions` and shows the Open Settings toast, not an alert.
 - Observed: `________`  tail dropped?
   `____`  Verdict: `____`
+
+#### Case 7 — Language with no on-device model
+Steps: set the first preferred language in System Settings > General > Language & Region to one that `DictationTranscriber` does not support, relaunch the test build, open Settings > Dictation, then press Option+Space with YEN frontmost and again with another app frontmost.
+Expected: Settings > Dictation shows "Dictation is not available on this Mac for your language" with the Language & Region guidance; the menu detail reads "Blocked: Dictation is not available on this Mac for your language" with Open Language & Region Settings; the frontmost press shows the toast, the background press a notification; no capture starts and no audio leaves the Mac.
+Restore the language, choose Re-check Local Speech Service, and confirm the next press dictates.
+- Observed: `________`  Verdict: `____`
 
 ---
 

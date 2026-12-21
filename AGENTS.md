@@ -22,9 +22,7 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 - Three shell files derived from Kitty are GPLv3. That sentence in `LICENSE` must stay.
 - The desktop app requires no YEN account and sends no terminal content or desktop usage telemetry to YEN.
 - Remote sessions run the system `ssh` from the user's Mac to the user's other Macs and nothing else: YEN opens no listener, runs no relay, never relaxes host-key checking, and looks for Macs only while the user has asked for hosts ([_docs/04-security.md](_docs/04-security.md) → Remote Attach Threat Model).
-- YEN does not operate a speech-recognition service.
-- Dictation normally uses Apple's on-device `SpeechAnalyzer`.
-- Runtime fallback uses Apple's legacy recognizer, which can use Apple's service when on-device recognition is unavailable.
+- Dictation uses only Apple's on-device `SpeechAnalyzer`; YEN operates no speech-recognition service.
 - `/download` redirects to the current DMG and records nothing; the site measures only through Vercel Web Analytics ([_docs/08-growth.md](_docs/08-growth.md)).
 
 ## Public Repository

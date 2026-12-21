@@ -118,7 +118,7 @@ CUSTOM_FILES=(
     # Dictation feature (Option+Space)
     "overlays/macos/Sources/Features/Dictation/DictationController.swift"
     "overlays/macos/Sources/Features/Dictation/DictationHotKey.swift"
-    "overlays/macos/Sources/Features/Dictation/DictationRecognizer.swift"
+    "overlays/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.swift"
     # Settings feature (Cmd+,)
     "overlays/macos/Sources/Features/Settings/SettingsController.swift"
     "overlays/macos/Sources/Features/Settings/SettingsPanel.swift"

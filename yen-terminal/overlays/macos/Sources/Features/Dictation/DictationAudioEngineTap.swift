@@ -3,12 +3,10 @@
     import AVFoundation
     import os
 
-    /// Owns the dictation `AVAudioEngine` and its input-node tap lifecycle. The
-    /// `stopEngine()` teardown (remove-tap-if-installed + stop-if-running) was
-    /// byte-identical across `SpeechAnalyzerRecognizer` and `DictationRecognizer`;
-    /// this centralizes that, the `hasInstalledTap` bookkeeping, and the engine
-    /// storage. The tap body itself stays with each recognizer — buffer sizes and
-    /// per-buffer handling diverge — and is passed in via `install`.
+    /// Owns the dictation `AVAudioEngine` and its input-node tap lifecycle: the
+    /// teardown (remove-tap-if-installed + stop-if-running), the
+    /// `hasInstalledTap` bookkeeping, and the engine storage. The tap body
+    /// stays with the recognizer and is passed in via `install`.
     final class DictationAudioEngineTap {
         private static let levelUpdateInterval: CFTimeInterval = 1.0 / 15.0
         private(set) var engine: AVAudioEngine?
@@ -16,8 +14,8 @@
         private let levelClock = OSAllocatedUnfairLock<CFTimeInterval>(initialState: 0)
         private var configurationObserver: NSObjectProtocol?
 
-        /// True once an engine is installed and not yet cleared — the recognizers
-        /// use this as their "audio pipeline active" sentinel.
+        /// True once an engine is installed and not yet cleared — the recognizer
+        /// uses this as its "audio pipeline active" sentinel.
         var isActive: Bool { engine != nil }
 
         /// Install `block` as an input tap on `engine`'s input node and take
@@ -27,8 +25,7 @@
         /// Throws when the node rejects the tap, for example a format that does
         /// not match the bound device. The engine is not taken in that case.
         /// The tap hands over a read-only buffer; `block` gets its own copy,
-        /// because the converter and the legacy request both take an
-        /// `AVAudioPCMBuffer`.
+        /// because the converter takes an `AVAudioPCMBuffer`.
         func install(
             engine: AVAudioEngine,
             bufferSize: AVAudioFrameCount,

@@ -21,7 +21,7 @@ Rendering latency and frame rate depend on the Mac and workload; YEN publishes n
 - Command Palette (Cmd + Shift + P) — one palette surface: an empty query lists YEN actions, a typed query filters them, plus user-configured terminal commands (command-palette-entry)
 - Native Settings panel (Cmd + ,) with curated bundled themes and live preview
 - Chromatic window border (Settings > Appearance > Border): on/off, Theme or Accent color, Window or Focused Pane outline, and Thin/Regular/Thick weight, shown live in the Settings preview; starting in YEN 1.285, optional Spark (a light that travels around the focused outline) and Aura (a soft pulsing glow in a color you pick); outline scope and focused/unfocused palettes also from the command palette Window Border actions; dashed-outline accessibility fallback (hidden in fullscreen + quick terminal)
-- Built-in speech-to-text (Option + Space) — on-device with SpeechAnalyzer; no YEN speech service; runtime fallback follows the legacy rules below
+- Built-in speech-to-text (Option + Space) — on-device only with SpeechAnalyzer; audio never leaves the Mac; no YEN speech service
 - Translate-on-Dictate (experimental, opt-in) — can translate final transcript before paste with safe fallback to the original transcript on failure/timeout/unsupported pairs
 - Dictation menu status shows explicit enabled/blocked state with permission recovery actions
 - Native macOS integration (system fonts, colors, notifications)
@@ -109,12 +109,11 @@ Settings changes apply as you make them; there is no Save step and no restart re
 
 ## Speech-to-Text
 Hold Option + Space, speak, release. Your words appear at the cursor.
-- SpeechAnalyzer is on-device after language assets install; hard unavailability can select the legacy recognizer
+- SpeechAnalyzer is on-device after language assets install; Dictation never sends audio off the Mac
 - YEN receives no dictation audio or transcripts; no AI service or login is required
-- Language support varies by the speech assets and locale available in macOS
+- Language support varies by the speech assets and locale available in macOS; a language with no on-device model shows "not available on this Mac" in Settings > Dictation
 - SpeechAnalyzer supports offline transcription after the required assets are installed
-- YEN uses SpeechAnalyzer without YEN's legacy 60-second timer; Apple can still end a session after an input, asset, or resource failure
-- The legacy recognizer stops after 60 seconds; it may use Apple's service when on-device recognition is unavailable
+- YEN sets no session time limit; Apple can still end a session after an input, asset, or resource failure
 - Supports YEN and other macOS apps with Accessibility, Microphone, and Speech Recognition granted; Secure Input and target-app behavior can block insertion
 - In-app paste restores the previous clipboard when no newer copy intervenes; cross-app paste keeps the transcript for recovery because delivery cannot be confirmed
 - Secure Input blocks insertion and clipboard writes

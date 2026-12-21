@@ -57,6 +57,8 @@ remove_overlay_retired_files wallpaper-surfaces
 # Dictation asks for its permissions in Settings > Dictation; the onboarding
 # window and its launch hook are gone.
 remove_overlay_retired_files onboarding
+# Dictation recognizes speech only on this Mac; the legacy recognizer is gone.
+remove_overlay_retired_files dictation-legacy
 
 # Keep the App Intents permission helper byte-aligned with the overlay source.
 # This file now carries the test-only prompt planning seams that native

@@ -315,7 +315,7 @@ fi
 DICTATION_OK=0
 [ -f "ghostty/macos/Sources/Features/Dictation/DictationHotKey.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
 [ -f "ghostty/macos/Sources/Features/Dictation/DictationController.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
-[ -f "ghostty/macos/Sources/Features/Dictation/DictationRecognizer.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
+[ -f "ghostty/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
 [ -f "ghostty/macos/Sources/Features/Dictation/DictationOverlay.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
 [ "$DICTATION_OK" -lt 4 ] && add_issue "Dictation feature files missing ($DICTATION_OK/4 found)"
 

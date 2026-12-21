@@ -42,7 +42,7 @@ enum DictationPermissionMenuPolicy {
     static func localServiceRecoveryBody(for issue: DictationController.LocalServiceIssue) -> String {
         switch issue {
         case .recognizerUnavailable:
-            return "Local speech recognizer unavailable. Open Speech Recognition Settings, then try \(DictationCopy.fixedHotkey) again."
+            return "Dictation is not available on this Mac for your language. Choose a supported language in System Settings > General > Language & Region."
         case .noAudioInput:
             return "No audio input device detected. Open Sound Input Settings, select a microphone, then try \(DictationCopy.fixedHotkey) again."
         case .foregroundInstallRequired:

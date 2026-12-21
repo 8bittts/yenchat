@@ -67,8 +67,7 @@ No terminal content is sent to YEN.
 - For Intel Macs or macOS 13 through 26, download [YEN 1.283](https://github.com/8bittts/yenchat/releases/tag/v1.283).
 - Accessibility, Microphone, and Speech Recognition permissions for dictation.
 
-When SpeechAnalyzer is unavailable, YEN requests on-device recognition when Apple reports support.
-Apple's legacy recognizer can use Apple's service when on-device recognition is unavailable.
+Dictation uses Apple's on-device SpeechAnalyzer, so audio never leaves your Mac.
 
 ## Install
 

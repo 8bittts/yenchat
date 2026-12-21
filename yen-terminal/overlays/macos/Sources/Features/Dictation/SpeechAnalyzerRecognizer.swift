@@ -3,11 +3,27 @@ import AVFoundation
 import Cocoa
 import Speech
 
-/// Drop-in replacement for `DictationRecognizer` using Apple's SpeechAnalyzer API (macOS 26+).
-/// Removes the 60-second recognition limit and uses modern async/await internally,
-/// bridged to the callback-based `DictationRecognizerProtocol` interface.
-///
-/// YEN starts with this recognizer and can fall back to `DictationRecognizer` at runtime.
+enum DictationRecognitionContext {
+    /// App-specific terms to improve recognition biasing.
+    /// Keep this list short and specific per Apple guidance.
+    static let contextualPhrases: [String] = [
+        "YEN",
+        "YEN Terminal",
+        "zsh",
+        "bash",
+        "fish",
+        "tmux",
+        "GitHub",
+        "IntelliJ",
+        "VS Code"
+    ]
+}
+
+/// Dictation's recognizer: Apple's SpeechAnalyzer with `DictationTranscriber`,
+/// on this Mac only. A language with no on-device model reports
+/// `recognizerIsUnavailable`, and Dictation is not available until the user
+/// picks a supported language. Uses async/await internally, bridged to the
+/// callback-based `DictationRecognizerProtocol` interface.
 /// Metrics are printed to console for latency profiling.
 @available(macOS 26, *)
 final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
@@ -85,7 +101,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     private var onReady: (@MainActor @Sendable () -> Void)?
     private var onAudioLevel: (@MainActor @Sendable (Float) -> Void)?
     private var onPartialResult: (@MainActor @Sendable (String) -> Void)?
-    private var onError: (@MainActor @Sendable (DictationRecognizer.RecognizerError) -> Void)?
+    private var onError: (@MainActor @Sendable (DictationRecognizerError) -> Void)?
     private var stopCompletion: (@MainActor @Sendable (DictationRecognizerStopResult) -> Void)?
     private var isStopping = false
     private var resultsTaskCompleted = false
@@ -140,7 +156,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         onReady: (@MainActor @Sendable () -> Void)?,
         onAudioLevel: @MainActor @Sendable @escaping (Float) -> Void,
         onPartialResult: @MainActor @Sendable @escaping (String) -> Void,
-        onError: (@MainActor @Sendable (DictationRecognizer.RecognizerError) -> Void)? = nil
+        onError: (@MainActor @Sendable (DictationRecognizerError) -> Void)? = nil
     ) {
         reset()
 
@@ -186,7 +202,6 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         }
     }
 
-    var requiresSessionTimeout: Bool { false }
     var activeLocaleIdentifier: String { activeSessionLocaleIdentifier }
     private(set) var inputDeviceBinding: DictationInputDeviceBinding = .systemDefault
 
@@ -285,7 +300,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         scheduleWarmStartIfPossible()
     }
 
-    func startupIssue() -> DictationRecognizer.RecognizerError? {
+    func startupIssue() -> DictationRecognizerError? {
         guard AVCaptureDevice.default(for: .audio) != nil else {
             return .noAudioInput
         }
@@ -299,7 +314,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         }
     }
 
-    func startupLocaleSupportStatus() -> Bool? {
+    private func startupLocaleSupportStatus() -> Bool? {
         Self.refreshSupportedLocaleCacheIfNeeded()
         let currentNormalizedLocale = Self.normalizedLocaleIdentifier(Locale.current.identifier)
         return Self.cachedLocaleSupport(for: currentNormalizedLocale)
@@ -523,7 +538,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             compatibleWith: [transcriber],
             considering: microphoneFormat
         ) else {
-            throw DictationRecognizer.RecognizerError.taskFailed
+            throw DictationRecognizerError.taskFailed
         }
         guard !Task.isCancelled, !isStopping else { throw CancellationError() }
 
@@ -819,7 +834,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         onReady = nil
     }
 
-    private func reportError(_ error: DictationRecognizer.RecognizerError) {
+    private func reportError(_ error: DictationRecognizerError) {
         guard !reportedError else { return }
         reportedError = true
         print("SpeechAnalyzerRecognizer: \(error.message)")

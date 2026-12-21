@@ -111,3 +111,4 @@ dock-tile	ghostty/macos/Tests/App/AppDelegateIconTests.swift
 onboarding	ghostty/macos/Sources/Features/Onboarding/OnboardingController.swift
 onboarding	ghostty/macos/Sources/Features/Onboarding/OnboardingPanel.swift
 onboarding	ghostty/macos/Sources/App/AppDelegate+Onboarding.swift
+dictation-legacy	ghostty/macos/Sources/Features/Dictation/DictationRecognizer.swift

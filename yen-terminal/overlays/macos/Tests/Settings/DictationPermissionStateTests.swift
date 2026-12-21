@@ -54,10 +54,9 @@ private func fakeTranslateToHolaMundo(
 
 @MainActor
 private final class FakeDictationRecognizer: DictationRecognizerProtocol {
-    var requiresSessionTimeout: Bool
     var activeLocaleIdentifier: String
     var inputDeviceBinding: DictationInputDeviceBinding = .systemDefault
-    var startupIssueValue: DictationRecognizer.RecognizerError?
+    var startupIssueValue: DictationRecognizerError?
     var startCallCount = 0
     var stopCallCount = 0
     var cancelCallCount = 0
@@ -67,16 +66,14 @@ private final class FakeDictationRecognizer: DictationRecognizerProtocol {
     private(set) var onReady: (@MainActor @Sendable () -> Void)?
     private(set) var onAudioLevel: (@MainActor @Sendable (Float) -> Void)?
     private(set) var onPartialResult: (@MainActor @Sendable (String) -> Void)?
-    private(set) var onError: (@MainActor @Sendable (DictationRecognizer.RecognizerError) -> Void)?
+    private(set) var onError: (@MainActor @Sendable (DictationRecognizerError) -> Void)?
     private var stopCompletion: (@MainActor @Sendable (DictationRecognizerStopResult) -> Void)?
     private var lastStopCompletion: (@MainActor @Sendable (DictationRecognizerStopResult) -> Void)?
 
     init(
-        requiresSessionTimeout: Bool,
         activeLocaleIdentifier: String = "en-US",
-        startupIssueValue: DictationRecognizer.RecognizerError? = nil
+        startupIssueValue: DictationRecognizerError? = nil
     ) {
-        self.requiresSessionTimeout = requiresSessionTimeout
         self.activeLocaleIdentifier = activeLocaleIdentifier
         self.startupIssueValue = startupIssueValue
     }
@@ -85,7 +82,7 @@ private final class FakeDictationRecognizer: DictationRecognizerProtocol {
         onReady: (@MainActor @Sendable () -> Void)?,
         onAudioLevel: @MainActor @Sendable @escaping (Float) -> Void,
         onPartialResult: @MainActor @Sendable @escaping (String) -> Void,
-        onError: (@MainActor @Sendable (DictationRecognizer.RecognizerError) -> Void)?
+        onError: (@MainActor @Sendable (DictationRecognizerError) -> Void)?
     ) {
         startCallCount += 1
         self.onReady = onReady
@@ -112,7 +109,7 @@ private final class FakeDictationRecognizer: DictationRecognizerProtocol {
         cancelCallCount += 1
     }
 
-    func startupIssue() -> DictationRecognizer.RecognizerError? {
+    func startupIssue() -> DictationRecognizerError? {
         startupIssueValue
     }
 
@@ -124,7 +121,7 @@ private final class FakeDictationRecognizer: DictationRecognizerProtocol {
         onAudioLevel?(level)
     }
 
-    func emitError(_ error: DictationRecognizer.RecognizerError) {
+    func emitError(_ error: DictationRecognizerError) {
         onError?(error)
     }
 
@@ -192,16 +189,12 @@ private actor SequencedTranslationCoordinator {
 @MainActor
 private func makeHeadlessDictationController(
     recognizer: FakeDictationRecognizer,
-    legacyRecognizer: DictationRecognizerProtocol? = nil,
     hotkeyPressed: @escaping DictationController.HotkeyPressedProvider = { false },
     translationPostProcessor: DictationTranslationPostProcessor = DictationTranslationPostProcessor(
         translateOnDictateEnabled: { false }
     ),
     permissionAuthorizer: DictationController.PermissionAuthorizer? = nil,
     privacyDestinationProvider: DictationController.PrivacyDestinationProvider? = nil,
-    maxDurationScheduler: @escaping DictationController.MaxDurationScheduler = { _, _ in
-        DictationController.ScheduledWork(cancelImpl: {})
-    },
     stopWatchdogScheduler: @escaping DictationController.StopWatchdogScheduler = { _, _ in
         DictationController.ScheduledWork(cancelImpl: {})
     },
@@ -216,15 +209,12 @@ private func makeHeadlessDictationController(
 ) -> DictationController {
     DictationController(
         recognizer: recognizer,
-        legacyRecognizer: legacyRecognizer,
-        usingLegacyRecognizerFallback: false,
         translationPostProcessor: translationPostProcessor,
         permissionAuthorizer: permissionAuthorizer ?? { _, completion in
             completion(true)
         },
         privacyDestinationProvider: privacyDestinationProvider ?? { [] },
         hotkeyPressedProvider: hotkeyPressed,
-        maxDurationScheduler: maxDurationScheduler,
         stopWatchdogScheduler: stopWatchdogScheduler,
         transcriptInserter: transcriptInserter,
         appIsActiveProvider: appIsActiveProvider,
@@ -377,6 +367,21 @@ struct DictationPermissionStateTests {
         #expect(state.openPrimaryTitle == DictationCopy.openSoundInputSettingsTitle)
         #expect(state.openPrimaryEnabled == true)
         #expect(state.openPrimaryAction == .openSoundInputSettings)
+        #expect(state.recheckTitle == DictationCopy.recheckLocalServiceTitle)
+    }
+
+    @Test func languageWithoutOnDeviceModelSaysNotAvailableAndOpensLanguageSettings() {
+        let state = DictationController.menuState(
+            missing: [],
+            localServiceIssue: .recognizerUnavailable,
+            launchNeedsApproval: false
+        )
+
+        #expect(state.summaryTitle == DictationCopy.blockedSummary)
+        #expect(state.detailTitle == "Blocked: Dictation is not available on this Mac for your language")
+        #expect(state.openPrimaryTitle == "Open Language & Region Settings")
+        #expect(state.openPrimaryEnabled == true)
+        #expect(state.openPrimaryAction == .openLanguageSettings)
         #expect(state.recheckTitle == DictationCopy.recheckLocalServiceTitle)
     }
 
@@ -609,7 +614,6 @@ struct DictationPermissionStateTests {
 
     @Test func fallbackTranscriptPolicyMatchesStopCauseContract() {
         #expect(DictationController.shouldAllowFallbackTranscript(for: .hotkeyRelease) == false)
-        #expect(DictationController.shouldAllowFallbackTranscript(for: .legacyTimeout) == false)
         #expect(DictationController.shouldAllowFallbackTranscript(for: .recognizerError) == true)
         #expect(DictationController.shouldAllowFallbackTranscript(for: .watchdog) == true)
         #expect(DictationController.shouldAllowFallbackTranscript(for: .forcedReset) == true)
@@ -1039,7 +1043,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerShowsLiveAudioLevelOnlyWhileListening() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { false }
@@ -1143,7 +1147,6 @@ struct DictationPermissionStateTests {
     @Test func transcriptFallbackIsRejectedForNormalStopCauses() {
         let normalStopCauses: [DictationController.StopCause] = [
             .hotkeyRelease,
-            .legacyTimeout,
         ]
 
         for stopCause in normalStopCauses {
@@ -1435,7 +1438,7 @@ struct DictationPermissionStateTests {
         pasteboard.clearContents()
         pasteboard.setString("sentinel-before-secure-input", forType: .string)
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         recognizer.stopBehavior = { completion in
             completion(
                 DictationRecognizerStopResult(
@@ -1649,7 +1652,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func stopRequestCapturesRemoteInsertionTargetAtHotkeyReleaseTime() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var frontmostPID: pid_t? = 42
         var focusFingerprint: Int? = 100
         let controller = makeHeadlessDictationController(
@@ -1678,7 +1681,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func stopRequestCapturesProcessOnlyRemoteInsertionTargetWhenFocusIsUnreadable() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var frontmostPID: pid_t? = 42
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -1794,7 +1797,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func remoteInsertionValidationUsesFocusedElementEqualityWhenAvailable() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var currentFocusedElement: AXUIElement? = AXUIElementCreateApplication(42)
         var focusFingerprint: Int? = 100
         var fingerprintReads = 0
@@ -1826,15 +1829,6 @@ struct DictationPermissionStateTests {
         focusFingerprint = 100
         #expect(controller.testingValidatePendingInsertionTarget() == false)
         #expect(fingerprintReads == 0)
-    }
-
-    @Test func localeChangeActionDefersRefreshUntilSessionEndWhenLegacyRecognizerActive() {
-        #expect(
-            DictationRecognizer.localeChangeAction(hasActiveSession: true) == .deferUntilSessionEnd
-        )
-        #expect(
-            DictationRecognizer.localeChangeAction(hasActiveSession: false) == .refreshImmediately
-        )
     }
 
     @Test func speechAnalyzerResultErrorsAreSuppressedOnlyForStopOrCancellation() {
@@ -1946,29 +1940,6 @@ struct DictationPermissionStateTests {
             SpeechAnalyzerRecognizer.mergeTranscriptFragments("テスト", "です")
             == "テストです"
         )
-    }
-
-    @Test func legacyRecognizerStopResultKeepsPreviewOutOfAuthoritativeFinalText() {
-        let previewOnly = DictationRecognizer.makeStopResult(
-            finalTranscript: "",
-            previewTranscript: "partial text"
-        )
-        #expect(previewOnly.finalText == nil)
-        #expect(previewOnly.fallbackText == "partial text")
-
-        let finalized = DictationRecognizer.makeStopResult(
-            finalTranscript: "final text",
-            previewTranscript: "final text"
-        )
-        #expect(finalized.finalText == "final text")
-        #expect(finalized.fallbackText == nil)
-
-        let trimmed = DictationRecognizer.makeStopResult(
-            finalTranscript: "  final text  ",
-            previewTranscript: "\nfinal text\n"
-        )
-        #expect(trimmed.finalText == "final text")
-        #expect(trimmed.fallbackText == nil)
     }
 
     @Test func activeCaptureSessionDetectionMatchesLifecycleFlags() {
@@ -2227,7 +2198,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerShortUtteranceFastPathInsertsImmediately() async {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
         recognizer.stopBehavior = { completion in
             completion(
@@ -2259,7 +2230,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerPassthroughInsertionCompletesWithoutQueueDrain() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
         recognizer.stopBehavior = { completion in
             completion(
@@ -2301,7 +2272,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func passthroughInsertionIsImmediateAfterTranslatedQueueDrains() async {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var translationEnabled = true
         var insertedTexts: [String] = []
         let controller = makeHeadlessDictationController(
@@ -2333,7 +2304,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func earlierInsertionCompletionCannotClearNewerQueuedWork() async {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let firstGate = SequencedTranslationCoordinator(firstResult: "uno", laterResults: [])
         let secondGate = SequencedTranslationCoordinator(firstResult: "dos", laterResults: [])
         var translationEnabled = true
@@ -2379,7 +2350,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerIgnoresDuplicateStopCompletionAfterNormalRelease() async {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -2402,27 +2373,8 @@ struct DictationPermissionStateTests {
         #expect(controller.testingActiveSessionID == nil)
     }
 
-    @Test func headlessControllerSkipsLegacyTimeoutForSpeechAnalyzerSessions() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
-        var scheduledTimeouts: [TimeInterval] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            maxDurationScheduler: { interval, _ in
-                scheduledTimeouts.append(interval)
-                return DictationController.ScheduledWork(cancelImpl: {})
-            }
-        )
-
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(scheduledTimeouts.isEmpty)
-        #expect(controller.testingSessionState == .listening)
-    }
-
     @Test func headlessControllerWaitsForRecognizerReadyBeforeListening() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         recognizer.autoReady = false
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -2448,7 +2400,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { true }
@@ -2475,7 +2427,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { true }
@@ -2502,7 +2454,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { true }
@@ -2522,7 +2474,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { true }
@@ -2607,7 +2559,7 @@ struct DictationPermissionStateTests {
         let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
         DictationPreviewPreferences.liveTranscriptEnabled = true
         defer { DictationPreviewPreferences.liveTranscriptEnabled = originalPreference }
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { true },
@@ -2630,7 +2582,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { true },
@@ -2666,7 +2618,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let translationCoordinator = SequencedTranslationCoordinator(
             firstResult: "translated tail",
             laterResults: []
@@ -2723,7 +2675,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let postProcessor = DictationTranslationPostProcessor(
             engine: FakeTranslationEngine(
                 availabilityImpl: { _, _ in
@@ -2772,19 +2724,17 @@ struct DictationPermissionStateTests {
         #expect(controller.testingOverlayText == nil)
     }
 
-    @Test func headlessControllerRuntimeFallbackCompletesErroredSessionWithoutStoppingLegacyRecognizer() async {
+    @Test func headlessControllerRuntimeUnavailabilityStopsTheSessionAndBlocksTheNextPress() async {
         let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
         DictationPreviewPreferences.liveTranscriptEnabled = true
         defer {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let speechAnalyzerRecognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
-        let legacyRecognizer = FakeDictationRecognizer(requiresSessionTimeout: true)
+        let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
         let controller = makeHeadlessDictationController(
-            recognizer: speechAnalyzerRecognizer,
-            legacyRecognizer: legacyRecognizer,
+            recognizer: recognizer,
             hotkeyPressed: { false },
             transcriptInserter: { text in
                 insertedTexts.append(text)
@@ -2793,52 +2743,42 @@ struct DictationPermissionStateTests {
         )
 
         controller.handleHotkeyDown()
-        speechAnalyzerRecognizer.emitPartial("fallback preview")
+        recognizer.emitPartial("partial preview")
 
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "fallback preview")
+        #expect(controller.testingOverlayText == "partial preview")
 
-        speechAnalyzerRecognizer.emitError(.recognizerIsUnavailable)
+        // No on-device model serves the language: the session stops through the
+        // same recognizer, and no other recognizer takes over.
+        recognizer.startupIssueValue = .recognizerIsUnavailable
+        recognizer.emitError(.recognizerIsUnavailable)
+
+        #expect(recognizer.stopCallCount == 1)
+        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
+
+        recognizer.deliverStop(.empty)
         await controller.waitForInsertionQueueDrainForTesting()
 
-        #expect(speechAnalyzerRecognizer.cancelCallCount == 1)
-        #expect(speechAnalyzerRecognizer.stopCallCount == 0)
-        #expect(legacyRecognizer.stopCallCount == 0)
-        #expect(insertedTexts == ["fallback preview"])
+        #expect(insertedTexts == ["partial preview"])
         #expect(controller.testingSessionState == .idle)
         #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
 
         controller.handleHotkeyDown()
 
-        #expect(legacyRecognizer.startCallCount == 1)
-        #expect(speechAnalyzerRecognizer.startCallCount == 1)
-        #expect(controller.testingSessionState == .listening)
+        #expect(recognizer.startCallCount == 1)
+        #expect(controller.testingSessionState == .idle)
+        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
     }
-
-    @Test func headlessControllerDoesNotMaterializeLegacyRecognizerWithoutFallback() {
-        // The legacy SFSpeechRecognizer is only ever read by activateLegacyRecognizerFallback,
-        // so a controller that is not injected a legacy recognizer and never falls back must
-        // never construct one — the macOS 26 optimization that defers its SFSpeechRecognizer
-        // and process-lifetime locale observer until fallback actually runs.
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
-        let controller = makeHeadlessDictationController(recognizer: recognizer, legacyRecognizer: nil)
-        #expect(controller.testingLegacyRecognizerMaterialized == false)
-    }
-
-    @Test func headlessControllerDefersStartupReadinessFallbackUntilIdle() async {
+    @Test func startupUnavailabilityMidSessionLetsTheSessionFinishThenBlocks() async {
         let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
         DictationPreviewPreferences.liveTranscriptEnabled = true
         defer {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let speechAnalyzerRecognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
-        let legacyRecognizer = FakeDictationRecognizer(requiresSessionTimeout: true)
+        let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
         let controller = makeHeadlessDictationController(
-            recognizer: speechAnalyzerRecognizer,
-            legacyRecognizer: legacyRecognizer,
+            recognizer: recognizer,
             hotkeyPressed: { false },
             transcriptInserter: { text in
                 insertedTexts.append(text)
@@ -2847,20 +2787,18 @@ struct DictationPermissionStateTests {
         )
 
         controller.handleHotkeyDown()
-        speechAnalyzerRecognizer.emitPartial("preview text")
-        // The recognizer becomes unavailable mid-session, and the throttle has elapsed.
-        speechAnalyzerRecognizer.startupIssueValue = .recognizerIsUnavailable
+        recognizer.emitPartial("preview text")
+        // The model becomes unavailable mid-session, and the throttle has elapsed.
+        recognizer.startupIssueValue = .recognizerIsUnavailable
         controller._testResetLocalServiceIssueState()
         controller.refreshPermissionStateForTesting()
 
-        #expect(speechAnalyzerRecognizer.cancelCallCount == 0)
-        #expect(legacyRecognizer.startCallCount == 0)
+        #expect(recognizer.cancelCallCount == 0)
         #expect(controller.testingSessionState == .listening)
-        #expect(controller.testingOverlayVisible == true)
         #expect(controller.testingOverlayText == "preview text")
 
         controller.handleHotkeyUp()
-        speechAnalyzerRecognizer.deliverStop(.init(finalText: "final text", fallbackText: nil))
+        recognizer.deliverStop(.init(finalText: "final text", fallbackText: nil))
         await controller.waitForInsertionQueueDrainForTesting()
 
         #expect(insertedTexts == ["final text"])
@@ -2868,13 +2806,12 @@ struct DictationPermissionStateTests {
 
         controller.handleHotkeyDown()
 
-        #expect(legacyRecognizer.startCallCount == 1)
-        #expect(speechAnalyzerRecognizer.startCallCount == 1)
-        #expect(controller.testingSessionState == .listening)
+        #expect(recognizer.startCallCount == 1)
+        #expect(controller.testingSessionState == .idle)
+        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
     }
-
     @Test func headlessControllerCancelsRecognizerStartupWhenHotkeyReleasesBeforeReady() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         recognizer.autoReady = false
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -2896,7 +2833,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerRestartsCleanlyWhenHotkeyRepressesDuringStop() async {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
         var hotkeyPressed = false
         let controller = makeHeadlessDictationController(
@@ -2954,7 +2891,7 @@ struct DictationPermissionStateTests {
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" }
         )
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         recognizer.autoReady = false
         var hotkeyPressed = false
         let controller = makeHeadlessDictationController(
@@ -2997,7 +2934,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerSerializesInsertionAcrossRestartedSessions() async {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let translationCoordinator = SequencedTranslationCoordinator(
             firstResult: "uno",
             laterResults: ["dos"]
@@ -3061,7 +2998,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -3111,47 +3048,6 @@ struct DictationPermissionStateTests {
         #expect(controller.testingSessionState == .idle)
     }
 
-    @Test func headlessControllerLegacyTimeoutUsesProcessingOverlayAndFinalOnlyInsertion() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: true)
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("preview only")
-
-        #expect(controller.testingOverlayText == "preview only")
-
-        controller.triggerStopForTesting(.legacyTimeout)
-
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-
-        recognizer.deliverStop(
-            DictationRecognizerStopResult(
-                finalText: "legacy timeout final",
-                fallbackText: "preview only"
-            )
-        )
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(insertedTexts == ["legacy timeout final"])
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
     @Test func headlessControllerWatchdogCancelsRecognizerAndUsesFallback() async {
         let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
         DictationPreviewPreferences.liveTranscriptEnabled = true
@@ -3159,7 +3055,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let watchdogCapture = WatchdogHandlerCapture()
         var insertedTexts: [String] = []
         let captureWatchdog: DictationController.StopWatchdogScheduler = { _, handler in
@@ -3193,7 +3089,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerIgnoresLateRecognizerStopAfterWatchdogFallback() async {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let watchdogCapture = WatchdogHandlerCapture()
         var insertedTexts: [String] = []
         let captureWatchdog: DictationController.StopWatchdogScheduler = { _, handler in
@@ -3224,7 +3120,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerPermissionRevocationForcesResetDuringStartup() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var missingPermissions: [DictationController.PrivacyDestination] = []
         var pendingPermissionCompletion: ((Bool) -> Void)?
         let controller = makeHeadlessDictationController(
@@ -3254,7 +3150,7 @@ struct DictationPermissionStateTests {
 
     @Test(arguments: [false, true])
     func stalePermissionReplyCannotAbortOrStartNewerSession(authorized: Bool) {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var permissionReplies: [(Bool) -> Void] = []
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -3284,7 +3180,7 @@ struct DictationPermissionStateTests {
 
     @Test(arguments: [false, true])
     func failedPermissionReplyOrRecheckAbortsBeforeRecognizerStarts(revokedDuringCheck: Bool) {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var reply: ((Bool) -> Void)?
         var missing: [DictationController.PrivacyDestination] = []
         let controller = makeHeadlessDictationController(
@@ -3305,7 +3201,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerCancelsPendingPermissionCheckWhenHotkeyReleasesEarly() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var pendingPermissionCompletion: ((Bool) -> Void)?
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -3340,7 +3236,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -3377,7 +3273,6 @@ struct DictationPermissionStateTests {
 
     @Test func headlessControllerReportsBackgroundRecoveryWhenStartupIssueBlocksHotkey() {
         let recognizer = FakeDictationRecognizer(
-            requiresSessionTimeout: false,
             startupIssueValue: .noAudioInput
         )
         var notices: [(String, String)] = []
@@ -3409,7 +3304,6 @@ struct DictationPermissionStateTests {
         }
 
         let recognizer = FakeDictationRecognizer(
-            requiresSessionTimeout: false,
             startupIssueValue: .noAudioInput
         )
         let controller = makeHeadlessDictationController(
@@ -3427,7 +3321,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerReportsBackgroundRecoveryWhenRecognizerFailsBeforeReady() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         recognizer.autoReady = false
         var notices: [(String, String)] = []
         let controller = makeHeadlessDictationController(
@@ -3452,7 +3346,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessForegroundPermissionRevocationDoesNotOpenModalAlert() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var missing: [DictationController.PrivacyDestination] = []
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -3476,7 +3370,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var missingPermissions: [DictationController.PrivacyDestination] = []
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -3506,7 +3400,7 @@ struct DictationPermissionStateTests {
         var missing: [DictationController.PrivacyDestination] = []
         var notices: [(String, String)] = []
         var controllerBox: DictationController?
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { true },
@@ -3535,13 +3429,11 @@ struct DictationPermissionStateTests {
         #expect(notices.first?.0 == "YEN Dictation Requires Permissions")
     }
 
-    @Test func startupFallbackActivatesBeforeTheFirstStartAfterSetup() {
+    @Test func startupUnavailabilityBlocksTheFirstStartAfterSetup() {
         var controllerBox: DictationController?
-        let speechAnalyzerRecognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
-        let legacyRecognizer = FakeDictationRecognizer(requiresSessionTimeout: true)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
-            recognizer: speechAnalyzerRecognizer,
-            legacyRecognizer: legacyRecognizer,
+            recognizer: recognizer,
             hotkeyPressed: { true },
             permissionAuthorizer: { _, completion in
                 controllerBox?.refreshPermissionStateForTesting()
@@ -3552,21 +3444,18 @@ struct DictationPermissionStateTests {
         controller._testResetLocalServiceIssueState()
         controller.refreshPermissionStateForTesting()
 
-        // The recognizer becomes unavailable after setup, and the throttle has elapsed.
-        speechAnalyzerRecognizer.startupIssueValue = .recognizerIsUnavailable
+        // The model becomes unavailable after setup, and the throttle has elapsed.
+        recognizer.startupIssueValue = .recognizerIsUnavailable
         controller._testResetLocalServiceIssueState()
         controller.handleHotkeyDown()
 
-        #expect(speechAnalyzerRecognizer.startCallCount == 0)
-        #expect(legacyRecognizer.startCallCount == 1)
-        #expect(controller.testingSessionState == .listening)
-        #expect(controller.currentLocalServiceIssue == nil)
+        #expect(recognizer.startCallCount == 0)
+        #expect(controller.testingSessionState == .idle)
+        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
     }
-
     @Test func microphoneConnectedInsideTheStartupThrottleIsSeenAtStart() {
         var controllerBox: DictationController?
         let recognizer = FakeDictationRecognizer(
-            requiresSessionTimeout: false,
             startupIssueValue: .noAudioInput
         )
         let controller = makeHeadlessDictationController(
@@ -3597,7 +3486,6 @@ struct DictationPermissionStateTests {
         var notices: [(String, String)] = []
         var controllerBox: DictationController?
         let recognizer = FakeDictationRecognizer(
-            requiresSessionTimeout: false,
             startupIssueValue: .noAudioInput
         )
         let controller = makeHeadlessDictationController(
@@ -3637,7 +3525,7 @@ struct DictationPermissionStateTests {
             return nil
         }
         defer { DictationController._testSetStartupLocalServiceIssueOverride(nil) }
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             privacyDestinationProvider: {
@@ -3660,7 +3548,7 @@ struct DictationPermissionStateTests {
     @Test func activePermissionMonitorTickTearsDownAndNotifiesOnRevocation() {
         var missing: [DictationController.PrivacyDestination] = []
         var notices: [(String, String)] = []
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { true },
@@ -3694,7 +3582,7 @@ struct DictationPermissionStateTests {
             DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
         }
 
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var missingPermissions: [DictationController.PrivacyDestination] = []
         var insertedTexts: [String] = []
         let controller = makeHeadlessDictationController(
@@ -3730,7 +3618,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerIdlePermissionRefreshDoesNotForceReset() {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         var missingPermissions: [DictationController.PrivacyDestination] = []
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
@@ -3748,7 +3636,7 @@ struct DictationPermissionStateTests {
     }
 
     @Test func headlessControllerPermissionRefreshDoesNotDropPostCaptureInsertionTail() async {
-        let recognizer = FakeDictationRecognizer(requiresSessionTimeout: false)
+        let recognizer = FakeDictationRecognizer()
         let translationCoordinator = SequencedTranslationCoordinator(
             firstResult: "translated tail",
             laterResults: []
@@ -3802,37 +3690,6 @@ struct DictationPermissionStateTests {
         #expect(DictationController.shouldForceStopWatchdog(isStopping: false, stopTokenMatches: true) == false)
     }
 
-    @Test func recognizerFallbackActivatesOnlyForSpeechAnalyzerFailures() {
-        #expect(
-            DictationController.shouldActivateLegacyRecognizerFallback(
-                usingLegacyRecognizerFallback: false,
-                isSpeechAnalyzerActive: true,
-                error: .recognizerIsUnavailable
-            ) == true
-        )
-        #expect(
-            DictationController.shouldActivateLegacyRecognizerFallback(
-                usingLegacyRecognizerFallback: false,
-                isSpeechAnalyzerActive: true,
-                error: .taskFailed
-            ) == false
-        )
-        #expect(
-            DictationController.shouldActivateLegacyRecognizerFallback(
-                usingLegacyRecognizerFallback: true,
-                isSpeechAnalyzerActive: true,
-                error: .taskFailed
-            ) == false
-        )
-        #expect(
-            DictationController.shouldActivateLegacyRecognizerFallback(
-                usingLegacyRecognizerFallback: false,
-                isSpeechAnalyzerActive: false,
-                error: .taskFailed
-            ) == false
-        )
-    }
-
     @Test func runtimeFailureDoesNotLatchWhenStartupProbeRecovers() {
         #expect(
             DictationController.resolvedLocalServiceIssue(
@@ -3851,7 +3708,7 @@ struct DictationPermissionStateTests {
     @Test func localServiceRecoveryBodyProvidesIssueSpecificGuidance() {
         #expect(
             DictationController.localServiceRecoveryBody(for: .recognizerUnavailable)
-                == "Local speech recognizer unavailable. Open Speech Recognition Settings, then try Option + Space again."
+                == "Dictation is not available on this Mac for your language. Choose a supported language in System Settings > General > Language & Region."
         )
         #expect(
             DictationController.localServiceRecoveryBody(for: .noAudioInput)
