@@ -131,12 +131,18 @@ describe("the driver waits for the user at every step", () => {
 		const text = delegate();
 		expect(text).not.toContain("willInstallUpdateOnQuit");
 		expect(
-			block(text, "func updaterShouldPromptForPermissionToCheckForUpdates("),
+			block(
+				text,
+				"func updaterShouldPromptForPermissionToCheck(forUpdates updater: SPUUpdater)",
+			),
 		).toContain("false");
 	});
 
 	test("YEN's driver shows no Sparkle window and holds the ready reply", () => {
-		const driver = block(delegate(), "final class YENUpdateDriver: UpdateDriver");
+		const driver = block(
+			delegate(),
+			"final class YENUpdateDriver: UpdateDriver",
+		);
 		expect(driver).toMatch(
 			/override var hasUnobtrusiveTarget: Bool \{\s*true\s*\}/,
 		);

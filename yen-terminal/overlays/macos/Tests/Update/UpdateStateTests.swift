@@ -75,10 +75,20 @@ struct UpdateStateTests {
         #expect(model.state.shouldTerminateWithoutWarning)
     }
 
-    @MainActor @Test func theFoundItemNamesTheReadyUpdate() {
+    /// A real item, distinct from Sparkle's shared empty item.
+    static func foundItem(version: String) -> SUAppcastItem? {
+        SUAppcastItem(dictionary: [
+            "title": "YEN \(version)",
+            "sparkle:version": version.replacingOccurrences(of: ".", with: ""),
+            "sparkle:shortVersionString": version,
+            "enclosure": ["url": "https://yen.chat/fixture.dmg", "length": "1"],
+        ])
+    }
+
+    @MainActor @Test func theFoundItemNamesTheReadyUpdate() throws {
         let model = UpdateViewModel()
         let driver = YENUpdateDriver(viewModel: model, hostBundle: .main)
-        let item = SUAppcastItem.empty()
+        let item = try #require(Self.foundItem(version: "2.001"))
         driver.rememberFoundItem(item)
         driver.showReady { _ in }
         guard case .installing(let ready) = model.state else {
@@ -86,6 +96,7 @@ struct UpdateStateTests {
             return
         }
         #expect(ready.appcastItem === item)
+        #expect(ready.appcastItem?.displayVersionString == "2.001")
         driver.dismissUpdateInstallation()
         #expect(model.state == .idle)
         #expect(driver.foundItem == nil, "A finished session forgets its item")

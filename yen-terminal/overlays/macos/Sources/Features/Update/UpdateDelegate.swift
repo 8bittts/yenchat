@@ -18,20 +18,16 @@ extension UpdateDriver: SPUUpdaterDelegate {
         }
     }
 
-    /// Called when an update is scheduled to install silently,
-    /// which occurs when `auto-update = download`.
-    ///
-    /// When `auto-update = check`, Sparkle will call the corresponding
-    /// delegate method on the responsible driver instead.
-    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
-        viewModel.state = .installing(.init(
-            appcastItem: item,
-            retryTerminatingApplication: immediateInstallHandler
-        ))
-        AppDelegate.logger.info("Version: \(item.displayVersionString) installed silently, waiting for relaunch...")
-        // Even when hasUnobtrusiveTarget is false, we don't show the alert immediately.
-        // We wait until the user manually checks for updates or relaunches.
-        return true
+    /// Automatic checks are on by default (`SUEnableAutomaticChecks` in the plist),
+    /// and the Updates switch in Settings changes them, so Sparkle never asks.
+    func updaterShouldPromptForPermissionToCheck(forUpdates updater: SPUUpdater) -> Bool {
+        false
+    }
+
+    /// A scheduled check reaches only this method when it finds nothing.
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
+        guard YENUpdateDriver.isCurrentVersionResult(error) else { return }
+        (self as? YENUpdateDriver)?.reportCurrentVersion()
     }
 
     func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
@@ -43,24 +39,108 @@ extension UpdateDriver: SPUUpdaterDelegate {
     }
 }
 
-/// Sparkle calls this user-driver method for the result of an explicit check.
+/// YEN's user driver: the Updates section in Settings is its interface, so
+/// Sparkle's own windows never open, and nothing installs before the user
+/// presses Restart to Update or quits YEN after Download.
 final class YENUpdateDriver: UpdateDriver {
     private var hideNotice: (() -> Void)?
     private var dismissal: DispatchWorkItem?
 
+    /// The found item, kept for the ready state, which Sparkle reports without one.
+    private(set) var foundItem: SUAppcastItem?
+    /// False while the user checks from Settings, which shows the result itself.
+    var announcesCurrentVersion = true
+    var onCurrentVersion: () -> Void = {}
+
+    override var hasUnobtrusiveTarget: Bool { true }
+
+    static func isCurrentVersionResult(_ error: any Error) -> Bool {
+        let reason = ((error as NSError).userInfo[SPUNoUpdateFoundReasonKey] as? NSNumber)?.int32Value
+        return reason == SPUNoUpdateFoundReason.onLatestVersion.rawValue ||
+            reason == SPUNoUpdateFoundReason.onNewerThanLatestVersion.rawValue
+    }
+
+    /// Sparkle offers an update it downloaded in an earlier session with a later stage;
+    /// replying install to it installs at once, so it opens as ready.
+    static func isAlreadyDownloaded(_ stage: SPUUserUpdateStage) -> Bool {
+        stage != .notDownloaded
+    }
+
+    func rememberFoundItem(_ item: SUAppcastItem) {
+        foundItem = item
+    }
+
+    override func showUpdateFound(with appcastItem: SUAppcastItem,
+                                  state: SPUUserUpdateState,
+                                  reply: @escaping @Sendable (SPUUserUpdateChoice) -> Void) {
+        rememberFoundItem(appcastItem)
+        guard Self.isAlreadyDownloaded(state.stage) else {
+            super.showUpdateFound(with: appcastItem, state: state, reply: reply)
+            return
+        }
+        viewModel.state = .installing(.init(
+            appcastItem: appcastItem,
+            retryTerminatingApplication: { reply(.install) }))
+    }
+
+    /// Holds Sparkle's reply: Restart to Update sends it through `confirm()`. If YEN
+    /// quits first, Sparkle installs the update on its own.
+    override func showReady(toInstallAndRelaunch reply: @escaping @Sendable (SPUUserUpdateChoice) -> Void) {
+        viewModel.state = .installing(.init(
+            appcastItem: foundItem ?? .empty(),
+            retryTerminatingApplication: { reply(.install) }))
+    }
+
+    /// The relaunch is the confirmation, so no "Update Installed" alert opens.
+    override func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {
+        viewModel.state = .idle
+        acknowledgement()
+    }
+
+    /// A failure stays in the Updates section until the user tries again or a
+    /// later check answers, so Sparkle's session-end call leaves it in place.
+    override func dismissUpdateInstallation() {
+        foundItem = nil
+        if case .error = viewModel.state { return }
+        viewModel.state = .idle
+    }
+
+    /// The session ends at once, so a failure never stops the daily check; the
+    /// section keeps the message and Try Again starts a new check.
+    override func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
+        acknowledgement()
+        showFailure(error)
+    }
+
     override func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
-        let reason = (error as NSError).userInfo[SPUNoUpdateFoundReasonKey] as? Int32
-        guard reason == SPUNoUpdateFoundReason.onLatestVersion.rawValue ||
-              reason == SPUNoUpdateFoundReason.onNewerThanLatestVersion.rawValue else {
-            super.showUpdateNotFoundWithError(error, acknowledgement: acknowledgement)
+        guard Self.isCurrentVersionResult(error) else {
+            // A version this Mac cannot run is a result for the section, not a held notice.
+            acknowledgement()
+            showFailure(error)
             return
         }
 
-        // The standard driver shows checking progress when there is no terminal.
-        standard.dismissUpdateInstallation()
         viewModel.state = .idle
-        showCurrentNotice()
+        reportCurrentVersion()
+        if announcesCurrentVersion { showCurrentNotice() }
         acknowledgement()
+    }
+
+    func reportCurrentVersion() {
+        if case .error = viewModel.state { viewModel.state = .idle }
+        onCurrentVersion()
+    }
+
+    private func showFailure(_ error: any Error) {
+        viewModel.state = .error(.init(
+            error: error,
+            retry: { [weak viewModel] in
+                viewModel?.state = .idle
+                DispatchQueue.main.async {
+                    (NSApp.delegate as? AppDelegate)?.checkForUpdates(nil)
+                }
+            },
+            dismiss: { [weak viewModel] in viewModel?.state = .idle }))
     }
 
     private func showCurrentNotice() {
