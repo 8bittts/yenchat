@@ -3,9 +3,6 @@ import AppIntents
 import YENKit
 
 /// App intent that allows creating a new terminal window or tab.
-///
-/// This requires macOS 15 or greater because we use features of macOS 15 here.
-@available(macOS 15.0, *)
 struct NewTerminalIntent: AppIntent {
     static var title: LocalizedStringResource = "New Terminal"
     static var description = IntentDescription("Create a new terminal.")

@@ -338,7 +338,7 @@ extension YEN {
         var body: some View {
             GeometryReader { geo in
                 HStack(spacing: 4) {
-                    BackportSelectionTextField(
+                    SelectionTextField(
                         "Search",
                         text: $searchState.needle.text,
                         selection: $searchState.needle.selection
@@ -388,8 +388,8 @@ extension YEN {
                             YEN.moveFocus(to: surfaceView)
                         }
                     }
-                    .backport.onKeyPress(.return) { modifiers in
-                        if modifiers.contains(.shift) {
+                    .onKeyPress(.return, phases: .down) { keyPress in
+                        if keyPress.modifiers.contains(.shift) {
                             _ = surfaceView.navigateSearchToPrevious()
                             return .handled
                         }
@@ -462,11 +462,7 @@ extension YEN {
         }
 
         private var clipShape: some Shape {
-            if #available(macOS 26.0, *) {
-                return ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
-            } else {
-                return RoundedRectangle(cornerRadius: 8)
-            }
+            ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
         }
 
         enum Corner {
@@ -524,7 +520,7 @@ extension YEN {
                     .onHover { hovering in
                         isHovered = hovering
                     }
-                    .backport.pointerStyle(.link)
+                    .pointerStyle(.link)
             }
 
             private func backgroundColor(isPressed: Bool) -> Color {
@@ -535,6 +531,47 @@ extension YEN {
                 } else {
                     return Color.clear
                 }
+            }
+        }
+
+        /// A `TextField` that reports its selection as a range of its text.
+        private struct SelectionTextField: View {
+            let titleKey: LocalizedStringKey
+            @Binding var text: String
+            @Binding var textSelection: Range<String.Index>?
+
+            init(
+                _ titleKey: LocalizedStringKey,
+                text: Binding<String>,
+                selection: Binding<Range<String.Index>?>
+            ) {
+                self.titleKey = titleKey
+                self._text = text
+                self._textSelection = selection
+            }
+
+            var body: some View {
+                TextField(
+                    titleKey,
+                    text: _text,
+                    selection: Binding(
+                        get: {
+                            if let textSelection {
+                                TextSelection(range: textSelection)
+                            } else {
+                                nil
+                            }
+                        },
+                        set: { selection in
+                            if let selection,
+                               case .selection(let range) = selection.indices {
+                                self.textSelection = range
+                            } else {
+                                self.textSelection = nil
+                            }
+                        }
+                    )
+                )
             }
         }
     }
@@ -733,7 +770,7 @@ extension YEN {
             Group {
                 if !keyTables.isEmpty || !keySequence.isEmpty {
                     content
-                        .backport.pointerStyle(!keyTables.isEmpty ? .link : nil)
+                        .pointerStyle(!keyTables.isEmpty ? .link : nil)
                 }
             }
             .transition(.move(edge: position.transitionEdge).combined(with: .opacity))
@@ -821,7 +858,7 @@ extension YEN {
                     .shadow(color: .black.opacity(0.2), radius: 8, y: 2)
             }
             .contentShape(Capsule())
-            .backport.pointerStyle(.link)
+            .pointerStyle(.link)
             .popover(isPresented: $isShowingPopover, arrowEdge: position.popoverEdge) {
                 VStack(alignment: .leading, spacing: 8) {
                     if !keyTables.isEmpty {
@@ -1013,7 +1050,7 @@ extension YEN {
                     .onTapGesture {
                         showingPopover = true
                     }
-                    .backport.pointerStyle(.link)
+                    .pointerStyle(.link)
                     .popover(isPresented: $showingPopover, arrowEdge: .bottom) {
                         ReadonlyPopoverView(onDisable: onDisable, isPresented: $showingPopover)
                     }
