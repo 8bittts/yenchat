@@ -15,10 +15,10 @@ helper_candidates=()
 helper_path=""
 
 if [ -n "${YEN_LIB:-}" ]; then
-    helper_candidates+=("${YEN_LIB}/ide/editor-handoff.sh")
+    helper_candidates+=("${YEN_LIB}/editor-handoff.sh")
 fi
-helper_candidates+=("${script_dir}/../lib/ide/editor-handoff.sh")
-helper_candidates+=("${script_dir}/../../../yen-cli/lib/ide/editor-handoff.sh")
+helper_candidates+=("${script_dir}/../lib/editor-handoff.sh")
+helper_candidates+=("${script_dir}/../../../yen-cli/lib/editor-handoff.sh")
 
 for helper_path in "${helper_candidates[@]}"; do
     if [ -f "${helper_path}" ]; then
@@ -52,7 +52,7 @@ if [ "$editor_name" = "micro" ]; then
 fi
 
 if declare -F editor_handoff_build_plan >/dev/null 2>&1 && [ "$#" -eq 1 ]; then
-    if editor_handoff_build_plan "$1" "$PWD" "$editor_cmd" "0"; then
+    if editor_handoff_build_plan "$1" "$PWD" "$editor_cmd"; then
         exec "${EDITOR_HANDOFF_COMMAND_ARGV[@]}"
     fi
     printf 'yen-yazi-edit: %s\n' "${EDITOR_HANDOFF_NOTE:-Unable to resolve editor handoff target.}" >&2

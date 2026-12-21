@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# Source-time pure editor handoff planner shared by yen ide + bundled wrappers.
+# Source-time editor handoff planner for the file browser's edit wrapper
+# (yen-terminal/customizations/bin/yen-yazi-edit).
 
 declare -a EDITOR_HANDOFF_EDITOR_ARGV=()
 declare -a EDITOR_HANDOFF_COMMAND_ARGV=()
@@ -15,7 +16,6 @@ EDITOR_HANDOFF_LINE=""
 EDITOR_HANDOFF_COLUMN=""
 EDITOR_HANDOFF_LOCATION=""
 EDITOR_HANDOFF_LINE_AWARE="0"
-EDITOR_HANDOFF_WAIT_APPLIED="0"
 EDITOR_HANDOFF_EXECUTABLE_PATH=""
 EDITOR_HANDOFF_NOTE=""
 
@@ -32,25 +32,8 @@ editor_handoff_reset_state() {
     EDITOR_HANDOFF_COLUMN=""
     EDITOR_HANDOFF_LOCATION=""
     EDITOR_HANDOFF_LINE_AWARE="0"
-    EDITOR_HANDOFF_WAIT_APPLIED="0"
     EDITOR_HANDOFF_EXECUTABLE_PATH=""
     EDITOR_HANDOFF_NOTE=""
-}
-
-editor_handoff_shell_quote() {
-    printf "'%s'" "$(printf "%s" "$1" | sed "s/'/'\"'\"'/g")"
-}
-
-editor_handoff_default_command() {
-    if [[ -n "${VISUAL:-}" ]]; then
-        printf "%s\n" "${VISUAL}"
-        return 0
-    fi
-    if [[ -n "${EDITOR:-}" ]]; then
-        printf "%s\n" "${EDITOR}"
-        return 0
-    fi
-    printf "vi\n"
 }
 
 editor_handoff_split_command() {
@@ -95,10 +78,6 @@ EOF
 editor_handoff_parse_editor_argv() {
     local editor_cmd="$1"
     local app_name=""
-
-    if [[ -z "${editor_cmd}" ]]; then
-        editor_cmd=$(editor_handoff_default_command)
-    fi
 
     if ! editor_handoff_split_command "${editor_cmd}"; then
         EDITOR_HANDOFF_NOTE="Unable to parse editor command: ${editor_cmd}"
@@ -329,26 +308,10 @@ editor_handoff_finalize_command_plan() {
     return 0
 }
 
-editor_handoff_command_text() {
-    local argv=("$@")
-    local rendered=""
-    local arg=""
-
-    for arg in "${argv[@]}"; do
-        if [[ -n "${rendered}" ]]; then
-            rendered="${rendered} "
-        fi
-        rendered="${rendered}$(editor_handoff_shell_quote "${arg}")"
-    done
-
-    printf "%s\n" "${rendered}"
-}
-
 editor_handoff_build_plan() {
     local raw_target="$1"
     local anchor_root="$2"
     local editor_override="$3"
-    local wait_requested="${4:-0}"
     local family=""
     local path=""
     local location=""
@@ -383,14 +346,10 @@ editor_handoff_build_plan() {
 
     case "${family}" in
         code-family)
-            if editor_handoff_is_open_application_launcher && [[ "${wait_requested}" == "1" || -n "${line}" ]]; then
+            if editor_handoff_is_open_application_launcher && [[ -n "${line}" ]]; then
                 if ! editor_handoff_argv_contains "--args" "${plan[@]}"; then
                     plan+=("--args")
                 fi
-            fi
-            if [[ "${wait_requested}" == "1" ]]; then
-                plan+=("--wait")
-                EDITOR_HANDOFF_WAIT_APPLIED="1"
             fi
             if [[ -n "${line}" ]]; then
                 EDITOR_HANDOFF_LINE_AWARE="1"
@@ -400,14 +359,10 @@ editor_handoff_build_plan() {
             fi
             ;;
         zed)
-            if editor_handoff_is_open_application_launcher && [[ "${wait_requested}" == "1" || -n "${line}" ]]; then
+            if editor_handoff_is_open_application_launcher && [[ -n "${line}" ]]; then
                 if ! editor_handoff_argv_contains "--args" "${plan[@]}"; then
                     plan+=("--args")
                 fi
-            fi
-            if [[ "${wait_requested}" == "1" ]]; then
-                plan+=("--wait")
-                EDITOR_HANDOFF_WAIT_APPLIED="1"
             fi
             if [[ -n "${line}" ]]; then
                 EDITOR_HANDOFF_LINE_AWARE="1"
@@ -418,10 +373,6 @@ editor_handoff_build_plan() {
             ;;
         xcode)
             plan=("xed")
-            if [[ "${wait_requested}" == "1" ]]; then
-                plan+=("--wait")
-                EDITOR_HANDOFF_WAIT_APPLIED="1"
-            fi
             if [[ -n "${line}" ]]; then
                 EDITOR_HANDOFF_LINE_AWARE="1"
                 plan+=("--line" "${line}")
@@ -465,192 +416,4 @@ editor_handoff_build_plan() {
     EDITOR_HANDOFF_COMMAND_ARGV=("${plan[@]}")
     editor_handoff_finalize_command_plan || return 1
     return 0
-}
-
-editor_handoff_payload_json() {
-    local raw_target="$1"
-    local anchor_root="$2"
-    local editor_override="$3"
-    local wait_requested="$4"
-    local argv_json=""
-    local command_text=""
-
-    argv_json=$(python3 - "${EDITOR_HANDOFF_COMMAND_ARGV[@]}" <<'PY'
-import json
-import sys
-
-print(json.dumps(sys.argv[1:]))
-PY
-)
-    command_text=$(editor_handoff_command_text "${EDITOR_HANDOFF_COMMAND_ARGV[@]}")
-
-    EDITOR_HANDOFF_RAW_TARGET="${raw_target}" \
-    EDITOR_HANDOFF_ANCHOR_ROOT="${anchor_root}" \
-    EDITOR_HANDOFF_EDITOR_OVERRIDE="${editor_override}" \
-    EDITOR_HANDOFF_WAIT_REQUESTED="${wait_requested}" \
-    EDITOR_HANDOFF_ABSOLUTE_PATH="${EDITOR_HANDOFF_ABSOLUTE_PATH}" \
-    EDITOR_HANDOFF_DISPLAY_PATH="${EDITOR_HANDOFF_DISPLAY_PATH}" \
-    EDITOR_HANDOFF_LINE="${EDITOR_HANDOFF_LINE}" \
-    EDITOR_HANDOFF_COLUMN="${EDITOR_HANDOFF_COLUMN}" \
-    EDITOR_HANDOFF_LOCATION="${EDITOR_HANDOFF_LOCATION}" \
-    EDITOR_HANDOFF_EDITOR_BIN="${EDITOR_HANDOFF_EDITOR_BIN}" \
-    EDITOR_HANDOFF_EDITOR_NAME="${EDITOR_HANDOFF_EDITOR_NAME}" \
-    EDITOR_HANDOFF_FAMILY="${EDITOR_HANDOFF_FAMILY}" \
-    EDITOR_HANDOFF_LINE_AWARE="${EDITOR_HANDOFF_LINE_AWARE}" \
-    EDITOR_HANDOFF_WAIT_APPLIED="${EDITOR_HANDOFF_WAIT_APPLIED}" \
-    EDITOR_HANDOFF_EXECUTABLE_PATH="${EDITOR_HANDOFF_EXECUTABLE_PATH}" \
-    EDITOR_HANDOFF_NOTE="${EDITOR_HANDOFF_NOTE}" \
-    EDITOR_HANDOFF_ARGV_JSON="${argv_json}" \
-    EDITOR_HANDOFF_COMMAND_TEXT="${command_text}" \
-    python3 - <<'PY'
-import json
-import os
-
-payload = {
-    "target": {
-        "raw": os.environ.get("EDITOR_HANDOFF_RAW_TARGET", ""),
-        "path": os.environ.get("EDITOR_HANDOFF_ABSOLUTE_PATH", ""),
-        "displayPath": os.environ.get("EDITOR_HANDOFF_DISPLAY_PATH", ""),
-        "line": int(os.environ["EDITOR_HANDOFF_LINE"]) if os.environ.get("EDITOR_HANDOFF_LINE") else None,
-        "column": int(os.environ["EDITOR_HANDOFF_COLUMN"]) if os.environ.get("EDITOR_HANDOFF_COLUMN") else None,
-        "location": os.environ.get("EDITOR_HANDOFF_LOCATION", ""),
-        "anchorRoot": os.environ.get("EDITOR_HANDOFF_ANCHOR_ROOT", ""),
-    },
-    "editor": {
-        "command": os.environ.get("EDITOR_HANDOFF_EDITOR_OVERRIDE") or os.environ.get("EDITOR_HANDOFF_EDITOR_NAME", ""),
-        "binary": os.environ.get("EDITOR_HANDOFF_EDITOR_BIN", ""),
-        "name": os.environ.get("EDITOR_HANDOFF_EDITOR_NAME", ""),
-        "family": os.environ.get("EDITOR_HANDOFF_FAMILY", ""),
-        "executablePath": os.environ.get("EDITOR_HANDOFF_EXECUTABLE_PATH", ""),
-        "lineAware": os.environ.get("EDITOR_HANDOFF_LINE_AWARE", "0") == "1",
-        "waitRequested": os.environ.get("EDITOR_HANDOFF_WAIT_REQUESTED", "0") == "1",
-        "waitApplied": os.environ.get("EDITOR_HANDOFF_WAIT_APPLIED", "0") == "1",
-        "note": os.environ.get("EDITOR_HANDOFF_NOTE", ""),
-    },
-    "command": {
-        "argv": json.loads(os.environ.get("EDITOR_HANDOFF_ARGV_JSON", "[]")),
-        "shell": os.environ.get("EDITOR_HANDOFF_COMMAND_TEXT", ""),
-    },
-}
-print(json.dumps(payload, indent=2, sort_keys=True))
-PY
-}
-
-editor_handoff_payload_text() {
-    local raw_target="$1"
-    local anchor_root="$2"
-    local wait_requested="$3"
-    local command_text=""
-
-    command_text=$(editor_handoff_command_text "${EDITOR_HANDOFF_COMMAND_ARGV[@]}")
-
-    echo ""
-    echo "IDE Editor Handoff"
-    echo "Target:          ${raw_target}"
-    echo "Anchor root:     ${anchor_root}"
-    echo "Resolved path:   ${EDITOR_HANDOFF_ABSOLUTE_PATH}"
-    if [[ -n "${EDITOR_HANDOFF_LINE}" ]]; then
-        echo "Location:        ${EDITOR_HANDOFF_LOCATION}"
-    fi
-    echo "Editor family:   ${EDITOR_HANDOFF_FAMILY}"
-    echo "Editor command:  ${EDITOR_HANDOFF_EDITOR_BIN}"
-    echo "Executable:      ${EDITOR_HANDOFF_EXECUTABLE_PATH}"
-    echo "Line-aware:      $([[ "${EDITOR_HANDOFF_LINE_AWARE}" == "1" ]] && echo "yes" || echo "no")"
-    echo "Wait requested:  $([[ "${wait_requested}" == "1" ]] && echo "yes" || echo "no")"
-    echo "Wait applied:    $([[ "${EDITOR_HANDOFF_WAIT_APPLIED}" == "1" ]] && echo "yes" || echo "no")"
-    if [[ -n "${EDITOR_HANDOFF_NOTE}" ]]; then
-        echo "Note:            ${EDITOR_HANDOFF_NOTE}"
-    fi
-    echo "Command:         ${command_text}"
-    echo ""
-}
-
-cmd_open() {
-    local target=""
-    local project_path=""
-    local editor_override=""
-    local dry_run="0"
-    local wait_requested="0"
-    local format="text"
-    local anchor_root=""
-
-    while [[ $# -gt 0 ]]; do
-        case "$1" in
-            --project|--path)
-                shift
-                project_path="${1:-}"
-                ;;
-            --editor)
-                shift
-                editor_override="${1:-}"
-                ;;
-            --editor=*)
-                editor_override="${1#*=}"
-                ;;
-            --wait)
-                wait_requested="1"
-                ;;
-            --dry-run)
-                dry_run="1"
-                ;;
-            --format)
-                shift
-                format="${1:-text}"
-                ;;
-            --format=*)
-                format="${1#*=}"
-                ;;
-            *)
-                if [[ -n "${target}" ]]; then
-                    yen_error "open accepts exactly one target path:line[:col]."
-                    return 1
-                fi
-                target="$1"
-                ;;
-        esac
-        shift
-    done
-
-    if [[ -z "${target}" ]]; then
-        yen_error "open requires a target path or path:line[:col]."
-        return 1
-    fi
-
-    if [[ "${dry_run}" != "1" && "${format}" != "text" ]]; then
-        yen_error "--format is only supported together with --dry-run."
-        return 1
-    fi
-
-    if [[ -n "${project_path}" ]]; then
-        anchor_root=$(find_project_root "${project_path}")
-    else
-        anchor_root=$(find_project_root "")
-    fi
-
-    if ! editor_handoff_build_plan "${target}" "${anchor_root}" "${editor_override}" "${wait_requested}"; then
-        if [[ -n "${EDITOR_HANDOFF_NOTE}" ]]; then
-            yen_error "${EDITOR_HANDOFF_NOTE}"
-        else
-            yen_error "Unable to build an editor handoff plan for '${target}'."
-        fi
-        return 1
-    fi
-
-    if [[ "${dry_run}" == "1" ]]; then
-        case "${format}" in
-            json)
-                editor_handoff_payload_json "${target}" "${anchor_root}" "${editor_override}" "${wait_requested}"
-                ;;
-            text)
-                editor_handoff_payload_text "${target}" "${anchor_root}" "${wait_requested}"
-                ;;
-            *)
-                yen_error "Unknown open format: ${format} (expected text|json)"
-                return 1
-                ;;
-        esac
-        return 0
-    fi
-
-    "${EDITOR_HANDOFF_COMMAND_ARGV[@]}"
 }
