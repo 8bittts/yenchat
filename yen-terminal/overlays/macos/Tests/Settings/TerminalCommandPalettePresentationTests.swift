@@ -310,12 +310,10 @@ struct TerminalCommandPalettePresentationTests {
         let blueprints = TerminalCommandPaletteView.shellCommandBlueprints
 
         #expect(blueprints.map(\.id) == [
-            "terminal:btop",
-            "terminal:fastfetch",
             "terminal:sessions",
             "terminal:usage",
         ])
-        #expect(blueprints.map(\.command) == ["btop", "fastfetch", "yen sessions", "yen usage"])
+        #expect(blueprints.map(\.command) == ["yen sessions", "yen usage"])
         #expect(blueprints.allSatisfy { !$0.title.hasPrefix("IDE") })
     }
 

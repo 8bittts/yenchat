@@ -270,22 +270,6 @@ extension TerminalCommandPaletteView {
     /// Static shell-command palette entries, each typed into the active terminal.
     static let shellCommandBlueprints: [TerminalCommandBlueprint] = [
         TerminalCommandBlueprint(
-            id: "terminal:btop",
-            title: "btop",
-            description: "Open system monitor",
-            leadingIcon: "chart.bar.xaxis",
-            searchTags: ["btop", "monitor", "system", "performance"],
-            command: "btop"
-        ),
-        TerminalCommandBlueprint(
-            id: "terminal:fastfetch",
-            title: "fastfetch",
-            description: "Show system information summary",
-            leadingIcon: "desktopcomputer",
-            searchTags: ["fastfetch", "system", "info", "summary"],
-            command: "fastfetch"
-        ),
-        TerminalCommandBlueprint(
             id: "terminal:sessions",
             title: "Persistent Sessions",
             description: "List sessions that keep running when YEN quits",
