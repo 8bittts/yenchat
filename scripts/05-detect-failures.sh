@@ -657,9 +657,9 @@ NESTED_IDS
     [ ! -f "$RESOURCES/yazi-config/plugins/pdf-native.yazi/main.lua" ] && fail "PDF-native plugin not bundled"
     [ ! -f "$RESOURCES/yazi-config/plugins/svg-native.yazi/main.lua" ] && fail "SVG-native plugin not bundled"
     [ ! -f "$RESOURCES/yazi-config/plugins/archive-native.yazi/main.lua" ] && fail "Archive-native plugin not bundled"
-    [ ! -f "$RESOURCES/yazi-config/plugins/extract-native.yazi/main.lua" ] && fail "Extract-native plugin not bundled"
     [ ! -f "$RESOURCES/yazi-config/plugins/code-guard.yazi/main.lua" ] && fail "Code-guard plugin not bundled"
-    grep -q "extract-native" "$YAZI_CONFIG" || fail "Yazi config missing native archive extractor opener"
+    grep -q 'run = "yen-yazi-extract %s"' "$YAZI_CONFIG" || fail "Yazi config missing native archive extractor opener"
+    [ ! -f "$RESOURCES/bin/yen-yazi-extract" ] || [ ! -x "$RESOURCES/bin/yen-yazi-extract" ] && fail "Archive extract helper not bundled"
 
     # Lua syntax validation on bundled plugins (fail-closed; no silent skip)
     if command -v luac &>/dev/null; then

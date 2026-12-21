@@ -35,10 +35,6 @@ const yaziArchiveNativePluginPath = join(
 	repoRoot,
 	"yen-terminal/customizations/yazi-config/plugins/archive-native.yazi/main.lua",
 );
-const yaziExtractNativePluginPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/plugins/extract-native.yazi/main.lua",
-);
 const yaziSvgNativePluginPath = join(
 	repoRoot,
 	"yen-terminal/customizations/yazi-config/plugins/svg-native.yazi/main.lua",
@@ -744,23 +740,6 @@ describe("Yazi plugin hardening", () => {
 	});
 
 	yaziTest(
-		"strips __MACOSX metadata and cleans temp dirs during native extraction",
-		() => {
-			const extractPlugin = readFileSync(yaziExtractNativePluginPath, "utf8");
-			expect(extractPlugin).toContain("metadata_dir");
-			expect(extractPlugin).toContain(
-				'fs.remove("dir_all", Url(metadata_dir))',
-			);
-			expect(extractPlugin).toContain("YEN_ALLOW_INSECURE_ARCHIVE_PASSPHRASE");
-			expect(extractPlugin).toContain("cleanup_tmp_dir");
-			expect(extractPlugin).toContain("rename_or_cleanup");
-			expect(extractPlugin).toContain(
-				"Encrypted archives are blocked by default",
-			);
-		},
-	);
-
-	yaziTest(
 		"reuses archive listings until the archive file stamp changes",
 		() => {
 			const result = runLuaScript(`
@@ -880,129 +859,6 @@ end
 			expect(result.status).toBe(0);
 		},
 	);
-
-	yaziTest(
-		"every `ya pub` opener has a plugin that listens for it and is set up",
-		() => {
-			// An opener such as `ya pub extract-native --list %s` only sends a
-			// message. Yazi refuses it ("does not have the ability to receive")
-			// unless a plugin subscribed to that kind, and a plugin subscribes
-			// only when init.lua calls its setup().
-			const config = readFileSync(yaziConfigPath, "utf8");
-			const initLua = readFileSync(yaziInitLuaPath, "utf8");
-			const kinds = [...config.matchAll(/run = "ya pub ([a-z0-9-]+)/g)].map(
-				(match) => match[1] ?? "",
-			);
-			expect(kinds.length).toBeGreaterThan(0);
-			for (const kind of kinds) {
-				const pluginPath = join(
-					repoRoot,
-					`yen-terminal/customizations/yazi-config/plugins/${kind}.yazi/main.lua`,
-				);
-				expect(existsSync(pluginPath), `${kind}.yazi is missing`).toBe(true);
-				expect(readFileSync(pluginPath, "utf8")).toContain(
-					`ps.sub_remote("${kind}"`,
-				);
-				expect(
-					initLua,
-					`init.lua never calls require("${kind}"):setup()`,
-				).toContain(`require("${kind}"):setup()`);
-			}
-		},
-	);
-
-	yaziTest(
-		"moves extracted entries into place through the current Yazi file API",
-		() => {
-			// Yazi 26 replaced fs.unique_name with fs.unique(kind, url), which
-			// creates the entry it names, and made the options table of
-			// fs.read_dir required. The stubs fail the way Yazi does.
-			const result = runLuaScript(`
-local calls = {}
-local entries = {}
-fs = {
-  remove = function(_, _) end,
-  read_dir = function(_, opts)
-    if type(opts) ~= "table" then
-      error("bad argument #2: error converting Lua nil to table")
-    end
-    return entries
-  end,
-  unique = function(kind, target)
-    table.insert(calls, "unique " .. kind .. " " .. tostring(target))
-    return target
-  end,
-}
-Url = function(value)
-  return value
-end
-os.rename = function(source, target)
-  table.insert(calls, "rename " .. tostring(source) .. " -> " .. tostring(target))
-  return true
-end
-
-local plugin = dofile(${JSON.stringify(yaziExtractNativePluginPath)})
-local from = { name = "bundle.tar.gz" }
-local to = {
-  join = function(_, name)
-    return "/dest/" .. name
-  end,
-}
-local function expect(label, wanted)
-  local got = table.concat(calls, "; ")
-  if got ~= wanted then
-    error(label .. ": expected [" .. wanted .. "], got [" .. got .. "]")
-  end
-  calls = {}
-end
-
-entries = { { name = "single.txt", url = "/tmp/t/single.txt", cha = { is_dir = false } } }
-plugin:tidy(from, to, "/tmp/t")
-expect("one file", "unique file /dest/single.txt; rename /tmp/t/single.txt -> /dest/single.txt")
-
-entries = { { name = "pack", url = "/tmp/t/pack", cha = { is_dir = true } } }
-plugin:tidy(from, to, "/tmp/t")
-expect("one folder", "unique dir /dest/pack; rename /tmp/t/pack -> /dest/pack")
-
-entries = {
-  { name = "a.txt", url = "/tmp/t/a.txt", cha = { is_dir = false } },
-  { name = "b.txt", url = "/tmp/t/b.txt", cha = { is_dir = false } },
-}
-plugin:tidy(from, to, "/tmp/t")
-expect("several entries", "unique dir /dest/bundle; rename /tmp/t -> /dest/bundle")
-`);
-
-			expect(result.stderr).toBe("");
-			expect(result.status).toBe(0);
-		},
-	);
-
-	yaziTest("cleans extraction temp dirs when the final move fails", () => {
-		const result = runLuaScript(`
-local removed = {}
-fs = {
-  remove = function(_, target)
-    table.insert(removed, tostring(target))
-  end
-}
-os.rename = function()
-  return false
-end
-local plugin = dofile(${JSON.stringify(yaziExtractNativePluginPath)})
-local ok = pcall(function()
-  plugin:rename_or_cleanup("/tmp/source", "/tmp/target", "/tmp/staging")
-end)
-if ok then
-  error("expected rename failure")
-end
-if #removed ~= 1 or removed[1] ~= "/tmp/staging" then
-  error("expected temp-dir cleanup before failure")
-end
-`);
-
-		expect(result.error).toBeUndefined();
-		expect(result.status).toBe(0);
-	});
 
 	yaziTest("surfaces SVG preview failures to logs/UI", () => {
 		const svgPlugin = readFileSync(yaziSvgNativePluginPath, "utf8");

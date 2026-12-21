@@ -75,7 +75,9 @@ describe("vendor pipeline", () => {
 		const yazi = records.find((r) => r[0] === "yazi");
 		expect(yazi?.[5]).toBe("yazi");
 		expect(yazi?.[6]).toBe("15-vendor-yazi.sh");
-		expect(yazi?.[7]).toBe("");
+		// The record format has no companion field left to fill.
+		for (const record of records) expect(record).toHaveLength(7);
+		expect(read("scripts/lib/vendor-manifest.sh")).not.toMatch(/companion/i);
 		const zmx = records.find((r) => r[0] === "zmx");
 		expect(zmx?.[5]).toBe("zmx");
 		expect(zmx?.[6]).toBe("48-vendor-zmx.sh");

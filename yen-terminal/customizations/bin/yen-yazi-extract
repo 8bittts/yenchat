@@ -1,0 +1,150 @@
+#!/bin/sh
+# yen-yazi-extract - the file browser's "Extract here" opener.
+#
+# Yazi runs an opener only as a shell command, and YEN ships no `ya` client
+# to hand the archive back to a Yazi plugin, so this helper extracts each
+# archive itself with macOS bsdtar, beside the archive:
+# - __MACOSX metadata is dropped;
+# - one top-level entry lands as itself, several land in a folder named after
+#   the archive without its archive extensions;
+# - a name in use gets a _N suffix, the way Yazi names copies (file_1.txt,
+#   folder_1), reserved atomically so nothing is overwritten.
+# Yazi starts it without a terminal and keeps standard input open, so bsdtar
+# reads /dev/null and an encrypted archive fails instead of waiting for a
+# passphrase.
+
+set -u
+
+status=0
+
+report() {
+    printf 'yen-yazi-extract: %s: %s\n' "$1" "$2" >&2
+}
+
+trim_archive_extensions() {
+    name=$1
+    while :; do
+        ext=${name##*.}
+        [ "$ext" != "$name" ] || break
+        case $(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]') in
+            7z|apk|bz2|bzip2|cbr|cbz|exe|gz|gzip|iso|jar|rar|tar|tgz|xz|zip|zst) ;;
+            *) break ;;
+        esac
+        [ -n "${name%.*}" ] || break
+        name=${name%.*}
+    done
+    printf '%s' "$name"
+}
+
+# Creates the folder $1, or $1_1, $1_2 ..., and prints the path it made.
+reserve_dir() {
+    candidate=$1
+    n=0
+    until mkdir "$candidate" 2>/dev/null; do
+        [ -e "$candidate" ] || [ -L "$candidate" ] || return 1
+        n=$((n + 1))
+        candidate="${1}_$n"
+    done
+    printf '%s' "$candidate"
+}
+
+# Creates the empty file $1, or stem_1.ext, stem_2.ext ..., and prints it.
+reserve_file() {
+    parent=$(dirname -- "$1")
+    base=$(basename -- "$1")
+    case $base in
+        .*.* | [!.]*.*) stem=${base%.*} dot_ext=".${base##*.}" ;;
+        *) stem=$base dot_ext="" ;;
+    esac
+    candidate=$1
+    n=0
+    until (set -C; : > "$candidate") 2>/dev/null; do
+        [ -e "$candidate" ] || [ -L "$candidate" ] || return 1
+        n=$((n + 1))
+        candidate="$parent/${stem}_$n$dot_ext"
+    done
+    printf '%s' "$candidate"
+}
+
+# Moves every entry of folder $1 into the empty folder $2.
+move_children() {
+    for child in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+        [ -e "$child" ] || [ -L "$child" ] || continue
+        mv -- "$child" "$2/" || return 1
+    done
+}
+
+extract_one() {
+    archive=$1
+    if [ ! -f "$archive" ]; then
+        report "$archive" "not a file"
+        return 1
+    fi
+    dir=$(dirname -- "$archive")
+    name=$(basename -- "$archive")
+
+    if ! tmp=$(mktemp -d "$dir/.tmp_yen_extract.XXXXXX"); then
+        report "$name" "cannot create a temporary folder in $dir"
+        return 1
+    fi
+
+    if ! err=$(bsdtar -xf "$archive" -C "$tmp" 2>&1 >/dev/null </dev/null); then
+        rm -rf -- "$tmp"
+        case $err in
+            *[Pp]assphrase* | *[Ee]ncrypt* | *[Pp]assword*)
+                report "$name" "encrypted archives are not supported" ;;
+            *)
+                report "$name" "$(printf '%s\n' "$err" | tail -n 3)" ;;
+        esac
+        return 1
+    fi
+    rm -rf -- "$tmp/__MACOSX"
+
+    count=0
+    only=""
+    for entry in "$tmp"/* "$tmp"/.[!.]* "$tmp"/..?*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        count=$((count + 1))
+        only=$entry
+        [ "$count" -lt 2 ] || break
+    done
+
+    if [ "$count" -eq 0 ]; then
+        rm -rf -- "$tmp"
+        report "$name" "no files extracted"
+        return 1
+    fi
+
+    target=""
+    if [ "$count" -eq 1 ] && { [ -L "$only" ] || [ ! -d "$only" ]; }; then
+        if target=$(reserve_file "$dir/$(basename -- "$only")") && mv -f -- "$only" "$target"; then
+            rm -rf -- "$tmp"
+            printf 'Extracted %s to %s\n' "$name" "$target"
+            return 0
+        fi
+        [ -z "$target" ] || [ -s "$target" ] || rm -f -- "$target"
+    else
+        if [ "$count" -eq 1 ]; then
+            from=$only
+            target_name=$(basename -- "$only")
+        else
+            from=$tmp
+            target_name=$(trim_archive_extensions "$name")
+        fi
+        if target=$(reserve_dir "$dir/$target_name") && move_children "$from" "$target"; then
+            rm -rf -- "$tmp"
+            printf 'Extracted %s to %s\n' "$name" "$target"
+            return 0
+        fi
+        [ -z "$target" ] || rmdir -- "$target" 2>/dev/null
+    fi
+
+    rm -rf -- "$tmp"
+    report "$name" "cannot move the extracted files into $dir"
+    return 1
+}
+
+for archive in "$@"; do
+    extract_one "$archive" || status=1
+done
+exit "$status"

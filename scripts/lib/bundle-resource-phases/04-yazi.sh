@@ -34,6 +34,17 @@ else
     exit 1
 fi
 
+# Archive extract helper (the yazi.toml `extract` opener runs it)
+YAZI_EXTRACT_SCRIPT="$CUSTOMIZATIONS_DIR/bin/yen-yazi-extract"
+if [ -f "$YAZI_EXTRACT_SCRIPT" ]; then
+    cp -pf "$YAZI_EXTRACT_SCRIPT" "$APP_PATH/Contents/Resources/bin/"
+    chmod 755 "$APP_PATH/Contents/Resources/bin/yen-yazi-extract"
+    echo "    Bundled yen-yazi-extract helper"
+else
+    echo "ERROR: yen-yazi-extract helper not found at $YAZI_EXTRACT_SCRIPT"
+    exit 1
+fi
+
 # Remove legacy dynamic theme generator if present from prior builds.
 LEGACY_YAZI_THEME_GENERATOR="$APP_PATH/Contents/Resources/bin/generate-yazi-theme.sh"
 if [ -e "$LEGACY_YAZI_THEME_GENERATOR" ]; then

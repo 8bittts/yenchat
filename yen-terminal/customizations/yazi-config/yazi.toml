@@ -55,8 +55,10 @@ view = [{ run = "less -R -+F -- %s", block = true, desc = "View (less)", for = "
 # Wrapper keeps EDITOR behavior but can enforce compatibility flags per editor.
 edit = [{ run = "yen-yazi-edit %s", block = true, desc = "$EDITOR", for = "unix" }]
 
-# Route archive extraction through native bsdtar-based plugin.
-extract = [{ run = "ya pub extract-native --list %s", desc = "Extract here (native)" }]
+# Archive extraction with macOS bsdtar. Openers run only shell commands and YEN
+# ships no `ya` client, so a bundled helper extracts the archive itself; it runs
+# as a background task, and a failure shows in the task list.
+extract = [{ run = "yen-yazi-extract %s", desc = "Extract here (native)" }]
 
 [open]
 # Keep default open behavior for non-text files, but make text opens

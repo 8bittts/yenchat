@@ -258,6 +258,7 @@ TERMINAL_WRAPPERS=(
     "$TERMINAL_DIR/customizations/bin/browse"
     "$TERMINAL_DIR/customizations/bin/yen-quicklook"
     "$TERMINAL_DIR/customizations/bin/yen-yazi-edit"
+    "$TERMINAL_DIR/customizations/bin/yen-yazi-extract"
 )
 
 if [ -e "$TERMINAL_DIR/customizations/bin/generate-yazi-theme.sh" ]; then
