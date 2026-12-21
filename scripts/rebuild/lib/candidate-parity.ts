@@ -46,6 +46,16 @@ export interface CandidateFacts {
 	info_commit: string;
 }
 
+/** One thin arm64 Mach-O file's link forms (`lib/link-variant.ts` → `linkForm`). */
+export interface LinkRecord {
+	/** Of the copy without its signature. */
+	unsigned_sha256?: string | undefined;
+	/** Of the signed file, with the code hashes of the set-aside pages. */
+	signed_sha256?: string | undefined;
+	/** The stubs whose GOT load is set aside. */
+	stubs?: number | undefined;
+}
+
 /** The committed candidate side: the tar, its manifest, the receipt's commit and inputs, every path as 57 records it, and the facts. */
 export interface ParityBundle {
 	tar_sha256: string;
@@ -54,6 +64,8 @@ export interface ParityBundle {
 	host_inputs: HostInputs;
 	entries: SnapEntry[];
 	facts: CandidateFacts;
+	/** Each thin arm64 Mach-O file's link forms, by path; a record made before the rule has none. */
+	links?: Record<string, LinkRecord> | undefined;
 }
 
 /** The receipt fields parity reads (`rebuild/build/candidate/root.json`). */

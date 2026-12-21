@@ -11,13 +11,23 @@
 // keeps with the facts of the executable that seals it (`sealOf`).
 // `admittedBuilds` gives each build's digests together, so a reader can
 // require that the digests of one record or archive belong to one build.
+// A Mach-O file whose bytes without a signature differ is admitted only as a
+// link variant (`lib/link-variant.ts`): both builds' records hold one link
+// form for it, and its signature record is proven under the same rule.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import {
+	copyFileSync,
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import type { SnapEntry } from "../57-host-bundle";
 import {
+	type LinkRecord,
 	PARITY_BUNDLE,
 	type ParityBundle,
 	type ParityReceipt,
@@ -26,6 +36,7 @@ import {
 import { CANDIDATE_DIR } from "./candidate-root";
 import { type BundleEntry, CANDIDATE_RECORD } from "./candidate-root-build";
 import type { HostInputs } from "./host-inputs";
+import { isThinArm64, linkForm } from "./link-variant";
 
 const APP_EXECUTABLE = "Contents/MacOS/yen";
 const SIGNATURE_RECORD = /^(.+)\/_CodeSignature\/CodeResources$/;
@@ -91,6 +102,8 @@ export interface SealRecord {
 	placed_sha256: string;
 	/** The digest the executable then has. */
 	resealed_sha256: string;
+	/** The executable's link form then (`linkForm`), when it is a thin arm64 file. */
+	resealed_link_sha256?: string | undefined;
 }
 
 export interface LaterBuild extends CandidateBuild {
@@ -135,6 +148,8 @@ interface Comparison {
 	againSnap: Map<string, SnapEntry>;
 	seals: Record<string, SealRecord>;
 	differing: string[];
+	firstLinks: Record<string, LinkRecord>;
+	againLinks: Record<string, LinkRecord>;
 }
 
 const byPath = <T extends { path: string }>(list: T[]): Map<string, T> =>
@@ -164,14 +179,32 @@ function pathFinding(
 	return null;
 }
 
+/** Both builds' link forms of one file without its signature are present and equal. */
+const linkVariant = (path: string, c: Comparison): boolean =>
+	proven(
+		c.firstLinks[path]?.unsigned_sha256,
+		c.againLinks[path]?.unsigned_sha256,
+	);
+
+function unsignedFinding(path: string, c: Comparison): string | null {
+	if (linkVariant(path, c)) return null;
+	const a = c.firstLinks[path]?.unsigned_sha256;
+	const b = c.againLinks[path]?.unsigned_sha256;
+	return a && b
+		? "the files differ without their signatures, and their link forms differ"
+		: "the files differ without their signatures";
+}
+
 function machoFinding(
 	path: string,
 	a: SnapEntry,
 	b: SnapEntry,
 	c: Comparison,
 ): string[] {
-	if (!proven(a.unsigned_sha256, b.unsigned_sha256))
-		return ["the files differ without their signatures"];
+	const unsigned = proven(a.unsigned_sha256, b.unsigned_sha256)
+		? null
+		: unsignedFinding(path, c);
+	if (unsigned) return [unsigned];
 	// Equal bytes under another signature can still carry other entitlements.
 	const explained = c.differing.some(
 		(p) => c.seals[p]?.executable === path && sealHolds(p, c),
@@ -181,21 +214,44 @@ function machoFinding(
 		: ["no signature record that differs explains its signature"];
 }
 
+/** What the first build records of one sealed executable, and the later build's link forms of it. */
+export interface FirstSeal {
+	/** The first build's signature record digest. */
+	record: string | undefined;
+	/** The first build's executable digest. */
+	executable: string | undefined;
+	firstLink: LinkRecord | undefined;
+	againLink: LinkRecord | undefined;
+}
+
 /**
- * Whether the first build's executable is the later one with the first
- * build's record sealed: the later executable holds its own record's digest
- * once, and with the first record's digest there it is the first executable.
+ * Whether the later executable, holding its own record's digest once, is the
+ * first executable with the first record's digest placed there: byte for
+ * byte, or as a link variant, whose link forms without signatures are equal
+ * and whose resealed link form is the first build's signed link form.
  */
+export function resealedIsFirst(s: SealRecord, f: FirstSeal): boolean {
+	const variant =
+		proven(f.firstLink?.unsigned_sha256, f.againLink?.unsigned_sha256) &&
+		proven(s.resealed_link_sha256, f.firstLink?.signed_sha256);
+	return (
+		s.slots === 1 &&
+		proven(s.placed_sha256, f.record) &&
+		(proven(s.resealed_sha256, f.executable) || variant)
+	);
+}
+
+/** Whether the first build's executable is the later one with the first build's record sealed (`resealedIsFirst`), in the record's own bundle. */
 function sealHolds(path: string, c: Comparison): boolean {
 	const folder = SIGNATURE_RECORD.exec(path)?.[1];
 	const s = c.seals[path];
-	if (!folder || !s) return false;
-	return (
-		s.executable.startsWith(`${folder}/MacOS/`) &&
-		s.slots === 1 &&
-		proven(s.placed_sha256, c.first.get(path)?.sha256) &&
-		proven(s.resealed_sha256, c.first.get(s.executable)?.sha256)
-	);
+	if (!folder || !s?.executable.startsWith(`${folder}/MacOS/`)) return false;
+	return resealedIsFirst(s, {
+		record: c.first.get(path)?.sha256,
+		executable: c.first.get(s.executable)?.sha256,
+		firstLink: c.firstLinks[s.executable],
+		againLink: c.againLinks[s.executable],
+	});
 }
 
 /** What a signature record says of one sealed path: a file's SHA-256, a link's target, or neither for nested code. */
@@ -360,6 +416,8 @@ export function sameBuildFindings(
 		againSnap: byPath(again.bundle.entries),
 		seals: again.seals,
 		differing: [],
+		firstLinks: first.bundle.links ?? {},
+		againLinks: again.bundle.links ?? {},
 	};
 	let files = 0;
 	for (const path of [...new Set([...c.first.keys(), ...c.again.keys()])]) {
@@ -417,8 +475,53 @@ export function sealOf(app: string, path: string, placed: string): SealRecord {
 		executable,
 		placed_sha256: placed,
 		resealed_sha256: sha256(bytes),
+		resealed_link_sha256: isThinArm64(bytes)
+			? linkForm(bytes).sha256
+			: undefined,
 		slots,
 	};
+}
+
+function unsignedCopy(full: string, scratch: string): Buffer {
+	const dir = mkdtempSync(join(scratch, "link-"));
+	try {
+		const copy = join(dir, "file");
+		copyFileSync(full, copy);
+		const r = spawnSync("codesign", ["--remove-signature", copy], {
+			encoding: "utf8",
+		});
+		if (r.status !== 0)
+			throw new Error(`codesign --remove-signature failed: ${r.stderr}`);
+		return readFileSync(copy);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+/**
+ * The link forms of each thin arm64 Mach-O file of an unpacked bundle, signed
+ * and without its signature (a scratch copy). Other files have none, and a
+ * file the rule cannot read throws. The bundle is only read.
+ */
+export function linksOf(
+	app: string,
+	entries: { path: string; type: string }[],
+	scratch: string,
+): Record<string, LinkRecord> {
+	const out: Record<string, LinkRecord> = {};
+	for (const e of entries) {
+		if (e.type !== "macho") continue;
+		const full = join(app, e.path);
+		const signed = readFileSync(full);
+		if (!isThinArm64(signed)) continue;
+		const own = linkForm(signed);
+		out[e.path] = {
+			unsigned_sha256: linkForm(unsignedCopy(full, scratch)).sha256,
+			signed_sha256: own.sha256,
+			stubs: own.stubs,
+		};
+	}
+	return out;
 }
 
 /** The seal facts of every signature record of `app` that differs from the first build's. */

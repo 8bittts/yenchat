@@ -168,13 +168,17 @@ function command(
 		img.signature = linkeditData(b, at, "the code signature ends");
 }
 
+/** Whether a file starts as a thin 64-bit arm64 Mach-O file, the only kind the rule reads. */
+export function isThinArm64(bytes: Buffer): boolean {
+	return (
+		bytes.length >= 32 &&
+		bytes.readUInt32LE(0) === MH_MAGIC_64 &&
+		bytes.readUInt32LE(4) === CPU_TYPE_ARM64
+	);
+}
+
 function readImage(bytes: Buffer): Image {
-	if (
-		bytes.length < 32 ||
-		bytes.readUInt32LE(0) !== MH_MAGIC_64 ||
-		bytes.readUInt32LE(4) !== CPU_TYPE_ARM64
-	)
-		throw new Error("not a thin arm64 Mach-O file");
+	if (!isThinArm64(bytes)) throw new Error("not a thin arm64 Mach-O file");
 	const commandsEnd = 32 + bytes.readUInt32LE(20);
 	need(bytes, 32, commandsEnd - 32, "the load commands end");
 	const img: Image = {

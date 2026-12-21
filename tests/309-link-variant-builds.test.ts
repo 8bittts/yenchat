@@ -110,7 +110,8 @@ describe("a link variant is refused", () => {
 			}),
 		).toEqual([
 			`${EXE}: the files differ without their signatures, and their link forms differ`,
-			...CHAIN,
+			// The executable's own finding stands for its signature, as for any Mach-O file.
+			CHAIN[1] as string,
 		]);
 	});
 

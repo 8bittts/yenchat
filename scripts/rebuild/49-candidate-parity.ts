@@ -11,6 +11,8 @@
 // With `--build 2` the tar is the second build's: the receipt is root-2.json,
 // the record parity-bundle-2.json, and `seals-2.json` keeps each signature
 // record that differs from the first build's (`lib/candidate-builds.ts`).
+// Every build's record also holds the link form of each thin arm64 Mach-O
+// file (`links`), with and without its signature (`lib/link-variant.ts`).
 // It only reads the bundle (`codesign -d`, `nm`, `otool`, `assetutil`,
 // `plutil`), then unregisters any LaunchServices record under `<dir>` and
 // removes the unpacked bundle.
@@ -39,7 +41,12 @@ import { forbidFromArgs } from "./17-guest-evaluation";
 import type { Snapshot } from "./57-host-bundle";
 import { snapBundle } from "./57-host-bundle";
 import { unregisterUnder } from "./lib/app-registration";
-import { buildFiles, readFirstBuild, sealsOf } from "./lib/candidate-builds";
+import {
+	buildFiles,
+	linksOf,
+	readFirstBuild,
+	sealsOf,
+} from "./lib/candidate-builds";
 import {
 	factsOf,
 	type ParityBundle,
@@ -111,6 +118,7 @@ function bundleMode(dir: string, tar: string): void {
 			);
 		const scratch = mkdtempSync(join(dir, "snap-"));
 		const entries = snapBundle(app, dir, scratch);
+		const links = linksOf(app, entries, scratch);
 		rmSync(scratch, { recursive: true, force: true });
 		const { differences } = parityDifferences(entries, snapshot.host);
 		const bundle: ParityBundle = {
@@ -120,6 +128,7 @@ function bundleMode(dir: string, tar: string): void {
 			host_inputs: receipt.host_inputs,
 			entries,
 			facts: factsOf(app, differences),
+			links,
 		};
 		const outputs: [string, string][] = [[files.bundle, canonicalJson(bundle)]];
 		if (files.seals) {
