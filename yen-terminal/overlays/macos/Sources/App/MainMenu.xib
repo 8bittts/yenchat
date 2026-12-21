@@ -179,7 +179,6 @@
                                     <action selector="newTab:" target="-1" id="KoW-K7-hw5"/>
                                 </connections>
                             </menuItem>
-                            <menuItem isSeparatorItem="YES" id="YEN-View-Sep"/>
                             <menuItem title="Open File Browser" keyEquivalent="O" id="YEN-View-001">
                                 <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
                                 <connections>
