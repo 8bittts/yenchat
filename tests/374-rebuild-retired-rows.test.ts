@@ -74,7 +74,7 @@ function retiredCase(id: string, decision = "sample-removal"): Row {
 	return {
 		...liveCase(id),
 		check: null,
-		decision,
+		retirement: decision,
 		expected: null,
 		fixture: null,
 		reason: "The sample decision removed this surface.",
@@ -135,7 +135,7 @@ describe("retired rows in the validator", () => {
 			[retiredCase("SMP-gone"), liveCase("SMP-kept")],
 			[
 				fact("FCT-gone", {
-					decision: "sample-removal",
+					retirement: "sample-removal",
 					reason: "Gone with the sample.",
 					status: "not-applicable",
 				}),
@@ -157,7 +157,7 @@ describe("retired rows in the validator", () => {
 
 	test("a decision on a row that is not not-applicable fails", () => {
 		const root = repo(
-			[{ ...liveCase("SMP-gone"), decision: "sample-removal" }],
+			[{ ...liveCase("SMP-gone"), retirement: "sample-removal" }],
 			[fact("FCT-kept")],
 		);
 		expect(problems(root).join("\n")).toContain(
@@ -249,7 +249,7 @@ describe("generators carry retired rows", () => {
 	const committed = [
 		fact("FCT-gone"),
 		fact("FCT-gone.flag", {
-			decision: "sample-removal",
+			retirement: "sample-removal",
 			reason: "Gone with the sample.",
 			status: "not-applicable",
 		}),
@@ -273,7 +273,7 @@ describe("generators carry retired rows", () => {
 		]);
 		const gone = rows[0] as Row;
 		expect(isRetiredRow(gone)).toBe(true);
-		expect(gone.decision).toBe("sample-removal");
+		expect(gone.retirement).toBe("sample-removal");
 		expect(gone.reason).toBe(DECISION.reason);
 		expect(gone.path).toBe("files/FCT-gone");
 		expect(rows[2]?.path).toBe("files/new");

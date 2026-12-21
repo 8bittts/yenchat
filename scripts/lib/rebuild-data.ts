@@ -13,6 +13,12 @@ import {
 } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
 import { join, relative } from "node:path";
+import {
+	type Decision,
+	decisionTableFindings,
+	readDecisions,
+	retirementFindings,
+} from "./rebuild-decisions";
 
 export const REBUILD_DIR = "rebuild";
 export const REGISTRY_PATH = "rebuild/sets.json";
@@ -382,10 +388,12 @@ export function validateRow(
 	spec: RowSetSpec,
 	where: string,
 	repoRoot: string,
+	decisions: Decision[] = [],
 ): Finding[] {
 	const findings = checkCommon(row, spec, where, repoRoot);
 	if (spec.kind === "acceptance") findings.push(...checkAcceptance(row, where));
 	findings.push(...checkDeclared(row, spec, where));
+	findings.push(...retirementFindings(row, spec, where, decisions));
 	return findings;
 }
 
@@ -435,6 +443,7 @@ function checkOrder(rows: Row[], where: string): Finding[] {
 export function validateRowSetFile(
 	repoRoot: string,
 	spec: RowSetSpec,
+	decisions: Decision[] = readDecisions(repoRoot),
 ): { rows: Row[]; findings: Finding[] } {
 	const path = join(repoRoot, REBUILD_DIR, spec.file);
 	const where = `${REBUILD_DIR}/${spec.file}`;
@@ -445,7 +454,9 @@ export function validateRowSetFile(
 	if (rows.length === 0) findings.push({ where, problem: "empty row set" });
 	findings.push(...checkOrder(rows, where));
 	rows.forEach((row, index) => {
-		findings.push(...validateRow(row, spec, `${where}:${index + 1}`, repoRoot));
+		findings.push(
+			...validateRow(row, spec, `${where}:${index + 1}`, repoRoot, decisions),
+		);
 	});
 	return { rows, findings };
 }
@@ -557,8 +568,12 @@ export function validateRebuildData(
 	}
 	const registry = readRegistry(repoRoot);
 	const findings = checkRegistry(repoRoot, registry);
+	const decisions = readDecisions(repoRoot);
+	findings.push(
+		...decisionTableFindings(repoRoot, decisions, registry.sets ?? []),
+	);
 	for (const spec of registry.sets ?? []) {
-		const result = validateRowSetFile(repoRoot, spec);
+		const result = validateRowSetFile(repoRoot, spec, decisions);
 		sets.set(spec.name, result.rows);
 		findings.push(...result.findings);
 	}
