@@ -65,7 +65,6 @@ struct GitStatusPorcelainV2: Sendable {
     let ahead: Int
     let behind: Int
     let entries: [Entry]
-    var hasCommits: Bool { oid != "(initial)" }
     var isDetached: Bool { head == "(detached)" }
     var dirty: Bool { !entries.isEmpty }
 
