@@ -31,12 +31,12 @@ function gitGrep(pattern: string): string[] {
 
 describe("one observer for the build notification stream", () => {
 	test("only the app delegate observes the name", () => {
-		expect(
-			gitGrep(".yenBuildNotification").map((l) => l.split(":")[0]),
-		).toEqual([
-			"yen-terminal/overlays/macos/Sources/App/AppDelegate+Build.swift",
-			"yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift",
-		]);
+		expect(gitGrep("yenBuildNotification").map((l) => l.split(":")[0])).toEqual(
+			[
+				"yen-terminal/overlays/macos/Sources/App/AppDelegate+Build.swift",
+				"yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift",
+			],
+		);
 		expect(app.match(/addObserver\(/g)?.length).toBe(1);
 		expect(store).not.toContain("DistributedNotificationCenter");
 		expect(store).not.toContain("addObserver");

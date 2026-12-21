@@ -2,17 +2,14 @@
 import AppKit
 import UserNotifications
 
-/// Extension to handle build notifications from Claude Code hooks.
-///
-/// Uses the shared DistributedNotification → UNUserNotificationCenter pattern.
-/// The distributed-notification identifier is centralized in YENCustomNotifications.swift
-/// and must stay aligned with .claude/hooks/notify-complete.sh.
+/// The one observer of the build notification stream, which
+/// `.claude/hooks/notify-complete.sh` and `scripts/lib/zip-notify.sh` post
+/// (`_docs/13-desktop-features.md` → Build Notification Stream). Each message
+/// becomes a managed notification and the Tab Sidebar's build status.
 extension AppDelegate {
-    /// Call from applicationDidFinishLaunching to start listening for build notifications.
-    /// Authorization is requested contextually on first delivery or from Settings.
+    /// Called once at launch; the app delegate lives for the process, so the
+    /// observer is never removed.
     func setupBuildNotificationObserver() {
-        // AppDelegate is process-lifetime singleton and this setup runs once at launch.
-        // Observer removal is intentionally omitted.
         DistributedNotificationCenter.default().addObserver(
             self,
             selector: #selector(handleBuildNotification(_:)),
@@ -24,6 +21,7 @@ extension AppDelegate {
     @MainActor
     @objc private func handleBuildNotification(_ notification: Notification) {
         handleServiceNotification(notification, service: .build, fallbackTitle: "YEN Terminal")
+        TabSidebarBuildStatusStore.shared.record(notification)
     }
 }
 #endif // os(macOS)

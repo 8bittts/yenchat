@@ -333,6 +333,21 @@ Routing:
   `BellAudioPlayer` reads the file off the main thread, one read at a time, and only a regular file of at most 32 MiB, so a missing, unreadable, undecodable or larger file, a pipe or a stalled volume is silent and never blocks a window.
   At most eight bell sounds play at the same time; a bell that rings then plays no file.
 
+## Build Notification Stream
+
+Repository tools report build, check, test and release milestones to the running YEN on one distributed notification, `com.yenchat.yen.buildNotification` (`YENDistributedNotificationIdentifier.build`).
+It works without a terminal, so it reaches the operator from a command an agent runs.
+
+- Senders: `.claude/hooks/notify-complete.sh` (a Claude Code `PostToolUse` hook) and `scripts/lib/zip-notify.sh` (release milestones; `YEN_ZIP_NOTIFY=off` silences it).
+  Both post with deliver-immediately and ignore a failure.
+- `object`: a string whose first line is the title and whose remaining lines are the body; an empty title becomes `YEN Terminal`.
+- `userInfo`: `schema_version` (`"1"`), `service` (`"build"`) and `surface_id` (the sender's `YEN_SURFACE_ID`); each is optional, and a `surface_id` that is not a UUID is dropped.
+- Receiver: one observer, installed at launch by `AppDelegate+Build.swift` and never under XCTest.
+  Each message becomes one managed notification (`NotificationService.build`) with the one alert sound and a banner under the Notifications settings, and a click focuses the pane that `surface_id` names.
+- The same delivery feeds `TabSidebarBuildStatusStore`: a title with `completed` or `failed` shows `<Task> complete` or `<Task> failed` on that pane's sidebar row for 120 seconds.
+  The store records nothing until the sidebar first reads a status, so a build costs the sidebar nothing while it has never been shown.
+- `scripts/manual/08-check-notification-names.sh` checks that the name, the one observer and the hook agree.
+
 ## Workspace Panels
 
 Quick Terminal and the transient Tab Sidebar share the motion contract in `_docs/01-architecture.md` → Native Patterns.
@@ -357,7 +372,7 @@ The fullscreen rail uses the available window width and does not write the windo
 - `TerminalViewContainer` installs the docked host before publishing state, coalesces activation to the next run-loop turn, adjusts the window frame through `DockedSidebarGeometry`, and tears down the model and timer with the host.
 - Rows switch on single click; rename uses the inline editor when docked and the native title editor when floating (the panel stays non-key).
   A no-op edit must not pin the current title as an override, and Escape yields to an active field first.
-- Metadata shows cwd and git only for trusted paths (symlinks canonicalized) and live status only from real progress, recent build notifications or bell attention; the build-status observer installs lazily on first read.
+- Metadata shows cwd and git only for trusted paths (symlinks canonicalized) and live status only from real progress, recent build notifications (see Build Notification Stream) or bell attention.
 - Below the tabs, a **Hosts** section lists the user's other Macs and their sessions with the palette's rows and actions (`TabSidebarHostsSection` builds on `RemoteHostsPaletteRows`, without the `Hosts: ` prefix): select a session to attach or focus it, a state row to check again, and the two sign-in rows to type their command into the sidebar tab's focused local pane.
   It starts collapsed in every new sidebar and shows one `Hosts` row while collapsed; an open sidebar is not Hosts intent, so discovery and its timer run only while the section is expanded and the sidebar is showing: the transient panel while it is open and YEN is active, or a docked or fullscreen rail while its window is on screen (a background tab, a minimized window or another Space does not count).
   Each tab's rail has its own section, so a new tab starts collapsed.

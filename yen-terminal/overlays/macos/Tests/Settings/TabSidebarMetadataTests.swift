@@ -50,19 +50,10 @@ struct TabSidebarMetadataTests {
         var clock = Date(timeIntervalSince1970: 1_000_000)
         let probe = SidebarSnapshotProbe()
         let git = TabSidebarGitContextCache(now: { clock }, resolve: { await probe.resolve($0) })
-        var handler: ((Notification) -> Void)?
-        let builds = TabSidebarBuildStatusStore(registerObserver: { _, callback in
-            handler = callback
-            return NSObject()
-        }, removeObserver: { _ in }, now: { clock })
-        builds.setup()
-        let notifyBuild = try #require(handler)
-        notifyBuild(Notification(name: .yenBuildNotification, object: "YEN Build completed",
+        let builds = TabSidebarBuildStatusStore(now: { clock })
+        _ = builds.signal(for: nil)
+        builds.record(Notification(name: .yenBuildNotification, object: "YEN Build completed",
             userInfo: [ServiceNotificationRouteMetadata.surfaceIDPayloadKey: surface.id.uuidString]))
-        for _ in 0..<100 {
-            if builds.signal(for: surface.id) != nil { break }
-            await Task.yield()
-        }
         #expect(builds.signal(for: surface.id)?.summary == "Build complete")
         TabSidebarController.testingResetMetadataCache()
         func row() -> TabSidebarItem? {
@@ -171,40 +162,25 @@ struct TabSidebarMetadataTests {
 		)
 	}
 
-	@Test func buildStatusStoreInstallsObserverLazilyOnFirstRead() async {
-		final class TestObserver: NSObject {}
-
-		var registeredNames: [Notification.Name] = []
-		var registeredHandler: ((Notification) -> Void)?
-		let store = TabSidebarBuildStatusStore(
-			registerObserver: { name, handler in
-				registeredNames.append(name)
-				registeredHandler = handler
-				return TestObserver()
-			},
-			removeObserver: { _ in }
-		)
+	@Test func buildStatusStoreIgnoresBuildsUntilTheSidebarFirstReads() {
+		let store = TabSidebarBuildStatusStore()
 		let surfaceID = UUID()
-
-		#expect(store.signal(for: surfaceID) == nil)
-		#expect(registeredNames == [.yenBuildNotification])
-
-		registeredHandler?(
-			Notification(
-				name: .yenBuildNotification,
-				object: "YEN Build completed",
-				userInfo: [
-					ServiceNotificationRouteMetadata.surfaceIDPayloadKey: surfaceID.uuidString,
-				]
-			)
+		let build = Notification(
+			name: .yenBuildNotification,
+			object: "YEN Build completed",
+			userInfo: [
+				ServiceNotificationRouteMetadata.surfaceIDPayloadKey: surfaceID.uuidString,
+			]
 		)
-		await Task.yield()
 
+		store.record(build)
+		#expect(store.signal(for: surfaceID) == nil)
+
+		store.record(build)
 		#expect(
 			store.signal(for: surfaceID)
 				== TabSidebarStatusSignal(summary: "Build complete", tone: .success)
 		)
-		#expect(registeredNames == [.yenBuildNotification])
 	}
 
 	@Test func metadataFallbackRefreshIntervalRemainsBounded() {

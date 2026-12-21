@@ -114,7 +114,7 @@ Manual utilities, outside the release and vendor gates:
 
 | Script                                                                         | Purpose                                                          |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `manual/08-check-notification-names.sh`                                        | Notification names stay in sync across Swift and the build hook  |
+| `manual/08-check-notification-names.sh`                                        | Build stream: one name, one Swift observer, hook in sync         |
 | `manual/11-verify-sparkle-signing.sh`                                          | Sparkle signing and key consistency against the DMG and appcast  |
 | `manual/12-check-recent-crashes.sh --days 3`                                   | Blocks shipping on recent `yen` or installed-`zmx` crash reports |
 | `manual/14-verify-dmg-layout.sh [--skip-finder-check]`                         | DMG structure, backgrounds and Finder geometry                   |

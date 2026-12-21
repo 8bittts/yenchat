@@ -262,7 +262,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     func setup() {
         guard !hasSetup else { return }
         hasSetup = true
-        TabSidebarBuildStatusStore.shared.setup()
         UserDefaults.standard.register(defaults: [
             Self.tabSidebarEnabledPreferenceKey: true,
             Self.presentationModePreferenceKey: TabSidebarPresentationMode.transient.rawValue,

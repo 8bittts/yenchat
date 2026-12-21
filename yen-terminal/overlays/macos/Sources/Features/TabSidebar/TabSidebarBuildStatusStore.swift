@@ -3,11 +3,10 @@ import Cocoa
 import Combine
 import SwiftUI
 
+/// The Tab Sidebar's build status per pane, fed by the app's one observer of the
+/// build notification stream (`AppDelegate+Build.swift`).
 @MainActor
-final class TabSidebarBuildStatusStore: NSObject {
-    typealias ObserverRegistrar = (_ name: Notification.Name, _ handler: @escaping (Notification) -> Void) -> NSObjectProtocol
-    typealias ObserverRemover = (_ observer: NSObjectProtocol) -> Void
-
+final class TabSidebarBuildStatusStore {
     static let shared = TabSidebarBuildStatusStore()
     private static let signalExpiry: TimeInterval = 120
 
@@ -16,69 +15,18 @@ final class TabSidebarBuildStatusStore: NSObject {
         let observedAt: Date
     }
 
-    private let registerObserver: ObserverRegistrar
-    private let removeObserver: ObserverRemover
     private let now: @MainActor () -> Date
     private var entries: [UUID: Entry] = [:]
-    private var hasSetup = false
-    private var observer: NSObjectProtocol?
+    /// False until the sidebar first reads a status, so a build costs the
+    /// sidebar nothing while it has never been shown.
+    private var isReading = false
 
-    init(
-        registerObserver: ObserverRegistrar? = nil,
-        removeObserver: ObserverRemover? = nil,
-        now: @escaping @MainActor () -> Date = { Date() }
-    ) {
+    init(now: @escaping @MainActor () -> Date = { Date() }) {
         self.now = now
-        if let registerObserver {
-            self.registerObserver = registerObserver
-        } else {
-            self.registerObserver = { name, handler in
-                DistributedNotificationCenter.default().addObserver(
-                    forName: name,
-                    object: nil,
-                    queue: .main
-                ) { notification in
-                    handler(notification)
-                }
-            }
-        }
-        if let removeObserver {
-            self.removeObserver = removeObserver
-        } else {
-            self.removeObserver = { observer in
-                DistributedNotificationCenter.default().removeObserver(observer)
-            }
-        }
     }
 
-    func setup() {
-        ensureSetup()
-    }
-
-    private func ensureSetup() {
-        guard !hasSetup else { return }
-        hasSetup = true
-        observer = registerObserver(.yenBuildNotification) { [weak self] notification in
-            Task { @MainActor [weak self] in
-                self?.handleBuildNotification(notification)
-            }
-        }
-    }
-
-    func signal(for surfaceID: UUID?) -> TabSidebarStatusSignal? {
-        ensureSetup()
-        guard let surfaceID else { return nil }
-        pruneExpired()
-        return entries[surfaceID]?.signal
-    }
-
-    deinit {
-        if let observer {
-            removeObserver(observer)
-        }
-    }
-
-    private func handleBuildNotification(_ notification: Notification) {
+    func record(_ notification: Notification) {
+        guard isReading else { return }
         guard let envelope = ServiceNotificationEnvelope.decode(
             from: notification,
             fallbackTitle: "YEN Terminal"
@@ -97,6 +45,13 @@ final class TabSidebarBuildStatusStore: NSObject {
             name: .yenTabSidebarBuildStatusDidChange,
             object: surfaceID
         )
+    }
+
+    func signal(for surfaceID: UUID?) -> TabSidebarStatusSignal? {
+        isReading = true
+        guard let surfaceID else { return nil }
+        pruneExpired()
+        return entries[surfaceID]?.signal
     }
 
     private func pruneExpired() {

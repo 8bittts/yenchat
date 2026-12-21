@@ -3,7 +3,8 @@
 #
 # Pattern:
 #   - Swift source of truth: yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift
-#   - Swift receivers reference centralized Notification.Name entries
+#   - One Swift observer references the centralized Notification.Name entry
+#     and feeds the Tab Sidebar build status, which observes nothing itself
 #   - Claude build hook stays aligned with the centralized build notification name
 #
 # Exit 0: all names in sync
@@ -16,6 +17,7 @@ EXIT_CODE=0
 
 SWIFT_CONTRACT="$REPO_ROOT/yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift"
 SWIFT_BUILD="$REPO_ROOT/yen-terminal/overlays/macos/Sources/App/AppDelegate+Build.swift"
+SWIFT_SIDEBAR="$REPO_ROOT/yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift"
 HOOK_BUILD="$REPO_ROOT/.claude/hooks/notify-complete.sh"
 
 echo "Checking build DistributedNotification name centralization and sync..."
@@ -54,6 +56,7 @@ check_reference() {
 for file in \
   "$SWIFT_CONTRACT" \
   "$SWIFT_BUILD" \
+  "$SWIFT_SIDEBAR" \
   "$HOOK_BUILD"
 do
   check_file "$file" || true
@@ -66,6 +69,12 @@ else
   EXIT_CODE=1
 fi
 check_reference "Build Swift observer" '\.yenBuildNotification' "$SWIFT_BUILD"
+check_reference "Build sidebar status feed" 'TabSidebarBuildStatusStore\.shared\.record' "$SWIFT_BUILD"
+if [ -f "$SWIFT_SIDEBAR" ] && grep -q 'DistributedNotificationCenter' "$SWIFT_SIDEBAR"; then
+  echo "ERROR: the sidebar build status must not observe the stream itself"
+  echo "  File: $SWIFT_SIDEBAR"
+  EXIT_CODE=1
+fi
 check_reference "Build Claude hook" 'com\.yenchat\.yen\.buildNotification' "$HOOK_BUILD"
 echo ""
 

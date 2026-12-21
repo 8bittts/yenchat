@@ -183,9 +183,9 @@ describe("IDE-era native remnants", () => {
 		expect(source("Sources/App/AppDelegate+Build.swift")).toContain(
 			"name: .yenBuildNotification",
 		);
-		expect(
-			source("Sources/Features/TabSidebar/TabSidebarBuildStatusStore.swift"),
-		).toContain("registerObserver(.yenBuildNotification)");
+		expect(source("Sources/App/AppDelegate+Build.swift")).toContain(
+			"TabSidebarBuildStatusStore.shared.record(notification)",
+		);
 	});
 
 	test("no native code reads or writes the IDE or agents state folders", () => {
