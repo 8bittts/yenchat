@@ -34,7 +34,8 @@ Yazi defaults cover the rest: `h j k l` navigate, `/` finds in the current list,
 File operations are copy, move, trash, permanent delete and rename; there is no file-operation undo contract.
 `q` changes the shell directory only when launched through `y`.
 
-`yen-yazi-edit` routes a single target through `yen-cli/lib/ide/editor-handoff.sh`, the same `path:line[:col]` launcher as `yen ide open`.
+`yen-yazi-edit` routes a single target through `yen-cli/lib/editor-handoff.sh`, which resolves a `path:line[:col]` target and opens it at that line in a line-aware editor.
+The helper runs the system `python3` to split `$EDITOR` and to parse the target; `python3` is not bundled, so on a Mac without the Command Line Tools, macOS offers to install them the first time `e` runs.
 It keeps quoted `$EDITOR` argv, resolves dash-prefixed names to absolute paths, falls back from `nvr` to `nvim` with no server, and fails when the target or launcher is missing.
 For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-select never captures gutter numbers; `tests/35-yazi-config.test.ts`, `03-verify-components.sh` and `05-detect-failures.sh` fail if those flags drift.
 
