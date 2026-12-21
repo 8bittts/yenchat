@@ -105,10 +105,7 @@ enum PersistentSessionReaper {
         let currentName = current.map { ($0 as NSString).lastPathComponent }
         return copies.filter { path in
             let name = (path as NSString).lastPathComponent
-            let digest = name.dropFirst(4)
-            return name.hasPrefix("zmx-") && digest.utf8.count == 16
-                && digest.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
-                && !keptNames.contains(name) && name != currentName
+            return PersistentSessions.isBinaryCopyName(name) && !keptNames.contains(name) && name != currentName
         }.sorted()
     }
 

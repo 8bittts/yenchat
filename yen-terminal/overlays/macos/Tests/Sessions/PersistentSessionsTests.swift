@@ -183,6 +183,76 @@ struct PersistentSessionsTests {
         #expect(FileManager.default.isExecutableFile(atPath: second))
     }
 
+    /// A bundled build, a socket directory and a digest-named copy that is NOT the
+    /// bundled build's digest, so a result naming it proves nothing was hashed.
+    private func digestRecordFixture(_ label: String) throws -> (root: URL, bundled: String, socketDirectory: String, unhashed: String) {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("yen-zmx-\(label)-\(UUID().uuidString)")
+        let bundled = root.appendingPathComponent("bundled-zmx").path
+        let socketDirectory = root.appendingPathComponent("zmx").path
+        let bin = PersistentSessions.binaryDirectory(socketDirectory: socketDirectory)
+        try manager.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        manager.createFile(atPath: bundled, contents: Data("zmx build one".utf8), attributes: [.posixPermissions: 0o755])
+        let unhashed = (bin as NSString).appendingPathComponent("zmx-0123456789abcdef")
+        manager.createFile(atPath: unhashed, contents: Data("not the bundled build".utf8), attributes: [.posixPermissions: 0o755])
+        let key = try #require(PersistentSessions.binaryCopyKey(bundled: bundled, attributes: try manager.attributesOfItem(atPath: bundled)))
+        try PersistentSessions.binaryCopyRecord(key: key, copyName: "zmx-0123456789abcdef")
+            .write(toFile: (bin as NSString).appendingPathComponent(PersistentSessions.binaryCopyRecordName), atomically: true, encoding: .utf8)
+        return (root, bundled, socketDirectory, unhashed)
+    }
+
+    @Test func aRecordedDigestCopyIsUsedWithoutHashingTheBundledBuild() throws {
+        let fixture = try digestRecordFixture("record-hit")
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+
+        let copy = PersistentSessions.currentBinaryCopy(bundled: fixture.bundled, socketDirectory: fixture.socketDirectory)
+        #expect(copy == fixture.unhashed)
+    }
+
+    @Test func aChangedBundledBuildIsHashedAgainAndRecorded() throws {
+        let fixture = try digestRecordFixture("record-miss")
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let manager = FileManager.default
+        try manager.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000)], ofItemAtPath: fixture.bundled)
+
+        let copy = try #require(PersistentSessions.currentBinaryCopy(bundled: fixture.bundled, socketDirectory: fixture.socketDirectory))
+        #expect(copy != fixture.unhashed)
+        #expect(PersistentSessions.isBinaryCopyName((copy as NSString).lastPathComponent))
+        #expect(manager.contents(atPath: copy) == Data("zmx build one".utf8))
+
+        let bin = PersistentSessions.binaryDirectory(socketDirectory: fixture.socketDirectory)
+        let record = try String(contentsOfFile: (bin as NSString).appendingPathComponent(PersistentSessions.binaryCopyRecordName), encoding: .utf8)
+        let key = try #require(PersistentSessions.binaryCopyKey(bundled: fixture.bundled, attributes: try manager.attributesOfItem(atPath: fixture.bundled)))
+        #expect(PersistentSessions.recordedCopyName(record, key: key) == (copy as NSString).lastPathComponent)
+    }
+
+    @Test func aDigestRecordOnlyMatchesItsOwnKeyAndACopyName() {
+        let record = PersistentSessions.binaryCopyRecord(key: "7 42 100.5 /Apps/YEN.app/zmx", copyName: "zmx-0123456789abcdef")
+        #expect(PersistentSessions.recordedCopyName(record, key: "7 42 100.5 /Apps/YEN.app/zmx") == "zmx-0123456789abcdef")
+        #expect(PersistentSessions.recordedCopyName(record, key: "7 43 100.5 /Apps/YEN.app/zmx") == nil)
+        #expect(PersistentSessions.recordedCopyName("", key: "") == nil)
+        for name in ["../zmx-0123456789abcdef", "zmx-0123", "zmx-0123456789ABCDEF", "zmx-0123456789abcdeg", "current"] {
+            #expect(PersistentSessions.recordedCopyName(PersistentSessions.binaryCopyRecord(key: "k", copyName: name), key: "k") == nil)
+        }
+
+        let attributes: [FileAttributeKey: Any] = [
+            .systemFileNumber: NSNumber(value: 7), .size: NSNumber(value: 42), .modificationDate: Date(timeIntervalSince1970: 100.5),
+        ]
+        let key = PersistentSessions.binaryCopyKey(bundled: "/Apps/YEN.app/zmx", attributes: attributes)
+        #expect(key != nil)
+        let changes: [(FileAttributeKey, Any)] = [
+            (.systemFileNumber, NSNumber(value: 8)), (.size, NSNumber(value: 43)), (.modificationDate, Date(timeIntervalSince1970: 101)),
+        ]
+        for (field, value) in changes {
+            var changed = attributes
+            changed[field] = value
+            #expect(PersistentSessions.binaryCopyKey(bundled: "/Apps/YEN.app/zmx", attributes: changed) != key)
+        }
+        #expect(PersistentSessions.binaryCopyKey(bundled: "/Apps/YEN.app/zmx-other", attributes: attributes) != key)
+        #expect(PersistentSessions.binaryCopyKey(bundled: "/Apps/YEN.app/zmx", attributes: nil) == nil)
+        #expect(PersistentSessions.binaryCopyKey(bundled: "/Apps/YEN.app/zmx", attributes: [.size: NSNumber(value: 42)]) == nil)
+    }
+
     @Test func onlyTheReleaseAppKeepsSessionsByDefaultAndAnExplicitChoiceWins() throws {
         let suite = "yen-persistent-sessions-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

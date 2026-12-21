@@ -96,20 +96,80 @@ enum PersistentSessions {
     nonisolated(unsafe) private static var binaryCopyCache: (key: String, path: String)?
     private static let binaryCopyLock = NSLock()
 
+    /// `bin/current`: the key of the bundled build last hashed and the name of
+    /// its digest copy, so a launch does not hash the bundled build again.
+    static let binaryCopyRecordName = "current"
+
+    /// The bundled build's identity without reading it: its path, file number,
+    /// size and modification time. Nil when any is unknown, which forces a hash.
+    nonisolated static func binaryCopyKey(bundled: String, attributes: [FileAttributeKey: Any]?) -> String? {
+        guard let attributes,
+              let fileNumber = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value,
+              let size = (attributes[.size] as? NSNumber)?.int64Value,
+              let modified = (attributes[.modificationDate] as? Date)?.timeIntervalSince1970 else { return nil }
+        return "\(fileNumber) \(size) \(modified) \(bundled)"
+    }
+
+    /// A digest copy's file name: `zmx-` and 16 lowercase hex digits.
+    nonisolated static func isBinaryCopyName(_ name: String) -> Bool {
+        let digest = name.dropFirst(4)
+        return name.hasPrefix("zmx-") && digest.utf8.count == 16
+            && digest.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+
+    nonisolated static func binaryCopyRecord(key: String, copyName: String) -> String {
+        "\(key)\n\(copyName)\n"
+    }
+
+    /// The copy name a record holds for `key`, or nil when the record is for
+    /// another build or names anything but a digest copy.
+    nonisolated static func recordedCopyName(_ record: String, key: String) -> String? {
+        let lines = record.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count >= 2, lines[0] == key else { return nil }
+        let name = String(lines[1])
+        return isBinaryCopyName(name) ? name : nil
+    }
+
     /// A digest-named copy of the bundled zmx under the socket directory. It
     /// outlives the app bundle, so an update cannot remove the build a running
     /// session needs.
     nonisolated static func currentBinaryCopy(bundled: String, socketDirectory: String) -> String? {
-        let attributes = try? FileManager.default.attributesOfItem(atPath: bundled)
-        let stamp = "\((attributes?[.size] as? NSNumber)?.int64Value ?? -1):\((attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? -1)"
-        let key = [bundled, stamp, socketDirectory].joined(separator: "\u{0}")
-        if let cached = binaryCopyLock.withLock({ binaryCopyCache.flatMap { $0.key == key ? $0.path : nil } }),
+        let key = binaryCopyKey(bundled: bundled, attributes: try? FileManager.default.attributesOfItem(atPath: bundled))
+        let directory = binaryDirectory(socketDirectory: socketDirectory)
+        let cacheKey = key.map { [$0, socketDirectory].joined(separator: "\u{0}") }
+        if let cacheKey,
+           let cached = binaryCopyLock.withLock({ binaryCopyCache.flatMap { $0.key == cacheKey ? $0.path : nil } }),
            FileManager.default.isExecutableFile(atPath: cached) {
             return cached
         }
+        let target: String
+        if let key, let recorded = recordedBinaryCopy(key: key, directory: directory) {
+            target = recorded
+        } else {
+            guard let made = makeBinaryCopy(bundled: bundled, directory: directory) else { return nil }
+            target = made
+            if let key {
+                let record = (directory as NSString).appendingPathComponent(binaryCopyRecordName)
+                try? binaryCopyRecord(key: key, copyName: (made as NSString).lastPathComponent)
+                    .write(toFile: record, atomically: true, encoding: .utf8)
+            }
+        }
+        if let cacheKey { binaryCopyLock.withLock { binaryCopyCache = (cacheKey, target) } }
+        return target
+    }
+
+    nonisolated private static func recordedBinaryCopy(key: String, directory: String) -> String? {
+        let record = (directory as NSString).appendingPathComponent(binaryCopyRecordName)
+        guard let text = try? String(contentsOfFile: record, encoding: .utf8),
+              let name = recordedCopyName(text, key: key) else { return nil }
+        let target = (directory as NSString).appendingPathComponent(name)
+        return FileManager.default.isExecutableFile(atPath: target) ? target : nil
+    }
+
+    /// Hash the bundled build and copy it to `zmx-<digest>` unless that copy exists.
+    nonisolated private static func makeBinaryCopy(bundled: String, directory: String) -> String? {
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: bundled), options: .mappedIfSafe) else { return nil }
         let digest = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
-        let directory = binaryDirectory(socketDirectory: socketDirectory)
         let target = (directory as NSString).appendingPathComponent("zmx-\(digest)")
         let manager = FileManager.default
         if !manager.isExecutableFile(atPath: target) {
@@ -126,7 +186,6 @@ enum PersistentSessions {
                 return nil
             }
         }
-        binaryCopyLock.withLock { binaryCopyCache = (key, target) }
         return target
     }
 
