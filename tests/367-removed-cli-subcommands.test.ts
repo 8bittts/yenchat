@@ -35,6 +35,10 @@ const FAMILIES: Record<string, { names: string[]; args: string[] }> = {
 		names: ["web"],
 		args: ["open", "--split", "http://localhost:3000"],
 	},
+	updates: {
+		names: ["update"],
+		args: ["--check"],
+	},
 };
 const ALL = Object.values(FAMILIES).flatMap((f) => f.names);
 
