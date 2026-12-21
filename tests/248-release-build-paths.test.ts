@@ -49,7 +49,7 @@ const HELPERS = ["yen-pdfthumb", "yen-svgthumb", "yen-vidthumb"].map(
 	(n) => `${BIN}/${n}`,
 );
 const OWN = [APP, ...HELPERS];
-const VENDORED = `${BIN}/fd`;
+const VENDORED = `${BIN}/zmx`;
 const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate";
 const DSYMS: [string, string][] = [[APP, "YEN.app.dSYM"]];
 /**
@@ -926,7 +926,7 @@ mac("the list of YEN's own executables", () => {
 		const vendored = (rel: string) =>
 			new RegExp(`\\|${basename(rel)}\\|`).test(vendorRoster());
 		const declared = declaredMachO();
-		expect(declared.filter(vendored).length).toBe(8);
+		expect(declared.filter(vendored).length).toBe(2);
 		const own = call(["own_executables"]).out.trim().split("\n").sort();
 		expect(own).toEqual(declared.filter((rel) => !vendored(rel)).sort());
 	});

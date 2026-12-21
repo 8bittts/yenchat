@@ -119,15 +119,9 @@ function runGate(id: string, ctx: GateContext): string[] {
 
 // ------------------------------------------------------------ vendor audit
 
-/** The eight pinned tools: baseline, binary name and the field that pins it. */
+/** The pinned tools: baseline, binary name and the field that pins it. */
 const PINNED = [
-	["btop", "btop", "output_sha256"],
-	["fastfetch", "fastfetch", "output_sha256"],
-	["fd", "fd", "output_sha256"],
-	["lazygit", "lazygit", "output_sha256"],
-	["ripgrep", "rg", "output_sha256"],
 	["yazi", "yazi", "output_sha256"],
-	["yazi", "ya", "companion_output_sha256"],
 	["zmx", "zmx", "output_sha256"],
 ] as const;
 const HELPERS = ["yen-vidthumb", "yen-pdfthumb", "yen-svgthumb"];
@@ -263,7 +257,7 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		expect(r.errors).toEqual([]);
 		expect(r.status).toBe(0);
 		expect(r.out).toContain(
-			"verified_bins=11/11 pinned_bins=8 macho=17 sparkle_files=5 sparkle_slices=5",
+			"verified_bins=5/5 pinned_bins=2 macho=11 sparkle_files=5 sparkle_slices=5",
 		);
 	});
 
@@ -271,7 +265,7 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		// The stub leaves a file beside itself when it runs; the audit tests
 		// every tool's mode, so the gate sandbox cannot refuse it for this gate.
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "fd");
+		const fd = join(f.bin, "zmx");
 		must(fd, []);
 		expect(existsSync(`${fd}.ran`)).toBe(true);
 		rmSync(`${fd}.ran`);
@@ -281,7 +275,7 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		expect(ran.filter((p) => p.endsWith(".ran"))).toEqual([]);
 	});
 
-	test.each(["fd", "ya"])("fails on one changed byte in %s", (name) => {
+	test.each(["yazi", "zmx"])("fails on one changed byte in %s", (name) => {
 		const f = new AuditFixture(stub);
 		f.flip(join(f.bin, name));
 		const r = f.run();
@@ -293,7 +287,7 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 
 	test("passes a tool the signer signed again", () => {
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "fd");
+		const fd = join(f.bin, "zmx");
 		must("codesign", ["--force", "--options", "runtime", "-s", "-", fd]);
 		expect(sha256(readFileSync(fd))).not.toBe(sha256(readFileSync(stub)));
 		expect(f.run().errors).toEqual([]);
@@ -301,7 +295,7 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 
 	test("passes a tool whose new signature needs more memory pages", () => {
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "fd");
+		const fd = join(f.bin, "zmx");
 		const entitlements = join(f.dir, "large.plist");
 		put(
 			entitlements,
@@ -317,38 +311,38 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 
 	test("fails on a changed byte that a new signature covers", () => {
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "fd");
+		const fd = join(f.bin, "zmx");
 		f.flip(fd);
 		must("codesign", ["--force", "-s", "-", fd]);
 		expect(f.run().errors).toEqual([
-			"ERROR: Bundled binary differs from its baseline pin: fd",
+			"ERROR: Bundled binary differs from its baseline pin: zmx",
 		]);
 	});
 
 	test("fails on bytes after the signature", () => {
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "fd");
+		const fd = join(f.bin, "zmx");
 		writeFileSync(fd, Buffer.concat([readFileSync(fd), Buffer.from("more")]));
 		expect(f.run().errors).toEqual([
-			"ERROR: Cannot read the code of the bundled binary: fd",
+			"ERROR: Cannot read the code of the bundled binary: zmx",
 		]);
 	});
 
 	test("fails when the vendored file a signed tool is compared with is not the pinned one", () => {
 		const f = new AuditFixture(stub);
-		must("codesign", ["--force", "-s", "-", join(f.bin, "fd")]);
-		f.flip(f.vendored("fd", "fd"));
+		must("codesign", ["--force", "-s", "-", join(f.bin, "zmx")]);
+		f.flip(f.vendored("zmx", "zmx"));
 		expect(f.run().errors).toEqual([
-			"ERROR: Vendored binary is missing or differs from its baseline pin: fd",
+			"ERROR: Vendored binary is missing or differs from its baseline pin: zmx",
 		]);
 	});
 
 	test("fails when the vendored file a signed tool is compared with is gone", () => {
 		const f = new AuditFixture(stub);
-		must("codesign", ["--force", "-s", "-", join(f.bin, "fd")]);
-		rmSync(f.vendored("fd", "fd"));
+		must("codesign", ["--force", "-s", "-", join(f.bin, "zmx")]);
+		rmSync(f.vendored("zmx", "zmx"));
 		expect(f.run().errors).toEqual([
-			"ERROR: Vendored binary is missing or differs from its baseline pin: fd",
+			"ERROR: Vendored binary is missing or differs from its baseline pin: zmx",
 		]);
 	});
 
@@ -389,9 +383,9 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 
 	test("fails when a baseline pins no digest", () => {
 		const f = new AuditFixture(stub);
-		f.pin("fd", "output_sha256", "none");
+		f.pin("zmx", "output_sha256", "none");
 		expect(f.run().errors).toEqual([
-			"ERROR: Baseline pins no digest for bundled binary: fd",
+			"ERROR: Baseline pins no digest for bundled binary: zmx",
 		]);
 	});
 
@@ -405,9 +399,9 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 
 	test("fails on a Mach-O file that has a declared tool's name in another folder", () => {
 		const f = new AuditFixture(stub);
-		f.copy(stub, join(f.app, "Contents/Resources/lib/fd"));
+		f.copy(stub, join(f.app, "Contents/Resources/lib/zmx"));
 		expect(f.run().errors).toEqual([
-			"ERROR: Undeclared Mach-O file in the bundle: Contents/Resources/lib/fd",
+			"ERROR: Undeclared Mach-O file in the bundle: Contents/Resources/lib/zmx",
 		]);
 	});
 });
