@@ -60,10 +60,12 @@ edit = [{ run = "yen-yazi-edit %s", block = true, desc = "$EDITOR", for = "unix"
 # as a background task, and a failure shows in the task list.
 extract = [{ run = "yen-yazi-extract %s", desc = "Extract here (native)" }]
 
-# Yazi's preset download and Trash bin openers run `ya emit` and `ya pub`.
-# An [opener] key here replaces the preset rules of that name, so these empty
-# lists keep the file browser from offering an action that cannot run; Finder
-# restores and empties the Trash.
+# Setting an opener key replaces Yazi's preset rules of that name. The preset
+# also offers mediainfo ("Show media info") and exiftool ("Show EXIF"), which
+# macOS lacks, and runs `ya` to download remote files and to restore or empty
+# the Trash bin; Finder restores and empties the Trash.
+play = [{ run = "open %s", desc = "Play", for = "macos" }]
+reveal = [{ run = "open -R %s1", desc = "Reveal", for = "macos" }]
 download = []
 trash = []
 
@@ -99,6 +101,10 @@ prepend_previewers = [
     { url = "*.ndjson", run = "code-guard" },
     { mime = "video/*", run = "video-native" },
     { mime = "application/pdf", run = "pdf-native" },
+    # Yazi previews these with ImageMagick, which macOS lacks.
+    { mime = "image/{avif,hei?,jxl}", run = "file" },
+    { mime = "font/*", run = "file" },
+    { mime = "application/ms-opentype", run = "file" },
 ]
 prepend_preloaders = [
     { mime = "video/*", run = "video-native" },
@@ -106,4 +112,7 @@ prepend_preloaders = [
     { mime = "image/svg+xml", run = "svg-native" },
     { url = "*.svg", run = "svg-native" },
     { url = "*.svgz", run = "svg-native" },
+    { mime = "image/{avif,hei?,jxl}", run = "noop" },
+    { mime = "font/*", run = "noop" },
+    { mime = "application/ms-opentype", run = "noop" },
 ]

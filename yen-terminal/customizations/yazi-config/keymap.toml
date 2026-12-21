@@ -37,4 +37,9 @@ prepend_keymap = [
     # Uses macOS open command for proper app association
     { on = ["g", "o"], run = "shell --orphan -- open -- %h", desc = "Open in default app" },
 
+    # Name and content search use the user's own tools, and say so when the
+    # tool is missing (scripts/lib/bundled-script-tools-allowlist.txt).
+    { on = "s", run = "plugin search-guard fd", desc = "Search names with your own fd" },
+    { on = "S", run = "plugin search-guard rg", desc = "Search contents with your own rg" },
+
 ]
