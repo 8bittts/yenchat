@@ -132,6 +132,26 @@ describe("entry-point universe", () => {
 		expect(ids.has("ESH-function.y")).toBe(true);
 		expect(ids.has("ESH-variable.YEN.WELCOME.SHOWN")).toBe(true);
 	});
+
+	test("a subcommand that a command dispatches with an if-test is an item, as yengit's review is", () => {
+		const ids = universeRows(gitTree(repoRoot)).map((r) => String(r.id));
+		expect(ids).toContain("ECL-yengit.review");
+		const review = readEntryData(repoRoot).acceptance.find(
+			(r) => r.id === "ECA-yengit-review",
+		);
+		expect(review?.cites).toContain("ECL-yengit.review");
+		// The same command with the test gone has no review item.
+		const tree = cliFixtureTree((dir) => {
+			const path = join(dir, "yen-cli/commands/core/yengit");
+			const text = readFileSync(path, "utf8");
+			const test = 'if [[ "${1:-}" == "review" ]]; then';
+			expect(text).toContain(test);
+			writeFileSync(path, text.replace(test, "if false; then"));
+		});
+		expect(universeRows(tree).map((r) => String(r.id))).not.toContain(
+			"ECL-yengit.review",
+		);
+	});
 });
 
 describe("entry-point acceptance coverage", () => {
