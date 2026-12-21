@@ -553,9 +553,8 @@ describe("what a window reading keeps", () => {
 describe("the rollback row", () => {
 	const row = must(ESS_JUDGES["ESS-rollback-after-candidate-state"]);
 
-	test("still waits for the probe, and names the judged run with its control", () => {
-		expect(row.waits?.for).toBe("a guest probe of the window names");
-		expect(row.waits?.reason).toContain(PROBE);
+	test("no longer waits for the probe, and names the judged run with its control", () => {
+		expect(row.waits).toBeUndefined();
 		expect(row.by).toEqual([
 			{
 				run: "se-upgrade",

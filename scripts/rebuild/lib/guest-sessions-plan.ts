@@ -788,12 +788,7 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
  */
 export const CODED =
 	"coded and tested in the desk slice; waits for its first guest run";
-/** The rollback runs tell the Configuration Errors window by the shape the probe must confirm. */
-const NAMES_CODED = `${CODED}; it tells the Configuration Errors window by its level or its name, which se-names-probe must confirm`;
-export const AWAITING: Record<string, string> = {
-	"se-rollback-names": NAMES_CODED,
-	"se-rollback-names-control": NAMES_CODED,
-};
+export const AWAITING: Record<string, string> = {};
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
 export const planDigest = (plan: SessionPlan): string =>
