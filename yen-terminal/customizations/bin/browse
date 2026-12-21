@@ -11,16 +11,11 @@ if [ ! -x "$SCRIPT_DIR/yazi" ]; then
     exit 1
 fi
 
-YAZI_CONFIG_FALLBACK="$RESOURCES_DIR/yazi-config"
-if [ ! -d "$YAZI_CONFIG_FALLBACK" ]; then
-    YAZI_CONFIG_FALLBACK="${RESOURCES_DIR%/*}/yazi-config"
-fi
-if [ ! -d "$YAZI_CONFIG_FALLBACK" ]; then
-    echo "browse: yazi config not found at $RESOURCES_DIR/yazi-config" >&2
+YAZI_CONFIG_HOME="$RESOURCES_DIR/yazi-config"
+if [ ! -d "$YAZI_CONFIG_HOME" ]; then
+    echo "browse: yazi config not found at $YAZI_CONFIG_HOME" >&2
     exit 1
 fi
-
-YAZI_CONFIG_HOME="$YAZI_CONFIG_FALLBACK"
 export YAZI_CONFIG_HOME
 export PATH="$SCRIPT_DIR:$PATH"
 exec "$SCRIPT_DIR/yazi" "$@"

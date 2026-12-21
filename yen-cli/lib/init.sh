@@ -24,9 +24,6 @@ export YEN_LIB_DIR="$YEN_LIB"
 # Ensure derived paths are set (should already be set by bin/yen, but ensure for safety)
 export YEN_CMD_DIR="${YEN_CMD_DIR:-${YEN_LIB_DIR}/../commands}"
 
-# For backward compatibility with existing code that uses LIB_DIR
-export LIB_DIR="${LIB_DIR:-$YEN_LIB_DIR}"
-
 # =============================================================================
 # COMMON UTILITIES
 # =============================================================================
