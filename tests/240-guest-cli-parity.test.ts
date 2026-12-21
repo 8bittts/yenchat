@@ -1483,7 +1483,7 @@ describe("the static part judges every box file once", () => {
 				true,
 			]);
 	});
-	test("a cause whose test a decision deleted names the decision and the commit where the test last stood", () => {
+	test("a cause whose test a decision deleted names the decision and a commit where the test stood", () => {
 		const known = new Set(readDecisions(ROOT).map((d) => d.id));
 		const retired = STATIC_CAUSES.filter((c) => c.retirement);
 		expect(retired.map((c) => c.id)).toEqual([

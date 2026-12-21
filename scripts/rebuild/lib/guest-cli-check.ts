@@ -1018,8 +1018,8 @@ export function groupOf(path: string): StaticEntry["group"] | null {
 	return null;
 }
 
-/** The last commit that held the IDE tests the ide-removal decision deleted. */
-const IDE_TESTS_LAST_AT = "00471a713a8a2663668a0a1deb6deabc9b9369bb";
+/** A commit that held the IDE tests the ide-removal decision deleted: the commit the removal started from. */
+const IDE_TESTS_LAST_AT = "324dc8057a2c1472d9b2e28062d1f26481af7332";
 
 /** A fact whose test the ide-removal decision deleted: the fact, and the commit where the test last stood. */
 function ideRemovalFact(fact: string): string {
