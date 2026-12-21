@@ -583,7 +583,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         case .openSoundInputSettings:
             openSoundInputSettings()
         case .activateYEN:
-            NSApp.yenActivateCompat()
+            NSApp.activate()
         }
     }
 
@@ -2024,7 +2024,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         onRequestFinished: (@MainActor @Sendable () -> Void)? = nil
     ) {
         NSApp.unhide(nil)
-        NSApp.yenActivateCompat()
+        NSApp.activate()
 
         switch Self.permissionSettingsActionPlan(for: destination) {
         case .promptAccessibilityThenOpenPrivacySettings:
