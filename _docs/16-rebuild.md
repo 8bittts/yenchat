@@ -2187,7 +2187,7 @@ tests/304 runs the same checks against the checkout's CLI in the app's folder sh
 
 `117-theme-set.ts` judges the bundled theme set: the 1,226 `GFB-theme.*` rows of the adopted set, `REC-shared.theme` and `REC-yen-only.theme` (`lib/theme-set.ts`).
 The offline half reads committed records only: the candidate's bundle manifest must hold each row's theme under its shipped name, decomposed, with the digest of the upstream file at the engine pin.
-`116-upstream-themes.ts` writes those upstream digests to `rebuild/tracked/upstream-themes.json` from the engine mirror's pinned theme package, and its `--check` fails without the mirror.
+`116-upstream-themes.ts` writes those upstream digests to `rebuild/upstream-themes.json` from the engine mirror's pinned theme package, and its `--check` fails without the mirror.
 The one row whose name the bundle lacks is `Ghostty Default Style Dark`, which ships as `YEN Default Style Dark` with Ghostty's bytes (`_docs/02-design-system.md` → Bundling).
 The REC rows need the 17 shared and 3 YEN-only themes with 1.313's bytes.
 The live half is one guest launch of a pushed verify copy, modeled on `104-guest-pane-contracts.ts` (`lib/guest-themes.ts`).

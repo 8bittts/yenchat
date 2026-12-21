@@ -22,7 +22,7 @@ import { canonicalJson } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, REPO_ROOT } from "./lib/host";
 
-export const UPSTREAM_THEMES_RECORD = "rebuild/tracked/upstream-themes.json";
+export const UPSTREAM_THEMES_RECORD = "rebuild/upstream-themes.json";
 export const THEME_PACKAGE = "iterm2_themes";
 export const VENDOR_INFO = "yen-terminal/VENDOR_INFO.txt";
 const GENERATOR = "scripts/rebuild/116-upstream-themes.ts";
