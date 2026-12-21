@@ -130,3 +130,16 @@ struct UpdateTab: View {
         return ceil(size.width)
     }
 }
+
+/// The inherited `TerminalWindow` names this view for its titlebar update
+/// accessory. It draws the same capsule as the titlebar-tabs windows, so a
+/// window with a native titlebar has the same signal.
+struct UpdatePill: View {
+    @ObservedObject var model: UpdateViewModel
+
+    var body: some View {
+        if let settings = AppDelegate.shared?.updateController.settingsModel {
+            UpdateTab(model: model, settings: settings)
+        }
+    }
+}
