@@ -59,6 +59,9 @@
 -                return hasToolbar ? 9 : 4
 -            }
 +            hasToolbar ? 10 : 5
+@@ -714 +708 @@
+-                    .help("Reset Split Zoom")
++                    .help("Reset Pane Zoom")
 @@ -765,3 +759,3 @@
 -    private static let closeTabsOnRightMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.closeTabsOnTheRightMenuItem")
 -    private static let changeTitleMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.changeTitleMenuItem")
@@ -69,3 +72,8 @@
 @@ -769 +763 @@
 -    private static let tabColorPaletteIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.tabColorPalette")
 +    private static let tabColorPaletteIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.tabColorPalette")
+@@ -829,2 +823,2 @@
+-        // Rename Tab...
+-        let changeTitleItem = NSMenuItem(title: "Rename Tab...", action: #selector(TerminalWindow.renameTabFromContextMenu(_:)), keyEquivalent: "")
++        // Rename Tab…
++        let changeTitleItem = NSMenuItem(title: "Rename Tab…", action: #selector(TerminalWindow.renameTabFromContextMenu(_:)), keyEquivalent: "")

@@ -1,0 +1,8 @@
+--- a/macos/Sources/Features/Splits/SplitView.swift
++++ b/macos/Sources/Features/Splits/SplitView.swift
+@@ -161 +161 @@
+-            return "Horizontal split view"
++            return "Horizontal panes"
+@@ -163 +163 @@
+-            return "Vertical split view"
++            return "Vertical panes"

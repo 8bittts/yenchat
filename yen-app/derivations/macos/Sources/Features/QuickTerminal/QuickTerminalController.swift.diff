@@ -134,35 +134,51 @@
 @@ -635 +643 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: nil)
 +        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: nil)
-@@ -668 +676 @@
+@@ -648,9 +655,0 @@
+-    private func showNoNewTabAlert() {
+-        guard let window else { return }
+-        let alert = NSAlert()
+-        alert.messageText = "Cannot Create New Tab"
+-        alert.informativeText = "Tabs aren't supported in the Quick Terminal."
+-        alert.addButton(withTitle: "OK")
+-        alert.alertStyle = .warning
+-        alert.beginSheetModal(for: window)
+-    }
+@@ -665 +664 @@
+-        showNoNewTabAlert()
++        NewTabRefusal.quickTerminal.post(in: window)
+@@ -668 +667 @@
 -    @IBAction func toggleGhosttyFullScreen(_ sender: Any) {
 +    @IBAction func toggleYENFullScreen(_ sender: Any) {
-@@ -670 +678 @@
+@@ -670 +669 @@
 -        ghostty.toggleFullscreen(surface: surface)
 +        yen.toggleFullscreen(surface: surface)
-@@ -675 +683 @@
+@@ -675 +674 @@
 -        ghostty.toggleTerminalInspector(surface: surface)
 +        yen.toggleTerminalInspector(surface: surface)
-@@ -688 +696 @@
+@@ -688 +687 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -715 +723 @@
+@@ -715 +714 @@
 -    @objc private func ghosttyConfigDidChange(_ notification: Notification) {
 +    @objc private func yenConfigDidChange(_ notification: Notification) {
-@@ -722,2 +730,2 @@
+@@ -722,2 +721,2 @@
 -            Notification.Name.GhosttyConfigChangeKey
 -        ] as? Ghostty.Config else { return }
 +            Notification.Name.YENConfigChangeKey
 +        ] as? YEN.Config else { return }
-@@ -730 +738 @@
+@@ -730 +729 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(config, preferredBackgroundColor: nil)
 +        terminalViewContainer?.yenConfigDidChange(config, preferredBackgroundColor: nil)
-@@ -734 +742 @@
+@@ -734 +733 @@
 -        guard let surfaceView = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let surfaceView = notification.object as? YEN.SurfaceView else { return }
-@@ -748 +756 @@
+@@ -738 +737 @@
+-        showNoNewTabAlert()
++        NewTabRefusal.quickTerminal.post(in: window)
+@@ -748 +747 @@
 -        let backgroundBlur: Ghostty.Config.BackgroundBlur
 +        let backgroundBlur: YEN.Config.BackgroundBlur
-@@ -760 +768 @@
+@@ -760 +759 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {

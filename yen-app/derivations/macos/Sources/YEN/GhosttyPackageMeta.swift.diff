@@ -1,13 +1,13 @@
 --- a/macos/Sources/Ghostty/GhosttyPackageMeta.swift
 +++ b/macos/Sources/YEN/GhosttyPackageMeta.swift
-@@ -5 +5 @@
+@@ -5,4 +5,3 @@
 -// `extension Ghostty` to add more to it. This purposely has minimal
-+// `extension YEN` to add more to it. This purposely has minimal
-@@ -7,2 +7,2 @@
+-// dependencies so things like our dock tile plugin can use it.
 -enum Ghostty {
 -    // The primary logger used by the GhosttyKit libraries.
++// `extension YEN` to add more to it.
 +enum YEN {
 +    // The primary logger used by the YENKit libraries.
-@@ -11 +11 @@
+@@ -11 +10 @@
 -        category: "ghostty"
 +        category: "yen"

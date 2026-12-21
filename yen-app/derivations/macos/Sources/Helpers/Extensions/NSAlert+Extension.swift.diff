@@ -1,0 +1,5 @@
+--- a/macos/Sources/Helpers/Extensions/NSAlert+Extension.swift
++++ b/macos/Sources/Helpers/Extensions/NSAlert+Extension.swift
+@@ -12 +12 @@
+-        alert.addButton(withTitle: "Review Windows...")
++        alert.addButton(withTitle: "Review Windows…")

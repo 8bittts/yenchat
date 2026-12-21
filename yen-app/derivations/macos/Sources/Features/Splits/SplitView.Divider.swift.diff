@@ -29,3 +29,9 @@
 -                }
 -            }
 +            .pointerStyle(pointerStyle)
+@@ -104 +86 @@
+-                return "Horizontal split divider"
++                return "Horizontal pane divider"
+@@ -106 +88 @@
+-                return "Vertical split divider"
++                return "Vertical pane divider"

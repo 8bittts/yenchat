@@ -139,6 +139,9 @@
 @@ -305 +309 @@
 -            Ghostty.logger.warning("failed to insert split: \(error, privacy: .public)")
 +            YEN.logger.warning("failed to insert split: \(error, privacy: .public)")
+@@ -313 +317 @@
+-            undoAction: "New Split")
++            undoAction: "New Pane")
 @@ -319 +323 @@
 -    func focusSurface(_ view: Ghostty.SurfaceView) {
 +    func focusSurface(_ view: YEN.SurfaceView) {
@@ -156,6 +159,9 @@
 @@ -351 +356 @@
 -        var newlyFocused: Ghostty.SurfaceView?
 +        var newlyFocused: YEN.SurfaceView?
+@@ -431 +436 @@
+-        alert.messageText = "Change Tab Title"
++        alert.messageText = "Rename Tab"
 @@ -459 +464 @@
 -        _ view: Ghostty.SurfaceView,
 +        _ view: YEN.SurfaceView,
@@ -310,6 +316,9 @@
 @@ -828 +833 @@
 -        let newTree = SplitTree<Ghostty.SurfaceView>(view: target)
 +        let newTree = SplitTree<YEN.SurfaceView>(view: target)
+@@ -832 +837 @@
+-        undoManager?.setActionName("Move Split")
++        undoManager?.setActionName("Move Pane")
 @@ -839 +844 @@
 -            ghostty,
 +            yen,
@@ -354,6 +363,9 @@
 @@ -988 +993 @@
 -                Ghostty.logger.warning("failed to insert surface during drop: \(error, privacy: .public)")
 +                YEN.logger.warning("failed to insert surface during drop: \(error, privacy: .public)")
+@@ -996 +1001 @@
+-                undoAction: "Move Split")
++                undoAction: "Move Pane")
 @@ -1002 +1007 @@
 -        var sourceNode: SplitTree<Ghostty.SurfaceView>.Node?
 +        var sourceNode: SplitTree<YEN.SurfaceView>.Node?
@@ -366,6 +378,9 @@
 @@ -1025 +1030 @@
 -            Ghostty.logger.warning("failed to insert surface during cross-window drop: \(error, privacy: .public)")
 +            YEN.logger.warning("failed to insert surface during cross-window drop: \(error, privacy: .public)")
+@@ -1031 +1036 @@
+-        undoManager?.setActionName("Move Split")
++        undoManager?.setActionName("Move Pane")
 @@ -1046 +1051 @@
 -    func performAction(_ action: String, on surfaceView: Ghostty.SurfaceView) {
 +    func performAction(_ action: String, on surfaceView: YEN.SurfaceView) {
