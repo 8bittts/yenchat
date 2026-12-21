@@ -31,16 +31,47 @@ enum PaneActivity: Hashable {
         return first.flatMap { known(String($0)) } ?? .terminal
     }
 
-    @MainActor static func current(_ surface: YEN.SurfaceView) -> Self {
-        // The local process of a remote pane is the CLI holding ssh open.
-        if surface.remotePaneIdentity != nil { return .ssh }
-        var name = [CChar](repeating: 0, count: 256)
-        if let pid = surface.surfaceModel?.foregroundPID,
-           proc_name(Int32(pid), &name, UInt32(name.count)) > 0 {
-            let process = name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-            return resolve(process: process, title: surface.title)
+    /// Where a pane's foreground program is read.
+    enum ForegroundSource: Equatable {
+        /// The local process of a remote pane is the CLI holding ssh open.
+        case remote
+        /// The pane's own pty runs the `zmx attach` client, so the program is
+        /// read from the session's inner pty.
+        case session
+        /// The engine's foreground pid of the pane's pty.
+        case surface
+
+        static func of(remote: Bool, session: Bool) -> Self {
+            remote ? .remote : session ? .session : .surface
         }
-        return resolve(process: "", title: surface.title)
+    }
+
+    @MainActor static func current(_ surface: YEN.SurfaceView) async -> Self {
+        let source = ForegroundSource.of(
+            remote: surface.remotePaneIdentity != nil,
+            session: PaneSessionRecords.isLive(surface.id)
+        )
+        switch source {
+        case .remote:
+            return .ssh
+        case .session:
+            let paneID = surface.id
+            let process = await Task.detached(priority: .utility) {
+                SessionForeground.processName(paneID: paneID)
+            }.value
+            return resolve(process: process ?? "", title: surface.title)
+        case .surface:
+            let process = surface.surfaceModel?.foregroundPID
+                .flatMap { pid_t(exactly: $0) }
+                .flatMap { processName(pid: $0) }
+            return resolve(process: process ?? "", title: surface.title)
+        }
+    }
+
+    nonisolated static func processName(pid: pid_t) -> String? {
+        var name = [CChar](repeating: 0, count: 256)
+        guard proc_name(pid, &name, UInt32(name.count)) > 0 else { return nil }
+        return name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
     }
 
     var agentName: String? {
@@ -61,6 +92,70 @@ enum PaneActivity: Hashable {
         case .ssh: ("SSH", "network", .cyan)
         case .monitor: ("Monitor", "waveform.path.ecg", .green)
         }
+    }
+}
+
+/// The foreground program of a persistent-session pane.
+///
+/// The patched zmx daemon records the session's inner pty path in
+/// `<UUID>.tty` (`yen_session.zig`). A terminal's foreground process group can
+/// be asked only through its controlling process, so it is read from the
+/// kernel's record of a process that has the pty as its controlling terminal.
+/// The pty is never opened: holding it open would keep it alive after its
+/// shell exits.
+enum SessionForeground {
+    /// The pty path in a tty record, under the engine's rule (`innerTtyPath`):
+    /// trailing newlines dropped, then `/dev/tty` and letters and digits only.
+    nonisolated static func innerTTYPath(fromRecord record: String) -> String? {
+        var bytes = Array(record.utf8)
+        while bytes.last == UInt8(ascii: "\n") { bytes.removeLast() }
+        guard bytes.count < 256, bytes.starts(with: Array("/dev/tty".utf8)) else { return nil }
+        let isAlphanumeric = { (byte: UInt8) in
+            (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte)
+                || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte)
+                || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+        }
+        guard bytes.dropFirst("/dev/".utf8.count).allSatisfy(isAlphanumeric) else { return nil }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    /// The foreground process group of the terminal `device`, or nil when no
+    /// process has it as its controlling terminal.
+    nonisolated static func foregroundProcessGroup(ofTTY device: dev_t) -> pid_t? {
+        let typeInfo = UInt32(bitPattern: device)
+        let needed = proc_listpids(UInt32(PROC_TTY_ONLY), typeInfo, nil, 0)
+        guard needed > 0 else { return nil }
+        // Slack for processes that start between the two calls.
+        var pids = [pid_t](repeating: 0, count: Int(needed) / MemoryLayout<pid_t>.stride + 16)
+        let filled = pids.withUnsafeMutableBytes { buffer in
+            proc_listpids(UInt32(PROC_TTY_ONLY), typeInfo, buffer.baseAddress, Int32(buffer.count))
+        }
+        guard filled > 0 else { return nil }
+        for pid in pids.prefix(Int(filled) / MemoryLayout<pid_t>.stride) where pid > 0 {
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size,
+                  info.e_tdev == typeInfo, info.e_tpgid > 0 else { continue }
+            return pid_t(bitPattern: info.e_tpgid)
+        }
+        return nil
+    }
+
+    /// The name of the session's foreground program, or nil when the record,
+    /// the pty or the group cannot be read; the pane's title then decides.
+    nonisolated static func processName(
+        paneID: UUID,
+        socketDirectory: String = PersistentSessions.socketDirectory()
+    ) -> String? {
+        let record = PersistentSessions.ttyRecordPath(for: paneID, socketDirectory: socketDirectory)
+        guard let handle = FileHandle(forReadingAtPath: record) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: 256),
+              let path = innerTTYPath(fromRecord: String(decoding: data, as: UTF8.self)) else { return nil }
+        var status = stat()
+        guard stat(path, &status) == 0, status.st_mode & S_IFMT == S_IFCHR,
+              let group = foregroundProcessGroup(ofTTY: status.st_rdev) else { return nil }
+        return PaneActivity.processName(pid: group)
     }
 }
 
@@ -118,7 +213,7 @@ struct PaneActivityReader<Content: View>: View {
             .task(id: refreshKey) {
                 let fallback = refreshKey.fallback
                 for read in 0... {
-                    activity = PaneActivity.current(surface)
+                    activity = await PaneActivity.current(surface)
                     guard let delay = PaneActivityRefresh.delay(afterRead: read, fallback: fallback) else { return }
                     do { try await Task.sleep(for: delay) } catch { return }
                 }

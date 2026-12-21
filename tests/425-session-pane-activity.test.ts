@@ -24,7 +24,10 @@ const reader = swiftBlock(source, "struct PaneActivityReader");
 
 describe("a session pane names its real foreground program", () => {
 	test("the source of the read depends on the pane kind", () => {
-		const of = swiftBlock(activity, "static func of(remote: Bool, session: Bool)");
+		const of = swiftBlock(
+			activity,
+			"static func of(remote: Bool, session: Bool)",
+		);
 		expect(of).toMatch(/remote \? \.remote : session \? \.session : \.surface/);
 		const current = swiftBlock(activity, "static func current(");
 		expect(current).toContain("PaneSessionRecords.isLive(surface.id)");
@@ -32,8 +35,10 @@ describe("a session pane names its real foreground program", () => {
 	});
 
 	test("the session read runs off the main actor", () => {
+		expect(activity).toContain(
+			"@MainActor static func current(_ surface: YEN.SurfaceView) async -> Self {",
+		);
 		const current = swiftBlock(activity, "static func current(");
-		expect(current).toContain("async -> Self");
 		expect(current).toMatch(/await Task\.detached\(priority: \.utility\)/);
 		const task = swiftBlock(reader, ".task(id: refreshKey)");
 		expect(task).toContain("activity = await PaneActivity.current(surface)");
@@ -67,7 +72,7 @@ describe("a session pane names its real foreground program", () => {
 	});
 
 	test("no subprocess, no zmx call and no new timer", () => {
-		for (const gone of ["Process(", "zmxPath", "\"list\"", "Timer"])
+		for (const gone of ["Process(", "zmxPath", '"list"', "Timer"])
 			expect(session, gone).not.toContain(gone);
 		expect(swiftBlock(source, "enum PaneActivityRefresh")).toContain(
 			"static let settleDelays: [Duration] = [.milliseconds(500), .seconds(2)]",

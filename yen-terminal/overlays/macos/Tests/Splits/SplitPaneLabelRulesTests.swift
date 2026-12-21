@@ -114,6 +114,81 @@ struct SplitPaneLabelRulesTests {
         #expect(PaneActivityRefresh.delay(afterRead: 0, fallback: true) == PaneActivityRefresh.delay(afterRead: 0, fallback: false))
     }
 
+    @Test func paneActivityReadsEachPaneKindFromItsOwnSource() {
+        #expect(PaneActivity.ForegroundSource.of(remote: true, session: false) == .remote)
+        #expect(PaneActivity.ForegroundSource.of(remote: true, session: true) == .remote)
+        #expect(PaneActivity.ForegroundSource.of(remote: false, session: true) == .session)
+        #expect(PaneActivity.ForegroundSource.of(remote: false, session: false) == .surface)
+    }
+
+    @Test func sessionTTYRecordAcceptsOnlyADevTTYPath() {
+        #expect(SessionForeground.innerTTYPath(fromRecord: "/dev/ttys002") == "/dev/ttys002")
+        #expect(SessionForeground.innerTTYPath(fromRecord: "/dev/ttys002\n\n") == "/dev/ttys002")
+        for record in ["", "/dev/null", "/etc/passwd", "/dev/tty/../disk0", "/dev/ttys0 2",
+                       "/dev/ttys002\r\n", " /dev/ttys002", "/dev/tty" + String(repeating: "a", count: 300)] {
+            #expect(SessionForeground.innerTTYPath(fromRecord: record) == nil, "\(record.debugDescription)")
+        }
+    }
+
+    /// A session pty whose foreground group is not its session leader, as when
+    /// the shell inside a zmx session runs a program. Perl starts a session on
+    /// the pty, puts a first child in its own foreground group as `sleep`,
+    /// leaves a second `sleep` in its own background group, and becomes `tail`;
+    /// the foreground child is neither the oldest nor the newest process there.
+    @Test func sessionForegroundNamesTheProgramOnTheSessionPty() async throws {
+        var primary: Int32 = -1
+        var secondary: Int32 = -1
+        var name = [CChar](repeating: 0, count: 128)
+        try #require(openpty(&primary, &secondary, &name, nil, nil) == 0)
+        defer {
+            close(primary)
+            close(secondary)
+        }
+        let ttyPath = name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+        let script = "use POSIX; POSIX::setsid() or die; open(my $t, '+<', $ARGV[0]) or die; "
+            + "ioctl($t, \(TIOCSCTTY), 0) or die; my $p = fork; "
+            + "if ($p == 0) { setpgid(0, 0); exec '/bin/sleep', '10' } "
+            + "setpgid($p, $p); POSIX::tcsetpgrp(fileno($t), $p) or die; "
+            + "if (fork == 0) { exec '/bin/sleep', '10' } exec '/usr/bin/tail', '-f', '/dev/null'"
+        let argv: [UnsafeMutablePointer<CChar>?] = [
+            strdup("/usr/bin/perl"), strdup("-e"), strdup(script), strdup(ttyPath), nil,
+        ]
+        defer { argv.forEach { free($0) } }
+        var child: pid_t = 0
+        try #require(posix_spawn(&child, "/usr/bin/perl", nil, nil, argv, nil) == 0)
+        var group: pid_t?
+        defer {
+            kill(-child, SIGKILL)
+            if let group, group > 1 { kill(-group, SIGKILL) }
+            var status: Int32 = 0
+            waitpid(child, &status, 0)
+        }
+
+        var status = stat()
+        try #require(stat(ttyPath, &status) == 0)
+        for _ in 0..<300 {
+            group = SessionForeground.foregroundProcessGroup(ofTTY: status.st_rdev)
+            if let group, group != child, PaneActivity.processName(pid: group) == "sleep",
+               PaneActivity.processName(pid: child) == "tail" { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let foreground = try #require(group)
+        #expect(foreground != child)
+        #expect(PaneActivity.processName(pid: foreground) == "sleep")
+        #expect(PaneActivity.processName(pid: child) == "tail")
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let paneID = UUID()
+        let record = PersistentSessions.ttyRecordPath(for: paneID, socketDirectory: directory.path)
+        #expect(SessionForeground.processName(paneID: paneID, socketDirectory: directory.path) == nil)
+        try "/dev/null".write(toFile: record, atomically: true, encoding: .utf8)
+        #expect(SessionForeground.processName(paneID: paneID, socketDirectory: directory.path) == nil)
+        try ttyPath.write(toFile: record, atomically: true, encoding: .utf8)
+        #expect(SessionForeground.processName(paneID: paneID, socketDirectory: directory.path) == "sleep")
+    }
+
     @Test func opaqueHeadersMatchLightAndDarkPaneBackgrounds() {
         for pane in [NSColor(srgbRed: 0.15, green: 0.17, blue: 0.21, alpha: 1),
                      NSColor(srgbRed: 0.96, green: 0.94, blue: 0.90, alpha: 1)] {
