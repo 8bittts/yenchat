@@ -580,7 +580,8 @@ ${shell}${replies}${repo}${sidebar}${sessions}echo "marker=app-home"
  * print one `trigger_<n>=<seconds>|<name>|<ancestors>|<app descendant>` line
  * for the first sighting of each process whose name is a developer-tools
  * shim, `xcode-select`, `xcrun` or the install dialog. Only base names are
- * printed. Arguments: poll file, launch epoch, app pid; SHIMS lists the names.
+ * printed. Arguments: poll file, launch epoch, app pid; SHIMS lists the names,
+ * and DEPTH (default 6) is how many ancestors are walked and printed.
  */
 export const TRIGGERS_PL = String.raw`use strict; use warnings;
 my ($file, $t0, $app) = @ARGV;
@@ -593,7 +594,7 @@ sub report {
     my $name = base($comm{$pid});
     next unless $watch{$name} && !$done{$pid}++;
     my $p = $ppid{$pid}; my $under = "no"; my @chain;
-    for (1 .. 6) { last unless defined $p && $p > 1; $under = "yes" if $p == $app; push @chain, base($comm{$p} // "?"); $p = $ppid{$p}; }
+    for (1 .. ($ENV{DEPTH} // 6)) { last unless defined $p && $p > 1; $under = "yes" if $p == $app; push @chain, base($comm{$p} // "?"); $p = $ppid{$p}; }
     $n++; printf "trigger_%d=%.1f|%s|%s|%s\n", $n, $t - $t0, $name, join("<", @chain) || "none", $under;
   }
   @block = ();
