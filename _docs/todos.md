@@ -123,6 +123,7 @@ The operator decided each item below by name on 2026-12-21, after an audit of ev
 A failing test comes before each change, and no new check is built for a row this work retires.
 A removed command, wrapper or setting leaves nothing behind: no stub, no retirement line and no reader of its stored state.
 Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layouts, the tab sidebar, the Scratchpad, image paste, Settings and the bundled themes stay.
+The Build notification stream stays too, by the operator's decision: an agent-run command has no terminal attached, so a terminal escape cannot replace its banner, its click to the pane and its sidebar status.
 
 - [ ] **Bundled tools.** Remove `lazygit` with `yengit`, `btop`, `fastfetch` and `yen bios`, and from the file browser `ya`, `fd` and `rg`.
   `yazi` and its 3 preview helpers stay; rewrite the one `ya pub` line of `yazi.toml`, and let the browser's 2 search keys use the user's own tools.
@@ -136,6 +137,9 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
 - [ ] **Custom app icon.** Remove the Dock tile plug-in and record the `macos-icon` opt-out in the [baseline decisions](#ghostty-feature-baseline-decisions); the app shows the YEN icon, and a stale custom icon is reset.
 - [ ] **Simplify the shell integration.** Load the engine's zsh and bash scripts unchanged and keep YEN's additions in one addendum file each, after a line-by-line account of what the forks changed.
 - [ ] **Simplify notification sounds and worktree labels.** Keep one sound choice, and refresh a worktree label from the pane's own signals instead of a `git` poll.
+- [ ] **Dictation is on-device only.** Remove the fallback to Apple's legacy recognizer, so Dictation never sends audio off the Mac; a language with no on-device model shows a plain "not available on this Mac" state.
+  The operator decided it on 2026-12-21; `AGENTS.md` → Product Boundaries, the privacy text, the manual and `public/llms.txt` change in the same pass.
+- [ ] **Direct-backend prototype.** Remove `yen-vt/` and `yen-direct/` with the tests and records that cover only them; nothing links them into the app, and Git history keeps the code for [a later direct backend](#direct-libghostty-vt-backend).
 - [ ] **Vendor `zmx` once.** The patch plan changes with the browser patches, so vendor `zmx` again from the merged tree and renew its build input id.
 - [ ] **Rows, documentation and public pages.** Retire each affected row as `not-applicable` with a reason that cites the decision, align the owner documents, and prepare the manual, `public/llms.txt`, the privacy text and the release note on the rebuild branch.
   At the release, remove `public/whitepaper.pdf`, redirect its URL to the homepage and give `scripts/manual/28` another fixture.
@@ -152,16 +156,23 @@ Use only the tokens and shared components of the [design system](02-design-syste
 - [ ] **Dictation permissions in Settings.** Show the Microphone, Speech Recognition and Accessibility states and their grant actions in Settings > Dictation, under the switch that turns Dictation on.
   Remove the onboarding window, its controller, its launch path and its stored setup keys; turning Dictation on with a missing grant shows the pane, not a window.
   A grant made in System Settings updates the pane without a relaunch, and a denied grant names the System Settings page that changes it.
-- [ ] **Updates in Settings.** Review the Sparkle flow and move it into Settings: the app checks quietly, never downloads or installs until the user chooses, and shows the available version, its release notes and the update action in one Settings section.
-  The signal that an update exists must not take keyboard focus from a terminal, cover terminal content or appear at launch.
-  The operator picks the placement from a proposal with plain-text mocks before any code changes; signature checks, the feed and the installer-free verify copy stay as they are.
+- [ ] **Updates in Settings.** The operator picked the design on 2026-12-21 from a proposal with mocks.
+  One "Updates" section, first in Settings > General and built from the panel's existing rows, shows the installed version, the available version with its release notes as plain text, "Download", then "Restart to Update", and a switch "Check for Updates Automatically".
+  Automatic checks are on with no question at launch (`SUEnableAutomaticChecks`), and nothing downloads before the user presses "Download" (`SUAllowsAutomaticUpdates` is false, and `auto-update = download` in a config acts as `check`).
+  The signal is the titlebar capsule plus a badge on the "Check for Updates…" menu item: a click opens the section, and the capsule appears only when the user next returns to YEN, never at launch, over terminal content or with a change of keyboard focus.
+  The popover, the sheet, the modal restart alert, the in-content overlay, the dead simulator and Sparkle's own windows go; signature checks, the feed address and the installer-free verify copy stay as they are, and the release checks require both new keys.
+  The manual, the terms and `public/llms.txt` say that a new install asks yen.chat for the newest version at first launch.
+  The real install path needs one run on the second Mac with a signed build below the released version.
 - [ ] **Fold the 18 surfaces the inventory marked.** The inventory found 69 surfaces: 45 stay, 18 fold and 6 go with the removals.
   One change per surface, with a failing contract first, and with its keyboard, focus and VoiceOver path kept.
   Fold into a toast with an action plus the status row of the owning pane: "Notifications Are Blocked" (which names a pane that does not exist), the 2 Dictation permission alerts, "Failed to Set Default Terminal" and the 3 inherited "cannot create tab" alerts.
   Fold into Settings rows: the 9 update surfaces (the item above), the wallpaper's loading panel, its app-modal file chooser and its 4 error alerts.
   Fold into the split header: "Change Split Label" becomes the inline rename field the sidebar already has; the operator reviews it in the running app before it ships.
 - [ ] **Settings, menus, palette and Shortcuts after the removals.** Merge the one-row "Alert Sounds" section, correct each label and hint that names a removed row, give `Option + Space` back to the shortcut recorder while Dictation is off, close the 4 one-item groups at the end of the View menu, and give each rename action one title across the menus and the palette.
-- [ ] **One accent and its accessibility cue.** Selection uses the system accent in 10 places and the brand orange in 5, and the palette's selected row has no Increase Contrast or Differentiate Without Color cue; the operator picks the rule, then every site follows it.
+  The operator picked the words on 2026-12-21: the thing is a "Pane" in every label YEN owns ("Split" stays as the verb of "Split Right" and "Split Down"), and the 2 rename actions are "Rename Tab…" and "Rename Pane…".
+  The About window gets the title "About YEN", the tagline "Fast, native terminal." and a brand-orange glow.
+- [ ] **One accent and its accessibility cue.** Selection uses the system accent in 10 places and the brand orange in 5, and the palette's selected row has no Increase Contrast or Differentiate Without Color cue; the operator picked the rule on 2026-12-21: selection follows the system accent everywhere, and brand orange stays for brand marks only (the split outline, the Dictation pill).
+  The sidebar and the token panel move to the system accent, and [the token panel's note](13-desktop-features.md) that it avoids the system accent changes with them.
 - [ ] **Review every surface the removals touched.** After the removals merge, read each Settings pane, each menu, the command palette, the Shortcuts list, the tab sidebar and About for an empty group, an orphaned row, a lone separator, a label that names a removed feature, and a pane that no longer earns its own entry.
   Merge or reorder panes only where the review shows a pane with too little left; keep the Studio panel's row and control types.
 - [ ] **Review the running app.** In the signed verify copy, on the main Mac's screen: walk every pane, menu and palette group at the default and the smallest window size, in light and dark, with reduced motion and increased contrast, and with the keyboard alone.
