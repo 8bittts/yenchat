@@ -1,7 +1,7 @@
 import Foundation
 
 // YEN-specific notification extensions not present in upstream.
-// These are used by our overlay features (config reload toast, screenshot toast).
+// These are used by our overlay features (config reload, hotkey and layout toasts).
 
 enum YENDistributedNotificationIdentifier {
     static let build = "com.yenchat.yen.buildNotification"
@@ -17,27 +17,6 @@ extension Notification.Name {
 
     /// Configuration was reloaded (via signal, menu action, or Settings panel). Shows toast notification.
     static let yenConfigDidReload = Notification.Name("com.yenchat.yen.configDidReload")
-
-    /// Screenshot status changed. Shows toast notification with best-available outcome detail.
-    static let yenScreenshotCopied = Notification.Name("com.yenchat.yen.screenshotCopied")
-
-    /// `String`: toast copy describing screenshot outcome.
-    static let yenScreenshotToastMessageKey = "YENScreenshotToastMessage"
-
-    /// `String`: typed screenshot outcome (`savedAndCopied`, `saved`, `copiedOnly`, `failure`).
-    static let yenScreenshotOutcomeKey = "YENScreenshotOutcome"
-
-    /// `Bool`: true when the screenshot file write succeeded.
-    static let yenScreenshotSavedKey = "YENScreenshotSaved"
-
-    /// `Bool`: true when PNG data was copied to clipboard.
-    static let yenScreenshotClipboardCopiedKey = "YENScreenshotClipboardCopied"
-
-    /// `String`: best-effort saved filename (basename only).
-    static let yenScreenshotFilenameKey = "YENScreenshotFilename"
-
-    /// `Int`: target window number for the screenshot toast presentation.
-    static let yenScreenshotWindowNumberKey = "YENScreenshotWindowNumber"
 
     /// A disabled-feature toggle hotkey (⇧⌘B / ⇧⌘J) was pressed and swallowed
     /// because the feature is off. Shows a toast explaining why nothing happened.

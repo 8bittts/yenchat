@@ -64,16 +64,6 @@ extension TerminalCommandPaletteView {
                 launchFileBrowser()
             },
             actionDescriptor(
-                id: "terminal:screenshot",
-                title: "Take Screenshot",
-                description: "Capture the active terminal window and copy to clipboard",
-                symbols: ["⌘", "⇧", "S"],
-                leadingIcon: "camera",
-                searchTags: ["screenshot", "capture", "image", "clipboard"]
-            ) {
-                AppDelegate.shared?.takeScreenshot(nil)
-            },
-            actionDescriptor(
                 id: "terminal:rename-terminal-title",
                 title: "Rename Terminal Title",
                 description: "Change the active terminal title override",

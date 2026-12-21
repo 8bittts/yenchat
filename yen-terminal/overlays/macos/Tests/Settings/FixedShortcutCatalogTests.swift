@@ -29,7 +29,6 @@ struct FixedShortcutCatalogTests {
             ("yen_toggle_tab_sidebar", KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "b")),
             ("yen_toggle_scratchpad", KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "j")),
             ("yen_open_file_browser", KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "o")),
-            ("yen_take_screenshot", KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "s")),
             ("yen_dictation_push_to_talk", KeyTrigger(modifiers: KeyModifiers(option: true), key: "space")),
         ]
 

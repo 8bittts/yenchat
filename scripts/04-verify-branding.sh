@@ -418,16 +418,12 @@ if subject_present f "ghostty/src/termio/stream_handler.zig"; then
     grep -q 'if (self\.default_cursor) self\.setCursorStyle(\.default)' ghostty/src/termio/stream_handler.zig && add_issue "Cursor behavior regressed (default_cursor guard reintroduced in stream_handler.zig)"
 fi
 
-# Check 22: Screenshot feature file
-if subject_present f "ghostty/macos/Sources/App/AppDelegate+Screenshot.swift"; then
-    grep -q "takeScreenshot" ghostty/macos/Sources/App/AppDelegate+Screenshot.swift || add_issue "takeScreenshot action not in AppDelegate+Screenshot"
-else
-    add_issue "AppDelegate+Screenshot.swift not found"
-fi
+# Check 22: the window screenshot stays retired (2.000)
+[ -f "ghostty/macos/Sources/App/AppDelegate+Screenshot.swift" ] && add_issue "Retired AppDelegate+Screenshot.swift in build tree"
 
-# Check 23: MainMenu.xib Screenshot menu item wiring (Cmd+Shift+S)
+# Check 23: MainMenu.xib has no Screenshot menu item (Cmd+Shift+S)
 if subject_present f "ghostty/macos/Sources/App/MainMenu.xib"; then
-    grep -q 'selector="takeScreenshot:"' ghostty/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing takeScreenshot: action"
+    grep -q 'takeScreenshot' ghostty/macos/Sources/App/MainMenu.xib && add_issue "MainMenu.xib still wires the retired takeScreenshot: action"
 fi
 
 # Check 24: window-save-state default patched to "always"

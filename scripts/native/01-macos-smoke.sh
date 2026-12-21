@@ -124,7 +124,7 @@ case "$MODE" in
                 -only-testing:YENTests/StoredPreferenceTableTests
                 -only-testing:YENTests/WindowBorderRenderingPolicyTests
                 -only-testing:YENTests/ServiceNotificationResponseRoutingTests
-                -only-testing:YENTests/ScreenshotNotificationStatusTests
+                -only-testing:YENTests/TerminalToastPayloadTests
                 -only-testing:YENTests/TerminalBackgroundImageLoaderTests
                 -only-testing:YENTests/SettingsShortcutsCatalogTests
                 -only-testing:YENTests/IntentPermissionTests

@@ -37,7 +37,6 @@
                 <outlet property="menuNewTab" destination="uTG-Vz-hJU" id="eMg-R3-SeS"/>
                 <outlet property="menuNewWindow" destination="Was-JA-tGl" id="lK7-3I-CPG"/>
                 <outlet property="menuOpenFileBrowser" destination="YEN-View-001" id="YEN-FileBrowser-Out"/>
-                <outlet property="menuScreenshot" destination="YEN-Screenshot-001" id="YEN-Screenshot-Out"/>
                 <outlet property="menuNextSplit" destination="bD7-ei-wKU" id="LeT-xw-eh4"/>
                 <outlet property="menuPaste" destination="i27-pK-umN" id="ICc-X2-gV3"/>
                 <outlet property="menuPasteSelection" destination="akq-ov-Jjh" id="GS8-aQ-hVw"/>
@@ -186,12 +185,6 @@
                                 <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
                                 <connections>
                                     <action selector="showFileBrowser:" target="bbz-4X-AYv" id="YEN-View-Act"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Screenshot" keyEquivalent="S" id="YEN-Screenshot-001">
-                                <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
-                                <connections>
-                                    <action selector="takeScreenshot:" target="bbz-4X-AYv" id="YEN-Screenshot-Act"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="m54-Is-iLE"/>

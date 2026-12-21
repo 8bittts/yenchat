@@ -38,7 +38,6 @@ GHOSTTY_REQUIRED_PATHS=(
     "d|ghostty/macos/Sources"
     "d|ghostty/macos/Sources/App"
     "f|ghostty/macos/Sources/App/AppDelegate+Ghostty.swift"
-    "f|ghostty/macos/Sources/App/AppDelegate+Screenshot.swift"
     "f|ghostty/macos/Sources/App/AppDelegate+Settings.swift"
     "f|ghostty/macos/Sources/App/AppDelegate.swift"
     "f|ghostty/macos/Sources/App/MainMenu.xib"

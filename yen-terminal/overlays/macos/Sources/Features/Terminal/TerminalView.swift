@@ -67,10 +67,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     // Config reload toast trigger — new UUID per event guarantees onChange fires
     @State private var configReloadTrigger: UUID?
 
-    // Screenshot toast trigger
-    @State private var screenshotTrigger: UUID?
-    @State private var screenshotToastMessage = "Screenshot saved"
-    @State private var screenshotToastOutcome: ScreenshotToastOutcome = .savedAndCopied
     @State private var hotkeyDisabledTrigger: UUID?
     @State private var hotkeyDisabledMessage = ""
     @State private var layoutStatusTrigger: UUID?
@@ -285,8 +281,8 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     UpdateOverlay()
                 }
 
-                // Shared toast stack: the config-reload, screenshot, and
-                // hotkey-disabled toasts render in one bottom-anchored column so
+                // Shared toast stack: the config-reload, hotkey-disabled, and
+                // layout-status toasts render in one bottom-anchored column so
                 // concurrent toasts stack vertically instead of overlapping at the
                 // same bottom-center spot.
                 VStack(spacing: 8) {
@@ -294,13 +290,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
 
                     // Config reload toast
                     ConfigReloadToast(trigger: $configReloadTrigger)
-
-                    // Screenshot toast
-                    ScreenshotToast(
-                        trigger: $screenshotTrigger,
-                        message: $screenshotToastMessage,
-                        outcome: $screenshotToastOutcome
-                    )
 
                     // Disabled-feature hotkey toast (⇧⌘B / ⇧⌘J while the feature is off)
                     HotkeyDisabledToast(
@@ -358,15 +347,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .yenConfigDidChange)) { notification in
                 handleWholeWindowBackgroundConfigChange(notification)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .yenScreenshotCopied)) { notification in
-                guard let event = ScreenshotToastEvent.from(
-                    notification: notification,
-                    observedWindowNumbers: observedWindowNumbers
-                ) else { return }
-                screenshotToastMessage = event.message
-                screenshotToastOutcome = event.outcome
-                screenshotTrigger = UUID()
             }
             .onReceive(NotificationCenter.default.publisher(for: .yenHotkeyDisabledToast)) { notification in
                 guard let message = TerminalToastPayload.message(

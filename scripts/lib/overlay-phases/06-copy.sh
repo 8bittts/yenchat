@@ -48,6 +48,8 @@ remove_overlay_retired_files git-drawer
 remove_overlay_retired_files ide-native
 # 2.000 has no browser inside the terminal; links open in the default browser.
 remove_overlay_retired_files web-preview
+# The 2.000 trim removed the window screenshot and its toast.
+remove_overlay_retired_files screenshot
 
 # Keep the App Intents permission helper byte-aligned with the overlay source.
 # This file now carries the test-only prompt planning seams that native

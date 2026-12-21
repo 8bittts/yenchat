@@ -86,3 +86,6 @@ web-preview	ghostty/macos/Tests/Browser/WebPreviewCommandTests.swift
 web-preview	ghostty/macos/Tests/Browser/WebPreviewModelTests.swift
 web-preview	ghostty/macos/Tests/Browser/WebPreviewRepresentableTests.swift
 web-preview	ghostty/macos/Tests/Browser/WebPreviewURLPolicyTests.swift
+screenshot	ghostty/macos/Sources/App/AppDelegate+Screenshot.swift
+screenshot	ghostty/macos/Sources/Features/Terminal/ScreenshotToast.swift
+screenshot	ghostty/macos/Tests/Terminal/ScreenshotNotificationStatusTests.swift

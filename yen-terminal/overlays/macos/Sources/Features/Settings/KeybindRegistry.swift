@@ -436,13 +436,6 @@ enum KeybindRegistry {
             isReservedFixed: true
         ))
         entries.append(keybind(
-            "yen_take_screenshot", "Screenshot", .custom,
-            cmd: true, shift: true, key: "s",
-            editable: false,
-            lockDescription: fixedShortcutLock,
-            isReservedFixed: true
-        ))
-        entries.append(keybind(
             "yen_dictation_push_to_talk", "Dictation Push-to-Talk", .custom,
             option: true, key: "space",
             editable: false,

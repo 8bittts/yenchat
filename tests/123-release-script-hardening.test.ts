@@ -651,6 +651,8 @@ describe("branding gate upstream-path coverage", () => {
 		"ghostty/macos/Ghostty.sdef",
 		"ghostty/macos/Ghostty.xcodeproj/project.pbxproj",
 		"ghostty/macos/Sources/App/AppDelegate+Layout.swift",
+		// Retired in 2.000; check 22 asserts it is absent.
+		"ghostty/macos/Sources/App/AppDelegate+Screenshot.swift",
 		"ghostty/macos/Sources/Features/Layout/LayoutManager.swift",
 		"ghostty/macos/Sources/Features/Layout/LayoutTemplate.swift",
 		// One arm of the AppleScript compound guard
