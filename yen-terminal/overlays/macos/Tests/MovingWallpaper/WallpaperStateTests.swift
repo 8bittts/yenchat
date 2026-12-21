@@ -107,4 +107,58 @@ struct WallpaperStateTests {
 
         #expect(store.load().state.spacePositions == [key: 1])
     }
+
+    // MARK: - One stored format
+
+    private static let desktopFilesKey = "com.yenchat.yen.movingWallpaper.desktopFiles"
+
+    private static func store(_ defaults: UserDefaults) -> WallpaperPersistenceStore {
+        WallpaperPersistenceStore(
+            userDefaults: defaults,
+            fileExists: { _ in true },
+            displayIdentity: DisplayIdentity(uuid: { _ in nil }, connectedDisplayID: { _ in nil })
+        )
+    }
+
+    private static func record(displayID: UInt32, extra: [String: Any] = [:]) -> [String: Any] {
+        ["displayID": NSNumber(value: displayID), "spaceID": NSNumber(value: 0), "path": "/Users/dev/Movies/\(displayID).mp4"]
+            .merging(extra) { _, new in new }
+    }
+
+    @Test func aRecordWithAKeyTheStoreDoesNotWriteLoadsAsNoWallpaper() {
+        let defaults = WallpaperMemoryDefaults()
+        defaults.set([
+            Self.record(displayID: 4, extra: ["youtubeURL": "https://www.youtube.com/watch?v=aaaaaaaaaaa"]),
+            Self.record(displayID: 5, extra: ["unknown": true]),
+            Self.record(displayID: 6, extra: ["displayUUID": "TEST-DISPLAY-UUID", "spaceIndex": NSNumber(value: 0)]),
+            ["path": "/Users/dev/Movies/no-display.mp4"],
+        ], forKey: Self.desktopFilesKey)
+
+        let loaded = Self.store(defaults).load()
+
+        #expect(loaded.state.entries == [
+            DesktopKey(displayID: 6): WallpaperEntry(localURL: URL(filePath: "/Users/dev/Movies/6.mp4")),
+        ])
+    }
+
+    @Test func aStoredValueOfAnotherTypeLoadsAsTheDefault() {
+        let defaults = WallpaperMemoryDefaults()
+        defaults.set(NSNumber(value: 5), forKey: "com.yenchat.yen.movingWallpaper.wallpaperMode")
+        defaults.set("yes", forKey: "com.yenchat.yen.movingWallpaper.isMuted")
+        defaults.set("not a list", forKey: Self.desktopFilesKey)
+
+        #expect(Self.store(defaults).load() == .empty)
+    }
+
+    /// Loading reads; it stamps no version and rewrites no record.
+    @Test func loadingWritesNothing() {
+        let defaults = WallpaperMemoryDefaults()
+        let records = [Self.record(displayID: 4), Self.record(displayID: 5, extra: ["unknown": true])]
+        defaults.set(records, forKey: Self.desktopFilesKey)
+
+        _ = Self.store(defaults).load()
+
+        #expect((defaults.object(forKey: Self.desktopFilesKey) as? NSArray) == records as NSArray)
+        #expect(defaults.object(forKey: "com.yenchat.yen.movingWallpaper.persistenceSchemaVersion") == nil)
+    }
 }

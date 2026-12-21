@@ -1,17 +1,15 @@
 import CoreGraphics
 import Foundation
 
-/// One on-disk wallpaper record. Schema v1 keys are `displayID`, `spaceID`,
-/// `path` and optional `youtubeURL`; v2 adds optional `displayUUID`, which
-/// survives a restart where `displayID` may not, and optional `bookmark`, which
-/// finds a user's file after it is moved or renamed; v3 adds optional
-/// `spaceIndex`, the Space's position on its display, which finds the desktop
-/// again after macOS gives the display new Space ids. Keys must stay stable unless
-/// `currentSchemaVersion` bumps. `displayID` is still written, so an older build
-/// can read a v2 record. A record with `youtubeURL` is a YouTube wallpaper
-/// from YEN 1.313 or earlier, which this build does not play, so it is no
-/// record: its desktop starts without a wallpaper.
+/// One on-disk wallpaper record. `displayUUID` survives a restart where
+/// `displayID` may not, `bookmark` finds a user's file after it is moved or
+/// renamed, and `spaceIndex`, the Space's position on its display, finds the
+/// desktop again after macOS gives the display new Space ids. A record with a
+/// key outside `keys` is not one this store wrote, so its desktop starts
+/// without a wallpaper.
 struct WallpaperPersistedRecord: Equatable {
+    static let keys: Set<String> = ["displayID", "spaceID", "path", "displayUUID", "bookmark", "spaceIndex"]
+
     var displayID: CGDirectDisplayID
     var spaceID: UInt64
     var path: String
@@ -39,7 +37,7 @@ struct WallpaperPersistedRecord: Equatable {
             let displayIDNum = plistObject["displayID"] as? NSNumber,
             let spaceIDNum = plistObject["spaceID"] as? NSNumber,
             let path = plistObject["path"] as? String,
-            plistObject["youtubeURL"] == nil
+            Set(plistObject.keys).isSubset(of: Self.keys)
         else {
             return nil
         }
@@ -91,12 +89,7 @@ struct WallpaperPersistenceStore {
         static let desktopFiles = "com.yenchat.yen.movingWallpaper.desktopFiles"
         static let mode = "com.yenchat.yen.movingWallpaper.wallpaperMode"
         static let isMuted = "com.yenchat.yen.movingWallpaper.isMuted"
-        static let schemaVersion = "com.yenchat.yen.movingWallpaper.persistenceSchemaVersion"
     }
-
-    /// Bump this when the on-disk schema for any of the persisted keys changes,
-    /// and add a migration step in `runMigrationsIfNeeded`.
-    static let currentSchemaVersion = 3
 
     private let userDefaults: UserDefaults
     private let fileExists: (String) -> Bool
@@ -145,25 +138,6 @@ struct WallpaperPersistenceStore {
         return DesktopKey(displayID: displayID, spaceID: record.spaceID)
     }
 
-    /// Runs any pending schema migrations and stamps the current version. Safe
-    /// to call repeatedly; older versions become newer in place.
-    private func runMigrationsIfNeeded() {
-        // `integer(forKey:)` returns 0 when the key is absent, which is exactly
-        // what we want for pre-versioned defaults — those store the v1 shape.
-        let saved = userDefaults.integer(forKey: Defaults.schemaVersion)
-        guard saved < Self.currentSchemaVersion else { return }
-
-        // Migrations run in order, from low version to high.
-        // v1 → v2: v1 records carry no `displayUUID` or `bookmark`. They need no
-        // rewrite: `load` keys a record without a UUID by its saved `displayID`
-        // and finds its file by path, and the next save adds both.
-        // v2 → v3: v2 records carry no `spaceIndex`. They need no rewrite: a
-        // record without one falls back to its display's current Space when
-        // its Space id is gone, and the next save adds it.
-
-        userDefaults.set(Self.currentSchemaVersion, forKey: Defaults.schemaVersion)
-    }
-
     func save(
         mode: WallpaperMode,
         isMuted: Bool,
@@ -179,7 +153,6 @@ struct WallpaperPersistenceStore {
     }
 
     func load() -> WallpaperPersistedState {
-        runMigrationsIfNeeded()
         var persisted = WallpaperPersistedState.empty
 
         if let raw = userDefaults.string(forKey: Defaults.mode),

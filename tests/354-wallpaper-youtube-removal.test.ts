@@ -145,7 +145,10 @@ describe("Moving wallpaper: the YouTube source is removed", () => {
 			store.indexOf("init?(plistObject: [String: Any])"),
 			store.indexOf("func plistObject()"),
 		);
-		expect(decoder).toContain('plistObject["youtubeURL"] == nil');
+		// The store reads only the keys it writes, so a 1.313 record with
+		// `youtubeURL` is not one of its records (tests/418).
+		expect(decoder).toContain("Set(plistObject.keys).isSubset(of: Self.keys)");
+		expect(store).not.toMatch(/"youtubeURL"/);
 
 		const rel = "Tests/MovingWallpaper/WallpaperRetiredYouTubeTests.swift";
 		expect(existsSync(join(macos, rel))).toBe(true);
