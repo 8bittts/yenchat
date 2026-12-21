@@ -29,7 +29,8 @@ describe("Escape reaches the field that holds focus", () => {
 	test("an active field editor in another window keeps Escape", () => {
 		const rule = swiftBlock(monitor, "static func shouldDismissForEscape(");
 		expect(rule).toMatch(/eventWindowIsPanel \|\| !/);
-		expect(rule).toContain("isFieldEditor");
+		expect(rule).toContain("isActiveFieldEditor(eventWindowFirstResponder)");
+		expect(monitor).toContain("textView.isFieldEditor");
 	});
 
 	test("a native test covers the rule", () => {

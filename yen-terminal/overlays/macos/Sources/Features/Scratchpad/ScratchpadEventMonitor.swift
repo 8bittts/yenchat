@@ -25,12 +25,31 @@ extension ScratchpadController {
                 return nil
             }
 
-            if event.keyCode == 0x35, self.textView?.hasMarkedText() != true { // Escape
+            if event.keyCode == 0x35, self.textView?.hasMarkedText() != true, // Escape
+               Self.shouldDismissForEscape(
+                    eventWindowIsPanel: event.window === panel,
+                    eventWindowFirstResponder: event.window?.firstResponder
+               ) {
                 self.dismiss()
                 return nil
             }
             return event
         }
+    }
+
+    /// The monitor sees every key press of the app. An inline rename in another
+    /// window (a split header, the docked tab sidebar) holds a field editor
+    /// there, and its Escape cancels that edit instead of closing the panel.
+    nonisolated static func shouldDismissForEscape(
+        eventWindowIsPanel: Bool,
+        eventWindowFirstResponder: NSResponder?
+    ) -> Bool {
+        eventWindowIsPanel || !isActiveFieldEditor(eventWindowFirstResponder)
+    }
+
+    private nonisolated static func isActiveFieldEditor(_ responder: NSResponder?) -> Bool {
+        guard let textView = responder as? NSTextView else { return false }
+        return MainActor.assumeIsolated { textView.isFieldEditor }
     }
 
     func handleScratchpadCommandKey(_ event: NSEvent, in panel: NSPanel) -> Bool {

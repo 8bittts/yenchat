@@ -109,6 +109,29 @@ struct ScratchpadControllerTests {
         #expect(shouldHandle)
     }
 
+    @Test func escapeGoesToAFieldEditorInAnotherWindowFirst() {
+        let fieldEditor = NSTextView()
+        fieldEditor.isFieldEditor = true
+        let scratchpadText = NSTextView()
+
+        #expect(!ScratchpadController.shouldDismissForEscape(
+            eventWindowIsPanel: false,
+            eventWindowFirstResponder: fieldEditor
+        ))
+        #expect(ScratchpadController.shouldDismissForEscape(
+            eventWindowIsPanel: true,
+            eventWindowFirstResponder: scratchpadText
+        ))
+        #expect(ScratchpadController.shouldDismissForEscape(
+            eventWindowIsPanel: false,
+            eventWindowFirstResponder: NSView()
+        ))
+        #expect(ScratchpadController.shouldDismissForEscape(
+            eventWindowIsPanel: false,
+            eventWindowFirstResponder: nil
+        ))
+    }
+
     @Test func shouldIgnoreCommandKeyWhenScratchpadIsNotResponder() {
         let shouldHandle = ScratchpadController.shouldHandleCommandKey(
             panelFirstResponderIsTextView: false,
