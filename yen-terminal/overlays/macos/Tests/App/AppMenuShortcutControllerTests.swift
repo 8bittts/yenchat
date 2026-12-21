@@ -108,6 +108,55 @@ struct AppMenuShortcutControllerTests {
         #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "g", flags: [.command, .shift])) == nil)
     }
 
+    @Test func modifierPrecheckAdmitsExactlyTheIndexedModifierSets() {
+        let commandOnly: Set<UInt> = [NSEvent.ModifierFlags.command.rawValue]
+        #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: [], indexedModifierMasks: commandOnly))
+        #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .shift, indexedModifierMasks: commandOnly))
+        #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: [.command, .option], indexedModifierMasks: commandOnly))
+        #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: [.command, .shift], indexedModifierMasks: commandOnly))
+        #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .command, indexedModifierMasks: commandOnly))
+        #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: [.command, .capsLock, .function], indexedModifierMasks: commandOnly))
+
+        // An uppercase letter adds Shift to the event's key, so Command alone may match Command+Shift.
+        let commandShift: Set<UInt> = [NSEvent.ModifierFlags([.command, .shift]).rawValue]
+        #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .command, indexedModifierMasks: commandShift))
+        #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: [.command, .shift], indexedModifierMasks: commandShift))
+
+        // A binding with no modifiers lets plain and Shift-only keys through.
+        let unmodified: Set<UInt> = [NSEvent.ModifierFlags().rawValue]
+        #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: [], indexedModifierMasks: unmodified))
+        #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .shift, indexedModifierMasks: unmodified))
+        #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .command, indexedModifierMasks: unmodified))
+
+        #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .command, indexedModifierMasks: []))
+    }
+
+    @Test func plainKeysMissAndIndexedShortcutsStillMatchAfterSync() throws {
+        let originalMainMenu = NSApp.mainMenu
+        NSApp.mainMenu = NSMenu(title: "Main")
+        defer { NSApp.mainMenu = originalMainMenu }
+
+        let selectSplitLeft = NSMenuItem(title: "Select Split Left", action: #selector(NSResponder.keyDown(with:)), keyEquivalent: "")
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.autoenablesItems = false
+        selectSplitLeft.isEnabled = true
+        windowMenu.addItem(selectSplitLeft)
+
+        let config = try TemporaryConfig("keybind=super+h=goto_split:left")
+        let controller = AppMenuShortcutController()
+        #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "h", flags: [.command])) == nil)
+
+        controller.sync(
+            config: config,
+            menuItems: .testItems(selectSplitLeft: selectSplitLeft)
+        )
+
+        #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "h", flags: [])) == nil)
+        #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "h", flags: [.shift])) == nil)
+        #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "h", flags: [.command])) === selectSplitLeft)
+        #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "h", flags: [.command, .capsLock])) === selectSplitLeft)
+    }
+
     private func makeKeyEvent(
         charactersIgnoringModifiers: String,
         flags: NSEvent.ModifierFlags

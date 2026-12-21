@@ -969,26 +969,26 @@ class AppDelegate: NSObject,
 
         // Cmd+Shift+J / Cmd+Shift+B overlap Ghostty/terminal bindings; when the
         // target feature is disabled, consume and beep instead of falling through.
-        if consumeDisabledToggleHotkey(
-            ScratchpadController.shouldConsumeDisabledToggleHotkey(
-                charactersIgnoringModifiers: event.charactersIgnoringModifiers,
-                modifierFlags: event.modifierFlags,
-                scratchpadEnabled: ScratchpadController.scratchpadEnabled
-            ),
-            featureName: "Scratchpad",
-            event: event
-        ) {
+        if ScratchpadController.isToggleHotkey(
+            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
+            modifierFlags: event.modifierFlags
+        ),
+           consumeDisabledToggleHotkey(
+               !ScratchpadController.scratchpadEnabled,
+               featureName: "Scratchpad",
+               event: event
+           ) {
             return nil
         }
-        if consumeDisabledToggleHotkey(
-            TabSidebarController.shouldConsumeDisabledToggleHotkey(
-                charactersIgnoringModifiers: event.charactersIgnoringModifiers,
-                modifierFlags: event.modifierFlags,
-                tabSidebarEnabled: TabSidebarController.tabSidebarEnabled
-            ),
-            featureName: "Tab Sidebar",
-            event: event
-        ) {
+        if TabSidebarController.isToggleHotkey(
+            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
+            modifierFlags: event.modifierFlags
+        ),
+           consumeDisabledToggleHotkey(
+               !TabSidebarController.tabSidebarEnabled,
+               featureName: "Tab Sidebar",
+               event: event
+           ) {
             return nil
         }
 

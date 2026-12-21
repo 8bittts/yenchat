@@ -29,31 +29,46 @@ enum DirectionalSplitShortcut {
         modifierFlags: NSEvent.ModifierFlags,
         pressedKeyCodes: Set<UInt16>
     ) -> DirectionalSplitDirection? {
+        resolve(
+            modifierFlags: modifierFlags,
+            charactersIgnoringModifiers: { charactersIgnoringModifiers },
+            isKeyPressed: { pressedKeyCodes.contains($0) }
+        )
+    }
+
+    static func resolve(
+        modifierFlags: NSEvent.ModifierFlags,
+        charactersIgnoringModifiers: () -> String?,
+        isKeyPressed: (UInt16) -> Bool
+    ) -> DirectionalSplitDirection? {
         let shortcutModifiers = modifierFlags.intersection([.command, .control, .option, .shift])
-        guard charactersIgnoringModifiers?.lowercased() == "d",
-              shortcutModifiers == .command else {
+        guard shortcutModifiers == .command,
+              charactersIgnoringModifiers()?.lowercased() == "d" else {
             return nil
         }
 
-        let heldDirections = arrowDirections.compactMap { arrow in
-            pressedKeyCodes.contains(arrow.keyCode) ? arrow.direction : nil
+        var heldDirection: DirectionalSplitDirection?
+        for arrow in arrowDirections where isKeyPressed(arrow.keyCode) {
+            guard heldDirection == nil else { return nil }
+            heldDirection = arrow.direction
         }
-        guard heldDirections.count == 1 else { return nil }
-        return heldDirections[0]
+        return heldDirection
     }
 
-    static func direction(for event: NSEvent) -> DirectionalSplitDirection? {
+    static func direction(
+        for event: NSEvent,
+        isKeyPressed: (UInt16) -> Bool = DirectionalSplitShortcut.isArrowKeyPressed
+    ) -> DirectionalSplitDirection? {
         guard !event.isARepeat else { return nil }
-        let pressedKeyCodes = Set(arrowDirections.compactMap { arrow in
-            CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(arrow.keyCode))
-                ? arrow.keyCode
-                : nil
-        })
-        return direction(
-            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
+        return resolve(
             modifierFlags: event.modifierFlags,
-            pressedKeyCodes: pressedKeyCodes
+            charactersIgnoringModifiers: { event.charactersIgnoringModifiers },
+            isKeyPressed: isKeyPressed
         )
+    }
+
+    static func isArrowKeyPressed(_ keyCode: UInt16) -> Bool {
+        CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(keyCode))
     }
 }
 

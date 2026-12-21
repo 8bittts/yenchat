@@ -61,9 +61,12 @@ final class AppMenuShortcutController {
     }
 
     private var menuItemsByShortcut: [MenuShortcutKey: Weak<NSMenuItem>] = [:]
+    /// The modifier sets of every key indexed since the last sync, a superset of the live keys.
+    private var indexedModifierMasks: Set<UInt> = []
 
     func sync(config: YEN.Config, menuItems: MenuItems) {
         menuItemsByShortcut.removeAll(keepingCapacity: true)
+        indexedModifierMasks.removeAll(keepingCapacity: true)
 
         syncMenuShortcut(config, action: "check_for_updates", menuItem: menuItems.checkForUpdates)
         syncMenuShortcut(config, action: "open_config", menuItem: menuItems.openConfig)
@@ -125,6 +128,13 @@ final class AppMenuShortcutController {
     }
 
     func matchedYENMenuItem(for event: NSEvent) -> NSMenuItem? {
+        guard Self.mayMatchIndexedShortcut(
+            modifierFlags: event.modifierFlags,
+            indexedModifierMasks: indexedModifierMasks
+        ) else {
+            return nil
+        }
+
         guard let key = MenuShortcutKey(event: event) else {
             return nil
         }
@@ -152,6 +162,17 @@ final class AppMenuShortcutController {
         }
 
         return item
+    }
+
+    /// A key built from an event carries the event's shortcut modifiers, plus Shift
+    /// for an uppercase letter, so its modifier set is one of these two.
+    nonisolated static func mayMatchIndexedShortcut(
+        modifierFlags: NSEvent.ModifierFlags,
+        indexedModifierMasks: Set<UInt>
+    ) -> Bool {
+        let modifiers = modifierFlags.intersection(MenuShortcutKey.shortcutModifiers)
+        return indexedModifierMasks.contains(modifiers.rawValue) ||
+            indexedModifierMasks.contains(modifiers.union(.shift).rawValue)
     }
 
     /// `nonisolated` because this is a pure predicate over its arguments. It touches
@@ -220,6 +241,7 @@ final class AppMenuShortcutController {
         }
 
         menuItemsByShortcut[key] = .init(menu)
+        indexedModifierMasks.insert(key.modifiersRawValue)
 
         // A shifted top-row symbol like "+" is produced with Shift on US/ANSI
         // layouts but is a dedicated key on others (e.g. German). The engine records
@@ -234,6 +256,7 @@ final class AppMenuShortcutController {
            ),
            menuItemsByShortcut[altKey] == nil {
             menuItemsByShortcut[altKey] = .init(menu)
+            indexedModifierMasks.insert(altKey.modifiersRawValue)
         }
     }
 
@@ -280,7 +303,7 @@ private extension AppMenuShortcutController {
 
 extension AppMenuShortcutController {
     struct MenuShortcutKey: Hashable {
-        private static let shortcutModifiers: NSEvent.ModifierFlags = [.shift, .control, .option, .command]
+        static let shortcutModifiers: NSEvent.ModifierFlags = [.shift, .control, .option, .command]
 
         /// Symbols that are produced with Shift on US/ANSI keyboards but may be a
         /// dedicated (Shift-free) key on other layouts. For these the Shift modifier
