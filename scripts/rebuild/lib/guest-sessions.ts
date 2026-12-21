@@ -796,6 +796,12 @@ export type OpsAction = (typeof OPS_ACTIONS)[number];
  * named by its UUID: a split or a tab made from that pane, as Command-D and
  * Command-T do, or undo, which then returns the app's panes.
  */
+/** The step name of an action: the marker `actionFileScript` prints for it. */
+export function actionStep(name: string): string {
+	need(LABEL.test(name), "name");
+	return `se-action-${name}`;
+}
+
 export function actionFileScript(
 	name: string,
 	from: string,
@@ -809,7 +815,7 @@ export function actionFileScript(
 		action === "undo" ? `${ask}\ndelay 0.5\n${LAYOUT_BODY}` : `return ${ask}`;
 	return `set -e
 ${write(`${SE_DIR}/${name}.applescript`, tell(body), "YEN_AS")}
-echo "marker=se-action-${name}"
+echo "marker=${actionStep(name)}"
 `;
 }
 

@@ -49,6 +49,7 @@ import {
 } from "./lib/guest-run";
 import {
 	actionFileScript,
+	actionStep,
 	appleEventsScript,
 	askScript,
 	backupRecordsScript,
@@ -383,7 +384,7 @@ class CaseRun implements Steps {
 
 	act(from: string, action: OpsAction, stage: string, label: string): void {
 		this.g(
-			`se-action-${label}`,
+			actionStep(`act-${label}`),
 			actionFileScript(`act-${label}`, this.surfaceOf(from), action),
 		);
 		// A refused action is an observation: the find then sees no shell.
@@ -399,7 +400,7 @@ class CaseRun implements Steps {
 
 	undo(from: string, stage: string): void {
 		this.g(
-			"se-action-undo",
+			actionStep("undo"),
 			actionFileScript("undo", this.surfaceOf(from), "undo"),
 		);
 		const kv = this.ask(from, "script", stage, "undo");
