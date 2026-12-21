@@ -71,7 +71,7 @@ describe("the pin of the theme package", () => {
 
 describe("the upstream theme files", () => {
 	test("lists every file of the pinned package by name, digest and size, in byte order", () => {
-		const dir = mirror({ b: "two\n", "A x": "one\n", "é": "three" });
+		const dir = mirror({ b: "two\n", "A x": "one\n", é: "three" });
 		const out = upstreamThemes(dir);
 		expect(out.package.hash).toBe(HASH);
 		expect(out.files.map((f) => f.name)).toEqual(["A x", "b", "é"]);
@@ -124,7 +124,11 @@ describe("the check of the committed record", () => {
 
 	test("finds the absent mirror instead of passing", () => {
 		const record = upstreamRecord(mirror({ a: "x" }), VENDOR);
-		const out = recordFindings(join(tmpdir(), "yen-324-absent"), VENDOR, record);
+		const out = recordFindings(
+			join(tmpdir(), "yen-324-absent"),
+			VENDOR,
+			record,
+		);
 		expect(out).toHaveLength(1);
 		expect(out[0]).toContain("no engine mirror");
 	});
