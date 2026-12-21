@@ -32,6 +32,12 @@ git-drawer	ghostty/macos/Sources/Features/GitDrawer/GitDrawerRepositoryWatcher.s
 git-drawer	ghostty/macos/Tests/GitDrawer/GitDrawerControllerTests.swift
 git-drawer	ghostty/macos/Tests/App/GitDrawerRoutingTests.swift
 git-drawer	ghostty/macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift
+git-drawer	ghostty/macos/Sources/Features/GitDrawer/GitDrawerPresentation.swift
+git-drawer	ghostty/macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift
+git-drawer	ghostty/macos/Tests/GitDrawer/GitDrawerPresentationTests.swift
+git-drawer	ghostty/macos/Tests/GitDrawer/GitDrawerDiffAttributedStringTests.swift
+git-drawer	ghostty/macos/Tests/GitDrawer/GitDrawerDiffFocusProbeTests.swift
+git-drawer	ghostty/macos/Tests/GitDrawer/GitDrawerDiffCopyOnSelectIntegrationTests.swift
 ide-native	ghostty/macos/Sources/Features/Review/IDEBlockingProcessRunner.swift
 ide-native	ghostty/macos/Sources/Features/Review/IDEDiffPreview.swift
 ide-native	ghostty/macos/Sources/Features/Review/IDESemanticLocation.swift

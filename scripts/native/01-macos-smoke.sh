@@ -181,7 +181,6 @@ case "$MODE" in
                 -only-testing:YENTests/TerminalCommandPaletteJumpTargetsModelTests
                 -only-testing:YENTests/TerminalCommandPaletteAuditEdgeCaseTests
                 -only-testing:YENTests/TerminalCommandPaletteSearchTests
-                -only-testing:YENTests/GitDrawerPresentationTests
                 -only-testing:YENTests/SplitPaneLabelRulesTests
                 -only-testing:YENTests/SplitPaneWorktreeLabelRulesTests
                 -only-testing:YENTests/SplitPaneWorktreeLabelStoreTests
@@ -229,9 +228,6 @@ case "$MODE" in
                 -only-testing:YENTests/CopyOnSelectClipboardTests
                 -only-testing:YENTests/DictationTranslationPreferencesTests
                 -only-testing:YENTests/FixedShortcutCatalogTests
-                -only-testing:YENTests/GitDrawerDiffAttributedStringTests
-                -only-testing:YENTests/GitDrawerDiffCopyOnSelectIntegrationTests
-                -only-testing:YENTests/GitDrawerDiffFocusProbeTests
                 -only-testing:YENTests/GitDrawerSnapshotParserTests
                 -only-testing:YENTests/KeyRecorderBehaviorTests
                 -only-testing:YENTests/LayoutPresetTests

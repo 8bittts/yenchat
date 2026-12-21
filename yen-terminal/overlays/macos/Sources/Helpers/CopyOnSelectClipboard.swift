@@ -1,8 +1,8 @@
 #if os(macOS)
 import AppKit
 
-/// Shared "Copy on Select" clipboard helper for native `NSTextView` surfaces
-/// (the Git drawer and the Scratchpad editor).
+/// Shared "Copy on Select" clipboard helper for the native `NSTextView` surface
+/// of the Scratchpad editor.
 ///
 /// Copy-on-select is driven from the text view's own selection delegate
 /// (`NSTextViewDelegate.textViewDidChangeSelection`) rather than a global

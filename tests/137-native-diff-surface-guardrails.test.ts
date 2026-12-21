@@ -3,13 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const repoRoot = process.cwd();
-const sharedView = readFileSync(
-	join(
-		repoRoot,
-		"yen-terminal/overlays/macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
-	),
-	"utf8",
-);
 const gitReviewTools = readFileSync(
 	join(repoRoot, "yen-cli/lib/git-review-tools.sh"),
 	"utf8",
@@ -29,21 +22,9 @@ describe("native selectable diff surface guardrails", () => {
 		);
 	});
 
-	test("shared view resets for explicit target identity or mode changes", () => {
-		expect(sharedView).toContain(
-			"renderedAccessibilityLabel != accessibilityLabel",
-		);
-		expect(sharedView).toContain("renderedIdentity != renderIdentity");
-		expect(sharedView).toContain("renderedMode != renderingMode");
-		expect(sharedView).toContain("scrollView.contentView.scroll(to: .zero)");
-	});
-
 	test("fast native smoke executes the regression suites", () => {
 		expect(nativeSmoke).toContain(
 			"-only-testing:YENTests/TerminalCommandPalettePresentationTests",
-		);
-		expect(nativeSmoke).toContain(
-			"-only-testing:YENTests/GitDrawerPresentationTests",
 		);
 	});
 });
