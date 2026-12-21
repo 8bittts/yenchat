@@ -28,13 +28,17 @@ final class SettingsController: PermissionRefreshing {
         "Hack",
         "Inconsolata"
     ]
+#if DEBUG
     nonisolated(unsafe) private static var testConfigPathOverride: String?
+#endif
     nonisolated private static let wholeWindowBackgroundRuntimeConfigFilename =
         ".yen-whole-window-background-runtime.yen"
     nonisolated private static func defaultConfigPath() -> String {
+#if DEBUG
         if let override = testConfigPathOverride {
             return override
         }
+#endif
         return resolveConfigPath(
             environment: ProcessInfo.processInfo.environment,
             homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path
@@ -951,8 +955,18 @@ final class SettingsController: PermissionRefreshing {
     /// Re-reads system-owned state when YEN becomes active again, so a Login Items
     /// approval made in System Settings shows without another edit in the panel.
     @ObservationIgnored private var appActivationObserver: NSObjectProtocol?
+#if DEBUG
     /// Test hook used by unit tests to simulate external theme reloads without touching disk.
     @ObservationIgnored var testThemeNameOnConfigReload: (() -> String?)?
+#endif
+    /// False while a test supplies the theme name a config reload reads.
+    private var configReloadReadsThemeFromDisk: Bool {
+#if DEBUG
+        testThemeNameOnConfigReload == nil
+#else
+        true
+#endif
+    }
     /// Single in-flight refresh task for translation language options.
     @ObservationIgnored private var dictationLanguageRefreshTask: Task<Void, Never>?
     /// Single in-flight asset preparation task for the selected translation pair.
@@ -2235,7 +2249,7 @@ final class SettingsController: PermissionRefreshing {
         guard window?.isVisible == true else {
             refreshThemeContextFromDisk(
                 reloadThemeCatalog: windowBorderColorMode == .matchTheme
-                    && testThemeNameOnConfigReload == nil
+                    && configReloadReadsThemeFromDisk
             )
             return
         }
@@ -2256,8 +2270,8 @@ final class SettingsController: PermissionRefreshing {
 
         // The live preview shows the theme in every pane, so the resolved theme
         // and the catalog both follow an external edit.
-        refreshResolvedActiveThemeInfo(forceRefreshSnapshot: testThemeNameOnConfigReload == nil)
-        if testThemeNameOnConfigReload == nil {
+        refreshResolvedActiveThemeInfo(forceRefreshSnapshot: configReloadReadsThemeFromDisk)
+        if configReloadReadsThemeFromDisk {
             scheduleThemeReloadIfNeeded(force: true)
         }
 
@@ -2267,10 +2281,12 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func refreshThemeContextFromDisk(reloadThemeCatalog: Bool = true) {
+#if DEBUG
         if let testThemeNameOnConfigReload {
             selectedTheme = testThemeNameOnConfigReload() ?? ""
             return
         }
+#endif
 
         if reloadThemeCatalog {
             loadThemes()
@@ -2279,10 +2295,12 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func refreshSelectedThemeFromConfig() {
+#if DEBUG
         if let testThemeNameOnConfigReload {
             selectedTheme = testThemeNameOnConfigReload() ?? ""
             return
         }
+#endif
         guard FileManager.default.fileExists(atPath: configPath) else {
             selectedTheme = ""
             return

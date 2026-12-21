@@ -226,6 +226,13 @@ if [ ! -x "$EXECUTABLE" ]; then
     exit 1
 fi
 
+# SettingsMemoryBenchmark compiles only in Debug builds. A build without it
+# ignores the mode and never quits, so xctrace would record forever.
+if ! LC_ALL=C grep -aFq "YEN_SETTINGS_MEMORY_BENCHMARK_MODE" "$EXECUTABLE"; then
+    echo "ERROR: $EXECUTABLE has no Settings memory benchmark (it compiles only in Debug builds)"
+    exit 1
+fi
+
 MODES=()
 if [ "$MODE" = "both" ]; then
     MODES=("release" "retain")

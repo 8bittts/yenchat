@@ -91,12 +91,14 @@ final class TerminalBackgroundImageLoader {
         return loaded
     }
 
+#if DEBUG
     func _testInFlightWaiterCount(forCacheKey cacheKey: String) -> Int {
         inFlightLoads[cacheKey]?.waiterIDs.count ?? 0
     }
 
     var _testCacheCountLimit: Int { cache.countLimit }
     var _testCacheTotalCostLimit: Int { cache.totalCostLimit }
+#endif
 
     private func decodedImage(at url: URL, cacheKey: String?) async -> CGImage? {
         guard let cacheKey else {

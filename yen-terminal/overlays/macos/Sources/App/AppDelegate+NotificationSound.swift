@@ -333,6 +333,7 @@ extension AppDelegate {
         "yen-notification.\(service.rawValue).\(UUID().uuidString)"
     }
 
+#if DEBUG
     static func pendingNotificationCoalescingKeyForTesting(identifier: String) -> String {
         ManagedNotificationQueuePolicy.coalescingKey(
             for: ManagedNotificationRequest(
@@ -347,6 +348,7 @@ extension AppDelegate {
             )
         )
     }
+#endif
 
     /// Returns true when the response is fully handled by service-routing logic.
     /// Returns false when legacy YEN core routing should handle the response.

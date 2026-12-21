@@ -184,12 +184,14 @@ final class WindowBorderSparkLayerView: WindowBorderEffectLayerView {
         segment.animation(forKey: Self.travelKey) != nil
     }
 
+#if DEBUG
     var segmentCountForTesting: Int { trail.instanceCount }
     var segmentSizeForTesting: CGSize { segment.bounds.size }
     var lapDurationForTesting: Double { lapDuration }
     /// How many times the travel animation was built. An update that changes
     /// nothing must not build it again.
     private(set) var travelBuildCount = 0
+#endif
 
     override func refresh() {
         guard let geometry, window != nil, bounds.width > 1, bounds.height > 1 else {
@@ -198,7 +200,9 @@ final class WindowBorderSparkLayerView: WindowBorderEffectLayerView {
         }
         let signature = Signature(size: bounds.size, geometry: geometry, speed: speed)
         if signature == applied, isTraveling { return }
+#if DEBUG
         travelBuildCount += 1
+#endif
 
         let outline = geometry.path(in: bounds)
         let metrics = WindowBorderRenderingPolicy.pathMetrics(of: outline)
@@ -325,10 +329,12 @@ final class WindowBorderAuraLayerView: WindowBorderEffectLayerView {
         glow.animation(forKey: Self.pulseKey)?.duration
     }
 
+#if DEBUG
     var hasGlowForTesting: Bool { glow.contents != nil }
     /// How many times the glow image was drawn. Only a new shape, color or
     /// display scale draws it again.
     private(set) var glowDrawCount = 0
+#endif
 
     override func refresh() {
         guard let geometry, let window, bounds.width > 1, bounds.height > 1 else {
@@ -378,7 +384,9 @@ final class WindowBorderAuraLayerView: WindowBorderEffectLayerView {
     /// Draw the glow once for a small outline, and let the layer stretch the
     /// straight runs between its corners.
     private func applyGlowImage(signature: Signature, model: WindowBorderAuraModel) {
+#if DEBUG
         glowDrawCount += 1
+#endif
         let geometry = signature.geometry
         let margin = ceil(model.blurRadius * 2)
         // A continuous corner runs about 1.53 radii along each edge.

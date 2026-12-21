@@ -174,6 +174,7 @@ class KeyRecorderNSView: NSView {
         onReject?(rejection)
     }
 
+#if DEBUG
     func processKeyEventForTesting(_ event: NSEvent) -> NSEvent? {
         handleKeyEvent(event, requireKeyWindow: false)
     }
@@ -181,6 +182,7 @@ class KeyRecorderNSView: NSView {
     func fireTimeoutForTesting() {
         timeoutWork?.perform()
     }
+#endif
 
     private func postAccessibilityAnnouncement(_ message: String) {
 #if DEBUG

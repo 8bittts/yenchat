@@ -102,6 +102,7 @@ struct CommandPaletteView: View {
         filteredOptions.map(\.id)
     }
 
+#if DEBUG
     static func filteredOptionsForTesting(
         options: [CommandOption],
         displayedOptions: [CommandOption]? = nil
@@ -111,6 +112,7 @@ struct CommandPaletteView: View {
             displayedOptions: displayedOptions
         )
     }
+#endif
 
     nonisolated static func shouldDismissForKeyDown(keyCode: UInt16) -> Bool {
         keyCode == 0x35 // Escape

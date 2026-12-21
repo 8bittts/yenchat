@@ -5,6 +5,7 @@ import SwiftUI
 import YENKit
 
 extension TerminalCommandPaletteView {
+#if DEBUG
     static func presentationStateForTesting(
         query: String,
         paletteActions: [PaletteActionDescriptor],
@@ -86,6 +87,7 @@ extension TerminalCommandPaletteView {
             differentiateWithoutColor: differentiateWithoutColor
         )
     }
+#endif
 
     static func actionCatalogInvalidationKey(
         isPresented: Bool,

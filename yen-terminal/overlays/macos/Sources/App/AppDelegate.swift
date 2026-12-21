@@ -8,10 +8,15 @@ import OSLog
 import Sparkle
 import YENKit
 
+/// The native suite runs only Debug builds, so a Release build is never its host.
 func isRunningUnderXCTest() -> Bool {
+#if DEBUG
     let environment = ProcessInfo.processInfo.environment
     return environment["XCTestConfigurationFilePath"] != nil ||
         environment["XCTestBundlePath"] != nil
+#else
+    false
+#endif
 }
 
 class AppDelegate: NSObject,

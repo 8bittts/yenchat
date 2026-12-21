@@ -74,8 +74,10 @@ enum RemotePanes {
         /// Identities `open` handed off, by one-time token, until `prepare`
         /// consumes them.
         var pendingOpen: [String: RemotePaneIdentity] = [:]
+#if DEBUG
         /// Test hook: the CLI path for attach commands.
         var cliPathOverride: String?
+#endif
     }
 
     nonisolated private static let registry = OSAllocatedUnfairLock(initialState: Registry())
@@ -130,7 +132,9 @@ enum RemotePanes {
     /// The bundled CLI's path even when it is missing, so a broken install
     /// shows the error in a labeled pane instead of opening a local shell.
     nonisolated static func cliPath(resourcePath: String? = Bundle.main.resourcePath) -> String? {
+#if DEBUG
         if let override = registry.withLock({ $0.cliPathOverride }) { return override }
+#endif
         if let path = RemoteSessions.cliPath(resourcePath: resourcePath) { return path }
         return resourcePath.map { ($0 as NSString).appendingPathComponent("bin/yen") }
     }
@@ -235,9 +239,11 @@ enum RemotePanes {
         engineNeedsConfirm && identity(for: paneID) == nil
     }
 
+#if DEBUG
     nonisolated static func _testSetCLIPath(_ path: String?) {
         registry.withLock { $0.cliPathOverride = path }
     }
+#endif
 
     // MARK: Window restore
 
