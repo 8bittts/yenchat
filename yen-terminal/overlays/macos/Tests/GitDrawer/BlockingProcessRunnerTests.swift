@@ -2,14 +2,14 @@ import Foundation
 import Testing
 @testable import YEN
 
-struct IDEBlockingProcessRunnerTests {
+struct BlockingProcessRunnerTests {
     private enum RunnerError: Error, Equatable {
         case unavailable
         case failed(String)
     }
 
     @Test func capsOutputWhileContinuingToDrainBothPipes() async throws {
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "head -c 4194304 /dev/zero; head -c 4194304 /dev/zero >&2"],
             currentDirectory: "/", stdoutLimit: 4096, stderrLimit: 2048,
@@ -23,7 +23,7 @@ struct IDEBlockingProcessRunnerTests {
 
     @Test func exactAndZeroByteLimitsPreserveTruncationMeaning() async throws {
         for limit in [0, 3, 4] {
-            let output = try await IDEBlockingProcessRunner.run(
+            let output = try await BlockingProcessRunner.run(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
                 arguments: ["-c", "printf abc"], currentDirectory: "/",
                 stdoutLimit: limit, stderrLimit: 0,
@@ -36,7 +36,7 @@ struct IDEBlockingProcessRunnerTests {
 
     @Test func launchFailureResumesWithUnavailableError() async {
         do {
-            _ = try await IDEBlockingProcessRunner.run(
+            _ = try await BlockingProcessRunner.run(
                 executableURL: URL(fileURLWithPath: "/nonexistent/yen-test-executable"),
                 arguments: [], currentDirectory: "/", standardInput: Data("input".utf8),
                 toolUnavailable: RunnerError.unavailable, commandFailed: RunnerError.failed)
@@ -49,10 +49,10 @@ struct IDEBlockingProcessRunnerTests {
     }
 
     @Test func simultaneousChildrenDrainOutputBeforeCompleting() async throws {
-        try await withThrowingTaskGroup(of: IDEBlockingProcessOutput.self) { group in
+        try await withThrowingTaskGroup(of: BlockingProcessOutput.self) { group in
             for _ in 0..<16 {
                 group.addTask {
-                    try await IDEBlockingProcessRunner.run(
+                    try await BlockingProcessRunner.run(
                         executableURL: URL(fileURLWithPath: "/bin/cat"), arguments: [],
                         currentDirectory: "/", standardInput: Data(repeating: 120, count: 128 * 1024),
                         toolUnavailable: RunnerError.unavailable, commandFailed: RunnerError.failed)
@@ -74,7 +74,7 @@ struct IDEBlockingProcessRunnerTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let ready = directory.appendingPathComponent("ready")
         let task = Task {
-            try await IDEBlockingProcessRunner.run(
+            try await BlockingProcessRunner.run(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
                 arguments: ["-c", "trap '' TERM; printf ready > ready; while :; do :; done"],
                 currentDirectory: directory.path,
@@ -96,7 +96,7 @@ struct IDEBlockingProcessRunnerTests {
     }
 
     @Test func capturesStdoutAndStderrSeparately() async throws {
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "printf 'out'; printf 'err' >&2"],
             currentDirectory: "/",
@@ -109,7 +109,7 @@ struct IDEBlockingProcessRunnerTests {
     }
 
     @Test func preservesProcessOutputWhitespaceForDiffBodies() async throws {
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "printf 'line with trailing spaces   \\n\\n'"],
             currentDirectory: "/",
@@ -121,7 +121,7 @@ struct IDEBlockingProcessRunnerTests {
     }
 
     @Test func preservesRawOutputBytesForByteSensitiveCallers() async throws {
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "printf 'good.txt\\0bad\\377.txt\\0'"],
             currentDirectory: "/",
@@ -140,7 +140,7 @@ struct IDEBlockingProcessRunnerTests {
     }
 
     @Test func passesExplicitEnvironmentValues() async throws {
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "printf \"$YEN_TEST_PROCESS_ENV\""],
             currentDirectory: "/",
@@ -154,7 +154,7 @@ struct IDEBlockingProcessRunnerTests {
 
     @Test func surfacesFailureDetailFromCommandOutput() async {
         do {
-            _ = try await IDEBlockingProcessRunner.run(
+            _ = try await BlockingProcessRunner.run(
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
                 arguments: ["-c", "printf 'boom' >&2; exit 9"],
                 currentDirectory: "/",
@@ -170,7 +170,7 @@ struct IDEBlockingProcessRunnerTests {
     }
 
     @Test func writesStandardInputToTheProcess() async throws {
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/cat"),
             arguments: [],
             currentDirectory: "/",
@@ -186,7 +186,7 @@ struct IDEBlockingProcessRunnerTests {
         // A payload past the ~64KB pipe buffer deadlocks if stdin is written before
         // stdout is drained; the concurrent stdin arm keeps both pipes flowing.
         let payload = String(repeating: "x", count: 512 * 1024)
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/cat"),
             arguments: [],
             currentDirectory: "/",
@@ -207,7 +207,7 @@ struct IDEBlockingProcessRunnerTests {
         // complete with the reader's partial output. Mirrors the cancel->terminate
         // race the merge-conflict preview can hit during rapid hunk navigation.
         let payload = String(repeating: "x", count: 512 * 1024)
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/sh"),
             arguments: ["-c", "head -c 8; exit 0"],
             currentDirectory: "/",
@@ -230,11 +230,11 @@ struct IDEBlockingProcessRunnerTests {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let launchSentinel = directory.appendingPathComponent("launched")
-        let task = Task { () throws -> IDEBlockingProcessOutput in
+        let task = Task { () throws -> BlockingProcessOutput in
             withUnsafeCurrentTask { currentTask in
                 currentTask?.cancel()
             }
-            return try await IDEBlockingProcessRunner.run(
+            return try await BlockingProcessRunner.run(
                 executableURL: URL(fileURLWithPath: "/usr/bin/touch"),
                 arguments: [launchSentinel.path],
                 currentDirectory: "/",

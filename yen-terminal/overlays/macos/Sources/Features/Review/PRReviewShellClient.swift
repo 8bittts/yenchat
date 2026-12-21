@@ -455,7 +455,7 @@ struct PullRequestReviewShellClient: PullRequestReviewRunning {
         toolName: String,
         failureSummary: String
     ) async throws -> ReviewCommandOutput {
-        let output = try await IDEBlockingProcessRunner.run(
+        let output = try await BlockingProcessRunner.run(
             executableURL: executableURL,
             arguments: arguments,
             currentDirectory: currentDirectory,

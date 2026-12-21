@@ -1,7 +1,7 @@
 #if os(macOS)
 import Foundation
 
-struct IDEBlockingProcessOutput: Sendable {
+struct BlockingProcessOutput: Sendable {
     let stdout: String
     let stderr: String
     let stdoutBytes: Data
@@ -10,7 +10,7 @@ struct IDEBlockingProcessOutput: Sendable {
     var wasTruncated = false
 }
 
-enum IDEBlockingProcessRunner {
+enum BlockingProcessRunner {
     static func run<Failure: Error>(
         executableURL: URL,
         arguments: [String],
@@ -24,8 +24,8 @@ enum IDEBlockingProcessRunner {
         stderrLimit: Int? = nil,
         toolUnavailable: @autoclosure @escaping @Sendable () -> Failure,
         commandFailed: @escaping @Sendable (String) -> Failure
-    ) async throws -> IDEBlockingProcessOutput {
-        let processBox = IDEProcessBox(terminationGracePeriod: terminationGracePeriod)
+    ) async throws -> BlockingProcessOutput {
+        let processBox = ProcessBox(terminationGracePeriod: terminationGracePeriod)
         let output = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 let process = Process()
@@ -33,7 +33,7 @@ enum IDEBlockingProcessRunner {
                 process.arguments = arguments
                 process.currentDirectoryURL = URL(fileURLWithPath: currentDirectory)
                 if let environment { process.environment = environment }
-                let capture = IDEProcessCapture(
+                let capture = ProcessCapture(
                     process: process, processBox: processBox,
                     standardInput: standardInput, stdoutLimit: stdoutLimit,
                     stderrLimit: stderrLimit, continuation: continuation)
@@ -66,7 +66,7 @@ enum IDEBlockingProcessRunner {
     }
 }
 
-private struct IDECapturedBytes {
+private struct CapturedBytes {
     var data = Data()
     var truncated = false
     let limit: Int?
@@ -80,27 +80,27 @@ private struct IDECapturedBytes {
 
 /// Completion waits for process termination AND both EOFs (and any stdin write).
 /// A termination callback can arrive before the last output callback.
-private final class IDEProcessCapture: @unchecked Sendable {
+private final class ProcessCapture: @unchecked Sendable {
     private let lock = NSLock()
     private let process: Process
-    private let processBox: IDEProcessBox
+    private let processBox: ProcessBox
     private let stdoutPipe = Pipe()
     private let stderrPipe = Pipe()
     private let stdinPipe: Pipe?
-    private var stdout: IDECapturedBytes
-    private var stderr: IDECapturedBytes
+    private var stdout: CapturedBytes
+    private var stderr: CapturedBytes
     private var pendingIO: Int
     private var status: Int32?
-    private var continuation: CheckedContinuation<IDEBlockingProcessOutput, Error>?
+    private var continuation: CheckedContinuation<BlockingProcessOutput, Error>?
 
-    init(process: Process, processBox: IDEProcessBox, standardInput: Data?,
+    init(process: Process, processBox: ProcessBox, standardInput: Data?,
          stdoutLimit: Int?, stderrLimit: Int?,
-         continuation: CheckedContinuation<IDEBlockingProcessOutput, Error>) {
+         continuation: CheckedContinuation<BlockingProcessOutput, Error>) {
         self.process = process
         self.processBox = processBox
         self.continuation = continuation
-        stdout = IDECapturedBytes(limit: stdoutLimit)
-        stderr = IDECapturedBytes(limit: stderrLimit)
+        stdout = CapturedBytes(limit: stdoutLimit)
+        stderr = CapturedBytes(limit: stderrLimit)
         stdinPipe = standardInput == nil ? nil : Pipe()
         pendingIO = stdinPipe == nil ? 2 : 3
         process.standardOutput = stdoutPipe
@@ -124,7 +124,7 @@ private final class IDEProcessCapture: @unchecked Sendable {
         // Only optional stdin uses a blocking I/O queue; neither the cooperative
         // executor nor output-drain workers wait for a child to finish.
         DispatchQueue.global(qos: .userInitiated).async { [self] in
-            IDEBlockingProcessRunner.writeStandardInput(data, to: stdinPipe.fileHandleForWriting)
+            BlockingProcessRunner.writeStandardInput(data, to: stdinPipe.fileHandleForWriting)
             finishedIO()
         }
     }
@@ -165,7 +165,7 @@ private final class IDEProcessCapture: @unchecked Sendable {
         let stderr = self.stderr
         lock.unlock()
         cleanup()
-        continuation.resume(returning: IDEBlockingProcessOutput(
+        continuation.resume(returning: BlockingProcessOutput(
             stdout: String(decoding: stdout.data, as: UTF8.self),
             stderr: String(decoding: stderr.data, as: UTF8.self),
             stdoutBytes: stdout.data, stderrBytes: stderr.data,
@@ -199,7 +199,7 @@ private final class IDEProcessCapture: @unchecked Sendable {
     }
 }
 
-private final class IDEProcessBox: @unchecked Sendable {
+private final class ProcessBox: @unchecked Sendable {
     private let lock = NSLock()
     private var process: Process?
     private var cancellationRequested = false

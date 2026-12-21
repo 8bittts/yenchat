@@ -94,7 +94,7 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
 
         return try await withThrowingTaskGroup(of: GitDrawerCommandOutput.self) { group in
             group.addTask {
-                let output = try await IDEBlockingProcessRunner.run(
+                let output = try await BlockingProcessRunner.run(
                     executableURL: executableURL,
                     arguments: ["-C", currentDirectory] + command.arguments,
                     currentDirectory: currentDirectory,

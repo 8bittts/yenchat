@@ -505,8 +505,8 @@ struct MergeConflictShellClient: MergeConflictRunning {
         currentDirectory: String,
         toolName: String,
         failureSummary: String
-    ) async throws -> IDEBlockingProcessOutput {
-        try await IDEBlockingProcessRunner.run(
+    ) async throws -> BlockingProcessOutput {
+        try await BlockingProcessRunner.run(
             executableURL: executableURL,
             arguments: arguments,
             currentDirectory: currentDirectory,

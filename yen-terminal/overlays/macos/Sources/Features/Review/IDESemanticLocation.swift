@@ -122,14 +122,14 @@ struct IDEEditorNavigatorEnvironment {
                 return candidate
             },
             processRunner: { executableURL, arguments in
-                // Route through the shared IDEBlockingProcessRunner, which drains
+                // Route through the shared BlockingProcessRunner, which drains
                 // stdout/stderr concurrently before waiting on exit (so a chatty
                 // child can't fill the ~64KB pipe buffer and deadlock) and spawns
                 // off the main actor (a cold editor launch — LaunchServices
                 // registration — can take hundreds of ms). `allowAnyExitCode`
                 // returns non-zero statuses instead of throwing, since the caller
                 // builds its own failure message from the status + output.
-                let output = try await IDEBlockingProcessRunner.run(
+                let output = try await BlockingProcessRunner.run(
                     executableURL: executableURL,
                     arguments: arguments,
                     currentDirectory: FileManager.default.currentDirectoryPath,

@@ -192,7 +192,7 @@ case "$MODE" in
                 -only-testing:YENTests/AgentWorkingDirectoryTests
                 -only-testing:YENTests/MergeConflictParserTests
                 -only-testing:YENTests/MergeConflictResolutionModelTests
-                -only-testing:YENTests/IDEBlockingProcessRunnerTests
+                -only-testing:YENTests/BlockingProcessRunnerTests
                 -only-testing:YENTests/SettingsGeneralStateTests
                 -only-testing:YENTests/TokenPlanUsageTests
                 -only-testing:YENTests/TokenClaudeLimitsTests
