@@ -2581,6 +2581,7 @@ final class SettingsController: PermissionRefreshing {
         )
     }
 
+#if DEBUG
     func wholeWindowBackgroundRuntimeConfigContents() -> String {
         surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: true)
     }
@@ -2588,6 +2589,7 @@ final class SettingsController: PermissionRefreshing {
     func currentManagedSurfaceConfigContents() -> String {
         surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: false)
     }
+#endif
 
     @discardableResult
     func writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: Bool) throws -> String {
@@ -2599,6 +2601,7 @@ final class SettingsController: PermissionRefreshing {
         return path
     }
 
+#if DEBUG
     @discardableResult
     func writeWholeWindowBackgroundRuntimeConfig() throws -> String {
         try writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: true)
@@ -2608,6 +2611,7 @@ final class SettingsController: PermissionRefreshing {
     func writeCurrentManagedSurfaceConfig() throws -> String {
         try writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: false)
     }
+#endif
 
     var wholeWindowBackgroundRuntimeConfigPath: String {
         Self.wholeWindowBackgroundRuntimeConfigPath(for: configPath)
@@ -2827,9 +2831,11 @@ final class SettingsController: PermissionRefreshing {
         themeCatalog.load()
     }
 
+#if DEBUG
     func loadThemesAsync() {
         themeCatalog.loadAsync()
     }
+#endif
 
     /// The catalog lists every theme file. Only an open Settings window and a
     /// border that follows the theme read the resolved theme, so the first

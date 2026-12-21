@@ -280,10 +280,12 @@ extension TerminalCommandPaletteView {
         ),
     ]
 
+#if DEBUG
     static func terminalCommandInputSteps(for command: String) -> [TerminalCommandInputStep] {
         TerminalSurfaceCommandLauncher.commandInputSteps(for: command).map {
             TerminalCommandInputStep(key: $0.key, text: $0.text)
         }
     }
+#endif
 
 }

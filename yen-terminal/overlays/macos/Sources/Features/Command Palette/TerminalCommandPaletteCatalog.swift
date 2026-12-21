@@ -269,10 +269,12 @@ extension TerminalCommandPaletteView {
         }
     }
 
+#if DEBUG
     /// What the palette's search ranks for the Hosts rows.
     static func hostsSearchDescriptors(_ entries: [RemoteHostsPaletteEntry]) -> [TerminalCommandPaletteActionSearchDescriptor] {
         hostsActionDescriptors(entries) { _ in }.map(\.searchDescriptor)
     }
+#endif
 
     private func performHostsAction(_ action: RemoteHostsPaletteAction) {
         let window = surfaceView.window

@@ -220,11 +220,13 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private var refreshTimer: Timer?
     private var escapeMonitor: Any?
 
+#if DEBUG
     nonisolated static func transientAnimationDuration(
         reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     ) -> TimeInterval {
         SlidingUtilityPanel.animationDuration(reduceMotion: reduceMotion)
     }
+#endif
 
     private override init() {
         super.init()
