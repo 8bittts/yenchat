@@ -634,6 +634,7 @@ echo "marker=se-history-${tag}-${label}"
 /** The session-case folder and the app's unified-log lines, as a gzipped tar on standard output, for local scratch only. */
 export function collectSessionsScript(): string {
 	return `set -e
+test -f "${SV_DIR}/t0.txt" || date +%s > "${SV_DIR}/t0.txt"
 log show --style syslog --info --start "$(date -r "$(cat "${SV_DIR}/t0.txt")" "+%Y-%m-%d %H:%M:%S")" --predicate 'process == "yen" OR subsystem BEGINSWITH "com.yenchat"' > "${SE_DIR}/app-log.txt" 2> /dev/null || true
 cp "${SV_DIR}/t0.txt" "${SE_DIR}/t0.txt"
 cp -R "$HOME/${ZMX_STATE}/logs" "${SE_DIR}/zmx-logs" 2> /dev/null || true
