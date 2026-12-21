@@ -12,15 +12,18 @@
 //
 // Usage:
 //   bun scripts/rebuild/98-guest-cli.ts --run --ssh <target> --work <scratch dir>
-//     --forbid <user>,<host> --tar <candidate tar> [--reverse] [--smoke] [--baseline yen-ref-base]
+//     --forbid <user>,<host> --tar <candidate tar> [--reverse | --compat] [--smoke] [--baseline yen-ref-base]
 //   bun scripts/rebuild/98-guest-cli.ts --fixtures
 //   bun scripts/rebuild/98-guest-cli.ts [--check] [--forbid <user>,<host>]
 //
 // `--reverse` runs the candidate first and writes `cli-reverse.json`.
+// `--compat` runs the compat plan (`COMPAT_PLAN`: the 1.313 config fixture
+// and its launch, no command), the release first, and writes `cli-compat.json`.
 // `--smoke` runs two commands and one fixture and writes the record to the
-// work folder only. `--fixtures` writes the fixture folder and its manifest.
+// work folder only. `--fixtures` writes the fixture folder and its manifests.
 // The default mode writes `rebuild/rows/guest-cli.jsonl` from the committed
-// records; `--check` judges them offline (`lib/guest-cli-check.ts`).
+// records and the outcome fields of `IAC-config-file-compat` from the compat
+// record; `--check` judges them offline (`lib/guest-cli-check.ts`).
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -50,7 +53,9 @@ import { builtFromTar, checkBuiltInstall } from "./lib/guest-built";
 import {
 	APPS,
 	type App,
+	type CliPlan,
 	COMMANDS,
+	COMPAT_PLAN,
 	CONFIG_FIXTURES,
 	type CommandResult,
 	cliHomeScript,
@@ -60,13 +65,13 @@ import {
 	configScript,
 	fixtureBytes,
 	fixturesScript,
-	LAUNCHES,
 	type LaunchResult,
 	launchOutcome,
 	launchScript,
 	markerKey,
 	normalizePath,
 	outsideOf,
+	PARITY_PLAN,
 	planSha256,
 	prepareLaunchScript,
 	type StreamFacts,
@@ -74,12 +79,14 @@ import {
 import {
 	type Cause,
 	CLI_CAUSES,
+	CLI_COMPAT,
 	CLI_RECORD,
 	CLI_REVERSE,
 	CLI_ROWS,
 	type CliRecord,
 	checkFindings,
 	cliRows,
+	compatRowWrite,
 	differencesOf,
 	FIXTURE_FOLDER,
 	fixtureFolderFiles,
@@ -221,12 +228,11 @@ interface Raw {
 	tgz: string;
 }
 
-interface Plan {
+interface Plan extends CliPlan {
 	/** The order the two apps run in the clone; the committed run puts 1.313 first. */
 	order: App[];
-	commands: typeof COMMANDS;
-	fixtures: typeof CONFIG_FIXTURES;
-	launches: string[];
+	/** The plan whose digest the record carries. */
+	spec: CliPlan;
 }
 
 export function stageBoth(
@@ -259,10 +265,10 @@ export function stageBoth(
 	return { release, candidate };
 }
 
-/** The fixture archive: one folder per fixture, every file as the plan's bytes. */
-function fixtureArchive(work: string): Buffer {
+/** The fixture archive: one folder per fixture of the plan, every file as the plan's bytes. */
+function fixtureArchive(work: string, spec: CliPlan): Buffer {
 	const dir = mkdtempSync(join(work, "fx-"));
-	for (const f of CONFIG_FIXTURES) {
+	for (const f of spec.fixtures) {
 		mkdirSync(join(dir, f.id), { recursive: true });
 		for (const file of f.files)
 			writeFileSync(join(dir, f.id, file.name), fixtureBytes(file));
@@ -359,7 +365,7 @@ function guestPart(
 		ctx.target,
 		ctx.clone,
 		"cli-fixtures",
-		fixturesScript(sha256(fx)),
+		fixturesScript(sha256(fx), plan.spec.fixtures),
 	);
 	step(steps, ctx.target, ctx.clone, "cli-home", cliHomeScript());
 	const apps = {} as Record<App, AppRaw>;
@@ -518,7 +524,7 @@ function buildRecord(
 		evidence: "executed",
 		finished: true,
 		generator: "scripts/rebuild/98-guest-cli.ts --run",
-		plan_sha256: planSha256(),
+		plan_sha256: planSha256(plan.spec),
 		app_order: plan.order,
 		fixtures_archive_sha256: meta.fx_sha256,
 		apps: {
@@ -577,11 +583,47 @@ function rawPathOf(subject: string, field: string, app: App): string | null {
 	return null;
 }
 
-function runCli(forbid: string[]): void {
-	const smoke = process.argv.includes("--smoke");
-	const reverse = process.argv.includes("--reverse");
-	const name = smoke ? "cli-smoke" : reverse ? "cli-reverse" : "cli-parity";
+/** The run `--smoke`, `--reverse` and `--compat` choose, its record path (null for the smoke run) and its plan. */
+export function runChoice(argv: string[]): {
+	name: string;
+	path: string | null;
+	plan: Plan;
+} {
+	const smoke = argv.includes("--smoke");
+	const reverse = argv.includes("--reverse");
+	const compat = argv.includes("--compat");
+	if (reverse && compat)
+		throw new Error("--compat runs the release first; drop --reverse");
 	const order: App[] = reverse ? ["candidate", "release"] : [...APPS];
+	if (compat)
+		return {
+			name: smoke ? "cli-smoke" : "cli-compat",
+			path: smoke ? null : CLI_COMPAT,
+			plan: { order, spec: COMPAT_PLAN, ...COMPAT_PLAN },
+		};
+	if (smoke)
+		return {
+			name: "cli-smoke",
+			path: null,
+			plan: {
+				order,
+				spec: PARITY_PLAN,
+				commands: COMMANDS.filter(
+					(c) => c.id === "app-version" || c.id === "cli-version",
+				),
+				fixtures: CONFIG_FIXTURES.filter((f) => f.id === "valid"),
+				launches: ["valid"],
+			},
+		};
+	return {
+		name: reverse ? "cli-reverse" : "cli-parity",
+		path: reverse ? CLI_REVERSE : CLI_RECORD,
+		plan: { order, spec: PARITY_PLAN, ...PARITY_PLAN },
+	};
+}
+
+function runCli(forbid: string[]): void {
+	const { name, path, plan } = runChoice(process.argv);
 	const target = argValue("--ssh") ?? "";
 	const baseline = argValue("--baseline") ?? DEFAULT_BASELINE;
 	const clone = cloneName(name);
@@ -596,22 +638,7 @@ function runCli(forbid: string[]): void {
 		built.record.candidate?.tar_sha256,
 	);
 	const cli = checkoutCli();
-	const plan: Plan = smoke
-		? {
-				order,
-				commands: COMMANDS.filter(
-					(c) => c.id === "app-version" || c.id === "cli-version",
-				),
-				fixtures: CONFIG_FIXTURES.filter((f) => f.id === "valid"),
-				launches: ["valid"],
-			}
-		: {
-				order,
-				commands: COMMANDS,
-				fixtures: CONFIG_FIXTURES,
-				launches: LAUNCHES,
-			};
-	const fx = fixtureArchive(scratch);
+	const fx = fixtureArchive(scratch, plan.spec);
 	const params = parseParams(
 		(flag) =>
 			({ "--run-id": name, "--fixture": "fresh", "--sessions": "off" })[flag],
@@ -666,8 +693,8 @@ function runCli(forbid: string[]): void {
 			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
 		);
 	}
-	if (smoke) writeFileSync(join(scratch, "cli-smoke.json"), text);
-	else writeChecked(reverse ? CLI_REVERSE : CLI_RECORD, text);
+	if (path === null) writeFileSync(join(scratch, "cli-smoke.json"), text);
+	else writeChecked(path, text);
 	console.log(
 		`RAN|guest-cli|run=${name} commands=${plan.commands.length} fixtures=${plan.fixtures.length} launches=${plan.launches.length} differences=${record.differences.length} deleted=${after.deleted}`,
 	);
@@ -716,6 +743,8 @@ function check(forbid: string[], write: boolean): void {
 			CLI_ROWS,
 			cliRows(readCliRecords(REPO_ROOT), staticTable(REPO_ROOT)),
 		);
+		const [rowsPath, rowsText] = compatRowWrite(REPO_ROOT);
+		writeChecked(rowsPath, rowsText);
 	}
 	const report = checkReport(REPO_ROOT, forbid);
 	for (const line of report.errors) console.error(line);

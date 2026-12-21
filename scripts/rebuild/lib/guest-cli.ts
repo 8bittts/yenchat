@@ -616,6 +616,123 @@ export const LAUNCHES: string[] = [
 	"prefs-older",
 ];
 
+/** What one guest run executes: its commands, its config fixtures and its launches. */
+export interface CliPlan {
+	commands: CommandSpec[];
+	fixtures: ConfigFixture[];
+	launches: string[];
+}
+
+/** The parity plan: `cli-parity.json` and `cli-reverse.json`. */
+export const PARITY_PLAN: CliPlan = {
+	commands: COMMANDS,
+	fixtures: CONFIG_FIXTURES,
+	launches: LAUNCHES,
+};
+
+/**
+ * The keys of the Settings table that reads and writes config.yen
+ * (`managedConfigSettings` in SettingsController.swift), the same in 1.313
+ * and in the candidate (`tests/333-guest-cli-compat.test.ts`).
+ */
+export const COMPAT_MANAGED_KEYS = [
+	"background-image",
+	"background-image-fit",
+	"background-image-opacity",
+	"background-image-repeat",
+	"background-opacity",
+	"copy-on-select",
+	"cursor-style",
+	"cursor-style-blink",
+	"font-family",
+	"font-size",
+	"notify-on-command-finish",
+	"notify-on-command-finish-action",
+	"notify-on-command-finish-after",
+	"scrollbar",
+	"shell-integration-features",
+	"window-padding-x",
+	"window-padding-y",
+	"window-save-state",
+];
+
+export const COMPAT_FIXTURE = "settings-1313";
+/** The one line of the compat fixture that no engine knows. */
+export const INVALID_KEY = "no-such-setting";
+/**
+ * Lines `+show-config` must print for the compat fixture on both apps, in the
+ * form the parity run shows for the same kind of value: the font and the
+ * theme, the fixture's own binding, and the value only the include sets.
+ */
+export const COMPAT_SHOWN = [
+	"font-family = Menlo",
+	"theme = Nord",
+	"keybind = ctrl+a>c=new_window",
+	"click-repeat-interval = 300",
+];
+
+/** A 1x1 PNG, the background image the compat fixture names. */
+const PNG_1X1 =
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+const COMPAT_CONFIG = `font-family = Menlo
+font-size = 15
+cursor-style = bar
+cursor-style-blink = false
+copy-on-select = false
+scrollbar = never
+notify-on-command-finish = always
+notify-on-command-finish-action = no-bell,notify
+notify-on-command-finish-after = 30s
+shell-integration-features = no-cursor,sudo,no-title
+background-opacity = 0.90
+window-padding-x = 6
+window-padding-y = 4
+window-save-state = always
+background-image = ${FX}/${COMPAT_FIXTURE}/wallpaper.png
+background-image-fit = cover
+background-image-opacity = 1.0
+background-image-repeat = false
+theme = Nord
+${INVALID_KEY} = 1
+keybind = cmd+shift+t=new_tab
+keybind = ctrl+a>c=new_window
+keybind = cmd+d=new_split:right
+keybind = cmd+shift+k=clear_screen
+config-file = ${FX}/${COMPAT_FIXTURE}/extra.yen
+`;
+
+/**
+ * The compat fixture (`IAC-config-file-compat`): a config.yen in the 1.313
+ * format with every Settings-managed key set as Settings writes it, a theme,
+ * a keybind table, an include of a present file and one invalid line. The
+ * include and two bindings follow the invalid line, so a reader that stops
+ * there loses them.
+ */
+export const COMPAT_FIXTURES: ConfigFixture[] = [
+	{
+		id: COMPAT_FIXTURE,
+		main: "config.yen",
+		files: [
+			{ name: "config.yen", text: COMPAT_CONFIG },
+			{ name: "extra.yen", text: "click-repeat-interval = 300\n" },
+			{ name: "wallpaper.png", base64: PNG_1X1 },
+		],
+		source:
+			"a 1.313 config.yen with every Settings-managed key, a theme, a keybind table, an include and one invalid line",
+	},
+];
+
+/** The compat plan: no command, the compat fixture and its launch (`cli-compat.json`). */
+export const COMPAT_PLAN: CliPlan = {
+	commands: [],
+	fixtures: COMPAT_FIXTURES,
+	launches: [COMPAT_FIXTURE],
+};
+
+const ALL_FIXTURES = [...CONFIG_FIXTURES, ...COMPAT_FIXTURES];
+const ALL_LAUNCHES = [...LAUNCHES, ...COMPAT_PLAN.launches];
+
 /** The bytes of one fixture file. */
 export function fixtureBytes(file: FixtureFile): Buffer {
 	if (file.long_line !== undefined)
@@ -632,13 +749,13 @@ const sha = (b: Buffer | string) =>
 	createHash("sha256").update(b).digest("hex");
 
 /** Every fixture file with its size and SHA-256, the manifest the record and the committed folder are checked against. */
-export function fixtureManifest(): {
+export function fixtureManifest(fixtures: ConfigFixture[] = CONFIG_FIXTURES): {
 	fixture: string;
 	name: string;
 	size: number;
 	sha256: string;
 }[] {
-	return CONFIG_FIXTURES.flatMap((f) =>
+	return fixtures.flatMap((f) =>
 		f.files.map((file) => {
 			const bytes = fixtureBytes(file);
 			return {
@@ -651,20 +768,20 @@ export function fixtureManifest(): {
 	);
 }
 
-/** The digest of the whole plan: commands, left-out list, fixtures, seeds, limits and environment. */
-export function planSha256(): string {
+/** The digest of a whole plan: commands, left-out list, fixtures, seeds, limits and environment. */
+export function planSha256(plan: CliPlan = PARITY_PLAN): string {
 	return sha(
 		canonicalJson({
 			alive: LAUNCH_ALIVE_SECONDS,
-			commands: COMMANDS,
+			commands: plan.commands,
 			env: COMMAND_ENV,
-			fixtures: fixtureManifest(),
-			fixture_specs: CONFIG_FIXTURES.map((f) => ({
+			fixtures: fixtureManifest(plan.fixtures),
+			fixture_specs: plan.fixtures.map((f) => ({
 				id: f.id,
 				main: f.main,
 				mode: f.mode ?? null,
 			})),
-			launches: LAUNCHES,
+			launches: plan.launches,
 			left_out: LEFT_OUT,
 			limit: COMMAND_LIMIT_SECONDS,
 			pref_base: PREF_BASE,
@@ -687,9 +804,12 @@ export const markerKey = (prefix: string, id: string) =>
 	`${prefix}_${id.replaceAll("-", "_")}`;
 
 /** Check the pushed fixture archive, unpack it and prove every file by digest. */
-export function fixturesScript(archiveSha256: string): string {
+export function fixturesScript(
+	archiveSha256: string,
+	fixtures: ConfigFixture[] = CONFIG_FIXTURES,
+): string {
 	need(/^[0-9a-f]{64}$/.test(archiveSha256), "fixture digest");
-	const checks = fixtureManifest().map((f) => {
+	const checks = fixtureManifest(fixtures).map((f) => {
 		need(SAFE_ID.test(f.fixture) && /^[a-z.-]+$/.test(f.name), "fixture name");
 		return `test "$(shasum -a 256 "${FX}/${f.fixture}/${f.name}" | cut -d' ' -f1)" = "${f.sha256}"`;
 	});
@@ -829,8 +949,8 @@ const SAVED = `$HOME/Library/Saved Application State/com.yenchat.yen.savedState`
 /** Reset the app's state, place the fixture where the app reads it, and write the preference base and the seed. */
 export function prepareLaunchScript(app: App, launch: string): string {
 	need((APPS as readonly string[]).includes(app), "app");
-	need(LAUNCHES.includes(launch), "launch");
-	const f = CONFIG_FIXTURES.find((x) => x.id === launch);
+	need(ALL_LAUNCHES.includes(launch), "launch");
+	const f = ALL_FIXTURES.find((x) => x.id === launch);
 	const seed =
 		launch === "prefs-older"
 			? PREF_SEED.map(
@@ -864,7 +984,7 @@ const FIND_NEW = `DARWIN="$(dirname "$(getconf DARWIN_USER_DIR)")"
  */
 export function launchScript(app: App, launch: string): string {
 	need((APPS as readonly string[]).includes(app), "app");
-	need(LAUNCHES.includes(launch), "launch");
+	need(ALL_LAUNCHES.includes(launch), "launch");
 	const O = `${CLI_DIR}/out/${app}/launch-${launch}`;
 	return `set -e
 if pgrep -x yen > /dev/null; then echo "app_running=yes"; exit 1; fi

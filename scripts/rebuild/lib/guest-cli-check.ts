@@ -15,6 +15,7 @@ import {
 	canonicalJsonl,
 	machinePrivacyContext,
 	type Row,
+	readRegistry,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import {
@@ -32,15 +33,21 @@ import {
 	APPS,
 	type App,
 	CLI_KIND,
-	COMMANDS,
+	type CliPlan,
+	COMPAT_FIXTURE,
+	COMPAT_FIXTURES,
+	COMPAT_PLAN,
+	COMPAT_SHOWN,
 	CONFIG_FIXTURES,
 	type CommandResult,
 	fixtureBytes,
 	fixtureManifest,
+	INVALID_KEY,
 	LAUNCH_ALIVE_SECONDS,
 	LAUNCHES,
 	type LaunchResult,
 	launchOutcome,
+	PARITY_PLAN,
 	planSha256,
 } from "./guest-cli";
 import { APP_PATH } from "./guest-run";
@@ -58,6 +65,11 @@ export const CLI_RECORDS: Record<string, App> = {
 	[CLI_REVERSE]: "candidate",
 };
 export const CLI_ROWS = "rebuild/rows/guest-cli.jsonl";
+/** The compat plan's run, the release first (`98-guest-cli.ts --run --compat`). */
+export const CLI_COMPAT = "rebuild/guest/cli/cli-compat.json";
+/** The row the compat run judges; this module writes its outcome fields. */
+export const COMPAT_ROW = "IAC-config-file-compat";
+const COMPAT_SET = "inventory-acceptance";
 export const FIXTURE_FOLDER = "rebuild/guest/cli/fixtures";
 export const OWNER = "_docs/16-rebuild.md";
 const REFERENCE_FILES = "rebuild/captures/reference-artifact-files.jsonl";
@@ -617,18 +629,22 @@ export function differenceFindings(
 }
 
 /** Every planned result of one app and whether the record holds it. */
-function plannedResults(record: CliRecord, app: App): [string, boolean][] {
+function plannedResults(
+	record: CliRecord,
+	app: App,
+	plan: CliPlan,
+): [string, boolean][] {
 	const fx = (id: string) => record.fixtures?.[id]?.[app];
 	return [
-		...COMMANDS.map((c): [string, boolean] => [
+		...plan.commands.map((c): [string, boolean] => [
 			`command ${c.id}`,
 			Boolean(record.commands?.[c.id]?.[app]),
 		]),
-		...CONFIG_FIXTURES.map((f): [string, boolean] => [
+		...plan.fixtures.map((f): [string, boolean] => [
 			`fixture ${f.id}`,
 			Boolean(fx(f.id)?.validate && fx(f.id)?.show),
 		]),
-		...LAUNCHES.map((l): [string, boolean] => [
+		...plan.launches.map((l): [string, boolean] => [
 			`launch ${l}`,
 			Boolean(record.launches?.[l]?.[app]?.result),
 		]),
@@ -637,9 +653,12 @@ function plannedResults(record: CliRecord, app: App): [string, boolean][] {
 }
 
 /** The command, fixture and launch of the plan with no result for one app. */
-export function coverageFindings(record: CliRecord): string[] {
+export function coverageFindings(
+	record: CliRecord,
+	plan: CliPlan = PARITY_PLAN,
+): string[] {
 	return APPS.flatMap((app) =>
-		plannedResults(record, app)
+		plannedResults(record, app, plan)
 			.filter(([, held]) => !held)
 			.map(([name]) => `${name}: no result for the ${app}`),
 	);
@@ -713,17 +732,21 @@ const sha256 = (text: string) =>
 	createHash("sha256").update(text).digest("hex");
 
 /** The steps that give one app's results. */
-const resultSteps = (app: App) => [
+const resultSteps = (app: App, plan: CliPlan) => [
 	`cli-commands-${app}`,
 	`cli-config-${app}`,
-	...LAUNCHES.map((id) => `cli-launch-${app}-${id}`),
+	...plan.launches.map((id) => `cli-launch-${app}-${id}`),
 ];
 
 /** A result step that is missing, or that ran while the last bundle put in place was not its app's pinned one. */
-export function bundleFindings(record: CliRecord, pins: Pins): string[] {
+export function bundleFindings(
+	record: CliRecord,
+	pins: Pins,
+	plan: CliPlan = PARITY_PLAN,
+): string[] {
 	const steps = stepsOf(record);
 	return APPS.flatMap((app) =>
-		resultSteps(app).flatMap((name) => {
+		resultSteps(app, plan).flatMap((name) => {
 			const at = steps.findIndex((s) => s.name === name);
 			if (at < 0) return [`no step ${name}`];
 			const placed = steps
@@ -738,10 +761,10 @@ export function bundleFindings(record: CliRecord, pins: Pins): string[] {
 }
 
 /** The guest proved the fixture archive and every fixture file by digest before it used them. */
-function fixtureStepFindings(record: CliRecord): string[] {
+function fixtureStepFindings(record: CliRecord, plan: CliPlan): string[] {
 	const m = stepsOf(record).find((s) => s.name === "cli-fixtures")?.markers;
 	return m?.fx_archive === "verified" &&
-		m.fx_files_checked === String(fixtureManifest().length)
+		m.fx_files_checked === String(fixtureManifest(plan.fixtures).length)
 		? []
 		: ["the guest did not verify every fixture file"];
 }
@@ -766,6 +789,42 @@ function appFindings(record: CliRecord, pins: Pins): string[] {
 	return out;
 }
 
+/** Why a run of `spec` cannot stand as a record: pins, plan, finish, coverage, stated results and privacy. */
+function runFindings(
+	text: string,
+	plan: { path: string; first: App; spec: CliPlan },
+	allPins: Pins,
+	forbid: string[],
+): { record: CliRecord; findings: string[] } {
+	const record = JSON.parse(text) as CliRecord;
+	const pins = pinsOfBuild(allPins, record.apps?.candidate?.tar_sha256);
+	const out: string[] = [];
+	if (record.kind !== CLI_KIND)
+		out.push(`the record's kind is ${record.kind}, not ${CLI_KIND}`);
+	out.push(...appFindings(record, pins));
+	if (record.plan_sha256 !== planSha256(plan.spec))
+		out.push("a record of another plan");
+	if (firstApp(record) !== plan.first)
+		out.push(`the run did not put the ${plan.first} first`);
+	if (record.evidence !== "executed")
+		out.push("the record is not an executed run");
+	if (record.finished !== true || record.cleanup?.deleted !== true)
+		out.push("the run did not finish or left its clone");
+	out.push(
+		...coverageFindings(record, plan.spec),
+		...statedFindings(record),
+		...outputFindings(record),
+		...bundleFindings(record, pins, plan.spec),
+		...fixtureStepFindings(record, plan.spec),
+	);
+	for (const f of privateTokenFindings(text, {
+		privacy: machinePrivacyContext(),
+		forbid,
+	}))
+		out.push(f.problem);
+	return { record, findings: out };
+}
+
 /** Why the record cannot stand: pins, plan, finish, coverage, stated results, differences and privacy. */
 export function recordFindings(
 	text: string,
@@ -774,33 +833,149 @@ export function recordFindings(
 	forbid: string[],
 	causes: Cause[] = CLI_CAUSES,
 ): string[] {
-	const record = JSON.parse(text) as CliRecord;
-	const pins = pinsOfBuild(allPins, record.apps?.candidate?.tar_sha256);
-	const out: string[] = [];
-	if (record.kind !== CLI_KIND)
-		out.push(`the record's kind is ${record.kind}, not ${CLI_KIND}`);
-	out.push(...appFindings(record, pins));
-	if (record.plan_sha256 !== planSha256()) out.push("a record of another plan");
-	if (firstApp(record) !== plan.first)
-		out.push(`the run did not put the ${plan.first} first`);
-	if (record.evidence !== "executed")
-		out.push("the record is not an executed run");
-	if (record.finished !== true || record.cleanup?.deleted !== true)
-		out.push("the run did not finish or left its clone");
-	out.push(
-		...coverageFindings(record),
-		...statedFindings(record),
-		...outputFindings(record),
-		...bundleFindings(record, pins),
-		...fixtureStepFindings(record),
-		...differenceFindings(record, causes),
-	);
-	for (const f of privateTokenFindings(text, {
-		privacy: machinePrivacyContext(),
+	const { record, findings } = runFindings(
+		text,
+		{ ...plan, spec: PARITY_PLAN },
+		allPins,
 		forbid,
-	}))
-		out.push(f.problem);
-	return out.map((f) => `${plan.path}: ${f}`);
+	);
+	findings.push(...differenceFindings(record, causes));
+	return findings.map((f) => `${plan.path}: ${f}`);
+}
+
+// ---- the compat run ----
+
+/**
+ * Why the compat record cannot stand as a run of the compat plan. Its
+ * differences are not judged here: a difference is what the row judges.
+ */
+export function compatIntegrityFindings(
+	text: string,
+	allPins: Pins,
+	forbid: string[],
+): string[] {
+	return runFindings(
+		text,
+		{ path: CLI_COMPAT, first: "release", spec: COMPAT_PLAN },
+		allPins,
+		forbid,
+	).findings.map((f) => `${CLI_COMPAT}: ${f}`);
+}
+
+const errorLines = (r: CommandResult) =>
+	`${r.stdout.text ?? ""}${r.stderr.text ?? ""}`.split("\n").filter(Boolean);
+
+/** The show facts of one app: it exits 0 and prints every line of COMPAT_SHOWN. */
+function showFindings(app: App, show: CommandResult): string[] {
+	const out: string[] = [];
+	if (show.exit !== 0) out.push(`${app}: +show-config exited ${show.exit}`);
+	if (show.stdout.text === null)
+		return [...out, `${app}: the +show-config output was not kept`];
+	const shown = show.stdout.text.split("\n");
+	for (const line of COMPAT_SHOWN)
+		if (!shown.includes(line))
+			out.push(`${app}: +show-config does not print ${line}`);
+	return out;
+}
+
+/** The validate facts of one app: it exits 1 and its only error names the invalid key. */
+function validateFindings(app: App, validate: CommandResult): string[] {
+	const out: string[] = [];
+	if (validate.exit !== 1)
+		out.push(`${app}: +validate-config exited ${validate.exit}, not 1`);
+	const errors = errorLines(validate);
+	if (!errors.some((l) => l.endsWith(`:${INVALID_KEY}: unknown field`)))
+		out.push(`${app}: +validate-config does not name ${INVALID_KEY}`);
+	if (errors.length > 1)
+		out.push(`${app}: +validate-config reports more than the invalid line`);
+	return out;
+}
+
+/** The facts of `IAC-config-file-compat` the compat record breaks. */
+export function compatFactFindings(record: CliRecord): string[] {
+	const by = record.fixtures?.[COMPAT_FIXTURE];
+	const out = APPS.flatMap((app) => {
+		const fx = by?.[app];
+		const launch = record.launches?.[COMPAT_FIXTURE]?.[app]?.result;
+		if (!fx || !launch) return [`${app}: no result for ${COMPAT_FIXTURE}`];
+		return [
+			...showFindings(app, fx.show),
+			...validateFindings(app, fx.validate),
+			...(launch.outcome === "lived"
+				? []
+				: [`${app}: the launch ${launch.outcome}`]),
+		];
+	});
+	const digest = (app: App) => by?.[app]?.show.stdout.normalized_sha256;
+	if (by?.release && by.candidate && digest("release") !== digest("candidate"))
+		out.push("+show-config prints other values on the two apps");
+	return out;
+}
+
+const COMPAT_RUN = "bun scripts/rebuild/98-guest-cli.ts --run --compat";
+
+/** The outcome fields of `IAC-config-file-compat` from the compat record, or a wait while there is none. */
+export function compatOutcome(
+	record: CliRecord | null,
+	integrity: string[],
+): Pick<Row, "status" | "evidence" | "candidate_evidence" | "notes"> {
+	const pending = (notes: string) => ({
+		status: "pending",
+		evidence: "source-inspected",
+		candidate_evidence: null,
+		notes,
+	});
+	if (!record)
+		return pending(
+			`Pending: waits for ${CLI_COMPAT} (\`${COMPAT_RUN}\`); the fixture is ${COMPAT_FIXTURE} in scripts/rebuild/lib/guest-cli.ts.`,
+		);
+	const findings = [...integrity, ...compatFactFindings(record)];
+	if (findings.length > 0)
+		return pending(
+			`Pending: scripts/rebuild/lib/guest-cli-check.ts finds ${findings.length} in ${CLI_COMPAT}: ${findings.slice(0, 5).join("; ")}.`,
+		);
+	return {
+		status: "pass",
+		evidence: "executed",
+		candidate_evidence: CLI_COMPAT,
+		notes: `Judged by scripts/rebuild/lib/guest-cli-check.ts from ${CLI_COMPAT}: +show-config prints the same values on both apps, +validate-config names only ${INVALID_KEY}, and both launches lived.`,
+	};
+}
+
+/** The compat record, or null when it is not committed. */
+export function readCompatRecord(root: string): CliRecord | null {
+	const p = join(root, CLI_COMPAT);
+	return existsSync(p)
+		? (JSON.parse(readFileSync(p, "utf8")) as CliRecord)
+		: null;
+}
+
+/** The rows file of `IAC-config-file-compat` with that row's outcome fields as the compat record gives them. */
+export function compatRowWrite(root: string): [string, string] {
+	const spec = readRegistry(root).sets.find((s) => s.name === COMPAT_SET);
+	if (!spec) throw new Error(`set ${COMPAT_SET} is not registered`);
+	const path = `rebuild/${spec.file}`;
+	const rows = readFileSync(join(root, path), "utf8")
+		.split("\n")
+		.filter((l) => l.length > 0)
+		.map((l) => JSON.parse(l) as Row);
+	if (!rows.some((r) => r.id === COMPAT_ROW))
+		throw new Error(`${COMPAT_ROW}: no row in ${path}`);
+	const record = readCompatRecord(root);
+	const integrity = record
+		? compatIntegrityFindings(
+				readFileSync(join(root, CLI_COMPAT), "utf8"),
+				readPins(root),
+				[],
+			)
+		: [];
+	const outcome = compatOutcome(record, integrity);
+	return [
+		path,
+		canonicalJsonl(
+			rows.map((r) => (r.id === COMPAT_ROW ? { ...r, ...outcome } : r)),
+		),
+	];
 }
 
 // ---- the static part ----
@@ -1065,10 +1240,10 @@ export function staticFindings(
 
 // ---- the fixture folder ----
 
-/** The committed fixture folder: each fixture file except the generated long line, and the manifest of all. */
+/** The committed fixture folder: each text fixture file of both plans, the manifest of all parity files, and the compat plan's own manifest. */
 export function fixtureFolderFiles(): { path: string; text: string }[] {
 	const files: { path: string; text: string }[] = [];
-	for (const f of CONFIG_FIXTURES)
+	for (const f of [...CONFIG_FIXTURES, ...COMPAT_FIXTURES])
 		for (const file of f.files)
 			if (file.long_line === undefined && file.base64 === undefined)
 				files.push({
@@ -1087,6 +1262,20 @@ export function fixtureFolderFiles(): { path: string; text: string }[] {
 			files: fixtureManifest(),
 			note: "Binary and generated files (invalid-utf8, nul-byte, long-line) are listed here only; lib/guest-cli.ts holds their bytes.",
 			plan_sha256: planSha256(),
+		}),
+	});
+	files.push({
+		path: "compat-manifest.json",
+		text: canonicalJson({
+			fixtures: COMPAT_FIXTURES.map((f) => ({
+				id: f.id,
+				main: f.main,
+				mode: f.mode ?? "644",
+				source: f.source,
+			})),
+			files: fixtureManifest(COMPAT_FIXTURES),
+			note: "The background image (wallpaper.png) is listed here only; lib/guest-cli.ts holds its bytes.",
+			plan_sha256: planSha256(COMPAT_PLAN),
 		}),
 	});
 	return files;
@@ -1313,6 +1502,19 @@ export function checkFindings(
 				),
 			);
 		else findings.push(`${path}: no committed record`);
+	if (readCompatRecord(root))
+		findings.push(
+			...compatIntegrityFindings(
+				readFileSync(join(root, CLI_COMPAT), "utf8"),
+				pins,
+				forbid,
+			),
+		);
+	const [compatPath, compatText] = compatRowWrite(root);
+	if (readFileSync(join(root, compatPath), "utf8") !== compatText)
+		findings.push(
+			`${compatPath} is stale: run bun scripts/rebuild/98-guest-cli.ts`,
+		);
 	findings.push(...causeFindings(records, causes));
 	const statics = staticTable(root);
 	findings.push(...staticFindings(statics), ...folderFindings(root));

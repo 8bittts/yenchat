@@ -2016,6 +2016,21 @@ bun scripts/rebuild/39-guest-survival.ts --check
 The plan is data in `lib/guest-cli.ts`: 52 commands, 22 config fixtures and 23 launches per app, and `LEFT_OUT`, which names each command that is not run and why.
 `rebuild/guest/cli/fixtures/` holds the text fixtures, and its manifest holds the digest of every fixture file.
 
+`--run --compat` runs a plan of its own (`COMPAT_PLAN`), with the release first, and writes `cli-compat.json`.
+That plan has no command and one fixture, `settings-1313`, with its validate, show and launch steps.
+The fixture is a config.yen in the 1.313 format: it sets every key of the Settings table that reads and writes the file (`managedConfigSettings`, the same table in 1.313 and in the candidate), and it has a theme, a keybind table, an include of a present file and one unknown key.
+The include and two bindings come after the unknown key, so a reader that stops at the error loses them.
+`fixtures/compat-manifest.json` holds its digests, so the parity plan and its records stay as they are (`tests/333-guest-cli-compat.test.ts`).
+The default mode of `98` writes the outcome fields of `IAC-config-file-compat` from that record.
+The row passes only when the record is a sound run of the compat plan and four facts hold:
+- `+show-config` gives the same output on both apps and prints the font, the theme, the fixture's own binding and the value that only the include sets.
+- `+validate-config` exits 1 on both apps.
+- Its only error names the unknown key.
+- Both launches live.
+
+Until the record is committed, the row is pending and its notes name the run.
+`--check` fails when the committed row is not what the record gives.
+
 A command runs through `env -i` with a fixed environment, its own home and a 30 s limit, and its record holds the exit status and the size and SHA-256 of both streams.
 The two apps are compared by the digest of each stream after the run's folders and the guest's home become `$HOME` and `$RUN`.
 A text is kept only when it is short, is UTF-8 and holds no private token.

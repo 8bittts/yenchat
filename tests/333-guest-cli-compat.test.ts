@@ -96,7 +96,7 @@ describe("the 1.313 config fixture", () => {
 		const include = lines.filter((l) => l.startsWith("config-file = "));
 		expect(include.length).toBe(1);
 		const names = COMPAT_FIXTURES[0]?.files.map((f) => f.name) ?? [];
-		expect(names).toContain(String(include[0]).split("/").pop());
+		expect(names).toContain(String(include[0]).split("/").pop() ?? "");
 		expect(lines).toContain(`${INVALID_KEY} = 1`);
 		// A reader that stops at the invalid line loses the lines after it.
 		const at = lines.indexOf(`${INVALID_KEY} = 1`);

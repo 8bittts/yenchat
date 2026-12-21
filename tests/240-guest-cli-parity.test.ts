@@ -82,6 +82,9 @@ const TREE_FILES = [
 	"rebuild/rows/clean-root-builds.jsonl",
 	"rebuild/tracked/bundle-differences.json",
 	"rebuild/tracked/bundle-snapshot.json",
+	// The check also writes and judges the compat row (IAC-config-file-compat).
+	"rebuild/sets.json",
+	"rebuild/rows/inventory-acceptance.jsonl",
 ];
 
 const D = (n: number) => n.toString(16).padStart(64, "0");
