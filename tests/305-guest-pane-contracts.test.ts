@@ -898,3 +898,39 @@ describe("the resources-dir-only fact against the bundled .zshenv", () => {
 		expect(late.checks["res.synthetic"]).toBe("no");
 	}, 60_000);
 });
+
+/** The pids of the stand-in CLI's `ide detect` processes of one local run, from a ps snapshot. */
+const stubDetects = (run: LocalRun): number[] =>
+	spawnSync("/bin/ps", ["-A", "-o", "pid=,command="], { encoding: "utf8" })
+		.stdout.split("\n")
+		.filter((l) => l.includes(`${run.pc}/stub/yen ide detect`))
+		.map((l) => Number.parseInt(l.trim(), 10));
+
+describe("the ide-cleanup-on-exit fact against the real integration", () => {
+	test("the exit hooks end a detect that still runs, and one is left when they are removed", async () => {
+		const run = async (control: boolean) => {
+			const d = materialize(control ? "exit-control" : "exit", control);
+			try {
+				const rc = await paneShell(d, "exit", { YEN_BIN_DIR: CLI_BIN });
+				await Bun.sleep(1000);
+				const left = stubDetects(d);
+				for (const pid of left) process.kill(pid, "SIGTERM");
+				return { rc, checks: outChecks(d, "exit"), left: left.length };
+			} finally {
+				rmSync(join(d.pc, "out/exit-stub.log.block"), { force: true });
+				dropRun(d);
+			}
+		};
+		const [candidate, control] = await Promise.all([run(false), run(true)]);
+		expect(candidate).toEqual({
+			rc: 0,
+			checks: { "exit.running": "yes" },
+			left: 0,
+		});
+		expect(control).toEqual({
+			rc: 0,
+			checks: { "exit.running": "yes" },
+			left: 1,
+		});
+	}, 60_000);
+});
