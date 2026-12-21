@@ -39,7 +39,7 @@ Shared rules:
 - `BaseTerminalController.windowWillResize` caps a standard window's size to `screen.visibleFrame` through `YENGeometryClamp`, because repeated Fill then Center cycles accumulate rounding drift; the origin is never clamped.
 - A disabled feature invoked by shortcut or palette plays the system alert, shows a VoiceOver-announced terminal toast with an Open Settings action, and grays its menu item (`DisabledFeatureToast` over `MessageToast`).
 - Overlay-owned warnings in smoke logs, such as an invalid SF Symbol name, are regressions even when the control renders.
-- Native chrome uses shared tokens, never per-file literals: `YENDesignTokens.terminalFacingCornerRadius` (10pt), `Color.yenBrand` (`#ff5100`, matching web `--brand`), `SettingsCornerRadius`, `SettingsSpacing`, `SettingsTypography`, `ReviewChrome` and `WebPreviewChromeMetrics`.
+- Native chrome uses shared tokens, never per-file literals: `YENDesignTokens.terminalFacingCornerRadius` (10pt), `Color.selectionAccent` for selection and `Color.yenBrand` (`#ff5100`, matching web `--brand`) for the brand ([02-design-system.md](02-design-system.md) → Native Accent), `SettingsCornerRadius`, `SettingsSpacing`, `SettingsTypography`, `ReviewChrome` and `WebPreviewChromeMetrics`.
 - Every text uses a `YENTypography` role (system text styles from 10 to 26 pt), never a point size, so it follows Dynamic Type; a weight never depends on focus or selection, and `OverlayTokenLintTests` refuses a fixed size.
 - Overlay transitions use `YENMotion`: `quick` for hover and selection, `standard` for overlays, toasts, borders and split layout changes, easing out on entry and in on exit; edge panels keep the `SlidingUtilityPanel` envelope.
 
@@ -196,7 +196,7 @@ Claude Code sends its limits to the statusline only after a reply, so Claude's b
 The statusline carries no per-model limit, so while the switch is on the menu also asks Claude Code for usage in the background, about every 15 minutes while Claude Code is in use, to keep a bar such as Fable weekly current (`TokenClaudeUsage`).
 A plan reading stays until its reset time.
 Only the provider name links to its dashboard and changes color on hover.
-The tint is brand orange, darkened on a light theme so small text keeps 4.5:1 (`TokenBarTone.link`); the system accent is not used, because it changes with the user’s choice and falls below that ratio on a white panel.
+The tint is the system accent, moved toward black on a light panel or toward white on a dark one until small text keeps 4.5:1 (`Color.selectionAccentText`).
 Plan labels start at the provider name’s left edge, and a provider’s plan bars start just after its longest plan label.
 The chart button turns the card over to the analytics view, which keeps the overview’s size.
 The card rests unrotated on either face and shrinks during the turn by the share that perspective enlarges it, so its window never clips it.
