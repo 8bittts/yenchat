@@ -53,10 +53,6 @@ const yaziCodeGuardPluginPath = join(
 	repoRoot,
 	"yen-terminal/customizations/yazi-config/plugins/code-guard.yazi/main.lua",
 );
-const yaziInitLuaPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/init.lua",
-);
 const browsePath = join(repoRoot, "yen-terminal/customizations/bin/browse");
 const quickLookPath = join(
 	repoRoot,
