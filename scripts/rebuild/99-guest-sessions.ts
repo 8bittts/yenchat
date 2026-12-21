@@ -64,6 +64,7 @@ import {
 	findShellScript,
 	historyScript,
 	killSessionScript,
+	killStep,
 	launchSessionsScript,
 	loopbackScript,
 	type OpsAction,
@@ -80,6 +81,8 @@ import {
 	staleListScript,
 	sweepStampScript,
 	type WatchMode,
+	waitScript,
+	waitStep,
 	watchScript,
 } from "./lib/guest-sessions";
 import { caseRows, checkCases, readCases } from "./lib/guest-sessions-check";
@@ -408,7 +411,7 @@ class CaseRun implements Steps {
 	}
 
 	kill(label: string, stage: string): void {
-		const kv = this.g(`se-kill-${label}`, killSessionScript(label, stage));
+		const kv = this.g(killStep(stage, label), killSessionScript(label, stage));
 		this.seen.commands.push(commandResult(kv, stage, label, "kill"));
 	}
 
@@ -444,9 +447,7 @@ class CaseRun implements Steps {
 	}
 
 	wait(seconds: number): void {
-		if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60)
-			throw new Error("unsafe wait");
-		this.g(`se-wait-${seconds}`, `sleep ${seconds}\necho "marker=se-wait"\n`);
+		this.g(waitStep(seconds), waitScript(seconds));
 	}
 
 	build(label: string, stage: string): void {

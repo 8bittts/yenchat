@@ -796,6 +796,24 @@ export type OpsAction = (typeof OPS_ACTIONS)[number];
  * named by its UUID: a split or a tab made from that pane, as Command-D and
  * Command-T do, or undo, which then returns the app's panes.
  */
+/** The step name of a kill: the marker `killSessionScript` prints for it. */
+export function killStep(stage: string, label: string): string {
+	need(LABEL.test(stage), "stage");
+	need(LABEL.test(label), "label");
+	return `se-kill-${stage}-${label}`;
+}
+
+/** The step name of a wait: the marker `waitScript` prints for it. */
+export function waitStep(seconds: number): string {
+	need(Number.isInteger(seconds) && seconds >= 1 && seconds <= 60, "seconds");
+	return `se-wait-${seconds}`;
+}
+
+/** Sleep in the guest for a whole number of seconds, 1 to 60. */
+export function waitScript(seconds: number): string {
+	return `sleep ${seconds}\necho "marker=${waitStep(seconds)}"\n`;
+}
+
 /** The step name of an action: the marker `actionFileScript` prints for it. */
 export function actionStep(name: string): string {
 	need(LABEL.test(name), "name");
@@ -912,7 +930,7 @@ echo "exit=$rc"
 echo "said_ended=$(grep -q "^Ended session $uuid" "${out}.out" && echo yes || echo no)"
 i=0
 while kill -0 "$daemon" 2> /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
-echo "marker=se-kill-${tag}-${label}"
+echo "marker=${killStep(tag, label)}"
 `;
 }
 
