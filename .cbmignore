@@ -26,8 +26,6 @@ coverage/
 *.log
 # Vendored upstream Ghostty source — not YEN-owned
 yen-terminal/ghostty/
-# Archived / superseded app code
-yen-terminal/archive/
 
 # Tunes sister music project (repo-boundary rule: keep independent; ~54G)
 tunes/

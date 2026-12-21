@@ -44,7 +44,6 @@
 			},
 			{
 				"files": [
-					"yen-terminal/.github/workflows/**",
 					"yen-terminal/ghostty/.github/workflows/**",
 					"yen-terminal/ghostty/.yen-zig-global-cache/**"
 				],
