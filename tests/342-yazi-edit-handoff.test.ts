@@ -45,10 +45,6 @@ function bundle(withHelper = true): {
 	mkdirSync(join(resources, "lib"));
 	copyFileSync(WRAPPER, join(resources, "bin/yen-yazi-edit"));
 	chmodSync(join(resources, "bin/yen-yazi-edit"), 0o755);
-	copyFileSync(
-		join(ROOT, "yen-cli/lib/macos-version.sh"),
-		join(resources, "lib/macos-version.sh"),
-	);
 	if (withHelper)
 		copyFileSync(HELPER, join(resources, "lib/editor-handoff.sh"));
 	const log = join(dir, "argv.log");
