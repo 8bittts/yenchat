@@ -8,15 +8,14 @@ The user-facing command contract is `_docs/12-commands.md`; this file covers lay
 ```
 bin/yen                 # Entry point: help, routing, suggestions
 commands/core/          # One script per subcommand
-  config help pane reload sessions update usage web
-  bios btop fastfetch yengit
-                        # Bundled-tool launchers; fetch, lazygit and the other aliases route to them
+  config help pane reload sessions usage
 lib/common.sh           # Colors, prompts, formatting
 lib/editor-handoff.sh   # Editor argument planner for the file browser's edit key
-lib/                    # Other sourced modules: shell init, sessions, Git review tools
+lib/macos-version.sh    # Minimum macOS for the build scripts and the bundled launchers
+lib/                    # Other sourced modules: shell init, sessions
 ```
 
-Starting in YEN 2.000, `yen ide` and `yen agents` print one line on stderr that says the command is retired, print nothing on stdout, and exit 127.
+A name that is not one of these commands, such as one that YEN 1.313 had, is an unknown command.
 
 The build copies `commands/` and `lib/` into `YEN.app/Contents/Resources/`.
 The CLI reads its version from the bundled `yen/version.json`, or `public/stable/version.json` in development; it needs no version sync.
@@ -24,11 +23,9 @@ The CLI reads its version from the bundled `yen/version.json`, or `public/stable
 ## Examples
 
 ```bash
-yen web open --split http://localhost:3000
 yen pane cwd --hook
 yen sessions list
 yen usage --json
-yen update
 ```
 
 ## Development

@@ -369,13 +369,13 @@ describe("documentation contracts", () => {
 		);
 		expect(manual).toMatch(/ id="ide-workflows"/);
 
-		// The CLI readme lists no IDE module and states the retirement behavior.
+		// The CLI readme lists no IDE module, and a 1.313 name is an unknown command.
 		const coreReadme = read("yen-cli/00-core-readme.md");
 		expect(coreReadme).not.toContain("lib/ide/");
 		expect(coreReadme).not.toMatch(/^yen (ide|agents) /m);
 		expect(coreReadme).toContain(
-			"`yen ide` and `yen agents` print one line on stderr that says the command is retired",
+			"A name that is not one of these commands, such as one that YEN 1.313 had, is an unknown command.",
 		);
-		expect(coreReadme).toContain("exit 127");
+		expect(coreReadme).not.toContain("retired");
 	});
 });
