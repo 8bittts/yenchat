@@ -46,11 +46,10 @@ struct ManagedConfigDocument: Equatable {
     /// override a selected theme. That is a product call, not a cleanup; do not change
     /// it silently. Not scheduled while YEN is in maintenance mode.
     ///
-    /// [CRITICAL] The merge below de-duplicates by key. Any repeatable key missing
-    /// from this set has every occurrence after the first silently DELETED from the
-    /// user's `config.yen` the next time Settings writes anything — a hand-authored
-    /// 16-line `palette` block or several `config-file` includes destroyed by an
-    /// unrelated slider drag. Only `keybind` used to be listed here.
+    /// The merge below de-duplicates each key that Settings writes. A repeatable
+    /// key that Settings writes and this set omits has every occurrence after the
+    /// first deleted from the user's `config.yen` the next time Settings writes
+    /// anything, as a `font-family` fallback chain would.
     ///
     /// Derived from the upstream config schema: every field whose type is one of the
     /// `Repeatable*` families, plus `palette` and `keybind`, which accumulate through
@@ -119,6 +118,7 @@ struct ManagedConfigDocument: Equatable {
             existingKeys.insert(key)
         }
 
+        let managedKeys = Set(settings.map(\.key))
         var newLines: [String] = []
         var writtenKeys: Set<String> = []
 
@@ -136,8 +136,9 @@ struct ManagedConfigDocument: Equatable {
             }
 
             // Repeatable keys accumulate — every occurrence must survive. Dropping the
-            // tail here deletes user data on an unrelated Settings write.
-            if writtenKeys.contains(key) && !Self.repeatableKeys.contains(key) { continue }
+            // tail here deletes user data on an unrelated Settings write. A key Settings
+            // does not write keeps every line too: the engine uses the last one.
+            if writtenKeys.contains(key) && managedKeys.contains(key) && !Self.repeatableKeys.contains(key) { continue }
             if key == "theme" && !hasSelectedTheme { continue }
             if key == "tab-sidebar-enabled" { continue }
             if Self.backgroundImageManagedKeys.contains(key) && !hasBackgroundImage { continue }

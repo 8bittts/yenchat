@@ -15,7 +15,6 @@ enum ManagedConfigCodec {
     static let defaultNotifyOnCommandFinishAfterSeconds = 5
     static let defaultWindowPaddingX = 2
     static let defaultWindowPaddingY = 2
-    static let defaultShellIntegrationFeatures = "no-cursor"
     static let defaultBackgroundOpacity = 1.0
     static let minBackgroundOpacity = 0.1
     static let maxBackgroundOpacity = 1.0

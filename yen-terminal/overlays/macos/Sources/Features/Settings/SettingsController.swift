@@ -618,10 +618,6 @@ final class SettingsController: PermissionRefreshing {
     /// Mirrors alert sound and focus-toggle changes into `NotificationSoundManager`.
     private let soundStore = NotificationSoundStore()
 
-    /// Raw shell-integration-features value from config. We preserve user tokens
-    /// (sudo, ssh-env, etc.) and ensure `no-cursor` is always present on save.
-    @ObservationIgnored private var shellIntegrationFeatures: String = ManagedConfigCodec.defaultShellIntegrationFeatures
-
     private func windowBorderGradient(isFocused: Bool) -> WindowBorderGradient {
         WindowBorderGradientResolver.gradient(
             isFocused: isFocused,
@@ -2020,12 +2016,6 @@ final class SettingsController: PermissionRefreshing {
             },
             write: { [("notify-on-command-finish-after", $0.notifyOnCommandFinishAfterConfigValue)] }
         ),
-        ManagedConfigSetting(
-            key: "shell-integration-features",
-            reset: { $0.shellIntegrationFeatures = ManagedConfigCodec.defaultShellIntegrationFeatures },
-            read: { $0.shellIntegrationFeatures = $1 },
-            write: { [("shell-integration-features", $0.shellIntegrationFeaturesWithNoCursor())] }
-        ),
         .value(
             "background-opacity", \.backgroundOpacity, default: ManagedConfigCodec.defaultBackgroundOpacity,
             parse: { value in
@@ -2880,21 +2870,6 @@ final class SettingsController: PermissionRefreshing {
     private func reloadTerminalConfigSilently() {
         guard let appDelegate = AppDelegate.shared else { return }
         appDelegate.yen.reloadConfig()
-    }
-
-    /// Preserve user's shell-integration-features while ensuring `no-cursor` is present.
-    /// Prevents shell integration from overriding cursor-style set in Settings.
-    private func shellIntegrationFeaturesWithNoCursor() -> String {
-        var tokens = shellIntegrationFeatures
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0 != "cursor" }  // Remove explicit "cursor" (conflicts with no-cursor)
-
-        if !tokens.contains("no-cursor") {
-            tokens.append("no-cursor")
-        }
-
-        return tokens.joined(separator: ",")
     }
 
     private func reloadTerminalConfig() {
