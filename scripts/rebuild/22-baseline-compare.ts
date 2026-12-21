@@ -40,6 +40,7 @@ import {
 	statusFindings,
 } from "./122-baseline-judges";
 import { REPO_ROOT } from "./lib/host";
+import { withThemeJudgments } from "./lib/theme-set";
 
 export const GAPS_SET = "rebuild/rows/ghostty-baseline.jsonl";
 export const SUMMARY = "rebuild/ghostty-baseline-summary.json";
@@ -501,7 +502,8 @@ function main(): void {
 	if (result.problems.length > 0 || findings.length > 0) process.exit(1);
 	const ctx = machinePrivacyContext();
 	for (const [path, text] of [
-		[GAPS_SET, canonicalJsonl(result.rows)],
+		// The theme rows carry their judgment from 117-theme-set.ts.
+		[GAPS_SET, canonicalJsonl(withThemeJudgments(result.rows))],
 		[SUMMARY, canonicalJson(summary(result))],
 	] as const) {
 		const found = privacyFindings(text, path, ctx);
