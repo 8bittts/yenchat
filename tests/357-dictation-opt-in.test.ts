@@ -191,6 +191,17 @@ describe("dictation opt-in", () => {
 			read(settingsPath),
 			"private func resetAllSettingsToDefaults()",
 		);
-		expect(reset).toContain("self.dictationEnabled = false");
+		// Reset removes the stored choice, like every other setting: absent is off,
+		// and Dictation stops in the running app.
+		expect(reset).toContain("self.resetDictationChoice()");
+		expect(reset).not.toContain("self.dictationEnabled = false");
+		const resetChoice = body(read(settingsPath), "func resetDictationChoice()");
+		expect(resetChoice).toContain("withMutation(keyPath: \\.dictationEnabled)");
+		expect(resetChoice).toContain("DictationController.shared.stop()");
+		expect(resetChoice).toContain("DictationEnablement.removeChoice()");
+		const enablement = enablementSource();
+		expect(body(enablement, "static func removeChoice()")).toContain(
+			"removeObject(forKey: preferenceKey)",
+		);
 	});
 });
