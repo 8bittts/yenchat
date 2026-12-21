@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const repoRoot = process.cwd();
@@ -350,15 +350,6 @@ describe("documentation contracts", () => {
 			join(repoRoot, "yen-cli/commands/core/help"),
 			"utf8",
 		);
-		const paletteDir = join(
-			repoRoot,
-			"yen-terminal/overlays/macos/Sources/Features/Command Palette",
-		);
-		const palette = readdirSync(paletteDir)
-			.filter((fileName) => /^TerminalCommandPalette.*\.swift$/.test(fileName))
-			.sort()
-			.map((fileName) => readFileSync(join(paletteDir, fileName), "utf8"))
-			.join("\n");
 
 		expect(commandsDoc).toContain(
 			"yen ide share host [path\\|ssh://user@host/abs/path]",
@@ -370,9 +361,6 @@ describe("documentation contracts", () => {
 		expect(vendorDoc).toContain("upterm");
 		expect(vendorDoc).toContain("tmate");
 		expect(coreHelp).toContain("detect/env/lsp/share/ast/devcontainer/vscode");
-		expect(palette).toContain("IDE: Share Status");
-		expect(palette).toContain("IDE: Share Host (Read-Only)");
-		expect(palette).toContain("IDE: Share Revoke");
 	});
 
 	test("doctor docs are registered across command, internal, and public references", () => {
@@ -439,33 +427,6 @@ describe("documentation contracts", () => {
 
 		expect(gtmDoc).toContain("The sitemap lists these two pages.");
 		expect(scriptsReadme).toContain("44-build-web-csp.ts");
-	});
-
-	test("PR Review descriptions distinguish raw diffs from Delta resolution previews", () => {
-		const commandPaletteTypes = readFileSync(
-			join(
-				repoRoot,
-				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift",
-			),
-			"utf8",
-		);
-		const commandDocs = readFileSync(
-			join(repoRoot, "_docs/12-commands.md"),
-			"utf8",
-		);
-		const start = commandPaletteTypes.indexOf('id: "review:pull-request"');
-		const end = commandPaletteTypes.indexOf(
-			'id: "review:merge-conflicts"',
-			start + 1,
-		);
-		expect(start).toBeGreaterThanOrEqual(0);
-		expect(end).toBeGreaterThan(start);
-		const pullRequestBlueprint = commandPaletteTypes.slice(start, end);
-
-		expect(pullRequestBlueprint).toContain("raw selectable previews");
-		expect(pullRequestBlueprint).not.toContain("delta");
-		expect(commandDocs).toContain("raw selectable/colorized focused diffs");
-		expect(commandDocs).not.toContain("delta-backed focused previews");
 	});
 
 	// YEN 2.000 ships without the IDE features: the `yen ide` family and its

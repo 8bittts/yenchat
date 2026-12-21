@@ -14,8 +14,8 @@ extension TerminalCommandPaletteView {
 
         // Decorate-sort-undecorate. The comparator used to rebuild the tab-substituted
         // title for BOTH sides of every comparison, and this whole catalog is rebuilt on
-        // each body pass — `query`, `isSearching` and `results` are three separate
-        // @Published properties on the same observed model, so one keystroke triggers
+        // each body pass — `query` and `results` are two separate @Published
+        // properties on the same observed model, so one keystroke triggers
         // several passes. Computing the key once per descriptor leaves only the
         // locale-aware compare, and ordering is unchanged.
         let unsorted = yenActionDescriptors + jumpActionDescriptors + hostsActionDescriptors + terminalActionDescriptors
@@ -139,18 +139,6 @@ extension TerminalCommandPaletteView {
             )
         }
 
-        if repositoryWorkspaceModel.isRepositoryWorkspace {
-            actions.append(contentsOf: Self.repositoryWorkspaceActionDescriptorsForTesting(
-                workingDirectory: { surfaceView.pwd },
-                pullRequestReviewLauncher: {
-                    PullRequestReviewController.shared.show(workingDirectory: $0)
-                },
-                mergeConflictLauncher: {
-                    MergeConflictResolutionController.shared.show(workingDirectory: $0)
-                }
-            ))
-        }
-
         if Self.shouldShowScratchpadCommand(scratchpadEnabled: settingsController.scratchpadEnabled) {
             actions.append(
                 actionDescriptor(
@@ -165,8 +153,6 @@ extension TerminalCommandPaletteView {
                 }
             )
         }
-
-        actions.append(contentsOf: ideActionDescriptors)
 
         actions.append(
             contentsOf: Self.shellCommandBlueprints.map { blueprint in
@@ -249,43 +235,6 @@ extension TerminalCommandPaletteView {
                     onAction(entry.action)
                 }
             }
-    }
-
-    private var ideActionDescriptors: [PaletteActionDescriptor] {
-        var actions = Self.ideQuickActionBlueprints.map { blueprint in
-            actionDescriptor(
-                id: blueprint.id,
-                title: blueprint.title,
-                description: blueprint.description,
-                leadingIcon: blueprint.leadingIcon,
-                searchTags: blueprint.searchTags
-            ) {
-                sendTerminalCommand(blueprint.command)
-            }
-        }
-        actions.append(
-            actionDescriptor(
-                id: "ide:open-location",
-                title: "IDE: Open Editor Target",
-                description: "Insert yen ide open at the active terminal prompt",
-                leadingIcon: "arrow.up.forward.app",
-                searchTags: ["ide", "open", "editor", "goto", "location", "handoff"]
-            ) {
-                insertHistoryCommand("yen ide open ")
-            }
-        )
-        actions.append(
-            actionDescriptor(
-                id: "ide:debug-start",
-                title: "IDE: Start Debug Session",
-                description: "Insert yen ide debug start at the active terminal prompt",
-                leadingIcon: "play.circle",
-                searchTags: ["ide", "debug", "debugger", "launch", "breakpoint", "target"]
-            ) {
-                insertHistoryCommand("yen ide debug start ")
-            }
-        )
-        return actions
     }
 
     /// Commands for jumping to other terminal surfaces.
@@ -436,41 +385,6 @@ extension TerminalCommandPaletteView {
             searchTags: searchTags,
             execute: execute
         )
-    }
-
-    static func repositoryWorkspaceActionDescriptors(
-        workingDirectory: @escaping () -> String?,
-        trustContextResolver: @escaping (String?) -> RepositoryWorkspaceTrustContext?,
-        pullRequestReviewLauncher: @escaping (String) -> Void,
-        mergeConflictLauncher: @escaping (String) -> Void
-    ) -> [PaletteActionDescriptor] {
-        repositoryWorkspaceActionBlueprints.map { blueprint in
-            PaletteActionDescriptor(
-                id: blueprint.id,
-                title: blueprint.title,
-                subtitle: nil,
-                description: blueprint.description,
-                symbols: nil,
-                leadingIcon: blueprint.leadingIcon,
-                leadingColor: nil,
-                badge: nil,
-                emphasis: false,
-                sortKey: nil,
-                searchTags: blueprint.searchTags
-            ) {
-                guard let trustedRepositoryContext = trustContextResolver(workingDirectory()) else {
-                    return
-                }
-                switch blueprint.id {
-                case "review:pull-request":
-                    pullRequestReviewLauncher(trustedRepositoryContext.workingDirectory)
-                case "review:merge-conflicts":
-                    mergeConflictLauncher(trustedRepositoryContext.workingDirectory)
-                default:
-                    break
-                }
-            }
-        }
     }
 
     private func actionTokenTags(_ action: String) -> [String] {

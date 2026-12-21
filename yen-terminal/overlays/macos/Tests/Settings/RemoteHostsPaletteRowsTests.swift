@@ -124,7 +124,7 @@ struct RemoteHostsPaletteRowsTests {
     @Test func hostsRowsInvalidateTheActionCatalog() {
         func key(_ hosts: [RemoteHostsPaletteEntry]) -> TerminalCommandPaletteView.ActionCatalogInvalidationKey {
             TerminalCommandPaletteView.actionCatalogInvalidationKey(
-                isPresented: true, workingDirectory: nil, isRepositoryWorkspace: false, jumpTargets: [],
+                isPresented: true, workingDirectory: nil, jumpTargets: [],
                 updateAction: nil, tabSidebarEnabled: false, splitPaneLabelsEnabled: false,
                 hasActiveTerminalController: true, hasMultiplePanes: false, scratchpadEnabled: false,
                 windowBorderEnabled: false, windowBorderScope: .window, windowBorderColorMode: .manual,
@@ -256,7 +256,7 @@ struct RemoteHostsPaletteRowsTests {
             TerminalCommandPaletteActionSearchDescriptor(id: "z", title: "Zebra", subtitle: nil, description: nil, searchTags: ["hosts"]),
         ]
         let hostsDescriptors = TerminalCommandPaletteView.hostsSearchDescriptors(hosts)
-        let ranked = TerminalCommandPaletteSearchEngine.immediateResults(query: "hosts", context: .empty, actions: others + hostsDescriptors)
+        let ranked = TerminalCommandPaletteSearchEngine.immediateResults(query: "hosts", actions: others + hostsDescriptors)
         let ids = ranked.compactMap { result -> String? in
             if case .action(let id) = result.execution { return id }
             return nil
@@ -264,7 +264,7 @@ struct RemoteHostsPaletteRowsTests {
         // The Hosts rows keep the shared order: sessions, problems, Refresh.
         #expect(ids.filter { $0.hasPrefix("hosts:") } == hosts.map(\.id))
         // Every other row ranks where it would without any Hosts row.
-        let alone = TerminalCommandPaletteSearchEngine.immediateResults(query: "hosts", context: .empty, actions: others)
+        let alone = TerminalCommandPaletteSearchEngine.immediateResults(query: "hosts", actions: others)
         #expect(ids.filter { !$0.hasPrefix("hosts:") } == alone.compactMap { result -> String? in
             if case .action(let id) = result.execution { return id }
             return nil

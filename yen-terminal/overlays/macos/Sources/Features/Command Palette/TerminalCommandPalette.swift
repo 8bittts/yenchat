@@ -2,12 +2,12 @@
 //
 // Divergence from upstream:
 //   - descriptor-backed action catalog so empty-query command launching and non-empty
-//     mixed search results share one action source of truth
-//   - overlay-owned palette search integration using the shipped CLI search contract
-//     (files/symbols/content/history/actions, source labels, deterministic ordering)
+//     action search results share one action source of truth
+//   - overlay-owned palette search over the action catalog (title, subtitle,
+//     description and tags; deterministic ordering)
 //   - search execution targets stay value-oriented; row actions resolve through the
 //     current palette session instead of retaining terminal objects in search state
-//   - clipboard-backed history insertion for terminal-safe prompt recall
+//   - clipboard-backed command insertion for terminal-safe prompt recall
 //
 // Upstream sections preserved conceptually: update actions, terminal actions, jump actions,
 // layout options, window-border actions, and ResponderChainInjector remain palette semantics.
@@ -61,7 +61,6 @@ struct TerminalCommandPaletteView: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) var differentiateWithoutColor
     @StateObject private var searchModel: TerminalCommandPaletteSearchModel
-    @StateObject var repositoryWorkspaceModel: TerminalCommandPaletteRepositoryWorkspaceModel
     @StateObject var jumpTargetsModel: TerminalCommandPaletteJumpTargetsModel
     /// Hosts discovery runs only while a palette is visible (RemoteHostsStore).
     @ObservedObject var hostsStore: RemoteHostsStore
@@ -85,9 +84,6 @@ struct TerminalCommandPaletteView: View {
         self.onAction = onAction
         self.hostsStore = hostsStore ?? .shared
         _searchModel = StateObject(wrappedValue: TerminalCommandPaletteSearchModel())
-        _repositoryWorkspaceModel = StateObject(
-            wrappedValue: TerminalCommandPaletteRepositoryWorkspaceModel()
-        )
         _jumpTargetsModel = StateObject(
             wrappedValue: TerminalCommandPaletteJumpTargetsModel()
         )
@@ -102,11 +98,8 @@ struct TerminalCommandPaletteView: View {
                 let actionCatalogInvalidationKey = actionCatalogInvalidationKey
                 let presentationState = Self.presentationState(
                     query: searchModel.query,
-                    isSearching: searchModel.isSearching,
                     paletteActions: paletteActions,
-                    searchResults: searchModel.results,
-                    openLocation: openSearchResultLocation,
-                    insertHistoryCommand: insertHistoryCommand
+                    searchResults: searchModel.results
                 )
 
                 GeometryReader { geometry in
@@ -140,7 +133,6 @@ struct TerminalCommandPaletteView: View {
                         searchModel.query = seed
                     }
                     syncHostsDiscovery()
-                    refreshRepositoryWorkspaceActions()
                     syncSearchCatalog(with: paletteActions)
                 }
                 .onDisappear {
@@ -149,9 +141,6 @@ struct TerminalCommandPaletteView: View {
                 }
                 .onChange(of: hostsIntent) {
                     syncHostsDiscovery()
-                }
-                .onChange(of: surfaceView.pwd) {
-                    refreshRepositoryWorkspaceActions()
                 }
                 .onChange(of: actionCatalogInvalidationKey) {
                     // Rebuild from the models, so search never depends on which
@@ -174,7 +163,6 @@ struct TerminalCommandPaletteView: View {
         dismissalHandled = true
         jumpTargetsModel.stop()
         hostsStore.surfaceDidDisappear(surfaceView)
-        repositoryWorkspaceModel.reset()
         searchModel.resetSession()
         let shouldRestoreSurfaceFocus = Self.shouldRestoreSurfaceFocusOnDismiss(
             suppressSurfaceRefocusOnDismiss: suppressSurfaceRefocusOnDismiss,
@@ -193,20 +181,8 @@ struct TerminalCommandPaletteView: View {
         }
     }
 
-    private func refreshRepositoryWorkspaceActions() {
-        guard isPresented else {
-            repositoryWorkspaceModel.reset()
-            return
-        }
-
-        repositoryWorkspaceModel.refresh(workingDirectory: surfaceView.pwd)
-    }
-
     private func syncSearchCatalog(with actions: [PaletteActionDescriptor]) {
-        searchModel.refreshContext(
-            projectDirectory: surfaceView.pwd,
-            actions: actions.map(\.searchDescriptor)
-        )
+        searchModel.refreshContext(actions: actions.map(\.searchDescriptor))
     }
 
     private func prepareForOptionSelection(id: String) {
@@ -290,7 +266,6 @@ struct TerminalCommandPaletteView: View {
         return Self.actionCatalogInvalidationKey(
             isPresented: isPresented,
             workingDirectory: surfaceView.pwd,
-            isRepositoryWorkspace: repositoryWorkspaceModel.isRepositoryWorkspace,
             jumpTargets: jumpTargetsModel.snapshots.map(ActionCatalogJumpTargetKey.init(snapshot:)),
             updateAction: Self.updateActionInvalidationKey(from: updateViewModel),
             tabSidebarEnabled: settings.tabSidebarEnabled,

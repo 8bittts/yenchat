@@ -3,7 +3,6 @@ import Foundation
 enum TerminalCommandPaletteActionResults {
     static func actionResults(
         query: String,
-        context: TerminalCommandPaletteContext,
         actions: [TerminalCommandPaletteActionSearchDescriptor]
     ) -> [TerminalCommandPaletteSearchResult] {
         var results: [TerminalCommandPaletteSearchResult] = []
@@ -23,12 +22,11 @@ enum TerminalCommandPaletteActionResults {
 
             guard bestMatch > 0 else { continue }
 
-            let contextBonus = action.searchTags.contains(where: context.contextTags.contains) ? 15 : 0
             let preview = action.subtitle ?? action.description ?? "tags=\(action.searchTags.joined(separator: ","))"
             results.append(
                 TerminalCommandPaletteSearchResult(
                 source: .action,
-                score: TerminalCommandPaletteResultSource.action.weight + bestMatch + contextBonus,
+                score: TerminalCommandPaletteResultSource.action.weight + bestMatch,
                 targetKey: action.orderKey ?? action.title,
                 previewKey: preview,
                 title: action.title,

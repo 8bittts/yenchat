@@ -686,7 +686,7 @@ if subject_present f "$SURFACE_VIEW_APPKIT_SWIFT"; then
     grep -q "return pb.hasOpinionatedStringContents()" "$SURFACE_VIEW_APPKIT_SWIFT" || add_issue "SurfaceView_AppKit pasteSelection validation is not using hasOpinionatedStringContents()"
 fi
 
-# Check 49: IDE quick actions still inject full commands into the active surface
+# Check 49: palette shell commands still inject full commands into the active surface
 PALETTE_SWIFT_DIR=""
 if subject_present d "overlays/macos/Sources/Features/Command Palette"; then
     PALETTE_SWIFT_DIR="overlays/macos/Sources/Features/Command Palette"
@@ -703,12 +703,9 @@ if [ -n "$PALETTE_SWIFT_DIR" ]; then
     done
     grep -Eq 'surfaceView\.surfaceModel\?\.sendKeyEvent|TerminalSurfaceCommandLauncher\.dispatch' "$PALETTE_SWIFT_COMBINED" || add_issue "Terminal command palette no longer uses sendKeyEvent or TerminalSurfaceCommandLauncher for command injection"
     grep -Eq 'terminalCommandInputSteps\(for:|TerminalSurfaceCommandLauncher\.commandInputSteps\(for:' "$PALETTE_SWIFT_COMBINED" || add_issue "Terminal command palette no longer routes commands through terminalCommandInputSteps or TerminalSurfaceCommandLauncher"
-    grep -q 'yen ide lsp install status --all' "$PALETTE_SWIFT_COMBINED" || add_issue "IDE LSP Install Matrix quick action missing"
-    grep -q 'yen ide share host --read-only' "$PALETTE_SWIFT_COMBINED" || add_issue "IDE Share Host (Read-Only) quick action missing"
-    grep -q 'yen ide vscode import --dry-run' "$PALETTE_SWIFT_COMBINED" || add_issue "IDE VS Code Import (Dry Run) quick action missing"
     rm -f "$PALETTE_SWIFT_COMBINED"
 else
-    add_issue "TerminalCommandPalette sources not found for IDE command-injection check"
+    add_issue "TerminalCommandPalette sources not found for command-injection check"
 fi
 
 # Summary

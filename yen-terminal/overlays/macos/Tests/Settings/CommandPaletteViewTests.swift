@@ -115,14 +115,14 @@ struct CommandPaletteViewTests {
     }
 
     /// The palette's search publishes a query's rows after the keystroke that
-    /// changed it. Measured in the app: "hosts" plus Return ran the IDE share
-    /// row, the top row for "host", while Hosts rows were on screen.
+    /// changed it. Measured in the app: "hosts" plus Return ran the top row
+    /// for "host", another action, while Hosts rows were on screen.
     @MainActor
     @Test func returnRunsTheTopRowOfTheTypedQuery() throws {
         var ran: [String] = []
         let feed = CommandPaletteFeed(ran: { ran.append($0) }) { query in
             switch query {
-            case "host": ["ide:share-host-read-only", "hosts:session"]
+            case "host": ["other:host-action", "hosts:session"]
             case "hosts": ["hosts:session", "hosts:refresh"]
             default: []
             }

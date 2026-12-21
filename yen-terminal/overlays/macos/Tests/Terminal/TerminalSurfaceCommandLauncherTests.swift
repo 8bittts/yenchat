@@ -30,11 +30,11 @@ struct TerminalSurfaceCommandLauncherTests {
 
     @Test func commandInputStepsPreserveExpectedCharacters() {
         let rendered = TerminalSurfaceCommandLauncher
-            .commandInputSteps(for: "yen ide share host --read-only")
+            .commandInputSteps(for: "git log --oneline -n 20 --no-color")
             .map(\.text)
             .joined()
 
-        #expect(rendered == "yen ide share host --read-only")
+        #expect(rendered == "git log --oneline -n 20 --no-color")
     }
 
     @Test func responderChainTargetWinsOverFallback() {

@@ -7,24 +7,19 @@ import YENKit
 extension TerminalCommandPaletteView {
     static func presentationStateForTesting(
         query: String,
-        isSearching: Bool,
         paletteActions: [PaletteActionDescriptor],
         searchResults: [TerminalCommandPaletteSearchResult]
     ) -> PalettePresentationState {
         presentationState(
             query: query,
-            isSearching: isSearching,
             paletteActions: paletteActions,
-            searchResults: searchResults,
-            openLocation: { _ in },
-            insertHistoryCommand: { _ in }
+            searchResults: searchResults
         )
     }
 
     static func actionCatalogInvalidationKeyForTesting(
         isPresented: Bool,
         workingDirectory: String?,
-        isRepositoryWorkspace: Bool,
         jumpTargets: [ActionCatalogJumpTargetKey],
         updateAction: ActionCatalogUpdateKey?,
         tabSidebarEnabled: Bool,
@@ -47,7 +42,6 @@ extension TerminalCommandPaletteView {
         actionCatalogInvalidationKey(
             isPresented: isPresented,
             workingDirectory: workingDirectory,
-            isRepositoryWorkspace: isRepositoryWorkspace,
             jumpTargets: jumpTargets,
             updateAction: updateAction,
             tabSidebarEnabled: tabSidebarEnabled,
@@ -96,7 +90,6 @@ extension TerminalCommandPaletteView {
     static func actionCatalogInvalidationKey(
         isPresented: Bool,
         workingDirectory: String?,
-        isRepositoryWorkspace: Bool,
         jumpTargets: [ActionCatalogJumpTargetKey],
         updateAction: ActionCatalogUpdateKey?,
         tabSidebarEnabled: Bool,
@@ -119,7 +112,6 @@ extension TerminalCommandPaletteView {
         ActionCatalogInvalidationKey(
             isPresented: isPresented,
             workingDirectory: workingDirectory,
-            isRepositoryWorkspace: isRepositoryWorkspace,
             jumpTargets: jumpTargets,
             availability: ActionCatalogAvailabilityKey(
                 updateAction: updateAction,
@@ -192,11 +184,8 @@ extension TerminalCommandPaletteView {
 
     static func presentationState(
         query: String,
-        isSearching: Bool,
         paletteActions: [PaletteActionDescriptor],
-        searchResults: [TerminalCommandPaletteSearchResult],
-        openLocation: @escaping (TerminalCommandPaletteLocation) -> Void,
-        insertHistoryCommand: @escaping (String) -> Void
+        searchResults: [TerminalCommandPaletteSearchResult]
     ) -> PalettePresentationState {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let actionLookup = Dictionary(uniqueKeysWithValues: paletteActions.map { ($0.id, $0) })
@@ -204,16 +193,11 @@ extension TerminalCommandPaletteView {
             trimmedQuery: trimmedQuery,
             paletteActions: paletteActions,
             actionLookup: actionLookup,
-            searchResults: searchResults,
-            openLocation: openLocation,
-            insertHistoryCommand: insertHistoryCommand
+            searchResults: searchResults
         )
-        let emptyStateText = trimmedQuery.isEmpty
-            ? "No matches"
-            : (isSearching ? "Searching..." : "No matches")
         return PalettePresentationState(
             displayedOptions: displayedOptions,
-            emptyStateText: emptyStateText
+            emptyStateText: "No matches"
         )
     }
 
@@ -221,29 +205,20 @@ extension TerminalCommandPaletteView {
         trimmedQuery: String,
         paletteActions: [PaletteActionDescriptor],
         actionLookup: [String: PaletteActionDescriptor],
-        searchResults: [TerminalCommandPaletteSearchResult],
-        openLocation: @escaping (TerminalCommandPaletteLocation) -> Void,
-        insertHistoryCommand: @escaping (String) -> Void
+        searchResults: [TerminalCommandPaletteSearchResult]
     ) -> [CommandOption] {
         if trimmedQuery.isEmpty {
             return paletteActions.map(\.commandOption)
         }
 
         return searchResults.compactMap { result in
-            commandOption(
-                for: result,
-                actionLookup: actionLookup,
-                openLocation: openLocation,
-                insertHistoryCommand: insertHistoryCommand
-            )
+            commandOption(for: result, actionLookup: actionLookup)
         }
     }
 
     private static func commandOption(
         for result: TerminalCommandPaletteSearchResult,
-        actionLookup: [String: PaletteActionDescriptor],
-        openLocation: @escaping (TerminalCommandPaletteLocation) -> Void,
-        insertHistoryCommand: @escaping (String) -> Void
+        actionLookup: [String: PaletteActionDescriptor]
     ) -> CommandOption? {
         switch result.execution {
         case .action(let id):
@@ -260,72 +235,13 @@ extension TerminalCommandPaletteView {
                 emphasis: action.emphasis,
                 action: action.execute
             )
-        case .openLocation(let location):
-            let description: String
-            switch result.source {
-            case .symbol:
-                description = "Open matching symbol definition in the editor"
-            case .diagnostic:
-                description = "Open matching diagnostic location in the editor"
-            default:
-                description = location.line == nil
-                    ? "Open file in the default editor"
-                    : "Open matching file location in the editor"
-            }
-            return CommandOption(
-                id: "search:\(result.source.rawValue):\(result.targetKey)",
-                title: result.title,
-                subtitle: result.subtitle,
-                description: description,
-                leadingIcon: sourceIcon(for: result.source),
-                badge: result.source.rawValue
-            ) {
-                openLocation(location)
-            }
-        case .insertHistoryCommand(let command):
-            return CommandOption(
-                id: "search:history:\(result.targetKey)",
-                title: result.title,
-                subtitle: result.subtitle,
-                description: "Insert command at the active terminal prompt",
-                leadingIcon: sourceIcon(for: result.source),
-                badge: result.source.rawValue
-            ) {
-                insertHistoryCommand(command)
-            }
         }
-    }
-
-    static func lineAwareEditorLaunchPlan(
-        applicationName: String,
-        bundleIdentifier: String?,
-        path: String,
-        line: Int,
-        column: Int?
-    ) -> EditorLaunchPlan? {
-        IDEEditorNavigator.lineAwareEditorLaunchPlan(
-            applicationName: applicationName,
-            bundleIdentifier: bundleIdentifier,
-            path: path,
-            line: line,
-            column: column
-        )
     }
 
     private static func sourceIcon(for source: TerminalCommandPaletteResultSource) -> String {
         switch source {
         case .action:
             return "command"
-        case .symbol:
-            return "curlybraces"
-        case .file:
-            return "doc.text"
-        case .content:
-            return "text.magnifyingglass"
-        case .diagnostic:
-            return "exclamationmark.bubble"
-        case .history:
-            return "clock.arrow.circlepath"
         }
     }
 

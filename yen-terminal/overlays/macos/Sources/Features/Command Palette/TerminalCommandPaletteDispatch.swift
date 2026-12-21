@@ -80,10 +80,6 @@ extension TerminalCommandPaletteView {
         _ = TerminalSurfaceCommandLauncher.dispatch(command: command, to: surfaceView)
     }
 
-    func openSearchResultLocation(_ location: TerminalCommandPaletteLocation) {
-        Task { _ = await IDEEditorNavigator.open(location) }
-    }
-
     func insertHistoryCommand(_ command: String) {
         Self.insertCommand(command, into: surfaceView)
     }

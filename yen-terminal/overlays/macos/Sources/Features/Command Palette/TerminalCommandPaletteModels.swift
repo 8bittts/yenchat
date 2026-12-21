@@ -5,63 +5,6 @@ import Combine
 import SwiftUI
 import YENKit
 
-@MainActor
-final class TerminalCommandPaletteRepositoryWorkspaceModel: ObservableObject {
-    @Published private(set) var isRepositoryWorkspace = false
-
-    private let workflowTrustFilePathResolver: () -> String
-    private var currentWorkingDirectory: String?
-    private var eligibilityTask: Task<Void, Never>?
-
-    init(
-        workflowTrustFilePathResolver: @escaping () -> String = {
-            TerminalCommandPaletteView.repositoryWorkflowTrustFilePath()
-        }
-    ) {
-        self.workflowTrustFilePathResolver = workflowTrustFilePathResolver
-    }
-
-    func refresh(workingDirectory: String?) {
-        let normalizedWorkingDirectory = TerminalCommandPaletteView.normalizedWorkingDirectory(workingDirectory)
-        let workflowTrustFilePath = workflowTrustFilePathResolver()
-        currentWorkingDirectory = normalizedWorkingDirectory
-        eligibilityTask?.cancel()
-        eligibilityTask = nil
-        isRepositoryWorkspace = false
-
-        guard let normalizedWorkingDirectory else {
-            return
-        }
-
-        eligibilityTask = Task { [weak self] in
-            let isRepositoryWorkspace = await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
-                group.addTask(priority: .utility) {
-                    TerminalCommandPaletteView.repositoryWorkspaceEligibility(
-                        for: normalizedWorkingDirectory,
-                        workflowTrustFilePath: workflowTrustFilePath
-                    )
-                }
-                return await group.next() ?? false
-            }
-
-            guard !Task.isCancelled, let self else { return }
-            guard self.currentWorkingDirectory == normalizedWorkingDirectory else { return }
-            self.isRepositoryWorkspace = isRepositoryWorkspace
-        }
-    }
-
-    func reset() {
-        currentWorkingDirectory = nil
-        eligibilityTask?.cancel()
-        eligibilityTask = nil
-        isRepositoryWorkspace = false
-    }
-
-    deinit {
-        eligibilityTask?.cancel()
-    }
-}
-
 struct TerminalCommandPaletteJumpTargetSnapshot: Equatable {
     let objectID: ObjectIdentifier
     let surface: YEN.SurfaceView
@@ -74,6 +17,46 @@ struct TerminalCommandPaletteJumpTargetSnapshot: Equatable {
             lhs.title == rhs.title &&
             lhs.subtitle == rhs.subtitle &&
             lhs.tabColor == rhs.tabColor
+    }
+}
+
+extension TerminalCommandPaletteView {
+    static func loadJumpTargetSnapshots(
+        controllers: [TerminalController] = TerminalController.all
+    ) -> [TerminalCommandPaletteJumpTargetSnapshot] {
+        controllers.flatMap { controller -> [TerminalCommandPaletteJumpTargetSnapshot] in
+            guard let window = controller.window else { return [] }
+
+            let tabColor = (window as? TerminalWindow)?.tabColor ?? .none
+
+            return controller.surfaceTree.map { surface in
+                let terminalTitle = surface.title.isEmpty ? window.title : surface.title
+                let remote = surface.remotePaneIdentity
+                let jumpTitle = jumpDisplayTitle(
+                    terminalTitle: terminalTitle,
+                    titleOverride: controller.titleOverride
+                )
+                // A remote pane leads with its host, like its tab title.
+                let displayTitle = remote.map { RemotePanes.tabTitle(jumpTitle, host: $0.displayName) } ?? jumpTitle
+                let pwd = surface.pwd?.abbreviatedPath
+                // A remote pane's local directory belongs to the CLI, not the shell.
+                let subtitle: String? = if remote != nil {
+                    nil
+                } else if let pwd, !displayTitle.contains(pwd) {
+                    pwd
+                } else {
+                    nil
+                }
+
+                return TerminalCommandPaletteJumpTargetSnapshot(
+                    objectID: ObjectIdentifier(surface),
+                    surface: surface,
+                    title: displayTitle,
+                    subtitle: subtitle,
+                    tabColor: tabColor
+                )
+            }
+        }
     }
 }
 
