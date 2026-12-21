@@ -30,6 +30,7 @@ Dates are the evidence in this doc; the owner docs carry none.
   The menu also asks Claude Code for usage in the background for the Fable bar, because Claude Code 2.1.325 stopped sending per-model limits to the statusline and refreshes its usage cache only on a fetch.
 - 2026-12-06: the operator approves rebuilding the native app as one tracked YEN app on libghostty, to replace the generated mirror and the overlay pipeline ([todos.md](todos.md)).
 - 2026-12-21: the operator decides that `2.000` ships without the IDE features, so that YEN is the fastest and trimmest complete terminal on libghostty ([todos.md](todos.md)).
+- 2026-12-21: after an audit of every feature YEN adds to the engine, the operator names the further removals for `2.000` ([todos.md](todos.md)).
   Two rules come with it: Ghostty is the feature baseline, and the rebuild admits code by acceptance row instead of porting legacy code.
   It ships as the next major release, and its upgrade floor is 1.313, the most recent release that day.
 
@@ -80,6 +81,8 @@ Dates are the evidence in this doc; the owner docs carry none.
   Each vendor audit gives every upstream Ghostty and `libghostty-vt` addition a disposition, and one table lists the opt-outs ([04-security.md](04-security.md#ghostty-feature-baseline)).
 - **YEN is a terminal, not an IDE.** `2.000` removes the `yen ide` command family, its shell hooks, the IDE palette actions and project search, the review workspaces and the `yen agents` board, because they made the CLI and each shell start heavier and a user who needs such a tool installs one (Timeline, 2026-12-21).
   A removed command prints a retirement line, and the app leaves the state 1.313 wrote for these features untouched ([todos.md](todos.md)).
+- **YEN bundles only what a terminal needs.** `2.000` removes `lazygit`, `btop`, `fastfetch`, the file browser's `ya`, `fd` and `rg`, the native browser, the window capture, `yen update`, the wallpaper's YouTube source, the welcome banner, the short wrapper names and the custom app icon, and Dictation starts only when the user turns it on (Timeline, 2026-12-21).
+  A user installs such a tool in one command, and macOS already provides the rest; `zmx` stays because sessions fail without it, and `yazi` stays as the file browser ([todos.md](todos.md)).
 - **The rebuild admits code; it does not port legacy.** The tracked app starts empty and takes one acceptance row at a time: code with a passing test moves unchanged, and a workaround, shim or path with no user contract stays behind ([todos.md](todos.md)).
 - **Ghostty is a generated upstream mirror.** YEN changes live in overlays, customizations and the patch pipeline, never in the mirror ([01-architecture.md](01-architecture.md), [04-security.md](04-security.md)).
 - **Native frameworks before bundled binaries.** Every bundled binary is pinned, inventoried and verified by the vendor audit ([04-security.md](04-security.md)).

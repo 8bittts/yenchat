@@ -32,8 +32,8 @@ A public release uses the existing release process and its own acceptance decisi
 #### Batch order
 
 1. Keep every guest record and row current against the Xcode 27.3 candidate: each coded guest run has its record, and the earlier phase checks and every guest row rest on it.
-2. [Remove the IDE features](#ide-removal--trim-the-product-before-the-candidate-is-built) before the next signed build and before more work on a row the removal retires.
-   That build carries the removal, and every guest record is renewed against it once.
+2. [Remove the IDE features](#ide-removal--trim-the-product-before-the-candidate-is-built) and finish the [2.000 trim](#2000-trim--remove-what-a-user-installs-in-one-command-and-what-is-not-terminal-work) before the next signed build and before more work on a row either one retires.
+   That build carries both, and every guest record is renewed against it once.
 3. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 4. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
 5. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
@@ -109,6 +109,33 @@ Rulings from the inventory:
 - [ ] **Exit.** The zero-reference scan passes, and the declared gates pass with no skipped test that was not skipped before.
   Measure what the removal bought against 1.313 with the `/benchmark` rules: the size of the bundled CLI and of the app bundle, and the time from pane start to first prompt in zsh and in bash.
   The operator approves the next signed build; then renew the 54 guest records and 6 build records that name `89092a06`, and run the native lanes.
+
+#### 2.000 trim — remove what a user installs in one command, and what is not terminal work
+
+This work makes YEN worse if a removed tool leaves a caller behind, if a kept feature loses a file it needs, or if a 1.313 user's state or muscle memory breaks without a clear line of text.
+The operator decided each item below by name on 2026-12-21, after an audit of every feature YEN adds to the engine ([Decisions](00-foundation.md#decisions)).
+The rules of the IDE removal apply here too: a failing test before each change, a retirement line for a removed `yen` subcommand, no read or write of the state 1.313 left, and no new check for a row this work retires.
+A removed bare wrapper gets no stub, so that the user's own installed tool runs.
+Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layouts, the tab sidebar, the Scratchpad, image paste, Settings and the bundled themes stay.
+
+- [ ] **Bundled tools.** Remove `lazygit` with `yengit`, `btop`, `fastfetch` and `yen bios`, and from the file browser `ya`, `fd` and `rg`.
+  `yazi` and its 3 preview helpers stay; rewrite the one `ya pub` line of `yazi.toml`, and let the browser's 2 search keys use the user's own tools.
+  Remove each tool's vendor script, notice, bundle step, wrapper, palette row, release-check line and arm64 list entry, so that `zmx` and `yazi` are the only vendored tools.
+- [ ] **Native browser.** Remove the browser preview, `yen web`, its 2 palette actions, its 2 link settings, its launch listener and its 2 link patches; a link opens in the default browser.
+  The guest harness for the `yen web` fix (`113-guest-web-fix.ts`) goes with it, and the question of that fix for 1.313 users is closed.
+- [ ] **Screenshot, `yen update` and the wallpaper's YouTube source.** Remove the window capture and its shortcut, the CLI version probe, and the run-time download of a third-party program; a YouTube wallpaper falls back to Demo, and its cached files are deleted by the cache cleanup.
+- [ ] **Dictation is opt-in.** A new install starts no key event tap, no timer and no onboarding window; a 1.313 user who already granted Accessibility keeps Dictation on.
+- [ ] **Shell start.** Remove the welcome banner, the short wrapper names (`fm`, `files`, `fetch`, `fast`, `monitor`, `resources`), the stubs that hide the system's `mail`, `calendar` and `chat`, and the `sw_vers` call of every `yen` command.
+- [ ] **Menu and build trims.** Remove the `btc.email` Help item and About button, the benchmark hook of the Release build, and the watch for the retired wallpaper app.
+- [ ] **Custom app icon.** Remove the Dock tile plug-in and record the `macos-icon` opt-out in the [baseline decisions](#ghostty-feature-baseline-decisions); a 1.313 user with a custom icon gets the YEN icon.
+- [ ] **Simplify the shell integration.** Load the engine's zsh and bash scripts unchanged and keep YEN's additions in one addendum file each, after a line-by-line account of what the forks changed.
+- [ ] **Simplify notification sounds and worktree labels.** Keep one sound choice, with a mapping for the stored per-stream keys, and refresh a worktree label from the pane's own signals instead of a `git` poll.
+- [ ] **Vendor `zmx` once.** The patch plan changes with the browser patches, so vendor `zmx` again from the merged tree and renew its build input id.
+- [ ] **Rows, documentation and public pages.** Retire each affected row as `not-applicable` with a reason that cites the decision, align the owner documents, and prepare the manual, `public/llms.txt`, the privacy text and the release note on the rebuild branch.
+  At the release, remove `public/whitepaper.pdf`, redirect its URL to the homepage and give `scripts/manual/28` another fixture.
+- [ ] **Exit.** Every declared gate passes, the merged tree compiles, and the native lanes pass on the main Mac.
+  The operator approved one Developer ID signing of that build, local only, and one sitting at the second Mac's guest after it.
+  Then renew the guest and build records, and measure the app and DMG sizes against the `1.313` budgets.
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
