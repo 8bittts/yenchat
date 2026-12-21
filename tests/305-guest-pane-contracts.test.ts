@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -9,7 +10,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	PANE_EPV_JUDGES,
 	PANE_JUDGES,
@@ -29,11 +30,13 @@ import {
 	PANE_FACTS,
 	PANE_OTHER_ROWS,
 	type PaneRecord,
+	PC_DIR,
 	PC_RUNS,
 	paneFindings,
 	paneLines,
 	paneSteps,
 	SESSIONS_KEY,
+	toolsScript,
 	ZSHRC,
 } from "../scripts/rebuild/lib/guest-pane-contracts";
 import { ECA_JUDGES } from "../scripts/rebuild/lib/guest-sessions-eca";
@@ -663,4 +666,146 @@ describe("the version fact against the real CLI", () => {
 		expect(controlV).toBe("V=0.0.0");
 		expect(versionCli("0.0.0", true)).toBe("p_version.cli=0");
 	});
+});
+
+const INTEGRATION_DIR = join(
+	ROOT,
+	"yen-terminal/customizations/shell-integration/zsh",
+);
+
+/**
+ * A scratch run in place of the guest's: `pc` stands for the guest's `PC`
+ * folder, `home` for its home, which is outside `pc` as in the guest (the CLI
+ * does not search down from the home or a folder above it), and `zdot` holds
+ * the bundled `.zshenv` beside the real integration, as the engine's ZDOTDIR does.
+ */
+interface LocalRun {
+	pc: string;
+	home: string;
+	zdot: string;
+	tmp: string;
+}
+
+function materialize(name: string, control: boolean): LocalRun {
+	const base = realpathSync(mkdtempSync(join(tmpdir(), `pc-${name}-`)));
+	const run: LocalRun = {
+		pc: join(base, "pc"),
+		home: join(base, "home"),
+		zdot: join(base, "zdot"),
+		tmp: join(base, "tmp"),
+	};
+	for (const dir of [run.home, run.zdot, run.tmp])
+		mkdirSync(dir, { recursive: true });
+	// The folders the tools step makes, read from its own mkdir line.
+	const mk = toolsScript(control)
+		.split("\n")
+		.find((l) => l.startsWith("mkdir -p "));
+	for (const m of (mk ?? "").matchAll(/"([^"]+)"/g))
+		mkdirSync((m[1] as string).replace(PC_DIR, run.pc), { recursive: true });
+	for (const l of LAUNCHES.flatMap((x) => x.panes))
+		mkdirSync(join(run.pc, "work", l), { recursive: true });
+	for (const [path, text] of Object.entries(filesOf(control))) {
+		const to = path.replace("$HOME", run.home).replace(PC_DIR, run.pc);
+		mkdirSync(dirname(to), { recursive: true });
+		writeFileSync(to, text.replaceAll(PC_DIR, run.pc), {
+			mode: /\/(stub|fake|pathres)\//.test(to) ? 0o755 : 0o644,
+		});
+	}
+	writeFileSync(
+		join(run.zdot, ".zshenv"),
+		readFileSync(join(INTEGRATION_DIR, ".zshenv")),
+	);
+	writeFileSync(
+		join(run.zdot, "yen-integration"),
+		readFileSync(join(INTEGRATION_DIR, "yen-integration.zsh")),
+	);
+	return run;
+}
+
+const dropRun = (run: LocalRun) =>
+	rmSync(dirname(run.pc), { recursive: true, force: true });
+
+/**
+ * Run a pane's lines, with any extra lines after them, in an interactive zsh
+ * under script(1), started through the bundled `.zshenv`; resolves with the
+ * exit status once the shell has ended. No app and no window is involved.
+ */
+async function paneShell(
+	run: LocalRun,
+	label: string,
+	env: Record<string, string>,
+	extra: string[] = [],
+): Promise<number> {
+	const job = join(run.pc, "job", `${label}.lines`);
+	if (extra.length > 0)
+		writeFileSync(job, `${readFileSync(job, "utf8")}\n${extra.join("\n")}`);
+	const ended = join(run.pc, "out", `${label}.ended`);
+	const p = Bun.spawn(
+		[
+			"/bin/sh",
+			"-c",
+			`while [ ! -e "${ended}" ]; do sleep 0.2; done | { perl -e 'alarm 50; exec @ARGV' /usr/bin/script -q /dev/null /bin/zsh -i > /dev/null 2>&1; rc=$?; : > "${ended}"; exit $rc; }`,
+		],
+		{
+			cwd: join(run.pc, "work", label),
+			env: {
+				HOME: run.home,
+				ZDOTDIR: run.zdot,
+				TERM: "xterm",
+				PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+				TMPDIR: run.tmp,
+				...env,
+			},
+			stdout: "ignore",
+			stderr: "ignore",
+		},
+	);
+	return await p.exited;
+}
+
+/** The pane markers a local pane wrote, as the collect step reads them. */
+const outChecks = (run: LocalRun, label: string): Record<string, string> => {
+	const f = join(run.pc, "out", `${label}.txt`);
+	const kv = Object.fromEntries(
+		(existsSync(f) ? readFileSync(f, "utf8") : "")
+			.split("\n")
+			.filter((l) => l.includes("="))
+			.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
+	);
+	return checksOf(kv);
+};
+const factHolds = (checks: Record<string, string>, fact: string) =>
+	judgePane(record("pc-candidate", checks)).find((f) => f.fact === fact)?.holds;
+
+describe("the ide-auto-context fact against the real CLI and integration", () => {
+	test("outside a project the root names the folder itself, as the row now states", () => {
+		const r = rowOf("ECA-ide-auto-context");
+		expect(String(r.expected)).not.toContain("cleared");
+		expect(String(r.expected)).toContain(
+			"in a folder with no project in or under it, it names that folder",
+		);
+		expect(toolsScript(false)).toContain(`"${PC_DIR}/none"`);
+	});
+
+	test("holds in the candidate's ide pane and fails in the control's", async () => {
+		const run = async (control: boolean) => {
+			const d = materialize(control ? "ide-control" : "ide", control);
+			const rc = await paneShell(d, "ide", { YEN_BIN_DIR: CLI_BIN }, ["exit"]);
+			const checks = outChecks(d, "ide");
+			dropRun(d);
+			return { rc, checks };
+		};
+		const [candidate, control] = await Promise.all([run(false), run(true)]);
+		expect(candidate.rc).toBe(0);
+		expect(candidate.checks).toEqual({
+			"ide.inside": "yes",
+			"ide.outside": "yes",
+			"ide.on-detected": "yes",
+			"ide.off-detects": "0",
+		});
+		expect(factHolds(candidate.checks, "ide-auto-context")).toBe(true);
+		expect(control.rc).toBe(0);
+		expect(control.checks["ide.outside"]).toBe("no");
+		expect(factHolds(control.checks, "ide-auto-context")).toBe(false);
+	}, 60_000);
 });
