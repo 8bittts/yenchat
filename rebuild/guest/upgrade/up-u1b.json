@@ -1,7 +1,7 @@
 {
 	"boot": {
 		"kickstart": false,
-		"ready_seconds": 37,
+		"ready_seconds": 39,
 		"session": {
 			"caffeinate": "yes",
 			"console_user": "self",
@@ -10,7 +10,7 @@
 			"locked": "no"
 		},
 		"start_exit": 0,
-		"start_seconds": 35
+		"start_seconds": 38
 	},
 	"browse": {
 		"at_prompt": true,
@@ -19,16 +19,19 @@
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 87,
-			"memory_free_percent": 77,
+			"disk_free_gib": 74,
+			"memory_free_percent": 75,
 			"pressure_level": 1
 		},
-		"stop_seconds": 10
+		"stop_seconds": 11
 	},
 	"cli_pins": {
 		"candidate": "8a4cbf57d40cff8f12f96dded64580b646a5f27d3fb7e352e8f574b2a6d5d490",
 		"file": "Contents/Resources/lib/ide/common.sh",
 		"release": "3ec91dd589922d0f89ec237c2ce7c91d0f7234ee7e093d62aaeab28d96958fa4"
+	},
+	"collection": {
+		"archive_sha256": "000348230275685272c43fa38b62d966e74fa19958521b94298fa75a09d1aad4"
 	},
 	"config_keys": {
 		".config/yen/config": [
@@ -338,10 +341,10 @@
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.tty",
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.owner",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.tty",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.zmx",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.owner",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.tty",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.zmx",
 				"bin",
 				"logs"
 			],
@@ -349,10 +352,10 @@
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.tty",
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.owner",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.tty",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.zmx",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.owner",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.tty",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.zmx",
 				"bin",
 				"logs"
 			],
@@ -360,10 +363,10 @@
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.owner",
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.tty",
 				"0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9.zmx",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.owner",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.tty",
-				"197F0A8B-DC91-4E7E-A199-9E1DF20C7752.zmx",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.owner",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.tty",
+				"F4762A33-9E79-42D0-BDBF-2B330A2CD71D.zmx",
 				"bin",
 				"logs"
 			]
@@ -485,12 +488,12 @@
 				"com.apple.GenerativeFunctions.agentstored.plist",
 				"com.apple.GenerativeModels.AgentSessionKit.plist",
 				"com.apple.HIToolbox.plist",
+				"com.apple.IMCoreSpotlight.plist",
 				"com.apple.LaunchServices",
 				"com.apple.MCX.plist",
 				"com.apple.MenuBarAgent.plist",
 				"com.apple.MobileSMS.plist",
 				"com.apple.PersonalAudio.plist",
-				"com.apple.SafariBookmarksSyncAgent.plist",
 				"com.apple.ScreenTimeSettingsAgent.plist",
 				"com.apple.ServicesMenu.Services.plist",
 				"com.apple.SetupAssistant.plist",
@@ -538,7 +541,6 @@
 				"com.apple.homed.plist",
 				"com.apple.iCal.plist",
 				"com.apple.iChat.plist",
-				"com.apple.iCloudNotificationAgent.plist",
 				"com.apple.icloud.findmydeviced.findmydevice-user-agent.plist",
 				"com.apple.icloud.searchpartyuseragent.plist",
 				"com.apple.identityservicesd.plist",
@@ -552,7 +554,6 @@
 				"com.apple.imessage.plist",
 				"com.apple.imservice.ids.FaceTime.plist",
 				"com.apple.imservice.ids.iMessage.plist",
-				"com.apple.inputAnalytics.serverStats.plist",
 				"com.apple.itunescloud.daemon.plist",
 				"com.apple.itunescloud.plist",
 				"com.apple.itunescloudd.plist",
@@ -588,9 +589,7 @@
 				"com.apple.sharingd.plist",
 				"com.apple.siri.context.service.plist",
 				"com.apple.siri.morphun.plist",
-				"com.apple.siri.shortcuts.plist",
 				"com.apple.sociallayerd.CloudKit.ckwriter.plist",
-				"com.apple.spaces.plist",
 				"com.apple.spotlightknowledged.pipeline.plist",
 				"com.apple.suggestions.TextUnderstandingObserver.plist",
 				"com.apple.suggestions.plist",
@@ -639,7 +638,6 @@
 				"com.apple.CommCenter.counts.plist",
 				"com.apple.CoreGraphics.plist",
 				"com.apple.DataDeliveryServices.plist",
-				"com.apple.DiagnosticExtensions.extensionTracker.plist",
 				"com.apple.DictionaryServices.plist",
 				"com.apple.DuetExpertCenter.AppPredictionExpert.plist",
 				"com.apple.FolderActionsDispatcher.plist",
@@ -656,12 +654,12 @@
 				"com.apple.PersonalAudio.plist",
 				"com.apple.ReportCrash.plist",
 				"com.apple.ReportCrashService.plist",
-				"com.apple.SafariBookmarksSyncAgent.plist",
 				"com.apple.ScreenTimeSettingsAgent.plist",
 				"com.apple.ServicesMenu.Services.plist",
 				"com.apple.SetupAssistant.plist",
 				"com.apple.SpeakSelection.plist",
 				"com.apple.Spotlight.plist",
+				"com.apple.SpotlightKnowledge.plist",
 				"com.apple.SpotlightResources.Defaults.plist",
 				"com.apple.StatusKitAgent.plist",
 				"com.apple.TTY.plist",
@@ -707,7 +705,6 @@
 				"com.apple.homed.plist",
 				"com.apple.iCal.plist",
 				"com.apple.iChat.plist",
-				"com.apple.iCloudNotificationAgent.plist",
 				"com.apple.icloud.findmydeviced.findmydevice-user-agent.plist",
 				"com.apple.icloud.searchpartyuseragent.plist",
 				"com.apple.identityservicesd.plist",
@@ -742,6 +739,7 @@
 				"com.apple.network.ServiceDiscovery.plist",
 				"com.apple.networkserviceproxy.plist",
 				"com.apple.parsecd.plist",
+				"com.apple.passd.class-d.plist",
 				"com.apple.passd.plist",
 				"com.apple.proactive.PersonalizationPortrait.plist",
 				"com.apple.quicklook.ThumbnailsAgent.plist",
@@ -762,6 +760,7 @@
 				"com.apple.sociallayerd.CloudKit.ckwriter.plist",
 				"com.apple.spaces.plist",
 				"com.apple.spotlightknowledged.pipeline.plist",
+				"com.apple.stockholm.plist",
 				"com.apple.suggestions.TextUnderstandingObserver.plist",
 				"com.apple.suggestions.plist",
 				"com.apple.symbolichotkeys.plist",
@@ -835,8 +834,10 @@
 				"com.apple.SetupAssistant.plist",
 				"com.apple.SpeakSelection.plist",
 				"com.apple.Spotlight.plist",
+				"com.apple.SpotlightKnowledge.plist",
 				"com.apple.SpotlightResources.Defaults.plist",
 				"com.apple.StatusKitAgent.plist",
+				"com.apple.StocksKitService.plist",
 				"com.apple.TTY.plist",
 				"com.apple.TelephonyUtilities.plist",
 				"com.apple.TelephonyUtilities.sharePlayAppPolicies.plist",
@@ -939,6 +940,7 @@
 				"com.apple.spaces.plist",
 				"com.apple.spotlightknowledged.pipeline.plist",
 				"com.apple.stockholm.plist",
+				"com.apple.stocks.stockskit.plist",
 				"com.apple.suggestions.TextUnderstandingObserver.plist",
 				"com.apple.suggestions.plist",
 				"com.apple.symbolichotkeys.plist",
@@ -1014,8 +1016,10 @@
 				"com.apple.SetupAssistant.plist",
 				"com.apple.SpeakSelection.plist",
 				"com.apple.Spotlight.plist",
+				"com.apple.SpotlightKnowledge.plist",
 				"com.apple.SpotlightResources.Defaults.plist",
 				"com.apple.StatusKitAgent.plist",
+				"com.apple.StocksKitService.plist",
 				"com.apple.TTY.plist",
 				"com.apple.TV.plist",
 				"com.apple.TelephonyUtilities.plist",
@@ -1121,6 +1125,7 @@
 				"com.apple.spaces.plist",
 				"com.apple.spotlightknowledged.pipeline.plist",
 				"com.apple.stockholm.plist",
+				"com.apple.stocks.stockskit.plist",
 				"com.apple.suggestions.TextUnderstandingObserver.plist",
 				"com.apple.suggestions.plist",
 				"com.apple.symbolichotkeys.plist",
@@ -1144,6 +1149,14 @@
 				"sharedfilelistd.plist",
 				"systemgroup.com.apple.icloud.searchpartyd.sharedsettings.plist"
 			]
+		},
+		"Movies": {
+			"s0": null,
+			"s1": null,
+			"s2": null,
+			"s3": [
+				"TV"
+			]
 		}
 	},
 	"dock": null,
@@ -1152,12 +1165,22 @@
 			{
 				"change": "added",
 				"domain": "host~NSGlobalDomain",
+				"key": "com.apple.gms.availability.unifiedReasons"
+			},
+			{
+				"change": "added",
+				"domain": "host~NSGlobalDomain",
 				"key": "com.apple.gms.availability.useCaseReadiness"
 			},
 			{
-				"change": "changed",
-				"domain": "host~com.apple.configurationprofiles.user",
-				"key": "Workaround_22455316"
+				"change": "added",
+				"domain": "host~NSGlobalDomain",
+				"key": "com.apple.gms.enhancedSiri.lastUpdated"
+			},
+			{
+				"change": "added",
+				"domain": "host~NSGlobalDomain",
+				"key": "com.apple.gms.enhancedSiri.reasons"
 			},
 			{
 				"change": "added",
@@ -1167,7 +1190,17 @@
 			{
 				"change": "added",
 				"domain": "host~com.apple.systemsettings.extensions",
+				"key": "force-state-indexing start time"
+			},
+			{
+				"change": "added",
+				"domain": "host~com.apple.systemsettings.extensions",
 				"key": "osVersion"
+			},
+			{
+				"change": "added",
+				"domain": "host~com.apple.systemsettings.extensions",
+				"key": "sessionUUID"
 			},
 			{
 				"change": "added",
@@ -1194,42 +1227,9 @@
 				"key": "SKDUserDefaultsRoot"
 			},
 			{
-				"change": "domain-added",
-				"domain": "user~com.apple.DiagnosticExtensions.extensionTracker"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.DiagnosticExtensions.extensionTracker",
-				"key": "com.apple.DiagnosticExtensions.extensionTracker"
-			},
-			{
 				"change": "added",
 				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
 				"key": "ATXAppLaunchMonitor_LastLaunchWasHomescreen"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
-				"key": "com.apple.duetexpertd.MMUpdateMonitor.PredictionCount"
-			},
-			{
-				"change": "domain-added",
-				"domain": "user~com.apple.IMCoreSpotlight"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.IMCoreSpotlight",
-				"key": "IMCSDefaultsVersion"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.IMCoreSpotlight",
-				"key": "IMCSDoNotIndexProductBuildVersion"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.IMCoreSpotlight",
-				"key": "IMDIndexingLastThrottleState"
 			},
 			{
 				"change": "domain-added",
@@ -1261,12 +1261,41 @@
 			},
 			{
 				"change": "domain-added",
+				"domain": "user~com.apple.SpotlightKnowledge"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SpotlightKnowledge",
+				"key": "hdbCutover.mail.evaluationCount"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SpotlightKnowledge",
+				"key": "hdbCutover.mail.firstEvaluated"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SpotlightKnowledge",
+				"key": "osVersion.current"
+			},
+			{
+				"change": "domain-added",
 				"domain": "user~com.apple.Wallet"
 			},
 			{
 				"change": "added",
 				"domain": "user~com.apple.Wallet",
 				"key": "whatsnew.availableFeatures"
+			},
+			{
+				"change": "removed",
+				"domain": "user~com.apple.appstored",
+				"key": "TargetDateCacheDelete Push"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.contextsync.subscriptions",
+				"key": "lastBootUUID"
 			},
 			{
 				"change": "changed",
@@ -1284,26 +1313,6 @@
 				"key": "recent-apps"
 			},
 			{
-				"change": "changed",
-				"domain": "user~com.apple.facetime.bag",
-				"key": "CacheTime"
-			},
-			{
-				"change": "changed",
-				"domain": "user~com.apple.facetime.bag",
-				"key": "CachedBag"
-			},
-			{
-				"change": "changed",
-				"domain": "user~com.apple.facetime.bag",
-				"key": "CachedSignature"
-			},
-			{
-				"change": "changed",
-				"domain": "user~com.apple.facetime.bag",
-				"key": "Date"
-			},
-			{
 				"change": "domain-added",
 				"domain": "user~com.apple.fileproviderd"
 			},
@@ -1319,12 +1328,27 @@
 			{
 				"change": "added",
 				"domain": "user~com.apple.generativesearch",
+				"key": "FeatureEnablementTracker.ready.mail"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.generativesearch",
+				"key": "FeatureEnablementTracker.timestamp.mail"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.generativesearch",
 				"key": "hasSynchronizedGenerationVersion"
 			},
 			{
 				"change": "changed",
 				"domain": "user~com.apple.gms.availability",
 				"key": "com.apple.gms.availability.updatedSinceBootUUID"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.gms.availability",
+				"key": "com.apple.gms.enhancedSiri.bootUUID"
 			},
 			{
 				"change": "removed",
@@ -1352,19 +1376,27 @@
 				"key": "kCalDBLastSpotLightIndexVersion"
 			},
 			{
-				"change": "changed",
-				"domain": "user~com.apple.networkserviceproxy",
-				"key": "NSPConfiguration"
+				"change": "domain-added",
+				"domain": "user~com.apple.inputAnalytics.serverStats"
 			},
 			{
-				"change": "changed",
-				"domain": "user~com.apple.networkserviceproxy",
-				"key": "NSPSignatureInfo"
+				"change": "added",
+				"domain": "user~com.apple.inputAnalytics.serverStats",
+				"key": "serviceStartCount"
 			},
 			{
 				"change": "added",
 				"domain": "user~com.apple.parsecd",
 				"key": "download_resources"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.passd.class-d"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.passd.class-d",
+				"key": "secure-element-passes-available"
 			},
 			{
 				"change": "added",
@@ -1406,12 +1438,26 @@
 			},
 			{
 				"change": "domain-added",
+				"domain": "user~com.apple.spaces"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.spaces",
+				"key": "SpacesDisplayConfiguration"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.spotlightknowledged.pipeline",
+				"key": "SKDUserDefaultsRoot"
+			},
+			{
+				"change": "domain-added",
 				"domain": "user~com.apple.systemsettingsagent"
 			},
 			{
 				"change": "added",
 				"domain": "user~com.apple.systemsettingsagent",
-				"key": "lastIndexed_OpenEnergySettingsDeepLink.EnergySettingsDeepLink"
+				"key": "lastIndexed_PlaceholderOpenLoginItemsSettingsDeepLink.PlaceholderLoginItemsSettingsDeepLink"
 			},
 			{
 				"change": "changed",
@@ -1478,17 +1524,7 @@
 			{
 				"change": "changed",
 				"domain": "host~NSGlobalDomain",
-				"key": "com.apple.gms.availability.unifiedReasons"
-			},
-			{
-				"change": "added",
-				"domain": "host~NSGlobalDomain",
 				"key": "com.apple.gms.enhancedSiri.lastUpdated"
-			},
-			{
-				"change": "added",
-				"domain": "host~NSGlobalDomain",
-				"key": "com.apple.gms.enhancedSiri.reasons"
 			},
 			{
 				"change": "changed",
@@ -1504,6 +1540,11 @@
 				"change": "changed",
 				"domain": "user~ContextStoreAgent",
 				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertLocalEventsNotification:/app/usageActivityDate"
+			},
+			{
+				"change": "changed",
+				"domain": "user~TokenBucketRateLimiter",
+				"key": "SKDUserDefaultsRoot"
 			},
 			{
 				"change": "changed",
@@ -1545,9 +1586,13 @@
 				"key": "AVTUIGlobalPreferencesFlushStickersCache"
 			},
 			{
-				"change": "changed",
-				"domain": "user~com.apple.CloudKit",
-				"key": "AccountInfoValidationCounter"
+				"change": "domain-added",
+				"domain": "user~com.apple.DiagnosticExtensions.extensionTracker"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DiagnosticExtensions.extensionTracker",
+				"key": "com.apple.DiagnosticExtensions.extensionTracker"
 			},
 			{
 				"change": "added",
@@ -1570,21 +1615,6 @@
 				"key": "modeAppSessionPipelineLastRunTimestampKey"
 			},
 			{
-				"change": "added",
-				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
-				"key": "modeDeviceUsagePipelineLastKnownModeKey"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
-				"key": "modeDeviceUsagePipelineLastRunTimestampKey"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
-				"key": "suggestionsMetricsTimestamp"
-			},
-			{
 				"change": "domain-added",
 				"domain": "user~com.apple.Safari.PasswordBreachAgent"
 			},
@@ -1594,9 +1624,32 @@
 				"key": "WBSPasswordBreachConfigurationBagLastUpdate"
 			},
 			{
+				"change": "domain-added",
+				"domain": "user~com.apple.SafariBookmarksSyncAgent"
+			},
+			{
 				"change": "added",
-				"domain": "user~com.apple.Spotlight",
-				"key": "ModelName"
+				"domain": "user~com.apple.SafariBookmarksSyncAgent",
+				"key": "NewestLaunchedSafariBookmarksSyncAgentVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SafariBookmarksSyncAgent",
+				"key": "NewestLaunchedSafariSyncControllerOSVersion"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.SpotlightKnowledge",
+				"key": "hdbCutover.mail.evaluationCount"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.StocksKitService"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.StocksKitService",
+				"key": "configuration"
 			},
 			{
 				"change": "added",
@@ -1639,18 +1692,18 @@
 				"key": "CSReceiverBundleIdentifierState"
 			},
 			{
-				"change": "changed",
-				"domain": "user~com.apple.gms.availability",
-				"key": "com.apple.gms.enhancedSiri.bootUUID"
-			},
-			{
 				"change": "domain-added",
-				"domain": "user~com.apple.passd.class-d"
+				"domain": "user~com.apple.iCloudNotificationAgent"
 			},
 			{
 				"change": "added",
-				"domain": "user~com.apple.passd.class-d",
-				"key": "secure-element-passes-available"
+				"domain": "user~com.apple.iCloudNotificationAgent",
+				"key": "com.apple.iCloudNotification.sessionUUID"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.networkserviceproxy",
+				"key": "NSPConfiguration"
 			},
 			{
 				"change": "added",
@@ -1682,6 +1735,11 @@
 			},
 			{
 				"change": "changed",
+				"domain": "user~com.apple.spaces",
+				"key": "SpacesDisplayConfiguration"
+			},
+			{
+				"change": "changed",
 				"domain": "user~com.apple.spotlightknowledged.pipeline",
 				"key": "SKDUserDefaultsRoot"
 			},
@@ -1696,6 +1754,20 @@
 			},
 			{
 				"change": "domain-added",
+				"domain": "user~com.apple.stocks.stockskit"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.stocks.stockskit",
+				"key": "user_id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSoundSettingsDeepLink.SoundSettingsDeepLink"
+			},
+			{
+				"change": "domain-added",
 				"domain": "user~com.apple.tipsd"
 			},
 			{
@@ -1707,6 +1779,11 @@
 				"change": "added",
 				"domain": "user~com.apple.tipsd",
 				"key": "Experiment"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.tipsd",
+				"key": "SearchItemIndexerSchemaVersion"
 			},
 			{
 				"change": "added",
@@ -1732,6 +1809,11 @@
 				"change": "added",
 				"domain": "user~com.apple.tipsd",
 				"key": "TPSLastMajorVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.tipsd",
+				"key": "TPSSearchIndexLastClientState_com.apple.tips_tips"
 			},
 			{
 				"change": "added",
@@ -1806,6 +1888,11 @@
 			},
 			{
 				"change": "changed",
+				"domain": "host~com.apple.configurationprofiles.user",
+				"key": "Workaround_22455316"
+			},
+			{
+				"change": "changed",
 				"domain": "user~ContextStoreAgent",
 				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertEventsNotification:/app/usageActivityDate"
 			},
@@ -1813,11 +1900,6 @@
 				"change": "changed",
 				"domain": "user~ContextStoreAgent",
 				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertLocalEventsNotification:/app/usageActivityDate"
-			},
-			{
-				"change": "changed",
-				"domain": "user~TokenBucketRateLimiter",
-				"key": "SKDUserDefaultsRoot"
 			},
 			{
 				"change": "domain-added",
@@ -1895,8 +1977,28 @@
 			},
 			{
 				"change": "changed",
+				"domain": "user~com.apple.CloudKit",
+				"key": "AccountInfoValidationCounter"
+			},
+			{
+				"change": "added",
 				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
-				"key": "ATXUpdatePredictionsLoggerCountsDictionary-ActionPredictions"
+				"key": "modeDeviceUsagePipelineLastKnownModeKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
+				"key": "modeDeviceUsagePipelineLastRunTimestampKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
+				"key": "suggestionsMetricsTimestamp"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.Spotlight",
+				"key": "ModelName"
 			},
 			{
 				"change": "domain-added",
@@ -1992,18 +2094,178 @@
 			},
 			{
 				"change": "added",
+				"domain": "user~com.apple.siri.shortcuts",
+				"key": "WFSpotlightIndexedSchemaVersion"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.spaces",
+				"key": "SpacesDisplayConfiguration"
+			},
+			{
+				"change": "added",
 				"domain": "user~com.apple.systemsettingsagent",
 				"key": "lastIndexed_OpenAppleAccountSettingsDeepLink.AppleAccountSettingsDeepLink"
 			},
 			{
 				"change": "added",
 				"domain": "user~com.apple.systemsettingsagent",
-				"key": "lastIndexed_OpenBatterSettingsDeepLink.BatterySettingsDeepLink"
+				"key": "lastIndexed_OpenAutomaticallySetDateTimeSetting.AutoDateTimeEntity"
 			},
 			{
 				"change": "added",
 				"domain": "user~com.apple.systemsettingsagent",
-				"key": "lastIndexed_OpenControlCenterSettingsSettingsDeepLink.ControlCenterSettingsSettingsDeepLink"
+				"key": "lastIndexed_OpenAutomaticallySetTimeZoneSetting.AutoTimeZoneEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenBluetoothSettingsDeepLink.BluetoothSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenCDsAndDvDsSettingsExtensionSettingsDeepLink.CDsAndDvDsSettingsExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenClassKitSettingsSettingsDeepLink.ClassKitSettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenConfiguredInternetAccountSettings.InternetAccountEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenCurrentTimeZoneSetting.TimeZoneEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenDateAndTimeExtensionSettingsDeepLink.DateAndTimeExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenDesktopSettingsSettingsDeepLink.DesktopSettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenFamilySettingsSettingsDeepLink.FamilySettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenFocusSettingsExtensionSettingsDeepLink.FocusEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenGameControllerMacSettingsSettingsDeepLink.GameControllerMacSettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenInternetAccountsSettings.InternetAccountsDeepLinks"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenKeyboardSettingsSettingsDeepLink.KeyboardSettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenLocalizationSettingsDeepLink.LocalizationSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenMouseExtensionSettingsDeepLink.MouseExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenNotificationCenterEntity.NotificationCenterEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenNotificationsSettingsSettingsDeepLink.NotificationsSettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSoftwareUpdateSettingsExtensionSettingsDeepLink.SoftwareUpdateSettingsExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSoundSettingsFeedbackSoundEntity.SoundSettingsFeedbackSoundEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSoundSettingsInterfaceEffectsEntity.SoundSettingsInterfaceEffectsEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenStorageSettingsDeepLink.StorageSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenTimeMachineSettingsSettingsDeepLink.TimeMachineSettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenTwentyFourHourTimeSetting.HourFormatEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenVpnSettingsDeepLink.VpnSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenWallpaperSettingsDeepLink.WallpaperSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenWiFiSettingsDeepLink.WiFiSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenAppearanceSettingsDeepLink.PlaceholderAppearanceSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenSharingSettingsDeepLink.PlaceholderSharingSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenTransferResetExtensionSettingsDeepLink.PlaceholderTransferResetExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenUsersGroupsSettingsDeepLink.PlaceholderUsersGroupsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PrefPanesOpenDeepLink.PrefPanesDeepLink"
 			},
 			{
 				"change": "changed",
@@ -2198,25 +2460,25 @@
 			"s2": "F 0644 61 fd01cfe634da39a58920e3ece451701165fb36d4da12488f6b7290458033b039",
 			"s3": "F 0644 61 fd01cfe634da39a58920e3ece451701165fb36d4da12488f6b7290458033b039"
 		},
-		".local/state/yen/zmx/197F0A8B-DC91-4E7E-A199-9E1DF20C7752": {
+		".local/state/yen/zmx/F4762A33-9E79-42D0-BDBF-2B330A2CD71D": {
 			"s0": null,
 			"s1": "S 0755 0 -",
 			"s2": "S 0755 0 -",
 			"s3": "S 0755 0 -"
 		},
-		".local/state/yen/zmx/197F0A8B-DC91-4E7E-A199-9E1DF20C7752.owner": {
+		".local/state/yen/zmx/F4762A33-9E79-42D0-BDBF-2B330A2CD71D.owner": {
 			"s0": null,
-			"s1": "F 0644 43 bf79349dcfeccfcb962e3e96ab165173f939ecd32d581bbda38b4d49504f1fee",
-			"s2": "F 0644 43 c1cc872697e7358a3686e184064f56f68e4ad0104d6c6562860dfc3d9e27dc38",
-			"s3": "F 0644 43 21b78d40d5c890c13404a596258793a7d15d8c500ab765b167c905e12776d4e2"
+			"s1": "F 0644 43 4621c21903353c1d948b10fb1b60d512a2d8a2eda1131a9059a0b6d715432d6d",
+			"s2": "F 0644 43 a0a37f012788df3b3b69291321c26ae0a5b46a223d300c59f2029564c087b0d0",
+			"s3": "F 0644 43 0910ca543390d4280995f1a022d125e914a5b21b5f45ab4cf106f6ba123d1bd4"
 		},
-		".local/state/yen/zmx/197F0A8B-DC91-4E7E-A199-9E1DF20C7752.tty": {
+		".local/state/yen/zmx/F4762A33-9E79-42D0-BDBF-2B330A2CD71D.tty": {
 			"s0": null,
 			"s1": "F 0600 12 0352e072fb59863170224b0f6204aa00d7dcf642c584fd2c1114851536829ba4",
 			"s2": "F 0600 12 0352e072fb59863170224b0f6204aa00d7dcf642c584fd2c1114851536829ba4",
 			"s3": "F 0600 12 0352e072fb59863170224b0f6204aa00d7dcf642c584fd2c1114851536829ba4"
 		},
-		".local/state/yen/zmx/197F0A8B-DC91-4E7E-A199-9E1DF20C7752.zmx": {
+		".local/state/yen/zmx/F4762A33-9E79-42D0-BDBF-2B330A2CD71D.zmx": {
 			"s0": null,
 			"s1": "F 0644 61 457053771395232c50dea8de350e8aafdd5bdf8022d85bcf912a53383a46be72",
 			"s2": "F 0644 61 457053771395232c50dea8de350e8aafdd5bdf8022d85bcf912a53383a46be72",
@@ -2240,17 +2502,17 @@
 			"s2": "D 0700 0 -",
 			"s3": "D 0700 0 -"
 		},
-		".local/state/yen/zmx/logs/197F0A8B-DC91-4E7E-A199-9E1DF20C7752.log": {
+		".local/state/yen/zmx/logs/F4762A33-9E79-42D0-BDBF-2B330A2CD71D.log": {
 			"s0": null,
-			"s1": "F 0640 2354 015bef08a58ba430b829d26663d1177b44b9f85dbe32601fea467d2a692b8a31",
-			"s2": "F 0640 4250 3e8c634d0896d15cd643b2034370fa192d2159081432748c7d18f3acd29bb735",
-			"s3": "F 0640 5650 991d3dcdbaabb923cee9e4494ead7a13bca681e81dd69053fc2b87d0e104d1c8"
+			"s1": "F 0640 2464 8b4dce5969a5d86512fdb0a0598991a0b9d95ad574eebbb779f72e367efcb88c",
+			"s2": "F 0640 4528 13948c83cdb0ab968a27717c41a58588c30c09add52dcb9eb442d35b0e4b41a4",
+			"s3": "F 0640 5871 f98c7387ed51b2b0d395c12a0d04f6156633d89c281954bcbc3d912fc52c66b5"
 		},
 		".local/state/yen/zmx/logs/zmx.log": {
 			"s0": null,
-			"s1": "F 0640 934 ab76c2090989a83892560f1d5b049d4cb6cd1029dbe4e8f9bc712a213cab631e",
-			"s2": "F 0640 1709 72315bca800e20806f538ed51bb645ed6fd5ab496b433ff65ab1aba485666925",
-			"s3": "F 0640 2160 b495df758dfe32fe745d447eb98d4d9648d0f4c7c3efd1bb4f54c8d10970f98b"
+			"s1": "F 0640 934 43e07e9d27134d0e6b81ec30dbc5a39e9324e49d16be54673943fdb8ba783657",
+			"s2": "F 0640 1709 33118794b805b648785e4c402a95186cab4006e2b531db25b4367bbde960e67f",
+			"s3": "F 0640 2160 d9341b8df468347df29c88a242455159e6b8c8d02a8e7c5ffb209a8a5da2c11b"
 		},
 		".ssh": {
 			"s0": "D 0700 0 -",
@@ -2356,9 +2618,9 @@
 		},
 		"Library/Preferences/com.yenchat.yen.plist": {
 			"s0": "F 0600 3331 df9582eb33f37e97185f9ae7435860e734bb15c8cdeadbe549c5663d4be2b0b4",
-			"s1": "F 0600 3498 a7478c9be0e3b93445fd461117ef94c2734a2980de60eafd893171972f70833d",
-			"s2": "F 0600 3508 d6ac81936d004fbc4a99c92bdc19f4001ab1e935da54765fc64da0efb743b2fd",
-			"s3": "F 0600 3538 d4406288c8e25e96634bd7c6f334af0f458560d945abd1d9e9b132cb719dabce"
+			"s1": "F 0600 3498 59d5fd8b4dc553b64c065e7c5dc5d2dfec3bba72cd34a03f6849fa16c08af7d8",
+			"s2": "F 0600 3508 6f2d8670bf1c601a356899d4a18b52d010927240e8731f211b28cd23c97dd528",
+			"s3": "F 0600 3538 a0e55fc02ede0cadbddae6296514ca6a451736bf7ffd5f9059ec896fa12072b5"
 		}
 	},
 	"evidence": "executed",
@@ -2367,29 +2629,29 @@
 	"home": "current",
 	"home_media": {
 		"dirs": {
-			"Movies": 171,
-			"Movies/TV": 171,
+			"Movies": 184,
+			"Movies/TV": 184,
 			"Music": null,
 			"Pictures": null
 		},
 		"launches": {
 			"1": 0,
-			"2": 72,
-			"3": 139
+			"2": 74,
+			"3": 141
 		}
 	},
 	"host_before": {
-		"disk_free_gib": 87,
-		"memory_free_percent": 81,
+		"disk_free_gib": 74,
+		"memory_free_percent": 75,
 		"pressure_level": 1
 	},
 	"icon": {
 		"c1": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "68726",
-			"icon_mtime": "1797771835",
-			"icon_rsrc_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"icon_inode": "65422",
+			"icon_mtime": "1797803159",
+			"icon_rsrc_sha256": "f8a3f01e5f58b9f155a4076b706e480a7367e2d209965882e4158a63903b9361",
 			"pref_CustomYENIcon": "absent|",
 			"pref_CustomYENIcon2": "data|78a00a42f4597fa05a4b7599af653e37032b12e8255599a4f4aca6f2816161ed",
 			"pref_CustomYENIconApplied": "absent|",
@@ -2398,8 +2660,8 @@
 		"r1": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "60472",
-			"icon_mtime": "1797771763",
+			"icon_inode": "60464",
+			"icon_mtime": "1797803085",
 			"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 			"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
 			"pref_CustomYENIcon2": "absent|",
@@ -2409,8 +2671,8 @@
 		"r2": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "77994",
-			"icon_mtime": "1797771902",
+			"icon_inode": "73138",
+			"icon_mtime": "1797803225",
 			"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 			"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
 			"pref_CustomYENIcon2": "data|78a00a42f4597fa05a4b7599af653e37032b12e8255599a4f4aca6f2816161ed",
@@ -2428,8 +2690,8 @@
 		"s1": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "60472",
-			"icon_mtime": "1797771763",
+			"icon_inode": "60464",
+			"icon_mtime": "1797803085",
 			"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 			"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
 			"pref_CustomYENIcon2": "absent|",
@@ -2439,9 +2701,9 @@
 		"s2": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "68726",
-			"icon_mtime": "1797771835",
-			"icon_rsrc_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"icon_inode": "65422",
+			"icon_mtime": "1797803159",
+			"icon_rsrc_sha256": "f8a3f01e5f58b9f155a4076b706e480a7367e2d209965882e4158a63903b9361",
 			"pref_CustomYENIcon": "absent|",
 			"pref_CustomYENIcon2": "data|78a00a42f4597fa05a4b7599af653e37032b12e8255599a4f4aca6f2816161ed",
 			"pref_CustomYENIconApplied": "absent|",
@@ -2450,8 +2712,8 @@
 		"s3": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "77994",
-			"icon_mtime": "1797771902",
+			"icon_inode": "73138",
+			"icon_mtime": "1797803225",
 			"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 			"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
 			"pref_CustomYENIcon2": "data|78a00a42f4597fa05a4b7599af653e37032b12e8255599a4f4aca6f2816161ed",
@@ -2464,11 +2726,11 @@
 		"cli_lib_sha256": "8a4cbf57d40cff8f12f96dded64580b646a5f27d3fb7e352e8f574b2a6d5d490",
 		"detect_wait_seconds": "1",
 		"root_bin_dir": "/Applications/YEN.app/Contents/Resources/bin",
-		"root_pid": "1655",
+		"root_pid": "1656",
 		"root_project": "project",
 		"root_tries": "0",
-		"watch_1": "ide detect --cached --format env|yes|0.3|/Applications/YEN.app/Contents/Resources/commands/core/ide",
-		"watch_2": "ide detect --cached --format env|yes|0.4|/Applications/YEN.app/Contents/Resources/commands/core/ide",
+		"watch_1": "ide detect --cached --format env|yes|1.0|/Applications/YEN.app/Contents/Resources/commands/core/ide",
+		"watch_2": "ide detect --cached --format env|yes|1.1|/Applications/YEN.app/Contents/Resources/commands/core/ide",
 		"watch_lines": "2"
 	},
 	"kind": "upgrade-acceptance",
@@ -2483,18 +2745,18 @@
 			"bin_mode": "700",
 			"dir_mode": "700",
 			"history_bytes": "372",
-			"kept_pid": "1655",
+			"kept_pid": "1656",
 			"mark1_lines": "1",
 			"mark2_lines": "0",
 			"owner_id": "com.yenchat.yen",
 			"owner_path": "/Applications/YEN.app",
-			"owner_pid": "1627",
+			"owner_pid": "1628",
 			"rec_owner": "file",
 			"rec_tty": "file",
 			"rec_zmx": "file",
-			"shell_pids": "1655,",
+			"shell_pids": "1656,",
 			"socket": "socket",
-			"socket_inode": "60461",
+			"socket_inode": "60458",
 			"sockets": "1",
 			"zmx_copy": "zmx-a712610bc4cd166f",
 			"zmx_copy_sha256": "a712610bc4cd166feeb7a3d8cadd034edfe7d30980587fd54055daa154205566"
@@ -2503,18 +2765,18 @@
 			"bin_mode": "700",
 			"dir_mode": "700",
 			"history_bytes": "701",
-			"kept_pid": "1655",
+			"kept_pid": "1656",
 			"mark1_lines": "1",
 			"mark2_lines": "1",
 			"owner_id": "com.yenchat.yen",
 			"owner_path": "/Applications/YEN.app",
-			"owner_pid": "2798",
+			"owner_pid": "2801",
 			"rec_owner": "file",
 			"rec_tty": "file",
 			"rec_zmx": "file",
-			"shell_pids": "1655,1655,",
+			"shell_pids": "1656,1656,",
 			"socket": "socket",
-			"socket_inode": "60461",
+			"socket_inode": "60458",
 			"sockets": "1",
 			"zmx_copy": "zmx-a712610bc4cd166f",
 			"zmx_copy_sha256": "a712610bc4cd166feeb7a3d8cadd034edfe7d30980587fd54055daa154205566"
@@ -2523,18 +2785,18 @@
 			"bin_mode": "700",
 			"dir_mode": "700",
 			"history_bytes": "701",
-			"kept_pid": "1655",
+			"kept_pid": "1656",
 			"mark1_lines": "1",
 			"mark2_lines": "1",
 			"owner_id": "com.yenchat.yen",
 			"owner_path": "/Applications/YEN.app",
-			"owner_pid": "4137",
+			"owner_pid": "4071",
 			"rec_owner": "file",
 			"rec_tty": "file",
 			"rec_zmx": "file",
-			"shell_pids": "1655,1655,",
+			"shell_pids": "1656,1656,",
 			"socket": "socket",
-			"socket_inode": "60461",
+			"socket_inode": "60458",
 			"sockets": "1",
 			"zmx_copy": "zmx-a712610bc4cd166f",
 			"zmx_copy_sha256": "a712610bc4cd166feeb7a3d8cadd034edfe7d30980587fd54055daa154205566"
@@ -2542,10 +2804,10 @@
 	},
 	"pins": {
 		"candidate": {
-			"commit": "b195df3ab5a647678e44770c5bf0efdd82e708a3",
-			"executable_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
-			"manifest_sha256": "cd42462d36bf5e94d404374a782c172d419767dfdde3dbf81ce4bc308db89cb2",
-			"tar_sha256": "0ed9e9251eb85ca719384f6225ebb0cbbd2e4f70be072bd0c9a2ca5b166950d4"
+			"commit": "89092a06114aab6269ec1fc1fb72efe8d3c35c51",
+			"executable_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+			"manifest_sha256": "80d55df58feed44b66ee10956c61c68dea77379a64a7d3233ee3a5adf3599e31",
+			"tar_sha256": "9e8b011e100ffeeb22d9cbc64526f9e4aff0cec30880d43b8d28e68898d8505b"
 		},
 		"release": {
 			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
@@ -2730,9 +2992,9 @@
 		},
 		"com.yenchat.yen.movingWallpaper.desktopFiles": {
 			"s0": "array|213a033c038bfc03253e181d9c931b75682f4a12f52f845f16974fa9dea749a0",
-			"s1": "array|145d22e6212b36a565d22fcefada29e7d89a85d73c870398751650832171ae33",
-			"s2": "array|145d22e6212b36a565d22fcefada29e7d89a85d73c870398751650832171ae33",
-			"s3": "array|145d22e6212b36a565d22fcefada29e7d89a85d73c870398751650832171ae33"
+			"s1": "array|8d3bae2b6c7f1c6f90096d396cd2c8a5c53025fd798623eef8e878485f87d2e2",
+			"s2": "array|8d3bae2b6c7f1c6f90096d396cd2c8a5c53025fd798623eef8e878485f87d2e2",
+			"s3": "array|8d3bae2b6c7f1c6f90096d396cd2c8a5c53025fd798623eef8e878485f87d2e2"
 		},
 		"com.yenchat.yen.movingWallpaper.enabled": {
 			"s0": "boolean|4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
@@ -2945,28 +3207,28 @@
 		"after": {
 			"app": {
 				"alive": true,
-				"exe_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
+				"exe_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
 				"name": "yen",
-				"pid": 2798,
-				"start": 72
+				"pid": 2801,
+				"start": 74
 			},
 			"client": {
 				"count": 1,
 				"name": "zmx-a712610bc4cd166f",
-				"pid": 2822,
+				"pid": 2826,
 				"same_build": true,
 				"under_app": true,
 				"under_app_count": 1
 			},
 			"counter": {
-				"last_n": 68,
-				"last_t": 76.5,
-				"lines": 68
+				"last_n": 67,
+				"last_t": 77.88,
+				"lines": 67
 			},
 			"daemon": {
 				"alive": true,
 				"name": "zmx-a712610bc4cd166f",
-				"pid": 1654,
+				"pid": 1655,
 				"start": 3
 			},
 			"label": "after",
@@ -2974,37 +3236,37 @@
 			"shell": {
 				"alive": true,
 				"name": "zsh",
-				"pid": 1655,
-				"ppid": 1654,
+				"pid": 1656,
+				"ppid": 1655,
 				"start": 3
 			},
-			"t": 77.14
+			"t": 78.6
 		},
 		"before": {
 			"app": {
 				"alive": true,
 				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"name": "yen",
-				"pid": 1627,
+				"pid": 1628,
 				"start": 0
 			},
 			"client": {
 				"count": 1,
 				"name": "zmx-a712610bc4cd166f",
-				"pid": 1651,
+				"pid": 1653,
 				"same_build": true,
 				"under_app": true,
 				"under_app_count": 1
 			},
 			"counter": {
-				"last_n": 49,
-				"last_t": 56.59,
-				"lines": 49
+				"last_n": 50,
+				"last_t": 58.43,
+				"lines": 50
 			},
 			"daemon": {
 				"alive": true,
 				"name": "zmx-a712610bc4cd166f",
-				"pid": 1654,
+				"pid": 1655,
 				"start": 3
 			},
 			"label": "before",
@@ -3012,18 +3274,18 @@
 			"shell": {
 				"alive": true,
 				"name": "zsh",
-				"pid": 1655,
-				"ppid": 1654,
+				"pid": 1656,
+				"ppid": 1655,
 				"start": 3
 			},
-			"t": 57.49
+			"t": 58.56
 		},
 		"candidate_gone": {
 			"app": {
 				"alive": false,
 				"exe_sha256": null,
 				"name": null,
-				"pid": 2798,
+				"pid": 2801,
 				"start": null
 			},
 			"client": {
@@ -3035,14 +3297,14 @@
 				"under_app_count": 0
 			},
 			"counter": {
-				"last_n": 123,
-				"last_t": 131.54,
-				"lines": 123
+				"last_n": 120,
+				"last_t": 133.19,
+				"lines": 120
 			},
 			"daemon": {
 				"alive": true,
 				"name": "zmx-a712610bc4cd166f",
-				"pid": 1654,
+				"pid": 1655,
 				"start": 3
 			},
 			"label": "candidate-gone",
@@ -3050,40 +3312,40 @@
 			"shell": {
 				"alive": true,
 				"name": "zsh",
-				"pid": 1655,
-				"ppid": 1654,
+				"pid": 1656,
+				"ppid": 1655,
 				"start": 3
 			},
-			"t": 131.68
+			"t": 134.18
 		},
 		"client_after": true,
 		"client_down": true,
-		"digest": "4b8621f9d23f44f9d08af97850e2ed4f9494ee6759cd187091b5195b2b2c877f",
+		"digest": "b783bd0e61c4a50f3dc16acaaec187325539ecf1bd19f1b4531612ceefcfe23d",
 		"down": {
 			"app": {
 				"alive": true,
 				"exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"name": "yen",
-				"pid": 4137,
-				"start": 139
+				"pid": 4071,
+				"start": 141
 			},
 			"client": {
 				"count": 1,
 				"name": "zmx-a712610bc4cd166f",
-				"pid": 4158,
+				"pid": 4091,
 				"same_build": true,
 				"under_app": true,
 				"under_app_count": 1
 			},
 			"counter": {
-				"last_n": 173,
-				"last_t": 183.54,
-				"lines": 173
+				"last_n": 170,
+				"last_t": 185.2,
+				"lines": 170
 			},
 			"daemon": {
 				"alive": true,
 				"name": "zmx-a712610bc4cd166f",
-				"pid": 1654,
+				"pid": 1655,
 				"start": 3
 			},
 			"label": "down",
@@ -3091,19 +3353,19 @@
 			"shell": {
 				"alive": true,
 				"name": "zsh",
-				"pid": 1655,
-				"ppid": 1654,
+				"pid": 1656,
+				"ppid": 1655,
 				"start": 3
 			},
-			"t": 184.05
+			"t": 185.83
 		},
-		"kept_pid": 1655,
+		"kept_pid": 1656,
 		"prelaunch": {
 			"app": {
 				"alive": false,
 				"exe_sha256": null,
 				"name": null,
-				"pid": 1627,
+				"pid": 1628,
 				"start": null
 			},
 			"client": {
@@ -3115,14 +3377,14 @@
 				"under_app_count": 0
 			},
 			"counter": {
-				"last_n": 64,
-				"last_t": 71.52,
-				"lines": 64
+				"last_n": 63,
+				"last_t": 72.91,
+				"lines": 63
 			},
 			"daemon": {
 				"alive": true,
 				"name": "zmx-a712610bc4cd166f",
-				"pid": 1654,
+				"pid": 1655,
 				"start": 3
 			},
 			"label": "prelaunch",
@@ -3130,18 +3392,18 @@
 			"shell": {
 				"alive": true,
 				"name": "zsh",
-				"pid": 1655,
-				"ppid": 1654,
+				"pid": 1656,
+				"ppid": 1655,
 				"start": 3
 			},
-			"t": 72.31
+			"t": 73.92
 		},
 		"trap_after": {
 			"answered": true,
-			"digest": "4b8621f9d23f44f9d08af97850e2ed4f9494ee6759cd187091b5195b2b2c877f",
-			"pid": 1655,
+			"digest": "b783bd0e61c4a50f3dc16acaaec187325539ecf1bd19f1b4531612ceefcfe23d",
+			"pid": 1656,
 			"reason": null,
-			"t": 77.54
+			"t": 79.11
 		}
 	},
 	"show_config": {
@@ -4410,7 +4672,7 @@
 				"marker": "sv-tools"
 			},
 			"name": "sv-tools",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -4421,7 +4683,7 @@
 				"prefs_imported": "65"
 			},
 			"name": "fixture",
-			"seconds": 2
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -4443,7 +4705,7 @@
 				"version": "1.313"
 			},
 			"name": "install",
-			"seconds": 24
+			"seconds": 26
 		},
 		{
 			"markers": {
@@ -4452,7 +4714,7 @@
 				"marker": "sv-stage-release"
 			},
 			"name": "sv-stage-release",
-			"seconds": 2
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -4461,8 +4723,8 @@
 				"archive_sha256": "verified",
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"commit": "b195df3",
-				"executable_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
+				"commit": "89092a0",
+				"executable_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
 				"gatekeeper": "accepted",
 				"marker": "sv-stage-candidate",
 				"signature": "other",
@@ -4478,7 +4740,7 @@
 				"marker": "up-cli-pins"
 			},
 			"name": "up-cli-pins",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -4487,16 +4749,16 @@
 				"sessions_value": "1"
 			},
 			"name": "sessions",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
 				"marker": "capture-s0",
-				"prefs_exported": "167",
-				"tree_lines": "1988"
+				"prefs_exported": "164",
+				"tree_lines": "1968"
 			},
 			"name": "capture-s0",
-			"seconds": 4
+			"seconds": 3
 		},
 		{
 			"markers": {
@@ -4504,7 +4766,7 @@
 				"pk_count": "57"
 			},
 			"name": "up-prefs-s0",
-			"seconds": 3
+			"seconds": 2
 		},
 		{
 			"markers": {
@@ -4517,31 +4779,31 @@
 				"pref_CustomYENIconBuild": "absent|"
 			},
 			"name": "up-icon-s0",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
 				"app_before": "no",
 				"app_count": "1",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
-				"app_pid": "1627",
+				"app_pid": "1628",
 				"marker": "sv-launch-1",
 				"open_exit": "0"
 			},
 			"name": "sv-launch-1",
-			"seconds": 2
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"marker": "sv-ready",
 				"nonce_type": "scalar",
-				"ready_seconds": "6",
-				"set_digest": "4b8621f9d23f44f9d08af97850e2ed4f9494ee6759cd187091b5195b2b2c877f",
-				"set_pid": "1655",
+				"ready_seconds": "7",
+				"set_digest": "b783bd0e61c4a50f3dc16acaaec187325539ecf1bd19f1b4531612ceefcfe23d",
+				"set_pid": "1656",
 				"set_session": "present"
 			},
 			"name": "sv-ready",
-			"seconds": 8
+			"seconds": 9
 		},
 		{
 			"markers": {
@@ -4572,26 +4834,26 @@
 				"app_alive": "yes",
 				"app_exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"app_name": "yen",
-				"app_pid": "1627",
+				"app_pid": "1628",
 				"app_start": "0",
 				"client_count": "1",
 				"client_name": "zmx-a712610bc4cd166f",
-				"client_pid": "1651",
+				"client_pid": "1653",
 				"client_same_build": "yes",
 				"client_under_app": "yes",
 				"clients_under_app": "1",
-				"counter_last": "49|56.59",
-				"counter_lines": "49",
+				"counter_last": "50|58.43",
+				"counter_lines": "50",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1654",
+				"daemon_pid": "1655",
 				"daemon_start": "3",
 				"marker": "sv-sample-before",
 				"other_shells": "0",
-				"sample_t": "57.49",
+				"sample_t": "58.56",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1654",
+				"shell_ppid": "1655",
 				"shell_start": "3"
 			},
 			"name": "sv-sample-before",
@@ -4601,9 +4863,9 @@
 			"markers": {
 				"marker": "sv-trap-before",
 				"trap_answered": "yes",
-				"trap_digest": "4b8621f9d23f44f9d08af97850e2ed4f9494ee6759cd187091b5195b2b2c877f",
-				"trap_pid": "1655",
-				"trap_t": "57.93"
+				"trap_digest": "b783bd0e61c4a50f3dc16acaaec187325539ecf1bd19f1b4531612ceefcfe23d",
+				"trap_pid": "1656",
+				"trap_t": "58.96"
 			},
 			"name": "sv-trap-before",
 			"seconds": 1
@@ -4613,19 +4875,19 @@
 				"bin_mode": "700",
 				"dir_mode": "700",
 				"history_bytes": "372",
-				"kept_pid": "1655",
+				"kept_pid": "1656",
 				"mark1_lines": "1",
 				"mark2_lines": "0",
 				"marker": "up-live-l1",
 				"owner_id": "com.yenchat.yen",
 				"owner_path": "/Applications/YEN.app",
-				"owner_pid": "1627",
+				"owner_pid": "1628",
 				"rec_owner": "file",
 				"rec_tty": "file",
 				"rec_zmx": "file",
-				"shell_pids": "1655,",
+				"shell_pids": "1656,",
 				"socket": "socket",
-				"socket_inode": "60461",
+				"socket_inode": "60458",
 				"sockets": "1",
 				"zmx_copy": "zmx-a712610bc4cd166f",
 				"zmx_copy_sha256": "a712610bc4cd166feeb7a3d8cadd034edfe7d30980587fd54055daa154205566"
@@ -4637,8 +4899,8 @@
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "60472",
-				"icon_mtime": "1797771763",
+				"icon_inode": "60464",
+				"icon_mtime": "1797803085",
 				"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 				"marker": "up-icon-r1",
 				"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
@@ -4655,16 +4917,16 @@
 				"ended_by": "quit",
 				"marker": "sv-end-release",
 				"quit_request": "sent",
-				"quit_seconds": "0"
+				"quit_seconds": "1"
 			},
 			"name": "sv-end-release",
-			"seconds": 4
+			"seconds": 5
 		},
 		{
 			"markers": {
 				"marker": "capture-s1",
-				"prefs_exported": "178",
-				"tree_lines": "2287"
+				"prefs_exported": "177",
+				"tree_lines": "2120"
 			},
 			"name": "capture-s1",
 			"seconds": 3
@@ -4675,14 +4937,14 @@
 				"pk_count": "63"
 			},
 			"name": "up-prefs-s1",
-			"seconds": 2
+			"seconds": 3
 		},
 		{
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "60472",
-				"icon_mtime": "1797771763",
+				"icon_inode": "60464",
+				"icon_mtime": "1797803085",
 				"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 				"marker": "up-icon-s1",
 				"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
@@ -4700,13 +4962,13 @@
 				"show_config_lines": "376"
 			},
 			"name": "up-show-config-s1",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"installed_exe_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
+				"installed_exe_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
 				"marker": "sv-replace-candidate",
 				"version": "1.313"
 			},
@@ -4718,7 +4980,7 @@
 				"app_alive": "no",
 				"app_exe_sha256": "none",
 				"app_name": "none",
-				"app_pid": "1627",
+				"app_pid": "1628",
 				"app_start": "none",
 				"client_count": "0",
 				"client_name": "none",
@@ -4726,18 +4988,18 @@
 				"client_same_build": "no",
 				"client_under_app": "no",
 				"clients_under_app": "0",
-				"counter_last": "64|71.52",
-				"counter_lines": "64",
+				"counter_last": "63|72.91",
+				"counter_lines": "63",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1654",
+				"daemon_pid": "1655",
 				"daemon_start": "3",
 				"marker": "sv-sample-prelaunch",
 				"other_shells": "0",
-				"sample_t": "72.31",
+				"sample_t": "73.92",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1654",
+				"shell_ppid": "1655",
 				"shell_start": "3"
 			},
 			"name": "sv-sample-prelaunch",
@@ -4748,12 +5010,12 @@
 				"app_before": "no",
 				"app_count": "1",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
-				"app_pid": "2798",
+				"app_pid": "2801",
 				"marker": "sv-launch-2",
 				"open_exit": "0"
 			},
 			"name": "sv-launch-2",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -4767,28 +5029,28 @@
 		{
 			"markers": {
 				"app_alive": "yes",
-				"app_exe_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
+				"app_exe_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
 				"app_name": "yen",
-				"app_pid": "2798",
-				"app_start": "72",
+				"app_pid": "2801",
+				"app_start": "74",
 				"client_count": "1",
 				"client_name": "zmx-a712610bc4cd166f",
-				"client_pid": "2822",
+				"client_pid": "2826",
 				"client_same_build": "yes",
 				"client_under_app": "yes",
 				"clients_under_app": "1",
-				"counter_last": "68|76.50",
-				"counter_lines": "68",
+				"counter_last": "67|77.88",
+				"counter_lines": "67",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1654",
+				"daemon_pid": "1655",
 				"daemon_start": "3",
 				"marker": "sv-sample-after",
 				"other_shells": "0",
-				"sample_t": "77.14",
+				"sample_t": "78.60",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1654",
+				"shell_ppid": "1655",
 				"shell_start": "3"
 			},
 			"name": "sv-sample-after",
@@ -4798,12 +5060,12 @@
 			"markers": {
 				"marker": "sv-trap-after",
 				"trap_answered": "yes",
-				"trap_digest": "4b8621f9d23f44f9d08af97850e2ed4f9494ee6759cd187091b5195b2b2c877f",
-				"trap_pid": "1655",
-				"trap_t": "77.54"
+				"trap_digest": "b783bd0e61c4a50f3dc16acaaec187325539ecf1bd19f1b4531612ceefcfe23d",
+				"trap_pid": "1656",
+				"trap_t": "79.11"
 			},
 			"name": "sv-trap-after",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -4819,32 +5081,32 @@
 				"detect_wait_seconds": "1",
 				"marker": "up-kept-cli",
 				"root_bin_dir": "/Applications/YEN.app/Contents/Resources/bin",
-				"root_pid": "1655",
+				"root_pid": "1656",
 				"root_project": "project",
 				"root_tries": "0",
 				"watch_lines": "2"
 			},
 			"name": "up-kept-cli",
-			"seconds": 5
+			"seconds": 7
 		},
 		{
 			"markers": {
 				"bin_mode": "700",
 				"dir_mode": "700",
 				"history_bytes": "701",
-				"kept_pid": "1655",
+				"kept_pid": "1656",
 				"mark1_lines": "1",
 				"mark2_lines": "1",
 				"marker": "up-live-l2",
 				"owner_id": "com.yenchat.yen",
 				"owner_path": "/Applications/YEN.app",
-				"owner_pid": "2798",
+				"owner_pid": "2801",
 				"rec_owner": "file",
 				"rec_tty": "file",
 				"rec_zmx": "file",
-				"shell_pids": "1655,1655,",
+				"shell_pids": "1656,1656,",
 				"socket": "socket",
-				"socket_inode": "60461",
+				"socket_inode": "60458",
 				"sockets": "1",
 				"zmx_copy": "zmx-a712610bc4cd166f",
 				"zmx_copy_sha256": "a712610bc4cd166feeb7a3d8cadd034edfe7d30980587fd54055daa154205566"
@@ -4856,9 +5118,9 @@
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "68726",
-				"icon_mtime": "1797771835",
-				"icon_rsrc_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+				"icon_inode": "65422",
+				"icon_mtime": "1797803159",
+				"icon_rsrc_sha256": "f8a3f01e5f58b9f155a4076b706e480a7367e2d209965882e4158a63903b9361",
 				"marker": "up-icon-c1",
 				"pref_CustomYENIcon": "absent|",
 				"pref_CustomYENIcon2": "data|78a00a42f4597fa05a4b7599af653e37032b12e8255599a4f4aca6f2816161ed",
@@ -4866,7 +5128,7 @@
 				"pref_CustomYENIconBuild": "string|c0575b5f408e0b89f09ad4b27c2fc4815353242ab167b041c2e25b4323a6b1b4"
 			},
 			"name": "up-icon-c1",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -4884,14 +5146,14 @@
 				"quit_seconds": "0"
 			},
 			"name": "sv-end-candidate",
-			"seconds": 5
+			"seconds": 4
 		},
 		{
 			"markers": {
 				"app_alive": "no",
 				"app_exe_sha256": "none",
 				"app_name": "none",
-				"app_pid": "2798",
+				"app_pid": "2801",
 				"app_start": "none",
 				"client_count": "0",
 				"client_name": "none",
@@ -4899,18 +5161,18 @@
 				"client_same_build": "no",
 				"client_under_app": "no",
 				"clients_under_app": "0",
-				"counter_last": "123|131.54",
-				"counter_lines": "123",
+				"counter_last": "120|133.19",
+				"counter_lines": "120",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1654",
+				"daemon_pid": "1655",
 				"daemon_start": "3",
 				"marker": "sv-sample-candidate-gone",
 				"other_shells": "0",
-				"sample_t": "131.68",
+				"sample_t": "134.18",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1654",
+				"shell_ppid": "1655",
 				"shell_start": "3"
 			},
 			"name": "sv-sample-candidate-gone",
@@ -4919,11 +5181,11 @@
 		{
 			"markers": {
 				"marker": "capture-s2",
-				"prefs_exported": "185",
-				"tree_lines": "2497"
+				"prefs_exported": "188",
+				"tree_lines": "2536"
 			},
 			"name": "capture-s2",
-			"seconds": 4
+			"seconds": 3
 		},
 		{
 			"markers": {
@@ -4937,9 +5199,9 @@
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "68726",
-				"icon_mtime": "1797771835",
-				"icon_rsrc_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+				"icon_inode": "65422",
+				"icon_mtime": "1797803159",
+				"icon_rsrc_sha256": "f8a3f01e5f58b9f155a4076b706e480a7367e2d209965882e4158a63903b9361",
 				"marker": "up-icon-s2",
 				"pref_CustomYENIcon": "absent|",
 				"pref_CustomYENIcon2": "data|78a00a42f4597fa05a4b7599af653e37032b12e8255599a4f4aca6f2816161ed",
@@ -4947,7 +5209,7 @@
 				"pref_CustomYENIconBuild": "string|c0575b5f408e0b89f09ad4b27c2fc4815353242ab167b041c2e25b4323a6b1b4"
 			},
 			"name": "up-icon-s2",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -4956,7 +5218,7 @@
 				"show_config_lines": "376"
 			},
 			"name": "up-show-config-s2",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -4974,7 +5236,7 @@
 				"app_before": "no",
 				"app_count": "1",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
-				"app_pid": "4137",
+				"app_pid": "4071",
 				"marker": "sv-launch-3",
 				"open_exit": "0"
 			},
@@ -5002,26 +5264,26 @@
 				"app_alive": "yes",
 				"app_exe_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
 				"app_name": "yen",
-				"app_pid": "4137",
-				"app_start": "139",
+				"app_pid": "4071",
+				"app_start": "141",
 				"client_count": "1",
 				"client_name": "zmx-a712610bc4cd166f",
-				"client_pid": "4158",
+				"client_pid": "4091",
 				"client_same_build": "yes",
 				"client_under_app": "yes",
 				"clients_under_app": "1",
-				"counter_last": "173|183.54",
-				"counter_lines": "173",
+				"counter_last": "170|185.20",
+				"counter_lines": "170",
 				"daemon_alive": "yes",
 				"daemon_name": "zmx-a712610bc4cd166f",
-				"daemon_pid": "1654",
+				"daemon_pid": "1655",
 				"daemon_start": "3",
 				"marker": "sv-sample-down",
 				"other_shells": "0",
-				"sample_t": "184.05",
+				"sample_t": "185.83",
 				"shell_alive": "yes",
 				"shell_name": "zsh",
-				"shell_ppid": "1654",
+				"shell_ppid": "1655",
 				"shell_start": "3"
 			},
 			"name": "sv-sample-down",
@@ -5031,8 +5293,8 @@
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "77994",
-				"icon_mtime": "1797771902",
+				"icon_inode": "73138",
+				"icon_mtime": "1797803225",
 				"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 				"marker": "up-icon-r2",
 				"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
@@ -5048,19 +5310,19 @@
 				"bin_mode": "700",
 				"dir_mode": "700",
 				"history_bytes": "701",
-				"kept_pid": "1655",
+				"kept_pid": "1656",
 				"mark1_lines": "1",
 				"mark2_lines": "1",
 				"marker": "up-live-l3",
 				"owner_id": "com.yenchat.yen",
 				"owner_path": "/Applications/YEN.app",
-				"owner_pid": "4137",
+				"owner_pid": "4071",
 				"rec_owner": "file",
 				"rec_tty": "file",
 				"rec_zmx": "file",
-				"shell_pids": "1655,1655,",
+				"shell_pids": "1656,1656,",
 				"socket": "socket",
-				"socket_inode": "60461",
+				"socket_inode": "60458",
 				"sockets": "1",
 				"zmx_copy": "zmx-a712610bc4cd166f",
 				"zmx_copy_sha256": "a712610bc4cd166feeb7a3d8cadd034edfe7d30980587fd54055daa154205566"
@@ -5074,19 +5336,19 @@
 				"ended_by": "quit",
 				"marker": "sv-end-down",
 				"quit_request": "sent",
-				"quit_seconds": "1"
+				"quit_seconds": "0"
 			},
 			"name": "sv-end-down",
-			"seconds": 5
+			"seconds": 4
 		},
 		{
 			"markers": {
 				"marker": "capture-s3",
-				"prefs_exported": "190",
-				"tree_lines": "2552"
+				"prefs_exported": "193",
+				"tree_lines": "2856"
 			},
 			"name": "capture-s3",
-			"seconds": 3
+			"seconds": 4
 		},
 		{
 			"markers": {
@@ -5100,8 +5362,8 @@
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "77994",
-				"icon_mtime": "1797771902",
+				"icon_inode": "73138",
+				"icon_mtime": "1797803225",
 				"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 				"marker": "up-icon-s3",
 				"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
@@ -5119,7 +5381,7 @@
 				"show_config_lines": "376"
 			},
 			"name": "up-show-config-s3",
-			"seconds": 1
+			"seconds": 0
 		}
 	],
 	"transition": {
@@ -5133,5 +5395,47 @@
 			"launch": "open -a /Applications/YEN.app (launch by path)",
 			"replace": "ditto of the staged signed bundle over /Applications/YEN.app"
 		}
+	},
+	"wallpaper": {
+		"s0": [
+			{
+				"displayID": 1,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 3,
+				"spaceIndex": 1,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			}
+		],
+		"s1": [
+			{
+				"displayID": 1,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 1,
+				"spaceIndex": 0,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			}
+		],
+		"s2": [
+			{
+				"displayID": 1,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 1,
+				"spaceIndex": 0,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			}
+		],
+		"s3": [
+			{
+				"displayID": 1,
+				"displayUUID": true,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 1,
+				"spaceIndex": 0,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
+			}
+		]
 	}
 }

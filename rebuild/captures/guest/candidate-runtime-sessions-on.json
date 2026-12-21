@@ -31,13 +31,13 @@
 		"executable": "yenverify",
 		"source": {
 			"kind": "app",
-			"manifest_sha256": "dc1110506873097ceff864bd9e772e3671ab7c0fe1fc0a1500e9e9199157af95",
+			"manifest_sha256": "364ae6b54939b27e4bbe734ad7be9853a145dc0db4b04460cd845e743903e800",
 			"tar_sha256": null,
-			"yen_commit": "b195df3"
+			"yen_commit": "89092a0"
 		},
 		"source_dmg_sha256": null
 	},
-	"facts_sha256": "e21a537146ccc34a681cc86ae03b814112f567bce0666635845c9f7339b1b23d",
+	"facts_sha256": "f859b3a52e607f46c2d899dc8b469fa25d48fb9cc6adbaa890fc3503025f75e4",
 	"fixture": {
 		"config": [
 			"window-save-state = never",
@@ -57,23 +57,23 @@
 		"cleanup": {
 			"deleted": true,
 			"host_after": {
-				"disk_free_gib": 88,
-				"memory_free_percent": 76,
+				"disk_free_gib": 74,
+				"memory_free_percent": 72,
 				"pressure_level": 1
 			},
 			"stop_seconds": 9
 		},
 		"clone": "rc-on",
 		"copy": {
-			"commit": "b195df3",
-			"exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+			"commit": "89092a0",
+			"exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
 			"team": "GRNGR33Z8A",
 			"version": "1.313"
 		},
 		"generator": "scripts/rebuild/102-guest-runtime-capture.ts --run",
 		"host_before": {
-			"disk_free_gib": 88,
-			"memory_free_percent": 78,
+			"disk_free_gib": 74,
+			"memory_free_percent": 74,
 			"pressure_level": 1
 		},
 		"release_domain": {
@@ -114,13 +114,13 @@
 					"yen_before": "absent"
 				},
 				"name": "rc-tools",
-				"seconds": 4
+				"seconds": 3
 			},
 			{
 				"markers": {
 					"marker": "rc-app",
-					"verify_commit": "b195df3",
-					"verify_exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+					"verify_commit": "89092a0",
+					"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
 					"verify_id": "com.yenchat.yenverify",
 					"verify_team": "GRNGR33Z8A",
 					"verify_version": "1.313"
@@ -131,13 +131,13 @@
 			{
 				"markers": {
 					"capture_exit": "1",
-					"capture_fail": "FAIL|runtime-capture|operator state changed: Library/Preferences/com.yenchat.yen.plist; run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist raw=/Users/Shared/yen-run/rc/work/runtime-run-33bTNi",
+					"capture_fail": "FAIL|runtime-capture|operator state changed: Library/Preferences/com.yenchat.yen.plist; run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist raw=/Users/Shared/yen-run/rc/work/runtime-run-4sRtSK",
 					"capture_json": "present",
-					"copy_pid": "1269",
+					"copy_pid": "1215",
 					"marker": "rc-capture"
 				},
 				"name": "rc-capture",
-				"seconds": 13
+				"seconds": 14
 			},
 			{
 				"markers": {
@@ -152,13 +152,13 @@
 					"tcc_ax_lines": "24",
 					"tcc_ax_requesting": "com.yenchat.yenverify",
 					"tcc_ax_requests": "4",
-					"tcc_copy_lines": "188",
-					"tcc_lines": "27902",
+					"tcc_copy_lines": "178",
+					"tcc_lines": "30800",
 					"tcc_read_exit": "0",
 					"yenverify_left": "0"
 				},
 				"name": "rc-logs",
-				"seconds": 3
+				"seconds": 4
 			}
 		]
 	},
@@ -189,8 +189,8 @@
 	"process": {
 		"descendants": [
 			"login",
-			"zmx-9a266eae42bd06fb",
-			"zmx-9a266eae42bd06fb",
+			"zmx-5edd017fe79bb772",
+			"zmx-5edd017fe79bb772",
 			"zsh",
 			"sleep"
 		],
@@ -215,7 +215,7 @@
 		{
 			"bytes": 2406,
 			"name": "env.txt",
-			"sha256": "f5d42a037b44f17c709da1e543c01fbb82036217c784d0905b80f1e5c2497db5"
+			"sha256": "5e04b0fda37bce173a21209bfc695d8ccd90438ced7743cb6e5d1cd3a34f27d0"
 		},
 		{
 			"bytes": 0,
@@ -230,7 +230,7 @@
 		{
 			"bytes": 75,
 			"name": "osc7-spaced.txt",
-			"sha256": "b61a6beb0086f3de6a225596c88c0d6d554a160118fe69f49d8db9c34581bcff"
+			"sha256": "25a455990a71a1ae34838040c5de39830ad71370794a86f47472b85a0f5db74d"
 		},
 		{
 			"bytes": 0,
@@ -270,7 +270,7 @@
 		{
 			"bytes": 573,
 			"name": "shell.txt",
-			"sha256": "c06e15a4124e271552012e0dfc5d9eb0677058c17bafff7dc12436676bebc77b"
+			"sha256": "5d7f226bfe5f01ec79b333b7331128fb5df0e0dd4ad3132af1689446d441efe4"
 		},
 		{
 			"bytes": 85,

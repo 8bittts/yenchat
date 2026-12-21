@@ -31,13 +31,13 @@
 		"executable": "yenverify",
 		"source": {
 			"kind": "app",
-			"manifest_sha256": "dc1110506873097ceff864bd9e772e3671ab7c0fe1fc0a1500e9e9199157af95",
+			"manifest_sha256": "364ae6b54939b27e4bbe734ad7be9853a145dc0db4b04460cd845e743903e800",
 			"tar_sha256": null,
-			"yen_commit": "b195df3"
+			"yen_commit": "89092a0"
 		},
 		"source_dmg_sha256": null
 	},
-	"facts_sha256": "9a30493aa78bf4c6302d6f03c2a6392f325edbdb2a740ed8d44818600d4cb282",
+	"facts_sha256": "bdacf359ef2ed6cd1b3407f7ce92c72570742010897e9796dfb73f482e9ee46d",
 	"fixture": {
 		"bash_rcfile": "command passes --rcfile <fixture-home>/.bashrc (login keeps passwd HOME)",
 		"config": [
@@ -60,23 +60,23 @@
 		"cleanup": {
 			"deleted": true,
 			"host_after": {
-				"disk_free_gib": 88,
-				"memory_free_percent": 75,
+				"disk_free_gib": 74,
+				"memory_free_percent": 74,
 				"pressure_level": 1
 			},
-			"stop_seconds": 10
+			"stop_seconds": 9
 		},
 		"clone": "rc-bash",
 		"copy": {
-			"commit": "b195df3",
-			"exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+			"commit": "89092a0",
+			"exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
 			"team": "GRNGR33Z8A",
 			"version": "1.313"
 		},
 		"generator": "scripts/rebuild/102-guest-runtime-capture.ts --run",
 		"host_before": {
-			"disk_free_gib": 88,
-			"memory_free_percent": 78,
+			"disk_free_gib": 74,
+			"memory_free_percent": 72,
 			"pressure_level": 1
 		},
 		"release_domain": {
@@ -104,7 +104,7 @@
 					"marker": "identify"
 				},
 				"name": "identify",
-				"seconds": 1
+				"seconds": 0
 			},
 			{
 				"markers": {
@@ -117,13 +117,13 @@
 					"yen_before": "absent"
 				},
 				"name": "rc-tools",
-				"seconds": 5
+				"seconds": 4
 			},
 			{
 				"markers": {
 					"marker": "rc-app",
-					"verify_commit": "b195df3",
-					"verify_exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+					"verify_commit": "89092a0",
+					"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
 					"verify_id": "com.yenchat.yenverify",
 					"verify_team": "GRNGR33Z8A",
 					"verify_version": "1.313"
@@ -134,13 +134,13 @@
 			{
 				"markers": {
 					"capture_exit": "1",
-					"capture_fail": "FAIL|runtime-capture|operator state changed: Library/Preferences/com.yenchat.yen.plist; run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist raw=/Users/Shared/yen-run/rc/work/runtime-run-GSMDjC",
+					"capture_fail": "FAIL|runtime-capture|operator state changed: Library/Preferences/com.yenchat.yen.plist; run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist raw=/Users/Shared/yen-run/rc/work/runtime-run-MXvjx9",
 					"capture_json": "present",
-					"copy_pid": "873",
+					"copy_pid": "1243",
 					"marker": "rc-capture"
 				},
 				"name": "rc-capture",
-				"seconds": 14
+				"seconds": 12
 			},
 			{
 				"markers": {
@@ -152,16 +152,16 @@
 					"reload_signal_lines": "0",
 					"tcc_ax_accessing": "com.yenchat.yenverify",
 					"tcc_ax_functions": "<private>,TCCAccessCopyInformation,TCCAccessRequest,TCCAccessSetInternal",
-					"tcc_ax_lines": "40",
+					"tcc_ax_lines": "24",
 					"tcc_ax_requesting": "com.yenchat.yenverify",
 					"tcc_ax_requests": "4",
 					"tcc_copy_lines": "178",
-					"tcc_lines": "30955",
+					"tcc_lines": "32260",
 					"tcc_read_exit": "0",
 					"yenverify_left": "0"
 				},
 				"name": "rc-logs",
-				"seconds": 4
+				"seconds": 3
 			}
 		]
 	},
@@ -220,7 +220,7 @@
 		{
 			"bytes": 1919,
 			"name": "env.txt",
-			"sha256": "7d8baaa522071b90653ccc32a7002c7911ade43bf5e7ccccd2f8942b4e4c4e24"
+			"sha256": "3f3f4948a24e69e53bc6a89c971970f1bc44beb8610cd6f6b23f4a61f446243b"
 		},
 		{
 			"bytes": 0,

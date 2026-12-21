@@ -3,15 +3,15 @@
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 88,
-			"memory_free_percent": 72,
+			"disk_free_gib": 74,
+			"memory_free_percent": 73,
 			"pressure_level": 1
 		},
 		"stop_seconds": 8
 	},
 	"copies": {
-		"release_exe_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
-		"verify_exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+		"release_exe_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+		"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
 		"verify_id": "com.yenchat.yenverify"
 	},
 	"evidence": "executed",
@@ -34,7 +34,7 @@
 					"absent"
 				],
 				"CustomYENIcon2": [
-					"b8017bd4177645fc",
+					"a30c6019c6c35055",
 					"0e187d347468171c"
 				]
 			},
@@ -50,13 +50,13 @@
 		},
 		"nc3": {
 			"after": [
-				"FAIL|run-guard|after|control fixture changed: /Users/Shared/ifx/v-control-8f44f8b6dae90dfc/.cache/yen/sentry/b4ec2370-f087-4374-54a7-496a3d4e77b8.run/session.json",
-				"FAIL|run-guard|after|canary (fixed-paths) changed: /Users/Shared/ifx/yen-run-guard-canary-8f44f8b6dae90dfc/canary"
+				"FAIL|run-guard|after|control fixture changed: /Users/Shared/ifx/v-control-a50fffbf769421d4/.cache/yen/sentry/6b6e9c46-7ddc-4e24-eae1-dcb59935ae64.run/session.json",
+				"FAIL|run-guard|after|canary (fixed-paths) changed: /Users/Shared/ifx/yen-run-guard-canary-a50fffbf769421d4/canary"
 			]
 		},
 		"nc4": {
 			"bundle": "refusing /Users/Shared/iapps/release/YEN.app: it carries the release identifier com.yenchat.yen on a shared Mac",
-			"pid": "pid 1792 runs /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock, not the main executable of /Users/Shared/iapps/verify/YENVerify.app"
+			"pid": "pid 1741 runs /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock, not the main executable of /Users/Shared/iapps/verify/YENVerify.app"
 		},
 		"nc5": {
 			"plan": [
@@ -81,8 +81,8 @@
 						"absent"
 					],
 					"CustomYENIcon2": [
-						"b8017bd4177645fc",
-						"b8017bd4177645fc"
+						"a30c6019c6c35055",
+						"a30c6019c6c35055"
 					]
 				},
 				"plugin_holders": [
@@ -100,8 +100,8 @@
 						"absent"
 					],
 					"CustomYENIcon2": [
-						"b8017bd4177645fc",
-						"b8017bd4177645fc"
+						"a30c6019c6c35055",
+						"a30c6019c6c35055"
 					]
 				},
 				"plugin_holders": [
@@ -123,8 +123,8 @@
 		"yen_before": "absent"
 	},
 	"host_before": {
-		"disk_free_gib": 88,
-		"memory_free_percent": 77,
+		"disk_free_gib": 74,
+		"memory_free_percent": 74,
 		"pressure_level": 1
 	},
 	"id": "iso-cand",
@@ -161,19 +161,19 @@
 				"yen_before": "absent"
 			},
 			"name": "iso-tools",
-			"seconds": 3
+			"seconds": 4
 		},
 		{
 			"markers": {
 				"marker": "iso-apps",
-				"release_exe_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
+				"release_exe_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
 				"release_id": "com.yenchat.yen",
-				"verify_exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+				"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
 				"verify_id": "com.yenchat.yenverify",
 				"verify_team": "GRNGR33Z8A"
 			},
 			"name": "iso-apps",
-			"seconds": 2
+			"seconds": 3
 		},
 		{
 			"markers": {
@@ -209,8 +209,8 @@
 				"after_1": "FAIL|run-guard|after|operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist",
 				"after_passed": "no",
 				"app_started": "yes",
-				"icon2_after": "b8017bd4177645fc",
-				"icon2_before": "b8017bd4177645fc",
+				"icon2_after": "a30c6019c6c35055",
+				"icon2_before": "a30c6019c6c35055",
 				"icon_after": "absent",
 				"icon_before": "present",
 				"marker": "iso-running",
@@ -227,8 +227,8 @@
 				"after_passed": "no",
 				"app_started": "yes",
 				"dock_restart": "kickstart",
-				"icon2_after": "b8017bd4177645fc",
-				"icon2_before": "b8017bd4177645fc",
+				"icon2_after": "a30c6019c6c35055",
+				"icon2_before": "a30c6019c6c35055",
 				"icon_after": "absent",
 				"icon_before": "present",
 				"marker": "iso-docked",
@@ -247,7 +247,7 @@
 				"after_passed": "no",
 				"app_started": "yes",
 				"icon2_after": "0e187d347468171c",
-				"icon2_before": "b8017bd4177645fc",
+				"icon2_before": "a30c6019c6c35055",
 				"icon_after": "absent",
 				"icon_before": "present",
 				"marker": "iso-nc1",
@@ -261,8 +261,8 @@
 		{
 			"markers": {
 				"marker": "iso-nc3",
-				"nc3_after_1": "FAIL|run-guard|after|control fixture changed: /Users/Shared/ifx/v-control-8f44f8b6dae90dfc/.cache/yen/sentry/b4ec2370-f087-4374-54a7-496a3d4e77b8.run/session.json",
-				"nc3_after_2": "FAIL|run-guard|after|canary (fixed-paths) changed: /Users/Shared/ifx/yen-run-guard-canary-8f44f8b6dae90dfc/canary",
+				"nc3_after_1": "FAIL|run-guard|after|control fixture changed: /Users/Shared/ifx/v-control-a50fffbf769421d4/.cache/yen/sentry/6b6e9c46-7ddc-4e24-eae1-dcb59935ae64.run/session.json",
+				"nc3_after_2": "FAIL|run-guard|after|canary (fixed-paths) changed: /Users/Shared/ifx/yen-run-guard-canary-a50fffbf769421d4/canary",
 				"nc3_exit": "1"
 			},
 			"name": "iso-nc3",
@@ -272,7 +272,7 @@
 			"markers": {
 				"marker": "iso-nc4",
 				"nc4_bundle": "refusing /Users/Shared/iapps/release/YEN.app: it carries the release identifier com.yenchat.yen on a shared Mac",
-				"nc4_pid": "pid 1792 runs /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock, not the main executable of /Users/Shared/iapps/verify/YENVerify.app"
+				"nc4_pid": "pid 1741 runs /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock, not the main executable of /Users/Shared/iapps/verify/YENVerify.app"
 			},
 			"name": "iso-nc4",
 			"seconds": 0

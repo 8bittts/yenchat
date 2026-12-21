@@ -1,7 +1,7 @@
 {
 	"boot": {
-		"kickstart": true,
-		"ready_seconds": 122,
+		"kickstart": false,
+		"ready_seconds": 42,
 		"session": {
 			"caffeinate": "yes",
 			"console_user": "self",
@@ -9,26 +9,26 @@
 			"gui_session": "yes",
 			"locked": "no"
 		},
-		"start_exit": 1,
-		"start_seconds": 120
+		"start_exit": 0,
+		"start_seconds": 40
 	},
 	"browse": null,
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 88,
-			"memory_free_percent": 74,
+			"disk_free_gib": 75,
+			"memory_free_percent": 73,
 			"pressure_level": 1
 		},
-		"stop_seconds": 3
+		"stop_seconds": 9
 	},
 	"cli_pins": {
-		"candidate": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
-		"release": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b"
+		"candidate": "8a4cbf57d40cff8f12f96dded64580b646a5f27d3fb7e352e8f574b2a6d5d490",
+		"file": "Contents/Resources/lib/ide/common.sh",
+		"release": "3ec91dd589922d0f89ec237c2ce7c91d0f7234ee7e093d62aaeab28d96958fa4"
 	},
 	"collection": {
-		"archive_sha256": "a5ec12cf31263df81abc74a52dc2dc5437980457dce3a59eab79db5a6c00b18f",
-		"pinned": "added at regeneration, after entries, dirs, domain_changes and home_media derived again from this archive matched the record"
+		"archive_sha256": "773ba09be317ac69c9d6036debf72fc9d11bc1d089aa76d122937adfd71672fa"
 	},
 	"config_keys": {
 		".config/yen/config": [
@@ -446,7 +446,6 @@
 				"com.apple.AppleMultitouchTrackpad.plist",
 				"com.apple.AuthKit.AgeRangeSettingsCache.plist",
 				"com.apple.AuthKit.plist",
-				"com.apple.AvatarUI.Staryu.plist",
 				"com.apple.BezelServices.plist",
 				"com.apple.CallHistorySyncHelper.plist",
 				"com.apple.CloudKit.plist",
@@ -457,10 +456,8 @@
 				"com.apple.CommCenter.counts.plist",
 				"com.apple.CoreGraphics.plist",
 				"com.apple.DataDeliveryServices.plist",
-				"com.apple.DiagnosticExtensions.extensionTracker.plist",
 				"com.apple.DictionaryServices.plist",
 				"com.apple.DuetExpertCenter.AppPredictionExpert.plist",
-				"com.apple.FinanceKit.plist",
 				"com.apple.FolderActionsDispatcher.plist",
 				"com.apple.FontRegistry.user.plist",
 				"com.apple.GEO.plist",
@@ -472,24 +469,19 @@
 				"com.apple.MCX.plist",
 				"com.apple.MenuBarAgent.plist",
 				"com.apple.MobileSMS.plist",
-				"com.apple.NewDeviceOutreach.plist",
 				"com.apple.PersonalAudio.plist",
-				"com.apple.SafariBookmarksSyncAgent.plist",
 				"com.apple.ScreenTimeSettingsAgent.plist",
 				"com.apple.ServicesMenu.Services.plist",
 				"com.apple.SetupAssistant.plist",
 				"com.apple.SpeakSelection.plist",
 				"com.apple.Spotlight.plist",
-				"com.apple.SpotlightKnowledge.plist",
 				"com.apple.SpotlightResources.Defaults.plist",
 				"com.apple.StatusKitAgent.plist",
-				"com.apple.StocksKitService.plist",
 				"com.apple.TTY.plist",
 				"com.apple.TelephonyUtilities.plist",
 				"com.apple.TelephonyUtilities.sharePlayAppPolicies.plist",
 				"com.apple.TextInputMenu.plist",
 				"com.apple.UserAccountUpdater.plist",
-				"com.apple.Wallet.plist",
 				"com.apple.WindowManager.plist",
 				"com.apple.accountsd.plist",
 				"com.apple.amsengagementd.plist",
@@ -517,11 +509,9 @@
 				"com.apple.driver.AppleBluetoothMultitouch.trackpad.plist",
 				"com.apple.driver.AppleHIDMouse.plist",
 				"com.apple.facetime.bag.plist",
-				"com.apple.fileproviderd.plist",
 				"com.apple.finder.plist",
 				"com.apple.findmy.findmylocateagent.plist",
 				"com.apple.generativepartnerservicesettings.plist",
-				"com.apple.generativesearch.plist",
 				"com.apple.gms.availability.plist",
 				"com.apple.homed.notbackedup.plist",
 				"com.apple.homed.plist",
@@ -541,11 +531,11 @@
 				"com.apple.imessage.plist",
 				"com.apple.imservice.ids.FaceTime.plist",
 				"com.apple.imservice.ids.iMessage.plist",
+				"com.apple.inputAnalytics.serverStats.plist",
 				"com.apple.itunescloud.daemon.plist",
 				"com.apple.itunescloud.plist",
 				"com.apple.itunescloudd.plist",
 				"com.apple.itunesstored.plist",
-				"com.apple.jetpackassetd.plist",
 				"com.apple.knowledge-agent.plist",
 				"com.apple.liveactivitiesd.plist",
 				"com.apple.loginwindow.plist",
@@ -562,7 +552,6 @@
 				"com.apple.network.ServiceDiscovery.plist",
 				"com.apple.networkserviceproxy.plist",
 				"com.apple.parsecd.plist",
-				"com.apple.passd.class-d.plist",
 				"com.apple.passd.plist",
 				"com.apple.proactive.PersonalizationPortrait.plist",
 				"com.apple.quicklook.ThumbnailsAgent.plist",
@@ -579,16 +568,13 @@
 				"com.apple.siri.context.service.plist",
 				"com.apple.siri.morphun.plist",
 				"com.apple.siri.shortcuts.plist",
-				"com.apple.siri.sirisuggestions.plist",
 				"com.apple.sociallayerd.CloudKit.ckwriter.plist",
+				"com.apple.spaces.plist",
 				"com.apple.spotlightknowledged.pipeline.plist",
-				"com.apple.stockholm.plist",
-				"com.apple.stocks.stockskit.plist",
 				"com.apple.suggestions.TextUnderstandingObserver.plist",
 				"com.apple.suggestions.plist",
 				"com.apple.symbolichotkeys.plist",
 				"com.apple.systempreferences.plist",
-				"com.apple.systemsettingsagent.plist",
 				"com.apple.systemuiserver.plist",
 				"com.apple.talagent.plist",
 				"com.apple.universalaccess.plist",
@@ -610,7 +596,6 @@
 				".GlobalPreferences.plist",
 				".GlobalPreferences_m.plist",
 				"ByHost",
-				"ContextStoreAgent.plist",
 				"TokenBucketRateLimiter.plist",
 				"com.apple.APFSUserAgent.plist",
 				"com.apple.Accessibility.Assets.plist",
@@ -622,7 +607,6 @@
 				"com.apple.AppleMultitouchTrackpad.plist",
 				"com.apple.AuthKit.AgeRangeSettingsCache.plist",
 				"com.apple.AuthKit.plist",
-				"com.apple.AvatarUI.Staryu.plist",
 				"com.apple.BezelServices.plist",
 				"com.apple.CallHistorySyncHelper.plist",
 				"com.apple.CloudKit.plist",
@@ -633,10 +617,8 @@
 				"com.apple.CommCenter.counts.plist",
 				"com.apple.CoreGraphics.plist",
 				"com.apple.DataDeliveryServices.plist",
-				"com.apple.DiagnosticExtensions.extensionTracker.plist",
 				"com.apple.DictionaryServices.plist",
 				"com.apple.DuetExpertCenter.AppPredictionExpert.plist",
-				"com.apple.FinanceKit.plist",
 				"com.apple.FolderActionsDispatcher.plist",
 				"com.apple.FontRegistry.user.plist",
 				"com.apple.GEO.plist",
@@ -648,10 +630,8 @@
 				"com.apple.MCX.plist",
 				"com.apple.MenuBarAgent.plist",
 				"com.apple.MobileSMS.plist",
-				"com.apple.NewDeviceOutreach.plist",
 				"com.apple.PersonalAudio.plist",
 				"com.apple.ReportCrashService.plist",
-				"com.apple.SafariBookmarksSyncAgent.plist",
 				"com.apple.ScreenTimeSettingsAgent.plist",
 				"com.apple.ServicesMenu.Services.plist",
 				"com.apple.SetupAssistant.plist",
@@ -660,7 +640,6 @@
 				"com.apple.SpotlightKnowledge.plist",
 				"com.apple.SpotlightResources.Defaults.plist",
 				"com.apple.StatusKitAgent.plist",
-				"com.apple.StocksKitService.plist",
 				"com.apple.TTY.plist",
 				"com.apple.TelephonyUtilities.plist",
 				"com.apple.TelephonyUtilities.sharePlayAppPolicies.plist",
@@ -718,11 +697,11 @@
 				"com.apple.imessage.plist",
 				"com.apple.imservice.ids.FaceTime.plist",
 				"com.apple.imservice.ids.iMessage.plist",
+				"com.apple.inputAnalytics.serverStats.plist",
 				"com.apple.itunescloud.daemon.plist",
 				"com.apple.itunescloud.plist",
 				"com.apple.itunescloudd.plist",
 				"com.apple.itunesstored.plist",
-				"com.apple.jetpackassetd.plist",
 				"com.apple.knowledge-agent.plist",
 				"com.apple.liveactivitiesd.plist",
 				"com.apple.loginwindow.plist",
@@ -739,7 +718,6 @@
 				"com.apple.network.ServiceDiscovery.plist",
 				"com.apple.networkserviceproxy.plist",
 				"com.apple.parsecd.plist",
-				"com.apple.passd.class-d.plist",
 				"com.apple.passd.plist",
 				"com.apple.proactive.PersonalizationPortrait.plist",
 				"com.apple.quicklook.ThumbnailsAgent.plist",
@@ -753,19 +731,17 @@
 				"com.apple.security.ctkd-db.plist",
 				"com.apple.setupassistant.privacypane.plist",
 				"com.apple.sharingd.plist",
+				"com.apple.siri.VoiceShortcuts.plist",
 				"com.apple.siri.context.service.plist",
 				"com.apple.siri.morphun.plist",
 				"com.apple.siri.shortcuts.plist",
-				"com.apple.siri.sirisuggestions.plist",
 				"com.apple.sociallayerd.CloudKit.ckwriter.plist",
+				"com.apple.spaces.plist",
 				"com.apple.spotlightknowledged.pipeline.plist",
-				"com.apple.stockholm.plist",
-				"com.apple.stocks.stockskit.plist",
 				"com.apple.suggestions.TextUnderstandingObserver.plist",
 				"com.apple.suggestions.plist",
 				"com.apple.symbolichotkeys.plist",
 				"com.apple.systempreferences.plist",
-				"com.apple.systemsettingsagent.plist",
 				"com.apple.systemuiserver.plist",
 				"com.apple.talagent.plist",
 				"com.apple.universalaccess.plist",
@@ -813,7 +789,6 @@
 				"com.apple.DiagnosticExtensions.extensionTracker.plist",
 				"com.apple.DictionaryServices.plist",
 				"com.apple.DuetExpertCenter.AppPredictionExpert.plist",
-				"com.apple.FinanceKit.plist",
 				"com.apple.FolderActionsDispatcher.plist",
 				"com.apple.FontRegistry.user.plist",
 				"com.apple.GEO.plist",
@@ -825,10 +800,10 @@
 				"com.apple.MCX.plist",
 				"com.apple.MenuBarAgent.plist",
 				"com.apple.MobileSMS.plist",
-				"com.apple.NewDeviceOutreach.plist",
 				"com.apple.PersonalAudio.plist",
 				"com.apple.ReportCrash.plist",
 				"com.apple.ReportCrashService.plist",
+				"com.apple.Safari.PasswordBreachAgent.plist",
 				"com.apple.SafariBookmarksSyncAgent.plist",
 				"com.apple.ScreenTimeSettingsAgent.plist",
 				"com.apple.ServicesMenu.Services.plist",
@@ -838,7 +813,6 @@
 				"com.apple.SpotlightKnowledge.plist",
 				"com.apple.SpotlightResources.Defaults.plist",
 				"com.apple.StatusKitAgent.plist",
-				"com.apple.StocksKitService.plist",
 				"com.apple.TTY.plist",
 				"com.apple.TelephonyUtilities.plist",
 				"com.apple.TelephonyUtilities.sharePlayAppPolicies.plist",
@@ -896,11 +870,11 @@
 				"com.apple.imessage.plist",
 				"com.apple.imservice.ids.FaceTime.plist",
 				"com.apple.imservice.ids.iMessage.plist",
+				"com.apple.inputAnalytics.serverStats.plist",
 				"com.apple.itunescloud.daemon.plist",
 				"com.apple.itunescloud.plist",
 				"com.apple.itunescloudd.plist",
 				"com.apple.itunesstored.plist",
-				"com.apple.jetpackassetd.plist",
 				"com.apple.knowledge-agent.plist",
 				"com.apple.liveactivitiesd.plist",
 				"com.apple.loginwindow.plist",
@@ -929,6 +903,7 @@
 				"com.apple.screensaver.plist",
 				"com.apple.scriptmenu.plist",
 				"com.apple.security.ctkd-db.plist",
+				"com.apple.seeding.plist",
 				"com.apple.setupassistant.privacypane.plist",
 				"com.apple.sharingd.plist",
 				"com.apple.siri.VoiceShortcuts.plist",
@@ -937,9 +912,9 @@
 				"com.apple.siri.shortcuts.plist",
 				"com.apple.siri.sirisuggestions.plist",
 				"com.apple.sociallayerd.CloudKit.ckwriter.plist",
+				"com.apple.spaces.plist",
 				"com.apple.spotlightknowledged.pipeline.plist",
 				"com.apple.stockholm.plist",
-				"com.apple.stocks.stockskit.plist",
 				"com.apple.suggestions.TextUnderstandingObserver.plist",
 				"com.apple.suggestions.plist",
 				"com.apple.symbolichotkeys.plist",
@@ -969,6 +944,7 @@
 				"ByHost",
 				"ContextStoreAgent.plist",
 				"TokenBucketRateLimiter.plist",
+				"com.apple.AMPLibraryAgent.plist",
 				"com.apple.APFSUserAgent.plist",
 				"com.apple.Accessibility.Assets.plist",
 				"com.apple.Accessibility.plist",
@@ -993,7 +969,6 @@
 				"com.apple.DiagnosticExtensions.extensionTracker.plist",
 				"com.apple.DictionaryServices.plist",
 				"com.apple.DuetExpertCenter.AppPredictionExpert.plist",
-				"com.apple.FinanceKit.plist",
 				"com.apple.FolderActionsDispatcher.plist",
 				"com.apple.FontRegistry.user.plist",
 				"com.apple.GEO.plist",
@@ -1005,11 +980,10 @@
 				"com.apple.MCX.plist",
 				"com.apple.MenuBarAgent.plist",
 				"com.apple.MobileSMS.plist",
-				"com.apple.NewDeviceOutreach.plist",
 				"com.apple.PersonalAudio.plist",
 				"com.apple.ReportCrash.plist",
 				"com.apple.ReportCrashService.plist",
-				"com.apple.Safari.SafeBrowsing.plist",
+				"com.apple.Safari.PasswordBreachAgent.plist",
 				"com.apple.SafariBookmarksSyncAgent.plist",
 				"com.apple.ScreenTimeSettingsAgent.plist",
 				"com.apple.ServicesMenu.Services.plist",
@@ -1019,7 +993,6 @@
 				"com.apple.SpotlightKnowledge.plist",
 				"com.apple.SpotlightResources.Defaults.plist",
 				"com.apple.StatusKitAgent.plist",
-				"com.apple.StocksKitService.plist",
 				"com.apple.TTY.plist",
 				"com.apple.TelephonyUtilities.plist",
 				"com.apple.TelephonyUtilities.sharePlayAppPolicies.plist",
@@ -1028,6 +1001,7 @@
 				"com.apple.Wallet.plist",
 				"com.apple.WindowManager.plist",
 				"com.apple.accountsd.plist",
+				"com.apple.amp.mediasharingd.plist",
 				"com.apple.amsengagementd.plist",
 				"com.apple.appplaceholdersyncd.plist",
 				"com.apple.appstored.plist",
@@ -1064,6 +1038,7 @@
 				"com.apple.iCal.plist",
 				"com.apple.iChat.plist",
 				"com.apple.iCloudNotificationAgent.plist",
+				"com.apple.iTunes.plist",
 				"com.apple.icloud.findmydeviced.findmydevice-user-agent.plist",
 				"com.apple.icloud.searchpartyuseragent.plist",
 				"com.apple.identityservicesd.plist",
@@ -1077,11 +1052,11 @@
 				"com.apple.imessage.plist",
 				"com.apple.imservice.ids.FaceTime.plist",
 				"com.apple.imservice.ids.iMessage.plist",
+				"com.apple.inputAnalytics.serverStats.plist",
 				"com.apple.itunescloud.daemon.plist",
 				"com.apple.itunescloud.plist",
 				"com.apple.itunescloudd.plist",
 				"com.apple.itunesstored.plist",
-				"com.apple.jetpackassetd.plist",
 				"com.apple.knowledge-agent.plist",
 				"com.apple.liveactivitiesd.plist",
 				"com.apple.loginwindow.plist",
@@ -1110,6 +1085,7 @@
 				"com.apple.screensaver.plist",
 				"com.apple.scriptmenu.plist",
 				"com.apple.security.ctkd-db.plist",
+				"com.apple.seeding.plist",
 				"com.apple.setupassistant.privacypane.plist",
 				"com.apple.sharingd.plist",
 				"com.apple.siri.VoiceShortcuts.plist",
@@ -1118,9 +1094,9 @@
 				"com.apple.siri.shortcuts.plist",
 				"com.apple.siri.sirisuggestions.plist",
 				"com.apple.sociallayerd.CloudKit.ckwriter.plist",
+				"com.apple.spaces.plist",
 				"com.apple.spotlightknowledged.pipeline.plist",
 				"com.apple.stockholm.plist",
-				"com.apple.stocks.stockskit.plist",
 				"com.apple.suggestions.TextUnderstandingObserver.plist",
 				"com.apple.suggestions.plist",
 				"com.apple.symbolichotkeys.plist",
@@ -1144,6 +1120,12 @@
 				"sharedfilelistd.plist",
 				"systemgroup.com.apple.icloud.searchpartyd.sharedsettings.plist"
 			]
+		},
+		"Movies": {
+			"f0": null,
+			"f1": null,
+			"f3": null,
+			"f4": null
 		}
 	},
 	"dock": {
@@ -1153,52 +1135,24 @@
 	"domain_changes": {
 		"f0-f1": [
 			{
-				"change": "domain-added",
-				"domain": "host~com.apple.CrashReporter"
+				"change": "changed",
+				"domain": "host~NSGlobalDomain",
+				"key": "com.apple.gms.enhancedSiri.lastUpdated"
 			},
 			{
 				"change": "added",
-				"domain": "host~com.apple.CrashReporter",
-				"key": "userUUID"
+				"domain": "host~com.apple.systemsettings.extensions",
+				"key": "sessionUUID"
 			},
 			{
 				"change": "changed",
-				"domain": "host~com.apple.configurationprofiles.user",
-				"key": "Workaround_22455316"
+				"domain": "user~TokenBucketRateLimiter",
+				"key": "SKDUserDefaultsRoot"
 			},
 			{
 				"change": "added",
-				"domain": "host~com.apple.systemsettings.extensions",
-				"key": "LastIndexed"
-			},
-			{
-				"change": "removed",
-				"domain": "host~com.apple.systemsettings.extensions",
-				"key": "PendingFullReindexToken"
-			},
-			{
-				"change": "added",
-				"domain": "host~com.apple.systemsettings.extensions",
-				"key": "force-state-indexing completed time"
-			},
-			{
-				"change": "changed",
-				"domain": "host~com.apple.systemsettings.extensions",
-				"key": "force-state-indexing start time"
-			},
-			{
-				"change": "domain-added",
-				"domain": "user~ContextStoreAgent"
-			},
-			{
-				"change": "added",
-				"domain": "user~ContextStoreAgent",
-				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertEventsNotification:/app/usageActivityDate"
-			},
-			{
-				"change": "added",
-				"domain": "user~ContextStoreAgent",
-				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertLocalEventsNotification:/app/usageActivityDate"
+				"domain": "user~com.apple.CloudSubscriptionFeatures.config",
+				"key": "subscriptionStatusRefresh"
 			},
 			{
 				"change": "added",
@@ -1220,9 +1174,42 @@
 				"key": "patternMatchServiceCrashes.bootUUID"
 			},
 			{
+				"change": "domain-added",
+				"domain": "user~com.apple.SpotlightKnowledge"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SpotlightKnowledge",
+				"key": "hdbCutover.mail.evaluationCount"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SpotlightKnowledge",
+				"key": "hdbCutover.mail.firstEvaluated"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SpotlightKnowledge",
+				"key": "osVersion.current"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.Wallet"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.Wallet",
+				"key": "whatsnew.availableFeatures"
+			},
+			{
 				"change": "changed",
-				"domain": "user~com.apple.ServicesMenu.Services",
-				"key": "NSServices"
+				"domain": "user~com.apple.amsengagementd",
+				"key": "AMSActivityObserverDateLastCheckedIn"
+			},
+			{
+				"change": "removed",
+				"domain": "user~com.apple.appstored",
+				"key": "TargetDateCacheDelete Push"
 			},
 			{
 				"change": "changed",
@@ -1241,23 +1228,120 @@
 			},
 			{
 				"change": "changed",
-				"domain": "user~com.apple.knowledge-agent",
-				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertEventsNotification:/notification/usageActivityDate"
+				"domain": "user~com.apple.facetime.bag",
+				"key": "CacheTime"
 			},
 			{
 				"change": "changed",
-				"domain": "user~com.apple.knowledge-agent",
-				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertLocalEventsNotification:/notification/usageActivityDate"
+				"domain": "user~com.apple.facetime.bag",
+				"key": "CachedBag"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.facetime.bag",
+				"key": "CachedSignature"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.facetime.bag",
+				"key": "Date"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.fileproviderd"
 			},
 			{
 				"change": "added",
-				"domain": "user~com.apple.systemsettingsagent",
-				"key": "lastIndexed_OpenScreenTimeDeepLinksIntent.ScreenTimeDeepLinks"
+				"domain": "user~com.apple.fileproviderd",
+				"key": "com.apple.fileproviderd.did-drop-daemon-corespotlight-index"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.generativesearch"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.generativesearch",
+				"key": "FeatureEnablementTracker.ready.mail"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.generativesearch",
+				"key": "FeatureEnablementTracker.timestamp.mail"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.generativesearch",
+				"key": "hasSynchronizedGenerationVersion"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.iCal",
+				"key": "ReindexAttemptsWithoutProgress"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.iCal",
+				"key": "ReindexState"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.parsecd",
+				"key": "download_resources"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.passd",
+				"key": "PDLastLogDate"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.remindd",
+				"key": "spotlightIndexVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.remindd",
+				"key": "staledFileAttachmentCleanupLastExecutionDate"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.siri.VoiceShortcuts"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.siri.VoiceShortcuts",
+				"key": "VCLSDataSequenceKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.siri.VoiceShortcuts",
+				"key": "VCLSDatabaseUUIDKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.siri.shortcuts",
+				"key": "ShareSheetShortcutsPresent"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.spaces",
+				"key": "SpacesDisplayConfiguration"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.spotlightknowledged.pipeline",
+				"key": "SKDUserDefaultsRoot"
 			},
 			{
 				"change": "changed",
 				"domain": "user~com.apple.xpc.activity2",
 				"key": "ActivityBaseDates"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.xpc.activity2",
+				"key": "VersionSpecificActivitiesRun"
 			},
 			{
 				"change": "added",
@@ -1315,49 +1399,106 @@
 				"key": "com.yenchat.yen.movingWallpaper.persistenceSchemaVersion"
 			},
 			{
-				"change": "changed",
-				"domain": "user~com.yenchat.yen",
-				"key": "com.yenchat.yen.tokenUsage.firedLimitAlerts"
+				"change": "added",
+				"domain": "user~pbs",
+				"key": "ServicesShortcutsPresent"
 			}
 		],
 		"f1-f3": [
+			{
+				"change": "added",
+				"domain": "host~NSGlobalDomain",
+				"key": "com.apple.gms.availability.useCaseReadiness"
+			},
+			{
+				"change": "changed",
+				"domain": "host~NSGlobalDomain",
+				"key": "com.apple.gms.enhancedSiri.lastUpdated"
+			},
 			{
 				"change": "changed",
 				"domain": "host~com.apple.configurationprofiles.user",
 				"key": "Workaround_22455316"
 			},
 			{
-				"change": "changed",
+				"change": "added",
 				"domain": "host~com.apple.systemsettings.extensions",
-				"key": "force-state-indexing completed time"
+				"key": "current_state"
 			},
 			{
 				"change": "added",
 				"domain": "host~com.apple.systemsettings.extensions",
-				"key": "force-state-indexing done"
+				"key": "osVersion"
 			},
 			{
 				"change": "added",
 				"domain": "host~com.apple.systemsettings.extensions",
-				"key": "force-state-indexing status"
+				"key": "version"
 			},
 			{
-				"change": "changed",
+				"change": "domain-added",
+				"domain": "user~ContextStoreAgent"
+			},
+			{
+				"change": "added",
 				"domain": "user~ContextStoreAgent",
 				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertEventsNotification:/app/usageActivityDate"
 			},
 			{
-				"change": "changed",
+				"change": "added",
 				"domain": "user~ContextStoreAgent",
 				"key": "_DKThrottledActivityLast_DKKnowledgeStorageLogging_DKKnowledgeStorageDidInsertLocalEventsNotification:/app/usageActivityDate"
 			},
 			{
 				"change": "changed",
-				"domain": "user~com.apple.CloudKit",
-				"key": "AccountInfoValidationCounter"
+				"domain": "user~com.apple.Accessibility.Assets",
+				"key": "RefreshEvents"
 			},
 			{
 				"change": "changed",
+				"domain": "user~com.apple.Accessibility.Assets",
+				"key": "UserInfo"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.AppleMediaServices",
+				"key": "AMSFPCertExpiration"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.AppleMediaServices",
+				"key": "AMSJSVersionMap"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.AvatarUI.Staryu"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AvatarUI.Staryu",
+				"key": "AVTAvatarUIFlushThumbnailCache"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AvatarUI.Staryu",
+				"key": "AVTAvatarUILastCacheVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AvatarUI.Staryu",
+				"key": "AVTUIGlobalPreferencesFlushStickersCache"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.DiagnosticExtensions.extensionTracker"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DiagnosticExtensions.extensionTracker",
+				"key": "com.apple.DiagnosticExtensions.extensionTracker"
+			},
+			{
+				"change": "added",
 				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
 				"key": "ATXUpdatePredictionsLoggerCountsDictionary-ActionPredictions"
 			},
@@ -1369,6 +1510,64 @@
 				"change": "added",
 				"domain": "user~com.apple.ReportCrash",
 				"key": "TrialCache"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.Safari.PasswordBreachAgent"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.Safari.PasswordBreachAgent",
+				"key": "WBSPasswordBreachConfigurationBagLastUpdate"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.SafariBookmarksSyncAgent"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SafariBookmarksSyncAgent",
+				"key": "NewestLaunchedSafariBookmarksSyncAgentVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.SafariBookmarksSyncAgent",
+				"key": "NewestLaunchedSafariSyncControllerOSVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amsengagementd",
+				"key": "TreatmentStoreLastSynchronizationDate"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amsengagementd",
+				"key": "dateAnalyticsJetPackLastModified"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amsengagementd",
+				"key": "dateJourneysJetPackLastModified"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.amsengagementd",
+				"key": "engagementSourceURLHashes"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.amsengagementd",
+				"key": "lastSync"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amsengagementd",
+				"key": "lastSyncBuildVersion"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.amsengagementd",
+				"key": "syncAttempts"
 			},
 			{
 				"change": "changed",
@@ -1386,18 +1585,99 @@
 				"key": "persistent-apps"
 			},
 			{
-				"change": "domain-added",
-				"domain": "user~com.apple.siri.VoiceShortcuts"
+				"change": "changed",
+				"domain": "user~com.apple.gms.availability",
+				"key": "com.apple.gms.availability.updatedSinceBootUUID"
+			},
+			{
+				"change": "removed",
+				"domain": "user~com.apple.iCal",
+				"key": "LastUnfinishedSpotlightReindex"
+			},
+			{
+				"change": "removed",
+				"domain": "user~com.apple.iCal",
+				"key": "ReindexState"
 			},
 			{
 				"change": "added",
+				"domain": "user~com.apple.iCal",
+				"key": "kCalDBLastSpotLightIndexCalendarsVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.iCal",
+				"key": "kCalDBLastSpotLightIndexVersion"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.passd.class-d"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.passd.class-d",
+				"key": "secure-element-passes-available"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.seeding"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.seeding",
+				"key": "DeviceIdentifier"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.seeding",
+				"key": "HasRunMigration"
+			},
+			{
+				"change": "changed",
 				"domain": "user~com.apple.siri.VoiceShortcuts",
 				"key": "VCLSDataSequenceKey"
 			},
 			{
 				"change": "added",
-				"domain": "user~com.apple.siri.VoiceShortcuts",
-				"key": "VCLSDatabaseUUIDKey"
+				"domain": "user~com.apple.siri.shortcuts",
+				"key": "WFSpotlightIndexedSchemaVersion"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.siri.sirisuggestions"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.siri.sirisuggestions",
+				"key": "osInstalledDates"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.spaces",
+				"key": "SpacesDisplayConfiguration"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.spotlightknowledged.pipeline",
+				"key": "SKDUserDefaultsRoot"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.stockholm"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.stockholm",
+				"key": "RemoteAdminV2"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.systemsettingsagent"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenEnergySettingsDeepLink.EnergySettingsDeepLink"
 			},
 			{
 				"change": "domain-added",
@@ -1412,11 +1692,6 @@
 				"change": "added",
 				"domain": "user~com.apple.tipsd",
 				"key": "Experiment"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.tipsd",
-				"key": "SearchItemIndexerSchemaVersion"
 			},
 			{
 				"change": "added",
@@ -1442,11 +1717,6 @@
 				"change": "added",
 				"domain": "user~com.apple.tipsd",
 				"key": "TPSLastMajorVersion"
-			},
-			{
-				"change": "added",
-				"domain": "user~com.apple.tipsd",
-				"key": "TPSSearchIndexLastClientState_com.apple.tips_tips"
 			},
 			{
 				"change": "added",
@@ -1485,15 +1755,34 @@
 			},
 			{
 				"change": "changed",
+				"domain": "user~com.apple.universalaccess",
+				"key": "History"
+			},
+			{
+				"change": "changed",
 				"domain": "user~com.apple.xpc.activity2",
 				"key": "ActivityBaseDates"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.xpc.activity2",
+				"key": "VersionSpecificActivitiesRun"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.yenchat.yen",
+				"key": "com.yenchat.yen.tokenUsage.firedLimitAlerts"
 			}
 		],
 		"f3-f4": [
 			{
-				"change": "changed",
-				"domain": "host~com.apple.configurationprofiles.user",
-				"key": "Workaround_22455316"
+				"change": "domain-added",
+				"domain": "host~com.apple.AMPLibraryAgent"
+			},
+			{
+				"change": "added",
+				"domain": "host~com.apple.AMPLibraryAgent",
+				"key": "pref:200:Machine Preferences"
 			},
 			{
 				"change": "changed",
@@ -1507,17 +1796,181 @@
 			},
 			{
 				"change": "domain-added",
-				"domain": "user~com.apple.Safari.SafeBrowsing"
+				"domain": "user~com.apple.AMPLibraryAgent"
 			},
 			{
 				"change": "added",
-				"domain": "user~com.apple.Safari.SafeBrowsing",
-				"key": "HasMigratedSafeBrowsingEnabledDefaults"
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "books-migrated"
 			},
 			{
 				"change": "added",
-				"domain": "user~com.apple.Safari.SafeBrowsing",
-				"key": "SafeBrowsingRemoteConfigurationLastUpdateDate"
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "books-persistent-id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "debugAssertCategoriesEnabled"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "debugAssertCategoriesVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "devices-persistent-id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "imported-media-domains"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "imported-media-domains-modification-date"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "podcasts-migrated"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "podcasts-persistent-id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "storeMediaTypeFlags"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "storeSupportsPasswordSettings"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "storeSupportsPreviousPurchases"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "storeSupportsUPP"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.AMPLibraryAgent",
+				"key": "updateLevel"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
+				"key": "coreAnalyticsFieldHashSaltKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
+				"key": "modeAppSessionPipelineLastKnownModeKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
+				"key": "modeAppSessionPipelineLastRunTimestampKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
+				"key": "modeDeviceUsagePipelineLastKnownModeKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
+				"key": "modeDeviceUsagePipelineLastRunTimestampKey"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.DuetExpertCenter.AppPredictionExpert",
+				"key": "suggestionsMetricsTimestamp"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.Spotlight",
+				"key": "ModelName"
+			},
+			{
+				"change": "domain-added",
+				"domain": "user~com.apple.amp.mediasharingd"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "home-sharing-computer-id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "home-sharing-enabled"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "home-sharing-group-id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "home-sharing-sequence-id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "home-sharing-settings"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "photo-sharing-enabled"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "photo-sharing-settings"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "public-sharing-enabled"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "public-sharing-is-protected"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "public-sharing-settings"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "shared-library-id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "shared-library-machine-id"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.amp.mediasharingd",
+				"key": "shared-library-name"
 			},
 			{
 				"change": "changed",
@@ -1530,19 +1983,178 @@
 				"key": "recent-apps"
 			},
 			{
-				"change": "changed",
-				"domain": "user~com.apple.xpc.activity2",
-				"key": "ActivityBaseDates"
-			},
-			{
-				"change": "changed",
-				"domain": "user~diagnostics_agent",
-				"key": "lastSuccess"
+				"change": "domain-added",
+				"domain": "user~com.apple.iTunes"
 			},
 			{
 				"change": "added",
-				"domain": "user~diagnostics_agent",
-				"key": "retryCount"
+				"domain": "user~com.apple.remindd",
+				"key": "lastCloudConfigurationDownload"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.spaces",
+				"key": "SpacesDisplayConfiguration"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenAccessibilitySettingsExtensionSettingsDeepLink.AccessibilitySettingsExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenAutomaticallySetDateTimeSetting.AutoDateTimeEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenBatterSettingsDeepLink.BatterySettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenBiometricsAndPasswordSettingsEntityDeepLinks.SettingsEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenClassroomDynamicDeepLinks.ClassroomDynamicDeepLinks"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenConfiguredInternetAccountSettings.InternetAccountEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenDeviceManagementSettingsDeepLink.DeviceManagementSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenFamilySettingsSettingsDeepLink.FamilySettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenFocusSettingsExtensionSettingsDeepLink.FocusEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenGameCenterMacOsSettingsExtensionSettingsDeepLink.GameCenterMacOsSettingsExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenGameControllerMacSettingsSettingsDeepLink.GameControllerMacSettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenKeyboardSettingsSettingsDeepLink.KeyboardSettingsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenLocalizationSettingsDeepLink.LocalizationSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenMenuBarControl.MenuBarControl"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSiriSetupSettingsDeepLink.SiriSetupSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSoundSettingsFeedbackSoundEntity.SoundSettingsFeedbackSoundEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSoundSettingsInterfaceEffectsEntity.SoundSettingsInterfaceEffectsEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSoundSettingsStartupSoundEntity.SoundSettingsStartupSoundEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenSpotlightSettingsDeepLinks.SpotlightSettingsDeepLinks"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenTheCurrentDateTimeSetting.DateTimeEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenTwentyFourHourTimeSetting.HourFormatEntity"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenVpnSettingsDeepLink.VpnSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_OpenWallpaperSettingsDeepLink.WallpaperSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenAppearanceSettingsDeepLink.PlaceholderAppearanceSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenLoginItemsSettingsDeepLink.PlaceholderLoginItemsSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenSecurityPrivacyExtensionSettingsDeepLink.PlaceholderSecurityPrivacyExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenSharingSettingsDeepLink.PlaceholderSharingSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PlaceholderOpenTransferResetExtensionSettingsDeepLink.PlaceholderTransferResetExtensionSettingsDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.systemsettingsagent",
+				"key": "lastIndexed_PrefPanesOpenDeepLink.PrefPanesDeepLink"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.tipsd",
+				"key": "SearchItemIndexerSchemaVersion"
+			},
+			{
+				"change": "added",
+				"domain": "user~com.apple.tipsd",
+				"key": "TPSSearchIndexLastClientState_com.apple.tips_tips"
+			},
+			{
+				"change": "changed",
+				"domain": "user~com.apple.xpc.activity2",
+				"key": "ActivityBaseDates"
 			}
 		]
 	},
@@ -1819,9 +2431,9 @@
 		},
 		"Library/Preferences/com.yenchat.yen.plist": {
 			"f0": "F 0600 3273 2dcec60265537f8e1d420899a5b8b75741a175b6c577557e971d0e58a06ff1e6",
-			"f1": "F 0600 3685 2e62b6bbcda20bc1a73ee7cff3ecfad869ebc7ca52a2e13187d9511a45d7a85b",
-			"f3": "F 0600 3685 2e62b6bbcda20bc1a73ee7cff3ecfad869ebc7ca52a2e13187d9511a45d7a85b",
-			"f4": "F 0600 3685 2e62b6bbcda20bc1a73ee7cff3ecfad869ebc7ca52a2e13187d9511a45d7a85b"
+			"f1": "F 0600 3719 7688fab8a396a8250b11f43b2566479604a189d8c4028d7206e9f3c0476feb79",
+			"f3": "F 0600 3685 d6329e5277d357238f1539c0a699bfbcac1459ec2214dd00c93acc43b3b763a6",
+			"f4": "F 0600 3685 d6329e5277d357238f1539c0a699bfbcac1459ec2214dd00c93acc43b3b763a6"
 		}
 	},
 	"evidence": "executed",
@@ -1837,13 +2449,13 @@
 		},
 		"launches": {
 			"1": 0,
-			"2": 70,
-			"3": 123
+			"2": 74,
+			"3": 127
 		}
 	},
 	"host_before": {
-		"disk_free_gib": 88,
-		"memory_free_percent": 78,
+		"disk_free_gib": 75,
+		"memory_free_percent": 75,
 		"pressure_level": 1
 	},
 	"icon": {
@@ -1858,8 +2470,8 @@
 		"f1": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "86844",
-			"icon_mtime": "1797770205",
+			"icon_inode": "60124",
+			"icon_mtime": "1797814943",
 			"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 			"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
 			"pref_CustomYENIcon2": "absent|",
@@ -1869,8 +2481,8 @@
 		"f2": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "86844",
-			"icon_mtime": "1797770205",
+			"icon_inode": "60124",
+			"icon_mtime": "1797814943",
 			"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 			"pref_CustomYENIcon": "absent|",
 			"pref_CustomYENIcon2": "absent|",
@@ -1880,8 +2492,8 @@
 		"f3": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "92140",
-			"icon_mtime": "1797770273",
+			"icon_inode": "63394",
+			"icon_mtime": "1797815014",
 			"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 			"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
 			"pref_CustomYENIcon2": "absent|",
@@ -1891,8 +2503,8 @@
 		"f4": {
 			"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 			"icon_file": "present",
-			"icon_inode": "92140",
-			"icon_mtime": "1797770273",
+			"icon_inode": "63394",
+			"icon_mtime": "1797815014",
 			"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 			"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
 			"pref_CustomYENIcon2": "absent|",
@@ -1913,10 +2525,10 @@
 	"live": {},
 	"pins": {
 		"candidate": {
-			"commit": "b195df3ab5a647678e44770c5bf0efdd82e708a3",
-			"executable_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
-			"manifest_sha256": "cd42462d36bf5e94d404374a782c172d419767dfdde3dbf81ce4bc308db89cb2",
-			"tar_sha256": "0ed9e9251eb85ca719384f6225ebb0cbbd2e4f70be072bd0c9a2ca5b166950d4"
+			"commit": "89092a06114aab6269ec1fc1fb72efe8d3c35c51",
+			"executable_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+			"manifest_sha256": "80d55df58feed44b66ee10956c61c68dea77379a64a7d3233ee3a5adf3599e31",
+			"tar_sha256": "9e8b011e100ffeeb22d9cbc64526f9e4aff0cec30880d43b8d28e68898d8505b"
 		},
 		"release": {
 			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
@@ -2123,10 +2735,10 @@
 		},
 		"com.yenchat.yen.movingWallpaper.desktopFiles": {
 			"f0": "array|5d4cda4865aebea2c6867172a2bb70bd412a7d046608e01e8b9d3359547dd35d",
-			"f1": "array|65af0fbbf1e30a7574ae72911a71321d8a0200332c2908382e42df86961dec27",
-			"f2": "array|65af0fbbf1e30a7574ae72911a71321d8a0200332c2908382e42df86961dec27",
-			"f3": "array|65af0fbbf1e30a7574ae72911a71321d8a0200332c2908382e42df86961dec27",
-			"f4": "array|65af0fbbf1e30a7574ae72911a71321d8a0200332c2908382e42df86961dec27"
+			"f1": "array|cd7a13730503b73e82d23035aff2e7da5fc25598987685fe87dcf7d6e938d18c",
+			"f2": "array|cd7a13730503b73e82d23035aff2e7da5fc25598987685fe87dcf7d6e938d18c",
+			"f3": "array|cd7a13730503b73e82d23035aff2e7da5fc25598987685fe87dcf7d6e938d18c",
+			"f4": "array|cd7a13730503b73e82d23035aff2e7da5fc25598987685fe87dcf7d6e938d18c"
 		},
 		"com.yenchat.yen.movingWallpaper.enabled": {
 			"f0": "boolean|4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
@@ -2256,8 +2868,8 @@
 		},
 		"com.yenchat.yen.tokenUsage.firedLimitAlerts": {
 			"f0": "array|a1953d301a80e84d7a01191648ec06758f4445d145d9316300f00d8c9ec01897",
-			"f1": "array|2993d99e44a52955771424960849b395ff5ec61eee1252d3021c9be01dd4af5e",
-			"f2": "array|2993d99e44a52955771424960849b395ff5ec61eee1252d3021c9be01dd4af5e",
+			"f1": "array|a1953d301a80e84d7a01191648ec06758f4445d145d9316300f00d8c9ec01897",
+			"f2": "array|a1953d301a80e84d7a01191648ec06758f4445d145d9316300f00d8c9ec01897",
 			"f3": "array|2993d99e44a52955771424960849b395ff5ec61eee1252d3021c9be01dd4af5e",
 			"f4": "array|2993d99e44a52955771424960849b395ff5ec61eee1252d3021c9be01dd4af5e"
 		},
@@ -3660,14 +4272,14 @@
 				"marker": "tools"
 			},
 			"name": "tools",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
 				"marker": "sv-tools"
 			},
 			"name": "sv-tools",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -3687,7 +4299,7 @@
 				"zshenv_lines": "9"
 			},
 			"name": "up-home",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -3700,7 +4312,7 @@
 				"version": "1.313"
 			},
 			"name": "install",
-			"seconds": 6
+			"seconds": 30
 		},
 		{
 			"markers": {
@@ -3718,8 +4330,8 @@
 				"archive_sha256": "verified",
 				"bundle_id": "com.yenchat.yen",
 				"codesign": "verified",
-				"commit": "b195df3",
-				"executable_sha256": "d34e730e198e01609feb597ab141430257fecfa0e83cee12a256bbdfa6f95616",
+				"commit": "89092a0",
+				"executable_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
 				"gatekeeper": "accepted",
 				"marker": "sv-stage-candidate",
 				"signature": "other",
@@ -3730,8 +4342,8 @@
 		},
 		{
 			"markers": {
-				"cli_candidate": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
-				"cli_release": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
+				"cli_candidate": "8a4cbf57d40cff8f12f96dded64580b646a5f27d3fb7e352e8f574b2a6d5d490",
+				"cli_release": "3ec91dd589922d0f89ec237c2ce7c91d0f7234ee7e093d62aaeab28d96958fa4",
 				"marker": "up-cli-pins"
 			},
 			"name": "up-cli-pins",
@@ -3749,11 +4361,11 @@
 		{
 			"markers": {
 				"marker": "capture-f0",
-				"prefs_exported": "182",
-				"tree_lines": "2957"
+				"prefs_exported": "168",
+				"tree_lines": "1991"
 			},
 			"name": "capture-f0",
-			"seconds": 4
+			"seconds": 3
 		},
 		{
 			"markers": {
@@ -3781,7 +4393,7 @@
 				"app_before": "no",
 				"app_count": "1",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
-				"app_pid": "2031",
+				"app_pid": "1613",
 				"marker": "sv-launch-1",
 				"open_exit": "0"
 			},
@@ -3793,10 +4405,10 @@
 				"last_term": "xterm-yen",
 				"marker": "up-prompt-launch1",
 				"prompt_lines": "1",
-				"prompt_wait_seconds": "3"
+				"prompt_wait_seconds": "4"
 			},
 			"name": "up-prompt-launch1",
-			"seconds": 4
+			"seconds": 6
 		},
 		{
 			"markers": {
@@ -3818,8 +4430,8 @@
 		{
 			"markers": {
 				"marker": "capture-f1",
-				"prefs_exported": "185",
-				"tree_lines": "3029"
+				"prefs_exported": "174",
+				"tree_lines": "2086"
 			},
 			"name": "capture-f1",
 			"seconds": 3
@@ -3836,8 +4448,8 @@
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "86844",
-				"icon_mtime": "1797770205",
+				"icon_inode": "60124",
+				"icon_mtime": "1797814943",
 				"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 				"marker": "up-icon-f1",
 				"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
@@ -3855,7 +4467,7 @@
 				"show_config_lines": "380"
 			},
 			"name": "up-show-config-f1",
-			"seconds": 0
+			"seconds": 1
 		},
 		{
 			"markers": {
@@ -3872,14 +4484,14 @@
 				"pk_count": "62"
 			},
 			"name": "up-prefs-f2",
-			"seconds": 2
+			"seconds": 3
 		},
 		{
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "86844",
-				"icon_mtime": "1797770205",
+				"icon_inode": "60124",
+				"icon_mtime": "1797814943",
 				"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 				"marker": "up-icon-f2",
 				"pref_CustomYENIcon": "absent|",
@@ -3895,7 +4507,7 @@
 				"app_before": "no",
 				"app_count": "1",
 				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
-				"app_pid": "3489",
+				"app_pid": "3056",
 				"marker": "sv-launch-2",
 				"open_exit": "0"
 			},
@@ -3907,10 +4519,10 @@
 				"last_term": "xterm-yen",
 				"marker": "up-prompt-launch2",
 				"prompt_lines": "2",
-				"prompt_wait_seconds": "1"
+				"prompt_wait_seconds": "0"
 			},
 			"name": "up-prompt-launch2",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
@@ -3924,19 +4536,19 @@
 				"ended_by": "quit",
 				"marker": "up-quit-launch2",
 				"quit_request": "sent",
-				"quit_seconds": "0"
+				"quit_seconds": "1"
 			},
 			"name": "up-quit-launch2",
-			"seconds": 4
+			"seconds": 5
 		},
 		{
 			"markers": {
 				"marker": "capture-f3",
-				"prefs_exported": "188",
-				"tree_lines": "3366"
+				"prefs_exported": "186",
+				"tree_lines": "2470"
 			},
 			"name": "capture-f3",
-			"seconds": 3
+			"seconds": 4
 		},
 		{
 			"markers": {
@@ -3950,8 +4562,8 @@
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "92140",
-				"icon_mtime": "1797770273",
+				"icon_inode": "63394",
+				"icon_mtime": "1797815014",
 				"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 				"marker": "up-icon-f3",
 				"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
@@ -3974,22 +4586,22 @@
 		{
 			"markers": {
 				"app_before": "no",
-				"app_pid": "4293",
+				"app_pid": "3897",
 				"marker": "sv-launch-3",
 				"open_exit": "0"
 			},
 			"name": "sv-launch-3",
-			"seconds": 1
+			"seconds": 0
 		},
 		{
 			"markers": {
 				"last_term": "xterm-yen",
 				"marker": "up-prompt-launch3",
 				"prompt_lines": "3",
-				"prompt_wait_seconds": "0"
+				"prompt_wait_seconds": "1"
 			},
 			"name": "up-prompt-launch3",
-			"seconds": 1
+			"seconds": 2
 		},
 		{
 			"markers": {
@@ -4011,8 +4623,8 @@
 		{
 			"markers": {
 				"marker": "capture-f4",
-				"prefs_exported": "189",
-				"tree_lines": "3497"
+				"prefs_exported": "190",
+				"tree_lines": "2608"
 			},
 			"name": "capture-f4",
 			"seconds": 4
@@ -4023,14 +4635,14 @@
 				"pk_count": "63"
 			},
 			"name": "up-prefs-f4",
-			"seconds": 2
+			"seconds": 3
 		},
 		{
 			"markers": {
 				"finder_info": "0000000000000000040000000000000000000000000000000000000000000000",
 				"icon_file": "present",
-				"icon_inode": "92140",
-				"icon_mtime": "1797770273",
+				"icon_inode": "63394",
+				"icon_mtime": "1797815014",
 				"icon_rsrc_sha256": "96d8ed2f8b46e5cc89ff80fba9f43fdf5c43bb5fef632346d23131d006dbfb3c",
 				"marker": "up-icon-f4",
 				"pref_CustomYENIcon": "string|aa03fd02116afc393d06499ee0eecab8fa3df8fb557388354530cffe29750607",
@@ -4082,70 +4694,70 @@
 		],
 		"f1": [
 			{
+				"displayID": 2,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			},
+			{
 				"displayID": 1,
 				"displayUUID": true,
 				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
 				"spaceID": 1,
 				"spaceIndex": 0,
 				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
-			},
-			{
-				"displayID": 2,
-				"displayUUID": false,
-				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
-				"spaceID": 5,
-				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
 			}
 		],
 		"f2": [
 			{
+				"displayID": 2,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			},
+			{
 				"displayID": 1,
 				"displayUUID": true,
 				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
 				"spaceID": 1,
 				"spaceIndex": 0,
 				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
-			},
-			{
-				"displayID": 2,
-				"displayUUID": false,
-				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
-				"spaceID": 5,
-				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
 			}
 		],
 		"f3": [
 			{
+				"displayID": 2,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			},
+			{
 				"displayID": 1,
 				"displayUUID": true,
 				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
 				"spaceID": 1,
 				"spaceIndex": 0,
 				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
-			},
-			{
-				"displayID": 2,
-				"displayUUID": false,
-				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
-				"spaceID": 5,
-				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
 			}
 		],
 		"f4": [
 			{
+				"displayID": 2,
+				"displayUUID": false,
+				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
+				"spaceID": 5,
+				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
+			},
+			{
 				"displayID": 1,
 				"displayUUID": true,
 				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
 				"spaceID": 1,
 				"spaceIndex": 0,
 				"youtubeURL": "https://www.youtube.com/watch?v=fixture0001"
-			},
-			{
-				"displayID": 2,
-				"displayUUID": false,
-				"path": "$HOME/Library/Application Support/com.yenchat.yen/MovingWallpaper/YouTube/fixture.1080p.mp4",
-				"spaceID": 5,
-				"youtubeURL": "https://www.youtube.com/watch?v=fixture0002"
 			}
 		]
 	}

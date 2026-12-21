@@ -31,13 +31,13 @@
 		"executable": "yenverify",
 		"source": {
 			"kind": "app",
-			"manifest_sha256": "dc1110506873097ceff864bd9e772e3671ab7c0fe1fc0a1500e9e9199157af95",
+			"manifest_sha256": "364ae6b54939b27e4bbe734ad7be9853a145dc0db4b04460cd845e743903e800",
 			"tar_sha256": null,
-			"yen_commit": "b195df3"
+			"yen_commit": "89092a0"
 		},
 		"source_dmg_sha256": null
 	},
-	"facts_sha256": "0e7156c34eca658cdd463f21c3acf8e403f2c1eed11712d8f573a8150ba4111d",
+	"facts_sha256": "5d50ac5e85e68a2d9e3c679e0d7806b8f01f27314b4a8bf30b2a80a52d40b5fc",
 	"fixture": {
 		"config": [
 			"window-save-state = never",
@@ -57,23 +57,23 @@
 		"cleanup": {
 			"deleted": true,
 			"host_after": {
-				"disk_free_gib": 88,
-				"memory_free_percent": 76,
+				"disk_free_gib": 74,
+				"memory_free_percent": 73,
 				"pressure_level": 1
 			},
-			"stop_seconds": 9
+			"stop_seconds": 8
 		},
 		"clone": "rc-off",
 		"copy": {
-			"commit": "b195df3",
-			"exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+			"commit": "89092a0",
+			"exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
 			"team": "GRNGR33Z8A",
 			"version": "1.313"
 		},
 		"generator": "scripts/rebuild/102-guest-runtime-capture.ts --run",
 		"host_before": {
-			"disk_free_gib": 88,
-			"memory_free_percent": 77,
+			"disk_free_gib": 74,
+			"memory_free_percent": 74,
 			"pressure_level": 1
 		},
 		"release_domain": {
@@ -114,30 +114,30 @@
 					"yen_before": "absent"
 				},
 				"name": "rc-tools",
-				"seconds": 3
+				"seconds": 6
 			},
 			{
 				"markers": {
 					"marker": "rc-app",
-					"verify_commit": "b195df3",
-					"verify_exe_sha256": "b4a80f72fc54e094784bed38ecac3e59d5e034ffbf5a5b459a8ae76ee555f42a",
+					"verify_commit": "89092a0",
+					"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
 					"verify_id": "com.yenchat.yenverify",
 					"verify_team": "GRNGR33Z8A",
 					"verify_version": "1.313"
 				},
 				"name": "rc-app",
-				"seconds": 1
+				"seconds": 2
 			},
 			{
 				"markers": {
 					"capture_exit": "1",
-					"capture_fail": "FAIL|runtime-capture|operator state changed: Library/Preferences/com.yenchat.yen.plist; run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist raw=/Users/Shared/yen-run/rc/work/runtime-run-rwoUrk",
+					"capture_fail": "FAIL|runtime-capture|operator state changed: Library/Preferences/com.yenchat.yen.plist; run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist raw=/Users/Shared/yen-run/rc/work/runtime-run-mTh8ds",
 					"capture_json": "present",
-					"copy_pid": "1227",
+					"copy_pid": "877",
 					"marker": "rc-capture"
 				},
 				"name": "rc-capture",
-				"seconds": 13
+				"seconds": 14
 			},
 			{
 				"markers": {
@@ -149,11 +149,11 @@
 					"reload_signal_lines": "1",
 					"tcc_ax_accessing": "com.yenchat.yenverify",
 					"tcc_ax_functions": "<private>,TCCAccessCopyInformation,TCCAccessRequest,TCCAccessSetInternal",
-					"tcc_ax_lines": "24",
+					"tcc_ax_lines": "40",
 					"tcc_ax_requesting": "com.yenchat.yenverify",
 					"tcc_ax_requests": "4",
 					"tcc_copy_lines": "178",
-					"tcc_lines": "30461",
+					"tcc_lines": "37800",
 					"tcc_read_exit": "0",
 					"yenverify_left": "0"
 				},
@@ -213,7 +213,7 @@
 		{
 			"bytes": 2294,
 			"name": "env.txt",
-			"sha256": "7c9bbf7df46aca94679aff0098464298f36c5c67473120e22c4fa561a93819ff"
+			"sha256": "80176a5136809e71b94827f176fdc3eaa94b77ae0c678c26cb9b87e612b2d760"
 		},
 		{
 			"bytes": 0,
@@ -228,7 +228,7 @@
 		{
 			"bytes": 76,
 			"name": "osc7-spaced.txt",
-			"sha256": "9df8a868c1194a290173261fc7199fe9b037f12a36beb82be7a399f012da10de"
+			"sha256": "5c343304ca44b0fa192903a827153c52a6bd36cca0b69cd3888dbe5e00699486"
 		},
 		{
 			"bytes": 0,
@@ -266,9 +266,9 @@
 			"sha256": "1a9d4f2cf5129e9219bd527c81fb3390645a4cdb06aa8553dba7c7e0f439a5c2"
 		},
 		{
-			"bytes": 573,
+			"bytes": 571,
 			"name": "shell.txt",
-			"sha256": "918d5cf306db825cf6ee12d9912d92249712e69f654c5201b317ff56affb4c3c"
+			"sha256": "527ff6012b1c185510b7a4a11cc1122b33cece6391ec87970a0ada9af223434e"
 		},
 		{
 			"bytes": 85,
