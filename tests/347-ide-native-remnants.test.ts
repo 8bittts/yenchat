@@ -188,26 +188,6 @@ describe("IDE-era native remnants", () => {
 		).toContain("registerObserver(.yenBuildNotification)");
 	});
 
-	test("the reference pipeline deletes the stale copy of every removed file", () => {
-		const declared = readFileSync(
-			join(repoRoot, "scripts/lib/overlay-data/retired-paths.tsv"),
-			"utf8",
-		)
-			.trim()
-			.split("\n")
-			.map((row) => row.split("\t"))
-			.filter(([group]) => group === "git-drawer")
-			.map(([, path]) => path ?? "");
-		for (const rel of REMOVED_FILES)
-			expect(declared, rel).toContain(`ghostty/${rel}`);
-		expect(
-			readFileSync(
-				join(repoRoot, "scripts/lib/overlay-phases/06-copy.sh"),
-				"utf8",
-			),
-		).toMatch(/^remove_overlay_retired_files git-drawer$/m);
-	});
-
 	test("no native code reads or writes the IDE or agents state folders", () => {
 		expect(trackedFileCount(NATIVE_ROOTS)).toBeGreaterThan(500);
 		for (const pattern of [

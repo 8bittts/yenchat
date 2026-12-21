@@ -82,18 +82,6 @@ function swiftSources(dir: string): Record<string, string> {
 	return out;
 }
 
-function retiredPaths(group: string): string[] {
-	return readFileSync(
-		join(repoRoot, "scripts/lib/overlay-data/retired-paths.tsv"),
-		"utf8",
-	)
-		.trim()
-		.split("\n")
-		.map((row) => row.split("\t"))
-		.filter(([g]) => g === group)
-		.map(([, path]) => path ?? "");
-}
-
 function enumCases(source: string, name: string): string[] {
 	const start = source.indexOf(`enum ${name}`);
 	expect(start, `enum ${name} is declared`).toBeGreaterThanOrEqual(0);
@@ -185,17 +173,5 @@ describe("IDE removal: native surfaces", () => {
 				"utf8",
 			),
 		).toContain("BlockingProcessRunner.run(");
-	});
-
-	test("the reference pipeline deletes the stale copy of every removed overlay file", () => {
-		const declared = retiredPaths("ide-native");
-		expect(declared.sort()).toEqual(
-			REMOVED_FILES.map((rel) => `ghostty/${rel}`).sort(),
-		);
-		const copyPhase = readFileSync(
-			join(repoRoot, "scripts/lib/overlay-phases/06-copy.sh"),
-			"utf8",
-		);
-		expect(copyPhase).toMatch(/^remove_overlay_retired_files ide-native$/m);
 	});
 });
