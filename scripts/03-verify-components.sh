@@ -454,13 +454,12 @@ else
     # fingerprint scanner shipped release-wired while the test proving it fails
     # closed only ran if somebody typed `bun test` by hand. Folding them into
     # this existing check keeps the pinned 16-check count unchanged.
-    # ~9s total; none of them need a built app (46 and 47 use synthetic fixtures).
+    # ~9s total; none of them need a built app (46 uses synthetic fixtures).
     REGRESSION_TESTS=(
         "$YAZI_CONFIG_TEST"
         "$OVERLAY_PATCH_TEST"
         "$CLI_ALIAS_PARITY_TEST"
         "$REPO_ROOT/tests/46-artifact-fingerprint-gate.test.ts"
-        "$REPO_ROOT/tests/47-update-signature-gate.test.ts"
         "$REPO_ROOT/tests/119-vendor-process-guardrails.test.ts"
         "$REPO_ROOT/tests/120-zip-process-guardrails.test.ts"
         "$REPO_ROOT/tests/123-release-script-hardening.test.ts"

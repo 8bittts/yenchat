@@ -26,14 +26,13 @@ printf "  ${BOLD}browse (files, fm)${RESET}                 File browser (no cd-
 echo ""
 
 # ─────────────────────────────────────────────────────────────────────────────
-# SETTINGS & UPDATES
+# SETTINGS
 # ─────────────────────────────────────────────────────────────────────────────
-printf "${ORANGE}Settings & Updates${RESET}\n"
+printf "${ORANGE}Settings${RESET}\n"
 printf "  ${BOLD}Cmd + ,${RESET}                             Open Settings panel (in YEN Terminal)\n"
 printf "  ${BOLD}config (settings, prefs, preferences)${RESET} Show config file location\n"
 printf "  ${BOLD}config reset${RESET}                        Reset to YEN defaults\n"
 printf "  ${BOLD}reload${RESET}                              Reload configuration\n"
-printf "  ${BOLD}update${RESET}                              Check for YEN updates\n"
 echo ""
 
 # ─────────────────────────────────────────────────────────────────────────────

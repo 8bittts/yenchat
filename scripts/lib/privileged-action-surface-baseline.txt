@@ -13,7 +13,7 @@ app-intent-guard:deny-plus-prefix
 app-intent-scope:control
 app-intent-scope:input
 app-intent-scope:read
-cli-builtins:commands+=(help version init pane sessions usage config reload update browse files fm settings prefs preferences commands)
+cli-builtins:commands+=(help version init pane sessions usage config reload browse files fm settings prefs preferences commands)
 cli-case:commands->show-usage
 cli-case:files->route:browse
 cli-case:fm->route:browse

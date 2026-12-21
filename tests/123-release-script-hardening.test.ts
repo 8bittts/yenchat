@@ -777,7 +777,6 @@ describe("guardrail suites are wired into the release path", () => {
 
 		for (const suite of [
 			"tests/46-artifact-fingerprint-gate.test.ts",
-			"tests/47-update-signature-gate.test.ts",
 			"tests/119-vendor-process-guardrails.test.ts",
 			"tests/120-zip-process-guardrails.test.ts",
 			"tests/123-release-script-hardening.test.ts",

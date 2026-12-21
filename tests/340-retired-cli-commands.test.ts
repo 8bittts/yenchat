@@ -89,7 +89,6 @@ describe("the bundled CLI", () => {
 			"pane",
 			"reload",
 			"sessions",
-			"update",
 			"usage",
 		]);
 	});
