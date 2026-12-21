@@ -123,18 +123,17 @@ describe("the CLI contract runs", () => {
 		);
 	});
 
-	test("judge one fact per pending ECA row, or per EPV row for a privacy fact or a fact shared with another run", () => {
+	// A row is pending until its runs have their records and passes after; the
+	// first records landed, so the state is no longer pending for every row.
+	test("judge one fact per automated ECA row, or per EPV row for a privacy fact or a fact shared with another run", () => {
 		expect([...FAMILY_FACTS.cli].sort()).toEqual(Object.keys(CLI_FACTS).sort());
 		const rows = [...ECA, ...rowsOf("entry-privacy.jsonl")];
 		for (const fact of FAMILY_FACTS.cli) {
 			const id =
 				CLI_PRIVACY_ROWS[fact] ?? CLI_JOINT_ROWS[fact] ?? `ECA-${fact}`;
 			const row = rows.find((r) => r.id === id);
-			expect([fact, row?.status, row?.check]).toEqual([
-				fact,
-				"pending",
-				"automated",
-			]);
+			expect([fact, row?.check]).toEqual([fact, "automated"]);
+			expect(["pending", "pass"]).toContain(row?.status);
 		}
 	});
 
