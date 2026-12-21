@@ -176,14 +176,14 @@
 		"INV-ide-surfaces": {
 			"by_origin": {
 				"none": 59,
-				"yen-owned": 69
+				"yen-owned": 70
 			},
 			"by_set": {
-				"bundle-paths": 52,
+				"bundle-paths": 53,
 				"change-inputs": 59,
 				"source-files": 17
 			},
-			"members": 128
+			"members": 129
 		},
 		"INV-keybinding-layer": {
 			"by_origin": {
@@ -744,13 +744,13 @@
 			"by_origin": {
 				"none": 30,
 				"patched": 1,
-				"yen-owned": 34
+				"yen-owned": 33
 			},
 			"by_set": {
-				"bundle-paths": 35,
+				"bundle-paths": 34,
 				"change-inputs": 30
 			},
-			"members": 65
+			"members": 64
 		},
 		"INV-zmx-sessions-binary": {
 			"by_origin": {
@@ -775,9 +775,9 @@
 		},
 		"rows": 3053,
 		"rows_by_disposition": {
-			"keep": 2221,
+			"keep": 2220,
 			"replace": 367,
-			"retire": 465
+			"retire": 466
 		},
 		"rows_by_set": {
 			"bundle-entitlements": 8,

@@ -21,6 +21,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	memberships,
+	readInventoryData,
+} from "../scripts/rebuild/70-inventory-coverage";
 import { addOwnExecutables } from "./fixtures/own-executables";
 
 const repoRoot = process.cwd();
@@ -166,9 +170,36 @@ function runCheck(app: string, list?: string): string {
 	return `${res.stdout}${res.stderr}`;
 }
 
+/**
+ * The 1.313 bundle paths whose inventory group a product decision retired
+ * (`_docs/16-rebuild.md` → Retired rows): the build no longer makes them, so
+ * the gate requires none of them.
+ */
+function retiredBundlePaths(): Set<string> {
+	const data = readInventoryData(repoRoot);
+	const retired = new Set(
+		data.groups
+			.filter(
+				(g) => g.disposition === "retire" && typeof g.retirement === "string",
+			)
+			.map((g) => String(g.id)),
+	);
+	const out = new Set<string>();
+	for (const [key, groups] of memberships(data))
+		if (
+			key.startsWith("bundle-paths:") &&
+			groups.length > 0 &&
+			groups.every((g) => retired.has(g))
+		)
+			out.add(key.slice("bundle-paths:".length));
+	return out;
+}
+
 describe("the required resource list", () => {
-	test("every inventory path of each gated duty has a list entry", () => {
+	test("every inventory path of each gated duty has a list entry, except a path a product decision retired", () => {
 		const entries = readList();
+		const retired = retiredBundlePaths();
+		expect(retired.size).toBeGreaterThan(0);
 		const uncovered: string[] = [];
 		for (const [id, rows] of dutyPaths()) {
 			const cls = CLASSES[id] as string;
@@ -177,6 +208,13 @@ describe("the required resource list", () => {
 				`class ${cls} (${id}) has no entry in ${LIST_REL}`,
 			).toBeGreaterThan(0);
 			for (const row of rows) {
+				if (retired.has(row.id)) {
+					expect(
+						entries.some((entry) => entry.path === row.path),
+						`${LIST_REL} requires retired ${row.path}`,
+					).toBe(false);
+					continue;
+				}
 				if (!entries.some((entry) => covers(entry, row))) {
 					uncovered.push(`${id} ${row.id} ${row.path}`);
 				}

@@ -78,8 +78,8 @@
 					"uncovered": 0
 				},
 				"bundle-paths": {
-					"covered": 432,
-					"exempt": 52,
+					"covered": 431,
+					"exempt": 53,
 					"rows": 484,
 					"uncovered": 0
 				},
@@ -103,8 +103,8 @@
 				}
 			},
 			"total": {
-				"covered": 2715,
-				"exempt": 338,
+				"covered": 2714,
+				"exempt": 339,
 				"uncovered": 0
 			}
 		},

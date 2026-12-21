@@ -40,7 +40,7 @@ function checkoutPath(set: string, row: Row): string | null {
 }
 
 const IDE_PATHS =
-	/^(yen-cli\/(lib\/ide(\/|$)|commands\/core\/(ide|agents)$|fixtures\/ide-benchmark(\/|$))|yen-terminal\/overlays\/macos\/(Sources\/Features\/(Command Palette\/TerminalCommandPalette(ContentResults|DiagnosticsResults|FileResults|FileSearch|HistoryResults|ProjectContextResolver|SearchCache|SearchIndex|SymbolResults|Trust)\.swift|GitDrawer\/|Review\/)|Tests\/(Review|GitDrawer)\/))/;
+	/^(yen-cli\/(lib\/ide(\/|$)|commands\/core\/(ide|agents)$|fixtures(\/ide-benchmark)?(\/|$))|yen-terminal\/overlays\/macos\/(Sources\/Features\/(Command Palette\/TerminalCommandPalette(ContentResults|DiagnosticsResults|FileResults|FileSearch|HistoryResults|ProjectContextResolver|SearchCache|SearchIndex|SymbolResults|Trust)\.swift|GitDrawer\/|Review\/)|Tests\/(Review|GitDrawer)\/))/;
 
 /** Files the removal moved, not deleted: their behavior stays with a kept group. */
 const MOVED = new Set([
