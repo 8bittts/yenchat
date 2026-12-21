@@ -162,7 +162,7 @@
 			},
 			{
 				"file": "_docs/todos.md",
-				"text": "- [ ] Retire the old app-generation pipeline when the release is ready, after recovery is rehearsed."
+				"text": "Every deletion lands before the commit of the next candidate, because the host inputs digest covers `scripts/lib/` and `yen-terminal/overlays/`, and the `zmx` input id hashes the patch plan and 5 pipeline scripts."
 			}
 		],
 		"cutover": "Cutover is the Phase 6 release decision. The old pipeline is retired when the release is ready, not after a waiting period.",

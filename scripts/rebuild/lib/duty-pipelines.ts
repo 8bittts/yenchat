@@ -48,8 +48,7 @@ export const PUBLIC_RELEASES = {
 		},
 		{
 			file: "_docs/todos.md",
-			anchor:
-				"Retire the old app-generation pipeline when the release is ready, after recovery is rehearsed.",
+			anchor: "Every deletion lands before the commit of the next candidate",
 		},
 	],
 };
