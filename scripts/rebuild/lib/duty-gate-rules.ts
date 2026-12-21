@@ -102,6 +102,27 @@ export const OVERLAY_RULES: GateRule[] = [
 		behavior: "fails",
 		reason: "Exits 1.",
 	},
+	{
+		file: "tests/346-ide-native-removal.test.ts",
+		match: 'existsSync(join(macos, "Sources/Features/Review"))',
+		behavior: "absence-required",
+		reason:
+			"The expectation fails while the removed review source folder exists (decision ide-removal).",
+	},
+	{
+		file: "tests/346-ide-native-removal.test.ts",
+		match: 'existsSync(join(macos, "Tests/Review"))',
+		behavior: "absence-required",
+		reason:
+			"The expectation fails while the removed review test folder exists (decision ide-removal).",
+	},
+	{
+		file: "tests/347-ide-native-remnants.test.ts",
+		match: 'existsSync(join(macos, "..", rel))',
+		behavior: "absence-required",
+		reason:
+			"The expectation fails while any removed Git drawer file exists (decision ide-removal).",
+	},
 ];
 
 const APP = "yen-terminal/ghostty/zig-out/YEN.app";
