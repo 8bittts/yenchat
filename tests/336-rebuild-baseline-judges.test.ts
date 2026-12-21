@@ -3,15 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJsonl, type Row } from "../scripts/lib/rebuild-data";
 import {
-	BASELINE_ENTRY_JUDGES,
-	type BaselineEvidence,
-	entryRowsText,
-	gapOutcome,
-	parityOutcome,
-	readBaselineEvidence,
-	statusFindings,
-} from "../scripts/rebuild/122-baseline-judges";
-import {
 	buildGapRows,
 	GAPS_SET,
 	readSides,
@@ -21,6 +12,15 @@ import {
 	REC_ROWS,
 	readReconData,
 } from "../scripts/rebuild/71-reconciliation";
+import {
+	BASELINE_ENTRY_JUDGES,
+	type BaselineEvidence,
+	entryRowsText,
+	gapOutcome,
+	parityOutcome,
+	readBaselineEvidence,
+	statusFindings,
+} from "../scripts/rebuild/122-baseline-judges";
 import {
 	CLI_RECORD,
 	CLI_REVERSE,
@@ -38,6 +38,7 @@ import {
 
 const root = process.cwd();
 const evidence = readBaselineEvidence(root);
+const reconData = readReconData(root);
 const { ghostty, yen } = readSides();
 const rows = (path: string): Row[] =>
 	readFileSync(join(root, path), "utf8")
@@ -59,7 +60,7 @@ function optedOut(ev: BaselineEvidence): Map<string, string> {
 
 /** The REC rows' statuses that the judge gives on this evidence. */
 function parity(ev: BaselineEvidence): Map<string, string> {
-	const data = { ...readReconData(root), evidence: ev };
+	const data = { ...reconData, evidence: ev };
 	return new Map(parityRows(data).map((r) => [String(r.id), String(r.status)]));
 }
 
@@ -186,7 +187,7 @@ describe("baseline judges on the committed records", () => {
 				canonicalJsonl(gaps),
 			),
 		).toEqual([]);
-		const rec = parityRows({ ...readReconData(root), evidence });
+		const rec = parityRows({ ...reconData, evidence });
 		expect(
 			statusFindings(
 				REC_ROWS,
@@ -219,7 +220,7 @@ describe("controls: a broken fact keeps the row pending and fails the check", ()
 		statusFindings(
 			REC_ROWS,
 			committedRec,
-			canonicalJsonl(parityRows({ ...readReconData(root), evidence: ev })),
+			canonicalJsonl(parityRows({ ...reconData, evidence: ev })),
 		);
 
 	test("a command whose apps do not agree (keybind judge)", () => {

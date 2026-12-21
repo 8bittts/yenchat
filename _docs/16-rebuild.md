@@ -374,6 +374,31 @@ bun scripts/rebuild/20-baseline-capture.ts --work "$W" --ghostty-app <pristine G
 bun scripts/rebuild/22-baseline-compare.ts
 ```
 
+### Baseline judges
+
+`scripts/rebuild/122-baseline-judges.ts` gives the status of each `opted-out` comparison row, each `REC` parity row and three entry rows (`EWS-config-launch-no-write`, `IAC-engine-cli-actions`, `IAC-config-default-overrides`) from committed records only.
+`22` and `71` write the outcome into the sets they own, and `122` writes the entry rows into their authored sets, as `104` writes its ECA rows.
+A row passes only when every clause of its contract holds; an uncovered or broken clause keeps it pending, and its `notes` name the clause.
+An opted-out row passes when the signed candidate keeps 1.313's item, or lacks the item when YEN lacks it; a parity row passes when every member item holds.
+Each item is judged by the source it was captured from:
+
+- A command output counts only from both `98` records, when `98 --check` has no finding, the record ran the signed archive of `signed.json` and the release the capture ran, and all four agreement rows of the command say `agrees: yes` with no cause.
+- A candidate output byte-equal to 1.313's receipt in `baseline-capture.json` holds every item parsed from it, also where the record omits the text, because the capture holds the digest of `baseline-yen.jsonl`. A default keybind, a keybind action and a `+help` action must also be in both apps' committed output text, and a key YEN lacks must be absent from both.
+- A theme holds when the candidate's `+list-themes --plain` digest is the list of its bundle's themes, which the cause `engine-themes` allows, and the signed bundle's theme file equals the release's.
+- The scripting dictionary, the App Intents metadata and `MainMenu.nib` hold only when the signed bundle's file equals the published release's.
+- A hidden action holds when `+help` does not list it, the candidate refuses it with 1.313's probe message, and the candidate runs it with its tier variable.
+
+A `source-inspected` item never holds, so the Swift-built menu, palette and fixed-shortcut items stay pending until a record of the signed bundle shows them.
+
+`22 --check`, `71 --check` and `122 --check` fail when a committed status differs from its judge (`tests/336-rebuild-baseline-judges.test.ts`).
+Its controls break one fact of a copy of the evidence each: an agreement, a cause, a keybind line, a receipt, the set digest, a bundle file, a theme, a probe message, the `98` check and the archive.
+
+```bash
+bun scripts/rebuild/22-baseline-compare.ts --check
+bun scripts/rebuild/71-reconciliation.ts --check
+bun scripts/rebuild/122-baseline-judges.ts --check
+```
+
 Build the pristine app from the verified engine source archive with the pinned Zig: `zig build -Doptimize=ReleaseFast -Dxcframework-target=native` writes `macos/build/ReleaseLocal/Ghostty.app`.
 
 The docs dump prints a key only when its formatter writes a line, so a key whose default formats to nothing has no dump line on either side.
@@ -780,7 +805,7 @@ A source is reconciled when its fact row belongs to exactly one covered or exemp
 A group is reconciled when it cites an acceptance row that is not `not-applicable`, or records a drop.
 A feature is reconciled when its baseline item has a gap row or the `REC` parity row of its surface, or when its documented heading has an entry row or an exemption.
 Coverage is derived from the existing links; the attribution rules and the exemptions (`archived-code`, `not-in-product`) are the only authored exceptions, and each has a reason.
-Reconciled means listed, not tested: every acceptance row is still pending.
+Reconciled means listed, not tested; a `REC` row's status comes from [the baseline judges](#baseline-judges).
 
 `72-baseline-defects.ts` writes the `BDF` rows: a wrong behavior of 1.313, of `libghostty-vt` or of the reference test record, with the rows it touches and the action (`keep`, `fix` or `operator`).
 Each row's `shown_by` proofs are re-checked on every run: a line of a file at `app.commit`, of the reference's generated tree (read from the reference replay with its `SRC` digest, as [the source inventory](#source-inventory) states) or of the checkout; a search of the reference's generated tree or of the checkout's Swift files under a folder, where a checkout folder with no Swift file fails; a row count; a field of a committed record; or a rule over committed run records (`kept-latest-pane`, `icon-record`).

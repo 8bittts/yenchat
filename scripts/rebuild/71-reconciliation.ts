@@ -36,6 +36,11 @@ import {
 	readInventoryData,
 	ruleMatches,
 } from "./70-inventory-coverage";
+import {
+	type BaselineEvidence,
+	baselineEvidence,
+	parityOutcome,
+} from "./122-baseline-judges";
 import { acceptanceRows, setRows, writeOrCheck } from "./lib/exit-data";
 import { git, REPO_ROOT } from "./lib/host";
 import { PRODUCT_PATHS } from "./lib/upgrade-shipping";
@@ -285,6 +290,8 @@ export interface ReconData {
 	yen: Row[];
 	gaps: Row[];
 	entry: EntryData;
+	/** The committed records the parity rows are judged by (`122-baseline-judges.ts`). */
+	evidence: BaselineEvidence;
 }
 
 type Coverage = "covered" | "exempt" | "uncovered";
@@ -322,7 +329,7 @@ function surfaceOf(rows: Row[]): Map<string, Row> {
 	return new Map(rows.map((row) => [String(row.id), row]));
 }
 
-/** The parity rows: one per surface and class that holds items, from the authored contracts only. */
+/** The parity rows: one per surface and class that holds items, from the authored contracts, each judged by `122-baseline-judges.ts`. */
 export function parityRows(data: ReconData): Row[] {
 	const classes = baselineClasses(data);
 	const yenById = surfaceOf(data.yen);
@@ -340,7 +347,7 @@ export function parityRows(data: ReconData): Row[] {
 		if (!parity) continue;
 		const executed = members.every((row) => row.evidence === "executed");
 		rows.push({
-			candidate_evidence: null,
+			...parityOutcome(members, data.evidence),
 			check: parity.check,
 			comparison: cls,
 			contract: `${parity.contract} ${cls === "shared" ? "that YEN shares with Ghostty" : "that only YEN has"} stay as 1.313 ships them`,
@@ -351,7 +358,6 @@ export function parityRows(data: ReconData): Row[] {
 			items: members.length,
 			owner: OWNER,
 			reference_evidence: "rebuild/rows/baseline-yen.jsonl",
-			status: "pending",
 			surface,
 		});
 	}
@@ -808,6 +814,7 @@ export function readReconData(root: string): ReconData {
 		yen: setRows(root, "baseline-yen"),
 		gaps: setRows(root, "ghostty-baseline"),
 		entry: readEntryData(root),
+		evidence: baselineEvidence(root),
 	};
 }
 

@@ -6,9 +6,13 @@
 // and YEN-only items are counted in the summary. A gap with no judgment in
 // `23-baseline-judgments.ts`, or a judgment that names no gap, fails the run.
 // `tests/192-rebuild-ghostty-baseline.test.ts` reruns this comparison on the
-// committed rows and checks the backlog section in `_docs/todos.md`.
+// committed rows and checks the backlog section in `_docs/todos.md`. An
+// opted-out row takes its status from `122-baseline-judges.ts`, which reads the
+// committed records of the signed candidate and of 1.313.
 //
-// Usage: bun scripts/rebuild/22-baseline-compare.ts
+// Usage: bun scripts/rebuild/22-baseline-compare.ts [--check]
+//   --check compares the rows and the summary with the committed bytes and
+//   names each row whose committed status differs from its judge.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +33,12 @@ import {
 	YEN_SET,
 } from "./20-baseline-capture";
 import { JUDGMENTS, type Judgment } from "./23-baseline-judgments";
+import {
+	type BaselineEvidence,
+	baselineEvidence,
+	gapOutcome,
+	statusFindings,
+} from "./122-baseline-judges";
 import { REPO_ROOT } from "./lib/host";
 
 export const GAPS_SET = "rebuild/rows/ghostty-baseline.jsonl";
@@ -205,8 +215,24 @@ export function judgmentFor(
 	);
 }
 
-function gapRow(pair: Pair, j: Judgment): Row {
+/** The status of a row: an opted-out row's from its judge, any other open row's pending. */
+function outcomeFields(
+	pair: Pair,
+	decision: string,
+	ev: BaselineEvidence,
+): Row {
+	if (decision === "not-applicable")
+		return { candidate_evidence: null, status: "not-applicable" };
+	if (decision !== "opted-out")
+		return { candidate_evidence: null, status: "pending" };
+	return {
+		...gapOutcome({ surface: pair.surface, decision }, pair.y, pair.g, ev),
+	};
+}
+
+function gapRow(pair: Pair, j: Judgment, ev: BaselineEvidence): Row {
 	const na = j.recommendation === "not-applicable";
+	const decision = j.decision ?? (na ? "not-applicable" : "open");
 	const yenSide = pair.y
 		? `rebuild/rows/baseline-yen.jsonl#${pair.y.id}`
 		: null;
@@ -229,7 +255,7 @@ function gapRow(pair: Pair, j: Judgment): Row {
 		user_effect: j.user_effect,
 		recommendation: j.recommendation,
 		reasoning: j.reasoning,
-		decision: j.decision ?? (na ? "not-applicable" : "open"),
+		decision,
 		fixture: na
 			? null
 			: `Pristine Ghostty at the engine pin and YEN 1.313, each from an empty environment (${pair.surface})`,
@@ -240,8 +266,7 @@ function gapRow(pair: Pair, j: Judgment): Row {
 		...(na ? { reason: j.reasoning } : {}),
 		reference_evidence:
 			yenSide ?? `rebuild/rows/baseline-ghostty.jsonl#${pair.g?.id}`,
-		candidate_evidence: null,
-		status: na ? "not-applicable" : "pending",
+		...outcomeFields(pair, na ? "not-applicable" : decision, ev),
 	};
 }
 
@@ -256,6 +281,7 @@ export function buildGapRows(
 	ghostty: Row[],
 	yen: Row[],
 	judgments: Judgment[] = JUDGMENTS,
+	evidence: BaselineEvidence = baselineEvidence(),
 ): Result {
 	const comparison = compareSides(ghostty, yen);
 	const problems: string[] = [];
@@ -270,7 +296,7 @@ export function buildGapRows(
 			continue;
 		}
 		usedJudgments.add(j);
-		rows.push(gapRow(pair, j));
+		rows.push(gapRow(pair, j, evidence));
 	}
 	for (const j of judgments) {
 		if (!usedJudgments.has(j))
@@ -451,26 +477,42 @@ export function summary(result: Result): Record<string, unknown> {
 	};
 }
 
+/** Each committed file that differs from what the comparison gives, with each row whose status differs. */
+export function gapCheckFindings(result: Result, root = REPO_ROOT): string[] {
+	const read = (path: string) => readFileSync(join(root, path), "utf8");
+	const rows = statusFindings(
+		GAPS_SET,
+		read(GAPS_SET),
+		canonicalJsonl(result.rows),
+	);
+	const sum = canonicalJson(summary(result));
+	return read(SUMMARY) === sum
+		? rows
+		: [...rows, `${SUMMARY} is stale: run its generator`];
+}
+
 function main(): void {
+	const check = process.argv.includes("--check");
 	const { ghostty, yen } = readSides();
 	const result = buildGapRows(ghostty, yen);
-	if (result.problems.length > 0) {
-		for (const problem of result.problems) console.error(`FAIL ${problem}`);
-		process.exit(1);
-	}
+	const findings = check ? gapCheckFindings(result) : [];
+	for (const problem of [...result.problems, ...findings])
+		console.error(`FAIL ${problem}`);
+	if (result.problems.length > 0 || findings.length > 0) process.exit(1);
 	const ctx = machinePrivacyContext();
 	for (const [path, text] of [
 		[GAPS_SET, canonicalJsonl(result.rows)],
 		[SUMMARY, canonicalJson(summary(result))],
 	] as const) {
-		const findings = privacyFindings(text, path, ctx);
-		if (findings.length > 0)
-			throw new Error(`${path}: ${findings.map((f) => f.problem).join(", ")}`);
-		writeFileSync(join(REPO_ROOT, path), text);
+		const found = privacyFindings(text, path, ctx);
+		if (found.length > 0)
+			throw new Error(`${path}: ${found.map((f) => f.problem).join(", ")}`);
+		if (!check) writeFileSync(join(REPO_ROOT, path), text);
 	}
 	const t = summary(result).totals as Record<string, number>;
+	const passed = result.rows.filter((r) => r.status === "pass").length;
 	console.log(
-		`RAN|baseline-compare|rows=${result.rows.length} identical=${t.identical} branded=${t.branded} lacks=${t.lacks} hides=${t.hides} changes=${t.changes} yen-only=${t["yen-only"]}`,
+		`RAN|baseline-compare|rows=${result.rows.length} identical=${t.identical} branded=${t.branded} lacks=${t.lacks} hides=${t.hides} changes=${t.changes} yen-only=${t["yen-only"]} pass=${passed}${check ? " stale=0" : ""}`,
 	);
 }
 
