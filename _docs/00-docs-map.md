@@ -18,7 +18,7 @@ Agent routing lives in `AGENTS.md`; this index follows the fleet documentation s
 | `09-quality.md`              | Gates, the native test suite, remote session checks, web quality baselines, and the dictation manual matrix                                   |
 | `10-gtm.md`                  | Public accuracy and legal copy, blog.yen.chat and its release notes, content voice                                      |
 | `11-speech-to-text.md`       | Dictation                                                                                                               |
-| `12-commands.md`             | `yen` CLI, shell integration, shortcuts, palette actions, automation, `yen ide` contract                                |
+| `12-commands.md`             | `yen` CLI, shell integration, shortcuts, palette actions, automation, retired commands                                  |
 | `13-desktop-features.md`     | Native desktop features: window rules, Settings, sounds and notifications, workspace panels, terminal behavior          |
 | `14-file-browser.md`         | Yazi file browser                                                                                                       |
 | `15-browser.md`              | Native WebKit browser                                                                                                   |

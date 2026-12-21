@@ -869,8 +869,6 @@ describe("the help, usage and web facts of the CLI run", () => {
 			"version",
 			"init",
 			"web",
-			"ide",
-			"agents",
 			"pane",
 			"usage",
 			"sessions",

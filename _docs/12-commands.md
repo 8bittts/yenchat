@@ -1,6 +1,6 @@
 # Commands Reference
 
-Every surface a user invokes: the `yen` CLI, shell integration, keyboard shortcuts, palette actions, automation (`+action`, Shortcuts, AppleScript), and the `yen ide` command and trust contract.
+Every surface a user invokes: the `yen` CLI, shell integration, keyboard shortcuts, palette actions, automation (`+action`, Shortcuts, AppleScript), and the retired commands.
 
 Feature behavior behind a command lives in its owner doc.
 
@@ -13,7 +13,6 @@ Feature behavior behind a command lives in its owner doc.
 - `+action` tiers: `src/cli/yen.zig` (patched by `apply-overlays.sh`)
 
 **Sync rule.** A command or default shortcut change updates this file, `KeybindRegistry`, `app/docs/docs-client.tsx` and `public/llms.txt` in the same change when the row is public.
-`yen ide` syntax changes also update `yen-cli/00-core-readme.md`.
 
 ## Terminal Commands
 
@@ -25,8 +24,6 @@ Run as `yen <command>`; in YEN shells the app commands (`browse`, `btop`, ...) a
 | `version` | Version (`yen version`, `yen --version`) | Yes |
 | `init` | Print shell integration for `zsh` or `bash` | Yes |
 | `web` | Native browser: `open [--window\|--split\|--target window\|--target split] [url]`, `back`, `forward`, `reload`, `close`, `status`; contract in `_docs/15-browser.md` | Yes |
-| `ide` | IDE helper suite; see `yen ide` below | Yes |
-| `agents` | Agent adapter board: `claude` and `codex` profiles with probes, sessions, `timeline`, `note`, `export` evidence bundles, `templates` | Yes |
 | `pane` | `cwd <directory>`, `cwd --hook`, `cwd --clear`, `--dry-run`: report an agent's working directory for the pane (`_docs/13-desktop-features.md` → Agent worktrees) | Yes |
 | `usage` | Today's agent tokens per tool, current plan limits and top folders from the token menu's report; `--json` prints the report and `--here` the current folder's tokens. Needs Show Token Usage (`_docs/13-desktop-features.md` → Optional menu and desktop features) | Yes |
 | `sessions` | List persistent pane sessions and report a backend listing error alongside any available results; listing, `attach <id>` and `kill <id>` use the zmx build that created the session. `list --porcelain` prints the versioned machine format, and `list --host <host>` and `attach --host <host> <id>` reach another Mac over ssh with distinct exit codes (`_docs/01-architecture.md` → Persistent sessions, Remote attach) | Yes |
@@ -44,11 +41,13 @@ Write aliases as `primary (alias1, alias2)` in every help table and list.
 
 Integrated shells wrap `btop`, `monitor`, `resources`, `fastfetch`, `fetch`, `fast`, `bios`, `browse`, `files`, `fm`, `yengit`, `lazygit`, `gitlazy` and `gityen` so they reach YEN, not a system binary.
 The retired names `chat`, `mail`, `email` and `calendar` print a retirement error; `cal` and `top` stay system commands.
+`yen ide` and `yen agents`, with any arguments, print `<name>: retired YEN command; use the dedicated app or current workflow instead` on standard error and exit 127; they print nothing on standard output and start no other process (`tests/340-retired-cli-commands.test.ts`).
+In YEN shells, `yenide` and `yenwhy` print the same line and return 127.
+YEN and its CLI never read, write, move or delete `~/.config/yen/ide` or `~/.config/yen/agents`.
 
-`yengit` uses bundled `lazygit`; `yengit review` and `yen ide pr-review` print plain unified diffs through `less` on a terminal; the desktop PR Review and merge-conflict previews color raw diffs natively.
+`yengit` uses bundled `lazygit`; `yengit review` prints plain unified diffs through `less` on a terminal.
 Dev mode uses `customizations/vendor/lazygit`; a system copy is used only with `YEN_ALLOW_SYSTEM_BIN_FALLBACK=1`.
 `yengit` (through `lazygit`) and `yengit review` need the system `git`, which is not bundled; on a Mac without the Command Line Tools, macOS offers to install them on first use.
-`yen agents` needs a local `python3` for every subcommand except `list` and `help`, and the system `git` for a project's branch and dirty state; neither is bundled, and on a Mac without the Command Line Tools, macOS offers to install them on first use.
 
 `yen update` verifies `version.json` against `version.sig` with an OpenSSL 3 binary that supports raw Ed25519 (Homebrew, MacPorts, or `YEN_UPDATE_OPENSSL_BIN`); Sparkle still installs.
 `yen +edit-config` opens `~/Library/Application Support/com.yenchat.yen/config.yen`, and a Debug or verify copy opens the same file under its own bundle identifier; what lives there versus `UserDefaults` is in `_docs/13-desktop-features.md` → Settings.
@@ -71,19 +70,12 @@ Review the output and add it to the matching startup file; neither init output d
 - Resources resolve from `YEN_RESOURCES_DIR` only.
 - Cursor hooks reset to the terminal default (`CSI 0 q`) so the Settings cursor wins.
 - `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the bundled `version.json`, so tools report the release, not a build hash.
-- `YEN_IDE_AUTO_CONTEXT=1` runs `yen ide detect --format env` at startup and on `cd` to keep `YEN_PROJECT_*` current; keep that path on the minimal export snapshot so new splits stay fast.
-  The shell evaluates the detect's result file, so both shells create it with a random name that only its owner can read, and never open a file that is already there.
-  Each shell's exit hook removes that file, also when a closed pane sends a second hang-up during the exit, and leaves the user's hang-up trap, exit hooks and exit status alone (`tests/254-detect-file-hang-up.test.ts`).
-  bash can still leave the file when that hang-up comes before its hook has started; the defect row `BDF-app.detect-file-left-at-hang-up` holds the measured rates.
-  `tests/259-shell-integration-contracts.test.ts` sends the hang-up only after the hook has removed the first file, so that residual cannot fail it.
-  A prompt checks that the detect has ended before it reads the result file, so a detect that ends during the check still applies (`tests/75-ide-s2-controls.test.ts`).
-  A detect runs in a process group of its own, so it ends with every program it started when its shell exits or a newer detect replaces it; a hook signals only a child of its own shell, and the user's jobs and job control stay as they are (`tests/267-detect-ends-with-shell.test.ts`).
-  `YEN_IDE_AUTO_HISTORY` and `YEN_IDE_AUTO_ENV` are opt-in.
+- The integration starts no `yen` process at startup or on `cd`, and bash leaves the user's own `EXIT` trap in place (`tests/341-shell-integration-retired-hooks.test.ts`).
 - A wrapper missing inside YEN is bundled-integration drift: fix the build, never dotfiles.
 
 ## Keyboard Shortcuts
 
-Fixed shortcuts are locked in Settings: `Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + G`, `Cmd + Shift + J`, `Cmd + Option + 1-0`.
+Fixed shortcuts are locked in Settings: `Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + J`, `Cmd + Option + 1-0`.
 Every other default is rebindable; Settings mechanics are in `_docs/13-desktop-features.md` → Keyboard Shortcut Settings.
 Before adding a default shortcut, check `KeybindRegistry.defaults`, the fixed handlers in `AppDelegate.swift`, `yen +list-keybinds --default --plain` and this list; reusing one requires migrating the old action, Settings, palette symbols and public docs in the same change.
 
@@ -121,11 +113,8 @@ Inside panels:
 |--------|-------|--------|
 | Browser | Native browser window; also found by native web, web preview, localhost, loopback and dev-server queries | Yes |
 | Browser Split | Browser beside the active terminal; found by split and terminal-browser queries | Yes |
-| Review Pull Request, Resolve Merge Conflicts | Only for a workflow-trusted repo root | Yes |
-| IDE quick actions | Workspace Doctor, Merge Readiness, Agents Timeline and Export, Benchmark Status and Run, Format, Lint, Fix, Debug Status and TUI, LSP Status, Diagnostics and Install Matrix, Share Status, Host (Read-Only) and Revoke, Devcontainer Status, VS Code Inventory and Import (Dry Run), AST Status | Yes |
 
-A non-empty query lists matching actions first and runs project search only when the catalog misses; indexing skips `node_modules`, `.next`, `vendor`, `ghostty`, caches and `DerivedData`.
-Clearing the query drops the file and symbol indexes so retyping finds files created during the same palette session.
+A non-empty query lists the matching actions; the palette searches only its action catalog (`_docs/13-desktop-features.md` → Command Palette).
 
 ## Automation
 
@@ -144,7 +133,7 @@ Source: `yen-terminal/overlays/macos/Sources/Features/App Intents/`.
 **AppleScript (`macos-applescript`, default `true`).** File-configured only; there is no Settings toggle.
 Supported surface, which is also the vendor compatibility boundary: `windows`, `tabs`, `terminals`, `new window`, `new tab`, `split`, `focus`, `close`, `input text`, `send key`, `send mouse *`, `surface configuration`.
 Any process allowed to send Apple Events to YEN can use all of it, including input injection; `macos-applescript = false` disables it.
-`perform action` accepts only the App Intents allowlist and fails closed otherwise; layout presets, scratchpad, tab sidebar and PR review are not exposed, so recipes compose windows, tabs, splits and `surface configuration` instead of cloning `LayoutTemplate`.
+`perform action` accepts only the App Intents allowlist and fails closed otherwise; layout presets, scratchpad and tab sidebar are not exposed, so recipes compose windows, tabs, splits and `surface configuration` instead of cloning `LayoutTemplate`.
 YEN ships no first-party wrappers.
 `send key` translates each key once through the current keyboard layout, and a dead key does not compose with the next key.
 Target the app by absolute bundle path; `new window` and `new tab` need raw event forms because the parser rejects the natural ones:
@@ -157,56 +146,6 @@ tell application appPath
 	split terminal 1 of tabRef direction right with configuration {initial input:"bun run dev" & linefeed}
 end tell
 ```
-
-## `yen ide`
-
-A local-first control surface for project detection, health, trust, LSP and AST queries, tests and quality tools, native tasks, debugging, devcontainers, VS Code migration, terminal sharing, and PR review.
-It fails explicitly: missing tools, unreadable state, expired trust and failed transports are reported, and a local result never stands in for unavailable remote evidence.
-
-**Remote targets.** `detect`, `doctor`, `trust status`, `verify status`, `workflow`, `devcontainer`, `debug` and `share` accept `ssh://user@host/abs/path`.
-They probe read-only over `ssh` plus remote `python3`, report `executionLocation` and `workspaceIdentity`, label remote-probe data apart from local state, key trust and reports by workspace identity, keep `--watch` local-only, and fail closed on an unreachable host or an ambiguous nested root.
-
-| Command | Contract |
-|---------|----------|
-| `yen ide detect [path\|ssh://user@host/abs/path] [--format text\|env\|json] [--cached]` | Project root, types, runtime and tooling. `--cached` reuses the env snapshot only for the same local path, env-trust state and root mtime. A folder with no project marker is searched downward for one project, but never from the home folder, a folder above it, `~/Library`, `/Volumes`, `/System`, `/System/Volumes` or `/System/Volumes/Data`, because macOS asks the user before a program reads Desktop, Documents, Downloads, another app's data or a removable or network volume |
-| `yen ide doctor [path\|ssh://user@host/abs/path] [--format text\|env\|json] [--strict]` | Aggregates detect, env, debug, LSP, devcontainer and verify state |
-| `yen ide trust status [path\|ssh://user@host/abs/path]`, `yen ide trust revoke <surface\|all>`, `yen ide trust reset <surface\|all>` | Workspace Trust Center (`yen ide trust`): one read-only view of env, LSP, debug, devcontainer, share and workflow trust; revoke and reset go through each capability's own command |
-| `yen ide env status\|trust\|untrust\|list\|load` | Trusted `.env` workflows |
-| `yen ide lsp start [path]`, `yen ide lsp status [path]`, `yen ide lsp stop [path]` | Starts a supervised local server from `PATH` after trust, or a placeholder daemon with explicit guidance (`unsupported-language`, `unavailable-server`, `placeholder-forced`). A per-project lock serializes lifecycle changes. `status` (`--format env\|json`) reports lifecycle, health, resolver, protocol and crash state |
-| `yen ide lsp diagnostics [path] [--severity levels --limit N]` | Renders `diagnostics.json` from `publishDiagnostics`, labeled `fresh`, `stale`, `waiting` or `unavailable` |
-| `yen ide lsp hover\|definition\|references\|code-actions\|rename <file:line[:col]>` | Live requests labeled `Source: lsp`. `code-actions --apply` applies only a single or preferred edit-only action; `rename` writes only with `--write` |
-| `yen ide lsp install status\|install\|update [language]` | Managed installs under `~/.config/yen/ide/lsp-tools`; Swift and Rust stay toolchain-managed |
-| `yen ide lsp trust\|untrust\|trusted` | Consent per project root; `untrust` tears down the runtime |
-| `yen ide ast status\|definition\|references` | Syntax fallback for Python, JS/TS, Go and Swift, labeled `Source: ast` |
-| `yen ide test status [path]`, `yen ide test run [path] [--runner <id>] [--failed] [--quick] [--watch --watch-interval <sec> --max-runs <N>]` | Runs the runners `verify` detects, with grouped failures and semantic `path:line[:col]` targets; reports go to `~/.config/yen/ide/test/`. Watch mode keeps a fixed runner-id snapshot |
-| `yen ide verify [--quick] [--no-build] [--no-security] [--strict] [--watch ...]`, `verify status` | Verification bundle with `gitleaks`, package audit and `osv-scanner`; missing tools warn explicitly |
-| `yen ide format\|lint\|fix status`, `... run [--dry-run] [--changed] [--trust] ...` | Repo-native candidates on the workflow trust, gate and report model |
-| `yen ide workflow discover\|list\|show\|run\|trust\|untrust\|trusted` | Authored `.yen/workflows/*.toml` and discovered package, Make, Just and Task tasks; untrusted repos are blocked |
-| `yen ide workflow run --native <task-id> [--watch --watch-interval <sec> --max-runs <N>]` | Runs one discovered task explicitly and never falls back from a workflow name. `run --native --watch` keeps a fixed native-task id snapshot |
-| `yen ide search <query> [--sources ...]` | Files, symbols, content, diagnostics, history and actions, with CODEOWNERS and history hints |
-| `yen ide merge-readiness [path]` | Read-only `safe to review`, `safe to merge` or `needs human check` over doctor, trust, verify, gate, PR and git state |
-| `yen ide open <path:line[:col]> [--editor CMD] [--dry-run]` | One editor-jump planner, also bundled for the macOS review workspaces; the native spawn runs off the main actor |
-| `yen ide debug status\|tui\|start\|continue\|next\|step\|out\|stack\|inspect\|breakpoint\|watch\|transcript\|stop\|trust` | Trust-gated `python-pdb`, `node-inspect` and `lldb` sessions, local, SSH or tracked devcontainer. Attach-to-pid, TypeScript direct-file and Go/Rust package debugging are reported as blocked, never faked |
-| `yen ide devcontainer status\|up\|shell\|down\|trust\|untrust\|trusted` | Wraps the `devcontainer` CLI after trust; refuses `--privileged`, `--cap-add` and unsafe mounts without `--allow-unsafe` |
-| `yen ide vscode inventory\|import [--dry-run]` | Classifies `.vscode/` items, then writes only `.yen/vscode-import/` and `.yen/workflows/vscode-task-*.toml` atomically |
-| `yen ide share host [path\|ssh://user@host/abs/path] [--read-only\|--interactive] [--ttl-seconds N\|--ttl-minutes N] [--passphrase value] [--replace]` | Hosts a trusted share over `upterm`, falling back to `tmate`; the token is encrypted with a passphrase and expires on a watcher |
-| `yen ide share status\|join\|revoke\|trust\|untrust\|trusted` | `join` decrypts and validates locally before any transport runs and trusts nothing locally |
-| `yen ide pr-review [options] [pr]`, `yen ide pr-notify [--watch] [--ci-status]` | Review with semantic hunk targets, explicit posting, and evidence bundles carrying the verify snapshot. The desktop workspace shows raw selectable/colorized focused diffs |
-| `yen ide benchmark status\|run [--suite ...] [--write-baseline]` | Fixture-backed suites in `yen-cli/fixtures/ide-benchmark/`; runs fail on a missing or regressed baseline; each run isolates its state and LSP sockets |
-| `yen ide history`, `replay`, `profile`, `ports`, `parse`, `explain` (`??`), `gate`, `timeline`, `non-interference` | Project history, profiling, port and process inspection, output parsing, failure explanation, approval gates, the audit timeline, and SLO guardrails |
-
-**State and trust.** Everything lives under `~/.config/yen/ide/`.
-
-- Trust registries are per project root: `trusted-lsp-projects`, `trusted-share-projects`, `trusted-devcontainer-projects`, plus env, debug and workflow registries.
-  Read-only commands never widen trust.
-- LSP state is `lsp/<project-hash>/` (`state.env`, `diagnostics.json`, `lsp.pid`, `daemon.log`) with locks in `lsp/locks/`; the socket is `/tmp/yen-lsp-<uid>/<project-id>.sock` to stay under the macOS socket-path limit.
-- `lsp start` waits for the server's answer to `initialize` for `YEN_IDE_LSP_INIT_TIMEOUT` seconds, a whole number from 1 to 3600; any other value, and an unset one, means the default of 8 (`tests/267-ide-server-contracts.test.ts`).
-- Share state is `share/<project-hash>/` (`state.env`, PID files, transport sockets) with locks in `share/locks/`.
-- `state.env` and `diagnostics.json` are rewritten through a temp file and atomic rename.
-- `<project-hash>` hashes the local root, or the workspace identity for `ssh://` targets, so remote and local state never collide.
-- Timeline events include `lsp-trust`, `lsp-start`, `lsp-stop`, `lsp-crash`, `lsp-diagnostics`, `search`, `share-trust`, `share-host`, `share-join`, `share-revoke` and `share-expire`.
-- Runtime needs a local `python3` (LSP supervision, AST) and `openssl` (share tokens); neither is bundled.
-  Vendor posture: `_docs/04-security.md` → IDE Lifecycle Vendor Posture.
 
 ## Adding New Commands
 

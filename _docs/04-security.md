@@ -182,7 +182,7 @@ The rebuild's Phase 1 comparison of YEN 1.313 with a pristine Ghostty build foun
 
 YEN keeps upstream's AppleScript surface branded (`YEN.sdef`, `YENScript*`) and enabled (`macos-applescript = true`), with no Settings toggle.
 The supported command set is the compatibility boundary for bumps; it is listed in `_docs/12-commands.md` → macOS AppleScript.
-`perform action` uses the same allowlist as App Intents, so layout presets, scratchpad, tab sidebar and PR review are not AppleScript API.
+`perform action` uses the same allowlist as App Intents, so layout presets, scratchpad and tab sidebar are not AppleScript API.
 Keep `yen-terminal/overlays/macos/YEN.sdef` identical to the branded build-tree dictionary.
 
 ### Persistent Memory-Leak Hardening (Vendor-Adjacent)
@@ -239,8 +239,7 @@ It does not unpack a compressed file.
 | Files | Why the name is there |
 |-------|-----------------------|
 | `Notices/TerminalEngine.txt`, `Notices/ThirdPartyComponents.txt` | The copyright notice and the archive URLs of the licenses; `same_as` the tracked notices |
-| `commands/core/ide` and eight files of `lib/ide` | The IDE skips a folder with this name when it searches a workspace |
-| `commands/core/web` | The path of a local build in a YEN checkout |
+| `lib/common.sh` | The path of a local build in a YEN checkout |
 | `bash-preexec.sh` | A comment in third-party code marks the engine project's change |
 | `zsh/.zshenv` | The engine's variable as a fallback, and a comment on the variable it must not use |
 
@@ -341,13 +340,6 @@ Contracts the receipts do not cover by themselves:
 | Source-built no-op | `vendor-binary.sh` prints `Output digest revalidated against baseline pin` before `Already current` | `tests/119` |
 | `verify-audit-layers.sh` | Requires the audit log and one finding per required layer | `tests/119`, `tests/120` |
 | `eval-phase.sh` | `begin` opens a run; `summary` counts only that run; JSONL uses `json_escape` | `tests/119` |
-
-## IDE Lifecycle Vendor Posture
-
-YEN bundles no language servers, no `devcontainer` CLI, and no sharing transport into `Resources/bin/`.
-`yen ide lsp install` installs TypeScript/JavaScript, Python and Go servers into `~/.config/yen/ide/lsp-tools`; Swift and Rust stay toolchain-managed.
-`yen ide devcontainer` runs the `devcontainer` CLI from `PATH` or `YEN_IDE_DEVCONTAINER_CMD`.
-`yen ide share` prefers `upterm`, falls back to `tmate`, resolves both from `PATH` or `YEN_IDE_SHARE_UPTERM_CMD` / `YEN_IDE_SHARE_TMATE_CMD`, and keeps tokens in `~/.config/yen/ide/share/`.
 
 ## Bundled Binary Inventory (Resources/bin/)
 
