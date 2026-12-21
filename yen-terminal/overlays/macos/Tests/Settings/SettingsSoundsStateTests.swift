@@ -1,4 +1,6 @@
+import AVFoundation
 import Foundation
+import Speech
 import Testing
 import UserNotifications
 @testable import YEN

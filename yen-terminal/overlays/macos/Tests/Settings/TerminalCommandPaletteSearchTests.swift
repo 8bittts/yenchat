@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import YEN
 
+@MainActor
 struct TerminalCommandPaletteSearchTests {
     @Test func sharedPathNormalizationPreservesCallerInputRules() throws {
         let root = try makeTemporaryDirectory(prefix: "yen-path-policy-")
