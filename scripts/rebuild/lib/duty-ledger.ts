@@ -1090,8 +1090,8 @@ export const DUTIES: DutyDef[] = [
 				what: "The fingerprint scan covers the CLI.",
 			},
 			required(
-				"cli-resources   dir  Contents/Resources/fixtures 11",
-				"The release gate fails when the fixtures folder holds fewer than 11 files.",
+				"cli-resources   dir  Contents/Resources/lib 8",
+				"The release gate fails when the CLI library folder holds fewer than 8 files.",
 			),
 		],
 		in_generated_tree: false,
