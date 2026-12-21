@@ -46,7 +46,7 @@ interface Pane {
 	status: number | null;
 }
 
-function scratch(): { dir: string; env: Record<string, string> } {
+function scratch(): { dir: string; env: NodeJS.ProcessEnv } {
 	const dir = realpathSync(mkdtempSync(join(tmpdir(), "yen-no-ide-hooks-")));
 	for (const sub of ["home", "z", "tmp", "res/bin", "work/sub", "shell"])
 		mkdirSync(join(dir, sub), { recursive: true });
@@ -76,7 +76,7 @@ function scratch(): { dir: string; env: Record<string, string> } {
 /** Runs `shell` under script(1) until it ends; `lines` reach it as typed input or through `T_DIR/lines`. */
 function underScript(
 	dir: string,
-	env: Record<string, string>,
+	env: NodeJS.ProcessEnv,
 	shell: string,
 	typeahead: string[] = [],
 ): Pane {
