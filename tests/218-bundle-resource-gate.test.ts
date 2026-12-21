@@ -12,6 +12,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -195,11 +196,26 @@ function retiredBundlePaths(): Set<string> {
 	return out;
 }
 
+/**
+ * The 1.313 bundle paths only a macOS below 27 could load. The host no longer
+ * holds their source, so the build cannot make them.
+ */
+const BELOW_FLOOR: Record<string, string> = {
+	"Contents/Resources/TerminalTabsTitlebarVentura.nib":
+		"yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TerminalTabsTitlebarVentura.xib",
+};
+
 describe("the required resource list", () => {
-	test("every inventory path of each gated duty has a list entry, except a path a product decision retired", () => {
+	test("every inventory path of each gated duty has a list entry, except a path a product decision retired or macOS 27 cannot reach", () => {
 		const entries = readList();
 		const retired = retiredBundlePaths();
 		expect(retired.size).toBeGreaterThan(0);
+		for (const [path, source] of Object.entries(BELOW_FLOOR)) {
+			const row = [...bundleRows.values()].find((r) => r.path === path);
+			expect(row, `${path} is not an inventory path`).toBeDefined();
+			expect(existsSync(join(repoRoot, source)), source).toBe(false);
+			retired.add((row as BundlePath).id);
+		}
 		const uncovered: string[] = [];
 		for (const [id, rows] of dutyPaths()) {
 			const cls = CLASSES[id] as string;

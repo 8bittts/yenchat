@@ -4,15 +4,10 @@ import { join, relative } from "node:path";
 
 // YEN 2.000 requires macOS 27 and builds only with a macOS 27 SDK, so an
 // availability test for an earlier system, or for a compiler older than the
-// SDK's, has a branch that can never run. The Dictation and Update folders
-// belong to other trim slices and are listed in their own contracts.
+// SDK's, has a branch that can never run. tests/460 holds the same contract for
+// the tracked host.
 
 const macos = join(process.cwd(), "yen-terminal/overlays/macos");
-const excluded = [
-	/\/Features\/Dictation\//,
-	/\/Features\/Update\//,
-	/\/Tests\/Settings\/DictationPermissionStateTests\.swift$/,
-];
 
 function swiftFiles(dir: string): string[] {
 	const out: string[] = [];
@@ -24,9 +19,9 @@ function swiftFiles(dir: string): string[] {
 	return out;
 }
 
-const files = ["Sources", "Tests"]
-	.flatMap((root) => swiftFiles(join(macos, root)))
-	.filter((path) => !excluded.some((pattern) => pattern.test(path)));
+const files = ["Sources", "Tests"].flatMap((root) =>
+	swiftFiles(join(macos, root)),
+);
 
 describe("overlays carry no code for a macOS below 27", () => {
 	test("the scan sees the overlay sources", () => {
@@ -40,7 +35,7 @@ describe("overlays carry no code for a macOS below 27", () => {
 				.split("\n")
 				.forEach((line, index) => {
 					if (
-						/#available\(|#unavailable\(|@available\(macOS|#if compiler\(/.test(
+						/#available\(|#unavailable\(|@available\(macOS|#if (compiler|canImport)\(/.test(
 							line,
 						)
 					) {
@@ -49,22 +44,5 @@ describe("overlays carry no code for a macOS below 27", () => {
 				});
 		}
 		expect(hits).toEqual([]);
-	});
-
-	test("the activation helper has no legacy branch", () => {
-		const helper = readFileSync(
-			join(macos, "Sources/Helpers/NSApplicationActivationCompat.swift"),
-			"utf8",
-		);
-		expect(helper).not.toContain("ignoringOtherApps");
-	});
-
-	test("only the Dictation files still call the activation helper", () => {
-		const callers = files.filter(
-			(path) =>
-				!path.endsWith("NSApplicationActivationCompat.swift") &&
-				readFileSync(path, "utf8").includes("yenActivateCompat"),
-		);
-		expect(callers.map((path) => relative(macos, path))).toEqual([]);
 	});
 });

@@ -3,16 +3,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 // The native suite runs only the Debug configuration, so a member that exists
-// for a test belongs inside `#if DEBUG`, out of the Release build. The
-// Dictation, Update and Moving Wallpaper folders belong to other trim slices.
+// for a test belongs inside `#if DEBUG`, out of the Release build.
 
 const repoRoot = process.cwd();
 const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");
-const excluded = [
-	/\/Features\/Dictation\//,
-	/\/Features\/Update\//,
-	/\/Features\/MovingWallpaper\//,
-];
 
 function swiftFiles(dir: string): string[] {
 	const out: string[] = [];
@@ -60,9 +54,7 @@ const declaration = new RegExp(
 	`\\b(?:func|var|let)\\s+(\\w*ForTesting\\w*|_test\\w*|testing[A-Z]\\w*|test[A-Z]\\w*|${testOnly.join("|")})\\b`,
 );
 
-const files = swiftFiles(sources).filter(
-	(path) => !excluded.some((pattern) => pattern.test(path)),
-);
+const files = swiftFiles(sources);
 
 describe("test hooks stay out of the Release build", () => {
 	test("the scan sees the overlay sources", () => {
