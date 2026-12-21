@@ -25,15 +25,14 @@ Routine releases and vendor updates run through `/update-yen`.
 
 The target for `2.000` is one tracked macOS app on the pinned engine.
 The [rebuild guide](16-rebuild.md) holds the run instructions and the evidence for each item below.
-The candidate runs use the Developer ID signed copy of `b195df3a` unless a row specifies an older build.
+The candidate runs use the Developer ID signed copy of app commit `89092a06`, built on Xcode 27.3 (27C47), unless a row specifies an older build; `rebuild/build/candidate/signed.json` names it, and 1.313 stays recorded facts on Xcode 27B52.
 The shipping line remains on the [existing pipeline](../yen-terminal/overlays/build.zig) until cutover.
 A public release uses the existing release process and its own acceptance decision.
 
 #### Batch order
 
-1. Renew every guest record against the Xcode 27.3 candidate and judge the renewed records.
-   The candidate is built and signed, and the earlier phase checks and every guest row rest on it.
-   Then run the coded guest runs of the sessions, shell and privacy areas in one unattended queue and write their rows.
+1. Run the coded guest runs of the sessions, shell and privacy areas on the Xcode 27.3 candidate and write their rows.
+   Every earlier guest record is renewed against that candidate, and the earlier phase checks and every guest row rest on it.
 2. Close Phases 1 through 3 in order, including runtime captures, isolation and native coverage.
 3. Finish the remaining Phase 5 work, including the [five live feature checks](#ghostty-feature-baseline-decisions) and upgrade matrix.
 4. Reconcile the branches, rehearse release and recovery, then retire obsolete steps in Phase 6.
@@ -59,17 +58,18 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 
 #### Phase 2 — Isolate the build, dependencies and user state
 
-- [ ] Renew the 34 guest records against the Xcode 27.3 candidate and judge them.
-  The candidate of app commit `89092a06` is built on Xcode 27.3 (27C47), packed and signed with the Developer ID; `rebuild/build/candidate/signed.json` names it, and 1.313 stays recorded facts on 27B52.
-  One build-toolchain cause covers the differences from the reference bundle, and [the rebuild guide](16-rebuild.md) lists its exact scope.
-  After the guest runs, write the rows offline, then run every `--check`, with `49` last.
-  Until the records are renewed, the tests that judge the committed guest records fail because the records name the earlier candidate.
-  Rerun alone each test file that failed only under load.
-  A Homebrew upgrade of `node` or `python3` makes the candidate host-tools pin stale; renew it with `86 --trace-tools` before the next build.
+- [ ] Run the coded guest runs on the Xcode 27.3 candidate and write their rows.
+  The earlier guest records are renewed against the candidate and every record check passes; one build-toolchain cause covers the differences from the reference bundle, and [the rebuild guide](16-rebuild.md) lists its exact scope.
+  `se-ops-release`, the 1.313 run of the operations family, has its record (14 facts, 14 hold).
+  Run the rest in this order, each control after its run: `se-ops-candidate`, `se-ops-control`, `se-upgrade-killone`, `se-cli-loopback`, `se-reaper-restart`, `se-zmx-build` and `se-cli-contracts` in `99-guest-sessions.ts`, `pc-candidate` in `104`, `sd-candidate` in `106`, then `tw-control` and the one-hour `tw-candidate` in `105`.
+  Then run the write modes of `99`, `104`, `105` and `106` and each `--check`.
+  Expect a harness fault at the first guest run of each family and fix it with a failing test first: the first two attempts of `se-ops-release` stopped on steps whose names differed from the markers their scripts printed (the action, wait and kill steps).
+  Keep the two-reading load gate between guest runs: with one reading, the 1.313 run `up-u2a` sampled before the Dock's icon plug-in had read, and `UPG-floor.pref.custom-icon-v1` failed until that run was repeated.
 - [ ] Decide how a later build of one commit is admitted on Xcode 27.3.
   Two builds of one commit at one path differ in 1,071 bytes of the main executable: `LC_UUID`, and which of two GOT slots bound to `_objc_msgSend` each stub loads.
   Look first for a link setting or an input order that fixes the slot choice; otherwise write a proof that sets exactly these bytes aside, with a failing test first.
   Until then `sameBuildFindings` admits no second build, and the pair fixture stays the Xcode 27.2 pair.
+  A Homebrew upgrade of `node` or `python3` makes the candidate host-tools pin stale; renew it with `86 --trace-tools` before the next build.
 - [ ] Make the tools base for the guest rows that need developer tools.
   Mount the host's Xcode read-only into a guest clone and point `DEVELOPER_DIR` at it through a link named `Xcode.app`.
   A person runs `sudo xcodebuild -license accept` and `sudo xcodebuild -runFirstLaunch` once in that guest; without the accepted license every tool except `xcodebuild -version` exits 69.
@@ -133,7 +133,7 @@ The operator decided that this version ships on the extracted host with the pinn
   Point `YEN_REMOTE_APP` at the candidate on the peer and record the peer process path; an attach served by the peer’s installed release does not count. [Session contracts](01-architecture.md) · [Remote threat model](04-security.md) · [Native verification](09-quality.md)
   Verify password detection, mixed tabs, host discovery and the actual peer executable with a person.
   Coded and not run, with their records listed as awaiting by `99 --check`: the session operations runs (`se-ops-*`), the upgrade run with one daemon killed (`se-upgrade-killone`), the loopback SSH runs (`se-cli-loopback`), the reaper runs across a quit (`se-reaper-restart`) and the runs that keep each session on the zmx build that created it (`se-zmx-build`); each of the last three has a control.
-  Run them on the new candidate after the renewal queue, then write the rows with `99`; they judge 23 of the 72 pending rows.
+  Run them on the new candidate, then write the rows with `99`; they judge 23 of the 72 pending rows.
   `scripts/rebuild/lib/guest-sessions-ess.ts` names what judges each pending row or what the row waits for: the tools base (38 rows), a person (13), and one row each for the second Mac, another signed identity, a guest probe of the window names and the 2.000 build.
   A remote pane opens only from the palette or the Hosts sidebar, so the three remote pane rows wait for a person.
   If zmx ends a session when its client hangs up, the `killed` fact of `se-zmx-build` fails; if the candidate's zmx has the bytes of 1.313's, its `copy-kept` fact fails by design and `same_as_current` in the record shows it.
