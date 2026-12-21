@@ -201,6 +201,13 @@ final class SettingsController: PermissionRefreshing {
         set { setPersistentSessionsPreference(newValue) }
     }
 
+    /// The Updates switch. Sparkle stores the choice; `auto-update` in config.yen
+    /// locks it, and the model then ignores a write.
+    var automaticUpdateChecks: Bool {
+        get { AppDelegate.shared?.updateController.settingsModel.automaticChecks ?? true }
+        set { AppDelegate.shared?.updateController.settingsModel.setAutomaticChecks(newValue) }
+    }
+
     /// Stores the Keep Sessions Running choice. `nil` removes it, so the build
     /// default applies again; that is what a reset does.
     private func setPersistentSessionsPreference(_ value: Bool?) {
@@ -1803,6 +1810,7 @@ final class SettingsController: PermissionRefreshing {
                         self.launchAtLogin = false
                     }
                     self.resetDictationChoice()
+                    self.automaticUpdateChecks = true
                 }
             ) {
                 suppressRealTimeConfigSync = true

@@ -307,8 +307,9 @@ class AppDelegate: NSObject,
         // Initial config loading
         yenConfigDidChange(config: yen.config)
 
-        // Start our update checker.
-        updateController.startUpdater()
+        // Start our update checker. The verify copy can draw a fixed update state instead.
+        if !updateController.applyVerifyFixture() { updateController.startUpdater() }
+        updateController.bindMenuBadge(to: menuCheckForUpdates)
 
         // Register our service provider. This must happen after everything is initialized.
         NSApp.servicesProvider = ServiceProvider()
@@ -474,6 +475,9 @@ class AppDelegate: NSObject,
 
         // First launch stuff
         handleInitialActivationIfNeeded()
+
+        // A found update shows in the titlebar from the next activation, never at launch.
+        updateController.settingsModel.appBecameActive()
     }
 
     func handleInitialActivationIfNeeded() {
@@ -1138,16 +1142,14 @@ class AppDelegate: NSObject,
         default: UserDefaults.standard.removeObject(forKey: "NSQuitAlwaysKeepsWindows")
         }
 
-        // Sync auto-update settings. When the user explicitly sets `auto-update`
-        // in config, honor it. Otherwise let Sparkle manage its own defaults —
-        // on first launch it shows a permission dialog asking the user to opt in,
-        // and remembers the choice in UserDefaults.
+        // `auto-update` in config.yen sets the Updates switch and locks it; without
+        // it, the switch keeps Sparkle's stored choice, on by default. `download`
+        // acts as `check`, because nothing downloads before the user presses Download.
+        var autoUpdateEffect = AutoUpdateConfig.effective(nil)
         if let autoUpdate = config.autoUpdate {
-            updateController.updater.automaticallyChecksForUpdates =
-                autoUpdate != .off
-            updateController.updater.automaticallyDownloadsUpdates =
-                autoUpdate == .download
+            autoUpdateEffect = AutoUpdateConfig.effective(autoUpdate.rawValue)
         }
+        updateController.applyConfiguredAutomaticChecks(autoUpdateEffect)
 
         // Config could change keybindings, so update everything that depends on that.
         // Hopped to the main actor because upstream Ghostty 9886f481 made menu-shortcut
@@ -1360,7 +1362,6 @@ class AppDelegate: NSObject,
 
     @IBAction func checkForUpdates(_ sender: Any?) {
         updateController.checkForUpdates()
-        //UpdateSimulator.happyPath.simulate(with: updateViewModel)
     }
 
     @IBAction func newWindow(_ sender: Any?) {

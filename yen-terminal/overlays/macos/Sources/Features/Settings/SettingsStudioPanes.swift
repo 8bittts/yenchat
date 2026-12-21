@@ -606,6 +606,10 @@ struct SettingsGeneralPane: View {
 
     var body: some View {
         SettingsStudioForm {
+            if let updates = AppDelegate.shared?.updateController.settingsModel {
+                SettingsUpdatesSection(controller: controller, updates: updates)
+            }
+
             Section {
                 Toggle(
                     "Open YEN at Login",
@@ -733,6 +737,60 @@ struct SettingsGeneralPane: View {
 /// How many pane sessions run now, and a way to end them all without the CLI.
 /// The General pane lists the socket directory every few seconds while it is
 /// visible and shows this row only while a session runs.
+/// The Updates section, first in General: the installed or found version with
+/// its one action, the found update's notes, and the automatic-check switch.
+/// It is the only update window; the titlebar capsule and the menu badge open it.
+struct SettingsUpdatesSection: View {
+    @Bindable var controller: SettingsController
+    let updates: UpdateSettingsModel
+
+    var body: some View {
+        let row = updates.presentation(sessionsReattach: controller.persistentSessionsEnabled)
+        Section(UpdateSettingsPresentation.sectionTitle) {
+            LabeledContent {
+                HStack(spacing: SettingsSpacing.controlSpacing) {
+                    switch row.status {
+                    case .none:
+                        EmptyView()
+                    case .upToDate:
+                        SettingsStudioStatusLabel(isOK: true, text: UpdateSettingsPresentation.upToDateText)
+                    case .detail(let text):
+                        SettingsStudioValueText(text: text)
+                    }
+                    if let action = row.action {
+                        Button(action.title) { updates.run(action) }
+                            .disabled(!row.actionEnabled)
+                            .accessibilityLabel("\(action.title), \(row.title)")
+                    }
+                }
+            } label: {
+                SettingsStudioLabel(title: row.title, hint: row.hint)
+            }
+
+            if let caution = row.caution {
+                SettingsStudioCaution(text: caution)
+            }
+
+            if let notes = row.notes {
+                Text(notes)
+                    .font(SettingsTypography.note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+
+            if row.showsAllReleaseNotes {
+                Button(UpdateSettingsPresentation.allReleaseNotesTitle) { updates.openReleaseNotes() }
+            }
+
+            Toggle(isOn: $controller.automaticUpdateChecks) {
+                SettingsStudioLabel(title: UpdateSettingsPresentation.switchTitle, hint: row.switchHint)
+            }
+            .disabled(!row.switchEnabled)
+        }
+    }
+}
+
 struct PersistentSessionsStatusRow: View {
     let controller: SettingsController
     let count: Int

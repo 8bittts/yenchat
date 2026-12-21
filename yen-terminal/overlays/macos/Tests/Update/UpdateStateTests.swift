@@ -336,6 +336,20 @@ struct UpdateControllerTests {
         #expect(controller.settingsModel.kind == .idle, "A check that ends without a result is not Up to Date")
     }
 
+    @Test func checkForUpdatesCarriesABadgeWhileAnUpdateIsKnown() async throws {
+        let controller = UpdateController()
+        let item = NSMenuItem(title: "Check for Updates…", action: nil, keyEquivalent: "")
+        controller.bindMenuBadge(to: item)
+        #expect(item.badge == nil)
+        controller.settingsModel.show(.available, item: nil)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(item.badge?.itemCount == 1)
+        #expect(item.badge?.type == .updates)
+        controller.settingsModel.show(.current, item: nil)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(item.badge == nil)
+    }
+
     @Test func aFailureShowsItsMessage() {
         let controller = UpdateController()
         let error = NSError(domain: "fixture", code: 1, userInfo: [NSLocalizedDescriptionKey: "The feed could not be read."])

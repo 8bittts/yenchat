@@ -34,9 +34,6 @@ protocol TerminalViewModel: ObservableObject {
 
     /// The command palette state.
     var commandPaletteIsShowing: Bool { get set }
-    
-    /// The update overlay should be visible.
-    var updateOverlayIsVisible: Bool { get }
 }
 
 /// The main terminal view. This terminal view supports splits.
@@ -277,12 +274,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                         self.delegate?.performAction(action, on: surfaceView)
                     }
                 }
-                
-                // Show update information above all else. A titlebar-tabs window
-                // shows it beside the window buttons instead (UpdateTitlebarStatus).
-                if viewModel.updateOverlayIsVisible, !UpdateTitlebarStatus.isShown(in: hostingWindow) {
-                    UpdateOverlay()
-                }
+
 
                 // Shared toast stack: the config-reload, hotkey-disabled, and
                 // layout-status toasts render in one bottom-anchored column so
@@ -466,19 +458,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             activeOrLastFocusedSurface?.window?.windowNumber,
             trackedWindowNumber,
         ].compactMap { $0 })
-    }
-}
-
-/// The update status for a window without a titlebar to hold it: native full
-/// screen, or a hidden titlebar. It keeps the titlebar item's place and look.
-fileprivate struct UpdateOverlay: View {
-    var body: some View {
-        if let appDelegate = AppDelegate.shared {
-            UpdateTab(model: appDelegate.updateViewModel)
-                .padding(.top, 9)
-                .padding(.leading, 9)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
     }
 }
 

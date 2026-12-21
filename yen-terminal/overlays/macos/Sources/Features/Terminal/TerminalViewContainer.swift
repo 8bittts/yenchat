@@ -371,7 +371,10 @@ class TerminalViewContainer: NSView {
 			updateTitlebarStatus?.detach()
 			updateTitlebarStatus = nil
 		} else if updateTitlebarStatus == nil {
-			updateTitlebarStatus = UpdateTitlebarStatus(window: window, model: AppDelegate.shared?.updateViewModel)
+			let updates = AppDelegate.shared?.updateController
+			// A new window or tab is a moment the user chose, so a found update may show.
+			updates?.settingsModel.windowOrTabOpened()
+			updateTitlebarStatus = UpdateTitlebarStatus(window: window, controller: updates)
 		}
 		updateTitlebarStatus?.attach()
 	}

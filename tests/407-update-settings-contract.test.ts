@@ -233,14 +233,17 @@ describe("Settings is the only update window", () => {
 			`${overlays}/Features/Settings/SettingsStudioPanes.swift`,
 		);
 		const general = block(panes, "struct SettingsGeneralPane: View");
-		const body = general.slice(general.indexOf("var body: some View"));
-		const first = body.indexOf("Section");
-		expect(first).toBeGreaterThan(0);
-		expect(body.slice(first, first + 80)).toContain(
-			"UpdateSettingsPresentation.sectionTitle",
+		const form = block(
+			general.slice(general.indexOf("var body: some View")),
+			"SettingsStudioForm {",
 		);
-		expect(panes).toContain("struct SettingsUpdatesSection: View");
+		const first = form.search(/\b(Section|SettingsUpdatesSection)\b/);
+		expect(first).toBeGreaterThan(0);
+		expect(form.slice(first)).toStartWith("SettingsUpdatesSection(");
 		const section = block(panes, "struct SettingsUpdatesSection: View");
+		expect(section).toContain(
+			"Section(UpdateSettingsPresentation.sectionTitle)",
+		);
 		expect(section).toContain("UpdateSettingsPresentation.switchTitle");
 		expect(section).toContain(
 			"UpdateSettingsPresentation.allReleaseNotesTitle",

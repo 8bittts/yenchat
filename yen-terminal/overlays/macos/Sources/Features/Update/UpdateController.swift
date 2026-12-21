@@ -1,65 +1,66 @@
 import Sparkle
 import Cocoa
 import Combine
-import SwiftUI
+import Observation
 
-/// Standard controller for managing Sparkle updates in YEN.
-///
-/// This controller wraps SPUStandardUpdaterController to provide a simpler interface
-/// for managing updates with YEN's custom driver and delegate. It handles
-/// initialization, starting the updater, and provides the check for updates action.
+/// Owns Sparkle's updater and YEN's user driver, and feeds the Updates section
+/// in Settings > General, which is the only update window. The titlebar
+/// capsule and the badge on "Check for Updates…" open that section.
 class UpdateController {
     private(set) var updater: SPUUpdater
-    private let userDriver: UpdateDriver
+    private let userDriver: YENUpdateDriver
     private var sessionObservation: AnyCancellable?
     private var stateObservation: AnyCancellable?
-    private var updateWindow: NSWindow?
+    /// Set by "Check for Updates…": a found update or a failure opens Settings.
     private var awaitingManualResult = false
+    /// The last check ended on the current version, so idle reads "Up to Date".
+    private var lastCheckFoundCurrent = false
+    /// Set by the verify-copy fixture, which feeds the section itself.
+    private var fixtureActive = false
+
+    let settingsModel: UpdateSettingsModel
 
     var viewModel: UpdateViewModel {
         userDriver.viewModel
     }
 
-    /// True if we're installing an update triggered manually.
+    /// True after Restart to Update, so quitting asks no question.
     var shouldTerminateWithoutWarning: Bool {
         viewModel.state.shouldTerminateWithoutWarning
     }
 
-    /// Initialize a new update controller.
     init() {
         let hostBundle = Bundle.main
-        self.userDriver = YENUpdateDriver(
-            viewModel: .init(),
-            hostBundle: hostBundle)
+        let driver = YENUpdateDriver(viewModel: .init(), hostBundle: hostBundle)
+        self.userDriver = driver
         self.updater = SPUUpdater(
             hostBundle: hostBundle,
             applicationBundle: hostBundle,
-            userDriver: userDriver,
-            delegate: userDriver
+            userDriver: driver,
+            delegate: driver
         )
+        settingsModel = UpdateSettingsModel(
+            installedVersion: hostBundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            automaticChecks: updater.automaticallyChecksForUpdates
+        )
+        settingsModel.perform = { [weak self] action in self?.perform(action) }
+        settingsModel.writeAutomaticChecks = { [weak self] on in
+            self?.updater.automaticallyChecksForUpdates = on
+        }
+        settingsModel.openReleaseNotes = {
+            NSWorkspace.shared.open(UpdateSettingsPresentation.allReleaseNotesURL)
+        }
+        settingsModel.openSettings = {
+            MainActor.assumeIsolated { SettingsController.shared.show(pane: .general) }
+        }
+        driver.onCurrentVersion = { [weak self] in self?.noteCurrentVersion() }
+        driver.onRetry = { [weak self] in self?.startCheck(fromMenu: false) }
         stateObservation = viewModel.$state.dropFirst().sink { [weak self] state in
-            guard let self else { return }
-            if state == .idle {
-                self.awaitingManualResult = false
-                if self.sessionObservation == nil { self.dismissUpdateWindow() }
-            } else {
-                self.sessionObservation = nil
-                if self.awaitingManualResult {
-                    if case .checking = state { return }
-                    self.awaitingManualResult = false
-                    if self.userDriver.hasUnobtrusiveTarget { self.presentUpdateWindow() }
-                }
-            }
-            if case let .installing(installing) = state, installing.appcastItem == nil {
-                self.quitForManualInstall(installing)
-            }
+            self?.stateChanged(state)
         }
     }
 
-    /// Start the updater.
-    ///
-    /// This must be called before the updater can check for updates. If starting fails,
-    /// the error will be shown to the user.
+    /// Start the updater. A failure shows in the Updates section with Try Again.
     func startUpdater() {
         do {
             try updater.start()
@@ -77,43 +78,48 @@ class UpdateController {
         }
     }
 
-    /// Check for updates.
-    ///
-    /// This is typically connected to a menu item action.
+    /// "Check for Updates…" in the app menu. A check that finds nothing shows the
+    /// quiet titlebar notice and keeps focus; a found update or a failure, or any
+    /// state already under way, opens the Updates section.
     func checkForUpdates() {
-        if case let .installing(installing) = viewModel.state {
-            // If the update is already installed, we can't actually
-            // cancel it, and SPUUpdater.checkForUpdates will simply fail,
-            // so we just show an alert to remind the user to restart.
-            let alert = NSAlert()
-            alert.alertStyle = .informational
-            let accessoryView = NSHostingView(
-                rootView: InstallingAccessoryView(installing: installing)
-                    .frame(width: 228, alignment: .leading)
-            )
-            accessoryView.frame = .init(origin: .zero, size: accessoryView.fittingSize)
-            alert.accessoryView = accessoryView
-            alert.addButton(withTitle: "Restart Now")
-            alert.addButton(withTitle: "Restart Later")
-                .keyEquivalent = .init([KeyboardShortcut(.escape).key.character])
-            switch alert.runModal() {
-            case .alertFirstButtonReturn:
-                viewModel.state.confirm()
-            default:
-                break
-            }
+        settingsModel.userActed()
+        guard viewModel.state == .idle else {
+            if case .checking = viewModel.state { return }
+            settingsModel.openSettings()
             return
         }
+        startCheck(fromMenu: true)
+    }
 
-        if viewModel.state != .idle {
-            if userDriver.hasUnobtrusiveTarget {
-                if case .checking = viewModel.state { return }
-                presentUpdateWindow()
-            } else {
-                userDriver.standard.showUpdateInFocus()
-            }
-            return
+    /// The `auto-update` key in `config.yen` sets the switch and locks it.
+    func applyConfiguredAutomaticChecks(_ effect: AutoUpdateConfig.Effect) {
+        if let forced = effect.automaticChecks, updater.automaticallyChecksForUpdates != forced {
+            updater.automaticallyChecksForUpdates = forced
         }
+        let current = updater.automaticallyChecksForUpdates
+        DispatchQueue.main.async { [weak self] in
+            self?.settingsModel.reflect(automaticChecks: current, locked: effect.isLocked)
+        }
+    }
+
+    /// Puts the badge on "Check for Updates…" while an update is known.
+    func bindMenuBadge(to item: NSMenuItem?) {
+        guard let item else { return }
+        let settings = settingsModel
+        observeUpdateSignal({ [weak item] in item == nil ? nil : settings.showsMenuBadge }) { [weak item] showsBadge in
+            MainActor.assumeIsolated {
+                item?.badge = showsBadge ? .updates(count: 1) : nil
+            }
+        }
+    }
+
+    /// Records a check that ended on the current version.
+    func noteCurrentVersion() {
+        lastCheckFoundCurrent = true
+        settingsModel.show(.current, item: nil)
+    }
+
+    private func startCheck(fromMenu: Bool) {
         if updater.sessionInProgress {
             // Sparkle may still be acknowledging an error or finishing a background check.
             guard sessionObservation == nil else { return }
@@ -122,147 +128,181 @@ class UpdateController {
                 .sink { [weak self] _ in
                     guard let self else { return }
                     self.sessionObservation = nil
-                    if self.viewModel.state == .idle { self.checkForUpdates() }
+                    if self.viewModel.state == .idle { self.startCheck(fromMenu: fromMenu) }
                 }
-        } else {
-            awaitingManualResult = userDriver.hasUnobtrusiveTarget
-            updater.checkForUpdates()
-        }
-    }
-
-    /// Shows an actionable update result on the front terminal window.
-    /// A standalone window is used only when no terminal window can host it.
-    private func presentUpdateWindow() {
-        presentUpdateWindow(on: Self.sheetHost())
-    }
-
-    /// Shows the update window as a sheet on `host`, or alone when there is no host.
-    func presentUpdateWindow(on host: NSWindow?) {
-        let window = updateWindow ?? makeUpdateWindow()
-        updateWindow = window
-        NSApp.activate()
-        if let parent = window.sheetParent {
-            parent.makeKeyAndOrderFront(nil)
             return
         }
-        if let parent = host {
-            window.orderOut(nil)
-            parent.makeKeyAndOrderFront(nil)
-            parent.beginSheet(window)
-        } else {
-            window.center()
-            window.makeKeyAndOrderFront(nil)
+        userDriver.announcesCurrentVersion = fromMenu
+        awaitingManualResult = fromMenu
+        updater.checkForUpdates()
+    }
+
+    private func perform(_ action: UpdateAction) {
+        if fixtureActive {
+            performFixture(action)
+            return
+        }
+        switch action {
+        case .checkNow:
+            if viewModel.state == .idle { startCheck(fromMenu: false) }
+        case .download, .restart:
+            viewModel.state.confirm()
+        case .cancel:
+            viewModel.state.cancel()
+        case .tryAgain:
+            if case let .error(failure) = viewModel.state {
+                failure.retry()
+            } else if viewModel.state == .idle {
+                startCheck(fromMenu: false)
+            }
         }
     }
 
-    /// Sparkle asks the app to quit right after it reports a manual install, but AppKit refuses
-    /// `NSApp.terminate` while a sheet is attached ("App termination blocked by modal sheet"),
-    /// so the update sheet stayed on "Installing…" and the installer waited. End the sheet,
-    /// then ask Sparkle to quit again; if its first request went through, the app is already gone.
-    /// Sparkle's retry is only for a quit that was held up, so it runs only when this sheet held
-    /// it up. A silent install waits for the user's own quit, so it never gets here.
-    private func quitForManualInstall(_ installing: UpdateState.Installing) {
-        let sheetBlockedQuit = updateWindow?.sheetParent != nil
-        dismissUpdateWindow()
-        guard sheetBlockedQuit else { return }
-        DispatchQueue.main.async { installing.retryTerminatingApplication() }
-    }
+    private func stateChanged(_ state: UpdateState) {
+        guard !fixtureActive else { return }
+        switch state {
+        case .idle, .notFound, .permissionRequest:
+            break
+        default:
+            lastCheckFoundCurrent = false
+        }
+        let kind = Self.kind(of: state, lastCheckFoundCurrent: lastCheckFoundCurrent)
+        settingsModel.show(kind, item: Self.info(Self.item(of: state) ?? userDriver.foundItem, kind: kind))
 
-    private func dismissUpdateWindow() {
-        guard let window = updateWindow else { return }
-        if let parent = window.sheetParent {
-            parent.endSheet(window)
-        } else {
-            window.orderOut(nil)
+        switch state {
+        case .idle:
+            awaitingManualResult = false
+        case .updateAvailable, .error:
+            openSettingsForManualResult()
+        case let .installing(installing) where installing.appcastItem != nil:
+            openSettingsForManualResult()
+        default:
+            break
         }
     }
 
-    private func makeUpdateWindow() -> NSWindow {
-        let view = ManualUpdateView(model: viewModel) { [weak self] in
-            self?.dismissUpdateWindow()
-        }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        window.title = "Software Update"
-        window.styleMask = [.titled, .closable]
-        window.isReleasedWhenClosed = false
-        return window
+    private func openSettingsForManualResult() {
+        guard awaitingManualResult else { return }
+        awaitingManualResult = false
+        settingsModel.openSettings()
     }
 
-    /// The visible terminal window that should carry the sheet: the key or main
-    /// window when it is one, otherwise the frontmost visible terminal window.
-    private static func sheetHost() -> NSWindow? {
-        let candidates = [NSApp.keyWindow, NSApp.mainWindow] + NSApp.orderedWindows.map(Optional.some)
-        return candidates.lazy.compactMap { $0 }.first { window in
-            window is TerminalWindow && window.isVisible && window.attachedSheet == nil
+    static func kind(of state: UpdateState, lastCheckFoundCurrent: Bool) -> UpdateStateKind {
+        switch state {
+        case .idle, .permissionRequest:
+            return lastCheckFoundCurrent ? .current : .idle
+        case .notFound:
+            return .current
+        case .checking:
+            return .checking
+        case .updateAvailable:
+            return .available
+        case let .downloading(download):
+            guard let expected = download.expectedLength, expected > 0 else { return .downloading(fraction: nil) }
+            return .downloading(fraction: min(1, Double(download.progress) / Double(expected)))
+        case let .extracting(extracting):
+            return .preparing(fraction: extracting.progress)
+        case let .installing(installing):
+            return installing.appcastItem != nil ? .ready : .installing
+        case let .error(failure):
+            return .failed(message: failure.error.localizedDescription)
+        }
+    }
+
+    private static func item(of state: UpdateState) -> SUAppcastItem? {
+        switch state {
+        case let .updateAvailable(available): return available.appcastItem
+        case let .installing(installing): return installing.appcastItem
+        default: return nil
+        }
+    }
+
+    /// The found item as the section shows it; Sparkle's shared empty item names nothing.
+    private static func info(_ item: SUAppcastItem?, kind: UpdateStateKind) -> UpdateItemInfo? {
+        switch kind {
+        case .available, .downloading, .preparing, .ready, .installing:
+            break
+        case .idle, .current, .checking, .failed:
+            return nil
+        }
+        guard let item, item !== SUAppcastItem.empty() else { return nil }
+        let installedBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+        let delta = installedBuild.flatMap { item.deltaUpdates?[$0]?.contentLength }
+        return UpdateItemInfo(
+            version: item.displayVersionString,
+            date: item.date,
+            downloadBytes: UpdateDownloadSize.bytes(deltaLength: delta, fullLength: item.contentLength),
+            notes: UpdateNotes.plainText(description: item.itemDescription, format: item.itemDescriptionFormat)
+        )
+    }
+
+    // MARK: - Verify-copy fixture
+
+    /// Draws one fixed state in the verify copy so each row can be checked in a
+    /// running app without a release. It applies only under the bundle id the
+    /// delegate's install guard uses, and the updater does not start.
+    func applyVerifyFixture() -> Bool {
+        guard Bundle.main.bundleIdentifier == "com.yenchat.yenverify",
+              let name = ProcessInfo.processInfo.environment["YEN_UPDATE_FIXTURE"],
+              let kind = Self.fixtureKind(name) else { return false }
+        fixtureActive = true
+        showFixture(kind)
+        return true
+    }
+
+    static let fixtureNotes = """
+        Updates now wait in Settings > General until you choose Download.
+
+        Restart to Update installs the downloaded version and reopens your windows.
+        """
+
+    static func fixtureKind(_ name: String) -> UpdateStateKind? {
+        switch name {
+        case "available": return .available
+        case "downloading": return .downloading(fraction: 0.42)
+        case "preparing": return .preparing(fraction: 0.8)
+        case "ready": return .ready
+        case "error": return .failed(message: "YEN could not reach yen.chat.")
+        case "current": return .current
+        default: return nil
+        }
+    }
+
+    private func showFixture(_ kind: UpdateStateKind) {
+        let item = UpdateItemInfo(
+            version: "2.001",
+            date: Date(timeIntervalSince1970: 1_797_768_000),
+            downloadBytes: 1_200_000,
+            notes: Self.fixtureNotes
+        )
+        settingsModel.show(kind, item: Self.info(kind: kind, fixtureItem: item))
+    }
+
+    private static func info(kind: UpdateStateKind, fixtureItem: UpdateItemInfo) -> UpdateItemInfo? {
+        switch kind {
+        case .available, .downloading, .preparing, .ready, .installing: return fixtureItem
+        case .idle, .current, .checking, .failed: return nil
+        }
+    }
+
+    /// Each button moves the fixture to the state the real action leads to.
+    private func performFixture(_ action: UpdateAction) {
+        switch action {
+        case .checkNow: showFixture(.current)
+        case .download: showFixture(.downloading(fraction: 0.42))
+        case .cancel: showFixture(.available)
+        case .restart: showFixture(.installing)
+        case .tryAgain: showFixture(.current)
         }
     }
 }
 
-private struct ManualUpdateView: View {
-    @ObservedObject var model: UpdateViewModel
-    let close: () -> Void
-
-    var body: some View {
-        Group {
-            switch model.state {
-            case .idle, .installing, .extracting:
-                // These states have no button of their own, and a sheet has no
-                // close button, so give the user a way out.
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(model.state == .idle ? "Checking for updates…" : model.text)
-                    HStack {
-                        Spacer()
-                        Button("Close", action: close)
-                            .keyboardShortcut(.cancelAction)
-                    }
-                }
-                .padding(16).frame(width: 300)
-            default:
-                UpdatePopoverView(model: model)
-            }
-        }.fixedSize()
+/// Calls `apply` with `read()` now and again after each change to what `read`
+/// observes. It stops once `read` returns nil, which a reader does when its owner is gone.
+func observeUpdateSignal<Value>(_ read: @escaping () -> Value?, apply: @escaping (Value) -> Void) {
+    let value = withObservationTracking(read) {
+        DispatchQueue.main.async { observeUpdateSignal(read, apply: apply) }
     }
-}
-
-private struct InstallingAccessoryView: View {
-    let installing: UpdateState.Installing
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Restart Required")
-                    .font(YENTypography.headline)
-
-                Text("The update is ready. Please restart the application to complete the installation.")
-                    .font(YENTypography.secondary)
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let item = installing.appcastItem, let releaseNotesURL = installing.releaseNotes?.url {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Link(destination: releaseNotesURL) {
-                            HStack(spacing: 6) {
-                                Text("Version:")
-                                    .foregroundColor(.secondary)
-                                    .frame(width: 60, alignment: .trailing)
-                                Text(item.displayVersionString)
-                            }
-                            .font(YENTypography.secondary)
-                        }
-
-                        if let date = item.date {
-                            HStack(spacing: 6) {
-                                Text("Released:")
-                                    .foregroundColor(.secondary)
-                                    .frame(width: 60, alignment: .trailing)
-                                Text(date.formatted(date: .abbreviated, time: .omitted))
-                            }
-                            .font(YENTypography.secondary)
-                        }
-                    }
-                    .textSelection(.enabled)
-                }
-            }
-        }
-    }
+    guard let value else { return }
+    apply(value)
 }

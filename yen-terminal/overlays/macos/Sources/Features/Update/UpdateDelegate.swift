@@ -51,6 +51,8 @@ final class YENUpdateDriver: UpdateDriver {
     /// False while the user checks from Settings, which shows the result itself.
     var announcesCurrentVersion = true
     var onCurrentVersion: () -> Void = {}
+    /// Try Again after a failure; the controller starts a check from the section.
+    var onRetry: (() -> Void)?
 
     override var hasUnobtrusiveTarget: Bool { true }
 
@@ -134,10 +136,14 @@ final class YENUpdateDriver: UpdateDriver {
     private func showFailure(_ error: any Error) {
         viewModel.state = .error(.init(
             error: error,
-            retry: { [weak viewModel] in
+            retry: { [weak self, weak viewModel] in
                 viewModel?.state = .idle
                 DispatchQueue.main.async {
-                    (NSApp.delegate as? AppDelegate)?.checkForUpdates(nil)
+                    if let retry = self?.onRetry {
+                        retry()
+                    } else {
+                        (NSApp.delegate as? AppDelegate)?.checkForUpdates(nil)
+                    }
                 }
             },
             dismiss: { [weak viewModel] in viewModel?.state = .idle }))
