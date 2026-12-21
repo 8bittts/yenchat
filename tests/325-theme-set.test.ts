@@ -260,6 +260,17 @@ describe("the row rule", () => {
 		expect(String(r.notes)).toContain("`theme = YEN Default Style Dark`");
 	});
 
+	test("a name with a colon passes through the pair form, the only form the engine reads it in", () => {
+		const rows = judge([contract(), control()]);
+		const r = rows.find(
+			(x) => x.ghostty === "Paper Crane: Midnight Ink",
+		) as Row;
+		expect(r.status).toBe("pass");
+		expect(String(r.notes)).toContain(
+			"`theme = light:Paper Crane: Midnight Ink,dark:Paper Crane: Midnight Ink`",
+		);
+	});
+
 	test("without records every row stays pending and says the run awaits", () => {
 		const rows = judge([]);
 		expect(statuses(rows)).toEqual({ pending: 1228 });
