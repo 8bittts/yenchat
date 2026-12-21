@@ -5,8 +5,8 @@
 //
 // The rows come from the upstream clone at the pin and the committed source
 // and bundle inventory, never from the mirror's working files; the two are
-// cross-checked and any file the app uses that neither the manifest nor the
-// pair manifest covers fails the run.
+// cross-checked and any file the app uses that the manifest does not cover
+// fails the run.
 //
 // Usage: bun scripts/rebuild/34-inherited-manifest.ts
 //          --ghostty-repo <clone of ghostty-org/ghostty> [--check]
@@ -32,8 +32,6 @@ import {
 	type Label,
 	MANIFEST_TSV,
 	manifestSummary,
-	PAIR_MANIFEST,
-	parsePairManifest,
 	renderManifestTsv,
 	SUMMARY_FILE,
 	UIF_SET_FILE,
@@ -121,9 +119,6 @@ function main(): void {
 		upstream: files,
 		sources,
 		bundle: rows("rows/bundle-paths.jsonl"),
-		pairs: parsePairManifest(
-			readFileSync(join(REPO_ROOT, PAIR_MANIFEST), "utf8"),
-		),
 		labels: inventoryLabels(REPO_ROOT),
 		ownLicense,
 		license: upstreamLicense(repo, pin),

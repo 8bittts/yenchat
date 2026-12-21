@@ -276,12 +276,10 @@ describe("vendor process guardrails", () => {
 		expect(skill).toMatch(/structural[\s\S]{0,120}(not|never)\b/);
 	});
 
-	test("upstream content pins cover every paired overlay", () => {
+	test("upstream content pins cover every engine file that YEN replaces", () => {
 		// The three-entry .build-overlay-upstream.sha256 tripwire was retired:
-		// its entries were a strict subset of the pair manifest, which now pins
-		// upstream content for every paired overlay, not just the Zig build
-		// files. That generalization is what catches for Swift what the Zig
-		// tripwire caught for src/build/LibtoolStep.zig.
+		// the pair manifest pins the same upstream files, and
+		// 35-inherited-bump.ts watches the app's (tests/477).
 		const manifest = readFileSync(
 			join(repoRoot, "yen-terminal/.overlay-upstream-pairs.txt"),
 			"utf8",
@@ -291,7 +289,6 @@ describe("vendor process guardrails", () => {
 			.filter((l) => l.trim() && !l.startsWith("#"))
 			.map((l) => l.split("\t"));
 
-		expect(rows.length).toBeGreaterThan(20);
 		for (const [rel, sha] of rows) {
 			expect(rel).toBeTruthy();
 			expect(sha).toMatch(/^[0-9a-f]{64}$/);

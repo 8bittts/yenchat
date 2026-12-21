@@ -14,7 +14,6 @@ export const OWNER = "_docs/16-rebuild.md";
 export const UIF_SET_FILE = "rows/host-inherited.jsonl";
 export const MANIFEST_TSV = "rebuild/host/inherited-files.tsv";
 export const SUMMARY_FILE = "rebuild/host/inherited.json";
-export const PAIR_MANIFEST = "yen-terminal/.overlay-upstream-pairs.txt";
 
 /**
  * Upstream paths the tracked host can inherit. `macos/` is the app project;
@@ -61,12 +60,6 @@ export interface UpstreamFile {
 	sha256: string;
 }
 
-export interface PairRow {
-	overlay: string;
-	sha256: string;
-	upstream: string;
-}
-
 export interface Label {
 	group: string;
 	disposition: string;
@@ -78,7 +71,6 @@ export interface InheritedInputs {
 	upstream: Map<string, UpstreamFile>;
 	sources: Row[];
 	bundle: Row[];
-	pairs: PairRow[];
 	/** Inventory label per fact row, keyed `<set>:<row id>`. */
 	labels: Map<string, Label>;
 	/** A license line from the file's own header, when it has one. */
@@ -93,19 +85,6 @@ export interface Finding {
 
 export function inHostScope(path: string): boolean {
 	return HOST_SCOPE.some((prefix) => underPrefix(path, prefix));
-}
-
-/** Rows of `.overlay-upstream-pairs.txt`: overlay path, upstream SHA-256, optional upstream path. */
-export function parsePairManifest(text: string): PairRow[] {
-	const rows: PairRow[] = [];
-	for (const line of text.split("\n")) {
-		if (!line.trim() || line.startsWith("#")) continue;
-		const [overlay, digest, upstream] = line.split("\t");
-		if (!overlay || !digest) throw new Error(`pair manifest row: ${line}`);
-		rows.push({ overlay, sha256: digest, upstream: upstream ?? overlay });
-	}
-	if (rows.length === 0) throw new Error("pair manifest has no rows");
-	return rows;
 }
 
 function list(row: Row, field: string): string[] {
@@ -127,15 +106,10 @@ export function selectsSource(row: Row): boolean {
 	return usedByBuild(row);
 }
 
-function rowUse(
-	row: Row,
-	pairs: Map<string, PairRow>,
-): { use: string; via: string[] } {
+function rowUse(row: Row): { use: string; via: string[] } {
 	const mechanisms = list(row, "mechanisms");
 	const overlay = mechanisms.find((m) => m.startsWith("overlay:"));
-	const pair = pairs.get(String(row.upstream_path));
-	if (overlay && pair)
-		return { use: "replaced", via: [`pair:${pair.overlay}`] };
+	if (overlay) return { use: "replaced", via: [overlay] };
 	if (row.origin === "inherited") return { use: "unchanged", via: [] };
 	return { use: "patched", via: mechanisms };
 }
@@ -150,18 +124,10 @@ interface Draft {
 	source_row: string | null;
 }
 
-function sourceDrafts(inputs: InheritedInputs, findings: Finding[]): Draft[] {
-	const pairs = new Map(inputs.pairs.map((p) => [p.upstream, p]));
+function sourceDrafts(inputs: InheritedInputs): Draft[] {
 	const drafts: Draft[] = [];
 	for (const row of inputs.sources.filter(selectsSource)) {
-		const { use, via } = rowUse(row, pairs);
-		if (use === "patched" && via.some((m) => m.startsWith("overlay:"))) {
-			findings.push({
-				where: String(row.upstream_path),
-				problem:
-					"an overlay replaces this upstream file but the pair manifest has no row for it",
-			});
-		}
+		const { use, via } = rowUse(row);
 		drafts.push({
 			upstream_path: String(row.upstream_path),
 			path: String(row.path),
@@ -296,29 +262,6 @@ function digestFindings(inputs: InheritedInputs, rows: Row[]): Finding[] {
 	return findings;
 }
 
-/** Pair manifest rows in host scope must be replaced rows with the same upstream digest. */
-function pairFindings(inputs: InheritedInputs, rows: Row[]): Finding[] {
-	const findings: Finding[] = [];
-	const byPath = new Map(rows.map((r) => [String(r.upstream_path), r]));
-	for (const pair of inputs.pairs) {
-		if (!inHostScope(pair.upstream)) continue;
-		const row = byPath.get(pair.upstream);
-		if (row?.use !== "replaced") {
-			findings.push({
-				where: pair.upstream,
-				problem:
-					"the pair manifest lists this file but the manifest has no replaced row for it",
-			});
-		} else if (row.upstream_sha256 !== pair.sha256) {
-			findings.push({
-				where: pair.upstream,
-				problem: `the pair manifest pins ${pair.sha256} but the upstream file at the pin is ${row.upstream_sha256}`,
-			});
-		}
-	}
-	return findings;
-}
-
 /** The YEN customization files the shell-integration bundle phase copies in. */
 const CUSTOM_SHELL_FILES = new Set([
 	`${SHELL_BUNDLE}bash/yen.bash`,
@@ -343,7 +286,7 @@ function bundleFindings(inputs: InheritedInputs, rows: Row[]): Finding[] {
 		if (!paths.has(source) && !yenOwned.has(source)) {
 			findings.push({
 				where: String(row.path),
-				problem: `the bundle ships this from ${source}, which neither the manifest nor the pair manifest covers`,
+				problem: `the bundle ships this from ${source}, which the manifest does not cover`,
 			});
 		}
 	}
@@ -368,7 +311,7 @@ export interface Manifest {
 
 export function buildManifest(inputs: InheritedInputs): Manifest {
 	const findings: Finding[] = [];
-	const drafts = [...sourceDrafts(inputs, findings), ...shellDrafts(inputs)];
+	const drafts = [...sourceDrafts(inputs), ...shellDrafts(inputs)];
 	const seen = new Set<string>();
 	const rows: Row[] = [];
 	for (const draft of drafts) {
@@ -386,7 +329,6 @@ export function buildManifest(inputs: InheritedInputs): Manifest {
 	rows.sort((a, b) => String(a.id).localeCompare(String(b.id)));
 	findings.push(
 		...digestFindings(inputs, rows),
-		...pairFindings(inputs, rows),
 		...bundleFindings(inputs, rows),
 	);
 	if (rows.length === 0)

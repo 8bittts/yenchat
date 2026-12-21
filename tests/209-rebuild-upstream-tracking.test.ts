@@ -43,9 +43,7 @@ import {
 	buildManifest,
 	type InheritedInputs,
 	MANIFEST_TSV,
-	PAIR_MANIFEST,
 	parseManifestTsv,
-	parsePairManifest,
 	renderManifestTsv,
 	SUMMARY_FILE,
 	UIF_SET_FILE,
@@ -204,7 +202,6 @@ describe("inherited-file manifest (34)", () => {
 			upstream,
 			sources: rows("rows/source-files.jsonl"),
 			bundle: rows("rows/bundle-paths.jsonl"),
-			pairs: parsePairManifest(text(PAIR_MANIFEST)),
 			labels: inventoryLabels(repoRoot),
 			ownLicense: own,
 			license: "MIT",
@@ -291,13 +288,6 @@ function manifestFixture(): InheritedInputs {
 				origin_basis: "source macos/Sources/B.xib",
 			},
 		],
-		pairs: [
-			{
-				overlay: "macos/Sources/A.swift",
-				sha256: "1".repeat(64),
-				upstream: "macos/Sources/A.swift",
-			},
-		],
 		labels: new Map([
 			["source-files:SRC-a", { group: "INV-a", disposition: "keep" }],
 			["source-files:SRC-b", { group: "INV-b", disposition: "keep" }],
@@ -322,6 +312,9 @@ describe("inherited-file manifest negative controls", () => {
 			"macos/Sources/B.xib patched",
 			"src/shell-integration/bash/x.sh unchanged",
 		]);
+		expect(result.rows.find((r) => r.use === "replaced")?.via).toEqual([
+			"overlay:macos/Sources/A.swift",
+		]);
 	});
 
 	test("a used file missing from upstream at the pin fails", () => {
@@ -338,27 +331,7 @@ describe("inherited-file manifest negative controls", () => {
 		expect(problems(f).join("\n")).toContain("records upstream SHA-256");
 	});
 
-	test("an overlay that replaces an upstream file without a pair row fails", () => {
-		const f = manifestFixture();
-		f.pairs = [];
-		expect(problems(f).join("\n")).toContain(
-			"an overlay replaces this upstream file but the pair manifest has no row",
-		);
-	});
-
-	test("a pair row pinned to another upstream digest fails", () => {
-		const f = manifestFixture();
-		f.pairs = [
-			{
-				overlay: "macos/Sources/A.swift",
-				sha256: "8".repeat(64),
-				upstream: "macos/Sources/A.swift",
-			},
-		];
-		expect(problems(f).join("\n")).toContain("the pair manifest pins");
-	});
-
-	test("a bundle file built from a source neither manifest covers fails", () => {
+	test("a bundle file built from a source the manifest does not cover fails", () => {
 		const f = manifestFixture();
 		f.bundle.push({
 			id: "BND-z",

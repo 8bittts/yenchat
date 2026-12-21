@@ -12,8 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-// An overlay that replaces an upstream file must be in the pair manifest, or a
-// vendor bump that edits the upstream file is discarded with no signal.
+// An engine overlay that replaces an upstream file must be in the pair manifest,
+// or a vendor bump that edits the upstream file is discarded with no signal.
+// The app's upstream files are watched by 35-inherited-bump.ts (tests/477).
 // ColorizedYENIcon.swift was the one replaced file with no row, because its
 // overlay name differs from the upstream name it replaces.
 
@@ -210,11 +211,13 @@ describe("pair manifest coverage", () => {
 		expect(replaced).toContain(renamedOverlay);
 	});
 
-	test("every replaced overlay that still exists has a pair row", () => {
+	test("every replaced engine overlay that still exists has a pair row", () => {
 		const listed = new Set(
 			manifestRows(readFileSync(manifestPath, "utf8")).map((r) => r.overlay),
 		);
-		const unpaired = replaced.filter(
+		const engine = replaced.filter((rel) => !rel.startsWith("macos/"));
+		expect(engine.length).toBeGreaterThan(0);
+		const unpaired = engine.filter(
 			(rel) =>
 				existsSync(join(repoRoot, "yen-terminal/overlays", rel)) &&
 				!listed.has(rel),
