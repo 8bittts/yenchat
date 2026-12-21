@@ -15,6 +15,10 @@ import {
 	ADOPTION_LIMIT,
 	SESSION_RUNS,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
+import {
+	ESS_FILE as GT_ESS_FILE,
+	GT_JUDGES,
+} from "../scripts/rebuild/lib/guest-tests";
 import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 // The entry-sessions (ESS) rows that the session-case records judge
@@ -64,6 +68,8 @@ describe("the orphan adoption row", () => {
 const CAPTURED = Object.entries(RUNTIME_CAPTURE_ROW_SETS)
 	.filter(([, set]) => set === "entry-sessions")
 	.map(([id]) => id);
+// The rows the guest run of the reference tests judges (`119-guest-tests.ts`).
+const GUEST_TESTED = Object.keys(GT_JUDGES[GT_ESS_FILE] ?? {});
 const SCF_FACTS = (
 	JSON.parse(readFileSync(join(ROOT, "rebuild/sets.json"), "utf8")) as {
 		sets: { name: string; enums?: Record<string, string[]> }[];
@@ -71,13 +77,15 @@ const SCF_FACTS = (
 ).sets.find((s) => s.name === "session-cases")?.enums?.fact as string[];
 
 describe("the ESS judge table", () => {
-	test("covers every ESS row the runtime captures do not, once", () => {
+	test("covers every ESS row the runtime captures and the guest test run do not, once", () => {
 		expect(ESS_PATH).toBe(ESS_FILE);
+		expect(GT_ESS_FILE).toBe(ESS_FILE);
 		const ids = essRows().map((r) => r.id);
-		expect([...Object.keys(ESS_JUDGES), ...CAPTURED].sort()).toEqual(
-			[...ids].sort(),
-		);
-		for (const id of CAPTURED) expect(ESS_JUDGES[id]).toBeUndefined();
+		expect(
+			[...Object.keys(ESS_JUDGES), ...CAPTURED, ...GUEST_TESTED].sort(),
+		).toEqual([...ids].sort());
+		for (const id of [...CAPTURED, ...GUEST_TESTED])
+			expect(ESS_JUDGES[id]).toBeUndefined();
 	});
 
 	test("names declared runs and facts the session cases judge", () => {
@@ -147,9 +155,7 @@ describe("the ESS judge table", () => {
 		expect(ESS_JUDGES["ESS-password-detection-in-session"]?.waits?.for).toBe(
 			"a person",
 		);
-		expect(ESS_JUDGES["ESS-attach-exit-status"]?.waits?.for).toBe(
-			"the tools base",
-		);
+		expect(ESS_JUDGES["ESS-cli-kill-local"]?.waits?.for).toBe("the tools base");
 	});
 });
 

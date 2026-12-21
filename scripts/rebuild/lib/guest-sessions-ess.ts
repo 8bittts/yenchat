@@ -270,8 +270,8 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 			{ run: "se-zmx-build-control", facts: [] },
 		],
 	},
-	// The tools base.
-	"ESS-attach-exit-status": tools("tests/180 runs against the bundle's CLI."),
+	// The tools base. The 10 rows whose every reference test runs in a guest
+	// without developer tools are judged by `119-guest-tests.ts` (`GT_JUDGES`).
 	"ESS-cli-attach-local": tools("tests/165 runs against the bundle's CLI."),
 	"ESS-cli-kill-local": tools("tests/165 runs against the bundle's CLI."),
 	"ESS-cli-list": tools("tests/165 runs against the bundle's CLI."),
@@ -282,23 +282,14 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 	"ESS-inherited-zmx-session-dropped": tools(
 		"The CLI half runs from a synthetic environment.",
 	),
-	"ESS-reconnecting-mark-cli": tools("The fake ssh drives it."),
-	"ESS-remote-attach-failure-under-login": tools("The fake ssh drives it."),
 	"ESS-remote-close-no-confirmation": tools("The native tests run it."),
-	"ESS-remote-command-fixed-text": tools("The fake ssh records the argv."),
 	"ESS-remote-exit-1": tools("The fake ssh drives it."),
 	"ESS-remote-exit-13": tools("The fake ssh drives it."),
 	"ESS-remote-exit-17": tools("The fake ssh drives it."),
 	"ESS-remote-exit-2": tools("The fake ssh drives it."),
-	"ESS-remote-kill-stays-local": tools("The fake ssh drives it."),
 	"ESS-remote-pane-labels": tools("The native tests run it."),
 	"ESS-remote-pane-wrapper-exit": tools("A fake CLI drives the wrapper."),
-	"ESS-remote-reconnect-backoff": tools("The fake ssh drives it."),
-	"ESS-remote-signals-clean-up": tools("The fake ssh drives it."),
-	"ESS-remote-status-in-band": tools("The fake ssh drives it."),
-	"ESS-retry-unreachable-flag": tools("The fake ssh drives it."),
 	"ESS-tab-session-state": tools("The native tests run it."),
-	"ESS-tailscale-check-approval": tools("The fake ssh drives it."),
 	"ESS-tailscale-peer-filter": tools("A synthetic Tailscale status drives it."),
 	"ESS-tailscale-states": tools("Fake Tailscale CLIs drive it."),
 	"ESS-tailscale-target-resolution": tools(
