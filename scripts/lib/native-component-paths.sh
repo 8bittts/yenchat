@@ -5,6 +5,8 @@ is_component_xcode_relevant_path() {
     local changed_path="$1"
 
     case "$changed_path" in
+        yen-app/*|\
+        scripts/lib/host-app.sh|\
         yen-terminal/overlays/macos/*|\
         yen-terminal/overlays/patches/*|\
         yen-terminal/overlays/build.zig|\

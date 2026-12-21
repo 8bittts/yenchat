@@ -146,10 +146,11 @@ describe("Swift suite allowlist drift", () => {
 			writeFileSync(join(root, rel), body);
 		};
 		mkdirSync(join(root, "scripts/lib"), { recursive: true });
-		copyFileSync(
-			join(repoRoot, "scripts/lib/native-component-paths.sh"),
-			join(root, "scripts/lib/native-component-paths.sh"),
-		);
+		for (const lib of ["host-app.sh", "native-component-paths.sh"])
+			copyFileSync(
+				join(repoRoot, "scripts/lib", lib),
+				join(root, "scripts/lib", lib),
+			);
 		for (const suite of [
 			"SettingsCommandPaletteDeepLinkTests",
 			"SettingsPaneTests",
@@ -170,6 +171,8 @@ describe("Swift suite allowlist drift", () => {
 			join(bin, "xcodebuild"),
 			[
 				"#!/bin/bash",
+				// Only the host project holds the suites of the app that ships.
+				'case "$*" in "-project "*"/repo/yen-app/YEN.xcodeproj -scheme YEN "*) ;; *) exit 66 ;; esac',
 				'case "$*" in *build-for-testing*) exit 0 ;; esac',
 				'case "$STUB_RESULT" in',
 				'  pass) echo "Test run with 10 tests in 2 suites passed after 1.0 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',

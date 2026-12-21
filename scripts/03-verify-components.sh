@@ -107,14 +107,19 @@ BASH4_SCAN_FILES=(
     "$REPO_ROOT"/scripts/lib/finalize-build-phases/*.sh
     "$REPO_ROOT/scripts/lib/finalize-cleanup.sh"
     "$REPO_ROOT"/scripts/lib/bundle-resource-phases/*.sh
+    "$REPO_ROOT/scripts/lib/host-app.sh"
+    "$REPO_ROOT/scripts/rebuild/lib/tracked-bundle.sh"
 )
 for script in "${BASH4_SCAN_FILES[@]}"; do
-    if [ -f "$script" ]; then
-        SHELL_SCANNED=$((SHELL_SCANNED + 1))
-        if grep -qE "$BASH4_PATTERN" "$script" 2>/dev/null; then
-            fail "Bash 4.0+ syntax in ${script#$REPO_ROOT/}"
-            SHELL_OK=0
-        fi
+    if [ ! -f "$script" ]; then
+        fail "Missing script for the Bash 3.2 scan: ${script#$REPO_ROOT/}"
+        SHELL_OK=0
+        continue
+    fi
+    SHELL_SCANNED=$((SHELL_SCANNED + 1))
+    if grep -qE "$BASH4_PATTERN" "$script" 2>/dev/null; then
+        fail "Bash 4.0+ syntax in ${script#$REPO_ROOT/}"
+        SHELL_OK=0
     fi
 done
 
@@ -253,6 +258,14 @@ elif [ ! -f "$TERMINAL_DIR/ghostty/build.zig" ]; then
     fail "ghostty/build.zig not found"
 fi
 
+# The host project the release builds, and the engine declarations it checks.
+if HOST_INPUTS_ISSUE="$(yen_require_host_inputs 2>&1)"; then
+    HOST_INPUTS=$((1 + ${#YEN_HOST_ENGINE_DECLARATIONS[@]}))
+else
+    HOST_INPUTS=0
+    fail "${HOST_INPUTS_ISSUE#ERROR: }"
+fi
+
 # Verify syntax/permissions for executable wrapper scripts in customizations/bin
 TERMINAL_WRAPPERS=(
     "$TERMINAL_DIR/customizations/bin/browse"
@@ -299,7 +312,7 @@ if [ -n "$NOTICE_ISSUES" ]; then
 fi
 NOTICES_EXPECTED="$(third_party_expected_notices "$REPO_ROOT" | grep -c . || true)"
 
-gate_unit_ran terminal-prereqs "wrappers=$WRAPPERS_SCANNED notices=$NOTICES_EXPECTED"
+gate_unit_ran terminal-prereqs "wrappers=$WRAPPERS_SCANNED notices=$NOTICES_EXPECTED host_inputs=$HOST_INPUTS"
 
 # ============================================================================
 # Check 5: Native Helper Sources

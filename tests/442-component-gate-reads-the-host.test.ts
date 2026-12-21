@@ -5,6 +5,7 @@ import {
 	cpSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	renameSync,
 	rmSync,
@@ -35,6 +36,9 @@ beforeAll(() => {
 		"yen-cli",
 		"yen-terminal/customizations",
 		"yen-terminal/apply-overlays.sh",
+		...readdirSync(join(repoRoot, "yen-terminal"))
+			.filter((name) => name.endsWith("-baseline"))
+			.map((name) => `yen-terminal/${name}`),
 	]) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
 		cpSync(join(repoRoot, path), join(root, path), { recursive: true });
@@ -48,7 +52,10 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 /** Run the checks of the gate between 2 of its headings, and print each failure. */
-function check(first: string, next: string): { fails: string[]; out: string } {
+function check(
+	first: string,
+	next: string,
+): { status: number | null; fails: string[]; out: string } {
 	const from = gate.indexOf(`# ${first}`);
 	const to = gate.indexOf(`# ${next}`, from);
 	expect([from > 0, to > from]).toEqual([true, true]);
@@ -79,8 +86,8 @@ function check(first: string, next: string): { fails: string[]; out: string } {
 		},
 	);
 	const out = `${r.stdout}${r.stderr}`;
-	expect(r.status, out).toBe(0);
 	return {
+		status: r.status,
 		fails: out.split("\n").filter((l) => l.startsWith("ISSUE: ")),
 		out,
 	};
@@ -102,7 +109,7 @@ const shell = () => check("Check 1:", "Check 2:");
 describe("terminal prerequisites", () => {
 	test("pass with the host's inputs and count them", () => {
 		const r = terminal();
-		expect(r.fails).toEqual([]);
+		expect([r.status, r.fails]).toEqual([0, []]);
 		expect(r.out).toMatch(/^RAN\|terminal-prereqs\|.*host_inputs=3/m);
 	});
 
@@ -118,35 +125,40 @@ describe("terminal prerequisites", () => {
 });
 
 describe("shell compatibility", () => {
-	const HOST_SHELL = [
-		"scripts/lib/host-app.sh",
-		"scripts/rebuild/lib/tracked-bundle.sh",
-	];
+	const withLine = (path: string, line: string) => {
+		const at = join(root, path);
+		const before = readFileSync(at, "utf8");
+		writeFileSync(at, `${before}\n${line}\n`);
+		try {
+			return shell();
+		} finally {
+			writeFileSync(at, before);
+		}
+	};
 
 	test("passes on the shell files that build and bundle the host", () => {
-		expect(shell().fails).toEqual([]);
+		const r = shell();
+		expect([r.status, r.fails]).toEqual([0, []]);
 	});
 
-	for (const path of HOST_SHELL) {
-		test(`fails without ${path}`, () => {
-			expect(without(path, shell).fails.join("\n")).toContain(
-				`Missing script for the Bash 3.2 scan: ${path}`,
-			);
-		});
+	test("fails without the host's bundle script or with Bash 4 syntax in it", () => {
+		const path = "scripts/rebuild/lib/tracked-bundle.sh";
+		expect(without(path, shell).fails.join("\n")).toContain(
+			`Missing script for the Bash 3.2 scan: ${path}`,
+		);
+		expect(withLine(path, "mapfile -t lines").fails.join("\n")).toContain(
+			`Bash 4.0+ syntax in ${path}`,
+		);
+	});
 
-		test(`fails on Bash 4 syntax in ${path}`, () => {
-			const at = join(root, path);
-			const before = readFileSync(at, "utf8");
-			writeFileSync(at, `${before}\nmapfile -t lines\n`);
-			try {
-				expect(shell().fails.join("\n")).toContain(
-					`Bash 4.0+ syntax in ${path}`,
-				);
-			} finally {
-				writeFileSync(at, before);
-			}
-		});
-	}
+	test("fails without the host library or with Bash 4 syntax in it", () => {
+		// The gate sources this file, so without it the gate stops at once.
+		const path = "scripts/lib/host-app.sh";
+		expect(without(path, shell).status).not.toBe(0);
+		expect(
+			withLine(path, "unused() { mapfile -t lines; }").fails.join("\n"),
+		).toContain(`Bash 4.0+ syntax in ${path}`);
+	});
 });
 
 describe("the native component slice", () => {

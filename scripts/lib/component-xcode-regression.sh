@@ -22,6 +22,7 @@
 # This is the second defect in this predicate of the same shape as the
 # last-release anchoring fix below: both let a real change look like no change.
 source "$REPO_ROOT/scripts/lib/native-component-paths.sh"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
 
 should_run_component_xcode_regression() {
     local mode="${YEN_COMPONENT_XCODE_REGRESSION_MODE:-auto}"
@@ -112,6 +113,7 @@ run_component_xcode_regression() {
        [ -f "$COMMAND_PALETTE_JUMP_TARGETS_TEST" ] && \
        [ -f "$COMMAND_PALETTE_EDGE_CASES_TEST" ]; then
         XCODE_TEST_SOURCES_PRESENT=1
+        # The host project links the engine library where the engine build puts it.
         XCFRAMEWORK_PATH="$REPO_ROOT/yen-terminal/ghostty/macos/YENKit.xcframework"
         XCFRAMEWORK_INFO_PLIST="$XCFRAMEWORK_PATH/Info.plist"
         XCFRAMEWORK_LIBRARY_COUNT=0
@@ -146,7 +148,7 @@ run_component_xcode_regression() {
             XCODE_REGRESSION_SKIPPED="xcodebuild not available"
         else
             XCODE_TEST_ARGS=(
-                -project "$REPO_ROOT/yen-terminal/ghostty/macos/YEN.xcodeproj"
+                -project "$YEN_HOST_PROJECT"
                 -scheme YEN
                 -configuration Debug
                 -sdk macosx
