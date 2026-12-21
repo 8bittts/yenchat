@@ -80,36 +80,24 @@ for required in "$ENGINE_DIR/build.zig" "$ENGINE_DIR/build.zig.zon" "$ENGINE_DIR
 done
 
 # Engine identity, from tracked files only so every checkout computes the same
-# id whether or not overlays are applied: the pinned upstream commit and its
-# archive digest, plus every YEN input that can change engine Zig sources (Zig
-# overlays, patch blocks aimed at src/, build.zig or pkg/, and the branding,
-# rename and emoji phases), plus this recipe itself.
+# id whether or not the mirror is prepared: the pinned upstream commit and its
+# archive digest, the engine preparation (its driver and every file of its
+# folder), the Zig overlays, and this recipe itself.
 engine_input_id() {
     python3 - "$REPO_ROOT" "$ENGINE_BASELINE" "$0" <<'PY'
-import hashlib, json, os, re, sys
-root, baseline_path, recipe = sys.argv[1], sys.argv[2], sys.argv[3]
+import hashlib, os, re, sys
+root, baseline_path, recipe = os.path.realpath(sys.argv[1]), sys.argv[2], sys.argv[3]
 baseline = dict(l.split("=", 1) for l in open(baseline_path).read().splitlines() if "=" in l and not l.startswith("#"))
 commit, archive = baseline.get("upstream_commit", ""), baseline.get("source_archive_sha256", "")
 if not re.fullmatch(r"[0-9a-f]{40}", commit) or not re.fullmatch(r"[0-9a-f]{64}", archive):
     sys.exit("ERROR: engine baseline lacks upstream_commit or source_archive_sha256")
-files = set()
-for top in ["yen-terminal/overlays/src"]:
-    for d, _, names in os.walk(os.path.join(root, top)):
-        files.update(os.path.relpath(os.path.join(d, n), root) for n in names if n != ".DS_Store")
-plan = json.load(open(os.path.join(root, "scripts/lib/overlay-patch-plan.json")))
-for entry in plan.values():
-    if entry["target"].startswith(("ghostty/src/", "ghostty/build.zig", "ghostty/pkg/")):
-        for arg in entry["arguments"]:
-            for ref in re.findall(r"@\$PATCHES_DIR/([^:]+)", arg):
-                files.add(os.path.join("scripts/lib/patches", ref))
-files.update([
-    "scripts/lib/overlay-patch-plan.json",
-    "scripts/lib/overlay-branding.sh",
-    "scripts/lib/overlay-phases/01-branding.sh",
-    "scripts/lib/overlay-phases/02-renames.sh",
-    "scripts/lib/overlay-phases/05-emoji.sh",
-    os.path.relpath(os.path.realpath(recipe), root),
-])
+files = {"yen-terminal/prepare-engine.sh", "yen-terminal/overlays/build.zig", os.path.relpath(os.path.realpath(recipe), root)}
+for top in ("scripts/lib/engine-prep", "yen-terminal/overlays/src"):
+    found = [os.path.relpath(os.path.join(d, n), root) for d, _, names in os.walk(os.path.join(root, top))
+             if os.path.basename(d) != "__pycache__" for n in names if n != ".DS_Store"]
+    if not found:
+        sys.exit(f"ERROR: engine input missing: {top}")
+    files.update(found)
 h = hashlib.sha256()
 h.update(f"{commit}\n{archive}\n".encode())
 for rel in sorted(files):

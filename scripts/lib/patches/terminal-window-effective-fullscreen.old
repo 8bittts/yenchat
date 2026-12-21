@@ -1,1 +1,0 @@
-        if !styleMask.contains(.fullScreen) &&

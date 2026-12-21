@@ -1,0 +1,197 @@
+{
+	"engine-module-map": {
+		"target": "include/module.modulemap",
+		"reason": "The app imports the engine as YENKit through include/yen.h.",
+		"edits": {
+			"engine-module-map": 1
+		}
+	},
+	"version-commit-link": {
+		"target": "src/cli/version.zig",
+		"reason": "The commit that +version links to is YEN's.",
+		"edits": {
+			"version-commit-link": 1
+		}
+	},
+	"action-docs-link": {
+		"target": "src/input/helpgen_actions.zig",
+		"reason": "The generated action reference points at YEN's repository.",
+		"edits": {
+			"action-docs-link": 1
+		}
+	},
+	"vim-maintainer-link": {
+		"target": "src/extra/vim.zig",
+		"reason": "The vim files name YEN's repository.",
+		"edits": {
+			"vim-maintainer-link": 4
+		}
+	},
+	"bash-completion-link": {
+		"target": "src/extra/bash.zig",
+		"reason": "The bash completion points at YEN's repository.",
+		"edits": {
+			"bash-completion-link": 1
+		}
+	},
+	"crash-report-text": {
+		"target": "src/cli/crash_report.zig",
+		"reason": "YEN's text carries no ghost emoji.",
+		"edits": {
+			"crash-report-text": 1
+		}
+	},
+	"theme-preview-title": {
+		"target": "src/cli/list_themes.zig",
+		"reason": "YEN's text carries no ghost emoji.",
+		"edits": {
+			"theme-preview-title": 1
+		}
+	},
+	"window-save-state-default": {
+		"target": "src/config/Config.zig",
+		"reason": "Tabs and splits come back at every launch. The engine's `default` saves them only after a forced quit.",
+		"edits": {
+			"window-save-state-default": 1,
+			"window-save-state-default-doc": 1
+		}
+	},
+	"copy-on-select-default": {
+		"target": "src/config/Config.zig",
+		"reason": "On macOS `primary` is a private pasteboard, so Cmd+V would miss a selection. The default and the legacy value `true` are `both`: the system clipboard and the selection clipboard.",
+		"edits": {
+			"copy-on-select-default": 1,
+			"copy-on-select-doc": 1,
+			"copy-on-select-true-compat": 1,
+			"copy-on-select-true-doc": 1,
+			"copy-on-select-true-compat-test": 1,
+			"copy-on-select-default-test": 1
+		}
+	},
+	"shell-integration-cursor-default": {
+		"target": "src/config/Config.zig",
+		"reason": "The prompt keeps `cursor-style`. Settings writes `no-cursor`, so the engine's default must agree before the first save.",
+		"edits": {
+			"shell-integration-cursor-default": 1,
+			"shell-integration-cursor-default-style-doc": 1,
+			"shell-integration-cursor-default-feature-doc": 1
+		}
+	},
+	"write-screen-file-remap": {
+		"target": "src/config/Config.zig",
+		"reason": "Cmd+Shift+J is the Scratchpad shortcut, so the 3 write_screen_file chords use U.",
+		"edits": {
+			"write-screen-file-copy-remap": 1,
+			"write-screen-file-paste-remap": 1,
+			"write-screen-file-open-remap": 1
+		}
+	},
+	"default-keybinds": {
+		"target": "src/config/Config.zig",
+		"reason": "Ctrl+` opens the Quick Terminal while YEN is active; without the `global` flag a default config installs no event tap and asks for no access. Shift+Enter sends \\r, because the engine's encoding of it reaches a shell as `2;13~`.",
+		"edits": {
+			"default-keybinds": 1,
+			"quick-terminal-doc": 1
+		}
+	},
+	"workspace-titlebar-default": {
+		"target": "src/config/Config.zig",
+		"reason": "Tabs sit in the title bar by default.",
+		"edits": {
+			"workspace-titlebar-default": 1,
+			"workspace-titlebar-default-2": 1
+		}
+	},
+	"cursor-style-reload": {
+		"target": "src/termio/stream_handler.zig",
+		"reason": "A config reload applies the configured cursor even after a program chose another one, so Settings applies live.",
+		"edits": {
+			"cursor-style-reload": 1
+		}
+	},
+	"runtime-padding": {
+		"target": "src/Surface.zig",
+		"reason": "A padding change applies to open panes, not only to new ones.",
+		"edits": {
+			"runtime-padding": 1
+		}
+	},
+	"selection-repaint": {
+		"target": "src/Surface.zig",
+		"reason": "The mouse release sets the selection again for copy-on-select and must queue a render, or the highlight stays stale.",
+		"edits": {
+			"selection-repaint": 1
+		}
+	},
+	"right-click-context-select": {
+		"target": "src/Surface.zig",
+		"reason": "A right click opens the menu and keeps the current selection.",
+		"edits": {
+			"right-click-context-select": 1
+		}
+	},
+	"embedded-cursor-mods": {
+		"target": "src/apprt/embedded.zig",
+		"reason": "A modifier press without a pointer move updates the link under the pointer.",
+		"edits": {
+			"embedded-cursor-mods-callback": 1,
+			"embedded-cursor-mods-field": 1
+		}
+	},
+	"background-image-decode": {
+		"target": "src/renderer/generic.zig",
+		"reason": "A background image that does not decode warns and is skipped. The fatal error left the window without a pane.",
+		"edits": {
+			"background-image-png": 1,
+			"background-image-jpeg": 1
+		}
+	},
+	"cli-action-policy": {
+		"target": "src/cli/yen.zig",
+		"reason": "Support and internal actions run only behind their environment flag.",
+		"edits": {
+			"cli-yen-build-config-import": 1,
+			"cli-yen-action-tier-enum": 1,
+			"cli-yen-action-policy-methods": 1,
+			"cli-yen-run-policy": 1
+		}
+	},
+	"cli-help-action-policy": {
+		"target": "src/cli/help.zig",
+		"reason": "+help lists only the actions the policy allows.",
+		"edits": {
+			"cli-help-action-loop": 1,
+			"cli-help-policy-note": 1
+		}
+	},
+	"app-support-main-bundle": {
+		"target": "src/os/macos.zig",
+		"reason": "The engine's folders follow the bundle it runs from, so a Debug or verify copy never opens the release app's config.",
+		"edits": {
+			"app-support-main-bundle": 1
+		}
+	},
+	"yen-bin-dir": {
+		"target": "src/termio/Exec.zig",
+		"reason": "YEN_BIN_DIR and PATH name Contents/Resources/bin, where the bundled tools are.",
+		"edits": {
+			"yen-bin-dir": 1,
+			"yen-bin-dir-path-entry": 1,
+			"yen-bin-dir-append-env": 1,
+			"yen-bin-dir-put-path": 1,
+			"yen-bin-dir-comment": 1
+		}
+	},
+	"persistent-session": {
+		"target": "src/termio/Exec.zig",
+		"reason": "A persistent pane runs inside the bundled zmx, and the password poll reads the session's inner pty (src/termio/yen_session.zig).",
+		"edits": {
+			"persistent-session-exec": 1,
+			"persistent-session-subprocess-field": 1,
+			"persistent-session-subprocess-return": 1,
+			"persistent-session-threaddata-field": 1,
+			"persistent-session-threaddata-init": 1,
+			"persistent-session-termios-poll": 1
+		}
+	}
+}

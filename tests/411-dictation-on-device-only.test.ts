@@ -166,14 +166,7 @@ describe("dictation is on-device only", () => {
 		expect(panes).not.toContain("when on-device recognition is available");
 	});
 
-	test("the reference pipeline retires the file and no script names it", () => {
-		const retired = readRepo("scripts/lib/overlay-data/retired-paths.tsv");
-		expect(retired).toContain(
-			"dictation-legacy\tghostty/macos/Sources/Features/Dictation/DictationRecognizer.swift",
-		);
-		expect(readRepo("scripts/lib/overlay-phases/06-copy.sh")).toContain(
-			"remove_overlay_retired_files dictation-legacy",
-		);
+	test("no script names the retired file", () => {
 		for (const path of [
 			"scripts/04-verify-branding.sh",
 			"scripts/09-analyze-impact.sh",

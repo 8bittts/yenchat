@@ -1,3 +1,0 @@
-        if terminalController?.fullscreenStyle?.isFullscreen ?? false {
-            return
-        }

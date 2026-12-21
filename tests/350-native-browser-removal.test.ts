@@ -8,13 +8,13 @@ import { applyDiff, gitBlobId } from "../scripts/rebuild/lib/tracked-diff";
 // the sources because nothing compiles here: no native source names a browser
 // preview type, the `yen web` listener, a browser link setting or the reply
 // files; the engine patch plan carries no browser link patch and no focus
-// deferral that only the browser window needed; the run lists name no browser
-// suite; and the reference pipeline deletes the stale copies.
+// deferral that only the browser window needed; and the run lists name no
+// browser suite.
 
 const repoRoot = process.cwd();
 const overlays = join(repoRoot, "yen-terminal/overlays");
 const macos = join(overlays, "macos");
-const patchesDir = join(repoRoot, "scripts/lib/patches");
+const patchesDir = join(repoRoot, "scripts/lib/engine-prep/patches");
 
 /** Every overlay file the removal deletes, as a path under `yen-terminal/overlays/`. */
 const REMOVED_FILES = [
@@ -94,15 +94,6 @@ function read(rel: string): string {
 	return readFileSync(join(repoRoot, rel), "utf8");
 }
 
-function retiredPaths(group: string): string[] {
-	return read("scripts/lib/overlay-data/retired-paths.tsv")
-		.trim()
-		.split("\n")
-		.map((row) => row.split("\t"))
-		.filter(([g]) => g === group)
-		.map(([, path]) => path ?? "");
-}
-
 /** The pinned upstream blob of an inherited copy in the tracked host. */
 function pinnedUpstreamBlob(path: string): string {
 	const row = read("rebuild/rows/host-inherited.jsonl")
@@ -147,9 +138,9 @@ describe("native browser removal", () => {
 	});
 
 	test("the patch plan names no browser link patch and no browser-only focus deferral", () => {
-		const planText = read("scripts/lib/overlay-patch-plan.json");
+		const planText = read("scripts/lib/engine-prep/patch-plan.json");
 		const plan = JSON.parse(planText) as Record<string, unknown>;
-		expect(Object.keys(plan).length).toBeGreaterThan(50);
+		expect(Object.keys(plan).length).toBeGreaterThan(20);
 		expect(
 			Object.keys(plan).filter(
 				(id) =>
@@ -159,8 +150,6 @@ describe("native browser removal", () => {
 		).toEqual([]);
 		expect(planText).not.toContain("TerminalBrowserLinkRouter");
 		expect(planText).not.toContain("terminal-resign-key-focus");
-		const phase = read("scripts/lib/overlay-phases/07-patches.sh");
-		expect(phase).not.toMatch(/terminal-browser-link|focus-deferral/);
 		expect(
 			REMOVED_PATCH_FILES.filter((name) => existsSync(join(patchesDir, name))),
 		).toEqual([]);
@@ -224,15 +213,6 @@ describe("native browser removal", () => {
 		// The browser lane was the only one that ran the tab sidebar preference suite.
 		expect(smoke).toContain(
 			"-only-testing:YENTests/TabSidebarPreferencesTests",
-		);
-	});
-
-	test("the reference pipeline deletes the stale copy of every removed overlay file", () => {
-		expect(retiredPaths("web-preview").sort()).toEqual(
-			REMOVED_FILES.map((rel) => `ghostty/${rel}`).sort(),
-		);
-		expect(read("scripts/lib/overlay-phases/06-copy.sh")).toMatch(
-			/^remove_overlay_retired_files web-preview$/m,
 		);
 	});
 });

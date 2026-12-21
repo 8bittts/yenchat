@@ -1,3 +1,0 @@
-        // We ignore fullscreen windows because macOS automatically resizes
-        // those back to the fullscreen bounds.
-        guard !window.yenIsEffectivelyFullscreen else { return }

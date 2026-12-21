@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -9,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PREP, readPlan } from "./fixtures/engine-prep-tree";
 import { installShellIntegration } from "./fixtures/engine-shell";
 import { scratch, underScript, zshrc } from "./fixtures/scripted-pane";
 
@@ -58,16 +60,16 @@ function patch(source: string) {
 		const file = join(dir, "ghostty/src/config/Config.zig");
 		mkdirSync(join(dir, "ghostty/src/config"), { recursive: true });
 		writeFileSync(file, source);
+		const entry = readPlan()[PATCH];
+		if (!entry) throw new Error(`the engine patch plan has no ${PATCH}`);
+		cpSync(join(ROOT, PREP), join(dir, "prep"), { recursive: true });
+		writeFileSync(
+			join(dir, "prep/patch-plan.json"),
+			JSON.stringify({ [PATCH]: entry }),
+		);
 		const r = spawnSync(
-			"/bin/bash",
-			[
-				"-c",
-				'set -euo pipefail; cd "$1"; PATCH_FILE_UTIL="$2/scripts/lib/patch-file.py"; PATCHES_DIR="$2/scripts/lib/patches"; source "$2/scripts/lib/overlay-patch-runtime.sh"; apply_overlay_patch "$3"',
-				"t",
-				dir,
-				ROOT,
-				PATCH,
-			],
+			"python3",
+			["-B", join(dir, "prep/patch-plan.py"), join(dir, "ghostty")],
 			{ encoding: "utf8" },
 		);
 		return {
@@ -107,13 +109,8 @@ describe("the engine's default for the cursor feature", () => {
 		expect(r.status).not.toBe(0);
 	});
 
-	test("is applied with YEN's other option defaults", () => {
-		expect(
-			readFileSync(
-				join(ROOT, "scripts/lib/overlay-phases/07-patches.sh"),
-				"utf8",
-			),
-		).toMatch(new RegExp(`^apply_overlay_patch ${PATCH}$`, "m"));
+	test("is in the engine patch plan", () => {
+		expect(readPlan()[PATCH]?.target).toBe("src/config/Config.zig");
 	});
 });
 

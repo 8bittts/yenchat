@@ -1,29 +1,23 @@
 #!/bin/bash
 # Sourced by build-release.sh; shares its working directory, state, and traps.
 
-echo "[5/9] Preparing the engine (apply-overlays.sh)..."
+echo "[5/9] Preparing the engine (prepare-engine.sh)..."
 
-# Quiet by default: apply-overlays.sh streams ~37 per-patch "Applied/idempotent
-# skip" lines that drown the /update-yen log. Capture them and surface only warnings/
-# errors plus a one-line summary. Full output streams on failure, or set
-# YEN_VERBOSE_OVERLAYS=1 to see every patch line.
+# prepare-engine.sh prints one line for each patch. Show its tally, warnings and
+# errors only; a failure or YEN_VERBOSE_OVERLAYS=1 shows every line.
 if [ "${YEN_VERBOSE_OVERLAYS:-0}" = "1" ]; then
-    bash apply-overlays.sh || {
-        echo "ERROR: apply-overlays.sh failed"
+    bash prepare-engine.sh || {
+        echo "ERROR: prepare-engine.sh failed"
         exit 1
     }
 else
     OVERLAY_LOG=$(mktemp)
-    if bash apply-overlays.sh > "$OVERLAY_LOG" 2>&1; then
+    if bash prepare-engine.sh > "$OVERLAY_LOG" 2>&1; then
         grep -iE "warning|error|fail" "$OVERLAY_LOG" || true
-        # Quote apply-overlays.sh's own tally rather than re-deriving one here.
-        # Two greps over the same prose disagreed (46 here vs 44 elsewhere) and
-        # neither came from the code doing the work, so the printed figure was
-        # not evidence of anything. Fail closed if the tally is absent: a missing
-        # summary means the run did not reach its end.
-        OVERLAY_SUMMARY=$(grep -E '^  Overlays applied \(' "$OVERLAY_LOG" | tail -1 || true)
-        if [ -z "$OVERLAY_SUMMARY" ]; then
-            echo "ERROR: apply-overlays.sh printed no overlay tally — treating as an incomplete run"
+        # A run without the tally or the last line did not reach its end.
+        OVERLAY_SUMMARY=$(grep -E '^  Engine patches: [0-9]+ applied, [0-9]+ already in place$' "$OVERLAY_LOG" | tail -1 || true)
+        if [ -z "$OVERLAY_SUMMARY" ] || ! grep -qx '  Engine prepared' "$OVERLAY_LOG"; then
+            echo "ERROR: prepare-engine.sh printed no patch tally — treating as an incomplete run"
             cat "$OVERLAY_LOG"
             rm -f "$OVERLAY_LOG"
             exit 1
@@ -31,7 +25,7 @@ else
         echo "$OVERLAY_SUMMARY"
         rm -f "$OVERLAY_LOG"
     else
-        echo "ERROR: apply-overlays.sh failed"
+        echo "ERROR: prepare-engine.sh failed"
         cat "$OVERLAY_LOG"
         rm -f "$OVERLAY_LOG"
         exit 1

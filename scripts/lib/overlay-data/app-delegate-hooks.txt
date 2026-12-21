@@ -1,7 +1,0 @@
-DictationController.shared.setup()
-TabSidebarController.shared.setup()
-LayoutShortcutController.shared.setup()
-setupBuildNotificationObserver()
-DictationController.backgroundModeActive
-NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
-func performYENBindingMenuKeyEquivalent

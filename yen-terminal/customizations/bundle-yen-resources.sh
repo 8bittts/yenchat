@@ -2,7 +2,7 @@
 # bundle-yen-resources.sh
 #
 # Bundles all YEN-specific resources into the app bundle.
-# Called by YENCustomResources.zig during the zig build process.
+# Called by the host project's bundle phase (scripts/rebuild/lib/tracked-bundle.sh).
 #
 # This script replaces 12 separate Zig build steps with a single, maintainable script.
 # Ordered phases share this script's paths and bundle state.

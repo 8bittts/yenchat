@@ -1,0 +1,1 @@
+.{ .key = .{ .unicode = 'u' }, .mods = .{ .shift = true, .ctrl = true, .super = true } },

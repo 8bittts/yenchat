@@ -12,7 +12,7 @@ import { join } from "node:path";
 // compiles here, so these are source contracts.
 
 const repoRoot = process.cwd();
-const patchesDir = join(repoRoot, "scripts/lib/patches");
+const patchesDir = join(repoRoot, "scripts/lib/engine-prep/patches");
 const macos = join(repoRoot, "yen-terminal/overlays/macos/Sources");
 
 function read(path: string): string {
@@ -30,7 +30,7 @@ function quickTerminalBlock(source: string): string {
 describe("Quick Terminal default shortcut", () => {
 	test("the engine default binds Ctrl+backquote without the global flag", () => {
 		const block = quickTerminalBlock(
-			read(join(patchesDir, "quick-terminal.new")),
+			read(join(patchesDir, "default-keybinds.new")),
 		);
 		expect(block).toContain("try self.set.put(");
 		expect(block).toContain(
@@ -41,32 +41,16 @@ describe("Quick Terminal default shortcut", () => {
 		expect(block).not.toContain(".global = true");
 	});
 
-	test("the Shift+Enter patch anchors on the same local default", () => {
-		const quick = quickTerminalBlock(
-			read(join(patchesDir, "quick-terminal.new")),
-		);
-		for (const side of ["old", "new"]) {
-			const source = read(join(patchesDir, `shift-enter.${side}`));
-			expect(quickTerminalBlock(source)).toBe(quick);
-			expect(source).not.toContain(".global = true");
-		}
-	});
-
 	test("the engine config doc names the local default and the global opt-in", () => {
 		const doc = read(join(patchesDir, "quick-terminal-doc.new"));
 		expect(doc).not.toContain("(global)");
 		expect(doc).toContain("global:");
 	});
 
-	test("the pipeline checks require the local default, not the global flag", () => {
-		for (const script of [
-			"scripts/lib/overlay-phases/07-patches.sh",
-			"scripts/04-verify-branding.sh",
-		]) {
-			const source = read(join(repoRoot, script));
-			expect(source).not.toContain("\\.global = true");
-			expect(source).toContain("toggle_quick_terminal");
-		}
+	test("the branding gate requires the local default, not the global flag", () => {
+		const source = read(join(repoRoot, "scripts/04-verify-branding.sh"));
+		expect(source).not.toContain("\\.global = true");
+		expect(source).toContain("toggle_quick_terminal");
 	});
 
 	test("Settings writes the Quick Terminal shortcut without a global prefix by default", () => {

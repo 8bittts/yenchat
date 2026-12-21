@@ -25,7 +25,7 @@ import {
 
 // YEN ships the engine's zsh and bash integration unchanged except for the
 // brand, and one YEN addendum per shell. The engine build emits these scripts
-// unbranded (the overlay branding pass picks files by extension and they have
+// unbranded (the engine preparation picks files by extension and they have
 // none it rewrites), so the bundle phase brands them with the same expressions
 // that pass uses, and the release check proves each bundled engine file equals
 // the engine build's file for this brand, byte for byte.
@@ -93,22 +93,21 @@ describe("the pinned engine shell files", () => {
 		}
 	});
 
-	test("are branded with exactly the overlay branding pass's expressions", () => {
-		const phase = readFileSync(
-			join(ROOT, "scripts/lib/overlay-phases/01-branding.sh"),
+	test("are branded with exactly the engine preparation's name rules", () => {
+		const driver = readFileSync(
+			join(ROOT, "yen-terminal/prepare-engine.sh"),
 			"utf8",
 		);
-		const pass = phase.slice(
-			phase.indexOf('rewrite_files_containing "Branding"'),
-		);
-		const expressions = (text: string) =>
-			[...text.slice(0, text.search(/\n\s*\n/)).matchAll(/-e '([^']+)'/g)].map(
-				(m) => m[1],
-			);
+		const rules = (/<<'RULES'\n([\s\S]*?)\nRULES\n/.exec(driver)?.[1] ?? "")
+			.split("\n")
+			.filter((line) => line.length > 0);
 		const lib = readFileSync(LIB, "utf8");
 		const brand = lib.slice(lib.indexOf("ENGINE_SHELL_BRAND=("));
-		expect(expressions(pass).length).toBe(5);
-		expect(expressions(brand)).toEqual(expressions(pass));
+		const expressions = [
+			...brand.slice(0, brand.search(/\n\s*\n/)).matchAll(/-e '([^']+)'/g),
+		].map((m) => m[1]);
+		expect(rules.length).toBe(5);
+		expect(expressions).toEqual(rules);
 	});
 
 	test("carry the names the branded engine sets once branded", () => {

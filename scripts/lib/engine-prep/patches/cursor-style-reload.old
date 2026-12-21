@@ -1,0 +1,1 @@
+        self.terminal.setDefaultCursorBlink(config.cursor_blink);

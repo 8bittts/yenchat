@@ -1,1 +1,0 @@
-            withConfirmation: (notification.userInfo?["process_alive"] as? Bool) ?? false)

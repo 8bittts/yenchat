@@ -693,7 +693,7 @@ describe("vendor process guardrails", () => {
 		expect(script).toContain("neutralize_vendored_agent_files() {");
 
 		const callIndex = script.indexOf("if ! neutralize_vendored_agent_files;");
-		const overlayIndex = script.indexOf('echo "[3/5] Applying overlays..."');
+		const overlayIndex = script.indexOf('echo "[3/5] Preparing the engine..."');
 
 		expect(callIndex).toBeGreaterThan(0);
 		expect(overlayIndex).toBeGreaterThan(0);

@@ -1,0 +1,3 @@
+@"copy-on-select": CopyOnSelect = switch (builtin.target.os.tag) {
+    .linux => .primary,
+    .macos => .both,

@@ -88,22 +88,6 @@ print("inside=\\(inside.canUndo) later=\\(later.canUndo)")
 		expect(opener).not.toContain("showWindow");
 	});
 
-	test("the undo-window helper leaves the restored controller unchanged", () => {
-		const path = join(
-			repoRoot,
-			"yen-app/inherited/macos/Sources/Features/Terminal/TerminalController.swift",
-		);
-		const before = readFileSync(path);
-		const ran = spawnSync(
-			"python3",
-			[join(repoRoot, "scripts/lib/undo-window-restore.py"), path],
-			{ encoding: "utf8" },
-		);
-		expect(ran.status, ran.stderr).toBe(0);
-		expect(ran.stdout).toContain("idempotent skip");
-		expect(readFileSync(path).equals(before)).toBe(true);
-	});
-
 	test("the quit event terminates when AppleScript is off", () => {
 		const source = readFileSync(
 			join(

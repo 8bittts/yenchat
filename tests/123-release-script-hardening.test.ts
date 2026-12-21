@@ -33,7 +33,6 @@ const sparkleVerifyPath = join(
 const workflowLockPath = join(repoRoot, "scripts/lib/workflow-lock.sh");
 const vendorScriptPath = join(repoRoot, "scripts/14-vendor.sh");
 const ghosttyVendorPath = join(repoRoot, "scripts/10-update-ghostty.sh");
-const applyOverlaysPath = join(repoRoot, "yen-terminal/apply-overlays.sh");
 const sparkleRuntimeFloorLibPath = join(
 	repoRoot,
 	"scripts/lib/sparkle-runtime-floor.sh",
@@ -560,9 +559,8 @@ exit "$ISSUES"
 		expect(finalizeScript).not.toContain("extract_sparkle_signature()");
 	});
 
-	test("Sparkle runtime floor is asserted at vendor time and at release time", () => {
+	test("Sparkle runtime floor is asserted at release time", () => {
 		const lib = readFileSync(sparkleRuntimeFloorLibPath, "utf8");
-		const applyOverlays = readFileSync(applyOverlaysPath, "utf8");
 		const brandingGate = readFileSync(brandingVerifyPath, "utf8");
 
 		// One constant, one parser. Sparkle 2.9.5 and 2.9.6 were security
@@ -570,26 +568,10 @@ exit "$ISSUES"
 		// 2.9.6, so the audited floor is 2.9.6. Raise it here and in the lib
 		// together.
 		expect(lib).toContain('SPARKLE_RUNTIME_FLOOR="2.9.6"');
-		const overlayBranding = readFileSync(
-			join(repoRoot, "scripts/lib/overlay-branding.sh"),
-			"utf8",
+		expect(brandingGate).toContain(
+			'source "$REPO_ROOT/scripts/lib/sparkle-runtime-floor.sh"',
 		);
-		expect(
-			readFileSync(
-				join(repoRoot, "scripts/lib/overlay-phases/01-branding.sh"),
-				"utf8",
-			),
-		).toContain("\nrestore_overlay_project_paths\n");
-		for (const script of [applyOverlays, brandingGate])
-			expect(script).toContain(
-				'source "$REPO_ROOT/scripts/lib/sparkle-runtime-floor.sh"',
-			);
-		// Vendor time aborts the run before any tracking file is written;
-		// release time reads the host project, the one the release builds, and flows
-		// into the branding issue list and exit code.
-		expect(overlayBranding).toContain(
-			'assert_sparkle_runtime_floor "$PBXPROJ_PATH" "$SPARKLE_RUNTIME_FLOOR" || exit 1',
-		);
+		// A failed floor flows into the branding issue list and exit code.
 		expect(brandingGate).toMatch(
 			/SPARKLE_FLOOR_RESULT="\$\(assert_sparkle_runtime_floor "\$HOST_PROJECT" "\$SPARKLE_RUNTIME_FLOOR" 2>&1\)"[^\n]*\n\s*\|\| add_issue/,
 		);

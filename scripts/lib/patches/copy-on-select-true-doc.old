@@ -1,3 +1,0 @@
-/// For backward compatibility and convenience, a value of `true` is the same
-/// as `primary` on Linux, FreeBSD, and macOS and `clipboard` elsewhere, and
-/// `false` is an alias for `none`.

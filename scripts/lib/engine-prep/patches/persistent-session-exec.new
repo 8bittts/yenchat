@@ -1,0 +1,16 @@
+        // YEN: a persistent pane runs inside the bundled zmx. The helper also
+        // strips the pane's YEN_PERSISTENT_SESSION marker from the child env.
+        const yen_session = try @import("yen_session.zig").prepare(
+            alloc,
+            global.io(),
+            shell_command,
+            &env,
+            cfg.resources_dir,
+        );
+        const yen_session_command = yen_session.command;
+
+        // Build our args list
+        const args: []const [:0]const u8 = execCommand(
+            alloc,
+            yen_session_command,
+            internal_os.passwd,

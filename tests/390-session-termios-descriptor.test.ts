@@ -13,7 +13,7 @@ import { join } from "node:path";
 // Zig tests in yen_session.zig prove the reopen and close paths.
 
 const repoRoot = process.cwd();
-const patchesDir = join(repoRoot, "scripts/lib/patches");
+const patchesDir = join(repoRoot, "scripts/lib/engine-prep/patches");
 const sessionZig = join(
 	repoRoot,
 	"yen-terminal/overlays/src/termio/yen_session.zig",

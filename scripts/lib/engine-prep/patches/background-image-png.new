@@ -1,0 +1,7 @@
+                    .png => wuffs.png.decode(self.alloc, contents) catch |err| {
+                        log.warn(
+                            "error decoding background image file \"{s}\": {},",
+                            .{ path, err },
+                        );
+                        break :load_background;
+                    },

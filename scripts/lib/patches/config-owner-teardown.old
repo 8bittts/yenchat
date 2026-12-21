@@ -1,3 +1,0 @@
-        deinit {
-            self.config = nil
-        }

@@ -49,15 +49,6 @@ function read(rel: string): string {
 	return readFileSync(join(repoRoot, rel), "utf8");
 }
 
-function retiredPaths(group: string): string[] {
-	return read("scripts/lib/overlay-data/retired-paths.tsv")
-		.trim()
-		.split("\n")
-		.map((row) => row.split("\t"))
-		.filter(([g]) => g === group)
-		.map(([, path]) => path ?? "");
-}
-
 describe("Screenshot removal", () => {
 	const sources = overlaySources(macos);
 
@@ -110,15 +101,6 @@ describe("Screenshot removal", () => {
 		);
 		expect(read("scripts/lib/ghostty-paths.sh")).not.toContain(
 			"AppDelegate+Screenshot.swift",
-		);
-	});
-
-	test("the reference pipeline deletes the stale copy of every removed overlay file", () => {
-		expect(retiredPaths("screenshot").sort()).toEqual(
-			REMOVED_FILES.map((rel) => `ghostty/${rel}`).sort(),
-		);
-		expect(read("scripts/lib/overlay-phases/06-copy.sh")).toMatch(
-			/^remove_overlay_retired_files screenshot$/m,
 		);
 	});
 });

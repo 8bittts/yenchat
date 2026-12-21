@@ -198,7 +198,7 @@ function TerminalIDESection() {
 	);
 }
 
-// Source: yen-terminal/overlays/macos/Tests/Terminal/TerminalClipboardShortcutTests.swift; Helpers/CopyOnSelectClipboard.swift; yen-terminal/apply-overlays.sh.
+// Source: yen-terminal/overlays/macos/Tests/Terminal/TerminalClipboardShortcutTests.swift; Helpers/CopyOnSelectClipboard.swift; scripts/lib/engine-prep/patch-plan.json.
 function ClipboardSection() {
 	return (
 		<DocSection id="clipboard" title="Clipboard & Paste">

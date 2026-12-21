@@ -1,0 +1,3 @@
+        self.terminal.setDefaultCursorBlink(config.cursor_blink);
+        // YEN: force configured cursor on config reload
+        self.terminal.setCursorStyle(.default);

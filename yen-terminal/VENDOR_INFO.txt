@@ -9,8 +9,8 @@ License: MIT
 
 Structure
 ---------
-ghostty/     = Exact upstream mirror (branding applied by apply-overlays.sh)
-overlays/    = YEN customization files copied on top
+ghostty/     = Upstream mirror (engine sources branded and patched by prepare-engine.sh)
+overlays/    = YEN's Zig sources, copied over the mirror, and the app's own sources
 customizations/ = Build scripts, icons, shell integration
 
 Building

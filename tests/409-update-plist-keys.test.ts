@@ -108,22 +108,6 @@ describe("the plist and its gates", () => {
 		expect(text).toMatch(/<key>SUPublicEDKey<\/key>\s*<string>[^<]+<\/string>/);
 	});
 
-	test("the project phase writes both keys and deletes neither", () => {
-		const phase = read("scripts/lib/overlay-phases/03-project.sh");
-		expect(phase).toContain(
-			'plist_upsert "$INFO_PLIST" "SUEnableAutomaticChecks" "bool" "true"',
-		);
-		expect(phase).toContain(
-			'plist_upsert "$INFO_PLIST" "SUAllowsAutomaticUpdates" "bool" "false"',
-		);
-		expect(phase).toContain(
-			'plist_delete "$INFO_PLIST" "SUAutomaticallyUpdate"',
-		);
-		expect(phase).not.toContain(
-			'plist_delete "$INFO_PLIST" "SUEnableAutomaticChecks"',
-		);
-	});
-
 	test("branding check 12 and the release gate call the helper and fail on its answer", () => {
 		const branding = read("scripts/04-verify-branding.sh");
 		expect(branding).toContain(

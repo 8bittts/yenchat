@@ -63,21 +63,6 @@ describe("Moving Wallpaper surfaces live in its Settings row", () => {
 		).toBe(false);
 	});
 
-	test("the pipeline deletes the stale loading panel from the mirror", () => {
-		const retired = read("scripts/lib/overlay-data/retired-paths.tsv")
-			.trim()
-			.split("\n")
-			.map((row) => row.split("\t"))
-			.filter(([group]) => group === "wallpaper-surfaces")
-			.map(([, path]) => path);
-		expect(retired).toEqual([
-			"ghostty/macos/Sources/Features/MovingWallpaper/LoadingOverlayView.swift",
-		]);
-		expect(read("scripts/lib/overlay-phases/06-copy.sh")).toMatch(
-			/^remove_overlay_retired_files wallpaper-surfaces$/m,
-		);
-	});
-
 	test("the file chooser is a sheet on the Settings window", () => {
 		const manager = sources["WallpaperManager.swift"] ?? "";
 		const chooser = block(manager, "func selectFile(");

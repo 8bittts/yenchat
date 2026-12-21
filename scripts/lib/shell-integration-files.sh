@@ -3,11 +3,11 @@
 # Contents/Resources/yen/shell-integration: the engine's own scripts, unchanged
 # except for the brand, and one YEN addendum per shell.
 #
-# The overlay branding pass (scripts/lib/overlay-phases/01-branding.sh) picks
-# files by extension, and these engine files have none it rewrites, so the
+# The engine preparation (yen-terminal/prepare-engine.sh) picks the files it
+# brands by extension, and these engine files have none it rewrites, so the
 # engine build emits them with the upstream names and variable names while its
 # Zig sets YEN_* variables. ENGINE_SHELL_BRAND holds the same expressions as
-# that pass; tests/434-engine-shell-integration-files.test.ts keeps the two
+# that script; tests/434-engine-shell-integration-files.test.ts keeps the two
 # equal.
 #
 # Each addendum sits at the path the engine's loader opens (bash: the ENV

@@ -1,1 +1,0 @@
-                .map { [weak self] in self?.computeTitle(title: $0, bell: $1) ?? "" }

@@ -1,9 +1,0 @@
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = derivedConfig.quickTerminalAnimationDuration
-            context.timingFunction = .init(name: .easeIn)
-            position.setInitial(
-                in: window.animator(),
-                on: screen,
-                terminalSize: derivedConfig.quickTerminalSize,
-                closedFrame: window.frame)
-        }, completionHandler: {

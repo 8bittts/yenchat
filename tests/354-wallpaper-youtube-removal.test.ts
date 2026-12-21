@@ -63,15 +63,6 @@ function read(rel: string): string {
 	return readFileSync(join(repoRoot, rel), "utf8");
 }
 
-function retiredPaths(group: string): string[] {
-	return read("scripts/lib/overlay-data/retired-paths.tsv")
-		.trim()
-		.split("\n")
-		.map((row) => row.split("\t"))
-		.filter(([g]) => g === group)
-		.map(([, path]) => path ?? "");
-}
-
 describe("Moving wallpaper: the YouTube source is removed", () => {
 	const sources = swiftSources(macos);
 
@@ -168,14 +159,5 @@ describe("Moving wallpaper: the YouTube source is removed", () => {
 		const janitor = readFileSync(join(wallpaper, "CacheJanitor.swift"), "utf8");
 		expect(janitor).not.toMatch(/enforceBudget|enforceDefaultPolicies/);
 		expect(janitor).toContain("static func pruneUnreferencedPhotosCaches(");
-	});
-
-	test("the reference pipeline deletes the stale copy of every removed overlay file", () => {
-		expect(retiredPaths("wallpaper-youtube").sort()).toEqual(
-			REMOVED_FILES.map((rel) => `ghostty/${rel}`).sort(),
-		);
-		expect(read("scripts/lib/overlay-phases/06-copy.sh")).toMatch(
-			/^remove_overlay_retired_files wallpaper-youtube$/m,
-		);
 	});
 });

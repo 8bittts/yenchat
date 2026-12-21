@@ -1,0 +1,1 @@
+                    .png => try wuffs.png.decode(self.alloc, contents),

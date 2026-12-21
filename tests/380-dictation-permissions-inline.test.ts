@@ -75,7 +75,6 @@ describe("dictation permissions in Settings", () => {
 		const scanned = [
 			...swiftFiles(join(overlay, "Sources")),
 			...swiftFiles(join(overlay, "Tests")),
-			join(repoRoot, "scripts/lib/overlay-data/app-delegate-hooks.txt"),
 			join(repoRoot, "scripts/native/01-macos-smoke.sh"),
 		];
 		const hits = scanned.flatMap((file) => {
@@ -85,25 +84,6 @@ describe("dictation permissions in Settings", () => {
 				.map((name) => `${relative(repoRoot, file)}: ${name}`);
 		});
 		expect(hits).toEqual([]);
-	});
-
-	test("the reference pipeline removes the copied onboarding files", () => {
-		const rows = readFileSync(
-			join(repoRoot, "scripts/lib/overlay-data/retired-paths.tsv"),
-			"utf8",
-		)
-			.trim()
-			.split("\n")
-			.filter((row) => row.startsWith("onboarding\t"))
-			.map((row) => row.split("\t")[1]);
-		expect(rows.sort()).toEqual(
-			retiredFiles.map((file) => `ghostty/macos/${file}`).sort(),
-		);
-		const copyPhase = readFileSync(
-			join(repoRoot, "scripts/lib/overlay-phases/06-copy.sh"),
-			"utf8",
-		);
-		expect(copyPhase).toMatch(/^remove_overlay_retired_files onboarding$/m);
 	});
 
 	test("the Dictation pane shows 3 permission rows only while Dictation is on", () => {

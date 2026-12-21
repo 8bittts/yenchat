@@ -106,7 +106,7 @@ CUSTOM_FILES=(
     # Build system overlays
     "overlays/build.zig"
     "overlays/src/build/main.zig"
-    "overlays/src/build/YENCustomResources.zig"
+    "overlays/src/build/LibtoolStep.zig"
     # macOS accent color
     "overlays/macos/Assets.xcassets/AccentColor.colorset/Contents.json"
     # App delegate extension (Settings Cmd+,)
@@ -144,7 +144,6 @@ fi
 PATCHED_FILES=(
     "src/termio/Exec.zig"                    # YEN_BIN_DIR patch anchor
     "src/config/Config.zig"                  # copy-on-select + keybind injections
-    "macos/Ghostty.xcodeproj/project.pbxproj"  # INFOPLIST_PREPROCESS + deployment target
     "src/termio/stream_handler.zig"          # Upstream cursor reload behavior dependency
 )
 
@@ -166,7 +165,7 @@ done
 if [ "$PATCH_WARNINGS" -eq 0 ]; then
     echo "  No patch/coupling files affected"
 else
-    echo "  $PATCH_WARNINGS patch/coupling files changed — verify apply-overlays.sh anchors and cursor behavior assumptions"
+    echo "  $PATCH_WARNINGS patch/coupling files changed — verify the scripts/lib/engine-prep anchors and cursor behavior assumptions"
 fi
 
 echo ""

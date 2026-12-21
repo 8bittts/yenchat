@@ -124,43 +124,6 @@ describe("the vendor and overlay steps", () => {
 		expect(bash(script, dir, [dir]).status).toBe(1);
 	});
 
-	test("refuse a pre-rename AppleScript file beside the renamed ones", () => {
-		const script = `FILES_RENAMED=11\nsource "$1"\nverify_overlay_renames\necho passed`;
-		const lib = join(root, "scripts/lib/overlay-rename-preflight.sh");
-		const dir = tmp();
-		const apple = join(dir, "macos/Sources/Features/AppleScript");
-		put(join(dir, "macos/YEN.sdef"));
-		put(join(apple, "YEN.Input.Mods+AppleScript.swift"));
-		expect(bash(script, dir, [lib]).output).toBe("passed\n");
-		for (const stale of [
-			join(dir, "macos/Ghostty.sdef"),
-			join(apple, "Ghostty.Input.Mods+AppleScript.swift"),
-		]) {
-			put(stale);
-			const r = bash(script, dir, [lib]);
-			expect(r.status).toBe(1);
-			expect(r.output).toContain("left stale Ghostty AppleScript paths");
-			rmSync(stale);
-		}
-	});
-
-	test("fail the hook check on a target that is gone", () => {
-		const script = `source "$1"\nverify_overlay_required_hooks "$2" "$3" "AppDelegate" && echo passed`;
-		const lib = join(root, "scripts/lib/overlay-verification.sh");
-		for (const list of ["app-delegate-hooks.txt", "menu-shortcut-hooks.txt"]) {
-			const hooks = join(root, "scripts/lib/overlay-data", list);
-			const dir = tmp();
-			const target = join(dir, "target.swift");
-			const gone = bash(script, dir, [lib, target, hooks]);
-			expect(gone.status).toBe(1);
-			expect(gone.output).toContain("missing required hook");
-			put(target, readFileSync(hooks, "utf8").replace(/\\/g, ""));
-			expect(bash(script, dir, [lib, target, hooks]).output).toContain(
-				"passed",
-			);
-		}
-	});
-
 	test("stop the overlay trace without a replica", () => {
 		const dir = tmp();
 		const r = bash('/bin/bash "$1" "$2" "$2/trace"', dir, [

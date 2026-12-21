@@ -1,0 +1,3 @@
+    cursor_pos: apprt.CursorPos,
+    cursor_mods: input.Mods = .{},
+    inspector: ?*Inspector = null,

@@ -10,19 +10,17 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { RECIPE } from "./zmx-source";
 
-/** Fixed inputs the recipe adds after the overlays and the patch files. */
+/** Fixed inputs the recipe adds to the files of the two folders. */
 export const FIXED_INPUTS = [
-	"scripts/lib/overlay-patch-plan.json",
-	"scripts/lib/overlay-branding.sh",
-	"scripts/lib/overlay-phases/01-branding.sh",
-	"scripts/lib/overlay-phases/02-renames.sh",
-	"scripts/lib/overlay-phases/05-emoji.sh",
+	"yen-terminal/overlays/build.zig",
+	"yen-terminal/prepare-engine.sh",
 	RECIPE,
 ] as const;
 
-export const OVERLAY_SRC = "yen-terminal/overlays/src";
-const PATCH_PLAN = "scripts/lib/overlay-patch-plan.json";
-const ENGINE_TARGETS = ["ghostty/src/", "ghostty/build.zig", "ghostty/pkg/"];
+export const INPUT_FOLDERS = [
+	"scripts/lib/engine-prep",
+	"yen-terminal/overlays/src",
+] as const;
 
 function walkFiles(root: string, dir: string): string[] {
 	const full = join(root, dir);
@@ -31,36 +29,22 @@ function walkFiles(root: string, dir: string): string[] {
 	for (const name of readdirSync(full).sort()) {
 		const rel = `${dir}/${name}`;
 		const st = statSync(join(root, rel));
-		if (st.isDirectory()) out.push(...walkFiles(root, rel));
-		else if (name !== ".DS_Store") out.push(rel);
+		if (st.isDirectory()) {
+			if (name !== "__pycache__") out.push(...walkFiles(root, rel));
+		} else if (name !== ".DS_Store") out.push(rel);
 	}
 	return out;
 }
 
-/** The patch files the plan aims at engine Zig sources, as the recipe selects them. */
-export function planPatchFiles(planText: string): string[] {
-	const plan = JSON.parse(planText) as Record<
-		string,
-		{ target: string; arguments: string[] }
-	>;
-	const out = new Set<string>();
-	for (const entry of Object.values(plan)) {
-		if (!ENGINE_TARGETS.some((t) => entry.target.startsWith(t))) continue;
-		for (const arg of entry.arguments) {
-			for (const m of arg.matchAll(/@\$PATCHES_DIR\/([^:]+)/g))
-				out.add(`scripts/lib/patches/${m[1]}`);
-		}
-	}
-	return [...out];
-}
-
 /** Every input file of the engine id, sorted as the recipe sorts them. */
 export function inputFiles(root: string): string[] {
-	const files = new Set<string>(walkFiles(root, OVERLAY_SRC));
-	for (const f of planPatchFiles(readFileSync(join(root, PATCH_PLAN), "utf8")))
-		files.add(f);
-	for (const f of FIXED_INPUTS) files.add(f);
-	return [...files].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+	const files: string[] = [...FIXED_INPUTS];
+	for (const folder of INPUT_FOLDERS) {
+		const found = walkFiles(root, folder);
+		if (found.length === 0) throw new Error(`engine input missing: ${folder}`);
+		files.push(...found);
+	}
+	return files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 export function sha256Hex(data: Uint8Array | string): string {

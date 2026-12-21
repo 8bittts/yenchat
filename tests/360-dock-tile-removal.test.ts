@@ -5,8 +5,8 @@ import { join } from "node:path";
 // Version 2.000 ships no Dock tile plug-in and no alternate app icons
 // (`_docs/todos.md` → 2.000 trim). The `macos-icon` keys stay engine config
 // keys: the engine still parses them, and the app no longer reads them.
-// These are the contracts of that removal in both pipelines, read from the
-// tracked host, the overlay sources and the reference pipeline's scripts.
+// These are the contracts of that removal, read from the tracked host, the
+// overlay sources and the scripts.
 
 const repoRoot = process.cwd();
 const read = (rel: string) => readFileSync(join(repoRoot, rel), "utf8");
@@ -57,15 +57,6 @@ const SWIFT_ROOTS = [
 	"yen-app/inherited/macos/Sources",
 	"yen-app/inherited/macos/Tests",
 ];
-
-function retiredPaths(group: string): string[] {
-	return read("scripts/lib/overlay-data/retired-paths.tsv")
-		.trim()
-		.split("\n")
-		.map((row) => row.split("\t"))
-		.filter(([g]) => g === group)
-		.map(([, path]) => path ?? "");
-}
 
 describe("Dock tile removal: tracked host", () => {
 	const project = read(PBXPROJ);
@@ -216,12 +207,14 @@ describe("Dock tile removal: app sources", () => {
 	});
 
 	test("no engine patch removes or renames a macos-icon key", () => {
-		const plan = read("scripts/lib/overlay-patch-plan.json");
+		const plan = read("scripts/lib/engine-prep/patch-plan.json");
 		expect(plan).not.toMatch(/macos-icon|macos-custom-icon/);
-		const patches = readdirSync(join(repoRoot, "scripts/lib/patches"));
+		const patches = readdirSync(
+			join(repoRoot, "scripts/lib/engine-prep/patches"),
+		);
 		expect(patches.length).toBeGreaterThan(0);
 		for (const p of patches)
-			expect(read(`scripts/lib/patches/${p}`), p).not.toMatch(
+			expect(read(`scripts/lib/engine-prep/patches/${p}`), p).not.toMatch(
 				/macos-icon|macos-custom-icon/,
 			);
 	});
@@ -238,34 +231,7 @@ describe("Dock tile removal: app sources", () => {
 	});
 });
 
-describe("Dock tile removal: reference pipeline", () => {
-	test("the project phase deletes the Info.plist key and the plug-in target", () => {
-		const phase = read("scripts/lib/overlay-phases/03-project.sh");
-		expect(phase).toMatch(/plist_delete "\$INFO_PLIST" "NSDockTilePlugIn"/);
-		expect(phase).toMatch(
-			/python3 "\$REPO_ROOT\/scripts\/lib\/remove-pbxproj-target\.py" "\$PBXPROJ_FILE" DockTilePlugin \|\| exit 1/,
-		);
-		expect(exists("scripts/lib/remove-pbxproj-target.py")).toBe(true);
-	});
-
-	test("the icon phase deletes the alternate icon art and fails if it stays", () => {
-		const phase = read("scripts/lib/overlay-phases/04-icons.sh");
-		for (const dir of RETIRED_ART) expect(phase).toContain(`"${dir}"`);
-		expect(phase).toMatch(/Retired icon art still present[\s\S]*?exit 1/);
-	});
-
-	test("the copy phase deletes every retired icon file from the generated tree", () => {
-		const declared = retiredPaths("dock-tile").sort();
-		expect(declared).toEqual(
-			[...INHERITED_REMOVED, ...OVERLAY_REMOVED]
-				.map((rel) => `ghostty/${rel}`)
-				.sort(),
-		);
-		expect(read("scripts/lib/overlay-phases/06-copy.sh")).toMatch(
-			/^remove_overlay_retired_files dock-tile$/m,
-		);
-	});
-
+describe("Dock tile removal: upstream path lists", () => {
 	test("no upstream path list requires a retired icon file", () => {
 		const paths = read("scripts/lib/ghostty-paths.sh");
 		for (const rel of [...INHERITED_REMOVED, ...OVERLAY_REMOVED])
