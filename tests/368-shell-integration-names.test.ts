@@ -233,3 +233,78 @@ describe("yen init", () => {
 			}
 		});
 });
+
+// A stale banner script stands where 1.313 shipped one, so a pane that still
+// sourced it would leave a mark. The zsh pane goes through the real entry:
+// ZDOTDIR is the integration's own folder and .zshenv hands over to the user's.
+// The system rc files fork (macOS /etc/zshrc), so -d leaves them out.
+const BANNER = `printf 'BANNER\\n'\necho banner=ran >> "$T_DIR/out"\n`;
+const NO_FORK = "(version 1)(allow default)(deny process-fork)";
+
+describe("a new pane", () => {
+	test("in zsh prints no banner, sources no banner script and forks nothing at startup", () => {
+		const { dir, env } = scratch("yen-shell-banner-");
+		try {
+			const zsh = join(dir, "res/shell-integration/zsh");
+			mkdirSync(zsh, { recursive: true });
+			copyFileSync(join(INTEGRATIONS, "zsh/.zshenv"), join(zsh, ".zshenv"));
+			copyFileSync(
+				join(INTEGRATIONS, "zsh/yen-integration.zsh"),
+				join(zsh, "yen-integration"),
+			);
+			writeFileSync(join(dir, "res/shell-integration/yen-welcome.sh"), BANNER);
+			writeFileSync(
+				join(dir, "res/version.json"),
+				'{ "version": "9.876", "notes": "fixture notes" }\n',
+			);
+			// The user's zshrc feeds the lines; it does not load the integration again.
+			writeFileSync(
+				join(dir, "z/.zshrc"),
+				zshrc().replace(/^source .*integration\.zsh"$/m, ""),
+			);
+			writeFileSync(
+				join(dir, "lines"),
+				'print -r -- "version=$TERM_PROGRAM_VERSION" >> $T_DIR/out\nprint -r -- marker=reached >> $T_DIR/out\nexit\n',
+			);
+			const pane = underScript(
+				dir,
+				{ ...env, ZDOTDIR: zsh, YEN_ZSH_ZDOTDIR: join(dir, "z") },
+				`/usr/bin/sandbox-exec -p '${NO_FORK}' /bin/zsh -d -i`,
+			);
+			expect(pane.out).toEqual({ version: "9.876", marker: "reached" });
+			expect(pane.tty).not.toContain("BANNER");
+			expect(pane.tty).not.toContain("fork failed");
+			expect(pane.calls).toEqual([]);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}, 70_000);
+
+	test("in bash prints no banner and sources no banner script", () => {
+		const { dir, env } = scratch("yen-shell-banner-");
+		try {
+			mkdirSync(join(dir, "res/shell-integration"), { recursive: true });
+			writeFileSync(join(dir, "res/shell-integration/yen-welcome.sh"), BANNER);
+			copyFileSync(
+				join(INTEGRATIONS, "bash/yen-integration.bash"),
+				join(dir, "shell/yen-integration.bash"),
+			);
+			writeFileSync(join(dir, "shell/bash-preexec.sh"), BASH_PREEXEC);
+			writeFileSync(
+				join(dir, "bashrc"),
+				'source "$T_DIR/shell/yen-integration.bash"\n',
+			);
+			const pane = underScript(
+				dir,
+				env,
+				`/bin/bash --noprofile --rcfile '${join(dir, "bashrc")}' -i`,
+				["echo marker=reached >> $T_DIR/out", "exit"],
+			);
+			expect(pane.out).toEqual({ marker: "reached" });
+			expect(pane.tty).not.toContain("BANNER");
+			expect(pane.calls).toEqual([]);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}, 70_000);
+});
