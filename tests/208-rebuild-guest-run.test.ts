@@ -507,3 +507,30 @@ describe("fixture coverage fills", () => {
 		}
 	});
 });
+
+// The reaper run stopped at "guest script exited 1:" with nothing after it: the
+// script had printed its reason on standard output, and the error named only
+// the error stream.
+describe("the error of a failed guest script", () => {
+	test("names the end of the script's output beside its error stream", async () => {
+		const lib = (await import("../scripts/rebuild/lib/guest-remote")) as Record<
+			string,
+			unknown
+		>;
+		const message = lib.guestExitMessage as
+			| ((status: number | null, stderr: string, stdout: string) => string)
+			| undefined;
+		expect(typeof message).toBe("function");
+		if (!message) return;
+		expect(message(1, "", "app_running=yes\n")).toBe(
+			"guest script exited 1:  | output: app_running=yes",
+		);
+		expect(message(2, "rm: no such file\n", "")).toBe(
+			"guest script exited 2: rm: no such file",
+		);
+		const long = `${"x".repeat(5000)}\nlast=1\n`;
+		const cut = message(1, "", long);
+		expect(cut.endsWith("last=1")).toBe(true);
+		expect(cut.length).toBeLessThan(700);
+	});
+});
