@@ -67,6 +67,8 @@ let stubs = "";
 let traps = "";
 let spaced = "";
 let work = "";
+/** A decomposed accent, as macOS stores a name typed with one. */
+const ACCENTED_DIR = "Re\u0301dacteur l'e\u0301te\u0301";
 
 /** Hostile names, each created as a real file in the work folder. */
 const NAMES = [
@@ -108,6 +110,9 @@ beforeAll(() => {
 	}
 	writeFileSync(join(spaced, "my editor"), recorder);
 	chmodSync(join(spaced, "my editor"), 0o755);
+	mkdirSync(join(dir, ACCENTED_DIR));
+	writeFileSync(join(dir, ACCENTED_DIR, "e\u0301diteur"), recorder);
+	chmodSync(join(dir, ACCENTED_DIR, "e\u0301diteur"), 0o755);
 	for (const name of TRAPPED) {
 		writeFileSync(
 			join(traps, name),
@@ -240,6 +245,17 @@ describe("editor command parsing keeps quoted argv and evaluates nothing", () =>
 		expect(r.status).toBe(0);
 	});
 
+	test("a quoted editor path with decomposed accents and an apostrophe", () => {
+		const editor = join(dir, ACCENTED_DIR, "e\u0301diteur");
+		const r = run([abs("Cafe\u0301 e\u0301te\u0301.txt")], `"${editor}" -n`);
+		expect(r).toEqual({
+			status: 0,
+			stderr: "",
+			argv: [editor, "-n", "--", abs("Cafe\u0301 e\u0301te\u0301.txt")],
+			trapped: [],
+		});
+	});
+
 	test("tabs and newlines separate words", () => {
 		const r = run([abs("plain.txt")], "vi\t-a\n-b  ");
 		expect(r.argv).toEqual([stub("vi"), "-a", "-b", "--", abs("plain.txt")]);
@@ -283,23 +299,23 @@ describe("editor command parsing keeps quoted argv and evaluates nothing", () =>
 });
 
 describe("each editor family gets its argument shape", () => {
-	const target = abs("-dash.txt");
+	const target = "-dash.txt";
 	const cases: [string, string, string[]][] = [
-		["code", "code -w", [stub("code"), "-w", target]],
-		["zed", "zed", [stub("zed"), target]],
-		["helix", "hx", [stub("hx"), target]],
-		["vim", "nvim", [stub("nvim"), "--", target]],
-		["xcode", "xed -w", [stub("xed"), target]],
+		["code", "code -w", ["@code", "-w", target]],
+		["zed", "zed", ["@zed", target]],
+		["helix", "hx", ["@hx", target]],
+		["vim", "nvim", ["@nvim", "--", target]],
+		["xcode", "xed -w", ["@xed", target]],
 		[
 			"an app opened with open -a",
 			`open -a "Visual Studio Code"`,
-			[stub("open"), "-a", "Visual Studio Code", target],
+			["@open", "-a", "Visual Studio Code", target],
 		],
 		[
 			"micro",
 			"micro",
 			[
-				stub("micro"),
+				"@micro",
 				"-ruler",
 				"false",
 				"-softwrap",
@@ -313,24 +329,28 @@ describe("each editor family gets its argument shape", () => {
 	];
 	for (const [family, editor, argv] of cases) {
 		test(family, () => {
-			expect(run([target], editor)).toEqual({
+			expect(run([abs(target)], editor)).toEqual({
 				status: 0,
 				stderr: "",
-				argv,
+				argv: argv.map((a) =>
+					a === target ? abs(target) : a.startsWith("@") ? stub(a.slice(1)) : a,
+				),
 				trapped: [],
 			});
 		});
 	}
 
 	test("nvr with no running Neovim falls back to nvim", () => {
-		const r = run([target], "nvr --remote-wait");
-		expect(r.argv).toEqual([stub("nvim"), "--remote-wait", "--", target]);
+		const r = run([abs(target)], "nvr --remote-wait");
+		expect(r.argv).toEqual([stub("nvim"), "--remote-wait", "--", abs(target)]);
 		expect(r.status).toBe(0);
 	});
 
 	test("nvr with a running Neovim stays nvr", () => {
-		const r = run([target], "nvr --remote-wait", { NVIM: "/tmp/nvim.sock" });
-		expect(r.argv).toEqual([stub("nvr"), "--remote-wait", "--", target]);
+		const r = run([abs(target)], "nvr --remote-wait", {
+			NVIM: "/tmp/nvim.sock",
+		});
+		expect(r.argv).toEqual([stub("nvr"), "--remote-wait", "--", abs(target)]);
 	});
 });
 
