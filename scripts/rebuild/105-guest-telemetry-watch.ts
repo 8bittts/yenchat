@@ -5,10 +5,12 @@
 // 18-make-verify-copy.sh pushed into it. The guest steps are
 // `lib/guest-telemetry-watch.ts`; the record goes to
 // `rebuild/guest/telemetry-watch/<run>.json`. Without `--run`, the generator
-// writes EPV-no-account-no-telemetry (`WATCH_JUDGES`): it passes only when both
-// facts hold in `tw-candidate` and both records stand, and the control stands
-// only when it fails the hour by its length. A failing fact keeps the row
-// pending, because a fail goes to the lead before it reaches a row.
+// writes EPV-no-account-no-telemetry and EPV-discovery-on-request
+// (`WATCH_JUDGES`). The first passes only when both of its facts hold in
+// `tw-candidate` and both records stand; the control stands only when it fails
+// the hour by its length and its stand-in counted a run. The second waits for a
+// person and records the observed half. A failing fact keeps a row pending,
+// because a fail goes to the lead before it reaches a row.
 //
 // Usage:
 //   bun scripts/rebuild/105-guest-telemetry-watch.ts --run <tw-run> --ssh <target>
@@ -61,6 +63,17 @@ export const WATCH_JUDGES: Record<string, EssJudge> = {
 			{ run: "tw-candidate", facts: ["watch-hour", "no-telemetry"] },
 			{ run: "tw-control", facts: [] },
 		],
+	},
+	"EPV-discovery-on-request": {
+		by: [
+			{ run: "tw-candidate", facts: ["watch-hour", "no-discovery"] },
+			{ run: "tw-control", facts: [] },
+		],
+		waits: {
+			for: "a person",
+			reason:
+				"The watch never opens Hosts, so the clause that opening Hosts once starts at most one run per refresh is unobserved. The control's pane runs the stand-in through YEN_TAILSCALE_BIN, which proves that the stand-in counts and that the variable reached the copy's environment, but not that the copy's own discovery reaches it. A person closes both: open Hosts once in a copy launched as tw-launch launches it and see the run count rise by one per 30-second refresh, each run with the copy as parent.",
+		},
 	},
 };
 

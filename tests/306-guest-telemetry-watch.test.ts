@@ -134,7 +134,7 @@ describe("the telemetry watch runs", () => {
 		const r = record("tw-candidate", 3600);
 		expect(watchFindings(r, COMMIT)).toEqual([]);
 		r.copy.commit = "fffffff";
-		r.steps["tw-end"] = { ended: "no" };
+		endOf(r).ended = "no";
 		expect(watchFindings(r, COMMIT)).toEqual([
 			"tw-candidate: the copy carries commit fffffff, not abc1234",
 			"tw-candidate: the copy did not end by SIGTERM",
@@ -148,7 +148,8 @@ describe("the discovery count of the watch", () => {
 		endOf(one).tailscale_runs = "1";
 		expect(holds(one)["no-discovery"]).toBe(false);
 		const none = record("tw-candidate", 3600);
-		delete endOf(none).tailscale_runs;
+		const { tailscale_runs: _, ...countless } = endOf(none);
+		none.steps["tw-end"] = countless;
 		expect(holds(none)["no-discovery"]).toBe(false);
 		const cut = record("tw-candidate", 3600);
 		endOf(cut).tailscale_wired = "no";
@@ -192,7 +193,7 @@ describe("the discovery count of the watch", () => {
 		writeFileSync(bin, STAND_IN, { mode: 0o755 });
 		const r = spawnSync(bin, ["status", "--json"], {
 			encoding: "utf8",
-			env: { PATH: "/usr/bin:/bin", TAILSCALE_BE_CLI: "1" },
+			env: { NODE_ENV: "test", PATH: "/usr/bin:/bin", TAILSCALE_BE_CLI: "1" },
 		});
 		expect(r.status).toBe(0);
 		const status = JSON.parse(r.stdout) as Record<string, unknown>;
@@ -208,7 +209,7 @@ describe("the discovery count of the watch", () => {
 			["--socket=/var/run/tailscaled.socket", "status", "--json"],
 			{
 				encoding: "utf8",
-				env: { PATH: "/usr/bin:/bin" },
+				env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" },
 			},
 		);
 		const log = readFileSync(join(dir, "out/tailscale-runs.log"), "utf8")

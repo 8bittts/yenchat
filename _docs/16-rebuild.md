@@ -2158,7 +2158,17 @@ The `GPV` rows are `rebuild/rows/guest-privacy.jsonl`.
 One pane types a shell line every 5 s through the pane run's feeder, and the privacy tracker follows the copy in one-minute chunks.
 After each chunk the watch prints a reading with the guest clock: listeners, remote ends of a class the privacy run does not allow, whether the copy lives, and the sample count.
 The hour fails when the watch is shorter than 3,600 s or two readings are more than 90 s apart; the control is a 5-minute watch, which stands only when it fails the hour by its length.
-The row passes only when both facts hold in `tw-candidate` and both records stand; no run has a record yet.
+`EPV-no-account-no-telemetry` passes only when both facts hold in `tw-candidate` and both records stand.
+The same hour judges `EPV-discovery-on-request`.
+The only process start of the Tailscale CLI is `TailscaleDiscovery.status`, through `RemoteHostsStore` refreshes: a Hosts surface that appears, its 30-second timer, and an explicit refresh.
+The bundled CLI never runs Tailscale, and a restored remote pane runs only ssh.
+The launch passes `YEN_TAILSCALE_BIN` with `open --env`, as the `99` launches pass theirs, so `TailscaleDiscovery.cliPath` takes a stand-in in the run folder before `candidatePaths`; each candidate path lies in a system folder that the guest user may not write without `sudo`.
+The stand-in logs each run with its arguments and its parent and reports a running Tailscale with no peers.
+The pane's first line records whether the copy's environment carries the stand-in; the control's pane then runs it once, as the copy would.
+After the copy ends, `no-discovery` holds when the stand-in reached the copy and ran 0 times.
+A record without a count or without the stand-in does not stand, and neither does a control whose stand-in counted no run.
+The row waits for a person: the control proves that the stand-in counts and that the variable reached the copy, not that the copy's own discovery reaches it, and no run opens Hosts.
+Opening Hosts once in a copy launched this way closes both, when the count rises by one per refresh with the copy as parent.
 
 `106-guest-session-dir.ts` runs `sd-candidate` and its control `sd-control` in their own clones with a pushed verify copy (`lib/guest-session-dir.ts`).
 Before the launch, the run plants the fixture of `EPV-session-dir-private` in `~/.local/state/yen/zmx`: the folder 0755, `logs/` 0775, a `bin/` that links to a folder 0755, and one file in each.
