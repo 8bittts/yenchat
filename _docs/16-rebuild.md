@@ -28,6 +28,7 @@ The plan and its phase order live in [todos.md](todos.md) under "Build YEN direc
 | `rebuild/captures/reference-runtime.json` | What the signed verify copy of the release did against a synthetic fixture, with a digest manifest of the raw output | `scripts/rebuild/04-capture-runtime.ts` |
 | `rebuild/captures/candidate-runtime.json` | The same harness against a verify copy of a local app (`--app`), currently the tracked host `54` ReleaseLocal bundle with `source_dmg_sha256` null | `scripts/rebuild/04-capture-runtime.ts` |
 | `rebuild/captures/candidate-runtime-sessions-on.json` | The same `--app` harness with `--sessions on` (verify copy preference `com.yenchat.yen.persistentSessions` true before launch) | `scripts/rebuild/04-capture-runtime.ts` |
+| `rebuild/captures/candidate-runtime-bash.json` | The same `--app` harness with `--entry-shell bash`, sessions off; the evidence of the `ECA-shell-entry-bash` row | `scripts/rebuild/04-capture-runtime.ts` |
 | `rebuild/rows/native-tests-executed.jsonl`, `native-tests-not-executed.jsonl` | The native test record: each executed identifier per lane with its result; each identifier of a lane that did not run, and each declared test no executed lane ran | `scripts/rebuild/51-native-test-record.ts` |
 | `rebuild/native-tests.json` | The native lanes with their script arguments, status, counts and receipts, and the digest of the set | `scripts/rebuild/51-native-test-record.ts` |
 
