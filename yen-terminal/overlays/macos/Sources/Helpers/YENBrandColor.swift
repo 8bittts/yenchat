@@ -18,7 +18,7 @@ extension Color {
     /// choice it is the app's `AccentColor` asset, the brand orange.
     static var selectionAccent: Color { .accentColor }
 
-    /// The system accent for text and thin strokes (`NSColor.selectionAccentText`).
+    /// The system accent for text and the selected row's outline (`NSColor.selectionAccentText`).
     static var selectionAccentText: Color { Color(nsColor: .selectionAccentText) }
 }
 

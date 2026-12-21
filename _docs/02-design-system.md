@@ -35,7 +35,7 @@ Never turn palette values into design tokens, and never edit generated upstream 
 Every selected, focused, active or drop-target state that YEN tints with a color uses the Mac's system accent, through one definition in `Helpers/YENBrandColor.swift`: `Color.selectionAccent` in SwiftUI and `NSColor.selectionAccent` in AppKit.
 Both resolve when they draw, so a new accent in System Settings applies without a relaunch.
 With the Multicolor choice the accent is the app's `AccentColor` asset, the brand orange.
-Text and thin strokes in the accent use `selectionAccentText`, and a solid fill under white label text uses `selectionAccentFill`; each moves the accent toward black or white until text keeps 4.5:1 (`YENAccentContrast`).
+Text in the accent and the selected row's outline use `selectionAccentText`, and a solid fill under white label text uses `selectionAccentFill`; each moves the accent toward black or white until text keeps 4.5:1 (`YENAccentContrast`).
 A selected row tints with the accent at 20% under its own label text, and adds an outline in `selectionAccentText` under Increase Contrast or Differentiate Without Color (`OverlayAccentSelection`).
 Brand orange (`Color.yenBrand`) marks the brand only: the focused split outline with Spark and Aura, the Dictation pill, the YEN mark and the token chart, and the YEN theme's cursor default.
 Status colors (success, warning, error, recording) and the tab colors a user picks keep their own colors.
