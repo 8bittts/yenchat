@@ -289,6 +289,17 @@ describe("the committed record", () => {
 		expect(v.noProduct.filter((id) => v.recorded.includes(id))).toEqual([]);
 	});
 
+	test("counts a judged row that depends on the VT backend apart from the Phase 3 rows", () => {
+		const v = offlineVerdict(root) as ReturnType<typeof offlineVerdict> & {
+			vtRecorded?: string[];
+		};
+		expect(v.vtRecorded).toEqual(["IAC-engine-shell-resources"]);
+		expect(v.recorded).not.toContain("IAC-engine-shell-resources");
+		expect([...v.recorded, ...(v.vtRecorded ?? [])].sort()).toEqual(
+			Object.keys(RECORD_JUDGES).sort(),
+		);
+	});
+
 	test("gives the Phase 3 exit the rows that ran on both builds", () => {
 		const row = readFileSync(join(root, "rebuild/rows/host-exit.jsonl"), "utf8")
 			.trim()
