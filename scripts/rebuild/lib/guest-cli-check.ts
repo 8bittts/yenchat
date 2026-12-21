@@ -1018,11 +1018,27 @@ export function groupOf(path: string): StaticEntry["group"] | null {
 	return null;
 }
 
+/** The last commit that held the IDE tests the ide-removal decision deleted. */
+const IDE_TESTS_LAST_AT = "00471a713a8a2663668a0a1deb6deabc9b9369bb";
+
+/** A fact whose test the ide-removal decision deleted: the fact, and the commit where the test last stood. */
+function ideRemovalFact(fact: string): string {
+	return `${fact}; decision ide-removal deleted it after commit ${IDE_TESTS_LAST_AT}`;
+}
+
+export interface StaticCause {
+	id: string;
+	paths: string[];
+	fact: string;
+	/** The decision that deleted the test the fact cites (`rebuild/decisions.json`). */
+	retirement?: string;
+}
+
 /**
  * The causes of a static difference no committed row judges. Each names the
  * paths and the fact; `--check` refuses an unjudged difference with none.
  */
-export const STATIC_CAUSES: { id: string; paths: string[]; fact: string }[] = [
+export const STATIC_CAUSES: StaticCause[] = [
 	{
 		id: "ide-detect-fix",
 		paths: [
@@ -1037,27 +1053,42 @@ export const STATIC_CAUSES: { id: string; paths: string[]; fact: string }[] = [
 			"Contents/Resources/yen/shell-integration/bash/yen.bash",
 			"Contents/Resources/yen/shell-integration/zsh/yen-integration",
 		],
-		fact: "yen-terminal/customizations/shell-integration changed between the release commit and the candidate commit: the first prompt's detect file has a random name that only its owner can read (tests/247-ide-detect-private-file.test.ts)",
+		fact: ideRemovalFact(
+			"yen-terminal/customizations/shell-integration changed between the release commit and the candidate commit: the first prompt's detect file has a random name that only its owner can read (tests/247-ide-detect-private-file.test.ts)",
+		),
+		retirement: "ide-removal",
 	},
 	{
 		id: "lsp-init-timeout",
 		paths: ["Contents/Resources/lib/ide/lsp.sh"],
-		fact: "yen-cli/lib/ide/lsp.sh changed between the release commit and the candidate commit: `lsp start` waits for the server's answer to initialize as long as YEN_IDE_LSP_INIT_TIMEOUT says, 8 s when it is unset or not a whole number of seconds from 1 to 3600 (lsp_init_timeout_seconds); tests/267-ide-server-contracts.test.ts runs a start that the limit lets finish and one that it fails",
+		fact: ideRemovalFact(
+			"yen-cli/lib/ide/lsp.sh changed between the release commit and the candidate commit: `lsp start` waits for the server's answer to initialize as long as YEN_IDE_LSP_INIT_TIMEOUT says, 8 s when it is unset or not a whole number of seconds from 1 to 3600 (lsp_init_timeout_seconds); tests/267-ide-server-contracts.test.ts runs a start that the limit lets finish and one that it fails",
+		),
+		retirement: "ide-removal",
 	},
 	{
 		id: "debug-start-pid",
 		paths: ["Contents/Resources/lib/ide/debugger.sh"],
-		fact: "yen-cli/lib/ide/debugger.sh changed between the release commit and the candidate commit: the debugger replaces the subshell that writes the launching state with that subshell's process ID, so `debug status` reads the session as running and `debug stop` ends the debugger (BDF-app.debug-start-reads-stale, tests/265-ide-project-contracts.test.ts)",
+		fact: ideRemovalFact(
+			"yen-cli/lib/ide/debugger.sh changed between the release commit and the candidate commit: the debugger replaces the subshell that writes the launching state with that subshell's process ID, so `debug status` reads the session as running and `debug stop` ends the debugger (BDF-app.debug-start-reads-stale, tests/265-ide-project-contracts.test.ts)",
+		),
+		retirement: "ide-removal",
 	},
 	{
 		id: "changed-files-scope",
 		paths: ["Contents/Resources/lib/ide/quality.sh"],
-		fact: "yen-cli/lib/ide/quality.sh changed between the release commit and the candidate commit: a changed-files plan in which no changed file is of a known tool's kind is nothing to do, and a step with no file is left out instead of running on the whole workspace (BDF-app.changed-files-no-match, tests/265-ide-project-contracts.test.ts)",
+		fact: ideRemovalFact(
+			"yen-cli/lib/ide/quality.sh changed between the release commit and the candidate commit: a changed-files plan in which no changed file is of a known tool's kind is nothing to do, and a step with no file is left out instead of running on the whole workspace (BDF-app.changed-files-no-match, tests/265-ide-project-contracts.test.ts)",
+		),
+		retirement: "ide-removal",
 	},
 	{
 		id: "missing-python-named",
 		paths: ["Contents/Resources/lib/ide/verify-test.sh"],
-		fact: "yen-cli/lib/ide/verify-test.sh changed between the release commit and the candidate commit: `yen ide test status` and `yen ide verify` name missing-python on a Mac without python3 (BDF-app.ide-needs-python3, tests/265-ide-project-contracts.test.ts)",
+		fact: ideRemovalFact(
+			"yen-cli/lib/ide/verify-test.sh changed between the release commit and the candidate commit: `yen ide test status` and `yen ide verify` name missing-python on a Mac without python3 (BDF-app.ide-needs-python3, tests/265-ide-project-contracts.test.ts)",
+		),
+		retirement: "ide-removal",
 	},
 	{
 		id: "web-own-bundle",
