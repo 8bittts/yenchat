@@ -196,3 +196,80 @@ describe("the native component slice", () => {
 		expect(relevant("app/page.tsx")).toBe(false);
 	});
 });
+
+describe("the Swift source lints", () => {
+	const HOST_SOURCES = [
+		"yen-terminal/overlays/macos/Sources",
+		"yen-app/inherited/macos/Sources",
+	];
+	const lints = [
+		{
+			script: "scripts/41-lint-swift-view-modifiers.sh",
+			swift:
+				"import SwiftUI\nstruct A: View {\n    var body: some View {\n        Circle()\n            .fill(.red)\n            opacity(0.5)\n    }\n}\n",
+			issue: "opacity(0.5)",
+		},
+		{
+			script: "scripts/42-lint-overlay-recurrence-gates.sh",
+			swift: 'func a() { print("left in") }\n',
+			issue: 'unallowlisted non-DEBUG print: FILE | print("left in")',
+		},
+	];
+	let tree = "";
+
+	beforeAll(() => {
+		tree = mkdtempSync(join(tmpdir(), "yen-swift-lints-"));
+		for (const path of [
+			"scripts",
+			"yen-terminal/apply-overlays.sh",
+			...HOST_SOURCES,
+		]) {
+			mkdirSync(dirname(join(tree, path)), { recursive: true });
+			cpSync(join(repoRoot, path), join(tree, path), { recursive: true });
+		}
+	});
+	afterAll(() => rmSync(tree, { recursive: true, force: true }));
+
+	const lint = (script: string) => {
+		const r = spawnSync("/bin/bash", [join(tree, script)], {
+			cwd: tree,
+			encoding: "utf8",
+			timeout: 60_000,
+		});
+		return { status: r.status, out: `${r.stdout}${r.stderr}` };
+	};
+
+	for (const { script, swift, issue } of lints) {
+		test(`${script} passes on the sources the host compiles`, () => {
+			const r = lint(script);
+			expect([r.status, r.out]).toEqual([
+				0,
+				expect.stringContaining("result=PASS"),
+			]);
+		}, 70_000);
+
+		for (const sources of HOST_SOURCES) {
+			test(`${script} fails on a violation in ${sources}, and without that folder`, () => {
+				const file = `${sources}/Helpers/ZLintControl.swift`;
+				writeFileSync(join(tree, file), swift);
+				const bad = lint(script);
+				rmSync(join(tree, file));
+				expect(bad.status).toBe(1);
+				expect(bad.out).toContain(issue.replace("FILE", file));
+
+				const away = join(tree, "away");
+				renameSync(join(tree, sources), away);
+				const absent = lint(script);
+				mkdirSync(join(tree, sources));
+				writeFileSync(join(tree, sources, "One.swift"), "import SwiftUI\n");
+				const collapsed = lint(script);
+				rmSync(join(tree, sources), { recursive: true });
+				renameSync(away, join(tree, sources));
+				expect(absent.status).toBe(1);
+				expect(absent.out).toContain(sources);
+				expect(collapsed.status).toBe(1);
+				expect(collapsed.out).toContain("The scan set collapsed");
+			}, 200_000);
+		}
+	}
+});
