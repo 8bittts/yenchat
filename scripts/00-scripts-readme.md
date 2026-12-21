@@ -132,6 +132,9 @@ Manual utilities, outside the release and vendor gates:
 | `manual/34-measure-key-latency.swift`                                          | Key-to-frame latency of a running copy (`_docs/09-quality.md`)   |
 | `manual/35-verify-remote-attach-loopback.sh`                                   | Remote attach against a loopback sshd (`_docs/09-quality.md`)    |
 | `manual/36-check-zmx-shutdown.sh [--runs N]`                                   | zmx daemons exit cleanly at session end (`_docs/09-quality.md`)  |
+| `manual/37-check-token-panel-position.swift <pid>`                             | Token overview stays by its menu bar item (`09-quality.md`)      |
+| `manual/38-check-update-menu.sh <pid>`                                         | One Check for Updates… request in a running copy                 |
+| `manual/39-build-app-icns.sh [--check]`                                        | Builds `Yen.icns` from the icon PNGs, or fails when it differs   |
 
 ## Rebuild
 

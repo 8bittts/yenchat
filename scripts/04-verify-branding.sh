@@ -69,8 +69,7 @@ fi
 
 # Check 2: Yen.icns
 if subject_present f "ghostty/macos/Yen.icns"; then
-    ICNS_SIZE=$(du -k ghostty/macos/Yen.icns | cut -f1)
-    [ "$ICNS_SIZE" -lt 500 ] && add_issue "Yen.icns too small (${ICNS_SIZE} KB)"
+    cmp -s customizations/icons/Yen.icns ghostty/macos/Yen.icns || add_issue "Yen.icns is not the YEN icon file"
 else
     add_issue "Yen.icns not found"
 fi
