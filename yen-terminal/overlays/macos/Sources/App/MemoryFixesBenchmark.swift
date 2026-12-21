@@ -13,9 +13,6 @@ import OSLog
 ///  - `background_image_cache` (M4): loads many distinct full-resolution decodes
 ///    through the bounded `TerminalBackgroundImageLoader` cache; footprint must
 ///    stay near the cost limit instead of growing linearly with image count.
-///  - `merge_conflict_release` (M5): loads a large merge snapshot into the
-///    process-lifetime model, then `releaseHeldState()`; footprint must drop and
-///    the snapshot/preview cache must be cleared.
 @MainActor
 enum MemoryFixesBenchmark {
     private static let logger = Logger(
@@ -37,7 +34,6 @@ enum MemoryFixesBenchmark {
             await pause(milliseconds: 250)
             logger.info("memory-fixes-benchmark starting images=\(imageCount)")
             await runBackgroundImageCacheScenario(imageCount: imageCount)
-            await runMergeConflictReleaseScenario()
             logger.info("memory-fixes-benchmark completed")
             NSApp.terminate(nil)
         }
@@ -66,35 +62,6 @@ enum MemoryFixesBenchmark {
             end: end,
             extra: "distinct_images=\(imageCount) image_bytes=\(benchmarkImageByteCost)"
                 + " count_limit=\(loader._testCacheCountLimit) cost_limit=\(loader._testCacheTotalCostLimit)"
-        )
-    }
-
-    // MARK: - M5: merge-conflict release-on-close
-
-    private static func runMergeConflictReleaseScenario() async {
-        let runner = BenchmarkMergeRunner(snapshot: makeLargeMergeSnapshot())
-        let model = MergeConflictResolutionModel(runner: runner)
-
-        model.prepareForPresentation(workingDirectory: benchmarkRepoRoot)
-        model.requestLoad()
-        for _ in 0..<300 {
-            if !model.isLoading, model.snapshot != nil { break }
-            await pause(milliseconds: 10)
-        }
-
-        let held = footprintBytes()
-        let didHoldSnapshot = model.snapshot != nil
-
-        model.releaseHeldState()
-        await pause(milliseconds: 50)
-        let released = footprintBytes()
-        let didReleaseSnapshot = model.snapshot == nil
-
-        printResult(
-            scenario: "merge_conflict_release",
-            start: held,
-            end: released,
-            extra: "held_snapshot=\(didHoldSnapshot) released_snapshot=\(didReleaseSnapshot)"
         )
     }
 
@@ -128,7 +95,6 @@ enum MemoryFixesBenchmark {
 
 private let benchmarkImageSide = 2048
 private let benchmarkImageByteCost = benchmarkImageSide * benchmarkImageSide * 4
-private let benchmarkRepoRoot = "/tmp/yen-mem-benchmark-repo"
 
 /// A full-resolution decode (~16 MB at 2048x2048) so the cache bound is visible
 /// in the footprint delta rather than lost in noise.
@@ -147,51 +113,5 @@ private func makeLargeBenchmarkImage() -> CGImage? {
     context.setFillColor(CGColor(red: 0.1, green: 0.2, blue: 0.3, alpha: 1))
     context.fill(CGRect(x: 0, y: 0, width: benchmarkImageSide, height: benchmarkImageSide))
     return context.makeImage()
-}
-
-private func makeLargeMergeSnapshot() -> MergeConflictSnapshot {
-    let bigLines = (0..<400).map { "line-\($0)-" + String(repeating: "x", count: 80) }
-    let files = (0..<30).map { fileIndex -> MergeConflictFileSnapshot in
-        let sections = (0..<4).map { hunkIndex -> MergeConflictFileSection in
-            .conflict(
-                MergeConflictHunk(
-                    id: "f\(fileIndex)-h\(hunkIndex)",
-                    index: hunkIndex,
-                    startLine: hunkIndex * 500,
-                    oursHeader: "<<<<<<< HEAD",
-                    baseHeader: nil,
-                    theirsHeader: ">>>>>>> feature",
-                    oursLines: bigLines,
-                    baseLines: nil,
-                    theirsLines: bigLines,
-                    markerLines: bigLines
-                )
-            )
-        }
-        return MergeConflictFileSnapshot(
-            path: "src/file\(fileIndex).swift",
-            sections: sections,
-            unsupportedReason: nil
-        )
-    }
-    return MergeConflictSnapshot(repoRoot: benchmarkRepoRoot, files: files)
-}
-
-private struct BenchmarkMergeRunner: MergeConflictRunning {
-    let snapshot: MergeConflictSnapshot
-
-    func resolveRepositoryRoot(for workingDirectory: String?) async throws -> String? {
-        snapshot.repoRoot
-    }
-
-    func loadSnapshot(repoRoot: String) async throws -> MergeConflictSnapshot {
-        snapshot
-    }
-
-    func recordChoice(request: MergeConflictChoiceRequest) throws {}
-
-    func markResolved(request: MergeConflictResolveRequest) async throws -> MergeConflictSnapshot {
-        snapshot
-    }
 }
 #endif

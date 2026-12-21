@@ -232,17 +232,11 @@ describe("app probe harness", () => {
 const SOURCES = "yen-terminal/overlays/macos/Sources";
 const GUARD = "developerToolsInstalled()";
 
-/** Sites the user starts on purpose: `<file>#<function>` and why the dialog is acceptable there. */
-const USER_INVOKED: Record<string, string> = {
-	"Features/Review/PRReviewShellClient.swift#resolveRepositoryRoot":
-		"The user opens desktop PR review, which needs git and gh.",
-	"Features/Review/MergeConflictWorkspace.swift#resolveRepositoryRoot":
-		"The user opens the merge-conflict workspace, which needs git.",
-	"Features/Review/MergeConflictWorkspace.swift#loadSnapshot":
-		"The user opens the merge-conflict workspace, which needs git.",
-	"Features/Review/MergeConflictWorkspace.swift#markResolved":
-		"The user marks a conflict resolved, which runs git add.",
-};
+/**
+ * Sites the user starts on purpose: `<file>#<function>` and why the dialog is acceptable there.
+ * Empty since the review workspaces left the app: no shim start is exempt.
+ */
+const USER_INVOKED: Record<string, string> = {};
 
 /** The shim names the guest recorded in /usr/bin (a Mac without the tools). */
 function recordedShims(): string[] {

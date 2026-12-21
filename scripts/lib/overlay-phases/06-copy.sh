@@ -43,6 +43,9 @@ verify_overlay_patch_targets "$REPO_ROOT/scripts/lib/overlay-patch-targets.txt"
 # in ghostty/macos between builds.
 remove_overlay_retired_files chat
 remove_overlay_retired_files git-drawer
+# The 2.000 IDE removal deleted the review workspaces, the palette's project
+# search and the IDE-named process runner (now GitDrawer/BlockingProcessRunner).
+remove_overlay_retired_files ide-native
 
 # Keep the App Intents permission helper byte-aligned with the overlay source.
 # This file now carries the test-only prompt planning seams that native

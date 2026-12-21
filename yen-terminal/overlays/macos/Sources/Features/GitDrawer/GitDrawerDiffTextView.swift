@@ -25,9 +25,8 @@ struct SelectableDiffTextLineClassifier: Sendable {
 
 /// Read-only, selectable AppKit text view for unified diffs or plain source text.
 ///
-/// Shared read-only diff surface used by the Git drawer, PR Review, and Merge
-/// Conflict previews (adopt it via the feature-neutral `SelectableDiffTextView`
-/// alias below). Replaces a SwiftUI `Text(.textSelection(.enabled))` diff so the
+/// Read-only diff surface used by the Git drawer. Replaces a SwiftUI
+/// `Text(.textSelection(.enabled))` diff so the
 /// surface is backed by a real `NSTextView`. That makes "Copy on Select" work:
 /// selection lives in the AppKit responder chain and copying is driven by the
 /// text view's own selection delegate (`textViewDidChangeSelection`) — the same
@@ -43,9 +42,8 @@ struct GitDrawerDiffTextView: NSViewRepresentable {
     /// the same user-facing side label while still requiring a fresh viewport.
     let renderIdentity: String
     var renderingMode: SelectableDiffTextRenderingMode = .unifiedDiff
-    /// Only the Git drawer needs a focus probe (to suppress j/k file navigation
-    /// while the diff holds first responder). PR Review / Merge Conflict adopt
-    /// the view without one, so it is optional.
+    /// The Git drawer passes a focus probe to suppress j/k file navigation
+    /// while the diff holds first responder; it is optional.
     var focusProbe: GitDrawerDiffFocusProbe? = nil
     @ScaledMetric(relativeTo: .body) private var scaledFontSize: CGFloat = 12
 
@@ -175,13 +173,6 @@ struct GitDrawerDiffTextView: NSViewRepresentable {
         }
     }
 }
-
-/// Feature-neutral names for the shared read-only diff surface. The canonical
-/// implementation lives here for historical reasons; non-GitDrawer call sites
-/// (PR Review, Merge Conflict) reference these aliases instead of the
-/// GitDrawer-prefixed type so the shared intent reads clearly at the call site.
-typealias SelectableDiffTextView = GitDrawerDiffTextView
-typealias SelectableDiffFocusProbe = GitDrawerDiffFocusProbe
 
 /// Lets the SwiftUI Git drawer ask, at keypress time, whether the AppKit diff
 /// `NSTextView` currently holds first responder — so `j`/`k` file navigation is

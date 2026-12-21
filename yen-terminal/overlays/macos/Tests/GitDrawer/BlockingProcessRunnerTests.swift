@@ -204,8 +204,8 @@ struct BlockingProcessRunnerTests {
         // must fail gracefully (throwing write + try?) rather than raise an
         // uncatchable NSFileHandleOperationException (Ghostty ignores SIGPIPE
         // process-wide, so that would abort the whole app), and the run must still
-        // complete with the reader's partial output. Mirrors the cancel->terminate
-        // race the merge-conflict preview can hit during rapid hunk navigation.
+        // complete with the reader's partial output. Mirrors a cancel->terminate
+        // race during rapid repeated runs.
         let payload = String(repeating: "x", count: 512 * 1024)
         let output = try await BlockingProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/bin/sh"),

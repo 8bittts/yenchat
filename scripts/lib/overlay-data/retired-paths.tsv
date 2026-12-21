@@ -31,3 +31,34 @@ git-drawer	ghostty/macos/Sources/Features/GitDrawer/GitDrawerController.swift
 git-drawer	ghostty/macos/Sources/Features/GitDrawer/GitDrawerRepositoryWatcher.swift
 git-drawer	ghostty/macos/Tests/GitDrawer/GitDrawerControllerTests.swift
 git-drawer	ghostty/macos/Tests/App/GitDrawerRoutingTests.swift
+ide-native	ghostty/macos/Sources/Features/Review/IDEBlockingProcessRunner.swift
+ide-native	ghostty/macos/Sources/Features/Review/IDEDiffPreview.swift
+ide-native	ghostty/macos/Sources/Features/Review/IDESemanticLocation.swift
+ide-native	ghostty/macos/Sources/Features/Review/MergeConflictController.swift
+ide-native	ghostty/macos/Sources/Features/Review/MergeConflictView.swift
+ide-native	ghostty/macos/Sources/Features/Review/MergeConflictWorkspace.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewAuditWriter.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewController.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewDiffParser.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewDraftFormatter.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewEvidenceContext.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewShellClient.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewTypes.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewView.swift
+ide-native	ghostty/macos/Sources/Features/Review/PRReviewWorkspace.swift
+ide-native	ghostty/macos/Sources/Features/Review/ReviewUtilityWindow.swift
+ide-native	ghostty/macos/Sources/Features/Review/ReviewWorkingDirectory.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteContentResults.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteFileResults.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteSymbolResults.swift
+ide-native	ghostty/macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift
+ide-native	ghostty/macos/Tests/Review/IDEBlockingProcessRunnerTests.swift
+ide-native	ghostty/macos/Tests/Review/MergeConflictWorkspaceTests.swift
+ide-native	ghostty/macos/Tests/Review/PRReviewWorkspaceTests.swift
+ide-native	ghostty/macos/Tests/Review/ReviewWorkingDirectoryTests.swift
