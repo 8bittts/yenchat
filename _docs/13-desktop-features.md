@@ -6,7 +6,7 @@ Code lives under `yen-terminal/overlays/macos/Sources/Features/<Feature>/` with 
 
 ## Window Rules
 
-Overlay-owned utility windows (Settings, About, Onboarding, PR Review, Merge Conflict) follow AppKit defaults:
+Overlay-owned utility windows (Settings, About, Onboarding) follow AppKit defaults:
 
 - A standard titled `NSWindow` with `titlebarAppearsTransparent = false` and a visible title; never `.hidden` with the `.preference` toolbar style, which leaves an empty title row.
 - Remove `.fullSizeContentView` explicitly; hosting views can add it silently.
@@ -127,7 +127,7 @@ Theme previews read the existing file first: a missing file is empty, but an unr
 State changed while the window is hidden persists immediately, and reopening or deep-linking flushes pending debounced edits before rehydration.
 A config reload that arrives while an edit is still debounced writes that edit first and then re-reads the file, so the edit survives.
 That write merges the keys Settings manages into the file: an outside change to any other line is kept, and for a managed key the value in Settings wins.
-`SettingsController.init()` hydrates config-backed state at launch because `ScratchpadView`, `GitDrawerDiffTextView` and `TerminalPresentationSettings` read it.
+`SettingsController.init()` hydrates config-backed state at launch because `ScratchpadView` and `TerminalPresentationSettings` read it.
 That launch `loadConfig()` stays inside `suppressRealTimeConfigSync`; with no window, each differing key would otherwise trigger a synchronous parse-merge-write of `config.yen` on the main thread.
 Cursor style and blink apply live but show only when the terminal is focused; `background-opacity` needs an app restart; `Cmd + Option + 1-0` is ignored while Settings is key.
 
@@ -146,7 +146,7 @@ Anything reachable from the File menu, a hotkey or the palette reports through `
 **Lifetime and memory.** `SettingsController.shared` is the settings model and app-wide live state; closing never clears it.
 `SettingsWindowController` owns the window, its frame memory and the delegate, and holds no settings; its `windowWillClose` calls the model's `endVisibleSession` before it releases the views.
 Closing stores the frame, flushes writes, cancels panel-only work and releases the window graph; a window that lost its `contentView` is recreated, never reused.
-`scripts/manual/27-run-settings-memory-benchmark.sh` compares release-on-close with `YEN_SETTINGS_MEMORY_BENCHMARK_MODE=retain`; `YEN_MEMORY_FIXES_BENCHMARK=1` runs the background-image cache and merge-conflict release scenarios.
+`scripts/manual/27-run-settings-memory-benchmark.sh` compares release-on-close with `YEN_SETTINGS_MEMORY_BENCHMARK_MODE=retain`; `YEN_MEMORY_FIXES_BENCHMARK=1` runs the background-image cache scenario.
 Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecycleTests` and `UtilityWindowLifecycleTests`, not by the benchmark.
 
 **Performance guardrails.** Settings is already render-optimized; keep it that way:
@@ -283,7 +283,7 @@ Settings > Shortcuts lists every `KeybindRegistry` entry in one list with a sect
 Each shortcut is its own small bordered button, drawn as menu glyphs (`KeyTrigger.glyphString`, Control, Option, Shift, Command order); clicking it records a new one, and while recording the same button turns red and cancels on click.
 A locked shortcut is the same button, disabled, beside a lock glyph.
 Recorder capture and conflict scans use the current keyboard layout through `UCKeyTranslate`, so non-US layouts match their real logical keys.
-Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + G`, `Cmd + Shift + J`, `Cmd + Option + 1-0`) are read-only with a lock glyph; each entry's identity is its `stableId` (default trigger plus action).
+Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + J`, `Cmd + Option + 1-0`) are read-only with a lock glyph; each entry's identity is its `stableId` (default trigger plus action).
 The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching pane stops it.
 The rows of a group are one row of the form: `SettingsShortcutRows` holds them in a `LazyVStack` and draws the separators the form draws, spaced by `SettingsSpacing.formRowPadding`.
 A grouped `Form` is not lazy on macOS, so shortcut rows placed straight in it are all built at once, about 100 of them, and each pane switch into or out of Shortcuts measures slower in a running copy.
@@ -424,7 +424,7 @@ Below the switch, `PersistentSessionsStatusRow` shows how many session sockets e
 The General pane owns the 3-second refresh on the switch itself, because a `.task` on a row hidden at zero never starts and the count would never appear.
 `yen sessions` lists, attaches and ends sessions (`_docs/12-commands.md`); the contract is `_docs/01-architecture.md` → Persistent sessions.
 
-**Copy on Select.** Settings > General > Copy on Select (`both` or `false`) covers terminal surfaces, the scratchpad, and the shared diff view in PR Review and Merge Conflict.
+**Copy on Select.** Settings > General > Copy on Select (`both` or `false`) covers terminal surfaces and the scratchpad.
 Upstream defaults to a private selection clipboard; YEN patches the default to `both`.
 A config line `copy-on-select = true` resolves to `both` as well, so a hand-written or older config still reaches the system clipboard; upstream resolves it to the private selection pasteboard alone.
 `NSTextView` surfaces copy through `CopyOnSelectClipboard` from `textViewDidChangeSelection`, writing plain text, and an empty selection never clobbers the clipboard.
@@ -502,28 +502,11 @@ Focused Pane falls back to the window when the focused pane and its frame are un
 
 ## Command Palette
 
-`Cmd + Shift + P`: an empty query lists actions; a query searches actions, files, content, diagnostics and history through the IDE search contract.
-`TerminalCommandPaletteSearchEngine` coordinates shared decoded-text caching and ranking.
-The session cache retains decoded text and lowercase lines under a 16 MiB accounting cap and 3,000-entry limit.
-Size, modification time, inode, and permissions invalidate cached text and symbol snapshots.
-Only complete content scans narrow extending queries; changed files and previously unreadable files remain eligible.
-Empty queries, directory changes, and dismissal clear the cache and reject late writes from earlier sessions.
-Text reads stop at the one-MiB file limit even if a file grows during the read.
-Project context computes its history and diagnostics hash once; indexed file and symbol fields retain their lowercase search forms.
-Project context, file and symbol indexing, each result source, and the observable search model have separate owners.
-Project discovery runs off main and lists each ancestor once, reusing the root listing for runtime and tooling tags.
-Directory changes and dismissal cancel discovery; generations prevent late results from replacing the current project.
-Local path normalization is shared, while sidebar callers retain their whitespace-trimming and absolute-path requirements.
+`Cmd + Shift + P`: an empty query lists actions; a query searches the action catalog only, and every result is an action (`TerminalCommandPaletteResultSource`).
+`TerminalCommandPaletteSearchEngine` ranks the action matches.
 The field focuses on open; submit, Escape, an outside click or an app switch dismisses it, and in-window dismissal restores terminal focus.
 Visible jump targets observe surface titles, working directories, and window titles, coalescing metadata bursts on the main run loop.
 A five-second fallback catches missed topology changes; stopping removes observers and rejects queued work from earlier sessions.
-File indexing skips excluded directories and nonregular entries before resolving file paths, while preserving root containment.
-`Review Pull Request` and `Resolve Merge Conflicts` appear only for a repo root trusted with `yen ide workflow trust`, and the trust is re-checked at execution.
-PR Review drafts inline comments, stages evidence, and posts comments and decisions only on explicit action; Merge Conflict handles marker-based text conflicts per hunk (`ours`, `theirs`, `both`), revalidates on disk and stages the file.
-PR review source separates shared types, diff parsing, draft formatting, local evidence loading, audit writing, and shell execution into `PRReview*.swift` files.
-`PRReviewWorkspace.swift` owns the observable model and coordinates those helpers.
-The shell client dispatches inline, evidence, and decision submissions separately, sharing one progress result and error boundary.
-Failed submissions retain completed inline IDs so retrying does not repost those drafts.
 Build executable catalog actions from the current view state.
 The invalidation key tracks search descriptions, not execution callback or update-model identity, so it must not cache executable closures.
 A key change re-syncs search from the current models, not from the `paletteActions` a closure captured, which can lag one update.
