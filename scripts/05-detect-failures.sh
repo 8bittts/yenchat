@@ -838,6 +838,7 @@ NESTED_IDS
     for removed_cmd in bios btop monitor resources fastfetch fetch fast yengit lazygit gitlazy gityen; do
         [ -e "$RESOURCES/commands/core/$removed_cmd" ] && fail "Removed CLI command still bundled: commands/core/$removed_cmd"
     done
+    [ -e "$RESOURCES/lib/macos-version.sh" ] && fail "Build-only lib/macos-version.sh still bundled"
 
     # Themes at correct path (Resources/yen/themes/, not Resources/themes/)
     if [ ! -d "$RESOURCES/yen/themes" ]; then

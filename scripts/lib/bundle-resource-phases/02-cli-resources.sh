@@ -10,6 +10,9 @@ cp -Rp "$YEN_CLI_DIR/commands" "$APP_PATH/Contents/Resources/"
 echo "  Bundling lib..."
 rm -rf "$APP_PATH/Contents/Resources/lib"
 cp -Rp "$YEN_CLI_DIR/lib" "$APP_PATH/Contents/Resources/"
+# The build scripts read the macOS minimum from the checkout; nothing in the
+# bundle calls it.
+rm -f "$APP_PATH/Contents/Resources/lib/macos-version.sh"
 
 # The CLI ships no fixtures since the IDE benchmark went; remove the folder an
 # earlier build left so an incremental build cannot ship it.

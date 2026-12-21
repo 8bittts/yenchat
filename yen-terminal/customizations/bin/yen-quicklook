@@ -7,8 +7,6 @@
 
 set -u
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-
 target="${1-}"
 if [ -z "$target" ]; then
     exit 2

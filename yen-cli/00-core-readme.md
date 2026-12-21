@@ -11,13 +11,13 @@ commands/core/          # One script per subcommand
   config help pane reload sessions usage
 lib/common.sh           # Colors, formatting, app lookups
 lib/editor-handoff.sh   # Editor argument planner for the file browser's edit key
-lib/macos-version.sh    # Minimum macOS for the build scripts and the bundled launchers
+lib/macos-version.sh    # Minimum macOS for the build scripts; not bundled
 lib/                    # Other sourced modules: shell init, sessions
 ```
 
 A name that is not one of these commands, such as one that YEN 1.313 had, is an unknown command.
 
-The build copies `commands/` and `lib/` into `YEN.app/Contents/Resources/`.
+The build copies `commands/` and `lib/`, without `lib/macos-version.sh`, into `YEN.app/Contents/Resources/`.
 The CLI reads its version from the bundled `yen/version.json`, or `public/stable/version.json` in development; it needs no version sync.
 
 ## Examples
