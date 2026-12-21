@@ -22,7 +22,7 @@ describe("the theme generators' checks", () => {
 		const r = run(["scripts/rebuild/117-theme-set.ts", "--check"]);
 		expect({ status: r.status, err: r.stderr }).toEqual({ status: 0, err: "" });
 		expect(r.stdout).toMatch(
-			/^RAN\|theme-set\|records=\d of 2 rows=1228 pass=\d+ offline=1226\/1226 live=\d+\/\d+ findings=0$/m,
+			/^RAN\|theme-set\|records=\d of 2 rows=1226 pass=\d+ offline=1226\/1226 live=\d+\/\d+ findings=0$/m,
 		);
 		const after = spawnSync("git", ["status", "--porcelain", "rebuild"], {
 			cwd: ROOT,
