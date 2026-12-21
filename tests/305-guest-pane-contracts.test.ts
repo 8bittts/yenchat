@@ -645,7 +645,12 @@ describe("the version fact against the real CLI", () => {
 			["-f", "-c", `_pc_put() { print -r -- "p_$1=$2"; }; V=${v}; ${line}`],
 			{
 				encoding: "utf8",
-				env: { HOME: tmpdir(), PATH: "/usr/bin:/bin", YEN_BIN_DIR: CLI_BIN },
+				env: {
+					NODE_ENV: "test",
+					HOME: tmpdir(),
+					PATH: "/usr/bin:/bin",
+					YEN_BIN_DIR: CLI_BIN,
+				},
 				timeout: 30_000,
 			},
 		);
