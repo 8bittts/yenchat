@@ -216,6 +216,25 @@ interface Rig {
 	yen: string;
 }
 
+/**
+ * The theme name a `theme =` value names in the current appearance. A value
+ * with a comma, an equal sign or a colon is a `light:,dark:` pair
+ * (Config.zig `Theme.parseCLI`): entries split at commas, each at its first
+ * colon; any other key is a config error and leaves the theme unset.
+ */
+function themeName(value: string): string | null {
+	if (!/[,=:]/.test(value)) return value;
+	const pair: Record<string, string> = {};
+	for (const entry of value.split(",")) {
+		const at = entry.indexOf(":");
+		pair[at < 0 ? "" : entry.slice(0, at).trim()] = entry.slice(at + 1).trim();
+	}
+	const ok =
+		Object.keys(pair).length === 2 && "light" in pair && "dark" in pair;
+	if (!ok) return null;
+	return (appearance() === "dark" ? pair.dark : pair.light) as string;
+}
+
 /** The engine as the stand-in models it: defaults, then the theme (user folder first), then the config's palette lines. */
 function enginedColors(rig: Rig): Record<string, string> {
 	const conf = readFileSync(
@@ -228,10 +247,7 @@ function enginedColors(rig: Rig): Record<string, string> {
 		const m = /^theme = (.*)$/.exec(line);
 		if (m) theme = m[1] as string;
 	}
-	if (theme?.startsWith("light:")) {
-		const [l, d] = theme.split(",") as [string, string];
-		theme = appearance() === "dark" ? d.slice(5) : l.slice(6);
-	}
+	if (theme !== null) theme = themeName(theme);
 	if (theme !== null) {
 		const file = [rig.user, rig.themes]
 			.map((d) => join(d, theme as string))
@@ -305,7 +321,7 @@ function runSweep(rig: Rig, mode: string): Promise<number | null> {
 }
 
 const NFD_NAME = "Nymphe\u0301as";
-const COLON_FREE_THEMES = [
+const RIG_THEMES = [
 	RENAMED.shipped,
 	PAIR.light,
 	PAIR.dark,
@@ -313,6 +329,9 @@ const COLON_FREE_THEMES = [
 	OVERRIDE,
 	NFD_NAME,
 	"With Spaces And 'Quote'",
+	// Three upstream names hold a colon, so the engine reads `theme = <name>`
+	// as a pair and fails it; the name loads only as `light:<name>,dark:<name>`.
+	"Paper Crane: Midnight Ink",
 ];
 
 /** A clone in a temp folder: the shipped themes, one that sets only its background, the user folder, the config and a stand-in `yen`. */
@@ -328,7 +347,7 @@ function rig(control: boolean): Rig {
 		yen: join(dir, "yen"),
 	};
 	mkdirSync(r.themes);
-	for (const name of COLON_FREE_THEMES)
+	for (const name of RIG_THEMES)
 		writeFileSync(join(r.themes, name), themeText(name));
 	writeFileSync(join(r.themes, "Partial"), themeText("Partial", ["bg"]));
 	// The stand-in `yen reload` returns at once and the engine applies the
