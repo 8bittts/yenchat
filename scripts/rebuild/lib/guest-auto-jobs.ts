@@ -179,50 +179,18 @@ while [ ! -e "${p.au}/stop" ]; do sleep 1; done
 kill "$load"
 `;
 
-/** One `yen ide` command of the project folder; none of them starts a developer tool in the candidate. */
-export interface IdeCommand {
-	id: string;
-	args: string;
-}
-export const IDE_COMMANDS: IdeCommand[] = [
-	{ id: "detect", args: "detect --format env" },
-	{ id: "env-status", args: "env status" },
-	{ id: "env-load-untrusted", args: "env load" },
-	{ id: "env-trust", args: "env trust" },
-	{ id: "env-list", args: "env list" },
-	{ id: "env-load-trusted", args: "env load" },
-	{ id: "env-untrust", args: "env untrust" },
-	{ id: "workflow-list", args: "workflow list" },
-	{ id: "lsp-status", args: "lsp status" },
-	{ id: "ast-status", args: "ast status" },
-	{ id: "history-add", args: "history add make" },
-	{ id: "history-list", args: "history list" },
-	{ id: "explain", args: "explain" },
-	{ id: "gate-denied", args: "gate -- git reset --hard" },
-	{ id: "gate-allowed", args: "gate -- ls" },
-];
-
 /**
- * Run the `ide` commands of the bundled CLI in the pane, inside a small node
- * project, then ask `pane cwd` for its report with and without the pane's
- * identifier; a dry run prints the report and sends nothing. `python3`, `git` and `swift` are programs of the run that write
- * their name and fail as the system's shims do on a Mac with no developer
- * tools, so no command can open the install dialog.
+ * Ask `pane cwd` for its report of a folder with and without the pane's
+ * identifier; a dry run prints the report and sends nothing. `python3`, `git`
+ * and `swift` are programs of the run that write their name and fail as the
+ * system's shims do on a Mac with no developer tools. The output keeps the
+ * name `ide`, which is the step of the committed records.
  */
-export const ideJob = (
+export const paneReportJob = (
 	p: Places,
 ) => `cd "${p.au}/proj" && project=$(pwd -P) || exit 1
 PATH="${p.au}/stub:$PATH"; export PATH
 out="${p.au}/out/ide"; : > "$out.new"
-run() {
-  id=$1; shift
-  : > "${p.au}/out/shims.txt"
-  rc=0; perl -e 'alarm 25; exec @ARGV' "${p.app}/Contents/Resources/bin/yen" ide "$@" < /dev/null > "$out-$id.out" 2> "$out-$id.err" || rc=$?
-  digest=$(cat "$out-$id.out" "$out-$id.err" | sed -E -e "s|$project|PROJECT|g" -e "s|$HOME|HOME|g" -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z/TIME/g' | shasum -a 256 | cut -d' ' -f1)
-  loaded=$(grep -c "^export YEN_AU_VALUE='1'$" "$out-$id.out" || true)
-  echo "ide_$id=$rc|$digest|$loaded|$(wc -l < "${p.au}/out/shims.txt" | tr -d ' ')" >> "$out.new"
-}
-${IDE_COMMANDS.map((c) => `run ${c.id} ${c.args}`).join("\n")}
 report() {
   key=$1; shift
   rc=0; "$@" "${p.app}/Contents/Resources/bin/yen" pane cwd "$project" --dry-run > "$out-pane.out" 2> /dev/null < /dev/null || rc=$?

@@ -17,6 +17,11 @@ import {
 	type Row,
 	sha256,
 } from "../../lib/rebuild-data";
+import {
+	carryRetiredRows,
+	type Decision,
+	readDecisions,
+} from "../../lib/rebuild-decisions";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import {
 	AUTO_RUNS,
@@ -35,7 +40,6 @@ import {
 import {
 	CUTS,
 	EVENT_IDS,
-	IDE_COMMANDS,
 	INPUT_LINES,
 	inputText,
 	RETIRED,
@@ -57,6 +61,13 @@ import { rowId } from "./tree";
 export const AUTO_KIND = "guest-automation";
 export const AUTO_DIR = "rebuild/guest/automation";
 export const AUTO_ROWS = "rebuild/rows/guest-automation.jsonl";
+const AUTO_SET = "guest-automation";
+
+const rowsOf = (text: string): Row[] =>
+	text
+		.split("\n")
+		.filter(Boolean)
+		.map((l) => JSON.parse(l) as Row);
 export const ROW_PREFIX = "GAU";
 
 export type Seen = Record<string, Record<string, string>>;
@@ -129,30 +140,12 @@ function shellValues(seen: Seen): Values {
 	return out;
 }
 
-function ideValues(seen: Seen): Values {
+function paneValues(seen: Seen): Values {
 	const report = (k: string) => {
 		const [exit, own] = at(seen, "au-result-ide", `pane_${k}`).split("|");
 		return `exit ${exit}, ${own === "1" ? "its own pane" : "no pane"}`;
 	};
-	const commands = Object.fromEntries(
-		IDE_COMMANDS.flatMap(({ id }) => {
-			const [exit, digest, loaded, shims] = at(
-				seen,
-				"au-result-ide",
-				`ide_${id}`,
-			).split("|");
-			return [
-				[`ide.${id}`, `exit ${exit}, loaded ${loaded}`],
-				[`ide.${id}.text`, (digest ?? "none").slice(0, 12)],
-				[`ide.${id}.developer-tools`, shims ?? "none"],
-			];
-		}),
-	);
-	return {
-		...commands,
-		"pane.inside": report("inside"),
-		"pane.outside": report("outside"),
-	};
+	return { "pane.inside": report("inside"), "pane.outside": report("outside") };
 }
 
 function sizeValue(seen: Seen, step: string, sizes: string[]): string {
@@ -436,7 +429,7 @@ function shellRunValues(seen: Seen): Values {
 	const last = RESTARTS.length;
 	return {
 		...shellValues(seen),
-		...ideValues(seen),
+		...paneValues(seen),
 		"resize.allowed": sizeValue(seen, "au-result-resize", SIZES),
 		"resize.default": sizeValue(seen, "au-result-resize-off", SIZES_OFF),
 		...remoteValues(seen),
@@ -609,7 +602,6 @@ export interface Fact {
 }
 
 const COMMANDS = "12-commands: Shell Integration";
-const IDE = "12-commands: yen ide, trust";
 const PANE = "yen pane --help, 12-commands: pane";
 const REMOTE = "01-architecture: Remote attach";
 const SESSIONS = "01-architecture: Persistent sessions";
@@ -678,20 +670,6 @@ export const FACTS: Record<Family, Fact[]> = {
 		...shellRows("bash-init", "no", "not-reported", "bash-source"),
 		...shellRows("zsh-auto", "yes", "reported", "zsh-init"),
 		...shellRows("zsh-init", "no", "not-reported", "zsh-auto"),
-		f(
-			"ide.env-load-trusted",
-			"exit 0, loaded 1",
-			"ide.env-load-untrusted",
-			IDE,
-		),
-		f(
-			"ide.env-load-untrusted",
-			"exit 1, loaded 0",
-			"ide.env-load-trusted",
-			IDE,
-		),
-		f("ide.gate-denied", "exit 1, loaded 0", "ide.gate-allowed", IDE),
-		f("ide.gate-allowed", "exit 0, loaded 0", "ide.gate-denied", IDE),
 		f("pane.inside", "exit 0, its own pane", "pane.outside", PANE),
 		f("pane.outside", "exit 1, no pane", "pane.inside", PANE),
 		f(
@@ -786,21 +764,6 @@ const SEPARATE_SAVED = "-(me pane) -*(tab) + au-tab*(window)";
 const FIRST_TAB_SEEN = "-*(me pane) -(tab) + au-tab*(window)";
 
 export const CAUSES: Cause[] = [
-	{
-		id: "detect-without-tools",
-		text: "The detect of 1.313, which `workflow list` also runs, starts python3 for the workspace identity and fails to without it; the candidate builds the identity with shell builtins (BDF-app.first-prompt-developer-tools-dialog).",
-		fails: [],
-		differs: [
-			{ value: "ide.detect.developer-tools", release: "2", candidate: "0" },
-			{ value: "ide.detect.text", release: "*", candidate: "*" },
-			{
-				value: "ide.workflow-list.developer-tools",
-				release: "2",
-				candidate: "0",
-			},
-			{ value: "ide.workflow-list.text", release: "*", candidate: "*" },
-		],
-	},
 	{
 		id: "undone-window-joins-tabs",
 		text: "In 1.313 undoing a closed window brings the same shells back as a tab of another window, without its custom tab name, so the saved layout holds one window of three tabs (BDF-app.undone-window-joins-tabs). The candidate has the fix: the undone window comes back as a window of its own with its name, as opened, and the saved layout holds two windows. A candidate run with 1.313's layout is a finding.",
@@ -1155,7 +1118,20 @@ export interface AutoFile {
 	text: string;
 }
 
-const parse = (file: AutoFile) => JSON.parse(file.text) as AutoRecord;
+/**
+ * Values of the `yen ide` facts that the ide-removal decision
+ * (`rebuild/decisions.json`) dropped; records of earlier runs still hold them.
+ */
+const RETIRED_VALUE = /^ide\./;
+
+const parse = (file: AutoFile): AutoRecord => {
+	const r = JSON.parse(file.text) as AutoRecord;
+	if (r.values)
+		r.values = Object.fromEntries(
+			Object.entries(r.values).filter(([k]) => !RETIRED_VALUE.test(k)),
+		);
+	return r;
+};
 const nameOf = (file: AutoFile) => basename(file.path, ".json");
 /** Whether a file is a declared record of the run it names. */
 const declared = (file: AutoFile) =>
@@ -1215,6 +1191,7 @@ export function autoFindings(
 	pins: Pins,
 	forbid: string[],
 	causes: Cause[] = CAUSES,
+	decisions: Decision[] = [],
 ): string[] {
 	const table = new CauseTable(causes);
 	const names = files.map(nameOf);
@@ -1239,7 +1216,8 @@ export function autoFindings(
 		...table.required(records),
 		...table.unused(),
 	);
-	if (rows !== autoRows(files, causes)) out.push(`${AUTO_ROWS} is stale`);
+	if (rows !== autoRows(files, causes, rowsOf(rows), decisions))
+		out.push(`${AUTO_ROWS} is stale`);
 	return out;
 }
 
@@ -1252,10 +1230,31 @@ export function refreshed(file: AutoFile): AutoFile {
 	return { path: file.path, text: canonicalJson({ ...r, values }) };
 }
 
-/** One row per run and fact (`guest-automation`, GAU). */
-export function autoRows(files: AutoFile[], causes: Cause[] = CAUSES): string {
+/**
+ * One row per run and fact (`guest-automation`, GAU), and each committed row
+ * of a fact that a decision retired, carried as retired.
+ */
+export function autoRows(
+	files: AutoFile[],
+	causes: Cause[] = CAUSES,
+	committed: Row[] = [],
+	decisions: Decision[] = [],
+): string {
+	const carried = carryRetiredRows({
+		set: AUTO_SET,
+		kind: "record",
+		fresh: freshRows(files, causes),
+		committed,
+		decisions,
+	});
+	if (carried.findings.length > 0)
+		throw new Error(carried.findings.map((f) => f.problem).join("; "));
+	return canonicalJsonl(carried.rows);
+}
+
+function freshRows(files: AutoFile[], causes: Cause[]): Row[] {
 	const table = new CauseTable(causes);
-	const rows = files.flatMap((file): Row[] => {
+	return files.flatMap((file): Row[] => {
 		const r = parse(file);
 		const run = AUTO_RUNS[r.id];
 		if (!run) return [];
@@ -1275,7 +1274,12 @@ export function autoRows(files: AutoFile[], causes: Cause[] = CAUSES): string {
 			source: x.from,
 		}));
 	});
-	return canonicalJsonl(rows);
+}
+
+/** The committed GAU rows of a tree. */
+export function readAutoRows(root: string): Row[] {
+	const path = join(root, AUTO_ROWS);
+	return existsSync(path) ? rowsOf(readFileSync(path, "utf8")) : [];
 }
 
 /** The committed records of a tree. */
@@ -1314,7 +1318,14 @@ export function checkAuto(
 	const files = readAuto(root);
 	const path = join(root, AUTO_ROWS);
 	const rows = existsSync(path) ? readFileSync(path, "utf8") : "";
-	const findings = autoFindings(files, rows, readPins(root), forbid, causes);
+	const findings = autoFindings(
+		files,
+		rows,
+		readPins(root),
+		forbid,
+		causes,
+		readDecisions(root),
+	);
 	const failed = findings.length > 0;
 	return {
 		status: failed ? 1 : 0,

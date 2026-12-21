@@ -17,11 +17,11 @@ import {
 	eventsJob,
 	INPUT_CHUNKS,
 	INPUT_LINES,
-	ideJob,
 	inputJob,
 	inputText,
 	loadJob,
 	type Places,
+	paneReportJob,
 	READER_PL,
 	RESIZE_PL,
 	readerJob,
@@ -146,7 +146,7 @@ const FOLDERS: Record<Family, readonly string[]> = {
 const JOBS: Record<Family, Record<string, string>> = {
 	shell: {
 		"bash-plain": resizeJob(P, "resize-off", SIZES_OFF),
-		"bash-source": ideJob(P),
+		"bash-source": paneReportJob(P),
 		load: loadJob(P),
 		resize: resizeJob(P, "resize"),
 		attach: attachJob(P),
@@ -214,8 +214,6 @@ export function filesOf(family: Family): Record<string, string> {
 		[`${bin}/cut.sh`]: cutSh(P),
 		[`${bin}/serving.pl`]: SERVING_PL,
 		[`${bin}/serving.sh`]: servingSh(P),
-		[`${AU_DIR}/proj/package.json`]: '{"name":"fixture"}',
-		[`${AU_DIR}/proj/.env`]: "YEN_AU_VALUE=1",
 		...Object.fromEntries(
 			["python3", "git", "swift"].map((n) => [`${AU_DIR}/stub/${n}`, stub(n)]),
 		),

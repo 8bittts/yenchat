@@ -20,7 +20,6 @@ import {
 } from "../../scripts/rebuild/lib/guest-auto-check";
 import {
 	CUTS,
-	IDE_COMMANDS,
 	inputText,
 	SIZES,
 	TOOLS,
@@ -104,23 +103,10 @@ const looks = (
 	};
 };
 
-function ideMarkers(app: AppKind): Markers {
-	const exits: Record<string, string> = {
-		"env-load-untrusted": "1",
-		"gate-denied": "1",
-	};
-	const commands = Object.fromEntries(
-		IDE_COMMANDS.map(({ id }) => {
-			const detects = id === "detect" || id === "workflow-list";
-			const tools = detects && app === "release" ? 2 : 0;
-			return [
-				`ide_${id}`,
-				`${exits[id] ?? "0"}|${hex(`${id}${tools}`)}|${id === "env-load-trusted" ? 1 : 0}|${tools}`,
-			];
-		}),
-	);
-	return { ...commands, pane_inside: "0|1", pane_outside: "1|0" };
-}
+const paneMarkers = (): Markers => ({
+	pane_inside: "0|1",
+	pane_outside: "1|0",
+});
 
 const sizes = (list: string[], works: boolean): Markers => ({
 	start: "36x96",
@@ -195,7 +181,7 @@ function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 			...BASH_LAUNCH.map((l, i) => shellMarkers(l, i + 1)),
 		),
 		"au-shells-zsh": shellMarkers("zsh-auto", 9),
-		"au-result-ide": ideMarkers(app),
+		"au-result-ide": paneMarkers(),
 		"au-result-resize": sizes(SIZES, true),
 		"au-result-resize-off": sizes(SIZES_OFF, false),
 		"au-result-attach-peer": attach(CUTS, "peer"),

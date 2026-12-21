@@ -68,12 +68,6 @@ const ALLOWED = new Map<string, string[]>([
 			"YEN and its CLI never read, write, move or delete `~/.config/yen/ide` or `~/.config/yen/agents`.",
 		],
 	],
-	[
-		"scripts/00-scripts-readme.md",
-		[
-			"Runs shells, `yen ide`, resize, loopback attach and cycles, or AppleScript, undo-close and saved windows, of one app in a guest clone (`tests/252`)",
-		],
-	],
 ]);
 
 const OWNER_DOCS = [

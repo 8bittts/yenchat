@@ -71,6 +71,32 @@
 					"EWS-palette-cache-limits",
 					"EWS-pr-review-trust"
 				],
+				"guest-automation": [
+					"GAU-06221765fba5",
+					"GAU-0b19268aaebc",
+					"GAU-0f5e2d8a232d",
+					"GAU-12b42de3e6c0",
+					"GAU-20d15a167d50",
+					"GAU-352bec9d9c95",
+					"GAU-3553a9a21389",
+					"GAU-39afa3ecbfe2",
+					"GAU-3c1beea70754",
+					"GAU-43e4f27d7ad6",
+					"GAU-56bc7648f6e5",
+					"GAU-61969beb46dd",
+					"GAU-7934d469670c",
+					"GAU-8f1c681a2a93",
+					"GAU-a82925421943",
+					"GAU-aaffe2cd9cd5",
+					"GAU-b0861c1f8a4b",
+					"GAU-b60bd4dc155d",
+					"GAU-ca52be636c8d",
+					"GAU-d03fd6473fcd",
+					"GAU-d09d5af34b12",
+					"GAU-d921d59ca220",
+					"GAU-eda4af795ecc",
+					"GAU-fac68f51f359"
+				],
 				"inventory-groups": [
 					"INV-ide-surfaces",
 					"INV-macos-git-review"

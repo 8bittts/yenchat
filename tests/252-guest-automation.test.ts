@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -46,11 +47,11 @@ import {
 	appRuns,
 	attachJob,
 	EVENT_IDS,
-	ideJob,
 	inputJob,
 	inputText,
 	NO_SESSION,
 	type Places,
+	paneReportJob,
 	READER_PL,
 	SERVING_PL,
 	shellFacts,
@@ -499,12 +500,6 @@ describe("the facts", () => {
 			SHELL,
 			set("au-shells-bash", "bash-source.folder", "not-reported"),
 			"bash-source.folder is not-reported, not reported",
-		],
-		[
-			"an untrusted env file that loads",
-			SHELL,
-			set("au-result-ide", "ide_env-load-untrusted", `0|${digest}|1|0`),
-			"ide.env-load-untrusted is exit 0, loaded 1, not exit 1, loaded 0",
 		],
 		[
 			"a pane report for another pane",
@@ -1198,7 +1193,7 @@ describe("every control can pass", () => {
 		(r) =>
 			set(to[0], to[1], r.seen[from[0]]?.[from[1]] ?? "")(r);
 	const [ON, OFF] = ["au-result-events", "au-result-events-off"];
-	const ide = (from: string, to: string) =>
+	const pane = (from: string, to: string) =>
 		copy(["au-result-ide", from], ["au-result-ide", to]);
 	const exit = (code: string, step: string, key = "exit") =>
 		set(step, key, code);
@@ -1220,18 +1215,8 @@ describe("every control can pass", () => {
 		};
 	/** What makes each control that is not a shell's or an event's pass. */
 	const PASS: Record<string, Change> = {
-		"ide.env-load-trusted": ide(
-			"ide_env-load-trusted",
-			"ide_env-load-untrusted",
-		),
-		"ide.env-load-untrusted": ide(
-			"ide_env-load-untrusted",
-			"ide_env-load-trusted",
-		),
-		"ide.gate-denied": ide("ide_gate-denied", "ide_gate-allowed"),
-		"ide.gate-allowed": ide("ide_gate-allowed", "ide_gate-denied"),
-		"pane.inside": ide("pane_inside", "pane_outside"),
-		"pane.outside": ide("pane_outside", "pane_inside"),
+		"pane.inside": pane("pane_inside", "pane_outside"),
+		"pane.outside": pane("pane_outside", "pane_inside"),
 		"resize.allowed": all(
 			set("au-result-resize-off", "size_1", "20x60|20x60"),
 			set("au-result-resize-off", "size_2", "25x67|25x67"),
@@ -1384,15 +1369,15 @@ describe("the two apps", () => {
 	});
 
 	test("a cause stands only for its own values, and only while it is used", () => {
-		expect(
-			broken(
-				SHELL,
-				set("au-result-ide", "ide_detect", `0|${"ab".repeat(32)}|0|1`),
-			),
-		).toEqual([
-			"ide.detect.developer-tools differs with no cause: 2 in 1.313, 0 or 1 in the candidate",
-			"cause detect-without-tools is unused: ide.detect.developer-tools",
-		]);
+		const other = findings(
+			changed(SCRIPT, set("au-result-undo", "undo_again", "maybe")),
+		);
+		expect(other).toContain(
+			"undo.answer.again differs with no cause: true in 1.313, maybe in the candidate",
+		);
+		expect(other).toContain(
+			"cause undo-answers-with-none-due is unused: undo.answer.again",
+		);
 		const unused: Cause = {
 			id: "none",
 			text: "",
@@ -1987,7 +1972,7 @@ close $f
 		]);
 	});
 
-	test("the ide job reads trust, gates and the pane's report from the CLI", () => {
+	test("the pane report job reads the pane's report from the CLI", () => {
 		const dir = realpathSync(temp());
 		const p = { app: `${dir}/app`, peer: "", se: dir, au: dir, ssh: "" };
 		for (const d of [
@@ -1998,8 +1983,6 @@ close $f
 			"app/Contents/Resources/bin",
 		])
 			mkdirSync(join(dir, d), { recursive: true });
-		writeFileSync(join(dir, "proj/package.json"), '{"name":"fixture"}\n');
-		writeFileSync(join(dir, "proj/.env"), "YEN_AU_VALUE=1\n");
 		const program = (path: string, text: string) =>
 			writeFileSync(join(dir, path), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
 		program(
@@ -2008,13 +1991,12 @@ close $f
 		);
 		for (const n of ["python3", "git", "swift"])
 			program(`stub/${n}`, `echo ${n} >> "${dir}/out/shims.txt"; exit 1`);
-		spawnSync("/bin/sh", ["-c", ideJob(p)], {
+		spawnSync("/bin/sh", ["-c", paneReportJob(p)], {
 			env: {
 				NODE_ENV: "test",
 				HOME: join(dir, "home"),
 				PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
 				TMPDIR: `${dir}/`,
-				YEN_IDE_LSP_SOCKET_DIR: join(dir, "lsp"),
 				YEN_SURFACE_ID: "AAAAAAAA-0000-4000-8000-000000000001",
 			},
 		});
@@ -2024,17 +2006,10 @@ close $f
 				.split("\n")
 				.map((l) => l.split("=") as [string, string]),
 		);
-		const exitAndLoad = (id: string) => {
-			const [exit, , loaded, tools] = (lines.get(`ide_${id}`) ?? "").split("|");
-			return [exit, loaded, tools];
-		};
-		expect(exitAndLoad("detect")).toEqual(["0", "0", "0"]);
-		expect(exitAndLoad("env-load-untrusted")).toEqual(["1", "0", "0"]);
-		expect(exitAndLoad("env-load-trusted")).toEqual(["0", "1", "0"]);
-		expect(exitAndLoad("gate-denied")).toEqual(["1", "0", "0"]);
-		expect(exitAndLoad("gate-allowed")).toEqual(["0", "0", "0"]);
 		expect(lines.get("pane_inside")).toBe("0|1");
 		expect(lines.get("pane_outside")).toBe("1|0");
+		expect([...lines.keys()].sort()).toEqual(["pane_inside", "pane_outside"]);
+		expect(existsSync(join(dir, "out/shims.txt"))).toBe(false);
 	}, 60_000);
 
 	test("the reader counts the lines it gets up to the end word", () => {

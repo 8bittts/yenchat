@@ -1,4 +1,4 @@
-// Bash and zsh panes, `yen ide` in a project, a loopback remote attach, window
+// Bash and zsh panes, the pane report, a loopback remote attach, window
 // resize, repeated cycles, AppleScript, undo-close and saved windows of 1.313
 // and the candidate, in disposable clones of the guest baseline
 // (`_docs/16-rebuild.md` → Shells, AppleScript and cycles in the guest).
@@ -25,6 +25,7 @@ import {
 	machinePrivacyContext,
 	sha256,
 } from "../lib/rebuild-data";
+import { readDecisions } from "../lib/rebuild-decisions";
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
@@ -52,10 +53,12 @@ import {
 	AUTO_ROWS,
 	type AutoRecord,
 	autoRows,
+	CAUSES,
 	checkAuto,
 	factsOf,
 	keptBy,
 	readAuto,
+	readAutoRows,
 	recorded,
 	refreshed,
 	type Seen,
@@ -517,7 +520,15 @@ function check(forbid: string[], write: boolean): void {
 	if (write) {
 		const files = readAuto(REPO_ROOT).map(refreshed);
 		for (const f of files) writeChecked(f.path, f.text);
-		writeChecked(AUTO_ROWS, autoRows(files));
+		writeChecked(
+			AUTO_ROWS,
+			autoRows(
+				files,
+				CAUSES,
+				readAutoRows(REPO_ROOT),
+				readDecisions(REPO_ROOT),
+			),
+		);
 	}
 	const report = checkAuto(REPO_ROOT, forbid);
 	for (const line of report.kept) console.log(line);
