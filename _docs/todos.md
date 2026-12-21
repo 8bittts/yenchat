@@ -58,13 +58,15 @@ A shared item that a kept surface still calls stays, and loses only its IDE call
 Work in this order, because each step removes the callers of the next.
 Do not build a new check for a row this removal retires.
 
-- [ ] **Inventory and rulings.** List every file, symbol, variable, row, test and sentence the IDE features own, and give each shared item one disposition: go, keep, or keep without its IDE call.
-  The measured start: `yen-cli/lib/ide` and `yen-cli/commands/core/ide` hold 31 files and 36,454 of the CLI's 44,643 lines, and those files call `python3` 214 times.
-  The zsh and bash integration files carry 62 and 67 lines that name the IDE hooks or variables, and each pane starts `yen ide detect` at startup and on every `cd`.
-  `Features/Review` holds 17 Swift files and 6,035 lines, and the palette catalog names 23 `IDE:` actions.
-  A whole-word search finds the features in 85 Bun test files, 5 Swift test files and 26 row sets, among them all 72 rows of `entry-ide-flags.jsonl` and 368 of the 544 rows of `entry-cli.jsonl`.
-  Rule on each of these before a code change: `yen-cli/lib/git-review-tools.sh` and `yengit`, the `YEN_PROJECT_*` variables, the `ide` folder the palette reads, the `yen-cli/fixtures/ide-benchmark` packages, and each bundled tool whose last caller goes.
-  The review workspaces call `git` and `gh` directly, and `yen agents` sources two IDE library files, so neither falls with `yen ide` on its own; each goes by the operator's scope, and the operator can keep one by name before its step starts.
+Rulings from the inventory:
+
+- **Goes:** `yen-cli/commands/core/ide`, `yen-cli/lib/ide` and `yen-cli/fixtures/ide-benchmark` (36,454 of the CLI's 44,743 lines, with 214 `python3` lines); `yen-cli/commands/core/agents`; the IDE hooks, variables, `yenide`, `yenwhy` and the `??` alias in the zsh and bash integration (about 400 lines); the 23 `IDE:` palette actions; the palette's file, content, symbol, diagnostic and history results; and `Features/Review` with the workflow trust model (about 6,900 Swift lines).
+- **Stays:** the Git drawer and `GitBranchResolver`, which have no IDE dependency; `yengit` and `yen-cli/lib/git-review-tools.sh`; and every bundled tool, because none was used only by an IDE feature.
+- **Moves:** the file browser's edit key runs `yen-yazi-edit`, which sources `lib/ide/editor-handoff.sh`, so that helper moves to `yen-cli/lib/` before the folder goes; the process runner the Git drawer uses moves out of `Features/Review` under a name without `IDE`.
+- **User state:** 1.313 writes `~/.config/yen/ide` only when a user runs a `yen ide` command, and `~/.config/yen/agents` for the board; the candidate reads and writes neither.
+- **Kept 1.313 shells:** a shell that a persistent session keeps across the update still calls `yen ide detect`, `yen ide env load` and `yen ide history add` through the new CLI; its integration evaluates only `export NAME=` lines, so the retirement line cannot inject code.
+- **What it buys:** no process starts at pane start or on `cd`, and seven recorded 1.313 defects go with the code, among them the developer-tools dialog and the folder-access prompt at the first prompt; the bundle loses only about 1.3 MB.
+
 - [ ] **State the new contracts as failing tests.** Commit each test before the change that makes it pass.
   `yen ide` and `yen agents` with any arguments print one retirement line to standard error and exit 127, the form the retired `chat`, `mail` and `calendar` commands use, and start no other process.
   A new pane starts no background process from the shell integration, at startup or on `cd`, and exports no `YEN_IDE_*` or `YEN_PROJECT_*` variable.
@@ -73,21 +75,24 @@ Do not build a new check for a row this removal retires.
   A scan of the tracked tree for each removed path, command, variable and symbol finds zero references outside the retirement line, the decision record and the retired rows; the scan fails when its identifier list or its file set is empty.
 - [ ] **Remove the CLI family and the shell hooks.** Delete `yen-cli/lib/ide`, `yen-cli/commands/core/ide`, `yen-cli/commands/core/agents`, their fixtures, help entries and completions, and every `_yen_ide_*` function and call in the zsh and bash integration.
   Keep `yen web`, `yen pane`, `yen sessions`, `yen usage`, `yen config`, `yen reload`, `yen update` and the tool launchers unchanged, and prove each with its existing tests.
-  `yen web` keeps one `python3` call today; record whether the shipped CLI still needs `python3` anywhere.
+  `yen web` keeps one `python3` line and the moved editor helper runs `python3` to split a command; record each remaining call, because on a Mac without the Command Line Tools each one opens the install dialog.
   Check the zmx build input id after the edit; if it moved, vendor zmx again from this branch.
 - [ ] **Remove the native surfaces.** Delete the review workspaces (`Features/Review`), the `IDE:` and review palette actions, the palette's project search, and their menu items, shortcuts, settings rows and tests.
   Remove the same files from the tracked host's source list and target membership, and give each removed native test a disposition in `52-compare-native-lane.ts --dispositions`.
+  Compile the merged tree once before the row work starts, because the builders run no native build.
   Verify in the signed verify copy that the palette, the menus and Settings show no removed entry and no empty group; this needs the Mac's screen.
-- [ ] **Remove what only the IDE features used.** Drop each bundled tool, helper and resource with no remaining caller, with its notice, its vendor audit entry, its fingerprint entry and its place in the arm64 policy list.
-  Prove the vendor and license checks still fail on a missing input, and that the notices file lists nothing the bundle no longer holds.
-- [ ] **Leave the user's state alone.** 1.313 writes IDE state under `~/.config/yen/ide` and agent state under `~/.config/yen/agents`.
-  The candidate must not read, write, move or delete either folder, and 1.313 must find both intact after a rollback.
+- [ ] **Correct the release checks that count or name the removed files.** `scripts/03-verify-components.sh` runs three `yen ide` status commands, `scripts/04-verify-branding.sh` check 49 requires three `IDE:` palette actions, and `scripts/lib/bundle-required-resources.txt` counts the CLI folders.
+  Each edited check must still fail on a missing input.
+- [ ] **Leave the user's state alone.** The candidate must not read, write, move or delete `~/.config/yen/ide` or `~/.config/yen/agents`, and 1.313 must find both intact after a rollback.
   A config file, keybinding or saved window that names a removed action must load with no error and no crash; state what the user sees for each.
   Replace the three automated upgrade rows that cover agent state, IDE records and IDE trust with rows that state this, and prove each in the guest with a control.
-- [ ] **Retire the rows.** Give every acceptance row the removal makes untrue the disposition `removed` with a reference to the decision, in the generator that owns the row, and never by hand in a row file.
+- [ ] **Retire the rows.** Give every acceptance row the removal makes untrue the status `not-applicable` with a reason that cites the decision, in the generator that owns the row, and never by hand in a row file; never reuse a retired id.
   A removed command row then passes only when the candidate prints the retirement line; a row that still expects the 1.313 behavior fails.
-  Each generator fails on an IDE row with no disposition and on a `removed` row whose surface the candidate still ships.
-  Remove the pane facts `ide-auto-context` and `ide-cleanup-on-exit` from `PANE_FACTS`, and recount the rows that wait for the tools base in `scripts/rebuild/lib/guest-sessions-ess.ts` and in Phases 2 and 5 below.
+  `40-entry-universe.ts` reads the universe from the checkout, so retire the rows that cite a vanished item in the same change, or `41-entry-coverage.ts` fails.
+  Each generator fails on a retired row whose surface the candidate still ships.
+  Add the rows the removal needs: the retirement line, no hook and no variable in a new pane, untouched IDE and agent state after the update, a kept 1.313 shell with a clean prompt on `cd`, and the file browser's edit key.
+  Rewrite `UPG-kept-shell-cli`, which today proves that a kept 1.313 shell gets `YEN_PROJECT_ROOT` from the candidate, and retarget the control `CGT-control.name-in-allowed-text`, which edits a file under `lib/ide`.
+  Remove the pane facts `ide-auto-context`, `ide-auto-history-env` and `ide-cleanup-on-exit` from `PANE_FACTS`, and recount the rows that wait for the tools base in `scripts/rebuild/lib/guest-sessions-ess.ts` and in Phases 2 and 5 below.
   Rerun `validate.ts`, every `--check` and the source reconciliation, and require zero uncovered rows.
 - [ ] **Align the internal documentation.** Run `/docs` across `_docs/`, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `yen-cli/00-core-readme.md`, the script and test readmes and the skill procedures.
   The owners with the most text are [12-commands.md](12-commands.md), [13-desktop-features.md](13-desktop-features.md), [01-architecture.md](01-architecture.md), [04-security.md](04-security.md) and [14-file-browser.md](14-file-browser.md).
@@ -103,7 +108,7 @@ Do not build a new check for a row this removal retires.
   The hero and taglines stay locked: propose wording for each one the removal makes inaccurate, and change one only after the operator picks.
 - [ ] **Exit.** The zero-reference scan passes, and the declared gates pass with no skipped test that was not skipped before.
   Measure what the removal bought against 1.313 with the `/benchmark` rules: the size of the bundled CLI and of the app bundle, and the time from pane start to first prompt in zsh and in bash.
-  The operator approves the next signed build; then renew every guest record against it and run the native lanes.
+  The operator approves the next signed build; then renew the 54 guest records and 6 build records that name `89092a06`, and run the native lanes.
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
@@ -124,10 +129,11 @@ Do not build a new check for a row this removal retires.
   The earlier guest records are renewed against the candidate; one build-toolchain cause covers the differences from the reference bundle, and [the rebuild guide](16-rebuild.md) lists its exact scope.
   A failed guest run prints `last_finished_step`, which names the step before the one that failed.
   Keep the two-reading load gate between guest runs: with one reading, the 1.313 run `up-u2a` sampled before the Dock's icon plug-in had read, and `UPG-floor.pref.custom-icon-v1` failed until that run was repeated.
-- [ ] Decide how a later build of one commit is admitted on Xcode 27.3.
-  Two builds of one commit at one path differ in 1,071 bytes of the main executable: `LC_UUID`, and which of two GOT slots bound to `_objc_msgSend` each stub loads.
-  Look first for a link setting or an input order that fixes the slot choice; otherwise write a proof that sets exactly these bytes aside, with a failing test first.
-  Until then `sameBuildFindings` admits no second build, and the pair fixture stays the Xcode 27.2 pair.
+- [ ] Decide whether a link-variant later build is admitted on Xcode 27.3.
+  Two builds of one commit at one path differ in 1,071 bytes of the main executable: 16 in `LC_UUID` and 1,055 stub loads of two GOT slots that both bind `_objc_msgSend`.
+  `sameBuildFindings` admits such a build only when both builds' bundle records hold equal link forms (`scripts/rebuild/lib/link-variant.ts`), and `107-link-variant.ts` admits the real pair.
+  The pinned candidate's `parity-bundle.json` holds no link forms, so no second build is admitted until `49 --bundle` records the first build again.
+  First test `-Xlinker -objc_stubs_small` in two builds of one commit at one path, with the build that carries the IDE removal; if the unsigned executables are byte-equal, prefer the setting and keep the proof as a guard.
   A Homebrew upgrade of `node` or `python3` makes the candidate host-tools pin stale; renew it with `86 --trace-tools` before the next build.
 - [ ] Make the tools base for the guest rows that need developer tools.
   Mount the host's Xcode read-only into a guest clone and point `DEVELOPER_DIR` at it through a link named `Xcode.app`.
