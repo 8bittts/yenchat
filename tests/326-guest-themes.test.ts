@@ -93,9 +93,14 @@ describe("the step scripts", () => {
 				...steps,
 			]) {
 				expect(s.script).not.toMatch(/^set -e/m);
-				const exits = s.script.match(/\bexit [1-9]/g)?.length ?? 0;
+				// The shell's own exits: not the programs a heredoc writes, and
+				// not a quoted `perl -e` text, whose failure the shell catches.
+				const shell = s.script
+					.replace(/<<'YEN_TH_FILE'[^\n]*\n[\s\S]*?\nYEN_TH_FILE/g, "")
+					.replace(/'[^'\n]*'/g, "''");
+				const exits = shell.match(/\bexit [1-9]/g)?.length ?? 0;
 				const stops =
-					s.script.match(/^stop\(\) \{ echo "stopped=\$1"; exit 1; \}$/gm)
+					shell.match(/^stop\(\) \{ echo "stopped=\$1"; exit 1; \}$/gm)
 						?.length ?? 0;
 				expect({ step: s.name, exits }).toEqual({ step: s.name, exits: stops });
 			}
@@ -239,6 +244,8 @@ function enginedColors(rig: Rig): Record<string, string> {
 	return out;
 }
 
+const ESC = String.fromCharCode(27);
+const BEL = String.fromCharCode(7);
 const rgb = (h: string) =>
 	`rgb:${[0, 2, 4].map((i) => h.slice(i, i + 2).repeat(2)).join("/")}`;
 
@@ -269,7 +276,9 @@ function runSweep(rig: Rig, mode: string): Promise<number | null> {
 		},
 	);
 	let buf = "";
-	const query = /\x1b\](1[01]);\?\x07|\x1b\]4;(\d+);\?\x07|\x1b\[c/;
+	const query = new RegExp(
+		`${ESC}\\](1[01]);\\?${BEL}|${ESC}\\]4;(\\d+);\\?${BEL}|${ESC}\\[c`,
+	);
 	child.stdout.on("data", (d: Buffer) => {
 		buf += d.toString("latin1");
 		for (;;) {
@@ -321,9 +330,12 @@ function rig(control: boolean): Rig {
 	for (const name of COLON_FREE_THEMES)
 		writeFileSync(join(r.themes, name), themeText(name));
 	writeFileSync(join(r.themes, "Partial"), themeText("Partial", ["bg"]));
+	// The stand-in `yen reload` returns at once and the engine applies the
+	// config 0.2 s later, as the real signal does, so only the sentinel tells
+	// the sweep when the new colors are there.
 	writeFileSync(
 		r.yen,
-		`#!/bin/sh\n[ "$1" = reload ] || exit 2\ncp "$TH_TEST_CONFIG" "$TH_TEST_APPLIED" || exit 1\necho "Configuration reloaded"\n`,
+		`#!/bin/sh\n[ "$1" = reload ] || exit 2\n( sleep 0.2; cp "$TH_TEST_CONFIG" "$TH_TEST_APPLIED.tmp" && mv "$TH_TEST_APPLIED.tmp" "$TH_TEST_APPLIED" ) > /dev/null 2>&1 &\necho "Configuration reloaded"\n`,
 	);
 	chmodSync(r.yen, 0o755);
 	// The launch config after the app's repair: the shipped name, or the
