@@ -177,30 +177,33 @@ describe.skipIf(process.platform !== "darwin")("the text scan", () => {
 		);
 	});
 
-	const IDE = `${RES}/lib/ide/lsp.sh`;
+	const HELD = `${RES}/lib/common.sh`;
+	const HELD_TEXT = '/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen"';
 
 	test("fails on the name beside an allowed text", () => {
 		const app = textApp();
 		addSources(app);
-		appendFileSync(join(app, IDE), `# ${NAME}\n`);
+		appendFileSync(join(app, HELD), `# ${NAME}\n`);
 		const r = scan(app);
 		expect(r.found).toEqual([
-			expect.stringMatching(/^text:ghostty\|app:.*\/lsp\.sh:\d+\|# Ghostty$/),
+			expect.stringMatching(
+				/^text:ghostty\|app:.*\/common\.sh:\d+\|# Ghostty$/,
+			),
 		]);
 		expect(r.status).toBe(2);
 	});
 
 	test.each([
-		["more often", (s: string) => `${s}\n    "ghostty",\n`, 2],
-		["less often", (s: string) => s.replace('    "ghostty",', ""), 0],
+		["more often", (s: string) => `${s}\n# ${HELD_TEXT}\n`, 2],
+		["less often", (s: string) => s.replace(HELD_TEXT, ""), 0],
 	])("fails when an allowed text is there %s", (_, edit, count) => {
 		const app = textApp();
 		addSources(app);
-		const path = join(app, IDE);
+		const path = join(app, HELD);
 		writeFileSync(path, edit(readFileSync(path, "utf8")));
 		const r = scan(app);
 		expect(r.found).toEqual([
-			`text:allowance|app:${IDE}|holds an allowed text ${count} times, not 1:     "ghostty",`,
+			`text:allowance|app:${HELD}|holds an allowed text ${count} times, not 1: ${HELD_TEXT}`,
 		]);
 		expect(r.status).toBe(2);
 	});
