@@ -151,14 +151,6 @@ Core:
 Apps:
   browse (files, fm)  File browser
 
-System Tools:
-  btop (monitor, resources)  System monitor (bundled btop)
-  fastfetch (fetch, fast)  System info display (bundled fastfetch)
-  bios  System info display (YEN BIOS logo)
-
-Git:
-  yengit (lazygit, gitlazy, gityen)  Git TUI (bundled lazygit, primary command)
-
 Settings & Updates:
   config (settings, prefs, preferences)  Show config file location
   config reset  Reset to YEN defaults
@@ -167,9 +159,6 @@ Settings & Updates:
 
 Examples:
   yen browse  Open file browser
-  yen btop  Open system monitor
-  yen fastfetch  Show system information snapshot
-  yen yengit  Open Git TUI (bundled lazygit)
   yen config  Show config path
   yen init zsh  Get zsh integration code
 
@@ -415,7 +404,7 @@ suggest_command() {
     fi
 
     # Add built-in commands and app binaries
-    commands+=(help version init web pane sessions usage config reload update btop monitor fastfetch fetch fast bios resources browse files fm lazygit gitlazy yengit gityen settings prefs preferences commands)
+    commands+=(help version init web pane sessions usage config reload update browse files fm settings prefs preferences commands)
 
     # Prefix/substring matching; case-insensitivity via `nocasematch` (bash 3.1+,
     # still Bash 3.x compatible) — no subshell per candidate on this path.
@@ -541,21 +530,6 @@ main() {
         files|fm)
             # Alias: files/fm → browse
             route_command "browse" "$@"
-            ;;
-        monitor|resources)
-            # Alias: monitor/resources → btop
-            route_command "btop" "$@"
-            ;;
-        fetch|fast)
-            # Alias: fetch/fast → fastfetch
-            route_command "fastfetch" "$@"
-            ;;
-        bios)
-            route_command "bios" "$@"
-            ;;
-        gitlazy|gityen)
-            # Alias: gitlazy/gityen → yengit
-            route_command "yengit" "$@"
             ;;
         settings|prefs|preferences)
             # Alias: settings/prefs → config

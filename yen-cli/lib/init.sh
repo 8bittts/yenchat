@@ -3,7 +3,6 @@
 # Source this at the top of every command to handle boilerplate:
 #   - set -e (exit on error)
 #   - Common utilities sourcing
-#   - Lazy library loading via yen_require
 #
 # Usage:
 #   #!/bin/bash
@@ -34,46 +33,6 @@ export LIB_DIR="${LIB_DIR:-$YEN_LIB_DIR}"
 # Always source common.sh - it's small and used by everything
 
 source "${YEN_LIB_DIR}/common.sh"
-
-# =============================================================================
-# LAZY LIBRARY LOADING
-# =============================================================================
-# Load libraries on demand to reduce startup time for simple commands
-
-# Track which libraries have been loaded to avoid double-sourcing
-declare -a _YEN_LOADED_LIBS=()
-
-# Check if a library is already loaded
-_yen_lib_loaded() {
-    local lib="$1"
-    local loaded
-    for loaded in "${_YEN_LOADED_LIBS[@]}"; do
-        [[ "$loaded" == "$lib" ]] && return 0
-    done
-    return 1
-}
-
-# Load a library by name (for future extensibility)
-# Usage: yen_require <library_name>
-yen_require() {
-    local lib="$1"
-
-    # Skip if already loaded
-    if _yen_lib_loaded "$lib"; then
-        return 0
-    fi
-
-    local lib_path="${YEN_LIB_DIR}/${lib}.sh"
-
-    if [[ -f "$lib_path" ]]; then
-        # shellcheck source=/dev/null
-        source "$lib_path"
-        _YEN_LOADED_LIBS+=("$lib")
-    else
-        yen_error "Library not found: $lib"
-        exit 1
-    fi
-}
 
 # =============================================================================
 # HELP GENERATION

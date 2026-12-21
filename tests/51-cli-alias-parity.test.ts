@@ -8,16 +8,12 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
-	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const repoRoot = process.cwd();
-const lazygitAliasPath = join(repoRoot, "yen-cli/commands/core/lazygit");
-const gitlazyAliasPath = join(repoRoot, "yen-cli/commands/core/gitlazy");
-const gityenAliasPath = join(repoRoot, "yen-cli/commands/core/gityen");
 const webCommandPath = join(repoRoot, "yen-cli/commands/core/web");
 const zshIntegrationPath = join(
 	repoRoot,
@@ -50,15 +46,6 @@ function withSandbox(
 
 	writeFileSync(join(libDir, "init.sh"), "#!/bin/bash\n", "utf8");
 	writeFileSync(logFile, "", "utf8");
-
-	writeFileSync(
-		join(cmdDir, "yengit"),
-		`#!/bin/bash
-printf 'yengit\\t%s\\n' "$*" >> "${logFile}"
-`,
-		"utf8",
-	);
-	chmodSync(join(cmdDir, "yengit"), 0o755);
 
 	writeFileSync(
 		join(binDir, "yen"),
@@ -206,12 +193,8 @@ describe("CLI alias parity guards", () => {
 		const output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`;
 
 		expect(res.status).toBe(0);
-		expect(output).toContain("System Tools:");
 		expect(output).toContain("web  Native browser commands");
 		expect(output).toContain("browse (files, fm)");
-		expect(output).toContain("fastfetch (fetch, fast)");
-		expect(output).toContain("yengit (lazygit, gitlazy, gityen)");
-		expect(output).not.toContain("Alias for yengit");
 	});
 
 	test("web command exposes the native browser command contract", () => {
@@ -489,80 +472,6 @@ describe("CLI alias parity guards", () => {
 		expect(statefulPositionalRes.stderr).toContain(
 			"yen web: close does not accept positional arguments",
 		);
-	});
-
-	test("lazygit wrapper commands delegate to yengit at runtime", () => {
-		withSandbox(({ cmdDir, libDir, logFile }) => {
-			const env = {
-				...process.env,
-				YEN_CMD_DIR: join(cmdDir, ".."),
-				YEN_LIB: libDir,
-			};
-
-			for (const wrapper of [
-				lazygitAliasPath,
-				gitlazyAliasPath,
-				gityenAliasPath,
-			]) {
-				const res = spawnSync(wrapper, ["status", "--short"], {
-					cwd: repoRoot,
-					encoding: "utf8",
-					env,
-				});
-				expect(res.status).toBe(0);
-			}
-
-			expect(readLog(logFile)).toEqual([
-				"yengit\tstatus --short",
-				"yengit\tstatus --short",
-				"yengit\tstatus --short",
-			]);
-		});
-	});
-
-	test("fetch and fast route the yen CLI to fastfetch", () => {
-		const root = mkdtempSync(join(tmpdir(), "yen-cli-route-"));
-		try {
-			const logFile = join(root, "calls.log");
-			mkdirSync(join(root, "bin"), { recursive: true });
-			mkdirSync(join(root, "commands", "core"), { recursive: true });
-			writeFileSync(
-				join(root, "bin", "yen"),
-				readFileSync(yenBinPath, "utf8"),
-				"utf8",
-			);
-			chmodSync(join(root, "bin", "yen"), 0o755);
-			symlinkSync(join(repoRoot, "yen-cli/lib"), join(root, "lib"));
-			writeFileSync(
-				join(root, "commands", "core", "fastfetch"),
-				`#!/bin/bash
-printf 'fastfetch\\t%s\\n' "$*" >> "${logFile}"
-`,
-				"utf8",
-			);
-			chmodSync(join(root, "commands", "core", "fastfetch"), 0o755);
-
-			// Development mode: an unset YEN_LIB makes yen resolve lib/ beside bin/.
-			const { YEN_LIB: _appLib, ...env } = process.env;
-			for (const args of [
-				["fetch", "--logo"],
-				["fast", "--brief"],
-			]) {
-				const res = spawnSync(join(root, "bin", "yen"), args, {
-					cwd: root,
-					encoding: "utf8",
-					env,
-				});
-				expect(res.stderr).toBe("");
-				expect(res.status).toBe(0);
-			}
-			expect(readLog(logFile)).toEqual([
-				"fastfetch\t--logo",
-				"fastfetch\t--brief",
-			]);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
 	});
 
 	test("shell integrations route representative aliases back through the YEN CLI", () => {

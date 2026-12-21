@@ -83,9 +83,16 @@ describe("the bundled CLI", () => {
 		expect(existsSync(join(resources, "commands/core/ide"))).toBe(false);
 		expect(existsSync(join(resources, "commands/core/agents"))).toBe(false);
 		expect(existsSync(join(resources, "fixtures"))).toBe(false);
-		expect(
-			readdirSync(join(resources, "commands/core")).length,
-		).toBeGreaterThan(10);
+		expect(readdirSync(join(resources, "commands/core")).sort()).toEqual([
+			"config",
+			"help",
+			"pane",
+			"reload",
+			"sessions",
+			"update",
+			"usage",
+			"web",
+		]);
 	});
 });
 

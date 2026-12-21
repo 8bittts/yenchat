@@ -27,22 +27,6 @@ printf "  ${BOLD}browse (files, fm)${RESET}                 File browser (no cd-
 echo ""
 
 # ─────────────────────────────────────────────────────────────────────────────
-# SYSTEM TOOLS
-# ─────────────────────────────────────────────────────────────────────────────
-printf "${ORANGE}System Tools${RESET}\n"
-printf "  ${BOLD}btop (monitor, resources)${RESET}           System monitor (bundled btop)\n"
-printf "  ${BOLD}fastfetch (fetch, fast)${RESET}             System info display (bundled fastfetch)\n"
-printf "  ${BOLD}bios${RESET}                                System info display (YEN BIOS logo)\n"
-echo ""
-
-# ─────────────────────────────────────────────────────────────────────────────
-# GIT
-# ─────────────────────────────────────────────────────────────────────────────
-printf "${ORANGE}Git${RESET}\n"
-printf "  ${BOLD}yengit (lazygit, gitlazy, gityen)${RESET}   Git TUI (bundled lazygit, primary command)\n"
-echo ""
-
-# ─────────────────────────────────────────────────────────────────────────────
 # SETTINGS & UPDATES
 # ─────────────────────────────────────────────────────────────────────────────
 printf "${ORANGE}Settings & Updates${RESET}\n"

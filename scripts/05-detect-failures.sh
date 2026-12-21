@@ -851,8 +851,9 @@ NESTED_IDS
         grep -q "disableStartupPopups: true" "$RESOURCES/yen/lazygit/config.yml" || fail "Bundled lazygit config missing disableStartupPopups override"
         grep -q "showBottomLine: true" "$RESOURCES/yen/lazygit/config.yml" || fail "Bundled lazygit config missing showBottomLine: true"
     fi
-    for lazygit_cmd in lazygit gitlazy yengit gityen; do
-        [ ! -x "$RESOURCES/commands/core/$lazygit_cmd" ] && fail "CLI command wrapper missing: commands/core/$lazygit_cmd"
+    # 2.000 removed the bundled tools; a command file for one must not ship.
+    for removed_cmd in bios btop monitor resources fastfetch fetch fast yengit lazygit gitlazy gityen; do
+        [ -e "$RESOURCES/commands/core/$removed_cmd" ] && fail "Removed CLI command still bundled: commands/core/$removed_cmd"
     done
 
     # Themes at correct path (Resources/yen/themes/, not Resources/themes/)
