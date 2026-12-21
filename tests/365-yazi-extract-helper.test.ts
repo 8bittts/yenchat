@@ -98,6 +98,22 @@ describe("the file browser config calls no ya", () => {
 		]);
 	});
 
+	test("every preset opener that calls ya is replaced, so none is offered", () => {
+		// Yazi v26.9.1's preset yazi-default.toml calls ya in three openers:
+		// extract, download (ya emit download) and trash (ya pub trash-restore,
+		// ya pub trash-empty). A user [opener] key replaces the preset rules of
+		// the same name whole (yazi-shim/src/toml/traits.rs, HashMap
+		// deserialize_over_with), so an empty list offers nothing.
+		const config = Bun.TOML.parse(read(join(configDir, "yazi.toml"))) as {
+			opener: Record<string, Array<Record<string, unknown>>>;
+		};
+		for (const name of ["extract", "download", "trash"]) {
+			expect(Object.hasOwn(config.opener, name), name).toBe(true);
+		}
+		expect(config.opener.download).toEqual([]);
+		expect(config.opener.trash).toEqual([]);
+	});
+
 	test("the bundle ships the helper and the release check requires it", () => {
 		const phase = read(
 			join(repoRoot, "scripts/lib/bundle-resource-phases/04-yazi.sh"),
