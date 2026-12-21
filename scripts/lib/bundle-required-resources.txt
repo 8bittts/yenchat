@@ -22,7 +22,6 @@ interface-nibs  file Contents/Resources/QuickTerminal.nib
 interface-nibs  file Contents/Resources/Terminal.nib
 interface-nibs  file Contents/Resources/TerminalHiddenTitlebar.nib
 interface-nibs  file Contents/Resources/TerminalTabsTitlebarTahoe.nib
-interface-nibs  file Contents/Resources/TerminalTabsTitlebarVentura.nib
 interface-nibs  file Contents/Resources/TerminalTransparentTitlebar.nib
 
 engine-share    file Contents/Resources/bash-completion/completions/yen.bash

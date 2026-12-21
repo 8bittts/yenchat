@@ -157,8 +157,7 @@ final class WorkspaceTabStrip {
 final class FullscreenWorkspaceControls: NSTitlebarAccessoryViewController {
     weak var terminalWindow: NSWindow?
     private var tabStrip: WorkspaceTabStrip? {
-        if let window = terminalWindow as? TitlebarTabsTahoeTerminalWindow { return window.workspaceTabs }
-        return (terminalWindow as? TitlebarTabsVenturaTerminalWindow)?.workspaceTabs
+        (terminalWindow as? TitlebarTabsTahoeTerminalWindow)?.workspaceTabs
     }
 
     override func viewDidLayout() {

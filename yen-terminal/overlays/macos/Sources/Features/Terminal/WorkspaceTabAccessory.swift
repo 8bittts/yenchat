@@ -114,8 +114,7 @@ final class WorkspaceTabAccessory: NSStackView {
 
     private func alignTitle() {
         updateTrailingContent()
-        let isTitlebar = tabWindow is TitlebarTabsTahoeTerminalWindow || tabWindow is TitlebarTabsVenturaTerminalWindow
-        guard isTitlebar, let content = superview as? NSStackView,
+        guard tabWindow is TitlebarTabsTahoeTerminalWindow, let content = superview as? NSStackView,
               let title = content.views(in: .center).first as? NSStackView,
               title.identifier?.rawValue == "_titleContainerView" else {
             // Other AppKit layouts keep their native title placement.

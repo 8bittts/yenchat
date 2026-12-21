@@ -171,7 +171,6 @@ final class YENUpdateDriver: UpdateDriver {
             accessory.layoutAttribute = .left
             window.insertTitlebarAccessoryViewController(accessory, at: 0)
             let tabs = (window as? TitlebarTabsTahoeTerminalWindow)?.workspaceTabs
-                ?? (window as? TitlebarTabsVenturaTerminalWindow)?.workspaceTabs
             tabs?.place(after: row, as: .currentVersionNotice)
             hideNotice = { [weak window] in
                 tabs?.place(after: nil, as: .currentVersionNotice)
