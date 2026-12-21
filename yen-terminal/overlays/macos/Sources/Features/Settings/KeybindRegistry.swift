@@ -219,8 +219,9 @@ struct KeybindEntry: Identifiable {
     var isReservedFixed: Bool    // true for app-owned shortcuts that the recorder must not assign
     /// Whether this action's config line carries the `global:` prefix — the flag that
     /// makes the hotkey fire while YEN is NOT frontmost. No default is global; the flag
-    /// comes from a user's own `global:` line, and a remap keeps it so the binding stays
-    /// global (`yen_app_has_global_keybinds`).
+    /// comes from a user's own `global:` line or the Shortcuts pane's Quick Terminal
+    /// toggle, and a remap or a Reset keeps it so the binding stays global
+    /// (`yen_app_has_global_keybinds`).
     var isGlobal: Bool
     var conflicts: [KeybindConflict]
 

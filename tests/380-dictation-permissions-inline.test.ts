@@ -111,7 +111,11 @@ describe("dictation permissions in Settings", () => {
 		expect(pane).toMatch(
 			/if controller\.dictationEnabled \{\s*Section \{\s*ForEach\(controller\.dictationPermissionRows\)/,
 		);
-		expect(pane).toContain("SettingsStudioStatusLabel(");
+		// The row view is shared with the Shortcuts pane's Accessibility row.
+		expect(pane).toContain("SettingsPermissionRow(row: row)");
+		expect(
+			body(read(panesPath), "struct SettingsPermissionRow: View"),
+		).toContain("SettingsStudioStatusLabel(");
 		expect(pane).toContain(
 			"controller.performDictationPermissionAction(for: row.destination)",
 		);

@@ -14,21 +14,15 @@ enum KeybindConfigMerger {
             $0.isUserOverride && KeybindRegistry.validationError(for: $0.currentTrigger) == nil
         }
         let overriddenActions = Set(overriddenEntries.map { $0.action })
-        // Which `global:` lines Settings may reclaim. No registry default is global, so the
-        // prefix always comes from the user. A `global:` line whose trigger is NOT that
-        // action's default can only be one Settings wrote for a remap (loadKeybinds marks
-        // any non-default trigger as a user override), so it is ours to reclaim, or Reset
-        // is a no-op and its paired `=unbind` leaves the default trigger dead. One at the
-        // default trigger is hand-written: preserve it, or any unrelated write deletes it.
-        var defaultTriggerByAction: [String: String] = [:]
-        for entry in editableEntries {
-            defaultTriggerByAction[entry.action] = entry.defaultTrigger.configString
-        }
+        // Settings owns every `global:` line with simple trigger syntax for an editable
+        // action, at any trigger, and writes it again from `isGlobal`. loadKeybinds ORs a
+        // user's own prefix into `isGlobal`, so a hand-written line survives an unrelated
+        // write, and turning the Quick Terminal toggle off removes it. Reclaiming a remap's
+        // line is also what lets Reset clear the remap and its paired `=unbind`.
         func ownsGlobalLine(action: String, trigger: String) -> Bool {
             let split = KeybindRegistry.splitGlobalPrefix(trigger)
             guard split.isGlobal, editableActions.contains(action) else { return false }
-            guard let remainder = KeybindRegistry.parseTrigger(split.remainder) else { return false }
-            return remainder.configString != defaultTriggerByAction[action]
+            return KeybindRegistry.parseTrigger(split.remainder) != nil
         }
         let defaultTriggerToEditableActions = Dictionary(
             grouping: editableEntries,
@@ -106,6 +100,11 @@ enum KeybindConfigMerger {
             let prefix = entry.isGlobal ? "global:" : ""
             merged.append("keybind = \(entry.defaultTrigger.configString)=unbind")
             merged.append("keybind = \(prefix)\(entry.currentTrigger.configString)=\(entry.action)")
+        }
+        // A global shortcut at its default trigger needs one line and no unbind: the bind
+        // replaces the built-in binding at the same trigger.
+        for entry in editableEntries where entry.isGlobal && !entry.isUserOverride {
+            merged.append("keybind = global:\(entry.defaultTrigger.configString)=\(entry.action)")
         }
         return merged
     }

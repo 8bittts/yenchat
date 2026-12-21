@@ -2152,8 +2152,7 @@ final class DictationController: NSObject, NSMenuDelegate {
 
         switch Self.permissionSettingsActionPlan(for: destination) {
         case .promptAccessibilityThenOpenPrivacySettings:
-            DictationHotKey.shared.requestAccessibilityPrompt()
-            openPrivacySettings(for: destination)
+            Self.requestAccessibilityThenOpenSettings()
 
         case .requestSpeechRecognitionAuthorization:
             SFSpeechRecognizer.requestAuthorization { [weak self] status in
@@ -2161,7 +2160,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                     self?.refreshPermissionState(showRevocationNotice: false)
                     onRequestFinished?()
                     if Self.shouldOpenPrivacySettingsAfterSpeechAuthorization(status) {
-                        self?.openPrivacySettings(for: destination)
+                        Self.openPrivacySettings(for: destination)
                     }
                 }
             }
@@ -2172,17 +2171,27 @@ final class DictationController: NSObject, NSMenuDelegate {
                     self?.refreshPermissionState(showRevocationNotice: false)
                     onRequestFinished?()
                     if Self.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted) {
-                        self?.openPrivacySettings(for: destination)
+                        Self.openPrivacySettings(for: destination)
                     }
                 }
             }
 
         case .openPrivacySettings:
-            openPrivacySettings(for: destination)
+            Self.openPrivacySettings(for: destination)
         }
     }
 
-    private func openPrivacySettings(for destination: PrivacyDestination) {
+    /// Shows the macOS trust prompt, which adds YEN to the Accessibility list,
+    /// then opens that list in System Settings. The Accessibility rows of
+    /// Settings > Dictation and Settings > Shortcuts run this from their
+    /// buttons; it is the only place YEN asks for the grant.
+    static func requestAccessibilityThenOpenSettings() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        openPrivacySettings(for: .accessibility)
+    }
+
+    private static func openPrivacySettings(for destination: PrivacyDestination) {
         SystemSettingsOpener.open(candidates: destination.urlCandidates + [
             "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
             "x-apple.systempreferences:com.apple.preference.security"

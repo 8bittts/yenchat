@@ -224,6 +224,20 @@ final class SettingsKeybindStore {
         return .recorded
     }
 
+    /// Makes an action's shortcut work while another app is active, or only in YEN.
+    /// The merger writes the `global:` prefix from `isGlobal`.
+    func setGlobal(_ isGlobal: Bool, action: String) {
+        var changed = false
+        for index in entries.indices
+        where entries[index].action == action && entries[index].isEditable && entries[index].isGlobal != isGlobal {
+            entries[index].isGlobal = isGlobal
+            changed = true
+        }
+        if changed {
+            host?.keybindEntriesDidChange()
+        }
+    }
+
     /// The first other entry bound to the same trigger, by key text or key code.
     static func duplicateEntry(of entry: KeybindEntry, in entries: [KeybindEntry]) -> KeybindEntry? {
         let trigger = entry.currentTrigger

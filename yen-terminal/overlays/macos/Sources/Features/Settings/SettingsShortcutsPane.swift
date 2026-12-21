@@ -135,6 +135,7 @@ struct SettingsShortcutsPane: View {
         // be one update behind it.
         let catalog = SettingsShortcutsCatalog.build(from: controller.keybindEntries)
         let sections = catalog.sections
+        let globalShortcuts = controller.globalShortcutSettings
 
         SettingsStudioForm {
             if controller.keybindReloadPending {
@@ -170,6 +171,29 @@ struct SettingsShortcutsPane: View {
                 Section {
                     Text("Loading shortcuts…")
                         .foregroundStyle(.secondary)
+                }
+            }
+
+            Section {
+                Toggle(
+                    isOn: Binding(
+                        get: { controller.globalShortcutSettings.quickTerminalOpensFromAnyApp },
+                        set: { controller.setQuickTerminalOpensFromAnyApp($0) }
+                    )
+                ) {
+                    SettingsStudioLabel(
+                        title: "Open Quick Terminal from Any App",
+                        hint: "Uses the Quick Terminal shortcut while another app is active. Needs Accessibility."
+                    )
+                }
+                .disabled(sections.isEmpty)
+
+                if globalShortcuts.showsAccessibilityRow {
+                    SettingsPermissionRow(
+                        row: DictationPermissionMenuPolicy.row(for: .accessibility, status: .denied)
+                    ) {
+                        controller.performAccessibilityPermissionAction()
+                    }
                 }
             }
 

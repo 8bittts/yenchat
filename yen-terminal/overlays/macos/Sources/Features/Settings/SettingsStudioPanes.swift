@@ -72,6 +72,26 @@ private struct SettingsStudioStatusLabel: View {
     }
 }
 
+/// One macOS permission: its name, what macOS answered, and the button that
+/// asks for it or opens its page in System Settings.
+struct SettingsPermissionRow: View {
+    let row: DictationPermissionRow
+    let action: () -> Void
+
+    var body: some View {
+        LabeledContent(row.name) {
+            HStack(spacing: SettingsSpacing.controlSpacing) {
+                SettingsStudioStatusLabel(isOK: row.status == .allowed, text: row.statusLabel)
+                if let actionTitle = row.actionTitle {
+                    Button(actionTitle, action: action)
+                        .accessibilityLabel(row.actionAccessibilityLabel ?? actionTitle)
+                        .accessibilityHint(row.actionHint ?? "")
+                }
+            }
+        }
+    }
+}
+
 /// A caution line inside a section.
 private struct SettingsStudioCaution: View {
     let text: String
@@ -912,22 +932,6 @@ struct SettingsDictationPane: View {
         return details
     }
 
-    @ViewBuilder
-    private func permissionRow(_ row: DictationPermissionRow) -> some View {
-        LabeledContent(row.name) {
-            HStack(spacing: SettingsSpacing.controlSpacing) {
-                SettingsStudioStatusLabel(isOK: row.status == .allowed, text: row.statusLabel)
-                if let actionTitle = row.actionTitle {
-                    Button(actionTitle) {
-                        controller.performDictationPermissionAction(for: row.destination)
-                    }
-                    .accessibilityLabel(row.actionAccessibilityLabel ?? actionTitle)
-                    .accessibilityHint(row.actionHint ?? "")
-                }
-            }
-        }
-    }
-
     var body: some View {
         let details = Self.translationDetailTexts(
             translationSupportedOnThisMac: controller.dictationTranslationSupportedOnThisMac,
@@ -948,7 +952,9 @@ struct SettingsDictationPane: View {
             if controller.dictationEnabled {
                 Section {
                     ForEach(controller.dictationPermissionRows) { row in
-                        permissionRow(row)
+                        SettingsPermissionRow(row: row) {
+                            controller.performDictationPermissionAction(for: row.destination)
+                        }
                     }
 
                     if !controller.dictationLocalSpeechServiceReady {

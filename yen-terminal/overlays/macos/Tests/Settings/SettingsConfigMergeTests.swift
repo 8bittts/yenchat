@@ -409,6 +409,95 @@ struct SettingsConfigMergeTests {
         #expect(!GlobalKeyTapPolicy.shouldEnable(hasGlobalKeybinds: false, isAccessibilityTrusted: false))
     }
 
+    @Test func quickTerminalToggleWritesAndRemovesTheGlobalPrefix() {
+        var entries = KeybindRegistry.defaults
+        let index = try! #require(entries.firstIndex {
+            $0.action == GlobalShortcutSettingsState.quickTerminalAction && $0.isEditable
+        })
+        entries[index].isGlobal = true  // the toggle, on
+
+        // One line at the default trigger and no unbind: the bind replaces the
+        // built-in binding at the same trigger. A second write changes nothing.
+        let on = KeybindConfigMerger.mergingKeybindOverrides(into: ["font-size = 14"], entries: entries)
+        #expect(on == ["font-size = 14", "keybind = global:ctrl+backquote=toggle_quick_terminal"])
+        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: on, entries: entries) == on)
+
+        // Off: the line goes and the shortcut works only while YEN is active again.
+        entries[index].isGlobal = false
+        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: on, entries: entries) == ["font-size = 14"])
+    }
+
+    @Test func turningTheToggleOffRemovesAHandWrittenGlobalLine() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let configURL = root.appendingPathComponent("config.yen", isDirectory: false)
+        let lines = ["font-size = 14", "keybind = global:ctrl+backquote=toggle_quick_terminal"]
+        try lines.joined(separator: "\n").write(to: configURL, atomically: true, encoding: .utf8)
+
+        ConflictDetector._testSetInstalledKnownAppBundleIDs([])
+        defer { ConflictDetector._testSetInstalledKnownAppBundleIDs(nil) }
+        let host = GlobalToggleKeybindHost(configPath: configURL.path)
+        let store = SettingsKeybindStore()
+        store.host = host
+        store._testSetConflictShortcutCache(
+            ConflictDetector.CachedShortcuts(systemShortcuts: [], appShortcuts: [], installedKnownAppBundleIDs: [])
+        )
+        store.load()
+
+        // The user's own line reads as on, and an unrelated write keeps it.
+        let loaded = GlobalShortcutSettingsState.make(
+            entries: store.entries,
+            configHasGlobalKeybinds: true,
+            isAccessibilityTrusted: true
+        )
+        #expect(loaded.quickTerminalOpensFromAnyApp)
+        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: store.entries) == lines)
+
+        store.setGlobal(false, action: GlobalShortcutSettingsState.quickTerminalAction)
+        #expect(host.changeCount == 1)
+        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: store.entries) == ["font-size = 14"])
+        let off = GlobalShortcutSettingsState.make(
+            entries: store.entries,
+            configHasGlobalKeybinds: false,
+            isAccessibilityTrusted: true
+        )
+        #expect(!off.quickTerminalOpensFromAnyApp)
+
+        // Setting the state it already has writes nothing.
+        store.setGlobal(false, action: GlobalShortcutSettingsState.quickTerminalAction)
+        #expect(host.changeCount == 1)
+    }
+
+    @Test func globalShortcutSettingsMapsConfigAndTrust() {
+        let local = KeybindRegistry.defaults
+        var quickTerminalGlobal = local
+        let quickTerminal = try! #require(quickTerminalGlobal.firstIndex {
+            $0.action == GlobalShortcutSettingsState.quickTerminalAction && $0.isEditable
+        })
+        quickTerminalGlobal[quickTerminal].isGlobal = true
+        var otherGlobal = local
+        let newWindow = try! #require(otherGlobal.firstIndex { $0.action == "new_window" && $0.isEditable })
+        otherGlobal[newWindow].isGlobal = true
+
+        func state(_ entries: [KeybindEntry], engine: Bool, trusted: Bool) -> GlobalShortcutSettingsState {
+            .make(entries: entries, configHasGlobalKeybinds: engine, isAccessibilityTrusted: trusted)
+        }
+        // No global shortcut: toggle off and no row, granted or not.
+        #expect(state(local, engine: false, trusted: false) == .init(quickTerminalOpensFromAnyApp: false, showsAccessibilityRow: false))
+        #expect(state(local, engine: false, trusted: true) == .init(quickTerminalOpensFromAnyApp: false, showsAccessibilityRow: false))
+        // Quick Terminal global: the row shows until the grant arrives, before the
+        // engine has read the written line too.
+        #expect(state(quickTerminalGlobal, engine: false, trusted: false) == .init(quickTerminalOpensFromAnyApp: true, showsAccessibilityRow: true))
+        #expect(state(quickTerminalGlobal, engine: true, trusted: true) == .init(quickTerminalOpensFromAnyApp: true, showsAccessibilityRow: false))
+        // Another global shortcut, from the list or only the engine's answer, also
+        // needs the grant, and leaves the toggle off.
+        #expect(state(otherGlobal, engine: false, trusted: false) == .init(quickTerminalOpensFromAnyApp: false, showsAccessibilityRow: true))
+        #expect(state(local, engine: true, trusted: false) == .init(quickTerminalOpensFromAnyApp: false, showsAccessibilityRow: true))
+        #expect(state(local, engine: true, trusted: true) == .init(quickTerminalOpensFromAnyApp: false, showsAccessibilityRow: false))
+    }
+
     @Test func nonGlobalKeybindRemapsWithoutAGlobalPrefix() {
         var entries = KeybindRegistry.defaults
         let index = try! #require(entries.firstIndex {
@@ -2104,5 +2193,23 @@ struct SettingsConfigMergeTests {
             controller.backgroundOpacity = originalOpacity
             try? FileManager.default.removeItem(at: tempRoot)
         }
+    }
+}
+
+@MainActor
+private final class GlobalToggleKeybindHost: SettingsKeybindHost {
+    let keybindConfigPath: String
+    let keybindShortcutsPaneIsSelected = true
+    let keybindSettingsWindowIsVisible = true
+    private(set) var changeCount = 0
+
+    init(configPath: String) {
+        keybindConfigPath = configPath
+    }
+
+    func keybindShowStatus(_ message: String, severity: SettingsStatusSeverity, duration: TimeInterval) {}
+
+    func keybindEntriesDidChange() {
+        changeCount += 1
     }
 }

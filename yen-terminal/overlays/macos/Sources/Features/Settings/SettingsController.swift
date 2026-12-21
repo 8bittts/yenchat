@@ -782,6 +782,16 @@ final class SettingsController: PermissionRefreshing {
     /// True when the config file changed while the shortcut list could not reload,
     /// for example during a recording. The Shortcuts pane offers a refresh.
     var keybindReloadPending: Bool { keybinds.reloadPending }
+    /// The engine and macOS state behind the Shortcuts pane's Accessibility row,
+    /// read in `refreshGlobalShortcutAccessIfShown()`.
+    var globalShortcutAccess = GlobalShortcutAccess()
+    var globalShortcutSettings: GlobalShortcutSettingsState {
+        .make(
+            entries: keybindEntries,
+            configHasGlobalKeybinds: globalShortcutAccess.configHasGlobalKeybinds,
+            isAccessibilityTrusted: globalShortcutAccess.isAccessibilityTrusted
+        )
+    }
 
     // Status
     var statusMessage: String = ""
@@ -1045,6 +1055,24 @@ final class SettingsController: PermissionRefreshing {
             refreshLoginItemStatus()
         }
         refreshDictationPermissionRowsIfShown()
+        refreshGlobalShortcutAccessIfShown()
+    }
+
+    /// The Accessibility row reads the engine and macOS only while the Shortcuts
+    /// pane is on screen. A grant ends with the user back in YEN, which reads it
+    /// again on activation; nothing polls.
+    func refreshGlobalShortcutAccessIfShown() {
+        guard window?.isVisible == true, selectedSettingsPane == .shortcuts else { return }
+        let access = GlobalShortcutAccess.live()
+        if globalShortcutAccess != access {
+            globalShortcutAccess = access
+        }
+    }
+
+    /// The Shortcuts pane's Accessibility row: the macOS trust prompt, then the
+    /// Accessibility page in System Settings.
+    func performAccessibilityPermissionAction() {
+        DictationController.requestAccessibilityThenOpenSettings()
     }
 
     /// The Dictation permission rows read macOS only while they are on screen:
@@ -1240,6 +1268,7 @@ final class SettingsController: PermissionRefreshing {
             if keybindEntries.isEmpty || consumePendingKeybindReloadIfReady(isSettingsVisible: true) {
                 scheduleKeybindReload()
             }
+            refreshGlobalShortcutAccessIfShown()
         }
 
         updatePermissionPollingForCurrentPane()
@@ -1285,6 +1314,7 @@ final class SettingsController: PermissionRefreshing {
         }
 
         keybinds.beginVisibleSession()
+        refreshGlobalShortcutAccessIfShown()
 
         // Capture baseline theme for preview revert.
         originalThemeName = selectedTheme
@@ -2198,6 +2228,7 @@ final class SettingsController: PermissionRefreshing {
         if consumeConfigReloadForKeybinds(isSettingsVisible: window?.isVisible == true) {
             scheduleKeybindReload()
         }
+        refreshGlobalShortcutAccessIfShown()
     }
 
     private func handleExternalConfigReload() {
@@ -2507,6 +2538,7 @@ final class SettingsController: PermissionRefreshing {
         } else {
             reloadTerminalConfigSilently()
         }
+        refreshGlobalShortcutAccessIfShown()
         if let successMessage {
             showStatus(successMessage)
         }
@@ -3022,6 +3054,12 @@ final class SettingsController: PermissionRefreshing {
     /// Reset a keybind to its default trigger, identified by stableId. Re-runs conflict detection.
     func resetKeybind(stableId: String) {
         keybinds.reset(stableId: stableId)
+    }
+
+    /// The Shortcuts pane's toggle: writes the Quick Terminal shortcut with the
+    /// `global:` prefix, or without it.
+    func setQuickTerminalOpensFromAnyApp(_ isOn: Bool) {
+        keybinds.setGlobal(isOn, action: GlobalShortcutSettingsState.quickTerminalAction)
     }
 
     // MARK: - Layout Application

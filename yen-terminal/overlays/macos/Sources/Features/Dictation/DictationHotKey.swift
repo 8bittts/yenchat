@@ -52,14 +52,6 @@ final class DictationHotKey {
         stop()
     }
 
-    /// Explicitly request the macOS Accessibility trust prompt.
-    /// Called only from a user-initiated action in Settings > Dictation,
-    /// never automatically at app startup.
-    func requestAccessibilityPrompt() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
-    }
-
     /// Start listening for Option+Space hotkey.
     func start() {
         startHealthMonitoringIfNeeded()

@@ -1178,18 +1178,20 @@ class AppDelegate: NSObject,
         updateGlobalEventTap()
     }
 
+    /// Whether the loaded config has a `global:` keybind.
+    var configHasGlobalKeybinds: Bool {
+        guard let app = yen.app else { return false }
+        return yen_app_has_global_keybinds(app)
+    }
+
     /// Install the global event tap when the config has a `global:` keybind and
-    /// Accessibility is already granted. YEN never asks for the grant here, and never
-    /// polls for it: `GlobalEventTap.enable` prompts and starts a 1 s timer only
-    /// when it runs without the grant.
+    /// Accessibility is already granted. Only the Accessibility rows in Settings ask
+    /// for the grant. YEN never asks here, and never polls for it:
+    /// `GlobalEventTap.enable` prompts and starts a 1 s timer only when it runs
+    /// without the grant.
     private func updateGlobalEventTap() {
-        let hasGlobalKeybinds = if let app = yen.app {
-            yen_app_has_global_keybinds(app)
-        } else {
-            false
-        }
         if GlobalKeyTapPolicy.shouldEnable(
-            hasGlobalKeybinds: hasGlobalKeybinds,
+            hasGlobalKeybinds: configHasGlobalKeybinds,
             isAccessibilityTrusted: AXIsProcessTrusted()
         ) {
             GlobalEventTap.shared.enable()
