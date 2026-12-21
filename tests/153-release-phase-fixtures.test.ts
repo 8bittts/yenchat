@@ -862,6 +862,9 @@ describe("resource bundling phases", () => {
 		fixture((root) => {
 			for (const name of ["commands", "lib", "fixtures"])
 				write(join(root, "cli", name, "payload"), name);
+			// The build scripts read the macOS minimum from the checkout; nothing in
+			// the bundle calls it, so the bundle ships no copy.
+			write(join(root, "cli/lib/macos-version.sh"), "YEN_MIN_MACOS=27.0\n");
 			const staleFixtures = join(root, "YEN.app/Contents/Resources/fixtures");
 			write(join(staleFixtures, "ide-benchmark/payload"), "stale");
 			const custom = "yen-terminal/customizations";
@@ -900,6 +903,11 @@ describe("resource bundling phases", () => {
 					),
 				).toBe(name);
 			expect(existsSync(staleFixtures)).toBe(false);
+			expect(
+				existsSync(
+					join(root, "YEN.app/Contents/Resources/lib/macos-version.sh"),
+				),
+			).toBe(false);
 			for (const [source, destination] of resources) {
 				expect(
 					readFileSync(join(root, "YEN.app/Contents/Resources", destination)),

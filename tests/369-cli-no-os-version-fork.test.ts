@@ -65,6 +65,31 @@ describe("the bundled launchers and shell integrations", () => {
 	});
 });
 
+describe("the bundled launchers", () => {
+	test("assign no variable that nothing reads", () => {
+		const custom = join(root, "yen-terminal/customizations/bin");
+		const unread = ["browse", "yen-quicklook", "yen-yazi-edit"].flatMap(
+			(name) => {
+				const text = readFileSync(join(custom, name), "utf8");
+				const assigned = new Set(
+					[...text.matchAll(/^\s*(?:local\s+)?([A-Za-z_]\w*)=/gm)].map(
+						(m) => m[1] as string,
+					),
+				);
+				return [...assigned]
+					.filter(
+						(v) =>
+							!new RegExp(`\\$\\{?${v}\\b|^\\s*export\\s+${v}\\b`, "m").test(
+								text,
+							),
+					)
+					.map((v) => `${name}: ${v}`);
+			},
+		);
+		expect(unread).toEqual([]);
+	});
+});
+
 describe("the CLI source", () => {
 	test("names no sw_vers and no macOS check", () => {
 		const cli = join(root, "yen-cli");
