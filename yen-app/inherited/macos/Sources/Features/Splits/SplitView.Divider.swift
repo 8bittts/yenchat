@@ -83,9 +83,9 @@ extension SplitView {
         private var axLabel: String {
             switch direction {
             case .horizontal:
-                return "Horizontal split divider"
+                return "Horizontal pane divider"
             case .vertical:
-                return "Vertical split divider"
+                return "Vertical pane divider"
             }
         }
 

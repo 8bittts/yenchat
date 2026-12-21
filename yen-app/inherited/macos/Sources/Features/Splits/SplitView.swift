@@ -158,9 +158,9 @@ struct SplitView<L: View, R: View>: View {
     private var splitViewLabel: String {
         switch direction {
         case .horizontal:
-            return "Horizontal split view"
+            return "Horizontal panes"
         case .vertical:
-            return "Vertical split view"
+            return "Vertical panes"
         }
     }
 

@@ -705,7 +705,7 @@ extension TerminalWindow {
                             .foregroundColor(viewModel.isMainWindow ? .accentColor : .secondary)
                     }
                     .buttonStyle(.plain)
-                    .help("Reset Split Zoom")
+                    .help("Reset Pane Zoom")
                     .frame(width: 20, height: 20)
                     Spacer()
                 }
@@ -820,8 +820,8 @@ extension TerminalWindow {
         separator.identifier = Self.tabColorSeparatorIdentifier
         menu.addItem(separator)
 
-        // Rename Tab...
-        let changeTitleItem = NSMenuItem(title: "Rename Tab...", action: #selector(TerminalWindow.renameTabFromContextMenu(_:)), keyEquivalent: "")
+        // Rename Tab…
+        let changeTitleItem = NSMenuItem(title: "Rename Tab…", action: #selector(TerminalWindow.renameTabFromContextMenu(_:)), keyEquivalent: "")
         changeTitleItem.identifier = Self.changeTitleMenuItemIdentifier
         changeTitleItem.target = self
         changeTitleItem.representedObject = target?.window

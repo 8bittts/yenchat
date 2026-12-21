@@ -1059,6 +1059,8 @@ extension YEN {
             if let window,
                let controller = window.windowController as? BaseTerminalController,
                !controller.commandPaletteIsShowing,
+               // The user is typing in a text field, such as an inline rename.
+               (window.firstResponder as? NSText)?.isFieldEditor != true,
                window.isKeyWindow &&
                     !self.focused &&
                     controller.focusFollowsMouse {
@@ -1687,7 +1689,7 @@ extension YEN {
             item = menu.addItem(withTitle: "Split Up", action: #selector(splitUp(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "rectangle.tophalf.inset.filled")
             menu.addItem(.separator())
-            item = menu.addItem(withTitle: "Close Split", action: #selector(closeSurface(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: "Close Pane", action: #selector(closeSurface(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "xmark.rectangle")
 
             menu.addItem(.separator())
@@ -1699,9 +1701,9 @@ extension YEN {
             item.setImageIfDesired(systemSymbolName: "eye.fill")
             item.state = readonly ? .on : .off
             menu.addItem(.separator())
-            item = menu.addItem(withTitle: "Change Tab Title...", action: #selector(BaseTerminalController.changeTabTitle(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: "Rename Tab…", action: #selector(BaseTerminalController.changeTabTitle(_:)), keyEquivalent: "")
             item.setImageIfDesired(systemSymbolName: "pencil.line")
-            item = menu.addItem(withTitle: "Change Terminal Title...", action: #selector(changeTitle(_:)), keyEquivalent: "")
+            item = menu.addItem(withTitle: "Change Terminal Title…", action: #selector(changeTitle(_:)), keyEquivalent: "")
 
             return menu
         }

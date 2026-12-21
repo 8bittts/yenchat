@@ -37,9 +37,10 @@ function labels(text: string): string[] {
 /** The strings a VoiceOver label property of `path` returns. */
 function returned(path: string, property: string): string[] {
 	const text = read(path);
-	const start = text.indexOf(`var ${property}: String {`);
+	const start = text.indexOf(`private var ${property}: String {`);
 	expect(start, `${path} ${property}`).toBeGreaterThanOrEqual(0);
-	const end = text.indexOf("\n    }\n", start);
+	const indent = text.slice(text.lastIndexOf("\n", start) + 1, start);
+	const end = text.indexOf(`\n${indent}}\n`, start);
 	return Array.from(
 		text
 			.slice(start, end < 0 ? undefined : end)

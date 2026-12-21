@@ -9,7 +9,7 @@ extension NSAlert {
         let alert = NSAlert()
         alert.messageText = messageText
         alert.informativeText = informativeText
-        alert.addButton(withTitle: "Review Windows...")
+        alert.addButton(withTitle: "Review Windows…")
         alert.addButton(withTitle: terminateNowButtonTitle)
         alert.addButton(withTitle: "Cancel")
         alert.alertStyle = .warning

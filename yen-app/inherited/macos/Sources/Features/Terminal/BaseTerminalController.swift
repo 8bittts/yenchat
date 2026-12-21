@@ -314,7 +314,7 @@ class BaseTerminalController: NSWindowController,
             newTree,
             moveFocusTo: newView,
             moveFocusFrom: oldView,
-            undoAction: "New Split")
+            undoAction: "New Pane")
 
         return newView
     }
@@ -433,7 +433,7 @@ class BaseTerminalController: NSWindowController,
         guard let window else { return }
 
         let alert = NSAlert()
-        alert.messageText = "Change Tab Title"
+        alert.messageText = "Rename Tab"
         alert.informativeText = "Leave blank to restore the default."
         alert.alertStyle = .informational
 
@@ -834,7 +834,7 @@ class BaseTerminalController: NSWindowController,
 
         // Treat our undo below as a full group.
         undoManager?.beginUndoGrouping()
-        undoManager?.setActionName("Move Split")
+        undoManager?.setActionName("Move Pane")
         defer {
             undoManager?.endUndoGrouping()
         }
@@ -998,7 +998,7 @@ class BaseTerminalController: NSWindowController,
                 newTree,
                 moveFocusTo: source,
                 moveFocusFrom: focusedSurface,
-                undoAction: "Move Split")
+                undoAction: "Move Pane")
             return
         }
 
@@ -1033,7 +1033,7 @@ class BaseTerminalController: NSWindowController,
 
         // Treat our undo below as a full group.
         undoManager?.beginUndoGrouping()
-        undoManager?.setActionName("Move Split")
+        undoManager?.setActionName("Move Pane")
         defer {
             undoManager?.endUndoGrouping()
         }
