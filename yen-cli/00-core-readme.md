@@ -9,7 +9,7 @@ The user-facing command contract is `_docs/12-commands.md`; this file covers lay
 bin/yen                 # Entry point: help, routing, suggestions
 commands/core/          # One script per subcommand
   config help pane reload sessions usage
-lib/common.sh           # Colors, prompts, formatting
+lib/common.sh           # Colors, formatting, app lookups
 lib/editor-handoff.sh   # Editor argument planner for the file browser's edit key
 lib/macos-version.sh    # Minimum macOS for the build scripts and the bundled launchers
 lib/                    # Other sourced modules: shell init, sessions

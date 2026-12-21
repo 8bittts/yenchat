@@ -1,6 +1,6 @@
 #!/bin/bash
 # YEN Common Utilities
-# Shared colors, formatting, and prompts
+# Shared colors, formatting, and app lookups
 
 # Brand color: #ff5100 (RGB: 255, 81, 0)
 ORANGE='\033[38;2;255;81;0m'
@@ -34,19 +34,6 @@ yen_info() {
 # Print brand-colored header
 yen_header() {
     printf "\n${ORANGE}${BOLD}%s${RESET}\n\n" "$1"
-}
-
-# Prompt for input
-yen_prompt() {
-    local prompt="$1"
-    local var_name="$2"
-    printf "${ORANGE}%s${RESET} " "$prompt"
-    read -r "$var_name"
-}
-
-# Check if command exists
-yen_command_exists() {
-    command -v "$1" &> /dev/null
 }
 
 # The Application Support folder of the app this CLI runs from: the bundle's own
