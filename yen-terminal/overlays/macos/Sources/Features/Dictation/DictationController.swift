@@ -30,6 +30,88 @@ enum DictationPreviewPreferences {
     }
 }
 
+/// Dictation is opt-in. One preference holds the choice, `com.yenchat.yen.dictationEnabled`:
+/// - absent: no choice is stored yet. The first launch decides once with
+///   `launchDecision` and stores the result, so the rule never runs again.
+/// - true: Dictation runs: the Option + Space event tap, its timers and the menu bar item.
+/// - false: none of that runs, and Option + Space reaches the focused app.
+@MainActor
+enum DictationEnablement {
+    static let preferenceKey = "com.yenchat.yen.dictationEnabled"
+
+    struct LaunchDecision: Equatable {
+        let enabled: Bool
+        /// The value to store when no choice was stored; nil keeps the stored one.
+        let choiceToStore: Bool?
+    }
+
+    /// The upgrade rule. A stored choice always wins. With none, Dictation is on
+    /// only for an earlier install that already has Accessibility, because that
+    /// install had Dictation running with no switch to turn it off. Accessibility
+    /// is asked only in that one case.
+    nonisolated static func launchDecision(
+        storedChoice: Bool?,
+        hasEarlierLaunchEvidence: Bool,
+        accessibilityTrusted: () -> Bool
+    ) -> LaunchDecision {
+        if let storedChoice {
+            return LaunchDecision(enabled: storedChoice, choiceToStore: nil)
+        }
+        let enabled = hasEarlierLaunchEvidence && accessibilityTrusted()
+        return LaunchDecision(enabled: enabled, choiceToStore: enabled)
+    }
+
+    /// The onboarding window writes these keys when it closes, and it opens only
+    /// after Dictation is turned on, which stores the choice first. So when no
+    /// choice is stored, a key here was written by an earlier version.
+    static var earlierLaunchEvidenceKeys: [String] {
+        [OnboardingController.hasCompletedSetupKey, OnboardingController.hasDismissedSetupKey]
+    }
+
+    /// Reads the on-disk domain only: a `-com.yenchat.yen.hasCompletedSetup YES`
+    /// launch argument skips onboarding in a test run and is no evidence.
+    nonisolated static func hasEarlierLaunchEvidence(
+        persistentDomain: [String: Any]?,
+        evidenceKeys: [String]
+    ) -> Bool {
+        guard let persistentDomain else { return false }
+        return evidenceKeys.contains { (persistentDomain[$0] as? Bool) == true }
+    }
+
+    /// A launch argument such as `-com.yenchat.yen.dictationEnabled NO` arrives as
+    /// a string, so presence and value are read separately.
+    static func storedChoice(in defaults: UserDefaults = .yen) -> Bool? {
+        guard defaults.object(forKey: preferenceKey) != nil else { return nil }
+        return defaults.bool(forKey: preferenceKey)
+    }
+
+    static var isEnabled: Bool { storedChoice() == true }
+
+    static func storeChoice(_ enabled: Bool) {
+        UserDefaults.yen.set(enabled, forKey: preferenceKey)
+    }
+
+    /// Decides at launch, without a prompt, whether Dictation starts. A test host
+    /// decides nothing and stores nothing, so it never writes a user's choice.
+    static func resolveAtLaunch() -> Bool {
+        guard !isRunningUnderXCTest() else { return false }
+        let defaults = UserDefaults.yen
+        let domainName = UserDefaults.yenSuite ?? Bundle.main.bundleIdentifier ?? ""
+        let decision = launchDecision(
+            storedChoice: storedChoice(in: defaults),
+            hasEarlierLaunchEvidence: hasEarlierLaunchEvidence(
+                persistentDomain: defaults.persistentDomain(forName: domainName),
+                evidenceKeys: earlierLaunchEvidenceKeys
+            ),
+            accessibilityTrusted: { AXIsProcessTrusted() }
+        )
+        if let choice = decision.choiceToStore {
+            defaults.set(choice, forKey: preferenceKey)
+        }
+        return decision.enabled
+    }
+}
+
 /// Orchestrates speech-to-text dictation with Option + Space hotkey.
 /// Uses SpeechAnalyzer (macOS 26+) or SFSpeechRecognizer (fallback) for speech-to-text conversion.
 @MainActor
@@ -231,6 +313,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             self?.updateOverlay(text: text, announceTranscript: true)
         }
     )
+    private(set) var isRunning = false
     private var overlayVisibleForTesting = false
     private var overlayTextForTesting: String?
     private var overlayUpdateCountForTesting = 0
@@ -331,8 +414,17 @@ final class DictationController: NSObject, NSMenuDelegate {
     }()
 
     /// Persistent menu bar status item — toggled via `isVisible` to avoid
-    /// WindowServer IPC churn and orphan leaks on rapid start/stop.
-    private lazy var statusItem: NSStatusItem = {
+    /// WindowServer IPC churn and orphan leaks on rapid start/stop. Created on
+    /// first use while Dictation runs and removed by `stop()`.
+    private var statusItemStorage: NSStatusItem?
+    private var statusItem: NSStatusItem {
+        if let statusItemStorage { return statusItemStorage }
+        let item = makeStatusItem()
+        statusItemStorage = item
+        return item
+    }
+
+    private func makeStatusItem() -> NSStatusItem {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
             button.image = recordingImage
@@ -355,7 +447,17 @@ final class DictationController: NSObject, NSMenuDelegate {
 
         item.isVisible = false
         return item
-    }()
+    }
+
+    /// The menu items are reused by the next status item, and an item may sit
+    /// in one menu only, so the old menu lets go of them first.
+    private func removeStatusItem() {
+        guard let item = statusItemStorage else { return }
+        statusItemStorage = nil
+        item.menu?.removeAllItems()
+        item.menu = nil
+        NSStatusBar.system.removeStatusItem(item)
+    }
 
     /// Cached recording icon — avoids repeated SF Symbol lookups during blink timer.
     /// Uses record.circle instead of mic.fill to avoid duplicating the macOS system
@@ -473,17 +575,23 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
     }
 
+    /// A press the tap queued just before `stop()` must not start a session.
     private func bindHotkeyCallbacks() {
         DictationHotKey.shared.onHotkeyDown = { [weak self] in
+            guard self?.isRunning == true else { return }
             self?.handleHotkeyDown()
         }
         DictationHotKey.shared.onHotkeyUp = { [weak self] in
+            guard self?.isRunning == true else { return }
             self?.handleHotkeyUp()
         }
     }
 
-    /// Call once at app launch to set up the hotkey listener.
+    /// Starts the hotkey listener and its monitors. Called at launch when
+    /// Dictation is on, and when the user turns it on.
     func setup() {
+        guard !isRunning else { return }
+        isRunning = true
         DictationHotKey.shared.start()
         refreshPermissionState(showRevocationNotice: false)
         permissions.startMonitoring { [weak self] in
@@ -491,6 +599,43 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
         updateIdlePresence()
         SettingsController.shared.validateDictationTranslationSelectionInBackground()
+    }
+
+    /// Stops what `setup()` started: the event tap with its health and retry
+    /// timers, the permission monitor, a session in progress with its timers,
+    /// the recording blink and the menu bar item.
+    func stop() {
+        guard isRunning else { return }
+        isRunning = false
+        DictationHotKey.shared.stop()
+        permissions.stopMonitoring()
+        clearQueuedRestartAfterStop()
+        if sessionState != .idle || Self.hasActiveCaptureSession(
+            pendingStart: pendingStart,
+            isListening: isListening,
+            isStopping: isStopping
+        ) {
+            forceStopAndResetSession(reason: "dictation-turned-off")
+        }
+        stopBlinkTimer()
+        pausedOverlayDismissWorkItem?.cancel()
+        pausedOverlayDismissWorkItem = nil
+        hideOverlay()
+        removeStatusItem()
+    }
+
+    /// Turns Dictation on or off in the running app and stores the choice.
+    /// Turning it on shows the onboarding window when a permission is missing.
+    func setEnabled(_ enabled: Bool) {
+        DictationEnablement.storeChoice(enabled)
+        guard enabled else {
+            stop()
+            return
+        }
+        setup()
+        if !suppressInteractiveUI, !missingPrivacyDestinations().isEmpty {
+            OnboardingController.shared.show()
+        }
     }
 
     @objc private func showSettingsPanel() {
@@ -576,7 +721,7 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     /// Update menu bar presence based on Launch at Login/background mode state.
     func updateIdlePresence() {
-        guard !isListening else { return }
+        guard isRunning, !isListening else { return }
         let missing = missingPrivacyDestinations()
         if DictationController.backgroundModeActive {
             statusItem.button?.image = idleImage
@@ -590,7 +735,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             statusItem.button?.alphaValue = 1.0
             statusItem.isVisible = true
         } else {
-            statusItem.isVisible = false
+            statusItemStorage?.isVisible = false
         }
     }
 
@@ -1886,7 +2031,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         pauseResumeItem.title = state.pauseTitle
         pauseResumeItem.isEnabled = state.pauseEnabled
         if !isListening || !missing.isEmpty {
-            statusItem.button?.toolTip = state.toolTip
+            statusItemStorage?.button?.toolTip = state.toolTip
         }
     }
 
@@ -2199,7 +2344,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 statusItem.button?.alphaValue = 1.0
                 refreshPermissionState(showRevocationNotice: false)
             } else {
-                statusItem.isVisible = false
+                statusItemStorage?.isVisible = false
             }
         }
     }

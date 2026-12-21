@@ -648,6 +648,22 @@ final class SettingsController: PermissionRefreshing {
     var speechRecognitionGranted = false
     var notificationAuthorizationStatus: UNAuthorizationStatus = .notDetermined
     var dictationLocalServiceIssueDetail = ""
+
+    /// Dictation is opt-in, and the choice is an app preference, not a config
+    /// key. The getter reads the stored choice only, so a render makes no
+    /// system call; the setter starts or stops Dictation in the running app.
+    var dictationEnabled: Bool {
+        get {
+            access(keyPath: \.dictationEnabled)
+            return DictationEnablement.isEnabled
+        }
+        set {
+            withMutation(keyPath: \.dictationEnabled) {
+                DictationController.shared.setEnabled(newValue)
+            }
+        }
+    }
+
     var dictationLiveTranscriptPreviewEnabled: Bool = DictationPreviewPreferences.liveTranscriptEnabled {
         didSet {
             DictationPreviewPreferences.liveTranscriptEnabled = dictationLiveTranscriptPreviewEnabled
@@ -1700,6 +1716,11 @@ final class SettingsController: PermissionRefreshing {
                     self.refreshLoginItemStatus()
                     if self.launchAtLogin {
                         self.launchAtLogin = false
+                    }
+                    // Off is the default. Storing it, not removing the key,
+                    // keeps the upgrade rule from turning it on at next launch.
+                    if self.dictationEnabled {
+                        self.dictationEnabled = false
                     }
                 }
             ) {

@@ -945,6 +945,7 @@ struct SettingsNotificationsPane: View {
 struct SettingsDictationPane: View {
     @Bindable var controller: SettingsController
 
+    static let enableHint = "Hold ⌥Space in any app to type what you say."
     static let translateHint = "Translates what you say before it is typed."
     static let permissionsFooter =
         "Hold ⌥Space to dictate. Speech is recognized on this Mac when on-device recognition is available."
@@ -1005,6 +1006,14 @@ struct SettingsDictationPane: View {
 
         SettingsStudioForm {
             Section {
+                Toggle(
+                    isOn: $controller.dictationEnabled
+                ) {
+                    SettingsStudioLabel(title: "Dictation", hint: Self.enableHint)
+                }
+            }
+
+            Section {
                 permissionRow(
                     "Accessibility",
                     granted: controller.accessibilityGranted,
@@ -1032,6 +1041,7 @@ struct SettingsDictationPane: View {
             } footer: {
                 Text(Self.permissionsFooter)
             }
+            .disabled(!controller.dictationEnabled)
 
             Section {
                 Picker(
@@ -1055,6 +1065,7 @@ struct SettingsDictationPane: View {
                 )
                 .help(DictationCopy.settingsLiveTranscriptPreviewLine)
             }
+            .disabled(!controller.dictationEnabled)
 
             Section {
                 Toggle(
@@ -1094,6 +1105,7 @@ struct SettingsDictationPane: View {
                     Text(details.joined(separator: " "))
                 }
             }
+            .disabled(!controller.dictationEnabled)
         }
         .onAppear { controller.startDictationInputDeviceMonitoring() }
         .onDisappear { controller.stopDictationInputDeviceMonitoring() }

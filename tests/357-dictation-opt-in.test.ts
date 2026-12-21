@@ -14,7 +14,6 @@ const read = (path: string) => readFileSync(join(sources, path), "utf8");
 const appDelegatePath = "App/AppDelegate.swift";
 const onboardingHookPath = "App/AppDelegate+Onboarding.swift";
 const controllerPath = "Features/Dictation/DictationController.swift";
-const enablementPath = "Features/Dictation/DictationEnablement.swift";
 const hotKeyPath = "Features/Dictation/DictationHotKey.swift";
 const settingsPath = "Features/Settings/SettingsController.swift";
 const panesPath = "Features/Settings/SettingsStudioPanes.swift";
@@ -45,6 +44,18 @@ function body(source: string, signature: string): string {
 	throw new Error(`unbalanced body after ${signature}`);
 }
 
+/** The `DictationEnablement` type, wherever the Dictation feature declares it. */
+function enablementSource(): string {
+	const files = swiftFiles(join(sources, "Features/Dictation")).filter((file) =>
+		readFileSync(file, "utf8").includes("enum DictationEnablement"),
+	);
+	expect(files).toHaveLength(1);
+	return body(
+		readFileSync(files[0] as string, "utf8"),
+		"enum DictationEnablement",
+	);
+}
+
 /** Files under Sources that contain `needle`, as paths relative to Sources. */
 function filesContaining(needle: string): string[] {
 	return swiftFiles(sources)
@@ -70,7 +81,7 @@ describe("dictation opt-in", () => {
 	});
 
 	test("one preference holds the choice and the launch decision is pure", () => {
-		const enablement = read(enablementPath);
+		const enablement = enablementSource();
 		expect(enablement).toContain(
 			'static let preferenceKey = "com.yenchat.yen.dictationEnabled"',
 		);
@@ -83,7 +94,7 @@ describe("dictation opt-in", () => {
 	});
 
 	test("earlier-launch evidence is read from the stored domain only", () => {
-		const enablement = read(enablementPath);
+		const enablement = enablementSource();
 		const resolve = body(enablement, "static func resolveAtLaunch()");
 		expect(resolve).toContain("isRunningUnderXCTest()");
 		expect(resolve).toContain("persistentDomain(forName:");

@@ -113,12 +113,14 @@ final class DictationHotKey {
         }
     }
 
-    /// Stop listening for hotkey.
+    /// Stop listening for hotkey. A press held at this moment ends here, so the
+    /// next `start()` begins released.
     func stop() {
         stopHealthMonitoring()
         retryTimer?.invalidate()
         retryTimer = nil
         pressedStateRecoveryPending = false
+        isHotkeyPressed = false
         stopTapResources()
     }
 

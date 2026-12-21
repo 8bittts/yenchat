@@ -416,8 +416,10 @@ class AppDelegate: NSObject,
         // Setup our menu
         setupMenuImages()
 
-        // Setup dictation hotkey (Option+Space)
-        DictationController.shared.setup()
+        // Dictation is opt-in: its Option+Space tap and timers start only when it is on.
+        if DictationEnablement.resolveAtLaunch() {
+            DictationController.shared.setup()
+        }
 
         // Setup tab sidebar (Cmd+Shift+B)
         TabSidebarController.shared.setup()
@@ -520,7 +522,7 @@ class AppDelegate: NSObject,
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // Keep app alive for universal dictation when Launch at Login is enabled
-        if DictationController.backgroundModeActive { return false }
+        if DictationEnablement.isEnabled, DictationController.backgroundModeActive { return false }
         return derivedConfig.shouldQuitAfterLastWindowClosed
     }
 
