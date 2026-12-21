@@ -221,6 +221,7 @@ Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so
 | `MacOS/yen` | `binary:zig_global_cache` | Zig embeds cache paths |
 
 A new Go binary built on `tcell` or Bubble Tea will need its own entry.
+The scan runs its `strings` passes in parallel (`YEN_FINGERPRINT_SCAN_JOBS`, default the core count) and stays fail-closed: an unreadable file or a missing worker output becomes a `scan_error` or `scan_incomplete` finding, and `tests/46-artifact-fingerprint-gate.test.ts` requires the same findings with one job and with six.
 
 ### Third-Party License Notices
 
@@ -272,6 +273,10 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
   The script also patches zmx to record each session's pty path in `<UUID>.tty` (password detection) and to send soft-wrapped rows unwrapped in its attach snapshot, so a new pane can reflow early output; `tests/164-zmx-snapshot-unwrap.test.ts` runs the vendored binary and fails if a zmx bump undoes the second.
   zmx v1.0.1 freed the caller-owned socket path with the daemon's post-fork C allocator, so every session daemon aborted with SIGABRT at shutdown; upstream f5d604e (#316) fixed it in v1.0.2.
   `tests/181-zmx-daemon-shutdown.test.ts` ends real sessions of the vendored binary and fails unless every daemon exits 0.
+  The digest covers whole files: `scripts/lib/overlay-branding.sh`, the overlay phases `01-branding.sh`, `02-renames.sh` and `05-emoji.sh`, `overlay-patch-plan.json`, each patch file aimed at the engine sources, everything under `yen-terminal/overlays/src` and the recipe, so any edit to one of them needs a zmx rebuild in the same change.
+  Put an Info.plist, entitlement or project-file change that does not touch the engine in `scripts/lib/overlay-plist.sh`, called from `overlay-phases/03-project.sh`, which the digest does not read.
+  `scripts/48-vendor-zmx.sh --print-input-id` prints the current digest; compare it with `build_input_id` in `yen-terminal/.zmx-baseline` before the full suite.
+  The rebuilt binary is untracked, so copy it into each other checkout whose gates must pass.
   `14-vendor.sh` compares the recorded id with `48-vendor-zmx.sh --print-input-id`, because the zmx tag alone stays current across an engine bump; `tests/119-vendor-process-guardrails.test.ts` fails when the committed id drifts from the tree.
   An edit to one of those inputs outside a vendor run lands with its own rebuild: `VENDOR_LATEST_TAG=<pinned tag> ./scripts/48-vendor-zmx.sh` keeps the zmx version and rewrites only `build_input_id` and `output_sha256` in `.zmx-baseline`.
   After a pull that changes the zmx pin, the integrity gate refuses the old local binary until `./scripts/48-vendor-zmx.sh --force` rebuilds it; the build reproduces the pinned digest.

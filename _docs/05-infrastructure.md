@@ -70,6 +70,7 @@ Both refresh an ad-hoc signature so `open yen-terminal/ghostty/zig-out/YEN.app` 
 
 A fresh git worktree has no `yen-terminal/ghostty/`, because it is gitignored and regenerated.
 To run `xcodebuild` there without a Zig build, copy the canonical tree in as real files: `yen-terminal/ghostty/` without `.zig-cache`, `.yen-zig-global-cache`, `zig-out` and `macos/build`, then `zig-out/` without `YEN.app`.
+Copy with `cp -cRp`, an APFS clone that uses no extra disk space, and never link the tree: through a symlink `apply-overlays.sh` writes the worktree's overlays into the canonical tree, and the clean step of a release build removes the canonical `zig-out` and `YENKit.xcframework`.
 Without `zig-out/share`, the build fails on missing `terminfo`, `zsh` and `yen` folder references.
 The unit suite also needs the ignored `src/config/Config.zig`, `macos/YEN.xcodeproj`, each synchronized-group source folder, and the vendored `zmx` (`tests/164`, `tests/165`).
 `tests/203` also needs `minisign` on `PATH` (`brew install minisign`).
@@ -108,6 +109,7 @@ The patch phases call named operations in their required order, and `overlay-pat
 - Branding and URL scans exclude `.zig-cache/` and `zig-pkg/` so incremental builds cannot rewrite cached or fetched dependencies.
 - Branding never touches `build.zig.zon` (its `.name = .ghostty` builds dependency paths) or `build.zig.zon.json` (pinned upstream URLs); branding them fails the build with `yen/pkg/zlib: FileNotFound`.
 - A cross-file parity guard fails overlay apply when a non-`AppDelegate` file calls an `appDelegate` method the `AppDelegate*.swift` overlays no longer define.
+- Change an upstream helper file, such as one under `macos/Sources/Helpers/Extensions/`, with an anchored patch, never a whole-file overlay: a whole-file copy freezes the upstream file, and each later upstream edit to it needs a hand port.
 - A helper in `Resources/bin/` with a sibling `<binary>.entitlements` file is signed with those entitlements.
 
 ## Build Ownership and Toolchain Guardrails
@@ -296,9 +298,16 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   Without it the copy starts its sessions in the operator's `~/.local/state/yen/zmx`.
   Turn `com.yenchat.yen.persistentSessions` on in the copy's domain for the pass only, end every session the pass started, and delete the key afterwards.
   Write it with `defaults write … -bool YES`: `PersistentSessions.isEnabled` accepts only a stored Boolean, so the launch argument `-com.yenchat.yen.persistentSessions YES` leaves sessions off in a copy.
+  Prove that shell integration loaded inside a session with `$+functions[_yen_precmd]` in zsh; the hook functions are branded, so the upstream name is absent.
+  A pass that expects nothing to reopen first proves that sessions were on: `com.yenchat.yen.persistentSessionReaperLastSweep` changed and a new window created a socket.
 - When another session may run a copy with the same identifier, address the instance by process identifier, for example `osascript -l JavaScript -e 'Application(<pid>).quit()'`.
   `tell application id` can reach the other session's instance.
 - A status-item panel can be checked without taking focus: launch with `open -g`, press the menu bar item through the Accessibility API (`AXExtrasMenuBar`, `AXPress`), and capture the panel by window id with `screencapture -x -o -l <id>`.
+- `kill -USR2 <pid>` reloads the copy's configuration, for a live-update check with no click.
+- A copy started with `open -g` creates its initial terminal window only at its first activation (`handleInitialActivationIfNeeded`), so open a window with `new window` before the first capture.
+- To read a copy's `print` output, launch it with `open --stdout <file> --stderr <file>`.
+- To prove a launch crash without the screen, run the copy's executable directly with `CFFIXED_USER_HOME` and `HOME` set to a scratch home and read the exit status: 134 is an abort, and 143 is your own `kill`.
+  `/usr/bin/log show --predicate 'processIdentifier == <pid>'` around the time of death names the cause; in zsh, a bare `log` is a builtin.
 - Prove the engine applied the scratch config with a visible canary before judging a config-driven behavior.
   `working-directory`, `window-theme` and `window-padding-x` from a scratch file have shown no effect in the copy's terminals while Settings read and wrote the same file.
 - The Settings preview always draws the focused outline, so a border effect can be checked in a background copy; a terminal window shows Spark and Aura only while the app is active and its window is key.
@@ -364,6 +373,7 @@ Release notes are a required release step owned by `_docs/10-gtm.md` → Release
 Non-shell mirrors such as `lib/version.ts` must fail closed on an invalid version and stay under runtime parity tests.
 `02-sync-versions.sh` writes `package.json`, the Xcode project and `YEN-Info.plist`; it must accept any numeric shape, because a vendor bump resets the pbxproj to upstream values.
 `finalize-build.sh` writes `version.sig`, an Ed25519 signature over `version.json` that `yen update` verifies with the bundled `SUPublicEDKey`.
+When its in-process check of that signature cannot confirm the round trip, it prints `DEFERRED` and `05-detect-failures.sh` decides in a clean process, so never publish before that gate passes.
 The homepage, `yen version`, the welcome banner and the shell's `TERM_PROGRAM_VERSION` read `version.json` at build or run time and need no sync.
 
 ## Troubleshooting
@@ -374,6 +384,7 @@ The homepage, `yen version`, the welcome banner and the shell's `TERM_PROGRAM_VE
 | `ProcessInfoPlistFile` fails or "Update Error!" | `INFOPLIST_PREPROCESS` was re-enabled or `SUFeedURL` is wrong |
 | Repeated update checks after a timeout | Inspect the running process’s Sparkle log for a feed timeout and an active session. Retry in Software Update. If an older app cannot retry, use the signed DMG from `/download` when ready to quit. |
 | Zig dependency fetch fails (`HttpConnectionClosing`, `TlsInitializationFailed`, transient `FileNotFound`) | `build-release.sh` retries three times with cache cleanup; then check `deps.files.ghostty.org` |
+| The build cannot run `metal` (missing Metal Toolchain) after an Xcode update | `xcodebuild -downloadComponent MetalToolchain`; the build retries cannot help, because the tool is absent |
 | Undefined `vt.o`, `zig_macos.o` or `spirv_cross_c.o` symbols | `LibtoolStep.zig` stopped flattening archives; reapply overlays and use `build-release.sh` |
 | Build fails with a fingerprint | Copy the fingerprint from the error into `build.zig.zon` |
 | `v0.0.0` in About | Run `scripts/02-sync-versions.sh` and rebuild |

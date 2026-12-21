@@ -209,6 +209,7 @@ Check every changed public page at about 390x844 for the last-section-to-footer 
 - `public/llms.txt` keeps high-value resources as Markdown links; run the Lighthouse Agentic Browsing audit after editing it.
 
 **CSP.** `bun run build` runs `scripts/44-build-web-csp.ts`: it derives exact per-route hashes from emitted HTML, probes an unknown URL twice for a fresh nonce and authorized error-page scripts, rewrites `lib/csp/generated-inline-script-hashes.ts` when needed, and requires a converged second build.
+The wrapper runs both Next build passes and its probe with `node`, so take CSP evidence from a Node-run server and not from one that Bun runs.
 The committed manifest is a cache: any app change makes it stale, and the production build then rewrites it and builds twice rather than failing.
 A local `bun run build` therefore often leaves it modified; commit it with web work that ships, as the release-notes commit does, and restore it with `git checkout --` before a commit that ships no web change.
 Vercel builds set a Next build adapter, so Next 16.3.8+ writes prerendered output to `.next/server/route-cache/` there instead of `.next/server/app/`; the CSP build and `scripts/46-scan-bundle-leaks.ts` read both layouts.
