@@ -1,19 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import {
-	chmodSync,
-	copyFileSync,
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+	BASH_PREEXEC,
+	type Pane,
+	scratch as paneScratch,
+	underScript,
+	zshrc,
+} from "./fixtures/scripted-pane";
 
 // YEN 2.000 removes the IDE hooks from the shell integration (_docs/todos.md,
 // IDE removal). A new pane's shell starts no background process at startup or
@@ -33,105 +27,10 @@ const RETIRED_TAIL =
 	": retired YEN command; use the dedicated app or current workflow instead";
 const NO_FORK = "(version 1)(allow default)(deny process-fork)";
 
-interface Pane {
-	dir: string;
-	/** What the typed lines wrote, one `key=value` per line. */
-	out: Record<string, string>;
-	/** Each call that reached the resource folder's `yen`. */
-	calls: string[];
-	/** Files the shell left in its temporary folder. */
-	tmp: string[];
-	/** The terminal's transcript. */
-	tty: string;
-	status: number | null;
-}
+const scratch = () => paneScratch("yen-no-ide-hooks-");
 
-function scratch(): { dir: string; env: NodeJS.ProcessEnv } {
-	const dir = realpathSync(mkdtempSync(join(tmpdir(), "yen-no-ide-hooks-")));
-	for (const sub of ["home", "z", "tmp", "res/bin", "work/sub", "shell"])
-		mkdirSync(join(dir, sub), { recursive: true });
-	const yen = join(dir, "res/bin/yen");
-	writeFileSync(
-		yen,
-		`#!/bin/bash\nprintf '%s\\n' "$*" >> '${dir}/calls'\nsleep 2\n`,
-	);
-	chmodSync(yen, 0o755);
-	return {
-		dir,
-		env: {
-			HOME: join(dir, "home"),
-			NODE_ENV: "test",
-			PATH: "/usr/bin:/bin",
-			TERM: "xterm",
-			TMPDIR: join(dir, "tmp"),
-			T_DIR: dir,
-			YEN_BIN_DIR: join(dir, "res/bin"),
-			YEN_RESOURCES_DIR: join(dir, "res"),
-			YEN_WELCOME_SHOWN: "1",
-			ZDOTDIR: join(dir, "z"),
-		},
-	};
-}
-
-/** Runs `shell` under script(1) until it ends; `lines` reach it as typed input or through `T_DIR/lines`. */
-function underScript(
-	dir: string,
-	env: NodeJS.ProcessEnv,
-	shell: string,
-	typeahead: string[] = [],
-): Pane {
-	const ended = join(dir, "ended");
-	const typed = typeahead.length
-		? `printf '%s\\n' ${typeahead.map((l) => `'${l.replaceAll("'", "'\\''")}'`).join(" ")}; `
-		: "";
-	const r = spawnSync(
-		"/bin/sh",
-		[
-			"-c",
-			`{ ${typed}while [ ! -e '${ended}' ]; do sleep 0.2; done; } | { perl -e 'alarm 50; exec @ARGV' /usr/bin/script -q /dev/null ${shell} > '${dir}/tty' 2>&1; rc=$?; : > '${ended}'; exit $rc; }`,
-		],
-		{ cwd: join(dir, "work"), encoding: "utf8", env, timeout: 60_000 },
-	);
-	const read = (name: string) =>
-		existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8") : "";
-	return {
-		dir,
-		out: Object.fromEntries(
-			read("out")
-				.split("\n")
-				.filter((l) => l.includes("="))
-				.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
-		),
-		calls: read("calls").split("\n").filter(Boolean),
-		tmp: readdirSync(join(dir, "tmp")).sort(),
-		tty: read("tty"),
-		status: r.status,
-	};
-}
-
-// Each prompt takes the next line of T_DIR/lines through zle, with builtins
-// only, so a run with fork(2) denied sees only what the integration starts.
-const ZSHRC = `YEN_IDE_AUTO_HISTORY=1
-YEN_IDE_AUTO_ENV=1
-source "$T_DIR/shell/integration.zsh"
-zmodload zsh/mapfile
-_t_lines=("\${(@f)mapfile[$T_DIR/lines]}")
-_t_n=0
-_t_feed() {
-  (( $+widgets[_t_prior_init] )) && zle _t_prior_init
-  _t_n=$(( _t_n + 1 ))
-  local line="\${_t_lines[$_t_n]}"
-  if [[ -n "$line" ]]; then BUFFER=$line; zle .accept-line; fi
-}
-_t_precmd() {
-  if [[ "\${widgets[zle-line-init]}" != "user:_t_feed" ]]; then
-    (( $+widgets[zle-line-init] )) && zle -A zle-line-init _t_prior_init
-    zle -N zle-line-init _t_feed
-  fi
-}
-typeset -ga precmd_functions
-precmd_functions+=(_t_precmd)
-`;
+// The user's rc file opts in to the 1.313 history and env hooks.
+const ZSHRC = zshrc("YEN_IDE_AUTO_HISTORY=1\nYEN_IDE_AUTO_ENV=1");
 
 const ZSH_VARS = `\${(j:,:)\${(@ok)parameters[(I)YEN_(IDE|PROJECT)_*]}}`;
 
@@ -224,14 +123,6 @@ describe("an interactive zsh with the integration", () => {
 		expect(pane.tty).toContain("fork failed");
 	}, 70_000);
 });
-
-// bash-preexec runs precmd_functions before each prompt; this stand-in does
-// only that, so the test does not need the vendored engine tree.
-const BASH_PREEXEC = `precmd_functions=()
-preexec_functions=()
-__t_prompt() { local s=$? f; for f in "\${precmd_functions[@]}"; do "$f" "$s"; done; }
-PROMPT_COMMAND=__t_prompt
-`;
 
 const BASHRC = `YEN_IDE_AUTO_HISTORY=1
 YEN_IDE_AUTO_ENV=1
