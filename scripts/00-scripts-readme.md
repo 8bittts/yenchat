@@ -67,7 +67,7 @@ Reference: `scripts/15-vendor-yazi.sh` for a pre-built vendor and `scripts/48-ve
 1. Create `scripts/NN-vendor-<name>.sh` (next free number) over `vendor_binary()`, or a source build when upstream ships no macOS arm64 asset.
 2. Append one record to `scripts/lib/vendor-manifest.sh` (`key|type|title|subtitle|repo|binary|script`); `14-vendor.sh`, `11-sync-vendor-audit.sh` and `12-verify-vendor-audit.sh` iterate it.
 3. Never hand-write the baseline; the first run writes it with the integrity fields the gates read back.
-4. Wire `.gitignore`, `bundle-yen-resources.sh`, `finalize-build.sh` signing, `05-detect-failures.sh`, `scripts/lib/required-app-bins.sh`, the `13-scan-artifact-fingerprints.sh` scope, shell-integration `PATH`, this table, and `_docs/04-security.md`.
+4. Wire `.gitignore`, `bundle-yen-resources.sh`, `finalize-build.sh` signing, `05-detect-failures.sh`, `scripts/lib/required-app-bins.sh`, the `13-scan-artifact-fingerprints.sh` scope, this table, and `_docs/04-security.md`.
    Add the tool's license file at the vendored version as `yen-terminal/customizations/notices/<key>.txt`; `03-verify-components.sh` fails while a baseline has no notice.
 5. Commit the baseline.
 
@@ -291,6 +291,7 @@ Their orchestrators and shared-state contracts are described in `_docs/05-infras
 | `third-party-notices.sh`                                                                                                                            | Requires a license notice per vendor baseline, and each notice in the built app                                                      |
 | `bundle-required-resources.sh`, `bundle-required-resources.txt`                                                                                     | Resource paths the built app must hold, checked by `05-detect-failures.sh`                                                           |
 | `bundled-script-tools.sh`, `bundled-script-tools-allowlist.txt`                                                                                     | No bundled script starts python3, perl, ruby or a tool YEN stopped bundling, checked by `05-detect-failures.sh` (`tests/440`)        |
+| `shell-integration-files.sh`                                                                                                                        | Branded engine zsh and bash scripts and YEN's addenda: phase 05 installs, `05-detect-failures.sh` checks                             |
 | `build-paths.sh`                                                                                                                                    | Symbol archive, strip and build-path check of YEN's own executables (`tests/248`)                                                    |
 | `host-app.sh`                                                                                                                                       | The host app path (`YEN_HOST_APP`), the engine and host build steps shared with `86-candidate-root.ts` (`tests/383`)                 |
 | `verify-bundled-themes.py`, `verify-decomposed-paths.py`                                                                                            | Theme files of the built app against their sources; no composed path name before a signature (`tests/246`, `tests/249`)              |

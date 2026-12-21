@@ -36,6 +36,7 @@ import {
 } from "../scripts/gen-sparkle-pins";
 import { sha256 } from "../scripts/lib/rebuild-data";
 import { spmPin } from "../scripts/lib/third-party-components";
+import { installShellIntegration } from "./fixtures/engine-shell";
 import { addOwnExecutables } from "./fixtures/own-executables";
 
 // Each scan starts strings, nm and otool for every file, which takes seconds on a busy Mac.
@@ -110,17 +111,10 @@ function addSources(app: string): void {
 		["yen-cli/lib", "lib"],
 		["yen-cli/commands", "commands"],
 		["yen-terminal/customizations/notices", "Notices"],
-		[
-			"yen-terminal/customizations/shell-integration/zsh/.zshenv",
-			"yen/shell-integration/zsh/.zshenv",
-		],
-		[
-			"yen-terminal/ghostty/src/shell-integration/bash/bash-preexec.sh",
-			"yen/shell-integration/bash/bash-preexec.sh",
-		],
 	] as const;
 	for (const [from, to] of copies)
 		cpSync(join(ROOT, from), join(app, RES, to), { recursive: true });
+	installShellIntegration(join(app, RES, "yen/shell-integration"));
 }
 
 describe.skipIf(process.platform !== "darwin")("the text scan", () => {

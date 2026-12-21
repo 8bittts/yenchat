@@ -1,19 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import {
-	chmodSync,
-	copyFileSync,
-	mkdirSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CliBundle } from "./fixtures/cli-bundle";
-import {
-	BASH_PREEXEC,
-	scratch,
-	underScript,
-	zshrc,
-} from "./fixtures/scripted-pane";
+import { installShellIntegration } from "./fixtures/engine-shell";
+import { scratch, underScript, zshrc } from "./fixtures/scripted-pane";
 
 // YEN 2.000 drops every short wrapper and stub that the zsh and bash
 // integrations defined for a removed tool or feature (the 2.000 trim list).
@@ -21,11 +11,6 @@ import {
 // program of that name runs. A new pane starts no `yen` at startup or on `cd`,
 // and the only names it adds for the user are `y` and `browse`, the file
 // browser. `yen init` prints the same set for a user's own rc file.
-
-const INTEGRATIONS = join(
-	import.meta.dir,
-	"../yen-terminal/customizations/shell-integration",
-);
 
 /** The bare names that 1.313 defined and 2.000 does not. */
 const REMOVED = [
@@ -90,10 +75,7 @@ describe("an interactive zsh with the integration", () => {
 	test("adds only y and browse for the user, starts no yen, and keeps the user's own names", () => {
 		const { dir, env } = scratch("yen-shell-names-");
 		try {
-			copyFileSync(
-				join(INTEGRATIONS, "zsh/yen-integration.zsh"),
-				join(dir, "shell/integration.zsh"),
-			);
+			installShellIntegration(join(dir, "res/shell-integration"));
 			const before = [
 				`${USER.before.function}() { print -r -- user.${USER.before.function}=before; }`,
 				`alias ${USER.before.alias}='print -r -- user.${USER.before.alias}=alias-before'`,
@@ -104,7 +86,13 @@ describe("an interactive zsh with the integration", () => {
 				`${USER.after.function}() { print -r -- user.${USER.after.function}=after; }`,
 				`alias ${USER.after.alias}='print -r -- user.${USER.after.alias}=alias-after'`,
 			].join("\n");
-			writeFileSync(join(dir, "z/.zshrc"), zshrc(before, after));
+			writeFileSync(
+				join(dir, "z/.zshrc"),
+				zshrc(before, after).replace(
+					/^source .*integration\.zsh"$/m,
+					'source "$YEN_RESOURCES_DIR/shell-integration/zsh/yen-integration"',
+				),
+			);
 			const lines = [
 				"_t_new=(${(k)functions}); _t_new=(${_t_new:|_t_funcs}); _t_new=(${_t_new:#_t_*})",
 				`print -r -- "funcs=\${(j:,:)\${(@o)_t_new}}" >> $T_DIR/out`,
@@ -154,11 +142,7 @@ describe("an interactive bash with the integration", () => {
 	test("adds only y and browse for the user, starts no yen, and keeps the user's own names", () => {
 		const { dir, env } = scratch("yen-shell-names-");
 		try {
-			copyFileSync(
-				join(INTEGRATIONS, "bash/yen-integration.bash"),
-				join(dir, "shell/yen-integration.bash"),
-			);
-			writeFileSync(join(dir, "shell/bash-preexec.sh"), BASH_PREEXEC);
+			installShellIntegration(join(dir, "res/shell-integration"));
 			writeFileSync(
 				join(dir, "bashrc"),
 				[
@@ -166,7 +150,7 @@ describe("an interactive bash with the integration", () => {
 					`alias ${USER.before.alias}='echo user.${USER.before.alias}=alias-before'`,
 					'_t_funcs="$(compgen -A function)"',
 					'_t_aliases="$(compgen -a)"',
-					'source "$T_DIR/shell/yen-integration.bash"',
+					'source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"',
 					`${USER.after.function}() { echo user.${USER.after.function}=after; }`,
 					`alias ${USER.after.alias}='echo user.${USER.after.alias}=alias-after'`,
 					"",
@@ -236,7 +220,8 @@ describe("yen init", () => {
 
 // A stale banner script stands where 1.313 shipped one, so a pane that still
 // sourced it would leave a mark. The zsh pane goes through the real entry:
-// ZDOTDIR is the integration's own folder and .zshenv hands over to the user's.
+// ZDOTDIR is the bundle's zsh folder and the engine's .zshenv hands over to
+// the user's.
 // The system rc files fork (macOS /etc/zshrc), so -d leaves them out.
 const BANNER = `printf 'BANNER\\n'\necho banner=ran >> "$T_DIR/out"\n`;
 const NO_FORK = "(version 1)(allow default)(deny process-fork)";
@@ -246,16 +231,12 @@ describe("a new pane", () => {
 		const { dir, env } = scratch("yen-shell-banner-");
 		try {
 			const zsh = join(dir, "res/shell-integration/zsh");
-			mkdirSync(zsh, { recursive: true });
-			copyFileSync(join(INTEGRATIONS, "zsh/.zshenv"), join(zsh, ".zshenv"));
-			copyFileSync(
-				join(INTEGRATIONS, "zsh/yen-integration.zsh"),
-				join(zsh, "yen-integration"),
-			);
+			installShellIntegration(join(dir, "res/shell-integration"));
 			writeFileSync(join(dir, "res/shell-integration/yen-welcome.sh"), BANNER);
+			// The pane takes its version from the engine, not from this file.
 			writeFileSync(
 				join(dir, "res/version.json"),
-				'{ "version": "9.876", "notes": "fixture notes" }\n',
+				'{ "version": "1.111", "notes": "fixture notes" }\n',
 			);
 			// The user's zshrc feeds the lines; it does not load the integration again.
 			writeFileSync(
@@ -268,7 +249,13 @@ describe("a new pane", () => {
 			);
 			const pane = underScript(
 				dir,
-				{ ...env, ZDOTDIR: zsh, YEN_ZSH_ZDOTDIR: join(dir, "z") },
+				{
+					...env,
+					ZDOTDIR: zsh,
+					YEN_ZSH_ZDOTDIR: join(dir, "z"),
+					TERM_PROGRAM: "yen",
+					TERM_PROGRAM_VERSION: "9.0.876",
+				},
 				`/usr/bin/sandbox-exec -p '${NO_FORK}' /bin/zsh -d -i`,
 			);
 			expect(pane.out).toEqual({ version: "9.876", marker: "reached" });
@@ -285,14 +272,10 @@ describe("a new pane", () => {
 		try {
 			mkdirSync(join(dir, "res/shell-integration"), { recursive: true });
 			writeFileSync(join(dir, "res/shell-integration/yen-welcome.sh"), BANNER);
-			copyFileSync(
-				join(INTEGRATIONS, "bash/yen-integration.bash"),
-				join(dir, "shell/yen-integration.bash"),
-			);
-			writeFileSync(join(dir, "shell/bash-preexec.sh"), BASH_PREEXEC);
+			installShellIntegration(join(dir, "res/shell-integration"));
 			writeFileSync(
 				join(dir, "bashrc"),
-				'source "$T_DIR/shell/yen-integration.bash"\n',
+				'source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"\n',
 			);
 			const pane = underScript(
 				dir,

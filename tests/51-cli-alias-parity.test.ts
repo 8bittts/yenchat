@@ -44,14 +44,16 @@ function withSandbox(
 	writeFileSync(join(libDir, "init.sh"), "#!/bin/bash\n", "utf8");
 	writeFileSync(logFile, "", "utf8");
 
-	writeFileSync(
-		join(binDir, "yen"),
-		`#!/bin/bash
-printf 'yen\\t%s\\n' "$*" >> "${logFile}"
+	for (const name of ["yen", "browse"]) {
+		writeFileSync(
+			join(binDir, name),
+			`#!/bin/bash
+printf '${name}\\t%s\\n' "$*" >> "${logFile}"
 `,
-		"utf8",
-	);
-	chmodSync(join(binDir, "yen"), 0o755);
+			"utf8",
+		);
+		chmodSync(join(binDir, name), 0o755);
+	}
 
 	try {
 		run({ binDir, cmdDir, libDir, logFile, root });
@@ -78,7 +80,7 @@ describe("CLI alias parity guards", () => {
 		expect(output).toContain("browse");
 	});
 
-	test("shell integrations route browse back through the YEN CLI", () => {
+	test("shell integrations run the bundled browse launcher", () => {
 		withSandbox(({ binDir, logFile }) => {
 			const commonEnv = {
 				...process.env,
@@ -113,10 +115,7 @@ browse docs
 			);
 			expect(bashRes.status).toBe(0);
 
-			expect(readLog(logFile)).toEqual([
-				"yen\tbrowse repo",
-				"yen\tbrowse docs",
-			]);
+			expect(readLog(logFile)).toEqual(["browse\trepo", "browse\tdocs"]);
 		});
 	});
 });

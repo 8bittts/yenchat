@@ -31,7 +31,7 @@ export function withShellLib(script: string, args: string[] = []) {
 		["-c", `source "${SHELL_FILES_LIB}"; ${script}`, "t", ...args],
 		{
 			encoding: "utf8",
-			env: { PATH: "/usr/bin:/bin", HOME: "/nonexistent" },
+			env: { HOME: "/nonexistent", NODE_ENV: "test", PATH: "/usr/bin:/bin" },
 		},
 	);
 }

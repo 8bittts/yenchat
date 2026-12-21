@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
 	chmodSync,
+	existsSync,
 	mkdirSync,
 	readFileSync,
 	rmSync,
@@ -17,9 +18,11 @@ import { scratch, underScript } from "./fixtures/scripted-pane";
 // gets the engine's features and YEN's, starts no `yen`, prints nothing, and
 // the user's own function and alias of the same names win.
 //
-// The engine injects only a bash that is not Apple's /bin/bash, so on a Mac
-// this path normally runs a newer bash; this Mac has only /bin/bash 3.2,
-// which takes the engine's bash-preexec branch.
+// The engine injects only a bash that is not Apple's /bin/bash. Apple's bash
+// 3.2 does not read ENV in POSIX mode, so the first pane below starts it
+// without startup files and its first typed line does what bash does with ENV
+// at startup: POSIX mode, then the ENV file. Bash 3.2 takes the engine's
+// bash-preexec branch; a newer bash's PROMPT_COMMAND branch is a guest check.
 
 const ESC = "\x1b";
 const BEL = "\x07";
@@ -65,8 +68,9 @@ describe("a new bash pane with the engine integration and YEN's addendum", () =>
 					TERM_PROGRAM: "yen",
 					TERM_PROGRAM_VERSION: "1.0.313",
 				},
-				"/bin/bash --posix",
+				"/bin/bash --noprofile --norc -i",
 				[
+					'set -o posix; . "$ENV"',
 					'echo "ver=$YEN_VERSION,$TERM_PROGRAM_VERSION" >> $T_DIR/out',
 					'echo "posix=$(shopt -o -q posix && echo on || echo off)" >> $T_DIR/out',
 					'echo "hooks=${precmd_functions[*]}" >> $T_DIR/out',
@@ -95,7 +99,11 @@ describe("a new bash pane with the engine integration and YEN's addendum", () =>
 			expect(pane.tty).toMatch(
 				new RegExp(`${ESC}\\]7;kitty-shell-cwd://[^${BEL}]*/work/ab${BEL}`),
 			);
-			expect(pane.tty).not.toContain(`/work/a${BEL}b`);
+			// Only OSC 7 strips control characters: bash prints \w in the title
+			// and \W in the prompt as they are, in the engine as in YEN 1.313.
+			expect(pane.tty).not.toMatch(
+				new RegExp(`${ESC}\\]7;kitty-shell-cwd://[^${BEL}]*/work/a${BEL}`),
+			);
 			expect(pane.tty).toContain(`${ESC}]2;`);
 			expect(pane.tty).toContain(`${ESC}[5 q`);
 			expect(pane.calls).toEqual([]);
@@ -104,9 +112,12 @@ describe("a new bash pane with the engine integration and YEN's addendum", () =>
 				.trim()
 				.split("\n");
 			expect(browsed).toHaveLength(1);
-			expect(browsed[0]).toMatch(
-				/^browse here --cwd-file=\S*\/tmp\/yazi-cwd\.\w+$/,
-			);
+			// macOS mktemp -t uses the user's temporary folder before TMPDIR.
+			const cwdFile = /^browse here --cwd-file=(\S*yazi-cwd\.\S+)$/.exec(
+				browsed[0] ?? "",
+			)?.[1];
+			expect(cwdFile).toBeDefined();
+			expect(existsSync(cwdFile ?? "")).toBe(false);
 			expect(visibleText(pane.tty)).not.toMatch(
 				/not found|no such file|error|warning|yen:|integration/i,
 			);

@@ -1,35 +1,26 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import {
-	copyFileSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { CliBundle } from "./fixtures/cli-bundle";
+import { installShellIntegration } from "./fixtures/engine-shell";
 
 // The public contracts of the zsh and bash integrations (_docs/12-commands.md,
 // the ECA rows of rebuild/rows/entry-shell-cli.jsonl) that need no terminal:
-// the ssh wrappers, the resource root and the user's exit traps.
-// Each shell is interactive, has a home of its own and reads no user file.
-
-const integrations = join(
-	import.meta.dir,
-	"../yen-terminal/customizations/shell-integration",
-);
+// the ssh wrappers, the resource root and the user's exit traps. Each shell
+// loads the integration the bundle ships, the engine's script behind YEN's
+// addendum, and is interactive, has a home of its own and reads no user file.
 
 const SHELLS = {
 	bash: {
 		init: ":",
 		options: ["--norc", "--noprofile", "-ic"],
-		source: "bash/yen-integration.bash",
+		source: "bash/yen.bash",
 	},
 	zsh: {
 		init: "_yen_deferred_init >/dev/null",
 		options: ["-f", "-ic"],
-		source: "zsh/yen-integration.zsh",
+		source: "zsh/yen-integration",
 	},
 } as const;
 type Shell = keyof typeof SHELLS;
@@ -37,11 +28,7 @@ type Shell = keyof typeof SHELLS;
 let app: CliBundle;
 beforeEach(() => {
 	app = new CliBundle();
-	mkdirSync(join(app.root, "shell"));
-	writeFileSync(
-		join(app.root, "shell/bash-preexec.sh"),
-		"precmd_functions=()\npreexec_functions=()\n",
-	);
+	installShellIntegration(join(app.resources, "yen/shell-integration"));
 	mkdirSync(join(app.root, "tmp"));
 });
 afterEach(() => app.remove());
@@ -52,8 +39,11 @@ function shell(
 	body: string[],
 	over: { before?: string[]; env?: Record<string, string> } = {},
 ) {
-	const script = join(app.root, "shell/integration");
-	copyFileSync(join(integrations, SHELLS[name].source), script);
+	const script = join(
+		app.resources,
+		"yen/shell-integration",
+		SHELLS[name].source,
+	);
 	const r = spawnSync(
 		`/bin/${name}`,
 		[
@@ -87,11 +77,6 @@ function shell(
 }
 
 const ssh = (features: string) => ({ env: { YEN_SHELL_FEATURES: features } });
-/** The calls of the ssh stand-in that open a connection; `ssh -G` only reads the configuration. */
-const connections = () =>
-	app.calls().filter((c) => c[0] === "ssh" && c[1] !== "-G");
-const sockets = () =>
-	readdirSync("/tmp").filter((n) => n.startsWith("yen-ssh-fixtureuser."));
 for (const name of ["zsh", "bash"] as const)
 	describe(`${name}`, () => {
 		test("has no ssh function without an ssh feature", () => {
@@ -106,91 +91,30 @@ for (const name of ["zsh", "bash"] as const)
 			);
 		});
 
-		test("ssh-env sends the terminal's names and falls back to xterm-256color", () => {
-			app.onPath("ssh", `echo "TERM=$TERM"; exit 7`);
-			const r = shell(
-				name,
-				["ssh -p 22 host 'a b'", "echo status=$?"],
-				ssh("ssh-env"),
+		// The engine's `+ssh` action sets the environment, installs the
+		// terminfo entry and keeps the host cache; the wrapper only turns the
+		// features into its flags, through the bundled CLI.
+		for (const [features, flags] of [
+			["ssh-env", ["--terminfo=false"]],
+			["ssh-terminfo", ["--forward-env=false"]],
+			["ssh-env,ssh-terminfo", []],
+		] as const)
+			test(
+				`${features} hands the connection to yen +ssh ${flags.join(" ")}`.trim(),
+				() => {
+					app.bundled("yen", "exit 7");
+					app.onPath("ssh");
+					const r = shell(
+						name,
+						["ssh -p 22 host 'a b'", "echo status=$?"],
+						ssh(features),
+					);
+					expect(app.calls()).toEqual([
+						["bundled yen", "+ssh", ...flags, "--", "-p", "22", "host", "a b"],
+					]);
+					expect(r.stdout).toBe("status=7\n");
+				},
 			);
-			expect(connections()).toEqual([
-				[
-					"ssh",
-					"-o",
-					"SetEnv COLORTERM=truecolor",
-					"-o",
-					"SendEnv TERM_PROGRAM TERM_PROGRAM_VERSION",
-					"-p",
-					"22",
-					"host",
-					"a b",
-				],
-			]);
-			expect(r.stdout).toBe("TERM=xterm-256color\nstatus=7\n");
-		});
-
-		/** ssh as three answers: the configuration, the install of the entry, and the session. */
-		const remote = (install: number) =>
-			app.onPath(
-				"ssh",
-				[
-					`if [ "$1" = -G ]; then printf 'user fixtureuser\\nhostname fixture.example\\n'; exit 0; fi`,
-					`case "$*" in *ControlMaster=yes*) cat > '${app.root}/sent'; exit ${install} ;; esac`,
-					`echo "TERM=$TERM"`,
-				].join("\n"),
-			);
-		const cache = (known: boolean) =>
-			app.bundled(
-				"yen",
-				`case "$2" in --host=*) exit ${known ? 0 : 1} ;; esac`,
-			);
-		const cached = () =>
-			app
-				.calls()
-				.filter((c) => c[0] === "bundled yen")
-				.map((c) => c.slice(1).join(" "));
-
-		test("ssh-terminfo installs the entry once, remembers the host and removes its socket folder", () => {
-			app.onPath("infocmp", "echo xterm-yen-entry");
-			remote(0);
-			cache(false);
-			const r = shell(name, ["ssh host"], ssh("ssh-terminfo"));
-			expect(r.stdout).toBe("TERM=xterm-yen\n");
-			const [install, session, ...more] = connections();
-			expect(more).toEqual([]);
-			expect(install).toContain("ControlMaster=yes");
-			const path = install?.find((a) => a.startsWith("ControlPath="));
-			expect(path).toMatch(/^ControlPath=\/tmp\/yen-ssh-fixtureuser\./);
-			expect(session).toEqual(["ssh", "-o", path as string, "host"]);
-			expect(readFileSync(join(app.root, "sent"), "utf8")).toBe(
-				"xterm-yen-entry\n",
-			);
-			expect(cached()).toEqual([
-				"+ssh-cache --host=fixtureuser@fixture.example",
-				"+ssh-cache --add=fixtureuser@fixture.example",
-			]);
-			expect(sockets()).toEqual([]);
-		});
-
-		test("ssh-terminfo uses a host it knows without a second install", () => {
-			app.onPath("infocmp", "echo xterm-yen-entry");
-			remote(0);
-			cache(true);
-			const r = shell(name, ["ssh host"], ssh("ssh-terminfo"));
-			expect(r.stdout).toBe("TERM=xterm-yen\n");
-			expect(connections()).toEqual([["ssh", "host"]]);
-		});
-
-		test("ssh-terminfo warns and falls back when the host cannot compile the entry", () => {
-			app.onPath("infocmp", "echo xterm-yen-entry");
-			remote(1);
-			cache(false);
-			const r = shell(name, ["ssh host"], ssh("ssh-terminfo"));
-			expect(r.stderr).toContain("Warning: Failed to install terminfo.");
-			expect(r.stdout).toBe("TERM=xterm-256color\n");
-			expect(cached().filter((c) => c.includes("--add"))).toEqual([]);
-			expect(sockets()).toEqual([]);
-		});
 
 		test("a ?? alias of the user's stays", () => {
 			app.bundled("yen");
@@ -201,11 +125,11 @@ for (const name of ["zsh", "bash"] as const)
 			expect(r.stdout).not.toContain("yenwhy");
 		});
 
-		test("takes the CLI from the resource root, not from PATH", () => {
-			app.bundled("yen");
-			app.onPath("yen");
+		test("takes the file browser from the bundle, not from PATH", () => {
+			app.bundled("browse");
+			app.onPath("browse");
 			shell(name, ["browse status"], { env: { YEN_BIN_DIR: "" } });
-			expect(app.calls()).toEqual([["bundled yen", "browse", "status"]]);
+			expect(app.calls()).toEqual([["bundled browse", "status"]]);
 		});
 
 		test("keeps the user's traps, exit hooks and exit status at exit", () => {

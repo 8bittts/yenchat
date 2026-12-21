@@ -408,16 +408,15 @@ describe("Yazi shell launch parity", () => {
 			const zshIntegration = readFileSync(zshIntegrationPath, "utf8");
 			const bashIntegration = readFileSync(bashIntegrationPath, "utf8");
 
-			expect(zshIntegration).toContain(
-				'local browse_bin="$resources/bin/browse"',
-			);
+			expect(zshIntegration).toContain("_yen_bundled browse y");
 			expect(zshIntegration).toContain("setopt localtraps");
 			expect(zshIntegration).toContain('"$browse_bin" "$@" --cwd-file="$tmp"');
-			expect(bashIntegration).toContain(
-				'local browse_bin="$resources/bin/browse"',
-			);
+			expect(bashIntegration).toContain("_yen_bundled browse y");
 			expect(bashIntegration).toContain('"$browse_bin" "$@" --cwd-file="$tmp"');
-			expect(zshIntegration).not.toContain("trap 'rm -f -- \"$tmp\"' EXIT");
+			expect(zshIntegration).toMatch(
+				/trap '[^']*rm -f -- "\$tmp"' INT TERM HUP$/m,
+			);
+			expect(zshIntegration).not.toMatch(/trap .* EXIT/);
 			expect(zshIntegration).toContain("return $y_status");
 			expect(bashIntegration).toContain('return "$y_status"');
 		},

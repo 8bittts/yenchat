@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
 	chmodSync,
+	existsSync,
 	mkdirSync,
 	readFileSync,
 	rmSync,
@@ -109,9 +110,12 @@ describe("a new zsh pane with the engine integration and YEN's addendum", () => 
 				.trim()
 				.split("\n");
 			expect(browsed).toHaveLength(2);
-			expect(browsed[0]).toMatch(
-				/^browse here --cwd-file=\S*\/tmp\/yazi-cwd\.\w+$/,
-			);
+			// macOS mktemp -t uses the user's temporary folder before TMPDIR.
+			const cwdFile = /^browse here --cwd-file=(\S*yazi-cwd\.\S+)$/.exec(
+				browsed[0] ?? "",
+			)?.[1];
+			expect(cwdFile).toBeDefined();
+			expect(existsSync(cwdFile ?? "")).toBe(false);
 			expect(browsed[1]).toBe("browse there");
 			expect(visibleText(pane.tty)).not.toMatch(
 				/not found|no such file|error|warning|yen:|integration/i,

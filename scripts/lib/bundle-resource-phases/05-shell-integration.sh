@@ -9,34 +9,21 @@ echo "  Bundling shell integration..."
 mkdir -p "$APP_PATH/Contents/Resources/yen/shell-integration/zsh"
 mkdir -p "$APP_PATH/Contents/Resources/yen/shell-integration/bash"
 
-# Copy version.json (the shell integrations read the version from it)
+# Copy version.json (`yen version` reads the version from it)
 cp -f "$VERSION_JSON" "$APP_PATH/Contents/Resources/yen/version.json"
 source "$YEN_CLI_DIR/lib/macos-version.sh"
 python3 "$PROJECT_ROOT/scripts/lib/json-utils.py" update "$APP_PATH/Contents/Resources/yen/version.json" "minOS=$YEN_MIN_MACOS"
 chmod 644 "$APP_PATH/Contents/Resources/yen/version.json"
 
-# Copy YEN shell integration files (standalone, not wrappers)
-cp -f "$CUSTOMIZATIONS_DIR/shell-integration/zsh/.zshenv" \
-      "$APP_PATH/Contents/Resources/yen/shell-integration/zsh/.zshenv"
-cp -f "$CUSTOMIZATIONS_DIR/shell-integration/zsh/yen-integration.zsh" \
-      "$APP_PATH/Contents/Resources/yen/shell-integration/zsh/yen-integration"
-cp -f "$CUSTOMIZATIONS_DIR/shell-integration/bash/yen-integration.bash" \
-      "$APP_PATH/Contents/Resources/yen/shell-integration/bash/yen.bash"
+# zsh and bash: the engine's scripts for this brand and YEN's addenda
+# (scripts/lib/shell-integration-files.sh).
+source "$PROJECT_ROOT/scripts/lib/shell-integration-files.sh"
+install_shell_integration \
+    "$YEN_TERMINAL_DIR/ghostty/zig-out/share/yen/shell-integration" \
+    "$CUSTOMIZATIONS_DIR/shell-integration" \
+    "$APP_PATH/Contents/Resources/yen/shell-integration" || exit 1
 # 2.000 ships no welcome banner; remove the copy an earlier build left.
 rm -f "$APP_PATH/Contents/Resources/yen/shell-integration/yen-welcome.sh"
-
-# Copy bash-preexec.sh (required by bash integration)
-# This is bundled by Zig at Resources/yen/shell-integration/bash/bash-preexec.sh
-# Verify it exists after Zig build
-if [ ! -f "$APP_PATH/Contents/Resources/yen/shell-integration/bash/bash-preexec.sh" ]; then
-    echo "ERROR: bash-preexec.sh not found (should be bundled by Zig build)"
-    exit 1
-fi
-
-# Set permissions
-chmod 644 "$APP_PATH/Contents/Resources/yen/shell-integration/zsh/.zshenv"
-chmod +x "$APP_PATH/Contents/Resources/yen/shell-integration/zsh/yen-integration"
-chmod +x "$APP_PATH/Contents/Resources/yen/shell-integration/bash/yen.bash"
 
 # Normalize legacy Ghostty shell-integration filenames to YEN naming.
 if [ -f "$APP_PATH/Contents/Resources/yen/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish" ]; then
@@ -54,10 +41,6 @@ if [ -f "$APP_PATH/Contents/Resources/yen/shell-integration/nushell/vendor/autol
         "$APP_PATH/Contents/Resources/yen/shell-integration/nushell/vendor/autoload/ghostty.nu" \
         "$APP_PATH/Contents/Resources/yen/shell-integration/nushell/vendor/autoload/yen.nu"
 fi
-
-# Remove legacy upstream shell entrypoints that YEN replaces.
-rm -f "$APP_PATH/Contents/Resources/yen/shell-integration/bash/ghostty.bash"
-rm -f "$APP_PATH/Contents/Resources/yen/shell-integration/zsh/ghostty-integration"
 
 # Ensure moved shell scripts keep conservative file permissions.
 [ -f "$APP_PATH/Contents/Resources/yen/shell-integration/fish/vendor_conf.d/yen-shell-integration.fish" ] && chmod 644 "$APP_PATH/Contents/Resources/yen/shell-integration/fish/vendor_conf.d/yen-shell-integration.fish"

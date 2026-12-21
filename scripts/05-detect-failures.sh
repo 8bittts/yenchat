@@ -19,6 +19,7 @@ source "$REPO_ROOT/scripts/lib/signature-utils.sh"
 source "$REPO_ROOT/scripts/lib/bundle-arch-policy.sh"
 source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 source "$REPO_ROOT/scripts/lib/bundled-script-tools.sh"
+source "$REPO_ROOT/scripts/lib/shell-integration-files.sh"
 source "$REPO_ROOT/scripts/lib/release-constants.sh"
 source "$REPO_ROOT/scripts/lib/copy-on-select-compat.sh"
 source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
@@ -617,7 +618,7 @@ NESTED_IDS
         [ -n "$notice_issue" ] && fail "$notice_issue"
     done < <(third_party_notices_source_issues "$REPO_ROOT"; third_party_notices_bundle_issues "$REPO_ROOT" "$BUILT_APP")
 
-    # version.json bundled (the shell integrations read the version from it)
+    # version.json bundled (`yen version` reads the version from it)
     [ ! -f "$RESOURCES/yen/version.json" ] && fail "Bundled version.json missing at yen/version.json"
 
     # File browser bundled and executable
@@ -795,18 +796,23 @@ NESTED_IDS
         REQUIRED_RESOURCES_RECEIPT=$(printf '%s\n' "$REQUIRED_RESOURCES_OUT" | sed -n 's/^Verified required resources: \([0-9][0-9]*\) paths in [0-9][0-9]* classes\.$/required_resources=\1/p')
         [ -n "$REQUIRED_RESOURCES_RECEIPT" ] || fail "Required bundle resource check passed but printed no count"
     fi
-    # Shell integration — all files at Resources/yen/shell-integration/
-    SHELL_ZSH="$RESOURCES/yen/shell-integration/zsh/.zshenv"
-    SHELL_BASH="$RESOURCES/yen/shell-integration/bash/yen.bash"
-    SHELL_ZSH_INTEG="$RESOURCES/yen/shell-integration/zsh/yen-integration"
+    # Shell integration: zsh and bash are the engine build's scripts for this
+    # brand, byte for byte, beside YEN's addenda; fish, elvish and nushell are
+    # the engine's under YEN names.
+    if SHELL_INTEGRATION_OUT=$(shell_integration_issues "$REPO_ROOT/yen-terminal/ghostty/zig-out/share/yen/shell-integration" "$RESOURCES/yen/shell-integration"); then
+        SHELL_INTEGRATION_RECEIPT=$(printf '%s\n' "$SHELL_INTEGRATION_OUT" | sed -n 's/^Verified \([0-9][0-9]*\) engine shell files$/shell_engine_files=\1/p')
+        [ -n "$SHELL_INTEGRATION_RECEIPT" ] || fail "Shell integration check passed but printed no count"
+    else
+        while IFS= read -r shell_issue; do
+            [ -n "$shell_issue" ] && fail "$shell_issue"
+        done <<< "$SHELL_INTEGRATION_OUT"
+        [ -n "$SHELL_INTEGRATION_OUT" ] || fail "Shell integration check failed and printed no reason"
+    fi
     RETIRED_SHELL_WELCOME="$RESOURCES/yen/shell-integration/yen-welcome.sh"
-    BASH_PREEXEC="$RESOURCES/yen/shell-integration/bash/bash-preexec.sh"
     SHELL_FISH="$RESOURCES/yen/shell-integration/fish/vendor_conf.d/yen-shell-integration.fish"
     SHELL_ELVISH="$RESOURCES/yen/shell-integration/elvish/lib/yen-integration.elv"
     SHELL_NUSHELL="$RESOURCES/yen/shell-integration/nushell/vendor/autoload/yen.nu"
 
-    LEGACY_SHELL_BASH="$RESOURCES/yen/shell-integration/bash/ghostty.bash"
-    LEGACY_SHELL_ZSH="$RESOURCES/yen/shell-integration/zsh/ghostty-integration"
     LEGACY_SHELL_FISH="$RESOURCES/yen/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish"
     LEGACY_SHELL_ELVISH="$RESOURCES/yen/shell-integration/elvish/lib/ghostty-integration.elv"
     LEGACY_SHELL_NUSHELL="$RESOURCES/yen/shell-integration/nushell/vendor/autoload/ghostty.nu"
@@ -814,46 +820,19 @@ NESTED_IDS
     CURATED_THEME_MANIFEST="$RESOURCES/yen/theme-curated-manifest.txt"
 
     # File existence
-    [ ! -f "$SHELL_ZSH" ] && fail "zsh .zshenv not found"
-    [ ! -f "$SHELL_ZSH_INTEG" ] && fail "zsh yen-integration not found"
-    [ ! -f "$SHELL_BASH" ] && fail "bash yen.bash not found"
-    [ ! -f "$BASH_PREEXEC" ] && fail "bash-preexec.sh not found (required by bash integration)"
     [ ! -f "$SHELL_FISH" ] && fail "fish yen-shell-integration.fish not found"
     [ ! -f "$SHELL_ELVISH" ] && fail "elvish yen-integration.elv not found"
     [ ! -f "$SHELL_NUSHELL" ] && fail "nushell yen.nu not found"
 
     # Legacy Ghostty filename residues should never ship.
-    [ -e "$LEGACY_SHELL_BASH" ] && fail "legacy bash ghostty.bash still bundled"
-    [ -e "$LEGACY_SHELL_ZSH" ] && fail "legacy zsh ghostty-integration still bundled"
     [ -e "$LEGACY_SHELL_FISH" ] && fail "legacy fish ghostty-shell-integration.fish still bundled"
     [ -e "$LEGACY_SHELL_ELVISH" ] && fail "legacy elvish ghostty-integration.elv still bundled"
     [ -e "$LEGACY_SHELL_NUSHELL" ] && fail "legacy nushell ghostty.nu still bundled"
     [ -e "$LEGACY_THEME_DEFAULT" ] && fail "legacy Ghostty Default Style Dark theme still bundled"
     [ -e "$RETIRED_SHELL_WELCOME" ] && fail "removed welcome banner yen-welcome.sh still bundled"
 
-    # Executable permissions
-    [ -f "$SHELL_ZSH_INTEG" ] && [ ! -x "$SHELL_ZSH_INTEG" ] && fail "zsh yen-integration not executable"
-    [ -f "$SHELL_BASH" ] && [ ! -x "$SHELL_BASH" ] && fail "bash yen.bash not executable"
-
-    # Content verification
-    if [ -f "$SHELL_ZSH" ]; then
-        grep -q "bin_dir" "$SHELL_ZSH" || fail "zsh shell integration missing PATH setup"
-    fi
-    if [ -f "$SHELL_BASH" ]; then
-        grep -q "__yen_bin_dir" "$SHELL_BASH" || fail "bash shell integration missing PATH setup"
-    fi
     if [ -f "$SHELL_NUSHELL" ]; then
         grep -q "export module yen" "$SHELL_NUSHELL" || fail "nushell integration missing yen module export"
-    fi
-    if [ -f "$SHELL_ZSH_INTEG" ]; then
-        grep -q "_yen_precmd" "$SHELL_ZSH_INTEG" || fail "zsh integration missing terminal features (OSC 133)"
-        grep -q "function y()" "$SHELL_ZSH_INTEG" || fail "zsh integration missing y() function (cd-on-quit)"
-        grep -q "browse() { _yen_run_app_command browse" "$SHELL_ZSH_INTEG" || fail "zsh integration missing browse wrapper"
-    fi
-    if [ -f "$SHELL_BASH" ]; then
-        grep -q "__yen_precmd" "$SHELL_BASH" || fail "bash integration missing terminal features (OSC 133)"
-        grep -q "function y()" "$SHELL_BASH" || fail "bash integration missing y() function (cd-on-quit)"
-        grep -q "function browse { _yen_run_app_command browse" "$SHELL_BASH" || fail "bash integration missing browse wrapper"
     fi
 
     # 2.000 removed the bundled tools; a command file for one must not ship.
@@ -1043,7 +1022,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================

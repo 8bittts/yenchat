@@ -123,13 +123,3 @@ _t_precmd() {
 typeset -ga precmd_functions
 precmd_functions+=(_t_precmd)
 `;
-
-/**
- * bash-preexec runs precmd_functions before each prompt; this stand-in does
- * only that, so a test does not need the vendored engine tree.
- */
-export const BASH_PREEXEC = `precmd_functions=()
-preexec_functions=()
-__t_prompt() { local s=$? f; for f in "\${precmd_functions[@]}"; do "$f" "$s"; done; }
-PROMPT_COMMAND=__t_prompt
-`;

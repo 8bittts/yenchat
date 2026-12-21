@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { installShellIntegration } from "./fixtures/engine-shell";
 import {
-	BASH_PREEXEC,
 	type Pane,
 	scratch as paneScratch,
 	underScript,
@@ -20,26 +20,22 @@ import {
 // user's rc file opts in to the 1.313 history and env hooks to prove that
 // nothing reads them any more.
 
-const INTEGRATIONS = join(
-	import.meta.dir,
-	"../yen-terminal/customizations/shell-integration",
-);
 const NO_FORK = "(version 1)(allow default)(deny process-fork)";
 
 const scratch = () => paneScratch("yen-no-ide-hooks-");
 
 // The user's rc file opts in to the 1.313 history and env hooks.
-const ZSHRC = zshrc("YEN_IDE_AUTO_HISTORY=1\nYEN_IDE_AUTO_ENV=1");
+const ZSHRC = zshrc("YEN_IDE_AUTO_HISTORY=1\nYEN_IDE_AUTO_ENV=1").replace(
+	/^source .*integration\.zsh"$/m,
+	'source "$YEN_RESOURCES_DIR/shell-integration/zsh/yen-integration"',
+);
 
 const ZSH_VARS = `\${(j:,:)\${(@ok)parameters[(I)YEN_(IDE|PROJECT)_*]}}`;
 
 function zshPane(lines: string[], sandboxed: boolean): Pane {
 	const { dir, env } = scratch();
 	try {
-		copyFileSync(
-			join(INTEGRATIONS, "zsh/yen-integration.zsh"),
-			join(dir, "shell/integration.zsh"),
-		);
+		installShellIntegration(join(dir, "res/shell-integration"));
 		writeFileSync(join(dir, "z/.zshrc"), ZSHRC);
 		writeFileSync(join(dir, "lines"), `${lines.join("\n")}\n`);
 		const zsh = sandboxed
@@ -67,10 +63,7 @@ describe("an interactive zsh with the integration", () => {
 	test("starts no yen at startup or on cd, sets no IDE variable and keeps no IDE exit hook", () => {
 		const { dir, env } = scratch();
 		try {
-			copyFileSync(
-				join(INTEGRATIONS, "zsh/yen-integration.zsh"),
-				join(dir, "shell/integration.zsh"),
-			);
+			installShellIntegration(join(dir, "res/shell-integration"));
 			writeFileSync(join(dir, "z/.zshrc"), ZSHRC);
 			writeFileSync(join(dir, "lines"), `${ZSH_LINES.join("\n")}\n`);
 			const pane = underScript(dir, env, "/bin/zsh -d -i");
@@ -98,13 +91,13 @@ describe("an interactive zsh with the integration", () => {
 		const pane = zshPane(
 			[
 				"cd $T_DIR/work/sub",
-				"print -r -- marker=reached >> $T_DIR/out",
+				'print -r -- "marker=reached,${precmd_functions[(r)_yen_precmd]}" >> $T_DIR/out',
 				"cd $T_DIR",
 				"exit",
 			],
 			true,
 		);
-		expect(pane.out).toEqual({ marker: "reached" });
+		expect(pane.out).toEqual({ marker: "reached,_yen_precmd" });
 		expect(pane.tty).not.toContain("fork failed");
 		expect(pane.status).toBe(0);
 	}, 70_000);
@@ -126,18 +119,14 @@ describe("an interactive zsh with the integration", () => {
 const BASHRC = `YEN_IDE_AUTO_HISTORY=1
 YEN_IDE_AUTO_ENV=1
 trap 'echo user-exit >> "$T_DIR/out"' EXIT
-source "$T_DIR/shell/yen-integration.bash"
+source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"
 `;
 
 describe("an interactive bash with the integration", () => {
 	test("starts no yen at startup or on cd, sets no IDE variable and keeps the user's EXIT trap", () => {
 		const { dir, env } = scratch();
 		try {
-			copyFileSync(
-				join(INTEGRATIONS, "bash/yen-integration.bash"),
-				join(dir, "shell/yen-integration.bash"),
-			);
-			writeFileSync(join(dir, "shell/bash-preexec.sh"), BASH_PREEXEC);
+			installShellIntegration(join(dir, "res/shell-integration"));
 			writeFileSync(join(dir, "bashrc"), BASHRC);
 			const vars = (key: string) =>
 				`echo "${key}=$(compgen -v | grep -E '^YEN_(IDE|PROJECT)_' | tr '\\n' ,)" >> $T_DIR/out`;

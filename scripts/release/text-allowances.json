@@ -29,17 +29,6 @@
 					"count": 1
 				}
 			]
-		},
-		{
-			"path": "Contents/Resources/yen/shell-integration/zsh/.zshenv",
-			"reason": "The file reads the engine's variable when YEN's own is not set, and a comment names the variable it must not use.",
-			"holds": [
-				{
-					"text": "${YEN_RESOURCES_DIR:-${GHOSTTY_RESOURCES_DIR}}",
-					"count": 1
-				},
-				{ "text": "(YEN_ZSH_ZDOTDIR, not GHOSTTY_ZSH_ZDOTDIR)", "count": 1 }
-			]
 		}
 	]
 }

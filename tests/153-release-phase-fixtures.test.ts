@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
+	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -928,11 +929,17 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 	fixture((root) => {
 		const custom = "yen-terminal/customizations/";
 		for (const file of [
-			"shell-integration/zsh/.zshenv",
 			"shell-integration/zsh/yen-integration.zsh",
 			"shell-integration/bash/yen-integration.bash",
 		])
 			copy(root, custom + file);
+		copy(root, "scripts/lib/shell-integration-files.sh");
+		// The engine build's zsh and bash files, without fish, elvish or nushell.
+		cpSync(
+			join(repoRoot, "tests/fixtures/engine-shell-integration"),
+			join(root, "yen-terminal/ghostty/zig-out/share/yen/shell-integration"),
+			{ recursive: true },
+		);
 		// An earlier build left the banner that 2.000 no longer ships.
 		const staleBanner = join(
 			root,
@@ -942,16 +949,9 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 		copy(root, "yen-cli/lib/macos-version.sh");
 		copy(root, "scripts/lib/json-utils.py");
 		write(join(root, "version.json"), '{"minOS":"13.0"}\n');
-		write(
-			join(
-				root,
-				"YEN.app/Contents/Resources/yen/shell-integration/bash/bash-preexec.sh",
-			),
-			"# prerequisite\n",
-		);
 		const result = shell(
 			root,
-			'set -e; PROJECT_ROOT="$1"; YEN_CLI_DIR="$1/yen-cli"; APP_PATH="$1/YEN.app"; CUSTOMIZATIONS_DIR="$1/yen-terminal/customizations"; VERSION_JSON="$1/version.json"; source "$2"; echo shell-phase-complete',
+			'set -e; PROJECT_ROOT="$1"; YEN_TERMINAL_DIR="$1/yen-terminal"; YEN_CLI_DIR="$1/yen-cli"; APP_PATH="$1/YEN.app"; CUSTOMIZATIONS_DIR="$1/yen-terminal/customizations"; VERSION_JSON="$1/version.json"; source "$2"; echo shell-phase-complete',
 			[
 				root,
 				join(

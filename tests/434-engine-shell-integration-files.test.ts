@@ -49,7 +49,12 @@ function bash(script: string, args: string[] = [], cwd = ROOT) {
 	return spawnSync("/bin/bash", ["-c", script, "t", ...args], {
 		cwd,
 		encoding: "utf8",
-		env: { PATH: "/usr/bin:/bin", HOME: tmpdir(), TMPDIR: `${tmpdir()}/` },
+		env: {
+			HOME: tmpdir(),
+			NODE_ENV: "test",
+			PATH: "/usr/bin:/bin",
+			TMPDIR: `${tmpdir()}/`,
+		},
 	});
 }
 
@@ -216,7 +221,7 @@ describe("the release check of the bundled shell integration", () => {
 			const { engine, out } = install(root);
 			const r = issues(engine, out);
 			expect(r.status, r.stdout).toBe(0);
-			expect(r.stdout).toBe("");
+			expect(r.stdout).toBe("Verified 4 engine shell files\n");
 		}));
 
 	for (const [what, change, message] of [

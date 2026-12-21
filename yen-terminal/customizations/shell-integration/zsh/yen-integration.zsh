@@ -1,400 +1,87 @@
 # vim:ft=zsh
 #
-# YEN Zsh Integration (standalone)
+# YEN's additions to the engine's zsh integration.
 #
-# Derived from GPLv3 terminal shell-integration patterns (including Kitty lineage).
-# This file is distributed under GPLv3.
-#
-# This is an autoloadable function. It's invoked automatically in shells
-# directly spawned by YEN but not in any other shells. For example, running
-# `exec zsh`, `sudo -E zsh`, `tmux`, or plain `zsh` will create a shell where
-# yen-integration won't automatically run.
+# The engine's .zshenv autoloads this file as the function yen-integration and
+# runs it in an interactive shell, after the user's .zshenv and before .zshrc.
+# It defines YEN's commands, sets YEN_VERSION, and then loads the engine's
+# integration, engine-integration beside it, the way .zshenv loads this file.
+# A .zshrc can also source it when the automatic integration is off.
+# Everything here is a zsh builtin: it starts no program until y or browse runs.
+# A .zshrc's aliases are on when it sources this file, and the user may have a
+# function named rm, so every command names its kind.
 
-# File browser with cd-on-quit
-# Launches the bundled file browser and changes to the last visited directory on exit
+_yen_addendum() {
+    builtin emulate -L zsh -o no_aliases
+    [[ -o interactive ]] || builtin return 0
+
+    # The engine sets TERM_PROGRAM_VERSION to the release's semantic version:
+    # M.0.T for release M.TTT, and 0.T.0 for 0.TTT. YEN names releases M.TTT.
+    if [[ $TERM_PROGRAM == yen && -n $TERM_PROGRAM_VERSION ]]; then
+        builtin local v=$TERM_PROGRAM_VERSION
+        builtin local -a part
+        if [[ $v == <->.<->.<-> ]]; then
+            part=(${(s:.:)v})
+            if (( part[1] > 0 && part[2] == 0 )); then
+                builtin printf -v v '%d.%03d' $part[1] $part[3]
+            elif (( part[1] == 0 && part[3] == 0 )); then
+                builtin printf -v v '0.%03d' $part[2]
+            fi
+        fi
+        builtin export TERM_PROGRAM_VERSION=$v YEN_VERSION=$v
+    fi
+
+    builtin local engine=${${(%):-%x}:A:h}/engine-integration
+    if [[ -r $engine ]]; then
+        builtin autoload -Uz -- $engine
+        ${engine:t}
+        builtin unfunction -- ${engine:t}
+    fi
+}
+
+# Sets REPLY to the bundled program $1; the bundle keeps them in Resources/bin.
+_yen_bundled() {
+    builtin emulate -L zsh
+    REPLY=
+    if [[ -n $YEN_BIN_DIR && -x $YEN_BIN_DIR/$1 ]]; then
+        REPLY=$YEN_BIN_DIR/$1
+    elif [[ -n $YEN_RESOURCES_DIR && -x ${YEN_RESOURCES_DIR%/*}/bin/$1 ]]; then
+        REPLY=${YEN_RESOURCES_DIR%/*}/bin/$1
+    else
+        builtin print -ru2 -- "$2: YEN's $1 was not found; this works in a YEN pane"
+        builtin return 127
+    fi
+}
+
+# The file browser; on quit the shell changes to the folder it was in.
+# YEN types `y` for File > Browse Files.
 function y() {
     builtin emulate -L zsh
-    setopt localtraps
-    local resources="${YEN_RESOURCES_DIR}"
-    if [[ -z "$resources" ]]; then
-        builtin echo "y: YEN resources not found (not running in YEN terminal?)" >&2
-        return 1
-    fi
-
-    # resources may be Resources or Resources/yen — match .zshenv fallback pattern
-    local browse_bin="$resources/bin/browse"
-    if [[ ! -x "$browse_bin" ]]; then
-        browse_bin="${resources%/*}/bin/browse"
-    fi
-    if [[ ! -x "$browse_bin" ]]; then
-        builtin echo "y: browse launcher not found at $browse_bin" >&2
-        return 1
-    fi
-
-    local tmp
-    if ! tmp="$(mktemp -t "yazi-cwd.XXXXXX")"; then
-        return 1
-    fi
-    trap 'rm -f -- "$tmp"' INT TERM HUP
+    builtin setopt localtraps
+    builtin local REPLY
+    _yen_bundled browse y || builtin return
+    builtin local browse_bin=$REPLY tmp
+    tmp="$(builtin command mktemp -t "yazi-cwd.XXXXXX")" || builtin return 1
+    builtin trap 'builtin command rm -f -- "$tmp"' INT TERM HUP
 
     "$browse_bin" "$@" --cwd-file="$tmp"
-    local y_status=$?
+    builtin local y_status=$?
 
-    local cwd
-    if cwd="$(<"$tmp")" && [[ -n "$cwd" ]] && [[ "$cwd" != "$PWD" ]]; then
+    builtin local cwd
+    if cwd="$(<"$tmp")" && [[ -n "$cwd" && "$cwd" != "$PWD" ]]; then
         builtin cd -- "$cwd" || true
     fi
-    rm -f -- "$tmp"
-    return $y_status
+    builtin command rm -f -- "$tmp"
+    builtin return $y_status
 }
 
-# Route app commands through the YEN CLI so they work even when PATH order
-# prefers system binaries over the bundled YEN command set.
-# Sets REPLY to the YEN CLI and fails when there is none.
-_yen_app_bin() {
+# The file browser, without the change of folder.
+function browse() {
     builtin emulate -L zsh
-    REPLY=""
-    if [[ -n "$YEN_BIN_DIR" ]] && [[ -x "$YEN_BIN_DIR/yen" ]]; then
-        REPLY="$YEN_BIN_DIR/yen"
-    else
-        local resources="${YEN_RESOURCES_DIR}"
-        if [[ -n "$resources" ]]; then
-            REPLY="$resources/bin/yen"
-            if [[ ! -x "$REPLY" ]]; then
-                REPLY="${resources%/*}/bin/yen"
-            fi
-        fi
-    fi
-    [[ -x "$REPLY" ]]
+    builtin local REPLY
+    _yen_bundled browse browse || builtin return
+    "$REPLY" "$@"
 }
 
-_yen_run_app_command() {
-    builtin emulate -L zsh
-    local app_cmd="$1"
-    shift
-
-    local REPLY
-    if _yen_app_bin; then
-        "$REPLY" "$app_cmd" "$@"
-    else
-        builtin echo "${app_cmd}: YEN CLI not found (YEN_BIN_DIR/YEN_RESOURCES_DIR unavailable)" >&2
-        return 127
-    fi
-}
-
-browse() { _yen_run_app_command browse "$@"; }
-
-_entrypoint() {
-    builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-
-    [[ -o interactive ]]              || builtin return 0  # non-interactive shell
-    (( ! $+_yen_state ))              || builtin return 0  # already initialized
-
-    # We require zsh 5.1+ (released Sept 2015) for features like functions_source,
-    # introspection arrays, and array pattern substitution.
-    if ! { builtin autoload -- is-at-least 2>/dev/null && is-at-least 5.1; }; then
-        builtin echo "Zsh ${ZSH_VERSION} is too old for YEN shell integration (5.1+ required)" >&2
-        builtin return 1
-    fi
-
-    # 0: no OSC 133 [AC] marks have been written yet.
-    # 1: the last written OSC 133 C has not been closed with D yet.
-    # 2: none of the above.
-    builtin typeset -gi _yen_state
-
-    # Attempt to create a writable file descriptor to the TTY so that we can print
-    # to the TTY later even when STDOUT is redirected.
-    typeset -gi _yen_fd
-    {
-        builtin zmodload zsh/system && (( $+builtins[sysopen] )) && {
-            { [[ -w     $TTY ]] && builtin sysopen -o cloexec -wu _yen_fd --     $TTY } ||
-            { [[ -w /dev/tty ]] && builtin sysopen -o cloexec -wu _yen_fd -- /dev/tty }
-        }
-    } 2>/dev/null || (( _yen_fd = 1 ))
-
-    # Defer initialization so that other zsh init files can configure the integration.
-    builtin typeset -ag precmd_functions
-    precmd_functions+=(_yen_deferred_init)
-}
-
-_yen_sync_term_program_version() {
-    builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-
-    # .zshenv already parsed version.json with builtins — skip if cached
-    if [[ -n "$YEN_VERSION" ]]; then
-        builtin return 0
-    fi
-
-    local resources="${YEN_RESOURCES_DIR}"
-    [[ -n "$resources" ]] || builtin return 0
-
-    local version_file="$resources/version.json"
-    [[ -f "$version_file" ]] || builtin return 0
-
-    local version="" ver_line=""
-    while IFS= builtin read -r ver_line; do
-        case "$ver_line" in
-            *'"version"'*)
-                version="${ver_line#*\"version\"*:*\"}"
-                version="${version%%\"*}"
-                break
-                ;;
-        esac
-    done < "$version_file"
-    [[ -n "$version" ]] || builtin return 0
-
-    builtin export TERM_PROGRAM="yen"
-    builtin export TERM_PROGRAM_VERSION="$version"
-    builtin export YEN_VERSION="$version"
-}
-
-_yen_deferred_init() {
-    builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-
-    # Keep shell-visible terminal version on YEN marketing version from
-    # bundled metadata, not upstream build provenance.
-    _yen_sync_term_program_version
-
-    # Enable semantic markup with OSC 133.
-    _yen_precmd() {
-        builtin local -i cmd_status=$?
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-
-        # Don't write OSC 133 D when our precmd handler is invoked from zle.
-        if ! builtin zle; then
-            if (( _yen_state == 1 )); then
-                builtin print -nu $_yen_fd '\e]133;D;'$cmd_status'\a'
-                (( _yen_state = 2 ))
-            elif (( _yen_state == 2 )); then
-                builtin print -nu $_yen_fd '\e]133;D\a'
-            fi
-        fi
-
-        builtin local mark1=$'%{\e]133;A;cl=line\a%}'
-        if [[ -o prompt_percent ]]; then
-            builtin typeset -g precmd_functions
-            if [[ ${precmd_functions[-1]} == _yen_precmd ]]; then
-                builtin local mark2=$'%{\e]133;A;k=s\a%}'
-                builtin local markB=$'%{\e]133;B\a%}'
-                [[ $PS1 == *$mark1* ]] || PS1=${mark1}${PS1}
-                [[ $PS1 == *$markB* ]] || PS1=${PS1}${markB}
-                if [[ $PS1 == ${mark1}$'\n'* ]]; then
-                    builtin local rest=${PS1#${mark1}$'\n'}
-                    if [[ $rest == *$'\n'* ]]; then
-                        PS1=${mark1}$'\n'${rest//$'\n'/$'\n'${mark2}}
-                    fi
-                elif [[ $PS1 == *$'\n'* ]]; then
-                    PS1=${PS1//$'\n'/$'\n'${mark2}}
-                fi
-
-                [[ $PS2 == *$mark2* ]] || PS2=${mark2}${PS2}
-                [[ $PS2 == *$markB* ]] || PS2=${PS2}${markB}
-                (( _yen_state = 2 ))
-            else
-                precmd_functions=(${precmd_functions:#_yen_precmd} _yen_precmd)
-                if ! builtin zle; then
-                    builtin print -rnu $_yen_fd -- $mark1[3,-3]
-                    (( _yen_state = 2 ))
-                fi
-            fi
-        elif ! builtin zle; then
-            builtin print -rnu $_yen_fd -- $mark1[3,-3]
-            (( _yen_state = 2 ))
-        fi
-    }
-
-    _yen_preexec() {
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        PS1=${PS1//$'%{\e]133;A;cl=line\a%}'}
-        PS1=${PS1//$'%{\e]133;A;k=s\a%}'}
-        PS1=${PS1//$'%{\e]133;B\a%}'}
-        PS2=${PS2//$'%{\e]133;A;k=s\a%}'}
-        PS2=${PS2//$'%{\e]133;B\a%}'}
-
-        builtin print -nu $_yen_fd '\e]133;C\a'
-        (( _yen_state = 1 ))
-    }
-
-    # Enable reporting current working dir to terminal (kitty-shell-cwd format)
-    _yen_report_pwd() { builtin print -nu $_yen_fd '\e]7;kitty-shell-cwd://'"$HOST""$PWD"'\a'; }
-    chpwd_functions=(${chpwd_functions[@]} "_yen_report_pwd")
-    functions[_yen_precmd]+="
-        _yen_report_pwd"
-    _yen_report_pwd
-
-    if [[ "$YEN_SHELL_FEATURES" == *"title"* ]]; then
-      functions[_yen_precmd]+="
-          builtin print -rnu $_yen_fd \$'\\e]2;'\"\${(%):-%(4~|…/%3~|%~)}\"\$'\\a'"
-      functions[_yen_preexec]+="
-          builtin print -rnu $_yen_fd \$'\\e]2;'\"\${1//[[:cntrl:]]}\"\$'\\a'"
-    fi
-
-    if [[ "$YEN_SHELL_FEATURES" == *"cursor"* ]]; then
-      _yen_zle_line_init _yen_zle_line_finish _yen_zle_keymap_select() {
-          case ${KEYMAP-} in
-              vicmd|visual) builtin print -nu "$_yen_fd" '\e[1 q';;
-              *)            builtin print -nu "$_yen_fd" '\e[0 q';;
-          esac
-      }
-      functions[_yen_preexec]+="
-          builtin print -rnu $_yen_fd \$'\\e[0 q'"
-    fi
-
-    (( $+functions[_yen_zle_line_init] )) || _yen_zle_line_init() { builtin true; }
-    functions[_yen_zle_line_init]="
-        if [[ \$PS1 != *$'%{\\e]133;A'* ]]; then
-            builtin print -nu \$_yen_fd '\\e]133;P;k=i\\a\\e]133;B\\a'
-        fi
-    "${functions[_yen_zle_line_init]}
-
-    # Add YEN binary to PATH if the path feature is enabled
-    if [[ "$YEN_SHELL_FEATURES" == *"path"* ]] && [[ -n "$YEN_BIN_DIR" ]]; then
-      if [[ ":$PATH:" != *":$YEN_BIN_DIR:"* ]]; then
-        builtin export PATH="$PATH:$YEN_BIN_DIR"
-      fi
-    fi
-
-    # Sudo wrapper to preserve terminfo
-    if [[ "$YEN_SHELL_FEATURES" == *"sudo"* ]] && [[ -n "$TERMINFO" ]]; then
-      sudo() {
-        builtin local sudo_has_sudoedit_flags="no"
-        for arg in "$@"; do
-          if [[ "$arg" == "-e" || $arg == "--edit" ]]; then
-            sudo_has_sudoedit_flags="yes"
-            builtin break
-          fi
-          if [[ "$arg" != -* && "$arg" != *=* ]]; then
-            builtin break
-          fi
-        done
-        if [[ "$sudo_has_sudoedit_flags" == "yes" ]]; then
-          builtin command sudo "$@";
-        else
-          builtin command sudo --preserve-env=TERMINFO "$@";
-        fi
-      }
-    fi
-
-    # SSH Integration
-    if [[ "$YEN_SHELL_FEATURES" == *ssh-* ]]; then
-      ssh() {
-        emulate -L zsh
-        setopt local_options no_glob_subst
-
-        local ssh_term ssh_opts ssh_cleanup_dir ssh_status
-        ssh_term="xterm-256color"
-        ssh_opts=()
-        ssh_cleanup_dir=""
-
-        if [[ "$YEN_SHELL_FEATURES" == *ssh-env* ]]; then
-          ssh_opts+=(-o "SetEnv COLORTERM=truecolor")
-          ssh_opts+=(-o "SendEnv TERM_PROGRAM TERM_PROGRAM_VERSION")
-        fi
-
-        if [[ "$YEN_SHELL_FEATURES" == *ssh-terminfo* ]]; then
-          local ssh_user ssh_hostname
-
-          while IFS=' ' read -r ssh_key ssh_value; do
-            case "$ssh_key" in
-              user) ssh_user="$ssh_value" ;;
-              hostname) ssh_hostname="$ssh_value" ;;
-            esac
-            [[ -n "$ssh_user" && -n "$ssh_hostname" ]] && break
-          done < <(command ssh -G "$@" 2>/dev/null)
-
-          if [[ -n "$ssh_hostname" ]]; then
-            local ssh_target="${ssh_user}@${ssh_hostname}"
-
-            if "$YEN_BIN_DIR/yen" +ssh-cache --host="$ssh_target" >/dev/null 2>&1; then
-              ssh_term="xterm-yen"
-            elif (( $+commands[infocmp] )); then
-              local ssh_terminfo ssh_cpath_dir ssh_cpath
-
-              ssh_terminfo=$(infocmp -0 -x xterm-yen 2>/dev/null)
-
-              if [[ -n "$ssh_terminfo" ]]; then
-                print "Setting up xterm-yen terminfo on $ssh_hostname..." >&2
-
-                ssh_cpath_dir=$(mktemp -d "/tmp/yen-ssh-$ssh_user.XXXXXX" 2>/dev/null) || ssh_cpath_dir="/tmp/yen-ssh-$ssh_user.$$"
-                ssh_cpath="$ssh_cpath_dir/socket"
-                ssh_cleanup_dir="$ssh_cpath_dir"
-
-                # Trap INT/TERM/HUP so Ctrl+C during ssh doesn't orphan the temp dir
-                trap 'command rm -rf -- "$ssh_cleanup_dir" >/dev/null 2>&1; trap - INT TERM HUP; return 130' INT TERM HUP
-
-                if print "$ssh_terminfo" | command ssh "${ssh_opts[@]}" -o ControlMaster=yes -o ControlPath="$ssh_cpath" -o ControlPersist=60s "$@" '
-                  infocmp xterm-yen >/dev/null 2>&1 && exit 0
-                  command -v tic >/dev/null 2>&1 || exit 1
-                  mkdir -p ~/.terminfo 2>/dev/null && tic -x - 2>/dev/null && exit 0
-                  exit 1
-                ' 2>/dev/null; then
-                  ssh_term="xterm-yen"
-                  ssh_opts+=(-o "ControlPath=$ssh_cpath")
-
-                  "$YEN_BIN_DIR/yen" +ssh-cache --add="$ssh_target" >/dev/null 2>&1 || true
-                else
-                  print "Warning: Failed to install terminfo." >&2
-                fi
-              else
-                print "Warning: Could not generate terminfo data." >&2
-              fi
-            else
-              print "Warning: yen command not available for cache management." >&2
-            fi
-          fi
-        fi
-
-        TERM="$ssh_term" command ssh "${ssh_opts[@]}" "$@"
-        ssh_status=$?
-
-        if [[ -n "$ssh_cleanup_dir" ]]; then
-          trap - INT TERM HUP
-          command rm -rf -- "$ssh_cleanup_dir" >/dev/null 2>&1 || true
-        fi
-
-        return "$ssh_status"
-      }
-    fi
-
-    # Hook up zle widgets
-    builtin local hook func widget orig_widget flag
-    for hook in line-init line-finish keymap-select; do
-        func=_yen_zle_${hook/-/_}
-        (( $+functions[$func] )) || builtin continue
-        widget=zle-$hook
-        if [[ $widgets[$widget] == user:azhw:* &&
-              $+functions[add-zle-hook-widget] -eq 1 ]]; then
-            add-zle-hook-widget $hook $func
-        else
-            if (( $+widgets[$widget] )); then
-                orig_widget=._yen_orig_$widget
-                builtin zle -A $widget $orig_widget
-                if [[ $widgets[$widget] == user:* ]]; then
-                    flag=
-                else
-                    flag=w
-                fi
-                functions[$func]+="
-                    builtin zle $orig_widget -N$flag -- \"\$@\""
-            fi
-            builtin zle -N $widget $func
-        fi
-    done
-
-    if (( $+functions[_yen_preexec] )); then
-        builtin typeset -ag preexec_functions
-        preexec_functions+=(_yen_preexec)
-    fi
-
-    builtin typeset -ag precmd_functions
-    if (( $+functions[_yen_precmd] )); then
-        precmd_functions=(${precmd_functions:/_yen_deferred_init/_yen_precmd})
-        _yen_precmd
-    else
-        precmd_functions=(${precmd_functions:#_yen_deferred_init})
-    fi
-
-    builtin unfunction _yen_deferred_init
-}
-
-_entrypoint
+_yen_addendum
+builtin unfunction _yen_addendum
