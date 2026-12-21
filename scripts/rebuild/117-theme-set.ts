@@ -1,7 +1,8 @@
-// The bundled theme set of the candidate (`_docs/16-rebuild.md` → Session
-// contracts and faults in the guest, the `117-theme-set.ts` paragraph): the 1,226 `GFB-theme.*` rows of the adopted set, REC-shared.theme
-// and REC-yen-only.theme, each judged from an offline half and a live half
-// (`lib/theme-set.ts`).
+// The adopted bundled theme set of the candidate (`_docs/16-rebuild.md` →
+// Session contracts and faults in the guest, the `117-theme-set.ts`
+// paragraph): the 1,226 `GFB-theme.*` rows, each judged from an offline half
+// and a live half (`lib/theme-set.ts`). The REC theme rows are
+// 122-baseline-judges.ts's.
 //
 // `--run` drives one guest run, modeled on 104-guest-pane-contracts.ts: one
 // clone of the guest baseline, a verify copy (com.yenchat.yenverify) made on
@@ -12,10 +13,9 @@
 // `light:,dark:` pair, and must fail each fact for its own reason. The record
 // goes to `rebuild/guest/themes/<run>.json`.
 //
-// Without `--run`, the generator writes the judged GFB rows and, through
-// 71-reconciliation.ts, the REC rows and their record; 22 and 71 apply the
-// same judgment (`withThemeJudgments`) when they write. `--check` writes
-// nothing.
+// Without `--run`, the generator writes the GFB rows as 22-baseline-compare.ts
+// builds them, whose adopted theme rows take `adoptedThemeOutcome`. `--check`
+// writes nothing and fails on a record finding, a set finding or a stale row.
 //
 // Usage:
 //   bun scripts/rebuild/117-theme-set.ts --run <th-run> --ssh <target>
@@ -27,19 +27,22 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
+import {
+	canonicalJson,
+	canonicalJsonl,
+	machinePrivacyContext,
+} from "../lib/rebuild-data";
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
+import {
+	buildGapRows,
+	GAPS_SET,
+	gapCheckFindings,
+	readSides,
+} from "./22-baseline-compare";
 import { cloneName, executeIn, preflight, push, step } from "./28-guest-run";
 import { waitIdle } from "./39-guest-survival";
-import {
-	REC_RECORD,
-	REC_ROWS,
-	readReconData,
-	reconcile,
-} from "./71-reconciliation";
 import { writeChecked } from "./lib/checked-write";
-import { writeOrCheck } from "./lib/exit-data";
 import { requireSafe } from "./lib/guest-remote";
 import {
 	identifyScript,
@@ -54,12 +57,10 @@ import {
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import {
 	expectedFor,
-	GFB_FILE,
-	liveThemes,
-	offlineThemes,
+	offlineFact,
 	readThemeInputs,
-	readThemeRecords,
-	themeRowsText,
+	setFindings,
+	themeEvidence,
 } from "./lib/theme-set";
 
 const recordPath = (run: string) => `${TH_RECORDS}/${run}.json`;
@@ -183,43 +184,35 @@ function runOne(forbid: string[]): void {
 	);
 }
 
-/** The committed rows files that differ from what the records give. */
-function staleRows(write: boolean): string[] {
-	const gfb = readFileSync(join(REPO_ROOT, GFB_FILE), "utf8");
-	const judged = themeRowsText(gfb);
-	if (write && judged !== gfb) writeChecked(GFB_FILE, judged);
-	const rec = reconcile(readReconData(REPO_ROOT));
-	const stale = writeOrCheck(
-		REPO_ROOT,
-		[
-			[REC_ROWS, rec.rowsText],
-			[REC_RECORD, rec.recordText],
-		],
-		!write,
-	);
-	const out: string[] = [];
-	if (!write && judged !== gfb)
-		out.push(`${GFB_FILE} is stale: run bun scripts/rebuild/117-theme-set.ts`);
-	if (!write && stale > 0)
-		out.push(`${REC_ROWS} is stale: run bun scripts/rebuild/117-theme-set.ts`);
-	return out;
-}
-
-/** Judge the committed records offline; without `--check`, write the judged rows first. */
+/** Judge the committed records offline; without `--check`, write the GFB rows first. */
 function check(write: boolean): void {
-	const inp = readThemeInputs();
-	const off = offlineThemes(inp);
-	const records = readThemeRecords();
-	const live = liveThemes(records, expectedFor(inp));
-	const errors = [...off.findings, ...live.findings, ...staleRows(write)];
+	const { ghostty, yen } = readSides();
+	const result = buildGapRows(ghostty, yen);
+	const text = canonicalJsonl(result.rows);
+	if (write && readFileSync(join(REPO_ROOT, GAPS_SET), "utf8") !== text)
+		writeChecked(GAPS_SET, text);
+	const ev = themeEvidence();
+	const adopted = result.rows.filter(
+		(r) => r.surface === "theme" && r.decision === "adopt",
+	);
+	const names = adopted.map((r) => String(r.ghostty));
+	const errors = [
+		...result.problems,
+		...ev.findings,
+		...ev.live.findings,
+		...setFindings(names, ev),
+		...(write ? [] : gapCheckFindings(result)),
+	];
 	for (const e of errors) console.error(`FAIL ${e}`);
-	const gfb = [...off.gfb.values()];
-	const rows = readFileSync(join(REPO_ROOT, GFB_FILE), "utf8")
-		.split("\n")
-		.filter((l) => l.includes('"id":"GFB-theme.'));
-	const passed = rows.filter((l) => l.includes('"status":"pass"')).length;
-	const swept = [...live.facts.values()].filter((f) => f.key.startsWith("t."));
-	const receipt = `theme-set|records=${records.length} of ${Object.keys(TH_RUNS).length} rows=${gfb.length + off.rec.size} pass=${passed} offline=${gfb.filter((f) => f.holds).length}/${gfb.length} live=${swept.filter((f) => f.holds).length}/${swept.length} findings=${errors.length}`;
+	const offline = names.filter((n) => offlineFact(n, ev).holds).length;
+	const passed = adopted.filter((r) => r.status === "pass").length;
+	const swept = [...ev.live.facts.values()].filter((f) =>
+		f.key.startsWith("t."),
+	);
+	const records = Object.keys(TH_RUNS).filter(
+		(run) => !ev.live.notStanding.get(run)?.includes("awaits"),
+	).length;
+	const receipt = `theme-set|records=${records} of ${Object.keys(TH_RUNS).length} rows=${adopted.length} pass=${passed} offline=${offline}/${names.length} live=${swept.filter((f) => f.holds).length}/${swept.length} findings=${errors.length}`;
 	if (errors.length > 0) console.error(`FAIL|${receipt}`);
 	else console.log(`RAN|${receipt}`);
 	process.exitCode = errors.length > 0 ? 1 : 0;

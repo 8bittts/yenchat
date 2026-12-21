@@ -40,7 +40,7 @@ import {
 	statusFindings,
 } from "./122-baseline-judges";
 import { REPO_ROOT } from "./lib/host";
-import { withThemeJudgments } from "./lib/theme-set";
+import { adoptedThemeOutcome } from "./lib/theme-set";
 
 export const GAPS_SET = "rebuild/rows/ghostty-baseline.jsonl";
 export const SUMMARY = "rebuild/ghostty-baseline-summary.json";
@@ -216,7 +216,7 @@ export function judgmentFor(
 	);
 }
 
-/** The status of a row: an opted-out row's from its judge, any other open row's pending. */
+/** The status of a row: an opted-out row's and an adopted theme row's from its judge, any other open row's pending. */
 function outcomeFields(
 	pair: Pair,
 	decision: string,
@@ -224,6 +224,9 @@ function outcomeFields(
 ): Row {
 	if (decision === "not-applicable")
 		return { candidate_evidence: null, status: "not-applicable" };
+	// The adopted theme set is judged by 117-theme-set.ts (`lib/theme-set.ts`).
+	if (decision === "adopt" && pair.surface === "theme")
+		return { ...adoptedThemeOutcome(pair.g) };
 	if (decision !== "opted-out")
 		return { candidate_evidence: null, status: "pending" };
 	return {
@@ -502,8 +505,7 @@ function main(): void {
 	if (result.problems.length > 0 || findings.length > 0) process.exit(1);
 	const ctx = machinePrivacyContext();
 	for (const [path, text] of [
-		// The theme rows carry their judgment from 117-theme-set.ts.
-		[GAPS_SET, canonicalJsonl(withThemeJudgments(result.rows))],
+		[GAPS_SET, canonicalJsonl(result.rows)],
 		[SUMMARY, canonicalJson(summary(result))],
 	] as const) {
 		const found = privacyFindings(text, path, ctx);

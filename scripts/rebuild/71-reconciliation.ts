@@ -43,7 +43,6 @@ import {
 } from "./122-baseline-judges";
 import { acceptanceRows, setRows, writeOrCheck } from "./lib/exit-data";
 import { git, REPO_ROOT } from "./lib/host";
-import { withThemeJudgments } from "./lib/theme-set";
 import { PRODUCT_PATHS } from "./lib/upgrade-shipping";
 
 export const REC_ROWS = "rebuild/rows/reconciliation.jsonl";
@@ -732,8 +731,7 @@ export interface Reconciliation {
 /** The parity rows, the record and every finding, from committed data only. */
 export function reconcile(
 	data: ReconData,
-	// The theme parity rows carry their judgment from 117-theme-set.ts.
-	rec: Row[] = withThemeJudgments(parityRows(data)),
+	rec: Row[] = parityRows(data),
 ): Reconciliation {
 	const groups = groupCoverage(data);
 	const facts = factRows(data, groups);

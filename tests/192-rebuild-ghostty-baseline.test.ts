@@ -25,7 +25,6 @@ import {
 } from "../scripts/rebuild/22-baseline-compare";
 import { JUDGMENTS } from "../scripts/rebuild/23-baseline-judgments";
 import { withSourceKeys } from "../scripts/rebuild/38-baseline-source-keys";
-import { withThemeJudgments } from "../scripts/rebuild/lib/theme-set";
 
 // The rebuild plan (_docs/todos.md, Phase 1) requires the reference app to be
 // compared with a pristine Ghostty build on config keys, keybind actions, menu
@@ -87,8 +86,7 @@ describe("Ghostty feature baseline capture", () => {
 	test("the committed comparison is what the generator writes from the committed rows", () => {
 		const result = buildGapRows(ghostty, yen);
 		expect(result.problems).toEqual([]);
-		// The theme rows carry their judgment from 117-theme-set.ts (tests/325).
-		expect(canonicalJsonl(withThemeJudgments(result.rows))).toBe(
+		expect(canonicalJsonl(result.rows)).toBe(
 			readFileSync(join(repoRoot, GAPS_SET), "utf8"),
 		);
 		expect(canonicalJson(summary(result))).toBe(
