@@ -131,10 +131,6 @@ if subject_present f "customizations/shell-integration/zsh/yen-integration.zsh";
     grep -q "Based on Ghostty" "customizations/shell-integration/zsh/yen-integration.zsh" && \
         add_issue "zsh shell integration comment still references Ghostty lineage"
 fi
-if subject_present f "customizations/shell-integration/yen-welcome.sh"; then
-    grep -q "Ghostty standard" "customizations/shell-integration/yen-welcome.sh" && \
-        add_issue "welcome script comment still references Ghostty-standard wording"
-fi
 
 # Check 8d: The in-app docs stay lineage-neutral
 # YEN is open source under MIT, so public/llms.txt, public/README.md and README.md credit Ghostty

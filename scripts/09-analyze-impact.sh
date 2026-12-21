@@ -126,7 +126,6 @@ CUSTOM_FILES=(
     "overlays/macos/Sources/Features/Terminal/ConfigReloadToast.swift"
     "overlays/macos/Sources/Features/Terminal/TerminalView.swift"
     # Customizations (not overlays)
-    "customizations/shell-integration/yen-welcome.sh"
     "customizations/icons/icon.json"
 )
 

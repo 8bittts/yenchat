@@ -171,18 +171,6 @@ for BSD_DIR in "${BSD_SCAN_DIRS[@]}"; do
     done < <(find "$BSD_DIR" -name "*.sh" -type f 2>/dev/null || true)
 done
 
-# Check POSIX compliance of shell-agnostic scripts
-POSIX_SCRIPT="$REPO_ROOT/yen-terminal/customizations/shell-integration/yen-welcome.sh"
-if [ -f "$POSIX_SCRIPT" ]; then
-    SHEBANG=$(head -1 "$POSIX_SCRIPT")
-    if [ "$SHEBANG" = "#!/bin/sh" ]; then
-        if grep -E '^\s*\[\[|[^[]]\[\[|\(\(' "$POSIX_SCRIPT" 2>/dev/null | grep -qvE '\[\[:'; then
-            fail "Bash-isms in POSIX script yen-welcome.sh"
-            SHELL_OK=0
-        fi
-    fi
-fi
-
 gate_unit_ran shell-compat "scanned=$SHELL_SCANNED"
 
 # ============================================================================

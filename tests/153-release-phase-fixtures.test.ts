@@ -924,9 +924,14 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 			"shell-integration/zsh/.zshenv",
 			"shell-integration/zsh/yen-integration.zsh",
 			"shell-integration/bash/yen-integration.bash",
-			"shell-integration/yen-welcome.sh",
 		])
 			copy(root, custom + file);
+		// An earlier build left the banner that 2.000 no longer ships.
+		const staleBanner = join(
+			root,
+			"YEN.app/Contents/Resources/yen/shell-integration/yen-welcome.sh",
+		);
+		write(staleBanner, "# stale\n");
 		copy(root, "yen-cli/lib/macos-version.sh");
 		copy(root, "scripts/lib/json-utils.py");
 		write(join(root, "version.json"), '{"minOS":"13.0"}\n');
@@ -969,6 +974,7 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 				),
 			),
 		).toBe(true);
+		expect(existsSync(staleBanner)).toBe(false);
 	}));
 
 test("locale verification rejects an empty catalog set", () =>

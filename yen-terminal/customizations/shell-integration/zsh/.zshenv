@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-# YEN CUSTOMIZATION: Add bundled binaries to PATH and print welcome banner
+# YEN CUSTOMIZATION: Add bundled binaries to PATH and set the terminal version
 # This runs FIRST when zsh starts, before any other initialization
 if [[ -o 'interactive' ]]; then
     local resources_dir="${YEN_RESOURCES_DIR:-${GHOSTTY_RESOURCES_DIR}}"
@@ -29,8 +29,8 @@ if [[ -o 'interactive' ]]; then
         if [[ -d "$bin_dir" ]] && [[ ":$PATH:" != *":$bin_dir:"* ]]; then
             'builtin' 'export' PATH="$bin_dir:$PATH"
         fi
-        # Parse version once here so the welcome banner and yen-integration
-        # both reuse the cached value instead of re-parsing version.json
+        # Parse version once here so yen-integration reuses the cached value
+        # instead of re-parsing version.json
         if [[ -z "$YEN_VERSION" ]]; then
             local version_file="$resources_dir/version.json"
             if [[ -f "$version_file" ]]; then
@@ -49,12 +49,6 @@ if [[ -o 'interactive' ]]; then
                     'builtin' 'export' TERM_PROGRAM_VERSION="$YEN_VERSION"
                     'builtin' 'export' YEN_VERSION
                 fi
-            fi
-        fi
-        if [[ -z "$YEN_WELCOME_SHOWN" ]]; then
-            local yen_welcome="$resources_dir/shell-integration/yen-welcome.sh"
-            if [[ -f "$yen_welcome" ]]; then
-                'builtin' 'source' '--' "$yen_welcome"
             fi
         fi
     fi

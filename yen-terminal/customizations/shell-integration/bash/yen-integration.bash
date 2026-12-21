@@ -92,7 +92,7 @@ if [ -n "$YEN_BASH_INJECT" ]; then
 fi
 
 # ============================================================================
-# YEN Customizations: Welcome banner and PATH setup
+# YEN Customizations: PATH and terminal version setup
 # ============================================================================
 
 function __yen_sync_term_program_version {
@@ -138,15 +138,6 @@ fi
 # Keep shell-visible terminal version on YEN marketing version from bundled
 # metadata, not upstream build provenance.
 __yen_sync_term_program_version
-
-# Source welcome banner
-if [[ -n "$__yen_resources_dir" && -z "$YEN_WELCOME_SHOWN" ]]; then
-    __yen_welcome="$__yen_resources_dir/shell-integration/yen-welcome.sh"
-    if [[ -f "$__yen_welcome" ]]; then
-        builtin source "$__yen_welcome"
-    fi
-    builtin unset __yen_welcome
-fi
 
 builtin unset __yen_resources_dir
 builtin unset -f __yen_sync_term_program_version

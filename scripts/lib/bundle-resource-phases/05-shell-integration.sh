@@ -20,7 +20,7 @@ fi
 cp -f "$LAZYGIT_CONFIG_SRC" "$LAZYGIT_CONFIG_DEST"
 chmod 644 "$LAZYGIT_CONFIG_DEST"
 
-# Copy version.json (for welcome banner)
+# Copy version.json (the shell integrations read the version from it)
 cp -f "$VERSION_JSON" "$APP_PATH/Contents/Resources/yen/version.json"
 source "$YEN_CLI_DIR/lib/macos-version.sh"
 python3 "$PROJECT_ROOT/scripts/lib/json-utils.py" update "$APP_PATH/Contents/Resources/yen/version.json" "minOS=$YEN_MIN_MACOS"
@@ -33,8 +33,8 @@ cp -f "$CUSTOMIZATIONS_DIR/shell-integration/zsh/yen-integration.zsh" \
       "$APP_PATH/Contents/Resources/yen/shell-integration/zsh/yen-integration"
 cp -f "$CUSTOMIZATIONS_DIR/shell-integration/bash/yen-integration.bash" \
       "$APP_PATH/Contents/Resources/yen/shell-integration/bash/yen.bash"
-cp -f "$CUSTOMIZATIONS_DIR/shell-integration/yen-welcome.sh" \
-      "$APP_PATH/Contents/Resources/yen/shell-integration/yen-welcome.sh"
+# 2.000 ships no welcome banner; remove the copy an earlier build left.
+rm -f "$APP_PATH/Contents/Resources/yen/shell-integration/yen-welcome.sh"
 
 # Copy bash-preexec.sh (required by bash integration)
 # This is bundled by Zig at Resources/yen/shell-integration/bash/bash-preexec.sh
@@ -48,7 +48,6 @@ fi
 chmod 644 "$APP_PATH/Contents/Resources/yen/shell-integration/zsh/.zshenv"
 chmod +x "$APP_PATH/Contents/Resources/yen/shell-integration/zsh/yen-integration"
 chmod +x "$APP_PATH/Contents/Resources/yen/shell-integration/bash/yen.bash"
-chmod +x "$APP_PATH/Contents/Resources/yen/shell-integration/yen-welcome.sh"
 
 # Normalize legacy Ghostty shell-integration filenames to YEN naming.
 if [ -f "$APP_PATH/Contents/Resources/yen/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish" ]; then

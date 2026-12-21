@@ -148,7 +148,6 @@ touch_shell_integration_bundle() {
     touch "$shell_base/zsh/.zshenv" 2>/dev/null || true
     touch "$shell_base/zsh/yen-integration" 2>/dev/null || true
     touch "$shell_base/bash/yen.bash" 2>/dev/null || true
-    touch "$shell_base/yen-welcome.sh" 2>/dev/null || true
     return 0
 }
 

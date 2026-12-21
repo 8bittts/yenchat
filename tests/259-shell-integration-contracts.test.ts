@@ -76,7 +76,6 @@ function shell(
 				TMPDIR: join(app.root, "tmp"),
 				YEN_BIN_DIR: join(app.resources, "bin"),
 				YEN_RESOURCES_DIR: join(app.resources, "yen"),
-				YEN_WELCOME_SHOWN: "1",
 				...over.env,
 			},
 			killSignal: "SIGKILL",
@@ -228,45 +227,3 @@ for (const name of ["zsh", "bash"] as const)
 			expect(r.stdout).not.toContain("user-term");
 		}, 30_000);
 	});
-
-describe("the welcome banner", () => {
-	test("comes from the resource root, not from a copy on PATH", () => {
-		const other = join(app.root, "other");
-		for (const [dir, word] of [
-			[join(app.resources, "yen"), "right"],
-			[other, "wrong"],
-		] as const) {
-			mkdirSync(join(dir, "shell-integration"), { recursive: true });
-			writeFileSync(
-				join(dir, "shell-integration/yen-welcome.sh"),
-				`echo banner=${word}\n`,
-			);
-		}
-		copyFileSync(
-			join(integrations, SHELLS.bash.source),
-			join(app.root, "shell/integration"),
-		);
-		const r = spawnSync(
-			"/bin/bash",
-			[
-				"--norc",
-				"--noprofile",
-				"-ic",
-				`source ${join(app.root, "shell/integration")}`,
-			],
-			{
-				cwd: other,
-				encoding: "utf8",
-				env: {
-					HOME: app.home,
-					NODE_ENV: "test",
-					PATH: `${join(other, "shell-integration")}:${other}:/usr/bin:/bin`,
-					TMPDIR: join(app.root, "tmp"),
-					YEN_RESOURCES_DIR: join(app.resources, "yen"),
-				},
-			},
-		);
-		expect(r.stdout).toContain("banner=right");
-		expect(r.stdout).not.toContain("wrong");
-	});
-});

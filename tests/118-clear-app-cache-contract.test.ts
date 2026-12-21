@@ -38,7 +38,7 @@ describe("clear-app-cache contract", () => {
 		expect(script).toContain('touch "$shell_base/zsh/.zshenv"');
 		expect(script).toContain('touch "$shell_base/zsh/yen-integration"');
 		expect(script).toContain('touch "$shell_base/bash/yen.bash"');
-		expect(script).toContain('touch "$shell_base/yen-welcome.sh"');
+		expect(script).not.toContain("yen-welcome.sh");
 	});
 
 	test("clears Sparkle appcast files with null-delimited find pipelines", () => {

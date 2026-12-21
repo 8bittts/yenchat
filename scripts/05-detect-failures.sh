@@ -609,7 +609,7 @@ NESTED_IDS
         [ -n "$notice_issue" ] && fail "$notice_issue"
     done < <(third_party_notices_source_issues "$REPO_ROOT"; third_party_notices_bundle_issues "$REPO_ROOT" "$BUILT_APP")
 
-    # version.json bundled (for welcome banner)
+    # version.json bundled (the shell integrations read the version from it)
     [ ! -f "$RESOURCES/yen/version.json" ] && fail "Bundled version.json missing at yen/version.json"
 
     # File browser bundled and executable
@@ -781,7 +781,7 @@ NESTED_IDS
     SHELL_ZSH="$RESOURCES/yen/shell-integration/zsh/.zshenv"
     SHELL_BASH="$RESOURCES/yen/shell-integration/bash/yen.bash"
     SHELL_ZSH_INTEG="$RESOURCES/yen/shell-integration/zsh/yen-integration"
-    SHELL_WELCOME="$RESOURCES/yen/shell-integration/yen-welcome.sh"
+    RETIRED_SHELL_WELCOME="$RESOURCES/yen/shell-integration/yen-welcome.sh"
     BASH_PREEXEC="$RESOURCES/yen/shell-integration/bash/bash-preexec.sh"
     SHELL_FISH="$RESOURCES/yen/shell-integration/fish/vendor_conf.d/yen-shell-integration.fish"
     SHELL_ELVISH="$RESOURCES/yen/shell-integration/elvish/lib/yen-integration.elv"
@@ -799,7 +799,6 @@ NESTED_IDS
     [ ! -f "$SHELL_ZSH" ] && fail "zsh .zshenv not found"
     [ ! -f "$SHELL_ZSH_INTEG" ] && fail "zsh yen-integration not found"
     [ ! -f "$SHELL_BASH" ] && fail "bash yen.bash not found"
-    [ ! -f "$SHELL_WELCOME" ] && fail "yen-welcome.sh not found"
     [ ! -f "$BASH_PREEXEC" ] && fail "bash-preexec.sh not found (required by bash integration)"
     [ ! -f "$SHELL_FISH" ] && fail "fish yen-shell-integration.fish not found"
     [ ! -f "$SHELL_ELVISH" ] && fail "elvish yen-integration.elv not found"
@@ -812,11 +811,11 @@ NESTED_IDS
     [ -e "$LEGACY_SHELL_ELVISH" ] && fail "legacy elvish ghostty-integration.elv still bundled"
     [ -e "$LEGACY_SHELL_NUSHELL" ] && fail "legacy nushell ghostty.nu still bundled"
     [ -e "$LEGACY_THEME_DEFAULT" ] && fail "legacy Ghostty Default Style Dark theme still bundled"
+    [ -e "$RETIRED_SHELL_WELCOME" ] && fail "removed welcome banner yen-welcome.sh still bundled"
 
     # Executable permissions
     [ -f "$SHELL_ZSH_INTEG" ] && [ ! -x "$SHELL_ZSH_INTEG" ] && fail "zsh yen-integration not executable"
     [ -f "$SHELL_BASH" ] && [ ! -x "$SHELL_BASH" ] && fail "bash yen.bash not executable"
-    [ -f "$SHELL_WELCOME" ] && [ ! -x "$SHELL_WELCOME" ] && fail "yen-welcome.sh not executable"
 
     # Content verification
     if [ -f "$SHELL_ZSH" ]; then
