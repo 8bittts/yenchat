@@ -4394,91 +4394,21 @@ struct DictationPermissionStateTests {
         #expect(unsupportedOSPlan == .terminal(.unsupportedOS))
     }
 
-    // MARK: - Opt-in launch decision
+    // MARK: - Opt-in preference
 
-    @Test func storedChoiceDecidesWithoutAskingAccessibility() {
-        for stored in [true, false] {
-            for evidence in [true, false] {
-                var accessibilityQueries = 0
-                let decision = DictationEnablement.launchDecision(
-                    storedChoice: stored,
-                    hasEarlierLaunchEvidence: evidence,
-                    accessibilityTrusted: {
-                        accessibilityQueries += 1
-                        return true
-                    }
-                )
-                #expect(decision == DictationEnablement.LaunchDecision(enabled: stored, choiceToStore: nil))
-                #expect(accessibilityQueries == 0)
-            }
-        }
-    }
-
-    @Test func newInstallStaysOffAndNeverAsksAccessibility() {
-        var accessibilityQueries = 0
-        let decision = DictationEnablement.launchDecision(
-            storedChoice: nil,
-            hasEarlierLaunchEvidence: false,
-            accessibilityTrusted: {
-                accessibilityQueries += 1
-                return true
-            }
-        )
-        #expect(decision == DictationEnablement.LaunchDecision(enabled: false, choiceToStore: false))
-        #expect(accessibilityQueries == 0)
-    }
-
-    @Test func earlierInstallKeepsDictationOnlyWithAccessibility() {
-        let trusted = DictationEnablement.launchDecision(
-            storedChoice: nil,
-            hasEarlierLaunchEvidence: true,
-            accessibilityTrusted: { true }
-        )
-        #expect(trusted == DictationEnablement.LaunchDecision(enabled: true, choiceToStore: true))
-
-        let untrusted = DictationEnablement.launchDecision(
-            storedChoice: nil,
-            hasEarlierLaunchEvidence: true,
-            accessibilityTrusted: { false }
-        )
-        #expect(untrusted == DictationEnablement.LaunchDecision(enabled: false, choiceToStore: false))
-    }
-
-    @Test func earlierLaunchEvidenceIsAFinishedOrSkippedOnboarding() {
-        let keys = DictationEnablement.earlierLaunchEvidenceKeys
-        #expect(keys == ["com.yenchat.yen.hasCompletedSetup", "com.yenchat.yen.hasDismissedSetup"])
-        #expect(!DictationEnablement.hasEarlierLaunchEvidence(persistentDomain: nil, evidenceKeys: keys))
-        #expect(!DictationEnablement.hasEarlierLaunchEvidence(persistentDomain: [:], evidenceKeys: keys))
-        #expect(!DictationEnablement.hasEarlierLaunchEvidence(
-            persistentDomain: [
-                "com.yenchat.yen.hasCompletedSetup": false,
-                "com.yenchat.yen.dictationTranslateTargetLanguage": "es",
-            ],
-            evidenceKeys: keys
-        ))
-        #expect(DictationEnablement.hasEarlierLaunchEvidence(
-            persistentDomain: ["com.yenchat.yen.hasCompletedSetup": true],
-            evidenceKeys: keys
-        ))
-        #expect(DictationEnablement.hasEarlierLaunchEvidence(
-            persistentDomain: ["com.yenchat.yen.hasDismissedSetup": NSNumber(value: true)],
-            evidenceKeys: keys
-        ))
-    }
-
-    @Test func storedChoiceReadsPresenceAndLaunchArgumentStrings() throws {
+    @Test func dictationIsOffUntilTheStoredChoiceIsTrue() throws {
         let suiteName = "com.yenchat.yen.tests.dictation-enablement.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        #expect(DictationEnablement.storedChoice(in: defaults) == nil)
+        #expect(!DictationEnablement.isOn(in: defaults))
         defaults.set(false, forKey: DictationEnablement.preferenceKey)
-        #expect(DictationEnablement.storedChoice(in: defaults) == false)
+        #expect(!DictationEnablement.isOn(in: defaults))
         defaults.set(true, forKey: DictationEnablement.preferenceKey)
-        #expect(DictationEnablement.storedChoice(in: defaults) == true)
+        #expect(DictationEnablement.isOn(in: defaults))
         defaults.set("NO", forKey: DictationEnablement.preferenceKey)
-        #expect(DictationEnablement.storedChoice(in: defaults) == false)
+        #expect(!DictationEnablement.isOn(in: defaults))
         defaults.set("YES", forKey: DictationEnablement.preferenceKey)
-        #expect(DictationEnablement.storedChoice(in: defaults) == true)
+        #expect(DictationEnablement.isOn(in: defaults))
     }
 }

@@ -10,8 +10,8 @@ import AVFoundation
 final class OnboardingController: NSWindowController, NSWindowDelegate, ObservableObject, PermissionRefreshing {
     static let shared = OnboardingController()
 
-    static let hasCompletedSetupKey = "com.yenchat.yen.hasCompletedSetup"
-    static let hasDismissedSetupKey = "com.yenchat.yen.hasDismissedSetup"
+    private static let hasCompletedSetupKey = "com.yenchat.yen.hasCompletedSetup"
+    private static let hasDismissedSetupKey = "com.yenchat.yen.hasDismissedSetup"
 
     private enum CloseDisposition {
         case dismissed

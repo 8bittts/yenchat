@@ -1717,8 +1717,7 @@ final class SettingsController: PermissionRefreshing {
                     if self.launchAtLogin {
                         self.launchAtLogin = false
                     }
-                    // Off is the default. Storing it, not removing the key,
-                    // keeps the upgrade rule from turning it on at next launch.
+                    // Off is the default; turning it off also stops it now.
                     if self.dictationEnabled {
                         self.dictationEnabled = false
                     }

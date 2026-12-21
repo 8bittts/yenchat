@@ -30,85 +30,24 @@ enum DictationPreviewPreferences {
     }
 }
 
-/// Dictation is opt-in. One preference holds the choice, `com.yenchat.yen.dictationEnabled`:
-/// - absent: no choice is stored yet. The first launch decides once with
-///   `launchDecision` and stores the result, so the rule never runs again.
-/// - true: Dictation runs: the Option + Space event tap, its timers and the menu bar item.
-/// - false: none of that runs, and Option + Space reaches the focused app.
+/// Dictation is opt-in. One preference holds the choice,
+/// `com.yenchat.yen.dictationEnabled`: absent or false is off, and nothing of
+/// Dictation runs; true is on, and launch starts the Option + Space event tap,
+/// its timers and the menu bar item.
 @MainActor
 enum DictationEnablement {
     static let preferenceKey = "com.yenchat.yen.dictationEnabled"
 
-    struct LaunchDecision: Equatable {
-        let enabled: Bool
-        /// The value to store when no choice was stored; nil keeps the stored one.
-        let choiceToStore: Bool?
+    /// `bool(forKey:)` also reads a `-com.yenchat.yen.dictationEnabled YES`
+    /// launch argument, which arrives as a string.
+    static func isOn(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: preferenceKey)
     }
 
-    /// The upgrade rule. A stored choice always wins. With none, Dictation is on
-    /// only for an earlier install that already has Accessibility, because that
-    /// install had Dictation running with no switch to turn it off. Accessibility
-    /// is asked only in that one case.
-    nonisolated static func launchDecision(
-        storedChoice: Bool?,
-        hasEarlierLaunchEvidence: Bool,
-        accessibilityTrusted: () -> Bool
-    ) -> LaunchDecision {
-        if let storedChoice {
-            return LaunchDecision(enabled: storedChoice, choiceToStore: nil)
-        }
-        let enabled = hasEarlierLaunchEvidence && accessibilityTrusted()
-        return LaunchDecision(enabled: enabled, choiceToStore: enabled)
-    }
-
-    /// The onboarding window writes these keys when it closes, and it opens only
-    /// after Dictation is turned on, which stores the choice first. So when no
-    /// choice is stored, a key here was written by an earlier version.
-    static var earlierLaunchEvidenceKeys: [String] {
-        [OnboardingController.hasCompletedSetupKey, OnboardingController.hasDismissedSetupKey]
-    }
-
-    /// Reads the on-disk domain only: a `-com.yenchat.yen.hasCompletedSetup YES`
-    /// launch argument skips onboarding in a test run and is no evidence.
-    nonisolated static func hasEarlierLaunchEvidence(
-        persistentDomain: [String: Any]?,
-        evidenceKeys: [String]
-    ) -> Bool {
-        guard let persistentDomain else { return false }
-        return evidenceKeys.contains { (persistentDomain[$0] as? Bool) == true }
-    }
-
-    /// A launch argument such as `-com.yenchat.yen.dictationEnabled NO` arrives as
-    /// a string, so presence and value are read separately.
-    static func storedChoice(in defaults: UserDefaults = .yen) -> Bool? {
-        guard defaults.object(forKey: preferenceKey) != nil else { return nil }
-        return defaults.bool(forKey: preferenceKey)
-    }
-
-    static var isEnabled: Bool { storedChoice() == true }
+    static var isEnabled: Bool { isOn(in: .yen) }
 
     static func storeChoice(_ enabled: Bool) {
         UserDefaults.yen.set(enabled, forKey: preferenceKey)
-    }
-
-    /// Decides at launch, without a prompt, whether Dictation starts. A test host
-    /// decides nothing and stores nothing, so it never writes a user's choice.
-    static func resolveAtLaunch() -> Bool {
-        guard !isRunningUnderXCTest() else { return false }
-        let defaults = UserDefaults.yen
-        let domainName = UserDefaults.yenSuite ?? Bundle.main.bundleIdentifier ?? ""
-        let decision = launchDecision(
-            storedChoice: storedChoice(in: defaults),
-            hasEarlierLaunchEvidence: hasEarlierLaunchEvidence(
-                persistentDomain: defaults.persistentDomain(forName: domainName),
-                evidenceKeys: earlierLaunchEvidenceKeys
-            ),
-            accessibilityTrusted: { AXIsProcessTrusted() }
-        )
-        if let choice = decision.choiceToStore {
-            defaults.set(choice, forKey: preferenceKey)
-        }
-        return decision.enabled
     }
 }
 

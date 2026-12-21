@@ -417,7 +417,7 @@ class AppDelegate: NSObject,
         setupMenuImages()
 
         // Dictation is opt-in: its Option+Space tap and timers start only when it is on.
-        if DictationEnablement.resolveAtLaunch() {
+        if DictationEnablement.isEnabled {
             DictationController.shared.setup()
         }
 
