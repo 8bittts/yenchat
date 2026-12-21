@@ -100,7 +100,7 @@ struct StoredPreferenceTableTests {
 
     @Test func everyWorkspaceKeyIsDeclaredOnce() {
         let table = WorkspacePreferences.table
-        #expect(table.keys.count == 10)
+        #expect(table.keys.count == 8)
         #expect(Set(table.keys).count == table.keys.count)
     }
 
@@ -116,8 +116,6 @@ struct StoredPreferenceTableTests {
             paneStyle: .compact,
             splitPaneLabelsEnabled: !defaultState.splitPaneLabelsEnabled,
             splitPaneWorktreeNamingEnabled: !defaultState.splitPaneWorktreeNamingEnabled,
-            browserTerminalLinkCaptureEnabled: !defaultState.browserTerminalLinkCaptureEnabled,
-            browserSplitEnabled: !defaultState.browserSplitEnabled,
             scratchpadEnabled: !defaultState.scratchpadEnabled,
             backgroundImageScope: .wholeWindow
         )

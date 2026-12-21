@@ -140,17 +140,6 @@ BASE_TERMINAL_CONTROLLER="ghostty/macos/Sources/Features/Terminal/BaseTerminalCo
 apply_overlay_patch baseterminalcontroller-titleoverride-restorable-state-invalidation
 
 # ============================================================================
-# Defer Terminal Resign-Key Focus Sync
-# ============================================================================
-# Opening a standalone YEN Browser window from a terminal URL click makes the
-# terminal window resign key while libyen is still unwinding the surface click
-# handler. Calling yen_surface_set_focus synchronously from that resign-key
-# notification can recursively enter the surface unfair lock. Match the
-# become-key path and defer the focus sync to the next main-loop turn.
-
-apply_overlay_patch baseterminalcontroller-windowdidresignkey-focus-deferral
-
-# ============================================================================
 # Bound Native Window Resize Geometry
 # ============================================================================
 # macOS Move & Resize actions can accumulate point-rounding drift across Fill /
@@ -427,9 +416,6 @@ fi
 
 GHOSTTY_APP_SWIFT="ghostty/macos/Sources/YEN/Ghostty.App.swift"
 apply_overlay_patch ghostty-app-managed-notification-delivery
-
-apply_overlay_patch ghostty-app-terminal-browser-link-routing
-apply_overlay_patch ghostty-app-osc8-terminal-browser-link-routing
 
 apply_overlay_patch ghostty-embedded-cursor-mods
 

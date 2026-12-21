@@ -13,7 +13,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { bashArray } from "../scripts/rebuild/lib/native-lanes";
 
 // The macOS test target compiles every Swift file under overlays/macos/Tests via a
 // PBXFileSystemSynchronizedRootGroup, but the scripts that RUN tests name suites
@@ -139,31 +138,6 @@ describe("Swift suite allowlist drift", () => {
 		).toEqual([]);
 	});
 
-	test("the browser isolation guard runs alone in the browser lane and the release slice", () => {
-		// AGENTS.md names WebPreviewRepresentableTests as the guard for
-		// "Isolate browser preview state". It creates real web views, and in a
-		// batched run the WebKit networking process can fail to start, so each
-		// lane gives it an invocation of its own.
-		const suite = "-only-testing:YENTests/WebPreviewRepresentableTests";
-		for (const [script, array] of [
-			[smokeScript, "XCODE_BROWSER_REPRESENTABLE_TEST_ARGS"],
-			[
-				join(repoRoot, "scripts/lib/component-xcode-regression.sh"),
-				"WEBPREVIEW_REPRESENTABLE_TEST_ARGS",
-			],
-		] as const) {
-			const source = readFileSync(script, "utf8");
-			const args = bashArray(source, array);
-			expect(args.filter((a) => a.startsWith("-only-testing:"))).toEqual([
-				suite,
-			]);
-			// Declared and also executed, not just declared.
-			expect(source).toMatch(
-				new RegExp(`xcodebuild "\\$\\{${array}\\[@\\]\\}" test`),
-			);
-		}
-	});
-
 	/** The release slice on a fixture repository with a stand-in xcodebuild that prints what the real one prints for each outcome. */
 	function sliceFixture(dir: string) {
 		const root = join(dir, "repo");
@@ -197,21 +171,17 @@ describe("Swift suite allowlist drift", () => {
 			[
 				"#!/bin/bash",
 				'case "$*" in *build-for-testing*) exit 0 ;; esac',
-				'case "$*" in',
-				"  *WebPreviewRepresentableTests*)",
-				'    case "$STUB_ISOLATION" in',
-				'      pass) echo "Test run with 6 tests in 1 suite passed after 0.2 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',
-				'      zero) echo "Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds"; echo "** TEST EXECUTE SUCCEEDED **" ;;',
-				'      fail) echo "Failing tests:"; echo "** TEST EXECUTE FAILED **"; exit 65 ;;',
-				"    esac ;;",
-				'  *) echo "Test run with 10 tests in 2 suites passed after 1.0 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',
+				'case "$STUB_RESULT" in',
+				'  pass) echo "Test run with 10 tests in 2 suites passed after 1.0 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',
+				'  zero) echo "Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds"; echo "** TEST EXECUTE SUCCEEDED **" ;;',
+				'  fail) echo "Failing tests:"; echo "** TEST EXECUTE FAILED **"; exit 65 ;;',
 				"esac",
 				"",
 			].join("\n"),
 		);
 		chmodSync(join(bin, "xcodebuild"), 0o755);
 
-		const run = (isolation: string, mode = "always") =>
+		const run = (result: string, mode = "always") =>
 			spawnSync(
 				"/bin/bash",
 				[
@@ -235,31 +205,30 @@ describe("Swift suite allowlist drift", () => {
 						NODE_ENV: "test",
 						PATH: `${bin}:/usr/bin:/bin`,
 						YEN_COMPONENT_XCODE_REGRESSION_MODE: mode,
-						STUB_ISOLATION: isolation,
+						STUB_RESULT: result,
 					},
 				},
 			).stdout;
 		return { framework: join(root, framework), run };
 	}
 
-	test("the release slice fails when the isolation suite fails or runs zero tests", () => {
+	test("the release slice fails when its suites fail or run zero tests", () => {
 		// xcodebuild exits 0 with "Executed 0 tests" when an -only-testing name
-		// resolves to nothing, so the guard must count its own tests.
+		// resolves to nothing, so the slice must count its own tests.
 		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
 		try {
 			const { run } = sliceFixture(dir);
 
-			// Two batched invocations of 10 tests in 2 suites, then the guard's 6
-			// tests in 1 suite.
+			// One batched invocation of 10 tests in 2 suites.
 			const pass = run("pass");
-			expect(pass).toContain("RAN xcode-regression suites=5 executed=26");
+			expect(pass).toContain("RAN xcode-regression suites=2 executed=10");
 			expect(pass).toContain("FAILS=\n");
 
 			expect(run("fail")).toContain(
-				"|Browser isolation tests failed (WebPreviewRepresentableTests",
+				"|Workspace macOS regression tests failed (targeted xcodebuild test-without-building)",
 			);
 			expect(run("zero")).toContain(
-				"|Browser isolation suite executed zero tests",
+				"|xcodebuild regression executed zero tests",
 			);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });

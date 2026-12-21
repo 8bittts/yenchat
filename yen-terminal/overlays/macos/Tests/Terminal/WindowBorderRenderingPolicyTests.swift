@@ -336,22 +336,12 @@ struct WindowBorderRenderingPolicyTests {
     @Test func windowOutlineTracesFramedPanesLikeTheFocusedPaneOutline() {
         // Framed panes already sit inside the window's corners, so the window
         // outline shares their frame and curve and adds no padding of its own.
-        #expect(WindowBorderRenderingPolicy.windowOutlinePlacement(
-            panesAreFramed: true,
-            browserSplitVisible: false
-        ) == .paneGrid)
+        #expect(WindowBorderRenderingPolicy.windowOutlinePlacement(panesAreFramed: true) == .paneGrid)
     }
 
     @Test func windowOutlineStaysAtTheWindowEdgeWithoutAFramedPaneGrid() {
-        // Edge-to-edge panes and the browser split reach the window's clipping edge.
-        #expect(WindowBorderRenderingPolicy.windowOutlinePlacement(
-            panesAreFramed: false,
-            browserSplitVisible: false
-        ) == .windowEdge)
-        #expect(WindowBorderRenderingPolicy.windowOutlinePlacement(
-            panesAreFramed: true,
-            browserSplitVisible: true
-        ) == .windowEdge)
+        // Edge-to-edge panes reach the window's clipping edge.
+        #expect(WindowBorderRenderingPolicy.windowOutlinePlacement(panesAreFramed: false) == .windowEdge)
     }
 
     @Test func effectiveCornerRadiusUsesInsetAndChromeModeOffsets() {

@@ -225,8 +225,7 @@ struct SettingsStudioPreviewOutline: View {
     var body: some View {
         if controller.windowBorderEnabled {
             let placement = WindowBorderRenderingPolicy.windowOutlinePlacement(
-                panesAreFramed: paneSettings.paneStyle == .comfortable,
-                browserSplitVisible: false
+                panesAreFramed: paneSettings.paneStyle == .comfortable
             )
             let framed = placement == .paneGrid
             WindowBorderOverlay(

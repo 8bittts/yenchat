@@ -555,7 +555,6 @@ struct SettingsGeneralPane: View {
     static let copyOnSelectHint = "Selecting text copies it to the clipboard."
     static let persistentSessionsHint = "Panes keep running when YEN quits and reattach when their windows reopen."
     static let tabSidebarHint = "Lists tabs with their folder and Git branch."
-    static let linksHint = "Web links from the terminal open in the built-in browser."
     static let scratchpadAction = "yen_toggle_scratchpad"
 
     /// The Scratchpad shortcut as it is bound now, or its default before the
@@ -691,19 +690,6 @@ struct SettingsGeneralPane: View {
                         SettingsStudioLabel(title: "Name Panes After Their Worktree", isChild: true)
                     }
                 }
-            }
-
-            Section("Links") {
-                Toggle(
-                    isOn: $controller.browserTerminalLinkCaptureEnabled
-                ) {
-                    SettingsStudioLabel(title: "Open Links in YEN", hint: Self.linksHint)
-                }
-
-                Toggle(
-                    "Open the Browser in a Split",
-                    isOn: $controller.browserSplitEnabled
-                )
             }
 
             Section("Experimental") {

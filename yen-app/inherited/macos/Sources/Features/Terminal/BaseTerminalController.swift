@@ -1291,9 +1291,7 @@ class BaseTerminalController: NSWindowController,
     func windowDidResignKey(_ notification: Notification) {
         // Becoming/losing key means we have to notify our surface(s) that we have focus
         // so things like cursors blink, pty events are sent, etc.
-        DispatchQueue.main.async { [weak self] in
-            self?.syncFocusToSurfaceTree()
-        }
+        self.syncFocusToSurfaceTree()
     }
 
     func windowDidChangeOcclusionState(_ notification: Notification) {

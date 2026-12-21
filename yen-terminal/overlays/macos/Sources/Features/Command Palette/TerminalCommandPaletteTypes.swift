@@ -234,18 +234,6 @@ extension TerminalCommandPaletteView {
         splitPaneLabelsEnabled && hasMultiplePanes
     }
 
-    static func browserActionDescriptorForTesting(
-        launcher: @escaping () -> Void = {}
-    ) -> PaletteActionDescriptor {
-        browserActionDescriptor(launcher: launcher)
-    }
-
-    static func browserSplitActionDescriptorForTesting(
-        launcher: @escaping () -> Void = {}
-    ) -> PaletteActionDescriptor {
-        browserSplitActionDescriptor(launcher: launcher)
-    }
-
     static func canonicalActionID(for optionID: String) -> String {
         let searchActionPrefix = "search:action:"
         guard optionID.hasPrefix(searchActionPrefix) else {
@@ -277,78 +265,6 @@ extension TerminalCommandPaletteView {
         surfaceWindowIsKey: Bool
     ) -> Bool {
         !suppressSurfaceRefocusOnDismiss && surfaceWindowIsKey
-    }
-
-    static func browserActionDescriptor(
-        launcher: @escaping () -> Void
-    ) -> PaletteActionDescriptor {
-        PaletteActionDescriptor(
-            id: "browser:open",
-            title: "Browser",
-            subtitle: "Native web preview window",
-            description: "Open a native WebKit window for docs, HTTPS URLs, and localhost dev servers",
-            symbols: nil,
-            leadingIcon: "globe",
-            leadingColor: nil,
-            badge: nil,
-            emphasis: false,
-            sortKey: nil,
-            searchTags: [
-                "browser",
-                "native browser",
-                "native web",
-                "web",
-                "web preview",
-                "webkit",
-                "preview",
-                "docs",
-                "url",
-                "site",
-                "localhost",
-                "loopback",
-                "dev server",
-            ],
-            execute: launcher
-        )
-    }
-
-    static func browserSplitActionDescriptor(
-        launcher: @escaping () -> Void
-    ) -> PaletteActionDescriptor {
-        PaletteActionDescriptor(
-            id: "browser:open-split",
-            title: "Browser Split",
-            subtitle: "Native web preview beside this terminal",
-            description: "Open the native browser split for docs, HTTPS URLs, and localhost dev servers",
-            symbols: nil,
-            leadingIcon: "rectangle.split.2x1",
-            leadingColor: nil,
-            badge: nil,
-            emphasis: false,
-            sortKey: nil,
-            searchTags: [
-                "browser",
-                "browser split",
-                "native browser",
-                "native web",
-                "web",
-                "web preview",
-                "webkit",
-                "preview",
-                "docs",
-                "url",
-                "site",
-                "localhost",
-                "loopback",
-                "dev server",
-                "split",
-                "terminal browser",
-                "terminal split",
-                "side by side",
-                "pane",
-            ],
-            execute: launcher
-        )
     }
 
     /// Static shell-command palette entries, each typed into the active terminal.

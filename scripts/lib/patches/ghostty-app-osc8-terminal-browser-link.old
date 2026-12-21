@@ -1,3 +1,0 @@
-            if action.kind == .osc8 {
-                return openUntrustedURL(action.url)
-            }

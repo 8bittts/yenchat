@@ -112,8 +112,6 @@ struct SettingsLoadConfigNotificationTests {
         controller.tabSidebarEnabled = TabSidebarPreferences.defaultEnabled
         controller.tabSidebarPresentationMode = TabSidebarPreferences.defaultPresentationMode
         controller.splitPaneLabelsEnabled = SplitPaneLabelsPreferences.defaultEnabled
-        controller.browserTerminalLinkCaptureEnabled = NativeBrowserPreferences.defaultTerminalLinkCaptureEnabled
-        controller.browserSplitEnabled = NativeBrowserPreferences.defaultBrowserSplitEnabled
         controller.scratchpadEnabled = true
         controller.backgroundImageScope = BackgroundImageScopePreferences.defaultScope
         controller.windowBorderEnabled = false

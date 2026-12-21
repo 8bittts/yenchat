@@ -46,6 +46,8 @@ remove_overlay_retired_files git-drawer
 # The 2.000 IDE removal deleted the review workspaces, the palette's project
 # search and the IDE-named process runner (now GitDrawer/BlockingProcessRunner).
 remove_overlay_retired_files ide-native
+# 2.000 has no browser inside the terminal; links open in the default browser.
+remove_overlay_retired_files web-preview
 
 # Keep the App Intents permission helper byte-aligned with the overlay source.
 # This file now carries the test-only prompt planning seams that native

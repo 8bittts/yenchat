@@ -89,21 +89,6 @@
 			"    /// The last computed title"
 		]
 	},
-	"baseterminalcontroller-windowdidresignkey-focus-deferral": {
-		"target": "ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift",
-		"arguments": [
-			"--label",
-			"BaseTerminalController windowDidResignKey focus deferral",
-			"--mode",
-			"exact",
-			"--marker",
-			"self?.syncFocusToSurfaceTree()",
-			"--old-block",
-			"@$PATCHES_DIR/terminal-resign-key-focus.old",
-			"--new-block",
-			"@$PATCHES_DIR/terminal-resign-key-focus.new"
-		]
-	},
 	"baseterminalcontroller-visible-frame-resize-bound": {
 		"target": "ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift",
 		"arguments": [
@@ -514,36 +499,6 @@
 			"@$PATCHES_DIR/ghostty-app-managed-notification.old",
 			"--new-block",
 			"@$PATCHES_DIR/ghostty-app-managed-notification.new"
-		]
-	},
-	"ghostty-app-terminal-browser-link-routing": {
-		"target": "ghostty/macos/Sources/YEN/Ghostty.App.swift",
-		"arguments": [
-			"--label",
-			"Ghostty.App terminal browser link routing",
-			"--mode",
-			"exact",
-			"--marker",
-			"TerminalBrowserLinkRouter.open(url)",
-			"--old-block",
-			"@$PATCHES_DIR/ghostty-app-terminal-browser-link.old",
-			"--new-block",
-			"@$PATCHES_DIR/ghostty-app-terminal-browser-link.new"
-		]
-	},
-	"ghostty-app-osc8-terminal-browser-link-routing": {
-		"target": "ghostty/macos/Sources/YEN/Ghostty.App.swift",
-		"arguments": [
-			"--label",
-			"Ghostty.App OSC8 terminal browser link routing",
-			"--mode",
-			"exact",
-			"--marker",
-			"OSC8 terminal browser link routing",
-			"--old-block",
-			"@$PATCHES_DIR/ghostty-app-osc8-terminal-browser-link.old",
-			"--new-block",
-			"@$PATCHES_DIR/ghostty-app-osc8-terminal-browser-link.new"
 		]
 	},
 	"ghostty-embedded-cursor-mods": {

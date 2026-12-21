@@ -63,15 +63,6 @@ extension TerminalCommandPaletteView {
             ) {
                 launchFileBrowser()
             },
-            Self.browserActionDescriptor {
-                BrowserCommandService.shared.openDefault(presentation: .window)
-            },
-            Self.browserSplitActionDescriptor {
-                BrowserCommandService.shared.openDefault(
-                    presentation: .split,
-                    sourceWindow: surfaceView.window
-                )
-            },
             actionDescriptor(
                 id: "terminal:screenshot",
                 title: "Take Screenshot",

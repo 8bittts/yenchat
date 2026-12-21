@@ -435,9 +435,6 @@ class AppDelegate: NSObject,
         // modal "Notifications Are Blocked" alert and stalled the native suite until dismissed.
         // Tests drive these receivers directly instead.
         if !isRunningUnderXCTest() {
-            // Listen for browser commands from `yen web`
-            WebPreviewCommandReceiver.shared.setup()
-
             // Listen for agent working-directory reports from `yen pane cwd`
             AgentWorkingDirectoryReceiver.shared.setup()
 
@@ -1004,19 +1001,6 @@ class AppDelegate: NSObject,
             event: event
         ) {
             return nil
-        }
-
-        if WebPreviewController.isStandardCloseShortcut(
-            charactersIgnoringModifiers: event.charactersIgnoringModifiers,
-            modifierFlags: event.modifierFlags
-        ) {
-            let closedBrowserSurface = MainActor.assumeIsolated {
-                BrowserSplitController.shared.closeIfWebViewFocused(keyWindow: NSApp.keyWindow)
-                    || WebPreviewController.shared.closeIfFocused(keyWindow: NSApp.keyWindow, sender: nil)
-            }
-            if closedBrowserSurface {
-                return nil
-            }
         }
 
         // If we have a main window then we don't process any of the keys

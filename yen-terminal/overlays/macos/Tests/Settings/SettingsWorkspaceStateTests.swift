@@ -12,8 +12,6 @@ struct SettingsWorkspaceStateTests {
             _ = controller.paneStyle
             _ = controller.splitPaneLabelsEnabled
             _ = controller.splitPaneWorktreeNamingEnabled
-            _ = controller.browserTerminalLinkCaptureEnabled
-            _ = controller.browserSplitEnabled
             _ = controller.scratchpadEnabled
         }
     }
@@ -48,8 +46,6 @@ struct SettingsWorkspaceStateTests {
         defaults.set(PaneStyle.compact.rawValue, forKey: PaneStyle.preferenceKey)
         defaults.set(true, forKey: SplitPaneLabelsPreferences.enabledPreferenceKey)
         defaults.set(true, forKey: SplitPaneLabelsPreferences.worktreeNamingEnabledPreferenceKey)
-        defaults.set(true, forKey: NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey)
-        defaults.set(true, forKey: NativeBrowserPreferences.browserSplitEnabledPreferenceKey)
         defaults.set(false, forKey: ScratchpadController.scratchpadEnabledPreferenceKey)
 
         controller.loadWorkspacePreferences()
@@ -61,8 +57,6 @@ struct SettingsWorkspaceStateTests {
         #expect(controller.paneStyle == .compact)
         #expect(controller.splitPaneLabelsEnabled)
         #expect(controller.splitPaneWorktreeNamingEnabled)
-        #expect(controller.browserTerminalLinkCaptureEnabled)
-        #expect(controller.browserSplitEnabled)
         #expect(!controller.scratchpadEnabled)
     }
 
@@ -93,8 +87,6 @@ struct SettingsWorkspaceStateTests {
         controller.tabSidebarPresentationMode = TabSidebarPreferences.defaultPresentationMode
         controller.splitPaneLabelsEnabled = SplitPaneLabelsPreferences.defaultEnabled
         controller.splitPaneWorktreeNamingEnabled = SplitPaneLabelsPreferences.defaultWorktreeNamingEnabled
-        controller.browserTerminalLinkCaptureEnabled = NativeBrowserPreferences.defaultTerminalLinkCaptureEnabled
-        controller.browserSplitEnabled = NativeBrowserPreferences.defaultBrowserSplitEnabled
         controller.scratchpadEnabled = true
     }
 

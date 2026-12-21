@@ -1425,17 +1425,12 @@ ${patchBlock}`;
 		});
 	});
 
-	test("Ghostty.App notification and browser link patches are patch-file driven", () => {
+	test("Ghostty.App notification patch is patch-file driven", () => {
 		const patchBlock = patchCommands([
 			"ghostty-app-managed-notification-delivery",
-			"ghostty-app-terminal-browser-link-routing",
 		]);
 		const notificationOld = readFileSync(
 			join(patchesDir, "ghostty-app-managed-notification.old"),
-			"utf8",
-		);
-		const browserLinkOld = readFileSync(
-			join(patchesDir, "ghostty-app-terminal-browser-link.old"),
 			"utf8",
 		);
 
@@ -1443,18 +1438,9 @@ ${patchBlock}`;
 			hasPatchArgument("--label", "Ghostty.App managed notification delivery"),
 		).toBe(true);
 		expect(
-			hasPatchArgument("--label", "Ghostty.App terminal browser link routing"),
-		).toBe(true);
-		expect(
 			hasPatchArgument(
 				"--old-block",
 				"@$PATCHES_DIR/ghostty-app-managed-notification.old",
-			),
-		).toBe(true);
-		expect(
-			hasPatchArgument(
-				"--old-block",
-				"@$PATCHES_DIR/ghostty-app-terminal-browser-link.old",
 			),
 		).toBe(true);
 
@@ -1466,9 +1452,7 @@ ${patchBlock}`;
 			mkdirSync(dirname(ghosttyAppPath), { recursive: true });
 			writeFileSync(
 				ghosttyAppPath,
-				["struct GhosttyApp {", notificationOld, browserLinkOld, "}"].join(
-					"\n",
-				),
+				["struct GhosttyApp {", notificationOld, "}"].join("\n"),
 				"utf8",
 			);
 
@@ -1482,14 +1466,10 @@ ${patchBlock}`;
 			expect(output(firstRun)).toContain(
 				"Applied Ghostty.App managed notification delivery",
 			);
-			expect(output(firstRun)).toContain(
-				"Applied Ghostty.App terminal browser link routing",
-			);
 			const patched = readFileSync(ghosttyAppPath, "utf8");
 			expect(patched).toContain(
 				"AppDelegate.deliverManagedSurfaceNotification(",
 			);
-			expect(patched).toContain("TerminalBrowserLinkRouter.open(url)");
 
 			const secondRun = run("bash", ["-lc", command]);
 			expect(secondRun.status).toBe(0);
@@ -1499,10 +1479,9 @@ ${patchBlock}`;
 				ghosttyAppPath,
 				[
 					"struct GhosttyApp {",
-					notificationOld,
-					browserLinkOld.replace(
-						"NSWorkspace.shared.open(url)",
-						"workspace.open(url)",
+					notificationOld.replace(
+						"center.getNotificationSettings { settings in",
+						"center.getNotificationSettings { current in",
 					),
 					"}",
 				].join("\n"),
@@ -3130,95 +3109,6 @@ ${patchBlock}`;
 		expect(newBlock).toContain("var titleOverride: String?");
 		expect(newBlock).toContain("NSApp.invalidateRestorableState()");
 		expect(newBlock).toContain("window?.invalidateRestorableState()");
-	});
-
-	test("terminal resign-key focus sync is deferred to avoid surface lock reentry", () => {
-		const newBlock = readFileSync(
-			join(patchesDir, "terminal-resign-key-focus.new"),
-			"utf8",
-		);
-		expect(
-			hasPatchArgument(
-				"--label",
-				"BaseTerminalController windowDidResignKey focus deferral",
-			),
-		).toBe(true);
-		expect(hasPatchArgument("--marker", "self?.syncFocusToSurfaceTree()")).toBe(
-			true,
-		);
-		expect(
-			hasPatchArgument("--marker", "DispatchQueue.main.async { [weak self] in"),
-		).toBe(false);
-		expect(
-			hasPatchArgument(
-				"--old-block",
-				"@$PATCHES_DIR/terminal-resign-key-focus.old",
-			),
-		).toBe(true);
-		expect(newBlock).toContain("DispatchQueue.main.async { [weak self] in");
-		expect(newBlock).toContain("self?.syncFocusToSurfaceTree()");
-	});
-
-	test("terminal resign-key focus sync patch applies, is idempotent, and fails closed on drift", () => {
-		const resignKeyPatchBlock = patchCommands([
-			"baseterminalcontroller-windowdidresignkey-focus-deferral",
-		]);
-		const oldBlock = readFileSync(
-			join(patchesDir, "terminal-resign-key-focus.old"),
-			"utf8",
-		);
-
-		const oldBaseTerminalController = `import Cocoa
-
-class BaseTerminalController: NSWindowController {
-${oldBlock}
-    func syncFocusToSurfaceTree() {}
-}
-`;
-
-		withTempDir((fixtureRoot) => {
-			const controllerDir = join(
-				fixtureRoot,
-				"ghostty/macos/Sources/Features/Terminal",
-			);
-			const controllerPath = join(
-				controllerDir,
-				"BaseTerminalController.swift",
-			);
-			mkdirSync(controllerDir, { recursive: true });
-			writeFileSync(controllerPath, oldBaseTerminalController, "utf8");
-
-			const firstRun = run("bash", [
-				"-lc",
-				`set -euo pipefail\ncd "${fixtureRoot}"\nPATCH_FILE_UTIL="${patchFilePath}"\n${patchFileFn}\nPATCHES_DIR="${patchesDir}"\nBASE_TERMINAL_CONTROLLER="ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift"\n${resignKeyPatchBlock}`,
-			]);
-			expect(firstRun.status).toBe(0);
-			expect(output(firstRun)).toContain(
-				"Applied BaseTerminalController windowDidResignKey focus deferral",
-			);
-			const patched = readFileSync(controllerPath, "utf8");
-			expect(patched).toContain("DispatchQueue.main.async { [weak self] in");
-			expect(patched).toContain("self?.syncFocusToSurfaceTree()");
-
-			const secondRun = run("bash", [
-				"-lc",
-				`set -euo pipefail\ncd "${fixtureRoot}"\nPATCH_FILE_UTIL="${patchFilePath}"\n${patchFileFn}\nPATCHES_DIR="${patchesDir}"\nBASE_TERMINAL_CONTROLLER="ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift"\n${resignKeyPatchBlock}`,
-			]);
-			expect(secondRun.status).toBe(0);
-			expect(output(secondRun)).toContain("already applied (idempotent skip)");
-
-			const drifted = oldBaseTerminalController.replace(
-				"        self.syncFocusToSurfaceTree()",
-				"        syncFocusToSurfaceTree(reason: .windowDidResignKey)",
-			);
-			writeFileSync(controllerPath, drifted, "utf8");
-			const driftRun = run("bash", [
-				"-lc",
-				`set -euo pipefail\ncd "${fixtureRoot}"\nPATCH_FILE_UTIL="${patchFilePath}"\n${patchFileFn}\nPATCHES_DIR="${patchesDir}"\nBASE_TERMINAL_CONTROLLER="ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift"\n${resignKeyPatchBlock}`,
-			]);
-			expect(driftRun.status).toBe(1);
-			expect(output(driftRun)).toContain("patch anchor not found");
-		});
 	});
 
 	test("native window resize bound patch applies, is idempotent, and fails closed on drift", () => {

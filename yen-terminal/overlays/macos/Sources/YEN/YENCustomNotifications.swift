@@ -5,16 +5,12 @@ import Foundation
 
 enum YENDistributedNotificationIdentifier {
     static let build = "com.yenchat.yen.buildNotification"
-    static let webCommand = "com.yenchat.yen.webCommand"
     static let agentWorkingDirectory = "com.yenchat.yen.agentWorkingDirectory"
 }
 
 extension Notification.Name {
     /// Shared distributed-notification name for build notifications from hooks.
     static let yenBuildNotification = Notification.Name(YENDistributedNotificationIdentifier.build)
-
-    /// Shared distributed-notification name for `yen web` browser commands.
-    static let yenWebCommand = Notification.Name(YENDistributedNotificationIdentifier.webCommand)
 
     /// Shared distributed-notification name for `yen pane cwd` agent working-directory reports.
     static let yenAgentWorkingDirectory = Notification.Name(YENDistributedNotificationIdentifier.agentWorkingDirectory)

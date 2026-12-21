@@ -501,8 +501,6 @@ final class SettingsController: PermissionRefreshing {
                     paneStyle: paneStyle,
                     splitPaneLabelsEnabled: splitPaneLabelsEnabled,
                     splitPaneWorktreeNamingEnabled: splitPaneWorktreeNamingEnabled,
-                    browserTerminalLinkCaptureEnabled: browserTerminalLinkCaptureEnabled,
-                    browserSplitEnabled: browserSplitEnabled,
                     scratchpadEnabled: scratchpadEnabled,
                     backgroundImageScope: backgroundImageScope
                 )
@@ -558,28 +556,6 @@ final class SettingsController: PermissionRefreshing {
                 storeWorkspacePreference(\.splitPaneWorktreeNamingEnabled)
             }
             notifySplitPaneLabelObservers()
-        }
-    }
-
-    /// Whether explicit terminal URL activations open in the native browser.
-    /// Stored in UserDefaults and defaults off so existing link behavior is preserved.
-    var browserTerminalLinkCaptureEnabled: Bool = NativeBrowserPreferences.terminalLinkCaptureEnabled() {
-        didSet {
-            guard browserTerminalLinkCaptureEnabled != oldValue else { return }
-            if !suppressWorkspacePreferencePersistence {
-                storeWorkspacePreference(\.browserTerminalLinkCaptureEnabled)
-            }
-        }
-    }
-
-    /// Whether browser launches that use automatic targeting prefer a terminal split.
-    /// Stored in UserDefaults and defaults off so the utility browser window remains the default.
-    var browserSplitEnabled: Bool = NativeBrowserPreferences.browserSplitEnabled() {
-        didSet {
-            guard browserSplitEnabled != oldValue else { return }
-            if !suppressWorkspacePreferencePersistence {
-                storeWorkspacePreference(\.browserSplitEnabled)
-            }
         }
     }
 
@@ -1001,7 +977,6 @@ final class SettingsController: PermissionRefreshing {
         themeCatalog.host = self
         TabSidebarPreferences.registerDefaults()
         SplitPaneLabelsPreferences.registerDefaults()
-        NativeBrowserPreferences.registerDefaults()
         WindowBorderPreferences.registerDefaults()
         BackgroundImageScopePreferences.registerDefaults()
         removeWholeWindowBackgroundRuntimeConfigIfPresent()
@@ -2246,8 +2221,6 @@ final class SettingsController: PermissionRefreshing {
             paneStyle: paneStyle,
             splitPaneLabelsEnabled: splitPaneLabelsEnabled,
             splitPaneWorktreeNamingEnabled: splitPaneWorktreeNamingEnabled,
-            browserTerminalLinkCaptureEnabled: browserTerminalLinkCaptureEnabled,
-            browserSplitEnabled: browserSplitEnabled,
             scratchpadEnabled: scratchpadEnabled,
             backgroundImageScope: backgroundImageScope
         )
@@ -2279,8 +2252,6 @@ final class SettingsController: PermissionRefreshing {
         paneStyle = state.paneStyle
         splitPaneLabelsEnabled = state.splitPaneLabelsEnabled
         splitPaneWorktreeNamingEnabled = state.splitPaneWorktreeNamingEnabled
-        browserTerminalLinkCaptureEnabled = state.browserTerminalLinkCaptureEnabled
-        browserSplitEnabled = state.browserSplitEnabled
         scratchpadEnabled = state.scratchpadEnabled
         backgroundImageScope = state.backgroundImageScope
         suppressWorkspacePreferencePersistence = previousSuppression

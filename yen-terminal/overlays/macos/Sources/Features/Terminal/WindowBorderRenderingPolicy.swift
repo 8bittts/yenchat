@@ -95,10 +95,10 @@ enum WindowBorderRenderingPolicy {
     }
 
     /// Framed panes already sit inside the window's corners, so the window outline
-    /// shares their frame. Edge-to-edge panes and the browser split reach the
-    /// clipping edge, where only the native corner radius stays visible.
-    static func windowOutlinePlacement(panesAreFramed: Bool, browserSplitVisible: Bool) -> WindowOutlinePlacement {
-        panesAreFramed && !browserSplitVisible ? .paneGrid : .windowEdge
+    /// shares their frame. Edge-to-edge panes reach the clipping edge, where only
+    /// the native corner radius stays visible.
+    static func windowOutlinePlacement(panesAreFramed: Bool) -> WindowOutlinePlacement {
+        panesAreFramed ? .paneGrid : .windowEdge
     }
 
     static func shouldHandleWindowNotification(

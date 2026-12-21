@@ -46,7 +46,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     // The required view model
     @ObservedObject var viewModel: ViewModel
     @ObservedObject private var terminalPresentationSettings = TerminalPresentationSettings.shared
-    @ObservedObject private var browserSplit = BrowserSplitController.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
@@ -206,8 +205,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     private var windowOutlinePlacement: WindowOutlinePlacement? {
         guard shouldShowWindowScopedBorder || shouldFallbackToWindowBorder else { return nil }
         return WindowBorderRenderingPolicy.windowOutlinePlacement(
-            panesAreFramed: paneSettings.paneStyle == .comfortable,
-            browserSplitVisible: browserSplit.isVisible(in: borderWindow)
+            panesAreFramed: paneSettings.paneStyle == .comfortable
         )
     }
 
@@ -245,7 +243,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     )
                 }
 
-                terminalWithOptionalBrowserSplit
+                terminalContent
                     .padding(windowOutlinePlacement == .windowEdge ? borderOverlay.contentInset(framed: false) : 0)
                 // Ignore safe area to extend up in to the titlebar region if we have the "hidden" titlebar style
                 .ignoresSafeArea(.container, edges: shouldIgnoreTopSafeArea ? .top : [])
@@ -328,14 +326,9 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             .animation(YENMotion.appear(reduceMotion: reduceMotion), value: shouldShowAnyWindowBorder)
             .background(WindowReferenceReader(window: $hostingWindow, frameInWindow: $terminalViewFrameInWindow))
             .onAppear {
-                BrowserSplitController.shared.registerTerminalWindow(borderWindow)
                 syncWholeWindowBackgroundRuntime()
             }
-            .onDisappear {
-                BrowserSplitController.shared.unregisterTerminalWindow(borderWindow)
-            }
             .onChange(of: hostingWindow) { _, window in
-                BrowserSplitController.shared.registerTerminalWindow(window)
                 trackWindowAndSyncState(window)
                 // The tick exists only to recompute the focused-split border frame, so
                 // skip it when that border is off (the default). didMoveNotification in
@@ -434,21 +427,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
         }
     }
 
-    @ViewBuilder
-    private var terminalWithOptionalBrowserSplit: some View {
-        if browserSplit.isVisible(in: borderWindow) {
-            HSplitView {
-                terminalContent
-                    .frame(minWidth: 260)
-                BrowserSplitPane(model: browserSplit.model) {
-                    BrowserSplitController.shared.close()
-                }
-            }
-        } else {
-            terminalContent
-        }
-    }
-
     private var terminalContent: some View {
         VStack(spacing: 0) {
             // If we're running in debug mode we show a warning so that users
@@ -493,7 +471,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
 
     private func trackWindow(_ window: NSWindow?) {
         guard let window else { return }
-        BrowserSplitController.shared.registerTerminalWindow(window)
         trackedWindowNumber = window.windowNumber
     }
 

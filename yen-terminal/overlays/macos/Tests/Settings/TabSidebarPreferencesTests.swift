@@ -24,14 +24,6 @@ struct TabSidebarPreferencesTests {
                 SplitPaneLabelsPreferences.enabled(from: defaults)
                     == SplitPaneLabelsPreferences.defaultEnabled
             )
-            #expect(
-                NativeBrowserPreferences.terminalLinkCaptureEnabled(from: defaults)
-                    == NativeBrowserPreferences.defaultTerminalLinkCaptureEnabled
-            )
-            #expect(
-                NativeBrowserPreferences.browserSplitEnabled(from: defaults)
-                    == NativeBrowserPreferences.defaultBrowserSplitEnabled
-            )
 
             defaults.set("sideways", forKey: TabSidebarPreferences.presentationModePreferenceKey)
 
@@ -55,8 +47,6 @@ struct TabSidebarPreferencesTests {
             )
             defaults.set(false, forKey: TabSidebarPreferences.persistentVisiblePreferenceKey)
             defaults.set(true, forKey: SplitPaneLabelsPreferences.enabledPreferenceKey)
-            defaults.set(true, forKey: NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey)
-            defaults.set(true, forKey: NativeBrowserPreferences.browserSplitEnabledPreferenceKey)
             defaults.set(false, forKey: ScratchpadController.scratchpadEnabledPreferenceKey)
 
             let controller = SettingsController.shared
@@ -66,8 +56,6 @@ struct TabSidebarPreferencesTests {
             #expect(controller.tabSidebarPresentationMode == .persistent)
             #expect(!TabSidebarController.persistentVisible)
             #expect(controller.splitPaneLabelsEnabled)
-            #expect(controller.browserTerminalLinkCaptureEnabled)
-            #expect(controller.browserSplitEnabled)
             #expect(!controller.scratchpadEnabled)
         }
     }
@@ -232,8 +220,6 @@ struct TabSidebarPreferencesTests {
                     tabSidebarPersistentVisible: true,
                     splitPaneLabelsEnabled: false,
                     splitPaneWorktreeNamingEnabled: false,
-                    browserTerminalLinkCaptureEnabled: false,
-                    browserSplitEnabled: false,
                     scratchpadEnabled: true,
                     backgroundImageScope: .eachSplit
                 )
@@ -248,8 +234,6 @@ struct TabSidebarPreferencesTests {
                         tabSidebarPersistentVisible: false,
                         splitPaneLabelsEnabled: true,
                         splitPaneWorktreeNamingEnabled: true,
-                        browserTerminalLinkCaptureEnabled: true,
-                        browserSplitEnabled: true,
                         scratchpadEnabled: false,
                         backgroundImageScope: .eachSplit
                     )
@@ -264,8 +248,6 @@ struct TabSidebarPreferencesTests {
                     tabSidebarPersistentVisible: false,
                     splitPaneLabelsEnabled: true,
                     splitPaneWorktreeNamingEnabled: true,
-                    browserTerminalLinkCaptureEnabled: true,
-                    browserSplitEnabled: true,
                     scratchpadEnabled: false,
                     backgroundImageScope: .eachSplit
                 )
@@ -290,8 +272,6 @@ struct TabSidebarPreferencesTests {
             controller.tabSidebarPresentationMode = .persistent
             TabSidebarController.shared.setPersistentVisiblePreference(false)
             controller.splitPaneLabelsEnabled = true
-            controller.browserTerminalLinkCaptureEnabled = true
-            controller.browserSplitEnabled = true
             controller.scratchpadEnabled = false
             let snapshot = controller.captureWorkspacePreferenceState()
 
@@ -299,8 +279,6 @@ struct TabSidebarPreferencesTests {
             controller.tabSidebarPresentationMode = .transient
             TabSidebarController.shared.setPersistentVisiblePreference(true)
             controller.splitPaneLabelsEnabled = false
-            controller.browserTerminalLinkCaptureEnabled = false
-            controller.browserSplitEnabled = false
             controller.scratchpadEnabled = true
 
             let notificationCount = countSidebarStateChanges {
@@ -320,14 +298,6 @@ struct TabSidebarPreferencesTests {
             )
             #expect(
                 defaults.object(forKey: SplitPaneLabelsPreferences.enabledPreferenceKey) as? Bool
-                    == true
-            )
-            #expect(
-                defaults.object(forKey: NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey) as? Bool
-                    == true
-            )
-            #expect(
-                defaults.object(forKey: NativeBrowserPreferences.browserSplitEnabledPreferenceKey) as? Bool
                     == true
             )
             #expect(
@@ -362,8 +332,6 @@ struct TabSidebarPreferencesTests {
                 TabSidebarPreferences.presentationModePreferenceKey,
                 TabSidebarPreferences.persistentVisiblePreferenceKey,
                 SplitPaneLabelsPreferences.enabledPreferenceKey,
-                NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey,
-                NativeBrowserPreferences.browserSplitEnabledPreferenceKey,
                 ScratchpadController.scratchpadEnabledPreferenceKey,
             ]
             let controller = SettingsController.shared

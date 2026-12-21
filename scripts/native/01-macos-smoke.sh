@@ -13,12 +13,10 @@ SKIP_VENDOR=true
 
 usage() {
     cat <<'EOF'
-Usage: bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh [--fast|--browser|--browser-live|--local|--build-only] [--vendor]
+Usage: bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh [--fast|--local|--build-only] [--vendor]
 
 Modes:
   --fast          Targeted xcodebuild regression loop for the YEN macOS scheme (default)
-  --browser       Focused native browser command/settings regression loop
-  --browser-live  Launch zig-out/YEN.app directly and smoke the yen web bridge
   --local         Incremental local build via build-release.sh --local
   --build-only    Clean compile loop via build-release.sh --build-only
 
@@ -27,8 +25,7 @@ Options:
   --help        Show this help
 
 Notes:
-  - --fast / --browser require yen-terminal/ghostty/macos/YENKit.xcframework to exist.
-  - --browser-live requires a built yen-terminal/ghostty/zig-out/YEN.app.
+  - --fast requires yen-terminal/ghostty/macos/YENKit.xcframework to exist.
   - --local / --build-only default YEN_PREBUILD_COMPONENT_GATE_MODE=off for fast iteration.
     Set YEN_PREBUILD_COMPONENT_GATE_MODE=enforce|report if you want build-release.sh to rerun
     the pre-build component gate.
@@ -64,12 +61,6 @@ for arg in "$@"; do
         --fast)
             MODE="fast"
             ;;
-        --browser)
-            MODE="browser"
-            ;;
-        --browser-live)
-            MODE="browser-live"
-            ;;
         --local)
             MODE="local"
             ;;
@@ -97,7 +88,7 @@ if [ ! -f "$XCODE_PROJECT/project.pbxproj" ]; then
 fi
 
 case "$MODE" in
-    fast|browser)
+    fast)
         if ! command -v xcodebuild >/dev/null 2>&1; then
             echo "ERROR: xcodebuild not available" >&2
             exit 1
@@ -118,42 +109,6 @@ case "$MODE" in
             exit 1
         fi
 
-        if [ "$MODE" = "browser" ]; then
-            XCODE_BROWSER_TEST_ARGS=(
-                -project "$XCODE_PROJECT"
-                -scheme YEN
-                -configuration Debug
-                -sdk macosx
-                -parallel-testing-enabled NO
-                -only-testing:YENTests/WebPreviewCommandTests
-                -only-testing:YENTests/BrowserSplitWindowTests
-            )
-            XCODE_BROWSER_SETTINGS_TEST_ARGS=(
-                -project "$XCODE_PROJECT"
-                -scheme YEN
-                -configuration Debug
-                -sdk macosx
-                -parallel-testing-enabled NO
-                -only-testing:YENTests/TabSidebarPreferencesTests
-                -only-testing:YENTests/SettingsWorkspaceStateTests
-            )
-            # The browser preview isolation guard (AGENTS.md). It creates real
-            # web views, and in a batched run the WebKit networking process can
-            # fail to start, so it runs as its own invocation.
-            XCODE_BROWSER_REPRESENTABLE_TEST_ARGS=(
-                -project "$XCODE_PROJECT"
-                -scheme YEN
-                -configuration Debug
-                -sdk macosx
-                -parallel-testing-enabled NO
-                -only-testing:YENTests/WebPreviewRepresentableTests
-            )
-
-            echo "YEN macOS browser smoke"
-            xcodebuild "${XCODE_BROWSER_TEST_ARGS[@]}" test
-            xcodebuild "${XCODE_BROWSER_SETTINGS_TEST_ARGS[@]}" test
-            xcodebuild "${XCODE_BROWSER_REPRESENTABLE_TEST_ARGS[@]}" test
-        else
             XCODE_TEST_ARGS=(
                 -project "$XCODE_PROJECT"
                 -scheme YEN
@@ -168,8 +123,6 @@ case "$MODE" in
                 -only-testing:YENTests/WindowBorderPreferencesTests
                 -only-testing:YENTests/StoredPreferenceTableTests
                 -only-testing:YENTests/WindowBorderRenderingPolicyTests
-                -only-testing:YENTests/WebPreviewURLPolicyTests
-                -only-testing:YENTests/WebPreviewModelTests
                 -only-testing:YENTests/ServiceNotificationResponseRoutingTests
                 -only-testing:YENTests/ScreenshotNotificationStatusTests
                 -only-testing:YENTests/TerminalBackgroundImageLoaderTests
@@ -209,6 +162,7 @@ case "$MODE" in
                 -only-testing:YENTests/ScratchpadStorageTests
                 -only-testing:YENTests/UtilityWindowLifecycleTests
                 -only-testing:YENTests/TabSidebarBehaviorTests
+                -only-testing:YENTests/TabSidebarPreferencesTests
                 -only-testing:YENTests/DisabledFeatureToastTests
                 -only-testing:YENTests/DictationPermissionStateTests
                 -only-testing:YENTests/DictationPasteEventTests
@@ -339,112 +293,6 @@ case "$MODE" in
             echo "RAN|native-fast|executed=$FAST_TEST_COUNT"
             echo "RECEIPT gate=native-fast executed=$FAST_TEST_COUNT result=PASS"
             rm -f "$FAST_TEST_LOG"
-        fi
-        ;;
-    browser-live)
-        LOCAL_APP_BIN="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen"
-        LOCAL_APP_BIN_CANONICAL=""
-        WEB_CLI="$REPO_ROOT/yen-cli/commands/core/web"
-        LIVE_LOG="${TMPDIR:-/tmp}/yen-browser-live-smoke.$$.log"
-        STATUS_OUT="${TMPDIR:-/tmp}/yen-browser-live-status.$$.out"
-        LOCAL_PID=""
-        STARTED_LOCAL=false
-        EXISTING_LOCAL_RUNNING=false
-        NONLOCAL_YEN_RUNNING=false
-
-        if [ ! -x "$LOCAL_APP_BIN" ]; then
-            echo "ERROR: Missing built app executable: $LOCAL_APP_BIN" >&2
-            echo "Run: bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --build-only" >&2
-            exit 1
-        fi
-        LOCAL_APP_BIN_CANONICAL="$(cd "$(dirname "$LOCAL_APP_BIN")" && pwd -P)/$(basename "$LOCAL_APP_BIN")"
-
-        if [ ! -x "$WEB_CLI" ]; then
-            echo "ERROR: Missing executable yen web CLI: $WEB_CLI" >&2
-            exit 1
-        fi
-
-        while IFS= read -r line; do
-            case "$line" in
-                *"/YEN.app/Contents/MacOS/yen"*)
-                    case "$line" in
-                        *"$LOCAL_APP_BIN"*)
-                            EXISTING_LOCAL_RUNNING=true
-                            if [ -z "$LOCAL_PID" ]; then
-                                set -- $line
-                                LOCAL_PID="$1"
-                            fi
-                            ;;
-                        *) NONLOCAL_YEN_RUNNING=true ;;
-                    esac
-                    ;;
-            esac
-        done <<EOF
-$(ps -axo pid=,args=)
-EOF
-
-        if [ "$EXISTING_LOCAL_RUNNING" != true ]; then
-            "$LOCAL_APP_BIN" >"$LIVE_LOG" 2>&1 &
-            LOCAL_PID=$!
-            STARTED_LOCAL=true
-        fi
-
-        cleanup_browser_live() {
-            rm -f "$STATUS_OUT"
-            if [ "$STARTED_LOCAL" = true ] && [ -n "$LOCAL_PID" ]; then
-                kill "$LOCAL_PID" >/dev/null 2>&1 || true
-                wait "$LOCAL_PID" >/dev/null 2>&1 || true
-            fi
-        }
-        trap cleanup_browser_live EXIT
-
-        attempts=0
-        while [ "$attempts" -lt 20 ]; do
-            if ps -p "$LOCAL_PID" >/dev/null 2>&1; then
-                break
-            fi
-            attempts=$((attempts + 1))
-            sleep 0.5
-        done
-
-        if ! ps -p "$LOCAL_PID" >/dev/null 2>&1; then
-            echo "ERROR: Local YEN.app exited before browser live smoke." >&2
-            tail -n 40 "$LIVE_LOG" >&2 || true
-            exit 1
-        fi
-
-        # Give AppDelegate enough time to install the distributed-notification receiver.
-        sleep 2
-
-        echo "YEN macOS browser live smoke"
-        YEN_LIB="$REPO_ROOT/yen-cli/lib" "$WEB_CLI" status >"$STATUS_OUT"
-        cat "$STATUS_OUT"
-        if ! grep -Fq "acknowledged_executable=$LOCAL_APP_BIN_CANONICAL" "$STATUS_OUT"; then
-            echo "ERROR: yen web status did not acknowledge the rebuilt app executable." >&2
-            exit 1
-        fi
-
-        if [ "$NONLOCAL_YEN_RUNNING" = true ] || [ "$EXISTING_LOCAL_RUNNING" = true ]; then
-            echo "Existing YEN.app process detected; skipped open/close mutation smoke."
-            echo "Quit other YEN.app instances and rerun --browser-live for the full open/close path."
-            exit 0
-        fi
-
-        YEN_LIB="$REPO_ROOT/yen-cli/lib" "$WEB_CLI" open >/tmp/yen-browser-live-open.$$.out
-        if ! grep -q "Browser window opened" "/tmp/yen-browser-live-open.$$.out"; then
-            cat "/tmp/yen-browser-live-open.$$.out"
-            echo "ERROR: yen web open did not report a browser window." >&2
-            exit 1
-        fi
-
-        YEN_LIB="$REPO_ROOT/yen-cli/lib" "$WEB_CLI" close >/tmp/yen-browser-live-close.$$.out
-        if ! grep -q "Browser window closed" "/tmp/yen-browser-live-close.$$.out"; then
-            cat "/tmp/yen-browser-live-close.$$.out"
-            echo "ERROR: yen web close did not report a browser window close." >&2
-            exit 1
-        fi
-
-        rm -f "/tmp/yen-browser-live-open.$$.out" "/tmp/yen-browser-live-close.$$.out"
         ;;
     local|build-only)
         BUILD_ARGS=()

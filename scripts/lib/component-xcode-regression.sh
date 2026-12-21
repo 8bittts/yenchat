@@ -129,7 +129,7 @@ run_component_xcode_regression() {
             # In `auto` the skip is still allowed (build-release.sh rebuilds the
             # xcframework), but it is recorded so the summary cannot report a clean
             # "Components verified" while the native regression slice never ran.
-            # This is the shape that let a failing WebPreviewCommandTests suite ship:
+            # This is the shape that let a failing native suite ship:
             # every release built from a cleaned tree, so the slice always skipped.
             if [ "${YEN_COMPONENT_XCODE_REGRESSION_MODE:-auto}" = "always" ]; then
                 fail "xcodebuild regression forced (mode=always) but YENKit.xcframework is missing/incomplete — build it first (scripts/native/01-macos-smoke.sh --build-only)"
@@ -156,8 +156,6 @@ run_component_xcode_regression() {
                 -only-testing:YENTests/SettingsConfigPathTests
                 -only-testing:YENTests/SettingsPaneTests
                 -only-testing:YENTests/SettingsThemeCatalogTests
-                -only-testing:YENTests/WebPreviewURLPolicyTests
-                -only-testing:YENTests/WebPreviewModelTests
                 -only-testing:YENTests/SettingsShortcutsCatalogTests
                 -only-testing:YENTests/CommandPaletteViewTests
                 -only-testing:YENTests/TerminalCommandPalettePresentationTests
@@ -202,72 +200,6 @@ run_component_xcode_regression() {
                 else
                     XCODE_EXECUTED=$((XCODE_EXECUTED + $(count_executed_tests "$SETTINGS_TEST_OUT")))
                     XCODE_SUITES=$((XCODE_SUITES + $(count_executed_suites "$SETTINGS_TEST_OUT")))
-                fi
-            fi
-
-            # The browser suites drive real NSWindow lifecycle, so they get their own
-            # xcodebuild invocation to keep window state off the batched settings host.
-            #
-            # These used to fail here every run, and the failure was long misread as a
-            # "transient XCTest host launch crash" worth retrying. It was not transient:
-            # the test windows never set `isReleasedWhenClosed = false`, so close() over-
-            # released them and killed the host mid-suite (runner "exited with code 1
-            # before finishing running tests"), marking every remaining test failed. The
-            # retry simply re-ran a deterministic failure three times. Fixed in
-            # BrowserTestSupport; the single attempt below is deliberate, so a real
-            # failure fails loudly on the first run instead of being retried into a
-            # generic message. Long-form browser coverage still also runs in
-            # scripts/native/01-macos-smoke.sh --browser.
-            WEBPREVIEW_COMMAND_TEST_ARGS=(
-                -project "$REPO_ROOT/yen-terminal/ghostty/macos/YEN.xcodeproj"
-                -scheme YEN
-                -configuration Debug
-                -sdk macosx
-                -parallel-testing-enabled NO
-                -only-testing:YENTests/WebPreviewCommandTests
-                -only-testing:YENTests/BrowserSplitWindowTests
-            )
-            if ! xcodebuild "${WEBPREVIEW_COMMAND_TEST_ARGS[@]}" build-for-testing >/dev/null 2>&1; then
-                fail "Browser regression build failed (isolated xcodebuild build-for-testing)"
-            else
-                WEBPREVIEW_OUT=$(xcodebuild "${WEBPREVIEW_COMMAND_TEST_ARGS[@]}" test-without-building 2>&1) || true
-                if ! printf '%s\n' "$WEBPREVIEW_OUT" | grep -q "TEST EXECUTE SUCCEEDED"; then
-                    fail "Browser regression tests failed (WebPreviewCommandTests + BrowserSplitWindowTests, isolated xcodebuild test-without-building)"
-                    DETAILS="$DETAILS\n$(printf '%s\n' "$WEBPREVIEW_OUT" | grep -E 'Failing tests|^	[A-Za-z]+Tests\.' | head -10)"
-                else
-                    XCODE_EXECUTED=$((XCODE_EXECUTED + $(count_executed_tests "$WEBPREVIEW_OUT")))
-                    XCODE_SUITES=$((XCODE_SUITES + $(count_executed_suites "$WEBPREVIEW_OUT")))
-                fi
-            fi
-
-            # The browser preview isolation guard named in AGENTS.md. It creates
-            # real web views, and in a batched run the WebKit networking process
-            # can fail to start, so it runs alone.
-            WEBPREVIEW_REPRESENTABLE_TEST_ARGS=(
-                -project "$REPO_ROOT/yen-terminal/ghostty/macos/YEN.xcodeproj"
-                -scheme YEN
-                -configuration Debug
-                -sdk macosx
-                -parallel-testing-enabled NO
-                -only-testing:YENTests/WebPreviewRepresentableTests
-            )
-            if ! xcodebuild "${WEBPREVIEW_REPRESENTABLE_TEST_ARGS[@]}" build-for-testing >/dev/null 2>&1; then
-                fail "Browser isolation build failed (isolated xcodebuild build-for-testing)"
-            else
-                REPRESENTABLE_OUT=$(xcodebuild "${WEBPREVIEW_REPRESENTABLE_TEST_ARGS[@]}" test-without-building 2>&1) || true
-                if ! printf '%s\n' "$REPRESENTABLE_OUT" | grep -q "TEST EXECUTE SUCCEEDED"; then
-                    fail "Browser isolation tests failed (WebPreviewRepresentableTests, isolated xcodebuild test-without-building)"
-                    DETAILS="$DETAILS\n$(printf '%s\n' "$REPRESENTABLE_OUT" | grep -E 'Failing tests|error:' | head -10)"
-                else
-                    # xcodebuild reports success with zero tests when the
-                    # -only-testing name resolves to nothing. This invocation
-                    # holds one suite, so the slice total cannot show that.
-                    REPRESENTABLE_EXECUTED=$(count_executed_tests "$REPRESENTABLE_OUT")
-                    if [ "$REPRESENTABLE_EXECUTED" -eq 0 ]; then
-                        fail "Browser isolation suite executed zero tests — WebPreviewRepresentableTests no longer resolves to a suite"
-                    fi
-                    XCODE_EXECUTED=$((XCODE_EXECUTED + REPRESENTABLE_EXECUTED))
-                    XCODE_SUITES=$((XCODE_SUITES + $(count_executed_suites "$REPRESENTABLE_OUT")))
                 fi
             fi
 

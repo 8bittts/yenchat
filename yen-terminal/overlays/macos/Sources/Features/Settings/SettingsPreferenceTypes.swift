@@ -631,8 +631,6 @@ struct WorkspacePreferenceState: Equatable {
     var paneStyle: PaneStyle = .comfortable
     var splitPaneLabelsEnabled: Bool
     var splitPaneWorktreeNamingEnabled: Bool
-    var browserTerminalLinkCaptureEnabled: Bool
-    var browserSplitEnabled: Bool
     var scratchpadEnabled: Bool
     var backgroundImageScope: BackgroundImageScope
 }
@@ -646,8 +644,6 @@ enum WorkspacePreferences {
         tabSidebarPersistentVisible: TabSidebarPreferences.defaultPersistentVisible,
         splitPaneLabelsEnabled: SplitPaneLabelsPreferences.defaultEnabled,
         splitPaneWorktreeNamingEnabled: SplitPaneLabelsPreferences.defaultWorktreeNamingEnabled,
-        browserTerminalLinkCaptureEnabled: NativeBrowserPreferences.defaultTerminalLinkCaptureEnabled,
-        browserSplitEnabled: NativeBrowserPreferences.defaultBrowserSplitEnabled,
         scratchpadEnabled: true,
         backgroundImageScope: BackgroundImageScopePreferences.defaultScope
     )
@@ -677,15 +673,6 @@ enum WorkspacePreferences {
         StoredPreference(
             SplitPaneLabelsPreferences.worktreeNamingEnabledPreferenceKey, \.splitPaneWorktreeNamingEnabled,
             read: { SplitPaneLabelsPreferences.worktreeNamingEnabled(from: $0) }, stored: { $0 }
-        ),
-        StoredPreference(
-            NativeBrowserPreferences.terminalLinkCaptureEnabledPreferenceKey,
-            \.browserTerminalLinkCaptureEnabled,
-            read: { NativeBrowserPreferences.terminalLinkCaptureEnabled(from: $0) }, stored: { $0 }
-        ),
-        StoredPreference(
-            NativeBrowserPreferences.browserSplitEnabledPreferenceKey, \.browserSplitEnabled,
-            read: { NativeBrowserPreferences.browserSplitEnabled(from: $0) }, stored: { $0 }
         ),
         StoredPreference(
             ScratchpadController.scratchpadEnabledPreferenceKey, \.scratchpadEnabled,
@@ -784,41 +771,6 @@ enum SplitPaneLabelsPreferences {
     static func worktreeNamingEnabled(from defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: worktreeNamingEnabledPreferenceKey) as? Bool
             ?? defaultWorktreeNamingEnabled
-    }
-}
-
-enum NativeBrowserPreferences {
-    static let terminalLinkCaptureEnabledPreferenceKey =
-        "com.yenchat.yen.browser.terminalLinkCaptureEnabled"
-    static let browserSplitEnabledPreferenceKey =
-        "com.yenchat.yen.browser.splitEnabled"
-
-    static let defaultTerminalLinkCaptureEnabled = false
-    static let defaultBrowserSplitEnabled = false
-
-    static func registerDefaults(in defaults: UserDefaults = .standard) {
-        defaults.register(defaults: [
-            terminalLinkCaptureEnabledPreferenceKey: defaultTerminalLinkCaptureEnabled,
-            browserSplitEnabledPreferenceKey: defaultBrowserSplitEnabled,
-        ])
-    }
-
-    static func terminalLinkCaptureEnabled(from defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: terminalLinkCaptureEnabledPreferenceKey) as? Bool
-            ?? defaultTerminalLinkCaptureEnabled
-    }
-
-    static func terminalLinkCaptureEnabled() -> Bool {
-        terminalLinkCaptureEnabled(from: .standard)
-    }
-
-    static func browserSplitEnabled(from defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: browserSplitEnabledPreferenceKey) as? Bool
-            ?? defaultBrowserSplitEnabled
-    }
-
-    static func browserSplitEnabled() -> Bool {
-        browserSplitEnabled(from: .standard)
     }
 }
 
