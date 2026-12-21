@@ -200,10 +200,10 @@ struct RemotePanesTests {
         #expect(SplitPaneLabelRules.accessibilityLabel(title: "vim", remoteHost: nil) == "Focus pane: vim")
     }
 
-    @Test func remotePanesShowTheSSHActivity() throws {
+    @Test func remotePanesShowTheSSHActivity() async throws {
         let controller = try makeController(with: markedConfig(identity))
         let surface = try #require(controller.surfaceTree.first)
-        #expect(PaneActivity.current(surface) == .ssh)
+        #expect(await PaneActivity.current(surface) == .ssh)
         #expect(RemotePanes.tabTitle("~", for: surface) == "Studio · ~")
     }
 
