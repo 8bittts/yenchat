@@ -204,6 +204,17 @@ apply_overlay_patch copy-on-select-true-compat-patch
 echo "  copy-on-select = true patched to .both on macOS"
 
 # ============================================================================
+# Leave the Prompt's Cursor to cursor-style
+# ============================================================================
+# Upstream turns the `cursor` shell-integration feature on, so a config with no
+# `shell-integration-features` line shows a blinking bar at the prompt whatever
+# `cursor-style` says. Settings writes `no-cursor` on its first save, so the
+# cursor would change when a user saves any other setting. YEN's default is
+# off, as Settings writes it; an explicit `cursor` in the config still wins.
+
+apply_overlay_patch shell-integration-cursor-default
+
+# ============================================================================
 # Remap write_screen_file Defaults to Avoid Scratchpad Collision
 # ============================================================================
 # Ghostty defaults use Cmd+Shift+J for write_screen_file:paste, which collides

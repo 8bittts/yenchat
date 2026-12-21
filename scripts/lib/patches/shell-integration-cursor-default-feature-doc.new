@@ -1,0 +1,2 @@
+///   * `cursor` - Set the cursor to a bar at the prompt. Off by default, so
+///     the prompt shows the `cursor-style` value.

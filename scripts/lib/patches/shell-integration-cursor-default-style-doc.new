@@ -1,0 +1,3 @@
+/// Note that shell integration can set the cursor to a bar at a prompt,
+/// regardless of this configuration. That behavior is off by default. You can
+/// turn it on by specifying `shell-integration-features = cursor`.

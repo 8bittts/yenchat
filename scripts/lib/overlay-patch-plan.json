@@ -257,6 +257,29 @@
 			".linux, .freebsd => .primary,"
 		]
 	},
+	"shell-integration-cursor-default": {
+		"target": "ghostty/src/config/Config.zig",
+		"arguments": [
+			"--label",
+			"shell integration cursor default",
+			"--mode",
+			"exact",
+			"--marker-all",
+			"pub const ShellIntegrationFeatures = packed struct {\n    cursor: bool = false,",
+			"--marker-all",
+			"/// Note that shell integration can set the cursor to a bar at a prompt,",
+			"--marker-all",
+			"///   * `cursor` - Set the cursor to a bar at the prompt. Off by default, so",
+			"--old-block",
+			"@$PATCHES_DIR/shell-integration-cursor-default.old",
+			"--new-block",
+			"@$PATCHES_DIR/shell-integration-cursor-default.new",
+			"--extra-replace",
+			"@$PATCHES_DIR/shell-integration-cursor-default-style-doc.old:::@$PATCHES_DIR/shell-integration-cursor-default-style-doc.new",
+			"--extra-replace",
+			"@$PATCHES_DIR/shell-integration-cursor-default-feature-doc.old:::@$PATCHES_DIR/shell-integration-cursor-default-feature-doc.new"
+		]
+	},
 	"write-screen-file-copy-remap": {
 		"target": "ghostty/src/config/Config.zig",
 		"arguments": [

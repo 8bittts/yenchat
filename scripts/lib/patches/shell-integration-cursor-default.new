@@ -1,0 +1,2 @@
+pub const ShellIntegrationFeatures = packed struct {
+    cursor: bool = false,
