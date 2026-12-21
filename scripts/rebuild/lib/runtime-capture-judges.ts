@@ -373,7 +373,6 @@ function shellFeatures(r: RuntimeCapture): string {
 
 const ALLOWED_YEN_VARIABLES = [
 	"YEN_BIN_DIR",
-	"YEN_IDE_LAST_STATUS",
 	"YEN_RESOURCES_DIR",
 	"YEN_SHELL_FEATURES",
 	"YEN_SURFACE_ID",
@@ -1032,14 +1031,6 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push(`yen version output is ${String(cliVersion)}, not yen x.y`);
 		return out;
 	},
-	"EID-yen-ide-last-status": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_variables?.YEN_IDE_LAST_STATUS !== "0")
-			out.push(
-				`YEN_IDE_LAST_STATUS is ${String(r.shell.yen_variables?.YEN_IDE_LAST_STATUS)}, not 0`,
-			);
-		return out;
-	},
 	"EID-yen-resources-dir": (r) => {
 		const out = captureOkOff(r);
 		out.push(
@@ -1115,7 +1106,6 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"EID-terminfo": GUEST_OFF,
 	"EID-xtversion": GUEST_OFF,
 	"EID-yen-bin-dir": GUEST_OFF,
-	"EID-yen-ide-last-status": GUEST_OFF,
 	"EID-yen-resources-dir": GUEST_OFF,
 	"EID-yen-shell-features": GUEST_OFF,
 	"EID-yen-surface-id": GUEST_OFF,
@@ -1157,7 +1147,6 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"EID-terminfo": "entry-identity",
 	"EID-xtversion": "entry-identity",
 	"EID-yen-bin-dir": "entry-identity",
-	"EID-yen-ide-last-status": "entry-identity",
 	"EID-yen-resources-dir": "entry-identity",
 	"EID-yen-shell-features": "entry-identity",
 	"EID-yen-surface-id": "entry-identity",

@@ -58,11 +58,21 @@ describe("runtime capture judges", () => {
 	test("the guest sessions-off record satisfies every sessions-off judge it backs", () => {
 		const path = "rebuild/captures/guest/candidate-runtime.json";
 		const ids = runtimeCaptureJudgeIdsForFile(path);
+		// The record holds the IDE-era candidate, whose shell still exported
+		// YEN_IDE_LAST_STATUS; 2.000 exports six YEN_ names, so that one judge
+		// waits for the next signed build's capture and fails on nothing else.
+		const waits = "EID-no-other-yen-variables";
 		for (const { id, findings } of runtimeCaptureFindings(
 			loadRuntimeCapture(root, path),
 			ids,
-		))
+		)) {
+			if (id === waits) {
+				expect(findings).toHaveLength(1);
+				expect(String(findings[0])).toContain("YEN_IDE_LAST_STATUS");
+				continue;
+			}
 			expect(`${id}: ${findings.join("; ")}`).toBe(`${id}: `);
+		}
 		expect(ids.sort()).toEqual([
 			"ECA-feature-cursor",
 			"ECA-feature-path",
@@ -87,7 +97,6 @@ describe("runtime capture judges", () => {
 			"EID-terminfo",
 			"EID-xtversion",
 			"EID-yen-bin-dir",
-			"EID-yen-ide-last-status",
 			"EID-yen-resources-dir",
 			"EID-yen-shell-features",
 			"EID-yen-surface-id",
