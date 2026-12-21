@@ -443,9 +443,13 @@ if subject_present f "ghostty/macos/Sources/App/MainMenu.xib"; then
     grep -A2 'title="Quick Terminal — ⌃`"' ghostty/macos/Sources/App/MainMenu.xib | grep -q 'control="YES"' || add_issue "MainMenu.xib missing control modifier for Quick Terminal"
 fi
 
-# Check 27: Quick Terminal default keybind in Config.zig (verify binding + global flag in same block)
+# Check 27: Quick Terminal default keybind in Config.zig (Ctrl+`, without the global flag)
 if subject_present f "ghostty/src/config/Config.zig"; then
-    grep -A2 'toggle_quick_terminal' ghostty/src/config/Config.zig | grep -q '\.global = true' || add_issue "Quick Terminal default keybind missing or not global in Config.zig"
+    QUICK_TERMINAL_DEFAULT=$(awk '/\/\/ Toggle quick terminal \(YEN default/ { found = 1 } found { print; if ($0 ~ /\);/) exit }' ghostty/src/config/Config.zig)
+    printf '%s\n' "$QUICK_TERMINAL_DEFAULT" | grep -Fq '.{ .toggle_quick_terminal = {} },' || add_issue "Quick Terminal default keybind missing in Config.zig"
+    if printf '%s\n' "$QUICK_TERMINAL_DEFAULT" | grep -Fq '.global = true'; then
+        add_issue "Quick Terminal default keybind is global in Config.zig"
+    fi
 fi
 
 # Check 28: Config reload notification injected

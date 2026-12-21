@@ -247,15 +247,38 @@ struct SettingsConfigMergeTests {
         #expect(merged.contains("window-padding-x = 4"))
     }
 
-    @Test func remappingAGlobalKeybindKeepsTheGlobalPrefix() {
-        // Without the prefix, `yen_app_has_global_keybinds` goes false, the global event
-        // tap is never installed, and Quick Terminal stops firing while YEN is not
-        // frontmost — the entire point of the feature.
+    @Test func quickTerminalRemapsWithoutAGlobalPrefixByDefault() {
+        // The default Quick Terminal shortcut works while YEN is active and installs no
+        // global event tap, so a remap of the default must not make it global either.
         var entries = KeybindRegistry.defaults
         let index = try! #require(entries.firstIndex {
             $0.action == "toggle_quick_terminal" && $0.isEditable
         })
-        #expect(entries[index].isGlobal)
+        #expect(!entries[index].isGlobal)
+
+        entries[index].currentTrigger = KeyTrigger(
+            modifiers: KeyModifiers(ctrl: true, option: true),
+            key: "space"
+        )
+        entries[index].isUserOverride = true
+
+        let merged = KeybindConfigMerger.mergingKeybindOverrides(into: [], entries: entries)
+        #expect(merged == [
+            "keybind = ctrl+backquote=unbind",
+            "keybind = ctrl+alt+space=toggle_quick_terminal",
+        ])
+    }
+
+    @Test func remappingAUserGlobalKeybindKeepsTheGlobalPrefix() {
+        // A user who made Quick Terminal global by hand keeps it global through a remap.
+        // Without the prefix, `yen_app_has_global_keybinds` goes false, the global event
+        // tap is never installed, and Quick Terminal stops firing while YEN is not
+        // frontmost, which is what the user asked for.
+        var entries = KeybindRegistry.defaults
+        let index = try! #require(entries.firstIndex {
+            $0.action == "toggle_quick_terminal" && $0.isEditable
+        })
+        entries[index].isGlobal = true  // as loadKeybinds would, from the user's config
 
         entries[index].currentTrigger = KeyTrigger(
             modifiers: KeyModifiers(ctrl: true, option: true),
@@ -355,6 +378,7 @@ struct SettingsConfigMergeTests {
         let index = try! #require(entries.firstIndex {
             $0.action == "toggle_quick_terminal" && $0.isEditable
         })
+        entries[index].isGlobal = true  // as loadKeybinds would, from the user's config
         entries[index].currentTrigger = KeyTrigger(
             modifiers: KeyModifiers(ctrl: true, option: true),
             key: "space"
@@ -367,7 +391,22 @@ struct SettingsConfigMergeTests {
         #expect(second == first)
         #expect(third == first)
         #expect(first.filter { $0.contains("toggle_quick_terminal") }.count == 1)
+        #expect(first.contains("keybind = global:ctrl+alt+space=toggle_quick_terminal"))
         #expect(first.filter { $0.contains("=unbind") }.count == 1)
+    }
+
+    @Test func noRegistryDefaultIsGlobal() {
+        // A default config must not install the global event tap or ask for
+        // Accessibility, so no shortcut Settings writes by default is global.
+        #expect(KeybindRegistry.defaults.allSatisfy { !$0.isGlobal })
+    }
+
+    @Test func globalKeyTapNeedsAGlobalKeybindAndAnExistingGrant() {
+        #expect(GlobalKeyTapPolicy.shouldEnable(hasGlobalKeybinds: true, isAccessibilityTrusted: true))
+        // Without the grant YEN installs nothing: no prompt at launch, no 1 s trust poll.
+        #expect(!GlobalKeyTapPolicy.shouldEnable(hasGlobalKeybinds: true, isAccessibilityTrusted: false))
+        #expect(!GlobalKeyTapPolicy.shouldEnable(hasGlobalKeybinds: false, isAccessibilityTrusted: true))
+        #expect(!GlobalKeyTapPolicy.shouldEnable(hasGlobalKeybinds: false, isAccessibilityTrusted: false))
     }
 
     @Test func nonGlobalKeybindRemapsWithoutAGlobalPrefix() {

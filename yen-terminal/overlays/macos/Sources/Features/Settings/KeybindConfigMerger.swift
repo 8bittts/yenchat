@@ -14,21 +14,12 @@ enum KeybindConfigMerger {
             $0.isUserOverride && KeybindRegistry.validationError(for: $0.currentTrigger) == nil
         }
         let overriddenActions = Set(overriddenEntries.map { $0.action })
-        // Actions whose config line Settings writes with a `global:` prefix.
-        // Which `global:` lines Settings may reclaim.
-        //
-        // Two competing failure modes, so this needs both halves:
-        //   - Deriving from the LIVE entries let a user's own prefix widen the scope, and a
-        //     hand-written `global:<default>=<action>` line was DELETED by any unrelated write.
-        //   - Deriving from the static registry ALONE made the removal side disagree with the
-        //     append side (which uses the live `entry.isGlobal`). A user-authored global that
-        //     Settings had since rewritten became unreclaimable, so Reset was a permanent
-        //     no-op AND its paired `=unbind` survived, leaving the default trigger dead.
-        //
-        // A `global:` line whose trigger is NOT that action's default can only be one
-        // Settings wrote (loadKeybinds marks any non-default trigger as a user override), so
-        // it is ours to reclaim. One at the default trigger is the hand-written case: preserve.
-        let staticGlobalActions = Set(KeybindRegistry.defaults.filter(\.isGlobal).map(\.action))
+        // Which `global:` lines Settings may reclaim. No registry default is global, so the
+        // prefix always comes from the user. A `global:` line whose trigger is NOT that
+        // action's default can only be one Settings wrote for a remap (loadKeybinds marks
+        // any non-default trigger as a user override), so it is ours to reclaim, or Reset
+        // is a no-op and its paired `=unbind` leaves the default trigger dead. One at the
+        // default trigger is hand-written: preserve it, or any unrelated write deletes it.
         var defaultTriggerByAction: [String: String] = [:]
         for entry in editableEntries {
             defaultTriggerByAction[entry.action] = entry.defaultTrigger.configString
@@ -36,7 +27,6 @@ enum KeybindConfigMerger {
         func ownsGlobalLine(action: String, trigger: String) -> Bool {
             let split = KeybindRegistry.splitGlobalPrefix(trigger)
             guard split.isGlobal, editableActions.contains(action) else { return false }
-            if staticGlobalActions.contains(action) { return true }
             guard let remainder = KeybindRegistry.parseTrigger(split.remainder) else { return false }
             return remainder.configString != defaultTriggerByAction[action]
         }
@@ -70,11 +60,10 @@ enum KeybindConfigMerger {
         var merged = lines.filter { line in
             guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "keybind" else { return true }
             guard let parsedValue = Self.splitKeybindValue(entry.value) else { return true }
-            // Strip an optional `global:` ONLY for actions Settings itself manages as
-            // global. Those lines are ours — we emit them — so they must be reclaimable,
-            // or Reset leaves the stale remap in place and it never returns to default.
-            // For every other action `global:` stays opaque advanced syntax and the line
-            // is preserved verbatim, which is why this is scoped rather than blanket.
+            // Strip an optional `global:` ONLY from a line Settings wrote (`ownsGlobalLine`).
+            // Those lines must be reclaimable, or Reset leaves the stale remap in place and
+            // it never returns to default. Any other `global:` line stays opaque advanced
+            // syntax and is preserved verbatim, which is why this is scoped, not blanket.
             let globalSplit = KeybindRegistry.splitGlobalPrefix(parsedValue.trigger)
             let ownsGlobalPrefix = ownsGlobalLine(
                 action: parsedValue.action,

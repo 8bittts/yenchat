@@ -115,7 +115,7 @@ Every write emits the whole managed list, so a key in `SettingsController.rawPre
 The value is recorded on load only when the key appears once and differs from what Settings would write; a reset discards the keys it resets.
 `window-save-state` is a forced constant, not a preserved value.
 A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
-Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, and Settings rewrites `global:` only for registry entries with `isGlobal`.
+Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, and Settings reclaims a `global:` line only at a non-default trigger (one it wrote for a remap), while a remap keeps a user's own `global:` prefix.
 Preferences outside `config.yen` live in `UserDefaults` under `com.yenchat.yen.*` and `YENNotification*` (see `SettingsPreferenceTypes.swift`).
 `WindowBorderPreferences.table` and `WorkspacePreferences.table` (`StoredPreferenceTable`) declare each border and workspace key once: its field, reader, stored form and registered default.
 The reader of the whole state, the reset writer and the one-field write in a property's `didSet` all come from the table, so a new key of either kind is one stored property and one row (`StoredPreferenceTableTests`).
@@ -411,8 +411,9 @@ Split labels and the tab sidebar read `effectiveWorkingDirectory`; new splits, t
 Claude Code reports through a user-level `CwdChanged` hook running `"$YEN_BIN_DIR/yen" pane cwd --hook` when `TERM_PROGRAM` is `yen` (`yen pane --help` has the guarded command); a hook's `terminalSequence` cannot carry OSC 7.
 Codex hooks expose only the session `cwd`, so Codex agents do not report a worktree directory.
 
-**Quick Terminal** (`Ctrl + Backtick`, global, shown in the View menu).
-Upstream ships no default binding.
+**Quick Terminal** (`Ctrl + Backtick` while YEN is active, shown in the View menu).
+Upstream ships no default binding, and the YEN default carries no global flag, so a default config installs no global event tap and asks for no Accessibility access.
+A user makes it work from any app with a `global:` keybind line; YEN installs the tap only when Accessibility is already granted, checks again each time YEN becomes active, and never prompts at launch.
 Restorable state is versioned and persists the focused surface, split tree, per-display native frames and pane labels; a one-time geometry version bump drops frames from the retired YEN anchor path.
 
 ## Terminal Behavior

@@ -193,7 +193,7 @@ struct FixedShortcutCatalogTests {
             ".{ .key = .{ .physical = .arrow_left }, .mods = .{ .super = true, .alt = true } }, .{ .goto_split = .left }",
             ".{ .key = .{ .unicode = '=' }, .mods = inputpkg.ctrlOrSuper(.{}) }, .{ .increase_font_size = 1 }",
             ".{ .key = .{ .unicode = 'f' }, .mods = .{ .super = true } }, .start_search",
-            ".{ .key = .{ .physical = .backquote }, .mods = .{ .ctrl = true } }, .{ .toggle_quick_terminal = {} }, .{ .global = true }",
+            ".{ .key = .{ .physical = .backquote }, .mods = .{ .ctrl = true } }, .{ .toggle_quick_terminal = {} }, );",
         ].map { $0.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression) }
 
         for snippet in sharedCopyBindingSnippets {

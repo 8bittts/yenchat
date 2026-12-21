@@ -1,2 +1,4 @@
-Note: The default keybind is Ctrl+` (global).
-/// This can be customized by rebinding the `toggle_quick_terminal` action.
+Note: The default keybind is Ctrl+`, which toggles the quick terminal while
+/// YEN is the active app. To toggle it from any app, bind it with the `global:`
+/// prefix, for example `keybind = global:ctrl+backquote=toggle_quick_terminal`;
+/// a global keybind works once YEN has Accessibility access.

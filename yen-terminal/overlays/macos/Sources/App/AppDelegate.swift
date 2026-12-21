@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import ServiceManagement
 import Speech
 import SwiftUI
@@ -137,10 +138,6 @@ class AppDelegate: NSObject,
     /// This is only true before application has become active.
     private var applicationHasBecomeActive: Bool = false
 
-    /// This is set in applicationDidFinishLaunching with the system uptime so we can determine the
-    /// seconds since the process was launched.
-    private var applicationLaunchTime: TimeInterval = 0
-
     /// AppKit treats positional command-line arguments as documents to open. This
     /// filter consumes the corresponding open-file events for arguments following
     /// `-e`. It is initialized lazily because most launches never open a file.
@@ -215,11 +212,6 @@ class AppDelegate: NSObject,
         updateController.viewModel
     }
 
-    /// The elapsed time since the process was started
-    var timeSinceLaunch: TimeInterval {
-        return ProcessInfo.processInfo.systemUptime - applicationLaunchTime
-    }
-
     /// Tracks the windows that we hid for toggleVisibility.
     private(set) var hiddenState: ToggleVisibilityState? = nil
 
@@ -231,10 +223,6 @@ class AppDelegate: NSObject,
 
     /// Signals
     private var signals: [DispatchSourceSignal] = []
-
-    /// Delays global event tap activation during startup without letting stale config
-    /// changes re-enable it after a later disable.
-    private var pendingGlobalEventTapEnableWorkItem: DispatchWorkItem?
 
     /// YEN menu items indexed by their normalized shortcut. This avoids traversing
     /// the entire menu tree on every key equivalent event.
@@ -271,7 +259,6 @@ class AppDelegate: NSObject,
     }
 
     deinit {
-        pendingGlobalEventTapEnableWorkItem?.cancel()
         tearDownLocalEventMonitor()
         appearanceObserver?.invalidate()
     }
@@ -306,9 +293,6 @@ class AppDelegate: NSObject,
             // Disable this so that repeated key events make it through to our terminal views.
             "ApplePressAndHoldEnabled": false,
         ])
-
-        // Store our start time
-        applicationLaunchTime = ProcessInfo.processInfo.systemUptime
 
         // Check if secure input was enabled when we last quit.
         if (UserDefaults.standard.bool(forKey: "SecureInput") != SecureInput.shared.enabled) {
@@ -481,6 +465,9 @@ class AppDelegate: NSObject,
 
         // Clear the dock badge when the app becomes active
         self.setDockBadge(nil)
+
+        // An Accessibility grant given in System Settings takes effect here.
+        updateGlobalEventTap()
 
         // First launch stuff
         handleInitialActivationIfNeeded()
@@ -1188,30 +1175,27 @@ class AppDelegate: NSObject,
             }
         }
 
-        // We need to handle our global event tap depending on if there are global
-        // events that we care about in YEN.
-        pendingGlobalEventTapEnableWorkItem?.cancel()
-        pendingGlobalEventTapEnableWorkItem = nil
+        updateGlobalEventTap()
+        Task {
+            await updateAppIcon(from: config)
+        }
+    }
+
+    /// Install the global event tap when the config has a `global:` keybind and
+    /// Accessibility is already granted. YEN never asks for the grant here, and never
+    /// polls for it: `GlobalEventTap.enable` prompts and starts a 1 s timer only
+    /// when it runs without the grant.
+    private func updateGlobalEventTap() {
         let hasGlobalKeybinds = if let app = yen.app {
             yen_app_has_global_keybinds(app)
         } else {
             false
         }
-        if (hasGlobalKeybinds) {
-            if (timeSinceLaunch > 5) {
-                // If the process has been running for awhile we enable right away
-                // because no windows are likely to pop up.
-                GlobalEventTap.shared.enable()
-            } else {
-                // If the process just started, we wait a couple seconds to allow
-                // the initial windows and so on to load so our permissions dialog
-                // doesn't get buried.
-                let workItem = DispatchWorkItem {
-                    GlobalEventTap.shared.enable()
-                }
-                pendingGlobalEventTapEnableWorkItem = workItem
-                DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(2), execute: workItem)
-            }
+        if GlobalKeyTapPolicy.shouldEnable(
+            hasGlobalKeybinds: hasGlobalKeybinds,
+            isAccessibilityTrusted: AXIsProcessTrusted()
+        ) {
+            GlobalEventTap.shared.enable()
         } else {
             GlobalEventTap.shared.disable()
         }
@@ -1679,4 +1663,13 @@ private enum QuickTerminalState {
     case pendingRestore(QuickTerminalRestorableState)
     /// Controller has been initialized.
     case initialized(QuickTerminalController)
+}
+
+/// Whether YEN installs the global event tap. The tap needs a `global:` keybind in
+/// the config and an Accessibility grant the user already gave; without the grant
+/// YEN installs nothing and asks for nothing.
+enum GlobalKeyTapPolicy {
+    static func shouldEnable(hasGlobalKeybinds: Bool, isAccessibilityTrusted: Bool) -> Bool {
+        hasGlobalKeybinds && isAccessibilityTrusted
+    }
 }

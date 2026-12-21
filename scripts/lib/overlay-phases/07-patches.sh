@@ -221,24 +221,20 @@ apply_overlay_patch write-screen-file-open-remap
 echo "  write_screen_file hotkeys remapped to Cmd+Shift+U family"
 
 # ============================================================================
-# Add Default Quick Terminal Keybind (global: Ctrl+`)
+# Add Default Quick Terminal Keybind (Ctrl+`, while YEN is active)
 # ============================================================================
-# Upstream has no default keybind for toggle_quick_terminal. YEN adds one
-# so Ctrl+` works globally out of the box. Uses putFlags with .global=true
-# so the global event tap fires when YEN is not focused.
+# Upstream has no default keybind for toggle_quick_terminal. YEN adds Ctrl+`
+# without the global flag, so a default config installs no global event tap
+# and asks for no Accessibility access; a user opts in with a `global:` line.
 
-if ! grep -A2 'toggle_quick_terminal' "$CONFIG_ZIG" | grep -q '\.global = true'; then
+if ! grep -q '// Toggle quick terminal (YEN default' "$CONFIG_ZIG"; then
     apply_overlay_patch quick-terminal-keybind-patch
 
-    echo "    Injected Quick Terminal default keybind (global Ctrl+\`)"
+    echo "    Injected Quick Terminal default keybind (Ctrl+\`)"
     overlay_note_applied
 fi
 
-# Verify the keybind was injected — check toggle_quick_terminal and .global = true are in the same block
-if ! grep -A2 'toggle_quick_terminal' "$CONFIG_ZIG" | grep -q '\.global = true'; then
-    echo "  ERROR: Quick Terminal default keybind not found after injection"
-    exit 1
-fi
+verify_overlay_quick_terminal_default
 
 # ============================================================================
 # Fix Shift+Enter — Keybind Sends \r in All Modes

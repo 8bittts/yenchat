@@ -218,9 +218,9 @@ struct KeybindEntry: Identifiable {
     var lockDescription: String? // shown when isEditable is false
     var isReservedFixed: Bool    // true for app-owned shortcuts that the recorder must not assign
     /// Whether this action's config line carries the `global:` prefix — the flag that
-    /// makes the hotkey fire while YEN is NOT frontmost. Remapping used to write a bare
-    /// trigger, so `yen_app_has_global_keybinds` went false, the global event tap was
-    /// never installed, and Quick Terminal silently became app-local only.
+    /// makes the hotkey fire while YEN is NOT frontmost. No default is global; the flag
+    /// comes from a user's own `global:` line, and a remap keeps it so the binding stays
+    /// global (`yen_app_has_global_keybinds`).
     var isGlobal: Bool
     var conflicts: [KeybindConflict]
 
@@ -406,7 +406,7 @@ enum KeybindRegistry {
         entries.append(keybind("navigate_search:previous", "Find Previous", .search, cmd: true, shift: true, key: "k"))
 
         // -- Custom (YEN-specific) --
-        entries.append(keybind("toggle_quick_terminal", "Quick Terminal", .custom, ctrl: true, key: "backquote", isGlobal: true))
+        entries.append(keybind("toggle_quick_terminal", "Quick Terminal", .custom, ctrl: true, key: "backquote"))
         entries.append(keybind(
             "yen_show_settings", "Settings", .custom,
             cmd: true, key: "comma",

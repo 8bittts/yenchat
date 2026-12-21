@@ -1,7 +1,6 @@
         // Toggle quick terminal (YEN default — Ctrl+`)
-        try self.set.putFlags(
+        try self.set.put(
             alloc,
             .{ .key = .{ .physical = .backquote }, .mods = .{ .ctrl = true } },
             .{ .toggle_quick_terminal = {} },
-            .{ .global = true },
         );

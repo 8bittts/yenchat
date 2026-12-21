@@ -25,6 +25,22 @@ if ! printf '%s\n' "$SHIFT_ENTER_SEGMENT" | grep -Fq ".{ .key = .{ .physical = .
 fi
 }
 
+verify_overlay_quick_terminal_default() {
+QUICK_TERMINAL_SEGMENT=$(awk '
+    /\/\/ Toggle quick terminal \(YEN default/ { found = 1 }
+    found { print; if ($0 ~ /\);/) exit }
+' "$CONFIG_ZIG")
+if ! printf '%s\n' "$QUICK_TERMINAL_SEGMENT" | grep -Fq '.{ .key = .{ .physical = .backquote }, .mods = .{ .ctrl = true } },' || \
+   ! printf '%s\n' "$QUICK_TERMINAL_SEGMENT" | grep -Fq '.{ .toggle_quick_terminal = {} },'; then
+    echo "  ERROR: Quick Terminal default keybind not found after injection"
+    exit 1
+fi
+if printf '%s\n' "$QUICK_TERMINAL_SEGMENT" | grep -Fq '.global = true'; then
+    echo "  ERROR: Quick Terminal default keybind carries the global flag (stale engine tree; re-vendor it)"
+    exit 1
+fi
+}
+
 verify_overlay_required_hooks() {
     local target="$1" manifest="$2" label="$3" hook count=0
     if [ ! -s "$manifest" ]; then
