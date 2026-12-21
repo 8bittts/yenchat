@@ -4154,7 +4154,8 @@ ${oldBlock}
 				expect(readFileSync(join(root, `${path}.keep`), "utf8")).toBe("keep");
 			}
 		});
-	});
+		// Two bash runs per group; the default 5 s ran out under a parallel run.
+	}, 15_000);
 
 	test("overlay data readers reject missing, empty, and malformed declarations", () => {
 		withTempDir((root) => {
