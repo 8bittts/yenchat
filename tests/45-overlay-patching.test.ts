@@ -2634,13 +2634,10 @@ ${patchBlock}`;
 			join(repoRoot, "scripts/04-verify-branding.sh"),
 			"utf8",
 		);
-		expect(verifyBranding).toContain("ghostty/macos/YEN.sdef");
+		expect(verifyBranding).not.toContain("ghostty/macos/YEN.sdef");
 		expect(verifyBranding).toContain("overlays/macos/YEN.sdef");
 		expect(verifyBranding).toContain(
 			"Stale AppleScript dictionary path present (Ghostty.sdef)",
-		);
-		expect(verifyBranding).toContain(
-			"Overlay YEN.sdef drift detected vs branded build-tree AppleScript dictionary",
 		);
 		expect(verifyBranding).toContain(
 			"pbxproj missing YEN.sdef AppleScript resource reference",
@@ -4950,25 +4947,11 @@ describe("overlay/upstream pair manifest", () => {
 // never executed. Assert the invariant rather than the one instance, so the
 // next upstream target that arrives with a synchronized group is covered too.
 describe("pbxproj synchronized groups", () => {
-	const projectPath = join(
-		repoRoot,
-		"yen-terminal/ghostty/macos/YEN.xcodeproj/project.pbxproj",
-	);
+	const hostDir = join(repoRoot, "yen-app");
+	const projectPath = join(hostDir, "YEN.xcodeproj/project.pbxproj");
 
 	test("every synchronized-group folder exists on disk", () => {
-		// Fail closed rather than skip: a missing generated tree means this guard
-		// verified nothing, and reporting that as a pass is the bug it catches.
-		if (
-			!requireGeneratedPath(
-				projectPath,
-				"the synchronized-group folder check",
-				"run yen-terminal/apply-overlays.sh",
-			)
-		)
-			return;
-
 		const source = readFileSync(projectPath, "utf8");
-		const macosDir = join(repoRoot, "yen-terminal/ghostty/macos");
 
 		// PBXFileSystemSynchronizedRootGroup entries carry the folder in `path`.
 		const groups = [
@@ -4980,13 +4963,13 @@ describe("pbxproj synchronized groups", () => {
 		expect(
 			groups.length,
 			"no synchronized root groups found — the regex or the pbxproj format changed",
-		).toBeGreaterThan(0);
+		).toBe(5);
 
 		const missingIn = (dir: string) =>
 			groups.filter((folder) => !existsSync(join(dir, folder)));
 		// A folder that is not there must be named, not passed over.
-		expect(missingIn(join(macosDir, "no-such-folder"))).toEqual(groups);
-		const missing = missingIn(macosDir);
+		expect(missingIn(join(hostDir, "no-such-folder"))).toEqual(groups);
+		const missing = missingIn(hostDir);
 		expect(
 			missing,
 			`synchronized group folders missing on disk: ${missing.join(", ")}`,

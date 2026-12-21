@@ -269,7 +269,7 @@ describe("Dock tile removal: reference pipeline", () => {
 	test("no upstream path list requires a retired icon file", () => {
 		const paths = read("scripts/lib/ghostty-paths.sh");
 		for (const rel of [...INHERITED_REMOVED, ...OVERLAY_REMOVED])
-			expect(paths).not.toContain(`ghostty/${rel}"`);
+			expect(paths).not.toContain(`/${rel}"`);
 	});
 
 	test("the pair manifest pins no removed overlay", () => {

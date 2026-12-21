@@ -104,7 +104,7 @@ describe("the vendor and overlay steps", () => {
 
 	test("name an AppleScript dictionary that is gone as a branding issue", () => {
 		const gate = "scripts/04-verify-branding.sh";
-		const script = `add_issue() { echo "ISSUE: $1"; }\nAPPLE_SCRIPT_SDEF="$1/YEN.sdef"\n${line(gate, "AppleScript dictionary missing at ghostty/macos/YEN.sdef")}`;
+		const script = `add_issue() { echo "ISSUE: $1"; }\nAPPLE_SCRIPT_SDEF="$1/YEN.sdef"\n${line(gate, "AppleScript dictionary missing at overlays/macos/YEN.sdef")}`;
 		const dir = tmp();
 		expect(bash(script, dir, [dir]).output).toContain("ISSUE: AppleScript");
 		put(join(dir, "YEN.sdef"));

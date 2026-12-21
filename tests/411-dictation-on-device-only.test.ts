@@ -183,7 +183,7 @@ describe("dictation is on-device only", () => {
 			expect(readRepo(path), path).not.toContain("DictationRecognizer.swift");
 		}
 		expect(readRepo("scripts/04-verify-branding.sh")).toContain(
-			'ghostty/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.swift" ] && DICTATION_OK',
+			'overlays/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.swift" ] && DICTATION_OK',
 		);
 	});
 

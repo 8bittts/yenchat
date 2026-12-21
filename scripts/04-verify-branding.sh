@@ -26,7 +26,7 @@ add_issue() {
 }
 
 # Replaces check(), which incremented a source-text constant. The real coverage
-# question for this gate is whether its checks had SUBJECTS to check: 58 blocks
+# question for this gate is whether its checks had SUBJECTS to check: the blocks
 # sit behind `if [ -f "..." ]`, so a relocated or unbuilt tree skipped the bodies
 # while the summary still printed a full green count.
 SUBJECTS_TOTAL=0
@@ -43,13 +43,12 @@ subject_present() {
     return 0
 }
 
-# Upstream-relocation gate. Most checks below sit behind
-# `if [ -f "ghostty/..." ]` while check() increments unconditionally, so a
-# relocated upstream tree would skip every assertion and still report a full
-# green run out of this shipping gate. Resolve the declared path set first and
-# raise each unresolved path as an issue, so the existing exit-code path
-# handles it and the operator sees every casualty at once rather than one per
-# run. See scripts/lib/ghostty-paths.sh.
+# Relocation gate. Most checks below run only when their file exists, so a
+# moved file would skip every assertion about it and still report a green run
+# out of this shipping gate. Resolve the declared path set first and raise each
+# unresolved path as an issue, so the existing exit-code path handles it and
+# the operator sees every casualty at once rather than one per run.
+# See scripts/lib/ghostty-paths.sh.
 MISSING_UPSTREAM_PATHS="$(ghostty_paths_verify . || true)"
 if [ -n "$MISSING_UPSTREAM_PATHS" ]; then
     while IFS= read -r missing_upstream_path; do
@@ -60,16 +59,36 @@ $MISSING_UPSTREAM_PATHS
 EOF
 fi
 
+# The macOS sources the shipped app compiles: the host project
+# (yen-app/YEN.xcodeproj) reads exactly these 2 synchronized folders.
+INHERITED_SOURCES="../yen-app/inherited/macos/Sources"
+OVERLAY_SOURCES="overlays/macos/Sources"
+HOST_PROJECT="../yen-app/YEN.xcodeproj/project.pbxproj"
+if subject_present f "$HOST_PROJECT"; then
+    grep -Eq 'isa = PBXFileSystemSynchronizedRootGroup;.* path = inherited/macos/Sources;' "$HOST_PROJECT" || add_issue "The host project does not build from inherited/macos/Sources"
+    grep -Eq 'isa = PBXFileSystemSynchronizedRootGroup;.* path = "\.\./yen-terminal/overlays/macos/Sources";' "$HOST_PROJECT" || add_issue "The host project does not build from yen-terminal/overlays/macos/Sources"
+fi
+
+# retired_host_source <path under Sources>: fail when either folder holds it.
+retired_host_source() {
+    local dir
+    for dir in "$INHERITED_SOURCES" "$OVERLAY_SOURCES"; do
+        if [ -e "$dir/$1" ]; then
+            add_issue "Retired $(basename "$1") in the host sources: $dir/$1"
+        fi
+    done
+}
+
 # Check 1: icon.json
-if subject_present f "ghostty/images/YEN.icon/icon.json"; then
-    ICON_JSON_LINES=$(wc -l < ghostty/images/YEN.icon/icon.json | tr -d ' ')
+if subject_present f "../yen-app/inherited/images/YEN.icon/icon.json"; then
+    ICON_JSON_LINES=$(wc -l < ../yen-app/inherited/images/YEN.icon/icon.json | tr -d ' ')
     [ "$ICON_JSON_LINES" -gt 20 ] && add_issue "icon.json too complex ($ICON_JSON_LINES lines)"
-    grep -qi "extended-srgb.*blue\|0.47843" ghostty/images/YEN.icon/icon.json && add_issue "icon.json contains blue color"
+    grep -qi "extended-srgb.*blue\|0.47843" ../yen-app/inherited/images/YEN.icon/icon.json && add_issue "icon.json contains blue color"
 fi
 
 # Check 2: Yen.icns
-if subject_present f "ghostty/macos/Yen.icns"; then
-    cmp -s customizations/icons/Yen.icns ghostty/macos/Yen.icns || add_issue "Yen.icns is not the YEN icon file"
+if subject_present f "customizations/icons/Yen.icns"; then
+    bash "$REPO_ROOT/scripts/manual/39-build-app-icns.sh" --check >/dev/null 2>&1 || add_issue "Yen.icns is not the YEN icon file"
 else
     add_issue "Yen.icns not found"
 fi
@@ -80,8 +99,8 @@ if subject_present f "ghostty/src/build_config.zig"; then
 fi
 
 # Check 4: Ghost emoji
-if subject_present d "ghostty/macos/Sources"; then
-    GHOST_EMOJI=$(grep -r "👻" --include="*.swift" --include="*.xib" ghostty/macos/Sources/ 2>/dev/null | wc -l | tr -d ' ')
+if subject_present d "$INHERITED_SOURCES" && subject_present d "$OVERLAY_SOURCES"; then
+    GHOST_EMOJI=$(grep -r "👻" --include="*.swift" --include="*.xib" "$INHERITED_SOURCES/" "$OVERLAY_SOURCES/" 2>/dev/null | wc -l | tr -d ' ')
     [ "$GHOST_EMOJI" -gt 0 ] && add_issue "Found $GHOST_EMOJI ghost emoji references"
 fi
 
@@ -92,20 +111,20 @@ ZIG_GHOST=0
 [ "$ZIG_GHOST" -gt 0 ] && add_issue "Ghost emoji in Zig CLI files"
 
 # Check 6: AppIconImage
-if subject_present f "ghostty/macos/Assets.xcassets/AppIconImage.imageset/macOS-AppIcon-1024px.png"; then
-    APP_ICON=$(du -k ghostty/macos/Assets.xcassets/AppIconImage.imageset/macOS-AppIcon-1024px.png | cut -f1)
+if subject_present f "../yen-app/inherited/macos/Assets.xcassets/AppIconImage.imageset/macOS-AppIcon-1024px.png"; then
+    APP_ICON=$(du -kL ../yen-app/inherited/macos/Assets.xcassets/AppIconImage.imageset/macOS-AppIcon-1024px.png | cut -f1)
     [ "$APP_ICON" -lt 400 ] && add_issue "AppIconImage too small (${APP_ICON} KB)"
 fi
 
 # Check 7: YEN.png
-if subject_present f "ghostty/images/YEN.icon/Assets/YEN.png"; then
-    YEN_PNG=$(du -k ghostty/images/YEN.icon/Assets/YEN.png 2>/dev/null | cut -f1 | tr -d ' ')
+if subject_present f "../yen-app/inherited/images/YEN.icon/Assets/YEN.png"; then
+    YEN_PNG=$(du -k ../yen-app/inherited/images/YEN.icon/Assets/YEN.png 2>/dev/null | cut -f1 | tr -d ' ')
     [ -n "$YEN_PNG" ] && [ "$YEN_PNG" -lt 400 ] && add_issue "YEN.png too small ($YEN_PNG KB)"
 fi
 
 # Check 8: Wrong URLs
-if [ -d "ghostty/macos/Sources" ] && [ -d "ghostty/src" ]; then
-    WRONG_URLS=$(grep -r "https://yen\.org" --include="*.swift" --include="*.zig" ghostty/macos/Sources/ ghostty/src/ 2>/dev/null | grep -v "deps\.files\.yen\.org" | wc -l | tr -d ' ')
+if [ -d "$INHERITED_SOURCES" ] && [ -d "$OVERLAY_SOURCES" ] && [ -d "ghostty/src" ]; then
+    WRONG_URLS=$(grep -r "https://yen\.org" --include="*.swift" --include="*.zig" "$INHERITED_SOURCES/" "$OVERLAY_SOURCES/" ghostty/src/ 2>/dev/null | grep -v "deps\.files\.yen\.org" | wc -l | tr -d ' ')
     [ -n "$WRONG_URLS" ] && [ "$WRONG_URLS" -gt 0 ] && add_issue "Found $WRONG_URLS incorrect URLs (yen.org)"
 fi
 
@@ -151,22 +170,22 @@ fi
 [ ! -f "overlays/src/build/YENCustomResources.zig" ] && add_issue "YENCustomResources.zig not found"
 
 # Check 11: Sparkle integration
-if subject_present f "ghostty/macos/Sources/Features/Update/UpdateController.swift"; then
-    grep -q "SPUStandardUpdaterController\|SPUUpdater" ghostty/macos/Sources/Features/Update/UpdateController.swift || add_issue "UpdateController not using Sparkle API"
+if subject_present f "overlays/macos/Sources/Features/Update/UpdateController.swift"; then
+    grep -q "SPUStandardUpdaterController\|SPUUpdater" overlays/macos/Sources/Features/Update/UpdateController.swift || add_issue "UpdateController not using Sparkle API"
 fi
 
 # Check 12: Sparkle checks daily without a question and downloads nothing on its own
-SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "ghostty/macos/YEN-Info.plist")" || add_issue "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"
+SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "../yen-app/inherited/macos/YEN-Info.plist")" || add_issue "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"
 # AppDelegate must not force-disable checks or turn on automatic downloads
-if [ ! -f "ghostty/macos/Sources/App/AppDelegate.swift" ]; then
+if [ ! -f "overlays/macos/Sources/App/AppDelegate.swift" ]; then
     add_issue "AppDelegate.swift missing, so the Sparkle update defaults cannot be checked"
-elif grep -q 'automaticallyChecksForUpdates = false' ghostty/macos/Sources/App/AppDelegate.swift ||
-    grep -q 'automaticallyDownloadsUpdates' ghostty/macos/Sources/App/AppDelegate.swift; then
+elif grep -q 'automaticallyChecksForUpdates = false' overlays/macos/Sources/App/AppDelegate.swift ||
+    grep -q 'automaticallyDownloadsUpdates' overlays/macos/Sources/App/AppDelegate.swift; then
     add_issue "AppDelegate overrides the Sparkle update defaults (automaticallyChecksForUpdates = false or automaticallyDownloadsUpdates)"
 fi
 
 # Check 12b: Screen capture usage key stays removed (own-window capture path)
-if [ -f "ghostty/macos/YEN-Info.plist" ] && grep -q '<key>NSScreenCaptureUsageDescription</key>' ghostty/macos/YEN-Info.plist; then
+if [ -f "../yen-app/inherited/macos/YEN-Info.plist" ] && grep -q '<key>NSScreenCaptureUsageDescription</key>' ../yen-app/inherited/macos/YEN-Info.plist; then
     add_issue "NSScreenCaptureUsageDescription should be absent (prompt-surface minimization)"
 fi
 
@@ -182,72 +201,65 @@ if subject_present f "ghostty/src/cli/help.zig"; then
 fi
 
 # Check 12d: App Intent hardening (allowlisted actions + scoped TTL permissions)
-if subject_present f "ghostty/macos/Sources/Features/App Intents/KeybindIntent.swift"; then
-    grep -q "var command: CommandEntity" "ghostty/macos/Sources/Features/App Intents/KeybindIntent.swift" || add_issue "KeybindIntent should use allowlisted CommandEntity action parameter"
-    grep -q "performAllowlistedControlAction" "ghostty/macos/Sources/Features/App Intents/KeybindIntent.swift" || add_issue "KeybindIntent missing action allowlist guard"
+if subject_present f "overlays/macos/Sources/Features/App Intents/KeybindIntent.swift"; then
+    grep -q "var command: CommandEntity" "overlays/macos/Sources/Features/App Intents/KeybindIntent.swift" || add_issue "KeybindIntent should use allowlisted CommandEntity action parameter"
+    grep -q "performAllowlistedControlAction" "overlays/macos/Sources/Features/App Intents/KeybindIntent.swift" || add_issue "KeybindIntent missing action allowlist guard"
 fi
-if subject_present f "ghostty/macos/Sources/Features/App Intents/Entities/CommandEntity.swift"; then
-    grep -q '@IntentParameterDependency<KeybindIntent>' "ghostty/macos/Sources/Features/App Intents/Entities/CommandEntity.swift" || add_issue "CommandEntity missing @IntentParameterDependency<KeybindIntent>"
-    grep -Fq 'filter(\.isSupported)' "ghostty/macos/Sources/Features/App Intents/Entities/CommandEntity.swift" || add_issue "CommandEntity should filter unsupported command palette actions"
+if subject_present f "overlays/macos/Sources/Features/App Intents/Entities/CommandEntity.swift"; then
+    grep -q '@IntentParameterDependency<KeybindIntent>' "overlays/macos/Sources/Features/App Intents/Entities/CommandEntity.swift" || add_issue "CommandEntity missing @IntentParameterDependency<KeybindIntent>"
+    grep -Fq 'filter(\.isSupported)' "overlays/macos/Sources/Features/App Intents/Entities/CommandEntity.swift" || add_issue "CommandEntity should filter unsupported command palette actions"
 fi
-if subject_present f "ghostty/macos/Sources/Features/App Intents/CommandPaletteIntent.swift"; then
-    grep -q "performAllowlistedControlAction" "ghostty/macos/Sources/Features/App Intents/CommandPaletteIntent.swift" || add_issue "CommandPaletteIntent missing action allowlist guard"
+if subject_present f "overlays/macos/Sources/Features/App Intents/CommandPaletteIntent.swift"; then
+    grep -q "performAllowlistedControlAction" "overlays/macos/Sources/Features/App Intents/CommandPaletteIntent.swift" || add_issue "CommandPaletteIntent missing action allowlist guard"
 fi
-if subject_present f "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift"; then
-    grep -q "enum AutomationActionSource" "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Automation action source enum missing"
-    grep -q "enum IntentPermissionScope" "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission scope enum missing"
-    grep -q "allowDuration: .duration" "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission should use bounded allowDuration TTL"
-    grep -q "func isAutomationActionAllowed" "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation action allowlist helper missing"
-    grep -q "resolveAllowlistedAutomationActions" "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation allowlist should resolve command palette entries"
-    grep -q "logIntentAudit" "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission audit logging hook missing"
-    grep -q "logAutomationAudit" "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation audit logging hook missing"
-    grep -q "allowDuration: .forever" "ghostty/macos/Sources/Features/App Intents/IntentPermission.swift" && add_issue "IntentPermission still uses .forever (must be bounded)"
+if subject_present f "overlays/macos/Sources/Features/App Intents/IntentPermission.swift"; then
+    grep -q "enum AutomationActionSource" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Automation action source enum missing"
+    grep -q "enum IntentPermissionScope" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission scope enum missing"
+    grep -q "allowDuration: .duration" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission should use bounded allowDuration TTL"
+    grep -q "func isAutomationActionAllowed" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation action allowlist helper missing"
+    grep -q "resolveAllowlistedAutomationActions" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation allowlist should resolve command palette entries"
+    grep -q "logIntentAudit" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission audit logging hook missing"
+    grep -q "logAutomationAudit" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation audit logging hook missing"
+    grep -q "allowDuration: .forever" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" && add_issue "IntentPermission still uses .forever (must be bounded)"
 fi
-if subject_present f "ghostty/macos/Sources/Features/App Intents/InputIntent.swift"; then
-    grep -q "requestIntentPermission(scope: .input)" "ghostty/macos/Sources/Features/App Intents/InputIntent.swift" || add_issue "InputIntent permission scope should be .input"
+if subject_present f "../yen-app/inherited/macos/Sources/Features/App Intents/InputIntent.swift"; then
+    grep -q "requestIntentPermission(scope: .input)" "../yen-app/inherited/macos/Sources/Features/App Intents/InputIntent.swift" || add_issue "InputIntent permission scope should be .input"
 fi
-if subject_present f "ghostty/macos/Sources/Features/App Intents/GetTerminalDetailsIntent.swift"; then
-    grep -q "requestIntentPermission(scope: .read)" "ghostty/macos/Sources/Features/App Intents/GetTerminalDetailsIntent.swift" || add_issue "GetTerminalDetailsIntent permission scope should be .read"
+if subject_present f "overlays/macos/Sources/Features/App Intents/GetTerminalDetailsIntent.swift"; then
+    grep -q "requestIntentPermission(scope: .read)" "overlays/macos/Sources/Features/App Intents/GetTerminalDetailsIntent.swift" || add_issue "GetTerminalDetailsIntent permission scope should be .read"
 fi
 
 # Check 12e: AppleScript resource paths, pbxproj references, and ObjC wiring
-APPLE_SCRIPT_SDEF="ghostty/macos/YEN.sdef"
-APPLE_SCRIPT_OVERLAY_SDEF="overlays/macos/YEN.sdef"
-APPLE_SCRIPT_DIR="ghostty/macos/Sources/Features/AppleScript"
-APPLE_SCRIPT_PROJECT="ghostty/macos/YEN.xcodeproj/project.pbxproj"
+APPLE_SCRIPT_SDEF="overlays/macos/YEN.sdef"
+APPLE_SCRIPT_DIR="../yen-app/inherited/macos/Sources/Features/AppleScript"
 APPLE_SCRIPT_APP_DELEGATE="$APPLE_SCRIPT_DIR/AppDelegate+AppleScript.swift"
-if [ -d "$APPLE_SCRIPT_DIR" ] || [ -f "$APPLE_SCRIPT_SDEF" ] || [ -f "ghostty/macos/Ghostty.sdef" ]; then
-    [ ! -f "$APPLE_SCRIPT_SDEF" ] && add_issue "AppleScript dictionary missing at ghostty/macos/YEN.sdef"
-    [ ! -f "$APPLE_SCRIPT_OVERLAY_SDEF" ] && add_issue "Overlay AppleScript dictionary missing at overlays/macos/YEN.sdef"
-    [ -f "ghostty/macos/Ghostty.sdef" ] && add_issue "Stale AppleScript dictionary path present (Ghostty.sdef)"
-    [ ! -f "$APPLE_SCRIPT_DIR/YEN.Input.Mods+AppleScript.swift" ] && add_issue "AppleScript modifiers extension missing renamed YEN.Input.Mods+AppleScript.swift"
-    [ -f "$APPLE_SCRIPT_DIR/Ghostty.Input.Mods+AppleScript.swift" ] && add_issue "Stale AppleScript modifiers extension path present (Ghostty.Input.Mods+AppleScript.swift)"
+[ ! -f "$APPLE_SCRIPT_SDEF" ] && add_issue "AppleScript dictionary missing at overlays/macos/YEN.sdef"
+for stale_sdef in "overlays/macos/Ghostty.sdef" "../yen-app/inherited/macos/Ghostty.sdef"; do
+    [ -f "$stale_sdef" ] && add_issue "Stale AppleScript dictionary path present (Ghostty.sdef)"
+done
+[ ! -f "$APPLE_SCRIPT_DIR/YEN.Input.Mods+AppleScript.swift" ] && add_issue "AppleScript modifiers extension missing renamed YEN.Input.Mods+AppleScript.swift"
+[ -f "$APPLE_SCRIPT_DIR/Ghostty.Input.Mods+AppleScript.swift" ] && add_issue "Stale AppleScript modifiers extension path present (Ghostty.Input.Mods+AppleScript.swift)"
 
-    if [ -f "$APPLE_SCRIPT_OVERLAY_SDEF" ] && [ -f "$APPLE_SCRIPT_SDEF" ]; then
-        cmp -s "$APPLE_SCRIPT_OVERLAY_SDEF" "$APPLE_SCRIPT_SDEF" || add_issue "Overlay YEN.sdef drift detected vs branded build-tree AppleScript dictionary"
+if subject_present f "$HOST_PROJECT"; then
+    if ! grep -Fq 'path = "../yen-terminal/overlays/macos/YEN.sdef";' "$HOST_PROJECT" || ! grep -Fq 'YEN.sdef in Resources' "$HOST_PROJECT"; then
+        add_issue "pbxproj missing YEN.sdef AppleScript resource reference"
     fi
+fi
 
-    if subject_present f "$APPLE_SCRIPT_PROJECT"; then
-        grep -q 'YEN\.sdef' "$APPLE_SCRIPT_PROJECT" || add_issue "pbxproj missing YEN.sdef AppleScript resource reference"
-    fi
+if subject_present f "$APPLE_SCRIPT_APP_DELEGATE"; then
+    grep -q "isAppleScriptActionAllowed" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action missing shared automation allowlist guard"
+    grep -q "logAutomationAudit" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action missing automation audit logging"
+    grep -q "not allowlisted in YEN" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action should fail closed with explicit allowlist error"
+fi
 
-    if subject_present f "$APPLE_SCRIPT_APP_DELEGATE"; then
-        grep -q "isAppleScriptActionAllowed" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action missing shared automation allowlist guard"
-        grep -q "logAutomationAudit" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action missing automation audit logging"
-        grep -q "not allowlisted in YEN" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action should fail closed with explicit allowlist error"
-    fi
-
-    if [ -f "$APPLE_SCRIPT_SDEF" ] && [ -d "$APPLE_SCRIPT_DIR" ]; then
-        if ! python3 - "$APPLE_SCRIPT_SDEF" "$APPLE_SCRIPT_DIR" << 'PYEOF'; then
+if [ -f "$APPLE_SCRIPT_SDEF" ] && [ -d "$APPLE_SCRIPT_DIR" ]; then
+    if ! python3 - "$APPLE_SCRIPT_SDEF" "$APPLE_SCRIPT_DIR" << 'PYEOF'; then
 import pathlib
 import re
 import sys
 
 sdef_path = pathlib.Path(sys.argv[1])
-applescript_dirs = [pathlib.Path(sys.argv[2])]
-overlay_dir = pathlib.Path("overlays/macos/Sources/Features/AppleScript")
-if overlay_dir.is_dir():
-    applescript_dirs.append(overlay_dir)
+applescript_dir = pathlib.Path(sys.argv[2])
 sdef = sdef_path.read_text()
 
 if "Ghostty" in sdef:
@@ -260,13 +272,12 @@ sdef_classes = {
 }
 
 swift_classes = set()
-for applescript_dir in applescript_dirs:
-    for path in applescript_dir.glob("*.swift"):
-        swift_classes.update(
-            token
-            for token in re.findall(r'(?m)^\s*@objc\(([^)]+)\)', path.read_text())
-            if token.startswith("YEN")
-        )
+for path in applescript_dir.glob("*.swift"):
+    swift_classes.update(
+        token
+        for token in re.findall(r'(?m)^\s*@objc\(([^)]+)\)', path.read_text())
+        if token.startswith("YEN")
+    )
 
 required_classes = {
     "YENScriptInputTextCommand",
@@ -281,15 +292,14 @@ required_classes = {
 
 sys.exit(0 if (sdef_classes == required_classes == swift_classes) else 1)
 PYEOF
-            add_issue "AppleScript sdef / @objc class wiring mismatch or Ghostty residue detected"
-        fi
+        add_issue "AppleScript sdef / @objc class wiring mismatch or Ghostty residue detected"
     fi
 fi
 
 # Check 12f: Native fullscreen transition patch remains applied
-FULLSCREEN_HELPER="ghostty/macos/Sources/Features/Terminal/TerminalController+FullscreenNotifications.swift"
-FULLSCREEN_CONTROLLER="ghostty/macos/Sources/Features/Terminal/TerminalController.swift"
-FULLSCREEN_HELPER_CORE="ghostty/macos/Sources/Helpers/Fullscreen.swift"
+FULLSCREEN_HELPER="overlays/macos/Sources/Features/Terminal/TerminalController+FullscreenNotifications.swift"
+FULLSCREEN_CONTROLLER="../yen-app/inherited/macos/Sources/Features/Terminal/TerminalController.swift"
+FULLSCREEN_HELPER_CORE="../yen-app/inherited/macos/Sources/Helpers/Fullscreen.swift"
 if subject_present f "$FULLSCREEN_CONTROLLER"; then
     grep -q "handleToggleFullscreenNotification(notification)" "$FULLSCREEN_CONTROLLER" || \
         add_issue "TerminalController fullscreen notification path is not routed through the shared helper"
@@ -311,26 +321,24 @@ fi
 
 # Check 13: Dictation feature files (4 files: HotKey, Controller, Recognizer, Overlay)
 DICTATION_OK=0
-[ -f "ghostty/macos/Sources/Features/Dictation/DictationHotKey.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
-[ -f "ghostty/macos/Sources/Features/Dictation/DictationController.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
-[ -f "ghostty/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
-[ -f "ghostty/macos/Sources/Features/Dictation/DictationOverlay.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
+[ -f "overlays/macos/Sources/Features/Dictation/DictationHotKey.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
+[ -f "overlays/macos/Sources/Features/Dictation/DictationController.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
+[ -f "overlays/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
+[ -f "overlays/macos/Sources/Features/Dictation/DictationOverlay.swift" ] && DICTATION_OK=$((DICTATION_OK + 1))
 [ "$DICTATION_OK" -lt 4 ] && add_issue "Dictation feature files missing ($DICTATION_OK/4 found)"
 
 # Check 14: Dictation initialization in AppDelegate
-if subject_present f "ghostty/macos/Sources/App/AppDelegate.swift"; then
-    grep -q "DictationController.shared.setup()" ghostty/macos/Sources/App/AppDelegate.swift || add_issue "DictationController.setup() not in AppDelegate"
+if subject_present f "overlays/macos/Sources/App/AppDelegate.swift"; then
+    grep -q "DictationController.shared.setup()" overlays/macos/Sources/App/AppDelegate.swift || add_issue "DictationController.setup() not in AppDelegate"
 fi
-APPDELEGATE_SOURCES_DIR="ghostty/macos/Sources/App"
-MACOS_SOURCES_DIR="ghostty/macos/Sources"
-if [ -d "$APPDELEGATE_SOURCES_DIR" ] && [ -d "$MACOS_SOURCES_DIR" ]; then
+if [ -d "$INHERITED_SOURCES" ] && [ -d "$OVERLAY_SOURCES" ]; then
     while IFS= read -r method; do
         [ -n "$method" ] || continue
-        if ! grep -Eq "func[[:space:]]+$method\\b" "$APPDELEGATE_SOURCES_DIR"/AppDelegate*.swift; then
+        if ! grep -Eq "func[[:space:]]+$method\\b" "$INHERITED_SOURCES"/App/AppDelegate*.swift "$OVERLAY_SOURCES"/App/AppDelegate*.swift; then
             add_issue "AppDelegate cross-file parity missing method called outside AppDelegate: $method"
         fi
     done < <(
-        /usr/bin/find "$MACOS_SOURCES_DIR" -type f -name "*.swift" ! -name "AppDelegate*.swift" \
+        /usr/bin/find "$INHERITED_SOURCES" "$OVERLAY_SOURCES" -type f -name "*.swift" ! -name "AppDelegate*.swift" \
             -exec grep -hoE 'appDelegate\.([a-zA-Z_][a-zA-Z0-9_]*)\(' {} + 2>/dev/null \
         | /usr/bin/sed 's/appDelegate\.\(.*\)(/\1/' \
         | sort -u
@@ -339,43 +347,38 @@ fi
 
 # Check 15: Settings feature files (2 files: Controller, Panel)
 SETTINGS_OK=0
-[ -f "ghostty/macos/Sources/Features/Settings/SettingsController.swift" ] && SETTINGS_OK=$((SETTINGS_OK + 1))
-[ -f "ghostty/macos/Sources/Features/Settings/SettingsPanel.swift" ] && SETTINGS_OK=$((SETTINGS_OK + 1))
+[ -f "overlays/macos/Sources/Features/Settings/SettingsController.swift" ] && SETTINGS_OK=$((SETTINGS_OK + 1))
+[ -f "overlays/macos/Sources/Features/Settings/SettingsPanel.swift" ] && SETTINGS_OK=$((SETTINGS_OK + 1))
 [ "$SETTINGS_OK" -lt 2 ] && add_issue "Settings feature files missing ($SETTINGS_OK/2 found)"
-PBXPROJ_PATH=""
-[ -f "ghostty/macos/YEN.xcodeproj/project.pbxproj" ] && PBXPROJ_PATH="ghostty/macos/YEN.xcodeproj/project.pbxproj"
-[ -z "$PBXPROJ_PATH" ] && [ -f "ghostty/macos/Ghostty.xcodeproj/project.pbxproj" ] && PBXPROJ_PATH="ghostty/macos/Ghostty.xcodeproj/project.pbxproj"
-if [ -n "$PBXPROJ_PATH" ]; then
-    grep -q 'App/AppDelegate+YEN.swift' "$PBXPROJ_PATH" && add_issue "pbxproj still references deleted AppDelegate+YEN.swift"
-    grep -q 'Features/App Intents/YENIntentError.swift' "$PBXPROJ_PATH" && add_issue "pbxproj still references deleted YENIntentError.swift"
-    grep -q 'Features/Settings/SettingsView.swift' "$PBXPROJ_PATH" && add_issue "pbxproj still references deleted SettingsView.swift"
+if subject_present f "$HOST_PROJECT"; then
+    grep -q 'App/AppDelegate+YEN.swift' "$HOST_PROJECT" && add_issue "pbxproj still references deleted AppDelegate+YEN.swift"
+    grep -q 'Features/App Intents/YENIntentError.swift' "$HOST_PROJECT" && add_issue "pbxproj still references deleted YENIntentError.swift"
+    grep -q 'Features/Settings/SettingsView.swift' "$HOST_PROJECT" && add_issue "pbxproj still references deleted SettingsView.swift"
     # Check 15b: Sparkle runtime security floor (release-time tripwire).
     # apply-overlays.sh asserts the same floor at vendor time; repeating it here
     # makes it a shipping gate, so a pbxproj edited after the vendor run cannot
     # ship a downgraded or unpinned updater. See scripts/lib/sparkle-runtime-floor.sh.
-    SPARKLE_FLOOR_RESULT="$(assert_sparkle_runtime_floor "$PBXPROJ_PATH" "$SPARKLE_RUNTIME_FLOOR" 2>&1)" \
+    SPARKLE_FLOOR_RESULT="$(assert_sparkle_runtime_floor "$HOST_PROJECT" "$SPARKLE_RUNTIME_FLOOR" 2>&1)" \
         || add_issue "$(printf '%s\n' "$SPARKLE_FLOOR_RESULT" | sed -n '1s/^[[:space:]]*ERROR: //p')"
-    # These upstream-named files are ordinary members of the synchronized root
-    # group; with the iOS target gone there is no second target's
-    # membershipExceptions list to anchor a positive pbxproj text match, so
-    # presence is checked on disk instead (see Check 15 above for Settings).
-    [ -f "ghostty/macos/Sources/App/AppDelegate+Ghostty.swift" ] || add_issue "AppDelegate+Ghostty.swift missing from disk"
-    [ -f "ghostty/macos/Sources/Features/App Intents/GhosttyIntentError.swift" ] || add_issue "GhosttyIntentError.swift missing from disk"
+    # These upstream-named files are ordinary members of a synchronized root
+    # group, which the project does not list, so presence is checked on disk.
+    [ -f "../yen-app/inherited/macos/Sources/App/AppDelegate+Ghostty.swift" ] || add_issue "AppDelegate+Ghostty.swift missing from disk"
+    [ -f "overlays/macos/Sources/Features/App Intents/GhosttyIntentError.swift" ] || add_issue "GhosttyIntentError.swift missing from disk"
 fi
-[ -L "ghostty/macos/Sources/YEN/YEN.ConfigTypes.swift" ] || add_issue "missing compatibility alias YEN.ConfigTypes.swift"
-[ -L "ghostty/macos/Sources/YEN/YENPackageMeta.swift" ] || add_issue "missing compatibility alias YENPackageMeta.swift"
+[ -f "../yen-app/inherited/macos/Sources/YEN/Ghostty.ConfigTypes.swift" ] || add_issue "Ghostty.ConfigTypes.swift missing from disk"
+[ -f "../yen-app/inherited/macos/Sources/YEN/GhosttyPackageMeta.swift" ] || add_issue "GhosttyPackageMeta.swift missing from disk"
 
 # Check 16: Settings initialization in AppDelegate
-if subject_present f "ghostty/macos/Sources/App/AppDelegate+Settings.swift"; then
-    grep -q "showSettings" ghostty/macos/Sources/App/AppDelegate+Settings.swift || add_issue "showSettings action not in AppDelegate+Settings"
+if subject_present f "overlays/macos/Sources/App/AppDelegate+Settings.swift"; then
+    grep -q "showSettings" overlays/macos/Sources/App/AppDelegate+Settings.swift || add_issue "showSettings action not in AppDelegate+Settings"
 else
     add_issue "AppDelegate+Settings.swift not found"
 fi
 
 # Check 17: MainMenu.xib Settings menu item wiring (Cmd+,)
-if subject_present f "ghostty/macos/Sources/App/MainMenu.xib"; then
-    grep -q 'keyEquivalent=","' ghostty/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing Settings keyEquivalent (Cmd+,)"
-    grep -q 'selector="showSettings:"' ghostty/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing showSettings: action"
+if subject_present f "overlays/macos/Sources/App/MainMenu.xib"; then
+    grep -q 'keyEquivalent=","' overlays/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing Settings keyEquivalent (Cmd+,)"
+    grep -q 'selector="showSettings:"' overlays/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing showSettings: action"
 else
     add_issue "MainMenu.xib not found"
 fi
@@ -413,11 +416,11 @@ if subject_present f "ghostty/src/termio/stream_handler.zig"; then
 fi
 
 # Check 22: the window screenshot stays retired (2.000)
-[ -f "ghostty/macos/Sources/App/AppDelegate+Screenshot.swift" ] && add_issue "Retired AppDelegate+Screenshot.swift in build tree"
+retired_host_source "App/AppDelegate+Screenshot.swift"
 
 # Check 23: MainMenu.xib has no Screenshot menu item (Cmd+Shift+S)
-if subject_present f "ghostty/macos/Sources/App/MainMenu.xib"; then
-    grep -q 'takeScreenshot' ghostty/macos/Sources/App/MainMenu.xib && add_issue "MainMenu.xib still wires the retired takeScreenshot: action"
+if subject_present f "overlays/macos/Sources/App/MainMenu.xib"; then
+    grep -q 'takeScreenshot' overlays/macos/Sources/App/MainMenu.xib && add_issue "MainMenu.xib still wires the retired takeScreenshot: action"
 fi
 
 # Check 24: window-save-state default patched to "always"
@@ -430,15 +433,15 @@ if subject_present f "ghostty/src/config/Config.zig"; then
     grep -q '@"macos-applescript": bool = true,' ghostty/src/config/Config.zig || add_issue "macos-applescript default drifted from true"
 fi
 
-# Check 25: Layout system removed (no dead files in build tree)
-[ -f "ghostty/macos/Sources/Features/Layout/LayoutTemplate.swift" ] && add_issue "Dead LayoutTemplate.swift in build tree"
-[ -f "ghostty/macos/Sources/Features/Layout/LayoutManager.swift" ] && add_issue "Dead LayoutManager.swift in build tree"
-[ -f "ghostty/macos/Sources/App/AppDelegate+Layout.swift" ] && add_issue "Dead AppDelegate+Layout.swift in build tree"
+# Check 25: Layout system removed (no dead files in the host sources)
+retired_host_source "Features/Layout/LayoutTemplate.swift"
+retired_host_source "Features/Layout/LayoutManager.swift"
+retired_host_source "App/AppDelegate+Layout.swift"
 
 # Check 26: Quick Terminal shortcut in MainMenu.xib (Ctrl+`)
-if subject_present f "ghostty/macos/Sources/App/MainMenu.xib"; then
-    grep -q 'title="Quick Terminal — ⌃`" keyEquivalent="`"' ghostty/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing Quick Terminal keyEquivalent (Ctrl+\`)"
-    grep -A2 'title="Quick Terminal — ⌃`"' ghostty/macos/Sources/App/MainMenu.xib | grep -q 'control="YES"' || add_issue "MainMenu.xib missing control modifier for Quick Terminal"
+if subject_present f "overlays/macos/Sources/App/MainMenu.xib"; then
+    grep -q 'title="Quick Terminal — ⌃`" keyEquivalent="`"' overlays/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing Quick Terminal keyEquivalent (Ctrl+\`)"
+    grep -A2 'title="Quick Terminal — ⌃`"' overlays/macos/Sources/App/MainMenu.xib | grep -q 'control="YES"' || add_issue "MainMenu.xib missing control modifier for Quick Terminal"
 fi
 
 # Check 27: Quick Terminal default keybind in Config.zig (Ctrl+`, without the global flag)
@@ -451,15 +454,15 @@ if subject_present f "ghostty/src/config/Config.zig"; then
 fi
 
 # Check 28: Config reload notification injected
-if subject_present f "ghostty/macos/Sources/App/AppDelegate.swift"; then
-    grep -q "yenConfigDidReload" ghostty/macos/Sources/App/AppDelegate.swift || add_issue "Config reload notification (yenConfigDidReload) not injected"
+if subject_present f "overlays/macos/Sources/App/AppDelegate.swift"; then
+    grep -q "yenConfigDidReload" overlays/macos/Sources/App/AppDelegate.swift || add_issue "Config reload notification (yenConfigDidReload) not injected"
 fi
 
 # Check 29: Tab sidebar feature files (3 files: Controller, View, Panel)
 TABSIDEBAR_OK=0
-[ -f "ghostty/macos/Sources/Features/TabSidebar/TabSidebarController.swift" ] && TABSIDEBAR_OK=$((TABSIDEBAR_OK + 1))
-[ -f "ghostty/macos/Sources/Features/TabSidebar/TabSidebarView.swift" ] && TABSIDEBAR_OK=$((TABSIDEBAR_OK + 1))
-[ -f "ghostty/macos/Sources/Features/TabSidebar/TabSidebarPanel.swift" ] && TABSIDEBAR_OK=$((TABSIDEBAR_OK + 1))
+[ -f "overlays/macos/Sources/Features/TabSidebar/TabSidebarController.swift" ] && TABSIDEBAR_OK=$((TABSIDEBAR_OK + 1))
+[ -f "overlays/macos/Sources/Features/TabSidebar/TabSidebarView.swift" ] && TABSIDEBAR_OK=$((TABSIDEBAR_OK + 1))
+[ -f "overlays/macos/Sources/Features/TabSidebar/TabSidebarPanel.swift" ] && TABSIDEBAR_OK=$((TABSIDEBAR_OK + 1))
 [ "$TABSIDEBAR_OK" -lt 3 ] && add_issue "Tab sidebar feature files missing ($TABSIDEBAR_OK/3 found)"
 
 # Check 30: copy-on-select default patched to both on macOS
@@ -503,9 +506,8 @@ PYEOF
 fi
 
 # Check 32: INFOPLIST_PREPROCESS = NO prevents SUFeedURL truncation
-XCODE_PROJECT="ghostty/macos/YEN.xcodeproj/project.pbxproj"
-if subject_present f "$XCODE_PROJECT"; then
-    if grep -q 'INFOPLIST_PREPROCESS = NO' "$XCODE_PROJECT"; then
+if subject_present f "$HOST_PROJECT"; then
+    if grep -q 'INFOPLIST_PREPROCESS = NO' "$HOST_PROJECT" && ! grep -q 'INFOPLIST_PREPROCESS = YES' "$HOST_PROJECT"; then
         : # preprocessor disabled correctly
     else
         add_issue "INFOPLIST_PREPROCESS = NO not found in pbxproj — SUFeedURL will be truncated"
@@ -565,9 +567,9 @@ if subject_present f "ghostty/src/config/file_load.zig"; then
 fi
 
 # Check 37: Surface route environment stamping for notification routing
-SPLIT_TREE_VIEW_SWIFT="ghostty/macos/Sources/Features/Splits/TerminalSplitTreeView.swift"
-SURFACE_VIEW_SWIFT="ghostty/macos/Sources/YEN/Surface View/SurfaceView.swift"
-SURFACE_VIEW_APPKIT_SWIFT="ghostty/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
+SPLIT_TREE_VIEW_SWIFT="overlays/macos/Sources/Features/Splits/TerminalSplitTreeView.swift"
+SURFACE_VIEW_SWIFT="../yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView.swift"
+SURFACE_VIEW_APPKIT_SWIFT="../yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
 if subject_present f "$SPLIT_TREE_VIEW_SWIFT"; then
     grep -q "enum SplitFocusClickHitTesting" "$SPLIT_TREE_VIEW_SWIFT" || add_issue "Split-focus hit-testing helper missing in TerminalSplitTreeView.swift"
     grep -q "surfaceOwnsContentViewHit(" "$SPLIT_TREE_VIEW_SWIFT" || add_issue "Split-focus content-view hit helper missing in TerminalSplitTreeView.swift"
@@ -584,7 +586,7 @@ if subject_present f "$SURFACE_VIEW_APPKIT_SWIFT"; then
     grep -q "suppressLeftMouseUntilRelease = false" "$SURFACE_VIEW_APPKIT_SWIFT" || add_issue "AppKit split-focus suppression reset missing in SurfaceView_AppKit.swift (upstream retired the stale mouse-up patch)"
 fi
 # Check 37b: Ghostty.App desktop notifications use managed surface routing
-GHOSTTY_APP_SWIFT="ghostty/macos/Sources/YEN/Ghostty.App.swift"
+GHOSTTY_APP_SWIFT="../yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift"
 if subject_present f "$GHOSTTY_APP_SWIFT"; then
     grep -q 'deliverManagedSurfaceNotification(' "$GHOSTTY_APP_SWIFT" || add_issue "Ghostty.App desktop notifications are not routed through managed surface delivery"
     grep -q 'requestAuthorization(options: \[.alert, .sound\])' "$GHOSTTY_APP_SWIFT" && add_issue "Ghostty.App still requests notification authorization directly for desktop notifications"
@@ -600,24 +602,20 @@ if subject_present f "ghostty/src/config/Config.zig"; then
 fi
 
 # Check 38: the Dock tile plug-in stays retired
-# 2.000 ships no Dock tile plug-in and no alternate app icons. The project
-# phase removes the target and the Info.plist key; the icon and copy phases
-# remove the art and the sources.
-if [ -e "ghostty/macos/Sources/Features/Custom App Icon/DockTilePlugin.swift" ]; then
-    add_issue "Dock tile plug-in source is still in the generated tree"
-fi
+# 2.000 ships no Dock tile plug-in and no alternate app icons, so the host has
+# no plug-in source, art, target or Info.plist key.
+retired_host_source "Features/Custom App Icon/DockTilePlugin.swift"
 for retired_art in "Alternate Icons" "Custom Icon"; do
-    if [ -e "ghostty/macos/Assets.xcassets/$retired_art" ]; then
+    if [ -e "../yen-app/inherited/macos/Assets.xcassets/$retired_art" ] || [ -e "overlays/macos/Assets.xcassets/$retired_art" ]; then
         add_issue "Retired icon art is still in the asset catalog: $retired_art"
     fi
 done
-DOCKTILE_PBXPROJ="ghostty/macos/YEN.xcodeproj/project.pbxproj"
-if subject_present f "$DOCKTILE_PBXPROJ"; then
-    if grep -q 'name = DockTilePlugin;' "$DOCKTILE_PBXPROJ"; then
+if subject_present f "$HOST_PROJECT"; then
+    if grep -q 'name = DockTilePlugin;' "$HOST_PROJECT"; then
         add_issue "DockTilePlugin target is still in the Xcode project"
     fi
 fi
-DOCKTILE_INFO_PLIST="ghostty/macos/YEN-Info.plist"
+DOCKTILE_INFO_PLIST="../yen-app/inherited/macos/YEN-Info.plist"
 if subject_present f "$DOCKTILE_INFO_PLIST"; then
     if grep -q '<key>NSDockTilePlugIn</key>' "$DOCKTILE_INFO_PLIST"; then
         add_issue "YEN-Info.plist still names a Dock tile plug-in (NSDockTilePlugIn)"
@@ -625,7 +623,7 @@ if subject_present f "$DOCKTILE_INFO_PLIST"; then
 fi
 
 # Check 39: Tab title overrides dirty restorable state so renamed tabs survive relaunch restore
-BASE_TERMINAL_CONTROLLER="ghostty/macos/Sources/Features/Terminal/BaseTerminalController.swift"
+BASE_TERMINAL_CONTROLLER="../yen-app/inherited/macos/Sources/Features/Terminal/BaseTerminalController.swift"
 if subject_present f "$BASE_TERMINAL_CONTROLLER"; then
     if ! python3 - "$BASE_TERMINAL_CONTROLLER" <<'PYEOF'
 import re
@@ -658,7 +656,7 @@ PYEOF
 fi
 
 # Check 40: Clipboard bridge keeps raw image paste usable for native Cmd+V flows
-PASTEBOARD_EXTENSION_SWIFT="ghostty/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift"
+PASTEBOARD_EXTENSION_SWIFT="../yen-app/inherited/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift"
 if subject_present f "$PASTEBOARD_EXTENSION_SWIFT"; then
     grep -q "func hasOpinionatedStringContents() -> Bool" "$PASTEBOARD_EXTENSION_SWIFT" || add_issue "NSPasteboard opinionated contents helper missing hasOpinionatedStringContents()"
     grep -q "com.yenchat.yen.clipboard-image-" "$PASTEBOARD_EXTENSION_SWIFT" || add_issue "NSPasteboard opinionated contents helper missing clipboard image temp-file prefix"
@@ -678,8 +676,6 @@ fi
 PALETTE_SWIFT_DIR=""
 if subject_present d "overlays/macos/Sources/Features/Command Palette"; then
     PALETTE_SWIFT_DIR="overlays/macos/Sources/Features/Command Palette"
-elif [ -d "ghostty/macos/Sources/Features/Command Palette" ]; then
-    PALETTE_SWIFT_DIR="ghostty/macos/Sources/Features/Command Palette"
 fi
 if [ -n "$PALETTE_SWIFT_DIR" ]; then
     PALETTE_SWIFT_COMBINED="${TMPDIR:-/tmp}/yen-command-palette-sources.$$"
@@ -704,7 +700,7 @@ gate_unit_ran upstream-path-manifest "resolved=$((MANIFEST_TOTAL - MANIFEST_MISS
 
 # Floor. A collapsed subject set is a broken gate, not a clean tree: the bodies
 # never ran, so "0 issues" means "nothing was examined".
-MIN_SUBJECTS_PRESENT=45
+MIN_SUBJECTS_PRESENT=50
 if [ "$SUBJECTS_PRESENT" -lt "$MIN_SUBJECTS_PRESENT" ]; then
     add_issue "Branding subject set collapsed: only $SUBJECTS_PRESENT of $SUBJECTS_TOTAL guarded paths resolved (expected >= $MIN_SUBJECTS_PRESENT) — the check bodies did not run"
 fi

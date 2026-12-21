@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -75,22 +76,25 @@ describe("the branding gate", () => {
 	const start = gate.indexOf("# Check 2: Yen.icns");
 	const check = gate.slice(start, gate.indexOf("# Check 3:", start));
 
-	/** Runs check 2 alone in a tree that holds `installed` as the app's icon. */
-	function issues(installed: string | null): string {
+	/** Runs check 2 alone in a checkout whose app icon is `installed`. */
+	function issues(installed: Buffer | string | null): string {
 		const dir = mkdtempSync(join(tmpdir(), "yen-icns-gate-"));
 		try {
-			mkdirSync(join(dir, "ghostty/macos"), { recursive: true });
-			mkdirSync(join(dir, "customizations/icons"), { recursive: true });
-			writeFileSync(join(dir, "customizations/icons/Yen.icns"), "yen icon");
-			if (installed !== null)
-				writeFileSync(join(dir, "ghostty/macos/Yen.icns"), installed);
+			const at = join(dir, "yen-terminal/customizations/icons");
+			cpSync(icons, at, { recursive: true });
+			mkdirSync(join(dir, "scripts/manual"), { recursive: true });
+			cpSync(script, join(dir, "scripts/manual/39-build-app-icns.sh"));
+			if (installed === null) rmSync(join(at, "Yen.icns"));
+			else writeFileSync(join(at, "Yen.icns"), installed);
 			const run = Bun.spawnSync(
 				[
 					"bash",
 					"-c",
-					`subject_present() { [ -f "$2" ]; }\nadd_issue() { echo "ISSUE: $1"; }\n${check}`,
+					`REPO_ROOT="$1"\nsubject_present() { [ -f "$2" ]; }\nadd_issue() { echo "ISSUE: $1"; }\n${check}`,
+					"check",
+					dir,
 				],
-				{ cwd: dir },
+				{ cwd: join(dir, "yen-terminal") },
 			);
 			expect(run.stderr.toString()).toBe("");
 			return run.stdout.toString().trim();
@@ -99,10 +103,14 @@ describe("the branding gate", () => {
 		}
 	}
 
-	test("accepts YEN's icon and refuses another or none", () => {
-		expect(start).toBeGreaterThan(0);
-		expect(issues("yen icon")).toBe("");
-		expect(issues("engine icon")).toContain("ISSUE: ");
-		expect(issues(null)).toContain("ISSUE: ");
-	});
+	test.if(process.platform === "darwin")(
+		"accepts the icon the host bundles and refuses another or none",
+		() => {
+			expect(start).toBeGreaterThan(0);
+			expect(check).not.toContain("ghostty/macos");
+			expect(issues(readFileSync(join(icons, "Yen.icns")))).toBe("");
+			expect(issues("engine icon")).toContain("ISSUE: ");
+			expect(issues(null)).toContain("ISSUE: ");
+		},
+	);
 });

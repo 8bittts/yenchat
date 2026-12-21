@@ -580,21 +580,18 @@ exit "$ISSUES"
 				"utf8",
 			),
 		).toContain("\nrestore_overlay_project_paths\n");
-		for (const script of [applyOverlays, brandingGate]) {
+		for (const script of [applyOverlays, brandingGate])
 			expect(script).toContain(
 				'source "$REPO_ROOT/scripts/lib/sparkle-runtime-floor.sh"',
 			);
-			expect(script === applyOverlays ? overlayBranding : script).toContain(
-				'assert_sparkle_runtime_floor "$PBXPROJ_PATH" "$SPARKLE_RUNTIME_FLOOR"',
-			);
-		}
 		// Vendor time aborts the run before any tracking file is written;
-		// release time flows into the branding issue list and exit code.
+		// release time reads the host project, the one the release builds, and flows
+		// into the branding issue list and exit code.
 		expect(overlayBranding).toContain(
 			'assert_sparkle_runtime_floor "$PBXPROJ_PATH" "$SPARKLE_RUNTIME_FLOOR" || exit 1',
 		);
 		expect(brandingGate).toMatch(
-			/SPARKLE_FLOOR_RESULT="\$\(assert_sparkle_runtime_floor "\$PBXPROJ_PATH" "\$SPARKLE_RUNTIME_FLOOR" 2>&1\)"[^\n]*\n\s*\|\| add_issue/,
+			/SPARKLE_FLOOR_RESULT="\$\(assert_sparkle_runtime_floor "\$HOST_PROJECT" "\$SPARKLE_RUNTIME_FLOOR" 2>&1\)"[^\n]*\n\s*\|\| add_issue/,
 		);
 	});
 
@@ -608,12 +605,12 @@ exit "$ISSUES"
 });
 
 // ---------------------------------------------------------------------------
-// Branding gate cannot report a green run against a relocated upstream tree.
+// Branding gate cannot report a green run against a relocated tree.
 //
-// 04-verify-branding.sh wraps most checks in `if [ -f "ghostty/..." ]` while
-// check() increments unconditionally, so before scripts/lib/ghostty-paths.sh a
-// single relocated source file produced "Branding verified (52 checks)" and
-// exit 0 out of a shipping gate (build-release.sh step 7).
+// 04-verify-branding.sh runs most checks only when their file exists, so before
+// scripts/lib/ghostty-paths.sh a single relocated source file produced a green
+// run out of a shipping gate (build-release.sh step 7). The macOS paths are the
+// host's: yen-app/ and the shared overlay sources.
 // ---------------------------------------------------------------------------
 describe("branding gate upstream-path coverage", () => {
 	const brandingPath = join(repoRoot, "scripts/04-verify-branding.sh");
@@ -630,23 +627,8 @@ describe("branding gate upstream-path coverage", () => {
 		);
 	}
 
-	// Paths the branding script asserts are ABSENT (retirement checks) or that
-	// are pre-rename alternates resolved by an explicit either/or. Requiring
-	// these would invert their meaning.
-	const NOT_REQUIRED = new Set([
-		"ghostty/macos/Ghostty.sdef",
-		"ghostty/macos/Ghostty.xcodeproj/project.pbxproj",
-		"ghostty/macos/Sources/App/AppDelegate+Layout.swift",
-		// Retired in 2.000; check 22 asserts it is absent.
-		"ghostty/macos/Sources/App/AppDelegate+Screenshot.swift",
-		"ghostty/macos/Sources/Features/Layout/LayoutManager.swift",
-		"ghostty/macos/Sources/Features/Layout/LayoutTemplate.swift",
-		// One arm of the AppleScript compound guard
-		// `[ -d DIR ] || [ -f YEN.sdef ] || [ -f Ghostty.sdef ]` — an OR, so no
-		// single arm is individually required. The directory arm IS required and
-		// is declared.
-		"ghostty/macos/YEN.sdef",
-	]);
+	/** A path the gate may guard on, relative to `yen-terminal/`. */
+	const ROOTS = String.raw`(?:ghostty|\.\./yen-app|overlays/macos|customizations/icons)/`;
 
 	test("branding script sources the shared path module and runs the gate", () => {
 		const source = readFileSync(brandingPath, "utf8");
@@ -667,24 +649,21 @@ describe("branding gate upstream-path coverage", () => {
 			.split("\n")
 			.filter((line) => !line.trimStart().startsWith("#"))
 			.join("\n");
-		// Both guard forms. The literal `[ -f "ghostty/..." ]` AND the indirect
-		// `[ -f "$VAR" ]`, resolved through the VAR="ghostty/..." assignments.
-		// Matching literals only let 12 variable-guarded files escape the
-		// manifest while ghostty-paths.sh claimed they could not.
+		// Each guard form, literal and through a VAR="path" assignment. A form
+		// this extractor does not know lets its files escape the manifest.
 		const assignments = new Map<string, string>();
-		for (const m of code.matchAll(/^([A-Z_]+)="(ghostty\/[^"]+)"$/gm)) {
+		for (const m of code.matchAll(
+			new RegExp(`^([A-Z_]+)="(${ROOTS}[^"]+)"$`, "gm"),
+		)) {
 			const [, name, path] = m;
 			if (name && path) assignments.set(name, path);
 		}
-		// Three guard forms now. `subject_present f "..."` replaced the bare
-		// `[ -f "..." ]` when 04 adopted the receipt contract so the gate could
-		// COUNT how many of its checks had subjects; if this extractor is not
-		// taught that form, every converted guard silently escapes the manifest
-		// and this coverage assertion enforces nothing.
 		const guarded = new Set(
 			[
-				...code.matchAll(/\[ -[fd] "(ghostty\/[^"]+)" \]/g),
-				...code.matchAll(/subject_present [fd] "(ghostty\/[^"]+)"/g),
+				...code.matchAll(new RegExp(`\\[ -[fd] "(${ROOTS}[^"$]+)" \\]`, "g")),
+				...code.matchAll(
+					new RegExp(`subject_present [fd] "(${ROOTS}[^"$]+)"`, "g"),
+				),
 			]
 				.map((m) => m[1])
 				.filter((v): v is string => v !== undefined),
@@ -699,19 +678,40 @@ describe("branding gate upstream-path coverage", () => {
 		const required = declaredRequiredPaths();
 
 		expect(guarded.size).toBeGreaterThan(30);
-		const uncovered = [...guarded].filter(
-			(p) => !required.has(p) && !NOT_REQUIRED.has(p),
-		);
+		for (const root of ["ghostty/", "../yen-app/", "overlays/macos/"])
+			expect(
+				[...guarded].filter((p) => p.startsWith(root)).length,
+				root,
+			).toBeGreaterThan(10);
+		const uncovered = [...guarded].filter((p) => !required.has(p));
 		expect(uncovered).toEqual([]);
 	});
 
 	test("the required-path manifest has no stale entries", () => {
-		const source = readFileSync(brandingPath, "utf8");
-		const referenced = new Set(
-			[...source.matchAll(/(ghostty\/[A-Za-z0-9_./ +-]+)/g)]
-				.map((m) => m[1])
-				.filter((v): v is string => v !== undefined),
+		const text = readFileSync(brandingPath, "utf8");
+		const source = [...text.matchAll(/^([A-Z_]+)="([^"$]+)"$/gm)].reduce(
+			(t, [, name, value]) => t.replaceAll(`"$${name}/`, `"${value}/`),
+			text,
 		);
+		const referenced = new Set(
+			[...source.matchAll(new RegExp(`${ROOTS}[A-Za-z0-9_./ +-]+`, "g"))].map(
+				(m) => m[0],
+			),
+		);
+		// An entry may also be a file the host project or its scheme names: a
+		// build without it cannot be the reviewed host.
+		const project = "yen-app/YEN.xcodeproj";
+		const scheme = `${project}/xcshareddata/xcschemes/YEN.xcscheme`;
+		referenced.add(`../${scheme}`);
+		for (const [file, name] of [
+			[
+				`${project}/project.pbxproj`,
+				/\b(?:path|\w+_HEADER|\w+_FILE) = "?(inherited\/[^";]+)"?;/g,
+			],
+			[scheme, /"container:(inherited\/[^"]+)"/g],
+		] as const)
+			for (const m of readFileSync(join(repoRoot, file), "utf8").matchAll(name))
+				referenced.add(`../yen-app/${m[1]}`);
 		// An entry may also guard an overlay step: one that renames, rewrites or
 		// patches a file only when it exists relies on the manifest to fail the
 		// release when it is absent.
@@ -1440,6 +1440,24 @@ ${productDependencySection}\t};
 		const res = assertFloor(null);
 		expect(res.status).not.toBe(0);
 		expect(res.output).toContain("project file missing");
+	});
+
+	test("reads the tracked host project, which carries no name comments", () => {
+		const project = readFileSync(
+			join(repoRoot, "yen-app/YEN.xcodeproj/project.pbxproj"),
+			"utf8",
+		);
+		const res = assertFloor(project);
+		expect(res.output).toContain("exactVersion 2.9.6 >= 2.9.6");
+		expect(res.status).toBe(0);
+		expect(
+			assertFloor(project.replace("version = 2.9.6;", "version = 2.9.5;"))
+				.output,
+		).toContain("below the audited floor 2.9.6");
+		expect(
+			assertFloor(project.replace("sparkle-project/Sparkle", "other/Sparkle"))
+				.output,
+		).toContain('no XCRemoteSwiftPackageReference "Sparkle" block');
 	});
 
 	test("honors an explicit floor argument", () => {

@@ -68,6 +68,15 @@ assert_sparkle_runtime_floor() {
         in_block { print }
         in_block && /^[[:space:]]*[}];[[:space:]]*$/ { exit }
     ' "$pbxproj")"
+    # yen-app/YEN.xcodeproj is rendered without Xcode's name comments, so its
+    # reference is found by its class and repository.
+    [ -n "$block" ] || block="$(awk '
+        /^[[:space:]]*[0-9A-F]+ = [{]/ { object = ""; reference = 0; sparkle = 0 }
+        { object = object $0 "\n" }
+        /isa = XCRemoteSwiftPackageReference;/ { reference = 1 }
+        /repositoryURL = "https:\/\/github\.com\/sparkle-project\/Sparkle";/ { sparkle = 1 }
+        reference && sparkle && /^[[:space:]]*[}];[[:space:]]*$/ { printf "%s", object; exit }
+    ' "$pbxproj")"
     if [ -z "$block" ]; then
         echo "  ERROR: Sparkle runtime floor — no XCRemoteSwiftPackageReference \"Sparkle\" block in $pbxproj"
         echo "         Upstream moved or removed the Sparkle package reference; re-anchor this assertion."

@@ -265,6 +265,13 @@ describe("gate 04 fails when one checked string of the host changes", () => {
 		}, 30_000);
 });
 
+test("gate 04 fails when the icon behind the asset catalog is a stub", () => {
+	expectIssue(
+		withText("customizations/icons/icon_1024.png", () => "x\n"),
+		"AppIconImage too small",
+	);
+}, 30_000);
+
 describe("gate 04 fails when a retired file returns to the host", () => {
 	const retired: [string, string][] = [
 		[

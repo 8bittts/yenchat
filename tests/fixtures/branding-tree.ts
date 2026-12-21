@@ -12,6 +12,7 @@ const COPIED = [
 	"app/docs",
 	"scripts/lib",
 	"scripts/04-verify-branding.sh",
+	"scripts/manual/39-build-app-icns.sh",
 	"yen-app",
 	"yen-terminal/customizations/icons",
 	"yen-terminal/customizations/shell-integration",
@@ -92,7 +93,10 @@ export function brandingTree(repoRoot: string): string {
 	const root = mkdtempSync(join(tmpdir(), "yen-branding-"));
 	for (const path of COPIED) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
-		cpSync(join(repoRoot, path), join(root, path), { recursive: true });
+		cpSync(join(repoRoot, path), join(root, path), {
+			recursive: true,
+			verbatimSymlinks: true,
+		});
 	}
 	const terminal = join(root, "yen-terminal");
 	for (const { kind, path } of declaredPaths(root)) {

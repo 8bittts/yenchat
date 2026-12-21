@@ -103,10 +103,10 @@ describe("Screenshot removal", () => {
 		expect(branding).not.toContain("takeScreenshot action not in");
 		expect(branding).not.toContain("MainMenu.xib missing takeScreenshot");
 		expect(branding).toContain(
-			'[ -f "ghostty/macos/Sources/App/AppDelegate+Screenshot.swift" ] && add_issue',
+			'\nretired_host_source "App/AppDelegate+Screenshot.swift"\n',
 		);
 		expect(branding).toMatch(
-			/grep -q 'takeScreenshot' ghostty\/macos\/Sources\/App\/MainMenu\.xib && add_issue/,
+			/grep -q 'takeScreenshot' overlays\/macos\/Sources\/App\/MainMenu\.xib && add_issue/,
 		);
 		expect(read("scripts/lib/ghostty-paths.sh")).not.toContain(
 			"AppDelegate+Screenshot.swift",

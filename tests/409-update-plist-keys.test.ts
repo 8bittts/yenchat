@@ -130,10 +130,10 @@ describe("the plist and its gates", () => {
 			'source "$REPO_ROOT/scripts/lib/sparkle-update-keys.sh"',
 		);
 		expect(branding).toContain(
-			'SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "ghostty/macos/YEN-Info.plist")" || add_issue "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"',
+			'SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "../yen-app/inherited/macos/YEN-Info.plist")" || add_issue "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"',
 		);
 		expect(branding).toContain(
-			"grep -q 'automaticallyDownloadsUpdates' ghostty/macos/Sources/App/AppDelegate.swift",
+			"grep -q 'automaticallyDownloadsUpdates' overlays/macos/Sources/App/AppDelegate.swift",
 		);
 		expect(branding).not.toContain("SUEnableAutomaticChecks must be absent");
 		const release = read("scripts/05-detect-failures.sh");
