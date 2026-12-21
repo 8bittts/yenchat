@@ -134,7 +134,8 @@ The Build notification stream stays too, by the operator's decision: an agent-ru
 - [ ] **Dictation is opt-in.** The app starts no key event tap, no timer and no onboarding window until the user turns Dictation on, and that holds after an update from `1.313` too.
 - [ ] **Shell start.** Remove the welcome banner, the short wrapper names (`fm`, `files`, `fetch`, `fast`, `monitor`, `resources`), the stubs that hide the system's `mail`, `calendar` and `chat`, and the `sw_vers` call of every `yen` command.
 - [ ] **Menu and build trims.** Remove the `btc.email` Help item and About button, the benchmark hook of the Release build, and the watch for the retired wallpaper app.
-- [ ] **Custom app icon.** Remove the Dock tile plug-in and record the `macos-icon` opt-out in the [baseline decisions](#ghostty-feature-baseline-decisions); the app shows the YEN icon, and a stale custom icon is reset.
+- [ ] **Custom app icon.** Remove the Dock tile plug-in and record the `macos-icon` opt-out in the [baseline decisions](#ghostty-feature-baseline-decisions); the app shows the YEN icon.
+  No code resets an old record: a custom icon that a build before `1.271` stored can stay on the Dock tile until the next login, and the release note says so.
 - [ ] **Simplify the shell integration.** Load the engine's zsh and bash scripts unchanged and keep YEN's additions in one addendum file each, after a line-by-line account of what the forks changed.
 - [ ] **Simplify notification sounds and worktree labels.** Keep one sound choice, and refresh a worktree label from the pane's own signals instead of a `git` poll.
 - [ ] **Dictation is on-device only.** Remove the fallback to Apple's legacy recognizer, so Dictation never sends audio off the Mac; a language with no on-device model shows a plain "not available on this Mac" state.
