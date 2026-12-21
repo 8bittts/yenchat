@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CliBundle, plain } from "./fixtures/cli-bundle";
 
 // YEN 2.000 removes the bundled tools and their `yen` subcommands, the native
-// browser's `yen web` and the `yen update` version probe (the 2.000 trim
-// list). 2.000 is a reset: a removed subcommand is an unknown command, with no
-// retirement stub. It exits 1, names itself and points to help, and no
-// program of that name runs, even when one is on PATH.
+// browser's `yen web`, the `yen update` version probe and the `files` and
+// `fm` names of `yen browse` (the 2.000 trim list). 2.000 is a reset: a
+// removed subcommand is an unknown command, with no retirement stub. It exits
+// 1, names itself and points to help, and no program runs, not one of that
+// name on PATH and not the bundled file browser.
 
 const ROOT = join(import.meta.dir, "..");
 const YEN = join(ROOT, "yen-cli/bin/yen");
@@ -39,6 +40,10 @@ const FAMILIES: Record<string, { names: string[]; args: string[] }> = {
 		names: ["update"],
 		args: ["--check"],
 	},
+	"file browser alias": {
+		names: ["files", "fm"],
+		args: ["folder"],
+	},
 };
 const ALL = Object.values(FAMILIES).flatMap((f) => f.names);
 
@@ -52,6 +57,7 @@ for (const [family, { names, args }] of Object.entries(FAMILIES))
 	describe(`the removed ${family} subcommands`, () => {
 		test("are unknown commands that run nothing, even with the tool on PATH", () => {
 			for (const name of names) app.onPath(name);
+			app.bundled("browse");
 			for (const name of names)
 				for (const given of [[], args]) {
 					const r = app.run([name, ...given]);
@@ -135,4 +141,27 @@ describe("help and suggestions", () => {
 		expect(offered).toEqual([]);
 		expect(run(["suggest", "sess"]).stdout.trim()).toBe("sessions");
 	}, 60_000);
+});
+
+describe("the CLI library", () => {
+	test("defines no helper that nothing in the repository calls", () => {
+		const lib = "yen-cli/lib/common.sh";
+		const names = [
+			...readFileSync(join(ROOT, lib), "utf8").matchAll(/^([a-z_]+)\(\) \{/gm),
+		].map((m) => m[1] as string);
+		expect(names.length).toBeGreaterThan(5);
+		const uncalled = names.filter((name) => {
+			const uses = execFileSync("git", ["grep", "-n", "-w", "-e", name], {
+				cwd: ROOT,
+				encoding: "utf8",
+			})
+				.split("\n")
+				.filter((l) => l !== "" && !l.startsWith(`${lib}:`));
+			const inLib = readFileSync(join(ROOT, lib), "utf8")
+				.split("\n")
+				.filter((l) => new RegExp(`\\b${name}\\b`).test(l));
+			return uses.length === 0 && inLib.length === 1;
+		});
+		expect(uncalled).toEqual([]);
+	});
 });
