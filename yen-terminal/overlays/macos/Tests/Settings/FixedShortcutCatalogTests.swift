@@ -90,8 +90,13 @@ struct FixedShortcutCatalogTests {
             KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "j"),
         ]
         for trigger in reserved {
-            #expect(KeybindRegistry.reservedFixedTriggers.contains(trigger), "\(trigger.displayString)")
-            #expect(KeybindRegistry.validationError(for: trigger) == .reservedFixedShortcut)
+            #expect(
+                KeybindRegistry.reservedFixedTriggers(dictationEnabled: true).contains(trigger),
+                "\(trigger.displayString)"
+            )
+            #expect(
+                KeybindRegistry.validationError(for: trigger, dictationEnabled: true) == .reservedFixedShortcut
+            )
         }
         #expect(KeybindRegistry.reservedFixedShortcutValidationMessage.contains("Reserved by YEN"))
         #expect(KeybindRegistry.reservedFixedShortcutValidationMessage.contains("conflict checks"))
@@ -119,6 +124,31 @@ struct FixedShortcutCatalogTests {
                     keyCode: 18
                 )
             ) == .reservedFixedShortcut
+        )
+    }
+
+    @Test func optionSpaceIsReservedOnlyWhileDictationIsOn() {
+        let optionSpace = KeyTrigger(modifiers: KeyModifiers(option: true), key: "space")
+        #expect(KeybindRegistry.reservedFixedTriggers(dictationEnabled: true).contains(optionSpace))
+        #expect(!KeybindRegistry.reservedFixedTriggers(dictationEnabled: false).contains(optionSpace))
+        #expect(KeybindRegistry.validationError(for: optionSpace, dictationEnabled: true) == .reservedFixedShortcut)
+        #expect(KeybindRegistry.validationError(for: optionSpace, dictationEnabled: false) == nil)
+
+        // The other fixed YEN shortcuts stay reserved with Dictation off.
+        for trigger in [
+            KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "comma"),
+            KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "b"),
+            KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "j"),
+            KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "o"),
+        ] {
+            #expect(
+                KeybindRegistry.validationError(for: trigger, dictationEnabled: false) == .reservedFixedShortcut,
+                "\(trigger.displayString)"
+            )
+        }
+        #expect(
+            KeybindRegistry.reservedFixedTriggers(dictationEnabled: true)
+                .subtracting(KeybindRegistry.reservedFixedTriggers(dictationEnabled: false)) == [optionSpace]
         )
     }
 

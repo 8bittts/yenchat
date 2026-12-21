@@ -282,10 +282,25 @@ enum KeybindRegistry {
     /// All default keybinds for macOS, organized by category.
     static let defaults: [KeybindEntry] = buildDefaults()
 
-    /// Fixed shortcuts that are reserved by YEN and should not be assignable via the recorder.
-    static let reservedFixedTriggers: Set<KeyTrigger> = Set(defaults.compactMap {
-        isReservedFixedEntry($0) ? $0.defaultTrigger : nil
+    static let dictationPushToTalkAction = "yen_dictation_push_to_talk"
+
+    /// Fixed YEN shortcuts other than Dictation's, reserved always.
+    private static let alwaysReservedFixedTriggers: Set<KeyTrigger> = Set(defaults.compactMap {
+        isReservedFixedEntry($0) && $0.action != dictationPushToTalkAction ? $0.defaultTrigger : nil
     })
+
+    /// Option + Space, whose event tap runs only while Dictation is on.
+    private static let dictationPushToTalkTriggers: Set<KeyTrigger> = Set(defaults.compactMap {
+        isReservedFixedEntry($0) && $0.action == dictationPushToTalkAction ? $0.defaultTrigger : nil
+    })
+
+    /// Fixed shortcuts that the recorder must not assign. Option + Space is
+    /// among them only while Dictation is on.
+    static func reservedFixedTriggers(dictationEnabled: Bool) -> Set<KeyTrigger> {
+        dictationEnabled
+            ? alwaysReservedFixedTriggers.union(dictationPushToTalkTriggers)
+            : alwaysReservedFixedTriggers
+    }
 
     static let reservedFixedShortcutValidationMessage =
         "Reserved by YEN; kept for conflict checks."
@@ -293,11 +308,14 @@ enum KeybindRegistry {
     static let missingRequiredModifierValidationMessage =
         "Add Cmd, Ctrl, or Option."
 
-    static func validationError(for trigger: KeyTrigger) -> KeybindValidationError? {
+    static func validationError(
+        for trigger: KeyTrigger,
+        dictationEnabled: Bool = DictationEnablement.isEnabled
+    ) -> KeybindValidationError? {
         guard trigger.modifiers.hasRequiredModifier else {
             return .missingRequiredModifier
         }
-        if reservedFixedTriggers.contains(where: { $0.conflicts(with: trigger) }) {
+        if reservedFixedTriggers(dictationEnabled: dictationEnabled).contains(where: { $0.conflicts(with: trigger) }) {
             return .reservedFixedShortcut
         }
         return nil
@@ -437,7 +455,7 @@ enum KeybindRegistry {
             isReservedFixed: true
         ))
         entries.append(keybind(
-            "yen_dictation_push_to_talk", "Dictation Push-to-Talk", .custom,
+            dictationPushToTalkAction, "Dictation Push-to-Talk", .custom,
             option: true, key: "space",
             editable: false,
             lockDescription: "Fixed global shortcut.",
