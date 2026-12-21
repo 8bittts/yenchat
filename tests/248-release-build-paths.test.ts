@@ -264,11 +264,7 @@ mac("the strip", () => {
 
 	test("fails on a missing executable before it changes another", () => {
 		const b = fresh();
-		refused(
-			b,
-			strip(b.app, {}, WITH_SECOND),
-			`executable missing: ${SECOND}`,
-		);
+		refused(b, strip(b.app, {}, WITH_SECOND), `executable missing: ${SECOND}`);
 	});
 
 	test("refuses a file that a certificate signed, before it changes another", () => {

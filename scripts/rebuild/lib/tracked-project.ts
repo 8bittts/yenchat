@@ -17,12 +17,7 @@ import {
 import { type PDict, type PValue, writePbxproj } from "./tracked-pbxproj";
 
 export const CONFIGS = ["Debug", "Release", "ReleaseLocal"] as const;
-export const SCOPES = [
-	"project",
-	"YEN",
-	"YENTests",
-	"YENUITests",
-] as const;
+export const SCOPES = ["project", "YEN", "YENTests", "YENUITests"] as const;
 
 export interface SettingChange {
 	scope: string;
