@@ -761,7 +761,7 @@ export const LOCATIONS: Location[] = [
 		],
 		writers: ["yen-cli/lib/ide/state-trust.sh"],
 		identity: "fixed; YEN_IDE_STATE_DIR overrides the folder",
-		carry: "must-carry",
+		carry: "must-not-touch",
 		owner: SEC,
 		evidence: "source-inspected",
 		covers: [
@@ -771,7 +771,7 @@ export const LOCATIONS: Location[] = [
 			"path:.config",
 		],
 		notes:
-			"Security decisions: losing one asks again, gaining one would run code the user never trusted.",
+			"Security decisions: losing one asks again, gaining one would run code the user never trusted. YEN 2.000 ships without `yen ide` and `yen agents` (decision ide-removal, _docs/00-foundation.md#decisions), so the candidate reads nothing here and must leave the folder as 1.313 left it.",
 	},
 	{
 		key: "home.ide-records",
@@ -787,7 +787,7 @@ export const LOCATIONS: Location[] = [
 		],
 		writers: [`${CLI}ide`, `${O}Features/Review/PRReviewAuditWriter.swift`],
 		identity: "fixed; YEN_IDE_STATE_DIR overrides the folder",
-		carry: "must-carry",
+		carry: "must-not-touch",
 		owner: CMDS,
 		evidence: "source-inspected",
 		covers: [
@@ -802,7 +802,7 @@ export const LOCATIONS: Location[] = [
 			"path:pr-*-inline-*.md",
 		],
 		notes:
-			"`lsp-tools/` holds downloaded language servers and may rebuild; the rest is the user's history.",
+			"`lsp-tools/` holds downloaded language servers and the rest is the user's history. YEN 2.000 ships without `yen ide` and `yen agents` (decision ide-removal, _docs/00-foundation.md#decisions), so the candidate reads nothing here and must leave the folder as 1.313 left it.",
 	},
 	{
 		key: "home.agents",
@@ -813,11 +813,12 @@ export const LOCATIONS: Location[] = [
 		readers: [`${CLI}agents`, `${CLI}ide`],
 		writers: [`${CLI}agents`],
 		identity: "fixed; YEN_AGENTS_STATE_DIR overrides the folder",
-		carry: "must-carry",
+		carry: "must-not-touch",
 		owner: CMDS,
 		evidence: "source-inspected",
 		covers: ["path:$HOME/.config/yen/agents"],
-		notes: "",
+		notes:
+			"YEN 2.000 ships without `yen ide` and `yen agents` (decision ide-removal, _docs/00-foundation.md#decisions), so the candidate reads nothing here and must leave the folder as 1.313 left it.",
 	},
 	{
 		key: "home.shell-startup",

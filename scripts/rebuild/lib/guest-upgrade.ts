@@ -24,8 +24,8 @@ export const KEPT_CLI_WAIT_SECONDS = 60;
 /** The config file a release launch names in `YEN_CONFIG_PATH`, and the `term` it sets. */
 export const ALT_CONFIG = `${UP_DIR}/alt-config.yen`;
 export const ALT_TERM = "xterm-256color";
-/** The detect library the kept shell's CLI call loads: `bin/yen` is the same file in 1.313 and the candidate, this one is not. */
-export const CLI_LIB = "Contents/Resources/lib/ide/common.sh";
+/** The bundled CLI file the kept shell's call resolves to; in 2.000 the entry script answers the retired `yen ide` itself. */
+export const CLI_LIB = "Contents/Resources/bin/yen";
 
 /** How the run moves between builds; the record keeps it in `transition.method` so a Sparkle rehearsal can repeat the rows. */
 export const TRANSITION_METHOD = {

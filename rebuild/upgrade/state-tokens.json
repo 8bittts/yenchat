@@ -7,8 +7,8 @@
 	"counts": {
 		"by_carry": {
 			"may-rebuild": 23,
-			"must-carry": 72,
-			"must-not-touch": 13
+			"must-carry": 69,
+			"must-not-touch": 16
 		},
 		"by_kind": {
 			"app-support": 5,
@@ -604,7 +604,7 @@
 			"write": []
 		}
 	},
-	"set_digest": "a7ff9b7136e4df5e431b09c617d5e8c9bf3330e80d25524fb6f7643e939a5408",
+	"set_digest": "dbfc855b8e50f136d3d3f3ca631ff89fbe69082f0fbc824e75eba54743702ffd",
 	"tokens": {
 		"appSupportDir:config": [
 			"yen-terminal/ghostty/src/config/file_load.zig"

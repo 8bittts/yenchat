@@ -3,15 +3,15 @@
 	"counts": {
 		"by_carry": {
 			"must-carry": 87,
-			"must-not-touch": 13
+			"must-not-touch": 16
 		},
 		"by_check": {
-			"automated": 3,
 			"hardware": 1,
 			"human": 3,
-			"signed-app": 93
+			"null": 3,
+			"signed-app": 96
 		},
-		"rows": 100
+		"rows": 103
 	},
-	"set_digest": "28ac85d08cac78b29576701b84ac943afb89ad9f2b956fff73b17b9138317a54"
+	"set_digest": "5eb03c090040f68a31ae00082a462e12078d6fdb4dbf10db716d1a6d995e2d45"
 }

@@ -7,6 +7,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRetiredRow } from "../../lib/rebuild-decisions";
 import { FIXTURE_RECORD } from "../62-fixture-home";
 import { ALT_TERM } from "./guest-upgrade";
 import {
@@ -143,8 +144,11 @@ export function upgradeOutcomes(
 	const judged = rows as Row[];
 	const { verdicts } = judgeRows(root, judged);
 	const records = readUpgradeRecords(root);
+	// A row a product decision retired has no case left to judge.
 	return judged.map((row, i) =>
-		outcomeRow(row, verdicts[i] as Verdict, records),
+		isRetiredRow(row as never)
+			? row
+			: outcomeRow(row, verdicts[i] as Verdict, records),
 	);
 }
 

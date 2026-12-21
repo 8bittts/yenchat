@@ -7,7 +7,9 @@
 // update transport stays pending with that reason; its stored-state half is
 // kept as a fact with a verdict of its own.
 
+import { successorDecision } from "../../lib/rebuild-decisions";
 import type { Sample, TrapAnswer } from "./guest-survival";
+import { CLI_LIB } from "./guest-upgrade";
 import type {
 	ByLabel,
 	DomainChange,
@@ -503,13 +505,12 @@ function liveAtLaunch(r: UpgradeRecord): boolean {
 	return !!s && s.prelaunch.daemon.alive && r.live.l1?.socket === "socket";
 }
 
-/** The installed bundle's wrapper and the command it execs, the paths a detect call may run from. */
-export const WATCHED_PATHS = [
-	"/Applications/YEN.app/Contents/Resources/bin/yen",
-	"/Applications/YEN.app/Contents/Resources/commands/core/ide",
-];
+/** The retired IDE command 1.313's entry script execs; 2.000 answers `yen ide` in the entry script and never runs it. */
+export const RETIRED_IDE_COMMAND =
+	"/Applications/YEN.app/Contents/Resources/commands/core/ide";
 
-function keptCliFailures(r: UpgradeRecord): string[] {
+/** The kept shell and the CLI it resolves: the same shell, the bundle's bin folder and the candidate's file. */
+function keptShellFailures(r: UpgradeRecord): string[] {
 	const k = r.kept_cli;
 	const s = r.sessions;
 	if (!k || !s) return ["kept shell gone"];
@@ -525,17 +526,40 @@ function keptCliFailures(r: UpgradeRecord): string[] {
 		r.cli_pins.candidate === r.cli_pins.release
 	)
 		out.push("the CLI at the resolved path is not the candidate's");
-	if (k.root_project !== "project")
-		out.push("YEN_PROJECT_ROOT is not the project folder");
-	const calls = Object.entries(k).filter(
+	return out;
+}
+
+/**
+ * The 2.000 outcome of the kept 1.313 shell's `yen ide detect` on `cd`: the
+ * bundled CLI answers with the retired stub, so the shell exports no project
+ * and the retired command never runs. The stub ends before the watch can see
+ * it, so a seen call is not required. A record that pins another CLI file
+ * holds a candidate built before the IDE removal, whose CLI still ran the
+ * detect, and leaves the row pending.
+ */
+function keptCliVerdict(row: Row, r: UpgradeRecord): Verdict {
+	const shell = keptShellFailures(r);
+	if (shell.length > 0) return verdict(row.id, r.run, shell);
+	if (r.cli_pins && r.cli_pins.file !== CLI_LIB)
+		return pending(
+			row.id,
+			`the record's candidate predates the IDE removal (decision ide-removal): it pins ${r.cli_pins.file}, so a guest upgrade run of a 2.000 candidate is owed`,
+			r.run,
+		);
+	const k = r.kept_cli as Record<string, string>;
+	const out: string[] = [];
+	if (k.root_project === "project")
+		out.push("YEN_PROJECT_ROOT is the project folder: the retired detect ran");
+	const retired = Object.entries(k).filter(
 		([key, v]) =>
 			key.startsWith("watch_") &&
-			/^ide detect\b.*\|yes\|[0-9.-]+\|/.test(v) &&
-			WATCHED_PATHS.includes(v.slice(v.lastIndexOf("|") + 1)),
+			v.slice(v.lastIndexOf("|") + 1) === RETIRED_IDE_COMMAND,
 	);
-	if (calls.length === 0)
-		out.push("no detect call under the kept shell was seen");
-	return out;
+	if (retired.length > 0)
+		out.push(
+			`the kept shell ran ${RETIRED_IDE_COMMAND.slice(RETIRED_IDE_COMMAND.indexOf("commands/"))}`,
+		);
+	return verdict(row.id, r.run, out);
 }
 
 /** The failure message of each check that fails. */
@@ -615,8 +639,7 @@ function sessionRow(row: Row, ctx: JudgeContext): Verdict {
 	if (!r) return pending(row.id, "no sessions run record");
 	if (row.id === "UPG-live-session")
 		return verdict(row.id, r.run, liveSessionFailures(r));
-	if (row.id === "UPG-kept-shell-cli")
-		return verdict(row.id, r.run, keptCliFailures(r));
+	if (row.id === "UPG-kept-shell-cli") return keptCliVerdict(row, r);
 	if (!liveAtLaunch(r)) return pending(row.id, NO_LIVE_SESSION, r.run);
 	return verdict(row.id, r.run, sessionStateFailures(row, r));
 }
@@ -844,6 +867,12 @@ export function judgeRow(
 		DECISION_ROWS[id] ??
 		CHECK_REASON[row.check];
 	if (fixed) return pending(id, fixed);
+	const after = successorDecision(id);
+	if (after)
+		return pending(
+			id,
+			`a successor of a row decision ${after} retired: waits for a guest upgrade run of a candidate built after that decision, because the committed records hold an earlier one`,
+		);
 	if (id.startsWith("UPG-pref.") || id.startsWith("UPG-app-support."))
 		return displayRow(row, ctx);
 	if (CONFIG_ROWS.has(id)) return configRow(row, ctx);

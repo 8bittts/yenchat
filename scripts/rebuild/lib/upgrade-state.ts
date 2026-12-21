@@ -8,6 +8,7 @@ import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Finding, Row } from "../../lib/rebuild-data";
 import { idKey } from "../40-entry-universe";
+import { gitCommitTracked } from "./upgrade-corpus";
 import {
 	EXCLUSIONS,
 	LOCATIONS,
@@ -126,17 +127,35 @@ const readRepo =
 			? readFileSync(join(root, path), "utf8")
 			: null;
 
-/** `runs` only on a row whose CLI files run others, so no other row changes. */
+/** The tracked CLI files of the reference release, which a later commit may have deleted. */
+function readReference(root: string): ReadTree {
+	const reference = JSON.parse(
+		readFileSync(join(root, "rebuild/reference.json"), "utf8"),
+	) as { app: { commit: string } };
+	const tracked = gitCommitTracked(root, reference.app.commit);
+	const files = new Set(tracked.list());
+	return (path) => (files.has(path) ? tracked.read(path) : null);
+}
+
+/**
+ * `runs` only on a row whose CLI files run others, so no other row changes.
+ * It is what the CLI runs at app.commit or in the checkout, so a commit that
+ * changes or deletes a file the reference ran still reaches the row.
+ */
 function runsOf(
-	read: ReadTree,
+	reads: ReadTree[],
 	readers: string[],
 	writers: string[],
 ): { runs?: string[] } {
-	const runs = cliRuns(read, [...readers, ...writers]);
+	const runs = [
+		...new Set(
+			reads.flatMap((read) => cliRuns(read, [...readers, ...writers])),
+		),
+	].sort();
 	return runs.length > 0 ? { runs } : {};
 }
 
-function locationRows(read: ReadTree): Row[] {
+function locationRows(reads: ReadTree[]): Row[] {
 	return LOCATIONS.map((location) => ({
 		carry: location.carry,
 		cites: [],
@@ -152,7 +171,7 @@ function locationRows(read: ReadTree): Row[] {
 		path: location.path,
 		provenance: location.covers.length > 0 ? "extracted" : "authored",
 		readers: [...location.readers].sort(),
-		...runsOf(read, location.readers, location.writers),
+		...runsOf(reads, location.readers, location.writers),
 		version_marker: location.version_marker,
 		writers: [...location.writers].sort(),
 	}));
@@ -216,7 +235,7 @@ export function buildStateRows(
 		const key = eprKeyName(String(row.name));
 		eprByKey.set(key, [...(eprByKey.get(key) ?? []), String(row.id)]);
 	}
-	const rows = locationRows(readRepo(root));
+	const rows = locationRows([readRepo(root), readReference(root)]);
 	for (const key of Object.keys(PREFERENCES).sort()) {
 		const decision = PREFERENCES[key] as PrefDecision;
 		const cites = [...(eprByKey.get(key) ?? [])].sort();

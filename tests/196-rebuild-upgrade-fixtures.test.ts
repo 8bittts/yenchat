@@ -18,6 +18,7 @@ import {
 	type Row,
 	sha256,
 } from "../scripts/lib/rebuild-data";
+import { isRetiredRow } from "../scripts/lib/rebuild-decisions";
 import {
 	appCommit,
 	extractReference,
@@ -335,7 +336,11 @@ describe("committed upgrade sets", () => {
 		);
 		expect(output.rowsText).toBe(text(ACCEPTANCE_ROWS));
 		expect(output.recordText).toBe(text(ACCEPTANCE_RECORD));
-		const upg = readRows(repoRoot, ACCEPTANCE_ROWS);
+		// A row a product decision retired keeps its citation as history and
+		// covers nothing (`_docs/16-rebuild.md` → Retired rows).
+		const all = readRows(repoRoot, ACCEPTANCE_ROWS);
+		const upg = all.filter((row) => !isRetiredRow(row));
+		expect(all.length - upg.length).toBe(3);
 		const guarded = ups.filter((row) => row.carry !== "may-rebuild");
 		expect(guarded.length).toBeGreaterThan(0);
 		for (const row of guarded) {
@@ -386,7 +391,9 @@ describe("committed upgrade sets", () => {
 		const coverage = readCoverage(repoRoot);
 		const floorCoverage = readFloorCoverage(repoRoot);
 		const upf = readRows(repoRoot, FLOOR_ROWS);
-		const upg = readRows(repoRoot, ACCEPTANCE_ROWS);
+		const upg = readRows(repoRoot, ACCEPTANCE_ROWS).filter(
+			(row) => !isRetiredRow(row),
+		);
 		const reaching = upf.filter((row) => row.reach === "reaches-floor");
 		const below = upf.filter((row) => row.reach === "below-floor");
 		expect(reaching.length).toBeGreaterThan(0);

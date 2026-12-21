@@ -57,6 +57,25 @@ export function decisionFor(
 	);
 }
 
+/**
+ * The id a generator gives a row whose old id a decision retired: the old id
+ * is never reused, so a row with a new contract for the same subject takes
+ * `<old id>.after-<decision>`.
+ */
+export function successorId(
+	decisions: Decision[],
+	set: string,
+	id: string,
+): string {
+	const decision = decisionFor(decisions, set, id);
+	return decision ? `${id}.after-${decision.id}` : id;
+}
+
+/** The decision a successor id names, if it is one. */
+export function successorDecision(id: string): string | null {
+	return /\.after-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(id)?.[1] ?? null;
+}
+
 export function isRetiredRow(row: Row): boolean {
 	return row.status === RETIRED_STATUS && typeof row.retirement === "string";
 }

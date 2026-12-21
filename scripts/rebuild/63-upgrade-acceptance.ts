@@ -22,6 +22,12 @@ import {
 	type Row,
 	sha256,
 } from "../lib/rebuild-data";
+import {
+	carryRetiredRows,
+	type Decision,
+	readDecisions,
+	successorId,
+} from "../lib/rebuild-decisions";
 import { appCommit, readRows, STATE_ROWS } from "./60-persisted-state";
 import { floorRows } from "./61-below-floor";
 import { FIXTURE_RECORD } from "./62-fixture-home";
@@ -31,6 +37,7 @@ import { REPO_ROOT } from "./lib/host";
 import { upgradeOutcomes } from "./lib/upgrade-outcomes";
 
 export const ACCEPTANCE_ROWS = "rebuild/rows/upgrade-acceptance.jsonl";
+const ACCEPTANCE_SET = "upgrade-acceptance";
 export const ACCEPTANCE_RECORD = "rebuild/upgrade/acceptance.json";
 
 interface CoverageEntry {
@@ -85,22 +92,12 @@ const CHECK_BY_KIND: Record<string, string> = {
 	"system-grant": "human",
 };
 
-/** CLI-owned state needs no app: the candidate's CLI runs against the fixture home. */
-const CLI_ROWS = new Set([
-	"UPS-home.agents",
-	"UPS-home.ide-records",
-	"UPS-home.ide-trust",
-]);
-const CLI_EXPECTED =
-	"Run the candidate bundle's `Contents/Resources/bin/yen` with HOME set to a copy of the fixture home: `yen ide list-trusted`, `yen ide history` and `yen agents timeline` report the fixture project and records as 1.313's CLI does on the same copy, and the fixture files' digests are unchanged.";
-
 const CHECK_BY_ID: Record<string, string> = {
 	"UPS-home.remote-terminfo": "hardware",
 };
 
 function checkFor(row: Row): string {
 	const id = String(row.id);
-	if (CLI_ROWS.has(id)) return "automated";
 	return CHECK_BY_ID[id] ?? CHECK_BY_KIND[String(row.kind)] ?? "signed-app";
 }
 
@@ -121,9 +118,7 @@ function fixtureText(id: string, entry: CoverageEntry): string {
 function carryRow(row: Row, entry: CoverageEntry): Row {
 	const kind = String(row.kind);
 	const id = String(row.id);
-	const expected = CLI_ROWS.has(id)
-		? CLI_EXPECTED
-		: `${UPGRADE} ${CARRY_EXPECTED[kind] ?? "The candidate reads the location as 1.313 did."}`;
+	const expected = `${UPGRADE} ${CARRY_EXPECTED[kind] ?? "The candidate reads the location as 1.313 did."}`;
 	return {
 		candidate_evidence: null,
 		carry: "must-carry",
@@ -339,13 +334,13 @@ const EXTRA_ROWS: Row[] = [
 		cites: ["UPS-session.records", "UPS-home.install-location"],
 		evidence: "source-inspected",
 		expected:
-			"After the candidate replaces 1.313 and reattaches the UPG-live-session pane, the kept 1.313 shell runs `cd` into a project folder at its next prompt: its shell integration calls `$YEN_BIN_DIR/yen ide detect`, which now resolves to the candidate's bundled CLI, and the shell exports that folder as `YEN_PROJECT_ROOT` at the prompt after.",
+			"After the candidate replaces 1.313 and reattaches the UPG-live-session pane, the kept 1.313 shell runs `cd` into a project folder at its next prompt: its shell integration calls `$YEN_BIN_DIR/yen ide detect`, which now resolves to the candidate's bundled CLI. YEN 2.000 ships without `yen ide` (decision ide-removal), so the CLI answers with the retired stub, which the integration reads with its error output discarded: the same shell stays at its prompt, prints nothing, exports no `YEN_PROJECT_ROOT`, and `commands/core/ide` never runs.",
 		fixture:
 			"The UPG-live-session pane after the candidate has launched, and a project folder outside the home with a package.json.",
 		id: "UPG-kept-shell-cli",
 		owner: "_docs/12-commands.md",
 		reference_evidence:
-			"1.313's zsh integration (yen-integration.zsh) runs `_yen_ide_start_detect` from its chpwd hook through `_yen_run_app_command`, which calls `$YEN_BIN_DIR/yen`; the engine sets YEN_BIN_DIR to the bundle's Resources/bin when the pane starts.",
+			"1.313's zsh integration (yen-integration.zsh) runs `_yen_ide_start_detect` from its chpwd hook through `_yen_run_app_command`, which calls `$YEN_BIN_DIR/yen` with standard error sent to /dev/null and standard output to the detect file it applies at the next prompt; the engine sets YEN_BIN_DIR to the bundle's Resources/bin when the pane starts. The 2.000 stub prints its line on standard error and nothing on standard output (tests/340-retired-cli-commands.test.ts).",
 		status: "pending",
 	},
 	{
@@ -372,6 +367,7 @@ export function acceptanceRows(
 	floorCoverage: Record<string, FloorCoverageEntry>,
 	floor: Row[] = floorRows(),
 	defects: Row[] = DEFECTS,
+	decisions: Decision[] = readDecisions(REPO_ROOT),
 ): Row[] {
 	checkRulings(floor, defects);
 	const rows: Row[] = [];
@@ -379,11 +375,14 @@ export function acceptanceRows(
 		const entry = coverage[String(row.id)];
 		if (row.carry === "may-rebuild") continue;
 		if (!entry) throw new Error(`${String(row.id)} has no fixture coverage`);
-		rows.push(
+		const next =
 			row.carry === "must-carry"
 				? carryRow(row, entry)
-				: untouchedRow(row, entry),
-		);
+				: untouchedRow(row, entry);
+		rows.push({
+			...next,
+			id: successorId(decisions, ACCEPTANCE_SET, String(next.id)),
+		});
 	}
 	for (const row of floor) {
 		if (row.reach !== "reaches-floor") continue;
@@ -402,8 +401,28 @@ export function acceptanceOutput(
 	floorCoverage: Record<string, FloorCoverageEntry>,
 	floor: Row[] = floorRows(),
 	judge: (rows: Row[]) => Row[] = (rows) => rows,
+	committed: Row[] = readRows(REPO_ROOT, ACCEPTANCE_ROWS),
+	decisions: Decision[] = readDecisions(REPO_ROOT),
 ): { rowsText: string; recordText: string } {
-	const rows = judge(acceptanceRows(stateRows, coverage, floorCoverage, floor));
+	const carried = carryRetiredRows({
+		set: ACCEPTANCE_SET,
+		kind: "acceptance",
+		fresh: judge(
+			acceptanceRows(
+				stateRows,
+				coverage,
+				floorCoverage,
+				floor,
+				DEFECTS,
+				decisions,
+			),
+		),
+		committed,
+		decisions,
+	});
+	if (carried.findings.length > 0)
+		throw new Error(carried.findings.map((f) => f.problem).join("; "));
+	const rows = carried.rows;
 	const rowsText = canonicalJsonl(rows);
 	const count = (field: string) => {
 		const out: Record<string, number> = {};

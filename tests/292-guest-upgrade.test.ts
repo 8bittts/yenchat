@@ -16,6 +16,7 @@ import {
 import type { Sample, TrapAnswer } from "../scripts/rebuild/lib/guest-survival";
 import {
 	browseScript,
+	CLI_LIB,
 	cliPinsScript,
 	collectUpgradeScript,
 	controlAppQuitScript,
@@ -65,7 +66,7 @@ import {
 
 const ALT = "xterm-256color";
 const CORE_IDE = "/Applications/YEN.app/Contents/Resources/commands/core/ide";
-const CLI_LIB = "Contents/Resources/lib/ide/common.sh";
+const CLI_BIN = "/Applications/YEN.app/Contents/Resources/bin/yen";
 const F = (sha: string) => `F 0644 10 ${sha}`;
 
 function sample(over: {
@@ -190,9 +191,9 @@ function record(): UpgradeRecord {
 		kept_cli: {
 			root_pid: "700",
 			root_bin_dir: CLI_DIR,
-			root_project: "project",
+			root_project: "empty",
 			cli_lib_sha256: "cand",
-			watch_1: `ide detect --cached --format env|yes|0.4|${CORE_IDE}`,
+			watch_1: `ide detect --cached --format env|yes|0.4|${CLI_BIN}`,
 		},
 		cli_pins: { file: CLI_LIB, release: "rel", candidate: "cand" },
 		sessions: {
@@ -373,7 +374,7 @@ describe("guest upgrade judge", () => {
 		expect(judge(LIVE, o).reason).toContain(".owner record");
 	});
 
-	test("the kept shell's call passes only through the candidate's CLI at the bundle path, seen under that shell", () => {
+	test("the kept shell's call reaches the candidate's CLI at the bundle path, which exports no project and runs no retired command", () => {
 		expect(judge(KEPT, record()).outcome).toBe("pass");
 		const same = record();
 		same.cli_pins = { file: CLI_LIB, release: "cand", candidate: "cand" };
@@ -381,14 +382,23 @@ describe("guest upgrade judge", () => {
 		const old = record();
 		(old.kept_cli as Record<string, string>).cli_lib_sha256 = "rel";
 		expect(judge(KEPT, old).reason).toContain("not the candidate's");
-		const elsewhere = record();
-		(elsewhere.kept_cli as Record<string, string>).watch_1 =
-			"ide detect --cached --format env|yes|0.4|other";
-		expect(judge(KEPT, elsewhere).reason).toContain("no detect call");
-		const unseen = record();
-		(unseen.kept_cli as Record<string, string>).watch_1 =
-			`ide detect --cached --format env|no|0.4|${CORE_IDE}`;
-		expect(judge(KEPT, unseen).reason).toContain("no detect call");
+		const exported = record();
+		(exported.kept_cli as Record<string, string>).root_project = "project";
+		expect(judge(KEPT, exported).reason).toContain("YEN_PROJECT_ROOT");
+		const ran = record();
+		(ran.kept_cli as Record<string, string>).watch_1 =
+			`ide detect --cached --format env|yes|0.4|${CORE_IDE}`;
+		expect(judge(KEPT, ran).reason).toContain("commands/core/ide");
+		const earlier = record();
+		earlier.cli_pins = {
+			file: "Contents/Resources/lib/ide/common.sh",
+			release: "rel",
+			candidate: "cand",
+		};
+		expect(judge(KEPT, earlier)).toMatchObject({
+			outcome: "pending",
+			reason: expect.stringContaining("predates the IDE removal"),
+		});
 		const gone = record();
 		(gone.kept_cli as Record<string, string>).root_pid = "none";
 		expect(judge(KEPT, gone).reason).toBe("kept shell gone");
@@ -611,14 +621,12 @@ describe("guest upgrade media folder times", () => {
 });
 
 describe("guest upgrade kept-shell watcher and the control clone", () => {
-	test("the watcher also matches the command the wrapper execs, keeps its full bundle path, and pins the detect library", () => {
+	test("the watcher also matches the command the wrapper execs, keeps its full bundle path, and pins the bundled entry script", () => {
 		const s = keptCliScript();
 		expect(s).toContain("commands/core/");
-		expect(s).toContain(
-			"/Applications/YEN.app/Contents/Resources/lib/ide/common.sh",
-		);
+		expect(s).toContain(CLI_BIN);
 		expect(s).toContain("cli_lib_sha256=");
-		expect(cliPinsScript()).toContain("Contents/Resources/lib/ide/common.sh");
+		expect(cliPinsScript()).toContain("Contents/Resources/bin/yen");
 	});
 
 	test("U1b repeats U1, and the control clone runs the same timeline with no YEN", () => {
