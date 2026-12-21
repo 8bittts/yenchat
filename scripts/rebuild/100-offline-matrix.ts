@@ -14,8 +14,11 @@
 // writes no record when a sample is above LOAD_LIMIT or cannot be read.
 // Without `--run` it judges the record offline: a product file, a manifest or
 // a test file that changed since the run, and a host load that the record
-// does not state or that passed the limit, are findings.
-// Prints RAN|offline-matrix|files=<n> rows=<n> both=<n> no_product=<n> recorded=<n> release_causes=<n> findings=0.
+// does not state or that passed the limit, are findings. Without `--check` it
+// first writes the status of each row that `lib/matrix-records.ts` judges
+// from the committed records (`RECORD_ROWS`); `--check` fails when a
+// committed row differs from what its judge gives.
+// Prints RAN|offline-matrix|files=<n> rows=<n> both=<n> no_product=<n> recorded=<n> recorded_vt=<n> release_causes=<n> findings=0.
 
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -34,15 +37,17 @@ import {
 import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
-import { setRows } from "./lib/exit-data";
+import { setRows, writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, git, REPO_ROOT } from "./lib/host";
-import { MATRIX_SETS, type MatrixRow } from "./lib/host-exit";
+import { MATRIX_SETS, type MatrixRow, vtReason } from "./lib/host-exit";
 import { hostInputs } from "./lib/host-inputs";
 import {
 	type MatrixRecords,
 	RECORD_JUDGES,
 	readMatrixRecords,
 	recordFindingsOf,
+	recordRowFindings,
+	recordRowWrites,
 } from "./lib/matrix-records";
 import {
 	type FileRun,
@@ -176,22 +181,41 @@ export function recordFindings(root: string, record: OfflineRecord): string[] {
 	return out;
 }
 
-/** What the committed records say about this tree: the rows whose test ran, and the rows a record of each build answers. */
+/** The IDs of the matrix rows that depend on the VT backend (`VT_RULES`). */
+function vtDependent(root: string): Set<string> {
+	return new Set(
+		MATRIX_SETS.flatMap((s) =>
+			(setRows(root, s) as unknown as MatrixRow[])
+				.filter((row) => vtReason(s, row))
+				.map((row) => row.id),
+		),
+	);
+}
+
+/**
+ * What the committed records say about this tree: the rows whose test ran,
+ * and the rows a record of each build answers. A judged row that depends on
+ * the VT backend is counted apart (`vtRecorded`), because the Phase 3 count
+ * holds only the rows that do not.
+ */
 export function offlineVerdict(
 	root: string,
 	records: MatrixRecords = readMatrixRecords(root),
-): ReturnType<typeof judge> & { recorded: string[] } {
+): ReturnType<typeof judge> & { recorded: string[]; vtRecorded: string[] } {
 	const rec = json<OfflineRecord>(root, OFFLINE_RECORD);
-	const recorded = Object.keys(RECORD_JUDGES).sort();
-	const v = judge(matrixRows(root), rec, RELEASE_CAUSES, new Set(recorded));
+	const judged = Object.keys(RECORD_JUDGES).sort();
+	const vt = vtDependent(root);
+	const v = judge(matrixRows(root), rec, RELEASE_CAUSES, new Set(judged));
 	return {
 		...v,
 		findings: [
 			...recordFindings(root, rec),
 			...v.findings,
 			...recordFindingsOf(records),
+			...recordRowFindings(root, records),
 		],
-		recorded,
+		recorded: judged.filter((id) => !vt.has(id)),
+		vtRecorded: judged.filter((id) => vt.has(id)),
 	};
 }
 
@@ -370,12 +394,18 @@ async function main(): Promise<void> {
 			process.exit(1);
 		}
 	}
+	if (!process.argv.includes("--check"))
+		writeOrCheck(
+			REPO_ROOT,
+			recordRowWrites(REPO_ROOT, readMatrixRecords(REPO_ROOT)),
+			false,
+		);
 	const rows = matrixRows(REPO_ROOT);
 	const { findings, ...verdict } = offlineVerdict(REPO_ROOT);
 	for (const f of findings) console.error(`FAIL|offline-matrix|${f}`);
 	const total = [...rows.values()].flat().length;
 	console.log(
-		`${findings.length === 0 ? "RAN" : "FAIL"}|offline-matrix|files=${rows.size} rows=${total} both=${verdict.both.length} no_product=${verdict.noProduct.length} recorded=${verdict.recorded.length} release_causes=${RELEASE_CAUSES.length} findings=${findings.length}`,
+		`${findings.length === 0 ? "RAN" : "FAIL"}|offline-matrix|files=${rows.size} rows=${total} both=${verdict.both.length} no_product=${verdict.noProduct.length} recorded=${verdict.recorded.length} recorded_vt=${verdict.vtRecorded.length} release_causes=${RELEASE_CAUSES.length} findings=${findings.length}`,
 	);
 	if (findings.length > 0) process.exit(1);
 }

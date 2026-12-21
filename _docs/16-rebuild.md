@@ -3268,9 +3268,17 @@ A test that fails on 1.313 needs an entry in `scripts/rebuild/lib/offline-matrix
 A file that passes with no product file tests a script or a document of the repository, so it says nothing about a build, and its rows are counted apart.
 A bundle carries no copy of a compiled source, so the overlays and the thumbnail helpers come from the sources of each build: the host inputs bind them to the candidate, and the app commit binds them to 1.313.
 
-Six rows ask about a signed or a running app, and `scripts/rebuild/lib/matrix-records.ts` judges them from the committed records: the fingerprint scan, the login shell of a persistent pane, and the architecture, entitlements, `Info.plist` and structure of the bundle (`tests/260-matrix-records.test.ts`).
+Seven rows ask about a signed or a running app, and `scripts/rebuild/lib/matrix-records.ts` judges them from the committed records: the fingerprint scan, the login shell of a persistent pane, the architecture, entitlements, `Info.plist` and structure of the bundle, and the engine's shell resources (`tests/260-matrix-records.test.ts`).
 The `Info.plist` row reads the build-toolchain cause for its 7 keys ([Build toolchain](#build-toolchain)).
+The shell-resources row compares the file names under the 8 resource folders of `root.json` with the release's list.
+It reads the terminfo clause from the guest automation runs of the signed candidate (`au-shell-candidate-*`): in each shell `infocmp -x xterm-yen` exits 0, and with `TERMINFO` and `TERMINFO_DIRS` unset it finds no entry.
+That row depends on the VT backend, so the receipt counts it as `recorded_vt` and the Phase 3 exit leaves it out (`tests/256-offline-matrix.test.ts`).
 A row a record judges is counted by that record alone, also when its test ran on both builds, and a failure of that test is still a finding (`tests/256-offline-matrix.test.ts`).
+
+Without `--check`, `100` writes the status of each row in `RECORD_ROWS`: every judged row except the login-shell row, which `13-runtime-capture-rows.ts` writes.
+A row with no finding passes and names the records its judge read; a row with a finding stays pending with the finding in its notes.
+`EPV-artifact-fingerprints` stays pending: no record says which rule of `scripts/lib/fingerprint-allowlist.txt` covered each finding of the scan, so the clause that every allowlist entry is used has no evidence.
+`--check` fails when a committed row differs from what its judge gives.
 
 The tests of 185 rows ran on both builds, and the records judge 6 more.
 An automated row that neither covers says in its `notes` which guest runner, native suite or step of the operator shows it, or which defect both builds have.
