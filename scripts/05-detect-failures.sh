@@ -21,6 +21,7 @@ source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 source "$REPO_ROOT/scripts/lib/release-constants.sh"
 source "$REPO_ROOT/scripts/lib/copy-on-select-compat.sh"
 source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
+source "$REPO_ROOT/scripts/lib/appcast-notes.sh"
 ## privileged-surface-utils.sh — no longer needed here (promoted to 03-verify-components.sh)
 
 FAILED=0
@@ -1009,6 +1010,7 @@ if [ -f "$APPCAST_XML" ]; then
         fail "Appcast EdDSA signature does not verify against $RELEASE_DMG"
     fi
     [ -n "$VERSION_FILENAME" ] && ! grep -q "yen-${VERSION_FILENAME}.dmg" "$APPCAST_XML" && fail "Appcast version mismatch"
+    APPCAST_NOTES_ISSUE="$(verify_appcast_plain_notes "$APPCAST_XML")" || fail "Appcast notes: $APPCAST_NOTES_ISSUE"
 fi
 
 # Notarization

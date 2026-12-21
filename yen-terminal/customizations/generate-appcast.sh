@@ -23,6 +23,7 @@ APPCAST_FILE="$RELEASE_DIR/appcast.xml"
 source "$REPO_ROOT/scripts/lib/release-constants.sh"
 source "$REPO_ROOT/scripts/lib/version-utils.sh"
 source "$REPO_ROOT/scripts/lib/mount-utils.sh"
+source "$REPO_ROOT/scripts/lib/appcast-notes.sh"
 
 source "$REPO_ROOT/yen-cli/lib/macos-version.sh"
 
@@ -66,6 +67,17 @@ fi
 RELEASE_DATE=$(get_version_json_string "$VERSION_JSON" "releaseDate")
 MIN_OS=$(get_version_json_string "$VERSION_JSON" "minOS")
 NOTES=$(get_version_json_string "$VERSION_JSON" "notes")
+
+# The app shows the feed notes as plain text: the customer line from
+# lib/release-notes/release-notes-copy.ts, else the one-line version.json notes.
+if ! command -v bun >/dev/null 2>&1; then
+    echo "  ERROR: bun not found (it reads the release copy for the appcast notes)"
+    exit 1
+fi
+if ! RELEASE_NOTES_TEXT=$(bun "$REPO_ROOT/scripts/lib/appcast-release-notes.ts" "$VERSION" "$NOTES"); then
+    echo "  ERROR: No release notes for $VERSION in RELEASE_COPY or version.json"
+    exit 1
+fi
 
 # DMGs are assets of the version's GitHub Release, not files in git.
 DOWNLOAD_URL="$(github_release_asset_url "$VERSION" "$DMG_FILENAME")"
@@ -156,7 +168,7 @@ fi
 # like today's behavior if anything here fails). Sparkle's vendored
 # generate_appcast computes BinaryDelta patches from past DMGs; we only keep its
 # <sparkle:deltas> fragment and splice it into our own hand-rolled appcast item,
-# since our item needs custom styled notes + version/minOS validation that
+# since our item needs plain-text notes + version/minOS validation that
 # generate_appcast doesn't know how to produce.
 # ----------------------------------------------------------------------------
 DELTA_FRAGMENT=""
@@ -251,8 +263,8 @@ else
     PUB_DATE=$(date "+%a, %d %b %Y %H:%M:%S %z")
 fi
 
-# Escape notes for XML CDATA (should be safe already, but just in case)
-NOTES_ESCAPED=$(echo "$NOTES" | sed 's/]]>/]]]]><![CDATA[>/g')
+# Split any "]]>" so the notes cannot end the CDATA section.
+NOTES_ESCAPED=$(printf '%s' "$RELEASE_NOTES_TEXT" | sed 's/]]>/]]]]><![CDATA[>/g')
 
 cat > "$APPCAST_FILE" << EOF
 <?xml version="1.0" encoding="utf-8"?>
@@ -266,18 +278,7 @@ cat > "$APPCAST_FILE" << EOF
             <link>https://yen.chat</link>
             <sparkle:version>$VERSION_INT</sparkle:version>
             <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
-            <description><![CDATA[
-                <style>
-                    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 12px; }
-                    h2 { font-size: 16px; margin: 0 0 8px 0; color: #ff5100; }
-                    .quip { color: white; margin-bottom: 12px; }
-                    .tech { background: #f5f5f5; padding: 8px 12px; border-radius: 6px; font-size: 13px; }
-                    .tech strong { color: #333; }
-                </style>
-                <h2>YEN $VERSION</h2>
-                <p class="quip">$NOTES_ESCAPED</p>
-                <p class="tech"><strong>Full release notes:</strong> <a href="https://blog.yen.chat/releases">blog.yen.chat/releases</a></p>
-            ]]></description>
+            <description sparkle:format="plain-text"><![CDATA[$NOTES_ESCAPED]]></description>
             <pubDate>$PUB_DATE</pubDate>
 $ENCLOSURE_BLOCK
             <sparkle:minimumSystemVersion>$MIN_OS</sparkle:minimumSystemVersion>
@@ -298,5 +299,10 @@ XMLLINT_OUTPUT=$(xmllint --noout "$APPCAST_FILE" 2>&1) || XMLLINT_STATUS=$?
 if [ "$XMLLINT_STATUS" -ne 0 ]; then
     echo "  ERROR: Appcast XML validation failed"
     echo "  $XMLLINT_OUTPUT"
+    exit 1
+fi
+
+if ! APPCAST_NOTES_ISSUE=$(verify_appcast_plain_notes "$APPCAST_FILE"); then
+    echo "  ERROR: Appcast notes: $APPCAST_NOTES_ISSUE"
     exit 1
 fi
