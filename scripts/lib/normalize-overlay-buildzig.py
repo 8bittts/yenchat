@@ -3,10 +3,9 @@
 diffed against pristine upstream in 10-update-ghostty.sh [3a/5].
 
 Only these exact, intentional customizations are normalized:
-  1. The "// YEN Custom Resources" block through "yen_custom.install();".
-  2. "// YEN:" comment runs (the first line carries the marker; following
+  1. "// YEN:" comment runs (the first line carries the marker; following
      "//" lines belong to the same comment).
-  3. Branded literals: yen-vt-static.lib, libyen-vt.a, include/yen paths,
+  2. Branded literals: yen-vt-static.lib, libyen-vt.a, include/yen paths,
      install_subdir "yen", <yen/vt.h>, and the c_deps header keys
      .@"yen-h" / .@"yen-vt-h" (c_deps.zig is branded; this overlay is not).
 Anything else left over is upstream drift and the caller fails closed.
@@ -31,15 +30,8 @@ COMMENT = re.compile(r"^\s*//")
 
 def normalize(text: str) -> str:
     out = []
-    in_block = False
     in_yen_comment = False
     for line in text.splitlines():
-        if "// YEN Custom Resources" in line:
-            in_block = True
-        if in_block:
-            if "yen_custom.install();" in line:
-                in_block = False
-            continue
         if re.match(r"^\s*// YEN:", line):
             in_yen_comment = True
             continue

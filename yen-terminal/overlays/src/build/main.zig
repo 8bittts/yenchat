@@ -2,7 +2,7 @@
 //! and spaghetti, so this package extracts the build logic into smaller,
 //! more manageable pieces.
 //!
-//! YEN NOTE: This overlay adds YENCustomResources import and references
+//! YEN NOTE: This overlay keeps upstream's declaration names and references
 //! the renamed YEN*.zig files (branding renames Ghostty*.zig → YEN*.zig).
 
 pub const gtk = @import("gtk.zig");
@@ -27,9 +27,6 @@ pub const HelpStrings = @import("HelpStrings.zig");
 pub const LibVtPackages = @import("LibVtPackages.zig");
 pub const SharedDeps = @import("SharedDeps.zig");
 pub const UnicodeTables = @import("UnicodeTables.zig");
-
-// YEN Custom Resources - bundles CLI, commands, themes, etc. into YEN.app
-pub const YENCustomResources = @import("YENCustomResources.zig");
 
 // Steps
 pub const LibtoolStep = @import("LibtoolStep.zig");

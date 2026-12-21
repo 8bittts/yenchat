@@ -523,9 +523,8 @@ if [ -d overlays ]; then
     echo "  Overlay pairs: ${OVERLAY_PAIR_COUNT} tracked, upstream unchanged."
 
     # Build.zig drift gate (fail-closed). The overlay legitimately diverges from
-    # upstream ONLY by YEN's documented customizations: the YEN Custom Resources
-    # block, "// YEN:" comments, and the branded libyen-vt / include/yen /
-    # <yen/vt.h> literals. scripts/lib/normalize-overlay-buildzig.py reverses
+    # upstream ONLY by YEN's documented customizations: "// YEN:" comments
+    # and the branded libyen-vt / include/yen / <yen/vt.h> literals. scripts/lib/normalize-overlay-buildzig.py reverses
     # exactly those, and the result is compared against the freshly downloaded
     # upstream build.zig; anything left over is upstream-side drift that the
     # overlay copy would SILENTLY DROP.

@@ -252,7 +252,7 @@ pub fn build(b: *std.Build) !void {
 
         if (native_freestanding) {
             b.getInstallStep().dependOn(&b.addInstallDirectory(.{
-                // YEN: apply-overlays.sh renames include/ghostty to include/yen.
+                // YEN: prepare-engine.sh renames include/ghostty to include/yen.
                 .source_dir = b.path("include/yen"),
                 .install_dir = .header,
                 .install_subdir = "yen",
@@ -346,14 +346,6 @@ pub fn build(b: *std.Build) !void {
         );
         if (config.emit_macos_app) {
             macos_app.install();
-
-            // YEN Custom Resources - bundle config, CLI, commands, lib into YEN.app
-            // This replaces the post-build finalize-build.sh modifications
-            const yen_custom = try buildpkg.YENCustomResources.init(b);
-            // Make YEN custom resources run after the macOS app is copied
-            yen_custom.dependOn(&macos_app.copy.step);
-            // Add to install step so it runs as part of `zig build`
-            yen_custom.install();
         }
     }
 
@@ -445,7 +437,7 @@ pub fn build(b: *std.Build) !void {
             .filters = test_filters,
             .test_runner = test_runner,
         });
-        // YEN: apply-overlays.sh brands src/build/c_deps.zig, so its header
+        // YEN: prepare-engine.sh brands src/build/c_deps.zig, so its header
         // keys are yen-h / yen-vt-h and the headers live under include/yen.
         try c_deps.add(b, .@"yen-vt-h", mod_vt_test.root_module, &config, .{});
         addShardedTestRuns(b, &config, mod_vt_test, test_lib_vt_step, test_shards);
