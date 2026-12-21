@@ -108,8 +108,7 @@ struct CommandQuery: EntityQuery {
             guard let terminal = terminalMap[id.terminalId],
                   let command = resolveAutomationCommandIdentity(
                       id.actionIdentity,
-                      commands: commands,
-                      allowLegacyActionKeyFallback: true
+                      commands: commands
                   ) else {
                 return nil
             }

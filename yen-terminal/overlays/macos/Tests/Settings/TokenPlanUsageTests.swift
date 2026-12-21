@@ -366,8 +366,8 @@ struct TokenPlanUsageTests {
         #expect(TokenTool.codex.menuMeters([short, weekly], at: now) == [weekly])
     }
 
-    @Test func savedDisplayChoicesSurviveTheRename() {
-        #expect(TokenMenuDisplay(stored: "Plan limits") == .rotating)
+    @Test func savedDisplayChoicesReadBackAndUnknownOnesFallBackToTotal() {
+        #expect(TokenMenuDisplay(stored: "Rotating limits") == .rotating)
         #expect(TokenMenuDisplay(stored: "Top provider") == .provider)
         #expect(TokenMenuDisplay(stored: nil) == .total)
         #expect(TokenMenuDisplay(stored: "unknown") == .total)

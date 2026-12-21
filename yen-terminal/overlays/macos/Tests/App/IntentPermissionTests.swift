@@ -225,24 +225,16 @@ struct IntentPermissionTests {
         )
     }
 
-    @Test func automationCommandIdentityLegacyFallbackOnlyAppliesWhenRequested() {
+    @Test func automationCommandIdentityIgnoresABareActionKey() {
         let splitLeft = makeAutomationCommand(
             actionKey: "goto_split",
             action: "goto_split:left"
         )
 
         #expect(resolveAutomationCommandIdentity("goto_split", commands: [splitLeft]) == nil)
-
-        let resolved = resolveAutomationCommandIdentity(
-            "goto_split",
-            commands: [splitLeft],
-            allowLegacyActionKeyFallback: true
-        )
-
-        #expect(resolved?.action == "goto_split:left")
     }
 
-    @Test func automationCommandIdentityPrefersExactActionsBeforeLegacyFallback() {
+    @Test func automationCommandIdentityPicksTheExactActionAmongSharedActionKeys() {
         let splitLeft = makeAutomationCommand(
             actionKey: "goto_split",
             action: "goto_split:left"
@@ -254,8 +246,7 @@ struct IntentPermissionTests {
 
         let resolved = resolveAutomationCommandIdentity(
             "goto_split:right",
-            commands: [splitLeft, splitRight],
-            allowLegacyActionKeyFallback: true
+            commands: [splitLeft, splitRight]
         )
 
         #expect(resolved?.action == "goto_split:right")

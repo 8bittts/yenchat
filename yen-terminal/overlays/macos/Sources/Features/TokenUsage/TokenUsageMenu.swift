@@ -492,9 +492,8 @@ enum TokenMenuDisplay: String, CaseIterable {
     static let key = "com.yenchat.yen.tokenUsage.display"
     static let columnsKey = "com.yenchat.yen.tokenUsage.twoColumns"
 
-    /// The saved choice; v1.288 saved the rotating mode as "Plan limits".
     init(stored: String?) {
-        self = stored == "Plan limits" ? .rotating : stored.flatMap(Self.init(rawValue:)) ?? .total
+        self = stored.flatMap(Self.init(rawValue:)) ?? .total
     }
 
     /// The menu bar text before the mark. Rotating shows today's total and one current plan

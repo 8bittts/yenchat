@@ -122,8 +122,7 @@ private func resolveAllowlistedAutomationActions() -> Set<String> {
 
 func resolveAutomationCommandIdentity(
     _ identity: String,
-    commands: [YEN.Command],
-    allowLegacyActionKeyFallback: Bool = false
+    commands: [YEN.Command]
 ) -> YEN.Command? {
     let normalized = normalizedAutomationAction(identity)
     guard !normalized.isEmpty else { return nil }
@@ -135,14 +134,6 @@ func resolveAutomationCommandIdentity(
         normalizedAutomationAction($0.action) == normalized
     }) {
         return isAutomationCommandBlocked(exactMatch) ? nil : exactMatch
-    }
-
-    guard allowLegacyActionKeyFallback else { return nil }
-
-    if let legacyMatch = supportedCommands.first(where: {
-        normalizedAutomationAction($0.actionKey) == normalized
-    }) {
-        return isAutomationCommandBlocked(legacyMatch) ? nil : legacyMatch
     }
 
     return nil
