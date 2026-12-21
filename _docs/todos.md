@@ -81,6 +81,8 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
   The fork misses the engine's strip of control characters from the working-directory report, so a directory name can carry an escape sequence to the terminal; take that fix first.
   The fork's `ssh` wrapper calls `yen +ssh-cache`, which the CLI never handled, so the terminfo cache never hits; let `yen +ssh` and `yen +ssh-cache` reach the app executable, as the engine's scripts expect.
   A new pane starts no process at shell start or on `cd`, prints nothing, and leaves a user's own functions, aliases and `ZDOTDIR` intact.
+  The engine's script sets a blinking bar cursor at the prompt when the config has no `shell-integration-features` line, which is every config that Settings never saved; the fork kept the default cursor, so decide the default before the fork goes.
+  `scripts/rebuild/lib/duty-ledger.ts`, `host-inherited.ts`, `isolation-data.ts` and `upgrade-inventory.ts` cite the fork's `.zshenv` and move with it.
 - [ ] **Record the custom app icon opt-out.** Add the `macos-icon` row to the [baseline decisions](#ghostty-feature-baseline-decisions) and to [04-security.md](04-security.md#ghostty-feature-baseline).
   No code resets an old record: a custom icon that a build before `1.271` stored can stay on the Dock tile until the next login, and the release note says so.
 - [ ] **Edit the inherited files the removals left.** An inherited file is now edited in place (`53-tracked-host.ts --write`, then `--check`).
@@ -168,19 +170,23 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
   A fresh install works, and a Sparkle update from `1.313` works through staging.
   The release checks pass, and the operator does one sitting at the guest's screen.
   Then rewrite each item of Phases 1 to 7 below against the ruling: the upgrade rows, the rollback rehearsal, the kept-shell rows and the `1.313` parity comparisons are the first candidates to retire.
-- [ ] **Land the IDE row retirement.** A branch of 38 commits retires the IDE rows by a product decision table, but it was built before the inherited-source change and the later removals.
-  Apply it again on the current tree: its host plan commits are obsolete there, and each generated record is regenerated, not merged.
-- [ ] **Remove the harness of removed features.** Delete `scripts/rebuild/113-guest-web-fix.ts`, `scripts/rebuild/lib/guest-web-fix.ts`, `tests/316-guest-web-fix.test.ts` and `tests/215-ide-detect-no-developer-tools.test.ts`.
+- [ ] **Finish the row retirement for the other removals.** The IDE rows are retired by a product decision table (`41-entry-coverage.ts` reads 445 retired items and 112 retired rows, with no item uncovered), and `validate.ts` has no finding on 20,294 rows.
+  `40-entry-universe.ts` now gives 73 fewer CLI rows than the committed entry sets hold, for `bios`, `yengit` and `web`; regenerate the sets, then rerun `41`, `validate.ts`, `tests/194` and `tests/375`.
+  `41` has 15 findings: rows of the browser, Screenshot, the wallpaper's YouTube source, the welcome banner and the update command, and `ECA-yengit-review`, which cites a deleted test.
+  `64-shipping-commits.ts` has 90 product commits with no upgrade decision.
+  The guest records that held IDE facts need a rerun on the new signed build: the two upgrade runs with the IDE state, the candidate runtime, the pane contracts, the 6 shell automation records, the CLI contracts and the candidate gates.
+- [ ] **Remove the harness of removed features.** Delete `scripts/rebuild/113-guest-web-fix.ts`, `scripts/rebuild/lib/guest-web-fix.ts` and `tests/316-guest-web-fix.test.ts`.
   `tests/269` reads the `btop` vendor folder and passes only where an old vendored binary is still on disk; give it a tool that ships.
   `rebuild/rows/candidate-gates.jsonl` still names the prototype package until the next `08 --run`.
 - [ ] **Fix the guest harness faults.** `119-guest-tests.ts` refuses its own record because the captured output holds addresses and a host name; strip them at capture.
   Give `105-guest-telemetry-watch.ts` a `--check`.
   Confirm that the telemetry control, which holds 1 of its 2 facts, and the session-directory control, which holds 2 of 5, meet the control rule.
-- [ ] **Make the suite pass on the trimmed tree.** `bun run test` runs 5,991 tests there and 191 fail, all in 26 files that check rebuild records or the guest harness; lint, types, the policy lane and every other test file pass.
+- [ ] **Make the suite pass on the trimmed tree.** `bun run test` runs 5,994 tests there and 170 fail, in 25 files that check rebuild records or the guest harness; lint, types, the policy lane and every other test file pass.
+  One of the 25, `tests/162`, times out only under the parallel run and passes alone.
   The `zmx` build input id drifted (`tests/119`, `216`); the one `zmx` vendor step clears it.
   A record names the earlier candidate or its receipts (`tests/212`, `237`, `253`, `256`); it renews with the new signed build.
-  A generated row set or record differs from what the tracked sources give now (`tests/194`, `196`, `202`, `203`, `209`, `213`, `218`, `222`, `225`, `240`, `245`); regenerate each with its generator after the ruling, never by hand.
-  A test reads a removed file or expects a removed behavior (`tests/215`, `219`, `242`, `252`, `271`, `278`, `304`, `305`, `328`); retire or retarget each with the ruling, and name the changed requirement in the commit.
+  A generated row set or record differs from what the tracked sources give now (`tests/194`, `196`, `202`, `203`, `209`, `213`, `222`, `225`, `240`, `245`, `375`); regenerate each with its generator after the ruling, never by hand.
+  A test reads a removed file or expects a removed behavior (`tests/219`, `252`, `271`, `278`, `304`, `305`, `328`); retire or retarget each with the ruling, and name the changed requirement in the commit.
   Never loosen an assertion to clear one of these.
 
 #### Phase 1 — Establish the reference and the acceptance matrix

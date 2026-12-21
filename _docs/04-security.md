@@ -192,7 +192,6 @@ Re-check each of these when the owning file is re-synced:
 - Bash shell integration deduplicates hooks with `__yen_append_unique_hook`.
 - Bash and zsh shell integration delete the per-invocation SSH `ControlPath` temp directory.
 - `pdf-native.yazi` and `video-native.yazi` bound their metadata caches to 512 entries.
-- `git.yazi` caps tracked directory state at 2048 entries and prunes orphaned repo caches.
 - `code-guard.yazi` downgrades very large or minified files to plain wrapped preview.
 
 ### Upstream Branding Residues (Accepted)

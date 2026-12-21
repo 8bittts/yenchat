@@ -44,11 +44,13 @@ For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-sele
 | Plugin | Role | Bounds and failure behavior |
 |--------|------|-----------------------------|
 | `code-guard.yazi` | Wraps upstream `code` preview | Files over 1 MB or minified fall back to plain wrapped text (64 KB sample, decision cache by path+length+mtime, 64-entry line cache) |
-| `git.yazi` | Git status column | At most 2048 tracked directories with per-scope refcounted pruning; a failed git call degrades without breaking init |
 | `archive-native.yazi` | Archive listing through macOS `bsdtar` | 128-entry cache, 5000 indexed entries, visible slice only; renders `(empty archive)` or an error widget |
-| `extract-native.yazi` | Extraction, started by the `ya pub extract-native` opener | `init.lua` must call its `setup()`, or Yazi refuses the message; temp directory and tidy pass, strips `__MACOSX`, cleans up on failure |
+| `search-guard.yazi` | The `s` and `S` search keys, through the user's own `fd` and `rg` | Asks for the query itself and emits `search_do`, because Yazi drops the query of a `search` that a plugin emits; without the tool it shows one notice and starts nothing |
 | `video-native.yazi`, `pdf-native.yazi` | Thumbnails through `yen-vidthumb` and `yen-pdfthumb` | 512-entry metadata caches, preload-owned rendering, honors `image_delay` and preview bounds; a helper failure never breaks the session |
 | `svg-native.yazi` | SVG thumbnails through `yen-svgthumb`, which inflates `.svgz` itself (64 MB cap) | A failed render logs `ya.err` and shows an error widget |
+
+Extraction is not a plugin: the `extract` opener runs the bundled `yen-yazi-extract`, because an opener runs only a shell command and YEN ships no `ya` client.
+It extracts beside the archive with macOS `bsdtar` in a temporary folder, drops `__MACOSX`, never overwrites a name in use, and fails on an encrypted archive instead of waiting for a passphrase.
 
 Each plugin keeps upstream's `peek`/`preload`/`seek` shape and changes only its backend; `image_quality` is unapplied because the helpers emit PNG.
 The SVG rules sit above the archive rules in `prepend_previewers`, because a `.svgz` file has the mime type `application/gzip` and the first matching rule wins.
