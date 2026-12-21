@@ -64,7 +64,6 @@ const ALLOWED = new Map<string, string[]>([
 		"_docs/12-commands.md",
 		[
 			"`yen ide` and `yen agents`, with any arguments, print `<name>: retired YEN command; use the dedicated app or current workflow instead` on standard error and exit 127; they print nothing on standard output and start no other process (`tests/340-retired-cli-commands.test.ts`).",
-			"In YEN shells, `yenide` and `yenwhy` print the same line and return 127.",
 			"YEN and its CLI never read, write, move or delete `~/.config/yen/ide` or `~/.config/yen/agents`.",
 		],
 	],
