@@ -891,15 +891,15 @@ NESTED_IDS
     # CLI init commands work
     INIT_ZSH=$("$RESOURCES/bin/yen" init zsh 2>&1 || echo "")
     echo "$INIT_ZSH" | grep -q "yen()" || fail "CLI init zsh broken"
-    echo "$INIT_ZSH" | grep -q "lazygit()" || fail "CLI init zsh missing lazygit shell wrapper"
-    echo "$INIT_ZSH" | grep -q "gitlazy()" || fail "CLI init zsh missing gitlazy shell wrapper"
-    echo "$INIT_ZSH" | grep -q "yengit()" || fail "CLI init zsh missing yengit shell wrapper"
-    echo "$INIT_ZSH" | grep -q "gityen()" || fail "CLI init zsh missing gityen shell wrapper"
+    echo "$INIT_ZSH" | grep -q "browse()" || fail "CLI init zsh missing browse shell wrapper"
 
     CLI_HELP=$("$RESOURCES/bin/yen" help 2>&1 || echo "")
-    echo "$CLI_HELP" | grep -q "gitlazy" || fail "CLI help missing gitlazy command"
-    echo "$CLI_HELP" | grep -q "yengit" || fail "CLI help missing yengit command"
-    echo "$CLI_HELP" | grep -q "gityen" || fail "CLI help missing gityen command"
+    echo "$CLI_HELP" | grep -qE "^  sessions " || fail "CLI help missing sessions command"
+    # 2.000 removed these names; neither the init output nor the help may offer one.
+    for removed_name in bios btop monitor resources fastfetch fetch fast yengit lazygit gitlazy gityen web update chat mail email calendar; do
+        echo "$INIT_ZSH" | grep -q "^${removed_name}()" && fail "CLI init zsh still defines removed name: $removed_name"
+        echo "$CLI_HELP" | grep -qE "^  ${removed_name}( |\$)" && fail "CLI help still lists removed command: $removed_name"
+    done
 
     # Canonical vendor audit doc must match bundled inventory + baselines.
     if [ -f "$REPO_ROOT/scripts/12-verify-vendor-audit.sh" ]; then
