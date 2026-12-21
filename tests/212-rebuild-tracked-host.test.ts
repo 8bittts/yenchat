@@ -92,7 +92,7 @@ const overlay = loaded.plan.find(
 
 describe("committed tracked host", () => {
 	test("every admitted file has one class and at most one host path", () => {
-		expect(loaded.plan.length).toBe(531);
+		expect(loaded.plan.length).toBe(530);
 		const hosts = loaded.plan.map((f) => f.host).filter(Boolean);
 		expect(new Set(hosts).size).toBe(hosts.length);
 		expect(new Set(loaded.plan.map((f) => f.path)).size).toBe(

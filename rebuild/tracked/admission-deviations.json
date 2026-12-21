@@ -324,7 +324,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads DictationCaptureSessionCoordinator,StopSession@macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift; DictationClipboardRestorePolicy,DictationClipboardRestoreScheduler,DictationPasteboardSnapshot@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; DictationInsertionCoordinator@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; DictationOverlay@macos/Sources/Features/Dictation/DictationOverlay.swift; DictationPermissionController@macos/Sources/Features/Dictation/DictationPermissionController.swift; DictationPermissionMenuPolicy@macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift; DictationTranslationPostProcessor,DictationTranslationResult,FallbackReason@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; Status@macos/Sources/Features/Sessions/TailscalePeers.swift",
+			"cause": "reads AppDelegate,terminate@macos/Sources/App/AppDelegate.swift; DictationCaptureSessionCoordinator,StopSession@macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift; DictationClipboardRestorePolicy,DictationClipboardRestoreScheduler,DictationPasteboardSnapshot@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; DictationInsertionCoordinator@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; DictationOverlay@macos/Sources/Features/Dictation/DictationOverlay.swift; DictationPermissionController@macos/Sources/Features/Dictation/DictationPermissionController.swift; DictationPermissionMenuPolicy,DictationRecoveryToastPolicy@macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift; DictationTranslationPostProcessor,DictationTranslationResult,FallbackReason@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; DisabledFeatureToast@macos/Sources/Helpers/DisabledFeatureToast.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; Status@macos/Sources/Features/Sessions/TailscalePeers.swift; terminalToastHostWindowNumber@macos/Sources/App/AppDelegate+NotificationSound.swift",
 			"path": "macos/Sources/Features/Dictation/DictationController.swift",
 			"recorded_order": 46,
 			"source": "resolver"
@@ -359,7 +359,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads DictationController,LocalServiceIssue,MenuState@macos/Sources/Features/Dictation/DictationController.swift",
+			"cause": "reads DictationController,LocalServiceIssue,MenuState@macos/Sources/Features/Dictation/DictationController.swift; SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift",
 			"path": "macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift",
 			"recorded_order": 46,
 			"source": "resolver"
@@ -569,7 +569,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads LayoutTemplate@macos/Sources/Features/Settings/LayoutTemplate.swift",
+			"cause": "reads DictationEnablement@macos/Sources/Features/Dictation/DictationController.swift; LayoutTemplate@macos/Sources/Features/Settings/LayoutTemplate.swift",
 			"path": "macos/Sources/Features/Settings/KeybindRegistry.swift",
 			"recorded_order": 46,
 			"source": "resolver"
@@ -1612,7 +1612,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads AccessibilityPresentation,DictationAudioLevelView,DictationOverlay@macos/Sources/Features/Dictation/DictationOverlay.swift; Action,DictationClipboardRestoreScheduler,DictationPasteboardSnapshot@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action,allCases@macos/Sources/YEN/Ghostty.Input.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/YEN/Ghostty.Action.swift; AppIsActiveProvider,BackgroundRecoveryReporter,CapturedInsertionTargetDescriptor@macos/Sources/Features/Dictation/DictationController.swift; CapturedInsertionTargetDescriptor,ClipboardRestorePlan,DictationInsertionCoordinator@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; DictationCaptureSessionCoordinator@macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift; DictationPasteExecutor@macos/Sources/Features/Dictation/DictationPasteExecutor.swift; DictationPermissionController@macos/Sources/Features/Dictation/DictationPermissionController.swift; DictationPermissionMenuPolicy@macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift; DictationTranslationAssetPreparer,DictationTranslationAvailability,DictationTranslationEngine@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; Error@macos/Tests/Helpers/TemporaryConfig.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift",
+			"cause": "reads AccessibilityPresentation,DictationAudioLevelView,DictationOverlay@macos/Sources/Features/Dictation/DictationOverlay.swift; Action,DictationClipboardRestoreScheduler,DictationPasteboardSnapshot@macos/Sources/Features/Dictation/DictationClipboardRestore.swift; Action,allCases@macos/Sources/YEN/Ghostty.Input.swift; Action@macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift; Action@macos/Sources/YEN/Ghostty.Action.swift; AppIsActiveProvider,BackgroundRecoveryReporter,CapturedInsertionTargetDescriptor@macos/Sources/Features/Dictation/DictationController.swift; CapturedInsertionTargetDescriptor,ClipboardRestorePlan,DictationInsertionCoordinator@macos/Sources/Features/Dictation/DictationInsertionCoordinator.swift; DictationCaptureSessionCoordinator@macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift; DictationPasteExecutor@macos/Sources/Features/Dictation/DictationPasteExecutor.swift; DictationPermissionController@macos/Sources/Features/Dictation/DictationPermissionController.swift; DictationPermissionMenuPolicy,DictationRecoveryToastPolicy@macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift; DictationTranslationAssetPreparer,DictationTranslationAvailability,DictationTranslationEngine@macos/Sources/Features/Dictation/DictationTranslationProcessing.swift; Error@macos/Tests/Helpers/TemporaryConfig.swift; SettingsController@macos/Sources/Features/Settings/SettingsController.swift; SettingsPane@macos/Sources/Features/Settings/SettingsPanel.swift",
 			"path": "macos/Tests/Settings/DictationPermissionStateTests.swift",
 			"recorded_order": 46,
 			"source": "resolver"
