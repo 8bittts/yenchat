@@ -874,7 +874,7 @@ The outcome is `stop` when a comparable threshold fails and `continue` when at l
 It is `undecided` while a row is `pending-operator` or `inconclusive`, while a pane capability that does not work has no `CAP` row that names it, or when no pair is comparable; `undecided_by` lists each such row.
 The generator refuses a record that says `continue` while a comparable threshold fails, or `stop` or `continue` while a row it needs is pending.
 The adapter tradeoff counts code size, not a budget, so the rule reads it as context only.
-The record states evidence; the operator's decision to ship on the extracted host answers the threshold question, because the pane budgets served only the direct backend ([Phase 4 exit decision](#phase-4-exit-decision)).
+The record states evidence; the operator's decision to ship on the extracted host answers the threshold question, because the pane budgets served only the direct backend ([todos.md](todos.md#direct-libghostty-vt-backend)).
 
 No pane measurement uses a budget's method, so no pair is comparable.
 The pane times `swift build` of its own package, not the engine and app built from source, prints 59,088 bytes headless, not 32 MiB through a window, and reports a peak resident set, not `phys_footprint`.
@@ -1952,7 +1952,7 @@ The default mode writes `parity.json` and the rows only when the judgment has no
 On the bundle side it fails on a parity record of another tar or manifest than `root.json` names, an entry whose raw digest is not the receipt's, a candidate built from other host inputs than the tree's, a bundle or Mach-O file whose recorded signature is not ad hoc, a difference with no cause or two, and a cause whose fact does not hold or that explains no difference.
 On the guest side it fails on a probe of `GUEST_REFERENCES` with no candidate record or with two, a record that is not a finished probe of the signed copy, a fact the reference record holds and the candidate's record does not, a sessions record whose process tree contradicts its preference, a record from another macOS build or `/usr/bin/git`, and a private token, decoded replies included (`tests/237-candidate-parity.test.ts`).
 A fact only the candidate's record holds is counted as not recorded: the release's home and repo records hold no window, pane shell, crash or process-tree fact, so those facts compare with the checkout-built host's records alone.
-`VRO-app-stream-handler` names `parity.json` as candidate evidence and stays `pending`, because the candidate still links the engine through YENKit, not `yen-vt`.
+`VRO-app-stream-handler` names `parity.json` as candidate evidence and stays `pending`, because the candidate still links the engine through YENKit, not the released library.
 
 ```bash
 bun scripts/rebuild/49-candidate-parity.ts --bundle <empty scratch dir> --tar <dir>/YEN-candidate.tar
@@ -2839,40 +2839,6 @@ The negative control changes one input byte and requires a difference.
 A file fails with two families, an engine import the release headers do not declare, no engine in the app or zmx, or an engine in any other file; `--direct` also fails on internal-framework symbols.
 On the 1.313 reference all 18 Mach-O files match the artifact manifest and pass; the same bundle judged in direct mode fails on the main executable, as it must.
 
-### Library update rehearsal
-
-`77-vt-update-rehearsal.ts --run` rehearses an update of the pinned `libghostty-vt` release in scratch and changes no product file.
-The release host publishes no folder listing, so the script asks for `<version>/SHA256SUMS` at each patch of the pin's minor up to three past the pin, the first three patches of the next minor and the next major, and verifies each list it finds with the pinned minisign key.
-It finds 1.0.0, 1.0.1 and 1.0.2.
-No version it asks for beyond the pin is published, so the rehearsal runs the last real version step, 1.0.1 to 1.0.2; it is a rehearsal of the procedure, not a pending update.
-The fixed list cannot show a release outside it.
-For each release it verifies `SHA256SUMS` with the pinned key and the archive against its signed line, with the verification of `93-vt-pane-run.ts`, and requires the headers of the three slices to be equal.
-It diffs the public headers by declaration (functions, types, callbacks, enum constants, option and data keys, and macros), each compared with comments and spacing removed.
-From 1.0.1 to 1.0.2 no declaration is added or removed, the two version macros change, and `mouse/encoder.h` and `unicode.h` change only in comments, which describe the mouse encoder's last-cell rule and the width of a skin tone modifier.
-It stages `yen-vt` against each release with only `vt-inputs.json` changed, builds it, and runs the suite once with libdispatch strict.
-Staged that way against 1.0.1, 102 of 106 tests fail with `headers are 1.0.1, the package pins 1.0.2`, because `VTLibrary.pinnedVersion` in `Library.swift` is a second pin.
-The script then also edits each package source that quotes the pinned version, and on both releases 104 tests pass and the two gated controls skip.
-So an update edits `yen-vt/vt-inputs.json` and `yen-vt/Sources/YenVT/Library.swift`, and no other package file.
-The script compiles the driver of `76-vt-replay.ts` against each release and replays the 39 streams at the ten chunkings with its comparison.
-A driver run that crashes is recorded with its exit status, signal and panic line: the same crash in both releases is a result, and a crash in one release only is an exit difference.
-All 672 key cells are equal across the two releases, 370 of the 390 runs leave equal states, and the 1.0.2 side equals the committed candidate of `rebuild/replay/run.json` in all 390 runs.
-Both releases panic on `reflow-grapheme-pages` at all ten chunkings (`unexpected copy row failure`), so no release the script found carries `VTC-9f5ca91112c9`.
-`kitty-drag-source` differs at all ten chunkings: 1.0.1 answers the drag commands with `EPERM` errors and answers both queries, and 1.0.2 sends no reply, as the 1.313 engine's library does.
-In those ten runs 1.0.2 gives the reference's exit status and state, so the difference does not fail the update ([Phase 4 exit decision](#phase-4-exit-decision)).
-No stream puts a skin tone modifier after a narrow character, and the driver does not use the mouse encoder, so the replay does not reach the two behaviors the changed comments describe.
-The known differences of the replay, `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, are the same in 1.0.1 and 1.0.2, so no release the script found closes any of them.
-An update of the real pin then reruns `02`, `03`, `10`, `31`, `32`, `76 --run`, `93`, `94 --check`, `95`, `96 --direct`, `78`, `79` and this rehearsal.
-`77 --check` fails when the record's rerun list is not the list in `scripts/rebuild/lib/vt-update-record.ts`, and `tests/230` fails when a numbered script reads the pin and the list does not name it.
-
-Without `--run` the script checks `rebuild/vt-update/rehearsal.json` offline and writes the `vt-update` (`VUR`) rows, one per finding.
-It fails on a pinned side that is not the release `yen-vt/vt-inputs.json` names, an unverified archive, a version whose suite did not run or has a failure the record does not list, a header change the record does not list, a changed package file the record does not list, a replay run that is missing or did not exit 0 and records no crash, and a replay difference the record does not list.
-`tests/230-rebuild-vt-update.test.ts` breaks each rule on a fixture record, and proves the header diff and the state diff on made-up inputs.
-
-```bash
-bun scripts/rebuild/77-vt-update-rehearsal.ts --run --work <empty scratch dir> --from 1.0.1 --to 1.0.2
-bun scripts/rebuild/77-vt-update-rehearsal.ts --check
-```
-
 ## Tracked host
 
 The tracked host is the app's Xcode project as a tracked file: it builds YEN from tracked sources with no overlay step and links the pinned engine artifact without rebuilding it.
@@ -2941,159 +2907,6 @@ bun scripts/rebuild/53-tracked-host.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch> --through all
 bun scripts/rebuild/55-tracked-order.ts --check
 bun scripts/rebuild/56-tracked-ledger.ts --check
-```
-
-## Direct VT pane
-
-`yen-vt/` is a Swift package that hosts one terminal pane on the released `libghostty-vt` XCFramework, wired the way the release's own guides describe.
-It is product code for the rebuilt app, not evidence like `rebuild/pane`, but no shipping build links it until the tracked host adopts it.
-The package targets arm64 macOS at the app's deployment target, builds in Swift 6 language mode with strict concurrency, and holds no parser, cell grid, scrollback or protocol encoder of its own.
-
-### Artifact
-
-`yen-vt/vt-inputs.json` declares the library version, the XCFramework archive name and SHA-256, the `SHA256SUMS` digest and the minisign key; `tests/217-rebuild-vt-pane.test.ts` requires each value to equal the `libghostty_vt` pin in `rebuild/reference.json`.
-`scripts/rebuild/93-vt-pane-run.ts` downloads `SHA256SUMS`, its signature and the archive into a scratch folder, verifies the signature with the pinned key, the archive against the pinned digest and the `SHA256SUMS` line, unzips it with no links allowed, and compares the header version with the pin.
-It then copies the package into scratch, links the framework there as `GhosttyVt.xcframework`, and builds; a missing, unsigned or different artifact fails before `swift build` starts.
-No binary or header enters the repository, and `yen-vt/.gitignore` ignores the link and `.build`.
-
-### Layers
-
-| Layer | Type | Owns |
-|-------|------|------|
-| PTY and child | `PTYProcess`, C target `YenVTPTY` | `forkpty` and `execve` with an explicit argument list, environment and working folder; the window size; the reader; the non-blocking writer; signals to the recorded pid; the exit status; teardown |
-| Terminal handle | `TerminalCore` | The `GhosttyTerminal` handle and every handle that reads it, on one serial queue; every `GhosttyResult` goes through one checking function |
-| Effects | `Effects` | The pty write callback, registered first, then one callback or a recorded off decision per effect option |
-| Renderer | `RenderPipeline`, `FrameDrawer`, `CoreGraphicsDrawer`, `DrawCaches` | The render state, the render hold with its host timeout, the frame model with its row cache, and the drawing behind a protocol with its shaped-row and texture caches |
-| Input | `InputEncoder` | The key, mouse and focus encoders, paste through the library, and the selection gesture |
-| View | `PaneView` | An `NSView` that shows the drawn frame, forwards AppKit key, mouse, focus and size events, and takes input-method marked text through `NSTextInputClient` |
-
-`Pane` composes the layers and is the adapter boundary product code calls.
-Its public API follows the `ADP` operations, not the engine's embedder API, and `rebuild/vt-pane/adapter-coverage.json` records which operations the package provides and which it does not yet.
-
-### Threading model
-
-The conventions page says the library creates no threads, calls on one handle are never thread-safe, and every callback runs on the thread whose call triggered it.
-So one serial queue per pane, the terminal queue, makes every call on the terminal handle, on the handles borrowed from it, and on the key and mouse encoders and the selection gesture, which read the terminal.
-Each entry into the handle checks a queue-specific key and throws when it runs anywhere else, so a call from another thread fails instead of racing; a test makes that call on purpose.
-
-The PTY reader runs on its own queue and hands each chunk to the terminal queue synchronously, so it never reads ahead by more than one chunk.
-When parsing falls behind, the kernel buffer fills and the child blocks in its own `write`, which is the backpressure; nothing in the pane buffers output without a bound.
-Bytes to the PTY go to a writer queue that writes without blocking and keeps the order, because an effect callback must not block.
-The reader starts only after the pane has wired the reply path, so a question in the child's first bytes gets its answer.
-
-Teardown follows two lifetime rules.
-`dispatch_source_create(3)` allows a monitored descriptor to close only after its source's cancel handler has run, so `PTYProcess` closes the PTY when every dispatch source on it has finished cancelling, and every read, write and `ioctl` goes through one guarded holder that refuses a closed descriptor.
-A reader that is held back therefore delays the hangup, and the child is killed at the end of the grace period.
-The terminal reaches its effect context through a raw pointer, and a reader that is still handing it bytes keeps the terminal alive past its pane, so the terminal owns that context.
-
-The render state is a separate handle with its own lock.
-The renderer takes the terminal queue only for `ghostty_render_state_begin_update()`, as the rendering guide's two-phase update shows, and calls `ghostty_render_state_end_update()` and reads the rows outside it.
-The lock order is always the terminal queue first and the render lock second, so the render-hold callback, which runs on the terminal queue inside `ghostty_terminal_vt_write()`, can update the render state without a deadlock.
-That callback waits at most for one frame capture, because the capture only copies rows into a frame model and the drawing reads the copy with no lock held.
-An internal probe, which only the package's tests install, notes whether `begin_update`, `end_update`, `clean`, each search tick and each search feed runs on the terminal queue, right before the call, so moving a call moves its note.
-
-Effect callbacks copy every borrowed string, never call back into the terminal's write functions, and pass each event to a sink queue that is the main queue in the app, so UI work runs on the main actor.
-A test passes its own serial queue instead, so it can drain the events it checks.
-The terminal refuses and counts a write that a callback makes from inside `ghostty_terminal_vt_write()`, so a callback that feeds its own terminal never re-enters the parser.
-The search handle ticks on its own queue and takes the terminal queue only to feed, as the search guide describes.
-
-### Effects
-
-The release has 19 effect options.
-`rebuild/rows/vt-effect-decisions.jsonl` (`EFD`, written by `94-vt-effect-decisions.ts`) gives each one its callback or its off decision, the reason, what the reference engine does for the same sequence at the engine pin with file and line, and the test that proves the answer reaches the PTY.
-Program status (OSC 7501) is off, because the reference leaves it unimplemented and a registered callback would answer the support query that the reference ignores.
-The render hold is on, and the renderer owns it.
-
-The library asks for a clipboard answer before the callback returns, so a provider answers from state it already has.
-`DecidedClipboard` keeps one decision per pane for reads and one for writes: `allow` answers from the stored contents or stores the written ones, `deny` refuses, and `ask` refuses now and sends the question to the host's queue, the main queue by default.
-The host asks the user there and stores the answer with `decide`, which the next request uses, and hands allowed writes to the system pasteboard; no part of the package touches the pasteboard.
-
-### Identity
-
-The library's default replies differ from the reference, so the pane answers with the Phase 1 identity rows: XTVERSION `yen <version>`, DA1 `ESC [ ? 62 ; 22 ; 52 c` while clipboard writes are allowed, DA2 `ESC [ > 1 ; 10 ; 0 c`, and `TERM=xterm-yen` with the same name for the terminfo query.
-`tests/217` compares the package's identity constants with the `EID` rows, and a Swift test reads each reply back through a real shell on the PTY.
-The reference does not answer DA3 (`ESC [ = c`); the release always answers it once a device-attributes callback exists, so DA3 is a recorded difference.
-
-### Start modes and theme
-
-The reference creates each terminal with mode 2027 (grapheme clustering) set for the default `grapheme-width-method = unicode`, and DEC mode 12 (cursor blinking) set unless `cursor-style-blink` is false (`src/termio/Termio.zig`, `default_modes`).
-When the pane creates its terminal it sets mode 2027 as a reset default with `GHOSTTY_TERMINAL_OPT_MODE_DEFAULT`, so a full reset keeps it.
-The 1.0.2 library refuses a reset default for mode 12 (`GHOSTTY_INVALID_VALUE`) and derives the mode from the default cursor blink, so the pane sets `GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK`, which sets mode 12 at once and again on each full reset, as the reference's unset `cursor-style-blink` blinks.
-The engine source applies the same default on `CSI 0 q` (`src/terminal/Terminal.zig`, `setCursorStyle`); no pane test sends that sequence.
-`PaneConfiguration.graphemeClustering` and `cursorBlink` carry the host's two settings.
-`PaneConfiguration.theme` takes a `PaneTheme`: the default foreground, background and cursor color, and the palette entries the theme names, which replace those entries of the library's default palette.
-The pane passes them with `GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND`, `_BACKGROUND`, `_CURSOR` and `_PALETTE`, so OSC 10, 11, 12 and 4 answer with the theme; no theme keeps the library's defaults, which have no foreground, background or cursor color to report.
-All of these are `ghostty_terminal_set()` calls before the reader starts, not sequences fed to the parser, so no reply reaches the PTY and the screen does not change.
-The Swift suite `StartupTests` reads each answer back through a hex-echo child on the PTY, with the theme and without it.
-`yen-direct` passes no theme, so its window does not show YEN's colors.
-The blink default and the theme are proven as replies only: no window run shows them.
-
-### Renderer and fonts
-
-The drawer rasterizes the frame model with CoreGraphics and CoreText into a bitmap, one `CTLine` per cell, at the backing scale it is given.
-CoreText's cascade list supplies fallback glyphs, a wide cell spans two columns, a grapheme cluster with combining marks draws as one line, and bold and italic use font traits.
-It draws the five underline styles (single, double, curly, dotted, dashed) in the SGR 58 color when one is set, strikethrough and overline.
-The cursor follows the render state's style and blink flag: a block with the glyph in the background color, a bar or an underline, and a hollow block while the pane is unfocused, as the reference draws it.
-The host reports focus through `focus(_:)` and flips `cursorBlinkOn` on its blink timer; a blinking style is hidden in the off phase and a steady one is not.
-Input-method marked text draws over the cells from the cursor on, underlined, and never reaches the terminal.
-Against the reference it lacks ligatures and shaping across cells, a glyph atlas, Metal and frame pacing, and the configured fallback order and font features; emoji draw from the system emoji font fitted to the cell.
-
-Shaped text is cached per row, keyed on the row's id and its revision; the pipeline gives a row a new revision exactly when it rebuilds the row because the row is new or dirty, so a clean row reuses its shaped cells.
-Each `CTLine` takes its color from the context, so selection, inverse and cursor colors never invalidate the shaping.
-Kitty images draw from the render state's placement list; the pane copies an image's pixels out of the terminal once per generation, and the drawer makes its texture once per generation.
-The library never reuses an image generation, not even in another terminal, and a row revision is unique across panes, so a drawer that two panes share draws each one correctly.
-Both caches keep only what the current frame uses, so a shared drawer drops one pane's entries when it draws the other's; each pane keeps its own drawer.
-The drawing sits behind the `FrameDrawing` protocol, so a later slice can replace it without touching the other layers, and no budget is claimed for it.
-
-The reference enables the Kitty file, temporary-file and shared-memory media with its temporary folder (`src/termio/Termio.zig`, `.allWithTempDir(global.tmpDirPath())`).
-The pane enables all three when the host passes `kittyTempDirectory`, which the host sets to its temporary folder to match, and leaves them off, the library default, otherwise.
-A temporary file must sit in that folder and carry `tty-graphics-protocol` in its name, and the terminal deletes it once loaded; a shared memory object is unlinked once read.
-
-### Proof without a window
-
-`93-vt-pane-run.ts` runs `swift test` three times on the clean scratch build with `LIBDISPATCH_STRICT=1` and once under the thread sanitizer, and records the count of tests run, which must be positive, and each test's result; a run fails unless every declared test passed, except the two gated controls, which skip.
-In strict mode libdispatch traps the test process when a descriptor closes under a live dispatch source, where it otherwise only logs.
-The runner then runs each gated control alone: closing a monitored descriptor must trap, and reading shared state from two threads must make the sanitizer report a race.
-Each test starts a real `/bin/zsh -f` on a real PTY with an explicit environment, a scratch `HOME` and `ZDOTDIR` and no history file, renders offscreen, and gives each clipboard effect an injected fake, so no test touches the pasteboard, a window or the operator's state.
-The other negative controls in the Swift suite change a cell, answer with the library's default identity, skip the option-as-alt reapply, leave the render-hold callback unregistered, keep the default scrollback limits, move `end_update` and a search tick onto the terminal queue, wait for the host in a clipboard callback, write to the terminal from one, draw without the caches, and turn each Kitty medium off.
-The tests drive marked text by calling the `NSTextInputClient` methods on a view in no window, as the input context calls them; the input context's own path inside `keyDown` needs a window.
-
-Each plain run also prints the resident bytes of the library's memory report for three workloads: an empty pane, 10,000 plain lines, and 32 MiB of 80-byte lines with every eighth one colored, the print of `BUD-memory-after-workload`.
-The runner records them under `memory` in `report.json`, beside that budget row, with the verdict that the two are not comparable: the pane's number is the terminal's resident pages in a test process, and the budget's is the physical footprint of the whole signed app in a window after its print and keys, which has no reference value yet.
-`tests/217` plants a parser state machine, a cell grid, an unchecked result and a missing effect decision, and requires each scan to catch it.
-The runner writes `rebuild/vt-pane/report.json` and a few PNG frames; `95-vt-pane-ledger.ts` writes `rebuild/rows/vt-pane-wiring.jsonl` (`VTP`), one row per requirement sentence of the two pane items of the direct backend plan, and the real pane's state for each `PAN` row the throwaway pane did not make work.
-What needs a window, a screen or a person stays `needs-window` or `needs-person` with the run that would prove it.
-
-### Wiring ledger
-
-Each `VTP` requirement row is `proven`, `partial`, `not-done`, `needs-window` or `needs-person`.
-A `proven` row names at least one check, every Swift check it names passed in `rebuild/vt-pane/report.json`, and it has no gap; any other state names its gap and the run that would close it.
-A check is a Swift test in `yen-vt` or one of the offline checks in `tests/217` (`ts:` prefix).
-The run record holds the digest of the package sources it ran, and `95-vt-pane-ledger.ts` fails when that digest differs from the tracked sources, so a package change needs a new run of `93-vt-pane-run.ts` before any row counts as executed.
-It also fails when the record's library archive digest is not the one `yen-vt/vt-inputs.json` pins, because the sources digest does not cover the pin.
-It also fails when the record lacks three clean strict runs, a clean sanitizer run or either negative control.
-A `PAN` row that `works` needs every Swift check it names to have passed, a `proven` row needs each Swift negative control it names to have passed, or for a gated control to be recorded as observed, and the memory record needs every workload with a positive byte count from each plain run.
-`95-vt-pane-ledger.ts` reads the sentences from the direct backend entry in `_docs/todos.md` and fails when one has no row or two; a line under an item that cites `rebuild/`, `yen-vt` or this section is evidence, not a requirement.
-An `ADP` operation is `provided` only when the package gives the host every part of the operation that the direct design needs.
-An operation with a missing or untested part is `partial`, and a part the direct design does not need is named in the note of a `provided` operation.
-Each `ADP` operation the package provides or partly provides names its tests in `ADAPTER_COVERAGE` (`scripts/rebuild/lib/vt-pane-ledger.ts`): the `yen-vt` tests that call or read one of its symbols and assert on the result.
-`95-vt-pane-ledger.ts` fails when a named test is not a `@Test` function in `yen-vt/Tests`, when that function's source, without its comments, names none of the operation's symbols, when the test is not in the run record's `passed_tests` or is in its `skipped_tests`, and when a run of the record failed or skipped a test outside `skipped_tests`.
-A function whose source holds another `@Test` does not count as a test function, because a brace in a string makes its source run into the next test.
-The rule proves that a passed test names a symbol; that the test asserts on the operation's result is a reading of the test source, and `ADAPTER_COVERAGE` records that reading.
-`rebuild/vt-pane/adapter-coverage.json` carries each operation's `checks` and `evidence`: `executed` only for a `provided` operation with at least one check that passes every rule, and `source-inspected` for every other operation, so a `partial` operation never reads `executed` and its note says what is missing.
-The thread sanitizer sees only the package's own memory, because the release XCFramework is not instrumented, so a race inside the library is out of its reach; the serial queue and the off-queue refusal are what keep calls on one handle ordered.
-
-### Adopting the package
-
-The tracked host adds `yen-vt` as a local package dependency and runs the fetch step of `93-vt-pane-run.ts`, or an equivalent that keeps the same verification, before it builds.
-It calls `VTLibrary.checkCompatibility()` at app start, which settles the pending `OFD` row that compares the header version with the linked library.
-It adds `yen-vt/` to `PRODUCT_PATHS` in `scripts/rebuild/lib/upgrade-shipping.ts`, so `64-shipping-commits.ts` requires an upgrade decision for each later package commit.
-It lists the release XCFramework and the licenses from the release source tarball in the generated third-party notices; the package carries no file derived from upstream source.
-
-```bash
-bun scripts/rebuild/93-vt-pane-run.ts --work <empty scratch folder>
-bun scripts/rebuild/94-vt-effect-decisions.ts --check
-bun scripts/rebuild/95-vt-pane-ledger.ts --check
 ```
 
 ### Bundle
@@ -3184,56 +2997,6 @@ Without `--clean` the run is refused unless an earlier build in the work folder 
 bun scripts/rebuild/57-host-bundle.ts --check
 bun scripts/rebuild/54-tracked-build.ts --work <scratch folder> --through all --config ReleaseLocal --action build --clean --record
 bun scripts/rebuild/57-host-bundle.ts --snapshot --work <scratch folder>
-```
-
-### Direct pane app
-
-`yen-direct/` is the smallest real AppKit app on the direct backend: one window whose content view is one `yen-vt` `PaneView`, running the user's login shell, and the public libghostty-vt release as its only engine.
-At start it compares `GHOSTTY_VT_VERSION` with `ghostty_version()` and, on a difference, prints one refusal line naming both versions and exits 3 before AppKit starts.
-Edit > Paste goes through `ghostty_terminal_paste()`, and text that needs confirmation asks in a sheet before anything is written.
-
-`78-direct-app.ts` verifies the pinned release as `93` does, stages `yen-vt` and `yen-direct` in scratch with no checkout, overlay or generated tree, and builds with `swift build -c release`.
-It assembles and ad hoc signs `YenDirect.app`, then judges it into `rebuild/vt-direct/build.json`: `68-linked-engines.ts --direct` with no problem, one file holding an engine, no framework, every Mach-O file arm64 only, and no path of the work folder, checkout or home folder outside the executable's debug map.
-A path is allowed only when its whole string is a debug-map entry (`N_OSO`, `N_SO`, `N_SOL` or a Swift module `N_AST`), and the receipt keeps a count per rule, never a path.
-The negative control is the same app built on a copy of the XCFramework whose `version.h` names 1.0.3; both bundles are packed as archives whose digests the receipt holds.
-
-`78 --check` reads the receipt offline and fails on:
-
-- A receipt of another pin than `yen-vt/vt-inputs.json`, or another bundle identifier, main executable or signature than the ad hoc signed `YenDirect.app`.
-- A receipt built from other `yen-vt` or other `yen-direct` sources than the tree's, each with its own message.
-- A linked-engine finding, a check outside direct mode, an executable whose engine is not the static release alone, a second engine file, or a framework.
-- A Mach-O file that is not arm64 only, or a local path outside the debug map.
-- A negative control on the pinned header or equal to the app.
-- A LaunchServices record left under the work folder, or a private token.
-
-The receipt holds the digest of each staged package copy, the bytes the build compiled: for `yen-vt` the Swift, C and header files, the same digest `93-vt-pane-run.ts` records, and for `yen-direct` those files plus the bundle template `bundle/Info.plist`, which the bundle takes from the staged copy.
-`78 --check` digests the tree the same way, so a change to either package fails it until `78` runs again; `79` then runs again on the new archives, because `79 --check` compares the guest record's archive digests with the receipt's.
-
-`79-direct-guest.ts` clones the stopped baseline on the second Mac, installs both bundles, and runs the negative control directly and through `open`, then the app through `open` with `--self-test`.
-The self-test drives its own window in-process and writes a report of counts and booleans: window, resize with `stty size`, a typed command read back from the screen, a double-click selection, marked text, paste with its confirmation sheet from a private pasteboard, a layer bitmap, the guest's window list, the shell's exit and teardown.
-It uses no system pasteboard, no synthetic system event and no capture; the window list records owners and counts, never titles.
-The guest session keeps Setup Assistant in front, so the app shows its window but never becomes active: keys go to the window, the double click to the view and Edit > Paste through the view's responder chain, and each step records the route it took.
-`VDA-guest.active-routing` stays not observed until a run where the window is key, and `VDA-person.window-seen` needs a person who sees the window, types into it and pastes with the system pasteboard.
-The steps are the app's own report.
-From outside the app, the harness records the digest of each installed executable, the installed bundle's identifier and signature, the app's window count in the guest's window list, whether the app ended by itself, the processes it left and its crash reports.
-The record and the `VDA` rows hold no guest user or host name; `79 --check` judges them offline against the receipt and fails on:
-
-- An archive or executable digest that differs from the receipt's, or an installed bundle with another identifier or signature.
-- A negative control that did not exit 3 with a refusal naming both versions, directly and through `open`, or that left a window, a process or a report.
-- A missing, repeated, unknown or failed step, a report of another library version, or a pane error.
-- A window list without the app's window, an app that did not end by itself, a process or crash report it left, or a clone left behind.
-- Stale `VDA` rows, or a private token.
-
-`OFD-version.app-start` stays pending.
-It asks for the start comparison in the candidate app, which does not link the library, because this version ships on the extracted host; the direct pane app is evidence for the Phase 4 exit decision, and `VDA-start.version-match` and `VDA-start.version-mismatch` hold its two halves.
-
-To launch the kept bundle by hand, unpack the archive from `--keep` and open it:
-
-```bash
-bun scripts/rebuild/78-direct-app.ts --work <empty scratch folder> --keep <folder>
-tar -xzf <folder>/yen-direct-app.tgz -C <folder> && open <folder>/YenDirect.app
-bun scripts/rebuild/78-direct-app.ts --check
-bun scripts/rebuild/79-direct-guest.ts --check
 ```
 
 ## Phase 3 exit check
@@ -3427,7 +3190,7 @@ The stream opens 4,000 links to fill the page's link set: the reference keeps al
 
 `76-vt-replay.ts` fails, with or without `--check`, on a record that cannot carry the comparison:
 
-- The record does not name this tree's driver source, pinned release (`yen-vt/vt-inputs.json`) or reference commits (`rebuild/reference.json`), or a stream, a chunking or the key lists changed since the run.
+- The record does not name this tree's driver source, pinned release or reference commits (both in `rebuild/reference.json`), or a stream, a chunking or the key lists changed since the run.
 - A driver defines functions of the other library, the reference inputs are not app engine files plus build files, or a library-only input is under `src/terminal`.
 - A chunking ends otherwise than the whole write inside one core, a driver process does not exit 0 in a stream whose exit difference no cause explains, or the key matrix or synchronized-output row fails.
 - A difference has no cause, or a cause explains no difference or another number than its entry says (44, 1 and 1), so a new difference cannot hide in a stream that already has a cause.
@@ -3462,7 +3225,7 @@ bun scripts/rebuild/76-vt-replay.ts --check
 ### App query replies
 
 The replay cannot say what the shipped app answers, because the app answers through `src/termio/stream_handler.zig`, which the library target does not compile.
-`scripts/rebuild/96-app-replies.ts` compares the replies of the running 1.313 app with the replies of the direct VT pane instead.
+The 1.313 app in the guest answers a fixed list of queries with persistent sessions off and on, and `scripts/rebuild/96-app-replies.ts` compares the two records.
 
 `scripts/rebuild/lib/app-replies.ts` declares 27 queries once, each with its bytes and a reply grammar:
 
@@ -3473,7 +3236,7 @@ The replay cannot say what the shipped app answers, because the app answers thro
 
 It leaves out OSC 52, whose answer is clipboard content, the title and icon-label reports, whose answer can carry a path or a host name, and the pixel, screen-size and rectangle-checksum queries, whose answers depend on the display or on what the screen shows.
 
-One zsh first-prompt fragment runs on both sides.
+One zsh first-prompt fragment runs in each pane shell.
 It drains pending input, puts the tty in raw mode without echo, clears the screen and homes the cursor.
 Then it writes each query and reads the reply one byte at a time: up to 2 seconds for the first byte, then while each next byte arrives within 0.3 seconds.
 It writes one line per query, the name and the reply as hex or `none`.
@@ -3482,117 +3245,30 @@ A reply enters a record only when its bytes are one or more matches of the query
 - Reference: `28-guest-run.ts --probe app-replies-off` and `app-replies-on` launch the release in a guest clone with persistent sessions off and on, with the fragment in the pane shell's `.zshrc` (`scripts/rebuild/lib/guest-replies.ts`).
   The watch prints counts only, and the harness copies the reply file to local scratch before it judges each reply, so no reply byte reaches a step marker.
   The records are `rebuild/guest/probes/ar-replies-off.json` and `ar-replies-on.json`; the harness refuses `--built` for both.
-- Direct: `96 --direct --work <scratch>` stages `yen-vt` as `93-vt-pane-run.ts` does and adds one scratch Swift test.
-  The test starts the pane with a login, interactive zsh whose `ZDOTDIR` holds the fragment, at 80 by 24 cells with the dark scheme, 1.313's clipboard defaults (read ask, write allow) on a private queue and the colors of YEN's default theme, and writes `rebuild/vt-replies/direct.json`.
-  The theme is `yen-terminal/customizations/themes/YEN`, the theme the app writes into a config that names none (`ThemeConfigRepair.defaultThemeName`); the probe reads it when `96` writes or checks, so a change to the file changes the probe digest and fails `96 --check` until `96 --direct` runs again.
-  No window opens, nothing reaches the pasteboard, and no checkout file changes.
 
 The default mode writes `rebuild/vt-replies/comparison.json` and one `app-query-replies` (`AQR`) row per query; `--check` reads the committed records offline.
-Each difference between the direct pane and sessions off, and between sessions on and off, needs exactly one cause in `scripts/rebuild/lib/app-replies-compare.ts`.
+Each difference between sessions on and off needs exactly one cause in `scripts/rebuild/lib/app-replies-compare.ts`.
 
 What the records show:
 
 - With sessions on every reply equals the reply with sessions off: no reply is doubled or changed, so zmx adds no answer of its own.
   The sessions-on record names the zmx daemon among the app's processes and the sessions-off record names none, so the two records differ in what they claim to differ in.
-- 23 queries are equal on all three sides, among them XTVERSION `yen 1.0.313`, DA1 `62;22;52`, DA2 `>1;10;0`, XTGETTCAP `TN=xterm-yen`, the cursor reports at the home position, the Kitty keyboard flags, the Kitty graphics query, mode 2027 set, the blinking block cursor, and OSC 10, 11, 12 and palette entry 1 in YEN's default theme ([Start modes and theme](#start-modes-and-theme)).
-- 4 differ between the direct pane and the release, and no cause is a finding:
-
-| Queries | Release | Direct pane | Cause |
-|---------|---------|-------------|-------|
-| `da3` | no reply | `DCS ! \| 00000000 ST` | `da3-library-answers`: the library answers once a device-attributes callback exists ([Identity](#identity)) |
-| `decrqss-margins`, `text-area-cells` | 96 by 37 | 80 by 24 | `window-grid`: the guest window sets the grid |
-| `color-scheme` | light (2) | dark (1) | `system-appearance`: the guest session is light, and the host sets the pane's scheme |
+- Among the 27 replies are XTVERSION `yen 1.0.313`, DA1 `62;22;52`, DA2 `>1;10;0`, XTGETTCAP `TN=xterm-yen`, the cursor reports at the home position, the Kitty keyboard flags, the Kitty graphics query, mode 2027 set, the blinking block cursor, and OSC 10, 11, 12 and palette entry 1 in YEN's default theme.
 
 `96-app-replies.ts` fails, with or without `--check`, on:
 
 - A reference record that is not the pinned 1.313 release or not the probe's sessions preference, or a record made with another query list or fragment.
 - A sessions-on record whose process tree names no zmx daemon, a sessions-off record whose tree names one, or a tree with no pane shell.
 - A query with no line in a record, a name outside the list, or a reply that does not match its grammar.
-- A direct record made from other package sources than the tree's, with another library archive than `yen-vt/vt-inputs.json` pins, or with another probe test.
-- A direct record whose probe test did not pass, or whose pane block is not the pane the probe starts (`DIRECT_PANE`).
 - A private token in a record or inside a reply's bytes, a difference with no cause or two, and a cause that explains no difference or another count than it names.
 
 A record holds each reply as hex, so the privacy scan of `28-guest-run.ts` and of `96-app-replies.ts` reads the decoded replies as well as the record text.
-A change to a Swift source of `yen-vt` or to the library pin makes `96 --check` fail until `96 --direct` runs again.
 
 `tests/235-app-query-replies.test.ts` runs the fragment against a fake tty from zsh's `zpty` module, with prompt, late, doubled, malformed and missing replies, and breaks each rule above on a fixture.
-`VRO-app-stream-handler` keeps `pending`: the candidate app gives 1.313's 27 replies ([Candidate parity](#candidate-parity)), but it links the engine through YENKit, so the row needs the same probe once the tracked host adopts `yen-vt`.
+`VRO-app-stream-handler` keeps `pending`: the candidate app gives 1.313's 27 replies ([Candidate parity](#candidate-parity)), but it links the engine through YENKit, so the row needs the same probe in an app that links the released library.
 The records hold one window grid and one appearance, no query runs while a program holds the alternate screen, and each reference record is one run.
 
 ```bash
 bun scripts/rebuild/28-guest-run.ts --ssh <target> --probe app-replies-off --run-id ar-replies-off --work <scratch> --forbid <ssh-user>,<host>
-bun scripts/rebuild/96-app-replies.ts --direct --work <empty scratch dir>
 bun scripts/rebuild/96-app-replies.ts --check
 ```
-
-## Phase 4 exit decision
-
-`scripts/rebuild/97-phase4-exit.ts` states the exit rule of the direct backend in `_docs/todos.md`, reads every committed record that answers it, and computes the outcome from the rows alone.
-It writes `rebuild/exit/phase4.json` and one `phase4-exit` (`PFE`) row per input; `tests/239-rebuild-phase4-exit.test.ts` regenerates both byte for byte and breaks each rule below on a fixture.
-The operator decided that this version ships on the extracted host with the pinned engine, and that the direct `libghostty-vt` backend waits ([todos.md](todos.md#direct-libghostty-vt-backend)).
-The record holds that decision as `operator_decision`, beside the computed `outcome`: no row computes the decision, and the decision changes no row.
-
-### The rule
-
-The rule asks three questions, each answered by rows:
-
-| Question | Rows | Met when |
-|----------|------|----------|
-| Correctness and coverage | `VTP` requirement and pane rows, `ADP` coverage, `VRO`, `AQR`, `VDA`, `CAP`, and each `VTC` row that can run in YEN or that a replay cause names | `proven` or `works`, `provided`, `pass`, `equal` or `explained`, `observed`, a tested `CAP` status with an owner, `pass` |
-| Maintenance work | The library update rehearsal, the files an update edits, the zmx dependency, the zmx recipe's name check, the owned code | Final suites pass and each replay run is equal across the releases or ends in the new one as the reference's does, an update edits only pin files, the recommended zmx option builds and replays equal on the pinned release, the name check passes, the owned code is within a set limit |
-| Budgets | One row per `BUD` row through its `PXD` verdict, and the Phase 1 decision | `within`, and `continue` |
-
-A row is `not-met` only on a value the judgment declares a failure: a `VRO` or `VTC` status of `fail`, an `AQR` result of `finding`, a `PXD` verdict of `fails`, a Phase 1 outcome of `stop`, a failed rehearsal, an update that edits another file, a zmx build or replay that fails, or an owned-code count over a set limit.
-The zmx name check's `fails` is `pending`: it records a release check to decide, not a build that failed.
-Any other value is `pending`, so a row the generator cannot read is never `met`.
-A row is `met` only on executed evidence: a value that reads as met on a source read stays `pending`, so an `ADP` operation is met only when it is `provided` and the coverage record gives it `executed` evidence from its named tests, and an operation the record gives no evidence for is `unverified`.
-`scripts/rebuild/lib/phase4-exit-rows.ts` holds each judgment, and `WHO_OVERRIDES` names the pending rows whose next step is the operator's or a person's.
-The owned-code row counts the non-blank lines of the Swift, C and header files under `yen-direct/Sources`, `yen-vt/Sources` and `yen-vt/Tests`, against the extracted-host total that `44-adapter-tradeoff.ts` computes from the tree.
-No owner doc sets a limit on that count, so `OWNED_CODE_LIMIT` is empty and the row stays pending.
-The two counts are not like for like: the direct count is today's packages with their tests, and the extracted-host total is the app's Swift under `macos/Sources` plus `BUD-lines-total`.
-
-The outcome is `proceed` when every row is `met`, `keep-extracted-host` when a row is `not-met`, and `undecided` when no row is `not-met` and a row is `pending` or a question has no row.
-`held_by` names every row that holds the outcome, grouped by question, state and who can act.
-While the outcome is not `proceed`, the stop rule that opens Phase 4 in `_docs/todos.md` holds, and the record carries it as `stop_rule`: the migration stops at the extracted host.
-
-### What the generator refuses
-
-`97-phase4-exit.ts` fails, with or without `--check`, on:
-
-- A record that says `proceed` while a row is pending or not met, an outcome the rows do not give, or a `held_by` that names other rows (the committed record, with `--check`).
-- An input that fails its own generator's exported rules: `43`, `44`, `66` (the zmx records name the pinned release), `74`, `75`, `76`, `77`, `78`, `79`, `95` and `96`, each run against the tree, with the rows each writes regenerated offline.
-  A record of another pin or of other package sources than the tree's fails here as it fails its own generator.
-- A missing or empty input record, a row that cites a record that does not exist, and a row-backed input that is not a row of the file it cites.
-- A replay cause whose `VTC` row is missing, says `pass` or `not-applicable`, or, for a crash, is not a `fail` that cites the stream on both sides.
-- A `WHO_OVERRIDES` entry whose input has no row that is not met, a direct backend entry in `_docs/todos.md` that no longer says a sentence of the rule, and a Phase 4 there that no longer states its stop rule or the operator's decision.
-
-A check that throws is a finding, never a pass, and the receipt counts the generators it checked.
-The zmx experiment and replay records, the zmx option rows and the `VTC` rows have no offline rule here, because `66`, `67`, `69` and `03` need a work folder or the upstream clones: a change to one makes the record stale, and `97` then writes what the changed input says.
-
-### Outcome
-
-The outcome is `keep-extracted-host`: of 272 rows, 79 are met, 2 are not met, and 191 are pending.
-The 2 rows not met are one defect: `VTC-9f5ca91112c9` (released 1.0.2 panics on a widening reflow that the 1.313 engine completes) and `VRO-exit-status-library` (the same panic, in 10 of 780 driver processes).
-Bytes a program prints and a wider window are enough to reach the panic, and it ends the process that links the library, so the direct route cannot ship on 1.0.2 under this rule.
-Both rows wait for a release that carries the fix, which is one condition that reopens the direct backend; the pending rows below are the rest.
-
-| Rows | Pending | Who | What closes them |
-|------|---------|-----|------------------|
-| `ADP` | 95 of 98 | An agent | `ADP-config.color-scheme` and `ADP-events.terminal` have a public `yen-vt` symbol and no test whose source names it, 15 are partial and 78 are not provided; `yen-vt` or the host that adopts it provides each operation with a test the ledger names |
-| `CAP` | 19 of 19 | An agent; a person for `CAP-accessibility` | Each recommended implementation built on the direct route and tested against the reference; the set's only status is `proposed`, and VoiceOver needs a person |
-| `VTP` | 10 of 38 | An agent for 5, a person for `VTP-input-3`, `VTP-pane-1`, `VTP-pane-5` and `VTP-pan-key-events`, the operator for `VTP-memory-search-2` | Configuration and keybindings are the host's; the font and cell drawing rows lack shaping across cells and ligatures; the window row's pane draws offscreen; paste, selection, typing and the input method path need a person in a shown window; the memory row needs `BUD-memory-after-workload` |
-| `VRO` | 5 of 8 | An agent | Frames, the host key matrix, synchronized-output redraw, password prompts and the app's stream handler, each in a running app that uses `yen-vt`, in the guest or as an operator step |
-| `VDA` | 2 of 18 | A person | `VDA-guest.active-routing` needs the window to become key, which the guest's Setup Assistant prevents for an agent; `VDA-person.window-seen` needs a person who types and pastes |
-| `VTC` | 6 of 7 | The operator for 3, an agent for 3 | `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-dd63f6986ebf`: the replay shows the pinned release lacks each change, and no release the rehearsal found carries it; a release that does, or the operator's decision on the release's behavior. `VTC-1cc29db489e0` and `VTC-b445ef196762`: the engine pin holds each change and no replay cause names it; a run of each row's fixture on both sides. `VTC-c83edf15b4db`: its fixture ran on both sides and does not reach the change, because neither C API installs a drag effect; a library entry point or a host that installs one. `VTC-9f5ca91112c9` is not met |
-| Maintenance | 2 of 5 | The operator | `scripts/48-vendor-zmx.sh` rejects a release-module zmx, whose strings name `libghostty`: the operator decides whether a shipped zmx may hold those strings, then the check changes or the strings go and `67` runs again; the operator sets a limit on the 5,849 lines the direct route adds today against the extracted host's 97,163 |
-| `BUD` | 51 of 51 | The operator for 6, an agent for 45 | 6 reference budgets are pending and need the operator's runtime command; for the other 45 no direct-route measurement uses the budget's method |
-| Phase 1 decision | 1 | The operator | `75-phase1-decision.ts` is `undecided` while its own rows are open |
-
-The met rows: 28 `VTP` rows, the 3 `provided` `ADP` operations whose named tests passed (`ADP-input.focus`, `ADP-input.key` and `ADP-surface.free`), all 27 `AQR` replies, the key matrix and synchronized-output `VRO` rows, 16 `VDA` claims, the library update rehearsal, the files an update edits (`yen-vt/vt-inputs.json` and the second pin in `Library.swift`), and the recommended zmx dependency.
-
-```bash
-bun scripts/rebuild/97-phase4-exit.ts --check
-```
-
-After a generator this rule reads rewrites its records, run `97` without `--check`.
-A library pin update is one such case: the rerun list of the update rehearsal ends with `77`, and after it the zmx records (`66`, `67`, `69`) and `97` run again; until then `97 --check` names each input of the old pin.
