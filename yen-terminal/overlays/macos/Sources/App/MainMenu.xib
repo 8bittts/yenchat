@@ -92,14 +92,14 @@
                                     <action selector="showAbout:" target="-1" id="tGt-68-tLn"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Check for Updates..." id="GEA-5y-yzH">
+                            <menuItem title="Check for Updates…" id="GEA-5y-yzH">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="checkForUpdates:" target="bbz-4X-AYv" id="z2n-lC-48f"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="VOq-y0-SEH"/>
-                            <menuItem title="Settings..." keyEquivalent="," id="YEN-Settings-001">
+                            <menuItem title="Settings…" keyEquivalent="," id="YEN-Settings-001">
                                 <connections>
                                     <action selector="showSettings:" target="bbz-4X-AYv" id="YEN-Settings-Act"/>
                                 </connections>
@@ -284,7 +284,7 @@
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <menu key="submenu" title="Find" id="vPo-Sd-cTP">
                                     <items>
-                                        <menuItem title="Find..." id="nwE-0w-30h">
+                                        <menuItem title="Find…" id="nwE-0w-30h">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
                                                 <action selector="find:" target="-1" id="PeY-3u-IxC"/>

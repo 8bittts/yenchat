@@ -36,7 +36,7 @@ describe("the palette's update row", () => {
 			"case let .installing(installing) where installing.appcastItem != nil:",
 		);
 		expect(copy).toMatch(/default:\s*return nil/);
-		expect(copy.match(/\bcase \b/g)?.length).toBe(2);
+		expect(copy.match(/^\s*case /gm)?.length).toBe(2);
 	});
 
 	test("names the step it takes, as the Updates section does", () => {

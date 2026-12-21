@@ -4826,7 +4826,7 @@ describe("overlay/upstream pair manifest", () => {
 			expect(xib).toContain(`selector="${sel}"`);
 		}
 		// Cmd+, must remain YEN's Settings panel, not upstream's Preferences.
-		expect(xib).toContain('title="Settings..." keyEquivalent=","');
+		expect(xib).toContain('title="Settings…" keyEquivalent=","');
 		expect((xib.match(/keyEquivalent=","/g) || []).length).toBe(1);
 	});
 

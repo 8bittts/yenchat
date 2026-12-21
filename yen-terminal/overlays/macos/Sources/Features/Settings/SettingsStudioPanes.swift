@@ -732,11 +732,8 @@ struct SettingsGeneralPane: View {
     }
 }
 
-// MARK: - Persistent Sessions
+// MARK: - Updates
 
-/// How many pane sessions run now, and a way to end them all without the CLI.
-/// The General pane lists the socket directory every few seconds while it is
-/// visible and shows this row only while a session runs.
 /// The Updates section, first in General: the installed or found version with
 /// its one action, the found update's notes, and the automatic-check switch.
 /// It is the only update window; the titlebar capsule and the menu badge open it.
@@ -791,6 +788,11 @@ struct SettingsUpdatesSection: View {
     }
 }
 
+// MARK: - Persistent Sessions
+
+/// How many pane sessions run now, and a way to end them all without the CLI.
+/// The General pane lists the socket directory every few seconds while it is
+/// visible and shows this row only while a session runs.
 struct PersistentSessionsStatusRow: View {
     let controller: SettingsController
     let count: Int

@@ -4,7 +4,7 @@
 // stays in the main checkout. They never emit OSC 7, so `pwd` keeps naming the checkout and the
 // split label, tab sidebar, and git drawer all describe the wrong tree. An agent hook reports its
 // directory out of band instead: `yen pane cwd` posts a distributed notification carrying the
-// pane's `YEN_SURFACE_ID`, the same channel `yen web` and the build notification hook use.
+// pane's `YEN_SURFACE_ID`, the same channel the build notification hook uses.
 //
 // The shell's `pwd` is never rewritten. New splits and the command palette keep following the
 // shell, and only the three surfaces above read `effectiveWorkingDirectory`.

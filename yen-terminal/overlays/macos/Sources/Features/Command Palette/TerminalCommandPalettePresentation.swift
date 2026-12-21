@@ -144,26 +144,38 @@ extension TerminalCommandPaletteView {
     ) -> ActionCatalogUpdateKey? {
         guard let updateViewModel else { return nil }
 
-        let isInstallable = updateViewModel.state.isInstallable
+        let copy = updateActionCopy(for: updateViewModel.state)
         let isCancellable = updateViewModel.state.isCancellable
-        guard isInstallable || isCancellable else { return nil }
-
-        let title: String?
-        if !isInstallable {
-            title = nil
-        } else if case .updateAvailable = updateViewModel.state {
-            title = "Update YEN and Restart"
-        } else {
-            title = updateViewModel.text
-        }
+        guard copy != nil || isCancellable else { return nil }
 
         return ActionCatalogUpdateKey(
-            title: title,
-            description: isInstallable ? updateViewModel.description : nil,
-            iconName: isInstallable ? updateViewModel.iconName : nil,
-            badge: isInstallable ? updateViewModel.badge : nil,
+            title: copy?.title,
+            description: copy?.description,
+            iconName: copy?.iconName,
+            badge: copy == nil ? nil : updateViewModel.badge,
             isCancellable: isCancellable
         )
+    }
+
+    /// The update row's copy, or nil for a state that a press cannot move on.
+    /// A download and the restart that installs it are separate presses.
+    static func updateActionCopy(for state: UpdateState) -> UpdateActionCopy? {
+        switch state {
+        case .updateAvailable:
+            return UpdateActionCopy(
+                title: "Download Update",
+                description: "Restart to Update installs it when the download is ready",
+                iconName: "shippingbox.fill"
+            )
+        case let .installing(installing) where installing.appcastItem != nil:
+            return UpdateActionCopy(
+                title: UpdateAction.restart.title,
+                description: "The update is ready to install",
+                iconName: "power.circle"
+            )
+        default:
+            return nil
+        }
     }
 
     static func customCommandInvalidationKeys(

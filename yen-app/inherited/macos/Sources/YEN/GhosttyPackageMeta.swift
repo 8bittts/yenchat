@@ -2,8 +2,7 @@ import Foundation
 import os
 
 // This defines the minimal information required so all other files can do
-// `extension YEN` to add more to it. This purposely has minimal
-// dependencies so things like our dock tile plugin can use it.
+// `extension YEN` to add more to it.
 enum YEN {
     // The primary logger used by the YENKit libraries.
     static let logger = Logger(

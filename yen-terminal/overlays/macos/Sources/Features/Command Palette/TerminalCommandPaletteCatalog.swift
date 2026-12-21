@@ -160,23 +160,16 @@ extension TerminalCommandPaletteView {
 
         var descriptors: [PaletteActionDescriptor] = []
 
-        if updateViewModel.state.isInstallable {
-            let title: String
-            if case .updateAvailable = updateViewModel.state {
-                title = "Update YEN and Restart"
-            } else {
-                title = updateViewModel.text
-            }
-
+        if let copy = Self.updateActionCopy(for: updateViewModel.state) {
             descriptors.append(
                 actionDescriptor(
                     id: "update:install",
-                    title: title,
-                    description: updateViewModel.description,
-                    leadingIcon: updateViewModel.iconName ?? "shippingbox.fill",
+                    title: copy.title,
+                    description: copy.description,
+                    leadingIcon: copy.iconName,
                     badge: updateViewModel.badge,
                     emphasis: true,
-                    searchTags: ["update", "install", "restart", "version"]
+                    searchTags: ["update", "download", "install", "restart", "version"]
                 ) {
                     updateViewModel.state.confirm()
                 }

@@ -208,21 +208,6 @@ enum UpdateState: Equatable {
         return false
     }
 
-    /// This is true if we're in a state that can be force installed. 
-    var isInstallable: Bool {
-        switch self {
-        case .checking,
-                .updateAvailable,
-                .downloading,
-                .extracting,
-                .installing:
-            return true
-
-        default:
-            return false
-        }
-    }
-
     var isCancellable: Bool {
         cancelAction != nil
     }

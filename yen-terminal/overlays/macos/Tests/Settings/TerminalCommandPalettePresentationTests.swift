@@ -172,8 +172,8 @@ struct TerminalCommandPalettePresentationTests {
         #expect(
             base != actionCatalogInvalidationKey(
                 updateAction: TerminalCommandPaletteView.ActionCatalogUpdateKey(
-                    title: "Update YEN and Restart",
-                    description: "Download and install the latest version",
+                    title: "Download Update",
+                    description: "Restart to Update installs it when the download is ready",
                     iconName: "shippingbox.fill",
                     badge: "2.0",
                     isCancellable: true

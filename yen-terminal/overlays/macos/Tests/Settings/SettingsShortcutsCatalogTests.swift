@@ -118,6 +118,17 @@ struct SettingsShortcutsCatalogTests {
         #expect(catalog.duplicateStableIDs == [first.stableId, second.stableId])
     }
 
+    @Test func thePushToTalkRowShowsOnlyWhileDictationIsOn() {
+        let pushToTalk = KeybindRegistry.dictationPushToTalkAction
+        let on = SettingsShortcutsCatalog.build(from: KeybindRegistry.defaults, dictationEnabled: true)
+        let off = SettingsShortcutsCatalog.build(from: KeybindRegistry.defaults, dictationEnabled: false)
+
+        #expect(on.entries.contains { $0.action == pushToTalk })
+        #expect(!off.entries.contains { $0.action == pushToTalk })
+        #expect(off.entries.count == on.entries.count - 1)
+        #expect(off.lockedCount == on.lockedCount - 1)
+    }
+
     @Test func cleanCatalogHasNothingToReport() {
         let catalog = SettingsShortcutsCatalog.build(from: [
             entry("new_window", "New Window", .window, KeyModifiers(cmd: true), "n"),

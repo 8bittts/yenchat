@@ -25,8 +25,8 @@ enum DictationCopy {
     static let activateYENTitle = "Bring YEN to Front"
 
     static let hotkeyConflictHint = "If \(fixedHotkey) conflicts, change it in Keyboard Shortcuts"
-    static let overlayListeningLine = "Listening..."
-    static let overlayProcessingLine = "Processing..."
+    static let overlayListeningLine = "Listening…"
+    static let overlayProcessingLine = "Processing…"
     static let settingsLiveTranscriptPreviewLine = "Show live text in the overlay while recording. Inserted text is the finalized transcript."
 
     static let settingsMicrophoneLine = "Choose which microphone dictation records from. System Default follows System Settings > Sound > Input. A change applies to your next dictation."

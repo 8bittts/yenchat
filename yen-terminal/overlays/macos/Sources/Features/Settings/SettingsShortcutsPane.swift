@@ -46,7 +46,12 @@ struct SettingsShortcutsCatalog {
 
     static let empty = SettingsShortcutsCatalog.build(from: [])
 
-    static func build(from entries: [KeybindEntry]) -> SettingsShortcutsCatalog {
+    /// Dictation Push-to-Talk is a shortcut only while Dictation is on; until
+    /// then Option + Space is free, so the list leaves its row out.
+    static func build(from allEntries: [KeybindEntry], dictationEnabled: Bool = true) -> SettingsShortcutsCatalog {
+        let entries = allEntries.filter {
+            dictationEnabled || $0.action != KeybindRegistry.dictationPushToTalkAction
+        }
         var entriesByGroup: [SettingsShortcutGroup: [KeybindEntry]] = [:]
         var conflictCount = 0
         var lockedCount = 0
@@ -133,7 +138,10 @@ struct SettingsShortcutsPane: View {
     var body: some View {
         // Built from the controller's list on every pass, so the rows can never
         // be one update behind it.
-        let catalog = SettingsShortcutsCatalog.build(from: controller.keybindEntries)
+        let catalog = SettingsShortcutsCatalog.build(
+            from: controller.keybindEntries,
+            dictationEnabled: controller.dictationEnabled
+        )
         let sections = catalog.sections
         let globalShortcuts = controller.globalShortcutSettings
 

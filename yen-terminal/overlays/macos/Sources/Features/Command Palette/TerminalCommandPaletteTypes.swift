@@ -49,9 +49,15 @@ extension TerminalCommandPaletteView {
         }
     }
 
+    struct UpdateActionCopy: Equatable {
+        let title: String
+        let description: String
+        let iconName: String
+    }
+
     struct ActionCatalogUpdateKey: Equatable {
-        /// Nil when the state is not installable — the catalog then only offers
-        /// the cancel command (upstream ccb08f35).
+        /// Nil when a press cannot move the state on; the catalog then only
+        /// offers the cancel command (upstream ccb08f35).
         let title: String?
         let description: String?
         let iconName: String?

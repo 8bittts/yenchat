@@ -326,7 +326,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     }()
 
     private lazy var settingsItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Settings...", action: #selector(showSettingsPanel), keyEquivalent: ",")
+        let item = NSMenuItem(title: "Settings…", action: #selector(showSettingsPanel), keyEquivalent: ",")
         item.target = self
         return item
     }()
