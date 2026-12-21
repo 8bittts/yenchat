@@ -348,7 +348,8 @@ export function paneLines(label: string, control: boolean): string[] {
 				control
 					? "V=0.0.0"
 					: `V=$(/usr/bin/defaults read "${PC_APP}/Contents/Info" CFBundleShortVersionString)`,
-				'n=0; for a in version --version -v; do o=$("$YEN_BIN_DIR/yen" $a 2>&1) && [[ "$o" == "yen $V" ]] && n=$((n+1)); done; _pc_put version.cli $n',
+				// The CLI prints `yen <version>`, a blank line and two more lines; the row reads the first.
+				'n=0; for a in version --version -v; do o=$("$YEN_BIN_DIR/yen" $a 2>&1) && [[ "${o%%$\'\\n\'*}" == "yen $V" ]] && n=$((n+1)); done; _pc_put version.cli $n',
 				'_pc_ok version.env test "$YEN_VERSION" = "$V"; _pc_ok version.term test "$TERM_PROGRAM_VERSION" = "$V"',
 				control
 					? "unfunction bios chat mail email calendar yenide yenwhy 2> /dev/null; unalias '??' 2> /dev/null"

@@ -636,11 +636,7 @@ describe("the version fact against the real CLI", () => {
 		if (!line) throw new Error("no version.cli line");
 		const r = spawnSync(
 			"/bin/zsh",
-			[
-				"-f",
-				"-c",
-				`_pc_put() { print -r -- "p_$1=$2"; }; V=${v}; ${line}`,
-			],
+			["-f", "-c", `_pc_put() { print -r -- "p_$1=$2"; }; V=${v}; ${line}`],
 			{
 				encoding: "utf8",
 				env: { HOME: tmpdir(), PATH: "/usr/bin:/bin", YEN_BIN_DIR: CLI_BIN },
