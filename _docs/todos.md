@@ -60,10 +60,13 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 
 - [ ] Run the coded guest runs on the Xcode 27.3 candidate and write their rows.
   The earlier guest records are renewed against the candidate and every record check passes; one build-toolchain cause covers the differences from the reference bundle, and [the rebuild guide](16-rebuild.md) lists its exact scope.
-  `se-ops-release`, the 1.313 run of the operations family, has its record (14 facts, 14 hold).
-  Run the rest in this order, each control after its run: `se-ops-candidate`, `se-ops-control`, `se-upgrade-killone`, `se-cli-loopback`, `se-reaper-restart`, `se-zmx-build` and `se-cli-contracts` in `99-guest-sessions.ts`, `pc-candidate` in `104`, `sd-candidate` in `106`, then `tw-control` and the one-hour `tw-candidate` in `105`.
+  The operations family and `se-upgrade-killone` have their records, and the session entry rows stand at 15 pass and 61 pending.
+  Run the rest in this order, each control after its run: `se-cli-loopback`, `se-reaper-restart`, `se-zmx-build` and `se-cli-contracts` in `99-guest-sessions.ts`, `pc-candidate` in `104`, `sd-candidate` in `106`, then `tw-control` and the one-hour `tw-candidate` in `105`.
   Then run the write modes of `99`, `104`, `105` and `106` and each `--check`.
-  Expect a harness fault at the first guest run of each family and fix it with a failing test first: the first two attempts of `se-ops-release` stopped on steps whose names differed from the markers their scripts printed (the action, wait and kill steps).
+  Expect a harness fault at the first guest run of each family and fix it with a failing test first.
+  Found so far and fixed: step names that differed from the markers their scripts printed (the action, wait and kill steps), and a collection that needed a launch to have written the start time (`se-cli-loopback`).
+  Open: `se-reaper-restart` stops at its first step `sv-replace-candidate`, where the guest script exits 1 with no error text.
+  That script exits without text only when a process named `yen` runs or the staged candidate folder is absent; the runner's error drops the script's output, so print that output in the error first, then run it again.
   Keep the two-reading load gate between guest runs: with one reading, the 1.313 run `up-u2a` sampled before the Dock's icon plug-in had read, and `UPG-floor.pref.custom-icon-v1` failed until that run was repeated.
 - [ ] Decide how a later build of one commit is admitted on Xcode 27.3.
   Two builds of one commit at one path differ in 1,071 bytes of the main executable: `LC_UUID`, and which of two GOT slots bound to `_objc_msgSend` each stub loads.
