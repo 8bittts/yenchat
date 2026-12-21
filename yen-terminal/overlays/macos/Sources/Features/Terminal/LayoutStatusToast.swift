@@ -1,15 +1,10 @@
 import SwiftUI
 import AppKit
 
-/// A toast for layout-preset feedback (`applyLayout`) when the Settings window is
-/// closed and its footer — the only place these messages used to appear — is not
-/// on screen.
-///
-/// Deliberately NOT `HotkeyDisabledToast`: that view hardcodes an "Open Settings"
-/// action, an info tint, and the disabled-feature accessibility hint. Reusing it
-/// gave "Layout applied" a bogus button, made an error indistinguishable from a
-/// success, and — because `MessageToast` keeps an actionable toast on screen much
-/// longer — left a 2-second status sitting there.
+/// The terminal toast for a command result: layout-preset feedback (`applyLayout`)
+/// while the Settings footer is not on screen, and a failed Make YEN the Default
+/// Terminal. It has no action; the severity sets the icon and tint, and an error
+/// stays as long as an actionable toast so its reason can be read.
 struct LayoutStatusToast: View {
     /// Set to a new `UUID()` each time the toast should appear.
     @Binding var trigger: UUID?
@@ -23,10 +18,8 @@ struct LayoutStatusToast: View {
             trigger: $trigger,
             message: message,
             iconName: severity.iconName,
-            tintColor: severity.tintColor
-            // No action deliberately: layout status is informational, and an actionable
-            // toast stays on screen far longer than these 2-4 second messages want.
-            // `MessageToast`'s action parameters already default to nil.
+            tintColor: severity.tintColor,
+            isError: severity == .error
         )
     }
 }

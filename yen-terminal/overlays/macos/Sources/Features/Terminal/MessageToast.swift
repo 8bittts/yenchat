@@ -12,6 +12,8 @@ struct MessageToast: View {
     var actionTitle: String?
     var actionAccessibilityHint: String?
     var action: (() -> Void)?
+    /// An error stays as long as a toast with an action, so its reason can be read.
+    var isError = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -84,6 +86,7 @@ struct MessageToast: View {
 
             guard let dismissDelay = MessageToastAccessibility.autoDismissDelay(
                 hasAction: action != nil,
+                isError: isError,
                 voiceOverEnabled: NSWorkspace.shared.isVoiceOverEnabled,
                 fullKeyboardAccessEnabled: NSApp.isFullKeyboardAccessEnabled
             ) else { return }
@@ -102,16 +105,22 @@ struct MessageToast: View {
 }
 
 enum MessageToastAccessibility {
+    static let briefDelay: TimeInterval = 2
+    static let actionDelay: TimeInterval = 8
+
+    /// An actionable toast stays until closed with VoiceOver or Full Keyboard
+    /// Access; an error has no close button, so it always dismisses itself.
     static func autoDismissDelay(
         hasAction: Bool,
+        isError: Bool = false,
         voiceOverEnabled: Bool,
         fullKeyboardAccessEnabled: Bool
     ) -> TimeInterval? {
-        guard hasAction else { return 2 }
+        guard hasAction else { return isError ? actionDelay : briefDelay }
         if voiceOverEnabled || fullKeyboardAccessEnabled {
             return nil
         }
-        return 8
+        return actionDelay
     }
 
     static func announce(_ message: String) {

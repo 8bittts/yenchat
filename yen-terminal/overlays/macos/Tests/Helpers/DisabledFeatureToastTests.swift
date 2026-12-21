@@ -111,4 +111,26 @@ struct DisabledFeatureToastTests {
             fullKeyboardAccessEnabled: true
         ) == nil)
     }
+
+    @Test func errorToastStaysAsLongAsAnActionableToast() {
+        #expect(MessageToastAccessibility.autoDismissDelay(
+            hasAction: false,
+            isError: true,
+            voiceOverEnabled: false,
+            fullKeyboardAccessEnabled: false
+        ) == MessageToastAccessibility.actionDelay)
+        #expect(MessageToastAccessibility.autoDismissDelay(
+            hasAction: false,
+            isError: true,
+            voiceOverEnabled: true,
+            fullKeyboardAccessEnabled: true
+        ) == MessageToastAccessibility.actionDelay)
+        #expect(MessageToastAccessibility.autoDismissDelay(
+            hasAction: false,
+            isError: false,
+            voiceOverEnabled: false,
+            fullKeyboardAccessEnabled: false
+        ) == MessageToastAccessibility.briefDelay)
+        #expect(MessageToastAccessibility.actionDelay > MessageToastAccessibility.briefDelay)
+    }
 }
