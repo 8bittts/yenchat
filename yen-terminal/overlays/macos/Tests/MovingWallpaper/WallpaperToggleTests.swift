@@ -28,13 +28,7 @@ struct WallpaperToggleTests {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// Standalone MovingPaper suspends YEN's engine, so no panel would appear.
-    private nonisolated static var movingPaperIsRunning: Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: "com.8bittts.movingpaper").isEmpty
-    }
-
-    @Test(.enabled(if: !movingPaperIsRunning))
-    func theSwitchShowsAndRemovesTheWallpaperEveryTime() throws {
+    @Test func theSwitchShowsAndRemovesTheWallpaperEveryTime() throws {
         defer { cleanUp() }
         var saved = WallpaperState()
         let displayID = try #require(NSScreen.screens.first?.displayID)

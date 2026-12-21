@@ -8,11 +8,9 @@ final class DesktopExtras: ObservableObject {
     static let wallpaperKey = "com.yenchat.yen.movingWallpaper.enabled"
     @Published private(set) var showsUsage = false
     @Published private(set) var showsWallpaper = false
-    @Published private(set) var wallpaperSuspended = false
     @Published private(set) var wallpaperState = WallpaperControlsState()
     private var menu: TokenUsageMenu?
     private var wallpaper: WallpaperControls?
-    private let workspace = NSWorkspace.shared
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -36,34 +34,18 @@ final class DesktopExtras: ObservableObject {
         showsWallpaper = enabled
         defaults.set(enabled, forKey: Self.wallpaperKey)
         if enabled {
-            for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-                workspace.notificationCenter.addObserver(self, selector: #selector(appChanged(_:)), name: name, object: nil)
-            }
-            reconcileWallpaper()
+            startWallpaper()
         } else {
             stopWallpaper()
         }
     }
 
-    @objc private func appChanged(_ notification: Notification) {
-        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-              app.bundleIdentifier == "com.8bittts.movingpaper" else { return }
-        reconcileWallpaper()
-    }
-
-    private func reconcileWallpaper() {
-        guard showsWallpaper else { return }
-        wallpaperSuspended = NSRunningApplication.runningApplications(withBundleIdentifier: "com.8bittts.movingpaper")
-            .contains { !$0.isTerminated }
-        if wallpaperSuspended {
-            wallpaper?.stop()
-            wallpaper = nil
-        } else if wallpaper == nil {
-            let controls = WallpaperControls(defaults: defaults)
-            controls.onChange = { [weak self] in self?.refreshWallpaperState() }
-            wallpaper = controls
-            refreshWallpaperState()
-        }
+    private func startWallpaper() {
+        guard wallpaper == nil else { return }
+        let controls = WallpaperControls(defaults: defaults)
+        controls.onChange = { [weak self] in self?.refreshWallpaperState() }
+        wallpaper = controls
+        refreshWallpaperState()
     }
 
     private func refreshWallpaperState() {
@@ -80,10 +62,8 @@ final class DesktopExtras: ObservableObject {
     func showUsagePanel() { menu?.showPanel() }
 
     private func stopWallpaper() {
-        workspace.notificationCenter.removeObserver(self)
         wallpaper?.stop()
         wallpaper = nil
-        wallpaperSuspended = false
     }
 
     func stop() {
@@ -161,11 +141,7 @@ struct MovingWallpaperPreference: View {
         }
         .accessibilityLabel("Moving Wallpaper")
         if extras.showsWallpaper {
-            if extras.wallpaperSuspended {
-                Text("Quit standalone MovingPaper to use YEN’s wallpaper controls.").foregroundStyle(.secondary)
-            } else {
-                WallpaperControlRows(state: extras.wallpaperState, run: extras.wallpaperAction)
-            }
+            WallpaperControlRows(state: extras.wallpaperState, run: extras.wallpaperAction)
         }
     }
 }
