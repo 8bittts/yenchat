@@ -413,7 +413,7 @@ extension AppDelegate {
     }
 
     private func focusSurfaceForNotification(_ surface: YEN.SurfaceView) {
-        NSApplication.shared.yenActivateCompat()
+        NSApplication.shared.activate()
         // Resolve through split-tree ownership, not the view's `window`: a
         // notification can fire while AppKit is attaching or moving the surface's
         // native tab, when `window` is briefly nil or still the previous window.
@@ -427,7 +427,7 @@ extension AppDelegate {
     }
 
     private func applySafeNotificationResponseFallback() {
-        NSApplication.shared.yenActivateCompat()
+        NSApplication.shared.activate()
 
         if let window = preferredNotificationFallbackWindow() {
             window.makeKeyAndOrderFront(nil)

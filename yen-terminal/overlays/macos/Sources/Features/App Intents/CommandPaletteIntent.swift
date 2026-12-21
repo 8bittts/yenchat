@@ -2,7 +2,6 @@ import AppKit
 import AppIntents
 
 /// App intent that invokes a command palette entry.
-@available(macOS 14.0, *)
 struct CommandPaletteIntent: AppIntent {
     static var title: LocalizedStringResource = "Invoke Command Palette Action"
 

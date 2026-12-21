@@ -627,8 +627,6 @@ extension BaseTerminalController {
 // MARK: Glass
 
 /// An `NSView` that contains a liquid glass background effect.
-#if compiler(>=6.2)
-@available(macOS 26.0, *)
 private class TerminalGlassView: NSView, ObservableObject {
 	struct GlassBackground: View {
 		@ObservedObject var model: GlassViewModel
@@ -704,11 +702,8 @@ private class TerminalGlassView: NSView, ObservableObject {
 		topConstraint.constant = offset
 	}
 }
-#endif // compiler(>=6.2)
 
 extension TerminalViewContainer {
-#if compiler(>=6.2)
-	@available(macOS 26.0, *)
 	private func addGlassEffectViewIfNeeded() -> TerminalGlassView? {
 		if let existed = glassEffectView as? TerminalGlassView {
 			updateGlassEffectTopInsetIfNeeded()
@@ -728,11 +723,9 @@ extension TerminalViewContainer {
 		glassEffectView = effectView
 		return effectView
 	}
-#endif // compiler(>=6.2)
 
 	private func updateGlassEffectIfNeeded() {
-#if compiler(>=6.2)
-		guard #available(macOS 26.0, *), let derivedConfig else {
+		guard let derivedConfig else {
 			glassEffectView?.removeFromSuperview()
 			glassEffectView = nil
 			return
@@ -747,20 +740,16 @@ extension TerminalViewContainer {
 			backgroundOpacity: derivedConfig.backgroundOpacity,
 			cornerRadius: derivedConfig.cornerRadius
 		)
-#endif // compiler(>=6.2)
 	}
 
 	private func updateGlassEffectTopInsetIfNeeded() {
-#if compiler(>=6.2)
 		guard
-			#available(macOS 26.0, *),
 			let effectView = glassEffectView as? TerminalGlassView,
 			let themeFrameView = windowThemeFrameView
 		else {
 			return
 		}
 		effectView.updateTopInset(-themeFrameView.safeAreaInsets.top)
-#endif // compiler(>=6.2)
 	}
 
 	struct DerivedConfig: Equatable {

@@ -264,10 +264,6 @@ struct IntentPermissionTests {
 
 struct CommandEntityIdentityTests {
     @Test func commandEntityIDRoundTripsFullActionIdentity() {
-        guard #available(macOS 14.0, *) else {
-            return
-        }
-
         let terminalID = UUID()
         let identity = CommandEntity.ID(
             terminalId: terminalID,

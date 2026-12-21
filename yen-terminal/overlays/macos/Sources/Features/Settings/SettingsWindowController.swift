@@ -56,7 +56,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         if restoringStoredFrame, let storedFrame, let window {
             window.setFrame(storedFrame, display: false)
         }
-        NSApp.yenActivateCompat()
+        NSApp.activate()
     }
 
     private func createWindow() {

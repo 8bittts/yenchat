@@ -59,7 +59,6 @@ struct WorkspaceTabPillTests {
         try #require(button.descendants(withClassName: "NSButton").first { $0.identifier?.rawValue == "_closeButton" })
     }
 
-    @available(macOS 27, *)
     @Test func theTitleUsesTheSystemThirteenPointMediumFace() async throws {
         let tabs = try makeTabs(["Atlas", "Studio"], counts: [1, 3])
         defer { tabs.forEach { $0.window.close() } }
@@ -77,7 +76,6 @@ struct WorkspaceTabPillTests {
     /// window's titlebar font to nil and with it the tab's attributed title. The
     /// selected tab then drew AppKit's 11 pt default while its neighbors stayed
     /// at 13 pt, so the title changed size as focus moved between panes.
-    @available(macOS 27, *)
     @Test func theTitleKeepsItsFaceWhenTheEngineResetsTheTabTitle() async throws {
         let tabs = try makeTabs(["Atlas", "Studio"], counts: [2, 1])
         defer { tabs.forEach { $0.window.close() } }
@@ -90,7 +88,6 @@ struct WorkspaceTabPillTests {
         #expect(font.pointSize == NSFont.systemFontSize, "The selected tab draws at \(font.pointSize) pt after a focus change")
     }
 
-    @available(macOS 27, *)
     @Test func theCountTrailsAtTheSameInsetAsTheTitleLeads() async throws {
         let tabs = try makeTabs(["Atlas", "Studio"], counts: [2, 3])
         defer { tabs.forEach { $0.window.close() } }
@@ -107,7 +104,6 @@ struct WorkspaceTabPillTests {
         }
     }
 
-    @available(macOS 27, *)
     @Test func hoveringShowsTheCloseButtonAfterTheCountWithItsGlyphAtTheSameInset() async throws {
         let tabs = try makeTabs(["Atlas", "Studio"], counts: [2, 3])
         defer { tabs.forEach { $0.window.close() } }

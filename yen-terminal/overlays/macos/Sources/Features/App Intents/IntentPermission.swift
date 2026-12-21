@@ -243,7 +243,7 @@ func currentIntentPermissionPromptPlan() -> IntentPermissionPromptPlan {
 @MainActor
 func prepareAppForIntentPermissionPrompt() {
     NSApp.unhide(nil)
-    NSApp.yenActivateCompat()
+    NSApp.activate()
 }
 
 @MainActor
@@ -324,7 +324,6 @@ func requestIntentPermission(
 /// `KeybindIntent`), whose `perform()` bodies were byte-identical. Returns whether the
 /// resolved action was performed; throws `YENIntentError` on permission, surface, or
 /// allowlist failure.
-@available(macOS 14.0, *)
 @MainActor
 func performAllowlistedControlAction(terminal: TerminalEntity, command: CommandEntity) async throws -> Bool {
     guard await requestIntentPermission(scope: .control) else {

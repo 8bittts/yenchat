@@ -99,10 +99,8 @@ struct TabSidebarBehaviorTests {
 		panel.contentView = floating
 		panel.contentView?.layoutSubtreeIfNeeded()
 
-		if #available(macOS 13.0, *) {
-			#expect(floating.sizingOptions.isEmpty)
-			#expect(docked.sizingOptions.isEmpty)
-		}
+		#expect(floating.sizingOptions.isEmpty)
+		#expect(docked.sizingOptions.isEmpty)
 		#expect(floating.frame.height == panelHeight)
 		#expect(floating.bounds.height == panelHeight)
 	}

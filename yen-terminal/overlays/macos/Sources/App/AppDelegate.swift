@@ -441,7 +441,7 @@ class AppDelegate: NSObject,
             // We run in the background, this forces us to the front.
             DispatchQueue.main.async {
                 NSApp.setActivationPolicy(.regular)
-                NSApp.yenActivateCompat()
+                NSApp.activate()
                 NSApp.unhide(nil)
                 NSApp.arrangeInFront(nil)
             }
@@ -577,27 +577,24 @@ class AppDelegate: NSObject,
         // but I haven't seen it happen in releases. I'm unsure why.
         guard applicationHasBecomeActive else { return true }
 
-        if #available(macOS 27.0, *) {
-            // It seems that with macOS 27, running an App Intent against an already
-            // running app (from Shortcuts, Spotlight, the `shortcuts` CLI, ...)
-            // opens the app through LaunchServices in the background before the
-            // intent is delivered, which we receive as a reopen event.
-            //
-            // Ignore reopens from the intents runner unless it asked for us to come to
-            // the front to prevent creating two windows (upstream #14107).
-            let appIntentsRunnerBundleIdentifiers: Set<String> = [
-                "com.apple.WorkflowKit.BackgroundShortcutRunner",
-                "com.apple.shortcuts",
-                "com.apple.siriactionsd",
-            ]
+        // Running an App Intent against an already running app (from
+        // Shortcuts, Spotlight, the `shortcuts` CLI, ...) opens the app through LaunchServices in the background before the
+        // intent is delivered, which we receive as a reopen event.
+        //
+        // Ignore reopens from the intents runner unless it asked for us to come to
+        // the front to prevent creating two windows (upstream #14107).
+        let appIntentsRunnerBundleIdentifiers: Set<String> = [
+            "com.apple.WorkflowKit.BackgroundShortcutRunner",
+            "com.apple.shortcuts",
+            "com.apple.siriactionsd",
+        ]
 
-            if let event = NSAppleEventManager.shared().currentAppleEvent,
-               let sender = event.senderBundleIdentifier,
-               appIntentsRunnerBundleIdentifiers.contains(sender),
-               !event.expectsActivation {
-                AppDelegate.logger.info("reopen triggered by shortcuts (\(sender)), ignoring...")
-                return true
-            }
+        if let event = NSAppleEventManager.shared().currentAppleEvent,
+           let sender = event.senderBundleIdentifier,
+           appIntentsRunnerBundleIdentifiers.contains(sender),
+           !event.expectsActivation {
+            AppDelegate.logger.info("reopen triggered by shortcuts (\(sender)), ignoring...")
+            return true
         }
 
         // No visible windows, open a new one.
@@ -1410,7 +1407,7 @@ class AppDelegate: NSObject,
         }
 
         // If we're not active, we want to become active
-        NSApp.yenActivateCompat()
+        NSApp.activate()
 
         // Bring all windows to the front. Note: we don't use NSApp.unhide because
         // that will unhide ALL hidden windows. We want to only bring forward the
@@ -1421,7 +1418,7 @@ class AppDelegate: NSObject,
 
     @IBAction func bringAllToFront(_ sender: Any) {
         if !NSApp.isActive {
-            NSApp.yenActivateCompat()
+            NSApp.activate()
         }
 
         NSApplication.shared.arrangeInFront(sender)

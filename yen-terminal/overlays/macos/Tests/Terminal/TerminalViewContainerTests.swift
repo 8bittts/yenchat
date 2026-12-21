@@ -124,12 +124,7 @@ struct TerminalViewContainerTests {
         view.yenConfigDidChange(config, preferredBackgroundColor: nil)
         try await Task.sleep(nanoseconds: UInt64(1e8))
 
-        let hasGlassEffectView = view.glassEffectView != nil
-        if #available(macOS 26.0, *) {
-            #expect(hasGlassEffectView)
-        } else {
-            #expect(!hasGlassEffectView)
-        }
+        #expect(view.glassEffectView != nil)
     }
 
 }

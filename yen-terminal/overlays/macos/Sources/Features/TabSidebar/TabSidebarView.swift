@@ -19,9 +19,7 @@ enum TabSidebarHostingViewFactory {
 		style: TabSidebarStyle
 	) -> NSHostingView<TabSidebarView<Model>> {
 		let hostingView = NSHostingView(rootView: TabSidebarView(model: model, style: style))
-		if #available(macOS 13.0, *) {
-			hostingView.sizingOptions = []
-		}
+		hostingView.sizingOptions = []
 		return hostingView
 	}
 }

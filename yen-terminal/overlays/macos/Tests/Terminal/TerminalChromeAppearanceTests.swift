@@ -66,7 +66,6 @@ struct TerminalChromeAppearanceTests {
         #expect(secondHost.frame.width == twoTabWidth)
     }
 
-    @available(macOS 27, *)
     @Test func horizontalTabLeadsWithItsTitleAndRevealsItsShortcutOnlyWithCommand() async throws {
         let groupID = UUID().uuidString
         let nib = try #require(NSNib(nibNamed: "TerminalTabsTitlebarTahoe", bundle: Bundle(for: TerminalWindow.self)))

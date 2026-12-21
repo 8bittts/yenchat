@@ -86,11 +86,7 @@ struct ConfigTests {
 
     @Test func macosTitlebarStyleDefaultPreservesTabRestoration() throws {
         let config = try TemporaryConfig("")
-        if #available(macOS 14, *) {
-            #expect(config.macosTitlebarStyle == .tabs)
-        } else {
-            #expect(config.macosTitlebarStyle == .transparent)
-        }
+        #expect(config.macosTitlebarStyle == .tabs)
     }
 
     @Test(arguments: [

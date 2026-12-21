@@ -18,7 +18,7 @@ final class AboutController: NSWindowController, NSWindowDelegate {
     func show() {
         ensureWindowAvailable()
         NSApp.unhide(nil)
-        NSApp.yenActivateCompat()
+        NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
     }

@@ -2,7 +2,6 @@ import AppKit
 import AppIntents
 
 /// App intent that retrieves details about a specific terminal.
-@available(macOS 14.0, *)
 struct GetTerminalDetailsIntent: AppIntent {
     static var title: LocalizedStringResource = "Get Details of Terminal"
 
@@ -68,7 +67,6 @@ extension TerminalDetail: AppEnum {
     ]
 }
 
-@available(macOS 14.0, *)
 private extension TerminalEntity {
     /// Binds the entity's surface view or throws the standard not-found intent error.
     @MainActor
