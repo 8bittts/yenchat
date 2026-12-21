@@ -1,5 +1,3 @@
-#if os(macOS)
-
 /// Why a recognizer could not start or stopped early.
 enum DictationRecognizerError: Error, Equatable {
     /// No on-device model serves the current language on this Mac.
@@ -74,5 +72,3 @@ protocol DictationRecognizerProtocol: AnyObject {
     /// Fast local readiness probe — returns the issue preventing startup, or nil if ready.
     func startupIssue() -> DictationRecognizerError?
 }
-
-#endif // os(macOS)

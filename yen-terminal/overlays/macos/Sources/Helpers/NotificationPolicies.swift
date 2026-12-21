@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import UserNotifications
 
@@ -304,4 +303,3 @@ enum ServiceNotificationResponseRouter {
         }
     }
 }
-#endif

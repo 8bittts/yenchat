@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import SwiftUI
 
@@ -23,4 +22,3 @@ extension Color {
         self.init(red: r, green: g, blue: b)
     }
 }
-#endif

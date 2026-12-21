@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import QuartzCore
 
@@ -67,4 +66,3 @@ enum SlidingUtilityPanel {
     }
 
 }
-#endif

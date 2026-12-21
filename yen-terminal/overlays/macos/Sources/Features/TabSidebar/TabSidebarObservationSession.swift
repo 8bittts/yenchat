@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import Combine
 import SwiftUI
@@ -244,5 +243,4 @@ extension TabSidebarObservationSession {
     }
 }
 
-#endif
 #endif

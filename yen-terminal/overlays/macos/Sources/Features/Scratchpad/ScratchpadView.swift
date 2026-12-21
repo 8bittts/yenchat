@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import SwiftUI
 
@@ -119,4 +118,3 @@ private final class ScratchpadEditorTextView: NSTextView {
         return true
     }
 }
-#endif

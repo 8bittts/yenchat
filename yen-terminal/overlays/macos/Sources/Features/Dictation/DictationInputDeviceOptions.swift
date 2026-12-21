@@ -1,4 +1,3 @@
-#if os(macOS)
     import CoreAudio
     import Foundation
 
@@ -91,4 +90,3 @@
             return trimmed.isEmpty ? uid : trimmed
         }
     }
-#endif

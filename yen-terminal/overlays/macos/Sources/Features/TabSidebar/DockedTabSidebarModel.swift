@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import Combine
 import SwiftUI
@@ -111,5 +110,3 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
         }
     }
 }
-
-#endif

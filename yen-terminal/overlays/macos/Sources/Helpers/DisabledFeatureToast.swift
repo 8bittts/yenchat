@@ -1,4 +1,3 @@
-#if os(macOS)
     import AppKit
 
     /// Centralizes the terminal toast whose Open Settings action opens a named
@@ -41,4 +40,3 @@
             )
         }
     }
-#endif

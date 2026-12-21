@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import SwiftUI
 
@@ -165,4 +164,3 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
         panel.makeFirstResponder(textView)
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
     import AppKit
 
     /// Shared Cmd+Shift+<key> "disabled feature" hotkey gating, used by the
@@ -32,4 +31,3 @@
             ) == key
         }
     }
-#endif

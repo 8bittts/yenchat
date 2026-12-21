@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 /// Extension to add native Settings panel support to AppDelegate.
@@ -9,4 +8,3 @@ extension AppDelegate {
         SettingsController.shared.toggleVisibility()
     }
 }
-#endif // os(macOS)

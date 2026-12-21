@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import UserNotifications
 
@@ -466,4 +465,3 @@ extension AppDelegate {
         return controller is BaseTerminalController || controller is QuickTerminalController
     }
 }
-#endif // os(macOS)

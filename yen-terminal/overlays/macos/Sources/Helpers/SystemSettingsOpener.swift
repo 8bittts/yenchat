@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 
 /// Shared helper for opening macOS System Settings panes.
@@ -56,4 +55,3 @@ enum SystemSettingsOpener {
         }
     }
 }
-#endif // os(macOS)

@@ -1,4 +1,3 @@
-#if os(macOS)
     import AVFoundation
     import CoreAudio
     import Foundation
@@ -349,4 +348,3 @@
             return string.isEmpty ? nil : string
         }
     }
-#endif

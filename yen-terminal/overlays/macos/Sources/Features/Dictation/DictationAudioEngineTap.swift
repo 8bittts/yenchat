@@ -1,4 +1,3 @@
-#if os(macOS)
     import Accelerate
     import AVFoundation
     import os
@@ -120,4 +119,3 @@
             levelClock.withLock { $0 = 0 }
         }
     }
-#endif

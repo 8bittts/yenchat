@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import Combine
 import SwiftUI
@@ -92,5 +91,3 @@ class TabSidebarDataSource: NSObject, ObservableObject {
 
     func newTab() {}
 }
-
-#endif

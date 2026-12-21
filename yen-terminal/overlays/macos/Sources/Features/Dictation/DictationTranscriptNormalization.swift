@@ -1,4 +1,3 @@
-#if os(macOS)
     import Foundation
 
     extension String {
@@ -12,4 +11,3 @@
             return trimmed.isEmpty ? nil : trimmed
         }
     }
-#endif

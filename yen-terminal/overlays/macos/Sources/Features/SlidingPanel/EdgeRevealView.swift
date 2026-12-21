@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import QuartzCore
 
@@ -240,4 +239,3 @@ enum EdgeRevealPanelGeometry {
         )
     }
 }
-#endif

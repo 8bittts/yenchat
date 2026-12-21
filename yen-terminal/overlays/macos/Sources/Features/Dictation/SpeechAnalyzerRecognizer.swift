@@ -1,4 +1,3 @@
-#if os(macOS)
 import AVFoundation
 import Cocoa
 import Speech
@@ -972,5 +971,3 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         }
     }
 }
-
-#endif // os(macOS)

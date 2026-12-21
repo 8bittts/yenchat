@@ -1,4 +1,3 @@
-#if os(macOS)
     import Foundation
 
     /// Run `operation` racing a timeout. A `.zero` duration bypasses the race
@@ -26,4 +25,3 @@
             return value
         }
     }
-#endif

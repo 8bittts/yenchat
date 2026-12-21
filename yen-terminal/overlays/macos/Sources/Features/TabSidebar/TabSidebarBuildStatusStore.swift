@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import Combine
 import SwiftUI
@@ -76,5 +75,3 @@ final class TabSidebarBuildStatusStore {
         return nil
     }
 }
-
-#endif

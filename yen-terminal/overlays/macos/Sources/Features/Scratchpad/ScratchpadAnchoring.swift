@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 
 extension ScratchpadController {
@@ -211,5 +210,3 @@ extension ScratchpadController {
         flushPendingSave(blocking: true)
     }
 }
-
-#endif

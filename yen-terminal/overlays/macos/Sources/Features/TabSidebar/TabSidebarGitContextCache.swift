@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import Combine
 import SwiftUI
@@ -139,4 +138,3 @@ enum TabSidebarGitSnapshotResolver {
     }
 
 }
-#endif

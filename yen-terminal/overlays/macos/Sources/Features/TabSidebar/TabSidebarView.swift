@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 enum TabSidebarStyle {
@@ -665,4 +664,3 @@ private struct TabSidebarColorSwatch: View {
 			.frame(width: diameter, height: diameter)
 	}
 }
-#endif

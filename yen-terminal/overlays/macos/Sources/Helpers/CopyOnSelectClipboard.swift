@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 /// Shared "Copy on Select" clipboard helper for the native `NSTextView` surface
@@ -62,4 +61,3 @@ enum CopyOnSelectClipboard {
         )
     }
 }
-#endif

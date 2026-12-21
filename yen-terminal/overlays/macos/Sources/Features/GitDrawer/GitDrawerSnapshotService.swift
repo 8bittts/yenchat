@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 struct GitDrawerGitCommand: Equatable, Sendable {
@@ -160,4 +159,3 @@ enum DeveloperToolAvailability {
         return [(selectLink as NSString).deletingLastPathComponent + "/" + target]
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 /// Extension to launch the file browser in the active terminal.
@@ -20,4 +19,3 @@ extension AppDelegate {
         _ = TerminalSurfaceCommandLauncher.launchFileBrowser(in: NSApp.keyWindow)
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 @MainActor
@@ -36,4 +35,3 @@ extension NSWindowController {
         return true
     }
 }
-#endif

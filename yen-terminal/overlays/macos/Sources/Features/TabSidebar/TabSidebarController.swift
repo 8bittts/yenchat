@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 import Combine
 import SwiftUI
@@ -1071,4 +1070,3 @@ extension Notification.Name {
     static let yenTabSidebarBuildStatusDidChange = Notification.Name("com.yenchat.yen.tabSidebarBuildStatusDidChange")
     static let yenTabSidebarStateDidChange = Notification.Name("com.yenchat.yen.tabSidebarStateDidChange")
 }
-#endif

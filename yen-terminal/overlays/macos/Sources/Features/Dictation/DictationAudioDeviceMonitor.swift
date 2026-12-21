@@ -1,4 +1,3 @@
-#if os(macOS)
     import CoreAudio
     import Foundation
 
@@ -124,4 +123,3 @@
             defaultInputBlock = nil
         }
     }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import UserNotifications
 
@@ -24,4 +23,3 @@ extension AppDelegate {
         TabSidebarBuildStatusStore.shared.record(notification)
     }
 }
-#endif // os(macOS)

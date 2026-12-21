@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import AVFoundation
 import Foundation
@@ -467,4 +466,3 @@ final class BellAudioPlayer {
         configured.isNaN ? 0.5 : min(max(configured, 0), 1)
     }
 }
-#endif // os(macOS)

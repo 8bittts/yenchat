@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 /// The inline rename field of the docked tab sidebar and the split header.
@@ -50,4 +49,3 @@ struct InlineRenameField: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
-#endif // os(macOS)

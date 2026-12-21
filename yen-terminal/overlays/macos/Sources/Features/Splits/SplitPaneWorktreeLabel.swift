@@ -9,7 +9,6 @@
 // timeout-bounded client the git drawer uses. Every directory a visible label shows watches its
 // repository's HEAD file, so a branch switch or a removed worktree reaches the pill without waiting
 // for an unrelated redraw, and an idle repository costs no git call.
-#if os(macOS)
 import Combine
 import Darwin
 import Foundation
@@ -382,4 +381,3 @@ final class SplitPaneWorktreeLabelStore: ObservableObject {
         entries = entries.filter { retained.contains($0.key) || watcherCounts[$0.key] != nil }
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 
 final class ScratchpadPanel: NSPanel {
@@ -30,4 +29,3 @@ final class ScratchpadPanel: NSPanel {
         fatalError("ScratchpadPanel does not support nib/storyboard instantiation")
     }
 }
-#endif

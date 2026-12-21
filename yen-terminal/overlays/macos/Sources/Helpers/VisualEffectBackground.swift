@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 /// Frosted glass background for SwiftUI panels hosted in AppKit windows.
@@ -32,4 +31,3 @@ struct VisualEffectBackground: NSViewRepresentable {
         return visualEffect
     }
 }
-#endif // os(macOS)

@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 /// Shared design tokens for YEN's native chrome so the same value is not
@@ -61,4 +60,3 @@ enum YENMotion {
         reduceMotion ? nil : .easeOut(duration: quick)
     }
 }
-#endif // os(macOS)

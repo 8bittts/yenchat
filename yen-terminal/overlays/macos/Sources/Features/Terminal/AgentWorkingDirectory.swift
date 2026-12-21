@@ -8,7 +8,6 @@
 //
 // The shell's `pwd` is never rewritten. New splits and the command palette keep following the
 // shell, and only the three surfaces above read `effectiveWorkingDirectory`.
-#if os(macOS)
 import AppKit
 import Combine
 import ObjectiveC
@@ -201,4 +200,3 @@ extension YEN.SurfaceView {
         )
     }
 }
-#endif

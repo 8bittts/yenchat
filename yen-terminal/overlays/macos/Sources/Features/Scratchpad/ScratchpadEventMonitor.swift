@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 
 extension ScratchpadController {
@@ -113,4 +112,3 @@ extension ScratchpadController {
         }
     }
 }
-#endif

@@ -1,5 +1,3 @@
-#if os(macOS)
-
 /// Holds the Dictation permission rows that Settings shows. macOS is read only
 /// in `refreshPermissions()`, so a view that renders the rows asks nothing.
 @MainActor
@@ -15,5 +13,3 @@ extension PermissionRefreshing {
         }
     }
 }
-
-#endif // os(macOS)

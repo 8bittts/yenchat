@@ -1,5 +1,3 @@
-#if os(macOS)
-
 /// Headless coordination surface for dictation session lifecycle decisions.
 /// Keeps dictation stop/restart/watchdog/revocation behavior testable without AppKit wiring.
 struct DictationCaptureSessionCoordinator {
@@ -196,5 +194,3 @@ struct DictationCaptureSessionCoordinator {
         )
     }
 }
-
-#endif // os(macOS)

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 enum ScratchpadStorageError: Error {
@@ -44,4 +43,3 @@ This is my YENpad. There are many like it, but this one is mine.
         try Data(text.utf8).write(to: fileURL, options: .atomic)
     }
 }
-#endif

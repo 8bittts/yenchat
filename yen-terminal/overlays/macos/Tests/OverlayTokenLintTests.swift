@@ -1,4 +1,3 @@
-#if os(macOS)
 import XCTest
 
 final class OverlayTokenLintTests: XCTestCase {
@@ -155,4 +154,3 @@ final class OverlayTokenLintTests: XCTestCase {
         XCTAssertTrue(offenders.isEmpty, "Use Color.selectionAccent for a selection state, not the brand color:\n\(offenders.joined(separator: "\n"))")
     }
 }
-#endif // os(macOS)

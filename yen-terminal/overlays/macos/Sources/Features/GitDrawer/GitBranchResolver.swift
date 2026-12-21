@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 enum GitBranchResolver {
@@ -133,5 +132,3 @@ struct GitStatusPorcelainV2: Sendable {
         return entries
     }
 }
-
-#endif

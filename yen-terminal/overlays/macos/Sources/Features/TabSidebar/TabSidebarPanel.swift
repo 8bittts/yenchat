@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 
 /// Panel for the transient vertical tab sidebar. It rests flush inside the terminal
@@ -34,4 +33,3 @@ class TabSidebarPanel: NSPanel {
         fatalError("TabSidebarPanel does not support nib/storyboard instantiation")
     }
 }
-#endif

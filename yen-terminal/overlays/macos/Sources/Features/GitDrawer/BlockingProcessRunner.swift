@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 struct BlockingProcessOutput: Sendable {
@@ -255,4 +254,3 @@ private final class ProcessBox: @unchecked Sendable {
         kill(candidate.processIdentifier, SIGKILL)
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import Combine
 import SwiftUI
@@ -200,4 +199,3 @@ private struct TabSidebarHostsRow: View {
         .accessibilityHint(row.entry.description)
     }
 }
-#endif
