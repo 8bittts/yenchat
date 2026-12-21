@@ -7,7 +7,7 @@
 #
 # The list is bundle-required-resources.txt beside this file; its header gives
 # the line format. tests/218-bundle-resource-gate.test.ts keeps it in step with
-# the bundle inventory.
+# the paths of each class.
 
 BUNDLE_REQUIRED_RESOURCES_LIST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bundle-required-resources.txt"
 

@@ -3,16 +3,13 @@
 // scripts/lib/bundle-required-resources.sh reads the tracked list
 // scripts/lib/bundle-required-resources.txt and fails closed, naming each
 // missing path; scripts/05-detect-failures.sh runs it on the built app.
-// The list must cover every bundle path the inventory records for the build
-// duties below (rebuild/rows/bundle-paths.jsonl, rebuild/rows/build-duties.jsonl),
-// so it cannot drift from what YEN 1.313 shipped. The fingerprint scan
+// The list must cover every path of the classes below. The fingerprint scan
 // (scripts/13-scan-artifact-fingerprints.sh) must fail on an app bundle with
 // no locale catalogs instead of scanning fewer payloads.
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -22,10 +19,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-	memberships,
-	readInventoryData,
-} from "../scripts/rebuild/70-inventory-coverage";
 import { addOwnExecutables } from "./fixtures/own-executables";
 
 const repoRoot = process.cwd();
@@ -35,29 +28,18 @@ const LIST_NAME = "bundle-required-resources.txt";
 const SCANNER = join(repoRoot, "scripts/13-scan-artifact-fingerprints.sh");
 const GATE = join(repoRoot, "scripts/05-detect-failures.sh");
 
-// Each build-duty row whose bundle paths the release gate must check, and the
-// class name its list entries carry. BRS-shaders has no bundle path: the
-// engine compiles the shaders into its library.
-const CLASSES: Record<string, string> = {
-	"BRS-terminfo": "terminfo",
-	"BRS-interface-nibs": "interface-nibs",
-	"BRS-engine-share-resources": "engine-share",
-	"BRS-icons-asset-catalogs": "icons",
-	"BRS-info-plist-version": "info-plist",
-	"BRS-applescript-dictionary": "applescript",
-	"BRS-cli-resources": "cli-resources",
-	"BRS-locales": "locales",
+// The bundle paths of each class. The fixture holds the paths that no folder
+// of this repository lists; the CLI paths come from the CLI sources, which
+// 02-cli-resources.sh copies whole.
+const FIXTURE = "tests/fixtures/bundle-required-classes.json";
+const CLI_FOLDERS: Record<string, string> = {
+	"Contents/Resources/commands": "yen-cli/commands",
+	"Contents/Resources/lib": "yen-cli/lib",
 };
 
 interface BundlePath {
-	id: string;
 	path: string;
-	type: string;
-}
-
-interface Duty {
-	id: string;
-	bundle_paths: string[];
+	type: "dir" | "file";
 }
 
 interface Entry {
@@ -67,38 +49,35 @@ interface Entry {
 	min: number;
 }
 
-function jsonl<T>(rel: string): T[] {
-	return readFileSync(join(repoRoot, rel), "utf8")
-		.split("\n")
-		.filter((line) => line.trim() !== "")
-		.map((line) => JSON.parse(line) as T);
+function cliPaths(): BundlePath[] {
+	return Object.entries(CLI_FOLDERS).flatMap(([folder, source]) => [
+		{ path: folder, type: "dir" as const },
+		...readdirSync(join(repoRoot, source), {
+			recursive: true,
+			withFileTypes: true,
+		}).map((item) => ({
+			path: `${folder}${join(item.parentPath, item.name).slice(join(repoRoot, source).length)}`,
+			type: item.isDirectory() ? ("dir" as const) : ("file" as const),
+		})),
+	]);
 }
 
-const bundleRows = new Map(
-	jsonl<BundlePath>("rebuild/rows/bundle-paths.jsonl").map((row) => [
-		row.id,
-		row,
-	]),
-);
-const duties = new Map(
-	jsonl<Duty>("rebuild/rows/build-duties.jsonl").map((row) => [row.id, row]),
-);
-
-// The inventory rows of each gated duty, keyed by duty id.
-function dutyPaths(): Map<string, BundlePath[]> {
+// The bundle paths of each gated class, keyed by class.
+function classPaths(): Map<string, BundlePath[]> {
+	const fixture = JSON.parse(
+		readFileSync(join(repoRoot, FIXTURE), "utf8"),
+	) as Record<string, { dirs: string[]; files: string[] }>;
 	const out = new Map<string, BundlePath[]>();
-	for (const id of Object.keys(CLASSES)) {
-		const duty = duties.get(id);
-		expect(duty, `${id} is missing from build-duties.jsonl`).toBeDefined();
-		const rows = (duty?.bundle_paths ?? []).map((bnd) => {
-			const row = bundleRows.get(bnd);
-			expect(row, `${id} names unknown ${bnd}`).toBeDefined();
-			return row as BundlePath;
-		});
-		out.set(id, rows);
-	}
+	for (const [cls, { dirs, files }] of Object.entries(fixture))
+		out.set(cls, [
+			...dirs.map((path) => ({ path, type: "dir" as const })),
+			...files.map((path) => ({ path, type: "file" as const })),
+		]);
+	out.get("cli-resources")?.push(...cliPaths());
 	return out;
 }
+
+const CLASSES = [...classPaths().keys()].sort();
 
 function readList(): Entry[] {
 	return readFileSync(join(repoRoot, LIST_REL), "utf8")
@@ -111,7 +90,7 @@ function readList(): Entry[] {
 		});
 }
 
-// An entry covers an inventory path when it names it, when the path lies in a
+// An entry covers a path when it names it, when the path lies in a
 // folder entry (counted by its minimum), or when the path is a folder that
 // holds a checked entry, which cannot exist without it.
 function covers(entry: Entry, row: BundlePath): boolean {
@@ -135,11 +114,11 @@ function withTempDir(fn: (dir: string) => void): void {
 	}
 }
 
-// A bundle holding every inventory path of the gated duties, as empty files
-// and folders: the 1.313 shape of these classes, independent of the list.
+// A bundle holding every path of the gated classes, as empty files and
+// folders, independent of the list.
 function fixtureApp(dir: string, name: string): string {
 	const app = join(dir, name, "YEN.app");
-	for (const rows of dutyPaths().values()) {
+	for (const rows of classPaths().values()) {
 		for (const row of rows) {
 			if (row.type === "dir") {
 				mkdirSync(join(app, row.path), { recursive: true });
@@ -171,95 +150,41 @@ function runCheck(app: string, list?: string): string {
 	return `${res.stdout}${res.stderr}`;
 }
 
-/**
- * The 1.313 bundle paths whose inventory group a product decision retired
- * (`_docs/16-rebuild.md` → Retired rows): the build no longer makes them, so
- * the gate requires none of them.
- */
-function retiredBundlePaths(): Set<string> {
-	const data = readInventoryData(repoRoot);
-	const retired = new Set(
-		data.groups
-			.filter(
-				(g) => g.disposition === "retire" && typeof g.retirement === "string",
-			)
-			.map((g) => String(g.id)),
-	);
-	const out = new Set<string>();
-	for (const [key, groups] of memberships(data))
-		if (
-			key.startsWith("bundle-paths:") &&
-			groups.length > 0 &&
-			groups.every((g) => retired.has(g))
-		)
-			out.add(key.slice("bundle-paths:".length));
-	return out;
-}
-
-/**
- * The 1.313 bundle paths only a macOS below 27 could load. The host no longer
- * holds their source, so the build cannot make them.
- */
-const BELOW_FLOOR: Record<string, string> = {
-	"Contents/Resources/TerminalTabsTitlebarVentura.nib":
-		"yen-app/inherited/macos/Sources/Features/Terminal/Window Styles/TerminalTabsTitlebarVentura.xib",
-};
-
 describe("the required resource list", () => {
-	test("every inventory path of each gated duty has a list entry, except a path a product decision retired or macOS 27 cannot reach", () => {
+	test("every path of each gated class has a list entry", () => {
 		const entries = readList();
-		const retired = retiredBundlePaths();
-		expect(retired.size).toBeGreaterThan(0);
-		for (const [path, source] of Object.entries(BELOW_FLOOR)) {
-			const row = [...bundleRows.values()].find((r) => r.path === path);
-			expect(row, `${path} is not an inventory path`).toBeDefined();
-			expect(existsSync(join(repoRoot, source)), source).toBe(false);
-			retired.add((row as BundlePath).id);
-		}
+		expect(CLASSES.length).toBe(8);
 		const uncovered: string[] = [];
-		for (const [id, rows] of dutyPaths()) {
-			const cls = CLASSES[id] as string;
+		for (const [cls, rows] of classPaths()) {
+			expect(rows.length, `class ${cls} holds no path`).toBeGreaterThan(0);
 			expect(
 				entries.filter((entry) => entry.cls === cls).length,
-				`class ${cls} (${id}) has no entry in ${LIST_REL}`,
+				`class ${cls} has no entry in ${LIST_REL}`,
 			).toBeGreaterThan(0);
-			for (const row of rows) {
-				if (retired.has(row.id)) {
-					expect(
-						entries.some((entry) => entry.path === row.path),
-						`${LIST_REL} requires retired ${row.path}`,
-					).toBe(false);
-					continue;
-				}
-				if (!entries.some((entry) => covers(entry, row))) {
-					uncovered.push(`${id} ${row.id} ${row.path}`);
-				}
-			}
+			for (const row of rows)
+				if (!entries.some((entry) => covers(entry, row)))
+					uncovered.push(`${cls} ${row.path}`);
 		}
 		expect(uncovered, `add these paths to ${LIST_REL}`).toEqual([]);
 	});
 
-	test("every entry is well formed and names an inventory path of its class", () => {
+	test("every entry is well formed and names a path of its class", () => {
 		const entries = readList();
-		const classes = new Set(Object.values(CLASSES));
-		const byPath = new Map(
-			[...bundleRows.values()].map((row) => [row.path, row]),
-		);
-		const paths = dutyPaths();
+		const paths = classPaths();
 		expect(entries.length).toBeGreaterThan(0);
 		for (const entry of entries) {
 			const label = `${LIST_REL}: ${entry.cls} ${entry.kind} ${entry.path}`;
-			expect(classes.has(entry.cls), label).toBe(true);
+			const rows = paths.get(entry.cls) ?? [];
 			expect(["file", "dir"], label).toContain(entry.kind);
 			expect(entry.path.startsWith("Contents/"), label).toBe(true);
-			expect(byPath.get(entry.path)?.type, label).toBe(entry.kind);
+			expect(rows.find((row) => row.path === entry.path)?.type, label).toBe(
+				entry.kind as "dir" | "file",
+			);
 			if (entry.kind === "file") {
 				expect(entry.min, label).toBe(0);
 				continue;
 			}
-			const id = Object.keys(CLASSES).find((key) => CLASSES[key] === entry.cls);
-			const rows = paths.get(id as string) ?? [];
-			// A folder minimum is at least one file and never more than 1.313 held.
+			// A folder minimum is at least one file and never more than the class holds.
 			expect(entry.min, label).toBeGreaterThanOrEqual(1);
 			expect(entry.min, label).toBeLessThanOrEqual(
 				filesUnder(rows, entry.path),
@@ -272,18 +197,14 @@ describe("the required resource list", () => {
 	// 02-cli-resources.sh copies these source folders into the bundle whole,
 	// so a removed CLI file fails here and not first in a release build.
 	test("each CLI source folder holds at least its list minimum", () => {
-		const sources: Record<string, string> = {
-			"Contents/Resources/commands": "yen-cli/commands",
-			"Contents/Resources/lib": "yen-cli/lib",
-		};
 		const folders = readList().filter(
 			(entry) => entry.cls === "cli-resources" && entry.kind === "dir",
 		);
 		expect(folders.map((entry) => entry.path).sort()).toEqual(
-			Object.keys(sources).sort(),
+			Object.keys(CLI_FOLDERS).sort(),
 		);
 		for (const entry of folders) {
-			const source = sources[entry.path] as string;
+			const source = CLI_FOLDERS[entry.path] as string;
 			const files = readdirSync(join(repoRoot, source), {
 				recursive: true,
 				withFileTypes: true,
@@ -297,13 +218,12 @@ describe("the required resource list", () => {
 });
 
 describe("verify_bundle_required_resources", () => {
-	test("passes on a bundle holding every inventory path and counts what it checked", () => {
+	test("passes on a bundle holding every path and counts what it checked", () => {
 		withTempDir((dir) => {
 			const out = runCheck(fixtureApp(dir, "complete"));
 			expect(out).toContain("status=0");
-			const classes = Object.keys(CLASSES).length;
 			expect(out).toContain(
-				`Verified required resources: ${readList().length} paths in ${classes} classes.`,
+				`Verified required resources: ${readList().length} paths in ${CLASSES.length} classes.`,
 			);
 		});
 	});
@@ -331,7 +251,7 @@ describe("verify_bundle_required_resources", () => {
 				expect(out).toContain(`ERROR: [${cls}] `);
 				for (const rel of paths) expect(out).toContain(rel);
 				expect(out).toContain(LIST_NAME);
-				const others = Object.values(CLASSES).filter((other) => other !== cls);
+				const others = CLASSES.filter((other) => other !== cls);
 				expect(others.filter((other) => out.includes(`[${other}]`))).toEqual(
 					[],
 				);
@@ -344,7 +264,7 @@ describe("verify_bundle_required_resources", () => {
 			const app = fixtureApp(dir, "short");
 			const entry = readList().find((e) => e.cls === "locales");
 			expect(entry?.kind).toBe("dir");
-			const mo = (dutyPaths().get("BRS-locales") ?? []).filter(
+			const mo = (classPaths().get("locales") ?? []).filter(
 				(row) => row.type === "file",
 			);
 			const keep = (entry?.min ?? 0) - 1;

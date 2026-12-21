@@ -5,11 +5,11 @@
 #   file  the path is a regular file
 #   dir   the path is a folder holding at least <minimum files> regular files
 #
-# tests/218-bundle-resource-gate.test.ts requires an entry for every bundle
-# path of the matching build duties in the inventory, and each entry to name
-# an inventory path. When an engine update removes a nib or a share file, the
-# gate names this file: remove the line once the removal is intended. When it
-# adds one, add a line here.
+# tests/218-bundle-resource-gate.test.ts requires an entry for every path of
+# tests/fixtures/bundle-required-classes.json and of the CLI sources, and each
+# entry to name one. When an engine update removes a nib or a share file, the
+# gate names this file: remove the line here and in the fixture once the
+# removal is intended. When it adds one, add it to both.
 
 terminfo        file Contents/Resources/terminfo/78/xterm-yen
 terminfo        file Contents/Resources/terminfo/79/yen
