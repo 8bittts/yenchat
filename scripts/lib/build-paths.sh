@@ -2,9 +2,9 @@
 # Build paths in YEN's own executables, and the private archive of their dSYMs.
 # _docs/05-infrastructure.md -> Signing and Notarization owns the rules.
 #
-# Xcode links the app and the Dock tile plug-in with a debug map: one absolute
-# path of the build machine for each source folder and object file. A shipped
-# file does not need the map, because the dSYM holds the same facts.
+# Xcode links the app with a debug map: one absolute path of the build machine
+# for each source folder and object file. A shipped file does not need the
+# map, because the dSYM holds the same facts.
 # The functions below archive the dSYMs, remove the map, and find a path that
 # is still there. The signing phase (finalize-build-phases/03-sign.sh), the
 # fingerprint scan (13) and the candidate gates (rebuild/08-candidate-gates.ts)
@@ -16,7 +16,6 @@
 # map. Vendored tools and Sparkle are not here: their pinned bytes never change.
 STRIPPED_EXECUTABLES=(
     "Contents/MacOS/yen|YEN.app.dSYM"
-    "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin|DockTilePlugin.plugin.dSYM"
 )
 
 # The helpers scripts/lib/build-thumb.sh compiles. They have no debug map and no

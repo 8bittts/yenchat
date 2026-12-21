@@ -368,8 +368,8 @@ if [ -n "$PBXPROJ_PATH" ]; then
     [ -f "ghostty/macos/Sources/App/AppDelegate+Ghostty.swift" ] || add_issue "AppDelegate+Ghostty.swift missing from disk"
     [ -f "ghostty/macos/Sources/Features/App Intents/GhosttyIntentError.swift" ] || add_issue "GhosttyIntentError.swift missing from disk"
 fi
-[ -L "ghostty/macos/Sources/YEN/YEN.ConfigTypes.swift" ] || add_issue "missing DockTilePlugin compatibility alias YEN.ConfigTypes.swift"
-[ -L "ghostty/macos/Sources/YEN/YENPackageMeta.swift" ] || add_issue "missing DockTilePlugin compatibility alias YENPackageMeta.swift"
+[ -L "ghostty/macos/Sources/YEN/YEN.ConfigTypes.swift" ] || add_issue "missing compatibility alias YEN.ConfigTypes.swift"
+[ -L "ghostty/macos/Sources/YEN/YENPackageMeta.swift" ] || add_issue "missing compatibility alias YENPackageMeta.swift"
 
 # Check 16: Settings initialization in AppDelegate
 if subject_present f "ghostty/macos/Sources/App/AppDelegate+Settings.swift"; then
@@ -618,17 +618,28 @@ if subject_present f "ghostty/src/config/Config.zig"; then
     grep -q '^@"undo-timeout": Duration = ' ghostty/src/config/Config.zig || add_issue "undo-timeout is no longer a non-optional Duration in Config.zig, so the Swift bridge can read 0 ms when it is unset"
 fi
 
-# Check 38: DockTilePlugin Tahoe icon reset avoids NSWorkspace icon round-trip
-# Upstream now handles Tahoe icon chrome correctly via a NSDockTile.setIcon
-# extension that sets self.contentView = nil when passed a nil NSImage. The
-# former overlay patch was retired once upstream adopted this shape.
-DOCKTILE_SWIFT="ghostty/macos/Sources/Features/Custom App Icon/DockTilePlugin.swift"
-if subject_present f "$DOCKTILE_SWIFT"; then
-    if grep -q 'NSWorkspace.shared.icon(forFile: appBundlePath)' "$DOCKTILE_SWIFT"; then
-        add_issue "DockTilePlugin Tahoe resetIcon still uses NSWorkspace.shared.icon(forFile:) round-trip"
+# Check 38: the Dock tile plug-in stays retired
+# 2.000 ships no Dock tile plug-in and no alternate app icons. The project
+# phase removes the target and the Info.plist key; the icon and copy phases
+# remove the art and the sources.
+if [ -e "ghostty/macos/Sources/Features/Custom App Icon/DockTilePlugin.swift" ]; then
+    add_issue "Dock tile plug-in source is still in the generated tree"
+fi
+for retired_art in "Alternate Icons" "Custom Icon"; do
+    if [ -e "ghostty/macos/Assets.xcassets/$retired_art" ]; then
+        add_issue "Retired icon art is still in the asset catalog: $retired_art"
     fi
-    if ! grep -q 'self.contentView = nil' "$DOCKTILE_SWIFT" && ! grep -q 'dockTile.contentView = nil' "$DOCKTILE_SWIFT"; then
-        add_issue "DockTilePlugin Tahoe icon reset does not clear contentView on nil"
+done
+DOCKTILE_PBXPROJ="ghostty/macos/YEN.xcodeproj/project.pbxproj"
+if subject_present f "$DOCKTILE_PBXPROJ"; then
+    if grep -q 'name = DockTilePlugin;' "$DOCKTILE_PBXPROJ"; then
+        add_issue "DockTilePlugin target is still in the Xcode project"
+    fi
+fi
+DOCKTILE_INFO_PLIST="ghostty/macos/YEN-Info.plist"
+if subject_present f "$DOCKTILE_INFO_PLIST"; then
+    if grep -q '<key>NSDockTilePlugIn</key>' "$DOCKTILE_INFO_PLIST"; then
+        add_issue "YEN-Info.plist still names a Dock tile plug-in (NSDockTilePlugIn)"
     fi
 fi
 

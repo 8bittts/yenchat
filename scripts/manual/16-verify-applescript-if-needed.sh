@@ -36,7 +36,7 @@
 #    wrapper scans the diff for AppleScript keywords and only triggers the
 #    verifier when an added or removed line contains one. This avoids the
 #    false-positive where editing an unrelated check in the same file (for
-#    example check #38 for DockTilePlugin) would pull in the full AppleScript
+#    example check #38 for the Dock tile plug-in) would pull in the full AppleScript
 #    verification run.
 
 set -e

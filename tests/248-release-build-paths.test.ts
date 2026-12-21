@@ -44,19 +44,20 @@ setDefaultTimeout(30_000);
 const LIBRARY = join(REPO_ROOT, "scripts/lib/build-paths.sh");
 const SCAN = join(REPO_ROOT, "scripts/13-scan-artifact-fingerprints.sh");
 const APP = "Contents/MacOS/yen";
-const DOCK =
-	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin";
 const BIN = "Contents/Resources/bin";
 const HELPERS = ["yen-pdfthumb", "yen-svgthumb", "yen-vidthumb"].map(
 	(n) => `${BIN}/${n}`,
 );
-const OWN = [APP, DOCK, ...HELPERS];
+const OWN = [APP, ...HELPERS];
 const VENDORED = `${BIN}/fd`;
 const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate";
-const DSYMS: [string, string][] = [
-	[APP, "YEN.app.dSYM"],
-	[DOCK, "DockTilePlugin.plugin.dSYM"],
-];
+const DSYMS: [string, string][] = [[APP, "YEN.app.dSYM"]];
+/**
+ * A second stripped executable that only these tests add to the list, to prove
+ * the strip checks every file before it changes one.
+ */
+const SECOND = "Contents/MacOS/second";
+const WITH_SECOND = `STRIPPED_EXECUTABLES+=("${SECOND}|second.dSYM")`;
 // Joined at run time, so no tracked line holds a home folder path.
 const HOME_PATH = ["", "Users", "dev", "src"].join("/");
 
@@ -149,7 +150,7 @@ interface Build {
 
 let original: Build = { app: "", symbols: "" };
 
-/** A bundle as the build leaves it: debug maps in the two Xcode products, and their dSYMs beside it. */
+/** A bundle as the build leaves it: a debug map in the Xcode product, and its dSYM beside it. */
 function makeBuild(dir: string, text: string): Build {
 	const app = join(dir, "YEN.app");
 	const symbols = join(dir, "products");
@@ -217,7 +218,7 @@ const strip = (app: string, env = {}, setup = ":") =>
 mac("the strip", () => {
 	test("removes the debug map and keeps the UUID, the function names and the mode", () => {
 		const b = fresh();
-		for (const rel of [APP, DOCK]) {
+		for (const rel of [APP]) {
 			const file = join(b.app, rel);
 			chmodSync(file, 0o755);
 			expect(hasDebugMap(file)).toBe(true);
@@ -225,8 +226,8 @@ mac("the strip", () => {
 		}
 		const r = strip(b.app);
 		expect(r.status, r.out).toBe(0);
-		expect(r.out).toContain("RAN|strip-build-paths|files=2");
-		for (const rel of [APP, DOCK]) {
+		expect(r.out).toContain("RAN|strip-build-paths|files=1");
+		for (const rel of [APP]) {
 			const file = join(b.app, rel);
 			expect(readFileSync(file).includes(dirname(original.app))).toBe(false);
 			expect(uuidOf(file)).toBe(uuidOf(join(original.app, rel)));
@@ -244,7 +245,7 @@ mac("the strip", () => {
 		expect(hasDebugMap(join(b.app, VENDORED))).toBe(true);
 	});
 
-	/** The strip must fail for `reason` and leave both files as they were. */
+	/** The strip must fail for `reason` and leave the app executable as it was. */
 	function refused(b: Build, r: Ran, reason: string): void {
 		expect(r.out).toContain(`ERROR: ${reason}`);
 		expect(r.out).not.toContain("RAN|");
@@ -255,23 +256,30 @@ mac("the strip", () => {
 	test("refuses a link to an executable", () => {
 		const b = fresh();
 		const real = join(b.dir, "elsewhere");
-		cpSync(join(b.app, DOCK), real);
-		rmSync(join(b.app, DOCK));
-		symlinkSync(real, join(b.app, DOCK));
-		refused(b, strip(b.app), `executable missing: ${DOCK}`);
+		cpSync(join(b.app, APP), real);
+		rmSync(join(b.app, APP));
+		symlinkSync(real, join(b.app, APP));
+		refused(b, strip(b.app), `executable missing: ${APP}`);
 	});
 
 	test("fails on a missing executable before it changes another", () => {
 		const b = fresh();
-		rmSync(join(b.app, DOCK));
-		refused(b, strip(b.app), `executable missing: ${DOCK}`);
+		refused(
+			b,
+			strip(b.app, {}, WITH_SECOND),
+			`executable missing: ${SECOND}`,
+		);
 	});
 
 	test("refuses a file that a certificate signed, before it changes another", () => {
 		// A system tool has a certificate signature, and no identity is needed.
 		const b = fresh();
-		cpSync("/usr/bin/true", join(b.app, DOCK));
-		refused(b, strip(b.app), `${DOCK} has a certificate signature`);
+		cpSync("/usr/bin/true", join(b.app, SECOND));
+		refused(
+			b,
+			strip(b.app, {}, WITH_SECOND),
+			`${SECOND} has a certificate signature`,
+		);
 	});
 
 	test("refuses a file whose signature cannot be read", () => {
@@ -405,15 +413,17 @@ mac("the symbol archive", () => {
 
 	test("fails on a missing dSYM", () => {
 		const b = fresh();
-		rmSync(join(b.symbols, "DockTilePlugin.plugin.dSYM"), { recursive: true });
-		refused(b, archive(b), `no dSYM for ${DOCK}: DockTilePlugin.plugin.dSYM`);
+		rmSync(join(b.symbols, "YEN.app.dSYM"), { recursive: true });
+		refused(b, archive(b), `no dSYM for ${APP}: YEN.app.dSYM`);
 	});
 
 	test("fails on a dSYM of another build", () => {
 		const b = fresh();
 		const dwarf = "Contents/Resources/DWARF";
+		const other = link(join(b.dir, "o"), "yen", ["-g"], "another build");
+		must(["dsymutil", other, "-o", join(b.dir, "other.dSYM")]);
 		cpSync(
-			join(b.symbols, "DockTilePlugin.plugin.dSYM", dwarf, "DockTilePlugin"),
+			join(b.dir, "other.dSYM", dwarf, "yen"),
 			join(b.symbols, "YEN.app.dSYM", dwarf, "yen"),
 		);
 		refused(b, archive(b), `YEN.app.dSYM is of another build than ${APP}`);
@@ -639,7 +649,7 @@ mac("the signing phase", () => {
 		const r = p.run();
 		expect(r.status, r.out).toBe(0);
 		expect(r.out).toContain("PHASE-END");
-		expect(r.out).toContain("RAN|release-build-paths|executables=5 findings=0");
+		expect(r.out).toContain("RAN|release-build-paths|executables=4 findings=0");
 		expect(orderFindings(p.log())).toEqual([]);
 		expect(p.log().length).toBeGreaterThan(4);
 		expect(p.log().at(-1)).toContain(
@@ -715,7 +725,7 @@ mac("the signing phase", () => {
 		const before = digest(join(p.app, APP));
 		const r = p.run();
 		expect(r.status, r.out).toBe(0);
-		expect(r.out).toContain("RAN|strip-build-paths|files=0 already_stripped=2");
+		expect(r.out).toContain("RAN|strip-build-paths|files=0 already_stripped=1");
 		expect(digest(join(p.app, APP))).toBe(before);
 	});
 
@@ -761,14 +771,14 @@ mac("the fingerprint scan", () => {
 	test("passes a stripped app and counts the symbol tables it read", () => {
 		const r = scan(stripped().app);
 		expect(found(r)).toEqual([]);
-		expect(r.out).toContain("symbol_tables=5 ");
+		expect(r.out).toContain("symbol_tables=4 ");
 		expect(r.status).toBe(0);
 	});
 
 	test("fails on a debug map, by file and count and never by path", () => {
 		const r = scan(fresh().app);
 		expect(r.status).toBe(2);
-		for (const rel of [APP, DOCK]) {
+		for (const rel of [APP]) {
 			const paths = symbolsOf(join(original.app, rel))
 				.split("\n")
 				.filter((l) => / \//.test(l)).length;
@@ -834,7 +844,6 @@ mac("the fingerprint scan", () => {
 		const b = fresh();
 		const file = link(join(b.dir, "o"), "yen", [], `built in ${dir}/x`);
 		cpSync(file, join(b.app, APP));
-		must(["strip", "-S", join(b.app, DOCK)]);
 		expect(found(run(["/bin/bash", own, "--app", b.app]))).toEqual([
 			`build-path:build_root|app:${APP}|count=1`,
 		]);
@@ -850,7 +859,7 @@ mac("the fingerprint scan", () => {
 			"y",
 		);
 		cpSync(file, join(b.app, HELPERS[0] as string));
-		must(["strip", "-S", join(b.app, APP), join(b.app, DOCK)]);
+		must(["strip", "-S", join(b.app, APP)]);
 		expect(found(scan(b.app))).toEqual([
 			`symbols:ghostty|app:${HELPERS[0]}|count=1`,
 		]);
@@ -858,12 +867,12 @@ mac("the fingerprint scan", () => {
 
 	test("fails on a symbol table it cannot read", () => {
 		const b = stripped();
-		writeFileSync(join(b.app, DOCK), "no Mach-O file");
+		writeFileSync(join(b.app, APP), "no Mach-O file");
 		const r = scan(b.app);
 		expect(found(r)).toEqual([
-			`symbols:unreadable|app:${DOCK}|the symbol table could not be read`,
+			`symbols:unreadable|app:${APP}|the symbol table could not be read`,
 		]);
-		expect(r.out).toContain("symbol_tables=4 ");
+		expect(r.out).toContain("symbol_tables=3 ");
 		expect(r.status).toBe(2);
 	});
 
@@ -873,7 +882,7 @@ mac("the fingerprint scan", () => {
 			["/bin/bash", SCAN, "--app", b.app],
 			shim(b.dir, name, "exit 1"),
 		);
-		expect(found(r).length).toBe(5);
+		expect(found(r).length).toBe(4);
 		expect(r.out).toContain("symbol_tables=0 ");
 		expect(r.status).toBe(2);
 	});

@@ -13,7 +13,6 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/signature-utils.sh"
 # Bundle-relative paths of the app executables. Each must exist.
 ARM64_REQUIRED_APP_EXECUTABLES=(
     "Contents/MacOS/yen"
-    "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin"
 )
 
 # Bundle-relative paths of the Sparkle files that ship universal. Each must

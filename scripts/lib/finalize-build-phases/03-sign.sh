@@ -82,7 +82,8 @@ if [ -d "$SPARKLE_FRAMEWORK" ]; then
     fi
 fi
 
-# Sign embedded plugins (e.g. DockTilePlugin for custom app icon)
+# Sign embedded plugins. 2.000 ships none, and 05-detect-failures.sh fails a
+# bundle that has Contents/PlugIns.
 PLUGINS_DIR="$BUILD_PATH/Contents/PlugIns"
 if [ -d "$PLUGINS_DIR" ]; then
     for PLUGIN in "$PLUGINS_DIR"/*.plugin; do

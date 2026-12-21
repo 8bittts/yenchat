@@ -257,14 +257,10 @@ exit "$ISSUES"
 		() => {
 			const root = mkdtempSync(join(tmpdir(), "yen-artifact-floor-"));
 			const contents = join(root, "Contents");
-			const dock = join(contents, "PlugIns/DockTilePlugin.plugin/Contents");
 			const app = join(contents, "MacOS/yen");
-			const helpers = [
-				join(dock, "MacOS/DockTilePlugin"),
-				...["pdf", "svg", "vid"].map((name) =>
-					join(contents, "Resources/bin", `yen-${name}thumb`),
-				),
-			];
+			const helpers = ["pdf", "svg", "vid"].map((name) =>
+				join(contents, "Resources/bin", `yen-${name}thumb`),
+			);
 			const verify = () =>
 				spawnSync(
 					"bash",
@@ -275,15 +271,12 @@ exit "$ISSUES"
 				for (const dir of [
 					join(contents, "MacOS"),
 					join(contents, "Resources/bin"),
-					join(dock, "MacOS"),
 				])
 					mkdirSync(dir, { recursive: true });
-				for (const dir of [contents, dock]) {
-					writeFileSync(
-						join(dir, "Info.plist"),
-						'<plist version="1.0"><dict><key>LSMinimumSystemVersion</key><string>27.0</string></dict></plist>',
-					);
-				}
+				writeFileSync(
+					join(contents, "Info.plist"),
+					'<plist version="1.0"><dict><key>LSMinimumSystemVersion</key><string>27.0</string></dict></plist>',
+				);
 				const compile = (path: string, target: string) => {
 					const result = spawnSync(
 						"xcrun",
@@ -1131,8 +1124,8 @@ describe("release gate completeness", () => {
 		"verify_bundle_arm64_only gates every Mach-O file in the bundle",
 		() => {
 			// The rule: every Mach-O file in YEN.app is arm64-only, the app
-			// executable and the Dock tile plug-in must exist, and Sparkle's
-			// five universal files are the one exemption.
+			// executable must exist, and Sparkle's five universal files are the
+			// one exemption.
 			const policy = join(repoRoot, "scripts/lib/bundle-arch-policy.sh");
 			const sparkle = "Contents/Frameworks/Sparkle.framework/Versions/B";
 			const exempt = [
@@ -1143,8 +1136,6 @@ describe("release gate completeness", () => {
 				`${sparkle}/XPCServices/Installer.xpc/Contents/MacOS/Installer`,
 			];
 			const yen = "Contents/MacOS/yen";
-			const dock =
-				"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin";
 			const dir = mkdtempSync(join(tmpdir(), "yen-bundle-arch-"));
 			try {
 				const compile = (name: string, arch: string) => {
@@ -1174,7 +1165,6 @@ describe("release gate completeness", () => {
 						copyFileSync(src, join(app, rel));
 					};
 					put(yen, thin);
-					put(dock, thin);
 					put("Contents/Resources/bin/rg", thin);
 					for (const rel of exempt) put(rel, fat);
 					mkdirSync(join(app, "Contents/Resources/yen"), { recursive: true });
@@ -1198,7 +1188,7 @@ describe("release gate completeness", () => {
 				});
 				expect(pass).toContain("status=0");
 				expect(pass).toContain(
-					"Verified arm64-only: 3 Mach-O files; 5 universal Sparkle files exempt.",
+					"Verified arm64-only: 2 Mach-O files; 5 universal Sparkle files exempt.",
 				);
 
 				const cases: [string, (app: string) => void, string][] = [
@@ -1208,11 +1198,6 @@ describe("release gate completeness", () => {
 						`app executable missing: ${yen}`,
 					],
 					[
-						"missing Dock tile plug-in",
-						(app) => rmSync(join(app, dock)),
-						`app executable missing: ${dock}`,
-					],
-					[
 						// A script or an empty file at the executable path is not
 						// a Mach-O file, so the bundle walk alone would skip it.
 						"app executable that is a script",
@@ -1220,9 +1205,9 @@ describe("release gate completeness", () => {
 						`app executable is not a Mach-O file: ${yen}`,
 					],
 					[
-						"empty Dock tile plug-in",
-						(app) => writeFileSync(join(app, dock), ""),
-						`app executable is not a Mach-O file: ${dock}`,
+						"empty app executable",
+						(app) => writeFileSync(join(app, yen), ""),
+						`app executable is not a Mach-O file: ${yen}`,
 					],
 					[
 						"universal app executable",
@@ -1230,9 +1215,9 @@ describe("release gate completeness", () => {
 						`not arm64-only: ${yen}`,
 					],
 					[
-						"universal Dock tile plug-in",
-						(app) => copyFileSync(intel, join(app, dock)),
-						`not arm64-only: ${dock}`,
+						"Intel-only app executable",
+						(app) => copyFileSync(intel, join(app, yen)),
+						`not arm64-only: ${yen}`,
 					],
 					[
 						"universal file outside the exemption",

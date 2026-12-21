@@ -510,6 +510,11 @@ else
         SCREEN_DESC=$(/usr/libexec/PlistBuddy -c "Print :NSScreenCaptureUsageDescription" "$INFO_PLIST" 2>/dev/null || true)
         [ -n "$SCREEN_DESC" ] && fail "NSScreenCaptureUsageDescription should be absent (prompt-surface minimization)"
 
+        # 2.000 ships no Dock tile plug-in, and no other plug-in.
+        DOCK_TILE_PLUGIN=$(/usr/libexec/PlistBuddy -c "Print :NSDockTilePlugIn" "$INFO_PLIST" 2>/dev/null || true)
+        [ -n "$DOCK_TILE_PLUGIN" ] && fail "NSDockTilePlugIn should be absent (the Dock tile plug-in is retired)"
+        [ -e "$BUILT_APP/Contents/PlugIns" ] && fail "Contents/PlugIns is present (2.000 ships no plug-in)"
+
         # Bundle ID
         BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$INFO_PLIST" 2>/dev/null || echo "")
         [ "$BUNDLE_ID" != "com.yenchat.yen" ] && fail "Bundle ID incorrect: $BUNDLE_ID (expected com.yenchat.yen)"
@@ -520,7 +525,6 @@ else
             NESTED_ID=$(plutil -extract CFBundleIdentifier raw "$BUILT_APP/$nested_dir/Info.plist" 2>/dev/null || echo "missing")
             [ "$NESTED_ID" = "$nested_id" ] || fail "Nested bundle ID incorrect: $NESTED_ID (expected $nested_id) in $nested_dir/Info.plist"
         done <<'NESTED_IDS'
-Contents/PlugIns/DockTilePlugin.plugin/Contents com.yenchat.yen-dock-tile
 Contents/Frameworks/Sparkle.framework/Versions/B/Resources org.sparkle-project.Sparkle
 Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents org.sparkle-project.Sparkle.Updater
 Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents org.sparkle-project.DownloaderService
@@ -743,9 +747,9 @@ NESTED_IDS
     done
     [ "$ARM64_ONLY_BINS" -eq "${#REQUIRED_APP_BINS[@]}" ] || \
         fail "arm64-only check covered $ARM64_ONLY_BINS of ${#REQUIRED_APP_BINS[@]} required bundled binaries"
-    # The rest of the bundle: the app executable, the Dock tile plug-in and
-    # every other Mach-O file, with Sparkle's universal files as the one
-    # exemption (scripts/lib/bundle-arch-policy.sh).
+    # The rest of the bundle: the app executable and every other Mach-O
+    # file, with Sparkle's universal files as the one exemption
+    # (scripts/lib/bundle-arch-policy.sh).
     if ! BUNDLE_ARCH_OUT=$(verify_bundle_arm64_only "$BUILT_APP" 2>&1); then
         fail "Bundle Mach-O architecture check failed"
         while IFS= read -r bundle_arch_line; do

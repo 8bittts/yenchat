@@ -3,14 +3,14 @@
 set -euo pipefail
 source "$(dirname "$0")/../../yen-cli/lib/macos-version.sh"
 contents="$1/Contents"
-for plist in "$contents/Info.plist" "$contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist"; do
+for plist in "$contents/Info.plist"; do
     actual=$(plutil -extract LSMinimumSystemVersion raw "$plist")
     if [[ "$actual" != "$YEN_MIN_MACOS" ]]; then
         echo "ERROR: $plist requires $actual, expected $YEN_MIN_MACOS" >&2
         exit 1
     fi
 done
-for binary in "$contents/MacOS/yen" "$contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin" \
+for binary in "$contents/MacOS/yen" \
               "$contents/Resources/bin/yen-pdfthumb" "$contents/Resources/bin/yen-svgthumb" "$contents/Resources/bin/yen-vidthumb"; do
     arches=$(lipo -archs "$binary")
     [[ " $arches " == *" arm64 "* ]] || { echo "ERROR: Missing arm64 in $binary" >&2; exit 1; }
@@ -22,4 +22,4 @@ for binary in "$contents/MacOS/yen" "$contents/PlugIns/DockTilePlugin.plugin/Con
         fi
     done
 done
-echo "Verified macOS $YEN_MIN_MACOS for YEN, the Dock plug-in, and all three thumbnail helpers."
+echo "Verified macOS $YEN_MIN_MACOS for YEN and all three thumbnail helpers."
