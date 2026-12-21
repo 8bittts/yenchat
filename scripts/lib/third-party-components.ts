@@ -104,14 +104,14 @@ export function zonArchiveUrl(
 	return url;
 }
 
-/** The revision and version a Swift package is pinned to in Package.resolved. */
+/** The revision and version a Swift package is pinned to in the Package.resolved at a repository path. */
 export function spmPin(
 	repoRoot: string,
 	resolvedPath: string,
 	identity: string,
 ): { revision: string; version: string } {
 	const resolved = JSON.parse(
-		readFileSync(join(repoRoot, ENGINE_DIR, resolvedPath), "utf8"),
+		readFileSync(join(repoRoot, resolvedPath), "utf8"),
 	) as {
 		pins: { identity: string; state: { revision: string; version: string } }[];
 	};

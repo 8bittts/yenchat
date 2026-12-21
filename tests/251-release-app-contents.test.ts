@@ -487,15 +487,12 @@ describe.skipIf(process.platform !== "darwin")("the Sparkle pins", () => {
 
 describe("the committed Sparkle pins", () => {
 	const RESOLVED =
-		"YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
+		"yen-app/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
 
 	// On a failure, run `bun scripts/gen-sparkle-pins.ts`.
-	test.each([
-		["the release project", `macos/${RESOLVED}`],
-		["the tracked host", `../../yen-app/${RESOLVED}`],
-	])("are of the Sparkle that %s resolves", (_, resolved) => {
+	test("are of the Sparkle that the host project resolves", () => {
 		const { version, revision, artifact } = committedPins();
-		expect(spmPin(ROOT, resolved, "sparkle")).toEqual({ version, revision });
+		expect(spmPin(ROOT, RESOLVED, "sparkle")).toEqual({ version, revision });
 		expect(artifact.url).toContain(`/download/${version}/`);
 	});
 

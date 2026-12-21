@@ -24,7 +24,7 @@ import { spmPin } from "./lib/third-party-components";
 export const PINS_PATH = "scripts/release/sparkle-pins.json";
 const CODE_TOOL = join(import.meta.dir, "release/macho-code.py");
 const RESOLVED =
-	"macos/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
+	"yen-app/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
 const SOURCE = "https://raw.githubusercontent.com/sparkle-project/Sparkle";
 /** The framework Xcode embeds, in the artifact. */
 const FRAMEWORK = "Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework";

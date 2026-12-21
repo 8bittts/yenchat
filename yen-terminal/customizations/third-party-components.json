@@ -227,7 +227,7 @@
 			"license": "MIT",
 			"home": "https://sparkle-project.org",
 			"source": {
-				"spm": "macos/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+				"spm": "yen-app/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
 				"licenseUrl": "https://raw.githubusercontent.com/sparkle-project/Sparkle/{revision}/LICENSE"
 			},
 			"files": []

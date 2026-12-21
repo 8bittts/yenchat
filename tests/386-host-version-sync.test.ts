@@ -24,7 +24,7 @@ function put(dir: string, rel: string, text: string): void {
 	writeFileSync(join(dir, rel), text);
 }
 
-/** A tree with the sync script, its libraries, both projects and the host model, at 1.313. */
+/** A tree with the sync script, its libraries, the host project and its model, at 1.313. */
 function tree(version: string, omit: string[] = []): string {
 	const dir = mkdtempSync(join(tmpdir(), "yen-386-"));
 	dirs.push(dir);
@@ -40,10 +40,6 @@ function tree(version: string, omit: string[] = []): string {
 	const files: Record<string, string> = {
 		"public/stable/version.json": `{\n  "version": "${version}",\n  "url": "https://example.invalid/yen-1313.dmg",\n  "sha256": "x"\n}\n`,
 		"package.json": '{\n  "name": "x",\n  "version": "1.313"\n}\n',
-		"yen-terminal/ghostty/macos/YEN.xcodeproj/project.pbxproj":
-			"MARKETING_VERSION = 1.313;\nCURRENT_PROJECT_VERSION = 1313;\n",
-		"yen-terminal/ghostty/macos/YEN-Info.plist":
-			"<plist><dict><key>CFBundleShortVersionString</key><string>1.313</string><key>CFBundleVersion</key><string>1313</string></dict></plist>\n",
 		[HOST_PROJECT]:
 			"\t\t\t\tCURRENT_PROJECT_VERSION = 1313;\n\t\t\t\tMARKETING_VERSION = 1.313;\n\t\t\t\tCURRENT_PROJECT_VERSION = 1313;\n\t\t\t\tMARKETING_VERSION = 1.313;\n\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 27.0;\n",
 		[MODEL]:
