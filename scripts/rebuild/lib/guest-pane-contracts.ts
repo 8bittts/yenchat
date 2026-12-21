@@ -390,9 +390,12 @@ export function paneLines(label: string, control: boolean): string[] {
 				'cd "$PC/proj"',
 				"sleep 3",
 				'_pc_ok ide.inside test "${YEN_PROJECT_ROOT:A}" = "${PC:A}/proj"',
-				'cd "$PC"',
+				// A folder with no project in or under it and no project above: the CLI names the folder itself.
+				'cd "$PC/none"',
 				"sleep 3",
-				'_pc_ok ide.outside test -z "$YEN_PROJECT_ROOT"',
+				'_pc_ok ide.outside test "${YEN_PROJECT_ROOT:A}" = "${PC:A}/none"',
+				// The stub prints nothing, so the root stays $PC/none; neither $PC/proj
+				// nor $PC is under it, so each cd below starts a detect while context is on.
 				toStub("ide-stub.log"),
 				'cd "$PC/proj"',
 				"sleep 2",
@@ -502,7 +505,7 @@ export function toolsScript(control: boolean): string {
 	return `set -e
 test ! -e "$HOME/.zshrc"; test ! -e "$HOME/.zshenv"
 if ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
-mkdir -p "${P}/bin" "${P}/job" "${P}/out" "${P}/stub" "${P}/fake" "${P}/pathres" "${P}/proj" "${P}/apps"
+mkdir -p "${P}/bin" "${P}/job" "${P}/out" "${P}/stub" "${P}/fake" "${P}/pathres" "${P}/proj" "${P}/none" "${P}/apps"
 for l in ${folders.join(" ")}; do mkdir -p "${P}/work/$l"; done
 ${writes.join("\n")}
 chmod 755 "${P}"/stub/* "${P}"/fake/* "${P}"/pathres/*
