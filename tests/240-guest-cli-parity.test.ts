@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
+import { readDecisions } from "../scripts/lib/rebuild-decisions";
 import { checkReport, normalizeText } from "../scripts/rebuild/98-guest-cli";
 import {
 	APPS,
@@ -1473,7 +1474,7 @@ describe("the static part judges every box file once", () => {
 			["lib/ide/verify-test.sh", "missing-python-named"],
 			["lib/ide/workspace-identity.sh", "ide-detect-fix"],
 		]);
-		for (const c of STATIC_CAUSES)
+		for (const c of STATIC_CAUSES.filter((x) => !x.retirement))
 			for (const t of c.fact.match(/tests\/[\w.-]+\.test\.ts/g) ?? [])
 				expect([c.id, t, existsSync(join(ROOT, t))]).toEqual([c.id, t, true]);
 		for (const c of STATIC_CAUSES.filter((x) => x.id !== "ide-detect-fix"))
@@ -1481,6 +1482,31 @@ describe("the static part judges every box file once", () => {
 				c.id,
 				true,
 			]);
+	});
+	test("a cause whose test a decision deleted names the decision and the commit where the test last stood", () => {
+		const known = new Set(readDecisions(ROOT).map((d) => d.id));
+		const retired = STATIC_CAUSES.filter((c) => c.retirement);
+		expect(retired.map((c) => c.id)).toEqual([
+			"detect-file-private",
+			"lsp-init-timeout",
+			"debug-start-pid",
+			"changed-files-scope",
+			"missing-python-named",
+		]);
+		for (const c of retired) {
+			expect([c.id, known.has(String(c.retirement))]).toEqual([c.id, true]);
+			const at = /deleted it after commit ([0-9a-f]{40})/.exec(c.fact)?.[1];
+			expect([c.id, typeof at]).toEqual([c.id, "string"]);
+			const tests = c.fact.match(/tests\/[\w.-]+\.test\.ts/g) ?? [];
+			expect(tests.length).toBeGreaterThan(0);
+			for (const t of tests) {
+				expect([c.id, t, existsSync(join(ROOT, t))]).toEqual([c.id, t, false]);
+				const stood = spawnSync("git", ["cat-file", "-e", `${at}:${t}`], {
+					cwd: ROOT,
+				});
+				expect([c.id, t, stood.status]).toEqual([c.id, t, 0]);
+			}
+		}
 	});
 	test("the causes of reload, web and lib/common.sh name the executable lookup where the source holds it", () => {
 		const common = readFileSync(join(ROOT, "yen-cli/lib/common.sh"), "utf8");
