@@ -366,6 +366,19 @@ for my $f (@n) {
 print scalar(@n), " ", sha256_hex($all), "\n";`;
 
 /** Unpack the verify copy, check its signature and identity, and digest its theme folder. */
+/**
+ * The engine's own theme list (`+list-themes --plain`, as
+ * 20-baseline-capture.ts reads it): the count of its lines, the count that
+ * come from the resources folder, and the digest of the resource names in
+ * byte order, one per line. `out` holds the raw list.
+ */
+export function listScript(exe: string, out: string): string {
+	return `perl -e 'alarm 60; exec @ARGV or exit 127' "${exe}" +list-themes --plain > "${out}/list.out" 2> "${out}/list.err" || stop list-themes
+echo "list_count=$(grep -c '' "${out}/list.out")"
+echo "list_resources=$(grep -c ' (resources)$' "${out}/list.out")"
+echo "list_digest=$(sed -n 's/ (resources)$//p' "${out}/list.out" | LC_ALL=C sort | shasum -a 256 | cut -d' ' -f1)"`;
+}
+
 export function appScript(sha: string): string {
 	if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error("unsafe digest");
 	return `${STOP}
@@ -383,6 +396,7 @@ YEN_TH_FILE
 d=$(perl "${P}/bin/digest.pl" "${TH_THEMES}") || stop themes-digest
 echo "themes_count=\${d% *}"
 echo "themes_digest=\${d#* }"
+${listScript(`${TH_APP}/Contents/MacOS/yenverify`, `${P}/out`)}
 echo "marker=th-app"
 `;
 }
@@ -698,6 +712,8 @@ export interface Expected {
 	digest: string;
 	/** The record key of each theme the candidate ships. */
 	keys: string[];
+	/** The digest `listScript` gives when the engine lists exactly these themes. */
+	listDigest: string;
 }
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -715,6 +731,7 @@ export function expectedOf(
 		count: sorted.length,
 		digest: sha256(sorted.map((t) => `${t.name}\t${t.sha256}\n`).join("")),
 		keys: sorted.map((t) => nameKey(t.name)),
+		listDigest: sha256(sorted.map((t) => `${t.name}\n`).join("")),
 	};
 }
 
@@ -724,6 +741,15 @@ function standingFindings(r: ThemeRecord, want: Expected): string[] {
 		out.push(`the copy carries commit ${r.copy.commit}, not ${want.commit}`);
 	if (r.themes.count !== String(want.count) || r.themes.digest !== want.digest)
 		out.push("the copy's theme folder is not the candidate's");
+	const list = r.steps["th-app"] ?? {};
+	if (
+		list.list_count !== String(want.count) ||
+		list.list_resources !== String(want.count) ||
+		list.list_digest !== want.listDigest
+	)
+		out.push(
+			"the engine's theme list (+list-themes --plain) is not the candidate's theme names",
+		);
 	if (r.steps["th-end"]?.ended !== "yes")
 		out.push("the launch did not end by SIGTERM");
 	if (r.steps["th-tools"]?.user_config_before !== "absent")

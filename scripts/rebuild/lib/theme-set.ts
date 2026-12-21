@@ -375,7 +375,7 @@ function outcome(
 		status: "pass",
 		evidence: "executed",
 		candidate_evidence: EVIDENCE,
-		notes: `Judged by 117-theme-set.ts: ${off.observed}, and ${what} loads the shipped file's colors in th-candidate (OSC 10, 11 and 4 for 0 to 15 after yen reload), with th-control failing each control fact for its own reason.`,
+		notes: `Judged by 117-theme-set.ts: ${off.observed}; in th-candidate the engine lists exactly the bundled themes (+list-themes --plain), and ${what} loads the shipped file's colors (OSC 10, 11 and 4 for 0 to 15 after yen reload), with th-control failing each control fact for its own reason.`,
 	};
 }
 
