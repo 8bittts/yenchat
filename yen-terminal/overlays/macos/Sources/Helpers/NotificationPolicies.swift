@@ -160,7 +160,6 @@ enum BellNotificationPolicy {
         authorizationStatus: UNAuthorizationStatus,
         soundSetting: UNNotificationSetting,
         badgeSetting: UNNotificationSetting,
-        deliveryMode: NotificationDeliveryMode,
         soundWhenFocused: Bool
     ) -> BellNotificationDecision {
         let requestAttention = attentionEnabled && !appIsActive
@@ -170,7 +169,6 @@ enum BellNotificationPolicy {
         let playSound =
             authorizationAllowsDelivery &&
             soundSetting == .enabled &&
-            deliveryMode.allowsSound &&
             (!appIsActive || soundWhenFocused)
         let setDockBadge =
             requestAttention &&

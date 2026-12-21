@@ -167,45 +167,6 @@ struct SettingsPaneTests {
         #expect(SettingsAppearancePane.auraHint(limit: .lowPowerMode) == "Low Power Mode is on, so the glow holds still.")
     }
 
-    @Test func alertSoundShowsNoneWheneverTheStreamIsSilent() {
-        let silent = NotificationSoundManager.silentSelectionID
-        #expect(SettingsNotificationsPane.displayedSoundSelection(
-            selection: "system:Glass", deliveryMode: .bannerAndSound, volume: 1.0
-        ) == "system:Glass")
-        #expect(SettingsNotificationsPane.displayedSoundSelection(
-            selection: "system:Glass", deliveryMode: .soundOnly, volume: 0.4
-        ) == "system:Glass")
-        #expect(SettingsNotificationsPane.displayedSoundSelection(
-            selection: "system:Glass", deliveryMode: .bannerOnly, volume: 1.0
-        ) == silent)
-        #expect(SettingsNotificationsPane.displayedSoundSelection(
-            selection: "system:Glass", deliveryMode: .off, volume: 1.0
-        ) == silent)
-        #expect(SettingsNotificationsPane.displayedSoundSelection(
-            selection: "system:Glass", deliveryMode: .bannerAndSound, volume: 0.0
-        ) == silent)
-        #expect(SettingsNotificationsPane.displayedSoundSelection(
-            selection: silent, deliveryMode: .bannerAndSound, volume: 1.0
-        ) == silent)
-    }
-
-    @Test func choosingASoundRaisesADeliveryModeThatBlocksSound() {
-        let silent = NotificationSoundManager.silentSelectionID
-        #expect(SettingsNotificationsPane.deliveryMode(afterChoosing: "system:Glass", current: .bannerOnly) == .bannerAndSound)
-        #expect(SettingsNotificationsPane.deliveryMode(afterChoosing: "system:Glass", current: .off) == .bannerAndSound)
-        #expect(SettingsNotificationsPane.deliveryMode(afterChoosing: "system:Glass", current: .soundOnly) == .soundOnly)
-        #expect(SettingsNotificationsPane.deliveryMode(afterChoosing: "system:Glass", current: .bannerAndSound) == .bannerAndSound)
-        // None never changes how banners are delivered.
-        for mode in NotificationDeliveryMode.allCases {
-            #expect(SettingsNotificationsPane.deliveryMode(afterChoosing: silent, current: mode) == mode)
-        }
-    }
-
-    @Test func everyAlertStreamHasATitle() {
-        let titles = NotificationService.configurableCases.map(SettingsNotificationsPane.serviceTitle)
-        #expect(titles == ["General", "Build Finished", "Usage Limits"])
-    }
-
     @Test func resetAllAlertNamesTheBackgroundImageOnlyWhenThereIsOne() {
         let plain = SettingsController.resetAllAlertMessage(hasBackgroundImage: false)
         let withImage = SettingsController.resetAllAlertMessage(hasBackgroundImage: true)

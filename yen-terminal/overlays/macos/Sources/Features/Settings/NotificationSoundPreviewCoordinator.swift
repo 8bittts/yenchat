@@ -1,7 +1,7 @@
 import Foundation
 
-/// Owns the debounced live-preview playback for notification-sound pickers,
-///. Rapid selection changes coalesce into a
+/// Owns the debounced live-preview playback for the alert sound picker.
+/// Rapid selection changes coalesce into a
 /// single `playPreview` so popover teardown / arrow-key scrubbing can't stack
 /// overlapping plays. This is a preview scheduler only — persistence stays in
 /// `NotificationSoundManager`, so it does not become a second sound owner.
@@ -16,7 +16,7 @@ final class NotificationSoundPreviewCoordinator {
 
     /// Debounce a preview for `name`. `"none"` cancels any pending preview and
     /// stops current playback instead of scheduling.
-    func preview(_ name: String, volume: Double) {
+    func preview(_ name: String) {
         previewWork?.cancel()
         previewWork = nil
         if name == "none" {
@@ -31,7 +31,7 @@ final class NotificationSoundPreviewCoordinator {
                     self.previewWork = nil
                 }
             }
-            NotificationSoundManager.shared.playPreview(soundName: name, volume: volume)
+            NotificationSoundManager.shared.playPreview(soundName: name)
         }
         previewWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: work!)

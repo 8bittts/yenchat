@@ -63,40 +63,15 @@ struct SettingsSoundsStateTests {
         #expect(!controller.dictationLocalSpeechServiceReady)
     }
 
-    @Test func alertSoundRowsFollowEachServiceEdit() {
+    @Test func theAlertSoundRowFollowsAnEdit() {
         let controller = SettingsController.shared
-        let originalGeneralSound = controller.notificationSoundSelection(for: .general)
-        let originalBuildDeliveryMode = controller.notificationSoundDeliveryMode(for: .build)
-        let originalBuildVolume = controller.notificationSoundVolume(for: .build)
-        defer {
-            controller.setNotificationSoundSelection(originalGeneralSound, for: .general)
-            controller.setNotificationSoundDeliveryMode(originalBuildDeliveryMode, for: .build)
-            controller.setNotificationSoundVolume(originalBuildVolume, for: .build)
-        }
-        controller.setNotificationSoundSelection("none", for: .general)
-        controller.setNotificationSoundDeliveryMode(.bannerOnly, for: .build)
-        controller.setNotificationSoundVolume(0.4, for: .build)
+        let originalSound = controller.notificationSoundSelection
+        defer { controller.notificationSoundSelection = originalSound }
+        controller.notificationSoundSelection = "none"
 
-        func row(_ service: NotificationService) -> NotificationServicePreference? {
-            controller.notificationServicePreferences.first { $0.service == service }
-        }
-        #expect(
-            controller.notificationServicePreferences.map(\.service) == NotificationService.configurableCases
-        )
-
-        let selection = SettingsObservationProbe { _ = controller.notificationServicePreferences }
-        controller.setNotificationSoundSelection("system:hero", for: .general)
+        let selection = SettingsObservationProbe { _ = controller.notificationSoundSelection }
+        controller.notificationSoundSelection = "system:hero"
         #expect(selection.wasTold)
-        #expect(row(.general)?.selection == "system:hero")
-
-        let delivery = SettingsObservationProbe { _ = controller.notificationServicePreferences }
-        controller.setNotificationSoundDeliveryMode(.soundOnly, for: .build)
-        #expect(delivery.wasTold)
-        #expect(row(.build)?.deliveryMode == .soundOnly)
-
-        let volume = SettingsObservationProbe { _ = controller.notificationServicePreferences }
-        controller.setNotificationSoundVolume(0.75, for: .build)
-        #expect(volume.wasTold)
-        #expect(row(.build)?.volume == 0.75)
+        #expect(controller.notificationSoundSelection == "system:hero")
     }
 }

@@ -73,34 +73,26 @@ struct TokenLimitAlertsTests {
 @MainActor
 @Suite(.serialized)
 struct JPTheCatSoundTests {
-    @Test func usageLimitsStreamStartsWithJPTheCatAndOthersStartSilent() {
+    @Test func theAlertSoundStartsSilent() {
         let defaults = UserDefaults.standard
         let manager = NotificationSoundManager.shared
-        let saved = NotificationService.configurableCases.map { defaults.object(forKey: $0.defaultsKey) }
-        defer {
-            for (service, value) in zip(NotificationService.configurableCases, saved) {
-                defaults.set(value, forKey: service.defaultsKey)
-            }
-        }
-        for service in NotificationService.configurableCases { defaults.removeObject(forKey: service.defaultsKey) }
-        #expect(NotificationService.configurableCases.contains(.usage))
-        #expect(manager.soundName(for: .usage) == NotificationSoundManager.jpTheCatSelectionID)
-        #expect(manager.soundName(for: .general) == NotificationSoundManager.silentSelectionID)
-        #expect(SettingsNotificationsPane.serviceTitle(.usage) == "Usage Limits")
+        let saved = defaults.object(forKey: NotificationSoundManager.soundKey)
+        defer { defaults.set(saved, forKey: NotificationSoundManager.soundKey) }
+        defaults.removeObject(forKey: NotificationSoundManager.soundKey)
+        #expect(manager.soundName() == NotificationSoundManager.silentSelectionID)
     }
 
-    @Test func jpTheCatIsAStableSelectionForEveryStream() {
+    @Test func jpTheCatIsAStableSelection() {
         let defaults = UserDefaults.standard
         let manager = NotificationSoundManager.shared
-        let saved = defaults.object(forKey: NotificationService.general.defaultsKey)
-        defer { defaults.set(saved, forKey: NotificationService.general.defaultsKey) }
-        manager.setSoundName(NotificationSoundManager.jpTheCatSelectionID, for: .general)
-        #expect(manager.soundName(for: .general) == NotificationSoundManager.jpTheCatSelectionID)
+        let saved = defaults.object(forKey: NotificationSoundManager.soundKey)
+        defer { defaults.set(saved, forKey: NotificationSoundManager.soundKey) }
+        manager.setSoundName(NotificationSoundManager.jpTheCatSelectionID)
+        #expect(manager.soundName() == NotificationSoundManager.jpTheCatSelectionID)
         #expect(manager.displayName(for: NotificationSoundManager.jpTheCatSelectionID) == "JP the Cat")
-        #expect(NotificationSoundManager.isValidStoredSelectionID(NotificationSoundManager.jpTheCatSelectionID))
         // Only the sounds YEN ships resolve; any other yen: id is silence.
-        manager.setSoundName("yen:not-a-sound", for: .general)
-        #expect(manager.soundName(for: .general) == NotificationSoundManager.silentSelectionID)
+        manager.setSoundName("yen:not-a-sound")
+        #expect(manager.soundName() == NotificationSoundManager.silentSelectionID)
     }
 
     @Test func theAppCarriesThePlayableSound() throws {

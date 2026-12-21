@@ -1114,7 +1114,7 @@ struct SettingsWindowLifecycleTests {
         controller.show(pane: .notifications)
         waitForSettingsBootstrapToFinish(controller)
 
-        controller.previewSound("Basso", volume: 0.4)
+        controller.previewSound("Basso")
         #expect(controller._testHasPendingNotificationPreview)
 
         controller.hide()
@@ -1155,7 +1155,7 @@ struct SettingsWindowLifecycleTests {
         controller.commitPendingThemeSelectionForTesting()
 
         controller.show(pane: .notifications)
-        controller.previewSound("Pop", volume: 0.5)
+        controller.previewSound("Pop")
         #expect(controller._testHasPendingNotificationPreview)
 
         controller.hide()

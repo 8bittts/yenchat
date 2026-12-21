@@ -747,67 +747,18 @@ struct SettingsNotificationsPane: View {
     static let delayRange: ClosedRange<Int> = 0...999_999
     static let delayStep = 5
 
-    static func serviceTitle(_ service: NotificationService) -> String {
-        switch service {
-        case .general: return "General"
-        case .build: return "Build Finished"
-        case .usage: return "Usage Limits"
-        }
-    }
-
-    /// The sound the pop-up shows: None when the stream is silent for any
-    /// reason, otherwise the stored sound.
-    static func displayedSoundSelection(
-        selection: String,
-        deliveryMode: NotificationDeliveryMode,
-        volume: Double
-    ) -> String {
-        guard deliveryMode.allowsSound, volume > 0 else {
-            return NotificationSoundManager.silentSelectionID
-        }
-        return selection
-    }
-
-    /// The delivery mode after the user picks a sound. A mode that blocks sound
-    /// would leave the choice silent, so it is raised to banner and sound.
-    static func deliveryMode(
-        afterChoosing selection: String,
-        current: NotificationDeliveryMode
-    ) -> NotificationDeliveryMode {
-        guard selection != NotificationSoundManager.silentSelectionID else { return current }
-        return current.allowsSound ? current : .bannerAndSound
-    }
-
-    private func chooseSound(_ selection: String, for preference: NotificationServicePreference) {
-        let service = preference.service
-        controller.setNotificationSoundSelection(selection, for: service)
-        guard selection != NotificationSoundManager.silentSelectionID else { return }
-
-        let mode = Self.deliveryMode(afterChoosing: selection, current: preference.deliveryMode)
-        if mode != preference.deliveryMode {
-            controller.setNotificationSoundDeliveryMode(mode, for: service)
-        }
-        let volume = preference.volume > 0 ? preference.volume : 1.0
-        if volume != preference.volume {
-            controller.setNotificationSoundVolume(volume, for: service)
-        }
-        controller.previewSound(selection, volume: volume)
+    private func chooseSound(_ selection: String) {
+        controller.notificationSoundSelection = selection
+        controller.previewSound(selection)
     }
 
     @ViewBuilder
-    private func soundPicker(
-        for preference: NotificationServicePreference,
-        sounds: [NotificationSoundOption]
-    ) -> some View {
+    private func soundPicker(sounds: [NotificationSoundOption]) -> some View {
         let silent = NotificationSoundManager.silentSelectionID
-        let displayed = Self.displayedSoundSelection(
-            selection: preference.selection,
-            deliveryMode: preference.deliveryMode,
-            volume: preference.volume
-        )
+        let selected = controller.notificationSoundSelection
         Picker(
-            Self.serviceTitle(preference.service),
-            selection: Binding(get: { displayed }, set: { chooseSound($0, for: preference) })
+            "Sound",
+            selection: Binding(get: { selected }, set: { chooseSound($0) })
         ) {
             Text("None").tag(silent)
             Divider()
@@ -819,12 +770,12 @@ struct SettingsNotificationsPane: View {
                 Text(sound.name).tag(sound.id)
             }
             // A stored sound this Mac no longer lists stays visible.
-            if displayed != silent, !sounds.contains(where: { $0.id == displayed }),
-               !NotificationSoundManager.builtInSounds.contains(where: { $0.id == displayed }) {
-                Text(controller.displaySoundSelection(displayed)).tag(displayed)
+            if selected != silent, !sounds.contains(where: { $0.id == selected }),
+               !NotificationSoundManager.builtInSounds.contains(where: { $0.id == selected }) {
+                Text(controller.displaySoundSelection(selected)).tag(selected)
             }
         }
-        .accessibilityLabel("\(Self.serviceTitle(preference.service)) Alert Sound")
+        .accessibilityLabel("Alert Sound")
     }
 
     var body: some View {
@@ -907,9 +858,7 @@ struct SettingsNotificationsPane: View {
             }
 
             Section("Alert Sounds") {
-                ForEach(controller.notificationServicePreferences) { preference in
-                    soundPicker(for: preference, sounds: sounds)
-                }
+                soundPicker(sounds: sounds)
             }
 
             Section("While YEN Is Active") {

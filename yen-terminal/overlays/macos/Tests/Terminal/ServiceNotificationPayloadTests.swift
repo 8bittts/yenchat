@@ -178,7 +178,6 @@ struct ServiceNotificationPayloadTests {
             authorizationStatus: .denied,
             soundSetting: .enabled,
             badgeSetting: .enabled,
-            deliveryMode: .bannerAndSound,
             soundWhenFocused: true
         )
 
@@ -194,7 +193,6 @@ struct ServiceNotificationPayloadTests {
             authorizationStatus: .authorized,
             soundSetting: .enabled,
             badgeSetting: .enabled,
-            deliveryMode: .soundOnly,
             soundWhenFocused: false
         )
 

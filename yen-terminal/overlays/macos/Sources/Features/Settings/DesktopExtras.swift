@@ -87,13 +87,13 @@ struct TokenUsagePreference: View {
     }
 }
 
-/// Alerts at 80% and 95% of a plan window, on the Usage Limits notification stream.
+/// Alerts at 80% and 95% of a plan window, on the Usage notification stream.
 struct LimitAlertsPreference: View {
     @AppStorage(TokenLimitAlerts.enabledKey) private var enabled = true
     var body: some View {
         Toggle(isOn: $enabled) {
             SettingsStudioLabel(title: "Limit Alerts",
-                                hint: "Notify at 80% and 95% of a plan limit. Notifications → Usage Limits sets the sound.")
+                                hint: "Notify at 80% and 95% of a plan limit. Notifications → Alert Sounds sets the sound.")
         }
         .accessibilityLabel("Limit Alerts")
     }

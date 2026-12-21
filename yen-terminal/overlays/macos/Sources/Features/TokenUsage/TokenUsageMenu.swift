@@ -131,7 +131,7 @@ final class TokenUsageMenu: NSObject {
 
     nonisolated static var liveUsage: TokenClaudeUsage.Runner? { isRunningUnderXCTest() ? nil : TokenClaudeUsage.run }
 
-    /// Posts each alert on the Usage Limits stream, which owns its sound and delivery mode.
+    /// Posts each alert on the Usage stream, which plays the one alert sound.
     static func deliver(_ alerts: [TokenLimitAlerts.Alert]) {
         let now = Date()
         for alert in alerts {

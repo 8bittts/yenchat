@@ -6,89 +6,31 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct SettingsNotificationSoundControlsTests {
-    @Test func serviceEditsStayIsolatedAndPersistOnlyChangedValues() throws {
+    @Test func soundEditsPersistOnlyChangedValues() throws {
         let controller = SettingsController.shared
         let manager = NotificationSoundManager.shared
         let sound = try #require(manager.systemSounds.first)
-        let services = NotificationService.configurableCases
-        let managerBefore = NotificationServiceSettings.captureAll()
-        let controllerBefore = Dictionary(uniqueKeysWithValues: services.map { service in
-            (service, NotificationServiceSettings(
-                selectionID: controller.notificationSoundSelection(for: service),
-                deliveryMode: controller.notificationSoundDeliveryMode(for: service),
-                volume: controller.notificationSoundVolume(for: service)
-            ))
-        })
+        let controllerBefore = controller.notificationSoundSelection
+        let managerBefore = manager.soundName()
         defer {
-            for service in services {
-                if let state = controllerBefore[service] {
-                    controller.setNotificationSoundSelection(state.selectionID, for: service)
-                    controller.setNotificationSoundDeliveryMode(state.deliveryMode, for: service)
-                    controller.setNotificationSoundVolume(state.volume, for: service)
-                }
-                if let state = managerBefore[service] {
-                    manager.setSoundName(state.selectionID, for: service)
-                    manager.setDeliveryMode(state.deliveryMode, for: service)
-                    manager.setVolume(state.volume, for: service)
-                }
-            }
+            controller.notificationSoundSelection = controllerBefore
+            manager.setSoundName(managerBefore)
             manager._testResetPreferenceMutationCounts()
         }
 
-        for service in services {
-            controller.setNotificationSoundSelection("none", for: service)
-            controller.setNotificationSoundDeliveryMode(.off, for: service)
-            controller.setNotificationSoundVolume(0.1, for: service)
-        }
+        controller.notificationSoundSelection = NotificationSoundManager.silentSelectionID
         manager._testResetPreferenceMutationCounts()
 
-        for service in services {
-            let othersBefore = NotificationServiceSettings.captureAll().filter { $0.key != service }
-            controller.setNotificationSoundSelection(sound.id, for: service)
-            controller.setNotificationSoundDeliveryMode(.soundOnly, for: service)
-            controller.setNotificationSoundVolume(0.65, for: service)
-            #expect(controller.notificationSoundSelection(for: service) == sound.id)
-            #expect(controller.notificationSoundDeliveryMode(for: service) == .soundOnly)
-            #expect(controller.notificationSoundVolume(for: service) == 0.65)
-            #expect(NotificationServiceSettings.capture(for: service) == NotificationServiceSettings(
-                selectionID: sound.id, deliveryMode: .soundOnly, volume: 0.65
-            ))
-            for (other, state) in othersBefore {
-                #expect(NotificationServiceSettings.capture(for: other) == state)
-                #expect(controller.notificationSoundSelection(for: other) == state.selectionID)
-                #expect(controller.notificationSoundDeliveryMode(for: other) == state.deliveryMode)
-                #expect(controller.notificationSoundVolume(for: other) == state.volume)
-            }
-        }
+        controller.notificationSoundSelection = sound.id
+        #expect(controller.notificationSoundSelection == sound.id)
+        #expect(manager.soundName() == sound.id)
         #expect(manager._testPreferenceMutationCounts == NotificationSoundPreferenceMutationCounts(
-            soundSelectionWrites: services.count,
-            deliveryModeWrites: services.count,
-            volumeWrites: services.count
+            soundSelectionWrites: 1
         ))
 
         manager._testResetPreferenceMutationCounts()
-        for service in services {
-            controller.setNotificationSoundSelection(sound.id, for: service)
-            controller.setNotificationSoundDeliveryMode(.soundOnly, for: service)
-            controller.setNotificationSoundVolume(0.65, for: service)
-        }
-        let snapshot = NotificationServiceSettings.captureAll()
-        #expect(Set(snapshot.keys) == Set(services))
+        controller.notificationSoundSelection = sound.id
         #expect(manager._testPreferenceMutationCounts == .zero)
-    }
-
-    @Test func deliveryModesExposeSoundControlAvailability() {
-        #expect(NotificationDeliveryMode.bannerAndSound.allowsSound)
-        #expect(NotificationDeliveryMode.bannerAndSound.allowsSoundSelection)
-
-        #expect(!NotificationDeliveryMode.bannerOnly.allowsSound)
-        #expect(NotificationDeliveryMode.bannerOnly.allowsSoundSelection)
-
-        #expect(NotificationDeliveryMode.soundOnly.allowsSound)
-        #expect(NotificationDeliveryMode.soundOnly.allowsSoundSelection)
-
-        #expect(!NotificationDeliveryMode.off.allowsSound)
-        #expect(!NotificationDeliveryMode.off.allowsSoundSelection)
     }
 
     @Test func selectingNoneCancelsPendingPreviewAndStopsCurrentPreviewImmediately() throws {
@@ -99,12 +41,12 @@ struct SettingsNotificationSoundControlsTests {
         defer { manager._testResetPlaybackState() }
 
         manager._testInjectPreviewSound(player)
-        controller.previewSound("bundled:pending-preview", volume: 1.0)
+        controller.previewSound("system:pending-preview")
 
         #expect(controller._testHasPendingNotificationPreview)
         #expect(manager.isPreviewPlaying)
 
-        controller.previewSound("none", volume: 1.0)
+        controller.previewSound("none")
 
         #expect(!controller._testHasPendingNotificationPreview)
         #expect(manager._testPreviewSound() == nil)

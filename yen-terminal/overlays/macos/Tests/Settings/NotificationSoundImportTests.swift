@@ -6,220 +6,103 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct NotificationSoundImportTests {
-    @Test func retiredCustomAndBundledSelectionsMigrateToNoneWithoutDeletingFiles() throws {
+    @Test func aStoredValueThatIsNoSoundIsSilenceAndStaysStored() {
         let manager = NotificationSoundManager.shared
         let defaults = UserDefaults.standard
-        let fileManager = FileManager.default
-        let customDir = customSoundsDirectory(fileManager: fileManager)
-        let appSupportRoot = customDir.deletingLastPathComponent()
-        let packsRoot = appSupportRoot.appendingPathComponent("sound-packs", isDirectory: true)
-        let packRoot = packsRoot.appendingPathComponent("Retired Pack \(UUID().uuidString)", isDirectory: true)
-        let customName = "yen-retired-custom-\(UUID().uuidString)"
-        let customFile = customDir.appendingPathComponent("\(customName).m4a")
-        let bundledName = "Retired Tone"
-        let bundledFile = packRoot.appendingPathComponent("\(bundledName).m4a")
+        let key = NotificationSoundManager.soundKey
+        let original = defaults.object(forKey: key)
+        defer { restore(defaults, key: key, value: original) }
 
-        try fileManager.createDirectory(
-            at: customDir,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        try fileManager.createDirectory(
-            at: packRoot,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        try Data("retired-custom".utf8).write(to: customFile)
-        try Data("retired-bundled".utf8).write(to: bundledFile)
-
-        defaults.set("custom:\(customName)", forKey: NotificationService.general.defaultsKey)
-        defaults.set(
-            NotificationSoundManager._testBundledSelectionID(pack: packRoot.lastPathComponent, name: bundledName),
-            forKey: NotificationService.build.defaultsKey
-        )
-        defaults.set(NotificationDeliveryMode.soundOnly.rawValue, forKey: NotificationService.general.deliveryDefaultsKey)
-        defaults.set(0.3, forKey: NotificationService.general.volumeDefaultsKey)
-        defaults.set(false, forKey: NotificationSoundManager.soundWhenFocusedKey)
-        defaults.set(true, forKey: NotificationSoundManager.bannerWhenFocusedKey)
-
-        defer {
-            defaults.removeObject(forKey: NotificationService.general.defaultsKey)
-            defaults.removeObject(forKey: NotificationService.build.defaultsKey)
-            defaults.removeObject(forKey: NotificationService.general.deliveryDefaultsKey)
-            defaults.removeObject(forKey: NotificationService.general.volumeDefaultsKey)
-            defaults.removeObject(forKey: NotificationSoundManager.soundWhenFocusedKey)
-            defaults.removeObject(forKey: NotificationSoundManager.bannerWhenFocusedKey)
-            try? fileManager.removeItem(at: customFile)
-            try? fileManager.removeItem(at: packRoot)
+        for stored in ["custom:Build%20Done", "bundled:Pack:Tone", "unknown-selection-shape", "", "system:"] {
+            defaults.set(stored, forKey: key)
+            #expect(manager.soundName() == NotificationSoundManager.silentSelectionID, "\(stored)")
+            #expect(!manager.resolveAndPlay(), "\(stored)")
+            // Reading never rewrites what is stored.
+            #expect(defaults.string(forKey: key) == stored, "\(stored)")
         }
-
-        #expect(manager.soundName(for: .general) == NotificationSoundManager.silentSelectionID)
-        #expect(manager.soundName(for: .build) == NotificationSoundManager.silentSelectionID)
-        #expect(defaults.string(forKey: NotificationService.general.defaultsKey) == NotificationSoundManager.silentSelectionID)
-        #expect(defaults.string(forKey: NotificationService.build.defaultsKey) == NotificationSoundManager.silentSelectionID)
-        #expect(fileManager.fileExists(atPath: customFile.path))
-        #expect(fileManager.fileExists(atPath: bundledFile.path))
-        #expect(!manager.resolveAndPlay(for: .general))
-        #expect(!manager.resolveAndPlay(for: .build))
-        #expect(manager.deliveryMode(for: .general) == .soundOnly)
-        #expect(abs(manager.volume(for: .general) - 0.3) < 0.001)
-        #expect(!manager.soundWhenFocused)
-        #expect(manager.bannerWhenFocused)
     }
 
-    @Test func malformedRetiredCustomAndBundledSelectionsMigrateToNone() {
+    @Test func aStoredSoundIsReadTrimmed() throws {
         let manager = NotificationSoundManager.shared
         let defaults = UserDefaults.standard
+        let key = NotificationSoundManager.soundKey
+        let original = defaults.object(forKey: key)
+        defer { restore(defaults, key: key, value: original) }
+        let selectionID = try firstSystemSoundSelectionID(manager: manager, fileManager: .default)
 
-        defer {
-            defaults.removeObject(forKey: NotificationService.general.defaultsKey)
-            defaults.removeObject(forKey: NotificationService.build.defaultsKey)
-        }
-
-        defaults.set("custom:", forKey: NotificationService.general.defaultsKey)
-        defaults.set("bundled:MissingOnly", forKey: NotificationService.build.defaultsKey)
-
-        #expect(manager.soundName(for: .general) == NotificationSoundManager.silentSelectionID)
-        #expect(manager.soundName(for: .build) == NotificationSoundManager.silentSelectionID)
-        #expect(defaults.string(forKey: NotificationService.general.defaultsKey) == NotificationSoundManager.silentSelectionID)
-        #expect(defaults.string(forKey: NotificationService.build.defaultsKey) == NotificationSoundManager.silentSelectionID)
+        defaults.set("  \(selectionID)\n", forKey: key)
+        #expect(manager.soundName() == selectionID)
     }
 
-    @Test func soundNameReadCanonicalizesOnlyRequestedService() {
+    @Test func choosingASoundStoresItsPlayableForm() throws {
         let manager = NotificationSoundManager.shared
         let defaults = UserDefaults.standard
-        let generalKey = NotificationService.general.defaultsKey
-        let buildKey = NotificationService.build.defaultsKey
-        let originalGeneral = defaults.object(forKey: generalKey)
-        let originalBuild = defaults.object(forKey: buildKey)
-        let retiredGeneral = "custom:general-retired-\(UUID().uuidString)"
-        let retiredBuild = "custom:build-retired-\(UUID().uuidString)"
+        let key = NotificationSoundManager.soundKey
+        let original = defaults.object(forKey: key)
+        defer { restore(defaults, key: key, value: original) }
+        let selectionID = try firstSystemSoundSelectionID(manager: manager, fileManager: .default)
 
-        defer {
-            if let originalGeneral {
-                defaults.set(originalGeneral, forKey: generalKey)
-            } else {
-                defaults.removeObject(forKey: generalKey)
-            }
-            if let originalBuild {
-                defaults.set(originalBuild, forKey: buildKey)
-            } else {
-                defaults.removeObject(forKey: buildKey)
-            }
-        }
-
-        defaults.set(retiredGeneral, forKey: generalKey)
-        defaults.set(retiredBuild, forKey: buildKey)
-
-        #expect(manager.soundName(for: .general) == NotificationSoundManager.silentSelectionID)
-        #expect(defaults.string(forKey: generalKey) == NotificationSoundManager.silentSelectionID)
-        #expect(defaults.string(forKey: buildKey) == retiredBuild)
-
-        #expect(manager.soundName(for: .build) == NotificationSoundManager.silentSelectionID)
-        #expect(defaults.string(forKey: buildKey) == NotificationSoundManager.silentSelectionID)
+        manager.setSoundName(selectionID)
+        #expect(defaults.string(forKey: key) == selectionID)
+        manager.setSoundName("system:no-such-sound-\(UUID().uuidString)")
+        #expect(defaults.string(forKey: key) == NotificationSoundManager.silentSelectionID)
     }
 
-    @Test func soundNameCanonicalizesAndPersistsRawSelectionsOnRead() {
-        let manager = NotificationSoundManager.shared
-        let defaults = UserDefaults.standard
-        let generalKey = NotificationService.general.defaultsKey
-        let buildKey = NotificationService.build.defaultsKey
-        let originalGeneral = defaults.object(forKey: generalKey)
-        let originalBuild = defaults.object(forKey: buildKey)
-
-        defer {
-            if let originalGeneral {
-                defaults.set(originalGeneral, forKey: generalKey)
-            } else {
-                defaults.removeObject(forKey: generalKey)
-            }
-            if let originalBuild {
-                defaults.set(originalBuild, forKey: buildKey)
-            } else {
-                defaults.removeObject(forKey: buildKey)
-            }
-        }
-
-        defaults.set("  system:Glass\n", forKey: generalKey)
-        defaults.set("unknown-selection-shape", forKey: buildKey)
-
-        #expect(manager.soundName(for: .general) == "system:Glass")
-        #expect(manager.soundName(for: .build) == NotificationSoundManager.silentSelectionID)
-        #expect(defaults.string(forKey: generalKey) == "system:Glass")
-        #expect(defaults.string(forKey: buildKey) == NotificationSoundManager.silentSelectionID)
-    }
-
-    @Test func validationAcceptsRetiredSelectionsButStillRejectsUnknownShapes() {
-        let bundledID = NotificationSoundManager._testBundledSelectionID(pack: "Warcraft III", name: "Ready")
-
-        #expect(NotificationSoundManager.isValidStoredSelectionID("custom:Build%20Done"))
-        #expect(NotificationSoundManager.isValidStoredSelectionID("custom:"))
-        #expect(NotificationSoundManager.isValidStoredSelectionID(bundledID))
-        #expect(NotificationSoundManager.isValidStoredSelectionID("bundled:MissingOnly"))
-        #expect(NotificationSoundManager.isValidStoredSelectionID("none"))
-        #expect(NotificationSoundManager.isValidStoredSelectionID("system:Glass"))
-        #expect(!NotificationSoundManager.isValidStoredSelectionID(""))
-        #expect(!NotificationSoundManager.isValidStoredSelectionID("invalid-selection"))
-    }
-
-    @Test func retiredPreviewSelectionDoesNotPlay() {
+    @Test func aPreviewOfNoSoundDoesNotPlay() {
         let manager = NotificationSoundManager.shared
         manager._testResetPlaybackState()
         defer { manager._testResetPlaybackState() }
 
-        manager.playPreview(soundName: "custom:retired-tone", volume: 1.0)
+        manager.playPreview(soundName: "custom:retired-tone")
         #expect(!manager.isPreviewPlaying)
 
-        manager.playPreview(
-            soundName: NotificationSoundManager._testBundledSelectionID(pack: "Retired", name: "Tone"),
-            volume: 1.0
-        )
+        manager.playPreview(soundName: "system:no-such-sound-\(UUID().uuidString)")
         #expect(!manager.isPreviewPlaying)
     }
 
     @Test func playbackLifecycleFinishCleansOnlyMatchedReferences() async throws {
         let manager = NotificationSoundManager.shared
         let source = try firstSystemSoundURL(fileManager: .default)
-        let buildPlayer = try AVAudioPlayer(contentsOf: source)
-        let generalPlayer = try AVAudioPlayer(contentsOf: source)
+        let previewPlayer = try AVAudioPlayer(contentsOf: source)
+        let alertPlayer = try AVAudioPlayer(contentsOf: source)
         manager._testResetPlaybackState()
         defer { manager._testResetPlaybackState() }
 
-        manager._testInjectActiveSound(buildPlayer, for: .build)
-        manager._testInjectActiveSound(generalPlayer, for: .general)
-        manager._testInjectPreviewSound(buildPlayer)
+        manager._testInjectActiveSound(alertPlayer)
+        manager._testInjectPreviewSound(previewPlayer)
 
-        manager.audioPlayerDidFinishPlaying(buildPlayer, successfully: true)
+        manager.audioPlayerDidFinishPlaying(previewPlayer, successfully: true)
         await settlePlaybackDelegateCallbacks()
 
-        #expect(manager._testActiveSound(for: .build) == nil)
-        #expect(manager._testActiveSound(for: .general) === generalPlayer)
+        #expect(manager._testActiveSound() === alertPlayer)
         #expect(manager._testPreviewSound() == nil)
         #expect(!manager.isPreviewPlaying)
+
+        manager.audioPlayerDidFinishPlaying(alertPlayer, successfully: true)
+        await settlePlaybackDelegateCallbacks()
+        #expect(manager._testActiveSound() == nil)
     }
 
     @Test func playbackLifecycleDecodeErrorCleansOnlyMatchedReferences() async throws {
         let manager = NotificationSoundManager.shared
         let source = try firstSystemSoundURL(fileManager: .default)
-        let buildPlayer = try AVAudioPlayer(contentsOf: source)
+        let failingPlayer = try AVAudioPlayer(contentsOf: source)
         let untouchedPlayer = try AVAudioPlayer(contentsOf: source)
         manager._testResetPlaybackState()
         defer { manager._testResetPlaybackState() }
 
-        manager._testInjectActiveSound(buildPlayer, for: .build)
-        manager._testInjectActiveSound(untouchedPlayer, for: .general)
-        manager._testInjectPreviewSound(buildPlayer)
+        manager._testInjectActiveSound(untouchedPlayer)
+        manager._testInjectPreviewSound(failingPlayer)
 
-        manager.audioPlayerDecodeErrorDidOccur(buildPlayer, error: NotificationSoundImportTestError.syntheticDecodeFailure)
+        manager.audioPlayerDecodeErrorDidOccur(failingPlayer, error: NotificationSoundImportTestError.syntheticDecodeFailure)
         await settlePlaybackDelegateCallbacks()
 
-        #expect(manager._testActiveSound(for: .build) == nil)
-        #expect(manager._testActiveSound(for: .general) === untouchedPlayer)
+        #expect(manager._testActiveSound() === untouchedPlayer)
         #expect(manager._testPreviewSound() == nil)
         #expect(!manager.isPreviewPlaying)
     }
 
-    @Test func playbackLifecycleFinishKeepsNewerReplayForSameService() async throws {
+    @Test func playbackLifecycleFinishKeepsNewerReplay() async throws {
         let manager = NotificationSoundManager.shared
         let source = try firstSystemSoundURL(fileManager: .default)
         let oldPlayer = try AVAudioPlayer(contentsOf: source)
@@ -227,14 +110,14 @@ struct NotificationSoundImportTests {
         manager._testResetPlaybackState()
         defer { manager._testResetPlaybackState() }
 
-        manager._testInjectActiveSound(oldPlayer, for: .general)
-        manager._testInjectActiveSound(replayPlayer, for: .general)
+        manager._testInjectActiveSound(oldPlayer)
+        manager._testInjectActiveSound(replayPlayer)
         manager._testInjectPreviewSound(replayPlayer)
 
         manager.audioPlayerDidFinishPlaying(oldPlayer, successfully: true)
         await settlePlaybackDelegateCallbacks()
 
-        #expect(manager._testActiveSound(for: .general) === replayPlayer)
+        #expect(manager._testActiveSound() === replayPlayer)
         #expect(manager._testPreviewSound() === replayPlayer)
         #expect(manager.isPreviewPlaying)
     }
@@ -247,13 +130,13 @@ struct NotificationSoundImportTests {
         manager._testResetPlaybackState()
         defer { manager._testResetPlaybackState() }
 
-        manager._testInjectActiveSound(trackedPlayer, for: .general)
+        manager._testInjectActiveSound(trackedPlayer)
         manager._testInjectPreviewSound(trackedPlayer)
 
         manager.audioPlayerDecodeErrorDidOccur(untrackedPlayer, error: nil)
         await settlePlaybackDelegateCallbacks()
 
-        #expect(manager._testActiveSound(for: .general) === trackedPlayer)
+        #expect(manager._testActiveSound() === trackedPlayer)
         #expect(manager._testPreviewSound() === trackedPlayer)
         #expect(manager.isPreviewPlaying)
     }
@@ -262,39 +145,32 @@ struct NotificationSoundImportTests {
         let manager = NotificationSoundManager.shared
         let selectionID = try firstSystemSoundSelectionID(manager: manager, fileManager: .default)
         let defaults = UserDefaults.standard
-        let generalSound = defaults.object(forKey: NotificationService.general.defaultsKey)
-        let buildSound = defaults.object(forKey: NotificationService.build.defaultsKey)
-        let generalVolume = defaults.object(forKey: NotificationService.general.volumeDefaultsKey)
-        let buildVolume = defaults.object(forKey: NotificationService.build.volumeDefaultsKey)
+        let original = defaults.object(forKey: NotificationSoundManager.soundKey)
 
         manager._testResetPlaybackState()
         manager._testResetSoundFileURLResolutionCache()
         defer {
             stopAllPlayback(manager)
-            restore(defaults, key: NotificationService.general.defaultsKey, value: generalSound)
-            restore(defaults, key: NotificationService.build.defaultsKey, value: buildSound)
-            restore(defaults, key: NotificationService.general.volumeDefaultsKey, value: generalVolume)
-            restore(defaults, key: NotificationService.build.volumeDefaultsKey, value: buildVolume)
+            restore(defaults, key: NotificationSoundManager.soundKey, value: original)
             manager._testResetSoundFileURLResolutionCache()
         }
 
-        defaults.set(selectionID, forKey: NotificationService.general.defaultsKey)
-        defaults.set(selectionID, forKey: NotificationService.build.defaultsKey)
-        defaults.set(1.0, forKey: NotificationService.general.volumeDefaultsKey)
-        defaults.set(1.0, forKey: NotificationService.build.volumeDefaultsKey)
+        defaults.set(selectionID, forKey: NotificationSoundManager.soundKey)
 
-        #expect(manager.resolveAndPlay(for: .general))
-        let generalPlayer = manager._testActiveSound(for: .general)
+        #expect(manager.resolveAndPlay())
+        let firstPlayer = manager._testActiveSound()
         #expect(manager._testSoundFileURLResolutionSearchCount == 1)
 
-        #expect(manager.resolveAndPlay(for: .build))
-        let buildPlayer = manager._testActiveSound(for: .build)
+        // A second alert replaces the first sound and reads no file name again.
+        #expect(manager.resolveAndPlay())
+        let secondPlayer = manager._testActiveSound()
         #expect(manager._testSoundFileURLResolutionSearchCount == 1)
 
-        #expect(generalPlayer != nil)
-        #expect(buildPlayer != nil)
-        if let generalPlayer, let buildPlayer {
-            #expect(generalPlayer !== buildPlayer)
+        #expect(firstPlayer != nil)
+        #expect(secondPlayer != nil)
+        if let firstPlayer, let secondPlayer {
+            #expect(firstPlayer !== secondPlayer)
+            #expect(!firstPlayer.isPlaying)
         }
     }
 
@@ -309,12 +185,12 @@ struct NotificationSoundImportTests {
             manager._testResetSoundFileURLResolutionCache()
         }
 
-        manager.playPreview(soundName: selectionID, volume: 1.0)
+        manager.playPreview(soundName: selectionID)
         #expect(manager._testSoundFileURLResolutionSearchCount == 1)
         manager.stopPreview()
 
         manager.refreshSystemSounds()
-        manager.playPreview(soundName: selectionID, volume: 1.0)
+        manager.playPreview(soundName: selectionID)
         #expect(manager._testSoundFileURLResolutionSearchCount == 2)
     }
 
@@ -322,11 +198,6 @@ struct NotificationSoundImportTests {
         await Task.yield()
         try? await Task.sleep(nanoseconds: 50_000_000)
         await Task.yield()
-    }
-
-    private func customSoundsDirectory(fileManager: FileManager) -> URL {
-        let home = fileManager.homeDirectoryForCurrentUser
-        return home.appendingPathComponent("Library/Application Support/com.yenchat.yen/sounds", isDirectory: true)
     }
 
     private func firstSystemSoundURL(fileManager: FileManager) throws -> URL {
@@ -355,9 +226,7 @@ struct NotificationSoundImportTests {
     }
 
     private func stopAllPlayback(_ manager: NotificationSoundManager) {
-        for service in NotificationService.configurableCases {
-            manager._testActiveSound(for: service)?.stop()
-        }
+        manager._testActiveSound()?.stop()
         manager.stopPreview()
         manager._testResetPlaybackState()
     }

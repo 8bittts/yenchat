@@ -42,8 +42,8 @@ private enum ManagedNotificationQueuePolicy {
 /// Shared notification handler and authorization for app-managed notifications.
 ///
 /// Each service's `@objc` handler calls handleServiceNotification with the appropriate
-/// service enum value and fallback title. Sound resolution is delegated to
-/// NotificationSoundManager. Sound plays only after verifying notification
+/// service enum value and fallback title. Every stream plays the one alert sound
+/// from NotificationSoundManager. Sound plays only after verifying notification
 /// authorization - prevents audio feedback when the user has denied permissions.
 extension AppDelegate {
     /// Marks service notifications so foreground delivery can suppress system sound.
@@ -297,23 +297,12 @@ extension AppDelegate {
         systemVisualEnabled: Bool
     ) async {
         let manager = NotificationSoundManager.shared
-        let deliveryMode = manager.deliveryMode(for: request.service)
-        if deliveryMode == .off {
-            return
-        }
-
-        let modeAllowsVisual = (deliveryMode == .bannerAndSound || deliveryMode == .bannerOnly)
-        let canPlaySound = systemSoundEnabled && deliveryMode.allowsSound
-        let canPresentVisually = systemVisualEnabled && modeAllowsVisual
-        guard canPlaySound || canPresentVisually else { return }
-
         let isFocused = NSApp.isActive
-        let shouldPlaySound = canPlaySound && (!isFocused || manager.soundWhenFocused)
-        if shouldPlaySound {
-            _ = manager.resolveAndPlay(for: request.service)
+        if systemSoundEnabled && (!isFocused || manager.soundWhenFocused) {
+            _ = manager.resolveAndPlay()
         }
 
-        guard canPresentVisually else { return }
+        guard systemVisualEnabled else { return }
 
         let content = UNMutableNotificationContent()
         content.title = request.title

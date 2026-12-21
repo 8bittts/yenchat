@@ -11,8 +11,6 @@ struct NotificationSoundOption: Identifiable, Hashable, Sendable {
 #if DEBUG
 struct NotificationSoundPreferenceMutationCounts: Equatable, Sendable {
     var soundSelectionWrites: Int = 0
-    var deliveryModeWrites: Int = 0
-    var volumeWrites: Int = 0
     var soundWhenFocusedWrites: Int = 0
     var bannerWhenFocusedWrites: Int = 0
 
@@ -20,79 +18,24 @@ struct NotificationSoundPreferenceMutationCounts: Equatable, Sendable {
 }
 #endif
 
-enum NotificationDeliveryMode: String, CaseIterable, Identifiable, Sendable {
-    case bannerAndSound = "banner_sound"
-    case bannerOnly = "banner_only"
-    case soundOnly = "sound_only"
-    case off = "off"
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .bannerAndSound: return "Banner + Sound"
-        case .bannerOnly: return "Banner Only"
-        case .soundOnly: return "Sound Only"
-        case .off: return "Off"
-        }
-    }
-
-    var allowsSound: Bool {
-        self == .bannerAndSound || self == .soundOnly
-    }
-
-    var allowsSoundSelection: Bool {
-        self != .off
-    }
-}
-
-/// Which YEN notification stream a sound preference belongs to.
+/// Which YEN notification stream an alert belongs to. The name routes a click
+/// on the banner; every stream plays the one alert sound.
 enum NotificationService: String, CaseIterable, Identifiable {
     case general = "General"
     case build = "Build"
     case usage = "Usage"
 
     var id: String { rawValue }
-
-    static let configurableCases: [NotificationService] = [
-        .general,
-        .build,
-        .usage,
-    ]
-
-    private var defaultsSuffix: String {
-        switch self {
-        case .general: return "General"
-        case .build: return "Build"
-        case .usage: return "Usage"
-        }
-    }
-
-    /// The sound a stream plays before the user picks one. Plan limit alerts
-    /// start with JP the Cat; the other streams start silent.
-    var defaultSelectionID: String {
-        self == .usage ? NotificationSoundManager.jpTheCatSelectionID : NotificationSoundManager.silentSelectionID
-    }
-
-    /// UserDefaults key for the sound selection preference.
-    var defaultsKey: String { "YENNotificationSound\(defaultsSuffix)" }
-
-    /// UserDefaults key for the per-service volume preference.
-    var volumeDefaultsKey: String { "YENNotificationVolume\(defaultsSuffix)" }
-
-    /// UserDefaults key for per-service delivery mode preference.
-    var deliveryDefaultsKey: String { "YENNotificationDelivery\(defaultsSuffix)" }
 }
 
-/// Manages notification sound preferences and playback.
+/// Manages the one alert sound and its playback.
 ///
-/// Stored sound selections are stable IDs:
+/// The stored sound is a stable ID:
 ///   - `none`
 ///   - `system:<encodedName>`
 ///   - `yen:jp-the-cat`, the one sound YEN ships (`JPTheCat` data asset)
 ///
-/// Retired `custom:` and `bundled:` selections are accepted only as legacy input
-/// and are normalized to `none` before playback or Settings snapshots read them.
+/// Any other stored value, and a system sound this Mac does not have, is silence.
 @MainActor
 final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     static let shared = NotificationSoundManager()
@@ -101,6 +44,8 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     nonisolated static let jpTheCatAssetName = "JPTheCat"
     /// Sounds YEN ships, listed before the system sounds in every pop-up.
     nonisolated static let builtInSounds = [NotificationSoundOption(id: jpTheCatSelectionID, name: "JP the Cat")]
+    /// UserDefaults key for the alert sound.
+    nonisolated static let soundKey = "YENNotificationSoundGeneral"
 
     private static let audioExtensionPriority: [String] = ["m4a", "aiff", "aif", "wav", "mp3", "caf"]
     private static let audioExtensions: Set<String> = Set(audioExtensionPriority)
@@ -136,8 +81,8 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    /// Currently playing sounds per service, to avoid overlapping repeats.
-    private var activeSounds: [NotificationService: AVAudioPlayer] = [:]
+    /// The alert sound that is playing; the next alert stops it.
+    private var activeSound: AVAudioPlayer?
 
     /// Sound currently playing as a preview in Settings.
     private var previewSound: AVAudioPlayer?
@@ -151,8 +96,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         case none
         case system(name: String)
         case builtIn(name: String)
-        case custom(name: String)
-        case bundled(pack: String, name: String)
     }
 
     private enum ResolvedSoundFileURL {
@@ -169,49 +112,7 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
 
     private override init() {
         super.init()
-        migrateGlobalVolume()
         refreshSystemSounds()
-        migrateExpandedServiceDefaults()
-        migrateLegacySelectionIdentifiersIfNeeded()
-        migrateRetiredCustomSoundSelectionsIfNeeded()
-    }
-
-    /// One-time migration: copy the old global volume key to per-service keys, then remove it.
-    private func migrateGlobalVolume() {
-        let oldKey = "YENNotificationVolume"
-        guard let oldValue = UserDefaults.standard.object(forKey: oldKey) as? Double else { return }
-        for service in NotificationService.configurableCases {
-            if UserDefaults.standard.object(forKey: service.volumeDefaultsKey) == nil {
-                UserDefaults.standard.set(oldValue, forKey: service.volumeDefaultsKey)
-            }
-        }
-        UserDefaults.standard.removeObject(forKey: oldKey)
-    }
-
-    /// Seed newly added service keys from existing user prefs so upgrades are non-breaking.
-    private func migrateExpandedServiceDefaults() {
-        let defaults = UserDefaults.standard
-
-        func seed(from source: NotificationService, into target: NotificationService) {
-            if defaults.object(forKey: target.defaultsKey) == nil,
-               let sound = defaults.string(forKey: source.defaultsKey)
-            {
-                defaults.set(sound, forKey: target.defaultsKey)
-            }
-            if defaults.object(forKey: target.volumeDefaultsKey) == nil,
-               let volume = defaults.object(forKey: source.volumeDefaultsKey) as? Double
-            {
-                defaults.set(volume, forKey: target.volumeDefaultsKey)
-            }
-            if defaults.object(forKey: target.deliveryDefaultsKey) == nil,
-               let modeRaw = defaults.string(forKey: source.deliveryDefaultsKey),
-               let mode = NotificationDeliveryMode(rawValue: modeRaw)
-            {
-                defaults.set(mode.rawValue, forKey: target.deliveryDefaultsKey)
-            }
-        }
-
-        seed(from: .general, into: .build)
     }
 
     // MARK: - Sound Discovery
@@ -244,10 +145,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
             return "system:\(encodeStorageComponent(name))"
         case .builtIn(let name):
             return "yen:\(encodeStorageComponent(name))"
-        case .custom(let name):
-            return "custom:\(encodeStorageComponent(name))"
-        case .bundled(let pack, let name):
-            return "bundled:\(encodeStorageComponent(pack)):\(encodeStorageComponent(name))"
         }
     }
 
@@ -257,23 +154,13 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         }
 
         let parts = value.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
-        guard let prefix = parts.first else { return nil }
-        switch prefix {
+        guard parts.count == 2, let name = decodeStorageComponent(parts[1]) else { return nil }
+        switch parts[0] {
         case "system":
-            guard parts.count == 2, let name = decodeStorageComponent(parts[1]) else { return nil }
             return .system(name: name)
         case "yen":
-            guard parts.count == 2, let name = decodeStorageComponent(parts[1]),
-                  builtInSounds.contains(where: { $0.id == "yen:\(name)" }) else { return nil }
+            guard builtInSounds.contains(where: { $0.id == "yen:\(name)" }) else { return nil }
             return .builtIn(name: name)
-        case "custom":
-            guard parts.count == 2, let name = decodeStorageComponent(parts[1]) else { return nil }
-            return .custom(name: name)
-        case "bundled":
-            guard parts.count == 3,
-                  let pack = decodeStorageComponent(parts[1]),
-                  let name = decodeStorageComponent(parts[2]) else { return nil }
-            return .bundled(pack: pack, name: name)
         default:
             return nil
         }
@@ -287,8 +174,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
             return name
         case .builtIn(let name):
             return builtInSounds.first { $0.id == "yen:\(name)" }?.name ?? "None"
-        case .custom, .bundled:
-            return "None"
         }
     }
 
@@ -296,84 +181,20 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         NotificationSoundOption(id: Self.storedValue(for: .system(name: name)), name: name)
     }
 
+    /// The playable form of a selection ID, or `none`.
+    ///
+    /// A `system:<name>` ID only means something if that sound exists on this
+    /// Mac; a sound macOS no longer ships would otherwise play silence while
+    /// Settings still shows its name. Every read goes through here.
     private func canonicalSoundSelectionID(_ rawValue: String) -> String {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if Self.isRetiredCustomOrBundledSelectionID(trimmed) {
+        guard let parsed = Self.parseStoredValue(trimmed) else { return Self.silentSelectionID }
+        if case .system = parsed,
+           !systemSounds.isEmpty,
+           !systemSounds.contains(where: { $0.id == trimmed }) {
             return Self.silentSelectionID
         }
-        guard !trimmed.isEmpty else { return Self.silentSelectionID }
-        if trimmed == Self.silentSelectionID {
-            return Self.silentSelectionID
-        }
-        if let parsed = Self.parseStoredValue(trimmed) {
-            // A `system:<name>` ID only means something if that sound exists on THIS Mac;
-            // an imported or upgraded-past selection otherwise plays silence while still
-            // rendering its name. Reconcile HERE: this is the single choke point behind
-            // soundName/setSoundName/displayName/resolveFileURL, and the import path never
-            // reaches `migrateLegacySelectionIdentifiersIfNeeded`.
-            if case .system = parsed,
-               !systemSounds.isEmpty,
-               !systemSounds.contains(where: { $0.id == trimmed }) {
-                return Self.silentSelectionID
-            }
-            return trimmed
-        }
-        return Self.silentSelectionID
-    }
-
-    private static func isRetiredCustomOrBundledSelectionID(_ selectionID: String) -> Bool {
-        if selectionID.hasPrefix("custom:") || selectionID.hasPrefix("bundled:") {
-            return true
-        }
-        guard let parsed = parseStoredValue(selectionID) else { return false }
-        switch parsed {
-        case .custom, .bundled:
-            return true
-        case .none, .system, .builtIn:
-            return false
-        }
-    }
-
-    @discardableResult
-    private func migrateRetiredCustomSoundSelectionsIfNeeded() -> Bool {
-        let defaults = UserDefaults.standard
-        var migratedAnySelection = false
-        for service in NotificationService.configurableCases {
-            guard let stored = defaults.string(forKey: service.defaultsKey),
-                  Self.isRetiredCustomOrBundledSelectionID(stored),
-                  stored != Self.silentSelectionID else {
-                continue
-            }
-            defaults.set(Self.silentSelectionID, forKey: service.defaultsKey)
-            migratedAnySelection = true
-        }
-        return migratedAnySelection
-    }
-
-#if DEBUG
-    static func _testBundledSelectionID(pack: String, name: String) -> String {
-        storedValue(for: .bundled(pack: pack, name: name))
-    }
-#endif
-
-    private func migrateLegacySelectionIdentifiersIfNeeded() {
-        let defaults = UserDefaults.standard
-        for service in NotificationService.configurableCases {
-            guard let stored = defaults.string(forKey: service.defaultsKey) else { continue }
-            let migrated: String
-            if Self.isRetiredCustomOrBundledSelectionID(stored) {
-                migrated = Self.silentSelectionID
-            } else if stored == Self.silentSelectionID || Self.parseStoredValue(stored) != nil {
-                migrated = stored
-            } else if systemSounds.contains(where: { $0.name == stored }) {
-                migrated = Self.storedValue(for: .system(name: stored))
-            } else {
-                migrated = Self.silentSelectionID
-            }
-            if migrated != stored {
-                defaults.set(migrated, forKey: service.defaultsKey)
-            }
-        }
+        return trimmed
     }
 
     func refreshSystemSounds() {
@@ -387,111 +208,52 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
 
         let names = Self.uniqueSoundNames(from: files)
         systemSounds = names.map(optionForSystemSound)
-        migrateLegacySelectionIdentifiersIfNeeded()
-        migrateRetiredCustomSoundSelectionsIfNeeded()
     }
 
     // MARK: - Sound Selection Access
 
-    /// Read the stored sound selection ID for a service. Returns `none` if unset.
-    func soundName(for service: NotificationService) -> String {
-        guard let raw = UserDefaults.standard.string(forKey: service.defaultsKey) else {
-            return service.defaultSelectionID
+    /// The alert sound ID. Returns `none` when nothing playable is stored.
+    func soundName() -> String {
+        guard let raw = UserDefaults.standard.string(forKey: Self.soundKey) else {
+            return Self.silentSelectionID
         }
-        let canonical = canonicalSoundSelectionID(raw)
-        if canonical != raw {
-            UserDefaults.standard.set(canonical, forKey: service.defaultsKey)
-        }
-        return canonical
+        return canonicalSoundSelectionID(raw)
     }
 
-    /// Write the stored sound selection ID for a service.
-    func setSoundName(_ selectionID: String, for service: NotificationService) {
+    /// Stores the alert sound.
+    func setSoundName(_ selectionID: String) {
 #if DEBUG
         testPreferenceMutationCounts.soundSelectionWrites += 1
 #endif
-        UserDefaults.standard.set(canonicalSoundSelectionID(selectionID), forKey: service.defaultsKey)
-    }
-
-    static func isValidStoredSelectionID(_ selectionID: String) -> Bool {
-        let trimmed = selectionID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
-        return trimmed == Self.silentSelectionID
-            || isRetiredCustomOrBundledSelectionID(trimmed)
-            || parseStoredValue(trimmed) != nil
+        UserDefaults.standard.set(canonicalSoundSelectionID(selectionID), forKey: Self.soundKey)
     }
 
     /// Human-readable display name for a stored sound selection ID.
     func displayName(for selectionID: String) -> String {
         let canonicalID = canonicalSoundSelectionID(selectionID)
-        if canonicalID == Self.silentSelectionID {
-            return "None"
-        }
-        if let parsed = Self.parseStoredValue(canonicalID) {
-            return Self.displayName(for: parsed)
-        }
-        return "None"
-    }
-
-    /// Read the per-service volume (0.0 - 1.0). Returns 1.0 if unset. Clamped on read.
-    func volume(for service: NotificationService) -> Double {
-        let val = UserDefaults.standard.object(forKey: service.volumeDefaultsKey)
-        let raw = (val as? Double) ?? 1.0
-        return min(max(raw, 0.0), 1.0)
-    }
-
-    /// Write the per-service volume (0.0 - 1.0) to UserDefaults.
-    func setVolume(_ volume: Double, for service: NotificationService) {
-#if DEBUG
-        testPreferenceMutationCounts.volumeWrites += 1
-#endif
-        UserDefaults.standard.set(min(max(volume, 0.0), 1.0), forKey: service.volumeDefaultsKey)
-    }
-
-    /// Read per-service delivery mode. Defaults to banner + sound.
-    func deliveryMode(for service: NotificationService) -> NotificationDeliveryMode {
-        let raw = UserDefaults.standard.string(forKey: service.deliveryDefaultsKey)
-            ?? NotificationDeliveryMode.bannerAndSound.rawValue
-        return NotificationDeliveryMode(rawValue: raw) ?? .bannerAndSound
-    }
-
-    /// Write per-service delivery mode.
-    func setDeliveryMode(_ mode: NotificationDeliveryMode, for service: NotificationService) {
-#if DEBUG
-        testPreferenceMutationCounts.deliveryModeWrites += 1
-#endif
-        UserDefaults.standard.set(mode.rawValue, forKey: service.deliveryDefaultsKey)
+        guard let parsed = Self.parseStoredValue(canonicalID) else { return "None" }
+        return Self.displayName(for: parsed)
     }
 
     // MARK: - Notification Sound Resolution
 
-    /// Resolve the user's sound preference for a service and play it via AVAudioPlayer.
-    /// Returns `true` when playback started, `false` when the selection resolves to silence.
-    func resolveAndPlay(for service: NotificationService) -> Bool {
-        let selectionID = soundName(for: service)
-        let vol = volume(for: service)
-
-        if selectionID == Self.silentSelectionID || vol == 0.0 {
+    /// Plays the alert sound and stops the one still playing.
+    /// Returns `true` when playback started, `false` when the sound is None.
+    func resolveAndPlay() -> Bool {
+        let selectionID = soundName()
+        guard selectionID != Self.silentSelectionID, let player = makePlayer(for: selectionID) else {
             return false
         }
 
-        guard let player = makePlayer(for: selectionID) else {
-            return false
-        }
-
-        activeSounds = activeSounds.filter { $0.value.isPlaying }
-
-        if let active = activeSounds[service], active.isPlaying {
+        if let active = activeSound, active.isPlaying {
             active.stop()
             active.delegate = nil
-            activeSounds.removeValue(forKey: service)
         }
 
         player.delegate = self
-        player.volume = Float(vol)
         player.prepareToPlay()
         player.play()
-        activeSounds[service] = player
+        activeSound = player
 
         return true
     }
@@ -499,14 +261,13 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     // MARK: - Preview Playback (Settings)
 
     /// Play a sound for preview in Settings. Stops any current preview first.
-    func playPreview(soundName selectionID: String, volume: Double) {
+    func playPreview(soundName selectionID: String) {
         stopPreview()
 
         if selectionID == Self.silentSelectionID { return }
 
         guard let player = makePlayer(for: selectionID) else { return }
         player.delegate = self
-        player.volume = Float(min(max(volume, 0.0), 1.0))
         player.prepareToPlay()
         player.play()
         previewSound = player
@@ -523,7 +284,9 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     // MARK: - AVAudioPlayerDelegate
 
     private func clearPlaybackReferences(for player: AVAudioPlayer) {
-        activeSounds = activeSounds.filter { $0.value !== player }
+        if activeSound === player {
+            activeSound = nil
+        }
         if previewSound === player {
             previewSound = nil
             isPreviewPlaying = false
@@ -544,12 +307,12 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
 
 #if DEBUG
     // Test hooks for playback lifecycle assertions.
-    func _testInjectActiveSound(_ player: AVAudioPlayer, for service: NotificationService) {
-        activeSounds[service] = player
+    func _testInjectActiveSound(_ player: AVAudioPlayer) {
+        activeSound = player
     }
 
-    func _testActiveSound(for service: NotificationService) -> AVAudioPlayer? {
-        activeSounds[service]
+    func _testActiveSound() -> AVAudioPlayer? {
+        activeSound
     }
 
     func _testInjectPreviewSound(_ player: AVAudioPlayer?) {
@@ -562,7 +325,7 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     }
 
     func _testResetPlaybackState() {
-        activeSounds.removeAll()
+        activeSound = nil
         previewSound = nil
         isPreviewPlaying = false
     }
@@ -598,8 +361,7 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         return try? AVAudioPlayer(contentsOf: url)
     }
 
-    private func resolveFileURL(for selectionID: String) -> URL? {
-        let canonicalID = canonicalSoundSelectionID(selectionID)
+    private func resolveFileURL(for canonicalID: String) -> URL? {
         if let cached = resolvedFileURLCache[canonicalID] {
             switch cached {
             case .found(let url):
@@ -609,22 +371,12 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
             }
         }
 
-        guard let selection = Self.parseStoredValue(canonicalID) else {
+        guard case .system(let name) = Self.parseStoredValue(canonicalID) else {
             return nil
         }
-
-        switch selection {
-        case .none, .builtIn, .custom, .bundled:
-            return nil
-        case .system(let name):
-            let url = findSoundFile(named: name, in: "/System/Library/Sounds")
-            if let url {
-                resolvedFileURLCache[canonicalID] = .found(url)
-            } else {
-                resolvedFileURLCache[canonicalID] = .missing
-            }
-            return url
-        }
+        let url = findSoundFile(named: name, in: "/System/Library/Sounds")
+        resolvedFileURLCache[canonicalID] = url.map(ResolvedSoundFileURL.found) ?? .missing
+        return url
     }
 
     /// Find a sound file by name (without extension) in a directory.

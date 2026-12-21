@@ -1091,7 +1091,6 @@ class AppDelegate: NSObject,
 
             let attentionEnabled = features.contains(.attention)
             let manager = NotificationSoundManager.shared
-            let deliveryMode = manager.deliveryMode(for: .general)
             let settings = await UNUserNotificationCenter.current().notificationSettings()
 
             let decision = BellNotificationPolicy.decision(
@@ -1100,12 +1099,11 @@ class AppDelegate: NSObject,
                 authorizationStatus: settings.authorizationStatus,
                 soundSetting: settings.soundSetting,
                 badgeSetting: settings.badgeSetting,
-                deliveryMode: deliveryMode,
                 soundWhenFocused: manager.soundWhenFocused
             )
 
             if decision.playSound {
-                _ = manager.resolveAndPlay(for: .general)
+                _ = manager.resolveAndPlay()
             }
             if decision.requestAttention {
                 NSApp.requestUserAttention(.informationalRequest)

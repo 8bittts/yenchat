@@ -3,13 +3,6 @@ import Foundation
 /// Everything a reset changes, captured before the reset so a failed save can
 /// put it back.
 struct SettingsConfigurationRollbackState {
-    struct NotificationServiceState {
-        let service: NotificationService
-        let soundSelectionID: String
-        let deliveryMode: NotificationDeliveryMode
-        let volume: Double
-    }
-
     struct DictationState {
         let liveTranscriptPreviewEnabled: Bool
         let translateOnDictateEnabled: Bool
@@ -27,7 +20,7 @@ struct SettingsConfigurationRollbackState {
     let dictation: DictationState
     let soundWhenFocused: Bool
     let bannerWhenFocused: Bool
-    let notificationServices: [NotificationServiceState]
+    let notificationSoundSelectionID: String
 }
 
 /// The reset transaction: capture, change, save, and restore when the save fails.
@@ -59,14 +52,6 @@ enum SettingsConfigurationReset {
             : nil
 
         let manager = NotificationSoundManager.shared
-        let serviceStates = NotificationService.configurableCases.map { service in
-            SettingsConfigurationRollbackState.NotificationServiceState(
-                service: service,
-                soundSelectionID: manager.soundName(for: service),
-                deliveryMode: manager.deliveryMode(for: service),
-                volume: manager.volume(for: service)
-            )
-        }
 
         return SettingsConfigurationRollbackState(
             configExisted: fileExists,
@@ -77,7 +62,7 @@ enum SettingsConfigurationReset {
             dictation: dictation,
             soundWhenFocused: manager.soundWhenFocused,
             bannerWhenFocused: manager.bannerWhenFocused,
-            notificationServices: serviceStates
+            notificationSoundSelectionID: manager.soundName()
         )
     }
 
@@ -105,11 +90,7 @@ enum SettingsConfigurationReset {
         let manager = NotificationSoundManager.shared
         manager.soundWhenFocused = rollback.soundWhenFocused
         manager.bannerWhenFocused = rollback.bannerWhenFocused
-        for serviceState in rollback.notificationServices {
-            manager.setSoundName(serviceState.soundSelectionID, for: serviceState.service)
-            manager.setDeliveryMode(serviceState.deliveryMode, for: serviceState.service)
-            manager.setVolume(serviceState.volume, for: serviceState.service)
-        }
+        manager.setSoundName(rollback.notificationSoundSelectionID)
     }
 
     /// The stored Keep Sessions Running choice, or nil when none is stored and
@@ -129,11 +110,7 @@ enum SettingsConfigurationReset {
 
     static func resetNotificationPreferencesToDefaults() {
         let manager = NotificationSoundManager.shared
-        for service in NotificationService.configurableCases {
-            manager.setSoundName(service.defaultSelectionID, for: service)
-            manager.setDeliveryMode(.bannerAndSound, for: service)
-            manager.setVolume(1.0, for: service)
-        }
+        manager.setSoundName(NotificationSoundManager.silentSelectionID)
         manager.soundWhenFocused = true
         manager.bannerWhenFocused = false
     }

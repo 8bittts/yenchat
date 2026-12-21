@@ -575,7 +575,12 @@ final class SettingsController: PermissionRefreshing {
 
     // MARK: - Notification Sounds (stored in UserDefaults, not config.yen)
 
-    private var notificationServiceSettings = NotificationServiceSettings.captureAll()
+    /// The alert sound every notification and the bell play.
+    var notificationSoundSelection: String = NotificationSoundManager.shared.soundName() {
+        didSet {
+            soundStore.syncSoundNamePreference(notificationSoundSelection, oldValue: oldValue)
+        }
+    }
 
     var soundWhenFocused: Bool = NotificationSoundManager.shared.soundWhenFocused {
         didSet {
@@ -599,7 +604,7 @@ final class SettingsController: PermissionRefreshing {
 
     var availableSystemSounds: [NotificationSoundOption] = []
 
-    /// Mirrors service edits and focus-toggle changes into `NotificationSoundManager`.
+    /// Mirrors alert sound and focus-toggle changes into `NotificationSoundManager`.
     private let soundStore = NotificationSoundStore()
 
     /// Raw shell-integration-features value from config. We preserve user tokens
@@ -2910,8 +2915,7 @@ final class SettingsController: PermissionRefreshing {
         defer { soundStore.suppressSoundManagerSync = false }
         availableSystemSounds = manager.systemSounds
 
-        // The manager normalizes retired IDs before the UI observes them.
-        notificationServiceSettings = NotificationServiceSettings.captureAll()
+        notificationSoundSelection = manager.soundName()
 
         // Load focus behavior toggles
         soundWhenFocused = manager.soundWhenFocused
@@ -2919,64 +2923,8 @@ final class SettingsController: PermissionRefreshing {
         hasLoadedNotificationSoundStateForVisibleSession = window?.isVisible == true
     }
 
-    private func notificationSettings(for service: NotificationService) -> NotificationServiceSettings {
-        notificationServiceSettings[service] ?? NotificationServiceSettings.capture(for: service)
-    }
-
-    /// The alert sound rows, in the order the Notifications pane lists them.
-    var notificationServicePreferences: [NotificationServicePreference] {
-        NotificationService.configurableCases.map { service in
-            let settings = notificationSettings(for: service)
-            return NotificationServicePreference(
-                service: service,
-                selection: settings.selectionID,
-                deliveryMode: settings.deliveryMode,
-                volume: settings.volume
-            )
-        }
-    }
-
-    func notificationSoundSelection(for service: NotificationService) -> String {
-        notificationSettings(for: service).selectionID
-    }
-
-    func setNotificationSoundSelection(_ selection: String, for service: NotificationService) {
-        var settings = notificationSettings(for: service)
-        let oldValue = settings.selectionID
-        settings.selectionID = selection
-        notificationServiceSettings[service] = settings
-        soundStore.syncSoundNamePreference(selection, oldValue: oldValue, for: service)
-    }
-
-    func notificationSoundDeliveryMode(for service: NotificationService) -> NotificationDeliveryMode {
-        notificationSettings(for: service).deliveryMode
-    }
-
-    func setNotificationSoundDeliveryMode(
-        _ deliveryMode: NotificationDeliveryMode,
-        for service: NotificationService
-    ) {
-        var settings = notificationSettings(for: service)
-        let oldValue = settings.deliveryMode
-        settings.deliveryMode = deliveryMode
-        notificationServiceSettings[service] = settings
-        soundStore.syncSoundDeliveryModePreference(deliveryMode, oldValue: oldValue, for: service)
-    }
-
-    func notificationSoundVolume(for service: NotificationService) -> Double {
-        notificationSettings(for: service).volume
-    }
-
-    func setNotificationSoundVolume(_ volume: Double, for service: NotificationService) {
-        var settings = notificationSettings(for: service)
-        let oldValue = settings.volume
-        settings.volume = volume
-        notificationServiceSettings[service] = settings
-        soundStore.syncSoundVolumePreference(volume, oldValue: oldValue, for: service)
-    }
-
-    func previewSound(_ name: String, volume: Double) {
-        soundPreview.preview(name, volume: volume)
+    func previewSound(_ name: String) {
+        soundPreview.preview(name)
     }
 
     func displaySoundSelection(_ selectionID: String) -> String {
