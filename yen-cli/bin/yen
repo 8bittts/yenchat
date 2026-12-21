@@ -14,16 +14,6 @@
 
 set -e
 
-# Retired commands end here, before any other line runs: one line on stderr,
-# nothing on stdout, exit 127, and no other process. A 1.313 shell that a
-# persistent session keeps alive still runs `yen ide detect` on every `cd`.
-case "${1-}" in
-    ide|agents)
-        echo "$1: retired YEN command; use the dedicated app or current workflow instead" >&2
-        exit 127
-        ;;
-esac
-
 # Query Spotlight for the YEN.app bundle path — shared by the PATH-resolution
 # block below and detect_yen_app (each then applies its own file/dir contract).
 # Prefers /Applications over transient build artifacts. Echoes the bundle path or
