@@ -14,6 +14,7 @@ app-intent-scope:control
 app-intent-scope:input
 app-intent-scope:read
 cli-builtins:commands+=(help version init pane sessions usage config reload browse settings prefs preferences commands)
+cli-case:browse->exec-bin:browse
 cli-case:commands->show-usage
 cli-case:init->show-init
 cli-case:preferences->route:config

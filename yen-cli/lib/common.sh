@@ -36,6 +36,12 @@ yen_header() {
     printf "\n${ORANGE}${BOLD}%s${RESET}\n\n" "$1"
 }
 
+# A command name is a plain lowercase word, so a path, a glob or an option
+# never reaches the file system as one.
+yen_is_command_name() {
+    [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]]
+}
+
 # The Application Support folder of the app this CLI runs from: the bundle's own
 # CFBundleIdentifier, as the app's Bundle.main.bundleIdentifier, so a Debug or
 # verify copy keeps its own files. Outside a bundle (a checkout) it is

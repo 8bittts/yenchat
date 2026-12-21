@@ -412,28 +412,8 @@ route_command() {
     local cmd="$1"
     shift
 
-    # Try direct path first (all commands live under core/)
-    local cmd_path="${YEN_CMD_DIR}/core/${cmd}"
-    if [[ -x "$cmd_path" ]]; then
-        exec "$cmd_path" "$@"
-    fi
-
-    # Fallback: search nested directory structure for non-core commands
-    cmd_path=$(/usr/bin/find "${YEN_CMD_DIR}" -name "${cmd}" -type f 2>/dev/null | head -1)
-    if [[ -n "$cmd_path" && -x "$cmd_path" ]]; then
-        exec "$cmd_path" "$@"
-    fi
-
-    # Fallback: check bin/ for YEN app binaries. Only `browse` lacks a core/
-    # script, so it is the only command that reaches this bin/ fallback; the
-    # rest are always caught by the core/ lookup above.
-    local bin_path="${YEN_RESOURCES}/bin/${cmd}"
-    if [[ -x "$bin_path" ]]; then
-        case "$cmd" in
-            browse)
-                exec "$bin_path" "$@"
-                ;;
-        esac
+    if yen_is_command_name "$cmd" && [[ -x "${YEN_CMD_DIR}/core/${cmd}" ]]; then
+        exec "${YEN_CMD_DIR}/core/${cmd}" "$@"
     fi
 
     # Command not found
@@ -487,6 +467,12 @@ main() {
             ;;
         suggest)
             suggest_command "$@"
+            ;;
+        browse)
+            # The file browser launcher ships in bin/, not commands/core/;
+            # without it, browse is an unknown command.
+            [[ -x "${YEN_RESOURCES}/bin/browse" ]] || route_command "browse" "$@"
+            exec "${YEN_RESOURCES}/bin/browse" "$@"
             ;;
         settings|prefs|preferences)
             # Alias: settings/prefs → config

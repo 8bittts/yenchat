@@ -47,6 +47,11 @@ snapshot_privileged_action_surface() {
                     sub(/".*/, "", action)
                     gsub(/[[:space:]]/, "", action)
                     action = "route:" action
+                } else if ($0 ~ /exec "\$\{YEN_RESOURCES\}\/bin\/[^"]+"/) {
+                    action = $0
+                    sub(/.*exec "\$\{YEN_RESOURCES\}\/bin\//, "", action)
+                    sub(/".*/, "", action)
+                    action = "exec-bin:" action
                 } else if ($0 ~ /show_usage/) {
                     action = "show-usage"
                 } else if ($0 ~ /show_version/) {

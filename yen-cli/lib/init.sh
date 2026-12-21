@@ -41,11 +41,9 @@ source "${YEN_LIB_DIR}/common.sh"
 yen_help() {
     local cmd="$1"
 
-    # Search for command in nested directory structure
-    local cmd_path
-    cmd_path=$(find "${YEN_CMD_DIR}" -name "${cmd}" -type f 2>/dev/null | head -1)
+    local cmd_path="${YEN_CMD_DIR}/core/${cmd}"
 
-    if [[ -n "$cmd_path" && -x "$cmd_path" ]]; then
+    if yen_is_command_name "$cmd" && [[ -x "$cmd_path" ]]; then
         "$cmd_path" --help 2>/dev/null || echo "Run: yen $cmd --help"
     else
         echo "Unknown command: $cmd"
