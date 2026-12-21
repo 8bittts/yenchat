@@ -1573,28 +1573,6 @@
 			"name": "app-query-replies"
 		},
 		{
-			"description": "One row per real run of 24-clean-root, 27-offline-rebuild and 82-budget-build with its unregister step: the receipt's unregistered and remaining fields and the LaunchServices counts read outside the script around the run (scripts/rebuild/59-unregister-runs.ts).",
-			"enums": {
-				"status": [
-					"FAIL",
-					"RAN"
-				]
-			},
-			"fields": [
-				"builds_app",
-				"counts",
-				"exit",
-				"file",
-				"remaining",
-				"status",
-				"unregistered"
-			],
-			"file": "rows/unregister-runs.jsonl",
-			"id_prefix": "LSR",
-			"kind": "record",
-			"name": "unregister-runs"
-		},
-		{
 			"description": "One row per path kind of the candidate clean root's bundle compared with the checkout-built host snapshot, and per guest probe of the candidate app compared with the release's and the checkout-built host's records, with each difference's cause (scripts/rebuild/49-candidate-parity.ts).",
 			"enums": {
 				"result": [
