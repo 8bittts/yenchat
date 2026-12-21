@@ -229,10 +229,13 @@ struct SettingsCommandPaletteDeepLinkTests {
             themedLookup["window-border:match-theme"]?.description
                 == "Match Theme is on, but the theme is unresolved; currently using manual fallback colors"
         )
-        #expect(
-            themedLookup["window-border:cycle-focused"]?.description
-                == "Unavailable in Match Theme mode"
-        )
+        // Match Theme picks the colors, so the rows that cycle a palette leave the list.
+        #expect(themedActions.map(\.id) == [
+            "window-border:toggle",
+            "window-border:match-theme",
+            "window-border:scope",
+            "window-border:accessibility-display",
+        ])
         #expect(
             themedLookup["window-border:accessibility-display"]?.description
                 == "Open macOS Accessibility > Display for Reduce Motion and Differentiate Without Color."

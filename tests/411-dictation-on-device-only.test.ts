@@ -161,7 +161,7 @@ describe("dictation is on-device only", () => {
 			"utf8",
 		);
 		expect(panes).toContain(
-			"Hold ⌥Space to dictate. Speech is recognized only on this Mac.",
+			'static let permissionsFooter = "Speech is recognized only on this Mac."',
 		);
 		expect(panes).not.toContain("when on-device recognition is available");
 	});

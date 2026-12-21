@@ -151,3 +151,19 @@ describe("Make YEN the Default Terminal", () => {
 		}
 	});
 });
+
+describe("the Window menu", () => {
+	test("keeps Return To Default Size in the group of the pane size items", () => {
+		const items = [
+			...(xib.querySelector('menu[systemMenu="window"] > items')?.children ??
+				[]),
+		];
+		const groups: string[][] = [[]];
+		for (const item of items) {
+			if (item.getAttribute("isSeparatorItem") === "YES") groups.push([]);
+			else groups.at(-1)?.push(item.getAttribute("title") ?? "");
+		}
+		const group = groups.find((g) => g.includes("Return To Default Size"));
+		expect(group?.slice(-2)).toEqual(["Resize Pane", "Return To Default Size"]);
+	});
+});

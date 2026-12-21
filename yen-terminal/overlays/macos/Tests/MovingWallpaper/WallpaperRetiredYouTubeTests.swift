@@ -3,8 +3,7 @@ import Testing
 @testable import YEN
 
 /// YEN 2.000 removed the wallpaper's YouTube source. A YouTube wallpaper that
-/// 1.313 saved must not load as a file to play, and the cleanup must delete
-/// what the source left behind and nothing else.
+/// 1.313 saved must not load as a file to play.
 struct WallpaperRetiredYouTubeTests {
     private static let desktopFilesKey = "com.yenchat.yen.movingWallpaper.desktopFiles"
     private static let youtubeLink = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
@@ -30,8 +29,8 @@ struct WallpaperRetiredYouTubeTests {
         ]
     }
 
-    /// The cleanup deletes a cached YouTube file while the app runs, so a saved
-    /// YouTube wallpaper must not load even when its file is still there.
+    /// The files 1.313 cached stay on disk, so a saved YouTube wallpaper must
+    /// not load even when its file is still there.
     @Test(arguments: [true, false])
     func aSavedYouTubeWallpaperLoadsAsNoWallpaper(cachedFileStillThere: Bool) {
         let defaults = WallpaperMemoryDefaults()
@@ -48,38 +47,5 @@ struct WallpaperRetiredYouTubeTests {
         if cachedFileStillThere {
             #expect(loaded.state.entries == [DesktopKey(displayID: 5): WallpaperEntry(localURL: URL(filePath: Self.localFile))])
         }
-    }
-
-    @Test func cleanupDeletesTheYouTubeCacheAndYTDLPAndNothingElse() throws {
-        let fileManager = FileManager.default
-        let root = fileManager.temporaryDirectory.appendingPathComponent("yen-wallpaper-\(UUID().uuidString)")
-        defer { try? fileManager.removeItem(at: root) }
-        let kept = ["Photos/a.mov", "PhotosShuffle/b.mov", "Demo/test-01.mp4", "notes.txt"]
-        let removed = ["YouTube/aaaaaaaaaaa.1080p.mp4", "YouTube/bbbbbbbbbbb.mp4", "yt-dlp"]
-        for name in kept + removed {
-            let url = root.appendingPathComponent(name)
-            try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(name.utf8).write(to: url)
-        }
-
-        CacheJanitor.removeRetiredYouTubeFiles(
-            cache: root.appendingPathComponent("YouTube", isDirectory: true),
-            binary: root.appendingPathComponent("yt-dlp"),
-            fileManager: fileManager
-        )
-
-        for name in kept {
-            #expect(fileManager.fileExists(atPath: root.appendingPathComponent(name).path), "\(name)")
-        }
-        #expect(!fileManager.fileExists(atPath: root.appendingPathComponent("YouTube").path))
-        #expect(!fileManager.fileExists(atPath: root.appendingPathComponent("yt-dlp").path))
-
-        // A second launch finds nothing to delete and must not fail.
-        CacheJanitor.removeRetiredYouTubeFiles(
-            cache: root.appendingPathComponent("YouTube", isDirectory: true),
-            binary: root.appendingPathComponent("yt-dlp"),
-            fileManager: fileManager
-        )
-        #expect(fileManager.fileExists(atPath: root.appendingPathComponent("notes.txt").path))
     }
 }

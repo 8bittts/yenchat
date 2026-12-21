@@ -282,10 +282,25 @@ struct UpdateStateTests {
         #expect(state.shouldTerminateWithoutWarning == expected)
     }
 
-    @Test func isCancellableReflectsCancelAction() {
-        #expect(!UpdateState.idle.isCancellable)
-        #expect(UpdateState.checking(.init(cancel: {})).isCancellable)
-        #expect(!UpdateState.extracting(.init(progress: 0.5)).isCancellable)
+    @MainActor @Test func thePaletteOffersCancelOnlyForACheckAnOfferOrADownload() {
+        let offered: [UpdateState] = [
+            .checking(.init(cancel: {})),
+            .updateAvailable(.init(appcastItem: .empty(), reply: { _ in })),
+            .downloading(.init(cancel: {}, expectedLength: nil, progress: 0)),
+        ]
+        let notOffered: [UpdateState] = [
+            .idle,
+            .notFound(.init(acknowledgement: {})),
+            .error(.init(error: NSError(domain: "test", code: 1), retry: {}, dismiss: {})),
+            .extracting(.init(progress: 0.5)),
+            .installing(.init(appcastItem: .empty(), retryTerminatingApplication: {})),
+        ]
+        for state in offered {
+            #expect(TerminalCommandPaletteView.offersCancel(for: state))
+        }
+        for state in notOffered {
+            #expect(!TerminalCommandPaletteView.offersCancel(for: state))
+        }
     }
 }
 

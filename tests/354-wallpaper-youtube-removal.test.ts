@@ -6,10 +6,10 @@ import { join } from "node:path";
 // list); local files, Photos and Demo stay. These contracts read the overlay
 // sources and the scripts: YEN no longer downloads or runs yt-dlp, the Settings
 // grid has no YouTube button, a saved YouTube wallpaper loads as no wallpaper,
-// the cache cleanup deletes the cached YouTube videos and the yt-dlp binary and
-// nothing else, and the reference pipeline deletes the stale copies.
-// A Bun scan cannot run the decoder, so WallpaperRetiredYouTubeTests proves the
-// decode and the cleanup natively; this file checks that it exists and runs.
+// no code names or deletes the files 1.313 left, and the reference pipeline
+// deletes the stale copies. A Bun scan cannot run the decoder, so
+// WallpaperRetiredYouTubeTests proves the decode natively; this file checks that
+// it exists and runs.
 
 const repoRoot = process.cwd();
 const macos = join(repoRoot, "yen-terminal/overlays/macos");
@@ -70,13 +70,6 @@ function retiredPaths(group: string): string[] {
 		.map((row) => row.split("\t"))
 		.filter(([g]) => g === group)
 		.map(([, path]) => path ?? "");
-}
-
-/** The body of `static func <name>(` up to the closing brace at its indent. */
-function staticFunction(source: string, name: string): string {
-	const start = source.indexOf(`static func ${name}(`);
-	expect(start, `static func ${name} is declared`).toBeGreaterThanOrEqual(0);
-	return source.slice(start, source.indexOf("\n    }\n", start));
 }
 
 describe("Moving wallpaper: the YouTube source is removed", () => {
@@ -154,12 +147,9 @@ describe("Moving wallpaper: the YouTube source is removed", () => {
 		expect(existsSync(join(macos, rel))).toBe(true);
 		const swiftTest = readFileSync(join(macos, rel), "utf8");
 		expect(swiftTest).toContain("struct WallpaperRetiredYouTubeTests {");
-		for (const name of [
-			"aSavedYouTubeWallpaperLoadsAsNoWallpaper",
-			"cleanupDeletesTheYouTubeCacheAndYTDLPAndNothingElse",
-		]) {
-			expect(swiftTest).toContain(`func ${name}(`);
-		}
+		expect(swiftTest).toContain(
+			"func aSavedYouTubeWallpaperLoadsAsNoWallpaper(",
+		);
 		const smoke = read("scripts/native/01-macos-smoke.sh");
 		expect(smoke).toContain(
 			"-only-testing:YENTests/WallpaperRetiredYouTubeTests",
@@ -167,25 +157,17 @@ describe("Moving wallpaper: the YouTube source is removed", () => {
 		expect(smoke).not.toContain("YouTubeDownloaderTests");
 	});
 
-	test("the cache cleanup deletes the YouTube cache and yt-dlp, and nothing else", () => {
+	test("no code names or deletes the files 1.313 left", () => {
+		const sources = Object.entries(swiftSources(join(macos, "Sources")));
+		expect(sources.length).toBeGreaterThan(100);
+		expect(
+			sources
+				.filter(([, text]) => /youtube|yt-?dlp/i.test(text))
+				.map(([path]) => path),
+		).toEqual([]);
 		const janitor = readFileSync(join(wallpaper, "CacheJanitor.swift"), "utf8");
 		expect(janitor).not.toMatch(/enforceBudget|enforceDefaultPolicies/);
-		const body = staticFunction(janitor, "removeRetiredYouTubeFiles");
-		expect(body).toContain("MovingWallpaperPaths.youtubeCache");
-		expect(body).toContain("MovingWallpaperPaths.ytdlpBinary");
-		expect(body.match(/removeItem\(/g)?.length).toBe(2);
-		const paths = readFileSync(join(wallpaper, "AppPaths.swift"), "utf8");
-		expect(paths).toContain(
-			'appending(path: "YouTube", directoryHint: .isDirectory)',
-		);
-		expect(paths).toContain(
-			'appending(path: "yt-dlp", directoryHint: .notDirectory)',
-		);
-		const controls = readFileSync(
-			join(wallpaper, "WallpaperControls.swift"),
-			"utf8",
-		);
-		expect(controls).toContain("CacheJanitor.removeRetiredYouTubeFiles()");
+		expect(janitor).toContain("static func pruneUnreferencedPhotosCaches(");
 	});
 
 	test("the reference pipeline deletes the stale copy of every removed overlay file", () => {

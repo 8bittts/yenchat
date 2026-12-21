@@ -143,6 +143,74 @@ describe("Pane names the thing in every YEN-owned label", () => {
 		expect(registry).not.toContain("(Navigate)");
 	});
 
+	test("each Shortcuts row with a menu item uses that item's title", () => {
+		const outletOf = new Map(
+			Array.from(
+				read("App/AppDelegate.swift").matchAll(/^\s*(\w+): (menu\w+),?$/gm),
+				(m) => [m[1] ?? "", m[2] ?? ""] as const,
+			),
+		);
+		const outlets = new Map(
+			Array.from(
+				read("App/AppMenuShortcutController.swift").matchAll(
+					/syncMenuShortcut\(config, action: "([^"]+)", menuItem: menuItems\.(\w+)\)/g,
+				),
+				(m) => [m[1] ?? "", outletOf.get(m[2] ?? "") ?? ""] as const,
+			),
+		);
+		// Menu items whose shortcut the menu file or macOS holds.
+		outlets.set("toggle_fullscreen", "menuToggleFullScreen");
+		outlets.set("end_search", "menuHideFindBar");
+		outlets.set("yen_show_settings", "menuSettings");
+		outlets.set("yen_open_file_browser", "menuOpenFileBrowser");
+		const menuTitle = (action: string) => {
+			const id = xib.match(
+				new RegExp(
+					`<outlet property="${outlets.get(action)}" destination="([^"]+)"`,
+				),
+			)?.[1];
+			return xib.match(
+				new RegExp(`<menuItem title="([^"]*)"[^>]*\\bid="${id}"`),
+			)?.[1];
+		};
+		const own: Record<string, string[]> = {
+			// The menu's "Close" needs its noun in a flat list.
+			close_surface: ["Close Pane"],
+			// The menu title also spells out the shortcut.
+			toggle_quick_terminal: ["Quick Terminal"],
+			undo: ["Undo", "Reopen Closed Tab"],
+			toggle_fullscreen: ["Toggle Full Screen", "Toggle Full Screen (Alt)"],
+		};
+		const rows = Array.from(
+			read("Features/Settings/KeybindRegistry.swift").matchAll(
+				/\bkeybind\(\s*"([^"]+)",\s*"([^"]+)"/g,
+			),
+			(m) => ({ action: m[1] ?? "", name: m[2] ?? "" }),
+		).filter((row) => outlets.has(row.action));
+		expect(rows.length).toBeGreaterThan(35);
+		for (const { action, name } of rows) {
+			const title = menuTitle(action);
+			expect(title, action).toBeTruthy();
+			expect(own[action] ?? [title], action).toContain(name);
+		}
+	});
+
+	test("the sidebar's pin button uses the Settings words", () => {
+		expect(read("Features/Settings/SettingsStudioPanes.swift")).toMatch(
+			/case floating = "Floating"\s*case docked = "Docked"/,
+		);
+		const sidebar = read("Features/TabSidebar/TabSidebarView.swift");
+		expect(sidebar).toContain(
+			'? "Switch the tab sidebar to Floating" : "Switch the tab sidebar to Docked"',
+		);
+		expect(sidebar).toContain('? "Switch to Floating" : "Switch to Docked"');
+		expect(
+			swiftLabels("Features/TabSidebar/TabSidebarView.swift").filter((label) =>
+				/transient|persistent|\bpin\b/i.test(label),
+			),
+		).toEqual([]);
+	});
+
 	test("the palette's border scope row names the pane", () => {
 		const catalog = read(
 			"Features/Command Palette/TerminalCommandPaletteCatalog.swift",
