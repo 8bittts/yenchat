@@ -1,4 +1,4 @@
-// The bundled theme set's rows (`_docs/16-rebuild.md` → Bundled theme set):
+// The bundled theme set's rows (`_docs/16-rebuild.md` → Session contracts and faults in the guest, the `117-theme-set.ts` paragraph):
 // the 1,226 `GFB-theme.*` rows of the adopted set, REC-shared.theme and
 // REC-yen-only.theme. Each row has an offline half, read from committed
 // records only, and a live half, read from the guest records of

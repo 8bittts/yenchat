@@ -32,7 +32,7 @@ import {
 	withThemeJudgments,
 } from "../scripts/rebuild/lib/theme-set";
 
-// The bundled theme set's rows (`_docs/16-rebuild.md` → Bundled theme set):
+// The bundled theme set's rows (`_docs/16-rebuild.md` → Session contracts and faults in the guest, the `117-theme-set.ts` paragraph):
 // the offline half from committed records only, failing closed; the row rule
 // (a row passes only when its offline fact and its live fact hold and both
 // guest records stand); and the committed rows as 117, 22 and 71 write them.

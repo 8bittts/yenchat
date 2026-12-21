@@ -1,5 +1,5 @@
-// The live half of the bundled theme set (`_docs/16-rebuild.md` → Bundled
-// theme set): the candidate loads every theme it ships, not only ships it.
+// The live half of the bundled theme set (`_docs/16-rebuild.md` → Session
+// contracts and faults in the guest, the `117-theme-set.ts` paragraph): the candidate loads every theme it ships, not only ships it.
 // One clone per run and a verify copy (com.yenchat.yenverify) pushed as in
 // 104-guest-pane-contracts.ts, persistent sessions off, one launch, and one
 // pane opened through LaunchServices in its own folder, whose `.zshrc` feeds

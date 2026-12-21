@@ -2185,6 +2185,18 @@ Its clip pane asks for the clipboard by OSC 52 with `clipboard-read = deny`, and
 The generator writes those 12 ECA rows and the EPV row through its own table (`PANE_JUDGES`) and leaves every other row alone.
 tests/304 runs the same checks against the checkout's CLI in the app's folder shape, where the contract holds every fact and the control fails every fact.
 
+`117-theme-set.ts` judges the bundled theme set: the 1,226 `GFB-theme.*` rows of the adopted set, `REC-shared.theme` and `REC-yen-only.theme` (`lib/theme-set.ts`).
+The offline half reads committed records only: the candidate's bundle manifest must hold each row's theme under its shipped name, decomposed, with the digest of the upstream file at the engine pin.
+`116-upstream-themes.ts` writes those upstream digests to `rebuild/tracked/upstream-themes.json` from the engine mirror's pinned theme package, and its `--check` fails without the mirror.
+The one row whose name the bundle lacks is `Ghostty Default Style Dark`, which ships as `YEN Default Style Dark` with Ghostty's bytes (`_docs/02-design-system.md` → Bundling).
+The REC rows need the 17 shared and 3 YEN-only themes with 1.313's bytes.
+The live half is one guest launch of a pushed verify copy, modeled on `104-guest-pane-contracts.ts` (`lib/guest-themes.ts`).
+`th-app` records the engine's own `+list-themes --plain`, which must name exactly the bundled themes.
+In the pane, one program writes `theme = <name>` for every bundled theme, runs `yen reload`, waits for a sentinel palette entry, and compares the OSC 10, 11 and 4 replies for 0 to 15 with the shipped file.
+A name with a colon goes on both sides of a `light:,dark:` pair, because the engine reads a colon as a pair.
+`th-candidate` sweeps every theme and checks the renamed theme, a pair, an unbundled name and a user theme; `th-control` swaps the pair, names an unbundled theme, and plants user themes with one changed byte, so each control fact must fail for its own reason.
+A row passes only when its offline fact and its live fact hold and both records stand; otherwise it stays pending with the reason, and no run has a record yet.
+
 `lib/guest-sessions-ess.ts` is the judge table of the ESS rows that the runtime captures do not judge.
 Each row names the runs and facts that judge it, with the control of each family, or what it waits for: a person, the tools base, the second Mac, another signed identity, the candidate build that carries 2.000, a guest run that is not coded, or a guest probe of the window names.
 Writing the rows (`99-guest-sessions.ts` without `--check`) gives each named ESS row its status, evidence and notes.

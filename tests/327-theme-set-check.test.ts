@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // The two theme generators as the lead runs them (`_docs/16-rebuild.md` →
-// Bundled theme set): 117's `--check` reads committed records only and passes
+// Session contracts and faults in the guest, the `117-theme-set.ts` paragraph): 117's `--check` reads committed records only and passes
 // while the guest records are awaited; 116's `--check` fails closed without
 // the engine mirror, naming why.
 

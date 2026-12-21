@@ -1,5 +1,5 @@
-// The upstream theme files at the engine pin (`_docs/16-rebuild.md` → Bundled
-// theme set). The engine's build.zig.zon pins the theme collection as the
+// The upstream theme files at the engine pin (`_docs/16-rebuild.md` → Session
+// contracts and faults in the guest, the `117-theme-set.ts` paragraph). The engine's build.zig.zon pins the theme collection as the
 // `iterm2_themes` package by its Zig hash, and the fetch unpacks it to
 // `zig-pkg/<hash>/` in the generated mirror. This generator lists every file
 // of that folder by name, digest and size, with the pin and the engine commit

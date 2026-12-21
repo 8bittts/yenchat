@@ -42,8 +42,8 @@ import {
 	ZSHRC,
 } from "../scripts/rebuild/lib/guest-themes";
 
-// The live half of the bundled theme set (`_docs/16-rebuild.md` → Bundled
-// theme set): the step scripts' shapes, the sweep driven against a stand-in
+// The live half of the bundled theme set (`_docs/16-rebuild.md` → Session
+// contracts and faults in the guest, the `117-theme-set.ts` paragraph): the step scripts' shapes, the sweep driven against a stand-in
 // terminal on a real pty, and the judge on records where the contract holds
 // every fact and the control fails every fact for its own reason.
 

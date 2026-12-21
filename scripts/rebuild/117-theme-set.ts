@@ -1,5 +1,5 @@
-// The bundled theme set of the candidate (`_docs/16-rebuild.md` → Bundled
-// theme set): the 1,226 `GFB-theme.*` rows of the adopted set, REC-shared.theme
+// The bundled theme set of the candidate (`_docs/16-rebuild.md` → Session
+// contracts and faults in the guest, the `117-theme-set.ts` paragraph): the 1,226 `GFB-theme.*` rows of the adopted set, REC-shared.theme
 // and REC-yen-only.theme, each judged from an offline half and a live half
 // (`lib/theme-set.ts`).
 //

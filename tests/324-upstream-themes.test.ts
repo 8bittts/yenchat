@@ -14,8 +14,8 @@ import {
 	upstreamThemes,
 } from "../scripts/rebuild/116-upstream-themes";
 
-// The upstream theme files at the engine pin (`_docs/16-rebuild.md` → Bundled
-// theme set): the generator reads the mirror's fetched theme package, which
+// The upstream theme files at the engine pin (`_docs/16-rebuild.md` → Session
+// contracts and faults in the guest, the `117-theme-set.ts` paragraph): the generator reads the mirror's fetched theme package, which
 // the engine's build.zig.zon pins by hash, and fails closed when the mirror,
 // the pin or the package is absent or empty.
 
