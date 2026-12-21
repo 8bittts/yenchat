@@ -261,7 +261,7 @@
 		},
 		{
 			"admitted_order": 64,
-			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Element,Index@macos/Sources/Features/Splits/SplitTree.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
+			"cause": "reads Divider@macos/Sources/Features/Splits/SplitView.Divider.swift; Element,Index@macos/Sources/Features/Splits/SplitTree.swift; Environment@macos/Sources/Features/Settings/ThemeConfigRepair.swift; State@macos/Sources/Features/Sessions/RemoteSessions.swift",
 			"path": "macos/Sources/Features/Command Palette/CommandPalette.swift",
 			"recorded_order": 46,
 			"source": "resolver"
