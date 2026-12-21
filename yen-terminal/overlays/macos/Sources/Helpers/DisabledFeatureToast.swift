@@ -5,8 +5,8 @@
     /// Settings pane: the "this feature is off" toast shown when a user tries to
     /// invoke a disabled feature's toggle (⇧⌘B Tab Sidebar, ⇧⌘J Scratchpad —
     /// via the hotkey consume path in `AppDelegate` or the Command Palette entry
-    /// that reaches each controller's `toggle()` guard), and the blocked
-    /// notifications toast. Keeping the copy and the notification in one place
+    /// that reaches each controller's `toggle()` guard), the blocked
+    /// notifications toast, and the Dictation recovery toast. Keeping the copy and the notification in one place
     /// stops the swallow sites from drifting.
     ///
     /// `TerminalView` renders the toast via `.onReceive(.yenHotkeyDisabledToast)`

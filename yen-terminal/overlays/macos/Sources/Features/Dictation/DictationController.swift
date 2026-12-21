@@ -109,6 +109,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     typealias FrontmostApplicationFocusFingerprintProvider = @MainActor (_ pid: pid_t) -> Int?
     typealias SecureEventInputProvider = @MainActor () -> Bool
     typealias BackgroundRecoveryReporter = @MainActor (_ title: String, _ body: String) -> Void
+    typealias ForegroundRecoveryReporter = @MainActor (_ message: String) -> Void
 
     private let recognizer: DictationRecognizerProtocol
     private let translationPostProcessor: DictationTranslationPostProcessor
@@ -119,6 +120,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     private let hotkeyPressedProvider: HotkeyPressedProvider
     private let stopWatchdogScheduler: StopWatchdogScheduler
     private let appIsActiveProvider: AppIsActiveProvider
+    private let foregroundRecoveryReporter: ForegroundRecoveryReporter
     private let suppressInteractiveUI: Bool
     private var livePreviewPreferenceObserver: NSObjectProtocol?
 
@@ -419,6 +421,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         frontmostApplicationFocusFingerprintProvider: @escaping FrontmostApplicationFocusFingerprintProvider = DictationController.liveFrontmostApplicationFocusFingerprint,
         secureEventInputProvider: @escaping SecureEventInputProvider = DictationController.liveSecureEventInputEnabled,
         backgroundRecoveryReporter: BackgroundRecoveryReporter? = nil,
+        foregroundRecoveryReporter: ForegroundRecoveryReporter? = nil,
         suppressInteractiveUI: Bool = true,
         livePreviewMinimumInterval: TimeInterval = 0.12,
         syntheticEventSource: CGEventSource? = nil
@@ -434,6 +437,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         self.hotkeyPressedProvider = hotkeyPressedProvider
         self.stopWatchdogScheduler = stopWatchdogScheduler
         self.appIsActiveProvider = appIsActiveProvider
+        self.foregroundRecoveryReporter = foregroundRecoveryReporter
+            ?? (suppressInteractiveUI ? { _ in } : DictationController.postRecoveryToast)
         self.suppressInteractiveUI = suppressInteractiveUI
         self.livePreviewMinimumInterval = livePreviewMinimumInterval
         self.insertionCoordinator = DictationInsertionCoordinator(
@@ -770,7 +775,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 sessionID: sessionID
             )
             self.abortPendingStart(sessionID: sessionID, reason: "permissions-denied")
-            self.showPermissionAlert()
+            self.reportMissingPermissions()
             return
         }
 
@@ -794,9 +799,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             self.captureSession.finishPendingStartPermissionCheck()
             self.localServiceIssue = issue
             self.refreshPermissionState(showRevocationNotice: false)
-            if !self.appIsActiveProvider() {
-                self.postLocalServiceNeededNotification(issue: issue)
-            }
+            self.reportLocalServiceIssue(issue)
             self.abortPendingStart(sessionID: sessionID, reason: "local-service-blocked")
             return
         case .allowed:
@@ -866,9 +869,8 @@ final class DictationController: NSObject, NSMenuDelegate {
                     ?? self.startupLocalServiceIssue()
                 self.localServiceIssue = notificationIssue
                 self.refreshPermissionState(showRevocationNotice: false)
-                if let issue = notificationIssue ?? self.currentLocalServiceIssue,
-                   !self.appIsActiveProvider() {
-                    self.postLocalServiceNeededNotification(issue: issue)
+                if let issue = notificationIssue ?? self.currentLocalServiceIssue {
+                    self.reportLocalServiceIssue(issue)
                 }
                 self.logSessionEvent(
                     "recognizer_error",
@@ -1799,28 +1801,28 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     private func showPermissionRevokedNotice(missing: [PrivacyDestination]) {
         guard !missing.isEmpty else { return }
-        let names = missing.map(\.title).joined(separator: ", ")
-
-        if appIsActiveProvider() {
-            guard !suppressInteractiveUI else { return }
-            let alert = NSAlert()
-            alert.messageText = "Dictation Permissions Changed"
-            alert.informativeText = "YEN can no longer dictate because \(names) permission was revoked while the app was running."
-            for destination in missing {
-                alert.addButton(withTitle: "Open \(destination.title)")
-            }
-            alert.addButton(withTitle: "Later")
-
-            let response = alert.runModal()
-            let firstButton = NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-            let index = Int(response.rawValue - firstButton)
-            if index >= 0 && index < missing.count {
-                openSettings(for: missing[index])
-            }
+        guard appIsActiveProvider() else {
+            postPermissionRevokedNotification(missing: missing)
             return
         }
+        foregroundRecoveryReporter(DictationRecoveryToastPolicy.revokedPermissionsMessage(
+            names: missing.map(\.title)
+        ))
+    }
 
-        postPermissionRevokedNotification(missing: missing)
+    /// Settings > Dictation already shows each state, so a foreground report is
+    /// the terminal toast that opens that pane, never an alert.
+    static func postRecoveryToast(_ message: String) {
+        guard let windowNumber = AppDelegate.terminalToastHostWindowNumber() else { return }
+        DisabledFeatureToast.post(message: message, settingsPane: .dictation, windowNumber: windowNumber)
+    }
+
+    private func reportLocalServiceIssue(_ issue: LocalServiceIssue) {
+        guard appIsActiveProvider() else {
+            postLocalServiceNeededNotification(issue: issue)
+            return
+        }
+        foregroundRecoveryReporter(DictationRecoveryToastPolicy.localServiceMessage(for: issue))
     }
 
     private func postPermissionRevokedNotification(missing: [PrivacyDestination]) {
@@ -2111,8 +2113,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         statusItem.button?.alphaValue = indicatorVisible ? 1.0 : 0.0
     }
 
-    /// Show alert when permissions are denied.
-    private func showPermissionAlert() {
+    /// A press found a permission missing.
+    private func reportMissingPermissions() {
         let missing = missingPrivacyDestinations()
         updateMenuState(missing: missing)
 
@@ -2120,36 +2122,8 @@ final class DictationController: NSObject, NSMenuDelegate {
             postPermissionNeededNotification(missing: missing)
             return
         }
-
-        guard !suppressInteractiveUI else { return }
-
-        let alert = NSAlert()
-        alert.messageText = "Dictation Requires Permissions"
-        if missing.isEmpty {
-            alert.informativeText = "Please enable required permissions in System Settings > Privacy & Security."
-        } else {
-            let names = missing.map(\.title).joined(separator: ", ")
-            alert.informativeText = "Enable \(names) in System Settings > Privacy & Security."
-        }
-        alert.alertStyle = .warning
-        for destination in missing {
-            alert.addButton(withTitle: "Open \(destination.title)")
-        }
-        if missing.isEmpty {
-            alert.addButton(withTitle: "Open Settings")
-        }
-        alert.addButton(withTitle: "Cancel")
-
-        let response = alert.runModal()
-        let firstButton = NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-        let index = Int(response.rawValue - firstButton)
-        if index >= 0 && index < missing.count {
-            openSettings(for: missing[index])
-        } else if missing.isEmpty && index == 0 {
-            SystemSettingsOpener.open(candidates: [
-                "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
-                "x-apple.systempreferences:com.apple.preference.security"
-            ])
-        }
+        foregroundRecoveryReporter(DictationRecoveryToastPolicy.missingPermissionsMessage(
+            names: missing.map(\.title)
+        ))
     }
 }

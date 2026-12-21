@@ -262,3 +262,34 @@ enum DictationPermissionMenuPolicy {
         return missing
     }
 }
+
+/// The one-line terminal toast for a Dictation state that Settings > Dictation
+/// shows; its Open Settings action opens that pane.
+@MainActor
+enum DictationRecoveryToastPolicy {
+    private static let seeSettings = "see Settings › \(SettingsPane.dictation.title)"
+
+    static func missingPermissionsMessage(names: [String]) -> String {
+        let subject = names.isEmpty ? "permissions" : names.joined(separator: ", ")
+        return "Dictation needs \(subject) — \(seeSettings)"
+    }
+
+    static func revokedPermissionsMessage(names: [String]) -> String {
+        let subject = names.joined(separator: ", ")
+        let verb = names.count == 1 ? "is" : "are"
+        return "Dictation stopped because \(subject) \(verb) no longer allowed — \(seeSettings)"
+    }
+
+    static func localServiceMessage(for issue: DictationController.LocalServiceIssue) -> String {
+        switch issue {
+        case .recognizerUnavailable:
+            return "Dictation is not available on this Mac for your language — \(seeSettings)"
+        case .noAudioInput:
+            return "Dictation found no audio input device — \(seeSettings)"
+        case .foregroundInstallRequired:
+            return "Dictation needs YEN in front to finish installing local speech — \(seeSettings)"
+        case .runtimeFailure:
+            return "Dictation's local speech service failed — \(seeSettings)"
+        }
+    }
+}

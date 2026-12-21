@@ -205,6 +205,7 @@ private func makeHeadlessDictationController(
     frontmostApplicationFocusFingerprintProvider: @escaping DictationController.FrontmostApplicationFocusFingerprintProvider = { _ in nil },
     secureEventInputProvider: @escaping @MainActor () -> Bool = { false },
     backgroundRecoveryReporter: DictationController.BackgroundRecoveryReporter? = nil,
+    foregroundRecoveryReporter: DictationController.ForegroundRecoveryReporter? = nil,
     livePreviewMinimumInterval: TimeInterval = 0.12
 ) -> DictationController {
     DictationController(
@@ -223,6 +224,7 @@ private func makeHeadlessDictationController(
         frontmostApplicationFocusFingerprintProvider: frontmostApplicationFocusFingerprintProvider,
         secureEventInputProvider: secureEventInputProvider,
         backgroundRecoveryReporter: backgroundRecoveryReporter,
+        foregroundRecoveryReporter: foregroundRecoveryReporter,
         suppressInteractiveUI: true,
         livePreviewMinimumInterval: livePreviewMinimumInterval
     )
@@ -3427,6 +3429,136 @@ struct DictationPermissionStateTests {
         #expect(controller.testingActiveSessionID == nil)
         #expect(notices.count == 1)
         #expect(notices.first?.0 == "YEN Dictation Requires Permissions")
+    }
+
+    @Test func recoveryToastsNameTheStateAndPointAtDictationSettings() {
+        #expect(
+            DictationRecoveryToastPolicy.missingPermissionsMessage(names: ["Microphone"])
+                == "Dictation needs Microphone — see Settings › Dictation"
+        )
+        #expect(
+            DictationRecoveryToastPolicy.missingPermissionsMessage(names: ["Microphone", "Accessibility"])
+                == "Dictation needs Microphone, Accessibility — see Settings › Dictation"
+        )
+        #expect(
+            DictationRecoveryToastPolicy.missingPermissionsMessage(names: [])
+                == "Dictation needs permissions — see Settings › Dictation"
+        )
+        #expect(
+            DictationRecoveryToastPolicy.revokedPermissionsMessage(names: ["Microphone"])
+                == "Dictation stopped because Microphone is no longer allowed — see Settings › Dictation"
+        )
+        #expect(
+            DictationRecoveryToastPolicy.revokedPermissionsMessage(names: ["Microphone", "Speech Recognition"])
+                == "Dictation stopped because Microphone, Speech Recognition are no longer allowed — see Settings › Dictation"
+        )
+        #expect(
+            DictationRecoveryToastPolicy.localServiceMessage(for: .recognizerUnavailable)
+                == "Dictation is not available on this Mac for your language — see Settings › Dictation"
+        )
+        #expect(
+            DictationRecoveryToastPolicy.localServiceMessage(for: .noAudioInput)
+                == "Dictation found no audio input device — see Settings › Dictation"
+        )
+        #expect(
+            DictationRecoveryToastPolicy.localServiceMessage(for: .foregroundInstallRequired)
+                == "Dictation needs YEN in front to finish installing local speech — see Settings › Dictation"
+        )
+        #expect(
+            DictationRecoveryToastPolicy.localServiceMessage(for: .runtimeFailure)
+                == "Dictation's local speech service failed — see Settings › Dictation"
+        )
+    }
+
+    @Test func foregroundPressWithMissingPermissionShowsTheToastNotANotification() {
+        var notices: [(String, String)] = []
+        var toasts: [String] = []
+        let recognizer = FakeDictationRecognizer()
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            hotkeyPressed: { true },
+            permissionAuthorizer: { _, completion in completion(false) },
+            privacyDestinationProvider: { [.microphone] },
+            appIsActiveProvider: { true },
+            backgroundRecoveryReporter: { title, body in notices.append((title, body)) },
+            foregroundRecoveryReporter: { message in toasts.append(message) }
+        )
+        controller.refreshPermissionStateForTesting()
+        controller.handleHotkeyDown()
+
+        #expect(recognizer.startCallCount == 0)
+        #expect(controller.testingSessionState == .idle)
+        #expect(toasts == ["Dictation needs Microphone — see Settings › Dictation"])
+        #expect(notices.isEmpty)
+    }
+
+    @Test func backgroundPressWithMissingPermissionPostsTheNotificationNotTheToast() {
+        var notices: [(String, String)] = []
+        var toasts: [String] = []
+        let recognizer = FakeDictationRecognizer()
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            hotkeyPressed: { true },
+            permissionAuthorizer: { _, completion in completion(false) },
+            privacyDestinationProvider: { [.microphone] },
+            appIsActiveProvider: { false },
+            backgroundRecoveryReporter: { title, body in notices.append((title, body)) },
+            foregroundRecoveryReporter: { message in toasts.append(message) }
+        )
+        controller.refreshPermissionStateForTesting()
+        controller.handleHotkeyDown()
+
+        #expect(recognizer.startCallCount == 0)
+        #expect(toasts.isEmpty)
+        #expect(notices.count == 1)
+        #expect(notices.first?.0 == "YEN Dictation Requires Permissions")
+    }
+
+    @Test func foregroundRevocationDuringCaptureShowsTheToast() {
+        var missing: [DictationController.PrivacyDestination] = []
+        var notices: [(String, String)] = []
+        var toasts: [String] = []
+        let recognizer = FakeDictationRecognizer()
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            hotkeyPressed: { true },
+            privacyDestinationProvider: { missing },
+            appIsActiveProvider: { true },
+            backgroundRecoveryReporter: { title, body in notices.append((title, body)) },
+            foregroundRecoveryReporter: { message in toasts.append(message) }
+        )
+        controller.refreshPermissionStateForTesting()
+        controller.handleHotkeyDown()
+        #expect(controller.testingSessionState == .listening)
+
+        missing = [.microphone]
+        controller.permissionMonitorTickForTesting()
+
+        #expect(recognizer.cancelCallCount == 1)
+        #expect(controller.testingSessionState == .idle)
+        #expect(toasts == ["Dictation stopped because Microphone is no longer allowed — see Settings › Dictation"])
+        #expect(notices.isEmpty)
+    }
+
+    @Test func foregroundPressBlockedByTheLanguageShowsTheNotAvailableToast() {
+        var notices: [(String, String)] = []
+        var toasts: [String] = []
+        let recognizer = FakeDictationRecognizer(startupIssueValue: .recognizerIsUnavailable)
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            hotkeyPressed: { true },
+            appIsActiveProvider: { true },
+            backgroundRecoveryReporter: { title, body in notices.append((title, body)) },
+            foregroundRecoveryReporter: { message in toasts.append(message) }
+        )
+        controller.refreshPermissionStateForTesting()
+        controller.handleHotkeyDown()
+
+        #expect(recognizer.startCallCount == 0)
+        #expect(controller.testingSessionState == .idle)
+        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
+        #expect(toasts == ["Dictation is not available on this Mac for your language — see Settings › Dictation"])
+        #expect(notices.isEmpty)
     }
 
     @Test func startupUnavailabilityBlocksTheFirstStartAfterSetup() {
