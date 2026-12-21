@@ -79,8 +79,8 @@ function noticeNameFor(component: string): string {
 describe("third-party notices in the repository", () => {
 	test("every vendored component has a notice that grants a license and names a copyright holder", () => {
 		const components = vendoredComponents();
-		// Floor against a short listing: the engine plus seven vendored tools.
-		expect(components.length).toBeGreaterThanOrEqual(8);
+		// Floor against a short listing: the engine, yazi and zmx.
+		expect(components.length).toBeGreaterThanOrEqual(3);
 		expect(components).toContain("ghostty");
 
 		const problems: string[] = [];

@@ -116,7 +116,7 @@ verify_sparkle_pins() {
     esac
 }
 
-# verify_bundled_pin <vendor> <binary|companion> <baseline field>
+# verify_bundled_pin <vendor> binary <baseline field>
 # The bundled tool must be the file its baseline pins. finalize-build.sh signs
 # each tool again, so a file with another digest must hold the same code as the
 # vendored file, which must itself be the pinned one.
@@ -255,8 +255,6 @@ if [ -n "$APP_PATH" ]; then
     for _vendor_key in $(vendor_manifest_keys); do
         [ "$(vendor_manifest_field "$_vendor_key" type)" != "source" ] || continue
         verify_bundled_pin "$_vendor_key" binary output_sha256
-        [ -n "$(vendor_manifest_field "$_vendor_key" companion)" ] || continue
-        verify_bundled_pin "$_vendor_key" companion companion_output_sha256
     done
     [ "$APP_PINS_VERIFIED" -gt 0 ] || fail "No bundled binary was compared with a baseline pin"
 

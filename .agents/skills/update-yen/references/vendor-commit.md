@@ -18,7 +18,7 @@ A changed baseline digest line can trip gitleaks `generic-api-key`, so run `gitl
 
 ## Commit and Push
 
-Subject: `vendor: update <vendor-list> to <versions>` — for example `vendor: update ghostty to e8aa0986` or `vendor: update ghostty, yazi, fd to latest`. Body bullets name the upstream range, any overlay repair, and the V2 and V3 receipts with their positive results. No AI attribution. Never put `[deploy]` in the subject; a vendor bump is native-only.
+Subject: `vendor: update <vendor-list> to <versions>` — for example `vendor: update ghostty to e8aa0986` or `vendor: update ghostty, yazi, zmx to latest`. Body bullets name the upstream range, any overlay repair, and the V2 and V3 receipts with their positive results. No AI attribution. Never put `[deploy]` in the subject; a vendor bump is native-only.
 
 ```bash
 git -C $HOME/Documents/yenchat commit -F <message-file>
@@ -30,7 +30,7 @@ On Claude Code the push to `main` needs `dangerouslyDisableSandbox: true` on tha
 
 ## Vendor Summary
 
-Keep a summary for the final `/update-yen` report. All 8 vendors get a row every run — a vendor missing from the table reads as "not checked". Read the real values from `yen-terminal/.*-baseline`; the versions below are illustrative.
+Keep a summary for the final `/update-yen` report. All 3 vendors get a row every run — a vendor missing from the table reads as "not checked". Read the real values from `yen-terminal/.*-baseline`; the versions below are illustrative.
 
 ```
 ## Vendor Summary
@@ -39,11 +39,6 @@ Keep a summary for the final `/update-yen` report. All 8 vendors get a row every
 |--------|--------|------|----|
 | Ghostty | Updated | 8af6897c | e8aa0986 (4 commits) |
 | Yazi | Current | v26.8.15 | — |
-| fd | Current | v10.5.0 | — |
-| ripgrep | Current | 15.2.0 | — |
-| lazygit | Current | v0.64.1 | — |
-| btop | Current | v1.4.7 | — |
-| fastfetch | Current | 2.67.1 | — |
 | zmx | Current | v1.0.1 | — |
 ```
 

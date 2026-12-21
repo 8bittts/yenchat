@@ -38,21 +38,16 @@ Run repo scripts by absolute path; never rely on `cd`.
 
 `scripts/lib/vendor-manifest.sh` is the single roster; this table mirrors it.
 
-| Vendor    | Type                  | Baseline File         | Update Script            |
-| --------- | --------------------- | --------------------- | ------------------------ |
-| Ghostty   | Source (Zig)          | `.ghostty-baseline`   | `10-update-ghostty.sh`   |
-| Yazi      | Binary (pre-built)    | `.yazi-baseline`      | `15-vendor-yazi.sh`      |
-| fd        | Binary (pre-built)    | `.fd-baseline`        | `16-vendor-fd.sh`        |
-| ripgrep   | Binary (pre-built)    | `.ripgrep-baseline`   | `17-vendor-ripgrep.sh`   |
-| lazygit   | Binary (pre-built)    | `.lazygit-baseline`   | `32-vendor-lazygit.sh`   |
-| btop      | Binary (source-built) | `.btop-baseline`      | `34-vendor-btop.sh`      |
-| fastfetch | Binary (pre-built)    | `.fastfetch-baseline` | `33-vendor-fastfetch.sh` |
-| zmx       | Binary (source-built) | `.zmx-baseline`       | `48-vendor-zmx.sh`       |
+| Vendor  | Type                  | Baseline File       | Update Script          |
+| ------- | --------------------- | ------------------- | ---------------------- |
+| Ghostty | Source (Zig)          | `.ghostty-baseline` | `10-update-ghostty.sh` |
+| Yazi    | Binary (pre-built)    | `.yazi-baseline`    | `15-vendor-yazi.sh`    |
+| zmx     | Binary (source-built) | `.zmx-baseline`     | `48-vendor-zmx.sh`     |
 
 Baselines are git-tracked; vendor artifacts are gitignored.
 Every vendored binary is arm64-only, because YEN requires macOS 27 and that runs only on Apple silicon.
-Pre-built vendors are thin wrappers over `vendor_binary()` in `scripts/lib/vendor-binary.sh`, which downloads the arm64 asset; `fastfetch` ships one universal asset, so its arm64 slice is kept and the rest dropped.
-`btop` builds from source through `vendor_source_build()` (CMake) because upstream ships no macOS binary; `zmx` builds the same way with Zig against the vendored engine (`_docs/04-security.md`).
+Pre-built vendors are thin wrappers over `vendor_binary()` in `scripts/lib/vendor-binary.sh`, which downloads the arm64 asset; a universal asset keeps only its arm64 slice.
+`zmx` builds from source through `vendor_source_build()` with Zig against the vendored engine (`_docs/04-security.md`).
 
 ### Verification Pipeline (vendor-binary.sh)
 
@@ -67,10 +62,10 @@ Pre-built vendors are thin wrappers over `vendor_binary()` in `scripts/lib/vendo
 
 ### Adding a Vendor
 
-Reference: `scripts/17-vendor-ripgrep.sh` for a pre-built vendor and `scripts/34-vendor-btop.sh` for a source build.
+Reference: `scripts/15-vendor-yazi.sh` for a pre-built vendor and `scripts/48-vendor-zmx.sh` for a source build.
 
 1. Create `scripts/NN-vendor-<name>.sh` (next free number) over `vendor_binary()`, or a source build when upstream ships no macOS arm64 asset.
-2. Append one record to `scripts/lib/vendor-manifest.sh` (`key|type|title|subtitle|repo|binary|script|companion|require_companion`); `14-vendor.sh`, `11-sync-vendor-audit.sh` and `12-verify-vendor-audit.sh` iterate it.
+2. Append one record to `scripts/lib/vendor-manifest.sh` (`key|type|title|subtitle|repo|binary|script`); `14-vendor.sh`, `11-sync-vendor-audit.sh` and `12-verify-vendor-audit.sh` iterate it.
 3. Never hand-write the baseline; the first run writes it with the integrity fields the gates read back.
 4. Wire `.gitignore`, `bundle-yen-resources.sh`, `finalize-build.sh` signing, `05-detect-failures.sh`, `scripts/lib/required-app-bins.sh`, the `13-scan-artifact-fingerprints.sh` scope, shell-integration `PATH`, this table, and `_docs/04-security.md`.
    Add the tool's license file at the vendored version as `yen-terminal/customizations/notices/<key>.txt`; `03-verify-components.sh` fails while a baseline has no notice.

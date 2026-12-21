@@ -11,7 +11,7 @@
 #   ./scripts/14-vendor.sh --force      # Force re-download all
 #   ./scripts/14-vendor.sh ghostty      # Update only Ghostty
 #   ./scripts/14-vendor.sh yazi         # Update only Yazi
-#   ./scripts/14-vendor.sh lazygit      # Update only lazygit
+#   ./scripts/14-vendor.sh zmx          # Rebuild only zmx
 #   ./scripts/14-vendor.sh yazi --force # Update only Yazi (force)
 
 set -e
@@ -107,10 +107,7 @@ for arg in "$@"; do
             echo "  ./scripts/14-vendor.sh              # Check + update all"
             echo "  ./scripts/14-vendor.sh --check      # Check only"
             echo "  GITHUB_TOKEN=ghp_xxx ./scripts/14-vendor.sh --check"
-            echo "  ./scripts/14-vendor.sh lazygit      # Update lazygit only"
-            echo "  ./scripts/14-vendor.sh btop         # Update btop only"
             echo "  ./scripts/14-vendor.sh zmx          # Rebuild zmx against the vendored engine"
-            echo "  ./scripts/14-vendor.sh fastfetch    # Update fastfetch only"
             echo "  ./scripts/14-vendor.sh yazi --force  # Force update Yazi"
             echo ""
             exit 0
@@ -462,12 +459,8 @@ validate_binary_vendor_provenance_metadata() {
     local key="$1"
     local baseline_file="$2"
     local binary_path="$3"
-    local companion_path="$4"
-    local require_companion="$5"
     local expected_output_sha
     local actual_output_sha
-    local expected_companion_sha
-    local actual_companion_sha
     local provenance_method
     local source_sha_arm64
     local api_sha_arm64
@@ -514,25 +507,6 @@ validate_binary_vendor_provenance_metadata() {
         echo "    actual output_sha256:   $actual_output_sha"
         echo "    If a pulled baseline changed the pin, reinstall with the vendor script and --force."
         return 1
-    fi
-
-    if [ "$require_companion" = true ]; then
-        expected_companion_sha=$(baseline_value "companion_output_sha256" "$baseline_file")
-        if ! is_valid_sha256 "$expected_companion_sha"; then
-            echo "  ! Baseline provenance metadata missing/invalid: companion_output_sha256"
-            return 1
-        fi
-        if [ ! -f "$companion_path" ]; then
-            echo "  ! Required companion missing while validating provenance digest: $companion_path"
-            return 1
-        fi
-        actual_companion_sha=$(shasum -a 256 "$companion_path" | awk '{print $1}')
-        if [ "$actual_companion_sha" != "$expected_companion_sha" ]; then
-            echo "  ! Baseline companion provenance digest mismatch for $key"
-            echo "    expected companion_output_sha256: $expected_companion_sha"
-            echo "    actual companion_output_sha256:   $actual_companion_sha"
-            return 1
-        fi
     fi
 
     return 0
@@ -776,10 +750,8 @@ process_binary_vendor() {
     local version_file="$7"
     local binary_path="$8"
     local script_path="$9"
-    local companion_path="${10:-}"
-    local require_companion="${11:-false}"
-    local latest_tag_override="${12:-}"
-    local pinned_reason="${13:-}"
+    local latest_tag_override="${10:-}"
+    local pinned_reason="${11:-}"
 
     if [ -n "$TARGET" ] && [ "$TARGET" != "$key" ]; then
         return
@@ -819,15 +791,11 @@ process_binary_vendor() {
     local requires_download=false
     if [ -z "$current" ] || [ ! -f "$binary_path" ] || [ "$stale_version" = true ]; then
         requires_download=true
-    elif [ "$require_companion" = true ] && [ -n "$companion_path" ] && [ ! -f "$companion_path" ]; then
-        requires_download=true
     fi
 
     if [ "$requires_download" = true ]; then
         if [ ! -f "$binary_path" ]; then
             echo "  Binary missing — download required"
-        elif [ "$require_companion" = true ] && [ ! -f "$companion_path" ]; then
-            echo "  Required companion missing — download required"
         elif [ "$stale_version" = true ]; then
             echo "  Installed version $installed_version differs from baseline $current — download required"
         else
@@ -853,25 +821,19 @@ process_binary_vendor() {
     if ! validate_binary_vendor_provenance_metadata \
         "$key" \
         "$baseline_file" \
-        "$binary_path" \
-        "$companion_path" \
-        "$require_companion"; then
+        "$binary_path"; then
         ERROR_COUNT=$((ERROR_COUNT + 1))
         return
     fi
 
     # The digests above match the baseline, so a slice besides arm64 here means
     # the baseline itself pins a binary YEN must not ship. Fail closed.
-    local arch_checked_path
-    for arch_checked_path in "$binary_path" "$companion_path"; do
-        [ -n "$arch_checked_path" ] && [ -f "$arch_checked_path" ] || continue
-        if ! assert_arm64_only_binary "$arch_checked_path"; then
-            echo "  ! Pinned binary is not arm64-only: $arch_checked_path (archs: $(lipo -archs "$arch_checked_path" 2>/dev/null || echo unknown))"
-            echo "    Reinstall it: $script_path --force"
-            ERROR_COUNT=$((ERROR_COUNT + 1))
-            return
-        fi
-    done
+    if ! assert_arm64_only_binary "$binary_path"; then
+        echo "  ! Pinned binary is not arm64-only: $binary_path (archs: $(lipo -archs "$binary_path" 2>/dev/null || echo unknown))"
+        echo "    Reinstall it: $script_path --force"
+        ERROR_COUNT=$((ERROR_COUNT + 1))
+        return
+    fi
 
     local latest="$latest_tag_override"
     if [ -z "$latest" ]; then
@@ -897,15 +859,6 @@ process_binary_vendor() {
     else
         local needs_rebuild=false
         local rebuild_reason="Rebuild required"
-
-        if [ "$key" = "lazygit" ]; then
-            local lazygit_config="$REPO_ROOT/yen-terminal/customizations/lazygit/config.yml"
-            if [ ! -f "$lazygit_config" ]; then
-                echo "  ! Missing lazygit customization config: $lazygit_config"
-                ERROR_COUNT=$((ERROR_COUNT + 1))
-                return
-            fi
-        fi
 
         # A vendor built from more than its source tarball (zmx compiles the
         # vendored engine) records build_input_id; the tag alone cannot show
@@ -1067,11 +1020,6 @@ fi
 for vendor_key in $(vendor_manifest_keys); do
     [ "$(vendor_manifest_field "$vendor_key" type)" != "source" ] || continue
 
-    vendor_companion=""
-    if vendor_companion_path "$REPO_ROOT" "$vendor_key" >/dev/null 2>&1; then
-        vendor_companion="$(vendor_companion_path "$REPO_ROOT" "$vendor_key")"
-    fi
-
     process_binary_vendor \
         "$(vendor_manifest_index "$vendor_key")" \
         "$vendor_key" \
@@ -1081,9 +1029,7 @@ for vendor_key in $(vendor_manifest_keys); do
         "$(vendor_baseline_path "$REPO_ROOT" "$vendor_key")" \
         "$(vendor_version_path "$REPO_ROOT" "$vendor_key")" \
         "$(vendor_binary_path "$REPO_ROOT" "$vendor_key")" \
-        "$(vendor_script_path "$REPO_ROOT" "$vendor_key")" \
-        "$vendor_companion" \
-        "$(vendor_manifest_field "$vendor_key" require_companion)"
+        "$(vendor_script_path "$REPO_ROOT" "$vendor_key")"
 done
 
 # Keep canonical vendor audit snapshot metadata aligned with baselines.

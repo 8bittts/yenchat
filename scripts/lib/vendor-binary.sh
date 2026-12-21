@@ -9,26 +9,19 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vendor-manifest.sh"
 # Requires bash 3.x compatibility (macOS ships with bash 3.2).
 #
 # vendor_binary parameters (positional):
-#   $1  DISPLAY_NAME                     e.g. "fd", "ripgrep"
-#   $2  GITHUB_REPO                      e.g. "sharkdp/fd"
+#   $1  DISPLAY_NAME                     e.g. "Yazi"
+#   $2  GITHUB_REPO                      e.g. "sxyazi/yazi"
 #   $3  BINARY_NAME                      default binary name
-#   $4  VENDOR_SUBDIR                    e.g. "fd", "ripgrep"
-#   $5  BASELINE_NAME                    e.g. ".fd-baseline"
-#   $6  ASSET_PATTERN                    e.g. "fd-{VERSION}-aarch64-apple-darwin.tar.gz"
-#       Name the arm64 asset. When upstream ships only one universal asset
-#       (fastfetch 2.70+), name that: vendor_install_arm64 keeps its arm64
-#       slice and drops the rest.
+#   $4  VENDOR_SUBDIR                    e.g. "yazi"
+#   $5  BASELINE_NAME                    e.g. ".yazi-baseline"
+#   $6  ASSET_PATTERN                    e.g. "yazi-aarch64-apple-darwin.zip"
+#       Name the arm64 asset. When upstream ships only one universal asset,
+#       name that: vendor_install_arm64 keeps its arm64 slice and drops the
+#       rest.
 #   $7  FORCE                            true/false (optional, default false)
 #   $8  MODE                             tar.gz|zip|direct (optional, default tar.gz)
 #   $9  ARCHIVE_BINARY_NAME              binary name inside the extracted asset (optional)
 #   $10 OUTPUT_BINARY_NAME               output file name in vendor dir (optional)
-#
-# Companion binary (yazi's `ya`) is configured via environment variables set as
-# prefix assignments on the vendor_binary call (scoped to that call only):
-#   VENDOR_COMPANION_ARCHIVE_BINARY_NAME  optional companion binary inside the asset
-#   VENDOR_COMPANION_OUTPUT_BINARY_NAME   optional companion output file name
-#       (defaults to VENDOR_COMPANION_ARCHIVE_BINARY_NAME)
-#   VENDOR_REQUIRE_COMPANION              true/false (optional, default false)
 #
 # Pattern variables:
 #   {VERSION} - Full tag (e.g. v10.2.0)
@@ -47,14 +40,14 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vendor-manifest.sh"
 #   $1  TOOL_NAME   command that must be on PATH; prints ERROR and exits 1 if missing.
 #
 # vendor_source_build parameters (positional) — shared scaffolding for the
-# source-compiled vendors (btop, zmx), which have no usable upstream macOS
+# source-compiled vendors (zmx), which have no usable upstream macOS
 # release binary. Downloads the tagged source tarball, runs the same fail-closed
 # source-pin / output-pin / architecture validation as vendor_binary, and
 # delegates the actual compile to a caller-supplied callback:
-#   $1  DISPLAY_NAME        e.g. "btop" (also the source dir prefix)
-#   $2  GITHUB_REPO         e.g. "aristocratos/btop"
+#   $1  DISPLAY_NAME        e.g. "zmx" (also the source dir prefix)
+#   $2  GITHUB_REPO         e.g. "neurosnap/zmx"
 #   $3  VENDOR_SUBDIR       vendor dir under yen-terminal/customizations/vendor/
-#   $4  BASELINE_NAME       e.g. ".btop-baseline"
+#   $4  BASELINE_NAME       e.g. ".zmx-baseline"
 #   $5  OUTPUT_BINARY_NAME  output file name written into the vendor dir
 #   $6  BUILD_FN            name of the build callback function (see contract)
 #   $7  FORCE               true/false (optional, default false)
@@ -258,8 +251,8 @@ vendor_fail_or_bypass_integrity() {
 YEN_VENDOR_ARCHITECTURE="arm64"
 
 # vendor_install_arm64 <source> <dest> — install the arm64 form of a binary.
-# A thin arm64 file is copied. A fat file that holds an arm64 slice (upstream
-# ships fastfetch only as a universal asset) is thinned with `lipo -thin`, which
+# A thin arm64 file is copied. A fat file that holds an arm64 slice (an
+# upstream that ships only a universal asset) is thinned with `lipo -thin`, which
 # keeps that slice's own code signature. Anything else fails. The binary is
 # written to a new file beside the destination and moved over it: writing over a
 # signed Mach-O in place leaves the old signature recorded for that file, and
@@ -294,9 +287,6 @@ vendor_binary() {
     local MODE="${8:-tar.gz}"
     local ARCHIVE_BINARY_NAME="${9:-$BINARY_NAME}"
     local OUTPUT_BINARY_NAME="${10:-$BINARY_NAME}"
-    local COMPANION_ARCHIVE_BINARY_NAME="${VENDOR_COMPANION_ARCHIVE_BINARY_NAME:-}"
-    local COMPANION_OUTPUT_BINARY_NAME="${VENDOR_COMPANION_OUTPUT_BINARY_NAME:-$COMPANION_ARCHIVE_BINARY_NAME}"
-    local REQUIRE_COMPANION="${VENDOR_REQUIRE_COMPANION:-false}"
 
     local REPO_ROOT
     REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -367,14 +357,12 @@ vendor_binary() {
     local BASELINE_PIN_ASSET=""
     local BASELINE_PIN_SHA256=""
     local BASELINE_PIN_OUTPUT_SHA256=""
-    local BASELINE_PIN_COMPANION_SHA256=""
     if [ -f "$BASELINE_FILE" ]; then
         BASELINE_PIN_VERSION=$(baseline_value "upstream_version" "$BASELINE_FILE")
         BASELINE_PIN_ARCHITECTURE=$(baseline_value "architecture" "$BASELINE_FILE")
         BASELINE_PIN_ASSET=$(baseline_value "source_asset_arm64" "$BASELINE_FILE")
         BASELINE_PIN_SHA256=$(baseline_value "source_sha256_arm64" "$BASELINE_FILE")
         BASELINE_PIN_OUTPUT_SHA256=$(baseline_value "output_sha256" "$BASELINE_FILE")
-        BASELINE_PIN_COMPANION_SHA256=$(baseline_value "companion_output_sha256" "$BASELINE_FILE")
     fi
 
     # The output pins assert a reproducible reinstall of the SAME upstream tag
@@ -386,26 +374,17 @@ vendor_binary() {
     fi
 
     local PRIMARY_OUTPUT_PATH="$VENDOR_DIR/$OUTPUT_BINARY_NAME"
-    local COMPANION_OUTPUT_PATH=""
-    if [ -n "$COMPANION_OUTPUT_BINARY_NAME" ]; then
-        COMPANION_OUTPUT_PATH="$VENDOR_DIR/$COMPANION_OUTPUT_BINARY_NAME"
-    fi
 
     if [ "$FORCE" = false ] && [ "$CURRENT_VERSION" = "$LATEST_TAG" ] && [ -f "$PRIMARY_OUTPUT_PATH" ]; then
         # Only an arm64-only binary counts as current: an installed universal
         # binary from an older baseline is replaced, not kept.
         if assert_arm64_only_binary "$PRIMARY_OUTPUT_PATH"; then
-            if [ -z "$COMPANION_OUTPUT_PATH" ] || assert_arm64_only_binary "$COMPANION_OUTPUT_PATH"; then
-                echo "  Already current ($CURRENT_VERSION) and $YEN_VENDOR_ARCHITECTURE-only. Use --force to re-download."
-                echo ""
-                echo "Done."
-                return 0
-            fi
-
-            echo "  Current version exists but companion is missing or not $YEN_VENDOR_ARCHITECTURE-only. Reinstalling..."
-        else
-            echo "  Current version exists but is not $YEN_VENDOR_ARCHITECTURE-only. Reinstalling..."
+            echo "  Already current ($CURRENT_VERSION) and $YEN_VENDOR_ARCHITECTURE-only. Use --force to re-download."
+            echo ""
+            echo "Done."
+            return 0
         fi
+        echo "  Current version exists but is not $YEN_VENDOR_ARCHITECTURE-only. Reinstalling..."
     fi
 
     if [ -n "$CURRENT_VERSION" ] && [ "$CURRENT_VERSION" != "$LATEST_TAG" ]; then
@@ -602,33 +581,8 @@ vendor_binary() {
             break
         fi
 
-        if [ -n "$COMPANION_ARCHIVE_BINARY_NAME" ]; then
-            local COMPANION_SOURCE
-            COMPANION_SOURCE=$(find "$TEMP_DIR/extracted" -name "$COMPANION_ARCHIVE_BINARY_NAME" -type f | head -1)
-
-            if [ -n "$COMPANION_SOURCE" ]; then
-                if ! vendor_install_arm64 "$COMPANION_SOURCE" "$COMPANION_OUTPUT_PATH"; then
-                    echo "  ERROR: Failed to install $COMPANION_OUTPUT_BINARY_NAME"
-                    STATUS=1
-                    break
-                fi
-                echo "  Installed companion binary: $COMPANION_OUTPUT_BINARY_NAME"
-            else
-                if [ "$REQUIRE_COMPANION" = true ]; then
-                    echo "  ERROR: Companion binary $COMPANION_ARCHIVE_BINARY_NAME missing from the asset"
-                    STATUS=1
-                    break
-                fi
-                echo "  Companion binary $COMPANION_ARCHIVE_BINARY_NAME not found in the asset; skipping"
-            fi
-        fi
-
         local PRIMARY_OUTPUT_SHA256
-        local COMPANION_OUTPUT_SHA256="none"
         PRIMARY_OUTPUT_SHA256=$(get_sha256 "$PRIMARY_OUTPUT_PATH")
-        if [ -n "$COMPANION_OUTPUT_PATH" ] && [ -f "$COMPANION_OUTPUT_PATH" ]; then
-            COMPANION_OUTPUT_SHA256=$(get_sha256 "$COMPANION_OUTPUT_PATH")
-        fi
 
         if [ "$OUTPUT_PIN_APPLIES" = true ] && is_valid_sha256 "$BASELINE_PIN_OUTPUT_SHA256"; then
             if [ "$PRIMARY_OUTPUT_SHA256" != "$BASELINE_PIN_OUTPUT_SHA256" ]; then
@@ -643,33 +597,12 @@ vendor_binary() {
             fi
         fi
 
-        # Same guard as the primary output above: without it every legitimate
-        # version bump trips the gate and has to be waved through with an
-        # integrity override.
-        if [ "$REQUIRE_COMPANION" = true ] && [ "$OUTPUT_PIN_APPLIES" = true ] && is_valid_sha256 "$BASELINE_PIN_COMPANION_SHA256"; then
-            if [ "$COMPANION_OUTPUT_SHA256" != "$BASELINE_PIN_COMPANION_SHA256" ]; then
-                if ! vendor_fail_or_bypass_integrity \
-                    "$REPO_ROOT" \
-                    "$INTEGRITY_CONTEXT" \
-                    "companion output digest mismatch vs baseline pin"; then
-                    STATUS=1
-                    break
-                fi
-                OUTPUT_VERIFICATION="override-companion-output-mismatch"
-            fi
-        fi
-
         # Verify the installed binary is arm64-only BEFORE persisting the
         # baseline/.version, so a failed run never leaves a baseline asserting
         # success.
         if ! assert_arm64_only_binary "$PRIMARY_OUTPUT_PATH"; then
             echo "  ERROR: output is not an $YEN_VENDOR_ARCHITECTURE-only binary (archs: $(lipo -archs "$PRIMARY_OUTPUT_PATH" 2>/dev/null || echo none))"
             echo "  $(file "$PRIMARY_OUTPUT_PATH")"
-            STATUS=1
-            break
-        fi
-        if [ -n "$COMPANION_OUTPUT_PATH" ] && [ -f "$COMPANION_OUTPUT_PATH" ] && ! assert_arm64_only_binary "$COMPANION_OUTPUT_PATH"; then
-            echo "  ERROR: companion is not an $YEN_VENDOR_ARCHITECTURE-only binary (archs: $(lipo -archs "$COMPANION_OUTPUT_PATH" 2>/dev/null || echo none))"
             STATUS=1
             break
         fi
@@ -716,7 +649,6 @@ source_checksums_sha256=${CHECKSUM_FILE_SHA256:-none}
 provenance_verification=$PROVENANCE_METHOD
 output_verification=$OUTPUT_VERIFICATION
 output_sha256=$PRIMARY_OUTPUT_SHA256
-companion_output_sha256=$COMPANION_OUTPUT_SHA256
 EOF_BASELINE
         chmod 644 "$BASELINE_FILE"
 
@@ -725,11 +657,6 @@ EOF_BASELINE
         echo "  Version: $LATEST_TAG"
         echo "  Size: $(du -h "$PRIMARY_OUTPUT_PATH" | cut -f1)"
         echo "  Type: $(file "$PRIMARY_OUTPUT_PATH" | sed 's/.*: //')"
-
-        if [ -n "$COMPANION_OUTPUT_PATH" ] && [ -f "$COMPANION_OUTPUT_PATH" ]; then
-            echo "  Companion: $COMPANION_OUTPUT_PATH"
-            echo "  Companion Type: $(file "$COMPANION_OUTPUT_PATH" | sed 's/.*: //')"
-        fi
 
         break
     done
@@ -757,7 +684,7 @@ require_tool() {
     fi
 }
 
-# Shared source-build scaffolding for btop/zmx. See the header comment for
+# Shared source-build scaffolding for zmx. See the header comment for
 # the full parameter list and the BUILD_FN callback contract. Fail-closed by
 # design: every source-pin, output-pin, and architecture check aborts the run
 # rather than record a bad baseline.
@@ -1046,7 +973,7 @@ vendor_source_build() {
 
         # Liveness test BEFORE persisting the baseline — a source-built binary
         # that will not exec means a broken build; fail closed rather than record
-        # a bad baseline. Superset of the per-tool flags (btop: --version/-v).
+        # a bad baseline.
         if "$OUTPUT_BINARY" --version >/dev/null 2>&1 || "$OUTPUT_BINARY" -v >/dev/null 2>&1 || "$OUTPUT_BINARY" -V >/dev/null 2>&1 || "$OUTPUT_BINARY" version >/dev/null 2>&1; then
             echo "  Execution test: passed"
         else
@@ -1070,8 +997,7 @@ vendor_source_build() {
         fi
 
         # Brace-group of echo lines (not a heredoc) so the build_method line is
-        # emitted ONLY when BUILD_METHOD is non-empty. Preserves btop's omission
-        # and the exact field set + order.
+        # emitted ONLY when BUILD_METHOD is non-empty, in the exact field order.
         {
             echo "# $DISPLAY_NAME Baseline Tracking"
             echo "upstream_repo=https://github.com/$GITHUB_REPO"

@@ -243,13 +243,13 @@ describe.skipIf(!hasClang)("vendor_source_build build-input identity", () => {
 });
 
 describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
-	// A release asset holding `tool` (and a `tool-helper` companion), built
-	// with the given architectures and served by the `curl` stub.
+	// A release asset holding `tool`, built with the given architectures and
+	// served by the `curl` stub.
 	function stageAsset(buildArchs: string[], salt = "") {
 		const stage = join(root, "asset-stage");
 		rmSync(stage, { recursive: true, force: true });
 		mkdirSync(join(stage, "tool-1.0"), { recursive: true });
-		for (const name of ["tool", "tool-helper"]) {
+		for (const name of ["tool"]) {
 			const compile = spawnSync(
 				"xcrun",
 				[
@@ -282,7 +282,7 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 			// Serve the asset for the one `-o` download; every other request
 			// (checksum file probes) is a 404, and nothing reaches the network.
 			`curl() { local out=""; while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; shift; fi; shift; done; [ -n "$out" ] || return 22; cp ${JSON.stringify(asset)} "$out"; }`,
-			`VENDOR_COMPANION_ARCHIVE_BINARY_NAME=tool-helper VENDOR_REQUIRE_COMPANION=true vendor_binary tool owner/tool tool tool .tool-baseline "tool-{VNUM}.tar.gz" ${force}`,
+			`vendor_binary tool owner/tool tool tool .tool-baseline "tool-{VNUM}.tar.gz" ${force}`,
 		].join("\n");
 		const result = spawnSync(
 			"/bin/bash",
@@ -304,7 +304,7 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 	const toolBaseline = () =>
 		parseBaseline(join(root, "yen-terminal/.tool-baseline"));
 
-	test("a universal upstream asset is thinned to arm64 for the binary and its companion", () => {
+	test("a universal upstream asset is thinned to arm64", () => {
 		stageAsset(["arm64", "x86_64"]);
 		const installed = runBinaryVendor();
 		expect(installed.status, installed.out).toBe(0);
@@ -312,7 +312,6 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 			"GitHub release-asset digest verification passed",
 		);
 		expect(archs(join(toolDir(), "tool"))).toBe("arm64");
-		expect(archs(join(toolDir(), "tool-helper"))).toBe("arm64");
 		const pin = toolBaseline();
 		expect(pin.architecture).toBe("arm64");
 		expect(pin.provenance_verification).toBe("github-release-asset-digests");
@@ -321,9 +320,7 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 			sha256(join(root, "tool-asset.tar.gz")),
 		);
 		expect(pin.output_sha256).toBe(sha256(join(toolDir(), "tool")));
-		expect(pin.companion_output_sha256).toBe(
-			sha256(join(toolDir(), "tool-helper")),
-		);
+		expect(pin.companion_output_sha256).toBeUndefined();
 		// The installed binary still runs after its other slice is dropped.
 		const run = spawnSync(join(toolDir(), "tool"), { encoding: "utf8" });
 		expect(run.status).toBe(0);
@@ -363,7 +360,6 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 				"last_sync=2026-01-01",
 				"architecture=universal (arm64 + x86_64)",
 				`output_sha256=${oldPin}`,
-				`companion_output_sha256=${sha256(join(toolDir(), "tool-helper"))}`,
 				"",
 			].join("\n"),
 		);
@@ -373,7 +369,6 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 		expect(migrated.out).toContain("is not arm64-only. Reinstalling");
 		expect(migrated.out).not.toContain("Integrity verification failed");
 		expect(archs(join(toolDir(), "tool"))).toBe("arm64");
-		expect(archs(join(toolDir(), "tool-helper"))).toBe("arm64");
 		expect(toolBaseline().architecture).toBe("arm64");
 		expect(toolBaseline().output_sha256).not.toBe(oldPin);
 	});

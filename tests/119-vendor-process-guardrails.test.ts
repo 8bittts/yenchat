@@ -139,14 +139,7 @@ describe("vendor process guardrails", () => {
 			"Ghostty baseline lacks verified forge commit provenance",
 		);
 
-		for (const name of [
-			".ghostty-baseline",
-			".btop-baseline",
-			".fastfetch-baseline",
-			".lazygit-baseline",
-			".ripgrep-baseline",
-			".yazi-baseline",
-		]) {
+		for (const name of [".ghostty-baseline", ".yazi-baseline"]) {
 			const baseline = readFileSync(
 				join(repoRoot, "yen-terminal", name),
 				"utf8",
@@ -524,7 +517,7 @@ describe("vendor process guardrails", () => {
 	});
 
 	test("source-build no-op path revalidates the pinned output digest before returning current", () => {
-		// The btop/zmx source-build scripts share vendor_source_build() in
+		// The zmx source-build script uses vendor_source_build() in
 		// lib/vendor-binary.sh. Its no-op path must fail closed on a tampered or
 		// stale bundled binary BEFORE printing "Already current" — a guardrail on
 		// ordering, since the message must never precede the digest revalidation.
@@ -787,8 +780,8 @@ describe("unknown-status fail-closed gates", () => {
 				.map((m) => m[1])
 				.filter((v): v is string => v !== undefined),
 		);
-		// Floor against a short parse: the roster holds eight vendors.
-		expect(targets.size).toBeGreaterThanOrEqual(8);
+		// Floor against a short parse: the roster holds the engine, yazi and zmx.
+		expect(targets.size).toBeGreaterThanOrEqual(3);
 
 		// The case arms list accepted vendors pipe-separated.
 		const armed = new Set<string>();
@@ -971,8 +964,6 @@ describe("vendor manifest is the single roster", () => {
 		repo: string;
 		binary: string;
 		script: string;
-		companion: string;
-		requireCompanion: string;
 	};
 
 	function manifest(): VendorRecord[] {
@@ -990,14 +981,12 @@ describe("vendor manifest is the single roster", () => {
 				repo: f[4] ?? "",
 				binary: f[5] ?? "",
 				script: f[6] ?? "",
-				companion: f[7] ?? "",
-				requireCompanion: f[8] ?? "",
 			}));
 	}
 
 	test("every manifest record resolves to real files", () => {
 		const records = manifest();
-		expect(records.length).toBeGreaterThanOrEqual(8);
+		expect(records.length).toBeGreaterThanOrEqual(3);
 
 		for (const r of records) {
 			expect(r.key).not.toBe("");
@@ -1012,9 +1001,6 @@ describe("vendor manifest is the single roster", () => {
 			expect(r.repo).toMatch(/^[^/]+\/[^/]+$/);
 			expect(existsSync(join(repoRoot, "scripts", r.script))).toBe(true);
 			expect(r.binary).not.toBe("");
-			if (r.companion) {
-				expect(["true", "false"]).toContain(r.requireCompanion);
-			}
 		}
 	});
 

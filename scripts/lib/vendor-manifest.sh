@@ -12,7 +12,7 @@
 # prefetch falls back to a synchronous fetch with no warning.
 #
 # RECORD FORMAT (pipe-delimited, Bash 3.2 safe — no associative arrays)
-#   key|type|title|subtitle|repo|binary|script|companion|require_companion
+#   key|type|title|subtitle|repo|binary|script
 #
 #   key                 vendor name as passed to `14-vendor.sh <key>`
 #   type                source | binary | source-built
@@ -22,8 +22,6 @@
 #                       which resolves through scripts/lib/upstream.sh instead
 #   binary              installed executable name under customizations/vendor/<key>/
 #   script              per-vendor updater under scripts/
-#   companion           optional second executable shipped alongside `binary`
-#   require_companion   true when the companion missing forces a rebuild
 #
 # Derived paths (see the accessors below) follow from `key` and `binary`:
 #   yen-terminal/.<key>-baseline
@@ -41,14 +39,9 @@ fi
 _YEN_VENDOR_MANIFEST_LOADED=1
 
 YEN_VENDOR_MANIFEST=(
-    "ghostty|source|Ghostty|Terminal Engine||||||"
-    "yazi|binary|Yazi|File Manager|sxyazi/yazi|yazi|15-vendor-yazi.sh|ya|true"
-    "fd|binary|fd|File Finder|sharkdp/fd|fd|16-vendor-fd.sh||false"
-    "ripgrep|binary|ripgrep|Content Search|BurntSushi/ripgrep|rg|17-vendor-ripgrep.sh||false"
-    "lazygit|binary|lazygit|Git TUI|jesseduffield/lazygit|lazygit|32-vendor-lazygit.sh||false"
-    "btop|source-built|btop|System Monitor|aristocratos/btop|btop|34-vendor-btop.sh||false"
-    "fastfetch|binary|fastfetch|System Info Display|fastfetch-cli/fastfetch|fastfetch|33-vendor-fastfetch.sh||false"
-    "zmx|source-built|zmx|Session Persistence|neurosnap/zmx|zmx|48-vendor-zmx.sh||false"
+    "ghostty|source|Ghostty|Terminal Engine|||"
+    "yazi|binary|Yazi|File Manager|sxyazi/yazi|yazi|15-vendor-yazi.sh"
+    "zmx|source-built|zmx|Session Persistence|neurosnap/zmx|zmx|48-vendor-zmx.sh"
 )
 
 # Field index by name, 1-based to match `cut -d'|' -f<n>`.
@@ -61,8 +54,6 @@ _vendor_field_index() {
         repo)              printf '5' ;;
         binary)            printf '6' ;;
         script)            printf '7' ;;
-        companion)         printf '8' ;;
-        require_companion) printf '9' ;;
         *)                 return 1 ;;
     esac
 }
@@ -140,13 +131,6 @@ vendor_script_path() {
     script="$(vendor_manifest_field "$2" script)" || return 1
     [ -n "$script" ] || return 1
     printf '%s/scripts/%s' "$1" "$script"
-}
-
-vendor_companion_path() {
-    local companion
-    companion="$(vendor_manifest_field "$2" companion)" || return 1
-    [ -n "$companion" ] || return 1
-    printf '%s/yen-terminal/customizations/vendor/%s/%s' "$1" "$2" "$companion"
 }
 
 # baseline_value <key> <baseline_file> — the value of `key=` from a baseline,

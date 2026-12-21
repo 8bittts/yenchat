@@ -1,8 +1,8 @@
 #!/bin/bash
 # Vendor Yazi Binary (arm64)
 #
-# Downloads the arm64 Yazi release archive and installs `yazi` and its `ya`
-# companion using the shared vendor library.
+# Downloads the arm64 Yazi release archive and installs only the `yazi`
+# binary using the shared vendor library.
 # Stores at yen-terminal/customizations/vendor/yazi/
 #
 # Usage: ./scripts/15-vendor-yazi.sh
@@ -19,9 +19,6 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
 fi
 FORCE=$(parse_force_flag "$@")
 
-VENDOR_COMPANION_ARCHIVE_BINARY_NAME="ya" \
-VENDOR_COMPANION_OUTPUT_BINARY_NAME="ya" \
-VENDOR_REQUIRE_COMPANION="true" \
 vendor_binary \
     "Yazi" \
     "sxyazi/yazi" \

@@ -92,7 +92,7 @@ Automatic fail-fast gates in `14-vendor.sh` and `10-update-ghostty.sh`:
 - **Baseline snapshot/revert hint** (`scripts/native/01-macos-smoke.sh --local|--build-only`): snapshots `.ghostty-baseline`, `VENDOR_INFO.txt`, `_docs/04-security.md` before the build and prints the exact `git checkout --` command on failure. No auto-revert.
 - **Ghostty upstream plumbing** (`scripts/lib/upstream.sh`): single source of Ghostty upstream coordinates (`forge_github` adapter today). `YEN_UPSTREAM_HOST` / `OWNER` / `REPO` / `FORGE` exist for parity testing and forge cutover only.
 - **No-write parity snapshot** (`scripts/40-vendor-parity-snapshot.sh`): `--baseline <path>` before a no-op plumbing edit, `--verify <path>` after, to prove `14-vendor.sh --check` decisions did not drift.
-- **fd source-build output pin** (`16-vendor-fd.sh`): a no-op run validates the bundled `fd` against `.fd-baseline` `output_sha256`; a missing or mismatched pin fails through the integrity gate.
+- **Output pin on a no-op run** (`14-vendor.sh`): a run with nothing to download checks each vendored tool (`yazi`, `zmx`) against its baseline `output_sha256`; a missing or mismatched pin fails through the integrity gate.
 
 ## Release Preflight Gates
 

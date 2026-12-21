@@ -80,11 +80,11 @@ case "$vendor" in
         vendor_type="source"
         required_layer_ids="1 2 3 4 5 6"
         ;;
-    btop|zmx)
+    zmx)
         vendor_type="source-built"
         required_layer_ids="3 4 5 6"
         ;;
-    yazi|fd|ripgrep|lazygit|fastfetch)
+    yazi)
         vendor_type="binary"
         required_layer_ids="3 4 5 6"
         ;;
