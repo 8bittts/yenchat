@@ -64,19 +64,82 @@ enum PaneActivity: Hashable {
     }
 }
 
+/// When a split header reads its pane's foreground process again.
+///
+/// The engine reports no foreground-process change to the app. The header reads
+/// on each change it does report for the surface (title, working directory,
+/// focus, child exit), then twice more while a command that just started
+/// finishes `exec`. A program that starts with none of those changes shows on
+/// the slow fallback read, which runs only while the app is active and the
+/// window is visible, and never for a remote pane.
+enum PaneActivityRefresh {
+    static let settleDelays: [Duration] = [.milliseconds(500), .seconds(2)]
+    static let fallbackInterval: Duration = .seconds(10)
+
+    struct Key: Hashable {
+        let title: String
+        let workingDirectory: String?
+        let focusInstant: ContinuousClock.Instant?
+        let childExited: Bool
+        let fallback: Bool
+    }
+
+    static func runsFallback(appActive: Bool, windowVisible: Bool, remote: Bool) -> Bool {
+        appActive && windowVisible && !remote
+    }
+
+    /// The wait after read number `read`, counted from 0, or nil when the reads stop.
+    static func delay(afterRead read: Int, fallback: Bool) -> Duration? {
+        if read < settleDelays.count { return settleDelays[read] }
+        return fallback ? fallbackInterval : nil
+    }
+}
+
 struct PaneActivityReader<Content: View>: View {
     @ObservedObject var surface: YEN.SurfaceView
     @ViewBuilder let content: (PaneActivity) -> Content
     @State private var activity = PaneActivity.terminal
+    @State private var appActive = false
+    @State private var windowVisible = false
+
+    private var refreshKey: PaneActivityRefresh.Key {
+        PaneActivityRefresh.Key(
+            title: surface.title,
+            workingDirectory: surface.pwd,
+            focusInstant: surface.focusInstant,
+            childExited: surface.childExitedMessage != nil,
+            fallback: PaneActivityRefresh.runsFallback(appActive: appActive, windowVisible: windowVisible,
+                                                       remote: surface.remotePaneIdentity != nil)
+        )
+    }
 
     var body: some View {
         content(activity)
-            .task(id: surface.title) {
-                while !Task.isCancelled {
+            .task(id: refreshKey) {
+                let fallback = refreshKey.fallback
+                for read in 0... {
                     activity = PaneActivity.current(surface)
-                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                    guard let delay = PaneActivityRefresh.delay(afterRead: read, fallback: fallback) else { return }
+                    do { try await Task.sleep(for: delay) } catch { return }
                 }
             }
+            .onAppear(perform: updateFallbackGate)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                updateFallbackGate()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+                updateFallbackGate()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) {
+                guard ($0.object as? NSWindow) === surface.window else { return }
+                updateFallbackGate()
+            }
+    }
+
+    /// Reads the live app and window state, never a value an earlier render kept.
+    private func updateFallbackGate() {
+        appActive = NSApp.isActive
+        windowVisible = surface.window?.occlusionState.contains(.visible) ?? false
     }
 }
 

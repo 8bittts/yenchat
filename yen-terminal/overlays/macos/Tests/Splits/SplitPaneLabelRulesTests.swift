@@ -93,6 +93,27 @@ struct SplitPaneLabelRulesTests {
         #expect(PaneActivity.resolve(process: "git", title: "project") == .git)
     }
 
+    @Test func paneActivityFallbackRunsOnlyForAVisibleLocalPaneInTheActiveApp() {
+        #expect(PaneActivityRefresh.runsFallback(appActive: true, windowVisible: true, remote: false))
+        #expect(!PaneActivityRefresh.runsFallback(appActive: false, windowVisible: true, remote: false))
+        #expect(!PaneActivityRefresh.runsFallback(appActive: true, windowVisible: false, remote: false))
+        #expect(!PaneActivityRefresh.runsFallback(appActive: true, windowVisible: true, remote: true))
+    }
+
+    @Test func paneActivityReadsStopAfterTheSettleReadsWithoutTheFallback() {
+        var reads = 1
+        while PaneActivityRefresh.delay(afterRead: reads - 1, fallback: false) != nil { reads += 1 }
+        #expect(reads == 3)
+    }
+
+    @Test func paneActivityFallbackIsSlowerThanTheRetiredPoll() throws {
+        let settle = PaneActivityRefresh.settleDelays.count
+        let fallback = try #require(PaneActivityRefresh.delay(afterRead: settle, fallback: true))
+        #expect(fallback > .seconds(2))
+        #expect(PaneActivityRefresh.delay(afterRead: settle + 100, fallback: true) == fallback)
+        #expect(PaneActivityRefresh.delay(afterRead: 0, fallback: true) == PaneActivityRefresh.delay(afterRead: 0, fallback: false))
+    }
+
     @Test func opaqueHeadersMatchLightAndDarkPaneBackgrounds() {
         for pane in [NSColor(srgbRed: 0.15, green: 0.17, blue: 0.21, alpha: 1),
                      NSColor(srgbRed: 0.96, green: 0.94, blue: 0.90, alpha: 1)] {
