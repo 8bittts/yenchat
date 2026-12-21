@@ -11,11 +11,6 @@
 			"same_as": "yen-terminal/customizations/notices/ThirdPartyComponents.txt"
 		},
 		{
-			"path": "Contents/Resources/commands/core/ide",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [{ "text": "-name ghostty -o", "count": 1 }]
-		},
-		{
 			"path": "Contents/Resources/lib/common.sh",
 			"reason": "The path of a local build in a YEN checkout.",
 			"holds": [
@@ -24,52 +19,6 @@
 					"count": 1
 				}
 			]
-		},
-		{
-			"path": "Contents/Resources/lib/ide/ast.sh",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [
-				{ "text": "\"dist\", \"ghostty\", \"node_modules\"", "count": 3 },
-				{ "text": "\"ghostty\": true,", "count": 1 }
-			]
-		},
-		{
-			"path": "Contents/Resources/lib/ide/common.sh",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [
-				{ "text": "    \"ghostty\",", "count": 1 },
-				{ "text": "-o -name ghostty -o", "count": 1 }
-			]
-		},
-		{
-			"path": "Contents/Resources/lib/ide/lsp.sh",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
-		},
-		{
-			"path": "Contents/Resources/lib/ide/quality.sh",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
-		},
-		{
-			"path": "Contents/Resources/lib/ide/remote-planning-probe.py",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
-		},
-		{
-			"path": "Contents/Resources/lib/ide/search-history.sh",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
-		},
-		{
-			"path": "Contents/Resources/lib/ide/verify-test.sh",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [{ "text": "-o -name ghostty -o", "count": 1 }]
-		},
-		{
-			"path": "Contents/Resources/lib/ide/workspace-summary.sh",
-			"reason": "The IDE skips a folder with this name when it searches a workspace.",
-			"holds": [{ "text": "    \"ghostty\",", "count": 1 }]
 		},
 		{
 			"path": "Contents/Resources/yen/shell-integration/bash/bash-preexec.sh",

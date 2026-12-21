@@ -239,28 +239,6 @@ else
         CLI_SCANNED=$((CLI_SCANNED + 1))
         check_bash_syntax "$script"
     done < <(find "$CLI_DIR/bin" "$CLI_DIR/commands" -type f 2>/dev/null || true)
-
-    IDE_TEST_STATE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/yen-ide-component.XXXXXX" 2>/dev/null || echo "")
-    if [ -z "$IDE_TEST_STATE_DIR" ]; then
-        fail "Unable to allocate temp dir for IDE component verification"
-    else
-        IDE_LSP_ENV=$(YEN_IDE_STATE_DIR="$IDE_TEST_STATE_DIR" "$YEN_BIN" ide lsp status --format env 2>/dev/null || echo "")
-        if ! printf "%s" "$IDE_LSP_ENV" | grep -q "YEN_IDE_LSP_STATE="; then
-            fail "IDE lsp status --format env did not emit expected exports"
-        fi
-
-        IDE_SHARE_ENV=$(YEN_IDE_STATE_DIR="$IDE_TEST_STATE_DIR" "$YEN_BIN" ide share status --format env 2>/dev/null || echo "")
-        if ! printf "%s" "$IDE_SHARE_ENV" | grep -q "YEN_IDE_SHARE_STATE="; then
-            fail "IDE share status --format env did not emit expected exports"
-        fi
-
-        IDE_INSTALL_OUTPUT=$(YEN_IDE_STATE_DIR="$IDE_TEST_STATE_DIR" "$YEN_BIN" ide lsp install status --all 2>/dev/null || echo "")
-        if ! printf "%s" "$IDE_INSTALL_OUTPUT" | grep -q "LANGUAGE"; then
-            fail "IDE lsp install status --all did not emit the install matrix"
-        fi
-
-        rm -rf "$IDE_TEST_STATE_DIR"
-    fi
 fi
 
 if [ "$CLI_SCANNED" -gt 0 ]; then

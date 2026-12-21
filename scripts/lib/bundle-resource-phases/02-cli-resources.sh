@@ -11,12 +11,9 @@ echo "  Bundling lib..."
 rm -rf "$APP_PATH/Contents/Resources/lib"
 cp -Rp "$YEN_CLI_DIR/lib" "$APP_PATH/Contents/Resources/"
 
-# Bundle fixture resources used by shipped IDE benchmark harness
-echo "  Bundling fixtures..."
+# The CLI ships no fixtures since the IDE benchmark went; remove the folder an
+# earlier build left so an incremental build cannot ship it.
 rm -rf "$APP_PATH/Contents/Resources/fixtures"
-if [ -d "$YEN_CLI_DIR/fixtures" ]; then
-    cp -Rp "$YEN_CLI_DIR/fixtures" "$APP_PATH/Contents/Resources/"
-fi
 
 # NOTE: shell/ directory removed (was legacy yen.zsh with unused analytics/learning)
 # Shell integration is now only in shell-integration/ (handled below)
