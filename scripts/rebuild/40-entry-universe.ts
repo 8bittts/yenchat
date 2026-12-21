@@ -20,6 +20,11 @@ import {
 	privacyFindings,
 	type Row,
 } from "../lib/rebuild-data";
+import {
+	carryRetiredRows,
+	DECISIONS_PATH,
+	type Decision,
+} from "../lib/rebuild-decisions";
 
 /** Reads the files the extractors use, from a checkout or a fixture copy. */
 /** A capture group of a regex match, or "" when it did not take part. */
@@ -43,7 +48,6 @@ export interface UniverseSet {
 
 const CLI_ENTRY = "yen-cli/bin/yen";
 const CLI_COMMANDS = "yen-cli/commands/core";
-const CLI_IDE_LIB = "yen-cli/lib/ide";
 const SHELL_DIR = "yen-terminal/customizations/shell-integration";
 const SWIFT_SOURCES = "yen-terminal/overlays/macos/Sources";
 const SWIFT_TESTS = "yen-terminal/overlays/macos/Tests";
@@ -291,11 +295,6 @@ function extractCli(tree: SourceTree): Row[] {
 		const text = tree.read(path);
 		for (const token of [...caseArmTokens(text), ...ifTestTokens(text)]) {
 			addCliToken(bag, command, token, path);
-		}
-	}
-	for (const path of tree.list(CLI_IDE_LIB).filter((p) => p.endsWith(".sh"))) {
-		for (const token of caseArmTokens(tree.read(path))) {
-			addCliToken(bag, "ide", token, path);
 		}
 	}
 	return bag.rows("_docs/12-commands.md");
@@ -625,13 +624,45 @@ export const UNIVERSE_SETS: UniverseSet[] = [
 	},
 ];
 
-/** The canonical text of every generated set, keyed by its `rebuild/` path. */
+function committedRows(tree: SourceTree, path: string): Row[] {
+	if (!tree.exists(path)) return [];
+	return tree
+		.read(path)
+		.split("\n")
+		.filter((line) => line.length > 0)
+		.map((line) => JSON.parse(line) as Row);
+}
+
+function treeDecisions(tree: SourceTree): Decision[] {
+	if (!tree.exists(DECISIONS_PATH)) return [];
+	return (JSON.parse(tree.read(DECISIONS_PATH)) as { decisions: Decision[] })
+		.decisions;
+}
+
+/**
+ * The canonical text of every generated set, keyed by its `rebuild/` path.
+ * A committed row whose item left the tree stays, retired, when a decision in
+ * `rebuild/decisions.json` lists it; an item a decision lists that the tree
+ * still has fails the extraction.
+ */
 export function universeTexts(tree: SourceTree): Map<string, string> {
 	const out = new Map<string, string>();
+	const decisions = treeDecisions(tree);
 	for (const set of UNIVERSE_SETS) {
-		const rows = set.extract(tree);
-		if (rows.length === 0) throw new Error(`${set.name} extracted no items`);
-		out.set(`rebuild/${set.file}`, canonicalJsonl(rows));
+		const fresh = set.extract(tree);
+		if (fresh.length === 0) throw new Error(`${set.name} extracted no items`);
+		const path = `rebuild/${set.file}`;
+		const { rows, findings } = carryRetiredRows({
+			committed: committedRows(tree, path),
+			decisions,
+			fresh,
+			kind: "record",
+			set: set.name,
+		});
+		if (findings.length > 0) {
+			throw new Error(findings.map((f) => f.problem).join("; "));
+		}
+		out.set(path, canonicalJsonl(rows));
 	}
 	return out;
 }

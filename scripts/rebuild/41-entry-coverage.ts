@@ -22,6 +22,7 @@ import {
 	type Row,
 	readRegistry,
 } from "../lib/rebuild-data";
+import { isRetiredRow } from "../lib/rebuild-decisions";
 import { mentions, stringLiterals } from "../lib/rebuild-literals";
 import { UNIVERSE_SETS } from "./40-entry-universe";
 
@@ -49,6 +50,7 @@ export interface EntryData {
 function citationFindings(
 	acceptance: Row[],
 	known: Set<string>,
+	retired: Set<string>,
 ): { findings: Finding[]; cited: Set<string> } {
 	const findings: Finding[] = [];
 	const cited = new Set<string>();
@@ -59,9 +61,14 @@ function citationFindings(
 			findings.push({ where, problem: "cites no universe item" });
 			continue;
 		}
-		for (const item of cites) {
-			if (known.has(String(item))) cited.add(String(item));
-			else findings.push({ where, problem: `cites unknown item ${item}` });
+		// A retired row keeps its citations as history; it covers nothing.
+		const live = !isRetiredRow(row);
+		for (const item of cites.map(String)) {
+			if (!known.has(item)) {
+				findings.push({ where, problem: `cites unknown item ${item}` });
+			} else if (live && retired.has(item)) {
+				findings.push({ where, problem: `cites retired item ${item}` });
+			} else if (live) cited.add(item);
 		}
 	}
 	return { findings, cited };
@@ -109,10 +116,18 @@ export function coverageFindings(data: EntryData): Finding[] {
 		findings.push({ where: "matrix", problem: "no acceptance rows" });
 	}
 	const known = new Set(data.universe.map((row) => String(row.id)));
-	const citations = citationFindings(data.acceptance, known);
-	const exemptions = exemptionFindings(data.exemptions, known, citations.cited);
+	const retired = new Set(
+		data.universe.filter(isRetiredRow).map((row) => String(row.id)),
+	);
+	const citations = citationFindings(data.acceptance, known, retired);
+	const exemptions = exemptionFindings(
+		data.exemptions.filter((row) => !isRetiredRow(row)),
+		known,
+		citations.cited,
+	);
 	findings.push(...citations.findings, ...exemptions.findings);
 	for (const id of known) {
+		if (retired.has(id)) continue;
 		if (!citations.cited.has(id) && !exemptions.exempt.has(id)) {
 			findings.push({
 				where: id,
@@ -126,6 +141,7 @@ export function coverageFindings(data: EntryData): Finding[] {
 /** A cited reference must be a file in the checkout; evidence is never invented. */
 export function evidenceFindings(root: string, acceptance: Row[]): Finding[] {
 	return acceptance
+		.filter((row) => !isRetiredRow(row))
 		.filter((row) => row.reference_evidence !== null)
 		.filter((row) => !existsSync(join(root, String(row.reference_evidence))))
 		.map((row) => ({
@@ -176,8 +192,8 @@ export function referenceLiteralFindings(
 	const names = new Map(
 		data.universe.map((row) => [String(row.id), String(row.name)]),
 	);
-	const literalRows = data.acceptance.filter((row) =>
-		String(row.id).startsWith(LITERAL_PREFIX),
+	const literalRows = data.acceptance.filter(
+		(row) => String(row.id).startsWith(LITERAL_PREFIX) && !isRetiredRow(row),
 	);
 	return literalRows.flatMap((row) => {
 		if (row.reference_evidence === null) return untestedFindings(row);
@@ -191,15 +207,19 @@ export function referenceLiteralFindings(
 
 /** Counts for the receipt line. */
 export function coverageCounts(data: EntryData): Record<string, number> {
+	const live = (rows: Row[]) => rows.filter((row) => !isRetiredRow(row));
+	const universe = live(data.universe);
+	const acceptance = live(data.acceptance);
+	const exemptions = live(data.exemptions);
 	const cited = new Set(
-		data.acceptance.flatMap((row) => (row.cites as unknown[]).map(String)),
+		acceptance.flatMap((row) => (row.cites as unknown[]).map(String)),
 	);
 	const exempt = new Set(
-		data.exemptions
+		exemptions
 			.filter((row) => row.exemption === EXEMPTION_CATEGORY)
 			.map((row) => String(row.item)),
 	);
-	const literalRows = data.acceptance.filter((row) =>
+	const literalRows = acceptance.filter((row) =>
 		String(row.id).startsWith(LITERAL_PREFIX),
 	);
 	const literalItems = (tested: boolean) =>
@@ -207,10 +227,12 @@ export function coverageCounts(data: EntryData): Record<string, number> {
 			.filter((row) => (row.reference_evidence !== null) === tested)
 			.reduce((sum, row) => sum + (row.cites as unknown[]).length, 0);
 	return {
-		items: data.universe.length,
-		rows: data.acceptance.length,
-		exemptions: data.exemptions.length,
-		uncovered: data.universe.filter(
+		items: universe.length,
+		retired_items: data.universe.length - universe.length,
+		rows: acceptance.length,
+		retired_rows: data.acceptance.length - acceptance.length,
+		exemptions: exemptions.length,
+		uncovered: universe.filter(
 			(row) => !cited.has(String(row.id)) && !exempt.has(String(row.id)),
 		).length,
 		ide_flag_rows: literalRows.length,

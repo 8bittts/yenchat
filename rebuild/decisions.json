@@ -1,0 +1,68 @@
+{
+	"decisions": [
+		{
+			"date": "2026-12-21",
+			"id": "ide-removal",
+			"reason": "2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).",
+			"record": "_docs/00-foundation.md#decisions",
+			"retires": {
+				"entry-cli": [
+					"ECL-agents",
+					"ECL-agents.*",
+					"ECL-ide",
+					"ECL-ide.*"
+				],
+				"entry-doc-headings": [
+					"EDH-04-security.ide-lifecycle-vendor-posture",
+					"EDH-12-commands.remote-targets",
+					"EDH-12-commands.state-and-trust",
+					"EDH-12-commands.yen-ide",
+					"EDH-manual.before-you-start",
+					"EDH-manual.ide-workflows",
+					"EDH-manual.start-with-project-status"
+				],
+				"entry-exemptions": [
+					"EXM-EDH-04-security.ide-lifecycle-vendor-posture"
+				],
+				"entry-ide-flags": [
+					"EIF-*"
+				],
+				"entry-identity": [
+					"EID-yen-ide-last-status"
+				],
+				"entry-native-suites": [
+					"ENS-GitDrawerDiffAttributedStringTests",
+					"ENS-GitDrawerDiffCopyOnSelectIntegrationTests",
+					"ENS-GitDrawerDiffFocusProbeTests",
+					"ENS-GitDrawerPresentationTests",
+					"ENS-IDEBlockingProcessRunnerTests",
+					"ENS-IDEEditorNavigatorTests",
+					"ENS-MergeConflictParserTests",
+					"ENS-MergeConflictResolutionModelTests",
+					"ENS-PullRequestReviewDiffParserTests",
+					"ENS-PullRequestReviewModelTests",
+					"ENS-ReviewWorkingDirectoryTests"
+				],
+				"entry-shell": [
+					"ESH-alias.x3f3f",
+					"ESH-hook.chpwd.functions-.yen.ide.refresh.context",
+					"ESH-hook.zshexit.functions-.yen.ide.cleanup",
+					"ESH-hook.zshexit.functions-.yen.ide.cleanup.again",
+					"ESH-variable.YEN.IDE.*",
+					"ESH-variable.YEN.PROJECT.*"
+				],
+				"entry-shell-cli": [
+					"ECA-agents-*",
+					"ECA-ide-*",
+					"ECA-yenide-yenwhy"
+				],
+				"entry-workspace": [
+					"EWS-git-drawer",
+					"EWS-merge-conflict",
+					"EWS-pr-review-trust"
+				]
+			},
+			"summary": "YEN 2.000 ships without the IDE features: the yen ide and yen agents commands, their shell hooks and variables, the IDE palette actions and project search, and the pull request review and merge conflict workspaces."
+		}
+	]
+}

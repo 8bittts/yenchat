@@ -112,8 +112,6 @@ describe("entry-point universe", () => {
 			"version",
 			"init",
 			"web",
-			"ide",
-			"agents",
 			"pane",
 			"usage",
 			"sessions",
@@ -212,16 +210,9 @@ describe("entry-point acceptance coverage", () => {
 });
 
 describe("yen ide flag and word coverage", () => {
-	// The fifth Phase 1 checkbox enumerates every public entry point, and the
-	// `yen ide` flags and enum words are entry points: each needs an acceptance
-	// row, and a row's reference test must really name what it cites.
-	const ideItems = (data: EntryData) =>
-		data.universe.filter(
-			(row) =>
-				String(row.id).startsWith("ECL-ide.") &&
-				(row.kind === "flag" || row.kind === "word"),
-		);
-
+	// The `yen ide` flags and enum words were entry points until the IDE
+	// removal (`rebuild/decisions.json` → ide-removal); their items and the
+	// EIF rows that covered them stay, retired, and no live row cites them.
 	test("no universe item is left uncovered and no exemption uses a removed category", () => {
 		const data = readEntryData(repoRoot);
 		expect(data.exemptions.length).toBeGreaterThan(0);
@@ -231,34 +222,23 @@ describe("yen ide flag and word coverage", () => {
 		).toEqual([]);
 	});
 
-	test("every yen ide flag and word is cited by an EIF row or a reviewed acceptance row", () => {
+	test("every yen ide flag and word and every EIF row is retired by the IDE removal", () => {
 		const data = readEntryData(repoRoot);
-		const items = ideItems(data);
-		expect(items.length).toBeGreaterThan(0);
-		const cited = new Set(
-			data.acceptance.flatMap((row) => (row.cites as string[]).map(String)),
+		const items = data.universe.filter(
+			(row) =>
+				String(row.id).startsWith("ECL-ide.") &&
+				(row.kind === "flag" || row.kind === "word"),
 		);
-		const exempt = new Set(data.exemptions.map((row) => String(row.item)));
-		const missing = items
-			.map((row) => String(row.id))
-			.filter((id) => !cited.has(id) || exempt.has(id));
-		expect(missing).toEqual([]);
-	});
-
-	test("every EIF row's reference test names each item it cites", () => {
-		const data = readEntryData(repoRoot);
 		const rows = data.acceptance.filter((row) =>
 			String(row.id).startsWith("EIF-"),
 		);
-		expect(rows.length).toBeGreaterThan(0);
-		const tested = rows.filter((row) => row.reference_evidence !== null);
-		expect(tested.length).toBeGreaterThan(0);
-		for (const row of tested) {
-			expect(String(row.reference_evidence)).toMatch(/^tests\//);
+		expect(items.length).toBeGreaterThan(0);
+		expect(rows.length).toBe(72);
+		for (const row of [...items, ...rows]) {
+			expect(row.status).toBe("not-applicable");
+			expect(row.retirement).toBe("ide-removal");
 		}
-		for (const row of rows.filter((r) => r.reference_evidence === null)) {
-			expect(String(row.notes ?? "").length).toBeGreaterThan(20);
-		}
+		expect(coverageCounts(data).ide_flag_rows).toBe(0);
 		expect(referenceLiteralFindings(repoRoot, data)).toEqual([]);
 	});
 });
@@ -291,54 +271,14 @@ function literalData(names: string[]): EntryData {
 }
 
 describe("entry-point coverage negative controls", () => {
-	test("a yen ide flag added to a fixture copy of the source with no row is a stale set and an uncovered item", () => {
-		const committed = readEntryData(repoRoot);
-		const tree = cliFixtureTree((dir) => {
-			const path = join(dir, "yen-cli/lib/ide/benchmark.sh");
-			const text = readFileSync(path, "utf8");
-			const arm = "\n            --samples)\n";
-			expect(text).toContain(arm);
-			writeFileSync(
-				path,
-				text.replace(
-					arm,
-					`\n            --warmup-runs)\n                ;;${arm}`,
-				),
-			);
-		});
-		const stale = [...universeTexts(tree)]
-			.filter(
-				([path, text]) => readFileSync(join(repoRoot, path), "utf8") !== text,
-			)
-			.map(([path]) => path);
-		expect(stale).toEqual(["rebuild/rows/entry-cli.jsonl"]);
-		expect(problemsFor({ ...committed, universe: universeRows(tree) })).toEqual(
-			[
-				"ECL-ide.--warmup-runs: uncovered item: no row cites it and no exemption names it",
-			],
-		);
-	});
-
 	test("an EIF row citing a flag its test file never names is a finding", () => {
-		const data = readEntryData(repoRoot);
-		const row = data.acceptance.find(
-			(r) => String(r.id).startsWith("EIF-") && r.reference_evidence !== null,
-		);
-		if (!row) throw new Error("no EIF row names a reference test");
-		const added = "ECL-ide.--no-such-flag-for-this-test";
-		const edited = { ...row, cites: [...(row.cites as string[]), added] };
-		const findings = referenceLiteralFindings(repoRoot, {
-			...data,
-			universe: [
-				...data.universe,
-				{ id: added, kind: "flag", name: "--no-such-flag-for-this-test" },
-			],
-			acceptance: [edited],
-		});
-		expect(findings).toEqual([
+		const root = literalRoot('run(["ide", "ports", "--passed"]);\n');
+		const data = literalData(["--passed", "--no-such-flag-for-this-test"]);
+		expect(referenceLiteralFindings(root, data)).toEqual([
 			{
-				where: String(row.id),
-				problem: `cites ${added} but ${row.reference_evidence} never names --no-such-flag-for-this-test`,
+				where: "EIF-fake",
+				problem:
+					"cites ECL-ide.--no-such-flag-for-this-test but tests/fake.test.ts never names --no-such-flag-for-this-test",
 			},
 		]);
 	});
