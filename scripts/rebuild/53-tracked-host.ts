@@ -87,7 +87,10 @@ export function applyDeviations(
 ): void {
 	for (const d of deviations) {
 		const f = plan.find((x) => x.path === d.path);
-		if (!f) throw new Error(`${DEVIATIONS_FILE}: ${d.path} is not admitted`);
+		if (!f)
+			throw new Error(
+				`${DEVIATIONS_FILE}: ${d.path} is not in the host plan; run 55-tracked-order.ts, then 53-tracked-host.ts --write`,
+			);
 		if (f.order !== d.recorded_order)
 			throw new Error(
 				`${DEVIATIONS_FILE}: ${d.path} is recorded at order ${f.order}, not ${d.recorded_order}`,
