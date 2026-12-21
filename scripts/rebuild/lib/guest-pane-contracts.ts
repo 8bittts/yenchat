@@ -67,7 +67,6 @@ export const PANE_FACTS: Record<string, Expect[]> = {
 		eq("retired.bash", "4"),
 		yes("system.bash"),
 	],
-	"yenide-yenwhy": [yes("yenide.calls"), yes("alias.kept")],
 	"feature-ssh-env": [
 		eq("main.ssh-function", "no"),
 		yes("sshenv.argv"),
@@ -82,23 +81,6 @@ export const PANE_FACTS: Record<string, Expect[]> = {
 		eq("ti-hit.term", "xterm-yen"),
 		yes("ti-notic.warning"),
 		eq("ti-notic.term", "xterm-256color"),
-	],
-	"ide-auto-context": [
-		yes("ide.inside"),
-		yes("ide.outside"),
-		yes("ide.on-detected"),
-		eq("ide.off-detects", "0"),
-	],
-	"ide-auto-history-env": [
-		eq("hist.default", "0"),
-		yes("hist.recorded"),
-		yes("hist.unset"),
-		yes("hist.last"),
-	],
-	"ide-cleanup-on-exit": [
-		yes("exit.running"),
-		yes("exit.ended"),
-		eq("exit.left", "0"),
 	],
 	"resources-dir-only": [yes("res.synthetic"), yes("res.path-unused")],
 	"resources-missing": [
@@ -146,7 +128,7 @@ export const LAUNCHES: {
 	privacy?: boolean;
 	resources?: boolean;
 }[] = [
-	{ panes: ["main", "alias", "ide", "hist", "exit"], features: null },
+	{ panes: ["main"], features: null },
 	{ panes: ["sshenv"], features: "ssh-env" },
 	{ panes: ["sshti"], features: "ssh-terminfo" },
 	{ panes: ["clip"], features: null, privacy: true },
@@ -202,25 +184,14 @@ function need(ok: boolean, what: string): void {
 
 // ---- the files ----
 
-/** `.zshenv`: the folder's own environment before the integration reads it. The control sets none of it. */
-export function zshEnv(control: boolean): string {
-	return `export PC="${P}"
-case "\${PWD##*/}" in
-${
-	control
-		? ""
-		: `  alias) alias '??'='print user-alias' ;;
-  ide|exit) export YEN_IDE_AUTO_CONTEXT=1 ;;
-`
-}esac
+/** `.zshenv`: the run folder, before the integration reads it. */
+export const ZSHENV = `export PC="${P}"
 `;
-}
 
 /**
  * `.zshrc`: two helpers that write markers, and a precmd that installs the
  * feeder ahead of any other \`zle-line-init\` before each prompt. The feeder
- * keeps the IDE's last command and status of the line before, then accepts
- * the folder's next line.
+ * accepts the folder's next line.
  */
 export const ZSHRC = `_pc_label=\${PWD:t}
 _pc_out="$PC/out/$_pc_label"
@@ -229,7 +200,6 @@ _pc_put() { print -r -- "p_$1=$2" >> "$_pc_out.txt"; }
 _pc_ok() { local l=$1; shift; if "$@"; then _pc_put "$l" yes; else _pc_put "$l" no; fi; }
 _pc_feed() {
   (( $+widgets[_pc_prior_init] )) && zle _pc_prior_init
-  print -r -- "$YEN_IDE_LAST_COMMAND|$YEN_IDE_LAST_STATUS" >> "$_pc_out.env"
   local line
   _pc_n=$(( _pc_n + 1 ))
   line=$(sed -n "\${_pc_n}p" "$PC/job/$_pc_label.lines")
@@ -298,17 +268,11 @@ function run(argv) {
 
 /**
  * The stand-in \`yen\`: records each call as one line in one write, and keeps
- * the ssh host cache. Its \`ide detect\` waits, up to 120 s, while the mark
- * \`<log>.block\` of its own log exists, so only the pane that writes the mark
- * beside its log gets a detect that is still running.
+ * the ssh host cache.
  */
 export const STUB_YEN = `#!/bin/sh
 l=""; for a in "$@"; do l="$l$a|"; done
 printf '%s\\n' "$l" >> "\${YEN_STUB_LOG:-/dev/null}"
-if [ "$1 $2" = "ide detect" ]; then
-  n=0
-  while [ -e "\${YEN_STUB_LOG:-/dev/null}.block" ] && [ $n -lt 600 ]; do sleep 0.2; n=$((n+1)); done
-fi
 c="${P}/out/ssh-cache"
 case "$1" in
   +ssh-cache)
@@ -338,7 +302,6 @@ const hook = (payload: string, out: string, env = "") =>
 	`printf '${payload}' | ${env}"$YEN_BIN_DIR/yen" pane cwd --hook > "$PC/out/${out}.out" 2>&1; _pc_put ${out}.exit $?`;
 const toStub = (log: string) =>
 	`export _pc_bin=$YEN_BIN_DIR YEN_BIN_DIR="$PC/stub" YEN_STUB_LOG="$PC/out/${log}"`;
-const fromStub = `export YEN_BIN_DIR=$_pc_bin; unset YEN_STUB_LOG`;
 const done = (label: string) => `: > "$PC/out/${label}.done"`;
 
 /** The lines each pane's shell runs, one prompt each; the control changes one input of each fact. */
@@ -369,20 +332,12 @@ export function paneLines(label: string, control: boolean): string[] {
 				// The CLI prints `yen <version>`, a blank line and two more lines; the row reads the first.
 				'n=0; for a in version --version -v; do o=$("$YEN_BIN_DIR/yen" $a 2>&1) && [[ "${o%%$\'\\n\'*}" == "yen $V" ]] && n=$((n+1)); done; _pc_put version.cli $n',
 				'_pc_ok version.env test "$YEN_VERSION" = "$V"; _pc_ok version.term test "$TERM_PROGRAM_VERSION" = "$V"',
-				control
-					? "unfunction bios chat mail email calendar yenide yenwhy 2> /dev/null; unalias '??' 2> /dev/null"
-					: ":",
+				control ? "unfunction bios chat mail email calendar 2> /dev/null" : ":",
 				'_pc_ok bios.function test "$(whence -w bios)" = "bios: function"',
 				'PATH="$PC/fake:$PATH"; ( setopt xtrace; bios --version ) > "$PC/out/bios.out" 2> "$PC/out/bios.trace"; PATH="${PATH#$PC/fake:}"',
 				'_pc_ok bios.calls grep -qF -- "$YEN_BIN_DIR/yen bios --version" "$PC/out/bios.trace"; _pc_ok bios.fake-unused test ! -e "$PC/out/fake-bios"',
 				'. "$PC/bin/retired.sh"; _pc_retired zsh',
 				'/bin/bash --noprofile --rcfile "$PC/bin/bashrc" -i -c "_pc_retired bash" > "$PC/out/bash-retired.out" 2>&1',
-				toStub("yenide.log"),
-				"yenide doctor",
-				"yenwhy",
-				"??",
-				fromStub,
-				`grep -E '^ide[|](doctor|explain)' "$PC/out/yenide.log" > "$PC/out/yenide.calls"; printf 'ide|doctor|\\nide|explain|--last|\\nide|explain|--last|\\n' | cmp -s - "$PC/out/yenide.calls" && _pc_put yenide.calls yes || _pc_put yenide.calls no`,
 				'[[ "$(whence -w ssh)" == "ssh: function" ]] && _pc_put main.ssh-function yes || _pc_put main.ssh-function no',
 				'osascript -l JavaScript "$PC/bin/listen.js" "$PC/out/reports.txt" 15 > /dev/null 2>&1 &!',
 				'_pc_l=$!; while [[ ! -e "$PC/out/reports.txt" ]]; do sleep 0.2; done',
@@ -395,72 +350,6 @@ export function paneLines(label: string, control: boolean): string[] {
 				hook('{"new_cwd":"/tmp"}', "hook-outside", "env -u YEN_SURFACE_ID "),
 				'while kill -0 $_pc_l 2> /dev/null; do sleep 0.5; done; print -r -- "$YEN_SURFACE_ID" > "$PC/out/main.surface"',
 				done("main"),
-			];
-		case "alias":
-			return [
-				`[[ "$(alias -- '??')" == *"print user-alias"* ]] && _pc_put alias.kept yes || _pc_put alias.kept no`,
-				done("alias"),
-			];
-		case "ide": {
-			const detects = `$(cat "$PC/out/ide-stub.log" 2> /dev/null | grep -c '^ide|detect|')`;
-			return [
-				control ? "export YEN_IDE_AUTO_CONTEXT=0" : ":",
-				'cd "$PC/proj"',
-				"sleep 3",
-				'_pc_ok ide.inside test "${YEN_PROJECT_ROOT:A}" = "${PC:A}/proj"',
-				// A folder with no project in or under it and no project above: the CLI names the folder itself.
-				'cd "$PC/none"',
-				"sleep 3",
-				'_pc_ok ide.outside test "${YEN_PROJECT_ROOT:A}" = "${PC:A}/none"',
-				// The stub prints nothing, so the root stays $PC/none; neither $PC/proj
-				// nor $PC is under it, so each cd below starts a detect while context is on.
-				toStub("ide-stub.log"),
-				'cd "$PC/proj"',
-				"sleep 2",
-				'cd "$PC"',
-				"sleep 2",
-				`n1=${detects}; _pc_ok ide.on-detected test "$n1" -gt 0`,
-				"export YEN_IDE_AUTO_CONTEXT=0",
-				'cd "$PC/proj"',
-				"sleep 2",
-				'cd "$PC"',
-				"sleep 2",
-				`_pc_put ide.off-detects $(( ${detects} - n1 ))`,
-				fromStub,
-				done("ide"),
-			];
-		}
-		case "hist":
-			return [
-				`${toStub("hist.log")} YEN_IDE_AUTO_CONTEXT=0${control ? " YEN_IDE_AUTO_HISTORY=1" : ""}`,
-				"true",
-				`_pc_put hist.default $(cat "$PC/out/hist.log" 2> /dev/null | grep -c '^ide|history|add|')`,
-				"export YEN_IDE_AUTO_HISTORY=1",
-				"echo one",
-				'yen() { "$YEN_BIN_DIR/yen" "$@"; }',
-				"yen ide history add x",
-				"false",
-				"unset YEN_IDE_AUTO_HISTORY",
-				"echo two",
-				`unfunction yen; ${fromStub}`,
-				`_pc_ok hist.recorded eval 'grep -qxF "ide|history|add|echo one|" "$PC/out/hist.log" && grep -qxF "ide|history|add|false|" "$PC/out/hist.log" && ! grep -qF "add|yen ide history add" "$PC/out/hist.log"'`,
-				`_pc_ok hist.unset eval '! grep -qF "echo two" "$PC/out/hist.log"'; _pc_ok hist.last grep -qxF "false|1" "$_pc_out.env"`,
-				done("hist"),
-			];
-		case "exit":
-			// The stub's detect waits while the mark exists, so the cd into the
-			// project leaves a detect running when the shell exits; the control
-			// removes the two cleanup hooks first.
-			return [
-				`${toStub("exit-stub.log")}; : > "$PC/out/exit-stub.log.block"`,
-				'cd "$PC/proj"',
-				"sleep 1",
-				`_pc_ok exit.running eval 'kill -0 "$_YEN_IDE_DETECT_PID" 2> /dev/null && [[ "$(ps -o command= -p "$_YEN_IDE_DETECT_PID")" == *"$PC/stub/yen ide detect"* ]]'`,
-				control
-					? "zshexit_functions=(${${zshexit_functions:#_yen_ide_cleanup}:#_yen_ide_cleanup_again})"
-					: ":",
-				`print -r -- $$ > "$PC/out/exit.shell"; ${done("exit")}`,
-				"exit",
 			];
 		case "sshenv":
 			return [
@@ -494,7 +383,7 @@ export function paneLines(label: string, control: boolean): string[] {
 export function filesOf(control: boolean): Record<string, string> {
 	const panes = LAUNCHES.flatMap((l) => l.panes);
 	return {
-		"$HOME/.zshenv": zshEnv(control),
+		"$HOME/.zshenv": ZSHENV,
 		"$HOME/.zshrc": ZSHRC,
 		[`${P}/bin/retired.sh`]: RETIRED_SH,
 		[`${P}/bin/bashrc`]: BASHRC,
@@ -505,7 +394,6 @@ export function filesOf(control: boolean): Record<string, string> {
 		[`${P}/stub/ssh`]: STUB_SSH,
 		[`${P}/fake/bios`]: marker("fake-bios"),
 		[`${P}/pathres/yen-welcome.sh`]: marker("welcome-path"),
-		[`${P}/proj/package.json`]: '{"name":"fixture"}',
 		...Object.fromEntries(
 			panes.map((l) => [
 				`${P}/job/${l}.lines`,
@@ -529,7 +417,7 @@ export function toolsScript(control: boolean): string {
 	return `set -e
 test ! -e "$HOME/.zshrc"; test ! -e "$HOME/.zshenv"
 if ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
-mkdir -p "${P}/bin" "${P}/job" "${P}/out" "${P}/stub" "${P}/fake" "${P}/pathres" "${P}/proj" "${P}/none" "${P}/apps"
+mkdir -p "${P}/bin" "${P}/job" "${P}/out" "${P}/stub" "${P}/fake" "${P}/pathres" "${P}/apps"
 for l in ${folders.join(" ")}; do mkdir -p "${P}/work/$l"; done
 ${writes.join("\n")}
 chmod 755 "${P}"/stub/* "${P}"/fake/* "${P}"/pathres/*
@@ -666,43 +554,9 @@ echo "marker=pc-panes-${n}"
 `;
 }
 
-/**
- * Count the stand-in's \`ide detect\` processes left after the exit pane's
- * shell has ended, from one ps snapshot; then end each one by the pid found
- * for that exact stub path, count again, and lift the mark. Every pattern keeps a bracket in
- * \`[y]en\`, so no shell or grep that carries the pattern matches itself.
- */
-export function exitLeftScript(p: string): string {
-	const re = `${p}/stub/[y]en ide detect`;
-	return `ps -A -o pid=,command= > "${p}/out/exit-ps.txt"
-grep -- "${re}" "${p}/out/exit-ps.txt" | awk '{print $1}' > "${p}/out/exit-left.pids" || true
-echo "p_exit.left=$(grep -c . "${p}/out/exit-left.pids" || true)"
-for q in $(cat "${p}/out/exit-left.pids"); do
-  if ps -o command= -p "$q" 2> /dev/null | grep -q -- "${re}"; then kill -TERM "$q" 2> /dev/null || true; fi
-done
-i=0
-while [ $i -lt 20 ] && ps -A -o command= | grep -q -- "${re}"; do sleep 0.25; i=$((i+1)); done
-echo "exit_left_after=$(ps -A -o command= | grep -c -- "${re}" || true)"
-rm -f "${p}/out/exit-stub.log.block"
-`;
-}
-
-/**
- * End the launch: for the first launch, wait for the exit pane's shell to end
- * and count the stand-in's detects left (\`exitLeftScript\`); then SIGTERM the
- * recorded pid and wait up to 30 s for it to end.
- */
+/** End the launch: SIGTERM the recorded pid and wait up to 30 s for it to end. */
 export function endScript(n: number): string {
-	const exitPane =
-		n === 1
-			? `s=$(cat "${P}/out/exit.shell" 2> /dev/null || echo 0)
-i=0
-while [ "$s" != 0 ] && kill -0 "$s" 2> /dev/null && [ $i -lt 120 ]; do sleep 0.25; i=$((i+1)); done
-if [ "$s" != 0 ] && ! kill -0 "$s" 2> /dev/null; then echo "p_exit.ended=yes"; else echo "p_exit.ended=no"; fi
-sleep 2
-${exitLeftScript(P)}`
-			: "";
-	return `${exitPane}pid=$(cat "${P}/out/app-pid-${n}")
+	return `pid=$(cat "${P}/out/app-pid-${n}")
 test "$(ps -o comm= -p "$pid")" = "${PC_APP}/Contents/MacOS/yenverify"
 kill -TERM "$pid"
 i=0

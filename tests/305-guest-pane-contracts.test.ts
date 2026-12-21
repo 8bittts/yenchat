@@ -22,8 +22,6 @@ import {
 import {
 	checksOf,
 	configLines,
-	endScript,
-	exitLeftScript,
 	filesOf,
 	HOOK_DIRS,
 	judgePane,
@@ -67,13 +65,9 @@ const rowOf = (id: string) => {
 const PANE_ROWS = [
 	"feature-ssh-env",
 	"feature-ssh-terminfo",
-	"ide-auto-context",
-	"ide-auto-history-env",
-	"ide-cleanup-on-exit",
 	"resources-dir-only",
 	"retired-commands",
 	"wrapper-bios",
-	"yenide-yenwhy",
 	"version",
 	"pane-hook",
 	"resources-missing",
@@ -282,7 +276,7 @@ describe("the control of the pane runs", () => {
 		const lines = (label: string, control: boolean) =>
 			paneLines(label, control).join("\n");
 		for (const label of LAUNCHES.flatMap((l) => l.panes)) {
-			if (["sshenv", "sshti", "res", "alias"].includes(label)) continue;
+			if (["sshenv", "sshti", "res"].includes(label)) continue;
 			expect({
 				label,
 				differs: lines(label, true) !== lines(label, false),
@@ -291,9 +285,11 @@ describe("the control of the pane runs", () => {
 				differs: true,
 			});
 		}
+		// The user alias and the IDE context the IDE facts read left with the
+		// IDE removal, so the control's .zshenv is the candidate's.
 		const env = (control: boolean) => filesOf(control)["$HOME/.zshenv"];
-		expect(env(false)).toContain("alias '??'='print user-alias'");
-		expect(env(true)).not.toContain("user-alias");
+		expect(env(true)).toBe(env(false));
+		expect(env(false)).not.toContain("YEN_IDE");
 		const config = (control: boolean) =>
 			paneSteps("a".repeat(64), control)
 				.filter((s) => s.name.startsWith("pc-launch-"))
@@ -381,7 +377,7 @@ describe("the pane run scripts", () => {
 });
 
 describe("the ECA rows of the pane runs", () => {
-	test("name exactly the 12 rows, each by its fact and the control", () => {
+	test("name exactly the 8 rows, each by its fact and the control", () => {
 		expect(Object.keys(PANE_JUDGES).sort()).toEqual(
 			PANE_ROWS.map((f) => `ECA-${f}`).sort(),
 		);
@@ -399,7 +395,7 @@ describe("the ECA rows of the pane runs", () => {
 		}
 	});
 
-	test("change only the 12 rows, and only their outcome fields", () => {
+	test("change only the 8 rows, and only their outcome fields", () => {
 		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
 		const before = new Map(ecaRows().map((r) => [r.id, r]));
 		for (const line of paneRowsText(text, []).trim().split("\n")) {
@@ -812,39 +808,6 @@ const outChecks = (run: LocalRun, label: string): Record<string, string> => {
 const factHolds = (checks: Record<string, string>, fact: string) =>
 	judgePane(record("pc-candidate", checks)).find((f) => f.fact === fact)?.holds;
 
-describe("the ide-auto-context fact against the real CLI and integration", () => {
-	test("outside a project the root names the folder itself, as the row now states", () => {
-		const r = rowOf("ECA-ide-auto-context");
-		expect(String(r.expected)).not.toContain("cleared");
-		expect(String(r.expected)).toContain(
-			"in a folder with no project in or under it, it names that folder",
-		);
-		expect(toolsScript(false)).toContain(`"${PC_DIR}/none"`);
-	});
-
-	test("holds in the candidate's ide pane and fails in the control's", async () => {
-		const run = async (control: boolean) => {
-			const d = materialize(control ? "ide-control" : "ide", control);
-			const rc = await paneShell(d, "ide", { YEN_BIN_DIR: CLI_BIN }, ["exit"]);
-			const checks = outChecks(d, "ide");
-			dropRun(d);
-			return { rc, checks };
-		};
-		const [candidate, control] = await Promise.all([run(false), run(true)]);
-		expect(candidate.rc).toBe(0);
-		expect(candidate.checks).toEqual({
-			"ide.inside": "yes",
-			"ide.outside": "yes",
-			"ide.on-detected": "yes",
-			"ide.off-detects": "0",
-		});
-		expect(factHolds(candidate.checks, "ide-auto-context")).toBe(true);
-		expect(control.rc).toBe(0);
-		expect(control.checks["ide.outside"]).toBe("no");
-		expect(factHolds(control.checks, "ide-auto-context")).toBe(false);
-	}, 60_000);
-});
-
 /** A welcome script that only writes its mark, in a resources folder. */
 function markWelcome(dir: string, run: LocalRun, mark: string): void {
 	mkdirSync(join(dir, "shell-integration"), { recursive: true });
@@ -931,82 +894,4 @@ describe("the resources-dir-only fact against the bundled .zshenv", () => {
 		expect(late).toMatchObject({ rc: 0, bundleRan: true });
 		expect(late.checks["res.synthetic"]).toBe("no");
 	}, 60_000);
-});
-
-/** The pids of the stand-in CLI's `ide detect` processes of one local run, from a ps snapshot. */
-const stubDetects = (run: LocalRun): number[] =>
-	spawnSync("/bin/ps", ["-A", "-o", "pid=,command="], { encoding: "utf8" })
-		.stdout.split("\n")
-		.filter((l) => l.includes(`${run.pc}/stub/yen ide detect`))
-		.map((l) => Number.parseInt(l.trim(), 10));
-
-describe("the ide-cleanup-on-exit fact against the real integration", () => {
-	test("the exit hooks end a detect that still runs, and one is left when they are removed", async () => {
-		const run = async (control: boolean) => {
-			const d = materialize(control ? "exit-control" : "exit", control);
-			try {
-				const rc = await paneShell(d, "exit", { YEN_BIN_DIR: CLI_BIN });
-				await Bun.sleep(1000);
-				const left = stubDetects(d).length;
-				// The end step's own count and cleanup, on the same processes.
-				const script = join(d.pc, "out/exit-left.sh");
-				writeFileSync(script, exitLeftScript(d.pc));
-				const end = Object.fromEntries(
-					spawnSync("/bin/sh", [script], { encoding: "utf8", timeout: 20_000 })
-						.stdout.split("\n")
-						.filter((l) => l.includes("="))
-						.map((l) => l.split("=")),
-				);
-				return { rc, checks: outChecks(d, "exit"), left, end };
-			} finally {
-				for (const pid of stubDetects(d)) process.kill(pid, "SIGTERM");
-				rmSync(join(d.pc, "out/exit-stub.log.block"), { force: true });
-				dropRun(d);
-			}
-		};
-		const [candidate, control] = await Promise.all([run(false), run(true)]);
-		expect(candidate).toEqual({
-			rc: 0,
-			checks: { "exit.running": "yes" },
-			left: 0,
-			end: { "p_exit.left": "0", exit_left_after: "0" },
-		});
-		expect(control).toEqual({
-			rc: 0,
-			checks: { "exit.running": "yes" },
-			left: 1,
-			end: { "p_exit.left": "1", exit_left_after: "0" },
-		});
-	}, 60_000);
-
-	test("the end step reads the new labels and ends what it counted by pid", () => {
-		expect(PANE_FACTS["ide-cleanup-on-exit"]).toEqual([
-			{ label: "exit.running", expect: "yes" },
-			{ label: "exit.ended", expect: "yes" },
-			{ label: "exit.left", expect: "0" },
-		]);
-		const end = endScript(1);
-		expect(end).toContain(exitLeftScript(PC_DIR));
-		expect(end).not.toContain("[/]bin/yen ide");
-		expect(exitLeftScript(PC_DIR)).not.toContain("/stub/yen ide detect");
-		for (const n of [2, 3, 4, 5])
-			expect(endScript(n)).not.toContain("exit-left.pids");
-	});
-
-	test("only the exit pane writes the stub's block mark", () => {
-		for (const control of [false, true])
-			for (const label of LAUNCHES.flatMap((l) => l.panes)) {
-				const lines = paneLines(label, control).join("\n");
-				expect({ label, marks: lines.includes(".block") }).toEqual({
-					label,
-					marks: label === "exit",
-				});
-			}
-		expect(paneLines("exit", false)[0]).toContain(
-			': > "$PC/out/exit-stub.log.block"',
-		);
-		expect(paneLines("exit", false)[0]).toContain(
-			'YEN_STUB_LOG="$PC/out/exit-stub.log"',
-		);
-	});
 });
