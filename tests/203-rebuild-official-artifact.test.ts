@@ -492,7 +492,7 @@ describe("scratch copies with no generated tree", () => {
 		}, 60_000);
 	}
 
-	test("02-sync-versions fails without the generated project and prints the opt-out", () => {
+	test("02-sync-versions writes tracked files only and needs no generated tree", () => {
 		const dir = scratchCopy([
 			"scripts/02-sync-versions.sh",
 			"scripts/lib/gate-receipt.sh",
@@ -505,14 +505,9 @@ describe("scratch copies with no generated tree", () => {
 			"rebuild/tracked/project-model.json",
 			"yen-app/YEN.xcodeproj/project.pbxproj",
 		]);
-		const closed = runIn(dir, "bash", ["scripts/02-sync-versions.sh"], false);
-		expect(closed.status).not.toBe(0);
-		expect(closed.out).toContain(
-			"yen-terminal/ghostty/macos/YEN.xcodeproj/project.pbxproj is absent",
-		);
-		const open = runIn(dir, "bash", ["scripts/02-sync-versions.sh"], true);
-		expect(open.status, open.out).toBe(0);
-		expect(open.out).toContain("SKIP|generated-tree|02-sync-versions|");
+		const run = runIn(dir, "bash", ["scripts/02-sync-versions.sh"], false);
+		expect(run.status, run.out).toBe(0);
+		expect(run.out).not.toContain("SKIP|generated-tree|");
 	}, 60_000);
 
 	test("04-verify-branding fails on each path the manifest requires", () => {
