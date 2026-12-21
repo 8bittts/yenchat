@@ -10,11 +10,11 @@
 		"cleanup": {
 			"deleted": true,
 			"host_after": {
-				"disk_free_gib": 73,
-				"memory_free_percent": 74,
+				"disk_free_gib": 75,
+				"memory_free_percent": 76,
 				"pressure_level": 1
 			},
-			"stop_seconds": 7
+			"stop_seconds": 8
 		},
 		"generator": "scripts/rebuild/105-guest-telemetry-watch.ts --run"
 	},
@@ -29,24 +29,28 @@
 		},
 		"tw-end": {
 			"ended": "yes",
-			"marker": "tw-end"
+			"marker": "tw-end",
+			"tailscale_app_runs": "0",
+			"tailscale_runs": "1",
+			"tailscale_wired": "yes"
 		},
 		"tw-launch": {
 			"marker": "tw-launch"
 		},
 		"tw-tools": {
 			"marker": "tw-tools",
+			"stand_in": "ready",
 			"update_addresses": "1",
 			"yen_before": "absent"
 		},
 		"tw-watch": {
 			"marker": "tw-watch",
-			"reading_1": "1797824654|0|0|yes|51",
-			"reading_2": "1797824714|0|0|yes|51",
-			"reading_3": "1797824774|0|0|yes|54",
-			"reading_4": "1797824834|0|0|yes|54",
-			"reading_5": "1797824894|0|0|yes|57",
-			"watch_start": "1797824593"
+			"reading_1": "1797868577|0|0|yes|49",
+			"reading_2": "1797868637|0|0|yes|53",
+			"reading_3": "1797868697|0|0|yes|54",
+			"reading_4": "1797868757|0|0|yes|55",
+			"reading_5": "1797868818|0|0|yes|56",
+			"watch_start": "1797868517"
 		}
 	},
 	"watch": {
@@ -55,38 +59,38 @@
 				"alive": "yes",
 				"broken": "0",
 				"listeners": "0",
-				"samples": 51,
-				"t": 1797824654
+				"samples": 49,
+				"t": 1797868577
 			},
 			{
 				"alive": "yes",
 				"broken": "0",
 				"listeners": "0",
-				"samples": 51,
-				"t": 1797824714
-			},
-			{
-				"alive": "yes",
-				"broken": "0",
-				"listeners": "0",
-				"samples": 54,
-				"t": 1797824774
+				"samples": 53,
+				"t": 1797868637
 			},
 			{
 				"alive": "yes",
 				"broken": "0",
 				"listeners": "0",
 				"samples": 54,
-				"t": 1797824834
+				"t": 1797868697
 			},
 			{
 				"alive": "yes",
 				"broken": "0",
 				"listeners": "0",
-				"samples": 57,
-				"t": 1797824894
+				"samples": 55,
+				"t": 1797868757
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 56,
+				"t": 1797868818
 			}
 		],
-		"start": 1797824593
+		"start": 1797868517
 	}
 }
