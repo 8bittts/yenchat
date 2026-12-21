@@ -1507,6 +1507,18 @@ describe("a guest script signals or replaces only after it proved its target", (
 			"/bin/rm -R",
 		);
 	});
+	// The reaper run stopped in this step three times with exit 1 and no text:
+	// a bare test prints nothing, and the guest shell returned no error stream.
+	test("each command that can stop the replace names its reason on the output", () => {
+		const lines = replaceScript("candidate")
+			.split("\n")
+			.filter((l) => /^(test |\/bin\/rm |ditto )/.test(l));
+		expect(lines.length).toBe(4);
+		for (const line of lines)
+			expect(line).toMatch(/ \|\| \{ echo "stopped=[a-z ]+"; exit 1; \}$/);
+		for (const line of lines.filter((l) => !l.startsWith("test ")))
+			expect(line).toContain(" 2>&1 || ");
+	});
 	test("a script refuses a value that is not a label, a PID, a method, a digest or a folder", () => {
 		expect(() => sampleScript("a b")).toThrow("unsafe label");
 		expect(() => sampleScript("x", -1)).toThrow("unsafe daemon pid");
