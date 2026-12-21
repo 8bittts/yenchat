@@ -647,6 +647,33 @@ describe("runs awaiting their first record", () => {
 
 describe("the operations scripts", () => {
 	const UUID = OTHER_UUID;
+
+	// The first guest run of se-ops-release stopped at "step se-action-s printed no
+	// marker": the runner waited for se-action-s and the script printed
+	// se-action-act-s. The runner must take a step's name from the script's marker.
+	test("an action step's name is the marker its script prints", async () => {
+		const lib = (await import(
+			"../scripts/rebuild/lib/guest-sessions"
+		)) as Record<string, unknown>;
+		const actionStep = lib.actionStep as ((name: string) => string) | undefined;
+		expect(typeof actionStep).toBe("function");
+		if (!actionStep) return;
+		for (const [name, action] of [
+			["act-s", "new_split:right"],
+			["act-t", "new_tab"],
+			["undo", "undo"],
+		] as const) {
+			expect(actionFileScript(name, UUID, action)).toContain(
+				`echo "marker=${actionStep(name)}"`,
+			);
+		}
+		const runner = readFileSync(
+			join(import.meta.dir, "../scripts/rebuild/99-guest-sessions.ts"),
+			"utf8",
+		);
+		expect(runner).not.toMatch(/["`]se-action-/);
+		expect(runner.match(/this\.g\(\s*actionStep\(/g)?.length).toBe(2);
+	});
 	const parses = (text: string) => {
 		const r = spawnSync("/bin/sh", ["-n"], { input: text, encoding: "utf8" });
 		expect(r.stderr).toBe("");
