@@ -1010,8 +1010,7 @@ final class SettingsController: PermissionRefreshing {
         BackgroundImageScopePreferences.registerDefaults()
         removeWholeWindowBackgroundRuntimeConfigIfPresent()
         loadWindowBorderPreferences()
-        refreshThemeContextFromDisk()
-        // Hydrate the config-backed state too. Without this, values like
+        // Hydrate the config-backed state. Without this, values like
         // `copyOnSelect` and `backgroundImagePath` kept their hardcoded in-memory
         // defaults until the Settings window was opened for the first time — so
         // `copy-on-select = false` was ignored by the Scratchpad and the Git-drawer
@@ -1021,8 +1020,7 @@ final class SettingsController: PermissionRefreshing {
         // `scheduleRealTimeConfigSync()` takes the not-visible branch and calls
         // `persistConfig` SYNCHRONOUSLY, so every key differing from its in-memory
         // default would trigger a full parse-merge-write of config.yen on the main
-        // thread during launch. This runs AFTER `refreshThemeContextFromDisk()` so
-        // `selectedTheme`'s didSet resolves against an already-built catalog.
+        // thread during launch.
         suppressRealTimeConfigSync = true
         isHydratingConfigAtLaunch = true
         loadConfig()
@@ -1213,6 +1211,7 @@ final class SettingsController: PermissionRefreshing {
             refreshLoginItemStatus()
         }
         let createdWindow = windowController.ensureWindow()
+        themeCatalog.loadIfNeeded()
 
         prepareForPresentation()
 
@@ -2832,7 +2831,15 @@ final class SettingsController: PermissionRefreshing {
         themeCatalog.loadAsync()
     }
 
+    /// The catalog lists every theme file. Only an open Settings window and a
+    /// border that follows the theme read the resolved theme, so the first
+    /// window and a config reload while Settings is closed list no theme folder.
+    private var themeCatalogIsNeeded: Bool {
+        window?.isVisible == true || windowBorderColorMode == .matchTheme
+    }
+
     private func refreshResolvedActiveThemeInfo(forceRefreshSnapshot: Bool = false) {
+        guard themeCatalogIsNeeded else { return }
         themeCatalog.refreshResolvedActiveThemeInfo(forceRefreshSnapshot: forceRefreshSnapshot)
     }
 
@@ -3332,7 +3339,7 @@ extension SettingsController {
     }
 
     func refreshResolvedActiveThemeInfoForTesting() {
-        refreshResolvedActiveThemeInfo()
+        themeCatalog.refreshResolvedActiveThemeInfo()
     }
 
     func mergedManagedConfigForTesting(existingContents: String) -> String {

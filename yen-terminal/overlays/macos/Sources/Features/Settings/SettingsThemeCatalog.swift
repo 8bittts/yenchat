@@ -66,6 +66,7 @@ enum SettingsThemeCatalog {
 #if DEBUG
     private static let metricsLock = NSLock()
     private static var directoryScanCount = 0
+    private static var snapshotBuildCount = 0
 #endif
 
     static func directoryState(
@@ -106,6 +107,11 @@ enum SettingsThemeCatalog {
         if Task.isCancelled {
             return .empty
         }
+#if DEBUG
+        metricsLock.lock()
+        snapshotBuildCount += 1
+        metricsLock.unlock()
+#endif
 
         let curatedBundledThemeList = loadCuratedBundledThemeList(from: bundledThemeManifestPath)
         let curatedBundledThemes = Set(curatedBundledThemeList)
@@ -171,6 +177,7 @@ enum SettingsThemeCatalog {
     static func _testResetMetrics() {
         metricsLock.lock()
         directoryScanCount = 0
+        snapshotBuildCount = 0
         metricsLock.unlock()
     }
 
@@ -178,6 +185,13 @@ enum SettingsThemeCatalog {
         metricsLock.lock()
         defer { metricsLock.unlock() }
         return directoryScanCount
+    }
+
+    /// Catalog builds since the last reset, each listing up to both theme folders.
+    static var _testSnapshotBuildCount: Int {
+        metricsLock.lock()
+        defer { metricsLock.unlock() }
+        return snapshotBuildCount
     }
 #endif
 

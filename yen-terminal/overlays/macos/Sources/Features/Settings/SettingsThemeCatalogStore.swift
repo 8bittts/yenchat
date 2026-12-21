@@ -37,6 +37,9 @@ final class SettingsThemeCatalogStore {
     private var resolvedActiveThemeInfo: ThemeInfo?
 
     @ObservationIgnored private var snapshot: ThemeCatalogSnapshot = .empty
+    /// False until a build applies; while the first load is in flight, it
+    /// resolves the selected theme when it applies.
+    @ObservationIgnored private var hasSnapshot = false
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var loadTaskGeneration: UInt64 = 0
     @ObservationIgnored private var lastReloadAt: CFAbsoluteTime = 0
@@ -91,6 +94,7 @@ final class SettingsThemeCatalogStore {
     }
 
     func scheduleReloadIfNeeded(force: Bool = false) {
+        if !force, loadTask != nil { return }
         if force || availableThemes.isEmpty {
             scheduleReload()
             return
@@ -113,6 +117,13 @@ final class SettingsThemeCatalogStore {
     }
 
     // MARK: - Load
+
+    /// Starts the first build off the main thread, so an opening Settings window
+    /// shows the loading state instead of an empty list.
+    func loadIfNeeded() {
+        guard !hasSnapshot, loadTask == nil else { return }
+        loadAsync()
+    }
 
     func load() {
         loadTask?.cancel()
@@ -181,6 +192,7 @@ final class SettingsThemeCatalogStore {
         markReloadAt: Bool = true
     ) {
         snapshot = newSnapshot
+        hasSnapshot = true
         resolvedActiveThemeInfo = SettingsThemeCatalog.resolveThemeInfo(
             named: host?.themeCatalogSelectedTheme ?? "",
             in: newSnapshot
@@ -228,6 +240,7 @@ final class SettingsThemeCatalogStore {
             }
             return
         }
+        if !hasSnapshot, loadTask != nil, !forceRefreshSnapshot { return }
 
         let current = currentSnapshot(forceRefresh: forceRefreshSnapshot)
         resolvedActiveThemeInfo = SettingsThemeCatalog.resolveThemeInfo(
@@ -244,6 +257,7 @@ final class SettingsThemeCatalogStore {
     func _testSetPaths(_ paths: ThemeCatalogPaths?) {
         testPathsOverride = paths
         snapshot = .empty
+        hasSnapshot = false
         resolvedActiveThemeInfo = nil
         availableThemes = []
         if paths == nil {

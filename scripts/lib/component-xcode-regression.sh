@@ -156,6 +156,7 @@ run_component_xcode_regression() {
                 -only-testing:YENTests/SettingsConfigPathTests
                 -only-testing:YENTests/SettingsPaneTests
                 -only-testing:YENTests/SettingsThemeCatalogTests
+                -only-testing:YENTests/SettingsThemeCatalogLaunchTests
                 -only-testing:YENTests/SettingsShortcutsCatalogTests
                 -only-testing:YENTests/CommandPaletteViewTests
                 -only-testing:YENTests/TerminalCommandPalettePresentationTests
