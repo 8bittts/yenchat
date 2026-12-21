@@ -222,20 +222,26 @@ describe("each rename action has one title", () => {
 	});
 });
 
+function menuGroups(title: string): string[][] {
+	const menu =
+		xib.match(
+			new RegExp(`<menu key="submenu" title="${title}"[\\s\\S]*?</menu>`),
+		)?.[0] ?? "";
+	const entries = Array.from(
+		menu.matchAll(
+			/<menuItem (isSeparatorItem="YES")?[^>]*?(?:title="([^"]*)")?[^>]*>/g,
+		),
+		(match) => (match[1] ? "|" : (match[2] ?? "")),
+	);
+	return entries
+		.join("\n")
+		.split("|")
+		.map((group) => group.split("\n").filter(Boolean));
+}
+
 describe("menus and palette after the removals", () => {
 	test("no View menu group holds 1 item", () => {
-		const viewMenu =
-			xib.match(/<menu key="submenu" title="View"[\s\S]*?<\/menu>/)?.[0] ?? "";
-		const entries = Array.from(
-			viewMenu.matchAll(
-				/<menuItem (isSeparatorItem="YES")?[^>]*?(?:title="([^"]*)")?[^>]*>/g,
-			),
-			(match) => (match[1] ? "|" : (match[2] ?? "")),
-		);
-		const groups = entries
-			.join("\n")
-			.split("|")
-			.map((group) => group.split("\n").filter(Boolean));
+		const groups = menuGroups("View");
 		// Toggle Tab Sidebar and Toggle Scratchpad are appended in code to the last group.
 		const last = groups.at(-1) ?? [];
 		last.push("Toggle Tab Sidebar", "Toggle Scratchpad");
@@ -250,6 +256,15 @@ describe("menus and palette after the removals", () => {
 			expect(read(path), path).not.toContain(
 				"viewMenu.addItem(NSMenuItem.separator())",
 			);
+		}
+	});
+
+	test("no File menu group in the xib holds 1 item", () => {
+		// The layout items LayoutShortcutController inserts after Split Up form their own group of 10.
+		const groups = menuGroups("File");
+		expect(groups.flat()).toContain("Open File Browser");
+		for (const group of groups) {
+			expect(group.length, group.join(", ")).toBeGreaterThan(1);
 		}
 	});
 
