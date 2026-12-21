@@ -143,7 +143,7 @@ describe("the host exit's matrix count", () => {
 		const sets = matrixSets(root);
 		const retired = [...sets.values()]
 			.flat()
-			.filter((r) => isRetiredRow(r as Row));
+			.filter((r) => isRetiredRow(r as unknown as Row));
 		expect(retired.map((r) => r.id)).toEqual([]);
 		expect(sets.get("entry-ide-flags")).toEqual([]);
 	});

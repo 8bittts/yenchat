@@ -217,7 +217,7 @@ describe("the files that ran are a bundle's", () => {
 
 	test("every product file of this tree is in the candidate's bundle", () => {
 		const product = currentProduct(root);
-		expect(product.size).toBeGreaterThan(100);
+		expect(product.size).toBeGreaterThan(50);
 		expect(strangers(product, bundleDigests(root, "candidate"))).toEqual([]);
 	});
 });

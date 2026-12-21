@@ -36,6 +36,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
+import { isRetiredRow } from "../lib/rebuild-decisions";
 import { writeChecked } from "./lib/checked-write";
 import { setRows, writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, git, REPO_ROOT } from "./lib/host";
@@ -85,7 +86,12 @@ export const releaseCommit = (root: string): string =>
 export function matrixRows(root: string): Map<string, string[]> {
 	return offlineRows(
 		new Map(
-			MATRIX_SETS.map((s) => [s, setRows(root, s) as unknown as MatrixRow[]]),
+			MATRIX_SETS.map((s) => [
+				s,
+				setRows(root, s).filter(
+					(r) => !isRetiredRow(r),
+				) as unknown as MatrixRow[],
+			]),
 		),
 	);
 }

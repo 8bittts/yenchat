@@ -36,6 +36,7 @@ import {
 	type Row,
 	sha256,
 } from "../lib/rebuild-data";
+import { isRetiredRow } from "../lib/rebuild-decisions";
 import { universeFiles } from "./37-admission-order";
 import { lastOrder, loadPlan } from "./53-tracked-host";
 import {
@@ -257,7 +258,9 @@ export function matrixSets(root: string): Map<string, MatrixRow[]> {
 	return new Map(
 		MATRIX_SETS.map((s) => [
 			s,
-			readJsonl<MatrixRow>(root, `rebuild/rows/${s}.jsonl`),
+			readJsonl<MatrixRow>(root, `rebuild/rows/${s}.jsonl`).filter(
+				(r) => !isRetiredRow(r as unknown as Row),
+			),
 		]),
 	);
 }
