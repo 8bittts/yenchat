@@ -55,6 +55,38 @@ struct WindowBorderRenderingPolicyTests {
     }
 
     @MainActor
+    @Test func frameEventsSourceKeepsOnePublisherUntilItsInputsChange() {
+        let center = NotificationCenter()
+        let surface = NSView()
+        let otherSurface = NSView()
+        let source = TerminalFrameEventsSource()
+
+        _ = source.publisher(enabled: false, surface: surface, window: nil, center: center)
+        #expect(source.testingBuildCount == 0)
+
+        for _ in 0..<10 {
+            _ = source.publisher(enabled: true, surface: surface, window: nil, center: center)
+        }
+        #expect(source.testingBuildCount == 1)
+
+        _ = source.publisher(enabled: true, surface: otherSurface, window: nil, center: center)
+        #expect(source.testingBuildCount == 2)
+
+        _ = source.publisher(enabled: false, surface: otherSurface, window: nil, center: center)
+        _ = source.publisher(enabled: true, surface: otherSurface, window: nil, center: center)
+        #expect(source.testingBuildCount == 3)
+
+        var received = 0
+        let subscription = source.publisher(enabled: true, surface: otherSurface, window: nil, center: center)
+            .sink { received += 1 }
+        #expect(source.testingBuildCount == 3)
+        center.post(name: NSView.frameDidChangeNotification, object: surface)
+        center.post(name: NSView.frameDidChangeNotification, object: otherSurface)
+        #expect(received == 1)
+        subscription.cancel()
+    }
+
+    @MainActor
     @Test func windowReferenceReaderEmitsLifecycleMetricsWithoutUpdateWriteFallback() {
         let metrics = WindowReferenceReaderTesting.metricsForLifecycleEvents()
 

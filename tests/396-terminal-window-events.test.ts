@@ -65,7 +65,14 @@ describe("TerminalViewContainer window events", () => {
 	const container = read("TerminalViewContainer.swift");
 
 	test("the hosted root view receives the container's events object", () => {
-		const convenience = body(container, "convenience init<Root: View>(");
+		// The parameter list holds default closures, so cut at the designated init.
+		const start = container.indexOf("convenience init<Root: View>(");
+		const end = container.indexOf("\n\tinit(\n", start);
+		expect(start).toBeGreaterThan(0);
+		expect(end).toBeGreaterThan(start);
+		const convenience = container.slice(start, end);
+		expect(convenience).toContain("let windowEvents = TerminalWindowEvents()");
+		expect(convenience).toContain("windowEvents: windowEvents");
 		expect(convenience).toContain(
 			".environment(\\.terminalWindowEvents, windowEvents)",
 		);

@@ -48,6 +48,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     @ObservedObject private var terminalPresentationSettings = TerminalPresentationSettings.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.terminalWindowEvents) private var windowEvents
 
     // An optional delegate to receive information about terminal changes.
     weak var delegate: (any TerminalViewDelegate)? = nil
@@ -79,6 +80,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     @State private var windowIsFullscreen: Bool = false
     @State private var terminalViewFrameInWindow: CGRect = .zero
     @State private var focusedSurfaceFrameTick: Int = 0
+    @State private var frameEvents = TerminalFrameEventsSource()
     @State var wholeWindowBackgroundRuntimeActive: Bool = false
 
     let settingsController = SettingsController.shared
@@ -372,25 +374,14 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                 layoutStatusMessage = message
                 layoutStatusTrigger = UUID()
             }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
-                guard let window = notification.object as? NSWindow, matchesObservedWindow(window) else { return }
-                trackWindowAndSyncState(window)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { notification in
-                guard let window = notification.object as? NSWindow, matchesObservedWindow(window) else { return }
-                trackWindowAndSyncState(window)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeMainNotification)) { notification in
-                guard let window = notification.object as? NSWindow, matchesObservedWindow(window) else { return }
-                trackWindowAndSyncState(window)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignMainNotification)) { notification in
-                guard let window = notification.object as? NSWindow, matchesObservedWindow(window) else { return }
-                trackWindowAndSyncState(window)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { notification in
-                guard let window = notification.object as? NSWindow, matchesObservedWindow(window) else { return }
-                trackWindowAndSyncState(window)
+            .onReceive(windowEvents?.publisher ?? TerminalWindowEvents.never) { event in
+                switch event {
+                case .stateChanged(let window):
+                    trackWindowAndSyncState(window)
+                case .fullscreenTransition(let window):
+                    trackWindowAndSyncState(window)
+                    if shouldShowFocusedSplitBorder { focusedSurfaceFrameTick &+= 1 }
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 syncWindowState()
@@ -398,12 +389,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                 syncWindowState()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .yenNativeFullscreenTransitionDidChange)) { notification in
-                guard let window = notification.object as? NSWindow, matchesObservedWindow(window) else { return }
-                trackWindowAndSyncState(window)
-                if shouldShowFocusedSplitBorder { focusedSurfaceFrameTick &+= 1 }
-            }
-            .onReceive(TerminalFrameEvents.publisher(
+            .onReceive(frameEvents.publisher(
                 enabled: shouldShowFocusedSplitBorder && !showsBorderOnSplitLeaf,
                 surface: activeOrLastFocusedSurface,
                 window: borderWindow
@@ -472,15 +458,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             appIsActive: NSApp.isActive
         )
         windowIsFullscreen = borderWindow?.yenIsEffectivelyFullscreen ?? false
-    }
-
-    private func matchesObservedWindow(_ window: NSWindow) -> Bool {
-        WindowBorderRenderingPolicy.shouldHandleWindowNotification(
-            observedWindowNumber: window.windowNumber,
-            hostingWindowNumber: hostingWindow?.windowNumber,
-            activeSurfaceWindowNumber: activeOrLastFocusedSurface?.window?.windowNumber,
-            trackedWindowNumber: trackedWindowNumber
-        )
     }
 
     private var observedWindowNumbers: Set<Int> {

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 struct DockedSidebarWindowExpansion: Equatable {
@@ -73,6 +74,41 @@ enum DockedSidebarGeometry {
 	}
 }
 
+/// Focus, occlusion and full-screen events of one container's window, for the terminal view it hosts.
+@MainActor
+final class TerminalWindowEvents {
+	enum Event {
+		case stateChanged(NSWindow)
+		case fullscreenTransition(NSWindow)
+	}
+
+	static let never = Empty<Event, Never>().eraseToAnyPublisher()
+
+	let publisher: AnyPublisher<Event, Never>
+	private let subject: PassthroughSubject<Event, Never>
+
+	init() {
+		let subject = PassthroughSubject<Event, Never>()
+		self.subject = subject
+		publisher = subject.eraseToAnyPublisher()
+	}
+
+	func send(_ event: Event) {
+		subject.send(event)
+	}
+}
+
+private struct TerminalWindowEventsKey: EnvironmentKey {
+	static let defaultValue: TerminalWindowEvents? = nil
+}
+
+extension EnvironmentValues {
+	var terminalWindowEvents: TerminalWindowEvents? {
+		get { self[TerminalWindowEventsKey.self] }
+		set { self[TerminalWindowEventsKey.self] = newValue }
+	}
+}
+
 /// Use this container to achieve a glass effect at the window level.
 /// Modifying `NSThemeFrame` can sometimes be unpredictable.
 class TerminalViewContainer: NSView {
@@ -98,6 +134,7 @@ class TerminalViewContainer: NSView {
 	private var sidebarObservers: [NSObjectProtocol] = []
 	private var windowScopedObservers: [NSObjectProtocol] = []
 	private weak var observedWindow: NSWindow?
+	let windowEvents: TerminalWindowEvents
 
 	private static let dockedSidebarWindowCompensationDelay: TimeInterval = 0.08
 
@@ -126,11 +163,15 @@ class TerminalViewContainer: NSView {
 		dockedSidebarHostingViewFactory: @escaping (DockedTabSidebarModel) -> NSView = TerminalViewContainer.defaultDockedSidebarHostingView,
 		@ViewBuilder rootView: () -> Root
 	) {
-		let terminalView = NSHostingView(rootView: rootView())
+		let windowEvents = TerminalWindowEvents()
+		let terminalView = NSHostingView(
+			rootView: rootView().environment(\.terminalWindowEvents, windowEvents)
+		)
 		self.init(
 			terminalContentView: terminalView,
 			dockedSidebarVisibility: dockedSidebarVisibility,
-			dockedSidebarHostingViewFactory: dockedSidebarHostingViewFactory
+			dockedSidebarHostingViewFactory: dockedSidebarHostingViewFactory,
+			windowEvents: windowEvents
 		)
 	}
 
@@ -141,9 +182,11 @@ class TerminalViewContainer: NSView {
 				TabSidebarController.shouldShowDockedSidebar(in: window)
 			}
 		},
-		dockedSidebarHostingViewFactory: @escaping (DockedTabSidebarModel) -> NSView = TerminalViewContainer.defaultDockedSidebarHostingView
+		dockedSidebarHostingViewFactory: @escaping (DockedTabSidebarModel) -> NSView = TerminalViewContainer.defaultDockedSidebarHostingView,
+		windowEvents: TerminalWindowEvents = TerminalWindowEvents()
 	) {
 		self.terminalView = terminalContentView
+		self.windowEvents = windowEvents
 		self.shouldShowDockedSidebarInWindow = dockedSidebarVisibility
 		self.makeDockedSidebarHostingView = dockedSidebarHostingViewFactory
 		super.init(frame: .zero)
@@ -269,6 +312,36 @@ class TerminalViewContainer: NSView {
 				}
 			)
 		}
+
+		let windowStateNames: [Notification.Name] = [
+			NSWindow.didBecomeKeyNotification,
+			NSWindow.didResignKeyNotification,
+			NSWindow.didBecomeMainNotification,
+			NSWindow.didResignMainNotification,
+			NSWindow.didChangeOcclusionStateNotification,
+		]
+		for name in windowStateNames {
+			windowScopedObservers.append(
+				center.addObserver(
+					forName: name,
+					object: window,
+					queue: .main
+				) { [weak self] notification in
+					guard let window = notification.object as? NSWindow else { return }
+					self?.windowEvents.send(.stateChanged(window))
+				}
+			)
+		}
+		windowScopedObservers.append(
+			center.addObserver(
+				forName: .yenNativeFullscreenTransitionDidChange,
+				object: window,
+				queue: .main
+			) { [weak self] notification in
+				guard let window = notification.object as? NSWindow else { return }
+				self?.windowEvents.send(.fullscreenTransition(window))
+			}
+		)
 	}
 
 	private func removeWindowScopedObservers() {

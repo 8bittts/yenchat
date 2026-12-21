@@ -59,6 +59,62 @@ struct TerminalViewContainerTests {
         #expect(!container.testingHasPendingSidebarCompensation)
     }
 
+    @Test func windowEventsComeOnlyFromTheContainersWindow() {
+        let container = TerminalViewContainer(terminalContentView: NSView(), dockedSidebarVisibility: { _ in false })
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        let otherWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        otherWindow.isReleasedWhenClosed = false
+        defer { window.contentView = nil; window.orderOut(nil); otherWindow.orderOut(nil) }
+
+        var stateChanges: [NSWindow] = []
+        var fullscreenTransitions: [NSWindow] = []
+        let subscription = container.windowEvents.publisher.sink { event in
+            switch event {
+            case .stateChanged(let eventWindow): stateChanges.append(eventWindow)
+            case .fullscreenTransition(let eventWindow): fullscreenTransitions.append(eventWindow)
+            }
+        }
+        defer { subscription.cancel() }
+
+        let names: [Notification.Name] = [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didResignKeyNotification,
+            NSWindow.didBecomeMainNotification,
+            NSWindow.didResignMainNotification,
+            NSWindow.didChangeOcclusionStateNotification,
+        ]
+        for name in names {
+            NotificationCenter.default.post(name: name, object: window)
+        }
+        #expect(stateChanges.isEmpty)
+
+        window.contentView = container
+        for name in names {
+            NotificationCenter.default.post(name: name, object: otherWindow)
+        }
+        NotificationCenter.default.post(name: .yenNativeFullscreenTransitionDidChange, object: otherWindow)
+        #expect(stateChanges.isEmpty)
+        #expect(fullscreenTransitions.isEmpty)
+
+        for name in names {
+            NotificationCenter.default.post(name: name, object: window)
+        }
+        NotificationCenter.default.post(name: .yenNativeFullscreenTransitionDidChange, object: window)
+        #expect(stateChanges.count == names.count)
+        #expect(stateChanges.allSatisfy { $0 === window })
+        #expect(fullscreenTransitions.count == 1)
+        #expect(fullscreenTransitions.first === window)
+
+        window.contentView = nil
+        for name in names {
+            NotificationCenter.default.post(name: name, object: window)
+        }
+        #expect(stateChanges.count == names.count)
+    }
+
     @Test func glassAvailability() async throws {
         let view = MockTerminalViewContainer {
             EmptyView()
