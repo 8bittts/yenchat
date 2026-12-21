@@ -1,1 +1,4 @@
     termios_mode: ptypkg.Mode = .{},
+
+    pub fn deinit(self: *ThreadData, alloc: Allocator) void {
+        _ = posix.system.close(self.read_thread_pipe);

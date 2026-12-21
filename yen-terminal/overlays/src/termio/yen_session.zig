@@ -122,14 +122,80 @@ pub fn innerTtyPath(buf: *[256]u8, tty_file: []const u8) ?[:0]const u8 {
     return buf[0..content.len :0];
 }
 
-/// Open the session's inner pty for a termios read. The caller closes it at
-/// once: holding the slave open would keep the pty alive after the shell exits.
+/// Open the session's inner pty for a termios read.
 pub fn openInnerTty(tty_file: []const u8) ?c_int {
     var buf: [256]u8 = undefined;
     const path = innerTtyPath(&buf, tty_file) orelse return null;
     const fd = std.c.open(path.ptr, .{ .ACCMODE = .RDONLY, .NOCTTY = true, .NONBLOCK = true }, @as(c_uint, 0));
     return if (fd < 0) null else fd;
 }
+
+/// Identity of a tty record. zmx truncates and rewrites the record when it
+/// starts a session, so another stamp can mean another inner pty.
+pub const RecordStamp = struct {
+    dev: i64,
+    ino: u64,
+    size: i64,
+    mtime_sec: i64,
+    mtime_nsec: i64,
+};
+
+pub fn recordStamp(tty_file: []const u8) ?RecordStamp {
+    var path_buf: [1024]u8 = undefined;
+    const path = std.fmt.bufPrintSentinel(&path_buf, "{s}", .{tty_file}, 0) catch return null;
+    var st: std.c.Stat = undefined;
+    if (std.c.stat(path.ptr, &st) != 0) return null;
+    const mtime = st.mtime();
+    return .{
+        .dev = @intCast(st.dev),
+        .ino = @intCast(st.ino),
+        .size = @intCast(st.size),
+        .mtime_sec = @intCast(mtime.sec),
+        .mtime_nsec = @intCast(mtime.nsec),
+    };
+}
+
+/// The termios poll's descriptor on a persistent pane's inner pty, kept
+/// between ticks so a tick costs one stat of the record and the termios read.
+/// Holding it does not keep a session alive: when the session's shell exits,
+/// the kernel revokes the pty and the zmx daemon still reads end of file.
+/// The owner calls `close` after a failed read, when its timer stops, and at
+/// teardown.
+pub const InnerTty = struct {
+    fd: ?c_int = null,
+    stamp: ?RecordStamp = null,
+
+    pub fn descriptor(self: *InnerTty, tty_file: []const u8) ?c_int {
+        return self.descriptorFor(recordStamp(tty_file), tty_file, openInnerTty);
+    }
+
+    fn descriptorFor(
+        self: *InnerTty,
+        stamp: ?RecordStamp,
+        tty_file: []const u8,
+        comptime open: fn ([]const u8) ?c_int,
+    ) ?c_int {
+        const current = stamp orelse {
+            self.close();
+            return null;
+        };
+        if (self.fd) |fd| {
+            if (self.stamp) |held| {
+                if (std.meta.eql(held, current)) return fd;
+            }
+            self.close();
+        }
+        self.fd = open(tty_file);
+        self.stamp = if (self.fd != null) current else null;
+        return self.fd;
+    }
+
+    pub fn close(self: *InnerTty) void {
+        if (self.fd) |fd| _ = std.c.close(fd);
+        self.fd = null;
+        self.stamp = null;
+    }
+};
 
 /// Wrap a command in `zmx attach <name>`.
 ///
@@ -396,4 +462,77 @@ test "prepare attaches with the recorded zmx build and strips its variable" {
         try std.testing.expect(std.mem.indexOf(u8, fallback.command.shell, "/Resources/bin/zmx' attach ABC-123 ") != null);
         try std.testing.expect(env.get(zmx_key) == null);
     }
+}
+
+const CountingOpen = struct {
+    var calls: usize = 0;
+
+    fn open(_: []const u8) ?c_int {
+        calls += 1;
+        const fd = std.c.open("/dev/null", .{ .ACCMODE = .RDONLY }, @as(c_uint, 0));
+        return if (fd < 0) null else fd;
+    }
+
+    fn isOpen(fd: c_int) bool {
+        return std.c.fcntl(fd, std.c.F.GETFD) != -1;
+    }
+};
+
+test "InnerTty keeps its descriptor until the record changes" {
+    CountingOpen.calls = 0;
+    var tty: InnerTty = .{};
+    defer tty.close();
+    const first_record: RecordStamp = .{ .dev = 1, .ino = 2, .size = 13, .mtime_sec = 100, .mtime_nsec = 5 };
+
+    const first = tty.descriptorFor(first_record, "/x/S1.tty", CountingOpen.open).?;
+    try std.testing.expectEqual(first, tty.descriptorFor(first_record, "/x/S1.tty", CountingOpen.open).?);
+    try std.testing.expectEqual(@as(usize, 1), CountingOpen.calls);
+
+    // A re-created session rewrites the record, so the old descriptor is
+    // closed and the new pty opened.
+    var recreated = first_record;
+    recreated.mtime_nsec = 6;
+    const second = tty.descriptorFor(recreated, "/x/S1.tty", CountingOpen.open).?;
+    try std.testing.expectEqual(@as(usize, 2), CountingOpen.calls);
+    try std.testing.expect(CountingOpen.isOpen(second));
+    if (second != first) try std.testing.expect(!CountingOpen.isOpen(first));
+}
+
+test "InnerTty closes on a missing record and reopens after close" {
+    CountingOpen.calls = 0;
+    var tty: InnerTty = .{};
+    defer tty.close();
+    const record: RecordStamp = .{ .dev = 1, .ino = 2, .size = 13, .mtime_sec = 100, .mtime_nsec = 5 };
+
+    const fd = tty.descriptorFor(record, "/x/S1.tty", CountingOpen.open).?;
+    try std.testing.expect(tty.descriptorFor(null, "/x/S1.tty", CountingOpen.open) == null);
+    try std.testing.expect(tty.fd == null);
+    try std.testing.expect(!CountingOpen.isOpen(fd));
+
+    // After a failed termios read the poll closes the descriptor; the next
+    // tick opens the pty again.
+    _ = tty.descriptorFor(record, "/x/S1.tty", CountingOpen.open).?;
+    tty.close();
+    tty.close();
+    try std.testing.expect(tty.fd == null);
+    const reopened = tty.descriptorFor(record, "/x/S1.tty", CountingOpen.open).?;
+    try std.testing.expect(CountingOpen.isOpen(reopened));
+    try std.testing.expectEqual(@as(usize, 3), CountingOpen.calls);
+}
+
+test "recordStamp changes when zmx rewrites the record" {
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const root = try tmp.dir.realPathFileAlloc(io, ".", arena.allocator());
+    const file = try std.fs.path.join(arena.allocator(), &.{ root, "S1.tty" });
+
+    try std.testing.expect(recordStamp(file) == null);
+    try tmp.dir.writeFile(io, .{ .sub_path = "S1.tty", .data = "/dev/ttys007\n" });
+    const first = recordStamp(file).?;
+    try std.testing.expect(std.meta.eql(first, recordStamp(file).?));
+    try tmp.dir.writeFile(io, .{ .sub_path = "S1.tty", .data = "/dev/ttys0012\n" });
+    try std.testing.expect(!std.meta.eql(first, recordStamp(file).?));
 }

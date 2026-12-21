@@ -3,3 +3,10 @@
     /// YEN: a persistent pane's inner pty record; the termios poll reads
     /// that pty, because this pane's own pty belongs to the raw zmx client.
     yen_inner_tty_file: ?[]const u8 = null,
+
+    /// YEN: the termios poll's descriptor on that inner pty.
+    yen_inner_tty: @import("yen_session.zig").InnerTty = .{},
+
+    pub fn deinit(self: *ThreadData, alloc: Allocator) void {
+        _ = posix.system.close(self.read_thread_pipe);
+        self.yen_inner_tty.close();
