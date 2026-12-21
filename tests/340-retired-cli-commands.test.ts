@@ -91,7 +91,6 @@ describe("the bundled CLI", () => {
 			"sessions",
 			"update",
 			"usage",
-			"web",
 		]);
 	});
 });
@@ -116,7 +115,7 @@ describe("help and suggestions", () => {
 			const r = run(args);
 			expect(r.status).toBe(0);
 			const names = listed(r.stdout);
-			expect(names).toContain("web");
+			expect(names).toContain("pane");
 			expect(names).toContain("sessions");
 			expect(names).not.toContain("ide");
 			expect(names).not.toContain("agents");
@@ -137,7 +136,7 @@ describe("help and suggestions", () => {
 		});
 		expect(r.status).toBe(0);
 		const names = listed(r.stdout);
-		expect(names).toContain("web");
+		expect(names).toContain("pane");
 		expect(names).not.toContain("ide");
 		expect(names).not.toContain("agents");
 	});

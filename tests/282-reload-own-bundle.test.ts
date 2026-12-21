@@ -358,24 +358,3 @@ describe("yen reload signals its own bundle's app only", () => {
 		expect(out(r)).toContain("Could not find YEN process to signal");
 	});
 });
-
-describe("yen web counts only its own app as running", () => {
-	test("with only a CLI action of its executable running it reads as not running, and with the app it posts", async () => {
-		copy.onPath("osascript", "exit 1");
-		const posts = () => copy.calls().filter((c) => c[0] === "osascript");
-		const action = await start(copyExe, "+300");
-		const idle = copy.run(["web", "status"], { env });
-		expect({ stdout: idle.stdout, posts: posts().length }).toEqual({
-			stdout: "YEN.app: not running\n",
-			posts: 0,
-		});
-
-		const own = await start(copyExe);
-		copy.run(["web", "status"], { env });
-		expect(posts().length).toBe(1);
-		expect({
-			own: await outcome(own, 300),
-			action: await outcome(action, 300),
-		}).toEqual({ own: "running", action: "running" });
-	});
-});

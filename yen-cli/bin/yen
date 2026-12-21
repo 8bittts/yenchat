@@ -143,7 +143,6 @@ Core:
   help (commands)  Show help
   version  Show version
   init  Print shell integration code
-  web  Native browser commands (open/back/forward/reload/close/status; open supports --split, stateful supports targets)
   pane  Report an agent's working directory for this pane (cwd <dir>/--hook/--clear)
   sessions  Persistent pane sessions (list/attach/kill; list and attach take --host for another Mac)
   usage  Today's agent tokens, plan limits and top folders (--json/--here)
@@ -404,7 +403,7 @@ suggest_command() {
     fi
 
     # Add built-in commands and app binaries
-    commands+=(help version init web pane sessions usage config reload update browse files fm settings prefs preferences commands)
+    commands+=(help version init pane sessions usage config reload update browse files fm settings prefs preferences commands)
 
     # Prefix/substring matching; case-insensitivity via `nocasematch` (bash 3.1+,
     # still Bash 3.x compatible) — no subshell per candidate on this path.

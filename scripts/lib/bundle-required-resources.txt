@@ -50,7 +50,7 @@ applescript     file Contents/Resources/YEN.sdef
 
 cli-resources   file Contents/Resources/bin/yen
 cli-resources   file Contents/Resources/yen/version.json
-cli-resources   dir  Contents/Resources/commands 8
+cli-resources   dir  Contents/Resources/commands 7
 cli-resources   dir  Contents/Resources/lib 7
 
 locales         dir  Contents/Resources/locale 34

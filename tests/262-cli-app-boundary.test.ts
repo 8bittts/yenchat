@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { CliBundle } from "./fixtures/cli-bundle";
 
 // Where the CLI meets something else that YEN owns (_docs/12-commands.md and
-// _docs/01-architecture.md): the notification names that the app listens to,
+// _docs/01-architecture.md): the notification name that the app listens to,
 // and a session socket whose daemon is gone.
 
 const root = join(import.meta.dir, "..");
@@ -43,22 +43,12 @@ describe("the notification names", () => {
 		return found.map((m) => m[1]);
 	};
 
-	test("that `yen web` and `yen pane` post are the ones the app listens to", () => {
-		// A bundle that names its executable, and that executable running:
-		// inside a bundle `yen web` posts only with a target.
-		app.infoPlist({ CFBundleExecutable: "yen" });
-		const exe = app.script(join(app.contents, "MacOS/yen"), "exit 0");
-		app.onPath("ps", `printf '1 %s\\n' '${exe}'`);
+	test("that `yen pane` posts is the one the app listens to", () => {
 		app.onPath("osascript", "exit 1");
-		// 1.313 asks pgrep whether a YEN runs; the stand-in says one does, so
-		// the case does not follow what runs on the host.
-		app.onPath("pgrep", "exit 0");
-		expect(posted(["web", "reload"], {})).toEqual([inApp("webCommand")]);
 		const surface = { YEN_SURFACE_ID: "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C" };
 		expect(posted(["pane", "cwd", app.home], surface)).toEqual([
 			inApp("agentWorkingDirectory"),
 		]);
-		expect(inApp("webCommand")).toBe("com.yenchat.yen.webCommand");
 		expect(inApp("agentWorkingDirectory")).toBe(
 			"com.yenchat.yen.agentWorkingDirectory",
 		);

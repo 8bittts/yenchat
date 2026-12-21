@@ -2,9 +2,9 @@
 # YEN pane command: report a coding agent's working directory for the pane it runs in.
 #
 # Agents such as Claude Code work in a git worktree while the pane's shell stays in the main
-# checkout, and they never emit OSC 7. This posts the directory to YEN.app over the same
-# distributed-notification channel `yen web` uses, keyed by the pane's YEN_SURFACE_ID, so the
-# split label, tab sidebar, and git drawer follow the agent until it exits.
+# checkout, and they never emit OSC 7. This posts the directory to YEN.app as a distributed
+# notification keyed by the pane's YEN_SURFACE_ID, so the split label, tab sidebar, and git
+# drawer follow the agent until it exits.
 # Notification name must match YENDistributedNotificationIdentifier.agentWorkingDirectory in
 # yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift.
 

@@ -54,11 +54,11 @@ describe("version, help and unknown commands", () => {
 		const sessions = app.run(["help", "sessions"]);
 		expect(sessions.status).toBe(0);
 		expect(sessions.stdout).toContain("yen sessions attach <id>");
-		expect(sessions.stdout).not.toContain("yen web");
-		const web = app.run(["help", "web"]);
-		expect(web.status).toBe(0);
-		expect(web.stdout).toContain("yen web open");
-		expect(web.stdout).not.toContain("yen sessions");
+		expect(sessions.stdout).not.toContain("yen usage");
+		const usage = app.run(["help", "usage"]);
+		expect(usage.status).toBe(0);
+		expect(usage.stdout).toContain("yen usage");
+		expect(usage.stdout).not.toContain("yen sessions");
 		expect(out(app.run(["help", "nope"]))).toContain("Unknown command: nope");
 	});
 
@@ -334,46 +334,8 @@ describe("yen usage", () => {
 	});
 });
 
-describe("yen web", () => {
-	const ACTIONS = ["open", "back", "forward", "reload", "close"];
-
-	test("sends nothing and fails when YEN does not run", () => {
-		app.infoPlist({ CFBundleExecutable: "yen" });
-		app.script(join(app.contents, "MacOS/yen"), "exit 0");
-		app.onPath("ps", "exit 0");
-		app.onPath("pgrep", "exit 1");
-		app.onPath("osascript");
-		for (const action of ACTIONS) {
-			const r = app.run(["web", action]);
-			expect([action, r.status]).toEqual([action, 1]);
-			expect(r.stderr).toContain("YEN.app is not running");
-		}
-		const script = app.run(["web", "open", "javascript:alert(1)"]);
-		expect(script.status).toBe(1);
-		expect(app.calls().filter((c) => c[0] === "osascript")).toEqual([]);
-	});
-
-	test("refuses bad input before it looks for YEN or sends anything", () => {
-		app.onPath("pgrep", "exit 0");
-		app.onPath("osascript");
-		for (const args of [
-			["back", "--target", "bogus"],
-			["open", "--target", "focused"],
-			["open", "--bogus"],
-			["open", "https://a.example", "https://b.example"],
-			["reload", "https://a.example"],
-			["browse"],
-		]) {
-			const r = app.run(["web", ...args]);
-			expect([args.join(" "), r.status]).toEqual([args.join(" "), 2]);
-		}
-		expect(app.calls()).toEqual([]);
-		const help = app.run(["web", "--help"]);
-		expect(help.status).toBe(0);
-		expect(help.stdout).toContain("yen web open");
-	});
-
-	test("is never reached through a file browser name", () => {
+describe("the file browser names", () => {
+	test("run the bundled browse with the user's arguments", () => {
 		app.bundled("browse");
 		app.onPath("osascript");
 		for (const name of ["browse", "files", "fm"]) {
