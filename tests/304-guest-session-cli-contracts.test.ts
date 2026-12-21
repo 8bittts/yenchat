@@ -505,7 +505,10 @@ describe("the CLI contract script against the checkout's CLI", () => {
 				dir: join(app.root, "run"),
 				defaults,
 				// A name no app hears, so the sentinel reaches no app on this Mac.
-				web: "com.yenchat.yen.webCommand.desk-test",
+				// A distributed notification reaches every process of the user, so
+				// the name is this run's own: two checkouts running this file at
+				// once each heard the other's sentinel and counted 2.
+				web: `com.yenchat.yen.webCommand.desk-test-${process.pid}-${control ? "control" : "contract"}`,
 			},
 			COMMANDS,
 		);
