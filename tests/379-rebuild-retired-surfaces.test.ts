@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
+import { isRetiredRow } from "../scripts/lib/rebuild-decisions";
+import { matrixSets } from "../scripts/rebuild/58-host-exit";
 import {
 	memberships,
 	readInventoryData,
@@ -133,5 +135,16 @@ describe("the command palette rows", () => {
 		expect(String(row?.expected)).toContain("Escape dismisses");
 		for (const gone of ["files", "content", "diagnostics", "history"])
 			expect(String(row?.contract)).not.toContain(gone);
+	});
+});
+
+describe("the host exit's matrix count", () => {
+	test("leaves out the rows a decision retired, which have no test to run", () => {
+		const sets = matrixSets(root);
+		const retired = [...sets.values()]
+			.flat()
+			.filter((r) => isRetiredRow(r as Row));
+		expect(retired.map((r) => r.id)).toEqual([]);
+		expect(sets.get("entry-ide-flags")).toEqual([]);
 	});
 });
