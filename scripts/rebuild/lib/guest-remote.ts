@@ -144,11 +144,10 @@ export function inGuest(
 		script,
 		timeoutSeconds,
 	);
-	if (result.status !== 0) {
+	if (result.status !== 0)
 		throw new Error(
-			`guest script exited ${result.status}: ${result.stderr.trim().slice(-2000)}`,
+			guestExitMessage(result.status, result.stderr, result.stdout),
 		);
-	}
 	return result.stdout;
 }
 
@@ -199,3 +198,13 @@ export function hostMeasure(target: string): HostMeasure {
 /** The disk floor on the guest host and the critical memory-pressure level. */
 export const HOST_DISK_FLOOR_GIB = 20;
 export const PRESSURE_CRITICAL = 4;
+
+/** The error text of a failed guest script: its error stream, then the end of its output. */
+export function guestExitMessage(
+	status: number | null,
+	stderr: string,
+	stdout: string,
+): string {
+	const out = stdout.trim().slice(-600);
+	return `guest script exited ${status}: ${stderr.trim().slice(-2000)}${out ? ` | output: ${out}` : ""}`;
+}
