@@ -19,8 +19,8 @@ describe("Escape reaches the field that holds focus", () => {
 
 	test("the Scratchpad dismisses on Escape only through the pure rule", () => {
 		const install = swiftBlock(monitor, "func installEscapeMonitor()");
-		const escape = swiftBlock(install, "if event.keyCode == 0x35");
-		expect(escape).toContain("self.dismiss()");
+		const escapeBranch = swiftBlock(install, "if event.keyCode == 0x35");
+		expect(escapeBranch).toContain("self.dismiss()");
 		expect(install).toContain(
 			"Self.shouldDismissForEscape(\n                    eventWindowIsPanel: event.window === panel,\n                    eventWindowFirstResponder: event.window?.firstResponder",
 		);
