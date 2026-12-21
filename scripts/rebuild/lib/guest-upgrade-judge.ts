@@ -854,6 +854,20 @@ function configPathRow(row: Row, ctx: JudgeContext, altTerm: string): Verdict {
 	return verdict(row.id, `${a.run}+${b.run}`, out);
 }
 
+/** Why a row stays pending before any record is read, or null. */
+function pendingReason(row: Row): string | null {
+	const fixed =
+		TRANSPORT_ROWS[row.id] ??
+		PERSON_ROWS[row.id] ??
+		DECISION_ROWS[row.id] ??
+		CHECK_REASON[row.check];
+	if (fixed) return fixed;
+	const after = successorDecision(row.id);
+	return after
+		? `a successor of a row decision ${after} retired: waits for a guest upgrade run of a candidate built after that decision, because the committed records hold an earlier one`
+		: null;
+}
+
 /** The verdict of one row. */
 export function judgeRow(
 	row: Row,
@@ -861,18 +875,8 @@ export function judgeRow(
 	altTerm: string,
 ): Verdict {
 	const id = row.id;
-	const fixed =
-		TRANSPORT_ROWS[id] ??
-		PERSON_ROWS[id] ??
-		DECISION_ROWS[id] ??
-		CHECK_REASON[row.check];
-	if (fixed) return pending(id, fixed);
-	const after = successorDecision(id);
-	if (after)
-		return pending(
-			id,
-			`a successor of a row decision ${after} retired: waits for a guest upgrade run of a candidate built after that decision, because the committed records hold an earlier one`,
-		);
+	const waits = pendingReason(row);
+	if (waits) return pending(id, waits);
 	if (id.startsWith("UPG-pref.") || id.startsWith("UPG-app-support."))
 		return displayRow(row, ctx);
 	if (CONFIG_ROWS.has(id)) return configRow(row, ctx);
