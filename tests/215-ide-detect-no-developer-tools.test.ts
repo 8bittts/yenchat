@@ -22,10 +22,7 @@ import {
 	RUN_DIR,
 	systemToolsScript,
 } from "../scripts/rebuild/lib/guest-run";
-import {
-	createIdeTemp,
-	IDE_CLI_SLOW_TEST_TIMEOUT_MS,
-} from "./fixtures/ide-temp";
+import { CLI_SLOW_TEST_TIMEOUT_MS, createCliTemp } from "./fixtures/cli-temp";
 
 // On a Mac without the Command Line Tools, every name below in /usr/bin is a
 // shim: running it opens the system dialog that offers to install the tools,
@@ -115,7 +112,7 @@ const DEVELOPER_TOOL_SHIMS = [
 	"yacc",
 ];
 
-const { ideTemp } = createIdeTemp();
+const { cliTemp: ideTemp } = createCliTemp();
 const repoRoot = process.cwd();
 const yenBin = join(repoRoot, "yen-cli/bin/yen");
 const integrationDir = join(
@@ -395,7 +392,7 @@ describe("the first-prompt detect starts no developer-tool shim", () => {
 			}
 			expect(shimCalls(sandbox)).toEqual([]);
 		},
-		IDE_CLI_SLOW_TEST_TIMEOUT_MS,
+		CLI_SLOW_TEST_TIMEOUT_MS,
 	);
 
 	test(
@@ -459,7 +456,7 @@ describe("the first-prompt detect starts no developer-tool shim", () => {
 			}
 			expect(shimCalls(sandbox)).toEqual([]);
 		},
-		IDE_CLI_SLOW_TEST_TIMEOUT_MS,
+		CLI_SLOW_TEST_TIMEOUT_MS,
 	);
 
 	test("the descendant scan gives up past its directory budget", () => {
@@ -594,7 +591,7 @@ describe("the shell integration's first prompt starts no developer-tool shim", (
 				);
 				expect(shimCalls(sandbox)).toEqual([]);
 			},
-			IDE_CLI_SLOW_TEST_TIMEOUT_MS,
+			CLI_SLOW_TEST_TIMEOUT_MS,
 		);
 	}
 });
@@ -772,7 +769,7 @@ describe("the guest probe runs the checkout's CLI beside the installed app", () 
 			expect(result.stdout).toContain("probe_identity=0\n");
 			expect(result.stdout).toContain("marker=probe\n");
 		},
-		IDE_CLI_SLOW_TEST_TIMEOUT_MS,
+		CLI_SLOW_TEST_TIMEOUT_MS,
 	);
 
 	test("the system-tools step names every file with the shim's digest and records find", () => {
