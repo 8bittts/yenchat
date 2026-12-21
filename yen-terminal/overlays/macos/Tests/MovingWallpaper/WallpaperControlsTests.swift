@@ -3,7 +3,8 @@ import Foundation
 import Testing
 @testable import YEN
 
-/// The Settings wallpaper buttons: Demo, Remove, and the state the row shows.
+/// The Settings wallpaper buttons: Demo, Remove, and the state the row shows,
+/// failures and loading included.
 @MainActor
 @Suite(.serialized)
 struct WallpaperControlsTests {
@@ -90,7 +91,7 @@ struct WallpaperControlsTests {
         #expect(DemoWallpapers.cachedURL("test-02.mp4", in: cache) == nil)
     }
 
-    @Test func aCancelledRequestCannotOpenItsLoadingOverlay() async {
+    @Test func aCancelledRequestNeverStarts() async {
         defer { cleanUp() }
         let requests = WallpaperRequestCoordinator()
         var started = false
@@ -98,6 +99,69 @@ struct WallpaperControlsTests {
         requests.cancelAll()
         await task.value
         #expect(!started)
+    }
+
+    // MARK: - The row's caution and hint
+
+    @Test func eachIssueMapsToItsCautionAndAction() {
+        let issues: [WallpaperIssue] = [
+            .photos(.accessDenied),
+            .photos(.noVideos),
+            .photos(.exportFailed),
+            .demoUnavailable("The demo video could not be downloaded."),
+            .unsupportedFile,
+            .playbackFailed(fileName: "loop.mp4", reason: "The wallpaper file is missing."),
+        ]
+        for issue in issues {
+            #expect(!issue.text.isEmpty, "\(issue)")
+        }
+        // Only missing Photos access has a fix outside the row's own buttons.
+        #expect(issues.compactMap(\.action) == [.openPhotosSettings])
+        #expect(WallpaperIssueAction.openPhotosSettings.title == "Open Settings")
+        #expect(WallpaperIssueAction.openPhotosSettings.urlCandidates.allSatisfy { $0.hasSuffix("?Privacy_Photos") })
+        #expect(WallpaperIssue.playbackFailed(fileName: "loop.mp4", reason: "The wallpaper file is missing.").text
+            == "loop.mp4 did not play. The wallpaper file is missing.")
+        #expect(WallpaperIssue.demoUnavailable("Try again later.").text == "Try again later.")
+    }
+
+    @Test func theHintShowsTheLoadingStateWhileARequestRuns() {
+        var state = WallpaperControlsState()
+        #expect(WallpaperRowStatus.hint(for: state) == WallpaperRowStatus.idleHint)
+        state.activity = .loadingDemo
+        #expect(WallpaperRowStatus.hint(for: state) == "Loading Demo…")
+        state.activity = .shufflingPhotos
+        #expect(WallpaperRowStatus.hint(for: state) == "Shuffling Photos…")
+        // A failure is the caution's text, not the hint.
+        state.activity = nil
+        state.issue = .unsupportedFile
+        #expect(WallpaperRowStatus.hint(for: state) == WallpaperRowStatus.idleHint)
+    }
+
+    /// A file the engine cannot play once raised a modal alert, which would
+    /// hang this test. It is now state the row shows, until the next source.
+    @Test func anUnsupportedFileIsTheRowsCautionAndNoAlert() throws {
+        defer { cleanUp() }
+        try #require(!NSScreen.screens.isEmpty)
+        let text = folder.appendingPathComponent("notes.txt")
+        try Data("not a video".utf8).write(to: text)
+        let manager = WallpaperManager(persistenceStore: store)
+        defer { manager.tearDown() }
+        var changes = 0
+        manager.onChange = { changes += 1 }
+
+        manager.setWallpaper(url: text)
+
+        #expect(manager.controlsState.issue == .unsupportedFile)
+        #expect(manager.controlsState.fileName == nil)
+        #expect(changes > 0, "the Settings row must hear about the failure")
+
+        manager.setWallpaper(url: wallpaper)
+        #expect(manager.controlsState.issue == nil)
+        #expect(manager.controlsState.fileName == "loop.gif")
+
+        manager.setWallpaper(url: text)
+        manager.clearCurrentWallpaper()
+        #expect(manager.controlsState.issue == nil, "Remove clears the caution")
     }
 
     // MARK: - Remove and state

@@ -52,6 +52,8 @@ remove_overlay_retired_files web-preview
 remove_overlay_retired_files screenshot
 # The 2.000 trim removed the moving wallpaper's YouTube source and yt-dlp.
 remove_overlay_retired_files wallpaper-youtube
+# The wallpaper shows its loading state in its Settings row, not in a panel.
+remove_overlay_retired_files wallpaper-surfaces
 # Dictation asks for its permissions in Settings > Dictation; the onboarding
 # window and its launch hook are gone.
 remove_overlay_retired_files onboarding

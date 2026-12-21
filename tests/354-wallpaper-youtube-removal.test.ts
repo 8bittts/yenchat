@@ -125,13 +125,14 @@ describe("Moving wallpaper: the YouTube source is removed", () => {
 			extras.matchAll(/command\("([^"]+)"/g),
 			(m) => m[1],
 		);
+		// Remove sits beside the file it removes (tests/417).
 		expect(titles).toEqual([
 			"Demo",
 			"Choose File…",
 			"From Photos…",
 			"Shuffle Photos",
-			"Remove",
 		]);
+		expect(extras).toContain('Button("Remove")');
 		expect(extras).not.toMatch(/YouTube|Downloading…|cancelDownload/);
 	});
 

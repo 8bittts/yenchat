@@ -93,7 +93,7 @@ struct SettingsPermissionRow: View {
 }
 
 /// A caution line inside a section.
-private struct SettingsStudioCaution: View {
+struct SettingsStudioCaution: View {
     let text: String
 
     var body: some View {

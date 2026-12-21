@@ -64,6 +64,7 @@ final class DesktopExtras: ObservableObject {
     private func stopWallpaper() {
         wallpaper?.stop()
         wallpaper = nil
+        wallpaperState = WallpaperControlsState()
     }
 
     func stop() {
@@ -137,16 +138,26 @@ struct MovingWallpaperPreference: View {
     @ObservedObject private var extras = DesktopExtras.shared
     var body: some View {
         Toggle(isOn: Binding(get: { extras.showsWallpaper }, set: extras.setWallpaper)) {
-            SettingsStudioLabel(title: "Moving Wallpaper", hint: "Play a video or GIF behind your desktop icons.")
+            SettingsStudioLabel(title: "Moving Wallpaper", hint: WallpaperRowStatus.hint(for: extras.wallpaperState))
         }
         .accessibilityLabel("Moving Wallpaper")
         if extras.showsWallpaper {
+            if let issue = extras.wallpaperState.issue {
+                VStack(alignment: .leading, spacing: SettingsSpacing.controlSpacing) {
+                    SettingsStudioCaution(text: issue.text)
+                    if let action = issue.action {
+                        Button(action.title) { SystemSettingsOpener.open(candidates: action.urlCandidates) }
+                            .accessibilityHint(action.accessibilityHint)
+                    }
+                }
+            }
             WallpaperControlRows(state: extras.wallpaperState, run: extras.wallpaperAction)
         }
     }
 }
 
-/// The wallpaper commands as buttons, shown while Moving Wallpaper is on.
+/// The wallpaper commands, shown while Moving Wallpaper is on. Remove sits
+/// beside the file it removes, so every grid row holds 2 buttons (tests/417).
 private struct WallpaperControlRows: View {
     let state: WallpaperControlsState
     let run: ((WallpaperControls) -> Void) -> Void
@@ -159,20 +170,24 @@ private struct WallpaperControlRows: View {
     var body: some View {
         if let fileName = state.fileName {
             LabeledContent("Showing") {
-                Text(fileName)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: SettingsSpacing.controlSpacing) {
+                    Text(fileName)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .foregroundStyle(.secondary)
+                    Button("Remove") { run { $0.remove() } }
+                        .help(removeHelp)
+                }
             }
         }
 
         LazyVGrid(columns: columns, spacing: SettingsSpacing.controlSpacing) {
             command("Demo", symbol: "sparkles", help: "Play a random sample video from yen.chat.") { $0.playDemo() }
-            command("Choose File…", symbol: "folder", help: "Choose a video or GIF on this Mac.") { $0.chooseFile() }
+            command("Choose File…", symbol: "folder", help: "Choose a video or GIF on this Mac.") { controls in
+                if let window = SettingsController.shared.window { controls.chooseFile(sheetFor: window) }
+            }
             command("From Photos…", symbol: "photo.on.rectangle", help: "Choose a video from Photos.") { $0.choosePhotos() }
             command("Shuffle Photos", symbol: "shuffle", help: "Play a random video from Photos.") { $0.shufflePhotos() }
-            command("Remove", symbol: "trash", help: removeHelp) { $0.remove() }
-                .disabled(state.fileName == nil)
             command(state.isPaused ? "Resume" : "Pause",
                     symbol: state.isPaused ? "play.fill" : "pause.fill",
                     help: "Pause or resume playback.") { $0.togglePause() }

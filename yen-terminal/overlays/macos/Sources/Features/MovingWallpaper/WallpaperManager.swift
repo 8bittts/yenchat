@@ -23,14 +23,13 @@ final class WallpaperManager {
     private var activeSpaceIDs: [CGDirectDisplayID: UInt64] = [:]
     /// Each listed display's Spaces in the system's order, from the last snapshot.
     private var orderedSpaceIDs: [CGDirectDisplayID: [UInt64]] = [:]
-    /// Files already reported as unplayable, so each one alerts once until it
-    /// is assigned again.
-    private var reportedPlaybackFailures: Set<String> = []
+    /// What the Settings row shows while a request runs, and after a failure.
+    private var activity: WallpaperActivity?
+    private var issue: WallpaperIssue?
 
     // MARK: - Collaborators
 
     private let router = WallpaperWindowRouter()
-    private let loadingOverlay = LoadingOverlayController()
     private let requestCoordinator = WallpaperRequestCoordinator()
     private let persistenceStore: WallpaperPersistenceStore
     /// The system's Spaces per display; tests hand in their own.
@@ -79,13 +78,6 @@ final class WallpaperManager {
         NSScreen.screens.compactMap(\.displayID)
     }
 
-    /// Resolve the `NSScreen` for a target display, or nil (→ main screen) for the
-    /// all-desktops / no-target case.
-    private func screen(for displayID: CGDirectDisplayID?) -> NSScreen? {
-        guard let displayID else { return nil }
-        return NSScreen.screens.first { $0.displayID == displayID }
-    }
-
     private func refreshManagedDisplaySpaces() {
         let snapshot = spacesSnapshot()
         activeSpaceIDs = snapshot.activeSpaceByDisplayID
@@ -120,7 +112,9 @@ final class WallpaperManager {
             isMuted: isMuted,
             isPaused: isPaused,
             hasAnyWallpaper: !state.isEmpty,
-            fileName: currentFileName
+            fileName: currentFileName,
+            activity: activity,
+            issue: issue
         )
     }
 
@@ -136,16 +130,32 @@ final class WallpaperManager {
         displayID.map { .desktop(desktopKey(for: $0)) } ?? .allDesktops
     }
 
-    /// Cancel the in-flight request for one target and dismiss the UI it raised.
+    /// Cancel the in-flight request for one target and clear the state it showed.
     private func cancelAssignment(for target: WallpaperAssignmentTarget) {
         requestCoordinator.cancel(target)
-        loadingOverlay.hide()
+        setActivity(nil)
     }
 
     /// Cancel every in-flight request.
     private func cancelAllRequests() {
         requestCoordinator.cancelAll()
-        loadingOverlay.hide()
+        setActivity(nil)
+    }
+
+    private func setActivity(_ newActivity: WallpaperActivity?) {
+        guard activity != newActivity else { return }
+        activity = newActivity
+        if let newActivity { WallpaperPresentation.announce(newActivity.message) }
+        onChange?()
+    }
+
+    /// Keeps a failure for the Settings row. Only a request the user started
+    /// speaks, so a playback failure behind closed Settings stays quiet.
+    private func report(_ newIssue: WallpaperIssue?, announce: Bool = false) {
+        guard issue != newIssue else { return }
+        issue = newIssue
+        if announce, let newIssue { WallpaperPresentation.announce(newIssue.text) }
+        onChange?()
     }
 
     /// A file that Remove would clear. A secondary display can have the only
@@ -157,19 +167,19 @@ final class WallpaperManager {
 
     // MARK: - Sources
 
-    /// Open file picker and assign result.
-    func selectFile(for displayID: CGDirectDisplayID? = nil) {
-        WallpaperPresentation.withForegroundActivation {
-            let panel = NSOpenPanel()
-            // Exactly the types `WallpaperFileType` plays; `.movie` would admit
-            // formats such as AVI that the app then rejects.
-            panel.allowedContentTypes = WallpaperFileType.allowedContentTypes
-            panel.allowsMultipleSelection = false
-            panel.canChooseDirectories = false
-            panel.message = "Choose a GIF or video file to use as your wallpaper."
+    /// Open the file chooser as a sheet on `window` and assign the result.
+    func selectFile(sheetFor window: NSWindow, for displayID: CGDirectDisplayID? = nil) {
+        let panel = NSOpenPanel()
+        // Exactly the types `WallpaperFileType` plays; `.movie` would admit
+        // formats such as AVI that the app then rejects.
+        panel.allowedContentTypes = WallpaperFileType.allowedContentTypes
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.message = "Choose a GIF or video file to use as your wallpaper."
 
-            guard panel.runModal() == .OK, let url = panel.url else { return }
-            setWallpaper(url: url, for: displayID)
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url, let self else { return }
+            self.setWallpaper(url: url, for: displayID)
         }
     }
 
@@ -184,18 +194,19 @@ final class WallpaperManager {
     func shuffleFromPhotos(for displayID: CGDirectDisplayID? = nil) {
         let target = assignmentTarget(for: displayID)
         let originSpaceID = displayID.map { currentSpaceID(for: $0) }
+        report(nil)
         requestCoordinator.start(for: target) { [weak self] token in
             guard let self else { return }
-            loadingOverlay.show(message: "Shuffling…", on: screen(for: displayID))
+            setActivity(.shufflingPhotos)
             let outcome = await PhotosService.shuffle()
             guard requestCoordinator.isCurrent(token, for: target) else { return }
-            loadingOverlay.hide()
+            setActivity(nil)
 
             switch outcome {
             case .video(let url):
                 applyWallpaper(url: url, for: displayID, spaceID: originSpaceID)
             case .failed(let failure):
-                WallpaperPresentation.showAlert(title: failure.alertTitle, message: failure.alertMessage)
+                report(.photos(failure), announce: true)
             }
         }
     }
@@ -211,18 +222,19 @@ final class WallpaperManager {
         }
         let target = assignmentTarget(for: displayID)
         let originSpaceID = displayID.map { currentSpaceID(for: $0) }
+        report(nil)
         requestCoordinator.start(for: target) { [weak self] token in
             guard let self else { return }
-            loadingOverlay.show(message: "Loading Demo…", on: screen(for: displayID))
+            setActivity(.loadingDemo)
             let outcome = await DemoWallpapers.download(name)
             guard requestCoordinator.isCurrent(token, for: target) else { return }
-            loadingOverlay.hide()
+            setActivity(nil)
 
             switch outcome {
             case .video(let url):
                 applyWallpaper(url: url, for: displayID, spaceID: originSpaceID)
             case .failed(let message):
-                WallpaperPresentation.showAlert(title: "Demo Unavailable", message: message, style: .warning)
+                report(.demoUnavailable(message), announce: true)
             }
         }
     }
@@ -233,15 +245,12 @@ final class WallpaperManager {
         spaceID: UInt64? = nil
     ) {
         guard WallpaperFileType.detect(for: url) != nil else {
-            WallpaperPresentation.showAlert(
-                title: "Unsupported File",
-                message: "Choose a GIF or video file (.gif, .mp4, .mov, or .m4v)."
-            )
+            report(.unsupportedFile, announce: true)
             return
         }
 
         isPaused = false
-        reportedPlaybackFailures.remove(url.path(percentEncoded: false))
+        issue = nil
         state.assign(
             WallpaperEntry(localURL: url),
             mode: mode,
@@ -260,8 +269,7 @@ final class WallpaperManager {
         let path = url.path(percentEncoded: false)
         // The full path names the user's folders, so only the file name is public.
         WallpaperLog.playback.error("Playback failed for \(url.lastPathComponent, privacy: .public) (\(path, privacy: .private(mask: .hash))): \(message, privacy: .public)")
-        guard reportedPlaybackFailures.insert(path).inserted else { return }
-        WallpaperPresentation.showAlert(title: "Playback Failed", message: message, style: .warning)
+        report(.playbackFailed(fileName: url.lastPathComponent, reason: message))
     }
 
     // MARK: - Removal, Mode, Playback
@@ -276,6 +284,7 @@ final class WallpaperManager {
         // Settings starts one request for every display together. Cancel it
         // before clearing individual desktops so a late result stays discarded.
         cancelAssignment(for: .allDesktops)
+        issue = nil
         for displayID in connectedDisplayIDs {
             let key = desktopKey(for: displayID)
             requestCoordinator.cancel(.desktop(key))
@@ -292,6 +301,7 @@ final class WallpaperManager {
         // which must not outlive the wallpapers they belong to.
         tearDownWindows()
         state = WallpaperState()
+        issue = nil
         saveState()
     }
 

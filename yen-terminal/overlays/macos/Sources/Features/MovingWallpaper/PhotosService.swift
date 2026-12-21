@@ -2,28 +2,20 @@ import AVFoundation
 import Photos
 import os
 
-/// Why a Photos shuffle produced no video, with the alert copy that explains it.
+/// Why a Photos shuffle produced no video, with the line the Settings row shows.
 enum PhotosShuffleFailure: Equatable {
     case accessDenied
     case noVideos
     case exportFailed
 
-    var alertTitle: String {
-        switch self {
-        case .accessDenied: "Photos Access Needed"
-        case .noVideos: "No Videos Found"
-        case .exportFailed: "Couldn't Shuffle"
-        }
-    }
-
-    var alertMessage: String {
+    var message: String {
         switch self {
         case .accessDenied:
-            "Allow Photos access in System Settings to shuffle videos as wallpaper."
+            "YEN cannot read Photos. Allow Photos access in System Settings to shuffle videos."
         case .noVideos:
-            "Add a video to your Photos library, then try Shuffle from Photos again."
+            "Photos has no videos. Add a video to your library, then shuffle again."
         case .exportFailed:
-            "YEN couldn't export a video from Photos. Try again, or choose a video with Choose from Photos."
+            "YEN could not export a video from Photos. Shuffle again, or pick one with From Photos."
         }
     }
 }

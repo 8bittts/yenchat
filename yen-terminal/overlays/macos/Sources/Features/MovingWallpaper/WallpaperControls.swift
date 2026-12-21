@@ -39,7 +39,7 @@ final class WallpaperControls {
     // Desktop mode, and to every desktop otherwise.
 
     func playDemo() { wallpaperManager.playDemo() }
-    func chooseFile() { wallpaperManager.selectFile() }
+    func chooseFile(sheetFor window: NSWindow) { wallpaperManager.selectFile(sheetFor: window) }
     func shufflePhotos() { wallpaperManager.shuffleFromPhotos() }
     func choosePhotos() { presentPhotosPicker(for: nil) }
     func remove() { wallpaperManager.clearCurrentWallpaper() }
