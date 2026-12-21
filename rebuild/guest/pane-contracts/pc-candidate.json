@@ -6,9 +6,9 @@
 		"bios.function": "yes",
 		"clip.data": "none",
 		"clip.ran": "yes",
-		"exit.context": "on",
 		"exit.ended": "yes",
 		"exit.left": "0",
+		"exit.running": "yes",
 		"hist.default": "0",
 		"hist.last": "yes",
 		"hist.recorded": "yes",
@@ -26,14 +26,14 @@
 		"ide.inside": "yes",
 		"ide.off-detects": "0",
 		"ide.on-detected": "yes",
-		"ide.outside": "no",
+		"ide.outside": "yes",
 		"main.ssh-function": "no",
 		"res-missing.exit": "1",
 		"res-missing.no-app": "yes",
 		"res-missing.solutions": "3",
 		"res-missing.text": "yes",
 		"res.path-unused": "yes",
-		"res.synthetic": "no",
+		"res.synthetic": "yes",
 		"retired.bash": "4",
 		"retired.zsh": "4",
 		"sshenv.argv": "yes",
@@ -55,7 +55,7 @@
 		"token.sampled": "yes",
 		"token.text": "absent",
 		"token.total": "1234",
-		"version.cli": "0",
+		"version.cli": "3",
 		"version.env": "yes",
 		"version.term": "yes",
 		"yenide.calls": "yes"
@@ -71,8 +71,8 @@
 		"cleanup": {
 			"deleted": true,
 			"host_after": {
-				"disk_free_gib": 74,
-				"memory_free_percent": 73,
+				"disk_free_gib": 75,
+				"memory_free_percent": 70,
 				"pressure_level": 1
 			},
 			"stop_seconds": 9
@@ -97,7 +97,7 @@
 			"p_bios.function": "yes",
 			"p_clip.data": "none",
 			"p_clip.ran": "yes",
-			"p_exit.context": "on",
+			"p_exit.running": "yes",
 			"p_hist.default": "0",
 			"p_hist.last": "yes",
 			"p_hist.recorded": "yes",
@@ -115,10 +115,10 @@
 			"p_ide.inside": "yes",
 			"p_ide.off-detects": "0",
 			"p_ide.on-detected": "yes",
-			"p_ide.outside": "no",
+			"p_ide.outside": "yes",
 			"p_main.ssh-function": "no",
 			"p_res.path-unused": "yes",
-			"p_res.synthetic": "no",
+			"p_res.synthetic": "yes",
 			"p_retired.bash": "4",
 			"p_retired.zsh": "4",
 			"p_sshenv.argv": "yes",
@@ -133,7 +133,7 @@
 			"p_ti-miss.term": "xterm-yen",
 			"p_ti-notic.term": "xterm-256color",
 			"p_ti-notic.warning": "yes",
-			"p_version.cli": "0",
+			"p_version.cli": "3",
 			"p_version.env": "yes",
 			"p_version.term": "yes",
 			"p_yenide.calls": "yes",
@@ -141,6 +141,7 @@
 		},
 		"pc-end-1": {
 			"ended_1": "yes",
+			"exit_left_after": "0",
 			"marker": "pc-end-1",
 			"p_exit.ended": "yes",
 			"p_exit.left": "0"
@@ -157,25 +158,34 @@
 			"ended_4": "yes",
 			"marker": "pc-end-4"
 		},
+		"pc-end-5": {
+			"ended_5": "yes",
+			"marker": "pc-end-5"
+		},
 		"pc-launch-1": {
-			"app_pid_1": "1315",
+			"app_pid_1": "1331",
 			"marker": "pc-launch-1",
 			"sessions_1": "0"
 		},
 		"pc-launch-2": {
-			"app_pid_2": "3118",
+			"app_pid_2": "2784",
 			"marker": "pc-launch-2",
 			"sessions_2": "0"
 		},
 		"pc-launch-3": {
-			"app_pid_3": "3318",
+			"app_pid_3": "2985",
 			"marker": "pc-launch-3",
 			"sessions_3": "0"
 		},
 		"pc-launch-4": {
-			"app_pid_4": "3564",
+			"app_pid_4": "3233",
 			"marker": "pc-launch-4",
 			"sessions_4": "0"
+		},
+		"pc-launch-5": {
+			"app_pid_5": "3792",
+			"marker": "pc-launch-5",
+			"sessions_5": "0"
 		},
 		"pc-panes-1": {
 			"marker": "pc-panes-1",
@@ -183,8 +193,7 @@
 			"pane_exit": "done",
 			"pane_hist": "done",
 			"pane_ide": "done",
-			"pane_main": "done",
-			"pane_res": "done"
+			"pane_main": "done"
 		},
 		"pc-panes-2": {
 			"marker": "pc-panes-2",
@@ -197,6 +206,10 @@
 		"pc-panes-4": {
 			"marker": "pc-panes-4",
 			"pane_clip": "done"
+		},
+		"pc-panes-5": {
+			"marker": "pc-panes-5",
+			"pane_res": "done"
 		},
 		"pc-resources": {
 			"marker": "pc-resources",
