@@ -516,8 +516,8 @@ private struct SplitPaneLabelView: View {
                 }
                 .buttonStyle(.plain)
                 .opacity(isHovering ? 0.85 : 0.55)
-                .help("Rename split label")
-                .accessibilityLabel("Rename split label: \(title)")
+                .help("Rename Pane…")
+                .accessibilityLabel("Rename Pane: \(title)")
             }
             .foregroundStyle(headerTextColor)
             .background {
@@ -559,7 +559,7 @@ private struct SplitPaneLabelView: View {
                 onCancel: { endLabelEdit(.cancel) },
                 onFocusLost: { endLabelEdit(.focusLoss) }
             )
-            .accessibilityLabel("Change Split Label")
+            .accessibilityLabel("Rename Pane")
             .accessibilityHint("Leave blank to use the automatic pane label.")
         }
         .padding(.leading, YENDesignTokens.contentInset)

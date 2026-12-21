@@ -189,7 +189,7 @@ struct TerminalCommandPaletteView: View {
         suppressSurfaceRefocusOnDismiss = Self.shouldSuppressSurfaceRefocusOnDismiss(for: id)
     }
 
-    func presentSplitLabelRenamePrompt() {
+    func beginPaneRename() {
         restoreSurfaceFocusThen {
             surfaceView.beginSplitPaneLabelEdit()
         }
@@ -209,7 +209,7 @@ struct TerminalCommandPaletteView: View {
     }
 
     /// Re-focuses the terminal surface, then runs `prompt` on the main queue. Shared by the
-    /// split-label / title / tab-title rename prompts; the per-prompt trailing call stays at the site.
+    /// pane, terminal title and tab title renames; the per-rename trailing call stays at the site.
     private func restoreSurfaceFocusThen(_ prompt: @escaping @MainActor () -> Void) {
         suppressSurfaceRefocusOnDismiss = true
         DispatchQueue.main.async {

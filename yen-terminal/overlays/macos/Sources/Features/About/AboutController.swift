@@ -45,7 +45,7 @@ final class AboutController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = ""
+        window.title = "About YEN"
         window.contentView = NSHostingView(rootView: AboutView())
         window.center()
         window.isReleasedWhenClosed = false

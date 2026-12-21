@@ -379,9 +379,9 @@ struct TabSidebarBehaviorTests {
 
 		#expect(descriptor.label == "Repo, ~/src/yenchat, main, Building, Command 3")
 		#expect(descriptor.value == "Selected")
-		#expect(descriptor.hint == "Opens this tab. Use the Rename action or context menu to rename.")
+		#expect(descriptor.hint == "Opens this tab. Use the Rename Tab action or the context menu to rename it.")
 		#expect(descriptor.showsRenameAction)
-		#expect(TabSidebarRowAccessibilityDescriptor.renameActionName == "Rename")
+		#expect(TabSidebarRowAccessibilityDescriptor.renameActionName == "Rename Tab")
 	}
 
 	@Test func rowAccessibilityDescriptorSuppressesRenameActionWhileEditing() {

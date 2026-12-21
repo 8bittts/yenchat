@@ -358,13 +358,13 @@
                                     <action selector="toggleCommandPalette:" target="-1" id="FcT-XD-gM1"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Change Tab Title..." id="iac-lh-Cl7">
+                            <menuItem title="Rename Tab…" id="iac-lh-Cl7">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="changeTabTitle:" target="-1" id="Jhl-9P-bMj"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Change Title..." id="24I-xg-qIq">
+                            <menuItem title="Change Terminal Title…" id="24I-xg-qIq">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="changeTitle:" target="-1" id="XuL-QB-Q9l"/>
@@ -383,7 +383,6 @@
                                     <action selector="toggleQuickTerminal:" target="bbz-4X-AYv" id="qDV-sz-Agc"/>
                                 </connections>
                             </menuItem>
-                            <menuItem isSeparatorItem="YES" id="bC9-n9-RbJ"/>
                             <menuItem title="Terminal Inspector" id="QwP-M5-fvh">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
@@ -422,47 +421,47 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="rlu-tP-x0P"/>
-                            <menuItem title="Zoom Split" id="oPd-mn-IEH">
+                            <menuItem title="Zoom Pane" id="oPd-mn-IEH">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="splitZoom:" target="-1" id="g0e-Ls-D7L"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Select Previous Split" id="Lic-px-1wg">
+                            <menuItem title="Select Previous Pane" id="Lic-px-1wg">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="splitMoveFocusPrevious:" target="-1" id="ip5-6M-66n"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Select Next Split" id="bD7-ei-wKU">
+                            <menuItem title="Select Next Pane" id="bD7-ei-wKU">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="splitMoveFocusNext:" target="-1" id="FSV-0l-3VR"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Select Split" id="dos-9S-LXC">
+                            <menuItem title="Select Pane" id="dos-9S-LXC">
                                 <modifierMask key="keyEquivalentModifierMask"/>
-                                <menu key="submenu" title="Select Split" id="8tg-60-ZSU">
+                                <menu key="submenu" title="Select Pane" id="8tg-60-ZSU">
                                     <items>
-                                        <menuItem title="Select Split Above" id="0yU-hC-8xF">
+                                        <menuItem title="Select Pane Above" id="0yU-hC-8xF">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
                                                 <action selector="splitMoveFocusAbove:" target="-1" id="0Y7-7I-yQO"/>
                                             </connections>
                                         </menuItem>
-                                        <menuItem title="Select Split Below" id="QDz-d9-CBr">
+                                        <menuItem title="Select Pane Below" id="QDz-d9-CBr">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
                                                 <action selector="splitMoveFocusBelow:" target="-1" id="9yp-du-tEq"/>
                                             </connections>
                                         </menuItem>
-                                        <menuItem title="Select Split Left" id="cTK-oy-KuV">
+                                        <menuItem title="Select Pane Left" id="cTK-oy-KuV">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
                                                 <action selector="splitMoveFocusLeft:" target="-1" id="BZI-DX-ly3"/>
                                             </connections>
                                         </menuItem>
-                                        <menuItem title="Select Split Right" id="upj-mc-L7X">
+                                        <menuItem title="Select Pane Right" id="upj-mc-L7X">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
                                                 <action selector="splitMoveFocusRight:" target="-1" id="ELo-QZ-O6q"/>
@@ -471,11 +470,11 @@
                                     </items>
                                 </menu>
                             </menuItem>
-                            <menuItem title="Resize Split" id="BJO-3W-fkO" userLabel="Resize Split">
+                            <menuItem title="Resize Pane" id="BJO-3W-fkO" userLabel="Resize Pane">
                                 <modifierMask key="keyEquivalentModifierMask"/>
-                                <menu key="submenu" title="Resize Split" id="t7T-Ti-0im">
+                                <menu key="submenu" title="Resize Pane" id="t7T-Ti-0im">
                                     <items>
-                                        <menuItem title="Equalize Splits" id="3gH-VD-vL9">
+                                        <menuItem title="Equalize Panes" id="3gH-VD-vL9">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>
                                                 <action selector="equalizeSplits:" target="-1" id="RE0-hS-YLf"/>

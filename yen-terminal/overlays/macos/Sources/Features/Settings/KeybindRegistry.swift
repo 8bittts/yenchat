@@ -7,7 +7,7 @@ enum KeybindCategory: String, CaseIterable {
     case terminal = "Terminal"
     case window = "Window"
     case tabs = "Tabs"
-    case splits = "Splits"
+    case splits = "Panes"
     case navigation = "Navigation"
     case font = "Font"
     case search = "Search"
@@ -345,7 +345,7 @@ enum KeybindRegistry {
         entries.append(keybind("close_all_windows", "Close All Windows", .window, cmd: true, option: true, shift: true, key: "w"))
         entries.append(keybind("toggle_fullscreen", "Toggle Fullscreen", .window, cmd: true, key: "enter"))
         entries.append(keybind("toggle_fullscreen", "Toggle Fullscreen (Alt)", .window, cmd: true, ctrl: true, key: "f"))
-        entries.append(keybind("toggle_split_zoom", "Toggle Split Zoom", .window, cmd: true, shift: true, key: "enter"))
+        entries.append(keybind("toggle_split_zoom", "Toggle Pane Zoom", .window, cmd: true, shift: true, key: "enter"))
         entries.append(keybind("toggle_command_palette", "Command Palette", .window, cmd: true, shift: true, key: "p"))
         entries.append(keybind("inspector:toggle", "Toggle Inspector", .window, cmd: true, option: true, key: "i"))
 
@@ -363,20 +363,20 @@ enum KeybindRegistry {
         entries.append(keybind("goto_tab:8", "Tab 8", .tabs, cmd: true, key: "8"))
         entries.append(keybind("last_tab", "Last Tab", .tabs, cmd: true, key: "9"))
 
-        // -- Splits --
+        // -- Panes --
         entries.append(keybind("new_split:right", "Split Right", .splits, cmd: true, key: "d"))
         entries.append(keybind("new_split:down", "Split Down", .splits, cmd: true, shift: true, key: "d"))
-        entries.append(keybind("goto_split:previous", "Previous Split", .splits, cmd: true, key: "left_bracket"))
-        entries.append(keybind("goto_split:next", "Next Split", .splits, cmd: true, key: "right_bracket"))
-        entries.append(keybind("goto_split:up", "Split Up", .splits, cmd: true, option: true, key: "up"))
-        entries.append(keybind("goto_split:down", "Split Down (Navigate)", .splits, cmd: true, option: true, key: "down"))
-        entries.append(keybind("goto_split:left", "Split Left", .splits, cmd: true, option: true, key: "left"))
-        entries.append(keybind("goto_split:right", "Split Right (Navigate)", .splits, cmd: true, option: true, key: "right"))
-        entries.append(keybind("resize_split:up,10", "Resize Split Up", .splits, cmd: true, ctrl: true, key: "up"))
-        entries.append(keybind("resize_split:down,10", "Resize Split Down", .splits, cmd: true, ctrl: true, key: "down"))
-        entries.append(keybind("resize_split:left,10", "Resize Split Left", .splits, cmd: true, ctrl: true, key: "left"))
-        entries.append(keybind("resize_split:right,10", "Resize Split Right", .splits, cmd: true, ctrl: true, key: "right"))
-        entries.append(keybind("equalize_splits", "Equalize Splits", .splits, cmd: true, ctrl: true, key: "equal"))
+        entries.append(keybind("goto_split:previous", "Previous Pane", .splits, cmd: true, key: "left_bracket"))
+        entries.append(keybind("goto_split:next", "Next Pane", .splits, cmd: true, key: "right_bracket"))
+        entries.append(keybind("goto_split:up", "Select Pane Above", .splits, cmd: true, option: true, key: "up"))
+        entries.append(keybind("goto_split:down", "Select Pane Below", .splits, cmd: true, option: true, key: "down"))
+        entries.append(keybind("goto_split:left", "Select Pane Left", .splits, cmd: true, option: true, key: "left"))
+        entries.append(keybind("goto_split:right", "Select Pane Right", .splits, cmd: true, option: true, key: "right"))
+        entries.append(keybind("resize_split:up,10", "Resize Pane Up", .splits, cmd: true, ctrl: true, key: "up"))
+        entries.append(keybind("resize_split:down,10", "Resize Pane Down", .splits, cmd: true, ctrl: true, key: "down"))
+        entries.append(keybind("resize_split:left,10", "Resize Pane Left", .splits, cmd: true, ctrl: true, key: "left"))
+        entries.append(keybind("resize_split:right,10", "Resize Pane Right", .splits, cmd: true, ctrl: true, key: "right"))
+        entries.append(keybind("equalize_splits", "Equalize Panes", .splits, cmd: true, ctrl: true, key: "equal"))
 
         // -- Navigation --
         entries.append(keybind("scroll_to_top", "Scroll to Top", .navigation, cmd: true, key: "home"))

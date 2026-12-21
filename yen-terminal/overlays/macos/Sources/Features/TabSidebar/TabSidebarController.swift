@@ -244,8 +244,8 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             Self.persistentVisiblePreferenceKey: true,
         ])
 
+        // Joins the panel items that end the View menu, so it adds no separator.
         if let viewMenu = NSApp.mainMenu?.item(withTitle: "View")?.submenu {
-            viewMenu.addItem(NSMenuItem.separator())
             let item = NSMenuItem(
                 title: "Toggle Tab Sidebar",
                 action: #selector(toggleAction(_:)),

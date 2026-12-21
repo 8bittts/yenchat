@@ -27,7 +27,7 @@ enum TabSidebarHostingViewFactory {
 }
 
 struct TabSidebarRowAccessibilityDescriptor: Equatable {
-	static let renameActionName = "Rename"
+	static let renameActionName = "Rename Tab"
 
 	let label: String
 	let value: String
@@ -59,7 +59,7 @@ struct TabSidebarRowAccessibilityDescriptor: Equatable {
 		value = isEditingTitle ? "Editing title" : (tab.isSelected ? "Selected" : "Not selected")
 		hint = isEditingTitle
 			? "Finish or cancel the rename to return to the tab list."
-			: "Opens this tab. Use the Rename action or context menu to rename."
+			: "Opens this tab. Use the Rename Tab action or the context menu to rename it."
 		showsRenameAction = !isEditingTitle
 	}
 }
@@ -519,7 +519,7 @@ private struct TabSidebarRow: View {
 	@ViewBuilder
 	private var rowContextMenu: some View {
 		if let controller = tab.window.windowController as? TerminalController {
-			Button("Change Title...") {
+			Button("Rename Tab…") {
 				beginRenameInteraction()
 			}
 			Divider()
@@ -548,7 +548,7 @@ private struct TabSidebarRow: View {
 				}
 			}
 		} else {
-			Button("Change Title...") {
+			Button("Rename Tab…") {
 				beginRenameInteraction()
 			}
 			Divider()

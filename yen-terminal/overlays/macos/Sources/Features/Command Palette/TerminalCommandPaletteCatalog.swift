@@ -65,8 +65,8 @@ extension TerminalCommandPaletteView {
             },
             actionDescriptor(
                 id: "terminal:rename-terminal-title",
-                title: "Rename Terminal Title",
-                description: "Change the active terminal title override",
+                title: "Change Terminal Title…",
+                description: "Set the title the focused terminal shows in its tab",
                 leadingIcon: "character.cursor.ibeam",
                 searchTags: ["terminal", "title", "rename", "name"]
             ) {
@@ -93,8 +93,8 @@ extension TerminalCommandPaletteView {
             actions.append(
                 actionDescriptor(
                     id: "terminal:rename-tab-title",
-                    title: "Rename Tab Title",
-                    description: "Change the selected tab title override",
+                    title: "Rename Tab…",
+                    description: "Set the selected tab's title",
                     leadingIcon: "uiwindow.split.2x1",
                     searchTags: ["tab", "title", "rename", "window title", "name"]
                 ) {
@@ -110,12 +110,12 @@ extension TerminalCommandPaletteView {
             actions.append(
                 actionDescriptor(
                     id: "workspace:rename-split-label",
-                    title: "Rename Split Label",
-                    description: "Change the header title for the focused split pane",
+                    title: "Rename Pane…",
+                    description: "Name the focused pane in its header",
                     leadingIcon: "pencil.line",
                     searchTags: ["split", "pane", "label", "rename", "title"]
                 ) {
-                    presentSplitLabelRenamePrompt()
+                    beginPaneRename()
                 }
             )
         }
@@ -125,7 +125,7 @@ extension TerminalCommandPaletteView {
                 actionDescriptor(
                     id: "workspace:toggle-scratchpad",
                     title: "Toggle Scratchpad",
-                    description: "Show or hide the right-side scratchpad panel",
+                    description: "Show or hide the Scratchpad panel",
                     symbols: ["⌘", "⇧", "J"],
                     leadingIcon: "square.and.pencil",
                     searchTags: ["scratchpad", "notes", "panel", "workspace"]
@@ -300,7 +300,7 @@ extension TerminalCommandPaletteView {
             actionDescriptor(
                 id: "layout:\(index)",
                 title: "Layout: \(layout.displayName)",
-                description: "Apply the \(layout.displayName) split layout",
+                description: "Apply the \(layout.displayName) layout",
                 symbols: ["⌘", "⌥", layoutShortcutSymbol(for: index)],
                 leadingIcon: layout.commandPaletteIconName,
                 // Layout titles are unique (`Layout: <displayName>`), so the
@@ -413,12 +413,12 @@ extension TerminalCommandPaletteView {
             ),
             .init(
                 id: "window-border:scope",
-                title: "Window Border: Toggle Focused Split",
+                title: "Window Border: Toggle Focused Pane",
                 description: scope == .window
-                    ? "Outline the focused split instead of the whole window"
-                    : "Outline the whole window instead of the focused split",
+                    ? "Outline the focused pane instead of the whole window"
+                    : "Outline the whole window instead of the focused pane",
                 leadingIcon: scope == .window ? "rectangle.split.2x1" : "macwindow",
-                searchTags: ["window", "border", "scope", "split", "pane", "focused split"]
+                searchTags: ["window", "border", "scope", "split", "pane", "focused pane", "focused split"]
             ),
             .init(
                 id: "window-border:cycle-focused",
@@ -439,22 +439,16 @@ extension TerminalCommandPaletteView {
                 searchTags: ["window", "border", "unfocused", "palette", "colors"] + windowBorderPaletteSearchTags(unfocusedPalette)
             ),
             .init(
-                id: "window-border:reduce-motion",
-                title: "Window Border: Open Reduce Motion Settings",
-                description: reduceMotion
-                    ? "Reduce Motion is currently enabled in macOS."
-                    : "Open macOS Accessibility > Display to control Reduce Motion behavior.",
+                id: "window-border:accessibility-display",
+                title: "Window Border: Open Accessibility Display Settings",
+                description: windowBorderAccessibilityDescription(
+                    reduceMotion: reduceMotion,
+                    differentiateWithoutColor: differentiateWithoutColor
+                ),
                 leadingIcon: "accessibility",
-                searchTags: ["window", "border", "reduce motion", "accessibility"]
-            ),
-            .init(
-                id: "window-border:differentiate-without-color",
-                title: "Window Border: Open Differentiate Without Color Settings",
-                description: differentiateWithoutColor
-                    ? "Differentiate Without Color is enabled, so unfocused borders currently use dashed outlines."
-                    : "Open macOS Accessibility > Display to control dashed unfocused border outlines.",
-                leadingIcon: "circle.dashed",
-                searchTags: ["window", "border", "differentiate without color", "accessibility"]
+                searchTags: [
+                    "window", "border", "accessibility", "display", "reduce motion", "differentiate without color",
+                ]
             ),
         ]
     }
@@ -473,13 +467,22 @@ extension TerminalCommandPaletteView {
             settingsController.cycleWindowBorderFocusedPalette()
         case "window-border:cycle-unfocused":
             settingsController.cycleWindowBorderUnfocusedPalette()
-        case "window-border:reduce-motion":
-            settingsController.openReduceMotionSettings()
-        case "window-border:differentiate-without-color":
-            settingsController.openDifferentiateWithoutColorSettings()
+        case "window-border:accessibility-display":
+            SystemSettingsOpener.openAccessibilityDisplaySettings()
         default:
             break
         }
+    }
+
+    /// macOS keeps Reduce Motion and Differentiate Without Color on one pane, so one row opens it.
+    static func windowBorderAccessibilityDescription(reduceMotion: Bool, differentiateWithoutColor: Bool) -> String {
+        var states: [String] = []
+        if reduceMotion { states.append("Reduce Motion is on, so the border does not animate.") }
+        if differentiateWithoutColor { states.append("Differentiate Without Color is on, so unfocused borders are dashed.") }
+        guard !states.isEmpty else {
+            return "Open macOS Accessibility > Display for Reduce Motion and Differentiate Without Color."
+        }
+        return (states + ["Open macOS Accessibility > Display."]).joined(separator: " ")
     }
 
     private static func windowBorderMatchThemeDescription(

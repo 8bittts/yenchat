@@ -10,12 +10,11 @@ struct SettingsCommandPaletteDeepLinkTests {
         #expect(deepLinks.map(\.title) == [
             "Settings: Appearance",
             "Settings: General",
-            "Settings: Pane Labels",
             "Settings: Notifications",
             "Settings: Dictation",
             "Settings: Shortcuts",
         ])
-        #expect(deepLinks.map(\.pane) == [.appearance, .general, .general, .notifications, .dictation, .shortcuts])
+        #expect(deepLinks.map(\.pane) == [.appearance, .general, .notifications, .dictation, .shortcuts])
         #expect(Set(deepLinks.map(\.title)).count == deepLinks.count)
         #expect(Set(deepLinks.map(\.id)).count == deepLinks.count)
         // Every pane can be opened from the command palette.
@@ -155,17 +154,15 @@ struct SettingsCommandPaletteDeepLinkTests {
             "window-border:scope",
             "window-border:cycle-focused",
             "window-border:cycle-unfocused",
-            "window-border:reduce-motion",
-            "window-border:differentiate-without-color",
+            "window-border:accessibility-display",
         ])
         #expect(actions.map(\.title) == [
             "Window Border: Toggle",
             "Window Border: Toggle Match Theme",
-            "Window Border: Toggle Focused Split",
+            "Window Border: Toggle Focused Pane",
             "Window Border: Cycle Focused Palette",
             "Window Border: Cycle Unfocused Palette",
-            "Window Border: Open Reduce Motion Settings",
-            "Window Border: Open Differentiate Without Color Settings",
+            "Window Border: Open Accessibility Display Settings",
         ])
     }
 
@@ -185,7 +182,7 @@ struct SettingsCommandPaletteDeepLinkTests {
 
         #expect(
             manualLookup["window-border:scope"]?.description
-                == "Outline the focused split instead of the whole window"
+                == "Outline the focused pane instead of the whole window"
         )
         let splitActions = TerminalCommandPaletteView.windowBorderActionSnapshotsForTesting(
             borderEnabled: true,
@@ -200,7 +197,7 @@ struct SettingsCommandPaletteDeepLinkTests {
         )
         #expect(
             splitActions.first { $0.id == "window-border:scope" }?.description
-                == "Outline the whole window instead of the focused split"
+                == "Outline the whole window instead of the focused pane"
         )
         #expect(
             manualLookup["window-border:cycle-focused"]?.description
@@ -211,8 +208,8 @@ struct SettingsCommandPaletteDeepLinkTests {
                 == "Unfocused palette: Graphite"
         )
         #expect(
-            manualLookup["window-border:differentiate-without-color"]?.description
-                == "Differentiate Without Color is enabled, so unfocused borders currently use dashed outlines."
+            manualLookup["window-border:accessibility-display"]?.description
+                == "Reduce Motion is on, so the border does not animate. Differentiate Without Color is on, so unfocused borders are dashed. Open macOS Accessibility > Display."
         )
 
         let themedActions = TerminalCommandPaletteView.windowBorderActionSnapshotsForTesting(
@@ -237,8 +234,8 @@ struct SettingsCommandPaletteDeepLinkTests {
                 == "Unavailable in Match Theme mode"
         )
         #expect(
-            themedLookup["window-border:differentiate-without-color"]?.description
-                == "Open macOS Accessibility > Display to control dashed unfocused border outlines."
+            themedLookup["window-border:accessibility-display"]?.description
+                == "Open macOS Accessibility > Display for Reduce Motion and Differentiate Without Color."
         )
     }
 
@@ -261,8 +258,8 @@ struct SettingsCommandPaletteDeepLinkTests {
                 == "Using active theme (Nebula Glow); switch to manual focused/unfocused palettes"
         )
         #expect(
-            lookup["window-border:reduce-motion"]?.searchTags
-                == ["window", "border", "reduce motion", "accessibility"]
+            lookup["window-border:accessibility-display"]?.searchTags
+                == ["window", "border", "accessibility", "display", "reduce motion", "differentiate without color"]
         )
     }
 

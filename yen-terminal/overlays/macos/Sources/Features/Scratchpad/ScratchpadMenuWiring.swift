@@ -3,9 +3,9 @@ import Cocoa
 
 extension ScratchpadController {
     func installScratchpadMenuItem() {
+        // Joins the panel items that end the View menu, so it adds no separator.
         guard let viewMenu = NSApp.mainMenu?.item(withTitle: "View")?.submenu else { return }
 
-        viewMenu.addItem(NSMenuItem.separator())
         let item = NSMenuItem(
             title: "Toggle Scratchpad",
             action: #selector(toggleAction(_:)),

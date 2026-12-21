@@ -60,8 +60,8 @@ struct TerminalCommandPaletteSearchTests {
         model.refreshContext(actions: [
             descriptor(
                 id: "workspace:rename-split-label",
-                title: "Rename Split Label",
-                subtitle: "Change the header title for the focused split pane",
+                title: "Rename Pane…",
+                subtitle: "Name the focused pane in its header",
                 searchTags: ["split", "label", "rename"]
             ),
         ])
@@ -83,14 +83,14 @@ struct TerminalCommandPaletteSearchTests {
         model.refreshContext(actions: [
             descriptor(
                 id: "terminal:rename-terminal-title",
-                title: "Rename Terminal Title",
-                subtitle: "Change the active terminal title override",
+                title: "Change Terminal Title…",
+                subtitle: "Set the title the focused terminal shows in its tab",
                 searchTags: ["terminal", "title", "rename"]
             ),
             descriptor(
                 id: "terminal:rename-tab-title",
-                title: "Rename Tab Title",
-                subtitle: "Change the selected tab title override",
+                title: "Rename Tab…",
+                subtitle: "Set the selected tab's title",
                 searchTags: ["tab", "title", "rename"]
             ),
         ])
@@ -99,7 +99,7 @@ struct TerminalCommandPaletteSearchTests {
 
         let renameTabTitle = model.results.first { result in
             result.source == TerminalCommandPaletteResultSource.action &&
-                result.title == "Rename Tab Title"
+                result.title == "Rename Tab…"
         }
         #expect(renameTabTitle != nil)
     }
@@ -110,24 +110,24 @@ struct TerminalCommandPaletteSearchTests {
         model.refreshContext(actions: [
             descriptor(
                 id: "terminal:rename-terminal-title",
-                title: "Rename Terminal Title",
-                subtitle: "Change the active terminal title override",
+                title: "Change Terminal Title…",
+                subtitle: "Set the title the focused terminal shows in its tab",
                 searchTags: ["terminal", "title", "rename", "name"]
             ),
             descriptor(
                 id: "terminal:rename-tab-title",
-                title: "Rename Tab Title",
-                subtitle: "Change the selected tab title override",
+                title: "Rename Tab…",
+                subtitle: "Set the selected tab's title",
                 searchTags: ["tab", "title", "rename", "window title", "name"]
             ),
         ])
 
         model.queryDidChange(to: "window title")
 
-        #expect(model.results.first?.title == "Rename Tab Title")
+        #expect(model.results.first?.title == "Rename Tab…")
         let renameTerminalTitle = model.results.first { result in
             result.source == TerminalCommandPaletteResultSource.action &&
-                result.title == "Rename Terminal Title"
+                result.title == "Change Terminal Title…"
         }
         #expect(renameTerminalTitle == nil)
     }

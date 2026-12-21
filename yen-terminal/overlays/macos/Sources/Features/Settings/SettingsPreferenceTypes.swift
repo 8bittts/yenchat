@@ -221,7 +221,7 @@ enum WindowBorderScope: String, CaseIterable {
     var displayName: String {
         switch self {
         case .window: return "Window"
-        case .focusedSplit: return "Focused Split"
+        case .focusedSplit: return "Focused Pane"
         }
     }
 
@@ -236,7 +236,7 @@ enum BackgroundImageScope: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .eachSplit: return "Each Split"
+        case .eachSplit: return "Each Pane"
         case .wholeWindow: return "Whole Window"
         }
     }

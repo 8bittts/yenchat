@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The operator's rule for 2.000 is one view per task: nothing opens a modal
-// where the user can act in place. "Change Split Label" renames the pane in
+// where the user can act in place. "Rename Pane…" renames the pane in
 // its own header, with the docked tab sidebar's inline field, instead of an
 // alert with a text field.
 
@@ -43,22 +43,20 @@ describe("split label renames inline in the split header", () => {
 		}
 	});
 
-	test("the header holds the inline field with the alert's spoken label", () => {
+	test("the header holds the inline field with the rename action's spoken label", () => {
 		expect(header).toContain("InlineRenameField(");
-		expect(header).toContain('.accessibilityLabel("Change Split Label")');
+		expect(header).toContain('.accessibilityLabel("Rename Pane")');
 		expect(header).toContain(
 			'.accessibilityHint("Leave blank to use the automatic pane label.")',
 		);
-		expect(header).toContain(
-			'.accessibilityLabel("Rename split label: \\(title)")',
-		);
+		expect(header).toContain('.accessibilityLabel("Rename Pane: \\(title)")');
 	});
 
 	test("the pencil and the palette action start the inline edit", () => {
 		expect(body(header, "private func renameSurface()")).toContain(
 			"surfaceView.beginSplitPaneLabelEdit()",
 		);
-		const action = body(palette, "func presentSplitLabelRenamePrompt()");
+		const action = body(palette, "func beginPaneRename()");
 		expect(action).toContain("surfaceView.beginSplitPaneLabelEdit()");
 		expect(action).not.toContain("prompt");
 	});

@@ -2420,16 +2420,6 @@ final class SettingsController: PermissionRefreshing {
         return true
     }
 
-    @MainActor
-    func openReduceMotionSettings() {
-        SystemSettingsOpener.openAccessibilityDisplaySettings()
-    }
-
-    @MainActor
-    func openDifferentiateWithoutColorSettings() {
-        SystemSettingsOpener.openAccessibilityDisplaySettings()
-    }
-
     private func nextWindowBorderPalette(after palette: WindowBorderPalette) -> WindowBorderPalette {
         let palettes = WindowBorderPalette.allCases
         guard !palettes.isEmpty, let currentIndex = palettes.firstIndex(of: palette) else {

@@ -171,15 +171,8 @@ extension TerminalCommandPaletteView {
         .init(
             id: "settings:general",
             title: "Settings: General",
-            description: "Open Settings on the General pane, with the workspace and links",
+            description: "Open Settings on the General pane, with the workspace and panes",
             leadingIcon: SettingsPane.general.symbolName,
-            pane: .general
-        ),
-        .init(
-            id: "settings:general:pane-labels",
-            title: "Settings: Pane Labels",
-            description: "Open General settings for pane labels",
-            leadingIcon: "tag",
             pane: .general
         ),
         .init(

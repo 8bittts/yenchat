@@ -7,7 +7,7 @@ enum SettingsShortcutGroup: String, CaseIterable, Identifiable {
     case terminal = "Terminal"
     case windows = "Windows"
     case tabs = "Tabs"
-    case splits = "Splits"
+    case splits = "Panes"
     case yen = "YEN"
 
     var id: String { rawValue }

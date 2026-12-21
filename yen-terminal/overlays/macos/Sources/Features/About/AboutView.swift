@@ -16,7 +16,7 @@ struct AboutView: View {
                 Text("YEN")
                     .font(YENTypography.title.weight(.semibold))
 
-                Text("Fast, native, feature-rich terminal emulator.")
+                Text("Fast, native terminal.")
                     .font(YENTypography.secondary)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -77,7 +77,7 @@ private struct AboutMonitorIcon: View {
             .compositingGroup()
             .frame(width: 96, height: 96)
             .clipShape(RoundedRectangle(cornerRadius: SettingsCornerRadius.prominent, style: .continuous))
-            .shadow(color: .green.opacity(0.16), radius: 5)
+            .shadow(color: Color.overlayAccent.opacity(0.16), radius: 5)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("YEN app icon")
             .accessibilityAddTraits(.isImage)

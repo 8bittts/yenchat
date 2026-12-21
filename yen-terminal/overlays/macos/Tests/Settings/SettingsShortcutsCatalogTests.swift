@@ -23,7 +23,7 @@ struct SettingsShortcutsCatalogTests {
     }
 
     @Test func everyEngineCategoryMapsToOneOfTheFiveGroups() {
-        #expect(SettingsShortcutGroup.allCases.map(\.rawValue) == ["Terminal", "Windows", "Tabs", "Splits", "YEN"])
+        #expect(SettingsShortcutGroup.allCases.map(\.rawValue) == ["Terminal", "Windows", "Tabs", "Panes", "YEN"])
         let expected: [KeybindCategory: SettingsShortcutGroup] = [
             .terminal: .terminal,
             .navigation: .terminal,
