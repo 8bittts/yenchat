@@ -6,7 +6,7 @@
 #
 # Usage:
 #   ./scripts/12-verify-vendor-audit.sh
-#   ./scripts/12-verify-vendor-audit.sh --app yen-terminal/ghostty/zig-out/YEN.app
+#   ./scripts/12-verify-vendor-audit.sh --app /path/to/YEN.app
 
 set -euo pipefail
 

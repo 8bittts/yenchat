@@ -28,8 +28,8 @@ source "$REPO_ROOT/scripts/lib/gate-receipt.sh"
 source "$REPO_ROOT/scripts/lib/version-utils.sh"
 source "$REPO_ROOT/scripts/lib/upstream.sh"
 source "$REPO_ROOT/scripts/lib/build-paths.sh"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
 
-DEFAULT_APP_PATH="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app"
 DEFAULT_ALLOWLIST="$REPO_ROOT/scripts/lib/fingerprint-allowlist.txt"
 TEXT_SCAN_TOOL="$REPO_ROOT/scripts/release/scan-text.py"
 TEXT_ALLOWANCES="$REPO_ROOT/scripts/release/text-allowances.json"
@@ -76,7 +76,7 @@ Options:
   --help, -h            Show help
 
 Defaults:
-  --app      yen-terminal/ghostty/zig-out/YEN.app (if present)
+  --app      the host app that scripts/lib/host-app.sh names (required)
   --dmg      public/stable/<current version dmg> (if present)
   --allowlist scripts/lib/fingerprint-allowlist.txt
   --gate-mode enforce
@@ -138,9 +138,11 @@ fi
 
 # Only auto-discover default targets when no explicit target flags were passed.
 if [ "$APP_TARGET_SET" -eq 0 ] && [ "$DMG_TARGET_SET" -eq 0 ]; then
-    if [ -d "$DEFAULT_APP_PATH" ]; then
-        APP_PATH="$DEFAULT_APP_PATH"
+    if [ ! -d "$YEN_HOST_APP" ]; then
+        echo "ERROR: No host app at $YEN_HOST_APP to scan" >&2
+        exit 1
     fi
+    APP_PATH="$YEN_HOST_APP"
     if [ -n "$DEFAULT_DMG_PATH" ]; then
         DMG_PATH="$DEFAULT_DMG_PATH"
     fi
