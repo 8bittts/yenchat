@@ -33,12 +33,9 @@ const repoRoot = join(import.meta.dir, "..");
 const TRIPWIRE =
 	"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalViewContainer.swift";
 
-const OVERLAY_TRIPWIRES = [
-	"scripts/lib/overlay-phases/01-branding.sh",
-	"scripts/lib/overlay-phases/02-renames.sh",
-	"scripts/lib/overlay-phases/06-copy.sh",
-	"scripts/lib/overlay-rename-preflight.sh",
-	"scripts/lib/overlay-verification.sh",
+/** Host files the dictionary and the scripting classes are built from. */
+const HOST_TRIPWIRES = [
+	"yen-app/inherited/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
 ];
 
 function git(cwd: string, ...args: string[]) {
@@ -79,8 +76,9 @@ function withFixture(run: (dir: string) => void) {
 			"yen-terminal/overlays/macos/YEN.sdef",
 			"yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift",
 			"scripts/04-verify-branding.sh",
-			"yen-terminal/apply-overlays.sh",
-			...OVERLAY_TRIPWIRES,
+			"yen-app/YEN.xcodeproj/project.pbxproj",
+			"yen-app/inherited/macos/YEN-Info.plist",
+			...HOST_TRIPWIRES,
 		]) {
 			mkdirSync(join(dir, p, ".."), { recursive: true });
 			writeFileSync(join(dir, p), "placeholder\n");
@@ -115,12 +113,12 @@ function stamp(dir: string, sha: string) {
 }
 
 describe("AppleScript gate trigger baseline", () => {
-	test.each(OVERLAY_TRIPWIRES)(
-		"extracted wiring triggers verification: %s",
+	test.each(HOST_TRIPWIRES)(
+		"a changed scripting source of the host triggers verification: %s",
 		(path) => {
 			withFixture((dir) => {
 				stamp(dir, git(dir, "rev-parse", "HEAD"));
-				writeFileSync(join(dir, path), "changed phase wiring\n");
+				writeFileSync(join(dir, path), "// changed\n");
 				const result = runGate(dir);
 				expect(result.stdout).toContain("STUB_VERIFIER_RAN");
 				expect(result.status).toBe(0);

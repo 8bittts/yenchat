@@ -59,33 +59,24 @@ if [ ! -x "$VERIFIER" ]; then
 fi
 
 # [CRITICAL] Every path here must EXIST and be TRACKED, or it is a dead
-# tripwire that reads as coverage. `yen-terminal/overlays/macos/Sources/Features/AppleScript`
-# sat in this list and is not on disk at all: YEN does not carry whole-file
-# AppleScript overlays, so nothing could ever match it.
-#
-# Do not add a `yen-terminal/ghostty/...` path to compensate. That tree is
-# gitignored, so `git diff` can never report it either — an upstream vendor
-# change to AppleScript sources is invisible to this wrapper by construction,
-# and the native slice in scripts/03-verify-components.sh is what covers it.
+# tripwire that reads as coverage. Do not add a `yen-terminal/ghostty/...` path:
+# that tree is gitignored, so `git diff` can never report it, and the app does
+# not build from it.
 UNCONDITIONAL_PATHS=(
     "scripts/manual/15-verify-applescript.sh"
-    "scripts/lib/overlay-phases/01-branding.sh"
-    "scripts/lib/overlay-phases/02-renames.sh"
-    "scripts/lib/overlay-phases/06-copy.sh"
-    "scripts/lib/overlay-rename-preflight.sh"
-    "scripts/lib/overlay-verification.sh"
+    "yen-app/inherited/macos/Sources/Features/AppleScript"
     "yen-terminal/overlays/macos/YEN.sdef"
     "yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift"
     "yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalViewContainer.swift"
 )
 
-# The extracted phases and guards above own AppleScript branding, renames,
-# copying, and validation. Watch them without a keyword filter so a helper call
-# or path-only edit cannot bypass verification. Keep the broad entry points
-# below scoped to AppleScript-related changes.
+# These files change for many reasons, so only an AppleScript-related line in
+# their diff triggers the verifier. The project ships the dictionary, and the
+# plist names it.
 SCOPED_PATHS=(
     "scripts/04-verify-branding.sh"
-    "yen-terminal/apply-overlays.sh"
+    "yen-app/YEN.xcodeproj/project.pbxproj"
+    "yen-app/inherited/macos/YEN-Info.plist"
 )
 
 # Keywords that indicate an AppleScript-related change when present in a diff
