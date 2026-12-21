@@ -2019,7 +2019,7 @@ bun scripts/rebuild/98-guest-cli.ts --check
 
 `99-guest-sessions.ts --run <name>` runs one plan of `lib/guest-sessions-plan.ts` in one clone of the guest baseline and writes `rebuild/guest/sessions/<name>.json`.
 `AWAITING` maps each declared run that has no record yet to the reason; `--check` fails a listed run with no reason, a listed name the plan does not declare, and a missing record of any run not listed, and the list is empty when the slice that added the runs closes.
-The 19 records are committed, and their facts are the `SCF` rows; the candidate of each run is the signed copy.
+All 31 records are committed, and their facts are the `SCF` rows; the candidate of each run is the signed copy.
 Each family has a run of 1.313, a run of the candidate and a control, and every family but the contracts also runs 1.313 with the candidate in its place:
 
 - `contracts`: login shell, inherited environment, own session, folder, pane UUID, records, an explicit command with no session, and an intentional end.
@@ -2142,7 +2142,7 @@ The plan is data in `lib/guest-privacy.ts`, and `LEFT_OPEN` there names each cla
 
 Both orders are committed.
 `privacy.json` installs 1.313 first, and `privacy-reverse.json` installs the candidate first.
-`12 --check` reports `records=2 launches=12 cycles=80 ssh=20 breaks=0 differences=21 rows=44 stale=0 findings=0`.
+`12 --check` reports `records=2 launches=12 cycles=80 ssh=20 breaks=0 differences=36 rows=44 stale=0 findings=0`.
 Every watched launch lives 60 s.
 Its samples record no listener, no remote end and no new crash record, and each launch leaves the one zmx daemon and its shell.
 The offline probe works before the route is removed and after it returns, and it fails while the route is gone.
@@ -2150,7 +2150,7 @@ All 80 restarts live, none leaves a process behind and none adds a crash record.
 A trusted host lists with exit 0, an unknown host exits 11 and a changed host exits 15.
 `known_hosts` stays unchanged in both apps.
 No file in the sessions snapshot is readable by another user.
-The 21 differences are the detect file's name (`detect-file-private`) and a detect file left after a restart (`detect-file-left`).
+The 36 differences are the detect file's name (`detect-file-private`) and a detect file left after a restart (`detect-file-left`).
 Both runs show each cause, and no other cause appears.
 The `GPV` rows are `rebuild/rows/guest-privacy.jsonl`.
 
@@ -2176,7 +2176,8 @@ The candidate starts with persistent sessions on, so its pane runs under zmx; th
 The facts are `repaired` (the folder and `logs/` lose group and other access), `link-skipped` (`bin/` stays a link and its target keeps its mode), `nothing-added`, `session-kept` (the shell runs under zmx and still lives) and `app-modes` (the session has `ZMX_DIR_MODE=0700` and no socket has a group or other write bit).
 The control runs with sessions off, and stands only when it reads the planted modes unchanged with no session.
 `EPV-session-dir-private` waits for a person, because its foreign-owned file takes root or a second account; the run judges its other clauses.
-`EPV-session-dir-modes` takes the CLI half from `se-cli-contracts` and the app half from `sd-candidate`, and stays pending while either record is absent or the two name different candidates; no run has a record yet.
+`EPV-session-dir-modes` takes the CLI half from `se-cli-contracts` and the app half from `sd-candidate`, and stays pending while either record is absent or the two name different candidates.
+All four records are committed and name the candidate `89092a06`, and the row passes.
 
 What each app may open on the network, read from source (`source-inspected`; paths are under `yen-terminal/overlays/macos/Sources/` unless they name another folder):
 
@@ -2258,7 +2259,7 @@ All 8 records are committed, and the `GAU` row set holds one row per record and 
 
 - `au-script-release` holds 34 of 36 facts: `undo.answer.late` and `undo.layout` fail, and their causes name them.
 - `au-script-candidate` holds 35 of 36: `saved.restored` reads `changed`, and the cause `launch-window-first-tab` names it.
-- The four candidate records pin the signed build of `b195df3a`.
+- The four candidate records pin the signed build of `89092a06`.
   The four release records pin 1.313 and carry no candidate identity.
   Each app has three shell runs and one script run.
 - In the renewed shell records a count before or after the cycles can hold a closed pane's terminal beside one set per pane.
@@ -2323,7 +2324,7 @@ Both apps can hold a closed pane's terminal with no other process using it (`BDF
 A missed quit also occurred without a held terminal.
 Test the combination of a held terminal, App Nap and continuous output separately from the judged shell runs.
 Check the terminal and priority at the quit request and require the printing pane's counter to advance across it.
-Four such quits of the signed candidate of `b195df3a` ended within 2.39 s, and none came near the 30 s limit.
+Four such quits of the earlier signed candidate of `b195df3a` ended within 2.39 s, and none came near the 30 s limit.
 A diagnostic result does not change the rules for the judged runs.
 The sixth cause accounts for a difference in the saved window layout.
 
@@ -2425,9 +2426,9 @@ What the restart runs show:
 - In two earlier 1.313 runs the control pane's `open -a` did not return within 300 s; in four later 1.313 runs it returned within 22.8 s, so the reason is not known.
 - The first pane's wait and the time a closed pane's terminal stays were read again from 67 kept runs and seven diagnostic guest runs, and no judged record changed.
   A closed pane's terminal goes 4.5 to 6.8 s after the close in both apps: the undo expiry is 5 s in both, and it held for 50 of 50 lone closes in five diagnostic runs and for every cycle pane.
-  A hold through all 13 looks of a count occurred in 12 of 22 runs of 1.313 and in 13 of 32 runs of candidates without the bounded zmx queue; the signed candidate of `b195df3a` had none in 13 kept runs and none in four diagnostic runs.
+  A hold through all 13 looks of a count occurred in 12 of 22 runs of 1.313 and in 13 of 32 runs of candidates without the bounded zmx queue; the earlier signed candidate of `b195df3a` had none in 13 kept runs and none in four diagnostic runs.
   Later panes ended such a hold in 23 of 25 runs, so time alone does not.
-  A first cycle pane opened more than 10 s after its request in 15 of 25 runs with such a hold and in none of the other 42; the candidate of `b195df3a` had none in 15 runs.
+  A first cycle pane opened more than 10 s after its request in 15 of 25 runs with such a hold and in none of the other 42; the earlier candidate of `b195df3a` had none in 15 runs.
   In the one sampled case, 1.313 opened the pane 208 s after the request while its main thread ran at priority 4 with about 0.3% of a processor, zmx held 1.8 GB and the compressor ran about 500,000 compressions in 5 s; no diagnostic run reached that state, so the starved main thread is an account that fits one run and is not shown.
   With App Nap off and window restoration on, the candidate released 7 of 10 lone closes after 27.4 to 29.6 s; 1.313 with App Nap off released all 10 within 13.1 s, and the candidate with `window-save-state = never` released all 10 within 5.7 s.
   Memory graphs of the candidate name the holders of the closed view in that interval: a block registered with the notification center in 3 of 3 closes and the restoration archiver's visited set in 2 of 3, and the view count returns from 6 to 5 each time, so nothing leaks.
