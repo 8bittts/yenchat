@@ -378,4 +378,64 @@ describe("documentation contracts", () => {
 		);
 		expect(coreReadme).not.toContain("retired");
 	});
+
+	test("docs say Dictation runs only on this Mac, with no legacy recognizer", () => {
+		const agents = read("AGENTS.md");
+		expect(agents).toContain(
+			"- Dictation uses only Apple's on-device `SpeechAnalyzer`; YEN operates no speech-recognition service.",
+		);
+		expect(agents).not.toContain("Runtime fallback");
+
+		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
+		const privacy = read("components/docs/legal-privacy-content.tsx").replace(
+			/\s+/g,
+			" ",
+		);
+		const llms = read("public/llms.txt");
+		expect(llms).toContain(
+			"- Built-in speech-to-text (Option + Space) — on-device only with SpeechAnalyzer; audio never leaves the Mac; no YEN speech service",
+		);
+		expect(privacy).toContain("Dictation runs entirely on your Mac");
+		expect(manual).toContain("Dictation runs only on this Mac");
+
+		const retired = [
+			"legacy recognizer",
+			"SFSpeechRecognizer",
+			"Apple's service",
+			"Apple&apos;s service",
+			"Apple&apos;s network service",
+			"Runtime fallback",
+			"runtime fallback",
+			"legacyTimeout",
+			"60-second",
+			"60 seconds",
+		];
+		const pages: [string, string][] = [
+			["README.md", read("README.md")],
+			["public/llms.txt", llms],
+			["app/docs/docs-client.tsx", manual],
+			["components/docs/legal-privacy-content.tsx", privacy],
+			["_docs/11-speech-to-text.md", read("_docs/11-speech-to-text.md")],
+		];
+		for (const [path, text] of pages) {
+			for (const phrase of retired) {
+				expect(text.includes(phrase), `${path} names ${phrase}`).toBe(false);
+			}
+		}
+
+		const quality = read("_docs/09-quality.md");
+		const matrix = quality.slice(
+			quality.indexOf("## Dictation Live Manual Matrix"),
+		);
+		for (const phrase of [
+			"legacy recognizer",
+			"SFSpeechRecognizer",
+			"legacyTimeout",
+			"DictationRecognizer`",
+		]) {
+			expect(matrix.includes(phrase), `09-quality.md names ${phrase}`).toBe(
+				false,
+			);
+		}
+	});
 });
