@@ -24,7 +24,7 @@ function required(anchor: string, what: string): DutyCheck {
 	return { file: REQUIRED, anchor, absent: "fails", what };
 }
 const ZIG_BUILD = {
-	file: BUILD,
+	file: "scripts/lib/host-app.sh",
 	anchor: "zig build -Doptimize=ReleaseFast -Dstrip=true",
 };
 const MIRROR = "yen-terminal/ghostty";

@@ -14,12 +14,11 @@ describe("clear-app-cache contract", () => {
 		expect(script).toContain('if [ -d "/Applications/YEN.app" ]; then');
 		expect(script).toContain('if [ -d "$HOME/Applications/YEN.app" ]; then');
 		expect(script).toContain('pkill -f "$HOME/Applications/YEN.app"');
-		expect(script).toContain(
-			'LOCAL_BUILD_APP="$REPO_DIR/ghostty/zig-out/YEN.app"',
-		);
-		expect(script).toContain(
-			'CURRENT_REPO_XCODE_BUILD_DIR="$REPO_DIR/ghostty/macos/build"',
-		);
+		expect(script).toContain('source "$REPO_ROOT/scripts/lib/host-app.sh"');
+		expect(script).toContain('LOCAL_BUILD_APP="$YEN_HOST_APP"');
+		expect(script).toContain('pkill -f "$LOCAL_BUILD_APP"');
+		expect(script).not.toContain("zig-out");
+		expect(script).not.toContain("macos/build");
 	});
 
 	test("does not sweep generic Documents builds or prescribe bare yen init guidance", () => {

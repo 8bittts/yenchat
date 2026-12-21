@@ -9,19 +9,26 @@ if [ ! -f "$BUILD_CLEANUP_HELPER" ] || [ ! -r "$BUILD_CLEANUP_HELPER" ]; then
 fi
 source "$BUILD_CLEANUP_HELPER"
 
+HOST_APP_HELPER="$REPO_ROOT/scripts/lib/host-app.sh"
+if [ ! -f "$HOST_APP_HELPER" ] || [ ! -r "$HOST_APP_HELPER" ]; then
+    echo "ERROR: Host app helper missing or unreadable: $HOST_APP_HELPER" >&2
+    exit 1
+fi
+source "$HOST_APP_HELPER"
+
 if [ "$LOCAL_BUILD" = true ]; then
     echo "[3/9] Skipping clean (local mode — incremental build)..."
     # Keep build caches for speed, but always rebuild app bundle payload fresh so
     # stale _CodeSignature metadata and removed resource paths cannot linger.
-    remove_dir_robust ghostty/zig-out/YEN.app
+    remove_dir_robust "$YEN_HOST_APP"
 else
     echo "[3/9] Cleaning artifacts..."
 
-    rm -rf ghostty/zig-cache ghostty/.zig-cache ghostty/.zig-global-cache ghostty/.yen-zig-global-cache ghostty/macos/build
+    # The host's DerivedData lies in its work folder; the host build cleans it.
+    rm -rf ghostty/zig-cache ghostty/.zig-cache ghostty/.zig-global-cache ghostty/.yen-zig-global-cache
     remove_dir_robust ghostty/zig-out
     rm -rf ghostty/macos/*.xcframework
     rm -rf "$ZIG_GLOBAL_CACHE_DIR"
-    remove_project_derived_data "$PWD/ghostty/macos/YEN.xcodeproj" "$HOME/Library/Developer/Xcode/DerivedData"
     # Verify xcframework actually removed (stale xcframeworks cause exit code 70 on rebuild)
     if ls ghostty/macos/*.xcframework 1>/dev/null 2>&1; then
         echo "  ERROR: Failed to remove stale xcframework — delete manually and retry"
@@ -87,5 +94,8 @@ if [ ! -f "ghostty/build.zig" ]; then
     echo "  ERROR: ghostty/build.zig not found - directory may be incomplete"
     exit 1
 fi
+
+yen_require_host_inputs || exit 1
+echo "  Host project and engine declarations present"
 
 echo ""

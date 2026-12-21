@@ -47,18 +47,27 @@ SPARKLE_KEY_TOOL="$REPO_ROOT/tools/sparkle/bin/generate_keys"
 # VERIFY BUILD
 # ============================================================================
 
-BUILD_PATH="ghostty/zig-out/YEN.app"
-ENTITLEMENTS_PATH="ghostty/macos/YEN.entitlements"
+require_finalize_source "$REPO_ROOT/scripts/lib/host-app.sh"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
+
+# The app is the host build, or an app built and tested earlier (--app); its
+# dSYMs lie beside it in the products folder.
+BUILD_PATH="${FINALIZE_APP:-$YEN_HOST_APP}"
+SYMBOLS_PATH="$(dirname "$BUILD_PATH")"
+ENTITLEMENTS_PATH="$YEN_HOST_ENTITLEMENTS"
 
 if [ ! -d "$BUILD_PATH" ] || [ ! -f "$BUILD_PATH/Contents/MacOS/yen" ]; then
-    echo "  ERROR: YEN.app not found"
+    echo "  ERROR: YEN.app not found at $BUILD_PATH"
     exit 1
 fi
 
 if [ ! -f "$ENTITLEMENTS_PATH" ]; then
-    echo "  ERROR: YEN.entitlements not found"
+    echo "  ERROR: YEN.entitlements not found at $ENTITLEMENTS_PATH"
     exit 1
 fi
+
+EXPECTED_COMMIT=$(git -C "$REPO_ROOT" rev-parse --verify "${FINALIZE_COMMIT:-HEAD}^{commit}")
+yen_app_commit_matches "$BUILD_PATH" "$EXPECTED_COMMIT" || exit 1
 
 bash "$REPO_ROOT/scripts/lib/verify-macos-floor.sh" "$BUILD_PATH" || exit 1
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sourced by build-release.sh; shares its working directory, state, and traps.
 
-echo "[5/9] Applying overlays..."
+echo "[5/9] Preparing the engine (apply-overlays.sh)..."
 
 # Quiet by default: apply-overlays.sh streams ~37 per-patch "Applied/idempotent
 # skip" lines that drown the /update-yen log. Capture them and surface only warnings/
@@ -73,7 +73,7 @@ if [ -x "$SPARKLE_KEY_TOOL" ]; then
 fi
 
 # Pre-build SUPublicEDKey check (catches key mismatch before 10-min build)
-PRE_BUILD_PLIST="ghostty/macos/YEN-Info.plist"
+PRE_BUILD_PLIST="$YEN_HOST_INFO_PLIST"
 if [ -f "$PRE_BUILD_PLIST" ] && [ -n "$EXPECTED_SUPUBLIC_EDKEY" ]; then
     if assert_su_public_ed_key "$PRE_BUILD_PLIST" "$EXPECTED_SUPUBLIC_EDKEY" "Info.plist (pre-build check)"; then
         echo "  SUPublicEDKey pre-build check passed"

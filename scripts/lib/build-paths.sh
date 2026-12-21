@@ -405,3 +405,28 @@ prepare_release_app() {
     count=$(own_executables | wc -l | tr -d ' ')
     echo "RAN|release-build-paths|executables=$count findings=0"
 }
+
+# require_strip_receipts <app> <file with the output of prepare_release_app>
+# The signing phase signs only after each of the 3 receipts, once, and only
+# when the archived symbols carry the UUID of the app's main executable.
+require_strip_receipts() {
+    local app="${1%/}" file="$2" name count archive uuid
+    for name in archive-symbols strip-build-paths release-build-paths; do
+        count=$(grep -c "^RAN|$name|" "$file" 2>/dev/null) || count=0
+        if [ "$count" -ne 1 ]; then
+            build_path_error "no $name receipt, or more than one ($count)"
+            return 1
+        fi
+    done
+    if ! grep -Eq '^RAN\|release-build-paths\|executables=[1-9][0-9]* findings=0$' "$file"; then
+        build_path_error "the release-build-paths receipt names a finding"
+        return 1
+    fi
+    archive=$(grep '^RAN|archive-symbols|' "$file" | sed -n 's/.* uuid=\([0-9A-F-]*\) .*/\1/p')
+    uuid=$(macho_uuid "$app/${STRIPPED_EXECUTABLES[0]%%|*}") || { build_path_error "no single UUID in the app"; return 1; }
+    if [ "$archive" != "$uuid" ]; then
+        build_path_error "the archived symbols are of another build than the app"
+        return 1
+    fi
+    echo "RAN|strip-receipts|receipts=3 uuid=$uuid"
+}

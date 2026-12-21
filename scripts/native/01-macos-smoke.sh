@@ -6,7 +6,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 YEN_TERMINAL_ROOT="$REPO_ROOT/yen-terminal"
-XCODE_PROJECT="$REPO_ROOT/yen-terminal/ghostty/macos/YEN.xcodeproj"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
+XCODE_PROJECT="$YEN_HOST_PROJECT"
 XCFRAMEWORK_PATH="$REPO_ROOT/yen-terminal/ghostty/macos/YENKit.xcframework"
 MODE="fast"
 SKIP_VENDOR=true
@@ -31,7 +32,7 @@ Notes:
     the pre-build component gate.
   - Release packaging/signing stays on /update-yen and build-release.sh outside this helper.
   - A native UI change is verified only in a running build you have identified:
-    zig-out/YEN.app and /Applications/YEN.app share com.yenchat.yen, and finding a
+    the host build and /Applications/YEN.app share com.yenchat.yen, and finding a
     string in the binary proves nothing. A view that does not render is usually its
     own data dependency, not a stale incremental build. See _docs/05-infrastructure.md
     -> Native Test Suite.

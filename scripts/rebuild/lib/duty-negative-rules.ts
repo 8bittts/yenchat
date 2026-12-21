@@ -20,9 +20,6 @@ export interface NegativeRule {
 const SIGNED =
 	"The guard is codesign --verify on the signed app: an unsigned fixture fails it whether or not the path exists, and the harness signs nothing, so no fixture isolates the path. At cutover 57-host-bundle.ts --check compares the signed host and reference bundles path by path.";
 
-const FLOOR =
-	"The guard is verify-macos-floor.sh, which reads each plist with plutil and then needs compiled arm64 Mach-O files (lipo, vtool); a plain-file fixture fails it at the first binary whether or not the plist exists, so no fixture isolates the plist. tests/123 runs it on compiled files; at cutover 57-host-bundle.ts --check compares each bundle's Info.plist files.";
-
 export const NEGATIVE_RULES: NegativeRule[] = [
 	{
 		file: "scripts/02-sync-versions.sh",
@@ -55,24 +52,6 @@ export const NEGATIVE_RULES: NegativeRule[] = [
 		file: "scripts/13-scan-artifact-fingerprints.sh",
 		match: 'if [ ! -d "$locale_root" ]; then',
 		cite: "tests/218-bundle-resource-gate.test.ts :: fails when the locale folder is missing",
-	},
-	{
-		file: "scripts/lib/build-release-phases/03-overlays.sh",
-		match:
-			'if [ -f "$PRE_BUILD_PLIST" ] && [ -n "$EXPECTED_SUPUBLIC_EDKEY" ]; then',
-		cite: "tests/203-rebuild-official-artifact.test.ts :: 04-verify-branding fails on each path a GTP guard requires and on a missing lazygit",
-		names: "scripts/04-verify-branding.sh",
-	},
-	{
-		file: "scripts/lib/build-release-phases/05-verify.sh",
-		match:
-			'if [ -f "$BUILT_PLIST" ] && [ -n "$EXPECTED_SUPUBLIC_EDKEY" ]; then',
-		reason: FLOOR,
-	},
-	{
-		file: "scripts/lib/finalize-build-phases/03-sign.sh",
-		match: 'if [ -d "$PLUGINS_DIR" ]; then',
-		reason: FLOOR,
 	},
 	{
 		file: "scripts/lib/component-xcode-regression.sh",

@@ -1,6 +1,5 @@
 // The candidate root's build facts (`86-candidate-root.ts`): where the host
-// builds inside the root, the engine line it shares with the release build,
-// the deviations from the release pipeline, the bundle manifest, and the
+// builds inside the root, the deviations from the release pipeline, the bundle manifest, and the
 // facts that explain how a rebuilt engine library differs from the declared one.
 
 import { spawnSync } from "node:child_process";
@@ -30,10 +29,6 @@ export const CANDIDATE_RECORD = `${CANDIDATE_DIR}/root.json`;
 /** The 54 work folder inside the root, and the bundle it builds. */
 export const HOST_WORK = "host";
 export const HOST_BUNDLE = `${HOST_WORK}/dd/Build/Products/ReleaseLocal/YEN.app`;
-
-/** The release build's engine line (`scripts/lib/build-release-phases/04-build.sh`); the root adds `-Demit-macos-app=false`. */
-export const ENGINE_BUILD_LINE =
-	'zig build -Doptimize=ReleaseFast -Dstrip=true -Dxcframework-target=native -Dversion-string="$VERSION_SEMVER"';
 
 /**
  * The toolchain the candidate builds on. The reference keeps its own in
@@ -78,7 +73,6 @@ export function candidateHostTools(root = REPO_ROOT): HostTool[] {
 }
 
 export const CANDIDATE_DEVIATIONS = [
-	"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
 	"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update (24-clean-root.ts), not from 10-update-ghostty.sh, which is a vendor-update script.",
 	"The engine library holds the root's paths, so it cannot carry the digest yen-app/engine.json declares; 54-tracked-build.ts --admit-rebuilt-engine admits it when its archive members and symbols equal the declared library's and every other artifact file is equal.",
 	"54-tracked-build.ts runs with --disk-margin-gib 3 instead of its 6 GiB default, because the root already holds its engine; its watchdog still stops the build at the 10 GiB floor.",

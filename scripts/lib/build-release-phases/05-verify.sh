@@ -4,11 +4,12 @@
 echo "[8/9] Verifying built app + branding..."
 
 # Verify YEN.app was created (basic check — finalize-build.sh does thorough verification)
-BUILT_APP="ghostty/zig-out/YEN.app"
+BUILT_APP="$YEN_HOST_APP"
 if [ ! -d "$BUILT_APP" ]; then
-    echo "  ERROR: YEN.app not found after build — zig build may have silently failed"
+    echo "  ERROR: YEN.app not found after build at $BUILT_APP"
     exit 1
 fi
+yen_app_commit_matches "$BUILT_APP" "$(git -C "$REPO_ROOT" rev-parse --verify HEAD)" || exit 1
 
 bash "$REPO_ROOT/scripts/lib/verify-macos-floor.sh" "$BUILT_APP" || exit 1
 

@@ -6,9 +6,9 @@
 // and isolated as `24-clean-root.ts` lays out a reference root. Its source is
 // a fetch of one commit of this repository with no alternates and no remote.
 // The engine mirror comes from the verified engine archive through the same
-// extract, agent-file, overlay and version steps, the engine builds with the
-// release's own `zig build` line without the app, and the root's own
-// `54-tracked-build.ts` builds the host (ReleaseLocal) on that engine.
+// extract, agent-file, overlay and version steps, and the release's own engine
+// and host steps (`scripts/lib/host-app.sh`) build the engine library without
+// the generated app and the host (ReleaseLocal) on that engine.
 //
 // Usage:
 //   bun scripts/rebuild/86-candidate-root.ts --engine-structure [--check]
@@ -105,7 +105,6 @@ import {
 	candidateHostTools,
 	canonicalCheckout,
 	checkCandidateToolchain,
-	ENGINE_BUILD_LINE,
 	HOST_BUNDLE,
 	HOST_WORK,
 	pathCounts,
@@ -358,12 +357,12 @@ function generateMirror(ctx: Ctx): void {
 		throw new Error("the mirror steps changed a tracked file of the root");
 }
 
-/** The engine build script: the release's zig line, checked against 04-build.sh, without the app; `set -eo pipefail` as build-release.sh, whose sourced helpers read unset variables. */
+/** The engine build script: the release's own engine step (`scripts/lib/host-app.sh`); `set -eo pipefail` as build-release.sh, whose sourced helpers read unset variables. */
 export function engineScript(src: string): string {
 	return `set -eo pipefail
-phase="${src}/scripts/lib/build-release-phases/04-build.sh"
-/usr/bin/grep -qF -- '${ENGINE_BUILD_LINE}' "$phase" || { echo "ERROR: 04-build.sh no longer runs the declared zig line" >&2; exit 1; }
+REPO_ROOT="${src}"
 source "${src}/scripts/lib/version-utils.sh"
+source "${src}/scripts/lib/host-app.sh"
 VERSION=$(get_version "${src}/public/stable/version.json")
 VERSION_SEMVER=$(get_version_semver "$VERSION")
 echo "VERSION_SEMVER=$VERSION_SEMVER"
@@ -371,9 +370,19 @@ source "${src}/scripts/lib/zig-sdk-workaround.sh"
 cd "${src}/${TREE}"
 setup_zig_sdk_workaround
 echo "SDK_WORKAROUND=\${ZIG_SDK_WORKAROUND_ACTIVE:-off}"
-${ENGINE_BUILD_LINE} -Demit-macos-app=false
+yen_build_engine "$VERSION_SEMVER"
 teardown_zig_sdk_workaround
 echo ENGINE_READY
+`;
+}
+
+/** The host build script: the release's own host step (`yen_build_host`) on the root's tree and work folder. */
+export function hostScript(src: string, work: string, extra: string[]): string {
+	const args = [work, ...extra].map((a) => `'${a}'`).join(" ");
+	return `set -eo pipefail
+REPO_ROOT="${src}"
+source "${src}/scripts/lib/host-app.sh"
+yen_build_host ${args}
 `;
 }
 
@@ -471,33 +480,22 @@ function libraryDifference(
 }
 
 function buildHost(ctx: Ctx): void {
-	step(
-		ctx,
-		"host-build",
-		"bun",
-		[
-			join(ctx.layout.src, "scripts/rebuild/54-tracked-build.ts"),
-			"--work",
-			join(ctx.layout.root, HOST_WORK),
-			"--through",
-			"all",
-			"--config",
-			"ReleaseLocal",
-			"--action",
-			"build",
+	const script = join(ctx.layout.root, "host-steps.sh");
+	writeFileSync(
+		script,
+		hostScript(ctx.layout.src, join(ctx.layout.root, HOST_WORK), [
 			"--clean",
-			"--admit-rebuilt-engine",
 			"--disk-margin-gib",
 			"3",
 			...(ctx.trace ? ["--trace-tools", ctx.layout.tools] : []),
-		],
-		{
-			cwd: ctx.layout.src,
-			marker: ctx.trace
-				? /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=--trace-tools$/m
-				: /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=none$/m,
-		},
+		]),
 	);
+	step(ctx, "host-build", "/bin/bash", [script], {
+		cwd: ctx.layout.src,
+		marker: ctx.trace
+			? /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=--trace-tools$/m
+			: /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=none$/m,
+	});
 }
 
 /** The host inputs the build stamped, which must be the root's tree and this checkout's. */

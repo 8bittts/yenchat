@@ -9,10 +9,16 @@
 require_finalize_source "$REPO_ROOT/scripts/lib/build-paths.sh"
 source "$REPO_ROOT/scripts/lib/build-paths.sh"
 echo "  Archiving symbols and removing build paths..."
-if ! prepare_release_app "$BUILD_PATH" ghostty/macos/build/ReleaseLocal "$REPO_ROOT"; then
-    echo "  ERROR: The app is not ready to sign (symbol archive or build paths)"
+STRIP_RECEIPTS=$(mktemp "${TMPDIR:-/tmp}/yen-strip-receipts.XXXXXX")
+if ! prepare_release_app "$BUILD_PATH" "$SYMBOLS_PATH" "$REPO_ROOT" > "$STRIP_RECEIPTS" ||
+    ! require_strip_receipts "$BUILD_PATH" "$STRIP_RECEIPTS"; then
+    cat "$STRIP_RECEIPTS"
+    rm -f "$STRIP_RECEIPTS"
+    echo "  ERROR: The app is not ready to sign (symbol archive, strip receipts or build paths)"
     exit 1
 fi
+cat "$STRIP_RECEIPTS"
+rm -f "$STRIP_RECEIPTS"
 
 # A signature seals the bytes of each path name, and the HFS+ image stores an
 # accented name decomposed: a composed name would break the installed app.

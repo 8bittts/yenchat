@@ -27,7 +27,7 @@
 #   17. Crash reports
 #   18. Diagnostic reports
 #   19. Shell integration caches (zsh function cache, completion cache, bundled file refresh)
-#   20. Current-repo local build Launch Services cache (preserves ghostty/zig-out/YEN.app for testing)
+#   20. Current-repo local build Launch Services cache (preserves the host build for testing)
 #
 # config.yen and the backgrounds/ directory it references are copied to
 # ~/Library/Application Support/yen-config-backups/<timestamp>/ before the wipe and
@@ -108,9 +108,10 @@ BUNDLE_IDS=(
 )
 
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-LOCAL_BUILD_APP="$REPO_DIR/ghostty/zig-out/YEN.app"
+REPO_ROOT="$(cd "$REPO_DIR/.." && pwd)"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
+LOCAL_BUILD_APP="$YEN_HOST_APP"
 LOCAL_BUILD_CLI="$LOCAL_BUILD_APP/Contents/Resources/bin/yen"
-CURRENT_REPO_XCODE_BUILD_DIR="$REPO_DIR/ghostty/macos/build"
 
 INSTALLED_APP_PATHS=()
 if [ -d "/Applications/YEN.app" ]; then
@@ -195,8 +196,7 @@ sleep 2
 # Force kill any remaining instances
 pkill -f "/Applications/YEN.app" 2>/dev/null || true
 pkill -f "$HOME/Applications/YEN.app" 2>/dev/null || true
-pkill -f "ghostty/zig-out/YEN.app" 2>/dev/null || true
-pkill -f "macos/build/.*YEN.app" 2>/dev/null || true
+pkill -f "$LOCAL_BUILD_APP" 2>/dev/null || true
 pkill -f "DerivedData/.*YEN.app" 2>/dev/null || true
 pkill -x "yen" 2>/dev/null || true
 sleep 1
@@ -270,7 +270,7 @@ fi
 # Step 3: Rebuild Launch Services database
 echo "[3/20] Rebuilding Launch Services database..."
 # Contract: clear installed-app registrations plus known build artifacts, while
-# preserving the current repo's ghostty/zig-out/YEN.app for local testing.
+# preserving the current repo's host build for local testing.
 echo "  Unregistering installed app copies and stale build artifacts..."
 for app_path in "${INSTALLED_APP_PATHS[@]}"; do
     "$LSREGISTER" -u "$app_path" 2>/dev/null || true
@@ -280,12 +280,6 @@ done
 find ~/Library/Developer/Xcode/DerivedData -name "YEN.app" -type d -print0 2>/dev/null | while IFS= read -r -d '' app_path; do
     "$LSREGISTER" -u "$app_path" 2>/dev/null || true
 done
-# Unregister current-repo Xcode build artifacts if present.
-if [ -d "$CURRENT_REPO_XCODE_BUILD_DIR" ]; then
-    find "$CURRENT_REPO_XCODE_BUILD_DIR" -name "YEN.app" -type d -print0 2>/dev/null | while IFS= read -r -d '' app_path; do
-        "$LSREGISTER" -u "$app_path" 2>/dev/null || true
-    done
-fi
 # Now rebuild the database
 "$LSREGISTER" -kill -r -domain local -domain system -domain user 2>/dev/null || true
 # Re-register the current repo's local build if it exists.
@@ -477,18 +471,12 @@ echo "  INFO: YEN Terminal should not need a manual yen() wrapper in shell dotfi
 
 # Step 20: Clear current-repo local build Launch Services cache (preserve app bundle)
 echo "[20/20] Clearing current-repo local build Launch Services cache..."
-# Do NOT remove the current repo's zig-out app bundle; developers need it for testing.
-if [ -d "$CURRENT_REPO_XCODE_BUILD_DIR" ]; then
-    echo "  Found $CURRENT_REPO_XCODE_BUILD_DIR - clearing Launch Services cache for current-repo Xcode build artifacts..."
-    find "$CURRENT_REPO_XCODE_BUILD_DIR" -name "YEN.app" -type d -print0 2>/dev/null | while IFS= read -r -d '' app_path; do
-        "$LSREGISTER" -u "$app_path" 2>/dev/null || true
-    done
-fi
+# Do NOT remove the current repo's host build; developers need it for testing.
 # The current repo build remains registered for local testing.
 if [ -d "$LOCAL_BUILD_APP" ]; then
     echo "  ✓ Preserved current repo build: $LOCAL_BUILD_APP"
 fi
-echo "  ✓ Done (current-repo build artifacts cleared, local zig-out app preserved)"
+echo "  ✓ Done (current-repo host build preserved)"
 
 # Restore config.yen unless --fresh was requested
 echo ""
@@ -565,7 +553,7 @@ if [ "$RESTORE_CONFIG" -eq 1 ] && [ -n "$CONFIG_BACKUP_PATH" ]; then
 else
     echo "Next launch will use bundled YEN defaults."
 fi
-echo "This tool clears user state plus installed-app metadata while preserving the current repo's zig-out build for local testing."
+echo "This tool clears user state plus installed-app metadata while preserving the current repo's host build for local testing."
 echo ""
 if [ -d "$LOCAL_BUILD_APP" ]; then
     echo "IMPORTANT: For local testing, use the current repo build directly:"

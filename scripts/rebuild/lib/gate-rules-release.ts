@@ -19,7 +19,6 @@ const BRANDING = "scripts/lib/overlay-branding.sh";
 const PHASES = "scripts/lib/overlay-phases";
 const VERIFY = "scripts/lib/overlay-verification.sh";
 const D05 = "scripts/05-detect-failures.sh";
-const FLOOR = "scripts/lib/verify-macos-floor.sh";
 
 const RELEASE_REASON =
 	"04-verify-branding.sh fails the release when a path GHOSTTY_REQUIRED_PATHS lists is absent.";
@@ -423,73 +422,6 @@ const BUILD_RULES: Rule[] = [
 		"Exits 1.",
 	),
 	required(
-		"scripts/lib/build-release-phases/03-overlays.sh",
-		"overlays.plist-key",
-		/PRE_BUILD_PLIST/,
-		"Checks the Sparkle key in the source Info.plist only when it exists.",
-	),
-	text(
-		"scripts/lib/build-release-phases/04-build.sh",
-		"build.app-intents",
-		/metadata_dir/,
-		"Reports a missing App Intents metadata bundle, which fails only in enforce mode; the post-build gate fails on it in every mode.",
-		D05,
-		'[ -d "$RESOURCES/Metadata.appintents" ] || fail',
-	),
-	plain(
-		"scripts/lib/build-release-phases/05-verify.sh",
-		"verify.app",
-		/^if \[ ! -d "\$BUILT_APP" \]; then$/,
-		"fails",
-		"Exits 1.",
-	),
-	text(
-		"scripts/lib/build-release-phases/05-verify.sh",
-		"verify.plist-key",
-		/BUILT_PLIST/,
-		"Checks the Sparkle key only when the built Info.plist exists; the macOS floor check that runs first reads that plist and exits 1 without it.",
-		FLOOR,
-		'for plist in "$contents/Info.plist"',
-	),
-	plain(
-		"scripts/lib/finalize-build-phases/01-preflight.sh",
-		"finalize.preflight",
-		/^if \[ ! -[dfx] "\$/,
-		"fails",
-		"Exits 1.",
-	),
-	text(
-		"scripts/lib/finalize-build-phases/03-sign.sh",
-		"sign.bin-dir",
-		/BIN_DIR" \]; then$/,
-		"Signs the bundled tools when the folder exists; finalize preflight exits 1 without the bundled CLI in it.",
-		"scripts/lib/finalize-build-phases/01-preflight.sh",
-		'if [ ! -x "$BUILD_PATH/Contents/Resources/bin/yen" ]; then',
-	),
-	plain(
-		"scripts/lib/finalize-build-phases/03-sign.sh",
-		"sign.bin-entitlements",
-		/BIN_ENT/,
-		"not-a-gate",
-		"Chooses whether a tool is signed with its own entitlements file; no bundled tool has one.",
-	),
-	text(
-		"scripts/lib/finalize-build-phases/03-sign.sh",
-		"sign.sparkle",
-		/SPARKLE_FRAMEWORK/,
-		"Signs Sparkle when it exists; the post-build gate fails when Sparkle.framework is missing.",
-		D05,
-		'fail "Sparkle.framework missing from',
-	),
-	text(
-		"scripts/lib/finalize-build-phases/03-sign.sh",
-		"sign.plugins",
-		/PLUGINS_DIR/,
-		"Signs the plug-ins when the folder exists; the macOS floor check, run by finalize preflight, exits 1 without the Dock plug-in.",
-		FLOOR,
-		'"$contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist"',
-	),
-	required(
 		"yen-terminal/customizations/validate-environment.sh",
 		"validate.zig-pin",
 		/ZIG_ZON/,
@@ -501,13 +433,6 @@ const BUILD_RULES: Rule[] = [
 		/GH_VENDOR_DIR/,
 		"absence-required",
 		"The retired vendor folder must be absent; its presence exits 1.",
-	),
-	plain(
-		"yen-terminal/customizations/clear-app-cache.sh",
-		"clear-cache.local-build",
-		/LOCAL_BUILD|CURRENT_REPO_XCODE_BUILD_DIR/,
-		"not-a-gate",
-		"A developer tool: registers or clears a local build when one exists.",
 	),
 	text(
 		"scripts/manual/26-sync-theme-catalog.sh",

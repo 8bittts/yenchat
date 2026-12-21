@@ -1,28 +1,20 @@
 #!/bin/bash
 # YEN Build Release
 #
-# Complete workflow: validate → apply overlays → build → verify → package
+# Complete workflow: validate -> prepare the engine -> build the engine library
+# -> build the host app (yen-app/YEN.xcodeproj) -> verify -> package
 #
-# Local testing: open ghostty/zig-out/YEN.app (no need to install to /Applications)
-#   CRITICAL: Always use ghostty/zig-out/YEN.app for local testing, not /Applications/YEN.app
+# The engine builds without its generated app (-Demit-macos-app=false); the
+# host app builds through scripts/rebuild/54-tracked-build.ts. Both steps live
+# in scripts/lib/host-app.sh, which also names the built app (YEN_HOST_APP),
+# and scripts/rebuild/86-candidate-root.ts builds a candidate through them.
+#
+# Local testing: open the app this script prints at the end, not /Applications/YEN.app.
 #   If versions conflict, run: ./customizations/clear-app-cache.sh
-# Production: git push → Sparkle notifies users → Check for Updates
+# Production: git push -> Sparkle notifies users -> Check for Updates
 #
-# Build structure (mirrored Ghostty):
-#   ghostty/     - Exact upstream Ghostty mirror
-#   overlays/    - YEN customizations (build.zig, main.zig, etc.)
-#   apply-overlays.sh - Applies branding + copies overlays
-#
-# With YENCustomResources integration, the Zig build now handles:
-# - Icon replacement (615KB pre-compiled)
-# - CLI bundling (bin/yen standalone CLI)
-# - Commands and lib bundling
-# - Version info patching
-# - Theme renaming
-# - Code signing
-#
-# finalize-build.sh verifies, creates the release package (DMG + checksum + appcast),
-# and uploads the DMG artifacts to the version's GitHub Release.
+# finalize-build.sh signs the app, creates the release package (DMG + checksum +
+# appcast), and uploads the DMG artifacts to the version's GitHub Release.
 #
 # Usage: ./customizations/build-release.sh [--build-only] [--local] [--skip-vendor]
 
@@ -84,17 +76,12 @@ export ZIG_GLOBAL_CACHE_DIR
 LOCK_KEY=$(printf '%s\n' "$REPO_ROOT" | cksum | awk '{print $1}')
 BUILD_LOCK_DIR="${TMPDIR:-/tmp}/yen-build-release-${LOCK_KEY}.lock"
 BUILD_LOCK_ACQUIRED=false
-ZIG_BUILD_LOG_PATH=""
 CONCURRENCY_GATE_MODE="${YEN_CONCURRENCY_GATE_MODE:-report}"
 APP_INTENTS_GATE_MODE="${YEN_APP_INTENTS_GATE_MODE:-report}"
 NON_CONCURRENCY_WARNING_ALLOWLIST_FILE="${YEN_NON_CONCURRENCY_WARNING_ALLOWLIST_FILE:-$REPO_ROOT/scripts/lib/non-concurrency-warning-allowlist.txt}"
 PREBUILD_COMPONENT_GATE_MODE="${YEN_PREBUILD_COMPONENT_GATE_MODE:-enforce}"
 
 release_build_lock() {
-    # Clean up zig build log temp file on exit
-    if [ -n "$ZIG_BUILD_LOG_PATH" ] && [ -f "$ZIG_BUILD_LOG_PATH" ]; then
-        rm -f "$ZIG_BUILD_LOG_PATH"
-    fi
     # Clean up synthetic sysroot and xcrun wrapper dirs created during x86_64 cross-compile
     local tmpbase="${TMPDIR:-/tmp}"
     if [ -d "$tmpbase/yen-zig-sysroot" ]; then

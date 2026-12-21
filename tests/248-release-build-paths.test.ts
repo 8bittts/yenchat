@@ -571,13 +571,14 @@ interface Phase extends ReturnType<typeof fresh> {
  */
 function phaseCheckout(scanStatus = 0): Phase {
 	const b = fresh();
-	const at = (path: string) => join(b.dir, "yen-terminal/ghostty", path);
-	mkdirSync(at("zig-out"), { recursive: true });
-	mkdirSync(at("macos/build"), { recursive: true });
-	renameSync(b.app, at("zig-out/YEN.app"));
-	renameSync(b.symbols, at("macos/build/ReleaseLocal"));
-	b.app = at("zig-out/YEN.app");
-	b.symbols = at("macos/build/ReleaseLocal");
+	// The host's products folder: the app with its dSYMs beside it.
+	const products = join(b.dir, "host/dd/Build/Products/ReleaseLocal");
+	mkdirSync(join(b.dir, "yen-terminal"), { recursive: true });
+	mkdirSync(dirname(products), { recursive: true });
+	renameSync(b.symbols, products);
+	renameSync(b.app, join(products, "YEN.app"));
+	b.app = join(products, "YEN.app");
+	b.symbols = products;
 	mkdirSync(join(b.dir, "scripts/lib"), { recursive: true });
 	// The test's archive lies in temporary storage; `the archive location` tests that rule.
 	const library = existsSync(LIBRARY) ? readFileSync(LIBRARY, "utf8") : "";
@@ -608,7 +609,7 @@ function phaseCheckout(scanStatus = 0): Phase {
 		const program = [
 			"set -eo pipefail",
 			`cd "${b.dir}/yen-terminal"; REPO_ROOT="${b.dir}"; TEAM_ID=TEAM`,
-			"BUILD_PATH=ghostty/zig-out/YEN.app; ENTITLEMENTS_PATH=none",
+			`BUILD_PATH="${b.app}"; SYMBOLS_PATH="${b.symbols}"; ENTITLEMENTS_PATH=none`,
 			'require_finalize_source() { [ -f "$1" ] || exit 1; }',
 			note,
 			'sign_with_retry() { note "sign $(basename "$1")"; }',
@@ -646,10 +647,13 @@ mac("the signing phase", () => {
 		expect(r.status, r.out).toBe(0);
 		expect(r.out).toContain("PHASE-END");
 		expect(r.out).toContain("RAN|release-build-paths|executables=4 findings=0");
+		expect(r.out).toMatch(
+			/^RAN\|strip-receipts\|receipts=3 uuid=[0-9A-F-]{36}$/m,
+		);
 		expect(orderFindings(p.log())).toEqual([]);
 		expect(p.log().length).toBeGreaterThan(4);
 		expect(p.log().at(-1)).toContain(
-			"scan --app ghostty/zig-out/YEN.app --gate-mode enforce ",
+			`scan --app ${p.app} --gate-mode enforce `,
 		);
 	});
 

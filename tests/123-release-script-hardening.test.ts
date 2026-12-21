@@ -1030,7 +1030,7 @@ describe("release gate completeness", () => {
 		// Measured over three alternating pairs of clean builds: 171 to 177 s
 		// for the one-architecture target against 179 to 189 s for universal.
 		const build = readFileSync(
-			join(repoRoot, "scripts/lib/build-release-phases/04-build.sh"),
+			join(repoRoot, "scripts/lib/host-app.sh"),
 			"utf8",
 		);
 		const targets = Array.from(

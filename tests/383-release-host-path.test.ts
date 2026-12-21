@@ -75,9 +75,11 @@ describe("the release scripts name the host app", () => {
 	});
 
 	test("the build, verify, package and finalize phases read the one path", () => {
-		expect(read(`${BUILD_PHASES}/02-prepare.sh`)).toContain(
-			'source "$REPO_ROOT/scripts/lib/host-app.sh"',
+		const prepare = read(`${BUILD_PHASES}/02-prepare.sh`);
+		expect(prepare).toContain(
+			'HOST_APP_HELPER="$REPO_ROOT/scripts/lib/host-app.sh"',
 		);
+		expect(prepare).toContain('source "$HOST_APP_HELPER"');
 		expect(read(`${BUILD_PHASES}/04-build.sh`)).toContain(
 			'local metadata_dir="$YEN_HOST_APP/Contents/Resources/Metadata.appintents"',
 		);

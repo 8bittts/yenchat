@@ -454,7 +454,7 @@ describe("zip process guardrails", () => {
 		expect(script).not.toContain("Run: ./scripts/14-vendor.sh");
 	});
 
-	test("build-only refreshes ad-hoc signature before advertising local test path", () => {
+	test("build-only verifies the ad hoc signature, without signing again, before advertising local test path", () => {
 		const script = readFileSync(buildPackagePath, "utf8");
 		const buildOnlyStart = script.indexOf('if [ "$BUILD_ONLY" = true ]; then');
 		const releaseStart = script.indexOf(
@@ -464,21 +464,17 @@ describe("zip process guardrails", () => {
 
 		expect(buildOnlyStart).toBeGreaterThan(-1);
 		expect(releaseStart).toBeGreaterThan(buildOnlyStart);
-		expect(buildOnlyBranch).toContain(
-			"Refreshing build-only ad-hoc signature metadata",
-		);
-		expect(buildOnlyBranch).toContain(
-			'codesign --force --deep --sign - "$BUILT_APP"',
-		);
+		// Xcode signs the host app with its configuration's entitlements; an
+		// ad hoc signature made again here would carry none.
+		expect(buildOnlyBranch).not.toContain("codesign --force");
+		const verify =
+			'SIGNATURE_CHECK=$(codesign --verify --deep --strict "$BUILT_APP" 2>&1)';
+		expect(buildOnlyBranch).toContain(verify);
 		expect(buildOnlyBranch).toContain(
 			"Build-only mode — skipping release packaging/Developer ID signing/notarization/upload",
 		);
-		expect(
-			buildOnlyBranch.indexOf('codesign --force --deep --sign - "$BUILT_APP"'),
-		).toBeLessThan(
-			buildOnlyBranch.indexOf(
-				'echo "Test locally: open ghostty/zig-out/YEN.app"',
-			),
+		expect(buildOnlyBranch.indexOf(verify)).toBeLessThan(
+			buildOnlyBranch.indexOf('echo "Test locally: open $BUILT_APP"'),
 		);
 	});
 

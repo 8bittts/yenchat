@@ -1,18 +1,7 @@
 #!/bin/bash
 # Sourced by build-release.sh; shares its working directory, state, and traps.
 
-echo "[6/9] Resolving Swift packages..."
-
-SWIFT_RESOLVE_OUTPUT=$(cd ghostty/macos && xcodebuild -resolvePackageDependencies -project YEN.xcodeproj 2>&1) || {
-    echo "  ERROR: Swift package resolution failed"
-    echo "$SWIFT_RESOLVE_OUTPUT" | grep -i "error\|warning\|unable\|failed" | head -10
-    exit 1
-}
-
-echo "  Swift packages resolved"
-
-echo ""
-echo "[7/9] Building YEN.app..."
+echo "[6/9] Building the engine library..."
 zip_notify "Build started" "Compiling YEN.app v$VERSION"
 
 # Progress indicator: one line every 30 seconds, and a final line with the build time.
@@ -183,7 +172,7 @@ run_app_intents_log_gate() {
     local log_file="$2"
     local findings=""
     local app_intents_warnings=""
-    local metadata_dir="ghostty/zig-out/YEN.app/Contents/Resources/Metadata.appintents"
+    local metadata_dir="$YEN_HOST_APP/Contents/Resources/Metadata.appintents"
 
     if [ "$mode" = "off" ]; then
         evaluate_gate_findings "App Intents build diagnostics" "$mode" ""
@@ -238,12 +227,8 @@ run_zig_build_with_retry() {
         log_file=$(mktemp)
         echo "  Zig build attempt $attempt/$max_attempts..."
 
-        # `native` builds the engine library for this Mac's architecture only.
-        # YEN requires macOS 27, which runs only on Apple silicon, and the app
-        # links only arm64; the universal target also compiled an x86_64 copy
-        # of the engine that nothing linked.
         set +e
-        zig build -Doptimize=ReleaseFast -Dstrip=true -Dxcframework-target=native -Dversion-string="$VERSION_SEMVER" > "$log_file" 2>&1 &
+        yen_build_engine "$VERSION_SEMVER" > "$log_file" 2>&1 &
         zig_pid=$!
         show_progress "$zig_pid"
         wait "$zig_pid"
@@ -251,11 +236,6 @@ run_zig_build_with_retry() {
         set -e
 
         if [ "$zig_exit" -eq 0 ]; then
-            if [ -n "$ZIG_BUILD_LOG_PATH" ] && [ -f "$ZIG_BUILD_LOG_PATH" ]; then
-                rm -f "$ZIG_BUILD_LOG_PATH"
-            fi
-            ZIG_BUILD_LOG_PATH=$(mktemp "${TMPDIR:-/tmp}/yen-zig-build-log.XXXXXX")
-            cp "$log_file" "$ZIG_BUILD_LOG_PATH"
             rm -f "$log_file"
             # Restore PATH after Zig SDK workaround
             teardown_zig_sdk_workaround
@@ -291,11 +271,21 @@ if ! run_zig_build_with_retry; then
 fi
 cd "$SCRIPT_DIR/.."
 
-echo "  Running post-build diagnostics preflight..."
-if ! run_concurrency_log_gate "$CONCURRENCY_GATE_MODE" "$ZIG_BUILD_LOG_PATH"; then
+echo ""
+echo "[7/9] Building YEN.app (yen-app/YEN.xcodeproj, ReleaseLocal)..."
+HOST_BUILD_OPTIONS=()
+if [ "$LOCAL_BUILD" != true ]; then
+    HOST_BUILD_OPTIONS+=(--clean)
+fi
+if ! yen_build_host "$YEN_HOST_WORK" "${HOST_BUILD_OPTIONS[@]}"; then
     exit 1
 fi
-if ! run_app_intents_log_gate "$APP_INTENTS_GATE_MODE" "$ZIG_BUILD_LOG_PATH"; then
+
+echo "  Running post-build diagnostics preflight..."
+if ! run_concurrency_log_gate "$CONCURRENCY_GATE_MODE" "$YEN_HOST_BUILD_LOG"; then
+    exit 1
+fi
+if ! run_app_intents_log_gate "$APP_INTENTS_GATE_MODE" "$YEN_HOST_BUILD_LOG"; then
     exit 1
 fi
 

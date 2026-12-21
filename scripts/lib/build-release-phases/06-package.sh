@@ -4,12 +4,14 @@
 echo "[9/9] Creating release package..."
 
 if [ "$BUILD_ONLY" = true ]; then
-    if command -v codesign >/dev/null 2>&1; then
-        echo "  Refreshing build-only ad-hoc signature metadata..."
-        if ! codesign --force --deep --sign - "$BUILT_APP" >/dev/null 2>&1; then
-            echo "  WARNING: Failed to refresh build-only ad-hoc signature metadata"
-        fi
+    # Xcode signs the host app ad hoc after its last build phase, with the
+    # entitlements of the configuration; signing it again would drop them.
+    if ! SIGNATURE_CHECK=$(codesign --verify --deep --strict "$BUILT_APP" 2>&1); then
+        echo "  ERROR: The built app's ad hoc signature does not verify"
+        echo "  $SIGNATURE_CHECK"
+        exit 1
     fi
+    echo "  Ad hoc signature verified"
     if [ "$LOCAL_BUILD" = true ]; then
         echo "  Local mode — skipping release packaging (incremental build, not for distribution)"
         echo ""
@@ -19,7 +21,7 @@ if [ "$BUILD_ONLY" = true ]; then
         echo ""
         echo "BUILD COMPLETE (build-only)"
     fi
-    echo "Test locally: open ghostty/zig-out/YEN.app"
+    echo "Test locally: open $BUILT_APP"
     exit 0
 fi
 
@@ -31,4 +33,4 @@ bash customizations/finalize-build.sh || {
 
 echo ""
 echo "BUILD COMPLETE: v$VERSION"
-echo "Test locally: open ghostty/zig-out/YEN.app"
+echo "Test locally: open $BUILT_APP"

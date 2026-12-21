@@ -305,14 +305,6 @@ export const RULES: Rule[] = [
 		reason: "Exits 1.",
 	},
 	{
-		id: "manual.verify-copy",
-		evidence: "executed",
-		file: "scripts/manual/18-make-verify-copy.sh",
-		match: /\|\| \{$/,
-		behavior: "fails",
-		reason: "Exits 1.",
-	},
-	{
 		id: "manual.theme-catalog",
 		evidence: "executed",
 		file: "scripts/manual/26-sync-theme-catalog.sh",
@@ -358,14 +350,6 @@ export const RULES: Rule[] = [
 		behavior: "fails",
 		reason:
 			"xcframework_ready returns false, and its only caller exits 1 with `YENKit.xcframework is missing or incomplete`.",
-	},
-	{
-		id: "smoke.project-and-app",
-		file: "scripts/native/01-macos-smoke.sh",
-		match:
-			/^if \[ ! -[fx] "\$(XCODE_PROJECT\/project\.pbxproj|LOCAL_APP_BIN)" \]; then$/,
-		behavior: "fails",
-		reason: "Exits 1.",
 	},
 	{
 		id: "dictation.app",

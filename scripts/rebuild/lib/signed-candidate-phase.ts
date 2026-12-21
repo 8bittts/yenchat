@@ -18,7 +18,7 @@ export const SIGN_PHASE = "scripts/lib/finalize-build-phases/03-sign.sh";
 export const SERVICES_PHASE =
 	"scripts/lib/finalize-build-phases/02-services.sh";
 export const SIGNING_CONSTANTS = "scripts/lib/signing-constants.sh";
-/** The tracked copy of the file 01-preflight.sh names in the generated tree. */
+/** The release entitlements 01-preflight.sh names (`YEN_HOST_ENTITLEMENTS`, scripts/lib/host-app.sh). */
 export const ENTITLEMENTS = "yen-app/inherited/macos/YEN.entitlements";
 export const PROGRAM_END = "YEN-SIGNED-COPY-END";
 
@@ -27,10 +27,16 @@ export const REPLACED = [
 	'require_finalize_source "$REPO_ROOT/scripts/lib/build-paths.sh"',
 	'source "$REPO_ROOT/scripts/lib/build-paths.sh"',
 	'echo "  Archiving symbols and removing build paths..."',
-	'if ! prepare_release_app "$BUILD_PATH" ghostty/macos/build/ReleaseLocal "$REPO_ROOT"; then',
-	'echo "  ERROR: The app is not ready to sign (symbol archive or build paths)"',
+	'STRIP_RECEIPTS=$(mktemp "${TMPDIR:-/tmp}/yen-strip-receipts.XXXXXX")',
+	'if ! prepare_release_app "$BUILD_PATH" "$SYMBOLS_PATH" "$REPO_ROOT" > "$STRIP_RECEIPTS" ||',
+	'! require_strip_receipts "$BUILD_PATH" "$STRIP_RECEIPTS"; then',
+	'cat "$STRIP_RECEIPTS"',
+	'rm -f "$STRIP_RECEIPTS"',
+	'echo "  ERROR: The app is not ready to sign (symbol archive, strip receipts or build paths)"',
 	"exit 1",
 	"fi",
+	'cat "$STRIP_RECEIPTS"',
+	'rm -f "$STRIP_RECEIPTS"',
 ];
 const SIGN_FROM =
 	'require_finalize_source "$REPO_ROOT/scripts/lib/verify-decomposed-paths.py"';

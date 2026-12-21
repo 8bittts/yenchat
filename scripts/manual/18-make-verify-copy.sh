@@ -1,7 +1,8 @@
 #!/bin/bash
-# Make the YENVerify copy of the local zig-out build
+# Make the YENVerify copy of the local host build
 #
-# Copies yen-terminal/ghostty/zig-out/YEN.app to one fixed path as
+# Copies the host app that build-release.sh built (YEN_HOST_APP,
+# scripts/lib/host-app.sh) to one fixed path as
 # YENVerify.app, renames its executable and bundle identifier, and re-signs it
 # and every nested framework, helper and tool with the release Developer ID
 # identity, so a local ad-hoc build works too. Only the QA copy omits Sparkle's installer.
@@ -25,9 +26,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/signing-constants.sh"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
 
 VERIFY_ID="com.yenchat.yenverify"
-SOURCE_APP="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app"
+SOURCE_APP="$YEN_HOST_APP"
 DEST_DIR="${YEN_VERIFY_DIR:-$HOME/.local/state/yen/verify}"
 
 while [ $# -gt 0 ]; do
@@ -75,9 +77,9 @@ check_destination_idle() {
 }
 check_destination_idle
 
-# The release entitlements sit beside the build's zig-out folder. A local build
-# is ad-hoc signed and can carry none, so never read them from the binary.
-ENTITLEMENTS="$(cd "$SOURCE_APP/../.." && pwd)/macos/YEN.entitlements"
+# The release entitlements are the host's tracked file. A local build is
+# signed ad hoc with another configuration's, so never read them from the binary.
+ENTITLEMENTS="$YEN_HOST_ENTITLEMENTS"
 [ -s "$ENTITLEMENTS" ] || {
 	echo "ERROR: release entitlements not found at $ENTITLEMENTS" >&2
 	exit 1

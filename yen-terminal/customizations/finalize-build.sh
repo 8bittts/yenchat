@@ -1,7 +1,8 @@
 #!/bin/bash
 # Finalize YEN.app Build
 #
-# Creates release packages after `zig build` completes:
+# Creates release packages from the host app that build-release.sh built
+# (scripts/lib/host-app.sh), or from an app built and tested earlier (--app):
 # 1. Signs the app with Developer ID
 # 2. Notarizes with Apple
 # 3. Creates DMG (primary distribution)
@@ -17,10 +18,45 @@
 #   - yen-0XX.dmg.sha256
 #   - YENXXXX-YYYY.delta
 #
-# Usage: ./customizations/finalize-build.sh
+# Usage: ./customizations/finalize-build.sh [--app <YEN.app> --commit <commit>]
+#   --app signs that app in place; its products folder must hold its dSYMs,
+#   and its YENCommit must name --commit. Without --app, the app must be the
+#   build of HEAD.
 
 set -e
 set -o pipefail
+
+FINALIZE_APP=""
+FINALIZE_COMMIT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --app)
+            [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: --app needs a path" >&2; exit 1; }
+            FINALIZE_APP="$2"
+            shift 2
+            ;;
+        --commit)
+            [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: --commit needs a commit" >&2; exit 1; }
+            FINALIZE_COMMIT="$2"
+            shift 2
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            exit 1
+            ;;
+    esac
+done
+if [ -n "$FINALIZE_APP" ] && [ -z "$FINALIZE_COMMIT" ]; then
+    echo "ERROR: --app needs --commit, the commit the app was built from" >&2
+    exit 1
+fi
+if [ -n "$FINALIZE_APP" ]; then
+    if [ ! -d "$FINALIZE_APP" ]; then
+        echo "ERROR: --app: no app at $FINALIZE_APP" >&2
+        exit 1
+    fi
+    FINALIZE_APP="$(cd "$FINALIZE_APP" && pwd -P)"
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/.."

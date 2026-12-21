@@ -213,12 +213,14 @@ describe("the manual scripts", () => {
 
 		const app = join(dir, "zig-out/YEN.app");
 		mkdirSync(app, { recursive: true });
-		const block = `SOURCE_APP="$1"\n${lines(script, 'ENTITLEMENTS="$(cd', "}")}\necho passed`;
-		const gone = bash(block, dir, [app]);
+		// The release entitlements are the host's tracked file, wherever the app was built.
+		const block = `SOURCE_APP="$1"\nYEN_HOST_ENTITLEMENTS="$2"\n${lines(script, 'ENTITLEMENTS="$YEN_HOST_ENTITLEMENTS"', "}")}\necho passed`;
+		const entitlements = join(dir, "yen-app/inherited/macos/YEN.entitlements");
+		const gone = bash(block, dir, [app, entitlements]);
 		expect(gone.status).toBe(1);
 		expect(gone.output).toContain("release entitlements not found");
-		put(join(dir, "macos/YEN.entitlements"), "x");
-		expect(bash(block, dir, [app]).output).toBe("passed\n");
+		put(entitlements, "x");
+		expect(bash(block, dir, [app, entitlements]).output).toBe("passed\n");
 	});
 
 	test("the theme catalog sync needs one of the two theme folders", () => {
@@ -352,7 +354,6 @@ describe("the predicate rows", () => {
 		"10.claude-md-removed",
 		"verify.hooks",
 		"manual.applescript-bundle",
-		"manual.verify-copy",
 		"manual.theme-catalog",
 		"rebuild.root-compare-vt-header",
 		"rebuild.engine-header",
