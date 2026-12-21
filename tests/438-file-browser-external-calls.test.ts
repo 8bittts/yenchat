@@ -233,11 +233,18 @@ describe("the 2 search keys use the user's own fd and rg", () => {
 		expect(byKey("S")?.run).toBe("plugin search-guard rg");
 	});
 
-	/** Runs the guard's entry with `Command` reporting the tool present or not. */
-	function guard(present: boolean, tool: string) {
+	/**
+	 * Runs the guard's entry with `Command` reporting the tool present or not,
+	 * and `ya.input` answering with `answer` (event 1 is a submit, 2 a cancel).
+	 */
+	function guard(
+		present: boolean,
+		tool: string,
+		answer: { value: string; event: number } = { value: "note", event: 1 },
+	) {
 		const script = `
 local calls = {}
-local function record(kind, a, b) calls[#calls + 1] = { kind = kind, a = a, b = b } end
+local function record(kind, a, b, c) calls[#calls + 1] = { kind = kind, a = a, b = b, c = c } end
 local spawned = {}
 Command = setmetatable({ NULL = "null", PIPED = "piped" }, {
   __call = function(_, name)
@@ -255,11 +262,19 @@ Command = setmetatable({ NULL = "null", PIPED = "piped" }, {
 })
 ya = {
   notify = function(t) record("notify", t.title, t.content) end,
-  emit = function(name, args) record("emit", name, args.via) end,
+  input = function(t)
+    record("input", t.title, t.pos[1] .. " y=" .. tostring(t.pos.y) .. " w=" .. tostring(t.pos.w))
+    return ${JSON.stringify(answer.value)}, ${answer.event}
+  end,
+  emit = function(name, args) record("emit", name, args[1], args.via) end,
 }
 local M = assert(load(io.open(${JSON.stringify(GUARD)}):read("a"), "@search-guard"))()
 M:entry({ args = { ${JSON.stringify(tool)} } })
-for _, c in ipairs(calls) do print(c.kind .. "\\t" .. tostring(c.a) .. "\\t" .. tostring(c.b)) end
+for _, c in ipairs(calls) do
+  local line = c.kind .. "\\t" .. tostring(c.a) .. "\\t" .. tostring(c.b)
+  if c.c ~= nil then line = line .. "\\t" .. tostring(c.c) end
+  print(line)
+end
 print("spawned\\t" .. table.concat(spawned, ","))
 `;
 		const r = spawnSync("lua", ["-"], { input: script, encoding: "utf8" });
@@ -270,14 +285,37 @@ print("spawned\\t" .. table.concat(spawned, ","))
 		};
 	}
 
-	test("with the tool on PATH it starts Yazi's search through it", () => {
+	// Yazi 26.9.1 drops the query of a `search` that a plugin emits: its prompt
+	// opens, but the submitted text never starts the tool. The guard asks for
+	// the query itself, at the preset search prompt's title and place, and
+	// emits `search_do`, which a live drive showed starting fd with the query.
+	test("with the tool on PATH it asks for the query and searches through it", () => {
 		for (const tool of ["fd", "rg"]) {
 			expect(guard(true, tool)).toEqual({
 				status: 0,
 				stderr: "",
-				lines: [`emit\tsearch\t${tool}`, `spawned\t${tool}`],
+				lines: [
+					`input\tSearch via ${tool}:\ttop-center y=2 w=50`,
+					`emit\tsearch_do\tnote\t${tool}`,
+					`spawned\t${tool}`,
+				],
 			});
 		}
+	});
+
+	test("a cancelled query starts no search", () => {
+		expect(guard(true, "fd", { value: "note", event: 2 }).lines).toEqual([
+			"input\tSearch via fd:\ttop-center y=2 w=50",
+			"spawned\tfd",
+		]);
+	});
+
+	test("an empty query searches like Yazi's own prompt", () => {
+		expect(guard(true, "rg", { value: "", event: 1 }).lines).toEqual([
+			"input\tSearch via rg:\ttop-center y=2 w=50",
+			"emit\tsearch_do\t\trg",
+			"spawned\trg",
+		]);
 	});
 
 	test("without it the user reads one line that names the tool", () => {
