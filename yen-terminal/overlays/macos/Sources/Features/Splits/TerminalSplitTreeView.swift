@@ -429,7 +429,7 @@ private struct SplitPaneLabelView: View {
         return worktreeLabels.label(forWorkingDirectory: directory)
     }
 
-    /// The directory this header keeps polled, or nil when worktree naming is off. An agent's
+    /// The directory this header keeps watched, or nil when worktree naming is off. An agent's
     /// reported worktree wins over the shell's `pwd` while that agent runs.
     private var worktreeWatchDirectory: String? {
         guard splitPaneLabelSettings.isWorktreeNamingEnabled, surfaceView.remotePaneIdentity == nil else { return nil }

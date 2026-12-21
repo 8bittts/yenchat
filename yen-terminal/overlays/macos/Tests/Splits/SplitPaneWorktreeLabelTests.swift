@@ -81,6 +81,7 @@ struct SplitPaneWorktreeLabelRulesTests {
 
     @Test func informativeFolderDoesNotQueryAnUnusedBranch() async {
         let runner = FakeWorktreeGitRunner(outputs: [
+            "rev-parse --absolute-git-dir": "/Users/dev/Documents/yenchat/.git/worktrees/split-labels-7f3a\n",
             "rev-parse --show-toplevel": "/Users/dev/Documents/yenchat/.worktrees/split-labels-7f3a\n",
             "symbolic-ref --quiet --short HEAD": "feat/split-labels\n",
         ])
@@ -91,13 +92,14 @@ struct SplitPaneWorktreeLabelRulesTests {
         )
 
         #expect(context?.root == "/Users/dev/Documents/yenchat/.worktrees/split-labels-7f3a")
-        #expect(await runner.invocations() == ["rev-parse --show-toplevel"])
+        #expect(await runner.invocations() == ["rev-parse --absolute-git-dir", "rev-parse --show-toplevel"])
         #expect(context?.label == "split-labels-7f3a")
     }
 
     @Test func detachedHeadResolvesToShortSha() async {
         let runner = FakeWorktreeGitRunner(
             outputs: [
+                "rev-parse --absolute-git-dir": "/Users/dev/scratch/wt/.git\n",
                 "rev-parse --show-toplevel": "/Users/dev/scratch/wt\n",
                 "rev-parse --short HEAD": "9f8f975\n",
             ],
@@ -116,7 +118,7 @@ struct SplitPaneWorktreeLabelRulesTests {
     @Test func nonRepositoryDirectoryResolvesToNil() async {
         let runner = FakeWorktreeGitRunner(
             outputs: [:],
-            failures: ["rev-parse --show-toplevel", "rev-parse --git-dir"]
+            failures: ["rev-parse --absolute-git-dir"]
         )
 
         let context = await SplitPaneWorktreeLabelResolver.resolve(
@@ -125,15 +127,15 @@ struct SplitPaneWorktreeLabelRulesTests {
         )
 
         #expect(context == nil)
-        // A plain directory must not pay for the branch reads.
+        // A plain directory pays one git call and nothing to watch.
         let invocations = await runner.invocations()
-        #expect(invocations == ["rev-parse --show-toplevel", "rev-parse --git-dir"])
+        #expect(invocations == ["rev-parse --absolute-git-dir"])
     }
 
     @Test func bareRepositoryResolvesFromBranchAlone() async {
         let runner = FakeWorktreeGitRunner(
             outputs: [
-                "rev-parse --git-dir": "/Users/dev/mirrors/yenchat.git\n",
+                "rev-parse --absolute-git-dir": "/Users/dev/mirrors/yenchat.git\n",
                 "symbolic-ref --quiet --short HEAD": "main\n",
             ],
             failures: ["rev-parse --show-toplevel"]
@@ -146,11 +148,15 @@ struct SplitPaneWorktreeLabelRulesTests {
 
         #expect(context?.root == nil)
         #expect(context?.label == "main")
+        #expect(context?.headPath == "/Users/dev/mirrors/yenchat.git/HEAD")
     }
 
     @Test func unbornBranchInARepositoryStillLabelsFromTheFolder() async {
         let runner = FakeWorktreeGitRunner(
-            outputs: ["rev-parse --show-toplevel": "/Users/dev/new-project\n"],
+            outputs: [
+                "rev-parse --absolute-git-dir": "/Users/dev/new-project/.git\n",
+                "rev-parse --show-toplevel": "/Users/dev/new-project\n",
+            ],
             failures: ["symbolic-ref --quiet --short HEAD", "rev-parse --short HEAD"]
         )
 
@@ -161,6 +167,22 @@ struct SplitPaneWorktreeLabelRulesTests {
 
         #expect(context?.branch == nil)
         #expect(context?.label == "new-project")
+    }
+
+    @Test func aLinkedWorktreeWatchesItsOwnGitDirectory() async {
+        // git follows the worktree's `.git` file to its directory under the main repository.
+        let runner = FakeWorktreeGitRunner(outputs: [
+            "rev-parse --absolute-git-dir": "/Users/dev/yenchat/.git/worktrees/feature-x\n",
+            "rev-parse --show-toplevel": "/Users/dev/yenchat/.worktrees/feature-x\n",
+        ])
+
+        let context = await SplitPaneWorktreeLabelResolver.resolve(
+            workingDirectory: "/Users/dev/yenchat/.worktrees/feature-x",
+            runner: runner
+        )
+
+        #expect(context?.label == "feature-x")
+        #expect(context?.headPath == "/Users/dev/yenchat/.git/worktrees/feature-x/HEAD")
     }
 }
 
@@ -211,11 +233,11 @@ struct SplitPaneWorktreeLabelStoreTests {
         }, resolve: { SplitPaneWorktreeContext(root: $0, branch: "main") })
         for _ in 0..<100 { _ = store.label(forWorkingDirectory: directory) }
         let watcher = Task { await store.watch(workingDirectory: directory) }
-        #expect(await waitUntil { store.isPolling })
+        #expect(await waitUntil { store.isWatching })
         #expect(pathReads == 1)
         watcher.cancel()
         await watcher.value
-        #expect(!store.isPolling)
+        #expect(!store.isWatching)
     }
 
     @Test func cachedPathsExpireForSymlinkRetargetsAndDeletedDirectories() async throws {
@@ -344,71 +366,131 @@ struct SplitPaneWorktreeLabelStoreTests {
         #expect(counter.value == 0)
     }
 
-    @Test func aWatchedDirectoryPicksUpABranchSwitchWithoutBeingRead() async {
+    @Test func aBranchSwitchRewritingHEADReachesAnIdleLabel() async throws {
         let directory = NSTemporaryDirectory()
+        let repository = try FakeRepository()
+        defer { repository.remove() }
         let branch = LockedBranch("feat/alpha")
-        let store = SplitPaneWorktreeLabelStore(
-            refreshInterval: 0.05,
-            resolve: { _ in
-                SplitPaneWorktreeContext(root: "/repos/yenchat/.worktrees/wt", branch: branch.value)
-            }
-        )
+        let counter = ResolveCounter()
+        let store = SplitPaneWorktreeLabelStore(resolve: { _ in
+            counter.increment()
+            return SplitPaneWorktreeContext(
+                root: "/repos/yenchat/.worktrees/wt", branch: branch.value, gitDirectory: repository.gitDirectory
+            )
+        })
 
-        #expect(await waitForLabel(store, directory: directory) == "feat/alpha")
         let watcher = Task { await store.watch(workingDirectory: directory) }
-        let revisionBeforeSwitch = store.revision
+        #expect(await waitUntil { store.label(forWorkingDirectory: directory) == "feat/alpha" })
+        #expect(await waitUntil { store.headWatchCount == 1 })
 
-        // Nothing reads the label from here on, exactly like an idle pane that never redraws,
-        // so only the poll can notice the switch.
+        // An idle repository costs no git call.
+        let resolvesWhileIdle = counter.value
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        #expect(counter.value == resolvesWhileIdle)
+
+        // git, in this pane or in any other terminal, renames HEAD.lock over HEAD.
+        let revisionBeforeSwitch = store.revision
         branch.set("feat/beta")
+        try repository.replaceHEAD(with: "ref: refs/heads/feat/beta\n")
         #expect(await waitUntil { store.revision > revisionBeforeSwitch })
         #expect(store.label(forWorkingDirectory: directory) == "feat/beta")
+
+        // The watch moved to the new file, so a second switch arrives too.
+        let revisionBeforeDetach = store.revision
+        branch.set("detached@9f8f975")
+        try repository.replaceHEAD(with: "9f8f975aa0d1c3e4b5f60718293a4b5c6d7e8f90\n")
+        #expect(await waitUntil { store.revision > revisionBeforeDetach })
+        #expect(store.label(forWorkingDirectory: directory) == "detached@9f8f975")
 
         watcher.cancel()
         await watcher.value
     }
 
-    @Test func pollingRunsUntilTheLastLabelInADirectoryStopsWatching() async {
+    @Test func aHEADWrittenInPlaceReachesTheLabel() async throws {
         let directory = NSTemporaryDirectory()
+        let repository = try FakeRepository()
+        defer { repository.remove() }
+        let branch = LockedBranch("main")
+        let store = SplitPaneWorktreeLabelStore(resolve: { _ in
+            SplitPaneWorktreeContext(root: "/repos/tmp", branch: branch.value, gitDirectory: repository.gitDirectory)
+        })
+
+        let watcher = Task { await store.watch(workingDirectory: directory) }
+        #expect(await waitUntil { store.label(forWorkingDirectory: directory) == "main" })
+        #expect(await waitUntil { store.headWatchCount == 1 })
+
+        let revisionBeforeWrite = store.revision
+        branch.set("release")
+        try repository.writeHEADInPlace("ref: refs/heads/release\n")
+        #expect(await waitUntil { store.revision > revisionBeforeWrite })
+        #expect(store.label(forWorkingDirectory: directory) == "release")
+
+        watcher.cancel()
+        await watcher.value
+    }
+
+    @Test func theWatchEndsWithTheLastLabelInADirectory() async throws {
+        let directory = NSTemporaryDirectory()
+        let repository = try FakeRepository()
+        defer { repository.remove() }
         let counter = ResolveCounter()
-        let store = SplitPaneWorktreeLabelStore(
-            refreshInterval: 0.05,
-            resolve: { _ in
-                counter.increment()
-                return SplitPaneWorktreeContext(root: "/repos/yenchat", branch: "main")
-            }
-        )
+        let store = SplitPaneWorktreeLabelStore(resolve: { _ in
+            counter.increment()
+            return SplitPaneWorktreeContext(root: "/repos/yenchat", branch: "main", gitDirectory: repository.gitDirectory)
+        })
 
         let first = Task { await store.watch(workingDirectory: directory) }
         let second = Task { await store.watch(workingDirectory: directory) }
-        #expect(await waitUntil { store.isPolling })
+        #expect(await waitUntil { store.headWatchCount == 1 })
 
-        // One pane leaving must not stop the poll the other pane in that directory relies on.
+        // One pane leaving must not end the watch the other pane in that directory relies on.
         first.cancel()
         await first.value
-        #expect(store.isPolling)
+        #expect(store.headWatchCount == 1)
         let resolvesWithOneWatcher = counter.value
+        try repository.replaceHEAD(with: "ref: refs/heads/next\n")
         #expect(await waitUntil { counter.value > resolvesWithOneWatcher })
 
         second.cancel()
         await second.value
-        #expect(!store.isPolling)
+        #expect(!store.isWatching)
+        #expect(store.headWatchCount == 0)
 
-        // Let a refresh the last tick already scheduled land, then prove git stays quiet.
+        // Let a resolution already started land, then prove git stays quiet.
         try? await Task.sleep(nanoseconds: 100_000_000)
         let resolvesAfterStop = counter.value
+        try repository.replaceHEAD(with: "ref: refs/heads/main\n")
         try? await Task.sleep(nanoseconds: 300_000_000)
         #expect(counter.value == resolvesAfterStop)
     }
 
-    @Test func anUntrustedPathNeverStartsPolling() async {
+    @Test func aFolderOutsideARepositoryHoldsNoWatch() async {
+        let directory = NSTemporaryDirectory()
+        let counter = ResolveCounter()
+        let store = SplitPaneWorktreeLabelStore(resolve: { _ in
+            counter.increment()
+            return nil
+        })
+
+        let watcher = Task { await store.watch(workingDirectory: directory) }
+        #expect(await waitUntil { counter.value == 1 })
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        #expect(store.isWatching)
+        #expect(store.headWatchCount == 0)
+        #expect(store.label(forWorkingDirectory: directory) == nil)
+
+        watcher.cancel()
+        await watcher.value
+    }
+
+    @Test func anUntrustedPathNeverStartsWatching() async {
         let store = SplitPaneWorktreeLabelStore(resolve: { _ in nil })
 
-        // Both return at once instead of parking, so a pane without a directory holds no poll.
+        // Both return at once instead of parking, so a pane without a directory holds no watch.
         await store.watch(workingDirectory: nil)
         await store.watch(workingDirectory: "/no/such/directory/here")
 
-        #expect(!store.isPolling)
+        #expect(!store.isWatching)
     }
 
     private func waitUntil(
@@ -440,6 +522,39 @@ struct SplitPaneWorktreeLabelStoreTests {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
         return store.label(forWorkingDirectory: directory)
+    }
+}
+
+/// A git directory holding only a HEAD file, changed the two ways tools change it.
+private struct FakeRepository {
+    let gitDirectory: String
+
+    init() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("yen-worktree-label-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        gitDirectory = root.path
+        try Data("ref: refs/heads/main\n".utf8).write(to: URL(fileURLWithPath: headPath))
+    }
+
+    var headPath: String { (gitDirectory as NSString).appendingPathComponent("HEAD") }
+
+    /// What git does: write `HEAD.lock`, then rename it over `HEAD`.
+    func replaceHEAD(with contents: String) throws {
+        let lock = (gitDirectory as NSString).appendingPathComponent("HEAD.lock")
+        try Data(contents.utf8).write(to: URL(fileURLWithPath: lock))
+        guard rename(lock, headPath) == 0 else { throw POSIXError(.EIO) }
+    }
+
+    func writeHEADInPlace(_ contents: String) throws {
+        let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: headPath))
+        defer { try? handle.close() }
+        try handle.truncate(atOffset: 0)
+        try handle.write(contentsOf: Data(contents.utf8))
+    }
+
+    func remove() {
+        try? FileManager.default.removeItem(atPath: gitDirectory)
     }
 }
 
