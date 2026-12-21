@@ -1,0 +1,4 @@
+--- a/macos/Sources/App/ghostty-bridging-header.h
++++ b/macos/Sources/App/yen-bridging-header.h
+@@ -4 +3,0 @@
+-#import "VibrantLayer.h"

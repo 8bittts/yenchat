@@ -3,43 +3,47 @@
 @@ -3 +3 @@
 -import GhosttyKit
 +import YENKit
-@@ -48,2 +48 @@
+@@ -6,3 +5,0 @@
+-///
+-/// This requires macOS 15 or greater because we use features of macOS 15 here.
+-@available(macOS 15.0, *)
+@@ -48,2 +45 @@
 -#if compiler(>=6.2)
 -    @available(macOS 26.0, *)
 +    // Launch the shortcut in the background on supported systems.
-@@ -51 +49,0 @@
+@@ -51 +46,0 @@
 -#endif
-@@ -53,3 +50,0 @@
+@@ -53,3 +47,0 @@
 -    @available(macOS, obsoleted: 26.0, message: "Replaced by supportedModes")
 -    static var openAppWhenRun = false
 -
-@@ -59 +54 @@
+@@ -59 +51 @@
 -            throw GhosttyIntentError.permissionDenied
 +            throw YENIntentError.permissionDenied
-@@ -62 +57 @@
+@@ -62 +54 @@
 -            throw GhosttyIntentError.appUnavailable
 +            throw YENIntentError.appUnavailable
-@@ -64 +59 @@
+@@ -64 +56 @@
 -        let ghostty = appDelegate.ghostty
 +        let yen = appDelegate.yen
-@@ -66 +61 @@
+@@ -66 +58 @@
 -        var config = Ghostty.SurfaceConfiguration()
 +        var config = YEN.SurfaceConfiguration()
-@@ -90 +85 @@
+@@ -90 +82 @@
 -        let parent: Ghostty.SurfaceView?
 +        let parent: YEN.SurfaceView?
-@@ -93 +88 @@
+@@ -93 +85 @@
 -                throw GhosttyIntentError.surfaceNotFound
 +                throw YENIntentError.surfaceNotFound
-@@ -111 +106 @@
+@@ -111 +103 @@
 -                ghostty,
 +                yen,
-@@ -120 +115 @@
+@@ -120 +112 @@
 -                ghostty,
 +                yen,
-@@ -130 +125 @@
+@@ -130 +122 @@
 -                throw GhosttyIntentError.surfaceNotFound
 +                throw YENIntentError.surfaceNotFound
-@@ -156 +151 @@
+@@ -156 +148 @@
 -    var splitDirection: SplitTree<Ghostty.SurfaceView>.NewDirection? {
 +    var splitDirection: SplitTree<YEN.SurfaceView>.NewDirection? {

@@ -1,0 +1,19 @@
+--- a/macos/Sources/Features/Terminal/TerminalTabColor.swift
++++ b/macos/Sources/Features/Terminal/TerminalTabColor.swift
+@@ -60,5 +60 @@
+-            if #available(macOS 13.0, *) {
+-                return .systemMint
+-            } else {
+-                return .systemTeal
+-            }
++            return .systemMint
+@@ -152,8 +148 @@
+-    /// macOS 26 introduced icons in menus, requiring additional padding.
+-    private static var leadingPadding: CGFloat {
+-        if #available(macOS 26.0, *) {
+-            return 40
+-        } else {
+-            return 12
+-        }
+-    }
++    private static let leadingPadding: CGFloat = 40

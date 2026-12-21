@@ -1,0 +1,8 @@
+--- a/macos/Sources/Helpers/Extensions/NSMenuItem+Extension.swift
++++ b/macos/Sources/Helpers/Extensions/NSMenuItem+Extension.swift
+@@ -6,4 +6 @@
+-        // We only set on macOS 26 when icons on menu items became the norm.
+-        if #available(macOS 26, *) {
+-            image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+-        }
++        image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)

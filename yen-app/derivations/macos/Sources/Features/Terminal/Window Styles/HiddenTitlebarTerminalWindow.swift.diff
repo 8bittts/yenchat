@@ -8,3 +8,7 @@
 @@ -77 +77 @@
 -        // Linked issue: https://github.com/ghostty-org/ghostty/issues/13390
 +        // Linked issue: https://github.com/yen-org/yen/issues/13390
+@@ -80,2 +80 @@
+-        if #available(macOS 27, *),
+-           let themeFrame = contentView?.superview,
++        if let themeFrame = contentView?.superview,

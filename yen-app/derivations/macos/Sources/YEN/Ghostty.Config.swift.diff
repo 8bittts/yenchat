@@ -297,12 +297,11 @@
 @@ -720 +721 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -726,3 +727,3 @@
+@@ -726 +727 @@
 -        var commandPaletteEntries: [Ghostty.Command] {
--            guard let config = self.config else { return [] }
--            var v: ghostty_config_command_list_s = .init()
 +        var commandPaletteEntries: [YEN.Command] {
-+            guard let config = self.config else { return [] }
+@@ -728 +729 @@
+-            var v: ghostty_config_command_list_s = .init()
 +            var v: yen_config_command_list_s = .init()
 @@ -730 +731 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return [] }
@@ -316,3 +315,17 @@
 @@ -748 +749 @@
 -extension Ghostty.Config {
 +extension YEN.Config {
+@@ -769,5 +770 @@
+-                if #available(macOS 26.0, *) {
+-                    self = .macosGlassRegular
+-                } else {
+-                    self = .disabled
+-                }
++                self = .macosGlassRegular
+@@ -775,5 +772 @@
+-                if #available(macOS 26.0, *) {
+-                    self = .macosGlassClear
+-                } else {
+-                    self = .disabled
+-                }
++                self = .macosGlassClear

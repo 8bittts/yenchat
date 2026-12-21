@@ -1,105 +1,130 @@
 --- a/macos/Sources/Features/App Intents/InputIntent.swift
 +++ b/macos/Sources/Features/App Intents/InputIntent.swift
-@@ -34,2 +34,2 @@
+@@ -27,2 +26,0 @@
+-#if compiler(>=6.2)
+-    @available(macOS 26.0, *)
+@@ -30 +27,0 @@
+-#endif
+@@ -34,2 +31,2 @@
 -        guard await requestIntentPermission() else {
 -            throw GhosttyIntentError.permissionDenied
 +        guard await requestIntentPermission(scope: .input) else {
 +            throw YENIntentError.permissionDenied
-@@ -39 +39 @@
+@@ -39 +36 @@
 -            throw GhosttyIntentError.surfaceNotFound
 +            throw YENIntentError.surfaceNotFound
-@@ -57 +57 @@
+@@ -57 +54 @@
 -    var key: Ghostty.Input.Key
 +    var key: YEN.Input.Key
-@@ -71 +71 @@
+@@ -71 +68 @@
 -    var action: Ghostty.Input.Action
 +    var action: YEN.Input.Action
-@@ -86,2 +86,2 @@
+@@ -79,2 +75,0 @@
+-#if compiler(>=6.2)
+-    @available(macOS 26.0, *)
+@@ -82 +76,0 @@
+-#endif
+@@ -86,2 +80,2 @@
 -        guard await requestIntentPermission() else {
 -            throw GhosttyIntentError.permissionDenied
 +        guard await requestIntentPermission(scope: .input) else {
 +            throw YENIntentError.permissionDenied
-@@ -91 +91 @@
+@@ -91 +85 @@
 -            throw GhosttyIntentError.surfaceNotFound
 +            throw YENIntentError.surfaceNotFound
-@@ -94,3 +94,3 @@
+@@ -94,3 +88,3 @@
 -        // Convert KeyEventMods array to Ghostty.Input.Mods
 -        let ghosttyMods = mods.reduce(Ghostty.Input.Mods()) { result, mod in
 -            result.union(mod.ghosttyMod)
 +        // Convert KeyEventMods array to YEN.Input.Mods
 +        let yenMods = mods.reduce(YEN.Input.Mods()) { result, mod in
 +            result.union(mod.yenMod)
-@@ -99 +99 @@
+@@ -99 +93 @@
 -        let keyEvent = Ghostty.Input.KeyEvent(
 +        let keyEvent = YEN.Input.KeyEvent(
-@@ -102 +102 @@
+@@ -102 +96 @@
 -            mods: ghosttyMods
 +            mods: yenMods
-@@ -121 +121 @@
+@@ -121 +115 @@
 -    var button: Ghostty.Input.MouseButton
 +    var button: YEN.Input.MouseButton
-@@ -128 +128 @@
+@@ -128 +122 @@
 -    var action: Ghostty.Input.MouseState
 +    var action: YEN.Input.MouseState
-@@ -150,2 +150,2 @@
+@@ -143,2 +136,0 @@
+-#if compiler(>=6.2)
+-    @available(macOS 26.0, *)
+@@ -146 +137,0 @@
+-#endif
+@@ -150,2 +141,2 @@
 -        guard await requestIntentPermission() else {
 -            throw GhosttyIntentError.permissionDenied
 +        guard await requestIntentPermission(scope: .input) else {
 +            throw YENIntentError.permissionDenied
-@@ -155 +155 @@
+@@ -155 +146 @@
 -            throw GhosttyIntentError.surfaceNotFound
 +            throw YENIntentError.surfaceNotFound
-@@ -158,3 +158,3 @@
+@@ -158,3 +149,3 @@
 -        // Convert KeyEventMods array to Ghostty.Input.Mods
 -        let ghosttyMods = mods.reduce(Ghostty.Input.Mods()) { result, mod in
 -            result.union(mod.ghosttyMod)
 +        // Convert KeyEventMods array to YEN.Input.Mods
 +        let yenMods = mods.reduce(YEN.Input.Mods()) { result, mod in
 +            result.union(mod.yenMod)
-@@ -163 +163 @@
+@@ -163 +154 @@
 -        let mouseEvent = Ghostty.Input.MouseButtonEvent(
 +        let mouseEvent = YEN.Input.MouseButtonEvent(
-@@ -166 +166 @@
+@@ -166 +157 @@
 -            mods: ghosttyMods
 +            mods: yenMods
-@@ -213,2 +213,2 @@
+@@ -206,2 +196,0 @@
+-#if compiler(>=6.2)
+-    @available(macOS 26.0, *)
+@@ -209 +197,0 @@
+-#endif
+@@ -213,2 +201,2 @@
 -        guard await requestIntentPermission() else {
 -            throw GhosttyIntentError.permissionDenied
 +        guard await requestIntentPermission(scope: .input) else {
 +            throw YENIntentError.permissionDenied
-@@ -218 +218 @@
+@@ -218 +206 @@
 -            throw GhosttyIntentError.surfaceNotFound
 +            throw YENIntentError.surfaceNotFound
-@@ -221,3 +221,3 @@
+@@ -221,3 +209,3 @@
 -        // Convert KeyEventMods array to Ghostty.Input.Mods
 -        let ghosttyMods = mods.reduce(Ghostty.Input.Mods()) { result, mod in
 -            result.union(mod.ghosttyMod)
 +        // Convert KeyEventMods array to YEN.Input.Mods
 +        let yenMods = mods.reduce(YEN.Input.Mods()) { result, mod in
 +            result.union(mod.yenMod)
-@@ -226 +226 @@
+@@ -226 +214 @@
 -        let mousePosEvent = Ghostty.Input.MousePosEvent(
 +        let mousePosEvent = YEN.Input.MousePosEvent(
-@@ -229 +229 @@
+@@ -229 +217 @@
 -            mods: ghosttyMods
 +            mods: yenMods
-@@ -266 +266 @@
+@@ -266 +254 @@
 -        default: Ghostty.Input.Momentum.none
 +        default: YEN.Input.Momentum.none
-@@ -268 +268 @@
+@@ -268 +256 @@
 -    var momentum: Ghostty.Input.Momentum
 +    var momentum: YEN.Input.Momentum
-@@ -283,2 +283,2 @@
+@@ -276,2 +263,0 @@
+-#if compiler(>=6.2)
+-    @available(macOS 26.0, *)
+@@ -279 +264,0 @@
+-#endif
+@@ -283,2 +268,2 @@
 -        guard await requestIntentPermission() else {
 -            throw GhosttyIntentError.permissionDenied
 +        guard await requestIntentPermission(scope: .input) else {
 +            throw YENIntentError.permissionDenied
-@@ -288 +288 @@
+@@ -288 +273 @@
 -            throw GhosttyIntentError.surfaceNotFound
 +            throw YENIntentError.surfaceNotFound
-@@ -291 +291 @@
+@@ -291 +276 @@
 -        let scrollEvent = Ghostty.Input.MouseScrollEvent(
 +        let scrollEvent = YEN.Input.MouseScrollEvent(
-@@ -319 +319 @@
+@@ -319 +304 @@
 -    var ghosttyMod: Ghostty.Input.Mods {
 +    var yenMod: YEN.Input.Mods {

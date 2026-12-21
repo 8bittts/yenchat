@@ -1,5 +1,8 @@
 --- a/macos/Sources/Features/Secure Input/SecureInputOverlay.swift
 +++ b/macos/Sources/Features/Secure Input/SecureInputOverlay.swift
+@@ -56 +56 @@
+-                    .backport.pointerStyle(.link)
++                    .pointerStyle(.link)
 @@ -61,2 +61,2 @@
 -                        automatically whenever Ghostty detects a password prompt in the terminal,
 -                        or at all times if `Ghostty > Secure Keyboard Entry` is active.

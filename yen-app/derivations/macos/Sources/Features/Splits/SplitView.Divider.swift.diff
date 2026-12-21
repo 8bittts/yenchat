@@ -1,0 +1,31 @@
+--- a/macos/Sources/Features/Splits/SplitView.Divider.swift
++++ b/macos/Sources/Features/Splits/SplitView.Divider.swift
+@@ -48 +48 @@
+-        private var pointerStyle: BackportPointerStyle {
++        private var pointerStyle: PointerStyle {
+@@ -50,2 +50,2 @@
+-            case .horizontal: .resizeLeftRight
+-            case .vertical: .resizeUpDown
++            case .horizontal: .columnResize
++            case .vertical: .rowResize
+@@ -64,19 +64 @@
+-            .backport.pointerStyle(pointerStyle)
+-            .onHover { isHovered in
+-                // macOS 15+ we use the pointerStyle helper which is much less
+-                // error-prone versus manual NSCursor push/pop
+-                if #available(macOS 15, *) {
+-                    return
+-                }
+-
+-                if isHovered {
+-                    switch direction {
+-                    case .horizontal:
+-                        NSCursor.resizeLeftRight.push()
+-                    case .vertical:
+-                        NSCursor.resizeUpDown.push()
+-                    }
+-                } else {
+-                    NSCursor.pop()
+-                }
+-            }
++            .pointerStyle(pointerStyle)

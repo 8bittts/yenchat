@@ -1,5 +1,0 @@
---- a/macos/Sources/Features/Terminal/TerminalRestorableState+InteralState.swift
-+++ b/macos/Sources/Features/Terminal/TerminalRestorableState+InteralState.swift
-@@ -21 +21 @@
--extension TerminalRestorableState.InternalState where ViewType == Ghostty.SurfaceView {
-+extension TerminalRestorableState.InternalState where ViewType == YEN.SurfaceView {

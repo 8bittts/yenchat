@@ -12,9 +12,9 @@
 @@ -188 +190 @@
 -        case .visible: 70
 +        case .visible: 80
-@@ -194,0 +197,2 @@
-+
+@@ -195,0 +198,2 @@
 +        workspaceTabs.fit(clipView, to: tabGroup)
++
 @@ -198,3 +202,3 @@
 -            clipView.leftAnchor.constraint(equalTo: container.leftAnchor, constant: leftPadding),
 -            clipView.rightAnchor.constraint(equalTo: container.rightAnchor),
@@ -22,9 +22,20 @@
 +            WorkspaceTabStrip.start(clipView, at: container.leftAnchor, inset: leftPadding),
 +            WorkspaceTabStrip.end(clipView, at: container.rightAnchor),
 +            tabBarView.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-@@ -269 +273 @@
+@@ -211,6 +215,4 @@
+-        if #available(macOS 27.0, *) {
+-            // Add some delay to cover the case where:
+-            // AppKit resets the style after exiting fullscreen
+-            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in
+-                self?.reduceTabBarBackgroundGoldenGate()
+-            }
++        // Add some delay to cover the case where:
++        // AppKit resets the style after exiting fullscreen
++        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in
++            self?.reduceTabBarBackgroundGoldenGate()
+@@ -269 +271 @@
 -            // Fix: https://github.com/ghostty-org/ghostty/discussions/9027
 +            // Fix: https://github.com/yen-org/yen/discussions/9027
-@@ -288 +292 @@
+@@ -288 +290 @@
 -        @Published var title: String = "👻 Ghostty"
 +        @Published var title: String = "YEN"

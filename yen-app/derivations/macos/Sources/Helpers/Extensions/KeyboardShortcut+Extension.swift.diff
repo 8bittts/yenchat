@@ -1,0 +1,10 @@
+--- a/macos/Sources/Helpers/Extensions/KeyboardShortcut+Extension.swift
++++ b/macos/Sources/Helpers/Extensions/KeyboardShortcut+Extension.swift
+@@ -48,7 +47,0 @@
+-
+-// This is available in macOS 14 so this only applies to early macOS versions.
+-extension KeyEquivalent: @retroactive Equatable {
+-    public static func == (lhs: KeyEquivalent, rhs: KeyEquivalent) -> Bool {
+-        lhs.character == rhs.character
+-    }
+-}
