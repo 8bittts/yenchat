@@ -83,14 +83,6 @@ title_info = { fg = "#98c379" }
 title_warn = { fg = "#e5c07b" }
 title_error = { fg = "#e06c75" }
 
-[git]
-ignored = { fg = "#5c6370" }
-untracked = { fg = "#c678dd" }
-modified = { fg = "#e5c07b" }
-added = { fg = "#98c379" }
-deleted = { fg = "#e06c75" }
-updated = { fg = "#e5c07b" }
-
 [filetype]
 # Yazi v25.12.29+ requires every rule to specify `url` or `mime`. Pure
 # `is = "link"`/`"orphan"`/`"exec"` rules now need a wildcard `url = "*"`

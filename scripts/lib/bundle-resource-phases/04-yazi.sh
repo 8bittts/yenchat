@@ -64,7 +64,7 @@ if [ -d "$YAZI_CONFIG_DIR" ] && [ -f "$YAZI_CONFIG_DIR/yazi.toml" ]; then
     # Ensure flavor assets are readable (theme + syntax files + licenses)
     find "$APP_PATH/Contents/Resources/yazi-config/flavors" -type d -exec chmod 755 {} \; 2>/dev/null || true
     find "$APP_PATH/Contents/Resources/yazi-config/flavors" -type f -exec chmod 644 {} \; 2>/dev/null || true
-    echo "    Bundled yazi config (YEN branding + git/native preview plugins)"
+    echo "    Bundled yazi config (YEN branding + native preview plugins)"
 else
     echo "ERROR: Yazi config not found at $YAZI_CONFIG_DIR/yazi.toml"
     echo "This file should be git-tracked. Check your repository state."

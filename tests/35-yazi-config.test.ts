@@ -39,10 +39,6 @@ const yaziSvgNativePluginPath = join(
 	repoRoot,
 	"yen-terminal/customizations/yazi-config/plugins/svg-native.yazi/main.lua",
 );
-const yaziGitPluginPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/plugins/git.yazi/main.lua",
-);
 const yaziVideoNativePluginPath = join(
 	repoRoot,
 	"yen-terminal/customizations/yazi-config/plugins/video-native.yazi/main.lua",
@@ -111,61 +107,6 @@ function runLuaScript(script: string) {
 		encoding: "utf8",
 		input: script,
 	});
-}
-
-function gitPluginLuaHarness(
-	body: string,
-	options?: { trackedDirLimit?: number },
-) {
-	const trackedDirLimit = options?.trackedDirLimit ?? 2048;
-	return `
-local function read_all(path)
-  local handle = assert(io.open(path, "r"))
-  local data = assert(handle:read("*a"))
-  handle:close()
-  return data
-end
-
-local source = read_all(${JSON.stringify(yaziGitPluginPath)})
-source = source:gsub("local MAX_TRACKED_DIRS = 2048", "local MAX_TRACKED_DIRS = ${trackedDirLimit}", 1)
-source = source:gsub(
-  "return { setup = setup, fetch = fetch }",
-  "return { setup = setup, fetch = fetch, __test = { add = add, remove = remove, CODES = CODES } }",
-  1
-)
-
-local state = {}
-ya = {
-  target_family = function()
-    return "unix"
-  end,
-  sync = function(fn)
-    return function(...)
-      return fn(state, ...)
-    end
-  end,
-}
-ui = {
-  render = function() end,
-  Style = function()
-    return {
-      fg = function(self, _)
-        return self
-      end,
-    }
-  end,
-}
-th = {}
-Linemode = {
-  children_add = function() end,
-}
-
-local plugin = assert(load(source, "@git.yazi"))()
-plugin.setup(state, {})
-local CODES = plugin.__test.CODES
-
-${body}
-`;
 }
 
 // Yazi 26.9's `fs.cha` takes a Url and raises on a string or a Path. A
@@ -458,10 +399,9 @@ describe("Yazi edit/reveal wiring", () => {
 });
 
 describe("Yazi theme schema compatibility", () => {
-	yaziTest("static theme omits legacy keys and keeps git section", () => {
+	yaziTest("static theme omits legacy keys", () => {
 		const theme = parseToml(themePath);
 		assertNoLegacyThemeKeys(theme);
-		expect(theme).toHaveProperty("git");
 	});
 });
 
@@ -722,13 +662,6 @@ describe("Yazi edit wrapper runtime", () => {
 	});
 });
 
-describe("Yazi init and plugin loading", () => {
-	yaziTest("loads git plugin with pcall resilience wrapper", () => {
-		const initLua = readFileSync(yaziInitLuaPath, "utf8");
-		expect(initLua).toContain('pcall(function() require("git"):setup() end)');
-	});
-});
-
 describe("Yazi plugin hardening", () => {
 	yaziTest("keeps archive parsing bounded and cacheable", () => {
 		const archivePlugin = readFileSync(yaziArchiveNativePluginPath, "utf8");
@@ -865,123 +798,6 @@ end
 		expect(svgPlugin).toContain("ya.err(err)");
 		expect(svgPlugin).toContain("SVG preview unavailable");
 	});
-
-	yaziTest("tracks git repo references without O(n) eviction scans", () => {
-		const gitPlugin = readFileSync(yaziGitPluginPath, "utf8");
-		expect(gitPlugin).toContain("repo_refcount");
-		expect(gitPlugin).toContain("path_owners");
-		expect(gitPlugin).not.toContain("for _, tracked_repo in pairs(st.dirs)");
-	});
-
-	yaziTest(
-		"prunes stale git status paths when a directory scope refreshes",
-		() => {
-			const result = runLuaScript(
-				gitPluginLuaHarness(`
-local add = plugin.__test.add
-add("/repo/src", "/repo", {
-  ["src/alpha.txt"] = CODES.modified,
-  ["src/beta.txt"] = CODES.added,
-})
-add("/repo/src", "/repo", {
-  ["src/beta.txt"] = CODES.added,
-})
-
-if state.repos["/repo"]["src/alpha.txt"] ~= nil then
-  error("expected stale path state to be pruned on refresh")
-end
-if state.repos["/repo"]["src/beta.txt"] ~= CODES.added then
-  error("expected live path state to remain after refresh")
-end
-if state.path_owners["/repo"] and state.path_owners["/repo"]["src/alpha.txt"] ~= nil then
-  error("expected stale path ownership to be released")
-end
-`),
-			);
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-		},
-	);
-
-	yaziTest(
-		"recomputes shared git status paths when one owner refreshes",
-		() => {
-			const result = runLuaScript(
-				gitPluginLuaHarness(`
-local add = plugin.__test.add
-add("/repo", "/repo", { ["src"] = CODES.modified })
-add("/repo/src", "/repo", { ["src"] = CODES.added, ["src/file.lua"] = CODES.added })
-add("/repo", "/repo", {})
-
-if state.repos["/repo"]["src"] ~= CODES.added then
-  error("expected shared path to fall back to remaining owner")
-end
-if state.repos["/repo"]["src/file.lua"] ~= CODES.added then
-  error("expected nested path to remain owned by child scope")
-end
-`),
-			);
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-		},
-	);
-
-	yaziTest(
-		"eviction clears ignored directory markers with their owning scope",
-		() => {
-			const result = runLuaScript(
-				gitPluginLuaHarness(
-					`
-local add = plugin.__test.add
-add("/repo/a", "/repo", { ["ignored-a"] = CODES.excluded, ["dir-a/file.lua"] = CODES.modified })
-add("/repo/b", "/repo", {})
-add("/repo/c", "/repo", {})
-add("/repo/d", "/repo", {})
-
-if state.dirs["/repo/a"] ~= nil then
-  error("expected oldest scope to be evicted")
-end
-if state.dirs["ignored-a"] ~= nil then
-  error("expected ignored marker to be removed with evicted scope")
-end
-if state.repos["/repo"]["dir-a/file.lua"] ~= nil then
-  error("expected evicted scope path state to be removed")
-end
-`,
-					{ trackedDirLimit: 3 },
-				),
-			);
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-		},
-	);
-
-	yaziTest(
-		"remove() clears ignored directory markers owned by the scope",
-		() => {
-			const result = runLuaScript(
-				gitPluginLuaHarness(`
-local add = plugin.__test.add
-local remove = plugin.__test.remove
-add("/repo", "/repo", { ["ignored-dir"] = CODES.excluded, ["src"] = CODES.modified })
-remove("/repo")
-
-if state.dirs["ignored-dir"] ~= nil then
-  error("expected ignored marker cleanup on remove")
-end
-if state.repos["/repo"] ~= nil then
-  error("expected repo state cleanup on remove")
-end
-`),
-			);
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-		},
-	);
 
 	yaziTest("evicts native media cache entries without self-skip guard", () => {
 		const videoPlugin = readFileSync(yaziVideoNativePluginPath, "utf8");
@@ -1272,26 +1088,9 @@ end
 	yaziTest("maintains documented cache limits across plugins", () => {
 		const videoPlugin = readFileSync(yaziVideoNativePluginPath, "utf8");
 		const pdfPlugin = readFileSync(yaziPdfNativePluginPath, "utf8");
-		const gitPlugin = readFileSync(yaziGitPluginPath, "utf8");
 		const codeGuardPlugin = readFileSync(yaziCodeGuardPluginPath, "utf8");
 		expect(videoPlugin).toContain("DURATION_CACHE_LIMIT = 512");
 		expect(pdfPlugin).toContain("PAGE_COUNT_CACHE_LIMIT = 512");
-		expect(gitPlugin).toContain("MAX_TRACKED_DIRS = 2048");
 		expect(codeGuardPlugin).toContain("DECISION_CACHE_LIMIT = 512");
-	});
-
-	yaziTest("git plugin uses dir_order for FIFO eviction", () => {
-		const gitPlugin = readFileSync(yaziGitPluginPath, "utf8");
-		expect(gitPlugin).toContain("dir_order");
-		expect(gitPlugin).toContain("MAX_TRACKED_DIRS");
-	});
-
-	yaziTest("git plugin treats non-zero git exits as failures", () => {
-		const gitPlugin = readFileSync(yaziGitPluginPath, "utf8");
-		expect(gitPlugin).toContain(":stderr(Command.PIPED)");
-		expect(gitPlugin).toContain(
-			"not output.status or not output.status.success",
-		);
-		expect(gitPlugin).toContain("`git status` failed");
 	});
 });

@@ -651,7 +651,7 @@ NESTED_IDS
     YAZI_CONFIG="$RESOURCES/yazi-config/yazi.toml"
     [ ! -f "$YAZI_CONFIG" ] && fail "Yazi config not bundled"
 
-    # Yazi init.lua and git plugin
+    # Yazi init.lua and plugins
     [ ! -f "$RESOURCES/yazi-config/init.lua" ] && fail "Yazi init.lua not bundled"
     if [ -f "$RESOURCES/yazi-config/init.lua" ]; then
         grep -q 'ind-app-title' "$RESOURCES/yazi-config/init.lua" || \
@@ -659,7 +659,7 @@ NESTED_IDS
         grep -q '"YEN' "$RESOURCES/yazi-config/init.lua" || \
             fail "Yazi init.lua missing YEN branding string"
     fi
-    [ ! -f "$RESOURCES/yazi-config/plugins/git.yazi/main.lua" ] && fail "Git plugin not bundled"
+    [ ! -f "$RESOURCES/yazi-config/plugins/search-guard.yazi/main.lua" ] && fail "Search-guard plugin not bundled"
     [ ! -f "$RESOURCES/yazi-config/plugins/video-native.yazi/main.lua" ] && fail "Video-native plugin not bundled"
     [ ! -f "$RESOURCES/yazi-config/plugins/pdf-native.yazi/main.lua" ] && fail "PDF-native plugin not bundled"
     [ ! -f "$RESOURCES/yazi-config/plugins/svg-native.yazi/main.lua" ] && fail "SVG-native plugin not bundled"
