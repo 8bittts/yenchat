@@ -1,1 +1,7 @@
 # path|timer target|normalized scheduledTimer call|note
+yen-app/inherited/macos/Sources/Features/Global Keybinds/GlobalEventTap.swift|enableTimer|Timer.scheduledTimer(withTimeInterval: 1, repeats: true)|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/Helpers/ExpiringUndoManager.swift|self.timer|Timer.scheduledTimer( withTimeInterval: duration.timeInterval, repeats: false)|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/Helpers/TabGroupCloseCoordinator.swift|debounceTimer|Timer.scheduledTimer( withTimeInterval: Duration.milliseconds(100).timeInterval, repeats: false )|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift|progressReportTimer|Timer.scheduledTimer(withTimeInterval: 15.0, repeats: false)|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift|titleChangeTimer|Timer.scheduledTimer( withTimeInterval: 0.075, repeats: false )|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift|titleFallbackTimer|Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false)|upstream Ghostty code; revisit when the file is next changed

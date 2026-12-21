@@ -42,3 +42,7 @@ yen-terminal/overlays/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.
 yen-terminal/overlays/macos/Sources/Features/Dictation/SpeechAnalyzerRecognizer.swift|print("SpeechAnalyzerRecognizer: \(error.message)")|baseline SpeechAnalyzer diagnostic; revisit before adding more non-DEBUG prints
 yen-terminal/overlays/macos/Sources/Helpers/NotificationSoundManager.swift|print("NotificationSoundManager: system sounds not found at \(systemSoundsPath)")|baseline sound discovery diagnostic; revisit before adding more non-DEBUG prints
 yen-terminal/overlays/macos/Sources/Helpers/SystemSettingsOpener.swift|print("SystemSettingsOpener: all candidates failed to open — \(candidates)")|baseline System Settings fallback diagnostic; revisit before adding more non-DEBUG prints
+yen-app/inherited/macos/Sources/Helpers/Extensions/NSView+Extension.swift|print("View Hierarchy from Root:")|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/Helpers/Extensions/NSView+Extension.swift|print(root.viewHierarchyDescription())|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/YEN/Surface View/InspectorView.swift|print("unknown marked text: \(string)")|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift|print("unknown marked text: \(string)")|upstream Ghostty code; revisit when the file is next changed

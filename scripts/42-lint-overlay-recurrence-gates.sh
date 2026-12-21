@@ -1,5 +1,6 @@
 #!/bin/bash
-# Overlay recurrence gates for YEN-on-Ghostty Swift overlays and apply-overlays.sh.
+# Recurrence gates for the Swift sources of the host app (YEN's overlays and the
+# inherited Ghostty sources) and for apply-overlays.sh.
 #
 # These are narrow guards for sweep follow-up work:
 # - new non-DEBUG Swift print(...) call sites require baseline review
@@ -7,7 +8,8 @@
 # - large overlay files warn only, so decomposition remains visible but non-blocking
 #   (the apply-overlays.sh applicator is line-counted under the same god-file
 #   threshold here too, warn only)
-# - controller lookups derived from a SURFACE's window are held at baseline zero:
+# - controller lookups derived from a SURFACE's window fail outside the reviewed
+#   upstream sites:
 #   a surface's window is nil or stale while AppKit attaches or moves a native tab,
 #   so such a lookup silently resolves to no controller. Use
 #   BaseTerminalController.controller(owning:), which resolves through split-tree
@@ -25,7 +27,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SOURCES_DIR="$REPO_ROOT/yen-terminal/overlays/macos/Sources"
+SOURCES_DIR=""
 APPLY_OVERLAYS="$REPO_ROOT/yen-terminal/apply-overlays.sh"
 PHASE_DIR="$REPO_ROOT/scripts/lib/overlay-phases"
 ALLOWLIST_DIR="$REPO_ROOT/scripts/lib/overlay-recurrence-allowlist"
@@ -78,9 +80,10 @@ done
 
 PRINT_ALLOWLIST="$ALLOWLIST_DIR/non-debug-print-sites.txt"
 TIMER_ALLOWLIST="$ALLOWLIST_DIR/timer-without-tolerance-sites.txt"
+SURFACE_OWNER_ALLOWLIST="$ALLOWLIST_DIR/surface-owner-lookup-sites.txt"
 HEREDOC_INVENTORY="$ALLOWLIST_DIR/apply-overlays-python-heredocs.txt"
 
-python3 - "$REPO_ROOT" "$SOURCES_DIR" "$APPLY_OVERLAYS" "$PRINT_ALLOWLIST" "$TIMER_ALLOWLIST" "$HEREDOC_INVENTORY" "$GOD_FILE_THRESHOLD" "$CUSTOM_ALLOWLIST_DIR" "$PHASE_DIR" <<'PYEOF'
+python3 - "$REPO_ROOT" "$SOURCES_DIR" "$APPLY_OVERLAYS" "$PRINT_ALLOWLIST" "$TIMER_ALLOWLIST" "$HEREDOC_INVENTORY" "$GOD_FILE_THRESHOLD" "$CUSTOM_ALLOWLIST_DIR" "$PHASE_DIR" "$SURFACE_OWNER_ALLOWLIST" <<'PYEOF'
 from __future__ import annotations
 
 import bisect
@@ -90,7 +93,6 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 repo_root = Path(sys.argv[1]).resolve()
-sources_dir = Path(sys.argv[2]).resolve()
 apply_overlays = Path(sys.argv[3]).resolve()
 print_allowlist_path = Path(sys.argv[4]).resolve()
 timer_allowlist_path = Path(sys.argv[5]).resolve()
@@ -98,8 +100,16 @@ heredoc_inventory_path = Path(sys.argv[6]).resolve()
 god_file_threshold = int(sys.argv[7])
 custom_allowlist_dir = sys.argv[8] == "1"
 phase_dir = Path(sys.argv[9]).resolve()
-default_sources_dir = (repo_root / "yen-terminal/overlays/macos/Sources").resolve()
-strict_allowlist = sources_dir == default_sources_dir or custom_allowlist_dir
+surface_owner_allowlist_path = Path(sys.argv[10]).resolve()
+
+# The two source folders of yen-app/YEN.xcodeproj, each with a floor below its
+# current file count, so neither can drop out of the scan behind the other.
+HOST_SOURCES = {
+    (repo_root / "yen-terminal/overlays/macos/Sources").resolve(): 150,
+    (repo_root / "yen-app/inherited/macos/Sources").resolve(): 100,
+}
+sources_dirs = [Path(sys.argv[2]).resolve()] if sys.argv[2] else list(HOST_SOURCES)
+strict_allowlist = not sys.argv[2] or custom_allowlist_dir
 
 
 def display_path(path: Path) -> str:
@@ -107,10 +117,10 @@ def display_path(path: Path) -> str:
     try:
         return resolved.relative_to(repo_root).as_posix()
     except ValueError:
-        try:
-            return resolved.relative_to(sources_dir).as_posix()
-        except ValueError:
-            return resolved.as_posix()
+        for root in sources_dirs:
+            if resolved.is_relative_to(root):
+                return resolved.relative_to(root).as_posix()
+        return resolved.as_posix()
 
 
 def read_count_allowlist(path: Path) -> dict[str, int]:
@@ -312,38 +322,35 @@ def extract_call(original: str, masked: str, start: int, open_paren: int) -> tup
     return snippet[:240], end
 
 
-def swift_files() -> list[Path]:
-    if not sources_dir.exists():
-        return []
-    return sorted(path for path in sources_dir.rglob("*.swift") if "/Tests/" not in path.as_posix())
+def swift_files(root: Path) -> list[Path]:
+    return sorted(path for path in root.rglob("*.swift") if "/Tests/" not in path.as_posix())
 
 
 # An empty scan set is a broken gate, not a clean tree. 41-lint-swift-view-modifiers.sh
 # has carried this floor since it was written; 42 was added later and did not
 # inherit it, because the rule lived only as prose. Verified before the fix:
 # --sources-dir /tmp/nonexistent printed four "OK ... clean" lines and exited 0.
-SWIFT_SOURCES = swift_files()
+SWIFT_SOURCES: list[Path] = []
 
 # A MISSING sources dir is a broken gate — that is the reproduction: pointing
 # --sources-dir at a nonexistent path used to print four "OK ... clean" lines and
 # exit 0. An EXISTING but empty dir is different: callers pass one deliberately to
 # isolate the applicator-only gates, so it is allowed but announced, never silent.
-if not sources_dir.exists():
-    print(f"X Overlay recurrence gates: sources dir does not exist: {sources_dir}")
-    print("  Refusing to report clean over an empty scan set.")
-    sys.exit(1)
-if not SWIFT_SOURCES:
-    print(f"SKIP swift-scan: no .swift sources under {sources_dir} (applicator gates only)")
-
-# Floor only against the REAL tree. `strict_allowlist` is also true for a custom
-# --allowlist-dir, which the fixture-driven tests pair with a two-file
-# --sources-dir; gating on that would fail every fixture run.
-MIN_DEFAULT_SOURCES = 150
-if sources_dir == default_sources_dir and len(SWIFT_SOURCES) < MIN_DEFAULT_SOURCES:
-    print(f"X Overlay recurrence gates: only {len(SWIFT_SOURCES)} Swift source(s) scanned.")
-    print(f"  Expected at least {MIN_DEFAULT_SOURCES}. The scan set collapsed --")
-    print("  check the Sources path before trusting a clean run.")
-    sys.exit(1)
+for sources_dir in sources_dirs:
+    if not sources_dir.exists():
+        print(f"X Overlay recurrence gates: sources dir does not exist: {sources_dir}")
+        print("  Refusing to report clean over an empty scan set.")
+        sys.exit(1)
+    found = swift_files(sources_dir)
+    floor = 0 if sys.argv[2] else HOST_SOURCES[sources_dir]
+    if len(found) < floor:
+        print(f"X Overlay recurrence gates: only {len(found)} Swift source(s) in {display_path(sources_dir)}.")
+        print(f"  Expected at least {floor}. The scan set collapsed --")
+        print("  check the Sources path before trusting a clean run.")
+        sys.exit(1)
+    if not found:
+        print(f"SKIP swift-scan: no .swift sources under {sources_dir} (applicator gates only)")
+    SWIFT_SOURCES.extend(found)
 
 if not apply_overlays.exists():
     print(f"X Overlay recurrence gates: applicator not found at {apply_overlays}")
@@ -566,9 +573,16 @@ timer_errors = compare_site_counts(
 failures.extend(print_errors)
 failures.extend(timer_errors)
 
-# Baseline-zero tripwire: every surface-driven controller lookup was migrated to
-# BaseTerminalController.controller(owning:), so any reintroduction is drift.
+# YEN's own code resolves through controller(owning:); only reviewed upstream
+# sites may look a controller up through a surface's window.
+surface_owner_left = read_site_allowlist(surface_owner_allowlist_path, 2)
+surface_owner_drift: list[tuple[str, int, str]] = []
 for finding in surface_owner_findings:
+    site = (finding[0], finding[2])
+    if surface_owner_left[site] > 0:
+        surface_owner_left[site] -= 1
+        continue
+    surface_owner_drift.append(finding)
     failures.append(
         "surface-derived controller lookup: "
         f"{finding[0]}: {finding[1]}: {finding[2]}"
@@ -576,6 +590,11 @@ for finding in surface_owner_findings:
     failures.append(
         "  use BaseTerminalController.controller(owning:) — a surface's window is "
         "nil or stale while AppKit attaches or moves a native tab"
+    )
+if strict_allowlist:
+    failures.extend(
+        f"surface-derived controller lookup: stale allowlist site {' | '.join(site)}"
+        for site in sorted(+surface_owner_left)
     )
 
 # Baseline-zero tripwire: the inventory is intentionally empty, so any inline
@@ -606,7 +625,7 @@ if any(line.startswith("apply-overlays Python heredoc inventory drift") for line
 else:
     print(f"OK apply-overlays Python heredoc inventory clean; scanned {len(overlay_shell_files)} shell files")
 
-if surface_owner_findings:
+if surface_owner_drift:
     pass
 else:
     print("OK surface owner lookup gate clean")
@@ -617,7 +636,7 @@ for warning in line_count_warnings:
 print(
     f"RECEIPT gate=42-lint-overlay-recurrence-gates swift_sources={len(SWIFT_SOURCES)} "
     f"print_findings={len(print_errors)} timer_findings={len(timer_errors)} "
-    f"surface_owner_findings={len(surface_owner_findings)} warnings={len(line_count_warnings)} "
+    f"surface_owner_findings={len(surface_owner_drift)} warnings={len(line_count_warnings)} "
     f"result={'FAIL' if failures else 'PASS'}"
 )
 

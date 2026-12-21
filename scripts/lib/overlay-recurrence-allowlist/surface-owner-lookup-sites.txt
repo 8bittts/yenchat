@@ -1,0 +1,6 @@
+# path|normalized lookup|note
+yen-app/inherited/macos/Sources/Features/Terminal/BaseTerminalController.swift|surface.window?.windowController as? BaseTerminalController|the fallback inside controller(owning:), which also requires the surface to be in the controller's tree
+yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift|surfaceView.window?.windowController as? BaseTerminalController|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift|surfaceView.window?.windowController as? BaseTerminalController|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift|surfaceView.window?.windowController as? BaseTerminalController|upstream Ghostty code; revisit when the file is next changed
+yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift|surfaceView.window?.windowController as? BaseTerminalController|upstream Ghostty code; revisit when the file is next changed
