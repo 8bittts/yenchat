@@ -13,16 +13,26 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import {
+	HOST_PROJECT,
+	LANES,
+	treeInvocations,
+} from "../scripts/rebuild/lib/native-lanes";
 
-// The macOS test target compiles every Swift file under overlays/macos/Tests via a
-// PBXFileSystemSynchronizedRootGroup, but the scripts that RUN tests name suites
+// The host's YENTests target compiles every Swift file of two folders through
+// PBXFileSystemSynchronizedRootGroups, but the scripts that RUN tests name suites
 // one at a time with `-only-testing:`. Nothing forced a new suite into those lists,
 // so suites could be added, compile forever, and never execute — which is exactly
 // how TerminalViewContainerTests sat red for weeks against an AGENTS.md
 // surface. This gate makes every unlisted suite an explicit, reviewed decision.
 
 const repoRoot = process.cwd();
-const testsRoot = join(repoRoot, "yen-terminal/overlays/macos/Tests");
+// Each folder has a floor below its current suite count, so neither can drop
+// out of the scan behind the other.
+const TEST_FOLDERS = {
+	"yen-terminal/overlays/macos/Tests": 100,
+	"yen-app/inherited/macos/Tests": 10,
+};
 const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
 
@@ -55,12 +65,22 @@ function swiftTestFiles(dir: string): string[] {
 /** Suite names declared with Swift Testing `struct X {` carrying @Test, or XCTest classes. */
 function declaredSuites(): Set<string> {
 	const suites = new Set<string>();
+	for (const [folder, floor] of Object.entries(TEST_FOLDERS)) {
+		const found = suitesIn(join(repoRoot, folder));
+		expect(found.size, folder).toBeGreaterThanOrEqual(floor);
+		for (const suite of found) suites.add(suite);
+	}
+	return suites;
+}
+
+function suitesIn(testsRoot: string): Set<string> {
+	const suites = new Set<string>();
 	for (const file of swiftTestFiles(testsRoot)) {
 		const source = readFileSync(file, "utf8");
 		// Only count types that actually hold tests.
 		const hasSwiftTestingCases = /^\s*@Test\b/m.test(source);
 		for (const m of source.matchAll(
-			/^\s*(?:public\s+|internal\s+|final\s+)*(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^{]*)?\{/gm,
+			/^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:public\s+|internal\s+|final\s+)*(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^{]*)?\{/gm,
 		)) {
 			const name = m[1];
 			if (!name?.endsWith("Tests")) continue;
@@ -254,6 +274,45 @@ describe("Swift suite allowlist drift", () => {
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+
+	test("the test folders are the ones the host's test target compiles", () => {
+		const project = readFileSync(
+			join(repoRoot, "yen-app/YEN.xcodeproj/project.pbxproj"),
+			"utf8",
+		);
+		const folders = [
+			...project.matchAll(
+				/isa = PBXFileSystemSynchronizedRootGroup;.*? path = "?([^";]+\/Tests)"?;/g,
+			),
+		].map((m) => join("yen-app", m[1] ?? ""));
+		expect(folders.sort()).toEqual(Object.keys(TEST_FOLDERS).sort());
+	});
+
+	test("the lane runner tests the host project with the suites each script lists", () => {
+		const read = (path: string) => readFileSync(join(repoRoot, path), "utf8");
+		const lane = (name: string) => {
+			const found = LANES.find((l) => l.name === name);
+			if (!found) throw new Error(`no lane ${name}`);
+			return found;
+		};
+		for (const name of ["native-fast", "native-component-slice"]) {
+			const invocations = treeInvocations(lane(name), read);
+			expect(invocations.length, name).toBe(1);
+			const [inv] = invocations;
+			expect(inv?.args.slice(0, 2)).toEqual(["-project", HOST_PROJECT]);
+			expect(inv?.only_testing.length).toBeGreaterThan(5);
+		}
+		expect(HOST_PROJECT).toBe("yen-app/YEN.xcodeproj");
+		expect(() => treeInvocations(lane("native-browser"), read)).toThrow(
+			"native-browser runs only in the reference app",
+		);
+		// An array may be left out only while its script does not declare it.
+		const restored = (path: string) =>
+			`${read(path)}\nWEBPREVIEW_COMMAND_TEST_ARGS=(\n    -scheme YEN\n)\n`;
+		expect(() =>
+			treeInvocations(lane("native-component-slice"), restored),
+		).toThrow("WEBPREVIEW_COMMAND_TEST_ARGS");
 	});
 
 	test("documented exclusions stay honest", () => {
