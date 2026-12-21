@@ -1,0 +1,98 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+// The native suite runs only the Debug configuration, so a member that exists
+// for a test belongs inside `#if DEBUG`, out of the Release build. The
+// Dictation, Update and Moving Wallpaper folders belong to other trim slices.
+
+const repoRoot = process.cwd();
+const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");
+const excluded = [
+	/\/Features\/Dictation\//,
+	/\/Features\/Update\//,
+	/\/Features\/MovingWallpaper\//,
+];
+
+function swiftFiles(dir: string): string[] {
+	const out: string[] = [];
+	for (const name of readdirSync(dir)) {
+		const path = join(dir, name);
+		if (statSync(path).isDirectory()) out.push(...swiftFiles(path));
+		else if (name.endsWith(".swift")) out.push(path);
+	}
+	return out;
+}
+
+/** Each line with whether it compiles only in Debug. */
+function debugLines(source: string): { line: string; debug: boolean }[] {
+	const stack: boolean[] = [];
+	return source.split("\n").map((line) => {
+		const trimmed = line.trim();
+		if (trimmed.startsWith("#if ")) {
+			stack.push(/^#if DEBUG\b/.test(trimmed));
+		} else if (trimmed.startsWith("#elseif") || trimmed.startsWith("#else")) {
+			if (stack.length > 0) stack[stack.length - 1] = false;
+		} else if (trimmed.startsWith("#endif")) {
+			stack.pop();
+		}
+		return { line, debug: stack.some(Boolean) };
+	});
+}
+
+const declaration =
+	/\b(?:func|var|let)\s+(\w*ForTesting\w*|_test\w*|testing[A-Z]\w*|test[A-Z]\w*|travelBuildCount|glowDrawCount|cliPathOverride)\b/;
+
+const files = swiftFiles(sources).filter(
+	(path) => !excluded.some((pattern) => pattern.test(path)),
+);
+
+describe("test hooks stay out of the Release build", () => {
+	test("the scan sees the overlay sources", () => {
+		expect(files.length).toBeGreaterThan(150);
+	});
+
+	test("every test-named member compiles only in Debug", () => {
+		const hits: string[] = [];
+		for (const path of files) {
+			debugLines(readFileSync(path, "utf8")).forEach(
+				({ line, debug }, index) => {
+					const match = line.match(declaration);
+					if (match && !debug) {
+						hits.push(`${relative(sources, path)}:${index + 1}: ${match[1]}`);
+					}
+				},
+			);
+		}
+		expect(hits).toEqual([]);
+	});
+
+	test("the XCTest probe reads the environment only in Debug", () => {
+		const delegate = readFileSync(
+			join(sources, "App/AppDelegate.swift"),
+			"utf8",
+		);
+		const start = delegate.indexOf("func isRunningUnderXCTest() -> Bool {");
+		expect(start).toBeGreaterThanOrEqual(0);
+		const body = delegate.slice(start, delegate.indexOf("\n}\n", start));
+		const lines = debugLines(body);
+		const reads = lines.filter(({ line }) =>
+			line.includes("XCTestConfigurationFilePath"),
+		);
+		expect(reads.length).toBe(1);
+		expect(reads.every(({ debug }) => debug)).toBe(true);
+		expect(body).toContain("#else\n    false");
+	});
+
+	test("the Settings memory harness refuses a build without the benchmark", () => {
+		const harness = readFileSync(
+			join(repoRoot, "scripts/manual/27-run-settings-memory-benchmark.sh"),
+			"utf8",
+		);
+		const guard = harness.indexOf(
+			'LC_ALL=C grep -aFq "YEN_SETTINGS_MEMORY_BENCHMARK_MODE" "$EXECUTABLE"',
+		);
+		expect(guard).toBeGreaterThan(0);
+		expect(guard).toBeLessThan(harness.indexOf("xcrun xctrace record"));
+	});
+});
