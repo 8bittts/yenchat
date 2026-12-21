@@ -49,6 +49,10 @@ enum DictationEnablement {
     static func storeChoice(_ enabled: Bool) {
         UserDefaults.yen.set(enabled, forKey: preferenceKey)
     }
+
+    static func removeChoice() {
+        UserDefaults.yen.removeObject(forKey: preferenceKey)
+    }
 }
 
 /// Orchestrates speech-to-text dictation with Option + Space hotkey.

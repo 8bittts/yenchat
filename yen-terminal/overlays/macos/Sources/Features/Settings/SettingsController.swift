@@ -664,6 +664,15 @@ final class SettingsController: PermissionRefreshing {
         }
     }
 
+    /// Reset removes the stored choice, so the default (off) applies, and
+    /// stops Dictation in the running app.
+    private func resetDictationChoice() {
+        withMutation(keyPath: \.dictationEnabled) {
+            DictationController.shared.stop()
+            DictationEnablement.removeChoice()
+        }
+    }
+
     var dictationLiveTranscriptPreviewEnabled: Bool = DictationPreviewPreferences.liveTranscriptEnabled {
         didSet {
             DictationPreviewPreferences.liveTranscriptEnabled = dictationLiveTranscriptPreviewEnabled
@@ -1717,10 +1726,7 @@ final class SettingsController: PermissionRefreshing {
                     if self.launchAtLogin {
                         self.launchAtLogin = false
                     }
-                    // Off is the default; turning it off also stops it now.
-                    if self.dictationEnabled {
-                        self.dictationEnabled = false
-                    }
+                    self.resetDictationChoice()
                 }
             ) {
                 suppressRealTimeConfigSync = true
