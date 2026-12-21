@@ -71,7 +71,7 @@ Instead, it's just a system I designed and iterated on across nearly 1,000 relea
 
 ---
 
-YEN is macOS desktop app. More specifically, it's a modern Terminal-first IDE built on top of a terminal engine C library, bundling 12 third-party CLI tools, 3 native Swift helpers, native notification routing with system sound controls, and 23,000 lines of hand-crafted Swift overlay code.
+YEN is macOS desktop app. More specifically, it's a modern terminal built on top of a terminal engine C library, bundling 12 third-party CLI tools, 3 native Swift helpers, native notification routing with system sound controls, and 23,000 lines of hand-crafted Swift overlay code.
 
 The service stack spans GitHub Releases (release downloads), Vercel (Next.js 16 on Turbopack with edge deployment), Cloudflare (DNS routing), Sparkle (macOS auto-update framework with EdDSA cryptographic signing), and Apple's notarization and timestamp infrastructure. The project spans 30 distinct languages and formats.
 

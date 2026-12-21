@@ -86,10 +86,9 @@ export function TermsPageClient({
 					<DocSection id="what-yen-is" title="What YEN Is">
 						<p className="text-body-sm text-text-muted">
 							YEN is a free, GPU-accelerated terminal emulator for macOS. It
-							includes built-in speech-to-text, a file browser, native WebKit
-							browser preview, and terminal-first IDE workflows. It is provided
-							at no cost and does not require an account for local desktop
-							terminal usage.
+							includes built-in speech-to-text, a file browser, and native
+							WebKit browser preview. It is provided at no cost and does not
+							require an account for local desktop terminal usage.
 						</p>
 					</DocSection>
 

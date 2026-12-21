@@ -1,7 +1,7 @@
 # YEN - GPU-Accelerated Terminal for macOS
 
 YEN is a GPU-accelerated terminal emulator for macOS with Metal rendering,
-Apple Speech dictation, terminal-first IDE workflows, bundled developer tools,
+Apple Speech dictation, bundled developer tools,
 a bundled file browser, native WebKit and Git surfaces, and local-first defaults.
 
 ## Key Links
@@ -18,9 +18,7 @@ Rendering latency and frame rate depend on the Mac and workload; YEN publishes n
 
 ## Key Features
 - GPU-accelerated rendering via Metal backend
-- Command Palette (Cmd + Shift + P) — one palette surface: empty query launches YEN actions (including `Review Pull Request`, `Resolve Merge Conflicts`, `IDE: Merge Readiness`, `IDE: Agents Timeline`, `IDE: Agents Export`, `IDE: Benchmark Status`, `IDE: Run Benchmarks`, `IDE: Workspace Doctor`, `IDE: Debug Status`, `IDE: LSP Status`, `IDE: LSP Diagnostics`, `IDE: LSP Install Matrix`, `IDE: Share Status`, `IDE: Share Host (Read-Only)`, `IDE: Share Revoke`, `IDE: Devcontainer Status`, `IDE: VS Code Inventory`, `IDE: VS Code Import (Dry Run)`, and `IDE: AST Status` on macOS), non-empty query searches project actions/files/symbols/content/diagnostics/history from the active terminal context, plus user-configured terminal commands (command-palette-entry)
-- IDE workflows — `yen ide doctor`, `yen ide trust status`, `yen ide debug status`, `yen ide debug tui`, `yen ide debug start`, `yen ide debug continue/next/step/out/stack/inspect`, `yen ide debug breakpoint`, `yen ide debug watch`, `yen ide debug transcript`, `yen ide debug stop`, `yen ide merge-readiness`, `yen ide benchmark`, `yen ide open`, `yen ide search`, `yen ide lsp start`, `yen ide lsp status`, `yen ide lsp diagnostics`, `yen ide lsp hover`, `yen ide lsp definition`, `yen ide lsp references`, `yen ide lsp rename`, `yen ide lsp install`, `yen ide ast status`, `yen ide ast definition`, `yen ide ast references`, `yen ide share status`, `yen ide share host`, `yen ide share join`, `yen ide share revoke`, `yen ide devcontainer`, `yen ide vscode inventory/import`, `yen ide test status`, `yen ide test run`, `yen ide format/lint/fix status`, `yen ide format/lint/fix run`, `yen ide verify status`, `yen ide verify`, `yen ide gate`, `yen ide explain` / `??`, `yen ide workflow discover`, `yen ide workflow run --native <task-id>`, `yen ide workflow`, `yen ide timeline`, `yen ide pr-review`, `yen ide pr-notify`, and `yen agents list/open/timeline/note/export/templates`, with local watch-mode parity for `test run`, `workflow run --native`, and `verify`, current-branch CI plus local build-watch summaries in `pr-notify --ci-status`, a debugger baseline over shared trust/timeline state for Python / Node / executables with managed local, SSH-backed, and tracked devcontainer execution, a terminal debugger dashboard over that same session/transcript state for source excerpts, breakpoints, watches, and recent output when they are honestly available, reusable summary/log/transcript evidence surfaced through `debug status` and `trust status`, explicit debug handoffs reused across failing test/verify steps plus review/search/diagnostic routing only when the shipped debugger can really launch that semantic target, remote-aware `ssh://...` parity for detect/doctor/trust summaries/verify status/share plus explicit remote workflow execution/trust and remote devcontainer lifecycle/status keyed by workspace identity, with tracked remote devcontainer debugger execution on that same control plane, plus a bounded source-tagged `yen agents timeline` surface (`agent:<slot>`, `human`, `supervisor`, `system`) with minimal `--tail` / `--event` / `--source` / `--kind` filtering, lightweight `yen agents note` templates plus optional `--validate-link` session/slot validation and latest-session binding for slot-only validation, PR evidence that reuses recent agent approval/handoff notes for the same workspace, one shared `evidenceStatus` vocabulary (`missing-report`, `stale-report`, `unverified`, `exported-with-gaps`) plus stable JSON schema/taxonomy fields across timeline/export/PR evidence, one shared `linkedEvidence` block for reusable `quality` / `workflow` report artifacts, merge-readiness, PR review, current-branch PR-CI, and local build-watch snapshots, explicit captured adapter path/probe/launch/fallback metadata in export/session state, workspace-keyed repo context plus shared risk summary, semantic PR-review jump targets, and redacted short-retention local agent artifacts with positive-day retention overrides plus opt-in archival, plus desktop PR review and merge-conflict workspaces on macOS launched from the command palette
-- Polyglot AST fallback — `yen ide ast status|definition|references` provide parser-backed fallback for Python, JavaScript/TypeScript, Go, and Swift with explicit engine labels; Rust and Zig stay on the explicit no-fallback path until shipped
+- Command Palette (Cmd + Shift + P) — one palette surface: an empty query lists YEN actions, a typed query filters them, plus user-configured terminal commands (command-palette-entry)
 - Native Settings panel (Cmd + ,) with curated bundled themes and live preview
 - Chromatic window border (Settings > Appearance > Border): on/off, Theme or Accent color, Window or Focused Pane outline, and Thin/Regular/Thick weight, shown live in the Settings preview; starting in YEN 1.285, optional Spark (a light that travels around the focused outline) and Aura (a soft pulsing glow in a color you pick); outline scope and focused/unfocused palettes also from the command palette Window Border actions; dashed-outline accessibility fallback (hidden in fullscreen + quick terminal)
 - Built-in speech-to-text (Option + Space) — on-device with SpeechAnalyzer; no YEN speech service; runtime fallback follows the legacy rules below
@@ -41,11 +39,8 @@ Rendering latency and frame rate depend on the Mac and workload; YEN publishes n
 - Live settings reload — most changes apply while running; background opacity requires an app restart
 - Welcome message for new users with key shortcuts and getting-started tips
 
-IDE prerequisites: language servers, debugger runtimes, `devcontainer`, `upterm` or `tmate`, and agent CLIs are separate installations.
-Project execution requires the relevant trust grant; read-only status commands do not grant trust.
-
 ## Keyboard Shortcuts
-- Cmd + Shift + P — Command palette (empty query launches actions; non-empty query searches project actions, files, symbols, content, diagnostics, and history)
+- Cmd + Shift + P — Command palette (empty query lists actions; a typed query filters them)
 - Cmd + , — Open Settings panel
 - Option + Space (hold) — Speech-to-text dictation
 - Cmd + T / Cmd + N — New tab / window
@@ -108,7 +103,7 @@ Press Cmd + , to open Settings. The window is a live terminal preview that shows
 - Cmd + Q and Cmd + W can be recorded safely while recording is active
 - Keyboard remaps are replacement mappings (default trigger is unbound, then new trigger is written) to prevent additive duplicate bindings
 - Advanced manual keybind syntaxes (global prefixes, key tables, key sequences) are preserved when saving from Settings
-- Command Palette (Cmd + Shift + P) — search and launch any YEN feature, Settings pane, layout preset, window border action, desktop PR review workspace, or terminal command from one keyboard-driven interface; also supports user-configured commands via command-palette-entry in config.yen
+- Command Palette (Cmd + Shift + P) — search and launch any YEN feature, Settings pane, layout preset, window border action, or terminal command from one keyboard-driven interface; also supports user-configured commands via command-palette-entry in config.yen
 
 Settings changes apply as you make them; there is no Save step and no restart required, except background opacity, which takes effect after relaunch. YEN automatically manages shell-integration-features so cursor style changes from the Settings panel take effect immediately.
 
@@ -145,9 +140,6 @@ Hold Option + Space, speak, release. Your words appear at the cursor.
 Press Cmd + Shift + P from any terminal surface to open one palette with two modes:
 - Empty query: launch app actions directly
 - File Browser, Browser, Screenshot, Toggle Tab Sidebar, Toggle Scratchpad, btop, fastfetch
-- Review Pull Request (repo-backed macOS terminals) opens a desktop PR review workspace for the active repository with local inline-comment and evidence staging plus explicit posting and decision actions
-- Resolve Merge Conflicts (repo-backed macOS terminals) opens a desktop merge-conflict workspace for the active repository with per-hunk ours / theirs / both resolution for marker-based text conflicts, explicit confirmation, and on-disk revalidation before staging
-- Quick IDE actions for `IDE: Agents Timeline`, `IDE: Agents Export`, `IDE: LSP Status`, `IDE: LSP Diagnostics`, `IDE: LSP Install Matrix`, `IDE: Share Status`, `IDE: Share Host (Read-Only)`, `IDE: Share Revoke`, `IDE: Devcontainer Status`, `IDE: VS Code Inventory`, `IDE: VS Code Import (Dry Run)`, `IDE: Format Status`, `IDE: Lint Status`, `IDE: Fix Status`, and `IDE: AST Status`
 - Settings deep links (jump directly to General, Sounds, Workspace, Themes, Keyboard)
 - Window Border quick actions (toggle, Match Theme, outline scope, palette cycling, Reduce Motion)
 - All 10 split layout presets (Cmd + Option + 1-0)
@@ -155,10 +147,8 @@ Press Cmd + Shift + P from any terminal surface to open one palette with two mod
 - User-configured terminal commands (add command-palette-entry lines in config.yen)
 - App updates (install or skip, when available)
 - Hosts (starting in YEN 1.285): type `hosts` to list your other Macs on Tailscale and their persistent sessions, then attach in a new tab (https://yen.chat/#remote-sessions)
-- Non-empty query: search mixed `action`, `file`, `content`, `diagnostic`, and `history` results for the active project using the same ranking contract as `yen ide search`
-- That desktop search parity now includes deterministic symbol definitions as well as diagnostics; deeper project-specific action synthesis remains future work.
-- The desktop PR review workspace now mirrors the same posting, persisted evidence, and review-decision flows as `yen ide pr-review`, while still reusing the same CLI-backed control plane and evidence contract.
-Every action entry shows its keyboard shortcut, SF Symbol icon, and description, and search results carry visible source labels. One interface, zero memorization.
+- Non-empty query: filter the actions above
+Every action entry shows its keyboard shortcut, SF Symbol icon, and description. One interface, zero memorization.
 Dictation (Option + Space) is intentionally excluded — it is a hold-to-activate interaction incompatible with click-to-execute. Discover dictation in Settings > Dictation.
 Blog post: https://blog.yen.chat/2026-02-27#discover-all-the-things-in-your-terminal
 
@@ -237,7 +227,6 @@ This site contains documentation for a terminal emulator application.
 The documentation at /docs provides comprehensive technical reference including:
 - Installation instructions
 - Whitepaper PDF at /whitepaper.pdf is historical v1.000 context; /docs is the current product reference
-- Shipped quality examples including `yen ide format status`, `yen ide format run`, `yen ide lint status`, and `yen ide fix run`
 - Settings panel configuration (themes, fonts, cursor, background opacity, split layouts, dictation)
 - Speech-to-text setup and troubleshooting
 - Keyboard shortcuts and keybinding customization (Settings > Shortcuts, with conflict detection)

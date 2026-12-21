@@ -384,7 +384,7 @@ describe("web client UI smoke", () => {
 		}
 	});
 
-	test("homepage manual exposes the workspace and workflow chapters", async () => {
+	test("homepage manual exposes the workspace chapter and resolves every in-page link", async () => {
 		await render(<ManualChapters />);
 		expect(document.body.textContent).not.toContain("Summarize via AI:");
 		expect(document.getElementById("terminal-history")).toBeNull();
@@ -403,11 +403,6 @@ describe("web client UI smoke", () => {
 		for (const anchor of anchors) {
 			expect(document.getElementById(anchor.hash.slice(1))).not.toBeNull();
 		}
-		expect(
-			document
-				.getElementById("ide-workflows")
-				?.querySelector(":scope > div details summary")?.textContent,
-		).toContain("Workflow commands");
 	});
 
 	test("the manual has no IDE chapter and names no retired IDE command", async () => {

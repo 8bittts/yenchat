@@ -120,9 +120,9 @@ function GetStartedSection() {
 function TerminalIDESection() {
 	return (
 		<DocSection id="terminal-ide" title="Workspace">
-			<p className="text-body">
-				YEN is a native macOS terminal with IDE tools around it. Windows, tabs,
-				and splits come back when you relaunch. With{" "}
+			<p id="ide-workflows" className="text-body">
+				YEN is a native macOS terminal. Windows, tabs, and splits come back when
+				you relaunch. With{" "}
 				<a href="#persistent-sessions" className="link-brand underline">
 					Keep Sessions Running
 				</a>{" "}
@@ -180,12 +180,7 @@ function TerminalIDESection() {
 			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
 					<strong>Bundled tools:</strong> fd and rg for file-browser search,
-					lazygit, btop, and fastfetch. Some IDE commands need tools you
-					install; see{" "}
-					<a href="#ide-workflows" className="link-brand underline">
-						IDE Workflows
-					</a>
-					.
+					lazygit, btop, and fastfetch.
 				</li>
 				<li>
 					<strong>Shell integration:</strong> bash, zsh, fish, elvish, and
@@ -197,8 +192,7 @@ function TerminalIDESection() {
 				Local Git changes
 			</h3>
 			<p className="text-body">
-				Run <code className="inline-code-brand">yengit</code> for Git. Use the
-				command palette for PR review and merge-conflict workspaces.
+				Run <code className="inline-code-brand">yengit</code> for Git.
 			</p>
 		</DocSection>
 	);
@@ -284,267 +278,6 @@ function ClipboardSection() {
 			<p className="text-body">
 				Copy on Select can be disabled in Settings &gt; General. File URLs paste
 				as paths; image-only clipboards become temporary image files.
-			</p>
-		</DocSection>
-	);
-}
-
-// Static documentation content (capability table + quick-start codeblock). Length is content, not behavior — splitting further would fragment a single conceptual section.
-// Source: yen-cli/commands/core/ide; yen-cli/lib/ide/{debug-targets,lsp,ast,share,workflow-quality}.sh; yen-cli/commands/core/agents.
-// react-doctor-disable-next-line react-doctor/no-giant-component
-function IDEWorkflowsSection() {
-	return (
-		<DocSection id="ide-workflows" title="IDE Workflows">
-			<p className="text-body mb-4">
-				Run <code className="inline-code-brand">yen ide --help</code> for the
-				full command reference. Start with the status commands below, then grant
-				trust only for the capabilities you need.
-			</p>
-
-			<div className="callout-card mb-6">
-				<h3 className="text-heading-sm mb-3">Before you start</h3>
-				<p className="text-body">
-					Run commands from your project directory. Trust is granted per project
-					and capability; a status command does not grant it. LSP and AST tools
-					need Python 3 and the relevant language server or compiler. Debugging
-					needs Python, Node, or LLDB. Devcontainers need the devcontainer CLI
-					and a container runtime. Sharing needs upterm or tmate and OpenSSL.
-					GitHub review needs an authenticated GitHub CLI; agent adapters need
-					the corresponding Claude or Codex CLI and its own authentication.
-				</p>
-			</div>
-
-			<h3 className="text-heading-sm mb-3">Start with project status:</h3>
-			<TerminalCodeBlock
-				title="Terminal"
-				showPrompt
-				code={`yen ide doctor
-yen ide trust status
-yen ide test status
-yen ide workflow discover
-yen ide lsp status
-yen ide --help`}
-			/>
-			<details>
-				<summary className="text-body cursor-pointer focus-ring">
-					Workflow commands and requirements
-				</summary>
-
-				<TerminalPanel className="mb-6">
-					<table className="w-full min-w-[36rem] text-body table-fixed">
-						<thead>
-							<tr className="border-b border-border bg-card-header">
-								<th
-									scope="col"
-									className="text-left py-3 pl-4 pr-4 font-bold text-text-primary"
-								>
-									Command
-								</th>
-								<th
-									scope="col"
-									className="text-left py-3 pr-4 font-bold text-text-primary"
-								>
-									What you get
-								</th>
-							</tr>
-						</thead>
-						<tbody className="text-body bg-card">
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide doctor</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Aggregated repo health: blockers, warnings, verify / security
-									/ debugger readiness, with remediation copy in text / JSON /
-									env
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide debug</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Trust-gated Python pdb, Node inspect, and LLDB sessions,
-									locally or over SSH. Node starts at entry; LLDB requires an
-									executable. Attach-to-process and direct TypeScript debugging
-									are not supported.
-								</td>
-							</tr>
-
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide search</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Project-scoped search across files, symbols, content, history,
-									diagnostics, and actions; powers the macOS{" "}
-									<code className="inline-code-brand">Cmd + Shift + P</code>{" "}
-									palette and adds CODEOWNERS / git-history routing hints in
-									repo-backed CLI search
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide lsp</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Local LSP lifecycle plus hover, definition, references, code
-									actions, rename, and grouped diagnostics with freshness state
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide ast</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Polyglot AST fallback for Python, JS / TS, Go, and Swift with
-									parser-labeled engines; explicit no-fallback guidance for Rust
-									/ Zig
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">
-										yen ide devcontainer / vscode
-									</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Local + remote devcontainer control and deterministic VS Code
-									inventory / import with dry-run diffs and migration-report
-									artifacts
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide share</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Terminal sharing over upterm / tmate with a
-									passphrase-encrypted join token, read-only or interactive
-									mode, expiry, and revoke
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide explain</code> (
-									<code className="inline-code-brand">??</code>)
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Failed-command explanation with project-aware hints
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">
-										yen ide verify / gate
-									</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Verification reports, evidence bundles, and approval
-									checkpoints. Security scans need their external tools; missing
-									tools are reported.
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">
-										yen ide format / lint / fix
-									</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Repo-native quality baseline with dry-run planning,
-									changed-file scoping, and approval gating
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide workflow</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Repo-native task discovery + execution over package, make,
-									just, and task sources, local or remote (
-									<code className="inline-code-brand">ssh://...</code>)
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">
-										yen ide test status / run
-									</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Local runner discovery, failed-test replay, and watch-mode
-									loops with explicit runner selection
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">
-										yen ide trust status / revoke / reset
-									</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Workspace trust records, share approvals, and local reset
-									controls for trusted project state
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen agents</code>
-								</td>
-								<td className="align-top py-2 pr-4 text-left">
-									Adapter board for separately installed Claude / Codex sessions
-									with workspace timeline, handoff notes, and Markdown / JSON
-									evidence export linked to local verify, test, and PR-review
-									artifacts
-								</td>
-							</tr>
-							<tr className="border-b border-border-light">
-								<td className="align-top py-2 pl-4 pr-4">
-									<code className="inline-code-brand">yen ide pr-review</code>
-								</td>
-								{/* biome-ignore format: keep "with raw selectable previews" contiguous on one line for the tests/154 documentation contract */}
-								<td className="align-top py-2 pr-4 text-left">
-								Focused PR diffs, hunk navigation, inline comments, and a desktop workspace launched from <code className="inline-code-brand">Cmd + Shift + P</code> with raw selectable previews and posting + decision actions
-							</td>
-							</tr>
-						</tbody>
-					</table>
-				</TerminalPanel>
-			</details>
-
-			<details className="mb-6">
-				<summary className="text-body cursor-pointer focus-ring">
-					Optional local test and workflow examples
-				</summary>
-				<p className="text-body my-3">
-					These commands run project code. Use them only in a project you trust,
-					with the named runner or package script available. Review each
-					command&apos;s help and grant the requested trust first.
-				</p>
-				<TerminalCodeBlock
-					title="Terminal"
-					showPrompt
-					code={`yen ide test run --runner node-test --watch --watch-interval 0.5 --max-runs 3
-yen ide workflow run --native package.json:test --dry-run
-yen ide workflow run --native package.json:test --watch --watch-interval 0.5 --max-runs 2`}
-				/>
-			</details>
-
-			<p className="text-body mt-4 mb-3">
-				On macOS, <code className="inline-code-brand">Cmd + Shift + P</code>{" "}
-				opens the command palette for actions and project search. It can jump
-				straight to matching files and lines, and in trusted local repos it also
-				launches dedicated PR review and merge-conflict workspaces.
-			</p>
-			<p className="text-body mb-3">
-				Remote targets are supported by detect, doctor, trust status, verify
-				status, workflow, devcontainer, debug, and share. Use{" "}
-				<code className="inline-code-brand">ssh://user@host/absolute/path</code>{" "}
-				and check the command&apos;s help for supported options. SSH probes need
-				Python 3 on the remote host. Local-only options such as{" "}
-				<code className="inline-code-brand">--watch</code> remain blocked
-				instead of silently degrading.
 			</p>
 		</DocSection>
 	);
@@ -1548,8 +1281,8 @@ function AutomationSection() {
 			<p className="text-body mb-4">
 				AppleScript can create windows, tabs, and splits with an initial working
 				directory and input. YEN-native overlays such as layout presets,
-				scratchpad, tab sidebar, and PR review workspaces remain command-palette
-				or config-driven instead of being cloned into a second scripting model.
+				scratchpad, and tab sidebar remain command-palette or config-driven
+				instead of being cloned into a second scripting model.
 			</p>
 
 			<p className="text-body mb-4">
@@ -1886,29 +1619,6 @@ function CommandsSection() {
 						</tr>
 						<tr className="border-b border-border-light">
 							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">yen ide --help</code>
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								See{" "}
-								<a href="#ide-workflows" className="link-brand underline">
-									IDE Workflows
-								</a>{" "}
-								for capabilities and prerequisites
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">yen agents --help</code>
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								Claude / Codex adapter help; see{" "}
-								<a href="#ide-workflows" className="link-brand underline">
-									IDE Workflows
-								</a>
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
 								<code className="inline-code-brand">
 									yen pane cwd &lt;directory&gt;
 								</code>
@@ -2125,7 +1835,6 @@ export function ManualChapters() {
 			<SplitPaneLabelsSection />
 			<PersistentSessionsSection />
 			<ClipboardSection />
-			<IDEWorkflowsSection />
 			<AgentTokenUsageSection />
 			<VoiceDictationSection />
 			<SettingsSection />

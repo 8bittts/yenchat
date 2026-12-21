@@ -37,11 +37,10 @@ YEN never receives your audio or transcripts.
 `Cmd + V` knows what is on your clipboard.
 Paste a screenshot or a copied picture and YEN saves it to a private, auto-pruned folder and pastes its path, ready for your editor or coding agent.
 
-### A terminal-first IDE
+### Built-in tools
 
 - A native file browser, command palette, tab sidebar and scratchpad, all one shortcut away.
 - A built-in WebKit browser for docs and local dev servers, in a window or a split.
-- Project detection, trust, diagnostics, test runs, review and automation through the bundled `yen` command.
 - 20 curated themes, previewed live in Settings.
 - A focused outline around the pane that receives the next keystroke, with a choice of comfortable gutters or compact dividers.
 
