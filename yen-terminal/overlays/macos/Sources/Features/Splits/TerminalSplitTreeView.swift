@@ -40,9 +40,13 @@ enum SplitPaneLabelRules {
     static func isVisible(
         enabled: Bool,
         isSplit: Bool,
-        availableSize: CGSize
+        availableSize: CGSize,
+        isEditing: Bool = false
     ) -> Bool {
-        guard enabled, isSplit else { return false }
+        guard enabled else { return false }
+        // An open label edit keeps its header, so the palette can rename a zoomed or small pane in place.
+        if isEditing { return true }
+        guard isSplit else { return false }
         guard availableSize.width >= minimumWidth, availableSize.height >= minimumHeight else { return false }
         return true
     }
@@ -249,9 +253,23 @@ private struct TerminalSplitLeaf: View {
     let action: (TerminalSplitOperation) -> Void
 
     @ObservedObject private var splitPaneLabelSettings = SplitPaneLabelSettings.shared
+    @ObservedObject private var labelState: SplitPaneLabelState
     @State private var dropState: DropState = .idle
     @State private var isSelfDragging: Bool = false
     @EnvironmentObject private var yen: YEN.App
+
+    init(
+        surfaceView: YEN.SurfaceView,
+        isSplit: Bool,
+        meetsTopEdge: Bool,
+        action: @escaping (TerminalSplitOperation) -> Void
+    ) {
+        self.surfaceView = surfaceView
+        self.isSplit = isSplit
+        self.meetsTopEdge = meetsTopEdge
+        self.action = action
+        _labelState = ObservedObject(wrappedValue: surfaceView.splitPaneLabelState)
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -264,7 +282,8 @@ private struct TerminalSplitLeaf: View {
             let showSplitLabel = SplitPaneLabelRules.isVisible(
                 enabled: splitPaneLabelSettings.isEnabled,
                 isSplit: isSplit,
-                availableSize: CGSize(width: geometry.size.width - 2 * (inset + clearance), height: geometry.size.height - inset - topInset - 2 * clearance)
+                availableSize: CGSize(width: geometry.size.width - 2 * (inset + clearance), height: geometry.size.height - inset - topInset - 2 * clearance),
+                isEditing: labelState.isEditing
             )
 
             VStack(spacing: 0) {
@@ -397,6 +416,8 @@ private struct SplitPaneLabelView: View {
     let dragEnabled: Bool
     @State private var isDragging = false
     @State private var isHovering = false
+    @State private var labelDraft = ""
+    @FocusState private var labelFieldFocused: Bool
     @EnvironmentObject private var yen: YEN.App
     @FocusedValue(\.yenSurfaceView) private var focusedSurface
     @Environment(\.yenLastFocusedSurface) private var lastFocusedSurface
@@ -413,11 +434,16 @@ private struct SplitPaneLabelView: View {
         return NSColor(color)
     }
 
-    private func displayTitle(for activity: PaneActivity) -> String {
+    private var headerTextColor: Color {
+        Color(nsColor: SplitPaneLabelRules.textColor(backgroundColor: baseBackgroundColor))
+    }
+
+    /// `explicitLabel` nil gives the automatic title, which a blank edit returns to.
+    private func displayTitle(for activity: PaneActivity, explicitLabel: String?) -> String {
         // A remote pane's local directory belongs to the CLI, not the shell.
         let remote = surfaceView.remotePaneIdentity != nil
         return SplitPaneLabelRules.displayTitle(
-            explicitLabel: labelState.label,
+            explicitLabel: explicitLabel,
             worktreeLabel: remote ? nil : worktreeLabel,
             surfaceTitle: activity.agentName ?? surfaceView.title,
             workingDirectory: remote ? nil : surfaceView.effectiveWorkingDirectory
@@ -438,7 +464,7 @@ private struct SplitPaneLabelView: View {
 
     var body: some View {
         PaneActivityReader(surface: surfaceView) { activity in
-            let title = displayTitle(for: activity)
+            let title = displayTitle(for: activity, explicitLabel: labelState.label)
             let directory = SplitPaneLabelRules.secondaryText(
                 remoteHost: surfaceView.remotePaneIdentity?.displayName,
                 workingDirectory: surfaceView.effectiveWorkingDirectory
@@ -460,6 +486,7 @@ private struct SplitPaneLabelView: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .opacity(labelState.isEditing ? 0 : 1)
                 .padding(.leading, YENDesignTokens.contentInset)
                 .padding(.vertical, SettingsSpacing.controlSpacing)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -476,6 +503,11 @@ private struct SplitPaneLabelView: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { focusSurface() }
                 .help(dragEnabled ? "Click to focus. Drag to move this pane." : "Click to focus this pane.")
+                .overlay(alignment: .leading) {
+                    if let edit = labelState.editor.edit {
+                        labelField(edit: edit, activity: activity)
+                    }
+                }
 
                 Button(action: renameSurface) {
                     Image(systemName: "pencil")
@@ -487,7 +519,7 @@ private struct SplitPaneLabelView: View {
                 .help("Rename split label")
                 .accessibilityLabel("Rename split label: \(title)")
             }
-            .foregroundStyle(Color(nsColor: SplitPaneLabelRules.textColor(backgroundColor: baseBackgroundColor)))
+            .foregroundStyle(headerTextColor)
             .background {
                 Color(nsColor: SplitPaneLabelRules.headerBackgroundColor(
                     backgroundColor: baseBackgroundColor, opacity: surfaceView.derivedConfig.backgroundOpacity
@@ -510,9 +542,52 @@ private struct SplitPaneLabelView: View {
         }
     }
 
+    /// Sits over the title row, so the header keeps its height and the icon keeps its place.
+    private func labelField(edit: SplitPaneLabelEdit, activity: PaneActivity) -> some View {
+        HStack(spacing: SettingsSpacing.iconTextSpacing) {
+            PaneActivityIcon(activity: activity)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+            InlineRenameField(
+                text: $labelDraft,
+                prompt: displayTitle(for: activity, explicitLabel: nil),
+                font: YENDesignTokens.paneTitle,
+                foreground: headerTextColor,
+                accentColor: Color.overlayAccent,
+                focus: $labelFieldFocused,
+                onCommit: { endLabelEdit(.commit) },
+                onCancel: { endLabelEdit(.cancel) },
+                onFocusLost: { endLabelEdit(.focusLoss) }
+            )
+            .accessibilityLabel("Change Split Label")
+            .accessibilityHint("Leave blank to use the automatic pane label.")
+        }
+        .padding(.leading, YENDesignTokens.contentInset)
+        .onAppear { labelDraft = edit.initialDraft }
+        .onDisappear { endLabelEdit(.focusLoss) }
+    }
+
     private func renameSurface() {
+        guard !labelState.isEditing else {
+            labelFieldFocused = true
+            return
+        }
         focusSurface()
-        surfaceView.promptSplitPaneLabel()
+        surfaceView.beginSplitPaneLabelEdit()
+    }
+
+    private func endLabelEdit(_ end: SplitPaneLabelEditEnd) {
+        guard labelState.isEditing else { return }
+        labelState.endEdit(end, draft: labelDraft)
+        if SplitPaneLabelFocus.returnsFocusImmediately(after: end) {
+            focusSurface()
+        }
+        DispatchQueue.main.async { [surfaceView] in
+            guard let window = surfaceView.window else { return }
+            if SplitPaneLabelFocus.reclaimsFocus(from: SplitPaneLabelFocus.responder(window.firstResponder)) {
+                window.makeFirstResponder(surfaceView)
+            }
+        }
     }
 }
 

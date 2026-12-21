@@ -470,37 +470,20 @@ private struct TabSidebarRow: View {
 	@ViewBuilder
 	private var titleView: some View {
 		if isEditingTitle {
-			TextField("", text: $draftTitle, prompt: Text("Untitled Tab"))
-				.textFieldStyle(.plain)
-				.font(YENTypography.body.weight(.medium))
-				.foregroundColor(.primary)
-				.focused($titleFieldFocused)
-				.onSubmit {
+			InlineRenameField(
+				text: $draftTitle,
+				prompt: "Untitled Tab",
+				font: YENTypography.body.weight(.medium),
+				foreground: .primary,
+				accentColor: accentColor,
+				focus: $titleFieldFocused,
+				onCommit: commitInlineRename,
+				onCancel: cancelInlineRename,
+				onFocusLost: {
+					guard isEditingTitle else { return }
 					commitInlineRename()
 				}
-				.onExitCommand {
-					cancelInlineRename()
-				}
-				.onAppear {
-					DispatchQueue.main.async {
-						titleFieldFocused = true
-					}
-				}
-				.onChange(of: titleFieldFocused) { _, focused in
-					guard isEditingTitle, !focused else { return }
-					commitInlineRename()
-				}
-				.padding(.horizontal, 6)
-				.padding(.vertical, 4)
-				.background(
-					RoundedRectangle(cornerRadius: 7, style: .continuous)
-						.fill(Color.primary.opacity(0.08))
-				)
-				.overlay(
-					RoundedRectangle(cornerRadius: 7, style: .continuous)
-						.stroke(accentColor.opacity(0.45), lineWidth: 1)
-				)
-				.frame(maxWidth: .infinity, alignment: .leading)
+			)
 		} else {
 			Text(tab.title)
 				.font(YENTypography.body.weight(.medium))

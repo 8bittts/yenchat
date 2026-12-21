@@ -141,4 +141,81 @@ struct SplitPaneLabelRulesTests {
         #expect(YEN.SurfaceView.normalizedSplitPaneLabel(nil) == nil)
     }
 
+    @Test func anOpenLabelEditKeepsTheHeaderInAZoomedOrSmallPane() {
+        let small = CGSize(width: 100, height: 60)
+        #expect(SplitPaneLabelRules.isVisible(enabled: true, isSplit: false, availableSize: small, isEditing: true))
+        #expect(!SplitPaneLabelRules.isVisible(enabled: false, isSplit: true, availableSize: small, isEditing: true))
+        #expect(!SplitPaneLabelRules.isVisible(enabled: true, isSplit: false, availableSize: small, isEditing: false))
+    }
+
+    @Test func labelEditStartsFromTheTypedLabelThenTheWorktreeName() {
+        #expect(SplitPaneLabelEdit(currentLabel: "tests", automaticLabel: "wt-7f3a").initialDraft == "tests")
+        #expect(SplitPaneLabelEdit(currentLabel: nil, automaticLabel: "wt-7f3a").initialDraft == "wt-7f3a")
+        #expect(SplitPaneLabelEdit(currentLabel: nil, automaticLabel: nil).initialDraft == "")
+    }
+
+    @Test func committingALabelEditTrimsAndClearsBlankDrafts() {
+        let edit = SplitPaneLabelEdit(currentLabel: "tests", automaticLabel: nil)
+        #expect(edit.commit(draft: "  Team Ops  ") == .set("Team Ops"))
+        #expect(edit.commit(draft: "   ") == .set(nil))
+        #expect(edit.commit(draft: "") == .set(nil))
+    }
+
+    @Test func anUnchangedDraftNeverPinsTheWorktreeName() {
+        #expect(SplitPaneLabelEdit(currentLabel: nil, automaticLabel: "wt-7f3a").commit(draft: "wt-7f3a") == .keep)
+        #expect(SplitPaneLabelEdit(currentLabel: "tests", automaticLabel: nil).commit(draft: "tests") == .keep)
+    }
+
+    @Test func returnAndFocusLossCommitWhileEscapeCancels() {
+        let cases: [(SplitPaneLabelEditEnd, SplitPaneLabelCommit)] = [
+            (.commit, .set("api")),
+            (.focusLoss, .set("api")),
+            (.cancel, .keep),
+        ]
+        for (end, expected) in cases {
+            var editor = SplitPaneLabelEditor()
+            editor.begin(currentLabel: "tests", automaticLabel: nil)
+            #expect(editor.isEditing)
+            #expect(editor.end(end, draft: "api") == expected)
+            #expect(!editor.isEditing)
+        }
+    }
+
+    @Test func onlyTheFirstEndOfALabelEditCounts() {
+        var editor = SplitPaneLabelEditor()
+        editor.begin(currentLabel: "tests", automaticLabel: nil)
+        #expect(editor.end(.cancel, draft: "api") == .keep)
+        #expect(editor.end(.focusLoss, draft: "api") == .keep)
+    }
+
+    @Test func beginningAgainKeepsTheOpenEdit() {
+        var editor = SplitPaneLabelEditor()
+        editor.begin(currentLabel: "tests", automaticLabel: nil)
+        editor.begin(currentLabel: "other", automaticLabel: nil)
+        #expect(editor.edit?.initialDraft == "tests")
+    }
+
+    @Test func returnAndEscapeHandFocusToTheTerminalAtOnce() {
+        #expect(SplitPaneLabelFocus.returnsFocusImmediately(after: .commit))
+        #expect(SplitPaneLabelFocus.returnsFocusImmediately(after: .cancel))
+        #expect(!SplitPaneLabelFocus.returnsFocusImmediately(after: .focusLoss))
+    }
+
+    @Test func theTerminalTakesFocusBackOnlyFromNoOneInParticular() {
+        #expect(!SplitPaneLabelFocus.reclaimsFocus(from: .surface))
+        #expect(!SplitPaneLabelFocus.reclaimsFocus(from: .textInput))
+        #expect(SplitPaneLabelFocus.reclaimsFocus(from: .other))
+    }
+
+    @MainActor
+    @Test func fieldEditorsAndTextFieldsCountAsTextInput() {
+        let fieldEditor = NSTextView()
+        fieldEditor.isFieldEditor = true
+        #expect(SplitPaneLabelFocus.responder(fieldEditor) == .textInput)
+        #expect(SplitPaneLabelFocus.responder(NSTextField()) == .textInput)
+        #expect(SplitPaneLabelFocus.responder(NSTextView()) == .other)
+        #expect(SplitPaneLabelFocus.responder(NSView()) == .other)
+        #expect(SplitPaneLabelFocus.responder(nil) == .other)
+    }
+
 }

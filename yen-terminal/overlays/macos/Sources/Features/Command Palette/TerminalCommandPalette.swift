@@ -191,7 +191,7 @@ struct TerminalCommandPaletteView: View {
 
     func presentSplitLabelRenamePrompt() {
         restoreSurfaceFocusThen {
-            surfaceView.promptSplitPaneLabel()
+            surfaceView.beginSplitPaneLabelEdit()
         }
     }
 
