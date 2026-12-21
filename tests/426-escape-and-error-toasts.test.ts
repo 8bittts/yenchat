@@ -39,3 +39,41 @@ describe("Escape reaches the field that holds focus", () => {
 		expect(tests).toContain("isFieldEditor = true");
 	});
 });
+
+describe("an error toast stays as long as a toast with an action", () => {
+	// A failed Make YEN the Default Terminal shows the system's reason in an
+	// error toast. It uses the toast system's existing longer duration, which
+	// actionable toasts already have, and no new value.
+	const toast = read("Sources/Features/Terminal/MessageToast.swift");
+	const policy = swiftBlock(toast, "enum MessageToastAccessibility");
+
+	test("the toast system keeps its 2 durations", () => {
+		expect(policy).toContain("static let briefDelay: TimeInterval = 2");
+		expect(policy).toContain("static let actionDelay: TimeInterval = 8");
+		const delay = swiftBlock(policy, "static func autoDismissDelay(");
+		expect(delay.match(/\b\d+(\.\d+)?\b/g) ?? []).toEqual([]);
+		expect(delay).toContain(
+			"guard hasAction else { return isError ? actionDelay : briefDelay }",
+		);
+	});
+
+	test("an error status toast asks for the longer duration", () => {
+		expect(toast).toContain("var isError = false");
+		expect(swiftBlock(toast, ".onChange(of: trigger)")).toContain(
+			"isError: isError,",
+		);
+		expect(read("Sources/Features/Terminal/LayoutStatusToast.swift")).toContain(
+			"isError: severity == .error",
+		);
+		const app = read("Sources/App/AppDelegate.swift");
+		expect(swiftBlock(app, "@IBAction func setAsDefaultTerminal(")).toContain(
+			"LayoutStatusSeverity.error.rawValue",
+		);
+	});
+
+	test("a native test covers the error duration", () => {
+		const tests = read("Tests/Helpers/DisabledFeatureToastTests.swift");
+		expect(tests).toContain("isError: true");
+		expect(tests).toContain("MessageToastAccessibility.actionDelay");
+	});
+});
