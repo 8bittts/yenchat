@@ -38,7 +38,6 @@ verify_overlay_renames() {
             [ ! -d "macos/Sources/Ghostty" ] && \
             [ ! -f "macos/Sources/App/ghostty-bridging-header.h" ] && \
             [ ! -f "macos/YEN.xcodeproj/xcshareddata/xcschemes/Ghostty.xcscheme" ] && \
-            [ -f "macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift" ] && \
             [ ! -f "macos/Sources/Features/Custom App Icon/ColorizedGhosttyIcon.swift" ] && \
             [ ! -f "macos/Sources/Features/Custom App Icon/ColorizedGhosttyIconImage.swift" ] && \
             [ ! -f "macos/Sources/Features/Custom App Icon/ColorizedGhosttyIconView.swift" ]; then

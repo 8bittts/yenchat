@@ -221,12 +221,4 @@ describe("pair manifest coverage", () => {
 		);
 		expect(unpaired).toEqual([]);
 	});
-
-	test("the colorized icon row pins the upstream file it replaces", () => {
-		const row = manifestRows(readFileSync(manifestPath, "utf8")).find(
-			(r) => r.overlay === renamedOverlay,
-		);
-		expect(row?.upstream).toBe(renamedUpstream);
-		expect(row?.sha).toMatch(/^[0-9a-f]{64}$/);
-	});
 });

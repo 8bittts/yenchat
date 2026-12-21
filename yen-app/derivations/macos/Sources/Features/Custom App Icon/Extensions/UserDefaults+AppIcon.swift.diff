@@ -1,7 +1,0 @@
---- a/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift
-+++ b/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift
-@@ -4,2 +4,2 @@
--    private static let customIconKeyOld = "CustomGhosttyIcon"
--    private static let customIconKeyNew = "CustomGhosttyIcon2"
-+    private static let customIconKeyOld = "CustomYENIcon"
-+    private static let customIconKeyNew = "CustomYENIcon2"

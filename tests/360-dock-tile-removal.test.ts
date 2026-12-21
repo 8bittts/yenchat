@@ -192,12 +192,11 @@ describe("Dock tile removal: app sources", () => {
 		expect(hits).toEqual([]);
 	});
 
-	test("only the config bridge and its tests read the macos-icon values", () => {
+	test("only the config bridge tests read the macos-icon values", () => {
 		const reader =
 			/\.macos(?:Icon|CustomIcon|IconFrame|IconGhostColor|IconScreenColor)\b/;
 		const readers = files.filter((f) => reader.test(text[f] ?? ""));
 		expect(readers.sort()).toEqual([
-			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift",
 			"yen-terminal/overlays/macos/Tests/Ghostty/ConfigTests.swift",
 		]);
 	});

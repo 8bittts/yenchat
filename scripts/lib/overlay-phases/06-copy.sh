@@ -96,11 +96,13 @@ apply_overlay_patch quick-terminal-shared-panel-motion
 # our migration coverage; drop the upstream file before Xcode auto-discovers it.
 remove_overlay_retired_files restorable-tests
 
-# Xcode's DockTilePlugin target can still synthesize legacy YEN-prefixed source
-# paths for these two shared files even after the synchronized pbxproj member
-# paths are rewritten to the on-disk Ghostty* filenames. Keep compatibility
-# aliases in the mirrored build tree so targeted xcodebuild invocations stay
-# deterministic without reintroducing stale pbxproj paths.
+# 2.000 ships no Dock tile plug-in and no alternate app icons; remove the
+# icon sources, the About icon carousel and their tests from prior copies.
+remove_overlay_retired_files dock-tile
+
+# Two YEN-named links to shared sources the retired Dock tile plug-in target
+# compiled. No target compiles them now; `53-tracked-host.ts` (ALIASES)
+# requires both, so they go when that list does.
 YEN_SHARED_SOURCES_DIR="ghostty/macos/Sources/YEN"
 if [ -d "$YEN_SHARED_SOURCES_DIR" ]; then
     rm -f "$YEN_SHARED_SOURCES_DIR/YEN.ConfigTypes.swift"

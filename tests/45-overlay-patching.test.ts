@@ -4178,18 +4178,6 @@ ${oldBlock}
 				"",
 				"utf8",
 			);
-			mkdirSync(join(fixtureRoot, "macos/Sources/Features/Custom App Icon"), {
-				recursive: true,
-			});
-			writeFileSync(
-				join(
-					fixtureRoot,
-					"macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift",
-				),
-				"",
-				"utf8",
-			);
-
 			const idempotent = run("bash", [
 				"-lc",
 				`set -euo pipefail\ncd "${fixtureRoot}"\nFILES_RENAMED=0\n${overlayTallyFns}\n${guardBlock}`,

@@ -544,23 +544,6 @@ remove_overlay_wrapper_sendable
 GHOSTTY_PACKAGE_SWIFT="ghostty/macos/Sources/YEN/GhosttyPackage.swift"
 apply_overlay_patch ghosttypackage-sendable-retrofit-removal
 
-# ============================================================================
-# DockTilePlugin — retired (upstream now handles Tahoe icon chrome correctly)
-# ============================================================================
-# Upstream ghostty commit (post-853183e9) restructured DockTilePlugin.swift:
-#   - iconDidChange no longer round-trips through NSWorkspace.shared.icon(forFile:)
-#     for Tahoe; it uses newIcon?.image(in: pluginBundle) directly, matching
-#     our overlay's bundled-image intent.
-#   - resetIcon now passes an optional NSImage? to a new NSDockTile.setIcon
-#     extension that handles nil by setting self.contentView = nil and
-#     displaying, which is exactly what our overlay's reset block did.
-#   - On Tahoe Release, appIcon = nil triggers the system default (glassy) icon
-#     via the new contentView = nil path, plus NSWorkspace.shared.setIcon(nil, ...)
-#     resets the Finder-cached icon.
-# The overlay patch previously lived here; it is now obsolete. Branding check
-# #38 still verifies the round-trip is absent and the contentView-nil handling
-# is present in the upstream NSDockTile.setIcon extension.
-
 apply_overlay_patch pane-header-focus
 apply_overlay_patch pane-header-grab-handle
 apply_overlay_patch pane-tab-icons

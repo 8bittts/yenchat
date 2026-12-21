@@ -236,9 +236,6 @@ class AppDelegate: NSObject,
     /// changes re-enable it after a later disable.
     private var pendingGlobalEventTapEnableWorkItem: DispatchWorkItem?
 
-    /// The custom app icon image that is currently in use.
-    @Published private(set) var appIcon: NSImage? = nil
-
     /// YEN menu items indexed by their normalized shortcut. This avoids traversing
     /// the entire menu tree on every key equivalent event.
     ///
@@ -1222,9 +1219,6 @@ class AppDelegate: NSObject,
         } else {
             GlobalEventTap.shared.disable()
         }
-        Task {
-            await updateAppIcon(from: config)
-        }
     }
 
     /// Temporarily override the configured application appearance for this session.
@@ -1245,96 +1239,6 @@ class AppDelegate: NSObject,
         } else {
             .init(yenConfig: config)
         }
-    }
-
-    // Using AppIconActor to ensure this work
-    // happens synchronously in the background
-    nonisolated static func bundledAppIcon(named assetName: String?) -> NSImage? {
-        guard let assetName else { return nil }
-        return NSImage(named: assetName)
-    }
-
-    @AppIconActor
-    private func updateAppIcon(from config: YEN.Config) async  {
-        var appIcon: NSImage?
-        var appIconName: String? = config.macosIcon.rawValue
-
-        switch (config.macosIcon) {
-        case let icon where icon.assetName != nil:
-            if let builtInIcon = Self.bundledAppIcon(named: icon.assetName) {
-                appIcon = builtInIcon
-            } else {
-                appIconName = nil
-                if let assetName = icon.assetName {
-                    Self.logger.error("Built-in app icon asset missing: \(assetName, privacy: .public)")
-                }
-            }
-
-        case .custom:
-            if let userIcon = NSImage(contentsOfFile: config.macosCustomIcon) {
-                appIcon = userIcon
-                appIconName = config.macosCustomIcon
-            } else {
-                appIcon = nil // Revert back to official icon if invalid location
-                appIconName = nil // Discard saved icon name
-            }
-
-        case .customStyle:
-            // Discard saved icon name
-            // if no valid colours were found
-            appIconName = nil
-            guard let ghostColor = config.macosIconGhostColor else { break }
-            guard let screenColors = config.macosIconScreenColor else { break }
-            guard let icon = ColorizedYENIcon(
-                screenColors: screenColors,
-                ghostColor: ghostColor,
-                frame: config.macosIconFrame
-            ).makeImage(in: Bundle.main) else { break }
-            appIcon = icon
-            let colorStrings = ([ghostColor] + screenColors).compactMap(\.hexString)
-            appIconName = (colorStrings + [config.macosIconFrame.rawValue])
-                .joined(separator: "_")
-
-        default:
-            // Discard saved icon name
-            appIconName = nil
-        }
-
-        // Only change the icon if it has actually changed from the current one,
-        // or if the app build has changed (e.g. after an update that reset the icon)
-        let cachedIconName = UserDefaults.standard.string(forKey: "CustomYENIconApplied")
-        let cachedIconBuild = UserDefaults.standard.string(forKey: "CustomYENIconBuild")
-        let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
-        let buildChanged = cachedIconBuild != currentBuild
-
-        guard cachedIconName != appIconName || buildChanged else {
-#if DEBUG
-            if appIcon == nil {
-                await MainActor.run {
-                    // Changing the app bundle's icon will corrupt code signing.
-                    // We only use the default blueprint icon for the dock,
-                    // so developers don't need to clean and re-build every time.
-                    NSApplication.shared.applicationIconImage = NSImage(named: "BlueprintImage")
-                }
-            }
-#endif
-            return
-        }
-        // make it immutable, so Swift 6 won't complain
-        let newIcon = appIcon
-
-        let appPath = Bundle.main.bundlePath
-        guard NSWorkspace.shared.setIcon(newIcon, forFile: appPath, options: []) else { return }
-        NSWorkspace.shared.noteFileSystemChanged(appPath)
-        await AppIconUpdater().update(icon: AppIcon(config: config))
-
-        await MainActor.run {
-            self.appIcon = newIcon
-            NSApplication.shared.applicationIconImage = newIcon
-        }
-
-        UserDefaults.standard.set(appIconName, forKey: "CustomYENIconApplied")
-        UserDefaults.standard.set(currentBuild, forKey: "CustomYENIconBuild")
     }
 
     //MARK: - Restorable State
@@ -1776,9 +1680,4 @@ private enum QuickTerminalState {
     case pendingRestore(QuickTerminalRestorableState)
     /// Controller has been initialized.
     case initialized(QuickTerminalController)
-}
-
-@globalActor
-fileprivate actor AppIconActor: GlobalActor {
-    static let shared = AppIconActor()
 }

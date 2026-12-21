@@ -96,3 +96,14 @@ wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/YouTubeDownload
 wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/YouTubeStreamMerger.swift
 wallpaper-youtube	ghostty/macos/Sources/Features/MovingWallpaper/YouTubeURLParser.swift
 wallpaper-youtube	ghostty/macos/Tests/MovingWallpaper/YouTubeDownloaderTests.swift
+dock-tile	ghostty/macos/Sources/Features/Custom App Icon/AppIcon.swift
+dock-tile	ghostty/macos/Sources/Features/Custom App Icon/ColorizedYENIconImage.swift
+dock-tile	ghostty/macos/Sources/Features/Custom App Icon/ColorizedYENIconView.swift
+dock-tile	ghostty/macos/Sources/Features/Custom App Icon/DockTilePlugin.swift
+dock-tile	ghostty/macos/Sources/Features/Custom App Icon/Extensions/Notification+AppIcon.swift
+dock-tile	ghostty/macos/Sources/Features/Custom App Icon/Extensions/UserDefaults+AppIcon.swift
+dock-tile	ghostty/macos/Sources/Features/About/AboutViewModel.swift
+dock-tile	ghostty/macos/Sources/Features/About/CyclingIconView.swift
+dock-tile	ghostty/macos/Sources/Features/Custom App Icon/ColorizedYENIcon.swift
+dock-tile	ghostty/macos/Tests/ColorizedGhosttyIconTests.swift
+dock-tile	ghostty/macos/Tests/App/AppDelegateIconTests.swift

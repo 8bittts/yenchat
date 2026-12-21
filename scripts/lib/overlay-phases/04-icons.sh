@@ -40,3 +40,13 @@ if [ -d "$APP_ICON_DIR" ]; then
     cp customizations/icons/icon_512.png "$APP_ICON_DIR/macOS-AppIcon-512px.png"
     cp customizations/icons/icon_1024.png "$APP_ICON_DIR/macOS-AppIcon-1024px.png"
 fi
+
+# 2.000 ships only the YEN icon: the alternate app icons and the colorized
+# icon layers served `macos-icon` and the Dock tile plug-in, both retired.
+for retired_art in "Alternate Icons" "Custom Icon"; do
+    rm -rf "ghostty/macos/Assets.xcassets/$retired_art"
+    if [ -e "ghostty/macos/Assets.xcassets/$retired_art" ]; then
+        echo "  ERROR: Retired icon art still present: ghostty/macos/Assets.xcassets/$retired_art"
+        exit 1
+    fi
+done
