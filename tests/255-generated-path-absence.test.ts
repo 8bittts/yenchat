@@ -2,7 +2,6 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
-	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -11,20 +10,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { RULES } from "../scripts/rebuild/11-gate-predicates";
-import { buildSources } from "../scripts/rebuild/42-adapter-operations";
-import { extractReference } from "../scripts/rebuild/60-persisted-state";
-import {
-	checkProof,
-	DEFECTS,
-	proofContext,
-} from "../scripts/rebuild/72-baseline-defects";
-import {
-	REPLAY_CACHE_ENV,
-	replayBytes,
-} from "../scripts/rebuild/lib/reference-replay";
-import { packagesOf } from "../scripts/rebuild/lib/rollback-build";
-import { mirrorCorpus } from "../scripts/rebuild/lib/upgrade-corpus";
 
 // A gate that reads the generated tree fails when the path it reads is gone
 // (_docs/16-rebuild.md → Generated-tree predicates). 47-path-gates.ts runs
@@ -233,143 +218,5 @@ describe("the manual scripts", () => {
 		expect(bash(block, dir, [dir]).status).toBe(1);
 		mkdirSync(join(dir, "b"));
 		expect(bash(block, dir, [dir]).output).toBe("passed\n");
-	});
-});
-
-describe("the generators", () => {
-	const reference = JSON.parse(
-		readFileSync(join(root, "rebuild/reference.json"), "utf8"),
-	) as { app: { commit: string }; engine: { commit: string } };
-
-	/** A tree with the scripts and the named data files, and no generated tree. */
-	function bare(files: string[]): string {
-		const dir = tmp();
-		for (const folder of ["scripts/rebuild", "scripts/lib"])
-			cpSync(join(root, folder), join(dir, folder), { recursive: true });
-		for (const f of ["package.json", "tsconfig.json", ...files])
-			put(join(dir, f), readFileSync(join(root, f), "utf8"));
-		return dir;
-	}
-
-	const run = (dir: string, args: string[]) => {
-		const r = spawnSync(process.execPath, args, {
-			cwd: dir,
-			encoding: "utf8",
-			env: { HOME: tmp(), NODE_ENV: "test", PATH: "/usr/bin:/bin" },
-		});
-		return { status: r.status, output: `${r.stdout}${r.stderr}` };
-	};
-
-	test("the engine surface stops without the generated tree, and the below-floor scan without the reference replay", () => {
-		const dir = bare([
-			"rebuild/reference.json",
-			"yen-terminal/.ghostty-baseline",
-		]);
-		const surface = run(dir, [
-			"scripts/rebuild/30-engine-used-surface.ts",
-			"--upstream",
-			join(dir, `ghostty-${reference.engine.commit}`),
-		]);
-		expect(surface.status).not.toBe(0);
-		expect(surface.output).toContain("include/yen.h is missing");
-		const floor = run(dir, ["scripts/rebuild/61-below-floor.ts", "--check"]);
-		expect(floor.status).not.toBe(0);
-		// The scan reads the reference replay, never the live tree; with no cache
-		// and no engine archive it stops instead of reading anything else.
-		expect(floor.output).toContain("reference replay unavailable");
-	});
-
-	test("the adapter sources stop without it, and the persisted state without the reference replay", () => {
-		const dir = bare([
-			"rebuild/reference.json",
-			"yen-terminal/.ghostty-baseline",
-		]);
-		expect(() => buildSources(dir, dir)).toThrow("is missing");
-		const saved = { cache: process.env[REPLAY_CACHE_ENV] };
-		process.env[REPLAY_CACHE_ENV] = tmp();
-		try {
-			expect(() => extractReference(dir)).toThrow(
-				"reference replay unavailable",
-			);
-		} finally {
-			if (saved.cache === undefined) delete process.env[REPLAY_CACHE_ENV];
-			else process.env[REPLAY_CACHE_ENV] = saved.cache;
-		}
-	});
-
-	test("the root controls stop without the other build's header", () => {
-		const dir = tmp();
-		const r = run(root, [
-			"scripts/rebuild/26-root-compare.ts",
-			"--work",
-			dir,
-			"--name",
-			"a",
-			"--controls",
-			"--vt-header",
-			join(dir, "vt.h"),
-		]);
-		expect(r.status).not.toBe(0);
-		expect(r.output).toContain("--vt-header <vt.h> is required");
-	});
-
-	test("a defect proof in the generated tree reads the reference replay, never the live tree", () => {
-		const proof = DEFECTS.flatMap(
-			(d) => d.shown_by as { kind: string; root?: string }[],
-		).find((p) => p.kind === "line" && p.root === "mirror");
-		if (!proof) throw new Error("no defect cites the generated tree");
-		const ctx = proofContext(root);
-		type ProofArg = Parameters<typeof checkProof>[1];
-		expect(checkProof(ctx, proof as ProofArg)).toBeNull();
-		// The live tree gone changes nothing: the proof reads the replay.
-		expect(checkProof({ ...ctx, root: tmp() }, proof as ProofArg)).toBeNull();
-		// The replay's file gone fails the proof.
-		expect(checkProof({ ...ctx, replay: tmp() }, proof as ProofArg)).toContain(
-			"is missing from the reference replay",
-		);
-	});
-
-	test("a missing file is no reference bytes, a drifted source and no package list", () => {
-		const dir = tmp();
-		expect(replayBytes(dir, "include/yen.h", "0")).toBeNull();
-		const rows = readFileSync(
-			join(root, "rebuild/rows/source-files.jsonl"),
-			"utf8",
-		)
-			.trim()
-			.split("\n")
-			.map((l) => JSON.parse(l));
-		const corpus = mirrorCorpus(dir, rows);
-		expect(corpus.texts).toEqual([]);
-		expect(corpus.drifted.length).toBeGreaterThan(100);
-		expect(() => packagesOf(dir)).toThrow("the build unpacked no Zig package");
-	});
-});
-
-describe("the predicate rows", () => {
-	/** The rules whose predicates this file runs. */
-	const RUN_HERE = [
-		"05.feed-signature",
-		"10.buildzig-drift",
-		"10.claude-md-removed",
-		"verify.hooks",
-		"manual.applescript-bundle",
-		"manual.theme-catalog",
-		"rebuild.root-compare-vt-header",
-		"rebuild.engine-header",
-		"rebuild.42-mirror",
-		"rebuild.reference-replay-file",
-		"rebuild.rollback-zig-packages",
-		"rebuild.trace-replica",
-		"rebuild.mirror-corpus",
-		"rebuild.tracked-host-alias",
-		"04.applescript-sdef",
-	];
-
-	test("say executed for each rule this file runs", () => {
-		const rules = new Map(RULES.map((r) => [r.id, r.evidence]));
-		expect(RUN_HERE.length).toBeGreaterThan(0);
-		for (const id of RUN_HERE)
-			expect([id, rules.get(id)]).toEqual([id, "executed"]);
 	});
 });

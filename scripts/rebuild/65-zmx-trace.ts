@@ -250,23 +250,6 @@ function outputRows(pin: ZmxPin): Row[] {
 	return rows;
 }
 
-/** Each gate predicate that names zmx, with what it does when the binary is absent. */
-function gateRows(): Row[] {
-	return setRows(REPO_ROOT, "gate-predicates")
-		.filter((r) =>
-			[r.predicate, r.file, r.reason].some((v) => /zmx/i.test(String(v))),
-		)
-		.map((r) =>
-			row(
-				"gate",
-				String(r.id),
-				{ behavior: r.behavior, file: r.file, reason: r.reason },
-				"rebuild/rows/gate-predicates.jsonl",
-				"source-inspected",
-			),
-		);
-}
-
 function proofs(tree: string, appCommit: string): Proof[] {
 	return locateProofs(ATTACH_PROOFS, (side, file) =>
 		side === "zmx"
@@ -307,7 +290,6 @@ function main(): void {
 		...inputs.rows,
 		...buildRows(tree),
 		...outputRows(pin),
-		...gateRows(),
 	];
 	const rowsText = canonicalJsonl(rows);
 	const contract = proofs(tree, reference.app.commit);

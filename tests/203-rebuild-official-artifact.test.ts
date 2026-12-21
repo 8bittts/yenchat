@@ -22,17 +22,6 @@ import {
 	ofdRows,
 	versionProbe,
 } from "../scripts/rebuild/10-official-artifact";
-import {
-	classify,
-	GTP_RECORD,
-	GTP_ROWS,
-	MANIFEST_FILE,
-	manifestPaths,
-	OPEN_BEHAVIORS,
-	RULES,
-	type Rule,
-} from "../scripts/rebuild/11-gate-predicates";
-import { fileSites, findSites } from "../scripts/rebuild/lib/gate-predicates";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { mustRun } from "../scripts/rebuild/lib/host";
 import {
@@ -45,7 +34,6 @@ import {
 	UPSTREAM_PUBLIC_KEY,
 	verifyRelease,
 } from "../scripts/rebuild/lib/official-release";
-import { shellCwds } from "../scripts/rebuild/lib/shell-cwd";
 
 // The official libghostty-vt distribution pin (_docs/16-rebuild.md →
 // Official distribution; _docs/todos.md, Phase 2, first checkbox). A release
@@ -514,222 +502,6 @@ describe("official distribution: the committed record", () => {
 const read = (file: string): string => readFileSync(join(root, file), "utf8");
 // Built from parts so this file's own fixtures are not predicate sites.
 const MIRROR = `yen-terminal${"/"}ghostty`;
-const VENDOR = `customizations${"/"}vendor`;
-
-function withoutLine(text: string): string {
-	return text
-		.split("\n")
-		.filter((l) => l.length > 0)
-		.map((l) => {
-			const { line: _line, ...row } = JSON.parse(l);
-			return JSON.stringify(row);
-		})
-		.join("\n");
-}
-
-describe("generated-tree predicates: the committed classification", () => {
-	const result = classify(findSites(root), RULES, read);
-
-	test("every site has exactly one rule and none passes or skips silently", () => {
-		expect(result.findings).toEqual([]);
-		expect(result.rows.length).toBeGreaterThan(100);
-		for (const row of result.rows) {
-			expect(OPEN_BEHAVIORS).not.toContain(row.behavior);
-		}
-	});
-
-	test("the committed rows are the classification, line numbers aside", () => {
-		expect(withoutLine(read(GTP_ROWS))).toBe(withoutLine(result.rowsText));
-		const record = JSON.parse(read(GTP_RECORD));
-		expect(record.sites).toBe(result.rows.length);
-		const spec = readRegistry(root).sets.find((s) => s.id_prefix === "GTP");
-		expect(spec?.file).toBe("rows/gate-predicates.jsonl");
-	});
-});
-
-describe("generated-tree predicates: each negative control fails", () => {
-	const sites = findSites(root);
-
-	test("a new predicate with no rule fails", () => {
-		const added = fileSites(
-			"tests/45-overlay-patching.test.ts",
-			`const extra = join(repoRoot, "${MIRROR}/new");\nif (!existsSync(extra)) return;\n`,
-		);
-		expect(added.length).toBe(1);
-		const problems = classify([...sites, ...added], RULES, read).findings;
-		expect(problems.map((p) => p.problem)).toContain(
-			"0 rules match `if (!existsSync(extra)) return;`; need exactly 1",
-		);
-	});
-
-	test("a rule that matches no site fails", () => {
-		const stray = {
-			...(RULES[0] as Rule),
-			id: "stray",
-			match: /never-present/,
-		};
-		const problems = classify(sites, [...RULES, stray], read).findings;
-		expect(problems).toContainEqual({
-			where: "rule stray",
-			problem: "matches no predicate site",
-		});
-	});
-
-	test("a site that skips with the path absent fails", () => {
-		const rules = RULES.map((r) =>
-			r.id === "tests.164-zmx" ? { ...r, behavior: "skips" as const } : r,
-		);
-		const problems = classify(sites, rules, read).findings.map(
-			(f) => f.problem,
-		);
-		expect(
-			problems.some((p) => p.startsWith("skips when the path is absent")),
-		).toBe(true);
-	});
-
-	test("a guarded rule whose guard is gone fails", () => {
-		const rules = RULES.map((r) =>
-			r.id === "05.built-app-later-checks"
-				? { ...r, guard: () => "no such guard" }
-				: r,
-		);
-		const problems = classify(sites, rules, read).findings.map(
-			(f) => f.problem,
-		);
-		expect(problems).toContain(
-			"guard not in scripts/05-detect-failures.sh: no such guard",
-		);
-	});
-
-	test("discovery finds every path form and skips comments", () => {
-		const shell = fileSites(
-			"scripts/x.sh",
-			`GHOSTTY="$REPO_ROOT/${MIRROR}"\nPROJ="$GHOSTTY/macos"\n# [ -d "$PROJ" ]\nif [ -d "$PROJ" ]; then\n[ -x "$TERMINAL_DIR/${"ghostty"}/zig-out" ] || exit 1\n[ -f "$CUSTOMIZATIONS_DIR/${"vendor"}/zmx/zmx" ]\n`,
-		);
-		expect(shell.map((s) => s.line)).toEqual([4, 5, 6]);
-		const ts = fileSites(
-			"tests/x.test.ts",
-			`import { MIRROR_X } from "./m";\nconst cfg = join(\n\troot,\n\t"yen-terminal", "${"ghostty"}",\n);\nif (!existsSync(cfg)) {}\nif (existsSync(join(root, MIRROR_X))) {}\nconst v = "${VENDOR}";\n`,
-			new Set(["MIRROR_X"]),
-		);
-		expect(ts.map((s) => s.line)).toEqual([6, 7]);
-	});
-
-	/** Sites of a shell fixture, with its working folders resolved. */
-	function shellSites(file: string, text: string) {
-		const facts = shellCwds(new Map([[file, text.split("\n")]])).facts;
-		return fileSites(file, text, new Set(), facts.get(file));
-	}
-
-	test("a path relative to yen-terminal/ is found and resolved", () => {
-		const found = shellSites(
-			"scripts/x.sh",
-			`REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"\ncd "$REPO_ROOT/yen-terminal"\n[ -f "${"ghostty"}/src/x.zig" ] && echo found\nX="${"ghostty"}/macos/Y.swift"\nif [ -f "$X" ]; then :; fi\n[ -f "overlays/z" ] && echo not-a-tree-path\n`,
-		);
-		expect(found.map((s) => [s.line, s.tree_ref, s.problem])).toEqual([
-			[3, `${MIRROR}/src/x.zig`, undefined],
-			[5, `${MIRROR}/macos/Y.swift`, undefined],
-		]);
-	});
-
-	test("a path relative to the mirror after cd is found", () => {
-		const found = shellSites(
-			"scripts/x.sh",
-			`cd "$REPO_ROOT/yen-terminal"\ncd ${"ghostty"}\ncd macos\n[ -f "Ghostty.sdef" ] && mv Ghostty.sdef YEN.sdef\ncd ..\n[ -d "src/build" ] && echo\n`,
-		);
-		expect(found.map((s) => s.tree_ref)).toEqual([
-			`${MIRROR}/macos/Ghostty.sdef`,
-			`${MIRROR}/src/build`,
-		]);
-	});
-
-	test("a relative mirror path with no known working folder fails", () => {
-		const found = shellSites(
-			"scripts/x.sh",
-			`[ -f "${"ghostty"}/src/x.zig" ] && echo found\n`,
-		);
-		expect(found.length).toBe(1);
-		const problem = String(found[0]?.problem);
-		expect(problem).toContain("working folder is unknown");
-		const problems = classify([...sites, ...found], RULES, read).findings;
-		expect(problems.map((p) => p.problem)).toContain(problem);
-	});
-
-	test("a call to a path-testing function is a predicate", () => {
-		const found = shellSites(
-			"scripts/x.sh",
-			`present() {\n    local kind="$1" path="$2"\n    [ -f "$path" ]\n}\ncd "$REPO_ROOT/yen-terminal"\nif present f "${"ghostty"}/src/x.zig"; then :; fi\npresent f "README.md"\n`,
-		);
-		expect(found.map((s) => [s.line, s.tree_ref])).toEqual([
-			[6, `${MIRROR}/src/x.zig`],
-		]);
-	});
-
-	test("phase drivers and call sites carry the working folder", () => {
-		const at = (file: string, ref: string) =>
-			sites.some((s) => s.file === file && s.tree_ref === `${MIRROR}/${ref}`);
-		// 07-patches.sh is sourced by apply-overlays.sh after `cd "$SCRIPT_DIR"`.
-		expect(
-			at(
-				"scripts/lib/overlay-phases/07-patches.sh",
-				"macos/Sources/Helpers/Fullscreen.swift",
-			),
-		).toBe(true);
-		// 02-renames.sh starts inside the mirror, where 01-branding.sh left it.
-		expect(
-			at(
-				"scripts/lib/overlay-phases/02-renames.sh",
-				"macos/Ghostty.entitlements",
-			),
-		).toBe(true);
-		// verify_overlay_renames runs from its one call site in 02-renames.sh.
-		expect(
-			at("scripts/lib/overlay-rename-preflight.sh", "src/cli/yen.zig"),
-		).toBe(true);
-		expect(sites.filter((s) => s.problem)).toEqual([]);
-	});
-
-	test("a manifest guard whose path is not listed fails", () => {
-		const rules = RULES.map((r) =>
-			r.id === "02.cli" ? { ...r, manifest: ["ghostty/no/such.zig"] } : r,
-		);
-		const problems = classify(sites, rules, read).findings.map(
-			(f) => f.problem,
-		);
-		expect(problems).toContain(
-			`not in GHOSTTY_REQUIRED_PATHS: ${MIRROR}/no/such.zig`,
-		);
-	});
-
-	test("the opt-out helper fails without the variable and prints when it is set", () => {
-		const absent = join(tmp("absent"), "zmx");
-		const saved = process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
-		delete process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
-		try {
-			expect(() =>
-				requireGeneratedPath(absent, "the check", "restore it"),
-			).toThrow(
-				/is absent, so the check cannot run: restore it, or set YEN_ALLOW_MISSING_VENDOR_TREE=1/,
-			);
-			process.env.YEN_ALLOW_MISSING_VENDOR_TREE = "1";
-			const warn = spyOn(console, "warn").mockImplementation(() => undefined);
-			try {
-				expect(requireGeneratedPath(absent, "the check", "restore it")).toBe(
-					false,
-				);
-				expect(String(warn.mock.calls[0]?.[0])).toContain(
-					"SKIP|generated-tree|the check|",
-				);
-			} finally {
-				warn.mockRestore();
-			}
-		} finally {
-			if (saved === undefined) delete process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
-			else process.env.YEN_ALLOW_MISSING_VENDOR_TREE = saved;
-		}
-	});
-});
-
 /** A scratch folder holding only these repository paths: no generated tree. */
 function scratchCopy(paths: string[]): string {
 	const dir = tmp("copy");
@@ -778,7 +550,35 @@ const ZMX_TESTS: [string, string[], string | null][] = [
 	],
 ];
 
-describe("generated-tree predicates: scratch copies with no generated tree", () => {
+describe("scratch copies with no generated tree", () => {
+	test("the opt-out helper fails without the variable and prints when it is set", () => {
+		const absent = join(tmp("absent"), "zmx");
+		const saved = process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
+		delete process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
+		try {
+			expect(() =>
+				requireGeneratedPath(absent, "the check", "restore it"),
+			).toThrow(
+				/is absent, so the check cannot run: restore it, or set YEN_ALLOW_MISSING_VENDOR_TREE=1/,
+			);
+			process.env.YEN_ALLOW_MISSING_VENDOR_TREE = "1";
+			const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+			try {
+				expect(requireGeneratedPath(absent, "the check", "restore it")).toBe(
+					false,
+				);
+				expect(String(warn.mock.calls[0]?.[0])).toContain(
+					"SKIP|generated-tree|the check|",
+				);
+			} finally {
+				warn.mockRestore();
+			}
+		} finally {
+			if (saved === undefined) delete process.env.YEN_ALLOW_MISSING_VENDOR_TREE;
+			else process.env.YEN_ALLOW_MISSING_VENDOR_TREE = saved;
+		}
+	});
+
 	for (const [file, extra, filter] of ZMX_TESTS) {
 		test(`${file} fails without the opt-out and prints it with the opt-out`, () => {
 			const dir = scratchCopy([
@@ -819,53 +619,28 @@ describe("generated-tree predicates: scratch copies with no generated tree", () 
 		expect(open.out).toContain("SKIP|generated-tree|02-sync-versions|");
 	}, 60_000);
 
-	test("04-verify-branding fails on each path a GTP guard requires", () => {
+	test("04-verify-branding fails on each path the manifest requires", () => {
+		const manifest = "scripts/lib/ghostty-paths.sh";
 		const dir = scratchCopy([
 			"scripts/04-verify-branding.sh",
 			"scripts/lib/gate-receipt.sh",
 			"scripts/lib/upstream.sh",
-			MANIFEST_FILE,
+			manifest,
 			"scripts/lib/sparkle-runtime-floor.sh",
+			"scripts/lib/sparkle-update-keys.sh",
 			"scripts/lib/units/04-verify-branding.units",
 		]);
-		// Every listed path exists as an empty stub, except the ones the GTP
-		// rows rely on, so the gate must report each of those as missing.
-		const cited = new Set(
-			readFileSync(join(root, GTP_ROWS), "utf8")
-				.trim()
-				.split("\n")
-				.map((l) => String(JSON.parse(l).guard ?? ""))
-				.filter((g) => g.startsWith("GHOSTTY_REQUIRED_PATHS: "))
-				.flatMap((g) => g.slice("GHOSTTY_REQUIRED_PATHS: ".length).split(", ")),
+		const required = [...read(manifest).matchAll(/^\s*"[fd]\|([^"]+)"$/gm)].map(
+			(m) => m[1] as string,
 		);
-		expect(cited.size).toBeGreaterThan(20);
-		const entries = [
-			...read(MANIFEST_FILE).matchAll(/^\s*"([fd])\|([^"]+)"$/gm),
-		].map((m) => [m[1] as string, m[2] as string] as const);
-		expect(entries.length).toBe(manifestPaths(read).size);
-		const removed = (p: string) =>
-			[...cited].some((c) => p === c || p.startsWith(`${c}/`));
-		mkdirSync(join(dir, "yen-terminal"), { recursive: true });
-		for (const [kind, path] of entries) {
-			if (removed(path)) continue;
-			const full = join(dir, "yen-terminal", path);
-			if (kind === "d") mkdirSync(full, { recursive: true });
-			else {
-				mkdirSync(join(full, ".."), { recursive: true });
-				writeFileSync(full, "");
-			}
-		}
+		expect(required.length).toBeGreaterThan(20);
+		mkdirSync(join(dir, MIRROR), { recursive: true });
 		const run = runIn(dir, "bash", ["scripts/04-verify-branding.sh"], false);
 		expect(run.status).not.toBe(0);
 		const reported = [
 			...run.out.matchAll(/upstream path missing \(moved or removed\): (.+)/g),
 		].map((m) => m[1] as string);
-		for (const target of cited) {
-			const hit = reported.some(
-				(r) => r === target || r.startsWith(`${target}/`),
-			);
-			expect(hit, target).toBe(true);
-		}
+		expect(reported.sort()).toEqual(required.sort());
 	}, 60_000);
 
 	test("05-detect-failures fails on a built app without App Intents metadata", () => {

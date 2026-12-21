@@ -712,23 +712,23 @@ describe("branding gate upstream-path coverage", () => {
 				.map((m) => m[1])
 				.filter((v): v is string => v !== undefined),
 		);
-		// An entry may also be the guard a generated-tree predicate row cites:
-		// an overlay step that renames, rewrites or patches a file only when it
-		// exists relies on the manifest to fail the release when it is absent
-		// (_docs/16-rebuild.md, Generated-tree predicates).
-		const prefix = "GHOSTTY_REQUIRED_PATHS: ";
-		for (const line of readFileSync(
-			join(repoRoot, "rebuild/rows/gate-predicates.jsonl"),
-			"utf8",
-		)
-			.trim()
-			.split("\n")) {
-			const guard = String(JSON.parse(line).guard ?? "");
-			if (!guard.startsWith(prefix)) continue;
-			for (const p of guard.slice(prefix.length).split(", ")) referenced.add(p);
-		}
+		// An entry may also guard an overlay step: one that renames, rewrites or
+		// patches a file only when it exists relies on the manifest to fail the
+		// release when it is absent.
+		const steps = [
+			...new Bun.Glob("scripts/lib/overlay-**/*.sh").scanSync(repoRoot),
+			...new Bun.Glob("scripts/lib/overlay-*.sh").scanSync(repoRoot),
+		];
+		expect(steps.length).toBeGreaterThan(8);
+		const overlay = steps
+			.map((f) => readFileSync(join(repoRoot, f), "utf8"))
+			.join("\n");
+		const names = new Set(overlay.split(/[\s"'/|]+/));
+		const inStep = (p: string) =>
+			overlay.includes(p.replace(/^ghostty\//, "")) ||
+			names.has(p.split("/").pop() ?? "");
 		const stale = [...declaredRequiredPaths()].filter(
-			(p) => !referenced.has(p),
+			(p) => !(referenced.has(p) || inStep(p)),
 		);
 		expect(stale).toEqual([]);
 	});
