@@ -6,6 +6,15 @@
 			"reason": "2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).",
 			"record": "_docs/00-foundation.md#decisions",
 			"retires": {
+				"baseline-defects": [
+					"BDF-app.changed-files-no-match",
+					"BDF-app.debug-start-reads-stale",
+					"BDF-app.detect-file-left-at-hang-up",
+					"BDF-app.detect-left-at-exit",
+					"BDF-app.first-prompt-developer-tools-dialog",
+					"BDF-app.first-prompt-folder-access",
+					"BDF-app.ide-needs-python3"
+				],
 				"entry-cli": [
 					"ECL-agents",
 					"ECL-agents.*",

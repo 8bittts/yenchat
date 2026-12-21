@@ -53,6 +53,11 @@ import {
 	type Row,
 	sha256,
 } from "../lib/rebuild-data";
+import {
+	isRetiredRow,
+	RETIRED_STATUS,
+	readDecisions,
+} from "../lib/rebuild-decisions";
 import { appCommit } from "./60-persisted-state";
 import { ruleMatches } from "./70-inventory-coverage";
 import { PREREQS } from "./73-manual-prerequisites";
@@ -114,6 +119,16 @@ const FIXED_IDENTITY_SHA256 =
 	"a1194403ae23bb6d136def48dfb221eaf39a3d33356df87d7177bdca34d09db9";
 
 /** The reviewed defects. Each proof is re-checked on every run. */
+/**
+ * The fields of a defect row whose surface a product decision removed: the
+ * row stays as history, not-applicable through the decision.
+ */
+function retiredBy(id: string): Row {
+	const decision = readDecisions(REPO_ROOT).find((d) => d.id === id);
+	if (!decision) throw new Error(`no decision ${id} in rebuild/decisions.json`);
+	return { reason: decision.reason, retirement: id, status: RETIRED_STATUS };
+}
+
 export const DEFECTS: Row[] = [
 	{
 		action: "fix",
@@ -890,6 +905,7 @@ export const DEFECTS: Row[] = [
 			"On a Mac without the Command Line Tools, the first prompt of a pane opens the system dialog that offers to install them: the zsh and bash integration run `yen ide detect --cached --format env`, and in a folder with no project marker (such as the home folder) find_project_root runs `python3`, the /usr/bin shim that asks for the tools.",
 		evidence: "executed",
 		id: "BDF-app.first-prompt-developer-tools-dialog",
+		...retiredBy("ide-removal"),
 		links: [],
 		notes:
 			"Guest probes without the app: the bundled CLI's detect opened the dialog in 1.6 s, the python3 shim alone in 0.2 s, and /usr/bin/true never. A 1.313 run with shell-integration = none showed no dialog, while every run with the integration did. The earlier evaluation's log line naming /usr/bin/strings did not recur. The detect also ran python3 for the local workspace identity in every folder, so it opened the dialog in a folder with package.json too. Fixed on main after 1.313: the detect builds the identity with shell builtins and lists folders for the descendant scan with /usr/bin/find, which is not a shim, and tests/215-ide-detect-no-developer-tools.test.ts fails when the detect, the opt-in history and env hooks or the zsh and bash first prompt start a /usr/bin developer-tool shim. In the guest the committed CLI, unpacked beside the installed 1.313, finished the detect with a workspace identity and opened no dialog in the home folder or in a folder with a marker, while the installed CLI opened it in both. The fix ships with the next release; the candidate must not open the dialog either.",
@@ -1021,6 +1037,7 @@ export const DEFECTS: Row[] = [
 			"The first prompt's project search goes down from the home folder: in a folder with no project marker, `yen ide detect` walks up to five levels of folders, the home folder's Desktop, Documents and Downloads among them, which macOS lets a program read only after the user agrees.",
 		evidence: "source-inspected",
 		id: "BDF-app.first-prompt-folder-access",
+		...retiredBy("ide-removal"),
 		links: ["BDF-app.first-prompt-developer-tools-dialog"],
 		notes:
 			"For the CLI that 1.313 bundles the evidence is source only: its Python os.walk covers the same folders, and it was not run on a Mac that has the Command Line Tools. The question itself was seen in the guest with 1.313 and this repository's CLI before the fix, which lists the folders with /usr/bin/find. The fix starts the search at neither the home folder nor a folder above it, and, with no run that showed a question there, at neither ~/Library, /Volumes nor the /System folders that lead to the homes (ide_detect_skips_folder), and tests/215-ide-detect-no-developer-tools.test.ts fails when the search starts there.",
@@ -1069,6 +1086,7 @@ export const DEFECTS: Row[] = [
 			"The zsh and bash exit hooks do not end a detect that still runs. The shell starts the detect in a background subshell and records that subshell's process ID; the hook signals only that process, and the CLI that it started lives on after the shell. The candidate has the same defect.",
 		evidence: "executed",
 		id: "BDF-app.detect-left-at-exit",
+		...retiredBy("ide-removal"),
 		links: [
 			"BDF-app.detect-file-left-at-hang-up",
 			"BDF-app.first-prompt-folder-access",
@@ -1120,6 +1138,7 @@ export const DEFECTS: Row[] = [
 			"`yen ide lint run --changed` fails when none of the changed files is one that the linter reads. The plan drops a step that has no file before it counts the files, so `no-matching-changed-files`, which succeeds, is never reached, and the run is blocked with `scope-unavailable`. `fmt` and `fix` use the same plan. The candidate has the same defect.",
 		evidence: "executed",
 		id: "BDF-app.changed-files-no-match",
+		...retiredBy("ide-removal"),
 		links: [],
 		notes:
 			"Fixed in the source after the candidate of the guest runs: the plan keeps a step that it recognizes when the step has no file, and leaves that step out of the commands. tests/265-ide-project-contracts.test.ts checks it. No app with the fix has run.",
@@ -1167,6 +1186,7 @@ export const DEFECTS: Row[] = [
 			"Without python3, `yen ide test status` ends with `python3: command not found` and `yen ide verify` with `Invalid watch interval '1'`. Both use python3 for their own work before they look at the project, so neither prints `missing-python`. The candidate has the same defect.",
 		evidence: "executed",
 		id: "BDF-app.ide-needs-python3",
+		...retiredBy("ide-removal"),
 		links: [],
 		notes:
 			"Shown on a PATH without python3 and python. A Mac without the developer tools has a python3 that only offers to install them, and that case was not run. verify also lost the reason in its row: the pytest row had an empty command field, and the tab IFS that reads the row drops an empty field. Fixed in the source after the candidate of the guest runs: test status says that it needs python3 and names missing-python, the watch interval check uses the shell, and the pytest row keeps its command, so verify records the pytest step as skipped because python is missing. The other `yen ide` commands still use python3 for their own work. tests/265-ide-project-contracts.test.ts checks both commands and the interval. No app with the fix has run.",
@@ -1224,6 +1244,7 @@ export const DEFECTS: Row[] = [
 			"While `yen ide debug start` runs a debugger in the foreground, `yen ide debug status` in a second shell calls it stale. The start records an empty process ID, and the status needs one to call the debugger running. The candidate has the same defect.",
 		evidence: "executed",
 		id: "BDF-app.debug-start-reads-stale",
+		...retiredBy("ide-removal"),
 		links: [],
 		notes:
 			"A managed session records its process and is not affected. Fixed in the source after the candidate of the guest runs: the debugger replaces the subshell that writes the launching state with the subshell's process ID, so debug status reads it as running, and debug stop ends the debugger and not the CLI, which then records the end. tests/265-ide-project-contracts.test.ts checks both. No app with the fix has run.",
@@ -1271,6 +1292,7 @@ export const DEFECTS: Row[] = [
 			"The first prompt's detect file can stay after its pane when the terminal closes while the shell waits at its prompt. A second hang-up comes when login, the session leader, ends. In zsh it can interrupt the exit hook or make zsh skip it. In bash it ends the shell before the hook starts, at almost every close: bash-preexec takes the first command of the EXIT trap for a typed one and runs the preexec functions first. A user's own EXIT trap in bash is lost the same way. The candidate has the same defect.",
 		evidence: "executed",
 		id: "BDF-app.detect-file-left-at-hang-up",
+		...retiredBy("ide-removal"),
 		links: ["BDF-app.first-prompt-folder-access"],
 		notes:
 			"Measured without YEN: each app's zsh integration, zsh idle at its prompt, the master side closed, and a stand-in for login as the session leader. That is the one case that lost a file at this rate: a SIGHUP alone, or zsh as the session leader, lost none, and the output load of the guest lost 2 (1.313) and 1 (candidate) of 400. The candidate lost more in each of the four sets (25 and 37 of 400, 10 and 16 of 400, 25 and 38 of 1,200, 13 and 24 of 1,200), and the reason is not found; the new file name is not the reason. In the guest runs of scripts/rebuild/98-guest-cli.ts it was the other way: the file stayed after 14 of 46 launches of 1.313 and 7 of 46 of the candidate. In the traced runs the hook had started and not finished in 80 of the 99 losses, and in 19 it had finished and the file stayed. With the hang-up ignored from the start of the hook, every loss came before the hook started. The file has mode 0600 in the user's own temporary folder. A later interleaved set did not repeat the difference (1.313 70 and the candidate 60 of 1,600), and with a leader that outlives the hang-up both remove the file in the same time (600 ends for each app, median 2.5 ms, difference -0.06 to 0.05 ms at 95%). Fixed in the source after the candidate of the guest runs, which keeps the defect as a known limit (detect-file-left in scripts/rebuild/lib/guest-privacy-check.ts): both shells remove the file in a subshell that ignores the hang-up, zsh looks again in a second hook, and bash keeps bash-preexec out of its EXIT trap. tests/254-detect-file-hang-up.test.ts sends the hang-up at fixed points and checks the user's traps, hooks and exit status. What remains is in bash, when the hang-up comes before the hook ignores it; a user's own EXIT trap runs before the hook and makes that more frequent. With the detect fix of BDF-app.detect-left-at-exit as well, bash still left the file in 42 of 800 interleaved ends, against 37 of 800 without it, so about 5% of bash closes remain and no small change removes them. The end-to-end case in tests/259-shell-integration-contracts.test.ts once let its stand-in end at the first hang-up, so that end raced the hook: with no detect file pending, bash left all 1,000 files in 19 of 20 ends and zsh in none, on one host at load about 2. The stand-in now outlives the first hang-up, and the test sends the second one after the hook has removed the first file, to the shell and to the job that removes the files; it fails when bash, or zsh in both of its hooks, stops ignoring the hang-up. No app with the fix has run.",
@@ -1418,7 +1440,7 @@ export const DEFECTS: Row[] = [
 				kind: "line",
 				root: "checkout",
 				path: `${OVERLAY}/Features/GitDrawer/GitDrawerSnapshotService.swift`,
-				line: 86,
+				line: 77,
 				text: "guard developerToolsInstalled(),",
 			},
 			...["sg-built-home", "sg-built-repo", "sg-built-repo-sidebar"].flatMap(
@@ -2081,6 +2103,19 @@ function idFindings(row: Row, field: string, known: Set<string>): Finding[] {
 }
 
 /** Every way a defect row can fail: shape, unknown IDs, and each proof re-checked. */
+/**
+ * The proofs the generator re-checks: all of a live row's, and on a row a
+ * decision retired every proof but those of the checkout, which described
+ * files the decision removed.
+ */
+function checkedProofs(row: Row): Proof[] {
+	const proofs = Array.isArray(row.shown_by) ? (row.shown_by as Proof[]) : [];
+	if (!isRetiredRow(row)) return proofs;
+	return proofs.filter(
+		(proof) => !("root" in proof && proof.root === "checkout"),
+	);
+}
+
 export function defectFindings(
 	ctx: ProofContext,
 	rows: Row[],
@@ -2091,9 +2126,7 @@ export function defectFindings(
 		findings.push({ where: "baseline-defects", problem: "no defect rows" });
 	for (const row of rows) {
 		findings.push(...shapeFindings(row, known));
-		for (const proof of Array.isArray(row.shown_by)
-			? (row.shown_by as Proof[])
-			: []) {
+		for (const proof of checkedProofs(row)) {
 			const problem = checkProof(ctx, proof);
 			if (problem) findings.push({ where: String(row.id), problem });
 		}
