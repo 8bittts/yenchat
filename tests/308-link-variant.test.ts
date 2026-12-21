@@ -29,10 +29,10 @@ const LATER = machoOf(variant(true));
 const MSGSEND_BINDING = "/usr/lib/libobjc.A.dylib(1) _objc_msgSend";
 const hex = (n: number) => `0x${n.toString(16)}`;
 
-/** A copy of `bytes` with the byte at `at` changed. */
-function flipped(bytes: Buffer, at: number): Buffer {
+/** A copy of `bytes` with the bits `mask` of the byte at `at` changed. */
+function flipped(bytes: Buffer, at: number, mask = 0xff): Buffer {
 	const out = Buffer.from(bytes);
-	out[at] = (out[at] ?? 0) ^ 0xff;
+	out[at] = (out[at] ?? 0) ^ mask;
 	return out;
 }
 
@@ -87,15 +87,19 @@ describe("a later build is refused", () => {
 		expect(findings(FIRST, flipped(LATER, 0x3000))).toEqual([
 			"0x3000 (__TEXT): a byte outside LC_UUID and the stubs' GOT loads differs",
 		]);
-		// One byte past the UUID is still a load command.
-		expect(findings(FIRST, flipped(LATER, UUID_AT + 16))).toEqual([
-			`${hex(UUID_AT + 16)} (load commands): a byte outside LC_UUID and the stubs' GOT loads differs`,
+		// A library name is a load command, like LC_UUID.
+		const name = FIRST.indexOf("libSystem") + 3;
+		expect(name).toBeGreaterThan(UUID_AT);
+		expect(findings(FIRST, flipped(LATER, name))).toEqual([
+			`${hex(name)} (load commands): a byte outside LC_UUID and the stubs' GOT loads differs`,
 		]);
 	});
 
 	test("for a byte of a stub outside its GOT load", () => {
-		expect(findings(FIRST, flipped(LATER, OBJC_SELECTOR(1)))).toEqual([
-			`${hex(OBJC_SELECTOR(1))} (__TEXT,__objc_stubs): a byte of the stub at ${hex(BASE + OBJC_STUBS_AT + 32)} outside its GOT load differs`,
+		// Bit 16 of `ldr x1` is in its offset: the stub still reads.
+		const at = OBJC_SELECTOR(1) + 2;
+		expect(findings(FIRST, flipped(LATER, at, 0x01))).toEqual([
+			`${hex(at)} (__TEXT,__objc_stubs): a byte of the stub at ${hex(BASE + OBJC_STUBS_AT + 32)} outside its GOT load differs`,
 		]);
 	});
 
@@ -228,11 +232,13 @@ describe("the link form, which each build records alone", () => {
 		);
 		// Page 3 holds no masked byte, so its hash is compared.
 		const page3 = signed(true);
-		page3[codeSlotAt(page3, 3)] ^= 0xff;
-		expect(linkForm(page3).sha256).not.toBe(first.sha256);
+		expect(linkForm(flipped(page3, codeSlotAt(page3, 3))).sha256).not.toBe(
+			first.sha256,
+		);
 		const page1 = signed(true);
-		page1[codeSlotAt(page1, 1)] ^= 0xff;
-		expect(linkForm(page1).sha256).toBe(first.sha256);
+		expect(linkForm(flipped(page1, codeSlotAt(page1, 1))).sha256).toBe(
+			first.sha256,
+		);
 	});
 
 	test("throws for a file it cannot read", () => {
