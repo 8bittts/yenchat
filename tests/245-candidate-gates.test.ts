@@ -134,7 +134,6 @@ const HELPERS = ["yen-vidthumb", "yen-pdfthumb", "yen-svgthumb"];
 const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B";
 const OTHER_MACHO = [
 	"Contents/MacOS/yen",
-	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
 	`${SPARKLE}/Autoupdate`,
 	`${SPARKLE}/Sparkle`,
 	`${SPARKLE}/Updater.app/Contents/MacOS/Updater`,
@@ -264,7 +263,7 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		expect(r.errors).toEqual([]);
 		expect(r.status).toBe(0);
 		expect(r.out).toContain(
-			"verified_bins=11/11 pinned_bins=8 macho=18 sparkle_files=5 sparkle_slices=5",
+			"verified_bins=11/11 pinned_bins=8 macho=17 sparkle_files=5 sparkle_slices=5",
 		);
 	});
 
@@ -417,10 +416,6 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 
 const IDS: [string, string][] = [
 	["Contents", "com.yenchat.yen"],
-	[
-		"Contents/PlugIns/DockTilePlugin.plugin/Contents",
-		"com.yenchat.yen-dock-tile",
-	],
 	[`${SPARKLE}/Resources`, "org.sparkle-project.Sparkle"],
 	[`${SPARKLE}/Updater.app/Contents`, "org.sparkle-project.Sparkle.Updater"],
 	[
@@ -607,7 +602,7 @@ describe.skipIf(process.platform !== "darwin")("the strip of the copy", () => {
 		expect(stripList(REPO_ROOT)).toEqual(STRIPPED);
 	});
 
-	/** A bundle of the two files, linked with a debug map or without one. */
+	/** A bundle of the stripped file, linked with a debug map or without one. */
 	function copyWith(flags: string[]): { dir: string; app: string } {
 		const dir = tempDir("strip");
 		const app = join(dir, "YEN.app");
@@ -646,7 +641,7 @@ describe.skipIf(process.platform !== "darwin")("the strip of the copy", () => {
 			"-thin",
 			"arm64e",
 			"-output",
-			join(app, STRIPPED[1] as string),
+			join(app, STRIPPED[0] as string),
 		]);
 		expect(() => stripCopy(REPO_ROOT, dir, app)).toThrow("the strip failed");
 	});
@@ -777,12 +772,9 @@ const archiveOf = (a: CandidateArchive) => ({
 });
 const PRIVACY = { userNames: ["fixtureuser"], hostNames: ["fixture-host"] };
 
-const STRIPPED = [
-	"Contents/MacOS/yen",
-	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-];
+const STRIPPED = ["Contents/MacOS/yen"];
 
-/** A strip that removed the paths of both files and kept all else. */
+/** A strip that removed the paths of the app executable and kept all else. */
 function validStrip(): StripRecord {
 	const facts = { uuid: "U", functions: 3 };
 	return {
@@ -951,11 +943,11 @@ describe("the record check", () => {
 			STRIPPED.map((p) => `the scan did not refuse ${p} as it was built`),
 		],
 		[
-			"a scan that saw one of two files",
+			"a scan that did not see the file",
 			(s) => {
 				s.as_built.issues.pop();
 			},
-			[`the scan did not refuse ${STRIPPED[1]} as it was built`],
+			[`the scan did not refuse ${STRIPPED[0]} as it was built`],
 		],
 	];
 

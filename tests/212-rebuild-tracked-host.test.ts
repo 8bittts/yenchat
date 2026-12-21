@@ -182,15 +182,13 @@ describe("committed tracked host", () => {
 				JSON.parse(read(HOST_BUILD_FILE)) as { builds: FullBuild[] }
 			).builds.find((b) => b.configuration === "ReleaseLocal") as FullBuild,
 		);
-		host.compiled.DockTilePlugin = (host.compiled.DockTilePlugin ?? []).filter(
+		host.compiled.YEN = (host.compiled.YEN ?? []).filter(
 			(p) => p !== ASSET_SYMBOLS,
 		);
 		const keys = comparisonKeys(host, ref);
-		expect(keys).toEqual([
-			`swift-only-reference:DockTilePlugin:${ASSET_SYMBOLS}`,
-		]);
+		expect(keys).toEqual([`swift-only-reference:YEN:${ASSET_SYMBOLS}`]);
 		expect(exceptionFindings(keys, [])).toEqual([
-			`unexplained difference swift-only-reference:DockTilePlugin:${ASSET_SYMBOLS}`,
+			`unexplained difference swift-only-reference:YEN:${ASSET_SYMBOLS}`,
 		]);
 		expect(
 			ledger(root, [{ key: "name:none", cause: "matches nothing" }]).findings,
