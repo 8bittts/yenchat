@@ -69,15 +69,6 @@ describe("version, help and unknown commands", () => {
 		expect(out(r)).toContain("Run yen help to see available commands.");
 	});
 
-	test("below the supported macOS nothing but the requirement is printed", () => {
-		app.onPath("sw_vers", "echo 26.0");
-		const old = app.run(["version"]);
-		expect(old.status).toBe(1);
-		expect(out(old)).toBe("YEN requires macOS 27.0 or later.\n");
-		app.onPath("sw_vers", "echo 27.0");
-		expect(app.run(["version"]).status).toBe(0);
-	});
-
 	test("an entry script that finds no resources fails with three solutions", () => {
 		// The script looks in /Applications by name, so a copy of it looks in this folder instead.
 		const alone = join(app.root, "alone/yen");

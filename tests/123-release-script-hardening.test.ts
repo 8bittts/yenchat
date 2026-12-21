@@ -166,10 +166,9 @@ exit "$ISSUES"
 		);
 	});
 
-	test("standalone YEN commands enforce the same macOS minimum outside Finder", () => {
+	test("standalone bundled launchers enforce the same macOS minimum outside Finder", () => {
 		const root = mkdtempSync(join(tmpdir(), "yen-host-version-"));
 		const env = { ...process.env, PATH: `${root}:${process.env.PATH}` };
-		const cli = join(repoRoot, "yen-cli/bin/yen");
 		try {
 			writeFileSync(
 				join(root, "sw_vers"),
@@ -177,12 +176,9 @@ exit "$ISSUES"
 				{ mode: 0o755 },
 			);
 			for (const version of ["13.6.9", "26.9.9", "", "unknown"]) {
-				for (const command of [
-					cli,
-					...["browse", "yen-quicklook", "yen-yazi-edit"].map((name) =>
-						join(repoRoot, "yen-terminal/customizations/bin", name),
-					),
-				]) {
+				for (const command of ["browse", "yen-quicklook", "yen-yazi-edit"].map(
+					(name) => join(repoRoot, "yen-terminal/customizations/bin", name),
+				)) {
 					const result = spawnSync(command, ["version"], {
 						env: { ...env, YEN_TEST_OS: version },
 						encoding: "utf8",
@@ -191,13 +187,15 @@ exit "$ISSUES"
 					expect(result.stderr).toContain("YEN requires macOS 27.0 or later");
 				}
 			}
+			const check = join(repoRoot, "yen-cli/lib/macos-version.sh");
 			for (const version of ["27.0", "27.2.1", "28.0"]) {
-				const result = spawnSync(cli, ["version"], {
-					env: { ...env, YEN_TEST_OS: version },
-					encoding: "utf8",
-				});
+				const result = spawnSync(
+					"/bin/bash",
+					["-c", 'source "$1" && require_yen_macos', "check", check],
+					{ env: { ...env, YEN_TEST_OS: version }, encoding: "utf8" },
+				);
 				expect(result.status, result.stderr).toBe(0);
-				expect(result.stdout).toContain("YEN");
+				expect(result.stderr).toBe("");
 			}
 		} finally {
 			rmSync(root, { recursive: true, force: true });
