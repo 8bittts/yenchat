@@ -89,6 +89,12 @@ _yen_retired_companion_command() {
     return 127
 }
 
+_yen_retired_command() {
+    builtin emulate -L zsh
+    builtin echo "$1: retired YEN command; use the dedicated app or current workflow instead" >&2
+    return 127
+}
+
 btop() { _yen_run_app_command btop "$@"; }
 monitor() { _yen_run_app_command monitor "$@"; }
 fastfetch() { _yen_run_app_command fastfetch "$@"; }
@@ -103,15 +109,12 @@ lazygit() { _yen_run_app_command lazygit "$@"; }
 gitlazy() { _yen_run_app_command gitlazy "$@"; }
 yengit() { _yen_run_app_command yengit "$@"; }
 gityen() { _yen_run_app_command gityen "$@"; }
-yenide() { _yen_run_app_command ide "$@"; }
-yenwhy() { _yen_run_app_command ide explain --last "$@"; }
+yenide() { _yen_retired_command yenide; }
+yenwhy() { _yen_retired_command yenwhy; }
 chat() { _yen_retired_companion_command chat; }
 mail() { _yen_retired_companion_command mail; }
 email() { _yen_retired_companion_command email; }
 calendar() { _yen_retired_companion_command calendar; }
-if ! alias '??' >/dev/null 2>&1; then
-    alias '??'='noglob yenwhy'
-fi
 # Intentionally do NOT override `cal` (preserve system calendar utility).
 
 _entrypoint() {
@@ -185,191 +188,10 @@ _yen_deferred_init() {
     # bundled metadata, not upstream build provenance.
     _yen_sync_term_program_version
 
-    # IDE shell behavior (S1 foundation) defaults.
-    builtin : "${YEN_IDE_AUTO_CONTEXT:=1}"
-    builtin : "${YEN_IDE_AUTO_HISTORY:=0}"
-    builtin : "${YEN_IDE_AUTO_ENV:=0}"
-    builtin typeset -g _YEN_IDE_LAST_ENV_ROOT="${_YEN_IDE_LAST_ENV_ROOT:-}"
-
-    # Async IDE context detection — runs detect in background, applies on next precmd
-    builtin typeset -g _YEN_IDE_DETECT_PREFIX="${TMPDIR:-/tmp}/yen-ide-detect-$$"
-    builtin typeset -g _YEN_IDE_DETECT_FILE=""
-    builtin typeset -g _YEN_IDE_DETECT_PID=""
-    builtin typeset -gi _YEN_IDE_DETECT_SEQ=0
-
-    _yen_ide_cleanup_detect_files() {
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        builtin setopt local_options nonomatch
-        command rm -f -- "${_YEN_IDE_DETECT_PREFIX}"-* 2>/dev/null || true
-    }
-    _yen_ide_cleanup_detect_files
-
-    _yen_ide_eval_exports() {
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        local payload="$1"
-        local line=""
-        local name=""
-
-        while IFS= builtin read -r line || [[ -n "$line" ]]; do
-            [[ -z "$line" ]] && builtin continue
-            [[ "$line" != *$'\r'* ]] || builtin return 1
-            case "$line" in
-                export\ *=*)
-                    name="${line#export }"
-                    name="${name%%=*}"
-                    [[ "$name" =~ '^[A-Za-z_][A-Za-z0-9_]*$' ]] || builtin return 1
-                    ;;
-                *)
-                    builtin return 1
-                    ;;
-            esac
-        done <<< "$payload"
-
-        eval "$payload"
-    }
-
-    # The detect is a child of this shell until it ends. A process that got
-    # the PID of an ended detect has another parent, so it gets no signal and
-    # is not waited for. The CLI may become another program, so its command
-    # line says nothing.
-    _yen_ide_detect_running() {
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        local pid="${1:-}" parent=""
-        [[ "$pid" == <1-> ]] || builtin return 1
-        builtin kill -0 "$pid" 2>/dev/null || builtin return 1
-        parent="$(command /bin/ps -o ppid= -p "$pid" 2>/dev/null)" || builtin return 1
-        parent="${parent//[[:space:]]/}"
-        [[ "$parent" == "$$" ]]
-    }
-
-    # The detect leads a process group of its own, so one signal to the group
-    # ends the CLI and every program it started.
-    _yen_ide_end_detect() {
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        local pid="${1:-}"
-        _yen_ide_detect_running "$pid" || builtin return 0
-        builtin kill -- "-$pid" 2>/dev/null || builtin kill "$pid" 2>/dev/null || builtin true
-    }
-
-    _yen_ide_start_detect() {
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        [[ "${YEN_IDE_AUTO_CONTEXT:-1}" == "1" ]] || builtin return 0
-        local stale_file="${_YEN_IDE_DETECT_FILE:-}"
-        local REPLY=""
-
-        _yen_ide_end_detect "$_YEN_IDE_DETECT_PID"
-        [[ -n "$stale_file" ]] && command rm -f -- "$stale_file" 2>/dev/null
-
-        _YEN_IDE_DETECT_SEQ=$((_YEN_IDE_DETECT_SEQ + 1))
-        _YEN_IDE_DETECT_PID=""
-        # The shell evaluates this file, so nobody else may guess its name, create
-        # it first or read it. The X run stays last: macOS fills no other one.
-        _YEN_IDE_DETECT_FILE="$(mktemp "${_YEN_IDE_DETECT_PREFIX}-${_YEN_IDE_DETECT_SEQ}.XXXXXXXX" 2>/dev/null)"
-        if [[ -z "$_YEN_IDE_DETECT_FILE" ]]; then
-            _YEN_IDE_DETECT_FILE="${_YEN_IDE_DETECT_PREFIX}-${_YEN_IDE_DETECT_SEQ}.${(l:5::0:)RANDOM}${(l:5::0:)RANDOM}${(l:5::0:)RANDOM}"
-            # no_clobber creates the file and refuses one that is already there,
-            # but it opens a pipe or a device, so the name must be free before and
-            # the shell user's own plain file after.
-            if ! (
-                builtin umask 077
-                builtin setopt no_clobber
-                [[ ! -e "$_YEN_IDE_DETECT_FILE" && ! -L "$_YEN_IDE_DETECT_FILE" ]] &&
-                    builtin : > "$_YEN_IDE_DETECT_FILE" &&
-                    [[ -f "$_YEN_IDE_DETECT_FILE" && ! -L "$_YEN_IDE_DETECT_FILE" && -O "$_YEN_IDE_DETECT_FILE" ]]
-            ) 2>/dev/null; then
-                _YEN_IDE_DETECT_FILE=""
-                builtin return 0
-            fi
-        fi
-
-        # Launch detect in background; use a per-run file so a canceled detect
-        # cannot overwrite newer cwd context after the next prompt. perl makes
-        # the detect lead a process group and then becomes the CLI, so the
-        # process the hooks signal is the CLI and its group holds its programs.
-        _yen_app_bin || builtin return 0
-        if [[ -x /usr/bin/perl ]]; then
-            /usr/bin/perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- \
-                "$REPLY" ide detect --cached --format env 2>/dev/null > "$_YEN_IDE_DETECT_FILE" &!
-        else
-            "$REPLY" ide detect --cached --format env 2>/dev/null > "$_YEN_IDE_DETECT_FILE" &!
-        fi
-        _YEN_IDE_DETECT_PID=$!
-    }
-
-    _yen_ide_apply_detect() {
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        local detect_file="${_YEN_IDE_DETECT_FILE:-}"
-
-        [[ -n "$detect_file" ]] || builtin return 0
-
-        # Still running — wait for next precmd. Check this before the file: a
-        # detect that ends between the two reads leaves its whole result.
-        if _yen_ide_detect_running "$_YEN_IDE_DETECT_PID"; then
-            builtin return 0
-        fi
-
-        # Nothing pending
-        if [[ ! -s "$detect_file" ]]; then
-            command rm -f -- "$detect_file" 2>/dev/null
-            _YEN_IDE_DETECT_FILE=""
-            _YEN_IDE_DETECT_PID=""
-            builtin return 0
-        fi
-
-        local detect_exports=""
-        detect_exports="$(<"$detect_file")"
-        if ! _yen_ide_eval_exports "$detect_exports"; then
-            command rm -f -- "$detect_file" 2>/dev/null
-            _YEN_IDE_DETECT_FILE=""
-            _YEN_IDE_DETECT_PID=""
-            builtin return 0
-        fi
-        command rm -f -- "$detect_file" 2>/dev/null
-        _YEN_IDE_DETECT_FILE=""
-        _YEN_IDE_DETECT_PID=""
-
-        if [[ "${YEN_IDE_AUTO_ENV:-0}" == "1" ]] && [[ -n "${YEN_PROJECT_ROOT:-}" ]] && [[ "${_YEN_IDE_LAST_ENV_ROOT:-}" != "${YEN_PROJECT_ROOT}" ]]; then
-            local env_exports=""
-            env_exports=$(_yen_run_app_command ide env load "${YEN_PROJECT_ROOT}" 2>/dev/null) || env_exports=""
-            [[ -n "${env_exports}" ]] && _yen_ide_eval_exports "${env_exports}"
-            builtin typeset -g _YEN_IDE_LAST_ENV_ROOT="${YEN_PROJECT_ROOT}"
-        fi
-    }
-
-    _yen_ide_refresh_context() {
-        # Skip re-detection when still under the same project root
-        if [[ -n "${YEN_PROJECT_ROOT:-}" ]] && [[ "$PWD" == "${YEN_PROJECT_ROOT}" || "$PWD" == "${YEN_PROJECT_ROOT}/"* ]]; then
-            builtin return 0
-        fi
-        _yen_ide_start_detect
-    }
-
-    # A closed terminal sends a second hang-up when login, the session leader,
-    # ends. Only a subshell ignores it, so the user's HUP trap still runs here.
-    _yen_ide_cleanup() {
-        (
-            builtin trap '' HUP
-            _yen_ide_end_detect "$_YEN_IDE_DETECT_PID"
-            _yen_ide_cleanup_detect_files
-        )
-    }
-    # zsh skips the rest of a hook when a hang-up comes, and the whole first hook
-    # when it came just before. The next hook still runs, so it looks again.
-    _yen_ide_cleanup_again() {
-        builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        local -a left
-        left=("${_YEN_IDE_DETECT_PREFIX}"-*(N))
-        if (( $#left )); then _yen_ide_cleanup; fi
-    }
-    # Use zshexit hook array to avoid clobbering user EXIT traps
-    builtin typeset -ag zshexit_functions
-    zshexit_functions+=(_yen_ide_cleanup _yen_ide_cleanup_again)
-
     # Enable semantic markup with OSC 133.
     _yen_precmd() {
         builtin local -i cmd_status=$?
         builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        builtin export YEN_IDE_LAST_STATUS="$cmd_status"
 
         # Don't write OSC 133 D when our precmd handler is invoked from zle.
         if ! builtin zle; then
@@ -416,14 +238,6 @@ _yen_deferred_init() {
 
     _yen_preexec() {
         builtin emulate -L zsh -o no_warn_create_global -o no_aliases
-        builtin export YEN_IDE_LAST_COMMAND="${1:-}"
-        # Fallback must match the `:=0` initialization above. With `:-1` an
-        # explicit `unset YEN_IDE_AUTO_HISTORY` silently re-enabled capture,
-        # because `_yen_deferred_init` runs once per shell and never re-fires.
-        if [[ "${YEN_IDE_AUTO_HISTORY:-0}" == "1" ]] && [[ "${1:-}" != "yen ide history add"* ]]; then
-            _yen_run_app_command ide history add "${1:-}" >/dev/null 2>&1 || true
-        fi
-
         PS1=${PS1//$'%{\e]133;A;cl=line\a%}'}
         PS1=${PS1//$'%{\e]133;A;k=s\a%}'}
         PS1=${PS1//$'%{\e]133;B\a%}'}
@@ -436,12 +250,10 @@ _yen_deferred_init() {
 
     # Enable reporting current working dir to terminal (kitty-shell-cwd format)
     _yen_report_pwd() { builtin print -nu $_yen_fd '\e]7;kitty-shell-cwd://'"$HOST""$PWD"'\a'; }
-    chpwd_functions=(${chpwd_functions[@]} "_yen_report_pwd" "_yen_ide_refresh_context")
+    chpwd_functions=(${chpwd_functions[@]} "_yen_report_pwd")
     functions[_yen_precmd]+="
-        _yen_report_pwd
-        _yen_ide_apply_detect"
+        _yen_report_pwd"
     _yen_report_pwd
-    _yen_ide_refresh_context
 
     if [[ "$YEN_SHELL_FEATURES" == *"title"* ]]; then
       functions[_yen_precmd]+="
