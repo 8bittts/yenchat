@@ -68,9 +68,11 @@
 				"entry-workspace": [
 					"EWS-git-drawer",
 					"EWS-merge-conflict",
+					"EWS-palette-cache-limits",
 					"EWS-pr-review-trust"
 				],
 				"inventory-groups": [
+					"INV-ide-surfaces",
 					"INV-macos-git-review"
 				],
 				"upgrade-acceptance": [

@@ -39,11 +39,12 @@
 	},
 	"groups": {
 		"covered": 53,
-		"exempt": 15,
+		"exempt": 16,
 		"exempt_ids": [
 			"INV-agent-files",
 			"INV-dev-benchmarks",
 			"INV-gtk-runtime",
+			"INV-ide-surfaces",
 			"INV-macos-git-review",
 			"INV-other-platform",
 			"INV-patch-unused.ghosttypackage-sendable-retrofit-removal",
@@ -57,7 +58,7 @@
 			"INV-patch-unused.surfaceview-async-notification-callback",
 			"INV-ui-test-disable"
 		],
-		"groups": 68,
+		"groups": 69,
 		"uncovered": 0
 	},
 	"set_digest": "ec0c27ffab9e4e41eb39b836c2b53c856018acb53b434062beb52fb4d5b2470f",
@@ -77,14 +78,14 @@
 					"uncovered": 0
 				},
 				"bundle-paths": {
-					"covered": 484,
-					"exempt": 0,
+					"covered": 432,
+					"exempt": 52,
 					"rows": 484,
 					"uncovered": 0
 				},
 				"change-inputs": {
-					"covered": 744,
-					"exempt": 31,
+					"covered": 685,
+					"exempt": 90,
 					"rows": 775,
 					"uncovered": 0
 				},
@@ -95,15 +96,15 @@
 					"uncovered": 0
 				},
 				"source-files": {
-					"covered": 1523,
-					"exempt": 179,
+					"covered": 1506,
+					"exempt": 196,
 					"rows": 1702,
 					"uncovered": 0
 				}
 			},
 			"total": {
-				"covered": 2843,
-				"exempt": 210,
+				"covered": 2715,
+				"exempt": 338,
 				"uncovered": 0
 			}
 		},
@@ -176,8 +177,8 @@
 					"target": "not-in-product"
 				}
 			],
-			"covered": 857,
-			"exempt": 74,
+			"covered": 798,
+			"exempt": 133,
 			"files": 931,
 			"named_by_fact_rows": 755,
 			"roots": [

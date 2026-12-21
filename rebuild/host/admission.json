@@ -1,5 +1,5 @@
 {
-	"admitted": 648,
+	"admitted": 612,
 	"ambiguous_names": {
 		"YEN.Action": [
 			"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
@@ -163,8 +163,8 @@
 		]
 	},
 	"by_target": {
-		"YEN": 474,
-		"YENTests": 155,
+		"YEN": 445,
+		"YENTests": 148,
 		"YENUITests": 8,
 		"project": 11
 	},
@@ -173,7 +173,6 @@
 			"files": [
 				"macos/Sources/App/AppDelegate.swift",
 				"macos/Sources/App/AppMenuShortcutController.swift",
-				"macos/Sources/App/MemoryFixesBenchmark.swift",
 				"macos/Sources/App/SettingsHitchBenchmark.swift",
 				"macos/Sources/App/SettingsMemoryBenchmark.swift",
 				"macos/Sources/Features/About/AboutController.swift",
@@ -186,20 +185,8 @@
 				"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmationView.swift",
 				"macos/Sources/Features/Command Palette/CommandPalette.swift",
 				"macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteActionResults.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteContentResults.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileResults.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift",
 				"macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift",
 				"macos/Sources/Features/Command Palette/TerminalCommandPaletteModels.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchModel.swift",
-				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSymbolResults.swift",
 				"macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift",
 				"macos/Sources/Features/Dictation/DictationCaptureSessionCoordinator.swift",
 				"macos/Sources/Features/Dictation/DictationClipboardRestore.swift",
@@ -211,7 +198,6 @@
 				"macos/Sources/Features/Dictation/DictationPermissionMenuPolicy.swift",
 				"macos/Sources/Features/Dictation/DictationTranslationProcessing.swift",
 				"macos/Sources/Features/GitDrawer/GitBranchResolver.swift",
-				"macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift",
 				"macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift",
 				"macos/Sources/Features/Global Keybinds/GlobalEventTap.swift",
 				"macos/Sources/Features/Onboarding/OnboardingController.swift",
@@ -219,8 +205,6 @@
 				"macos/Sources/Features/QuickTerminal/QuickTerminalController.swift",
 				"macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift",
 				"macos/Sources/Features/Review/IDEBlockingProcessRunner.swift",
-				"macos/Sources/Features/Review/IDESemanticLocation.swift",
-				"macos/Sources/Features/Review/MergeConflictWorkspace.swift",
 				"macos/Sources/Features/Scratchpad/ScratchpadController.swift",
 				"macos/Sources/Features/Scratchpad/ScratchpadView.swift",
 				"macos/Sources/Features/Secure Input/SecureInputOverlay.swift",
@@ -347,7 +331,7 @@
 				"macos/Sources/YEN/Surface View/SurfaceView.swift",
 				"macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift"
 			],
-			"size": 175
+			"size": 159
 		},
 		{
 			"files": [
@@ -374,6 +358,13 @@
 		},
 		{
 			"files": [
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteActionResults.swift",
+				"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift"
+			],
+			"size": 2
+		},
+		{
+			"files": [
 				"macos/Sources/Features/MovingWallpaper/VideoWallpaperView.swift",
 				"macos/Sources/Features/MovingWallpaper/WallpaperWindowController.swift"
 			],
@@ -385,23 +376,113 @@
 				"macos/Sources/Features/AppleScript/ScriptWindow.swift"
 			],
 			"size": 2
-		},
-		{
-			"files": [
-				"macos/Sources/Features/Review/PRReviewEvidenceContext.swift",
-				"macos/Sources/Features/Review/PRReviewTypes.swift"
-			],
-			"size": 2
 		}
 	],
 	"evidence": "source-inspected",
 	"precision": "Type-level: a Swift file depends on the files of its module that declare a type, protocol or typealias it names or extends; a name declared in several files links to all of them. Members added in extensions, free functions, globals and operators are not resolved. A xib depends on the files declaring its customClass names; ObjC files, headers, asset catalogs, plists, entitlements and project files need only their target.",
 	"retired": [
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteContentResults.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileResults.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteSymbolResults.swift",
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteTrust.swift",
+		"macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift",
+		"macos/Sources/Features/GitDrawer/GitDrawerPresentation.swift",
+		"macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift",
+		"macos/Sources/Features/Review/IDEDiffPreview.swift",
+		"macos/Sources/Features/Review/IDESemanticLocation.swift",
+		"macos/Sources/Features/Review/MergeConflictController.swift",
+		"macos/Sources/Features/Review/MergeConflictView.swift",
+		"macos/Sources/Features/Review/MergeConflictWorkspace.swift",
+		"macos/Sources/Features/Review/PRReviewAuditWriter.swift",
+		"macos/Sources/Features/Review/PRReviewController.swift",
+		"macos/Sources/Features/Review/PRReviewDiffParser.swift",
+		"macos/Sources/Features/Review/PRReviewDraftFormatter.swift",
+		"macos/Sources/Features/Review/PRReviewEvidenceContext.swift",
+		"macos/Sources/Features/Review/PRReviewShellClient.swift",
+		"macos/Sources/Features/Review/PRReviewTypes.swift",
+		"macos/Sources/Features/Review/PRReviewView.swift",
+		"macos/Sources/Features/Review/PRReviewWorkspace.swift",
+		"macos/Sources/Features/Review/ReviewUtilityWindow.swift",
+		"macos/Sources/Features/Review/ReviewWorkingDirectory.swift",
+		"macos/Tests/GitDrawer/GitDrawerDiffAttributedStringTests.swift",
+		"macos/Tests/GitDrawer/GitDrawerDiffCopyOnSelectIntegrationTests.swift",
+		"macos/Tests/GitDrawer/GitDrawerDiffFocusProbeTests.swift",
+		"macos/Tests/GitDrawer/GitDrawerPresentationTests.swift",
+		"macos/Tests/Review/MergeConflictWorkspaceTests.swift",
+		"macos/Tests/Review/PRReviewWorkspaceTests.swift",
+		"macos/Tests/Review/ReviewWorkingDirectoryTests.swift",
 		"macos/build.nu"
 	],
-	"retired_dependencies": {},
-	"set_sha256": "1decfde1ab8d8f82dabb059ad464e3bc828e9a5f2f99b43bb4cf6c6ae9c5a562",
-	"steps": 66,
+	"retired_dependencies": {
+		"macos/Sources/App/MemoryFixesBenchmark.swift": [
+			"macos/Sources/Features/Review/MergeConflictWorkspace.swift"
+		],
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift": [
+			"macos/Sources/Features/Review/MergeConflictController.swift",
+			"macos/Sources/Features/Review/PRReviewController.swift"
+		],
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteDispatch.swift": [
+			"macos/Sources/Features/Review/IDESemanticLocation.swift"
+		],
+		"macos/Sources/Features/Command Palette/TerminalCommandPalettePresentation.swift": [
+			"macos/Sources/Features/Review/IDESemanticLocation.swift"
+		],
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearch.swift": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteDiagnosticsResults.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileResults.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteHistoryResults.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSymbolResults.swift",
+			"macos/Sources/Features/Review/IDESemanticLocation.swift"
+		],
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchModel.swift": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift"
+		],
+		"macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift": [
+			"macos/Sources/Features/Review/IDESemanticLocation.swift"
+		],
+		"macos/Sources/Features/GitDrawer/GitDrawerSnapshotService.swift": [
+			"macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift"
+		],
+		"macos/Sources/Features/Settings/SettingsController.swift": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift"
+		],
+		"macos/Tests/App/UtilityWindowLifecycleTests.swift": [
+			"macos/Sources/Features/Review/MergeConflictController.swift",
+			"macos/Sources/Features/Review/PRReviewController.swift"
+		],
+		"macos/Tests/Browser/WebPreviewRepresentableTests.swift": [
+			"macos/Sources/Features/GitDrawer/GitDrawerDiffTextView.swift"
+		],
+		"macos/Tests/GitDrawer/GitDrawerSnapshotTests.swift": [
+			"macos/Sources/Features/GitDrawer/GitDrawerSnapshot.swift"
+		],
+		"macos/Tests/Settings/SettingsConfigMergeTests.swift": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift"
+		],
+		"macos/Tests/Settings/TerminalCommandPalettePresentationTests.swift": [
+			"macos/Sources/Features/Review/IDESemanticLocation.swift"
+		],
+		"macos/Tests/Settings/TerminalCommandPaletteSearchTests.swift": [
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteFileSearch.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteProjectContextResolver.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchCache.swift",
+			"macos/Sources/Features/Command Palette/TerminalCommandPaletteSearchIndex.swift",
+			"macos/Sources/Features/Review/IDESemanticLocation.swift"
+		]
+	},
+	"set_sha256": "3a01432f5175d1342cd2a79f450de4467ca8a5858ebb7aee6e753d745df8b352",
+	"steps": 59,
 	"universe": 649,
 	"unresolved": {
 		"macos/Sources/Features/ClipboardConfirmation/ClipboardConfirmation.xib": [

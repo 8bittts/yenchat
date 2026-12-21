@@ -173,6 +173,18 @@
 			},
 			"members": 82
 		},
+		"INV-ide-surfaces": {
+			"by_origin": {
+				"none": 59,
+				"yen-owned": 69
+			},
+			"by_set": {
+				"bundle-paths": 52,
+				"change-inputs": 59,
+				"source-files": 17
+			},
+			"members": 128
+		},
 		"INV-keybinding-layer": {
 			"by_origin": {
 				"inherited": 3,
@@ -238,15 +250,15 @@
 		},
 		"INV-macos-command-palette": {
 			"by_origin": {
-				"none": 21,
+				"none": 11,
 				"patched": 2,
-				"yen-owned": 19
+				"yen-owned": 9
 			},
 			"by_set": {
-				"change-inputs": 21,
-				"source-files": 21
+				"change-inputs": 11,
+				"source-files": 11
 			},
-			"members": 42
+			"members": 22
 		},
 		"INV-macos-dictation": {
 			"by_origin": {
@@ -402,15 +414,15 @@
 		},
 		"INV-native-tests": {
 			"by_origin": {
-				"none": 146,
+				"none": 139,
 				"patched": 36,
-				"yen-owned": 128
+				"yen-owned": 121
 			},
 			"by_set": {
-				"change-inputs": 146,
-				"source-files": 164
+				"change-inputs": 139,
+				"source-files": 157
 			},
-			"members": 310
+			"members": 296
 		},
 		"INV-other-platform": {
 			"by_origin": {
@@ -730,15 +742,15 @@
 		},
 		"INV-yen-cli": {
 			"by_origin": {
-				"none": 72,
+				"none": 30,
 				"patched": 1,
-				"yen-owned": 86
+				"yen-owned": 34
 			},
 			"by_set": {
-				"bundle-paths": 87,
-				"change-inputs": 72
+				"bundle-paths": 35,
+				"change-inputs": 30
 			},
-			"members": 159
+			"members": 65
 		},
 		"INV-zmx-sessions-binary": {
 			"by_origin": {
@@ -755,17 +767,17 @@
 		}
 	},
 	"totals": {
-		"groups": 68,
+		"groups": 69,
 		"groups_by_disposition": {
 			"keep": 44,
 			"replace": 4,
-			"retire": 20
+			"retire": 21
 		},
 		"rows": 3053,
 		"rows_by_disposition": {
-			"keep": 2349,
+			"keep": 2221,
 			"replace": 367,
-			"retire": 337
+			"retire": 465
 		},
 		"rows_by_set": {
 			"bundle-entitlements": 8,
