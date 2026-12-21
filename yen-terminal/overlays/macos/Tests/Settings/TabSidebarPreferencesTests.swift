@@ -307,6 +307,33 @@ struct TabSidebarPreferencesTests {
         }
     }
 
+    @Test func floatingSidebarObservesWindowsOnlyWhileItsPanelIsOpen() {
+        #expect(TabSidebarController.observesWindows(visible: true, mode: .transient))
+        #expect(!TabSidebarController.observesWindows(visible: false, mode: .transient))
+        #expect(!TabSidebarController.observesWindows(visible: true, mode: .persistent))
+
+        withIsolatedWorkspacePreferences {
+            let defaults = UserDefaults.standard
+            defaults.set(true, forKey: TabSidebarPreferences.enabledPreferenceKey)
+            defaults.set(
+                TabSidebarPresentationMode.transient.rawValue,
+                forKey: TabSidebarPreferences.presentationModePreferenceKey
+            )
+            SettingsController.shared.loadWorkspacePreferences()
+
+            let sidebar = TabSidebarController.shared
+            #expect(!sidebar.testingObservesWindows)
+
+            sidebar.testingConfigureFloatingPanel(TabSidebarPanel(), visible: true)
+            #expect(sidebar.testingObservesWindows)
+
+            // The docked rails are `visible` too, but they observe their own window.
+            sidebar.setPresentationMode(.persistent)
+            #expect(sidebar.visible)
+            #expect(!sidebar.testingObservesWindows)
+        }
+    }
+
     private func countSidebarStateChanges(_ operation: () throws -> Void) rethrows -> Int {
         var count = 0
         let observer = NotificationCenter.default.addObserver(

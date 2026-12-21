@@ -170,7 +170,16 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     }
 
     private(set) var visible: Bool = false {
-        didSet { syncHostsShowing() }
+        didSet {
+            syncHostsShowing()
+            syncWindowObservers()
+        }
+    }
+
+    /// The stored presentation mode, read once at launch and kept current by the
+    /// Settings change path, so window notifications never read UserDefaults.
+    private(set) var currentMode: TabSidebarPresentationMode = .transient {
+        didSet { syncWindowObservers() }
     }
 
     /// The transient panel hides itself while YEN is inactive
@@ -183,7 +192,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private func syncHostsShowing() {
         // In persistent mode `visible` describes the docked rails, which
         // carry their own sections; this one lives only in the floating panel.
-        let panelOpen = visible && Self.presentationMode == .transient
+        let panelOpen = visible && currentMode == .transient
         hostsSection.setShowing(Self.transientPanelShowsHosts(open: panelOpen, appIsActive: NSApp.isActive))
     }
     private weak var fullscreenSidebarWindow: NSWindow?
@@ -201,8 +210,13 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     }
 
     private var panel: TabSidebarPanel?
-    private weak var anchorWindow: NSWindow?
+    private weak var anchorWindow: NSWindow? {
+        didSet {
+            if anchorWindow !== oldValue { syncWindowObservers() }
+        }
+    }
     private var hasSetup = false
+    private var observingWindows = false
     private var refreshTimer: Timer?
     private var escapeMonitor: Any?
 
@@ -214,7 +228,8 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     private override init() {
         super.init()
-        visible = Self.tabSidebarEnabled && Self.presentationMode == .persistent ? Self.persistentVisible : false
+        currentMode = Self.presentationMode
+        visible = Self.tabSidebarEnabled && currentMode == .persistent ? Self.persistentVisible : false
     }
 
     // MARK: - Setup
@@ -241,56 +256,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             item.setImageIfDesired(systemSymbolName: "sidebar.left")
             viewMenu.addItem(item)
         }
-
-        let center = NotificationCenter.default
-        center.addObserver(
-            self,
-            selector: #selector(windowDidBecomeKey(_:)),
-            name: NSWindow.didBecomeKeyNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowDidChangeFrame(_:)),
-            name: NSWindow.didMoveNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowDidChangeFrame(_:)),
-            name: NSWindow.didResizeNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowWillClose(_:)),
-            name: NSWindow.willCloseNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowDidMiniaturize(_:)),
-            name: NSWindow.didMiniaturizeNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(windowFullscreenStateDidChange(_:)),
-            name: .yenNativeFullscreenTransitionDidChange,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(applicationDidResignActive(_:)),
-            name: NSApplication.didResignActiveNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(applicationDidBecomeActive(_:)),
-            name: NSApplication.didBecomeActiveNotification,
-            object: nil
-        )
     }
 
     // MARK: - Preferences
@@ -307,6 +272,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         }
 
         UserDefaults.standard.set(mode.rawValue, forKey: Self.presentationModePreferenceKey)
+        currentMode = mode
 
         if mode == .persistent {
             setPersistentVisiblePreference(true)
@@ -338,6 +304,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         to state: WorkspacePreferenceState,
         preserveTransientVisibility: Bool = false
     ) {
+        currentMode = state.tabSidebarPresentationMode
         let previousVisible = visible
         let hadTransientPanel =
             panel?.isVisible == true ||
@@ -443,7 +410,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             return
         }
 
-        switch Self.presentationMode {
+        switch currentMode {
         case .transient:
             if visible {
                 animateOut()
@@ -459,7 +426,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     // MARK: - Floating Panel Animation
 
     private func animateIn() {
-        guard Self.presentationMode == .transient else { return }
+        guard currentMode == .transient else { return }
         guard !visible else { return }
         guard let terminalWindow = activeTerminalWindow() else { return }
 
@@ -482,7 +449,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     private func animateOut() {
         guard visible else { return }
-        guard Self.presentationMode == .transient else { return }
+        guard currentMode == .transient else { return }
         guard let panel = panel, panel.isVisible else {
             dismissTransientPanelImmediately()
             return
@@ -775,7 +742,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     override var commandTargetWindow: NSWindow? { transientPanelWindow() }
 
     private func transientPanelWindow() -> NSWindow? {
-        if Self.presentationMode == .transient, let anchorWindow {
+        if currentMode == .transient, let anchorWindow {
             return anchorWindow
         }
         return activeTerminalWindow()
@@ -808,8 +775,56 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     // MARK: - Notifications
 
+    /// Every handler below returns at once unless the floating panel is open, so
+    /// the controller observes windows only while it is. The docked rails observe
+    /// their own window (`DockedTabSidebarModel`).
+    nonisolated static func observesWindows(visible: Bool, mode: TabSidebarPresentationMode) -> Bool {
+        visible && mode == .transient
+    }
+
+    private static var openPanelObservations: [(name: Notification.Name, selector: Selector)] {
+        [
+            (NSWindow.didBecomeKeyNotification, #selector(TabSidebarController.windowDidBecomeKey(_:))),
+            (NSWindow.didMoveNotification, #selector(TabSidebarController.windowDidChangeFrame(_:))),
+            (NSWindow.didResizeNotification, #selector(TabSidebarController.windowDidChangeFrame(_:))),
+            (NSWindow.willCloseNotification, #selector(TabSidebarController.windowWillClose(_:))),
+            (.yenNativeFullscreenTransitionDidChange,
+             #selector(TabSidebarController.windowFullscreenStateDidChange(_:))),
+            (NSApplication.didResignActiveNotification,
+             #selector(TabSidebarController.applicationDidResignActive(_:))),
+            (NSApplication.didBecomeActiveNotification,
+             #selector(TabSidebarController.applicationDidBecomeActive(_:))),
+        ]
+    }
+
+    /// Name-based removal is safe here: the controller is no window's delegate,
+    /// so AppKit holds no registration of it under these names.
+    private func syncWindowObservers() {
+        let observe = Self.observesWindows(visible: visible, mode: currentMode)
+        let center = NotificationCenter.default
+        if observe != observingWindows {
+            observingWindows = observe
+            for observation in Self.openPanelObservations {
+                if observe {
+                    center.addObserver(self, selector: observation.selector, name: observation.name, object: nil)
+                } else {
+                    center.removeObserver(self, name: observation.name, object: nil)
+                }
+            }
+        }
+        // Only the anchor's miniaturize matters, so that observer follows the anchor.
+        center.removeObserver(self, name: NSWindow.didMiniaturizeNotification, object: nil)
+        if observe, let anchorWindow {
+            center.addObserver(
+                self,
+                selector: #selector(windowDidMiniaturize(_:)),
+                name: NSWindow.didMiniaturizeNotification, object: anchorWindow
+            )
+        }
+    }
+
     @objc private func windowDidBecomeKey(_ notification: Notification) {
-        guard Self.presentationMode == .transient else { return }
+        guard currentMode == .transient else { return }
         guard visible else { return }
         guard let panel else { return }
         guard let window = notification.object as? NSWindow else { return }
@@ -824,7 +839,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     }
 
     @objc private func windowDidChangeFrame(_ notification: Notification) {
-        guard Self.presentationMode == .transient else { return }
+        guard currentMode == .transient else { return }
         guard visible, let panel else { return }
         guard let window = notification.object as? NSWindow,
               window.windowController is TerminalController else { return }
@@ -836,7 +851,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     }
 
     @objc private func windowWillClose(_ notification: Notification) {
-        guard Self.presentationMode == .transient else { return }
+        guard currentMode == .transient else { return }
         guard visible else { return }
         guard let window = notification.object as? NSWindow,
               window.windowController is TerminalController else { return }
@@ -844,7 +859,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     }
 
     @objc private func windowDidMiniaturize(_ notification: Notification) {
-        guard Self.presentationMode == .transient else { return }
+        guard currentMode == .transient else { return }
         guard visible, let panel else { return }
         guard let window = notification.object as? NSWindow,
               window.windowController is TerminalController else { return }
@@ -854,7 +869,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     }
 
     @objc private func windowFullscreenStateDidChange(_ notification: Notification) {
-        guard Self.presentationMode == .transient else { return }
+        guard currentMode == .transient else { return }
         guard visible, let panel else { return }
         guard let window = notification.object as? NSWindow,
               window.windowController is TerminalController else { return }
@@ -875,7 +890,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     @objc private func applicationDidResignActive(_ notification: Notification) {
         hostsSection.setShowing(false)
-        guard Self.presentationMode == .transient else { return }
+        guard currentMode == .transient else { return }
         guard visible else { return }
         teardownObservation()
     }
@@ -906,7 +921,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         removeEscapeMonitor()
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
-            guard Self.presentationMode == .transient else { return event }
+            guard self.currentMode == .transient else { return event }
             guard self.visible, let panel = self.panel, panel.isVisible else { return event }
             if event.keyCode == 0x35 {
                 guard Self.shouldDismissTransientPanelForEscape(
@@ -1023,11 +1038,14 @@ extension TabSidebarController {
     }
 
     func testingReloadVisibleStateFromPreferences() {
-        visible = Self.tabSidebarEnabled && Self.presentationMode == .persistent ? Self.persistentVisible : false
+        currentMode = Self.presentationMode
+        visible = Self.tabSidebarEnabled && currentMode == .persistent ? Self.persistentVisible : false
         if !visible {
             tabs = []
         }
     }
+
+    var testingObservesWindows: Bool { observingWindows }
 
     func testingResetState() {
         dismissTransientPanelImmediately(postStateChange: false)
