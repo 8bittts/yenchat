@@ -566,23 +566,6 @@ if subject_present f "ghostty/src/config/file_load.zig"; then
     fi
 fi
 
-# Check 35: Lazygit is a pure vendor (no in-binary YEN branding patch)
-LAZYGIT_VENDOR_BIN="customizations/vendor/lazygit/lazygit"
-if subject_present f "$LAZYGIT_VENDOR_BIN"; then
-    LC_ALL=C grep -aFq "YEN loves:" "$LAZYGIT_VENDOR_BIN" && add_issue "Lazygit binary contains retired YEN branding patch (must be pure vendor; re-vendor with ./scripts/14-vendor.sh lazygit --force)"
-else
-    add_issue "Lazygit vendor binary missing at $LAZYGIT_VENDOR_BIN (re-vendor with ./scripts/14-vendor.sh lazygit)"
-fi
-
-# Check 36: Lazygit startup popup + bottom-line prompt overrides
-LAZYGIT_CONFIG="customizations/lazygit/config.yml"
-if subject_present f "$LAZYGIT_CONFIG"; then
-    grep -q "disableStartupPopups: true" "$LAZYGIT_CONFIG" || add_issue "Lazygit config missing disableStartupPopups override"
-    grep -q "showBottomLine: true" "$LAZYGIT_CONFIG" || add_issue "Lazygit config missing showBottomLine: true"
-else
-    add_issue "Lazygit config missing at customizations/lazygit/config.yml"
-fi
-
 # Check 37: Surface route environment stamping for notification routing
 SPLIT_TREE_VIEW_SWIFT="ghostty/macos/Sources/Features/Splits/TerminalSplitTreeView.swift"
 SURFACE_VIEW_SWIFT="ghostty/macos/Sources/YEN/Surface View/SurfaceView.swift"

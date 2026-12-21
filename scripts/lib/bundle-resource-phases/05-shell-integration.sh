@@ -8,17 +8,6 @@ echo "  Bundling shell integration..."
 # Create directories (only Resources/yen/shell-integration/ is used)
 mkdir -p "$APP_PATH/Contents/Resources/yen/shell-integration/zsh"
 mkdir -p "$APP_PATH/Contents/Resources/yen/shell-integration/bash"
-mkdir -p "$APP_PATH/Contents/Resources/yen/lazygit"
-
-# Bundle lazygit YEN config overlays.
-LAZYGIT_CONFIG_SRC="$CUSTOMIZATIONS_DIR/lazygit/config.yml"
-LAZYGIT_CONFIG_DEST="$APP_PATH/Contents/Resources/yen/lazygit/config.yml"
-if [ ! -f "$LAZYGIT_CONFIG_SRC" ]; then
-    echo "ERROR: lazygit config not found at $LAZYGIT_CONFIG_SRC"
-    exit 1
-fi
-cp -f "$LAZYGIT_CONFIG_SRC" "$LAZYGIT_CONFIG_DEST"
-chmod 644 "$LAZYGIT_CONFIG_DEST"
 
 # Copy version.json (the shell integrations read the version from it)
 cp -f "$VERSION_JSON" "$APP_PATH/Contents/Resources/yen/version.json"

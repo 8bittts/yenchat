@@ -11,13 +11,12 @@ bundle_vendor_bin() {
     local bin_name="$2"
     local display_name="$3"
     local missing_message="$4"
-    local vendor_target="${5:-$display_name}"
     local source_path="$vendor_dir/$bin_name"
     local dest_path="$APP_PATH/Contents/Resources/bin/$bin_name"
 
     if [ ! -f "$source_path" ]; then
         echo "$missing_message"
-        echo "Run: ./scripts/14-vendor.sh $vendor_target"
+        echo "Run: ./scripts/14-vendor.sh $display_name"
         exit 1
     fi
 
@@ -32,44 +31,10 @@ cp -pf "$YEN_CLI_DIR/bin/yen" "$APP_PATH/Contents/Resources/bin/"
 # Yazi file manager (vendored binary)
 YAZI_VENDOR_DIR="$CUSTOMIZATIONS_DIR/vendor/yazi"
 bundle_vendor_bin "$YAZI_VENDOR_DIR" "yazi" "yazi" "ERROR: Yazi binary not found at $YAZI_VENDOR_DIR/yazi"
-if [ -f "$YAZI_VENDOR_DIR/ya" ]; then
-    cp -pf "$YAZI_VENDOR_DIR/ya" "$APP_PATH/Contents/Resources/bin/"
-    chmod 755 "$APP_PATH/Contents/Resources/bin/ya"
-else
-    echo "ERROR: Yazi companion binary not found at $YAZI_VENDOR_DIR/ya"
-    echo "Run: ./scripts/14-vendor.sh yazi"
-    exit 1
-fi
-
-# fd (file finder for yazi search)
-FD_VENDOR_DIR="$CUSTOMIZATIONS_DIR/vendor/fd"
-bundle_vendor_bin "$FD_VENDOR_DIR" "fd" "fd" "ERROR: fd binary not found — required for file browser search"
-
-# ripgrep (content search for yazi)
-RG_VENDOR_DIR="$CUSTOMIZATIONS_DIR/vendor/ripgrep"
-bundle_vendor_bin "$RG_VENDOR_DIR" "rg" "rg" "ERROR: ripgrep binary not found — required for file browser grep" "ripgrep"
-
-# lazygit (git TUI)
-LAZYGIT_VENDOR_DIR="$CUSTOMIZATIONS_DIR/vendor/lazygit"
-bundle_vendor_bin "$LAZYGIT_VENDOR_DIR" "lazygit" "lazygit" "ERROR: lazygit binary not found — required for git TUI workflow"
-if LC_ALL=C grep -aFq "YEN loves:" "$APP_PATH/Contents/Resources/bin/lazygit"; then
-    echo "ERROR: lazygit binary contains the retired YEN branding patch (must be pure vendor)"
-    echo "Run: ./scripts/14-vendor.sh lazygit --force"
-    exit 1
-fi
-echo "    Verified lazygit is pure vendor (no patch marker)"
 
 # zmx (session persistence for terminal panes)
 ZMX_VENDOR_DIR="$CUSTOMIZATIONS_DIR/vendor/zmx"
 bundle_vendor_bin "$ZMX_VENDOR_DIR" "zmx" "zmx" "ERROR: zmx binary not found — required for persistent terminal sessions"
-
-# btop (system monitor TUI)
-BTOP_VENDOR_DIR="$CUSTOMIZATIONS_DIR/vendor/btop"
-bundle_vendor_bin "$BTOP_VENDOR_DIR" "btop" "btop" "ERROR: btop binary not found — required for bundled system monitor command"
-
-# fastfetch (system info display)
-FASTFETCH_VENDOR_DIR="$CUSTOMIZATIONS_DIR/vendor/fastfetch"
-bundle_vendor_bin "$FASTFETCH_VENDOR_DIR" "fastfetch" "fastfetch" "ERROR: fastfetch binary not found — required for bundled system info command"
 
 # Build + bundle native macOS thumbnailers (dir name == binary name == label).
 build_and_bundle_thumb() {

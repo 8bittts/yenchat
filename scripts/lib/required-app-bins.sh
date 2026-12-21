@@ -5,12 +5,6 @@
 set_required_app_bins() {
     REQUIRED_APP_BINS=(
         "yazi"
-        "ya"
-        "fd"
-        "rg"
-        "lazygit"
-        "btop"
-        "fastfetch"
         "zmx"
         "yen-vidthumb"
         "yen-pdfthumb"

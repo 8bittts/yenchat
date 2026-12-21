@@ -920,7 +920,6 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 	fixture((root) => {
 		const custom = "yen-terminal/customizations/";
 		for (const file of [
-			"lazygit/config.yml",
 			"shell-integration/zsh/.zshenv",
 			"shell-integration/zsh/yen-integration.zsh",
 			"shell-integration/bash/yen-integration.bash",

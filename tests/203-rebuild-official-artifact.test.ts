@@ -817,7 +817,7 @@ describe("generated-tree predicates: scratch copies with no generated tree", () 
 		expect(open.out).toContain("SKIP|generated-tree|02-sync-versions|");
 	}, 60_000);
 
-	test("04-verify-branding fails on each path a GTP guard requires and on a missing lazygit", () => {
+	test("04-verify-branding fails on each path a GTP guard requires", () => {
 		const dir = scratchCopy([
 			"scripts/04-verify-branding.sh",
 			"scripts/lib/gate-receipt.sh",
@@ -864,7 +864,6 @@ describe("generated-tree predicates: scratch copies with no generated tree", () 
 			);
 			expect(hit, target).toBe(true);
 		}
-		expect(run.out).toContain("Lazygit vendor binary missing");
 	}, 60_000);
 
 	test("05-detect-failures fails on a built app without App Intents metadata", () => {

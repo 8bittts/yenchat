@@ -614,7 +614,6 @@ NESTED_IDS
 
     # File browser bundled and executable
     [ ! -f "$RESOURCES/bin/yazi" ] || [ ! -x "$RESOURCES/bin/yazi" ] && fail "File browser binary not bundled"
-    [ ! -f "$RESOURCES/bin/ya" ] || [ ! -x "$RESOURCES/bin/ya" ] && fail "File browser companion (ya) not bundled"
     if [ -f "$RESOURCES/bin/yazi" ] && [ -x "$RESOURCES/bin/yazi" ]; then
         YAZI_VERSION_OUTPUT="$("$RESOURCES/bin/yazi" --version 2>/dev/null || true)"
         if [ -z "$YAZI_EXPECTED_VERSION" ]; then
@@ -719,10 +718,7 @@ NESTED_IDS
         done
     fi
 
-    # CLI tools (file browser search, Git TUI, sessions, thumbnails)
-    [ ! -f "$RESOURCES/bin/fd" ] || [ ! -x "$RESOURCES/bin/fd" ] && fail "fd binary not bundled"
-    [ ! -f "$RESOURCES/bin/rg" ] || [ ! -x "$RESOURCES/bin/rg" ] && fail "ripgrep binary not bundled"
-    [ ! -f "$RESOURCES/bin/lazygit" ] || [ ! -x "$RESOURCES/bin/lazygit" ] && fail "lazygit binary not bundled"
+    # CLI tools (sessions, thumbnails)
     [ ! -f "$RESOURCES/bin/zmx" ] || [ ! -x "$RESOURCES/bin/zmx" ] && fail "zmx binary not bundled"
     [ ! -f "$RESOURCES/bin/yen-vidthumb" ] || [ ! -x "$RESOURCES/bin/yen-vidthumb" ] && fail "yen-vidthumb binary not bundled"
     [ ! -f "$RESOURCES/bin/yen-pdfthumb" ] || [ ! -x "$RESOURCES/bin/yen-pdfthumb" ] && fail "yen-pdfthumb binary not bundled"
@@ -838,12 +834,6 @@ NESTED_IDS
         grep -q "function browse { _yen_run_app_command browse" "$SHELL_BASH" || fail "bash integration missing browse wrapper"
     fi
 
-    # Lazygit config overlays + aliases
-    [ ! -f "$RESOURCES/yen/lazygit/config.yml" ] && fail "Bundled lazygit config missing at Resources/yen/lazygit/config.yml"
-    if [ -f "$RESOURCES/yen/lazygit/config.yml" ]; then
-        grep -q "disableStartupPopups: true" "$RESOURCES/yen/lazygit/config.yml" || fail "Bundled lazygit config missing disableStartupPopups override"
-        grep -q "showBottomLine: true" "$RESOURCES/yen/lazygit/config.yml" || fail "Bundled lazygit config missing showBottomLine: true"
-    fi
     # 2.000 removed the bundled tools; a command file for one must not ship.
     for removed_cmd in bios btop monitor resources fastfetch fetch fast yengit lazygit gitlazy gityen; do
         [ -e "$RESOURCES/commands/core/$removed_cmd" ] && fail "Removed CLI command still bundled: commands/core/$removed_cmd"

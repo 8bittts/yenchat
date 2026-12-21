@@ -560,7 +560,7 @@ describe("Bundled editor handoff resources", () => {
 	);
 
 	yaziTest(
-		"bundled vendor binaries use a shared copy helper while keeping yazi and lazygit assertions explicit",
+		"bundled vendor binaries use a shared copy helper for yazi and zmx",
 		() => {
 			const bundleScript = readFileSync(bundleResourcesScriptPath, "utf8");
 
@@ -569,29 +569,10 @@ describe("Bundled editor handoff resources", () => {
 				'cp -pf "$source_path" "$APP_PATH/Contents/Resources/bin/"',
 			);
 			expect(bundleScript).toContain('chmod 755 "$dest_path"');
-			for (const binary of [
-				"fd",
-				"rg",
-				"lazygit",
-				"btop",
-				"fastfetch",
-				"zmx",
-			]) {
-				expect(bundleScript).toContain(`bundle_vendor_bin "$`);
-				expect(bundleScript).toContain(`" "${binary}"`);
-			}
-			for (const retired of ["fzf", "zoxide", "bat", "jq", "delta", "resvg"]) {
-				expect(bundleScript).not.toContain(`" "${retired}"`);
-			}
-			expect(bundleScript).toContain(
-				"ERROR: Yazi companion binary not found at $YAZI_VENDOR_DIR/ya",
-			);
-			expect(bundleScript).toContain(
-				'LC_ALL=C grep -aFq "YEN loves:" "$APP_PATH/Contents/Resources/bin/lazygit"',
-			);
-			expect(bundleScript).toContain(
-				"ERROR: lazygit binary contains the retired YEN branding patch",
-			);
+			const copied = [
+				...bundleScript.matchAll(/^bundle_vendor_bin "\$[A-Z_]+" "([^"]+)"/gm),
+			].map((m) => m[1]);
+			expect(copied).toEqual(["yazi", "zmx"]);
 		},
 	);
 });
