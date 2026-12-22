@@ -1,6 +1,6 @@
 // The signing phase signs only after the 3 receipts of prepare_release_app
 // (archive, strip, build-path check), each once, with the archived dSYM's UUID
-// equal to the app's (_docs/todos.md → Shipping-line gate gaps).
+// equal to the app's (_docs/05-infrastructure.md → Signing and notarization).
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";

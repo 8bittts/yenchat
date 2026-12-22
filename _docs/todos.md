@@ -116,14 +116,6 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `signed` Recapture the manual's screenshots that show changed UI, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
 - [ ] `operator` Merge into `main` and deploy with the release, verify the production commit and the live pages, then remove this plan.
 
-### Shipping-line gate gaps
-
-The release scripts ran on a copy with stand-ins for Apple's services, and each failure below was proved there.
-Only the signed release shows these on the files that ship.
-
-- [ ] `signed` Require the 3 strip receipts before the first signature ([05-infrastructure.md](05-infrastructure.md#signing-and-notarization)), and the app's UUID as the folder name in the dSYM archive.
-- [ ] `signed` Require a passing `05-detect-failures.sh` with the finalizer's `--app` and `--commit`: `image_app` in its `security` receipt, a `text_files` count, and `sparkle_files=5 sparkle_slices=10`.
-
 ### Ghostty feature baseline decisions
 
 No decision is open and no adopted port is missing.
