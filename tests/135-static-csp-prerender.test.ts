@@ -105,7 +105,7 @@ describe("static CSP prerender build", () => {
 		}
 		// The build scripts import from scripts/lib.
 		expect(vercelIgnore).not.toMatch(/^scripts\/$/m);
-		expect(vercelIgnore).toContain("!scripts/lib/");
+		expect(vercelIgnore).toMatch(/^!scripts\/lib\/$/m);
 		expect(vercelIgnore).toContain("!scripts/lib/web-build-id.ts");
 	});
 
