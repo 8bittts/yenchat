@@ -137,6 +137,7 @@ The candidate is the build that the guest runs judge before a release.
 | `88` | The committed records of `86` and `87`, offline | None |
 
 A record is evidence only for the host inputs it names, so an edit of the host makes each candidate record stale until the next candidate is built.
+The `sha256` field of `public/stable/version.json` is the one exception: packaging writes it after the build.
 
 #### From a commit to a candidate ready for signing
 
@@ -188,13 +189,55 @@ On signing day, `09 --sign` takes the place of `--rehearse`, `09 --check` judges
 - Step 4 fails with `operator DerivedData … hold the root's path` when a simulator test of any project ends meanwhile, because its result bundle copies the user's CoreSimulator log, which names the folder of each `xcodebuild` run.
   Remove the root and run the step again in a `<work>` with a new name, while no simulator test runs.
 
+#### From the signed copy to the notarized image
+
+The candidate archive is signed twice, and never changed.
+`09 --sign` signs one unpacked copy for the guest runs, and `finalize-build.sh` signs another for the image.
+The image needs its own signature, because Apple refuses code without a secure timestamp and `09` works with no network.
+
+```bash
+tar --no-mac-metadata -xpf <pack>/YEN-candidate.tar -C <release>
+cp <pack>/YEN-candidate-dSYMs.tar <release>/
+yen-terminal/customizations/finalize-build.sh --app <release>/YEN.app --commit <the candidate's commit>
+hdiutil attach -readonly -nobrowse -mountpoint <empty folder> public/stable/yen-<build>.dmg
+bun scripts/rebuild/09-signed-candidate.ts --shipped <the mounted folder>/YEN.app
+hdiutil detach <the mounted folder>
+```
+
+- `<release>` is a new empty folder outside every checkout; run the commands in the checkout that holds the candidate's records, after `09 --check` passes.
+- `finalize-build.sh` strips the copy with the function that `08` judged, signs it, puts it in the image, and signs, notarizes and staples the image.
+  The app gets no ticket of its own, because a ticket is a new file inside the bundle.
+- `09 --shipped` must print `RAN|signed-candidate|shipped … findings=0`.
+  It fails unless every file, every file mode and all code outside the signatures equal the copy that the gates judged and the guest runs, and every signature has a secure timestamp (`tests/608`).
+- `finalize-build.sh` uploads to GitHub in its last 2 phases, so a run without that approval must stop before `06-upload.sh`.
+- No tool in `scripts/rebuild/` asks Apple to notarize; only `finalize-build-phases/04-dmg.sh` does.
+- The phase that makes the image opens a Finder window on the Mac.
+
+#### A repeat with a new build
+
+A defect found after signing needs a new candidate; never edit, strip or sign the old one again.
+
+1. Restore the release folder: `git restore --source <the old candidate's commit> public/stable`, and move the old image to the Trash.
+   The app ships `version.json`, so `86` refuses a commit where that file names an image.
+2. Commit the fix with its failing test first.
+   After a change to an engine input, build zmx again (`scripts/48-vendor-zmx.sh`) and commit its baseline.
+   Then also capture the [baseline](#ghostty-feature-baseline) again from the new root, before `86 --remove`.
+3. Remove the old root with `86 --work <old work> --remove`, and take new names for `<work>`, `<gates>`, `<sign>`, `<pack>`, `<out>` and `<release>`.
+   Keep the old `<pack>` until the new build is notarized.
+4. Run the order from step 1 to the end, `--shipped` included.
+   Each step replaces its record, and no step may be left out because it passed for the old build.
+5. Run every guest record again, because each names the archive it judged.
+
+The version stays the same while no build of it is public.
+The ticket of an unused image does no harm: it names that image's digest alone.
+
 #### Candidate gates
 
 `08-candidate-gates.ts --run` runs the release gates that can read an unsigned bundle on the packed archive, then makes one change at a time that each must refuse.
 It accepts only the archive that `pack.json` names, and strips its copy as a release does before it signs.
 The gates run in a sandbox with no network, and no file of the app runs.
 A gate passes only when it reaches its end and gives no reason, and a control must fail for exactly the reason it names (`tests/245-candidate-gates.test.ts`).
-Entitlements, nested signatures, the hardened runtime and notarization need the signed release build.
+Entitlements, nested signatures and the hardened runtime need a [signed copy](#signed-copy), and notarization needs [the image](#from-the-signed-copy-to-the-notarized-image).
 
 #### Signed copy
 
@@ -272,18 +315,6 @@ It prints `RAN|rebuild-data|sets=<n> rows=<n> findings=0`, or one `FAIL` line pe
 It fails on a missing or empty set, a line that is not canonical, a duplicate ID, an unknown label, a missing field, and an owner that is not an owner document.
 It also fails on a home path, a temporary path or an email address in any file under `rebuild/`, and on this machine's user or host name in a line that `origin/main` does not hold.
 
-### Retired rows
-
-A product decision can remove a surface that rows cover.
-`rebuild/decisions.json` holds each such decision once: its id, its date, its record in [00-foundation.md](00-foundation.md#decisions), a reason, and the row IDs it retires per set.
-
-- A row that a decision lists is never deleted; it becomes `not-applicable` with the decision's reason and id in `retirement`.
-- A generator keeps retired rows through `carryRetiredRows`, and fails when the tree still has a surface that a decision removed.
-- A new contract for a changed surface takes the id `<old id>.after-<decision>`.
-- A retired row is evidence for nothing: `41` counts none of its citations, and `100` leaves it out.
-
-`tests/374` and `tests/375` hold these rules.
-
 ## Reference facts
 
 These sets describe the pinned reference release and engine.
@@ -292,13 +323,14 @@ They change only when the reference moves.
 ### Captures
 
 `01` records the facts of the released DMG in `rebuild/captures/`.
-`04-capture-runtime.ts` records what a verify copy does against a synthetic home, and `102` runs it in a guest clone.
+`102` records what a verify copy does against a synthetic home, in one guest clone per run, in `rebuild/captures/guest/`.
+Inside the clone it runs `04-capture-runtime.ts --guest`, which has no mode for the host.
 
-- `04` takes the reference DMG, the candidate's [signed copy](#signed-copy) with `--tar`, or a local app with `--app`, and launches only a bundle with the identifier `com.yenchat.yenverify`.
-- Every run passes the [run guards](#run-guards), starts from an empty environment, and fails when an operator root changed or a process stays.
-- A supervisor runs each cleanup step, also after a signal, and acts only on a process whose pid, start time and executable match the record.
+- `04` launches only a bundle with the identifier `com.yenchat.yenverify`, and refuses to run beside a second copy.
+- It posts no key, mouse or Apple event; a probe in the first pane reads what the shell sees and asks the copy for its window count.
+- Every run passes the [run guards](#run-guards), starts from an empty environment, and fails when the guest's YEN state changed or a process stays.
 - A record holds facts and digests, never a screenshot, a log or an address.
-- A guest record is provisional until its clone is deleted and each run problem has the one named cause in `lib/runtime-capture-judges.ts`.
+- A record is provisional unless its run had no problem and its clone was deleted.
 
 ```bash
 bun scripts/rebuild/102-guest-runtime-capture.ts --run --app reference|candidate [--sessions on] [--entry-shell bash] <guest arguments> --verify <YENVerify.app>
