@@ -43,8 +43,8 @@ import {
 	pullScratch,
 	push,
 	step,
+	waitIdle,
 } from "./28-guest-run";
-import { waitIdle } from "./39-guest-survival";
 import { factsDigest, withFactsDigest } from "./lib/capture-digest";
 import {
 	type CaptureRole,

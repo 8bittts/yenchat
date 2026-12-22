@@ -31,8 +31,8 @@ import {
 	preflight,
 	push,
 	step,
+	waitIdle,
 } from "./28-guest-run";
-import { waitIdle } from "./39-guest-survival";
 import { writeChecked } from "./lib/checked-write";
 import {
 	AUTO_RUNS,

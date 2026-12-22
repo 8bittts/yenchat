@@ -35,8 +35,8 @@ import {
 	push,
 	type Step,
 	step,
+	waitIdle,
 } from "./28-guest-run";
-import { waitIdle } from "./39-guest-survival";
 import { stageBoth } from "./98-guest-cli";
 import { writeChecked } from "./lib/checked-write";
 import { builtFromTar } from "./lib/guest-built";

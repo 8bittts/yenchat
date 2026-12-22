@@ -35,8 +35,14 @@ import { join } from "node:path";
 import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
-import { cloneName, executeIn, preflight, push, step } from "./28-guest-run";
-import { waitIdle } from "./39-guest-survival";
+import {
+	cloneName,
+	executeIn,
+	preflight,
+	push,
+	step,
+	waitIdle,
+} from "./28-guest-run";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, RUN_DIR } from "./lib/guest-run";
 import { expectedExe, readPins } from "./lib/guest-survival-check";

@@ -325,6 +325,31 @@ export function install(ctx: Context): Map<string, string> {
 	return kv;
 }
 
+/** The longest the harness waits for another guest on the guest host to stop. */
+const IDLE_WAIT_SECONDS = 90 * 60;
+
+/** Wait while any Lima instance on the guest host runs; one guest at a time. */
+export function waitIdle(target: string): number {
+	const start = Date.now();
+	for (;;) {
+		const list = ssh(
+			target,
+			`${LIMACTL} list --format '{{.Name}} {{.Status}}'`,
+		);
+		if (list.status !== 0)
+			throw new Error(`limactl list exited ${list.status}`);
+		const running = list.stdout
+			.split("\n")
+			.filter((l) => / Running$/.test(l.trim()));
+		const waited = Math.round((Date.now() - start) / 1000);
+		if (running.length === 0) return waited;
+		if (waited > IDLE_WAIT_SECONDS)
+			throw new Error(`another instance kept running for ${waited} s`);
+		console.log(`WAIT|guest-run|running=${running.length} waited=${waited}`);
+		Bun.sleepSync(60_000);
+	}
+}
+
 export function preflight(
 	target: string,
 	baseline: string,

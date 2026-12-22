@@ -1,7 +1,7 @@
-// The guest side of the session-survival runs (`_docs/16-rebuild.md` →
-// Session survival in the guest): one clone, several app launches, and a
-// persistent pane shell that must outlive each in-place replacement of the
-// app. Each function returns a script that runs inside the guest through
+// The guest steps of a run that replaces the installed app: stage both apps,
+// launch by path, sample the app, its zmx daemon and the pane shell, quit or
+// kill it by its recorded PID and start, and swap the bundle. Each function
+// returns a script that runs inside the guest through
 // `limactl shell ... /bin/sh -s` and prints `key=value` step markers.
 //
 // The pane shell's first-prompt fragment (`survivalRcFragment`) does three
@@ -16,14 +16,10 @@
 import { paneWake } from "./guest-pane-wake";
 import { APP_PATH, RUN_DIR } from "./guest-run";
 
-/** The declared `kind` of a survival record; every other reader of the probes folder skips it by this field. */
-export const SURVIVAL_KIND = "session-survival";
 export const SV_DIR = `${RUN_DIR}/sv`;
 export const STAGE_DIR = `${RUN_DIR}/stage`;
 export const SV_CLI_WRAPPER_DIR = `${RUN_DIR}/clibin`;
 export const APP_EXECUTABLE = `${APP_PATH}/Contents/MacOS/yen`;
-/** The longest a relaunched app may take to hold a client of the session. */
-export const CLIENT_WAIT_SECONDS = 150;
 /** The longest the first launch may take to run the fragment. */
 export const READY_WAIT_SECONDS = 120;
 /** How long a handled quit may take before the harness ends the pid. */
@@ -197,32 +193,6 @@ echo "marker=sv-stage-candidate"
 }
 
 /**
- * Prepare the home: the recording CLI wrapper that keeps the first-prompt
- * detect on the checkout's CLI (as the app probes do), `YEN_BIN_DIR`, and the
- * survival fragment in `.zshrc`.
- */
-export function survivalHomeScript(): string {
-	return `set -e
-test -x "${RUN_DIR}/cli/yen-cli/bin/yen"
-mkdir -p "${SV_CLI_WRAPPER_DIR}" "${SV_DIR}"
-cat > "${SV_CLI_WRAPPER_DIR}/yen" <<'YEN_WRAP'
-#!/bin/sh
-echo call >> "${RUN_DIR}/cli-calls.txt"
-exec "${RUN_DIR}/cli/yen-cli/bin/yen" "$@"
-YEN_WRAP
-chmod 755 "${SV_CLI_WRAPPER_DIR}/yen"
-echo "zshrc_before=$(test -e "$HOME/.zshrc" && echo yes || echo no)"
-cat >> "$HOME/.zshrc" <<'YEN_RC'
-export YEN_BIN_DIR="${SV_CLI_WRAPPER_DIR}"
-YEN_RC
-cat >> "$HOME/.zshrc" <<'YEN_SV'
-${survivalRcFragment()}YEN_SV
-echo "fragment_lines=$(grep -c . "$HOME/.zshrc" | tr -d ' ')"
-echo "marker=sv-home"
-`;
-}
-
-/**
  * Launch the installed app by path; no YEN process may run before. Records
  * the new pid and its start in `app-pid.txt`, and the first launch's epoch
  * in `t0.txt`, which every later time is measured from.
@@ -365,30 +335,6 @@ echo "marker=sv-end-${label}"
 `;
 }
 
-/** The negative control: end the recorded zmx daemon with SIGKILL, only while its pid still is that daemon. */
-export function endDaemonScript(
-	daemonPid: number,
-	daemonStart: number,
-): string {
-	need(PID.test(String(daemonPid)), "daemon pid");
-	need(OFFSET.test(String(daemonStart)), "daemon start");
-	const S = SV_DIR;
-	return `set -e
-${SET_READ}
-ps -axww -o pid=,ppid=,lstart=,args= > "${S}/ps-daemon-end.txt"
-facts=$(perl "${S}/facts.pl" "${S}/ps-daemon-end.txt" 0 "$spid" ${daemonPid} "$session" "$t0")
-test "$(printf '%s\\n' "$facts" | sed -n 's/^daemon_start=//p')" = "${daemonStart}"
-printf '%s\\n' "$facts" | grep -Eq '^daemon_name=zmx(-[0-9a-f]{16})?$'
-kill -KILL ${daemonPid}
-i=0
-while kill -0 ${daemonPid} 2> /dev/null && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done
-echo "daemon_gone=$(kill -0 ${daemonPid} 2> /dev/null && echo no || echo yes)"
-sleep 2
-echo "shell_gone=$(kill -0 "$spid" 2> /dev/null && echo no || echo yes)"
-echo "marker=sv-end-daemon"
-`;
-}
-
 /** Replace the installed bundle in place with a staged one while no YEN process runs. */
 export function replaceScript(kind: AppKind): string {
 	need(kind === "release" || kind === "candidate", "kind");
@@ -404,26 +350,6 @@ echo "installed_exe_sha256=$(shasum -a 256 "${APP_EXECUTABLE}" | cut -d' ' -f1)"
 echo "bundle_id=$(defaults read "${APP_PATH}/Contents/Info.plist" CFBundleIdentifier)"
 echo "version=$(defaults read "${APP_PATH}/Contents/Info.plist" CFBundleShortVersionString)"
 echo "marker=sv-replace-${kind}"
-`;
-}
-
-/** Poll until a client of the session runs under the recorded app, for at most CLIENT_WAIT_SECONDS; never fails on a timeout. */
-export function waitClientScript(label: string): string {
-	need(LABEL.test(label), "label");
-	const S = SV_DIR;
-	return `set -e
-${SET_READ}
-app=$(cat "${S}/app-pid.txt")
-found=no
-i=0
-while [ $i -lt ${CLIENT_WAIT_SECONDS} ]; do
-  ps -axww -o pid=,ppid=,lstart=,args= > "${S}/ps-wait-${label}.txt"
-  if perl "${S}/facts.pl" "${S}/ps-wait-${label}.txt" "$app" "$spid" 0 "$session" "$t0" | grep -q '^client_under_app=yes$'; then found=yes; break; fi
-  sleep 1; i=$((i+1))
-done
-echo "client_found=$found"
-echo "client_wait_seconds=$i"
-echo "marker=sv-wait-${label}"
 `;
 }
 
@@ -463,15 +389,6 @@ echo "marker=sv-state-${label}"
 `;
 }
 
-/** The survival folder, packed to standard output as a gzipped tar, for local scratch only. */
-export function collectSurvivalScript(): string {
-	return `set -e
-for d in "Saved Application State" Preferences "Application Support" Caches HTTPStorages WebKit; do find "$HOME/Library/$d" -maxdepth 1 -iname "*yen*"; done > "${SV_DIR}/yen-library-paths.txt" 2> /dev/null || true
-log show --style syslog --info --start "$(date -r "$(cat "${SV_DIR}/t0.txt")" "+%Y-%m-%d %H:%M:%S")" --predicate 'process == "yen" OR subsystem BEGINSWITH "com.yenchat"' > "${SV_DIR}/app-log.txt" 2> /dev/null || true
-tar -czf - -C "${RUN_DIR}" sv
-`;
-}
-
 // ---- host-side parsing of the markers ----
 
 export interface ProcessFact {
@@ -479,111 +396,6 @@ export interface ProcessFact {
 	alive: boolean;
 	start: number | null;
 	name: string | null;
-}
-
-export interface Sample {
-	label: string;
-	t: number;
-	app: ProcessFact & { exe_sha256: string | null };
-	shell: ProcessFact & { ppid: number | null };
-	daemon: ProcessFact;
-	client: {
-		count: number;
-		pid: number | null;
-		name: string | null;
-		under_app: boolean;
-		under_app_count: number;
-		/** Whether the client runs the same zmx copy as the daemon. */
-		same_build: boolean;
-	};
-	counter: { lines: number; last_n: number | null; last_t: number | null };
-	other_shells: number;
-}
-
-const num = (v: string | undefined): number | null =>
-	v === undefined || v === "none" || v === "" || Number.isNaN(Number(v))
-		? null
-		: Number(v);
-const nameOf = (v: string | undefined): string | null =>
-	v === undefined || v === "none" ? null : v;
-
-function proc(kv: Map<string, string>, key: string, pid?: string): ProcessFact {
-	return {
-		pid: num(pid ?? kv.get(`${key}_pid`)),
-		alive: kv.get(`${key}_alive`) === "yes",
-		start: num(kv.get(`${key}_start`)),
-		name: nameOf(kv.get(`${key}_name`)),
-	};
-}
-
-/** The facts of one sample step; throws when a marker the proof needs is absent. */
-export function sampleOf(
-	kv: Map<string, string>,
-	label: string,
-	shellPid: number,
-): Sample {
-	for (const key of [
-		"sample_t",
-		"app_alive",
-		"shell_alive",
-		"daemon_alive",
-		"client_count",
-		"counter_lines",
-		"other_shells",
-	])
-		if (kv.get(key) === undefined)
-			throw new Error(`sample ${label}: no ${key} marker`);
-	const [n, t] = (kv.get("counter_last") ?? "").split("|");
-	const exe = kv.get("app_exe_sha256");
-	return {
-		label,
-		t: Number(kv.get("sample_t")),
-		app: {
-			...proc(kv, "app"),
-			exe_sha256: exe && /^[0-9a-f]{64}$/.test(exe) ? exe : null,
-		},
-		shell: {
-			...proc(kv, "shell", String(shellPid)),
-			ppid: num(kv.get("shell_ppid")),
-		},
-		daemon: proc(kv, "daemon"),
-		client: {
-			count: Number(kv.get("client_count")),
-			pid: num(kv.get("client_pid")),
-			name: nameOf(kv.get("client_name")),
-			under_app: kv.get("client_under_app") === "yes",
-			under_app_count: Number(kv.get("clients_under_app") ?? 0),
-			same_build: kv.get("client_same_build") === "yes",
-		},
-		counter: {
-			lines: Number(kv.get("counter_lines")),
-			last_n: num(n),
-			last_t: num(t),
-		},
-		other_shells: Number(kv.get("other_shells")),
-	};
-}
-
-export interface TrapAnswer {
-	answered: boolean;
-	digest: string | null;
-	pid: number | null;
-	t: number | null;
-	reason: string | null;
-}
-
-export function trapOf(kv: Map<string, string>): TrapAnswer {
-	const answered = kv.get("trap_answered");
-	if (answered !== "yes" && answered !== "no")
-		throw new Error("the trap step printed no answer marker");
-	const digest = kv.get("trap_digest");
-	return {
-		answered: answered === "yes",
-		digest: digest && /^[0-9a-f]{64}$/.test(digest) ? digest : null,
-		pid: num(kv.get("trap_pid")),
-		t: num(kv.get("trap_t")),
-		reason: nameOf(kv.get("trap_reason")),
-	};
 }
 
 export interface StateSnapshot {
@@ -628,19 +440,18 @@ export function stateOf(kv: Map<string, string>, label: string): StateSnapshot {
 	};
 }
 
-/** The counter file's lines as `[n, seconds after the first launch]`. */
-export function counterSeries(text: string, t0: number): [number, number][] {
-	const out: [number, number][] = [];
-	for (const line of text.split("\n")) {
-		const m = line.match(/^(\d+) (\d+(?:\.\d+)?)$/);
-		if (!m) continue;
-		out.push([Number(m[1]), Math.round((Number(m[2]) - t0) * 100) / 100]);
-	}
-	return out;
-}
-
 /** Let the running app work for DWELL_SECONDS before the next sample. */
 export function dwellScript(label: string): string {
 	need(LABEL.test(label), "label");
 	return `sleep ${DWELL_SECONDS}\necho "marker=sv-dwell-${label}"\n`;
+}
+
+/** Each app pid's AppKit restore decision; the log lines stay in scratch. */
+export function restoredOf(log: string): Map<number, boolean> {
+	const out = new Map<number, boolean>();
+	for (const m of log.matchAll(
+		/yen\[(\d+)\]: .*hasPersistentStateToRestore=([01])/g,
+	))
+		out.set(Number(m[1]), m[2] === "1");
+	return out;
 }
