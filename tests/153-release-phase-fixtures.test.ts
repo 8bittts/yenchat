@@ -195,6 +195,20 @@ describe("release build phases", () => {
 			expect(result.stdout).toContain("process-acquired");
 			expect(result.stdout.trim().endsWith("shared-released")).toBe(true);
 		}));
+	test("a phase that does not parse fails the build", () =>
+		fixture((root) => {
+			installOrchestrator(root);
+			write(
+				join(root, "scripts/lib/build-release-phases/05-verify.sh"),
+				"if [\n",
+			);
+			const result = shell(
+				root,
+				"bash yen-terminal/customizations/build-release.sh --local",
+			);
+			expect(result.status, result.stdout).not.toBe(0);
+			expect(result.stdout).not.toContain("phase=06-package.sh");
+		}));
 	test("the build progress loop ends when the compiler ends", () => {
 		// The loop slept 30 s between looks at the compiler, so a build that
 		// ended one second after a look was reported 29 s later. Ten clean
@@ -390,8 +404,8 @@ const finalizePhases = [
 	"03-sign.sh",
 	"04-dmg.sh",
 	"05-metadata.sh",
-	"06-upload.sh",
-	"07-appcast.sh",
+	"06-appcast.sh",
+	"07-upload.sh",
 ];
 const finalizeRoot = join(repoRoot, "scripts/lib/finalize-build-phases");
 
@@ -522,7 +536,7 @@ describe("release finalization phases", () => {
 				expect(result.stdout.match(/shared-released/g)?.length).toBe(1);
 				expect(existsSync(join(root, "staging"))).toBe(false);
 				expect(existsSync(join(root, "dmg"))).toBe(false);
-				expect(result.stdout).not.toContain("phase=06-upload.sh");
+				expect(result.stdout).not.toContain("phase=06-appcast.sh");
 			}),
 	);
 	test("signing retries timestamp failures and retains pressure state", () =>

@@ -63,10 +63,10 @@ function run(script: string, ...args: string[]) {
 	});
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
-const versionJson = (version: string, date = "") =>
+const versionJson = (version: string, date = "", sha256 = "") =>
 	put(
 		"public/stable/version.json",
-		`${JSON.stringify({ version, notes: "Short line", minOS: "27.0", releaseDate: date }, null, 2)}\n`,
+		`${JSON.stringify({ version, notes: "Short line", minOS: "27.0", releaseDate: date, sha256 }, null, 2)}\n`,
 	);
 
 beforeEach(() => {
@@ -88,8 +88,15 @@ describe("the feed", () => {
 			"yen-terminal/customizations/generate-appcast.sh",
 		);
 		put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
-		versionJson("9.001", date);
 		put("public/stable/yen-9001.dmg", "image\n");
+		versionJson(
+			"9.001",
+			date,
+			new Bun.CryptoHasher("sha256").update("image\n").digest("hex"),
+		);
+		// The image is judged by Apple's tools; tests/550 fails each of them.
+		for (const name of ["codesign", "xcrun", "spctl"])
+			put(`bin/${name}`, "#!/bin/bash\nexit 0\n", 0o755);
 		put(
 			"volume/YEN/YEN.app/Contents/Info.plist",
 			'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>9.001</string><key>CFBundleVersion</key><string>9001</string></dict></plist>\n',

@@ -1,0 +1,212 @@
+// A checkout whose finalizer runs for real from its metadata to its feed. The
+// app checks, the signing and the image are stand-ins with their own tests, and
+// each tool that reaches Apple, GitHub or the keychain is a stand-in too.
+
+import { spawnSync } from "node:child_process";
+import {
+	createPrivateKey,
+	createPublicKey,
+	generateKeyPairSync,
+	verify,
+} from "node:crypto";
+import {
+	chmodSync,
+	cpSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+const repoRoot = join(import.meta.dir, "../..");
+const APP = "pack/YEN.app";
+export const PHASES = "scripts/lib/finalize-build-phases";
+const FINALIZE = "yen-terminal/customizations/finalize-build.sh";
+export const GENERATOR = "yen-terminal/customizations/generate-appcast.sh";
+export const DELTA = "YEN9001-9000.delta";
+export const IMAGE = "image of 9.001\n";
+
+// A key made for this run signs in place of the release key.
+const pair = generateKeyPairSync("ed25519");
+const keyPem = pair.privateKey.export({ type: "pkcs8", format: "pem" });
+const publicKey = pair.publicKey
+	.export({ type: "spki", format: "der" })
+	.subarray(-32)
+	.toString("base64");
+
+const temps: string[] = [];
+export function removeReleases() {
+	for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+}
+
+let root = "";
+let commit = "";
+export const at = (path: string) => join(root, path);
+export function put(path: string, text: string, mode = 0o644) {
+	mkdirSync(dirname(at(path)), { recursive: true });
+	writeFileSync(at(path), text);
+	chmodSync(at(path), mode);
+}
+export const tool = (path: string, body: string) =>
+	put(path, `#!/bin/bash\n${body}\n`, 0o755);
+
+const infoPlist = () => {
+	const rows = Object.entries({
+		CFBundleShortVersionString: "9.001",
+		CFBundleVersion: "9001",
+		LSMinimumSystemVersion: "27.0",
+		SUPublicEDKey: publicKey,
+		YENCommit: commit.slice(0, 7),
+	})
+		.map(([key, value]) => `<key>${key}</key><string>${value}</string>`)
+		.join("");
+	return `<?xml version="1.0"?><plist version="1.0"><dict>${rows}</dict></plist>\n`;
+};
+
+/** Stand-ins for the tools that reach Apple, GitHub, the keychain or a disk image. */
+function putTools() {
+	tool(
+		"bin/gh",
+		`echo "$*" >> '${at("calls")}'
+case "$2" in
+	view) echo "release not found" >&2; exit 1 ;;
+	list) echo v9.000 ;;
+	download) while [ $# -gt 0 ]; do [ "$1" = --dir ] && echo old > "$2/yen-9000.dmg"; shift; done ;;
+esac
+exit 0`,
+	);
+	tool(
+		"bin/curl",
+		`echo "curl $*" >> '${at("calls")}'
+case "$*" in
+	*http_code*) printf 200 ;;
+	*-sIL*) echo "content-length: $(stat -f%z "$(find '${at("tmp")}' -name "$(basename "$2")")")" ;;
+esac`,
+	);
+	tool("bin/xcrun", "echo history");
+	tool("bin/codesign", "exit 0");
+	tool("bin/spctl", "exit 0");
+	tool(
+		"bin/hdiutil",
+		`[ "$1" = attach ] && printf '/dev/disk9s1\\tApple_HFS\\t%s\\n' '${at("volume/YEN")}'\nexit 0`,
+	);
+	tool("tools/sparkle/bin/generate_keys", `echo '${publicKey}'`);
+	put("key.pem", String(keyPem));
+	put(
+		"sign.ts",
+		`import { sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+const data = readFileSync(process.argv[2]);
+console.log(\`sparkle:edSignature="\${sign(null, data, readFileSync("${at("key.pem")}")).toString("base64")}" length="\${data.length}"\`);
+`,
+	);
+	tool(
+		"tools/sparkle/bin/sign_update",
+		`exec '${process.execPath}' '${at("sign.ts")}' "$1"`,
+	);
+	tool(
+		"tools/sparkle/bin/generate_appcast",
+		`while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; [ "$1" = --download-url-prefix ] && prefix="$2"; shift; done
+printf 'delta' > "$1/${DELTA}"
+cat > "$out" <<XML
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>9001</sparkle:version><sparkle:deltas><enclosure url="\${prefix}${DELTA}" sparkle:deltaFrom="9000" length="5" sparkle:edSignature="ZGVsdGE=" /></sparkle:deltas></item></channel></rss>
+XML`,
+	);
+}
+
+/** Make the checkout; call it before each test, from the test file itself. */
+export function makeRelease() {
+	root = realpathSync(mkdtempSync(join(tmpdir(), "yen-no-upload-")));
+	temps.push(root);
+	for (const path of [
+		"scripts/lib",
+		"lib/release-notes",
+		"yen-cli/lib",
+		FINALIZE,
+		GENERATOR,
+		"yen-app/inherited/macos/YEN.entitlements",
+	]) {
+		mkdirSync(dirname(at(path)), { recursive: true });
+		cpSync(join(repoRoot, path), at(path), { recursive: true });
+	}
+	put("package.json", "{}\n");
+	mkdirSync(at("tmp"));
+	mkdirSync(at("home"));
+	const git = (...args: string[]) =>
+		spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout.trim();
+	git("init", "-q");
+	git("add", "package.json");
+	git("commit", "-qm", "fixture");
+	commit = git("rev-parse", "HEAD");
+	putTools();
+
+	// The checks of a real app, its signatures and its image have their own tests.
+	put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
+	put("scripts/12-verify-vendor-audit.sh", "exit 0\n");
+	put(
+		"scripts/lib/bundle-required-resources.sh",
+		"verify_bundle_required_resources() { :; }\n",
+	);
+	put("scripts/lib/bundle-entries.sh", "verify_bundle_entries() { :; }\n");
+	put(`${PHASES}/03-sign.sh`, ":\n");
+	put(
+		`${PHASES}/04-dmg.sh`,
+		`DMG_FILENAME="yen-\${VERSION_FILENAME}.dmg"
+DMG_PATH="$RELEASE_DIR/$DMG_FILENAME"
+printf '${IMAGE.trim()}\\n' > "$DMG_PATH"
+`,
+	);
+	put(`${APP}/Contents/MacOS/yen`, "x\n", 0o755);
+	put(`${APP}/Contents/Resources/bin/yen`, "x\n", 0o755);
+	put(`${APP}/Contents/Info.plist`, infoPlist());
+	put("volume/YEN/YEN.app/Contents/Info.plist", infoPlist());
+	const generator = readFileSync(at(GENERATOR), "utf8");
+	put(GENERATOR, generator.replaceAll("/Volumes/YEN", at("volume/YEN")), 0o755);
+
+	// What the checkout holds before a release: the release that is live, and
+	// the bumped version file.
+	put(
+		"public/stable/version.json",
+		`${JSON.stringify({ version: "9.001", releaseDate: "2026-12-21", notes: "Short line", minOS: "26.0", sha256: "", url: "" }, null, 2)}\n`,
+	);
+	for (const name of ["version.sig", "appcast.xml", "yen-9000.dmg.sha256"])
+		put(`public/stable/${name}`, `live ${name}\n`);
+}
+
+export const environment = (extra: Record<string, string> = {}) => ({
+	...process.env,
+	HOME: at("home"),
+	TMPDIR: `${root}/tmp/`,
+	PATH: `${at("bin")}:${dirname(process.execPath)}:${process.env.PATH}`,
+	YEN_ZIP_NOTIFY: "off",
+	...extra,
+});
+export function finalize(...args: string[]) {
+	const r = spawnSync(
+		"/bin/bash",
+		[at(FINALIZE), "--app", at(APP), "--commit", commit, ...args],
+		{ cwd: root, encoding: "utf8", env: environment() },
+	);
+	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+export const calls = () =>
+	existsSync(at("calls")) ? readFileSync(at("calls"), "utf8") : "";
+export const contents = (folder: string) =>
+	Object.fromEntries(
+		readdirSync(at(folder))
+			.sort()
+			.map((name) => [name, readFileSync(at(`${folder}/${name}`), "utf8")]),
+	);
+export const signed = (data: string, signature: string) =>
+	verify(
+		null,
+		Buffer.from(data),
+		createPublicKey(createPrivateKey(keyPem)),
+		Buffer.from(signature, "base64"),
+	);
