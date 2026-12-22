@@ -92,7 +92,7 @@ struct TerminalCommandPaletteSearchTests {
                 id: "terminal:rename-tab-title",
                 title: "Rename Tab…",
                 subtitle: "Set the selected tab's title",
-                searchTags: ["tab", "title", "rename"]
+                searchTags: TerminalCommandPaletteView.renameTabSearchTags
             ),
         ])
 
@@ -119,7 +119,7 @@ struct TerminalCommandPaletteSearchTests {
                 id: "terminal:rename-tab-title",
                 title: "Rename Tab…",
                 subtitle: "Set the selected tab's title",
-                searchTags: ["tab", "title", "rename", "window title", "name"]
+                searchTags: TerminalCommandPaletteView.renameTabSearchTags
             ),
         ])
 

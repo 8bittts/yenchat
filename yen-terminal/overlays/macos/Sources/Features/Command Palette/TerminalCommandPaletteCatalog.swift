@@ -96,7 +96,7 @@ extension TerminalCommandPaletteView {
                     title: "Rename Tab…",
                     description: "Set the selected tab's title",
                     leadingIcon: "pencil",
-                    searchTags: ["tab", "title", "rename", "window title", "name"]
+                    searchTags: Self.renameTabSearchTags
                 ) {
                     presentTabTitleRenamePrompt()
                 }
