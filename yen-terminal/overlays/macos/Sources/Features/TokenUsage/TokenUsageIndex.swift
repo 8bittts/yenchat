@@ -82,12 +82,12 @@ struct TokenUsageIndex: Sendable {
         return result
     }
 
-    /// Runs a blocking read off the main thread and hands its result to the main actor.
+    /// Runs a blocking read at utility priority and hands its result to the main actor. The task
+    /// carries no value, because a task that awaits another raises it to its own priority, and at
+    /// launch that put half a minute of reading level with the user's shells.
     static func inBackground<Value: Sendable>(_ read: @escaping @Sendable () -> Value,
-                                              then: @escaping @MainActor (Value) -> Void) -> Task<Value, Never> {
-        let task = Task.detached(priority: .utility) { read() }
-        Task { @MainActor in then(await task.value) }
-        return task
+                                              then: @escaping @MainActor (Value) -> Void) -> Task<Void, Never> {
+        Task.detached(priority: .utility) { await then(read()) }
     }
 
     /// Days of history before today. With today, the analytics view covers 90 days.

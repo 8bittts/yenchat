@@ -18,8 +18,8 @@ final class TokenUsageMenu: NSObject {
     private let index: TokenUsageIndex
     private var watcher: TokenSourceWatcher?
     private var changes: [TokenTool: Set<URL>] = [:]
-    private var worker: Task<TokenMenuReading, Never>?
-    private var historian: Task<(days: [TokenTool: [Int]], rhythm: [Int])?, Never>?
+    private var worker: Task<Void, Never>?
+    private var historian: Task<Void, Never>?
     private var pending = Set<TokenTool>()
     private var delay: Task<Void, Never>?
     private var rotation: Task<Void, Never>?
