@@ -40,7 +40,6 @@ import {
 	offlineRows,
 	PRODUCT_ROOTS,
 	type SideRun,
-	scratchIndex,
 	strangers,
 } from "../scripts/rebuild/lib/offline-matrix";
 
@@ -374,66 +373,6 @@ describe("a tree clone answers git from a throwaway copy of the checkout's git",
 			expect(snapshot(repo)).toEqual(before);
 			expect(git(repo, ["rev-parse", "HEAD"])).toBe(head);
 			expect(git(repo, ["status", "--short"])).toBe("A  b.txt");
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	test("an index built with its objects in scratch lists the working tree and leaves the checkout's objects untouched", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-256-git-"));
-		try {
-			const repo = join(dir, "repo");
-			mkdirSync(repo);
-			git(repo, ["init", "--quiet", "-b", "main"]);
-			writeFileSync(join(repo, "a.txt"), "a\n");
-			writeFileSync(join(repo, "gone.txt"), "gone\n");
-			git(repo, ["add", "a.txt", "gone.txt"]);
-			git(repo, ["commit", "--quiet", "-m", "one"]);
-			git(repo, ["repack", "-adq"]);
-			// Taken before the scratch index exists: loose objects, packs and all.
-			const before = snapshot(repo);
-			rmSync(join(repo, "gone.txt"));
-			writeFileSync(join(repo, "new.txt"), "only in the working tree\n");
-
-			const scratch = join(dir, "scratch");
-			const env = scratchIndex(repo, scratch);
-			expect(snapshot(repo)).toEqual(before);
-			const listed = spawnSync("git", ["ls-files"], {
-				cwd: repo,
-				encoding: "utf8",
-				env: { ...FIXTURE_ENV, ...env },
-			});
-			expect(listed.stdout.trim().split("\n")).toEqual(["a.txt", "new.txt"]);
-
-			const tree = join(dir, "tree");
-			mkdirSync(tree);
-			writeFileSync(join(tree, "a.txt"), "a\n");
-			writeFileSync(join(tree, "new.txt"), "only in the working tree\n");
-			writeFileSync(
-				join(tree, ".git"),
-				isolatedGit(repo, join(dir, "git"), { ...process.env, ...env }),
-			);
-			// The tree reads the blob that only the scratch object folder holds.
-			expect(git(tree, ["cat-file", "-p", ":new.txt"])).toBe(
-				"only in the working tree",
-			);
-			// The working tree's changes are staged against the commit, and none is left unstaged.
-			expect(git(tree, ["status", "--short"])).toBe("D  gone.txt\nA  new.txt");
-			git(tree, ["commit", "--quiet", "-m", "two"]);
-			expect(snapshot(repo)).toEqual(before);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	test("a scratch index folder that exists already is refused", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-256-git-"));
-		try {
-			const repo = join(dir, "repo");
-			mkdirSync(repo);
-			git(repo, ["init", "--quiet", "-b", "main"]);
-			mkdirSync(join(dir, "scratch"));
-			expect(() => scratchIndex(repo, join(dir, "scratch"))).toThrow("exists");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

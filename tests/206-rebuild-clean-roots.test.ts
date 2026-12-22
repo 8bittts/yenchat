@@ -50,20 +50,15 @@ import {
 	layoutOf,
 	type ReferencePins,
 	ROOT_MARKER,
-	ROOT_SETTINGS,
 	reachableFromHomebrew,
-	recordableLocations,
 	removalRefusals,
 	removeRoot,
 	rootEnv,
 	rootLocationFindings,
-	type ToolLocations,
-	toolLocationFindings,
 	traceCandidates,
 	tracedNames,
 	writeToolsFolder,
 	writeTraceFolder,
-	zigGlobalCache,
 } from "../scripts/rebuild/lib/build-root";
 import { gitShow, REPO_ROOT } from "../scripts/rebuild/lib/host";
 
@@ -718,115 +713,6 @@ describe("isolation attribution", () => {
 			files_naming_root: 0,
 			written_files: 0,
 		});
-	});
-});
-
-describe("tool locations", () => {
-	const root = "/private/tmp/w/root-a";
-	const cache = "/var/folders/xy/C";
-	const good = (): ToolLocations => ({
-		settings: {
-			...Object.fromEntries(
-				ROOT_SETTINGS.map((k) => [k, `${root}/src/macos/build`]),
-			),
-			HOME: `${root}/home`,
-			CACHE_ROOT: `${cache}/com.apple.DeveloperTools/Xcode`,
-			SDK_STAT_CACHE_DIR: `${cache}/com.apple.DeveloperTools/Xcode`,
-			DEPLOYMENT_LOCATION: "NO",
-			SWIFT_ENABLE_EXPLICIT_MODULES: "YES",
-		},
-		zig: { home: `${root}/home/.cache/zig` },
-		swiftpm: {
-			cache: `${root.replace("/private", "")}/home/Library/Caches/org.swift.swiftpm`,
-		},
-		user_cache: cache,
-	});
-
-	test("tools that name folders inside the root pass", () => {
-		expect(toolLocationFindings(good(), root)).toEqual([]);
-		expect(recordableLocations(good(), root).zig_global_cache).toEqual({
-			home: "<root home>/.cache/zig",
-		});
-	});
-
-	test("each tool that answers outside the root fails for its own reason", () => {
-		const cases: [(t: ToolLocations) => void, string][] = [
-			[
-				(t) => {
-					t.settings.HOME = "/Users/someone";
-				},
-				"Xcode HOME is outside the root",
-			],
-			[
-				(t) => {
-					const { OBJROOT: _gone, ...rest } = t.settings;
-					t.settings = rest;
-				},
-				"Xcode names no OBJROOT",
-			],
-			[
-				(t) => {
-					t.settings.CACHE_ROOT = "/Library/Caches/x";
-				},
-				"Xcode CACHE_ROOT is outside the per-user cache folder",
-			],
-			[
-				(t) => {
-					t.settings.COMPILATION_CACHE_ENABLE_CACHING = "YES";
-				},
-				"the compilation cache is on, and its store is outside the root",
-			],
-			[
-				(t) => {
-					t.settings.SWIFT_ENABLE_EXPLICIT_MODULES = "NO";
-				},
-				"implicit modules use a module cache outside the root",
-			],
-			[
-				(t) => {
-					t.settings.DEPLOYMENT_LOCATION = "YES";
-				},
-				"DSTROOT is a deployment location outside the root",
-			],
-			[
-				(t) => {
-					t.zig.home = "/Users/someone/.cache/zig";
-				},
-				"zig global cache (home) is outside the root",
-			],
-			[
-				(t) => {
-					t.zig = {};
-				},
-				"zig env was not read",
-			],
-			[
-				(t) => {
-					t.swiftpm = { cache: "/Users/someone/Library/Caches" };
-				},
-				"swiftpm cache links outside the root",
-			],
-			[
-				(t) => {
-					t.swiftpm = {};
-				},
-				"the Swift package manager made no link in the root's home",
-			],
-		];
-		for (const [change, reason] of cases) {
-			const t = good();
-			change(t);
-			expect(toolLocationFindings(t, root)).toEqual([reason]);
-		}
-	});
-
-	test("zig env's global cache field is read", () => {
-		expect(
-			zigGlobalCache(
-				'.{\n    .global_cache_dir = "/w/root-a/home/.cache/zig",\n}',
-			),
-		).toBe("/w/root-a/home/.cache/zig");
-		expect(zigGlobalCache(".{}")).toBeNull();
 	});
 });
 

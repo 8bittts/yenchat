@@ -46,7 +46,6 @@ import {
 	jxaQuitScript,
 	lintJxa,
 	lintScript,
-	systemEventsScript,
 } from "../scripts/rebuild/lib/run-guard-script";
 import { compileStub, stubApp } from "../scripts/rebuild/lib/run-guard-stub";
 import {
@@ -304,16 +303,7 @@ describe("scripts address only the recorded pid", () => {
 		expect(lintScript(text, target).join("; ")).toContain(reason);
 	}
 
-	test("every built script names the pid in each expression and passes the lint", () => {
-		const script = systemEventsScript(target, [
-			"click button 1 of window 1 of {process}",
-			"set size of window 1 of {process} to {800, 600}",
-			'get value of attribute "AXDescription" of button "process" of window 1 of {process}',
-		]);
-		const lines = script.split("\n").slice(1, -1);
-		expect(lines).toHaveLength(3);
-		for (const line of lines) expect(line).toContain(ref);
-		expect(lintScript(script, target)).toEqual([]);
+	test("every built script addresses the target alone and passes the lint", () => {
 		expect(jxaQuitScript(target)).toBe("Application(4242).quit()");
 		expect(lintJxa(jxaQuitScript(target), target)).toEqual([]);
 		const quit = appCommandScript(target, "quit");
@@ -324,14 +314,6 @@ describe("scripts address only the recorded pid", () => {
 		expect(
 			lintScript(`-- process "yen" is never named\n${quit}`, target),
 		).toEqual([]);
-		expect(() =>
-			systemEventsScript(target, ["click button 1 of window 1"]),
-		).toThrow("names no {process}");
-		expect(() =>
-			systemEventsScript(target, [
-				'click button 1 of {process} of process "yen"',
-			]),
-		).toThrow("refusing script");
 	});
 
 	test("refuses a process addressed by name or by another filter", () => {

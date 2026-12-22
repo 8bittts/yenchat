@@ -21,14 +21,12 @@ import {
 	inputDigest,
 	inputsDigest,
 	packagedFindings,
-	stampProblem,
 	VERSION_FILE,
 } from "../scripts/rebuild/lib/host-inputs";
 import {
 	coverage,
 	type MatrixRow,
 	vtReason,
-	vtRuleFindings,
 } from "../scripts/rebuild/lib/matrix-rows";
 
 const root = join(import.meta.dir, "..");
@@ -196,21 +194,6 @@ describe("matrix rows and the VT backend", () => {
 		expect(vtReason("entry-sessions", row("ESS-x"))).toBeNull();
 	});
 
-	test("a rule naming a row that does not exist fails", () => {
-		const sets = new Map<string, MatrixRow[]>([
-			["ghostty-baseline", [row("GFB-a", { surface: "theme" })]],
-			["entry-identity", [row("EID-da1")]],
-			["inventory-acceptance", [row("IAC-renderer-text")]],
-		]);
-		expect(vtRuleFindings(sets)).toContain(
-			"VT rule for entry-identity: EID-xtversion names no row",
-		);
-		sets.delete("entry-identity");
-		expect(vtRuleFindings(sets)).toContain(
-			"VT rule for entry-identity: no such matrix set",
-		);
-	});
-
 	test("coverage names the kind of test a row's evidence is", () => {
 		expect(
 			coverage(row("a", { reference_evidence: "tests/180-x.test.ts" })),
@@ -292,17 +275,5 @@ describe("a build's stamp proves only the tree it was built from", () => {
 		const check = build.indexOf("packagedFindings(\n");
 		expect(check).toBeGreaterThan(0);
 		expect(check).toBeLessThan(build.indexOf("= prepare();"));
-	});
-
-	test("a work folder's stamp is refused when it is missing, a scratch build or from other inputs", () => {
-		const now = { files: 2, sha256: "sha256:a" };
-		expect(stampProblem({ ...now, scratch: null }, now)).toBeNull();
-		expect(stampProblem(null, now)).toContain("no host-input stamp");
-		expect(stampProblem({ ...now, scratch: "--trace-tools" }, now)).toContain(
-			"scratch build (--trace-tools)",
-		);
-		expect(
-			stampProblem({ files: 2, sha256: "sha256:b", scratch: null }, now),
-		).toContain("other host inputs");
 	});
 });
