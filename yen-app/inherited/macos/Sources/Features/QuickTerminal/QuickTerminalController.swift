@@ -497,7 +497,6 @@ class QuickTerminalController: BaseTerminalController {
         // Run the animation that moves our window into the proper place and makes
         // it visible.
         SlidingUtilityPanel.transition(
-            .entering,
             duration: SlidingUtilityPanel.animationDuration(
                 configuredDuration: derivedConfig.quickTerminalAnimationDuration
             ),
@@ -627,7 +626,6 @@ class QuickTerminalController: BaseTerminalController {
         window.level = .popUpMenu
 
         SlidingUtilityPanel.transition(
-            .exiting,
             duration: SlidingUtilityPanel.animationDuration(
                 configuredDuration: derivedConfig.quickTerminalAnimationDuration
             ),

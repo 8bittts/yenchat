@@ -283,7 +283,6 @@ describe("the host's own copies of upstream app files", () => {
 			sharedMotion.match(/NSAnimationContext\.runAnimationGroup/g),
 		).toHaveLength(1);
 		// Single ease-in timing for BOTH enter and exit (vendor Quick Terminal).
-		expect(sharedMotion).toContain("case .entering, .exiting:");
 		expect(sharedMotion).toContain("CAMediaTimingFunction(name: .easeIn)");
 		expect(sharedMotion).not.toContain("easeOut");
 		expect(sharedMotion).not.toContain("easeInEaseOut");
@@ -318,7 +317,7 @@ describe("the host's own copies of upstream app files", () => {
 		expect(edgeReveal).toContain(
 			"self.animator().alphaValue = entering ? 1 : 0",
 		);
-		expect(edgeReveal).toContain("root.animator().layoutSubtreeIfNeeded()");
+		expect(edgeReveal).toContain("self.animator().layoutSubtreeIfNeeded()");
 		// Rest frames are placed without animation, flush inside the window.
 		expect(edgeReveal).toContain("panel.setFrame(frame, display: true)");
 		expect(edgeReveal).toContain("window.contentLayoutRect");
@@ -395,12 +394,9 @@ describe("the host's own copies of upstream app files", () => {
 			),
 			"utf8",
 		);
-		expect(quickTerminal).toMatch(
-			/SlidingUtilityPanel\.transition\(\s*\.entering/,
-		);
-		expect(quickTerminal).toMatch(
-			/SlidingUtilityPanel\.transition\(\s*\.exiting/,
-		);
+		expect(
+			quickTerminal.match(/SlidingUtilityPanel\.transition\(/g),
+		).toHaveLength(2);
 		expect(quickTerminal).not.toContain("NSAnimationContext.runAnimationGroup");
 		for (const retired of [
 			"windowAnchoredFrameSize",

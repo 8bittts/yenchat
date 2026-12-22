@@ -147,7 +147,7 @@
 +        isHandlingResize = true
 @@ -436,0 +471 @@
 +        isHandlingResize = false
-@@ -464,9 +499,13 @@
+@@ -464,9 +499,12 @@
 -        NSAnimationContext.runAnimationGroup({ context in
 -            context.duration = derivedConfig.quickTerminalAnimationDuration
 -            context.timingFunction = .init(name: .easeIn)
@@ -158,7 +158,6 @@
 -                closedFrame: closedFrame)
 -        }, completionHandler: {
 +        SlidingUtilityPanel.transition(
-+            .entering,
 +            duration: SlidingUtilityPanel.animationDuration(
 +                configuredDuration: derivedConfig.quickTerminalAnimationDuration
 +            ),
@@ -170,17 +169,17 @@
 +                    closedFrame: closedFrame)
 +            },
 +            completion: {
-@@ -486,0 +526,3 @@
+@@ -486,0 +525,3 @@
 +                // The slide ends where its display was when it started.
 +                self.returnToEdge()
 +
-@@ -502 +544 @@
+@@ -502 +543 @@
 -                    // shown on a screen that has no other Ghostty windows, it takes
 +                    // shown on a screen that has no other YEN windows, it takes
-@@ -504 +546 @@
+@@ -504 +545 @@
 -                    // https://github.com/ghostty-org/ghostty/issues/2409
 +                    // https://github.com/yen-org/yen/issues/2409
-@@ -587,9 +629,16 @@
+@@ -587,9 +628,15 @@
 -        NSAnimationContext.runAnimationGroup({ context in
 -            context.duration = derivedConfig.quickTerminalAnimationDuration
 -            context.timingFunction = .init(name: .easeIn)
@@ -191,7 +190,6 @@
 -                closedFrame: window.frame)
 -        }, completionHandler: {
 +        SlidingUtilityPanel.transition(
-+            .exiting,
 +            duration: SlidingUtilityPanel.animationDuration(
 +                configuredDuration: derivedConfig.quickTerminalAnimationDuration
 +            ),
@@ -206,40 +204,41 @@
 +            // Called back during the slide, the window stays open.
 +            guard !self.visible else { return }
 +
-@@ -613,4 +661,0 @@
+@@ -613,4 +659,0 @@
 -        // If our window is not visible, then no need to sync the appearance yet.
 -        // Some APIs such as window blur have no effect unless the window is visible.
 -        guard window.isVisible else { return }
 -
-@@ -619,2 +664,6 @@
+@@ -619,7 +662,6 @@
 -        if !isBackgroundOpaque && (self.derivedConfig.backgroundOpacity < 1 || derivedConfig.backgroundBlur.isGlassStyle) {
 -            window.isOpaque = false
+-
+-            // This is weird, but we don't use ".clear" because this creates a look that
+-            // matches Terminal.app much more closer. This lets users transition from
+-            // Terminal.app more easily.
+-            window.backgroundColor = .white.withAlphaComponent(0.001)
 +        let transparent = !isBackgroundOpaque &&
 +            (self.derivedConfig.backgroundOpacity < 1 || derivedConfig.backgroundBlur.isGlassStyle)
 +        let color = preferredBackgroundColor ?? NSColor(yen.config.backgroundColor)
 +        (window as? QuickTerminalWindow)?.applyTerminalFacingCorners(
 +            for: fullscreenStyle?.isFullscreen == true ? nil : position,
 +            fill: transparent ? nil : color.withAlphaComponent(1))
-@@ -622,4 +671 @@
--            // This is weird, but we don't use ".clear" because this creates a look that
--            // matches Terminal.app much more closer. This lets users transition from
--            // Terminal.app more easily.
--            window.backgroundColor = .white.withAlphaComponent(0.001)
-+        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: preferredBackgroundColor)
-@@ -627,6 +673,3 @@
+@@ -627,7 +669 @@
 -            if !derivedConfig.backgroundBlur.isGlassStyle, let app = ghostty.app {
 -                ghostty_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
 -            }
 -        } else {
 -            window.isOpaque = true
 -            window.backgroundColor = .windowBackgroundColor
+-        }
++        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: preferredBackgroundColor)
+@@ -635 +671,4 @@
+-        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: nil)
 +        // The window blur has no effect unless the window is visible.
 +        if transparent, window.isVisible, !derivedConfig.backgroundBlur.isGlassStyle, let app = yen.app {
 +            yen_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
-@@ -634,2 +676,0 @@
--
--        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: nil)
-@@ -648,9 +688,0 @@
++        }
+@@ -648,9 +686,0 @@
 -    private func showNoNewTabAlert() {
 -        guard let window else { return }
 -        let alert = NSAlert()
@@ -249,43 +248,43 @@
 -        alert.alertStyle = .warning
 -        alert.beginSheetModal(for: window)
 -    }
-@@ -665 +697 @@
+@@ -665 +695 @@
 -        showNoNewTabAlert()
 +        NewTabRefusal.quickTerminal.post(in: window)
-@@ -668 +700 @@
+@@ -668 +698 @@
 -    @IBAction func toggleGhosttyFullScreen(_ sender: Any) {
 +    @IBAction func toggleYENFullScreen(_ sender: Any) {
-@@ -670 +702 @@
+@@ -670 +700 @@
 -        ghostty.toggleFullscreen(surface: surface)
 +        yen.toggleFullscreen(surface: surface)
-@@ -675 +707 @@
+@@ -675 +705 @@
 -        ghostty.toggleTerminalInspector(surface: surface)
 +        yen.toggleTerminalInspector(surface: surface)
-@@ -688 +720 @@
+@@ -688 +718 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -711,0 +744 @@
+@@ -711,0 +742 @@
 +        saveScreenState(exitFullscreen: false)
-@@ -715 +748 @@
+@@ -715 +746 @@
 -    @objc private func ghosttyConfigDidChange(_ notification: Notification) {
 +    @objc private func yenConfigDidChange(_ notification: Notification) {
-@@ -722,2 +755,2 @@
+@@ -722,2 +753,2 @@
 -            Notification.Name.GhosttyConfigChangeKey
 -        ] as? Ghostty.Config else { return }
 +            Notification.Name.YENConfigChangeKey
 +        ] as? YEN.Config else { return }
-@@ -730 +763 @@
+@@ -730 +761 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(config, preferredBackgroundColor: nil)
 +        terminalViewContainer?.yenConfigDidChange(config, preferredBackgroundColor: preferredBackgroundColor)
-@@ -734 +767 @@
+@@ -734 +765 @@
 -        guard let surfaceView = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let surfaceView = notification.object as? YEN.SurfaceView else { return }
-@@ -738 +771 @@
+@@ -738 +769 @@
 -        showNoNewTabAlert()
 +        NewTabRefusal.quickTerminal.post(in: window)
-@@ -748 +781 @@
+@@ -748 +779 @@
 -        let backgroundBlur: Ghostty.Config.BackgroundBlur
 +        let backgroundBlur: YEN.Config.BackgroundBlur
-@@ -760 +793 @@
+@@ -760 +791 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {

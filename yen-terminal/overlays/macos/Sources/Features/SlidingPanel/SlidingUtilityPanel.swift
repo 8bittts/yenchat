@@ -4,15 +4,10 @@ import QuartzCore
 /// Native Quick Terminal motion contract for every YEN sliding surface:
 /// fixed geometry, rigid translation, alpha fade, 0.2 seconds, and ease-in in
 /// both directions. Quick Terminal moves its window past the screen edge; the
-/// Git drawer, Scratchpad and transient Tab Sidebar reveal from behind a
-/// terminal window edge through `EdgeRevealView`.
+/// transient Tab Sidebar reveals from behind a terminal window edge through
+/// `EdgeRevealView`.
 @MainActor
 enum SlidingUtilityPanel {
-    enum Phase {
-        case entering
-        case exiting
-    }
-
     nonisolated static let defaultAnimationDuration: TimeInterval = 0.2
 
     nonisolated static func animationDuration(
@@ -33,14 +28,13 @@ enum SlidingUtilityPanel {
         )
     }
 
-    /// The only animation envelope used by Quick Terminal, Git Drawer,
-    /// transient Tab Sidebar, and Scratchpad. Ghostty's Quick Terminal is the
-    /// reference: both directions use one fixed geometry transition, alpha,
-    /// and an ease-in curve. A zero-duration animation context preserves this
+    /// The only animation envelope used by Quick Terminal and the transient
+    /// Tab Sidebar. Ghostty's Quick Terminal is the reference: both directions
+    /// use one fixed geometry transition, alpha, and an ease-in curve.
+    /// A zero-duration animation context preserves this
     /// exact sequence for Reduce Motion without invoking an animator proxy
     /// outside a context (which could pick up AppKit's default duration).
     static func transition(
-        _ phase: Phase,
         duration: TimeInterval,
         changes: () -> Void,
         completion: (@MainActor @Sendable () -> Void)? = nil
@@ -53,16 +47,8 @@ enum SlidingUtilityPanel {
         }
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = duration
-            context.timingFunction = timingFunction(for: phase)
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             changes()
         }, completionHandler: completionHandler)
     }
-
-    private static func timingFunction(for phase: Phase) -> CAMediaTimingFunction {
-        switch phase {
-        case .entering, .exiting:
-            CAMediaTimingFunction(name: .easeIn)
-        }
-    }
-
 }

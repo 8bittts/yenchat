@@ -1321,9 +1321,8 @@ test("the Quick Terminal has its color before it slides in", () => {
 		"slide-color",
 		[
 			`enum SlidingUtilityPanel {
-    enum Direction { case entering }
     static func animationDuration(configuredDuration: Double) -> Double { configuredDuration }
-    static func transition(_: Direction, duration: Double, changes: () -> Void, completion: @escaping () -> Void) { print("slide") }
+    static func transition(duration: Double, changes: () -> Void, completion: @escaping () -> Void) { print("slide") }
 }
 struct QuickTerminalPosition {
     func setInitial(in: NSWindow, on: NSScreen, terminalSize: Int, closedFrame: NSRect?) {}
@@ -1371,10 +1370,9 @@ let NSApp = App()
 final class AppDelegate { let hiddenState: Int? = 1 }
 /// Moves like the window server: a running slide sets its own frame at the end.
 enum SlidingUtilityPanel {
-    enum Phase { case entering, exiting }
     nonisolated(unsafe) static var running: [() -> Void] = []
     static func animationDuration(configuredDuration: Double) -> Double { configuredDuration }
-    static func transition(_ phase: Phase, duration: Double, changes: () -> Void, completion: @escaping () -> Void) {
+    static func transition(duration: Double, changes: () -> Void, completion: @escaping () -> Void) {
         changes()
         running.append(completion)
     }

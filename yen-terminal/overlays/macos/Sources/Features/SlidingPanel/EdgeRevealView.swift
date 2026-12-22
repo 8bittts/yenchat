@@ -6,10 +6,10 @@ import QuartzCore
 /// Ghostty's Quick Terminal (`QuickTerminalPosition.setInitial`/`setFinal`) keeps
 /// its full size, starts one full extent past the screen edge at alpha 0, and
 /// slides rigidly to rest while fading in, so the screen edge hides it until it
-/// arrives. The Git drawer, Scratchpad and transient Tab Sidebar rest inside a
-/// terminal window, so this view supplies that edge: it clips to its bounds, parks
-/// its content one full extent past `edge`, and slides it to rest through
-/// `SlidingUtilityPanel.transition`, the same envelope Quick Terminal runs.
+/// arrives. The transient Tab Sidebar rests inside a terminal window, so this view
+/// supplies that edge: it clips to its bounds, parks its content one full extent
+/// past `edge`, and slides it to rest through `SlidingUtilityPanel.transition`,
+/// the same envelope Quick Terminal runs.
 ///
 /// The content's extent is constant and never animates from zero, so SwiftUI lays
 /// out once and only translates. `wantsLayer` is scoped to this view, never to a
@@ -19,9 +19,13 @@ import QuartzCore
 final class EdgeRevealView: NSView {
     /// The edge the content hides behind and emerges from.
     enum Edge {
-        case bottom
         case leading
         case trailing
+    }
+
+    enum Phase {
+        case entering
+        case exiting
     }
 
     struct Corners: Equatable {
@@ -36,8 +40,7 @@ final class EdgeRevealView: NSView {
     private var slideConstraint: NSLayoutConstraint?
     private(set) var isRevealed = false
 
-    /// Continuous rounding applied by the clip. The Git drawer rounds the top
-    /// corners that face the terminal; a panel resting flush inside a window
+    /// Continuous rounding applied by the clip. A panel resting flush inside a window
     /// rounds the outer corners it shares with the window to the window's radius.
     var corners: Corners = .none {
         didSet { applyCorners(to: layer) }
@@ -67,8 +70,7 @@ final class EdgeRevealView: NSView {
         return layer
     }
 
-    /// Full size of the content along the slide axis: height for `.bottom`,
-    /// width for `.leading` and `.trailing`.
+    /// The width of the content.
     var extent: CGFloat { extentConstraint?.constant ?? 0 }
 
     /// The offset that parks the content one full extent past `edge`.
@@ -78,41 +80,20 @@ final class EdgeRevealView: NSView {
 
     /// Installs `content` at a constant `extent`, parked behind the edge at alpha 0.
     func embed(_ content: NSView, extent: CGFloat) {
-        for subview in subviews where subview !== content {
-            subview.removeFromSuperview()
-        }
         content.translatesAutoresizingMaskIntoConstraints = false
-        if content.superview !== self {
-            addSubview(content)
-        }
+        addSubview(content)
 
-        let extentConstraint: NSLayoutConstraint
-        let slideConstraint: NSLayoutConstraint
-        let crossAxis: [NSLayoutConstraint]
-        switch edge {
-        case .bottom:
-            extentConstraint = content.heightAnchor.constraint(equalToConstant: extent)
-            slideConstraint = content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -extent)
-            crossAxis = [
-                content.leadingAnchor.constraint(equalTo: leadingAnchor),
-                content.trailingAnchor.constraint(equalTo: trailingAnchor),
-            ]
-        case .leading:
-            extentConstraint = content.widthAnchor.constraint(equalToConstant: extent)
-            slideConstraint = content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -extent)
-            crossAxis = [
-                content.topAnchor.constraint(equalTo: topAnchor),
-                content.bottomAnchor.constraint(equalTo: bottomAnchor),
-            ]
-        case .trailing:
-            extentConstraint = content.widthAnchor.constraint(equalToConstant: extent)
-            slideConstraint = content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: extent)
-            crossAxis = [
-                content.topAnchor.constraint(equalTo: topAnchor),
-                content.bottomAnchor.constraint(equalTo: bottomAnchor),
-            ]
+        let extentConstraint = content.widthAnchor.constraint(equalToConstant: extent)
+        let slideConstraint = switch edge {
+        case .leading: content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -extent)
+        case .trailing: content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: extent)
         }
-        NSLayoutConstraint.activate(crossAxis + [extentConstraint, slideConstraint])
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+            extentConstraint,
+            slideConstraint,
+        ])
         self.extentConstraint = extentConstraint
         self.slideConstraint = slideConstraint
         isRevealed = false
@@ -120,43 +101,40 @@ final class EdgeRevealView: NSView {
     }
 
     /// Vendor `setInitial`: hidden behind the edge at alpha 0, laid out without animation.
-    func park(layoutRoot: NSView? = nil) {
+    func park() {
         isRevealed = false
         slideConstraint?.constant = parkedOffset
         alphaValue = 0
-        (layoutRoot ?? self).layoutSubtreeIfNeeded()
+        layoutSubtreeIfNeeded()
     }
 
     /// At rest and opaque without animation, for re-anchoring a surface already on screen.
-    func showAtRest(layoutRoot: NSView? = nil) {
+    func showAtRest() {
         isRevealed = true
         slideConstraint?.constant = 0
         alphaValue = 1
-        (layoutRoot ?? self).layoutSubtreeIfNeeded()
+        layoutSubtreeIfNeeded()
     }
 
     /// The only enter and exit motion for edge-revealed surfaces: one full extent
     /// of rigid travel plus the alpha fade, inside the shared Quick Terminal
     /// envelope. Reduce Motion passes a zero duration through this same path.
     func slide(
-        _ phase: SlidingUtilityPanel.Phase,
+        _ phase: Phase,
         duration: TimeInterval,
-        layoutRoot: NSView? = nil,
         completion: (@MainActor @Sendable () -> Void)? = nil
     ) {
         let entering = phase == .entering
         isRevealed = entering
         slideConstraint?.constant = entering ? 0 : parkedOffset
-        let root = layoutRoot ?? self
-        root.needsLayout = true
+        needsLayout = true
         SlidingUtilityPanel.transition(
-            phase,
             duration: duration,
             changes: {
                 self.animator().alphaValue = entering ? 1 : 0
                 // `animator().layoutSubtreeIfNeeded()`, not a bare call, is what
                 // plays the constraint change as an animation.
-                root.animator().layoutSubtreeIfNeeded()
+                self.animator().layoutSubtreeIfNeeded()
             },
             completion: completion
         )
@@ -205,8 +183,6 @@ enum EdgeRevealPanelGeometry {
         case .trailing:
             if touchesBottom { mask.insert(.layerMaxXMinYCorner) }
             if touchesTop { mask.insert(.layerMaxXMaxYCorner) }
-        case .bottom:
-            break
         }
         return mask
     }
