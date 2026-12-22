@@ -51,9 +51,6 @@ export class RunGuardRefused extends Error {
 export interface PlanReport {
 	problems: string[];
 	backends: number;
-	ptys: number;
-	sockets: number;
-	provider_logs: number;
 }
 
 export function checkPlan(plan: RunPlan): PlanReport {
@@ -61,12 +58,6 @@ export function checkPlan(plan: RunPlan): PlanReport {
 	return {
 		problems: planProblems(plan, needs),
 		backends: plan.backends.length,
-		ptys: plan.backends.reduce((n, b) => n + b.ptys.length, 0),
-		sockets: plan.backends.reduce((n, b) => n + b.session_sockets.length, 0),
-		provider_logs: plan.backends.reduce(
-			(n, b) => n + b.provider_logs.length,
-			0,
-		),
 	};
 }
 
@@ -116,9 +107,6 @@ export function singleBackendPlan(
 				fixture_home: fixtureHome,
 				config,
 				session_dir: sessions,
-				ptys: [],
-				session_sockets: [],
-				provider_logs: [],
 				env,
 			},
 		],
@@ -205,7 +193,6 @@ export function afterRun(session: GuardSession): AfterReport {
 	const left = leftovers({
 		bundles: session.plan.backends.map((b) => b.bundle),
 		fixtures: session.plan.backends.map((b) => b.fixture_home),
-		socketDirs: session.plan.backends.map((b) => b.fixture_home),
 		harnessPid: session.harness_pid,
 		started: session.started,
 		token: session.token,
@@ -230,5 +217,5 @@ export function afterReceipt(report: AfterReport): string {
 }
 
 export function planReceipt(report: PlanReport): string {
-	return `RAN|run-guard|check-plan backends=${report.backends} ptys=${report.ptys} sockets=${report.sockets} provider_logs=${report.provider_logs} problems=0`;
+	return `RAN|run-guard|check-plan backends=${report.backends} problems=0`;
 }

@@ -2,17 +2,17 @@
 // After a run, no process of this user may run an executable inside the
 // bundle under test or the fixture, work in the fixture, carry the run's
 // token, descend from the harness, or be a pid the run started; and no socket
-// may remain, and no lock file may be held, under the fixture's session and
-// state folders.
+// may remain, and no lock file may be held, under the fixture.
 //
 // A session daemon double-forks and is reparented to launchd, so the parent
 // tree alone misses it; the token and the working folder catch it. `ps`
 // shows no environment for Apple platform binaries such as /bin/zsh, so the
 // token scan sees only the app's own executables.
 
-import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "./host";
+import { resolveReal, within } from "./run-guard-plan";
 import {
 	descendantsOf,
 	type ProcInfo,
@@ -32,8 +32,6 @@ export interface LeftoverOptions {
 	bundles: string[];
 	/** Fixture homes: an executable or working folder inside one is a leftover. */
 	fixtures: string[];
-	/** The fixture's session and state folders, scanned for sockets and lock files. */
-	socketDirs: string[];
 	/** The harness process; any descendant still running is a leftover. */
 	harnessPid: number;
 	/** Every pid the run recorded, with its start time, so a reused pid is not blamed. */
@@ -42,19 +40,9 @@ export interface LeftoverOptions {
 	token: string | null;
 }
 
-function realOrSelf(path: string): string {
-	try {
-		return realpathSync(path);
-	} catch {
-		return path;
-	}
-}
-
 function inside(roots: string[], path: string | null): string | null {
 	if (!path) return null;
-	return (
-		roots.find((root) => path === root || path.startsWith(`${root}/`)) ?? null
-	);
+	return roots.find((root) => within(root, path)) ?? null;
 }
 
 /** Pids of this user whose environment holds `<TOKEN_VARIABLE>=<token>`. */
@@ -76,11 +64,11 @@ function placeProblems(
 	fixtures: string[],
 ): string[] {
 	const problems: string[] = [];
-	const exe = proc.executable ? realOrSelf(proc.executable) : null;
+	const exe = proc.executable ? resolveReal(proc.executable) : null;
 	const where = inside([...bundles, ...fixtures], exe);
 	if (where) problems.push(`process ${proc.pid} runs ${exe}, inside ${where}`);
 	const cwd = processCwd(proc.pid);
-	const cwdRoot = inside(fixtures, cwd ? realOrSelf(cwd) : null);
+	const cwdRoot = inside(fixtures, cwd ? resolveReal(cwd) : null);
 	if (cwdRoot)
 		problems.push(`process ${proc.pid} works in ${cwd}, inside ${cwdRoot}`);
 	return problems;
@@ -97,8 +85,8 @@ function processProblems(
 	options: LeftoverOptions,
 	table: ProcInfo[],
 ): string[] {
-	const bundles = options.bundles.map(realOrSelf);
-	const fixtures = options.fixtures.map(realOrSelf);
+	const bundles = options.bundles.map(resolveReal);
+	const fixtures = options.fixtures.map(resolveReal);
 	const others = table.filter((p) => p.pid !== process.pid);
 	const problems = others.flatMap((p) => placeProblems(p, bundles, fixtures));
 	for (const proc of descendantsOf(options.harnessPid, others))
@@ -136,7 +124,7 @@ function holders(paths: string[]): Map<string, number[]> {
 	for (const line of result.stdout.split("\n")) {
 		if (line.startsWith("p")) pid = Number(line.slice(1));
 		else if (line.startsWith("n")) {
-			const name = realOrSelf(line.slice(1));
+			const name = resolveReal(line.slice(1));
 			out.set(name, [...(out.get(name) ?? []), pid]);
 		}
 	}
@@ -145,13 +133,13 @@ function holders(paths: string[]): Map<string, number[]> {
 
 function fileProblems(options: LeftoverOptions): string[] {
 	const found = { sockets: [] as string[], locks: [] as string[] };
-	for (const dir of options.socketDirs)
+	for (const dir of options.fixtures)
 		if (existsSync(dir)) walkSpecial(dir, found);
 	const held = holders([...found.sockets, ...found.locks]);
 	const problems: string[] = [];
 	for (const path of found.sockets) {
 		if (!existsSync(path)) continue;
-		const pids = held.get(realOrSelf(path)) ?? [];
+		const pids = held.get(resolveReal(path)) ?? [];
 		problems.push(
 			pids.length > 0
 				? `socket ${path} is held by process ${pids.join(", ")}`
@@ -159,7 +147,7 @@ function fileProblems(options: LeftoverOptions): string[] {
 		);
 	}
 	for (const path of found.locks) {
-		const pids = held.get(realOrSelf(path)) ?? [];
+		const pids = held.get(resolveReal(path)) ?? [];
 		if (pids.length > 0)
 			problems.push(`lock file ${path} is held by process ${pids.join(", ")}`);
 	}
@@ -169,7 +157,6 @@ function fileProblems(options: LeftoverOptions): string[] {
 export interface LeftoverReport {
 	problems: string[];
 	processes: number;
-	scanned_dirs: number;
 }
 
 /** Every leftover of the run; an empty list means nothing was left behind. */
@@ -178,6 +165,5 @@ export function leftovers(options: LeftoverOptions): LeftoverReport {
 	return {
 		problems: [...processProblems(options, table), ...fileProblems(options)],
 		processes: table.length,
-		scanned_dirs: options.socketDirs.filter((d) => existsSync(d)).length,
 	};
 }

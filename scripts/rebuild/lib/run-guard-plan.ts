@@ -1,13 +1,11 @@
 // The plan guard of a harness run (`_docs/16-rebuild.md` → Run guards). A
-// run plan names, per backend, the bundle, the fixture home and config, the
-// session folder, the PTYs and session sockets it writes, and the provider
-// logs its token readers read. The guard refuses the plan before anything
-// starts when two backends write one PTY, socket, session folder, fixture or
-// bundle; when a fixture path leaves its root after symlinks; when a provider
-// or token-reader path resolves into the operator's home; when the fixture
-// config does not turn the update feed off, or a config-file it loads leaves
-// the fixture home; or when the environment misses a variable of the
-// shared-Mac list.
+// run plan names, per backend, the bundle, the fixture home, the config, the
+// session folder and the environment. The guard refuses the plan before
+// anything starts when two backends write one session folder, fixture or
+// bundle; when a fixture path leaves its root after symlinks; when the fixture
+// config, or a file it includes, does not keep the update feed off; when an
+// included file leaves the fixture home; or when the environment misses a
+// variable of the shared-Mac list.
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -24,9 +22,6 @@ export interface Backend {
 	fixture_home: string;
 	config: string;
 	session_dir: string;
-	ptys: string[];
-	session_sockets: string[];
-	provider_logs: string[];
 	env: Record<string, string>;
 }
 
@@ -63,7 +58,8 @@ export function resolveReal(path: string): string {
 	return join(resolveReal(parent), basename(absolute));
 }
 
-function within(root: string, path: string): boolean {
+/** Whether a path is a folder or something in it; both resolved. */
+export function within(root: string, path: string): boolean {
 	return path === root || path.startsWith(`${root}/`);
 }
 
@@ -100,19 +96,15 @@ export function configWithRequiredKeys(
 type Writer = { backend: string; kind: string; path: string };
 
 function writers(backend: Backend): Writer[] {
-	const of = (kind: string, paths: string[]) =>
-		paths.map((path) => ({
-			backend: backend.name,
-			kind,
-			path: kind === "PTY" ? resolve(path) : resolveReal(path),
-		}));
 	return [
-		...of("PTY", backend.ptys),
-		...of("session socket", backend.session_sockets),
-		...of("session folder", [backend.session_dir]),
-		...of("fixture home", [backend.fixture_home]),
-		...of("bundle", [backend.bundle]),
-	];
+		["session folder", backend.session_dir],
+		["fixture home", backend.fixture_home],
+		["bundle", backend.bundle],
+	].map(([kind = "", path = ""]) => ({
+		backend: backend.name,
+		kind,
+		path: resolveReal(path),
+	}));
 }
 
 function sharedWriterProblems(backends: Backend[]): string[] {
@@ -121,8 +113,7 @@ function sharedWriterProblems(backends: Backend[]): string[] {
 	for (const [i, a] of all.entries())
 		for (const b of all.slice(i + 1)) {
 			if (a.backend === b.backend) continue;
-			const nested = a.kind !== "PTY" && b.kind !== "PTY";
-			if (a.path === b.path || (nested && overlaps(a.path, b.path)))
+			if (overlaps(a.path, b.path))
 				problems.push(
 					`backends ${a.backend} and ${b.backend} both write ${b.path} (${a.kind}, ${b.kind})`,
 				);
@@ -137,11 +128,6 @@ function fixturePaths(backend: Backend): [string, string][] {
 	return [
 		["config", backend.config],
 		["session folder", backend.session_dir],
-		...backend.session_sockets.map((p): [string, string] => [
-			"session socket",
-			p,
-		]),
-		...backend.provider_logs.map((p): [string, string] => ["provider log", p]),
 		...envPaths,
 	];
 }
@@ -161,9 +147,6 @@ function locationProblems(backend: Backend, plan: RunPlan): string[] {
 		problems.push(
 			`fixture home ${backend.fixture_home} and the operator's home overlap`,
 		);
-	for (const path of backend.provider_logs)
-		if (within(home, resolveReal(path)))
-			problems.push(`provider log ${path} resolves into the operator's home`);
 	for (const [label, path] of fixturePaths(backend))
 		if (!within(root, resolveReal(path)))
 			problems.push(`${label} ${path} resolves outside the fixture home`);

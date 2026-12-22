@@ -463,7 +463,6 @@ describe("the leftover guard finds what a run left behind", () => {
 		return {
 			bundles: [app("Intended", "org.example.runguard.intended").bundle],
 			fixtures: [fixture],
-			socketDirs: [fixture],
 			harnessPid: process.pid,
 			started: [],
 			token: "leftover-token",
@@ -476,7 +475,6 @@ describe("the leftover guard finds what a run left behind", () => {
 		const report = leftovers(options(fixture));
 		expect(report.problems).toEqual([]);
 		expect(report.processes).toBeGreaterThan(0);
-		expect(report.scanned_dirs).toBe(1);
 	});
 
 	test("a stub left running fails by its executable, its parent and its recorded pid", async () => {
@@ -578,7 +576,7 @@ describe("the plan guard refuses a plan before anything starts", () => {
 	const template = SHARED_MAC_ENV;
 	const needs = planRequirements("shared_mac");
 
-	function backend(dir: string, name: string, pty: string): Backend {
+	function backend(dir: string, name: string): Backend {
 		const home = folder(dir, name);
 		const env = fixtureEnvironment(template, home);
 		const config = env.YEN_CONFIG_PATH as string;
@@ -594,9 +592,6 @@ describe("the plan guard refuses a plan before anything starts", () => {
 			fixture_home: home,
 			config,
 			session_dir: sessions,
-			ptys: [pty],
-			session_sockets: [join(sessions, "s.sock")],
-			provider_logs: [join(home, ".claude/projects/a.jsonl")],
 			env,
 		};
 	}
@@ -605,10 +600,7 @@ describe("the plan guard refuses a plan before anything starts", () => {
 		return {
 			host: "shared_mac",
 			operator_home: folder(dir, "operator-home"),
-			backends: [
-				backend(dir, "reference", "/dev/ttys900"),
-				backend(dir, "candidate", "/dev/ttys901"),
-			],
+			backends: [backend(dir, "reference"), backend(dir, "candidate")],
 		};
 	}
 
@@ -622,23 +614,6 @@ describe("the plan guard refuses a plan before anything starts", () => {
 		expect(
 			configWithRequiredKeys("auto-update = on\n", { "auto-update": "off" }),
 		).toBe("auto-update = on\nauto-update = off\n");
-	});
-
-	test("two backends writing one PTY are refused", () => {
-		const p = plan("p-pty");
-		at(p, candidate).ptys = ["/dev/ttys900"];
-		expect(planProblems(p, needs)).toEqual([
-			"backends reference and candidate both write /dev/ttys900 (PTY, PTY)",
-		]);
-	});
-
-	test("two backends writing one session socket are refused", () => {
-		const p = plan("p-sock");
-		const socket = at(p, reference).session_sockets[0] as string;
-		at(p, candidate).session_sockets = [socket];
-		expect(planProblems(p, needs)).toContain(
-			`backends reference and candidate both write ${resolveReal(socket)} (session socket, session socket)`,
-		);
 	});
 
 	test("two backends writing one or nested session folders are refused", () => {
@@ -657,36 +632,11 @@ describe("the plan guard refuses a plan before anything starts", () => {
 	test("a fixture path that leaves its root through a symlink is refused", () => {
 		const p = plan("p-link");
 		const ref = at(p, reference);
-		symlinkSync(folder("p-link", "elsewhere"), join(ref.fixture_home, "logs"));
-		const log = join(ref.fixture_home, "logs/claude.jsonl");
-		ref.provider_logs = [log];
+		symlinkSync(folder("p-link", "elsewhere"), join(ref.fixture_home, "out"));
+		ref.session_dir = join(ref.fixture_home, "out/zmx");
 		expect(planProblems(p, needs)).toEqual([
-			`reference: provider log ${log} resolves outside the fixture home`,
+			`reference: session folder ${ref.session_dir} resolves outside the fixture home`,
 		]);
-	});
-
-	test("a provider log in the operator's home is refused", () => {
-		const p = plan("p-provider");
-		const log = join(p.operator_home, ".claude/projects/a.jsonl");
-		at(p, reference).provider_logs = [log];
-		expect(planProblems(p, needs)).toEqual([
-			`reference: provider log ${log} resolves into the operator's home`,
-			`reference: provider log ${log} resolves outside the fixture home`,
-		]);
-	});
-
-	test("a token reader linked into the operator's home is refused", () => {
-		const p = plan("p-token");
-		const ref = at(p, reference);
-		symlinkSync(
-			folder("p-token", "operator-home", ".codex"),
-			join(ref.fixture_home, "tokens"),
-		);
-		const reader = join(ref.fixture_home, "tokens/sessions.json");
-		ref.provider_logs = [reader];
-		expect(planProblems(p, needs)).toContain(
-			`reference: provider log ${reader} resolves into the operator's home`,
-		);
 	});
 
 	test("a fixture config that includes a file outside the fixture home is refused", () => {
@@ -847,9 +797,6 @@ describe("one entry point runs every guard", () => {
 					fixture_home: home,
 					config: configPath,
 					session_dir: env.YEN_SESSIONS_DIR as string,
-					ptys: [],
-					session_sockets: [],
-					provider_logs: [],
 					env,
 				},
 			],
@@ -864,7 +811,7 @@ describe("one entry point runs every guard", () => {
 		const plan = planFile("c-ok", config);
 		const check = runCli(["check-plan", "--plan", plan]);
 		expect(check.stdout).toBe(
-			"RAN|run-guard|check-plan backends=1 ptys=0 sockets=0 provider_logs=0 problems=0\n",
+			"RAN|run-guard|check-plan backends=1 problems=0\n",
 		);
 		expect(check.status).toBe(0);
 

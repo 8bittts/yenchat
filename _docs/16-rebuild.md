@@ -661,7 +661,7 @@ bun scripts/rebuild/15-run-guard.ts after --state <file> [--harness-pid <pid>] [
 - **Write.** `before` hashes the operator's roots, copies the fixture and plants canaries; `after` fails on any difference and names the path.
   The operator's live app writes its session folder and its preference file, so use `--quiet`, which starts only after every root stays unchanged for that long.
 - **Leftover.** After a run no process, socket or held lock of the run may remain.
-- **Plan.** A plan is refused when 2 apps share a writer, a path leaves the fixture home, or a provider log is a real one.
+- **Plan.** A plan is refused when 2 apps share a writer, a path leaves the fixture home, or an included config turns the update feed on.
 
 A pass does not cover a write that is undone, a read, or a store with no digest: the keychain, the grants, LaunchServices and the clipboard.
 `tests/207-rebuild-run-guards.test.ts` makes each mistake for real.
