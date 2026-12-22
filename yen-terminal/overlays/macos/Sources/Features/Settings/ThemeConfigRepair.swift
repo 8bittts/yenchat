@@ -128,8 +128,18 @@ enum ThemeConfigRepair {
         // An existing file that cannot be read is never overwritten.
         guard let contents = try? ManagedConfigFile.read(environment.configPath) ?? "" else { return false }
 
+        // A theme behind a link with no target is away, not gone.
+        let isAway: (String) -> Bool = { reference in
+            var path = (environment.userThemesDirectory as NSString).appendingPathComponent(reference)
+            while path != "/", !path.isEmpty {
+                if ManagedConfigFile.exists(path) { return !fileManager.fileExists(atPath: path) }
+                path = (path as NSString).deletingLastPathComponent
+            }
+            return false
+        }
         let themeResolves: (String) -> Bool = { reference in
-            [environment.userThemesDirectory, environment.bundledThemesDirectory].contains { directory in
+            if reference != defaultThemeName, isAway(reference) { return true }
+            return [environment.userThemesDirectory, environment.bundledThemesDirectory].contains { directory in
                 var isDirectory: ObjCBool = false
                 let path = (directory as NSString).appendingPathComponent(reference)
                 return fileManager.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
