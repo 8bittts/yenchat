@@ -181,12 +181,11 @@ enum PersistentSessions {
             do {
                 try manager.createDirectory(atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                 let staging = (directory as NSString).appendingPathComponent(".zmx-\(UUID().uuidString)")
+                // Whatever fails below, such as a full disk, leaves no copy behind.
+                defer { try? manager.removeItem(atPath: staging) }
                 try manager.copyItem(atPath: bundled, toPath: staging)
                 try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staging)
-                if rename(staging, target) != 0 {
-                    try? manager.removeItem(atPath: staging)
-                    guard manager.isExecutableFile(atPath: target) else { return nil }
-                }
+                guard rename(staging, target) == 0 || manager.isExecutableFile(atPath: target) else { return nil }
             } catch {
                 return nil
             }
