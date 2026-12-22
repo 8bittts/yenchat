@@ -207,10 +207,9 @@ describe("guest capture helpers", () => {
 
 describe("guest runtime capture runner", () => {
 	const modes: GuestMode[] = [
-		{ role: "reference", sessionsOn: false, entryShell: "zsh" },
-		{ role: "candidate", sessionsOn: false, entryShell: "zsh" },
-		{ role: "candidate", sessionsOn: true, entryShell: "zsh" },
-		{ role: "candidate", sessionsOn: false, entryShell: "bash" },
+		{ sessionsOn: false, entryShell: "zsh" },
+		{ sessionsOn: true, entryShell: "zsh" },
+		{ sessionsOn: false, entryShell: "bash" },
 	];
 
 	test("the pushed sources hold every module the guest harness imports", () => {
@@ -247,7 +246,7 @@ describe("guest runtime capture runner", () => {
 			}
 			const capture = steps.find((s) => s.name === "rc-capture")?.script ?? "";
 			expect(capture).toContain("04-capture-runtime.ts --guest");
-			expect(capture).toContain(`--role ${mode.role}`);
+			expect(capture).toContain("--role candidate");
 			expect(capture.includes("--sessions on")).toBe(mode.sessionsOn);
 			expect(capture.includes("--entry-shell bash")).toBe(
 				mode.entryShell === "bash",
@@ -258,7 +257,6 @@ describe("guest runtime capture runner", () => {
 	test("the log step keeps the Accessibility requests and the reload signal lines", () => {
 		const logs =
 			captureSteps("0".repeat(64), "1".repeat(64), {
-				role: "candidate",
 				sessionsOn: false,
 				entryShell: "zsh",
 			}).find((s) => s.name === "rc-logs")?.script ?? "";

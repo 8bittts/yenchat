@@ -13,7 +13,7 @@
 // its clone was deleted (`withGuestMark`).
 //
 // Usage:
-//   bun scripts/rebuild/102-guest-runtime-capture.ts --run --app reference|candidate
+//   bun scripts/rebuild/102-guest-runtime-capture.ts --run --app candidate
 //     [--sessions on] [--entry-shell bash] --ssh <target> --work <scratch dir>
 //     --forbid <user>,<host> --verify <YENVerify.app>
 //   bun scripts/rebuild/102-guest-runtime-capture.ts [--check] [--forbid <user>,<host>]
@@ -28,11 +28,7 @@ import {
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
 import { pullScratch } from "./28-guest-run";
 import { factsDigest, withFactsDigest } from "./lib/capture-digest";
-import {
-	type CaptureRole,
-	GUEST_CAPTURE_DIR,
-	guestCapturePath,
-} from "./lib/guest-capture";
+import { GUEST_CAPTURE_DIR, guestCapturePath } from "./lib/guest-capture";
 import { copyInput, guestBlock, runCopy } from "./lib/guest-copy-run";
 import { writeGuestRecord } from "./lib/guest-record";
 import {
@@ -60,14 +56,12 @@ export const GUEST_TOOL_PATHS = [
 ];
 
 export interface GuestMode {
-	role: CaptureRole;
 	sessionsOn: boolean;
 	entryShell: "zsh" | "bash";
 }
 
-/** The clone id of one of the four runs. */
-export function runIdOf(mode: GuestMode): string {
-	if (mode.role === "reference") return "rc-ref";
+/** The clone id of one of the three runs. */
+function runIdOf(mode: GuestMode): string {
 	if (mode.sessionsOn) return "rc-on";
 	return mode.entryShell === "bash" ? "rc-bash" : "rc-off";
 }
@@ -87,7 +81,7 @@ echo "marker=rc-tools"
 
 function modeArgs(mode: GuestMode): string {
 	return [
-		`--role ${mode.role}`,
+		"--role candidate",
 		mode.sessionsOn ? "--sessions on" : "",
 		mode.entryShell === "bash" ? "--entry-shell bash" : "",
 	]
@@ -178,40 +172,27 @@ function toolsArchive(scratch: string): Buffer {
 	return readFileSync(tgz);
 }
 
-/** The commit each app's verify copy must carry: the pinned 1.313 or the signed candidate. */
-function expectedCommit(role: CaptureRole): string {
-	if (role === "reference") {
-		const ref = JSON.parse(
-			readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
-		) as { app: { info_plist_commit: string } };
-		return ref.app.info_plist_commit;
-	}
-	return signedCommit();
-}
+/** The committed record of one run. */
+const recordOf = (mode: GuestMode) =>
+	guestCapturePath("candidate", mode.sessionsOn, mode.entryShell);
 
 function modeOf(): GuestMode {
-	const role = argValue("--app");
-	if (role !== "reference" && role !== "candidate")
-		throw new Error("--app reference|candidate");
+	if (argValue("--app") !== "candidate") throw new Error("--app candidate");
 	const sessions = argValue("--sessions") ?? "off";
 	if (sessions !== "on" && sessions !== "off")
 		throw new Error("--sessions on|off");
 	const shell = argValue("--entry-shell") ?? "zsh";
 	if (shell !== "zsh" && shell !== "bash")
 		throw new Error("--entry-shell zsh|bash");
-	const mode = {
-		role,
-		sessionsOn: sessions === "on",
-		entryShell: shell,
-	} as const;
-	guestCapturePath(mode.role, mode.sessionsOn, mode.entryShell);
+	const mode = { sessionsOn: sessions === "on", entryShell: shell } as const;
+	recordOf(mode);
 	return mode;
 }
 
 function runOne(): void {
 	const mode = modeOf();
 	const runId = runIdOf(mode);
-	const input = copyInput(runId, expectedCommit(mode.role));
+	const input = copyInput(runId, signedCommit());
 	const { target, clone, scratch } = input;
 	const tools = toolsArchive(scratch);
 	const path = join(scratch, "capture.json");
@@ -248,7 +229,7 @@ function runOne(): void {
 			}),
 		),
 	);
-	const file = guestCapturePath(mode.role, mode.sessionsOn, mode.entryShell);
+	const file = recordOf(mode);
 	writeGuestRecord(file, record, ran.names, scratch);
 	const logs = ran.seen["rc-logs"] ?? {};
 	const replies =

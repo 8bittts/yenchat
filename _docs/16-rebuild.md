@@ -365,7 +365,7 @@ Inside the clone it runs `04-capture-runtime.ts --guest`, which has no mode for 
 - A record is provisional unless its run had no problem and its clone was deleted.
 
 ```bash
-bun scripts/rebuild/102-guest-runtime-capture.ts --run --app reference|candidate [--sessions on] [--entry-shell bash] <guest arguments> --verify <YENVerify.app>
+bun scripts/rebuild/102-guest-runtime-capture.ts --run --app candidate [--sessions on] [--entry-shell bash] <guest arguments> --verify <YENVerify.app>
 bun scripts/rebuild/102-guest-runtime-capture.ts --check
 bun scripts/rebuild/13-runtime-capture-rows.ts --check
 ```
