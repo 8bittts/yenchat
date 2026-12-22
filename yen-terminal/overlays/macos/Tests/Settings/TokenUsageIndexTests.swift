@@ -361,6 +361,33 @@ struct TokenUsageIndexTests {
         #expect(try index.history(now: now)[.claude]?.suffix(3) == [21, 0, 12])
     }
 
+    /// YEN 1.313 saved finished days with a subagent's parent and Grok's reasoning counted again.
+    @Test func daysSavedUnderTheOldCountingRulesAreReadAgain() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+        let today = Calendar.current.startOfDay(for: Date())
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!, day = TokenRecord.localDay(yesterday)
+        let rollout = TokenTool.codex.root(home: home).appendingPathComponent("rollout-subagent.jsonl")
+        try fm.createDirectory(at: rollout.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(("""
+            {"type":"event_msg","timestamp":"\(yesterday.addingTimeInterval(3600).ISO8601Format())","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1050},"last_token_usage":{"input_tokens":50}}}}
+            """ + "\n").utf8).write(to: rollout)
+        let cache = home.appendingPathComponent("cache")
+        try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+        try SQLiteDatabase(path: cache.appendingPathComponent("history.sqlite").path).execute("""
+            CREATE TABLE totals(tool TEXT,day INTEGER,n INTEGER,PRIMARY KEY(tool,day)) WITHOUT ROWID;
+            CREATE TABLE hours(tool TEXT,day INTEGER,hour INTEGER,n INTEGER,PRIMARY KEY(tool,day,hour)) WITHOUT ROWID;
+            INSERT INTO totals VALUES('\(TokenTool.codex.rawValue)',\(day),1050);
+            INSERT INTO hours VALUES('\(TokenTool.codex.rawValue)',\(day),1,1050);
+            PRAGMA user_version=2;
+            """)
+        let index = TokenUsageIndex(home: home, directory: cache)
+        let now = today.addingTimeInterval(3600)
+        #expect(try index.history(now: now)[.codex]?.last == 50)
+        #expect(try index.rhythm(now: now).reduce(0, +) == 50)
+    }
+
     /// The menu reads the finished day the moment it ends, while a tool can still be writing the
     /// last reply of that day.
     @Test func aDayIsFinalOnlyOnceItsLastRecordsHadTimeToArrive() throws {
