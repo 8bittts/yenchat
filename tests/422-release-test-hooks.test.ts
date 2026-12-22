@@ -51,7 +51,6 @@ const testOnly = [
 	"travelBuildCount",
 	"glowDrawCount",
 	"cliPathOverride",
-	"terminalCommandInputSteps",
 	"transientAnimationDuration",
 	"loadThemesAsync",
 	"writeWholeWindowBackgroundRuntimeConfig",

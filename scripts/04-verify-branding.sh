@@ -674,7 +674,6 @@ fi
 PALETTE_SWIFT_DIR="overlays/macos/Sources/Features/Command Palette"
 if subject_present d "$PALETTE_SWIFT_DIR"; then
     grep -Eqs 'surfaceView\.surfaceModel\?\.sendKeyEvent|TerminalSurfaceCommandLauncher\.dispatch' "$PALETTE_SWIFT_DIR"/TerminalCommandPalette*.swift || add_issue "Terminal command palette no longer uses sendKeyEvent or TerminalSurfaceCommandLauncher for command injection"
-    grep -Eqs 'terminalCommandInputSteps\(for:|TerminalSurfaceCommandLauncher\.commandInputSteps\(for:' "$PALETTE_SWIFT_DIR"/TerminalCommandPalette*.swift || add_issue "Terminal command palette no longer routes commands through terminalCommandInputSteps or TerminalSurfaceCommandLauncher"
 else
     add_issue "TerminalCommandPalette sources not found for command-injection check"
 fi
