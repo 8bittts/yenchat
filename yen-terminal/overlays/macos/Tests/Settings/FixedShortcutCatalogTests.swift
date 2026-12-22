@@ -195,7 +195,6 @@ struct FixedShortcutCatalogTests {
             "Cmd + ,",
             "Option + Space",
             "Cmd + Shift + O",
-            "Cmd + Shift + S",
             "Cmd + Shift + B",
             "Cmd + Shift + J",
             "Cmd + Option + 1-0",

@@ -885,19 +885,13 @@ describe("the help, usage and web facts of the CLI run", () => {
 			"help (commands)",
 			"version",
 			"init",
-			"web",
 			"pane",
 			"usage",
 			"sessions",
-			"browse (files, fm)",
-			"btop (monitor, resources)",
-			"fastfetch (fetch, fast)",
-			"bios",
-			"yengit (lazygit, gitlazy, gityen)",
+			"browse",
 			"config (settings, prefs, preferences)",
 			"config reset",
 			"reload",
-			"update",
 		]);
 		// `y` is a shell function of YEN-launched shells, not a `yen` command.
 		expect(COMMANDS).not.toContain("y");

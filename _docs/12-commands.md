@@ -1,6 +1,6 @@
 # Commands Reference
 
-Every surface a user invokes: the `yen` CLI, shell integration, keyboard shortcuts, palette actions, automation (`+action`, Shortcuts, AppleScript), and the retired commands.
+Every surface a user invokes: the `yen` CLI, shell integration, keyboard shortcuts, palette actions, and automation (`+action`, Shortcuts, AppleScript).
 
 Feature behavior behind a command lives in its owner doc.
 
@@ -22,32 +22,21 @@ Run as `yen <command>`; in YEN shells `browse` also works bare.
 |---------|-------------|--------|
 | `help` (`commands`) | Command listing and usage | Yes |
 | `version` | Version (`yen version`, `yen --version`) | Yes |
-| `init` | Print shell integration for `zsh` or `bash` | Yes |
-| `web` | Native browser: `open [--window\|--split\|--target window\|--target split] [url]`, `back`, `forward`, `reload`, `close`, `status`; contract in `_docs/15-browser.md` | Yes |
+| `init` | Print shell integration for `zsh`, `bash` or `fish` | Yes |
 | `pane` | `cwd <directory>`, `cwd --hook`, `cwd --clear`, `--dry-run`: report an agent's working directory for the pane (`_docs/13-desktop-features.md` → Agent worktrees) | Yes |
 | `usage` | Today's agent tokens per tool, current plan limits and top folders from the token menu's report; `--json` prints the report and `--here` the current folder's tokens. Needs Show Token Usage (`_docs/13-desktop-features.md` → Optional menu and desktop features) | Yes |
 | `sessions` | List persistent pane sessions and report a backend listing error alongside any available results; listing, `attach <id>` and `kill <id>` use the zmx build that created the session. `list --porcelain` prints the versioned machine format, and `list --host <host>` and `attach --host <host> <id>` reach another Mac over ssh with distinct exit codes (`_docs/01-architecture.md` → Persistent sessions, Remote attach) | Yes |
-| `browse` (`files`, `fm`) | File browser without cd-on-quit; works without shell integration | Yes |
+| `browse` | File browser without cd-on-quit; works without shell integration | Yes |
 | `y` | File browser with cd-on-quit; only in YEN-launched shells | Yes |
-| `btop` (`monitor`, `resources`) | System monitor | Yes |
-| `fastfetch` (`fetch`, `fast`) | System info | Yes |
-| `bios` | System info with the YEN BIOS-style logo | Yes |
-| `yengit` (`lazygit`, `gitlazy`, `gityen`) | Git TUI | Yes |
 | `config` (`settings`, `prefs`, `preferences`), `config reset` | Show the config location; reset the config file, not UserDefaults | Yes |
 | `reload` | Reload terminal configuration | Yes |
-| `update` | Check signed release metadata | Yes |
 
 Write aliases as `primary (alias1, alias2)` in every help table and list.
 
 YEN shells define two functions, `y` and `browse`, and no other name, so every other command is the user's own.
-`yen ide` and `yen agents`, with any arguments, print `<name>: retired YEN command; use the dedicated app or current workflow instead` on standard error and exit 127; they print nothing on standard output and start no other process (`tests/340-retired-cli-commands.test.ts`).
-YEN and its CLI never read, write, move or delete `~/.config/yen/ide` or `~/.config/yen/agents`.
+Any other name is an unknown command: `yen <name>` prints `Unknown command: <name>`, points to `yen help` and exits 1 (`tests/340-retired-cli-commands.test.ts`).
+The CLI has no update command; updates live in Settings > General ([13-desktop-features.md](13-desktop-features.md#updates)).
 
-`yengit` uses bundled `lazygit`; `yengit review` prints plain unified diffs through `less` on a terminal.
-Dev mode uses `customizations/vendor/lazygit`; a system copy is used only with `YEN_ALLOW_SYSTEM_BIN_FALLBACK=1`.
-`yengit` (through `lazygit`) and `yengit review` need the system `git`, which is not bundled; on a Mac without the Command Line Tools, macOS offers to install them on first use.
-
-`yen update` verifies `version.json` against `version.sig` with an OpenSSL 3 binary that supports raw Ed25519 (Homebrew, MacPorts, or `YEN_UPDATE_OPENSSL_BIN`); Sparkle still installs.
 `yen +edit-config` opens `~/Library/Application Support/com.yenchat.yen/config.yen`, and a Debug or verify copy opens the same file under its own bundle identifier; what lives there versus `UserDefaults` is in `_docs/13-desktop-features.md` → Settings.
 `yen config reset` deletes the `config.yen` in its own bundle's identifier folder and never a file that an inherited `YEN_CONFIG_PATH` names.
 
@@ -69,7 +58,7 @@ Review the output and add it to the matching startup file; neither init output d
   The engine's loader opens the addendum, which defines `y` and `browse`, sets `YEN_VERSION` and loads the engine's script; change YEN behavior only in the addendum ([01-architecture.md](01-architecture.md#shell-integration)).
 - The addendum loads before the user's `.zshrc` or `.bashrc`, so a user's own `y`, `browse`, alias or option wins, and `y` never calls a user's `rm` or `mktemp` function.
 - Programs resolve from `YEN_BIN_DIR`, then from the `bin` folder beside `YEN_RESOURCES_DIR`; with neither, `y` and `browse` return 127.
-- The prompt keeps the `cursor-style` value: YEN's default for the `cursor` feature is off, as Settings writes it.
+- The prompt keeps the `cursor-style` value, because YEN's default for the `cursor` feature is off.
   `shell-integration-features = cursor` turns on the engine's bar at the prompt.
 - `YEN_VERSION` and `TERM_PROGRAM_VERSION` carry the release name (`2.000`), which the addendum derives from the engine's semantic version (`2.0.0`).
 - The integration starts no program at shell start or on `cd` and prints nothing.
@@ -79,7 +68,8 @@ Review the output and add it to the matching startup file; neither init output d
 
 ## Keyboard Shortcuts
 
-Fixed shortcuts are locked in Settings: `Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + J`, `Cmd + Option + 1-0`.
+Fixed shortcuts are locked in Settings: `Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + B`, `Cmd + Shift + J`, `Cmd + Option + 1-0`.
+`Option + Space` is fixed only while Dictation is on; with Dictation off it is free for another action.
 Every other default is rebindable; Settings mechanics are in `_docs/13-desktop-features.md` → Keyboard Shortcut Settings.
 Before adding a default shortcut, check `KeybindRegistry.defaults`, the fixed handlers in `AppDelegate.swift`, `yen +list-keybinds --default --plain` and this list; reusing one requires migrating the old action, Settings, palette symbols and public docs in the same change.
 
@@ -87,18 +77,17 @@ Before adding a default shortcut, check `KeybindRegistry.defaults`, the fixed ha
 |----------|--------|--------|
 | `Cmd + Shift + P` | Command palette | Yes |
 | `Cmd + ,` | Toggle Settings (fixed) | Yes |
-| `Option + Space` (hold) | Dictation, exact modifier (fixed) | Yes |
+| `Option + Space` (hold) | Dictation, exact modifier (fixed while Dictation is on; off by default) | Yes |
 | `Cmd + Shift + O` | File browser (fixed) | Yes |
-| `Cmd + Shift + S` | Screenshot to file and clipboard (fixed) | Yes |
 | `Cmd + Shift + B` | Tab sidebar (fixed) | Yes |
 | `Cmd + Shift + J` | Scratchpad (fixed) | Yes |
 | `Cmd + Option + 1` … `0` | Layouts: Single Pane, Three Columns, Right Stack, Bottom Stack, Quad, Eastward 1-3, Eastward 2-1, Eastward 2-3, Center Stage, Three Column Bottom (fixed) | Yes |
-| `` Ctrl + ` `` | Quick Terminal | Yes |
+| `` Ctrl + ` `` | Quick Terminal while YEN is active; Settings > Shortcuts can make it work from any app | Yes |
 | `Cmd + Shift + U`, `Cmd + Ctrl + Shift + U`, `Cmd + Option + Shift + U` | Write the visible screen to a temp file, then paste, copy or open its path | Yes |
 | `Cmd + T`, `Cmd + N`, `Cmd + W` | New tab, new window, close | Yes |
 | `Cmd + D`, `Cmd + Shift + D` | Split right, split down | Yes |
 | `Cmd + F` | Find in terminal output | Yes |
-| `Cmd + Option + Arrow`, `Cmd + Shift + Enter` | Focus a split; toggle split zoom | Yes |
+| `Cmd + Option + Arrow`, `Cmd + Shift + Enter` | Focus a pane; zoom the pane | Yes |
 | Hold an arrow, then `Cmd + D` | Split in that direction | Yes |
 | `Cmd + C`, `Cmd + V` | Copy; paste (images arrive as temp-file paths) | Yes |
 | `Cmd + +`, `Cmd + -` | Font size | Yes |
@@ -106,18 +95,15 @@ Before adding a default shortcut, check `KeybindRegistry.defaults`, the fixed ha
 
 Inside panels:
 
-- Tab sidebar: click switches; context menu Change Title, color swatch, pin (transient or docked), gear (Settings > General), `Esc` dismisses the transient panel unless a title field has focus.
+- Tab sidebar: click switches; context menu Rename Tab…, color swatch, pin (Floating or Docked), gear (Settings > General), `Esc` dismisses the transient panel unless a title field has focus.
   Rows show `Cmd + 1-9` labels when macOS ordering makes them addressable.
 - Scratchpad: `Cmd + C`, `Cmd + V`, and highlight-to-copy.
 - File browser keys are in `_docs/14-file-browser.md`.
 
 ## Command Palette Actions
 
-| Action | Notes | Public |
-|--------|-------|--------|
-| Browser | Native browser window; also found by native web, web preview, localhost, loopback and dev-server queries | Yes |
-| Browser Split | Browser beside the active terminal; found by split and terminal-browser queries | Yes |
-
+`TerminalCommandPaletteCatalog.swift` is the list of YEN's own actions: Settings and each of its panes, the file browser, title and rename actions, the tab sidebar, the Scratchpad, layouts, window border actions, `Focus:` rows for open panes, the update action that fits the current state, and the Hosts rows.
+The engine's palette entries follow them.
 A non-empty query lists the matching actions; the palette searches only its action catalog (`_docs/13-desktop-features.md` → Command Palette).
 
 ## Automation

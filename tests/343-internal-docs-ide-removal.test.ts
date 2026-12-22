@@ -7,9 +7,7 @@ import { join } from "node:path";
 // the `yen ide` family and its shell hooks and variables, `yen agents`, the
 // `IDE:` palette actions and the palette's project search, and the pull request
 // and merge conflict workspaces. No internal owner doc may describe one of them
-// as present. A doc may name one only in a line that holds a marker listed in
-// ALLOWED: the stated retirement, or a harness row that still drives the 1.313
-// app. Each marker must be in exactly one line, so a stale one fails.
+// as present or as retired: a removed command is an unknown command.
 
 const repoRoot = join(import.meta.dir, "..");
 
@@ -59,16 +57,6 @@ const EXCLUDED = new Map<string, string>([
 	],
 ]);
 
-const ALLOWED = new Map<string, string[]>([
-	[
-		"_docs/12-commands.md",
-		[
-			"`yen ide` and `yen agents`, with any arguments, print `<name>: retired YEN command; use the dedicated app or current workflow instead` on standard error and exit 127; they print nothing on standard output and start no other process (`tests/340-retired-cli-commands.test.ts`).",
-			"YEN and its CLI never read, write, move or delete `~/.config/yen/ide` or `~/.config/yen/agents`.",
-		],
-	],
-]);
-
 const OWNER_DOCS = [
 	"_docs/00-docs-map.md",
 	"_docs/04-security.md",
@@ -111,7 +99,7 @@ describe("internal docs after the IDE removal", () => {
 	test("the scan covers every internal owner doc", () => {
 		expect(RETIRED.length).toBeGreaterThan(0);
 		expect(docs.length).toBeGreaterThanOrEqual(30);
-		for (const path of [...OWNER_DOCS, ...ALLOWED.keys()]) {
+		for (const path of OWNER_DOCS) {
 			expect(docs, `${path} is not scanned`).toContain(path);
 		}
 		for (const path of EXCLUDED.keys()) {
@@ -122,10 +110,8 @@ describe("internal docs after the IDE removal", () => {
 	test("no internal doc describes a retired IDE surface as present", () => {
 		const findings: string[] = [];
 		for (const path of docs) {
-			const markers = ALLOWED.get(path) ?? [];
 			const lines = readFileSync(join(repoRoot, path), "utf8").split("\n");
 			lines.forEach((line, index) => {
-				if (markers.some((marker) => line.includes(marker))) return;
 				for (const phrase of RETIRED) {
 					if (line.includes(phrase)) {
 						findings.push(`${path}:${index + 1} names ${phrase}`);
@@ -134,15 +120,5 @@ describe("internal docs after the IDE removal", () => {
 			});
 		}
 		expect(findings).toEqual([]);
-	});
-
-	test("each allowed marker is in one line, so the retirement contract is stated", () => {
-		for (const [path, markers] of ALLOWED) {
-			const lines = readFileSync(join(repoRoot, path), "utf8").split("\n");
-			for (const marker of markers) {
-				const hits = lines.filter((line) => line.includes(marker)).length;
-				expect(hits, `${path} holds "${marker}" ${hits} times`).toBe(1);
-			}
-		}
 	});
 });
