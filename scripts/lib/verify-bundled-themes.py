@@ -16,11 +16,20 @@ empty source are failures, never an empty check that passes.
 """
 
 import os
+import re
 import sys
 import unicodedata
 
 # A bundle path must not carry the upstream name; 01-themes.sh renames this file.
 SHIPPED_AS = {"Ghostty Default Style Dark": "YEN Default Style Dark"}
+
+
+# The two forms every theme line has. The contrast step rewrites the curated
+# copies, and a line it breaks would leave the theme without that color.
+COLOR_LINE = re.compile(
+    r"(?:(?:background|foreground|cursor-color|cursor-text|selection-background|selection-foreground)\s*=\s*"
+    r"|palette\s*=\s*(?:\d|1[0-5])=)#[0-9a-fA-F]{6}"
+)
 
 
 def shipped_name(name):
@@ -40,6 +49,16 @@ def curated_names(manifest):
     with open(manifest, encoding="utf-8") as lines:
         entries = [line.strip() for line in lines]
     return {shipped_name(entry) for entry in entries if entry and not entry.startswith("#")}
+
+
+def line_errors(name, data):
+    lines = [line.strip() for line in data.decode("utf-8", "replace").splitlines()]
+    settings = [line for line in lines if line and not line.startswith("#")]
+    if not settings:
+        yield f"theme sets no color: {name}"
+    for line in settings:
+        if not COLOR_LINE.fullmatch(line):
+            yield f"theme line is no color setting: {name}: {line}"
 
 
 def theme_errors(bundle, upstream, custom, curated):
@@ -65,6 +84,8 @@ def theme_errors(bundle, upstream, custom, curated):
             yield f"theme is empty: {name}"
         elif name not in curated and name not in own and data != read_bytes(upstream, sources[name]):
             yield f"theme differs from its upstream file: {name}"
+        else:
+            yield from line_errors(name, data)
 
 
 def main(arguments):

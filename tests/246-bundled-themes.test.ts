@@ -367,7 +367,10 @@ describe("the release gate for bundled themes", () => {
 					`${readFileSync(manifest, "utf8")}${ACCENTED.normalize(form)}\n`,
 				);
 				// Only a curated copy may have other bytes than the upstream file.
-				writeFileSync(join(themes, ACCENTED), "changed");
+				writeFileSync(
+					join(themes, ACCENTED),
+					themeText(ACCENTED).replace("#303030", "#f0f0f0"),
+				);
 			});
 			expect(status, output).toBe(0);
 		}
