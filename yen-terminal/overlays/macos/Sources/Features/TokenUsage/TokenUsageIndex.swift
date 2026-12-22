@@ -114,9 +114,9 @@ struct TokenUsageIndex: Sendable {
                 } catch is CancellationError { throw CancellationError() }
                 catch { continue }
                 try db.transaction {
-                    let save = try db.prepare("INSERT OR REPLACE INTO totals VALUES(?,?,?)")
+                    let save = try db.prepare("INSERT INTO totals VALUES(?,?,?)")
                     let saveHour = try db.prepare("INSERT OR REPLACE INTO hours VALUES(?,?,?,?)")
-                    for day in days where day >= gap {
+                    for day in days where known[day] == nil {
                         let hours = fresh[day] ?? [:]
                         known[day] = hours.values.reduce(0, +)
                         guard day < unfinished else { continue }
@@ -196,7 +196,7 @@ struct TokenUsageIndex: Sendable {
         let version = try db.prepare("PRAGMA user_version")
         guard try version.step(), version.int(0) != 6 else { return }
         version.reset()
-        // Only YEN's disposable cache is migrated. Re-read unchanged logs using the new counting rules.
+        // The cache is disposable: one with other tables or counting rules is dropped and read again.
         try db.transaction {
             try db.execute("""
                 DROP TABLE IF EXISTS day; DROP TABLE IF EXISTS cursors; DROP TABLE IF EXISTS events;
