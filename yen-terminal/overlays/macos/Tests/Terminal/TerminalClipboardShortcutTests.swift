@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Testing
 @testable import YEN
 
@@ -68,6 +69,37 @@ struct TerminalClipboardShortcutTests {
             selectionClipboardHasContents: read("selection")
         )
         #expect(reads == ["standard"])
+    }
+
+    /// Every view that observes the pane updates for each value it publishes, an equal one too.
+    @MainActor
+    @Test func aKeyPressPublishesTheBellOnlyWhenItRang() throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 60"
+        let pane = YEN.SurfaceView(app, baseConfig: config)
+        let key = try #require(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "a",
+            charactersIgnoringModifiers: "a",
+            isARepeat: false,
+            keyCode: 0
+        ))
+        var published: [Bool] = []
+        let observation = pane.$bell.dropFirst().sink { published.append($0) }
+        defer { observation.cancel() }
+
+        pane.keyDown(with: key)
+        #expect(published.isEmpty)
+
+        NotificationCenter.default.post(name: .yenBellDidRing, object: pane)
+        pane.keyDown(with: key)
+        #expect(published == [true, false])
     }
 
     @Test func nonFixedMenuShortcutStillRequiresConsumedTerminalBinding() {
