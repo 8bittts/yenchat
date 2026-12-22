@@ -122,12 +122,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
         WindowBorderRenderingPolicy.shouldIgnoreTopSafeArea(titlebarStyle: yen.config.macosTitlebarStyle)
     }
 
-    private var useDashedUnfocusedStyle: Bool {
-        WindowBorderRenderingPolicy.shouldUseDashedUnfocusedStyle(
-            differentiateWithoutColor: differentiateWithoutColor
-        )
-    }
-
     private var activeWindowBorderGradient: WindowBorderGradient {
         windowIsFocused
             ? settingsSnapshot.windowBorderFocusedGradient
@@ -159,7 +153,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             radius: settingsSnapshot.windowBorderRadius,
             chromeMode: windowBorderChromeMode,
             isFocused: windowIsFocused,
-            useDashedUnfocusedStyle: useDashedUnfocusedStyle,
+            useDashedUnfocusedStyle: differentiateWithoutColor,
             minimumCornerRadius: nativeCornerRadius,
             effects: settingsSnapshot.windowBorderEffects
         )
