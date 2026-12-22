@@ -49,6 +49,21 @@ struct WallpaperStateTests {
         #expect(snapshot.orderedSpaces == [.display(4): [30, 10, 20]])
     }
 
+    /// A full-screen app's Space is never a desktop: the desktop it covers is
+    /// the current one, and positions count desktops only.
+    @Test func snapshotLeavesOutTheSpaceOfAFullScreenApp() {
+        let space = { (id: Int, type: UInt32) in ["id64": NSNumber(value: id), "type": NSNumber(value: type)] }
+        let fullScreen = CGSSpaceType.fullscreen.rawValue
+        let snapshot = ManagedDisplaySpacesSnapshot(rawEntries: [[
+            "Display Identifier": UUID.display(4).uuidString,
+            "Current Space": space(20, fullScreen),
+            "Spaces": [space(10, 0), space(20, fullScreen), space(30, 0)],
+        ]])
+
+        #expect(snapshot.activeSpaces == [.display(4): 10])
+        #expect(snapshot.orderedSpaces == [.display(4): [10, 30]])
+    }
+
     /// A Space the user removed while its siblings stay is not a renumbering:
     /// its wallpaper must not jump to the desktop that took its place.
     @Test func aRemovedSpaceMovesNothingWhileAnotherAssignedSpaceLives() {

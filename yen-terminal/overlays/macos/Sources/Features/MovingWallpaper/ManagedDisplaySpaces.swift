@@ -6,10 +6,12 @@ private func CGSMainConnectionID() -> CGSConnectionID
 @_silgen_name("CGSCopyManagedDisplaySpaces")
 private func CGSCopyManagedDisplaySpaces(_: CGSConnectionID) -> Unmanaged<CFArray>?
 
-/// Snapshot of the active and ordered Spaces of each display the system lists.
+/// Snapshot of the active and ordered desktops of each display the system lists.
+/// The Space of a full-screen app is not a desktop, so it is never one of them.
 struct ManagedDisplaySpacesSnapshot: Equatable {
+    /// The desktop on screen, or the one a full-screen app covers.
     var activeSpaces: [UUID: UInt64] = [:]
-    /// Each display's Spaces in the order the system lists them (Mission
+    /// Each display's desktops in the order the system lists them (Mission
     /// Control order).
     var orderedSpaces: [UUID: [UInt64]] = [:]
 
@@ -33,13 +35,23 @@ struct ManagedDisplaySpacesSnapshot: Equatable {
             else {
                 continue
             }
+            let listed = (entry["Spaces"] as? [Any] ?? []).compactMap { space in
+                Self.spaceID(from: space).map { (id: $0, isDesktop: !Self.isFullScreen(space)) }
+            }
+            let desktops = listed.filter(\.isDesktop).map(\.id)
+            if !desktops.isEmpty {
+                orderedSpaces[display] = desktops
+            }
             activeSpaces[display] = currentSpace
-
-            let ordered = (entry["Spaces"] as? [Any])?.compactMap(Self.spaceID(from:)) ?? []
-            if !ordered.isEmpty {
-                orderedSpaces[display] = ordered
+            if let position = listed.firstIndex(where: { $0.id == currentSpace && !$0.isDesktop }) {
+                // A full-screen app opens its Space after the desktop it leaves.
+                activeSpaces[display] = listed[..<position].last(where: \.isDesktop)?.id ?? desktops.first
             }
         }
+    }
+
+    private static func isFullScreen(_ value: Any) -> Bool {
+        ((value as? [String: Any])?["type"] as? NSNumber)?.uint32Value == CGSSpaceType.fullscreen.rawValue
     }
 
     private static func spaceID(from value: Any?) -> UInt64? {

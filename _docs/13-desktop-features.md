@@ -261,6 +261,7 @@ When none of a display's assigned Spaces exists any more, each assignment moves 
 An assignment belongs to a display's UUID, never to its number, because macOS can give a display a new number each time it is connected (`DesktopKey`).
 A saved record without a display UUID is dropped, and a display that reports no UUID shows the All Desktops wallpaper but keeps none of its own.
 An assignment never moves to another display or onto a Space that already has a wallpaper, and while any assigned Space of the display still exists, nothing moves.
+The Space of a full-screen app is not a desktop: while one is on screen, the current desktop is the one before it in Mission Control (`ManagedDisplaySpacesSnapshot`).
 All Desktops keeps one wallpaper per display whatever the Space ids are.
 YEN owns only its background windows and saved selections.
 Turning it off reveals the system wallpaper and keeps assignments for the next enable.
