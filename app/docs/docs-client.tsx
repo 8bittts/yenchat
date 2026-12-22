@@ -1,4 +1,7 @@
 import Image from "next/image";
+import { TerminalCodeBlock } from "@/components/docs/terminal-code-block";
+import { TerminalPanel } from "@/components/docs/terminal-panel";
+import { DOWNLOAD_HREF } from "@/lib/analytics/download-cta";
 
 function DocSection({
 	id,
@@ -70,10 +73,6 @@ function Shot({
 		</figure>
 	);
 }
-
-import { TerminalCodeBlock } from "@/components/docs/terminal-code-block";
-import { TerminalPanel } from "@/components/docs/terminal-panel";
-import { DOWNLOAD_HREF } from "@/lib/analytics/download-cta";
 
 // Source: yen-terminal/overlays/macos/Sources/Features/Update/UpdateController.swift; public/stable/version.json.
 function GetStartedSection() {
@@ -375,7 +374,7 @@ function VoiceDictationSection() {
 	);
 }
 
-// Source: Settings/{SettingsPanel,SettingsStudioPreview,SettingsStudioPanes,SettingsShortcutsPane,SettingsController,SettingsThemeCatalog}.swift.
+// Source: TokenUsage/; Settings/DesktopExtras.swift; yen-cli/commands/core/usage.
 function AgentTokenUsageSection() {
 	return (
 		<DocSection id="agent-token-usage" title="Agent token usage">
@@ -498,6 +497,7 @@ function AgentTokenUsageSection() {
 	);
 }
 
+// Source: Settings/{SettingsPanel,SettingsStudioPreview,SettingsStudioPanes,SettingsShortcutsPane,SettingsController,SettingsThemeCatalog}.swift.
 function SettingsSection() {
 	return (
 		<DocSection id="settings" title="Settings">
