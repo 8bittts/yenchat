@@ -1028,7 +1028,7 @@ struct DictationPermissionStateTests {
         defer { pasteboard.releaseGlobally() }
         #expect(pasteboard.writeObjects([item]))
 
-        let snapshot = DictationPasteboardSnapshot.capture(from: pasteboard)
+        let snapshot = PasteboardSnapshot.capture(from: pasteboard)
         pasteboard.clearContents()
         pasteboard.setString("dictated", forType: .string)
         snapshot.restore(to: pasteboard)
@@ -1047,8 +1047,8 @@ struct DictationPermissionStateTests {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
         pasteboard.setString("previous", forType: .string)
-        var scheduled: [(TimeInterval, DictationClipboardRestoreScheduler.Action)] = []
-        let scheduler = DictationClipboardRestoreScheduler { scheduled.append(($0, $1)) }
+        var scheduled: [(TimeInterval, ClipboardRestoreScheduler.Action)] = []
+        let scheduler = ClipboardRestoreScheduler { scheduled.append(($0, $1)) }
         let userClipboard = scheduler.userClipboard(on: pasteboard)
         pasteboard.clearContents()
         pasteboard.setString("dictated", forType: .string)
@@ -1145,7 +1145,7 @@ struct DictationPermissionStateTests {
 
         func makeInsertion() -> DictationInsertionCoordinator {
             DictationInsertionCoordinator(
-                clipboardRestoreScheduler: DictationClipboardRestoreScheduler { _, _ in },
+                clipboardRestoreScheduler: ClipboardRestoreScheduler { _, _ in },
                 transcriptInserter: nil,
                 appIsActiveProvider: { self.isYENActive },
                 frontmostApplicationPIDProvider: { self.frontmostPID },
@@ -1296,11 +1296,11 @@ struct DictationPermissionStateTests {
         #expect(window.makeFirstResponder(editor))
         var snapshots = 0
         var failures = 0
-        var restoreActions: [DictationClipboardRestoreScheduler.Action] = []
+        var restoreActions: [ClipboardRestoreScheduler.Action] = []
         let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: DictationClipboardRestoreScheduler(capture: { board in
+            clipboardRestoreScheduler: ClipboardRestoreScheduler(capture: { board in
                 snapshots += 1
-                return DictationPasteboardSnapshot.capture(from: board)
+                return PasteboardSnapshot.capture(from: board)
             }, schedule: { delay, action in
                 #expect(delay == 0.3)
                 restoreActions.append(action)
@@ -1352,9 +1352,9 @@ struct DictationPermissionStateTests {
         pasteboard.clearContents()
         pasteboard.setString("original clipboard", forType: .string)
 
-        var restores: [DictationClipboardRestoreScheduler.Action] = []
+        var restores: [ClipboardRestoreScheduler.Action] = []
         let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: DictationClipboardRestoreScheduler { restores.append($1) },
+            clipboardRestoreScheduler: ClipboardRestoreScheduler { restores.append($1) },
             transcriptInserter: nil,
             appIsActiveProvider: { true },
             frontmostApplicationPIDProvider: { nil },
@@ -1403,9 +1403,9 @@ struct DictationPermissionStateTests {
         var failures = 0
         var restores = 0
         let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: DictationClipboardRestoreScheduler(capture: { board in
+            clipboardRestoreScheduler: ClipboardRestoreScheduler(capture: { board in
                 snapshots += 1
-                return DictationPasteboardSnapshot.capture(from: board)
+                return PasteboardSnapshot.capture(from: board)
             }, schedule: { _, _ in restores += 1 }),
             transcriptInserter: nil,
             appIsActiveProvider: { false },

@@ -21,22 +21,13 @@ extension TerminalCommandPaletteView {
     /// sidebar's Hosts rows.
     static func insertCommand(_ command: String, into surfaceView: YEN.SurfaceView) {
         let pasteboard = NSPasteboard.general
-        let snapshot = DictationPasteboardSnapshot.capture(from: pasteboard)
-
+        let restore = ClipboardRestoreScheduler.shared
+        let userClipboard = restore.userClipboard(on: pasteboard)
         pasteboard.clearContents()
         pasteboard.setString(command, forType: .string)
-        // changeCount right after we wrote the command; only restore if nothing else
-        // (a newer copy, or the paste path) claimed the pasteboard in the interim, so
-        // the restore never clobbers the user's newer clipboard.
-        let expectedChangeCount = pasteboard.changeCount
+        // A newer user copy must win over the delayed restore, also one made during the paste.
+        let changeCount = pasteboard.changeCount
         surfaceView.paste(nil)
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            guard DictationClipboardRestorePolicy.shouldRestorePasteboard(
-                currentChangeCount: pasteboard.changeCount,
-                expectedChangeCount: expectedChangeCount
-            ) else { return }
-            snapshot.restore(to: pasteboard)
-        }
+        restore.scheduleRestore(of: userClipboard, to: pasteboard, changeCount: changeCount)
     }
 }

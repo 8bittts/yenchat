@@ -13,7 +13,7 @@ final class DictationInsertionCoordinator {
         case manualPaste
     }
 
-    private let clipboardRestoreScheduler: DictationClipboardRestoreScheduler
+    private let clipboardRestoreScheduler: ClipboardRestoreScheduler
     private let transcriptInserter: DictationController.TranscriptInserter?
     private let appIsActiveProvider: DictationController.AppIsActiveProvider
     private let frontmostApplicationPIDProvider: DictationController.FrontmostApplicationPIDProvider
@@ -26,7 +26,7 @@ final class DictationInsertionCoordinator {
     private let pasteThroughResponderChain: @MainActor () -> Bool
 
     init(
-        clipboardRestoreScheduler: DictationClipboardRestoreScheduler,
+        clipboardRestoreScheduler: ClipboardRestoreScheduler,
         transcriptInserter: DictationController.TranscriptInserter?,
         appIsActiveProvider: @escaping DictationController.AppIsActiveProvider,
         frontmostApplicationPIDProvider: @escaping DictationController.FrontmostApplicationPIDProvider,

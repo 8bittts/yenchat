@@ -1,10 +1,10 @@
 import AppKit
 
 /// A copy of what a pasteboard holds, for a restore after YEN used it.
-struct DictationPasteboardSnapshot {
+struct PasteboardSnapshot {
     private let items: [NSPasteboardItem]
 
-    static func capture(from pasteboard: NSPasteboard) -> DictationPasteboardSnapshot {
+    static func capture(from pasteboard: NSPasteboard) -> PasteboardSnapshot {
         let copies = (pasteboard.pasteboardItems ?? []).map { item in
             let copy = NSPasteboardItem()
             for type in item.types {
@@ -12,7 +12,7 @@ struct DictationPasteboardSnapshot {
             }
             return copy
         }
-        return DictationPasteboardSnapshot(items: copies.filter { !$0.types.isEmpty })
+        return PasteboardSnapshot(items: copies.filter { !$0.types.isEmpty })
     }
 
     func restore(to pasteboard: NSPasteboard) {
@@ -21,44 +21,38 @@ struct DictationPasteboardSnapshot {
     }
 }
 
-enum DictationClipboardRestorePolicy {
-    static func shouldRestorePasteboard(
-        currentChangeCount: Int,
-        expectedChangeCount: Int
-    ) -> Bool {
-        currentChangeCount == expectedChangeCount
-    }
-}
-
-/// Gives the clipboard back to the user after an insertion, unless a newer copy is on it.
+/// Gives the clipboard back to the user after YEN pasted a text of its own, unless a newer copy is on it.
 @MainActor
-final class DictationClipboardRestoreScheduler {
+final class ClipboardRestoreScheduler {
     typealias Action = @MainActor () -> Void
     typealias Schedule = (_ delay: TimeInterval, _ action: @escaping Action) -> Void
 
+    /// Dictation and the typed commands share it, so neither takes the other's text for the user's copy.
+    static let shared = ClipboardRestoreScheduler()
+
     static let delay: TimeInterval = 0.3
 
-    private let capture: (NSPasteboard) -> DictationPasteboardSnapshot
+    private let capture: (NSPasteboard) -> PasteboardSnapshot
     private let schedule: Schedule
-    private var pending: (userClipboard: DictationPasteboardSnapshot, changeCount: Int)?
+    private var pending: (userClipboard: PasteboardSnapshot, changeCount: Int)?
 
     init(
-        capture: @escaping (NSPasteboard) -> DictationPasteboardSnapshot = DictationPasteboardSnapshot.capture(from:),
-        schedule: @escaping Schedule = DictationClipboardRestoreScheduler.liveSchedule
+        capture: @escaping (NSPasteboard) -> PasteboardSnapshot = PasteboardSnapshot.capture(from:),
+        schedule: @escaping Schedule = ClipboardRestoreScheduler.liveSchedule
     ) {
         self.capture = capture
         self.schedule = schedule
     }
 
-    /// What the user copied. While a restore is due, the pasteboard holds a transcript.
-    func userClipboard(on pasteboard: NSPasteboard) -> DictationPasteboardSnapshot {
+    /// What the user copied. While a restore is due, the pasteboard holds YEN's text.
+    func userClipboard(on pasteboard: NSPasteboard) -> PasteboardSnapshot {
         if let pending, pending.changeCount == pasteboard.changeCount { return pending.userClipboard }
         return capture(pasteboard)
     }
 
-    /// `changeCount` is the count right after YEN wrote the transcript.
+    /// `changeCount` is the count right after YEN wrote its text.
     func scheduleRestore(
-        of userClipboard: DictationPasteboardSnapshot,
+        of userClipboard: PasteboardSnapshot,
         to pasteboard: NSPasteboard,
         changeCount: Int
     ) {

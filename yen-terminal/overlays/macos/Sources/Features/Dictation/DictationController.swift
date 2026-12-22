@@ -391,14 +391,18 @@ final class DictationController: NSObject, NSMenuDelegate {
     private static let startupIssueRefreshIntervalSeconds: CFAbsoluteTime = 8.0
 
     private override convenience init() {
-        self.init(recognizer: SpeechAnalyzerRecognizer(), suppressInteractiveUI: false)
+        self.init(
+            recognizer: SpeechAnalyzerRecognizer(),
+            clipboardRestoreScheduler: .shared,
+            suppressInteractiveUI: false
+        )
         bindHotkeyCallbacks()
     }
 
     init(
         recognizer: DictationRecognizerProtocol,
         translationPostProcessor: DictationTranslationPostProcessor = DictationTranslationPostProcessor(),
-        clipboardRestoreScheduler: DictationClipboardRestoreScheduler? = nil,
+        clipboardRestoreScheduler: ClipboardRestoreScheduler? = nil,
         permissionAuthorizer: PermissionAuthorizer? = nil,
         privacyDestinationProvider: PrivacyDestinationProvider? = nil,
         hotkeyPressedProvider: @escaping HotkeyPressedProvider = { DictationHotKey.shared.isPressed },
@@ -433,7 +437,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         self.suppressInteractiveUI = suppressInteractiveUI
         self.livePreviewMinimumInterval = livePreviewMinimumInterval
         self.insertionCoordinator = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: clipboardRestoreScheduler ?? DictationClipboardRestoreScheduler(),
+            clipboardRestoreScheduler: clipboardRestoreScheduler ?? ClipboardRestoreScheduler(),
             transcriptInserter: transcriptInserter,
             appIsActiveProvider: appIsActiveProvider,
             frontmostApplicationPIDProvider: frontmostApplicationPIDProvider,
