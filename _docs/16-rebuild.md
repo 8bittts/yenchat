@@ -489,17 +489,19 @@ bun scripts/rebuild/28-guest-run.ts <guest arguments> --run-id <id> --probe <nam
 `123-guest-queue.ts` runs every step that a new signed candidate needs, in order, then judges the records and writes their rows.
 
 ```bash
-nohup caffeinate -i -s bun scripts/rebuild/123-guest-queue.ts <guest arguments> --tar <dir>/YEN-signed.tar --verify <YENVerify.app> --release <YEN.app> > <dir>/queue.log 2>&1 &
+nohup caffeinate -i -s bun scripts/rebuild/123-guest-queue.ts <guest arguments> --tar <dir>/YEN-signed.tar --verify <YENVerify.app> --release <YEN.app> [--keep-going] > <dir>/queue.log 2>&1 &
 bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ```
 
 - The order is `99`, `104`, `105`, `106`, `13`, `102`, `101`, `119`, `100`, `12`, `103`, then the judges; the run tables of the generators give the runs.
 - `--release` is the unpacked signed copy, which `101` needs beside the verify copy.
 - It refuses to start, before any ssh, when the tar is not the one in the committed `signed.json`, this tree's host inputs have changed, or a copy is of another commit.
-- Before each guest run it waits for 2 load readings in a row under 8, a minute apart, and stops after an hour without them.
+- Before each guest run it waits for 2 load readings in a row under 8, a minute apart, and the step fails after an hour without them.
 - A step is done when its generator exits 0, prints its receipt with the clone deleted and no findings, and leaves a new record that names the candidate.
 - At the first failing step it stops with that step's own words; run the same command again to go on from there.
-- The judges run again every time, because each depends on all the records.
+- With `--keep-going`, for a run that nobody watches, it goes on past a failed step, lists every failure at its end and still exits 1.
+  A judge then runs only when each record it reads is there.
+- The judges run again every time, because a new record can change what they find.
 - To end it early, make a file named `stop` in the work folder; it finishes the step that runs.
 - After a run was killed, delete the clone it left on the guest's host, because the next run refuses a clone that exists.
 - When `se-cli-contracts` and its control have records, remove both from `AWAITING` in `lib/guest-sessions-plan.ts`, or `tests/320` fails.

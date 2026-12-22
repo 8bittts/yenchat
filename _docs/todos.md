@@ -89,7 +89,7 @@ This work makes YEN worse if a retired row hides a defect in a feature that ship
 - [ ] `build` **Rule on every pending row.** Class it `product`, `release` or `reference` and keep it, or `continuity` or `removed-feature` and retire it.
   Retire by a decision table in the generator that owns the set, never by hand in a row file, and delete a script or test that produces only retired rows.
   Each kept row names the run, the test or the person it waits for.
-- [ ] `signed` Renew every guest and build record once, with [one command](16-rebuild.md#one-command-for-every-guest-record): the sessions (`99`), pane contracts (`104`), telemetry watch (`105`), session directory (`106`), automation (`13`), runtime capture (`102`), isolation (`101`), tests (`119`), offline matrix (`100`) and upgrade (`103`).
+- [ ] `signed` Renew every guest and build record once, with [one command](16-rebuild.md#one-command-for-every-guest-record): the sessions (`99`), pane contracts (`104`), telemetry watch (`105`), session directory (`106`), automation (`13`), runtime capture (`102`), isolation (`101`), tests (`119`), offline matrix (`100`), upgrade (`103`) and privacy (`12`).
   `tests/245`, `252`, `253` and `256` fail only on these records.
 
 #### The candidate

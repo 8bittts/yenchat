@@ -72,7 +72,6 @@ describe("the steps of a candidate", () => {
 			"100-offline-matrix.ts",
 			"12-guest-privacy.ts",
 			"103-guest-upgrade.ts",
-			"12-guest-privacy.ts",
 		]);
 	});
 

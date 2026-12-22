@@ -9,7 +9,12 @@
 // Usage:
 //   bun scripts/rebuild/123-guest-queue.ts --ssh <target> --forbid <user>,<host>
 //     --work <dir> --tar <signed tar> --verify <YENVerify.app> --release <YEN.app>
+//     [--keep-going]
 //   bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
+//
+// It stops at the first step that fails. With `--keep-going` it runs the other
+// steps too, except a judge whose records are not all there, and then fails
+// with every failure listed.
 //
 // A file named `stop` in the work folder ends the queue before its next step.
 
@@ -63,6 +68,8 @@ export interface QueueStep {
 	record?: string;
 	/** How the record names the candidate. */
 	names?: string;
+	/** The steps whose records a judge reads; it does not run while one is missing. */
+	reads?: string[];
 }
 
 export interface Given {
@@ -124,14 +131,19 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 			c.info_commit,
 		);
 	};
-	const judge = (generator: string, ...flags: string[]): QueueStep => ({
+	const judge = (
+		reads: string[],
+		generator: string,
+		...flags: string[]
+	): QueueStep => ({
 		id: ["judge", basename(generator, ".ts"), ...flags]
 			.join("-")
 			.replace("---", "-"),
 		argv: [script(generator), ...flags, "--forbid", given.forbid],
 		where: "local",
+		reads,
 	});
-	return [
+	const runs: QueueStep[] = [
 		...table(
 			"99-guest-sessions.ts",
 			Object.fromEntries(
@@ -214,19 +226,41 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 			"rebuild/guest/upgrade/up-install.json",
 			c.tar_sha256,
 		),
-		judge("99-guest-sessions.ts"),
-		judge("104-guest-pane-contracts.ts"),
-		judge("105-guest-telemetry-watch.ts"),
-		judge("106-guest-session-dir.ts"),
-		judge("13-guest-automation.ts"),
-		judge("102-guest-runtime-capture.ts", "--check"),
-		judge("13-runtime-capture-rows.ts", "--apply"),
-		judge("13-runtime-capture-rows.ts", "--check"),
-		judge("101-guest-isolation.ts", "--check"),
-		judge("119-guest-tests.ts"),
-		judge("100-offline-matrix.ts"),
-		judge("12-guest-privacy.ts", "--check"),
-		judge("103-guest-upgrade.ts", "--check"),
+	];
+	const by = (generator: string) =>
+		runs.filter((s) => s.argv[0] === script(generator)).map((s) => s.id);
+	const captures = [
+		...by("102-guest-runtime-capture.ts"),
+		...by("101-guest-isolation.ts"),
+	];
+	const own = (generator: string, ...flags: string[]) =>
+		judge(by(generator), generator, ...flags);
+	return [
+		...runs,
+		own("99-guest-sessions.ts"),
+		own("104-guest-pane-contracts.ts"),
+		own("105-guest-telemetry-watch.ts"),
+		judge(
+			[
+				...by("106-guest-session-dir.ts"),
+				"se-cli-contracts",
+				"se-cli-contracts-control",
+			],
+			"106-guest-session-dir.ts",
+		),
+		own("13-guest-automation.ts"),
+		judge(captures, "102-guest-runtime-capture.ts", "--mark"),
+		judge(captures, "102-guest-runtime-capture.ts", "--check"),
+		judge(captures, "13-runtime-capture-rows.ts", "--apply"),
+		judge(captures, "13-runtime-capture-rows.ts", "--check"),
+		own("101-guest-isolation.ts", "--check"),
+		own("119-guest-tests.ts"),
+		judge(
+			["offline-matrix", ...by("13-guest-automation.ts")],
+			"100-offline-matrix.ts",
+		),
+		own("12-guest-privacy.ts", "--check"),
+		own("103-guest-upgrade.ts", "--check"),
 	];
 }
 
@@ -235,6 +269,8 @@ export interface QueueRun {
 	work: string;
 	tar_sha256: string;
 	steps: QueueStep[];
+	/** Go on past a failed step; the queue still fails at its end. */
+	keepGoing: boolean;
 	/** The guest host's user and host names, which no log or message may hold. */
 	names: string[];
 	/** The guest host's 1-minute load, or null when it cannot be read. */
@@ -310,14 +346,14 @@ function ownWords(output: string): string[] {
 
 /** Runs one step and stores its state; returns why it is not done, or null. */
 function runStep(q: QueueRun, step: QueueStep): string | null {
-	const attempt =
+	const number =
 		1 +
 		readdirSync(join(q.work, "logs")).filter((f) =>
 			new RegExp(`^${step.id}\\.\\d+\\.log$`).test(f),
 		).length;
 	const argv = [...step.argv];
 	if (step.record !== undefined) {
-		const dir = join(q.work, "runs", `${step.id}.${attempt}`);
+		const dir = join(q.work, "runs", `${step.id}.${number}`);
 		mkdirSync(dir, { recursive: true });
 		argv.push("--work", dir);
 	}
@@ -325,7 +361,7 @@ function runStep(q: QueueRun, step: QueueStep): string | null {
 	const start = Date.now();
 	const r = runCommand(process.execPath, argv, { cwd: q.root });
 	const output = withoutPrivateTokens(`${r.stdout}\n${r.stderr}`, q.names);
-	const log = join(q.work, "logs", `${step.id}.${attempt}.log`);
+	const log = join(q.work, "logs", `${step.id}.${number}.log`);
 	writeFileSync(log, output);
 	const receipts = output.split("\n").filter((l) => l.startsWith("RAN|"));
 	const why =
@@ -379,41 +415,77 @@ function runningNow(q: QueueRun): Running | null {
 	}
 }
 
+const isDone = (q: QueueRun, step: QueueStep) =>
+	step.record !== undefined && stateOf(q, step)?.state === "done";
+
+/** Runs one step after the load gate; returns why it is not done, or null. */
+function attempt(q: QueueRun, step: QueueStep): string | null {
+	const mark: Running = {
+		step: step.id,
+		pid: process.pid,
+		started: Date.now(),
+	};
+	writeFileSync(runningFile(q), canonicalJson(mark));
+	return (step.where === "guest" ? loadGate(q) : null) ?? runStep(q, step);
+}
+
+/** The steps a judge reads that are not done. */
+const missing = (q: QueueRun, step: QueueStep) =>
+	(step.reads ?? []).filter(
+		(id) => !q.steps.some((s) => s.id === id && isDone(q, s)),
+	);
+
 /** Runs the steps that are not done, in order; 0 only when every step is. */
 export function runQueue(q: QueueRun): number {
 	for (const dir of ["logs", "runs", "state"])
 		mkdirSync(join(q.work, dir), { recursive: true });
-	const stop = (where: string, why: string) => {
-		q.say(`STOPPED|guest-queue|${where}${why}`);
+	const other = runningNow(q);
+	if (other) {
+		q.say(
+			`STOPPED|guest-queue|another queue runs in this folder: pid ${other.pid}`,
+		);
+		return 1;
+	}
+	const failed: string[] = [];
+	const skipped: string[] = [];
+	const list = () => {
+		for (const f of failed) q.say(`FAILED|guest-queue|${f}`);
+		for (const s of skipped) q.say(`SKIPPED|guest-queue|${s}`);
+	};
+	const stop = (why: string) => {
+		list();
+		q.say(`STOPPED|guest-queue|${why}`);
 		return 1;
 	};
-	const other = runningNow(q);
-	if (other)
-		return stop("", `another queue runs in this folder: pid ${other.pid}`);
 	let ran = 0;
 	try {
-		for (const step of q.steps) {
-			if (step.record !== undefined && stateOf(q, step)?.state === "done")
-				continue;
-			const at = `step=${step.id} `;
+		for (const step of q.steps.filter((s) => !isDone(q, s))) {
+			const at = `step=${step.id}`;
 			if (existsSync(join(q.work, "stop")))
-				return stop(at, "the stop file is present");
-			const mark: Running = {
-				step: step.id,
-				pid: process.pid,
-				started: Date.now(),
-			};
-			writeFileSync(runningFile(q), canonicalJson(mark));
-			const why =
-				(step.where === "guest" ? loadGate(q) : null) ?? runStep(q, step);
-			if (why !== null) return stop(at, why);
-			ran += 1;
+				return stop(`${at} the stop file is present`);
+			const absent = missing(q, step);
+			if (absent.length > 0) {
+				skipped.push(`${at} waits for ${absent.join(", ")}`);
+				continue;
+			}
+			const why = attempt(q, step);
+			if (why === null) ran += 1;
+			else if (q.keepGoing) failed.push(`${at} ${why}`);
+			else return stop(`${at} ${why}`);
 		}
 	} finally {
 		rmSync(runningFile(q), { force: true });
 	}
+	const total = q.steps.length;
+	if (failed.length + skipped.length > 0) {
+		list();
+		q.say(
+			`FAIL|guest-queue|steps=${total} done=${total - failed.length - skipped.length} failed=${failed.length} skipped=${skipped.length}`,
+		);
+		return 1;
+	}
 	q.say(
-		`RAN|guest-queue|steps=${q.steps.length} ran=${ran} kept=${q.steps.length - ran} tar=${q.tar_sha256.slice(0, 12)}`,
+		`RAN|guest-queue|steps=${total} ran=${ran} kept=${total - ran} tar=${q.tar_sha256.slice(0, 12)}`,
 	);
 	return 0;
 }
@@ -496,11 +568,15 @@ function refusals(c: CandidateIdentity, given: Given, work: string): string[] {
 	return out;
 }
 
-/** The guest host's 1-minute load; null when ssh or the reading fails. */
-function hostLoad(target: string): number | null {
-	const r = ssh(target, "sysctl -n vm.loadavg", undefined, 60);
-	const load = /^\{ (\d+[.,]\d+) /.exec(r.stdout)?.[1];
-	return r.status === 0 && load ? Number(load.replace(",", ".")) : null;
+/** The guest host's 1-minute load; null when ssh fails or hangs, or the reading is no load. */
+export function hostLoad(target: string, seconds = 60): number | null {
+	try {
+		const r = ssh(target, "sysctl -n vm.loadavg", undefined, seconds);
+		const load = /^\{ (\d+[.,]\d+) /.exec(r.stdout)?.[1];
+		return r.status === 0 && load ? Number(load.replace(",", ".")) : null;
+	} catch {
+		return null;
+	}
 }
 
 function main(): number {
@@ -518,6 +594,7 @@ function main(): number {
 		work,
 		tar_sha256: candidate.tar_sha256,
 		steps: queueSteps(candidate, given),
+		keepGoing: process.argv.includes("--keep-going"),
 		names: [...forbidFromArgs(), ...given.ssh.split("@")],
 		readLoad: () => hostLoad(given.ssh),
 		sleep: (seconds) => Bun.sleepSync(seconds * 1000),
