@@ -100,6 +100,13 @@ describe("the release itself", () => {
 		expect(() => stands(c.root)).toThrow("other host inputs");
 	});
 
+	test("a version file that lost its checksum releases nothing", () => {
+		const c = candidate();
+		c.commit({ [APP]: "app 2\n" });
+		c.commit({ [VERSION]: JSON.stringify({ version: "2.000" }) });
+		expect(stands(c.root)).toBe(false);
+	});
+
 	test("a version that never became public leaves the record to this tree", () => {
 		const c = candidate();
 		c.commit({ [VERSION]: version("2.001") });
