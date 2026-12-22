@@ -20,17 +20,3 @@ remove_dir_robust() {
     find "$target" -name '.DS_Store' -type f -delete 2>/dev/null || true
     rm -rf "$target"
 }
-
-remove_project_derived_data() {
-    local project_path="$1" derived_root="$2"
-    local expected_project candidate recorded_project
-    expected_project=$(cd "$project_path" && pwd -P) || return 1
-    for candidate in "$derived_root"/YEN-*; do
-        [ -d "$candidate" ] && [ ! -L "$candidate" ] || continue
-        recorded_project=$(/usr/libexec/PlistBuddy -c 'Print :WorkspacePath' "$candidate/info.plist" 2>/dev/null || true)
-        [ -d "$recorded_project" ] || continue
-        recorded_project=$(cd "$recorded_project" && pwd -P) || continue
-        [ "$recorded_project" = "$expected_project" ] || continue
-        remove_dir_robust "$candidate"
-    done
-}

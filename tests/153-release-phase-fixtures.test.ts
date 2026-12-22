@@ -9,7 +9,6 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
-	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -343,63 +342,6 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			expect(other.status).toBe(1);
 		}));
 
-	test("cleanup removes only this project's recorded DerivedData", () =>
-		fixture((root) => {
-			const project = join(root, "current project/YEN.xcodeproj");
-			const derived = join(root, "DerivedData");
-			mkdirSync(project, { recursive: true });
-			mkdirSync(`${project}-other`, { recursive: true });
-			for (const [name, recorded] of [
-				["YEN-owned", project],
-				["YEN-foreign", `${project}-other`],
-			] as const) {
-				write(
-					join(derived, name, "info.plist"),
-					`<?xml version="1.0"?><plist version="1.0"><dict><key>WorkspacePath</key><string>${recorded}</string></dict></plist>`,
-				);
-			}
-			write(join(derived, "YEN-unknown/keep"), "unknown ownership");
-			write(join(derived, "YEN-malformed/info.plist"), "broken plist");
-			const target = join(root, "symlink target");
-			write(
-				join(target, "info.plist"),
-				readFileSync(join(derived, "YEN-owned/info.plist"), "utf8"),
-			);
-			symlinkSync(target, join(derived, "YEN-link"));
-			const result = shell(
-				root,
-				'set -e; source "$1"; remove_project_derived_data "$2" "$3"; echo CLEANUP_PASSED',
-				[join(repoRoot, "scripts/lib/build-cleanup.sh"), project, derived],
-			);
-			expect(result.status, result.stderr).toBe(0);
-			expect(result.stdout).toContain("CLEANUP_PASSED");
-			expect(existsSync(join(derived, "YEN-owned"))).toBe(false);
-			for (const name of [
-				"YEN-foreign",
-				"YEN-unknown",
-				"YEN-malformed",
-				"YEN-link",
-			])
-				expect(existsSync(join(derived, name))).toBe(true);
-			expect(existsSync(join(target, "info.plist"))).toBe(true);
-		}));
-	test("missing project fails before deleting any DerivedData", () =>
-		fixture((root) => {
-			write(join(root, "DerivedData/YEN-keep/info.plist"), "keep");
-			const result = shell(
-				root,
-				'source "$1"; remove_project_derived_data "$2" "$3"',
-				[
-					join(repoRoot, "scripts/lib/build-cleanup.sh"),
-					join(root, "missing"),
-					join(root, "DerivedData"),
-				],
-			);
-			expect(result.status, `${result.stdout}\n${result.stderr}`).not.toBe(0);
-			expect(existsSync(join(root, "DerivedData/YEN-keep/info.plist"))).toBe(
-				true,
-			);
-		}));
 	test.each(["true", "false"])(
 		"build-only mode never finalizes (local=%s)",
 		(local) =>
