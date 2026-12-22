@@ -161,6 +161,66 @@ describe("the manual scripts", () => {
 		expect(bash(block, dir, [app, entitlements]).output).toBe("passed\n");
 	});
 
+	describe("the update signing check", () => {
+		const script = "scripts/manual/11-verify-sparkle-signing.sh";
+		/** A release with a stand-in for hdiutil, whose image is a folder. */
+		function check(prepare: (dir: string) => void) {
+			const dir = tmp();
+			mkdirSync(join(dir, "Volumes/YEN"), { recursive: true });
+			put(
+				join(dir, script),
+				readFileSync(join(root, script), "utf8").replaceAll(
+					"/Volumes/",
+					`${dir}/Volumes/`,
+				),
+			);
+			for (const lib of ["version-utils.sh", "mount-utils.sh"])
+				put(
+					join(dir, "scripts/lib", lib),
+					readFileSync(join(root, "scripts/lib", lib), "utf8"),
+				);
+			put(join(dir, "public/stable/version.json"), '{"version":"2.000"}');
+			put(join(dir, "public/stable/yen-2000.dmg"));
+			put(
+				join(dir, "public/stable/appcast.xml"),
+				`<enclosure sparkle:edSignature="${Buffer.alloc(64, 7).toString("base64")}"/>`,
+			);
+			put(
+				join(dir, "bin/hdiutil"),
+				`#!/bin/bash\necho "$1 $2" >> "${dir}/calls"\n[ "$1" = attach ] && printf '/dev/disk9\\tApple_HFS\\t%s\\n' "${dir}/Volumes/YEN"\nexit 0\n`,
+				0o755,
+			);
+			prepare(dir);
+			const r = bash(`PATH="$PWD/bin:$PATH" /bin/bash ${script}`, dir);
+			return { ...r, calls: readFileSync(join(dir, "calls"), "utf8") };
+		}
+		const key = `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>SUPublicEDKey</key><string>key</string></dict></plist>`;
+
+		test("without the app's Info.plist it fails, and detaches the image", () => {
+			const r = check(() => undefined);
+			expect(r.status).toBe(1);
+			expect(r.output).toContain("YEN-Info.plist not found");
+			expect(r.calls).toContain("attach ");
+			expect(r.calls).toMatch(/^detach \S+\/Volumes\/YEN$/m);
+		});
+
+		test("with no signing key in the keychain it says so", () => {
+			const r = check((dir) => {
+				put(join(dir, "yen-app/inherited/macos/YEN-Info.plist"), key);
+				put(join(dir, "Volumes/YEN/YEN.app/Contents/Info.plist"), key);
+				put(
+					join(dir, "tools/sparkle/bin/sign_update"),
+					"#!/bin/bash\necho 'no key'\nexit 1\n",
+					0o755,
+				);
+			});
+			expect(r.output).toContain("OK: Public key matches: key");
+			expect(r.output).toContain("Failed to generate signature");
+			expect(r.output).toContain("Verification FAILED");
+			expect(r.status).toBe(1);
+		});
+	});
+
 	test("the theme catalog sync needs one of the two theme folders", () => {
 		const file = "scripts/manual/26-sync-theme-catalog.sh";
 		const all = readFileSync(join(root, file), "utf8").split("\n");
