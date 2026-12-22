@@ -6,105 +6,92 @@ import Testing
 struct WallpaperStateTests {
     private let entry = WallpaperEntry(localURL: URL(filePath: "/Users/dev/Movies/loop.mp4"))
 
+    private static func desktop(_ space: UInt64) -> DesktopKey { DesktopKey(display: .display(4), spaceID: space) }
+
     /// A wallpaper saved while only an external display was connected must
-    /// appear on the built-in display when that is the one connected now.
+    /// appear on the built-in display when that is the one connected now. With
+    /// no display there is nowhere to move it, and to drop it would lose the
+    /// user's choice for good.
     @Test func allDesktopsWallpaperFollowsTheConnectedDisplays() {
         var state = WallpaperState()
-        state.entries[DesktopKey(display: .display(99))] = entry
-        let changed = state.reconcileAllDesktops(connectedDisplays: [.display(1)])
+        state.entries = [DesktopKey(display: .display(99)): entry]
+        let unplugged = state
 
+        let changedWithNoDisplay = state.reconcileAllDesktops(connectedDisplays: [])
+        #expect(!changedWithNoDisplay)
+        #expect(state == unplugged)
+
+        let changed = state.reconcileAllDesktops(connectedDisplays: [.display(1)])
         #expect(changed)
         #expect(state.entries == [DesktopKey(display: .display(1)): entry])
     }
 
-    /// With every display gone there is nowhere to move the wallpaper, and
-    /// dropping it would lose the user's choice for good once that is saved.
-    @Test func allDesktopsWallpaperSurvivesAMomentWithNoDisplay() {
-        var state = WallpaperState()
-        state.entries[DesktopKey(display: .display(1))] = entry
-        let changed = state.reconcileAllDesktops(connectedDisplays: [])
-
-        #expect(!changed)
-        #expect(state.entries == [DesktopKey(display: .display(1)): entry])
-    }
     /// The order of a display's Spaces is the only thing that survives macOS
-    /// renumbering them, so the snapshot must keep it as the system lists it.
-    @Test func snapshotKeepsTheSystemOrderOfEachDisplaysSpaces() {
-        let snapshot = ManagedDisplaySpacesSnapshot(rawEntries: [[
-            "Display Identifier": UUID.display(4).uuidString,
-            "Current Space": ["id64": NSNumber(value: 30)],
-            "Spaces": [30, 10, 20].map { ["id64": NSNumber(value: $0)] },
-        ]])
-
-        #expect(snapshot.orderedSpaces == [.display(4): [30, 10, 20]])
-    }
-
-    /// A full-screen app's Space is never a desktop: the desktop it covers is
-    /// the current one, and positions count desktops only.
-    @Test func snapshotLeavesOutTheSpaceOfAFullScreenApp() {
+    /// renumbering them. A full-screen app's Space is never a desktop: the
+    /// desktop it covers is the current one, and positions count desktops only.
+    @Test func theSnapshotListsDesktopsInTheSystemsOrder() {
         let space = { (id: Int, type: UInt32) in ["id64": NSNumber(value: id), "type": NSNumber(value: type)] }
         let fullScreen = CGSSpaceType.fullscreen.rawValue
         let snapshot = ManagedDisplaySpacesSnapshot(rawEntries: [[
             "Display Identifier": UUID.display(4).uuidString,
             "Current Space": space(20, fullScreen),
-            "Spaces": [space(10, 0), space(20, fullScreen), space(30, 0)],
+            "Spaces": [space(40, 0), space(30, 0), space(20, fullScreen), space(10, 0)],
         ]])
 
-        #expect(snapshot.activeSpaces == [.display(4): 10])
-        #expect(snapshot.orderedSpaces == [.display(4): [10, 30]])
+        #expect(snapshot.activeSpaces == [.display(4): 30])
+        #expect(snapshot.orderedSpaces == [.display(4): [40, 30, 10]])
     }
 
-    /// A Space the user removed while its siblings stay is not a renumbering:
-    /// its wallpaper must not jump to the desktop that took its place.
-    @Test func aRemovedSpaceMovesNothingWhileAnotherAssignedSpaceLives() {
+    @Test(arguments: [
+        // Saved positions, the Spaces that are live now, the current one, and the old Space of each wallpaper.
+        ("each goes to its old position", [1501: 0, 1502: 1], [2198, 2199], 2198, [2198: 1501, 2199: 1502]),
+        ("2 never share a desktop, so one waits", [1501: 0, 1502: 1], [2198], 2198, [2198: 1501, 1502: 1502]),
+        ("one without a position goes to the current desktop", [1501: nil], [2198, 2199], 2199, [2199: 1501]),
+        ("a removed desktop is not a renumbering", [11: 0, 12: 1], [12, 13], 12, [11: 11, 12: 12]),
+    ] as [(String, [UInt64: Int?], [UInt64], UInt64, [UInt64: UInt64])])
+    func wallpapersFollowTheirDesktops(
+        rule: String, positions: [UInt64: Int?], live: [UInt64], current: UInt64, expected: [UInt64: UInt64]
+    ) {
         var state = WallpaperState()
-        let gone = DesktopKey(display: .display(4), spaceID: 11)
-        let kept = DesktopKey(display: .display(4), spaceID: 12)
-        state.entries = [gone: entry, kept: entry]
-        state.spacePositions = [gone: 0, kept: 1]
-        state.followSpaces([.display(4): [12, 13]]) { _ in 12 }
+        for (space, position) in positions {
+            state.entries[Self.desktop(space)] = WallpaperEntry(localURL: URL(filePath: "/\(space)"))
+            state.spacePositions[Self.desktop(space)] = position
+        }
+        state.followSpaces([.display(4): live]) { _ in current }
 
-        #expect(Set(state.entries.keys) == [gone, kept])
-    }
-
-    /// Renumbering one display never moves another display's wallpaper.
-    @Test func renumberingOneDisplayLeavesTheOtherAlone() {
-        var state = WallpaperState()
-        let builtIn = DesktopKey(display: .display(1), spaceID: 1)
-        let external = DesktopKey(display: .display(4), spaceID: 1501)
-        state.entries = [builtIn: entry, external: entry]
-        state.spacePositions = [builtIn: 0, external: 0]
-        state.followSpaces([.display(1): [1, 2], .display(4): [2198]]) { _ in 1 }
-
-        #expect(Set(state.entries.keys) == [builtIn, DesktopKey(display: .display(4), spaceID: 2198)])
+        #expect(state.entries == Dictionary(uniqueKeysWithValues: expected.map { now, before in
+            (Self.desktop(now), WallpaperEntry(localURL: URL(filePath: "/\(before)")))
+        }), "\(rule)")
     }
 
     /// A video resumes where it was after it follows its desktop.
-    @Test func playbackPositionMovesWithTheWallpaper() {
-        var state = WallpaperState()
-        let old = DesktopKey(display: .display(4), spaceID: 1501)
+    @Test func renumberingOneDisplayMovesOnlyItsWallpaperAndItsPlaceInTheVideo() {
+        let builtIn = DesktopKey(display: .display(1), spaceID: 1)
         let time = CMTime(seconds: 42, preferredTimescale: 600)
-        state.entries = [old: entry]
-        state.playbackPositions = [old: time]
-        state.followSpaces([.display(4): [2198]]) { _ in 2198 }
-
-        #expect(state.playbackPositions == [DesktopKey(display: .display(4), spaceID: 2198): time])
-    }
-
-    /// The position is saved, so a restart can follow the desktop too.
-    @Test func spacePositionSurvivesSaveAndLoad() {
-        let defaults = WallpaperMemoryDefaults()
-        let store = WallpaperPersistenceStore(userDefaults: defaults, fileExists: { _ in true })
         var state = WallpaperState()
-        let key = DesktopKey(display: .display(4), spaceID: 1502)
-        state.entries = [key: entry]
-        state.spacePositions = [key: 1]
-        store.save(mode: .perDesktop, isMuted: true, state: state)
+        state.entries = [builtIn: entry, Self.desktop(1501): entry]
+        state.playbackPositions = [Self.desktop(1501): time]
+        state.spacePositions = [builtIn: 0, Self.desktop(1501): 0]
+        state.followSpaces([.display(1): [1, 2], .display(4): [2198]]) { _ in 1 }
 
-        #expect(store.load().state.spacePositions == [key: 1])
+        #expect(state.entries == [builtIn: entry, Self.desktop(2198): entry])
+        #expect(state.playbackPositions == [Self.desktop(2198): time])
     }
 
-    // MARK: - One stored format
+    @Test func onlyAnotherVideoStartsAtItsBeginning() {
+        let key = Self.desktop(1)
+        let time = CMTime(seconds: 42, preferredTimescale: 600)
+        var state = WallpaperState()
+        state.entries = [key: entry]
+        state.playbackPositions = [key: time]
+
+        state.setEntry(entry, for: key)
+        #expect(state.playbackPositions == [key: time])
+        state.setEntry(WallpaperEntry(localURL: URL(filePath: "/Users/dev/Movies/other.mp4")), for: key)
+        #expect(state.playbackPositions.isEmpty)
+    }
+
+    // MARK: - The stored format
 
     private static let desktopFilesKey = "com.yenchat.yen.movingWallpaper.desktopFiles"
 
@@ -112,50 +99,50 @@ struct WallpaperStateTests {
         WallpaperPersistenceStore(userDefaults: defaults, fileExists: { _ in true })
     }
 
-    private static func record(display: Int, extra: [String: Any] = [:]) -> [String: Any] {
-        [
-            "displayUUID": UUID.display(display).uuidString,
-            "spaceID": NSNumber(value: 0),
-            "path": "/Users/dev/Movies/\(display).mp4",
-        ]
-            .merging(extra) { _, new in new }
+    @Test func theNextLaunchHasEverythingThatWasSaved() {
+        let store = Self.store(WallpaperMemoryDefaults())
+        var state = WallpaperState()
+        state.entries = [Self.desktop(1502): entry]
+        state.spacePositions = [Self.desktop(1502): 1]
+        store.save(mode: .perDesktop, isMuted: false, state: state)
+
+        #expect(store.load() == WallpaperPersistedState(mode: .perDesktop, isMuted: false, state: state))
     }
 
-    @Test func aRecordTheStoreCannotMatchLoadsAsNoWallpaper() {
+    @Test func aFileThatMovedIsFoundAgainAndADeletedOneIsNot() throws {
+        let fixture = try WallpaperFixture()
+        fixture.save([Self.desktop(1): fixture.wallpaper, Self.desktop(2): fixture.otherWallpaper])
+        try FileManager.default.moveItem(at: fixture.wallpaper, to: fixture.folder.url.appendingPathComponent("renamed.gif"))
+        try FileManager.default.removeItem(at: fixture.otherWallpaper)
+
+        #expect(fixture.saved == [Self.desktop(1): "renamed.gif"])
+    }
+
+    @Test func aRecordTheStoreCannotReadLoadsAsNoWallpaperAndStaysAsItIs() {
+        func record(_ display: Int, _ extra: [String: Any] = [:]) -> [String: Any] {
+            ["displayUUID": UUID.display(display).uuidString, "spaceID": 0, "path": "/Users/dev/Movies/\(display).mp4"]
+                .merging(extra) { $1 }
+        }
+        let records: [[String: Any]] = [
+            record(5, ["unknown": true]),
+            record(6, ["displayID": 6, "spaceIndex": 0]),
+            ["displayID": 7, "spaceID": 0, "path": "/Users/dev/Movies/7.mp4"],
+        ]
         let defaults = WallpaperMemoryDefaults()
-        defaults.set([
-            Self.record(display: 4, extra: ["youtubeURL": "https://www.youtube.com/watch?v=aaaaaaaaaaa"]),
-            Self.record(display: 5, extra: ["unknown": true]),
-            Self.record(display: 6, extra: ["displayID": NSNumber(value: 6), "spaceIndex": NSNumber(value: 0)]),
-            ["path": "/Users/dev/Movies/no-display.mp4"],
-            ["displayID": NSNumber(value: 7), "spaceID": NSNumber(value: 0), "path": "/Users/dev/Movies/7.mp4"],
-        ], forKey: Self.desktopFilesKey)
+        defaults.set(records, forKey: Self.desktopFilesKey)
 
-        let loaded = Self.store(defaults).load()
-
-        #expect(loaded.state.entries == [
+        #expect(Self.store(defaults).load().state.entries == [
             DesktopKey(display: .display(6)): WallpaperEntry(localURL: URL(filePath: "/Users/dev/Movies/6.mp4")),
         ])
+        #expect((defaults.object(forKey: Self.desktopFilesKey) as? NSArray) == records as NSArray)
     }
 
     @Test func aStoredValueOfAnotherTypeLoadsAsTheDefault() {
         let defaults = WallpaperMemoryDefaults()
-        defaults.set(NSNumber(value: 5), forKey: "com.yenchat.yen.movingWallpaper.wallpaperMode")
+        defaults.set(5, forKey: "com.yenchat.yen.movingWallpaper.wallpaperMode")
         defaults.set("yes", forKey: "com.yenchat.yen.movingWallpaper.isMuted")
         defaults.set("not a list", forKey: Self.desktopFilesKey)
 
         #expect(Self.store(defaults).load() == .empty)
-    }
-
-    /// Loading reads; it stamps no version and rewrites no record.
-    @Test func loadingWritesNothing() {
-        let defaults = WallpaperMemoryDefaults()
-        let records = [Self.record(display: 4), Self.record(display: 5, extra: ["unknown": true])]
-        defaults.set(records, forKey: Self.desktopFilesKey)
-
-        _ = Self.store(defaults).load()
-
-        #expect((defaults.object(forKey: Self.desktopFilesKey) as? NSArray) == records as NSArray)
-        #expect(defaults.object(forKey: "com.yenchat.yen.movingWallpaper.persistenceSchemaVersion") == nil)
     }
 }

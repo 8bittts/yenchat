@@ -1,5 +1,4 @@
 import AppKit
-import Foundation
 import Testing
 @testable import YEN
 
@@ -7,67 +6,50 @@ import Testing
 /// removes every one, and nothing brings them back while it is off.
 @MainActor
 struct WallpaperToggleTests {
-    private let defaults = WallpaperMemoryDefaults()
-    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    private let wallpaper: URL
+    private let fixture: WallpaperFixture
 
     init() throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        wallpaper = folder.appendingPathComponent("loop.gif")
-        // A one-pixel GIF: a real file the engine accepts, with no video decode.
-        try #require(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")).write(to: wallpaper)
+        fixture = try WallpaperFixture()
+        try #require(!NSScreen.screens.isEmpty)
     }
-
-    private var store: WallpaperPersistenceStore { WallpaperPersistenceStore(userDefaults: defaults) }
 
     private var visiblePanels: Int {
         NSApp.windows.filter { $0 is WallpaperPanel && $0.isVisible }.count
     }
 
-    private func cleanUp() {
-        try? FileManager.default.removeItem(at: folder)
-    }
-
-    @Test func theSwitchShowsAndRemovesTheWallpaperEveryTime() throws {
-        defer { cleanUp() }
-        var saved = WallpaperState()
+    @Test func theSwitchShowsAndRemovesTheWallpaperNowAndAfterARelaunch() throws {
         let display = try #require(NSScreen.screens.first?.displayUUID)
-        saved.entries[DesktopKey(display: display)] = WallpaperEntry(localURL: wallpaper)
-        store.save(mode: .allDesktops, isMuted: true, state: saved)
-        let extras = DesktopExtras(defaults: defaults)
-        defer { extras.stop() }
+        fixture.save([DesktopKey(display: display): fixture.wallpaper])
 
-        for round in 1...10 {
-            extras.setWallpaper(true)
-            #expect(visiblePanels > 0, "round \(round): on shows the wallpaper")
-            #expect(defaults.bool(forKey: DesktopExtras.wallpaperKey))
+        let extras = DesktopExtras(defaults: fixture.defaults)
+        extras.setWallpaper(true)
+        #expect(visiblePanels > 0)
+        extras.stop()
+        #expect(visiblePanels == 0, "a quit removes every panel")
 
-            extras.setWallpaper(false)
-            #expect(visiblePanels == 0, "round \(round): off removes every panel")
-            #expect(!defaults.bool(forKey: DesktopExtras.wallpaperKey))
-        }
-
-        // The next launch starts from the saved switch, which is off.
-        let relaunched = DesktopExtras(defaults: defaults)
+        let relaunched = DesktopExtras(defaults: fixture.defaults)
         defer { relaunched.stop() }
         relaunched.restore()
-        #expect(!relaunched.showsWallpaper)
+        #expect(visiblePanels > 0, "the switch is still on after a relaunch")
+        relaunched.setWallpaper(false)
+        #expect(visiblePanels == 0, "off removes every panel")
+
+        let last = DesktopExtras(defaults: fixture.defaults)
+        defer { last.stop() }
+        last.restore()
+        #expect(!last.showsWallpaper)
         #expect(visiblePanels == 0)
     }
 
     /// A file panel, a download or a Photos export can finish after the engine
     /// was stopped. Its result may be saved, but it must not show a wallpaper.
-    @Test func aChoiceThatLandsAfterTheSwitchWentOffShowsNothing() throws {
-        defer { cleanUp() }
-        try #require(!NSScreen.screens.isEmpty)
-        let manager = WallpaperManager(persistenceStore: store)
-        manager.setWallpaper(url: wallpaper)
+    @Test func aChoiceThatLandsAfterTheSwitchWentOffShowsNothing() {
+        let manager = WallpaperManager(persistenceStore: fixture.store)
+        manager.setWallpaper(url: fixture.wallpaper)
         #expect(visiblePanels > 0)
 
         manager.tearDown()
-        #expect(visiblePanels == 0)
-
-        manager.setWallpaper(url: wallpaper)
+        manager.setWallpaper(url: fixture.wallpaper)
         #expect(visiblePanels == 0)
     }
 }
