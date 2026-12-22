@@ -1,5 +1,6 @@
     import CoreAudio
     import Foundation
+    import os
 
     /// Watches the Core Audio HAL for input-device changes.
     ///
@@ -10,6 +11,9 @@
     /// microphone after a USB or Bluetooth device drops. The Settings picker needs
     /// both: one to keep its list current, the other to keep the "System Default" row
     /// honest about which device it actually resolves to.
+    ///
+    /// The HAL gets C functions and a number. Swift makes a new block at each call, so
+    /// a listener that was added as a block can never be removed.
     final class DictationAudioDeviceMonitor {
         enum Change: Equatable, Sendable {
             /// A device appeared or disappeared.
@@ -18,108 +22,75 @@
             case defaultInputChanged
         }
 
-        private static let systemObject = AudioObjectID(kAudioObjectSystemObject)
+        private static let listeners: [(selector: AudioObjectPropertySelector, proc: AudioObjectPropertyListenerProc)] = [
+            (kAudioHardwarePropertyDevices, { _, _, _, token in report(.deviceListChanged, to: token) }),
+            (kAudioHardwarePropertyDefaultInputDevice, { _, _, _, token in report(.defaultInputChanged, to: token) }),
+        ]
 
-        private static let deviceListAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDevices,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-
-        private static let defaultInputAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultInputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
+        /// The running monitors. The HAL can call once more while a listener is removed,
+        /// so it gets a key of this list and not a pointer to a monitor.
+        private static let running = OSAllocatedUnfairLock(
+            uncheckedState: (lastToken: 0, handlers: [Int: @MainActor (Change) -> Void]())
         )
 
         let onChange: @MainActor (Change) -> Void
+        private var token: Int?
 
-        /// The HAL matches listeners by block identity on removal, so the exact block
-        /// objects passed to `Add` must be retained and passed back to `Remove`.
-        /// Rebuilding an equivalent closure at teardown leaks the registration.
-        private var deviceListBlock: AudioObjectPropertyListenerBlock?
-        private var defaultInputBlock: AudioObjectPropertyListenerBlock?
-
-        private(set) var isRunning = false
+        var isRunning: Bool { token != nil }
 
         init(onChange: @escaping @MainActor (Change) -> Void) {
             self.onChange = onChange
         }
 
         deinit {
-            // Cannot call `stop()` here — it is main-actor-free but the blocks must
-            // still be unregistered or the HAL calls into a deallocated object.
-            removeListeners()
+            stop()
         }
 
-        /// Register both listeners. Safe to call repeatedly; a second call is a no-op
-        /// rather than a duplicate registration.
+        /// Registers both listeners, or neither. A second call does nothing.
         @discardableResult
         func start() -> Bool {
-            guard !isRunning else { return true }
-
-            let handler = onChange
-            let deviceList: AudioObjectPropertyListenerBlock = { _, _ in
-                Task { @MainActor in handler(.deviceListChanged) }
+            guard token == nil else { return true }
+            let new = Self.running.withLockUnchecked { state in
+                state.lastToken += 1
+                state.handlers[state.lastToken] = onChange
+                return state.lastToken
             }
-            let defaultInput: AudioObjectPropertyListenerBlock = { _, _ in
-                Task { @MainActor in handler(.defaultInputChanged) }
+            token = new
+            let added = Self.listeners.allSatisfy { listener in
+                var address = Self.address(of: listener.selector)
+                return AudioObjectAddPropertyListener(
+                    AudioObjectID(kAudioObjectSystemObject), &address, listener.proc, UnsafeMutableRawPointer(bitPattern: new)
+                ) == noErr
             }
-
-            var listAddress = Self.deviceListAddress
-            var defaultAddress = Self.defaultInputAddress
-
-            let listStatus = AudioObjectAddPropertyListenerBlock(
-                Self.systemObject, &listAddress, nil, deviceList
-            )
-            let defaultStatus = AudioObjectAddPropertyListenerBlock(
-                Self.systemObject, &defaultAddress, nil, defaultInput
-            )
-
-            // Fail closed. If either registration failed, unwind the one that
-            // succeeded rather than running half-observed and reporting success.
-            guard listStatus == noErr, defaultStatus == noErr else {
-                if listStatus == noErr {
-                    AudioObjectRemovePropertyListenerBlock(
-                        Self.systemObject, &listAddress, nil, deviceList
-                    )
-                }
-                if defaultStatus == noErr {
-                    AudioObjectRemovePropertyListenerBlock(
-                        Self.systemObject, &defaultAddress, nil, defaultInput
-                    )
-                }
-                return false
-            }
-
-            deviceListBlock = deviceList
-            defaultInputBlock = defaultInput
-            isRunning = true
-            return true
+            if !added { stop() }
+            return added
         }
 
-        /// Unregister both listeners. Safe to call when not running.
+        /// Unregisters both listeners. Safe to call when not running.
         func stop() {
-            removeListeners()
-            isRunning = false
+            guard let token else { return }
+            self.token = nil
+            for listener in Self.listeners {
+                var address = Self.address(of: listener.selector)
+                AudioObjectRemovePropertyListener(
+                    AudioObjectID(kAudioObjectSystemObject), &address, listener.proc, UnsafeMutableRawPointer(bitPattern: token)
+                )
+            }
+            // The handler is released outside the lock: its release can end another monitor.
+            _ = Self.running.withLockUnchecked { $0.handlers.removeValue(forKey: token) }
         }
 
-        private func removeListeners() {
-            var listAddress = Self.deviceListAddress
-            var defaultAddress = Self.defaultInputAddress
+        private static func report(_ change: Change, to token: UnsafeMutableRawPointer?) -> OSStatus {
+            let token = Int(bitPattern: token)
+            Task { @MainActor in running.withLockUnchecked { $0.handlers[token] }?(change) }
+            return noErr
+        }
 
-            if let deviceListBlock {
-                AudioObjectRemovePropertyListenerBlock(
-                    Self.systemObject, &listAddress, nil, deviceListBlock
-                )
-            }
-            if let defaultInputBlock {
-                AudioObjectRemovePropertyListenerBlock(
-                    Self.systemObject, &defaultAddress, nil, defaultInputBlock
-                )
-            }
-
-            deviceListBlock = nil
-            defaultInputBlock = nil
+        private static func address(of selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+            AudioObjectPropertyAddress(
+                mSelector: selector,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
         }
     }
