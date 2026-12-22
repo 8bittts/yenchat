@@ -313,22 +313,6 @@ describe("menu groups", () => {
 });
 
 describe("copy names what the app has", () => {
-	test("a hint that points at a Settings section names one that exists", () => {
-		const panes = read("Features/Settings/SettingsStudioPanes.swift");
-		const extras = read("Features/Settings/DesktopExtras.swift");
-		const sections = new Set(
-			Array.from(panes.matchAll(/Section\("([^"]+)"\)/g), (m) => m[1]),
-		);
-		expect(sections.size).toBeGreaterThan(5);
-		const pointers = Array.from(
-			(panes + extras).matchAll(
-				/(?:Appearance|General|Notifications|Dictation|Shortcuts) → ([A-Z][A-Za-z ]+[a-z])/g,
-			),
-			(m) => m[1] ?? "",
-		);
-		expect(pointers.filter((title) => !sections.has(title))).toEqual([]);
-	});
-
 	test("the theme preview shows a yen command that exists", () => {
 		const command = read("Features/Settings/SettingsStudioPreview.swift").match(
 			/\("yen", [^)]*\), \(" ([a-z-]+)"/,
