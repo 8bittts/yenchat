@@ -3,21 +3,15 @@ import Cocoa
 struct QuickTerminalRestorableState: TerminalRestorable {
     static var version: Int { 3 }
 
-    /// Version 1 marks frames captured by the vendor-native screen-scoped
-    /// geometry path. Older YEN builds could persist a window-scoped width here;
-    /// discard that cache once so it cannot keep the restored panel narrow.
-    private static let nativeGeometrySourceVersion = 1
-
     let focusedSurface: String?
     let surfaceTree: SplitTree<YEN.SurfaceView>
     let screenStateEntries: QuickTerminalScreenStateCache.Entries
     let splitPaneLabels: [String: String]?
-    let geometrySourceVersion: Int?
     /// Remote panes by UUID; restore reattaches each to its session.
     let remotePanes: RemotePanes.SavedIdentities?
 
     private enum CodingKeys: String, CodingKey {
-        case focusedSurface, surfaceTree, screenStateEntries, splitPaneLabels, geometrySourceVersion, remotePanes
+        case focusedSurface, surfaceTree, screenStateEntries, splitPaneLabels, remotePanes
     }
 
     init(
@@ -25,14 +19,12 @@ struct QuickTerminalRestorableState: TerminalRestorable {
         surfaceTree: SplitTree<YEN.SurfaceView>,
         screenStateEntries: QuickTerminalScreenStateCache.Entries,
         splitPaneLabels: [String: String]? = nil,
-        geometrySourceVersion: Int? = nativeGeometrySourceVersion,
         remotePanes: RemotePanes.SavedIdentities? = nil
     ) {
         self.focusedSurface = focusedSurface
         self.surfaceTree = surfaceTree
         self.screenStateEntries = screenStateEntries
         self.splitPaneLabels = splitPaneLabels
-        self.geometrySourceVersion = geometrySourceVersion
         self.remotePanes = remotePanes
     }
 
@@ -48,7 +40,6 @@ struct QuickTerminalRestorableState: TerminalRestorable {
         }
         screenStateEntries = try container.decode(QuickTerminalScreenStateCache.Entries.self, forKey: .screenStateEntries)
         splitPaneLabels = try container.decodeIfPresent([String: String].self, forKey: .splitPaneLabels)
-        geometrySourceVersion = try container.decodeIfPresent(Int.self, forKey: .geometrySourceVersion)
     }
 
     init(from controller: QuickTerminalController) {
@@ -68,9 +59,7 @@ struct QuickTerminalRestorableState: TerminalRestorable {
         self.init(
             focusedSurface: other.focusedSurface,
             surfaceTree: other.surfaceTree,
-            screenStateEntries: other.geometrySourceVersion == Self.nativeGeometrySourceVersion
-                ? other.screenStateEntries
-                : [:],
+            screenStateEntries: other.screenStateEntries,
             splitPaneLabels: other.splitPaneLabels,
             remotePanes: other.remotePanes
         )

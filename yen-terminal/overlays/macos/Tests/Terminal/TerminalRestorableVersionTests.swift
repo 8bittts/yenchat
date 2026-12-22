@@ -67,44 +67,23 @@ struct TerminalRestorableVersionTests {
         #expect(decoded?.baseConfig?.environmentVariables["YEN_QUICK_TERMINAL"] == "1")
     }
 
-    @Test func quickTerminalRestorableStateDropsPreNativeGeometryCacheOnce() {
+    @Test func quickTerminalRestorableStateKeepsTheSizePerDisplay() {
         let displayID = UUID()
-        let legacyEntry = QuickTerminalScreenStateCache.DisplayEntry(
-            frame: NSRect(x: 0, y: 800, width: 900, height: 400),
-            screenSize: CGSize(width: 1800, height: 1200),
-            scale: 2,
-            lastSeen: Date()
-        )
-        let legacy = QuickTerminalRestorableState(
-            focusedSurface: nil,
-            surfaceTree: .init(),
-            screenStateEntries: [displayID: legacyEntry],
-            geometrySourceVersion: nil
-        )
-
-        let migrated = QuickTerminalRestorableState(copy: legacy)
-
-        #expect(migrated.screenStateEntries.isEmpty)
-        #expect(migrated.geometrySourceVersion == 1)
-    }
-
-    @Test func quickTerminalRestorableStateKeepsNativeGeometryCache() {
-        let displayID = UUID()
-        let nativeEntry = QuickTerminalScreenStateCache.DisplayEntry(
+        let entry = QuickTerminalScreenStateCache.DisplayEntry(
             frame: NSRect(x: 0, y: 800, width: 1800, height: 400),
             screenSize: CGSize(width: 1800, height: 1200),
             scale: 2,
             lastSeen: Date()
         )
-        let native = QuickTerminalRestorableState(
+        let state = QuickTerminalRestorableState(
             focusedSurface: nil,
             surfaceTree: .init(),
-            screenStateEntries: [displayID: nativeEntry]
+            screenStateEntries: [displayID: entry]
         )
 
-        let restored = QuickTerminalRestorableState(copy: native)
+        let restored = QuickTerminalRestorableState(copy: state)
 
-        #expect(restored.screenStateEntries[displayID]?.frame == nativeEntry.frame)
+        #expect(restored.screenStateEntries[displayID]?.frame == entry.frame)
     }
 
     @Test func terminalRestorableStateCapturesSplitPaneLabels() {
