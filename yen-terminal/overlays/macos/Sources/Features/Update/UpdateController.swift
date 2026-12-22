@@ -24,7 +24,14 @@ class UpdateController {
         userDriver.viewModel
     }
 
-    /// True after Restart to Update, so quitting asks no question.
+    /// Asks before Restart to Update ends a running program, and runs the
+    /// restart unless the user cancels. It must ask before Sparkle gets its
+    /// answer: from then on the update can no longer wait. A test replaces it.
+    var askBeforeRestart: (@escaping () -> Void) -> Void = { restart in
+        MainActor.assumeIsolated { AppDelegate.shared?.confirmRestart(restart) }
+    }
+
+    /// True after an accepted Restart to Update, so quitting asks no second question.
     var shouldTerminateWithoutWarning: Bool {
         viewModel.state.shouldTerminateWithoutWarning
     }
@@ -140,6 +147,15 @@ class UpdateController {
     }
 
     private func perform(_ action: UpdateAction) {
+        guard action == .restart else { return carryOut(action) }
+        askBeforeRestart { [weak self] in
+            // Sparkle takes 1 answer, and the update can end while the question is open.
+            guard let self, self.settingsModel.kind == .ready else { return }
+            self.carryOut(action)
+        }
+    }
+
+    private func carryOut(_ action: UpdateAction) {
         if fixtureActive {
             performFixture(action)
             return

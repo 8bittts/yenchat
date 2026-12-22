@@ -333,8 +333,8 @@ struct UpdateStateTests {
     }
 }
 
-/// `UpdateController` maps Sparkle's state onto the Updates section and leaves
-/// every quit to Sparkle, because no sheet or alert can hold one up.
+/// `UpdateController` maps Sparkle's state onto the Updates section. Restart to
+/// Update asks before Sparkle may install, and every quit is left to Sparkle.
 @MainActor
 struct UpdateControllerTests {
     /// Sparkle's updater with its network calls replaced, so a test decides when a session runs.
@@ -429,11 +429,33 @@ struct UpdateControllerTests {
         let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
         var installs = 0
         controller.viewModel.state = .installing(.init(appcastItem: item, retryTerminatingApplication: { installs += 1 }))
+        var accept: [() -> Void] = []
+        controller.askBeforeRestart = { accept.append($0) }
         #expect(controller.settingsModel.kind == .ready)
         controller.settingsModel.run(.restart)
-        #expect(installs == 1)
+        controller.settingsModel.run(.restart)
+        try #require(accept.count == 2)
+        #expect(installs == 0, "Sparkle waits while the question is open")
+        #expect(controller.settingsModel.kind == .ready, "A Cancel leaves the row as it is")
+        #expect(!controller.shouldTerminateWithoutWarning, "A quit still asks")
+        for answer in accept { answer() }
+        #expect(installs == 1, "Sparkle takes 1 answer")
         #expect(controller.settingsModel.kind == .installing)
         #expect(controller.shouldTerminateWithoutWarning)
+    }
+
+    @Test func anAnswerAfterTheUpdateEndedInstallsNothing() throws {
+        let controller = UpdateController()
+        let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
+        var replies = 0
+        var accept: () -> Void = {}
+        controller.askBeforeRestart = { accept = $0 }
+        controller.viewModel.state = .installing(.init(appcastItem: item, retryTerminatingApplication: { replies += 1 }))
+        controller.settingsModel.run(.restart)
+        controller.viewModel.state = .updateAvailable(.init(appcastItem: item, reply: { _ in replies += 1 }))
+        accept()
+        #expect(replies == 0, "The answer was about a restart, not about a download")
+        #expect(controller.settingsModel.kind == .available)
     }
 
     @Test func downloadProgressBecomesAFraction() {

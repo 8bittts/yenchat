@@ -519,7 +519,8 @@ class AppDelegate: NSObject,
         // "is the state .installing at all". A silently auto-installed update
         // (`.installing` carrying an appcastItem) must STILL confirm quit,
         // because the user never asked for a restart and is not expecting one.
-        // Only a manually-triggered install skips the confirmation.
+        // Only a manually-triggered install skips the confirmation, because
+        // `confirmRestart` asked the same question before it began.
         if updateController.shouldTerminateWithoutWarning {
             return .terminateNow
         }
@@ -1587,7 +1588,16 @@ extension AppDelegate: NSMenuItemValidation {
 // MARK: - Termination Flow
 
 extension AppDelegate {
-    func terminate() -> NSApplication.TerminateReply {
+    /// Asks what a quit asks, then runs `restart` unless the user cancels.
+    func confirmRestart(_ restart: @escaping () -> Void) {
+        guard yen.needsConfirmQuit else { return restart() }
+        if terminate(reply: { if $0 { restart() } }) == .terminateNow { restart() }
+    }
+
+    /// `reply` gets the answer after a `.terminateLater`.
+    func terminate(
+        reply: @escaping @MainActor (Bool) -> Void = { NSApp.reply(toApplicationShouldTerminate: $0) }
+    ) -> NSApplication.TerminateReply {
         // A pane in a persistent session keeps running after quit, so only an
         // ephemeral pane with a running process makes quitting kill something.
         let controllersNeedConfirmation = NSApplication.shared.windows
@@ -1611,11 +1621,7 @@ extension AppDelegate {
                     confirmButtonTitle: "Terminate",
                 )
 
-                if [.OK, .alertFirstButtonReturn].contains(response) {
-                    await NSApp.reply(toApplicationShouldTerminate: true)
-                } else {
-                    await NSApp.reply(toApplicationShouldTerminate: false)
-                }
+                reply([.OK, .alertFirstButtonReturn].contains(response))
             }
 
             return .terminateLater
@@ -1626,7 +1632,7 @@ extension AppDelegate {
 
             switch alert.runModal() {
             case .alertFirstButtonReturn:
-                reviewWindows(controllersNeedConfirmation)
+                reviewWindows(controllersNeedConfirmation, reply: reply)
                 return .terminateLater
             case .alertSecondButtonReturn:
                 return .terminateNow
@@ -1636,7 +1642,7 @@ extension AppDelegate {
         }
     }
 
-    private func reviewWindows(_ controllers: [BaseTerminalController]) {
+    private func reviewWindows(_ controllers: [BaseTerminalController], reply: @escaping @MainActor (Bool) -> Void) {
         Task {
             for controller in controllers {
                 let response = await controller.confirmCloseAsync(
@@ -1650,12 +1656,12 @@ extension AppDelegate {
                 if [.OK, .alertFirstButtonReturn].contains(response) {
                     continue
                 } else {
-                    await NSApp.reply(toApplicationShouldTerminate: false)
+                    reply(false)
                     // Cancel the review
                     return
                 }
             }
-            await NSApp.reply(toApplicationShouldTerminate: true)
+            reply(true)
         }
     }
 }
