@@ -5,81 +5,36 @@ import Testing
 @testable import YEN
 
 struct CommandPaletteViewTests {
-    @Test func escapeDismissesEvenWhenTheQueryFieldDoesNotHaveFocus() {
+    @Test func escapeAndAClickOutsideDismissThePalette() {
         #expect(CommandPaletteView.shouldDismissForKeyDown(keyCode: 0x35))
         #expect(!CommandPaletteView.shouldDismissForKeyDown(keyCode: 0x24))
-    }
 
-    @Test func mouseDownOutsidePaletteDismissesWithoutConsumingInsideClicks() {
-        let bounds = NSRect(x: 0, y: 0, width: 500, height: 260)
-
-        #expect(
-            CommandPaletteView.shouldDismissForMouseDown(
-                eventType: .leftMouseDown,
-                eventWindowMatchesPalette: true,
-                locationInPalette: NSPoint(x: -1, y: 100),
-                paletteBounds: bounds
-            )
-        )
-        #expect(
-            !CommandPaletteView.shouldDismissForMouseDown(
-                eventType: .leftMouseDown,
-                eventWindowMatchesPalette: true,
-                locationInPalette: NSPoint(x: 250, y: 100),
-                paletteBounds: bounds
-            )
-        )
-        #expect(
-            !CommandPaletteView.shouldDismissForMouseDown(
-                eventType: .mouseMoved,
-                eventWindowMatchesPalette: true,
-                locationInPalette: NSPoint(x: -1, y: 100),
-                paletteBounds: bounds
-            )
-        )
-        #expect(
-            CommandPaletteView.shouldDismissForMouseDown(
-                eventType: .leftMouseDown,
-                eventWindowMatchesPalette: false,
-                locationInPalette: nil,
-                paletteBounds: bounds
-            )
-        )
+        let inside = NSPoint(x: 250, y: 100)
+        let outside = NSPoint(x: -1, y: 100)
+        for (event, inPaletteWindow, location, dismisses) in [
+            (NSEvent.EventType.leftMouseDown, true, outside, true),
+            (.leftMouseDown, true, inside, false),
+            (.mouseMoved, true, outside, false),
+            (.leftMouseDown, false, nil, true),
+        ] as [(NSEvent.EventType, Bool, NSPoint?, Bool)] {
+            #expect(CommandPaletteView.shouldDismissForMouseDown(
+                eventType: event, eventWindowMatchesPalette: inPaletteWindow, locationInPalette: location,
+                paletteBounds: NSRect(x: 0, y: 0, width: 500, height: 260)
+            ) == dismisses, "\(event.rawValue) \(String(describing: location))")
+        }
     }
 
     @MainActor
-    @Test func applicationFocusLossDismissesPresentedPalette() {
-        let state = CommandPalettePresentationState()
-        let host = NSHostingView(
-            rootView: CommandPaletteView(
-                isPresented: Binding(
-                    get: { state.isPresented },
-                    set: { state.isPresented = $0 }
-                ),
-                query: .constant(""),
-                options: [CommandOption(id: "action:test", title: "Test") {}],
-                onDismiss: { state.dismissCount += 1 }
-            )
-        )
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = host
-        window.orderFront(nil)
-        defer { window.orderOut(nil) }
+    @Test func applicationFocusLossDismissesThePalette() throws {
+        let feed = CommandPaletteFeed(ran: { _ in }) { _ in [] }
+        let palette = try PaletteHarness(feed: feed)
+        defer { palette.close() }
 
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-        NotificationCenter.default.post(
-            name: NSApplication.didResignActiveNotification,
-            object: NSApp
-        )
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+        palette.spin()
 
-        #expect(!state.isPresented)
-        #expect(state.dismissCount == 1)
+        #expect(!feed.isPresented)
+        #expect(feed.dismissCount == 1)
     }
 
     /// Rows can follow the keystroke that asked for them. Measured in the app:
@@ -166,18 +121,14 @@ struct CommandPaletteViewTests {
     }
 }
 
-@MainActor
-private final class CommandPalettePresentationState {
-    var isPresented = true
-    var dismissCount = 0
-}
-
 /// Stands in for TerminalCommandPaletteView: the query and the rows are
 /// published separately, and a query's rows are published after the
 /// keystroke's own update, as the rows of a Hosts answer are.
 @MainActor
 private final class CommandPaletteFeed: ObservableObject {
     @Published var query = ""
+    @Published var isPresented = true
+    var dismissCount = 0
     @Published private(set) var displayed: [CommandOption] = []
     private let ran: (String) -> Void
     private let rows: (String) -> [String]
@@ -203,9 +154,10 @@ private struct CommandPaletteFeedView: View {
 
     var body: some View {
         CommandPaletteView(
-            isPresented: .constant(true),
+            isPresented: $feed.isPresented,
             query: $feed.query,
-            options: feed.displayed
+            options: feed.displayed,
+            onDismiss: { feed.dismissCount += 1 }
         )
         .onChange(of: feed.query) { feed.queryDidChange(feed.query) }
     }

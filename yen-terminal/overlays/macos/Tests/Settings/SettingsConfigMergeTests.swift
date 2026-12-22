@@ -1,383 +1,87 @@
-import Foundation
 import AppKit
+import Foundation
 import Testing
 @testable import YEN
 
+/// What Settings reads from `config.yen` and writes back.
+/// `tests/516-settings-config-safety.test.ts` and `tests/517-settings-shortcut-writes.test.ts`
+/// run the same merge on real files; the cases here need the whole settings model.
 @MainActor
 struct SettingsConfigMergeTests {
-    @Test func mergingKeybindOverridesRemovesManagedResetEntries() {
+    private let controller = SettingsController.shared
+
+    // MARK: - Shortcuts
+
+    /// The shortcut list with one action as Settings has it after a load or a recording.
+    private func shortcuts(_ action: String, isGlobal: Bool = false, trigger: String? = nil) throws -> [KeybindEntry] {
         var entries = KeybindRegistry.defaults
-        let targetIndex = entries.firstIndex {
-            $0.action == "new_split:right" && $0.isEditable
+        let index = try #require(entries.firstIndex { $0.action == action && $0.isEditable })
+        entries[index].isGlobal = isGlobal
+        if let trigger {
+            entries[index].currentTrigger = try #require(KeybindRegistry.parseTrigger(trigger))
+            entries[index].isUserOverride = true
         }
-        #expect(targetIndex != nil)
-        guard let targetIndex else { return }
-
-        entries[targetIndex].currentTrigger = entries[targetIndex].defaultTrigger
-        entries[targetIndex].isUserOverride = false
-
-        let lines = [
-            "font-size = 14",
-            "keybind = super+y=new_split:right",
-            "keybind = super+d=unbind",
-            "keybind = ctrl+x=do_the_thing",
-        ]
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: entries)
-
-        #expect(!merged.contains(where: { $0.contains("=new_split:right") }))
-        #expect(!merged.contains("keybind = super+d=unbind"))
-        #expect(merged.contains("keybind = ctrl+x=do_the_thing"))
+        return entries
     }
 
-    @Test func mergingKeybindOverridesWritesCurrentOverrides() {
-        var entries = KeybindRegistry.defaults
-        let targetIndex = entries.firstIndex {
-            $0.action == "new_split:right" && $0.isEditable
-        }
-        #expect(targetIndex != nil)
-        guard let targetIndex else { return }
-
-        entries[targetIndex].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(cmd: true),
-            key: "y"
-        )
-        entries[targetIndex].isUserOverride = true
-
-        let lines = [
-            "font-size = 14",
-            "keybind = super+d=new_split:right",
-            "keybind = super+d=unbind",
-            "keybind = ctrl+x=do_the_thing",
-        ]
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: entries)
-        let actionLines = merged.filter { $0.contains("=new_split:right") }
-        let unbindLines = merged.filter { $0 == "keybind = super+d=unbind" }
-
-        #expect(actionLines.count == 1)
-        #expect(actionLines.first == "keybind = super+y=new_split:right")
-        #expect(unbindLines.count == 1)
-        #expect(merged.contains("keybind = ctrl+x=do_the_thing"))
-    }
-
-    @Test func mergingKeybindOverridesPersistsMultipleShortcutCombinations() {
-        var entries = KeybindRegistry.defaults
-        let splitIndex = entries.firstIndex {
-            $0.action == "new_split:right" && $0.isEditable
-        }
-        let paletteIndex = entries.firstIndex {
-            $0.action == "toggle_command_palette" && $0.isEditable
-        }
-        #expect(splitIndex != nil)
-        #expect(paletteIndex != nil)
-        guard let splitIndex, let paletteIndex else { return }
-
-        entries[splitIndex].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(cmd: true, option: true),
-            key: "right",
-            keyCode: 124,
-            displayKey: "Right"
-        )
-        entries[splitIndex].isUserOverride = true
-        entries[paletteIndex].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(cmd: true, ctrl: true, shift: true),
-            key: "p",
-            keyCode: 35,
-            displayKey: "P"
-        )
-        entries[paletteIndex].isUserOverride = true
-
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(
-            into: ["font-size = 14"],
-            entries: entries
-        )
-
-        #expect(merged.contains("keybind = super+d=unbind"))
-        #expect(merged.contains("keybind = alt+super+right=new_split:right"))
-        #expect(merged.contains("keybind = shift+super+p=unbind"))
-        #expect(merged.contains("keybind = ctrl+shift+super+p=toggle_command_palette"))
-    }
-
-    @Test func mergingKeybindOverridesPreservesManualSimpleUnbindLinesWithoutManagedOverridePair() {
-        let entries = KeybindRegistry.defaults
-        let lines = [
-            "font-size = 14",
-            "keybind = super+d=unbind",
-            "keybind = ctrl+x=do_the_thing",
-        ]
-
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: entries)
-
-        #expect(merged.contains("keybind = super+d=unbind"))
-        #expect(merged.contains("keybind = ctrl+x=do_the_thing"))
-    }
-
-    @Test func mergingKeybindOverridesPreservesUnsupportedAdvancedKeybindSyntax() {
-        var entries = KeybindRegistry.defaults
-        let targetIndex = entries.firstIndex {
-            $0.action == "new_split:right" && $0.isEditable
-        }
-        #expect(targetIndex != nil)
-        guard let targetIndex else { return }
-
-        entries[targetIndex].currentTrigger = entries[targetIndex].defaultTrigger
-        entries[targetIndex].isUserOverride = false
-
-        let lines = [
-            "keybind = super+d=new_split:right",
-            "keybind = global:ctrl+backquote=toggle_visual_bell",
-            "keybind = work/super+d=new_split:right",
-            "keybind = super+d>n=new_split:right",
-        ]
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: entries)
-
-        #expect(!merged.contains("keybind = super+d=new_split:right"))
-        #expect(merged.contains("keybind = global:ctrl+backquote=toggle_visual_bell"))
-        #expect(merged.contains("keybind = work/super+d=new_split:right"))
-        #expect(merged.contains("keybind = super+d>n=new_split:right"))
-    }
-
-    @Test func keybindOverrideMergeRoundTripsResetWhilePreservingUnmanagedOriginalLines() {
-        var entries = KeybindRegistry.defaults
-        let targetIndex = entries.firstIndex {
-            $0.action == "new_split:right" && $0.isEditable
-        }
-        #expect(targetIndex != nil)
-        guard let targetIndex else { return }
-
-        let originalLines = [
+    @Test func aRemapReplacesOnlyTheLinesOfItsOwnAction() throws {
+        let others = [
             "# keyboard hand edits",
             "",
             "  keybind = global:ctrl+backquote=toggle_visual_bell  ",
             "keybind = ctrl+x=do_the_thing",
         ]
-
-        entries[targetIndex].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(cmd: true),
-            key: "y"
-        )
-        entries[targetIndex].isUserOverride = true
-
-        let overridden = KeybindConfigMerger.mergingKeybindOverrides(into: originalLines, entries: entries)
-
-        #expect(Array(overridden.prefix(originalLines.count)) == originalLines)
-        #expect(
-            Array(overridden.suffix(2)) == [
-                "keybind = \(entries[targetIndex].defaultTrigger.configString)=unbind",
-                "keybind = super+y=new_split:right",
-            ]
-        )
-
-        entries[targetIndex].currentTrigger = entries[targetIndex].defaultTrigger
-        entries[targetIndex].isUserOverride = false
-
-        let reset = KeybindConfigMerger.mergingKeybindOverrides(into: overridden, entries: entries)
-
-        #expect(reset == originalLines)
-    }
-
-    @Test func mergePreservesEveryOccurrenceOfRepeatableKeys() {
-        // ManagedConfigDocument.merged() de-duplicates by key. Before repeatableKeys
-        // existed, only `keybind` survived: a hand-authored 16-entry palette block, a
-        // font-family fallback chain, and multiple config-file includes were all
-        // truncated to their first line the next time Settings wrote anything —
-        // silent user-data loss on an edit the user never made.
-        var existing: [String] = ["# user config", "font-size = 14"]
-        for index in 0..<16 {
-            existing.append("palette = \(index)=#1d1f21")
-        }
-        existing.append("config-file = ./work.yen")
-        existing.append("config-file = ./personal.yen")
-        existing.append("link = https://example.com,open")
-        existing.append("link = https://other.example,open")
-
-        // No theme selected, so palette lines are NOT theme-stripped.
-        let document = ManagedConfigDocument(
-            settings: [.init(key: "font-size", value: "16")],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let merged = document.merged(intoExistingLines: existing)
-
-        #expect(merged.filter { $0.hasPrefix("palette = ") }.count == 16)
-        #expect(merged.filter { $0.hasPrefix("config-file = ") }.count == 2)
-        #expect(merged.filter { $0.hasPrefix("link = ") }.count == 2)
-        #expect(merged.contains("font-size = 16"))
-        #expect(merged.contains("# user config"))
-        // Order and content of the repeated block must be untouched.
-        #expect(merged.contains("palette = 0=#1d1f21"))
-        #expect(merged.contains("palette = 15=#1d1f21"))
-        #expect(merged.contains("config-file = ./personal.yen"))
-    }
-
-    @Test func mergeReplacesOnlyTheFirstOccurrenceOfAManagedRepeatableKey() {
-        // The managed value owns the PRIMARY entry; the user's fallback chain must
-        // survive. Rewriting every occurrence would produce N copies of the picker's
-        // font and silently delete the fallbacks.
-        let existing = [
-            "font-family = JetBrains Mono",
-            "font-family = Symbols Nerd Font",
-            "font-family = Apple Color Emoji",
+        // A key table, a key sequence and an unbind are not a remap that Settings wrote.
+        let ofTheAction = [
+            "keybind = super+d=unbind",
+            "keybind = work/super+d=new_split:right",
+            "keybind = super+d>n=new_split:right",
         ]
-        let document = ManagedConfigDocument(
-            settings: [.init(key: "font-family", value: "SF Mono")],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let merged = document.merged(intoExistingLines: existing)
+        let defaults = KeybindRegistry.defaults
+        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: others + ofTheAction, entries: defaults)
+            == others + ofTheAction)
 
-        #expect(merged == [
-            "font-family = SF Mono",
-            "font-family = Symbols Nerd Font",
-            "font-family = Apple Color Emoji",
-        ])
+        let remapped = KeybindConfigMerger.mergingKeybindOverrides(
+            into: others + ofTheAction,
+            entries: try shortcuts("new_split:right", trigger: "super+y")
+        )
+        #expect(remapped == others + ["keybind = super+d=unbind", "keybind = super+y=new_split:right"])
+        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: remapped, entries: defaults) == others)
     }
 
-    @Test func quickTerminalRemapsWithoutAGlobalPrefixByDefault() {
-        // The default Quick Terminal shortcut works while YEN is active and installs no
-        // global event tap, so a remap of the default must not make it global either.
-        var entries = KeybindRegistry.defaults
-        let index = try! #require(entries.firstIndex {
-            $0.action == "toggle_quick_terminal" && $0.isEditable
-        })
-        #expect(!entries[index].isGlobal)
-
-        entries[index].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(ctrl: true, option: true),
-            key: "space"
-        )
-        entries[index].isUserOverride = true
-
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(into: [], entries: entries)
-        #expect(merged == [
-            "keybind = ctrl+backquote=unbind",
-            "keybind = ctrl+alt+space=toggle_quick_terminal",
-        ])
-    }
-
-    @Test func remappingAUserGlobalKeybindKeepsTheGlobalPrefix() {
-        // A user who made Quick Terminal global by hand keeps it global through a remap.
-        // Without the prefix, `yen_app_has_global_keybinds` goes false, the global event
-        // tap is never installed, and Quick Terminal stops firing while YEN is not
-        // frontmost, which is what the user asked for.
-        var entries = KeybindRegistry.defaults
-        let index = try! #require(entries.firstIndex {
-            $0.action == "toggle_quick_terminal" && $0.isEditable
-        })
-        entries[index].isGlobal = true  // as loadKeybinds would, from the user's config
-
-        entries[index].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(ctrl: true, option: true),
-            key: "space"
-        )
-        entries[index].isUserOverride = true
-
+    /// The bind line carries `global:` and its unbind line must not: the merge could not
+    /// take that line back, and a reset would leave the action with no shortcut.
+    @Test(arguments: [
+        // The default works only in YEN, so a remap of it needs no global event tap either.
+        ("toggle_quick_terminal", false, "ctrl+alt+space", [], ["ctrl+backquote=unbind", "ctrl+alt+space=toggle_quick_terminal"]),
+        // A shortcut the user made global stays global.
+        ("toggle_quick_terminal", true, "ctrl+alt+space", ["global:ctrl+backquote=toggle_quick_terminal"],
+         ["ctrl+backquote=unbind", "global:ctrl+alt+space=toggle_quick_terminal"]),
+        // A second write adds nothing.
+        ("toggle_quick_terminal", true, "ctrl+alt+space",
+         ["ctrl+backquote=unbind", "global:ctrl+alt+space=toggle_quick_terminal"],
+         ["ctrl+backquote=unbind", "global:ctrl+alt+space=toggle_quick_terminal"]),
+        // A reset takes both lines back, for any action.
+        ("toggle_quick_terminal", false, nil, ["ctrl+backquote=unbind", "global:ctrl+alt+space=toggle_quick_terminal"], []),
+        ("new_window", false, nil, ["super+n=unbind", "global:shift+super+x=new_window"], []),
+        // A hand-written prefix on a default shortcut stays.
+        ("new_window", true, nil, ["global:super+n=new_window"], ["global:super+n=new_window"]),
+    ] as [(String, Bool, String?, [String], [String])])
+    func aGlobalShortcutKeepsItsPrefixAndLeavesNoOrphanLine(
+        action: String, isGlobal: Bool, trigger: String?, lines: [String], expected: [String]
+    ) throws {
         let merged = KeybindConfigMerger.mergingKeybindOverrides(
-            into: ["keybind = global:ctrl+backquote=toggle_quick_terminal"],
-            entries: entries
+            into: ["font-size = 14"] + lines.map { "keybind = \($0)" },
+            entries: try shortcuts(action, isGlobal: isGlobal, trigger: trigger)
         )
-        let lines = merged.filter { $0.contains("toggle_quick_terminal") }
-        #expect(lines == ["keybind = global:ctrl+alt+space=toggle_quick_terminal"])
-        // The BIND line keeps the prefix; the UNBIND line must not, or the merge's own
-        // strict-parser cleanup can never reclaim it and it duplicates on every write.
-        #expect(merged.contains("keybind = ctrl+backquote=unbind"))
-        #expect(!merged.contains("keybind = global:ctrl+backquote=unbind"))
+        #expect(merged == ["font-size = 14"] + expected.map { "keybind = \($0)" })
     }
 
-    @Test func resettingARemappedGlobalKeybindClearsTheStaleBinding() {
-        // After a remap, config holds `global:<new>=toggle_quick_terminal`. Reset clears
-        // the override, so nothing re-emits it — the merge must RECLAIM that line or the
-        // stale remap survives and Reset is a permanent no-op.
-        let entries = KeybindRegistry.defaults  // toggle_quick_terminal at its default
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(
-            into: [
-                "keybind = ctrl+backquote=unbind",
-                "keybind = global:ctrl+alt+space=toggle_quick_terminal",
-            ],
-            entries: entries
-        )
-        #expect(!merged.contains(where: { $0.contains("toggle_quick_terminal") }))
-        // Assert the WHOLE result. Only checking that the action line is gone is exactly
-        // what let an orphan `ctrl+backquote=unbind` ship: it survives a reset, unbinds
-        // the built-in default, and leaves Quick Terminal with NO shortcut at all.
-        #expect(!merged.contains(where: { $0.contains("=unbind") }))
-        #expect(merged.isEmpty)
-    }
-
-    @Test func resettingAUserAuthoredGlobalRemapClearsBothLines() {
-        // A user hand-wrote `global:` for a Settings-managed action, then remapped it in
-        // Settings. Reset must clear BOTH the rewritten bind line and its paired unbind.
-        // Regression: the removal side used only the static registry while the append side
-        // used the live entry's isGlobal, so the line was unreclaimable — Reset became a
-        // permanent no-op AND the orphan unbind left the default trigger dead.
-        var remapped = KeybindRegistry.defaults
-        let index = try! #require(remapped.firstIndex {
-            $0.action == "new_window" && $0.isEditable
-        })
-        remapped[index].isGlobal = true  // as loadKeybinds would, from the user's config
-        remapped[index].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(cmd: true, shift: true),
-            key: "x"
-        )
-        remapped[index].isUserOverride = true
-
-        let afterRemap = KeybindConfigMerger.mergingKeybindOverrides(
-            into: ["font-size = 14"],
-            entries: remapped
-        )
-        #expect(afterRemap.contains(where: { $0.contains("global:") && $0.contains("new_window") }))
-
-        // Reset rebuilds from the static registry, so isGlobal returns to false.
-        let afterReset = KeybindConfigMerger.mergingKeybindOverrides(
-            into: afterRemap,
-            entries: KeybindRegistry.defaults
-        )
-        #expect(afterReset == ["font-size = 14"])
-    }
-
-    @Test func handWrittenGlobalPrefixSurvivesAnUnrelatedSettingsWrite() {
-        // Upstream documents `global:` as valid on ANY binding. A user who hand-writes one
-        // for an action Settings manages must not lose it to an unrelated slider drag.
-        // Regression: deriving the reclaim scope from the LIVE entries (which loadKeybinds
-        // ORs the parsed isGlobal into) made the user's own prefix widen that scope, and
-        // the line was deleted.
-        var entries = KeybindRegistry.defaults
-        let index = try! #require(entries.firstIndex {
-            $0.action == "new_window" && $0.isEditable
-        })
-        #expect(!entries[index].isGlobal, "new_window must not be global in the static registry")
-        // Simulate loadKeybinds having read `keybind = global:<default>=new_window`.
-        entries[index].isGlobal = true
-
-        let line = "keybind = global:\(entries[index].defaultTrigger.configString)=new_window"
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(
-            into: ["font-size = 14", line],
-            entries: entries
-        )
-        #expect(merged.contains(line))
-    }
-
-    @Test func repeatedWritesDoNotAccumulateGlobalKeybindLines() {
-        // The merge output must be a fixed point. A `global:`-prefixed line the strict
-        // parser could not reclaim used to duplicate on every unrelated Settings write.
-        var entries = KeybindRegistry.defaults
-        let index = try! #require(entries.firstIndex {
-            $0.action == "toggle_quick_terminal" && $0.isEditable
-        })
-        entries[index].isGlobal = true  // as loadKeybinds would, from the user's config
-        entries[index].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(ctrl: true, option: true),
-            key: "space"
-        )
-        entries[index].isUserOverride = true
-
-        let first = KeybindConfigMerger.mergingKeybindOverrides(into: [], entries: entries)
-        let second = KeybindConfigMerger.mergingKeybindOverrides(into: first, entries: entries)
-        let third = KeybindConfigMerger.mergingKeybindOverrides(into: second, entries: entries)
-        #expect(second == first)
-        #expect(third == first)
-        #expect(first.filter { $0.contains("toggle_quick_terminal") }.count == 1)
-        #expect(first.contains("keybind = global:ctrl+alt+space=toggle_quick_terminal"))
-        #expect(first.filter { $0.contains("=unbind") }.count == 1)
+    /// The first has no modifier that a shortcut needs, and YEN reserves the second.
+    @Test(arguments: ["shift+g", "shift+super+j"])
+    func anInvalidShortcutIsNotWritten(trigger: String) throws {
+        let entries = try shortcuts("new_split:right", trigger: trigger)
+        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: [], entries: entries).isEmpty)
     }
 
     @Test func noRegistryDefaultIsGlobal() {
@@ -391,80 +95,44 @@ struct SettingsConfigMergeTests {
         // Without the grant YEN installs nothing: no prompt at launch, no 1 s trust poll.
         #expect(!GlobalKeyTapPolicy.shouldEnable(hasGlobalKeybinds: true, isAccessibilityTrusted: false))
         #expect(!GlobalKeyTapPolicy.shouldEnable(hasGlobalKeybinds: false, isAccessibilityTrusted: true))
-        #expect(!GlobalKeyTapPolicy.shouldEnable(hasGlobalKeybinds: false, isAccessibilityTrusted: false))
-    }
-
-    @Test func quickTerminalToggleWritesAndRemovesTheGlobalPrefix() {
-        var entries = KeybindRegistry.defaults
-        let index = try! #require(entries.firstIndex {
-            $0.action == GlobalShortcutSettingsState.quickTerminalAction && $0.isEditable
-        })
-        entries[index].isGlobal = true  // the toggle, on
-
-        // One line at the default trigger and no unbind: the bind replaces the
-        // built-in binding at the same trigger. A second write changes nothing.
-        let on = KeybindConfigMerger.mergingKeybindOverrides(into: ["font-size = 14"], entries: entries)
-        #expect(on == ["font-size = 14", "keybind = global:ctrl+backquote=toggle_quick_terminal"])
-        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: on, entries: entries) == on)
-
-        // Off: the line goes and the shortcut works only while YEN is active again.
-        entries[index].isGlobal = false
-        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: on, entries: entries) == ["font-size = 14"])
     }
 
     @Test func turningTheToggleOffRemovesAHandWrittenGlobalLine() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let configURL = root.appendingPathComponent("config.yen", isDirectory: false)
         let lines = ["font-size = 14", "keybind = global:ctrl+backquote=toggle_quick_terminal"]
-        try lines.joined(separator: "\n").write(to: configURL, atomically: true, encoding: .utf8)
+        try withSettingsConfigFile(lines.joined(separator: "\n")) { file in
+            ConflictDetector._testSetInstalledKnownAppBundleIDs([])
+            defer { ConflictDetector._testSetInstalledKnownAppBundleIDs(nil) }
+            let host = GlobalToggleKeybindHost(configPath: file.path)
+            let store = SettingsKeybindStore()
+            store.host = host
+            store._testSetConflictShortcutCache(
+                ConflictDetector.CachedShortcuts(systemShortcuts: [], appShortcuts: [], installedKnownAppBundleIDs: [])
+            )
+            store.load()
+            @MainActor func opensFromAnyApp() -> Bool {
+                GlobalShortcutSettingsState.make(
+                    entries: store.entries, configHasGlobalKeybinds: false, isAccessibilityTrusted: true
+                ).quickTerminalOpensFromAnyApp
+            }
 
-        ConflictDetector._testSetInstalledKnownAppBundleIDs([])
-        defer { ConflictDetector._testSetInstalledKnownAppBundleIDs(nil) }
-        let host = GlobalToggleKeybindHost(configPath: configURL.path)
-        let store = SettingsKeybindStore()
-        store.host = host
-        store._testSetConflictShortcutCache(
-            ConflictDetector.CachedShortcuts(systemShortcuts: [], appShortcuts: [], installedKnownAppBundleIDs: [])
-        )
-        store.load()
+            #expect(opensFromAnyApp())
+            #expect(store.merged(into: lines) == lines)
 
-        // The user's own line reads as on, and an unrelated write keeps it.
-        let loaded = GlobalShortcutSettingsState.make(
-            entries: store.entries,
-            configHasGlobalKeybinds: true,
-            isAccessibilityTrusted: true
-        )
-        #expect(loaded.quickTerminalOpensFromAnyApp)
-        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: store.entries) == lines)
+            store.setGlobal(false, action: GlobalShortcutSettingsState.quickTerminalAction)
+            #expect(!opensFromAnyApp())
+            #expect(store.merged(into: lines) == ["font-size = 14"])
+            #expect(host.changeCount == 1)
 
-        store.setGlobal(false, action: GlobalShortcutSettingsState.quickTerminalAction)
-        #expect(host.changeCount == 1)
-        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: store.entries) == ["font-size = 14"])
-        let off = GlobalShortcutSettingsState.make(
-            entries: store.entries,
-            configHasGlobalKeybinds: false,
-            isAccessibilityTrusted: true
-        )
-        #expect(!off.quickTerminalOpensFromAnyApp)
-
-        // Setting the state it already has writes nothing.
-        store.setGlobal(false, action: GlobalShortcutSettingsState.quickTerminalAction)
-        #expect(host.changeCount == 1)
+            // Setting the state it already has writes nothing.
+            store.setGlobal(false, action: GlobalShortcutSettingsState.quickTerminalAction)
+            #expect(host.changeCount == 1)
+        }
     }
 
-    @Test func globalShortcutSettingsMapsConfigAndTrust() {
+    @Test func globalShortcutSettingsMapsConfigAndTrust() throws {
         let local = KeybindRegistry.defaults
-        var quickTerminalGlobal = local
-        let quickTerminal = try! #require(quickTerminalGlobal.firstIndex {
-            $0.action == GlobalShortcutSettingsState.quickTerminalAction && $0.isEditable
-        })
-        quickTerminalGlobal[quickTerminal].isGlobal = true
-        var otherGlobal = local
-        let newWindow = try! #require(otherGlobal.firstIndex { $0.action == "new_window" && $0.isEditable })
-        otherGlobal[newWindow].isGlobal = true
+        let quickTerminalGlobal = try shortcuts(GlobalShortcutSettingsState.quickTerminalAction, isGlobal: true)
+        let otherGlobal = try shortcuts("new_window", isGlobal: true)
 
         func state(_ entries: [KeybindEntry], engine: Bool, trusted: Bool) -> GlobalShortcutSettingsState {
             .make(entries: entries, configHasGlobalKeybinds: engine, isAccessibilityTrusted: trusted)
@@ -483,1569 +151,302 @@ struct SettingsConfigMergeTests {
         #expect(state(local, engine: true, trusted: true) == .init(quickTerminalOpensFromAnyApp: false, showsAccessibilityRow: false))
     }
 
-    @Test func globalPrefixedOverridesAreReadBackAsUserOverrides() {
-        // A remapped global binding must show in the shortcut list on the next launch.
-        let parsed = try! #require(
-            KeybindRegistry.parseConfigLine("global:ctrl+alt+space=toggle_quick_terminal")
-        )
-        #expect(parsed.isGlobal)
-        #expect(parsed.action == "toggle_quick_terminal")
-        #expect(parsed.trigger == KeyTrigger(
-            modifiers: KeyModifiers(ctrl: true, option: true),
-            key: "space"
-        ))
-
-        // A trigger alone never carries the prefix, so the merge preserves advanced syntax.
-        #expect(KeybindRegistry.parseTrigger("global:ctrl+alt+space") == nil)
-        #expect(KeybindRegistry.splitGlobalPrefix("global:ctrl+alt+space").isGlobal)
-        #expect(KeybindRegistry.splitGlobalPrefix("ctrl+alt+space").remainder == "ctrl+alt+space")
-        // Table/sequence syntax must still be rejected outright.
-        #expect(KeybindRegistry.parseConfigLine("work/super+d=new_split:right") == nil)
-    }
-
-    @Test func applyingThemeToEmptyConfigAddsThemeLine() {
-        let updated = SettingsController.configByApplyingTheme("YEN", to: "")
-        #expect(updated == "theme = YEN")
-    }
-
-    @Test func applyingThemeReplacesThemeAndStripsExplicitColorKeys() {
-        let input = [
-            "# keep comment",
-            "background = #000000",
-            "theme = old_theme",
-            "foreground = #ffffff",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingTheme("YEN", to: input)
-
-        #expect(updated.contains("# keep comment"))
-        #expect(updated.contains("theme = YEN"))
-        #expect(updated.contains("font-size = 14"))
-        #expect(!updated.contains("background ="))
-        #expect(!updated.contains("foreground ="))
-    }
-
-    @Test func applyingThemeCollapsesDuplicateThemeLines() {
-        let input = [
-            "theme = old_theme",
-            "font-size = 14",
-            "theme = older_theme",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingTheme("YEN", to: input)
-        let themeLines = updated.components(separatedBy: .newlines).filter {
-            $0.trimmingCharacters(in: .whitespaces).hasPrefix("theme =")
+    @Test func aKeybindValueReadsAsTriggerPrefixAndAction() {
+        let command = KeyModifiers(cmd: true)
+        let values: [(value: String, trigger: KeyTrigger, action: String, isGlobal: Bool)] = [
+            ("super+d=new_split:right", KeyTrigger(modifiers: command, key: "d"), "new_split:right", false),
+            ("global:ctrl+alt+space=toggle_quick_terminal",
+             KeyTrigger(modifiers: KeyModifiers(ctrl: true, option: true), key: "space"), "toggle_quick_terminal", true),
+            // `=` and `+` are keys too.
+            ("super+=increase_font_size:1", KeyTrigger(modifiers: command, key: "equal"), "increase_font_size:1", false),
+            ("super++=increase_font_size:1", KeyTrigger(modifiers: command, key: "plus"), "increase_font_size:1", false),
+            // Only the trigger ignores case.
+            ("SUPER+L=MixedCase_Action:Value", KeyTrigger(modifiers: command, key: "l"), "MixedCase_Action:Value", false),
+        ]
+        for expected in values {
+            let parsed = KeybindRegistry.parseConfigLine(expected.value)
+            #expect(parsed?.trigger == expected.trigger, "\(expected.value)")
+            #expect(parsed?.action == expected.action, "\(expected.value)")
+            #expect(parsed?.isGlobal == expected.isGlobal, "\(expected.value)")
         }
-
-        #expect(themeLines.count == 1)
-        #expect(themeLines.first == "theme = YEN")
-        #expect(updated.contains("font-size = 14"))
-    }
-
-    @Test func applyingThemeStripsSearchAndBoldColorOverrides() {
-        let input = [
-            "search-background = #111111",
-            "search-foreground = #fefefe",
-            "search-selected-background = #222222",
-            "search-selected-foreground = #fafafa",
-            "bold-color = #ff00ff",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingTheme("YEN", to: input)
-
-        #expect(!updated.contains("search-background ="))
-        #expect(!updated.contains("search-foreground ="))
-        #expect(!updated.contains("search-selected-background ="))
-        #expect(!updated.contains("search-selected-foreground ="))
-        #expect(!updated.contains("bold-color ="))
-        #expect(updated.contains("font-size = 14"))
-        #expect(updated.contains("theme = YEN"))
-    }
-
-    @Test func applyingThemeTreatsManagedKeysCaseSensitively() {
-        let input = [
-            "# keep comment",
-            "THEME = Upper Theme",
-            "BACKGROUND = #101010",
-            "theme = old-theme",
-            "background = #000000",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingTheme("YEN", to: input)
-        let lines = updated.components(separatedBy: .newlines)
-
-        #expect(lines.contains("# keep comment"))
-        #expect(lines.contains("THEME = Upper Theme"))
-        #expect(lines.contains("BACKGROUND = #101010"))
-        #expect(lines.contains("theme = YEN"))
-        #expect(!lines.contains("theme = old-theme"))
-        #expect(!lines.contains("background = #000000"))
-        #expect(lines.contains("font-size = 14"))
-    }
-
-    @Test func applyingKeyOverridesCanSetAndRemoveMultipleKeys() {
-        let input = [
-            "theme = old-theme",
-            "background-image = /tmp/old.jpg",
-            "background-image-fit = contain",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingKeyOverrides(
-            [
-                ("theme", "custom-theme"),
-                ("background-image", "\"/Users/test/wallpapers/bg.jpg\""),
-                ("background-image-fit", "cover"),
-                ("background-image-repeat", "false"),
-            ],
-            to: input
-        )
-
-        #expect(updated.contains("theme = custom-theme"))
-        #expect(updated.contains("background-image = \"/Users/test/wallpapers/bg.jpg\""))
-        #expect(updated.contains("background-image-fit = cover"))
-        #expect(updated.contains("background-image-repeat = false"))
-        #expect(updated.contains("font-size = 14"))
-    }
-
-    @Test func applyingKeyOverridesRemovesKeysWhenValueIsNil() {
-        let input = [
-            "theme = custom-theme",
-            "background-image = \"/Users/test/wallpapers/bg.jpg\"",
-            "background-image-fit = cover",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingKeyOverrides(
-            [
-                ("theme", "YEN"),
-                ("background-image", nil),
-                ("background-image-fit", nil),
-            ],
-            to: input
-        )
-
-        #expect(updated.contains("theme = YEN"))
-        #expect(!updated.contains("background-image ="))
-        #expect(!updated.contains("background-image-fit ="))
-        #expect(updated.contains("font-size = 14"))
-    }
-
-    @Test func parseConfigLineRejectsAdvancedTriggerSyntax() {
-        #expect(KeybindRegistry.parseConfigLine("super+d=new_split:right") != nil)
+        // Settings cannot show a key table or a key sequence, so it leaves those lines alone.
         #expect(KeybindRegistry.parseConfigLine("work/super+d=new_split:right") == nil)
         #expect(KeybindRegistry.parseConfigLine("super+d>n=new_split:right") == nil)
+        #expect(KeybindRegistry.parseTrigger("global:ctrl+alt+space") == nil)
     }
 
-    @Test func parseConfigLinePreservesLiteralEqualsShortcutKeys() {
-        let equalize = KeybindRegistry.parseConfigLine("super+=equalize_splits")
-        #expect(equalize?.trigger == KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "equal"))
-        #expect(equalize?.action == "equalize_splits")
-
-        let increaseFont = KeybindRegistry.parseConfigLine("super+=increase_font_size:1")
-        #expect(increaseFont?.trigger == KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "equal"))
-        #expect(increaseFont?.action == "increase_font_size:1")
+    @Test(arguments: [
+        ("'", "apostrophe"), ("quote", "apostrophe"), ("/", "slash"), ("[", "left_bracket"), ("\\", "backslash"),
+        ("←", "left"), ("→", "right"), ("↑", "up"), ("↓", "down"), ("é", "é"),
+    ])
+    func aKeyHasOneName(written: String, name: String) {
+        #expect(KeybindRegistry.parseTrigger("super+\(written)") == KeyTrigger(modifiers: KeyModifiers(cmd: true), key: name))
     }
 
-    @Test func parseConfigLinePreservesLiteralPlusShortcutKeys() {
-        let increaseFont = KeybindRegistry.parseConfigLine("super++=increase_font_size:1")
-        #expect(increaseFont?.trigger == KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "plus"))
-        #expect(increaseFont?.action == "increase_font_size:1")
-    }
-
-    @Test func parseConfigLineNormalizesTriggerCaseButPreservesActionCase() throws {
-        let parsed = try #require(KeybindRegistry.parseConfigLine("SUPER+L=MixedCase_Action:Value"))
-
-        #expect(parsed.trigger == KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "l"))
-        #expect(parsed.action == "MixedCase_Action:Value")
-    }
-
-    @Test func parseTriggerNormalizesPunctuationAliases() {
-        #expect(KeybindRegistry.parseTrigger("super+'")?.key == "apostrophe")
-        #expect(KeybindRegistry.parseTrigger("super+quote")?.key == "apostrophe")
-        #expect(KeybindRegistry.parseTrigger("super+/")?.key == "slash")
-        #expect(KeybindRegistry.parseTrigger("super+[")?.key == "left_bracket")
-        #expect(KeybindRegistry.parseTrigger("super+\\")?.key == "backslash")
-    }
-
-    @Test func parseTriggerNormalizesArrowGlyphAliases() {
-        #expect(KeybindRegistry.parseTrigger("super+←")?.key == "left")
-        #expect(KeybindRegistry.parseTrigger("super+→")?.key == "right")
-        #expect(KeybindRegistry.parseTrigger("super+↑")?.key == "up")
-        #expect(KeybindRegistry.parseTrigger("super+↓")?.key == "down")
-    }
-
-    @Test func parseTriggerAcceptsSingleUnicodeLayoutCharacters() {
-        #expect(
-            KeybindRegistry.parseTrigger("super+é")
-            == KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "é")
-        )
-    }
-
-    @Test func fallbackSymbolKeyRoundTripsThroughConfigString() {
-        let descriptor = KeybindRegistry.keyDescriptor(
-            forKeyCode: 200,
-            translatedCharacters: nil,
-            displayCharacters: "+"
-        )
-        let key = descriptor.key
-        #expect(key == "plus")
-
+    @Test func aKeyWithNoKnownCodeIsWrittenAsItsCharacter() {
+        let key = KeybindRegistry.keyDescriptor(forKeyCode: 200, translatedCharacters: nil, displayCharacters: "+").key
         let trigger = KeyTrigger(modifiers: KeyModifiers(cmd: true), key: key)
         #expect(trigger.configString == "super+plus")
         #expect(KeybindRegistry.parseTrigger(trigger.configString) == trigger)
     }
 
-    @Test func mergingKeybindOverridesRemovesAdvancedManagedActionLines() {
-        var entries = KeybindRegistry.defaults
-        let targetIndex = entries.firstIndex {
-            $0.action == "new_split:right" && $0.isEditable
-        }
-        #expect(targetIndex != nil)
-        guard let targetIndex else { return }
+    // MARK: - Config text
 
-        entries[targetIndex].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(cmd: true),
-            key: "y"
-        )
-        entries[targetIndex].isUserOverride = true
-
-        let lines = [
-            "keybind = global:ctrl+f=new_split:right",
-            "keybind = work/super+d=new_split:right",
-            "keybind = super+d>n=new_split:right",
-            "keybind = global:ctrl+backquote=toggle_visual_bell",
+    /// Every key a theme sets goes, so that its colors show. Keys are case-sensitive.
+    @Test func choosingAThemeReplacesItsLineAndTheColorsThatWouldHideIt() {
+        let colors = [
+            "background = #000000", "foreground = #ffffff", "cursor-color = #111111", "cursor-text = #111111",
+            "selection-background = #111111", "selection-foreground = #111111", "search-background = #111111",
+            "search-foreground = #111111", "search-selected-background = #111111",
+            "search-selected-foreground = #111111", "bold-color = #ff00ff", "palette = 0=#111111", "palette = 1=#111111",
         ]
+        let kept = ["# mine", "", "THEME = Upper Theme", "BACKGROUND = #101010", "font-size = 14"]
+        let config = kept + ["theme = old"] + colors + ["theme = older"]
+        #expect(SettingsController.configByApplyingTheme("YEN", to: config.joined(separator: "\n"))
+            == (kept + ["theme = YEN"]).joined(separator: "\n"))
 
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: entries)
-        let managedActionLines = merged.filter { $0.contains("=new_split:right") }
-
-        #expect(managedActionLines.count == 1)
-        #expect(managedActionLines.first == "keybind = super+y=new_split:right")
-        #expect(merged.contains("keybind = global:ctrl+backquote=toggle_visual_bell"))
+        #expect(SettingsController.configByApplyingTheme("YEN", to: "font-size = 14") == "font-size = 14\ntheme = YEN")
+        #expect(SettingsController.configByApplyingTheme("YEN", to: "") == "theme = YEN")
     }
 
-    @Test func mergingKeybindOverridesSkipsInvalidTriggerPolicies() {
-        var entries = KeybindRegistry.defaults
-        let targetIndex = entries.firstIndex {
-            $0.action == "new_split:right" && $0.isEditable
-        }
-        #expect(targetIndex != nil)
-        guard let targetIndex else { return }
-
-        entries[targetIndex].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(shift: true),
-            key: "g"
-        )
-        entries[targetIndex].isUserOverride = true
-        var merged = KeybindConfigMerger.mergingKeybindOverrides(into: [], entries: entries)
-        #expect(!merged.contains(where: { $0.contains("=new_split:right") }))
-
-        entries[targetIndex].currentTrigger = KeyTrigger(
-            modifiers: KeyModifiers(cmd: true, shift: true),
-            key: "j"
-        )
-        entries[targetIndex].isUserOverride = true
-        merged = KeybindConfigMerger.mergingKeybindOverrides(into: [], entries: entries)
-        #expect(!merged.contains(where: { $0.contains("=new_split:right") }))
-    }
-
-    // MARK: - Additional configByApplyingKeyOverrides Tests
-
-    @Test func applyingKeyOverridesWithEmptyOverridesArray() {
-        let input = [
-            "theme = old-theme",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingKeyOverrides([], to: input)
-
-        #expect(updated.contains("theme = old-theme"))
-        #expect(updated.contains("font-size = 14"))
-    }
-
-    @Test func applyingKeyOverridesWithDuplicateKeyLastValueWins() {
-        let input = [
-            "theme = old-theme",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingKeyOverrides(
-            [
-                ("theme", "first-theme"),
-                ("theme", "second-theme"),
-                ("theme", "final-theme"),
-            ],
-            to: input
-        )
-
-        let themeLines = updated.components(separatedBy: .newlines).filter { $0.contains("theme =") }
-        #expect(themeLines.count == 1)
-        #expect(themeLines.first == "theme = final-theme")
-    }
-
-    @Test func applyingKeyOverridesOnEmptyConfig() {
-        let updated = SettingsController.configByApplyingKeyOverrides(
-            [
-                ("theme", "new-theme"),
-                ("font-size", "16"),
-                ("background-image", nil),
-            ],
-            to: ""
-        )
-
-        #expect(updated.contains("theme = new-theme"))
-        #expect(updated.contains("font-size = 16"))
-        #expect(!updated.contains("background-image"))
-    }
-
-    @Test func applyingKeyOverridesTreatsManagedKeysCaseSensitively() {
-        let input = [
-            "THEME = Upper Theme",
-            "theme = old-theme",
-            "BACKGROUND-IMAGE = /tmp/upper.jpg",
-            "background-image = /tmp/lower.jpg",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingKeyOverrides(
-            [
-                ("theme", "new-theme"),
-                ("background-image", nil),
-            ],
-            to: input
-        )
-        let lines = updated.components(separatedBy: .newlines)
-
-        #expect(lines.contains("THEME = Upper Theme"))
-        #expect(lines.contains("theme = new-theme"))
-        #expect(lines.contains("BACKGROUND-IMAGE = /tmp/upper.jpg"))
-        #expect(!lines.contains("background-image = /tmp/lower.jpg"))
-        #expect(lines.contains("font-size = 14"))
-    }
-
-    @Test func dictationTranslationIdentifierNormalizationFallsBackOnEmptyInput() {
-        let normalized = SettingsController.normalizeDictationTranslationIdentifier("")
-        #expect(!normalized.isEmpty)
-    }
-
-    @Test func validatedDictationTargetKeepsSupportedSelection() {
-        let validated = SettingsController.validatedDictationTargetIdentifier(
-            currentIdentifier: "es",
-            supportedIdentifiers: ["en", "es", "fr"],
-            preferredIdentifier: "en"
-        )
-        #expect(validated == "es")
-    }
-
-    @Test func validatedDictationTargetFallsBackToPreferredOrFirstSupported() {
-        let preferredMatch = SettingsController.validatedDictationTargetIdentifier(
-            currentIdentifier: "xx",
-            supportedIdentifiers: ["en", "fr"],
-            preferredIdentifier: "fr"
-        )
-        #expect(preferredMatch == "fr")
-
-        let fallbackFirst = SettingsController.validatedDictationTargetIdentifier(
-            currentIdentifier: "xx",
-            supportedIdentifiers: ["en", "fr"],
-            preferredIdentifier: "zz"
-        )
-        #expect(fallbackFirst == "en")
-    }
-
-    @Test func backgroundOpacityConfigParsingClampsRange() {
-        let controller = SettingsController.shared
-        let originalBackgroundOpacity = controller.backgroundOpacity
-        defer {
-            controller.backgroundOpacity = originalBackgroundOpacity
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            background-opacity = 5
-            """
-        )
-
-        #expect(controller.backgroundOpacity == 1.0)
-
-        controller.applyConfigContentsForTesting(
-            """
-            background-opacity = 0.05
-            """
-        )
-
-        #expect(controller.backgroundOpacity == 0.1)
-    }
-
-    @Test func backgroundOpacityParsingFallsBackForMalformedAndNonFiniteValues() {
-        let controller = SettingsController.shared
-        let originalBackgroundOpacity = controller.backgroundOpacity
-        defer {
-            controller.backgroundOpacity = originalBackgroundOpacity
-        }
-
-        controller.backgroundOpacity = 0.42
-
-        controller.applyConfigContentsForTesting(
-            """
-            background-opacity = abc
-            """
-        )
-
-        #expect(controller.backgroundOpacity == 1.0)
-
-        controller.backgroundOpacity = 0.42
-
-        controller.applyConfigContentsForTesting(
-            """
-            background-opacity = nan
-            """
-        )
-
-        #expect(controller.backgroundOpacity == 1.0)
-    }
-
-    @Test func applyConfigContentsKeepsKeysCaseSensitiveButNormalizesSupportedValueCases() throws {
-        TestExclusiveLock.withLock(named: "settings-config-parser") {
-            let controller = SettingsController.shared
-            let originalFontSize = controller.fontSize
-            let originalCursorStyle = controller.cursorStyle
-            let originalCursorBlink = controller.cursorBlink
-            let originalCopyOnSelect = controller.copyOnSelect
-            let originalScrollbarVisibility = controller.scrollbarVisibility
-            let originalNotifyOnCommandFinish = controller.notifyOnCommandFinish
-            let originalNotifyOnCommandFinishActionBell = controller.notifyOnCommandFinishActionBell
-            let originalNotifyOnCommandFinishActionNotify = controller.notifyOnCommandFinishActionNotify
-            let originalSelectedTheme = controller.selectedTheme
-            defer {
-                controller.fontSize = originalFontSize
-                controller.cursorStyle = originalCursorStyle
-                controller.cursorBlink = originalCursorBlink
-                controller.copyOnSelect = originalCopyOnSelect
-                controller.scrollbarVisibility = originalScrollbarVisibility
-                controller.notifyOnCommandFinish = originalNotifyOnCommandFinish
-                controller.notifyOnCommandFinishActionBell = originalNotifyOnCommandFinishActionBell
-                controller.notifyOnCommandFinishActionNotify = originalNotifyOnCommandFinishActionNotify
-                controller.selectedTheme = originalSelectedTheme
-            }
-
-            controller.applyConfigContentsForTesting(
-                """
-                FONT-SIZE = 20
-                CURSOR-STYLE = underline
-                COPY-ON-SELECT = false
-                NOTIFY-ON-COMMAND-FINISH = always
-                THEME = Upper Theme
-                """
-            )
-
-            #expect(controller.fontSize == 13)
-            #expect(controller.cursorStyle == .block)
-            #expect(controller.copyOnSelect)
-            #expect(controller.notifyOnCommandFinish == .never)
-            #expect(controller.selectedTheme.isEmpty)
-
-            controller.applyConfigContentsForTesting(
-                """
-                font-size = 20
-                cursor-style = BAR
-                cursor-style-blink = FALSE
-                copy-on-select = CLIPBOARD
-                scrollbar = NEVER
-                notify-on-command-finish = UnFocused
-                notify-on-command-finish-action = NO-BELL,NOTIFY
-                theme = "Mixed Case Theme"
-                """
-            )
-
-            #expect(controller.fontSize == 20)
-            #expect(controller.cursorStyle == .bar)
-            #expect(!controller.cursorBlink)
-            #expect(controller.copyOnSelect)
-            #expect(controller.scrollbarVisibility == .never)
-            #expect(controller.notifyOnCommandFinish == .unfocused)
-            #expect(!controller.notifyOnCommandFinishActionBell)
-            #expect(controller.notifyOnCommandFinishActionNotify)
-            #expect(controller.selectedTheme == "Mixed Case Theme")
-        }
-    }
-
-    @Test func managedConfigMergePreservesCommentsBlankLinesAndCaseSensitiveUnknownKeys() throws {
-        TestExclusiveLock.withLock(named: "settings-config-parser") {
-            let controller = SettingsController.shared
-            let originalFontSize = controller.fontSize
-            let originalBackgroundOpacity = controller.backgroundOpacity
-            let originalSelectedTheme = controller.selectedTheme
-            let originalBackgroundImagePath = controller.backgroundImagePath
-            defer {
-                controller.fontSize = originalFontSize
-                controller.backgroundOpacity = originalBackgroundOpacity
-                controller.selectedTheme = originalSelectedTheme
-                controller.backgroundImagePath = originalBackgroundImagePath
-            }
-
-            controller.fontSize = 18
-            controller.backgroundOpacity = 0.65
-            controller.selectedTheme = ""
-            controller.backgroundImagePath = ""
-
-            let merged = controller.mergedManagedConfigForTesting(
-                existingContents: [
-                    "# keep top",
-                    "",
-                    "FONT-SIZE = 99",
-                    "font-size = 12",
-                    "custom-key = keep",
-                    "  # keep indented",
-                    "",
-                ].joined(separator: "\n")
-            )
-            let lines = merged.components(separatedBy: .newlines)
-
-            #expect(
-                Array(lines.prefix(7)) == [
-                    "# keep top",
-                    "",
-                    "FONT-SIZE = 99",
-                    "font-size = 18",
-                    "custom-key = keep",
-                    "  # keep indented",
-                    "",
-                ]
-            )
-            #expect(lines.contains("FONT-SIZE = 99"))
-            #expect(lines.contains("font-size = 18"))
-            #expect(lines.contains("custom-key = keep"))
-            #expect(lines.contains("  # keep indented"))
-            #expect(lines.contains("background-opacity = 0.65"))
-        }
-    }
-
-    @Test func configEntryHelpersPreserveNarrowLineParsingSemantics() {
-        let entry = ManagedConfigDocument.entry(from: "  theme = Mixed=Case Theme  ")
-        #expect(entry?.key == "theme")
-        #expect(entry?.value == "Mixed=Case Theme")
-
-        let uppercaseEntry = ManagedConfigDocument.entry(from: "  THEME = Upper Theme  ")
-        #expect(uppercaseEntry?.key == "THEME")
-        #expect(uppercaseEntry?.value == "Upper Theme")
-
-        #expect(ManagedConfigDocument.entry(from: "") == nil)
-        #expect(ManagedConfigDocument.entry(from: "   # comment = ignored") == nil)
-        #expect(ManagedConfigDocument.entry(from: "font-size") == nil)
-        // The engine reads an empty value as a return to its default.
-        #expect(ManagedConfigDocument.entry(from: "font-size = ")?.value == "")
-        #expect(ManagedConfigDocument.entry(from: "theme = \"Nord\"")?.value == "Nord")
-        #expect(ManagedConfigDocument.key(from: "font-size") == "font-size")
-        #expect(ManagedConfigDocument.key(from: "  FONT-SIZE = 20") == "FONT-SIZE")
-        #expect(ManagedConfigDocument.key(from: "  # comment") == nil)
-    }
-
-    @Test func opacityManagedSettingsListIncludesFormattedBackgroundKeyOnly() {
-        let controller = SettingsController.shared
-        let originalBackgroundOpacity = controller.backgroundOpacity
-        defer {
-            controller.backgroundOpacity = originalBackgroundOpacity
-        }
-
-        controller.backgroundOpacity = 0.65
-        let settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-
-        #expect(settings["background-opacity"] == "0.65")
-        #expect(settings["unfocused-split-opacity"] == nil)
-    }
-
-    @Test func backgroundImageConfigParsingNormalizesQuotedPath() {
-        let controller = SettingsController.shared
-        let originalBackgroundImagePath = controller.backgroundImagePath
-        defer {
-            controller.backgroundImagePath = originalBackgroundImagePath
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            background-image = "/Users/test/Pictures/space bg.png"
-            """
-        )
-
-        #expect(controller.backgroundImagePath == "/Users/test/Pictures/space bg.png")
-    }
-
-    @Test func backgroundImageManagedSettingsListWritesQuotedPathAndFixedRenderingDefaults() {
-        let controller = SettingsController.shared
-        let originalBackgroundImagePath = controller.backgroundImagePath
-        let originalBackgroundImageScope = controller.backgroundImageScope
-        defer {
-            controller.backgroundImagePath = originalBackgroundImagePath
-            controller.backgroundImageScope = originalBackgroundImageScope
-        }
-
-        controller.backgroundImagePath =
-            "/Users/test/Library/Application Support/com.yenchat.yen/backgrounds/terminal-background-demo.png"
-        controller.backgroundImageScope = .wholeWindow
-
-        let settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(
-            settings["background-image"]
-                == "\"/Users/test/Library/Application Support/com.yenchat.yen/backgrounds/terminal-background-demo.png\""
-        )
-        #expect(settings["background-image-fit"] == "cover")
-        #expect(settings["background-image-opacity"] == "1.0")
-        #expect(settings["background-image-repeat"] == "false")
-    }
-
-    @Test func wholeWindowBackgroundRuntimeConfigSuppressesDuplicateSurfaceWallpaper() {
-        let controller = SettingsController.shared
-        let originalBackgroundImagePath = controller.backgroundImagePath
-        let originalBackgroundImageScope = controller.backgroundImageScope
-        let originalBackgroundOpacity = controller.backgroundOpacity
-        defer {
-            controller.backgroundImagePath = originalBackgroundImagePath
-            controller.backgroundImageScope = originalBackgroundImageScope
-            controller.backgroundOpacity = originalBackgroundOpacity
-        }
-
-        controller.backgroundImagePath =
-            "/Users/test/Library/Application Support/com.yenchat.yen/backgrounds/terminal-background-demo.png"
-        controller.backgroundImageScope = .wholeWindow
-        controller.backgroundOpacity = 0.65
-
-        let runtimeConfig = controller.wholeWindowBackgroundRuntimeConfigContentsForTesting()
-
-        #expect(
-            runtimeConfig.contains(
-                "background-image = \"/Users/test/Library/Application Support/com.yenchat.yen/backgrounds/terminal-background-demo.png\""
-            )
-        )
-        #expect(runtimeConfig.contains("background-opacity = 0.0"))
-        #expect(runtimeConfig.contains("background-image-opacity = 0.0"))
-    }
-
-    @Test func currentManagedSurfaceRuntimeConfigKeepsBackgroundImageVisible() throws {
-        try TestExclusiveLock.withLock(named: "background-runtime-config") {
-            let controller = SettingsController.shared
-            let originalBackgroundImagePath = controller.backgroundImagePath
-            let originalBackgroundImageScope = controller.backgroundImageScope
-            let originalBackgroundOpacity = controller.backgroundOpacity
-            let tempRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-                .appendingPathComponent("yen-surface-runtime-\(UUID().uuidString)", isDirectory: true)
-            let configPath = tempRoot.appendingPathComponent("config.yen", isDirectory: false).path
-
-            try FileManager.default.createDirectory(
-                at: tempRoot,
-                withIntermediateDirectories: true,
-                attributes: nil
-            )
-            SettingsController._testSetConfigPathOverride(configPath)
-            defer {
-                controller.backgroundImagePath = originalBackgroundImagePath
-                controller.backgroundImageScope = originalBackgroundImageScope
-                controller.backgroundOpacity = originalBackgroundOpacity
-                SettingsController._testSetConfigPathOverride(nil)
-                try? FileManager.default.removeItem(at: tempRoot)
-            }
-
-            controller.applyConfigContentsForTesting(
-                """
-                background-opacity = 0.65
-                background-image = "/Users/test/Library/Application Support/com.yenchat.yen/backgrounds/terminal-background-demo.png"
-                """
-            )
-            controller.backgroundImageScope = .wholeWindow
-
-            let surfaceConfig = controller.currentManagedSurfaceConfigContentsForTesting()
-
-            #expect(
-                surfaceConfig.contains(
-                    "background-image = \"/Users/test/Library/Application Support/com.yenchat.yen/backgrounds/terminal-background-demo.png\""
-                )
-            )
-            #expect(surfaceConfig.contains("background-opacity = 0.65"))
-            #expect(surfaceConfig.contains("background-image-opacity = 1.0"))
-            #expect(!surfaceConfig.contains("background-opacity = 0.0"))
-            #expect(!surfaceConfig.contains("background-image-opacity = 0.0"))
-        }
-    }
-
-    @Test func rewritingRuntimeConfigRestoresPerSurfaceWallpaperVisibility() throws {
-        try TestExclusiveLock.withLock(named: "background-runtime-config") {
-            let controller = SettingsController.shared
-            let originalBackgroundImagePath = controller.backgroundImagePath
-            let originalBackgroundImageScope = controller.backgroundImageScope
-            let originalBackgroundOpacity = controller.backgroundOpacity
-            let tempRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-                .appendingPathComponent("yen-runtime-rewrite-\(UUID().uuidString)", isDirectory: true)
-            let configPath = tempRoot.appendingPathComponent("config.yen", isDirectory: false).path
-            let expectedRuntimeConfigPath = tempRoot
-                .appendingPathComponent(".yen-whole-window-background-runtime.yen", isDirectory: false)
-                .path
-
-            try FileManager.default.createDirectory(
-                at: tempRoot,
-                withIntermediateDirectories: true,
-                attributes: nil
-            )
-            SettingsController._testSetConfigPathOverride(configPath)
-            defer {
-                controller.backgroundImagePath = originalBackgroundImagePath
-                controller.backgroundImageScope = originalBackgroundImageScope
-                controller.backgroundOpacity = originalBackgroundOpacity
-                SettingsController._testSetConfigPathOverride(nil)
-                try? FileManager.default.removeItem(at: tempRoot)
-            }
-
-            controller.applyConfigContentsForTesting(
-                """
-                background-opacity = 0.65
-                background-image = "/Users/test/Library/Application Support/com.yenchat.yen/backgrounds/terminal-background-demo.png"
-                """
-            )
-            controller.backgroundImageScope = .wholeWindow
-
-            let wholeWindowRuntimeConfigPath = try controller.writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: true)
-            #expect(wholeWindowRuntimeConfigPath == expectedRuntimeConfigPath)
-
-            var runtimeConfigContents = try String(
-                contentsOfFile: wholeWindowRuntimeConfigPath,
-                encoding: .utf8
-            )
-            #expect(runtimeConfigContents.contains("background-opacity = 0.0"))
-            #expect(runtimeConfigContents.contains("background-image-opacity = 0.0"))
-
-            let surfaceRuntimeConfigPath = try controller.writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: false)
-            #expect(surfaceRuntimeConfigPath == expectedRuntimeConfigPath)
-
-            runtimeConfigContents = try String(
-                contentsOfFile: surfaceRuntimeConfigPath,
-                encoding: .utf8
-            )
-            #expect(runtimeConfigContents.contains("background-opacity = 0.65"))
-            #expect(runtimeConfigContents.contains("background-image-opacity = 1.0"))
-            #expect(!runtimeConfigContents.contains("background-image-opacity = 0.0"))
-        }
-    }
-
-    @Test func backgroundImageManagedConfigMergeRemovesKeysWhenCleared() {
-        let controller = SettingsController.shared
-        let originalBackgroundImagePath = controller.backgroundImagePath
-        defer {
-            controller.backgroundImagePath = originalBackgroundImagePath
-        }
-
-        controller.backgroundImagePath = ""
-
-        let merged = controller.mergedManagedConfigForTesting(
-            existingContents: [
-                "# keep comment",
-                "background-image = \"/Users/test/Pictures/bg.png\"",
-                "background-image-fit = contain",
-                "background-image-opacity = 0.45",
-                "background-image-position = center",
-                "background-image-repeat = true",
-                "scrollback-limit = 4242",
-            ].joined(separator: "\n")
-        )
-
-        #expect(!merged.contains("background-image ="))
-        #expect(!merged.contains("background-image-fit ="))
-        #expect(!merged.contains("background-image-opacity ="))
-        #expect(!merged.contains("background-image-position ="))
-        #expect(!merged.contains("background-image-repeat ="))
-        #expect(merged.contains("scrollback-limit = 4242"))
-        #expect(merged.contains("# keep comment"))
-    }
-
-    @Test func backgroundImagePresentationWarnsForUnsupportedExistingFormats() throws {
-        let controller = SettingsController.shared
-        let originalBackgroundImagePath = controller.backgroundImagePath
-        let tempRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            .appendingPathComponent("yen-background-presentation-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true, attributes: nil)
-        defer {
-            controller.backgroundImagePath = originalBackgroundImagePath
-            try? FileManager.default.removeItem(at: tempRoot)
-        }
-
-        let source = tempRoot.appendingPathComponent("background-source.tiff", isDirectory: false)
-        let image = NSImage(size: NSSize(width: 12, height: 12))
-        image.lockFocus()
-        NSColor.systemOrange.setFill()
-        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 12, height: 12)).fill()
-        image.unlockFocus()
-        let tiffData = try #require(image.tiffRepresentation)
-        try tiffData.write(to: source, options: .atomic)
-
-        controller.backgroundImagePath = source.path
-
-        #expect(controller.backgroundImagePreview != nil)
-        #expect(controller.backgroundImageIssueDescription == "Unsupported format; use PNG or JPEG.")
-    }
-
-    @Test func copyOnSelectConfigParsingSupportsFalseTrueAndClipboard() {
-        let controller = SettingsController.shared
-        let originalCopyOnSelect = controller.copyOnSelect
-        defer {
-            controller.copyOnSelect = originalCopyOnSelect
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            copy-on-select = false
-            """
-        )
-        #expect(!controller.copyOnSelect)
-
-        controller.applyConfigContentsForTesting(
-            """
-            copy-on-select = true
-            """
-        )
-        #expect(controller.copyOnSelect)
-
-        controller.applyConfigContentsForTesting(
-            """
-            copy-on-select = clipboard
-            """
-        )
-        #expect(controller.copyOnSelect)
-
-        controller.copyOnSelect = false
-        controller.applyConfigContentsForTesting(
-            """
-            copy-on-select = invalid
-            """
-        )
-        #expect(!controller.copyOnSelect)
-    }
-
-    @Test func copyOnSelectManagedSettingsListWritesClipboardOrFalse() {
-        let controller = SettingsController.shared
-        let originalCopyOnSelect = controller.copyOnSelect
-        defer {
-            controller.copyOnSelect = originalCopyOnSelect
-        }
-
-        controller.copyOnSelect = false
-        var settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(settings["copy-on-select"] == "false")
-
-        controller.copyOnSelect = true
-        settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(settings["copy-on-select"] == "both")
-    }
-
-    @Test func scrollbarManagedSettingsListWritesTheChoice() {
-        let controller = SettingsController.shared
-        let originalScrollbarVisibility = controller.scrollbarVisibility
-        defer {
-            controller.scrollbarVisibility = originalScrollbarVisibility
-        }
-
-        controller.scrollbarVisibility = .never
-        var settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(settings["scrollbar"] == "never")
-
-        controller.scrollbarVisibility = .system
-        settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(settings["scrollbar"] == "system")
-    }
-
-    @Test func managedConfigMergeUsesCurrentValuesAndNormalizesLegacyScrollbar() {
-        let controller = SettingsController.shared
-        let originalScrollbarVisibility = controller.scrollbarVisibility
-        let originalMode = controller.notifyOnCommandFinish
-        let originalBell = controller.notifyOnCommandFinishActionBell
-        let originalNotify = controller.notifyOnCommandFinishActionNotify
-        let originalAfterSeconds = controller.notifyOnCommandFinishAfterSeconds
-        defer {
-            controller.scrollbarVisibility = originalScrollbarVisibility
-            controller.notifyOnCommandFinish = originalMode
-            controller.notifyOnCommandFinishActionBell = originalBell
-            controller.notifyOnCommandFinishActionNotify = originalNotify
-            controller.notifyOnCommandFinishAfterSeconds = originalAfterSeconds
-        }
-
-        controller.scrollbarVisibility = .system
-        controller.notifyOnCommandFinish = .always
-        controller.notifyOnCommandFinishActionBell = false
-        controller.notifyOnCommandFinishActionNotify = true
-        controller.notifyOnCommandFinishAfterSeconds = 42
-
-        let exported = controller.mergedManagedConfigForTesting(
-            existingContents: [
-                "# keep comment",
-                "scrollbar = legacy",
-                "notify-on-command-finish = never",
-                "notify-on-command-finish-action = bell,no-notify",
-                "notify-on-command-finish-after = 5s",
-                "custom-unknown = preserve",
-            ].joined(separator: "\n")
-        )
-
-        #expect(exported.contains("# keep comment"))
-        #expect(exported.contains("custom-unknown = preserve"))
-        #expect(exported.contains("scrollbar = system"))
-        #expect(!exported.contains("scrollbar = legacy"))
-        #expect(exported.contains("notify-on-command-finish = always"))
-        #expect(exported.contains("notify-on-command-finish-action = no-bell,notify"))
-        #expect(exported.contains("notify-on-command-finish-after = 42s"))
-    }
-
-    @Test func commandFinishConfigParsingSupportsModeActionAndDuration() {
-        let controller = SettingsController.shared
-        let originalMode = controller.notifyOnCommandFinish
-        let originalBell = controller.notifyOnCommandFinishActionBell
-        let originalNotify = controller.notifyOnCommandFinishActionNotify
-        let originalAfterSeconds = controller.notifyOnCommandFinishAfterSeconds
-        defer {
-            controller.notifyOnCommandFinish = originalMode
-            controller.notifyOnCommandFinishActionBell = originalBell
-            controller.notifyOnCommandFinishActionNotify = originalNotify
-            controller.notifyOnCommandFinishAfterSeconds = originalAfterSeconds
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            notify-on-command-finish = unfocused
-            notify-on-command-finish-action = no-bell,notify
-            notify-on-command-finish-after = 1m30s
-            """
-        )
-
-        #expect(controller.notifyOnCommandFinish == .unfocused)
-        #expect(!controller.notifyOnCommandFinishActionBell)
-        #expect(controller.notifyOnCommandFinishActionNotify)
-        #expect(controller.notifyOnCommandFinishAfterSeconds == 90)
-    }
-
-    @Test func commandFinishManagedSettingsListWritesNormalizedValues() {
-        let controller = SettingsController.shared
-        let originalMode = controller.notifyOnCommandFinish
-        let originalBell = controller.notifyOnCommandFinishActionBell
-        let originalNotify = controller.notifyOnCommandFinishActionNotify
-        let originalAfterSeconds = controller.notifyOnCommandFinishAfterSeconds
-        defer {
-            controller.notifyOnCommandFinish = originalMode
-            controller.notifyOnCommandFinishActionBell = originalBell
-            controller.notifyOnCommandFinishActionNotify = originalNotify
-            controller.notifyOnCommandFinishAfterSeconds = originalAfterSeconds
-        }
-
-        controller.notifyOnCommandFinish = .always
-        controller.notifyOnCommandFinishActionBell = false
-        controller.notifyOnCommandFinishActionNotify = true
-        controller.notifyOnCommandFinishAfterSeconds = 12
-
-        let settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(settings["notify-on-command-finish"] == "always")
-        #expect(settings["notify-on-command-finish-action"] == "no-bell,notify")
-        #expect(settings["notify-on-command-finish-after"] == "12s")
-    }
-
-    @Test func commandFinishManagedSettingsListPreservesExtendedDurationSyntax() {
-        let controller = SettingsController.shared
-        let originalMode = controller.notifyOnCommandFinish
-        let originalBell = controller.notifyOnCommandFinishActionBell
-        let originalNotify = controller.notifyOnCommandFinishActionNotify
-        let originalAfterSeconds = controller.notifyOnCommandFinishAfterSeconds
-        defer {
-            controller.notifyOnCommandFinish = originalMode
-            controller.notifyOnCommandFinishActionBell = originalBell
-            controller.notifyOnCommandFinishActionNotify = originalNotify
-            controller.notifyOnCommandFinishAfterSeconds = originalAfterSeconds
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            notify-on-command-finish = always
-            notify-on-command-finish-after = 500ms
-            """
-        )
-
-        var settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(controller.notifyOnCommandFinishAfterSeconds == 1)
-        #expect(settings["notify-on-command-finish-after"] == "500ms")
-
-        controller.applyConfigContentsForTesting(
-            """
-            notify-on-command-finish = always
-            notify-on-command-finish-after = 1w
-            """
-        )
-
-        settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(controller.notifyOnCommandFinishAfterSeconds == 604_800)
-        #expect(settings["notify-on-command-finish-after"] == "1w")
-    }
-
-    @Test func commandFinishDelayDisplayTextHumanizesZeroAndPreservesExtendedSyntaxUntilRewrite() {
-        let controller = SettingsController.shared
-        let originalMode = controller.notifyOnCommandFinish
-        let originalAfterSeconds = controller.notifyOnCommandFinishAfterSeconds
-        defer {
-            controller.notifyOnCommandFinish = originalMode
-            controller.notifyOnCommandFinishAfterSeconds = originalAfterSeconds
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            notify-on-command-finish = always
-            notify-on-command-finish-after = 0
-            """
-        )
-
-        var settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(controller.notifyOnCommandFinishAfterSeconds == 0)
-        #expect(settings["notify-on-command-finish-after"] == "0")
-
-        controller.applyConfigContentsForTesting(
-            """
-            notify-on-command-finish = always
-            notify-on-command-finish-after = 500ms
-            """
-        )
-
-        settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(controller.notifyOnCommandFinishAfterSeconds == 1)
-        #expect(settings["notify-on-command-finish-after"] == "500ms")
-
-        controller.notifyOnCommandFinishAfterSeconds = 2
-
-        settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(settings["notify-on-command-finish-after"] == "2s")
-    }
-
-    @Test func commandFinishActionParsingPreservesIndependentBellAndSilentStates() {
-        let controller = SettingsController.shared
-        let originalBell = controller.notifyOnCommandFinishActionBell
-        let originalNotify = controller.notifyOnCommandFinishActionNotify
-        defer {
-            controller.notifyOnCommandFinishActionBell = originalBell
-            controller.notifyOnCommandFinishActionNotify = originalNotify
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            notify-on-command-finish-action = bell,no-notify
-            """
-        )
-
-        #expect(controller.notifyOnCommandFinishActionBell)
-        #expect(!controller.notifyOnCommandFinishActionNotify)
-
-        controller.applyConfigContentsForTesting(
-            """
-            notify-on-command-finish-action = no-bell,no-notify
-            """
-        )
-
-        #expect(!controller.notifyOnCommandFinishActionBell)
-        #expect(!controller.notifyOnCommandFinishActionNotify)
-
-        let settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(settings["notify-on-command-finish-action"] == "no-bell,no-notify")
-    }
-
-    @Test func opacityManagedConfigMergeRemainsStableAcrossRepeatedMerges() {
-        let controller = SettingsController.shared
-        let originalBackgroundOpacity = controller.backgroundOpacity
-        defer {
-            controller.backgroundOpacity = originalBackgroundOpacity
-        }
-
-        controller.backgroundOpacity = 0.62
-
-        let existing = [
-            "# keep comment",
-            "background-opacity = 0.55",
-            "unfocused-split-opacity = 0.88",
-            "custom-unknown = preserve",
-        ].joined(separator: "\n")
-
-        let mergedOnce = controller.mergedManagedConfigForTesting(existingContents: existing)
-        let mergedTwice = controller.mergedManagedConfigForTesting(existingContents: mergedOnce)
-        let lines = mergedTwice.components(separatedBy: .newlines)
-
-        let backgroundLines = lines.filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("background-opacity =") }
-        let splitLines = lines.filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("unfocused-split-opacity =") }
-
-        #expect(backgroundLines.count == 1)
-        #expect(splitLines == ["unfocused-split-opacity = 0.88"])
-        #expect(mergedTwice.contains("background-opacity = 0.60"))
-        #expect(mergedTwice.contains("unfocused-split-opacity = 0.88"))
-        #expect(mergedTwice.contains("custom-unknown = preserve"))
-        #expect(mergedTwice.contains("# keep comment"))
-    }
-
-    @Test func applyConfigContentsResetsRemovedManagedKeysToDefaults() {
-        let controller = SettingsController.shared
-        let originalFontFamily = controller.fontFamily
-        let originalFontSize = controller.fontSize
-        let originalCursorStyle = controller.cursorStyle
-        let originalCursorBlink = controller.cursorBlink
-        let originalCopyOnSelect = controller.copyOnSelect
-        let originalScrollbarVisibility = controller.scrollbarVisibility
-        let originalNotifyOnCommandFinish = controller.notifyOnCommandFinish
-        let originalNotifyOnCommandFinishActionBell = controller.notifyOnCommandFinishActionBell
-        let originalNotifyOnCommandFinishActionNotify = controller.notifyOnCommandFinishActionNotify
-        let originalNotifyOnCommandFinishAfterSeconds = controller.notifyOnCommandFinishAfterSeconds
-        let originalTheme = controller.selectedTheme
-        let originalBackgroundImagePath = controller.backgroundImagePath
-        let originalWindowPaddingX = controller.windowPaddingX
-        let originalWindowPaddingY = controller.windowPaddingY
-        defer {
-            controller.fontFamily = originalFontFamily
-            controller.fontSize = originalFontSize
-            controller.cursorStyle = originalCursorStyle
-            controller.cursorBlink = originalCursorBlink
-            controller.copyOnSelect = originalCopyOnSelect
-            controller.scrollbarVisibility = originalScrollbarVisibility
-            controller.notifyOnCommandFinish = originalNotifyOnCommandFinish
-            controller.notifyOnCommandFinishActionBell = originalNotifyOnCommandFinishActionBell
-            controller.notifyOnCommandFinishActionNotify = originalNotifyOnCommandFinishActionNotify
-            controller.notifyOnCommandFinishAfterSeconds = originalNotifyOnCommandFinishAfterSeconds
-            controller.selectedTheme = originalTheme
-            controller.backgroundImagePath = originalBackgroundImagePath
-            controller.windowPaddingX = originalWindowPaddingX
-            controller.windowPaddingY = originalWindowPaddingY
-        }
-
-        controller.fontFamily = "Menlo"
-        controller.cursorStyle = .underline
-        controller.cursorBlink = false
-        controller.copyOnSelect = false
-        controller.scrollbarVisibility = .never
-        controller.notifyOnCommandFinish = .always
-        controller.notifyOnCommandFinishActionBell = false
-        controller.notifyOnCommandFinishActionNotify = true
-        controller.notifyOnCommandFinishAfterSeconds = 42
-        controller.selectedTheme = "Custom Theme"
-        controller.backgroundImagePath = "/Users/test/Pictures/bg.png"
-        controller.windowPaddingX = 17
-        controller.windowPaddingY = 19
-
-        controller.applyConfigContentsForTesting(
-            """
-            font-size = 18
-            """
-        )
-
-        #expect(controller.fontFamily == "JetBrains Mono")
-        #expect(controller.fontSize == 18)
-        #expect(controller.cursorStyle == .block)
-        #expect(controller.cursorBlink)
-        #expect(controller.copyOnSelect)
-        #expect(controller.scrollbarVisibility == .system)
-        #expect(controller.notifyOnCommandFinish == .never)
-        #expect(controller.notifyOnCommandFinishActionBell)
-        #expect(!controller.notifyOnCommandFinishActionNotify)
-        #expect(controller.notifyOnCommandFinishAfterSeconds == 5)
-        #expect(controller.selectedTheme.isEmpty)
-        #expect(controller.backgroundImagePath.isEmpty)
-        #expect(controller.windowPaddingX == 2)
-        #expect(controller.windowPaddingY == 2)
-    }
-
-    /// `Double("nan")` parses. A size that never normalizes to itself made the
-    /// setter assign again without end, and the app aborted at launch.
-    @Test func aFontSizeThatIsNotANumberNormalizesToTheDefault() {
-        #expect(ManagedConfigCodec.normalizedFontSize(.nan) == 13)
-        #expect(ManagedConfigCodec.normalizedFontSize(.infinity) == 32)
-        #expect(ManagedConfigCodec.normalizedFontSize(-.infinity) == 8)
-    }
-
-    @Test func aConfigFileWithAFontSizeOfNanLoadsTheDefaultSize() {
-        let controller = SettingsController.shared
-        defer { controller.loadConfigForTesting() }
-
-        controller.applyConfigContentsForTesting(
-            """
-            font-size = nan
-            """
-        )
-
-        #expect(controller.fontSize == 13)
-        let written = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(written["font-size"] == "13")
-    }
-
-    @Test func theWriterEmitsEachManagedKeyOnceInAFixedOrderAndClampsFileValues() {
-        let controller = SettingsController.shared
-        defer { controller.loadConfigForTesting() }
-
-        // Every numeric value is outside its range.
-        controller.applyConfigContentsForTesting(
-            """
-            font-size = 99
-            background-opacity = 5
-            window-padding-x = 900
-            window-padding-y = -4
-            notify-on-command-finish-after = 9999999s
-            """
-        )
-
-        #expect(controller.fontSize == 32)
-        #expect(controller.backgroundOpacity == 1.0)
-        #expect(controller.windowPaddingX == 50)
-        #expect(controller.windowPaddingY == 0)
-        #expect(controller.notifyOnCommandFinishAfterSeconds == 999_999)
-        #expect(controller.managedSettingsListForTesting().map(\.0) == [
-            "font-family",
-            "font-size",
-            "cursor-style",
-            "cursor-style-blink",
-            "copy-on-select",
-            "scrollbar",
-            "notify-on-command-finish",
-            "notify-on-command-finish-action",
-            "notify-on-command-finish-after",
-            "background-opacity",
-            "window-padding-x",
-            "window-padding-y",
-            "window-save-state",
-        ])
-
-        // An image and a theme add their keys after the fixed ones.
-        controller.applyConfigContentsForTesting(
-            """
-            theme = Custom Theme
-            background-image = /Users/test/Pictures/bg.png
-            """
-        )
-
-        #expect(Array(controller.managedSettingsListForTesting().map(\.0).suffix(6)) == [
-            "window-save-state",
-            "background-image",
-            "background-image-fit",
-            "background-image-opacity",
-            "background-image-repeat",
-            "theme",
-        ])
-    }
-
-    // MARK: - ManagedConfigDocument (pure merge algorithm, no controller/disk)
-
-    @Test func managedDocumentPreservesCommentsAndUnknownKeysWhileReplacingManagedValue() {
-        let doc = ManagedConfigDocument(
-            settings: [ManagedConfigDocument.Entry(key: "font-size", value: "16")],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let merged = doc.merged(intoExistingLines: [
-            "# user comment",
-            "",
-            "font-size = 12",
-            "custom-unmanaged = keep-me",
-        ])
-        #expect(merged == [
-            "# user comment",
-            "",
-            "font-size = 16",
-            "custom-unmanaged = keep-me",
-        ])
-    }
-
-    @Test func managedDocumentAppendsMissingManagedKeys() {
-        let doc = ManagedConfigDocument(
+    @Test func aMergeWritesEachManagedKeyOnceAndKeepsEveryOtherLine() {
+        let config = [
+            "# user config", "", "FONT-SIZE = 99", "font-size = 12", "  # indented",
+            "font-family = JetBrains Mono", "font-family = Symbols Nerd Font", "font-family = Apple Color Emoji",
+            "font-size = 14", "theme = Nord", "background = #000000", "palette = 0=#111111", "palette = 1=#222222",
+            "background-image = /tmp/x.png", "background-image-fit = contain", "background-image-opacity = 0.45",
+            "background-image-position = center", "background-image-repeat = true",
+            "unknown-key = keep", "config-file = ./work.yen", "config-file = ./personal.yen",
+        ]
+        let changed = ManagedConfigDocument(
             settings: [
-                ManagedConfigDocument.Entry(key: "font-size", value: "16"),
-                ManagedConfigDocument.Entry(key: "cursor-style", value: "block"),
+                .init(key: "font-size", value: "16"),
+                .init(key: "font-family", value: "SF Mono"),
+                .init(key: "cursor-style", value: "block"),
             ],
             hasSelectedTheme: false,
             hasBackgroundImage: false
         )
-        let merged = doc.merged(intoExistingLines: ["font-size = 12"])
-        #expect(merged == ["font-size = 16", "cursor-style = block"])
-    }
-
-    @Test func managedDocumentDropsBackgroundImageKeysWhenNoImageSet() {
-        let doc = ManagedConfigDocument(
-            settings: [],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let merged = doc.merged(intoExistingLines: [
-            "background-image = /tmp/x.png",
-            "background-image-opacity = 0.5",
-            "font-size = 12",
+        // Only the first font is the picker's; the rest is the user's fallback chain.
+        #expect(changed.merged(intoExistingLines: config) == [
+            "# user config", "", "FONT-SIZE = 99", "font-size = 16", "  # indented",
+            "font-family = SF Mono", "font-family = Symbols Nerd Font", "font-family = Apple Color Emoji",
+            "background = #000000", "palette = 0=#111111", "palette = 1=#222222",
+            "unknown-key = keep", "config-file = ./work.yen", "config-file = ./personal.yen",
+            "cursor-style = block",
         ])
-        #expect(merged == ["font-size = 12"])
+
+        // With a theme and an image chosen, only the colors go.
+        let themed = ManagedConfigDocument(settings: [], hasSelectedTheme: true, hasBackgroundImage: true)
+        #expect(themed.merged(intoExistingLines: config)
+            == config.filter { !$0.hasPrefix("background = ") && !$0.hasPrefix("palette = ") })
     }
 
-    @Test func managedDocumentKeepsBackgroundImageKeysWhenImageSet() {
-        let doc = ManagedConfigDocument(
-            settings: [],
-            hasSelectedTheme: false,
-            hasBackgroundImage: true
-        )
-        let merged = doc.merged(intoExistingLines: [
-            "background-image = /tmp/x.png",
-            "font-size = 12",
-        ])
-        #expect(merged == ["background-image = /tmp/x.png", "font-size = 12"])
+    // MARK: - Values
+
+    private var writtenLines: [String] {
+        controller.managedSettingsListForTesting().map { "\($0) = \($1)" }
     }
 
-    @Test func managedDocumentStripsThemeColorKeysWhenThemeSelected() {
-        let doc = ManagedConfigDocument(
-            settings: [],
-            hasSelectedTheme: true,
-            hasBackgroundImage: false
-        )
-        let merged = doc.merged(intoExistingLines: [
-            "background = #000000",
-            "palette = 0=#111111",
-            "font-size = 12",
-        ])
-        #expect(merged == ["font-size = 12"])
-    }
-
-    @Test func managedDocumentKeepsThemeColorKeysWhenNoThemeSelected() {
-        let doc = ManagedConfigDocument(
-            settings: [],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let merged = doc.merged(intoExistingLines: ["background = #000000"])
-        #expect(merged == ["background = #000000"])
-    }
-
-    @Test func managedDocumentDoesNotDedupRepeatableKeybindLines() {
-        let doc = ManagedConfigDocument(
-            settings: [],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let existing = [
-            "keybind = cmd+a=select_all",
-            "keybind = cmd+b=toggle_bold",
-        ]
-        #expect(doc.merged(intoExistingLines: existing) == existing)
-    }
-
-    @Test func managedDocumentKeepsEveryLineOfAKeyItDoesNotWrite() {
-        // The engine uses the last line, so dropping it would change the setting.
-        let doc = ManagedConfigDocument(
-            settings: [ManagedConfigDocument.Entry(key: "font-size", value: "16")],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let merged = doc.merged(intoExistingLines: [
-            "shell-integration-features = sudo",
-            "font-size = 12",
-            "shell-integration-features = cursor",
-            "font-size = 14",
-        ])
-        #expect(merged == [
-            "shell-integration-features = sudo",
-            "font-size = 16",
-            "shell-integration-features = cursor",
-        ])
-    }
-
-    // A write changes only what the panel changed. Every other line stays as the
-    // user wrote it, also when it names a key that Settings manages.
-
-    @Test func unrelatedEditKeepsHandWrittenManagedValuesVerbatim() throws {
-        let controller = SettingsController.shared
-        let fixture = try makeRawPreservationFixture(controller)
-        defer { fixture.restore() }
-
-        #expect(controller.fontSize == 14)
-        #expect(controller.windowPaddingX == 2)
-        #expect(controller.cursorStyle == .block)
-
-        controller.cursorBlink.toggle()
-        let written = controller.currentManagedSurfaceConfigContentsForTesting()
-
-        // window-save-state is forced, so it is the one other line that changes.
-        #expect(
-            written == fixture.contents
-                .replacingOccurrences(of: "window-save-state = never", with: "window-save-state = always")
-                + "\ncursor-style-blink = \(controller.cursorBlink ? "true" : "false")"
-        )
-    }
-
-    @Test func unrelatedEditKeepsColorsAndImageKeysTheUserAdded() throws {
-        let controller = SettingsController.shared
-        let fixture = try makeRawPreservationFixture(controller, contents: [
-            "theme = Nord",
-            "background = #000000",
-            "palette = 0=#111111",
-            "background-image = /tmp/yen-no-such-image.png",
-            "background-image-fit = contain",
-            "background-image-opacity = 0.4",
-        ].joined(separator: "\n"))
-        defer { fixture.restore() }
-
-        controller.cursorBlink.toggle()
-        let written = controller.currentManagedSurfaceConfigContentsForTesting()
-
-        #expect(written.hasPrefix(fixture.contents))
-    }
-
-    /// The engine ends a line at a line feed only, so what follows another
-    /// separator in a comment is still the comment.
-    @Test func aSaveNeverSplitsALineTheEngineReadsAsOne() throws {
-        let controller = SettingsController.shared
-        let comments = ["\u{2028}", "\u{2029}", "\u{85}", "\u{0B}", "\u{0C}", "\r"]
-            .map { "# sizes\($0)font-size = 40" }
-            .joined(separator: "\n")
-        let fixture = try makeRawPreservationFixture(controller, contents: "font-size = 12\n" + comments)
-        defer { fixture.restore() }
-
-        #expect(controller.fontSize == 12)
-        controller.cursorBlink.toggle()
-
-        #expect(controller.currentManagedSurfaceConfigContentsForTesting().hasPrefix(fixture.contents))
-    }
-
-    @Test func aConfigFileThatCannotBeReadIsNeverReplaced() throws {
-        let controller = SettingsController.shared
-        let fixture = try makeRawPreservationFixture(controller)
-        defer { fixture.restore() }
-        let latin = Data([0x23, 0xE9, 0x0A]) + Data("font-size = 12\n".utf8)
-        try latin.write(to: fixture.configURL)
-        controller._testResetStatusState()
-
-        controller.cursorBlink.toggle()
-
-        #expect(try Data(contentsOf: fixture.configURL) == latin)
-        #expect(controller.statusMessage.hasPrefix("Apply failed: Could not read config.yen"))
-        #expect(controller.statusSeverity == .error)
-        controller._testResetStatusState()
-    }
-
-    @Test func quotedValuesReadAsTheEngineReadsThem() {
-        let controller = SettingsController.shared
+    /// A value in the file, and what Settings would write for the control that shows it.
+    @Test(arguments: [
+        ("font-size", "12.5", "13"),
+        ("font-size", "\"18\"", "18"),
+        ("font-size", "99", "32"),
+        ("font-size", "-inf", "8"),
+        // `Double("nan")` parses. A size that never normalizes to itself made the
+        // setter assign again without end, and the app aborted at launch.
+        ("font-size", "nan", "13"),
+        ("cursor-style", "BAR", "bar"),
+        ("cursor-style", "underline", "underline"),
+        ("cursor-style", "block_hollow", "block"),
+        ("cursor-style-blink", "FALSE", "false"),
+        ("cursor-style-blink", "maybe", "true"),
+        ("copy-on-select", "false", "false"),
+        ("copy-on-select", "true", "both"),
+        ("copy-on-select", "CLIPBOARD", "both"),
+        // Neither value copies to the clipboard that every app reads.
+        ("copy-on-select", "none", "false"),
+        ("copy-on-select", "primary", "false"),
+        ("scrollbar", "NEVER", "never"),
+        ("scrollbar", "legacy", "system"),
+        ("notify-on-command-finish", "UnFocused", "unfocused"),
+        ("notify-on-command-finish", "always", "always"),
+        ("notify-on-command-finish", "sometimes", "never"),
+        ("notify-on-command-finish-action", "NO-BELL,NOTIFY", "no-bell,notify"),
+        ("notify-on-command-finish-action", "no-bell,no-notify", "no-bell,no-notify"),
+        ("notify-on-command-finish-action", "notify", "bell,notify"),
+        ("notify-on-command-finish-action", "no-bell,ring", "bell,no-notify"),
+        ("notify-on-command-finish-after", "0", "0"),
+        ("notify-on-command-finish-after", "500ms", "500ms"),
+        ("notify-on-command-finish-after", "1w", "1w"),
+        ("notify-on-command-finish-after", "soon", "5s"),
+        ("background-opacity", "0.62", "0.60"),
+        ("background-opacity", "0.625", "0.65"),
+        ("background-opacity", "0.05", "0.10"),
+        ("background-opacity", "5", "1.00"),
+        ("background-opacity", "nan", "1.00"),
+        ("background-opacity", "abc", "1.00"),
+        ("window-padding-x", "17", "17"),
+        ("window-padding-x", "900", "50"),
+        ("window-padding-y", "-4", "0"),
+        ("window-padding-y", "2,4", "2"),
+        ("window-save-state", "never", "always"),
+        ("background-image", "\"/Users/dev/Pictures/space bg.png\"", "\"/Users/dev/Pictures/space bg.png\""),
+        ("theme", "\"Mixed Case Theme\"", "Mixed Case Theme"),
+    ])
+    func aConfigValueReadsAsASupportedChoice(key: String, value: String, written: String) {
         defer { controller.loadConfigForTesting() }
+        controller.applyConfigContentsForTesting("\(key) = \(value)")
+        #expect(writtenLines.filter { $0.hasPrefix("\(key) = ") } == ["\(key) = \(written)"])
+    }
 
+    /// The panel shows whole seconds, and replaces the spelling only when the user changes them.
+    @Test(arguments: [("0", 0), ("500ms", 1), ("1m30s", 90), ("1w", 604_800), ("9999999s", 999_999)])
+    func aCommandFinishDelayShowsInSeconds(value: String, seconds: Int) throws {
+        try withSettingsConfigFile("notify-on-command-finish-after = \(value)") { _ in
+            #expect(controller.notifyOnCommandFinishAfterSeconds == seconds)
+            controller.notifyOnCommandFinishAfterSeconds = 2
+            #expect(writtenLines.contains("notify-on-command-finish-after = 2s"))
+        }
+    }
+
+    @Test func aKeyThatLeavesTheFileReturnsToItsDefault() {
+        defer { controller.loadConfigForTesting() }
+        let config = [
+            "font-family = Menlo", "font-size = 20", "cursor-style = underline", "cursor-style-blink = false",
+            "copy-on-select = false", "scrollbar = never", "notify-on-command-finish = always",
+            "notify-on-command-finish-action = no-bell,notify", "notify-on-command-finish-after = 42s",
+            "background-opacity = 0.65", "window-padding-x = 17", "window-padding-y = 19", "window-save-state = always",
+            "background-image = \"/Users/dev/Pictures/bg.png\"", "background-image-fit = cover",
+            "background-image-opacity = 1.0", "background-image-repeat = false", "theme = Custom Theme",
+        ]
+        controller.applyConfigContentsForTesting(config.joined(separator: "\n"))
+        #expect(writtenLines == config)
+
+        // The engine's keys are case-sensitive, so these set nothing.
+        controller.applyConfigContentsForTesting("FONT-SIZE = 20\nTHEME = Upper Theme")
+        #expect(writtenLines == [
+            "font-family = JetBrains Mono", "font-size = 13", "cursor-style = block", "cursor-style-blink = true",
+            "copy-on-select = both", "scrollbar = system", "notify-on-command-finish = never",
+            "notify-on-command-finish-action = bell,no-notify", "notify-on-command-finish-after = 5s",
+            "background-opacity = 1.00", "window-padding-x = 2", "window-padding-y = 2", "window-save-state = always",
+        ])
+    }
+
+    /// A lone empty value clears what came before it, the first font is the main one,
+    /// and the last line of any other key decides.
+    @Test func repeatedValuesReadAsTheEngineReadsThem() {
+        defer { controller.loadConfigForTesting() }
         controller.applyConfigContentsForTesting(
             """
+            font-family = Menlo
             font-family = ""
             font-family = "Fira Code"
-            font-size = "18"
+            font-family = Symbols Nerd Font
             theme = "First"
             theme = "Last"
             """
         )
-
         #expect(controller.fontFamily == "Fira Code")
-        #expect(controller.fontSize == 18)
         #expect(controller.selectedTheme == "Last")
         #expect(SettingsController.extractThemeName(from: "theme = First\ntheme = Last") == "Last")
         #expect(SettingsController.extractThemeName(from: "theme = First\ntheme =") == "")
     }
 
+    // MARK: - The file
+
+    /// A write changes only what the panel changed. Every other line stays as the user
+    /// wrote it, also when it names a key that Settings manages.
+    @Test(arguments: [
+        ("# hand-written\nfont-size = 13.5\nwindow-padding-x = 2,4\ncursor-style = block_hollow\nbackground-opacity = 0.93\n", 14),
+        ("font-size = 12.5\nfont-size = 14.5", 15),
+        ("theme = Nord\nbackground = #000000\npalette = 0=#111111", 13),
+        ("background-image = /tmp/yen-no-such-image.png\nbackground-image-fit = contain\nbackground-image-opacity = 0.4", 13),
+        ("shell-integration-features = cursor:blink, sudo\nshell-integration-features = no-title", 13),
+        // The engine ends a line at a line feed only, so what follows another
+        // separator in a comment is still the comment.
+        ("font-size = 12\n# \u{2028}font-size = 40\n# \u{2029}font-size = 40\n# \u{85}font-size = 40"
+            + "\n# \u{0B}font-size = 40\n# \u{0C}font-size = 40\n# \rfont-size = 40", 12),
+    ])
+    func anUnrelatedEditKeepsEveryOtherLine(contents: String, fontSize: Double) throws {
+        try withSettingsConfigFile("window-save-state = never\n" + contents) { file in
+            #expect(controller.fontSize == fontSize)
+            controller.cursorBlink = false
+            let saved = try String(contentsOf: file, encoding: .utf8)
+            // Restored windows need this one key, so every write sets it.
+            #expect(saved == "window-save-state = always\n" + contents + "\ncursor-style-blink = false")
+        }
+    }
+
+    @Test func editingASettingReplacesItsHandWrittenLines() throws {
+        try withSettingsConfigFile("window-save-state = always\nfont-size = 13.5\nwindow-padding-x = 2,4\nfont-size = 12.5") { file in
+            controller.fontSize = 16
+            let saved = try String(contentsOf: file, encoding: .utf8)
+            #expect(saved == "window-save-state = always\nfont-size = 16\nwindow-padding-x = 2,4")
+        }
+    }
+
+    @Test func aConfigFileThatCannotBeReadIsNeverReplaced() throws {
+        try withSettingsConfigFile { file in
+            let latin = Data([0x23, 0xE9, 0x0A]) + Data("font-size = 12\n".utf8)
+            try latin.write(to: file)
+
+            controller.cursorBlink.toggle()
+
+            #expect(try Data(contentsOf: file) == latin)
+            #expect(controller.statusMessage.hasPrefix("Apply failed: Could not read config.yen"))
+            #expect(controller.statusSeverity == .error)
+        }
+    }
+
     /// The Scratchpad and the whole-window background read these values while
     /// Settings is closed.
     @Test func aReloadWhileSettingsIsClosedReadsTheConfigValues() throws {
-        let controller = SettingsController.shared
-        controller.hide()
-        let fixture = try makeRawPreservationFixture(controller, contents: "copy-on-select = both\n")
-        defer { fixture.restore() }
-        #expect(controller.copyOnSelect)
+        try withSettingsConfigFile("copy-on-select = both\n") { file in
+            #expect(controller.copyOnSelect)
 
-        let edited = "copy-on-select = false\nbackground-opacity = 0.5\n"
-        try edited.write(to: fixture.configURL, atomically: true, encoding: .utf8)
-        NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
+            let edited = "copy-on-select = false\nbackground-opacity = 0.5\n"
+            try edited.write(to: file, atomically: true, encoding: .utf8)
+            NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
 
-        #expect(!controller.copyOnSelect)
-        #expect(controller.backgroundOpacity == 0.5)
-        #expect(try String(contentsOf: fixture.configURL, encoding: .utf8) == edited)
-    }
-
-    @Test func editingASettingReplacesItsHandWrittenValue() throws {
-        let controller = SettingsController.shared
-        let fixture = try makeRawPreservationFixture(controller)
-        defer { fixture.restore() }
-
-        controller.fontSize = 16
-        let written = controller.currentManagedSurfaceConfigContentsForTesting()
-
-        #expect(written.contains("font-size = 16"))
-        #expect(!written.contains("font-size = 13.5"))
-        #expect(written.contains("window-padding-x = 2,4"))
-    }
-
-    @Test func aSaveLeavesTheUsersShellIntegrationFeaturesAlone() {
-        let controller = SettingsController.shared
-
-        for line in [
-            "shell-integration-features = cursor:blink, sudo",
-            "shell-integration-features = no-cursor,no-title",
-        ] {
-            let saved = controller.mergedManagedConfigForTesting(existingContents: line)
-                .components(separatedBy: .newlines)
-            #expect(saved.filter { $0.hasPrefix("shell-integration-features") } == [line])
-            #expect(saved.contains { $0.hasPrefix("font-size = ") })
+            #expect(!controller.copyOnSelect)
+            #expect(controller.backgroundOpacity == 0.5)
+            #expect(try String(contentsOf: file, encoding: .utf8) == edited)
         }
-
-        let withoutTheKey = controller.mergedManagedConfigForTesting(existingContents: "font-size = 12")
-        #expect(!withoutTheKey.contains("shell-integration-features"))
     }
 
-    @Test func aRepeatedManagedKeyStaysUntilThePanelChangesIt() throws {
-        let controller = SettingsController.shared
-        let fixture = try makeRawPreservationFixture(
-            controller,
-            contents: "font-size = 12.5\nfont-size = 13.5"
-        )
-        defer { fixture.restore() }
+    /// A whole-window image is drawn behind the terminals, so their own copy of the
+    /// config hides the background. With an image in each split they draw it.
+    @Test func theRuntimeConfigHidesTheTerminalBackgroundOnlyBehindAWholeWindowImage() throws {
+        let contents = """
+            # mine
+            background-opacity = 0.65
+            BACKGROUND-OPACITY = 1
+            background-image = "/Users/dev/Pictures/space bg.png"
+            window-save-state = always
+            """
+        try withSettingsConfigFile(contents) { file in
+            let runtime = file.deletingLastPathComponent()
+                .appendingPathComponent(".yen-whole-window-background-runtime.yen", isDirectory: false)
+            let written = try controller.writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: true)
+            #expect(written == runtime.path)
+            let hidden = try String(contentsOf: runtime, encoding: .utf8)
+            #expect(hidden == contents.replacingOccurrences(of: "background-opacity = 0.65", with: "background-opacity = 0.0")
+                + "\nbackground-image-opacity = 0.0")
 
-        controller.cursorBlink.toggle()
-        #expect(controller.currentManagedSurfaceConfigContentsForTesting().hasPrefix(fixture.contents))
-
-        controller.fontSize = 16
-        let fontSizeLines = controller.currentManagedSurfaceConfigContentsForTesting()
-            .components(separatedBy: .newlines)
-            .filter { $0.hasPrefix("font-size =") }
-        #expect(fontSizeLines == ["font-size = 16"])
+            try controller.writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: false)
+            #expect(try String(contentsOf: runtime, encoding: .utf8) == contents)
+        }
     }
 
-    private struct RawPreservationFixture {
-        let contents: String
-        let configURL: URL
-        let restore: () -> Void
-    }
+    @Test func anImageInAnUnsupportedFormatShowsAWarning() throws {
+        try withSettingsConfigFile { file in
+            let source = try TestImage.write(.tiff, to: file.deletingLastPathComponent().appendingPathComponent("image.tiff"))
+            controller.backgroundImagePath = source.path
 
-    private func makeRawPreservationFixture(
-        _ controller: SettingsController,
-        contents: String = [
-            "# hand-written",
-            "font-size = 13.5",
-            "window-padding-x = 2,4",
-            "cursor-style = block_hollow",
-            "window-save-state = never",
-            "background-opacity = 0.93",
-            "",
-        ].joined(separator: "\n")
-    ) throws -> RawPreservationFixture {
-        let originalFontSize = controller.fontSize
-        let originalPaddingX = controller.windowPaddingX
-        let originalCursorStyle = controller.cursorStyle
-        let originalCursorBlink = controller.cursorBlink
-        let originalOpacity = controller.backgroundOpacity
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("yen-raw-preservation-\(UUID().uuidString)", isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        try contents.write(to: configURL, atomically: true, encoding: .utf8)
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        controller.loadConfigForTesting()
-
-        return RawPreservationFixture(contents: contents, configURL: configURL) {
-            SettingsController._testSetConfigPathOverride(nil)
-            controller.loadConfigForTesting()
-            controller.fontSize = originalFontSize
-            controller.windowPaddingX = originalPaddingX
-            controller.cursorStyle = originalCursorStyle
-            controller.cursorBlink = originalCursorBlink
-            controller.backgroundOpacity = originalOpacity
-            try? FileManager.default.removeItem(at: tempRoot)
+            #expect(controller.backgroundImagePreview != nil)
+            #expect(controller.backgroundImageIssueDescription == "Unsupported format; use PNG or JPEG.")
         }
     }
 }

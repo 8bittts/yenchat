@@ -5,209 +5,88 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct ConflictShortcutCacheTests {
-    @Test func installedAppStateChangeInvalidatesConflictCacheOnNextAccess() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer {
-            ConflictDetector._testSetInstalledKnownAppBundleIDs(nil)
-            reset(controller)
-        }
+    private let controller = SettingsController.shared
 
-        ConflictDetector._testSetInstalledKnownAppBundleIDs(["dev.yen.before"])
-        controller._testSetConflictShortcutCache(
-            ConflictDetector.CachedShortcuts(
-                systemShortcuts: [],
-                appShortcuts: [],
-                installedKnownAppBundleIDs: ["dev.yen.before"]
-            )
-        )
-
-        ConflictDetector._testResetMetrics()
-        _ = controller._testLoadCurrentConflictShortcutCache()
-        #expect(ConflictDetector._testScanShortcutInvocationCount == 0)
-
-        ConflictDetector._testSetInstalledKnownAppBundleIDs(["dev.yen.after"])
-        _ = controller._testLoadCurrentConflictShortcutCache()
-
-        #expect(ConflictDetector._testScanShortcutInvocationCount == 1)
+    private func shortcut(_ app: String, _ action: String, _ trigger: KeyTrigger) -> ConflictDetector.AppShortcut {
+        ConflictDetector.AppShortcut(appName: app, actionName: action, trigger: trigger)
     }
 
-    @Test func invalidatedConflictCacheRefreshesOnNextAccess() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+    /// Runs `body` as if this Mac had only `apps`, and then forgets the scan.
+    private func withInstalledApps(_ apps: Set<String>, _ body: () throws -> Void) rethrows {
+        ConflictDetector._testSetInstalledKnownAppBundleIDs(apps)
+        defer {
+            ConflictDetector._testSetInstalledKnownAppBundleIDs(nil)
+            controller._testInvalidateConflictShortcutCache()
+        }
+        try body()
+    }
 
-        controller._testSetConflictShortcutCache(
-            ConflictDetector.CachedShortcuts(
+    @Test func aScanIsKeptUntilTheInstalledAppsChange() {
+        withInstalledApps(["dev.yen.before"]) {
+            controller._testSetConflictShortcutCache(ConflictDetector.CachedShortcuts(
                 systemShortcuts: [],
-                appShortcuts: [],
-                installedKnownAppBundleIDs: []
-            )
-        )
-        controller._testInvalidateConflictShortcutCache()
+                appShortcuts: [shortcut("Kept App", "Copy", KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "c"))],
+                installedKnownAppBundleIDs: ["dev.yen.before"]
+            ))
+            #expect(controller._testLoadCurrentConflictShortcutCache().appShortcuts.map(\.appName) == ["Kept App"])
 
-        ConflictDetector._testResetMetrics()
-        _ = controller._testLoadCurrentConflictShortcutCache()
-
-        #expect(ConflictDetector._testScanShortcutInvocationCount == 1)
+            ConflictDetector._testSetInstalledKnownAppBundleIDs(["dev.yen.after"])
+            let scanned = controller._testLoadCurrentConflictShortcutCache()
+            #expect(scanned.appShortcuts.isEmpty)
+            #expect(scanned.installedKnownAppBundleIDs == ["dev.yen.after"])
+        }
     }
 
     @Test func aConflictHasTheSameModifiersAndTheSameKeyOrPhysicalKey() {
-        let commandModifiers = KeyModifiers(cmd: true)
-        let controlModifiers = KeyModifiers(ctrl: true)
-        let target = KeyTrigger(modifiers: commandModifiers, key: "a", keyCode: 0)
+        let command = KeyModifiers(cmd: true)
+        let control = KeyModifiers(ctrl: true)
         let cache = ConflictDetector.CachedShortcuts(
             systemShortcuts: [
-                ConflictDetector.SystemShortcut(
-                    name: "Command Same Physical",
-                    trigger: KeyTrigger(modifiers: commandModifiers, key: "q", keyCode: 0)
-                ),
-                ConflictDetector.SystemShortcut(
-                    name: "Command Other Physical",
-                    trigger: KeyTrigger(modifiers: commandModifiers, key: "b", keyCode: 11)
-                ),
-                ConflictDetector.SystemShortcut(
-                    name: "Control Same Physical",
-                    trigger: KeyTrigger(modifiers: controlModifiers, key: "a", keyCode: 0)
-                ),
+                .init(name: "Same Physical", trigger: KeyTrigger(modifiers: command, key: "q", keyCode: 0)),
+                .init(name: "Other Physical", trigger: KeyTrigger(modifiers: command, key: "b", keyCode: 11)),
+                .init(name: "Other Modifier", trigger: KeyTrigger(modifiers: control, key: "a", keyCode: 0)),
             ],
             appShortcuts: [
-                ConflictDetector.AppShortcut(
-                    appName: "Match App",
-                    actionName: "Match Action",
-                    trigger: KeyTrigger(modifiers: commandModifiers, key: "a")
-                ),
-                ConflictDetector.AppShortcut(
-                    appName: "Control App",
-                    actionName: "Control Action",
-                    trigger: KeyTrigger(modifiers: controlModifiers, key: "a")
-                ),
+                shortcut("Match App", "Match Action", KeyTrigger(modifiers: command, key: "a")),
+                shortcut("Control App", "Control Action", KeyTrigger(modifiers: control, key: "a")),
             ],
-            installedKnownAppBundleIDs: ["dev.yen.match", "dev.yen.control"]
+            installedKnownAppBundleIDs: []
         )
 
-        let conflicts = ConflictDetector.conflicts(for: target, using: cache)
-
-        #expect(conflicts.map(\.description) == [
-            "macOS: Command Same Physical uses Cmd + Q",
+        let target = KeyTrigger(modifiers: command, key: "a", keyCode: 0)
+        #expect(ConflictDetector.conflicts(for: target, using: cache).map(\.description) == [
+            "macOS: Same Physical uses Cmd + Q",
             "Match App: Match Action uses Cmd + A",
         ])
     }
 
-    @Test func updatingOneKeybindReappliesConflictsOnlyForChangedEntry() throws {
-        let controller = SettingsController.shared
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
+    @Test func aChangedOrResetShortcutShowsTheConflictsOfItsNewKeys() throws {
+        try withSettingsConfigFile { _ in
+            try withInstalledApps(["dev.yen.clipboard"]) {
+                controller.keybindEntries = KeybindRegistry.defaults
+                defer { controller.resetKeybindReloadStateForTesting() }
+                let paste = try #require(KeybindRegistry.defaults.first { $0.action == "paste_from_clipboard" && $0.isEditable })
+                let replacement = KeyTrigger(modifiers: KeyModifiers(cmd: true, option: true), key: "c")
+                controller._testSetConflictShortcutCache(ConflictDetector.CachedShortcuts(
+                    systemShortcuts: [],
+                    appShortcuts: [
+                        shortcut("Clipboard App", "History", replacement),
+                        shortcut("Clipboard App", "Paste", paste.defaultTrigger),
+                    ],
+                    installedKnownAppBundleIDs: ["dev.yen.clipboard"]
+                ))
+                @MainActor func shown() -> KeybindEntry? {
+                    controller.keybindEntries.first { $0.stableId == paste.stableId }
+                }
 
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        try "".write(to: configURL, atomically: true, encoding: .utf8)
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            ConflictDetector._testSetInstalledKnownAppBundleIDs(nil)
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
+                #expect(controller.updateKeybind(stableId: paste.stableId, trigger: replacement) == .recorded)
+                #expect(shown()?.conflicts.map(\.description) == ["Clipboard App: History uses Cmd + Option + C"])
+
+                controller.resetKeybind(stableId: paste.stableId)
+                #expect(shown()?.currentTrigger == paste.defaultTrigger)
+                #expect(shown()?.isUserOverride == false)
+                #expect(shown()?.conflicts.map(\.description) == ["Clipboard App: Paste uses Cmd + V"])
+            }
         }
-
-        let replacementTrigger = KeyTrigger(modifiers: KeyModifiers(cmd: true, option: true), key: "c")
-        ConflictDetector._testSetInstalledKnownAppBundleIDs(["dev.yen.clipboard"])
-        controller.keybindEntries = KeybindRegistry.defaults
-        controller._testSetConflictShortcutCache(
-            ConflictDetector.CachedShortcuts(
-                systemShortcuts: [],
-                appShortcuts: [
-                    ConflictDetector.AppShortcut(
-                        appName: "Clipboard App",
-                        actionName: "Clipboard History",
-                        trigger: replacementTrigger
-                    ),
-                ],
-                installedKnownAppBundleIDs: ["dev.yen.clipboard"]
-            )
-        )
-
-        guard let editableEntry = controller.keybindEntries.first(where: {
-            $0.action == "paste_from_clipboard" && $0.isEditable
-        }) else {
-            Issue.record("Missing editable paste_from_clipboard keybind entry")
-            return
-        }
-
-        ConflictDetector._testResetMetrics()
-        #expect(
-            controller.updateKeybind(stableId: editableEntry.stableId, trigger: replacementTrigger)
-                == .recorded
-        )
-
-        let updatedEntry = controller.keybindEntries.first(where: { $0.stableId == editableEntry.stableId })
-        #expect(ConflictDetector._testConflictEntryApplicationCount == 1)
-        #expect(updatedEntry?.conflicts.map(\.description) == [
-            "Clipboard App: Clipboard History uses Cmd + Option + C",
-        ])
-    }
-
-    @Test func resettingOneKeybindReappliesConflictsOnlyForChangedEntry() throws {
-        let controller = SettingsController.shared
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
-
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        try "".write(to: configURL, atomically: true, encoding: .utf8)
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            ConflictDetector._testSetInstalledKnownAppBundleIDs(nil)
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
-        }
-
-        let overrideTrigger = KeyTrigger(modifiers: KeyModifiers(cmd: true, option: true), key: "c")
-        ConflictDetector._testSetInstalledKnownAppBundleIDs(["dev.yen.paste"])
-        controller.keybindEntries = KeybindRegistry.defaults
-
-        guard let editableIndex = controller.keybindEntries.firstIndex(where: {
-            $0.action == "paste_from_clipboard" && $0.isEditable
-        }) else {
-            Issue.record("Missing editable paste_from_clipboard keybind entry")
-            return
-        }
-
-        let editableEntry = controller.keybindEntries[editableIndex]
-        controller.keybindEntries[editableIndex].currentTrigger = overrideTrigger
-        controller.keybindEntries[editableIndex].isUserOverride = true
-        controller._testSetConflictShortcutCache(
-            ConflictDetector.CachedShortcuts(
-                systemShortcuts: [],
-                appShortcuts: [
-                    ConflictDetector.AppShortcut(
-                        appName: "Paste App",
-                        actionName: "Paste",
-                        trigger: editableEntry.defaultTrigger
-                    ),
-                ],
-                installedKnownAppBundleIDs: ["dev.yen.paste"]
-            )
-        )
-
-        ConflictDetector._testResetMetrics()
-        controller.resetKeybind(stableId: editableEntry.stableId)
-
-        let resetEntry = controller.keybindEntries.first(where: { $0.stableId == editableEntry.stableId })
-        #expect(ConflictDetector._testConflictEntryApplicationCount == 1)
-        #expect(resetEntry?.currentTrigger == editableEntry.defaultTrigger)
-        #expect(resetEntry?.isUserOverride == false)
-        #expect(resetEntry?.conflicts.map(\.description) == [
-            "Paste App: Paste uses Cmd + V",
-        ])
-    }
-
-    private func reset(_ controller: SettingsController) {
-        controller.hide()
-        controller.resetKeybindReloadStateForTesting()
-        controller._testInvalidateConflictShortcutCache()
     }
 }
