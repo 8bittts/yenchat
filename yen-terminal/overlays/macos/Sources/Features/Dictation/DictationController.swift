@@ -1228,11 +1228,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         sessionID: UUID? = nil
     ) {
         let previousState = sessionState
-        if !Self.isValidSessionStateTransition(from: previousState, to: newState) {
-            print(
-                "DictationController: invalid_session_state_transition from=\(previousState.rawValue) to=\(newState.rawValue) reason=\(reason)"
-            )
-        }
         guard previousState != newState else { return }
 
         sessionState = newState
@@ -1429,30 +1424,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     static func normalizedLivePreviewText(_ text: String?) -> String? {
         text?.trimmedOrNil
-    }
-
-    static func isValidSessionStateTransition(
-        from: SessionState,
-        to: SessionState
-    ) -> Bool {
-        if from == to {
-            return true
-        }
-
-        switch from {
-        case .idle:
-            return to == .starting || to == .failed
-        case .starting:
-            return to == .listening || to == .idle || to == .failed
-        case .listening:
-            return to == .stopping || to == .failed
-        case .stopping:
-            return to == .inserting || to == .idle || to == .failed
-        case .inserting:
-            return to == .idle || to == .starting || to == .failed
-        case .failed:
-            return to == .idle || to == .starting
-        }
     }
 
     nonisolated static func shouldAllowFallbackTranscript(
