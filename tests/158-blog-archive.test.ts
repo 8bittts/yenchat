@@ -105,6 +105,15 @@ describe("blog.yen.chat archive", () => {
 		}
 	});
 
+	test("gives every image its size, so the text below it does not jump", () => {
+		const unsized = posts.flatMap((post) =>
+			[...post.html.matchAll(/<img\b[^>]*>/g)]
+				.filter(([img]) => !/ width="\d+" height="\d+"/.test(img))
+				.map(([img]) => `${post.slug}: ${img}`),
+		);
+		expect(unsized).toEqual([]);
+	});
+
 	test("leaves no Substack link, and every internal note link reaches a published issue", () => {
 		const problems = posts.flatMap((post) =>
 			attributeValues(post.html, "href")
