@@ -6,6 +6,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
+	chownSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -24,6 +25,9 @@ const listed = readFileSync(LIST, "utf8")
 	.split("\n")
 	.filter((l) => l && !l.startsWith("#"));
 const scratch = mkdtempSync(join(tmpdir(), "yen-bundle-entries-"));
+// A file takes the group of its folder, and chmod drops the set-group-id bit of a
+// group that this user is not in.
+chownSync(scratch, process.getuid?.() ?? -1, process.getgid?.() ?? -1);
 afterAll(() => rmSync(scratch, { recursive: true }));
 
 /** An app that holds one executable file at every listed path. */

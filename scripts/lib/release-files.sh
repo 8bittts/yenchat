@@ -4,6 +4,7 @@
 # EXPECTED_COMMIT and DMG_SHA256 of the run.
 
 source "$(dirname "${BASH_SOURCE[0]}")/release-constants.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/version-utils.sh"
 
 release_file_digests() {
     (cd "${1:?}" && find . ! -type d -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
@@ -15,7 +16,7 @@ release_file_digests() {
 # Gate 05 may skip only its summary of the git changes.
 JUDGED_FILES=""
 judge_release_files() {
-    local output receipt skipped receipts=('^RAN\|release-feed\|build=[0-9]+ files=[1-9][0-9]*$')
+    local output receipt skipped receipts=("^RAN\|release-feed\|build=$(get_version_int "$VERSION") files=[1-9][0-9]*\$")
     case "$*" in
         *05-detect-failures.sh*)
             receipts=('^RECEIPT gate=05-detect-failures ran=[1-9][0-9]* skipped=[01] .*result=PASS$'
@@ -62,11 +63,15 @@ CANDIDATE=""
 read_candidate() {
     local pack="$REPO_ROOT/rebuild/build/candidate/pack.json" commit version
     CANDIDATE=""
+    if ! is_valid_release_version "$VERSION"; then
+        echo "  ERROR: '$VERSION' is no release version"
+        return 1
+    fi
     commit=$(/usr/bin/plutil -extract commit raw -o - "$pack" 2>/dev/null) || commit=""
     if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]] ||
         ! version=$(git -C "$REPO_ROOT" show "$commit:public/stable/version.json" 2>/dev/null | /usr/bin/plutil -extract version raw -o - - 2>/dev/null) ||
-        [ -z "$version" ]; then
-        echo "  ERROR: $pack does not say which version is the candidate (commit ${commit:-unreadable})"
+        ! is_valid_release_version "$version"; then
+        echo "  ERROR: $pack does not say which version is the candidate (commit ${commit:-unreadable}, version ${version:-unreadable})"
         return 1
     fi
     [ "$version" != "$VERSION" ] || CANDIDATE="$commit"
@@ -101,7 +106,16 @@ require_pack_app() {
     echo "$answer"
 }
 
-# require_pack_image <image>: the app in the image is the app of the pack.
+# What 04-dmg.sh puts in the image beside the app.
+IMAGE_FILES=".
+./.DS_Store
+./.background
+./.background/background.png
+./.background/background@2x.png
+./Applications"
+
+# require_pack_image <image>: the app in the image is the app of the pack, and no
+# other is there, because Sparkle installs the first YEN.app that it finds.
 require_pack_image() {
     local mount output status=0
     mount=$(mktemp -d "${TMPDIR:-/tmp}/yen-release-image.XXXXXX") || return 1
@@ -109,6 +123,12 @@ require_pack_image() {
         rmdir "$mount"
         echo "  ERROR: could not mount $1: $output"
         return 1
+    fi
+    output=$(cd "$mount" && find . -path ./YEN.app -prune -o -print | LC_ALL=C sort) || output=""
+    if [ "$output" != "$IMAGE_FILES" ]; then
+        echo "  ERROR: $1 holds other files than 04-dmg.sh puts there:"
+        LC_ALL=C comm -3 <(echo "$IMAGE_FILES") <(echo "$output")
+        status=1
     fi
     require_pack_app "$mount/YEN.app" || status=1
     hdiutil detach "$mount" -force >/dev/null 2>&1 || { echo "  ERROR: could not detach $mount"; return 1; }
