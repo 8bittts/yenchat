@@ -43,12 +43,13 @@ import AppKit
 final class NSScreen: Equatable {
     static var screens: [NSScreen] = [laptop, desk]
     static var main: NSScreen? { screens.first }
-    let frame: NSRect, visibleFrame: NSRect, displayID: UInt32?
+    let frame: NSRect, visibleFrame: NSRect, displayID: UInt32?, displayUUID: UUID?
     let safeAreaInsets = NSEdgeInsets()
     init(_ frame: NSRect, menuBar: CGFloat, id: UInt32) {
         self.frame = frame
         visibleFrame = NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height - menuBar)
         displayID = id
+        displayUUID = UUID(uuidString: "00000000-0000-0000-0000-00000000000\\(id)")
     }
     static func == (a: NSScreen, b: NSScreen) -> Bool { a === b }
 }
@@ -249,14 +250,14 @@ test("Quick Terminal counts as shown only with a display to show it on", () => {
 			read(`${quickTerminal}/QuickTerminalScreen.swift`),
 			`extension Notification.Name { static let quickTerminalDidChangeVisibility = Notification.Name("visibility") }
 enum ManagedDisplaySpacesSnapshot {
-    static func current() -> (activeSpaceByDisplayID: [CGDirectDisplayID: UInt64], Int) { ([:], 0) }
+    static func shownSpaces(on displays: [UUID]) -> [UUID: UInt64] { [:] }
 }
 final class Controller {
     struct Config { let quickTerminalScreen = QuickTerminalScreen.mouse }
     let derivedConfig = Config(), position = "top"
     let window: NSWindow? = NSWindow(laptop.frame)
     var visible = false, animated = 0
-    var previousApp: NSRunningApplication?, previousSpaces: [CGDirectDisplayID: UInt64] = [:]
+    var previousApp: NSRunningApplication?, previousSpaces: [UUID: UInt64] = [:]
     func animateWindowIn(window: NSWindow, from: String, on: NSScreen) { animated += 1 }
     func animateWindowIn(window: NSWindow, from: String) {
         if derivedConfig.quickTerminalScreen.screen != nil { animated += 1 }
@@ -296,14 +297,23 @@ extension NSWindow {
     var attachedSheet: NSWindow? { nil }
     func makeKeyAndOrderFront(_ sender: Any?) { shown += 1 }
 }
-struct CGSSpace: Equatable { static func active() -> CGSSpace { CGSSpace(id: activeSpace) }; let id: UInt64 }
-struct ManagedDisplaySpacesSnapshot {
-    let activeSpaceByDisplayID: [CGDirectDisplayID: UInt64]
-    static func current() -> ManagedDisplaySpacesSnapshot { .init(activeSpaceByDisplayID: spaces) }
+typealias CGSConnectionID = Int32
+struct CGSSpace { static func active() -> CGSSpace { CGSSpace(rawValue: activeSpace) }; let rawValue: Int }
+enum CGSSpaceType: UInt32 { case user = 0, system = 2, fullscreen = 4 }
+/// What the system lists: each display's Space on screen, and all its Spaces.
+func systemEntries() -> [[String: Any]] {
+    func space(_ id: Int) -> [String: Any] { ["id64": id, "type": fullScreen.contains(id) ? 4 : 0] }
+    return shownSpace.map { display, id in ["Display Identifier": display, "Current Space": space(id), "Spaces": allSpaces[display]!.map(space)] }
 }
 struct Style { let isFullscreen = false; func exit() {} }
 struct Dock { func restore() {} }
 class Base { func windowDidResignKey(_ notification: Notification) {} }`,
+			read(
+				`${overlay}/Features/MovingWallpaper/ManagedDisplaySpaces.swift`,
+			).replace(
+				/@_silgen_name\("CGSCopyManagedDisplaySpaces"\)\n(.*)/,
+				"$1 { Unmanaged.passRetained(systemEntries() as CFArray) }",
+			),
 			read(`${quickTerminal}/QuickTerminalSpaceBehavior.swift`),
 			`final class Controller: Base {
     struct Screen { let screen: NSScreen? = laptop }
@@ -333,8 +343,12 @@ ${declaration(`${quickTerminal}/QuickTerminalController.swift`, "override func w
 		],
 		`
 _ = NSApplication.shared
-func loseKey(_ name: String, _ behavior: QuickTerminalSpaceBehavior = .move, times: Int = 1, _ change: () -> Void) {
-    (activeSpace, spaces, shown) = (1, [1: 1, 5: 716], 0)
+func loseKey(_ name: String, _ behavior: QuickTerminalSpaceBehavior = .move, times: Int = 1, shared: Bool = false, _ change: () -> Void) {
+    activeSpace = 1
+    shownSpace = [own: 1, other: 716]
+    allSpaces = [own: [1, 2, 3], other: [716, 722]]
+    if shared { (shownSpace, allSpaces) = (["Main": 1], ["Main": [1, 2, 3]]) }
+    shown = 0
     let controller = Controller(behavior)
     controller.animateIn()
     change()
@@ -344,14 +358,23 @@ func loseKey(_ name: String, _ behavior: QuickTerminalSpaceBehavior = .move, tim
     }
     print(name, controller.visible ? "open" : "closed", shown)
 }
+func go(_ display: String, to space: Int) { (activeSpace, shownSpace[display]) = (space, space) }
 loseKey("click-on-the-same-display") {}
 loseKey("click-on-the-other-display") { activeSpace = 716 }
-loseKey("the-other-display-changed-space") { activeSpace = 722; spaces[5] = 722 }
-loseKey("its-display-changed-space") { activeSpace = 3; spaces[1] = 3 }
-loseKey("then-a-click-there", times: 2) { activeSpace = 3; spaces[1] = 3 }
-loseKey("remain", .remain) { activeSpace = 3; spaces[1] = 3 }
+loseKey("the-other-display-changed-space") { go(other, to: 722) }
+loseKey("its-display-changed-space") { go(own, to: 3) }
+loseKey("then-a-click-there", times: 2) { go(own, to: 3) }
+loseKey("remain", .remain) { go(own, to: 3) }
+// Space 2 belongs to an app that is full screen, opened from desktop 1.
+fullScreen = [2]
+loseKey("its-display-went-to-a-full-screen-app") { go(own, to: 2) }
+loseKey("a-full-screen-app-on-the-other-display") { fullScreen = [2, 722]; go(other, to: 722) }
+// Without separate Spaces the system lists 1 entry for all displays.
+loseKey("displays-that-share-spaces-click", shared: true) {}
+loseKey("displays-that-share-spaces-switch", shared: true) { go("Main", to: 3) }
 `,
-		"var activeSpace: UInt64 = 1, spaces: [CGDirectDisplayID: UInt64] = [:], shown = 0",
+		`var activeSpace = 1, shownSpace: [String: Int] = [:], allSpaces: [String: [Int]] = [:], fullScreen: Set<Int> = [], shown = 0
+let own = laptop.displayUUID!.uuidString, other = desk.displayUUID!.uuidString`,
 	);
 	expect(lines).toEqual([
 		"click-on-the-same-display closed 0",
@@ -360,6 +383,10 @@ loseKey("remain", .remain) { activeSpace = 3; spaces[1] = 3 }
 		"its-display-changed-space open 1",
 		"then-a-click-there closed 1",
 		"remain closed 0",
+		"its-display-went-to-a-full-screen-app open 1",
+		"a-full-screen-app-on-the-other-display closed 0",
+		"displays-that-share-spaces-click closed 0",
+		"displays-that-share-spaces-switch open 1",
 	]);
 }, 300_000);
 
