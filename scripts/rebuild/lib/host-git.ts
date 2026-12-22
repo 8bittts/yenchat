@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
-import { git } from "./host";
+import { git, mustRun } from "./host";
 
 export interface TreeEntry {
 	path: string;
@@ -56,35 +56,37 @@ export function underPrefix(path: string, prefix: string): boolean {
 	return prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix;
 }
 
+/** The blobs a blobless clone does not hold yet. */
+function missingBlobs(repo: string, blobs: string[]): string[] {
+	return mustRun("git", ["cat-file", "--batch-check"], {
+		cwd: repo,
+		env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
+		input: blobs.map((b) => `${b}\n`).join(""),
+	})
+		.split("\n")
+		.filter((line) => line.endsWith(" missing"))
+		.map((line) => line.slice(0, -" missing".length));
+}
+
 /** Fetch every blob a blobless clone lacks, in batches, then read them all. */
 export function readBlobs(repo: string, blobs: string[]): Map<string, Buffer> {
 	const unique = [...new Set(blobs)].sort();
-	for (let i = 0; i < unique.length; i += 400) {
-		const batch = unique.slice(i, i + 400);
-		const missing = batch.filter(
-			(b) =>
-				spawnSync("git", ["cat-file", "-e", b], {
-					cwd: repo,
-					env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
-				}).status !== 0,
+	const missing = missingBlobs(repo, unique);
+	for (let i = 0; i < missing.length; i += 400)
+		git(
+			[
+				"-c",
+				"fetch.negotiationAlgorithm=noop",
+				"fetch",
+				"-q",
+				"--no-tags",
+				"--no-write-fetch-head",
+				"--filter=blob:none",
+				"origin",
+				...missing.slice(i, i + 400),
+			],
+			repo,
 		);
-		if (missing.length > 0) {
-			git(
-				[
-					"-c",
-					"fetch.negotiationAlgorithm=noop",
-					"fetch",
-					"-q",
-					"--no-tags",
-					"--no-write-fetch-head",
-					"--filter=blob:none",
-					"origin",
-					...missing,
-				],
-				repo,
-			);
-		}
-	}
 	const result = spawnSync("git", ["cat-file", "--batch"], {
 		cwd: repo,
 		input: `${unique.join("\n")}\n`,

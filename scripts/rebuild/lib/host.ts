@@ -38,7 +38,7 @@ export function run(
 export function mustRun(
 	cmd: string,
 	args: string[],
-	options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+	options: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string } = {},
 ): string {
 	const result = run(cmd, args, options);
 	if (result.status !== 0) {
