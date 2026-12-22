@@ -492,6 +492,41 @@ struct SettingsWindowLifecycleTests {
         }
     }
 
+    /// The translation languages belong to the Dictation pane. Reading them can
+    /// start a download and report on it, which no other pane should do.
+    @Test func onlyTheDictationPaneReadsTheTranslationLanguages() {
+        let controller = SettingsController.shared
+        reset(controller)
+        defer { reset(controller) }
+
+        for pane in SettingsPane.allCases where pane != .dictation {
+            controller.show(pane: pane)
+            waitForSettingsBootstrapToFinish(controller)
+            #expect(!controller._testReadsTranslationLanguages, "\(pane)")
+        }
+
+        controller.show(pane: .dictation)
+        #expect(controller._testReadsTranslationLanguages)
+        controller.hide()
+        drainMainRunLoop()
+        #expect(!controller._testReadsTranslationLanguages)
+    }
+
+    /// The microphone list is read when the pane that shows it opens, and it is
+    /// there before the pane first draws.
+    @Test func theMicrophoneListIsReadyWhenTheDictationPaneOpens() {
+        let controller = SettingsController.shared
+        reset(controller)
+        defer { reset(controller) }
+
+        controller.show(pane: .dictation)
+        #expect(controller.dictationInputDeviceOptions.first?.identifier.isEmpty == true)
+
+        controller.show(pane: .general)
+        controller.show(pane: .dictation)
+        #expect(controller.dictationInputDeviceOptions.first?.identifier.isEmpty == true)
+    }
+
     @Test func windowCloseCancelsPollingAndDeferredWork() {
         let controller = SettingsController.shared
         reset(controller)

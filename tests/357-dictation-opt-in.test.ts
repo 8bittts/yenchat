@@ -312,6 +312,19 @@ describe("Dictation off", () => {
 			expect(microphone.split(call), call).toHaveLength(2);
 		}
 	});
+	test("Settings asks macOS for no microphone before the Dictation pane shows", () => {
+		const settings = read(settingsPath);
+		// The model exists from launch on, so a stored property must not read them.
+		expect(settings).toContain(
+			"private(set) var dictationInputDeviceOptions: [DictationInputDeviceOption] = []",
+		);
+		const reads = settings.match(/DictationAudioDeviceResolver\./g) ?? [];
+		const refresh = body(settings, "func refreshDictationInputDeviceOptions()");
+		expect(reads.length).toBeGreaterThan(0);
+		expect(refresh.match(/DictationAudioDeviceResolver\./g)).toHaveLength(
+			reads.length,
+		);
+	});
 	test("a late blink adds no menu bar item", () => {
 		const blink = body(read(controllerPath), "private func toggleIndicator()");
 		expect(blink).toContain("statusItemStorage?");

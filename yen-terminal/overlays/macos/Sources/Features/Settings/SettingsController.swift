@@ -2994,6 +2994,10 @@ extension SettingsController {
         deferredFontLoadTask.isScheduled
     }
 
+    var _testReadsTranslationLanguages: Bool {
+        dictationLanguageRefreshTask != nil
+    }
+
     var _testHasDeferredKeybindReloadTask: Bool {
         keybinds.hasScheduledReload
     }
