@@ -319,16 +319,15 @@ struct TokenPlanUsageTests {
         #expect(try index.read(tools: [.claude])[.claude] == 5)
     }
 
-    @MainActor @Test func menuBarMarkFollowsTheTokenCount() throws {
+    @MainActor @Test func menuBarMarkComesBeforeTheTokenCount() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")))
         defer { menu.stop() }
-        #expect(menu.statusButton?.imagePosition == .imageTrailing)
-        // The space separates the count from the mark that follows it, never the
-        // count from the menu bar item before it.
+        #expect(menu.statusButton?.imagePosition == .imageLeading)
+        // The space separates the mark from the count, never the count from the next menu bar item.
         let title = try #require(menu.statusButton?.title)
-        #expect(title.first?.isWhitespace == false, "Title \"\(title)\" starts with a space")
-        #expect(title.hasSuffix(" ") && !title.hasSuffix("  "), "Title \"\(title)\" needs one space before the mark")
+        #expect(title.hasPrefix(" ") && !title.hasPrefix("  "), "Title \"\(title)\" needs one space after the mark")
+        #expect(title.last?.isWhitespace == false, "Title \"\(title)\" ends with a space")
     }
 
     /// A second click on the menu bar item closes the panel. Only `toggle` may act on that
@@ -382,6 +381,16 @@ struct TokenPlanUsageTests {
             let caption = TokenMenuDisplay.rotating.caption(counts: counts, plans: plans, step: step, now: now)
             #expect(caption == total + " · " + expected[step % expected.count])
         }
+        // A pool that would read 0% has no turn, also when its tool has tokens or another pool in use.
+        let unused: [TokenTool: [TokenPlanMeter]] = [
+            .claude: [try meter("Weekly", 64), try meter("Fable weekly", 0)],
+            .codex: [try meter("Weekly", 0.4)]
+        ]
+        for step in 0..<3 {
+            let caption = TokenMenuDisplay.rotating.caption(counts: counts, plans: unused, step: step, now: now)
+            #expect(caption == total + " · Claude " + pct(64))
+        }
+        #expect(TokenMenuDisplay.rotating.caption(counts: counts, plans: [.claude: [try meter("Weekly", 0)]], step: 0, now: now) == total)
         // With no current reading the rotating view still shows the total.
         #expect(TokenMenuDisplay.rotating.caption(counts: counts, plans: [:], step: 3, now: now) == total)
         #expect(TokenMenuDisplay.mark.caption(counts: counts, plans: plans, step: 0, now: now).isEmpty)
