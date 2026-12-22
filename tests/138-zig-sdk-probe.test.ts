@@ -114,33 +114,31 @@ describe("zig sdk probe classification", () => {
 		return { library, xcrun, xcodeSdk, cltRoot };
 	};
 
-	const runWithStubZig = (stubBody: string) => {
+	const runWithStubZig = (
+		stubBody: string,
+		script = 'source "$LIBRARY"; setup_zig_sdk_workaround; echo "ACTIVE=[$ZIG_SDK_WORKAROUND_ACTIVE]"',
+	) => {
 		const dir = mkdtempSync(join(tmpdir(), "yen-zig-stub-"));
 		try {
 			const sdk = createSdkFixtures(dir);
 			writeFileSync(join(dir, "zig"), `#!/bin/bash\n${stubBody}\n`, {
 				mode: 0o755,
 			});
-			const res = spawnSync(
-				"bash",
-				[
-					"-c",
-					`set -e; source "${sdk.library}"; setup_zig_sdk_workaround; echo "ACTIVE=[$ZIG_SDK_WORKAROUND_ACTIVE]"`,
-				],
-				{
-					cwd: REPO,
-					encoding: "utf8",
-					env: {
-						...process.env,
-						PATH: `${dir}:${process.env.PATH}`,
-						TMPDIR: dir,
-						YEN_SKIP_ZIG_SDK_WORKAROUND: "",
-						YEN_TEST_XCRUN: sdk.xcrun,
-						YEN_TEST_XCODE_SDK: sdk.xcodeSdk,
-						YEN_TEST_CLT_ROOT: sdk.cltRoot,
-					},
+			const res = spawnSync("bash", ["-c", `set -e; ${script}`], {
+				cwd: REPO,
+				encoding: "utf8",
+				env: {
+					...process.env,
+					BUILT_PRODUCTS_DIR: "",
+					LIBRARY: sdk.library,
+					PATH: `${dir}:${process.env.PATH}`,
+					TMPDIR: dir,
+					YEN_SKIP_ZIG_SDK_WORKAROUND: "",
+					YEN_TEST_XCRUN: sdk.xcrun,
+					YEN_TEST_XCODE_SDK: sdk.xcodeSdk,
+					YEN_TEST_CLT_ROOT: sdk.cltRoot,
 				},
-			);
+			});
 			expect(res.status).toBe(0);
 			return `${res.stdout}${res.stderr}`;
 		} finally {
@@ -171,5 +169,30 @@ describe("zig sdk probe classification", () => {
 		expect(out).toContain("Zig SDK link probe PASSED");
 		expect(out).toContain("ACTIVE=[]");
 		expect(out).not.toContain("Synthetic sysroot ready");
+	});
+
+	test("2 checkouts that build at once keep their own SDK, and leave nothing", () => {
+		const out = runWithStubZig(
+			'echo "error: undefined symbol: _malloc_size" >&2\nexit 1',
+			`
+mkdir "$TMPDIR/one" "$TMPDIR/two"
+cp "$LIBRARY" "$TMPDIR/one/"; cp "$LIBRARY" "$TMPDIR/two/"
+source "$TMPDIR/one/zig-sdk-workaround.sh"
+setup_zig_sdk_workaround > /dev/null
+sdk="$(xcrun --show-sdk-path)"
+echo kept > "$sdk/mark"
+(
+  source "$TMPDIR/two/zig-sdk-workaround.sh"
+  setup_zig_sdk_workaround > /dev/null
+  echo "second: $(cat "$(xcrun --show-sdk-path)/usr/lib/libSystem.tbd")"
+  teardown_zig_sdk_workaround
+)
+echo "first: $(cat "$sdk/mark") $(cat "$sdk/usr/lib/libSystem.tbd")"
+teardown_zig_sdk_workaround
+echo "left=[$(ls "$TMPDIR" | grep '^yen-zig-' || true)]"`,
+		);
+		expect(out).toContain("second: targets: [ arm64-macos ]\n");
+		expect(out).toContain("first: kept targets: [ arm64-macos ]\n");
+		expect(out).toContain("left=[]\n");
 	});
 });
