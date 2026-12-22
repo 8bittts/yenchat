@@ -302,6 +302,17 @@ struct UpdateStateTests {
             #expect(!TerminalCommandPaletteView.offersCancel(for: state))
         }
     }
+
+    @MainActor @Test func thePaletteOffersADownloadThenARestartAndNothingBetween() {
+        let titles = [
+            UpdateState.updateAvailable(.init(appcastItem: .empty(), reply: { _ in })),
+            .downloading(.init(cancel: {}, expectedLength: nil, progress: 0)),
+            .extracting(.init(progress: 0.5)),
+            .installing(.init(appcastItem: .empty(), retryTerminatingApplication: {})),
+        ].map { TerminalCommandPaletteView.updateActionCopy(for: $0)?.title }
+
+        #expect(titles == ["Download Update", nil, nil, "Restart to Update"])
+    }
 }
 
 /// `UpdateController` maps Sparkle's state onto the Updates section and leaves

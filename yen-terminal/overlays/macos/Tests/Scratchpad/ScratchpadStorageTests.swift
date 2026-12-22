@@ -7,8 +7,8 @@ struct ScratchpadStorageTests {
         let expected = """
 This is my YENpad. There are many like it, but this one is mine.
 
-- CTRL + C to copy
-- CTRL + V to paste
+- ⌘C to copy
+- ⌘V to paste
 - Highlight text to auto-copy (when enabled in Settings)
 - GLHF!
 """
