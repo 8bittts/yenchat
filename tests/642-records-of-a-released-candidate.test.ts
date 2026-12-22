@@ -88,6 +88,25 @@ describe("before the version is public", () => {
 	});
 });
 
+describe("the release itself", () => {
+	test("a record of another tree than the released one falls, before and after the commit", () => {
+		const c = candidate();
+		c.commit({ [APP]: "app 2\n" });
+		writeFileSync(join(c.root, VERSION), version("2.000", "abc"));
+		expect(stands(c.root)).toBe(false);
+		c.release();
+		expect(() => stands(c.root)).toThrow("other host inputs");
+		c.commit({ [VERSION]: version("2.001") });
+		expect(() => stands(c.root)).toThrow("other host inputs");
+	});
+
+	test("a version that never became public leaves the record to this tree", () => {
+		const c = candidate();
+		c.commit({ [VERSION]: version("2.001") });
+		expect(stands(c.root)).toBe(false);
+	});
+});
+
 describe("after the release", () => {
 	test("a record still stands after an app fix and a version bump", () => {
 		const c = candidate();
