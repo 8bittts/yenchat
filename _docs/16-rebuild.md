@@ -307,10 +307,13 @@ bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <1.313>
 
 `83` needs the operator at the Mac, signed in with the screen unlocked, and hands off.
 
-- Each launch opens a window in front, 5 for each YEN app and 2 for stock Ghostty in a round, and a window that loses the front fails the run.
+- Each launch opens a window in front, 5 for each YEN app and 2 for stock Ghostty in a round, and the run fails when anything covers that window, another window of the same app included.
+- `83` marks the first-launch setup of 1.313 as done, because its setup window takes the focus and an unfocused terminal uses less memory and wakes less often.
 - Quit every YENVerify and Ghostty first; the run refuses to start while one runs.
 - A stock copy has the preference domain of the operator's own Ghostty, so `83` saves that domain and puts it back after each launch.
-- macOS asks once for each app whether the terminal may control it; allow it during the `--smoke` run, then run `--smoke` again.
+- macOS lets the terminal control an app only after the operator allows it, and `83` never raises that question.
+  An app without the permission gets no key latency, no new-pane time and no 10-pane memory, and an `ABSENT` line names each one.
+  To measure them, the operator runs `osascript -e 'tell application "<app path>" to count windows'` in the same terminal, answers the question, quits the app and runs `83` again.
 - Control-C ends the copy and puts the preferences back before the runner exits.
 
 `tests/595` proves the runners offline.

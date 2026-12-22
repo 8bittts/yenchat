@@ -54,6 +54,54 @@ export function variantsFor(copy: "verify" | "as-is"): Variant[] {
 	];
 }
 
+/**
+ * The preferences of a YEN launch, as `defaults write` takes them. A verify
+ * copy keeps no session unless its preference is set. 1.313 opens a setup
+ * window over the terminal and takes the focus until the last one is set;
+ * 2.000 reads no such preference.
+ */
+export function launchPreferences(
+	variant: Variant,
+): [name: string, type: "-bool" | "-string", value: string][] {
+	return [
+		["com.yenchat.yen.persistentSessions", "-bool", String(variant.sessions)],
+		["com.yenchat.yen.paneStyle", "-string", variant.pane],
+		["com.yenchat.yen.hasCompletedSetup", "-bool", "true"],
+	];
+}
+
+/**
+ * Why no Apple event may be sent to an app, from the probe's `permission=`
+ * line; empty when one may. An event sent without the permission raises a
+ * dialog that only the operator may answer.
+ */
+export function automationRefusal(text: string): string {
+	const status = keyValues(text).permission;
+	if (status === "0") return "";
+	if (status === "-1744")
+		return "the permission to control the app is not given yet";
+	if (status === "-1743")
+		return "the permission to control the app was refused";
+	throw new Error(
+		`the probe gave no permission to control the app: ${text.trim() || "no output"}`,
+	);
+}
+
+/** One line for each number an app does not get when no Apple event may be sent. */
+export function absentLines(
+	name: string,
+	reason: string,
+	copy: "verify" | "as-is",
+): string[] {
+	return [
+		"key-latency-send-key",
+		"pane-first-prompt-zsh",
+		"memory-10-panes",
+		"pane-first-prompt-bash",
+		...(copy === "verify" ? ["memory-sessions-10-panes"] : []),
+	].map((metric) => `ABSENT|${name}|${metric}|${reason}`);
+}
+
 /** Metrics where a larger value is better; for every other one a smaller value is. */
 export const higherIsBetter = (metric: string): boolean =>
 	metric.startsWith("scroll-throughput");
@@ -233,6 +281,59 @@ export function keyLatencies(
 	if (out.some((ms) => !(ms > 0 && ms < 5000)))
 		throw new Error("a key latency is outside 0 to 5000 ms");
 	return out;
+}
+
+/** One reading of the probe's `watch`; the windows run from front to back. */
+interface ScreenReading {
+	locked: boolean;
+	app: { pid: number; name: string };
+	windows: {
+		id: number;
+		pid: number;
+		owner: string;
+		layer: number;
+		alpha: number;
+	}[];
+}
+
+/** The window level of a menu bar item (`kCGStatusWindowLevel`). */
+const MENU_BAR_ITEM = 25;
+
+function inFrontOf(seen: ScreenReading, pid: number, window: number): string {
+	if (seen.locked) return "a locked screen";
+	if (seen.app.pid !== pid) return `the app ${seen.app.name}`;
+	const at = seen.windows.findIndex((w) => w.id === window && w.pid === pid);
+	if (at < 0) return "no terminal window";
+	// A window of the app can take the keys at any level; one of another app
+	// that floats, such as the Dock, does not take them from the front app.
+	const over = seen.windows
+		.slice(0, at)
+		.find((w) =>
+			w.pid === pid ? w.alpha > 0 && w.layer !== MENU_BAR_ITEM : w.layer === 0,
+		);
+	if (!over) return "";
+	return over.pid === pid
+		? `another window of the app at level ${over.layer}`
+		: `a window of ${over.owner}`;
+}
+
+/**
+ * The probe's readings as `front=1`, or `front=0` and what was in front of the
+ * terminal window the run opened. A last line without its end is left out.
+ */
+export function frontSamples(
+	watch: string,
+	pid: number,
+	window: number,
+): string {
+	return watch
+		.split("\n")
+		.slice(0, -1)
+		.map((line) => {
+			const other = inFrontOf(JSON.parse(line), pid, window);
+			return other ? `front=0 ${other}\n` : "front=1\n";
+		})
+		.join("");
 }
 
 /** Why the watch does not prove that the window stayed in front; empty when it does. */

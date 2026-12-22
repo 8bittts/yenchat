@@ -7,22 +7,29 @@
 // window <app path> <timeout ms>
 //   Polls the on-screen window list every 2 ms until a layer-0 window of at
 //   least 200 by 100 points belongs to a process whose executable lies inside
-//   the app path. Prints: pid=<n> window_us=<t> start_us=<t> w=<n> h=<n>
+//   the app path. Prints: pid=<n> id=<window number> window_us=<t>
+//   start_us=<t> w=<n> h=<n>
 //   (wall-clock microseconds; start_us is the kernel's process start time).
-// keys <script text> <count> <interval ms>
+// permission <pid> <limit ms>
+//   Prints permission=<status>: whether the process may be sent any Apple
+//   event, from AEDeterminePermissionToAutomateTarget. It never raises the
+//   system's question. Exits 3 when the answer takes longer than the limit.
+// keys <script text> <count> <interval ms> <limit ms>
 //   Compiles the script text once (83 passes `tell application "<copy>" to if
 //   it is running then send key "a" to terminal 1 of window 1`, which passed
 //   the run-guard lint) and runs it count times. Prints one line per key:
 //   <index> <send_us> <reply_us> <ok|error>
+//   Exits 3 when all of it takes longer than the limit: an event waits as long
+//   as a permission dialog is open.
 // usage <pid>...
 //   Prints one line per process: pid=<n> cpu_us=<n> wakeups=<n>, the CPU time
 //   and the interrupt wakeups (a timer or an event) the kernel charged to it
 //   since it started. The package-idle count stays 0 on a Mac with other work,
 //   so it is not used. Fails when one process gives no reading.
-// watch <pid>
-//   Prints front=1 twice a second while the frontmost app and the topmost
-//   layer-0 window both belong to the process and the screen is unlocked, else
-//   front=0 and what was in front instead, until it is stopped.
+// watch
+//   Prints one JSON line twice a second until it is stopped: whether the screen
+//   is locked, the frontmost app, and the windows on screen from front to back.
+//   `frontSamples` in `runtime-workload.ts` judges it.
 import AppKit
 import CoreGraphics
 import Darwin
@@ -64,7 +71,7 @@ func waitWindow(app: String, timeoutMs: Int) -> Int32 {
             let b = (w[kCGWindowBounds as String] as? [String: Any]) ?? [:]
             let width = (b["Width"] as? Double) ?? 0, height = (b["Height"] as? Double) ?? 0
             if layer == 0 && width >= 200 && height >= 100 {
-                print("pid=\(pid) window_us=\(seen) start_us=\(startMicros(pid)) w=\(Int(width)) h=\(Int(height))")
+                print("pid=\(pid) id=\(w[kCGWindowNumber as String] as? Int ?? 0) window_us=\(seen) start_us=\(startMicros(pid)) w=\(Int(width)) h=\(Int(height))")
                 return 0
             }
         }
@@ -72,6 +79,23 @@ func waitWindow(app: String, timeoutMs: Int) -> Int32 {
     }
     print("timeout")
     return 1
+}
+
+/// End the probe when it still runs after the limit. The main thread may be
+/// blocked in the system, so another one ends it.
+func limit(_ ms: Int) {
+    DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(ms)) {
+        FileHandle.standardError.write(Data("no answer in \(ms) ms\n".utf8))
+        _exit(3)
+    }
+}
+
+func permission(_ pid: pid_t) -> Int32 {
+    let target = NSAppleEventDescriptor(processIdentifier: pid)
+    guard let address = target.aeDesc else { print("no address"); return 1 }
+    let status = AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, false)
+    print("permission=\(status)")
+    return 0
 }
 
 func sendKeys(source: String, count: Int, intervalMs: Int) -> Int32 {
@@ -107,22 +131,31 @@ func usage(_ pids: [pid_t]) -> Int32 {
     return pids.isEmpty ? 1 : 0
 }
 
-/// What is in front of the process: nil when nothing is.
-func inFrontOf(_ pid: pid_t) -> String? {
+/// What the window server shows now. With no session, nobody sees a window.
+func screen() -> [String: Any] {
     let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-    guard session != nil, session?["CGSSessionScreenIsLocked"] as? Bool != true else { return "a locked screen" }
     let app = NSWorkspace.shared.frontmostApplication
-    guard app?.processIdentifier == pid else { return "the app \(app?.localizedName ?? "none")" }
     let windows = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
-    let top = windows.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
-    guard top?[kCGWindowOwnerPID as String] as? pid_t != pid else { return nil }
-    return "a window of \(top?[kCGWindowOwnerName as String] as? String ?? "none")"
+    return [
+        "locked": session == nil || session?["CGSSessionScreenIsLocked"] as? Bool == true,
+        "app": ["pid": Int(app?.processIdentifier ?? 0), "name": app?.localizedName ?? "none"] as [String: Any],
+        "windows": windows.map { w in
+            [
+                "id": w[kCGWindowNumber as String] as? Int ?? 0,
+                "pid": w[kCGWindowOwnerPID as String] as? Int ?? 0,
+                "owner": w[kCGWindowOwnerName as String] as? String ?? "none",
+                "layer": w[kCGWindowLayer as String] as? Int ?? 0,
+                "alpha": w[kCGWindowAlpha as String] as? Double ?? 1,
+            ] as [String: Any]
+        },
+    ]
 }
 
-func watch(_ pid: pid_t) -> Never {
+func watch() -> Never {
     while true {
-        if let other = inFrontOf(pid) { print("front=0 \(other)") } else { print("front=1") }
-        fflush(stdout)
+        guard var line = try? JSONSerialization.data(withJSONObject: screen()) else { exit(1) }
+        line.append(0x0A)
+        FileHandle.standardOutput.write(line)
         // The run loop brings the change of the frontmost app to NSWorkspace.
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
     }
@@ -132,13 +165,17 @@ let args = CommandLine.arguments
 switch args.count > 1 ? args[1] : "" {
 case "window" where args.count == 4:
     exit(waitWindow(app: args[2], timeoutMs: Int(args[3]) ?? 30000))
-case "keys" where args.count == 5:
+case "permission" where args.count == 4:
+    limit(Int(args[3]) ?? 30000)
+    exit(permission(pid_t(args[2]) ?? 0))
+case "keys" where args.count == 6:
+    limit(Int(args[5]) ?? 30000)
     exit(sendKeys(source: args[2], count: Int(args[3]) ?? 0, intervalMs: Int(args[4]) ?? 100))
 case "usage" where args.count >= 3:
     exit(usage(args[2...].map { pid_t($0) ?? 0 }))
-case "watch" where args.count == 3:
-    watch(pid_t(args[2]) ?? 0)
+case "watch" where args.count == 2:
+    watch()
 default:
-    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | keys <script text> <count> <interval ms> | usage <pid>... | watch <pid>\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | permission <pid> <limit ms> | keys <script text> <count> <interval ms> <limit ms> | usage <pid>... | watch\n".data(using: .utf8)!)
     exit(2)
 }

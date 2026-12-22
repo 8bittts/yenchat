@@ -11,14 +11,19 @@
 // take turns, and the first `--app` is compared with each other one.
 //
 // It needs the screen. Each launch is a user's: `open` brings the copy to the
-// front, from an empty environment and with a short synthetic fixture home, and
-// the app opens its own first window. The run fails when that window is not in
-// front the whole time. Keys and splits are guarded Apple events to the copy;
-// nothing posts a key or mouse event to the desktop, and only processes the run
-// recorded are ever signaled. The operator's YEN state is hashed before and
-// after every launch, the copy's preference domain is put back, and any
-// difference or stranded process fails the run. Control-C stops the copy and
-// puts the domain back first.
+// front, from an empty environment and with a short synthetic fixture home,
+// and the app opens its own first window. The run fails when that window is
+// not in front the whole time, also when another window of the app covers it.
+// Keys and splits are guarded Apple events to the copy; nothing posts a key
+// or mouse event to the desktop, and only processes the run recorded are ever
+// signaled. The operator's YEN state is hashed before and after every launch,
+// the copy's preference domain is put back, and any difference or stranded
+// process fails the run. Control-C stops the copy and puts the domain back
+// first.
+//
+// An app macOS does not let the terminal control gets no Apple event, because
+// the event would raise a question only the operator may answer. Its numbers
+// for keys and new panes are then absent, each named by an ABSENT line.
 //
 // Usage: bun scripts/rebuild/83-app-runtime.ts --app <app> [--app <app>]... --work <scratch>
 //   [--runs 5] [--smoke] [--max-busy 2]
@@ -127,11 +132,15 @@ import {
 	type TargetIdentity,
 } from "./lib/run-guard-target";
 import {
+	absentLines,
+	automationRefusal,
 	BASHRC,
 	focusProblem,
+	frontSamples,
 	higherIsBetter,
 	keyLatencies,
 	keyValues,
+	launchPreferences,
 	paneConfig,
 	scrollRate,
 	scrollSeconds,
@@ -146,6 +155,8 @@ import {
 const SCRIPT = "scripts/rebuild/83-app-runtime.ts";
 const KEYS = 40;
 const KEY_INTERVAL_MS = 100;
+/** The longest the probe may wait for an app's or the system's answer. */
+const ANSWER_LIMIT_MS = 30_000;
 const SCROLL_MIB = 32;
 // One print lasts about 0.14 s, so a single scheduling gap would move the rate
 // by a fifth; 8 prints of the same file span about a second.
@@ -203,6 +214,13 @@ interface Ctx {
 	domain: "present" | "absent";
 	/** The operator's state no launch may change. */
 	roots: readonly string[];
+	/**
+	 * Why this app gets no Apple event, empty when it does, and undefined until
+	 * its first launch asked. The answer holds for the session, so every round
+	 * has the same metrics.
+	 */
+	noEvents?: string;
+	launches: number;
 	runs: MeasuredRun[];
 }
 
@@ -213,7 +231,11 @@ const TARGET_OPTIONS = { sharedMac: true };
 interface RunState {
 	session: GuardSession;
 	pid: number;
+	/** The number of the terminal window the launch opened. */
+	window: number;
 	target: TargetIdentity | null;
+	/** Whether the copy may be sent an Apple event without a dialog. */
+	mayScript: boolean;
 }
 
 // ---------------------------------------------------------------- measured copy
@@ -296,27 +318,15 @@ function makeVerifyCopy(work: string, source: string): string {
 }
 
 /**
- * A clean preference domain with the launch's two settings. A verify copy keeps
- * no session unless its preference is set. A stock Ghostty shares its domain
- * with the operator's own, so nothing is written there.
+ * A clean preference domain with the launch's settings. A stock Ghostty shares
+ * its domain with the operator's own, so nothing is written there.
  */
 function prepareDomain(ctx: Ctx, variant: Variant): void {
 	if (ctx.target.copy !== "verify") return;
 	const { domain } = ctx.target;
 	run("defaults", ["delete", domain]);
-	mustRun("defaults", [
-		"write",
-		domain,
-		"com.yenchat.yen.persistentSessions",
-		"-bool",
-		String(variant.sessions),
-	]);
-	mustRun("defaults", [
-		"write",
-		domain,
-		"com.yenchat.yen.paneStyle",
-		variant.pane,
-	]);
+	for (const preference of launchPreferences(variant))
+		mustRun("defaults", ["write", domain, ...preference]);
 }
 
 function compileProbe(work: string): string {
@@ -562,23 +572,39 @@ function refusal(state: RunState, app: string): string | null {
 	}
 }
 
+/** Ask macOS, without a dialog, whether this app may be sent an Apple event. */
+function askPermission(ctx: Ctx, state: RunState): void {
+	ctx.noEvents ??= automationRefusal(
+		mustRun(ctx.probe, [
+			"permission",
+			String(state.pid),
+			String(ANSWER_LIMIT_MS),
+		]),
+	);
+	state.mayScript = ctx.noEvents === "";
+}
+
 /**
  * Quit the copy this run started, addressed by its process identifier: another
  * session may run a copy with the same bundle identifier, and an address by
  * path or identifier could reach it (`_docs/05-infrastructure.md`). The quit
- * and the signal each pass the target guard first.
+ * and the signal each pass the target guard first. A copy that may get no Apple
+ * event gets the signal only.
  */
 async function stopCopy(state: RunState, app: string): Promise<string> {
 	const pid = state.pid;
 	const first = refusal(state, app);
 	if (first || !state.target) return `refused: ${first}`;
-	run("osascript", [
-		"-l",
-		"JavaScript",
-		"-e",
-		jxaQuitScript(scriptTarget(state.target)),
-	]);
-	if (await waitFor(() => !alive(pid), 20000)) return "apple-event-quit-by-pid";
+	if (state.mayScript) {
+		run("osascript", [
+			"-l",
+			"JavaScript",
+			"-e",
+			jxaQuitScript(scriptTarget(state.target)),
+		]);
+		if (await waitFor(() => !alive(pid), 20000))
+			return "apple-event-quit-by-pid";
+	}
 	const second = refusal(state, app);
 	if (second) return `refused: ${second}`;
 	process.kill(pid, "SIGTERM");
@@ -690,6 +716,7 @@ async function keyStep(
 	seen: Observed,
 ): Promise<void> {
 	const { ctx, state } = step;
+	if (!state.mayScript) return;
 	const { pid } = state;
 	onlyCopy(ctx, pid, "before the keys");
 	const refused = refusal(state, ctx.app);
@@ -702,6 +729,7 @@ async function keyStep(
 		keyScript(scriptTarget(state.target)),
 		String(KEYS),
 		String(KEY_INTERVAL_MS),
+		String(ANSWER_LIMIT_MS),
 	]);
 	const last = stepUsage(step);
 	const seconds = (nowMs() - at) / 1000;
@@ -745,6 +773,7 @@ async function splitStep(
 	seen: Observed,
 ): Promise<void> {
 	const { ctx, state } = step;
+	if (!state.mayScript) return;
 	const metric = `pane-first-prompt-${shell}`;
 	const prompts = () =>
 		readdirSync(fixture.out).filter((f) => f.startsWith("pane-"));
@@ -759,7 +788,13 @@ async function splitStep(
 		if (refused || !state.target)
 			throw new Error(`target guard before a split: ${refused}`);
 		const script = appCommandScript(scriptTarget(state.target), split);
-		const sent = mustRun(ctx.probe, ["keys", script, "1", "0"]).split(" ");
+		const sent = mustRun(ctx.probe, [
+			"keys",
+			script,
+			"1",
+			"0",
+			String(ANSWER_LIMIT_MS),
+		]).split(" ");
 		const added = () => prompts().filter((f) => !known.has(f));
 		if (!(await waitFor(() => added().length > 0, 30000)))
 			throw new Error(`pane ${times.length + 2} had no prompt`);
@@ -838,6 +873,7 @@ async function firstWindow(
 	);
 	const pid = Number(win.pid);
 	state.pid = pid;
+	state.window = Number(win.id);
 	recordStarted(state.session, pid);
 	state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
 	const prompt = join(fixture.out, "prompt");
@@ -860,6 +896,19 @@ async function firstWindow(
 	for (const metric of Object.keys(seen.values)) seen.cores[metric] = cores;
 }
 
+async function tenPanesMemory(
+	{ ctx, state }: Step,
+	fixture: Fixture,
+	variant: Variant,
+	seen: Observed,
+): Promise<void> {
+	await pause(IDLE_SETTLE_MS);
+	seen.values["memory-10-panes"] = memoryMiB([state.pid]);
+	const all = requireSessions(ctx, fixture, variant, 10);
+	if (variant.sessions)
+		seen.values["memory-sessions-10-panes"] = memoryMiB(all);
+}
+
 async function observe(
 	ctx: Ctx,
 	state: RunState,
@@ -877,7 +926,8 @@ async function observe(
 	const began = nowMs();
 	await firstWindow(ctx, state, fixture, runDir, variant, seen);
 	await pause(SETTLE_MS);
-	const watch = startProbe(ctx, ["watch", String(state.pid)]);
+	askPermission(ctx, state);
+	const watch = startProbe(ctx, ["watch"]);
 	const watched = nowMs();
 	try {
 		const zmx = requireSessions(ctx, fixture, variant, 1);
@@ -889,13 +939,12 @@ async function observe(
 			seen.values["memory-1-pane"] = memoryMiB([state.pid]);
 			await idleStep(step, seen);
 			await splitStep(step, fixture, "zsh", SPLITS.length, seen);
-			await pause(IDLE_SETTLE_MS);
-			seen.values["memory-10-panes"] = memoryMiB([state.pid]);
-			const all = requireSessions(ctx, fixture, variant, 10);
-			if (variant.sessions)
-				seen.values["memory-sessions-10-panes"] = memoryMiB(all);
+			if (state.mayScript) await tenPanesMemory(step, fixture, variant, seen);
 		}
-		const away = focusProblem(watch.output(), (nowMs() - watched) / 1000);
+		const away = focusProblem(
+			frontSamples(watch.output(), state.pid, state.window),
+			(nowMs() - watched) / 1000,
+		);
 		if (away) throw new Error(away);
 	} finally {
 		await uninterrupted(() => stopProbe(watch));
@@ -904,7 +953,7 @@ async function observe(
 	return seen;
 }
 
-/** The probe's `pid= window_us= start_us= w= h=` line. */
+/** The probe's `pid= id= window_us= start_us= w= h=` line. */
 function windowFields(text: string): Record<string, string> {
 	const line = text.split("\n").find((l) => l.startsWith("pid="));
 	if (!line)
@@ -973,7 +1022,13 @@ async function oneRun(
 	const fixture = writeFixture(variant);
 	const session = guardSession(ctx, i, fixture);
 	console.log(beforeReceipt(session));
-	const state: RunState = { session, pid: 0, target: null };
+	const state: RunState = {
+		session,
+		pid: 0,
+		window: 0,
+		target: null,
+		mayScript: false,
+	};
 	const problems: string[] = [];
 	/** Run a step; its failure fails the launch, and the later steps still run. */
 	const attempt = async <T>(step: () => T | Promise<T>): Promise<T | null> => {
@@ -1099,6 +1154,9 @@ async function oneRound(
 	for (const variant of variantsFor(ctx.target.copy)) {
 		if (nowMs() - began > RUN_LIMIT_MS)
 			throw new Error("one run of an app took more than 15 minutes");
+		// A bash launch only opens panes, each with an Apple event.
+		if (ctx.noEvents && variant.shell === "bash") continue;
+		ctx.launches += 1;
 		const seen = await oneRun(ctx, i, variant);
 		throwIfInterrupted();
 		Object.assign(r.values, seen.values);
@@ -1162,6 +1220,7 @@ function makeContext(
 			target.copy === "verify"
 				? OPERATOR_ROOTS
 				: [...OPERATOR_ROOTS, ...GHOSTTY_ROOTS],
+		launches: 0,
 		runs: [],
 	};
 }
@@ -1205,6 +1264,9 @@ async function main(): Promise<void> {
 		// A copy left in the app database can answer for the installed app.
 		unregisterUnder(opts.work);
 	}
+	const absent = contexts.flatMap((ctx) =>
+		ctx.noEvents ? absentLines(ctx.name, ctx.noEvents, ctx.target.copy) : [],
+	);
 	const measurement: Measurement = {
 		kind: "runtime",
 		script: SCRIPT,
@@ -1233,14 +1295,16 @@ async function main(): Promise<void> {
 			"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo.",
 			"A print ends when the terminal has read it, not when it is drawn.",
 			"The bash panes run macOS's bash with a startup file of the run; the engine adds no integration to it.",
+			...absent,
 		],
 	};
 	writeRunFile(opts.work, measurement);
+	for (const line of absent) console.log(line);
 	const lines = reportLines(measurement);
 	for (const line of lines) console.log(line);
 	const label = lines.at(-1)?.split("|")[1];
 	console.log(
-		`RAN|app-runtime|label=${label} apps=${contexts.length} runs=${opts.runs} launches=${contexts.reduce((n, c) => n + c.runs.length * variantsFor(c.target.copy).length, 0)} operator_changed=0 stranded=0 out=<work>/runtime.json`,
+		`RAN|app-runtime|label=${label} apps=${contexts.length} runs=${opts.runs} launches=${contexts.reduce((n, c) => n + c.launches, 0)} operator_changed=0 stranded=0 out=<work>/runtime.json`,
 	);
 }
 

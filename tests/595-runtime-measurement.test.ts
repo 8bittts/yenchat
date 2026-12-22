@@ -528,9 +528,14 @@ describe("the probe", () => {
 
 	test("the watch gives readings the runner can judge", async () => {
 		const watch = Bun.spawn([probe, "watch"], { stdout: "pipe" });
-		const { value } = await watch.stdout.getReader().read();
+		let text = "";
+		const decoder = new TextDecoder();
+		for await (const chunk of watch.stdout) {
+			text += decoder.decode(chunk, { stream: true });
+			if (text.includes("\n")) break;
+		}
 		watch.kill();
-		const seen = frontSamples(new TextDecoder().decode(value), process.pid, 1);
+		const seen = frontSamples(text, process.pid, 1);
 		expect(seen).toStartWith("front=0 ");
 	}, 60_000);
 });
