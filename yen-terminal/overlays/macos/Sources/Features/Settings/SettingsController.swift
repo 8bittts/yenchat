@@ -2662,15 +2662,13 @@ extension SettingsController {
     func _testSetThemeCatalogPaths(
         userThemesDirectory: String,
         themesDirectory: String,
-        bundledThemeManifestPath: String = "",
-        bundledThemeTagsPath: String = ""
+        bundledThemeManifestPath: String = ""
     ) {
         themeCatalog._testSetPaths(
             ThemeCatalogPaths(
                 userThemesDirectory: userThemesDirectory,
                 themesDirectory: themesDirectory,
-                bundledThemeManifestPath: bundledThemeManifestPath,
-                bundledThemeTagsPath: bundledThemeTagsPath
+                bundledThemeManifestPath: bundledThemeManifestPath
             )
         )
     }

@@ -33,7 +33,6 @@ extension View {
 /// The colors the preview and the dock draw for one theme.
 struct SettingsStudioTheme: Equatable {
     let name: String
-    let isLight: Bool
     let background: Color
     let foreground: Color
     let cursor: Color
@@ -42,32 +41,13 @@ struct SettingsStudioTheme: Equatable {
 
     static let fallback = SettingsStudioTheme(
         name: "YEN",
-        isLight: false,
         background: Color(red: 0.149, green: 0.169, blue: 0.212),
         foreground: .white,
         cursor: Color.yenBrand,
         palette: SettingsStudioPalette.fallback
     )
 
-    init(name: String, isLight: Bool, background: Color, foreground: Color, cursor: Color, palette: [Color]) {
-        self.name = name
-        self.isLight = isLight
-        self.background = background
-        self.foreground = foreground
-        self.cursor = cursor
-        self.palette = palette
-    }
-
-    init(theme: ThemeInfo) {
-        self.init(
-            name: theme.displayName,
-            isLight: theme.tags.contains("light"),
-            background: theme.backgroundColor,
-            foreground: theme.foregroundColor,
-            cursor: theme.cursorColor,
-            palette: theme.paletteColors
-        )
-    }
+    var isLight: Bool { NSColor(background).isLightColor }
 
     /// The catalog theme the config selects, or the default look when the
     /// catalog has not loaded or the selection is not in it.
@@ -78,6 +58,18 @@ struct SettingsStudioTheme: Equatable {
             return .fallback
         }
         return SettingsStudioTheme(theme: match)
+    }
+}
+
+extension SettingsStudioTheme {
+    init(theme: ThemeInfo) {
+        self.init(
+            name: theme.displayName,
+            background: theme.backgroundColor,
+            foreground: theme.foregroundColor,
+            cursor: theme.cursorColor,
+            palette: theme.paletteColors
+        )
     }
 }
 

@@ -448,7 +448,6 @@ describe("the app with every theme bundled", () => {
 				writeFileSync(join(bundled, name), themeText(name));
 			}
 			writeFileSync(join(root, "manifest"), "Nord\nYEN\n");
-			writeFileSync(join(root, "tags"), "Nord|dark\nYEN|dark\n");
 			const at = (name: string) => JSON.stringify(join(root, name));
 
 			const lines = runThemes(
@@ -457,8 +456,7 @@ describe("the app with every theme bundled", () => {
 let snapshot = SettingsThemeCatalog.buildSnapshot(from: ThemeCatalogPaths(
     userThemesDirectory: ${at("user")},
     themesDirectory: ${at("bundled")},
-    bundledThemeManifestPath: ${at("manifest")},
-    bundledThemeTagsPath: ${at("tags")}
+    bundledThemeManifestPath: ${at("manifest")}
 ))
 print("picker", snapshot.visibleThemes.map(\\.name).joined(separator: ","))
 for name in ["Zenburn", "Nord", "Absent"] {
@@ -545,7 +543,6 @@ describe("an accented theme name in either spelling", () => {
 			writeFileSync(join(root, "user", own), themeText(own));
 			// The manifest holds the composed name and the bundle the decomposed one.
 			writeFileSync(join(root, "manifest"), `YEN\n${ACCENTED}\n`);
-			writeFileSync(join(root, "tags"), `YEN|dark\n${ACCENTED}|light\n`);
 			const at = (name: string) => JSON.stringify(join(root, name));
 			const scalars = (text: string) =>
 				`"${[...text].map((c) => `\\u{${c.codePointAt(0)?.toString(16)}}`).join("")}"`;
@@ -556,8 +553,7 @@ describe("an accented theme name in either spelling", () => {
 let snapshot = SettingsThemeCatalog.buildSnapshot(from: ThemeCatalogPaths(
     userThemesDirectory: ${at("user")},
     themesDirectory: ${at("bundled")},
-    bundledThemeManifestPath: ${at("manifest")},
-    bundledThemeTagsPath: ${at("tags")}
+    bundledThemeManifestPath: ${at("manifest")}
 ))
 print("picker", snapshot.visibleThemes.count)
 let repair = ThemeConfigRepair.Environment(
@@ -584,20 +580,20 @@ for (id, name) in [
     let reference = info?.configReference ?? ""
     let applied = SettingsController.configByApplyingTheme(reference, to: config)
     print(id, "rewritten", rewritten, "kept", kept, "selected", shown.count, "same", shown.first?.path == info?.path,
-          "tags", info?.tags.sorted() ?? ["none"], "opens", FileManager.default.contents(atPath: info?.path ?? "") != nil,
+          "opens", FileManager.default.contents(atPath: info?.path ?? "") != nil,
           "lines", applied.components(separatedBy: "theme = ").count - 1)
 }
 `,
 			);
 
-			const found = (id: string, tags: string) =>
-				`${id} rewritten false kept true selected 1 same true tags ${tags} opens true lines 1`;
+			const found = (id: string) =>
+				`${id} rewritten false kept true selected 1 same true opens true lines 1`;
 			expect(lines).toEqual([
 				"picker 3",
-				found("bundled-composed", '["light"]'),
-				found("bundled-decomposed", '["light"]'),
-				found("user-composed", "[]"),
-				found("user-decomposed", "[]"),
+				found("bundled-composed"),
+				found("bundled-decomposed"),
+				found("user-composed"),
+				found("user-decomposed"),
 			]);
 		} finally {
 			rmSync(root, { force: true, recursive: true });

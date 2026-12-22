@@ -122,7 +122,6 @@ export const PRODUCT_ROOTS = [
 	"yen-terminal/customizations/notices",
 	"yen-terminal/customizations/shell-integration",
 	"yen-terminal/customizations/theme-curated-manifest.txt",
-	"yen-terminal/customizations/theme-curated-tags.txt",
 	"yen-terminal/customizations/themes",
 	"yen-terminal/customizations/yazi-config",
 ] as const;

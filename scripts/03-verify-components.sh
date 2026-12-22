@@ -536,7 +536,6 @@ fi
 # ============================================================================
 
 CURATED_THEME_MANIFEST="$TERMINAL_DIR/customizations/theme-curated-manifest.txt"
-CURATED_THEME_TAGS="$TERMINAL_DIR/customizations/theme-curated-tags.txt"
 if [ ! -f "$CURATED_THEME_MANIFEST" ]; then
     fail "Curated theme manifest missing: yen-terminal/customizations/theme-curated-manifest.txt"
     gate_unit_skipped theme-manifest "manifest file missing"
@@ -593,74 +592,6 @@ EOF
         gate_unit_skipped theme-manifest "manifest parsed to zero themes"
     fi
     rm -f "$CURATED_THEMES_FILE"
-fi
-
-if [ ! -f "$CURATED_THEME_TAGS" ]; then
-    fail "Curated theme tags file missing: yen-terminal/customizations/theme-curated-tags.txt"
-else
-    if ! python3 - "$CURATED_THEME_MANIFEST" "$CURATED_THEME_TAGS" <<'PYEOF'; then
-import sys
-
-manifest_path, tags_path = sys.argv[1], sys.argv[2]
-allowed = {"dark", "light", "retro", "neon", "low-contrast", "high-contrast"}
-
-manifest = []
-with open(manifest_path, "r", encoding="utf-8") as f:
-    for raw in f:
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        manifest.append(line)
-
-tags_by_theme = {}
-extra = []
-with open(tags_path, "r", encoding="utf-8") as f:
-    for raw in f:
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if "|" not in line:
-            print(f"invalid curated tag line (missing '|'): {line}")
-            sys.exit(1)
-        theme, raw_tags = line.split("|", 1)
-        theme = theme.strip()
-        tags = [t.strip().lower() for t in raw_tags.split(",") if t.strip()]
-        if not theme:
-            print(f"invalid curated tag line (empty theme): {line}")
-            sys.exit(1)
-        if not tags:
-            print(f"curated tags missing categories for theme: {theme}")
-            sys.exit(1)
-        invalid = sorted({tag for tag in tags if tag not in allowed})
-        if invalid:
-            print(f"curated tags contain unsupported categories for theme {theme}: {', '.join(invalid)}")
-            sys.exit(1)
-        key = theme.lower()
-        if key in tags_by_theme:
-            print(f"duplicate curated tags entry for theme: {theme}")
-            sys.exit(1)
-        tags_by_theme[key] = set(tags)
-
-manifest_lower = {name.lower() for name in manifest}
-missing = [name for name in manifest if name.lower() not in tags_by_theme]
-for key in sorted(tags_by_theme):
-    if key not in manifest_lower:
-        extra.append(key)
-
-if missing:
-    print("curated tags missing manifest themes:")
-    for name in missing:
-        print(name)
-    sys.exit(1)
-
-if extra:
-    print("curated tags include themes not in manifest:")
-    for name in extra:
-        print(name)
-    sys.exit(1)
-PYEOF
-        fail "Curated theme tags validation failed"
-    fi
 fi
 
 # ============================================================================

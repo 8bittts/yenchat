@@ -26,7 +26,6 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
     var id: String { path }
     let name: String
     let path: String
-    let tags: Set<String>
     /// The value written to the `theme` config key.
     ///
     /// The engine resolves a named theme by exact file name, so a user theme
@@ -44,12 +43,10 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
     init(
         name: String,
         path: String,
-        tags: Set<String> = [],
         configReference: String? = nil
     ) {
         self.name = name
         self.path = path
-        self.tags = tags
         self.configReference = configReference ?? name
 
         let cachedPreviewColors = Self.cachedPreviewColors(for: path)

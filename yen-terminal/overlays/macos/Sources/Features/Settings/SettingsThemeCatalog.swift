@@ -5,7 +5,6 @@ struct ThemeCatalogPaths: Sendable {
     let userThemesDirectory: String
     let themesDirectory: String
     let bundledThemeManifestPath: String
-    let bundledThemeTagsPath: String
 
     static func live(
         processEnvironment: [String: String] = ProcessInfo.processInfo.environment,
@@ -19,8 +18,7 @@ struct ThemeCatalogPaths: Sendable {
                 resourcePath: resourcePath
             ).userThemesDirectory,
             themesDirectory: "\(resourcePath)/yen/themes",
-            bundledThemeManifestPath: "\(resourcePath)/yen/theme-curated-manifest.txt",
-            bundledThemeTagsPath: "\(resourcePath)/yen/theme-curated-tags.txt"
+            bundledThemeManifestPath: "\(resourcePath)/yen/theme-curated-manifest.txt"
         )
     }
 }
@@ -58,13 +56,11 @@ struct ThemeCatalogEntry: Sendable, Equatable {
     /// This is the only reference the engine resolves for a named theme.
     let fileName: String
     let path: String
-    let tags: Set<String>
 
     func makeThemeInfo() -> ThemeInfo {
         ThemeInfo(
             name: name,
             path: path,
-            tags: tags,
             configReference: fileName
         )
     }
@@ -75,15 +71,6 @@ enum SettingsThemeCatalog {
         "YEN",
         "Retro Terminal",
         "CutePretzel",
-    ]
-
-    private static let supportedThemeCategoryTags: Set<String> = [
-        "dark",
-        "light",
-        "retro",
-        "neon",
-        "low-contrast",
-        "high-contrast",
     ]
 
 #if DEBUG
@@ -118,7 +105,6 @@ enum SettingsThemeCatalog {
                 (name, index)
             }
         )
-        let curatedThemeTags = loadCuratedThemeTags(from: paths.bundledThemeTagsPath)
 
         var visibleEntries: [ThemeCatalogEntry] = []
         var visibleSeen: Set<String> = []
@@ -127,7 +113,6 @@ enum SettingsThemeCatalog {
         appendThemes(
             from: paths.userThemesDirectory,
             allowedBundledThemes: nil,
-            themeTags: curatedThemeTags,
             visibleEntries: &visibleEntries,
             visibleSeen: &visibleSeen,
             resolvedEntriesByLookupKey: &resolvedEntriesByLookupKey
@@ -135,7 +120,6 @@ enum SettingsThemeCatalog {
         appendThemes(
             from: paths.themesDirectory,
             allowedBundledThemes: curatedBundledThemes,
-            themeTags: curatedThemeTags,
             visibleEntries: &visibleEntries,
             visibleSeen: &visibleSeen,
             resolvedEntriesByLookupKey: &resolvedEntriesByLookupKey
@@ -198,7 +182,6 @@ enum SettingsThemeCatalog {
     private static func appendThemes(
         from directory: String,
         allowedBundledThemes: Set<String>?,
-        themeTags: [String: Set<String>],
         visibleEntries: inout [ThemeCatalogEntry],
         visibleSeen: inout Set<String>,
         resolvedEntriesByLookupKey: inout [String: ThemeCatalogEntry]
@@ -223,8 +206,7 @@ enum SettingsThemeCatalog {
             let entry = ThemeCatalogEntry(
                 name: name,
                 fileName: file,
-                path: "\(directory)/\(file)",
-                tags: themeTags[lookupKey] ?? []
+                path: "\(directory)/\(file)"
             )
             guard !lookupKey.isEmpty else { continue }
 
@@ -278,34 +260,5 @@ enum SettingsThemeCatalog {
                 guard !lookupKey.isEmpty else { return nil }
                 return lookupKey
             }
-    }
-
-    private static func loadCuratedThemeTags(from themeTagsPath: String) -> [String: Set<String>] {
-        guard !themeTagsPath.isEmpty,
-              let contents = try? String(contentsOfFile: themeTagsPath, encoding: .utf8) else {
-            return [:]
-        }
-
-        var tagsByTheme: [String: Set<String>] = [:]
-        for rawLine in contents.components(separatedBy: .newlines) {
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty, !line.hasPrefix("#") else { continue }
-
-            let parts = line.split(separator: "|", maxSplits: 1).map(String.init)
-            guard parts.count == 2 else { continue }
-            let themeName = SettingsController.normalizedThemeLookupKey(parts[0])
-            guard !themeName.isEmpty else { continue }
-
-            let tags = parts[1]
-                .split(separator: ",")
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-                .filter { supportedThemeCategoryTags.contains($0) }
-
-            if !tags.isEmpty {
-                tagsByTheme[themeName] = Set(tags)
-            }
-        }
-
-        return tagsByTheme
     }
 }

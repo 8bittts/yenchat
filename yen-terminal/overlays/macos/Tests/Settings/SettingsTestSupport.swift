@@ -19,22 +19,18 @@ final class SettingsSandbox {
     private let hostPreferences: [String: Any]
     private let hostDictation: (preview: Bool, translates: Bool, language: String, microphone: String)
 
-    /// - Parameters:
-    ///   - curatedThemes: The bundled themes the picker lists; the others only resolve by name.
-    ///   - themeTags: Lines of the bundled tag file, `name|tag,tag`.
-    init(config: String = "", curatedThemes: [String] = [], themeTags: [String] = []) throws {
+    /// - Parameter curatedThemes: The bundled themes the picker lists; the others only resolve by name.
+    init(config: String = "", curatedThemes: [String] = []) throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("yen-settings-\(UUID().uuidString)", isDirectory: true)
         configURL = root.appendingPathComponent("config.yen")
         userThemes = root.appendingPathComponent("user", isDirectory: true)
         bundledThemes = root.appendingPathComponent("bundled", isDirectory: true)
         let manifest = root.appendingPathComponent("curated.txt")
-        let tags = root.appendingPathComponent("tags.txt")
         themePaths = ThemeCatalogPaths(
             userThemesDirectory: userThemes.path,
             themesDirectory: bundledThemes.path,
-            bundledThemeManifestPath: manifest.path,
-            bundledThemeTagsPath: tags.path
+            bundledThemeManifestPath: manifest.path
         )
         hostPreferences = Self.storedPreferences
         hostDictation = (
@@ -48,7 +44,6 @@ final class SettingsSandbox {
         }
         try writeConfig(config)
         try Data(curatedThemes.joined(separator: "\n").utf8).write(to: manifest)
-        try Data(themeTags.joined(separator: "\n").utf8).write(to: tags)
 
         closeSettings()
         for key in WindowBorderPreferences.table.keys + WorkspacePreferences.table.keys {
@@ -123,8 +118,7 @@ final class SettingsSandbox {
         controller._testSetThemeCatalogPaths(
             userThemesDirectory: themePaths.userThemesDirectory,
             themesDirectory: themePaths.themesDirectory,
-            bundledThemeManifestPath: themePaths.bundledThemeManifestPath,
-            bundledThemeTagsPath: themePaths.bundledThemeTagsPath
+            bundledThemeManifestPath: themePaths.bundledThemeManifestPath
         )
     }
 

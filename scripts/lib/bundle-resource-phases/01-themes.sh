@@ -20,7 +20,6 @@ mkdir -p "$APP_PATH/Contents/Resources/yen/themes"
 BUNDLED_THEMES_DIR="$YEN_TERMINAL_DIR/ghostty/zig-out/share/yen/themes"
 CUSTOM_THEMES_DIR="$CUSTOMIZATIONS_DIR/themes"
 CURATED_THEME_MANIFEST="$CUSTOMIZATIONS_DIR/theme-curated-manifest.txt"
-CURATED_THEME_TAGS="$CUSTOMIZATIONS_DIR/theme-curated-tags.txt"
 THEME_CONTRAST_SCRIPT="$PROJECT_ROOT/scripts/theme-contrast.js"
 if [ -z "$(ls -A "$BUNDLED_THEMES_DIR" 2>/dev/null)" ]; then
     echo "ERROR: upstream themes missing: $BUNDLED_THEMES_DIR"
@@ -28,10 +27,6 @@ if [ -z "$(ls -A "$BUNDLED_THEMES_DIR" 2>/dev/null)" ]; then
 fi
 if [ ! -f "$CURATED_THEME_MANIFEST" ]; then
     echo "ERROR: curated theme manifest missing: $CURATED_THEME_MANIFEST"
-    exit 1
-fi
-if [ ! -f "$CURATED_THEME_TAGS" ]; then
-    echo "ERROR: curated theme tags file missing: $CURATED_THEME_TAGS"
     exit 1
 fi
 if [ ! -f "$THEME_CONTRAST_SCRIPT" ]; then
@@ -93,68 +88,6 @@ for required_theme in "YEN" "Retro Terminal" "CutePretzel"; do
         exit 1
     fi
 done
-
-if ! python3 - "$MANIFEST_THEMES_FILE" "$CURATED_THEME_TAGS" <<'PYEOF'; then
-import sys
-
-manifest_path, tags_path = sys.argv[1], sys.argv[2]
-allowed = {"dark", "light", "retro", "neon", "low-contrast", "high-contrast"}
-
-manifest = []
-with open(manifest_path, "r", encoding="utf-8") as f:
-    for line in f:
-        theme = line.strip()
-        if theme:
-            manifest.append(theme)
-
-tags_by_theme = {}
-extra = []
-with open(tags_path, "r", encoding="utf-8") as f:
-    for raw in f:
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if "|" not in line:
-            print(f"ERROR: invalid curated tag line (missing '|'): {line}")
-            sys.exit(1)
-        theme, raw_tags = line.split("|", 1)
-        theme = theme.strip()
-        tag_tokens = [t.strip().lower() for t in raw_tags.split(",") if t.strip()]
-        if not theme:
-            print(f"ERROR: invalid curated tag line (empty theme): {line}")
-            sys.exit(1)
-        if not tag_tokens:
-            print(f"ERROR: curated theme '{theme}' has no category tags")
-            sys.exit(1)
-        invalid = sorted({tag for tag in tag_tokens if tag not in allowed})
-        if invalid:
-            print(f"ERROR: curated theme '{theme}' has unsupported tags: {', '.join(invalid)}")
-            sys.exit(1)
-        if theme.lower() in tags_by_theme:
-            print(f"ERROR: duplicate curated tags entry for theme: {theme}")
-            sys.exit(1)
-        tags_by_theme[theme.lower()] = set(tag_tokens)
-
-manifest_lower = {name.lower() for name in manifest}
-missing = [name for name in manifest if name.lower() not in tags_by_theme]
-for name in sorted(tags_by_theme.keys()):
-    if name not in manifest_lower:
-        extra.append(name)
-
-if missing:
-    print("ERROR: curated theme tags file is missing entries for:")
-    for name in missing:
-        print(f"  - {name}")
-    sys.exit(1)
-
-if extra:
-    print("ERROR: curated theme tags file includes non-manifest themes:")
-    for name in extra:
-        print(f"  - {name}")
-    sys.exit(1)
-PYEOF
-    exit 1
-fi
 
 resolve_theme_source() {
     local theme_name="$1"
@@ -248,9 +181,7 @@ find "$APP_PATH/Contents/Resources/yen/themes" -type f -exec chmod 644 {} +
 BUNDLED_THEME_COUNT=$(find "$APP_PATH/Contents/Resources/yen/themes" -type f | wc -l | tr -d ' ')
 echo "    Bundled $BUNDLED_THEME_COUNT themes, $THEME_COUNT of them curated ($CURATED_BUNDLED_COUNT bundled + $CURATED_CUSTOM_COUNT custom)"
 cp -f "$CURATED_THEME_MANIFEST" "$APP_PATH/Contents/Resources/yen/theme-curated-manifest.txt"
-cp -f "$CURATED_THEME_TAGS" "$APP_PATH/Contents/Resources/yen/theme-curated-tags.txt"
 chmod 644 "$APP_PATH/Contents/Resources/yen/theme-curated-manifest.txt"
-chmod 644 "$APP_PATH/Contents/Resources/yen/theme-curated-tags.txt"
 
 # Skins are retired in favor of themes. Remove any legacy bundled skin payload.
 rm -rf "$APP_PATH/Contents/Resources/yen/skins"
