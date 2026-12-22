@@ -66,7 +66,7 @@ struct ServiceNotificationPayloadTests {
         )
 
         let userInfo = AppDelegate.buildServiceNotificationUserInfo(
-            resolvedService: .build,
+            service: .build,
             routeMetadata: metadata
         )
 

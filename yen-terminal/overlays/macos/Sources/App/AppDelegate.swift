@@ -1,7 +1,5 @@
 import AppKit
 import ApplicationServices
-import ServiceManagement
-import Speech
 import SwiftUI
 import UserNotifications
 import OSLog
@@ -25,8 +23,6 @@ class AppDelegate: NSObject,
                     UNUserNotificationCenterDelegate,
                     YENAppDelegate
 {
-    /// Shared accessor for the app delegate — was re-derived as
-    ///  at ~12 call sites.
     static var shared: AppDelegate? { NSApp.delegate as? AppDelegate }
 
     /// Beep once (ignoring key-repeat) when a disabled-feature toggle hotkey
@@ -168,38 +164,29 @@ class AppDelegate: NSObject,
     private var quickTerminalControllerState: QuickTerminalState = .uninitialized
 
     /// Whether the quick terminal has already been initialized.
-    var quickControllerInitialized: Bool {
-        if case .initialized = quickTerminalControllerState {
-            return true
-        }
-        return false
-    }
+    var quickControllerInitialized: Bool { existingQuickTerminalController != nil }
 
     /// Our quick terminal. This starts out uninitialized and only initializes if used.
     var quickController: QuickTerminalController {
         switch quickTerminalControllerState {
         case .initialized(let controller):
             return controller
-            
         case .pendingRestore(let state):
-            let controller = QuickTerminalController(
-                yen,
-                position: derivedConfig.quickTerminalPosition,
-                baseConfig: state.baseConfig,
-                restorationState: state
-            )
-            quickTerminalControllerState = .initialized(controller)
-            return controller
-            
+            return makeQuickController(restoring: state)
         case .uninitialized:
-            let controller = QuickTerminalController(
-                yen,
-                position: derivedConfig.quickTerminalPosition,
-                restorationState: nil
-            )
-            quickTerminalControllerState = .initialized(controller)
-            return controller
+            return makeQuickController(restoring: nil)
         }
+    }
+
+    private func makeQuickController(restoring state: QuickTerminalRestorableState?) -> QuickTerminalController {
+        let controller = QuickTerminalController(
+            yen,
+            position: derivedConfig.quickTerminalPosition,
+            baseConfig: state?.baseConfig,
+            restorationState: state
+        )
+        quickTerminalControllerState = .initialized(controller)
+        return controller
     }
 
     /// Returns the quick terminal controller only when it already exists.
@@ -319,7 +306,7 @@ class AppDelegate: NSObject,
         NSApp.servicesMenu = menuServices
 
         // Setup a local event monitor for app-level keyboard shortcuts. See
-        // localEventHandler for more info why.
+        // localEventKeyDown for more info why.
         installLocalEventMonitor()
 
         // Notifications
@@ -916,7 +903,7 @@ class AppDelegate: NSObject,
         guard localEventMonitor == nil else { return }
         localEventMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.keyDown],
-            handler: localEventHandler
+            handler: localEventKeyDown
         )
     }
 
@@ -928,16 +915,6 @@ class AppDelegate: NSObject,
 
     /// This handles events from the NSEvent.addLocalEventMonitor. We use this so we can get
     /// events without any terminal windows open.
-    private func localEventHandler(_ event: NSEvent) -> NSEvent? {
-        return switch event.type {
-        case .keyDown:
-            localEventKeyDown(event)
-
-        default:
-            event
-        }
-    }
-
     private func localEventKeyDown(_ event: NSEvent) -> NSEvent? {
         // If the tab overview is visible and escape is pressed, close it.
         // This can't POSSIBLY be right and is probably a FirstResponder problem
@@ -1303,7 +1280,7 @@ class AppDelegate: NSObject,
             }
         }
 
-        if case .initialized(let quickController) = quickTerminalControllerState {
+        if let quickController = existingQuickTerminalController {
             for view in quickController.surfaceTree where view.id == uuid {
                 return view
             }

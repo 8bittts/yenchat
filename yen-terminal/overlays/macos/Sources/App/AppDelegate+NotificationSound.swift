@@ -150,35 +150,33 @@ extension AppDelegate {
     func handleServiceNotification(
         _ notification: Notification,
         service: NotificationService,
-        fallbackTitle: String,
-        classifier: ((String, String) -> NotificationService)? = nil
+        fallbackTitle: String
     ) {
         guard let envelope = ServiceNotificationEnvelope.decode(from: notification, fallbackTitle: fallbackTitle) else { return }
-        let resolvedService = classifier?(envelope.title, envelope.body) ?? service
         Self.deliverManagedNotification(
             ManagedNotificationRequest(
-                service: resolvedService,
+                service: service,
                 title: envelope.title,
                 subtitle: nil,
                 body: envelope.body,
-                identifier: Self.makeNotificationRequestIdentifier(service: resolvedService),
+                identifier: Self.makeNotificationRequestIdentifier(service: service),
                 categoryIdentifier: YEN.userNotificationCategory,
                 userInfo: Self.buildServiceNotificationUserInfo(
-                    resolvedService: resolvedService,
+                    service: service,
                     routeMetadata: envelope.routeMetadata
                 ),
-                logLabel: resolvedService.rawValue
+                logLabel: service.rawValue
             )
         )
     }
 
     static func buildServiceNotificationUserInfo(
-        resolvedService: NotificationService,
+        service: NotificationService,
         routeMetadata: ServiceNotificationRouteMetadata
     ) -> [AnyHashable: Any] {
         var userInfo: [AnyHashable: Any] = [
             serviceManagedSoundUserInfoKey: true,
-            routeServiceUserInfoKey: resolvedService.rawValue,
+            routeServiceUserInfoKey: service.rawValue,
         ]
 
         if let schemaVersion = routeMetadata.schemaVersion {
@@ -461,7 +459,6 @@ extension AppDelegate {
     }
 
     private static func isTerminalHostWindow(_ window: NSWindow?) -> Bool {
-        guard let controller = window?.windowController else { return false }
-        return controller is BaseTerminalController || controller is QuickTerminalController
+        window?.windowController is BaseTerminalController
     }
 }
