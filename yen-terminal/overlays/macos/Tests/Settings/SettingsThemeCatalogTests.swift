@@ -32,10 +32,7 @@ struct SettingsThemeCatalogTests {
     }
 
     @Test func theCatalogPrefersUserThemesAndListsOnlyCuratedBundledOnes() throws {
-        let settings = try SettingsSandbox(
-            curatedThemes: ["shared-name", "curated-only", "yen"],
-            themeTags: ["curated-only|light,retro"]
-        )
+        let settings = try SettingsSandbox(curatedThemes: ["shared-name", "curated-only", "yen"])
         defer { settings.end() }
         let userOverride = try settings.writeTheme("Shared Name.yen")
         for name in ["Shared Name", "Curated Only", "YEN", "Non Curated"] {
@@ -54,8 +51,20 @@ struct SettingsThemeCatalogTests {
         #expect(SettingsThemeCatalog.resolveThemeInfo(named: "Non Curated", in: snapshot)?.name == "Non Curated")
         // YEN is always first; the others keep the order of the curated list.
         #expect(snapshot.visibleThemes.map(\.name) == ["YEN", "Shared Name", "Curated Only"])
-        // The preview draws a light desktop behind a theme with this tag.
-        #expect(snapshot.visibleThemes.filter { $0.tags.contains("light") }.map(\.name) == ["Curated Only"])
+    }
+
+    /// Settings writes Light or Dark beside the name, also for a theme the user wrote.
+    @Test func aThemeIsLightWhenItsBackgroundIs() throws {
+        let settings = try SettingsSandbox(curatedThemes: ["paper"])
+        defer { settings.end() }
+        try settings.writeTheme("Paper", background: "#FAF4ED", bundled: true)
+        try settings.writeTheme("My Day.yen", background: "#FFFFFF")
+        try settings.writeTheme("My Night.yen", background: "#101820")
+
+        let themes = SettingsThemeCatalog.buildSnapshot(from: settings.themePaths).visibleThemes
+
+        #expect(themes.map(\.name) == ["Paper", "My Day", "My Night"])
+        #expect(themes.map { SettingsStudioTheme(theme: $0).isLight } == [true, true, false])
     }
 
     @Test func aThemeFileAddedWhileTheAppRunsResolves() throws {
