@@ -10,8 +10,10 @@
 // `RULINGS` holds the rows that no guest generator judges: this table gives
 // their status. A row passes when each named test title is in its file and no
 // wait is left; `bun run test` runs those tests. A suite wait ends when the
-// committed lane record lists the suite as passed. `runWaits` names the run of
-// each row that a guest generator judges, from that generator's own table.
+// committed lane record lists the suite as passed, a lane's own wait when the
+// lane did (`laneEnds`), and the wait for a release gate when its record stands
+// (`release-gates.ts`). `runWaits` names the run of each row that a guest
+// generator judges, from that generator's own table.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +21,7 @@ import { canonicalJsonl, type Row, readRegistry } from "../../lib/rebuild-data";
 import { PANE_EPV_JUDGES, PANE_JUDGES } from "../104-guest-pane-contracts";
 import { WATCH_JUDGES } from "../105-guest-telemetry-watch";
 import { SD_JUDGES } from "../106-guest-session-dir";
+import { readBuild } from "./candidate-builds";
 import { CONFIG_JUDGES } from "./guest-config-check";
 import { ECA_JUDGES } from "./guest-sessions-eca";
 import { EPV_JUDGES } from "./guest-sessions-epv";
@@ -26,6 +29,14 @@ import { ESS_JUDGES, type EssJudge } from "./guest-sessions-ess";
 import { GT_JUDGES } from "./guest-tests";
 import { RECORD_ROWS } from "./matrix-records";
 import { type CapturedTest, LANES, treeInvocations } from "./native-lanes";
+import {
+	type Ends,
+	gateEnds,
+	RELEASE_GATE,
+	readGateFacts,
+	readGatesRecord,
+	SIGNING_CHECK,
+} from "./release-gates";
 import { RUNTIME_CAPTURE_JUDGES } from "./runtime-capture-judges";
 
 export const WAIT_SETS = [
@@ -42,10 +53,20 @@ export const NATIVE_RECORD = "rebuild/native-lanes.json";
 export interface NativeRecord {
 	/** The commit whose build ran. */
 	commit: string;
-	lanes: string[];
+	/** The digest of the sources that build read (`host-inputs.ts`). */
+	host_inputs: string;
+	lanes: Record<string, LaneOutcome>;
 	/** Each suite whose every test passed, with its test count. */
 	suites: Record<string, number>;
 }
+
+export interface LaneOutcome {
+	passed: number;
+	/** Each test with another result, by suite and name. */
+	others: Record<string, { result: string; reason: string | null }>;
+}
+
+type LaneTest = Pick<CapturedTest, "suite" | "test" | "result" | "reason">;
 
 export interface Ruling {
 	/** `tests/<file>` → the titles of the tests that prove the row, or a part of it. */
@@ -78,7 +99,6 @@ const T568 = "tests/568-session-listing-clauses.test.ts";
 const REAL_ZMX = "lists pane sessions, ends one, and refuses unusable ids";
 const ONE_SESSION =
 	"attach runs the session's own build, and kill removes its records";
-const RELEASE_GATE = "scripts/05-detect-failures.sh";
 
 /** The CLI half of one remote exit code is proved here; the app's reading of it is RemoteSessionsTests. */
 const remoteExit = (file: string, title: string): Ruling => ({
@@ -209,7 +229,7 @@ const PRIVACY: Record<string, Ruling> = {
 		...runs("scripts/manual/12-check-recent-crashes.sh"),
 		text: {
 			fixture:
-				"scripts/manual/12-check-recent-crashes.sh after the walk of the signed build",
+				"scripts/manual/12-check-recent-crashes.sh after the walk of the signed build, with that build at /Applications/YEN.app, because the script counts no crash of another copy",
 		},
 	},
 	"EPV-crash-records-private": {
@@ -227,7 +247,13 @@ const PRIVACY: Record<string, Ruling> = {
 	"EPV-cursor-key-keychain": and(suites("TokenPlanUsageTests"), "person"),
 	"EPV-dictation-local": person(),
 	"EPV-dmg-layout": runs("scripts/manual/14-verify-dmg-layout.sh"),
-	"EPV-download-route": runs("tests/10-production.prod.ts"),
+	"EPV-download-route": {
+		...runs("tests/10-production.prod.ts"),
+		text: {
+			fixture:
+				"After 2.000 is published: production web /download route fetched with redirects off",
+		},
+	},
 	"EPV-link-to-code-refused": {
 		...suites("UntrustedURLTests"),
 		tests: {
@@ -236,7 +262,13 @@ const PRIVACY: Record<string, Ruling> = {
 			],
 		},
 	},
-	"EPV-macos-floor": runs(RELEASE_GATE),
+	"EPV-macos-floor": {
+		...runs(RELEASE_GATE),
+		text: {
+			expected:
+				"LSMinimumSystemVersion is 27.0, and `lipo -archs` reports only arm64 for every Mach-O file but Sparkle's 5 universal files, which _docs/04-security.md exempts.",
+		},
+	},
 	"EPV-memory-leaks": {
 		...person(),
 		text: {
@@ -254,11 +286,15 @@ const PRIVACY: Record<string, Ruling> = {
 			fixture: "The defaults domain of the signed build after the walk",
 		},
 	},
-	"EPV-signing-notarization": runs(
-		RELEASE_GATE,
-		"scripts/manual/11-verify-sparkle-signing.sh",
-		"scripts/06-verify-download-links.sh",
-	),
+	"EPV-signing-notarization": {
+		...runs(RELEASE_GATE, SIGNING_CHECK, "scripts/06-verify-download-links.sh"),
+		text: {
+			fixture:
+				"The app and the finished release files; scripts/06-verify-download-links.sh after the publish step puts version.json of 2.000 in public/stable",
+			expected:
+				"`spctl -a -vv` accepts the app; `stapler validate` passes on the image; Sparkle's EdDSA signature verifies; version.json names the release tag.",
+		},
+	},
 	"EPV-third-party-notices": {
 		tests: {
 			"tests/171-third-party-notices.test.ts": [
@@ -553,7 +589,7 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-update-ui": and(
 		person(),
 		"run scripts/manual/38-check-update-menu.sh",
-		"run scripts/manual/11-verify-sparkle-signing.sh",
+		`run ${SIGNING_CHECK}`,
 		"run scripts/manual/17-verify-sparkle-delta-dryrun.sh",
 	),
 	"EWS-wallpaper": person(),
@@ -614,6 +650,11 @@ const INVENTORY: Record<string, Ruling> = {
 		},
 	},
 	"IAC-native-lanes": {
+		tests: {
+			"tests/139-swift-suite-allowlist.test.ts": [
+				"every compiled Swift suite is in a run list",
+			],
+		},
 		...runs(
 			"scripts/rebuild/50-native-lanes.ts --lane native-fast",
 			"scripts/rebuild/50-native-lanes.ts --lane native-component-slice",
@@ -673,7 +714,10 @@ const TEXT: Record<string, NonNullable<Ruling["text"]>> = {
 	"EPV-artifact-fingerprints": {
 		expected: "The scan exits 0 and reads Contents/Resources/bin/yen.",
 	},
-	"EID-xtversion": { expected: "Reply is `ESC P >| yen 1.0.<build> ESC \\`." },
+	"EID-xtversion": {
+		expected:
+			"Reply is `ESC P >| yen <version> ESC \\`, with YEN_VERSION in the engine's three parts: 1.0.313 for 1.313 and 2.0.0 for 2.000.",
+	},
 	"EID-yen-version": {
 		expected:
 			"YEN_VERSION is the bundle's version and equals TERM_PROGRAM_VERSION.",
@@ -712,8 +756,7 @@ function judgeWaits(judge: EssJudge): string[] {
 		if (!script) throw new Error(`no script runs ${run}`);
 		return `run ${script} --run ${run}`;
 	});
-	const human = judge.waits && !judge.waits.for.startsWith("the candidate");
-	return [...by, ...(human ? ["person"] : [])];
+	return [...by, ...(judge.waits ? ["person"] : [])];
 }
 
 /** The runs, and the person, that each row of a guest generator waits for while it is pending. */
@@ -795,10 +838,24 @@ export function testFindings(ruling: Ruling, root: string): string[] {
 	});
 }
 
+function laneOutcome(tests: LaneTest[]): LaneOutcome {
+	const others = tests.filter((t) => t.result !== "passed");
+	return {
+		passed: tests.length - others.length,
+		others: Object.fromEntries(
+			others.map(({ suite, test, result, reason }) => [
+				`${suite}/${test}`,
+				{ result, reason },
+			]),
+		),
+	};
+}
+
 /** The lane record of one or more captures (`50-native-lanes.ts`): a suite counts when each of its tests passed. */
 export function nativeRecord(
 	commit: string,
-	captures: { lane: string; tests: Pick<CapturedTest, "suite" | "result">[] }[],
+	hostInputs: string,
+	captures: { lane: string; tests: LaneTest[] }[],
 ): NativeRecord {
 	const results = new Map<string, string[]>();
 	for (const { suite, result } of captures.flatMap((c) => c.tests)) {
@@ -807,13 +864,51 @@ export function nativeRecord(
 	}
 	return {
 		commit,
-		lanes: captures.map((c) => c.lane).sort(),
+		host_inputs: hostInputs,
+		lanes: Object.fromEntries(
+			captures.map((c) => [c.lane, laneOutcome(c.tests)]),
+		),
 		suites: Object.fromEntries(
 			[...results]
 				.filter(([, all]) => all.every((r) => r === "passed"))
 				.map(([name, all]) => [name, all.length]),
 		),
 	};
+}
+
+/**
+ * The waits for a whole lane that the record ends: the lane ran on the sources
+ * of the candidate, tests passed, and each other test was skipped for a reason.
+ */
+export function laneEnds(
+	native: NativeRecord | null,
+	candidateInputs: string,
+): Ends {
+	if (native?.host_inputs !== candidateInputs) return {};
+	return Object.fromEntries(
+		Object.entries(native.lanes)
+			.filter(
+				([, { passed, others }]) =>
+					passed > 0 &&
+					Object.values(others).every(
+						(t) => t.result === "skipped" && (t.reason ?? "") !== "",
+					),
+			)
+			.map(([lane, { passed, others }]) => {
+				const names = Object.keys(others);
+				const skipped =
+					names.length > 0
+						? `, ${names.length} skipped with a reason: ${names.join(", ")}`
+						: "";
+				return [
+					`run scripts/rebuild/50-native-lanes.ts --lane ${lane}`,
+					{
+						file: NATIVE_RECORD,
+						by: `${lane} at ${native.commit.slice(0, 8)}: ${passed} passed${skipped}`,
+					},
+				];
+			}),
+	);
 }
 
 export function readNativeRecord(root: string): NativeRecord | null {
@@ -823,34 +918,54 @@ export function readNativeRecord(root: string): NativeRecord | null {
 		: null;
 }
 
+/** Each piece of evidence that a ruling has: its file, and the words of the note. */
+function proofs(
+	ruling: Ruling,
+	native: NativeRecord | null,
+	ends: Ends,
+): { file: string; text: string }[] {
+	const out = Object.entries(ruling.tests ?? {}).map(([file, titles]) => ({
+		file,
+		text: `${file} (${titles.join("; ")})`,
+	}));
+	const waits = ruling.waits ?? [];
+	const suites = waits.filter((w) => suiteEnded(w, native));
+	if (suites.length > 0)
+		out.push({
+			file: NATIVE_RECORD,
+			text: `${NATIVE_RECORD} (${suites.map((w) => w.slice("suite ".length)).join(", ")} at ${native?.commit.slice(0, 8)})`,
+		});
+	const byFile = new Map<string, string[]>();
+	for (const { file, by } of waits.flatMap((w) => ends[w] ?? []))
+		byFile.set(file, [...(byFile.get(file) ?? []), by]);
+	for (const [file, by] of byFile)
+		out.push({ file, text: `${file} (${by.join("; ")})` });
+	return out;
+}
+
+const suiteEnded = (wait: string, native: NativeRecord | null): boolean =>
+	wait.startsWith("suite ") &&
+	(native?.suites[wait.slice("suite ".length)] ?? 0) > 0;
+
 /** The outcome fields that a ruling gives its row. */
 export function ruled(
 	row: Row,
 	ruling: Ruling,
 	native: NativeRecord | null,
+	ends: Ends = {},
 ): Row {
-	const done = (ruling.waits ?? []).filter(
-		(w) => native?.suites[w.replace(/^suite /, "")] && w.startsWith("suite "),
+	const left = (ruling.waits ?? []).filter(
+		(w) => !suiteEnded(w, native) && !(w in ends),
 	);
-	const left = (ruling.waits ?? []).filter((w) => !done.includes(w));
-	const proof = Object.entries(ruling.tests ?? {}).map(
-		([file, titles]) => `${file} (${titles.join("; ")})`,
-	);
-	if (done.length > 0)
-		proof.push(
-			`${NATIVE_RECORD} (${done.map((w) => w.slice("suite ".length)).join(", ")} at ${native?.commit.slice(0, 8)})`,
-		);
-	const files = [
-		...Object.keys(ruling.tests ?? {}),
-		...(done.length > 0 ? [NATIVE_RECORD] : []),
-	];
+	const found = proofs(ruling, native, ends);
+	const proof = found.map((p) => p.text);
 	const { waits_for: _, ...rest }: Row = { ...row, ...ruling.text };
 	if (left.length === 0)
 		return {
 			...rest,
 			status: "pass",
 			evidence: "executed",
-			candidate_evidence: files.join(", "),
+			candidate_evidence: [...new Set(found.map((p) => p.file))].join(", "),
 			notes: `Proved by ${proof.join(", and ")}.`,
 		};
 	return {
@@ -865,12 +980,16 @@ export function ruled(
 }
 
 /** One set's rows with every ruling applied and each pending row's wait. */
-export function waitRows(rows: Row[], native: NativeRecord | null): Row[] {
+export function waitRows(
+	rows: Row[],
+	native: NativeRecord | null,
+	ends: Ends = {},
+): Row[] {
 	const others = runWaits();
 	return rows.map((row) => {
 		const id = String(row.id);
 		const ruling = RULINGS[id];
-		if (ruling) return ruled(row, ruling, native);
+		if (ruling) return ruled(row, ruling, native, ends);
 		const { waits_for: _, ...rest }: Row = { ...row, ...TEXT[id] };
 		return row.status === "pending"
 			? { ...rest, waits_for: others[id] ?? [] }
@@ -915,11 +1034,15 @@ export function waitWrites(
 	root: string,
 ): { path: string; rows: Row[]; text: string }[] {
 	const native = readNativeRecord(root);
+	const ends = {
+		...laneEnds(native, readBuild(root).receipt.host_inputs.sha256),
+		...gateEnds(readGatesRecord(root), readGateFacts(root)),
+	};
 	return WAIT_SETS.map((name) => {
 		const spec = readRegistry(root).sets.find((s) => s.name === name);
 		if (!spec) throw new Error(`set ${name} is not registered`);
 		const path = `rebuild/${spec.file}`;
-		const rows = waitRows(readRows(join(root, path)), native);
+		const rows = waitRows(readRows(join(root, path)), native, ends);
 		return { path, rows, text: canonicalJsonl(rows) };
 	});
 }

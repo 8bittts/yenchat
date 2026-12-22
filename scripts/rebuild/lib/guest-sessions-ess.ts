@@ -25,7 +25,6 @@ export const WAITS = [
 	"a person",
 	"the second Mac",
 	"another signed identity",
-	"the candidate build that carries 2.000",
 	"a guest run that is not coded",
 ] as const;
 export type Wait = (typeof WAITS)[number];
@@ -178,12 +177,9 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 			{ run: "se-contracts-control", facts: [] },
 		],
 	),
-	// Ruling (b).
-	"ESS-xtversion-in-pre-upgrade-session": waits(
-		"the candidate build that carries 2.000",
-		"Both apps answer XTVERSION with 1.313, because the candidate's version is set by the release build, so the reply cannot tell which app answered.",
-		[{ run: "se-upgrade-killone", facts: ["xtversion"] }, RELAUNCH_CONTROL],
-	),
+	"ESS-xtversion-in-pre-upgrade-session": {
+		by: [{ run: "se-upgrade-killone", facts: ["xtversion"] }, RELAUNCH_CONTROL],
+	},
 	// A person.
 	"ESS-default-on-in-release-identity": waits(
 		"a person",

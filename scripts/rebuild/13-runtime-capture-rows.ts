@@ -108,7 +108,8 @@ function passRow(row: Row, judged: JudgedRow): Row {
 	const { evidencePath } = judged;
 	const note = provisionalNote(judged);
 	const slice = RUNTIME_CAPTURE_APPLY_SLICE_NOTES[row.id as string] ?? "";
-	let base = row.notes ? stripProvisionalNote(String(row.notes)) : "";
+	const kept = isPendingNote(row.notes) ? "" : String(row.notes ?? "");
+	let base = stripProvisionalNote(kept);
 	if (slice) base = base.split(slice).join(" ").replace(/\s+/g, " ").trim();
 	const notes = [base, slice, note].filter(Boolean).join(" ");
 	return {
@@ -119,6 +120,11 @@ function passRow(row: Row, judged: JudgedRow): Row {
 		reference_evidence: row.reference_evidence ?? GUEST_REFERENCE,
 		notes,
 	};
+}
+
+/** Whether this generator wrote the notes as the reason that a row is pending. */
+function isPendingNote(notes: unknown): boolean {
+	return /^Pending: \S+ does not satisfy the row\. /.test(String(notes ?? ""));
 }
 
 /** A row whose notes miss the provisional note its record gives, or keep one it does not give. */
@@ -174,7 +180,8 @@ export function reconcileRow(row: Row, judged: JudgedRow): Row | null {
 	if (row.status === "pending") return passRow(row, judged);
 	if (row.status !== "pass") return null;
 	if (row.candidate_evidence !== evidencePath) return passRow(row, judged);
-	if (provisionalNoteStale(row, judged)) return passRow(row, judged);
+	if (provisionalNoteStale(row, judged) || isPendingNote(row.notes))
+		return passRow(row, judged);
 	return null;
 }
 

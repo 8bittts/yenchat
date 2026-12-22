@@ -406,11 +406,28 @@ A person does the row's fixture, or the step that the wait names, and sees the r
 A cited test title that is gone, a suite in no lane and a run that does not exist are findings (`tests/569`).
 Run `124` after every other generator that writes one of these sets.
 
-After a lane run on the build that ships, give `124` the captures: each suite that passed ends its waits.
+After a lane run on the build that ships, give `124` the captures of both lanes: each suite that passed ends its waits.
+A lane ends its own wait when it ran on the candidate's sources and each test passed or says why it was skipped; the row names the skipped tests.
 
 ```bash
-bun scripts/rebuild/124-row-waits.ts --native <dir>/capture.json --commit <sha>
+bun scripts/rebuild/124-row-waits.ts --native <dir>/capture.json,<dir 2>/capture.json --commit <sha>
 bun scripts/rebuild/124-row-waits.ts --check
+```
+
+### Release gate record
+
+No commit holds the finished release files, so `126` runs the release gates on a copy of them and keeps the lines that each gate printed in `rebuild/release-gates.json`.
+`--release` names a folder with `release/YEN.app` and `files/`; it is only read.
+
+- The run compares the app with the candidate that the guest runs installed (`09 --shipped`), then runs `spctl`, `stapler`, `05-detect-failures.sh` and `11-verify-sparkle-signing.sh`.
+- It opens no window, reads no signing key and uploads nothing.
+- `05` judges the image's layout without Finder, so the record never ends the wait for `14-verify-dmg-layout.sh`.
+- `11` runs in a tree without `sign_update`, so it does not sign the image again; `05` verifies the update signature with the app's public key.
+- `lib/release-gates.ts` judges the lines again, and `124` ends the waits for `05` and `11` only while they stand and `public/stable` names no other image of that version (`tests/643`).
+
+```bash
+bun scripts/rebuild/126-release-gates.ts --run --release <dir> --work <scratch>
+bun scripts/rebuild/126-release-gates.ts --check
 ```
 
 ### Native test record

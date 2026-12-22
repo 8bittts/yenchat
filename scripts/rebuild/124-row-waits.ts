@@ -7,14 +7,16 @@
 //   bun scripts/rebuild/124-row-waits.ts --native <capture.json>[,<capture.json>] --commit <sha>
 //
 // `--native` reads the captures of `50-native-lanes.ts`, writes the suites that
-// passed to `rebuild/native-lanes.json`, and ends each wait for one of them.
+// passed and the outcome of each lane to `rebuild/native-lanes.json`, and ends
+// each wait for one of them. The commit must hold the sources of this tree.
 // Run it after every other generator that writes an entry set.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
-import { argValue, git, REPO_ROOT } from "./lib/host";
+import { argValue, git, REPO_ROOT, run } from "./lib/host";
+import { hostInputPaths, hostInputs } from "./lib/host-inputs";
 import {
 	NATIVE_RECORD,
 	nativeRecord,
@@ -27,7 +29,16 @@ function writeNative(paths: string): void {
 	const captures = paths
 		.split(",")
 		.map((p) => JSON.parse(readFileSync(p, "utf8")));
-	writeChecked(NATIVE_RECORD, canonicalJson(nativeRecord(commit, captures)));
+	const sources = hostInputPaths(REPO_ROOT);
+	if (run("git", ["diff", "--quiet", commit, "--", ...sources]).status !== 0)
+		throw new Error(
+			`the app's sources at ${commit} are not those of this tree`,
+		);
+	const inputs = hostInputs(REPO_ROOT).sha256;
+	writeChecked(
+		NATIVE_RECORD,
+		canonicalJson(nativeRecord(commit, inputs, captures)),
+	);
 }
 
 function main(): void {
