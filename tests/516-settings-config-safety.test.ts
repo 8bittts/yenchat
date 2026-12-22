@@ -205,6 +205,20 @@ describe("a Settings write", () => {
 		expect(text(locked)).toBe("theme = Nord");
 	});
 
+	test("never writes a file the user made read-only", () => {
+		const path = file("font-size = 20");
+		const link = join(root, "linked-read-only.yen");
+		symlinkSync(path, link);
+		chmodSync(path, 0o444);
+		for (const name of [path, link]) {
+			expect(run("save", name, "font-size=20", "font-size=16")).toStartWith(
+				"failed: You don’t have permission",
+			);
+		}
+		expect(text(path)).toBe("font-size = 20");
+		expect(statSync(path).mode & 0o777).toBe(0o444);
+	});
+
 	test("writes through a link and keeps the link", () => {
 		const target = file("font-size = 20");
 		const link = join(root, "linked.yen");
