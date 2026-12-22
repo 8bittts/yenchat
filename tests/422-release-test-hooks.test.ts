@@ -3,7 +3,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 // The native suite runs only the Debug configuration, so a member that exists
-// for a test belongs inside `#if DEBUG`, out of the Release build.
+// for a test belongs inside `#if DEBUG`, out of the Release build, and so do the
+// two memory benchmarks and their launch hooks.
 
 const repoRoot = process.cwd();
 const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");
@@ -103,5 +104,27 @@ describe("test hooks stay out of the Release build", () => {
 		);
 		expect(guard).toBeGreaterThan(0);
 		expect(guard).toBeLessThan(harness.indexOf("xcrun xctrace record"));
+	});
+
+	test("the benchmark source compiles only in Debug", () => {
+		for (const name of ["SettingsMemoryBenchmark", "MemoryFixesBenchmark"]) {
+			const lines = readFileSync(join(sources, "App", `${name}.swift`), "utf8")
+				.trimEnd()
+				.split("\n");
+			expect(lines[0], name).toBe("#if DEBUG");
+			expect(lines.at(-1), name).toBe("#endif");
+		}
+	});
+
+	test("launch starts every benchmark inside one DEBUG block", () => {
+		const delegate = readFileSync(
+			join(sources, "App/AppDelegate.swift"),
+			"utf8",
+		);
+		const block = delegate.match(
+			/#if DEBUG\n((?:\s+[A-Za-z]+Benchmark\.maybeStart\(\)\n)+)#endif/,
+		)?.[1];
+		expect(block?.match(/maybeStart\(\)/g)?.length).toBe(2);
+		expect(delegate.match(/Benchmark\.maybeStart\(\)/g)?.length).toBe(2);
 	});
 });
