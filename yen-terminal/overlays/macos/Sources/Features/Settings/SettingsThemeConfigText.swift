@@ -1,7 +1,7 @@
 import Foundation
 
 // The text transforms Settings applies to `config.yen` for a theme: reading the
-// selected theme, matching a theme name, applying a theme and overriding keys.
+// selected theme, matching a theme name and applying a theme.
 // Pure functions of their arguments; nothing here reads or holds settings state.
 // They stay static on `SettingsController` because the tests call them there.
 extension SettingsController {
@@ -97,55 +97,6 @@ extension SettingsController {
 
         if !wroteTheme {
             newLines.append("theme = \(themeName)")
-        }
-
-        return newLines.joined(separator: "\n")
-    }
-
-    /// Apply/remove specific key overrides while preserving comments and unknown keys.
-    /// If a value is nil, that key is removed from the resulting config.
-    static func configByApplyingKeyOverrides(_ overrides: [(String, String?)], to contents: String) -> String {
-        if contents.isEmpty {
-            return overrides.compactMap { key, value in
-                guard let value else { return nil }
-                return "\(key) = \(value)"
-            }.joined(separator: "\n")
-        }
-
-        let overrideMap = Dictionary(overrides.map { ($0.0, $0.1) }, uniquingKeysWith: { _, last in last })
-        var newLines: [String] = []
-        var writtenKeys: Set<String> = []
-
-        for line in ManagedConfigDocument.lines(of: contents) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else {
-                newLines.append(line)
-                continue
-            }
-
-            guard let key = ManagedConfigDocument.key(from: line) else {
-                newLines.append(line)
-                continue
-            }
-            guard let overrideValue = overrideMap[key] else {
-                newLines.append(line)
-                continue
-            }
-
-            if writtenKeys.contains(key) {
-                continue
-            }
-
-            writtenKeys.insert(key)
-            if let overrideValue {
-                newLines.append("\(key) = \(overrideValue)")
-            }
-            // nil override removes existing line
-        }
-
-        for (key, value) in overrides where !writtenKeys.contains(key) {
-            guard let value else { continue }
-            newLines.append("\(key) = \(value)")
         }
 
         return newLines.joined(separator: "\n")

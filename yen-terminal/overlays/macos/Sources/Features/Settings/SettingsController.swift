@@ -2142,16 +2142,10 @@ final class SettingsController {
         let files = otherConfigContents + [try ManagedConfigFile.read(configPath) ?? ""]
         let contents = managedConfigContents(mergedInto: files.joined(separator: "\n"))
         guard useWholeWindowOverride else { return contents }
-        return Self.configByApplyingKeyOverrides(
-            [
-                // Make surfaces transparent so the SwiftUI WholeWindowBackgroundView
-                // behind them is visible. That view provides the background color
-                // tint at the user's configured opacity.
-                ("background-opacity", "0.0"),
-                ("background-image-opacity", "0.0"),
-            ],
-            to: contents
-        )
+        // Transparent surfaces show the SwiftUI WholeWindowBackgroundView behind
+        // them, which draws the image and the background color at the user's
+        // opacity. The engine takes the last line of a key.
+        return contents + "\nbackground-opacity = 0.0\nbackground-image-opacity = 0.0"
     }
 
     @discardableResult
@@ -2724,14 +2718,6 @@ extension SettingsController {
 
     func managedSettingsListForTesting() -> [(String, String)] {
         buildSettingsList()
-    }
-
-    func wholeWindowBackgroundRuntimeConfigContentsForTesting() -> String {
-        (try? surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: true)) ?? ""
-    }
-
-    func currentManagedSurfaceConfigContentsForTesting() -> String {
-        (try? surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: false)) ?? ""
     }
 
     @discardableResult
