@@ -1,0 +1,544 @@
+// The steps and the judge of the update rehearsal. The guest is not here, so
+// each script that decides something runs against stand-ins for the programs
+// it asks, in a folder of its own.
+
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { spawn, spawnSync } from "node:child_process";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkFindings } from "../scripts/rebuild/125-guest-rehearsal";
+import { SNAPSHOT_PL } from "../scripts/rebuild/lib/guest-collect";
+import {
+	feedScript,
+	homeScripts,
+	type Inputs,
+	installedScript,
+	killInstallerScript,
+	OLD_RELEASE,
+	outcomeScript,
+	paneScript,
+	personScript,
+	play,
+	REHEARSAL_KIND,
+	REHEARSALS,
+	type RehearsalRecord,
+	rehearsalFindings,
+	rehearsalHomeScript,
+	rehearsalSteps,
+	windowsScript,
+} from "../scripts/rebuild/lib/guest-rehearsal";
+
+// A script here starts some hundred short processes, and the host can be busy.
+setDefaultTimeout(60_000);
+
+const roots: string[] = [];
+afterAll(() => {
+	for (const r of roots) rmSync(r, { recursive: true, force: true });
+});
+
+const SHA = "a".repeat(64);
+const INPUTS: Inputs = {
+	version: "2.000",
+	archive: { name: "yen-2000.dmg", sha256: SHA },
+	deltas: ["1313", "1312"],
+	tools: { sha256: SHA, feed_bytes: 100 },
+};
+const RUNS = Object.keys(REHEARSALS);
+
+/** A clone in a folder: the scripts' fixed paths moved there, and stand-ins first in the PATH. */
+function clone(programs: Record<string, string> = {}) {
+	const dir = mkdtempSync(join(tmpdir(), "yen-rehearsal-"));
+	roots.push(dir);
+	for (const d of ["bin", "home", "run/rh/work", "run/sv"])
+		mkdirSync(join(dir, d), { recursive: true });
+	writeFileSync(join(dir, "run/snap.pl"), SNAPSHOT_PL);
+	const all = {
+		sleep: "exit 0",
+		pgrep: "exit 1",
+		defaults: "echo 1.313",
+		...programs,
+	};
+	for (const [name, body] of Object.entries(all)) {
+		writeFileSync(
+			join(dir, "bin", name),
+			`#!/bin/sh\n${body.replaceAll("@ROOT", dir)}\n`,
+		);
+		chmodSync(join(dir, "bin", name), 0o755);
+	}
+	const moved = (script: string) =>
+		script
+			.replaceAll("/Users/Shared/yen-run", join(dir, "run"))
+			.replaceAll("/Applications/YEN.app", join(dir, "YEN.app"));
+	return {
+		dir,
+		moved,
+		write: (path: string, text: string) =>
+			writeFileSync(join(dir, "run", path), text),
+		read: (path: string) => readFileSync(join(dir, "run", path), "utf8"),
+		sh(script: string) {
+			const r = spawnSync("/bin/sh", ["-s"], {
+				input: moved(script),
+				encoding: "utf8",
+				env: {
+					NODE_ENV: "test",
+					HOME: join(dir, "home"),
+					PATH: `${join(dir, "bin")}:/usr/bin:/bin:/usr/sbin`,
+				},
+			});
+			const markers = Object.fromEntries(
+				r.stdout
+					.split("\n")
+					.filter((l) => l.includes("="))
+					.map((l) => [
+						l.slice(0, l.indexOf("=")),
+						l.slice(l.indexOf("=") + 1),
+					]),
+			);
+			return { status: r.status, markers, stderr: r.stderr };
+		},
+	};
+}
+
+/** What a run in which everything held prints. */
+function goodMarkers(name: string): Record<string, string> {
+	const bundle = {
+		installer_running: "no",
+		codesign: "verified",
+		gatekeeper: "accepted",
+		unread: "0",
+		entries: "900",
+		bundle_id: "com.yenchat.yen",
+		team: "T",
+		public_key: "K",
+	};
+	const started = {
+		app_before: "no",
+		open_exit: "0",
+		app_count: "1",
+		app_executable: "/Applications/YEN.app/Contents/MacOS/yen",
+	};
+	if (name === "rh-archive")
+		return { ...bundle, version: "2.000", build: "2000", manifest: "new" };
+	if (name === "rh-installed-new") return { ...bundle, manifest: "new" };
+	if (name.startsWith("rh-installed-"))
+		return { ...bundle, manifest: "old", version: "1.313" };
+	if (name.startsWith("sv-launch-")) return started;
+	if (name === "rh-person") return { ...started, relaunched: "yes" };
+	if (name.startsWith("rh-pane-"))
+		return {
+			pane_command: "ran",
+			pane_term: "xterm-yen",
+			pane_version: "2.000",
+		};
+	if (name.startsWith("up-quit-")) return { ended_by: "quit" };
+	if (name.startsWith("rh-outcome-")) {
+		const refused = /wrongkey|short|cut/.test(name);
+		return {
+			staged: refused ? "no" : "yes",
+			feed_requests: "1",
+			archive_requests: "1",
+			delta_requests: "1",
+			signature_accepted: refused ? "0" : "1",
+			signature_refused: "1",
+		};
+	}
+	const fixed: Record<string, Record<string, string>> = {
+		"rh-devtools": { developer_tools: "absent" },
+		"rh-server": { trust_exit: "0", resolves: "1", feed_read: "whole" },
+		"rh-windows-before": { system_dialogs: "0" },
+		"rh-windows-new": {
+			system_dialogs: "0",
+			app_windows: "1",
+			app_dialogs: "0",
+		},
+		"up-crash-before": { crash_records: "1" },
+		"up-crash-after": { crash_records: "1" },
+		"up-show-config": { show_config_exit: "0" },
+		"sv-ready": { set_session: "present" },
+		"sv-sample-before": {
+			shell_alive: "yes",
+			daemon_alive: "yes",
+			shell_start: "5",
+		},
+		"sv-sample-after": { shell_alive: "yes" },
+		"sv-trap-after": { trap_answered: "yes" },
+		"rh-kill": { installer_ended: "yes" },
+	};
+	return fixed[name] ?? {};
+}
+
+function record(
+	run: string,
+	change?: (at: (step: string) => Record<string, string>) => void,
+): RehearsalRecord {
+	const steps = rehearsalSteps(run, INPUTS).map((s) => ({
+		name: s.name,
+		markers: goodMarkers(s.name),
+	}));
+	if (run === "ur-old")
+		for (const s of steps)
+			if (s.name === "rh-installed-old")
+				s.markers.version = OLD_RELEASE.version;
+	change?.((step) => {
+		const found = steps.find((s) => s.name === step);
+		if (!found) throw new Error(`no ${step}`);
+		return found.markers;
+	});
+	return { kind: REHEARSAL_KIND, run, inputs: INPUTS, steps };
+}
+
+describe("the steps", () => {
+	test.each(RUNS)(
+		"%s: each step has one name, prints it, and parses",
+		(run) => {
+			const steps = rehearsalSteps(run, INPUTS);
+			expect(new Set(steps.map((s) => s.name)).size).toBe(steps.length);
+			const seen = { "sv-sample-before": { shell_start: "5" } };
+			for (const s of steps) {
+				const script = typeof s.script === "string" ? s.script : s.script(seen);
+				expect(script).toContain(`marker=${s.name}"`);
+				expect(spawnSync("/bin/sh", ["-n"], { input: script }).status).toBe(0);
+				expect(script).not.toMatch(/\b(pkill|killall)\b|rm -[a-zA-Z]*[rR]/);
+				if (s.name !== "rh-server") expect(script).not.toMatch(/\bsudo\b/);
+			}
+		},
+	);
+
+	test("the controls end with the update, on the same rig, after 4 refusals", () => {
+		const names = rehearsalSteps("ur-controls", INPUTS).map((s) => s.name);
+		const order = ["wrongkey", "short", "cut", "killed", "new"].map((l) =>
+			names.indexOf(`rh-installed-${l}`),
+		);
+		expect(order).toEqual([...order].sort((a, b) => a - b));
+		expect(order[0]).toBeGreaterThan(0);
+		expect(names.indexOf("rh-kill")).toBeLessThan(
+			names.indexOf("up-quit-killed"),
+		);
+	});
+
+	test("only the person's run needs a person", () => {
+		const who = RUNS.filter((r) =>
+			rehearsalSteps(r, INPUTS).some((s) => s.person),
+		);
+		expect(who).toEqual(["ur-click"]);
+	});
+});
+
+describe("the judge", () => {
+	test.each(RUNS)(
+		"%s: a run in which each step held has no finding, and each missing marker is one",
+		(run) => {
+			expect(rehearsalFindings(record(run))).toEqual([]);
+			for (const s of rehearsalSteps(run, INPUTS)) {
+				for (const key of Object.keys(s.want)) {
+					const r = record(run, (at) => {
+						delete at(s.name)[key];
+					});
+					expect(rehearsalFindings(r)).toContain(
+						`${run}: ${s.name} ${key}=none`,
+					);
+				}
+				const without = record(run);
+				without.steps = without.steps.filter((x) => x.name !== s.name);
+				expect(rehearsalFindings(without)).toContain(
+					`${run}: ${s.name} did not run`,
+				);
+			}
+		},
+	);
+
+	test.each([
+		["ur-update", "rh-installed-new", "manifest", "old"],
+		["ur-update", "rh-archive", "team", "other"],
+		["ur-update", "rh-archive", "public_key", "other"],
+		["ur-update", "rh-archive", "bundle_id", "com.yenchat.other"],
+		["ur-update", "rh-outcome-shipped", "staged", "no"],
+		["ur-update", "rh-outcome-shipped", "delta_requests", "0"],
+		["ur-update", "rh-pane-new", "pane_version", "1.313"],
+		["ur-update", "rh-pane-new", "pane_command", "none"],
+		["ur-update", "rh-windows-new", "app_dialogs", "1"],
+		["ur-update", "rh-windows-new", "system_dialogs", "1"],
+		["ur-update", "rh-windows-new", "app_windows", "0"],
+		["ur-update", "sv-trap-after", "trap_answered", "no"],
+		["ur-update", "up-quit-new", "ended_by", "quit-timeout-kill"],
+		["ur-update", "up-crash-after", "crash_records", "2"],
+		["ur-controls", "rh-installed-wrongkey", "manifest", "new"],
+		["ur-controls", "rh-outcome-wrongkey", "staged", "yes"],
+		["ur-controls", "rh-outcome-wrongkey", "signature_refused", "0"],
+		["ur-controls", "rh-outcome-cut", "archive_requests", "0"],
+		["ur-controls", "rh-installed-killed", "manifest", "new"],
+		["ur-controls", "rh-installed-new", "manifest", "old"],
+		["ur-click", "rh-person", "app_count", "2"],
+		["ur-old", "rh-outcome-shipped", "archive_requests", "0"],
+		["ur-fresh", "rh-devtools", "developer_tools", "present"],
+	])("%s: %s %s=%s is a finding", (run, step, key, value) => {
+		const r = record(run, (at) => {
+			at(step)[key] = value;
+		});
+		expect(rehearsalFindings(r)).toContain(`${run}: ${step} ${key}=${value}`);
+	});
+
+	test("an old session that ended did not hang", () => {
+		const r = record("ur-update", (at) => {
+			at("sv-sample-after").shell_alive = "no";
+			at("sv-trap-after").trap_answered = "no";
+		});
+		expect(rehearsalFindings(r)).toEqual([]);
+	});
+
+	test("the check wants a record of each run, for the archive that ships", () => {
+		const root = mkdtempSync(join(tmpdir(), "yen-rehearsal-"));
+		roots.push(root);
+		expect(checkFindings(root, "")).toEqual([
+			"public/stable/version.json names no archive digest yet",
+		]);
+		expect(checkFindings(root, SHA)).toEqual(
+			RUNS.map((r) => `${r}: no record`),
+		);
+		mkdirSync(join(root, "rebuild/guest/rehearsal"), { recursive: true });
+		for (const run of RUNS)
+			writeFileSync(
+				join(root, `rebuild/guest/rehearsal/${run}.json`),
+				JSON.stringify(record(run)),
+			);
+		expect(checkFindings(root, SHA)).toEqual([]);
+		expect(checkFindings(root, "b".repeat(64))).toEqual(
+			RUNS.map((r) => `${r}: the record is of another archive; run again`),
+		);
+	});
+});
+
+describe("the player", () => {
+	const drive = (run: string, broken: string) => {
+		const ran: string[] = [];
+		const said: string[] = [];
+		let kept = 0;
+		const go = () =>
+			play(rehearsalSteps(run, INPUTS), {
+				run(name) {
+					ran.push(name);
+					return name === broken ? {} : goodMarkers(name);
+				},
+				keep: () => kept++,
+				picture: (name) => said.push(`picture ${name}`),
+				say: (line) => said.push(line),
+			});
+		return { go, ran, said, kept: () => kept };
+	};
+
+	test("stops at a broken setup and still keeps the logs", () => {
+		const d = drive("ur-update", "rh-server");
+		expect(d.go).toThrow("rh-server trust_exit=none");
+		expect(d.ran).toEqual(["rh-server"]);
+		expect(d.kept()).toBe(1);
+	});
+
+	test("goes on after a broken step of the update, and returns it", () => {
+		const d = drive("ur-update", "rh-pane-new");
+		expect(d.go()).toContain("rh-pane-new pane_command=none");
+		expect(d.ran.at(-1)).toBe("up-crash-after");
+		expect(d.said).toContain("picture rh-pane-new");
+	});
+
+	test("tells the person what to do before the wait", () => {
+		const d = drive("ur-click", "");
+		expect(d.go()).toEqual([]);
+		expect(d.said.filter((l) => l.startsWith("PERSON|"))).toHaveLength(1);
+	});
+});
+
+describe("the guest scripts against stand-ins", () => {
+	test("a pane counts once its shell ran a command in the pane's own folder", () => {
+		const c = clone({
+			open: `cd "$3" && printf 'exit\\n' | ZDOTDIR="$HOME" TERM=xterm-yen YEN_VERSION=2.000 /bin/zsh -i > "@ROOT/zsh.txt" 2>&1; exit 0`,
+		});
+		expect(c.sh(rehearsalHomeScript()).markers.marker).toBe("rh-home");
+		const good = c.sh(paneScript("new"));
+		expect(good.markers).toMatchObject({
+			pane_command: "ran",
+			pane_term: "xterm-yen",
+			pane_version: "2.000",
+			marker: "rh-pane-new",
+		});
+		const none = clone({ open: "exit 0" });
+		none.write("rh/panes.txt", "12 xterm-yen 2.000 ran second-new\n");
+		expect(none.sh(paneScript("new", 5)).markers.pane_command).toBe("none");
+	});
+
+	const LOG = `case "$*" in *"--start 20"*) cat "@ROOT/log.txt" 2> /dev/null ;; esac`;
+	function updater(log: string, requests: string) {
+		const c = clone({ log: LOG });
+		c.write("rh/requests.txt", "shipped yen-2000.dmg 200 9 9 sparkle\n");
+		expect(c.sh(feedScript("x", "wrongkey")).markers.marker).toBe("rh-feed-x");
+		expect(c.read("rh/mode")).toBe("wrongkey\n");
+		writeFileSync(join(c.dir, "log.txt"), log);
+		writeFileSync(join(c.dir, "run/rh/requests.txt"), requests, { flag: "a" });
+		return c.sh(outcomeScript("x", 60, 90)).markers;
+	}
+
+	test("an update is staged when the app says so", () => {
+		expect(
+			updater(
+				"OK: EdDSA signature is correct for update\nVersion: 2.000 installed silently, waiting for relaunch...\n",
+				"x feed 200 5 5 sparkle\nx YEN2000-1313.delta 200 5 5 sparkle\n",
+			),
+		).toMatchObject({
+			staged: "yes",
+			feed_requests: "1",
+			archive_requests: "0",
+			delta_requests: "1",
+			signature_accepted: "1",
+			signature_refused: "0",
+		});
+	});
+
+	test("a refused update is watched for its whole minute after the download, and older or foreign requests do not count", () => {
+		expect(
+			updater(
+				"EdDSA signature does not match. Data of the update\n",
+				"x feed 200 5 5 sparkle\nx feed 200 5 5 other\nx yen-2000.dmg 200 9 9 sparkle\n",
+			),
+		).toMatchObject({
+			staged: "no",
+			outcome_seconds: "60",
+			feed_requests: "1",
+			archive_requests: "1",
+			signature_refused: "1",
+		});
+	});
+
+	test("an update that nobody asked for is waited for, and then reported", () => {
+		expect(updater("", "")).toMatchObject({
+			staged: "no",
+			outcome_seconds: "90",
+			feed_requests: "0",
+			archive_requests: "0",
+		});
+	});
+
+	test("the feed changes only while no app runs", () => {
+		const c = clone({ pgrep: "exit 0" });
+		const r = c.sh(feedScript("x", "full"));
+		expect([r.status, r.markers.app_running]).toEqual([1, "yes"]);
+		expect(existsSync(join(c.dir, "run/rh/mode"))).toBe(false);
+	});
+
+	test("the manifest of the installed app changes with one byte, mode, link or added file", () => {
+		const c = clone({ codesign: "exit 0", spctl: "exit 0" });
+		const app = join(c.dir, "YEN.app/Contents");
+		mkdirSync(app, { recursive: true });
+		writeFileSync(join(app, "a"), "one");
+		const facts = () => c.sh(installedScript("x")).markers;
+		const first = facts();
+		expect(first).toMatchObject({
+			entries: "3",
+			unread: "0",
+			codesign: "verified",
+			installer_running: "no",
+		});
+		expect(facts().manifest).toBe(first.manifest as string);
+		const seen = new Set([first.manifest]);
+		writeFileSync(join(app, "a"), "two");
+		seen.add(facts().manifest);
+		chmodSync(join(app, "a"), 0o755);
+		seen.add(facts().manifest);
+		writeFileSync(join(app, "b"), "");
+		seen.add(facts().manifest);
+		expect(seen.size).toBe(4);
+		chmodSync(join(app, "b"), 0o000);
+		expect(facts().unread).toBe("1");
+	});
+
+	test("the interruption ends the installer by its pid, and nothing else", async () => {
+		const waiting = spawn("/bin/sleep", ["60"]);
+		const ended = new Promise((done) =>
+			waiting.on("exit", (_c, signal) => done(signal)),
+		);
+		const other = clone({
+			pgrep: `echo ${waiting.pid}`,
+			ps: "echo /usr/bin/other",
+		});
+		expect(other.sh(killInstallerScript()).status).toBe(1);
+		expect(waiting.exitCode ?? waiting.signalCode).toBeNull();
+		const c = clone({
+			pgrep: `echo ${waiting.pid}`,
+			ps: "echo /x/org.sparkle-project.Sparkle/Launcher/Autoupdate",
+			sleep: "/bin/sleep 0.1",
+		});
+		const run = Bun.spawn(["/bin/sh", "-s"], {
+			stdin: new Blob([c.moved(killInstallerScript())]),
+			stdout: "pipe",
+			env: { PATH: `${join(c.dir, "bin")}:/usr/bin:/bin` },
+		});
+		expect(await new Response(run.stdout).text()).toContain(
+			"installer_ended=yes",
+		);
+		expect(await ended).toBe("SIGKILL");
+		expect(clone().sh(killInstallerScript()).status).not.toBe(0);
+	});
+
+	test("the person's step ends when the new app runs from the new bundle", () => {
+		const programs = {
+			defaults: "echo 2000",
+			pgrep: "echo 77",
+			ps: "echo EXE",
+		};
+		const c = clone(programs);
+		c.write("sv/app-pid.txt", "12\n");
+		expect(c.sh(personScript("2.000")).markers).toMatchObject({
+			relaunched: "yes",
+			app_count: "1",
+			marker: "rh-person",
+		});
+		expect(c.read("sv/app-pid.txt")).toBe("77\n");
+		const same = clone({ ...programs, pgrep: "echo 12" });
+		same.write("sv/app-pid.txt", "12\n");
+		expect(same.sh(personScript("2.000", 20)).markers.relaunched).toBe("no");
+		const old = clone({ ...programs, defaults: "echo 1313" });
+		old.write("sv/app-pid.txt", "12\n");
+		expect(old.sh(personScript("2.000", 20)).markers.marker).toBeUndefined();
+	});
+
+	test("dialogs of the system and of YEN are counted apart from its windows", () => {
+		const w = (owner: string, pid: number, layer: number) =>
+			JSON.stringify({ owner, pid, layer, name: "", width: 9, height: 9 });
+		const list = [
+			w("YEN", 77, 0),
+			w("YEN", 77, 8),
+			w("Dock", 5, 20),
+			w("CoreServicesUIAgent", 6, 8),
+			'{"end":true,"windows":4}',
+		];
+		const c = clone({ osascript: `cat "@ROOT/list.txt"`, pgrep: "echo 77" });
+		writeFileSync(join(c.dir, "list.txt"), `${list.join("\n")}\n`);
+		expect(c.sh(windowsScript("x")).markers).toMatchObject({
+			system_dialogs: "1",
+			app_windows: "1",
+			app_dialogs: "1",
+		});
+		writeFileSync(join(c.dir, "list.txt"), "");
+		expect(c.sh(windowsScript("x")).status).not.toBe(0);
+	});
+
+	test("refuse an unsafe label, digest or name", () => {
+		expect(() => paneScript("a b")).toThrow("unsafe label");
+		expect(() => installedScript("$(x)")).toThrow("unsafe label");
+		expect(() => personScript("2")).toThrow("unsafe version");
+		expect(() =>
+			rehearsalSteps("ur-update", {
+				...INPUTS,
+				archive: { name: "a;b.dmg", sha256: SHA },
+			}),
+		).toThrow("unsafe archive name");
+		expect(homeScripts().map(([name]) => name)).toEqual(["up-home", "rh-home"]);
+	});
+});
