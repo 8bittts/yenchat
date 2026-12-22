@@ -4,6 +4,30 @@
 # Prevents conflicting top-level workflows from running at the same time
 # (vendor, build-release, finalize-build).
 
+# Make the folder $1 the lock of this run; $2 is its workflow name, if it has one.
+_yen_take_lock() {
+    mkdir "$1" 2>/dev/null || return 1
+    if echo "$$" > "$1/pid" && { [ -z "${2:-}" ] || echo "$2" > "$1/workflow"; }; then
+        return 0
+    fi
+    rm -rf "$1"
+    return 1
+}
+
+# Take the lock $1 over from the ended run of pid $2; $3 is as $2 above. Another
+# run can do the same at this moment, so the lock moves aside in one step, and
+# back when it is no longer the lock of the ended run.
+_yen_replace_stale_lock() {
+    local aside="$1.stale.$$"
+    mv "$1" "$aside" 2>/dev/null || return 1
+    if [ "$(cat "$aside/pid" 2>/dev/null || true)" != "$2" ]; then
+        mv "$aside" "$1"
+        return 1
+    fi
+    rm -rf "$aside"
+    _yen_take_lock "$1" "${3:-}"
+}
+
 init_shared_workflow_lock() {
     local repo_root="$1"
     local lock_key
@@ -37,15 +61,7 @@ acquire_shared_workflow_lock() {
         fi
     fi
 
-    if mkdir "$YEN_SHARED_WORKFLOW_LOCK_DIR" 2>/dev/null; then
-        echo "$$" > "$YEN_SHARED_WORKFLOW_LOCK_DIR/pid" || {
-            rm -rf "$YEN_SHARED_WORKFLOW_LOCK_DIR"
-            return 1
-        }
-        echo "$workflow_name" > "$YEN_SHARED_WORKFLOW_LOCK_DIR/workflow" || {
-            rm -rf "$YEN_SHARED_WORKFLOW_LOCK_DIR"
-            return 1
-        }
+    if _yen_take_lock "$YEN_SHARED_WORKFLOW_LOCK_DIR" "$workflow_name"; then
         YEN_SHARED_WORKFLOW_LOCK_ACQUIRED=true
         export YEN_SHARED_WORKFLOW_LOCK_TOKEN="$YEN_SHARED_WORKFLOW_LOCK_DIR"
         return 0
@@ -76,17 +92,8 @@ acquire_shared_workflow_lock() {
         return 1
     fi
 
-    # Stale lock cleanup (pid is dead, or reused by a different command).
-    rm -rf "$YEN_SHARED_WORKFLOW_LOCK_DIR"
-    if mkdir "$YEN_SHARED_WORKFLOW_LOCK_DIR" 2>/dev/null; then
-        echo "$$" > "$YEN_SHARED_WORKFLOW_LOCK_DIR/pid" || {
-            rm -rf "$YEN_SHARED_WORKFLOW_LOCK_DIR"
-            return 1
-        }
-        echo "$workflow_name" > "$YEN_SHARED_WORKFLOW_LOCK_DIR/workflow" || {
-            rm -rf "$YEN_SHARED_WORKFLOW_LOCK_DIR"
-            return 1
-        }
+    # The run of the pid has ended.
+    if _yen_replace_stale_lock "$YEN_SHARED_WORKFLOW_LOCK_DIR" "$existing_pid" "$workflow_name"; then
         YEN_SHARED_WORKFLOW_LOCK_ACQUIRED=true
         export YEN_SHARED_WORKFLOW_LOCK_TOKEN="$YEN_SHARED_WORKFLOW_LOCK_DIR"
         return 0
@@ -121,12 +128,7 @@ acquire_yen_process_lock() {
     local existing_pid
     local existing_cmd
 
-    if mkdir "$lock_dir" 2>/dev/null; then
-        echo "$$" > "$lock_dir/pid" || {
-            rm -rf "$lock_dir"
-            printf '%s\n' "$acquire_failed_message"
-            return 1
-        }
+    if _yen_take_lock "$lock_dir"; then
         eval "$acquired_var=true"
         return 0
     fi
@@ -150,14 +152,8 @@ acquire_yen_process_lock() {
         return 1
     fi
 
-    # Stale lock cleanup (pid is dead, or reused by a different command).
-    rm -rf "$lock_dir"
-    if mkdir "$lock_dir" 2>/dev/null; then
-        echo "$$" > "$lock_dir/pid" || {
-            rm -rf "$lock_dir"
-            printf '%s\n' "$acquire_failed_message"
-            return 1
-        }
+    # The run has ended, or another command has its pid now.
+    if _yen_replace_stale_lock "$lock_dir" "$existing_pid"; then
         eval "$acquired_var=true"
         return 0
     fi
