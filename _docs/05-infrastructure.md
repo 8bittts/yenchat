@@ -161,7 +161,7 @@ Its last line is `RAN|finalize-build|uploaded=no files=<n> sha256=<image> folder
 **The live files change last.** The finalizer judges the finished folder with `scripts/release/check-feed.ts` before the upload, whatever status the phases gave.
 After the upload it makes the whole new `public/stable` in `tmp/` and swaps the 2 folder names, so a run that stops leaves the old set or the new one, never a mix.
 A run that fails after it began to upload the image keeps its files and prints the `--publish` command that ends the release (`tests/550-finalizer-fails-closed.test.ts`).
-It keeps the digests of the published files in `tmp/released-files.sha256`, and `07-stage-release.sh` stages nothing when a file of `public/stable` differs from them, so stage in the checkout that published.
+It keeps the digests of the published files in `tmp/released-files.sha256`, and `07-stage-release.sh` stages nothing when a file of `public/stable` differs from them or a file to stage is a link, so stage in the checkout that published.
 
 **Publish the files that were rehearsed.** `finalize-build.sh --app <the signed YEN.app> --commit <commit> --publish <folder>` uploads the files of a `--no-upload` folder and signs or makes nothing again, so the published image has the digest that the rehearsal judged.
 It needs both options, copies the folder, runs `05-detect-failures.sh --app … --commit … --release-dir <copy>` on the copy, uploads the copy, and moves it to `public/stable`; the folder stays as it was (`tests/552-publish-rehearsed-release.test.ts`).
@@ -171,6 +171,7 @@ The commit that `rebuild/build/candidate/pack.json` names decides the route: whe
 Each run for that version needs `--app` and the commit of the pack, and `--publish` proves with `09-signed-candidate.ts --shipped` that the given app and the app in the image are the app of the pack with new signatures, and that the image holds nothing else than `04-dmg.sh` puts there.
 A run of that version that would make its files and upload them stops before it signs and names the 2 commands; a pack record that cannot be read, or whose version is not in the form `<major>.<3 digits>`, stops every run, and another version than the pack's needs no rehearsal.
 Gate 05 may skip only `git-state`; any other skipped unit stops the upload.
+The finalizer does not start while `YEN_ALLOW_GATE_DOWNGRADE` or a `YEN_*_GATE_MODE` other than `enforce` is exported, because gate 05 counts a check that is switched off as run.
 Its last receipt is `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, as in a run that makes its files.
 
 **Before the first signature.** The upload comes before `05-detect-failures.sh`, so the finalizer's first phase refuses an app that must not ship.

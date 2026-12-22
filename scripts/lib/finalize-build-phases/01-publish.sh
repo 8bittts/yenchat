@@ -2,6 +2,8 @@
 # Sourced by finalize-build.sh for --publish; shares its working directory,
 # state, and traps. It takes the place of the phases that make the files.
 
+require_full_gates || exit 1
+
 for library in version-utils.sh host-app.sh; do
     require_finalize_source "$REPO_ROOT/scripts/lib/$library"
     source "$REPO_ROOT/scripts/lib/$library"

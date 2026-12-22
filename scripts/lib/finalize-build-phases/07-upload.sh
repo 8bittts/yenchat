@@ -11,12 +11,16 @@ echo "  Uploading to GitHub Release $RELEASE_TAG..."
 end_with_kept_files() {
     echo "  GitHub may hold the image already, and the files are kept."
     echo "  End the release with: finalize-build.sh --app $BUILD_PATH --commit $EXPECTED_COMMIT --publish $RELEASE_DIR"
-    exit 1
+    exit "${1:-1}"
 }
 ensure_github_release "$RELEASE_TAG" "YEN $VERSION" "Release notes: https://blog.yen.chat/releases" || exit 1
+trap 'end_with_kept_files 130' INT
+trap 'end_with_kept_files 143' TERM
 upload_github_release_asset_retry "DMG" "$DMG_PATH" "$RELEASE_TAG" || end_with_kept_files
 require_github_holds "$RELEASE_TAG" "$DMG_FILENAME" || end_with_kept_files
 IMAGE_IS_PUBLIC=1
+trap 'exit 130' INT
+trap 'exit 143' TERM
 upload_github_release_asset_retry "DMG checksum" "$RELEASE_DIR/${DMG_FILENAME}.sha256" "$RELEASE_TAG" || exit 1
 echo "    Published: $RELEASE_DMG_URL"
 

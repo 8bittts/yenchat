@@ -6,6 +6,21 @@
 source "$(dirname "${BASH_SOURCE[0]}")/release-constants.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/version-utils.sh"
 
+# require_full_gates: no variable that this run hands to its gates weakens one.
+# Gate 05 counts a check that is switched off as run.
+require_full_gates() {
+    local name
+    for name in $(compgen -e | grep -E '^YEN_(ALLOW_GATE_DOWNGRADE|.*_GATE_MODE)$'); do
+        case "$name=${!name}" in
+            *= | *_GATE_MODE=enforce | YEN_ALLOW_GATE_DOWNGRADE=0) ;;
+            *)
+                echo "  ERROR: $name=${!name} weakens a gate, so this run does not start; unset it"
+                return 1
+                ;;
+        esac
+    done
+}
+
 release_file_digests() {
     (cd "${1:?}" && find . ! -type d -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
 }
@@ -124,7 +139,7 @@ require_pack_image() {
         echo "  ERROR: could not mount $1: $output"
         return 1
     fi
-    output=$(cd "$mount" && find . -path ./YEN.app -prune -o -print | LC_ALL=C sort) || output=""
+    output=$(cd "$mount" && find . -path ./YEN.app -type d -prune -o -print | LC_ALL=C sort) || output=""
     if [ "$output" != "$IMAGE_FILES" ]; then
         echo "  ERROR: $1 holds other files than 04-dmg.sh puts there:"
         LC_ALL=C comm -3 <(echo "$IMAGE_FILES") <(echo "$output")

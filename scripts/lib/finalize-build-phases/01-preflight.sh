@@ -1,6 +1,8 @@
 #!/bin/bash
 # Sourced by finalize-build.sh; shares its working directory, state, and traps.
 
+require_full_gates || exit 1
+
 # Verify the GitHub CLI is available (used for release uploads)
 if ! command -v gh &>/dev/null; then
     echo "  ERROR: gh CLI not installed — required for release uploads"

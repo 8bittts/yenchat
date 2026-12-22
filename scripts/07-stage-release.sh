@@ -65,6 +65,16 @@ if ! require_judged_files public/stable; then
     gate_end 1
 fi
 
+# The digests follow a link, and git would commit the link itself.
+for STAGED_FILE in public/stable/{version.json,version.sig,appcast.xml,"$DMG_FILENAME.sha256"} \
+    package.json rebuild/tracked/project-model.json yen-app/YEN.xcodeproj/project.pbxproj; do
+    if [ -L "$STAGED_FILE" ] || [ ! -f "$STAGED_FILE" ]; then
+        echo "  X $STAGED_FILE is not a regular file"
+        gate_unit_skipped staged-artifacts "precondition failed"
+        gate_end 1
+    fi
+done
+
 # Remove any tracked DMG files from git (DMGs never belong in the repository)
 OLD_DMGS_REMOVED=0
 for OLD_DMG in $(git ls-files 'public/stable/yen-*.dmg' 2>/dev/null); do
