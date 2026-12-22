@@ -11,7 +11,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { run } from "./host";
+import { plistValue, run } from "./host";
 import { procInfo } from "./run-guard-proc";
 
 export const RELEASE_IDENTIFIER = "com.yenchat.yen";
@@ -42,11 +42,6 @@ export interface TargetOptions {
 }
 
 export class TargetRefused extends Error {}
-
-function plistValue(plist: string, key: string): string | null {
-	const result = run("plutil", ["-extract", key, "raw", "-o", "-", plist]);
-	return result.status === 0 ? result.stdout.trim() : null;
-}
 
 /** The code signature's identifier and team, or null when the bundle is unsigned. */
 export function signingOf(bundle: string): Signing | null {
@@ -85,8 +80,8 @@ function bundleFacts(bundle: string): BundleFacts {
 	const plist = join(bundle, "Contents/Info.plist");
 	if (!existsSync(plist))
 		throw new TargetRefused(`${bundle} has no Contents/Info.plist`);
-	const identifier = plistValue(plist, "CFBundleIdentifier");
-	const name = plistValue(plist, "CFBundleExecutable");
+	const identifier = plistValue(bundle, "CFBundleIdentifier");
+	const name = plistValue(bundle, "CFBundleExecutable");
 	if (!identifier || !name)
 		throw new TargetRefused(`${bundle} names no identifier or executable`);
 	return {

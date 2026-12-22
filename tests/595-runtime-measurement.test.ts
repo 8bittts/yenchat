@@ -17,7 +17,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { appSizes } from "../scripts/rebuild/80-app-size";
 import {
 	alive,
@@ -41,6 +41,7 @@ import {
 	type Fixture,
 	makeFixture,
 } from "../scripts/rebuild/lib/fixture-shell";
+import { mustPlistValue, plistValue } from "../scripts/rebuild/lib/host";
 import {
 	fixtureEnvironment,
 	SHARED_MAC_ENV,
@@ -782,6 +783,25 @@ describe("the size and runtime runners", () => {
 				"has no Contents/Info.plist",
 			);
 		});
+	});
+
+	test("a plist value is read, and an absent or empty one is no value", () => {
+		const app = join(scratch, "Values.app");
+		mkdirSync(join(app, "Contents"), { recursive: true });
+		expect(plistValue(app, "YENCommit")).toBeNull();
+		writeFileSync(
+			join(app, "Contents/Info.plist"),
+			'<plist version="1.0"><dict><key>YENCommit</key><string>abc1234</string><key>Empty</key><string></string></dict></plist>',
+		);
+		expect(plistValue(app, "YENCommit")).toBe("abc1234");
+		expect(plistValue(relative(process.cwd(), app), "YENCommit")).toBe(
+			"abc1234",
+		);
+		expect(mustPlistValue(app, "YENCommit")).toBe("abc1234");
+		for (const key of ["Empty", "Absent"]) {
+			expect(plistValue(app, key)).toBeNull();
+			expect(() => mustPlistValue(app, key)).toThrow(`has no ${key}`);
+		}
 	});
 
 	const run = (index: number, value: number, reported = true): MeasuredRun => ({

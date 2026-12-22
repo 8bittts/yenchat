@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { verify } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { plistValue } from "../rebuild/lib/capture-input";
+import { plistValue } from "../rebuild/lib/host";
 import {
 	buildOf,
 	publicKey,

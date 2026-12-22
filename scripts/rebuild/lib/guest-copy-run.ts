@@ -22,11 +22,11 @@ import {
 	step,
 	waitIdle,
 } from "../28-guest-run";
-import { assertVerifyCopy, plistValue } from "./capture-input";
+import { assertVerifyCopy } from "./capture-input";
 import { guestNames, requiredForbid } from "./guest-record";
 import { requireSafe } from "./guest-remote";
 import { type GuestStep, identifyScript, VERIFY_COPY } from "./guest-run";
-import { argValue, checkWorkDir, mustRun } from "./host";
+import { argValue, checkWorkDir, mustRun, plistValue } from "./host";
 
 /** What a run needs on this Mac; every value is checked and the copy is packed. */
 export interface CopyInput {

@@ -12,7 +12,7 @@ import {
 	privacyFindings,
 	sha256,
 } from "../../lib/rebuild-data";
-import { argValues, mustRun, REPO_ROOT, run } from "./host";
+import { argValues, mustPlistValue, REPO_ROOT, run } from "./host";
 import { pause } from "./interrupt";
 
 const MIN_RUNS = 5;
@@ -226,22 +226,18 @@ export interface AppFacts {
 	version: string;
 }
 
-function plistValue(plist: string, key: string): string {
-	return mustRun("plutil", ["-extract", key, "raw", "-o", "-", plist]).trim();
-}
-
 /** What a run file says about the app it measured; never its path. */
 export function appFacts(app: string): AppFacts {
 	const plist = join(app, "Contents/Info.plist");
 	if (!existsSync(plist)) throw new Error(`${app} has no Contents/Info.plist`);
-	const executable = plistValue(plist, "CFBundleExecutable");
+	const executable = mustPlistValue(app, "CFBundleExecutable");
 	return {
 		executable,
 		executable_sha256: sha256(
 			readFileSync(join(app, "Contents/MacOS", executable)),
 		),
-		identifier: plistValue(plist, "CFBundleIdentifier"),
-		version: plistValue(plist, "CFBundleShortVersionString"),
+		identifier: mustPlistValue(app, "CFBundleIdentifier"),
+		version: mustPlistValue(app, "CFBundleShortVersionString"),
 	};
 }
 

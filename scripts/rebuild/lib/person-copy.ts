@@ -20,14 +20,13 @@ import { homedir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { unregisterUnder } from "./app-registration";
-import { plistValue } from "./capture-input";
 import {
 	exportDomainState,
 	onlyCopyRefusal,
 	restoreVerifyDomain,
 	VERIFY_DOMAIN,
 } from "./capture-safety";
-import { mustRun, run } from "./host";
+import { mustRun, plistValue, run } from "./host";
 import { stampFile, type WorkStamp } from "./host-inputs";
 import { pause, waitFor } from "./interrupt";
 import {

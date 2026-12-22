@@ -6,12 +6,12 @@
 // not be found by the harness's `pgrep -x yenverify`, so it would run on
 // unstopped; `guardedOpen` refuses it before `open` runs.
 
-import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { bundleManifest } from "./candidate-root-build";
 import { VERIFY_DOMAIN } from "./capture-safety";
+import { plistValue } from "./host";
 
 const VERIFY_EXECUTABLE = "yenverify";
 
@@ -19,16 +19,6 @@ export interface CaptureSource {
 	kind: "app";
 	manifest_sha256: string;
 	yen_commit: string | null;
-}
-
-export function plistValue(app: string, key: string): string | null {
-	const r = spawnSync(
-		"/usr/bin/plutil",
-		["-extract", key, "raw", join(app, "Contents/Info.plist")],
-		{ encoding: "utf8" },
-	);
-	const value = r.stdout?.trim() ?? "";
-	return r.status === 0 && value !== "" ? value : null;
 }
 
 /** Throws unless `app` is a verify copy: its identifier and its renamed executable. */

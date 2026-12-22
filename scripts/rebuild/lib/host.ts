@@ -3,7 +3,7 @@
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 
 export const REPO_ROOT = realpathSync(join(import.meta.dir, "../../.."));
@@ -109,6 +109,20 @@ export function download(
 export function argValue(name: string): string | undefined {
 	const index = process.argv.indexOf(name);
 	return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+/** A value of an app's Info.plist; null when the key, its value or the plist is absent. */
+export function plistValue(app: string, key: string): string | null {
+	const plist = resolve(app, "Contents/Info.plist");
+	const r = run("/usr/bin/plutil", ["-extract", key, "raw", "-o", "-", plist]);
+	return (r.status === 0 && r.stdout.trim()) || null;
+}
+
+/** The value; throws when it is absent. */
+export function mustPlistValue(app: string, key: string): string {
+	const value = plistValue(app, key);
+	if (value === null) throw new Error(`${app} has no ${key} in its Info.plist`);
+	return value;
 }
 
 /** Every value of a flag that may repeat; a flag without a value throws. */

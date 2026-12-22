@@ -22,6 +22,7 @@ import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { unregisterUnder } from "./app-registration";
 import type { CandidateIdentity } from "./candidate-builds";
 import { bundleManifest } from "./candidate-root-build";
+import { mustPlistValue } from "./host";
 import { type HostInputs, hostInputs } from "./host-inputs";
 import { signedCandidate } from "./signed-candidate";
 
@@ -42,23 +43,12 @@ export interface BuiltBundle {
 	record: BuiltRecord;
 }
 
-function plistValue(plist: string, key: string): string {
-	const out = spawnSync("plutil", ["-extract", key, "raw", plist], {
-		encoding: "utf8",
-	});
-	const value = out.stdout?.trim() ?? "";
-	if (out.status !== 0 || value === "")
-		throw new Error(`${plist} has no ${key}`);
-	return value;
-}
-
 /** What the record names of a bundle, from its Info.plist. */
 function appFacts(app: string): Omit<Facts, "candidate"> {
-	const plist = join(app, "Contents/Info.plist");
 	return {
-		bundle_id: plistValue(plist, "CFBundleIdentifier"),
-		commit: plistValue(plist, "YENCommit"),
-		version: plistValue(plist, "CFBundleShortVersionString"),
+		bundle_id: mustPlistValue(app, "CFBundleIdentifier"),
+		commit: mustPlistValue(app, "YENCommit"),
+		version: mustPlistValue(app, "CFBundleShortVersionString"),
 	};
 }
 
