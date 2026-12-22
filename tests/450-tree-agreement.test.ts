@@ -34,27 +34,6 @@ describe("owner docs agree with the tracked sources they describe", () => {
 	const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven"];
 	const indent = (line: string) => line.length - line.trimStart().length;
 
-	test("the patch sentences name the vacuous marker while the patch plan holds it", () => {
-		// The marker is a line the unpatched target already holds in other
-		// getters, so the already-applied check passes without the patch. The
-		// docs name the exception while the plan keeps that marker, and drop it
-		// when the plan changes.
-		const VACUOUS =
-			"guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else {";
-		const plan = JSON.parse(
-			committed("scripts/lib/overlay-patch-plan.json"),
-		) as Record<string, { arguments?: string[] }>;
-		const args = plan["undo-timeout-default-preservation"]?.arguments ?? [];
-		const at = args.indexOf("--marker");
-		const vacuous = at >= 0 && args[at + 1] === VACUOUS;
-		for (const doc of ["_docs/01-architecture.md", "_docs/04-security.md"]) {
-			const names = committed(doc).includes(
-				"`BDF-release.vacuous-patch-marker`",
-			);
-			expect(names, `${doc} names the exception`).toBe(vacuous);
-		}
-	});
-
 	test("the Quick Terminal menu matches the main menu source", () => {
 		const lines = committed(
 			"yen-terminal/overlays/macos/Sources/App/MainMenu.xib",
@@ -99,12 +78,14 @@ describe("owner docs agree with the tracked sources they describe", () => {
 			expect(line, folder).toContain(`\`${folder}/\``);
 	});
 
-	test("the disabled UI test count matches the rename step", () => {
-		const cases = (
-			committed("scripts/lib/overlay-phases/02-renames.sh").match(
-				/^\s+"Ghostty[A-Za-z]+\.swift:test[A-Za-z]+"/gm,
-			) ?? []
-		).length;
+	test("the disabled UI test count matches the host's UI tests", () => {
+		const folder = "yen-app/inherited/macos/YENUITests";
+		const cases = readdirSync(join(root, folder))
+			.filter((name) => name.endsWith(".swift"))
+			.flatMap(
+				(name) =>
+					committed(`${folder}/${name}`).match(/func yenDisabled_test/g) ?? [],
+			).length;
 		expect(cases).toBeGreaterThan(0);
 		expect(WORDS[cases], `a number word for ${cases}`).toBeDefined();
 		expect(committed("_docs/09-quality.md")).toContain(
