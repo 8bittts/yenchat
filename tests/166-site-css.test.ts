@@ -124,3 +124,70 @@ describe("sticky guide heading", () => {
 		expect(declaration(ruleBody("\tbody"), "overflow-x")).toBe("clip");
 	});
 });
+
+// Tailwind puts utilities above the base layer, so a scroll-smooth class on
+// the root wins over the base rule that turns smooth scrolling off for
+// visitors who ask for reduced motion.
+describe("reduced motion", () => {
+	test("the root sets smooth scrolling in the base layer only", () => {
+		expect(mediaBlock("(prefers-reduced-motion: reduce)")).toMatch(
+			/html \{[^}]*scroll-behavior: auto;/,
+		);
+		expect(layout).toMatch(/<html\b/);
+		expect(layout).not.toMatch(/<html\b[^>]*scroll-smooth/);
+	});
+});
+
+function luminance(hex: string): number {
+	const [r = 0, g = 0, b = 0] = [1, 3, 5]
+		.map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
+		.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+	const [light = 0, dark = 0] = [luminance(a), luminance(b)].sort(
+		(x, y) => y - x,
+	);
+	return (light + 0.05) / (dark + 0.05);
+}
+
+/** The outline color that the last rule naming `selector` and `:focus-visible` sets. */
+function focusOutline(selector: string): string {
+	let color = "";
+	for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+		if (!match[1]?.includes(selector) || !match[1].includes(":focus-visible")) {
+			continue;
+		}
+		color = declaration(match[2] ?? "", "outline-color") ?? color;
+	}
+	return color;
+}
+
+// The focus ring takes the text color of the control. A filled button has dark
+// text on a green fill, and its ring sits outside the fill, on a dark ground.
+describe("keyboard focus on filled buttons", () => {
+	const night = resolveColor("var(--ph-night)");
+	for (const selector of [
+		".ph-download",
+		".ph-primary",
+		'.ph-segment button[aria-pressed="true"]',
+	]) {
+		test(`${selector} has a ring that shows on the dark ground`, () => {
+			const ring = focusOutline(selector);
+			expect(ring, `outline-color for ${selector}`).not.toBe("");
+			expect(contrast(resolveColor(ring), night)).toBeGreaterThanOrEqual(3);
+		});
+	}
+});
+
+// An open chapter holds closed disclosures, so the sign follows its own
+// disclosure and not any open ancestor.
+describe("disclosure sign", () => {
+	test("only the open disclosure's own summary shows the minus sign", () => {
+		expect(css).toMatch(
+			/details\[open\] > summary \.ph-disclosure:after \{[^}]*transform: none;/,
+		);
+		expect(css).not.toMatch(/details\[open\] \.ph-disclosure/);
+	});
+});

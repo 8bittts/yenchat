@@ -429,6 +429,31 @@ describe("web client UI smoke", () => {
 	}
 });
 
+describe("product manual markup", () => {
+	function manual(): Document {
+		return new JSDOM(renderToStaticMarkup(<ManualChapters />)).window.document;
+	}
+
+	test("every disclosure shows the sign that says it opens", () => {
+		const summaries = [...manual().querySelectorAll("summary")];
+		expect(summaries.length).toBeGreaterThan(13);
+		expect(
+			summaries
+				.filter((summary) => !summary.querySelector(".ph-disclosure"))
+				.map((summary) => summary.textContent),
+		).toEqual([]);
+	});
+
+	test("each command in a terminal block has its own prompt", () => {
+		const block = [...manual().querySelectorAll("pre")].find((pre) =>
+			pre.textContent?.includes("yen sessions attach"),
+		);
+		expect(block?.textContent).toBe(
+			"$ yen sessions list --host studio\n$ yen sessions attach --host studio <id>",
+		);
+	});
+});
+
 describe("public web surface render smoke", () => {
 	test("the terms page states the licenses, the privacy text and its date", async () => {
 		await render(<TermsPageClient />);
