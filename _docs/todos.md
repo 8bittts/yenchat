@@ -54,18 +54,12 @@ For each item, trace the changed contracts to their source commits, tests and ra
 A missing result, an empty suite or an unexplained skip keeps the item open.
 Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite) for anything on the screen, and only while the operator is away from the Mac.
 
-#### IDE removal
-
-`2.000` ships without the IDE features, and their code is removed on the rebuild branch. [Decisions](00-foundation.md#decisions)
-
-- [ ] `build` Remove the `yen ide` commands from `guest-cli.ts` and `guest-cli-check.ts`, which goes with the decision whether the 1.313 comparison of `98` stays, because its records name those commands.
-- [ ] `operator` Propose wording for each tagline a removal makes inaccurate, and change one only after the operator's pick. The README line is picked and changed.
-
 #### 2.000 trim
 
 The operator decided each removal by name ([Decisions](00-foundation.md#decisions)), and a removed name leaves nothing behind; `tests/fixtures/removed-names.ts` lists the ones that could come back by accident.
-Every removal is on the rebuild branch, and `yazi` and `zmx` are the only vendored tools.
+Every removal, the IDE features included, is on the rebuild branch, and `yazi` and `zmx` are the only vendored tools.
 
+- [ ] `operator` Propose wording for each tagline a removal makes inaccurate, and change one only after the operator's pick. The README line is picked and changed.
 - [ ] `build` Review the code that ships as an adversary, one area at a time: the terminal, panes and tabs; sessions and remote attach; Settings, updates and Dictation; the CLI and shell integration; the release scripts.
   Check callback order, thread ownership and lifetime against the linked engine under resize, focus changes and teardown.
   Fix each defect proved by a run, delete dead code the removals left, and add no feature.
@@ -84,7 +78,7 @@ This work makes YEN worse if a retired row hides a defect in a feature that ship
 - [ ] `signed` Run both native lanes on the build that ships, and give `124` the captures ([16-rebuild.md](16-rebuild.md#what-a-row-waits-for)).
 - [ ] `signed` Do each step that a pending row leaves to a person: the rows whose `waits_for` in `rebuild/rows/` names `person` or a script.
 - [ ] `signed` Renew every guest and build record once, with [one command](16-rebuild.md#one-command-for-every-guest-record): the sessions (`99`), pane contracts (`104`), telemetry watch (`105`), session directory (`106`), automation (`13`), runtime capture (`102`), isolation (`101`), tests (`119`), offline matrix (`100`), upgrade (`103`) and privacy (`12`).
-  `tests/245`, `252`, `253` and `256` fail only on these records.
+  Until then the tests that judge a guest record fail, because the records name an earlier build.
 
 #### The build that ships
 
@@ -127,7 +121,6 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 This work makes YEN worse if a public page or a document describes an app that no longer exists.
 Public changes stay on the rebuild branch until the release.
 
-- [ ] `build` **Read every internal document** for a statement about a retired input, and require zero references to each retired path, script, variable and identifier.
 - [ ] `signed` Recapture the manual's screenshots that show changed UI, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
 - [ ] `operator` Merge into `main` and deploy with the release, verify the production commit and the live pages, then remove this plan.
 
@@ -153,21 +146,21 @@ A new line states its decision and names the [baseline rows](../rebuild/rows/gho
 ---
 ## POSSIBLE LATER
 
+A change here is not active work, has no checkbox and holds no phase of the rebuild.
+The operator moves it to ACTIVE or removes it.
+
 ### Inherited copies at an engine bump
 
 Build this after `2.000` ships and before the first engine bump.
 
-- [ ] **Merge each inherited copy three ways.** `53-tracked-host.ts --write --to <revision>` builds the new copy from the current copy, the branded old upstream file and the branded new upstream file, with the brand rules of `yen-terminal/prepare-engine.sh`.
+- **Merge each inherited copy three ways.** `53-tracked-host.ts --write --to <revision>` builds the new copy from the current copy, the branded old upstream file and the branded new upstream file, with the brand rules of `yen-terminal/prepare-engine.sh`.
   A conflict stops the run and names the file, and `35-inherited-bump.ts` still asks for a disposition of each change.
-
-A change here is not active work, has no checkbox and holds no phase of the rebuild.
-The operator moves it to ACTIVE or removes it.
 
 ### The zmx gap between `bind` and `listen`
 
 Build this after `2.000` ships, because it changes the zmx binary and its input id.
 
-- [ ] **Do not take a starting session for a dead one.** zmx 1.0.2 binds a session's socket before it listens on it, and a client that connects between the two is refused and deletes the socket as stale.
+- **Do not take a starting session for a dead one.** zmx 1.0.2 binds a session's socket before it listens on it, and a client that connects between the two is refused and deletes the socket as stale.
   With the gap held open, 2 clients that create the same id leave 2 daemons, and nobody can attach to the first.
   Without the hold the gap was 2 microseconds at the median and 5 at most in 40 sessions on a loaded Mac, and the fault was never seen.
   Treat a refusal as stale only after a second try, or make the socket visible only once it listens; prove the fix with the gap held open.
@@ -177,7 +170,7 @@ Build this after `2.000` ships, because it changes the zmx binary and its input 
 
 ### The written line break in a refused action's error
 
-- [ ] **End the error of a refused `+action` with a line break.** `cli-yen-run-policy.new` writes a backslash and an `n`, so the shell prompt follows on the same line; build this after `2.000` ships, with the next zmx build, because it changes the engine input id.
+- **End the error of a refused `+action` with a line break.** `cli-yen-run-policy.new` writes a backslash and an `n`, so the shell prompt follows on the same line; build this after `2.000` ships, with the next zmx build, because it changes the engine input id.
 
 ### Direct `libghostty-vt` backend
 
@@ -228,7 +221,7 @@ Use the approach the released documentation describes wherever it differs from t
 Before the work starts, read the release notes for the latest release and the guides in the documentation archive of the pinned release, so the text matches the headers YEN compiles against.
 Rewrite only what the public library replaces. [Guides](https://lib.ghostty.org/vt/guides.html) · [Release notes](https://lib.ghostty.org/vt/release-notes.html) · [Examples](https://lib.ghostty.org/vt/example-programs.html)
 
-- Assign one implementation to each capability the Phase 1 classification marks as host-owned.
+- Assign one implementation to each capability that the classification at commit `8ba80871` marks as host-owned.
   Define the terminal adapter from what product code calls, and recreate no embedder function or action tag the product does not use.
   Confine the engine's internal calls to that adapter for surface creation, lifecycle, events, rendering, input, configuration, callbacks and process state.
   Keep product features outside the adapter, and share product code between candidate backends.
@@ -248,7 +241,7 @@ Rewrite only what the public library replaces. [Guides](https://lib.ghostty.org/
   **Threads and results.** Serialize every call on one terminal handle, because the library creates no threads and does not detect a concurrent call; check every `GhosttyResult`.
   **Replies and effects.** Register the pty write callback first, then one callback or a recorded off decision for every effect, because an unregistered query gets no answer.
   A callback runs inside the write call on the calling thread: never write to the same terminal from one, never block, copy borrowed data, and move UI work to the main actor.
-  Set the XTVERSION, device-attribute and terminfo answers to the Phase 1 identity rows, because the library defaults differ.
+  Set the XTVERSION, device-attribute and terminfo answers to those of the `entry-identity` rows, because the library defaults differ.
   **Rendering.** Draw from a render state in the order update, draw, clean.
   Hold the terminal lock only for `ghostty_render_state_begin_update()`, and call `ghostty_render_state_end_update()` outside it.
   Honor synchronized output through the render-hold callback with a host timeout, not by polling the mode.

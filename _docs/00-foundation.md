@@ -21,20 +21,19 @@ Dates are the evidence in this doc; the owner docs carry none.
   The Supabase project, its `auth.yen.chat` DNS record, and every web environment variable in Infisical and Vercel were deleted the same day.
 - 2026-11-19: the operator lifts maintenance mode for one feature, always-on sessions: panes that outlive the app and attach from another Mac over Tailscale, plus the window-chrome and split design work around them.
 - 2026-11-21: `/yen-zip` becomes `/update-yen`, which adds a deps phase (Bun packages and Sparkle) ahead of the vendor phase and the release cut; `/update-projs` stops covering yenchat, so one command owns every YEN update.
-
 - 2026-11-21: the operator approves an opt-in local token menu and built-in MovingPaper controls on supported Macs.
 - 2026-11-22: the operator approves two animated effects for the window border, Spark and Aura, and a homepage preview of them, because a focused-split outline is a visual cue few terminals offer.
 - 2026-11-23: the operator retires JP the Cat and MovingPaper, whose repositories are deleted, and approves JP the Cat features for the token menu: per-folder counts in the panel and the tab sidebar, plan limit alerts with JP's meow as a built-in alert sound, `yen usage`, Grok turns counted while they run, and an hour-by-weekday chart.
 - 2026-11-29: the operator restores two plan sources JP the Cat had and the token menu lacked.
   The Cursor key connection, removed on 2026-11-22 so that the menu held no credential and made no request, returns for the Cursor and Grok Bot pools, because no local file records them.
   The menu also asks Claude Code for usage in the background for the Fable bar, because Claude Code 2.1.325 stopped sending per-model limits to the statusline and refreshes its usage cache only on a fetch.
-- 2026-12-06: the operator approves rebuilding the native app as one tracked YEN app on libghostty, to replace the generated mirror and the overlay pipeline ([todos.md](todos.md)).
+- 2026-12-06: the operator approves rebuilding the native app as one tracked YEN app on libghostty, to replace the generated mirror and the overlay pipeline ([16-rebuild.md](16-rebuild.md)).
   Two rules come with it: Ghostty is the feature baseline, and the rebuild admits code by acceptance row instead of porting legacy code.
   It ships as the next major release, and its upgrade floor is 1.313, the most recent release that day.
-- 2026-12-21: the operator decides that `2.000` ships without the IDE features, so that YEN is the fastest and trimmest complete terminal on libghostty ([todos.md](todos.md)).
-- 2026-12-21: after an audit of every feature YEN adds to the engine, the operator names the further removals for `2.000` ([todos.md](todos.md)).
-- 2026-12-21: the operator decides that `2.000` is a reset with no continuity for `1.313` users beyond a working update ([todos.md](todos.md)).
-- 2026-12-21: the operator asks for one view per task: a permission is asked for in the Settings pane that owns the feature, not in a window of its own, followed by a full design review of the trimmed app ([todos.md](todos.md)).
+- 2026-12-21: the operator decides that `2.000` ships without the IDE features, so that YEN is the fastest and trimmest complete terminal on libghostty.
+- 2026-12-21: after an audit of every feature YEN adds to the engine, the operator names the further removals for `2.000`.
+- 2026-12-21: the operator decides that `2.000` is a reset with no continuity for `1.313` users beyond a working update.
+- 2026-12-21: the operator asks for one view per task: a permission is asked for in the Settings pane that owns the feature, not in a window of its own, followed by a full design review of the trimmed app.
 
 ## Remote session validation
 
@@ -82,16 +81,16 @@ Dates are the evidence in this doc; the owner docs carry none.
 - **Ghostty is the feature baseline.** YEN keeps every user-facing Ghostty feature on macOS unless the operator opts out, so a feature YEN lacks is in maintenance scope (Timeline, 2026-12-06).
   Each vendor audit gives every upstream Ghostty and `libghostty-vt` addition a disposition, and one table lists the opt-outs ([04-security.md](04-security.md#ghostty-feature-baseline)).
 - **YEN is a terminal, not an IDE.** `2.000` removes the `yen ide` command family, its shell hooks, the IDE palette actions and project search, the review workspaces and the `yen agents` board, because they made the CLI and each shell start heavier and a user who needs such a tool installs one (Timeline, 2026-12-21).
-  A removed command is an unknown command, and the app never reads, writes or deletes the state 1.313 wrote for these features ([todos.md](todos.md)).
+  A removed command is an unknown command, and the app never reads, writes or deletes the state 1.313 wrote for these features.
 - **`2.000` is a reset.** YEN is built and judged as an app made from the ground up: the trimmest, lightest and fastest complete terminal on libghostty.
   A `1.313` user can update to `2.000` and the app runs; nothing else carries over by promise, so the app holds no migration code, compatibility path or stub for an earlier version, and may reset state an earlier version left (Timeline, 2026-12-21).
 - **YEN bundles only what a terminal needs.** `2.000` removes `lazygit`, `btop`, `fastfetch`, the file browser's `ya`, `fd` and `rg`, the native browser, the window capture, `yen update`, the wallpaper's YouTube source, the welcome banner, the short wrapper names and the custom app icon, and Dictation starts only when the user turns it on (Timeline, 2026-12-21).
-  A user installs such a tool in one command, and macOS already provides the rest; `zmx` stays because sessions fail without it, and `yazi` stays as the file browser ([todos.md](todos.md)).
+  A user installs such a tool in one command, and macOS already provides the rest; `zmx` stays because sessions fail without it, and `yazi` stays as the file browser ([04-security.md](04-security.md#bundled-binary-inventory)).
 - **Dictation is on-device only.** `2.000` removes the fallback to Apple's legacy recognizer, so Dictation never sends audio off the Mac; the operator decided it on 2026-12-21, and it replaces the earlier boundary that allowed the fallback.
-- **Updates never download by themselves.** `2.000` checks yen.chat once a day with no question at launch, shows the result in one Settings section, and downloads and restarts only on the user's 2 presses; the operator picked the design on 2026-12-21 ([todos.md](todos.md#one-view--fold-separate-windows-into-the-place-the-user-already-is-then-review-the-design)).
+- **Updates never download by themselves.** `2.000` checks yen.chat once a day with no question at launch, shows the result in one Settings section, and downloads and restarts only on the user's 2 presses; the operator picked the design on 2026-12-21 ([13-desktop-features.md](13-desktop-features.md#updates)).
 - **Selection follows the system accent.** Brand orange marks the brand only (Aura's default color, the Dictation pill); the operator decided it on 2026-12-21, together with "Pane" as the one word for a split in YEN's labels.
   The window border and split outline keep the Sunrise gradient as their default color, not the brand orange; the operator confirmed it on 2026-12-21 ([13-desktop-features.md](13-desktop-features.md)).
-- **The rebuild admits code; it does not port legacy.** The tracked app starts empty and takes one acceptance row at a time: code with a passing test moves unchanged, and a workaround, shim or path with no user contract stays behind ([todos.md](todos.md)).
+- **The rebuild admits code; it does not port legacy.** The tracked app starts empty and takes one acceptance row at a time: code with a passing test moves unchanged, and a workaround, shim or path with no user contract stays behind ([16-rebuild.md](16-rebuild.md)).
 - **Ghostty is a generated upstream mirror.** YEN changes live in overlays, customizations, the app's inherited copies and the engine patch plan, never in the mirror ([01-architecture.md](01-architecture.md), [04-security.md](04-security.md)).
 - **Native frameworks before bundled binaries.** Every bundled binary is pinned, inventoried and verified by the vendor audit ([04-security.md](04-security.md)).
 - **Deploy by subject marker.** Vercel builds only `[deploy]` in the commit subject; a marker written in a commit body once launched an unintended build ([05-infrastructure.md](05-infrastructure.md)).
