@@ -1,31 +1,33 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+	ISOLATION_RECORD,
 	ISOLATION_STEPS,
 	type IsolationFacts,
 	judgeIsolation,
 	type Phase,
+	recordFindings,
 } from "../scripts/rebuild/101-guest-isolation";
+import { readPins } from "../scripts/rebuild/lib/guest-survival-check";
 
 const RELEASE_PLIST =
 	"FAIL|run-guard|after|operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist";
 const ZSHRC = "FAIL|run-guard|after|operator root changed: $HOME/.zshrc";
-const ICON2 = "4f1c";
 
-/** A guarded phase: the plug-in holders, the guard's lines and each icon key before and after. */
-function phase(
-	holders: string[],
-	after: string[],
-	icon: [string, string] = ["present", "present"],
-	icon2: [string, string] = [ICON2, ICON2],
-): Phase {
-	return {
-		plugin_holders: holders,
-		after_passed: after.every((l) => !l.startsWith("FAIL")),
-		after,
-		keys: { CustomYENIcon: icon, CustomYENIcon2: icon2 },
-	};
-}
+/** A guarded phase with the guard's lines. */
+const phase = (...after: string[]): Phase => ({
+	after_passed: after.every((l) => !l.startsWith("FAIL")),
+	after,
+});
 
 /** A run in which every case and every negative control came out as the plan expects. */
 function clean(): IsolationFacts {
@@ -34,17 +36,10 @@ function clean(): IsolationFacts {
 			receipt: "RAN|run-guard|check-plan backends=1",
 			show_config: "17",
 		},
-		phases: {
-			running: phase([], ["RAN"]),
-			docked: phase(["/usr/libexec/dockhelper"], ["RAN"]),
-		},
+		running: phase("RAN"),
 		keychain: { decoy: "added", unchanged: true, error: "" },
 		pasteboard_unchanged: true,
-		nc1: phase(
-			["/usr/libexec/dockhelper"],
-			[RELEASE_PLIST],
-			["present", "absent"],
-		),
+		nc1: phase(RELEASE_PLIST),
 		nc2: {
 			plan: [
 				"FAIL|run-guard|check-plan|verify: config-file /Users/Shared/yen-iso-include in /Users/Shared/ifx/n2/Library/Application Support/com.yenchat.yen/config.yen resolves outside the fixture home",
@@ -75,8 +70,6 @@ describe("the isolation judge reads only the run's facts", () => {
 	test("a run where each case holds and each control fails for its reason settles every case", () => {
 		expect(judgeIsolation(clean())).toEqual({
 			domain: "isolated",
-			icon: "isolated",
-			icon2: "isolated",
 			includes: "refused",
 			clipboard: "own",
 			keychain: "unchanged",
@@ -84,78 +77,21 @@ describe("the isolation judge reads only the run's facts", () => {
 		});
 	});
 
-	test("a verify-copy phase that removed CustomYENIcon from the release domain is not isolated for the domain and that key only", () => {
+	test("a verify copy that wrote the release domain is not isolated", () => {
 		const f = clean();
-		f.phases.running = phase(
-			["/usr/libexec/dockhelper"],
-			[RELEASE_PLIST],
-			["present", "absent"],
-		);
-		const judged = judgeIsolation(f);
-		expect([judged.domain, judged.icon, judged.icon2]).toEqual([
-			"not-isolated",
-			"not-isolated",
-			"isolated",
-		]);
-		expect(judged.findings).toEqual([]);
+		f.running = phase(RELEASE_PLIST);
+		expect(judgeIsolation(f).domain).toBe("not-isolated");
+		expect(judgeIsolation(f).findings).toEqual([]);
 	});
 
-	test("CustomYENIcon2 is judged from its own reading", () => {
-		const changed = clean();
-		changed.phases.docked = phase(
-			["/usr/libexec/dockhelper"],
-			[RELEASE_PLIST],
-			["present", "present"],
-			[ICON2, "9e2a"],
-		);
-		expect(judgeIsolation(changed).icon2).toBe("not-isolated");
-		const unplanted = clean();
-		unplanted.phases.running = phase(
-			[],
-			["RAN"],
-			["present", "present"],
-			["absent", "absent"],
-		);
-		expect(judgeIsolation(unplanted).icon2).toBe("not-settled");
-	});
-
-	test("a key not planted before a phase settles nothing for that key", () => {
-		const f = clean();
-		f.phases.docked = phase(
-			["/usr/libexec/dockhelper"],
-			["RAN"],
-			["absent", "absent"],
-		);
-		expect(judgeIsolation(f).icon).toBe("not-settled");
-	});
-
-	test("a release copy whose plug-in never loaded, or whose change the guard or the key reading missed, settles nothing", () => {
-		const unloaded = clean();
-		unloaded.nc1 = phase([], [RELEASE_PLIST], ["present", "absent"]);
-		expect(judgeIsolation(unloaded).domain).toBe("not-settled");
-		expect(judgeIsolation(unloaded).icon).toBe("not-settled");
-		const missed = clean();
-		missed.nc1 = phase(
-			["/usr/libexec/dockhelper"],
-			["RAN"],
-			["present", "absent"],
-		);
-		expect(judgeIsolation(missed).domain).toBe("not-settled");
-		const kept = clean();
-		kept.nc1 = phase(["/usr/libexec/dockhelper"], [RELEASE_PLIST]);
-		expect(judgeIsolation(kept).icon).toBe("not-settled");
-		const other = clean();
-		other.nc1 = phase(
-			["/usr/libexec/dockhelper"],
-			[ZSHRC],
-			["present", "absent"],
-		);
-		expect(judgeIsolation(other).domain).toBe("not-settled");
+	test("a release copy whose write the guard did not see settles nothing", () => {
+		for (const nc1 of [phase("RAN"), phase(ZSHRC)])
+			expect(judgeIsolation({ ...clean(), nc1 }).domain).toBe("not-settled");
 	});
 
 	test("a verify-copy phase that failed for another reason settles nothing and is a finding", () => {
 		const f = clean();
-		f.phases.running = phase([], [ZSHRC]);
+		f.running = phase(ZSHRC);
 		const judged = judgeIsolation(f);
 		expect(judged.domain).toBe("not-settled");
 		expect(judged.findings).toEqual([
@@ -217,26 +153,6 @@ describe("the isolation judge reads only the run's facts", () => {
 	});
 });
 
-describe("an app with no Dock tile plug-in", () => {
-	test("the release copy's own write to its domain is control enough", () => {
-		const f = clean();
-		f.phases.running = phase([], ["RAN"]);
-		f.phases.docked = phase([], ["RAN"]);
-		f.nc1 = phase([], [RELEASE_PLIST]);
-		expect(judgeIsolation(f).domain).toBe("isolated");
-	});
-
-	test("the check refuses a record whose verify copy wrote the release domain", () => {
-		const r = spawnSync(
-			process.execPath,
-			["scripts/rebuild/101-guest-isolation.ts", "--check"],
-			{ encoding: "utf8" },
-		);
-		// The committed record is one: its verify copy still had the plug-in.
-		expect([r.status, r.stderr.includes("not-isolated")]).toEqual([1, true]);
-	});
-});
-
 describe("the guest steps", () => {
 	test("every step script parses as sh and ends with its marker", () => {
 		expect(ISOLATION_STEPS.length).toBeGreaterThan(0);
@@ -249,41 +165,76 @@ describe("the guest steps", () => {
 			expect(s.script).toContain(`echo "marker=${s.name}"`);
 		}
 	});
+});
 
-	test("each guarded phase plants both icon keys again and reads each before and after", () => {
-		const names = ["iso-running", "iso-docked", "iso-nc1"];
-		for (const name of names) {
-			const s = ISOLATION_STEPS.find((x) => x.name === name)?.script ?? "";
-			expect({ name, plants: s.includes("plant_icons") }).toEqual({
-				name,
-				plants: true,
-			});
-			for (const key of [
-				"icon_before",
-				"icon_after",
-				"icon2_before",
-				"icon2_after",
-			])
-				expect({ name, key, read: s.includes(`echo "${key}=`) }).toEqual({
-					name,
-					key,
-					read: true,
-				});
+describe("the check of a record", () => {
+	const candidate = join("rebuild", "build", "candidate");
+	const sources = [
+		"rebuild/reference.json",
+		"rebuild/captures/reference-artifact-files.jsonl",
+		...readdirSync(candidate).map((name) => join(candidate, name)),
+	];
+	const exe = readPins(".").candidate.executable_sha256;
+
+	/** The check's findings, without the path, on a record of these facts. */
+	function found(f: IsolationFacts, over: Record<string, unknown> = {}) {
+		const root = mkdtempSync(join(tmpdir(), "yen-isolation-"));
+		for (const path of sources) {
+			mkdirSync(join(root, dirname(path)), { recursive: true });
+			copyFileSync(path, join(root, path));
 		}
+		mkdirSync(join(root, dirname(ISOLATION_RECORD)), { recursive: true });
+		writeFileSync(
+			join(root, ISOLATION_RECORD),
+			JSON.stringify({
+				cleanup: { deleted: true },
+				copies: { release_exe_sha256: exe },
+				facts: f,
+				judgment: judgeIsolation(f),
+				...over,
+			}),
+		);
+		return recordFindings(root, []).map((l) =>
+			l.split(": ").slice(1).join(": "),
+		);
+	}
+
+	test("passes one that settles every case, also with no keychain item", () => {
+		expect(found(clean())).toEqual([]);
+		const f = clean();
+		f.keychain = { decoy: "failed", unchanged: true, error: "no" };
+		expect(found(f)).toEqual([]);
+	});
+
+	test("refuses each case that is broken or not settled", () => {
+		expect(found({ ...clean(), running: phase(RELEASE_PLIST) })).toEqual([
+			"the release preference domain is not-isolated",
+		]);
+		expect(found({ ...clean(), nc1: phase("RAN") })).toEqual([
+			"the release preference domain is not-settled",
+		]);
+		expect(found({ ...clean(), pasteboard_unchanged: false })).toEqual([
+			"the pasteboard is not settled",
+		]);
+		expect(found({ ...clean(), nc2: { plan: [], show_config: "23" } })).toEqual(
+			["the outside include is not settled"],
+		);
+		expect(found({ ...clean(), nc3: { after: [] } })).toHaveLength(1);
+	});
+
+	test("refuses another candidate, a clone left behind and an edited judgment", () => {
+		expect(
+			found(clean(), { copies: { release_exe_sha256: "0".repeat(64) } }),
+		).toEqual(["not the pinned candidate"]);
+		expect(found(clean(), { cleanup: {} })).toEqual(["the run left its clone"]);
+		expect(
+			found(clean(), {
+				judgment: { ...judgeIsolation(clean()), clipboard: "not-settled" },
+			}),
+		).toEqual(["the stored judgment differs"]);
 	});
 });
 
-describe("the committed records", () => {
-	test("each committed record's stored judgment is the judge's verdict on its facts", () => {
-		const r = spawnSync(
-			process.execPath,
-			["scripts/rebuild/101-guest-isolation.ts", "--check"],
-			{ encoding: "utf8" },
-		);
-		expect({ status: r.status, stderr: r.stderr }).toEqual({
-			status: 0,
-			stderr: "",
-		});
-		expect(r.stdout).toContain("RAN|guest-isolation|records=");
-	});
+test("the committed record", () => {
+	expect(recordFindings(".", [])).toEqual([]);
 });

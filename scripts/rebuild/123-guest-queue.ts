@@ -198,8 +198,6 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 			[
 				"101-guest-isolation.ts",
 				"--run",
-				"--app",
-				"candidate",
 				...verify,
 				"--release",
 				given.release,
@@ -236,10 +234,7 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 	];
 	const by = (generator: string) =>
 		runs.filter((s) => s.argv[0] === script(generator)).map((s) => s.id);
-	const captures = [
-		...by("102-guest-runtime-capture.ts"),
-		...by("101-guest-isolation.ts"),
-	];
+	const captures = by("102-guest-runtime-capture.ts");
 	const own = (generator: string, ...flags: string[]) =>
 		judge(by(generator), generator, ...flags);
 	return [
@@ -256,8 +251,7 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 			"106-guest-session-dir.ts",
 		),
 		own("13-guest-automation.ts"),
-		judge(captures, "102-guest-runtime-capture.ts", "--mark"),
-		judge(captures, "102-guest-runtime-capture.ts", "--check"),
+		own("102-guest-runtime-capture.ts", "--check"),
 		judge(captures, "13-runtime-capture-rows.ts", "--apply"),
 		judge(captures, "13-runtime-capture-rows.ts", "--check"),
 		own("101-guest-isolation.ts", "--check"),

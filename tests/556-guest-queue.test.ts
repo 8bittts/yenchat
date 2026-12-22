@@ -145,16 +145,14 @@ describe("the steps of a candidate", () => {
 			"se-cli-contracts",
 			"se-cli-contracts-control",
 		]);
-		// The mark of a runtime capture comes from the isolation record.
 		for (const judge of [
-			"judge-102-guest-runtime-capture-mark",
 			"judge-102-guest-runtime-capture-check",
 			"judge-13-runtime-capture-rows-apply",
 			"judge-13-runtime-capture-rows-check",
 		])
 			expect([judge, reads(judge)]).toEqual([
 				judge,
-				[...ids("102-guest-runtime-capture.ts"), "isolation"],
+				ids("102-guest-runtime-capture.ts"),
 			]);
 		// The matrix rows read the automation records.
 		expect(reads("judge-100-offline-matrix")).toEqual([
@@ -163,16 +161,6 @@ describe("the steps of a candidate", () => {
 		]);
 		const judged = steps.filter((s) => !s.record).flatMap((s) => s.reads ?? []);
 		expect([...new Set(judged)].sort()).toEqual(runs.map((s) => s.id).sort());
-	});
-
-	test("marks the runtime captures again after the last run", () => {
-		const at = (id: string) => steps.findIndex((s) => s.id === id);
-		expect(at("judge-102-guest-runtime-capture-mark")).toBeGreaterThan(
-			at("isolation"),
-		);
-		expect(at("judge-102-guest-runtime-capture-check")).toBe(
-			at("judge-102-guest-runtime-capture-mark") + 1,
-		);
 	});
 
 	test("are runs the generators accept: each refuses only the missing app", () => {

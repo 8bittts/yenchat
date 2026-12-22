@@ -1,18 +1,11 @@
 {
 	"capture": {
 		"evidence": "executed",
-		"explained_by": {
-			"cause": "dock-tile-release-domain",
-			"problems": [
-				"operator state changed: Library/Preferences/com.yenchat.yen.plist",
-				"run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist"
-			]
-		},
 		"host": "guest",
 		"isolation_proof": "guest: a disposable clone of the guest baseline with no other YEN, deleted after the run (the record's guest block); rebuild/guest/isolation/candidate.json judges the state isolation of this app",
 		"isolation_record": "rebuild/guest/isolation/candidate.json",
 		"kind": "runtime",
-		"provisional": false,
+		"provisional": true,
 		"run_problems": [
 			"operator state changed: Library/Preferences/com.yenchat.yen.plist",
 			"run guard: operator root changed: $HOME/Library/Preferences/com.yenchat.yen.plist"
@@ -37,7 +30,7 @@
 		},
 		"source_dmg_sha256": null
 	},
-	"facts_sha256": "5d50ac5e85e68a2d9e3c679e0d7806b8f01f27314b4a8bf30b2a80a52d40b5fc",
+	"facts_sha256": "21f24c58a2a4143a4276dde48cbc19e4dd7731dc9d30af0972461825bd71dc53",
 	"fixture": {
 		"config": [
 			"window-save-state = never",

@@ -30,10 +30,12 @@ import {
 	parseRelayAnswer,
 	RELAY_ANSWER,
 	RELAY_REQUEST,
+	withChangedPaths,
 } from "../scripts/rebuild/lib/guest-capture";
 import {
 	RUNTIME_CAPTURE_JUDGES,
 	type RuntimeCapture,
+	withGuestMark,
 } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 const FAKE_YEN = `#!/bin/sh
@@ -158,15 +160,38 @@ describe("guest capture helpers", () => {
 	});
 
 	test("the guest capture block says guest and stays provisional while a run problem stands", () => {
-		const clean = guestCaptureBlock([], "candidate");
+		const clean = guestCaptureBlock([]);
 		expect(clean.host).toBe("guest");
 		expect(clean.provisional).toBe(false);
-		expect(String(clean.isolation_proof)).toContain(
-			"rebuild/guest/isolation/candidate.json",
-		);
-		const failed = guestCaptureBlock(["the probe did not finish"], "reference");
+		const failed = guestCaptureBlock(["the probe did not finish"]);
 		expect(failed.provisional).toBe(true);
 		expect(failed.run_problems).toEqual(["the probe did not finish"]);
+	});
+
+	test("a record is provisional unless its run had no problem and its clone was deleted", () => {
+		const provisional = (problems: string[], deleted?: boolean) =>
+			(
+				withGuestMark({
+					capture: { run_problems: problems },
+					guest: { cleanup: { deleted } },
+				}).capture as { provisional: boolean }
+			).provisional;
+		expect(provisional([], true)).toBe(false);
+		expect(provisional([], false)).toBe(true);
+		expect(provisional([])).toBe(true);
+		expect(
+			provisional(
+				["operator state changed: Library/Preferences/com.yenchat.yen.plist"],
+				true,
+			),
+		).toBe(true);
+	});
+
+	test("a record lists the paths the run guard saw change", () => {
+		expect(
+			withChangedPaths({ operator_state: { changed_paths: 1 } }, [".zshrc"])
+				.operator_state,
+		).toEqual({ changed: [".zshrc"], changed_paths: 1 });
 	});
 
 	test("a copy that wrote the release app's preferences has a finding, whatever wrote them", () => {
@@ -177,7 +202,6 @@ describe("guest capture helpers", () => {
 			RUNTIME_CAPTURE_JUDGES["ECA-shell-entry-zsh"]?.({
 				...record,
 				operator_state: { changed_paths: changed.length, changed },
-				guest_isolation: { domain: "not-isolated" },
 			});
 		expect(findings([])).toEqual([]);
 		expect(
@@ -263,25 +287,6 @@ describe("guest runtime capture runner", () => {
 				mode.entryShell === "bash",
 			);
 		}
-	});
-
-	test("the release domain is read before the launch and after the run", () => {
-		const steps = captureSteps("0".repeat(64), "1".repeat(64), {
-			role: "candidate",
-			sessionsOn: false,
-			entryShell: "zsh",
-		});
-		const tools = steps.find((s) => s.name === "rc-tools")?.script ?? "";
-		const logs = steps.find((s) => s.name === "rc-logs")?.script ?? "";
-		for (const [script, when] of [
-			[tools, "before"],
-			[logs, "after"],
-		] as const) {
-			expect(script).toContain(`domain_state ${when}`);
-		}
-		const capture = steps.find((s) => s.name === "rc-capture")?.script ?? "";
-		expect(tools.indexOf("domain_state before")).toBeGreaterThan(-1);
-		expect(capture).not.toContain("domain_state");
 	});
 
 	test("the log step keeps the Accessibility requests and the reload signal lines", () => {

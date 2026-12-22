@@ -8,19 +8,14 @@
 // dictionary script for the window count, and the copy ends by SIGTERM to its
 // recorded pid. A last step keeps the Accessibility requests from the
 // TCC log, the copy's reload log lines and any Command Line Tools installer,
-// as raw lines in the evidence. The stand-in release domain is read before the
-// launch and after the run, so the record holds the facts the
-// dock-tile-release-domain cause (`lib/runtime-capture-judges.ts`) needs.
-// The record goes to `rebuild/captures/guest/` (`lib/guest-capture.ts`). Its `capture.provisional` mark comes from its own
-// facts (`withGuestMark`): false only when the clone was deleted and the cause
-// explains every run problem, which stay in the record. `--mark` derives the
-// mark again for the committed records from their facts, without a run.
+// as raw lines in the evidence. The record goes to `rebuild/captures/guest/`
+// (`lib/guest-capture.ts`). It is provisional unless the run had no problem and
+// its clone was deleted (`withGuestMark`).
 //
 // Usage:
 //   bun scripts/rebuild/102-guest-runtime-capture.ts --run --app reference|candidate
 //     [--sessions on] [--entry-shell bash] --ssh <target> --work <scratch dir>
 //     --forbid <user>,<host> --verify <YENVerify.app>
-//   bun scripts/rebuild/102-guest-runtime-capture.ts --mark [--forbid <user>,<host>]
 //   bun scripts/rebuild/102-guest-runtime-capture.ts [--check] [--forbid <user>,<host>]
 
 import { spawnSync } from "node:child_process";
@@ -50,7 +45,6 @@ import {
 	type CaptureRole,
 	GUEST_CAPTURE_DIR,
 	guestCapturePath,
-	releaseDomainOf,
 } from "./lib/guest-capture";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, RUN_DIR } from "./lib/guest-run";
@@ -85,19 +79,6 @@ export function runIdOf(mode: GuestMode): string {
 	return mode.entryShell === "bash" ? "rc-bash" : "rc-off";
 }
 
-/**
- * The stand-in release domain's content (`defaults read`, kept raw in the
- * evidence), its plist size and its top-level keys, read before the launch and
- * after the run, so the record shows what the copy wrote there.
- */
-const DOMAIN_STATE = `domain_state() {
-  f="$HOME/Library/Preferences/com.yenchat.yen.plist"
-  if defaults read com.yenchat.yen > "${RC}/domain-$1.txt" 2>&1; then echo "release_domain_$1=present"; else echo "release_domain_$1=absent"; fi
-  if [ -e "$f" ]; then echo "release_domain_$1_bytes=$(stat -f %z "$f")"; else echo "release_domain_$1_bytes=none"; fi
-  echo "release_domain_$1_keys=$(sed -nE 's/^    "?([^" ][^"=]*[^" =]|[^" =])"? = .*/\\1/p' "${RC}/domain-$1.txt" | sort | paste -s -d, -)"
-}
-`;
-
 function toolsScript(sha: string): string {
 	return `set -e
 cd "${RUN_DIR}"
@@ -107,7 +88,6 @@ tar -xzf tools.tgz -C "${RC}/tools"
 echo "bun=$("${RC}/tools/bun" --version)"
 if [ -e /Applications/YEN.app ] || ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
 if xcode-select -p > /dev/null 2>&1; then echo "developer_tools=present"; else echo "developer_tools=absent"; fi
-${DOMAIN_STATE}domain_state before
 echo "marker=rc-tools"
 `;
 }
@@ -160,7 +140,6 @@ echo "marker=rc-capture"
  */
 function logsScript(): string {
 	return `cd "${RC}"
-${DOMAIN_STATE}domain_state after
 pid=$(sed -n 's/^RAN|runtime-launch|pid=\\([0-9]*\\).*/\\1/p' capture.log | head -1)
 m=$(( ( $(date +%s) - $(cat t0) ) / 60 + 2 ))
 log show --last "\${m}m" --info --style compact --predicate 'subsystem == "com.apple.TCC"' > tcc-all.txt 2> tcc-err.txt
@@ -181,7 +160,7 @@ log show --last "\${m}m" --info --style compact --predicate 'process == "yenveri
 echo "reload_signal_lines=$(wc -l < reload-log.txt | tr -d ' ')"
 echo "clt_installer_processes=$(ps -A -o comm= | grep -c 'Install Command Line Developer Tools')"
 echo "yenverify_left=$(ps -A -o comm= | grep -c '/yenverify$')"
-tar -czf "${RUN_DIR}/evidence.tgz" capture.log domain-before.txt domain-after.txt tcc-err.txt tcc-ax.txt tcc-ax-ids.txt tcc-ax-msg.txt tcc-copy.txt reload-log.txt work
+tar -czf "${RUN_DIR}/evidence.tgz" capture.log tcc-err.txt tcc-ax.txt tcc-ax-ids.txt tcc-ax-msg.txt tcc-copy.txt reload-log.txt work
 echo "marker=rc-logs"
 `;
 }
@@ -337,27 +316,23 @@ function runOne(forbid: string[]): void {
 	) as Record<string, unknown>;
 	const record = canonicalJson(
 		withFactsDigest(
-			withGuestMark(
-				{
-					...capture,
-					guest: {
-						baseline: DEFAULT_BASELINE,
-						cleanup: ran.after,
-						clone: runId,
-						copy: {
-							commit: seen["rc-app"]?.verify_commit,
-							exe_sha256: seen["rc-app"]?.verify_exe_sha256,
-							team: seen["rc-app"]?.verify_team,
-							version: seen["rc-app"]?.verify_version,
-						},
-						generator: "scripts/rebuild/102-guest-runtime-capture.ts --run",
-						host_before: hostBefore,
-						release_domain: releaseDomainOf(seen),
-						steps: ran.steps,
+			withGuestMark({
+				...capture,
+				guest: {
+					baseline: DEFAULT_BASELINE,
+					cleanup: ran.after,
+					clone: runId,
+					copy: {
+						commit: seen["rc-app"]?.verify_commit,
+						exe_sha256: seen["rc-app"]?.verify_exe_sha256,
+						team: seen["rc-app"]?.verify_team,
+						version: seen["rc-app"]?.verify_version,
 					},
+					generator: "scripts/rebuild/102-guest-runtime-capture.ts --run",
+					host_before: hostBefore,
+					steps: ran.steps,
 				},
-				REPO_ROOT,
-			),
+			}),
 		),
 	);
 	const findings = privateTokenFindings(record, {
@@ -388,37 +363,6 @@ function guestRecordFiles(): string[] {
 		: [];
 }
 
-/** Each committed guest record with its mark derived again from its own facts; the run's facts are unchanged. */
-function mark(forbid: string[]): void {
-	const dir = join(REPO_ROOT, GUEST_CAPTURE_DIR);
-	const files = guestRecordFiles();
-	if (files.length === 0) throw new Error(`no guest records in ${dir}`);
-	const marks: string[] = [];
-	for (const file of files) {
-		const record = JSON.parse(readFileSync(join(dir, file), "utf8")) as Record<
-			string,
-			unknown
-		>;
-		if (record.facts_sha256 !== factsDigest(record))
-			throw new Error(`${file}: facts_sha256 differs from the record`);
-		const text = canonicalJson(
-			withFactsDigest(withGuestMark(record, REPO_ROOT)),
-		);
-		const findings = privateTokenFindings(text, {
-			privacy: machinePrivacyContext(),
-			forbid,
-		});
-		if (findings.length > 0)
-			throw new Error(`${file}: ${findings.map((f) => f.problem).join(", ")}`);
-		writeFileSync(join(dir, file), text);
-		const capture = JSON.parse(text).capture as Record<string, unknown>;
-		marks.push(`${file}:provisional=${String(capture.provisional)}`);
-	}
-	console.log(
-		`RAN|guest-runtime-capture|mark records=${files.length} ${marks.join(" ")}`,
-	);
-}
-
 /** Every committed guest record: its digest, its guest marker, the mark its facts give and no private token. */
 function check(forbid: string[]): void {
 	const dir = join(REPO_ROOT, GUEST_CAPTURE_DIR);
@@ -432,7 +376,7 @@ function check(forbid: string[]): void {
 			problems.push(`${file}: facts_sha256 differs from the record`);
 		if (capture?.host !== "guest")
 			problems.push(`${file}: capture.host is not guest`);
-		const derived = withGuestMark(record, REPO_ROOT).capture;
+		const derived = withGuestMark(record).capture;
 		if (canonicalJson(derived) !== canonicalJson(capture))
 			problems.push(
 				`${file}: capture's mark differs from the one its facts give`,
@@ -451,6 +395,5 @@ function check(forbid: string[]): void {
 if (import.meta.main) {
 	const forbid = forbidFromArgs();
 	if (process.argv.includes("--run")) runOne(forbid);
-	else if (process.argv.includes("--mark")) mark(forbid);
 	else check(forbid);
 }

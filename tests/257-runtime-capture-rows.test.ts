@@ -15,7 +15,11 @@ import {
 
 const root = join(import.meta.dir, "..");
 const GUEST_OFF = "rebuild/captures/guest/candidate-runtime.json";
-const captureOff = loadRuntimeCapture(root, GUEST_OFF);
+/** The sessions-off record as a run that left the operator's state alone. */
+const captureOff: RuntimeCapture = {
+	...loadRuntimeCapture(root, GUEST_OFF),
+	operator_state: { changed_paths: 0, changed: [] },
+};
 
 describe("runtime capture judges", () => {
 	test("the guest sessions-off record backs these rows", () => {
@@ -143,19 +147,18 @@ describe("runtime capture judges", () => {
 	});
 
 	test("EID-xtversion takes the engine's three-part form of the app's own version", () => {
-		const base = loadRuntimeCapture(root, GUEST_OFF);
 		const findings = (version: string, engine: string) =>
 			runtimeCaptureFindings(
 				{
-					...base,
+					...captureOff,
 					shell: {
-						...base.shell,
+						...captureOff.shell,
 						replies: {
-							...base.shell.replies,
+							...captureOff.shell.replies,
 							xtversion: `\\x1bP>|yen ${engine}\\x1b\\`,
 						},
 						yen_variables: {
-							...base.shell.yen_variables,
+							...captureOff.shell.yen_variables,
 							YEN_VERSION: version,
 						},
 					},
@@ -172,15 +175,14 @@ describe("runtime capture judges", () => {
 	test("the shell features are 2.000's defaults and the fixture's sudo: no cursor", () => {
 		// The shell-integration-cursor-default patch turns the engine's cursor
 		// feature off (tests/457), so the prompt keeps the Settings cursor.
-		const base = loadRuntimeCapture(root, GUEST_OFF);
 		const findings = (features: string) =>
 			runtimeCaptureFindings(
 				{
-					...base,
+					...captureOff,
 					shell: {
-						...base.shell,
+						...captureOff.shell,
 						yen_variables: {
-							...base.shell.yen_variables,
+							...captureOff.shell.yen_variables,
 							YEN_SHELL_FEATURES: features,
 						},
 					},

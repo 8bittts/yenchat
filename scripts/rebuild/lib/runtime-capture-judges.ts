@@ -5,7 +5,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { engineVersion } from "./engine-version";
-import { RELEASE_DOMAIN_PLIST, type ReleaseDomainFacts } from "./guest-capture";
 
 export interface RuntimeCapture {
 	copy: { bundle_identifier: string };
@@ -20,20 +19,13 @@ export interface RuntimeCapture {
 	/** A guest record's capture block (`lib/guest-capture.ts`); host records carry no host "guest". */
 	capture?: {
 		host?: string;
-		isolation_record?: string;
 		run_problems?: string[];
 		provisional?: boolean;
 	};
 	/** A guest record's runner block (`102-guest-runtime-capture.ts`). */
 	guest?: {
 		cleanup?: { deleted?: boolean | undefined };
-		release_domain?: {
-			before?: ReleaseDomainFacts;
-			after?: ReleaseDomainFacts;
-		};
 	};
-	/** Not in the record: the judgment of its named isolation record, attached by `loadRuntimeCapture`. */
-	guest_isolation?: { domain?: string | undefined };
 	process: { descendants?: string[] };
 	shell: {
 		credential_names_seen?: number;
@@ -103,167 +95,20 @@ function treeNames(tree: string[], needle: string): boolean {
 	);
 }
 
-/**
- * The named cause for the run guard's one changed path in a guest run: the
- * copy's Dock tile plug-in writes the stand-in release domain, which a guest
- * cannot isolate. It holds only when the record proves all of it: the changed
- * paths are exactly the release plist; the domain was absent before the launch
- * or held only the keys it holds after plus CustomYENIcon; it gained no key;
- * both readings and the plist's size after are recorded; and the app's guest
- * isolation record judges the domain not isolated. A host record never meets
- * it, because there the domain is the operator's own.
- */
-export const DOCK_TILE_RELEASE_DOMAIN = "dock-tile-release-domain";
-const DOCK_TILE_REMOVED_KEY = "CustomYENIcon";
+export const loadRuntimeCapture = (
+	root: string,
+	path: string,
+): RuntimeCapture =>
+	JSON.parse(readFileSync(join(root, path), "utf8")) as RuntimeCapture;
 
-function readingProblems(
-	label: string,
-	facts: ReleaseDomainFacts | undefined,
-): string[] {
-	if (!facts) return [`no ${label} reading`];
-	const out: string[] = [];
-	if (facts.state !== "present" && facts.state !== "absent")
-		out.push(`no ${label} state`);
-	if (facts.keys === null || !Array.isArray(facts.keys))
-		out.push(`no ${label} keys`);
-	if (facts.state === "present" && typeof facts.bytes !== "number")
-		out.push(`no ${label} plist size`);
-	return out;
-}
-
-function keyProblems(
-	before: ReleaseDomainFacts,
-	after: ReleaseDomainFacts,
-): string[] {
-	const had = new Set(before.state === "present" ? (before.keys ?? []) : []);
-	const has = new Set(after.state === "present" ? (after.keys ?? []) : []);
-	const gained = [...has].filter((k) => !had.has(k));
-	const lost = [...had].filter(
-		(k) => !has.has(k) && k !== DOCK_TILE_REMOVED_KEY,
-	);
-	return [
-		...(gained.length > 0 ? [`the domain gained ${gained.join(", ")}`] : []),
-		...(lost.length > 0 ? [`the domain lost ${lost.join(", ")}`] : []),
-	];
-}
-
-/** Why the cause does not hold for this record; empty when it holds. */
-export function dockTileReleaseDomainCause(r: RuntimeCapture): string[] {
-	if (r.capture?.host !== "guest") return ["the record is not a guest record"];
-	const out: string[] = [];
-	const changed = r.operator_state.changed;
-	if (
-		!Array.isArray(changed) ||
-		changed.length !== 1 ||
-		changed[0] !== RELEASE_DOMAIN_PLIST ||
-		r.operator_state.changed_paths !== 1
-	)
-		out.push(
-			`the changed paths are ${Array.isArray(changed) ? changed.join(", ") : "not recorded"}, not only ${RELEASE_DOMAIN_PLIST}`,
-		);
-	const domain = r.guest?.release_domain;
-	const readings = [
-		...readingProblems("before", domain?.before),
-		...readingProblems("after", domain?.after),
-	];
-	out.push(...readings);
-	if (readings.length === 0 && domain?.before && domain.after)
-		out.push(...keyProblems(domain.before, domain.after));
-	if (r.guest_isolation?.domain !== "not-isolated")
-		out.push(
-			`the isolation record judges the domain ${String(r.guest_isolation?.domain ?? "nothing")}, not not-isolated`,
-		);
-	return out;
-}
-
-/** The record with a guest record's isolation judgment attached from the file it names. */
-function attachGuestIsolation(r: RuntimeCapture, root: string): RuntimeCapture {
-	const named = r.capture?.host === "guest" ? r.capture.isolation_record : "";
-	if (!named) return r;
-	const iso = JSON.parse(readFileSync(join(root, named), "utf8")) as {
-		judgment?: { domain?: string };
-	};
-	return { ...r, guest_isolation: { domain: iso.judgment?.domain } };
-}
-
-/** A capture record, with a guest record's isolation judgment attached from the file it names. */
-export function loadRuntimeCapture(root: string, path: string): RuntimeCapture {
-	const r = JSON.parse(
-		readFileSync(join(root, path), "utf8"),
-	) as RuntimeCapture;
-	return attachGuestIsolation(r, root);
-}
-
-/** The run problems the copy's write of the release plist gives a guest run: the capture's line, then the run guard's. */
-export const GUEST_RUN_GUARD_LINES = [
-	`operator state changed: ${RELEASE_DOMAIN_PLIST}`,
-	`run guard: operator root changed: $HOME/${RELEASE_DOMAIN_PLIST}`,
-] as const;
-
-export interface GuestMark {
-	provisional: boolean;
-	explained_by: { cause: string; problems: string[] } | null;
-}
-
-/**
- * A guest record's provisional mark: false only when the clone was deleted and
- * every run problem is one of the run guard's two lines for the release plist,
- * explained by dock-tile-release-domain from the record's own facts. Any other
- * problem, an unmet condition or a missing cleanup fact keeps the mark.
- */
-export function guestMark(r: RuntimeCapture): GuestMark {
-	const problems = r.capture?.run_problems ?? [];
-	const deleted = r.guest?.cleanup?.deleted === true;
-	const known: readonly string[] = GUEST_RUN_GUARD_LINES;
-	if (!deleted) return { provisional: true, explained_by: null };
-	if (problems.length === 0) return { provisional: false, explained_by: null };
-	const explained =
-		problems.every((p) => known.includes(p)) &&
-		dockTileReleaseDomainCause(r).length === 0;
-	return explained
-		? {
-				provisional: false,
-				explained_by: {
-					cause: DOCK_TILE_RELEASE_DOMAIN,
-					problems: [...problems],
-				},
-			}
-		: { provisional: true, explained_by: null };
-}
-
-/** The record with its capture block's mark derived from its facts and the isolation record it names; the run problems stay. */
+/** The record with its mark: provisional unless the run had no problem and its clone was deleted. */
 export function withGuestMark(
 	record: Record<string, unknown>,
-	root: string,
 ): Record<string, unknown> {
-	const { guest_isolation: _attached, ...plain } = record;
-	const mark = guestMark(
-		attachGuestIsolation(plain as unknown as RuntimeCapture, root),
-	);
-	const { explained_by: _old, ...capture } = (plain.capture ?? {}) as Record<
-		string,
-		unknown
-	>;
-	return {
-		...plain,
-		capture: {
-			...capture,
-			provisional: mark.provisional,
-			...(mark.explained_by ? { explained_by: mark.explained_by } : {}),
-		},
-	};
-}
-
-function operatorStateFindings(r: RuntimeCapture): string[] {
-	if (r.operator_state.changed_paths === 0) return [];
-	const unmet = dockTileReleaseDomainCause(r);
-	if (unmet.length === 0) return [];
-	const out = [
-		`operator state changed (${r.operator_state.changed_paths} paths)`,
-	];
-	if (r.capture?.host === "guest")
-		out.push(`${DOCK_TILE_RELEASE_DOMAIN} does not hold: ${unmet.join("; ")}`);
-	return out;
+	const { capture, guest } = record as unknown as Partial<RuntimeCapture>;
+	const clean =
+		capture?.run_problems?.length === 0 && guest?.cleanup?.deleted === true;
+	return { ...record, capture: { ...capture, provisional: !clean } };
 }
 
 function captureHygiene(r: RuntimeCapture): string[] {
@@ -277,7 +122,10 @@ function captureHygiene(r: RuntimeCapture): string[] {
 		out.push(`yenverify_left is ${r.cleanup.yenverify_left}`);
 	if (r.cleanup.preferences_restored !== true)
 		out.push("preferences were not restored");
-	out.push(...operatorStateFindings(r));
+	if (r.operator_state.changed_paths !== 0)
+		out.push(
+			`operator state changed (${r.operator_state.changed_paths} paths)`,
+		);
 	return out;
 }
 

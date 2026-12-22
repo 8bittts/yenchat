@@ -1138,7 +1138,7 @@ function writeCapture(
 	const text = canonicalJson(
 		withFactsDigest({
 			...withChangedPaths(record, changed),
-			capture: guestCaptureBlock(problems, captureRole()),
+			capture: guestCaptureBlock(problems),
 		}),
 	);
 	writeFileSync(join(state.runDir, "capture.json"), text);
