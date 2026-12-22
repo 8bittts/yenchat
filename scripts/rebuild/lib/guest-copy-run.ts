@@ -3,7 +3,13 @@
 // checked and packed here before the guest host is asked for anything, then
 // pushed into one clone of the guest baseline, where the run's steps follow.
 
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { DEFAULT_BASELINE } from "../19-guest-baseline";
@@ -44,6 +50,7 @@ export function copyInput(run: string, commit: string): CopyInput {
 	requireSafe(target, DEFAULT_BASELINE);
 	requireSafe(target, clone);
 	const verify = argValue("--verify") ?? "";
+	if (!existsSync(verify)) throw new Error(`no verify copy at ${verify}`);
 	assertVerifyCopy(verify);
 	const bundle = realpathSync(verify);
 	if (basename(bundle) !== VERIFY_COPY)
