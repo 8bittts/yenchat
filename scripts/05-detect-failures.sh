@@ -468,27 +468,9 @@ if [ -f "$VERSION_JSON" ]; then
     RELEASE_DMG="$RELEASE_FILES/$DMG_FILENAME"
     DMG_SHA256_FILE="$RELEASE_FILES/${DMG_FILENAME}.sha256"
 
-    if command -v jq >/dev/null 2>&1; then
-        VERSION_URL=$(jq -r '.url // ""' "$VERSION_JSON" 2>/dev/null || echo "")
-        VERSION_SHA256=$(jq -r '.sha256 // ""' "$VERSION_JSON" 2>/dev/null || echo "")
-    elif command -v python3 >/dev/null 2>&1; then
-        VERSION_META=$(python3 - "$VERSION_JSON" <<'PY' 2>/dev/null || true
-import json
-import sys
-
-path = sys.argv[1]
-with open(path, "r", encoding="utf-8") as handle:
-    payload = json.load(handle)
-print((payload.get("url") or "").strip())
-print((payload.get("sha256") or "").strip())
-PY
-        )
-        VERSION_URL=$(echo "$VERSION_META" | sed -n '1p')
-        VERSION_SHA256=$(echo "$VERSION_META" | sed -n '2p')
-    else
-        VERSION_URL=$(grep '"url"' "$VERSION_JSON" | sed -nE 's/.*"url"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)
-        VERSION_SHA256=$(grep '"sha256"' "$VERSION_JSON" | sed -nE 's/.*"sha256"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)
-    fi
+    # An absent field stays empty, and check 1 fails on it.
+    VERSION_URL=$(get_version_json_string "$VERSION_JSON" url 2>/dev/null || true)
+    VERSION_SHA256=$(get_version_json_string "$VERSION_JSON" sha256 2>/dev/null || true)
 else
     fail "version.json not found"
     VERSION=""
@@ -803,7 +785,7 @@ NESTED_IDS
     set_required_app_bins
     ARM64_ONLY_BINS=0
     for bin_name in "${REQUIRED_APP_BINS[@]}"; do
-        BIN_PATH="$RESOURCES/bin/$(required_app_bin_path "$bin_name")"
+        BIN_PATH="$RESOURCES/bin/$bin_name"
         [ -f "$BIN_PATH" ] || continue
         if assert_arm64_only_binary "$BIN_PATH"; then
             ARM64_ONLY_BINS=$((ARM64_ONLY_BINS + 1))
@@ -1106,9 +1088,8 @@ if [ -d "$BUILT_APP" ]; then
 
     set_required_app_bins
     for bin_name in "${REQUIRED_APP_BINS[@]}"; do
-        BIN_REL_PATH=$(required_app_bin_path "$bin_name")
-        BIN_PATH="$BUILT_APP/Contents/Resources/bin/$BIN_REL_PATH"
-        [ -f "$BIN_PATH" ] || { fail "Bundled binary missing for signature verification: $BIN_REL_PATH"; continue; }
+        BIN_PATH="$BUILT_APP/Contents/Resources/bin/$bin_name"
+        [ -f "$BIN_PATH" ] || { fail "Bundled binary missing for signature verification: $bin_name"; continue; }
         if codesign --verify --strict "$BIN_PATH" >/dev/null 2>&1; then
             SIGNED_TOOLS=$((SIGNED_TOOLS + 1))
         else

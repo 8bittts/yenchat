@@ -11,8 +11,3 @@ set_required_app_bins() {
         "yen-svgthumb"
     )
 }
-
-required_app_bin_path() {
-    local bin_name="$1"
-    echo "$bin_name"
-}

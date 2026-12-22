@@ -125,7 +125,7 @@ verify_bundled_pin() {
     name=$(vendor_manifest_field "$1" "$2")
     pin=$(baseline_value "$3" "$(vendor_baseline_path "$REPO_ROOT" "$1")" || true)
     printf '%s\n' "$pin" | grep -Eq '^[0-9a-f]{64}$' || fail "Baseline pins no digest for bundled binary: $name"
-    bundled="$BIN_DIR/$(required_app_bin_path "$name")"
+    bundled="$BIN_DIR/$name"
     if [ "$(file_sha256 "$bundled")" != "$pin" ]; then
         vendored=$("vendor_${2}_path" "$REPO_ROOT" "$1")
         if [ ! -f "$vendored" ] || [ "$(file_sha256 "$vendored")" != "$pin" ]; then
@@ -145,7 +145,7 @@ declared_macho() {
         [ "$rel" = "$known" ] && return 0
     done
     for known in "${REQUIRED_APP_BINS[@]}"; do
-        [ "$rel" = "Contents/Resources/bin/$(required_app_bin_path "$known")" ] && return 0
+        [ "$rel" = "Contents/Resources/bin/$known" ] && return 0
     done
     return 1
 }
@@ -241,12 +241,11 @@ if [ -n "$APP_PATH" ]; then
     [ -d "$BIN_DIR" ] || fail "Bundled app missing Resources/bin directory"
 
     for app_bin in "${REQUIRED_APP_BINS[@]}"; do
-        app_bin_path=$(required_app_bin_path "$app_bin")
-        [ -f "$BIN_DIR/$app_bin_path" ] || fail "Bundled app missing binary: $app_bin_path"
-        [ -x "$BIN_DIR/$app_bin_path" ] || fail "Bundled app binary is not executable: $app_bin_path"
+        [ -f "$BIN_DIR/$app_bin" ] || fail "Bundled app missing binary: $app_bin"
+        [ -x "$BIN_DIR/$app_bin" ] || fail "Bundled app binary is not executable: $app_bin"
         # lipo -archs, not `file | grep arm64` — the latter also passes a fat
         # binary that carries another slice beside arm64.
-        assert_arm64_only_binary "$BIN_DIR/$app_bin_path" \
+        assert_arm64_only_binary "$BIN_DIR/$app_bin" \
             || fail "Bundled app binary is not arm64-only: $app_bin"
         APP_BINS_VERIFIED=$((APP_BINS_VERIFIED + 1))
     done
