@@ -343,7 +343,7 @@ final class TokenUsageMenu: NSObject {
         let tools = pending
         let day = displayedDay
         pending.removeAll()
-        let task = Task.detached(priority: .utility) { [index] in
+        worker = TokenUsageIndex.inBackground { [index] in
             let counts = (try? index.read(tools: tools, changes: paths)) ?? [:]
             var plans: [TokenTool: [TokenPlanMeter]] = [:]
             for tool in tools {
@@ -357,10 +357,7 @@ final class TokenUsageMenu: NSObject {
             return TokenMenuReading(counts: counts,
                                     workspace: tools.contains(.openCode) ? TokenLocalPlans.openCodeWorkspace(home: index.home) : nil,
                                     plans: plans, projects: (try? index.projects()) ?? [:])
-        }
-        worker = task
-        Task { [weak self] in
-            let result = await task.value
+        } then: { [weak self] result in
             guard let self, self.active else { return }
             self.worker = nil
             if day == self.displayedDay {
@@ -399,13 +396,10 @@ final class TokenUsageMenu: NSObject {
     private func loadHistory() {
         guard active, historian == nil else { return }
         let day = displayedDay
-        let task = Task.detached(priority: .utility) { [index] () -> (days: [TokenTool: [Int]], rhythm: [Int])? in
+        historian = TokenUsageIndex.inBackground { [index] () -> (days: [TokenTool: [Int]], rhythm: [Int])? in
             guard let days = try? index.history() else { return nil }
             return (days, (try? index.rhythm()) ?? [])
-        }
-        historian = task
-        Task { [weak self] in
-            let result = await task.value
+        } then: { [weak self] result in
             guard let self, self.active else { return }
             self.historian = nil
             if day == self.displayedDay {

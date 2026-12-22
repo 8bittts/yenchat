@@ -487,6 +487,22 @@ struct TokenUsageIndexTests {
         #expect(try index.read(tools: [.openCode])[.openCode] == nil)
     }
 
+    /// The first read after an update takes half a minute, while the user's first shells start.
+    @MainActor @Test func aReadKeepsItsLowPriorityWhileTheMenuWaitsForIt() async {
+        let (results, finished) = AsyncStream<(priority: TaskPriority, onMain: Bool)>.makeStream()
+        _ = TokenUsageIndex.inBackground { () -> (priority: TaskPriority, onMain: Bool) in
+            Thread.sleep(forTimeInterval: 0.2)
+            return (Task.currentPriority, Thread.isMainThread)
+        } then: { finished.yield($0); finished.finish() }
+        var reads = 0
+        for await read in results {
+            reads += 1
+            #expect(read.priority == .utility)
+            #expect(!read.onMain)
+        }
+        #expect(reads == 1)
+    }
+
     /// Two reads of one index can overlap in the shipped menu: switching the
     /// menu off and on while a read runs starts a new read before the
     /// cancelled one has stopped. Neither may fail with "database is locked",

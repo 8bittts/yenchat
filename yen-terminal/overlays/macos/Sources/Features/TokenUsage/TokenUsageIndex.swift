@@ -82,6 +82,14 @@ struct TokenUsageIndex: Sendable {
         return result
     }
 
+    /// Runs a blocking read off the main thread and hands its result to the main actor.
+    static func inBackground<Value: Sendable>(_ read: @escaping @Sendable () -> Value,
+                                              then: @escaping @MainActor (Value) -> Void) -> Task<Value, Never> {
+        let task = Task.detached(priority: .utility) { read() }
+        Task { @MainActor in then(await task.value) }
+        return task
+    }
+
     /// Days of history before today. With today, the analytics view covers 90 days.
     static let historyDays = 89
 
