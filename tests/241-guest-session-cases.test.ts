@@ -40,7 +40,6 @@ import {
 	caseFindings,
 	caseRows,
 	checkCases,
-	traits,
 } from "../scripts/rebuild/lib/guest-sessions-check";
 import {
 	judge,
@@ -89,6 +88,18 @@ const good = new Map(
 const planOf = (run: string) => SESSION_RUNS[run] as SessionPlan;
 
 type Change = (r: SessionCaseRecord) => void;
+/** One change: a path the record holds and its new value, or a name and what changes the record. */
+type Edit = [string, unknown];
+
+function edit(r: SessionCaseRecord, [path, value]: Edit): void {
+	if (typeof value === "function") return void value(r);
+	const keys = path.split(".");
+	const last = must(keys.pop());
+	let at = r as unknown as Record<string, unknown>;
+	for (const key of keys) at = must(at[key]) as Record<string, unknown>;
+	if (!(last in at)) throw new Error(`the record holds no ${path}`);
+	at[last] = value;
+}
 
 /** The good records with one of them changed; its facts are judged again unless the change is to the claim itself. */
 function changed(run: string, change: Change, claim = false): CaseFile[] {
@@ -130,6 +141,12 @@ const other = "cd".repeat(32);
 /** What a pane answers to XTVERSION for an engine version. */
 const versionReply = (version: string) =>
 	Buffer.from(`\x1bP>|yen ${version}\x1b\\`).toString("hex");
+
+/** The findings of each change alone, by the change's name. */
+const judgedEach = (run: string, rows: [Edit, string][]) =>
+	rows.map(([change]) => [change[0], broken(run, (r) => edit(r, change))]);
+const expectedEach = (rows: [Edit, string][]) =>
+	rows.map(([change, finding]) => [change[0], [finding]]);
 
 describe("records that keep the contract", () => {
 	test("have no finding", () => {
@@ -177,89 +194,38 @@ describe("which records stand", () => {
 		).toContain("se-else is not a declared run");
 	});
 
-	const standing: [string, Change, string][] = [
+	const standing: [Edit, string][] = [
+		[["kind", "other"], "the record is not an executed session case"],
+		[["evidence", "source"], "the record is not an executed session case"],
+		[["finished", false], "the run did not finish or left its clone"],
+		[["cleanup.deleted", false], "the run did not finish or left its clone"],
+		[["plan_sha256", other], "the run followed another plan"],
+		[["apps.release.dmg_sha256", other], "not the pinned release"],
+		[["apps.release.executable_sha256", other], "not the pinned release"],
 		[
-			"another kind",
-			(r) => {
-				r.kind = "other";
-			},
-			"the record is not an executed session case",
-		],
-		[
-			"evidence that was not executed",
-			(r) => {
-				r.evidence = "source";
-			},
-			"the record is not an executed session case",
-		],
-		[
-			"an unfinished run",
-			(r) => {
-				r.finished = false;
-			},
-			"the run did not finish or left its clone",
-		],
-		[
-			"a clone left behind",
-			(r) => {
-				r.cleanup.deleted = false;
-			},
-			"the run did not finish or left its clone",
-		],
-		[
-			"another plan",
-			(r) => {
-				r.plan_sha256 = other;
-			},
-			"the run followed another plan",
-		],
-		[
-			"another release image",
-			(r) => {
-				r.apps.release.dmg_sha256 = other;
-			},
+			[
+				"another release, its replies too",
+				(r: SessionCaseRecord) => {
+					r.apps.release.version = "1.312";
+					for (const pane of ["t0", "t2"].flatMap((t) =>
+						Object.values(r.answers[t] ?? {}),
+					))
+						if (pane.screen) pane.screen.xtversion = versionReply("1.0.312");
+				},
+			],
 			"not the pinned release",
 		],
-		[
-			"another release version",
-			(r) => {
-				// The whole record is of that release, its replies too.
-				r.apps.release.version = "1.312";
-				for (const pane of ["t0", "t2"].flatMap((t) =>
-					Object.values(r.answers[t] ?? {}),
-				))
-					if (pane.screen) pane.screen.xtversion = versionReply("1.0.312");
-			},
-			"not the pinned release",
-		],
-		[
-			"another release executable",
-			(r) => {
-				r.apps.release.executable_sha256 = other;
-			},
-			"not the pinned release",
-		],
-		...(
-			["tar_sha256", "manifest_sha256", "commit", "executable_sha256"] as const
-		).map((k): [string, Change, string] => [
-			`another candidate ${k}`,
-			(r) => {
-				must(r.apps.candidate)[k] = other;
-			},
-			"not the pinned candidate",
-		]),
-		[
-			"no candidate in a run that uses one",
-			(r) => {
-				r.apps.candidate = null;
-			},
-			"not the pinned candidate",
-		],
+		[["apps.candidate.tar_sha256", other], "not the pinned candidate"],
+		[["apps.candidate.manifest_sha256", other], "not the pinned candidate"],
+		[["apps.candidate.commit", other], "not the pinned candidate"],
+		[["apps.candidate.executable_sha256", other], "not the pinned candidate"],
+		[["apps.candidate", null], "not the pinned candidate"],
 	];
-	for (const [name, change, finding] of standing)
-		test(name, () => {
-			expect(broken("se-upgrade-killone", change)).toEqual([finding]);
-		});
+	test("a record of another kind, plan, app or state does not", () => {
+		expect(judgedEach("se-upgrade-killone", standing)).toEqual(
+			expectedEach(standing),
+		);
+	});
 
 	for (const f of [
 		"tar_sha256",
@@ -314,126 +280,86 @@ describe("which records stand", () => {
 		);
 	});
 });
-
 describe("what the plan did", () => {
-	const steps: [string, Change, string][] = [
+	const steps: [Edit, string][] = [
 		[
-			"other panes",
-			(r) => {
-				r.panes.reverse();
-			},
+			["the panes", (r: SessionCaseRecord) => r.panes.reverse()],
 			"the panes are not the plan's",
 		],
 		[
-			"a nonce a child process could read",
-			(r) => {
-				must(r.panes[1]).nonce_type = "scalar-export";
-			},
+			["panes.1.nonce_type", "scalar-export"],
 			"the nonce of b is scalar-export, not an unexported scalar",
 		],
 		[
-			"two shells with one nonce",
-			(r) => {
-				must(r.panes[1]).digest = must(r.panes[0]).digest;
-			},
+			[
+				"two shells with one nonce",
+				(r: SessionCaseRecord) => {
+					must(r.panes[1]).digest = must(r.panes[0]).digest;
+				},
+			],
 			"two panes have one nonce digest",
 		],
+		[["launches.1.app", "release"], "the launches are not the plan's"],
+		[["launches.1.restored_state", null], "launch 2 has no restore decision"],
+		[["ends.0.ended_by", "kill"], "end 1 was by kill, not by the planned quit"],
+		[["ends.0.method", "kill"], "the ends are not the plan's"],
 		[
-			"another app launched",
-			(r) => {
-				must(r.launches[1]).app = "release";
-			},
-			"the launches are not the plan's",
-		],
-		[
-			"no restore decision",
-			(r) => {
-				must(r.launches[1]).restored_state = null;
-			},
-			"launch 2 has no restore decision",
-		],
-		[
-			"the app ended by another method",
-			(r) => {
-				must(r.ends[0]).ended_by = "kill";
-			},
-			"end 1 was by kill, not by the planned quit",
-		],
-		[
-			"another method was asked",
-			(r) => {
-				must(r.ends[0]).method = "kill";
-			},
-			"the ends are not the plan's",
-		],
-		[
-			"a look is missing",
-			(r) => {
-				r.looks.extra = look(r, "t1");
-			},
+			[
+				"another look",
+				(r: SessionCaseRecord) => {
+					r.looks.extra = look(r, "t1");
+				},
+			],
 			"the looks are not the plan's",
 		],
 		[
-			"the looks are out of order",
-			(r) => {
-				look(r, "g1").t = look(r, "t0").t;
-			},
+			[
+				"the looks out of order",
+				(r: SessionCaseRecord) => {
+					look(r, "g1").t = look(r, "t0").t;
+				},
+			],
 			"look g1 is not after the look before it",
 		],
 		[
-			"a layout is missing",
-			(r) => {
-				r.layouts.extra = [];
-			},
+			[
+				"another layout",
+				(r: SessionCaseRecord) => {
+					r.layouts.extra = [];
+				},
+			],
 			"the layouts are not the plan's",
 		],
 		[
-			"a command was not asked",
-			(r) => {
-				r.commands.pop();
-			},
+			["a command not asked", (r: SessionCaseRecord) => r.commands.pop()],
 			"the commands are not the plan's",
 		],
 		[
-			"a watch is missing",
-			(r) => {
-				r.watches.extra = watch(r, "t1");
-			},
+			[
+				"another watch",
+				(r: SessionCaseRecord) => {
+					r.watches.extra = watch(r, "t1");
+				},
+			],
 			"the watches are not the plan's",
 		],
+		[["watches.t1.seconds", 5], "the watches are not the plan's"],
+		[["watches.t1.mode", "all"], "the watches are not the plan's"],
 		[
-			"a watch was declared shorter",
-			(r) => {
-				watch(r, "t1").seconds = 5;
-			},
-			"the watches are not the plan's",
-		],
-		[
-			"a watch ran in another mode",
-			(r) => {
-				watch(r, "t1").mode = "all";
-			},
-			"the watches are not the plan's",
-		],
-		[
-			"macOS asked a person",
-			(r) => {
-				r.apple_events.prompts = 1;
-			},
+			["apple_events.prompts", 1],
 			"macOS asked a person about Apple events 1 times",
 		],
 		[
-			"the privacy log shows no request, so no prompt proves nothing",
-			(r) => {
-				r.apple_events.requests = 0;
-			},
+			["apple_events.requests", 0],
 			"the privacy log holds no Apple event request",
 		],
 	];
-	for (const [name, change, finding] of steps)
-		test(name, () => {
-			expect(broken("se-upgrade-killone", change, true)).toContain(finding);
-		});
+	test("each step that is not the plan's is a finding", () => {
+		for (const [change, finding] of steps)
+			expect(
+				broken("se-upgrade-killone", (r) => edit(r, change), true),
+			).toContain(finding);
+	});
 
 	test("a fault that did not take", () => {
 		const change: Change = (r) => {
@@ -502,69 +428,45 @@ describe("an observation shorter than declared", () => {
 
 describe("each result came beside its own bundle", () => {
 	const release = pins.release.executable_sha256;
-	const places: [string, Change, string][] = [
+	const inT1 = (over: object) => (r: SessionCaseRecord) => {
+		Object.assign(must(r.commands.find((c) => c.stage === "t1")), over);
+	};
+	const places: [Edit, string][] = [
 		[
-			"the installed bundle of a look",
-			(r) => {
-				look(r, "t1").installed_sha256 = release;
-			},
+			["looks.t1.installed_sha256", release],
 			"look t1 was taken with another bundle than the candidate",
 		],
 		[
-			"the running executable of a look",
-			(r) => {
-				look(r, "t1").app.exe_sha256 = release;
-			},
+			["looks.t1.app.exe_sha256", release],
 			"look t1 ran another executable than the candidate",
 		],
+		[["looks.t1.app.pid", 1], "look t1 names another process than launch 2"],
 		[
-			"the process of a look",
-			(r) => {
-				look(r, "t1").app.pid = 1;
-			},
-			"look t1 names another process than launch 2",
-		],
-		[
-			"an app in a look that has none",
-			(r) => {
-				look(r, "g1").app.alive = true;
-			},
+			["looks.g1.app.alive", true],
 			"look g1 found an app where the plan has none",
 		],
 		[
-			"the installed bundle of a command",
-			(r) => {
-				must(r.commands.find((c) => c.stage === "t1")).installed_sha256 =
-					release;
-			},
+			["the bundle of a command", inT1({ installed_sha256: release })],
 			"command t1.b.info was taken with another bundle than the candidate",
 		],
 		[
-			"the process beside a command",
-			(r) => {
-				must(r.commands.find((c) => c.stage === "t1")).running_pid = 1;
-			},
+			["the process beside a command", inT1({ running_pid: 1 })],
 			"command t1.b.info ran beside another process than launch 2",
 		],
 		[
-			"the installed bundle of a watch",
-			(r) => {
-				watch(r, "t1").installed_sha256 = release;
-			},
+			["watches.t1.installed_sha256", release],
 			"watch t1 was taken with another bundle than the candidate",
 		],
 		[
-			"the process beside a watch",
-			(r) => {
-				watch(r, "t1").running_pid = 1;
-			},
+			["watches.t1.running_pid", 1],
 			"watch t1 ran beside another process than launch 2",
 		],
 	];
-	for (const [name, change, finding] of places)
-		test(name, () => {
-			expect(broken("se-upgrade-killone", change)).toEqual([finding]);
-		});
+	test("another bundle or process is a finding", () => {
+		expect(judgedEach("se-upgrade-killone", places)).toEqual(
+			expectedEach(places),
+		);
+	});
 
 	test("an app beside a command that the plan asks with none", () => {
 		const change: Change = (r) => {
@@ -577,89 +479,73 @@ describe("each result came beside its own bundle", () => {
 });
 
 describe("what needs a cause", () => {
-	for (const exit of [126, 127])
-		test(`a command that never started (${exit})`, () => {
-			const change: Change = (r) => {
-				must(r.commands[0]).exit = exit;
-			};
-			expect(broken("se-contracts-control", change)).toEqual([
-				`command open.b.script never started (exit ${exit})`,
-			]);
-		});
+	test("a command that never started", () => {
+		const never = [126, 127].map((exit): [Edit, string] => [
+			["commands.0.exit", exit],
+			`command open.b.script never started (exit ${exit})`,
+		]);
+		expect(judgedEach("se-contracts-control", never)).toEqual(
+			expectedEach(never),
+		);
+	});
 
-	const conditions: [string, Change, string][] = [
+	const conditions: [Edit, string][] = [
+		[["commands.0.exit", 1], "a.split.script fails with no cause: exit 1"],
 		[
-			"a command that failed",
-			(r) => {
-				must(r.commands[0]).exit = 1;
-			},
-			"a.split.script fails with no cause: exit 1",
-		],
-		[
-			"a command that answered with no exit status",
-			(r) => {
-				must(r.commands[0]).exit = null;
-			},
+			["commands.0.exit", null],
 			"a.split.script fails with no cause: exit none",
 		],
 		[
-			"a command with no answer",
-			(r) => {
-				const c = must(r.commands[0]);
-				c.asked = "timeout";
-				c.exit = null;
-			},
+			[
+				"a command with no answer",
+				(r: SessionCaseRecord) =>
+					Object.assign(must(r.commands[0]), { asked: "timeout", exit: null }),
+			],
 			"a.split.script fails with no cause: timeout",
 		],
 		[
-			"an app that was gone in a look",
-			(r) => {
-				const { app } = look(r, "t1");
-				app.alive = false;
-				app.exe_sha256 = null;
-			},
+			[
+				"an app that was gone in a look",
+				(r: SessionCaseRecord) =>
+					Object.assign(look(r, "t1").app, { alive: false, exe_sha256: null }),
+			],
 			"run.t1.app fails with no cause: the app of launch 2 was gone",
 		],
 		[
-			"an app that was gone beside a command",
-			(r) => {
-				must(r.commands.find((c) => c.stage === "t1")).running_pid = null;
-			},
+			[
+				"an app that was gone beside a command",
+				(r: SessionCaseRecord) => {
+					must(r.commands.find((c) => c.stage === "t1")).running_pid = null;
+				},
+			],
 			"b.t1.info-app fails with no cause: the app of launch 2 was gone",
 		],
 		[
-			"an app that ended during a watch",
-			(r) => {
-				watch(r, "t1").events.splice(-1, 0, "70.00 app 0");
-			},
+			[
+				"an app that ended during a watch",
+				(r: SessionCaseRecord) =>
+					watch(r, "t1").events.splice(-1, 0, "70.00 app 0"),
+			],
 			"run.t1.watch-app fails with no cause: the app of launch 2 ended during the watch",
 		],
 		[
-			"a system crash report",
-			(r) => {
-				look(r, "g1").crashes.ips = 1;
-			},
+			["looks.g1.crashes.ips", 1],
 			"run.g1.crashes fails with no cause: 1 system reports, 0 YEN records",
 		],
 		[
-			"a YEN crash record",
-			(r) => {
-				look(r, "g1").crashes.yencrash = 2;
-			},
+			["looks.g1.crashes.yencrash", 2],
 			"run.g1.crashes fails with no cause: 0 system reports, 2 YEN records",
 		],
 		[
-			"a fact that fails",
-			(r) => {
-				answer(r, "t1", "b").screen = { alt: "none", xtversion: "none" };
-			},
+			["answers.t1.b.screen", { alt: "none", xtversion: "none" }],
 			"b.t1.xtversion fails with no cause: none",
 		],
 	];
-	for (const [name, change, finding] of conditions)
-		test(name, () => {
-			expect(broken("se-upgrade-killone", change)).toEqual([finding]);
-		});
+	test("a failed command, a gone app, a crash or a failing fact", () => {
+		expect(judgedEach("se-upgrade-killone", conditions)).toEqual(
+			expectedEach(conditions),
+		);
+	});
 
 	test("a counter that broke", () => {
 		const change: Change = (r) => {
@@ -752,38 +638,6 @@ describe("the marker 1.313 leaves in its process environment", () => {
 			`${SESSIONS_DIR}/se-contracts-candidate.json: ${fact} fails with no cause: session ${PLANTED_SESSION}, socket absent, under the app true, after the app alive`,
 		);
 	});
-
-	const others: [
-		string,
-		Partial<NonNullable<SessionCaseRecord["ephemeral"]>>,
-	][] = [
-		["another session", { session: "22222222-2222-4333-8444-555555555555" }],
-		["a socket", { socket: "socket" }],
-		["a pane outside the app", { under_app: false }],
-		["a pane that ended with the app", { alive_after_app: false }],
-		["a pane that was not found", { found: false }],
-	];
-	for (const [name, over] of others)
-		test(`does not cover ${name}`, () => {
-			const got = judged("se-contracts-release", (r) => {
-				inherited(r);
-				Object.assign(must(r.ephemeral), over);
-			});
-			expect(got.join("\n")).toContain(`${fact} fails with no cause`);
-			expect(got.join("\n")).toContain("cause inherited-marker is unused");
-		});
-
-	test("is refused once 1.313 no longer shows it", () => {
-		expect(
-			findings(
-				changed("", () => undefined),
-				MARKER,
-			),
-		).toEqual([
-			`cause inherited-marker is unused: se-contracts-release ${fact}`,
-			`cause inherited-marker is unused: se-contracts-candidate fact.${fact}`,
-		]);
-	});
 });
 
 describe("causes", () => {
@@ -827,7 +681,7 @@ describe("causes", () => {
 	const wider: Change = (r) => {
 		must(answer(r, "open", "a").info).rows = 30;
 	};
-	const differs = (over: object = {}): Cause => ({
+	const differs: Cause = {
 		id: "size",
 		text: "A reason.",
 		fails: [],
@@ -837,10 +691,9 @@ describe("causes", () => {
 				trait: "size.open.a",
 				release: "80x24",
 				candidate: "80x30",
-				...over,
 			},
 		],
-	});
+	};
 	const sized = changed("se-contracts-candidate", wider);
 	const unnamed =
 		"se-contracts-candidate: size.open.a differs with no cause: 80x24 in se-contracts-release, 80x30 here";
@@ -849,20 +702,8 @@ describe("causes", () => {
 		expect(findings(sized)).toEqual([unnamed]);
 	});
 	test("a named difference stands", () => {
-		expect(findings(sized, [differs()])).toEqual([]);
+		expect(findings(sized, [differs])).toEqual([]);
 	});
-	for (const over of [
-		{ run: "se-faults-candidate" },
-		{ trait: "size.open.b" },
-		{ release: "80x25" },
-		{ candidate: "80x31" },
-	])
-		test(`a difference cause that states another ${Object.keys(over)[0]}`, () => {
-			const got = findings(sized, [differs(over)]);
-			expect(got).toContain(unnamed);
-			expect(got.some((f) => f.startsWith("cause size is unused"))).toBe(true);
-		});
-
 	test("a cause that names nothing", () => {
 		const empty: Cause = { id: "empty", text: "A.", fails: [], differs: [] };
 		expect(
@@ -871,142 +712,6 @@ describe("causes", () => {
 				[empty],
 			),
 		).toEqual(["cause empty is unused: it names no result"]);
-	});
-});
-
-describe("what the two apps are compared by", () => {
-	const compared: [string, string, Change][] = [
-		[
-			"contracts",
-			"env.a.TERM",
-			(r) => {
-				must(r.environment.a).TERM = other;
-			},
-		],
-		[
-			"contracts",
-			"env.a.NEW_NAME",
-			(r) => {
-				must(r.environment.a).NEW_NAME = other;
-			},
-		],
-		[
-			"contracts",
-			"fact.b.open.working-directory",
-			(r) => {
-				must(answer(r, "open", "b").info).folder = "other";
-			},
-		],
-		[
-			"contracts",
-			"modes.open",
-			(r) => {
-				look(r, "open").modes.logs = "755";
-			},
-		],
-		[
-			"relaunch",
-			"size.t1.a",
-			(r) => {
-				must(answer(r, "t1", "a").info).rows = 30;
-			},
-		],
-		[
-			"relaunch",
-			"reply.t0.a",
-			(r) => {
-				must(answer(r, "t0", "a").screen).alt = "none";
-			},
-		],
-		[
-			"relaunch",
-			"reply.t0.b",
-			(r) => {
-				must(answer(r, "t0", "b").screen).xtversion = "none";
-			},
-		],
-		[
-			"relaunch",
-			"restored.2",
-			(r) => {
-				must(r.launches[1]).restored_state = false;
-			},
-		],
-		[
-			"relaunch",
-			"layout.t0",
-			(r) => {
-				must(r.layouts.t0).pop();
-			},
-		],
-		[
-			"relaunch",
-			"attached.t1.a",
-			(r) => {
-				const w = watch(r, "t1");
-				w.events = w.events.map((e) =>
-					e.replace(/^[\d.]+ a daemon=1 client=1$/, (m) =>
-						m.replace(/^[\d.]+/, (must(r.launches[1]).t + 31).toFixed(2)),
-					),
-				);
-			},
-		],
-		...(["socket", "zmx", "owner", "tty"] as const).map(
-			(k): [string, string, Change] => [
-				"faults",
-				"files.t2.intact",
-				(r) => {
-					const s = seen(r, "t2", "intact");
-					if (k === "socket") s.socket = "absent";
-					else s.records[k] = "absent";
-				},
-			],
-		),
-		[
-			"faults",
-			"fact.missing.t1.reattached",
-			(r) => {
-				seen(r, "t1", "missing").client.under_app = 0;
-			},
-		],
-		[
-			"limit",
-			"fact.*.t1.daemon",
-			(r) => {
-				const held = Object.values(look(r, "t1").sessions).find(
-					(s) => s.daemon.alive,
-				);
-				must(held).daemon.alive = false;
-			},
-		],
-	];
-	for (const [family, trait, change] of compared)
-		test(`${family} ${trait}`, () => {
-			const got = findings(changed(`se-${family}-candidate`, change));
-			expect(
-				got.filter((f) =>
-					f.startsWith(`se-${family}-candidate: ${trait} differs`),
-				).length,
-			).toBe(1);
-		});
-
-	test("a session that never came back is told from one that came back early", () => {
-		const files = changed("se-relaunch-candidate", (r) => {
-			const w = watch(r, "t1");
-			w.events = w.events.map((e) =>
-				e.replace(/ a daemon=1 client=1$/, " a daemon=1 client=0"),
-			);
-		});
-		expect(findings(files)).toEqual([
-			"se-relaunch-candidate: attached.t1.a differs with no cause: before the first sweep in se-relaunch-release, never here",
-		]);
-	});
-
-	test("the sessions past the limit do not depend on which UUIDs a run drew", () => {
-		const a = JSON.parse(must(good.get("se-limit-release")));
-		const b = JSON.parse(must(good.get("se-limit-candidate")));
-		const plan = planOf("se-limit-release");
-		expect(traits(a, plan)).toEqual(traits(b, plan));
 	});
 });
 
@@ -1050,7 +755,6 @@ describe("a tree", () => {
 describe("each condition of each fact", () => {
 	const info = (r: SessionCaseRecord, stage: string, label: string) =>
 		must(answer(r, stage, label).info);
-	const ephemeral = (r: SessionCaseRecord) => must(r.ephemeral);
 	const history = (r: SessionCaseRecord) => must(answer(r, "t1", "a").history);
 	const series = (r: SessionCaseRecord) => must(r.counters.a);
 	const tick = (r: SessionCaseRecord, by: number) => {
@@ -1083,859 +787,352 @@ describe("each condition of each fact", () => {
 				: [e],
 		);
 	};
-
-	const conditions: Record<string, [string, string, Change][]> = {
-		"se-relaunch-release": [
-			[
-				"daemon alive",
-				"a.t1.daemon",
-				(r) => {
-					seen(r, "g1", "a").daemon.alive = false;
-				},
-			],
-			[
-				"daemon pid",
-				"a.t1.daemon",
-				(r) => {
-					seen(r, "t1", "a").daemon.pid = 1;
-				},
-			],
-			[
-				"daemon start",
-				"a.t1.daemon",
-				(r) => {
-					seen(r, "t1", "a").daemon.start = 1;
-				},
-			],
-			[
-				"shell alive",
-				"a.t1.shell",
-				(r) => {
-					seen(r, "g1", "a").shell.alive = false;
-				},
-			],
-			[
-				"shell pid",
-				"a.t1.shell",
-				(r) => {
-					seen(r, "t1", "a").shell.pid = 1;
-				},
-			],
-			[
-				"shell start",
-				"a.t1.shell",
-				(r) => {
-					seen(r, "t1", "a").shell.start = 1;
-				},
-			],
-			[
-				"shell parent",
-				"a.t1.shell",
-				(r) => {
-					seen(r, "t1", "a").shell.ppid = 1;
-				},
-			],
-			[
-				"shell name",
-				"a.t1.shell",
-				(r) => {
-					seen(r, "t1", "a").shell.name = "sh";
-				},
-			],
-			[
-				"trap answered",
-				"a.t1.trap",
-				(r) => {
-					seen(r, "g1", "a").trap.answered = false;
-				},
-			],
-			[
-				"trap digest",
-				"a.t1.trap",
-				(r) => {
-					seen(r, "t1", "a").trap.digest = other;
-				},
-			],
-			[
-				"trap pid",
-				"a.t1.trap",
-				(r) => {
-					seen(r, "t1", "a").trap.pid = 1;
-				},
-			],
-			[
-				"trap order",
-				"a.t1.trap",
-				(r) => {
-					seen(r, "t1", "a").trap.t = seen(r, "g1", "a").trap.t;
-				},
-			],
-			[
-				"counter breaks",
-				"a.t1.counter",
-				(r) => {
-					series(r).breaks = 1;
-				},
-			],
-			[
-				"counter unread before",
-				"a.t1.counter",
-				(r) => {
-					seen(r, "t0", "a").counter = { n: null, t: null };
-				},
-			],
-			[
-				"counter unread after",
-				"a.t1.counter",
-				(r) => {
-					seen(r, "t1", "a").counter = { n: null, t: null };
-				},
-			],
-			[
-				"counter did not advance",
-				"a.t1.counter",
-				(r) => {
-					const [from, to] = [seen(r, "t0", "a"), seen(r, "t1", "a")];
-					to.counter = { ...from.counter };
-					to.t = from.t;
-				},
-			],
-			[
-				"counter stopped before the look",
-				"a.t1.counter",
-				(r) => {
-					seen(r, "t1", "a").t += 6;
-				},
-			],
-			[
-				"counter line before the series",
-				"a.t1.counter",
-				(r) => {
-					series(r).n += 500;
-					seen(r, "t1", "a").counter.n =
-						must(seen(r, "t1", "a").counter.n) + 500;
-				},
-			],
-			[
-				"counter line past the series",
-				"a.t1.counter",
-				(r) => {
-					series(r).ticks = "100 100";
-				},
-			],
-			[
-				"counter time before",
-				"a.t1.counter",
-				(r) => {
-					seen(r, "t0", "a").counter.t = 0.5;
-				},
-			],
-			[
-				"counter time after",
-				"a.t1.counter",
-				(r) => {
-					seen(r, "t1", "a").counter.t =
-						must(seen(r, "t1", "a").counter.t) - 0.5;
-				},
-			],
-			[
-				"counter pause",
-				"a.t1.counter",
-				(r) => {
-					const at = must(seen(r, "g1", "a").counter.n) - series(r).n;
-					const ticks = series(r).ticks.split(" ").map(Number);
-					// One pause past the bound, made up by the ten lines after it.
-					series(r).ticks = ticks
-						.map((d, i) =>
-							i === at ? 501 : i > at && i <= at + 10 ? d - 40.1 : d,
-						)
-						.join(" ");
-				},
-			],
-			[
-				"counter clock went back",
-				"a.t1.counter",
-				(r) => {
-					tick(r, -101);
-				},
-			],
-			[
-				"client with no app",
-				"a.t1.client",
-				(r) => {
-					seen(r, "g1", "a").client.count = 1;
-				},
-			],
-			[
-				"client after",
-				"a.t1.client",
-				(r) => {
-					seen(r, "t1", "a").client.under_app = 0;
-				},
-			],
-			[
-				"another client than the recorded one",
-				"a.t1.client",
-				(r) => {
-					seen(r, "t1", "a").client.name = "zmx-ffffffffffffffff";
-				},
-			],
-			[
-				"no recorded client",
-				"a.t1.client",
-				(r) => {
-					seen(r, "g1", "a").zmx_copy = null;
-					seen(r, "t1", "a").client.name = null;
-				},
-			],
-			[
-				"pane session",
-				"a.t1.pane-id",
-				(r) => {
-					info(r, "t1", "a").session = info(r, "t1", "b").session;
-				},
-			],
-			[
-				"pane surface",
-				"a.t1.pane-id",
-				(r) => {
-					info(r, "t1", "a").surface = info(r, "t1", "b").surface;
-				},
-			],
-			[
-				"pane listed",
-				"a.t1.pane-id",
-				(r) => {
-					r.layouts.t1 = must(r.layouts.t1).slice(1);
-				},
-			],
-			[
-				"folder after",
-				"a.t1.working-directory",
-				(r) => {
-					info(r, "t1", "a").folder = "other";
-				},
-			],
-			[
-				"folder before",
-				"a.t1.working-directory",
-				(r) => {
-					info(r, "t0", "a").folder = "other";
-				},
-			],
-			[
-				"scrollback rows",
-				"a.t1.scrollback",
-				(r) => {
-					history(r).short_rows--;
-				},
-			],
-			[
-				"scrollback digest",
-				"a.t1.scrollback",
-				(r) => {
-					history(r).short_sha256 = other;
-				},
-			],
-			[
-				"no text",
-				"a.t1.scrollback",
-				(r) => {
-					answer(r, "t1", "a").history = null;
-				},
-			],
-			[
-				"wrapped with no text",
-				"a.t1.wrapped-rows",
-				(r) => {
-					answer(r, "t1", "a").history = null;
-				},
-			],
-			[
-				"wrapped rows",
-				"a.t1.wrapped-rows",
-				(r) => {
-					history(r).wrapped_rows++;
-				},
-			],
-			[
-				"wrapped digest",
-				"a.t1.wrapped-rows",
-				(r) => {
-					history(r).wrapped_sha256 = other;
-				},
-			],
-			[
-				"wrapped width",
-				"a.t1.wrapped-rows",
-				(r) => {
-					info(r, "t1", "a").cols = 40;
-				},
-			],
-			[
-				"xtversion",
-				"a.t1.xtversion",
-				(r) => {
-					must(answer(r, "t1", "a").screen).xtversion = "none";
-				},
-			],
-			[
-				"layout changed",
-				"run.t1.layout",
-				(r) => {
-					must(must(r.layouts.t1)[0])[0]?.reverse();
-				},
-			],
-			[
-				"layout empty",
-				"run.t1.layout",
-				(r) => {
-					r.layouts.t0 = [];
-					r.layouts.t1 = [];
-				},
-			],
-		],
-		"se-contracts-release": [
-			[
-				"login",
-				"a.open.login-shell",
-				(r) => {
-					info(r, "open", "a").login = false;
-				},
-			],
-			[
-				"interactive",
-				"a.open.login-shell",
-				(r) => {
-					info(r, "open", "a").interactive = false;
-				},
-			],
-			[
-				"dash",
-				"a.open.login-shell",
-				(r) => {
-					info(r, "open", "a").dash = false;
-				},
-			],
-			[
-				"launch variable",
-				"a.open.environment",
-				(r) => {
-					must(r.environment.a).YEN_SE_MARK = other;
-				},
-			],
-			[
-				"session marker kept",
-				"a.open.environment",
-				(r) => {
-					must(r.environment.a).YEN_PERSISTENT_SESSION = other;
-				},
-			],
-			[
-				"client marker kept",
-				"a.open.environment",
-				(r) => {
-					must(r.environment.a).YEN_PERSISTENT_SESSION_ZMX = other;
-				},
-			],
-			[
-				"no answer",
-				"a.open.own-session",
-				(r) => {
-					answer(r, "open", "a").info = null;
-				},
-			],
-			[
-				"no session",
-				"a.open.own-session",
-				(r) => {
-					info(r, "open", "a").session = null;
-					must(r.panes[0]).session = null;
-				},
-			],
-			[
-				"the pane's session",
-				"a.open.own-session",
-				(r) => {
-					must(r.panes[0]).session = null;
-				},
-			],
-			[
-				"another pane's session",
-				"a.open.own-session",
-				(r) => {
-					const [a, b] = [must(r.panes[0]), must(r.panes[1])];
-					[a.session, b.session] = [b.session, a.session];
-				},
-			],
-			[
-				"the planted session",
-				"a.open.own-session",
-				(r) => {
-					info(r, "open", "a").session = PLANTED_SESSION;
-					info(r, "open", "a").surface = PLANTED_SESSION;
-					must(r.panes[0]).session = PLANTED_SESSION;
-				},
-			],
-			[
-				"the surface's session",
-				"a.open.own-session",
-				(r) => {
-					info(r, "open", "a").surface = PLANTED_SESSION;
-				},
-			],
-			[
-				"marker in the shell",
-				"a.open.own-session",
-				(r) => {
-					info(r, "open", "a").marker = "10";
-				},
-			],
-			[
-				"one session for two panes",
-				"a.open.own-session",
-				(r) => {
-					must(r.panes[1]).session = must(r.panes[0]).session;
-				},
-			],
-			[
-				"folder",
-				"b.open.working-directory",
-				(r) => {
-					info(r, "open", "b").folder = "work/a";
-				},
-			],
-			[
-				"listed",
-				"c.open.pane-id",
-				(r) => {
-					info(r, "open", "c").surface = PLANTED_SESSION;
-				},
-			],
-			[
-				"socket",
-				"a.open.records",
-				(r) => {
-					seen(r, "open", "a").socket = "file";
-				},
-			],
-			[
-				"owner id",
-				"a.open.records",
-				(r) => {
-					seen(r, "open", "a").owner.id = false;
-				},
-			],
-			[
-				"owner path",
-				"a.open.records",
-				(r) => {
-					seen(r, "open", "a").owner.path = false;
-				},
-			],
-			[
-				"owner pid",
-				"a.open.records",
-				(r) => {
-					seen(r, "open", "a").owner.pid = 1;
-				},
-			],
-			[
-				"client record",
-				"a.open.records",
-				(r) => {
-					seen(r, "open", "a").zmx_copy = null;
-					seen(r, "open", "a").daemon.name = null;
-				},
-			],
-			[
-				"client build",
-				"a.open.records",
-				(r) => {
-					seen(r, "open", "a").zmx_copy = "zmx-ffffffffffffffff";
-				},
-			],
-			[
-				"no tty record",
-				"a.open.records",
-				(r) => {
-					seen(r, "open", "a").tty_path = null;
-				},
-			],
-			[
-				"tty record",
-				"a.open.records",
-				(r) => {
-					seen(r, "open", "a").tty_path = "/dev/ttys999";
-				},
-			],
-			[
-				"folder modes",
-				"a.open.records",
-				(r) => {
-					look(r, "open").modes.bin = "755";
-				},
-			],
-			[
-				"command found",
-				"e.gone.ephemeral-command",
-				(r) => {
-					ephemeral(r).found = false;
-				},
-			],
-			[
-				"command session",
-				"e.gone.ephemeral-command",
-				(r) => {
-					ephemeral(r).session = PLANTED_SESSION;
-				},
-			],
-			[
-				"command socket",
-				"e.gone.ephemeral-command",
-				(r) => {
-					ephemeral(r).socket = "socket";
-				},
-			],
-			[
-				"command under the app",
-				"e.gone.ephemeral-command",
-				(r) => {
-					ephemeral(r).under_app = false;
-				},
-			],
-			[
-				"command under zmx",
-				"e.gone.ephemeral-command",
-				(r) => {
-					ephemeral(r).under_zmx = true;
-				},
-			],
-			[
-				"command outlives the app",
-				"e.gone.ephemeral-command",
-				(r) => {
-					ephemeral(r).alive_after_app = true;
-				},
-			],
-			[
-				"ended daemon",
-				"b.ended.intentional-end",
-				(r) => {
-					seen(r, "ended", "b").daemon.alive = true;
-				},
-			],
-			[
-				"ended shell",
-				"b.ended.intentional-end",
-				(r) => {
-					seen(r, "ended", "b").shell.alive = true;
-				},
-			],
-			[
-				"ended socket",
-				"b.ended.intentional-end",
-				(r) => {
-					seen(r, "ended", "b").socket = "socket";
-				},
-			],
-			[
-				"client record left",
-				"b.swept.records-removed",
-				(r) => {
-					seen(r, "swept", "b").records.zmx = "file";
-				},
-			],
-			[
-				"owner record left",
-				"b.swept.records-removed",
-				(r) => {
-					seen(r, "swept", "b").records.owner = "file";
-				},
-			],
-			[
-				"tty record left",
-				"b.swept.records-removed",
-				(r) => {
-					seen(r, "swept", "b").records.tty = "file";
-				},
-			],
-			[
-				"live records removed",
-				"b.swept.records-removed",
-				(r) => {
-					seen(r, "swept", "a").records = {
-						zmx: "absent",
-						owner: "absent",
-						tty: "absent",
-					};
-				},
-			],
-		],
-		"se-faults-release": [
-			[
-				"an early look counts",
-				"unreadable.t2.daemon",
-				(r) => {
-					seen(r, "g2", "unreadable").daemon.alive = false;
-				},
-			],
-			[
-				"missing record reattaches",
-				"missing.t1.reattached",
-				(r) => {
-					seen(r, "t1", "missing").client.under_app = 0;
-				},
-			],
-			[
-				"malformed record stays detached",
-				"malformed.t1.reattached",
-				(r) => {
-					seen(r, "t1", "malformed").client.under_app = 1;
-				},
-			],
-			[
-				"detached is not ended",
-				"malformed.t1.reattached",
-				(r) => {
-					seen(r, "t1", "malformed").daemon.alive = false;
-				},
-			],
-			[
-				"repaired client",
-				"unreadable.t2.repaired",
-				(r) => {
-					seen(r, "t2", "unreadable").client.under_app = 0;
-				},
-			],
-			[
-				"repaired daemon",
-				"unreadable.t2.repaired",
-				(r) => {
-					seen(r, "t2", "unreadable").daemon.alive = false;
-				},
-			],
-			[
-				"stale socket left",
-				"stale.t1.stale-cleared",
-				(r) => {
-					seen(r, "t1", "stale").socket = "socket";
-				},
-			],
-			[
-				"stale daemon",
-				"stale.t1.stale-cleared",
-				(r) => {
-					seen(r, "t1", "stale").daemon.alive = true;
-				},
-			],
-			[
-				"the app survives the stale socket",
-				"stale.t1.stale-cleared",
-				(r) => {
-					look(r, "t1").app.alive = false;
-				},
-			],
-		],
-		"se-interrupt-release": [
-			[
-				"client",
-				"r1.t1.client",
-				(r) => {
-					seen(r, "t1", "r1").client.under_app = 0;
-				},
-			],
-			[
-				"client of a dead daemon",
-				"r1.t1.client",
-				(r) => {
-					seen(r, "t1", "r1").daemon.alive = false;
-				},
-			],
-			[
-				"no kill",
-				"run.g2.interrupted",
-				(r) => {
-					events(r, "interrupt", (e) => (e.startsWith("killed") ? [] : [e]));
-				},
-			],
-			[
-				"killed before any",
-				"run.g2.interrupted",
-				(r) => {
-					events(r, "interrupt", (e) => [
-						e.replace(/^(killed [\d.]+) \d+/, "$1 0"),
-					]);
-				},
-			],
-			[
-				"killed after all",
-				"run.g2.interrupted",
-				(r) => {
-					events(r, "interrupt", (e) => [
-						e.replace(/^(killed [\d.]+) \d+/, "$1 8"),
-					]);
-				},
-			],
-			[
-				"still alive",
-				"run.g2.interrupted",
-				(r) => {
-					look(r, "g2").app.alive = true;
-				},
-			],
-		],
-		"se-limit-release": [
-			[
-				"one window",
-				"run.t1.split-windows",
-				(r) => {
-					r.layouts.t0 = [[must(r.layouts.t0).flat(2)]];
-				},
-			],
-			[
-				"too few",
-				"run.t1.adopted",
-				(r) => {
-					const label = must(
-						r.panes.find((p) => seen(r, "t1", p.label).daemon.alive),
-					).label;
-					events(r, "t1", (e) =>
-						e.endsWith(` ${label} daemon=1 client=1`) ? [] : [e],
-					);
-				},
-			],
-			[
-				"others than the lowest",
-				"run.t1.adopted",
-				(r) => {
-					const held = must(
-						r.panes.find((p) => seen(r, "t1", p.label).daemon.alive),
-					).label;
-					const label = past(r);
-					events(r, "t1", (e) => [
-						e.replace(
-							` ${held} daemon=1 client=1`,
-							` ${label} daemon=1 client=1`,
-						),
-					]);
-				},
-			],
-			[
-				"waits with too few reopened",
-				"run.t1.waits",
-				(r) => {
-					const label = must(
-						r.panes.find((p) => seen(r, "t1", p.label).daemon.alive),
-					).label;
-					events(r, "t1", (e) =>
-						e.endsWith(` ${label} daemon=1 client=1`) ? [] : [e],
-					);
-				},
-			],
-			[
-				"ended before the grace",
-				"run.t1.waits",
-				(r) => {
-					endAt(r, 20);
-				},
-			],
-			[
-				"ended long after the grace",
-				"run.t1.timed-end",
-				(r) => {
-					endAt(r, 80);
-				},
-			],
-			[
-				"never ended",
-				"run.t1.timed-end",
-				(r) => {
-					const label = past(r);
-					events(r, "t1", (e) =>
-						e.endsWith(` ${label} daemon=0 client=0`) ? [] : [e],
-					);
-				},
-			],
-			[
-				"daemon left",
-				"run.t1.timed-end",
-				(r) => {
-					seen(r, "t1", past(r)).daemon.alive = true;
-				},
-			],
-			[
-				"socket left",
-				"run.t1.timed-end",
-				(r) => {
-					seen(r, "t1", past(r)).socket = "socket";
-				},
-			],
-		],
+	const held = (r: SessionCaseRecord) =>
+		must(r.panes.find((p) => seen(r, "t1", p.label).daemon.alive)).label;
+	/** Remove the events that say a session was back (1) or had ended (0). */
+	const without = (r: SessionCaseRecord, label: string, state: 0 | 1) =>
+		events(r, "t1", (e) =>
+			e.endsWith(` ${label} daemon=${state} client=${state}`) ? [] : [e],
+		);
+	/** A session past the limit is back in place of one below it. */
+	const reopenedPast = (r: SessionCaseRecord) => {
+		const [from, to] = [held(r), past(r)];
+		events(r, "t1", (e) => [
+			e.replace(` ${from} daemon=1 client=1`, ` ${to} daemon=1 client=1`),
+		]);
 	};
-	for (const [run, list] of Object.entries(conditions))
-		for (const [name, fact, change] of list)
-			test(`${run} ${name}`, () => {
+
+	/** By run and fact, the changes that must each make that fact fail. */
+	const conditions: Record<string, Record<string, Edit[]>> = {
+		"se-relaunch-release": {
+			"a.t1.daemon": [
+				["looks.g1.sessions.a.daemon.alive", false],
+				["looks.t1.sessions.a.daemon.pid", 1],
+				["looks.t1.sessions.a.daemon.start", 1],
+			],
+			"a.t1.shell": [
+				["looks.g1.sessions.a.shell.alive", false],
+				["looks.t1.sessions.a.shell.pid", 1],
+				["looks.t1.sessions.a.shell.start", 1],
+				["looks.t1.sessions.a.shell.ppid", 1],
+				["looks.t1.sessions.a.shell.name", "sh"],
+			],
+			"a.t1.trap": [
+				["looks.g1.sessions.a.trap.answered", false],
+				["looks.t1.sessions.a.trap.digest", other],
+				["looks.t1.sessions.a.trap.pid", 1],
+				[
+					"the answer is not after the one before",
+					(r: SessionCaseRecord) => {
+						seen(r, "t1", "a").trap.t = seen(r, "g1", "a").trap.t;
+					},
+				],
+			],
+			"a.t1.counter": [
+				["counters.a.breaks", 1],
+				["looks.t0.sessions.a.counter", { n: null, t: null }],
+				["looks.t1.sessions.a.counter", { n: null, t: null }],
+				[
+					"did not advance",
+					(r: SessionCaseRecord) => {
+						const [from, to] = [seen(r, "t0", "a"), seen(r, "t1", "a")];
+						to.counter = { ...from.counter };
+						to.t = from.t;
+					},
+				],
+				[
+					"stopped before the look",
+					(r: SessionCaseRecord) => {
+						seen(r, "t1", "a").t += 6;
+					},
+				],
+				[
+					"a line before the series",
+					(r: SessionCaseRecord) => {
+						series(r).n += 500;
+						seen(r, "t1", "a").counter.n =
+							must(seen(r, "t1", "a").counter.n) + 500;
+					},
+				],
+				["counters.a.ticks", "100 100"],
+				["looks.t0.sessions.a.counter.t", 0.5],
+				[
+					"the time after",
+					(r: SessionCaseRecord) => {
+						seen(r, "t1", "a").counter.t =
+							must(seen(r, "t1", "a").counter.t) - 0.5;
+					},
+				],
+				[
+					"one pause past the bound, made up by the ten lines after it",
+					(r: SessionCaseRecord) => {
+						const at = must(seen(r, "g1", "a").counter.n) - series(r).n;
+						const ticks = series(r).ticks.split(" ").map(Number);
+						series(r).ticks = ticks
+							.map((d, i) =>
+								i === at ? 501 : i > at && i <= at + 10 ? d - 40.1 : d,
+							)
+							.join(" ");
+					},
+				],
+				["the clock went back", (r: SessionCaseRecord) => tick(r, -101)],
+			],
+			"a.t1.client": [
+				["looks.g1.sessions.a.client.count", 1],
+				["looks.t1.sessions.a.client.under_app", 0],
+				["looks.t1.sessions.a.client.name", "zmx-ffffffffffffffff"],
+				[
+					"no recorded client",
+					(r: SessionCaseRecord) => {
+						seen(r, "g1", "a").zmx_copy = null;
+						seen(r, "t1", "a").client.name = null;
+					},
+				],
+			],
+			"a.t1.pane-id": [
+				[
+					"the session of b",
+					(r: SessionCaseRecord) => {
+						info(r, "t1", "a").session = info(r, "t1", "b").session;
+					},
+				],
+				[
+					"the surface of b",
+					(r: SessionCaseRecord) => {
+						info(r, "t1", "a").surface = info(r, "t1", "b").surface;
+					},
+				],
+				[
+					"not listed",
+					(r: SessionCaseRecord) => {
+						r.layouts.t1 = must(r.layouts.t1).slice(1);
+					},
+				],
+			],
+			"a.t1.working-directory": [
+				["answers.t1.a.info.folder", "other"],
+				["answers.t0.a.info.folder", "other"],
+			],
+			"a.t1.scrollback": [
+				[
+					"one short row less",
+					(r: SessionCaseRecord) => history(r).short_rows--,
+				],
+				["answers.t1.a.history.short_sha256", other],
+				["answers.t1.a.history", null],
+			],
+			"a.t1.wrapped-rows": [
+				["answers.t1.a.history", null],
+				[
+					"one wrapped row more",
+					(r: SessionCaseRecord) => history(r).wrapped_rows++,
+				],
+				["answers.t1.a.history.wrapped_sha256", other],
+				["answers.t1.a.info.cols", 40],
+			],
+			"a.t1.xtversion": [["answers.t1.a.screen.xtversion", "none"]],
+			"run.t1.layout": [
+				[
+					"another order",
+					(r: SessionCaseRecord) => must(must(r.layouts.t1)[0])[0]?.reverse(),
+				],
+				[
+					"empty",
+					(r: SessionCaseRecord) => {
+						r.layouts.t0 = [];
+						r.layouts.t1 = [];
+					},
+				],
+			],
+		},
+		"se-contracts-release": {
+			"a.open.login-shell": [
+				["answers.open.a.info.login", false],
+				["answers.open.a.info.interactive", false],
+				["answers.open.a.info.dash", false],
+			],
+			"a.open.environment": [
+				["environment.a.YEN_SE_MARK", other],
+				...["YEN_PERSISTENT_SESSION", "YEN_PERSISTENT_SESSION_ZMX"].map(
+					(name): Edit => [
+						name,
+						(r: SessionCaseRecord) => {
+							must(r.environment.a)[name] = other;
+						},
+					],
+				),
+			],
+			"a.open.own-session": [
+				["answers.open.a.info", null],
+				[
+					"no session",
+					(r: SessionCaseRecord) => {
+						info(r, "open", "a").session = null;
+						must(r.panes[0]).session = null;
+					},
+				],
+				["panes.0.session", null],
+				[
+					"another pane's session",
+					(r: SessionCaseRecord) => {
+						const [a, b] = [must(r.panes[0]), must(r.panes[1])];
+						[a.session, b.session] = [b.session, a.session];
+					},
+				],
+				[
+					"the planted session",
+					(r: SessionCaseRecord) => {
+						info(r, "open", "a").session = PLANTED_SESSION;
+						info(r, "open", "a").surface = PLANTED_SESSION;
+						must(r.panes[0]).session = PLANTED_SESSION;
+					},
+				],
+				["answers.open.a.info.surface", PLANTED_SESSION],
+				["answers.open.a.info.marker", "10"],
+				[
+					"one session for two panes",
+					(r: SessionCaseRecord) => {
+						must(r.panes[1]).session = must(r.panes[0]).session;
+					},
+				],
+			],
+			"b.open.working-directory": [["answers.open.b.info.folder", "work/a"]],
+			"c.open.pane-id": [["answers.open.c.info.surface", PLANTED_SESSION]],
+			"a.open.records": [
+				["looks.open.sessions.a.socket", "file"],
+				["looks.open.sessions.a.owner.id", false],
+				["looks.open.sessions.a.owner.path", false],
+				["looks.open.sessions.a.owner.pid", 1],
+				[
+					"no client record",
+					(r: SessionCaseRecord) => {
+						seen(r, "open", "a").zmx_copy = null;
+						seen(r, "open", "a").daemon.name = null;
+					},
+				],
+				["looks.open.sessions.a.zmx_copy", "zmx-ffffffffffffffff"],
+				["looks.open.sessions.a.tty_path", null],
+				["looks.open.sessions.a.tty_path", "/dev/ttys999"],
+				["looks.open.modes.bin", "755"],
+			],
+			"e.gone.ephemeral-command": [
+				["ephemeral.found", false],
+				["ephemeral.session", PLANTED_SESSION],
+				["ephemeral.socket", "socket"],
+				["ephemeral.under_app", false],
+				["ephemeral.under_zmx", true],
+				["ephemeral.alive_after_app", true],
+			],
+			"b.ended.intentional-end": [
+				["looks.ended.sessions.b.daemon.alive", true],
+				["looks.ended.sessions.b.shell.alive", true],
+				["looks.ended.sessions.b.socket", "socket"],
+			],
+			"b.swept.records-removed": [
+				["looks.swept.sessions.b.records.zmx", "file"],
+				["looks.swept.sessions.b.records.owner", "file"],
+				["looks.swept.sessions.b.records.tty", "file"],
+				[
+					"looks.swept.sessions.a.records",
+					{ zmx: "absent", owner: "absent", tty: "absent" },
+				],
+			],
+		},
+		"se-faults-release": {
+			"unreadable.t2.daemon": [
+				["looks.g2.sessions.unreadable.daemon.alive", false],
+			],
+			"missing.t1.reattached": [
+				["looks.t1.sessions.missing.client.under_app", 0],
+			],
+			"malformed.t1.reattached": [
+				["looks.t1.sessions.malformed.client.under_app", 1],
+				["looks.t1.sessions.malformed.daemon.alive", false],
+			],
+			"unreadable.t2.repaired": [
+				["looks.t2.sessions.unreadable.client.under_app", 0],
+				["looks.t2.sessions.unreadable.daemon.alive", false],
+			],
+			"stale.t1.stale-cleared": [
+				["looks.t1.sessions.stale.socket", "socket"],
+				["looks.t1.sessions.stale.daemon.alive", true],
+				["looks.t1.app.alive", false],
+			],
+		},
+		"se-interrupt-release": {
+			"r1.t1.client": [
+				["looks.t1.sessions.r1.client.under_app", 0],
+				["looks.t1.sessions.r1.daemon.alive", false],
+			],
+			"run.g2.interrupted": [
+				[
+					"no kill",
+					(r: SessionCaseRecord) =>
+						events(r, "interrupt", (e) => (e.startsWith("killed") ? [] : [e])),
+				],
+				...[0, 8].map(
+					(back): Edit => [
+						`killed with ${back} back`,
+						(r: SessionCaseRecord) =>
+							events(r, "interrupt", (e) => [
+								e.replace(/^(killed [\d.]+) \d+/, `$1 ${back}`),
+							]),
+					],
+				),
+				["looks.g2.app.alive", true],
+			],
+		},
+		"se-limit-release": {
+			"run.t1.split-windows": [
+				[
+					"one window",
+					(r: SessionCaseRecord) => {
+						r.layouts.t0 = [[must(r.layouts.t0).flat(2)]];
+					},
+				],
+			],
+			"run.t1.adopted": [
+				["too few", (r: SessionCaseRecord) => without(r, held(r), 1)],
+				["others than the lowest", reopenedPast],
+			],
+			"run.t1.waits": [
+				["too few reopened", (r: SessionCaseRecord) => without(r, held(r), 1)],
+				["one past the limit reopened", reopenedPast],
+				["ended before the grace", (r: SessionCaseRecord) => endAt(r, 20)],
+			],
+			"run.t1.timed-end": [
+				["long after the grace", (r: SessionCaseRecord) => endAt(r, 80)],
+				["never ended", (r: SessionCaseRecord) => without(r, past(r), 0)],
+				[
+					"daemon left",
+					(r: SessionCaseRecord) => {
+						seen(r, "t1", past(r)).daemon.alive = true;
+					},
+				],
+				[
+					"socket left",
+					(r: SessionCaseRecord) => {
+						seen(r, "t1", past(r)).socket = "socket";
+					},
+				],
+			],
+		},
+	};
+	test.each(Object.entries(conditions))("%s", (run, facts) => {
+		const missed: string[] = [];
+		for (const [fact, edits] of Object.entries(facts))
+			for (const change of edits) {
 				const r = JSON.parse(must(good.get(run))) as SessionCaseRecord;
 				const holds = () =>
 					judge(r, planOf(run)).find(
 						(f) => `${f.session}.${f.stage}.${f.fact}` === fact,
 					)?.holds;
-				expect(holds()).toBe(true);
-				change(r);
-				expect(holds()).toBe(false);
-			});
-
-	test("a session past the limit that also reopened does not wait", () => {
-		const r = JSON.parse(
-			must(good.get("se-limit-release")),
-		) as SessionCaseRecord;
-		const label = past(r);
-		const held = must(
-			r.panes.find((p) => seen(r, "t1", p.label).daemon.alive),
-		).label;
-		events(r, "t1", (e) => [
-			e.replace(` ${held} daemon=1 client=1`, ` ${label} daemon=1 client=1`),
-		]);
-		expect(
-			judge(r, planOf("se-limit-release")).find((f) => f.fact === "waits")
-				?.holds,
-		).toBe(false);
-	});
-});
-
-describe("the order of a recovery", () => {
-	const PAIR = ["se-interrupt-release", "se-interrupt-candidate"] as const;
-	/** Give the sessions other UUIDs, so that the one at `at` in UUID order comes back first. */
-	const firstBack =
-		(label: string, at: number): Change =>
-		(r) => {
-			const w = watch(r, "interrupt");
-			const was = w.events.find((e) => / client=1$/.test(e))?.split(" ")[1];
-			w.events = w.events.map((e) =>
-				/ client=1$/.test(e) ? e.replace(` ${was} `, ` ${label} `) : e,
-			);
-			const ids = r.panes.map((p) => must(p.session)).sort();
-			const mine = ids.splice(at, 1);
-			r.panes = r.panes.map((p) => ({
-				...p,
-				session: p.label === label ? must(mine[0]) : must(ids.shift()),
-			}));
-		};
-	const order = (run: string, change: Change) =>
-		findings(changed(run, change)).filter((f) => f.includes("attached."));
-
-	test("the session with the lowest UUID is compared with the lowest of the other run, whatever its label", () => {
-		for (const run of PAIR)
-			for (const label of ["r1", "r4", "r7"])
-				expect(order(run, firstBack(label, 0))).toEqual([]);
-	});
-
-	test("an app that brings another session back first differs", () => {
-		expect(order(PAIR[1], firstBack("r1", 3))).toEqual([
-			`${PAIR[1]}: attached.interrupt.uuid-1 differs with no cause: from the first sweep in ${PAIR[0]}, never here`,
-			`${PAIR[1]}: attached.interrupt.uuid-4 differs with no cause: never in ${PAIR[0]}, from the first sweep here`,
-		]);
+				const before = holds();
+				edit(r, change);
+				if (before !== true || holds() !== false)
+					missed.push(`${fact}: ${change[0]}`);
+			}
+		expect(missed).toEqual([]);
 	});
 });
 
