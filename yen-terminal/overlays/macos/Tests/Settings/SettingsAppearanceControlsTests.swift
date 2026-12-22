@@ -243,7 +243,7 @@ struct SettingsAppearanceControlsTests {
 
     /// The catalog takes a moment to build. A font set in the config file
     /// meanwhile must still be the picker's selection when the list appears.
-    @Test func aFontReadWhileTheCatalogLoadsIsInThePicker() throws {
+    @Test func aFontReadWhileTheCatalogLoadsIsInThePicker() async throws {
         let controller = SettingsController.shared
         let originalFontFamily = controller.fontFamily
         let tempRoot = FileManager.default.temporaryDirectory
@@ -262,13 +262,14 @@ struct SettingsAppearanceControlsTests {
 
         controller.show(pane: .appearance)
         let deadline = Date().addingTimeInterval(30)
-        while controller._testHasShowRefreshTask, Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+        while !controller._testHasDeferredFontLoadTask, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(2))
         }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+        // The load reads the font list off the main thread; it has not come back yet.
         controller.applyConfigContentsForTesting("font-family = No Such Mono\n")
+        #expect(controller.availableFonts.isEmpty)
         while controller.availableFonts.isEmpty, Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            try await Task.sleep(for: .milliseconds(20))
         }
 
         #expect(controller.availableFonts.first == "No Such Mono")

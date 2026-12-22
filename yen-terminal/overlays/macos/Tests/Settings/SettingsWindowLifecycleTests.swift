@@ -870,7 +870,7 @@ struct SettingsWindowLifecycleTests {
         #expect(equalizeEntry?.isUserOverride == true)
     }
 
-    @Test func statusNoticeTimerResetsWhenSameMessageIsShownAgain() {
+    @Test func statusNoticeTimerResetsWhenSameMessageIsShownAgain() async throws {
         let controller = SettingsController.shared
         controller._testResetStatusState()
         defer { controller._testResetStatusState() }
@@ -893,7 +893,7 @@ struct SettingsWindowLifecycleTests {
         // The second call set the time, so the message goes long before the first minute ends.
         let deadline = Date().addingTimeInterval(10)
         while controller._testStatusClearsItself, Date() < deadline {
-            drainMainRunLoop()
+            try await Task.sleep(for: .milliseconds(20))
         }
         #expect(controller.statusMessage.isEmpty)
     }
