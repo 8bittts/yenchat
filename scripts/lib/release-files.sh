@@ -10,15 +10,37 @@ release_file_digests() {
 }
 
 # judge_release_files <command>: run the judge, and keep the digests of the
-# files it read.
+# files it read. An exit status alone proves no judgment, so the judge must
+# leave its receipt: gate 05 its own and the count of the feed judge it runs.
 JUDGED_FILES=""
 judge_release_files() {
+    local output receipt receipts=('^RAN\|release-feed\|build=[0-9]+ files=[1-9][0-9]*$')
+    case "$*" in
+        *05-detect-failures.sh*)
+            receipts=('^RECEIPT gate=05-detect-failures ran=[1-9][0-9]* .*result=PASS$'
+                '^RAN\|consistency\|.* feed_files=[1-9][0-9]*$')
+            ;;
+    esac
     if ! JUDGED_FILES=$(release_file_digests "$RELEASE_DIR"); then
         echo "  ERROR: the files in $RELEASE_DIR cannot be read"
         return 1
     fi
-    "$@" || return 1
+    if ! output=$("$@" 2>&1); then
+        echo "$output"
+        return 1
+    fi
+    echo "$output"
+    for receipt in "${receipts[@]}"; do
+        if ! grep -Eq "$receipt" <<< "$output"; then
+            echo "  ERROR: the judge of the release files left no receipt: $receipt"
+            return 1
+        fi
+    done
     require_judged_files "$RELEASE_DIR"
+}
+
+judged_file_names() {
+    sed 's#^[0-9a-f]*  \./##' <<< "$JUDGED_FILES"
 }
 
 require_judged_files() {
@@ -28,16 +50,42 @@ require_judged_files() {
     fi
 }
 
-# An app that is not the host build comes from a candidate pack, and the guest
-# rehearsals must have passed with this image. An ordinary release has none.
+# read_candidate: set CANDIDATE to the commit of the pack record when VERSION is
+# the version that commit holds, and to nothing for an ordinary release.
+CANDIDATE=""
+read_candidate() {
+    local pack="$REPO_ROOT/rebuild/build/candidate/pack.json" commit version
+    CANDIDATE=""
+    [ -e "$pack" ] || return 0
+    commit=$(/usr/bin/plutil -extract commit raw -o - "$pack" 2>/dev/null) || commit=""
+    if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]] ||
+        ! version=$(git -C "$REPO_ROOT" show "$commit:public/stable/version.json" 2>/dev/null | /usr/bin/plutil -extract version raw -o - - 2>/dev/null) ||
+        [ -z "$version" ]; then
+        echo "  ERROR: $pack does not say which version is the candidate (commit ${commit:-unreadable})"
+        return 1
+    fi
+    [ "$version" != "$VERSION" ] || CANDIDATE="$commit"
+}
+
+# The candidate goes public only as the files that the guest rehearsals judged,
+# so a run that makes files must not upload them.
+require_candidate_route() {
+    read_candidate || return 1
+    if [ -n "$CANDIDATE" ] && [ -z "$FINALIZE_PUBLISH" ]; then
+        echo "  ERROR: v$VERSION is the candidate that the pack record names, so this run must not upload it"
+        echo "  Make its files: finalize-build.sh --app <YEN.app of the pack> --commit $CANDIDATE --no-upload <folder>"
+        echo "  Rehearse them, then: finalize-build.sh --app <the same YEN.app> --commit $CANDIDATE --publish <folder>"
+        return 1
+    fi
+}
+
 require_rehearsal() {
     local answer
-    if [ -z "$FINALIZE_APP" ] || [ "$FINALIZE_APP" -ef "$YEN_HOST_APP" ]; then
-        return 0
-    fi
+    require_candidate_route || return 1
+    [ -n "$CANDIDATE" ] || return 0
     answer=$(bun "$REPO_ROOT/scripts/rebuild/125-guest-rehearsal.ts" --check --release "$RELEASE_DIR" 2>&1) || true
     if ! grep -Eq "^RAN\|guest-rehearsal\|.* archive=$DMG_SHA256 findings=0$" <<< "$answer"; then
-        echo "  ERROR: no guest rehearsal of this image is recorded, so the candidate is not published: $answer"
+        echo "  ERROR: no guest rehearsal of these files is recorded, so the candidate is not published: $answer"
         return 1
     fi
 }
@@ -82,9 +130,30 @@ require_github_agrees() {
     fi
     while read -r name digest; do
         [ -n "$name" ] || continue
+        if [[ "$digest" != sha256:* ]]; then
+            echo "  ERROR: GitHub gives no digest of $name in release $tag; wait, and run again"
+            return 1
+        fi
         if [ ! -f "$RELEASE_DIR/$name" ] || [ "$digest" != "sha256:$(shasum -a 256 < "$RELEASE_DIR/$name" | cut -c1-64)" ]; then
-            echo "  ERROR: release $tag already holds another $name; publish the judged files with --publish, or raise the version"
+            echo "  ERROR: release $tag already holds another $name ($digest), and this run replaces nothing"
+            echo "  If an upload of this release was cut off, delete that file and run again:"
+            echo "    gh release delete-asset $tag $name --repo $GITHUB_RELEASES_REPO"
+            echo "  If users could already download it, raise the version."
             return 1
         fi
     done <<< "$GITHUB_ASSETS"
+}
+
+# require_github_holds <tag> <name>...: ask GitHub again, and require the tag, the
+# digests and these files.
+require_github_holds() {
+    local tag="$1" name
+    shift
+    require_github_agrees "$tag" || return 1
+    for name in "$@"; do
+        if ! grep -q "^$name " <<< "$GITHUB_ASSETS"; then
+            echo "  ERROR: release $tag holds no $name after its upload"
+            return 1
+        fi
+    done
 }
