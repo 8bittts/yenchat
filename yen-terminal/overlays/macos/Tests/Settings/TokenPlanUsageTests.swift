@@ -319,6 +319,33 @@ struct TokenPlanUsageTests {
         #expect(try index.read(tools: [.claude])[.claude] == 5)
     }
 
+    /// Claude Code deletes transcripts after about 30 days and Codex compresses rollouts after
+    /// about 7, so a finished day must be saved whether or not anyone opens the analytics view.
+    @MainActor @Test func theMenuSavesFinishedDaysWithoutTheAnalyticsView() async throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+        let file = TokenTool.claude.root(home: home).appendingPathComponent("project/session.jsonl")
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let yesterday = Calendar.current.startOfDay(for: Date()).addingTimeInterval(-3_600)
+        try Data("""
+            {"type":"assistant","timestamp":"\(yesterday.ISO8601Format())","requestId":"r","message":{"id":"m","model":"claude-sonnet","usage":{"input_tokens":4,"output_tokens":1}}}
+
+            """.utf8).write(to: file)
+        let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
+        let menu = TokenUsageMenu(index: index)
+        defer { menu.stop() }
+        func saved() -> Int {
+            guard let db = try? SQLiteDatabase(readOnlyPath: home.appendingPathComponent("cache/history.sqlite").path),
+                  let row = try? db.prepare("SELECT SUM(n) FROM totals"), (try? row.step()) == true else { return 0 }
+            return row.int(0)
+        }
+        for _ in 0..<500 where saved() == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(saved() == 5)
+        try fm.removeItem(at: file)
+        #expect(try index.history()[.claude]?.last == 5)
+    }
+
     @MainActor @Test func menuBarMarkComesBeforeTheTokenCount() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")))
