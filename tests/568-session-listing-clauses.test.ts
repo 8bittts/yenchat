@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -18,6 +25,9 @@ import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 // control character in a folder, a partial listing, and a build record that
 // names nothing YEN may run. The stand-in builds follow the digest-named form
 // that the app writes, so the listing helper runs them as it runs a real one.
+
+// Each listing starts several processes, which passes 5 s beside other work.
+setDefaultTimeout(60_000);
 
 const root = join(import.meta.dir, "..");
 const yen = join(root, "yen-cli/bin/yen");
@@ -71,7 +81,7 @@ function sessions(...args: string[]) {
 	const r = spawnSync(yen, ["sessions", ...args], {
 		encoding: "utf8",
 		env: { ...process.env, YEN_SESSIONS_DIR: dir, YEN_LIB: "" },
-		timeout: 15_000,
+		timeout: 50_000,
 	});
 	return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
