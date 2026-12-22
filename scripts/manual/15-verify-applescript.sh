@@ -23,10 +23,10 @@
 # the already-running installed app and every check below then passes against the
 # wrong binary -- a false PASS that looks identical to a real one on screen. The
 # require_no_running_yen_instances guard exists for exactly this. To verify a local
-# build while the operator's session stays up, give the copy its own identity
-# (CFBundleIdentifier + CFBundleExecutable) and re-sign it ad-hoc; the recipe is in
-# _docs/05-infrastructure.md -> "Validating the local zig-out build without quitting
-# your own YEN.app".
+# build while the operator's session stays up, give the copy its own identity with
+# scripts/manual/18-make-verify-copy.sh; the recipe is in
+# _docs/05-infrastructure.md -> "Validating the local build without quitting your
+# own YEN.app".
 #
 # Usage:
 #   ./scripts/manual/15-verify-applescript.sh

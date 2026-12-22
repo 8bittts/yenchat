@@ -142,7 +142,8 @@ Merge new upstream palette actions into `TerminalCommandPaletteCatalog.swift` gr
 ### Ghostty Feature Baseline
 
 Ghostty is YEN's feature baseline: YEN keeps every user-facing Ghostty feature on macOS unless this section records an opt-out ([00-foundation.md](00-foundation.md) → Decisions).
-The mirror delivers an upstream feature with no work unless a whole-file overlay, a source patch or a config default override hides it.
+An engine update delivers an upstream engine feature with no work unless a whole-file overlay, a source patch or a config default override hides it.
+An upstream app feature reaches YEN only when its change is taken into the host's copies ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
 Each `/update-yen` vendor audit therefore gives every upstream addition one disposition: inherited, adopted, pending, opted out or not applicable (`.agents/skills/update-yen/references/vendor-audit.md` → Layer 4).
 The audit reads both upstream projects: the Ghostty range it vendored and each new `libghostty-vt` release.
 `verify-audit-layers.sh` fails an audit whose Layer 4 finding does not count the additions, their dispositions and the features put to the operator; whether the list is complete is a manual review.
@@ -185,7 +186,7 @@ The rebuild's Phase 1 comparison of YEN 1.313 with a pristine Ghostty build foun
 YEN keeps upstream's AppleScript surface branded (`YEN.sdef`, `YENScript*`) and enabled (`macos-applescript = true`), with no Settings toggle.
 The supported command set is the compatibility boundary for bumps; it is listed in `_docs/12-commands.md` → macOS AppleScript.
 `perform action` uses the same allowlist as App Intents, so layout presets, scratchpad and tab sidebar are not AppleScript API.
-Keep `yen-terminal/overlays/macos/YEN.sdef` identical to the branded build-tree dictionary.
+`yen-terminal/overlays/macos/YEN.sdef` is the one dictionary the app bundles; port an upstream change to `macos/Ghostty.sdef` into it at each bump.
 
 ### Persistent Memory-Leak Hardening (Vendor-Adjacent)
 
@@ -310,7 +311,7 @@ Contracts the receipts do not cover by themselves:
 | Gate | Contract | Guard |
 |------|----------|-------|
 | `10-update-ghostty.sh` | Runs `04-verify-branding.sh` before the baseline write, aborts if the verifier is missing, and restores `ghostty.backup` on failure. The `[3a/5]` structural diff runs only on a freshly downloaded tree | `tests/119` |
-| `03-verify-components.sh` | Check 10 runs the process and gate guardrail suites (`tests/46`, `47`, `119`, `120`, `123`, `124`, `127`, `145`), so they execute on a release path | Check 10 itself |
+| `03-verify-components.sh` | Check 10 runs the process and gate guardrail suites (`tests/46`, `119`, `120`, `123`, `124`, `127`, `145`), so they execute on a release path | Check 10 itself |
 | `40-vendor-parity-snapshot.sh` | Captures the real exit status and requires the Summary banner plus one header per manifest vendor | `tests/119` |
 | `build.zig` drift | Hard fail after `scripts/lib/normalize-overlay-buildzig.py` reverses only the documented YEN customizations (`// YEN:` comments, branded `libyen-vt` / `include/yen` / `<yen/vt.h>` literals); bypass `YEN_VENDOR_SKIP_BUILDZIG_DRIFT=1` | `tests/45`, `tests/152` |
 | Overlay pairs tripwire | `.overlay-upstream-pairs.txt` is generated from a pristine upstream tarball, never from `yen-terminal/ghostty/`. A renamed overlay names its upstream path in a third field. `overlay_pairs_check` (`scripts/lib/overlay-upstream-pairs.sh`) walks it. A missing path is not waivable; a changed hash is, with `YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1` after review. Every overlay recorded as replacing an upstream file needs a row | `tests/45`, `tests/200` |
@@ -319,7 +320,7 @@ Contracts the receipts do not cover by themselves:
 | arm64-only binaries | `assert_arm64_only_binary` requires `lipo -archs` to print exactly `arm64`, before any baseline write and for every required bundled binary in `05` and `12`; `file \| grep arm64` passes a fat binary. `05` also runs `verify_bundle_arm64_only` over every Mach-O file in the bundle, with Sparkle's universal files exempt ([Bundled Binary Inventory](#bundled-binary-inventory-resourcesbin)) | `tests/123`, `tests/162` |
 | `14-vendor.sh` | UNKNOWN upstream status is its own non-zero outcome; override `YEN_VENDOR_ALLOW_UNKNOWN_STATUS=1` | `tests/119` |
 | `05-detect-failures.sh` | Refuses non-`enforce` security modes unless `YEN_ALLOW_GATE_DOWNGRADE=1` | `tests/120` |
-| `05` bundle identifiers and credentials | Requires the identifiers of the app and its five nested bundles, and fails on a credential-shaped value in any app file, by path only, or on a file it cannot read | `tests/245` |
+| `05` bundle identifiers and credentials | Requires the identifiers of the app and its four nested Sparkle bundles, and fails on a credential-shaped value in any app file, by path only, or on a file it cannot read | `tests/245` |
 | `12-verify-vendor-audit.sh --app` | Each vendored tool must be its baseline's pinned file, or hold the same code under a new signature, and every Mach-O file of the app must be on a list; comparing no tool fails. Each Sparkle executable must hold the pinned code of its Swift package ([Sparkle Executable Pins](#sparkle-executable-pins)) | `tests/245`, `tests/251` |
 | `13-scan-artifact-fingerprints.sh` | Fails on an empty scan set, a missing `file` binary, or an app bundle with no locale catalog, and on an own executable that is missing or whose symbol table cannot be read. Fails on the upstream name in any other file without an exact allowance, and when it cannot read a file or the allowances | `tests/123`, `tests/218`, `tests/248`, `tests/251` |
 | `finalize-build-phases/03-sign.sh` | Signs nothing until the dSYMs are archived and the build paths are gone; fails on a missing or foreign dSYM, an empty list, a certificate signature on a file to strip, a changed UUID, lost function names or a path that is left | `tests/248` |

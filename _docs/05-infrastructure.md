@@ -45,7 +45,7 @@ Quick Terminal has no suite, so open and close it by hand.
 
 | Command | Use |
 |---------|-----|
-| `scripts/native/01-macos-smoke.sh` (`--fast`, default) | Reapplies overlays, then runs the targeted `xcodebuild` regression slice; needs a complete `YENKit.xcframework` |
+| `scripts/native/01-macos-smoke.sh` (`--fast`, default) | Runs the source lints, then the targeted `xcodebuild` regression slice on the tracked host; needs a complete `YENKit.xcframework` |
 | `scripts/native/01-macos-smoke.sh --local` | `build-release.sh --local --skip-vendor` |
 | `scripts/native/01-macos-smoke.sh --build-only` | `build-release.sh --build-only --skip-vendor` |
 | `build-release.sh` | Full release: clean, build, sign, notarize, DMG, upload |
@@ -64,12 +64,12 @@ Xcode signs both builds ad hoc, so the host app (`YEN_HOST_APP` in `scripts/lib/
 `14-vendor.sh --check --release` is the `/update-yen` Step 1 form: `scripts/lib/release-vendor-window.sh` accepts a Ghostty `behind` when the committed baseline was pushed by a `vendor:` commit within 24h, the vendor files are clean, and the commit is on `origin/main`; nothing else that is behind, unknown, or missing is accepted, and the window is a constant rather than an env override.
 `scripts/lib/zig-toolchain.sh` is the one comparison of `zig version` against `.minimum_zig_version`; `14-vendor.sh` and `validate-environment.sh` both call it with their own bypass variables.
 `YEN_PREBUILD_COMPONENT_GATE_MODE=off|report|enforce` controls the pre-build `03-verify-components.sh` run; turn it off only when the caller already ran it.
-`YEN_VERBOSE_OVERLAYS=1` shows every overlay patch line.
+`YEN_VERBOSE_OVERLAYS=1` shows every line of `prepare-engine.sh`.
 
 A fresh git worktree has no `yen-terminal/ghostty/`, because it is gitignored and regenerated.
-To run `xcodebuild` there without a Zig build, copy the canonical tree in as real files: `yen-terminal/ghostty/` without `.zig-cache`, `.yen-zig-global-cache`, `zig-out` and `macos/build`, then `zig-out/` without `YEN.app`.
-Without `zig-out/share`, the build fails on missing `terminfo`, `zsh` and `yen` folder references.
-The unit suite also needs the ignored `src/config/Config.zig`, `macos/YEN.xcodeproj`, each synchronized-group source folder, and the vendored `zmx` (`tests/164`, `tests/165`).
+To run `xcodebuild` there without a Zig build, copy the canonical mirror in as real files: `yen-terminal/ghostty/` without `.zig-cache` and `.yen-zig-global-cache`.
+The host links `macos/YENKit.xcframework` from it and copies `zig-out/share`, and the build stops when either is missing or differs from its declaration ([Engine](16-rebuild.md#engine)).
+The unit suite also needs the mirror's `src/config/Config.zig` and the vendored `zmx` (`tests/164`, `tests/165`).
 Copy those prerequisites into a fresh worktree before starting the suite.
 
 The release scripts above build the app from the tracked host in `yen-app/` through `scripts/lib/host-app.sh`.
@@ -176,10 +176,10 @@ No file carries another `personal-information.*` entitlement; upstream's do, so 
 
 **Build paths and symbol archive.** Xcode links the app with a debug map, which names a folder of the build machine for each source and object file.
 A release ships no such path, and keeps the dSYMs of each build in a private archive.
-`scripts/lib/build-paths.sh` holds the one implementation, and it takes any app with its folder of dSYMs, so the tracked host's release uses it too.
+`scripts/lib/build-paths.sh` holds the one implementation, and it takes any app with its folder of dSYMs.
 
 `finalize-build-phases/03-sign.sh` runs these steps, and each failure stops the release:
-1. Archive the dSYMs of the build, which lie in `ghostty/macos/build/ReleaseLocal`.
+1. Archive the dSYMs of the build, which lie beside the host app (`YEN_HOST_PRODUCTS` in `scripts/lib/host-app.sh`), or in the candidate's symbol archive with `--app`.
 2. Strip the app, and check every own executable for a build path.
 3. Check that no path name in the app is composed (`scripts/lib/verify-decomposed-paths.py`).
 4. Sign, from the tools to the app, and verify the signatures.
@@ -258,7 +258,7 @@ It verifies absolute-path launch, `new window`, `new tab`, `split`, `YEN_SURFACE
 `--keep-open` leaves the split scenario up for the physical `Cmd + Option + 2` check; scripted keys and computer-use input cannot reach the app-wide layout-shortcut monitor.
 The verifier refuses to run while another YEN process holds an older config.
 
-#### Validating the local `zig-out` build without quitting your own YEN.app
+#### Validating the local build without quitting your own YEN.app
 
 Launching the host app by hand can activate the installed app because both use `com.yenchat.yen`.
 When the operator's session must stay up, give the build its own identity:
@@ -401,7 +401,7 @@ The shell's `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the engine's buil
 | `ProcessInfoPlistFile` fails or "Update Error!" | `INFOPLIST_PREPROCESS` was re-enabled or `SUFeedURL` is wrong |
 | Repeated update checks after a timeout | Inspect the running process’s Sparkle log for a feed timeout and an active session. Choose Try Again in Settings > General > Updates. If an older app cannot retry, use the signed DMG from `/download` when ready to quit. |
 | Zig dependency fetch fails (`HttpConnectionClosing`, `TlsInitializationFailed`, transient `FileNotFound`) | `build-release.sh` retries three times with cache cleanup; then check `deps.files.ghostty.org` |
-| Undefined `vt.o`, `zig_macos.o` or `spirv_cross_c.o` symbols | `LibtoolStep.zig` stopped flattening archives; reapply overlays and use `build-release.sh` |
+| Undefined `vt.o`, `zig_macos.o` or `spirv_cross_c.o` symbols | `LibtoolStep.zig` stopped flattening archives; correct the overlay and build with `build-release.sh` |
 | Build fails with a fingerprint | Copy the fingerprint from the error into `build.zig.zon` |
 | `v0.0.0` in About | Run `scripts/02-sync-versions.sh` and rebuild |
 | "Improperly signed" update | `scripts/manual/11-verify-sparkle-signing.sh` |
@@ -410,7 +410,7 @@ The shell's `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the engine's buil
 | Vendor check shows UNKNOWN (403) | Rate limit; retry, or `14-vendor.sh <vendor> --force` for an urgent local build |
 | Swift concurrency error after a vendor bump | Fix the overlay source, not the build tree: mark helpers `nonisolated static`, read `UserDefaults` directly, and keep `.main` observers synchronous with `MainActor.assumeIsolated {}` instead of a `Task { @MainActor }` hop |
 | `covariant 'Self' type cannot be referenced from a stored property initializer` | Use the explicit type name, or set the value in `init` |
-| SourceKit "Cannot find type" in an overlay file | Editor noise; overlays sit outside the Xcode project until applied |
+| SourceKit "Cannot find type" in an overlay file | Editor noise; build the host to check the file |
 
 The Release build compiles arm64 only.
 Patterns it has rejected:

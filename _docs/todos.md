@@ -98,9 +98,6 @@ Compile only with `54-tracked-build.ts`, and add no row to `retired-paths.tsv`.
 On the rebuild branch: the inherited copies under `yen-app/inherited/` are the source and the patch lock is gone; the release scripts build `yen-app` through `scripts/lib/host-app.sh`; `finalize-build.sh --app --commit` signs an admitted candidate in place; and `02-sync-versions.sh` carries `public/stable/version.json` into the host.
 After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --write`, then `--check`.
 
-- [ ] **Rename one heading.** [05-infrastructure.md](05-infrastructure.md) still has the heading "Validating the local `zig-out` build without quitting your own YEN.app", though the copy is made of the host app.
-  Rename it with its citations in `AGENTS.md`, [09-quality.md](09-quality.md) and `scripts/manual/15-verify-applescript.sh`, and regenerate the entry rows that hold it.
-  Search the tree for each retired identifier and require zero references.
 - [ ] **Exit.** A clean-root build of the final tip through `build-release.sh --build-only` gives the host app with the HEAD commit, and every gate prints a passing receipt on it.
   Record the commit, the app size and the `Resources/bin` listing.
 

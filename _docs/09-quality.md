@@ -67,7 +67,7 @@ Confirm with `ps -o pid,lstart`, the `txt` mapping from `lsof -p`, and `lsappinf
 A view that does not render is usually its own data dependency (an option list populated only in `.onAppear`), not the build system.
 Never `pkill` YEN to relaunch it.
 
-**A native UI finding is verified in a running local build before it is reported.** An audit, review or fix of a native surface ends with a pass through the `com.yenchat.yenverify` copy that `scripts/manual/18-make-verify-copy.sh` builds (`_docs/05-infrastructure.md` → Validating the local `zig-out` build), and the report labels each finding as observed, code-only or not reproduced.
+**A native UI finding is verified in a running local build before it is reported.** An audit, review or fix of a native surface ends with a pass through the `com.yenchat.yenverify` copy that `scripts/manual/18-make-verify-copy.sh` builds (`_docs/05-infrastructure.md` → Validating the local build), and the report labels each finding as observed, code-only or not reproduced.
 In the signed copy, run `bash scripts/manual/38-check-update-menu.sh <pid>` using its recorded PID.
 For this probe, use a build that matches the public feed.
 The probe checks the installer guard, runs two manual checks, and verifies that the notice shares the window buttons’ row, preserves keyboard focus and dismisses itself.
