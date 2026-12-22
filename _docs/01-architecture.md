@@ -86,6 +86,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - Each session is listed, attached and ended with the zmx build that created it, because a Sparkle update or vendor bump can ship a zmx with another protocol.
   The app keeps digest-named copies of the bundled zmx in `<ZMX_DIR>/bin/zmx-<digest>`, records the copy that started each session in `<UUID>.zmx`, and passes it to the engine as `YEN_PERSISTENT_SESSION_ZMX`; the reaper deletes copies no record uses.
   The CLI and the reaper run `yen-cli/lib/list-pane-sessions.sh`, which gives each build a private temporary directory of links to its own sockets for `zmx ls`.
+  It removes a refused socket only when the socket is at least 10 seconds old, because zmx binds the socket of a new session before it listens on it (`tests/165-cli-sessions.test.ts`).
   Sockets without a build record use the bundled client.
   Sessions with an unusable record appear as unreachable and are excluded from automatic recovery and cleanup.
 - Password-prompt detection reads the session's inner pty.

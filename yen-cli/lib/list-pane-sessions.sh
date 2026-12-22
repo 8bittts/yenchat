@@ -24,7 +24,8 @@ unreachable() {
 }
 # Keep the device and inode observed before each probe. Some zmx versions
 # remove a refused socket during ls; only propagate that cleanup to the
-# original name if it still identifies the same socket.
+# original name if it still identifies the same socket. A daemon that starts
+# binds its socket before it listens, so a refusal means nothing for a new one.
 mkdir "$views/.identity"
 shopt -s nullglob
 for socket in "$directory"/*; do
@@ -75,8 +76,9 @@ for view in "$views"/*; do
             [[ "$rows" == *"name=$name"$'\t'"err=ConnectionRefused"$'\t'* ]] || continue
             original="$directory/$name"
             [[ -S "$original" && ! -L "$original" ]] || continue
-            current=$(stat -f '%d:%i' "$original") || continue
-            if [[ "$current" == "$(cat "$views/.identity/$name")" ]]; then
+            current=$(stat -f '%d:%i %m' "$original") || continue
+            if [[ "${current% *}" == "$(cat "$views/.identity/$name")" ]] &&
+                (( $(date +%s) - ${current#* } >= 10 )); then
                 unlink "$original" || [[ ! -S "$original" ]]
             fi
         done

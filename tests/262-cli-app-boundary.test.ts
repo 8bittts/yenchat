@@ -6,6 +6,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	utimesSync,
 } from "node:fs";
 import { join } from "node:path";
 import { CliBundle } from "./fixtures/cli-bundle";
@@ -78,6 +79,9 @@ describe("a session socket with no daemon", () => {
 			join(sockets, ID),
 		]);
 		expect(r.status).toBe(0);
+		// A new session refuses for a moment too, so a dead one is an older one.
+		const minuteAgo = Date.now() / 1000 - 60;
+		utimesSync(join(sockets, ID), minuteAgo, minuteAgo);
 		mkdirSync(join(app.resources, "bin"), { recursive: true });
 		spawnSync("/bin/cp", [
 			join(root, "yen-terminal/customizations/vendor/zmx/zmx"),
