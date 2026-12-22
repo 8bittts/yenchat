@@ -41,18 +41,6 @@ This gate verifies that `gh` is installed and signed in, that `8bittts/yenchat` 
 
 Do not wait for the post-notarization upload to discover a missing login or permission.
 
-### 0f. Reap Leftover Vendor Runs
-
-```bash
-bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/reap-vendor-runs.sh
-```
-
-Each directory under the gitignored `tmp/vendor-runs/` holds a full Ghostty mirror plus baselines from a vendor run, about 4 GB, and nothing else removes it.
-The script deletes a run directory only when no `yen-vendor`, `yen-ghostty-vendor` or `yen-workflow` lock is live and nothing inside it changed within the last day (`YEN_VENDOR_RUN_REAP_MIN_AGE_MINUTES`, default `1440`).
-It prints `[reaped]` or `[held]` per directory and ends with a `RECEIPT reaper=vendor-runs` line.
-It refuses, with exit 1, when the folder is a symlink, is not gitignored or holds a tracked file, and when a delete does not finish.
-Step 1 takes the vendor locks itself, so the reap runs before it.
-
 ## Step 1: Vendor Status (HARD GATE)
 
 ```bash
@@ -93,4 +81,3 @@ This is a HARD GATE. Do not proceed unless vendors are current, Ghostty is accep
 | PF-03 | No untriaged crashes | `bash $HOME/Documents/yenchat/scripts/manual/12-check-recent-crashes.sh --days 3` |
 | PF-04 | Every vendor current, or Ghostty behind inside the release window, or pinned by rollback | `bash $HOME/Documents/yenchat/scripts/14-vendor.sh --check --release` |
 | PF-05 | GitHub release target public and pushable | `bash $HOME/Documents/yenchat/scripts/01-verify-release-target.sh` |
-| PF-06 | Leftover vendor runs reaped or held | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/reap-vendor-runs.sh` |

@@ -61,7 +61,7 @@ Local mode uses `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh -
 | vendor update | V2 | `references/vendor-update.md` | `14-vendor.sh`, individual vendor scripts |
 | vendor audit | V3 | `references/vendor-audit.md` | 6-layer audit (Ghostty), layers 3-6 (others), vendor-output suites |
 | vendor commit | V4 | `references/vendor-commit.md` | git add/commit/push, vendor summary, upstream changelog |
-| preflight | 0-1 | `references/zip-preflight.md` | `manual/12-check-recent-crashes.sh`, `01-verify-release-target.sh`, `reap-vendor-runs.sh`, `14-vendor.sh --check --release` |
+| preflight | 0-1 | `references/zip-preflight.md` | `manual/12-check-recent-crashes.sh`, `01-verify-release-target.sh`, `14-vendor.sh --check --release` |
 | build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `scripts/native/01-macos-smoke.sh` |
 | verify | 6-7 | `references/zip-verify.md` | `run-native-slice-if-needed.sh`, `manual/16-verify-applescript-if-needed.sh`, `05-detect-failures.sh`, `07-stage-release.sh` |
 | release | 8-12 | `references/zip-release.md` | `scripts/gen-release-notes.ts`, `bun run check:full` + react-doctor (RL-04), git commit/push (`finalize-build.sh` runs earlier, inside build-release.sh step [9/9]) |
@@ -126,8 +126,7 @@ bash "$E" summary update-yen                                        # after Step
 Each phase reference owns its checks in an Eval Checks table; run each operation through its check on its first execution, never a second time only to record it.
 On any FAIL, stop the workflow; do not proceed to the next phase.
 Release IDs match `^(PF|BD|VF|RL)-[0-9][0-9]$`, vendor IDs `^(VC|VU|VA|VK)-[0-9][0-9]$` and deps IDs `^DP-[0-9][0-9]$`; each `summary` must print `Result: PASS`; it fails on an empty set, a missing file, or a failure carried over from before local midnight. A check that reads a saved file or a build product (DP-02, DP-05, VC-01, VU-01, BD-03, VF-04) first tests it `-nt` the run id file `begin` wrote, so an earlier run's artifact cannot pass this one.
-`/update-yen local` runs PF-01 to PF-06 and BD-01 to BD-03 only, so its summary covers fewer IDs, never zero.
-PF-06 reaps leftover `tmp/vendor-runs/` scratch in both modes (`references/zip-preflight.md` Step 0f).
+`/update-yen local` runs PF-01 to PF-05 and BD-01 to BD-03 only, so its summary covers fewer IDs, never zero.
 The script prints `[RUN]`, a `[RUNNING]` heartbeat (`YEN_SKILL_EVAL_HEARTBEAT_SECONDS`; `0` disables it), and the output tail on failure; its header documents run scoping and JSON rules.
 
 ## Audit Verification
