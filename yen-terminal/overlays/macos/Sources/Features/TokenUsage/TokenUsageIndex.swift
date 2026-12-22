@@ -136,17 +136,17 @@ struct TokenUsageIndex: Sendable {
         return result
     }
 
-    /// Version 2 keeps each finished day's hours beside its total; an older file is read again once.
+    /// Version 3 counts a Codex subagent and Grok's reasoning once; a file saved under other rules is read again once.
     private func prepareHistory(_ db: SQLiteDatabase) throws {
         let version = try db.prepare("PRAGMA user_version")
-        guard try version.step(), version.int(0) != 2 else { return }
+        guard try version.step(), version.int(0) != 3 else { return }
         version.reset()
         try db.transaction {
             try db.execute("""
                 DROP TABLE IF EXISTS totals; DROP TABLE IF EXISTS hours;
                 CREATE TABLE totals(tool TEXT,day INTEGER,n INTEGER,PRIMARY KEY(tool,day)) WITHOUT ROWID;
                 CREATE TABLE hours(tool TEXT,day INTEGER,hour INTEGER,n INTEGER,PRIMARY KEY(tool,day,hour)) WITHOUT ROWID;
-                PRAGMA user_version=2;
+                PRAGMA user_version=3;
                 """)
         }
     }

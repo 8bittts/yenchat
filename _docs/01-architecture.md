@@ -378,7 +378,7 @@ Terminal panes and the renderer do not subscribe to usage updates; the tab sideb
 
 Each event keeps its local hour and the working folder its record names: Claude Code's `cwd`, Codex's `cwd` from the rollout's `session_meta` and `turn_context` (the Codex reader also parses those two lines), and Grok's percent-encoded folder under `~/.grok/sessions`.
 OpenCode folders come from the `directory` of the message's session in `session` or `session_v2`, and its messages of the day replace the earlier ones in the same index at each read.
-`TokenUsageIndex.projects` and `hours` read today's cache after a reading; `rhythm` adds the hours `history` keeps for finished days (`history.sqlite` version 2 holds an `hours` table, and an older file is read again once).
+`TokenUsageIndex.projects` and `hours` read today's cache after a reading; `rhythm` adds the hours `history` keeps for finished days (the `hours` table of `history.sqlite`; a file saved under older counting rules is dropped and read again once).
 Grok writes a turn's usage only when the turn completes, so the reader also tails `~/.grok/logs/unified.jsonl` for `shell.turn.inference_done` requests under their own label.
 For each session, finished requests minus completed turns is the turn still running; the requests of a finished turn add up to that turn, so they add nothing, and a log rotated mid-session only undercounts.
 After each reading the menu writes `~/.local/state/yen/token-usage.json` (mode 0600) for `yen usage` and evaluates `TokenLimitAlerts`; neither runs in the test host.
