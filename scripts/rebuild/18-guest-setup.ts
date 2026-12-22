@@ -10,9 +10,9 @@
 //
 // Usage: bun scripts/rebuild/18-guest-setup.ts --ssh <user@host> [--instance yen-rebuild] [--kickstart]
 
+import { LIMACTL } from "./lib/guest-remote";
 import { argValue, run } from "./lib/host";
 
-export const LIMACTL = "/opt/homebrew/bin/limactl";
 export const DEFAULT_INSTANCE = "yen-rebuild";
 
 /**
