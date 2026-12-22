@@ -50,7 +50,7 @@ A microphone conversion failure stops the session through the recoverable error 
 Result-stream errors surface through recognizer error callbacks, never only the console.
 There is no eager init-time warm-up; it front-loads launch latency and shows "listening" before capture is live.
 
-The converter uses `primeMethod = .none`, and a stop-path measurement found no frames after the first pass, so there is no drain loop.
+**Measured, left alone.** The converter uses `primeMethod = .none`, and a stop-path measurement found no frames after the first pass, so there is no drain loop.
 
 ## Insertion
 
