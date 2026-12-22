@@ -561,7 +561,7 @@ export function rowsText(record: GatesRecord): string {
 
 /** Every file a verdict depends on: each gate, what it reads, and the code that runs it. */
 export function sourceFiles(): string[] {
-	const own = ["run", "controls", "strip"].map(
+	const own = ["run", "controls", "lanes", "strip"].map(
 		(n) => `candidate-gates-${n}.ts`,
 	);
 	return [

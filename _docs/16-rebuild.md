@@ -178,7 +178,7 @@ bun scripts/rebuild/09-signed-candidate.ts --rehearse --tar <pack>/YEN-candidate
 | 7 | `86 --pack` | `RAN\|candidate-root\|pack record rebuild/build/candidate/pack.json` | 1 s |
 | 8 | `88` | `RAN\|candidate-records\|findings=0 …` | 1 s |
 | 8a | `20 --yen-app`, only when `20 --check` fails, then `86 --remove` | `RAN\|baseline-capture\|…`, and `20 --check` prints `findings=0` | 1 min |
-| 9 | `08 --run` | `RAN\|candidate-gates\|… remaining=0 findings=0 …` | 30 min |
+| 9 | `08 --run` | `RAN\|candidate-gates\|… remaining=0 findings=0 …` | up to 30 min |
 | 10 | `09 --rehearse` | `RAN\|signed-candidate\|rehearsed … findings=0` | 1 min |
 
 The times are of a Mac that did other heavy work.
@@ -263,6 +263,8 @@ It accepts only the archive that `pack.json` names, and strips its copy as a rel
 The gates run in a sandbox with no network, and no file of the app runs.
 A gate passes only when it reaches its end and gives no reason, and a control must fail for exactly the reason it names (`tests/245-candidate-gates.test.ts`).
 A control that gives other reasons prints a `DIFFERENCE` line for each.
+The changes run in up to 4 lanes, and each lane is a process with its own clone of the app and the inputs (`tests/658`).
+A lane that dies and a change without exactly one result both fail the run, and the record keeps the order of the list.
 `restored=true` in a `CONTROL` line says only that the change was undone; the `FINDING` lines and `findings=0` at the end say whether each control held.
 `--control <id>[,<id>] --work <empty folder> --tar <tar>` makes only the named changes and writes no record; prove an edited control or a changed resource list with it before a whole run.
 Entitlements, nested signatures and the hardened runtime need a [signed copy](#signed-copy), and notarization needs [the image](#from-the-signed-copy-to-the-notarized-image).

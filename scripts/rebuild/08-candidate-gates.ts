@@ -8,7 +8,8 @@
 // that bundle and on a copy of the inputs. The signature gate and one scan read
 // the bundle as it was built, because the strip ends an ad hoc signature. It
 // then makes each change of `lib/candidate-gates-controls.ts`, runs every
-// gate of that subject, and undoes the change. It writes
+// gate of that subject, and undoes the change, in the lanes of
+// `lib/candidate-gates-lanes.ts`. It writes
 // `rebuild/build/gates/candidate-gates.json` and the `candidate-gates` rows
 // only when the record passes its own check.
 // It executes, signs and opens no file of a bundle: the gates run under a
@@ -16,6 +17,7 @@
 // `--control <id>[,<id>]` makes only the named changes and writes no record, so
 // an edited control is proven in a minute and not at the end of a whole run.
 // A control that gives other reasons prints each difference in both modes.
+// `--lane <folder>` is one lane; only this script starts it.
 // The default mode writes the rows again from the record; `--check` judges the
 // record and the rows offline.
 //
@@ -25,11 +27,10 @@
 //   bun scripts/rebuild/08-candidate-gates.ts [--check]
 // Prints RAN|candidate-gates|... or FAIL and exits 1.
 
-import { spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import {
 	chmodSync,
 	existsSync,
-	lstatSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
@@ -37,7 +38,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import {
 	canonicalJson,
 	machinePrivacyContext,
@@ -47,22 +48,23 @@ import { unregisterUnder } from "./lib/app-registration";
 import { requireAudited } from "./lib/candidate-builds";
 import {
 	type CandidateArchive,
-	type ControlRun,
 	candidateArchive,
 	checkFindings,
 	controlFindings,
 	type GatesRecord,
 	RECORD_PATH,
 	ROWS_PATH,
-	reasonDifferences,
 	rowsText,
 	sourceDigests,
 } from "./lib/candidate-gates";
+import { CONTROLS, type Control } from "./lib/candidate-gates-controls";
 import {
-	CONTROLS,
-	type Control,
-	unstrippedFingerprints,
-} from "./lib/candidate-gates-controls";
+	clone,
+	namedControls,
+	runInLanes,
+	runLane,
+	type Stage,
+} from "./lib/candidate-gates-lanes";
 import {
 	BASELINES,
 	type GateContext,
@@ -75,19 +77,13 @@ import { stripCopy } from "./lib/candidate-gates-strip";
 import { bundleDigest, unpackApp } from "./lib/candidate-root-build";
 import { diskFreeKb } from "./lib/disk-guard";
 import { writeOrCheck } from "./lib/exit-data";
-import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
+import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";
 
 /** Lower than the 16 GiB floor of the native builds: this run unpacks and clones one bundle and builds nothing. */
 const DISK_FLOOR_KB = 12 * 1024 * 1024;
 const ENGINE = "yen-terminal/ghostty";
 const ARTIFACT = "macos/YENKit.xcframework";
-
-/** An APFS clone: no data is copied, and a change to one side stays there. */
-function clone(from: string, to: string): void {
-	mkdirSync(dirname(to), { recursive: true });
-	mustRun("/bin/cp", ["-cRp", from, to]);
-}
 
 /** Link each entry of a folder except one, so a change never reaches the checkout. */
 function linkAllBut(from: string, to: string, left: string): void {
@@ -163,52 +159,6 @@ function probeSandbox(work: string, scratch: string): GatesRecord["sandbox"] {
 	};
 }
 
-interface Stage {
-	ctx: GateContext;
-	/** The unchanged copy of each subject. */
-	pristine: Record<Control["subject"], string>;
-	digest: Record<Control["subject"], string>;
-}
-
-/** Put every path a change touched back from the unchanged copy. */
-function undo(control: Control, dir: string, pristine: string): void {
-	for (const path of control.paths) {
-		const full = join(dir, path);
-		if (lstatSync(full, { throwIfNoEntry: false })) rmSync(full);
-		if (lstatSync(join(pristine, path), { throwIfNoEntry: false }))
-			clone(join(pristine, path), full);
-	}
-}
-
-function runControl(control: Control, stage: Stage): ControlRun {
-	const { ctx } = stage;
-	const dir = control.subject === "bundle" ? ctx.app : ctx.inputs;
-	const allowlist = control.apply(dir, ctx) ?? ctx.allowlist;
-	const changed =
-		allowlist !== ctx.allowlist ||
-		bundleDigest(dir) !== stage.digest[control.subject];
-	if (!changed) throw new Error(`${control.id} changed nothing`);
-	const runs = runGates({ ...ctx, allowlist }, control.subject);
-	undo(control, dir, stage.pristine[control.subject]);
-	const failed = Object.entries(runs).filter(([, r]) => !r.passed);
-	const result: ControlRun = {
-		id: control.id,
-		ran: Object.keys(runs).sort(),
-		failed: Object.fromEntries(failed.map(([id, r]) => [id, r.issues])),
-		restored: bundleDigest(dir) === stage.digest[control.subject],
-		// Measured from the file as built, never from the scanner under test.
-		...(control.measured
-			? { expected: unstrippedFingerprints(ctx.built, control.measured) }
-			: {}),
-	};
-	console.log(
-		`CONTROL|${control.id}|failed=${Object.keys(result.failed).join(",") || "none"} restored=${result.restored}`,
-	);
-	for (const d of reasonDifferences(control, result))
-		console.log(`DIFFERENCE|${control.id}|${d}`);
-	return result;
-}
-
 interface Opened {
 	archive: CandidateArchive;
 	stage: Stage;
@@ -247,7 +197,13 @@ function openStage(work: string, tar: string): Opened {
 	return { archive, stage: { ctx, pristine, digest }, strip };
 }
 
-function observe(work: string, tar: string): GatesRecord {
+/** A lane is this script with `--lane`; it prints beside the run. */
+export const startLane = (lane: string): ChildProcess =>
+	spawn(process.execPath, [import.meta.path, "--lane", lane], {
+		stdio: ["ignore", "inherit", "inherit"],
+	});
+
+async function observe(work: string, tar: string): Promise<GatesRecord> {
 	const sources = sourceDigests(REPO_ROOT);
 	const { archive, stage, strip: stripped } = openStage(work, tar);
 	const { ctx } = stage;
@@ -262,7 +218,7 @@ function observe(work: string, tar: string): GatesRecord {
 		...runGates(ctx, "inputs"),
 		...runGates(asBuilt, "signature"),
 	};
-	const controls = CONTROLS.map((c) => runControl(c, stage));
+	const controls = await runInLanes(CONTROLS, stage, work, startLane);
 	if (canonicalJson(sourceDigests(REPO_ROOT)) !== canonicalJson(sources))
 		throw new Error("a gate or its input changed during the run");
 	return {
@@ -282,10 +238,9 @@ function observe(work: string, tar: string): GatesRecord {
 }
 
 /** Judge the archive in the empty work folder, which holds nothing of it afterwards. */
-function inWork<T>(judge: (work: string, tar: string) => T): {
-	result: T;
-	unregistered: number;
-} {
+async function inWork<T>(
+	judge: (work: string, tar: string) => Promise<T>,
+): Promise<{ result: T; unregistered: number }> {
 	const work = checkWorkDir(argValue("--work"));
 	const tar = argValue("--tar");
 	if (!tar) throw new Error("a run needs --tar <the candidate archive>");
@@ -295,7 +250,7 @@ function inWork<T>(judge: (work: string, tar: string) => T): {
 	let result: T;
 	let unregistered = 0;
 	try {
-		result = judge(work, tar);
+		result = await judge(work, tar);
 	} finally {
 		// unregisterUnder reads the database again and throws when a record stays.
 		unregistered = unregisterUnder(work).length;
@@ -305,26 +260,16 @@ function inWork<T>(judge: (work: string, tar: string) => T): {
 	return { result, unregistered };
 }
 
-function runMode(): GatesRecord {
-	const { result: record, unregistered } = inWork(observe);
+async function runMode(): Promise<GatesRecord> {
+	const { result: record, unregistered } = await inWork(observe);
 	record.launch_services.unregistered = unregistered;
 	return record;
 }
 
-/** The controls a comma-separated list names; an empty list or an unknown name throws. */
-export function namedControls(list: string): Control[] {
-	return list.split(",").map((id) => {
-		const control = CONTROLS.find((c) => c.id === id);
-		if (!control) throw new Error(`no control is named "${id}"`);
-		return control;
-	});
-}
-
-function controlMode(controls: Control[]): void {
-	const { result: runs } = inWork((work, tar) => {
-		const { stage } = openStage(work, tar);
-		return controls.map((c) => runControl(c, stage));
-	});
+async function controlMode(controls: Control[]): Promise<void> {
+	const { result: runs } = await inWork((work, tar) =>
+		runInLanes(controls, openStage(work, tar).stage, work, startLane),
+	);
 	const findings = controls.flatMap((c) => controlFindings(c, runs));
 	for (const f of findings) console.error(`FINDING|candidate-gates|${f}`);
 	if (findings.length > 0) throw new Error(`${findings.length} findings`);
@@ -338,10 +283,10 @@ const readOr = (path: string): string | null =>
 		? readFileSync(join(REPO_ROOT, path), "utf8")
 		: null;
 
-function recordMode(): void {
+async function recordMode(): Promise<void> {
 	const check = process.argv.includes("--check");
 	const run = process.argv.includes("--run");
-	const text = run ? canonicalJson(runMode()) : readOr(RECORD_PATH);
+	const text = run ? canonicalJson(await runMode()) : readOr(RECORD_PATH);
 	const record = text === null ? null : (JSON.parse(text) as GatesRecord);
 	const rows = record && !check ? rowsText(record) : readOr(ROWS_PATH);
 	const findings = checkFindings(
@@ -368,17 +313,19 @@ function recordMode(): void {
 	);
 }
 
-function main(): void {
+async function main(): Promise<void> {
 	const has = (name: string) => process.argv.includes(name);
-	if (!has("--control")) recordMode();
+	const lane = argValue("--lane");
+	if (lane) runLane(lane);
+	else if (!has("--control")) await recordMode();
 	else if (has("--run") || has("--check"))
 		throw new Error("--control goes with neither --run nor --check");
-	else controlMode(namedControls(argValue("--control") ?? ""));
+	else await controlMode(namedControls(argValue("--control") ?? ""));
 }
 
 if (import.meta.main) {
 	try {
-		main();
+		await main();
 	} catch (error) {
 		console.error(`FAIL|candidate-gates|${(error as Error).message}`);
 		process.exit(1);
