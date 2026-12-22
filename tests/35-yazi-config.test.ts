@@ -137,6 +137,11 @@ describe("the file browser's config", () => {
 			"marker_cut",
 			"marker_selected",
 		]);
+		expect(Object.keys(theme.help ?? {})).toEqual([
+			"chord",
+			"action",
+			"hovered",
+		]);
 		expect(Object.keys(theme.icon ?? {})).toEqual([
 			"prepend_globs",
 			"append_globs",
@@ -144,6 +149,29 @@ describe("the file browser's config", () => {
 		const rules = theme.filetype?.rules ?? [];
 		expect(rules.length).toBeGreaterThan(0);
 		expect(rules.filter((r) => !("url" in r) && !("mime" in r))).toEqual([]);
+	});
+
+	// A broken link is a link too, and Yazi takes the first rule that matches.
+	test("a broken link has its own color, not the color of a link", () => {
+		const rules = parse("theme.toml").filetype?.rules ?? [];
+		const at = (is: string) => rules.findIndex((r) => r.is === is);
+		expect(at("orphan")).toBeGreaterThanOrEqual(0);
+		expect(at("orphan")).toBeLessThan(at("link"));
+	});
+
+	// Yazi cuts `x-` and `vnd.` from the type that `file` prints
+	// (`match_mimetype` in its `mime.local` plugin), so a rule that keeps one
+	// matches no file.
+	test("every mime rule names a type as Yazi writes it", () => {
+		const mimes = ["yazi.toml", "theme.toml"].flatMap((file) =>
+			Object.values(parse(file))
+				.flatMap((section) => Object.values(section))
+				.flat()
+				.map((rule) => rule?.mime)
+				.filter((mime): mime is string => typeof mime === "string"),
+		);
+		expect(mimes.length).toBeGreaterThan(20);
+		expect(mimes.filter((m) => /[/{,](?:x-|vnd\.)/.test(m))).toEqual([]);
 	});
 
 	test("the mouse reports no motion", () => {
@@ -283,8 +311,7 @@ end
 ${before}
 ${skips.map((s) => `peek(${s})`).join("\n")}`)
 			.trimEnd()
-			.split("\n")
-			.filter((line) => !line.endsWith("--pages"));
+			.split("\n");
 	const renders = (cache: string) =>
 		`answer = function(line) if line:find("/cache") then stats["${cache}"] = { len = 9 } end; return "12" end`;
 
@@ -318,43 +345,36 @@ ${skips.map((s) => `peek(${s})`).join("\n")}`)
 		});
 	}
 
-	test("a video at 50 percent asks for its length once, and again when the file changes", () => {
-		const again = `answer = function(line)
-  if line:find("--duration", 1, true) then return "120.00" end
+	test("a video at 50 percent asks for its length and shows the frame there", () => {
+		const half = `answer = function(line)
+  if line:find("--duration", 1, true) then return "120.00\\n" end
   stats["/cache"] = { len = 9 }
-end
-peek(50); stats["/cache"] = nil; peek(50); stats["/cache"] = nil
-stats["/a.mp4"] = { len = 2, mtime = 3, mode = 33188 }`;
-		const length = "run yen-vidthumb /a.mp4 --duration";
-		const frame =
-			"run yen-vidthumb /a.mp4 /cache --seek 60.00 --max-width 800 --max-height 600";
-		expect(peeks("video-native", "/a.mp4", again, [50])).toEqual([
-			length,
-			frame,
-			"show /cache",
-			frame,
-			"show /cache",
-			length,
-			frame,
+end`;
+		expect(peeks("video-native", "/a.mp4", half, [50])).toEqual([
+			"run yen-vidthumb /a.mp4 --duration",
+			"run yen-vidthumb /a.mp4 /cache --seek 60.00 --max-width 800 --max-height 600",
 			"show /cache",
 		]);
 	});
 
-	test("a page past the end goes back to the last page, and the count is read again when the file changes", () => {
-		const out = lua(`${API}
-stats["/a.pdf"] = { len = 1, mtime = 2, mode = 33188 }
-answer = function() return "12\\n" end
-local M = dofile(${plugin("pdf-native")})
-local job = { skip = 40, area = {}, file = { path = "/a.pdf", url = "/a.pdf" } }
-M:peek(job); M:peek(job)
-stats["/a.pdf"] = { len = 2, mtime = 3, mode = 33188 }
-M:peek(job)`);
-		const count = "run yen-pdfthumb /a.pdf --pages";
-		expect(out.trimEnd().split("\n")).toEqual([
-			count,
-			"emit peek 11",
-			"emit peek 11",
-			count,
+	test("a page past the end goes back to the last page", () => {
+		// The helper's own words, so a change of its message fails here.
+		const refusal = /fail\("(page index out of range: .*)"\)/.exec(
+			readFileSync(join(import.meta.dir, "../yen-pdfthumb/main.swift"), "utf8"),
+		)?.[1];
+		const said = refusal
+			?.replace("\\(pageIndex)", "40")
+			.replace("\\(pageCount)", "12");
+		expect(said).toMatch(/40.*12/);
+		expect(
+			peeks(
+				"pdf-native",
+				"/a.pdf",
+				`answer = function() return "", "Error: ${said}\\n" end`,
+				[40],
+			),
+		).toEqual([
+			"run yen-pdfthumb /a.pdf /cache --page 40 --max-width 800 --max-height 600",
 			"emit peek 11",
 		]);
 	});
@@ -391,12 +411,18 @@ Command = setmetatable({ PIPED = 1 }, { __call = function()
   end
   return c
 end })
-local Path_mt = {}
-Path_mt.__index = Path_mt
-Path_mt.__tostring = function(p) return p.raw end
-Path_mt.__eq = function(a, b) return a.raw == b.raw end
-function Path_mt:starts_with() return false end
+-- Yazi's paths are Rust's: the parent of "a" is an empty path, which has no
+-- parent, and every path starts with it.
+local Path_mt = { __tostring = function(p) return p.raw end, __len = function(p) return #p.raw end }
 Path = { os = function(raw) return setmetatable({ raw = raw }, Path_mt) end }
+Path_mt.__eq = function(a, b) return a.raw == b.raw end
+Path_mt.__index = function(p, key)
+  if key == "starts_with" then
+    return function(_, base) return #base == 0 or p == base or p.raw:sub(1, #base + 1) == base.raw .. "/" end
+  elseif key == "parent" and p.raw ~= "" then
+    return Path.os(p.raw:match("^(.*)/") or "")
+  end
+end
 local M = dofile(${plugin("archive-native")})
 local files, err = M.list_archive("/x.zip")
 assert(not err, tostring(err))
@@ -414,6 +440,33 @@ print(#files, reads, killed)`);
 		)}
 for _, f in ipairs(files) do print(tostring(f.path)) end`);
 		expect(out).toBe("__MACOSX.txt\na\n");
+	});
+
+	/** Each row of the listing as its depth and path. */
+	const tree = (entries: string[]) =>
+		lua(`${tar(`function(n) return (${JSON.stringify(entries).replace("[", "{").replace("]", "}")})[n] end`)}
+for _, f in ipairs(files) do print(f.depth .. " " .. tostring(f.path)) end`)
+			.trimEnd()
+			.split("\n");
+
+	test("starts at the archive's top level, with no nameless row above it", () => {
+		expect(tree(["top.txt", "dir/", "dir/a.txt", "dir/sub/b.txt"])).toEqual([
+			"0 dir",
+			"1 dir/a.txt",
+			"1 dir/sub",
+			"2 dir/sub/b.txt",
+			"0 top.txt",
+		]);
+	});
+
+	test("names each folder once, also beside a name that starts the same way", () => {
+		expect(tree(["lib/", "lib.rs", "lib-old/x", "lib/a.rs"])).toEqual([
+			"0 lib",
+			"1 lib/a.rs",
+			"0 lib-old",
+			"1 lib-old/x",
+			"0 lib.rs",
+		]);
 	});
 
 	test("is read again only when the archive changes", () => {
@@ -526,10 +579,21 @@ peek(80, 10); print(opens); peek(80, 10); print(opens); peek(40, 10); print(open
 		expect(out).toBe("2\n2\n3\n");
 	});
 
-	test("scrolls a tenth of the pane for each step", () => {
+	test("scrolls a tenth of the pane for each step, down and up", () => {
+		// What Yazi does with the emitted peek, and the seek of its own `code` plugin.
 		const out = lua(`${guard('("x"):rep(2048) .. "\\n"')}
-cx = { active = { preview = { skip = 10 } } }
-M:seek({ units = 1, area = { h = 20 }, file = { path = "/x.js", url = "/x.js" } })`);
-		expect(out).toBe("emit peek 12\n");
+cx = { active = { current = { hovered = { url = "/x.js" } }, preview = { skip = 10 } } }
+ya.emit = function(_, args)
+  local preview = cx.active.preview
+  preview.skip = args.upper_bound and math.min(preview.skip, args[1]) or args[1]
+end
+require = function() return { seek = function(_, job)
+  ya.emit("peek", { cx.active.preview.skip + job.units * job.area.h // 10 })
+end } end
+for _, units in ipairs({ 1, 5, -1 }) do
+  M:seek({ units = units, area = { h = 20 }, file = { path = "/x.js", url = "/x.js" } })
+  print(cx.active.preview.skip)
+end`);
+		expect(out).toBe("12\n22\n20\n");
 	});
 });
