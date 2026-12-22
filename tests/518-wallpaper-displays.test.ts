@@ -63,7 +63,14 @@ struct Display {
     var isMuted = true
     var onFailure: ((URL, String) -> Void)?
 }
-final class VideoWallpaperView: Content { func loadVideo(url: URL, resumeTime: CMTime?) {} }
+final class VideoWallpaperView: Content {
+    var hasSound = true
+    var onSilent: (() -> Void)?
+    func loadVideo(url: URL, resumeTime: CMTime?) {
+        guard url.lastPathComponent.hasPrefix("silent") else { return }
+        DispatchQueue.main.async { self.hasSound = false; self.onSilent?() }
+    }
+}
 final class GIFWallpaperView: Content { func loadGIF(url: URL) {} }
 
 @MainActor final class WallpaperWindowController {
@@ -113,12 +120,20 @@ let folder = URL(filePath: CommandLine.arguments[2])
         )
     }
     func quit() { manager.tearDown(); manager = nil }
-    func file(_ name: String) -> URL {
-        let url = folder.appending(path: name + ".gif")
+    func file(_ name: String, _ type: String) -> URL {
+        let url = folder.appending(path: name + "." + type)
         try! Data().write(to: url)
         return url
     }
-    func pick(_ name: String) { manager.setWallpaper(url: file(name)) }
+    func pick(_ name: String, _ type: String = "gif") { manager.setWallpaper(url: file(name, type)) }
+    /// The displays whose player is not muted, once every load ended.
+    func hear(_ step: String) {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        let heard = World.displays.filter { display in
+            WallpaperWindowController.open.contains { $0.frame == display.frame && $0.content?.isMuted == false }
+        }
+        print(step + ": " + (heard.isEmpty ? "none" : heard.map(\\.name).joined(separator: "+")))
+    }
     func displays(_ displays: [Display]) {
         World.displays = displays
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
@@ -204,8 +219,27 @@ MainActor.assumeIsolated {
         app.displays([builtIn, two]); app.show("first desktop")
         app.spaces([builtIn, with(two, current: 710)]); app.show("second desktop")
     case "sound":
-        app.pick("a"); app.manager.toggleMute()
-        print("players with sound: \\(WallpaperWindowController.open.filter { $0.content?.isMuted == false }.count)")
+        app.pick("a", "mp4"); app.hear("muted")
+        app.manager.toggleMute(); app.hear("on")
+        app.displays([external, builtIn]); app.hear("main display changed")
+        app.displays([builtIn]); app.hear("main display unplugged")
+        app.displays([builtIn, external]); app.hear("plugged in")
+        app.manager.togglePause(); app.manager.togglePause(); app.hear("resumed")
+        app.manager.toggleMute(); app.hear("off")
+    case "sound-elsewhere":
+        // A desktop on each display, so each one can have its own wallpaper.
+        app.pick("a", "mp4"); app.manager.togglePerDesktop(); app.manager.toggleMute()
+        let away = with(external, spaces: [709, 710], current: 710)
+        app.spaces([away, builtIn]); app.hear("main display has none")
+        app.spaces([with(away, current: 709), builtIn]); app.hear("main display has one")
+        app.pick("silent", "mp4"); app.hear("no display has sound")
+        app.manager.togglePerDesktop(); app.pick("a"); app.hear("a GIF")
+    case "sound-silent":
+        app.pick("silent", "mp4"); app.manager.togglePerDesktop(); app.manager.toggleMute()
+        app.displays([builtIn, with(external, spaces: [709, 710], current: 710)])
+        app.pick("a", "mp4"); app.hear("both have sound")
+        app.spaces([builtIn, with(external, spaces: [709, 710], current: 709)]); app.hear("the other is silent")
+        app.displays([with(external, spaces: [709, 710], current: 709), builtIn]); app.hear("the main one is silent")
     default: fatalError()
     }
 }
@@ -320,6 +354,33 @@ describe("a wallpaper per desktop", () => {
 	});
 });
 
-test("sound plays from one display at a time", () => {
-	expect(run("sound")).toEqual(["players with sound: 1"]);
+describe("sound plays from one display", () => {
+	test("the main one, also after displays change", () => {
+		expect(run("sound")).toEqual([
+			"muted: none",
+			"on: BUILT-IN",
+			"main display changed: EXTERNAL",
+			"main display unplugged: BUILT-IN",
+			"plugged in: BUILT-IN",
+			"resumed: BUILT-IN",
+			"off: none",
+		]);
+	});
+
+	test("the first other one while the main display has no wallpaper", () => {
+		expect(run("sound-elsewhere")).toEqual([
+			"main display has none: BUILT-IN",
+			"main display has one: EXTERNAL",
+			"no display has sound: none",
+			"a GIF: none",
+		]);
+	});
+
+	test("the first other one while the main display's video has no sound", () => {
+		expect(run("sound-silent")).toEqual([
+			"both have sound: BUILT-IN",
+			"the other is silent: BUILT-IN",
+			"the main one is silent: BUILT-IN",
+		]);
+	});
 });
