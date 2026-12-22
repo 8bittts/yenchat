@@ -102,10 +102,12 @@ struct UpdateStateTests {
         #expect(driver.foundItem == nil, "A finished session forgets its item")
     }
 
-    @Test func anAlreadyDownloadedUpdateOpensReady() {
-        #expect(!YENUpdateDriver.isAlreadyDownloaded(.notDownloaded))
-        #expect(YENUpdateDriver.isAlreadyDownloaded(.downloaded))
-        #expect(YENUpdateDriver.isAlreadyDownloaded(.installing))
+    /// Ready promises that Restart to Update installs at once and that a quit installs too.
+    /// Only the installing stage keeps both promises: a downloaded update is not extracted yet.
+    @Test func onlyAnUpdateThatWaitsForAQuitOpensReady() {
+        #expect(!YENUpdateDriver.opensReady(.notDownloaded))
+        #expect(!YENUpdateDriver.opensReady(.downloaded))
+        #expect(YENUpdateDriver.opensReady(.installing))
     }
 
     @MainActor @Test func installedAndRelaunchedEndsTheSessionWithoutSparklesAlert() {
@@ -315,10 +317,98 @@ struct UpdateStateTests {
     }
 }
 
+struct UpdateCapsuleWidthTests {
+    /// A failure's text comes from Sparkle or macOS and has no length limit. The capsule
+    /// keeps the tabs' room; its tooltip and the Updates section carry the whole text.
+    @MainActor @Test func aLongFailureLeavesRoomForTheTabs() {
+        let failure = "An error occurred in retrieving update information. Please try again later."
+        #expect(UpdateTab.textWidth(for: failure) <= 240)
+        let known = ("Update Available: 2.001" as NSString).size(withAttributes: [.font: UpdateTab.titleFont])
+        #expect(UpdateTab.textWidth(for: "Update Available: 2.001") == ceil(known.width), "A known update is never cut")
+    }
+}
+
 /// `UpdateController` maps Sparkle's state onto the Updates section and leaves
 /// every quit to Sparkle, because no sheet or alert can hold one up.
 @MainActor
 struct UpdateControllerTests {
+    /// Sparkle's updater with its network calls replaced, so a test decides when a session runs.
+    private final class FakeUpdater: SPUUpdater {
+        var checks = 0
+        private var running = false
+        override var sessionInProgress: Bool { running }
+        override func checkForUpdates() { checks += 1 }
+
+        func setSession(_ on: Bool) {
+            willChangeValue(for: \.sessionInProgress)
+            running = on
+            didChangeValue(for: \.sessionInProgress)
+        }
+    }
+
+    private struct Fixture {
+        let controller: UpdateController
+        let updater: FakeUpdater
+        let driver: YENUpdateDriver
+        let opened: () -> Int
+    }
+
+    private func fixture() throws -> Fixture {
+        final class Count { var value = 0 }
+        var driver: YENUpdateDriver?
+        let controller = UpdateController {
+            driver = $0
+            return FakeUpdater(hostBundle: .main, applicationBundle: .main, userDriver: $0, delegate: $0)
+        }
+        let count = Count()
+        controller.settingsModel.openSettings = { count.value += 1 }
+        return Fixture(controller: controller, updater: try #require(controller.updater as? FakeUpdater),
+                       driver: try #require(driver), opened: { count.value })
+    }
+
+    private func settle() async throws { try await Task.sleep(for: .milliseconds(50)) }
+
+    @Test func aSecondFailureAfterTryAgainShowsInTheTitlebarToo() async throws {
+        let f = try fixture()
+        f.controller.settingsModel.run(.checkNow)
+        #expect(f.updater.checks == 1)
+        let offline = NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)
+        f.driver.showUpdaterError(offline) {}
+        #expect(f.controller.settingsModel.signalVisible)
+        f.controller.settingsModel.run(.tryAgain)
+        try await settle()
+        #expect(f.updater.checks == 2)
+        f.controller.viewModel.state = .checking(.init(cancel: {}))
+        f.driver.showUpdaterError(offline) {}
+        #expect(f.controller.settingsModel.signalVisible, "The user started this check as well")
+    }
+
+    @Test func aManualCheckThatJoinsABackgroundCheckGetsItsResultAndStartsNoOther() async throws {
+        let f = try fixture()
+        f.updater.setSession(true)
+        f.controller.checkForUpdates()
+        #expect(f.updater.checks == 0, "Sparkle runs one session at a time")
+        let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
+        f.controller.viewModel.state = .updateAvailable(.init(appcastItem: item, reply: { _ in }))
+        #expect(f.opened() == 1, "The user asked, so the found update opens the Updates section")
+        // The user downloads, then cancels: the session ends, and nothing may start again.
+        f.controller.viewModel.state = .downloading(.init(cancel: {}, expectedLength: nil, progress: 0))
+        f.controller.viewModel.state = .idle
+        f.updater.setSession(false)
+        try await settle()
+        #expect(f.updater.checks == 0)
+        #expect(f.opened() == 1)
+    }
+
+    @Test func aManualCheckRunsAfterABackgroundCheckThatFoundNothing() async throws {
+        let f = try fixture()
+        f.updater.setSession(true)
+        f.controller.checkForUpdates()
+        f.updater.setSession(false)
+        try await settle()
+        #expect(f.updater.checks == 1)
+    }
+
     @Test func aFoundUpdateFeedsTheUpdatesSection() throws {
         let controller = UpdateController()
         let item = try #require(UpdateStateTests.foundItem(version: "2.001"))

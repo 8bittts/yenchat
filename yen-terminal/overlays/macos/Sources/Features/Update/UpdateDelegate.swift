@@ -64,7 +64,7 @@ final class YENUpdateDriver: UpdateDriver {
 
     /// Sparkle offers an update it downloaded in an earlier session with a later stage;
     /// replying install to it installs at once, so it opens as ready.
-    static func isAlreadyDownloaded(_ stage: SPUUserUpdateStage) -> Bool {
+    static func opensReady(_ stage: SPUUserUpdateStage) -> Bool {
         stage != .notDownloaded
     }
 
@@ -76,7 +76,7 @@ final class YENUpdateDriver: UpdateDriver {
                                   state: SPUUserUpdateState,
                                   reply: @escaping @Sendable (SPUUserUpdateChoice) -> Void) {
         rememberFoundItem(appcastItem)
-        guard Self.isAlreadyDownloaded(state.stage) else {
+        guard Self.opensReady(state.stage) else {
             super.showUpdateFound(with: appcastItem, state: state, reply: reply)
             return
         }

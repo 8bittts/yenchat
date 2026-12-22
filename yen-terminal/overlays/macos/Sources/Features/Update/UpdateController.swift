@@ -29,16 +29,12 @@ class UpdateController {
         viewModel.state.shouldTerminateWithoutWarning
     }
 
-    init() {
+    /// A test supplies an updater whose sessions it controls.
+    init(makeUpdater: (YENUpdateDriver) -> SPUUpdater = UpdateController.liveUpdater) {
         let hostBundle = Bundle.main
         let driver = YENUpdateDriver(viewModel: .init(), hostBundle: hostBundle)
         self.userDriver = driver
-        self.updater = SPUUpdater(
-            hostBundle: hostBundle,
-            applicationBundle: hostBundle,
-            userDriver: driver,
-            delegate: driver
-        )
+        self.updater = makeUpdater(driver)
         settingsModel = UpdateSettingsModel(
             installedVersion: hostBundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
             automaticChecks: updater.automaticallyChecksForUpdates
@@ -58,6 +54,10 @@ class UpdateController {
         stateObservation = viewModel.$state.dropFirst().sink { [weak self] state in
             self?.stateChanged(state)
         }
+    }
+
+    private static func liveUpdater(driver: YENUpdateDriver) -> SPUUpdater {
+        SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: driver)
     }
 
     /// Start the updater. A failure shows in the Updates section with Try Again.

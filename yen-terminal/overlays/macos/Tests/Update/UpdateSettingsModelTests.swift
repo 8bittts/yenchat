@@ -163,6 +163,20 @@ struct UpdateNotesTests {
         #expect(text.count <= UpdateNotes.maximumLength + 1)
         #expect(text.hasSuffix("word…"))
     }
+
+    @Test func aLetterUnderEndlessMarksCannotPassTheCap() throws {
+        let tower = "Notes a" + String(repeating: "\u{0301}", count: 200_000)
+        let text = try #require(UpdateNotes.plainText(description: tower, format: "plain-text"))
+        #expect(text.unicodeScalars.count <= UpdateNotes.maximumLength + 1)
+    }
+
+    /// The section reads the notes at each downloaded chunk, so a huge text may not cost its length.
+    @Test func aHugeTextCostsNoMoreThanItsShownPart() {
+        let huge = String(repeating: "word ", count: 4_000_000)
+        let clock = ContinuousClock()
+        let time = clock.measure { _ = UpdateNotes.plainText(description: huge, format: "plain-text") }
+        #expect(time < .milliseconds(250))
+    }
 }
 
 struct UpdateSignalTests {
