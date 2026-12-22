@@ -6,7 +6,9 @@ import YENKit
 
 /// Closing a remote pane ends only the local client; the session keeps
 /// running on the other Mac, so no close path may warn that a process will be
-/// killed. A local pane with a running process still asks.
+/// killed. A local pane with a running process still asks. That question
+/// belongs to 1 close at a time: a second close while it is open gets no
+/// answer, and it must not end the process.
 @MainActor
 @Suite(.serialized)
 struct RemoteCloseConfirmationTests {
@@ -135,5 +137,56 @@ struct RemoteCloseConfirmationTests {
                 panel.orderOut(nil)
             }
         }
+    }
+
+    // MARK: The answer to the question
+
+    /// Answers the close question without a window or an alert.
+    private final class AnsweredController: BaseTerminalController {
+        var answer: NSApplication.ModalResponse?
+        private(set) var questions = 0
+
+        override func confirmCloseAsync(
+            messageText: String,
+            informativeText: String,
+            confirmButtonTitle: String = "Close"
+        ) async -> NSApplication.ModalResponse? {
+            questions += 1
+            return answer
+        }
+    }
+
+    /// How often one close request closes when its question ends with `answer`.
+    private func closes(after answer: NSApplication.ModalResponse?) async throws -> Int {
+        let app = try #require(NSApp.delegate as? AppDelegate)
+        let controller = AnsweredController(app.yen, surfaceTree: .init())
+        controller.answer = answer
+        var closes = 0
+        controller.confirmClose(messageText: "Close Tab?", informativeText: "") { closes += 1 }
+
+        for _ in 0..<80 where controller.questions == 0 {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try #require(controller.questions == 1)
+        // The close runs after the answer; leave it time to run when it should not.
+        try await Task.sleep(for: .milliseconds(100))
+        return closes
+    }
+
+    @Test func aCloseWhileTheQuestionIsOpenDoesNotClose() async throws {
+        #expect(try await closes(after: nil) == 0)
+    }
+
+    @Test func theCloseButtonCloses() async throws {
+        #expect(try await closes(after: .alertFirstButtonReturn) == 1)
+    }
+
+    @Test func theCancelButtonDoesNotClose() async throws {
+        #expect(try await closes(after: .alertSecondButtonReturn) == 0)
+    }
+
+    /// The controller answers OK itself when it has no window to ask in.
+    @Test func aCloseWithNoWindowToAskInCloses() async throws {
+        #expect(try await closes(after: .OK) == 1)
     }
 }
