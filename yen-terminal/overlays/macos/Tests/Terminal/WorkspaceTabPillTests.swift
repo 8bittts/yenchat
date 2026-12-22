@@ -28,10 +28,9 @@ struct WorkspaceTabPillTests {
             window.tabbingIdentifier = groupID
             window.title = title
             window.setContentSize(NSSize(width: 900, height: 400))
-            let accessory = try #require(window.tab.accessoryView as? WorkspaceTabAccessory)
-            let host = PaneTabIconAccessory(rootView: PaneTabSplitCount(count: count))
-            accessory.install(host, for: window)
-            return Tab(window: window, count: host)
+            let tab = Tab(window: window, count: PaneTabIconAccessory(rootView: PaneTabSplitCount(count: count)))
+            try accessory(of: tab).install(tab.count, for: window)
+            return tab
         }
         tabs[0].window.addTabbedWindow(tabs[1].window, ordered: .above)
         return tabs
@@ -45,7 +44,14 @@ struct WorkspaceTabPillTests {
         await Task.yield()
         let root = try #require(selected.window.contentView?.superview)
         root.layoutSubtreeIfNeeded()
+        // A tab laid out under the pointer starts hovered, wherever the pointer of this Mac is.
+        for tab in tabs { try accessory(of: tab).setHovered(false) }
+        root.layoutSubtreeIfNeeded()
         return root
+    }
+
+    private func accessory(of tab: Tab) throws -> WorkspaceTabAccessory {
+        try #require(tab.window.tab.accessoryView as? WorkspaceTabAccessory)
     }
 
     private func tabButton(titled title: String, in root: NSView) throws -> (button: NSView, label: NSTextField) {
@@ -108,8 +114,7 @@ struct WorkspaceTabPillTests {
         let tabs = try makeTabs(["Atlas", "Studio"], counts: [2, 3])
         defer { tabs.forEach { $0.window.close() } }
         var root = try await layOut(tabs, selecting: tabs[0])
-        let accessory = try #require(tabs[1].window.tab.accessoryView as? WorkspaceTabAccessory)
-        accessory.setHovered(true)
+        try accessory(of: tabs[1]).setHovered(true)
         root.layoutSubtreeIfNeeded()
         var (button, _) = try tabButton(titled: "Studio", in: root)
         var pill = button.convert(button.bounds, to: root)
@@ -121,12 +126,50 @@ struct WorkspaceTabPillTests {
         #expect(abs(pill.maxX - closeFrame.maxX - inset) <= 0.5, "Close ends at \(pill.maxX - closeFrame.maxX)")
         #expect(count.maxX < closeFrame.minX, "Count \(count) comes before the close button \(closeFrame)")
 
-        accessory.setHovered(false)
+        try accessory(of: tabs[1]).setHovered(false)
         root = try await layOut(tabs, selecting: tabs[0])
         (button, _) = try tabButton(titled: "Studio", in: root)
         pill = button.convert(button.bounds, to: root)
         let restored = tabs[1].count.convert(tabs[1].count.bounds, to: root)
         #expect(abs(pill.maxX - restored.maxX - Self.edgeInset) <= 0.5, "Count trails at \(pill.maxX - restored.maxX)")
+    }
+
+    @Test func holdingCommandSwapsTheCountForTheShortcut() async throws {
+        let tabs = try makeTabs(["Atlas", "Studio"], counts: [2, 2])
+        defer {
+            TabShortcutReveal.shared.update([])
+            tabs.forEach { $0.window.close() }
+        }
+        tabs[0].window.keyEquivalent = "⌘1"
+        tabs[1].window.keyEquivalent = "⌘2"
+        for selected in tabs {
+            let root = try await layOut(tabs, selecting: selected)
+            let tabBar = try #require(selected.window.tabBarView)
+            let close = try #require(selected.window.standardWindowButton(.closeButton))
+            let track = tabBar.convert(tabBar.bounds, to: root)
+            let trafficLight = close.convert(close.bounds, to: root)
+            #expect(abs(track.midY - trafficLight.midY) <= 1, "Tab bar \(track) and close button \(trafficLight)")
+
+            let labels = root.descendants(withClassName: "NSTextField").compactMap { $0 as? NSTextField }
+            let shortcuts = try ["⌘1", "⌘2"].map { key in try #require(labels.first { $0.stringValue.hasPrefix(key) }) }
+            for (tab, shortcut) in zip(tabs, shortcuts) {
+                let label = try tabButton(titled: tab.window.title, in: root).label
+                #expect(tab.count.window === label.window)
+                #expect(!tab.count.isHidden && shortcut.isHidden, "Tab \(tab.window.title) shows its count")
+                let title = label.convert(label.bounds, to: root)
+                let count = tab.count.convert(tab.count.bounds, to: root)
+                #expect(title.maxX < count.minX, "Title \(title), count \(count), tab \(tab.window.title)")
+                #expect(label.textColor == (tab.window === selected.window ? .labelColor : .secondaryLabelColor))
+            }
+
+            TabShortcutReveal.shared.update(.command)
+            root.layoutSubtreeIfNeeded()
+            #expect(tabs.allSatisfy(\.count.isHidden) && shortcuts.allSatisfy { !$0.isHidden })
+            TabShortcutReveal.shared.update([.command, .shift])
+            #expect(!TabShortcutReveal.shared.isRevealed, "Another modifier hides the shortcuts")
+            TabShortcutReveal.shared.update([])
+            #expect(tabs.allSatisfy { !$0.count.isHidden })
+        }
     }
 
     @Test func aOnePaneTabShowsNoCount() {

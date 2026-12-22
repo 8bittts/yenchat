@@ -66,71 +66,6 @@ struct TerminalChromeAppearanceTests {
         #expect(secondHost.frame.width == twoTabWidth)
     }
 
-    @Test func horizontalTabLeadsWithItsTitleAndRevealsItsShortcutOnlyWithCommand() async throws {
-        let groupID = UUID().uuidString
-        let nib = try #require(NSNib(nibNamed: "TerminalTabsTitlebarTahoe", bundle: Bundle(for: TerminalWindow.self)))
-        let windows = try ["Atlas", "Studio"].map { title in
-            let owner = NSWindowController(window: nil)
-            var objects: NSArray?
-            try #require(nib.instantiate(withOwner: owner, topLevelObjects: &objects))
-            let window = try #require(owner.window as? TitlebarTabsTahoeTerminalWindow)
-            window.isReleasedWhenClosed = false
-            window.tabbingIdentifier = groupID
-            window.title = title
-            return window
-        }
-        defer {
-            TabShortcutReveal.shared.update([])
-            windows.forEach { $0.close() }
-        }
-        let counts = try windows.map { window in
-            let accessory = try #require(window.tab.accessoryView as? WorkspaceTabAccessory)
-            let host = PaneTabIconAccessory(rootView: PaneTabSplitCount(count: 2))
-            accessory.install(host, for: window)
-            return host
-        }
-        windows[0].addTabbedWindow(windows[1], ordered: .above)
-        windows[0].keyEquivalent = "⌘1"
-        windows[1].keyEquivalent = "⌘2"
-        let group = try #require(windows[0].tabGroup)
-        for selected in windows {
-            group.selectedWindow = selected
-            selected.makeKeyAndOrderFront(nil)
-            selected.setupTabBar()
-            await Task.yield()
-            let root = try #require(selected.contentView?.superview)
-            root.layoutSubtreeIfNeeded()
-            let tabBar = try #require(selected.tabBarView)
-            let close = try #require(selected.standardWindowButton(.closeButton))
-            let track = tabBar.convert(tabBar.bounds, to: root)
-            let trafficLight = close.convert(close.bounds, to: root)
-            #expect(abs(track.midY - trafficLight.midY) <= 1, "Tab bar \(track) and close button \(trafficLight)")
-            let labels = root.descendants(withClassName: "NSTextField").compactMap { $0 as? NSTextField }
-            for (index, window) in windows.enumerated() {
-                let count = counts[index]
-                let title = try #require(labels.first { $0.stringValue == window.title && $0.firstSuperview(withClassName: "NSTabButton") != nil })
-                let shortcut = try #require(labels.first { $0.stringValue.hasPrefix("⌘\(index + 1)") })
-                #expect(count.window === title.window)
-                #expect(!count.isHidden && shortcut.isHidden, "Tab \(window.title) shows its count, not its shortcut")
-                let countFrame = count.convert(count.bounds, to: root)
-                let titleFrame = title.convert(title.bounds, to: root)
-                #expect(titleFrame.maxX < countFrame.minX, "Title \(titleFrame), count \(countFrame), tab \(window.title)")
-                #expect(title.textColor == (window === selected ? NSColor.labelColor : NSColor.secondaryLabelColor))
-            }
-
-            TabShortcutReveal.shared.update(.command)
-            root.layoutSubtreeIfNeeded()
-            for (index, count) in counts.enumerated() {
-                let shortcut = try #require(labels.first { $0.stringValue.hasPrefix("⌘\(index + 1)") })
-                #expect(count.isHidden && !shortcut.isHidden, "Command swaps tab \(index + 1)'s count for its shortcut")
-            }
-            TabShortcutReveal.shared.update([.command, .shift])
-            #expect(!TabShortcutReveal.shared.isRevealed, "Another modifier hides the shortcuts")
-            TabShortcutReveal.shared.update([])
-            #expect(counts.allSatisfy { !$0.isHidden })
-        }
-    }
-
     @Test func tabStripDoesNotSetTheMinimumWindowWidth() {
         let titlebar = NSView()
         let host = NSView()
@@ -215,72 +150,34 @@ struct TerminalChromeAppearanceTests {
         #expect(UpdateTitlebarStatus(window: nil, controller: UpdateController()) == nil)
     }
 
-    @Test func startsFromTheEngineResolvedBackground() throws {
-        let config = try TemporaryConfig("background = #112233\n")
-        let appearance = TerminalChromeAppearance(
-            config: config,
-            notificationCenter: NotificationCenter()
-        )
-
-        #expect(rgb(appearance.backgroundColor) == RGB(red: 0x11, green: 0x22, blue: 0x33))
-    }
-
-    @Test func followsAppLevelConfigChanges() throws {
+    @Test func theRailHasTheEnginesBackgroundAndFollowsOnlyTheAppsConfig() throws {
         let center = NotificationCenter()
-        let appearance = TerminalChromeAppearance(
-            config: try TemporaryConfig("background = #112233\n"),
-            notificationCenter: center
-        )
-        var emissionCount = 0
-        let cancellable = appearance.objectWillChange.sink { emissionCount += 1 }
-        defer { cancellable.cancel() }
+        let first = try TemporaryConfig("background = #112233\n")
+        let appearance = TerminalChromeAppearance(config: first, notificationCenter: center)
+        #expect(rgb(appearance.backgroundColor) == RGB(red: 0x11, green: 0x22, blue: 0x33))
 
-        let updated = try TemporaryConfig("background = #445566\n")
-        center.post(
-            name: .yenConfigDidChange,
-            object: nil,
-            userInfo: [Notification.Name.YENConfigChangeKey: updated]
-        )
+        var redraws = 0
+        let subscription = appearance.objectWillChange.sink { redraws += 1 }
+        defer { subscription.cancel() }
+        func change(_ config: YEN.Config, of surface: NSObject? = nil) {
+            center.post(
+                name: .yenConfigDidChange, object: surface, userInfo: [Notification.Name.YENConfigChangeKey: config]
+            )
+        }
 
+        let second = try TemporaryConfig("background = #445566\n")
+        change(second)
         #expect(rgb(appearance.backgroundColor) == RGB(red: 0x44, green: 0x55, blue: 0x66))
-        #expect(emissionCount == 1)
+        change(second)
+        #expect(redraws == 1, "The same color redraws nothing")
 
-        // An unchanged color must not republish; the rail would redraw on every reload.
-        center.post(
-            name: .yenConfigDidChange,
-            object: nil,
-            userInfo: [Notification.Name.YENConfigChangeKey: updated]
-        )
-
-        #expect(emissionCount == 1)
-    }
-
-    @Test func ignoresSurfaceLevelConfigChanges() throws {
-        let center = NotificationCenter()
-        let appearance = TerminalChromeAppearance(
-            config: try TemporaryConfig("background = #112233\n"),
-            notificationCenter: center
-        )
-
-        // A surface-level change carries its surface as the object. One pane's
-        // config must not recolor chrome shared by the whole window.
-        center.post(
-            name: .yenConfigDidChange,
-            object: NSObject(),
-            userInfo: [
-                Notification.Name.YENConfigChangeKey: try TemporaryConfig("background = #ff0000\n"),
-            ]
-        )
-
-        #expect(rgb(appearance.backgroundColor) == RGB(red: 0x11, green: 0x22, blue: 0x33))
+        // The whole window shares the rail, so the config of one pane must not color it.
+        change(try TemporaryConfig("background = #ff0000\n"), of: NSObject())
+        #expect(rgb(appearance.backgroundColor) == RGB(red: 0x44, green: 0x55, blue: 0x66))
     }
 
     @Test func fallsBackToTheSystemWindowColorWithoutAConfig() {
-        let appearance = TerminalChromeAppearance(
-            config: nil,
-            notificationCenter: NotificationCenter()
-        )
-
+        let appearance = TerminalChromeAppearance(config: nil, notificationCenter: NotificationCenter())
         #expect(appearance.backgroundColor == Color(NSColor.windowBackgroundColor))
     }
 
