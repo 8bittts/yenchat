@@ -52,10 +52,8 @@ export const VT_RULES: VtRule[] = [
 		set: "inventory-acceptance",
 		ids: [
 			"IAC-clipboard-confirmation",
-			"IAC-config-default-overrides",
 			"IAC-config-file-compat",
 			"IAC-engine-build-graph",
-			"IAC-engine-cli-actions",
 			"IAC-engine-shell-resources",
 			"IAC-locale-palette",
 			"IAC-renderer-text",

@@ -263,10 +263,12 @@ bun scripts/rebuild/13-runtime-capture-rows.ts --check
 
 ### Ghostty feature baseline
 
-The comparison of YEN with a pristine Ghostty at the reference engine pin.
+The comparison of this version of YEN with a pristine Ghostty at the reference engine pin.
 The baseline rule and the opt-out table are in [04-security.md](04-security.md#ghostty-feature-baseline).
 
-- `20` lists the surfaces of both apps from the built bundles.
+- `20` lists the surfaces of each app: from the built bundle where it reports them, and from the tracked Swift sources for the rest.
+  Capture YEN again with `--yen-app` after a change to the engine, the main menu, the scripting dictionary, an App Intent or the version; `20 --check` and `tests/567` name the changed input.
+  A Debug build of the checkout is enough, and no window opens.
 - `22` writes one `GFB` row for each Ghostty item that YEN lacks, hides or changes.
 - `23-baseline-judgments.ts` holds the reviewed effect, recommendation and `decision` for each gap, and a gap with no judgment fails `22`.
 - Write the operator's answer there, run `22`, and edit the backlog in the same change, because `tests/192` fails when a row and its backlog line disagree.
@@ -274,14 +276,11 @@ The baseline rule and the opt-out table are in [04-security.md](04-security.md#g
 | `decision` | Line in [todos.md](todos.md#ghostty-feature-baseline-decisions) |
 |------------|------|
 | `open`, `adopt` | One, with the same word |
-| `adopted`, `not-applicable` | None |
+| `not-applicable` | None |
 | `opted-out` | None; the table in `04-security.md` has the row |
 
-#### Baseline judges
-
-`122` gives each opted-out row and 3 entry rows their status from committed records only, and `117` does so for the adopted themes.
-A row passes only when every clause of its contract holds, and a pending row names the clause that does not.
-An item read from source never passes this way.
+A row passes when its decision is `opted-out`, and an `open` or `adopt` row is pending.
+A finished port closes its gap: capture YEN again and remove the judgment.
 
 ### Entry points
 
@@ -527,18 +526,14 @@ Old and new zmx protocol versions are closed by a decision made under the operat
 The floor in [Upgrade from 1.313](#upgrade-from-1313) accepts no release older than 1.313, whose zmx is already v1.0.2.
 So no supported upgrade source holds a session of the older protocol, and no older DMG is pinned for a run.
 
-#### Panes and themes
+#### Panes
 
 `104` runs the contracts of a pane with sessions off, and its control.
-
-`117-theme-set.ts` judges each bundled theme: the offline half compares the bundle with the engine's theme package (`116-upstream-themes.ts`), and the live half loads each theme in a pane.
 
 ```bash
 bun scripts/rebuild/99-guest-sessions.ts --run <se-run> <guest arguments> [--tar <dir>/YEN-signed.tar]
 bun scripts/rebuild/99-guest-sessions.ts --check
 bun scripts/rebuild/104-guest-pane-contracts.ts --run pc-candidate|pc-control <guest arguments> --verify <YENVerify.app>
-bun scripts/rebuild/116-upstream-themes.ts --mirror <engine mirror> --check
-bun scripts/rebuild/117-theme-set.ts --run th-candidate|th-control <guest arguments> --verify <YENVerify.app>
 ```
 
 ### Reference tests in the guest

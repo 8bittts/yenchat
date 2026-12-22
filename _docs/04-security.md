@@ -173,13 +173,14 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 | Command + Shift + B and O unbound | Opted out | They open the tab sidebar and the file browser |
 | Preferences… menu label | Opted out | Settings and Open Configuration File name the two paths |
 | Custom app icon (`macos-icon` and its frame, colors and file keys) | Opted out | YEN ships one icon; the engine still accepts the keys, and no YEN code reads them |
-| Change Terminal Title and Quick Terminal menu labels | Opted out | The labels differ and the actions are the same |
+| Split in the menu labels | Opted out | YEN calls a split a pane; the items run the same actions |
+| Change Tab Title, Quick Terminal and Cancel or Skip Update labels | Opted out | The labels differ and the actions are the same |
 | Use as Default menu label | Opted out | Always Float on Top says what the action does |
 | AppKit's handler for Bring All to Front | Opted out | YEN's handler has the same intent; the signed-app check is in [todos.md](todos.md) |
 
 Config Default Overrides and Swift Overlay Features vs Upstream list where YEN changes a default or replaces an upstream surface with its own.
 The table holds the operator's recorded answers.
-The rebuild's Phase 1 comparison of YEN 1.313 with a pristine Ghostty build found the other gaps; each is a row above or a pending port ([16-rebuild.md](16-rebuild.md#ghostty-feature-baseline), [todos.md](todos.md#ghostty-feature-baseline-decisions)).
+The comparison of this version of YEN with a pristine Ghostty build finds each gap, and each is a row above or a line in the backlog ([16-rebuild.md](16-rebuild.md#ghostty-feature-baseline), [todos.md](todos.md#ghostty-feature-baseline-decisions)).
 
 ### AppleScript Vendor Posture
 

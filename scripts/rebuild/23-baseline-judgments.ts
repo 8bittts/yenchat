@@ -7,7 +7,7 @@
 // `decision` records the operator's answer and starts `open`. `/update-yen`
 // asks; write the answer here and run `22-baseline-compare.ts`:
 // - `adopt`: the port is a `_docs/todos.md` item marked `Decision: adopt`.
-// - `adopted`: the port shipped, so no backlog item remains.
+//   When the port is in the app, capture YEN again (`20`) and remove the entry.
 // - `opted-out`: `_docs/04-security.md` → Ghostty Feature Baseline has the
 //   row, and `table` names its first cell; `tests/192` fails without it.
 // An `open` or `adopt` row needs its backlog line, and `tests/192` fails while
@@ -22,7 +22,7 @@ export interface Judgment {
 	reasoning: string;
 	/** The `Upstream feature` cell of the opt-out's row in the 04-security.md table. */
 	table?: string;
-	decision?: "open" | "adopt" | "adopted" | "opted-out" | "not-applicable";
+	decision?: "open" | "adopt" | "opted-out" | "not-applicable";
 }
 
 const LAYOUT_IDS = [
@@ -36,6 +36,24 @@ const LAYOUT_IDS = [
 	"GFB-default-keybind.super-alt-7.c0a4436e",
 	"GFB-default-keybind.super-alt-8.97f51b18",
 	"GFB-default-keybind.super-alt-9.1afab36c",
+];
+
+const PANE_LABEL_IDS = [
+	"GFB-menu.Window-Resize-Split.2816e41b",
+	"GFB-menu.Window-Resize-Split-Equalize-Splits.0e9c5980",
+	"GFB-menu.Window-Resize-Split-Move-Divider-Down.95b5ab7c",
+	"GFB-menu.Window-Resize-Split-Move-Divider-Left.2afdcd3e",
+	"GFB-menu.Window-Resize-Split-Move-Divider-Right.0d79d5d2",
+	"GFB-menu.Window-Resize-Split-Move-Divider-Up.fb0ddb0a",
+	"GFB-menu.Window-Select-Next-Split.a954828b",
+	"GFB-menu.Window-Select-Previous-Split.67b7e5d3",
+	"GFB-menu.Window-Select-Split.80b23a05",
+	"GFB-menu.Window-Select-Split-Select-Split-Above.401a8757",
+	"GFB-menu.Window-Select-Split-Select-Split-Below.1ae238a9",
+	"GFB-menu.Window-Select-Split-Select-Split-Left.646addb1",
+	"GFB-menu.Window-Select-Split-Select-Split-Right.6a12caf2",
+	"GFB-menu.Window-Zoom-Split.40d7b9fc",
+	"GFB-menu.terminal-context-Close-Split.19d09d0f",
 ];
 
 export const JUDGMENTS: Judgment[] = [
@@ -86,6 +104,16 @@ export const JUDGMENTS: Judgment[] = [
 		decision: "opted-out",
 	},
 	{
+		ids: ["GFB-config.shell-integration-features"],
+		user_effect:
+			"The prompt keeps the cursor style chosen in Settings instead of turning it into a bar.",
+		recommendation: "opt-out",
+		reasoning:
+			"A cursor chosen in Settings must show at the prompt; the engine's bar stays one config line away. The 04-security.md table records the opt-out.",
+		table: "`cursor` in `shell-integration-features` as the default",
+		decision: "opted-out",
+	},
+	{
 		ids: ["GFB-config.term"],
 		user_effect:
 			"Shells see `TERM=xterm-yen`, so full-screen programs on a remote host without YEN's terminfo entry fail unless the SSH helper or a `term` line is in use.",
@@ -118,41 +146,35 @@ export const JUDGMENTS: Judgment[] = [
 	},
 	{
 		ids: [
-			"GFB-config-value.bell-audio-path-read-by-the-app.df27a0a8",
-			"GFB-config-value.bell-audio-volume-read-by-the-app.ca393f44",
-			"GFB-config-value.bell-features-audio.04eb21c0",
+			"GFB-config-value.macos-custom-icon-read-by-the-app.ee33e4cd",
+			"GFB-config-value.macos-icon-frame-read-by-the-app.b832b710",
+			"GFB-config-value.macos-icon-ghost-color-read-by-the-app.a676fad9",
+			"GFB-config-value.macos-icon-read-by-the-app.97b1f36f",
+			"GFB-config-value.macos-icon-screen-color-read-by-the-app.c24e073f",
 		],
 		user_effect:
-			"`bell-features = audio` with `bell-audio-path` and `bell-audio-volume` plays nothing; a custom bell sound is lost.",
-		recommendation: "adopt",
+			"The `macos-icon` keys have no effect; the app keeps its icon.",
+		recommendation: "opt-out",
 		reasoning:
-			"The port is a few lines in YEN's bell handler and restores a documented Ghostty option.",
-		decision: "adopt",
-	},
-	{
-		ids: ["GFB-config-value.bell-features-system.4a0c158c"],
-		user_effect:
-			"`bell-features = system` does not play the macOS alert sound; YEN routes the bell through its notification policy.",
-		recommendation: "adopt",
-		reasoning:
-			"Ghostty's opt-in system beep should keep working beside YEN's notification routing.",
-		decision: "adopt",
+			"YEN ships one icon and no code that draws another. The 04-security.md table records the opt-out.",
+		table: "Custom app icon (`macos-icon` and its frame, colors and file keys)",
+		decision: "opted-out",
 	},
 	// Default keybinds YEN changes or adds.
 	{
 		ids: ["GFB-default-keybind.alt-space.2f22c9f4"],
 		user_effect:
-			"Option + Space starts dictation instead of reaching the terminal program.",
+			"While Dictation is on, Option + Space starts it instead of reaching the terminal program.",
 		recommendation: "opt-out",
 		reasoning:
-			"Push-to-talk dictation is a fixed YEN shortcut by design, and Ghostty binds nothing there. The 04-security.md table records the opt-out.",
+			"Push-to-talk is a fixed YEN shortcut, Dictation is off by default, and Ghostty binds nothing there. The 04-security.md table records the opt-out.",
 		table: "Option + Space unbound",
 		decision: "opted-out",
 	},
 	{
 		ids: ["GFB-default-keybind.ctrl-backquote.63df797f"],
 		user_effect:
-			"Control + Backtick toggles the Quick Terminal from any app instead of reaching the terminal program.",
+			"Control + Backtick toggles the Quick Terminal while YEN is active instead of reaching the terminal program.",
 		recommendation: "opt-out",
 		reasoning:
 			"A default Quick Terminal shortcut is documented YEN behavior and Ghostty ships none to conflict with. The 04-security.md table records the opt-out.",
@@ -210,34 +232,16 @@ export const JUDGMENTS: Judgment[] = [
 		ids: [
 			"GFB-default-keybind.super-shift-b.d7e892dd",
 			"GFB-default-keybind.super-shift-o.0527d0d9",
-			"GFB-default-keybind.super-shift-s.2666989c",
 		],
 		user_effect:
-			"Command + Shift + B, O and S run YEN features instead of reaching the terminal program.",
+			"Command + Shift + B and O run YEN features instead of reaching the terminal program.",
 		recommendation: "opt-out",
 		reasoning:
-			"Ghostty binds none of these keys, so the fixed YEN shortcuts take no Ghostty default away. The 04-security.md table records the opt-out.",
+			"Ghostty binds neither key, so the fixed YEN shortcuts take no Ghostty default away. The 04-security.md table records the opt-out.",
 		table: "Command + Shift + B and O unbound",
 		decision: "opted-out",
 	},
 	// Menus.
-	{
-		ids: ["GFB-menu.app-Make-app-the-Default-Terminal.0f8c0d2a"],
-		user_effect:
-			"There is no menu item that makes the app the default handler for terminal and shell-script files.",
-		recommendation: "adopt",
-		reasoning:
-			"The item is a one-click Ghostty feature with no YEN replacement.",
-		decision: "adopt",
-	},
-	{
-		ids: ["GFB-menu.app-Secure-Keyboard-Entry.3b957740"],
-		user_effect:
-			"The menu item reads Encrypted Keyboard Entry, not the macOS name Secure Keyboard Entry; the action is the same.",
-		recommendation: "adopt",
-		reasoning: "Users and Apple's documentation search for the standard name.",
-		decision: "adopt",
-	},
 	{
 		ids: ["GFB-menu.app-Preferences.ceb6b95e"],
 		user_effect:
@@ -249,16 +253,28 @@ export const JUDGMENTS: Judgment[] = [
 		decision: "opted-out",
 	},
 	{
+		ids: PANE_LABEL_IDS,
+		user_effect:
+			"The menu says Pane where Ghostty says Split; the items run the same actions.",
+		recommendation: "opt-out",
+		reasoning:
+			"YEN calls a split a pane in every surface, and a label change takes no feature away. The 04-security.md table records the opt-out.",
+		table: "Split in the menu labels",
+		decision: "opted-out",
+	},
+	{
 		ids: [
-			"GFB-menu.View-Change-Terminal-Title.67054a26",
+			"GFB-menu.View-Change-Tab-Title.7587491d",
 			"GFB-menu.View-Quick-Terminal.5b0a606c",
+			"GFB-menu.terminal-context-Change-Tab-Title.b37a7d87",
+			"GFB-palette.Cancel-or-Skip-Update.038199bc",
 		],
 		user_effect:
-			"The menu item has a different label; it runs the same action.",
+			"The item reads Rename Tab, Quick Terminal with its key, or Cancel Update; it runs the same action.",
 		recommendation: "opt-out",
 		reasoning:
 			"A label change takes no feature away. The 04-security.md table records the opt-out.",
-		table: "Change Terminal Title and Quick Terminal menu labels",
+		table: "Change Tab Title, Quick Terminal and Cancel or Skip Update labels",
 		decision: "opted-out",
 	},
 	{
@@ -280,16 +296,5 @@ export const JUDGMENTS: Judgment[] = [
 			"The intent is the same; the signed-app check confirms it raises every terminal window. The 04-security.md table records the opt-out.",
 		table: "AppKit's handler for Bring All to Front",
 		decision: "opted-out",
-	},
-	// Themes: one family.
-	{
-		surface: "theme",
-		gap: "lacks",
-		user_effect:
-			"`theme = <name>` fails for a Ghostty built-in theme YEN does not bundle; YEN ships a curated set.",
-		recommendation: "adopt",
-		reasoning:
-			"Bundling the full upstream theme set keeps every Ghostty config working while Settings shows the curated list.",
-		decision: "adopt",
 	},
 ];

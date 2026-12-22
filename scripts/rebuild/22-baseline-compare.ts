@@ -1,18 +1,17 @@
-// Compare pristine Ghostty with YEN 1.313 and write the Ghostty feature-baseline
-// acceptance set (`_docs/16-rebuild.md` → Ghostty feature baseline).
+// Compare pristine Ghostty with this version of YEN and write the Ghostty
+// feature-baseline acceptance set (`_docs/16-rebuild.md` → Ghostty feature
+// baseline).
 //
 // Every Ghostty item that YEN lacks, hides or changes gets exactly one row with
 // what a user loses or gains, a recommendation and a decision; identical items
 // and YEN-only items are counted in the summary. A gap with no judgment in
 // `23-baseline-judgments.ts`, or a judgment that names no gap, fails the run.
+// A row passes when the operator opted out of that item. A finished port closes
+// its gap, so its row and its judgment go.
 // `tests/192-rebuild-ghostty-baseline.test.ts` reruns this comparison on the
-// committed rows and checks the backlog section in `_docs/todos.md`. An
-// opted-out row takes its status from `122-baseline-judges.ts`, which reads the
-// committed records of the signed candidate and of 1.313.
+// committed rows and checks the backlog section in `_docs/todos.md`.
 //
 // Usage: bun scripts/rebuild/22-baseline-compare.ts [--check]
-//   --check compares the rows and the summary with the committed bytes and
-//   names each row whose committed status differs from its judge.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,14 +32,7 @@ import {
 	YEN_SET,
 } from "./20-baseline-capture";
 import { JUDGMENTS, type Judgment } from "./23-baseline-judgments";
-import {
-	type BaselineEvidence,
-	baselineEvidence,
-	gapOutcome,
-	statusFindings,
-} from "./122-baseline-judges";
 import { REPO_ROOT } from "./lib/host";
-import { adoptedThemeOutcome } from "./lib/theme-set";
 
 export const GAPS_SET = "rebuild/rows/ghostty-baseline.jsonl";
 export const SUMMARY = "rebuild/ghostty-baseline-summary.json";
@@ -52,9 +44,16 @@ export type Outcome = Gap | "identical" | "branded" | "yen-only";
 /** Config keys whose value is a protocol identity, so a brand rename is a change. */
 const BRAND_SENSITIVE = new Set(["config.term"]);
 
-/** The comparison key both sides share: surface plus the brand-normalized name. */
+/**
+ * The comparison key both sides share: surface plus the brand-normalized name.
+ * An accented theme name ships decomposed, and YEN's menus write "..." as one
+ * character; neither is a difference a user meets.
+ */
 export function keyOf(row: Row): string {
-	return itemKey(row.surface as Surface, String(row.name));
+	return itemKey(
+		row.surface as Surface,
+		String(row.name).normalize("NFC").replaceAll("...", "…"),
+	);
 }
 
 function index(rows: Row[]): Map<string, Row> {
@@ -216,30 +215,25 @@ export function judgmentFor(
 	);
 }
 
-/** The status of a row: an opted-out row's and an adopted theme row's from its judge, any other open row's pending. */
-function outcomeFields(
-	pair: Pair,
-	decision: string,
-	ev: BaselineEvidence,
-): Row {
+/** An answered difference passes; one that waits for an answer or a port does not. */
+function outcomeFields(pair: Pair, decision: string): Row {
 	if (decision === "not-applicable")
 		return { candidate_evidence: null, status: "not-applicable" };
-	// The adopted theme set is judged by 117-theme-set.ts (`lib/theme-set.ts`).
-	if (decision === "adopt" && pair.surface === "theme")
-		return { ...adoptedThemeOutcome(pair.g) };
-	if (decision !== "opted-out")
-		return { candidate_evidence: null, status: "pending" };
-	return {
-		...gapOutcome({ surface: pair.surface, decision }, pair.y, pair.g, ev),
-	};
+	if (decision === "opted-out")
+		return {
+			candidate_evidence: pair.y ? `${YEN_SET}#${pair.y.id}` : YEN_SET,
+			status: "pass",
+		};
+	const notes =
+		decision === "adopt"
+			? "Waits for the port that its line in _docs/todos.md names."
+			: "Waits for the operator's answer to its line in _docs/todos.md.";
+	return { candidate_evidence: null, notes, status: "pending" };
 }
 
-function gapRow(pair: Pair, j: Judgment, ev: BaselineEvidence): Row {
+function gapRow(pair: Pair, j: Judgment): Row {
 	const na = j.recommendation === "not-applicable";
 	const decision = j.decision ?? (na ? "not-applicable" : "open");
-	const yenSide = pair.y
-		? `rebuild/rows/baseline-yen.jsonl#${pair.y.id}`
-		: null;
 	const evidence = [pair.g?.evidence, pair.y?.evidence].includes(
 		"source-inspected",
 	)
@@ -262,15 +256,16 @@ function gapRow(pair: Pair, j: Judgment, ev: BaselineEvidence): Row {
 		decision,
 		fixture: na
 			? null
-			: `Pristine Ghostty at the engine pin and YEN 1.313, each from an empty environment (${pair.surface})`,
+			: `Pristine Ghostty at the engine pin and this version of YEN, each from an empty environment (${pair.surface})`,
 		expected: na
 			? null
-			: "The rebuild keeps what YEN 1.313 ships until the operator answers; adopt makes it match Ghostty, opt-out records a baseline table row",
+			: decision === "opted-out"
+				? "YEN differs from Ghostty here, as the baseline table of _docs/04-security.md records"
+				: "YEN matches Ghostty, or the operator opts out",
 		check: na ? null : SURFACE_CHECK[pair.surface],
 		...(na ? { reason: j.reasoning } : {}),
-		reference_evidence:
-			yenSide ?? `rebuild/rows/baseline-ghostty.jsonl#${pair.g?.id}`,
-		...outcomeFields(pair, na ? "not-applicable" : decision, ev),
+		reference_evidence: pair.g ? `${GHOSTTY_SET}#${pair.g.id}` : null,
+		...outcomeFields(pair, decision),
 	};
 }
 
@@ -285,7 +280,6 @@ export function buildGapRows(
 	ghostty: Row[],
 	yen: Row[],
 	judgments: Judgment[] = JUDGMENTS,
-	evidence: BaselineEvidence = baselineEvidence(),
 ): Result {
 	const comparison = compareSides(ghostty, yen);
 	const problems: string[] = [];
@@ -300,7 +294,7 @@ export function buildGapRows(
 			continue;
 		}
 		usedJudgments.add(j);
-		rows.push(gapRow(pair, j, evidence));
+		rows.push(gapRow(pair, j));
 	}
 	for (const j of judgments) {
 		if (!usedJudgments.has(j))
@@ -404,8 +398,8 @@ function nameToken(
 
 /**
  * A row whose decision is `open` or `adopt` is named by exactly one backlog
- * line with that mark, and a line names no other row. An `adopted`,
- * `opted-out` or `not-applicable` row needs no line.
+ * line with that mark, and a line names no other row. An `opted-out` or
+ * `not-applicable` row needs no line.
  */
 export function backlogFindings(markdown: string, gaps: Row[]): string[] {
 	const decisions = new Map(
@@ -481,18 +475,16 @@ export function summary(result: Result): Record<string, unknown> {
 	};
 }
 
-/** Each committed file that differs from what the comparison gives, with each row whose status differs. */
-export function gapCheckFindings(result: Result, root = REPO_ROOT): string[] {
-	const read = (path: string) => readFileSync(join(root, path), "utf8");
-	const rows = statusFindings(
-		GAPS_SET,
-		read(GAPS_SET),
-		canonicalJsonl(result.rows),
+/** Each committed file that differs from what the comparison gives. */
+function gapCheckFindings(result: Result): string[] {
+	return [
+		[GAPS_SET, canonicalJsonl(result.rows)],
+		[SUMMARY, canonicalJson(summary(result))],
+	].flatMap(([path, text]) =>
+		readFileSync(join(REPO_ROOT, path as string), "utf8") === text
+			? []
+			: [`${path} is stale: run its generator`],
 	);
-	const sum = canonicalJson(summary(result));
-	return read(SUMMARY) === sum
-		? rows
-		: [...rows, `${SUMMARY} is stale: run its generator`];
 }
 
 function main(): void {

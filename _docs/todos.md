@@ -80,7 +80,7 @@ Use only the tokens and shared components of the [design system](02-design-syste
   Cover every pane, menu and palette group at the default and the smallest window size, in light and dark, with reduced motion and increased contrast, and with the keyboard alone.
   Check the split outline with Spark and Aura first, because the operator treats it as the product's signature.
   Judge there: the swatch ring, the rename ring, the sidebar pin and the drop zone, which use the raw system accent and are below 3:1 on white for 4 of the system accents; the inline pane rename; the session pane's activity icon; the context menus; and each toast's placement.
-  Load a bundled theme outside the original 20, and check the items of the [baseline decisions](#ghostty-feature-baseline-decisions).
+  Check the five features taken from Ghostty: load a bundled theme outside the curated 20; hear `bell-features = audio` with its file and volume; hear the macOS alert with `bell-features = system`; make YEN the default terminal from the menu and open a `.command` file; and switch Secure Keyboard Entry on and off.
 
 #### Acceptance matrix
 
@@ -155,15 +155,8 @@ Public changes stay on the rebuild branch until the release.
 
 ### Ghostty feature baseline decisions
 
-The rebuild implements the five adopted features.
-Verify them in a running signed copy before closing their [baseline rows](../rebuild/rows/ghostty-baseline.jsonl).
-
-- [ ] Load a bundled Ghostty theme outside the original 20. Decision: adopt. `GFB-theme.*`
-- [ ] Hear the configured audio bell and check its file and volume settings. Decision: adopt. `GFB-config-value.bell-features-audio.04eb21c0` `GFB-config-value.bell-audio-path-read-by-the-app.df27a0a8` `GFB-config-value.bell-audio-volume-read-by-the-app.ca393f44`
-- [ ] Hear the system alert for the system bell. Decision: adopt. `GFB-config-value.bell-features-system.4a0c158c`
-- [ ] Set the default terminal from the menu and verify the handler. Decision: adopt. `GFB-menu.app-Make-app-the-Default-Terminal.0f8c0d2a`
-- [ ] Verify the Secure Keyboard Entry name and toggle. Decision: adopt. `GFB-menu.app-Secure-Keyboard-Entry.3b957740`
-- `macos-icon`, the custom app icon. Decision: opt out. The reason is in the [baseline table](04-security.md#ghostty-feature-baseline).
+No decision is open and no adopted port is missing.
+A new line states its decision and names the [baseline rows](../rebuild/rows/ghostty-baseline.jsonl) it answers.
 
 ---
 ## WATCH

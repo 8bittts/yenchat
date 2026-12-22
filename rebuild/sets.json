@@ -30,7 +30,7 @@
 			"name": "baseline-ghostty"
 		},
 		{
-			"description": "One row per user-facing item of YEN 1.313: config keys, keybind actions and default keybinds, menu and palette items, App Intents, AppleScript, CLI actions and themes (scripts/rebuild/20-baseline-capture.ts).",
+			"description": "One row per user-facing item of this version of YEN: config keys, keybind actions and default keybinds, menu and palette items, App Intents, AppleScript, CLI actions and themes (scripts/rebuild/20-baseline-capture.ts).",
 			"enums": {
 				"surface": [
 					"app-intent",
@@ -59,11 +59,10 @@
 			"name": "baseline-yen"
 		},
 		{
-			"description": "One row per Ghostty item that YEN 1.313 lacks, hides or changes, with the user effect, a recommendation and the operator decision (scripts/rebuild/22-baseline-compare.ts).",
+			"description": "One row per Ghostty item that this version of YEN lacks, hides or changes, with the user effect, a recommendation and the operator decision (scripts/rebuild/22-baseline-compare.ts).",
 			"enums": {
 				"decision": [
 					"adopt",
-					"adopted",
 					"not-applicable",
 					"open",
 					"opted-out"

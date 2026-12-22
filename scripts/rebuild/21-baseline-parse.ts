@@ -169,7 +169,7 @@ export interface FixedShortcut {
 }
 
 const FIXED_ENTRY =
-	/entries\.append\(keybind\(\s*"([a-z_]+)",[^)]*?isReservedFixed: true\s*\)\)/gs;
+	/entries\.append\(keybind\(\s*(?:"([a-z_]+)"|(\w+)),[^)]*?isReservedFixed: true\s*\)\)/gs;
 const FLAG = /\b(cmd|ctrl|option|shift): true/g;
 const KEY_ARG = /key: "([^"]+)"/;
 const LAYOUT_LOOP =
@@ -187,9 +187,13 @@ export function parseFixedShortcuts(source: string): FixedShortcut[] {
 		const key = KEY_ARG.exec(body)?.[1];
 		if (!key) throw new Error(`fixed shortcut ${match[1]} has no key`);
 		const mods = [...body.matchAll(FLAG)].map((flag) => flag[1] as string);
+		const action =
+			match[1] ??
+			new RegExp(`static let ${match[2]} = "([a-z_]+)"`).exec(source)?.[1];
+		if (!action) throw new Error(`fixed shortcut ${match[2]} has no action`);
 		out.push({
 			trigger: normalizeTrigger([...mods, key].join("+")),
-			action: `yen:${match[1]}`,
+			action: `yen:${action}`,
 		});
 	}
 	if (!LAYOUT_LOOP.test(source)) {
@@ -604,9 +608,21 @@ export function parseConfigProperties(source: string): Map<string, string> {
 	return out;
 }
 
-/** Each `<property>.contains(.<member>)` check, as `property.member`. */
+/**
+ * Each `<property>.contains(.<member>)` check, as `property.member`, also
+ * through a constant that holds the property (`let features = config.property`).
+ */
 export function parseMemberChecks(source: string): string[] {
-	return [...source.matchAll(/\.(\w+)\.contains\(\.(\w+)\)/g)].map(
-		(m) => `${m[1]}.${m[2]}`,
+	const constants = new Map(
+		[...source.matchAll(/\blet (\w+) = [\w.]*\.(\w+)\n/g)].map((m) => [
+			m[1],
+			m[2],
+		]),
+	);
+	return [...source.matchAll(/(\.?)\b(\w+)\.contains\(\.(\w+)\)/g)].flatMap(
+		(m) => {
+			const property = m[1] ? m[2] : constants.get(m[2]);
+			return property ? [`${property}.${m[3]}`] : [];
+		},
 	);
 }

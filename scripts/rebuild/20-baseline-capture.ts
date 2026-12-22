@@ -1,4 +1,4 @@
-// Capture the user-facing surfaces of pristine Ghostty and of YEN 1.313 for the
+// Capture the user-facing surfaces of pristine Ghostty and of YEN 2.000 for the
 // Ghostty feature baseline (`_docs/16-rebuild.md` → Ghostty feature baseline).
 //
 // Each app's surfaces come from what the built bundle reports wherever it can:
@@ -10,10 +10,13 @@
 // only names, defaults and digests are committed.
 //
 // Usage: bun scripts/rebuild/20-baseline-capture.ts --work <scratch dir>
-//          --ghostty-app <pristine Ghostty.app> --ghostty-source <pristine source tree>
-//          --yen-app <YEN.app from the verified release DMG>
-// The YEN source tree is this checkout's generated mirror and overlays, which
-// must be unchanged since the reference app commit.
+//          [--yen-app <YEN.app that 54-tracked-build.ts or 86 built from this checkout>]
+//          [--ghostty-app <pristine Ghostty.app> --ghostty-source <pristine source tree>]
+//        bun scripts/rebuild/20-baseline-capture.ts --check
+// Each side is captured alone: Ghostty's when the engine pin moves, YEN's when
+// the engine, the main menu or an App Intent changes. No app window opens.
+// --check needs no build: it reads the source-inspected YEN items again and
+// compares the recorded inputs of the rest with this checkout.
 
 import {
 	mkdirSync,
@@ -26,8 +29,6 @@ import { basename, join, relative } from "node:path";
 import {
 	canonicalJson,
 	canonicalJsonl,
-	machinePrivacyContext,
-	privacyFindings,
 	type Row,
 	sha256,
 } from "../lib/rebuild-data";
@@ -50,16 +51,17 @@ import {
 	type SourceConfigKey,
 	sourceOnlyConfigKeys,
 } from "./21-baseline-parse";
+import { writeChecked } from "./lib/checked-write";
 import {
 	argValue,
 	checkWorkDir,
 	freshDir,
-	git,
 	mustRun,
 	REPO_ROOT,
 	run,
 } from "./lib/host";
 import { extractConfigKeys } from "./lib/host-surface";
+import { INHERITED_DIR, MODEL_FILE, OVERLAYS } from "./lib/tracked-host";
 
 export const GHOSTTY_SET = "rebuild/rows/baseline-ghostty.jsonl";
 export const YEN_SET = "rebuild/rows/baseline-yen.jsonl";
@@ -121,7 +123,25 @@ interface AppInput {
 	app: string;
 	binary: string;
 	resources: string;
-	sources: string;
+	/** The folders that hold the app's Swift sources, and the root their names are relative to. */
+	sources: SwiftTree;
+	/** `Config.zig` of the engine the app links. */
+	configZig: string;
+}
+
+export interface SwiftTree {
+	root: string;
+	folders: string[];
+}
+
+/** The tracked Swift sources of the YEN app. */
+export function yenTree(root: string): SwiftTree {
+	return {
+		root,
+		folders: [OVERLAYS, INHERITED_DIR].map((d) =>
+			join(root, d, "macos/Sources"),
+		),
+	};
 }
 
 interface Capture {
@@ -144,6 +164,7 @@ function cli(
 	const result = run(input.binary, args, {
 		env: {
 			HOME: home,
+			CFFIXED_USER_HOME: home,
 			PATH: "/usr/bin:/bin",
 			NODE_ENV: "production",
 			...extra,
@@ -185,7 +206,7 @@ function mustCli(
 }
 
 function row(
-	input: AppInput,
+	input: Pick<AppInput, "side">,
 	surface: Surface,
 	item: Item,
 	evidence: "executed" | "source-inspected",
@@ -208,18 +229,25 @@ function row(
 	return out;
 }
 
-function swiftFiles(root: string): string[] {
+function swiftUnder(folder: string): string[] {
 	const out: string[] = [];
-	for (const name of readdirSync(root).sort()) {
-		const path = join(root, name);
-		if (statSync(path).isDirectory()) out.push(...swiftFiles(path));
+	for (const name of readdirSync(folder).sort()) {
+		const path = join(folder, name);
+		if (statSync(path).isDirectory()) out.push(...swiftUnder(path));
 		else if (name.endsWith(".swift")) out.push(path);
 	}
 	return out;
 }
 
-function findSwift(root: string, name: string): string {
-	const hits = swiftFiles(root).filter((path) => basename(path) === name);
+const swiftFiles = (tree: SwiftTree) => tree.folders.flatMap(swiftUnder);
+
+const swiftText = (tree: SwiftTree) =>
+	swiftFiles(tree)
+		.map((path) => readFileSync(path, "utf8"))
+		.join("\n");
+
+function findSwift(tree: SwiftTree, name: string): string {
+	const hits = swiftFiles(tree).filter((path) => basename(path) === name);
 	if (hits.length !== 1)
 		throw new Error(`${name}: ${hits.length} matches under the source tree`);
 	return hits[0] as string;
@@ -273,9 +301,9 @@ export function sourceConfigRows(
 	});
 }
 
-export function swiftReaders(sources: string): (key: string) => string[] {
+function swiftReaders(sources: SwiftTree): (key: string) => string[] {
 	const files = swiftFiles(sources).map((path) => ({
-		path: `macos/Sources/${relative(sources, path)}`,
+		path: relative(sources.root, path),
 		text: readFileSync(path, "utf8"),
 	}));
 	return (key) =>
@@ -309,11 +337,22 @@ function keybindRows(
 			),
 		);
 	}
-	for (const [trigger, action] of fixed) {
-		if (binds.has(trigger)) continue;
-		rows.push(
+	return rows;
+}
+
+const REGISTRY = `${OVERLAYS}/macos/Sources/Features/Settings/KeybindRegistry.swift`;
+const CATALOG = `${OVERLAYS}/macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift`;
+
+/** The keys YEN handles before the engine and the engine's list does not bind. */
+function fixedKeybindRows(
+	fixed: Map<string, string>,
+	engineKeys: Set<string>,
+): Row[] {
+	return [...fixed]
+		.filter(([trigger]) => !engineKeys.has(trigger))
+		.map(([trigger, action]) =>
 			row(
-				input,
+				{ side: "yen" },
 				"default-keybind",
 				{
 					name: trigger,
@@ -322,18 +361,20 @@ function keybindRows(
 					notes: "Fixed YEN shortcut handled before the engine",
 				},
 				"source-inspected",
-				"yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift",
+				REGISTRY,
 			),
 		);
-	}
-	return rows;
 }
 
 function menuRows(input: AppInput): Row[] {
 	const nib = readFileSync(join(input.resources, "MainMenu.nib"));
-	const rows = parseMenuNib(nib).map((item) =>
+	return parseMenuNib(nib).map((item) =>
 		row(input, "menu", item, "executed", "Contents/Resources/MainMenu.nib"),
 	);
+}
+
+function codeMenuRows(input: Pick<AppInput, "side" | "sources">): Row[] {
+	const rows: Row[] = [];
 	const contexts: [string, string][] = [
 		["dock", "AppDelegate.swift"],
 		["tab context", "TerminalWindow.swift"],
@@ -348,7 +389,7 @@ function menuRows(input: AppInput): Row[] {
 					"menu",
 					{ name: `${label} > ${title}`, value: null, reachable: true },
 					"source-inspected",
-					`${input.side === "yen" ? "yen-terminal/ghostty/" : ""}macos/Sources/${relative(input.sources, path)}`,
+					relative(input.sources.root, path),
 				),
 			);
 		}
@@ -364,11 +405,7 @@ const SWIFT_PALETTE: [string, RegExp][] = [
 	["<update state> (update available)", /updateViewModel/],
 ];
 
-function paletteRows(
-	input: AppInput,
-	keys: ConfigKey[],
-	paletteSources: string,
-): Row[] {
+function paletteRows(input: AppInput, keys: ConfigKey[]): Row[] {
 	const entries =
 		keys.find((key) => key.key === "command-palette-entry")?.values ?? [];
 	const unsupported = parseUnsupportedPaletteActions(
@@ -401,9 +438,15 @@ function paletteRows(
 			),
 		);
 	}
-	for (const [name, marker] of SWIFT_PALETTE) {
-		if (!marker.test(paletteSources)) continue;
-		rows.push(
+	return rows;
+}
+
+function swiftPaletteRows(
+	input: Pick<AppInput, "side">,
+	paletteSources: string,
+): Row[] {
+	return SWIFT_PALETTE.filter(([, marker]) => marker.test(paletteSources)).map(
+		([name]) =>
 			row(
 				input,
 				"palette",
@@ -411,30 +454,30 @@ function paletteRows(
 				"source-inspected",
 				"palette Swift sources",
 			),
-		);
-	}
-	return rows;
+	);
 }
 
-function yenPaletteRows(input: AppInput, catalog: string): Row[] {
+function yenPaletteRows(catalog: string): Row[] {
 	const pattern = /actionDescriptor\(\s*id: "([^"]+)",\s*title: "([^"]+)"/g;
 	return [...catalog.matchAll(pattern)].map((m) =>
 		row(
-			input,
+			{ side: "yen" },
 			"palette",
 			{ name: `yen ${m[1]}`, value: m[2] as string, reachable: true },
 			"source-inspected",
-			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift",
+			CATALOG,
 		),
 	);
 }
 
-/** Config properties and `contains(.member)` checks no Swift outside the config bridge reads. */
-function consumers(sources: string): {
+interface Consumers {
 	props: Map<string, string>;
 	used: Set<string>;
 	checks: Set<string>;
-} {
+}
+
+/** Config properties and `contains(.member)` checks that Swift outside the config bridge reads. */
+function consumers(sources: SwiftTree): Consumers {
 	const configPath = findSwift(sources, "Ghostty.Config.swift");
 	const props = parseConfigProperties(readFileSync(configPath, "utf8"));
 	const used = new Set<string>();
@@ -442,61 +485,64 @@ function consumers(sources: string): {
 	for (const path of swiftFiles(sources)) {
 		if (path === configPath) continue;
 		const text = readFileSync(path, "utf8");
-		for (const prop of props.keys()) {
+		for (const prop of props.keys())
 			if (new RegExp(`\\.${prop}\\b`).test(text)) used.add(prop);
-		}
 		for (const check of parseMemberChecks(text)) checks.add(check);
 	}
 	return { props, used, checks };
 }
 
-function consumerRows(
-	input: AppInput,
-	mine: ReturnType<typeof consumers>,
-	upstream: ReturnType<typeof consumers>,
-): Row[] {
-	const rows: Row[] = [];
-	for (const [prop, key] of upstream.props) {
-		if (!upstream.used.has(prop)) continue;
-		rows.push(
-			row(
-				input,
-				"config-value",
-				{
-					name: `${key} (read by the app)`,
-					value: null,
-					reachable: mine.used.has(prop),
-					notes: mine.used.has(prop)
-						? undefined
-						: `No Swift outside the config bridge reads ${prop}`,
-				},
-				"source-inspected",
-				"macos/Sources (Swift readers of Ghostty.Config.swift properties)",
-			),
-		);
-	}
-	for (const check of upstream.checks) {
+const READERS =
+	"macos/Sources (Swift readers of Ghostty.Config.swift properties)";
+const CHECKS = "macos/Sources (Swift checks of option-set members)";
+const READ_SUFFIX = " (read by the app)";
+const memberName = (member: string) =>
+	member.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/** The config values the app's Swift reads: `key (read by the app)` and `key = member`. */
+function readValues(c: Consumers): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const [prop, key] of c.props)
+		if (c.used.has(prop)) out.set(`${key}${READ_SUFFIX}`, READERS);
+	for (const check of c.checks) {
 		const [prop, member] = check.split(".") as [string, string];
-		const key = upstream.props.get(prop);
-		if (!key) continue;
-		rows.push(
-			row(
-				input,
-				"config-value",
-				{
-					name: `${key} = ${member.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`,
-					value: null,
-					reachable: mine.checks.has(check),
-					notes: mine.checks.has(check)
-						? undefined
-						: `No Swift checks ${check}`,
-				},
-				"source-inspected",
-				"macos/Sources (Swift checks of option-set members)",
-			),
-		);
+		const key = c.props.get(prop);
+		if (key) out.set(`${key} = ${memberName(member)}`, CHECKS);
 	}
-	return rows;
+	return out;
+}
+
+/** Each config value Ghostty's app reads, and whether this app reads it too. */
+function consumerRows(
+	input: Pick<AppInput, "side" | "sources">,
+	ghostty: Map<string, string>,
+): Row[] {
+	const mine = readValues(consumers(input.sources));
+	return [...ghostty].map(([name, source]) =>
+		row(
+			input,
+			"config-value",
+			{
+				name,
+				value: null,
+				reachable: mine.has(name),
+				notes: mine.has(name)
+					? undefined
+					: "No Swift outside the config bridge reads it",
+			},
+			"source-inspected",
+			source,
+		),
+	);
+}
+
+/** The config values Ghostty's app reads, from its committed list. */
+function ghosttyReads(ghostty: Row[]): Map<string, string> {
+	return new Map(
+		ghostty
+			.filter((r) => r.surface === "config-value")
+			.map((r) => [String(r.name), String(r.source)]),
+	);
 }
 
 function cliRows(
@@ -548,37 +594,27 @@ function cliRows(
 	return rows;
 }
 
-function captureApp(
+/** Every row a run of the built app or a file of its bundle gives. */
+function builtRows(
 	input: AppInput,
 	work: string,
-	upstream: { cli: string[]; consumers: ReturnType<typeof consumers> } | null,
-	extra: {
-		fixed: Map<string, string>;
-		paletteSources: string;
-		catalog: string;
-	},
+	fixed: Map<string, string>,
+	upstreamCli: string[],
 ): Capture {
 	const receipts: Record<string, unknown> = {};
 	const home = freshDir(work, `${input.side}-home`);
 	const raw = freshDir(work, `${input.side}-raw`);
 	const env = input.side === "yen" ? { YEN_CLI_SUPPORT_ACTIONS: "1" } : {};
-	const version = mustCli(input, home, raw, ["+version"], receipts).split(
-		"\n",
-	)[0] as string;
-	const help = mustCli(input, home, raw, ["+help"], receipts);
-	const docs = mustCli(
-		input,
-		home,
-		raw,
-		["+show-config", "--default", "--docs"],
-		receipts,
-		env,
+	const list = (args: string[], extra: Record<string, string> = {}) =>
+		mustCli(input, home, raw, args, receipts, extra);
+	const version = list(["+version"]).split("\n")[0] as string;
+	const help = list(["+help"]);
+	const keys = parseConfigDocs(
+		list(["+show-config", "--default", "--docs"], env),
 	);
-	const keys = parseConfigDocs(docs);
-	const configZig = readFileSync(
-		join(input.sources, "../../src/config/Config.zig"),
-		"utf8",
-	);
+	const configZig = readFileSync(input.configZig, "utf8");
+	const resource = (name: string) =>
+		readFileSync(join(input.resources, name), "utf8");
 	const rows: Row[] = [
 		...configRows(input, keys),
 		...sourceConfigRows(
@@ -590,51 +626,34 @@ function captureApp(
 			),
 			swiftReaders(input.sources),
 		),
-		...parseList(mustCli(input, home, raw, ["+list-actions"], receipts)).map(
-			(name) =>
-				row(
-					input,
-					"keybind-action",
-					{ name, value: null, reachable: true },
-					"executed",
-					"+list-actions",
-				),
+		...parseList(list(["+list-actions"])).map((name) =>
+			row(
+				input,
+				"keybind-action",
+				{ name, value: null, reachable: true },
+				"executed",
+				"+list-actions",
+			),
 		),
 		...keybindRows(
 			input,
-			mustCli(
-				input,
-				home,
-				raw,
-				["+list-keybinds", "--default", "--plain"],
-				receipts,
-			),
-			extra.fixed,
+			list(["+list-keybinds", "--default", "--plain"]),
+			fixed,
 		),
 		...menuRows(input),
-		...paletteRows(input, keys, extra.paletteSources),
-		...parseAppIntents(
-			readFileSync(
-				join(input.resources, "Metadata.appintents/extract.actionsdata"),
-				"utf8",
-			),
-		).map((item) =>
-			row(
-				input,
-				"app-intent",
-				item,
-				"executed",
-				"Contents/Resources/Metadata.appintents/extract.actionsdata",
-			),
+		...paletteRows(input, keys),
+		...parseAppIntents(resource("Metadata.appintents/extract.actionsdata")).map(
+			(item) =>
+				row(
+					input,
+					"app-intent",
+					item,
+					"executed",
+					"Contents/Resources/Metadata.appintents/extract.actionsdata",
+				),
 		),
 		...parseSdef(
-			readFileSync(
-				join(
-					input.resources,
-					input.side === "yen" ? "YEN.sdef" : "Ghostty.sdef",
-				),
-				"utf8",
-			),
+			resource(input.side === "yen" ? "YEN.sdef" : "Ghostty.sdef"),
 		).map((item) =>
 			row(
 				input,
@@ -644,26 +663,51 @@ function captureApp(
 				"Contents/Resources scripting dictionary",
 			),
 		),
-		...cliRows(input, home, help, receipts, upstream?.cli ?? []),
-		...parseList(
-			mustCli(input, home, raw, ["+list-themes", "--plain"], receipts),
-			/ \(resources\)$/,
-		).map((name) =>
-			row(
-				input,
-				"theme",
-				{ name, value: null, reachable: true },
-				"executed",
-				"+list-themes --plain",
-			),
+		...cliRows(input, home, help, receipts, upstreamCli),
+		...parseList(list(["+list-themes", "--plain"]), / \(resources\)$/).map(
+			(name) =>
+				row(
+					input,
+					"theme",
+					{ name, value: null, reachable: true },
+					"executed",
+					"+list-themes --plain",
+				),
 		),
 	];
-	if (input.side === "yen") rows.push(...yenPaletteRows(input, extra.catalog));
 	applyBehaviorMarkers(rows, input.sources);
-	const own = consumers(input.sources);
-	rows.push(...consumerRows(input, own, upstream?.consumers ?? own));
 	receipts.version = brandNormalize(version);
 	return { rows, receipts };
+}
+
+/**
+ * Every YEN row that comes from tracked Swift: the fixed shortcuts, the menus
+ * and palette items built in code, and the config values the app reads.
+ * `engineKeys` are the triggers of the engine's own default list.
+ */
+export function yenSourceRows(
+	root: string,
+	ghostty: Row[],
+	engineKeys: Set<string>,
+): Row[] {
+	const input = { side: "yen" as const, sources: yenTree(root) };
+	const catalog = readFileSync(join(root, CATALOG), "utf8");
+	return [
+		...fixedKeybindRows(fixedShortcuts(root), engineKeys),
+		...codeMenuRows(input),
+		...swiftPaletteRows(input, catalog),
+		...yenPaletteRows(catalog),
+		...consumerRows(input, ghosttyReads(ghostty)),
+	];
+}
+
+function fixedShortcuts(root: string): Map<string, string> {
+	return new Map(
+		parseFixedShortcuts(readFileSync(join(root, REGISTRY), "utf8")).map((f) => [
+			f.trigger,
+			f.action,
+		]),
+	);
 }
 
 // Behavior a bundle file cannot show: a Swift guard that narrows an item the
@@ -683,10 +727,8 @@ const BEHAVIOR_MARKERS: {
 	},
 ];
 
-function applyBehaviorMarkers(rows: Row[], sources: string): void {
-	const text = swiftFiles(sources)
-		.map((path) => readFileSync(path, "utf8"))
-		.join("\n");
+function applyBehaviorMarkers(rows: Row[], sources: SwiftTree): void {
+	const text = swiftText(sources);
 	for (const marker of BEHAVIOR_MARKERS) {
 		const target = rows.find(
 			(r) => r.surface === marker.surface && r.name === marker.name,
@@ -718,176 +760,240 @@ function checkUnique(rows: Row[], label: string): void {
 	}
 }
 
-function readReference(): {
-	appCommit: string;
-	enginePin: string;
-	version: string;
-	zon: string;
-} {
-	const ref = JSON.parse(readFileSync(join(REPO_ROOT, REFERENCE), "utf8"));
-	const zon = ref.engine.manifests.find(
-		(m: { path: string }) => m.path === "build.zig.zon",
-	).sha256;
+const ENGINE_BASELINE = "yen-terminal/.zmx-baseline";
+const INTENTS = "macos/Sources/Features/App Intents";
+
+/**
+ * What the rows of a built YEN depend on and no Swift reader sees: the engine
+ * build input (`tests/476` proves which files that id covers), the main menu,
+ * the scripting dictionary, the App Intents sources and the app version.
+ */
+export function yenInputs(root: string): Record<string, string> {
+	const digest = (path: string) => sha256(readFileSync(join(root, path)));
+	const engine = /^build_input_id=(.+)$/m.exec(
+		readFileSync(join(root, ENGINE_BASELINE), "utf8"),
+	)?.[1];
+	if (!engine) throw new Error(`${ENGINE_BASELINE} has no build_input_id`);
+	const model = JSON.parse(readFileSync(join(root, MODEL_FILE), "utf8")) as {
+		settings: { YEN: { Release: { MARKETING_VERSION: string } } };
+	};
+	const intents = [OVERLAYS, INHERITED_DIR]
+		.flatMap((d) => swiftUnder(join(root, d, INTENTS)))
+		.map((path) => `${relative(root, path)} ${sha256(readFileSync(path))}`);
 	return {
-		appCommit: ref.app.commit,
-		enginePin: ref.engine.commit,
-		version: ref.release.version,
-		zon,
+		app_intents: sha256(intents.join("\n")),
+		engine,
+		main_menu: digest(`${OVERLAYS}/macos/Sources/App/MainMenu.xib`),
+		scripting_dictionary: digest(`${OVERLAYS}/macos/YEN.sdef`),
+		version: model.settings.YEN.Release.MARKETING_VERSION,
 	};
 }
 
-function checkInputs(
-	ghosttySource: string,
-	yenApp: string,
-): ReturnType<typeof readReference> {
-	const ref = readReference();
-	if (sha256(readFileSync(join(ghosttySource, "build.zig.zon"))) !== ref.zon) {
+interface Manifest {
+	schema: 2;
+	ghostty: Record<string, unknown>;
+	yen: Record<string, unknown> & { inputs: Record<string, string> };
+	sets: Record<string, string>;
+}
+
+const readText = (root: string, path: string) =>
+	readFileSync(join(root, path), "utf8");
+const readRows = (root: string, path: string) =>
+	readText(root, path)
+		.split("\n")
+		.filter((line) => line.length > 0)
+		.map((line) => JSON.parse(line) as Row);
+
+const SWIFT_SOURCED = (r: Row) =>
+	r.evidence === "source-inspected" &&
+	r.source !== SOURCE_KEY_SOURCE &&
+	r.surface !== "applescript";
+
+/** Why the committed YEN list is not the one this checkout gives; empty when it is. */
+export function staleFindings(root: string): string[] {
+	const yen = readRows(root, YEN_SET);
+	const engineKeys = new Set(
+		yen
+			.filter(
+				(r) => r.surface === "default-keybind" && r.evidence === "executed",
+			)
+			.map((r) => String(r.name)),
+	);
+	const now = canonicalJsonl(
+		yenSourceRows(root, readRows(root, GHOSTTY_SET), engineKeys),
+	).split("\n");
+	const was = canonicalJsonl(yen.filter(SWIFT_SOURCED)).split("\n");
+	const findings = [
+		...now.filter((l) => !was.includes(l)).map((l) => `not in the list: ${l}`),
+		...was.filter((l) => !now.includes(l)).map((l) => `no longer true: ${l}`),
+	].map((f) => `${YEN_SET}: ${f.slice(0, 200)}`);
+	const text = swiftText(yenTree(root));
+	for (const m of BEHAVIOR_MARKERS) {
+		const labeled = yen.some(
+			(r) => r.name === m.name && String(r.value).endsWith(`[${m.label}]`),
+		);
+		if (labeled !== m.marker.test(text))
+			findings.push(`${YEN_SET}: ${m.name} is stale: ${m.label}`);
+	}
+	const recorded = (JSON.parse(readText(root, MANIFEST)) as Manifest).yen
+		.inputs;
+	for (const [name, value] of Object.entries(yenInputs(root)))
+		if (recorded[name] !== value)
+			findings.push(
+				`${MANIFEST}: ${name} changed since the capture; run this script with --yen-app`,
+			);
+	return findings;
+}
+
+function checkGhosttySource(source: string): string {
+	const ref = JSON.parse(readText(REPO_ROOT, REFERENCE)) as {
+		engine: { commit: string; manifests: { path: string; sha256: string }[] };
+	};
+	const zon = ref.engine.manifests.find((m) => m.path === "build.zig.zon");
+	if (sha256(readFileSync(join(source, "build.zig.zon"))) !== zon?.sha256)
 		throw new Error(
 			"--ghostty-source build.zig.zon does not match the pinned engine manifest",
 		);
-	}
+	return ref.engine.commit;
+}
+
+/** The bundle must be a build of this checkout: its version and dictionary are the tracked ones. */
+function checkYenApp(app: string, inputs: Record<string, string>): void {
 	const plist = JSON.parse(
 		mustRun("plutil", [
 			"-convert",
 			"json",
 			"-o",
 			"-",
-			join(yenApp, "Contents/Info.plist"),
+			join(app, "Contents/Info.plist"),
 		]),
-	);
-	if (
-		plist.CFBundleShortVersionString !== ref.version ||
-		!ref.appCommit.startsWith(plist.YENCommit)
-	) {
-		throw new Error("--yen-app is not the reference release");
-	}
-	const baseline = readFileSync(
-		join(REPO_ROOT, "yen-terminal/.ghostty-baseline"),
-		"utf8",
-	);
-	if (!baseline.includes(`upstream_commit=${ref.enginePin}`))
-		throw new Error("the generated mirror is not at the engine pin");
-	const drift = git([
-		"diff",
-		"--name-only",
-		ref.appCommit,
-		"--",
-		"yen-terminal/overlays",
-		"yen-terminal/customizations",
-		"scripts/lib/patches",
-		"scripts/apply-overlays.sh",
-	]);
-	if (drift !== "")
+	) as { CFBundleShortVersionString: string };
+	if (plist.CFBundleShortVersionString !== inputs.version)
 		throw new Error(
-			`overlays changed since the reference app commit:\n${drift}`,
+			`--yen-app is version ${plist.CFBundleShortVersionString}, this checkout is ${inputs.version}`,
 		);
-	return ref;
+	const sdef = sha256(readFileSync(join(app, "Contents/Resources/YEN.sdef")));
+	if (sdef !== inputs.scripting_dictionary)
+		throw new Error("--yen-app holds another scripting dictionary");
 }
 
-function writeChecked(path: string, text: string): void {
-	const findings = privacyFindings(text, path, machinePrivacyContext());
-	if (findings.length > 0)
-		throw new Error(`${path}: ${findings.map((f) => f.problem).join(", ")}`);
-	writeFileSync(join(REPO_ROOT, path), text);
+function captureGhostty(work: string, app: string, source: string) {
+	const commit = checkGhosttySource(source);
+	const input: AppInput = {
+		side: "ghostty",
+		app,
+		binary: join(app, "Contents/MacOS/ghostty"),
+		resources: join(app, "Contents/Resources"),
+		sources: { root: source, folders: [join(source, "macos/Sources")] },
+		configZig: join(source, "src/config/Config.zig"),
+	};
+	const built = builtRows(input, work, new Map(), []);
+	const palette = readFileSync(
+		findSwift(input.sources, "TerminalCommandPalette.swift"),
+		"utf8",
+	);
+	const rows = [
+		...built.rows,
+		...codeMenuRows(input),
+		...swiftPaletteRows(input, palette),
+		...consumerRows(input, readValues(consumers(input.sources))),
+	];
+	const record = {
+		build:
+			"zig build -Doptimize=ReleaseFast -Dxcframework-target=native from the verified source archive",
+		engine_commit: commit,
+	};
+	return { rows, receipts: built.receipts, record };
+}
+
+function captureYen(work: string, app: string, ghostty: Row[]) {
+	const inputs = yenInputs(REPO_ROOT);
+	checkYenApp(app, inputs);
+	const input: AppInput = {
+		side: "yen",
+		app,
+		binary: join(app, "Contents/MacOS/yen"),
+		resources: join(app, "Contents/Resources"),
+		sources: yenTree(REPO_ROOT),
+		configZig: join(REPO_ROOT, "yen-terminal/ghostty/src/config/Config.zig"),
+	};
+	const built = builtRows(
+		input,
+		work,
+		fixedShortcuts(REPO_ROOT),
+		ghostty.filter((r) => r.surface === "cli").map((r) => String(r.name)),
+	);
+	const engineKeys = new Set(
+		built.rows
+			.filter((r) => r.surface === "default-keybind")
+			.map((r) => String(r.name)),
+	);
+	const rows = [
+		...built.rows,
+		...yenSourceRows(REPO_ROOT, ghostty, engineKeys),
+	];
+	return {
+		rows,
+		receipts: built.receipts,
+		record: { build: "A build of the tracked host of this checkout", inputs },
+	};
+}
+
+/** Commit one side's rows and its part of the record. */
+function commitSide(
+	side: "ghostty" | "yen",
+	captured: { rows: Row[]; receipts: unknown; record: Record<string, unknown> },
+	manifest: Manifest,
+): void {
+	const set = side === "ghostty" ? GHOSTTY_SET : YEN_SET;
+	const { rows, receipts, record } = captured;
+	checkUnique(rows, set);
+	for (const surface of SURFACES)
+		if (!rows.some((r) => r.surface === surface))
+			throw new Error(`surface ${surface} is empty for ${side}`);
+	const text = canonicalJsonl(rows);
+	writeChecked(set, text);
+	Object.assign(manifest, {
+		[side]: { ...record, counts: counts(rows), receipts },
+	});
+	// A row removed by hand from either list fails `tests/192`.
+	manifest.sets[set] = sha256(text);
 }
 
 function main(): void {
+	if (process.argv.includes("--check")) {
+		const findings = staleFindings(REPO_ROOT);
+		for (const f of findings) console.error(`FAIL ${f}`);
+		if (findings.length > 0) process.exit(1);
+		console.log("RAN|baseline-capture|check findings=0");
+		return;
+	}
 	const work = checkWorkDir(argValue("--work"));
 	const ghosttyApp = argValue("--ghostty-app");
 	const ghosttySource = argValue("--ghostty-source");
 	const yenApp = argValue("--yen-app");
-	if (!ghosttyApp || !ghosttySource || !yenApp)
-		throw new Error(
-			"--ghostty-app, --ghostty-source and --yen-app are required",
-		);
-	const ref = checkInputs(ghosttySource, yenApp);
-	const yenSources = join(REPO_ROOT, "yen-terminal/ghostty/macos/Sources");
-	const ghostty: AppInput = {
-		side: "ghostty",
-		app: ghosttyApp,
-		binary: join(ghosttyApp, "Contents/MacOS/ghostty"),
-		resources: join(ghosttyApp, "Contents/Resources"),
-		sources: join(ghosttySource, "macos/Sources"),
-	};
-	const yen: AppInput = {
-		side: "yen",
-		app: yenApp,
-		binary: join(yenApp, "Contents/MacOS/yen"),
-		resources: join(yenApp, "Contents/Resources"),
-		sources: yenSources,
-	};
-	const ghPalette = readFileSync(
-		findSwift(ghostty.sources, "TerminalCommandPalette.swift"),
-		"utf8",
-	);
-	const catalogPath = join(
-		REPO_ROOT,
-		"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift",
-	);
-	const catalog = readFileSync(catalogPath, "utf8");
-	const fixed = new Map(
-		parseFixedShortcuts(
-			readFileSync(
-				join(
-					REPO_ROOT,
-					"yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift",
-				),
-				"utf8",
-			),
-		).map((f) => [f.trigger, f.action]),
-	);
+	if (Boolean(ghosttyApp) !== Boolean(ghosttySource))
+		throw new Error("--ghostty-app and --ghostty-source go together");
+	if (!ghosttyApp && !yenApp)
+		throw new Error("--yen-app or --ghostty-app is required");
 	mkdirSync(work, { recursive: true });
-	const gh = captureApp(ghostty, work, null, {
-		fixed: new Map(),
-		paletteSources: ghPalette,
-		catalog: "",
-	});
-	const upstreamCli = gh.rows
-		.filter((r) => r.surface === "cli")
-		.map((r) => String(r.name));
-	const yn = captureApp(
-		yen,
-		work,
-		{ cli: upstreamCli, consumers: consumers(ghostty.sources) },
-		{ fixed, paletteSources: catalog, catalog },
-	);
-	checkUnique(gh.rows, GHOSTTY_SET);
-	checkUnique(yn.rows, YEN_SET);
-	for (const surface of SURFACES) {
-		if (
-			!gh.rows.some((r) => r.surface === surface) ||
-			!yn.rows.some((r) => r.surface === surface)
-		) {
-			throw new Error(`surface ${surface} is empty for one app`);
-		}
-	}
-	const ghText = canonicalJsonl(gh.rows);
-	const ynText = canonicalJsonl(yn.rows);
-	writeChecked(GHOSTTY_SET, ghText);
-	writeChecked(YEN_SET, ynText);
-	writeChecked(
-		MANIFEST,
-		canonicalJson({
-			schema: 1,
-			engine_commit: ref.enginePin,
-			yen_release: ref.version,
-			ghostty: {
-				build:
-					"zig build -Doptimize=ReleaseFast -Dxcframework-target=native from the verified source archive",
-				counts: counts(gh.rows),
-				receipts: gh.receipts,
-			},
-			yen: {
-				build: "Contents of the verified release DMG",
-				counts: counts(yn.rows),
-				receipts: yn.receipts,
-			},
-			// A row removed by hand from either list fails `tests/192`.
-			sets: { [GHOSTTY_SET]: sha256(ghText), [YEN_SET]: sha256(ynText) },
-		}),
-	);
+	const manifest = JSON.parse(readText(REPO_ROOT, MANIFEST)) as Manifest;
+	manifest.schema = 2;
+	if (ghosttyApp && ghosttySource)
+		commitSide(
+			"ghostty",
+			captureGhostty(work, ghosttyApp, ghosttySource),
+			manifest,
+		);
+	if (yenApp)
+		commitSide(
+			"yen",
+			captureYen(work, yenApp, readRows(REPO_ROOT, GHOSTTY_SET)),
+			manifest,
+		);
+	writeChecked(MANIFEST, canonicalJson(manifest));
 	console.log(
-		`RAN|baseline-capture|ghostty=${gh.rows.length} yen=${yn.rows.length}`,
+		`RAN|baseline-capture|ghostty=${readRows(REPO_ROOT, GHOSTTY_SET).length} yen=${readRows(REPO_ROOT, YEN_SET).length}`,
 	);
 }
 

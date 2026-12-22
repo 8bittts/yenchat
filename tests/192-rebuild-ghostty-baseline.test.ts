@@ -16,6 +16,7 @@ import {
 } from "../scripts/rebuild/20-baseline-capture";
 import { sourceOnlyConfigKeys } from "../scripts/rebuild/21-baseline-parse";
 import {
+	BACKLOG_HEADING,
 	backlogFindings,
 	buildGapRows,
 	coverageFindings,
@@ -28,13 +29,11 @@ import {
 import { JUDGMENTS } from "../scripts/rebuild/23-baseline-judgments";
 import { extractConfigKeys } from "../scripts/rebuild/lib/host-surface";
 
-// The rebuild plan (_docs/todos.md, Phase 1) requires the reference app to be
-// compared with a pristine Ghostty build on config keys, keybind actions, menu
-// and palette items, App Intents, AppleScript and CLI actions; every Ghostty
-// item YEN lacks, hides or changes needs a comparison row and an open backlog
-// decision, and removing a keybind action from the YEN list must be reported.
-// Ghostty is the feature baseline (_docs/04-security.md), so a gap that slips
-// through here is a feature the rebuild can lose silently.
+// Ghostty is the feature baseline (_docs/04-security.md): every item of a
+// pristine Ghostty build that YEN lacks, hides or changes needs a comparison row
+// with the operator's answer or a backlog line, and removing a keybind action
+// from the YEN list must be reported. A gap that slips through here is a feature
+// YEN can lose silently.
 
 const repoRoot = process.cwd();
 const REQUIRED_SURFACES = [
@@ -57,7 +56,7 @@ function readRows(path: string): Row[] {
 
 const { ghostty, yen } = readSides();
 const gaps = readRows(GAPS_SET);
-const todos = readFileSync(join(repoRoot, "_docs/todos.md"), "utf8");
+const committedTodos = readFileSync(join(repoRoot, "_docs/todos.md"), "utf8");
 
 function without(
 	rows: Row[],
@@ -199,33 +198,42 @@ describe("Ghostty feature baseline opt-outs", () => {
 	});
 });
 
-/** A row with a pending port, which the backlog names on a line of its own. */
-const BELL = "GFB-config-value.bell-features-system.4a0c158c";
+// Every committed row has its answer, so one row and its line are put back to
+// `adopt`, as they stand between the operator's answer and the port.
+const PORT = "GFB-cli.crash-report";
+const PORT_LINE = `- [ ] List the crash report action. Decision: adopt. \`${PORT}\``;
+const todos = committedTodos.replace(
+	`${BACKLOG_HEADING}\n`,
+	`${BACKLOG_HEADING}\n\n${PORT_LINE}\n`,
+);
+const answered = (decision: string) =>
+	gaps.map((row) => (row.id === PORT ? { ...row, decision } : row));
+const pendingPort = answered("adopt");
 
 describe("Ghostty feature baseline backlog", () => {
 	test("each undecided or pending row is named by one line with its decision", () => {
-		expect(backlogFindings(todos, gaps)).toEqual([]);
+		expect(backlogFindings(committedTodos, gaps)).toEqual([]);
+		expect(committedTodos).toContain(`\n${BACKLOG_HEADING}\n`);
+		expect(backlogFindings(todos, pendingPort)).toEqual([]);
 	});
 
 	test("a missing backlog line fails for the rows it named", () => {
-		const line = todos
-			.split("\n")
-			.find((l) => l.includes(`\`${BELL}\``) && l.includes("Decision: adopt"));
-		expect(line).toBeDefined();
-		const findings = backlogFindings(todos.replace(`${line}\n`, ""), gaps);
-		expect(findings).toContain(`adopt row ${BELL} is named by 0 backlog lines`);
+		expect(backlogFindings(committedTodos, pendingPort)).toEqual([
+			`adopt row ${PORT} is named by 0 backlog lines`,
+		]);
 	});
 
 	test("a backlog line naming a row that does not exist fails", () => {
 		const extra =
 			"- [ ] Invented feature; recommend adopt. Decision: open. `GFB-config.not-a-real-key`";
-		const findings = backlogFindings(
-			todos.replace(`\`${BELL}\`\n`, `\`${BELL}\`\n${extra}\n`),
-			gaps,
-		);
-		expect(findings).toContain(
+		expect(
+			backlogFindings(
+				todos.replace(PORT_LINE, `${PORT_LINE}\n${extra}`),
+				pendingPort,
+			),
+		).toEqual([
 			"backlog names GFB-config.not-a-real-key, which is not an open comparison row",
-		);
+		]);
 	});
 });
 
@@ -234,57 +242,33 @@ describe("Ghostty feature baseline backlog", () => {
 // comparison row must carry the same answer, or the next run asks again about a
 // decision already made.
 describe("Ghostty feature baseline answers", () => {
-	// The committed backlog with one row put back to `open`, as a new gap starts.
-	const id = BELL;
-	const adoptLine = todos;
-	const line = String(
-		todos
-			.split("\n")
-			.find((l) => l.includes(`\`${id}\``) && l.includes("Decision: adopt")),
-	);
 	const openLine = todos.replace(
-		line,
-		line.replace("Decision: adopt", "Decision: open"),
+		PORT_LINE,
+		PORT_LINE.replace("Decision: adopt", "Decision: open"),
 	);
-	const noLine = todos.replace(`${line}\n`, "");
-	const answered = (decision: string) =>
-		gaps.map((row) => (row.id === id ? { ...row, decision } : row));
-	const openRows = answered("open");
 
-	test("the fixture line exists, and an open row with its open line stands", () => {
-		expect(line).toContain("Decision: adopt");
+	test("an open row with its open line stands", () => {
 		expect(openLine).not.toBe(todos);
-		expect(noLine).not.toBe(todos);
-		expect(backlogFindings(openLine, openRows)).toEqual([]);
+		expect(backlogFindings(openLine, answered("open"))).toEqual([]);
 	});
 
 	test("an adopt answer written only in the backlog fails until the row says adopt", () => {
-		expect(backlogFindings(adoptLine, openRows)).toEqual([
-			`backlog names ${id}, which is not an adopt comparison row`,
-			`open row ${id} is named by 0 backlog lines`,
-		]);
-		expect(backlogFindings(adoptLine, answered("adopt"))).toEqual([]);
-	});
-
-	test("an adopt row with no Decision: adopt line fails", () => {
-		expect(backlogFindings(noLine, answered("adopt"))).toEqual([
-			`adopt row ${id} is named by 0 backlog lines`,
+		expect(backlogFindings(todos, answered("open"))).toEqual([
+			`backlog names ${PORT}, which is not an adopt comparison row`,
+			`open row ${PORT} is named by 0 backlog lines`,
 		]);
 	});
 
-	test.each(["opted-out", "adopted"])(
-		"an %s row needs no backlog line, and a line that still names it fails",
-		(decision) => {
-			expect(backlogFindings(noLine, answered(decision))).toEqual([]);
-			expect(backlogFindings(openLine, answered(decision))).toEqual([
-				`backlog names ${id}, which is not an open comparison row`,
-			]);
-		},
-	);
+	test("an opted-out row needs no backlog line, and a line that still names it fails", () => {
+		expect(backlogFindings(committedTodos, answered("opted-out"))).toEqual([]);
+		expect(backlogFindings(openLine, answered("opted-out"))).toEqual([
+			`backlog names ${PORT}, which is not an open comparison row`,
+		]);
+	});
 
 	test("an opt-out written only in the backlog fails until the row says opted-out", () => {
-		expect(backlogFindings(noLine, openRows)).toEqual([
-			`open row ${id} is named by 0 backlog lines`,
+		expect(backlogFindings(committedTodos, answered("open"))).toEqual([
+			`open row ${PORT} is named by 0 backlog lines`,
 		]);
 	});
 });
@@ -326,6 +310,20 @@ describe("Ghostty feature baseline negative controls", () => {
 		expect(findings).toContain(
 			`config term: YEN changes it and 0 comparison rows name ${removed.id}`,
 		);
+	});
+
+	test("a finished port closes its row, and a judgment without a gap fails the generator", () => {
+		const result = buildGapRows(
+			ghostty,
+			yen.map((row) =>
+				row.name === "copy-on-select" ? { ...row, value: "primary" } : row,
+			),
+		);
+		expect(result.rows.map((r) => r.id)).not.toContain(
+			"GFB-config.copy-on-select",
+		);
+		expect(result.problems).toHaveLength(1);
+		expect(result.problems[0]).toContain("matches no gap");
 	});
 
 	test("a new gap with no reviewed judgment fails the generator", () => {
