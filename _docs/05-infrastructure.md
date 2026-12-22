@@ -321,10 +321,10 @@ For a manual or scripted UI pass, launch the same copy with a scratch config ins
 ```bash
 SCRATCH=$(mktemp -d)
 defaults export com.yenchat.yenverify "$SCRATCH/yenverify-defaults.plist"
-defaults write com.yenchat.yenverify com.yenchat.yen.hasCompletedSetup -bool true
 open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="$SCRATCH/config.yen"
 ```
 
+- Launch the copy from a shell with no `YEN_*` variable of its own: `open` hands the shell's environment to the copy, so one started from a pane of the installed app takes the folders of that app.
 - Confirm the process before the first observation: its start time, the `txt` mapping from `lsof -p`, and `lsappinfo info -app com.yenchat.yenverify`.
 - Settings in the copy reads and writes only the scratch config, and its preferences live in the `com.yenchat.yenverify` domain.
   Restore that domain with `defaults delete` followed by `defaults import`, because import alone merges.
@@ -366,8 +366,6 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   Write it with `defaults write … -bool YES`: `PersistentSessions.isEnabled` accepts only a stored Boolean, so the launch argument `-com.yenchat.yen.persistentSessions YES` leaves sessions off in a copy.
   Prove that shell integration loaded inside a session with `$+functions[_yen_precmd]` in zsh; the hook functions are branded, so the upstream name is absent.
   A pass that expects nothing to reopen first proves that sessions were on: `com.yenchat.yen.persistentSessionReaperLastSweep` changed and a new window created a socket.
-- When another session may run a copy with the same identifier, address the instance by process identifier, for example `osascript -l JavaScript -e 'Application(<pid>).quit()'`.
-  `tell application id` can reach the other session's instance.
 - A status-item panel can be checked without taking focus: launch with `open -g`, press the menu bar item through the Accessibility API (`AXExtrasMenuBar`, `AXPress`), and capture the panel by window id with `screencapture -x -o -l <id>`.
 - `kill -USR2 <pid>` reloads the copy's configuration, for a live-update check with no click.
 - A copy started with `open -g` creates its initial terminal window only at its first activation (`handleInitialActivationIfNeeded`), so open a window with `new window` before the first capture.
@@ -504,7 +502,7 @@ Web, SEO and legal changes ship separately from `/update-yen`:
 
 ## Public Media Retention
 
-[HARD REQUIREMENT] Never delete a `public/` asset because nothing references it.
+Never delete a `public/` asset because nothing references it.
 `public/mascot/` and `public/doc-images/` are kept as backup material; a sweep may report unreferenced media, but removal is the operator's call.
 `public/yeni/` is kept by the operator's decision: it is the Yeni character sheet and its renders, held for future Yeni videos.
 Nothing on the site links to it on purpose, and the `/yeni` page path is a retired route, so never delete the folder as unused.

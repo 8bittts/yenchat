@@ -144,6 +144,7 @@ The `sha256` field of `public/stable/version.json` is the one exception: packagi
 
 Run every step in one checkout, and change no host input in it until the last step is done.
 `86` and `08` refuse a checkout whose host inputs are not the candidate's.
+`08` also records the digest of each script and list that its gates read (`sourceFiles` in `lib/candidate-gates.ts`), so a later change to one of them needs `08` again.
 The checkout needs the engine mirror, the vendored binaries of its baselines and a clean tree.
 `<work>`, `<capture>`, `<gates>` and `<sign>` are empty folders under `/private/var/tmp` that you make first, `<inputs>` holds the engine archive alone, and `<pack>` is a kept folder outside every checkout.
 Stop at the first step that does not print its line.
@@ -261,6 +262,7 @@ It accepts only the archive that `pack.json` names, and strips its copy as a rel
 The gates run in a sandbox with no network, and no file of the app runs.
 A gate passes only when it reaches its end and gives no reason, and a control must fail for exactly the reason it names (`tests/245-candidate-gates.test.ts`).
 A control that gives other reasons prints a `DIFFERENCE` line for each.
+`restored=true` in a `CONTROL` line says only that the change was undone; the `FINDING` lines and `findings=0` at the end say whether each control held.
 `--control <id>[,<id>] --work <empty folder> --tar <tar>` makes only the named changes and writes no record; prove an edited control or a changed resource list with it before a whole run.
 Entitlements, nested signatures and the hardened runtime need a [signed copy](#signed-copy), and notarization needs [the image](#from-the-signed-copy-to-the-notarized-image).
 

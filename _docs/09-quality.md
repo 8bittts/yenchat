@@ -119,6 +119,7 @@ Close them through the real AppKit close path so `windowWillClose` runs; `orderO
 For docked-sidebar coverage inject plain `NSView` stubs through `TerminalViewContainer(terminalContentView:dockedSidebarHostingViewFactory:)` and keep frame math in `DockedSidebarGeometry` assertions.
 XCTest suppresses the first terminal window; host detection accepts `XCTestConfigurationFilePath` or `XCTestBundlePath`.
 Async settle paths use `Task.sleep`, `Task.yield` and actor gates, never `RunLoop.main.run(until:)` or semaphores.
+An undo test sets `groupsByEvent = false` on its undo manager and restores it: the test host never closes the per-event group that an earlier test opened, so the test's own steps join that group.
 Singleton- and `UserDefaults`-backed Settings suites run serially.
 
 **Flaky starts.** For LaunchServices `OSStatus -54`, split the run into `build-for-testing` and `test-without-building` with `-parallel-testing-enabled NO`.
@@ -185,7 +186,7 @@ These apply to the homepage, Terms, and the separate blog.
 - Every control has an accessible name, and inputs have visible or `sr-only` labels.
   Toggle buttons expose `aria-pressed`, switches expose `aria-checked`, and `aria-controls` targets an ID in the current DOM.
 - The Terms link, which includes privacy and cookie policy, stays visible at every breakpoint, never behind `hidden md:flex`.
-- [HARD REQUIREMENT] Reduced motion: CSS sets `animation: none` under `prefers-reduced-motion: reduce` for pings, pulses and custom keyframes; JS checks `matchMedia` before typing, recording or looping animations and jumps to the final state.
+- Reduced motion: CSS sets `animation: none` under `prefers-reduced-motion: reduce` for pings, pulses and custom keyframes; JS checks `matchMedia` before typing, recording or looping animations and jumps to the final state.
   An animation that persists anyway carries an `/* Animation exception: ... */` comment.
 
 **Responsive.** Dense tables scroll horizontally inside wrappers with minimum widths, and header and footer controls keep touch-size targets.

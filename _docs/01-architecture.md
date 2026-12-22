@@ -12,6 +12,7 @@ Each component builds and ships independently; never mix concerns between them.
 |-----------|----------|------|------------|
 | Web | `app/`, `components/`, `lib/`, `public/`, `proxy.ts` | Next.js site on Vercel, `/download`, release metadata hosting | `10-gtm`, `08-growth`, `05-infrastructure` |
 | Upstream engine | `yen-terminal/ghostty/` | Generated upstream mirror: rendering, input, config system | `04-security`, `05-infrastructure` |
+| App | `yen-app/` | The Xcode project of `YEN.app`, and its copies of upstream app files | `16-rebuild` |
 | Native customizations | `yen-terminal/overlays/`, `yen-terminal/customizations/`, `scripts/lib/engine-prep/` | Branding, overlays, engine patches, shell integration, bundled resources | `13-desktop-features`, `05-infrastructure` |
 | CLI | `yen-cli/` | The `yen` command, bundled at `Contents/Resources/bin/yen` | `12-commands` |
 | Native helpers | `yen-vidthumb/`, `yen-pdfthumb/`, `yen-svgthumb/`, `yen-thumbcommon/` | arm64 Swift thumbnailers built from source for file-browser previews | `14-file-browser` |
@@ -358,7 +359,7 @@ The menu asks Cursor when it starts, every 5 minutes and on Refresh; a failed re
 A source that was readable and fails one read, such as a locked store, gets one more try after the 8-second debounce; a second failure waits for the next file change, so an absent tool costs no wakeups.
 macOS reports a file change when the writer closes the file, so a tool that kept its record file open would be read again only when it closed it or the panel opened; Claude Code appends and closes for each record.
 Disabling the token menu cancels requests and ends a Claude Code run that is still working (`SessionsProcess.run`).
-Measured on the release build with no terminal window open and a 12 GB record history, against the same build with the menu off: the footprint is 36 to 62 MB against 30 MB and peaks at 83 to 93 MB during the first read of the day.
+Measured on a release before `2.000`, and not yet on `2.000`, with no terminal window open and a 12 GB record history, against the same build with the menu off: the footprint is 36 to 62 MB against 30 MB and peaks at 83 to 93 MB during the first read of the day.
 With no record changing the menu uses no measurable CPU time and no idle wakeups, and a refresh holds the main thread for about 2 ms.
 That was measured in the total view; the rotating limits view wakes once every 5 seconds to show the next reading (`TokenUsageMenu.configureRotation`).
 The menu also wakes once every 5 minutes to ask a connected Cursor key and to check whether a Claude usage fetch is due, which that measurement leaves out.

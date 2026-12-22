@@ -45,18 +45,18 @@ Homepage copy is locked: the hero and every tagline in `app/home-client.tsx` cha
 The build log has a month index, a permanent anchor for each week, and a listing in the blog sitemap.
 The retired yen.chat `/release` 308s there, and each week keeps its `w-<iso>` anchor, so an old week link still lands on its week; the build script's GitHub Release body links the blog page.
 
-- [HARD REQUIREMENT] Structure is generated, voice is curated.
+- Structure is generated, voice is curated.
   `bun scripts/gen-release-notes.ts` writes `release-notes-data.ts` from the frozen `lib/release-notes/release-ledger.ts` (the 514 builds shipped before the open-source history, which the public git log no longer holds) and then from `public/stable/version.json` bump commits; never edit the data file by hand (Biome ignores it), and never add to the ledger.
   `tests/161` fails if a regeneration drops a ledger build.
   `RELEASE_COPY` holds each version's factual line and `RELEASE_WEEK_COPY` each week's story; missing copy in either fails generation.
-- [HARD REQUIREMENT] Grouping: Monday-Sunday weeks; provenance sorted by ship day then version, descending; a week spanning two months belongs to the month containing its Thursday.
-- [HARD REQUIREMENT] Each weekly story is for the person deciding whether to update: lead with the change a reader would feel, in the second person, name the meaningful improvements, end on why it matters.
+- Grouping: Monday-Sunday weeks; provenance sorted by ship day then version, descending; a week spanning two months belongs to the month containing its Thursday.
+- Each weekly story is for the person deciding whether to update: lead with the change a reader would feel, in the second person, name the meaningful improvements, end on why it matters.
   Prefer one concrete detail over a category.
   Never a feature inventory or implementation log.
-- [HARD REQUIREMENT] Paragraphs are separated by a literal `\n\n`, which `app/blog/releases/page.tsx` renders as one `<p>` each: 2-3 for a big week, 1-2 for a thin one.
-- [HARD REQUIREMENT] No hype, emojis, exclamation marks or invented benefits; a thin week stays short.
+- Paragraphs are separated by a literal `\n\n`, which `app/blog/releases/page.tsx` renders as one `<p>` each: 2-3 for a big week, 1-2 for a thin one.
+- No hype, emojis, exclamation marks or invented benefits; a thin week stays short.
   `tests/121` fails on an exclamation mark or summaries regressing toward commit shorthand.
-- [HARD REQUIREMENT] Never name the upstream engine; write "terminal engine".
+- Never name the upstream engine; write "terminal engine".
   The generator strips it per paragraph as a backstop, and `tests/121` fails if `\bGhostty\b` reaches the data file.
 - Retired features stay out: versions whose final text matches the `RETIRED` pattern, plus the explicit `RELEASE_EXCLUDE` set, are excluded; mixed builds are curated to the surviving part.
 - Keep the hero download CTA, the closing "Ready to try it?" section and every `Download for macOS` link, which passes `siteOrigin` so it reaches `https://yen.chat/download` from the blog host.
