@@ -351,7 +351,9 @@ describe("vendor process guardrails", () => {
 		expect(skill).toContain(
 			"**One build per run.** The vendor phase never builds the app;",
 		);
-		expect(skill).toContain("Release Step 5's clean build is the only app build");
+		expect(skill).toContain(
+			"Release Step 5's clean build is the only app build",
+		);
 	});
 
 	test("saved-output eval checks reject a file from an earlier run", () => {
