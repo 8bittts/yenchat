@@ -321,8 +321,11 @@
 	   Code Blocks
 	   --------------------------------------------------------------------------- */
 
+	/* A chip moves to the next line whole, so a flag never splits after its
+	   dashes; only a chip wider than the line wraps inside. Visible overflow
+	   keeps the chip's text on the baseline of its line. */
 	.inline-code-brand {
-		@apply px-1.5 py-0.5 rounded-md font-mono;
+		@apply inline-block max-w-full overflow-visible px-1.5 py-0.5 -my-0.5 rounded-md font-mono;
 		font-size: inherit;
 		background-color: hsl(var(--brand) / 0.1);
 		color: hsl(var(--text-primary));
@@ -1276,13 +1279,13 @@
 	color: var(--ph-secondary);
 }
 .ph-guide .ph-lede,
-.ph-topics details > div {
+.ph-manual-chapter > div {
 	color: var(--ph-secondary);
 }
 .ph-topics details {
 	border-top: 1px solid var(--ph-reader-line);
 }
-.ph-topics details:last-child {
+.ph-topics > details:last-child {
 	border-bottom: 1px solid var(--ph-reader-line);
 }
 .ph-topics summary {
@@ -1320,11 +1323,11 @@
 details[open] > summary .ph-disclosure:after {
 	transform: none;
 }
-.ph-topics details > div {
+.ph-manual-chapter > div {
 	padding: 0 0 22px;
 	line-height: 1.65;
 }
-.ph-topics details > div > * + * {
+.ph-manual-chapter > div > * + * {
 	margin-top: 12px;
 }
 .ph-releases {
@@ -1752,7 +1755,7 @@ details[open] > summary .ph-disclosure:after {
 .ph-manual-chapter .ph-disclosure {
 	margin-left: auto;
 }
-.ph-topics details > div {
+.ph-manual-chapter > div {
 	min-width: 0;
 	overflow-wrap: anywhere;
 }

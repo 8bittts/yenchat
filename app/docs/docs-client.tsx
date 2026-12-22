@@ -537,7 +537,7 @@ function SettingsSection() {
 					caption="Shortcuts: click a shortcut, then press the new keys."
 				/>
 			</div>
-			<ul className="list-disc pl-6 space-y-3 text-body">
+			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
 					<strong>Appearance:</strong> the theme, font, cursor, opacity,
 					padding, a PNG or JPEG background image, and a border. To outline the
@@ -828,7 +828,7 @@ function PersistentSessionsSection() {
 					already shows it.
 				</li>
 			</Steps>
-			<ul className="list-disc pl-5 space-y-2 text-body">
+			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
 					<strong>Both Macs:</strong> YEN, and Tailscale signed in to the same
 					Tailscale account. YEN lists only your own Macs that run the Tailscale
@@ -1068,12 +1068,11 @@ function AutomationSection() {
 	return (
 		<DocSection id="automation" title="macOS Automation">
 			<p className="text-body mb-4">
-				YEN also exposes actions in Apple Shortcuts. The
-				<code className="inline-code-brand"> macos-shortcuts</code> config
-				accepts
-				<code className="inline-code-brand"> ask</code>,
-				<code className="inline-code-brand"> allow</code>, or
-				<code className="inline-code-brand"> deny</code>. The default asks for
+				YEN also exposes actions in Apple Shortcuts. The{" "}
+				<code className="inline-code-brand">macos-shortcuts</code> config
+				accepts <code className="inline-code-brand">ask</code>,{" "}
+				<code className="inline-code-brand">allow</code>, or{" "}
+				<code className="inline-code-brand">deny</code>. The default asks for
 				permission by action scope. Action invocation is limited to YEN&apos;s
 				approved command catalog.
 			</p>
@@ -1394,7 +1393,9 @@ function CommandsSection() {
 				then restart the shell. The command does not edit those files. If yen is
 				not on PATH, invoke{" "}
 				<code className="inline-code-brand">
-					/Applications/YEN.app/Contents/Resources/bin/yen
+					/Applications/YEN.app/Contents/
+					<wbr />
+					Resources/bin/yen
 				</code>
 				.
 			</p>
