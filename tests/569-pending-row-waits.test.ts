@@ -58,6 +58,7 @@ describe("the rows of 2.000 that a record proves", () => {
 		"ESS-xtversion-in-pre-upgrade-session",
 		"EPV-macos-floor",
 		"EPV-third-party-notices",
+		"EWS-settings-lifetime",
 	])("%s passes", (id) => {
 		expect(outcome(id)).toEqual(["pass", undefined]);
 	});
@@ -74,6 +75,17 @@ describe("the rows of 2.000 that a record proves", () => {
 		expect(outcome("EWS-copy-on-select")).toEqual([
 			"pending",
 			[expect.stringMatching(/^person: /)],
+		]);
+	});
+
+	test("the checks on a screen leave the smoke script and the person's look at the image", () => {
+		expect(outcome("EWS-smoke")).toEqual([
+			"pending",
+			["run scripts/native/01-macos-smoke.sh"],
+		]);
+		expect(outcome("EPV-dmg-layout")).toEqual([
+			"pending",
+			[expect.stringMatching(/^person: .*Retina/)],
 		]);
 	});
 
