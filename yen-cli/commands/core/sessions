@@ -147,12 +147,19 @@ print_porcelain_table() {
     [[ $count -gt 0 ]] || echo "No persistent sessions."
 }
 
-# zmx reports cwd as a file:// or kitty-shell-cwd:// URL; return the path.
+# zmx reports cwd as a file:// or kitty-shell-cwd:// URL; return the path. Only
+# file:// is percent-encoded. The caller must replace control characters after this.
 directory_path() {
     local url="$1" path
     [[ "$url" == *://* ]] || { printf '%s' "$url"; return 0; }
     path="${url#*://}"
-    printf '/%s' "${path#*/}"
+    path="/${path#*/}"
+    if [[ "$url" == file://* && ! "$path" =~ %([^0-9A-Fa-f]|.[^0-9A-Fa-f]|.?$) ]]; then
+        path="${path//\\/\\\\}"
+        printf '%b' "${path//%/\\x}"
+    else
+        printf '%s' "$path"
+    fi
 }
 
 # Porcelain rows without the header, one per pane session.

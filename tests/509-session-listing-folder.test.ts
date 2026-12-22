@@ -90,11 +90,15 @@ test.skipIf(!vendored).each([
 	);
 });
 
-test.skipIf(!vendored)(
-	"a folder the shell named itself is not decoded",
-	async () => {
-		const report = "\\033]7;kitty-shell-cwd://localhost/plain%%20name\\007";
-		const command = ["/bin/sh", "-c", `printf '${report}'; exec sleep 60`];
-		expect(await listed(work, command, /plain/)).toBe("/plain%20name");
-	},
-);
+test.skipIf(!vendored).each([
+	// YEN's shell integration writes the path as it is.
+	["kitty-shell-cwd://localhost/plain%20name", "/plain%20name"],
+	["file://localhost/plain%20name", "/plain name"],
+	["file://localhost/plain%0aname%c2%9b", "/plain?name?"],
+	["file://localhost/plain%zz", "/plain%zz"],
+	["file://localhost/plain%4", "/plain%4"],
+])("a folder that the shell names %s", async (url, shown) => {
+	const report = `\\033]7;${url.replaceAll("%", "%%")}\\007`;
+	const command = ["/bin/sh", "-c", `printf '${report}'; exec sleep 60`];
+	expect(await listed(work, command, /plain/)).toBe(shown);
+});
