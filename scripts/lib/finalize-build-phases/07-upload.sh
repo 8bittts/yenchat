@@ -14,11 +14,13 @@ end_with_kept_files() {
     exit "${1:-1}"
 }
 ensure_github_release "$RELEASE_TAG" "YEN $VERSION" "Release notes: https://blog.yen.chat/releases" || exit 1
+trap 'end_with_kept_files 129' HUP
 trap 'end_with_kept_files 130' INT
 trap 'end_with_kept_files 143' TERM
 upload_github_release_asset_retry "DMG" "$DMG_PATH" "$RELEASE_TAG" || end_with_kept_files
 require_github_holds "$RELEASE_TAG" "$DMG_FILENAME" || end_with_kept_files
 IMAGE_IS_PUBLIC=1
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 upload_github_release_asset_retry "DMG checksum" "$RELEASE_DIR/${DMG_FILENAME}.sha256" "$RELEASE_TAG" || exit 1
@@ -77,13 +79,14 @@ done
 require_judged_files "$SWAP_DIR/new" || exit 1
 # 07-stage-release.sh stages these files alone.
 echo "$JUDGED_FILES" > "$REPO_ROOT/tmp/released-files.sha256"
-trap '' INT TERM
+trap '' HUP INT TERM
 mv "$STABLE_DIR" "$SWAP_DIR/old"
 if ! mv "$SWAP_DIR/new" "$STABLE_DIR"; then
     mv "$SWAP_DIR/old" "$STABLE_DIR"
     exit 1
 fi
 IMAGE_IS_PUBLIC=""
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 rm -r "$SWAP_DIR" "$RELEASE_DIR"

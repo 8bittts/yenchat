@@ -171,7 +171,8 @@ The commit that `rebuild/build/candidate/pack.json` names decides the route: whe
 Each run for that version needs `--app` and the commit of the pack, and `--publish` proves with `09-signed-candidate.ts --shipped` that the given app and the app in the image are the app of the pack with new signatures, and that the image holds nothing else than `04-dmg.sh` puts there.
 A run of that version that would make its files and upload them stops before it signs and names the 2 commands; a pack record that cannot be read, or whose version is not in the form `<major>.<3 digits>`, stops every run, and another version than the pack's needs no rehearsal.
 Gate 05 may skip only `git-state`; any other skipped unit stops the upload.
-The finalizer does not start while `YEN_ALLOW_GATE_DOWNGRADE` or a `YEN_*_GATE_MODE` other than `enforce` is exported, because gate 05 counts a check that is switched off as run.
+The finalizer does not start while its caller exports a `YEN_*` name that `require_full_gates` does not list, or a `YEN_*_GATE_MODE` other than `enforce`, because gate 05 counts a check that is switched off as run.
+The list holds the names that a YEN pane gives to its shell and the few that a real run may need.
 Its last receipt is `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, as in a run that makes its files.
 
 **Before the first signature.** The upload comes before `05-detect-failures.sh`, so the finalizer's first phase refuses an app that must not ship.

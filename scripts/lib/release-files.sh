@@ -6,18 +6,24 @@
 source "$(dirname "${BASH_SOURCE[0]}")/release-constants.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/version-utils.sh"
 
-# require_full_gates: no variable that this run hands to its gates weakens one.
-# Gate 05 counts a check that is switched off as run.
+# require_full_gates: the caller exported no YEN name that a gate may read. A gate
+# can count a check that such a name weakens as run, so an unknown name stops the
+# run, and each name that a real run may carry is listed here.
 require_full_gates() {
     local name
-    for name in $(compgen -e | grep -E '^YEN_(ALLOW_GATE_DOWNGRADE|.*_GATE_MODE)$'); do
-        case "$name=${!name}" in
-            *= | *_GATE_MODE=enforce | YEN_ALLOW_GATE_DOWNGRADE=0) ;;
-            *)
-                echo "  ERROR: $name=${!name} weakens a gate, so this run does not start; unset it"
-                return 1
-                ;;
+    for name in $(compgen -e | grep -E '^(_?YEN_|SIGNATURE_OPENSSL_BIN_CACHE$)'); do
+        [ -n "${!name}" ] || continue
+        case "$name" in
+            # A pane of YEN gives these to its shell; no gate reads them.
+            YEN_BIN_DIR | YEN_RESOURCES_DIR | YEN_SHELL_* | YEN_SURFACE_ID | YEN_VERSION | YEN_WELCOME_SHOWN) continue ;;
+            YEN_IDE_LAST_* | YEN_QUICK_TERMINAL | YEN_PERSISTENT_SESSION | YEN_PERSISTENT_SESSION_ZMX) continue ;;
+            # The places of the host build and the symbols, the notices, the wait
+            # for GitHub's address, and the lock of build-release.sh or this run.
+            YEN_HOST_WORK | YEN_SYMBOL_ARCHIVE_DIR | YEN_ZIP_NOTIFY | YEN_RELEASE_URL_VERIFY_* | YEN_SHARED_WORKFLOW_LOCK_TOKEN) continue ;;
+            YEN_*_GATE_MODE) [ "${!name}" != enforce ] || continue ;;
         esac
+        echo "  ERROR: $name=${!name} can weaken a gate, so this run does not start; unset it"
+        return 1
     done
 }
 
