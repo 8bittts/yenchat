@@ -55,16 +55,34 @@ verify_bundle_entries() {
 
 # verify_bundle_modes <app>
 # The signature covers no file mode, access list or extended attribute. Fails on
-# a set-user-id or set-group-id file, on a path that group or others can write,
-# on an access list, and on every attribute except the mark that macOS itself
-# puts on files.
+# an entry that is not a file, a folder or a link, on a set-user-id or
+# set-group-id file, on a path that group or others can write, on an access
+# list, and on every attribute except the mark that macOS itself puts on files.
 verify_bundle_modes() {
-    local app="${1%/}" files writable attributes line errors=0
+    local app="${1%/}" others files writable marked attributes unmarked line errors=0
+    local mark="com.apple.provenance"
 
-    if ! files=$(/usr/bin/find "$app" -type f) || [ -z "$files" ] ||
-        ! writable=$(/usr/bin/find "$app" ! -type l \( -perm +6022 -o -acl \)) ||
-        ! attributes=$(/usr/bin/xattr -rs "$app"); then
+    if ! others=$(/usr/bin/find "$app" ! -type f ! -type d ! -type l) ||
+        ! files=$(/usr/bin/find "$app" -type f) || [ -z "$files" ]; then
         echo "ERROR: bundle mode check could not read the files of $app"
+        return 1
+    fi
+    # xattr waits without end on a named pipe, so these stop the check here.
+    if [ -n "$others" ]; then
+        while IFS= read -r line; do
+            echo "ERROR: not a file, a folder or a link: ${line#"$app"/}"
+        done <<< "$others"
+        return 1
+    fi
+    # An attribute name can hold ": ", so one line of xattr cannot prove the
+    # mark. Each marked path accounts for one line, and every other line fails.
+    if ! writable=$(/usr/bin/find "$app" \( ! -type l -perm +6022 \) -o -acl) ||
+        ! marked=$(set -o pipefail; export LC_ALL=C
+            /usr/bin/find "$app" -xattrname "$mark" | sed "s/\$/: $mark/" | sort) ||
+        ! attributes=$(set -o pipefail; export LC_ALL=C
+            /usr/bin/xattr -rs "$app" | sort) ||
+        ! unmarked=$(LC_ALL=C comm -13 <(echo "$marked") <(echo "$attributes")); then
+        echo "ERROR: bundle mode check could not read the modes of $app"
         return 1
     fi
     while IFS= read -r line; do
@@ -73,10 +91,10 @@ verify_bundle_modes() {
         errors=$((errors + 1))
     done <<< "$writable"
     while IFS= read -r line; do
-        case "$line" in "" | *": com.apple.provenance") continue ;; esac
+        [ -n "$line" ] || continue
         echo "ERROR: extended attribute: ${line#"$app"/}"
         errors=$((errors + 1))
-    done <<< "$attributes"
+    done <<< "$unmarked"
     if [ "$errors" -gt 0 ]; then
         echo "ERROR: $errors bundle mode checks failed"
         return 1

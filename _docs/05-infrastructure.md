@@ -172,6 +172,7 @@ Its last receipt is `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> fo
 
 **Before the first signature.** The upload comes before `05-detect-failures.sh`, so the finalizer's first phase refuses an app that must not ship.
 It requires the expected commit, version, build number and macOS floor, each path of `scripts/lib/bundle-required-resources.txt`, no file outside `scripts/lib/bundle-entries.txt`, plain file modes and no foreign extended attribute, the vendored tools and Sparkle that `12-verify-vendor-audit.sh` pins, and the public key of the signing key in the keychain.
+macOS adds `com.apple.macl` to an app that someone opened, and the check refuses it: remove it with `xattr -d com.apple.macl` on a copy, and finalize the copy.
 
 **Release credential preflight.** Before the Zig build, `build-release.sh` checks signing access and requires successful, non-empty `notarytool history` output.
 It runs `scripts/01-verify-release-target.sh`, which fails when `gh` is missing, the release repository is unreachable or not public, or the session cannot push to it.
