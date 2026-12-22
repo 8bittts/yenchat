@@ -126,7 +126,6 @@ struct TabSidebarBehaviorTests {
         window.yenNativeFullscreenTransitionPhase = .entering
         sidebar.testingHandleNativeFullscreenStateChange(window)
         sidebar.testingHandleClosingWindow(window, replacementWindow: otherWindow)
-        window.yenNativeFullscreenTransitionPhase = .none
         expectPanel(over: otherWindow, "its window closed")
 
         report(onScreen: false)
@@ -146,6 +145,7 @@ struct TabSidebarBehaviorTests {
         #expect(!sidebar.visible)
         #expect(!panel.isVisible)
         #expect(!hosts.isShowing)
+        window.yenNativeFullscreenTransitionPhase = .none
     }
 
     @Test func dockingTheSidebarClosesTheFloatingPanel() throws {
