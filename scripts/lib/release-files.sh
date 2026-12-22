@@ -11,7 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/version-utils.sh"
 # run, and each name that a real run may carry is listed here.
 require_full_gates() {
     local name
-    for name in $(compgen -e | grep -E '^(_?YEN_|SIGNATURE_OPENSSL_BIN_CACHE$)'); do
+    for name in $(compgen -e | grep -E '^_?YEN_'); do
         [ -n "${!name}" ] || continue
         case "$name" in
             # A pane of YEN gives these to its shell; no gate reads them.

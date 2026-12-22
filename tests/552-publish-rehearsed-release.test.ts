@@ -229,7 +229,6 @@ describe("finalize-build.sh --publish", () => {
 		["YEN_UPSTREAM_OWNER", "x"],
 		["_YEN_UPSTREAM_LOADED", "1"],
 		["YEN_SIGNATURE_OPENSSL_BIN", "/usr/bin/true"],
-		["SIGNATURE_OPENSSL_BIN_CACHE", "/usr/bin/true"],
 		["YEN_A_NAME_THAT_NOBODY_KNOWS", "1"],
 	])("does not start with %s=%s, in any route", (name, value) => {
 		const live = contents("public/stable");
