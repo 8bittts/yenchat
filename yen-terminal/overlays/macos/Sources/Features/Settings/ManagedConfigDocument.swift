@@ -170,7 +170,20 @@ struct ManagedConfigDocument: Equatable {
         where Self.repeatableKeys.contains(setting.key) && !unchangedKeys.contains(setting.key) {
             existingLines = Self.replacingFirstValue(with: setting, in: existingLines, after: earlierContents)
         }
-        return mergedSingleValues(intoExistingLines: existingLines)
+        let merged = mergedSingleValues(intoExistingLines: existingLines)
+        let imageKey = "background-image"
+        guard !hasBackgroundImage, !unchangedKeys.contains(imageKey),
+              Self.values(of: imageKey, in: earlierContents.components(separatedBy: .newlines))
+                .last?.value.isEmpty == false else { return merged }
+        // With no line here, the image of the earlier file would stay.
+        return merged + ["\(imageKey) = \"\""]
+    }
+
+    private static func values(of key: String, in lines: [String]) -> [(index: Int, value: String)] {
+        lines.enumerated().compactMap { index, line in
+            guard let entry = entry(from: line), entry.key == key else { return nil }
+            return (index, entry.value)
+        }
     }
 
     /// The engine adds each value of a repeatable key to one list across all
@@ -179,14 +192,8 @@ struct ManagedConfigDocument: Equatable {
     private static func replacingFirstValue(
         with setting: Entry, in lines: [String], after earlierContents: String
     ) -> [String] {
-        func values(_ lines: [String]) -> [(index: Int, value: String)] {
-            lines.enumerated().compactMap { index, line in
-                guard let entry = entry(from: line), entry.key == setting.key else { return nil }
-                return (index, entry.value)
-            }
-        }
-        let own = values(lines)
-        let earlier = values(earlierContents.components(separatedBy: .newlines)).map(\.value)
+        let own = values(of: setting.key, in: lines)
+        let earlier = values(of: setting.key, in: earlierContents.components(separatedBy: .newlines)).map(\.value)
             .split(separator: "", omittingEmptySubsequences: false).last ?? []
         let newLine = "\(setting.key) = \(setting.value)"
         var result = lines
