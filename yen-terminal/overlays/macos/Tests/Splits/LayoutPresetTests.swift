@@ -208,7 +208,7 @@ struct LayoutPresetTests {
         )
     }
 
-    @Test func applyingSinglePaneRequiresSecondInvocationAndUndoRestoresSplitLabels() async throws {
+    @Test func applyingSinglePaneRequiresSecondInvocationAndUndoRestoresSplitLabels() throws {
         let appDelegate = try requireAppDelegate()
         let controller = TerminalController(appDelegate.yen)
         let settings = SettingsController.shared
@@ -216,9 +216,9 @@ struct LayoutPresetTests {
 
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
-        try await finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
+        closeOpenUndoGroup(of: undoManager)
 
         let focusedSurface = try #require(controller.surfaceTree.first)
         controller.focusedSurface = focusedSurface
@@ -255,7 +255,7 @@ struct LayoutPresetTests {
         #expect(controller.surfaceTree.first?.id == focusedSurface.id)
     }
 
-    @Test func singlePaneConfirmationResetsWhenFocusedPaneChanges() async throws {
+    @Test func singlePaneConfirmationResetsWhenFocusedPaneChanges() throws {
         let appDelegate = try requireAppDelegate()
         let controller = TerminalController(appDelegate.yen)
         let settings = SettingsController.shared
@@ -263,9 +263,9 @@ struct LayoutPresetTests {
 
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
-        try await finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
+        closeOpenUndoGroup(of: undoManager)
 
         let focusedSurface = try #require(controller.surfaceTree.first)
         controller.focusedSurface = focusedSurface
@@ -283,7 +283,7 @@ struct LayoutPresetTests {
         #expect(Array(controller.surfaceTree).count == 2)
     }
 
-    @Test func applyingLayoutPreservesZoomedFocusedSubtree() async throws {
+    @Test func applyingLayoutPreservesZoomedFocusedSubtree() throws {
         let appDelegate = try requireAppDelegate()
         let controller = TerminalController(appDelegate.yen)
         let settings = SettingsController.shared
@@ -291,9 +291,9 @@ struct LayoutPresetTests {
 
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
-        try await finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
+        closeOpenUndoGroup(of: undoManager)
 
         let focusedSurface = try #require(controller.surfaceTree.first)
         controller.focusedSurface = focusedSurface
@@ -315,7 +315,7 @@ struct LayoutPresetTests {
         #expect(Array(controller.surfaceTree).count == 4)
     }
 
-    @Test func applyingLayoutCreatesNewSurfacesFromFocusedSplitInheritanceConfig() async throws {
+    @Test func applyingLayoutCreatesNewSurfacesFromFocusedSplitInheritanceConfig() throws {
         let appDelegate = try requireAppDelegate()
         var baseConfig = YEN.SurfaceConfiguration()
         baseConfig.fontSize = 17
@@ -326,9 +326,9 @@ struct LayoutPresetTests {
 
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
-        try await finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
+        closeOpenUndoGroup(of: undoManager)
 
         let focusedSurface = try #require(controller.surfaceTree.first)
         controller.focusedSurface = focusedSurface
@@ -353,7 +353,7 @@ struct LayoutPresetTests {
         }
     }
 
-    @Test func rejectedLayoutClearsPendingSinglePaneConfirmation() async throws {
+    @Test func rejectedLayoutClearsPendingSinglePaneConfirmation() throws {
         let appDelegate = try requireAppDelegate()
         let controller = TerminalController(appDelegate.yen)
         let otherController = TerminalController(appDelegate.yen)
@@ -365,9 +365,9 @@ struct LayoutPresetTests {
         let foreignSurface = try #require(otherController.surfaceTree.first)
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
-        try await finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
+        closeOpenUndoGroup(of: undoManager)
         _ = try #require(performUndoableAction(undoManager) {
             controller.newSplit(at: focusedSurface, direction: .right)
         })
@@ -423,14 +423,12 @@ struct LayoutPresetTests {
         try #require(NSApp.delegate as? AppDelegate)
     }
 
-    /// All windows share one undo manager. Foundation opens a group per event and closes it
-    /// on a later turn of the main queue; until then one undo takes back every step of this
-    /// test. A nested run loop does not give that turn, so this suspends.
-    private func finishEventGroup(of undoManager: UndoManager) async throws {
-        for _ in 0..<50 where undoManager.groupingLevel > 0 {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        try #require(undoManager.groupingLevel == 0)
+    /// All windows share one undo manager. Foundation opens a group per event, and in the test
+    /// host nothing closes it, so a suite that closed a pane leaves its group open. One undo
+    /// would then take back every step of this test.
+    private func closeOpenUndoGroup(of undoManager: UndoManager) {
+        while undoManager.groupingLevel > 0 { undoManager.endUndoGrouping() }
+        undoManager.removeAllActions()
     }
 
     private func performUndoableAction<T>(
