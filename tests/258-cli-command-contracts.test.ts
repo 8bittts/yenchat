@@ -61,13 +61,6 @@ describe("version, help and unknown commands", () => {
 		expect(out(app.run(["help", "nope"]))).toContain("Unknown command: nope");
 	});
 
-	test("an unknown command fails and points to help", () => {
-		const r = app.run(["frobnicate"]);
-		expect(r.status).toBe(1);
-		expect(out(r)).toContain("Unknown command: frobnicate");
-		expect(out(r)).toContain("Run yen help to see available commands.");
-	});
-
 	test("an entry script that finds no resources fails with three solutions", () => {
 		rmSync(join(app.resources, "lib"), { recursive: true });
 		const r = app.run(["version"]);
@@ -91,6 +84,23 @@ describe("yen init", () => {
 		expect(tcsh.status).toBe(1);
 		expect(out(tcsh)).toBe("Unknown shell: tcsh\nSupported: zsh, bash, fish\n");
 	});
+
+	for (const shell of ["zsh", "bash"] as const)
+		test(`for ${shell} defines only yen, browse and the not-found handler`, () => {
+			const r = app.run(["init", shell]);
+			expect(r.status).toBe(0);
+			const defined = [...r.stdout.matchAll(/^([A-Za-z_][\w-]*)\(\) \{/gm)].map(
+				(m) => m[1],
+			);
+			expect(defined).toEqual([
+				"yen",
+				"browse",
+				shell === "zsh"
+					? "command_not_found_handler"
+					: "command_not_found_handle",
+			]);
+			expect(r.stdout).not.toMatch(/^alias /m);
+		});
 });
 
 describe("yen suggest", () => {
@@ -315,10 +325,19 @@ describe("yen usage", () => {
 });
 
 describe("yen browse", () => {
-	test("runs the bundled browse with the user's arguments", () => {
-		app.bundled("browse");
-		app.onPath("osascript");
-		expect(app.run(["browse", "folder"]).status).toBe(0);
-		expect(app.calls()).toEqual([["bundled browse", "folder"]]);
+	test("runs the bundled browse with the arguments and returns its status", () => {
+		app.bundled("browse", "exit 3");
+		const r = app.run(["browse", "a folder", "-x"]);
+		expect([r.status, r.stdout, r.stderr]).toEqual([3, "", ""]);
+		expect(app.calls()).toEqual([["bundled browse", "a folder", "-x"]]);
+	});
+
+	test("is unknown when the bundle has no browse", () => {
+		const r = app.run(["browse", "folder"]);
+		expect([r.status, plain(r.stdout)]).toEqual([
+			1,
+			"\nUnknown command: browse\n\nRun yen help to see available commands.\n\n",
+		]);
+		expect(app.calls()).toEqual([]);
 	});
 });

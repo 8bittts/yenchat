@@ -16,9 +16,11 @@ import {
 import { join } from "node:path";
 import { CliBundle, plain } from "./fixtures/cli-bundle";
 
-// Help is true and harmless: `yen help <name>` answers for every name the
-// listing shows, and `--help` prints usage and does nothing else. A folder
-// name is data: it never becomes another folder or a terminal command.
+// The names of the CLI. Help lists exactly the commands that exist, `yen help
+// <name>` answers for each, and `--help` prints usage and does nothing else.
+// Any other word is an unknown command that runs nothing: it exits 1, names
+// itself and points to help, also when a file or a program has that name. A
+// folder name is data: it never becomes another folder or a terminal command.
 
 setDefaultTimeout(60_000);
 
@@ -46,9 +48,21 @@ function listed(): string[] {
 describe("help", () => {
 	test("yen help <name> answers for every listed name and alias", () => {
 		const names = listed();
-		expect(names).toEqual(
-			expect.arrayContaining(["browse", "commands", "init", "prefs", "reload"]),
-		);
+		expect(names).toEqual([
+			"help",
+			"commands",
+			"version",
+			"init",
+			"pane",
+			"sessions",
+			"usage",
+			"browse",
+			"config",
+			"settings",
+			"prefs",
+			"preferences",
+			"reload",
+		]);
 		for (const name of names) {
 			const r = app.run(["help", name]);
 			expect([name, r.status, r.stderr]).toEqual([name, 0, ""]);
@@ -95,10 +109,22 @@ describe("help", () => {
 		expect(r.stdout).toBe("Usage: yen init [zsh|bash|fish]\n");
 	});
 
-	test("the CLI holds one listing, so no second one can differ", () => {
-		expect(readdirSync(join(app.resources, "commands/core"))).not.toContain(
-			"help",
-		);
+	test("yen, yen help and yen commands print the same listing", () => {
+		const listing = app.run(["help"]);
+		for (const args of [[], ["commands"]]) {
+			const r = app.run(args);
+			expect([args, r.status, r.stdout]).toEqual([args, 0, listing.stdout]);
+		}
+	});
+
+	test("the bundle holds a command file for each routed command and no other", () => {
+		expect(readdirSync(join(app.resources, "commands/core")).sort()).toEqual([
+			"config",
+			"pane",
+			"reload",
+			"sessions",
+			"usage",
+		]);
 	});
 });
 
@@ -146,5 +172,92 @@ describe("folder names", () => {
 		expect(all.stdout).toContain(`7  ${shown}\n`);
 		const json = app.run(["usage", "--json"], { env });
 		expect(json.stdout).toBe(readFileSync(report, "utf8"));
+	});
+});
+
+describe("a command name", () => {
+	// Stand-ins in each place a name could resolve to: the bundle's bin, a
+	// command file, and a command file below a folder of its own.
+	const plant = () => {
+		app.bundled("zmx");
+		app.bundled("probe");
+		app.stub(join(app.resources, "commands/core/zz-probe"), "core zz-probe");
+		app.stub(join(app.resources, "commands/extra/deep"), "nested deep");
+	};
+	const HOSTILE = [
+		"../../bin/zmx",
+		"../bin/zmx",
+		"../core/usage",
+		"core/zz-probe",
+		"./zz-probe",
+		"/bin/echo",
+		"zz-probe/",
+		".zz-probe",
+		"zz.probe",
+		"*",
+		"h*",
+		"z*",
+		"s*s",
+		"zz-prob?",
+		"[z]z-probe",
+		"-zz-probe",
+		"--zz-probe",
+		"Zz-probe",
+		"zz probe",
+		"",
+	];
+
+	test("that is not a plain word is unknown and resolves to no file", () => {
+		plant();
+		const results = HOSTILE.map((name) => {
+			const r = app.run([name, "list"]);
+			return {
+				name,
+				status: r.status,
+				stdout: plain(r.stdout),
+				stderr: r.stderr,
+			};
+		});
+		expect(results).toEqual(
+			HOSTILE.map((name) => ({
+				name,
+				status: 1,
+				stdout: `\nUnknown command: ${name}\n\nRun yen help to see available commands.\n\n`,
+				stderr: "",
+			})),
+		);
+		expect(app.calls()).toEqual([]);
+	}, 60_000);
+
+	test("that is not a plain word gets no help from a file", () => {
+		plant();
+		for (const name of HOSTILE.filter((n) => n !== "")) {
+			const r = app.run(["help", name]);
+			expect([name, r.status, plain(r.stdout)]).toEqual([
+				name,
+				0,
+				`Unknown command: ${name}\nRun: yen help\n`,
+			]);
+		}
+		expect(app.calls()).toEqual([]);
+	}, 60_000);
+
+	test("of a program in the bundle's bin, or of a nested file, runs nothing", () => {
+		plant();
+		for (const name of ["zmx", "probe", "deep"]) {
+			const r = app.run([name, "list"]);
+			expect([name, r.status, plain(r.stdout)]).toEqual([
+				name,
+				1,
+				`\nUnknown command: ${name}\n\nRun yen help to see available commands.\n\n`,
+			]);
+		}
+		expect(app.calls()).toEqual([]);
+	}, 60_000);
+
+	test("of a command file still runs it", () => {
+		plant();
+		expect(app.run(["zz-probe", "a b"]).status).toBe(0);
+		expect(app.calls()).toEqual([["core zz-probe", "a b"]]);
 	});
 });
