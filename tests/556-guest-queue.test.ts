@@ -151,7 +151,12 @@ describe("the steps of a candidate", () => {
 		for (const script of new Set(
 			runs.filter((s) => s.where === "guest").map((s) => s.argv[0] as string),
 		)) {
-			const text = readFileSync(join(ROOT, script), "utf8");
+			const own = readFileSync(join(ROOT, script), "utf8");
+			// 104, 105 and 106 print their receipt in the run they share.
+			const shared = "scripts/rebuild/lib/guest-run-family.ts";
+			const text = own.includes("familyMain(")
+				? readFileSync(join(ROOT, shared), "utf8")
+				: own;
 			expect([script, /`RAN\|[^`]*\bdeleted=\$\{/.test(text)]).toEqual([
 				script,
 				true,
