@@ -394,7 +394,7 @@ function cycleValues(seen: Seen): Values {
 }
 
 /** How many shells one restart kept: the same process with the same nonce, its daemon alive, and a client below the new app. */
-export function keptBy(seen: Seen, i: number): number {
+function keptBy(seen: Seen, i: number): number {
 	const panes = KEPT.map((l) =>
 		paneRecord(l, new Map(Object.entries(seen[`se-open-${l}`] ?? {}))),
 	);
