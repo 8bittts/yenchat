@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { installShellIntegration } from "./fixtures/engine-shell";
+import {
+	installShellIntegration,
+	SHELL_ADDENDA,
+} from "./fixtures/engine-shell";
 import {
 	type Pane,
 	scratch as paneScratch,
@@ -166,5 +169,46 @@ describe("an interactive bash with the integration", () => {
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	}, 70_000);
+
+	/** The shell with fork(2) denied, on YEN's part of the integration or on nothing. */
+	const underNoFork = (withYen: boolean, lines: string[]): Pane => {
+		const { dir, env } = scratch();
+		try {
+			const addendum = join(SHELL_ADDENDA, "bash/yen-integration.bash");
+			writeFileSync(
+				join(dir, "bashrc"),
+				withYen ? `source "${addendum}"\n` : "",
+			);
+			return underScript(
+				dir,
+				env,
+				`/usr/bin/sandbox-exec -p '${NO_FORK}' /bin/bash --noprofile --rcfile '${join(dir, "bashrc")}' -i`,
+				lines,
+			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	};
+
+	// The engine's own bash file runs `dirname` once at startup under macOS's bash.
+	test("YEN's part forks no process at startup, at a prompt or on cd in bash", () => {
+		const pane = underNoFork(true, [
+			"cd $T_DIR/work/sub",
+			"echo marker=reached >> $T_DIR/out",
+			"declare -F y browse > /dev/null && echo loaded=yes >> $T_DIR/out",
+			"cd $T_DIR",
+			"exit",
+		]);
+		expect(pane.out).toEqual({ loaded: "yes", marker: "reached" });
+		expect(pane.tty).not.toContain("fork:");
+	}, 70_000);
+
+	test("the same bash run reports a fork that a typed line makes", () => {
+		const pane = underNoFork(false, [
+			'echo "made=$(echo x)" >> $T_DIR/out',
+			"exit",
+		]);
+		expect(pane.tty).toContain("fork:");
 	}, 70_000);
 });

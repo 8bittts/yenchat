@@ -97,6 +97,17 @@ describe("yen-yazi-edit in the bundle's folder shape", () => {
 		expect(readFileSync(b.log, "utf8")).toBe(`--\n${b.target}\n${second}\n`);
 	});
 
+	test("gives micro its session flags before the file", () => {
+		const b = bundle();
+		const micro = join(dir, "Editor Bin/micro");
+		copyFileSync(b.editor, micro);
+		const r = edit(b.resources, [b.target], `"${micro}"`, b.log);
+		expect(r.status).toBe(0);
+		expect(readFileSync(b.log, "utf8")).toBe(
+			`-ruler\nfalse\n-softwrap\ntrue\n-wordwrap\ntrue\n--\n${b.target}\n`,
+		);
+	});
+
 	test("fails with the wrapper's message and starts no editor when the helper is missing", () => {
 		const b = bundle(false);
 		const r = edit(b.resources, [b.target], `"${b.editor}"`, b.log);

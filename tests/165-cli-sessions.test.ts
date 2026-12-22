@@ -217,6 +217,7 @@ describe("yen sessions", () => {
 			const missing = sessions(["attach", paneID]);
 			expect(missing.status).toBe(1);
 			expect(missing.stderr).toContain(`no session ${paneID}`);
+			expect(existsSync(join(socketDir, paneID))).toBe(false);
 		},
 		60_000,
 	);

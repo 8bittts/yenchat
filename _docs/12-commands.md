@@ -62,7 +62,7 @@ Review the output and add it to the matching startup file; neither init output d
 - The prompt keeps the `cursor-style` value, because YEN's default for the `cursor` feature is off.
   `shell-integration-features = cursor` turns on the engine's bar at the prompt.
 - `YEN_VERSION` and `TERM_PROGRAM_VERSION` carry the release name (`2.000`), which the addendum derives from the engine's semantic version (`2.0.0`).
-- The integration starts no program at shell start or on `cd` and prints nothing.
+- YEN's part of the integration starts no program at shell start or on `cd` and prints nothing; the engine's own bash file runs `dirname` once at start under macOS's bash.
   The engine's bash script forks one subshell for each typed command to read the history; it runs no program.
 - With `ssh-env` or `ssh-terminfo` in `shell-integration-features`, the engine's `ssh` function calls `yen +ssh`, and the CLI hands it to the app executable with its arguments unchanged, as it does every `+action`.
 - A wrapper missing inside YEN is bundled-integration drift: fix the build, never dotfiles.

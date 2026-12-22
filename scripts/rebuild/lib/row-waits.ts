@@ -229,6 +229,7 @@ const PRIVACY: Record<string, Ruling> = {
 			"after the walk run `defaults read com.yenchat.yen` and read each key",
 		),
 		text: {
+			check: "signed-app",
 			fixture: "The defaults domain of the signed build after the walk",
 		},
 	},
@@ -276,12 +277,17 @@ const SHELL: Record<string, Ruling> = {
 				"starts no yen at startup or on cd, sets no IDE variable and keeps no IDE exit hook",
 				"forks no process at startup, at a prompt or on cd",
 				"starts no yen at startup or on cd, sets no IDE variable and keeps the user's EXIT trap",
+				"YEN's part forks no process at startup, at a prompt or on cd in bash",
 			],
 		},
 		text: {
 			check: "automated",
 			fixture:
 				"An interactive zsh and bash with this checkout's integration files, a stand-in yen that records each start, a sandbox that denies a fork, and a user EXIT trap in bash",
+			contract:
+				"YEN's shell integration starts no process at startup or on `cd` and leaves the user's EXIT trap alone",
+			expected:
+				"In zsh and bash, startup, a prompt and a `cd` start no `yen`, and YEN's part starts no other process; zsh starts none at all, and the engine's own bash file runs `dirname` once at startup under macOS's bash. zsh gets no exit hook and bash keeps the user's own EXIT trap as the only one.",
 		},
 	},
 };
@@ -322,9 +328,12 @@ const WORKSPACE: Record<string, Ruling> = {
 		"TerminalClipboardImagePasteboardTests",
 		"TerminalClipboardShortcutTests",
 	),
-	"EWS-config-launch-no-write": person(
-		"read `stat -f '%m %z' config.yen` and its SHA-256 before and after a launch with Settings closed",
-	),
+	"EWS-config-launch-no-write": {
+		...person(
+			"read `stat -f '%m %z' config.yen` and its SHA-256 before and after a launch with Settings closed",
+		),
+		text: { check: "signed-app" },
+	},
 	"EWS-config-merge": suites("SettingsConfigMergeTests"),
 	"EWS-config-path": and(
 		suites("SettingsConfigPathTests"),
@@ -414,21 +423,24 @@ const WORKSPACE: Record<string, Ruling> = {
 	},
 	"EWS-file-browser-config": {
 		tests: {
-			"tests/35-yazi-config.test.ts": [
-				"browse wrapper sets config home and PATH",
-				"editor wrapper sets micro session flags for wrapped, gutter-free editing",
-				"registers all custom plugins in prepend_previewers",
+			"tests/342-yazi-edit-handoff.test.ts": [
+				"gives micro its session flags before the file",
 			],
 			"tests/438-file-browser-external-calls.test.ts": [
 				"the config files parse",
 				"each plugin a key, previewer or preloader runs is bundled or built in",
 				"each bundled plugin folder has a main.lua",
 			],
+			"tests/570-browse-wrapper.test.ts": [
+				"runs the bundled Yazi on the bundled config, whatever the user's shell sets",
+				"stops with a message when the bundled config is missing",
+			],
 		},
 		text: {
-			fixture: "This checkout's yazi-config folder, which the bundle ships",
+			fixture:
+				"This checkout's yazi-config folder and wrappers in the bundle's folder shape, with a stand-in yazi and micro that record their arguments and environment",
 			expected:
-				"The browse wrapper points Yazi at the bundled folder; the three files parse; each plugin they name is bundled or built in; `yen-yazi-edit` passes the micro flags.",
+				"`browse` runs the bundled Yazi with YAZI_CONFIG_HOME at the bundled folder, even when the user's shell sets another; the config files parse; each plugin they name is bundled or built in; `yen-yazi-edit` passes the micro flags.",
 		},
 	},
 	"EWS-file-browser-open": person(),
@@ -437,6 +449,7 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-notification-names": {
 		tests: {
 			"tests/262-cli-app-boundary.test.ts": [
+				"that `yen pane` posts is the one the app listens to",
 				"of the build hook are in step with the app",
 			],
 		},
@@ -563,10 +576,16 @@ const INVENTORY: Record<string, Ruling> = {
 				"diagnose recommends the resolved local-build CLI path instead of a bare yen init command",
 				"fix removes invalid config entries and keeps remediation on the resolved CLI path",
 			],
-			"tests/118-clear-app-cache-contract.test.ts": [
-				"targets installed app copies plus the current repo build",
-				"backs up config.yen before the wipe and restores it by default",
-			],
+		},
+		waits: [
+			"person: in a disposable macOS user run clear-app-cache.sh, then see config.yen unchanged and no other YEN cache or preference left",
+		],
+		text: {
+			check: "human",
+			fixture:
+				"A temporary home with an invalid `cli:` line in config.yen and no `yen` on the PATH; a disposable macOS user with YEN state for the cache script.",
+			expected:
+				"diagnose-yen-cli.sh names the CLI it found and changes nothing; fix-yen-cli.sh removes only the invalid line and keeps a backup; clear-app-cache.sh clears only YEN's state and restores config.yen.",
 		},
 	},
 	"IAC-clipboard-confirmation": person(),
@@ -636,8 +655,49 @@ export const RULINGS: Record<string, Ruling> = {
 	...INVENTORY,
 };
 
+export interface Retired {
+	class: "continuity" | "removed-feature";
+	/** What still checks the behavior, or why 2.000 has none. */
+	covers: string;
+	/** The universe item that only this row cited, and why it states no contract. */
+	exempts?: { item: string; owner: string; reason: string };
+}
+
+/** Rows that promise nothing to a user of 2.000. The generator deletes them. */
+export const RETIRED: Record<string, Retired> = {
+	"EWS-key-latency": {
+		class: "continuity",
+		covers:
+			"It compared the key latency with 1.313 and set no budget; the script stays as a measuring tool.",
+		exempts: {
+			item: "EMC-34-measure-key-latency.swift",
+			owner: "_docs/09-quality.md",
+			reason:
+				"A manual measuring tool with no budget to pass; it states no contract of the app.",
+		},
+	},
+	"IAC-custom-app-icon": {
+		class: "removed-feature",
+		covers:
+			"2.000 ships one app icon; the feature table in _docs/04-security.md records the opt-out.",
+	},
+	"IAC-dock-tile": {
+		class: "removed-feature",
+		covers:
+			"2.000 has no Dock tile plug-in; tests/360-dock-tile-removal.test.ts and scripts/05-detect-failures.sh refuse one.",
+	},
+	"IAC-engine-build-graph": {
+		class: "continuity",
+		covers:
+			"Its list of inputs was the 1.313 tree; 86-build-root.ts and 87 check the inputs of the candidate.",
+	},
+};
+
 /** Text of rows that another generator judges. */
 const TEXT: Record<string, NonNullable<Ruling["text"]>> = {
+	"EPV-artifact-fingerprints": {
+		expected: "The scan exits 0 and reads Contents/Resources/bin/yen.",
+	},
 	"EID-xtversion": { expected: "Reply is `ESC P >| yen 1.0.<build> ESC \\`." },
 	"EID-yen-version": {
 		expected:
@@ -823,7 +883,8 @@ export function ruled(
 /** One set's rows with every ruling applied and each pending row's wait. */
 export function waitRows(rows: Row[], native: NativeRecord | null): Row[] {
 	const others = runWaits();
-	return rows.map((row) => {
+	const kept = rows.filter((r) => !(String(r.id) in RETIRED));
+	return kept.map((row) => {
 		const id = String(row.id);
 		const ruling = RULINGS[id];
 		if (ruling) return ruled(row, ruling, native);
@@ -849,12 +910,48 @@ export function rowWaitFindings(rows: Row[], root: string): string[] {
 		const id = String(row.id);
 		if (row.status !== "pending") continue;
 		if (waits.length === 0) out.push(`${id}: pending and waits for nothing`);
-		else if (row.check === "automated" && waits.every((w) => w === "person"))
+		else if (
+			row.check === "automated" &&
+			waits.every((w) => w.startsWith("person"))
+		)
 			out.push(`${id}: automated, but only a person can judge it`);
 		for (const w of waits)
 			out.push(...waitFindings(w, root, lanes).map((f) => `${id}: ${f}`));
 	}
 	return out;
+}
+
+const readRows = (path: string): Row[] =>
+	readFileSync(path, "utf8")
+		.trim()
+		.split("\n")
+		.map((l) => JSON.parse(l) as Row);
+
+/** The exemptions with one for each item that only a retired row cited. */
+function exemptions(rows: Row[]): Row[] {
+	const own: Row[] = Object.values(RETIRED).flatMap(({ exempts }) =>
+		exempts
+			? [
+					{
+						...exempts,
+						id: `EXM-${exempts.item}`,
+						evidence: "source-inspected",
+						exemption: "no-contract",
+					},
+				]
+			: [],
+	);
+	const ids = new Set(own.map((r) => r.id));
+	return [...rows.filter((r) => !ids.has(r.id)), ...own];
+}
+
+/** The exemption set as the table gives it. */
+export function exemptionWrite(root: string): { path: string; text: string } {
+	const path = "rebuild/rows/entry-exemptions.jsonl";
+	return {
+		path,
+		text: canonicalJsonl(exemptions(readRows(join(root, path)))),
+	};
 }
 
 /** Each rows file of `WAIT_SETS` as the table gives it. */
@@ -866,13 +963,7 @@ export function waitWrites(
 		const spec = readRegistry(root).sets.find((s) => s.name === name);
 		if (!spec) throw new Error(`set ${name} is not registered`);
 		const path = `rebuild/${spec.file}`;
-		const rows = waitRows(
-			readFileSync(join(root, path), "utf8")
-				.trim()
-				.split("\n")
-				.map((l) => JSON.parse(l) as Row),
-			native,
-		);
+		const rows = waitRows(readRows(join(root, path)), native);
 		return { path, rows, text: canonicalJsonl(rows) };
 	});
 }
