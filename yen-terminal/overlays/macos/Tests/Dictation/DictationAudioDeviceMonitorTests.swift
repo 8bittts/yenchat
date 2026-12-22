@@ -94,6 +94,33 @@ struct DictationAudioEngineTapConfigurationTests {
         #expect(fired == 0)
     }
 
+    /// A new engine on the default headset has already put it in call mode. Moving
+    /// that engine to the same headset ends call mode, the headset changes its rate,
+    /// and AVFAudio stops the engine. The engine here has no device to move to, so a
+    /// move reports a fallback.
+    @Test func aChosenMicrophoneThatIsTheDefaultIsNotBoundAgain() throws {
+        let suite = "com.yenchat.yen.tests.dictationMicrophone.chosenDefault"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let chosen = try #require(DictationAudioDeviceResolver.inputDevices().first)
+        DictationAudioDeviceStore.setSelectedUID(chosen.uid, defaults: defaults)
+        let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+
+        let kept = DictationInputDeviceBinder.apply(
+            to: engine,
+            alreadyRecordingFrom: chosen.objectID,
+            defaults: defaults
+        )
+        #expect(kept == DictationInputDeviceBinding(deviceName: chosen.name, fallbackReason: nil))
+
+        let moved = DictationInputDeviceBinder.apply(
+            to: engine,
+            alreadyRecordingFrom: chosen.objectID + 1,
+            defaults: defaults
+        )
+        #expect(moved.didFallBack)
+    }
+
     /// The press ended while an earlier start still waited for the headset.
     @Test func aCancelledStartNeverOpensTheMicrophone() async throws {
         let headset = DispatchSemaphore(value: 0)

@@ -113,6 +113,7 @@
         @discardableResult
         static func apply(
             to engine: AVAudioEngine,
+            alreadyRecordingFrom currentDevice: AudioObjectID? = nil,
             defaults: UserDefaults = .standard
         ) -> DictationInputDeviceBinding {
             let selection: DictationAudioDeviceSelection
