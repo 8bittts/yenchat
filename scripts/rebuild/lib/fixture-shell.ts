@@ -12,17 +12,12 @@ const CONFIG = `# Synthetic reference-capture config.
 window-save-state = never
 confirm-close-surface = false
 macos-applescript = true
-shell-integration-features = cursor:blink,path,title,sudo
+shell-integration-features = sudo
 `;
 
 // Runs once at the first prompt. It writes only under $P1_OUT, asks the
 // terminal for its identity over its own tty (XTVERSION, DA1 and DA2), then
 // replaces the shell with a sleep so a stray keystroke runs nothing.
-const ZSHENV = `# The engine should pass sudo in YEN_SHELL_FEATURES from fixture config; when a
-# local build omits it, keep the probe aligned with the committed candidate contract.
-export YEN_SHELL_FEATURES='cursor:blink,path,title,sudo'
-`;
-
 const ZSHRC = `HISTFILE="$ZDOTDIR/.zsh_history"
 _p1_query() {
   local name=$1 query=$2 stop=$3 reply="" c
@@ -272,7 +267,6 @@ export function makeFixture(options: MakeFixtureOptions = {}): Fixture {
 			? `${CONFIG}macos-dock-drop-behavior = new-window\ncommand = direct:/bin/bash --rcfile ${bashRc}\n`
 			: CONFIG;
 	writeFileSync(join(home, FIXTURE_CONFIG), config);
-	writeFileSync(join(zdotdir, ".zshenv"), ZSHENV);
 	writeFileSync(join(zdotdir, ".zshrc"), ZSHRC);
 	const stubBin = join(out, "stub-bin");
 	mkdirSync(stubBin);

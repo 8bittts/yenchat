@@ -2,6 +2,7 @@
 // row generator writes.
 
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	CAPTURE_FILES,
@@ -46,24 +47,28 @@ describe("the rows and their records", () => {
 		);
 	});
 
-	test("each committed guest record satisfies the judges of the rows that read it", () => {
-		for (const path of [GUEST_OFF, GUEST_ON, GUEST_BASH]) {
+	test("a row passes exactly when its committed record satisfies its judge", () => {
+		const status = new Map(
+			["entry-identity", "entry-sessions", "entry-shell-cli"].flatMap((set) =>
+				readFileSync(join(root, `rebuild/rows/${set}.jsonl`), "utf8")
+					.trim()
+					.split("\n")
+					.map((line) => JSON.parse(line) as { id: string; status: string })
+					.map((row) => [row.id, row.status] as const),
+			),
+		);
+		for (const path of CAPTURE_FILES) {
 			const capture = loadRuntimeCapture(root, path);
 			expect(capture.capture?.provisional).toBe(false);
 			for (const { id, findings } of runtimeCaptureFindings(
 				capture,
 				runtimeCaptureJudgeIdsForFile(path),
-			)) {
-				// The sessions-off record holds the IDE-era candidate, whose shell
-				// still exported YEN_IDE_LAST_STATUS, so that one judge waits for
-				// the next signed build's capture and fails on nothing else.
-				if (path === GUEST_OFF && id === "EID-no-other-yen-variables") {
-					expect(findings).toHaveLength(1);
-					expect(String(findings[0])).toContain("YEN_IDE_LAST_STATUS");
-					continue;
-				}
-				expect(`${id}: ${findings.join("; ")}`).toBe(`${id}: `);
-			}
+			))
+				expect(`${id}: ${status.get(id)} ${findings.join("; ")}`).toBe(
+					findings.length === 0
+						? `${id}: pass `
+						: `${id}: pending ${findings.join("; ")}`,
+				);
 		}
 	});
 });

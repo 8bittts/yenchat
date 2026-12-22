@@ -349,7 +349,8 @@ function judgeAllowedYenVariables(r: RuntimeCapture): string[] {
 /** Reference-runtime replies; candidate must stay aligned until re-captured. */
 const REFERENCE_REPLY_DA1 = "\\x1b[?62;22;52c";
 const REFERENCE_REPLY_DA2 = "\\x1b[>1;10;0c";
-const DEFAULT_SHELL_FEATURES = "cursor:blink,path,title,sudo";
+/** The engine's default features and the fixture's sudo, in the engine's sorted order. */
+const DEFAULT_SHELL_FEATURES = "cursor:blink,path,sudo,title";
 const VERIFY_COPY = "<verify-copy>";
 const FIXTURE_HOME = "<fixture-home>";
 const Y_CD_TARGET = `${FIXTURE_HOME}/out/tree/a/b`;
