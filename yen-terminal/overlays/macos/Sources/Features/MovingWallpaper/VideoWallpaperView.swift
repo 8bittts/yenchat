@@ -11,6 +11,7 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
     private var looper: AVPlayerLooper?
     private var statusObserver: AnyCancellable?
     private var looperObserver: AnyCancellable?
+    private var tracksObserver: AnyCancellable?
     private var endObserver: NSObjectProtocol?
     /// The asset load in flight.
     private var loadTask: Task<Void, Never>?
@@ -22,7 +23,18 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
     var onSilent: (() -> Void)?
 
     var isMuted = true {
-        didSet { player?.isMuted = isMuted }
+        didSet {
+            guard isMuted != oldValue else { return }
+            player?.isMuted = isMuted
+            looper?.loopingPlayerItems.forEach(applySound)
+        }
+    }
+
+    /// A muted player keeps the speaker running for as long as an audio track plays.
+    private func applySound(to item: AVPlayerItem) {
+        for track in item.tracks where track.assetTrack?.mediaType == .audio {
+            track.isEnabled = !isMuted
+        }
     }
 
     /// Kept as state, not only forwarded to the player: a pause that arrives
@@ -116,6 +128,14 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
                 }
             }
 
+        // The looper plays its own copies of the item, and each loads its tracks later.
+        tracksObserver = playerLooper.publisher(for: \.loopingPlayerItems)
+            .flatMap { items in
+                Publishers.MergeMany(items.map { item in item.publisher(for: \.tracks).map { _ in item } })
+            }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] item in self?.applySound(to: item) }
+
         start(at: resumeTime)
     }
 
@@ -179,6 +199,7 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
         WallpaperLog.playback.error("AVPlayerLooper failed; falling back to rewind-at-end")
         let resumeTime = playbackTime
         looperObserver = nil
+        tracksObserver = nil
         looper?.disableLooping()
         looper = nil
         player?.pause()
@@ -207,6 +228,7 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
         pendingResumeTime = nil
         statusObserver = nil
         looperObserver = nil
+        tracksObserver = nil
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
             self.endObserver = nil
