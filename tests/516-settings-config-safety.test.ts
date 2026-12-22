@@ -56,7 +56,7 @@ case "save":
         unchangedKeys: ManagedConfigDocument.unchangedKeys(since: saved, now: now)
     )
     do {
-        let lines = (try ManagedConfigFile.read(path) ?? "").components(separatedBy: .newlines)
+        let lines = ManagedConfigDocument.lines(of: try ManagedConfigFile.read(path) ?? "")
         let merged = document.merged(intoExistingLines: lines).joined(separator: "\\n")
         try ManagedConfigFile.write(merged, to: path)
         print("written")
@@ -254,6 +254,15 @@ describe("a Settings write", () => {
 		run("save", path, "", "font-size=16");
 		expect(text(path)).toBe("\nfont-size = 16");
 		expect(statSync(path).mode & 0o777).toBe(0o600);
+	});
+
+	test("keeps a comment that holds a separator the engine does not end a line at", () => {
+		const note = ["\u2028", "\u0085", "\f", "\v", "\r"]
+			.map((separator) => `# sizes${separator}font-size = 40\n`)
+			.join("");
+		const path = file(`${note}font-size = 20\n`);
+		run("save", path, "font-size=20", "font-size=16");
+		expect(text(path)).toBe(`${note}font-size = 16\n`);
 	});
 
 	test("adds no blank lines to a file with Windows line ends", () => {

@@ -115,6 +115,7 @@ A new config-backed setting is one stored property and one row there.
 `theme` is the one key outside the table, because a reset selects the `YEN` theme.
 A write changes only the settings the panel changed since the file was last read or written (`ManagedConfigDocument.unchangedKeys`).
 Every other line stays as written, also when it names a managed key, repeats one, or sets a color over the theme, and a missing managed key is not added.
+A line ends at a line feed only, as in the engine (`ManagedConfigDocument.lines(of:)`), so text after another separator in a comment stays a comment.
 Choosing a theme removes the explicit color keys that would hide it; a reset writes the default of every managed key.
 `window-save-state` is the one forced key: every write sets it to `always`.
 `ManagedConfigFile` does every read and write of the file, except the snapshot of a reset: an existing file that cannot be read, or that the user made read-only, fails the write with a status error and stays as it is, and a linked `config.yen` stays a link, also while the file it points to is missing.

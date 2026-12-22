@@ -2071,7 +2071,7 @@ final class SettingsController: PermissionRefreshing {
         }
 
         var seenKeys: Set<String> = []
-        for line in contents.components(separatedBy: .newlines) {
+        for line in ManagedConfigDocument.lines(of: contents) {
             guard let entry = Self.configEntry(from: line) else { continue }
             if entry.key == "theme" {
                 selectedTheme = Self.normalizedThemeName(entry.value)
@@ -2487,7 +2487,7 @@ final class SettingsController: PermissionRefreshing {
     private func managedConfigContents(mergedInto contents: String, after earlierContents: String = "") -> String {
         let managedLines = managedConfigDocument(
             unchangedKeys: ManagedConfigDocument.unchangedKeys(since: savedManagedValues, now: managedValues())
-        ).merged(intoExistingLines: contents.components(separatedBy: .newlines), after: earlierContents)
+        ).merged(intoExistingLines: ManagedConfigDocument.lines(of: contents), after: earlierContents)
         return keybinds.merged(into: managedLines).joined(separator: "\n")
     }
 
@@ -3195,7 +3195,7 @@ extension SettingsController {
     }
 
     func mergedManagedConfigForTesting(existingContents: String) -> String {
-        let existingLines = existingContents.components(separatedBy: .newlines)
+        let existingLines = ManagedConfigDocument.lines(of: existingContents)
         return managedConfigDocument().merged(intoExistingLines: existingLines)
             .joined(separator: "\n")
     }

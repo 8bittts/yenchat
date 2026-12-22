@@ -9,7 +9,7 @@ extension SettingsController {
 
     /// The last `theme` line decides, as in the engine.
     static func extractThemeName(from contents: String) -> String {
-        contents.components(separatedBy: .newlines)
+        ManagedConfigDocument.lines(of: contents)
             .compactMap { ManagedConfigDocument.entry(from: $0) }
             .last { $0.key == "theme" }
             .map { normalizedThemeName($0.value) } ?? ""
@@ -67,7 +67,7 @@ extension SettingsController {
         var newLines: [String] = []
         var wroteTheme = false
 
-        for line in contents.components(separatedBy: .newlines) {
+        for line in ManagedConfigDocument.lines(of: contents) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
 
             if trimmed.isEmpty || trimmed.hasPrefix("#") {
@@ -116,7 +116,7 @@ extension SettingsController {
         var newLines: [String] = []
         var writtenKeys: Set<String> = []
 
-        for line in contents.components(separatedBy: .newlines) {
+        for line in ManagedConfigDocument.lines(of: contents) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else {
                 newLines.append(line)

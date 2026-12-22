@@ -36,7 +36,7 @@ enum ManagedConfigFile {
     /// the file's folder. The engine resolves a path from the folder of its file.
     static func readWithAbsolutePaths(_ path: String) throws -> String? {
         let folder = (path as NSString).deletingLastPathComponent
-        return try read(path)?.components(separatedBy: "\n").map { line in
+        return try read(path).map(ManagedConfigDocument.lines(of:))?.map { line in
             guard let entry = ManagedConfigDocument.entry(from: line),
                   ManagedConfigDocument.pathKeys.contains(entry.key) else { return line }
             let isOptional = entry.value.hasPrefix("?")
@@ -153,6 +153,12 @@ struct ManagedConfigDocument: Equatable {
     /// `tests/500-relative-paths-in-another-config-file.test.ts` derives them again.
     static let pathKeys: Set<String> = ["background-image", "bell-audio-path", "config-file", "custom-shader"]
 
+    /// The engine ends a line at a line feed only. A split at any other separator
+    /// would make a setting of what follows it in a comment.
+    static func lines(of contents: String) -> [String] {
+        contents.components(separatedBy: "\n")
+    }
+
     static func activeConfigLine(_ line: String) -> String? {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { return nil }
@@ -201,7 +207,7 @@ struct ManagedConfigDocument: Equatable {
         let merged = mergedSingleValues(intoExistingLines: existingLines)
         let imageKey = "background-image"
         guard !hasBackgroundImage, !unchangedKeys.contains(imageKey),
-              Self.values(of: imageKey, in: earlierContents.components(separatedBy: .newlines))
+              Self.values(of: imageKey, in: Self.lines(of: earlierContents))
                 .last?.value.isEmpty == false else { return merged }
         // With no line here, the image of the earlier file would stay.
         return merged + ["\(imageKey) = \"\""]
@@ -221,7 +227,7 @@ struct ManagedConfigDocument: Equatable {
         with setting: Entry, in lines: [String], after earlierContents: String
     ) -> [String] {
         let own = values(of: setting.key, in: lines)
-        let earlier = values(of: setting.key, in: earlierContents.components(separatedBy: .newlines)).map(\.value)
+        let earlier = values(of: setting.key, in: Self.lines(of: earlierContents)).map(\.value)
             .split(separator: "", omittingEmptySubsequences: false).last ?? []
         let newLine = "\(setting.key) = \(setting.value)"
         var result = lines

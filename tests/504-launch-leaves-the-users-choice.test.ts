@@ -133,7 +133,7 @@ test.each([
 	["a carriage return", "\r"],
 ])("a repaired theme line leaves %s in a comment alone", (_name, separator) => {
 	const note = `# sizes${separator}font-size = 40\n`;
-	const { text } = launch(`theme = Gone\n${note}`, () => {});
+	const { text } = launch(`theme = Gone\n${note}`, (yen) => mkdirSync(yen));
 	expect(text).toBe(`theme = YEN\n${note}`);
 });
 

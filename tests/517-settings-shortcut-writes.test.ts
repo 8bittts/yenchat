@@ -57,7 +57,7 @@ try MainActor.assumeIsolated {
         case "restore": store.restoreDefaults()
         case "global": store.setGlobal(parts[2] == "on", action: parts[1])
         case "save":
-            let lines = (try ManagedConfigFile.read(host.keybindConfigPath) ?? "").components(separatedBy: .newlines)
+            let lines = ManagedConfigDocument.lines(of: try ManagedConfigFile.read(host.keybindConfigPath) ?? "")
             try ManagedConfigFile.write(store.merged(into: lines).joined(separator: "\\n"), to: host.keybindConfigPath)
             store.markSaved()
         case "outside":

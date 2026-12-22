@@ -65,7 +65,7 @@ enum ThemeConfigRepair {
         // A build that does not ship the default theme must never write its name.
         guard themeResolves(defaultThemeName) else { return nil }
 
-        let lines = contents.components(separatedBy: .newlines)
+        let lines = ManagedConfigDocument.lines(of: contents)
         let renamedLines = lines.map { pointedAtRenamedThemes($0, themeResolves: themeResolves) }
         if renamedLines != lines { return renamedLines.joined(separator: "\n") }
 

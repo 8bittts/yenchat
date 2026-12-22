@@ -125,7 +125,7 @@ final class SettingsKeybindStore {
 
         // Collect all keybind = ... lines
         var userOverrides: [(trigger: KeyTrigger, action: String, isGlobal: Bool)] = []
-        for line in contents.components(separatedBy: .newlines) {
+        for line in ManagedConfigDocument.lines(of: contents) {
             guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "keybind" else { continue }
             // Accept the `global:` prefix here. `parseConfigLine` stays strict so the
             // MERGE still treats an unparsed global line as "preserve verbatim"; without
