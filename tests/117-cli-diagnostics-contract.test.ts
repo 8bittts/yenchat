@@ -1,7 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	chmodSync,
 	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
@@ -13,290 +12,147 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-const repoRoot = process.cwd();
-const sourceDiagnosePath = join(
-	repoRoot,
-	"yen-terminal/customizations/diagnose-yen-cli.sh",
-);
-const sourceLibPath = join(repoRoot, "scripts/lib/yen-cli-resolve.sh");
+setDefaultTimeout(30_000);
 
-const testOnDarwin = process.platform === "darwin" ? test : test.skip;
+const repoRoot = join(import.meta.dir, "..");
+const DIAGNOSE = "yen-terminal/customizations/diagnose-yen-cli.sh";
+const LSREGISTER =
+	"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
-function makeEnv(overrides: Record<string, string>) {
-	const env = { ...process.env };
-	env.TERM_PROGRAM = undefined;
-	env.TERM_PROGRAM_VERSION = undefined;
-	env.YEN_BIN_DIR = undefined;
-	env.YEN_RESOURCES_DIR = undefined;
-	env.YEN_VERSION = undefined;
-	return { ...env, ...overrides };
-}
+const roots: string[] = [];
+afterEach(() => {
+	for (const root of roots.splice(0))
+		rmSync(root, { force: true, recursive: true });
+});
 
-function writeExecutable(path: string, content: string) {
+function program(path: string, body: string) {
 	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, content, "utf8");
-	chmodSync(path, 0o755);
+	writeFileSync(path, `#!/bin/bash\n${body}\n`, { mode: 0o755 });
 }
 
-function createSandbox() {
+/** The real script in a copy of its folders, with a home and a local build of its own. */
+function sandbox(config?: string) {
 	const root = mkdtempSync(join(tmpdir(), "yen-cli-doctor-"));
-	// Mirror the real repo layout so the scripts' REPO_DIR (= <root>/yen-terminal)
-	// resolves `$REPO_DIR/../scripts/lib/yen-cli-resolve.sh` inside the sandbox.
-	const customizationsDir = join(root, "yen-terminal", "customizations");
-	const libDir = join(root, "scripts", "lib");
-	const libPath = join(libDir, "yen-cli-resolve.sh");
-	const hostWork = join(root, "host-build");
-	const homeDir = join(root, "home");
-	const diagnosePath = join(customizationsDir, "diagnose-yen-cli.sh");
-
-	mkdirSync(customizationsDir, { recursive: true });
-	mkdirSync(libDir, { recursive: true });
-	mkdirSync(homeDir, { recursive: true });
-	copyFileSync(sourceDiagnosePath, diagnosePath);
-	copyFileSync(sourceLibPath, libPath);
-	copyFileSync(
-		join(repoRoot, "scripts/lib/host-app.sh"),
-		join(libDir, "host-app.sh"),
+	roots.push(root);
+	const home = join(root, "home");
+	const configDir = join(home, "Library/Application Support/com.yenchat.yen");
+	const cli = join(
+		root,
+		"host-build/dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources/bin/yen",
 	);
-	chmodSync(diagnosePath, 0o755);
-	chmodSync(libPath, 0o755);
-
-	return { diagnosePath, homeDir, hostWork, root };
-}
-
-function createFakeCli(path: string) {
-	writeExecutable(
-		path,
-		`#!/bin/bash
-case "$1" in
-  --version|version)
-    echo "yen 1.2.3"
-    ;;
-  *)
-    echo "ok"
-    ;;
-esac
-`,
+	const tools = join(root, "tools");
+	program(cli, 'echo "yen 1.2.3"');
+	// The Mac's own app database takes seconds to print.
+	program(
+		join(tools, "lsregister"),
+		'for app in /Applications/YEN.app /x/yen.app /x/Other.app; do echo "path:   $app (0x1)"; done',
 	);
+	const source = readFileSync(join(repoRoot, DIAGNOSE), "utf8");
+	expect(source).toContain(LSREGISTER);
+	program(
+		join(root, DIAGNOSE),
+		source.replaceAll(LSREGISTER, join(tools, "lsregister")),
+	);
+	mkdirSync(join(root, "scripts/lib"), { recursive: true });
+	for (const lib of ["yen-cli-resolve.sh", "host-app.sh"])
+		copyFileSync(
+			join(repoRoot, "scripts/lib", lib),
+			join(root, "scripts/lib", lib),
+		);
+	mkdirSync(configDir, { recursive: true });
+	writeFileSync(join(home, ".zshrc"), "");
+	if (config !== undefined)
+		writeFileSync(join(configDir, "config.yen"), config);
+	return {
+		cli,
+		tools,
+		zshrc: join(home, ".zshrc"),
+		configFiles: () => readdirSync(configDir),
+		config: () => readFileSync(join(configDir, "config.yen"), "utf8"),
+		run: (args: string[] = [], env: Record<string, string> = {}) => {
+			const r = spawnSync("/bin/bash", [join(root, DIAGNOSE), ...args], {
+				cwd: root,
+				encoding: "utf8",
+				env: {
+					HOME: home,
+					NODE_ENV: "test",
+					PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+					SHELL: "/bin/zsh",
+					YEN_HOST_WORK: join(root, "host-build"),
+					...env,
+				},
+			});
+			return { out: `${r.stdout}${r.stderr}`, status: r.status };
+		},
+	};
 }
 
 describe("CLI diagnostics contract", () => {
-	testOnDarwin(
-		"diagnose treats a missing manual wrapper as expected inside YEN-launched shells",
-		() => {
-			const sandbox = createSandbox();
-			const bundledBinDir = join(sandbox.root, "bundled-bin");
-			const shellConfig = join(sandbox.homeDir, ".zshrc");
+	test("diagnose treats a missing manual wrapper as expected inside YEN-launched shells", () => {
+		const { cli, run, zshrc } = sandbox();
+		const { out, status } = run([], {
+			PATH: `${dirname(cli)}:/usr/bin:/bin:/usr/sbin:/sbin`,
+			TERM_PROGRAM: "yen",
+			YEN_BIN_DIR: dirname(cli),
+		});
+		expect(status).toBe(0);
+		expect(out).toContain(
+			`No manual yen() wrapper in ${zshrc} (expected inside YEN-launched shells)`,
+		);
+		expect(out).toContain("Current CLI resolution looks healthy.");
+		expect(out).not.toContain("init zsh");
+		expect(out).toContain("Found 2 YEN.app entries in LaunchServices");
+	});
 
-			mkdirSync(bundledBinDir, { recursive: true });
-			writeFileSync(shellConfig, "", "utf8");
-			createFakeCli(join(bundledBinDir, "yen"));
+	test("diagnose recommends the resolved local-build CLI path instead of a bare yen init command", () => {
+		const { cli, run } = sandbox();
+		const { out, status } = run();
+		expect(status).toBe(0);
+		expect(out).toContain(`CLI script found: ${cli}`);
+		expect(out).toContain(`Run: "${cli}" init zsh`);
+		expect(out).not.toContain("Run: yen init zsh");
+	});
 
-			try {
-				const res = spawnSync("bash", [sandbox.diagnosePath], {
-					cwd: sandbox.root,
-					encoding: "utf8",
-					env: makeEnv({
-						HOME: sandbox.homeDir,
-						YEN_HOST_WORK: sandbox.hostWork,
-						PATH: `${bundledBinDir}:/usr/bin:/bin:/usr/sbin:/sbin`,
-						SHELL: "/bin/zsh",
-						TERM_PROGRAM: "yen",
-						YEN_BIN_DIR: bundledBinDir,
-					}),
-				});
-				const output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`;
+	test("fix removes invalid config entries and keeps remediation on the resolved CLI path", () => {
+		const text = "font-size = 14\ncli: stale-wrapper\ntheme = yen";
+		const { cli, config, configFiles, run } = sandbox(text);
+		const { out, status } = run(["--fix"]);
+		expect(status).toBe(0);
+		expect(config()).toBe("font-size = 14\ntheme = yen");
+		expect(configFiles()).toEqual([
+			"config.yen",
+			expect.stringMatching(/^config\.yen\.backup\.\d{8}-\d{6}$/),
+		]);
+		expect(out).toContain("Removed invalid 'cli:' entries from config.yen");
+		expect(out).toContain(`Run: "${cli}" init zsh`);
+	});
 
-				expect(res.status).toBe(0);
-				expect(output).toContain(
-					`No manual yen() wrapper in ${shellConfig} (expected inside YEN-launched shells)`,
-				);
-				expect(output).toContain("Current CLI resolution looks healthy.");
-				expect(output).not.toContain("Run: yen init zsh");
-			} finally {
-				rmSync(sandbox.root, { force: true, recursive: true });
-			}
-		},
-		// The production diagnostic intentionally inventories LaunchServices; a full
-		// `lsregister -dump` can exceed Bun's 5-second default under suite-wide load.
-		15_000,
-	);
+	test("without --fix an invalid config entry is named and nothing is written", () => {
+		const text = "font-size = 14\ncli: stale-wrapper\n";
+		const { config, configFiles, run } = sandbox(text);
+		const named = run();
+		expect(named.status).toBe(0);
+		expect(named.out).toContain("2:cli: stale-wrapper");
+		expect(named.out).toContain("--fix");
+		const unknown = run(["--repair"]);
+		expect(unknown.status).toBe(2);
+		expect(unknown.out).toContain("Usage:");
+		expect(config()).toBe(text);
+		expect(configFiles()).toEqual(["config.yen"]);
+	});
 
-	testOnDarwin(
-		"diagnose recommends the resolved local-build CLI path instead of a bare yen init command",
-		() => {
-			const sandbox = createSandbox();
-			const shellConfig = join(sandbox.homeDir, ".zshrc");
-			const localBuildCliPath = join(
-				sandbox.hostWork,
-				"dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources/bin/yen",
-			);
-
-			writeFileSync(shellConfig, "", "utf8");
-			createFakeCli(localBuildCliPath);
-
-			try {
-				const res = spawnSync("bash", [sandbox.diagnosePath], {
-					cwd: sandbox.root,
-					encoding: "utf8",
-					env: makeEnv({
-						HOME: sandbox.homeDir,
-						YEN_HOST_WORK: sandbox.hostWork,
-						PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
-						SHELL: "/bin/zsh",
-					}),
-				});
-				const output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`;
-
-				expect(res.status).toBe(0);
-				expect(output).toContain(`CLI script found: ${localBuildCliPath}`);
-				expect(output).toContain(`Run: "${localBuildCliPath}" init zsh`);
-				expect(output).not.toContain("Run: yen init zsh");
-			} finally {
-				rmSync(sandbox.root, { force: true, recursive: true });
-			}
-		},
-		15_000,
-	);
-
-	testOnDarwin(
-		"fix removes invalid config entries and keeps remediation on the resolved CLI path",
-		() => {
-			const sandbox = createSandbox();
-			const shellConfig = join(sandbox.homeDir, ".zshrc");
-			const localBuildCliPath = join(
-				sandbox.hostWork,
-				"dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources/bin/yen",
-			);
-			const configDir = join(
-				sandbox.homeDir,
-				"Library/Application Support/com.yenchat.yen",
-			);
-			const configFile = join(configDir, "config.yen");
-
-			writeFileSync(shellConfig, "", "utf8");
-			mkdirSync(configDir, { recursive: true });
-			writeFileSync(
-				configFile,
-				["font-size = 14", "cli: stale-wrapper", "theme = yen"].join("\n"),
-				"utf8",
-			);
-			createFakeCli(localBuildCliPath);
-
-			try {
-				const res = spawnSync("bash", [sandbox.diagnosePath, "--fix"], {
-					cwd: sandbox.root,
-					encoding: "utf8",
-					env: makeEnv({
-						HOME: sandbox.homeDir,
-						YEN_HOST_WORK: sandbox.hostWork,
-						PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
-						SHELL: "/bin/zsh",
-					}),
-				});
-				const output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`;
-
-				expect(res.status).toBe(0);
-				expect(readFileSync(configFile, "utf8")).toBe(
-					["font-size = 14", "theme = yen"].join("\n"),
-				);
-				expect(
-					readdirSync(configDir).some((name) =>
-						name.startsWith("config.yen.backup."),
-					),
-				).toBe(true);
-				expect(output).toContain(
-					"Removed invalid 'cli:' entries from config.yen",
-				);
-				expect(output).toContain(`Run: "${localBuildCliPath}" init zsh`);
-				expect(output).not.toContain("Run: yen init zsh");
-			} finally {
-				rmSync(sandbox.root, { force: true, recursive: true });
-			}
-		},
-		15_000,
-	);
-
-	testOnDarwin(
-		"without --fix an invalid config entry is named and nothing is written",
-		() => {
-			const sandbox = createSandbox();
-			const configDir = join(
-				sandbox.homeDir,
-				"Library/Application Support/com.yenchat.yen",
-			);
-			const configFile = join(configDir, "config.yen");
-			const text = "font-size = 14\ncli: stale-wrapper\n";
-			mkdirSync(configDir, { recursive: true });
-			writeFileSync(configFile, text, "utf8");
-			const run = (...args: string[]) =>
-				spawnSync("bash", [sandbox.diagnosePath, ...args], {
-					cwd: sandbox.root,
-					encoding: "utf8",
-					env: makeEnv({
-						HOME: sandbox.homeDir,
-						YEN_HOST_WORK: sandbox.hostWork,
-						PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
-						SHELL: "/bin/zsh",
-					}),
-				});
-
-			try {
-				const res = run();
-				expect(res.status).toBe(0);
-				expect(res.stdout).toContain("2:cli: stale-wrapper");
-				expect(res.stdout).toContain("--fix");
-
-				const unknown = run("--repair");
-				expect(unknown.status).toBe(2);
-				expect(unknown.stderr).toContain("Usage:");
-
-				expect(readFileSync(configFile, "utf8")).toBe(text);
-				expect(readdirSync(configDir)).toEqual(["config.yen"]);
-			} finally {
-				rmSync(sandbox.root, { force: true, recursive: true });
-			}
-		},
-		15_000,
-	);
-
-	testOnDarwin(
-		"fix changes nothing and says so when it cannot keep a backup",
-		() => {
-			const sandbox = createSandbox();
-			const configDir = join(
-				sandbox.homeDir,
-				"Library/Application Support/com.yenchat.yen",
-			);
-			const configFile = join(configDir, "config.yen");
-			const text = "font-size = 14\ncli: stale-wrapper\n";
-			mkdirSync(configDir, { recursive: true });
-			writeFileSync(configFile, text, "utf8");
-			// `cp` stands first on the PATH and fails, as on a full disk.
-			const tools = join(sandbox.root, "tools");
-			writeExecutable(join(tools, "cp"), "#!/bin/bash\nexit 1\n");
-
-			try {
-				const res = spawnSync("bash", [sandbox.diagnosePath, "--fix"], {
-					cwd: sandbox.root,
-					encoding: "utf8",
-					env: makeEnv({
-						HOME: sandbox.homeDir,
-						YEN_HOST_WORK: sandbox.hostWork,
-						PATH: `${tools}:/usr/bin:/bin:/usr/sbin:/sbin`,
-						SHELL: "/bin/zsh",
-					}),
-				});
-
-				expect(res.status).toBe(1);
-				expect(readFileSync(configFile, "utf8")).toBe(text);
-				expect(res.stdout).not.toContain("Removed invalid");
-				expect(res.stdout).not.toContain("Backup created");
-				expect(res.stdout).toContain("Could not back up");
-			} finally {
-				rmSync(sandbox.root, { force: true, recursive: true });
-			}
-		},
-		15_000,
-	);
+	test("fix changes nothing and says so when it cannot keep a backup", () => {
+		const text = "font-size = 14\ncli: stale-wrapper\n";
+		const { config, run, tools } = sandbox(text);
+		// `cp` stands first on the PATH and fails, as on a full disk.
+		program(join(tools, "cp"), "exit 1");
+		const { out, status } = run(["--fix"], {
+			PATH: `${tools}:/usr/bin:/bin:/usr/sbin:/sbin`,
+		});
+		expect(status).toBe(1);
+		expect(config()).toBe(text);
+		expect(out).not.toContain("Removed invalid");
+		expect(out).not.toContain("Backup created");
+		expect(out).toContain("Could not back up");
+	});
 });
