@@ -1,30 +1,7 @@
 import Foundation
 
 struct GitDrawerGitCommand: Equatable, Sendable {
-    static let mutatingSubcommands: Set<String> = [
-        "add", "am", "apply", "bisect", "checkout", "cherry-pick", "clean", "commit",
-        "merge", "mv", "pull", "push", "rebase", "reset", "restore", "revert", "rm",
-        "stash", "switch", "tag", "worktree",
-    ]
-
     let arguments: [String]
-
-    var subcommand: String? {
-        arguments.first
-    }
-
-    var isMutating: Bool {
-        guard let subcommand else { return true }
-        if subcommand == "stash" {
-            guard let stashSubcommand = arguments.dropFirst().first else { return true }
-            return !["list", "show"].contains(stashSubcommand)
-        }
-        return Self.mutatingSubcommands.contains(subcommand)
-    }
-
-    var isReadOnly: Bool {
-        !isMutating
-    }
 }
 
 struct GitDrawerCommandOutput: Equatable, Sendable {
@@ -35,7 +12,6 @@ struct GitDrawerCommandOutput: Equatable, Sendable {
 
 enum GitDrawerShellError: Error, Equatable {
     case missingGit
-    case mutatingCommandRejected([String])
     case commandFailed(String)
     case timedOut
 }
@@ -70,17 +46,10 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
         stdoutLimit: Int = Self.defaultStdoutLimit,
         stderrLimit: Int = Self.defaultStderrLimit
     ) async throws -> GitDrawerCommandOutput {
-        guard command.isReadOnly else {
-            throw GitDrawerShellError.mutatingCommandRejected(command.arguments)
-        }
         guard developerToolsInstalled(),
               FileManager.default.isExecutableFile(atPath: executableURL.path) else {
             throw GitDrawerShellError.missingGit
         }
-
-        // `git diff --no-index` (used to render an untracked file against /dev/null) exits 1 when
-        // the inputs differ — which is the normal "here is the diff" case, not a failure.
-        let allowedExitCodes: Set<Int32> = command.arguments.contains("--no-index") ? [0, 1] : [0]
 
         return try await withThrowingTaskGroup(of: GitDrawerCommandOutput.self) { group in
             group.addTask {
@@ -90,7 +59,6 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
                     arguments: ["-C", currentDirectory, "-c", "core.fsmonitor=false"] + command.arguments,
                     currentDirectory: currentDirectory,
                     environment: nonInteractiveGitEnvironment(),
-                    allowedExitCodes: allowedExitCodes,
                     terminationGracePeriod: terminationGracePeriod,
                     stdoutLimit: stdoutLimit,
                     stderrLimit: stderrLimit,

@@ -361,7 +361,6 @@ private actor SidebarGitFixture: GitDrawerCommandRunning {
     init(responses: [String: String]) { self.responses = responses }
     func run(_ command: GitDrawerGitCommand, currentDirectory: String, timeout: TimeInterval,
              stdoutLimit: Int, stderrLimit: Int) async throws -> GitDrawerCommandOutput {
-        #expect(command.isReadOnly)
         #expect(timeout == 2)
         let key = command.arguments.joined(separator: " ")
         commands.append(key)

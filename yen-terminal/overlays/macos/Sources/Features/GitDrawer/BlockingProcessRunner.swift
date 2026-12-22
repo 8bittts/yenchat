@@ -3,8 +3,6 @@ import Foundation
 struct BlockingProcessOutput: Sendable {
     let stdout: String
     let stderr: String
-    let stdoutBytes: Data
-    let stderrBytes: Data
     let terminationStatus: Int32
     var wasTruncated = false
 }
@@ -15,9 +13,6 @@ enum BlockingProcessRunner {
         arguments: [String],
         currentDirectory: String,
         environment: [String: String]? = nil,
-        allowedExitCodes: Set<Int32> = [0],
-        allowAnyExitCode: Bool = false,
-        standardInput: Data? = nil,
         terminationGracePeriod: TimeInterval? = nil,
         stdoutLimit: Int? = nil,
         stderrLimit: Int? = nil,
@@ -34,12 +29,11 @@ enum BlockingProcessRunner {
                 if let environment { process.environment = environment }
                 let capture = ProcessCapture(
                     process: process, processBox: processBox,
-                    standardInput: standardInput, stdoutLimit: stdoutLimit,
-                    stderrLimit: stderrLimit, continuation: continuation)
+                    stdoutLimit: stdoutLimit, stderrLimit: stderrLimit,
+                    continuation: continuation)
                 capture.installHandlers()
                 do {
                     try processBox.launch(process)
-                    capture.writeInput(standardInput)
                 } catch is CancellationError {
                     capture.fail(CancellationError())
                 } catch {
@@ -49,19 +43,12 @@ enum BlockingProcessRunner {
         } onCancel: {
             processBox.terminate()
         }
-        guard allowAnyExitCode || allowedExitCodes.contains(output.terminationStatus) else {
+        guard output.terminationStatus == 0 else {
             let stderr = output.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
             let stdout = output.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
             throw commandFailed(stderr.isEmpty ? stdout : stderr)
         }
         return output
-    }
-
-    /// Use the throwing API: an early reader exit must not raise an Objective-C
-    /// exception when a large input write encounters EPIPE.
-    static func writeStandardInput(_ data: Data, to handle: FileHandle) {
-        try? handle.write(contentsOf: data)
-        try? handle.close()
     }
 }
 
@@ -77,7 +64,7 @@ private struct CapturedBytes {
     }
 }
 
-/// Completion waits for process termination AND both EOFs (and any stdin write).
+/// Completion waits for process termination AND both EOFs.
 /// A termination callback can arrive before the last output callback.
 private final class ProcessCapture: @unchecked Sendable {
     private let lock = NSLock()
@@ -85,14 +72,13 @@ private final class ProcessCapture: @unchecked Sendable {
     private let processBox: ProcessBox
     private let stdoutPipe = Pipe()
     private let stderrPipe = Pipe()
-    private let stdinPipe: Pipe?
     private var stdout: CapturedBytes
     private var stderr: CapturedBytes
-    private var pendingIO: Int
+    private var pendingIO = 2
     private var status: Int32?
     private var continuation: CheckedContinuation<BlockingProcessOutput, Error>?
 
-    init(process: Process, processBox: ProcessBox, standardInput: Data?,
+    init(process: Process, processBox: ProcessBox,
          stdoutLimit: Int?, stderrLimit: Int?,
          continuation: CheckedContinuation<BlockingProcessOutput, Error>) {
         self.process = process
@@ -100,11 +86,8 @@ private final class ProcessCapture: @unchecked Sendable {
         self.continuation = continuation
         stdout = CapturedBytes(limit: stdoutLimit)
         stderr = CapturedBytes(limit: stderrLimit)
-        stdinPipe = standardInput == nil ? nil : Pipe()
-        pendingIO = stdinPipe == nil ? 2 : 3
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
-        if let stdinPipe { process.standardInput = stdinPipe }
     }
 
     func installHandlers() {
@@ -115,16 +98,6 @@ private final class ProcessCapture: @unchecked Sendable {
             status = process.terminationStatus
             lock.unlock()
             finishIfReady()
-        }
-    }
-
-    func writeInput(_ data: Data?) {
-        guard let data, let stdinPipe else { return }
-        // Only optional stdin uses a blocking I/O queue; neither the cooperative
-        // executor nor output-drain workers wait for a child to finish.
-        DispatchQueue.global(qos: .userInitiated).async { [self] in
-            BlockingProcessRunner.writeStandardInput(data, to: stdinPipe.fileHandleForWriting)
-            finishedIO()
         }
     }
 
@@ -167,7 +140,6 @@ private final class ProcessCapture: @unchecked Sendable {
         continuation.resume(returning: BlockingProcessOutput(
             stdout: String(decoding: stdout.data, as: UTF8.self),
             stderr: String(decoding: stderr.data, as: UTF8.self),
-            stdoutBytes: stdout.data, stderrBytes: stderr.data,
             terminationStatus: status, wasTruncated: stdout.truncated || stderr.truncated))
     }
 
@@ -189,10 +161,6 @@ private final class ProcessCapture: @unchecked Sendable {
         try? stderrPipe.fileHandleForReading.close()
         try? stdoutPipe.fileHandleForWriting.close()
         try? stderrPipe.fileHandleForWriting.close()
-        if let stdinPipe {
-            try? stdinPipe.fileHandleForReading.close()
-            try? stdinPipe.fileHandleForWriting.close()
-        }
         // Preserve any scheduled termination escalation after an I/O failure.
         if !process.isRunning { processBox.clear(process) }
     }

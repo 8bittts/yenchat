@@ -15,8 +15,8 @@ struct BlockingProcessRunnerTests {
             currentDirectory: "/", stdoutLimit: 4096, stderrLimit: 2048,
             toolUnavailable: RunnerError.unavailable, commandFailed: RunnerError.failed)
         #expect(output.terminationStatus == 0)
-        #expect(output.stdoutBytes.count == 4096)
-        #expect(output.stderrBytes.count == 2048)
+        #expect(output.stdout.utf8.count == 4096)
+        #expect(output.stderr.utf8.count == 2048)
         let truncated = output.wasTruncated
         #expect(truncated)
     }
@@ -28,8 +28,8 @@ struct BlockingProcessRunnerTests {
                 arguments: ["-c", "printf abc"], currentDirectory: "/",
                 stdoutLimit: limit, stderrLimit: 0,
                 toolUnavailable: RunnerError.unavailable, commandFailed: RunnerError.failed)
-            #expect(output.stdoutBytes == Data("abc".utf8.prefix(limit)))
-            #expect(output.stderrBytes.isEmpty)
+            #expect(output.stdout == "abc".prefix(limit))
+            #expect(output.stderr.isEmpty)
             #expect(output.wasTruncated == (limit < 3))
         }
     }
@@ -38,7 +38,7 @@ struct BlockingProcessRunnerTests {
         do {
             _ = try await BlockingProcessRunner.run(
                 executableURL: URL(fileURLWithPath: "/nonexistent/yen-test-executable"),
-                arguments: [], currentDirectory: "/", standardInput: Data("input".utf8),
+                arguments: [], currentDirectory: "/",
                 toolUnavailable: RunnerError.unavailable, commandFailed: RunnerError.failed)
             Issue.record("Expected launch failure.")
         } catch let error as RunnerError {
@@ -53,14 +53,14 @@ struct BlockingProcessRunnerTests {
             for _ in 0..<16 {
                 group.addTask {
                     try await BlockingProcessRunner.run(
-                        executableURL: URL(fileURLWithPath: "/bin/cat"), arguments: [],
-                        currentDirectory: "/", standardInput: Data(repeating: 120, count: 128 * 1024),
+                        executableURL: URL(fileURLWithPath: "/bin/sh"),
+                        arguments: ["-c", "head -c 131072 /dev/zero"], currentDirectory: "/",
                         toolUnavailable: RunnerError.unavailable, commandFailed: RunnerError.failed)
                 }
             }
             var completed = 0
             for try await output in group {
-                #expect(output.stdoutBytes == Data(repeating: 120, count: 128 * 1024))
+                #expect(output.stdout.utf8.count == 128 * 1024)
                 #expect(!output.wasTruncated)
                 completed += 1
             }
@@ -78,7 +78,6 @@ struct BlockingProcessRunnerTests {
                 executableURL: URL(fileURLWithPath: "/bin/sh"),
                 arguments: ["-c", "trap '' TERM; printf ready > ready; while :; do :; done"],
                 currentDirectory: directory.path,
-                allowAnyExitCode: true,
                 terminationGracePeriod: 0.2,
                 toolUnavailable: RunnerError.unavailable,
                 commandFailed: RunnerError.failed
@@ -91,8 +90,8 @@ struct BlockingProcessRunnerTests {
         }
         #expect(FileManager.default.fileExists(atPath: ready.path))
         task.cancel()
-        let output = try await task.value
-        #expect(output.terminationStatus == SIGKILL)
+        // The child ignores the first signal, so an end at all shows the second one.
+        await #expect(throws: RunnerError.failed("")) { try await task.value }
     }
 
     @Test func capturesStdoutAndStderrSeparately() async throws {
@@ -118,25 +117,6 @@ struct BlockingProcessRunnerTests {
         )
 
         #expect(output.stdout == "line with trailing spaces   \n\n")
-    }
-
-    @Test func preservesRawOutputBytesForByteSensitiveCallers() async throws {
-        let output = try await BlockingProcessRunner.run(
-            executableURL: URL(fileURLWithPath: "/bin/sh"),
-            arguments: ["-c", "printf 'good.txt\\0bad\\377.txt\\0'"],
-            currentDirectory: "/",
-            toolUnavailable: RunnerError.unavailable,
-            commandFailed: RunnerError.failed
-        )
-
-        #expect(
-            output.stdoutBytes
-                == Data([
-                    0x67, 0x6F, 0x6F, 0x64, 0x2E, 0x74, 0x78, 0x74, 0x00,
-                    0x62, 0x61, 0x64, 0xFF, 0x2E, 0x74, 0x78, 0x74, 0x00,
-                ])
-        )
-        #expect(output.stdout.contains("bad\u{FFFD}.txt"))
     }
 
     @Test func passesExplicitEnvironmentValues() async throws {
@@ -167,57 +147,6 @@ struct BlockingProcessRunnerTests {
         } catch {
             Issue.record("Unexpected error type: \(error)")
         }
-    }
-
-    @Test func writesStandardInputToTheProcess() async throws {
-        let output = try await BlockingProcessRunner.run(
-            executableURL: URL(fileURLWithPath: "/bin/cat"),
-            arguments: [],
-            currentDirectory: "/",
-            standardInput: Data("hello".utf8),
-            toolUnavailable: RunnerError.unavailable,
-            commandFailed: RunnerError.failed
-        )
-
-        #expect(output.stdout == "hello")
-    }
-
-    @Test func writesLargeStandardInputWithoutDeadlocking() async throws {
-        // A payload past the ~64KB pipe buffer deadlocks if stdin is written before
-        // stdout is drained; the concurrent stdin arm keeps both pipes flowing.
-        let payload = String(repeating: "x", count: 512 * 1024)
-        let output = try await BlockingProcessRunner.run(
-            executableURL: URL(fileURLWithPath: "/bin/cat"),
-            arguments: [],
-            currentDirectory: "/",
-            standardInput: Data(payload.utf8),
-            toolUnavailable: RunnerError.unavailable,
-            commandFailed: RunnerError.failed
-        )
-
-        #expect(output.stdout == payload)
-    }
-
-    @Test func toleratesReaderExitingBeforeStandardInputIsFullyWritten() async throws {
-        // The reader consumes a few bytes then exits, closing its stdin read end
-        // while a large payload is still in flight -> EPIPE on our write. The write
-        // must fail gracefully (throwing write + try?) rather than raise an
-        // uncatchable NSFileHandleOperationException (Ghostty ignores SIGPIPE
-        // process-wide, so that would abort the whole app), and the run must still
-        // complete with the reader's partial output. Mirrors a cancel->terminate
-        // race during rapid repeated runs.
-        let payload = String(repeating: "x", count: 512 * 1024)
-        let output = try await BlockingProcessRunner.run(
-            executableURL: URL(fileURLWithPath: "/bin/sh"),
-            arguments: ["-c", "head -c 8; exit 0"],
-            currentDirectory: "/",
-            allowAnyExitCode: true,
-            standardInput: Data(payload.utf8),
-            toolUnavailable: RunnerError.unavailable,
-            commandFailed: RunnerError.failed
-        )
-
-        #expect(output.stdout == "xxxxxxxx")
     }
 
     @Test func cancellationBeforeRunnerEntryDoesNotLaunchTheProcess() async throws {

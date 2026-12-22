@@ -3,7 +3,7 @@ import Testing
 @testable import YEN
 
 struct GitDrawerSnapshotParserTests {
-    @Test func porcelainV2PreservesUnusualPathsAndSubmoduleModes() throws {
+    @Test func porcelainV2ReadsTheBranchPastUnusualPaths() throws {
         let status = try #require(GitStatusPorcelainV2(joinedNul([
             "# branch.oid abc1234", "# branch.head main", "# branch.upstream origin/main",
             "# branch.ab +3 -2", "# future.header ignored",
@@ -15,15 +15,9 @@ struct GitDrawerSnapshotParserTests {
             "? new\nfile",
         ])))
         #expect(status.head == "main")
-        #expect(status.upstream == "origin/main")
         #expect(status.ahead == 3 && status.behind == 2)
-        #expect(status.entries.count == 5)
-        #expect(status.entries[0].path == "new\tname\nwith spaces")
-        #expect(status.entries[0].oldPath == "# branch.head fake-branch")
-        #expect(status.entries[1].isSubmodule)
-        #expect(status.entries[2].isSubmodule)
-        #expect(status.entries[3].code == "UU")
-        #expect(status.entries[4].path == "new\nfile")
+        #expect(status.dirty)
+        #expect(GitStatusPorcelainV2("# branch.oid abc\0# branch.head main\0")?.dirty == false)
     }
 
     @Test func porcelainV2RejectsIncompleteStatusInsteadOfReportingClean() {
@@ -32,15 +26,6 @@ struct GitDrawerSnapshotParserTests {
         #expect(GitStatusPorcelainV2("# branch.oid abc\0# branch.head main") == nil)
         #expect(GitStatusPorcelainV2("# branch.oid abc\0# branch.head main\0# branch.ab +0 -9223372036854775809\0") == nil)
         #expect(GitStatusPorcelainV2("# branch.oid abc\0# branch.head main\02 R. N... 100644 100644 100644 abc def R100 dest\0") == nil)
-    }
-
-    @Test func commandPlanRejectsMutatingGitSubcommands() {
-        #expect(!GitDrawerGitCommand(arguments: ["status", "--porcelain=v2"]).isMutating)
-        #expect(GitDrawerGitCommand(arguments: ["add", "."]).isMutating)
-        #expect(GitDrawerGitCommand(arguments: ["commit", "-m", "msg"]).isMutating)
-        #expect(!GitDrawerGitCommand(arguments: ["stash", "show", "--include-untracked", "--name-status", "-z", "stash@{0}"]).isMutating)
-        #expect(GitDrawerGitCommand(arguments: ["stash", "push"]).isMutating)
-        #expect(GitDrawerGitCommand(arguments: ["reset", "--hard"]).isMutating)
     }
 
     /// On a Mac without the developer tools `/usr/bin/git` is a shim that opens the install

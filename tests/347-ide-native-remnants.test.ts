@@ -156,9 +156,8 @@ describe("IDE-era native remnants", () => {
 	test("the live helpers keep their native tests", () => {
 		const tests = source("Tests/GitDrawer/GitDrawerSnapshotTests.swift");
 		for (const name of [
-			"porcelainV2PreservesUnusualPathsAndSubmoduleModes",
+			"porcelainV2ReadsTheBranchPastUnusualPaths",
 			"porcelainV2RejectsIncompleteStatusInsteadOfReportingClean",
-			"commandPlanRejectsMutatingGitSubcommands",
 			"shellClientStartsGitOnlyWhenTheDeveloperToolsAreInstalled",
 			"developerToolAvailabilityFollowsTheSelectedDirectory",
 		])
