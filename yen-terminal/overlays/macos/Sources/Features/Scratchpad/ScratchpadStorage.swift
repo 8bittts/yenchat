@@ -37,18 +37,36 @@ This is my YENpad. There are many like it, but this one is mine.
         return text
     }
 
-    func save(_ text: String) throws {
+    /// `known` is the text this copy of the app last read or wrote. Any other
+    /// text in the file is someone else's change, so a copy of it is kept.
+    func save(_ text: String, replacing known: String? = nil) throws {
         let directoryURL = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true, attributes: nil)
-        if (try? load()) == nil { try setAsideUnreadableFile() }
-        // An atomic write replaces a link with a plain file.
-        try Data(text.utf8).write(to: fileURL.resolvingSymlinksInPath(), options: .atomic)
+        var kept: URL?
+        if let current = try? load() {
+            if let known, current != known, current != text, !current.isEmpty,
+               FileManager.default.fileExists(atPath: fileURL.path) {
+                let copy = unusedURL(suffix: "changed")
+                try Data(current.utf8).write(to: copy, options: .atomic)
+                kept = copy
+            }
+        } else {
+            // Keeps the bytes the Scratchpad cannot show. A failure throws, so
+            // the write that would replace the file does not run.
+            try FileManager.default.moveItem(at: fileURL, to: unusedURL(suffix: "unreadable"))
+        }
+        do {
+            // An atomic write replaces a link with a plain file.
+            try Data(text.utf8).write(to: fileURL.resolvingSymlinksInPath(), options: .atomic)
+        } catch {
+            if let kept { try? FileManager.default.removeItem(at: kept) }
+            throw error
+        }
     }
 
-    /// Keeps the bytes of a notes file the Scratchpad cannot show. A failure
-    /// throws, so the save that would replace the file does not run.
-    private func setAsideUnreadableFile() throws {
-        let base = fileURL.deletingPathExtension().lastPathComponent + "-unreadable"
+    /// A file name beside the notes file that nothing uses yet.
+    private func unusedURL(suffix: String) -> URL {
+        let base = fileURL.deletingPathExtension().lastPathComponent + "-" + suffix
         let directoryURL = fileURL.deletingLastPathComponent()
         var number = 1
         var target = directoryURL.appendingPathComponent("\(base).txt", isDirectory: false)
@@ -56,6 +74,6 @@ This is my YENpad. There are many like it, but this one is mine.
             number += 1
             target = directoryURL.appendingPathComponent("\(base)-\(number).txt", isDirectory: false)
         }
-        try FileManager.default.moveItem(at: fileURL, to: target)
+        return target
     }
 }

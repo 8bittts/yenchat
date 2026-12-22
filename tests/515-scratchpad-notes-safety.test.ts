@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	chmodSync,
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
@@ -162,6 +163,20 @@ describe("scratchpad notes file", () => {
 		expect(readFileSync(join(dir, kept[0] ?? ""), "utf8")).toBe(
 			"from a second copy",
 		);
+	});
+
+	test("a save that fails leaves no copy behind", () => {
+		const dir = folder();
+		const away = join(dir, "away");
+		mkdirSync(away);
+		writeFileSync(join(away, "notes.txt"), "old");
+		symlinkSync(join(away, "notes.txt"), join(dir, "scratchpad.txt"));
+		// The target changes outside, and its folder takes no new file.
+		chmodSync(away, 0o500);
+		drive(dir, "open", "outside=theirs", "type=a", "close", "type=b", "quit");
+		chmodSync(away, 0o700);
+		expect(notes(dir)).toBe("theirs");
+		expect(readdirSync(dir).sort()).toEqual(["away", "scratchpad.txt"]);
 	});
 
 	test("an outside change that cannot be kept is not replaced", () => {

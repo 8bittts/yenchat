@@ -67,7 +67,7 @@ extension ScratchpadController {
     nonisolated private func persist(_ text: String) {
         guard text != savedText else { return }
         do {
-            try storage.save(text)
+            try storage.save(text, replacing: savedText)
             savedText = text
         } catch {
             Self.scratchpadPersistenceLogger.error(
