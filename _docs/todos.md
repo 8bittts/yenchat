@@ -127,6 +127,16 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
   Keep the previous signed artifact available, because a bad release is replaced by shipping the last good code with a higher build number.
   Halt the rollout on data loss, permission drift or a regression against the `1.313` measurements that the operator has not accepted.
 
+#### Tests and the update workflow
+
+This work makes YEN worse if a deleted test was the only one that caught a break, or if `/update-yen` ships a build that nobody tested.
+
+- [ ] `build` **Cut the test suite:** remove duplicate and stale tests, tests that only prove a removed feature is gone, and tests of scripts that no step runs.
+  Name the test that covers each cut; for security, sessions, updates, signing and user files, break the code once and see that test fail.
+- [ ] `signed` Land the cut of the native suites after the candidate is signed, because those files are in the app's source tree.
+- [ ] `build` **Review `/update-yen` against the rebuilt app:** walk each phase, a Ghostty bump first, and remove steps with no purpose.
+- [ ] `build` Settle how `2.000` itself is released: `/update-yen` updates vendors and makes a new build, but the release must publish the candidate that was signed and rehearsed.
+
 #### Public surfaces and documentation
 
 This work makes YEN worse if a public page or a document describes an app that no longer exists.
