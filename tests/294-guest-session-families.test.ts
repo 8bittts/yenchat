@@ -1,15 +1,18 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, readRegistry } from "../scripts/lib/rebuild-data";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	actionFileScript,
 	actionStep,
@@ -58,6 +61,7 @@ import {
 	SHORT_HOME,
 	SURVIVE,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
+import { CliBundle } from "./fixtures/cli-bundle";
 import {
 	type Change,
 	type Edit,
@@ -93,6 +97,10 @@ const texts = new Map(
 );
 const good = (run: string) =>
 	JSON.parse(must(texts.get(run))) as SessionCaseRecord;
+const mkdir = (dir: string, name: string) => {
+	mkdirSync(join(dir, name), { recursive: true });
+	return join(dir, name);
+};
 const id = (r: SessionCaseRecord, label: string) =>
 	must(r.panes.find((p) => p.label === label)?.session);
 const pidOf = (r: SessionCaseRecord, label: string) =>
@@ -378,25 +386,95 @@ describe("each condition of each fact", () => {
 				Object.assign(must(c), { actual: "", expected: "" });
 			},
 		]);
-		facts["run.loopback.stale-not-live"] = [
-			["loopback.stale.candidate.state", "detached"],
+		facts["run.loopback.young-dead-socket-kept"] = [
+			["loopback.stale.young.state", "detached"],
+			["loopback.stale.young.state", "absent"],
+			["loopback.stale.young.exit", 142],
+			["loopback.stale.young.socket_after", "absent"],
+			["loopback.stale.young.age", 10],
+			["loopback.stale.young.age", null],
+			["loopback", null],
 		];
-		facts["run.loopback.stale-parity"] = [
-			["loopback.stale.candidate.output_sha256", "ab".repeat(32)],
-			["loopback.stale.candidate.exit", 2],
-			["loopback.stale.candidate.socket_after", "socket"],
-			[
-				"a listing that hung past its limit in both apps",
-				(r: Seen) => {
-					const s = must(must(r.loopback).stale);
-					s.candidate.exit = 142;
-					s.release.exit = 142;
-				},
-			],
+		facts["run.loopback.old-dead-socket-removed"] = [
+			["loopback.stale.old.state", "detached"],
+			["loopback.stale.old.state", "absent"],
+			["loopback.stale.old.exit", 142],
+			["loopback.stale.old.socket_after", "socket"],
+			["loopback.stale.old.age", 9],
+			["loopback.stale.old.age", null],
 			["loopback", null],
 		];
 		expect(missedEdits(LOOPBACK, () => good(LOOPBACK), facts)).toEqual([]);
 	});
+});
+
+describe("the listings of a dead session's socket", () => {
+	const zmx = join(ROOT, "yen-terminal/customizations/vendor/zmx/zmx");
+	const HELPER = "lib/list-pane-sessions.sh";
+	const roots: string[] = [];
+	afterAll(() => {
+		for (const dir of roots) rmSync(dir, { force: true, recursive: true });
+	});
+	/** The 2 facts, from the guest's own script on this tree's CLI and the real zmx. */
+	const factsOf = (control: boolean, helper = (text: string) => text) => {
+		// A socket path has at most 103 bytes.
+		const dir = realpathSync(mkdtempSync("/tmp/yds-"));
+		roots.push(dir);
+		const app = new CliBundle(mkdir(dir, "stage/candidate"));
+		const lib = join(app.resources, HELPER);
+		const text = readFileSync(lib, "utf8");
+		writeFileSync(lib, helper(text));
+		cpSync(zmx, join(app.resources, "bin/zmx"));
+		mkdir(dir, "sv");
+		mkdir(dir, "se");
+		const exe = join(app.contents, "MacOS/yen");
+		app.script(exe, "exit 1");
+		const run = spawnSync("/bin/sh", ["-s"], {
+			encoding: "utf8",
+			input: staleListScript(control)
+				.replaceAll("/Users/Shared/yen-run", dir)
+				.replaceAll("/Applications/YEN.app", dirname(app.contents)),
+		});
+		expect([run.status, run.stderr]).toEqual([0, ""]);
+		const markers = new Map(
+			run.stdout
+				.split("\n")
+				.filter((l) => l.includes("="))
+				.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
+		);
+		expect(markers.get("marker")).toBe("se-stale");
+		const r = good(LOOPBACK);
+		must(r.loopback).stale = staleOf(markers);
+		return Object.fromEntries(
+			judge(r, planOf(LOOPBACK))
+				.filter((f) => f.fact.includes("dead-socket"))
+				.map((f) => [f.fact, f.holds]),
+		);
+	};
+	const result = (young: boolean, old: boolean) => ({
+		"young-dead-socket-kept": young,
+		"old-dead-socket-removed": old,
+	});
+
+	test("hold for this tree's CLI, and both fail when the daemon lives", () => {
+		requireGeneratedPath(
+			zmx,
+			"the dead-socket listings",
+			"run scripts/48-vendor-zmx.sh",
+		);
+		expect(factsOf(false)).toEqual(result(true, true));
+		expect(factsOf(true)).toEqual(result(false, false));
+	}, 60_000);
+
+	test("fail for a CLI that removes a young socket, or keeps an old one", () => {
+		const aged = (seconds: string) => (text: string) => {
+			expect(text).toContain(">= 10 ))");
+			return text.replace(">= 10 ))", `>= ${seconds} ))`);
+		};
+		// With the socket gone, the second listing has nothing to list.
+		expect(factsOf(false, aged("0"))).toEqual(result(false, false));
+		expect(factsOf(false, aged("3600"))).toEqual(result(true, false));
+	}, 60_000);
 });
 
 describe("the check of the records", () => {
@@ -630,30 +708,22 @@ describe("the markers of the steps", () => {
 		});
 	});
 
-	test("each app's listing of the stale socket is its own", () => {
+	test("the listings of the young and the old dead socket are their own", () => {
 		const got = staleOf(
 			kv({
-				installed_sha256: "ab".repeat(32),
-				running_pid: "none",
-				stale_release_exit: "0",
-				stale_release_state: "absent",
-				stale_release_sha256: "cd".repeat(32),
-				stale_release_socket: "absent",
-				stale_candidate_exit: "0",
-				stale_candidate_state: "detached",
-				stale_candidate_sha256: "cd".repeat(32),
-				stale_candidate_socket: "socket",
+				stale_young_age: "0",
+				stale_young_exit: "0",
+				stale_young_state: "unreachable",
+				stale_young_socket: "socket",
+				stale_old_age: "none",
+				stale_old_exit: "142",
+				stale_old_state: "absent",
+				stale_old_socket: "absent",
 			}),
 		);
-		expect(got.release).toEqual({
-			exit: 0,
-			state: "absent",
-			output_sha256: "cd".repeat(32),
-			socket_after: "absent",
-		});
-		expect(got.candidate).toMatchObject({
-			state: "detached",
-			socket_after: "socket",
+		expect(got).toEqual({
+			young: { age: 0, exit: 0, state: "unreachable", socket_after: "socket" },
+			old: { age: null, exit: 142, state: "absent", socket_after: "absent" },
 		});
 	});
 });

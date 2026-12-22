@@ -803,7 +803,7 @@ class SimulatedClone implements Steps {
 	 * The loopback script's checks as a CLI that keeps the remote attach
 	 * contract gives them, and the control's breaks: the trusted key for the
 	 * unknown host, the refusing jump host, no session, a live session under
-	 * the missing id, and a live socket in the candidate's home.
+	 * the missing id, and a daemon that lives behind the listed socket.
 	 */
 	loopback(control: boolean): void {
 		this.advance(60);
@@ -828,17 +828,17 @@ class SimulatedClone implements Steps {
 					return [label, { actual: broken[label] ?? want, expected: want }];
 				}),
 		);
-		const stale = (live: boolean) => ({
+		const listed = (age: number) => ({
+			age,
 			exit: 0,
-			state: live ? "detached" : "absent",
-			output_sha256: sha256(live ? "live" : "stale"),
-			socket_after: live ? "socket" : "absent",
+			state: control ? "detached" : "unreachable",
+			socket_after: control || age < 10 ? "socket" : "absent",
 		});
 		this.seen.loopback = {
 			...this.place(),
 			exit: control ? 1 : 0,
 			checks,
-			stale: { release: stale(false), candidate: stale(control) },
+			stale: { young: listed(0), old: listed(60) },
 		};
 	}
 
