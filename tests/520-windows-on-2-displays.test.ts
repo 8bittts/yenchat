@@ -1,0 +1,152 @@
+import { afterAll, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// Runs the shipped window placement code on 2 made-up displays: a laptop
+// display, and a larger one to its left that starts 54 points higher.
+
+const inherited = "yen-app/inherited/macos/Sources";
+const overlay = "yen-terminal/overlays/macos/Sources";
+const root = mkdtempSync(join(tmpdir(), "yen-2-displays-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+
+/** The declaration that starts with `head`, to the brace that closes it. */
+function declaration(path: string, head: string): string {
+	const source = read(path);
+	const at = source.indexOf(head);
+	expect(at, `${head} in ${path}`).toBeGreaterThan(0);
+	const start = source.lastIndexOf("\n", at) + 1;
+	const indent = source.slice(start, at).match(/^[\t ]*/)?.[0] ?? "";
+	const end = source.indexOf(`\n${indent}}\n`, at);
+	expect(end).toBeGreaterThan(at);
+	return `${source.slice(start, end)}\n${indent}}\n`;
+}
+
+const displays = `
+import AppKit
+
+/// Stands in for AppKit's class, which knows only the real displays.
+final class NSScreen: Equatable {
+    static var screens: [NSScreen] = [laptop, desk]
+    static var main: NSScreen? { screens.first }
+    let frame: NSRect, visibleFrame: NSRect, displayID: UInt32?
+    init(_ frame: NSRect, menuBar: CGFloat, id: UInt32) {
+        self.frame = frame
+        visibleFrame = NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height - menuBar)
+        displayID = id
+    }
+    static func == (a: NSScreen, b: NSScreen) -> Bool { a === b }
+}
+
+let laptop = NSScreen(NSRect(x: 0, y: 0, width: 1800, height: 1169), menuBar: 39, id: 1)
+let desk = NSScreen(NSRect(x: -1920, y: 54, width: 1920, height: 1080), menuBar: 30, id: 5)
+
+/// Stands in for AppKit's class: a frame, a 32 point title bar, and the
+/// display that holds most of it.
+class NSWindow {
+    var frame: NSRect
+    var isVisible = true
+    var alphaValue: CGFloat = 1
+    init(_ frame: NSRect) { self.frame = frame }
+    var screen: NSScreen? {
+        NSScreen.screens.map { ($0, $0.frame.intersection(frame)) }
+            .filter { !$0.1.isEmpty }
+            .max { $0.1.width * $0.1.height < $1.1.width * $1.1.height }?.0
+    }
+    func setFrame(_ frame: NSRect, display: Bool) { self.frame = frame }
+    func setFrameOrigin(_ point: NSPoint) { frame.origin = point }
+    func setFrameTopLeftPoint(_ point: NSPoint) { frame.origin = NSPoint(x: point.x, y: point.y - frame.height) }
+    func setContentSize(_ size: NSSize) {
+        let top = frame.maxY
+        frame.size = NSSize(width: size.width, height: size.height + 32)
+        frame.origin.y = top - frame.height
+    }
+    func frameRect(forContentRect content: NSRect) -> NSRect {
+        NSRect(x: content.minX, y: content.minY, width: content.width, height: content.height + 32)
+    }
+    func cascadeTopLeft(from point: NSPoint) -> NSPoint {
+        if point != .zero { setFrameTopLeftPoint(point) }
+        return NSPoint(x: frame.minX + 29, y: frame.maxY - 29)
+    }
+}
+
+func say(_ name: String, _ frame: NSRect) {
+    print(name, [frame.minX, frame.minY, frame.width, frame.height].map { String(Int($0)) }.joined(separator: ","))
+}
+func say(_ name: String, _ screen: NSScreen?) {
+    print(name, screen === laptop ? "laptop" : screen === desk ? "desk" : "none")
+}
+`;
+
+/** Compiles the shipped parts with a small main program and returns its lines. */
+function run(name: string, shipped: string[], main: string): string[] {
+	const folder = mkdtempSync(join(root, `${name}-`));
+	const files = [
+		["displays.swift", displays],
+		["shipped.swift", `import AppKit\n${shipped.join("\n")}`],
+		["main.swift", `import AppKit\n${main}`],
+	].map(([file, text]) => {
+		const path = join(folder, file as string);
+		writeFileSync(path, text as string);
+		return path;
+	});
+	const binary = join(folder, "run");
+	const built = spawnSync(
+		"/usr/bin/xcrun",
+		[
+			"swiftc",
+			"-swift-version",
+			"5",
+			"-suppress-warnings",
+			"-module-cache-path",
+			join(root, "modules"),
+			"-o",
+			binary,
+			...files,
+		],
+		{ encoding: "utf8" },
+	);
+	expect(built.status, built.stderr).toBe(0);
+	const ran = spawnSync(binary, [], { encoding: "utf8" });
+	expect(ran.status, ran.stderr).toBe(0);
+	return ran.stdout.trim().split("\n");
+}
+
+const placement = () =>
+	read(`${overlay}/Features/Terminal/GeometryClamp.swift`);
+
+test("a window comes back on the display it was last on", () => {
+	const lines = run(
+		"restore",
+		[placement(), read(`${inherited}/Helpers/LastWindowPosition.swift`)],
+		`
+final class Memory: UserDefaults {
+    var values: [String: Any] = [:]
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+    override func array(forKey key: String) -> [Any]? { values[key] as? [Any] }
+}
+extension UserDefaults { static let yen: UserDefaults = Memory() }
+func restored(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> NSRect {
+    UserDefaults.yen.set([x, y, width, height], forKey: "NSWindowLastPosition")
+    let window = NSWindow(NSRect(x: 10, y: 10, width: 800, height: 600))
+    LastWindowPosition.shared.restore(window)
+    return window.frame
+}
+say("desk", restored(-1700, 120, 1500, 960))
+say("wider-than-laptop", restored(-1910, 60, 1900, 1040))
+say("mostly-desk", restored(-900, 120, 1000, 700))
+NSScreen.screens = [laptop]
+say("desk-gone", restored(-1910, 60, 1900, 1040))
+`,
+	);
+	expect(lines).toEqual([
+		"desk -1700,120,1500,960",
+		"wider-than-laptop -1910,60,1900,1040",
+		"mostly-desk -1000,120,1000,700",
+		"desk-gone 0,60,1800,1040",
+	]);
+}, 300_000);
