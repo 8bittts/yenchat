@@ -1,16 +1,13 @@
 #!/bin/bash
 # Sparkle runtime security floor.
 #
-# Shared by yen-terminal/apply-overlays.sh (vendor time) and
-# scripts/04-verify-branding.sh (release gate, build-release.sh step 7).
+# Used by scripts/04-verify-branding.sh (release gate, build-release.sh step 7).
 #
 # WHY THIS EXISTS
 # The Sparkle updater linked into YEN comes from SPM, pinned by the
 # `XCRemoteSwiftPackageReference "Sparkle"` block in project.pbxproj. Upstream
 # Ghostty used to declare `upToNextMajorVersion` from a 2.5.1 floor, which let a
-# gitignored Package.resolved keep an older vulnerable runtime indefinitely, so
-# apply-overlays.sh patched that floor up to the audited version
-# (scripts/lib/patches/sparkle-runtime-floor.{old,new} — retired, deleted).
+# gitignored Package.resolved keep an older vulnerable runtime indefinitely.
 #
 # Upstream e8aa0986 (ghostty-org/ghostty#14082) pins `exactVersion 2.9.6`. A
 # content patch would only fight that pin, so the floor is now an ASSERTION:

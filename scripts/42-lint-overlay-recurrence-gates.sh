@@ -1,12 +1,12 @@
 #!/bin/bash
 # Recurrence gates for the Swift sources of the host app (YEN's overlays and the
-# inherited Ghostty sources) and for apply-overlays.sh.
+# inherited Ghostty sources) and for prepare-engine.sh.
 #
 # These are narrow guards for sweep follow-up work:
 # - new non-DEBUG Swift print(...) call sites require baseline review
 # - new Timer.scheduledTimer call sites either set .tolerance or require baseline review
 # - large overlay files warn only, so decomposition remains visible but non-blocking
-#   (the apply-overlays.sh applicator is line-counted under the same god-file
+#   (the prepare-engine.sh applicator is line-counted under the same god-file
 #   threshold here too, warn only)
 # - controller lookups derived from a SURFACE's window fail outside the reviewed
 #   upstream sites:
@@ -14,12 +14,12 @@
 #   so such a lookup silently resolves to no controller. Use
 #   BaseTerminalController.controller(owning:), which resolves through split-tree
 #   ownership. Window-derived lookups are legitimate and are not matched.
-# - apply-overlays.sh inline python heredocs are held at baseline zero: the inventory
-#   is intentionally empty (all patch payloads live in scripts/lib helpers), so this scan
+# - prepare-engine.sh inline python heredocs are held at baseline zero: the inventory
+#   is intentionally empty (every patch payload is a file of scripts/lib/engine-prep), so this scan
 #   is a regression tripwire that fails closed if any inline heredoc is reintroduced
 #
 # Usage: ./scripts/42-lint-overlay-recurrence-gates.sh
-#        [--sources-dir DIR] [--apply-overlays PATH] [--phase-dir DIR] [--allowlist-dir DIR]
+#        [--sources-dir DIR] [--engine-driver PATH] [--allowlist-dir DIR]
 #        [--god-file-threshold N]
 #
 # Exit: 0 when failing gates are clean, 1 on print/timer/heredoc drift.
@@ -28,14 +28,13 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SOURCES_DIR=""
-APPLY_OVERLAYS="$REPO_ROOT/yen-terminal/apply-overlays.sh"
-PHASE_DIR="$REPO_ROOT/scripts/lib/overlay-phases"
+ENGINE_DRIVER="$REPO_ROOT/yen-terminal/prepare-engine.sh"
 ALLOWLIST_DIR="$REPO_ROOT/scripts/lib/overlay-recurrence-allowlist"
 CUSTOM_ALLOWLIST_DIR=0
 GOD_FILE_THRESHOLD=1500
 
 usage() {
-    echo "Usage: $0 [--sources-dir DIR] [--apply-overlays PATH] [--phase-dir DIR] [--allowlist-dir DIR] [--god-file-threshold N]" >&2
+    echo "Usage: $0 [--sources-dir DIR] [--engine-driver PATH] [--allowlist-dir DIR] [--god-file-threshold N]" >&2
 }
 
 while [ "$#" -gt 0 ]; do
@@ -45,14 +44,9 @@ while [ "$#" -gt 0 ]; do
             SOURCES_DIR="$2"
             shift 2
             ;;
-        --apply-overlays)
+        --engine-driver)
             [ "$#" -ge 2 ] || { usage; exit 2; }
-            APPLY_OVERLAYS="$2"
-            shift 2
-            ;;
-        --phase-dir)
-            [ "$#" -ge 2 ] || { usage; exit 2; }
-            PHASE_DIR="$2"
+            ENGINE_DRIVER="$2"
             shift 2
             ;;
         --allowlist-dir)
@@ -81,9 +75,9 @@ done
 PRINT_ALLOWLIST="$ALLOWLIST_DIR/non-debug-print-sites.txt"
 TIMER_ALLOWLIST="$ALLOWLIST_DIR/timer-without-tolerance-sites.txt"
 SURFACE_OWNER_ALLOWLIST="$ALLOWLIST_DIR/surface-owner-lookup-sites.txt"
-HEREDOC_INVENTORY="$ALLOWLIST_DIR/apply-overlays-python-heredocs.txt"
+HEREDOC_INVENTORY="$ALLOWLIST_DIR/prepare-engine-python-heredocs.txt"
 
-python3 - "$REPO_ROOT" "$SOURCES_DIR" "$APPLY_OVERLAYS" "$PRINT_ALLOWLIST" "$TIMER_ALLOWLIST" "$HEREDOC_INVENTORY" "$GOD_FILE_THRESHOLD" "$CUSTOM_ALLOWLIST_DIR" "$PHASE_DIR" "$SURFACE_OWNER_ALLOWLIST" <<'PYEOF'
+python3 - "$REPO_ROOT" "$SOURCES_DIR" "$ENGINE_DRIVER" "$PRINT_ALLOWLIST" "$TIMER_ALLOWLIST" "$HEREDOC_INVENTORY" "$GOD_FILE_THRESHOLD" "$CUSTOM_ALLOWLIST_DIR" "$SURFACE_OWNER_ALLOWLIST" <<'PYEOF'
 from __future__ import annotations
 
 import bisect
@@ -93,14 +87,13 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 repo_root = Path(sys.argv[1]).resolve()
-apply_overlays = Path(sys.argv[3]).resolve()
+engine_driver = Path(sys.argv[3]).resolve()
 print_allowlist_path = Path(sys.argv[4]).resolve()
 timer_allowlist_path = Path(sys.argv[5]).resolve()
 heredoc_inventory_path = Path(sys.argv[6]).resolve()
 god_file_threshold = int(sys.argv[7])
 custom_allowlist_dir = sys.argv[8] == "1"
-phase_dir = Path(sys.argv[9]).resolve()
-surface_owner_allowlist_path = Path(sys.argv[10]).resolve()
+surface_owner_allowlist_path = Path(sys.argv[9]).resolve()
 
 # The two source folders of yen-app/YEN.xcodeproj, each with a floor below its
 # current file count, so neither can drop out of the scan behind the other.
@@ -352,17 +345,10 @@ for sources_dir in sources_dirs:
         print(f"SKIP swift-scan: no .swift sources under {sources_dir} (applicator gates only)")
     SWIFT_SOURCES.extend(found)
 
-if not apply_overlays.exists():
-    print(f"X Overlay recurrence gates: applicator not found at {apply_overlays}")
+if not engine_driver.exists():
+    print(f"X Overlay recurrence gates: applicator not found at {engine_driver}")
     print("  The heredoc inventory gate cannot pass over a missing subject.")
     sys.exit(1)
-
-
-phase_files = sorted(phase_dir.glob("*.sh"))
-if not phase_files:
-    print(f"X Overlay recurrence gates: phase scan matched zero scripts at {phase_dir}")
-    sys.exit(1)
-overlay_shell_files = [apply_overlays, *phase_files, *sorted((repo_root / "scripts/lib").glob("overlay-*.sh"))]
 
 
 def scan_prints(path: Path) -> list[tuple[str, int, str]]:
@@ -533,9 +519,8 @@ for swift_path in SWIFT_SOURCES:
 
 # The overlay applicator is a shell script, not a Swift source, so swift_files()
 # never covers it. Line-count it under the same god-file threshold so its growth
-# stays visible after B2 DRY'd the ~45 patch call sites — warn only, never a hard
-# failure, matching the Swift god-file gate above.
-for shell_path in overlay_shell_files:
+# stays visible: warn only, never a hard failure, matching the Swift god-file gate above.
+for shell_path in [engine_driver]:
     shell_line_count = len(shell_path.read_text(encoding="utf-8").splitlines())
     if shell_line_count > god_file_threshold:
         line_count_warnings.append(
@@ -598,16 +583,15 @@ if strict_allowlist:
     )
 
 # Baseline-zero tripwire: the inventory is intentionally empty, so any inline
-# python heredoc reintroduced into apply-overlays.sh trips this gate.
+# python heredoc reintroduced into prepare-engine.sh trips this gate.
 heredoc_counts: Counter[str] = Counter()
-for shell_path in overlay_shell_files:
-    heredoc_counts.update(scan_heredocs(shell_path))
+heredoc_counts.update(scan_heredocs(engine_driver))
 for target in sorted(set(heredoc_counts) | set(heredoc_inventory)):
     actual = heredoc_counts.get(target, 0)
     expected = heredoc_inventory.get(target, 0)
     if actual != expected:
         failures.append(
-            f"apply-overlays Python heredoc inventory drift: {target} count {actual} baseline {expected}"
+            f"prepare-engine Python heredoc inventory drift: {target} count {actual} baseline {expected}"
         )
 
 if print_errors:
@@ -620,10 +604,10 @@ if timer_errors:
 else:
     print("OK Timer tolerance gate clean")
 
-if any(line.startswith("apply-overlays Python heredoc inventory drift") for line in failures):
+if any(line.startswith("prepare-engine Python heredoc inventory drift") for line in failures):
     pass
 else:
-    print(f"OK apply-overlays Python heredoc inventory clean; scanned {len(overlay_shell_files)} shell files")
+    print(f"OK prepare-engine Python heredoc inventory clean")
 
 if surface_owner_drift:
     pass

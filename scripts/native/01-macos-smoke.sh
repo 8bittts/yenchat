@@ -95,8 +95,10 @@ case "$MODE" in
             exit 1
         fi
 
-        echo "Syncing overlays into ghostty mirror..."
-        bash "$YEN_TERMINAL_ROOT/apply-overlays.sh"
+        # YEN.xctestplan points the test host here, so that it opens no folder
+        # that macOS guards with a prompt.
+        mkdir -p /tmp/YEN
+        [ -f /tmp/YEN/testing_config.yen ] || echo "working-directory = /tmp/YEN" > /tmp/YEN/testing_config.yen
 
         echo "Linting SwiftUI view-modifier hygiene..."
         bash "$REPO_ROOT/scripts/41-lint-swift-view-modifiers.sh"

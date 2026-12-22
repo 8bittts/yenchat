@@ -193,6 +193,10 @@ run_component_xcode_regression() {
                     | grep -Eo '[0-9]+' \
                     | awk '{t+=$1} END {print t+0}'
             }
+            # YEN.xctestplan points the test host here, so that it opens no folder
+            # that macOS guards with a prompt.
+            mkdir -p /tmp/YEN
+            [ -f /tmp/YEN/testing_config.yen ] || echo "working-directory = /tmp/YEN" > /tmp/YEN/testing_config.yen
             if ! xcodebuild "${XCODE_TEST_ARGS[@]}" build-for-testing >/dev/null 2>&1; then
                 fail "Workspace macOS regression build failed (targeted xcodebuild build-for-testing)"
             else

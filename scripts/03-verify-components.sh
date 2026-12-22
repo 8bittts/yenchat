@@ -99,9 +99,7 @@ done < <(find "$REPO_ROOT/yen-cli" -name "*.sh" -type f 2>/dev/null || true)
 # Check extensionless scripts that the normal find glob misses.
 BASH4_SCAN_FILES=(
     "$REPO_ROOT/yen-cli/bin/yen"
-    "$REPO_ROOT/yen-terminal/apply-overlays.sh"
-    "$REPO_ROOT"/scripts/lib/overlay-*.sh
-    "$REPO_ROOT"/scripts/lib/overlay-phases/*.sh
+    "$REPO_ROOT/yen-terminal/prepare-engine.sh"
     "$REPO_ROOT"/scripts/lib/build-release-phases/*.sh
     "$REPO_ROOT/scripts/lib/build-cleanup.sh"
     "$REPO_ROOT"/scripts/lib/finalize-build-phases/*.sh
@@ -799,7 +797,7 @@ fi
 # Check: Overlay recurrence gates (prints, timers, god-files, patch heredocs)
 # ============================================================================
 if ! OVERLAY_RECURRENCE_LINT_OUT="$(bash "$REPO_ROOT/scripts/42-lint-overlay-recurrence-gates.sh" 2>&1)"; then
-    fail "Overlay recurrence gates failed (non-DEBUG prints, timer tolerance, or apply-overlays heredoc drift)"
+    fail "Overlay recurrence gates failed (non-DEBUG prints, timer tolerance, or prepare-engine heredoc drift)"
     DETAILS="$DETAILS\n$OVERLAY_RECURRENCE_LINT_OUT"
     gate_unit_skipped overlay-recurrence "lint reported failures"
 else

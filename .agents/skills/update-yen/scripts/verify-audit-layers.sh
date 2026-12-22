@@ -19,7 +19,7 @@
 # It now requires the audit log the signature always advertised, and each
 # required layer must carry its own marker line with a non-empty finding:
 #
-#   LAYER 1: overlays applied clean, 0 patched / 50 idempotent skips
+#   LAYER 1: engine prepared clean, 0 applied / 24 already in place
 #   LAYER 2: no upstream structural moves affecting overlay anchors
 #   ...
 #
@@ -120,7 +120,7 @@ fi
 # --- Preflight: tools the audit depends on ------------------------------------
 echo "Preflight: audit tooling"
 for tool_path in \
-    "yen-terminal/apply-overlays.sh" \
+    "yen-terminal/prepare-engine.sh" \
     "scripts/04-verify-branding.sh" \
     "scripts/03-verify-components.sh" \
     "_docs/04-security.md" \
@@ -135,7 +135,7 @@ do
     # source vendor.
     case "$vendor_type:$tool_path" in
         source:*) ;;
-        *:yen-terminal/apply-overlays.sh|*:yen-app/*|*:scripts/lib/host-app.sh|*:scripts/rebuild/*) continue ;;
+        *:yen-terminal/prepare-engine.sh|*:yen-app/*|*:scripts/lib/host-app.sh|*:scripts/rebuild/*) continue ;;
     esac
     if [ -f "${REPO_ROOT}/${tool_path}" ]; then
         note_pass "${tool_path}"

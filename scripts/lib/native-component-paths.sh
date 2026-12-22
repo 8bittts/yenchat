@@ -8,13 +8,10 @@ is_component_xcode_relevant_path() {
         yen-app/*|\
         scripts/lib/host-app.sh|\
         yen-terminal/overlays/macos/*|\
-        yen-terminal/overlays/patches/*|\
         yen-terminal/overlays/build.zig|\
         yen-terminal/overlays/src/*|\
-        yen-terminal/apply-overlays.sh|\
-        scripts/lib/overlay-*|\
-        scripts/lib/patches/*|\
-        scripts/lib/patch-file.py|\
+        yen-terminal/prepare-engine.sh|\
+        scripts/lib/engine-prep/*|\
         scripts/lib/native-component-paths.sh|\
         yen-terminal/.ghostty-baseline|\
         yen-terminal/VENDOR_INFO.txt)

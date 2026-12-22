@@ -166,9 +166,6 @@ if [ -n "$USER_DOCS_MATCHES" ]; then
     add_issue "In-app docs contain Ghostty lineage tokens ($LINEAGE_MATCH_COUNT matches; first: $FIRST_LINEAGE_MATCH)"
 fi
 
-# Check 9: YENCustomResources.zig
-[ ! -f "overlays/src/build/YENCustomResources.zig" ] && add_issue "YENCustomResources.zig not found"
-
 # Check 11: Sparkle integration
 if subject_present f "overlays/macos/Sources/Features/Update/UpdateController.swift"; then
     grep -q "SPUStandardUpdaterController\|SPUUpdater" overlays/macos/Sources/Features/Update/UpdateController.swift || add_issue "UpdateController not using Sparkle API"
@@ -355,9 +352,8 @@ if subject_present f "$HOST_PROJECT"; then
     grep -q 'Features/App Intents/YENIntentError.swift' "$HOST_PROJECT" && add_issue "pbxproj still references deleted YENIntentError.swift"
     grep -q 'Features/Settings/SettingsView.swift' "$HOST_PROJECT" && add_issue "pbxproj still references deleted SettingsView.swift"
     # Check 15b: Sparkle runtime security floor (release-time tripwire).
-    # apply-overlays.sh asserts the same floor at vendor time; repeating it here
-    # makes it a shipping gate, so a pbxproj edited after the vendor run cannot
-    # ship a downgraded or unpinned updater. See scripts/lib/sparkle-runtime-floor.sh.
+    # The host project pins the version; this gate stops a release whose project
+    # names a downgraded or unpinned updater. See scripts/lib/sparkle-runtime-floor.sh.
     SPARKLE_FLOOR_RESULT="$(assert_sparkle_runtime_floor "$HOST_PROJECT" "$SPARKLE_RUNTIME_FLOOR" 2>&1)" \
         || add_issue "$(printf '%s\n' "$SPARKLE_FLOOR_RESULT" | sed -n '1s/^[[:space:]]*ERROR: //p')"
     # These upstream-named files are ordinary members of a synchronized root
