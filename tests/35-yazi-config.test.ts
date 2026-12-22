@@ -1,8 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	chmodSync,
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -12,1085 +10,526 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-declare const Bun: {
-	TOML: {
-		parse: (source: string) => unknown;
-	};
-};
+// The file browser's config and its preview plugins (_docs/14-file-browser.md).
+// The keys, openers and previewers below are what a user of the browser sees;
+// tests/438 checks that every name and program in the config exists. Each
+// plugin runs here under `lua` with stand-ins for Yazi's API. A stand-in cannot
+// show a changed Yazi API, so a vendor update also needs a look at the browser.
 
-const repoRoot = process.cwd();
-const keymapPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/keymap.toml",
-);
-const themePath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/theme.toml",
-);
-const yaziConfigPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/yazi.toml",
-);
-const yaziArchiveNativePluginPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/plugins/archive-native.yazi/main.lua",
-);
-const yaziSvgNativePluginPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/plugins/svg-native.yazi/main.lua",
-);
-const yaziVideoNativePluginPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/plugins/video-native.yazi/main.lua",
-);
-const yaziPdfNativePluginPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/plugins/pdf-native.yazi/main.lua",
-);
-const yenVidThumbSourcePath = join(repoRoot, "yen-vidthumb/main.swift");
-const yenPdfThumbSourcePath = join(repoRoot, "yen-pdfthumb/main.swift");
-const yaziCodeGuardPluginPath = join(
-	repoRoot,
-	"yen-terminal/customizations/yazi-config/plugins/code-guard.yazi/main.lua",
-);
-const browsePath = join(repoRoot, "yen-terminal/customizations/bin/browse");
-const quickLookPath = join(
-	repoRoot,
-	"yen-terminal/customizations/bin/yen-quicklook",
-);
-const yaziEditPath = join(
-	repoRoot,
-	"yen-terminal/customizations/bin/yen-yazi-edit",
-);
-const zshIntegrationPath = join(
-	repoRoot,
-	"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh",
-);
-const bashIntegrationPath = join(
-	repoRoot,
-	"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
-);
-const verifyComponentsScriptPath = join(
-	repoRoot,
-	"scripts/03-verify-components.sh",
-);
-const detectFailuresScriptPath = join(
-	repoRoot,
-	"scripts/05-detect-failures.sh",
-);
-const bundleResourcesScriptPath = join(
-	repoRoot,
-	"scripts/lib/bundle-resource-phases/03-binaries.sh",
-);
+setDefaultTimeout(30_000);
 
-const yaziTest = test;
+const CONFIG = join(
+	import.meta.dir,
+	"../yen-terminal/customizations/yazi-config",
+);
+const plugin = (name: string) =>
+	JSON.stringify(join(CONFIG, `plugins/${name}.yazi/main.lua`));
 
-const LEGACY_TOP_LEVEL_THEME_KEYS = ["completion"];
-const LEGACY_MGR_THEME_KEYS = [
-	"hovered",
-	"tab_active",
-	"tab_inactive",
-	"tab_width",
-];
-const LEGACY_ICON_THEME_KEYS = ["prepend_rules", "append_rules"];
+type Rule = Record<string, unknown>;
+const parse = (file: string) =>
+	Bun.TOML.parse(readFileSync(join(CONFIG, file), "utf8")) as Record<
+		string,
+		Record<string, Rule[]>
+	>;
 
-function parseToml(path: string) {
-	return Bun.TOML.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-}
+describe("the file browser's config", () => {
+	const yazi = parse("yazi.toml");
+	const previewers = yazi.plugin?.prepend_previewers ?? [];
+	/** The plugin of the first previewer rule with this url or mime text; Yazi runs the first match. */
+	const at = (key: "mime" | "url", text: string) =>
+		previewers.findIndex((r) => String(r[key] ?? "").includes(text));
 
-function runLuaScript(script: string) {
-	return spawnSync("lua", ["-"], {
+	test("the YEN keys run what the manual says", () => {
+		const keys = parse("keymap.toml").mgr?.prepend_keymap ?? [];
+		const table = keys.map((k) => [
+			[k.on].flat().join(" "),
+			[k.run].flat().join("; "),
+		]);
+		expect(Object.fromEntries(table)).toEqual({
+			"<Space>": "shell --orphan -- yen-quicklook %h >/dev/null 2>&1",
+			"<Tab>": "toggle; arrow 1",
+			"?": "help",
+			"~": "cd ~",
+			e: "shell --block -- yen-yazi-edit %h",
+			"g o": "shell --orphan -- open -- %h",
+			"g r": "shell --orphan -- open -R -- %h",
+			s: "plugin search-guard fd",
+			S: "plugin search-guard rg",
+		});
+	});
+
+	test("Enter shows a text file in the pager, and a bulk rename opens in the editor", () => {
+		expect(yazi.opener?.view?.map((r) => [r.run, r.block])).toEqual([
+			["less -R -+F -- %s", true],
+		]);
+		expect(yazi.opener?.edit?.map((r) => [r.run, r.block])).toEqual([
+			["yen-yazi-edit %s", true],
+		]);
+		const rules = yazi.open?.prepend_rules ?? [];
+		const use = (key: string, value: string) =>
+			rules.find((r) => r[key] === value)?.use;
+		expect(use("url", "bulk-create.txt")).toBe("edit");
+		expect(use("url", "bulk-rename.txt")).toBe("edit");
+		expect(use("mime", "text/*")).toEqual(["view", "edit", "reveal"]);
+		expect(use("url", "*.ndjson")).toEqual(["view", "edit", "reveal"]);
+	});
+
+	test("each kind of file reaches YEN's own previewer", () => {
+		const run = (key: "mime" | "url", text: string) =>
+			previewers[at(key, text)]?.run;
+		expect({
+			archive: run("mime", "zip"),
+			json: run("mime", "json"),
+			ndjson: run("url", "*.ndjson"),
+			pdf: run("mime", "application/pdf"),
+			svg: run("mime", "image/svg+xml"),
+			text: run("mime", "text/*"),
+			video: run("mime", "video/*"),
+		}).toEqual({
+			archive: "archive-native",
+			json: "code-guard",
+			ndjson: "code-guard",
+			pdf: "pdf-native",
+			svg: "svg-native",
+			text: "code-guard",
+			video: "video-native",
+		});
+	});
+
+	test("a .svgz file is a picture, not a gzip archive", () => {
+		const svgz = at("url", "*.svgz");
+		expect(previewers[svgz]?.run).toBe("svg-native");
+		expect(at("mime", "gzip")).toBeGreaterThan(svgz);
+	});
+
+	// Yazi ignores a section or a rule key it does not know, so a color goes missing without an error.
+	test("the theme uses only the names this Yazi reads", () => {
+		const theme = parse("theme.toml");
+		expect(Object.keys(theme).sort()).toEqual([
+			"cmp",
+			"confirm",
+			"filetype",
+			"flavor",
+			"help",
+			"icon",
+			"indicator",
+			"input",
+			"mgr",
+			"notify",
+			"pick",
+			"spot",
+			"status",
+			"tabs",
+			"tasks",
+			"which",
+		]);
+		expect(Object.keys(theme.tabs ?? {})).toEqual(["active", "inactive"]);
+		expect(Object.keys(theme.mgr ?? {}).sort()).toEqual([
+			"border_style",
+			"border_symbol",
+			"count_copied",
+			"count_cut",
+			"count_selected",
+			"cwd",
+			"find_keyword",
+			"find_position",
+			"marker_copied",
+			"marker_cut",
+			"marker_selected",
+		]);
+		expect(Object.keys(theme.icon ?? {})).toEqual([
+			"prepend_globs",
+			"append_globs",
+		]);
+		const rules = theme.filetype?.rules ?? [];
+		expect(rules.length).toBeGreaterThan(0);
+		expect(rules.filter((r) => !("url" in r) && !("mime" in r))).toEqual([]);
+	});
+
+	test("the mouse reports no motion", () => {
+		expect(yazi.mgr?.mouse_events as unknown).toEqual([
+			"click",
+			"scroll",
+			"touch",
+		]);
+	});
+});
+
+describe("Space on a file with no media extension", () => {
+	/** The program yen-quicklook starts for a file of this macOS type. */
+	function shownBy(type: string): string {
+		const dir = mkdtempSync(join(tmpdir(), "yen-quicklook-test-"));
+		try {
+			const bin = join(dir, "bin");
+			mkdirSync(bin);
+			const stub = (name: string, body: string) =>
+				writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`, {
+					mode: 0o755,
+				});
+			stub("mdls", `echo '${type}'`);
+			for (const name of ["open", "qlmanage"])
+				stub(name, `echo "${name} $*" >> '${dir}/calls'`);
+			const file = join(dir, "clip");
+			writeFileSync(file, "x");
+			const r = spawnSync(join(CONFIG, "../bin/yen-quicklook"), [file], {
+				encoding: "utf8",
+				env: {
+					HOME: dir,
+					NODE_ENV: "test",
+					PATH: `${bin}:/usr/bin:/bin`,
+					TMPDIR: dir,
+				},
+				timeout: 20_000,
+			});
+			expect([r.status, r.stderr]).toEqual([0, ""]);
+			return readFileSync(join(dir, "calls"), "utf8").replace(file, "FILE");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+
+	// qlmanage can crash on audio and video.
+	for (const type of ["public.movie", "public.video", "public.audio"])
+		test(`opens a ${type} in its player`, () => {
+			expect(shownBy(type)).toBe("open -- FILE\n");
+		});
+
+	test("shows any other file in Quick Look", () => {
+		expect(shownBy("public.data")).toBe("qlmanage -p -- FILE\n");
+	});
+});
+
+/** What `script` prints; the script must succeed and say nothing on standard error. */
+function lua(script: string): string {
+	const r = spawnSync("lua", ["-"], {
 		encoding: "utf8",
 		input: script,
+		timeout: 20_000,
 	});
+	expect(r.error).toBeUndefined();
+	expect([r.status, r.stderr]).toEqual([0, ""]);
+	return r.stdout;
 }
 
-// Yazi 26.9's `fs.cha` takes a Url and raises on a string or a Path. A
-// permissive stub hid three plugins that passed the wrong type, and every
-// PDF, video and archive preview showed a Lua error. `statOf` is the Lua
-// expression the stub returns.
-function strictFsChaStub(statOf: string) {
-	return `
+/**
+ * Yazi's API as the plugins use it. `stats` holds a stat per path and `answer`
+ * what a program prints or fails with; `say` prints what the plugin did.
+ * Yazi 26.9's `fs.cha` takes a Url and raises on a string or a Path: a
+ * permissive stand-in once hid three plugins that passed the wrong type, and
+ * every PDF, video and archive preview showed a Lua error.
+ */
+const API = `
+local function say(...) print(table.concat({ ... }, " ")) end
 local YaziUrl = {}
 YaziUrl.__index = YaziUrl
-YaziUrl.__tostring = function(self)
-  return self.raw
-end
-Url = function(raw)
-  return setmetatable({ raw = tostring(raw) }, YaziUrl)
-end
-fs = {
-  cha = function(target)
-    if getmetatable(target) ~= YaziUrl then
-      error("bad argument #1: expected userdata of type 'UrlBuf', got " .. type(target))
-    end
-    return ${statOf}
-  end,
-}
-`;
-}
-
-function codeGuardLuaHarness(body: string) {
-	return `
-local function read_all(path)
-  local handle = assert(io.open(path, "r"))
-  local data = assert(handle:read("*a"))
-  handle:close()
-  return data
-end
-
-local source = read_all(${JSON.stringify(yaziCodeGuardPluginPath)})
-source = source:gsub(
-  "return M",
-  "return { peek = M.peek, seek = M.seek, __test = { build_plain_lines = build_plain_lines, should_use_plain = should_use_plain } }",
-  1
-)
-
+YaziUrl.__tostring = function(self) return self.raw end
+Url = function(raw) return setmetatable({ raw = tostring(raw) }, YaziUrl) end
+stats = {}
+fs = { cha = function(target)
+  if getmetatable(target) ~= YaziUrl then
+    error("bad argument #1: expected userdata of type 'UrlBuf', got " .. type(target))
+  end
+  return stats[target.raw]
+end }
+Err = function(fmt, ...) return { err = string.format(fmt, ...) } end
+rt = { preview = { image_delay = 0, max_width = 800, max_height = 600 } }
+ui = { Text = function(items) return { items = items, area = function(self) return self end } end }
 ya = {
-  emit = function() end,
-  preview_widget = function() end,
+  clamp = function(low, value, high) return math.max(low, math.min(value, high)) end,
+  emit = function(name, args) say("emit", name, args[1]) end,
+  err = function() end,
+  file_cache = function() return Url("/cache") end,
+  image_show = function(url) say("show", tostring(url)) end,
+  preview_widget = function(_, shown) if shown then say("error", shown.err) end end,
+  sleep = function() end,
 }
-ui = {
-  Text = function(items)
-    return {
-      items = items,
-      area = function(self, _)
-        return self
-      end,
-    }
-  end,
-}
-${strictFsChaStub("{ len = 0, mtime = 1, mode = 33188 }")}
-cx = {
-  active = {
-    preview = { skip = 0 },
-  },
-}
-
-local plugin = assert(load(source, "@code-guard.yazi"))()
-
-${body}
+answer = function() return "" end
+Command = setmetatable({ PIPED = 1 }, { __call = function(_, name)
+  local words = { name }
+  local c = {}
+  function c:arg(word) words[#words + 1] = word; return self end
+  function c:stdout() return self end
+  function c:stderr() return self end
+  function c:output()
+    local line = table.concat(words, " ")
+    say("run", line)
+    local printed, failure = answer(line)
+    return { status = { success = failure == nil, code = failure and 1 or 0 }, stdout = printed, stderr = failure }
+  end
+  return c
+end })
 `;
-}
 
-function videoPluginLuaHarness(body: string) {
-	return `
-local function read_all(path)
-  local handle = assert(io.open(path, "r"))
-  local data = assert(handle:read("*a"))
-  handle:close()
-  return data
+describe("a preview that a helper draws", () => {
+	const RENDER = {
+		"/a.mp4": "run yen-vidthumb /a.mp4 /cache --max-width 800 --max-height 600",
+		"/a.pdf":
+			"run yen-pdfthumb /a.pdf /cache --page 0 --max-width 800 --max-height 600",
+		"/a.svg": "run yen-svgthumb /a.svg /cache.png --max-dimension 800",
+	};
+	const CASES = [
+		["video-native", "/a.mp4", "/cache"],
+		["pdf-native", "/a.pdf", "/cache"],
+		["svg-native", "/a.svg", "/cache.png"],
+	] as const;
+	/** What each peek of `path` at these skips does; `before` runs ahead of the first. */
+	const peeks = (name: string, path: string, before: string, skips = [0]) =>
+		lua(`${API}
+stats["${path}"] = { len = 1, mtime = 2, mode = 33188 }
+local M = dofile(${plugin(name)})
+local function peek(skip)
+  M:peek({ skip = skip, area = {}, file = { path = "${path}", url = "${path}" } })
 end
+${before}
+${skips.map((s) => `peek(${s})`).join("\n")}`)
+			.trimEnd()
+			.split("\n")
+			.filter((line) => !line.endsWith("--pages"));
+	const renders = (cache: string) =>
+		`answer = function(line) if line:find("/cache") then stats["${cache}"] = { len = 9 } end; return "12" end`;
 
-local source = read_all(${JSON.stringify(yaziVideoNativePluginPath)})
-source = source:gsub(
-  "return M",
-  "return { __test = { duration_for = duration_for } }",
-  1
-)
+	for (const [name, path, cache] of CASES) {
+		test(`${name} renders at the pane's preview size, once, and shows the image`, () => {
+			expect(peeks(name, path, renders(cache), [0, 0])).toEqual([
+				RENDER[path],
+				`show ${cache}`,
+				`show ${cache}`,
+			]);
+		});
 
-current_stat = { len = 1, mtime = 2, mode = 33188 }
-output_calls = 0
+		test(`${name} renders again over an empty image`, () => {
+			const before = `stats["${cache}"] = { len = 0 }\n${renders(cache)}`;
+			expect(peeks(name, path, before)).toEqual([
+				RENDER[path],
+				`show ${cache}`,
+			]);
+		});
 
-${strictFsChaStub("current_stat")}
+		test(`${name} shows the helper's error and no image when the render fails`, () => {
+			const out = peeks(
+				name,
+				path,
+				'answer = function(line) if line:find("/cache") then return "", "bad file" end; return "12" end',
+			);
+			expect(out).toHaveLength(2);
+			expect(out[0]).toBe(RENDER[path]);
+			expect(out[1]).toStartWith("error ");
+			expect(out[1]).toContain("bad file");
+		});
+	}
 
-Command = setmetatable({ PIPED = "piped" }, {
-  __call = function(_, _)
-    return {
-      arg = function(self, _)
-        return self
-      end,
-      stdout = function(self, _)
-        return self
-      end,
-      stderr = function(self, _)
-        return self
-      end,
-      output = function(self)
-        output_calls = output_calls + 1
-        return { status = { success = true }, stdout = "120.00" }
-      end,
-    }
-  end,
-})
-
-local plugin = assert(load(source, "@video-native.yazi"))()
-
-${body}
-`;
-}
-
-function pdfPluginLuaHarness(body: string) {
-	return `
-local function read_all(path)
-  local handle = assert(io.open(path, "r"))
-  local data = assert(handle:read("*a"))
-  handle:close()
-  return data
+	test("a video at 50 percent asks for its length once, and again when the file changes", () => {
+		const again = `answer = function(line)
+  if line:find("--duration", 1, true) then return "120.00" end
+  stats["/cache"] = { len = 9 }
 end
+peek(50); stats["/cache"] = nil; peek(50); stats["/cache"] = nil
+stats["/a.mp4"] = { len = 2, mtime = 3, mode = 33188 }`;
+		const length = "run yen-vidthumb /a.mp4 --duration";
+		const frame =
+			"run yen-vidthumb /a.mp4 /cache --seek 60.00 --max-width 800 --max-height 600";
+		expect(peeks("video-native", "/a.mp4", again, [50])).toEqual([
+			length,
+			frame,
+			"show /cache",
+			frame,
+			"show /cache",
+			length,
+			frame,
+			"show /cache",
+		]);
+	});
 
-local source = read_all(${JSON.stringify(yaziPdfNativePluginPath)})
-source = source:gsub(
-  "return M",
-  "return { __test = { page_count = page_count } }",
-  1
-)
+	test("a page past the end goes back to the last page, and the count is read again when the file changes", () => {
+		const out = lua(`${API}
+stats["/a.pdf"] = { len = 1, mtime = 2, mode = 33188 }
+answer = function() return "12\\n" end
+local M = dofile(${plugin("pdf-native")})
+local job = { skip = 40, area = {}, file = { path = "/a.pdf", url = "/a.pdf" } }
+M:peek(job); M:peek(job)
+stats["/a.pdf"] = { len = 2, mtime = 3, mode = 33188 }
+M:peek(job)`);
+		const count = "run yen-pdfthumb /a.pdf --pages";
+		expect(out.trimEnd().split("\n")).toEqual([
+			count,
+			"emit peek 11",
+			"emit peek 11",
+			count,
+			"emit peek 11",
+		]);
+	});
 
-current_stat = { len = 1, mtime = 2, mode = 33188 }
-output_calls = 0
+	test("a failed SVG render returns the error type that Yazi reads from preload", () => {
+		const out = lua(`${API}
+answer = function() return "", "bad file\\n" end
+local ok, err = dofile(${plugin("svg-native")}):preload({ file = { path = "/x.svg" } })
+print(ok, type(err), err.err)`);
+		expect(out).toEndWith("false\ttable\tSVG preview unavailable: bad file\n");
+	});
+});
 
-${strictFsChaStub("current_stat")}
-
-Command = setmetatable({ PIPED = "piped" }, {
-  __call = function(_, _)
+describe("an archive listing", () => {
+	/** A bsdtar whose listing `line(n)` gives; it counts reads and stops a runaway loop. */
+	const tar = (line: string) => `
+reads, killed = 0, false
+Command = setmetatable({ PIPED = 1 }, { __call = function()
+  local c = {}
+  function c:arg() return self end
+  function c:stdout() return self end
+  function c:stderr() return self end
+  function c:spawn()
     return {
-      arg = function(self, _)
-        return self
+      read_line = function()
+        reads = reads + 1
+        if reads > 20000 then error("read the whole archive") end
+        local text = (${line})(reads)
+        if text then return text .. "\\n", 0 end
+        return nil, 2
       end,
-      stdout = function(self, _)
-        return self
-      end,
-      stderr = function(self, _)
-        return self
-      end,
-      output = function(self)
-        output_calls = output_calls + 1
-        return { status = { success = true }, stdout = "12\\n" }
-      end,
+      start_kill = function() killed = true end,
     }
-  end,
-})
-
-local plugin = assert(load(source, "@pdf-native.yazi"))()
-
-${body}
+  end
+  return c
+end })
+local Path_mt = {}
+Path_mt.__index = Path_mt
+Path_mt.__tostring = function(p) return p.raw end
+Path_mt.__eq = function(a, b) return a.raw == b.raw end
+function Path_mt:starts_with() return false end
+Path = { os = function(raw) return setmetatable({ raw = raw }, Path_mt) end }
+local M = dofile(${plugin("archive-native")})
+local files, err = M.list_archive("/x.zip")
+assert(not err, tostring(err))
 `;
-}
 
-function assertNoLegacyThemeKeys(theme: Record<string, unknown>) {
-	for (const key of LEGACY_TOP_LEVEL_THEME_KEYS) {
-		expect(theme).not.toHaveProperty(key);
-	}
-
-	expect(theme).toHaveProperty("cmp");
-	expect(theme).toHaveProperty("tabs");
-	expect(theme).toHaveProperty("indicator");
-
-	const mgr = (theme.mgr ?? {}) as Record<string, unknown>;
-	for (const key of LEGACY_MGR_THEME_KEYS) {
-		expect(mgr).not.toHaveProperty(key);
-	}
-
-	const icon = (theme.icon ?? {}) as Record<string, unknown>;
-	for (const key of LEGACY_ICON_THEME_KEYS) {
-		expect(icon).not.toHaveProperty(key);
-	}
-
-	const filetype = (theme.filetype ?? {}) as Record<string, unknown>;
-	const rules = (filetype.rules ?? []) as Record<string, unknown>[];
-	for (const rule of rules) {
-		expect(rule).not.toHaveProperty("name");
-	}
-}
-
-describe("Yazi edit/reveal wiring", () => {
-	yaziTest("uses hovered-file placeholders for shell keybindings", () => {
-		const keymap = readFileSync(keymapPath, "utf8");
-		expect(keymap).toContain("%h");
-		expect(keymap).not.toContain('"$0"');
-		expect(keymap).toContain("shell --block -- yen-yazi-edit %h");
-		expect(keymap).not.toContain("shell --block -- ${EDITOR:-vi} %h");
-		expect(keymap).toContain('on = "e"');
-		expect(keymap).toContain("open -R -- %h");
-		expect(keymap).toContain("open -- %h");
-		expect(keymap).toContain("yen-quicklook %h >/dev/null 2>&1");
-		expect(keymap).not.toContain("qlmanage -p %h >/dev/null");
-		expect(keymap).not.toContain("&>/dev/null");
-		expect(keymap).not.toContain("killall qlmanage");
+	test("stops reading at its limit of 5000 entries", () => {
+		const out = lua(`${tar('function(n) return "n" .. n end')}
+print(#files, reads, killed)`);
+		expect(out).toBe("5000\t5000\ttrue\n");
 	});
 
-	yaziTest("keeps core shortcuts without command-palette leakage", () => {
-		const keymap = readFileSync(keymapPath, "utf8");
-		expect(keymap).toContain('on = ["g", "o"]');
-		expect(keymap).toContain('on = ["g", "r"]');
-		expect(keymap).toContain('on = "<Space>"');
-		expect(keymap).toContain('on = "<Tab>"');
-		expect(keymap).toContain('on = "e"');
-		expect(keymap).toContain('on = "?"');
-		expect(keymap).toContain('on = "~"');
-		expect(keymap).not.toContain("Cmd + Shift + O");
-		expect(keymap).not.toContain("yen gh");
-		expect(keymap).not.toContain("plugin gh");
+	test("leaves out macOS metadata and keeps a name that only looks like it", () => {
+		const out = lua(`${tar(
+			'function(n) return ({ "__MACOSX/", "__MACOSX/._a", "a", "__MACOSX.txt" })[n] end',
+		)}
+for _, f in ipairs(files) do print(tostring(f.path)) end`);
+		expect(out).toBe("__MACOSX.txt\na\n");
 	});
 
-	yaziTest(
-		"keeps explicit edit opener for open-with and bulk edit flows",
-		() => {
-			const config = readFileSync(yaziConfigPath, "utf8");
-			expect(config).toContain("[opener]");
-			expect(config).toContain('edit = [{ run = "yen-yazi-edit %s"');
-			expect(config).toContain('{ url = "bulk-create.txt", use = "edit" }');
-			expect(config).toContain('{ url = "bulk-rename.txt", use = "edit" }');
-		},
-	);
-
-	yaziTest("registers all custom plugins in prepend_previewers", () => {
-		const config = readFileSync(yaziConfigPath, "utf8");
-		for (const plugin of [
-			"archive-native",
-			"code-guard",
-			"video-native",
-			"pdf-native",
-			"svg-native",
-		]) {
-			expect(config).toContain(`run = "${plugin}"`);
-		}
-	});
-
-	yaziTest(
-		"routes .svgz to the SVG previewer ahead of the archive rule",
-		() => {
-			// A .svgz file has the mime type application/gzip, and Yazi runs the
-			// first matching rule, so the SVG rule must come before the archive
-			// rule that matches gzip.
-			const config = readFileSync(yaziConfigPath, "utf8");
-			const previewers = config.slice(
-				config.indexOf("prepend_previewers"),
-				config.indexOf("prepend_preloaders"),
-			);
-			const svgz = previewers.indexOf('{ url = "*.svgz", run = "svg-native" }');
-			const gzipArchive = previewers.search(
-				/\{ mime = "application\/\{[^}]*\bgzip\b[^}]*\}", run = "archive-native" \}/,
-			);
-			expect(svgz).toBeGreaterThanOrEqual(0);
-			expect(gzipArchive).toBeGreaterThanOrEqual(0);
-			expect(svgz).toBeLessThan(gzipArchive);
-		},
-	);
-
-	yaziTest("wires view opener for Enter = read-only system pager", () => {
-		const config = readFileSync(yaziConfigPath, "utf8");
-		expect(config).toContain('view = [{ run = "less -R -+F -- %s"');
-		expect(config).toContain(
-			'{ mime = "text/*", use = [ "view", "edit", "reveal" ] }',
-		);
-	});
-
-	yaziTest("restricts mouse events to avoid motion capture", () => {
-		const config = readFileSync(yaziConfigPath, "utf8");
-		expect(config).toContain('mouse_events = ["click", "scroll", "touch"]');
-	});
-
-	yaziTest("routes ndjson through code-guard for large file protection", () => {
-		const config = readFileSync(yaziConfigPath, "utf8");
-		expect(config).toContain("ndjson");
-		expect(config).toContain("x-ndjson");
-		const previewerSection = config.slice(config.indexOf("prepend_previewers"));
-		expect(previewerSection).toContain("ndjson");
-		// Yazi v25.12.29 renamed `name` to `url` for previewer/preloader rules
-		// to support virtual file system URLs.
-		expect(previewerSection).toContain('url = "*.ndjson"');
-		expect(previewerSection).not.toContain('name = "*.ndjson"');
-	});
-});
-
-describe("Yazi theme schema compatibility", () => {
-	yaziTest("static theme omits legacy keys", () => {
-		const theme = parseToml(themePath);
-		assertNoLegacyThemeKeys(theme);
-	});
-});
-
-describe("Yazi shell launch parity", () => {
-	yaziTest(
-		"routes y() launches through the browse wrapper in both shells",
-		() => {
-			const zshIntegration = readFileSync(zshIntegrationPath, "utf8");
-			const bashIntegration = readFileSync(bashIntegrationPath, "utf8");
-
-			expect(zshIntegration).toContain("_yen_bundled browse y");
-			expect(zshIntegration).toContain("setopt localtraps");
-			expect(zshIntegration).toContain('"$browse_bin" "$@" --cwd-file="$tmp"');
-			expect(bashIntegration).toContain("_yen_bundled browse y");
-			expect(bashIntegration).toContain('"$browse_bin" "$@" --cwd-file="$tmp"');
-			expect(zshIntegration).toMatch(
-				/trap '[^']*rm -f -- "\$tmp"' INT TERM HUP$/m,
-			);
-			expect(zshIntegration).not.toMatch(/trap .* EXIT/);
-			expect(zshIntegration).toContain("return $y_status");
-			expect(bashIntegration).toContain('return "$y_status"');
-		},
-	);
-
-	yaziTest("browse wrapper sets config home and PATH", () => {
-		const browse = readFileSync(browsePath, "utf8");
-		expect(browse).toContain("export YAZI_CONFIG_HOME");
-		expect(browse).toContain('export PATH="$SCRIPT_DIR:$PATH"');
-		expect(browse).toContain('exec "$SCRIPT_DIR/yazi" "$@"');
-	});
-
-	yaziTest("quick look wrapper avoids direct qlmanage on AV media", () => {
-		const quicklook = readFileSync(quickLookPath, "utf8");
-		expect(quicklook).toContain('qlmanage -p -- "$target"');
-		expect(quicklook).toContain("public.movie");
-		expect(quicklook).toContain("public.video");
-		expect(quicklook).toContain("public.audio");
-		expect(quicklook).toContain('exec open -- "$target"');
-	});
-
-	yaziTest(
-		"editor wrapper sets micro session flags for wrapped, gutter-free editing",
-		() => {
-			const yaziEdit = readFileSync(yaziEditPath, "utf8");
-			expect(yaziEdit).toContain('editor_cmd="${EDITOR:-vi}"');
-			expect(yaziEdit).toContain('if [ "$editor_name" = "micro" ]; then');
-			expect(yaziEdit).toContain("editor_handoff_split_command");
-			expect(yaziEdit).toContain("-ruler false");
-			expect(yaziEdit).toContain("-softwrap true");
-			expect(yaziEdit).toContain("-wordwrap true");
-			expect(yaziEdit).toContain('-- "$@"');
-		},
-	);
-
-	yaziTest(
-		"verification gates enforce micro wrap/ruler flags in editor wrapper",
-		() => {
-			const verifyComponents = readFileSync(verifyComponentsScriptPath, "utf8");
-			const detectFailures = readFileSync(detectFailuresScriptPath, "utf8");
-			expect(verifyComponents).toContain("YAZI_EDIT_WRAPPER");
-			expect(verifyComponents).toContain("-ruler false");
-			expect(verifyComponents).toContain("-softwrap true");
-			expect(verifyComponents).toContain("-wordwrap true");
-			expect(detectFailures).toContain(
-				'if [ -f "$RESOURCES/bin/yen-yazi-edit" ]; then',
-			);
-			expect(detectFailures).toContain("-ruler false");
-			expect(detectFailures).toContain("-softwrap true");
-			expect(detectFailures).toContain("-wordwrap true");
-		},
-	);
-});
-
-describe("Bundled editor handoff resources", () => {
-	yaziTest(
-		"keeps the bundled yen CLI beside yen-yazi-edit for native editor bridging",
-		() => {
-			const bundleScript = readFileSync(bundleResourcesScriptPath, "utf8");
-			expect(bundleScript).toContain(
-				'cp -pf "$YEN_CLI_DIR/bin/yen" "$APP_PATH/Contents/Resources/bin/"',
-			);
-			expect(
-				readFileSync(
-					join(repoRoot, "scripts/lib/bundle-resource-phases/04-yazi.sh"),
-					"utf8",
-				),
-			).toContain(
-				'cp -pf "$YAZI_EDIT_SCRIPT" "$APP_PATH/Contents/Resources/bin/"',
-			);
-		},
-	);
-
-	yaziTest(
-		"bundled vendor binaries use a shared copy helper for yazi and zmx",
-		() => {
-			const bundleScript = readFileSync(bundleResourcesScriptPath, "utf8");
-
-			expect(bundleScript).toContain("bundle_vendor_bin()");
-			expect(bundleScript).toContain(
-				'cp -pf "$source_path" "$APP_PATH/Contents/Resources/bin/"',
-			);
-			expect(bundleScript).toContain('chmod 755 "$dest_path"');
-			const copied = [
-				...bundleScript.matchAll(/^bundle_vendor_bin "\$[A-Z_]+" "([^"]+)"/gm),
-			].map((m) => m[1]);
-			expect(copied).toEqual(["yazi", "zmx"]);
-		},
-	);
-});
-
-describe("Yazi edit wrapper runtime", () => {
-	yaziTest("preserves quoted EDITOR argv and guards leading-dash paths", () => {
-		const tempDir = mkdtempSync(join(tmpdir(), "yen-yazi-edit-"));
-		try {
-			const logPath = join(tempDir, "argv.log");
-			const editorDir = join(tempDir, "Editor Bin");
-			mkdirSync(editorDir);
-
-			const mockEditorPath = join(editorDir, "mock-editor");
-			writeFileSync(
-				mockEditorPath,
-				'#!/bin/bash\nprintf "%s\\n" "$0" "$@" > "$YEN_YAZI_EDIT_LOG"\n',
-			);
-			chmodSync(mockEditorPath, 0o755);
-
-			const targetPath = join(tempDir, "-leading-dash.txt");
-			writeFileSync(targetPath, "hello\n");
-
-			const result = spawnSync(yaziEditPath, [targetPath], {
-				encoding: "utf8",
-				env: {
-					...process.env,
-					EDITOR: `"${mockEditorPath}" --wait`,
-					YEN_YAZI_EDIT_LOG: logPath,
-				},
-			});
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-			expect(readFileSync(logPath, "utf8").trim().split("\n")).toEqual([
-				mockEditorPath,
-				"--wait",
-				"--",
-				targetPath,
-			]);
-		} finally {
-			rmSync(tempDir, { force: true, recursive: true });
-		}
-	});
-
-	yaziTest("adds micro session flags before forwarded file args", () => {
-		const tempDir = mkdtempSync(join(tmpdir(), "yen-yazi-micro-"));
-		try {
-			const logPath = join(tempDir, "micro-argv.log");
-			const mockEditorPath = join(tempDir, "micro");
-			writeFileSync(
-				mockEditorPath,
-				'#!/bin/bash\nprintf "%s\\n" "$0" "$@" > "$YEN_YAZI_EDIT_LOG"\n',
-			);
-			chmodSync(mockEditorPath, 0o755);
-
-			const targetPath = join(tempDir, "-micro-target.txt");
-			writeFileSync(targetPath, "hello\n");
-
-			const result = spawnSync(yaziEditPath, [targetPath], {
-				encoding: "utf8",
-				env: {
-					...process.env,
-					EDITOR: `"${mockEditorPath}"`,
-					YEN_YAZI_EDIT_LOG: logPath,
-				},
-			});
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-			expect(readFileSync(logPath, "utf8").trim().split("\n")).toEqual([
-				mockEditorPath,
-				"-ruler",
-				"false",
-				"-softwrap",
-				"true",
-				"-wordwrap",
-				"true",
-				"--",
-				targetPath,
-			]);
-		} finally {
-			rmSync(tempDir, { force: true, recursive: true });
-		}
-	});
-
-	yaziTest(
-		"treats EDITOR metacharacters as literal argv instead of evaluating them",
-		() => {
-			const tempDir = mkdtempSync(join(tmpdir(), "yen-yazi-literal-"));
-			try {
-				const logPath = join(tempDir, "literal-argv.log");
-				const sideEffectPath = join(tempDir, "should-not-exist");
-				const mockEditorPath = join(tempDir, "mock-editor");
-				writeFileSync(
-					mockEditorPath,
-					'#!/bin/bash\nprintf "%s\\n" "$0" "$@" > "$YEN_YAZI_EDIT_LOG"\n',
-				);
-				chmodSync(mockEditorPath, 0o755);
-
-				const targetPath = join(tempDir, "target.txt");
-				writeFileSync(targetPath, "hello\n");
-
-				const result = spawnSync(yaziEditPath, [targetPath], {
-					encoding: "utf8",
-					env: {
-						...process.env,
-						EDITOR: `"${mockEditorPath}" ; touch ${sideEffectPath}`,
-						YEN_YAZI_EDIT_LOG: logPath,
-					},
-				});
-
-				expect(result.error).toBeUndefined();
-				expect(result.status).toBe(0);
-				expect(readFileSync(logPath, "utf8").trim().split("\n")).toEqual([
-					mockEditorPath,
-					";",
-					"touch",
-					sideEffectPath,
-					"--",
-					targetPath,
-				]);
-				expect(existsSync(sideEffectPath)).toBe(false);
-			} finally {
-				rmSync(tempDir, { force: true, recursive: true });
-			}
-		},
-	);
-
-	yaziTest("fails closed when EDITOR cannot be parsed", () => {
-		const tempDir = mkdtempSync(join(tmpdir(), "yen-yazi-bad-editor-"));
-		try {
-			const targetPath = join(tempDir, "target.txt");
-			writeFileSync(targetPath, "hello\n");
-
-			const result = spawnSync(yaziEditPath, [targetPath], {
-				encoding: "utf8",
-				env: {
-					...process.env,
-					EDITOR: '"unterminated',
-				},
-			});
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(1);
-			expect(`${result.stderr ?? ""}`).toContain(
-				"Unable to parse editor command",
-			);
-		} finally {
-			rmSync(tempDir, { force: true, recursive: true });
-		}
-	});
-});
-
-describe("Yazi plugin hardening", () => {
-	yaziTest("keeps archive parsing bounded and cacheable", () => {
-		const archivePlugin = readFileSync(yaziArchiveNativePluginPath, "utf8");
-		expect(archivePlugin).toContain("indexed_limit_reached");
-		expect(archivePlugin).toContain("MAX_INDEXED_ENTRIES = 5000");
-		expect(archivePlugin).toContain("ARCHIVE_LIST_CACHE_LIMIT = 128");
-		expect(archivePlugin).toContain("archive_list_cache");
-		expect(archivePlugin).toContain("list_archive_cached");
-	});
-
-	yaziTest(
-		"reuses archive listings until the archive file stamp changes",
-		() => {
-			const result = runLuaScript(`
-${strictFsChaStub("current_stat")}
-current_stat = { len = 1, mtime = 2, mode = 33188 }
-local plugin = dofile(${JSON.stringify(yaziArchiveNativePluginPath)})
+	test("is read again only when the archive changes", () => {
+		const out = lua(`${API}
+local M = dofile(${plugin("archive-native")})
 local calls = 0
-plugin.list_archive = function(_)
-  calls = calls + 1
-  return { "entry" }, nil
-end
-plugin.list_archive_cached("/tmp/archive.zip")
-plugin.list_archive_cached("/tmp/archive.zip")
-if calls ~= 1 then
-  error("expected cached archive listing, got " .. tostring(calls))
-end
-current_stat = { len = 2, mtime = 3, mode = 33188 }
-plugin.list_archive_cached("/tmp/archive.zip")
-if calls ~= 2 then
-  error("expected cache bust after stat change, got " .. tostring(calls))
-end
-`);
+M.list_archive = function() calls = calls + 1; return { "entry" }, nil end
+stats["/a.zip"] = { len = 1, mtime = 2, mode = 33188 }
+M.list_archive_cached("/a.zip"); M.list_archive_cached("/a.zip")
+print(calls)
+stats["/a.zip"] = { len = 2, mtime = 3, mode = 33188 }
+M.list_archive_cached("/a.zip")
+print(calls)`);
+		expect(out).toBe("1\n2\n");
+	});
 
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-		},
-	);
-
-	yaziTest(
-		"renders only the visible archive slice for the preview widget",
-		() => {
-			const result = runLuaScript(`
-local captured = nil
-ya = {
-  preview_widget = function(_, widget)
-    captured = widget
-  end,
-  emit = function() end,
-}
-ui = {
-  Text = function(items)
-    return {
-      items = items,
-      area = function(self, _)
-        return self
-      end,
-    }
-  end,
-  Line = function(parts)
-    return parts
-  end,
-  -- Yazi's ui.truncate raises on nil, as it did for a path with no name.
-  truncate = function(value, _)
-    if type(value) ~= "string" then
-      error("bad argument #1: error converting Lua " .. type(value) .. " to string")
-    end
-    return value
-  end,
-  width = function(_)
-    return 0
-  end,
-}
--- Yazi 26.9 resolves icons through th.icon:match; File:icon() now raises a
--- deprecation notice over the browser.
+	test("shows only the rows of the pane, and a nameless path by its full text", () => {
+		// Yazi's ui.truncate raises on nil, and File:icon() is deprecated in 26.9.
+		const out = lua(`${API}
+ya.preview_widget = function(_, w) widget = w end
+ui.Line = function(parts) return parts end
+ui.width = function() return 0 end
+ui.truncate = function(value)
+  if type(value) ~= "string" then
+    error("bad argument #1: error converting Lua " .. type(value) .. " to string")
+  end
+  return value
+end
 File = function(value)
-  value.icon = function()
-    error("File:icon() is deprecated, use th.icon:match(file)")
-  end
+  value.icon = function() error("File:icon() is deprecated, use th.icon:match(file)") end
   return value
 end
-th = {
-  icon = {
-    match = function(_, _)
-      return nil
-    end,
-  },
-}
-Url = function(value)
-  return value
-end
-Cha = function(value)
-  return value
-end
-
-local plugin = dofile(${JSON.stringify(yaziArchiveNativePluginPath)})
-plugin.list_archive_cached = function(_)
+th = { icon = { match = function() return nil end } }
+Cha = function(value) return value end
+local M = dofile(${plugin("archive-native")})
+M.list_archive_cached = function()
   local files = {}
-  for i = 1, 20 do
-    files[i] = { path = { name = "file" .. i }, depth = 0, is_dir = false }
-  end
-  -- A path whose name Yazi reports as nil still needs a row label.
+  for i = 1, 20 do files[i] = { path = { name = "file" .. i }, depth = 0, is_dir = false } end
   files[12].path = setmetatable({}, { __tostring = function() return "nameless12" end })
   return files, nil
 end
+M:peek({ area = { h = 5, w = 80 }, skip = 10, file = { path = "/a.zip", url = "/a.zip" } })
+for _, row in ipairs(widget.items) do print(row[3]) end`);
+		expect(out).toBe("file11\nnameless12\nfile13\nfile14\nfile15\n");
+	});
+});
 
-plugin:peek({
-  area = { h = 5, w = 80 },
-  skip = 10,
-  file = { path = "/tmp/archive.zip", url = "/tmp/archive.zip" },
-})
+describe("a large or minified text file", () => {
+	/** code-guard over a file of this text; `opens` counts reads of the file. */
+	const guard = (text: string) => `${API}
+local source = ${text}
+opens = 0
+io = { open = function()
+  opens = opens + 1
+  local at = 0
+  return {
+    seek = function(_, whence) at = 0; return whence == "end" and #source or 0 end,
+    read = function(_, n)
+      if at >= #source then return nil end
+      local s = source:sub(at + 1, at + n); at = at + n; return s
+    end,
+    close = function() end,
+  }
+end }
+ya.preview_widget = function(_, w) widget = w end
+require = function(name) return { peek = function() print("built-in " .. name) end } end
+stats["/x.js"] = { len = #source, mtime = 7, mode = 33188 }
+local M = dofile(${plugin("code-guard")})
+local function peek(width, height)
+  M:peek({ skip = 0, area = { w = width, h = height }, file = { path = "/x.js", url = "/x.js" } })
+end
+`;
+	/** The body lines the preview shows for `text` in a pane `width` columns wide. */
+	const shown = (text: string, width: number) =>
+		lua(`${guard(JSON.stringify(text))}
+peek(${width}, 4000)
+for i = 4, #widget.items do print(widget.items[i]) end`)
+			.replace(/\n$/, "")
+			.split("\n");
 
-if not captured or not captured.items then
-  error("expected archive preview widget to be captured")
-end
-if #captured.items ~= 5 then
-  error("expected 5 visible rows, got " .. tostring(#captured.items))
-end
-if captured.items[1][3] ~= "file11" or captured.items[5][3] ~= "file15" then
-  error("expected preview slice to start at file11 and end at file15")
-end
-if captured.items[2][3] ~= "nameless12" then
-  error("expected a nameless path to fall back to its full text, got " .. tostring(captured.items[2][3]))
-end
-`);
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-		},
-	);
-
-	yaziTest("surfaces SVG preview failures to logs/UI", () => {
-		const svgPlugin = readFileSync(yaziSvgNativePluginPath, "utf8");
-		expect(svgPlugin).toContain("ya.err(err)");
-		expect(svgPlugin).toContain("SVG preview unavailable");
+	test("over 1 MB is plain text, and a smaller one with short lines keeps its colors", () => {
+		const lines = (count: number) =>
+			lua(`${guard(`("0123456\\n"):rep(${count})`)}
+peek(80, 10)
+if widget then print(widget.items[1]) end`);
+		expect(lines(131_072)).toBe("built-in code\n");
+		expect(lines(131_073)).toBe("Plain preview (large file, 1.0 MB).\n");
 	});
 
-	yaziTest("evicts native media cache entries without self-skip guard", () => {
-		const videoPlugin = readFileSync(yaziVideoNativePluginPath, "utf8");
-		const pdfPlugin = readFileSync(yaziPdfNativePluginPath, "utf8");
-		expect(videoPlugin).not.toContain("evicted ~= nil and evicted ~= path");
-		expect(pdfPlugin).not.toContain("evicted ~= nil and evicted ~= path");
+	test("shows every character inside the pane's width", () => {
+		const text = "0123456789".repeat(300);
+		for (const width of [37, 80, 250]) {
+			const lines = shown(text, width);
+			expect(Math.max(...lines.map((l) => l.length))).toBe(width);
+			expect(lines.join("")).toBe(text);
+		}
 	});
 
-	yaziTest("only renders video cache files when non-empty", () => {
-		const videoPlugin = readFileSync(yaziVideoNativePluginPath, "utf8");
-		expect(videoPlugin).toContain("local cha = fs.cha(cache)");
-		expect(videoPlugin).toContain("if cha and cha.len > 0 then");
+	test("never cuts a character in two", () => {
+		const text = `x${"é漢🙂".repeat(300)}`;
+		const lines = shown(text, 40);
+		expect(lines.join("")).toBe(text);
+		expect(lines.filter((l) => Buffer.byteLength(l) > 40)).toEqual([]);
 	});
 
-	yaziTest("video preview follows the upstream thin peek lifecycle", () => {
-		const videoPlugin = readFileSync(yaziVideoNativePluginPath, "utf8");
-		expect(videoPlugin).toContain("local ok, err = self:preload(job)");
-		expect(videoPlugin).toContain("rt.preview.image_delay");
-		expect(videoPlugin).toContain("local cha = fs.cha(cache)");
-		expect(videoPlugin).toContain("local stamp = path_stamp(path)");
-		expect(videoPlugin).toContain("if skip > 0 then");
-		expect(videoPlugin).not.toContain("if skip <= 0 then");
-		expect(videoPlugin).toContain("tonumber(preview.max_width)");
-		expect(videoPlugin).toContain("tonumber(preview.max_height)");
-		expect(videoPlugin).toContain(':arg("--max-width")');
-		expect(videoPlugin).toContain(':arg("--max-height")');
-		expect(videoPlugin).toContain(
-			"local _, show_err = ya.image_show(cache, job.area)",
-		);
-		expect(videoPlugin).toContain("ya.preview_widget(job, show_err)");
+	test("is read once for each pane width, not for each look", () => {
+		// The first look reads it twice: to decide, and to cut the lines.
+		const out = lua(`${guard('("x"):rep(2048) .. "\\n"')}
+peek(80, 10); print(opens); peek(80, 10); print(opens); peek(40, 10); print(opens)`);
+		expect(out).toBe("2\n2\n3\n");
 	});
 
-	yaziTest("pdf preview follows the upstream thin peek lifecycle", () => {
-		const pdfPlugin = readFileSync(yaziPdfNativePluginPath, "utf8");
-		expect(pdfPlugin).toContain("local ok, err, bound = self:preload(job)");
-		expect(pdfPlugin).toContain("rt.preview.image_delay");
-		expect(pdfPlugin).toContain("upper_bound = true");
-		expect(pdfPlugin).toContain("local cha = fs.cha(cache)");
-		expect(pdfPlugin).toContain("local stamp = path_stamp(path)");
-		expect(pdfPlugin).not.toContain("page_cache_path");
-		expect(pdfPlugin).toContain("tonumber(preview.max_width)");
-		expect(pdfPlugin).toContain("tonumber(preview.max_height)");
-		expect(pdfPlugin).toContain(':arg("--max-width")');
-		expect(pdfPlugin).toContain(':arg("--max-height")');
-		expect(pdfPlugin).toContain(
-			"local _, show_err = ya.image_show(cache, job.area)",
-		);
-		expect(pdfPlugin).toContain("ya.preview_widget(job, show_err)");
-	});
-
-	yaziTest("svg preview follows the upstream thin peek lifecycle", () => {
-		const svgPlugin = readFileSync(yaziSvgNativePluginPath, "utf8");
-		expect(svgPlugin).toContain("local ok, err = self:preload(job)");
-		expect(svgPlugin).toContain("rt.preview.image_delay");
-		expect(svgPlugin).toContain("preview.max_width");
-		expect(svgPlugin).toContain("preview.max_height");
-		expect(svgPlugin).toContain(
-			"local _, show_err = ya.image_show(cache_path, job.area)",
-		);
-		expect(svgPlugin).toContain("ya.preview_widget(job, show_err)");
-	});
-
-	yaziTest(
-		"native video and pdf helpers accept Yazi-sized render bounds",
-		() => {
-			const vidThumbSource = readFileSync(yenVidThumbSourcePath, "utf8");
-			const pdfThumbSource = readFileSync(yenPdfThumbSourcePath, "utf8");
-
-			expect(vidThumbSource).toContain("--max-width <pixels>");
-			expect(vidThumbSource).toContain("--max-height <pixels>");
-			expect(vidThumbSource).toContain('case "--max-width":');
-			expect(vidThumbSource).toContain('case "--max-height":');
-			expect(vidThumbSource).toContain(
-				"generator.maximumSize = CGSize(width: CGFloat(maxWidth), height: CGFloat(maxHeight))",
-			);
-
-			expect(pdfThumbSource).toContain("--max-width <pixels>");
-			expect(pdfThumbSource).toContain("--max-height <pixels>");
-			expect(pdfThumbSource).toContain('} else if flag == "--max-width" {');
-			expect(pdfThumbSource).toContain('} else if flag == "--max-height" {');
-			expect(pdfThumbSource).toContain(
-				"page.thumbnail(of: CGSize(width: CGFloat(maxWidth), height: CGFloat(maxHeight)), for: .mediaBox)",
-			);
-		},
-	);
-
-	yaziTest(
-		"code-guard seek matches upstream viewport-scaled step sizing",
-		() => {
-			const result = runLuaScript(
-				codeGuardLuaHarness(`
-local source = string.rep("x", 2048) .. "\\n"
-local emitted = nil
-
-${strictFsChaStub("{ len = 2 * 1024 * 1024, mtime = 7, mode = 33188 }")}
-io = {
-  open = function(_, _)
-    local cursor = 0
-    return {
-      seek = function(_, whence, offset)
-        if whence == "end" then
-          cursor = #source
-          return #source
-        elseif whence == "set" then
-          cursor = offset or 0
-          return cursor
-        end
-        return cursor
-      end,
-      read = function(_, n)
-        if type(n) ~= "number" then
-          return nil
-        end
-        if cursor >= #source then
-          return nil
-        end
-        local start = cursor + 1
-        local stop = math.min(#source, cursor + n)
-        cursor = stop
-        return source:sub(start, stop)
-      end,
-      close = function() end,
-    }
-  end,
-}
-ya.emit = function(_, payload)
-  emitted = payload
-end
-ya.clamp = function(min, value, max)
-  if value < min then
-    return min
-  elseif value > max then
-    return max
-  end
-  return value
-end
-cx.active.preview.skip = 10
-
-plugin:seek({
-  units = 1,
-  area = { h = 20 },
-  file = { path = "/tmp/large.txt", url = "/tmp/large.txt" },
-})
-
-if emitted == nil or emitted[1] ~= 12 then
-  error("expected viewport-scaled seek step to advance from 10 to 12")
-end
-`),
-			);
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-		},
-	);
-
-	yaziTest("video duration cache invalidates when file stamp changes", () => {
-		const result = runLuaScript(
-			videoPluginLuaHarness(`
-local first = plugin.__test.duration_for("/tmp/video.mp4")
-local second = plugin.__test.duration_for("/tmp/video.mp4")
-if first ~= 120 or second ~= 120 then
-  error("expected cached duration reads to return parsed value")
-end
-if output_calls ~= 1 then
-  error("expected warm duration cache hit before file change")
-end
-
-current_stat = { len = 2, mtime = 3, mode = 33188 }
-local third = plugin.__test.duration_for("/tmp/video.mp4")
-if third ~= 120 then
-  error("expected duration parse after cache bust")
-end
-if output_calls ~= 2 then
-  error("expected file-stamp change to invalidate duration cache")
-end
-`),
-		);
-
-		expect(result.error).toBeUndefined();
-		expect(result.status).toBe(0);
-	});
-
-	yaziTest("pdf page-count cache invalidates when file stamp changes", () => {
-		const result = runLuaScript(
-			pdfPluginLuaHarness(`
-local first = plugin.__test.page_count("/tmp/doc.pdf")
-local second = plugin.__test.page_count("/tmp/doc.pdf")
-if first ~= 12 or second ~= 12 then
-  error("expected cached page-count reads to return parsed value")
-end
-if output_calls ~= 1 then
-  error("expected warm page-count cache hit before file change")
-end
-
-current_stat = { len = 2, mtime = 3, mode = 33188 }
-local third = plugin.__test.page_count("/tmp/doc.pdf")
-if third ~= 12 then
-  error("expected page-count parse after cache bust")
-end
-if output_calls ~= 2 then
-  error("expected file-stamp change to invalidate page-count cache")
-end
-`),
-		);
-
-		expect(result.error).toBeUndefined();
-		expect(result.status).toBe(0);
-	});
-
-	yaziTest("caches code-guard plain-preview decisions by file stamp", () => {
-		const codeGuardPlugin = readFileSync(yaziCodeGuardPluginPath, "utf8");
-		expect(codeGuardPlugin).toContain("DECISION_CACHE_LIMIT");
-		expect(codeGuardPlugin).toContain("decision_cache");
-		expect(codeGuardPlugin).toContain("cache_stamp");
-		expect(codeGuardPlugin).toContain("cache_put");
-	});
-
-	yaziTest(
-		"reuses cached code-guard plain-preview lines for repeated renders",
-		() => {
-			const result = runLuaScript(
-				codeGuardLuaHarness(`
-local source = string.rep("x", 2048) .. "\\n"
-local open_count = 0
-
-${strictFsChaStub("{ len = 2 * 1024 * 1024, mtime = 7, mode = 33188 }")}
-io = {
-  open = function(_, _)
-    open_count = open_count + 1
-    local cursor = 0
-    return {
-      seek = function(_, whence, offset)
-        if whence == "end" then
-          cursor = #source
-          return #source
-        elseif whence == "set" then
-          cursor = offset or 0
-          return cursor
-        end
-        return cursor
-      end,
-      read = function(_, n)
-        if type(n) ~= "number" then
-          return nil
-        end
-        if cursor >= #source then
-          return nil
-        end
-        local start = cursor + 1
-        local stop = math.min(#source, cursor + n)
-        cursor = stop
-        return source:sub(start, stop)
-      end,
-      close = function() end,
-    }
-  end,
-}
-
-local first = plugin.__test.build_plain_lines("/tmp/large.log", "large file", 2 * 1024 * 1024, nil, 80)
-local second = plugin.__test.build_plain_lines("/tmp/large.log", "large file", 2 * 1024 * 1024, nil, 80)
-
-if open_count ~= 1 then
-  error("expected one file open for cached plain preview, got " .. tostring(open_count))
-end
-if #first ~= #second then
-  error("expected cached line count to match")
-end
-if first[1] ~= second[1] then
-  error("expected cached preview header to match")
-end
-
-local narrow = plugin.__test.build_plain_lines("/tmp/large.log", "large file", 2 * 1024 * 1024, nil, 40)
-if open_count ~= 2 or #narrow <= #first then
-  error("expected another pane width to cut the lines again")
-end
-`),
-			);
-
-			expect(result.error).toBeUndefined();
-			expect(result.status).toBe(0);
-		},
-	);
-
-	yaziTest("documents and enforces code-guard threshold constants", () => {
-		const codeGuardPlugin = readFileSync(yaziCodeGuardPluginPath, "utf8");
-		expect(codeGuardPlugin).toContain("MAX_CODE_BYTES = 1024 * 1024");
-		expect(codeGuardPlugin).toContain("SAMPLE_BYTES = 64 * 1024");
-		expect(codeGuardPlugin).toContain("MINIFIED_LINE_THRESHOLD = 1200");
-		expect(codeGuardPlugin).toContain("MINIFIED_NEWLINE_LIMIT = 12");
-		expect(codeGuardPlugin).toContain("PLAIN_PREVIEW_CACHE_LIMIT = 64");
-	});
-
-	yaziTest("maintains documented cache limits across plugins", () => {
-		const videoPlugin = readFileSync(yaziVideoNativePluginPath, "utf8");
-		const pdfPlugin = readFileSync(yaziPdfNativePluginPath, "utf8");
-		const codeGuardPlugin = readFileSync(yaziCodeGuardPluginPath, "utf8");
-		expect(videoPlugin).toContain("DURATION_CACHE_LIMIT = 512");
-		expect(pdfPlugin).toContain("PAGE_COUNT_CACHE_LIMIT = 512");
-		expect(codeGuardPlugin).toContain("DECISION_CACHE_LIMIT = 512");
+	test("scrolls a tenth of the pane for each step", () => {
+		const out = lua(`${guard('("x"):rep(2048) .. "\\n"')}
+cx = { active = { preview = { skip = 10 } } }
+M:seek({ units = 1, area = { h = 20 }, file = { path = "/x.js", url = "/x.js" } })`);
+		expect(out).toBe("emit peek 12\n");
 	});
 });
