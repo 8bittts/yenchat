@@ -37,7 +37,7 @@ test("a config that exists is left as it is", () => {
 
 test("the file is the one the test plan names, and xcodebuild starts only through it", () => {
 	const root = join(import.meta.dir, "..");
-	const plan = join(root, "yen-app/derivations/macos/YEN.xctestplan.diff");
+	const plan = join(root, "yen-app/inherited/macos/YEN.xctestplan");
 	expect(existsSync(plan)).toBe(true);
 	expect(readFileSync(plan, "utf8").replaceAll("\\/", "/")).toContain(
 		`"${TEST_HOST_CONFIG}"`,

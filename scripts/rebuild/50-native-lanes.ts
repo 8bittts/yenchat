@@ -27,7 +27,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT, run } from "./lib/host";
 import {
@@ -49,6 +49,8 @@ import {
 const TEST_BINARY =
 	"Build/Products/Debug/YEN.app/Contents/PlugIns/YENTests.xctest/Contents/MacOS/YENTests";
 const LANE_TIMEOUT_MS = 60 * 60 * 1000;
+/** YEN.xctestplan points the test host here, so that it opens no folder macOS guards with a prompt. */
+export const TEST_HOST_CONFIG = "/tmp/YEN/testing_config.yen";
 
 interface XcNode {
 	name?: string;
@@ -137,6 +139,23 @@ function cleanEnv(extra: Record<string, string>): Record<string, string> {
 	};
 }
 
+/** Run a command that starts the test host; its config is written first when absent. */
+export function runTestHost(
+	command: string[],
+	env: Record<string, string>,
+	config = TEST_HOST_CONFIG,
+) {
+	if (!existsSync(config)) {
+		mkdirSync(dirname(config), { recursive: true });
+		writeFileSync(config, "working-directory = /tmp/YEN\n");
+	}
+	return Bun.spawnSync(command, {
+		env: cleanEnv(env),
+		cwd: REPO_ROOT,
+		timeout: LANE_TIMEOUT_MS,
+	});
+}
+
 function xcodebuildArgs(
 	inv: Invocation,
 	project: string,
@@ -196,9 +215,9 @@ function runInvocation(
 		env.TEST_RUNNER_YEN_NATIVE_TEST_SOURCE_ROOT = fixtures;
 	}
 	const started = Date.now();
-	const result = Bun.spawnSync(
+	const result = runTestHost(
 		["xcodebuild", ...xcodebuildArgs(inv, project, derived, bundle)],
-		{ env: cleanEnv(env), cwd: REPO_ROOT, timeout: LANE_TIMEOUT_MS },
+		env,
 	);
 	const seconds = Math.round((Date.now() - started) / 1000);
 	const log = `${result.stdout.toString()}${result.stderr.toString()}`;
