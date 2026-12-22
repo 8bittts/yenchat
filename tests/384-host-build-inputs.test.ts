@@ -39,37 +39,58 @@ function put(path: string, text = "x", mode = 0o644) {
 	chmodSync(path, mode);
 }
 
-/** A checkout with the host inputs and a `bun` stand-in that records its call and prints what 54 prints. */
-function checkout(bunOutput: string, bunStatus = 0): string {
+/** Lines that each whole log of a clean app build holds. */
+const compiled =
+	"SwiftCompile normal arm64 /src/A.swift (in target 'YEN' from project 'YEN')";
+const extracted =
+	"ExtractAppIntentsMetadata (in target 'YEN' from project 'YEN')";
+const ended = "** BUILD SUCCEEDED **";
+
+/** A checkout with the host inputs and a `bun` stand-in that records its call, leaves this app log and prints what 54 prints. */
+function checkout(
+	bunOutput: string,
+	bunStatus = 0,
+	log = [compiled, extracted, ended],
+): string {
 	const dir = mkdtempSync(join(tmpdir(), "yen-host-build-"));
 	dirs.push(dir);
 	put(join(dir, "yen-app/YEN.xcodeproj/project.pbxproj"));
 	put(join(dir, "yen-app/engine.json"), "{}\n");
 	put(join(dir, "yen-app/engine-share.json"), "{}\n");
 	put(join(dir, "scripts/lib/host-app.sh"), readFileSync(LIBRARY, "utf8"));
+	put(join(dir, "app.log"), log.map((line) => `${line}\n`).join(""));
+	mkdirSync(
+		join(
+			dir,
+			"work/dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources/Metadata.appintents",
+		),
+		{ recursive: true },
+	);
 	put(
 		join(dir, "bin/bun"),
-		`#!/bin/bash\necho "$*" > "${dir}/bun-called"\nprintf '%s' "${bunOutput.replace(/"/g, '\\"')}"\nmkdir -p "${dir}/work/logs"\n: > "${dir}/work/logs/ReleaseLocal-build.log"\nexit ${bunStatus}\n`,
+		`#!/bin/bash\necho "$*" > "${dir}/bun-called"\nprintf '%s' "${bunOutput.replace(/"/g, '\\"')}"\nmkdir -p "${dir}/work/logs"\ncp "${dir}/app.log" "${dir}/work/logs/ReleaseLocal-build.log"\nexit ${bunStatus}\n`,
 		0o755,
 	);
 	return dir;
 }
 
+function bash(dir: string, script: string) {
+	return spawnSync("/bin/bash", ["-c", script, "fixture", dir], {
+		encoding: "utf8",
+		env: { ...process.env, PATH: `${dir}/bin:/usr/bin:/bin` },
+	});
+}
+
 function buildHost(dir: string) {
-	return spawnSync(
-		"/bin/bash",
-		[
-			"-c",
-			'set -eo pipefail; REPO_ROOT="$1"; source "$REPO_ROOT/scripts/lib/host-app.sh"; yen_build_host "$1/work" --clean; echo "LOG=$YEN_HOST_BUILD_LOG"',
-			"fixture",
-			dir,
-		],
-		{
-			encoding: "utf8",
-			env: { ...process.env, PATH: `${dir}/bin:/usr/bin:/bin` },
-		},
+	return bash(
+		dir,
+		'set -eo pipefail; REPO_ROOT="$1"; source "$REPO_ROOT/scripts/lib/host-app.sh"; yen_build_host "$1/work" --clean; echo "LOG=$YEN_HOST_BUILD_LOG"',
 	);
 }
+
+/** The host step of the candidate build (86), as 86 writes it. */
+const buildCandidate = (dir: string) =>
+	bash(dir, hostScript(dir, join(dir, "work"), ["--clean"]));
 
 const RECEIPTS =
 	"RAN|tracked-build|ReleaseLocal build files=900 marker=** BUILD SUCCEEDED ** errors=0 YEN=1/1\nRAN|tracked-build|unregistered bundles=1\nRAN|tracked-build|stamped host inputs files=1200 scratch=none\n";
@@ -117,6 +138,35 @@ describe("the host build", () => {
 		);
 		expect(r.status).not.toBe(0);
 		expect(r.stderr).toContain("no xcodebuild log");
+	});
+});
+
+describe("the compiler warnings of the host build", () => {
+	test("a candidate build with a clean log goes on", () => {
+		const r = buildCandidate(checkout(RECEIPTS));
+		expect(r.status, r.stderr).toBe(0);
+	});
+
+	test.each([
+		[
+			"macOS concurrency diagnostics",
+			"/src/A.swift:53:62: warning: main actor-isolated static property 'x' can not be referenced from a nonisolated autoclosure",
+		],
+		[
+			"App Intents build diagnostics",
+			"appintentsmetadataprocessor[1:2] warning: Metadata extraction skipped, no AppIntents.framework dependency found",
+		],
+		[
+			"App Intents build diagnostics",
+			"/src/macos/Sources/Features/App Intents/KeybindIntent.swift:3:4: warning: 'title' is deprecated",
+		],
+	])("one warning stops the candidate build: %s: %s", (gate, warning) => {
+		const r = buildCandidate(
+			checkout(RECEIPTS, 0, [compiled, warning, extracted, ended]),
+		);
+		expect(r.stdout).toContain(`    ${warning}\n`);
+		expect(r.stdout).toContain(`ERROR: ${gate} gate failed`);
+		expect(r.status).toBe(1);
 	});
 });
 
