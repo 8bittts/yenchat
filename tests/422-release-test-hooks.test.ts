@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 // The native suite runs only the Debug configuration, so a member that exists
@@ -94,16 +104,50 @@ describe("test hooks stay out of the Release build", () => {
 		expect(body).toContain("#else\n    false");
 	});
 
-	test("the Settings memory harness refuses a build without the benchmark", () => {
-		const harness = readFileSync(
-			join(repoRoot, "scripts/manual/27-run-settings-memory-benchmark.sh"),
-			"utf8",
-		);
-		const guard = harness.indexOf(
-			'LC_ALL=C grep -aFq "YEN_SETTINGS_MEMORY_BENCHMARK_MODE" "$EXECUTABLE"',
-		);
-		expect(guard).toBeGreaterThan(0);
-		expect(guard).toBeLessThan(harness.indexOf("xcrun xctrace record"));
+	describe("the Settings memory harness", () => {
+		// xctrace never runs: a stub writes the result line the app would print.
+		const measure = (files: Record<string, string>) => {
+			const dir = mkdtempSync(join(tmpdir(), "yen-settings-harness-"));
+			const macos = join(dir, "YEN.app/Contents/MacOS");
+			mkdirSync(macos, { recursive: true });
+			for (const [name, text] of Object.entries(files))
+				writeFileSync(join(macos, name), text, { mode: 0o755 });
+			writeFileSync(
+				join(dir, "xcrun"),
+				'#!/bin/bash\nwhile [ "$1" != --target-stdout ]; do shift; done\necho "SETTINGS_MEMORY_BENCHMARK_RESULT footprint_delta=1" > "$2"\n',
+				{ mode: 0o755 },
+			);
+			const r = spawnSync(
+				"/bin/bash",
+				[
+					join(repoRoot, "scripts/manual/27-run-settings-memory-benchmark.sh"),
+					"--app",
+					join(dir, "YEN.app"),
+					"--output-dir",
+					join(dir, "out"),
+				],
+				{ env: { ...process.env, PATH: `${dir}:/usr/bin:/bin` } },
+			);
+			rmSync(dir, { recursive: true, force: true });
+			return { status: r.status, out: r.stdout.toString() };
+		};
+		const HOOK = "YEN_SETTINGS_MEMORY_BENCHMARK_MODE";
+
+		test("refuses a build without the benchmark", () => {
+			const { status, out } = measure({ yen: "release" });
+			expect(status).toBe(1);
+			expect(out).toContain("has no Settings memory benchmark");
+		});
+
+		test.each([
+			["in the executable", { yen: HOOK }],
+			["in Xcode's debug library", { yen: "stub", "yen.debug.dylib": HOOK }],
+		])("measures a Debug build with the benchmark %s", (_, files) => {
+			expect(measure(files)).toEqual({
+				status: 0,
+				out: expect.stringContaining("Settings memory benchmark completed."),
+			});
+		});
 	});
 
 	test("the benchmark source compiles only in Debug", () => {
