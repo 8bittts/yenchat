@@ -3,9 +3,18 @@
 // the mistake it exists to catch. Offline: the
 // only generated-tree predicate is guarded by requireGeneratedPath.
 
-import { afterAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	test,
+} from "bun:test";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -17,20 +26,33 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { canonicalJson } from "../scripts/lib/rebuild-data";
 import {
 	bundleModelFindings,
 	catalogTargets,
 	checkFindings,
 	loadPlan,
+	writeHost,
 } from "../scripts/rebuild/53-tracked-host";
 import { targetFindings } from "../scripts/rebuild/54-tracked-build";
 import { registeredUnder } from "../scripts/rebuild/lib/app-registration";
+import {
+	ENGINE_LIBRARY,
+	ENGINE_STRUCTURE,
+	libraryStructure,
+} from "../scripts/rebuild/lib/candidate-root";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	ASSET_SYMBOLS,
 	agreementFindings,
 	derivationPath,
+	ENGINE_ARTIFACT,
+	ENGINE_FILE,
+	ENGINE_SHARE,
+	ENGINE_SHARE_FILE,
+	type EngineDecl,
 	engineFindings,
+	engineOnDisk,
 	expectedSwift,
 	type HostFile,
 	linkTarget,
@@ -91,6 +113,131 @@ describe("committed tracked host", () => {
 		expect(checkFindings(root, tree).findings).toEqual([]);
 	}, 60_000);
 });
+
+describe.skipIf(process.platform !== "darwin")(
+	"a rebuilt engine library",
+	() => {
+		const dir = join(scratch, "rebuilt-engine");
+		const tree = join(dir, REF_TREE);
+		const library = join(dir, ENGINE_ARTIFACT, ENGINE_LIBRARY);
+		const must = (cmd: string, args: string[]) => {
+			const r = spawnSync(cmd, args, { encoding: "utf8" });
+			if (r.status !== 0) throw new Error(`${cmd}: ${r.stderr}`);
+		};
+		const put = (path: string, data: string | Buffer) => {
+			mkdirSync(dirname(join(dir, path)), { recursive: true });
+			writeFileSync(join(dir, path), data);
+		};
+
+		/** The bytes of a library with one member, which defines `name` and holds the path of its build. */
+		function build(from: string, name: string): Buffer {
+			const work = mkdtempSync(join(scratch, "lib-"));
+			const source = join(work, "engine.c");
+			writeFileSync(
+				source,
+				`const char *${name}(void) { return "${from}"; }\n`,
+			);
+			const object = join(work, "engine.o");
+			must("/usr/bin/clang", ["-c", source, "-o", object]);
+			must("/usr/bin/ar", ["-rcs", join(work, "lib.a"), object]);
+			return readFileSync(join(work, "lib.a"));
+		}
+		const findings = () => checkFindings(dir, tree).findings;
+		let declared: Buffer;
+		let header: Buffer;
+
+		beforeAll(() => {
+			for (const path of [
+				"yen-app",
+				"yen-terminal/overlays",
+				"yen-terminal/customizations",
+				"rebuild/host",
+				"rebuild/tracked",
+			]) {
+				mkdirSync(dirname(join(dir, path)), { recursive: true });
+				must("/bin/cp", ["-cRp", join(root, path), join(dir, path)]);
+			}
+			// The check asks only that each path of the bundle view exists.
+			for (const v of loaded.model.bundle.scripts.flatMap((x) => x.view))
+				if (!v.from.startsWith(REF_TREE) && !existsSync(join(dir, v.from)))
+					put(v.from, "x\n");
+			for (const f of loaded.plan.filter((x) => x.cls === "engine-header"))
+				for (const path of [`${REF_TREE}/${f.path}`, f.host]) put(path, "x\n");
+			put(`${ENGINE_ARTIFACT}/Info.plist`, "x\n");
+			header = readFileSync(
+				join(dir, ENGINE_ARTIFACT, "macos-arm64/Headers/yen.h"),
+			);
+			declared = build("/build/a", "yen_init");
+			writeFileSync(library, declared);
+			const share = JSON.parse(
+				readFileSync(join(root, ENGINE_SHARE_FILE), "utf8"),
+			) as EngineDecl;
+			for (const f of share.files) put(`${ENGINE_SHARE}/${f.path}`, "x\n");
+			put(ENGINE_FILE, canonicalJson(engineOnDisk(dir)));
+			put(ENGINE_SHARE_FILE, canonicalJson(engineOnDisk(dir, ENGINE_SHARE)));
+			put(
+				ENGINE_STRUCTURE,
+				canonicalJson({
+					declaration: ENGINE_FILE,
+					evidence: "executed",
+					library: libraryStructure(library),
+				}),
+			);
+		});
+		afterEach(() => {
+			writeFileSync(library, declared);
+			put(`${ENGINE_ARTIFACT}/macos-arm64/Headers/yen.h`, header);
+		});
+
+		test("the declared bytes pass", () => {
+			expect(findings()).toEqual([]);
+		});
+
+		test("other bytes with the declared members and symbols pass", () => {
+			const rebuilt = build("/build/b", "yen_init");
+			expect(rebuilt.equals(declared)).toBe(false);
+			writeFileSync(library, rebuilt);
+			expect(findings()).toEqual([]);
+		});
+
+		test("a changed symbol fails", () => {
+			writeFileSync(library, build("/build/a", "yen_start"));
+			expect(findings()).toEqual(["engine: the library's symbols differ"]);
+		});
+
+		test("every other file of the artifact stays byte-equal", () => {
+			writeFileSync(library, build("/build/b", "yen_init"));
+			const path = "macos-arm64/Headers/module.modulemap";
+			const file = join(dir, ENGINE_ARTIFACT, path);
+			const data = readFileSync(file);
+			writeFileSync(file, "y\n");
+			const found = findings();
+			writeFileSync(file, data);
+			expect(found).toContain(`${ENGINE_FILE}: stale`);
+			expect(found).toContain(
+				`engine: digest differs for ${path}, and only the library may`,
+			);
+		});
+
+		test("a declaration that is not the text --write gives fails", () => {
+			const text = readFileSync(join(dir, ENGINE_FILE), "utf8");
+			put(ENGINE_FILE, `${text}\n`);
+			const found = findings();
+			put(ENGINE_FILE, text);
+			expect(found).toEqual([`${ENGINE_FILE}: stale`]);
+		});
+
+		test("--write records the bytes on disk, not the declared ones", () => {
+			const text = readFileSync(join(dir, ENGINE_FILE), "utf8");
+			writeFileSync(library, build("/build/b", "yen_init"));
+			writeHost(dir, null);
+			const written = readFileSync(join(dir, ENGINE_FILE), "utf8");
+			put(ENGINE_FILE, text);
+			expect(written).not.toBe(text);
+			expect(written).toBe(canonicalJson(engineOnDisk(dir)));
+		});
+	},
+);
 
 describe("negative controls", () => {
 	test("an inherited copy with one byte changed fails", () => {
