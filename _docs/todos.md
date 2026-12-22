@@ -155,11 +155,11 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
   The release checks pass, and the operator does one sitting at the guest's screen.
   Then rewrite each item of Phases 1 to 7 below against the ruling: the upgrade rows, the rollback rehearsal, the kept-shell rows and the `1.313` parity comparisons are the first candidates to retire.
 - [ ] **Finish the row retirement for the other removals.** The IDE rows are retired by a product decision table (`41-entry-coverage.ts` reads 445 retired items and 112 retired rows, with no item uncovered), and `validate.ts` has no finding on 20,294 rows.
-  `40-entry-universe.ts` now gives 73 fewer CLI rows than the committed entry sets hold, for `bios`, `yengit` and `web`; regenerate the sets, then rerun `41`, `validate.ts`, `tests/194` and `tests/375`.
-  `41` has 15 findings: rows of the browser, Screenshot, the wallpaper's YouTube source, the welcome banner and the update command, and `ECA-yengit-review`, which cites a deleted test.
+  `40-entry-universe.ts` now gives 55 fewer CLI rows than the committed entry sets hold, for `bios`, `btop`, `fastfetch`, `yengit`, `yen files` and `yen update`; regenerate the sets, then rerun `41`, `validate.ts`, `tests/194` and `tests/375`.
+  `41` has 6 findings: `EPV-untrusted-config`, which cites a deleted browser test, rows of Screenshot, the wallpaper's YouTube source, the welcome banner and the update command, and `ECA-yengit-review`, which cites a deleted test.
   `64-shipping-commits.ts` has 90 product commits with no upgrade decision.
   The guest records that held IDE facts need a rerun on the new signed build: the two upgrade runs with the IDE state, the candidate runtime, the pane contracts, the 6 shell automation records, the CLI contracts and the candidate gates.
-- [ ] **Remove the harness of removed features.** Delete `scripts/rebuild/113-guest-web-fix.ts`, `scripts/rebuild/lib/guest-web-fix.ts` and `tests/316-guest-web-fix.test.ts`.
+- [ ] **Remove the harness of removed features.** Remove the web and link phases of `04-capture-runtime.ts` with their 5 judges in `lib/runtime-capture-judges.ts`; their rows are deleted, so `13-runtime-capture-rows.ts` no longer reads the host record.
   `tests/269` reads the `btop` vendor folder and passes only where an old vendored binary is still on disk; give it a tool that ships.
   `rebuild/rows/candidate-gates.jsonl` still names the prototype package until the next `08 --run`.
 - [ ] **Fix the guest harness faults.** `119-guest-tests.ts` refuses its own record because the captured output holds addresses and a host name; strip them at capture.
@@ -202,7 +202,7 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
   A second account must be logged in to the guest's own screen, and a person answers each privacy prompt in the guest's System Settings.
   Adding the Keychain decoy over SSH fails with `User interaction is not allowed.`, so that check needs the guest's own session.
   The guest runs settled the preferences domain, both custom icon keys and config includes (`101-guest-isolation.ts`); keep each negative control failing for its fixed reason.
-- [ ] Capture `ECA-terminal-links` on the new candidate with a front window; the four `ECA-web-*` rows retire with the browser.
+- [ ] Capture a terminal link click on the new candidate with a front window; no row holds it, because the link rows went with the browser.
   The guest base image holds Setup Assistant in front, so finish it there with a person or run the row on the Mac's screen.
   Observe both default handlers opening and prove each negative click hits the same target with a positive control; name each process LaunchServices starts for the hand-off, which is not a holder of the run.
   Judge `yen reload` from a pane in a row; the guest records hold the readings.
@@ -267,7 +267,7 @@ The operator decided that this version ships on the extracted host with the pinn
   Compare older user config, themes, keybindings, preferences and saved state, including malformed input and interrupted writes. [Command contracts](12-commands.md)
   Confirm automatic bash integration, real key and mouse effects, Shortcuts grants, clipboard access and malformed saved windows in the running app.
   Of the 92 rows of this area, 53 pass and 39 are pending.
-  The pending rows wait for the tools base or for the IDE removal, which retires the agent and IDE rows, and `ECA-terminal-links` stays with the runtime capture writer.
+  The pending rows wait for the tools base or for the IDE removal, which retires the agent and IDE rows.
 - [ ] **Privacy and reliability.** Exercise offline launch, SSH host-key refusal, clipboard authorization, private temporary files and session permissions.
   Verify the documented network activity for each opt-in feature, no terminal-content telemetry, and no new listeners or relays.
   Run repeated open, close, sleep, wake, resize, reconnect and app-restart cycles under load.

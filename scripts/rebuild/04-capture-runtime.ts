@@ -2316,7 +2316,7 @@ function fixtureWebSplitProbeProblems(
 	copyExecutable: string | undefined,
 ): [boolean, string][] {
 	if (shell.yen_bin_dir_seen !== true) return [];
-	// The documented contract only (_docs/15-browser.md → yen web), the same
+	// The documented contract of 1.313 only (its `yen web` page), the same
 	// one the rows judge; exit values, texts and history answers stay facts.
 	const found = webContractFindings(
 		shell as unknown as RuntimeCapture["shell"],

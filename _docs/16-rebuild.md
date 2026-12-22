@@ -92,9 +92,10 @@ A product decision can remove a surface that rows cover.
 `record` is always `_docs/00-foundation.md#decisions`, which owns the decision itself.
 `reason` is the text a generator writes on a row it retires.
 `retires` lists the retired ids per row set, each an exact id or a prefix that ends in `*`.
-The table holds one decision today: `ide-removal` (2026-12-21), by which YEN 2.000 ships without the IDE features.
+The table holds two decisions, both of 2026-12-21: `ide-removal`, by which YEN 2.000 ships without the IDE features, and `browser-removal`, by which it ships without the native browser.
 
-A row whose subject a decision removed is never deleted, and its id is never reused.
+A row that a decision lists is never deleted, and its id is never reused.
+`browser-removal` lists only the inventory group `INV-macos-browser`, because the fact sets still hold the 1.313 files it classifies; the browser's entry rows are deleted, because no later record reads them.
 An acceptance or record row takes `status` `not-applicable`, a `reason` and `retirement`, the decision id.
 A retired acceptance row sets `fixture`, `expected` and `check` to `null` and keeps its `reference_evidence`.
 An inventory group has no status, so it becomes a `retire` group with `retire_reason` `product-decision`, `retirement` and a `drop` that gives the reason.
@@ -176,7 +177,7 @@ Before a web command that changes state (open, close, reload, back, forward), th
 Before the quiet window the harness runs the copy's own target resolver from `commands/core/web` without posting (`scripts/rebuild/lib/web-target.ts`) and refuses, launching nothing, a copy whose CLI would not name the copy while any other YEN process runs; a 1.313 copy is such a copy, so it runs on the guest, where no operator app runs.
 The probe starts only after the dictionary's `activate` and `focus terminal 1`: in a fresh home the CLI split is refused until the terminal is focused, and the record's method says the web commands are judged after that focus.
 After that one focus the probe runs the split sequence first (reload and back on the absent split, `open --split`, status, reload, back and forward on the split, `close --target split`, `back --automatic` with no surface), then the window sequence (open, status, `close --automatic`, back on the closed window): the CLI split resolves the key window, so after the browser window closes it is refused, which the backlog records as a product defect.
-The web rows judge only what `_docs/15-browser.md` → `yen web` documents, and the acknowledged executable must equal the copy's own executable, which the record keeps as `launch.copy_executable`; the exit value of a refusal, the message texts and the answer on an empty history stay facts in the record that no row judges until a reference value exists.
+The web facts are judged only against what 1.313 documents for `yen web`, and the acknowledged executable must equal the copy's own executable, which the record keeps as `launch.copy_executable`; the exit value of a refusal, the message texts and the answer on an empty history stay facts in the record that nothing judges.
 The split's parity with 1.313 is cited, not observed: `BrowserCommandService.swift`, `BrowserSplitController.swift` and `WebPreviewCommands.swift` are byte-identical in both builds.
 `--dmg <path>` stages the reference from a local copy of the recorded release DMG and refuses it unless its sha256 equals the one in `rebuild/reference.json`.
 Before that replacement the zsh probe waits up to 10 seconds for the harness to write `tree-snapshot`, so the process tree the harness reads still holds `login` and `zsh`; with no answer it goes on, and the shell becomes `sleep` in every case (`tests/278-capture-harness-fixes.test.ts`).
@@ -238,7 +239,7 @@ The run guard's lines stay in `capture.run_problems`, and `capture.explained_by`
 A guest record drops `capture.provisional` only when its clone was deleted and the cause explains every run problem (`withGuestMark`); `--mark` derives the mark again from each record's own facts without a run.
 
 The 34 non-web rows of `entry-identity`, `entry-sessions` and `entry-shell-cli` read the guest records and cite `rebuild/captures/guest/reference-runtime.json` as their reference, except a row that names a test as its reference (`13-runtime-capture-rows.ts`, `tests/291-guest-row-move.test.ts`).
-The web, split-focus and link rows (`ECA-web-status`, `ECA-web-open`, `ECA-web-open-split`, `ECA-web-stateful-targets` and `ECA-terminal-links`) stay on the host record, which stays provisional; they wait for a build with the `yen web` fix and a front window.
+The host record backs only the web, split-focus and link judges, whose rows are deleted with the browser.
 In the 1.313 copy, `yen reload` from a pane exits 1 with "Could not find YEN process", because its CLI looks for the release executable name; the candidate's reload reaches the copy.
 At the first prompt the 1.313 copy runs `ide detect`, which starts `python3` and, in a guest without the developer tools, the Command Line Tools installer; the candidate starts neither.
 Both apps request Accessibility at each launch, because the default global Quick Terminal keybind makes `GlobalEventTap.enable` ask.
@@ -247,37 +248,6 @@ Both apps request Accessibility at each launch, because the default global Quick
 bun scripts/rebuild/102-guest-runtime-capture.ts --run --app reference|candidate [--sessions on] [--entry-shell bash] --ssh <target> --work <scratch dir> --forbid <ssh-user>,<host> --verify <YENVerify.app>
 bun scripts/rebuild/102-guest-runtime-capture.ts --mark --forbid <ssh-user>,<host>
 bun scripts/rebuild/102-guest-runtime-capture.ts --check --forbid <ssh-user>,<host>
-```
-
-### The yen web fix in the guest
-
-`scripts/rebuild/113-guest-web-fix.ts --run` proves the `yen web` fix in a disposable clone of the guest baseline, which has no Command Line Tools, so `/usr/bin/python3` there is the developer-tools stub.
-`wf-candidate` pushes a verify copy of the signed candidate made by `18-make-verify-copy.sh`.
-`wf-control` installs the pinned 1.313 DMG of `rebuild/reference.json`; its CLI posts with no target and reaches every YEN, which is safe only because the clone holds no other YEN and is deleted after the run.
-Both runs write the same config, with `shell-integration = none` so that the 1.313 first-prompt detect cannot start `python3`, and with sessions off.
-The tools step reads the stub without running it: `xcode-select -p` fails, no Command Line Tools or Xcode `python3` exists, `/usr/bin/python3` has the digest of `/usr/bin/git`, and `plutil` and `osascript` do not.
-The app starts by `open -a`, and at its first prompt the pane's zsh runs one job: a 10 s quiet window, then the bundled CLI's `web status`, `web open http://127.0.0.1:9/yen-web-fix`, `web status` and `web back --split`, which the app rejects because no split is open.
-After each command the job counts the `yen-web-command.*` files in `/tmp`.
-The SSH side polls the process table every 0.1 s from before the launch to 10 s after the job, then reads the libxcselect install requests from the unified log.
-Nothing answers a prompt, sends an Apple event, clicks or types, and the app ends by `SIGTERM` to its recorded pid.
-
-The record `rebuild/guest/web-fix/<run>.json` holds five facts (`scripts/rebuild/lib/guest-web-fix.ts`):
-1. `status-answers`: the first status exits 0 and prints `window=closed split=closed`, then the CLI's target as `acknowledged_executable=<path>`, or no second line when the CLI names no target.
-2. `open-answers`: the open exits 0 with `Browser window opened.`, and the next status prints `window=open split=closed`.
-3. `rejected-answers`: the back exits 2 with `yen web: No browser split is open for back.` on standard error.
-4. `no-answer-file-left`: no answer file is in `/tmp` after any command or at the end.
-5. `no-install-window`: a poll of at least 100 samples that covers every command sights no developer-tools shim, `xcode-select`, `xcrun` or `Install Command Line Developer Tools`, and the log holds no install request.
-
-The candidate must hold every fact and the control must fail every fact, because its CLI reads the answer with `python3` under `set -e`: the stub opens the install window, and the CLI exits 1 before it deletes the answer file.
-`--check` fails on a candidate fact that fails, on a control fact that holds, and on a control whose `python3` did not start under the app after its first command.
-It also fails on a shim or install window before the first command, a guest with the developer tools, another YEN, an unfinished job, an app that did not end, or a clone that was not deleted (`tests/316-guest-web-fix.test.ts`).
-No row judges the record yet.
-`yen web open` opens the browser window without a front window, so the run needs no person; page rendering and splits stay with the five web and link rows, which need a front window.
-
-```bash
-bun scripts/rebuild/113-guest-web-fix.ts --run wf-candidate --ssh <target> --work <scratch dir> --forbid <ssh-user>,<host> --verify <YENVerify.app>
-bun scripts/rebuild/113-guest-web-fix.ts --run wf-control --ssh <target> --work <scratch dir> --forbid <ssh-user>,<host>
-bun scripts/rebuild/113-guest-web-fix.ts --check
 ```
 
 ## Source inventory
@@ -2225,7 +2195,7 @@ The record holds each product file's digest, the digest of the product files eac
 The contract stands only when those digests equal the candidate manifest in `rebuild/build/candidate/root.json`.
 The control removes `-o ForwardX11=no` from `lib/sessions-remote.sh` in a copy of the staged bundle; it stands only when its product differs in that file alone and the two fixed-option tests of tests/176 fail.
 A control whose tests all pass is a finding of `--check`.
-The generator writes 11 rows through its table (`GT_JUDGES`) and leaves every other row alone: ESS-attach-exit-status, ESS-reconnecting-mark-cli, ESS-remote-attach-failure-under-login, ESS-remote-command-fixed-text, ESS-remote-kill-stays-local, ESS-remote-reconnect-backoff, ESS-remote-signals-clean-up, ESS-remote-status-in-band, ESS-retry-unreachable-flag, ESS-tailscale-check-approval and ECA-web-removal-boundary.
+The generator writes 10 rows through its table (`GT_JUDGES`) and leaves every other row alone: ESS-attach-exit-status, ESS-reconnecting-mark-cli, ESS-remote-attach-failure-under-login, ESS-remote-command-fixed-text, ESS-remote-kill-stays-local, ESS-remote-reconnect-backoff, ESS-remote-signals-clean-up, ESS-remote-status-in-band, ESS-retry-unreachable-flag and ESS-tailscale-check-approval.
 Each row names its test files, and passes only when every test of them passed in `gt-candidate` and both records stand.
 The other tools-base rows keep that wait: tests/165 and tests/181 run python3, tests/47 needs curl and an OpenSSL with `-rawin`, and the native suites need `xcodebuild`.
 The IDE, agents and review-workspace rows get no guest check, because 2.000 ships without those features.

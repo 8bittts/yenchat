@@ -493,8 +493,7 @@ const WEB_REFUSAL_EXIT = 2;
 const COPY_EXECUTABLE_SUFFIX = "/Contents/MacOS/yenverify";
 
 /**
- * The `yen web` facts the documented contract (`_docs/15-browser.md` →
- * `yen web`) decides, in the probe's order: the split sequence first, then
+ * The `yen web` facts the documented contract of 1.313 decides, in the probe's order: the split sequence first, then
  * the window sequence. Only open creates a surface, every other verb fails
  * closed when its target does not exist, automatic prefers an existing split,
  * status reports window and split, and the receiver acknowledges the target
@@ -659,7 +658,7 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 	"ECA-web-open-split":
 		"The capture proves yen web open --split exits 0 and status then reports split=open, window=closed and the copy's own executable, after the dictionary's activate and focus terminal 1 and before any browser window opens; before that focus the same command is refused in a fresh home, and after the browser window closes it is refused too, which the backlog records as a product defect. Parity with 1.313 is cited, not observed: BrowserCommandService.swift, BrowserSplitController.swift and WebPreviewCommands.swift are byte-identical in both builds, and no 1.313 run on this Mac can target its copy. Split history still needs a dedicated fixture.",
 	"ECA-web-stateful-targets":
-		"The capture judges only what _docs/15-browser.md documents: reload and back on a split that does not exist fail closed, reload and close on the open split succeed, back --automatic with no surface fails closed, close --automatic with only the window open succeeds, and back on the closed window fails closed. A refusal counts only with exit 2, so a missing CLI (126 or 127) or the capture's own gate (97) is never read as one. The message texts and the answer to back or forward on an empty history are not in the contract; the record keeps them as facts and no row judges them until a reference value exists. Focused target routing and real navigation history on two fixture pages still need fixtures.",
+		"The capture judges only what 1.313 documents: reload and back on a split that does not exist fail closed, reload and close on the open split succeed, back --automatic with no surface fails closed, close --automatic with only the window open succeeds, and back on the closed window fails closed. A refusal counts only with exit 2, so a missing CLI (126 or 127) or the capture's own gate (97) is never read as one. The message texts and the answer to back or forward on an empty history are not in the contract; the record keeps them as facts and no row judges them until a reference value exists. Focused target routing and real navigation history on two fixture pages still need fixtures.",
 	"ECA-pane-report-applied":
 		"The capture only proves yen pane cwd accepts a directory path; split header, sidebar label, and OSC 7 restore after sleep still need a worktree fixture.",
 	"ECA-shell-entry-bash":

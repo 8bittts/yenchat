@@ -128,7 +128,7 @@ _p1_web() {
   esac
   YEN_WEB_ALLOW_TARGET_EXECUTABLE_PATH=1 YEN_WEB_TARGET_EXECUTABLE_PATH="$_p1_web_target" "$YEN_BIN_DIR/yen" web "$@"
 }
-# The probe's web sequence (_docs/15-browser.md → yen web): the split first,
+# The probe's web sequence (yen web as 1.313 documents it): the split first,
 # while no browser window has opened, then the window. Each answer goes to a
 # file in $1 and each exit to the lines of $2.
 _p1_web_sequence() {

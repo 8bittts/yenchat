@@ -1,6 +1,6 @@
-// Judge signed-app matrix rows against the committed runtime captures: the
-// web and link rows against the host record, every other row against a guest
-// record, citing the guest 1.313 record as its reference. A guest row carries
+// Judge signed-app matrix rows against the committed guest runtime captures,
+// citing the guest 1.313 record as their reference. The host record backs only
+// the web and link judges, whose rows went with the browser. A guest row carries
 // a provisional note only while its record's capture.provisional is true.
 //
 //   bun scripts/rebuild/13-runtime-capture-rows.ts --check
@@ -36,7 +36,6 @@ import {
 } from "./lib/runtime-capture-judges";
 
 export const CAPTURE_FILES = [
-	"rebuild/captures/candidate-runtime.json",
 	"rebuild/captures/guest/candidate-runtime.json",
 	"rebuild/captures/guest/candidate-runtime-sessions-on.json",
 	"rebuild/captures/guest/candidate-runtime-bash.json",

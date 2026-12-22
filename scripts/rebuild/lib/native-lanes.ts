@@ -97,7 +97,7 @@ export const LANES: LaneSpec[] = [
 	{
 		name: "native-browser",
 		command: `bash ${SMOKE} --browser`,
-		run_by: ["_docs/15-browser.md"],
+		run_by: ["scripts/native/01-macos-smoke.sh (1.313 only, by hand)"],
 		targets: ["YENTests"],
 		blocked: null,
 		desktop: WINDOWS,

@@ -181,7 +181,10 @@ describe("the CLI contract runs", () => {
 			);
 		};
 		const passing: string[] = [];
-		for (const fact of FAMILY_FACTS.cli) {
+		// The records hold one fact of the removed browser, whose row is deleted.
+		const rowless = "web-fail-closed";
+		expect(rows.some((r) => r.id === `ECA-${rowless}`)).toBe(false);
+		for (const fact of FAMILY_FACTS.cli.filter((f) => f !== rowless)) {
 			const id =
 				CLI_PRIVACY_ROWS[fact] ?? CLI_JOINT_ROWS[fact] ?? `ECA-${fact}`;
 			const row = rows.find((r) => r.id === id);

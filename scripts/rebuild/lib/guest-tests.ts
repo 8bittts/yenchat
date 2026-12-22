@@ -804,7 +804,6 @@ export const GT_CONTROL = "gt-control";
 export const GT_AWAITS =
 	"coded and tested in the desk slice; waits for its first guest run";
 export const ESS_FILE = "rebuild/rows/entry-sessions.jsonl";
-export const ECA_FILE = "rebuild/rows/entry-shell-cli.jsonl";
 
 const F = (n: string) => {
 	const file = Object.keys(GT_FILES).find((f) => f.startsWith(`tests/${n}-`));
@@ -831,9 +830,6 @@ export const GT_JUDGES: Record<string, Record<string, EssJudge>> = {
 		"ESS-remote-status-in-band": judge("182"),
 		"ESS-retry-unreachable-flag": judge("172", "177"),
 		"ESS-tailscale-check-approval": judge("184"),
-	},
-	[ECA_FILE]: {
-		"ECA-web-removal-boundary": judge("258"),
 	},
 };
 

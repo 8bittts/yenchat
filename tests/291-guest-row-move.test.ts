@@ -63,9 +63,10 @@ describe("the row move", () => {
 		expect(runtimeCaptureJudgeIdsForFile(GUEST_OFF)).toHaveLength(29);
 	});
 
-	test("the generator reads every record a row cites", () => {
-		for (const path of new Set(Object.values(RUNTIME_CAPTURE_EVIDENCE)))
-			expect(CAPTURE_FILES as readonly string[]).toContain(path);
+	test("the generator reads every record a row cites, and not the host record, whose rows went with the browser", () => {
+		const cited = new Set(Object.values(RUNTIME_CAPTURE_EVIDENCE));
+		cited.delete(HOST_OFF);
+		expect([...CAPTURE_FILES].sort() as string[]).toEqual([...cited].sort());
 	});
 
 	test("each committed guest record satisfies the judges of the rows that read it", () => {
