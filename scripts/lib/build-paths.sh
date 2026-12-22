@@ -26,6 +26,9 @@ HELPER_EXECUTABLES=(
     "Contents/Resources/bin/yen-vidthumb"
 )
 
+# The dSYMs that rebuild/86-candidate-root.ts --pack puts beside the packed app.
+CANDIDATE_SYMBOLS_ARCHIVE="YEN-candidate-dSYMs.tar"
+
 HOME_FOLDER_REGEX='/Users/[^/]'
 
 build_path_error() {
@@ -380,6 +383,36 @@ archive_symbols() {
     fi
     check_symbol_archive "$app" "$folder" || return 1
     echo "RAN|archive-symbols|release=$(basename "$(dirname "$folder")") uuid=$(basename "$folder") files=$(wc -l < "$folder/SHA256SUMS" | tr -d ' ')"
+}
+
+# unpack_candidate_symbols <folder with the packed app> <pack record> <commit> <empty folder>
+# An app signed from a candidate pack has its dSYMs only in the pack. The
+# tracked record of that commit names the archive's digest.
+unpack_candidate_symbols() {
+    local archive="${1%/}/$CANDIDATE_SYMBOLS_ARCHIVE" record="$2" commit="$3" into="${4%/}" want named entry
+    if [ ! -f "$archive" ]; then
+        build_path_error "no $CANDIDATE_SYMBOLS_ARCHIVE beside the app"
+        return 1
+    fi
+    want=$(plutil -extract symbols_sha256 raw -o - "$record" 2>/dev/null) || want=""
+    named=$(plutil -extract commit raw -o - "$record" 2>/dev/null) || named=""
+    if ! [[ "$want" =~ ^[0-9a-f]{64}$ ]]; then
+        build_path_error "the pack record names no symbols_sha256; pack the candidate again"
+        return 1
+    fi
+    if [ "$named" != "$commit" ]; then
+        build_path_error "the pack record is of another commit than the app"
+        return 1
+    fi
+    if [ "$(shasum -a 256 < "$archive" | cut -d ' ' -f 1)" != "$want" ]; then
+        build_path_error "the archive of the dSYMs is not the one the pack record names"
+        return 1
+    fi
+    tar --no-mac-metadata -xf "$archive" -C "$into" || { build_path_error "the archive of the dSYMs cannot be read"; return 1; }
+    for entry in "${STRIPPED_EXECUTABLES[@]}"; do
+        [ -d "$into/${entry#*|}" ] || { build_path_error "the archive holds no ${entry#*|}"; return 1; }
+    done
+    echo "RAN|candidate-symbols|sha256=$want"
 }
 
 # --------------------------------------------------------------- the release

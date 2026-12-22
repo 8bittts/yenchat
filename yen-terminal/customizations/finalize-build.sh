@@ -19,9 +19,11 @@
 #   - YENXXXX-YYYY.delta
 #
 # Usage: ./customizations/finalize-build.sh [--app <YEN.app> --commit <commit>]
-#   --app signs that app in place; its products folder must hold its dSYMs,
-#   and its YENCommit must name --commit. Without --app, the app must be the
-#   build of HEAD.
+#   --app signs that app in place. It must come from a candidate pack
+#   (rebuild/86-candidate-root.ts --pack): the pack's YEN-candidate-dSYMs.tar
+#   must lie beside it, rebuild/build/candidate/pack.json must name that
+#   archive and --commit, and its YENCommit must name --commit. Without --app,
+#   the app must be the build of HEAD, with its dSYMs beside it.
 
 set -e
 set -o pipefail

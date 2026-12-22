@@ -26,7 +26,8 @@
 //     writes the candidate pin rebuild/build/candidate/host-tools-trace.json,
 //     not the receipt. The commit must hold this 54, which takes the wrappers.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
-//     Pack the built app with its digest, commit and host inputs. The archive
+//     Pack the built app with its digest, commit and host inputs, and its dSYMs
+//     in a second archive, which finalize-build.sh --app needs. The app archive
 //     is an input of later guest runs: keep it outside temporary storage.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --shader-cause --second <dir 2>
 //     Write rebuild/build/candidate/engine-shader.json from the declared engine
@@ -683,6 +684,8 @@ function buildMode(): void {
 	);
 }
 
+const APP_ARCHIVE = "YEN-candidate.tar";
+
 interface PackReceipt {
 	commit: string;
 	host_inputs: { sha256: string };
@@ -691,20 +694,66 @@ interface PackReceipt {
 
 /**
  * The tracked record of a pack: the receipt's commit, host inputs, bundle
- * digest and file count, and the tar's digest. 08 trusts the tar by it; it
- * holds digests and counts only, never a path.
+ * digest and file count, and the digests of the tar and of the dSYMs' tar. 08
+ * trusts the tar by it and the signing phase the dSYMs; it holds digests and
+ * counts only, never a path.
  */
-export function packRecord(record: PackReceipt, tarSha256: string) {
+export function packRecord(
+	record: PackReceipt,
+	tarSha256: string,
+	symbolsSha256: string,
+) {
 	return {
 		commit: record.commit,
 		files: record.bundle.files ?? 0,
 		host_inputs: record.host_inputs.sha256,
 		manifest_sha256: record.bundle.manifest_sha256,
+		symbols_sha256: symbolsSha256,
 		tar_sha256: tarSha256,
 	};
 }
 
-/** Pack the receipt's bundle into `keep` with its text file; returns the lines to print. */
+/** Write a tar of `names` in `folder`, without the metadata a tar on macOS adds; returns its digest. */
+function archive(tar: string, folder: string, names: string[]): string {
+	const r = spawnSync(
+		"/usr/bin/tar",
+		["--no-mac-metadata", "--no-xattrs", "-cf", tar, "-C", folder, ...names],
+		{ encoding: "utf8" },
+	);
+	if (r.status !== 0) throw new Error(`tar exited ${r.status}: ${r.stderr}`);
+	const digest = fileDigest(tar);
+	if (!digest) throw new Error(`the pack wrote no ${tar}`);
+	return digest;
+}
+
+/**
+ * The dSYMs beside the bundle and the name of their archive, from the list the
+ * signing phase reads (`scripts/lib/build-paths.sh`); throws when one is
+ * missing or is of another build than its executable.
+ */
+function bundleSymbols(bundle: string): { archive: string; names: string[] } {
+	const r = spawnSync(
+		"/bin/bash",
+		[
+			"-c",
+			'set -eu; source "$1"; check_symbols "$2" "$3"; printf "%s\\n" "$CANDIDATE_SYMBOLS_ARCHIVE" "${STRIPPED_EXECUTABLES[@]#*|}"',
+			"symbols",
+			join(REPO_ROOT, "scripts/lib/build-paths.sh"),
+			bundle,
+			dirname(bundle),
+		],
+		{ encoding: "utf8" },
+	);
+	const [name, ...names] = r.stdout.split("\n").filter(Boolean);
+	if (r.status !== 0 || !name || names.length === 0)
+		throw new Error(`the pack needs the build's dSYMs: ${r.stderr.trim()}`);
+	return { archive: name, names };
+}
+
+/**
+ * Pack the receipt's bundle and, in a second archive, its dSYMs into `keep`
+ * with their text file; returns the lines to print.
+ */
 export function packBundle(
 	bundle: string,
 	keep: string,
@@ -715,30 +764,23 @@ export function packBundle(
 		record.bundle.manifest_sha256
 	)
 		throw new Error("the bundle in the root is not the recorded bundle");
+	const symbols = bundleSymbols(bundle);
 	mkdirSync(keep, { recursive: true });
-	const tar = join(keep, "YEN-candidate.tar");
-	const r = spawnSync(
-		"/usr/bin/tar",
-		[
-			"--no-mac-metadata",
-			"--no-xattrs",
-			"-cf",
-			tar,
-			"-C",
-			dirname(bundle),
-			"YEN.app",
-		],
-		{ encoding: "utf8" },
+	const products = dirname(bundle);
+	const digest = archive(join(keep, APP_ARCHIVE), products, ["YEN.app"]);
+	const symbolsDigest = archive(
+		join(keep, symbols.archive),
+		products,
+		symbols.names,
 	);
-	if (r.status !== 0) throw new Error(`tar exited ${r.status}: ${r.stderr}`);
-	const digest = fileDigest(tar) ?? "";
 	writeFileSync(
 		join(keep, "YEN-candidate.txt"),
-		`sha256=${digest}\ncommit=${record.commit}\nhost_inputs=${record.host_inputs.sha256}\nbundle_manifest_sha256=${record.bundle.manifest_sha256}\n`,
+		`sha256=${digest}\ncommit=${record.commit}\nhost_inputs=${record.host_inputs.sha256}\nbundle_manifest_sha256=${record.bundle.manifest_sha256}\nsymbols_sha256=${symbolsDigest}\n`,
 	);
 	return [
-		"NOTE|candidate-root|keep a copy of YEN-candidate.tar and YEN-candidate.txt outside temporary storage: the guest runs install the signed copy made of this archive, and a rebuild does not give the same bytes",
+		`NOTE|candidate-root|keep a copy of YEN-candidate.tar, ${symbols.archive} and YEN-candidate.txt outside temporary storage: the guest runs install the signed copy made of this archive, and a rebuild does not give the same bytes`,
 		`RAN|candidate-root|packed sha256=${digest}`,
+		`RAN|candidate-root|packed symbols sha256=${symbolsDigest}`,
 	];
 }
 
@@ -752,11 +794,20 @@ function packMode(keep: string): void {
 	) as PackReceipt;
 	const bundle = join(rootIn(work, NAME), HOST_BUNDLE);
 	for (const line of packBundle(bundle, keep, record)) console.log(line);
-	const digest = fileDigest(join(keep, "YEN-candidate.tar"));
-	if (!digest) throw new Error("the pack wrote no archive");
+	const packed = (name: string) => {
+		const digest = fileDigest(join(keep, name));
+		if (!digest) throw new Error(`the pack wrote no ${name}`);
+		return digest;
+	};
 	writeFileSync(
 		join(REPO_ROOT, pack),
-		canonicalJson(packRecord(record, digest)),
+		canonicalJson(
+			packRecord(
+				record,
+				packed(APP_ARCHIVE),
+				packed(bundleSymbols(bundle).archive),
+			),
+		),
 	);
 	console.log(`RAN|candidate-root|pack record ${pack}`);
 }

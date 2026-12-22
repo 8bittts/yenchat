@@ -123,11 +123,11 @@ mac("the signing phase on an app given with --app", () => {
 		mkdirSync(at("scripts/lib"), { recursive: true });
 		mkdirSync(at("tmp"));
 		copyFileSync(join(repoRoot, LIBRARY), at(LIBRARY));
-		// The test's archive lies in temporary storage, and the stripped helpers
-		// are not part of this contract.
+		// The test's archive lies in temporary storage, and its app holds only the
+		// main executable; the library refuses an empty list of helpers.
 		appendFileSync(
 			at(LIBRARY),
-			"\ncheck_archive_location() { :; }\nHELPER_EXECUTABLES=()\n",
+			'\ncheck_archive_location() { :; }\nHELPER_EXECUTABLES=("Contents/MacOS/yen")\n',
 		);
 	});
 

@@ -26,17 +26,29 @@ export const PROGRAM_END = "YEN-SIGNED-COPY-END";
 export const REPLACED = [
 	'require_finalize_source "$REPO_ROOT/scripts/lib/build-paths.sh"',
 	'source "$REPO_ROOT/scripts/lib/build-paths.sh"',
+	'CANDIDATE_SYMBOLS=""',
+	'if [ -n "${FINALIZE_APP:-}" ]; then',
+	'CANDIDATE_SYMBOLS=$(mktemp -d "${TMPDIR:-/tmp}/yen-candidate-symbols.XXXXXX")',
+	'if ! unpack_candidate_symbols "$SYMBOLS_PATH" "$REPO_ROOT/rebuild/build/candidate/pack.json" "$EXPECTED_COMMIT" "$CANDIDATE_SYMBOLS"; then',
+	'rm -rf "$CANDIDATE_SYMBOLS"',
+	'echo "  ERROR: The app is not ready to sign (candidate symbols)"',
+	"exit 1",
+	"fi",
+	'SYMBOLS_PATH="$CANDIDATE_SYMBOLS"',
+	"fi",
 	'echo "  Archiving symbols and removing build paths..."',
 	'STRIP_RECEIPTS=$(mktemp "${TMPDIR:-/tmp}/yen-strip-receipts.XXXXXX")',
 	'if ! prepare_release_app "$BUILD_PATH" "$SYMBOLS_PATH" "$REPO_ROOT" > "$STRIP_RECEIPTS" ||',
 	'! require_strip_receipts "$BUILD_PATH" "$STRIP_RECEIPTS"; then',
 	'cat "$STRIP_RECEIPTS"',
 	'rm -f "$STRIP_RECEIPTS"',
+	'[ -z "$CANDIDATE_SYMBOLS" ] || rm -rf "$CANDIDATE_SYMBOLS"',
 	'echo "  ERROR: The app is not ready to sign (symbol archive, strip receipts or build paths)"',
 	"exit 1",
 	"fi",
 	'cat "$STRIP_RECEIPTS"',
 	'rm -f "$STRIP_RECEIPTS"',
+	'[ -z "$CANDIDATE_SYMBOLS" ] || rm -rf "$CANDIDATE_SYMBOLS"',
 ];
 const SIGN_FROM =
 	'require_finalize_source "$REPO_ROOT/scripts/lib/verify-decomposed-paths.py"';
@@ -98,7 +110,10 @@ export const REFUSED_IN_PROGRAM: [RegExp, string][] = [
 	[/--check-notarization\b/, "a notarization check"],
 	[/\b(curl|nscurl|ssh|scp|nc)\s/, "a network tool"],
 	[/\/codesign\b/, "codesign by its path"],
-	[/\barchive_symbols\b|\bprepare_release_app\b/, "the symbol archive"],
+	[
+		/\barchive_symbols\b|\bprepare_release_app\b|\bunpack_candidate_symbols\b/,
+		"the symbol archive",
+	],
 ];
 
 const withoutComments = (text: string): string =>
