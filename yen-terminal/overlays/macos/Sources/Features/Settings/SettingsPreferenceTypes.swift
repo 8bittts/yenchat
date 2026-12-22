@@ -192,10 +192,6 @@ enum WindowBorderPalette: String, CaseIterable {
 
     static var defaultFocused: WindowBorderPalette { .sunrise }
     static var defaultUnfocused: WindowBorderPalette { .graphite }
-
-    static func normalized(rawValue: String, fallback: WindowBorderPalette) -> WindowBorderPalette {
-        WindowBorderPalette(rawValue: rawValue) ?? fallback
-    }
 }
 
 enum WindowBorderColorMode: String, CaseIterable {
@@ -207,10 +203,6 @@ enum WindowBorderColorMode: String, CaseIterable {
         case .manual: return "Manual"
         case .matchTheme: return "Match Theme"
         }
-    }
-
-    static func normalized(rawValue: String, fallback: WindowBorderColorMode) -> WindowBorderColorMode {
-        WindowBorderColorMode(rawValue: rawValue) ?? fallback
     }
 }
 
@@ -224,10 +216,6 @@ enum WindowBorderScope: String, CaseIterable {
         case .focusedSplit: return "Focused Pane"
         }
     }
-
-    static func normalized(rawValue: String, fallback: WindowBorderScope) -> WindowBorderScope {
-        WindowBorderScope(rawValue: rawValue) ?? fallback
-    }
 }
 
 enum BackgroundImageScope: String, CaseIterable {
@@ -239,11 +227,6 @@ enum BackgroundImageScope: String, CaseIterable {
         case .eachSplit: return "Each Pane"
         case .wholeWindow: return "Whole Window"
         }
-    }
-
-    static func normalized(rawValue: String?, fallback: BackgroundImageScope) -> BackgroundImageScope {
-        guard let rawValue else { return fallback }
-        return BackgroundImageScope(rawValue: rawValue) ?? fallback
     }
 }
 
@@ -258,10 +241,7 @@ enum BackgroundImageScopePreferences {
     }
 
     static func scope(from defaults: UserDefaults = .standard) -> BackgroundImageScope {
-        BackgroundImageScope.normalized(
-            rawValue: defaults.string(forKey: preferenceKey),
-            fallback: defaultScope
-        )
+        defaults.string(forKey: preferenceKey).flatMap(BackgroundImageScope.init(rawValue:)) ?? defaultScope
     }
 }
 
@@ -326,10 +306,6 @@ enum WindowBorderAuraPulse: String, CaseIterable, Identifiable {
         case .fast: return 0.9
         }
     }
-
-    static func normalized(rawValue: String, fallback: WindowBorderAuraPulse) -> WindowBorderAuraPulse {
-        WindowBorderAuraPulse(rawValue: rawValue) ?? fallback
-    }
 }
 
 /// How fast the spark travels around the outline.
@@ -362,10 +338,6 @@ enum WindowBorderSparkSpeed: String, CaseIterable, Identifiable {
         let steps = Double(Self.allCases.count - 1)
         let index = Double(Self.allCases.firstIndex(of: self) ?? 0)
         return slowest * pow(fastest / slowest, index / steps)
-    }
-
-    static func normalized(rawValue: String, fallback: WindowBorderSparkSpeed) -> WindowBorderSparkSpeed {
-        WindowBorderSparkSpeed(rawValue: rawValue) ?? fallback
     }
 }
 
@@ -435,20 +407,8 @@ enum WindowBorderPreferences {
     /// Every window border preference, declared once: the reader, both writers
     /// and the registered defaults come from this list.
     static let table = StoredPreferenceTable<WindowBorderPreferenceState>([
-        StoredPreference(
-            enabledPreferenceKey, \.enabled, registeredDefault: defaultState.enabled,
-            read: { $0.bool(forKey: enabledPreferenceKey) }, stored: { $0 }
-        ),
-        StoredPreference(
-            scopePreferenceKey, \.scope, registeredDefault: defaultState.scope.rawValue,
-            read: {
-                WindowBorderScope.normalized(
-                    rawValue: $0.string(forKey: scopePreferenceKey) ?? defaultState.scope.rawValue,
-                    fallback: defaultState.scope
-                )
-            },
-            stored: { $0.rawValue }
-        ),
+        StoredPreference(enabledPreferenceKey, \.enabled, default: defaultState.enabled),
+        StoredPreference(scopePreferenceKey, \.scope, default: defaultState.scope),
         StoredPreference(
             widthPreferenceKey, \.width, registeredDefault: defaultState.width,
             read: { normalizedWidth($0.double(forKey: widthPreferenceKey)) }, stored: { $0 }
@@ -457,75 +417,18 @@ enum WindowBorderPreferences {
             radiusPreferenceKey, \.radius, registeredDefault: defaultState.radius,
             read: { normalizedRadius($0.double(forKey: radiusPreferenceKey)) }, stored: { $0 }
         ),
-        StoredPreference(
-            colorModePreferenceKey, \.colorMode, registeredDefault: defaultState.colorMode.rawValue,
-            read: {
-                WindowBorderColorMode.normalized(
-                    rawValue: $0.string(forKey: colorModePreferenceKey) ?? defaultState.colorMode.rawValue,
-                    fallback: defaultState.colorMode
-                )
-            },
-            stored: { $0.rawValue }
-        ),
-        StoredPreference(
-            focusedPalettePreferenceKey, \.focusedPalette,
-            registeredDefault: defaultState.focusedPalette.rawValue,
-            read: {
-                WindowBorderPalette.normalized(
-                    rawValue: $0.string(forKey: focusedPalettePreferenceKey)
-                        ?? defaultState.focusedPalette.rawValue,
-                    fallback: defaultState.focusedPalette
-                )
-            },
-            stored: { $0.rawValue }
-        ),
-        StoredPreference(
-            unfocusedPalettePreferenceKey, \.unfocusedPalette,
-            registeredDefault: defaultState.unfocusedPalette.rawValue,
-            read: {
-                WindowBorderPalette.normalized(
-                    rawValue: $0.string(forKey: unfocusedPalettePreferenceKey)
-                        ?? defaultState.unfocusedPalette.rawValue,
-                    fallback: defaultState.unfocusedPalette
-                )
-            },
-            stored: { $0.rawValue }
-        ),
-        StoredPreference(
-            sparkPreferenceKey, \.effects.sparkEnabled, registeredDefault: defaultState.effects.sparkEnabled,
-            read: { $0.bool(forKey: sparkPreferenceKey) }, stored: { $0 }
-        ),
-        StoredPreference(
-            auraPreferenceKey, \.effects.auraEnabled, registeredDefault: defaultState.effects.auraEnabled,
-            read: { $0.bool(forKey: auraPreferenceKey) }, stored: { $0 }
-        ),
+        StoredPreference(colorModePreferenceKey, \.colorMode, default: defaultState.colorMode),
+        StoredPreference(focusedPalettePreferenceKey, \.focusedPalette, default: defaultState.focusedPalette),
+        StoredPreference(unfocusedPalettePreferenceKey, \.unfocusedPalette, default: defaultState.unfocusedPalette),
+        StoredPreference(sparkPreferenceKey, \.effects.sparkEnabled, default: defaultState.effects.sparkEnabled),
+        StoredPreference(auraPreferenceKey, \.effects.auraEnabled, default: defaultState.effects.auraEnabled),
         StoredPreference(
             auraColorPreferenceKey, \.effects.auraColorHex,
             registeredDefault: defaultState.effects.auraColorHex,
             read: { normalizedAuraColorHex($0.string(forKey: auraColorPreferenceKey) ?? "") }, stored: { $0 }
         ),
-        StoredPreference(
-            auraPulsePreferenceKey, \.effects.auraPulse,
-            registeredDefault: defaultState.effects.auraPulse.rawValue,
-            read: {
-                WindowBorderAuraPulse.normalized(
-                    rawValue: $0.string(forKey: auraPulsePreferenceKey) ?? "",
-                    fallback: defaultState.effects.auraPulse
-                )
-            },
-            stored: { $0.rawValue }
-        ),
-        StoredPreference(
-            sparkSpeedPreferenceKey, \.effects.sparkSpeed,
-            registeredDefault: defaultState.effects.sparkSpeed.rawValue,
-            read: {
-                WindowBorderSparkSpeed.normalized(
-                    rawValue: $0.string(forKey: sparkSpeedPreferenceKey) ?? "",
-                    fallback: defaultState.effects.sparkSpeed
-                )
-            },
-            stored: { $0.rawValue }
-        ),
+        StoredPreference(auraPulsePreferenceKey, \.effects.auraPulse, default: defaultState.effects.auraPulse),
+        StoredPreference(sparkSpeedPreferenceKey, \.effects.sparkSpeed, default: defaultState.effects.sparkSpeed),
     ])
 
     static func registerDefaults(in defaults: UserDefaults = .standard) {
@@ -538,7 +441,11 @@ enum WindowBorderPreferences {
 
     /// Writes every field of `state`, normalized.
     static func store(_ state: WindowBorderPreferenceState, in defaults: UserDefaults = .standard) {
-        table.store(normalizedState(state), in: defaults)
+        var state = state
+        state.width = normalizedWidth(state.width)
+        state.radius = normalizedRadius(state.radius)
+        state.effects.auraColorHex = normalizedAuraColorHex(state.effects.auraColorHex)
+        table.store(state, in: defaults)
     }
 
     /// `#RRGGBB` in capitals, or the default when the value is not a color.
@@ -588,25 +495,6 @@ enum WindowBorderPreferences {
             range: radiusRange,
             step: radiusStep,
             fallback: defaultState.radius
-        )
-    }
-
-    static func normalizedState(_ state: WindowBorderPreferenceState) -> WindowBorderPreferenceState {
-        WindowBorderPreferenceState(
-            enabled: state.enabled,
-            scope: state.scope,
-            width: normalizedWidth(state.width),
-            radius: normalizedRadius(state.radius),
-            colorMode: state.colorMode,
-            focusedPalette: state.focusedPalette,
-            unfocusedPalette: state.unfocusedPalette,
-            effects: WindowBorderEffects(
-                sparkEnabled: state.effects.sparkEnabled,
-                auraEnabled: state.effects.auraEnabled,
-                auraColorHex: normalizedAuraColorHex(state.effects.auraColorHex),
-                auraPulse: state.effects.auraPulse,
-                sparkSpeed: state.effects.sparkSpeed
-            )
         )
     }
 

@@ -30,6 +30,24 @@ struct StoredPreference<State> {
         self.read = { defaults, state in state[keyPath: field] = read(defaults) }
         self.write = { state, defaults in defaults.set(stored(state[keyPath: field]), forKey: key) }
     }
+
+    /// An on or off choice.
+    init(_ key: String, _ field: WritableKeyPath<State, Bool>, default fallback: Bool) {
+        self.init(
+            key, field, registeredDefault: fallback,
+            read: { $0.object(forKey: key) == nil ? fallback : $0.bool(forKey: key) }, stored: { $0 }
+        )
+    }
+
+    /// One of a set of named choices. An unknown name reads as the default.
+    init<Choice: RawRepresentable<String>>(
+        _ key: String, _ field: WritableKeyPath<State, Choice>, default fallback: Choice
+    ) {
+        self.init(
+            key, field, registeredDefault: fallback.rawValue,
+            read: { $0.string(forKey: key).flatMap(Choice.init(rawValue:)) ?? fallback }, stored: { $0.rawValue }
+        )
+    }
 }
 
 /// Every stored preference of one state value. The reader, the writer of the
