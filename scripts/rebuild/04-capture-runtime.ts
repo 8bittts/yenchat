@@ -15,8 +15,8 @@
 // The sanitized capture.json stays in the work directory; 102 pulls it and
 // writes the record.
 //
-// Usage: bun scripts/rebuild/04-capture-runtime.ts --guest --role reference|candidate
-//          --copy <YENVerify.app> --work <scratch dir> [--sessions on] [--entry-shell bash]
+// Usage: bun scripts/rebuild/04-capture-runtime.ts --guest --copy <YENVerify.app>
+//          --work <scratch dir> [--sessions on] [--entry-shell bash]
 
 import {
 	appendFileSync,
@@ -69,7 +69,6 @@ import {
 	makeFixture,
 } from "./lib/fixture-shell";
 import {
-	type CaptureRole,
 	captureArgsRefusal,
 	guestCaptureBlock,
 	guestCapturePath,
@@ -273,10 +272,6 @@ function pushedCopy(): string {
 	return app;
 }
 
-function captureRole(): CaptureRole {
-	return argValue("--role") === "candidate" ? "candidate" : "reference";
-}
-
 /**
  * Export the verify domain before the run changes it. A failed export
  * refuses the start; "absent" needs an export that exits 0 with an empty
@@ -321,7 +316,7 @@ function setPersistentSessionsPreference(on: boolean): void {
  * home with every shared-Mac redirect and required config key.
  */
 function capturePlan(app: string, fixture: Fixture): RunPlan {
-	return singleBackendPlan(captureRole(), app, fixture.home, homedir());
+	return singleBackendPlan("candidate", app, fixture.home, homedir());
 }
 
 /** Launch the copy; needs the session `beforeRun` returned. */
@@ -1176,7 +1171,7 @@ function launchAndOperate(state: RunState, session: GuardSession): unknown {
 function captureRun(work: string): void {
 	const persistentSessions = persistentSessionsOn();
 	const entryShell = entryShellMode();
-	guestCapturePath(captureRole(), persistentSessions, entryShell);
+	guestCapturePath(persistentSessions, entryShell);
 	preflight();
 	const runDir = madeDir(work, "runtime-run");
 	const before = snapshotOperatorState();

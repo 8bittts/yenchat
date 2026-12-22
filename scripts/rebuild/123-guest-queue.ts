@@ -117,7 +117,7 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 			guest(id, [generator, "--run", id, ...app], `${dir}/${id}.json`, names),
 		);
 	const capture = (sessionsOn: boolean, shell: "zsh" | "bash") => {
-		const record = guestCapturePath("candidate", sessionsOn, shell);
+		const record = guestCapturePath(sessionsOn, shell);
 		return guest(
 			basename(record, ".json"),
 			[

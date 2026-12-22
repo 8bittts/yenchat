@@ -81,7 +81,6 @@ echo "marker=rc-tools"
 
 function modeArgs(mode: GuestMode): string {
 	return [
-		"--role candidate",
 		mode.sessionsOn ? "--sessions on" : "",
 		mode.entryShell === "bash" ? "--entry-shell bash" : "",
 	]
@@ -174,7 +173,7 @@ function toolsArchive(scratch: string): Buffer {
 
 /** The committed record of one run. */
 const recordOf = (mode: GuestMode) =>
-	guestCapturePath("candidate", mode.sessionsOn, mode.entryShell);
+	guestCapturePath(mode.sessionsOn, mode.entryShell);
 
 function modeOf(): GuestMode {
 	if (argValue("--app") !== "candidate") throw new Error("--app candidate");
@@ -254,7 +253,7 @@ function guestRecordFiles(): string[] {
 /** What the candidate's 2 zsh captures, with sessions off and on, say of its query replies. */
 export function candidateReplyFindings(root: string): string[] {
 	const [off, on] = [false, true].map((sessionsOn) =>
-		loadRuntimeCapture(root, guestCapturePath("candidate", sessionsOn, "zsh")),
+		loadRuntimeCapture(root, guestCapturePath(sessionsOn, "zsh")),
 	) as [RuntimeCapture, RuntimeCapture];
 	return replyPairFindings(off, on);
 }

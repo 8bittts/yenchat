@@ -166,7 +166,7 @@ describe("guest capture helpers", () => {
 
 	test("a copy that wrote the release app's preferences has a finding, whatever wrote them", () => {
 		const record = JSON.parse(
-			readFileSync(guestCapturePath("candidate", false, "zsh"), "utf8"),
+			readFileSync(guestCapturePath(false, "zsh"), "utf8"),
 		) as RuntimeCapture;
 		const findings = (changed: string[]) =>
 			RUNTIME_CAPTURE_JUDGES["ECA-shell-entry-zsh"]?.({
@@ -191,17 +191,13 @@ describe("guest capture helpers", () => {
 		expect(parseRelayAnswer("1\n").status).toBeNull();
 	});
 
-	test("a capture needs --guest, a pushed copy and a role", () => {
-		const base = ["--guest", "--role", "candidate", "--copy", "/x/Y.app"];
+	test("a capture needs --guest and a pushed copy", () => {
+		const base = ["--guest", "--copy", "/x/Y.app"];
 		expect(captureArgsRefusal(base)).toBeNull();
 		expect(captureArgsRefusal(base.slice(1))).toContain("--guest");
 		expect(captureArgsRefusal(["--work", "/w"])).toContain("--guest");
-		expect(captureArgsRefusal(["--guest", "--role", "candidate"])).toContain(
-			"--copy",
-		);
-		expect(captureArgsRefusal(["--guest", "--copy", "/x/Y.app"])).toContain(
-			"--role",
-		);
+		expect(captureArgsRefusal(["--guest"])).toContain("--copy");
+		expect(captureArgsRefusal(["--guest", "--copy"])).toContain("--copy");
 	});
 });
 
@@ -246,7 +242,7 @@ describe("guest runtime capture runner", () => {
 			}
 			const capture = steps.find((s) => s.name === "rc-capture")?.script ?? "";
 			expect(capture).toContain("04-capture-runtime.ts --guest");
-			expect(capture).toContain("--role candidate");
+			expect(capture).toContain(' --copy "');
 			expect(capture.includes("--sessions on")).toBe(mode.sessionsOn);
 			expect(capture.includes("--entry-shell bash")).toBe(
 				mode.entryShell === "bash",

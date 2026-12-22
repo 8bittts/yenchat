@@ -3,8 +3,6 @@
 // what marks them, and the pane relay that carries the copy's own dictionary
 // from its first pane.
 
-export type CaptureRole = "reference" | "candidate";
-
 export const GUEST_CAPTURE_DIR = "rebuild/captures/guest";
 
 /** The harness writes a dictionary script here; the probe pane runs it before its go. */
@@ -13,14 +11,11 @@ export const RELAY_REQUEST = "relay-req";
 /** The pane's answer: osascript's output, then `relay_exit=<status>`. */
 export const RELAY_ANSWER = "relay-ans";
 
-/** The guest record for one run's app and modes. */
+/** The guest record for one run's modes. */
 export function guestCapturePath(
-	role: CaptureRole,
 	sessionsOn: boolean,
 	entryShell: "zsh" | "bash",
 ): string {
-	if (role === "reference" && (sessionsOn || entryShell !== "zsh"))
-		throw new Error("the reference runs only with sessions off and zsh");
 	if (sessionsOn && entryShell !== "zsh")
 		throw new Error("the bash entry runs only with sessions off");
 	const suffix = sessionsOn
@@ -28,7 +23,7 @@ export function guestCapturePath(
 		: entryShell === "bash"
 			? "-bash"
 			: "";
-	return `${GUEST_CAPTURE_DIR}/${role}-runtime${suffix}.json`;
+	return `${GUEST_CAPTURE_DIR}/candidate-runtime${suffix}.json`;
 }
 
 /** The capture block of a guest record. It drops `provisional` only for a run with no run problem. */
@@ -72,13 +67,8 @@ export function parseRelayAnswer(text: string): {
 export function captureArgsRefusal(argv: string[]): string | null {
 	if (!argv.includes("--guest"))
 		return "a capture runs only in a guest clone: --guest (102-guest-runtime-capture.ts)";
-	const value = (name: string) => {
-		const at = argv.indexOf(name);
-		return at >= 0 ? argv[at + 1] : undefined;
-	};
-	if (!value("--copy")) return "--guest needs --copy <YENVerify.app>";
-	const role = value("--role");
-	return role === "reference" || role === "candidate"
+	const at = argv.indexOf("--copy");
+	return at >= 0 && argv[at + 1]
 		? null
-		: "--guest needs --role reference|candidate";
+		: "--guest needs --copy <YENVerify.app>";
 }
