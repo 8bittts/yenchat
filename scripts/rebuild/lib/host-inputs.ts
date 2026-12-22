@@ -81,7 +81,7 @@ export function packagedFindings(text: string): string[] {
 	return release.sha256 === "" && release.releaseDate === ""
 		? []
 		: [
-				`${VERSION_FILE} must hold an empty sha256 and releaseDate, because the app ships this file: restore public/stable from the candidate's commit`,
+				`${VERSION_FILE} must hold an empty sha256 and releaseDate, because the app ships this file: empty both after a version bump, else restore public/stable from the candidate's commit`,
 			];
 }
 

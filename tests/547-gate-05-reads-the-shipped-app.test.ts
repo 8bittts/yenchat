@@ -287,7 +287,11 @@ describe("05-detect-failures.sh --app", () => {
 
 	mac("with an image of another app", () => {
 		test("names the image and the entitlements", () => {
-			const dmg = join(root, "public/stable/yen-2000.dmg");
+			const stable = join(root, "public/stable");
+			const { version } = JSON.parse(
+				readFileSync(join(stable, "version.json"), "utf8"),
+			) as { version: string };
+			const dmg = join(stable, `yen-${version.replace(".", "")}.dmg`);
 			must("/bin/mv", image(signedApp("stranger", "e"), "stranger"), dmg);
 			// The layout check opens the image in Finder.
 			writeFileSync(

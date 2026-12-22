@@ -273,7 +273,7 @@ describe("a build's stamp proves only the tree it was built from", () => {
 			"{}",
 		])
 			expect(packagedFindings(text)).toEqual([
-				`${VERSION_FILE} must hold an empty sha256 and releaseDate, because the app ships this file: restore public/stable from the candidate's commit`,
+				`${VERSION_FILE} must hold an empty sha256 and releaseDate, because the app ships this file: empty both after a version bump, else restore public/stable from the candidate's commit`,
 			]);
 		const build = readFileSync(
 			join(root, "scripts/rebuild/86-candidate-root.ts"),
