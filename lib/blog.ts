@@ -58,6 +58,11 @@ export interface BlogHeading {
 	title: string;
 }
 
+/** The label of a note about a feature YEN no longer has, or null. */
+export function getHistoryLabel(_post: BlogPost): string | null {
+	return null;
+}
+
 let cachedPosts: readonly BlogPost[] | null = null;
 
 const FULL_SIZE_IMAGE_LABEL = "Open full-size image";
