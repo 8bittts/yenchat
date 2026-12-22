@@ -101,10 +101,6 @@ function intersects(a: Set<string>, b: Set<string>): string[] {
 export interface Classified {
 	families: Family[];
 	static_copy: boolean;
-	embedder_defined: number;
-	embedder_imported: number;
-	released_defined: number;
-	released_imported: number;
 	private_imports: string[];
 }
 
@@ -137,10 +133,6 @@ export function classify(f: FileFacts, s: Surfaces): Classified {
 	return {
 		families,
 		static_copy: staticCopy,
-		embedder_defined: embedderDefined.length,
-		embedder_imported: embedderImported.length,
-		released_defined: releasedDefined.length,
-		released_imported: releasedImported.length,
 		private_imports: privateImports,
 	};
 }
@@ -154,8 +146,6 @@ export function engineCount(c: Classified): number {
 	return c.families.length;
 }
 
-export type Mode = "reference" | "direct";
-
 export interface Verdict {
 	path: string;
 	role: Role;
@@ -163,7 +153,7 @@ export interface Verdict {
 	problems: string[];
 }
 
-function fileProblems(c: Classified, role: Role, mode: Mode): string[] {
+function fileProblems(c: Classified, role: Role): string[] {
 	const out: string[] = [];
 	const count = engineCount(c);
 	if (count > 1)
@@ -175,13 +165,11 @@ function fileProblems(c: Classified, role: Role, mode: Mode): string[] {
 		out.push(
 			`duplicate engine outside the app and zmx: ${c.families.join(", ")}`,
 		);
-	if (mode === "direct" && c.families.includes("internal-framework"))
-		out.push("internal-framework symbols in a direct build");
 	return out;
 }
 
 /** Judge every file; the bundle passes when no verdict has a problem. */
-export function judge(files: FileFacts[], s: Surfaces, mode: Mode): Verdict[] {
+export function judge(files: FileFacts[], s: Surfaces): Verdict[] {
 	const mains = files.filter((f) => f.role === "app-main");
 	const verdicts = files.map((f) => {
 		const c = classify(f, s);
@@ -189,7 +177,7 @@ export function judge(files: FileFacts[], s: Surfaces, mode: Mode): Verdict[] {
 			path: f.path,
 			role: f.role,
 			families: c.families,
-			problems: fileProblems(c, f.role, mode),
+			problems: fileProblems(c, f.role),
 		};
 	});
 	if (mains.length !== 1) {

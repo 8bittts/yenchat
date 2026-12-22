@@ -310,26 +310,6 @@
 			"name": "host-surface"
 		},
 		{
-			"description": "One row per Mach-O file of the verified reference bundle and the vendored zmx: which terminal engine it contains or links, and the verdict of each linked-engine rule (scripts/rebuild/68-linked-engines.ts).",
-			"enums": {
-				"verdict": [
-					"fail",
-					"pass"
-				]
-			},
-			"fields": [
-				"engines",
-				"path",
-				"role",
-				"sha256",
-				"verdict"
-			],
-			"file": "rows/linked-engines.jsonl",
-			"id_prefix": "LNK",
-			"kind": "record",
-			"name": "linked-engines"
-		},
-		{
 			"description": "One row per run, session, stage and fact of the session contract, relaunch, fault, interrupt, limit, operations, loopback, reaper and zmx build runs in the guest, the controls included (scripts/rebuild/99-guest-sessions.ts).",
 			"enums": {
 				"cause": [

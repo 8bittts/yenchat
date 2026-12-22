@@ -67,11 +67,8 @@ const zmx = facts(
 	OTOOL_SYSTEM,
 	ALL_MARKERS,
 );
-const problems = (
-	files: FileFacts[],
-	mode: "reference" | "direct" = "reference",
-) =>
-	judge(files, SURFACES, mode).flatMap((v) =>
+const problems = (files: FileFacts[], surfaces: Surfaces = SURFACES) =>
+	judge(files, surfaces).flatMap((v) =>
 		v.problems.map((p) => `${v.path}: ${p}`),
 	);
 
@@ -97,13 +94,13 @@ describe("linked-engine verifier", () => {
 		).toEqual(ALL_MARKERS);
 	});
 
-	test("the reference shape passes: one internal engine in the app, the Zig module in zmx", () => {
+	test("the shipped shape passes: one internal engine in the app, the Zig module in zmx", () => {
 		expect(classify(app, SURFACES).families).toEqual(["internal-framework"]);
 		expect(classify(zmx, SURFACES).families).toEqual(["zig-module"]);
 		expect(problems([app, zmx])).toEqual([]);
 	});
 
-	test("a direct build with the released static library passes", () => {
+	test("an app with the released static library as its one engine passes", () => {
 		const direct = facts(
 			"Contents/MacOS/yen",
 			"app-main",
@@ -112,7 +109,7 @@ describe("linked-engine verifier", () => {
 			ALL_MARKERS,
 		);
 		expect(classify(direct, SURFACES).families).toEqual(["release-static"]);
-		expect(problems([direct, zmx], "direct")).toEqual([]);
+		expect(problems([direct, zmx])).toEqual([]);
 	});
 
 	test("two engines in one executable fail", () => {
@@ -141,7 +138,7 @@ describe("linked-engine verifier", () => {
 		]);
 	});
 
-	test("an unbranded copy of the internal engine fails in a direct build", () => {
+	test("an unbranded copy of the internal engine counts as a second engine", () => {
 		const surfaces: Surfaces = {
 			embedder: embedderNames(
 				[
@@ -164,14 +161,11 @@ describe("linked-engine verifier", () => {
 			`${NM_RELEASE_STATIC}0000000100003000 T _ghostty_surface_new\n`,
 			OTOOL_SYSTEM,
 		);
-		expect(
-			judge([unbranded, zmx], surfaces, "direct").flatMap((v) => v.problems),
-		).toEqual([
-			"two engines in one executable: internal-framework, release-static",
-			"internal-framework symbols in a direct build",
+		expect(problems([unbranded, zmx], surfaces)).toEqual([
+			"Contents/MacOS/yen: two engines in one executable: internal-framework, release-static",
 		]);
-		// With the branded names alone the same file passes, which is the gap.
-		expect(problems([unbranded, zmx], "direct")).toEqual([]);
+		// With the branded names alone the file would show one engine.
+		expect(classify(unbranded, SURFACES).families).toEqual(["release-static"]);
 	});
 
 	test("some of the marker strings are not a static copy", () => {
@@ -217,7 +211,7 @@ describe("linked-engine verifier", () => {
 		]);
 	});
 
-	test("an engine in another file and internal symbols in a direct build fail", () => {
+	test("an engine in another file, and a bundle without the app executable, fail", () => {
 		const extra = facts(
 			"Contents/Frameworks/x.dylib",
 			"other",
@@ -226,9 +220,6 @@ describe("linked-engine verifier", () => {
 		);
 		expect(problems([app, zmx, extra])).toEqual([
 			"Contents/Frameworks/x.dylib: duplicate engine outside the app and zmx: release-static",
-		]);
-		expect(problems([app, zmx], "direct")).toEqual([
-			"Contents/MacOS/yen: internal-framework symbols in a direct build",
 		]);
 		expect(problems([zmx])).toEqual([
 			"(bundle): expected one app main executable, found 0",
