@@ -31,7 +31,7 @@ Only test silent breakage. If you'd notice it by visiting the site or from a fai
 
 Any test whose assertions live inside a loop over a discovered set — themes, personas, files, routes — must assert the set is non-empty before the loop.
 Without that floor an input that goes missing or stops parsing collapses every assertion to zero and the test still reports PASS, which is worse than having no test.
-`tests/76-theme-contrast-gates.test.ts` and `tests/125-lint-swift-view-modifiers.test.ts` carry the pattern.
+`tests/218-bundle-resource-gate.test.ts` and `tests/125-lint-swift-view-modifiers.test.ts` carry the pattern.
 The same rule applies to scripts that scan a tree: see the scanned-file floor in `scripts/41-lint-swift-view-modifiers.sh`.
 
 Do not use `bun test` for source-text/doc-copy parity checks, editorial policy checks, or live production probes. Keep those in purpose-built verification scripts or separate entrypoints so the default suite stays focused on local behavior regressions.
