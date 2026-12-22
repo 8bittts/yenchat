@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 final class TokenUsageMenu: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    /// The menu-bar button: the token count, then the YEN mark after it.
+    /// The menu-bar button: the YEN mark, then the token count.
     var statusButton: NSStatusBarButton? { item.button }
     /// The plan readings the panel shows: the local ones and a connected Cursor key's pools.
     var plans: [TokenTool: [TokenPlanMeter]] { snapshot.plans }
@@ -71,7 +71,7 @@ final class TokenUsageMenu: NSObject {
         image?.size = .init(width: 16, height: 16)
         image?.isTemplate = true
         button?.image = image
-        button?.imagePosition = .imageTrailing
+        button?.imagePosition = .imageLeading
         button?.target = self
         button?.action = #selector(toggle)
         // A right-click or Control-click opens the item's menu instead of the panel.
@@ -443,8 +443,8 @@ final class TokenUsageMenu: NSObject {
         let counts = snapshot.counts
         let sum = counts?.values.reduce(0, +) ?? 0
         let caption = snapshot.display.caption(counts: counts, plans: snapshot.plans, step: meterIndex, now: Date())
-        // The mark trails the count, so the space separates the two.
-        item.button?.title = caption.isEmpty ? "" : caption + " "
+        // The mark comes first, so the space separates the two.
+        item.button?.title = caption.isEmpty ? "" : " " + caption
         let summary = counts == nil ? "Reading local token usage" : "Token usage today: \(sum.formatted()) from \(counts?.count ?? 0) of 4 sources"
         let title = snapshot.display == .rotating ? caption + ". " + summary : summary
         item.button?.toolTip = title
@@ -499,8 +499,9 @@ enum TokenMenuDisplay: String, CaseIterable {
         self = stored.flatMap(Self.init(rawValue:)) ?? .total
     }
 
-    /// The menu bar text before the mark. Rotating shows today's total and one current plan
-    /// reading, the next one at each `step`, such as "514M · Claude 64%".
+    /// The menu bar text after the mark. Rotating shows today's total and one current plan
+    /// reading, the next one at each `step`, such as "514M · Claude 64%"; a reading that would
+    /// show 0% has no turn.
     func caption(counts: TokenUsageIndex.Counts?, plans: [TokenTool: [TokenPlanMeter]], step: Int, now: Date) -> String {
         let sum = counts?.values.reduce(0, +) ?? 0
         let value = counts == nil ? "…" : counts?.isEmpty == true ? "—" : sum.formatted(.number.notation(.compactName))
@@ -512,10 +513,10 @@ enum TokenMenuDisplay: String, CaseIterable {
             guard let leader, let count = counts?[leader], count > 0 else { return value }
             return leader.rawValue + " " + count.formatted(.number.notation(.compactName))
         case .rotating:
-            let limits = TokenTool.allCases.filter { tool in
-                tool.hasMenuActivity(tokens: counts?[tool], meters: plans[tool] ?? [], at: now)
-            }.flatMap { tool in
-                tool.menuMeters(plans[tool] ?? [], at: now).map { Self.limit(tool, $0) }
+            let limits = TokenTool.allCases.flatMap { tool in
+                tool.menuMeters(plans[tool] ?? [], at: now)
+                    .filter { $0.percent.rounded(.toNearestOrEven) > 0 }
+                    .map { Self.limit(tool, $0) }
             }
             return limits.isEmpty ? total : total + " · " + limits[step % limits.count]
         case .mark: return ""

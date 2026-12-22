@@ -208,7 +208,7 @@ Updates is the first section of General and the only update window; `UpdateContr
 ### Optional menu and desktop features
 
 General → Experimental → Show Token Usage enables the experimental agent token counter.
-The menu bar shows the count first and the YEN mark after it (`TokenUsageMenu`).
+The menu bar shows the YEN mark first and the count after it (`TokenUsageMenu`).
 Click the status item to open the local day’s overview beneath it on the same display.
 Click it again to close the overview.
 The panel stays in place while the menu bar display cycles and when the token counts refresh.
@@ -236,7 +236,7 @@ It shows tokens, not money; YEN holds no price table.
 The layout button switches between one and two columns.
 Bars use darker tones on a light theme so each stays at 3:1 contrast against the panel (`TokenBarTone`).
 The menu bar button in the header cycles the menu bar through total tokens, the leading provider, rotating limits and the YEN icon (`TokenMenuDisplay`).
-Rotating limits shows today's total and one current plan reading, the next every 5 seconds, such as `514M · Claude 64%`; the rotating caption uses the same pools as the overview and shows the total alone when none is available.
+Rotating limits shows today's total and one current plan reading, the next every 5 seconds, such as `514M · Claude 64%`; the rotating caption uses the same pools as the overview, skips a pool at 0%, and shows the total alone when none is left.
 A Cursor key’s pools take their owner’s name there, such as `Cursor 30%` and `Grok Bot 81%`.
 Plan readings come from records the four tools write on the Mac and the file YEN's statusline block saves; the menu reads no other app’s data.
 The link button in the header opens the Cursor connection: paste a personal Cursor API key, and YEN keeps it in the Keychain and sends it only to api2.cursor.sh to read the Cursor and Grok Bot pools; Disconnect there removes the key (`TokenPlanConnection`).
