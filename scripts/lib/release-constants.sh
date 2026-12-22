@@ -38,12 +38,3 @@ github_release_asset_url() {
     prefix="$(github_release_download_prefix "$version")" || return 1
     echo "${prefix}${artifact_name}"
 }
-
-# The release tag names the commit the app was built from, so GitHub must have it.
-require_commit_on_github() {
-    local answer
-    if ! answer=$(gh api "repos/$GITHUB_RELEASES_REPO/commits/$1" --jq .sha 2>&1); then
-        echo "  ERROR: commit $1 is not on GitHub, so the release cannot name it: $answer"
-        return 1
-    fi
-}

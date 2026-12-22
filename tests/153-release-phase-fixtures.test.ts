@@ -368,6 +368,7 @@ function installFinalizer(root: string) {
 	copy(root, "yen-terminal/customizations/generate-appcast.sh");
 	copy(root, "scripts/lib/finalize-cleanup.sh");
 	copy(root, "scripts/lib/release-files.sh");
+	copy(root, "scripts/lib/release-constants.sh");
 	write(join(root, "scripts/release/check-feed.ts"), "");
 	write(join(root, "package.json"), "{}\n");
 	write(
@@ -392,6 +393,7 @@ sequence=${index + 1}
 echo "phase=${name}"
 VERSION=1.260
 DMG_FILENAME=fixture.dmg
+RELEASE_DIR="$REPO_ROOT/scripts"
 DMG_PATH="$REPO_ROOT/release.dmg"
 printf fixture > "$DMG_PATH"
 `,

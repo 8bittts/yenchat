@@ -33,8 +33,9 @@
 #   checksum, the version files, the feed and the deltas to a new or empty
 #   folder outside every git checkout, and stops. It uploads nothing and leaves public/stable as it is.
 #   --publish uploads the files of such a folder and makes none of them again.
-#   scripts/05-detect-failures.sh must pass on them first; --app is the app that
-#   the --no-upload run signed.
+#   scripts/05-detect-failures.sh must pass on them first. It needs --app, the
+#   app that the --no-upload run signed, and --commit. An app from a pack also
+#   needs the records of the guest rehearsals of this image.
 
 set -e
 set -o pipefail
@@ -81,6 +82,10 @@ while [ $# -gt 0 ]; do
 done
 if [ -n "$FINALIZE_PUBLISH" ] && [ -n "$FINALIZE_NO_UPLOAD" ]; then
     echo "ERROR: --publish and --no-upload do not go together" >&2
+    exit 1
+fi
+if [ -n "$FINALIZE_PUBLISH" ] && { [ -z "$FINALIZE_APP" ] || [ -z "$FINALIZE_COMMIT" ]; }; then
+    echo "ERROR: --publish needs --app and --commit" >&2
     exit 1
 fi
 if [ -n "$FINALIZE_APP" ] && [ -z "$FINALIZE_COMMIT" ]; then
@@ -135,6 +140,7 @@ if [ -n "$FINALIZE_NO_UPLOAD" ]; then
 fi
 source "$REPO_ROOT/scripts/lib/workflow-lock.sh"
 source "$REPO_ROOT/scripts/lib/zip-notify.sh"
+source "$REPO_ROOT/scripts/lib/release-files.sh"
 init_shared_workflow_lock "$REPO_ROOT"
 
 LOCK_KEY=$(printf '%s\n' "$REPO_ROOT" | cksum | awk '{print $1}')
@@ -192,7 +198,7 @@ IMAGE_IS_PUBLIC=""
 finalize_exit_code() {
     if [ -n "$IMAGE_IS_PUBLIC" ]; then
         echo "ERROR: v$VERSION is already public, and public/stable still holds the files from before this run" >&2
-        echo "  End the release with: finalize-build.sh ${FINALIZE_APP:+--app $FINALIZE_APP --commit $FINALIZE_COMMIT }--publish $RELEASE_DIR" >&2
+        echo "  End the release with: finalize-build.sh --app $BUILD_PATH --commit $EXPECTED_COMMIT --publish $RELEASE_DIR" >&2
     fi
     if [ "$1" -eq 0 ] && [ -z "$FINALIZE_DONE" ]; then
         echo "ERROR: the run ended before its last step" >&2
@@ -235,13 +241,10 @@ for phase in "${FINALIZE_BUILD_PHASES[@]}"; do
         # Judge the files and not the status of the phases that made them. For
         # --publish, 05-detect-failures.sh has done this.
         if [ -z "$FINALIZE_PUBLISH" ]; then
-            if ! RELEASE_FILES=$(bun "$REPO_ROOT/scripts/release/check-feed.ts" "$RELEASE_DIR" "$BUILD_PATH"); then
-                echo "  ERROR: the release files are not whole: $RELEASE_FILES"
-                exit 1
-            fi
-            echo "  $RELEASE_FILES"
+            judge_release_files bun "$REPO_ROOT/scripts/release/check-feed.ts" "$RELEASE_DIR" "$BUILD_PATH" || exit 1
         fi
         [ -z "$FINALIZE_NO_UPLOAD" ] || continue
+        require_rehearsal || exit 1
     fi
     phase_timing_open "${phase%.sh}"
     source "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase"

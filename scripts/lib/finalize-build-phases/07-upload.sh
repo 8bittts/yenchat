@@ -7,27 +7,12 @@
 
 echo "  Uploading to GitHub Release $RELEASE_TAG..."
 
-# Idempotency check — skip upload if the published SHA256 matches local
-REMOTE_SHA256=$(curl -sL "$RELEASE_DMG_URL.sha256" 2>/dev/null | tr -d '[:space:]' || true)
-if [ "$REMOTE_SHA256" = "$DMG_SHA256" ]; then
-    echo "    Published SHA256 matches local — skipping upload"
-else
-    if ! ensure_github_release "$RELEASE_TAG" "YEN $VERSION" "Release notes: https://blog.yen.chat/releases"; then
-        exit 1
-    fi
-
-    if ! upload_github_release_asset_retry "DMG" "$DMG_PATH" "$RELEASE_TAG"; then
-        exit 1
-    fi
-
-    if ! upload_github_release_asset_retry "DMG checksum" "$RELEASE_DIR/${DMG_FILENAME}.sha256" "$RELEASE_TAG"; then
-        exit 1
-    fi
-
-    echo "    Uploaded: $RELEASE_DMG_URL"
-fi
-
+ensure_github_release "$RELEASE_TAG" "YEN $VERSION" "Release notes: https://blog.yen.chat/releases" || exit 1
+upload_github_release_asset_retry "DMG" "$DMG_PATH" "$RELEASE_TAG" || exit 1
 IMAGE_IS_PUBLIC=1
+upload_github_release_asset_retry "DMG checksum" "$RELEASE_DIR/${DMG_FILENAME}.sha256" "$RELEASE_TAG" || exit 1
+echo "    Published: $RELEASE_DMG_URL"
+
 verify_public_url "DMG" "$RELEASE_DMG_URL" HEAD
 verify_remote_content_length "DMG" "$RELEASE_DMG_URL" "$DMG_PATH"
 verify_public_url "DMG checksum" "$RELEASE_DMG_URL.sha256"
@@ -73,9 +58,8 @@ SWAP_DIR=$(mktemp -d "$REPO_ROOT/tmp/stable.XXXXXX")
 cp -Rp "$STABLE_DIR" "$SWAP_DIR/new"
 find "$SWAP_DIR/new" -maxdepth 1 -type f \( -name 'yen-*.dmg' -o -name 'yen-*.dmg.sha256' -o -name '*.delta' \) -delete
 cp -p "$RELEASE_DIR"/* "$SWAP_DIR/new"/
-for RELEASE_FILE in "$RELEASE_DIR"/*; do
-    cmp "$RELEASE_FILE" "$SWAP_DIR/new/$(basename "$RELEASE_FILE")"
-done
+# The copies must be the judged files, whatever became of the originals.
+(cd "$SWAP_DIR/new" && shasum -a 256 -c --quiet) <<< "$JUDGED_FILES"
 trap '' INT TERM
 mv "$STABLE_DIR" "$SWAP_DIR/old"
 if ! mv "$SWAP_DIR/new" "$STABLE_DIR"; then

@@ -177,7 +177,7 @@ describe("a script that does not parse stops the run", () => {
 	});
 
 	test("when a phase loads it", () => {
-		appendFileSync(at("scripts/lib/release-constants.sh"), "\nif [\n");
+		appendFileSync(at("scripts/lib/signing-constants.sh"), "\nif [\n");
 		stops("ERROR: the run ended before its last step");
 	});
 });

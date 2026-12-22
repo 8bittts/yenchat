@@ -78,9 +78,6 @@ yen_app_commit_matches "$BUILD_PATH" "$EXPECTED_COMMIT" || exit 1
 if [ -n "$FINALIZE_APP" ]; then
     bun "$REPO_ROOT/scripts/release/check-packed-app.ts" "$BUILD_PATH" "$REPO_ROOT/rebuild/build/candidate/pack.json" || exit 1
 fi
-if [ -z "$FINALIZE_NO_UPLOAD" ]; then
-    require_commit_on_github "$EXPECTED_COMMIT" || exit 1
-fi
 
 bash "$REPO_ROOT/scripts/lib/verify-macos-floor.sh" "$BUILD_PATH" || exit 1
 
@@ -108,6 +105,10 @@ if [ ! -f "$VERSION_JSON" ]; then
 fi
 VERSION=$(get_version "$VERSION_JSON")
 yen_app_version_matches "$BUILD_PATH" "$VERSION" || exit 1
+if [ -z "$FINALIZE_NO_UPLOAD" ]; then
+    require_commit_on_github "$EXPECTED_COMMIT" || exit 1
+    require_github_agrees "$(github_release_tag "$VERSION")" || exit 1
+fi
 
 # Installed copies refuse an update whose key does not sign the feed.
 APP_UPDATE_KEY=$(/usr/bin/plutil -extract SUPublicEDKey raw -o - "$BUILD_PATH/Contents/Info.plist" 2>/dev/null) || APP_UPDATE_KEY=""

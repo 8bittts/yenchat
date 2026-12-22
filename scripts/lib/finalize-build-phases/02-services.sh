@@ -155,28 +155,26 @@ ensure_github_release() {
     local tag="$1"
     local title="$2"
     local notes="$3"
-    local view_output=""
+    local create_output=""
 
     refuse_without_upload "GitHub Release $tag" || return 1
+    require_github_agrees "$tag" || return 1
+    [ -z "$GITHUB_RELEASE" ] || return 0
 
-    if view_output=$(gh release view "$tag" --repo "$GITHUB_RELEASES_REPO" --json tagName --jq .tagName 2>&1); then
-        [ "$view_output" = "$tag" ] && return 0
-    elif ! grep -qi "release not found" <<< "$view_output"; then
-        echo "  ERROR: Could not read GitHub Release $tag"
-        echo "  $view_output"
-        return 1
-    fi
-
-    if ! view_output=$(gh release create "$tag" --repo "$GITHUB_RELEASES_REPO" --target "$EXPECTED_COMMIT" \
+    if ! create_output=$(gh release create "$tag" --repo "$GITHUB_RELEASES_REPO" --target "$EXPECTED_COMMIT" \
         --title "$title" --notes "$notes" --latest 2>&1); then
         echo "  ERROR: Could not create GitHub Release $tag"
-        echo "  $view_output"
+        echo "  $create_output"
         return 1
     fi
 }
 
-# Upload one release asset, replacing an existing asset of the same name. Retries
-# only transient network and server errors; anything else fails at once.
+github_holds() {
+    grep -q "^$1 " <<< "$GITHUB_ASSETS"
+}
+
+# Upload one judged file that the release does not hold yet; nothing is replaced.
+# Retries only transient network and server errors; anything else fails at once.
 upload_github_release_asset_retry() {
     local label="$1"
     local local_path="$2"
@@ -192,7 +190,16 @@ upload_github_release_asset_retry() {
     fi
 
     while [ "$attempt" -le "$max_attempts" ]; do
-        if upload_output=$(gh release upload "$tag" "$local_path" --repo "$GITHUB_RELEASES_REPO" --clobber 2>&1); then
+        # An upload that failed on the network may have arrived.
+        if [ "$attempt" -gt 1 ]; then
+            require_github_agrees "$tag" || return 1
+        fi
+        if github_holds "$(basename "$local_path")"; then
+            echo "    GitHub holds this ${label} already"
+            return 0
+        fi
+        require_judged_files "$RELEASE_DIR" || exit 1
+        if upload_output=$(gh release upload "$tag" "$local_path" --repo "$GITHUB_RELEASES_REPO" 2>&1); then
             return 0
         fi
 
@@ -209,10 +216,6 @@ upload_github_release_asset_retry() {
         echo "  $upload_output"
         return 1
     done
-
-    echo "  ERROR: Failed to upload ${label} to GitHub Release $tag after $max_attempts attempts"
-    echo "  Last output: $upload_output"
-    return 1
 }
 
 # Keychain access already verified by build-release.sh Step 1

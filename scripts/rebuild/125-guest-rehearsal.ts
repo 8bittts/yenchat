@@ -10,7 +10,7 @@
 //   bun scripts/rebuild/125-guest-rehearsal.ts --release <dir>
 //   bun scripts/rebuild/125-guest-rehearsal.ts --run <ur-run> --release <dir>
 //     --ssh <target> --work <scratch dir> --forbid <user>,<host> [--baseline yen-ref-base]
-//   bun scripts/rebuild/125-guest-rehearsal.ts --check
+//   bun scripts/rebuild/125-guest-rehearsal.ts --check [--release <dir>]
 //
 // `--release` alone judges the release folder offline: `yen-<build>.dmg`,
 // `appcast.xml` and the deltas, as the release step wrote them, against the
@@ -315,11 +315,15 @@ export function checkFindings(root: string, archiveSha256: string): string[] {
 	});
 }
 
-function check(): void {
-	const findings = checkFindings(REPO_ROOT, published().sha256);
+/** Before the release is public, `--release` names the folder whose image the records must name. */
+function check(folder: string | undefined): void {
+	const digest = folder
+		? releaseFrom(folder).archive.sha256
+		: published().sha256;
+	const findings = checkFindings(REPO_ROOT, digest);
 	for (const f of findings) console.error(`FINDING|${f}`);
 	console.log(
-		`${findings.length === 0 ? "RAN" : "FAIL"}|guest-rehearsal|runs=${Object.keys(REHEARSALS).length} findings=${findings.length}`,
+		`${findings.length === 0 ? "RAN" : "FAIL"}|guest-rehearsal|runs=${Object.keys(REHEARSALS).length} archive=${digest || "none"} findings=${findings.length}`,
 	);
 	if (findings.length > 0) process.exit(1);
 }
@@ -388,7 +392,7 @@ function main(): void {
 	const action = argValue("--base");
 	const run = argValue("--run");
 	const folder = argValue("--release");
-	if (process.argv.includes("--check")) check();
+	if (process.argv.includes("--check")) check(folder);
 	else if (action) base(action);
 	else if (!folder)
 		throw new Error("give --release <dir>, with or without --run, or --check");

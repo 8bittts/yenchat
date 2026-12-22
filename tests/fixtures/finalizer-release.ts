@@ -81,7 +81,7 @@ G='${at("github")}'
 case "$1 $2" in
 	api\\ */matching-refs/*) [ ! -f "$G/tag" ] || echo "refs/tags/\${2##*/}"; exit 0 ;;
 	api\\ */commits/v*) cat "$G/tag"; exit 0 ;;
-	release\\ view) [ ! -d "$G/assets" ] || { cd "$G/assets"; for f in *; do [ ! -f "$f" ] || printf '%s\\tsha256:%s\\n' "$f" "$(shasum -a 256 < "$f" | cut -c1-64)"; done; exit 0; } ;;
+	release\\ view) [ ! -d "$G/assets" ] || { cd "$G/assets"; for f in *; do [ ! -f "$f" ] || printf '%s sha256:%s\\n' "$f" "$(shasum -a 256 < "$f" | cut -c1-64)"; done; exit 0; } ;;
 	release\\ create) mkdir -p "$G/assets"; [ -f "$G/tag" ] || echo '${commit}' > "$G/tag" ;;
 	release\\ upload)
 		[ ! -f "$G/assets/$(basename "$4")" ] || case "$*" in *--clobber*) ;; *) echo "asset under the same name already exists" >&2; exit 1 ;; esac
