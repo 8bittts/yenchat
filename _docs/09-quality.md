@@ -10,9 +10,9 @@ The required gates before a commit and the vendor-tree preflight are in [AGENTS.
 ## Native Test Suite
 
 `TokenUsageIndexTests` uses local provider fixtures for replay, rotation, partial writes, day rollover and OpenCode schema migration.
-The provider comparison covers streamed Claude snapshots, Codex counter resets, per-model Grok replay and legacy OpenCode log identities.
+The provider comparison covers streamed Claude snapshots, Codex session totals, per-model Grok replay and legacy OpenCode log identities.
 The OpenCode database tests distinguish empty message history from a day without usage.
-The same suite covers records that cross the reader's buffer, the record limit of each tool, the record projection against whole-record parsing, and the marker search.
+The same suite covers records that cross the reader's buffer, the record limit of each tool, the marker search, a Codex subagent that starts at its parent's total, and a session archived or deleted during the day.
 `TokenProjectUsageTests` covers each tool's working folder, today's hours, Grok turns still running (finished requests minus completed turns), the finished-day hours behind the weekday chart, the sidebar's folder match and the `yen usage` report; `TokenLimitAlertsTests` covers the once-per-window alerts.
 `TokenPlanUsageTests` switches the menu on and off 12 times and requires each menu to be released, some while their first read runs.
 A release build is checked without focus in the verify copy: launch it in the background with a scratch home of fixture records and read the status item's accessibility text, which states the exact total and how many of the four sources were read.

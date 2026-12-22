@@ -323,26 +323,30 @@ The token status item owns a cancelable utility worker and filesystem notificati
 Counts belong to the recording tool and use the local calendar day.
 JSONL cursors and event contributions commit together in a YEN-owned SQLite cache.
 Two reads of one cache file can overlap (the menu switched off and on while a read runs, or a canceled worker still reading the Codex plan), so `TokenUsageIndex` runs one read or history pass at a time per file in the process, and every connection sets `busy_timeout` before any statement that takes a lock; SQLite answers "database is locked" without waiting where waiting could deadlock (`TokenUsageIndexTests`).
-The reader parses only the lines that carry a tool's usage marker (`TokenTool.marker`).
-A Claude Code record carries the whole reply beside its usage, so `TokenRecordProjection` copies the members the counter reads out of the record and only those are parsed; a record it cannot walk is parsed whole.
+The reader parses only the lines that carry a tool's usage marker (`TokenTool.markers`).
 The reader skips a record over 8 MB for Claude Code and over 1 MB for Codex and Grok without holding it in memory (`TokenTool.recordLimit`), because usage records are small and image, tool and compaction payloads are not.
 A provider directory can be a symbolic link.
 OpenCode reads its database in read-only mode and prefers the current copy of a message during schema migration.
 OpenCode uses cumulative session counters only when the store has no dated assistant usage across its history.
 Each legacy session belongs to its creation day.
-The index ranks duplicate snapshots by output and then total tokens.
-Codex corrections reconcile input, cached input and output independently within a rollout.
-Grok uses completed turns, and OpenCode includes all gateways in its store.
-The analytics view reads the 89 finished days before today once, into a scratch index in the temporary folder, and keeps each day’s total per provider in `history.sqlite` beside the day cache.
-A finished day is never read again, so its total survives the removal of its source records.
+A record can be in several files and can grow while a reply streams, so the index keeps one row for each record: the copy with the most output, then the most tokens.
+A record that was counted stays counted for the day, also when its file is archived, deleted or written again.
+Codex counts each request by its own usage (`last_token_usage`), because the running total of a subagent's rollout starts at its parent's; the total only names the request, since Codex repeats a count when just the limits changed (`TokenCodex`).
+Grok uses completed turns, whose output already holds the reasoning, and OpenCode includes all gateways in its store.
+OpenCode's store is hundreds of megabytes and changes with every reply, so the query filters on the time column before it parses a message (`TokenOpenCode.source`).
+The menu reads the 89 finished days before today into a scratch index in the temporary folder, and keeps each day’s total per provider in `history.sqlite` beside the day cache.
+It does so when it starts and at each new day, whether or not anyone opens the analytics view, because Claude Code deletes transcripts after about 30 days and Codex compresses rollouts after about 7 (`.jsonl.zst`, which macOS cannot read).
+A saved day is never read again, so its total survives the removal of its source records.
+A day is saved only 10 minutes after it ends, so its last reply is in it.
 Only a gap in the saved days starts a new read, from the first missing day.
-That first read runs on one core: of a 12 GB record history, 6.8 GB fell inside the 89 days, and reading it with a warm file cache takes about 10 seconds and peaks near 70 MB; later reads take under 0.1 seconds.
-The scratch index has no secondary index except for Codex, whose corrections look rows up.
+A read runs on one core at utility priority, costs about 2 seconds of CPU time for each gigabyte of records, measured on a busy Mac, and peaks near 60 MB; with every day saved it takes a few milliseconds.
 The menu reads Claude’s account-matched usage cache, Codex’s account limits in token-count events and Grok Build’s latest billing log reading.
 Claude Code writes `cachedUsageUtilization` in `~/.claude.json` only when it fetches usage, such as on `/usage`, so a cached window can expire while the official one is current.
 Claude Code passes its current limits (`rate_limits`) only to the statusline command, so the opt-in Claude Plan Limits switch adds a marked block to the user's statusline script (`TokenClaudeLimits`).
 The block reuses the variable the script already read its input into, because reading standard input again would leave the statusline empty, and it writes only `~/.local/state/yen/claude-limits.json`; a script with no such variable cannot take it.
-Saved windows win over cached ones of the same name, a turn without limits writes nothing, and a turn that omits `model_scoped` keeps the saved per-model rows.
+Where the saved file and the usage cache both name a window, the newer reading wins, because Claude Code also runs without a statusline (`TokenClaudeLimits.meters`).
+A turn without limits writes nothing.
+Two sessions can save at the same moment and leave the end of the longer line in the file, so the menu reads only its first line and the block never reads the file before it writes.
 Turning the switch off removes the block byte for byte and deletes the saved file; the script, not a preference, records whether it is on.
 Since Claude Code 2.1.325 the statusline carries the plan-wide windows only, so a per-model window such as Fable reaches the Mac through that usage cache alone.
 While the switch is on and the block has saved limits at least once, the menu starts the installed Claude Code in `~/.local/state/yen`, sends it one `get_usage` control request on standard input (`TokenClaudeUsage.request`), and reads the cache again.
@@ -352,7 +356,7 @@ A run counts as a fetch only when the output holds the success answer to that re
 The run saves no session, runs none of the user's hooks, starts none of their MCP servers and skips Claude Code's scan of local transcripts (`TokenClaudeUsage.arguments`).
 Claude Code signs in and makes the request itself; YEN reads no Claude credential and opens no connection.
 Three runs took 0.7 to 1.0 seconds with a peak near 270 MB at a load average of 2; Claude Code answered each from its recent snapshot, so the time excludes its network request.
-A read of the local records that began before a fetch finished keeps the newer Claude readings (`TokenUsageMenu.claudePlansDate`).
+A fetch ends with a new read of Claude's limits, after any read that is still running.
 Codex records its limits only while it runs, so the index also reads the newest rollout from an earlier day.
 A plan reading stays until its own reset time, and a percentage outside 0 to 100 is clamped.
 A Grok weekly reading older than 12 hours remains eligible only when its timestamp falls inside the reported weekly window and the window has not reset.
@@ -366,14 +370,14 @@ macOS reports a file change when the writer closes the file, so a tool that kept
 Disabling the token menu cancels requests and ends a Claude Code run that is still working (`SessionsProcess.run`).
 Measured on a release before `2.000`, and not yet on `2.000`, with no terminal window open and a 12 GB record history, against the same build with the menu off: the footprint is 36 to 62 MB against 30 MB and peaks at 83 to 93 MB during the first read of the day.
 With no record changing the menu uses no measurable CPU time and no idle wakeups, and a refresh holds the main thread for about 2 ms.
-That was measured in the total view; the rotating limits view wakes once every 5 seconds to show the next reading (`TokenUsageMenu.configureRotation`).
+That was measured in the total view; the rotating limits view wakes once every 5 seconds to show the next reading (`TokenUsageMenu.configureRotation`), and touches the menu bar only when the text changes.
 The menu also wakes once every 5 minutes to ask a connected Cursor key and to check whether a Claude usage fetch is due, which that measurement leaves out.
 Typing is not measurably slower with the menu on: key-to-frame latency averaged 18.7 ms against 18.4 ms off, and ten identical runs with the menu off ranged from 17.9 to 19.8 ms.
 While the first analytics read runs, the average rises by about 2 ms and the slowest keys are unchanged.
 Terminal panes and the renderer do not subscribe to usage updates; the tab sidebar redraws its rows on `.yenTokenProjectUsageDidChange`, which the menu posts only when today's folders change.
 
 Each event keeps its local hour and the working folder its record names: Claude Code's `cwd`, Codex's `cwd` from the rollout's `session_meta` and `turn_context` (the Codex reader also parses those two lines), and Grok's percent-encoded folder under `~/.grok/sessions`.
-OpenCode folders come from the `directory` of the message's session in `session` or `session_v2`, and its hours and folders are cached beside its count.
+OpenCode folders come from the `directory` of the message's session in `session` or `session_v2`, and its messages of the day replace the earlier ones in the same index at each read.
 `TokenUsageIndex.projects` and `hours` read today's cache after a reading; `rhythm` adds the hours `history` keeps for finished days (`history.sqlite` version 2 holds an `hours` table, and an older file is read again once).
 Grok writes a turn's usage only when the turn completes, so the reader also tails `~/.grok/logs/unified.jsonl` for `shell.turn.inference_done` requests under their own label.
 For each session, finished requests minus completed turns is the turn still running; the requests of a finished turn add up to that turn, so they add nothing, and a log rotated mid-session only undercounts.
