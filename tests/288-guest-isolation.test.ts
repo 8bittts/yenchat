@@ -217,6 +217,26 @@ describe("the isolation judge reads only the run's facts", () => {
 	});
 });
 
+describe("an app with no Dock tile plug-in", () => {
+	test("the release copy's own write to its domain is control enough", () => {
+		const f = clean();
+		f.phases.running = phase([], ["RAN"]);
+		f.phases.docked = phase([], ["RAN"]);
+		f.nc1 = phase([], [RELEASE_PLIST]);
+		expect(judgeIsolation(f).domain).toBe("isolated");
+	});
+
+	test("the check refuses a record whose verify copy wrote the release domain", () => {
+		const r = spawnSync(
+			process.execPath,
+			["scripts/rebuild/101-guest-isolation.ts", "--check"],
+			{ encoding: "utf8" },
+		);
+		// The committed record is one: its verify copy still had the plug-in.
+		expect([r.status, r.stderr.includes("not-isolated")]).toEqual([1, true]);
+	});
+});
+
 describe("the guest steps", () => {
 	test("every step script parses as sh and ends with its marker", () => {
 		expect(ISOLATION_STEPS.length).toBeGreaterThan(0);

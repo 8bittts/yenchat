@@ -31,6 +31,10 @@ import {
 	RELAY_ANSWER,
 	RELAY_REQUEST,
 } from "../scripts/rebuild/lib/guest-capture";
+import {
+	RUNTIME_CAPTURE_JUDGES,
+	type RuntimeCapture,
+} from "../scripts/rebuild/lib/runtime-capture-judges";
 
 const FAKE_YEN = `#!/bin/sh
 printf 'TERM_PROGRAM=%s %s\\n' "$TERM_PROGRAM" "$*" >> "$P1_YEN_LOG"
@@ -163,6 +167,22 @@ describe("guest capture helpers", () => {
 		const failed = guestCaptureBlock(["the probe did not finish"], "reference");
 		expect(failed.provisional).toBe(true);
 		expect(failed.run_problems).toEqual(["the probe did not finish"]);
+	});
+
+	test("a copy that wrote the release app's preferences has a finding, whatever wrote them", () => {
+		const record = JSON.parse(
+			readFileSync(guestCapturePath("candidate", false, "zsh"), "utf8"),
+		) as RuntimeCapture;
+		const findings = (changed: string[]) =>
+			RUNTIME_CAPTURE_JUDGES["ECA-shell-entry-zsh"]?.({
+				...record,
+				operator_state: { changed_paths: changed.length, changed },
+				guest_isolation: { domain: "not-isolated" },
+			});
+		expect(findings([])).toEqual([]);
+		expect(
+			findings(["Library/Preferences/com.yenchat.yen.plist"]),
+		).toHaveLength(1);
 	});
 
 	test("a relay answer without its exit line is unread", () => {
