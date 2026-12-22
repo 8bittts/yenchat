@@ -43,11 +43,12 @@ import {
 } from "../scripts/rebuild/lib/guest-pane-contracts";
 import { ECA_JUDGES } from "../scripts/rebuild/lib/guest-sessions-eca";
 import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
+import { CliBundle } from "./fixtures/cli-bundle";
+import { installShellIntegration } from "./fixtures/engine-shell";
 
-// The pane contracts of the candidate in a guest clone (ruling Q5): the 9 ECA
+// The pane contracts of the candidate in a guest clone (ruling Q5): the ECA
 // rows that need a pane of a running app, and the pane halves of the version
-// row (ruling Q3) and the pane-hook row (ruling Q4). Coded and tested here; no
-// run has a record yet.
+// row (ruling Q3) and the pane-hook row (ruling Q4).
 
 const ROOT = join(import.meta.dir, "..");
 const ECA_PATH = "rebuild/rows/entry-shell-cli.jsonl";
@@ -65,9 +66,6 @@ const rowOf = (id: string) => {
 const PANE_ROWS = [
 	"feature-ssh-env",
 	"feature-ssh-terminfo",
-	"resources-dir-only",
-	"retired-commands",
-	"wrapper-bios",
 	"version",
 	"pane-hook",
 	"resources-missing",
@@ -148,7 +146,7 @@ describe("the pane-hook row (ruling Q4)", () => {
 });
 
 describe("the pane contract runs (ruling Q5)", () => {
-	test("judge the 9 pane rows, the pane halves of version and pane-hook, and resources-missing", () => {
+	test("judge the ssh rows, the pane halves of version and pane-hook, and resources-missing", () => {
 		expect(
 			Object.keys(PANE_FACTS)
 				.filter((f) => !(f in PANE_OTHER_ROWS))
@@ -259,14 +257,14 @@ describe("the pane contract runs (ruling Q5)", () => {
 			checksOf({
 				"p_hook.directory": "/private/tmp",
 				"p_hook.surface": "same",
-				"p_bios.calls": "yes; rm",
+				"p_ti-miss.term": "yes; rm",
 				p_unknown: "yes",
 				version: "x",
 			}),
 		).toEqual({
 			"hook.directory": "/private/tmp",
 			"hook.surface": "same",
-			"bios.calls": "other",
+			"ti-miss.term": "other",
 		});
 	});
 });
@@ -276,7 +274,7 @@ describe("the control of the pane runs", () => {
 		const lines = (label: string, control: boolean) =>
 			paneLines(label, control).join("\n");
 		for (const label of LAUNCHES.flatMap((l) => l.panes)) {
-			if (["sshenv", "sshti", "res"].includes(label)) continue;
+			if (["sshenv", "sshti"].includes(label)) continue;
 			expect({
 				label,
 				differs: lines(label, true) !== lines(label, false),
@@ -300,8 +298,6 @@ describe("the control of the pane runs", () => {
 			"shell-integration-features = ssh-terminfo",
 		);
 		expect(config(true)).not.toContain("shell-integration-features");
-		expect(config(false)).toContain(`'env = YEN_RESOURCES_DIR=${PC_DIR}/res'`);
-		expect(config(true)).not.toContain("YEN_RESOURCES_DIR");
 	});
 });
 
@@ -377,7 +373,7 @@ describe("the pane run scripts", () => {
 });
 
 describe("the ECA rows of the pane runs", () => {
-	test("name exactly the 8 rows, each by its fact and the control", () => {
+	test("name exactly the pane rows, each by its fact and the control", () => {
 		expect(Object.keys(PANE_JUDGES).sort()).toEqual(
 			PANE_ROWS.map((f) => `ECA-${f}`).sort(),
 		);
@@ -395,7 +391,7 @@ describe("the ECA rows of the pane runs", () => {
 		}
 	});
 
-	test("change only the 8 rows, and only their outcome fields", () => {
+	test("change only the pane rows, and only their outcome fields", () => {
 		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
 		const before = new Map(ecaRows().map((r) => [r.id, r]));
 		for (const line of paneRowsText(text, []).trim().split("\n")) {
@@ -564,7 +560,7 @@ describe("the token and clipboard facts of the pane run", () => {
 	});
 
 	test("add a fourth launch with the clip pane, token usage on and the clipboard setting", () => {
-		expect(LAUNCHES).toHaveLength(5);
+		expect(LAUNCHES).toHaveLength(4);
 		expect(LAUNCHES[3]?.panes).toEqual(["clip"]);
 		const launch = (control: boolean) => stepOf("pc-launch-4", control);
 		expect(launch(false)).toContain("'clipboard-read = deny'");
@@ -572,7 +568,7 @@ describe("the token and clipboard facts of the pane run", () => {
 		expect(launch(false)).toContain(
 			"defaults write com.yenchat.yenverify com.yenchat.yen.showTokenUsage -bool true",
 		);
-		for (const n of [1, 2, 3, 5])
+		for (const n of [1, 2, 3])
 			expect(stepOf(`pc-launch-${n}`, false)).toContain(
 				"defaults write com.yenchat.yenverify com.yenchat.yen.showTokenUsage -bool false",
 			);
@@ -699,16 +695,11 @@ describe("the version fact against the real CLI", () => {
 	});
 });
 
-const INTEGRATION_DIR = join(
-	ROOT,
-	"yen-terminal/customizations/shell-integration/zsh",
-);
-
 /**
  * A scratch run in place of the guest's: `pc` stands for the guest's `PC`
  * folder, `home` for its home, which is outside `pc` as in the guest (the CLI
- * does not search down from the home or a folder above it), and `zdot` holds
- * the bundled `.zshenv` beside the real integration, as the engine's ZDOTDIR does.
+ * does not search down from the home or a folder above it), and `zdot` is the
+ * zsh folder of the shell integration the bundle ships, the engine's ZDOTDIR.
  */
 interface LocalRun {
 	pc: string;
@@ -722,11 +713,10 @@ function materialize(name: string, control: boolean): LocalRun {
 	const run: LocalRun = {
 		pc: join(base, "pc"),
 		home: join(base, "home"),
-		zdot: join(base, "zdot"),
+		zdot: join(base, "shells/zsh"),
 		tmp: join(base, "tmp"),
 	};
-	for (const dir of [run.home, run.zdot, run.tmp])
-		mkdirSync(dir, { recursive: true });
+	for (const dir of [run.home, run.tmp]) mkdirSync(dir, { recursive: true });
 	// The folders the tools step makes, read from its own mkdir line.
 	const mk = toolsScript(control)
 		.split("\n")
@@ -739,17 +729,10 @@ function materialize(name: string, control: boolean): LocalRun {
 		const to = path.replace("$HOME", run.home).replace(PC_DIR, run.pc);
 		mkdirSync(dirname(to), { recursive: true });
 		writeFileSync(to, text.replaceAll(PC_DIR, run.pc), {
-			mode: /\/(stub|fake|pathres)\//.test(to) ? 0o755 : 0o644,
+			mode: /\/stub\//.test(to) ? 0o755 : 0o644,
 		});
 	}
-	writeFileSync(
-		join(run.zdot, ".zshenv"),
-		readFileSync(join(INTEGRATION_DIR, ".zshenv")),
-	);
-	writeFileSync(
-		join(run.zdot, "yen-integration"),
-		readFileSync(join(INTEGRATION_DIR, "yen-integration.zsh")),
-	);
+	installShellIntegration(dirname(run.zdot));
 	return run;
 }
 
@@ -808,90 +791,104 @@ const outChecks = (run: LocalRun, label: string): Record<string, string> => {
 const factHolds = (checks: Record<string, string>, fact: string) =>
 	judgePane(record("pc-candidate", checks)).find((f) => f.fact === fact)?.holds;
 
-/** A welcome script that only writes its mark, in a resources folder. */
-function markWelcome(dir: string, run: LocalRun, mark: string): void {
-	mkdirSync(join(dir, "shell-integration"), { recursive: true });
-	writeFileSync(
-		join(dir, "shell-integration/yen-welcome.sh"),
-		`: > "${run.pc}/out/${mark}"\n`,
-	);
-}
+/**
+ * The app executable's `+ssh` action as `src/cli/ssh.zig` of the pinned engine
+ * runs `ssh`: the options, the TERM, the install over a control master, the
+ * cache line and the warning. It stands in for the app, which no test starts.
+ */
+const SSH_ACTION = `shift
+env=yes terminfo=yes
+while [[ "$1" == --* ]]; do
+  case "$1" in
+    --) shift; break ;;
+    --forward-env=false) env=no ;;
+    --terminfo=false) terminfo=no ;;
+    *) exit 2 ;;
+  esac
+  shift
+done
+cache="$HOME/.local/state/yen/ssh_cache" term=xterm-256color dest=
+if [[ $terminfo == yes ]]; then
+  dest=$(ssh -G "$@" | awk '$1 == "user" { u = $2 } $1 == "hostname" { h = $2 } END { print u "@" h }')
+  if grep -q "^$dest|" "$cache" 2> /dev/null; then term=xterm-yen; dest=
+  elif echo terminfo | ssh -o ControlMaster=yes -o ControlPersist=no -o ControlPath=/x -o ClearAllForwardings=yes "$@" -T "sh -c tic"; then term=xterm-yen
+  else echo "Warning: failed to install terminfo: InstallFailed" >&2; dest=; fi
+fi
+send=()
+[[ $env == yes ]] && send=(-o SendEnv=COLORTERM -o SendEnv=TERM_PROGRAM -o SendEnv=TERM_PROGRAM_VERSION)
+TERM=$term ssh "\${send[@]}" "$@" || exit
+if [[ -n "$dest" ]]; then mkdir -p "\${cache%/*}"; echo "$dest|1|1" >> "$cache"; fi`;
 
-/** The `env = NAME=value` entries of a launch's config, as the engine applies them after its own variables. */
-const configEnv = (lines: string[], run: LocalRun): Record<string, string> =>
-	Object.fromEntries(
-		lines
-			.map((l) => /^env = ([A-Z_]+)=(.*)$/.exec(l))
-			.filter((m): m is RegExpExecArray => m !== null)
-			.map((m) => [m[1], (m[2] as string).replaceAll(PC_DIR, run.pc)]),
-	);
+describe("the ssh facts through the shipped shell integration and CLI", () => {
+	const PANES = {
+		sshenv: "feature-ssh-env",
+		sshti: "feature-ssh-terminfo",
+	} as const;
+	const run = async (pane: keyof typeof PANES, control: boolean) => {
+		const d = materialize(pane, control);
+		const app = new CliBundle();
+		app.infoPlist({ CFBundleExecutable: "yen" });
+		app.script(join(app.contents, "MacOS/yen"), SSH_ACTION);
+		const n = LAUNCHES.findIndex((l) => l.panes.includes(pane)) + 1;
+		const features = configLines(n, control)
+			.filter((l) => l.startsWith("shell-integration-features = "))
+			.map((l) => l.split(" = ")[1]);
+		const rc = await paneShell(
+			d,
+			pane,
+			{
+				TERM: "xterm-yen",
+				YEN_BIN_DIR: join(app.resources, "bin"),
+				YEN_RESOURCES_DIR: join(app.resources, "yen"),
+				YEN_SHELL_FEATURES: ["path", "title", ...features].join(","),
+			},
+			["exit"],
+		);
+		const checks = outChecks(d, pane);
+		dropRun(d);
+		app.remove();
+		return { rc, checks };
+	};
 
-describe("the resources-dir-only fact against the bundled .zshenv", () => {
-	const resLaunch = () =>
-		LAUNCHES.findIndex((l) => l.panes.includes("res")) + 1;
-
-	test("the res pane has a launch of its own, appended after the others", () => {
-		expect(LAUNCHES.at(-1)?.panes).toEqual(["res"]);
-		expect(LAUNCHES[0]?.panes).not.toContain("res");
-		expect(LAUNCHES.findIndex((l) => l.privacy)).toBe(3);
-		const env = (control: boolean) =>
-			configLines(resLaunch(), control).filter((l) => l.startsWith("env = "));
-		expect(env(false)).toEqual([
-			`env = YEN_RESOURCES_DIR=${PC_DIR}/res`,
-			`env = PATH=${PC_DIR}/pathres:/usr/bin:/bin:/usr/sbin:/sbin`,
-		]);
-		expect(env(true)).toEqual([
-			`env = PATH=${PC_DIR}/pathres:/usr/bin:/bin:/usr/sbin:/sbin`,
-		]);
-		for (let n = 1; n < LAUNCHES.length; n++)
-			expect(configLines(n, false).join("\n")).not.toContain("env = ");
-		for (const control of [false, true])
-			expect(filesOf(control)["$HOME/.zshenv"]).not.toContain(
-				"YEN_RESOURCES_DIR",
+	for (const [pane, fact] of Object.entries(PANES))
+		test(`${fact} holds for the engine's options and fails with no ssh feature`, async () => {
+			const [candidate, control] = await Promise.all([
+				run(pane as keyof typeof PANES, false),
+				run(pane as keyof typeof PANES, true),
+			]);
+			const wanted = Object.fromEntries(
+				(PANE_FACTS[fact] ?? [])
+					.filter((c) => !c.label.startsWith("main."))
+					.map((c) => [c.label, c.expect as string]),
 			);
-	});
+			expect(candidate).toEqual({ rc: 0, checks: wanted });
+			expect(control.rc).toBe(0);
+			expect(
+				factHolds({ ...control.checks, "main.ssh-function": "no" }, fact),
+			).toBe(false);
+		}, 60_000);
 
-	test("the synthetic copy runs only when YEN_RESOURCES_DIR is set before the shell starts", async () => {
-		/** The engine sets the bundle's own folder; a config `env` entry, applied after it, wins. */
-		const run = async (name: string, control: boolean, late: boolean) => {
-			const d = materialize(name, control);
-			const bundle = join(dirname(d.pc), "bundle/yen");
-			markWelcome(bundle, d, "welcome-bundle");
-			markWelcome(join(d.pc, "res"), d, "welcome-synthetic");
-			const env = {
-				YEN_RESOURCES_DIR: bundle,
-				...(late ? {} : configEnv(configLines(resLaunch(), control), d)),
-			};
-			// The first record's way: no config entry, and the user's .zshenv sets both after the welcome has run.
-			if (late)
-				writeFileSync(
-					join(d.home, ".zshenv"),
-					`export PC="${d.pc}"\nexport YEN_RESOURCES_DIR="$PC/res"; export PATH="$PC/pathres:$PATH"\n`,
-				);
-			const rc = await paneShell(d, "res", env, ["exit"]);
-			const out = {
-				rc,
-				checks: outChecks(d, "res"),
-				bundleRan: existsSync(join(d.pc, "out/welcome-bundle")),
-			};
-			dropRun(d);
-			return out;
-		};
-		const [candidate, control, late] = await Promise.all([
-			run("res", false, false),
-			run("res-control", true, false),
-			run("res-late", false, true),
-		]);
-		expect(candidate).toEqual({
-			rc: 0,
-			checks: { "res.synthetic": "yes", "res.path-unused": "yes" },
-			bundleRan: false,
-		});
-		expect(factHolds(candidate.checks, "resources-dir-only")).toBe(true);
-		expect(control).toMatchObject({ rc: 0, bundleRan: true });
-		expect(control.checks["res.synthetic"]).toBe("no");
-		expect(factHolds(control.checks, "resources-dir-only")).toBe(false);
-		expect(late).toMatchObject({ rc: 0, bundleRan: true });
-		expect(late.checks["res.synthetic"]).toBe("no");
-	}, 60_000);
+	test("the rows state the engine's options, TERM values and warning", () => {
+		const said = (id: string) => String(rowOf(`ECA-${id}`).expected);
+		for (const name of ["COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION"])
+			expect(said("feature-ssh-env")).toContain(`-o SendEnv=${name}`);
+		expect(said("feature-ssh-env")).not.toContain("SetEnv ");
+		expect(said("feature-ssh-terminfo")).toContain(
+			"Warning: failed to install terminfo: InstallFailed",
+		);
+	});
+});
+
+describe("the pane run and the removed commands", () => {
+	test("no step and no fact names a command 2.000 no longer has", () => {
+		const all = [false, true]
+			.flatMap((c) => paneSteps("a".repeat(64), c))
+			.map((x) => x.script)
+			.join("\n");
+		for (const gone of ["welcome", "bios", "retired", "calendar", "pathres"])
+			expect({
+				gone,
+				found: all.includes(gone) || JSON.stringify(PANE_FACTS).includes(gone),
+			}).toEqual({ gone, found: false });
+	});
 });
