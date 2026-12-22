@@ -33,6 +33,7 @@ import {
 	finalize,
 	finalizeAlone,
 	finalizeAloneWith,
+	finalizeWith,
 	GATE_05,
 	makeRelease,
 	OTHER,
@@ -210,6 +211,33 @@ describe("finalize-build.sh --publish", () => {
 		expect(r.status).toBe(1);
 		expect(calls().match(/^release upload/gm)).toHaveLength(1);
 		expect(contents("public/stable")).toEqual(live);
+	});
+
+	test.each([
+		["YEN_ALLOW_GATE_DOWNGRADE", "1"],
+		["YEN_FINGERPRINT_GATE_MODE", "off"],
+		["YEN_ARTIFACT_URL_SCAN_GATE_MODE", "report"],
+		["YEN_DMG_LAYOUT_GATE_MODE", "off"],
+	])("does not start with %s=%s, in any route", (name, value) => {
+		const live = contents("public/stable");
+		for (const args of [[], ["--publish", at(OUT)]]) {
+			const r = finalizeWith({ [name]: value }, ...args);
+			expect(r.out).toContain(`${name}=${value} weakens a gate`);
+			expect(r.out).not.toContain("Release folder");
+			expect(r.status).toBe(1);
+			expect(calls()).toBe("");
+			expect(contents("public/stable")).toEqual(live);
+		}
+	});
+
+	test("starts with each gate in its full mode", () => {
+		const full = {
+			YEN_ALLOW_GATE_DOWNGRADE: "0",
+			YEN_FINGERPRINT_GATE_MODE: "enforce",
+			YEN_DMG_LAYOUT_GATE_MODE: "",
+		};
+		const r = finalizeWith(full, "--publish", at(OUT));
+		expect(r.status, r.out).toBe(0);
 	});
 
 	test("creates no release without a version", () => {
@@ -408,6 +436,16 @@ describe("the version of the candidate pack", () => {
 		"notes.txt",
 	])("is not published with %s in the image", (path) => {
 		put(`volume/YEN/${path}`, "x\n");
+		refuses(
+			"holds other files than 04-dmg.sh puts there",
+			"--publish",
+			at(OUT),
+		);
+	});
+
+	test("is not published with an image whose app is a link", () => {
+		renameSync(at("volume/YEN/YEN.app"), at("volume/another.app"));
+		symlinkSync(at("volume/another.app"), at("volume/YEN/YEN.app"));
 		refuses(
 			"holds other files than 04-dmg.sh puts there",
 			"--publish",

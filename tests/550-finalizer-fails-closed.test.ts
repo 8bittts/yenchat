@@ -252,6 +252,33 @@ test.each([
 	endsWithKeptFiles(r.out);
 });
 
+test.each([
+	["INT", 130],
+	["TERM", 143],
+])(
+	"%s after GitHub stored the image: the run names the way out",
+	(name, status) => {
+		const gh = readFileSync(at("bin/gh"), "utf8");
+		const stored = 'cp "$4" "$G/assets/" ;;';
+		expect(gh).toContain(stored);
+		// The first process of the run, whatever subshell called gh.
+		const stop = `p=$PPID; while up=$(ps -o ppid= -p $p | tr -d ' ') && ps -o command= -p "$up" | grep -q finalize-build.sh; do p=$up; done; kill -${name} $p`;
+		put(
+			"bin/gh",
+			gh.replace(
+				stored,
+				`cp "$4" "$G/assets/"; case "$4" in *.dmg) ${stop} ;; esac ;;`,
+			),
+			0o755,
+		);
+		const r = finalize();
+		expect(r.status, r.out).toBe(status);
+		expect(contents("public/stable")).toEqual(before);
+		put("bin/gh", gh, 0o755);
+		endsWithKeptFiles(r.out);
+	},
+);
+
 describe("a stop while the live files are replaced", () => {
 	/** `name` counts its calls for the live files and does `body` at call `n`. */
 	const failsAt = (name: string, n: number, body: string) =>

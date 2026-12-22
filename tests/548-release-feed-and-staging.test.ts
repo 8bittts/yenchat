@@ -19,7 +19,9 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	renameSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -290,6 +292,22 @@ describe("the release commit", () => {
 		}
 		rmSync(at("tmp/released-files.sha256"));
 		refused("no record of the release");
+	});
+
+	test.each([
+		"public/stable/version.json",
+		"public/stable/version.sig",
+		"public/stable/appcast.xml",
+		"public/stable/yen-9001.dmg.sha256",
+		...VERSION_FILES,
+	])("is not staged when %s is a link to the same bytes", (path) => {
+		releaseFiles();
+		renameSync(at(path), at("the-same-bytes"));
+		symlinkSync(at("the-same-bytes"), at(path));
+		const r = run("scripts/07-stage-release.sh");
+		expect(r.out).toContain(`${path} is not a regular file`);
+		expect(r.status).toBe(1);
+		expect(git("diff", "--cached", "--name-only")).toEqual([""]);
 	});
 
 	test("needs no version file that an earlier commit holds", () => {
