@@ -142,20 +142,8 @@ struct TokenRecord {
         return record
     }
 
-    /// The members the Claude counter reads; the reply's content is not among them.
-    static let claudeMembers = [["type"], ["isApiErrorMessage"], ["requestId"], ["timestamp"], ["cwd"], ["sessionId"],
-                                ["message", "model"], ["message", "id"], ["message", "usage"]]
-
-    /// A usage record reduced to `claudeMembers`. A record the projection cannot walk is parsed whole.
-    static func claudeObject(_ bytes: Data) -> Object? {
-        guard let members = bytes.withUnsafeBytes({ TokenRecordProjection.project($0, keeping: claudeMembers) }) else {
-            return try? JSONSerialization.jsonObject(with: bytes) as? Object
-        }
-        return try? JSONSerialization.jsonObject(with: members) as? Object
-    }
-
     private static func claude(_ bytes: Data, day: DateInterval) -> Self? {
-        guard let data = claudeObject(bytes), data["type"] as? String == "assistant",
+        guard let data = try? JSONSerialization.jsonObject(with: bytes) as? Object, data["type"] as? String == "assistant",
               data["isApiErrorMessage"] as? Bool != true, let msg = data["message"] as? Object,
               text(msg["model"]) != nil, let usage = msg["usage"] as? Object, !usage.isEmpty,
               let id = text(msg["id"]), let request = text(data["requestId"]),

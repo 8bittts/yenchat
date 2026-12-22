@@ -104,43 +104,6 @@ struct TokenUsageIndexTests {
         #expect(counts[.claude] == 33)
     }
 
-    @Test func projectionKeepsExactlyTheRequestedMembers() throws {
-        // Skipped values hold every character that could end a value early, and one key is spelled
-        // with an escape: keys are compared as written, so it is not matched.
-        let record = #"""
-             { "skipped" : {"text":"} ] \" , {","list":[1,[2,{"a":"]"}]]}, "kept\u0041" : 1,
-              "title":"quote \" slash \\","number":-1.5e3,"flag":true,"nothing":null ,
-              "message":{"content":[{"text":"\"usage\":{\"input_tokens\":9}"}],"id":"m\\",
-                         "usage":{"input_tokens":3,"cache_creation":{"ephemeral_1h_input_tokens":2}}},
-              "list":[{"usage":1}], "empty":{} }
-            """#
-        let paths = [["title"], ["number"], ["flag"], ["nothing"], ["message", "id"], ["message", "usage"],
-                     ["list"], ["empty", "inside"], ["absent"], ["keptA"]]
-        let projected = try #require(Data(record.utf8).withUnsafeBytes { TokenRecordProjection.project($0, keeping: paths) })
-        let whole = try #require(try JSONSerialization.jsonObject(with: Data(record.utf8)) as? NSDictionary)
-        let message = try #require(whole["message"] as? NSDictionary)
-        let expected: NSDictionary = [
-            "title": try #require(whole["title"]), "number": try #require(whole["number"]),
-            "flag": try #require(whole["flag"]), "nothing": NSNull(),
-            "message": ["id": try #require(message["id"]), "usage": try #require(message["usage"])] as NSDictionary,
-            "list": try #require(whole["list"]), "empty": NSDictionary(),
-        ]
-        #expect(try JSONSerialization.jsonObject(with: projected) as? NSDictionary == expected)
-        // The reply's content never enters the projection.
-        #expect(!String(decoding: projected, as: UTF8.self).contains("content"))
-    }
-
-    @Test func projectionRefusesARecordItCannotWalk() {
-        func project(_ text: String) -> Data? {
-            Data(text.utf8).withUnsafeBytes { TokenRecordProjection.project($0, keeping: [["a"]]) }
-        }
-        #expect(project(#"{"a":1}"#) != nil)
-        for broken in [#"[{"a":1}]"#, #"{"a":1"#, #"{"a":"unfinished}"#, #"{"a":{"b":[1,2}"#, #"{"a":1} trailing"#,
-                       #"{"a" 1}"#, #"{a:1}"#, "", "   "] {
-            #expect(project(broken) == nil, "\(broken)")
-        }
-    }
-
     @Test func claudeRecordsCountTheSameWhateverSurroundsTheirUsage() throws {
         let stamp = Date().ISO8601Format()
         let day = try #require(Calendar.current.dateInterval(of: .day, for: Date()))
