@@ -8,11 +8,9 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
 	type CodeItem,
-	causeMatches,
 	codeItems,
 	parseDisplay,
 	requirementForm,
-	type SignCause,
 	signDifferences,
 	signFindings,
 } from "../scripts/rebuild/lib/code-signatures";
@@ -55,81 +53,41 @@ describe("signature comparison", () => {
 			requirement: 'identifier "com.example.a" and anchor apple generic',
 			...over,
 		});
-	const causes: SignCause[] = [
-		{
-			key: "sig:*#signature",
-			host: "adhoc",
-			reference: "developer-id",
-			cause: "c",
-		},
-		{ key: "sig:*#team", host: "none", cause: "c" },
-		{ key: "sig:*#requirement", cause: "c" },
-		{
-			key: "sig:*#flags",
-			host: "adhoc,runtime",
-			reference: "runtime",
-			cause: "c",
-		},
-	];
-
-	test("ad-hoc against Developer ID passes with the recorded causes", () => {
-		const d = signDifferences([item("")], [dev("")]);
-		expect(d.map((x) => x.key)).toEqual([
-			"sig:#signature",
-			"sig:#team",
-			"sig:#flags",
-			"sig:#requirement",
+	test("equal signatures give no finding, and each other field gives one", () => {
+		expect(signFindings(signDifferences([dev("")], [dev("")]))).toEqual([]);
+		const finding = (key: string, host: string, reference: string) =>
+			`unexplained signature difference ${key} (host ${host}, reference ${reference})`;
+		expect(signFindings(signDifferences([item("")], [dev("")]))).toEqual([
+			finding("sig:#signature", "adhoc", "developer-id"),
+			finding("sig:#team", "none", "sha256:t"),
+			finding("sig:#flags", "adhoc,runtime", "runtime"),
+			finding(
+				"sig:#requirement",
+				'cdhash H"<cdhash>"',
+				'identifier "com.example.a" and anchor apple generic',
+			),
 		]);
-		expect(signFindings(d, causes)).toEqual([]);
 	});
 
-	test("an entitlement that differs with no cause is a finding", () => {
-		const host = item("", {
+	test("an entitlement or a code item that only one side has is a finding", () => {
+		const more = dev("", {
 			entitlements: {
 				"com.apple.security.device.audio-input": "sha256:1",
 				"com.apple.security.cs.allow-jit": "sha256:2",
 			},
 		});
-		expect(signFindings(signDifferences([host], [dev("")]), causes)).toEqual([
+		expect(signFindings(signDifferences([more], [dev("")]))).toEqual([
 			"unexplained signature difference ent:#com.apple.security.cs.allow-jit (host present, reference absent)",
 		]);
-		const lost = item("", { entitlements: {} });
-		expect(signFindings(signDifferences([lost], [dev("")]), causes)).toEqual([
+		expect(
+			signFindings(signDifferences([dev("", { entitlements: {} })], [dev("")])),
+		).toEqual([
 			"unexplained signature difference ent:#com.apple.security.device.audio-input (host absent, reference present)",
 		]);
-	});
-
-	test("a cause bound to values does not cover another change", () => {
-		const d = signDifferences(
-			[dev("", { flags: "runtime,restrict" })],
-			[dev("")],
-		);
-		expect(signFindings(d, causes)).toContain(
-			"unexplained signature difference sig:#flags (host runtime,restrict, reference runtime)",
-		);
-		// The reference value binds too: the same host flags against another
-		// reference value are another change.
-		const bound = causes.find((c) => c.key === "sig:*#flags") as SignCause;
-		const diff = { key: "sig:#flags", host: "adhoc,runtime" };
-		expect(causeMatches(bound, { ...diff, reference: "runtime" })).toBe(true);
-		expect(causeMatches(bound, { ...diff, reference: "none" })).toBe(false);
-	});
-
-	test("a missing item, a stale cause, an empty cause and an entitlement glob fail", () => {
-		const d = signDifferences([item("")], [dev(""), dev("x.app")]);
-		expect(signFindings(d, causes)).toContain(
+		expect(
+			signFindings(signDifferences([dev("")], [dev(""), dev("x.app")])),
+		).toEqual([
 			"unexplained signature difference item:x.app (host null, reference present)",
-		);
-		expect(signFindings([], [{ key: "sig:*#team", cause: "c" }])).toEqual([
-			"stale signature cause sig:*#team",
-		]);
-		const bad: SignCause[] = [{ key: "ent:*#com.apple.x", cause: " " }];
-		const diff = [
-			{ key: "ent:#com.apple.x", host: "present", reference: "absent" },
-		];
-		expect(signFindings(diff, bad)).toEqual([
-			"cause for ent:*#com.apple.x is empty",
-			"cause for ent:*#com.apple.x: an entitlement cause names one key",
 		]);
 	});
 

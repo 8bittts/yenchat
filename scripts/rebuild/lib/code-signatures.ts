@@ -1,7 +1,7 @@
 // The signature facts of a signed bundle (`_docs/16-rebuild.md` → Candidate
-// root → Signed copy): for the app and each nested code item, the signing identifier, the signature kind, the team, the
-// code-directory flags, the designated requirement and one digest per
-// entitlement key. A bundle is only read, with `codesign -d`; no file inside
+// root → Signed copy): for the app and each nested code item, the signing
+// identifier, the signature kind, the team, the code-directory flags, the
+// designated requirement and one digest per entitlement key. A bundle is only read, with `codesign -d`; no file inside
 // it is executed.
 //
 // Nothing private is recorded: a team identifier becomes a digest, the
@@ -208,52 +208,9 @@ export function signDifferences(
 	});
 }
 
-/**
- * A recorded cause: `key` is exact, or a glob whose `*` matches any text
- * without `#`; `host` and `reference`, when set, must equal the difference's
- * values, so a cause for an ad-hoc host never covers another kind of change.
- */
-export interface SignCause {
-	key: string;
-	host?: string | undefined;
-	reference?: string | undefined;
-	cause: string;
-}
-
-function keyMatches(pattern: string, key: string): boolean {
-	if (!pattern.includes("*")) return pattern === key;
-	const re = new RegExp(
-		`^${pattern
-			.split("*")
-			.map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-			.join("[^#]*")}$`,
+/** Each difference as a finding. */
+export const signFindings = (diffs: SignDifference[]): string[] =>
+	diffs.map(
+		(d) =>
+			`unexplained signature difference ${d.key} (host ${d.host}, reference ${d.reference})`,
 	);
-	return re.test(key);
-}
-
-export function causeMatches(c: SignCause, d: SignDifference): boolean {
-	if (!keyMatches(c.key, d.key)) return false;
-	if (c.host !== undefined && c.host !== d.host) return false;
-	return c.reference === undefined || c.reference === d.reference;
-}
-
-/** A difference no cause covers, an entitlement cause given by glob, an empty cause, and a cause that covers nothing. */
-export function signFindings(
-	diffs: SignDifference[],
-	causes: SignCause[],
-): string[] {
-	const out: string[] = [];
-	for (const c of causes) {
-		if (!c.cause.trim()) out.push(`cause for ${c.key} is empty`);
-		if (c.key.startsWith("ent:") && c.key.includes("*"))
-			out.push(`cause for ${c.key}: an entitlement cause names one key`);
-		if (!diffs.some((d) => causeMatches(c, d)))
-			out.push(`stale signature cause ${c.key}`);
-	}
-	for (const d of diffs)
-		if (!causes.some((c) => causeMatches(c, d)))
-			out.push(
-				`unexplained signature difference ${d.key} (host ${d.host}, reference ${d.reference})`,
-			);
-	return out;
-}

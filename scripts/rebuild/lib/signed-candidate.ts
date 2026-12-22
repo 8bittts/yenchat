@@ -289,7 +289,7 @@ export function releaseFindings(
 	release: CodeItem[],
 ): string[] {
 	if (release.length === 0) return ["no signature of the release to compare"];
-	return signFindings(releaseDifferences(r, release), []);
+	return signFindings(releaseDifferences(r, release));
 }
 
 // ------------------------------------------------------------ guest readers
