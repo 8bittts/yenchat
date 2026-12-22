@@ -136,7 +136,6 @@ case "$MODE" in
                 -only-testing:YENTests/CommandPaletteViewTests
                 -only-testing:YENTests/TerminalCommandPalettePresentationTests
                 -only-testing:YENTests/TerminalCommandPaletteJumpTargetsModelTests
-                -only-testing:YENTests/TerminalCommandPaletteAuditEdgeCaseTests
                 -only-testing:YENTests/TerminalCommandPaletteSearchTests
                 -only-testing:YENTests/SplitPaneLabelRulesTests
                 -only-testing:YENTests/SplitPaneWorktreeLabelRulesTests

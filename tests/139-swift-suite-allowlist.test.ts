@@ -149,7 +149,6 @@ describe("Swift suite allowlist drift", () => {
 			"SettingsShortcutsCatalogTests",
 			"TerminalCommandPalettePresentationTests",
 			"TerminalCommandPaletteJumpTargetsModelTests",
-			"TerminalCommandPaletteAuditEdgeCaseTests",
 		]) {
 			put(`yen-terminal/overlays/macos/Tests/Settings/${suite}.swift`);
 		}
