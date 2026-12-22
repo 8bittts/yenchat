@@ -1,0 +1,330 @@
+// The update rehearsal in a disposable clone of the guest baseline
+// (`_docs/16-rebuild.md` → Update rehearsal): a released YEN, installed from
+// its public image, takes the archive that ships through its own updater. The
+// feed and the archive come from a server inside the clone, which alone
+// resolves `yen.chat` to itself and trusts the server's certificate. The
+// steps and what each must print are `lib/guest-rehearsal.ts`; the record is
+// `rebuild/guest/rehearsal/<run>.json`, written only when every step held.
+//
+// Usage:
+//   bun scripts/rebuild/125-guest-rehearsal.ts --release <dir>
+//   bun scripts/rebuild/125-guest-rehearsal.ts --run <ur-run> --release <dir>
+//     --ssh <target> --work <scratch dir> --forbid <user>,<host> [--baseline yen-ref-base]
+//   bun scripts/rebuild/125-guest-rehearsal.ts --check
+//
+// `--release` alone judges the release folder offline: `yen-<build>.dmg`,
+// `appcast.xml` and the deltas, as the release step wrote them, against the
+// public key of the app. It never needs the private key.
+
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import {
+	canonicalJson,
+	machinePrivacyContext,
+	sha256,
+} from "../lib/rebuild-data";
+import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { DEFAULT_BASELINE } from "./19-guest-baseline";
+import {
+	type Context,
+	cloneName,
+	executeIn,
+	install,
+	parseParams,
+	preflight,
+	push,
+	pushFixture,
+	step,
+	waitIdle,
+} from "./28-guest-run";
+import { writeChecked } from "./lib/checked-write";
+import {
+	homeScripts,
+	type Inputs,
+	OLD_RELEASE,
+	play,
+	REHEARSAL_KIND,
+	REHEARSALS,
+	type RehearsalRecord,
+	RH_DIR,
+	rehearsalFindings,
+	rehearsalSteps,
+} from "./lib/guest-rehearsal";
+import {
+	guestShellCommand,
+	LIMACTL,
+	requireSafe,
+	sshBytes,
+} from "./lib/guest-remote";
+import { identifyScript, sessionsScript, toolsScript } from "./lib/guest-run";
+import { survivalToolsScript } from "./lib/guest-survival";
+import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
+import {
+	buildOf,
+	FEEDS,
+	type Release,
+	readRelease,
+	releaseUrl,
+} from "./lib/rehearsal-release";
+
+const recordPath = (run: string) => `rebuild/guest/rehearsal/${run}.json`;
+
+const plistKey = () =>
+	mustRun("/usr/bin/plutil", [
+		"-extract",
+		"SUPublicEDKey",
+		"raw",
+		join(REPO_ROOT, "yen-app/inherited/macos/YEN-Info.plist"),
+	]).trim();
+
+/** The version, minimum system and archive digest the site is to publish. */
+function published(): { version: string; minOS: string; sha256: string } {
+	return JSON.parse(
+		readFileSync(join(REPO_ROOT, "public/stable/version.json"), "utf8"),
+	);
+}
+
+function releaseFrom(folder: string): Release {
+	const { version, minOS } = published();
+	return readRelease(folder, version, plistKey(), minOS);
+}
+
+/** The server, its `bun`, the feeds and the files of the release, as one archive. */
+export function toolsArchive(work: string, release: Release): Buffer {
+	const dir = mkdtempSync(join(work, "tools-"));
+	for (const d of ["feeds", "files"])
+		mkdirSync(join(dir, d), { recursive: true });
+	copyFileSync(process.execPath, join(dir, "bun"));
+	copyFileSync(
+		join(REPO_ROOT, "scripts/rebuild/lib/rehearsal-server.ts"),
+		join(dir, "server.ts"),
+	);
+	writeFileSync(join(dir, "mode"), "shipped\n");
+	for (const feed of FEEDS)
+		writeFileSync(join(dir, "feeds", `${feed}.xml`), release.feeds[feed]);
+	for (const { name, data } of [release.archive, ...release.deltas])
+		writeFileSync(join(dir, "files", name), data);
+	const tar = `${dir}.tgz`;
+	mustRun("/usr/bin/tar", [
+		"--no-mac-metadata",
+		"--no-xattrs",
+		"-czf",
+		tar,
+		"-C",
+		dir,
+		".",
+	]);
+	return readFileSync(tar);
+}
+
+/** The app the run installs from an image: a released one, or the one that ships. */
+function appArgs(run: string, release: Release, folder: string) {
+	const from = REHEARSALS[run]?.from;
+	if (from === OLD_RELEASE.version)
+		return {
+			"--app": `url:${releaseUrl(from)}`,
+			"--sha256": OLD_RELEASE.sha256,
+			"--version": from,
+		};
+	if (from) return {};
+	return {
+		"--app": `file:${join(folder, release.archive.name)}`,
+		"--sha256": release.archive.sha256,
+		"--version": release.version,
+	};
+}
+
+/** Copy the raw logs of the clone to the scratch folder. */
+function keepLogs({ target, clone }: Context, scratch: string): void {
+	const logs = sshBytes(
+		target,
+		guestShellCommand(clone),
+		`cd "${RH_DIR}" && tar -czf - *.txt`,
+		300,
+	);
+	writeFileSync(join(scratch, "logs.tgz"), logs.stdout);
+	console.log(`KEPT|guest-rehearsal|logs=${logs.stdout.length} dir=${scratch}`);
+}
+
+/** Take one picture of the clone's screen from the guest's host, for a person to read. */
+function keepPicture(ctx: Context, scratch: string, name: string): void {
+	const shot = sshBytes(
+		ctx.target,
+		`d=$(mktemp -d) && ${LIMACTL} screenshot ${ctx.clone} -o "$d/s.png" > /dev/null && cat "$d/s.png" && /bin/rm "$d/s.png" && rmdir "$d"`,
+		undefined,
+		120,
+	);
+	const took = shot.status === 0 && shot.stdout.length > 0;
+	if (took) writeFileSync(join(scratch, `${name}.png`), shot.stdout);
+	console.log(
+		`KEPT|guest-rehearsal|picture=${took ? `${name}.png` : `none exit=${shot.status}`}`,
+	);
+}
+
+function guestPart(
+	ctx: Context,
+	run: string,
+	inputs: Inputs,
+	tools: Buffer | null,
+	scratch: string,
+) {
+	const { target, clone, steps } = ctx;
+	const go = (name: string, script: string, seconds = 900) => {
+		const markers = step(steps, target, clone, name, script, seconds);
+		writeFileSync(join(scratch, "steps.json"), canonicalJson(steps));
+		return markers;
+	};
+	const id = go("identify", identifyScript());
+	go("tools", toolsScript());
+	go("sv-tools", survivalToolsScript());
+	pushFixture(ctx);
+	for (const [name, script] of homeScripts()) go(name, script);
+	install(ctx);
+	if (REHEARSALS[run]?.from) go("sessions", sessionsScript(true));
+	if (tools) push(target, clone, tools, "tools.tgz");
+	const findings = play(rehearsalSteps(run, inputs), {
+		run: (name, script, seconds) =>
+			Object.fromEntries(go(name, script, seconds)),
+		keep: () => keepLogs(ctx, scratch),
+		picture: (name) => keepPicture(ctx, scratch, name),
+		say: (line) => console.log(line),
+	});
+	return { user: id.get("user") ?? "", host: id.get("host") ?? "", findings };
+}
+
+function runRehearsal(run: string, folder: string, forbid: string[]): void {
+	const spec = REHEARSALS[run];
+	if (!spec) throw new Error(`--run ${Object.keys(REHEARSALS).join("|")}`);
+	if (forbid.length === 0)
+		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
+	const target = argValue("--ssh") ?? "";
+	const baseline = argValue("--baseline") ?? DEFAULT_BASELINE;
+	const clone = cloneName(run);
+	requireSafe(target, baseline);
+	requireSafe(target, clone);
+	const work = checkWorkDir(argValue("--work"));
+	const scratch = join(work, run);
+	mkdirSync(scratch, { recursive: true });
+	const release = releaseFrom(folder);
+	const tools = spec.from ? toolsArchive(scratch, release) : null;
+	const inputs: Inputs = {
+		version: release.version,
+		archive: { name: release.archive.name, sha256: release.archive.sha256 },
+		deltas: release.deltas.map((d) => d.from),
+		tools: {
+			sha256: sha256(tools ?? ""),
+			feed_bytes: Buffer.byteLength(release.feeds.shipped),
+		},
+	};
+	const app: Record<string, string> = appArgs(run, release, folder);
+	const params = parseParams(
+		(flag) =>
+			({
+				"--run-id": run,
+				"--fixture": spec.fixture,
+				"--sessions": spec.from ? "on" : "off",
+				...app,
+			})[flag],
+		spec.autoUpdate ? [`auto-update = ${spec.autoUpdate}`] : [],
+	);
+	const waited = waitIdle(target);
+	const hostBefore = preflight(target, baseline, clone);
+	const { result, boot, after, steps } = executeIn(
+		target,
+		baseline,
+		clone,
+		run,
+		(s) =>
+			guestPart(
+				{ target, clone, params, work, steps: s },
+				run,
+				inputs,
+				tools,
+				scratch,
+			),
+	);
+	const record = canonicalJson({
+		kind: REHEARSAL_KIND,
+		run,
+		inputs,
+		steps,
+		boot,
+		cleanup: after,
+		evidence: "executed",
+		generator: "scripts/rebuild/125-guest-rehearsal.ts --run",
+		host_before: hostBefore,
+		idle_wait_seconds: waited,
+	});
+	const problems = [
+		...result.findings,
+		...privateTokenFindings(record, {
+			privacy: machinePrivacyContext(),
+			forbid: [...forbid, result.user, result.host].filter(Boolean),
+		}).map((f) => `record privacy: ${f.problem}`),
+	];
+	if (problems.length > 0) {
+		writeFileSync(join(scratch, "rejected.json"), record);
+		console.error(
+			`FAIL|guest-rehearsal|run=${run} findings=${problems.length}`,
+		);
+		for (const p of problems) console.error(`FINDING|${p}`);
+		process.exit(1);
+	}
+	writeChecked(recordPath(run), record);
+	console.log(
+		`RAN|guest-rehearsal|run=${run} steps=${steps.length} deleted=${after.deleted}`,
+	);
+}
+
+/** A finding for each run with no record, a record that does not stand, or one of another archive. */
+export function checkFindings(root: string, archiveSha256: string): string[] {
+	if (!/^[0-9a-f]{64}$/.test(archiveSha256))
+		return ["public/stable/version.json names no archive digest yet"];
+	return Object.keys(REHEARSALS).flatMap((run) => {
+		const path = join(root, recordPath(run));
+		if (!existsSync(path)) return [`${run}: no record`];
+		const r = JSON.parse(readFileSync(path, "utf8")) as RehearsalRecord;
+		return [
+			...(r.kind === REHEARSAL_KIND && r.run === run
+				? []
+				: [`${run}: not its record`]),
+			...(r.inputs.archive.sha256 === archiveSha256
+				? []
+				: [`${run}: the record is of another archive; run again`]),
+			...rehearsalFindings(r),
+		];
+	});
+}
+
+function check(): void {
+	const findings = checkFindings(REPO_ROOT, published().sha256);
+	for (const f of findings) console.error(`FINDING|${f}`);
+	console.log(
+		`${findings.length === 0 ? "RAN" : "FAIL"}|guest-rehearsal|runs=${Object.keys(REHEARSALS).length} findings=${findings.length}`,
+	);
+	if (findings.length > 0) process.exit(1);
+}
+
+function main(): void {
+	const run = argValue("--run");
+	const folder = argValue("--release");
+	if (process.argv.includes("--check")) check();
+	else if (!folder)
+		throw new Error("give --release <dir>, with or without --run, or --check");
+	else if (run) runRehearsal(run, folder, forbidFromArgs());
+	else {
+		const r = releaseFrom(folder);
+		console.log(
+			`RAN|guest-rehearsal|version=${r.version} build=${buildOf(r.version)} archive=${r.archive.sha256} deltas=${r.deltas.map((d) => d.from).join(",") || "none"}`,
+		);
+	}
+}
+
+if (import.meta.main) main();

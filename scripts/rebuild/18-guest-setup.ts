@@ -44,7 +44,7 @@ const SETUP_KEYS = [
 ];
 
 /** Validates sudo from the password file without printing the password. */
-const SUDO_FROM_FILE = `p=$(cat "$HOME/password"); printf '%s\\n' "$p" | sudo -S -p '' -v; unset p`;
+export const SUDO_FROM_FILE = `p=$(cat "$HOME/password"); printf '%s\\n' "$p" | sudo -S -p '' -v; unset p`;
 
 // The kcpassword encoding: the password, zero-padded to a multiple of 12
 // bytes, XORed with loginwindow's fixed 11-byte key.
