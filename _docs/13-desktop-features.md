@@ -109,9 +109,13 @@ Settings neither reads nor writes `shell-integration-features`; the chosen curso
 `SettingsController.managedConfigSettings` declares each managed key once, in write order: its default, reader, writer and reset (`ManagedConfigSetting`); `ManagedConfigCodec` holds the defaults, ranges and text forms as pure functions.
 A new config-backed setting is one stored property and one row there.
 `theme` is the one key outside the table, because a reset picks a default theme by appearance.
-Every write emits the whole managed list, so a key in `SettingsController.rawPreservableConfigKeys` (the rows marked `preservesFileSpelling`) keeps its hand-written value (`font-size = 13.5`, `window-padding-x = 2,4`, `cursor-style = block_hollow`) until the panel changes or resets that setting.
-The value is recorded on load only when the key appears once and differs from what Settings would write; a reset discards the keys it resets.
-`window-save-state` is a forced constant, not a preserved value.
+A write changes only the settings the panel changed since the file was last read or written (`ManagedConfigDocument.unchangedKeys`).
+Every other line stays as written, also when it names a managed key, repeats one, or sets a color over the theme, and a missing managed key is not added.
+Choosing a theme removes the explicit color keys that would hide it; a reset writes the default of every managed key.
+`window-save-state` is the one forced key: every write sets it to `always`.
+`ManagedConfigFile` does every read and write of the file: an existing file that cannot be read fails the write with a status error and stays as it is, and a linked `config.yen` stays a link.
+Settings also reads the other config files the engine loads, in the engine's order, so it shows a value set in `~/.config/yen/config`; it writes only `config.yen`, and it does not follow `config-file` includes.
+The Shortcuts pane reads `config.yen` alone.
 A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
 Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, and Settings reclaims a `global:` line only at a non-default trigger (one it wrote for a remap), while a remap keeps a user's own `global:` prefix.
 Preferences outside `config.yen` live in `UserDefaults` under `com.yenchat.yen.*` and `YENNotification*` (see `SettingsPreferenceTypes.swift`).
@@ -121,12 +125,12 @@ The reader of the whole state, the reset writer and the one-field write in a pro
 `KeybindConfigMerger` owns keybind reconciliation and value parsing for config writes.
 
 **Applying changes.** Config-backed edits write in real time (debounced) and call `yen.reloadConfig()` in process; theme, workspace and notification choices apply immediately.
-Theme previews read the existing file first: a missing file is empty, but an unreadable file fails with a status error instead of being overwritten.
+A theme click is written after a short debounce, so a burst of clicks makes one write (`ThemePreviewCoordinator`).
 State changed while the window is hidden persists immediately, and reopening or deep-linking flushes pending debounced edits before rehydration.
 A config reload that arrives while an edit is still debounced writes that edit first and then re-reads the file, so the edit survives.
-That write merges the keys Settings manages into the file: an outside change to any other line is kept, and for a managed key the value in Settings wins.
+A reload while Settings is closed re-reads the config values too, because the Scratchpad and the whole-window background use them.
 `SettingsController.init()` hydrates config-backed state at launch because `ScratchpadView` and `TerminalPresentationSettings` read it.
-That launch `loadConfig()` stays inside `suppressRealTimeConfigSync`; with no window, each differing key would otherwise trigger a synchronous parse-merge-write of `config.yen` on the main thread.
+That launch read goes through `loadConfigWhileHidden()`, which sets `suppressRealTimeConfigSync`; with no window, each differing key would otherwise trigger a synchronous parse-merge-write of `config.yen` on the main thread.
 Cursor style and blink apply live but show only when the terminal is focused; `background-opacity` needs an app restart; `Cmd + Option + 1-0` is ignored while Settings is key.
 
 **Reset.** Reset All Settings (General) and Restore Default Shortcuts (Shortcuts) each confirm in a sheet that names what they remove and that they cannot be undone.

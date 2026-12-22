@@ -69,7 +69,7 @@ enum ThemeConfigRepair {
         let renamedLines = lines.map { pointedAtRenamedThemes($0, themeResolves: themeResolves) }
         if renamedLines != lines { return renamedLines.joined(separator: "\n") }
 
-        let themeLineIndex = lines.firstIndex { ManagedConfigDocument.key(from: $0) == "theme" }
+        let themeLineIndex = lines.lastIndex { ManagedConfigDocument.key(from: $0) == "theme" }
 
         if let themeLineIndex {
             // `theme =` with no value is an explicit reset to the engine default.
@@ -125,16 +125,8 @@ enum ThemeConfigRepair {
         in environment: Environment,
         fileManager: FileManager = .default
     ) -> Bool {
-        let contents: String
-        if fileManager.fileExists(atPath: environment.configPath) {
-            // An existing file that cannot be read is never overwritten.
-            guard let existing = try? String(contentsOfFile: environment.configPath, encoding: .utf8) else {
-                return false
-            }
-            contents = existing
-        } else {
-            contents = ""
-        }
+        // An existing file that cannot be read is never overwritten.
+        guard let contents = try? ManagedConfigFile.read(environment.configPath) ?? "" else { return false }
 
         let themeResolves: (String) -> Bool = { reference in
             [environment.userThemesDirectory, environment.bundledThemesDirectory].contains { directory in
@@ -150,13 +142,7 @@ enum ThemeConfigRepair {
         ) else { return false }
 
         do {
-            try fileManager.createDirectory(
-                atPath: (environment.configPath as NSString).deletingLastPathComponent,
-                withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700]
-            )
-            try repaired.write(toFile: environment.configPath, atomically: true, encoding: .utf8)
-            try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: environment.configPath)
+            try ManagedConfigFile.write(repaired, to: environment.configPath)
             return true
         } catch {
             return false

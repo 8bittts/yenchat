@@ -4,7 +4,8 @@ import Foundation
 /// Pure functions only: nothing here reads or holds settings state.
 enum ManagedConfigCodec {
     static let defaultFontFamily = "JetBrains Mono"
-    static let defaultFontSize = 14.0
+    /// The engine's own macOS default, which the terminal draws while the key is absent.
+    static let defaultFontSize = 13.0
     static let defaultCursorStyle = TerminalCursorStyle.fallback
     static let defaultCursorBlink = true
     static let defaultCopyOnSelect = true
@@ -194,8 +195,6 @@ enum ManagedConfigCodec {
 @MainActor
 struct ManagedConfigSetting {
     let key: String
-    /// The file's own spelling stays until the panel changes the setting.
-    let preservesFileSpelling: Bool
     /// The first line with this key is the value; later lines are ignored.
     let firstOccurrenceWins: Bool
     let reset: (SettingsController) -> Void
@@ -205,14 +204,12 @@ struct ManagedConfigSetting {
 
     init(
         key: String,
-        preservesFileSpelling: Bool = false,
         firstOccurrenceWins: Bool = false,
         reset: @escaping (SettingsController) -> Void,
         read: @escaping (SettingsController, String) -> Void,
         write: @escaping (SettingsController) -> [(String, String)]
     ) {
         self.key = key
-        self.preservesFileSpelling = preservesFileSpelling
         self.firstOccurrenceWins = firstOccurrenceWins
         self.reset = reset
         self.read = read
@@ -224,14 +221,12 @@ struct ManagedConfigSetting {
         _ key: String,
         _ keyPath: ReferenceWritableKeyPath<SettingsController, Value>,
         default defaultValue: Value,
-        preservesFileSpelling: Bool = true,
         firstOccurrenceWins: Bool = false,
         parse: @escaping (String) -> Value,
         format: @escaping (Value) -> String
     ) -> ManagedConfigSetting {
         ManagedConfigSetting(
             key: key,
-            preservesFileSpelling: preservesFileSpelling,
             firstOccurrenceWins: firstOccurrenceWins,
             reset: { $0[keyPath: keyPath] = defaultValue },
             read: { $0[keyPath: keyPath] = parse($1) },

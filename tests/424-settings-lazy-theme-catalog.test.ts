@@ -32,7 +32,11 @@ function body(source: string, signature: string): string {
 describe("the Settings model reads no theme folder at launch", () => {
 	test("init reads the config once and builds no catalog", () => {
 		const init = body(controller, "private init()");
-		expect(init.match(/loadConfig\(\)/g)?.length).toBe(1);
+		expect(init.match(/loadConfig\w*\(\)/g)).toEqual([
+			"loadConfigWhileHidden()",
+		]);
+		const read = body(controller, "private func loadConfigWhileHidden()");
+		expect(read.match(/loadConfig\(\)/g)?.length).toBe(1);
 		for (const call of [
 			"refreshThemeContextFromDisk",
 			"refreshSelectedThemeFromConfig",

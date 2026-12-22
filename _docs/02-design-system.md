@@ -69,7 +69,7 @@ The picker shows the user themes and the bundled themes of the shipped manifest.
 A bundled theme outside the manifest still resolves when the config names it, so the Settings preview and a Match Theme border use its colors, and no tile shows as selected.
 Pinned themes (`pinnedThemeOrder`) come first, then manifest order; search matches names and tags.
 A click applies the theme after a 150ms debounce, strips explicit color keys from `config.yen` so the theme's colors take effect, and reloads silently.
-`ThemePreviewCoordinator` owns preview, snapshot, revert and commit through the `ThemePreviewHost` protocol; the pure config transforms stay as `SettingsController` statics for tests (`SettingsThemeConfigText.swift`).
+`ThemePreviewCoordinator` turns a burst of theme clicks into one saved selection through the `ThemePreviewHost` protocol; the pure config transforms stay as `SettingsController` statics for tests (`SettingsThemeConfigText.swift`).
 Theme files never travel in a settings export; an unresolvable theme name is rewritten to `YEN`.
 Runtime discovery never migrates from `~/.yen/themes`.
 

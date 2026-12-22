@@ -77,10 +77,6 @@ final class SettingsController: PermissionRefreshing {
         guard FileManager.default.fileExists(atPath: path) else { return }
         try? FileManager.default.removeItem(atPath: path)
     }
-    private static func activeConfigLine(_ line: String) -> String? {
-        ManagedConfigDocument.activeConfigLine(line)
-    }
-
     static func configEntry(from line: String) -> ManagedConfigDocument.Entry? {
         ManagedConfigDocument.entry(from: line)
     }
@@ -929,12 +925,8 @@ final class SettingsController: PermissionRefreshing {
     @ObservationIgnored private var hasLoadedNotificationSoundStateForVisibleSession = false
     @ObservationIgnored private var suppressWorkspacePreferencePersistence = false
 
-    /// Owns the theme live-preview lifecycle (debounce, snapshot/revert,
-    /// auto-commit). See `ThemePreviewCoordinator`.
+    /// Debounces theme clicks into one write. See `ThemePreviewCoordinator`.
     @ObservationIgnored private lazy var themePreview = ThemePreviewCoordinator(host: self)
-
-    /// Theme name loaded from disk when settings opened — baseline for revert.
-    @ObservationIgnored private var originalThemeName: String = ""
 
     /// Debounce work item for sound previews so popover teardown can't stack plays.
     /// Owns the debounced notification-sound live preview. See
@@ -944,9 +936,8 @@ final class SettingsController: PermissionRefreshing {
     @ObservationIgnored private var realTimeConfigSyncWork: DispatchWorkItem?
     /// Suppresses auto-sync while controller is hydrating state from disk.
     @ObservationIgnored private var suppressRealTimeConfigSync = false
-    /// True only while `init()` hydrates config-backed state. Gates Settings-only derived
-    /// state (currently the background-image preview decode) off the launch path.
-    @ObservationIgnored private var isHydratingConfigAtLaunch = false
+    /// True while the config is read with no Settings window to show the preview.
+    @ObservationIgnored private var skipsBackgroundImagePreview = false
     /// Suppresses UserDefaults writes while hydrating border settings.
     @ObservationIgnored private var suppressWindowBorderPersistence = false
     /// Skips controller-side reload handling for config notifications emitted by Settings itself.
@@ -975,10 +966,6 @@ final class SettingsController: PermissionRefreshing {
     /// Single in-flight asset preparation task for the selected translation pair.
     @ObservationIgnored private var dictationTranslationPreparationTask: Task<Void, Never>?
 
-    /// Canonical home is `ManagedConfigDocument`; aliased here so the many
-    /// `Self.themeColorKeys` / `backgroundImageManagedKeys` refs keep compiling.
-    static let themeColorKeys = ManagedConfigDocument.themeColorKeys
-    private static let backgroundImageManagedKeys = ManagedConfigDocument.backgroundImageManagedKeys
 
     static func normalizeDictationTranslationIdentifier(_ identifier: String) -> String {
         DictationTranslationPreferences.normalizeLanguageIdentifier(identifier)
@@ -1016,19 +1003,9 @@ final class SettingsController: PermissionRefreshing {
         // Hydrate the config-backed state. Without this, values like
         // `copyOnSelect` and `backgroundImagePath` kept their hardcoded in-memory
         // defaults until the Settings window was opened for the first time — so
-        // `copy-on-select = false` was ignored by the Scratchpad and the Git-drawer
-        // diff, and a saved "Whole Window" background scope rendered per-split.
-        //
-        // `suppressRealTimeConfigSync` is required, not cosmetic: with `window == nil`,
-        // `scheduleRealTimeConfigSync()` takes the not-visible branch and calls
-        // `persistConfig` SYNCHRONOUSLY, so every key differing from its in-memory
-        // default would trigger a full parse-merge-write of config.yen on the main
-        // thread during launch.
-        suppressRealTimeConfigSync = true
-        isHydratingConfigAtLaunch = true
-        loadConfig()
-        isHydratingConfigAtLaunch = false
-        suppressRealTimeConfigSync = false
+        // `copy-on-select = false` was ignored by the Scratchpad, and a saved
+        // "Whole Window" background scope rendered per-split.
+        loadConfigWhileHidden()
         configReloadObserver = NotificationCenter.default.addObserver(
             forName: .yenConfigDidReload,
             object: nil,
@@ -1303,12 +1280,6 @@ final class SettingsController: PermissionRefreshing {
         // deep links/re-open calls don't discard the user's latest changes.
         commitPendingThemeSelectionIfNeeded()
         flushPendingRealTimeConfigSyncIfNeeded()
-
-        // Revert any in-flight preview before reloading.
-        themePreview.cancelPendingPreview()
-        realTimeConfigSyncWork?.cancel()
-        realTimeConfigSyncWork = nil
-        revertThemePreview()
     }
 
     private func performVisibleSessionRefresh() {
@@ -1331,9 +1302,6 @@ final class SettingsController: PermissionRefreshing {
 
         keybinds.beginVisibleSession()
         refreshGlobalShortcutAccessIfShown()
-
-        // Capture baseline theme for preview revert.
-        originalThemeName = selectedTheme
 
         if Self.permissionPanes.contains(selectedSettingsPane) {
             refreshVisibleSoundsState()
@@ -1425,7 +1393,6 @@ final class SettingsController: PermissionRefreshing {
         statusSeverity = .success
         commitPendingThemeSelectionIfNeeded()
         flushPendingRealTimeConfigSyncIfNeeded()
-        revertThemePreview()
         hasLoadedNotificationSoundStateForVisibleSession = false
         keybinds.endVisibleSession()
         soundPreview.cancelAndStop()
@@ -1896,7 +1863,7 @@ final class SettingsController: PermissionRefreshing {
         SettingsConfigurationReset.restoreRollbackState(
             rollback,
             configPath: configPath,
-            writeConfigFile: { try writeConfigFile($0) },
+            writeConfigFile: { try ManagedConfigFile.write($0, to: configPath) },
             restoreWorkspacePreferenceState: restoreWorkspacePreferenceState,
             restoreDictation: { dictation in
                 dictationLiveTranscriptPreviewEnabled = dictation.liveTranscriptPreviewEnabled
@@ -1922,17 +1889,9 @@ final class SettingsController: PermissionRefreshing {
         keybinds.isRecording = false
     }
 
-    /// A managed key whose hand-written value Settings normalized on load.
-    private struct LoadedRawManagedValue {
-        /// The value exactly as written in `config.yen`.
-        let raw: String
-        /// The value Settings would write for it after normalization.
-        let managed: String
-    }
-
     /// Every `config.yen` key Settings manages, declared once, in the order the
-    /// writer emits them. The reset, the reader, the writer and the list of
-    /// keys kept in the file's own spelling all come from this list.
+    /// writer emits them. The reset, the reader and the writer all come from
+    /// this list.
     ///
     /// `theme` is not in it: a reset picks a default theme by appearance, so
     /// the reader, the writer and both resets name it themselves.
@@ -1944,7 +1903,7 @@ final class SettingsController: PermissionRefreshing {
         // Settings write would then stamp that over the user's primary family.
         .value(
             "font-family", \.fontFamily, default: ManagedConfigCodec.defaultFontFamily,
-            preservesFileSpelling: false, firstOccurrenceWins: true,
+            firstOccurrenceWins: true,
             parse: { $0 }, format: { $0 }
         ),
         .value(
@@ -1978,7 +1937,6 @@ final class SettingsController: PermissionRefreshing {
         // One key, two switches.
         ManagedConfigSetting(
             key: "notify-on-command-finish-action",
-            preservesFileSpelling: true,
             reset: {
                 $0.notifyOnCommandFinishActionBell = ManagedConfigCodec.defaultNotifyOnCommandFinishActionBell
                 $0.notifyOnCommandFinishActionNotify = ManagedConfigCodec.defaultNotifyOnCommandFinishActionNotify
@@ -2034,7 +1992,7 @@ final class SettingsController: PermissionRefreshing {
             "window-padding-y", \.windowPaddingY, default: ManagedConfigCodec.defaultWindowPaddingY,
             parse: { Int($0) ?? ManagedConfigCodec.defaultWindowPaddingY }, format: { String($0) }
         ),
-        // Always written and never read: sessions restore whatever the file says.
+        // Always written and never read (`ManagedConfigDocument.forcedKeys`).
         ManagedConfigSetting(
             key: "window-save-state",
             reset: { _ in },
@@ -2065,77 +2023,44 @@ final class SettingsController: PermissionRefreshing {
         uniqueKeysWithValues: managedConfigSettings.map { ($0.key, $0) }
     )
 
-    /// Keys whose file value is kept verbatim while the panel has not changed them.
-    ///
-    /// Every write emits the whole managed list, so an unrelated edit used to
-    /// rewrite each of these with its normalized form: `font-size = 13.5` became
-    /// `14`, `window-padding-x = 2,4` became `2`, `cursor-style = block_hollow`
-    /// became `block`.
-    static let rawPreservableConfigKeys = Set(
-        managedConfigSettings.filter(\.preservesFileSpelling).map(\.key)
-    )
+    /// The lines each managed key would write for the values last read from, or
+    /// written to, the config file. A write leaves a key alone while its lines
+    /// are the same; a reset empties this, so it writes every default.
+    @ObservationIgnored private var savedManagedValues: [String: [ManagedConfigDocument.Entry]] = [:]
 
-    @ObservationIgnored private var loadedRawManagedValues: [String: LoadedRawManagedValue] = [:]
-
-    /// Record the file values that differ from what Settings would write for them.
-    /// A key that appears more than once is skipped: the reader takes the last
-    /// occurrence and the merge keeps the first, so no single line is "the" value.
-    private func recordLoadedRawManagedValues(from contents: String) {
-        var rawValues: [String: [String]] = [:]
-        for line in contents.components(separatedBy: .newlines) {
-            guard let entry = Self.configEntry(from: line),
-                  Self.rawPreservableConfigKeys.contains(entry.key) else { continue }
-            rawValues[entry.key, default: []].append(entry.value)
-        }
-
-        var recorded: [String: LoadedRawManagedValue] = [:]
-        for (key, managed) in buildSettingsList() {
-            guard let values = rawValues[key], values.count == 1, values[0] != managed else { continue }
-            recorded[key] = LoadedRawManagedValue(raw: values[0], managed: managed)
-        }
-        loadedRawManagedValues = recorded
+    private func managedValues() -> [String: [ManagedConfigDocument.Entry]] {
+        var values = Dictionary(uniqueKeysWithValues: Self.managedConfigSettings.map { setting in
+            (setting.key, setting.write(self).map { ManagedConfigDocument.Entry(key: $0.0, value: $0.1) })
+        })
+        values["theme"] = managedThemeValue
+        return values
     }
 
-    /// Swap a managed value back to the file's own spelling when the panel has
-    /// not changed that setting since it was loaded and the line is still there.
-    private func settingsListPreservingLoadedRawValues(
-        _ settings: [(String, String)],
-        existingLines: [String]
-    ) -> [(String, String)] {
-        guard !loadedRawManagedValues.isEmpty else { return settings }
+    private var managedThemeValue: [ManagedConfigDocument.Entry] {
+        selectedTheme.isEmpty ? [] : [ManagedConfigDocument.Entry(key: "theme", value: selectedTheme)]
+    }
 
-        var existingValues: [String: [String]] = [:]
-        for line in existingLines {
-            guard let entry = Self.configEntry(from: line),
-                  loadedRawManagedValues[entry.key] != nil else { continue }
-            existingValues[entry.key, default: []].append(entry.value)
+    /// The text of the other config files the engine loads, which it reads
+    /// before `config.yen`. Included files are not followed.
+    private var otherConfigContents: [String] {
+#if DEBUG
+        guard Self.testConfigPathOverride == nil else { return [] }
+#endif
+        return ThemeConfigRepair.Environment.live().otherConfigPaths.compactMap {
+            try? ManagedConfigFile.read($0)
         }
+    }
 
-        return settings.map { key, value in
-            guard let loaded = loadedRawManagedValues[key],
-                  loaded.managed == value,
-                  existingValues[key] == [loaded.raw] else {
-                return (key, value)
-            }
-            return (key, loaded.raw)
-        }
+    /// What the engine reads, in its order. A file that cannot be read adds nothing.
+    private var loadedConfigContents: String {
+        (otherConfigContents + [(try? ManagedConfigFile.read(configPath)) ?? ""]).joined(separator: "\n")
     }
 
     func loadConfig() {
         withCoalescedSettingsNotifications {
             resetManagedConfigState()
-
-            guard FileManager.default.fileExists(atPath: configPath) else {
-                // Use defaults if no config exists
-                return
-            }
-
-            guard let contents = try? String(contentsOfFile: configPath, encoding: .utf8) else {
-                return
-            }
-
-            applyConfigContents(contents, resetManagedState: false)
-            recordLoadedRawManagedValues(from: contents)
+            applyConfigContents(loadedConfigContents, resetManagedState: false)
+            savedManagedValues = managedValues()
         }
     }
 
@@ -2152,6 +2077,11 @@ final class SettingsController: PermissionRefreshing {
                 continue
             }
             guard let setting = Self.managedConfigSettingsByKey[entry.key] else { continue }
+            if entry.value.isEmpty {
+                seenKeys.remove(entry.key)
+                setting.reset(self)
+                continue
+            }
             if setting.firstOccurrenceWins, !seenKeys.insert(entry.key).inserted { continue }
             setting.read(self, entry.value)
         }
@@ -2159,7 +2089,7 @@ final class SettingsController: PermissionRefreshing {
 
     /// Returns every managed key except `theme` to its default.
     private func resetManagedConfigSettings() {
-        loadedRawManagedValues.removeAll()
+        savedManagedValues.removeAll()
         for setting in Self.managedConfigSettings {
             setting.reset(self)
         }
@@ -2185,13 +2115,10 @@ final class SettingsController: PermissionRefreshing {
             return
         }
 
-        // Skip the DECODE during launch-time hydration ONLY. It reads and decodes the
-        // image at full resolution and keeps the NSImage resident, so running it from
-        // `init()` put that cost on the launch path — and held the image for the whole
-        // session — for a user who never opens Settings. Scoped to the init window rather
-        // than a persistent "has presented" flag so every other path, including tests,
-        // behaves exactly as before; `performVisibleSessionRefresh` builds it on present.
-        guard !isHydratingConfigAtLaunch else {
+        // The decode reads the image at full resolution and keeps it resident, so a
+        // config read with no window skips it; `performVisibleSessionRefresh` builds
+        // it on present.
+        guard !skipsBackgroundImagePreview else {
             backgroundImagePreview = nil
             backgroundImageIssueDescription = ""
             return
@@ -2244,6 +2171,8 @@ final class SettingsController: PermissionRefreshing {
 
     private func handleExternalConfigReload() {
         guard window?.isVisible == true else {
+            // The Scratchpad and the whole-window background read these values.
+            if configReloadReadsThemeFromDisk { loadConfigWhileHidden() }
             refreshThemeContextFromDisk(
                 reloadThemeCatalog: windowBorderColorMode == .matchTheme
                     && configReloadReadsThemeFromDisk
@@ -2253,9 +2182,8 @@ final class SettingsController: PermissionRefreshing {
 
         // A Settings edit waits out a short debounce before it is written. Write
         // it now: the re-read below would replace it with the value on disk, and
-        // the debounced write would then store that old value. The write merges
-        // the managed keys into the file: an external change to any other line
-        // is kept, and for a managed key the value in Settings wins.
+        // the debounced write would then store that old value. The write changes
+        // only the settings edited in the panel, so an external change stays.
         flushPendingRealTimeConfigSyncIfNeeded()
 
         suppressRealTimeConfigSync = true
@@ -2271,10 +2199,16 @@ final class SettingsController: PermissionRefreshing {
         if configReloadReadsThemeFromDisk {
             scheduleThemeReloadIfNeeded(force: true)
         }
+    }
 
-        if !themePreview.isPreviewActive {
-            originalThemeName = selectedTheme
-        }
+    /// Reads the config without a write back: with no window, each changed value
+    /// would otherwise run a full parse, merge and write on the main thread.
+    private func loadConfigWhileHidden() {
+        suppressRealTimeConfigSync = true
+        skipsBackgroundImagePreview = true
+        loadConfig()
+        skipsBackgroundImagePreview = false
+        suppressRealTimeConfigSync = false
     }
 
     private func refreshThemeContextFromDisk(reloadThemeCatalog: Bool = true) {
@@ -2298,15 +2232,7 @@ final class SettingsController: PermissionRefreshing {
             return
         }
 #endif
-        guard FileManager.default.fileExists(atPath: configPath) else {
-            selectedTheme = ""
-            return
-        }
-        guard let contents = try? String(contentsOfFile: configPath, encoding: .utf8) else {
-            selectedTheme = ""
-            return
-        }
-        selectedTheme = Self.extractThemeName(from: contents)
+        selectedTheme = Self.extractThemeName(from: loadedConfigContents)
     }
 
     func loadWorkspacePreferences() {
@@ -2525,14 +2451,12 @@ final class SettingsController: PermissionRefreshing {
         successMessage: String?,
         failurePrefix: String
     ) -> Bool {
-        // Restore original config before reading so color keys stripped
-        // during preview are not permanently lost.
-        themePreview.cancelAndRestore()
-
-        let contents = currentManagedConfigContents()
+        // This write stores the panel's own theme selection.
+        themePreview.cancelPending()
 
         do {
-            try writeConfigFile(contents)
+            try ManagedConfigFile.write(currentManagedConfigContents(), to: configPath)
+            savedManagedValues = managedValues()
         } catch {
             showStatus("\(failurePrefix): \(error.localizedDescription)", severity: .error, duration: 4)
             return false
@@ -2550,22 +2474,26 @@ final class SettingsController: PermissionRefreshing {
         return true
     }
 
-    /// The config file contents Settings would write now: the managed keys and
-    /// the shortcut overrides merged into the lines already on disk. A value
-    /// Settings normalized on load stays as the user wrote it until the panel
-    /// changes it.
-    private func currentManagedConfigContents() -> String {
-        let existingLines = readExistingConfigLines()
-        let managedLines = managedConfigDocument(preservingLoadedRawValuesIn: existingLines)
-            .merged(intoExistingLines: existingLines)
+    /// The config file contents Settings would write now: what the panel changed
+    /// and the shortcut overrides, merged into the lines already on disk.
+    private func currentManagedConfigContents() throws -> String {
+        managedConfigContents(mergedInto: try ManagedConfigFile.read(configPath) ?? "")
+    }
+
+    private func managedConfigContents(mergedInto contents: String) -> String {
+        let managedLines = managedConfigDocument(
+            unchangedKeys: ManagedConfigDocument.unchangedKeys(since: savedManagedValues, now: managedValues())
+        ).merged(intoExistingLines: contents.components(separatedBy: .newlines))
         return KeybindConfigMerger.mergingKeybindOverrides(into: managedLines, entries: keybindEntries)
             .joined(separator: "\n")
     }
 
+    /// The engine loads this file alone, so it holds the text of every config file.
     private func surfaceBackgroundRuntimeConfigContents(
         useWholeWindowOverride: Bool
-    ) -> String {
-        let contents = currentManagedConfigContents()
+    ) throws -> String {
+        let files = otherConfigContents + [try ManagedConfigFile.read(configPath) ?? ""]
+        let contents = managedConfigContents(mergedInto: files.joined(separator: "\n"))
         guard useWholeWindowOverride else { return contents }
         return Self.configByApplyingKeyOverrides(
             [
@@ -2579,37 +2507,15 @@ final class SettingsController: PermissionRefreshing {
         )
     }
 
-#if DEBUG
-    func wholeWindowBackgroundRuntimeConfigContents() -> String {
-        surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: true)
-    }
-
-    func currentManagedSurfaceConfigContents() -> String {
-        surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: false)
-    }
-#endif
-
     @discardableResult
     func writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: Bool) throws -> String {
         let path = wholeWindowBackgroundRuntimeConfigPath
-        try writeConfigFile(
+        try ManagedConfigFile.write(
             surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: useWholeWindowOverride),
             to: path
         )
         return path
     }
-
-#if DEBUG
-    @discardableResult
-    func writeWholeWindowBackgroundRuntimeConfig() throws -> String {
-        try writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: true)
-    }
-
-    @discardableResult
-    func writeCurrentManagedSurfaceConfig() throws -> String {
-        try writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: false)
-    }
-#endif
 
     var wholeWindowBackgroundRuntimeConfigPath: String {
         Self.wholeWindowBackgroundRuntimeConfigPath(for: configPath)
@@ -2619,13 +2525,6 @@ final class SettingsController: PermissionRefreshing {
         Self.removeWholeWindowBackgroundRuntimeConfigIfPresent(
             at: wholeWindowBackgroundRuntimeConfigPath
         )
-    }
-
-    private func readExistingConfigLines() -> [String] {
-        guard let contents = try? String(contentsOfFile: configPath, encoding: .utf8) else {
-            return []
-        }
-        return contents.components(separatedBy: .newlines)
     }
 
     /// Build the list of managed settings key-value pairs from current state.
@@ -2639,34 +2538,12 @@ final class SettingsController: PermissionRefreshing {
 
     /// Snapshot the managed config as a pure `ManagedConfigDocument` value. The
     /// merge algorithm itself lives on that value type (directly unit-testable).
-    private func managedConfigDocument(
-        preservingLoadedRawValuesIn existingLines: [String]? = nil
-    ) -> ManagedConfigDocument {
-        var settings = buildSettingsList()
-        if let existingLines {
-            settings = settingsListPreservingLoadedRawValues(settings, existingLines: existingLines)
-        }
-        return ManagedConfigDocument(
-            settings: settings.map { ManagedConfigDocument.Entry(key: $0.0, value: $0.1) },
+    private func managedConfigDocument(unchangedKeys: Set<String> = []) -> ManagedConfigDocument {
+        ManagedConfigDocument(
+            settings: buildSettingsList().map { ManagedConfigDocument.Entry(key: $0.0, value: $0.1) },
             hasSelectedTheme: !selectedTheme.isEmpty,
-            hasBackgroundImage: !backgroundImagePath.isEmpty
-        )
-    }
-
-    /// Write content to config.yen with secure permissions (0600).
-    private func writeConfigFile(_ content: String, to path: String? = nil) throws {
-        let targetPath = path ?? configPath
-        let configDir = (targetPath as NSString).deletingLastPathComponent
-        try FileManager.default.createDirectory(
-            atPath: configDir,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        try content.write(toFile: targetPath, atomically: true, encoding: .utf8)
-        // Restrict config to owner-only read/write
-        try FileManager.default.setAttributes(
-            [.posixPermissions: 0o600],
-            ofItemAtPath: targetPath
+            hasBackgroundImage: !backgroundImagePath.isEmpty,
+            unchangedKeys: unchangedKeys
         )
     }
 
@@ -2857,12 +2734,6 @@ final class SettingsController: PermissionRefreshing {
     /// window close). Delegates to `ThemePreviewCoordinator`.
     private func commitPendingThemeSelectionIfNeeded() {
         themePreview.commitPendingIfNeeded()
-    }
-
-    /// Revert config.yen to its pre-preview state and reload. Delegates to
-    /// `ThemePreviewCoordinator`.
-    private func revertThemePreview() {
-        themePreview.revert()
     }
 
     /// Reload terminal config without posting the `.yenConfigDidReload` notification,
@@ -3077,38 +2948,27 @@ final class SettingsController: PermissionRefreshing {
 // MARK: - ThemePreviewHost
 
 extension SettingsController: ThemePreviewHost {
-    var themePreviewConfigPath: String { configPath }
-
     var themePreviewSelectedTheme: String {
         get { selectedTheme }
         set { selectedTheme = newValue }
     }
 
-    var themePreviewOriginalThemeName: String {
-        get { originalThemeName }
-        set { originalThemeName = newValue }
-    }
-
     var themePreviewIsCatalogLoading: Bool { isThemeCatalogLoading }
 
-    func themePreviewWriteConfig(_ contents: String) throws {
-        try writeConfigFile(contents)
+    func themePreviewSaveSelectedTheme() throws {
+        guard !selectedTheme.isEmpty else { return }
+        let contents = try ManagedConfigFile.read(configPath) ?? ""
+        let updated = Self.configByApplyingTheme(selectedTheme, to: contents)
+        if updated != contents {
+            try ManagedConfigFile.write(updated, to: configPath)
+            reloadTerminalConfigSilently()
+        }
+        savedManagedValues["theme"] = managedThemeValue
     }
 
-    func themePreviewRemoveConfig() {
-        try? FileManager.default.removeItem(atPath: configPath)
-    }
-
-    func themePreviewReloadSilently() {
-        reloadTerminalConfigSilently()
-    }
-
-    func themePreviewRefreshSelectedThemeFromConfig() {
+    func themePreviewDidFail(_ error: Error) {
         refreshSelectedThemeFromConfig()
-    }
-
-    func themePreviewShowApplyFailure(_ message: String) {
-        showStatus(message, severity: .error, duration: 4)
+        showStatus("Apply failed: \(error.localizedDescription)", severity: .error, duration: 4)
     }
 }
 
@@ -3281,11 +3141,11 @@ extension SettingsController {
     }
 
     func wholeWindowBackgroundRuntimeConfigContentsForTesting() -> String {
-        wholeWindowBackgroundRuntimeConfigContents()
+        (try? surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: true)) ?? ""
     }
 
     func currentManagedSurfaceConfigContentsForTesting() -> String {
-        currentManagedSurfaceConfigContents()
+        (try? surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: false)) ?? ""
     }
 
     @discardableResult

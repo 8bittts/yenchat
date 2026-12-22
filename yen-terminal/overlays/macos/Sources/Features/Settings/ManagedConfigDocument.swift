@@ -1,5 +1,46 @@
 import Foundation
 
+enum ManagedConfigFileError: LocalizedError {
+    case unreadable(name: String, reason: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable(let name, let reason): return "Could not read \(name): \(reason)"
+        }
+    }
+}
+
+/// Reads and writes `config.yen` for every writer in the app.
+enum ManagedConfigFile {
+    /// The file's text with `\n` line ends, or nil when there is no file. An
+    /// existing file that cannot be read throws, so no caller replaces it.
+    static func read(_ path: String) throws -> String? {
+        do {
+            return try String(contentsOfFile: path, encoding: .utf8)
+                .replacingOccurrences(of: "\r\n", with: "\n")
+        } catch {
+            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            throw ManagedConfigFileError.unreadable(
+                name: (path as NSString).lastPathComponent,
+                reason: error.localizedDescription
+            )
+        }
+    }
+
+    /// Replaces the file in one step and leaves it readable only by its owner.
+    static func write(_ contents: String, to path: String) throws {
+        // An atomic write replaces a link with a plain file.
+        let target = (path as NSString).resolvingSymlinksInPath
+        try FileManager.default.createDirectory(
+            atPath: (target as NSString).deletingLastPathComponent,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        try contents.write(toFile: target, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target)
+    }
+}
+
 /// Pure, `@MainActor`-free model of the managed portion of a `config.yen`
 /// document: the ordered managed key/value pairs plus the two governing
 /// key-sets and the config-line parser. Extracted from `SettingsController` so
@@ -16,6 +57,8 @@ struct ManagedConfigDocument: Equatable {
     let hasSelectedTheme: Bool
     /// Whether a background image is set (governs background-image-key stripping).
     let hasBackgroundImage: Bool
+    /// Keys whose lines stay exactly as written. A missing one is not added.
+    var unchangedKeys: Set<String> = []
 
     /// Keys that themes control — strip these when a theme is selected
     /// so the theme's colors actually take effect.
@@ -36,20 +79,19 @@ struct ManagedConfigDocument: Equatable {
         "background-image-repeat",
     ]
 
+    /// Written on every save, whatever the file says: persistent sessions depend
+    /// on restored windows.
+    static let forcedKeys: Set<String> = ["window-save-state"]
+
     /// Config keys that legitimately appear MORE THAN ONCE and accumulate.
     ///
-    /// [KNOWN GAP] `palette` is in this set AND in `themeColorKeys`. When a theme IS
-    /// selected, the theme-color strip below removes every `palette` line before the
-    /// repeatable rule is ever consulted, so the protection here does NOT apply to a
-    /// theme user. That strip is deliberate — it is how a theme's palette takes effect —
-    /// so closing the gap means deciding whether an explicit `palette` line should
-    /// override a selected theme. That is a product call, not a cleanup; do not change
-    /// it silently. Not scheduled while YEN is in maintenance mode.
+    /// `palette` is also in `themeColorKeys`: choosing a theme removes every
+    /// `palette` line, so that the theme's palette takes effect.
     ///
     /// The merge below de-duplicates each key that Settings writes. A repeatable
     /// key that Settings writes and this set omits has every occurrence after the
-    /// first deleted from the user's `config.yen` the next time Settings writes
-    /// anything, as a `font-family` fallback chain would.
+    /// first deleted from the user's `config.yen` when the panel changes that key,
+    /// as a `font-family` fallback chain would.
     ///
     /// Derived from the upstream config schema: every field whose type is one of the
     /// `Repeatable*` families, plus `palette` and `keybind`, which accumulate through
@@ -89,14 +131,27 @@ struct ManagedConfigDocument: Equatable {
         return trimmed
     }
 
+    /// The key and value as the engine reads them: one pair of double quotes
+    /// around a value is not part of it, and an empty value returns the key to
+    /// its default.
     static func entry(from line: String) -> Entry? {
-        guard let trimmed = activeConfigLine(line) else { return nil }
-        let parts = trimmed.split(separator: "=", maxSplits: 1)
-        guard parts.count == 2 else { return nil }
-        return Entry(
-            key: String(parts[0].trimmingCharacters(in: .whitespaces)),
-            value: String(parts[1].trimmingCharacters(in: .whitespaces))
-        )
+        guard let trimmed = activeConfigLine(line), let separator = trimmed.firstIndex(of: "=") else { return nil }
+        let key = trimmed[..<separator].trimmingCharacters(in: .whitespaces)
+        var value = trimmed[trimmed.index(after: separator)...].trimmingCharacters(in: .whitespaces)
+        guard !key.isEmpty else { return nil }
+        if value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") {
+            value = String(value.dropFirst().dropLast())
+        }
+        return Entry(key: key, value: value)
+    }
+
+    /// The keys to leave alone, given the lines each setting would write when
+    /// the file was last read or written, and now.
+    static func unchangedKeys(since saved: [String: [Entry]], now: [String: [Entry]]) -> Set<String> {
+        var keys = Set(now.keys.filter { now[$0] == saved[$0] })
+        if keys.contains("theme") { keys.formUnion(themeColorKeys) }
+        if keys.contains("background-image") { keys.formUnion(backgroundImageManagedKeys) }
+        return keys.subtracting(forcedKeys)
     }
 
     static func key(from line: String) -> String? {
@@ -108,9 +163,7 @@ struct ManagedConfigDocument: Equatable {
     }
 
     /// Merge the managed settings into existing config lines, preserving comments
-    /// and unknown keys. Exact transcription of the former
-    /// `SettingsController.mergeSettings`: `existingKeys` is recomputed here from
-    /// the same lines, identical to what every former caller precomputed.
+    /// and unknown keys.
     func merged(intoExistingLines existingLines: [String]) -> [String] {
         var existingKeys: Set<String> = []
         for line in existingLines {
@@ -134,13 +187,16 @@ struct ManagedConfigDocument: Equatable {
                 newLines.append(line)
                 continue
             }
+            if unchangedKeys.contains(key) {
+                newLines.append(line)
+                continue
+            }
 
             // Repeatable keys accumulate — every occurrence must survive. Dropping the
             // tail here deletes user data on an unrelated Settings write. A key Settings
             // does not write keeps every line too: the engine uses the last one.
             if writtenKeys.contains(key) && managedKeys.contains(key) && !Self.repeatableKeys.contains(key) { continue }
             if key == "theme" && !hasSelectedTheme { continue }
-            if key == "tab-sidebar-enabled" { continue }
             if Self.backgroundImageManagedKeys.contains(key) && !hasBackgroundImage { continue }
             if hasSelectedTheme && Self.themeColorKeys.contains(key) { continue }
 
@@ -157,10 +213,8 @@ struct ManagedConfigDocument: Equatable {
             writtenKeys.insert(key)
         }
 
-        for setting in settings {
-            if !existingKeys.contains(setting.key) {
-                newLines.append("\(setting.key) = \(setting.value)")
-            }
+        for setting in settings where !existingKeys.contains(setting.key) && !unchangedKeys.contains(setting.key) {
+            newLines.append("\(setting.key) = \(setting.value)")
         }
 
         return newLines

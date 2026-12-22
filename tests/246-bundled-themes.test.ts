@@ -521,7 +521,6 @@ for (id, name) in [
     ("user-decomposed", ${scalars(own.normalize("NFD"))}),
 ] {
     let config = "font-size = 15\\ntheme = \\(name)\\n"
-    let base = "font-size = 15\\ntheme = YEN\\n"
     try! config.write(toFile: repair.configPath, atomically: true, encoding: .utf8)
     let rewritten = ThemeConfigRepair.repairConfigFile(in: repair)
     let kept = FileManager.default.contents(atPath: repair.configPath) == Data(config.utf8)
@@ -532,18 +531,15 @@ for (id, name) in [
     }
     let reference = info?.configReference ?? ""
     let applied = SettingsController.configByApplyingTheme(reference, to: config)
-    let back = SettingsController.configByRollingBackThemePreview(
-        currentContents: SettingsController.configByApplyingTheme(name, to: base),
-        baselineContents: base, baselineWasMissing: false, previewThemeName: reference)
     print(id, "rewritten", rewritten, "kept", kept, "selected", shown.count, "same", shown.first?.path == info?.path,
           "tags", info?.tags.sorted() ?? ["none"], "opens", FileManager.default.contents(atPath: info?.path ?? "") != nil,
-          "lines", applied.components(separatedBy: "theme = ").count - 1, "rollback", back == base)
+          "lines", applied.components(separatedBy: "theme = ").count - 1)
 }
 `,
 			);
 
 			const found = (id: string, tags: string) =>
-				`${id} rewritten false kept true selected 1 same true tags ${tags} opens true lines 1 rollback true`;
+				`${id} rewritten false kept true selected 1 same true tags ${tags} opens true lines 1`;
 			expect(lines).toEqual([
 				"picker 3",
 				found("bundled-composed", '["light"]'),

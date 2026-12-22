@@ -147,6 +147,13 @@ describe("a Settings write", () => {
 		expect(text(path)).toBe("# mine\n\nscrollbar = never");
 	});
 
+	test("writes a forced key even when nothing else about it changed", () => {
+		const path = file("window-save-state = never\nfont-size = 20");
+		const values = "window-save-state=always;font-size=20";
+		run("save", path, values, values);
+		expect(text(path)).toBe("window-save-state = always\nfont-size = 20");
+	});
+
 	test("keeps an outside change to a setting the panel did not touch", () => {
 		const path = file("font-size = 20\nscrollbar = system");
 		run(

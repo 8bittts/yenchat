@@ -536,33 +536,6 @@ struct SettingsConfigMergeTests {
         #expect(KeybindRegistry.parseConfigLineAllowingGlobal("work/super+d=new_split:right") == nil)
     }
 
-    @Test func themePreviewRollbackRestoresEveryPaletteLine() {
-        // Applying a theme strips every themeColorKey, including all 16 palette lines.
-        // Rollback rebuilt them from a first-occurrence-only baseline map, so a
-        // hand-authored palette block came back as ONE line and fifteen were destroyed.
-        var baselineLines = ["theme = Old Theme", "font-size = 14"]
-        for index in 0..<16 {
-            baselineLines.append("palette = \(index)=#1d1f21")
-        }
-        let baseline = baselineLines.joined(separator: "\n")
-        let previewed = SettingsController.configByApplyingTheme("Preview Theme", to: baseline)
-        #expect(!previewed.contains("palette ="))
-
-        let rolledBack = try! #require(
-            SettingsController.configByRollingBackThemePreview(
-                currentContents: previewed,
-                baselineContents: baseline,
-                baselineWasMissing: false,
-                previewThemeName: "Preview Theme"
-            )
-        )
-        #expect(rolledBack.components(separatedBy: .newlines).filter { $0.hasPrefix("palette = ") }.count == 16)
-        #expect(rolledBack.contains("palette = 0=#1d1f21"))
-        #expect(rolledBack.contains("palette = 15=#1d1f21"))
-        #expect(rolledBack.contains("theme = Old Theme"))
-        #expect(rolledBack.contains("font-size = 14"))
-    }
-
     @Test func applyingThemeToEmptyConfigAddsThemeLine() {
         let updated = SettingsController.configByApplyingTheme("YEN", to: "")
         #expect(updated == "theme = YEN")
@@ -644,53 +617,6 @@ struct SettingsConfigMergeTests {
         #expect(!lines.contains("theme = old-theme"))
         #expect(!lines.contains("background = #000000"))
         #expect(lines.contains("font-size = 14"))
-    }
-
-    @Test func themePreviewConfigSnapshotTreatsMissingConfigAsEmpty() throws {
-        let snapshot = try SettingsController.themePreviewConfigSnapshot(
-            fileExists: { false },
-            readContents: {
-                throw CocoaError(.fileReadNoSuchFile)
-            }
-        )
-
-        #expect(snapshot == SettingsController.ThemePreviewConfigSnapshot(contents: "", wasMissing: true))
-    }
-
-    @Test func themePreviewConfigSnapshotReadsExistingConfig() throws {
-        let snapshot = try SettingsController.themePreviewConfigSnapshot(
-            fileExists: { true },
-            readContents: {
-                "font-size = 14\ntheme = YEN\n"
-            }
-        )
-
-        #expect(
-            snapshot == SettingsController.ThemePreviewConfigSnapshot(
-                contents: "font-size = 14\ntheme = YEN\n",
-                wasMissing: false
-            )
-        )
-    }
-
-    @Test func themePreviewConfigSnapshotFailsClosedForUnreadableExistingConfig() {
-        do {
-            _ = try SettingsController.themePreviewConfigSnapshot(
-                fileExists: { true },
-                readContents: {
-                    throw NSError(
-                        domain: NSCocoaErrorDomain,
-                        code: CocoaError.fileReadNoPermission.rawValue,
-                        userInfo: [NSLocalizedDescriptionKey: "fixture permission denied"]
-                    )
-                }
-            )
-            Issue.record("Expected unreadable existing config to fail closed")
-        } catch let error as SettingsController.ThemePreviewConfigReadError {
-            #expect(error == .unreadableExistingConfig("fixture permission denied"))
-        } catch {
-            Issue.record("Unexpected error: \(error)")
-        }
     }
 
     @Test func applyingKeyOverridesCanSetAndRemoveMultipleKeys() {
@@ -1338,7 +1264,7 @@ struct SettingsConfigMergeTests {
             )
             controller.backgroundImageScope = .wholeWindow
 
-            let wholeWindowRuntimeConfigPath = try controller.writeWholeWindowBackgroundRuntimeConfig()
+            let wholeWindowRuntimeConfigPath = try controller.writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: true)
             #expect(wholeWindowRuntimeConfigPath == expectedRuntimeConfigPath)
 
             var runtimeConfigContents = try String(
@@ -1348,7 +1274,7 @@ struct SettingsConfigMergeTests {
             #expect(runtimeConfigContents.contains("background-opacity = 0.0"))
             #expect(runtimeConfigContents.contains("background-image-opacity = 0.0"))
 
-            let surfaceRuntimeConfigPath = try controller.writeCurrentManagedSurfaceConfig()
+            let surfaceRuntimeConfigPath = try controller.writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: false)
             #expect(surfaceRuntimeConfigPath == expectedRuntimeConfigPath)
 
             runtimeConfigContents = try String(
@@ -1875,6 +1801,7 @@ struct SettingsConfigMergeTests {
             "background-opacity",
             "window-padding-x",
             "window-padding-y",
+            "window-save-state",
         ])
 
         // An image and a theme add their keys after the fixed ones.
@@ -1886,84 +1813,13 @@ struct SettingsConfigMergeTests {
         )
 
         #expect(Array(controller.managedSettingsListForTesting().map(\.0).suffix(6)) == [
-            "window-padding-y",
+            "window-save-state",
             "background-image",
             "background-image-fit",
             "background-image-opacity",
             "background-image-repeat",
             "theme",
         ])
-    }
-
-    @Test func previewRollbackRespectsExternalThemeEdits() {
-        let baseline = [
-            "theme = nord",
-            "background = #111111",
-            "foreground = #eeeeee",
-            "font-size = 14",
-        ].joined(separator: "\n")
-        let current = [
-            "theme = catppuccin",
-            "font-size = 16",
-            "background = #222222",
-        ].joined(separator: "\n")
-
-        let rolledBack = SettingsController.configByRollingBackThemePreview(
-            currentContents: current,
-            baselineContents: baseline,
-            baselineWasMissing: false,
-            previewThemeName: "YEN"
-        )
-
-        #expect(rolledBack == current)
-    }
-
-    @Test func previewRollbackTreatsUppercaseThemeKeyAsUnmanagedExternalEdit() {
-        let baseline = [
-            "theme = nord",
-            "background = #111111",
-            "foreground = #eeeeee",
-            "font-size = 14",
-        ].joined(separator: "\n")
-        let current = [
-            "THEME = YEN",
-            "font-size = 16",
-            "background = #222222",
-        ].joined(separator: "\n")
-
-        let rolledBack = SettingsController.configByRollingBackThemePreview(
-            currentContents: current,
-            baselineContents: baseline,
-            baselineWasMissing: false,
-            previewThemeName: "YEN"
-        )
-
-        #expect(rolledBack == current)
-    }
-
-    @Test func previewRollbackRestoresBaselineWhenPreviewThemeStillActive() {
-        let baseline = [
-            "theme = nord",
-            "background = #111111",
-            "foreground = #eeeeee",
-            "font-size = 14",
-        ].joined(separator: "\n")
-        let current = [
-            "theme = YEN",
-            "font-size = 16",
-        ].joined(separator: "\n")
-
-        let rolledBack = SettingsController.configByRollingBackThemePreview(
-            currentContents: current,
-            baselineContents: baseline,
-            baselineWasMissing: false,
-            previewThemeName: "YEN"
-        )
-
-        #expect(rolledBack?.contains("theme = nord") == true)
-        #expect(rolledBack?.contains("background = #111111") == true)
-        #expect(rolledBack?.contains("foreground = #eeeeee") == true)
-        #expect(rolledBack?.contains("font-size = 16") == true)
     }
 
     // MARK: - ManagedConfigDocument (pure merge algorithm, no controller/disk)
@@ -2100,8 +1956,10 @@ struct SettingsConfigMergeTests {
         controller.cursorBlink.toggle()
         let written = controller.currentManagedSurfaceConfigContentsForTesting()
 
+        // window-save-state is forced, so it is the one other line that changes.
         #expect(
             written == fixture.contents
+                .replacingOccurrences(of: "window-save-state = never", with: "window-save-state = always")
                 + "\ncursor-style-blink = \(controller.cursorBlink ? "true" : "false")"
         )
     }
