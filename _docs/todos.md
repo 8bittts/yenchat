@@ -132,6 +132,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
+- [ ] `operator` **Decide on the 9 syntax definitions without a license.** `yazi` embeds them, 1.313 ships the same data, and `ToolLibraries.txt` names each one as stating no license. Keep that notice, or rebuild `yazi` without them, which needs a new candidate. The release waits for the answer.
 - [ ] `operator` **Decide the release.** The operator starts it by typing `/update-yen publish`; stop on a skipped step, an empty receipt or an unexplained warning.
   Keep the previous signed artifact available, because a bad release is replaced by shipping the last good code with a higher build number.
   Halt the rollout on data loss, permission drift or a regression against the `1.313` measurements that the operator has not accepted.

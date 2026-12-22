@@ -58,7 +58,7 @@ interface TextSource {
 	note?: string | undefined;
 }
 
-/** A part without a permissive license that the operator allowed, at one version. */
+/** A part without a permissive license that the notice names openly, at one version. */
 interface Accepted {
 	license: string;
 	note?: string | undefined;
