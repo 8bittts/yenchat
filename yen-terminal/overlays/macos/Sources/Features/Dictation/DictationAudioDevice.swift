@@ -107,6 +107,11 @@
     ///
     /// Call this before `DictationMicrophone.captureFormat(of:)`: the format belongs to
     /// the bound device, and AVFAudio refuses a tap that has another device's format.
+    ///
+    /// Pass the system default as `alreadyRecordingFrom` for a new engine, so that a
+    /// chosen microphone that is the default is not bound again. AVFAudio put a default
+    /// headset in call mode when it made the input node. A bind ends call mode, and
+    /// the headset changes its rate after the bind returns, which stops the engine.
     enum DictationInputDeviceBinder {
         private static let genericFallback = "Could not read audio devices. Using the system default microphone."
 
@@ -137,6 +142,9 @@
                 )
 
             case let .device(device):
+                guard device.objectID != currentDevice else {
+                    return DictationInputDeviceBinding(deviceName: device.name, fallbackReason: nil)
+                }
                 return bind(device, on: engine)
             }
         }

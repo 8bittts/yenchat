@@ -53,7 +53,13 @@ enum DictationMicrophone {
     ) async throws -> Session {
         try await run { isCancelled in
             let engine = AVAudioEngine()
-            let binding = DictationInputDeviceBinder.apply(to: engine)
+            // The input node opens the default microphone, so read which one that is
+            // after the node exists: a later change of the default stops the engine.
+            _ = engine.inputNode
+            let binding = DictationInputDeviceBinder.apply(
+                to: engine,
+                alreadyRecordingFrom: try? DictationAudioDeviceResolver.defaultInputDeviceID()
+            )
             let format = captureFormat(of: engine)
             guard format.sampleRate > 0 else { throw DictationRecognizerError.noAudioInput }
             guard !isCancelled() else { throw CancellationError() }

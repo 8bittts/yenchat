@@ -128,7 +128,9 @@ YEN enumerates Core Audio HAL input devices (aggregate and virtual included, no 
 `AudioObjectID` is never persisted.
 `DictationInputDeviceBinder.apply(to:)` sets the device before the engine's format is read and confirms it by reading `deviceID` back; System Default skips the call so macOS keeps tracking the default.
 The tap and the converter use `inputNode.inputFormat(forBus: 0)`, the format of the bound hardware.
-`outputFormat(forBus: 0)` keeps the default microphone's sample rate after a bind, and AVFAudio refuses a tap with that rate.
+`outputFormat(forBus: 0)` keeps the sample rate of the engine's own default path after a bind, and AVFAudio refuses a tap with that rate when the hardware has another one.
+That happens even when the chosen headset is the system default: the default path runs it at 48000 Hz in call mode, and a direct bind drops it to 24000 Hz a few milliseconds later.
+So YEN does not bind a chosen microphone that already is the system default, and such a session stops when the default changes.
 A missing or rejected device falls back to the default and records `fallbackReason`, which the recognizer protocol exposes.
 A device change mid-session stops with `DictationRecognizerError.audioDeviceChanged` instead of splicing in another microphone; a picker change applies to the next session.
 The engine posts `AVAudioEngineConfigurationChange` for the bind as well, about 100 ms later, so only a change that stopped the engine counts.

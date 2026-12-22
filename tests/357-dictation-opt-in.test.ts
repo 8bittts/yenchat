@@ -304,6 +304,12 @@ describe("Dictation off", () => {
 		const open = body(microphone, "    static func open(");
 		const queued = open.indexOf("try await run {");
 		expect(queued).toBeGreaterThanOrEqual(0);
+		const node = open.indexOf("_ = engine.inputNode");
+		const bind = open.indexOf(
+			"alreadyRecordingFrom: try? DictationAudioDeviceResolver.defaultInputDeviceID()",
+		);
+		expect(node).toBeGreaterThan(queued);
+		expect(bind).toBeGreaterThan(node);
 		for (const call of ["AVAudioEngine()", ".prepare()", ".start()"]) {
 			expect(open.indexOf(call), call).toBeGreaterThan(queued);
 			expect(microphone.split(call), call).toHaveLength(2);
