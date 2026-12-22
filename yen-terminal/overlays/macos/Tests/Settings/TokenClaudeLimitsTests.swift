@@ -140,6 +140,40 @@ struct TokenClaudeLimitsTests {
         #expect(merged.map(\.percent) == [61, 100])
     }
 
+    /// Two sessions can end a turn at the same moment, and the longer line then leaves its end
+    /// behind the shorter one. The whole line is a reading, and the next turn saves over both.
+    @Test func aFileThatTwoSessionsWroteAtOnceStillReadsAndIsReplaced() throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try TokenClaudeLimits.install(home: home)
+        let now = Date(), reset = Int(now.addingTimeInterval(86_400).timeIntervalSince1970)
+        let file = TokenClaudeLimits.capture(home: home)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data((#"{"captured_at":\#(Int(now.timeIntervalSince1970)),"rate_limits":{"seven_day":{"used_percentage":61,"resets_at":\#(reset)}}}"#
+            + "\n" + #"_day":{"used_percentage":60,"resets_at":\#(reset)}}}"# + "\n").utf8).write(to: file)
+        #expect(TokenClaudeLimits.meters(home: home, now: now).map(\.percent) == [61])
+        _ = try run(home, payload: #"{"rate_limits":{"seven_day":{"used_percentage":62,"resets_at":\#(reset)}}}"#)
+        #expect(TokenClaudeLimits.meters(home: home, now: now).map(\.percent) == [62])
+        #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) is [String: Any])
+    }
+
+    /// Claude Code runs without a statusline too, in print mode or behind another app, so the
+    /// saved file can be older than the usage Claude Code fetched since.
+    @Test func theNewerClaudeReadingWins() throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date(), week = now.addingTimeInterval(5 * 86_400)
+        func weekly() -> Double? {
+            TokenClaudeLimits.merged(TokenClaudeLimits.meters(home: home, now: now), cache: TokenLocalPlans.claude(home: home, now: now))
+                .first { $0.label == "Weekly" }?.percent
+        }
+        try writeSavedLimits(home, reset: week)  // 6%, saved long ago
+        try writeUsageCache(home, fetched: now.addingTimeInterval(-60), reset: week)  // 7%
+        #expect(weekly() == 7)
+        try writeSavedLimits(home, reset: week, captured: now)
+        #expect(weekly() == 6)
+    }
+
     @Test func uninstallRemovesTheSavedReading() throws {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -155,10 +189,10 @@ struct TokenClaudeLimitsTests {
     // MARK: Per-model limits through Claude Code's own usage fetch
 
     /// The file the statusline block saves on a plan account: the plan-wide week, no per-model row.
-    private func writeSavedLimits(_ home: URL, reset: Date) throws {
+    private func writeSavedLimits(_ home: URL, reset: Date, captured: Date = Date(timeIntervalSince1970: 1)) throws {
         let file = TokenClaudeLimits.capture(home: home)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(#"{"captured_at":1,"rate_limits":{"seven_day":{"used_percentage":6,"resets_at":\#(Int(reset.timeIntervalSince1970))}}}"#.utf8)
+        try Data(#"{"captured_at":\#(Int(captured.timeIntervalSince1970)),"rate_limits":{"seven_day":{"used_percentage":6,"resets_at":\#(Int(reset.timeIntervalSince1970))}}}"#.utf8)
             .write(to: file)
     }
 
