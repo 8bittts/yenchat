@@ -27,7 +27,6 @@ const nextConfig: NextConfig = {
 		// On by default since Next 16.5: next dev appends an upgrade-reminder block to AGENTS.md, and
 		// an eligible reminder stops an agent's first next build. /update-yen owns upgrades.
 		agentUpgrade: false,
-		optimizePackageImports: ["@vercel/analytics", "@vercel/speed-insights"],
 	},
 	// Cache + baseline security headers are defined in vercel.json.
 	// CSP is selected in proxy.ts from the build-verified static hash manifest or
