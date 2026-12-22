@@ -336,6 +336,7 @@ class QuickTerminalController: BaseTerminalController {
 
         // Set our visibility state
         guard !visible else { return }
+        guard let screen = derivedConfig.quickTerminalScreen.screen else { return }
         visible = true
 
         // Notify the change
@@ -385,7 +386,7 @@ class QuickTerminalController: BaseTerminalController {
         }
 
         // Animate the window in
-        animateWindowIn(window: window, from: position)
+        animateWindowIn(window: window, from: position, on: screen)
         // Clear the restoration state after first use
         restorationState = nil
     }
@@ -422,9 +423,7 @@ class QuickTerminalController: BaseTerminalController {
         }
     }
 
-    private func animateWindowIn(window: NSWindow, from position: QuickTerminalPosition) {
-        guard let screen = derivedConfig.quickTerminalScreen.screen else { return }
-
+    private func animateWindowIn(window: NSWindow, from position: QuickTerminalPosition, on screen: NSScreen) {
         // Grab our last closed frame to use from the cache.
         let closedFrame = screenStateCache.frame(for: screen)
 

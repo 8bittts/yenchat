@@ -3,3 +3,6 @@
 @@ -8 +8 @@
 -    init?(fromGhosttyConfig string: String) {
 +    init?(fromYENConfig string: String) {
+@@ -31 +31 @@
+-            return NSScreen.screens.first(where: { $0.frame.contains(mouseLoc) })
++            return NSScreen.at(mouseLoc) ?? NSScreen.main

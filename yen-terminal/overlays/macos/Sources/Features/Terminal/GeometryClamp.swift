@@ -56,6 +56,12 @@ extension NSScreen {
             .max { $0.part.width * $0.part.height < $1.part.width * $1.part.height }?
             .screen
     }
+
+    /// The display that shows the point. The pointer's top row is a display's `maxY`,
+    /// which `NSRect.contains` leaves out.
+    static func at(_ point: NSPoint) -> NSScreen? {
+        screens.first { NSMouseInRect(point, $0.frame, false) }
+    }
 }
 
 enum TerminalAuxiliaryAnchorPolicy {

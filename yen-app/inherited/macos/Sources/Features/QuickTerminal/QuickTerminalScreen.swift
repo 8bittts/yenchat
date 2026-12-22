@@ -28,7 +28,7 @@ enum QuickTerminalScreen {
 
         case .mouse:
             let mouseLoc = NSEvent.mouseLocation
-            return NSScreen.screens.first(where: { $0.frame.contains(mouseLoc) })
+            return NSScreen.at(mouseLoc) ?? NSScreen.main
 
         case .menuBar:
             return NSScreen.screens.first
