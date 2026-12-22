@@ -88,7 +88,7 @@ final class TokenUsageMenu: NSObject {
         self.connection.changed = { [weak self] in self?.applyPlans() }
         poll = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(TokenPlanConnection.interval))
+                try? await Task.sleep(for: .seconds(TokenPlanConnection.interval), tolerance: .seconds(60))
                 guard !Task.isCancelled, let self else { return }
                 self.connection.refresh()
                 self.refreshClaudeUsage(manual: false)
@@ -334,7 +334,7 @@ final class TokenUsageMenu: NSObject {
         pending.formUnion(tools)
         guard delay == nil else { return }
         delay = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(8))
+            try? await Task.sleep(for: .seconds(8), tolerance: .seconds(1))
             guard !Task.isCancelled, let self else { return }
             self.delay = nil
             self.start()
@@ -430,7 +430,7 @@ final class TokenUsageMenu: NSObject {
         guard snapshot.display == .rotating else { return }
         rotation = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1))
                 guard !Task.isCancelled, let self else { return }
                 self.meterIndex += 1
                 self.updateTitle()
@@ -441,13 +441,16 @@ final class TokenUsageMenu: NSObject {
     private func updateTitle() {
         let counts = snapshot.counts
         let sum = counts?.values.reduce(0, +) ?? 0
+        guard let button = item.button else { return }
         let caption = snapshot.display.caption(counts: counts, plans: snapshot.plans, step: meterIndex, now: Date())
         // The mark comes first, so the space separates the two.
-        item.button?.title = caption.isEmpty ? "" : " " + caption
+        let text = caption.isEmpty ? "" : " " + caption
+        if button.title != text { button.title = text }
         let summary = counts == nil ? "Reading local token usage" : "Token usage today: \(sum.formatted()) from \(counts?.count ?? 0) of 4 sources"
         let title = snapshot.display == .rotating ? caption + ". " + summary : summary
-        item.button?.toolTip = title
-        item.button?.setAccessibilityLabel(title)
+        guard button.toolTip != title else { return }
+        button.toolTip = title
+        button.setAccessibilityLabel(title)
     }
 }
 
