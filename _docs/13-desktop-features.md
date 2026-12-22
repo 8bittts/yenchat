@@ -431,7 +431,7 @@ Settings > Shortcuts > Open Quick Terminal from Any App writes the `global:` key
 Restorable state is versioned and persists the focused surface, split tree, per-display native frames, pane labels and remote panes.
 Its slide stays on its own display: when the start point lies on another display, it only fades in and out in place.
 
-**Displays** (`YENGeometryClamp`, `NSScreen.holding`, `NSScreen.at`).
+Terminal windows follow 3 display rules (`YENGeometryClamp`, `NSScreen.holding`, `NSScreen.at`):
 
 - A window comes back on the display that held most of it, at its size when that display has the room.
 - A new window opens on the display of the window it came from, one step down from where that window is now.
