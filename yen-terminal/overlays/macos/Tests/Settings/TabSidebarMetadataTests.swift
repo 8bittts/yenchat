@@ -113,27 +113,44 @@ struct TabSidebarMetadataTests {
 
     @Test func sharedGitResolverPreservesSidebarStatusAndDetachedFallback() async {
         let runner = SidebarGitFixture(responses: [
-            "status --porcelain=v2 -z --branch --untracked-files=no":
+            "status --porcelain=v2 -z --branch --untracked-files=no --ignore-submodules=dirty":
                 "# branch.oid abc123\0# branch.head (detached)\0# branch.ab +3 -2\0"
                 + "1 .M N... 100644 100644 100644 abc def file.swift\0",
             "rev-parse --short HEAD": "abc123",
+            "config --list --show-scope --name-only -z": "global\0filter.lfs.clean\0local\0core.bare\0",
         ])
         let snapshot = await TabSidebarGitSnapshotResolver.resolve(workingDirectory: "/repo/sub", runner: runner)
         #expect(snapshot?.summary == "detached@abc123 dirty ↑3 ↓2")
         #expect(await runner.commands == [
-            "status --porcelain=v2 -z --branch --untracked-files=no",
+            "config --list --show-scope --name-only -z",
+            "status --porcelain=v2 -z --branch --untracked-files=no --ignore-submodules=dirty",
             "rev-parse --short HEAD",
         ])
     }
 
+    @Test func repositoryWithItsOwnFilterShowsOnlyItsBranch() async {
+        for scope in ["local", "worktree"] {
+            for key in ["filter.x.clean", "filter.a.b.process"] {
+                let runner = SidebarGitFixture(responses: [
+                    "config --list --show-scope --name-only -z": "\(scope)\0\(key)\0",
+                    "symbolic-ref --quiet --short HEAD": "main",
+                ])
+                let snapshot = await TabSidebarGitSnapshotResolver.resolve(workingDirectory: "/repo", runner: runner)
+                #expect(snapshot?.summary == "main")
+                #expect(await !runner.commands.contains { $0.hasPrefix("status") })
+            }
+        }
+    }
+
     @Test func namedBranchUsesOneStatusCallAndMissingStatusIsNotClean() async {
         let runner = SidebarGitFixture(responses: [
-            "status --porcelain=v2 -z --branch --untracked-files=no":
+            "config --list --show-scope --name-only -z": "",
+            "status --porcelain=v2 -z --branch --untracked-files=no --ignore-submodules=dirty":
                 "# branch.oid (initial)\0# branch.head main\0",
         ])
         let snapshot = await TabSidebarGitSnapshotResolver.resolve(workingDirectory: "/repo", runner: runner)
         #expect(snapshot?.summary == "main")
-        #expect(await runner.commands.count == 1)
+        #expect(await runner.commands.filter { $0.hasPrefix("status") }.count == 1)
         let missing = await TabSidebarGitSnapshotResolver.resolve(
             workingDirectory: "/missing", runner: SidebarGitFixture(responses: [:]))
         #expect(missing == nil)
