@@ -185,7 +185,7 @@ function Switch({
 	);
 }
 
-export function SplitDemo() {
+export function SplitDemo({ version }: { version: string }) {
 	const [focus, setFocus] = useState<0 | 1>(0);
 	const [compact, setCompact] = useState(false);
 	const [weight, setWeight] = useState<Weight>("Regular");
@@ -253,7 +253,7 @@ export function SplitDemo() {
 			<div className="ph-settings">
 				<p className="ph-settings-head">
 					Settings › Appearance › Border{" "}
-					<span className="ph-settings-version">YEN 1.287</span>
+					<span className="ph-settings-version">YEN {version}</span>
 				</p>
 				<Choice
 					label="Weight"

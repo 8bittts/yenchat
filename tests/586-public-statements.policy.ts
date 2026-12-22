@@ -158,7 +158,10 @@ describe("public statements against the 2.000 build", () => {
 			),
 		).toBe(true);
 		expect(
-			says(manual, "the globe icon of its sidebar row is struck through"),
+			says(
+				manual,
+				"reads Reconnecting to <Mac>. The icon is in the tab sidebar.",
+			),
 		).toBe(true);
 	});
 

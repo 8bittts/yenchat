@@ -190,7 +190,8 @@ function TerminalIDESection() {
 				</li>
 				<li>
 					<strong>Shell integration:</strong> bash, zsh, fish, elvish, and
-					nushell are detected automatically. The{" "}
+					nushell are detected automatically, except macOS&apos;s own{" "}
+					<code className="inline-code-brand">/bin/bash</code>. The{" "}
 					<code className="inline-code-brand">y</code> and{" "}
 					<code className="inline-code-brand">browse</code> functions are for
 					bash and zsh.
@@ -339,8 +340,8 @@ function VoiceDictationSection() {
 				<li>
 					<strong>On your Mac:</strong> Dictation runs only on this Mac.
 					Apple&apos;s SpeechAnalyzer transcribes on-device once its language
-					assets are installed. Prepare missing assets in Settings. YEN receives
-					no audio or transcripts.
+					assets are installed. macOS downloads missing assets the first time
+					you dictate with YEN in front. YEN receives no audio or transcripts.
 				</li>
 				<li>
 					<strong>Language:</strong> if no on-device model serves your language,
@@ -792,10 +793,11 @@ function PersistentSessionsSection() {
 				</li>
 			</Steps>
 			<p className="text-body">
-				A tab whose panes all run in sessions shows a stacked-rectangles icon,
-				labeled Live session: keeps running when YEN quits. Panes opened for an
-				explicit command, and panes whose session socket path exceeds 103 bytes,
-				do not persist. Turning the setting off affects new panes only.
+				In the tab sidebar, a tab whose panes all run in sessions shows a
+				stacked-rectangles icon, labeled Live session: keeps running when YEN
+				quits. Panes opened for an explicit command, and panes whose session
+				socket path exceeds 103 bytes, do not persist. Turning the setting off
+				affects new panes only.
 			</p>
 			<p className="text-body">
 				Sessions stay on your Mac and end when it restarts. YEN can reopen up to
@@ -904,10 +906,10 @@ function PersistentSessionsSection() {
 			<p className="text-body">
 				While YEN reconnects a remote tab to its Mac, the tab&apos;s globe icon
 				is struck through, and its tooltip reads Reconnecting to &lt;Mac&gt;.
-				The pane shows when the next attempt runs, and the icon returns to the
-				plain globe as soon as the session is back. Press{" "}
-				<code className="inline-code-brand">Ctrl + C</code> in the pane to stop
-				trying; the session keeps running on the other Mac. With{" "}
+				The icon is in the tab sidebar. The pane shows when the next attempt
+				runs, and the icon returns to the plain globe as soon as the session is
+				back. Press <code className="inline-code-brand">Ctrl + C</code> in the
+				pane to stop trying; the session keeps running on the other Mac. With{" "}
 				<code className="inline-code-brand">progress-style = false</code> in
 				config.yen, no tab shows this marker.
 			</p>
@@ -936,9 +938,11 @@ function FileBrowserSection() {
 		<DocSection id="file-browser" title="File Browser">
 			<Steps title="Browse files">
 				<li>
-					Press <code className="inline-code-brand">Cmd + Shift + O</code>, or
-					type <code className="inline-code-brand">y</code> in a bash or zsh
-					pane. The browser opens inside the active terminal.
+					In a bash or zsh pane, press{" "}
+					<code className="inline-code-brand">Cmd + Shift + O</code> or type{" "}
+					<code className="inline-code-brand">y</code>. The browser opens inside
+					the active terminal. In another shell, run{" "}
+					<code className="inline-code-brand">yen browse</code>.
 				</li>
 				<li>
 					Move with the arrow keys, h / j / k / l, or the mouse. The right
@@ -1570,7 +1574,15 @@ function TroubleshootingSection() {
 					. In YEN, check that shell integration is enabled.{" "}
 					<code className="inline-code-brand">y</code> and{" "}
 					<code className="inline-code-brand">browse</code> as bare commands
-					require bash or zsh.
+					require bash or zsh. YEN cannot set up macOS&apos;s own{" "}
+					<code className="inline-code-brand">/bin/bash</code> for you: add{" "}
+					<code className="inline-code-brand">
+						{
+							'[ -n "$YEN_RESOURCES_DIR" ] && source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"'
+						}
+					</code>{" "}
+					to <code className="inline-code-brand">~/.bash_profile</code> and open
+					a new pane.
 				</li>
 				<li>
 					<strong>Speech-to-text not working:</strong> Turn on Dictation in
@@ -1578,10 +1590,10 @@ function TroubleshootingSection() {
 					Speech Recognition permissions in System Settings &gt; Privacy &
 					Security. Dictation listens to exact{" "}
 					<code className="inline-code-brand">Option + Space</code> only (no
-					Cmd/Ctrl/Shift). Click the YEN menu bar extra (a template waveform
-					when idle, or the recording-dot status item while dictation is active)
-					for blocked-state recovery actions, or open Settings &gt; Dictation,
-					where the permission status refreshes while the pane is open.
+					Cmd/Ctrl/Shift). The permission status in Settings &gt; Dictation
+					refreshes while the pane is open. With Open YEN at Login on, a
+					waveform icon stays in the menu bar; click it to see what blocks
+					Dictation.
 				</li>
 				<li>
 					<strong>Option + Space conflicts:</strong> Check for conflicts with
@@ -1595,9 +1607,9 @@ function TroubleshootingSection() {
 					intentionally ignored while Settings or another utility window is key.
 				</li>
 				<li>
-					<strong>Cursor style / blink not previewing:</strong> Changes are
-					applied, but preview appears after you refocus a terminal window
-					(unfocused terminals show a hollow block cursor).
+					<strong>Cursor style or blink looks unchanged:</strong> The Settings
+					preview shows the change at once. An unfocused terminal shows a hollow
+					block, so click a terminal window to see the new cursor there.
 				</li>
 				<li>
 					<strong>Opacity slider looks unchanged:</strong> Background opacity
@@ -1607,13 +1619,16 @@ function TroubleshootingSection() {
 
 				<li>
 					<strong>File browser not opening:</strong> Verify the terminal window
-					is focused, not the Settings panel or another window.
+					is focused, not the Settings panel or another window, and that the
+					pane runs bash or zsh.
 				</li>
 				<li>
 					<strong>&quot;command not found: y&quot;:</strong> The cd-on-quit
-					wrapper is supplied only in YEN-launched bash and zsh shells. External
-					shells can use <code className="inline-code-brand">yen browse</code>,
-					which does not change the shell directory.
+					wrapper is supplied only in YEN-launched bash and zsh shells, and
+					macOS&apos;s own <code className="inline-code-brand">/bin/bash</code>{" "}
+					needs the line above. External shells can use{" "}
+					<code className="inline-code-brand">yen browse</code>, which does not
+					change the shell directory.
 				</li>
 			</ul>
 

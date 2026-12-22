@@ -64,7 +64,7 @@ No terminal content is sent to YEN.
 
 - macOS 27.0 or later on Apple silicon.
 - For Intel Macs or macOS 13 through 26, download [YEN 1.283](https://github.com/8bittts/yenchat/releases/tag/v1.283).
-- Accessibility, Microphone, and Speech Recognition permissions, only if you turn on Dictation.
+- Accessibility, Microphone, and Speech Recognition permissions if you turn on Dictation, and Accessibility also if you turn on Open Quick Terminal from Any App.
 
 Dictation uses Apple's on-device SpeechAnalyzer, so audio never leaves your Mac.
 
@@ -92,7 +92,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 |------|---------|
 | `app/`, `components/`, `lib/` | Public Next.js website |
 | `yen-terminal/ghostty/` | Generated upstream terminal mirror |
-| `yen-terminal/overlays/` | YEN-owned native overlays |
+| `yen-app/` | The macOS app: its Xcode project and the upstream files it keeps |
+| `yen-terminal/overlays/` | YEN-owned native sources |
 | `yen-terminal/customizations/` | Desktop assets and integration files |
 | `yen-cli/` | Bundled `yen` command |
 | `public/stable/` | Public release metadata and checksums |

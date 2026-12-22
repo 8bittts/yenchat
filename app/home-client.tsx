@@ -157,12 +157,12 @@ export function HomeClient({ version }: { version: string }) {
 						<p className="ph-instruction">
 							Spark sends a light around the focused outline, and Aura gives it
 							a soft glow that pulses in a color you pick. The preview carries
-							the same Border rows as the app’s Settings: set the weight, run
-							the spark from Slowww to Fffast, and pick the aura’s color and
-							pulse.
+							the Weight, Spark, and Aura rows of the app’s Settings: set the
+							weight, run the spark from Slowww to Fffast, and pick the aura’s
+							color and pulse.
 						</p>
 					</div>
-					<SplitDemo />
+					<SplitDemo version={version} />
 				</div>
 			</section>
 			<section className="ph-section ph-native" aria-labelledby="native-title">

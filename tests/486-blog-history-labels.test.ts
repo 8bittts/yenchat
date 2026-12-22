@@ -66,7 +66,7 @@ describe("notes about features of an earlier version", () => {
 			["platform", "60-second"],
 			["quiet", "volume"],
 			["room-for-the-terminal", "pane icons"],
-			["talk-to-your-terminal-without-ai", "Apple's servers"],
+			["talk-to-your-terminal-without-ai", "Apple servers"],
 			["wallpaper", "tab"],
 			["your-terminals-settings-got-a-quiet", "search"],
 		] as const) {

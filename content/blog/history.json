@@ -1,10 +1,14 @@
 {
+	"450-themes-for-your-terminal": "a preview of every bundled theme",
 	"a-community-chat-inside-a-terminal": "the chat",
+	"a-terminal-that-remembers-your-layout": "the Save Layout as Default command",
 	"accessibility-and-onboarding-for": "the onboarding window; Dictation permissions are in Settings",
 	"agent-plans-in-the-menu-bar": "the YouTube source for Moving Wallpaper",
+	"an-easily-customizable-terminal-yes": "the searchable grid of theme cards",
 	"browser": "the browser preview",
 	"bundling-lazygit-for-zero-setup-git": "lazygit or yengit",
 	"calendar-in-your-terminal-emulator": "the calendar",
+	"context-rich-notifications-for-your": "the chat, mail and calendar services",
 	"discover-all-the-things-in-your-terminal": "the screenshot, weather, chat, mail and calendar actions",
 	"email-is-now-in-your-terminal": "the mail client",
 	"focus-feature": "the IDE features",
@@ -15,11 +19,17 @@
 	"making-your-terminal-sound-like-fun": "sound packs or custom sounds",
 	"pickaxes": "the bundled command-line tools",
 	"power-developer-tools-under-the-hood": "the bundled command-line tools",
+	"platform": "the 60-second dictation limit",
+	"quiet": "a separate sound and volume for each kind of notification",
 	"receipts-ports-and-applescript": "the agent timeline or the port inspector",
+	"room-for-the-terminal": "the pane icons in horizontal tabs",
 	"safe-chat": "the chat",
 	"save-screenshots-in-your-terminal": "the screenshot command",
+	"talk-to-your-terminal-without-ai": "the 60-second dictation limit or recognition on Apple servers",
 	"v1": "the IDE features or the screenshot command",
+	"wallpaper": "a background image for each tab",
 	"weather-without-friction-in-your": "the weather command",
 	"your-terminal-has-a-file-browser": "lazygit or its own copies of fd and rg",
-	"your-terminal-knows-your-machine": "btop or fastfetch"
+	"your-terminal-knows-your-machine": "btop or fastfetch",
+	"your-terminals-settings-got-a-quiet": "the Settings sidebar or its search"
 }
