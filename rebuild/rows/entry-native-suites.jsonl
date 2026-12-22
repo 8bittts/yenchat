@@ -36,7 +36,6 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/OverlayTokenLintTests.swift","id":"ENS-OverlayTokenLintTests","owner":"_docs/09-quality.md","suite":"OverlayTokenLintTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/PersistentSessionReaperTests.swift","id":"ENS-PersistentSessionReaperTests","owner":"_docs/09-quality.md","suite":"PersistentSessionReaperTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/PersistentSessionsTests.swift","id":"ENS-PersistentSessionsTests","owner":"_docs/09-quality.md","suite":"PersistentSessionsTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Update/ReleaseNotesTests.swift","id":"ENS-ReleaseNotesTests","owner":"_docs/09-quality.md","suite":"ReleaseNotesTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/RemoteCloseConfirmationTests.swift","id":"ENS-RemoteCloseConfirmationTests","owner":"_docs/09-quality.md","suite":"RemoteCloseConfirmationTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/RemoteDiscoveryContractTests.swift","id":"ENS-RemoteDiscoveryContractTests","owner":"_docs/09-quality.md","suite":"RemoteDiscoveryContractTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/RemoteHostsPaletteContractTests.swift","id":"ENS-RemoteHostsPaletteContractTests","owner":"_docs/09-quality.md","suite":"RemoteHostsPaletteContractTests"}

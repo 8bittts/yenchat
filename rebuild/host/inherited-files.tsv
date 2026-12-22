@@ -208,7 +208,6 @@ macos/Tests/Splits/SplitTreeTests.swift	6d3785dcc487cc2b5968d96c9eff328254ea1946
 macos/Tests/Splits/TerminalSplitDropZoneTests.swift	5c956fcc8d62f56de162e251505ea9d45b9a4ac2	yen-terminal/overlays/macos/Tests/Splits/TerminalSplitDropZoneTests.swift
 macos/Tests/Terminal/TerminalViewContainerTests.swift	90373e9dbf122a84b899d25ac2e6423feb5605d5	yen-terminal/overlays/macos/Tests/Terminal/TerminalViewContainerTests.swift
 macos/Tests/URLTests.swift	f3f0ec1519a7126e52c335bf4bcc3100905033e1	yen-app/inherited/macos/Tests/URLTests.swift
-macos/Tests/Update/ReleaseNotesTests.swift	6c7d43ed5540d5e4d1f19ee688b6a7ff7884845e	yen-terminal/overlays/macos/Tests/Update/ReleaseNotesTests.swift
 macos/Tests/Update/UpdateStateTests.swift	dfb21ef2461f512e691d2c34e03558fd03238b95	yen-terminal/overlays/macos/Tests/Update/UpdateStateTests.swift
 macos/Tests/Update/UpdateViewModelTests.swift	ee22007f2251442436be5ea2ccfaa636a08e996d	yen-terminal/overlays/macos/Tests/Update/UpdateViewModelTests.swift
 po/be.po	718de36979efb349950c6f4c88797f2b0a54c8d2	engine
