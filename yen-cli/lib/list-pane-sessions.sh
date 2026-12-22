@@ -33,7 +33,7 @@ for socket in "$directory"/*; do
     [[ "$name" =~ $uuid && -S "$socket" && ! -L "$socket" ]] || continue
     group=bundled
     if [[ -e "$socket.zmx" || -L "$socket.zmx" ]]; then
-        if [[ ! -f "$socket.zmx" || -L "$socket.zmx" ]] || ! recorded=$(cat "$socket.zmx"); then
+        if [[ ! -f "$socket.zmx" || -L "$socket.zmx" ]] || ! recorded=$(<"$socket.zmx"); then
             unreachable "$name" InvalidBuildRecord
             continue
         fi
@@ -49,7 +49,7 @@ for socket in "$directory"/*; do
         [[ ! -S "$socket" ]] && continue
         exit 1
     }
-    mkdir -p "$views/$group"
+    [[ -d "$views/$group" ]] || mkdir "$views/$group"
     ln -s "$socket" "$views/$group/$name"
 done
 for view in "$views"/*; do
@@ -77,7 +77,7 @@ for view in "$views"/*; do
             original="$directory/$name"
             [[ -S "$original" && ! -L "$original" ]] || continue
             current=$(stat -f '%d:%i %m' "$original") || continue
-            if [[ "${current% *}" == "$(cat "$views/.identity/$name")" ]] &&
+            if [[ "${current% *}" == "$(<"$views/.identity/$name")" ]] &&
                 (( $(date +%s) - ${current#* } >= 10 )); then
                 unlink "$original" || [[ ! -S "$original" ]]
             fi
