@@ -523,7 +523,7 @@ enum TokenMenuDisplay: String, CaseIterable {
     }
 
     /// A weekly pool needs no label, since most plans have only that one: "Claude 64%",
-    /// "Claude 5h 12%", "Claude Opus 40%", "Grok 1%", "Cursor 30%", "Grok Bot 81%".
+    /// "Claude Fable 40%", "Grok 1%", "Cursor 30%", "Grok Bot 81%".
     static func limit(_ tool: TokenTool, _ meter: TokenPlanMeter) -> String {
         let percent = (meter.percent / 100).formatted(.percent.precision(.fractionLength(0)))
         // A Cursor key's pools sit in Grok's row but belong to Cursor and Grok Bot.
@@ -532,14 +532,7 @@ enum TokenMenuDisplay: String, CaseIterable {
             let split = ["Cursor models": "Cursor models", "Cursor other models": "Cursor other"]
             return (split[meter.label] ?? "Cursor") + " " + percent
         }
-        let pool: String
-        switch meter.label {
-        case "Weekly": pool = ""
-        case "5-hour": pool = "5h"
-        case _ where tool == .grok: pool = ""
-        case _ where meter.label.hasSuffix(" weekly"): pool = String(meter.label.dropLast(" weekly".count))
-        default: pool = meter.label
-        }
+        let pool = tool == .claude && meter.label != "Weekly" ? String(meter.label.dropLast(" weekly".count)) : ""
         let name = tool == .claude ? "Claude" : tool.rawValue
         return [name, pool, percent].filter { !$0.isEmpty }.joined(separator: " ")
     }

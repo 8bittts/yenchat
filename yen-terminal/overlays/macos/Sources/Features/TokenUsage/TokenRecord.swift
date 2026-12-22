@@ -13,20 +13,14 @@ enum TokenTool: String, CaseIterable, Sendable {
         return home.appendingPathComponent(paths[self]!)
     }
 
-    /// Text every usage record of this tool contains. The reader parses only the lines that hold it.
-    var marker: String? {
-        switch self {
-        case .claude: return "\"usage\""
-        case .codex: return "\"token_count\""
-        case .grok: return "\"turn_completed\""
-        case .openCode: return nil
-        }
-    }
-
-    /// Text a line must contain for the reader to parse it. Codex also names its working folder in
-    /// its session header and in each turn's context.
+    /// The reader parses only the lines that hold one of these, or every line when there are none.
     var markers: [String] {
-        self == .codex ? TokenCodex.markers : marker.map { [$0] } ?? []
+        switch self {
+        case .claude: return ["\"usage\""]
+        case .codex: return TokenCodex.markers
+        case .grok: return ["\"turn_completed\""]
+        case .openCode: return []
+        }
     }
 
     /// A line over this size is skipped without being held in memory. Usage records are small: in

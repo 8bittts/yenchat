@@ -4,7 +4,7 @@ import Foundation
 /// current copy on disk; the cache in `~/.claude.json` can be days old. On request from Settings, YEN
 /// appends one marked block to the user's statusline script. The block saves those limits to
 /// `~/.local/state/yen/claude-limits.json`, which only the token menu reads. Removing it from Settings
-/// deletes the block and the saved file. Nothing else is written, and no other app's file is read.
+/// deletes the block and the saved file. Nothing else is written.
 enum TokenClaudeLimits {
     static let begin = "# BEGIN YEN-CLAUDE-LIMITS"
     static let end = "# END YEN-CLAUDE-LIMITS"

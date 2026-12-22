@@ -12,13 +12,6 @@ struct TokenOpenCode {
         FROM session
         """
 
-    func count(in day: DateInterval) throws -> Int { try daily(in: day).values.reduce(0, +) }
-
-    /// Tokens per local day inside the interval, read in one snapshot.
-    func daily(in interval: DateInterval) throws -> [Int: Int] {
-        try detail(in: interval).hours.mapValues { $0.values.reduce(0, +) }
-    }
-
     /// Tokens by local day and hour, and by session folder, inside the interval, read in one snapshot.
     struct Detail: Codable, Equatable {
         var hours: [Int: [Int: Int]] = [:]

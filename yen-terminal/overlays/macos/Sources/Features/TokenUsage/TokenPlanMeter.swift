@@ -76,13 +76,18 @@ struct TokenPlanReading: Codable, Sendable {
 }
 
 enum TokenLocalPlans {
-    static func openCodeWorkspace(home: URL) -> String? {
-        let log = TokenTool.openCode.root(home: home).appendingPathComponent("log/opencode.log")
+    /// The last 1 MB of a log, which holds its newest records.
+    private static func tail(of log: URL) -> Data? {
         guard let file = try? FileHandle(forReadingFrom: log) else { return nil }
         defer { try? file.close() }
         guard let size = try? file.seekToEnd() else { return nil }
         let length = min(size, 1_048_576)
-        guard (try? file.seek(toOffset: size - length)) != nil, let data = try? file.read(upToCount: Int(length)),
+        guard (try? file.seek(toOffset: size - length)) != nil else { return nil }
+        return try? file.read(upToCount: Int(length))
+    }
+
+    static func openCodeWorkspace(home: URL) -> String? {
+        guard let data = tail(of: TokenTool.openCode.root(home: home).appendingPathComponent("log/opencode.log")),
               let marker = data.range(of: Data("opencode.ai/workspace/".utf8), options: .backwards),
               data.count - marker.upperBound >= 30 else { return nil }
         let id = String(decoding: data[marker.upperBound...].prefix(30), as: UTF8.self)
@@ -128,14 +133,8 @@ enum TokenLocalPlans {
     }
 
     static func grok(home: URL, now: Date) -> [TokenPlanMeter] {
-        let log = TokenTool.grok.root(home: home).deletingLastPathComponent().appendingPathComponent("logs/unified.jsonl")
-        guard let file = try? FileHandle(forReadingFrom: log) else { return [] }
-        defer { try? file.close() }
-        guard let size = try? file.seekToEnd() else { return [] }
-        let length = min(size, 1_048_576)
-        guard (try? file.seek(toOffset: size - length)) != nil,
-              let tail = try? file.read(upToCount: Int(length)) else { return [] }
-        for line in tail.split(separator: 10).reversed() {
+        guard let log = tail(of: TokenTool.grok.grokLog(home: home)) else { return [] }
+        for line in log.split(separator: 10).reversed() {
             guard let obj = TokenRecord.object(Data(line), containing: "billing: fetched credits config"),
                   obj["msg"] as? String == "billing: fetched credits config",
                   let ctx = obj["ctx"] as? TokenRecord.Object, let config = ctx["config"] as? TokenRecord.Object,
