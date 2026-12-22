@@ -2,13 +2,7 @@
 // Paths are hashed by content (files), target (symlinks) or type (sockets);
 // a missing root is recorded as absent, and a difference fails the run.
 
-import {
-	existsSync,
-	lstatSync,
-	readdirSync,
-	readFileSync,
-	readlinkSync,
-} from "node:fs";
+import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
@@ -71,8 +65,11 @@ function walk(root: string, rel: string, out: Snapshot): void {
 	let value: string;
 	try {
 		value = entry(path);
-	} catch {
-		value = "vanished";
+	} catch (error) {
+		// A file that is there and cannot be read would hide a change.
+		const { code } = error as NodeJS.ErrnoException;
+		if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+		value = "absent";
 	}
 	out.set(rel, value);
 	if (value !== "dir") return;
@@ -85,20 +82,8 @@ export function snapshotOperatorState(
 	roots: readonly string[] = OPERATOR_ROOTS,
 ): Snapshot {
 	const out: Snapshot = new Map();
-	for (const root of roots) {
-		if (existsSync(join(home, root)) || isLink(join(home, root)))
-			walk(home, root, out);
-		else out.set(root, "absent");
-	}
+	for (const root of roots) walk(home, root, out);
 	return out;
-}
-
-function isLink(path: string): boolean {
-	try {
-		return lstatSync(path).isSymbolicLink();
-	} catch {
-		return false;
-	}
 }
 
 /** Every path whose recorded value differs between two snapshots. */
