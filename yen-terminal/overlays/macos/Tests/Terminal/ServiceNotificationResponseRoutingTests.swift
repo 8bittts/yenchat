@@ -4,87 +4,30 @@ import UserNotifications
 @testable import YEN
 
 struct ServiceNotificationResponseRoutingTests {
-    private let routeUUIDString = "11111111-1111-1111-1111-111111111111"
-
-    @Test func routeSurfaceUUIDRejectsInvalidUUID() {
-        let userInfo: [AnyHashable: Any] = [
-            AppDelegate.routeSurfaceIDUserInfoKey: "not-a-uuid",
+    @Test func onlyAClickOnANotificationWithAPaneFocusesThatPane() {
+        let pane = UUID()
+        let click = UNNotificationDefaultActionIdentifier
+        let service = AppDelegate.routeServiceUserInfoKey
+        let route = AppDelegate.routeSurfaceIDUserInfoKey
+        let routed = [service: "build", route: pane.uuidString]
+        let cases: [(action: String, userInfo: [AnyHashable: Any], decision: ServiceNotificationResponseRoutingDecision)] = [
+            (click, routed, .focusSurface(pane)),
+            (YEN.userNotificationActionShow, routed, .focusSurface(pane)),
+            (UNNotificationDismissActionIdentifier, routed, .noop),
+            ("custom-action", routed, .noop),
+            (click, [service: "build"], .safeFallback),
+            (click, [service: "build", route: "not-a-uuid"], .safeFallback),
+            (click, [:], .passthrough),
+            (click, [AppDelegate.serviceManagedSoundUserInfoKey: true], .passthrough),
         ]
-        #expect(ServiceNotificationResponseRouter.routeSurfaceUUID(from: userInfo) == nil)
-    }
-
-    @Test func decisionUsesPassthroughForNonServiceNotifications() {
-        let decision = ServiceNotificationResponseRouter.decision(
-            actionIdentifier: UNNotificationDefaultActionIdentifier,
-            userInfo: [:]
-        )
-        #expect(decision == .passthrough)
-    }
-
-    @Test func decisionFocusesExactSurfaceForDefaultAction() {
-        let decision = ServiceNotificationResponseRouter.decision(
-            actionIdentifier: UNNotificationDefaultActionIdentifier,
-            userInfo: [
-                AppDelegate.routeServiceUserInfoKey: NotificationService.build.rawValue,
-                AppDelegate.routeSurfaceIDUserInfoKey: routeUUIDString,
-            ]
-        )
-        #expect(decision == .focusSurface(UUID(uuidString: routeUUIDString)!))
-    }
-
-    @Test func decisionFocusesExactSurfaceForShowAction() {
-        let decision = ServiceNotificationResponseRouter.decision(
-            actionIdentifier: YEN.userNotificationActionShow,
-            userInfo: [
-                AppDelegate.routeServiceUserInfoKey: NotificationService.build.rawValue,
-                AppDelegate.routeSurfaceIDUserInfoKey: routeUUIDString,
-            ]
-        )
-        #expect(decision == .focusSurface(UUID(uuidString: routeUUIDString)!))
-    }
-
-    @Test func decisionUsesSafeFallbackWhenRouteMissing() {
-        let decision = ServiceNotificationResponseRouter.decision(
-            actionIdentifier: UNNotificationDefaultActionIdentifier,
-            userInfo: [
-                AppDelegate.routeServiceUserInfoKey: "build",
-            ]
-        )
-        #expect(decision == .safeFallback)
-    }
-
-    @Test func decisionUsesPassthroughWhenManagedMarkerExistsWithoutRoute() {
-        let decision = ServiceNotificationResponseRouter.decision(
-            actionIdentifier: UNNotificationDefaultActionIdentifier,
-            userInfo: [
-                AppDelegate.serviceManagedSoundUserInfoKey: true,
-            ]
-        )
-        #expect(decision == .passthrough)
-    }
-
-    @Test func decisionDismissActionWithRouteIsNoop() {
-        // Dismiss is a no-op route (the looked-up-then-discarded dismissSurface scaffolding
-        // was removed); a service-managed dismiss is handled without taking any action.
-        let decision = ServiceNotificationResponseRouter.decision(
-            actionIdentifier: UNNotificationDismissActionIdentifier,
-            userInfo: [
-                AppDelegate.routeServiceUserInfoKey: "build",
-                AppDelegate.routeSurfaceIDUserInfoKey: routeUUIDString,
-            ]
-        )
-        #expect(decision == .noop)
-    }
-
-    @Test func decisionUnknownActionIsNoop() {
-        let decision = ServiceNotificationResponseRouter.decision(
-            actionIdentifier: "custom-action",
-            userInfo: [
-                AppDelegate.routeServiceUserInfoKey: "build",
-                AppDelegate.routeSurfaceIDUserInfoKey: routeUUIDString,
-            ]
-        )
-        #expect(decision == .noop)
+        for response in cases {
+            #expect(
+                ServiceNotificationResponseRouter.decision(
+                    actionIdentifier: response.action, userInfo: response.userInfo
+                ) == response.decision,
+                "\(response.action) \(response.userInfo)"
+            )
+        }
     }
 
     /// Focus and close remove the notifications a pane has recorded, as in Ghostty.
