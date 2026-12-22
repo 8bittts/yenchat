@@ -59,7 +59,9 @@ describe("Dictation off", () => {
 			);
 		}
 		const model = body(recognizer, "private func ensureSpeechModelReady(");
-		const download = model.indexOf("downloadSpeechModelWithReservationRecovery(");
+		const download = model.indexOf(
+			"downloadSpeechModelWithReservationRecovery(",
+		);
 		const request = model.indexOf("AssetInventory.assetInstallationRequest(");
 		expect(request).toBeGreaterThanOrEqual(0);
 		expect(model.slice(request, download)).toContain(
