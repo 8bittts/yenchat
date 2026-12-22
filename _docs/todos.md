@@ -110,8 +110,6 @@ The operator decided on 2026-12-21 that `2.000` ships from a new build with thes
 
 - [ ] `build` Bundle the license notices of the libraries that `yazi` and `zmx` link, with a gate that fails when one is missing.
 - [ ] `build` Remove the permission texts that YEN never uses: Contacts, Reminders, Location and Audio Capture.
-- [ ] `build` **Ask before Restart to Update ends a process,** with the same question as a normal quit.
-  Ask only when `PersistentSessions.quitKillsProcess` is true for a pane; a Cancel must keep the downloaded update ready to install.
 - [ ] `build` Land the native test cut and the held close-question cases before the new freeze, and run the native lanes on the result.
 
 #### Runtime weight
@@ -131,7 +129,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `signed` Run each [update rehearsal](16-rebuild.md#update-rehearsal) with the notarized archive and its real Sparkle signature: `ur-update`, `ur-controls`, `ur-old` and `ur-fresh`.
 - [ ] `operator` Run `ur-click`, because a person presses the update's button.
 - [ ] `signed` Delete `yen-rh-base` from the second Mac after the release.
-- [ ] `signed` Confirm in the running app each update state, one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
+- [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
 - [ ] `operator` **Decide the release.** The operator starts it by typing `/update-yen publish`; stop on a skipped step, an empty receipt or an unexplained warning.
