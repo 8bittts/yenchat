@@ -565,3 +565,43 @@ say("first-window", TerminalController.open(configured, withParent: nil))
 		"first-window laptop",
 	]);
 }, 300_000);
+
+test("a window larger than the display starts at its left and top edge", () => {
+	const output = run(
+		"fixed-position",
+		[
+			placement(),
+			`extension NSScreen {
+${declaration(`${inherited}/Helpers/Extensions/NSScreen+Extension.swift`, "func origin(fromTopLeftOffsetX")}
+}
+extension NSWindow {
+${declaration(`${terminal}/Window Styles/TerminalWindow.swift`, "func setInitialWindowPosition(")}
+}
+final class Controller {
+    struct Config { let windowPositionX: Int16?, windowPositionY: Int16? }
+    let derivedConfig: Config
+    init(_ x: Int16, _ y: Int16) { derivedConfig = Config(windowPositionX: x, windowPositionY: y) }
+${declaration(newWindowCode, "func adjustForWindowPosition(")}
+}`,
+		],
+		`
+func placed(_ name: String, _ x: Int16, _ y: Int16, _ width: Double, _ height: Double) {
+    let window = NSWindow(NSRect(x: 0, y: 0, width: width, height: height))
+    _ = window.setInitialWindowPosition(x: x, y: y)
+    say(name, window.frame)
+    say(name + "-by-size", Controller(x, y).adjustForWindowPosition(frame: NSRect(x: 0, y: 0, width: width, height: height), on: laptop))
+}
+placed("fits", 100, 50, 800, 600)
+placed("past-the-corner", 1500, 1000, 800, 600)
+placed("larger", 0, 0, 2100, 1300)
+`,
+	);
+	expect(output).toEqual([
+		"fits 100,480,800,600",
+		"fits-by-size 100,480,800,600",
+		"past-the-corner 1000,0,800,600",
+		"past-the-corner-by-size 1000,0,800,600",
+		"larger 0,-170,2100,1300",
+		"larger-by-size 0,-170,2100,1300",
+	]);
+}, 300_000);
