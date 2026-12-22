@@ -26,7 +26,7 @@ Libghostty and bundled vendor tools can target earlier systems.
 | Zig | Must equal `.minimum_zig_version` in `ghostty/build.zig.zon`; `build-release.sh` fails fast with a `zigup fetch <version>` hint |
 | Xcode | Release on stable Xcode 27.x, which links the macOS 27 SDK. Gates reject beta and RC selections by install path and the `xcodebuild -version` line, never by a trailing letter in `ProductBuildVersion` (GM builds such as `27A266a` end in one). `YEN_ALLOW_PRERELEASE_XCODE=1` is for experiments only |
 | Sparkle runtime | Upstream pins the SPM package exactly; `scripts/lib/sparkle-runtime-floor.sh` asserts it stays at or above `SPARKLE_RUNTIME_FLOOR` at vendor time and in the branding gate. Raise the floor and `tests/123` together |
-| Sparkle CLI tools | `sign_update`, `generate_appcast`, `BinaryDelta`, `generate_keys` live in `tools/sparkle/`. Refresh on any security release after checking the release-asset SHA-256, and rewrite all four fields of `tools/sparkle/VERSION`, which is a recorded pin and not a gate. The `sparkle-cli` helper no longer exists upstream |
+| Sparkle CLI tools | `sign_update`, `generate_appcast`, `BinaryDelta`, `generate_keys` live in `tools/sparkle/`. Refresh on any security release after checking the release-asset SHA-256, and rewrite all four fields of `tools/sparkle/VERSION`, which is a recorded pin and not a gate |
 | gettext | `msgfmt` and `msgunfmt` rebrand locale catalogs during bundling |
 
 XcodeBuildMCP (needs Node; it bundles its own AXe, so no Homebrew `axe` is needed) is optional for deeper native automation; `scripts/native/01-macos-smoke.sh` stays the default build entry point.
@@ -39,7 +39,7 @@ YEN follows that system default on purpose: `setImageIfDesired` sets the image a
 Setting `.visible` is a product decision, not a fix; it would also need every menu icon checked by eye.
 On an SDK change, run `scripts/native/01-macos-smoke.sh` (`--fast`); its slice covers menus, the Tab Sidebar and Scratchpad panels, clipboard snapshot and restore, and dictation paste.
 The component gate's forced slice (`YEN_COMPONENT_XCODE_REGRESSION_MODE=always`) runs only the command-palette, Settings and utility-window suites, so it does not replace that run.
-Quick Terminal has no suite, so open and close it by hand.
+The only Quick Terminal suite is `QuickTerminalScreenStateCacheTests`, so open and close the Quick Terminal by hand.
 
 ## Local Build Loops
 
@@ -52,7 +52,7 @@ Quick Terminal has no suite, so open and close it by hand.
 
 `build-release.sh` retains argument handling and locks, then sources six ordered phases from `scripts/lib/build-release-phases/`.
 Missing build phases fail before sourcing, and exit traps preserve build failures and interrupt status.
-Cleanup removes DerivedData only when its `WorkspacePath` matches the current checkout's Xcode project.
+The host build keeps its DerivedData in its own work folder (`YEN_HOST_WORK` in `scripts/lib/host-app.sh`).
 `finalize-build.sh` sources seven ordered phases from `scripts/lib/finalize-build-phases/`, retaining signing, notarization, upload, and appcast checks.
 Its staging cleanup preserves failure and interrupt status while releasing the workflow lock.
 `bundle-yen-resources.sh` sources six ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi, shell integration, and locale verification.
@@ -129,7 +129,7 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
 
 Test the host app (`YEN_HOST_APP`), and never quit or kill `/Applications/YEN.app` during a build, test or release.
 The agent session and the running `/update-yen` are often hosted inside it, so killing it kills them (`exit 137`).
-If versions conflict, run `yen-terminal/customizations/clear-app-cache.sh`.
+`yen-terminal/customizations/clear-app-cache.sh` force-quits every YEN and deletes its preferences and state, so only the operator runs it, and never from inside YEN.
 
 **Release-push ordering.** `vercel.json`'s `ignoreCommand` reads only the HEAD commit of a push, so push the `[deploy]` release-notes commit by itself.
 `07-stage-release.sh` does not stage baselines, `VENDOR_INFO.txt` or `_docs/04-security.md`; commit a vendor bump before `/update-yen` starts.
@@ -168,7 +168,7 @@ No file carries another `personal-information.*` entitlement; upstream's do, so 
 | `NSScreenCaptureUsageDescription` | Must stay absent; YEN records no screen |
 
 `YEN-Info.plist` owns the three usage strings above.
-`plist_set_usage_description` writes each one and deletes the matching `INFOPLIST_KEY_*` build setting, because a build setting overrides the file and ships upstream's generic prompt text.
+Never add the matching `INFOPLIST_KEY_*` build setting, because a build setting overrides the file and ships upstream's generic prompt text.
 
 `INFOPLIST_PREPROCESS = NO` must stay set, because the preprocessor treats `//` in `https://` as a comment and truncates `SUFeedURL`.
 
@@ -292,7 +292,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 - Settings in the copy reads and writes only the scratch config, and its preferences live in the `com.yenchat.yenverify` domain.
   Restore that domain with `defaults delete` followed by `defaults import`, because import alone merges.
 - The copy keeps its Scratchpad, Settings config and background images under `com.yenchat.yenverify`.
-  A copy built from source that carries `app-support-main-bundle` keeps the engine's Application Support and Caches folders, and its bundled CLI's `yen config reset`, there too ([Persisted state](16-rebuild.md#persisted-state)); an older copy still uses the compiled `com.yenchat.yen` for them.
+  A copy built from source that carries `app-support-main-bundle` keeps the engine's Application Support and Caches folders, and its bundled CLI's `yen config reset`, there too ([Persisted state](16-rebuild.md#persisted-state)).
   Hash the installed `config.yen`, `backgrounds/` and `scratchpad.txt` before and after the pass.
 - Do not toggle Launch at Login, which registers the scratch bundle as a login item, or pick a notification sound, which plays aloud.
 - Every YEN process owns its own Moving Wallpaper switch: the installed app, each verify copy and the Debug test host read different preference domains.
@@ -340,7 +340,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   Claude Code's computer-use tools accept the copy by bundle identifier and refuse a click that would land on another app's window.
 - Quit the copy by its process identifier (`osascript -l JavaScript -e 'Application(<pid>).quit()'`), never with a signal sent by name.
   A quit by path is `tell application "$APP" to if it is running then quit`; the run-guard lint refuses a path tell without the running check ([Run guards](16-rebuild.md#run-guards)).
-  Every session's copy shares the bundle identifier, so `tell application id` also reaches a copy another session is running; a copy here received a quit its own session never sent.
+  Every session's copy shares the bundle identifier, so `tell application id` also reaches a copy another session is running.
 - A scripted pass passes the target guard before every Apple Event, quit and signal, and its script text passes the run-guard lint ([Run guards](16-rebuild.md#run-guards)).
 - Identify the pid of a copy with `proc_pidpath`, never with `ps -o comm=`, which reports argv[0] after an exec ([Run guards](16-rebuild.md#run-guards)).
 - The operator's live YEN writes its `~/.local/state/yen/zmx` folder and its preference file while the operator works, so a change there during a pass may not be the pass's own ([Run guards](16-rebuild.md#run-guards)).
@@ -348,7 +348,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 
 ## Release Hosting
 
-Every desktop release is a GitHub Release on the public `8bittts/yenchat` repository, tagged `v<version>` (for example `v1.272`).
+Every desktop release is a GitHub Release on the public `8bittts/yenchat` repository, tagged `v<version>` (for example `v2.000`).
 `scripts/lib/release-constants.sh` owns the repository and the URL shape, and `lib/release-host.ts` mirrors it for the `/download` allowlist.
 The release holds `yen-<v>.dmg`, `yen-<v>.dmg.sha256`, and that release's Sparkle deltas; nothing is pruned, because older DMGs are the delta sources.
 `finalize-build.sh` creates the release when it is missing, with its tag on the default branch tip, and uploads with `gh release upload --clobber`, retrying only network and server errors.
@@ -364,9 +364,7 @@ Explicit `auto-update = check|download|off` overrides Sparkle's stored choice in
 Try Again waits until Sparkle has acknowledged a failed session before another check starts.
 In a copy built for verification, `YEN_UPDATE_FIXTURE` (`available`, `downloading`, `preparing`, `ready`, `error`, `current`) shows one state of the flow without a feed.
 YENVerify can check the public feed; its update delegate refuses the production build.
-The [verify-copy builder](../scripts/manual/18-make-verify-copy.sh) also removes Sparkle’s installer before signing, including when copying a build that predates the delegate guard.
-Rebuild historical QA copies with that helper before opening them.
-An install in an old, unprotected copy can relaunch a second production identity and restore the installed app’s windows, even with a scratch home.
+The [verify-copy builder](../scripts/manual/18-make-verify-copy.sh) also removes Sparkle’s installer before signing.
 If panes look wrong after a test relaunch, compare both PIDs and executable paths, bring the installed instance forward, and confirm its layout before touching saved state.
 Quit only the identified test process after confirming its sessions can close.
 With the default `tabs` titlebar style, a known update leads the titlebar beside the window buttons as a capsule in the row of workspace tabs (`UpdateTitlebarStatus`), and the tabs start after it.
@@ -388,7 +386,7 @@ Release notes are a required release step owned by `_docs/10-gtm.md` → Release
 `public/stable/version.json` is the only version source, in `X.XXX` form; `0.999` is followed by `1.000`.
 `scripts/lib/version-utils.sh` alone derives `CFBundleVersion`, `sparkle:version`, the DMG and checksum file names; never strip dots by hand.
 Non-shell mirrors such as `lib/version.ts` must fail closed on an invalid version and stay under runtime parity tests.
-`02-sync-versions.sh` writes `package.json`, the Xcode project and `YEN-Info.plist`; it must accept any numeric shape, because a vendor bump resets the pbxproj to upstream values.
+`02-sync-versions.sh` writes `package.json`, `rebuild/tracked/project-model.json` and `yen-app/YEN.xcodeproj/project.pbxproj`.
 `finalize-build.sh` writes `version.sig`, an Ed25519 signature over `version.json` made with the Sparkle key.
 The homepage and `yen version` read `version.json` at build or run time and need no sync.
 The shell's `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the engine's build version ([12-commands.md](12-commands.md#shell-integration)).
@@ -397,13 +395,11 @@ The shell's `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the engine's buil
 
 | Symptom | Fix |
 |---------|-----|
-| Wrong version or old UI | Confirm the running bundle (`09-quality.md` → Native Test Suite), then `clear-app-cache.sh` |
+| Wrong version or old UI | Confirm the running bundle (`09-quality.md` → Native Test Suite); the operator can then run `clear-app-cache.sh` |
 | `ProcessInfoPlistFile` fails or "Update Error!" | `INFOPLIST_PREPROCESS` was re-enabled or `SUFeedURL` is wrong |
 | Repeated update checks after a timeout | Inspect the running process’s Sparkle log for a feed timeout and an active session. Choose Try Again in Settings > General > Updates. If an older app cannot retry, use the signed DMG from `/download` when ready to quit. |
 | Zig dependency fetch fails (`HttpConnectionClosing`, `TlsInitializationFailed`, transient `FileNotFound`) | `build-release.sh` retries three times with cache cleanup; then check `deps.files.ghostty.org` |
 | Undefined `vt.o`, `zig_macos.o` or `spirv_cross_c.o` symbols | `LibtoolStep.zig` stopped flattening archives; correct the overlay and build with `build-release.sh` |
-| Build fails with a fingerprint | Copy the fingerprint from the error into `build.zig.zon` |
-| `v0.0.0` in About | Run `scripts/02-sync-versions.sh` and rebuild |
 | "Improperly signed" update | `scripts/manual/11-verify-sparkle-signing.sh` |
 | Install flickers and fails | The DMG must be notarized and stapled |
 | No microphone prompt | `--entitlements` missing from main-app signing; check `codesign -d --entitlements -` |
