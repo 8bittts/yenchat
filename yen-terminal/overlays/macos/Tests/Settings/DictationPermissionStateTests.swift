@@ -3904,8 +3904,9 @@ struct DictationPermissionStateTests {
     // MARK: - Opt-in preference
 
     @Test func dictationIsOffUntilTheStoredChoiceIsTrue() throws {
-        let suiteName = "com.yenchat.yen.tests.dictation-enablement.\(UUID().uuidString)"
+        let suiteName = "com.yenchat.yen.tests.dictation-enablement"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         #expect(!DictationEnablement.isOn(in: defaults))
