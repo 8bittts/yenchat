@@ -10,6 +10,20 @@ export type ReleaseWeek = { iso: string; label: string; month: string; summary: 
 
 export const RELEASE_WEEKS: readonly ReleaseWeek[] = [
 	{
+		"iso": "2026-12-21",
+		"label": "Week of Dec 21–27, 2026",
+		"month": "Dec 2026",
+		"summary": "Quit YEN, reopen it, and your dev server still has its port. That is the part of YEN worth keeping, so 2.000 keeps it and drops what stood around it. The IDE commands, the built-in browser, the bundled Git and system tools and the window screenshot are gone. Type btop or lazygit and you get the one you installed.\n\nIf you dictate, do one thing after you update: open Settings > Dictation and turn it on. Until you do, YEN asks for no permission and leaves Option + Space to your other apps. Your speech is recognized only on your Mac.\n\nUpdates wait for you now. YEN looks once a day, shows what is new in Settings > General, and downloads nothing until you choose Download. The Quick Terminal shortcut also stays inside YEN until you turn on Open Quick Terminal from Any App.",
+		"builds": 1,
+		"latestVersion": "2.000",
+		"versions": [
+			{
+				"version": "2.000",
+				"shippedOn": "2026-12-21"
+			}
+		]
+	},
+	{
 		"iso": "2026-11-30",
 		"label": "Week of Nov 30–Dec 6, 2026",
 		"month": "Dec 2026",
