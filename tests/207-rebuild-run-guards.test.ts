@@ -301,6 +301,7 @@ describe("scripts address only the recorded pid", () => {
 	const ref = "(first process whose unix id is 4242)";
 
 	function refused(text: string, reason: string): void {
+		expect(lintScript(text, target)).not.toEqual([]);
 		expect(lintScript(text, target).join("; ")).toContain(reason);
 	}
 
@@ -382,6 +383,13 @@ describe("scripts address only the recorded pid", () => {
 		refused(
 			'tell application "System Events" to click button 1 of window 1 of (first process whose unix id is 999)',
 			"addresses pid 999, not the target pid 4242",
+		);
+	});
+
+	test("refuses a process filter that also matches another process", () => {
+		refused(
+			'tell application "System Events" to click button 1 of window 1 of (first process whose unix id is 4242 or name is "yen")',
+			"",
 		);
 	});
 
