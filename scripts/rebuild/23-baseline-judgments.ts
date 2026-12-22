@@ -217,7 +217,7 @@ export const JUDGMENTS: Judgment[] = [
 		recommendation: "opt-out",
 		reasoning:
 			"Ghostty binds none of these keys, so the fixed YEN shortcuts take no Ghostty default away. The 04-security.md table records the opt-out.",
-		table: "Command + Shift + B, O and S unbound",
+		table: "Command + Shift + B and O unbound",
 		decision: "opted-out",
 	},
 	// Menus.

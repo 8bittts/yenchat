@@ -394,7 +394,7 @@ describe("web client UI smoke", () => {
 				?.contains(document.getElementById("requirements")),
 		).toBe(true);
 		expect(document.getElementById("terminal-ide")?.textContent).toContain(
-			"Local Git changes",
+			"Your own tools",
 		);
 		const anchors = Array.from(
 			document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
