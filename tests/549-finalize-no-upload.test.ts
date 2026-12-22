@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import {
 	at,
 	calls,
+	commit,
 	contents,
 	DELTA,
 	environment,
@@ -111,7 +112,9 @@ describe("a run with --no-upload", () => {
 test("a run without the option creates the release and uploads each file", () => {
 	const r = finalize();
 	expect(r.status, r.out).toBe(0);
-	expect(calls()).toMatch(/^release create v9\.001 /m);
+	expect(calls()).toMatch(
+		new RegExp(`^release create v9\\.001 .*--target ${commit}\\b`, "m"),
+	);
 	for (const name of ["yen-9001.dmg", "yen-9001.dmg.sha256", DELTA])
 		expect(calls()).toMatch(
 			new RegExp(`^release upload v9\\.001 \\S+/${name} `, "m"),

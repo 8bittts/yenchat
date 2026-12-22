@@ -410,8 +410,10 @@ source "$REPO_ROOT/scripts/lib/finalize-cleanup.sh"
 
 describe("release finalization phases", () => {
 	test("declared finalization phases exist and parse in Bash", () => {
-		expect(readdirSync(finalizeRoot).sort()).toEqual(finalizePhases);
-		for (const phase of finalizePhases) {
+		// --publish runs 01-publish.sh in place of the phases that make the files.
+		const declared = [...finalizePhases, "01-publish.sh"].sort();
+		expect(readdirSync(finalizeRoot).sort()).toEqual(declared);
+		for (const phase of declared) {
 			const result = spawnSync("bash", ["-n", join(finalizeRoot, phase)], {
 				encoding: "utf8",
 			});

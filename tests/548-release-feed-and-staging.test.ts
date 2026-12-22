@@ -183,7 +183,15 @@ describe("the release commit", () => {
 		for (const name of ["version.sig", "yen-9001.dmg.sha256"])
 			put(`public/stable/${name}`, "x\n");
 		put("public/stable/appcast.xml", "yen-9001.dmg\n");
+		published("x");
 	};
+	/** GitHub serves this text as the checksum of the image. */
+	const published = (text: string) =>
+		put(
+			"bin/curl",
+			`#!/bin/bash\ncase "$*" in *releases/download/v9.001/yen-9001.dmg.sha256) echo '${text}' ;; *) exit 22 ;; esac\n`,
+			0o755,
+		);
 
 	beforeEach(() => {
 		copy(
@@ -209,6 +217,16 @@ describe("the release commit", () => {
 		const staged = git("diff", "--cached", "--name-only");
 		for (const path of written) expect(staged).toContain(path);
 		expect(run(VERIFY, "verify").status).toBe(0);
+	});
+
+	test("is not staged while GitHub does not serve its image", () => {
+		releaseFiles();
+		published("another");
+		const r = run("scripts/07-stage-release.sh");
+		expect(r.out).toContain("v9.001 is not published");
+		expect(r.out).not.toContain("push origin main");
+		expect(r.status).toBe(1);
+		expect(git("diff", "--cached", "--name-only")).toEqual([""]);
 	});
 
 	test("needs no version file that an earlier commit holds", () => {

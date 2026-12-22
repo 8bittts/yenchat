@@ -92,17 +92,23 @@ describe("a finalize phase reads a long answer to its end", () => {
 	const entitlements = (keys: string[]) => {
 		put(
 			"bin/codesign",
-			`#!/bin/bash\nprintf '%s\\n' ${keys.join(" ")}\n${FILLER}\n`,
+			`#!/bin/bash
+echo '<?xml version="1.0"?><plist version="1.0"><dict>${keys.map((key) => `<key>${key}</key><true/>`).join("")}</dict></plist><!--'
+${FILLER}
+echo '-->'
+`,
 			0o755,
 		);
 		return run([
 			"/bin/bash",
 			"-c",
-			`BUILD_PATH=x\n${slice(
-				"03-sign.sh",
-				"# Verify entitlements actually embedded",
-				"# Verify Sparkle helper entitlements",
-			)}`,
+			`BUILD_PATH=x REPO_ROOT='${repoRoot}' ENTITLEMENTS_PATH='${repoRoot}/yen-app/inherited/macos/YEN.entitlements'
+require_finalize_source() { :; }
+${slice(
+	"03-sign.sh",
+	"# Verify entitlements actually embedded",
+	"# Verify Sparkle helper entitlements",
+)}`,
 		]);
 	};
 
@@ -114,9 +120,18 @@ describe("a finalize phase reads a long answer to its end", () => {
 
 	test.each(ENTITLEMENTS)("an app without %s fails", (missing) => {
 		const r = entitlements(ENTITLEMENTS.filter((key) => key !== missing));
-		expect(r.out).toContain("not embedded");
+		expect(r.out).toContain("are not those of YEN.entitlements");
 		expect(r.status).toBe(1);
 	});
+
+	test.each(["cs.disable-library-validation", "get-task-allow"])(
+		"an app that also has %s fails",
+		(extra) => {
+			const r = entitlements([...ENTITLEMENTS, `com.apple.security.${extra}`]);
+			expect(r.out).toContain("are not those of YEN.entitlements");
+			expect(r.status).toBe(1);
+		},
+	);
 
 	const helper = (signature: string) => {
 		mkdirSync(
@@ -175,6 +190,25 @@ describe("a finalize phase reads a long answer to its end", () => {
 		expect(r.out).toContain("REACHED");
 		expect(r.status).toBe(0);
 	});
+});
+
+test("the staged release set is seen in a long list", () => {
+	const script = ".agents/skills/update-yen/scripts/verify-agent-work.sh";
+	put(script, readFileSync(join(repoRoot, script), "utf8"), 0o755);
+	put(
+		"bin/git",
+		`#!/bin/bash
+[ "$2" = --cached ] || exit 0
+printf 'public/stable/%s\\n' version.json version.sig appcast.xml yen-2000.dmg.sha256
+${FILLER}
+`,
+		0o755,
+	);
+	const r = run(["/bin/bash", at(script), "verify"]);
+	rmSync(at("bin/git"));
+	expect(r.out).not.toContain("[FAIL]");
+	expect(r.out.match(/\[PASS\] staged/g)).toHaveLength(4);
+	expect(r.status).toBe(0);
 });
 
 test("gate 05 refuses a forbidden word before a long rest, and sees a required one", () => {

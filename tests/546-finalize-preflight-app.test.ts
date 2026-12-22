@@ -119,7 +119,7 @@ beforeEach(() => {
 	// The compiled files of a real app; their own tests cover these checks.
 	put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
 	put("scripts/12-verify-vendor-audit.sh", 'echo "audited $1 $2"\n');
-	put("bin/gh", "#!/bin/bash\nexit 9\n", 0o755);
+	put("bin/gh", '#!/bin/bash\n[ "$1" = api ] && exit 0\nexit 9\n', 0o755);
 	put("bin/xcrun", "#!/bin/bash\necho history\n", 0o755);
 	put("tools/sparkle/bin/generate_keys", `#!/bin/bash\necho '${KEY}'\n`, 0o755);
 	put("tools/sparkle/bin/sign_update", "#!/bin/bash\nexit 9\n", 0o755);

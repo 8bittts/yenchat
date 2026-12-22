@@ -555,8 +555,10 @@ mac("the archive location", () => {
 const PHASES = "scripts/lib/finalize-build-phases";
 const signPhase = (): string =>
 	readFileSync(join(REPO_ROOT, PHASES, "03-sign.sh"), "utf8");
-const ENTITLEMENTS =
-	"com.apple.security.device.audio-input com.apple.security.personal-information.speech-recognition com.apple.security.personal-information.photos-library com.apple.security.automation.apple-events";
+const ENTITLEMENTS = join(
+	REPO_ROOT,
+	"yen-app/inherited/macos/YEN.entitlements",
+);
 
 interface Phase extends ReturnType<typeof fresh> {
 	run: (text?: string) => Ran;
@@ -586,10 +588,11 @@ function phaseCheckout(scanStatus = 0): Phase {
 		join(b.dir, "scripts/lib/build-paths.sh"),
 		`${library}\ncheck_archive_location() { :; }\n`,
 	);
-	copyFileSync(
-		join(REPO_ROOT, "scripts/lib/verify-decomposed-paths.py"),
-		join(b.dir, "scripts/lib/verify-decomposed-paths.py"),
-	);
+	for (const name of ["verify-decomposed-paths.py", "signature-utils.sh"])
+		copyFileSync(
+			join(REPO_ROOT, "scripts/lib", name),
+			join(b.dir, "scripts/lib", name),
+		);
 	const log = join(b.dir, "log");
 	const note = `note() { echo "$1 map=$(/usr/bin/nm -ap "${b.app}/${APP}" | grep -c ' OSO /') archive=$(find "${b.archive}" -name SHA256SUMS 2>/dev/null | wc -l | tr -d ' ')" >> "${log}"; }`;
 	put(
@@ -600,7 +603,7 @@ function phaseCheckout(scanStatus = 0): Phase {
 		...shim(
 			b.dir,
 			"codesign",
-			`case "$*" in *--entitlements*) echo "${ENTITLEMENTS}" ;; --verify*) ;; *) [ -s "${log}" ] && echo TeamIdentifier=TEAM || exec /usr/bin/codesign "$@" ;; esac`,
+			`case "$*" in *--entitlements*) cat "${ENTITLEMENTS}" ;; --verify*) ;; *) [ -s "${log}" ] && echo TeamIdentifier=TEAM || exec /usr/bin/codesign "$@" ;; esac`,
 		),
 		YEN_SYMBOL_ARCHIVE_DIR: b.archive,
 	};
@@ -609,7 +612,7 @@ function phaseCheckout(scanStatus = 0): Phase {
 		const program = [
 			"set -eo pipefail",
 			`cd "${b.dir}/yen-terminal"; REPO_ROOT="${b.dir}"; TEAM_ID=TEAM`,
-			`BUILD_PATH="${b.app}"; SYMBOLS_PATH="${b.symbols}"; ENTITLEMENTS_PATH=none`,
+			`BUILD_PATH="${b.app}"; SYMBOLS_PATH="${b.symbols}"; ENTITLEMENTS_PATH="${ENTITLEMENTS}"`,
 			'require_finalize_source() { [ -f "$1" ] || exit 1; }',
 			note,
 			'sign_with_retry() { note "sign $(basename "$1")"; }',
@@ -737,10 +740,12 @@ mac("the signing phase", () => {
 		const order = [...driver.matchAll(/^ {4}"(\d\d-[a-z]+\.sh)"$/gm)].map(
 			(m) => m[1] as string,
 		);
-		expect(order).toEqual(readdirSync(join(REPO_ROOT, PHASES)).sort());
+		// --publish has its own first phase, after which gate 05 has judged the files.
+		const all = readdirSync(join(REPO_ROOT, PHASES)).sort();
+		expect([...order, "01-publish.sh"].sort()).toEqual(all);
 		const sends =
 			/^(?!\s*#)(?!.*\(\) \{).*(ensure_github_release|upload_github_release_asset_retry|notarytool submit|gh release)/m;
-		const senders = order.filter((n) => {
+		const senders = all.filter((n) => {
 			// 02 only defines the functions; what calls them is a later phase.
 			const text = readFileSync(join(REPO_ROOT, PHASES, n), "utf8");
 			return sends.test(text.replace(/^\w+\(\) \{[\s\S]*?^\}$/gm, ""));

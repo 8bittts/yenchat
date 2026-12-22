@@ -12,6 +12,7 @@ import {
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, rmSync } from "node:fs";
 import {
+	APP,
 	at,
 	calls,
 	contents,
@@ -68,6 +69,16 @@ describe("the feed", () => {
 		expect(stops("ERROR: yen-9001.dmg is not")).toContain(cause);
 	});
 
+	test("does not pass with a delta that another key signed", () => {
+		const real = readFileSync(at("tools/sparkle/bin/generate_appcast"), "utf8");
+		put(
+			"tools/sparkle/bin/generate_appcast",
+			real.replace(/^signature=.*$/m, "signature=ZGVsdGE="),
+			0o755,
+		);
+		stops(`the signature of ${DELTA} is not by the key of the installed app`);
+	});
+
 	test("is not made for another image than version.json names", () => {
 		appendFileSync(
 			at(`${PHASES}/05-metadata.sh`),
@@ -118,6 +129,27 @@ test("a version.json signature that does not verify stops the run", () => {
 		`echo 'sparkle:edSignature="${Buffer.alloc(64).toString("base64")}" length="1"'`,
 	);
 	stops("version.json signature does not verify");
+});
+
+test("a packed app with a changed file is not signed", () => {
+	appendFileSync(at(`${APP}/Contents/Resources/bin/yen`), "more\n");
+	expect(stops("the app is not the one that pack.json names")).not.toContain(
+		"Computing checksum",
+	);
+});
+
+test("a commit that GitHub does not have stops the run before it signs", () => {
+	const gh = readFileSync(at("bin/gh"), "utf8");
+	put(
+		"bin/gh",
+		gh.replace(
+			'[ "$1" = api ] && {',
+			'[ "$1" = api ] && { echo "HTTP 422: No commit found" >&2; exit 1;',
+		),
+		0o755,
+	);
+	expect(stops("is not on GitHub")).not.toContain("Computing checksum");
+	expect(finalize("--no-upload", at("out")).status).toBe(0);
 });
 
 describe("a script that does not parse stops the run", () => {

@@ -414,7 +414,7 @@ exit "$ISSUES"
 			finalizeBuildPath,
 			...readdirSync(phaseDir).map((name) => join(phaseDir, name)),
 		];
-		expect(paths.length).toBe(8);
+		expect(paths.length).toBe(9);
 		const detector = readFileSync(detectFailuresPath, "utf8");
 
 		for (const path of paths) {
@@ -897,13 +897,12 @@ describe("release gate completeness", () => {
 		rmSync(dir, { recursive: true, force: true });
 	});
 
-	test("appcast signature is cryptographically verified, not grepped", () => {
+	test("the feed is judged by check-feed.ts, which verifies each signature", () => {
+		// tests/551 runs both: the judge, and the gate on a wrong feed.
 		const s = readFileSync(detectPath, "utf8");
-		expect(s).toContain("extract_sparkle_ed_signature");
 		expect(s).toMatch(
-			/verify_signed_file_with_public_key "\$RELEASE_DMG" "\$APPCAST_SIG" "\$PUB_KEY"/,
+			/if FEED_CHECK=\$\(bun "\$REPO_ROOT\/scripts\/release\/check-feed\.ts" [\s\S]*?else\n\s*fail "Appcast: \$FEED_CHECK"/,
 		);
-		expect(s).toContain("Appcast EdDSA signature does not verify");
 	});
 
 	test("Sparkle.framework absence is a failure, not a skip", () => {

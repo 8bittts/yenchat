@@ -23,9 +23,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { manifestSha256 } from "../../scripts/rebuild/lib/capture-input";
 
-const repoRoot = join(import.meta.dir, "../..");
-const APP = "pack/YEN.app";
+export const repoRoot = join(import.meta.dir, "../..");
+export const APP = "pack/YEN.app";
 export const PHASES = "scripts/lib/finalize-build-phases";
 const FINALIZE = "yen-terminal/customizations/finalize-build.sh";
 export const GENERATOR = "yen-terminal/customizations/generate-appcast.sh";
@@ -35,7 +36,7 @@ export const IMAGE = "image of 9.001\n";
 // A key made for this run signs in place of the release key.
 const pair = generateKeyPairSync("ed25519");
 const keyPem = pair.privateKey.export({ type: "pkcs8", format: "pem" });
-const publicKey = pair.publicKey
+export const publicKey = pair.publicKey
 	.export({ type: "spki", format: "der" })
 	.subarray(-32)
 	.toString("base64");
@@ -46,7 +47,7 @@ export function removeReleases() {
 }
 
 let root = "";
-let commit = "";
+export let commit = "";
 export const at = (path: string) => join(root, path);
 export function put(path: string, text: string, mode = 0o644) {
 	mkdirSync(dirname(at(path)), { recursive: true });
@@ -74,6 +75,7 @@ function putTools() {
 	tool(
 		"bin/gh",
 		`echo "$*" >> '${at("calls")}'
+[ "$1" = api ] && { echo "\${2##*/}"; exit 0; }
 case "$2" in
 	view) echo "release not found" >&2; exit 1 ;;
 	list) echo v9.000 ;;
@@ -114,8 +116,9 @@ console.log(\`sparkle:edSignature="\${sign(null, data, readFileSync("${at("key.p
 		"tools/sparkle/bin/generate_appcast",
 		`while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; [ "$1" = --download-url-prefix ] && prefix="$2"; shift; done
 printf 'delta' > "$1/${DELTA}"
+signature=$('${at("tools/sparkle/bin/sign_update")}' "$1/${DELTA}" | sed 's/.*edSignature="\\([^"]*\\)".*/\\1/')
 cat > "$out" <<XML
-<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>9001</sparkle:version><sparkle:deltas><enclosure url="\${prefix}${DELTA}" sparkle:deltaFrom="9000" length="5" sparkle:edSignature="ZGVsdGE=" /></sparkle:deltas></item></channel></rss>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>9001</sparkle:version><sparkle:deltas><enclosure url="\${prefix}${DELTA}" sparkle:deltaFrom="9000" length="5" sparkle:edSignature="$signature" /></sparkle:deltas></item></channel></rss>
 XML`,
 	);
 }
@@ -126,6 +129,9 @@ export function makeRelease() {
 	temps.push(root);
 	for (const path of [
 		"scripts/lib",
+		"scripts/release/check-feed.ts",
+		"scripts/release/check-packed-app.ts",
+		"scripts/rebuild/lib",
 		"lib/release-notes",
 		"yen-cli/lib",
 		FINALIZE,
@@ -162,10 +168,14 @@ DMG_PATH="$RELEASE_DIR/$DMG_FILENAME"
 printf '${IMAGE.trim()}\\n' > "$DMG_PATH"
 `,
 	);
-	put(`${APP}/Contents/MacOS/yen`, "x\n", 0o755);
-	put(`${APP}/Contents/Resources/bin/yen`, "x\n", 0o755);
+	put(`${APP}/Contents/MacOS/yen`, "#!/bin/bash\n", 0o755);
+	put(`${APP}/Contents/Resources/bin/yen`, "#!/bin/bash\n", 0o755);
 	put(`${APP}/Contents/Info.plist`, infoPlist());
 	put("volume/YEN/YEN.app/Contents/Info.plist", infoPlist());
+	put(
+		"rebuild/build/candidate/pack.json",
+		`${JSON.stringify({ commit, manifest_sha256: manifestSha256(at(APP)) })}\n`,
+	);
 	const generator = readFileSync(at(GENERATOR), "utf8");
 	put(GENERATOR, generator.replaceAll("/Volumes/YEN", at("volume/YEN")), 0o755);
 
