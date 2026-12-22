@@ -407,7 +407,7 @@ enum PersistentSessions {
         PaneSessionRecords.setLive(paneID, true)
     }
 
-    /// True when the pane runs inside a live session, which survives a quit.
+    /// True when the pane's session has a socket on disk, dead or alive.
     nonisolated static func hasSession(_ paneID: UUID, socketDirectory: String = socketDirectory()) -> Bool {
         FileManager.default.fileExists(atPath: socketPath(for: paneID, socketDirectory: socketDirectory))
     }
@@ -442,7 +442,7 @@ enum PersistentSessions {
     nonisolated static func quitKillsProcess(
         needsConfirmQuit: Bool,
         paneID: UUID,
-        hasSession: (UUID) -> Bool = { hasSession($0) },
+        hasSession: (UUID) -> Bool = { sessionAnswers($0, socketDirectory: socketDirectory()) },
         isRemote: (UUID) -> Bool = { RemotePanes.identity(for: $0) != nil }
     ) -> Bool {
         needsConfirmQuit && !hasSession(paneID) && !isRemote(paneID)

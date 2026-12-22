@@ -79,7 +79,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   An existing directory loses group and other access when the app claims a pane or sweeps, and when the CLI starts; each of the three is changed only when it is a real directory the user owns, never through a symlink, nothing is ever made more open, and a failed repair never stops a session.
 - Closing a pane ends its session: `paneLeftTree` checks once undo can no longer bring the pane back and kills the session unless a terminal window holds it again.
   Ghostty can keep a closed pane alive long after that, so `SurfaceView.deinit` is only the fast path.
-- Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes with a live session (`quitKillsProcess`).
+- Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes whose session answers (`quitKillsProcess`, `tests/497-quit-asks-about-a-dead-session.test.ts`).
   A pane closed inside the undo window before the quit is the exception: `endDepartedPanes` ends its session first, because the delayed check never runs after a quit and the session would reopen in a window at the next launch.
 - A restored pane whose session died gets a fresh shell in its saved directory, because `zmx attach` creates a missing session.
   A restart of the Mac leaves the dead session's socket on disk; `sessionAnswers` connects to it, and a refused connection makes the pane a new one: it records the current zmx build, and with the preference off it gets no session (`tests/508-session-stale-socket.test.ts`).
