@@ -635,7 +635,7 @@ const INVENTORY: Record<string, Ruling> = {
 		...and(
 			suites("IntentPermissionTests"),
 			"run scripts/manual/15-verify-applescript.sh",
-			"run scripts/manual/40-check-app-intents.swift",
+			"person: run each YEN action once in Shortcuts",
 		),
 		text: {
 			contract: "App Intents and AppleScript commands work",

@@ -4,8 +4,9 @@
 //
 // Run it in a disposable macOS guest, beside a running YEN with
 // `macos-shortcuts = allow` in config.yen. macOS answers only when:
-// - Automation Mode is on: `automationmodetool
-//   enable-automationmode-without-authentication` asks an administrator once.
+// - Automation Mode is on. This tool does not turn it on, and `automationmodetool
+//   enable-automationmode-without-authentication` only drops the password that
+//   turning it on needs. So no run has passed yet.
 // - this tool is signed by the same team as the app.
 // It opens and closes terminals, so never point it at a YEN that you use.
 //

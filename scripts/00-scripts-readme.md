@@ -141,7 +141,7 @@ Manual utilities, outside the release and vendor gates:
 | `manual/37-check-token-panel-position.swift <pid>`                             | Token overview stays by its menu bar item (`09-quality.md`)      |
 | `manual/38-check-update-menu.sh <pid>`                                         | One Check for Updates… request in a running copy                 |
 | `manual/39-build-app-icns.sh [--check]`                                        | Builds `Yen.icns` from the icon PNGs, or fails when it differs   |
-| `manual/40-check-app-intents.swift <bundle id> <folder>`                       | Runs each Shortcuts action once in a guest, with no person       |
+| `manual/40-check-app-intents.swift <bundle id> <folder>`                       | Runs each Shortcuts action if Automation Mode is on; unproven    |
 
 ## Rebuild
 
