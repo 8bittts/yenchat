@@ -373,4 +373,27 @@ describe("a guest run always removes its clone", () => {
 		expect(error).toContain("pull of capture.json exited 1");
 		expect(await child.exited).toBe(1);
 	}, 30_000);
+
+	// The upgrade run booted its guest and then failed, because the fixture home
+	// of the run before it was still in the work folder.
+	test("and the fixture home is built anew in a work folder used before", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-208-ssh-"));
+		scratch.push(dir);
+		const runner = join(import.meta.dir, "../scripts/rebuild/28-guest-run.ts");
+		const child = Bun.spawn(
+			[
+				process.execPath,
+				"-e",
+				`const { pushFixture } = await import(${JSON.stringify(runner)});
+				const ctx = { target: "dev@build-host", clone: "yen-run-t1", work: ${JSON.stringify(dir)}, steps: [], params: { runId: "t1", fixture: "current", config: [] } };
+				for (const _ of [1, 2]) try { pushFixture(ctx); } catch (e) { console.log(e.message); }`,
+			],
+			{ env: stubSsh(dir), stderr: "pipe" },
+		);
+		// The stand-in's fixture step says nothing of the build path, which is the
+		// last thing the function looks at.
+		expect(await new Response(child.stdout).text()).toBe(
+			"fixture build path left in the guest copy\n".repeat(2),
+		);
+	}, 60_000);
 });
