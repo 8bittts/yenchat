@@ -29,7 +29,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
-import { unpack } from "../scripts/rebuild/08-candidate-gates";
+import { stageInputs, unpack } from "../scripts/rebuild/08-candidate-gates";
 import { commitVendorPins } from "../scripts/rebuild/lib/build-root";
 import {
 	type CandidateArchive,
@@ -72,6 +72,7 @@ import {
 	stripList,
 } from "../scripts/rebuild/lib/candidate-gates-strip";
 import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 
 // One audit starts lipo for every file, which takes seconds on a busy Mac.
@@ -774,6 +775,25 @@ describe("the authored tables", () => {
 				return p.startsWith(NOTICES) && !existsSync(join(REPO_ROOT, p));
 			});
 		expect(absent).toEqual([]);
+	});
+});
+
+describe("the inputs a run stages", () => {
+	test("hold what the notice and pin gates read", () => {
+		const engine = "yen-terminal/ghostty/macos/YENKit.xcframework";
+		if (
+			!requireGeneratedPath(
+				join(REPO_ROOT, engine),
+				"the staged inputs of the candidate gates",
+				"run scripts/10-update-ghostty.sh",
+			)
+		)
+			return;
+		const scratch = tempDir("inputs");
+		const ctx = contextFor(scratch, join(scratch, "YEN.app"));
+		stageInputs(ctx.inputs);
+		expect(runGate("notice-pins", ctx)).toEqual([]);
+		expect(runGate("source-notices", ctx)).toEqual([]);
 	});
 });
 

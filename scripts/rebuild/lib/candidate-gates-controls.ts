@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { GateContext } from "./candidate-gates-run";
+import { REPO_ROOT } from "./host";
 
 export interface Control {
 	id: string;
@@ -261,8 +262,12 @@ const SPARKLE_PIN =
 export const CREDENTIAL = ["AK", "IA", "Q7".repeat(8)].join("");
 const UPSTREAM_ID = "com.mitchellh.ghostty";
 const CACHE_PATH = "/src/.zig-global-cache/p/x";
+const RESOURCE_LIST = "scripts/lib/bundle-required-resources.txt";
+const listed = readFileSync(join(REPO_ROOT, RESOURCE_LIST), "utf8")
+	.split("\n")
+	.filter((line) => /^[^#\s]/.test(line)).length;
 const listFailure = (failed: number): string =>
-	`${failed} of 37 required resource entries failed; the list is <repo>/scripts/lib/bundle-required-resources.txt`;
+	`${failed} of ${listed} required resource entries failed; the list is <repo>/${RESOURCE_LIST}`;
 
 /** The name may stand in a notice only while the notice is the tracked file. */
 const noticeAllowance = (name: string): string =>
@@ -271,10 +276,10 @@ const noticeAllowance = (name: string): string =>
 const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	{
 		id: "missing-notice",
-		change: "remove the fd notice",
-		...remove(`${RES}/Notices/fd.txt`),
+		change: "remove the zmx notice",
+		...remove(`${RES}/Notices/zmx.txt`),
 		expect: {
-			"bundled-notices": [`license notice not bundled: ${RES}/Notices/fd.txt`],
+			"bundled-notices": [`license notice not bundled: ${RES}/Notices/zmx.txt`],
 		},
 	},
 	{
@@ -305,16 +310,16 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	},
 	{
 		id: "missing-tool",
-		change: "remove the vendored fd",
-		...remove(`${BIN}/fd`),
-		expect: { "vendor-audit": ["Bundled app missing binary: fd"] },
+		change: "remove the vendored zmx",
+		...remove(`${BIN}/zmx`),
+		expect: { "vendor-audit": ["Bundled app missing binary: zmx"] },
 	},
 	{
 		id: "changed-tool",
-		change: "change one byte of the code of the vendored fd",
-		...on(`${BIN}/fd`, flipCode),
+		change: "change one byte of the code of the vendored zmx",
+		...on(`${BIN}/zmx`, flipCode),
 		expect: {
-			"vendor-audit": ["Bundled binary differs from its baseline pin: fd"],
+			"vendor-audit": ["Bundled binary differs from its baseline pin: zmx"],
 		},
 	},
 	{
@@ -330,7 +335,7 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	{
 		id: "undeclared-tool",
 		change: "add a Mach-O file that no list names to Resources/bin",
-		...on(`${BIN}/extra-tool`, (f, dir) => copyTo(join(dir, BIN, "fd"), f)),
+		...on(`${BIN}/extra-tool`, (f, dir) => copyTo(join(dir, BIN, "zmx"), f)),
 		expect: {
 			"vendor-audit": [
 				`Undeclared Mach-O file in the bundle: ${BIN}/extra-tool`,
@@ -343,7 +348,9 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	{
 		id: "undeclared-macho",
 		change: "add a Mach-O file that no list names to Resources/lib",
-		...on(`${RES}/lib/extra-tool`, (f, dir) => copyTo(join(dir, BIN, "fd"), f)),
+		...on(`${RES}/lib/extra-tool`, (f, dir) =>
+			copyTo(join(dir, BIN, "zmx"), f),
+		),
 		expect: {
 			"vendor-audit": [
 				`Undeclared Mach-O file in the bundle: ${RES}/lib/extra-tool`,
@@ -352,13 +359,13 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	},
 	{
 		id: "undeclared-architecture",
-		change: "add an x86_64 slice to the vendored fd",
-		...on(`${BIN}/fd`, addIntelSlice),
+		change: "add an x86_64 slice to the vendored zmx",
+		...on(`${BIN}/zmx`, addIntelSlice),
 		expect: {
 			"bundle-arch": [
-				`Mach-O file is not arm64-only: ${BIN}/fd (archs: x86_64 arm64)`,
+				`Mach-O file is not arm64-only: ${BIN}/zmx (archs: x86_64 arm64)`,
 			],
-			"vendor-audit": ["Bundled app binary is not arm64-only: fd"],
+			"vendor-audit": ["Bundled app binary is not arm64-only: zmx"],
 		},
 	},
 	{
@@ -478,16 +485,16 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	},
 	{
 		id: "unapproved-identifier",
-		change: "remove the allowlist rule for the names in ya",
+		change: "remove the allowlist rule for the names in yazi",
 		paths: [],
 		apply: (_dir, ctx) => {
 			const path = join(ctx.scratch, "tmp/allowlist.txt");
 			copyFileSync(ctx.allowlist, path);
-			replaceIn(path, /^.*Resources\/bin\/ya:.*\n/m, "");
+			replaceIn(path, /^.*Resources\/bin\/yazi:.*\n/m, "");
 			return path;
 		},
 		expect: {
-			fingerprints: [`binary:ghostty|app:${BIN}/ya|<long sample>`],
+			fingerprints: [`binary:ghostty|app:${BIN}/yazi|<long sample>`],
 		},
 	},
 	{
@@ -568,11 +575,11 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 const INPUT_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	{
 		id: "source-missing-notice",
-		change: "remove the fd notice from the sources",
-		...remove(`${SOURCE_NOTICES}/fd.txt`),
+		change: "remove the zmx notice from the sources",
+		...remove(`${SOURCE_NOTICES}/zmx.txt`),
 		expect: {
 			"source-notices": [
-				`license notice missing for a vendored component: ${SOURCE_NOTICES}/fd.txt`,
+				`license notice missing for a vendored component: ${SOURCE_NOTICES}/zmx.txt`,
 			],
 		},
 	},
@@ -586,27 +593,27 @@ const INPUT_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	},
 	{
 		id: "input-missing",
-		change: "remove the vendored fd from the inputs",
-		...remove(`${VENDOR}/fd/fd`),
+		change: "remove the vendored zmx from the inputs",
+		...remove(`${VENDOR}/zmx/zmx`),
 		expect: {
-			"vendored-inputs": ["declared input vendor/fd/fd was not provided"],
+			"vendored-inputs": ["vendored zmx/zmx is missing"],
 		},
 	},
 	{
 		id: "input-bad-hash",
-		change: "change one byte of the vendored fd in the inputs",
-		...on(`${VENDOR}/fd/fd`, flipCode),
+		change: "change one byte of the vendored zmx in the inputs",
+		...on(`${VENDOR}/zmx/zmx`, flipCode),
 		expect: {
-			"vendored-inputs": ["input vendor/fd/fd has another digest"],
+			"vendored-inputs": ["vendored zmx/zmx has another digest"],
 		},
 	},
 	{
 		id: "input-undeclared",
-		change: "add a tool that the manifest does not declare to the inputs",
-		...on(`${VENDOR}/fd/extra-tool`, (f, dir) =>
-			copyTo(join(dir, VENDOR, "fd/fd"), f),
+		change: "add a file that no baseline pins to the inputs",
+		...on(`${VENDOR}/zmx/extra-tool`, (f, dir) =>
+			copyTo(join(dir, VENDOR, "zmx/zmx"), f),
 		),
-		expect: { "vendored-inputs": ["undeclared input vendor/fd/extra-tool"] },
+		expect: { "vendored-inputs": ["vendored zmx/extra-tool has no pin"] },
 	},
 	{
 		id: "engine-missing",

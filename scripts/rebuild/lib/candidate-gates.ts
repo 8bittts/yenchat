@@ -200,7 +200,7 @@ export const PROPERTIES: Property[] = [
 			"debug-symbols",
 			"composed-name",
 		],
-		"No Mach-O section outside the app executable holds a compiler cache path, and YEN's own executables hold no home folder path and no absolute path in a symbol table. The upstream builds of fd and rg hold their builder's home folder, and the scan does not look for one there. No path name is composed, so the HFS+ release image stores the names that the signature seals.",
+		"No Mach-O section outside the app executable holds a compiler cache path, and YEN's own executables hold no home folder path and no absolute path in a symbol table. The upstream build of yazi holds its builder's home folder, and the scan does not look for one there. No path name is composed, so the HFS+ release image stores the names that the signature seals.",
 	),
 	judged(
 		"secret-values",
@@ -224,7 +224,7 @@ export const PROPERTIES: Property[] = [
 		"required-resources",
 		["required-resources"],
 		["missing-resource"],
-		"The 37 listed resource paths are present.",
+		"Every listed resource path is present.",
 	),
 	judged(
 		"vendor-missing-input",

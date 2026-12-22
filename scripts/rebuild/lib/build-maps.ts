@@ -75,7 +75,7 @@ export interface VendoredCopy {
 /**
  * The bundle's vendored binaries against the root's input copies (`copy`, by
  * path under the vendor folder): each copy's digest must be the pin of the
- * commit the root built (`pins`, from `pinnedVendorDigests`), and the bundled
+ * commit the root built (`pins`, from `commitVendorPins`), and the bundled
  * file must have exactly the copy's (architecture, UUID) pairs, because the
  * release signs it again and its digest is another one.
  */

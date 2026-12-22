@@ -48,7 +48,6 @@ import {
 	hostToolFindings,
 	inputFindings,
 	layoutOf,
-	pinnedVendorDigests,
 	type ReferencePins,
 	ROOT_MARKER,
 	ROOT_SETTINGS,
@@ -99,40 +98,15 @@ describe("the declared-inputs manifest", () => {
 		const key = readJson<{ app: { info_plist: { SUPublicEDKey: string } } }>(
 			"rebuild/captures/reference-artifact.json",
 		).app.info_plist.SUPublicEDKey;
-		const vendored = manifest.files
-			.filter((f) => f.role === "vendored")
-			.map((f) => ({
-				path: f.name.replace(/^vendor\//, ""),
-				sha256: f.sha256,
-			}));
 		const derived = declaredInputsFrom(
 			ref,
 			sha256(gitShow(ref.release.record_commit, ref.release.record_path)),
-			vendored,
 			sha256(key),
 			readJson<{ tools: HostTool[] }>(HOST_TOOLS_TRACE).tools,
 		);
 		expect(canonicalJson(derived)).toBe(
 			readFileSync(join(REPO_ROOT, DECLARED_INPUTS), "utf8"),
 		);
-	});
-
-	test("every pinned vendored binary carries its reference digest", () => {
-		for (const [path, digest] of pinnedVendorDigests(ref)) {
-			expect(
-				manifest.files.find((f) => f.name === `vendor/${path}`)?.sha256,
-			).toBe(digest);
-		}
-	});
-
-	test("a vendored binary with another digest is refused when the manifest is derived", () => {
-		const vendored = pinnedVendorDigests(ref).map(([path, digest]) => ({
-			path,
-			sha256: path === "fd/fd" ? "0".repeat(64) : digest,
-		}));
-		expect(() =>
-			declaredInputsFrom(ref, "a".repeat(64), vendored, "b", []),
-		).toThrow("vendored fd/fd does not carry its pinned digest");
 	});
 
 	const exact = manifest.files.map((f) => ({ name: f.name, sha256: f.sha256 }));

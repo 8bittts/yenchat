@@ -58,11 +58,12 @@ import {
 	unstrippedFingerprints,
 } from "./lib/candidate-gates-controls";
 import {
+	BASELINES,
 	type GateContext,
 	type GateRun,
 	runGates,
+	SWIFT_PINS,
 	sandboxed,
-	VENDORS,
 } from "./lib/candidate-gates-run";
 import { stripCopy } from "./lib/candidate-gates-strip";
 import { bundleManifest } from "./lib/candidate-root-build";
@@ -91,11 +92,9 @@ function linkAllBut(from: string, to: string, left: string): void {
 }
 
 /** The inputs the input gates read, at their repository paths under `dir`. */
-function stageInputs(dir: string): void {
-	for (const v of VENDORS) {
-		const baseline = `yen-terminal/.${v}-baseline`;
-		clone(join(REPO_ROOT, baseline), join(dir, baseline));
-	}
+export function stageInputs(dir: string): void {
+	for (const file of [...BASELINES, SWIFT_PINS])
+		clone(join(REPO_ROOT, file), join(dir, file));
 	const custom = "yen-terminal/customizations";
 	clone(join(REPO_ROOT, custom), join(dir, custom));
 	linkAllBut(join(REPO_ROOT, ENGINE), join(dir, ENGINE), "macos");

@@ -24,10 +24,7 @@ import {
 	toolsFolder,
 } from "../scripts/rebuild/54-tracked-build";
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
-import {
-	pinnedVendorDigests,
-	vendoredPinsSha256,
-} from "../scripts/rebuild/lib/build-root";
+import { vendoredPinsSha256 } from "../scripts/rebuild/lib/build-root";
 import {
 	engineAdmission,
 	type LibraryStructure,
@@ -820,9 +817,7 @@ describe("record judge", () => {
 	});
 
 	test("a root built with the reference zmx for a commit that pins another zmx fails", () => {
-		const reference = pinnedVendorDigests(
-			JSON.parse(readFileSync(join(ROOT, "rebuild/reference.json"), "utf8")),
-		);
+		const reference: [string, string][] = [["zmx/zmx", "b".repeat(64)]];
 		const commit = reference.map(([p, d]): [string, string] =>
 			p === "zmx/zmx" ? [p, "c".repeat(64)] : [p, d],
 		);

@@ -70,26 +70,14 @@ export const ARCHIVE_NAMES = {
 	zmx: "zmx.tar.gz",
 } as const;
 
-/**
- * The manifest from the reference pins, the release record's digest and the
- * vendored files (path relative to the vendor folder, digest). Each pinned
- * vendored binary must carry its pinned digest.
- */
+/** The manifest from the reference pins and the release record's digest. */
 export function declaredInputsFrom(
 	ref: ReferencePins,
 	releaseRecordSha256: string,
-	vendored: { path: string; sha256: string }[],
 	sparkleKeySha256: string,
 	hostTools: HostTool[],
 ): DeclaredInputs {
 	const zmx = ref.vendors.zmx ?? {};
-	const vendoredDigest = new Map(vendored.map((v) => [v.path, v.sha256]));
-	for (const [path, expected] of pinnedVendorDigests(ref)) {
-		if (vendoredDigest.get(path) !== expected)
-			throw new Error(
-				`vendored ${path} does not carry its pinned digest from rebuild/reference.json`,
-			);
-	}
 	const files: DeclaredFile[] = [
 		{
 			name: ARCHIVE_NAMES.engine,
@@ -107,11 +95,6 @@ export function declaredInputsFrom(
 			sha256: releaseRecordSha256,
 		},
 		{ name: "SUPublicEDKey", role: "sparkle-key", sha256: sparkleKeySha256 },
-		...vendored.map((v) => ({
-			name: `vendor/${v.path}`,
-			role: "vendored" as const,
-			sha256: v.sha256,
-		})),
 	];
 	return {
 		schema: 1,
@@ -146,62 +129,53 @@ export function declaredInputsFrom(
 	};
 }
 
-/** Each pinned vendored binary: its tool, its path under the vendor folder, and the field that pins it. */
-const PINNED_VENDOR_FILES: [string, string, string][] = [
-	["btop", "btop/btop", "output_sha256"],
-	["fastfetch", "fastfetch/fastfetch", "output_sha256"],
-	["fd", "fd/fd", "output_sha256"],
-	["lazygit", "lazygit/lazygit", "output_sha256"],
-	["ripgrep", "ripgrep/rg", "output_sha256"],
-	["yazi", "yazi/yazi", "output_sha256"],
-	["yazi", "yazi/ya", "companion_output_sha256"],
-	["zmx", "zmx/zmx", "output_sha256"],
-];
+/** The vendor roster every release script reads. */
+export const VENDOR_ROSTER = "scripts/lib/vendor-manifest.sh";
 
-/**
- * The vendored binaries a set of vendor pins names, by path under the vendor
- * folder. A reference root reads the pins from rebuild/reference.json; a
- * candidate root reads them from its commit's baseline files (`baselineVendors`).
- */
-export function pinnedVendorDigests(
-	pins: Pick<ReferencePins, "vendors">,
-): [string, string][] {
-	const out: [string, string][] = [];
-	for (const [vendor, path, field] of PINNED_VENDOR_FILES) {
-		const digest = pins.vendors[vendor]?.[field];
-		if (!digest) throw new Error(`the vendor pins name no ${path}`);
-		out.push([path, digest]);
-	}
-	return out;
+/** Each tool of the roster with its binary; the engine source has an empty one. */
+export function rosterVendors(
+	roster: string,
+): { tool: string; binary: string }[] {
+	return [...roster.matchAll(/^\s*"([a-z0-9-]+)\|(.*)"$/gm)].map((m) => ({
+		tool: m[1] as string,
+		binary: (m[2] as string).split("|")[4] ?? "",
+	}));
 }
 
+export const baselinePath = (tool: string): string =>
+	`yen-terminal/.${tool}-baseline`;
+
 /**
- * The vendor pins of a commit: each tool's `yen-terminal/.<tool>-baseline`
- * (`key=value` lines), read through `read` from the commit's objects. A
- * missing file fails.
+ * The vendored binaries a tree pins, by path under the vendor folder: each
+ * binary of the roster with the `output_sha256` of its tool's baseline file.
+ * A missing file, or one without the digest, throws.
  */
-export function baselineVendors(
-	read: (tool: string) => string | null,
-): Record<string, Record<string, string>> {
-	const vendors: Record<string, Record<string, string>> = {};
-	for (const tool of new Set(PINNED_VENDOR_FILES.map(([t]) => t))) {
-		const text = read(tool);
-		if (text === null)
-			throw new Error(`the commit has no yen-terminal/.${tool}-baseline`);
-		const fields: Record<string, string> = {};
-		for (const line of text.split("\n")) {
-			const m = /^([a-z0-9_]+)=(.*)$/.exec(line.trim());
-			if (m?.[1] && m[2] !== undefined) fields[m[1]] = m[2];
-		}
-		vendors[tool] = fields;
-	}
-	return vendors;
+export function vendorPins(
+	read: (path: string) => string | null,
+): [string, string][] {
+	const need = (path: string): string => {
+		const text = read(path);
+		if (text === null) throw new Error(`the commit has no ${path}`);
+		return text;
+	};
+	const vendored = rosterVendors(need(VENDOR_ROSTER)).filter((v) => v.binary);
+	if (vendored.length === 0)
+		throw new Error(`${VENDOR_ROSTER} names no vendored binary`);
+	return vendored.map(({ tool, binary }) => {
+		const path = `${tool}/${binary}`;
+		const digest = /^output_sha256=([0-9a-f]{64})$/m.exec(
+			need(baselinePath(tool)),
+		)?.[1];
+		if (!digest)
+			throw new Error(`${baselinePath(tool)} pins no digest for ${path}`);
+		return [path, digest];
+	});
 }
 
 /**
  * The vendored folder (`provided`, paths under it) against pins: each pinned
- * binary present with its digest, and no tool folder without a pin. Files
- * the pins do not name (a tool's `.version`) are not judged.
+ * binary present with its digest, and no other file but the `.version` a
+ * pinned tool's updater writes.
  */
 export function vendoredPinFindings(
 	pins: [string, string][],
@@ -215,14 +189,13 @@ export function vendoredPinFindings(
 		else if (actual !== digest)
 			out.push(`vendored ${path} has digest ${actual}, its pin is ${digest}`);
 	}
-	const tools = new Set(pins.map(([path]) => path.split("/")[0]));
-	const unknown = new Set(
-		provided
-			.map((p) => p.name.split("/")[0] ?? "")
-			.filter((tool) => !tools.has(tool)),
+	const known = new Set(
+		pins.flatMap(([path]) => [path, `${path.split("/")[0]}/.version`]),
 	);
-	for (const tool of [...unknown].sort())
-		out.push(`vendored tool ${tool} has no pin`);
+	for (const { name } of provided.toSorted((a, b) =>
+		a.name < b.name ? -1 : 1,
+	))
+		if (!known.has(name)) out.push(`vendored ${name} has no pin`);
 	return out;
 }
 
@@ -242,42 +215,16 @@ export function rootVendoredMap(
 		.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/**
- * The manifest's vendored files as a candidate is judged by: each pinned
- * binary (`vendor/<path>`) takes its commit pin, every other vendored file
- * keeps its declared digest. A pin the manifest does not declare throws.
- */
-export function pinnedVendoredFiles(
-	files: DeclaredFile[],
-	pins: [string, string][],
-): DeclaredFile[] {
-	const vendored = files.filter((f) => f.role === "vendored");
-	const byName = new Map(
-		pins.map(([path, digest]) => [`vendor/${path}`, digest]),
-	);
-	for (const name of byName.keys())
-		if (!vendored.some((f) => f.name === name))
-			throw new Error(`the manifest declares no vendored ${name}`);
-	return vendored.map((f) => ({
-		...f,
-		sha256: byName.get(f.name) ?? f.sha256,
-	}));
-}
-
 /** The vendor pins at `commit` of the repository at `repo`, read from its objects. */
 export function commitVendorPins(
 	repo: string,
 	commit: string,
 ): [string, string][] {
-	return pinnedVendorDigests({
-		vendors: baselineVendors((tool) => {
-			const r = spawnSync(
-				"git",
-				["-C", repo, "show", `${commit}:yen-terminal/.${tool}-baseline`],
-				{ encoding: "utf8" },
-			);
-			return r.status === 0 ? r.stdout : null;
-		}),
+	return vendorPins((path) => {
+		const r = spawnSync("git", ["-C", repo, "show", `${commit}:${path}`], {
+			encoding: "utf8",
+		});
+		return r.status === 0 ? r.stdout : null;
 	});
 }
 

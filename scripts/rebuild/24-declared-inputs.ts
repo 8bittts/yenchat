@@ -1,37 +1,24 @@
 // Write the declared inputs of a clean root (`_docs/16-rebuild.md` →
-// Clean-root builds and maps) from the reference pins, the vendored tree and
-// the committed host-tools trace. `86-candidate-root.ts`, the audit and the
+// Clean-root builds and maps) from the reference pins and the committed
+// host-tools trace. `86-candidate-root.ts`, the audit and the
 // candidate gates read the engine pin and the inputs' digest from it.
 //
-// Usage: bun scripts/rebuild/24-declared-inputs.ts [--check] [--vendor <dir>]
-// --vendor names the vendored folder; the default is the live one.
+// Usage: bun scripts/rebuild/24-declared-inputs.ts [--check]
 // Prints RAN|declared-inputs|..., or FAIL and exit 1.
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import {
 	DECLARED_INPUTS,
 	type DeclaredInputs,
 	declaredInputsFrom,
-	digestTree,
 	HOST_TOOLS_TRACE,
 	type HostTool,
 	type ReferencePins,
 } from "./lib/build-root";
 import { writeOrCheck } from "./lib/exit-data";
-import { argValue, gitShow, REPO_ROOT } from "./lib/host";
-
-const VENDOR_DIR = "yen-terminal/customizations/vendor";
-
-/** `--vendor <dir>`, or the live vendor folder; each pinned binary must carry its pin from rebuild/reference.json. */
-function vendorDir(): string {
-	const arg = argValue("--vendor");
-	if (arg === undefined) return join(REPO_ROOT, VENDOR_DIR);
-	if (!existsSync(arg) || !statSync(arg).isDirectory())
-		throw new Error(`--vendor ${arg} is not a folder`);
-	return realpathSync(arg);
-}
+import { gitShow, REPO_ROOT } from "./lib/host";
 
 function reference(): ReferencePins {
 	return JSON.parse(
@@ -66,10 +53,6 @@ function manifestFromRepo(): DeclaredInputs {
 	return declaredInputsFrom(
 		ref,
 		sha256(record),
-		digestTree(vendorDir()).map((f) => ({
-			path: f.name,
-			sha256: f.sha256,
-		})),
 		sha256(sparkleKey()),
 		tracedTools(),
 	);

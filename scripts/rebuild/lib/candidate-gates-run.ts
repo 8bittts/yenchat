@@ -14,14 +14,15 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
+	baselinePath,
 	commitVendorPins,
-	DECLARED_INPUTS,
-	type DeclaredInputs,
 	digestTree,
-	inputFindings,
-	pinnedVendoredFiles,
+	rosterVendors,
+	VENDOR_ROSTER,
+	vendoredPinFindings,
 } from "./build-root";
 import { CANDIDATE_RECORD } from "./candidate-root-build";
+import { REPO_ROOT } from "./host";
 import { type EngineDecl, engineFindings } from "./tracked-host";
 
 const DETECT = "scripts/05-detect-failures.sh";
@@ -324,28 +325,18 @@ const found = (issues: string[]): GateRun => ({
 	issues,
 });
 
-/** The candidate root's check of the vendored tools (`86-candidate-root.ts`). */
+/** The candidate root's check of the vendored tools against the pins of the commit it built (`86-candidate-root.ts`). */
 function vendoredInputs(ctx: GateContext): GateRun {
-	const manifest = JSON.parse(
-		readFileSync(join(ctx.root, DECLARED_INPUTS), "utf8"),
-	) as DeclaredInputs;
-	// The candidate ships its commit's vendored pins, not the reference's (`root.json` names the commit).
-	const receipt = JSON.parse(
+	const { commit } = JSON.parse(
 		readFileSync(join(ctx.root, CANDIDATE_RECORD), "utf8"),
 	) as { commit: string };
-	const files = pinnedVendoredFiles(
-		manifest.files,
-		commitVendorPins(ctx.root, receipt.commit),
-	);
-	const dir = join(ctx.inputs, "yen-terminal/customizations/vendor");
-	const provided = digestTree(dir).map((f) => ({
-		name: `vendor/${f.name}`,
-		sha256: f.sha256,
-	}));
 	return found(
-		inputFindings({ ...manifest, files }, provided).map((f) =>
+		vendoredPinFindings(
+			commitVendorPins(ctx.root, commit),
+			digestTree(join(ctx.inputs, "yen-terminal/customizations/vendor")),
+		).map((f) =>
 			f.replace(
-				/has digest [0-9a-f]{64}, the manifest declares [0-9a-f]{64}$/,
+				/has digest [0-9a-f]{64}, its pin is [0-9a-f]{64}$/,
 				"has another digest",
 			),
 		),
@@ -370,17 +361,14 @@ const ARCH = `${LIB}/bundle-arch-policy.sh`;
 const SIGNATURE = `${LIB}/signature-utils.sh`;
 const NOTICES = `${LIB}/third-party-notices.sh`;
 
-export const VENDORS = [
-	"btop",
-	"fastfetch",
-	"fd",
-	"ghostty",
-	"lazygit",
-	"ripgrep",
-	"yazi",
-	"zmx",
-] as const;
-const BASELINES = VENDORS.map((v) => `yen-terminal/.${v}-baseline`);
+/** The baseline file of each tool of the roster, the engine's included. */
+export const BASELINES = rosterVendors(
+	readFileSync(join(REPO_ROOT, VENDOR_ROSTER), "utf8"),
+).map((v) => baselinePath(v.tool));
+
+/** The host project's Swift package pins, which name the Sparkle that ships. */
+export const SWIFT_PINS =
+	"yen-app/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
 
 export const GATES: Gate[] = [
 	{
@@ -443,7 +431,7 @@ export const GATES: Gate[] = [
 		reads: [
 			RECEIPT,
 			`${LIB}/units/12-verify-vendor-audit.units`,
-			`${LIB}/vendor-manifest.sh`,
+			VENDOR_ROSTER,
 			SIGNATURE,
 			BINS,
 			ARCH,
@@ -546,6 +534,7 @@ export const GATES: Gate[] = [
 		reads: [
 			`${LIB}/third-party-components.ts`,
 			"yen-terminal/customizations/third-party-components.json",
+			SWIFT_PINS,
 		],
 		run: noticePins,
 	},
@@ -553,8 +542,8 @@ export const GATES: Gate[] = [
 		id: "vendored-inputs",
 		subject: "inputs",
 		file: "scripts/rebuild/lib/build-root.ts",
-		unit: "inputFindings",
-		reads: [DECLARED_INPUTS, CANDIDATE_RECORD],
+		unit: "vendoredPinFindings",
+		reads: [CANDIDATE_RECORD, VENDOR_ROSTER],
 		run: vendoredInputs,
 	},
 	{
