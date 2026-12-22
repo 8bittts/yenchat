@@ -291,6 +291,58 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			}),
 	);
 
+	test("a clean build and a build retry keep the caller's own Zig cache", () =>
+		fixture((root) => {
+			for (const name of ["build-cleanup.sh", "host-app.sh"])
+				copy(root, `scripts/lib/${name}`);
+			const own = "yen-terminal/ghostty/.yen-zig-global-cache/h/entry";
+			for (const step of [
+				`cd yen-terminal; LOCAL_BUILD=false; source "$1/02-prepare.sh"`,
+				`eval "$(sed -n '/^clear_zig_build_caches() {/,/^}/p' "$1/04-build.sh")"; cd yen-terminal/ghostty; clear_zig_build_caches`,
+			]) {
+				write(join(root, own), "own");
+				write(join(root, "zig-cache/h/entry"), "the caller's");
+				const result = shell(root, `REPO_ROOT="$PWD"; ${step}`, [phaseRoot]);
+				expect(existsSync(join(root, own)), result.stderr).toBe(false);
+				expect(existsSync(join(root, "zig-cache/h/entry"))).toBe(true);
+			}
+		}));
+
+	test("a Mac without the signing key builds, and says that the key was not compared", () =>
+		fixture((root) => {
+			write(
+				join(root, "prepare-engine.sh"),
+				"echo '  Engine patches: 0 applied, 1 already in place'; echo '  Engine prepared'\n",
+			);
+			const keyTool = join(root, "tools/sparkle/bin/generate_keys");
+			write(
+				join(root, "Info.plist"),
+				'<plist version="1.0"><dict><key>SUPublicEDKey</key><string>key=</string></dict></plist>',
+			);
+			const build = (answer: string) => {
+				write(keyTool, `#!/bin/bash\n${answer}\n`);
+				chmodSync(keyTool, 0o755);
+				return shell(
+					root,
+					'set -eo pipefail; REPO_ROOT="$PWD"; YEN_HOST_INFO_PLIST=Info.plist; source "$1"; echo NEXT_PHASE',
+					[join(phaseRoot, "03-overlays.sh")],
+				);
+			};
+			const without = build(
+				"echo 'ERROR! No existing signing key found!' >&2; exit 1",
+			);
+			expect(without.stdout).toContain("SUPublicEDKey not compared");
+			expect(without.stdout).toContain("NEXT_PHASE");
+			expect(without.status).toBe(0);
+
+			const same = build("echo key=");
+			expect(same.stdout).toContain("SUPublicEDKey pre-build check passed");
+			expect(same.status).toBe(0);
+			const other = build("echo other=");
+			expect(other.stdout).toContain("SUPublicEDKey mismatch");
+			expect(other.status).toBe(1);
+		}));
+
 	test("cleanup removes only this project's recorded DerivedData", () =>
 		fixture((root) => {
 			const project = join(root, "current project/YEN.xcodeproj");
@@ -553,6 +605,56 @@ describe("release finalization phases", () => {
 				expect(result.stdout).not.toContain("phase=06-appcast.sh");
 			}),
 	);
+	test("an interrupted image layout leaves no image mounted", () =>
+		fixture((root) => {
+			const volume = join(root, "volume/YEN");
+			mkdirSync(volume, { recursive: true });
+			write(join(root, "app/YEN.app/Contents/Info.plist"), "app");
+			copy(root, "scripts/lib/finalize-cleanup.sh");
+			const phase = readFileSync(join(finalizeRoot, "04-dmg.sh"), "utf8");
+			expect(phase).toContain("(/Volumes/'");
+			write(
+				join(root, "04-dmg.sh"),
+				phase.replace("(/Volumes/'", `(${root}/volume/'`),
+			);
+			const run = (layout: string) => {
+				write(join(root, "calls"), "");
+				return shell(
+					root,
+					`
+set -eo pipefail
+REPO_ROOT="$PWD"; SCRIPT_DIR="$PWD"; RELEASE_DIR="$PWD"; BUILD_PATH=app/YEN.app; VERSION=1.260; VERSION_FILENAME=1260
+source "$1/version-utils.sh"
+require_finalize_source() { :; }
+release_finalize_lock() { echo LOCK_RELEASED; }
+finalize_exit_code() { return "$1"; }
+detach_stale_yen_mounts() { :; }
+hdiutil() {
+ echo "$*" >> "$REPO_ROOT/calls"
+ [ "$1" != attach ] || printf '/dev/disk9s1\\tApple_HFS\\t%s\\n' "$REPO_ROOT/volume/YEN"
+}
+open() { :; }; sleep() { :; }; SetFile() { :; }
+osascript() { [ "$#" -eq 0 ] || { echo YEN; return 0; }; ${layout}; }
+trap 'exit 143' TERM
+source ./04-dmg.sh
+`,
+					[join(repoRoot, "scripts/lib")],
+				);
+			};
+			const detaches = () =>
+				readFileSync(join(root, "calls"), "utf8")
+					.split("\n")
+					.filter((line) => line.startsWith("detach "));
+			const interrupted = run("kill -TERM $$");
+			expect(interrupted.status, interrupted.stderr).toBe(143);
+			expect(detaches()).toEqual([`detach ${volume} -force`]);
+			expect(interrupted.stdout).toContain("LOCK_RELEASED");
+
+			// Another image can be at this path after the detach, so it runs once.
+			const finished = run("return 0");
+			expect(finished.stdout).toContain("LOCK_RELEASED");
+			expect(detaches()).toEqual([`detach ${volume} -force`]);
+		}));
 	test("signing retries timestamp failures and retains pressure state", () =>
 		fixture((root) => {
 			write(join(root, "calls"), "0");
