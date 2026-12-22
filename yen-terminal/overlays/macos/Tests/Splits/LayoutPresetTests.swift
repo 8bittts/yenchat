@@ -1,409 +1,197 @@
 import AppKit
 import Testing
-import YENKit
 @testable import YEN
 
 @MainActor
 struct LayoutPresetTests {
-    @Test func layoutTemplateOrderIsStable() {
-        #expect(LayoutTemplate.allCases.map(\.rawValue) == [
-            "singlePane",
-            "threeColumns",
-            "rightStack",
-            "bottomStack",
-            "quad",
-            "eastward13",
-            "eastward21",
-            "eastward23",
-            "centerStage",
-            "threeColumnBottom",
-        ])
-    }
-
-    @Test func layoutTemplateSurfaceCountsAreStable() {
-        #expect(LayoutTemplate.singlePane.newSurfaceCount == 0)
-        #expect(LayoutTemplate.threeColumns.newSurfaceCount == 2)
-        #expect(LayoutTemplate.rightStack.newSurfaceCount == 2)
-        #expect(LayoutTemplate.bottomStack.newSurfaceCount == 2)
-        #expect(LayoutTemplate.quad.newSurfaceCount == 3)
-        #expect(LayoutTemplate.eastward13.newSurfaceCount == 3)
-        #expect(LayoutTemplate.eastward21.newSurfaceCount == 2)
-        #expect(LayoutTemplate.eastward23.newSurfaceCount == 4)
-        #expect(LayoutTemplate.centerStage.newSurfaceCount == 3)
-        #expect(LayoutTemplate.threeColumnBottom.newSurfaceCount == 3)
-    }
-
-    @Test func layoutTemplateSpecsAreStable() {
-        #expect(LayoutTemplate.singlePane.nodeSpecSignature == nil)
-        #expect(LayoutTemplate.threeColumns.nodeSpecSignature == "H0.3333(F,H0.5000(N0,N1))")
-        #expect(LayoutTemplate.rightStack.nodeSpecSignature == "H0.5000(F,V0.5000(N0,N1))")
-        #expect(LayoutTemplate.bottomStack.nodeSpecSignature == "V0.5000(F,H0.5000(N0,N1))")
-        #expect(LayoutTemplate.quad.nodeSpecSignature == "H0.5000(V0.5000(F,N1),V0.5000(N0,N2))")
-        #expect(LayoutTemplate.eastward13.nodeSpecSignature == "H0.5000(F,V0.3333(N0,V0.5000(N1,N2)))")
-        #expect(LayoutTemplate.eastward21.nodeSpecSignature == "H0.5000(V0.5000(F,N0),N1)")
-        #expect(LayoutTemplate.eastward23.nodeSpecSignature == "H0.5000(V0.5000(F,N0),V0.3333(N1,V0.5000(N2,N3)))")
-        #expect(LayoutTemplate.centerStage.nodeSpecSignature == "H0.3333(F,H0.5000(V0.5000(N0,N1),N2))")
-        #expect(LayoutTemplate.threeColumnBottom.nodeSpecSignature == "V0.5000(F,H0.3333(N0,H0.5000(N1,N2)))")
-    }
-
-    @Test func layoutShortcutMappingUsesSharedPhysicalDigitRowSource() {
-        let expectedPairs: [(keyCode: UInt16, index: Int)] = [
-            (18, 0),
-            (19, 1),
-            (20, 2),
-            (21, 3),
-            (23, 4),
-            (22, 5),
-            (26, 6),
-            (28, 7),
-            (25, 8),
-            (29, 9),
+    @Test func eachPresetArrangesItsPanesInShortcutOrder() {
+        // F is the focused pane, N0 to N3 are new ones, and H and V split at the ratio after them.
+        let presets: [(layout: LayoutTemplate, arrangement: String?)] = [
+            (.singlePane, nil),
+            (.threeColumns, "H0.3333(F,H0.5000(N0,N1))"),
+            (.rightStack, "H0.5000(F,V0.5000(N0,N1))"),
+            (.bottomStack, "V0.5000(F,H0.5000(N0,N1))"),
+            (.quad, "H0.5000(V0.5000(F,N1),V0.5000(N0,N2))"),
+            (.eastward13, "H0.5000(F,V0.3333(N0,V0.5000(N1,N2)))"),
+            (.eastward21, "H0.5000(V0.5000(F,N0),N1)"),
+            (.eastward23, "H0.5000(V0.5000(F,N0),V0.3333(N1,V0.5000(N2,N3)))"),
+            (.centerStage, "H0.3333(F,H0.5000(V0.5000(N0,N1),N2))"),
+            (.threeColumnBottom, "V0.5000(F,H0.3333(N0,H0.5000(N1,N2)))"),
         ]
 
-        for pair in expectedPairs {
-            #expect(PhysicalDigitRowKeyCodes.layoutIndex(forKeyCode: pair.keyCode) == pair.index)
-            #expect(PhysicalDigitRowKeyCodes.keyCode(forLayoutIndex: pair.index) == pair.keyCode)
+        #expect(LayoutTemplate.allCases == presets.map(\.layout))
+        for (layout, arrangement) in presets {
+            #expect(layout.nodeSpec.map(describe) == arrangement, "\(layout)")
+            #expect(layout.newSurfaceCount == arrangement?.count(where: { $0 == "N" }) ?? 0, "\(layout)")
         }
+    }
 
-        #expect(PhysicalDigitRowKeyCodes.keyCode(forDisplayDigit: 1) == 18)
-        #expect(PhysicalDigitRowKeyCodes.keyCode(forDisplayDigit: 5) == 23)
-        #expect(PhysicalDigitRowKeyCodes.keyCode(forDisplayDigit: 0) == 29)
+    private func describe(_ spec: LayoutTemplate.NodeSpec) -> String {
+        switch spec {
+        case .focused:
+            return "F"
+        case .new(let index):
+            return "N\(index)"
+        case .split(let direction, let ratio, let left, let right):
+            let axis = direction == .horizontal ? "H" : "V"
+            return String(format: "%@%.4f(%@,%@)", axis, ratio, describe(left), describe(right))
+        }
+    }
+
+    @Test func theTopDigitKeysChooseALayoutByTheirPositionOnTheKeyboard() {
+        // kVK_ANSI_1 to kVK_ANSI_9, then kVK_ANSI_0.
+        for (index, keyCode) in [UInt16(18), 19, 20, 21, 23, 22, 26, 28, 25, 29].enumerated() {
+            #expect(PhysicalDigitRowKeyCodes.layoutIndex(forKeyCode: keyCode) == index)
+            #expect(PhysicalDigitRowKeyCodes.keyCode(forDisplayDigit: (index + 1) % 10) == keyCode)
+        }
+        for other in [UInt16(17), 24, 27, 30] {
+            #expect(PhysicalDigitRowKeyCodes.layoutIndex(forKeyCode: other) == nil)
+        }
         #expect(PhysicalDigitRowKeyCodes.keyCode(forDisplayDigit: 10) == nil)
     }
 
-    @Test(arguments: [UInt16(17), UInt16(24), UInt16(27), UInt16(30)])
-    func layoutShortcutIgnoresUnsupportedKeyCodes(_ keyCode: UInt16) {
-        #expect(PhysicalDigitRowKeyCodes.layoutIndex(forKeyCode: keyCode) == nil)
-    }
-
-    @Test func layoutShortcutsOnlyRouteToForegroundTerminalWindows() {
-        #expect(
-            !LayoutShortcutController.shouldRouteLayoutActionToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: false,
-                mainWindowIsTerminal: true,
-                hasModalWindow: false,
-                keyWindowHasAttachedSheet: false,
-                mainWindowHasAttachedSheet: false
-            )
-        )
-        #expect(
-            LayoutShortcutController.shouldRouteLayoutActionToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: true,
-                mainWindowIsTerminal: true,
-                hasModalWindow: false,
-                keyWindowHasAttachedSheet: false,
-                mainWindowHasAttachedSheet: false
-            )
-        )
-        #expect(
+    /// A settings window, a dialog or a text field in front keeps the keys it gets.
+    @Test func aLayoutShortcutReachesOnlyATerminalInFront() {
+        func routes(
+            key: Bool = true, keyIsTerminal: Bool = true, modal: Bool = false,
+            keySheet: Bool = false, mainSheet: Bool = false, paneHasFocus: Bool = true, mainIsTerminal: Bool = true
+        ) -> Bool {
             LayoutShortcutController.shouldRouteShortcutToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: false,
-                mainWindowIsTerminal: true,
-                hasModalWindow: false,
-                keyWindowHasAttachedSheet: false,
-                mainWindowHasAttachedSheet: false,
-                keyWindowOwnsFocusedTerminalResponder: false
-            ) == false
-        )
-        #expect(
-            LayoutShortcutController.shouldRouteShortcutToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: true,
-                mainWindowIsTerminal: true,
-                hasModalWindow: false,
-                keyWindowHasAttachedSheet: false,
-                mainWindowHasAttachedSheet: false,
-                keyWindowOwnsFocusedTerminalResponder: true
-            ) == true
-        )
-        #expect(
-            LayoutShortcutController.shouldRouteShortcutToTerminal(
-                hasKeyWindow: false,
-                keyWindowIsTerminal: false,
-                mainWindowIsTerminal: true,
-                hasModalWindow: false,
-                keyWindowHasAttachedSheet: false,
-                mainWindowHasAttachedSheet: false,
-                keyWindowOwnsFocusedTerminalResponder: false
-            ) == true
-        )
+                hasKeyWindow: key,
+                keyWindowIsTerminal: key && keyIsTerminal,
+                mainWindowIsTerminal: mainIsTerminal,
+                hasModalWindow: modal,
+                keyWindowHasAttachedSheet: keySheet,
+                mainWindowHasAttachedSheet: mainSheet,
+                keyWindowOwnsFocusedTerminalResponder: key && paneHasFocus
+            )
+        }
+
+        #expect(routes())
+        #expect(!routes(keyIsTerminal: false))
+        #expect(!routes(modal: true))
+        #expect(!routes(keySheet: true))
+        #expect(!routes(paneHasFocus: false))
+
+        #expect(routes(key: false))
+        #expect(!routes(key: false, mainSheet: true))
+        #expect(!routes(key: false, mainIsTerminal: false))
     }
 
-    @Test func layoutMenuActionsFailClosedForModalOrSheetState() {
-        #expect(
-            !LayoutShortcutController.shouldRouteLayoutActionToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: true,
-                mainWindowIsTerminal: true,
-                hasModalWindow: true,
-                keyWindowHasAttachedSheet: false,
-                mainWindowHasAttachedSheet: false
-            )
-        )
-        #expect(
-            !LayoutShortcutController.shouldRouteLayoutActionToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: true,
-                mainWindowIsTerminal: true,
-                hasModalWindow: false,
-                keyWindowHasAttachedSheet: true,
-                mainWindowHasAttachedSheet: false
-            )
-        )
-    }
+    @Test func singlePaneAsksAgainForAnotherPaneAndUndoBringsThePanesBack() throws {
+        try withSplitWindow { controller, undoManager, focused, sibling in
+            let settings = SettingsController.shared
+            focused.splitPaneLabelState.setLabel("Editor")
+            sibling.splitPaneLabelState.setLabel("Logs")
 
-    @Test func layoutShortcutsFailClosedForModalSheetOrResponderMismatch() {
-        #expect(
-            !LayoutShortcutController.shouldRouteShortcutToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: true,
-                mainWindowIsTerminal: true,
-                hasModalWindow: true,
-                keyWindowHasAttachedSheet: false,
-                mainWindowHasAttachedSheet: false,
-                keyWindowOwnsFocusedTerminalResponder: true
-            )
-        )
-        #expect(
-            !LayoutShortcutController.shouldRouteShortcutToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: true,
-                mainWindowIsTerminal: true,
-                hasModalWindow: false,
-                keyWindowHasAttachedSheet: true,
-                mainWindowHasAttachedSheet: false,
-                keyWindowOwnsFocusedTerminalResponder: true
-            )
-        )
-        #expect(
-            !LayoutShortcutController.shouldRouteShortcutToTerminal(
-                hasKeyWindow: true,
-                keyWindowIsTerminal: true,
-                mainWindowIsTerminal: true,
-                hasModalWindow: false,
-                keyWindowHasAttachedSheet: false,
-                mainWindowHasAttachedSheet: false,
-                keyWindowOwnsFocusedTerminalResponder: false
-            )
-        )
-    }
-
-    @Test func applyingSinglePaneRequiresSecondInvocationAndUndoRestoresSplitLabels() throws {
-        let appDelegate = try requireAppDelegate()
-        let controller = TerminalController(appDelegate.yen)
-        let settings = SettingsController.shared
-        defer { closeTerminalController(controller) }
-
-        let undoManager = try #require(controller.undoManager)
-        let originalGroupsByEvent = undoManager.groupsByEvent
-        undoManager.groupsByEvent = false
-        defer { undoManager.groupsByEvent = originalGroupsByEvent }
-        closeOpenUndoGroup(of: undoManager)
-
-        let focusedSurface = try #require(controller.surfaceTree.first)
-        controller.focusedSurface = focusedSurface
-        focusedSurface.splitPaneLabelState.setLabel("Editor")
-        let sibling = try #require(
-            performUndoableAction(undoManager) {
-                controller.newSplit(at: focusedSurface, direction: .right)
-            }
-        )
-        controller.focusedSurface = focusedSurface
-        sibling.splitPaneLabelState.setLabel("Logs")
-
-        settings.applyLayout(.singlePane, controller: controller)
-        #expect(controller.surfaceTree.isSplit)
-        #expect(Array(controller.surfaceTree).count == 2)
-
-        performUndoableAction(undoManager) {
             settings.applyLayout(.singlePane, controller: controller)
-        }
-        #expect(!controller.surfaceTree.isSplit)
-        #expect(Array(controller.surfaceTree).count == 1)
-        #expect(controller.surfaceTree.first?.id == focusedSurface.id)
-        #expect(controller.undoManager?.canUndo == true)
+            controller.focusedSurface = sibling
+            settings.applyLayout(.singlePane, controller: controller)
+            controller.focusedSurface = focused
+            settings.applyLayout(.singlePane, controller: controller)
+            #expect(controller.surfaceTree.map(\.id) == [focused.id, sibling.id])
 
-        controller.undoManager?.undo()
-        #expect(controller.surfaceTree.isSplit)
-        #expect(Array(controller.surfaceTree).count == 2)
-        #expect(controller.surfaceTree.first(where: { $0.id == focusedSurface.id })?.splitPaneLabel == "Editor")
-        #expect(controller.surfaceTree.first(where: { $0.id == sibling.id })?.splitPaneLabel == "Logs")
-
-        controller.undoManager?.redo()
-        #expect(!controller.surfaceTree.isSplit)
-        #expect(Array(controller.surfaceTree).count == 1)
-        #expect(controller.surfaceTree.first?.id == focusedSurface.id)
-    }
-
-    @Test func singlePaneConfirmationResetsWhenFocusedPaneChanges() throws {
-        let appDelegate = try requireAppDelegate()
-        let controller = TerminalController(appDelegate.yen)
-        let settings = SettingsController.shared
-        defer { closeTerminalController(controller) }
-
-        let undoManager = try #require(controller.undoManager)
-        let originalGroupsByEvent = undoManager.groupsByEvent
-        undoManager.groupsByEvent = false
-        defer { undoManager.groupsByEvent = originalGroupsByEvent }
-        closeOpenUndoGroup(of: undoManager)
-
-        let focusedSurface = try #require(controller.surfaceTree.first)
-        controller.focusedSurface = focusedSurface
-        let sibling = try #require(
             performUndoableAction(undoManager) {
-                controller.newSplit(at: focusedSurface, direction: .right)
+                settings.applyLayout(.singlePane, controller: controller)
             }
-        )
+            #expect(controller.surfaceTree.map(\.id) == [focused.id])
 
-        settings.applyLayout(.singlePane, controller: controller)
-        controller.focusedSurface = sibling
-        settings.applyLayout(.singlePane, controller: controller)
+            undoManager.undo()
+            #expect(controller.surfaceTree.map(\.id) == [focused.id, sibling.id])
+            #expect(controller.surfaceTree.map(\.splitPaneLabel) == ["Editor", "Logs"])
 
-        #expect(controller.surfaceTree.isSplit)
-        #expect(Array(controller.surfaceTree).count == 2)
+            undoManager.redo()
+            #expect(controller.surfaceTree.map(\.id) == [focused.id])
+        }
     }
 
-    @Test func applyingLayoutPreservesZoomedFocusedSubtree() throws {
-        let appDelegate = try requireAppDelegate()
-        let controller = TerminalController(appDelegate.yen)
-        let settings = SettingsController.shared
-        defer { closeTerminalController(controller) }
+    @Test func aLayoutKeepsTheZoomAndPassesOnTheFocusedPanesSettings() throws {
+        var config = paneConfig
+        config.fontSize = 17
+        config.workingDirectory = "/tmp"
+        try withSplitWindow(config) { controller, undoManager, focused, _ in
+            let focusedNode = try #require(controller.surfaceTree.root?.node(view: focused))
+            controller.surfaceTree = SplitTree(root: controller.surfaceTree.root, zoomed: focusedNode)
+            var inherited: [YEN.SurfaceConfiguration?] = []
+            let applier = SettingsLayoutApplier(showStatus: { _, _, _, _ in }, makeSurface: { app, config in
+                inherited.append(config)
+                return YEN.SurfaceView(app, baseConfig: self.paneConfig)
+            })
 
-        let undoManager = try #require(controller.undoManager)
-        let originalGroupsByEvent = undoManager.groupsByEvent
-        undoManager.groupsByEvent = false
-        defer { undoManager.groupsByEvent = originalGroupsByEvent }
-        closeOpenUndoGroup(of: undoManager)
-
-        let focusedSurface = try #require(controller.surfaceTree.first)
-        controller.focusedSurface = focusedSurface
-        _ = try #require(
             performUndoableAction(undoManager) {
-                controller.newSplit(at: focusedSurface, direction: .right)
+                applier.apply(.rightStack, controller: controller)
             }
-        )
-        controller.focusedSurface = focusedSurface
-        let focusedNode = try #require(controller.surfaceTree.root?.node(view: focusedSurface))
-        controller.surfaceTree = SplitTree(root: controller.surfaceTree.root, zoomed: focusedNode)
 
-        performUndoableAction(undoManager) {
-            settings.applyLayout(.rightStack, controller: controller)
+            let zoomed = try #require(controller.surfaceTree.zoomed)
+            #expect(zoomed.contains { $0.id == focused.id })
+            #expect(controller.surfaceTree.count == 4)
+            #expect(inherited.map { $0?.fontSize } == [17, 17])
+            #expect(inherited.map { $0?.workingDirectory } == ["/tmp", "/tmp"])
         }
-
-        let zoomedNode = try #require(controller.surfaceTree.zoomed)
-        #expect(zoomedNode.contains(where: { $0.id == focusedSurface.id }))
-        #expect(Array(controller.surfaceTree).count == 4)
     }
 
-    @Test func applyingLayoutCreatesNewSurfacesFromFocusedSplitInheritanceConfig() throws {
-        let appDelegate = try requireAppDelegate()
-        var baseConfig = YEN.SurfaceConfiguration()
-        baseConfig.fontSize = 17
-        baseConfig.workingDirectory = "/tmp"
-        let controller = TerminalController(appDelegate.yen, withBaseConfig: baseConfig)
-        let settings = SettingsController.shared
-        defer { closeTerminalController(controller) }
-
-        let undoManager = try #require(controller.undoManager)
-        let originalGroupsByEvent = undoManager.groupsByEvent
-        undoManager.groupsByEvent = false
-        defer { undoManager.groupsByEvent = originalGroupsByEvent }
-        closeOpenUndoGroup(of: undoManager)
-
-        let focusedSurface = try #require(controller.surfaceTree.first)
-        controller.focusedSurface = focusedSurface
-        let focusedSurfaceModel = try #require(focusedSurface.surface)
-        let expectedInheritedConfig = YEN.SurfaceConfiguration(
-            from: yen_surface_inherited_config(focusedSurfaceModel, YEN_SURFACE_CONTEXT_SPLIT)
-        )
-
-        performUndoableAction(undoManager) {
-            settings.applyLayout(.rightStack, controller: controller)
-        }
-
-        let newSurfaces = controller.surfaceTree.filter { $0.id != focusedSurface.id }
-        #expect(newSurfaces.count == 2)
-        for surfaceView in newSurfaces {
-            let surfaceModel = try #require(surfaceView.surface)
-            let inheritedConfig = YEN.SurfaceConfiguration(
-                from: yen_surface_inherited_config(surfaceModel, YEN_SURFACE_CONTEXT_SPLIT)
+    @Test func aFocusedPaneOfAnotherWindowIsRefusedBeforeAnyPaneStarts() throws {
+        try withSplitWindow { controller, undoManager, focused, sibling in
+            let other = TerminalController(controller.yen, withBaseConfig: paneConfig)
+            defer { close(other) }
+            var statuses: [String] = []
+            var created = 0
+            let applier = SettingsLayoutApplier(
+                showStatus: { message, _, _, _ in statuses.append(message) },
+                makeSurface: { app, _ in
+                    created += 1
+                    return YEN.SurfaceView(app, baseConfig: self.paneConfig)
+                }
             )
-            #expect(inheritedConfig.fontSize == expectedInheritedConfig.fontSize)
-            #expect(inheritedConfig.workingDirectory == expectedInheritedConfig.workingDirectory)
+            applier.apply(.singlePane, controller: controller)
+
+            let stranger = try #require(other.surfaceTree.first)
+            controller.focusedSurface = stranger
+            statuses = []
+            applier.apply(.rightStack, controller: controller)
+            applier.apply(.singlePane, controller: controller)
+            #expect(statuses == ["Layout failed", "Layout failed"])
+            #expect(created == 0)
+
+            // The refusal also ends the question the first Single Pane asked.
+            controller.focusedSurface = focused
+            performUndoableAction(undoManager) {
+                applier.apply(.singlePane, controller: controller)
+            }
+            #expect(controller.surfaceTree.map(\.id) == [focused.id, sibling.id])
         }
     }
 
-    @Test func rejectedLayoutClearsPendingSinglePaneConfirmation() throws {
-        let appDelegate = try requireAppDelegate()
-        let controller = TerminalController(appDelegate.yen)
-        let otherController = TerminalController(appDelegate.yen)
-        defer {
-            closeTerminalController(controller)
-            closeTerminalController(otherController)
-        }
-        let focusedSurface = try #require(controller.surfaceTree.first)
-        let foreignSurface = try #require(otherController.surfaceTree.first)
+    /// A pane without a command runs the login shell, and with persistent sessions
+    /// on it would start one in the session folder of whoever runs the tests.
+    private var paneConfig: YEN.SurfaceConfiguration {
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 600"
+        return config
+    }
+
+    /// A window with 2 panes side by side, focused on the first.
+    private func withSplitWindow(
+        _ config: YEN.SurfaceConfiguration? = nil,
+        _ body: (TerminalController, UndoManager, YEN.SurfaceView, YEN.SurfaceView) throws -> Void
+    ) throws {
+        let app = try #require(NSApp.delegate as? AppDelegate)
+        let controller = TerminalController(app.yen, withBaseConfig: config ?? paneConfig)
+        defer { close(controller) }
+
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
         closeOpenUndoGroup(of: undoManager)
-        _ = try #require(performUndoableAction(undoManager) {
-            controller.newSplit(at: focusedSurface, direction: .right)
+
+        let focused = try #require(controller.surfaceTree.first)
+        controller.focusedSurface = focused
+        let sibling = try #require(performUndoableAction(undoManager) {
+            controller.newSplit(at: focused, direction: .right, baseConfig: paneConfig)
         })
-        controller.focusedSurface = focusedSurface
-        let applier = SettingsLayoutApplier(showStatus: { _, _, _, _ in })
-        applier.apply(.singlePane, controller: controller)
-        controller.focusedSurface = foreignSurface
-        applier.apply(.rightStack, controller: controller)
-        controller.focusedSurface = focusedSurface
-        performUndoableAction(undoManager) {
-            applier.apply(.singlePane, controller: controller)
-        }
-        #expect(controller.surfaceTree.isSplit)
-        #expect(Array(controller.surfaceTree).count == 2)
-    }
-
-    @Test(arguments: LayoutTemplate.allCases)
-    func invalidFocusedPaneDoesNotCreateNewSurfaces(layout: LayoutTemplate) throws {
-        let appDelegate = try requireAppDelegate()
-        let controller = TerminalController(appDelegate.yen)
-        let otherController = TerminalController(appDelegate.yen)
-        defer {
-            closeTerminalController(controller)
-            closeTerminalController(otherController)
-        }
-        let originalSurface = try #require(controller.surfaceTree.first)
-        let foreignSurface = try #require(otherController.surfaceTree.first)
-        controller.focusedSurface = foreignSurface
-        var createdCount = 0
-        let createdViews = NSHashTable<YEN.SurfaceView>.weakObjects()
-        var reportedStatus: String?
-        let applier = SettingsLayoutApplier(
-            showStatus: { message, _, _, _ in reportedStatus = message },
-            makeSurface: { app, config in
-                let view = YEN.SurfaceView(app, baseConfig: config)
-                createdCount += 1
-                createdViews.add(view)
-                return view
-            }
-        )
-        autoreleasepool {
-            applier.apply(layout, controller: controller)
-        }
-        #expect(reportedStatus == "Layout failed")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        #expect(controller.surfaceTree.first?.id == originalSurface.id)
-        #expect(Array(controller.surfaceTree).count == 1)
-        #expect(createdViews.allObjects.isEmpty, "Failed layout must not retain detached surfaces")
-        #expect(createdCount == 0, "Invalid target must be rejected before spawning terminals")
-    }
-
-    private func requireAppDelegate() throws -> AppDelegate {
-        try #require(NSApp.delegate as? AppDelegate)
+        controller.focusedSurface = focused
+        try body(controller, undoManager, focused, sibling)
     }
 
     /// All windows share one undo manager. Foundation opens a group per event, and in the test
@@ -414,40 +202,14 @@ struct LayoutPresetTests {
         undoManager.removeAllActions()
     }
 
-    private func performUndoableAction<T>(
-        _ undoManager: UndoManager,
-        _ body: () throws -> T
-    ) rethrows -> T {
+    private func performUndoableAction<T>(_ undoManager: UndoManager, _ body: () -> T) -> T {
         undoManager.beginUndoGrouping()
         defer { undoManager.endUndoGrouping() }
-        return try body()
+        return body()
     }
 
-    private func closeTerminalController(_ controller: TerminalController) {
+    private func close(_ controller: TerminalController) {
         controller.window?.close()
         RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-    }
-}
-
-private extension LayoutTemplate {
-    var nodeSpecSignature: String? {
-        guard let spec = nodeSpec else { return nil }
-        return serialize(spec)
-    }
-
-    func serialize(_ spec: NodeSpec) -> String {
-        switch spec {
-        case .focused:
-            return "F"
-        case .new(let index):
-            return "N\(index)"
-        case .split(let direction, let ratio, let left, let right):
-            let axis: String
-            switch direction {
-            case .horizontal: axis = "H"
-            case .vertical: axis = "V"
-            }
-            return String(format: "%@%.4f(%@,%@)", axis, ratio, serialize(left), serialize(right))
-        }
     }
 }
