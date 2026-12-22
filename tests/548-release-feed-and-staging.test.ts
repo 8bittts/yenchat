@@ -336,6 +336,61 @@ describe("the release commit", () => {
 		expect(git("diff", "--cached", "--name-only")).toEqual([""]);
 	});
 
+	const OLD_SUM = "public/stable/yen-8000.dmg.sha256";
+	test.each([
+		[["notes/draft.md"], () => put("notes/draft.md", "mine\n")],
+		[["README.md"], () => put("README.md", "changed\n")],
+		[["README.md"], () => rmSync(at("README.md"))],
+		[
+			["README.md", "notes/draft.md"],
+			() => {
+				mkdirSync(at("notes"));
+				renameSync(at("README.md"), at("notes/draft.md"));
+			},
+		],
+		[[OLD_SUM], () => put(OLD_SUM, "old\n")],
+	])("is not staged beside %j that another task staged", (paths, change) => {
+		put("README.md", "a file of the project\n");
+		git("add", "README.md");
+		git("commit", "-qm", "readme");
+		releaseFiles();
+		change();
+		git("add", "-A", "--", ...paths);
+		const index = () =>
+			git("diff", "--cached", "--no-renames", "--name-status");
+		const before = index();
+		expect(before.length).toBe(paths.length);
+		const r = run("scripts/07-stage-release.sh");
+		for (const path of paths) expect(r.out).toContain(`    ${path}\n`);
+		expect(r.out).not.toContain("push origin main");
+		expect(r.status).toBe(1);
+		expect(index()).toEqual(before);
+	});
+
+	test("is staged again over its own files, and drops the old checksum", () => {
+		put("public/stable/yen-9000.dmg.sha256", "old\n");
+		git("add", "public/stable/yen-9000.dmg.sha256");
+		git("commit", "-qm", "the live release");
+		// The finalizer replaces the whole folder.
+		rmSync(at("public/stable/yen-9000.dmg.sha256"));
+		releaseFiles();
+		expect(run("scripts/07-stage-release.sh").status).toBe(0);
+		const r = run("scripts/07-stage-release.sh");
+		expect(r.status, r.out).toBe(0);
+		expect(
+			git("diff", "--cached", "--no-renames", "--name-status").sort(),
+		).toEqual(
+			[
+				"A\tpublic/stable/appcast.xml",
+				"A\tpublic/stable/version.sig",
+				"A\tpublic/stable/yen-9001.dmg.sha256",
+				"D\tpublic/stable/yen-9000.dmg.sha256",
+				"A\tpublic/stable/version.json",
+				...VERSION_FILES.map((path) => `M\t${path}`),
+			].sort(),
+		);
+	});
+
 	test("needs no version file that an earlier commit holds", () => {
 		git("commit", "-qam", "version");
 		releaseFiles();
