@@ -55,11 +55,6 @@ if [ ! -f "$DMG_FILE" ]; then
     exit 1
 fi
 
-if [ ! -f "$VERSION_JSON" ]; then
-    echo "  ERROR: version.json not found"
-    exit 1
-fi
-
 if [ ! -f "$SIGN_TOOL" ]; then
     echo "  ERROR: Sparkle sign_update tool not found"
     exit 1
@@ -127,14 +122,16 @@ FILE_SIZE=$(stat -f%z "$DMG_FILE")
 # First, ensure no stale YEN volumes exist (could cause mount to /Volumes/YEN 1)
 detach_stale_yen_mounts
 
-# Track mount point for cleanup on error
+# What this run must not leave behind, also when it fails
 APPCAST_MOUNT_POINT=""
-cleanup_appcast_mount() {
+DELTA_SCRATCH=""
+cleanup_appcast() {
     if [ -n "$APPCAST_MOUNT_POINT" ] && [ -d "$APPCAST_MOUNT_POINT" ]; then
         hdiutil detach "$APPCAST_MOUNT_POINT" -force 2>/dev/null || true
     fi
+    [ -z "$DELTA_SCRATCH" ] || rm -rf "$DELTA_SCRATCH"
 }
-trap cleanup_appcast_mount EXIT
+trap cleanup_appcast EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -198,8 +195,8 @@ if [ "$DMG_BUILD" != "$VERSION_INT" ]; then
 fi
 
 # ----------------------------------------------------------------------------
-# DELTA UPDATES (best-effort, never fatal — falls back to full-DMG-only exactly
-# like today's behavior if anything here fails). Sparkle's vendored
+# DELTA UPDATES (best-effort, never fatal — the feed offers the full DMG alone
+# if anything here fails). Sparkle's vendored
 # generate_appcast computes BinaryDelta patches from past DMGs; we only keep its
 # <sparkle:deltas> fragment and splice it into our own hand-rolled appcast item,
 # since our item needs plain-text notes + version/minOS validation that
@@ -214,11 +211,9 @@ DELTA_SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/yen-appcast-deltas.XXXXXX" 2>/dev/nu
 # and publish deltas for a version that's no longer current.
 find "$RELEASE_DIR" -maxdepth 1 -name '*.delta' -delete 2>/dev/null || true
 
-if [ -x "$GENAPPCAST_TOOL" ] && [ -n "$DELTA_SCRATCH" ] && [ -d "$DELTA_SCRATCH" ]; then
-    DELTA_ARCHIVES="$DELTA_SCRATCH/archives"
-    mkdir -p "$DELTA_ARCHIVES"
-    cp "$DMG_FILE" "$DELTA_ARCHIVES/$DMG_FILENAME"
-
+DELTA_ARCHIVES="$DELTA_SCRATCH/archives"
+if [ -x "$GENAPPCAST_TOOL" ] && [ -n "$DELTA_SCRATCH" ] && mkdir "$DELTA_ARCHIVES" \
+    && cp "$DMG_FILE" "$DELTA_ARCHIVES/$DMG_FILENAME"; then
     # Source past DMGs from the newest published GitHub Releases (tags v1.270,
     # v1.269, ...). A release without a DMG asset is skipped, and a failed
     # download only drops that delta source.
@@ -261,10 +256,10 @@ if [ -x "$GENAPPCAST_TOOL" ] && [ -n "$DELTA_SCRATCH" ] && [ -d "$DELTA_SCRATCH"
             echo "  WARNING: delta generation failed (non-fatal, shipping full-DMG-only): $GENAPPCAST_OUTPUT"
         fi
     else
-        echo "  No past DMGs reachable — full-DMG-only update (no deltas), same as today"
+        echo "  No past DMGs reachable — full-DMG-only update (no deltas)"
     fi
-
-    rm -rf "$DELTA_SCRATCH"
+else
+    echo "  WARNING: no tool or no room for deltas (non-fatal, shipping full-DMG-only)"
 fi
 
 # Purge Sparkle's extraction cache (never self-prunes; would otherwise accumulate
@@ -297,9 +292,9 @@ fi
 # Input: 2025-12-21, Output: Sun, 21 Dec 2025 12:00:00 +0000
 PUB_DATE=""
 if [ -n "$RELEASE_DATE" ]; then
-    PUB_DATE=$(date -j -f "%Y-%m-%d" "$RELEASE_DATE" "+%a, %d %b %Y 12:00:00 +0000" 2>/dev/null || echo "")
+    PUB_DATE=$(LC_ALL=C date -j -f "%Y-%m-%d" "$RELEASE_DATE" "+%a, %d %b %Y 12:00:00 +0000" 2>/dev/null || echo "")
 fi
-[ -n "$PUB_DATE" ] || PUB_DATE=$(date "+%a, %d %b %Y %H:%M:%S %z")
+[ -n "$PUB_DATE" ] || PUB_DATE=$(LC_ALL=C date "+%a, %d %b %Y %H:%M:%S %z")
 
 # Split any "]]>" so the notes cannot end the CDATA section.
 NOTES_ESCAPED=$(printf '%s' "$RELEASE_NOTES_TEXT" | sed 's/]]>/]]]]><![CDATA[>/g')
