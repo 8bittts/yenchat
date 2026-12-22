@@ -37,7 +37,8 @@ extension NSPasteboard {
         (.init(UTType.gif.identifier), "gif"),
         (.init(UTType.jpeg.identifier), "jpg"),
     ]
-    private static let opinionatedClipboardImageDirectoryName = "com.yenchat.yen.clipboard-images"
+    private static let opinionatedClipboardImageFolder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("com.yenchat.yen.clipboard-images", isDirectory: true)
     private static let opinionatedClipboardImagePrefix = "com.yenchat.yen.clipboard-image-"
     private static let opinionatedClipboardImageMaximumAge: TimeInterval = 60 * 60 * 24
 
@@ -67,7 +68,9 @@ extension NSPasteboard {
     /// - Tries to get any string from the pasteboard.
     /// - Tries to materialize raw image clipboard contents as a temporary local file path.
     /// If all of the above fail, returns None.
-    func getOpinionatedStringContents() -> String? {
+    ///
+    /// Each write also removes the old images in `imageFolder`, so a test passes a folder of its own.
+    func getOpinionatedStringContents(imageFolder: URL = opinionatedClipboardImageFolder) -> String? {
         let strings = (pasteboardItems ?? []).compactMap { item in
             if let plist = item.propertyList(forType: .fileURL),
                let fileURL = NSURL(pasteboardPropertyList: plist, ofType: .fileURL) as URL?,
@@ -83,13 +86,13 @@ extension NSPasteboard {
             return strings.joined(separator: " ")
         }
 
-        return clipboardImagePathContents()
+        return clipboardImagePathContents(in: imageFolder)
     }
 
-    private func clipboardImagePathContents() -> String? {
+    private func clipboardImagePathContents(in folder: URL) -> String? {
         for candidate in Self.directImageFileTypes {
             if let data = data(forType: candidate.type),
-               let path = Self.writeClipboardImageData(data, ext: candidate.ext) {
+               let path = Self.writeClipboardImageData(data, ext: candidate.ext, in: folder) {
                 return YEN.Shell.escape(path)
             }
         }
@@ -98,33 +101,23 @@ extension NSPasteboard {
               let tiffData = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiffData),
               let pngData = bitmap.representation(using: .png, properties: [:]),
-              let path = Self.writeClipboardImageData(pngData, ext: "png") else {
+              let path = Self.writeClipboardImageData(pngData, ext: "png", in: folder) else {
             return nil
         }
 
         return YEN.Shell.escape(path)
     }
 
-    static func opinionatedClipboardImageDirectoryURL(
-        fileManager: FileManager = .default
-    ) throws -> URL {
-        let url = fileManager.temporaryDirectory
-            .appendingPathComponent(opinionatedClipboardImageDirectoryName, isDirectory: true)
-        try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
-        try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
-        return url
-    }
-
     private static func pruneStaleOpinionatedClipboardImageFiles(
+        in folder: URL,
         fileManager: FileManager = .default,
         now: Date = .init()
     ) {
-        guard let rootURL = try? opinionatedClipboardImageDirectoryURL(fileManager: fileManager),
-              let urls = try? fileManager.contentsOfDirectory(
-                at: rootURL,
-                includingPropertiesForKeys: [.contentModificationDateKey, .creationDateKey],
-                options: [.skipsHiddenFiles]
-              ) else {
+        guard let urls = try? fileManager.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: [.contentModificationDateKey, .creationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else {
             return
         }
 
@@ -140,15 +133,17 @@ extension NSPasteboard {
         }
     }
 
-    private static func writeClipboardImageData(_ data: Data, ext: String) -> String? {
+    private static func writeClipboardImageData(_ data: Data, ext: String, in folder: URL) -> String? {
         let fileManager = FileManager.default
-        pruneStaleOpinionatedClipboardImageFiles(fileManager: fileManager)
-
-        guard let rootURL = try? opinionatedClipboardImageDirectoryURL(fileManager: fileManager) else {
+        do {
+            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+            try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        } catch {
             return nil
         }
+        pruneStaleOpinionatedClipboardImageFiles(in: folder, fileManager: fileManager)
 
-        let url = rootURL
+        let url = folder
             .appendingPathComponent("\(opinionatedClipboardImagePrefix)\(UUID().uuidString)")
             .appendingPathExtension(ext)
 
