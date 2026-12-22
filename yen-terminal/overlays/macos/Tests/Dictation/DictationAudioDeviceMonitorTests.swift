@@ -48,7 +48,7 @@ struct DictationAudioEngineTapConfigurationTests {
         let engine = AVAudioEngine()
         try engine.enableManualRenderingMode(.offline, format: node, maximumFrameCount: 1024)
         #expect(engine.inputNode.setManualRenderingInputPCMFormat(hardware) { _ in nil })
-        engine.connect(engine.inputNode, to: engine.mainMixerNode, format: node)
+        try engine.connectNode(engine.inputNode, to: engine.mainMixerNode, format: node)
         return engine
     }
 
