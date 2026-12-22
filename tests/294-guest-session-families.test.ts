@@ -415,6 +415,12 @@ describe("the listings of a dead session's socket", () => {
 	afterAll(() => {
 		for (const dir of roots) rmSync(dir, { force: true, recursive: true });
 	});
+	const hasZmx = () =>
+		requireGeneratedPath(
+			zmx,
+			"the dead-socket listings",
+			"run scripts/48-vendor-zmx.sh",
+		);
 	/** The 2 facts, from the guest's own script on this tree's CLI and the real zmx. */
 	const factsOf = (control: boolean, helper = (text: string) => text) => {
 		// A socket path has at most 103 bytes.
@@ -457,16 +463,13 @@ describe("the listings of a dead session's socket", () => {
 	});
 
 	test("hold for this tree's CLI, and both fail when the daemon lives", () => {
-		requireGeneratedPath(
-			zmx,
-			"the dead-socket listings",
-			"run scripts/48-vendor-zmx.sh",
-		);
+		if (!hasZmx()) return;
 		expect(factsOf(false)).toEqual(result(true, true));
 		expect(factsOf(true)).toEqual(result(false, false));
 	}, 60_000);
 
 	test("fail for a CLI that removes a young socket, or keeps an old one", () => {
+		if (!hasZmx()) return;
 		const aged = (seconds: string) => (text: string) => {
 			expect(text).toContain(">= 10 ))");
 			return text.replace(">= 10 ))", `>= ${seconds} ))`);
