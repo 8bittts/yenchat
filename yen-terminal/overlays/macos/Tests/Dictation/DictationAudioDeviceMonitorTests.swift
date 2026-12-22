@@ -2,6 +2,7 @@ import AVFoundation
 import CoreAudio
 import Foundation
 import os
+import Speech
 import Testing
 @testable import YEN
 
@@ -321,6 +322,56 @@ struct DictationAudioEngineTapConfigurationTests {
         let delivered = try #require(first, "The tap delivered no buffer within 5 seconds")
         #expect(delivered.sampleRate == format.sampleRate)
         #expect(delivered.frames > 0)
+    }
+
+    /// What the recognizer hears of one second of a tone on the first input of a
+    /// microphone with `channels` inputs.
+    private func recognizerInput(channels: UInt32) async throws -> [AnalyzerInput] {
+        let microphone = AVAudioFormat(
+            standardFormatWithSampleRate: 48000,
+            channelLayout: try #require(AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | channels))
+        )
+        let analyzer = try #require(AVAudioFormat(
+            commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true
+        ))
+        let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
+        let block = try SpeechAnalyzerRecognizer.analyzerInputBlock(
+            format: analyzer,
+            continuation: continuation,
+            onFailure: { Issue.record("The conversion failed") }
+        )(microphone)
+
+        for start in stride(from: 0, to: 48000, by: 4800) {
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: microphone, frameCapacity: 4800))
+            buffer.frameLength = 4800
+            let samples = try #require(buffer.floatChannelData)
+            for frame in 0..<4800 {
+                samples[0][frame] = Float(sin(2 * .pi * 440 * Double(start + frame) / 48000)) * 0.5
+            }
+            block(buffer, AVAudioTime(sampleTime: AVAudioFramePosition(start), atRate: 48000))
+        }
+        continuation.finish()
+        return await stream.reduce(into: []) { $0.append($1) }
+    }
+
+    /// An audio interface has more inputs than one voice needs. The voice is on the
+    /// first one, which the level meter shows as well.
+    @Test(arguments: [1, 2, 4, 8] as [UInt32])
+    func theFirstInputOfEveryMicrophoneIsHeard(channels: UInt32) async throws {
+        var peak: Int16 = 0
+        for input in try await recognizerInput(channels: channels) {
+            let buffer = input.buffer
+            let samples = try #require(buffer.int16ChannelData)
+            for frame in 0..<Int(buffer.frameLength) { peak = max(peak, samples[0][frame]) }
+        }
+        #expect(peak > Int16.max / 3)
+    }
+
+    /// Nothing flushes the converter at the release of the keys, so what it holds back is
+    /// the end of the last word.
+    @Test func theEndOfAPhraseReachesTheRecognizer() async throws {
+        let heard = try await recognizerInput(channels: 1).reduce(0) { $0 + $1.bufferDuration.seconds }
+        #expect(heard > 0.995)
     }
 
     @Test func observingWithoutAnInstalledEngineIsANoOp() {

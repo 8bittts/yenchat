@@ -706,7 +706,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     }
 
     /// Converts each microphone buffer to `format` and feeds the analyzer.
-    nonisolated private static func analyzerInputBlock(
+    nonisolated static func analyzerInputBlock(
         format: AVAudioFormat,
         continuation: AsyncStream<AnalyzerInput>.Continuation,
         onFailure: @escaping @Sendable () -> Void
