@@ -1,8 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	chmodSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -30,6 +33,8 @@ import { join } from "node:path";
  */
 
 const repoRoot = join(import.meta.dir, "..");
+// Each case starts several shells; a loaded Mac needs more than 5 seconds.
+setDefaultTimeout(60_000);
 const TRIPWIRE =
 	"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalViewContainer.swift";
 
@@ -228,5 +233,125 @@ describe("AppleScript gate trigger baseline", () => {
 			expect(r.status).toBe(3);
 			expect(r.stdout).toContain("result=FAIL");
 		});
+	});
+});
+
+/**
+ * The verifier pins AppleScript on by writing over the user's 2 settings files
+ * and puts them back at the end. However the run ends, both files must hold
+ * what they held before, and a file that was absent must be absent again.
+ *
+ * The real script runs on a copy with a stand-in for osascript, a home folder
+ * of its own and an app whose executable name no running process has.
+ */
+describe("the AppleScript verifier leaves the user's settings as they were", () => {
+	const VERIFIER = "scripts/manual/15-verify-applescript.sh";
+	const FILES = [
+		".config/yen/config.yen",
+		"Library/Application Support/com.yenchat.yen/config.yen",
+	];
+
+	function verify(
+		settings: (string | null)[],
+		osascript: string,
+		prepare?: (home: string) => void,
+	) {
+		const dir = mkdtempSync(join(tmpdir(), "yen-applescript-settings-"));
+		try {
+			const home = join(dir, "home");
+			const app = join(dir, "Stand-in.app");
+			const stub = join(dir, "osascript");
+			for (const d of [
+				"scripts/manual",
+				"scripts/lib",
+				"home",
+				"tmp",
+				"Stand-in.app/Contents",
+			])
+				mkdirSync(join(dir, d), { recursive: true });
+			const text = readFileSync(join(repoRoot, VERIFIER), "utf8");
+			expect(text).toContain("/usr/bin/osascript");
+			writeFileSync(
+				join(dir, VERIFIER),
+				text.replaceAll("/usr/bin/osascript", stub),
+			);
+			writeFileSync(
+				join(dir, "scripts/lib/host-app.sh"),
+				readFileSync(join(repoRoot, "scripts/lib/host-app.sh"), "utf8"),
+			);
+			writeFileSync(
+				join(app, "Contents/Info.plist"),
+				`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>yen-stand-in-${process.pid}</string><key>CFBundleIdentifier</key><string>com.example.stand-in</string></dict></plist>`,
+			);
+			writeFileSync(
+				stub,
+				`#!/bin/bash\necho "$*" >> "${dir}/calls"\n${osascript}\n`,
+				{ mode: 0o755 },
+			);
+			for (const [i, file] of FILES.entries()) {
+				const body = settings[i];
+				if (body === null || body === undefined) continue;
+				mkdirSync(join(home, file, ".."), { recursive: true });
+				writeFileSync(join(home, file), body);
+			}
+			prepare?.(home);
+			const r = spawnSync("/bin/bash", [join(dir, VERIFIER), "--app", app], {
+				cwd: dir,
+				encoding: "utf8",
+				env: {
+					HOME: home,
+					PATH: "/usr/bin:/bin",
+					TMPDIR: join(dir, "tmp"),
+				},
+			});
+			return {
+				status: r.status,
+				output: `${r.stdout}${r.stderr}`,
+				calls: existsSync(join(dir, "calls"))
+					? readFileSync(join(dir, "calls"), "utf8")
+					: "",
+				settings: FILES.map((file) => {
+					const path = join(home, file);
+					if (!existsSync(path)) return null;
+					chmodSync(path, 0o644);
+					return readFileSync(path, "utf8");
+				}),
+				scratch: readdirSync(join(dir, "tmp")),
+			};
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+
+	const BOTH = ["font-size = 14\n", "theme = YEN\n"];
+
+	test.each([
+		["INT", 130],
+		["TERM", 143],
+		["HUP", 129],
+	])("stopped by SIG%s", (signal, status) => {
+		for (const before of [BOTH, [BOTH[0] as string, null], [null, null]]) {
+			const r = verify(before, `kill -${signal} $PPID`);
+			expect(r.settings).toEqual(before);
+			expect(r.status).toBe(status);
+			expect(r.calls).toContain("to activate");
+			expect(r.scratch).toEqual([]);
+		}
+	});
+
+	test("ended by an app that never answers", () => {
+		const r = verify(BOTH, "exit 1");
+		expect(r.settings).toEqual(BOTH);
+		expect(r.status).toBe(1);
+		expect(r.calls).toContain("to activate");
+	});
+
+	test("when a file cannot be copied first, it writes over none", () => {
+		const r = verify(BOTH, "exit 0", (home) =>
+			chmodSync(join(home, FILES[1] as string), 0o000),
+		);
+		expect(r.settings).toEqual(BOTH);
+		expect(r.status).not.toBe(0);
+		expect(r.calls).toBe("");
 	});
 });
