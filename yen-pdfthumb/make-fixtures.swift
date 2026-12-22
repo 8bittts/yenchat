@@ -4,7 +4,7 @@ import Foundation
 import PDFKit
 
 // yen-pdfthumb fixture generator — reviewable Swift source that emits the small
-// binary PDF corpus the eval/soak harness consumes. Mirrors the yen-svgthumb
+// binary PDF corpus the eval harness consumes. Mirrors the yen-svgthumb
 // pattern of building an auxiliary swiftc tool at runtime; here the tool
 // GENERATES fixtures (there is no reference renderer to compare against, so the
 // eval is self-validating). Fixtures are gitignored; only this generator plus

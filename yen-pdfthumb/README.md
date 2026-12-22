@@ -42,18 +42,6 @@ Policies:
 - `expected_failure`: input the helper must reject (e.g. a user-password-encrypted
   PDF that `unlock("")` cannot open) should exit non-zero without crash/hang.
 
-## Soak (latency + memory)
-
-```bash
-./scripts/37-soak-pdfthumb.sh
-```
-
-Soak outputs:
-- `yen-pdfthumb/.eval/soak.csv`
-- `yen-pdfthumb/.eval/soak-summary.txt`
-
-The soak fails unless every scheduled render emits a decodable PNG with complete latency and RSS samples and all performance gates pass.
-
 ## See also
 
 - `yen-svgthumb/README.md` — sibling SVG harness (self-validating, with a blank-render check).

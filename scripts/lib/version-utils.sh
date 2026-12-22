@@ -10,7 +10,6 @@
 #   get_version_int "$VERSION"          → "999" / "1000" / "1001"
 #   get_version_semver "$VERSION"       → "0.999.0" / "1.0.0" / "1.0.1"
 #   get_version_filename "$VERSION"     → "0999" / "1000" / "1001"
-#   version_to_filename "$VERSION"      → legacy compatibility wrapper
 #   get_dmg_filename "$VERSION"         → "yen-0999.dmg" / "yen-1000.dmg"
 
 # Get version string from version.json
@@ -115,12 +114,6 @@ get_version_filename() {
 
     version_int=$(get_version_int "$version") || return 1
     printf "%04d\n" "$version_int"
-}
-
-# Legacy compatibility wrapper for older automation that still calls the
-# pre-v1 helper name. Canonical callers should use get_version_filename().
-version_to_filename() {
-    get_version_filename "$@"
 }
 
 # Get DMG filename

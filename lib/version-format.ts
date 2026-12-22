@@ -16,18 +16,3 @@ export function getVersionFilename(version: string): string {
 	const track = Number.parseInt(trackText, 10);
 	return String(major * 1000 + track).padStart(4, "0");
 }
-
-/**
- * Inverse of {@link getVersionFilename}: decode the numeric filename token
- * (e.g. "1117" -> "1.117", "017" -> "0.017") back into a release version.
- * Returns "unknown" for non-numeric input.
- */
-export function getVersionFromFilename(filenameNumber: string): string {
-	if (!/^\d+$/.test(filenameNumber)) {
-		return "unknown";
-	}
-	const numeric = Number.parseInt(filenameNumber, 10);
-	const major = Math.floor(numeric / 1000);
-	const track = numeric % 1000;
-	return `${major}.${String(track).padStart(3, "0")}`;
-}

@@ -46,18 +46,6 @@ Policies:
 - `expected_failure`: input the helper must reject (e.g. an audio-only `.m4a` with
   no video track) should exit non-zero without crash/hang.
 
-## Soak (latency + memory)
-
-```bash
-./scripts/39-soak-vidthumb.sh
-```
-
-Soak outputs:
-- `yen-vidthumb/.eval/soak.csv`
-- `yen-vidthumb/.eval/soak-summary.txt`
-
-The soak fails unless every scheduled render emits a decodable PNG with complete latency and RSS samples and all performance gates pass.
-
 ## See also
 
 - `yen-svgthumb/README.md` — sibling SVG harness (self-validating, with a blank-render check).
