@@ -142,19 +142,13 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             resultsTaskCompleted: resultsTaskCompleted
         )
 
-        switch stopPath {
-        case .startupDidNotReachActivePipeline:
+        if stopPath == .startupDidNotReachActivePipeline {
             // Startup never reached active audio/analyzer state (for example: key released while
             // model setup is in-flight). Cancel immediately and return without timeout delay.
-            analyzeTask?.cancel()
             let stopResult = currentStopResult()
             reset()
             completion(stopResult)
             return
-        case .completedResultsReadyForImmediateDelivery:
-            break
-        case .finalizePendingAudio:
-            break
         }
 
         isStopping = true
@@ -212,17 +206,9 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     }
 
     func cancel() {
-        audioContinuation?.finish()
-
-        // Capture analyzer before reset() nils it, so cancelAndFinishNow()
-        // actually executes against the live instance.
-        let analyzerToCancel = analyzer
-        cancelTask = Task {
-            await analyzerToCancel?.cancelAndFinishNow()
+        cancelTask = Task { [analyzer] in
+            await analyzer?.cancelAndFinishNow()
         }
-
-        analyzeTask?.cancel()
-        resultsTask?.cancel()
         reset()
         scheduleWarmStartIfPossible()
     }
@@ -327,25 +313,13 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
         print("SpeechAnalyzerRecognizer: started (locale: \(activeSessionLocaleIdentifier))")
 
-        // Task 1: Run analyzer pipeline off the main actor.
-        let feedTask = Task(priority: .userInitiated) {
-            try await Self.runAnalyzer(analyzer: analyzer, inputSequence: audioStream)
-        }
-
         resultsTask = Task { [weak self] in
             await self?.consumeResults(transcriber.results)
         }
-        notifyReadyIfNeeded()
+        onReady?()
 
-        // Wait for the feed task (completes when audio stream finishes)
-        do {
-            try await feedTask.value
-        } catch {
-            if !Task.isCancelled, !isStopping {
-                print("SpeechAnalyzerRecognizer: analyzer feed error — \(error)")
-                reportError(.taskFailed)
-            }
-        }
+        // Returns at once. A failure during the analysis ends the results.
+        try await analyzer.start(inputSequence: audioStream)
     }
 
     /// Publishes each result, and ends a stop when the results end. `reset()` cancels
@@ -617,14 +591,6 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         return warmStartContext
     }
 
-    nonisolated
-    private static func runAnalyzer(
-        analyzer: SpeechAnalyzer,
-        inputSequence: AsyncStream<AnalyzerInput>
-    ) async throws {
-        try await analyzer.start(inputSequence: inputSequence)
-    }
-
     private func appendFinalizedSegment(_ text: String) {
         guard !text.isEmpty else { return }
         finalizedText = Self.mergeTranscriptFragments(finalizedText, text)
@@ -712,6 +678,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         resultsTask = nil
         closeMicrophone()
         analyzer = nil
+        audioContinuation?.finish()
         audioContinuation = nil
         onReady = nil
         onAudioLevel = nil
@@ -719,12 +686,6 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         onError = nil
         reportedError = false
         stopMarkedAsFailure = false
-    }
-
-    @MainActor
-    private func notifyReadyIfNeeded() {
-        onReady?()
-        onReady = nil
     }
 
     private func reportError(_ error: DictationRecognizerError) {
