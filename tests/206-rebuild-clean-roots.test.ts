@@ -14,10 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import {
-	canonicalJson,
 	machinePrivacyContext,
 	privacyFindings,
-	sha256,
 } from "../scripts/lib/rebuild-data";
 import {
 	absolutePathFindings,
@@ -37,18 +35,15 @@ import {
 import { machoFacts } from "../scripts/rebuild/lib/build-maps";
 import { stringArrays } from "../scripts/rebuild/lib/build-msgpack";
 import {
+	archiveFindings,
 	attributeChanges,
+	commitEnginePin,
 	createRoot,
-	DECLARED_INPUTS,
-	type DeclaredInputs,
-	declaredInputsFrom,
+	enginePin,
 	fileDigest,
-	HOST_TOOLS_TRACE,
 	type HostTool,
 	hostToolFindings,
-	inputFindings,
 	layoutOf,
-	type ReferencePins,
 	ROOT_MARKER,
 	reachableFromHomebrew,
 	removalRefusals,
@@ -60,13 +55,12 @@ import {
 	writeToolsFolder,
 	writeTraceFolder,
 } from "../scripts/rebuild/lib/build-root";
-import { gitShow, REPO_ROOT } from "../scripts/rebuild/lib/host";
+import { gitShow, mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
 
 // Clean-root builds and maps (_docs/16-rebuild.md → Clean-root builds and
-// maps): the committed records match what their generators derive, the audit
-// fails each synthetic bad root for its stated reason and passes a good one,
-// the declared-inputs manifest refuses an undeclared input, and no committed
-// file holds a private path or name.
+// maps): the audit fails each synthetic bad root for its stated reason and
+// passes a good one, a root takes only the engine archive that its commit
+// pins, and no committed file holds a private path or name.
 
 const temps: string[] = [];
 afterAll(() => {
@@ -79,63 +73,50 @@ function temp(label: string): string {
 	return dir;
 }
 
-function readJson<T>(path: string): T {
-	return JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8")) as T;
-}
+// ---------------------------------------------------------------- the engine archive
 
-const ref = readJson<ReferencePins>("rebuild/reference.json");
-const manifest = readJson<DeclaredInputs>(DECLARED_INPUTS);
+describe("the engine archive of a root", () => {
+	const SHA = "a".repeat(64);
+	const COMMIT = "b".repeat(40);
+	const baseline = (commit: string, digest: string) => (path: string) =>
+		path === "yen-terminal/.ghostty-baseline"
+			? `# Ghostty\nupstream_commit=${commit}\nsource_archive_sha256=${digest}\n`
+			: null;
+	const PIN = { commit: COMMIT, archive_sha256: SHA };
 
-// ---------------------------------------------------------------- manifest
-
-describe("the declared-inputs manifest", () => {
-	test("it is what the generator derives from the reference pins", () => {
-		const key = readJson<{ app: { info_plist: { SUPublicEDKey: string } } }>(
-			"rebuild/captures/reference-artifact.json",
-		).app.info_plist.SUPublicEDKey;
-		const derived = declaredInputsFrom(
-			ref,
-			sha256(gitShow(ref.release.record_commit, ref.release.record_path)),
-			sha256(key),
-			readJson<{ tools: HostTool[] }>(HOST_TOOLS_TRACE).tools,
+	test("the pin is the one of the commit's baseline, so an engine update moves it", () => {
+		expect(enginePin(baseline(COMMIT, SHA))).toEqual(PIN);
+		const text = gitShow(
+			mustRun("git", ["rev-parse", "HEAD"]).trim(),
+			"yen-terminal/.ghostty-baseline",
 		);
-		expect(canonicalJson(derived)).toBe(
-			readFileSync(join(REPO_ROOT, DECLARED_INPUTS), "utf8"),
-		);
+		const { commit, archive_sha256 } = commitEnginePin(REPO_ROOT, "HEAD");
+		expect(text).toContain(`\nupstream_commit=${commit}\n`);
+		expect(text).toContain(`\nsource_archive_sha256=${archive_sha256}\n`);
 	});
 
-	const exact = manifest.files.map((f) => ({ name: f.name, sha256: f.sha256 }));
-
-	test("the exact declared set passes", () => {
-		expect(inputFindings(manifest, exact)).toEqual([]);
+	test("a missing baseline, and one without the commit or the digest, fail", () => {
+		expect(() => enginePin(() => null)).toThrow("the commit has no");
+		for (const read of [baseline("main", SHA), baseline(COMMIT, "none")])
+			expect(() => enginePin(read)).toThrow(
+				"names no commit and archive digest",
+			);
 	});
 
-	test("an undeclared input is refused", () => {
+	const archive = { name: "engine.tar.gz", sha256: SHA };
+
+	test("the inputs folder holds the pinned archive and nothing else", () => {
+		expect(archiveFindings(PIN, [archive])).toEqual([]);
 		expect(
-			inputFindings(manifest, [
-				...exact,
-				{ name: "extra.tar.gz", sha256: "c".repeat(64) },
-			]),
+			archiveFindings(PIN, [archive, { name: "extra.tar.gz", sha256: SHA }]),
 		).toEqual(["undeclared input extra.tar.gz"]);
-	});
-
-	test("a declared input with another digest is refused", () => {
-		const changed = exact.map((f) =>
-			f.name === "engine.tar.gz" ? { ...f, sha256: "d".repeat(64) } : f,
-		);
-		expect(inputFindings(manifest, changed)[0]).toStartWith(
-			"input engine.tar.gz has digest",
-		);
-	});
-
-	test("a missing declared input and an empty set are refused", () => {
-		expect(
-			inputFindings(
-				manifest,
-				exact.filter((f) => f.name !== "zmx.tar.gz"),
-			),
-		).toEqual(["declared input zmx.tar.gz was not provided"]);
-		expect(inputFindings(manifest, [])).toContain("no input was provided");
+		expect(archiveFindings(PIN, [])).toEqual([
+			"input engine.tar.gz was not provided",
+		]);
+		const other = "d".repeat(64);
+		expect(archiveFindings(PIN, [{ ...archive, sha256: other }])).toEqual([
+			`input engine.tar.gz has digest ${other}, the commit pins ${SHA}`,
+		]);
 	});
 });
 
