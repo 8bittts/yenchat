@@ -86,7 +86,8 @@ struct TokenUsageIndex: Sendable {
     static let historyDays = 89
 
     /// Tokens for each local day before today, oldest first. An unreadable source has no entry.
-    /// A finished day never changes, so its total is kept and its source is not read again.
+    /// A finished day never changes, so its total is kept and its source is not read again. A day
+    /// is finished 10 minutes after its midnight, once its last reply had time to reach its file.
     func history(now: Date = Date()) throws -> [TokenTool: [Int]] {
         let path = directory.appendingPathComponent("history.sqlite").path
         return try Self.historyLock.withLock { try historyLocked(path: path, now: now) }
@@ -98,6 +99,7 @@ struct TokenUsageIndex: Sendable {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let db = try SQLiteDatabase(path: path)
         try prepareHistory(db)
+        let unfinished = TokenRecord.localDay(now.addingTimeInterval(-600))
         var result: [TokenTool: [Int]] = [:]
         for tool in TokenTool.allCases {
             try Task.checkCancellation()
@@ -117,6 +119,7 @@ struct TokenUsageIndex: Sendable {
                     for day in days where day >= gap {
                         let hours = fresh[day] ?? [:]
                         known[day] = hours.values.reduce(0, +)
+                        guard day < unfinished else { continue }
                         save.reset(); save.bind(1, tool.rawValue); save.bind(2, day); save.bind(3, known[day] ?? 0)
                         _ = try save.step()
                         for (hour, count) in hours where count > 0 {
