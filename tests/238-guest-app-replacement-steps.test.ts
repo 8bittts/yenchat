@@ -10,7 +10,6 @@ import {
 	restoredOf,
 	sampleScript,
 	stageCandidateScript,
-	stateOf,
 	survivalRcFragment,
 	trapScript,
 } from "../scripts/rebuild/lib/guest-survival";
@@ -112,19 +111,6 @@ describe("the guest side prints what the proof needs and never the nonce", () =>
 			client_pid: "none",
 			daemon_alive: "yes",
 		});
-	});
-
-	test("the parser refuses a preference line it cannot use", () => {
-		expect(() =>
-			stateOf(
-				new Map([
-					["pref_count", "1"],
-					["file_count", "0"],
-					["pref_1", "short|k"],
-				]),
-				"s",
-			),
-		).toThrow("pref 1 malformed");
 	});
 });
 

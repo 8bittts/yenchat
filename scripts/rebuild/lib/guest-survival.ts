@@ -353,42 +353,6 @@ echo "marker=sv-replace-${kind}"
 `;
 }
 
-/**
- * The names, sizes and digests of the app's preference and saved state:
- * the exported preference domain and each top-level key with a digest of its
- * value, and every regular file under the saved application state, the
- * Application Support folder and `.local/state/yen`. Paths are relative to
- * the home.
- */
-export function stateScript(label: string): string {
-	need(LABEL.test(label), "label");
-	const S = SV_DIR;
-	return `set -e
-P="${S}/prefs-${label}.plist"
-if defaults export com.yenchat.yen "$P" 2> /dev/null; then
-  echo "prefs_export=$(stat -f %z "$P")|$(shasum -a 256 "$P" | cut -d' ' -f1)"
-  n=0
-  plutil -p "$P" | sed -n 's/^  "\\(.*\\)" => .*/\\1/p' | sort > "${S}/prefs-keys-${label}.txt"
-  while IFS= read -r k; do
-    n=$((n+1))
-    echo "pref_$n=$(defaults read com.yenchat.yen "$k" 2> /dev/null | shasum -a 256 | cut -d' ' -f1)|$k"
-  done < "${S}/prefs-keys-${label}.txt"
-  echo "pref_count=$n"
-else echo "prefs_export=none"; echo "pref_count=0"; fi
-n=0
-for root in "Library/Preferences/com.yenchat.yen.plist" "Library/Saved Application State/com.yenchat.yen.savedState" "Library/Application Support/com.yenchat.yen" ".local/state/yen"; do
-  [ -e "$HOME/$root" ] || continue
-  find "$HOME/$root" -type f | sort > "${S}/state-files.txt"
-  while IFS= read -r f; do
-    n=$((n+1))
-    echo "file_$n=$(stat -f %z "$f")|$(shasum -a 256 "$f" | cut -d' ' -f1)|\${f#$HOME/}"
-  done < "${S}/state-files.txt"
-done
-echo "file_count=$n"
-echo "marker=sv-state-${label}"
-`;
-}
-
 // ---- host-side parsing of the markers ----
 
 export interface ProcessFact {
@@ -396,48 +360,6 @@ export interface ProcessFact {
 	alive: boolean;
 	start: number | null;
 	name: string | null;
-}
-
-export interface StateSnapshot {
-	label: string;
-	prefs_export: { size: number; sha256: string } | null;
-	pref_keys: { key: string; value_sha256: string }[];
-	files: { path: string; size: number; sha256: string }[];
-}
-
-/** The state snapshot of one `stateScript` step. */
-export function stateOf(kv: Map<string, string>, label: string): StateSnapshot {
-	const pe = kv.get("prefs_export");
-	const [size, digest] = (pe ?? "").split("|");
-	const prefCount = Number(kv.get("pref_count"));
-	const fileCount = Number(kv.get("file_count"));
-	if (!Number.isInteger(prefCount) || !Number.isInteger(fileCount))
-		throw new Error(`state ${label}: no counts`);
-	const pref_keys = Array.from({ length: prefCount }, (_, i) => {
-		const line = kv.get(`pref_${i + 1}`) ?? "";
-		const at = line.indexOf("|");
-		if (at !== 64) throw new Error(`state ${label}: pref ${i + 1} malformed`);
-		return { key: line.slice(65), value_sha256: line.slice(0, 64) };
-	});
-	const files = Array.from({ length: fileCount }, (_, i) => {
-		const parts = (kv.get(`file_${i + 1}`) ?? "").split("|");
-		if (parts.length < 3)
-			throw new Error(`state ${label}: file ${i + 1} malformed`);
-		return {
-			path: parts.slice(2).join("|"),
-			size: Number(parts[0]),
-			sha256: String(parts[1]),
-		};
-	});
-	return {
-		label,
-		prefs_export:
-			pe && pe !== "none"
-				? { size: Number(size), sha256: String(digest) }
-				: null,
-		pref_keys,
-		files,
-	};
 }
 
 /** Let the running app work for DWELL_SECONDS before the next sample. */

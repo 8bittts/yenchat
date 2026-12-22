@@ -209,11 +209,6 @@ export function extractFunctions(
 	}));
 }
 
-export interface SourceText {
-	path: string;
-	text: string;
-}
-
 /** Every surface item of one revision, from the files `SOURCES` names. */
 export function extractSurface(files: Map<string, string>): SurfaceItem[] {
 	const need = (path: string): string => {

@@ -6,7 +6,7 @@
 // other sources is then never read as proof for this tree.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
+import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 import { HOST_DIR, MODEL_FILE, OVERLAYS, REF_TREE } from "./tracked-host";
@@ -94,19 +94,4 @@ export function stampProblem(
 	if (stamp.sha256 !== now.sha256)
 		return "the folder was built from other host inputs than this tree holds (a scratch edit, or a change since the build); build again";
 	return null;
-}
-
-/** The inputs a work folder's bundle of one configuration was built from; throws unless they are this tree's. */
-export function workInputs(
-	root: string,
-	work: string,
-	configuration: string,
-): HostInputs {
-	const path = join(work, stampFile(configuration));
-	const stamp = existsSync(path)
-		? (JSON.parse(readFileSync(path, "utf8")) as WorkStamp)
-		: null;
-	const problem = stampProblem(stamp, hostInputs(root));
-	if (problem || !stamp) throw new Error(`${path}: ${problem}`);
-	return { files: stamp.files, sha256: stamp.sha256 };
 }

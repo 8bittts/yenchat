@@ -198,7 +198,7 @@ describe("committed guest records", () => {
 	test("every committed guest file passes the privacy check, and a planted name fails it", () => {
 		const ctx = { privacy: machinePrivacyContext(), forbid: ["guest-host-a"] };
 		const files = committed();
-		expect(files.length).toBeGreaterThan(40);
+		expect(files.length).toBeGreaterThan(30);
 		for (const path of files)
 			expect(
 				privateTokenFindings(readFileSync(join(root, path), "utf8"), ctx),

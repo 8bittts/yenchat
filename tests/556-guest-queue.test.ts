@@ -71,6 +71,7 @@ describe("the steps of a candidate", () => {
 			"119-guest-tests.ts",
 			"100-offline-matrix.ts",
 			"12-guest-privacy.ts",
+			"98-guest-config.ts",
 			"103-guest-upgrade.ts",
 		]);
 	});
@@ -200,7 +201,7 @@ describe("the steps of a candidate", () => {
 				),
 			]);
 		}
-		expect(seen.size).toBe(10);
+		expect(seen.size).toBe(11);
 		expect(bin.calls()).toEqual([]);
 	}, 60_000);
 });

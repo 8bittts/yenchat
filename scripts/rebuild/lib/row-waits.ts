@@ -19,6 +19,7 @@ import { canonicalJsonl, type Row, readRegistry } from "../../lib/rebuild-data";
 import { PANE_EPV_JUDGES, PANE_JUDGES } from "../104-guest-pane-contracts";
 import { WATCH_JUDGES } from "../105-guest-telemetry-watch";
 import { SD_JUDGES } from "../106-guest-session-dir";
+import { CONFIG_JUDGES } from "./guest-config-check";
 import { ECA_JUDGES } from "./guest-sessions-eca";
 import { EPV_JUDGES } from "./guest-sessions-epv";
 import { ESS_JUDGES, type EssJudge } from "./guest-sessions-ess";
@@ -349,12 +350,6 @@ const WORKSPACE: Record<string, Ruling> = {
 		"TerminalClipboardImagePasteboardTests",
 		"TerminalClipboardShortcutTests",
 	),
-	"EWS-config-launch-no-write": {
-		...person(
-			"read `stat -f '%m %z' config.yen` and its SHA-256 before and after a launch with Settings closed",
-		),
-		text: { check: "signed-app" },
-	},
 	"EWS-config-merge": suites("SettingsConfigMergeTests"),
 	"EWS-config-path": and(
 		suites("SettingsConfigPathTests"),
@@ -686,6 +681,16 @@ const TEXT: Record<string, NonNullable<Ruling["text"]>> = {
 		expected:
 			"YEN_VERSION is the bundle's version and equals TERM_PROGRAM_VERSION.",
 	},
+	"EWS-config-launch-no-write": {
+		check: "automated",
+		fixture:
+			"config.yen whose values differ from the Settings defaults and whose theme loads; launch with no Settings window",
+	},
+	"IAC-config-file-compat": {
+		contract: "A 1.313 config.yen loads with the values it sets",
+		expected:
+			"`+show-config` prints the font, the theme, the keybinding after the invalid line and the value of the include; `+validate-config` names the invalid line; a launch lives and keeps the file.",
+	},
 	"ESS-attach-exit-status": {
 		expected:
 			"Every test of tests/180 passes against the CLI of the candidate bundle.",
@@ -733,9 +738,8 @@ export function runWaits(): Record<string, string[]> {
 		out[id] = [
 			"run scripts/rebuild/102-guest-runtime-capture.ts --run --app candidate",
 		];
-	out["IAC-config-file-compat"] = [
-		"run scripts/rebuild/98-guest-cli.ts --run --compat",
-	];
+	for (const id of Object.keys(CONFIG_JUDGES))
+		out[id] = ["run scripts/rebuild/98-guest-config.ts --run"];
 	for (const id of Object.keys(RECORD_ROWS))
 		out[id] = ["run scripts/rebuild/123-guest-queue.ts"];
 	return out;

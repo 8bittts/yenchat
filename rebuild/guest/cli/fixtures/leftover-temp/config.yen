@@ -1,5 +1,0 @@
-theme = Nord
-font-family = Menlo
-font-size = 13
-keybind = cmd+shift+t=new_tab
-keybind = ctrl+a>c=new_window

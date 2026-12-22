@@ -77,7 +77,6 @@ export const GT_SUPPORT = [
 
 /** The control's change: this product file loses this line of the fixed ssh options. */
 export const CONTROL_FILE = "yen-cli/lib/sessions-remote.sh";
-export const CONTROL_LINE = "-o ForwardX11=no \\";
 /** The tests the control must fail: each checks every fixed option. */
 export const CONTROL_FAILS = [
 	"yen sessions --host: every connection's ssh options > attach passes the fixed options with their values and no host key override",

@@ -261,20 +261,6 @@ function commandsOf(root: string, description: string): Command[] {
 }
 
 /**
- * Every command line of a build description: the args manifest.json lists,
- * and the all-string arrays of task-store.msgpack, where Xcode keeps the
- * compile commands that manifest.json lists without args.
- */
-export function commandLines(root: string, description: string): string[][] {
-	const lines = commandsOf(root, description)
-		.map((c) => c.args ?? [])
-		.filter((a) => a.length > 0);
-	const store = join(root, description, "task-store.msgpack");
-	if (existsSync(store)) lines.push(...stringArrays(readFileSync(store)));
-	return lines;
-}
-
-/**
  * Every flag a build passes a path with, decided one by one from
  * the real build description, scan files and response files of a clean root
  * (`87-candidate-audit.ts` prints an unclassified one as a finding).

@@ -10,8 +10,6 @@ import { ENGINE_ARTIFACT, GROUPS, HOST_DIR } from "./tracked-host";
 import { type PDict, type PValue, writePbxproj } from "./tracked-pbxproj";
 
 export const CONFIGS = ["Debug", "Release", "ReleaseLocal"] as const;
-export const SCOPES = ["project", "YEN", "YENTests"] as const;
-
 export interface SettingChange {
 	scope: string;
 	configuration: string;

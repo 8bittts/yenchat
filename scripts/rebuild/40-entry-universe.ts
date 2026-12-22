@@ -72,21 +72,6 @@ export const HEADING_DOCS: [string, boolean][] = [
 	["_docs/14-file-browser.md", true],
 ];
 
-/** Every path the extractors read, for building a fixture copy. */
-export const SOURCE_DIRS = [
-	"yen-cli/bin",
-	CLI_COMMANDS,
-	"yen-cli/lib",
-	SHELL_DIR,
-	ENGINE_SHELL_DIR,
-	SWIFT_SOURCES,
-	SWIFT_TESTS,
-	...MANUAL_DIRS,
-	"_docs",
-	"app/docs",
-	"public/llms.txt",
-];
-
 // ---------------------------------------------------------------------------
 // Trees
 

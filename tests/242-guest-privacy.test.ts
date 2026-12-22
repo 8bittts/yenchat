@@ -590,7 +590,11 @@ describe("a record of another app or plan, or an unfinished one, is refused", ()
 			(r) => (r.candidate.executable_sha256 = D(1)),
 			"not the pinned candidate",
 		],
-		["kind", (r) => (r.kind = "guest-cli"), "the record's kind is guest-cli"],
+		[
+			"kind",
+			(r) => (r.kind = "guest-other"),
+			"the record's kind is guest-other",
+		],
 		["plan", (r) => (r.plan_sha256 = D(1)), "a record of another plan"],
 		[
 			"evidence",
