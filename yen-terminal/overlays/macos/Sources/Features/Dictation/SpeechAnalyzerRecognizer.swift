@@ -51,7 +51,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     private var onError: (@MainActor @Sendable (DictationRecognizerError) -> Void)?
     private var stopCompletion: (@MainActor @Sendable (DictationRecognizerStopResult) -> Void)?
     private var isStopping = false
-    private var resultsTaskCompleted = false
+    private(set) var resultsTaskCompleted = false
 
     private var finalizedText = ""
     private var volatileText = ""
@@ -72,19 +72,6 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     private enum StartupTimeoutError: Error {
         case modelInstall
         case modelPrepare
-
-        var message: String {
-            switch self {
-            case .modelInstall:
-                return "Speech model installation timed out"
-            case .modelPrepare:
-                return "Speech model preparation timed out"
-            }
-        }
-    }
-
-    private enum ModelInstallError: Error {
-        case requiresForegroundInstall
     }
 
     enum StopListeningPath: Equatable {
@@ -94,12 +81,19 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     }
 
     private let currentLocale: () -> Locale
+    private let startPipeline: @MainActor (SpeechAnalyzerRecognizer) async throws -> Void
     /// The last answer of macOS, kept because `startupIssue()` cannot wait for one.
     private var localeSupport: (identifier: String, isSupported: Bool)?
     private(set) var localeCheck: Task<Void, Never>?
 
-    init(currentLocale: @escaping () -> Locale = { .current }) {
+    init(
+        currentLocale: @escaping () -> Locale = { .current },
+        startPipeline: @escaping @MainActor (SpeechAnalyzerRecognizer) async throws -> Void = {
+            try await $0.startAnalyzerPipeline()
+        }
+    ) {
         self.currentLocale = currentLocale
+        self.startPipeline = startPipeline
         checkLocaleIfNeeded()
     }
 
@@ -125,32 +119,14 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         self.reportedError = false
         self.activeSessionLocaleIdentifier = currentLocale().identifier
 
-        guard AVCaptureDevice.default(for: .audio) != nil else {
-            reportError(.noAudioInput)
-            return
-        }
-
-        // Launch the async pipeline
-        analyzeTask = Task { @MainActor [weak self] in
+        analyzeTask = Task { [weak self] in
             guard let self else { return }
             do {
-                try await startAnalyzerPipeline()
+                try await startPipeline(self)
             } catch {
-                if error is CancellationError {
-                    return
-                }
-                if !isStopping {
-                    if let timeoutError = error as? StartupTimeoutError {
-                        print("SpeechAnalyzerRecognizer: \(timeoutError.message)")
-                    }
-                    if error is ModelInstallError {
-                        print("SpeechAnalyzerRecognizer: on-device model install requires YEN in the foreground")
-                        reportError(.foregroundActivationRequired)
-                        return
-                    }
-                    print("SpeechAnalyzerRecognizer: pipeline error — \(error)")
-                    reportError(Self.recognizerError(for: error))
-                }
+                if error is CancellationError || isStopping { return }
+                print("SpeechAnalyzerRecognizer: pipeline error — \(error)")
+                reportError(Self.recognizerError(for: error))
             }
         }
     }
@@ -307,9 +283,11 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
     @MainActor
     private func startAnalyzerPipeline() async throws {
+        guard AVCaptureDevice.default(for: .audio) != nil else {
+            throw DictationRecognizerError.noAudioInput
+        }
         guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: currentLocale()) else {
-            reportError(.recognizerIsUnavailable)
-            return
+            throw DictationRecognizerError.recognizerIsUnavailable
         }
         guard !Task.isCancelled else { return }
         activeSessionLocaleIdentifier = locale.identifier
@@ -356,51 +334,8 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             try await Self.runAnalyzer(analyzer: analyzer, inputSequence: audioStream)
         }
 
-        // Task 2: Consume results and publish UI updates on the main actor.
-        resultsTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            do {
-                for try await result in transcriber.results {
-                    guard !Task.isCancelled else { break }
-
-                    self.partialCount += 1
-
-                    if self.firstPartialTime == nil {
-                        self.firstPartialTime = CFAbsoluteTimeGetCurrent()
-                        let latency = (self.firstPartialTime! - self.startTime) * 1000
-                        print("SpeechAnalyzerRecognizer: first partial at \(String(format: "%.0f", latency))ms")
-                    }
-
-                    let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if result.isFinal {
-                        self.appendFinalizedSegment(text)
-                        self.volatileText = ""
-                    } else {
-                        self.volatileText = text
-                    }
-
-                    let display = self.composedTranscript(includeVolatile: true)
-                    if !display.isEmpty {
-                        self.onPartialResult?(display)
-                    }
-                }
-            } catch {
-                if self.isStopping, !Task.isCancelled {
-                    self.stopMarkedAsFailure = true
-                    print("SpeechAnalyzerRecognizer: stop-phase results error — \(error)")
-                } else if Self.shouldSurfaceResultStreamError(
-                    isTaskCancelled: Task.isCancelled,
-                    isStopping: self.isStopping
-                ) {
-                    print("SpeechAnalyzerRecognizer: results error — \(error)")
-                    self.reportError(.taskFailed)
-                }
-            }
-
-            let totalLatency = (CFAbsoluteTimeGetCurrent() - self.startTime) * 1000
-            print("SpeechAnalyzerRecognizer: done — \(self.partialCount) partials, total \(String(format: "%.0f", totalLatency))ms")
-            self.resultsTaskCompleted = true
-            self.deliverFinalResult()
+        resultsTask = Task { [weak self] in
+            await self?.consumeResults(transcriber.results)
         }
         notifyReadyIfNeeded()
 
@@ -413,6 +348,52 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
                 reportError(.taskFailed)
             }
         }
+    }
+
+    /// Publishes each result, and ends a stop when the results end.
+    func consumeResults(_ results: some AsyncSequence<DictationTranscriber.Result, any Error>) async {
+        do {
+            for try await result in results {
+                guard !Task.isCancelled else { break }
+
+                partialCount += 1
+
+                if firstPartialTime == nil {
+                    let now = CFAbsoluteTimeGetCurrent()
+                    firstPartialTime = now
+                    print("SpeechAnalyzerRecognizer: first partial at \(String(format: "%.0f", (now - startTime) * 1000))ms")
+                }
+
+                let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                if result.isFinal {
+                    appendFinalizedSegment(text)
+                    volatileText = ""
+                } else {
+                    volatileText = text
+                }
+
+                let display = composedTranscript(includeVolatile: true)
+                if !display.isEmpty {
+                    onPartialResult?(display)
+                }
+            }
+        } catch {
+            if isStopping, !Task.isCancelled {
+                stopMarkedAsFailure = true
+                print("SpeechAnalyzerRecognizer: stop-phase results error — \(error)")
+            } else if Self.shouldSurfaceResultStreamError(
+                isTaskCancelled: Task.isCancelled,
+                isStopping: isStopping
+            ) {
+                print("SpeechAnalyzerRecognizer: results error — \(error)")
+                reportError(.taskFailed)
+            }
+        }
+
+        let totalLatency = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+        print("SpeechAnalyzerRecognizer: done — \(partialCount) partials, total \(String(format: "%.0f", totalLatency))ms")
+        resultsTaskCompleted = true
+        deliverFinalResult()
     }
 
     @MainActor
@@ -490,7 +471,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             print(
                 "SpeechAnalyzerRecognizer: deferring model install while app is backgrounded (\(localeID))"
             )
-            throw ModelInstallError.requiresForegroundInstall
+            throw DictationRecognizerError.foregroundActivationRequired
         }
 
         guard let installRequest = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) else {
