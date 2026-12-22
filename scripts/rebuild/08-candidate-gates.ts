@@ -13,11 +13,15 @@
 // only when the record passes its own check.
 // It executes, signs and opens no file of a bundle: the gates run under a
 // sandbox that refuses it. It removes what it unpacked.
+// `--control <id>[,<id>]` makes only the named changes and writes no record, so
+// an edited control is proven in a minute and not at the end of a whole run.
+// A control that gives other reasons prints each difference in both modes.
 // The default mode writes the rows again from the record; `--check` judges the
 // record and the rows offline.
 //
 // Usage:
 //   bun scripts/rebuild/08-candidate-gates.ts --run --work <empty dir> --tar <tar>
+//   bun scripts/rebuild/08-candidate-gates.ts --control <id>[,<id>] --work <empty dir> --tar <tar>
 //   bun scripts/rebuild/08-candidate-gates.ts [--check]
 // Prints RAN|candidate-gates|... or FAIL and exits 1.
 
@@ -46,9 +50,11 @@ import {
 	type ControlRun,
 	candidateArchive,
 	checkFindings,
+	controlFindings,
 	type GatesRecord,
 	RECORD_PATH,
 	ROWS_PATH,
+	reasonDifferences,
 	rowsText,
 	sourceDigests,
 } from "./lib/candidate-gates";
@@ -203,10 +209,19 @@ function runControl(control: Control, stage: Stage): ControlRun {
 	console.log(
 		`CONTROL|${control.id}|failed=${Object.keys(result.failed).join(",") || "none"} restored=${result.restored}`,
 	);
+	for (const d of reasonDifferences(control, result))
+		console.log(`DIFFERENCE|${control.id}|${d}`);
 	return result;
 }
 
-function observe(work: string, tar: string): GatesRecord {
+interface Opened {
+	archive: CandidateArchive;
+	stage: Stage;
+	strip: ReturnType<typeof stripCopy>;
+}
+
+/** The stripped copy, the inputs and an unchanged copy of each, from the archive the records name. */
+function openStage(work: string, tar: string): Opened {
 	const scratch = join(work, "gates");
 	mkdirSync(join(scratch, "tmp"), { recursive: true });
 	// The archive the generated records name: the pack record, proven against the receipt.
@@ -228,26 +243,31 @@ function observe(work: string, tar: string): GatesRecord {
 	clone(unpacked, ctx.built);
 	clone(unpacked, ctx.app);
 	clone(pristine.inputs, ctx.inputs);
-	const sources = sourceDigests(REPO_ROOT);
-	const asBuilt = { ...ctx, app: ctx.built };
-	const strip = {
-		...stripCopy(REPO_ROOT, scratch, ctx.app),
-		as_built: runGates(asBuilt, "bundle").fingerprints as GateRun,
-	};
+	const strip = stripCopy(REPO_ROOT, scratch, ctx.app);
 	clone(ctx.app, pristine.bundle);
 	const digest = {
 		bundle: digestOf(ctx.app),
 		inputs: digestOf(ctx.inputs),
 	};
-	const sandbox = probeSandbox(work, scratch);
+	return { archive, stage: { ctx, pristine, digest }, strip };
+}
+
+function observe(work: string, tar: string): GatesRecord {
+	const sources = sourceDigests(REPO_ROOT);
+	const { archive, stage, strip: stripped } = openStage(work, tar);
+	const { ctx } = stage;
+	const asBuilt = { ...ctx, app: ctx.built };
+	const strip = {
+		...stripped,
+		as_built: runGates(asBuilt, "bundle").fingerprints as GateRun,
+	};
+	const sandbox = probeSandbox(work, ctx.scratch);
 	const unchanged = {
 		...runGates(ctx, "bundle"),
 		...runGates(ctx, "inputs"),
 		...runGates(asBuilt, "signature"),
 	};
-	const controls = CONTROLS.map((c) =>
-		runControl(c, { ctx, pristine, digest }),
-	);
+	const controls = CONTROLS.map((c) => runControl(c, stage));
 	if (canonicalJson(sourceDigests(REPO_ROOT)) !== canonicalJson(sources))
 		throw new Error("a gate or its input changed during the run");
 	return {
@@ -266,25 +286,56 @@ function observe(work: string, tar: string): GatesRecord {
 	};
 }
 
-function runMode(): GatesRecord {
+/** Judge the archive in the empty work folder, which holds nothing of it afterwards. */
+function inWork<T>(judge: (work: string, tar: string) => T): {
+	result: T;
+	unregistered: number;
+} {
 	const work = checkWorkDir(argValue("--work"));
 	const tar = argValue("--tar");
-	if (!tar) throw new Error("--run needs --tar <the candidate archive>");
+	if (!tar) throw new Error("a run needs --tar <the candidate archive>");
 	if (readdirSync(work).length > 0) throw new Error("--work is not empty");
 	if (diskFreeKb(work) < DISK_FLOOR_KB)
 		throw new Error("less than 12 GiB is free");
-	let record: GatesRecord;
+	let result: T;
 	let unregistered = 0;
 	try {
-		record = observe(work, tar);
+		result = judge(work, tar);
 	} finally {
 		// unregisterUnder reads the database again and throws when a record stays.
 		unregistered = unregisterUnder(work).length;
 		for (const name of readdirSync(work))
 			rmSync(join(work, name), { recursive: true, force: true });
 	}
+	return { result, unregistered };
+}
+
+function runMode(): GatesRecord {
+	const { result: record, unregistered } = inWork(observe);
 	record.launch_services.unregistered = unregistered;
 	return record;
+}
+
+/** The controls a comma-separated list names; an empty list or an unknown name throws. */
+export function namedControls(list: string): Control[] {
+	return list.split(",").map((id) => {
+		const control = CONTROLS.find((c) => c.id === id);
+		if (!control) throw new Error(`no control is named "${id}"`);
+		return control;
+	});
+}
+
+function controlMode(controls: Control[]): void {
+	const { result: runs } = inWork((work, tar) => {
+		const { stage } = openStage(work, tar);
+		return controls.map((c) => runControl(c, stage));
+	});
+	const findings = controls.flatMap((c) => controlFindings(c, runs));
+	for (const f of findings) console.error(`FINDING|candidate-gates|${f}`);
+	if (findings.length > 0) throw new Error(`${findings.length} findings`);
+	console.log(
+		`RAN|candidate-control|controls=${controls.length} findings=0 record=none`,
+	);
 }
 
 const readOr = (path: string): string | null =>
@@ -292,7 +343,7 @@ const readOr = (path: string): string | null =>
 		? readFileSync(join(REPO_ROOT, path), "utf8")
 		: null;
 
-function main(): void {
+function recordMode(): void {
 	const check = process.argv.includes("--check");
 	const run = process.argv.includes("--run");
 	const text = run ? canonicalJson(runMode()) : readOr(RECORD_PATH);
@@ -320,6 +371,14 @@ function main(): void {
 	console.log(
 		`RAN|candidate-gates|gates=${gates} controls=${kind("control")} gaps=${kind("gap")} rows=${rows.split("\n").length - 1} unregistered=${record.launch_services.unregistered} remaining=${record.launch_services.remaining} findings=0 ${check ? "stale=0" : `written=${written}`}`,
 	);
+}
+
+function main(): void {
+	const has = (name: string) => process.argv.includes(name);
+	if (!has("--control")) recordMode();
+	else if (has("--run") || has("--check"))
+		throw new Error("--control goes with neither --run nor --check");
+	else controlMode(namedControls(argValue("--control") ?? ""));
 }
 
 if (import.meta.main) {

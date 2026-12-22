@@ -244,6 +244,8 @@ The ticket of an unused image does no harm: it names that image's digest alone.
 It accepts only the archive that `pack.json` names, and strips its copy as a release does before it signs.
 The gates run in a sandbox with no network, and no file of the app runs.
 A gate passes only when it reaches its end and gives no reason, and a control must fail for exactly the reason it names (`tests/245-candidate-gates.test.ts`).
+A control that gives other reasons prints a `DIFFERENCE` line for each.
+`--control <id>[,<id>] --work <empty folder> --tar <tar>` makes only the named changes and writes no record; prove an edited control or a changed resource list with it before a whole run.
 Entitlements, nested signatures and the hardened runtime need a [signed copy](#signed-copy), and notarization needs [the image](#from-the-signed-copy-to-the-notarized-image).
 
 #### Signed copy

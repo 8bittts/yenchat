@@ -461,6 +461,23 @@ export function heldAs(control: Control, run: ControlRun | undefined): boolean {
 	return expected !== null && same(run.failed, expected);
 }
 
+/** What a run gave and its control does not expect, and what it expects and the run did not give. */
+export function reasonDifferences(control: Control, run: ControlRun): string[] {
+	const expected = expectedOf(control, run);
+	if (expected === null) return ["the run holds no valid measurement"];
+	const ids = new Set([...Object.keys(expected), ...Object.keys(run.failed)]);
+	return [...ids].sort().flatMap((id) => {
+		const want = expected[id] ?? [];
+		const gave = run.failed[id] ?? [];
+		return [
+			...gave.filter((l) => !want.includes(l)).map((l) => `${id} gave: ${l}`),
+			...want
+				.filter((l) => !gave.includes(l))
+				.map((l) => `${id} did not give: ${l}`),
+		];
+	});
+}
+
 export function propertyResult(p: Property, record: GatesRecord): string {
 	if (p.signed) return "needs-signed-build";
 	if (p.gates.length === 0) return "not-judged";

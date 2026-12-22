@@ -31,6 +31,7 @@ import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import {
 	currentArchive,
+	namedControls,
 	stageInputs,
 	unpack,
 } from "../scripts/rebuild/08-candidate-gates";
@@ -48,6 +49,7 @@ import {
 	propertyResult,
 	RECORD_PATH,
 	ROWS_PATH,
+	reasonDifferences,
 	rowsText,
 	sourceDigests,
 	tableFindings,
@@ -1263,6 +1265,21 @@ describe("the record check", () => {
 		).toEqual(NOT_EXACT);
 	});
 
+	test("a control with other reasons names each one it gave and missed", () => {
+		const control = CONTROLS.find(
+			(c) => c.id === "raised-plist-floor",
+		) as Control;
+		const run = controlRun(validRecord(), control.id);
+		expect(reasonDifferences(control, run)).toEqual([]);
+		const want = run.failed["macos-floor"]?.[0];
+		run.failed = { "bundle-arch": ["why"], "macos-floor": ["other"] };
+		expect(reasonDifferences(control, run)).toEqual([
+			"bundle-arch gave: why",
+			"macos-floor gave: other",
+			`macos-floor did not give: ${want}`,
+		]);
+	});
+
 	test("refuses a control that not every gate of its subject judged", () => {
 		expect(
 			findingsAfter((r) => {
@@ -1441,7 +1458,7 @@ describe("the archive the gates judge comes from generated records", () => {
 				join(import.meta.dir, "../scripts/rebuild/08-candidate-gates.ts"),
 				"utf8",
 			);
-			const run = text.slice(text.indexOf("function observe("));
+			const run = text.slice(text.indexOf("function openStage("));
 			expect(run.indexOf("currentArchive(REPO_ROOT)")).toBeGreaterThan(0);
 			expect(run.indexOf("currentArchive(REPO_ROOT)")).toBeLessThan(
 				run.indexOf("unpack("),
@@ -1449,6 +1466,28 @@ describe("the archive the gates judge comes from generated records", () => {
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+
+	test("--control takes the names of known controls, and no other mode", () => {
+		expect(
+			namedControls("missing-tool,input-missing").map((c) => c.id),
+		).toEqual(["missing-tool", "input-missing"]);
+		const script = join(REPO_ROOT, "scripts/rebuild/08-candidate-gates.ts");
+		const fails = (...args: string[]) => {
+			const r = spawnSync(process.execPath, [script, ...args], {
+				cwd: REPO_ROOT,
+				encoding: "utf8",
+			});
+			expect(r.status).toBe(1);
+			return r.stderr;
+		};
+		expect(fails("--control", "no-such")).toContain(
+			'no control is named "no-such"',
+		);
+		expect(fails("--control")).toContain('no control is named ""');
+		expect(fails("--control", "missing-tool", "--run")).toContain(
+			"--control goes with neither --run nor --check",
+		);
 	});
 
 	test("a missing pack record fails closed", () => {
