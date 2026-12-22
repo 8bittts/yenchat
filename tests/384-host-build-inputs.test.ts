@@ -311,15 +311,16 @@ describe("the host app the release scripts name", () => {
 			);
 		});
 
-		test("the release entitlements hold each entitlement the signing phase requires", () => {
-			const entitlements = read("yen-app/inherited/macos/YEN.entitlements");
-			const sign = read(`${FINALIZE_PHASES}/03-sign.sh`);
-			const required = Array.from(
-				sign.matchAll(/grep -q "(com\.apple\.security\.[a-z.-]+)"/g),
-				(m) => m[1] as string,
+		// The signing phase and gate 05 compare the app with this whole file.
+		test.each([
+			"device.audio-input",
+			"personal-information.speech-recognition",
+			"personal-information.photos-library",
+			"automation.apple-events",
+		])("the release entitlements hold %s", (key) => {
+			expect(read("yen-app/inherited/macos/YEN.entitlements")).toContain(
+				`<key>com.apple.security.${key}</key>`,
 			);
-			expect(required.length).toBe(4);
-			for (const key of required) expect(entitlements).toContain(key);
 		});
 
 		test("the verify copy, the smoke loop and the cache clear take the host paths", () => {
