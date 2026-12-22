@@ -196,12 +196,14 @@ macOS runs a query before an intent can ask for permission, so a query never pro
 | `ask` (default) with a current `read` grant | The same as `allow`, until the grant ends |
 | `ask` without a `read` grant | Title and kind only |
 | `deny`, or no readable configuration | Nothing: no terminal is listed |
+| Any value: text that a macOS Service returns | Not a query, and no setting covers it: it is typed into the terminal without the paste question, as upstream does, because the user picks the service each time |
 
 Titles under `ask` are a decision, not a leak: without them the picker shows rows that cannot be told apart.
 A title can hold a folder or a command name, and any shortcut the user runs can read it without a question; `deny` is the setting that hides it.
 Upstream returns everything under all three values.
 Get Details of Terminal still asks for `read` before it returns the title or the folder, and reads both from the terminal at that moment.
-New Terminal and Quick Terminal return the full details of the terminal they open after the `control` permission alone.
+Open the Quick Terminal answers by the same table after the `control` permission, because its panes can be older than the shortcut.
+New Terminal returns the full details of the terminal it opens after the `control` permission alone.
 `IntentPermissionTests` holds these rules.
 
 ### Persistent Memory-Leak Hardening (Vendor-Adjacent)

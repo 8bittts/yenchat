@@ -11,7 +11,7 @@
 @@ -20 +17 @@
 -            throw GhosttyIntentError.appUnavailable
 +            throw YENIntentError.appUnavailable
-@@ -30 +27,8 @@
+@@ -30 +27,9 @@
 -        // Grab all our terminals
 +        return .result(value: await Self.entities(
 +            of: c.surfaceTree.root?.leaves() ?? [],
@@ -19,12 +19,21 @@
 +        ))
 +    }
 +
++    /// The panes can be older than this intent, open or restored, so they follow the query rule.
 +    @MainActor
 +    static func entities(of views: [YEN.SurfaceView], wasInitialized: Bool) async -> [TerminalEntity] {
-@@ -32 +36 @@
+@@ -32,6 +37,4 @@
 -        for view in c.surfaceTree.root?.leaves() ?? [] {
+-            if wasInitialized {
+-                terminals.append(TerminalEntity(view))
+-            } else {
+-                terminals.append(await TerminalEntity(view: view))
+-            }
 +        for view in views {
-@@ -39,2 +43 @@
++            let entity = wasInitialized ? TerminalEntity(view) : await TerminalEntity(view: view)
++            let readAllowed = currentTerminalQueryAccess() == .details
++            terminals.append(readAllowed ? entity : TerminalEntity(withoutDetailsOf: view))
+@@ -39,2 +42 @@
 -
 -        return .result(value: terminals)
 +        return terminals

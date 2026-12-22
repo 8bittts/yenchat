@@ -30,15 +30,14 @@ struct QuickTerminalIntent: AppIntent {
         ))
     }
 
+    /// The panes can be older than this intent, open or restored, so they follow the query rule.
     @MainActor
     static func entities(of views: [YEN.SurfaceView], wasInitialized: Bool) async -> [TerminalEntity] {
         var terminals: [TerminalEntity] = []
         for view in views {
-            if wasInitialized {
-                terminals.append(TerminalEntity(view))
-            } else {
-                terminals.append(await TerminalEntity(view: view))
-            }
+            let entity = wasInitialized ? TerminalEntity(view) : await TerminalEntity(view: view)
+            let readAllowed = currentTerminalQueryAccess() == .details
+            terminals.append(readAllowed ? entity : TerminalEntity(withoutDetailsOf: view))
         }
         return terminals
     }
