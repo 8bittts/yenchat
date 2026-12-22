@@ -1,85 +1,27 @@
 import AppKit
 
+/// A copy of what a pasteboard holds, for a restore after YEN used it.
 struct DictationPasteboardSnapshot {
-    private enum Storage {
-        case fullItems([NSPasteboardItem])
-        case empty
-    }
-
-    private let storage: Storage
+    private let items: [NSPasteboardItem]
 
     static func capture(from pasteboard: NSPasteboard) -> DictationPasteboardSnapshot {
-        capture(items: pasteboard.pasteboardItems)
-    }
-
-    static func capture(items: [NSPasteboardItem]?) -> DictationPasteboardSnapshot {
-        guard let items, !items.isEmpty else {
-            return DictationPasteboardSnapshot(storage: .empty)
-        }
-        var copiedItems: [NSPasteboardItem] = []
-        copiedItems.reserveCapacity(items.count)
-
-        for item in items {
+        let copies = (pasteboard.pasteboardItems ?? []).map { item in
             let copy = NSPasteboardItem()
-            var copiedTypeCount = 0
             for type in item.types {
-                if let data = item.data(forType: type) {
-                    copy.setData(data, forType: type)
-                    copiedTypeCount += 1
-                    continue
-                }
-
-                if let value = item.string(forType: type) {
-                    copy.setString(value, forType: type)
-                    copiedTypeCount += 1
-                    continue
-                }
-
-                if let propertyList = item.propertyList(forType: type) {
-                    copy.setPropertyList(propertyList, forType: type)
-                    copiedTypeCount += 1
-                }
+                if let data = item.data(forType: type) { copy.setData(data, forType: type) }
             }
-
-            if copiedTypeCount == 0 {
-                continue
-            }
-            copiedItems.append(copy)
+            return copy
         }
-
-        if copiedItems.isEmpty {
-            return DictationPasteboardSnapshot(storage: .empty)
-        }
-
-        return DictationPasteboardSnapshot(storage: .fullItems(copiedItems))
+        return DictationPasteboardSnapshot(items: copies.filter { !$0.types.isEmpty })
     }
 
     func restore(to pasteboard: NSPasteboard) {
-        switch storage {
-        case .fullItems(let items):
-            pasteboard.clearContents()
-            if !items.isEmpty {
-                _ = pasteboard.writeObjects(items)
-            }
-        case .empty:
-            pasteboard.clearContents()
-        }
+        pasteboard.clearContents()
+        if !items.isEmpty { pasteboard.writeObjects(items) }
     }
 }
 
 enum DictationClipboardRestorePolicy {
-    static func clipboardRestorePlan(
-        for strategy: DictationController.PasteInsertionStrategy,
-        localDelay: TimeInterval
-    ) -> DictationController.ClipboardRestorePlan {
-        switch strategy {
-        case .responderChain:
-            return DictationController.ClipboardRestorePlan(initialDelay: localDelay, deferredDelay: nil)
-        case .syntheticCommandV:
-            return DictationController.ClipboardRestorePlan(initialDelay: nil, deferredDelay: nil)
-        }
-    }
-
     static func shouldRestorePasteboard(
         currentChangeCount: Int,
         expectedChangeCount: Int
@@ -88,41 +30,43 @@ enum DictationClipboardRestorePolicy {
     }
 }
 
+/// Gives the clipboard back to the user after an insertion, unless a newer copy is on it.
 @MainActor
 final class DictationClipboardRestoreScheduler {
     typealias Action = @MainActor () -> Void
     typealias Schedule = (_ delay: TimeInterval, _ action: @escaping Action) -> Void
 
-    private let schedule: Schedule
+    static let delay: TimeInterval = 0.3
 
-    init(schedule: @escaping Schedule = DictationClipboardRestoreScheduler.liveSchedule) {
+    private let capture: (NSPasteboard) -> DictationPasteboardSnapshot
+    private let schedule: Schedule
+    private var pending: (userClipboard: DictationPasteboardSnapshot, changeCount: Int)?
+
+    init(
+        capture: @escaping (NSPasteboard) -> DictationPasteboardSnapshot = DictationPasteboardSnapshot.capture(from:),
+        schedule: @escaping Schedule = DictationClipboardRestoreScheduler.liveSchedule
+    ) {
+        self.capture = capture
         self.schedule = schedule
     }
 
-    func scheduleRestore(
-        plan: DictationController.ClipboardRestorePlan,
-        pasteboard: NSPasteboard,
-        previousSnapshot: DictationPasteboardSnapshot,
-        expectedChangeCount: Int
-    ) {
-        guard let initialDelay = plan.initialDelay else { return }
-        schedule(initialDelay) {
-            guard DictationClipboardRestorePolicy.shouldRestorePasteboard(
-                currentChangeCount: pasteboard.changeCount,
-                expectedChangeCount: expectedChangeCount
-            ) else { return }
-            guard let deferredDelay = plan.deferredDelay else {
-                previousSnapshot.restore(to: pasteboard)
-                return
-            }
+    /// What the user copied. While a restore is due, the pasteboard holds a transcript.
+    func userClipboard(on pasteboard: NSPasteboard) -> DictationPasteboardSnapshot {
+        if let pending, pending.changeCount == pasteboard.changeCount { return pending.userClipboard }
+        return capture(pasteboard)
+    }
 
-            self.schedule(deferredDelay) {
-                guard DictationClipboardRestorePolicy.shouldRestorePasteboard(
-                    currentChangeCount: pasteboard.changeCount,
-                    expectedChangeCount: expectedChangeCount
-                ) else { return }
-                previousSnapshot.restore(to: pasteboard)
-            }
+    /// `changeCount` is the count right after YEN wrote the transcript.
+    func scheduleRestore(
+        of userClipboard: DictationPasteboardSnapshot,
+        to pasteboard: NSPasteboard,
+        changeCount: Int
+    ) {
+        pending = (userClipboard, changeCount)
+        schedule(Self.delay) { [weak self] in
+            if self?.pending?.changeCount == changeCount { self?.pending = nil }
+            guard pasteboard.changeCount == changeCount else { return }
+            userClipboard.restore(to: pasteboard)
         }
     }
 

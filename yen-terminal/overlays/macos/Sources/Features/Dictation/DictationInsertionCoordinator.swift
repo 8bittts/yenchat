@@ -8,7 +8,6 @@ final class DictationInsertionCoordinator {
     typealias InsertionOutcome = DictationController.InsertionOutcome
     typealias CapturedInsertionTargetDescriptor = DictationController.CapturedInsertionTargetDescriptor
     typealias InsertionValidationState = DictationController.InsertionValidationState
-    typealias ClipboardRestorePlan = DictationController.ClipboardRestorePlan
 
     enum Failure {
         case secureInput
@@ -25,10 +24,8 @@ final class DictationInsertionCoordinator {
     /// Reuse one private event source for synthetic Cmd+V.
     private let syntheticEventSource: CGEventSource?
     private let pasteboard: NSPasteboard
-    private let capturePasteboardSnapshot: (NSPasteboard) -> DictationPasteboardSnapshot
     private let responderWindowProvider: @MainActor () -> NSWindow?
     private let pasteThroughResponderChain: @MainActor () -> Bool
-    private let clipboardRestoreLocal: TimeInterval = 0.3
 
     init(
         clipboardRestoreScheduler: DictationClipboardRestoreScheduler,
@@ -40,7 +37,6 @@ final class DictationInsertionCoordinator {
         secureEventInputProvider: @escaping DictationController.SecureEventInputProvider,
         syntheticEventSource: CGEventSource?,
         pasteboard: NSPasteboard = .general,
-        capturePasteboardSnapshot: @escaping (NSPasteboard) -> DictationPasteboardSnapshot = DictationPasteboardSnapshot.capture(from:),
         responderWindowProvider: @escaping @MainActor () -> NSWindow? = { NSApp.keyWindow ?? NSApp.mainWindow },
         pasteThroughResponderChain: @escaping @MainActor () -> Bool = {
             NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
@@ -55,7 +51,6 @@ final class DictationInsertionCoordinator {
         self.secureEventInputProvider = secureEventInputProvider
         self.syntheticEventSource = syntheticEventSource
         self.pasteboard = pasteboard
-        self.capturePasteboardSnapshot = capturePasteboardSnapshot
         self.responderWindowProvider = responderWindowProvider
         self.pasteThroughResponderChain = pasteThroughResponderChain
     }
@@ -98,43 +93,35 @@ final class DictationInsertionCoordinator {
             return .manualRecoveryRequired
         }
 
-        let restorePlan = localRestorePlan(for: insertionTarget)
-        let previousSnapshot = restorePlan.map { _ in capturePasteboardSnapshot(pasteboard) }
+        let userClipboard = restoresClipboard(after: insertionTarget)
+            ? clipboardRestoreScheduler.userClipboard(on: pasteboard)
+            : nil
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+        // A newer user copy must win over the delayed restore, also one made during the paste.
+        let changeCount = pasteboard.changeCount
 
         // Validate again after clipboard writes before delivering to a captured target.
         let outcome = pasteAtCapturedTarget(insertionTarget)
         if outcome == .manualRecoveryRequired {
             reportFailure(.manualPaste)
-        } else if let restorePlan, let previousSnapshot {
-            // A newer user copy must win over the delayed restore.
-            schedulePasteboardRestore(
-                plan: restorePlan,
-                pasteboard: pasteboard,
-                previousSnapshot: previousSnapshot,
-                expectedChangeCount: pasteboard.changeCount
-            )
+        } else if let userClipboard {
+            clipboardRestoreScheduler.scheduleRestore(of: userClipboard, to: pasteboard, changeCount: changeCount)
         }
         return outcome
     }
 
-    private func localRestorePlan(for target: CapturedInsertionTarget?) -> ClipboardRestorePlan? {
-        guard let target else { return nil }
+    func restoresClipboard(after target: CapturedInsertionTarget?) -> Bool {
+        guard let target else { return false }
         switch target.descriptor {
         case .syntheticCommandV:
             // Cross-app delivery cannot be verified, so retain the transcript.
-            return nil
+            return false
         case .terminalSurface:
-            guard target.surfaceReference?.surface != nil else { return nil }
+            return target.surfaceReference?.surface != nil && isCapturedInsertionTargetValid(target)
         case .responderChain:
-            break
+            return isCapturedInsertionTargetValid(target)
         }
-        guard isCapturedInsertionTargetValid(target) else { return nil }
-        return DictationClipboardRestorePolicy.clipboardRestorePlan(
-            for: .responderChain,
-            localDelay: clipboardRestoreLocal
-        )
     }
 
     private func pasteAtCapturedTarget(_ target: CapturedInsertionTarget?) -> InsertionOutcome {
@@ -267,19 +254,4 @@ final class DictationInsertionCoordinator {
             )
         }
     }
-
-    private func schedulePasteboardRestore(
-        plan: ClipboardRestorePlan,
-        pasteboard: NSPasteboard,
-        previousSnapshot: DictationPasteboardSnapshot,
-        expectedChangeCount: Int
-    ) {
-        clipboardRestoreScheduler.scheduleRestore(
-            plan: plan,
-            pasteboard: pasteboard,
-            previousSnapshot: previousSnapshot,
-            expectedChangeCount: expectedChangeCount
-        )
-    }
-
 }

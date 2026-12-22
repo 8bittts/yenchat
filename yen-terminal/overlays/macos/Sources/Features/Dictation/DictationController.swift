@@ -1468,16 +1468,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         case ignore
     }
 
-    enum PasteInsertionStrategy: Equatable {
-        case responderChain
-        case syntheticCommandV
-    }
-
-    struct ClipboardRestorePlan: Equatable {
-        let initialDelay: TimeInterval?
-        let deferredDelay: TimeInterval?
-    }
-
     nonisolated static func hasActiveCaptureSession(
         pendingStart: Bool,
         isListening: Bool,
@@ -1674,37 +1664,6 @@ final class DictationController: NSObject, NSMenuDelegate {
             fallbackLocaleIdentifier: Locale.current.identifier
         )
     }
-
-    static func clipboardRestorePlan(
-        for strategy: PasteInsertionStrategy,
-        localDelay: TimeInterval
-    ) -> ClipboardRestorePlan {
-        DictationClipboardRestorePolicy.clipboardRestorePlan(
-            for: strategy,
-            localDelay: localDelay
-        )
-    }
-
-    static func shouldRestorePasteboard(
-        currentChangeCount: Int,
-        expectedChangeCount: Int
-    ) -> Bool {
-        DictationClipboardRestorePolicy.shouldRestorePasteboard(
-            currentChangeCount: currentChangeCount,
-            expectedChangeCount: expectedChangeCount
-        )
-    }
-
-#if DEBUG
-    static func restoredPasteboardItemsForTesting(
-        _ items: [NSPasteboardItem]?
-    ) -> [NSPasteboardItem]? {
-        let snapshot = DictationPasteboardSnapshot.capture(items: items)
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("yen.dictation.tests.\(UUID().uuidString)"))
-        snapshot.restore(to: pasteboard)
-        return pasteboard.pasteboardItems
-    }
-#endif
 
     static func stopCompletionEventName(hasInsertionDecision: Bool) -> String {
         hasInsertionDecision

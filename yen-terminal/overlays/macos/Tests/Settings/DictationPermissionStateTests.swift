@@ -1091,109 +1091,51 @@ struct DictationPermissionStateTests {
         )
     }
 
-    @Test func clipboardRestorePlanRestoresLocalPasteAndPreservesRemoteClipboard() {
-        let localPlan = DictationController.clipboardRestorePlan(
-            for: .responderChain,
-            localDelay: 0.3
-        )
-        let remotePlan = DictationController.clipboardRestorePlan(
-            for: .syntheticCommandV,
-            localDelay: 0.3
-        )
-
-        #expect(localPlan.initialDelay == 0.3)
-        #expect(localPlan.deferredDelay == nil)
-        #expect(remotePlan.initialDelay == nil)
-        #expect(remotePlan.deferredDelay == nil)
-    }
-
-    @Test func pasteboardRestoreGuardSkipsRestoreAfterUserClipboardChange() {
-        #expect(
-            DictationController.shouldRestorePasteboard(
-                currentChangeCount: 4,
-                expectedChangeCount: 4
-            ) == true
-        )
-        #expect(
-            DictationController.shouldRestorePasteboard(
-                currentChangeCount: 5,
-                expectedChangeCount: 4
-            ) == false
-        )
-    }
-
-    @Test func pasteboardSnapshotRestoresRichItemsWithoutLoss() {
+    @Test func pasteboardSnapshotRestoresRichItemsWithoutLoss() throws {
         let richType = NSPasteboard.PasteboardType("com.yen.dictation.rich")
         let plistType = NSPasteboard.PasteboardType("com.yen.dictation.plist")
         let item = NSPasteboardItem()
         item.setString("hello", forType: .string)
         item.setData(Data([0xDE, 0xAD, 0xBE, 0xEF]), forType: richType)
         item.setPropertyList(["language": "en", "count": 2], forType: plistType)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        #expect(pasteboard.writeObjects([item]))
 
-        let restoredItems = DictationController.restoredPasteboardItemsForTesting([item])
+        let snapshot = DictationPasteboardSnapshot.capture(from: pasteboard)
+        pasteboard.clearContents()
+        pasteboard.setString("dictated", forType: .string)
+        snapshot.restore(to: pasteboard)
 
-        #expect(restoredItems?.count == 1)
-        #expect(restoredItems?.first?.string(forType: .string) == "hello")
-        #expect(restoredItems?.first?.data(forType: richType) == Data([0xDE, 0xAD, 0xBE, 0xEF]))
-        let propertyList = restoredItems?.first?.propertyList(forType: plistType) as? [String: Any]
+        let restored = try #require(pasteboard.pasteboardItems)
+        #expect(restored.count == 1)
+        #expect(restored.first?.string(forType: .string) == "hello")
+        #expect(restored.first?.data(forType: richType) == Data([0xDE, 0xAD, 0xBE, 0xEF]))
+        let propertyList = restored.first?.propertyList(forType: plistType) as? [String: Any]
         #expect(propertyList?["language"] as? String == "en")
         #expect(propertyList?["count"] as? Int == 2)
     }
 
-    @Test func clipboardRestoreSchedulerRestoresSingleStepPlanAfterInitialDelay() {
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("yen.dictation.tests.\(UUID().uuidString)"))
-        pasteboard.clearContents()
+    @Test(arguments: [(copy: nil, expected: "previous"), (copy: "user copied later", expected: "user copied later")])
+    func aRestoreRunsOnceUnlessTheUserCopies(copy: String?, expected: String) {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
         pasteboard.setString("previous", forType: .string)
-        let previousSnapshot = DictationPasteboardSnapshot.capture(from: pasteboard)
+        var scheduled: [(TimeInterval, DictationClipboardRestoreScheduler.Action)] = []
+        let scheduler = DictationClipboardRestoreScheduler { scheduled.append(($0, $1)) }
+        let userClipboard = scheduler.userClipboard(on: pasteboard)
         pasteboard.clearContents()
         pasteboard.setString("dictated", forType: .string)
-        let expectedChangeCount = pasteboard.changeCount
-
-        var scheduled: [(TimeInterval, DictationClipboardRestoreScheduler.Action)] = []
-        let scheduler = DictationClipboardRestoreScheduler { delay, action in
-            scheduled.append((delay, action))
+        scheduler.scheduleRestore(of: userClipboard, to: pasteboard, changeCount: pasteboard.changeCount)
+        if let copy {
+            pasteboard.clearContents()
+            pasteboard.setString(copy, forType: .string)
         }
 
-        scheduler.scheduleRestore(
-            plan: DictationController.ClipboardRestorePlan(initialDelay: 0.1, deferredDelay: nil),
-            pasteboard: pasteboard,
-            previousSnapshot: previousSnapshot,
-            expectedChangeCount: expectedChangeCount
-        )
-
-        #expect(scheduled.map(\.0) == [0.1])
+        #expect(scheduled.map(\.0) == [0.3])
         scheduled.removeFirst().1()
         #expect(scheduled.isEmpty)
-        #expect(pasteboard.string(forType: .string) == "previous")
-    }
-
-    @Test func clipboardRestoreSchedulerSkipsDeferredRestoreAfterUserClipboardChange() {
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("yen.dictation.tests.\(UUID().uuidString)"))
-        pasteboard.clearContents()
-        pasteboard.setString("previous", forType: .string)
-        let previousSnapshot = DictationPasteboardSnapshot.capture(from: pasteboard)
-        pasteboard.clearContents()
-        pasteboard.setString("dictated", forType: .string)
-        let expectedChangeCount = pasteboard.changeCount
-
-        var scheduled: [(TimeInterval, DictationClipboardRestoreScheduler.Action)] = []
-        let scheduler = DictationClipboardRestoreScheduler { delay, action in
-            scheduled.append((delay, action))
-        }
-
-        scheduler.scheduleRestore(
-            plan: DictationController.ClipboardRestorePlan(initialDelay: 0.1, deferredDelay: 0.2),
-            pasteboard: pasteboard,
-            previousSnapshot: previousSnapshot,
-            expectedChangeCount: expectedChangeCount
-        )
-
-        scheduled.removeFirst().1()
-        pasteboard.clearContents()
-        pasteboard.setString("user copied later", forType: .string)
-        scheduled.removeFirst().1()
-
-        #expect(pasteboard.string(forType: .string) == "user copied later")
+        #expect(pasteboard.string(forType: .string) == expected)
     }
 
     @Test func pasteExecutionContractsFailClosedToManualRecovery() {
@@ -1509,10 +1451,13 @@ struct DictationPermissionStateTests {
         var failures = 0
         var restoreActions: [DictationClipboardRestoreScheduler.Action] = []
         let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: DictationClipboardRestoreScheduler { delay, action in
+            clipboardRestoreScheduler: DictationClipboardRestoreScheduler(capture: { board in
+                snapshots += 1
+                return DictationPasteboardSnapshot.capture(from: board)
+            }, schedule: { delay, action in
                 #expect(delay == 0.3)
                 restoreActions.append(action)
-            },
+            }),
             transcriptInserter: nil,
             appIsActiveProvider: { true },
             frontmostApplicationPIDProvider: { nil },
@@ -1521,10 +1466,6 @@ struct DictationPermissionStateTests {
             secureEventInputProvider: { false },
             syntheticEventSource: nil,
             pasteboard: pasteboard,
-            capturePasteboardSnapshot: { board in
-                snapshots += 1
-                return DictationPasteboardSnapshot.capture(from: board)
-            },
             responderWindowProvider: { window },
             pasteThroughResponderChain: { editor.readSelection(from: pasteboard) }
         )
@@ -1617,7 +1558,10 @@ struct DictationPermissionStateTests {
         var failures = 0
         var restores = 0
         let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: DictationClipboardRestoreScheduler { _, _ in restores += 1 },
+            clipboardRestoreScheduler: DictationClipboardRestoreScheduler(capture: { board in
+                snapshots += 1
+                return DictationPasteboardSnapshot.capture(from: board)
+            }, schedule: { _, _ in restores += 1 }),
             transcriptInserter: nil,
             appIsActiveProvider: { false },
             frontmostApplicationPIDProvider: { pid },
@@ -1625,14 +1569,12 @@ struct DictationPermissionStateTests {
             frontmostApplicationFocusFingerprintProvider: { _ in nil },
             secureEventInputProvider: { false },
             syntheticEventSource: nil,
-            pasteboard: pasteboard,
-            capturePasteboardSnapshot: { board in
-                snapshots += 1
-                return DictationPasteboardSnapshot.capture(from: board)
-            }
+            pasteboard: pasteboard
         )
         let remoteTarget = insertion.captureInsertionTarget()
         #expect(remoteTarget != nil)
+        // Nobody can prove that the other app took the text, so the transcript stays.
+        #expect(!insertion.restoresClipboard(after: remoteTarget))
         pid = 99
         let remoteOutcome = insertion.performTranscriptInsertion("remote transcript", insertionTarget: remoteTarget) { _ in failures += 1 }
         #expect(remoteOutcome == .manualRecoveryRequired)
