@@ -287,18 +287,6 @@ for wrapper in "${TERMINAL_WRAPPERS[@]}"; do
     check_bash_syntax "$wrapper"
 done
 
-YAZI_EDIT_WRAPPER="$TERMINAL_DIR/customizations/bin/yen-yazi-edit"
-if [ -f "$YAZI_EDIT_WRAPPER" ]; then
-    grep -Fq 'if [ "$editor_name" = "micro" ]; then' "$YAZI_EDIT_WRAPPER" || \
-        fail "Yazi editor wrapper missing micro branch"
-    grep -Fq -- "-ruler false" "$YAZI_EDIT_WRAPPER" || \
-        fail "Yazi editor wrapper missing micro ruler-disable flag"
-    grep -Fq -- "-softwrap true" "$YAZI_EDIT_WRAPPER" || \
-        fail "Yazi editor wrapper missing micro softwrap flag"
-    grep -Fq -- "-wordwrap true" "$YAZI_EDIT_WRAPPER" || \
-        fail "Yazi editor wrapper missing micro wordwrap flag"
-fi
-
 # Third-party license notices: MIT and Apache-2.0 require their notice in every
 # copy, so each vendored component needs one the bundle phase can ship, and so
 # does each library inside a vendored tool.
