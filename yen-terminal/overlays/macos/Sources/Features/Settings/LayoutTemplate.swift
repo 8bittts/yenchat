@@ -2,10 +2,10 @@ import Foundation
 
 // MARK: - Layout Templates
 
-/// Pre-defined split layout presets applied via one click in Settings.
+/// The split layout presets of the File menu and the command palette.
 /// Each layout describes a tree of splits that replaces the focused surface's leaf node.
-/// Case order defines the Settings UI grid order via `CaseIterable.allCases`.
-enum LayoutTemplate: String, CaseIterable, Identifiable {
+/// Case order gives Cmd + Option + 1-0 and the menu their order.
+enum LayoutTemplate: String, CaseIterable {
     case singlePane
     case threeColumns
     case rightStack
@@ -16,8 +16,6 @@ enum LayoutTemplate: String, CaseIterable, Identifiable {
     case eastward23
     case centerStage
     case threeColumnBottom
-
-    var id: String { rawValue }
 
     var displayName: String {
         switch self {
@@ -39,7 +37,6 @@ enum LayoutTemplate: String, CaseIterable, Identifiable {
         nodeSpec?.newSurfaceCount ?? 0
     }
 
-    /// Declarative layout tree used by buildTree and tests to keep mappings stable.
     indirect enum NodeSpec {
         case focused
         case new(Int)
@@ -55,8 +52,6 @@ enum LayoutTemplate: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Structural layout description. This is the source of truth for both runtime tree
-    /// generation and unit tests.
     var nodeSpec: NodeSpec? {
         switch self {
         case .singlePane:
@@ -199,12 +194,6 @@ enum LayoutTemplate: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Stable string form for test assertions.
-    var nodeSpecSignature: String? {
-        guard let spec = nodeSpec else { return nil }
-        return serialize(spec)
-    }
-
     /// Build the layout subtree from the focused surface and newly created views.
     /// Returns nil for singlePane (handled as a special case in `applyLayout`).
     func buildTree(
@@ -216,22 +205,6 @@ enum LayoutTemplate: String, CaseIterable, Identifiable {
 
         guard let spec = nodeSpec else { return nil }
         return buildNode(from: spec, focused: focused, newViews: newViews)
-    }
-
-    private func serialize(_ spec: NodeSpec) -> String {
-        switch spec {
-        case .focused:
-            return "F"
-        case .new(let index):
-            return "N\(index)"
-        case .split(let direction, let ratio, let left, let right):
-            let axis: String
-            switch direction {
-            case .horizontal: axis = "H"
-            case .vertical: axis = "V"
-            }
-            return String(format: "%@%.4f(%@,%@)", axis, ratio, serialize(left), serialize(right))
-        }
     }
 
     private func buildNode(

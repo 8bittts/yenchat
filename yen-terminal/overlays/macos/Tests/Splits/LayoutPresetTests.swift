@@ -63,7 +63,6 @@ struct LayoutPresetTests {
         for pair in expectedPairs {
             #expect(PhysicalDigitRowKeyCodes.layoutIndex(forKeyCode: pair.keyCode) == pair.index)
             #expect(PhysicalDigitRowKeyCodes.keyCode(forLayoutIndex: pair.index) == pair.keyCode)
-            #expect(LayoutShortcutController.layoutIndex(forKeyCode: pair.keyCode) == pair.index)
         }
 
         #expect(PhysicalDigitRowKeyCodes.keyCode(forDisplayDigit: 1) == 18)
@@ -74,7 +73,7 @@ struct LayoutPresetTests {
 
     @Test(arguments: [UInt16(17), UInt16(24), UInt16(27), UInt16(30)])
     func layoutShortcutIgnoresUnsupportedKeyCodes(_ keyCode: UInt16) {
-        #expect(LayoutShortcutController.layoutIndex(forKeyCode: keyCode) == nil)
+        #expect(PhysicalDigitRowKeyCodes.layoutIndex(forKeyCode: keyCode) == nil)
     }
 
     @Test func layoutShortcutsOnlyRouteToForegroundTerminalWindows() {
@@ -427,5 +426,28 @@ struct LayoutPresetTests {
     private func closeTerminalController(_ controller: TerminalController) {
         controller.window?.close()
         RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+    }
+}
+
+private extension LayoutTemplate {
+    var nodeSpecSignature: String? {
+        guard let spec = nodeSpec else { return nil }
+        return serialize(spec)
+    }
+
+    func serialize(_ spec: NodeSpec) -> String {
+        switch spec {
+        case .focused:
+            return "F"
+        case .new(let index):
+            return "N\(index)"
+        case .split(let direction, let ratio, let left, let right):
+            let axis: String
+            switch direction {
+            case .horizontal: axis = "H"
+            case .vertical: axis = "V"
+            }
+            return String(format: "%@%.4f(%@,%@)", axis, ratio, serialize(left), serialize(right))
+        }
     }
 }

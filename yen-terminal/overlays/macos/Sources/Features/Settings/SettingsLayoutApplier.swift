@@ -10,13 +10,11 @@ final class SettingsLayoutApplier {
     private let layoutConfirmationClock = ContinuousClock()
     private let statusHandler: StatusHandler
     private let makeSurface: SurfaceFactory
-    private weak var lastFocusedTerminalController: BaseTerminalController?
     private var pendingLayoutConfirmation: PendingLayoutConfirmation?
 
     private struct PendingLayoutConfirmation {
         let controllerIdentifier: ObjectIdentifier
         let focusedSurfaceIdentifier: UUID
-        let layout: LayoutTemplate
         let issuedAt: ContinuousClock.Instant
     }
 
@@ -26,10 +24,6 @@ final class SettingsLayoutApplier {
     ) {
         self.statusHandler = showStatus
         self.makeSurface = makeSurface
-    }
-
-    func recordFocusedTerminalController(_ controller: BaseTerminalController) {
-        lastFocusedTerminalController = controller
     }
 
     private func showLayoutStatus(
@@ -50,7 +44,7 @@ final class SettingsLayoutApplier {
         dispatchPrecondition(condition: .onQueue(.main))
 
         // Find the active terminal controller
-        guard let controller = targetController ?? preferredLayoutTargetController() else {
+        guard let controller = targetController ?? foregroundTerminalController else {
             YEN.logger.info("layout: no terminal window available")
             showLayoutStatus("Open a terminal window first", severity: .info, duration: 3)
             return
@@ -175,25 +169,10 @@ final class SettingsLayoutApplier {
         }
     }
 
-    private func preferredLayoutTargetController() -> BaseTerminalController? {
-        if let keyController = NSApp.keyWindow?.windowController as? BaseTerminalController {
-            return keyController
-        }
-
-        // When the Settings panel (or another utility window) holds key, neither
-        // keyWindow nor mainWindow reliably resolves to the focused tab — with
-        // tabbed windows mainWindow can point at the wrong tab. Prefer the
-        // terminal controller that was focused most recently before key moved away.
-        if let tracked = lastFocusedTerminalController, tracked.window?.isVisible == true {
-            return tracked
-        }
-
-        if let mainController = NSApp.mainWindow?.windowController as? BaseTerminalController {
-            return mainController
-        }
-
-        let terminalControllers = NSApp.windows.compactMap { $0.windowController as? BaseTerminalController }
-        return terminalControllers.first(where: { $0.window?.isVisible == true }) ?? terminalControllers.last
+    /// The palette names no controller: it runs in the terminal window that is key.
+    private var foregroundTerminalController: BaseTerminalController? {
+        NSApp.keyWindow?.windowController as? BaseTerminalController
+            ?? NSApp.mainWindow?.windowController as? BaseTerminalController
     }
 
     private func clearPendingLayoutConfirmation(for controller: BaseTerminalController) {
@@ -212,7 +191,6 @@ final class SettingsLayoutApplier {
         if let pendingLayoutConfirmation,
            pendingLayoutConfirmation.controllerIdentifier == controllerIdentifier,
            pendingLayoutConfirmation.focusedSurfaceIdentifier == focusedSurface.id,
-           pendingLayoutConfirmation.layout == .singlePane,
            now - pendingLayoutConfirmation.issuedAt <= Self.destructiveLayoutConfirmationTimeout {
             self.pendingLayoutConfirmation = nil
             return true
@@ -221,7 +199,6 @@ final class SettingsLayoutApplier {
         pendingLayoutConfirmation = PendingLayoutConfirmation(
             controllerIdentifier: controllerIdentifier,
             focusedSurfaceIdentifier: focusedSurface.id,
-            layout: .singlePane,
             issuedAt: now
         )
         showLayoutStatus(

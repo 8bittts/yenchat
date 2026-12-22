@@ -8,12 +8,6 @@ final class LayoutShortcutController: NSObject, NSMenuItemValidation {
     private var hasSetup = false
     private var localKeyMonitor: Any?
 
-    deinit {
-        if let monitor = localKeyMonitor {
-            NSEvent.removeMonitor(monitor)
-        }
-    }
-
     private override init() { super.init() }
 
     func setup() {
@@ -43,90 +37,42 @@ final class LayoutShortcutController: NSObject, NSMenuItemValidation {
             fileMenu.insertItem(item, at: insertIndex + 1 + offset)
         }
 
-        installLocalKeyMonitor()
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handleLocalKeyDown(event)
+        }
         hasSetup = true
     }
 
     @objc private func applyLayoutAction(_ sender: NSMenuItem) {
-        let allCases = LayoutTemplate.allCases
-        guard sender.tag >= 0, sender.tag < allCases.count else { return }
-        guard let controller = activeTerminalControllerForMenuAction() else { return }
-        let layout = allCases[allCases.index(allCases.startIndex, offsetBy: sender.tag)]
-        SettingsController.shared.applyLayout(layout, controller: controller)
+        guard let controller = layoutTarget(forHotkey: false) else { return }
+        SettingsController.shared.applyLayout(LayoutTemplate.allCases[sender.tag], controller: controller)
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard item.action == #selector(applyLayoutAction(_:)) else { return true }
-        return canApplyLayoutAction
+        layoutTarget(forHotkey: false) != nil
     }
 
-    /// Test hook for verifying physical key code mapping.
-    static func layoutIndex(forKeyCode keyCode: UInt16) -> Int? {
-        PhysicalDigitRowKeyCodes.layoutIndex(forKeyCode: keyCode)
-    }
-
-    private var canApplyLayoutAction: Bool {
-        guard let controller = activeTerminalControllerForMenuAction() else { return false }
-        guard controller.focusedSurface != nil else { return false }
-        guard controller.surfaceTree.root != nil else { return false }
-        guard controller.yen.app != nil else { return false }
-        return true
-    }
-
-    private var canApplyLayoutHotkey: Bool {
+    /// The foreground terminal, when it can take a layout now.
+    private func layoutTarget(forHotkey isHotkey: Bool) -> BaseTerminalController? {
         let keyController = NSApp.keyWindow?.windowController as? BaseTerminalController
         let mainController = NSApp.mainWindow?.windowController as? BaseTerminalController
-        guard let controller = Self.activeTerminalControllerForLayoutActions(
-            keyController: keyController,
-            mainController: mainController
-        ) else { return false }
-        guard controller.focusedSurface != nil else { return false }
-        guard controller.surfaceTree.root != nil else { return false }
-        guard controller.yen.app != nil else { return false }
-
-        guard Self.shouldRouteShortcutToTerminal(
-            hasKeyWindow: NSApp.keyWindow != nil,
-            keyWindowIsTerminal: keyController != nil,
-            mainWindowIsTerminal: mainController != nil,
-            hasModalWindow: NSApp.modalWindow != nil,
-            keyWindowHasAttachedSheet: NSApp.keyWindow?.attachedSheet != nil,
-            mainWindowHasAttachedSheet: NSApp.mainWindow?.attachedSheet != nil,
-            keyWindowOwnsFocusedTerminalResponder: Self.windowOwnsFocusedTerminalResponder(
-                window: NSApp.keyWindow,
-                controller: keyController
-            )
-        ) else {
-            return false
-        }
-
-        return true
-    }
-
-    func activeTerminalControllerForMenuAction() -> BaseTerminalController? {
-        let keyController = NSApp.keyWindow?.windowController as? BaseTerminalController
-        let mainController = NSApp.mainWindow?.windowController as? BaseTerminalController
-        guard Self.shouldRouteLayoutActionToTerminal(
-            hasKeyWindow: NSApp.keyWindow != nil,
-            keyWindowIsTerminal: keyController != nil,
-            mainWindowIsTerminal: mainController != nil,
-            hasModalWindow: NSApp.modalWindow != nil,
-            keyWindowHasAttachedSheet: NSApp.keyWindow?.attachedSheet != nil,
-            mainWindowHasAttachedSheet: NSApp.mainWindow?.attachedSheet != nil
-        ) else {
-            return nil
-        }
-
-        return Self.activeTerminalControllerForLayoutActions(
-            keyController: keyController,
-            mainController: mainController
-        )
-    }
-
-    static func activeTerminalControllerForLayoutActions(
-        keyController: BaseTerminalController?,
-        mainController: BaseTerminalController?
-    ) -> BaseTerminalController? {
-        keyController ?? mainController
+        guard let controller = keyController ?? mainController,
+              let focusedSurface = controller.focusedSurface,
+              controller.surfaceTree.root != nil,
+              controller.yen.app != nil,
+              Self.shouldRouteShortcutToTerminal(
+                  hasKeyWindow: NSApp.keyWindow != nil,
+                  keyWindowIsTerminal: keyController != nil,
+                  mainWindowIsTerminal: mainController != nil,
+                  hasModalWindow: NSApp.modalWindow != nil,
+                  keyWindowHasAttachedSheet: NSApp.keyWindow?.attachedSheet != nil,
+                  mainWindowHasAttachedSheet: NSApp.mainWindow?.attachedSheet != nil,
+                  // A menu item works while a field such as the search bar has focus.
+                  keyWindowOwnsFocusedTerminalResponder: !isHotkey
+                      || NSApp.keyWindow?.firstResponder === focusedSurface
+              ) else { return nil }
+        return controller
     }
 
     /// Pure routing rule for tests: utility key windows and modal UI must block
@@ -172,52 +118,18 @@ final class LayoutShortcutController: NSObject, NSMenuItemValidation {
         return !hasKeyWindow || keyWindowOwnsFocusedTerminalResponder
     }
 
-    private static func windowOwnsFocusedTerminalResponder(
-        window: NSWindow?,
-        controller: BaseTerminalController?
-    ) -> Bool {
-        guard let window, let focusedSurface = controller?.focusedSurface else { return false }
-        return window.firstResponder === focusedSurface
-    }
-
-    private func installLocalKeyMonitor() {
-        guard localKeyMonitor == nil else { return }
-        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self else { return event }
-            return self.handleLocalKeyDown(event)
-        }
-    }
-
     private func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
         let flags = event.modifierFlags
             .intersection(.deviceIndependentFlagsMask)
             .subtracting([.capsLock, .numericPad, .function])
-        guard flags == [.command, .option] else { return event }
-
-        guard let index = Self.layoutIndex(forKeyCode: event.keyCode),
-              index < LayoutTemplate.allCases.count else {
-            return event
-        }
+        guard flags == [.command, .option],
+              let index = PhysicalDigitRowKeyCodes.layoutIndex(forKeyCode: event.keyCode) else { return event }
 
         // Prevent accidental repeat-application when the key is held.
         guard !event.isARepeat else { return nil }
+        guard let controller = layoutTarget(forHotkey: true) else { return event }
 
-        // Don't consume layout shortcuts when Settings panel is focused
-        if SettingsController.shared.window?.isKeyWindow == true { return event }
-
-        // Mirror menu validation: if layout shortcuts are currently unavailable,
-        // don't consume the event.
-        guard canApplyLayoutHotkey else { return event }
-
-        guard let controller = Self.activeTerminalControllerForLayoutActions(
-            keyController: NSApp.keyWindow?.windowController as? BaseTerminalController,
-            mainController: NSApp.mainWindow?.windowController as? BaseTerminalController
-        ) else {
-            return event
-        }
-
-        let layout = LayoutTemplate.allCases[LayoutTemplate.allCases.index(LayoutTemplate.allCases.startIndex, offsetBy: index)]
-        SettingsController.shared.applyLayout(layout, controller: controller)
+        SettingsController.shared.applyLayout(LayoutTemplate.allCases[index], controller: controller)
         return nil
     }
 }

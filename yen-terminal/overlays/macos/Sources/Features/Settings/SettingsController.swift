@@ -893,9 +893,6 @@ final class SettingsController: PermissionRefreshing {
     /// Skips controller-side reload handling for config notifications emitted by Settings itself.
     @ObservationIgnored private var pendingSelfInitiatedConfigReloadNotifications = 0
     @ObservationIgnored private var configReloadObserver: NSObjectProtocol?
-    /// Observes key-window changes so layout actions target the terminal that was
-    /// focused before the Settings panel stole key, not an arbitrary tab.
-    @ObservationIgnored private var keyWindowObserver: NSObjectProtocol?
     /// Re-reads system-owned state when YEN becomes active again, so a Login Items
     /// approval made in System Settings shows without another edit in the panel.
     @ObservationIgnored private var appActivationObserver: NSObjectProtocol?
@@ -952,15 +949,6 @@ final class SettingsController: PermissionRefreshing {
             // WindowBorderPreferencesTests depends on config reload settling synchronously.
             MainActor.assumeIsolated { [weak self] in
                 self?.handleConfigReloadNotification()
-            }
-        }
-        keyWindowObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.didBecomeKeyNotification,
-            object: nil,
-            queue: .main
-        ) { notification in
-            MainActor.assumeIsolated { [weak self] in
-                self?.recordKeyTerminalController(from: notification)
             }
         }
         appActivationObserver = NotificationCenter.default.addObserver(
@@ -1058,22 +1046,9 @@ final class SettingsController: PermissionRefreshing {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    /// Records the terminal controller behind a newly key window so it can be
-    /// preferred as the layout target. Ignores the Settings panel itself and any
-    /// non-terminal utility window so the last real terminal focus is preserved.
-    private func recordKeyTerminalController(from notification: Notification) {
-        guard let keyWindow = notification.object as? NSWindow else { return }
-        guard keyWindow !== window else { return }
-        guard let controller = keyWindow.windowController as? BaseTerminalController else { return }
-        layoutApplier.recordFocusedTerminalController(controller)
-    }
-
     deinit {
         if let configReloadObserver {
             NotificationCenter.default.removeObserver(configReloadObserver)
-        }
-        if let keyWindowObserver {
-            NotificationCenter.default.removeObserver(keyWindowObserver)
         }
         if let appActivationObserver {
             NotificationCenter.default.removeObserver(appActivationObserver)
