@@ -93,7 +93,7 @@ export default function RootLayout({
 		process.env.NODE_ENV === "development" ? DEVELOPMENT_CSP_NONCE : undefined;
 
 	return (
-		<html lang="en" className="scroll-smooth" suppressHydrationWarning>
+		<html lang="en" suppressHydrationWarning>
 			<head>
 				{/* The header and footer are dark in every theme, so the browser
 				    chrome stays dark too. */}

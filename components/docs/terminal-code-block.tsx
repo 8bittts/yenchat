@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 interface TerminalCodeBlockProps {
 	code: string;
 	title?: string;
+	/** Puts a prompt before each line, so give it one command per line. */
 	showPrompt?: boolean;
 	/**
 	 * When true, long content wraps (whitespace-pre-wrap) instead of scrolling
@@ -58,7 +59,7 @@ export function TerminalCodeBlock({
 				<button
 					type="button"
 					onClick={handleCopy}
-					className="text-xs text-code-text-muted hover:text-code-text transition-colors focus:outline-hidden focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-code-bg rounded px-2 py-1"
+					className="text-xs text-code-text-muted hover:text-code-text transition-colors rounded px-2 py-1"
 					aria-label={status === "idle" ? "Copy code" : label}
 				>
 					{label}
@@ -79,8 +80,15 @@ export function TerminalCodeBlock({
 						wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
 					}`}
 				>
-					{showPrompt && <span className="text-brand select-none">$ </span>}
-					{code}
+					{showPrompt
+						? code.split("\n").map((command, index) => (
+								<Fragment key={command}>
+									{index > 0 && "\n"}
+									<span className="text-brand select-none">$ </span>
+									{command}
+								</Fragment>
+							))
+						: code}
 				</pre>
 			</div>
 		</div>

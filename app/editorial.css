@@ -1,5 +1,6 @@
 /* The journal and policy use the same Phosphor paper, ink and type as the field guide. */
 .ph-site main.ed-page {
+	--ph-focus: var(--ph-ink);
 	flex: 1;
 	background: var(--ph-paper);
 	color: var(--ph-ink);
@@ -26,6 +27,7 @@
 	text-wrap: balance;
 }
 .ed-cover {
+	--ph-focus: var(--ph-text);
 	color: var(--ph-text);
 	background: var(--ph-night);
 	border-bottom: 1px solid var(--ph-line);

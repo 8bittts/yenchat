@@ -259,9 +259,7 @@
 	   --------------------------------------------------------------------------- */
 
 	.link-brand {
-		@apply transition rounded focus:outline-hidden focus:ring-2 focus:ring-offset-2;
-		--tw-ring-color: hsl(var(--ring));
-		--tw-ring-offset-color: hsl(var(--background));
+		@apply transition rounded;
 		color: hsl(var(--brand-dark));
 		padding-bottom: 0.125rem;
 	}
@@ -279,7 +277,7 @@
 
 	.nav-link {
 		color: hsl(var(--text-muted));
-		@apply text-sm transition rounded px-2 py-1 focus:outline-hidden focus:ring-2 focus:ring-offset-2;
+		@apply text-sm transition rounded px-2 py-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2;
 		--tw-ring-color: hsl(var(--ring));
 		--tw-ring-offset-color: hsl(var(--background));
 		padding-bottom: 0.125rem;
@@ -435,7 +433,7 @@
 	}
 
 	.focus-ring {
-		@apply focus:outline-hidden focus:ring-2 focus:ring-offset-2;
+		@apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2;
 		--tw-ring-color: hsl(var(--ring));
 		--tw-ring-offset-color: hsl(var(--background));
 	}
@@ -543,6 +541,7 @@
 	--ph-ink: #17261b;
 	--ph-secondary: #4a5b4e;
 	--ph-reader-line: #b8c9ba;
+	--ph-focus: var(--ph-text);
 	--ph-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 .dark .ph-site {
@@ -1318,7 +1317,7 @@
 .ph-disclosure:after {
 	transform: rotate(90deg);
 }
-details[open] .ph-disclosure:after {
+details[open] > summary .ph-disclosure:after {
 	transform: none;
 }
 .ph-topics details > div {
@@ -1685,6 +1684,18 @@ details[open] .ph-disclosure:after {
 	outline: 3px solid currentColor;
 	outline-offset: 4px;
 }
+/* A filled button's dark text color would hide the ring on the dark ground
+   around it, so the ring takes the text color of that ground. */
+.ph-site main .ph-download:focus-visible,
+.ph-site main .ph-primary:focus-visible,
+.ph-site main .ph-segment button[aria-pressed="true"]:focus-visible {
+	outline-color: var(--ph-focus);
+}
+/* The frame around a scroller clips, so the ring sits inside its edge. */
+.ph-site main :is(section, pre)[tabindex="0"]:focus-visible {
+	outline: 3px solid currentColor;
+	outline-offset: -3px;
+}
 @media (max-width: 700px) {
 	.ph-native-grid {
 		grid-template-columns: 1fr;
@@ -1774,6 +1785,7 @@ details[open] .ph-disclosure:after {
 }
 
 .ph-site main.ed-error {
+	--ph-focus: var(--ph-ink);
 	background: var(--ph-paper);
 	color: var(--ph-ink);
 	padding-block: 48px;

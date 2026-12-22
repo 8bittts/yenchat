@@ -462,8 +462,9 @@ function AgentTokenUsageSection() {
 				</li>
 			</ul>
 			<details>
-				<summary className="text-body cursor-pointer focus-ring">
+				<summary className="text-body">
 					What each tool counts
+					<span className="ph-disclosure" aria-hidden="true" />
 				</summary>
 				<ul className="list-disc list-outside pl-5 space-y-2 text-body">
 					<li>
@@ -620,8 +621,9 @@ function SettingsSection() {
 				YEN asks before it runs a file.
 			</p>
 			<details>
-				<summary className="text-body cursor-pointer focus-ring">
+				<summary className="text-body">
 					Advanced configuration
+					<span className="ph-disclosure" aria-hidden="true" />
 				</summary>
 				<TerminalCodeBlock
 					title="Config file"
