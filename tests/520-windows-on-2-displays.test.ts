@@ -395,6 +395,7 @@ start("desk-bottom", .bottom, desk)
 start("desk-left", .left, desk)
 start("desk-right", .right, desk)
 start("desk-center", .center, desk)
+start("laptop-center", .center, laptop)
 start("laptop-left", .left, laptop)
 start("laptop-right", .right, laptop)
 let above = NSScreen(NSRect(x: 0, y: 1169, width: 1920, height: 1080), menuBar: 30, id: 6)
@@ -413,8 +414,11 @@ start("under-top", .top, laptop)
 		// Its slide would start on the laptop, so it only fades in.
 		"desk-right-from -400,54,400,1050",
 		"desk-right-to -400,54,400,1050",
-		"desk-center-from -1360,704,800,400",
+		// At the center there is no edge to slide from.
+		"desk-center-from -1360,379,800,400",
 		"desk-center-to -1360,379,800,400",
+		"laptop-center-from 500,365,800,400",
+		"laptop-center-to 500,365,800,400",
 		"laptop-left-from 0,0,400,1130",
 		"laptop-left-to 0,0,400,1130",
 		"laptop-right-from 1800,0,400,1130",
