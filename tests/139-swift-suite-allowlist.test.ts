@@ -165,7 +165,10 @@ describe("Swift suite allowlist drift", () => {
 				"#!/bin/bash",
 				// Only the host project holds the suites of the app that ships.
 				'case "$*" in "-project "*"/repo/yen-app/YEN.xcodeproj -scheme YEN "*) ;; *) exit 66 ;; esac',
-				'case "$*" in *build-for-testing*) exit 0 ;; esac',
+				'case "$*:$STUB_RESULT" in',
+				'  *build-for-testing*:build) echo "New.swift:1:8: error: no such module"; exit 65 ;;',
+				"  *build-for-testing*) exit 0 ;;",
+				"esac",
 				'case "$STUB_RESULT" in',
 				'  pass) echo "Test run with 10 tests in 2 suites passed after 1.0 seconds."; echo "** TEST EXECUTE SUCCEEDED **" ;;',
 				'  zero) echo "Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds"; echo "** TEST EXECUTE SUCCEEDED **" ;;',
@@ -189,6 +192,7 @@ describe("Swift suite allowlist drift", () => {
 						'source "$2"',
 						"run_component_xcode_regression",
 						'echo "FAILS=$FAILS"',
+						'echo -e "DETAILS=$DETAILS"',
 					].join("\n"),
 					"bash",
 					root,
@@ -204,7 +208,7 @@ describe("Swift suite allowlist drift", () => {
 					},
 				},
 			).stdout;
-		return { framework: join(root, framework), run };
+		return { bin, framework: join(root, framework), put, root, run };
 	}
 
 	test("the release slice fails when its suites fail or run zero tests", () => {
@@ -225,6 +229,51 @@ describe("Swift suite allowlist drift", () => {
 			expect(run("zero")).toContain(
 				"|xcodebuild regression executed zero tests",
 			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("a slice that did not build or pass names its cause and nothing else", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
+		try {
+			const { run } = sliceFixture(dir);
+			const unbuilt = run("build");
+			expect(unbuilt).toContain("|Workspace macOS regression build failed");
+			expect(unbuilt).toContain("New.swift:1:8: error: no such module");
+			for (const out of [unbuilt, run("fail")]) {
+				expect(out).toContain("SKIPPED xcode-regression");
+				expect(out).not.toContain("executed zero tests");
+			}
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("auto mode skips the slice only when git shows that nothing native changed", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
+		try {
+			const { bin, put, root, run } = sliceFixture(dir);
+			for (const args of [
+				["init", "-q"],
+				["add", "."],
+				["commit", "-qm", "v1.0: a release"],
+			])
+				expect(spawnSync("/usr/bin/git", args, { cwd: root }).status).toBe(0);
+			expect(run("pass", "auto")).toContain(
+				"SKIPPED xcode-regression no native macOS changes",
+			);
+
+			put("yen-terminal/overlays/macos/Sources/New.swift");
+			expect(run("pass", "auto")).toContain("RAN xcode-regression");
+			rmSync(join(root, "yen-terminal/overlays/macos/Sources/New.swift"));
+
+			writeFileSync(
+				join(bin, "git"),
+				'#!/bin/bash\ncase " $* " in *" diff "*) echo "fatal: bad object" >&2; exit 128 ;; esac\nexec /usr/bin/git "$@"\n',
+				{ mode: 0o755 },
+			);
+			expect(run("pass", "auto")).toContain("RAN xcode-regression");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
