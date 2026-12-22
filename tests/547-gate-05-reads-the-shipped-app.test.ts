@@ -42,12 +42,16 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-function run(command: string[], cwd = dir) {
+function run(command: string[], cwd = dir, env: Record<string, string> = {}) {
 	const r = spawnSync(command[0] as string, command.slice(1), {
 		cwd,
 		encoding: "utf8",
 		timeout: 170_000,
-		env: { ...process.env, YEN_HOST_WORK: join(dir, "no-host-build") },
+		env: {
+			...process.env,
+			YEN_HOST_WORK: join(dir, "no-host-build"),
+			...env,
+		},
 	});
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
@@ -299,10 +303,29 @@ describe("05-detect-failures.sh --app", () => {
 				"#!/bin/bash\nexit 0\n",
 			);
 			const r = detect("--app", app, "--commit", commit);
+			const quick = run(
+				[
+					"/bin/bash",
+					join(root, "scripts/05-detect-failures.sh"),
+					"--app",
+					app,
+					"--commit",
+					commit,
+				],
+				dir,
+				{ YEN_DMG_LAYOUT_SKIP_FINDER_CHECK: "1" },
+			);
 			rmSync(dmg);
 			expect(r.out).toContain("DMG: the image holds another app");
 			expect(r.out).toContain("are not those of YEN.entitlements");
-			expect(r.out).toContain("RAN|security|image_app=unchecked");
+			// The fixture app holds no tool, so no tool signature was verified.
+			expect(r.out).toContain(
+				"RAN|security|image_app=unchecked signed_tools=0\n",
+			);
+			expect(r.out).toMatch(/RAN\|build-artifacts\|.* dmg_layout=full /);
+			expect(quick.out).toMatch(
+				/RAN\|build-artifacts\|.* dmg_layout=structure-only /,
+			);
 			expect(r.status).toBe(1);
 		});
 	});
