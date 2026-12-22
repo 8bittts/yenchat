@@ -1,10 +1,18 @@
+// `clear-app-cache.sh` removes only what is YEN's, and brings back every file
+// that the user wrote. Each case runs the script in a temporary home. PATH
+// holds only stubs and the file tools named below, so a command without a stub
+// is not found and cannot reach this Mac; the paths outside the home point into
+// the folder too.
+
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
+	readlinkSync,
 	realpathSync,
 	rmSync,
 	symlinkSync,
@@ -13,116 +21,187 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
-const repoRoot = process.cwd();
-const clearAppCachePath = join(
-	repoRoot,
-	"yen-terminal/customizations/clear-app-cache.sh",
-);
-describe("clear-app-cache contract", () => {
-	test("backs up config.yen before the wipe and restores it by default", () => {
-		const script = readFileSync(clearAppCachePath, "utf8");
+const repoRoot = join(import.meta.dir, "..");
+const SCRIPT = "yen-terminal/customizations/clear-app-cache.sh";
+const OWN = "com.yenchat.yen";
+const LIBRARY = "home/Library";
+const DATA = `${LIBRARY}/Application Support/${OWN}`;
+const BACKUPS = `${LIBRARY}/Application Support/yen-config-backups`;
+const REPORTS = "Library/Logs/DiagnosticReports";
+const TOOLS = [
+	..."/bin/cp /bin/date /bin/ls /bin/mkdir /bin/rm /bin/rmdir".split(" "),
+	..."awk basename cksum dirname find grep head sort tail touch tr wc xargs"
+		.split(" ")
+		.map((name) => `/usr/bin/${name}`),
+];
+const STUBS =
+	"defaults killall lsregister osascript pgrep pkill sleep xattr".split(" ");
 
-		// The backup must run AFTER step 1 terminates the app: YEN flushes its
-		// debounced config writes on quit, so an earlier copy loses the last edit.
-		const backupIndex = script.indexOf("[1b/12] Backing up user config...");
-		const killIndex = script.indexOf("[1/12] Detecting and terminating");
-		const wipeIndex = script.indexOf(
-			"rm -rf ~/Library/Application\\ Support/${bundle}",
-		);
-		expect(backupIndex).toBeGreaterThan(killIndex);
-		expect(wipeIndex).toBeGreaterThan(backupIndex);
-
-		expect(script).toContain(
-			'CONFIG_BACKUP_DIR="$HOME/Library/Application Support/yen-config-backups"',
-		);
-		expect(script).toContain(
-			'CONFIG_BACKUP_PATH="$CONFIG_BACKUP_DIR/$(date +%Y%m%d-%H%M%S)"',
-		);
-
-		// A failed backup must abort rather than proceed into a destructive wipe.
-		expect(script).toContain(
-			"Backup FAILED — aborting so settings are not lost",
-		);
-
-		// The restore runs after the wipe and is opt-out via --fresh.
-		const restoreIndex = script.indexOf("[restore] User config...");
-		expect(restoreIndex).toBeGreaterThan(wipeIndex);
-		expect(script).toContain("RESTORE_CONFIG=1");
-		expect(script).toContain("--fresh)");
-		expect(script).toContain(
-			'cp "$CONFIG_BACKUP_PATH/config.yen" "$USER_CONFIG_PATH"',
-		);
-
-		// The old advice pointed at a path nothing ever created.
-		expect(script).not.toContain("cp ~/backup/config.yen");
-	});
-
-	test("backgrounds travel with the config so no restored path dangles", () => {
-		const script = readFileSync(clearAppCachePath, "utf8");
-
-		// TerminalBackgroundImageStore copies the chosen image into backgrounds/ and
-		// writes that path into config.yen. Restoring one without the other yields a
-		// config pointing at a file the wipe deleted.
-		expect(script).toContain(
-			'USER_BACKGROUNDS_DIR="$HOME/Library/Application Support/com.yenchat.yen/backgrounds"',
-		);
-		expect(script).toContain(
-			'cp -R "$USER_BACKGROUNDS_DIR/." "$CONFIG_BACKUP_PATH/backgrounds/"',
-		);
-		expect(script).toContain(
-			'cp -R "$CONFIG_BACKUP_PATH/backgrounds/." "$USER_BACKGROUNDS_DIR/"',
-		);
-
-		// `cp -R src dst` nests when dst exists, so both copies must move CONTENTS
-		// into a pre-made directory rather than the directory itself.
-		expect(script).not.toContain(
-			'cp -R "$USER_BACKGROUNDS_DIR" "$CONFIG_BACKUP_PATH/backgrounds"',
-		);
-		expect(script).not.toContain(
-			'cp -R "$CONFIG_BACKUP_PATH/backgrounds" "$USER_BACKGROUNDS_DIR"',
-		);
-
-		// A failed image backup aborts: a restored config would dangle otherwise.
-		expect(script).toContain("Background image backup FAILED — aborting");
-
-		// Images must be on disk before the config that names them.
-		const bgRestore = script.indexOf('  ✓ Restored background images"');
-		const configRestore = script.indexOf(
-			'  ✓ Restored config.yen (settings preserved)"',
-		);
-		expect(bgRestore).toBeGreaterThan(-1);
-		expect(configRestore).toBeGreaterThan(bgRestore);
-	});
-
-	test("prunes old backups without touching the one just written", () => {
-		const script = readFileSync(clearAppCachePath, "utf8");
-
-		expect(script).toContain("CONFIG_BACKUP_KEEP=10");
-		// Reverse sort puts newest first, so tail skips exactly the newest N.
-		expect(script).toContain("sort -r | tail -n +$((CONFIG_BACKUP_KEEP + 1))");
-
-		// Pruning must run after the restore, never before it.
-		const restoreIndex = script.indexOf("[restore] User config...");
-		const pruneIndex = script.indexOf("# Prune old backups");
-		expect(pruneIndex).toBeGreaterThan(restoreIndex);
-	});
+const roots: string[] = [];
+afterAll(() => {
+	for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-/**
- * Runs the script in a temporary home. PATH holds only stubs and the file
- * tools named below, so a command without a stub is not found and cannot
- * reach this Mac; the paths outside the home point into the folder too.
- */
-describe("clear-app-cache removes only what is YEN's", () => {
-	let dir = "";
+/** `quit` is the shell text of what YEN does when it is asked to quit. */
+function home(files: Record<string, string>, quit = "") {
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), "yen-cache-clear-")));
+	roots.push(dir);
 	const at = (path: string) => join(dir, path);
 	const put = (path: string, text = "x", mode = 0o644) => {
 		mkdirSync(dirname(at(path)), { recursive: true });
 		writeFileSync(at(path), text, { mode });
 	};
-	const OWN = "com.yenchat.yen";
-	const LIBRARY = "home/Library";
-	const REPORTS = "Library/Logs/DiagnosticReports";
+	const install = (path: string, edit = (text: string) => text) => {
+		const text = edit(readFileSync(join(repoRoot, path), "utf8"));
+		put(`repo/${path}`, text);
+		return text
+			.replaceAll(dir, "sandbox")
+			.replace(/^\s*#.*$/gm, "")
+			.match(/(?<=[\s"'=])\/(?!dev\/null)[A-Za-z][\w.-]*\/[\w./-]+/g);
+	};
+	const foreign = install(SCRIPT, (text) =>
+		text
+			.replaceAll('"/Applications/', `"${dir}/Applications/`)
+			.replaceAll(" /Library/Logs/", ` ${dir}/Library/Logs/`)
+			.replace(/LSREGISTER="[^"]*"/, 'LSREGISTER="lsregister"'),
+	);
+	// A path that still names this Mac stops the test before the run.
+	expect(foreign).toBeNull();
+	install("scripts/lib/yen-cli-resolve.sh");
+	install("scripts/lib/host-app.sh");
+
+	mkdirSync(at("bin"));
+	for (const tool of TOOLS) symlinkSync(tool, at(`bin/${basename(tool)}`));
+	for (const name of STUBS)
+		put(
+			`bin/${name}`,
+			`#!/bin/bash\nprintf '%s\\n' "${name} $*" >> "${at("calls")}"\n${name === "osascript" ? quit : ""}\n`,
+			0o755,
+		);
+	put("Applications/YEN.app/Contents/Info.plist");
+	for (const [path, text] of Object.entries(files)) put(path, text);
+
+	const clear = (...args: string[]) => {
+		const run = spawnSync("/bin/bash", [at(`repo/${SCRIPT}`), ...args], {
+			cwd: dir,
+			encoding: "utf8",
+			env: {
+				HOME: at("home"),
+				NODE_ENV: "test",
+				PATH: at("bin"),
+				SHELL: "/bin/zsh",
+			},
+		});
+		return { status: run.status, out: `${run.stdout}${run.stderr}` };
+	};
+	const read = (folder: string, names: string[]) =>
+		Object.fromEntries(
+			names.map((name) => {
+				const path = at(`${folder}/${name}`);
+				return [name, existsSync(path) ? readFileSync(path, "utf8") : null];
+			}),
+		);
+	return { at, clear, read };
+}
+
+/** What a user can write into YEN's own folder. */
+const WRITTEN: Record<string, string> = {
+	"config.yen":
+		"theme = mine\nconfig-file = more.conf\nbackground-image = backgrounds/a.png\n",
+	config: "font-size = 14\n",
+	"more.conf": "custom-shader = shaders/mine.glsl\n",
+	"shaders/mine.glsl": "void mainImage() {}\n",
+	"backgrounds/a.png": "image",
+	"scratchpad.txt": "my notes\n",
+	"scratchpad-changed.txt": "the notes of another copy\n",
+	"scratchpad-unreadable-2.txt": "bytes\n",
+};
+const NAMES = Object.keys(WRITTEN);
+const inData = (files: Record<string, string>) =>
+	Object.fromEntries(
+		Object.entries(files).map(([name, text]) => [`${DATA}/${name}`, text]),
+	);
+
+describe("clear-app-cache keeps what the user wrote", () => {
+	test("brings every such file back, and a link as a link", () => {
+		const yen = home(inData(WRITTEN));
+		writeFileSync(yen.at("home/dotfile"), "mine\n");
+		symlinkSync(yen.at("home/dotfile"), yen.at(`${DATA}/linked.conf`));
+		const r = yen.clear();
+		expect(r.status, r.out).toBe(0);
+		expect(yen.read(DATA, NAMES)).toEqual(WRITTEN);
+		expect(readlinkSync(yen.at(`${DATA}/linked.conf`))).toBe(
+			yen.at("home/dotfile"),
+		);
+		// A second run copies into folders that exist, and must not nest them.
+		expect(yen.clear().status).toBe(0);
+		expect(yen.read(DATA, NAMES)).toEqual(WRITTEN);
+		expect(existsSync(yen.at(`${DATA}/backgrounds/backgrounds`))).toBe(false);
+	});
+
+	test("brings the Scratchpad back without a config file", () => {
+		const yen = home(inData({ "scratchpad.txt": "my notes\n" }));
+		const r = yen.clear();
+		expect(r.status, r.out).toBe(0);
+		expect(yen.read(DATA, ["scratchpad.txt", "config.yen"])).toEqual({
+			"scratchpad.txt": "my notes\n",
+			"config.yen": null,
+		});
+	});
+
+	test("brings nothing back with --fresh, and keeps the copy", () => {
+		const yen = home(inData(WRITTEN));
+		const r = yen.clear("--fresh");
+		expect(r.status, r.out).toBe(0);
+		expect(existsSync(yen.at(DATA))).toBe(false);
+		const [backup, ...others] = readdirSync(yen.at(BACKUPS));
+		expect(others).toEqual([]);
+		expect(yen.read(`${BACKUPS}/${backup}`, NAMES)).toEqual(WRITTEN);
+		expect(r.out).toContain(yen.at(`${BACKUPS}/${backup}`));
+	});
+
+	test("copies after YEN quits, because it writes its last edits then", () => {
+		const yen = home(
+			inData(WRITTEN),
+			`echo "font-size = 20" >> "$HOME/Library/Application Support/${OWN}/config.yen"`,
+		);
+		expect(yen.clear().status).toBe(0);
+		expect(yen.read(DATA, ["config.yen"])).toEqual({
+			"config.yen": `${WRITTEN["config.yen"]}font-size = 20\n`,
+		});
+	});
+
+	test("removes nothing when it cannot make the copy", () => {
+		const cache = `${LIBRARY}/Caches/${OWN}/feed`;
+		const yen = home({
+			...inData(WRITTEN),
+			[cache]: "x",
+			[BACKUPS]: "a file where the folder goes",
+		});
+		const r = yen.clear();
+		expect(r.status).toBe(1);
+		expect(r.out).toContain("Backup FAILED");
+		expect(yen.read(DATA, NAMES)).toEqual(WRITTEN);
+		expect(existsSync(yen.at(cache))).toBe(true);
+	});
+
+	test("keeps the newest 10 copies, its own among them", () => {
+		const old = Array.from({ length: 11 }, (_, n) => `202001${n + 10}-000000`);
+		const yen = home({
+			...inData(WRITTEN),
+			...Object.fromEntries(
+				old.map((name) => [`${BACKUPS}/${name}/config.yen`, "old\n"]),
+			),
+		});
+		expect(yen.clear().status).toBe(0);
+		const left = readdirSync(yen.at(BACKUPS)).sort();
+		expect(left.slice(0, 9)).toEqual(old.slice(2));
+		expect(left.length).toBe(10);
+		expect(yen.read(`${BACKUPS}/${left[9]}`, NAMES)).toEqual(WRITTEN);
+	});
+});
+
+describe("clear-app-cache removes only what is YEN's", () => {
 	const kept = [
 		`${LIBRARY}/Application Support/Ghostty/state`,
 		`${LIBRARY}/Application Support/YEN Release Symbols/1.dSYM`,
@@ -143,7 +222,11 @@ describe("clear-app-cache removes only what is YEN's", () => {
 		`${REPORTS}/Ghostty_1.diag`,
 	];
 	const removed = [
-		`${LIBRARY}/Application Support/${OWN}/scratchpad.txt`,
+		`${DATA}/MovingWallpaper/Photos/a.mov`,
+		`${DATA}/sound-packs/pack/a.wav`,
+		`${DATA}/sound-packs-install.lock`,
+		`${DATA}/sounds/a.wav`,
+		`${DATA}/update-seen-version`,
 		`${LIBRARY}/Caches/${OWN}/feed`,
 		`${LIBRARY}/Containers/${OWN}/data`,
 		`${LIBRARY}/HTTPStorages/${OWN}/data`,
@@ -153,87 +236,27 @@ describe("clear-app-cache removes only what is YEN's", () => {
 		`home/${REPORTS}/yen-1.ips`,
 		`${REPORTS}/yen_1.diag`,
 	];
-	const settings = {
-		[`${LIBRARY}/Application Support/${OWN}/config.yen`]: "theme = mine\n",
-		[`${LIBRARY}/Application Support/${OWN}/backgrounds/a.png`]: "image",
-	};
+	let yen: ReturnType<typeof home>;
 	let result: { status: number | null; out: string };
 	let calls: string[] = [];
 
 	beforeAll(() => {
-		dir = realpathSync(mkdtempSync(join(tmpdir(), "yen-cache-clear-")));
-		const install = (path: string, edit = (text: string) => text) => {
-			const text = edit(readFileSync(join(repoRoot, path), "utf8"));
-			const foreign = text
-				.replaceAll(dir, "sandbox")
-				.replace(/^\s*#.*$/gm, "")
-				.match(/(?<=[\s"'=])\/(?!dev\/null)[A-Za-z][\w.-]*\/[\w./-]+/g);
-			put(`repo/${path}`, text);
-			return foreign ?? [];
-		};
-		const foreign = install(
-			"yen-terminal/customizations/clear-app-cache.sh",
-			(text) =>
-				text
-					.replaceAll('"/Applications/', `"${dir}/Applications/`)
-					.replaceAll(" /Library/Logs/", ` ${dir}/Library/Logs/`)
-					.replace(/LSREGISTER="[^"]*"/, 'LSREGISTER="lsregister"'),
-		);
-		// A path that still names this Mac stops the test before the run.
-		expect(foreign).toEqual([]);
-		install("scripts/lib/yen-cli-resolve.sh");
-		install("scripts/lib/host-app.sh");
-
-		for (const tool of [
-			..."/bin/cp /bin/date /bin/ls /bin/mkdir /bin/rm /bin/rmdir".split(" "),
-			..."awk basename cksum dirname find grep head sort tail touch tr wc xargs"
-				.split(" ")
-				.map((name) => `/usr/bin/${name}`),
-		]) {
-			mkdirSync(at("bin"), { recursive: true });
-			symlinkSync(tool, at(`bin/${basename(tool)}`));
-		}
-		for (const name of "defaults killall lsregister osascript pgrep pkill sleep xattr".split(
-			" ",
-		))
-			put(
-				`bin/${name}`,
-				`#!/bin/bash\nprintf '%s\\n' "${name} $*" >> "${at("calls")}"\n`,
-				0o755,
-			);
-		put("Applications/YEN.app/Contents/Info.plist");
-		for (const path of [...kept, ...removed]) put(path);
-		for (const [path, text] of Object.entries(settings)) put(path, text);
-
-		const run = spawnSync(
-			"/bin/bash",
-			[at("repo/yen-terminal/customizations/clear-app-cache.sh")],
-			{
-				cwd: dir,
-				encoding: "utf8",
-				env: {
-					HOME: at("home"),
-					NODE_ENV: "test",
-					PATH: at("bin"),
-					SHELL: "/bin/zsh",
-				},
-			},
-		);
-		result = { status: run.status, out: `${run.stdout}${run.stderr}` };
-		calls = readFileSync(at("calls"), "utf8").trim().split("\n");
+		yen = home({
+			...inData(WRITTEN),
+			...Object.fromEntries([...kept, ...removed].map((path) => [path, "x"])),
+		});
+		result = yen.clear();
+		calls = readFileSync(yen.at("calls"), "utf8").trim().split("\n");
 	});
-	afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 	test("keeps every file of another app, of a shell and of a YEN test copy", () => {
 		expect(result.status, result.out).toBe(0);
 		expect(result.out).not.toContain("command not found");
-		expect(kept.filter((path) => !existsSync(at(path)))).toEqual([]);
+		expect(kept.filter((path) => !existsSync(yen.at(path)))).toEqual([]);
 	});
 
-	test("removes YEN's own files and brings the settings back", () => {
-		expect(removed.filter((path) => existsSync(at(path)))).toEqual([]);
-		for (const [path, text] of Object.entries(settings))
-			expect(readFileSync(at(path), "utf8")).toBe(text);
+	test("removes the files that YEN made", () => {
+		expect(removed.filter((path) => existsSync(yen.at(path)))).toEqual([]);
 	});
 
 	test("stops processes by their exact name only", () => {
@@ -250,13 +273,13 @@ describe("clear-app-cache removes only what is YEN's", () => {
 		]);
 		const registrations = calls.filter((c) => c.startsWith("lsregister "));
 		expect(registrations.at(-1)).toBe(
-			`lsregister -f ${at("Applications/YEN.app")}`,
+			`lsregister -f ${yen.at("Applications/YEN.app")}`,
 		);
 		expect(registrations.join("\n")).not.toMatch(/ -(kill|delete|r|R)\b/);
 	});
 
 	test("its header lists each step it runs", () => {
-		const script = readFileSync(clearAppCachePath, "utf8");
+		const script = readFileSync(join(repoRoot, SCRIPT), "utf8");
 		const listed = [...script.matchAll(/^# {3}(\d+)\. /gm)].map((m) => m[1]);
 		const steps = [...result.out.matchAll(/^\[(\d+)\/(\d+)\]/gm)];
 		expect(steps.map((m) => m[1])).toEqual(listed);
