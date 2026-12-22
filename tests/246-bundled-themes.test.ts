@@ -287,6 +287,29 @@ describe("the release gate for bundled themes", () => {
 			"ERROR: theme is empty: Nord",
 		],
 		[
+			"a curated theme has a malformed color",
+			(_, themes) =>
+				writeFileSync(
+					join(themes, "Nord"),
+					themeText("Nord").replace("#202020", "#2020"),
+				),
+			"ERROR: theme line is no color setting: Nord: background = #2020",
+		],
+		[
+			"a YEN theme has a line that is no setting",
+			(_, themes) =>
+				writeFileSync(
+					join(themes, "CutePretzel"),
+					`${themeText("CutePretzel")}palette = 16=#102030x\n`,
+				),
+			"ERROR: theme line is no color setting: CutePretzel: palette = 16=#102030x",
+		],
+		[
+			"a curated theme sets nothing",
+			(_, themes) => writeFileSync(join(themes, "Nord"), "# Nord\n"),
+			"ERROR: theme sets no color: Nord",
+		],
+		[
 			"the bundle holds a theme from neither source",
 			(_, themes) => writeFileSync(join(themes, "Stray"), "x"),
 			"ERROR: theme from no known source: Stray",
