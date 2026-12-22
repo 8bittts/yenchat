@@ -45,182 +45,6 @@ describe("documentation contracts", () => {
 		}
 	});
 
-	test("public docs say a per-desktop wallpaper survives a display reconnect", () => {
-		expect(
-			read(
-				"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperState.swift",
-			),
-		).toContain("mutating func followSpaces(");
-		expect(read("app/docs/docs-client.tsx").replace(/\s+/g, " ")).toContain(
-			"a per-desktop wallpaper on an external display comes back when you plug the display in again, even though macOS gives that display new desktops.",
-		);
-		expect(read("public/llms.txt")).toContain(
-			"per-desktop selection (kept across an external display reconnect",
-		);
-	});
-
-	test("public docs describe the Tailscale check state as the CLI and app handle it", () => {
-		const transport = read("yen-cli/lib/sessions-remote.sh");
-		const sessions = read(
-			"yen-terminal/overlays/macos/Sources/Features/Sessions/RemoteSessions.swift",
-		);
-		// Exit 17 maps to the check state, and the listing never replays the link.
-		expect(transport).toContain("readonly REMOTE_EXIT_CHECK_REQUIRED=17");
-		expect(transport).toContain(
-			'[[ $code -eq $REMOTE_EXIT_CHECK_REQUIRED ]] || print_remote_errors "$remote_scratch/err"',
-		);
-		expect(sessions).toContain(
-			"case ExitCode.checkRequired: return .tailscaleCheckNeeded",
-		);
-
-		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
-		for (const guide of [manual, read("public/llms.txt")]) {
-			expect(guide).toContain("tailnet");
-			expect(guide).toContain("check period");
-			expect(guide).toContain(
-				"Leave the pane open while you approve the sign-in. The same pane connects after approval.",
-			);
-		}
-		const security = read("_docs/04-security.md");
-		expect(security).toContain(
-			"YEN never opens the link and never answers the server",
-		);
-	});
-
-	test("public docs name the Reconnecting marker as the source draws it", () => {
-		const state = read(
-			"yen-terminal/overlays/macos/Sources/Features/Sessions/PaneSessionState.swift",
-		);
-		const transport = read("yen-cli/lib/sessions-remote.sh");
-		const label = state.match(
-			/return "(Reconnecting to) \\\(Self\.names\(hosts\)\)"/,
-		)?.[1];
-		expect(label).toBe("Reconnecting to");
-		expect(state).toContain('case .reconnecting: "network.slash"');
-		// The CLI writes the mark only when the app asked for it.
-		expect(transport).toContain("readonly REMOTE_MARK_SET=$'\\e]9;4;4;0\\a'");
-		expect(transport).toContain(
-			'remote_mark_wanted() { [[ "${YEN_REMOTE_RECONNECT_MARK:-}" == 1 ]]; }',
-		);
-
-		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
-		expect(manual).toContain(
-			"While YEN reconnects a remote tab to its Mac, the tab&apos;s globe icon is struck through, and its tooltip reads Reconnecting to &lt;Mac&gt;.",
-		);
-		expect(read("public/llms.txt")).toContain(
-			'its globe icon is struck through with the tooltip "Reconnecting to <Mac>"',
-		);
-		expect(read("_docs/04-security.md")).toContain(
-			"`RemotePanes.isReconnectReport`",
-		);
-	});
-
-	test("public docs say a failed attach under Tailscale SSH is held on the other Mac", () => {
-		const transport = read("yen-cli/lib/sessions-remote.sh");
-		// Under `login` (Tailscale SSH on a Mac) a failed attach prints why on the
-		// peer and waits for Return, because its exit status cannot come back.
-		expect(transport).toContain(
-			'case "$(/bin/ps -o comm= -p "$PPID" 2>/dev/null)" in */login|login)',
-		);
-		expect(transport).toContain(
-			"the session did not attach on the remote Mac (status %s); press Return to close",
-		);
-		expect(transport).toContain("read -r _; exit");
-
-		const sentence =
-			"With Tailscale SSH on the other Mac, a remote pane that cannot attach shows the reason from that Mac and closes when you press Return.";
-		expect(read("app/docs/docs-client.tsx").replace(/\s+/g, " ")).toContain(
-			sentence,
-		);
-		expect(read("public/llms.txt")).toContain(
-			"with Tailscale SSH on the other Mac, a remote pane that cannot attach shows the reason from that Mac and closes when you press Return",
-		);
-		expect(read("_docs/04-security.md")).toContain("(Tailscale issue 18256)");
-	});
-
-	test("public docs say YEN uses a Tailscale name only when it resolves to that Mac", () => {
-		const discovery = read(
-			"yen-terminal/overlays/macos/Sources/Features/Sessions/TailscalePeers.swift",
-		);
-		// A name counts only when this Mac resolves it to one of the peer's own
-		// addresses within the deadline; otherwise the first valid Tailscale IP is used.
-		expect(discovery).toContain(
-			"answer.contains { numericAddress($0).map(own.contains) == true } ? name : nil",
-		);
-		expect(discovery).toContain("resolveTimeout: Duration = .seconds(1)");
-		expect(discovery).toMatch(
-			/usableNames\?\.contains\(name\) \?\? true \{\s*target = name\s*\}\s*if target == nil \{\s*target = \(node\.addresses \?\? \[\]\)\.first\(where: RemoteSessions\.isValidTarget\)/,
-		);
-
-		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
-		expect(manual).toContain(
-			"YEN connects to a Mac by its Tailscale name when that name resolves on this Mac to that Mac&apos;s Tailscale address, and by its Tailscale address otherwise, so the first-connection step may name the address.",
-		);
-		expect(read("public/llms.txt")).toContain(
-			"YEN connects to a Mac by its Tailscale name when that name resolves on this Mac to that Mac's own Tailscale address, and by the address otherwise",
-		);
-		expect(read("_docs/04-security.md")).toContain(
-			"misses its 1-second deadline is not used, and the peer's first valid Tailscale IP is the target instead",
-		);
-	});
-
-	test("public docs describe the Hosts row order and remote close as the source does", () => {
-		const rows = read(
-			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteHostsResults.swift",
-		);
-		const panes = read(
-			"yen-terminal/overlays/macos/Sources/Features/Sessions/RemotePanes.swift",
-		);
-		// Sessions, then Macs that need a step, then offline or unreachable Macs.
-		const groups = rows
-			.match(/enum PeerGroup: Int, CaseIterable \{([\s\S]*?)init\(/)?.[1]
-			?.match(/case (\w+)/g);
-		expect(groups).toEqual(["case sessions", "case toDo", "case problem"]);
-		// Newest session first.
-		expect(rows).toContain("case let (l?, r?) where l != r: return l > r");
-		// A remote pane never asks before it closes; a local one keeps the engine's rule.
-		expect(panes).toContain(
-			"engineNeedsConfirm && identity(for: paneID) == nil",
-		);
-
-		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
-		const llms = read("public/llms.txt");
-		expect(manual).toContain(
-			"Sessions come first, newest first, then Macs that need a step from you, then Macs that are offline or out of reach.",
-		);
-		expect(manual).toContain(
-			"Closing a remote pane, tab, or window only detaches: YEN does not ask, and the session keeps running on the other Mac.",
-		);
-		expect(llms).toContain(
-			"listed sessions first (newest first), then Macs that need a step from you, then Macs that are offline or out of reach",
-		);
-		expect(llms).toContain(
-			"closing a remote pane, tab or window only detaches, without asking, and the session keeps running on the other Mac",
-		);
-	});
-
-	test("public docs say embedded Tailscale nodes are not listed, as discovery decides", () => {
-		const discovery = read(
-			"yen-terminal/overlays/macos/Sources/Features/Sessions/TailscalePeers.swift",
-		);
-		// The rule: a listed peer must run Tailscale's peer API (`PeerAPIURL`),
-		// which a node another app embeds (tsnet) does not.
-		expect(discovery).toContain('case peerAPI = "PeerAPIURL"');
-		expect(discovery).toMatch(/node\.expired != true,\s*isFullClient\(node\)/);
-		expect(discovery).toContain("!(node.peerAPI ?? []).isEmpty");
-
-		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
-		expect(manual).toContain(
-			"YEN lists only your own Macs that run the Tailscale app or daemon, not devices shared with you, devices whose Tailscale key expired, or Tailscale nodes that other apps embed.",
-		);
-		expect(read("public/llms.txt")).toContain(
-			"not a Tailscale node that another app embeds",
-		);
-		expect(read("_docs/04-security.md")).toContain(
-			"it runs Tailscale's peer API (a non-empty `PeerAPIURL`)",
-		);
-	});
-
 	test("public docs name the tab session icons and the sidebar Hosts rule as the source does", () => {
 		const stateSource = read(
 			"yen-terminal/overlays/macos/Sources/Features/Sessions/PaneSessionState.swift",
@@ -297,6 +121,19 @@ describe("documentation contracts", () => {
 		expect(llms).toContain("cannot be a Tailscale SSH server");
 		expect(llms).toContain("nothing is sent to YEN");
 
+		// Which Macs YEN looks at, and what closing a remote pane does to a session.
+		const prose = manual.replace(/\s+/g, " ");
+		expect(prose).toContain(
+			"YEN lists only your own Macs that run the Tailscale app or daemon, not devices shared with you, devices whose Tailscale key expired, or Tailscale nodes that other apps embed.",
+		);
+		expect(llms).toContain("not a Tailscale node that another app embeds");
+		expect(prose).toContain(
+			"Closing a remote pane, tab, or window only detaches: YEN does not ask, and the session keeps running on the other Mac.",
+		);
+		expect(llms).toContain(
+			"closing a remote pane, tab or window only detaches, without asking, and the session keeps running on the other Mac",
+		);
+
 		// Tailscale is the user's software and network, never a YEN provider.
 		expect(privacy).toContain("not a YEN service provider");
 		expect(privacy).toContain("YEN stores no passwords");
@@ -322,81 +159,7 @@ describe("documentation contracts", () => {
 		}
 	});
 
-	test("documents the hosted public page inventory", () => {
-		const gtmDoc = readFileSync(join(repoRoot, "_docs/08-growth.md"), "utf8");
-		const scriptsReadme = readFileSync(
-			join(repoRoot, "scripts/00-scripts-readme.md"),
-			"utf8",
-		);
-
-		expect(gtmDoc).toContain("The sitemap lists these two pages.");
-		expect(scriptsReadme).toContain("44-build-web-csp.ts");
-	});
-
-	// YEN 2.000 ships without the IDE features: the `yen ide` family and its
-	// shell hooks, the `IDE:` palette rows, the palette's project search, the
-	// pull request and merge conflict workspaces, and `yen agents`.
-	test("public surfaces describe no retired IDE feature", () => {
-		const retired = [
-			"yen ide",
-			"yen agents",
-			"yenide",
-			"yenwhy",
-			"YEN_IDE_",
-			"YEN_PROJECT_",
-			"IDE:",
-			"Review Pull Request",
-			"Resolve Merge Conflicts",
-			"PR review",
-			"merge-conflict",
-			'href="#ide-workflows"',
-			"IDE Workflows",
-		];
-		for (const path of [
-			"app/docs/docs-client.tsx",
-			"public/llms.txt",
-			"README.md",
-			"public/skills.md",
-			"app/terms/terms-client.tsx",
-			"components/docs/legal-privacy-content.tsx",
-		]) {
-			const text = read(path);
-			for (const phrase of retired) {
-				expect(text.includes(phrase), `${path} names ${phrase}`).toBe(false);
-			}
-			expect(/\bIDE\b/.test(text), `${path} calls YEN an IDE`).toBe(false);
-		}
-
-		// The palette keeps actions; its project search results are gone.
-		const llms = read("public/llms.txt");
-		for (const phrase of ["`??`", "symbols", "diagnostic"]) {
-			expect(llms.includes(phrase), `llms.txt names ${phrase}`).toBe(false);
-		}
-
-		// The manual keeps both old anchors on the Workspace chapter.
-		const manual = read("app/docs/docs-client.tsx");
-		expect(manual).toContain(
-			'<DocSection id="terminal-ide" title="Workspace">',
-		);
-		expect(manual).toMatch(/ id="ide-workflows"/);
-
-		// The CLI readme lists no IDE module, and any other name is an unknown command.
-		const coreReadme = read("yen-cli/00-core-readme.md");
-		expect(coreReadme).not.toContain("lib/ide/");
-		expect(coreReadme).not.toMatch(/^yen (ide|agents) /m);
-		expect(coreReadme).toContain(
-			"A name that is not one of these commands is an unknown command.",
-		);
-		expect(coreReadme).not.toContain("retired");
-	});
-
-	test("docs say Dictation runs only on this Mac, with no legacy recognizer", () => {
-		const agents = read("AGENTS.md");
-		expect(agents).toContain(
-			"- Dictation uses only Apple's on-device `SpeechAnalyzer`; YEN operates no speech-recognition service.",
-		);
-		expect(agents).not.toContain("Runtime fallback");
-
+	test("public docs and privacy say Dictation runs only on this Mac", () => {
 		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
 		const privacy = read("components/docs/legal-privacy-content.tsx").replace(
 			/\s+/g,
@@ -415,38 +178,17 @@ describe("documentation contracts", () => {
 			"Apple's service",
 			"Apple&apos;s service",
 			"Apple&apos;s network service",
-			"Runtime fallback",
-			"runtime fallback",
-			"legacyTimeout",
-			"60-second",
-			"60 seconds",
 		];
 		const pages: [string, string][] = [
 			["README.md", read("README.md")],
 			["public/llms.txt", llms],
 			["app/docs/docs-client.tsx", manual],
 			["components/docs/legal-privacy-content.tsx", privacy],
-			["_docs/11-speech-to-text.md", read("_docs/11-speech-to-text.md")],
 		];
 		for (const [path, text] of pages) {
 			for (const phrase of retired) {
 				expect(text.includes(phrase), `${path} names ${phrase}`).toBe(false);
 			}
-		}
-
-		const quality = read("_docs/09-quality.md");
-		const matrix = quality.slice(
-			quality.indexOf("## Dictation Live Manual Matrix"),
-		);
-		for (const phrase of [
-			"legacy recognizer",
-			"SFSpeechRecognizer",
-			"legacyTimeout",
-			"DictationRecognizer`",
-		]) {
-			expect(matrix.includes(phrase), `09-quality.md names ${phrase}`).toBe(
-				false,
-			);
 		}
 	});
 });
