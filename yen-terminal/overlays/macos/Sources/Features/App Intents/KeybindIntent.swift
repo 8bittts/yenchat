@@ -1,9 +1,7 @@
 import AppKit
 import AppIntents
 
-/// YEN overlay hardening:
-/// - Replaces free-form action string with allowlisted `CommandEntity`.
-/// - Enforces intent action parity checks + audit logging.
+/// Takes an allowlisted `CommandEntity`; upstream takes any action as text.
 struct KeybindIntent: AppIntent {
     static var title: LocalizedStringResource = "Invoke an Allowlisted Action"
 

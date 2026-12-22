@@ -86,30 +86,9 @@ private func isAutomationCommandBlocked(_ command: YEN.Command) -> Bool {
     blockedActions.contains(normalizedAutomationAction(command.actionKey))
 }
 
-private func loadStandaloneConfig() -> YEN.Config? {
-#if DEBUG
-    let config = YEN.Config(at: ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
-#else
-    let config = YEN.Config()
-#endif
-
-    return config.loaded ? config : nil
-}
-
 @MainActor
 private func resolveAllowlistedAutomationCommands() -> [YEN.Command] {
-    let commands: [YEN.Command]
-
-    if let delegate = AppDelegate.shared {
-        commands = delegate.yen.config.commandPaletteEntries
-    } else {
-        guard let config = loadStandaloneConfig() else {
-            return []
-        }
-        commands = config.commandPaletteEntries
-    }
-
-    return commands.filter(\.isSupported)
+    AppDelegate.shared?.yen.config.commandPaletteEntries.filter(\.isSupported) ?? []
 }
 
 @MainActor
@@ -155,22 +134,13 @@ func isAutomationActionAllowed(_ action: String) -> Bool {
 }
 
 @MainActor
-func isAppIntentActionAllowed(_ action: String) -> Bool {
-    isAutomationActionAllowed(action)
-}
-
-@MainActor
 func isAppleScriptActionAllowed(_ action: String) -> Bool {
     isAutomationActionAllowed(action)
 }
 
 @MainActor
 private func resolveMacOSShortcutsConfig() -> YEN.Config.MacShortcuts? {
-    if let delegate = AppDelegate.shared {
-        return delegate.yen.config.macosShortcuts
-    }
-
-    return loadStandaloneConfig()?.macosShortcuts
+    AppDelegate.shared?.yen.config.macosShortcuts
 }
 
 @MainActor
@@ -196,8 +166,6 @@ func resolveIntentPermissionPromptPlan(
 ) -> IntentPermissionPromptPlan {
     let hasPromptWindow = keyWindow != nil
         || mainWindow != nil
-        || orderedWindows.contains(where: \.isVisible)
-        || windows.contains(where: \.isVisible)
         || !orderedWindows.isEmpty
         || !windows.isEmpty
 
@@ -339,9 +307,8 @@ func intentPermissionScope(forAction action: String) -> IntentPermissionScope {
 }
 
 /// Shared body for the allowlisted control-action App Intents (`CommandPaletteIntent`,
-/// `KeybindIntent`), whose `perform()` bodies were byte-identical. Returns whether the
-/// resolved action was performed; throws `YENIntentError` on permission, surface, or
-/// allowlist failure.
+/// `KeybindIntent`). Returns whether the resolved action was performed; throws
+/// `YENIntentError` on permission, surface, or allowlist failure.
 @MainActor
 func performAllowlistedControlAction(
     terminal: TerminalEntity,
@@ -356,8 +323,7 @@ func performAllowlistedControlAction(
         throw YENIntentError.surfaceNotFound
     }
 
-    guard isAppIntentActionAllowed(command.action),
-          let resolvedCommand = resolveAutomationCommand(command.action) else {
+    guard let resolvedCommand = resolveAutomationCommand(command.action) else {
         logIntentAudit(
             scope: .control,
             decision: "deny-action",

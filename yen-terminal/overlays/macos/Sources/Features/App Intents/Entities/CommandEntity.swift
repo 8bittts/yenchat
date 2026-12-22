@@ -6,8 +6,6 @@ import Cocoa
 struct CommandEntity: AppEntity {
     let id: ID
 
-    // Note: for macOS 26 we can move all the properties to @ComputedProperty.
-
     @Property(title: "Title")
     var title: String
 
@@ -90,7 +88,7 @@ struct CommandQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [CommandEntity.ID]) async throws -> [CommandEntity] {
         guard let appDelegate = AppDelegate.shared else { return [] }
-        let commands = appDelegate.yen.config.commandPaletteEntries.filter(\.isSupported)
+        let commands = appDelegate.yen.config.commandPaletteEntries
 
         // Extract unique terminal IDs to avoid fetching duplicates
         let terminalIds = Set(identifiers.map(\.terminalId))
