@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import BlogWeekPage from "@/app/blog/[slug]/page";
 import { GET } from "@/app/blog/feed/route";
+import { HomeClient } from "@/app/home-client";
 import HISTORY from "@/content/blog/history.json";
 import BLOG_SLUGS from "@/content/blog/slugs.json";
 import WEEK_COPY from "@/content/blog/weeks.json";
@@ -19,7 +21,9 @@ import {
 	weekLabel,
 } from "@/lib/blog-weeks";
 import { routeBlogHostPath } from "@/lib/http/blog-host";
+import { RETIRED_PAGES } from "@/lib/http/retired-pages";
 import { RELEASE_WEEKS } from "@/lib/release-notes/release-notes-data";
+import { version } from "@/public/stable/version.json";
 import { blogSlugIndex } from "@/scripts/gen-blog-slugs";
 import { findRemoved } from "./fixtures/removed-names";
 
@@ -114,6 +118,25 @@ describe("blog.yen.chat archive", () => {
 				.map((href) => `${post.slug}: ${href}`),
 		);
 		expect(problems).toEqual([]);
+	});
+
+	test("every link to yen.chat or to a YEN repository reaches something that exists", () => {
+		const home = renderToStaticMarkup(createElement(HomeClient, { version }));
+		const dead = posts.flatMap((post) =>
+			attributeValues(post.html, "href")
+				.filter((href) => {
+					if (href.startsWith("https://github.com/8bittts/"))
+						return href !== "https://github.com/8bittts/yenchat";
+					if (!/^https:\/\/yen\.chat(?:[/#]|$)/.test(href)) return false;
+					const { hash, pathname } = new URL(href);
+					return (
+						(RETIRED_PAGES as readonly string[]).includes(pathname) ||
+						(hash !== "" && !home.includes(` id="${hash.slice(1)}"`))
+					);
+				})
+				.map((href) => `${post.slug}: ${href}`),
+		);
+		expect(dead).toEqual([]);
 	});
 
 	test("keeps post HTML inside the sanitized subset", () => {
@@ -272,6 +295,27 @@ describe("notes about features of an earlier version", () => {
 			naming
 				.filter((post) => !(PASSING.has(post.slug) || getHistoryLabel(post)))
 				.map((post) => `${post.slug}: ${removedNames(post).join(", ")}`),
+		).toEqual([]);
+	});
+
+	test("an update notice names no removed feature as one YEN still has", () => {
+		const notices = posts.flatMap((post) =>
+			[...post.html.matchAll(/<p><strong>Update for YEN .*?<\/p>/gs)].map(
+				(match) => ({
+					slug: post.slug,
+					text: match[0].replace(/<[^>]+>/g, ""),
+				}),
+			),
+		);
+		expect(notices.length).toBeGreaterThan(3);
+		expect(
+			notices.flatMap(({ slug, text }) =>
+				text
+					.split(/(?<=[.;])\s+/)
+					.filter((part) => !/no longer|removed/.test(part))
+					.filter((part) => findRemoved(slug, part, []).length > 0)
+					.map((part) => `${slug}: ${part}`),
+			),
 		).toEqual([]);
 	});
 
