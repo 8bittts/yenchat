@@ -72,8 +72,7 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
   Look for defects, needless work at launch, on a key press and while idle, duplicated code, dead code, and abstractions with one caller.
   Check callback order, thread ownership and lifetime against the linked engine under resize, focus changes and teardown.
   In `yen-app/inherited`, fix defects and delete unused YEN additions only, because every other edit is merged by hand at each engine bump.
-  Read so far: the app, the CLI, the token menu, the website and the rebuild tools; the release scripts are in their last fixes, and the native tests and the other tests come after the consolidation.
-- [ ] `build` **Consolidate across areas** after the first pass: one owner for each helper, constant and rule that 2 or more areas repeat.
+  Read so far: the app, the CLI, the token menu, the website, the rebuild tools and the release scripts; the native tests and the other tests are being read.
 - [ ] `build` Read the combined change of the audits again as an adversary, with fresh eyes, and run the full gates and native lanes on it.
 - [ ] `build` **Design round** on the running app and the website: every surface in light and dark, with the existing design system only; fix alignment, spacing, wording, contrast, focus and motion faults, then repeat until 2 walks in a row find nothing.
 
