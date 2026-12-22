@@ -15,6 +15,7 @@ A build that nobody rehearsed ships with `/update-yen`.
 | `<commit>` | Never typed by hand: `jq -r .commit rebuild/build/candidate/pack.json` |
 
 Ask the operator for a folder that the invocation does not name; never search for one and pick it.
+Never open, drag or launch the app in `<release>`: macOS then adds `com.apple.macl` to it, and VF-05 refuses that attribute.
 Never repair, sign or make a file in either folder: a changed file has another digest, and every guest record names the first.
 
 ## What Proves the Build
