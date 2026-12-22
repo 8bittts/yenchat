@@ -76,18 +76,12 @@ if [ ! -f "$DMG_FILE" ]; then
     echo "    Action: Build YEN.app and create versioned DMG first"
     VERIFICATION_FAILED=1
 else
-    # Mount DMG to access Info.plist
-    TEMP_MOUNT=""
-
-    # Detach any stale mounts first
     detach_stale_yen_mounts
 
-    MOUNT_OUTPUT=$(hdiutil attach -readonly -nobrowse "$DMG_FILE" 2>&1) || {
+    if ! MOUNT_OUTPUT=$(hdiutil attach -readonly -nobrowse "$DMG_FILE" 2>&1); then
         echo "  X Failed to mount $DMG_FILENAME"
         VERIFICATION_FAILED=1
-    }
-
-    if [ $VERIFICATION_FAILED -eq 0 ]; then
+    else
         TEMP_MOUNT=$(echo "$MOUNT_OUTPUT" | sed -nE 's#.*(/Volumes/YEN( [0-9]+)?)$#\1#p' | tail -1)
 
         if [ -z "$TEMP_MOUNT" ] || [ ! -d "$TEMP_MOUNT" ]; then
@@ -165,7 +159,7 @@ else
         echo "  ! sign_update tool not found, skipping signature verification"
         echo "    INFO: Cannot verify signature matches keychain without sign_update tool"
     else
-        CURRENT_SIG_OUTPUT=$("$SIGN_TOOL" "$DMG_FILE" 2>&1)
+        CURRENT_SIG_OUTPUT=$("$SIGN_TOOL" "$DMG_FILE" 2>&1) || true
         CURRENT_SIG=$(extract_sparkle_ed_signature "$CURRENT_SIG_OUTPUT")
 
         if [ -z "$CURRENT_SIG" ]; then
