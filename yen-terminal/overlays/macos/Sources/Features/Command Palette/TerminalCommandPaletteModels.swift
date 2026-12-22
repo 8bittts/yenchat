@@ -62,16 +62,13 @@ extension TerminalCommandPaletteView {
 
 @MainActor
 final class TerminalCommandPaletteJumpTargetsModel: ObservableObject {
-    typealias ObserverRegistrar = (_ name: Notification.Name, _ handler: @escaping () -> Void) -> NSObjectProtocol
-    typealias ObserverRemover = (_ observer: NSObjectProtocol) -> Void
     /// The action crosses into a `Task`, so it must be `@Sendable`.
     typealias RefreshScheduler = (_ action: @escaping @MainActor @Sendable () -> Void) -> Void
 
     @Published private(set) var snapshots: [TerminalCommandPaletteJumpTargetSnapshot] = []
 
     private let loadSnapshots: @MainActor () -> [TerminalCommandPaletteJumpTargetSnapshot]
-    private let registerObserver: ObserverRegistrar
-    private let removeObserver: ObserverRemover
+    private let notificationCenter: NotificationCenter
     private let scheduleRefresh: RefreshScheduler
     private let refreshInterval: TimeInterval?
     private var observers: [NSObjectProtocol] = []
@@ -90,32 +87,11 @@ final class TerminalCommandPaletteJumpTargetsModel: ObservableObject {
             TerminalCommandPaletteView.loadJumpTargetSnapshots()
         },
         notificationCenter: NotificationCenter = .default,
-        registerObserver: ObserverRegistrar? = nil,
-        removeObserver: ObserverRemover? = nil,
         scheduleRefresh: RefreshScheduler? = nil,
         refreshInterval: TimeInterval? = 5
     ) {
         self.loadSnapshots = loadSnapshots
-        if let registerObserver {
-            self.registerObserver = registerObserver
-        } else {
-            self.registerObserver = { name, handler in
-                notificationCenter.addObserver(
-                    forName: name,
-                    object: nil,
-                    queue: nil
-                ) { _ in
-                    handler()
-                }
-            }
-        }
-        if let removeObserver {
-            self.removeObserver = removeObserver
-        } else {
-            self.removeObserver = { observer in
-                notificationCenter.removeObserver(observer)
-            }
-        }
+        self.notificationCenter = notificationCenter
         if let scheduleRefresh {
             self.scheduleRefresh = scheduleRefresh
         } else {
@@ -151,7 +127,7 @@ final class TerminalCommandPaletteJumpTargetsModel: ObservableObject {
         observedSurfaceIDs = []
         observedWindowIDs = []
         for observer in observers {
-            removeObserver(observer)
+            notificationCenter.removeObserver(observer)
         }
         observers.removeAll(keepingCapacity: false)
         refreshTimer?.invalidate()
@@ -170,7 +146,7 @@ final class TerminalCommandPaletteJumpTargetsModel: ObservableObject {
     deinit {
         refreshTimer?.invalidate()
         for observer in observers {
-            removeObserver(observer)
+            notificationCenter.removeObserver(observer)
         }
     }
 
@@ -189,12 +165,13 @@ final class TerminalCommandPaletteJumpTargetsModel: ObservableObject {
         ]
 
         let generation = self.generation
-        observers = names.map { name in
-            registerObserver(name) { [weak self] in
-                self?.scheduleRefresh { [weak self] in
-                    self?.requestRefresh(generation: generation)
-                }
+        let handler: () -> Void = { [weak self] in
+            self?.scheduleRefresh { [weak self] in
+                self?.requestRefresh(generation: generation)
             }
+        }
+        observers = names.map { name in
+            notificationCenter.addObserver(forName: name, object: nil, queue: nil) { _ in handler() }
         }
     }
 
