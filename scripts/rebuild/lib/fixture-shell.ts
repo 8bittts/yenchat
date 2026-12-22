@@ -173,7 +173,8 @@ _p1_probe() {
     print -rn -- $'#!/bin/sh\\ncwdfile=""\\nfor a in "$@"; do\\n  case "$a" in --cwd-file=*) cwdfile="\${a#--cwd-file=}";; esac\\ndone\\nif [ -n "$cwdfile" ] && [ -n "$P1_STUB_TREE" ]; then\\n  printf "%s\\\\n" "$P1_STUB_TREE" > "$cwdfile"\\nfi\\nexit 0\\n' > "$P1_OUT/fake-resources/bin/browse"
     chmod +x "$P1_OUT/fake-resources/bin/browse"
     export P1_STUB_TREE="$P1_OUT/tree/a/b"
-    YEN_RESOURCES_DIR="$P1_OUT/fake-resources" y >/dev/null 2>&1 || true
+    # 2.000 looks in YEN_BIN_DIR first and 1.313 in YEN_RESOURCES_DIR/bin.
+    YEN_BIN_DIR="$P1_OUT/fake-resources/bin" YEN_RESOURCES_DIR="$P1_OUT/fake-resources" y >/dev/null 2>&1 || true
     print -r -- "yen_y_cd_pwd=$PWD" >> "$P1_OUT/shell.txt"
   fi
   if [[ -n "$YEN_BIN_DIR" && -x "$YEN_BIN_DIR/yen" ]]; then
