@@ -16,7 +16,7 @@ import { scratch, underScript, zshrc } from "./fixtures/scripted-pane";
 
 // The cursor style that Settings shows is the style the prompt shows, before
 // and after the first save. Settings writes no `shell-integration-features`
-// line (tests/474), so the engine's own default decides. The engine names the features that are on in
+// line (SettingsConfigMergeTests), so the engine's own default decides. The engine names the features that are on in
 // YEN_SHELL_FEATURES, and its scripts change the cursor only for `cursor`. An
 // explicit `cursor` in the user's file still turns the engine's bar on.
 
