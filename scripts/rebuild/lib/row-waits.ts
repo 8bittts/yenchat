@@ -212,15 +212,15 @@ const PRIVACY: Record<string, Ruling> = {
 		},
 	},
 	"EPV-crash-records-private": {
+		...person(
+			"set both folders of the verify copy's user to 0755, launch it, and read 700 from `stat -f %Lp` on each",
+		),
 		tests: {
 			"tests/605-private-state-folders.test.ts": [
 				"keep other accounts away from the crash records",
 				"are repaired at every launch",
 			],
 		},
-		waits: [
-			"person: after a launch of the signed build run `stat -f %Lp ~/.local/state/yen ~/.cache/yen`",
-		],
 		text: { check: "signed-app" },
 	},
 	"EPV-cursor-key-keychain": and(suites("TokenPlanUsageTests"), "person"),
@@ -228,12 +228,12 @@ const PRIVACY: Record<string, Ruling> = {
 	"EPV-dmg-layout": runs("scripts/manual/14-verify-dmg-layout.sh"),
 	"EPV-download-route": runs("tests/10-production.prod.ts"),
 	"EPV-link-to-code-refused": {
+		...suites("UntrustedURLTests"),
 		tests: {
 			"tests/607-untrusted-link-indirection.test.ts": [
 				"a link never opens a file that leads to code",
 			],
 		},
-		waits: ["suite UntrustedURLTests"],
 	},
 	"EPV-macos-floor": runs(RELEASE_GATE),
 	"EPV-memory-leaks": {
@@ -294,9 +294,9 @@ const SHELL: Record<string, Ruling> = {
 	"ECA-shell-start-no-process": {
 		tests: {
 			"tests/341-shell-integration-retired-hooks.test.ts": [
-				"starts no yen at startup or on cd, sets no IDE variable and keeps no IDE exit hook",
+				"starts no yen at startup or on cd, leaves no other variable and no exit hook",
 				"forks no process at startup, at a prompt or on cd",
-				"starts no yen at startup or on cd, sets no IDE variable and keeps the user's EXIT trap",
+				"starts no yen at startup or on cd, leaves no other variable and keeps the user's EXIT trap",
 				"YEN's part forks no process at startup, at a prompt or on cd in bash",
 			],
 		},

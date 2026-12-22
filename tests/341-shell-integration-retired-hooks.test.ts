@@ -63,7 +63,7 @@ const ZSH_LINES = [
 ];
 
 describe("an interactive zsh with the integration", () => {
-	test("starts no yen at startup or on cd, sets no IDE variable and keeps no IDE exit hook", () => {
+	test("starts no yen at startup or on cd, leaves no other variable and no exit hook", () => {
 		const { dir, env } = scratch();
 		try {
 			installShellIntegration(join(dir, "res/shell-integration"));
@@ -126,7 +126,7 @@ source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"
 `;
 
 describe("an interactive bash with the integration", () => {
-	test("starts no yen at startup or on cd, sets no IDE variable and keeps the user's EXIT trap", () => {
+	test("starts no yen at startup or on cd, leaves no other variable and keeps the user's EXIT trap", () => {
 		const { dir, env } = scratch();
 		try {
 			installShellIntegration(join(dir, "res/shell-integration"));

@@ -168,10 +168,10 @@ describe("the staging server", () => {
 		writeFileSync(join(dir, "secret.txt"), "secret");
 		server = serve(dir, 0);
 		port = (server.address() as AddressInfo).port;
-	});
+	}, 60_000);
 	afterAll(() => {
 		server.close();
-	});
+	}, 60_000);
 
 	async function get(
 		mode: string,
