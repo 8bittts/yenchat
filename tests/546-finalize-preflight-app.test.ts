@@ -58,6 +58,25 @@ const plist = (changes: Record<string, string> = {}) => {
 	);
 };
 
+function putRequiredPaths() {
+	const entries = readFileSync(
+		join(repoRoot, "scripts/lib/bundle-entries.txt"),
+		"utf8",
+	).split("\n");
+	// Every path the release needs, from the list the release reads.
+	for (const line of readFileSync(join(repoRoot, REQUIRED), "utf8").split(
+		"\n",
+	)) {
+		const [, kind, path, minimum] = line.trim().split(/\s+/);
+		if (!path || line.startsWith("#")) continue;
+		if (kind === "file")
+			put(`${APP}/${path}`, "x\n", entries.includes(path) ? 0o755 : 0o644);
+		else
+			for (let i = 0; i < Number(minimum); i++)
+				put(`${APP}/${path}/filler-${i}`, "x\n");
+	}
+}
+
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "yen-finalize-preflight-"));
 	temps.push(root);
@@ -94,17 +113,7 @@ beforeEach(() => {
 	git("commit", "-qm", "fixture");
 	commit = git("rev-parse", "HEAD");
 
-	// Every path the release needs, from the list the release reads.
-	for (const line of readFileSync(join(repoRoot, REQUIRED), "utf8").split(
-		"\n",
-	)) {
-		const [, kind, path, minimum] = line.trim().split(/\s+/);
-		if (!path || line.startsWith("#")) continue;
-		if (kind === "file") put(`${APP}/${path}`, "x\n", 0o755);
-		else
-			for (let i = 0; i < Number(minimum); i++)
-				put(`${APP}/${path}/filler-${i}`, "x\n");
-	}
+	putRequiredPaths();
 	for (const name of ["zmx", "yazi"])
 		put(`${APP}/Contents/Resources/bin/${name}`, "x\n", 0o755);
 	put(
@@ -159,6 +168,14 @@ describe("the first finalize phase", () => {
 			"echo 'ERROR: other code'; exit 1\n",
 		);
 		refused("ERROR: other code");
+	});
+
+	test("refuses an app that holds a file nobody decided to ship", () => {
+		put(`${APP}/Contents/Resources/stray`, "x\n");
+		refused("unlisted entry: Contents/Resources/stray");
+		rmSync(at(`${APP}/Contents/Resources/stray`));
+		put(`${APP}/Contents/Resources/lib/tool`, "x\n", 0o755);
+		refused("unlisted executable: Contents/Resources/lib/tool");
 	});
 
 	test("refuses an app of another version", () => {
