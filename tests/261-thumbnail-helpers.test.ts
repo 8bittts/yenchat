@@ -160,47 +160,90 @@ const ENDLESS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http:/
 	(_, n) => `<g id="g${n + 1}">${`<use xlink:href="#g${n}"/>`.repeat(10)}</g>`,
 ).join("")}</defs><use xlink:href="#g8"/></svg>`;
 
+/**
+ * Holds 2.5 GB as the system counts it, and then does nothing. It maps one
+ * file of 64 MB 40 times, so the Mac gives up only those 64 MB.
+ */
+const HOLD_SWIFT = `import Foundation
+
+@main enum Hold {
+    static func main() {
+        let bytes = 64 << 20
+        let file = open("held", O_RDWR | O_CREAT, 0o600)
+        ftruncate(file, off_t(bytes))
+        var sum = 0
+        for _ in 0..<40 {
+            let held = mmap(nil, bytes, PROT_READ, MAP_SHARED, file, 0)!
+            for page in stride(from: 0, to: bytes, by: Int(getpagesize())) {
+                sum += held.load(fromByteOffset: page, as: Int.self)
+            }
+        }
+        print(sum)
+        ThumbCommon.limitWork()
+        while true { sleep(1) }
+    }
+}
+`;
+
+const TOO_MUCH_MEMORY = "Error: the file needs too much memory";
+const TOO_LONG = "Error: the file takes too long to draw";
+
 describe("a small file that asks for endless work", () => {
-	/** How the helper ended, or "still running" when it had to be stopped here. */
-	const ends = (kind: Kind, input: string, content: string) => {
-		writeFileSync(join(dir, input), content);
-		const output = join(dir, `${input}.png`);
-		const child = spawn(
-			join(dir, `yen-${kind}thumb/yen-${kind}thumb`),
-			[join(dir, input), output, ...LIMIT[kind]],
-			{ cwd: dir, stdio: ["ignore", "ignore", "pipe"] },
-		);
+	/** How a program ended, or "still running" when it had to be stopped here. */
+	const ends = (program: string, args: string[] = []) => {
+		const child = spawn(join(dir, program), args, {
+			cwd: dir,
+			stdio: ["ignore", "ignore", "pipe"],
+		});
 		let message = "";
 		child.stderr.on("data", (data) => {
 			message += data;
 		});
 		const stop = setTimeout(() => child.kill("SIGKILL"), 40_000);
-		return new Promise((done) => {
+		return new Promise<{ ended: unknown; message?: string }>((done) => {
 			child.on("close", (status, signal) => {
 				clearTimeout(stop);
 				done({
 					ended: signal ? "still running" : status,
 					message: message.trim().split("\n").at(-1),
-					wrote: existsSync(output),
 				});
 			});
 		});
 	};
+	const draws = async (kind: Kind, input: string, content: string) => {
+		writeFileSync(join(dir, input), content);
+		const output = join(dir, `${input}.png`);
+		const end = await ends(`yen-${kind}thumb/yen-${kind}thumb`, [
+			join(dir, input),
+			output,
+			...LIMIT[kind],
+		]);
+		return { ...end, wrote: existsSync(output) };
+	};
 
 	test("is given up before it takes the Mac's memory or keeps a preview worker", async () => {
-		const given = (reason: string) => ({
-			ended: 1,
-			message: `Error: ${reason}`,
-			wrote: false,
-		});
-		expect(
-			await Promise.all([
-				ends("svg", "endless.svg", ENDLESS_SVG),
-				ends("pdf", "endless.pdf", pdf("0 0 1 1 re f", 12)),
-			]),
-		).toEqual([
-			given("the file needs too much memory"),
-			given("the file takes too long to draw"),
+		const [svg, endless] = await Promise.all([
+			draws("svg", "endless.svg", ENDLESS_SVG),
+			draws("pdf", "endless.pdf", pdf("0 0 1 1 re f", 12)),
 		]);
+		// The SVG passes both limits, and the Mac's load decides which comes first.
+		expect([TOO_MUCH_MEMORY, TOO_LONG]).toContain(svg.message as string);
+		expect(svg).toEqual({ ended: 1, message: svg.message, wrote: false });
+		// The PDF needs little memory, so only the time can end it.
+		expect(endless).toEqual({ ended: 1, message: TOO_LONG, wrote: false });
 	}, 60_000);
+
+	test("is given up for its memory alone, however little time it took", async () => {
+		writeFileSync(join(dir, "hold.swift"), HOLD_SWIFT);
+		must("/usr/bin/swiftc", [
+			"-O",
+			"-parse-as-library",
+			"-o",
+			join(dir, "hold"),
+			join(dir, "hold.swift"),
+			join(dir, "yen-thumbcommon/ThumbCommon.swift"),
+		]);
+		// The memory is held before the clock starts, and is looked at first.
+		expect(await ends("hold")).toEqual({ ended: 1, message: TOO_MUCH_MEMORY });
+	}, 180_000);
 });
