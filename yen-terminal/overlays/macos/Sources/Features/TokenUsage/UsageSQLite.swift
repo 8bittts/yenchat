@@ -5,66 +5,47 @@ import SQLite3
 // imported into Swift, so reconstruct it.
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-public enum SQLiteError: Error {
-	case open(String)
-	case prepare(String)
-	case step(String)
+public struct SQLiteError: Error {
+	let message: String
 }
 
 /// A connection owned by one token refresh. SQLite transactions keep its cursor and event updates atomic.
 public final class SQLiteDatabase {
 	fileprivate var handle: OpaquePointer?
 
-	public init(path: String) throws {
-		let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
-		guard sqlite3_open_v2(path, &handle, flags, nil) == SQLITE_OK else {
-			let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown"
-			sqlite3_close_v2(handle)
-			handle = nil
-			throw SQLiteError.open(message)
-		}
-		// Set the wait before anything that takes a lock: PRAGMA journal_mode needs one, and another
-		// connection (the read-only Codex plan reader) can hold the file at that moment.
-		try execute("PRAGMA busy_timeout=500;")
+	/// Opens YEN's own cache file, and creates it when it is absent.
+	public convenience init(path: String) throws {
+		try self.init(path, flags: SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
 		// WAL keeps reads non-blocking during the ingest write; NORMAL is durable enough for a cache.
-		try execute("PRAGMA journal_mode=WAL;")
-		try execute("PRAGMA synchronous=NORMAL;")
-		sqlite3_progress_handler(handle, 2000, { _ in Task.isCancelled ? 1 : 0 }, nil)
+		try execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
 	}
 
-	/// Opens an EXISTING, foreign, third-party database strictly read-only — never creates the file,
-	/// never mutates its journal mode/pragmas (the source app, e.g. OpenCode, already owns those).
-	/// Used for read-only ingestion of another app's own SQLite store; distinct from the read/write
-	/// cache-DB path above.
-	public init(readOnlyPath path: String) throws {
-		let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_FULLMUTEX
-		guard sqlite3_open_v2(path, &handle, flags, nil) == SQLITE_OK else {
-			let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown"
-			sqlite3_close_v2(handle)
-			handle = nil
-			throw SQLiteError.open(message)
+	/// Opens an existing file, such as OpenCode's own store, and never creates or changes it.
+	public convenience init(readOnlyPath path: String) throws {
+		try self.init(path, flags: SQLITE_OPEN_READONLY)
+	}
+
+	private init(_ path: String, flags: Int32) throws {
+		guard sqlite3_open_v2(path, &handle, flags | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else {
+			throw SQLiteError(message: String(cString: sqlite3_errmsg(handle)))
 		}
-		// A connection-local setting only; safe on a read-only handle and harmless if the foreign DB
-		// is mid-write under WAL. Limit lock contention to half a second.
-		try execute("PRAGMA busy_timeout=500;")
+		// Before anything that takes a lock: another connection can hold the file at that moment.
+		sqlite3_busy_timeout(handle, 500)
 		sqlite3_progress_handler(handle, 2000, { _ in Task.isCancelled ? 1 : 0 }, nil)
 	}
 
 	deinit { sqlite3_close_v2(handle) }
 
 	public func execute(_ sql: String) throws {
-		var error: UnsafeMutablePointer<CChar>?
-		if sqlite3_exec(handle, sql, nil, nil, &error) != SQLITE_OK {
-			let message = error.map { String(cString: $0) } ?? "unknown"
-			sqlite3_free(error)
-			throw SQLiteError.step(message)
+		guard sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK else {
+			throw SQLiteError(message: String(cString: sqlite3_errmsg(handle)))
 		}
 	}
 
 	public func prepare(_ sql: String) throws -> SQLiteStatement {
 		var stmt: OpaquePointer?
 		guard sqlite3_prepare_v2(handle, sql, -1, &stmt, nil) == SQLITE_OK else {
-			throw SQLiteError.prepare(String(cString: sqlite3_errmsg(handle)))
+			throw SQLiteError(message: String(cString: sqlite3_errmsg(handle)))
 		}
 		return SQLiteStatement(stmt: stmt, db: self)
 	}
@@ -110,7 +91,7 @@ public final class SQLiteStatement {
 		switch sqlite3_step(stmt) {
 		case SQLITE_ROW: return true
 		case SQLITE_DONE: return false
-		default: throw SQLiteError.step(String(cString: sqlite3_errmsg(db.handle)))
+		default: throw SQLiteError(message: String(cString: sqlite3_errmsg(db.handle)))
 		}
 	}
 
