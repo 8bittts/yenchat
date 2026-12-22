@@ -363,6 +363,45 @@ struct IntentPermissionTests {
         }
     }
 
+    /// A `control` answer covers a new terminal, not a command typed into it or an environment
+    /// that decides what its shell runs.
+    @Test func newTerminalAsksForInputWhenItsCommandOrEnvironmentIsFilledIn() async throws {
+        let cases: [(command: String?, environment: [String], scope: IntentPermissionScope)] = [
+            ("true", [], .input),
+            (nil, ["KEY=VALUE"], .input),
+            (nil, [], .control),
+            ("", [], .control),
+        ]
+        let scopes: [IntentPermissionScope] = [.control, .input]
+        let stored = scopes.map { UserDefaults.yen.data(forKey: $0.permissionKey) }
+        defer {
+            for (scope, data) in zip(scopes, stored) {
+                UserDefaults.yen.set(data, forKey: scope.permissionKey)
+            }
+        }
+
+        try await withTerminal(policy: "ask") { _ in
+            for (command, environment, expected) in cases {
+                // Only the expected permission is refused, in advance. So the intent fails when it
+                // asks for that one, without a question on the screen or a new terminal.
+                for scope in scopes {
+                    PermissionRequest.storeResult(
+                        scope != expected, for: scope.permissionKey, duration: .seconds(60)
+                    )
+                }
+                let intent = NewTerminalIntent()
+                intent.command = command
+                intent.env = environment
+                await #expect(
+                    throws: YENIntentError.permissionDenied,
+                    "\(command ?? "no command") \(environment) asks for \(expected.rawValue)"
+                ) {
+                    _ = try await intent.perform()
+                }
+            }
+        }
+    }
+
     @Test func noCopyOrPasteCommandPassesAsControl() async throws {
         let commands = try TemporaryConfig("").commandPaletteEntries.filter {
             $0.title.contains("Copy") || $0.title.contains("Paste")
