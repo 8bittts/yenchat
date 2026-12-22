@@ -14,7 +14,7 @@
 // the counter, as in the session runs (`sessionsRcFragment`).
 
 import { paneWake } from "./guest-pane-wake";
-import { APP_PATH, RUN_DIR } from "./guest-run";
+import { APP_PATH, need, RUN_DIR } from "./guest-run";
 
 export const SV_DIR = `${RUN_DIR}/sv`;
 export const STAGE_DIR = `${RUN_DIR}/stage`;
@@ -30,10 +30,6 @@ export type EndMethod = "quit" | "kill";
 const PID = /^[1-9][0-9]{0,6}$/;
 const OFFSET = /^-?[0-9]{1,7}$/;
 const LABEL = /^[a-z0-9-]{1,40}$/;
-
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
 
 const write = (path: string, text: string, tag: string) =>
 	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;

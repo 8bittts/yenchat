@@ -17,7 +17,7 @@ import {
 	LOAD_PL,
 	TRACK_PL,
 } from "./guest-privacy-tools";
-import { APP_PATH, BUNDLED_CLI, RUN_DIR } from "./guest-run";
+import { APP_PATH, BUNDLED_CLI, need, RUN_DIR } from "./guest-run";
 import { APP_EXECUTABLE } from "./guest-survival";
 
 export const PRIVACY_KIND = "guest-privacy";
@@ -115,10 +115,6 @@ export function planSha256(): string {
 }
 
 // ---- guest scripts ----
-
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
 
 const write = (path: string, text: string, tag: string) =>
 	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;

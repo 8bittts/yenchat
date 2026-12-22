@@ -5,7 +5,7 @@
 // runs through `limactl shell ... /bin/sh -s` and prints `key=value` lines.
 
 import { SUDO_FROM_FILE } from "../18-guest-setup";
-import { APP_PATH, RUN_DIR } from "./guest-run";
+import { APP_PATH, need, RUN_DIR } from "./guest-run";
 import {
 	dwellScript,
 	launchAppScript,
@@ -35,10 +35,6 @@ const PERSON_SECONDS = 1500;
 
 const LABEL = /^[a-z0-9-]{1,40}$/;
 const SHA = /^[0-9a-f]{64}$/;
-
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
 
 /**
  * Each pane shell runs one command at its first prompt and adds

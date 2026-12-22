@@ -36,7 +36,7 @@ import {
 } from "./guest-auto-jobs";
 import { PV_DIR, sshServerScript, sshStopScript } from "./guest-privacy";
 import { LOAD_PL } from "./guest-privacy-tools";
-import { APP_PATH, RUN_DIR, sessionsScript } from "./guest-run";
+import { APP_PATH, need, RUN_DIR, sessionsScript } from "./guest-run";
 import {
 	appleEventsScript,
 	faultScript,
@@ -97,10 +97,6 @@ const YEN = `${APP_PATH}/Contents/Resources/bin/yen`;
 const NOW = `perl -MTime::HiRes=time -e 'printf "%.2f", time'`;
 
 const LABEL = /^[a-z][a-z0-9-]{0,20}$/;
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
-
 // ---- the files ----
 
 export const BASH_LAUNCH = [
