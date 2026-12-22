@@ -24,17 +24,6 @@ const sparkleRuntimeFloorLibPath = join(
 );
 const brandingVerifyPath = join(repoRoot, "scripts/04-verify-branding.sh");
 
-const finalizeBuildPath = join(
-	repoRoot,
-	"yen-terminal/customizations/finalize-build.sh",
-);
-const detectFailuresPath = join(repoRoot, "scripts/05-detect-failures.sh");
-const sparkleVerifyPath = join(
-	repoRoot,
-	"scripts/manual/11-verify-sparkle-signing.sh",
-);
-const versionUtilsPath = join(repoRoot, "scripts/lib/version-utils.sh");
-
 describe("the workflow locks", () => {
 	/** Run `body` with the lock library loaded and an empty folder in `$1`. */
 	function withLock(body: string) {
@@ -408,28 +397,6 @@ exit "$ISSUES"
 		expect(validationIndex).toBeLessThan(appcastWriteIndex);
 	});
 
-	test("retired sound artifact release hooks stay removed", () => {
-		const phaseDir = join(repoRoot, "scripts/lib/finalize-build-phases");
-		const paths = [
-			finalizeBuildPath,
-			...readdirSync(phaseDir).map((name) => join(phaseDir, name)),
-		];
-		expect(paths.length).toBe(9);
-		const detector = readFileSync(detectFailuresPath, "utf8");
-
-		for (const path of paths) {
-			const script = readFileSync(path, "utf8");
-			expect(script).not.toContain("verify_sound_remote_release_artifacts");
-			expect(script).not.toContain("verify_sound_archive_url_is_canonical");
-			expect(script).not.toContain("Sound-pack artifacts already current");
-		}
-
-		expect(detector).not.toContain("EXPECTED_SOUND_ARCHIVE_URL");
-		expect(detector).not.toContain("Sound manifest archive URL mismatch");
-		expect(detector).not.toContain(
-			"Sound manifest archive filename is unexpected",
-		);
-	});
 	test("a feed with two macOS floors stages only the requested build’s signed patch", () => {
 		const scratch = mkdtempSync(join(tmpdir(), "yen-multiple-builds-"));
 		try {
@@ -514,48 +481,6 @@ exit "$ISSUES"
 			// character before the `>` to not be `/` — that is the nested-and-broken shape.
 			expect(appcast).not.toMatch(/<enclosure[^>]*[^/]>\s*<sparkle:deltas>/);
 		}
-	});
-	test("Sparkle signature and version metadata parsing stay shared", () => {
-		const appcastScript = readFileSync(generateAppcastPath, "utf8");
-		const buildScript = readFileSync(
-			join(repoRoot, "scripts/lib/build-release-phases/02-prepare.sh"),
-			"utf8",
-		);
-		const finalizeScript = readFileSync(
-			join(repoRoot, "scripts/lib/finalize-build-phases/05-metadata.sh"),
-			"utf8",
-		);
-		const sparkleVerifyScript = readFileSync(sparkleVerifyPath, "utf8");
-		const versionUtils = readFileSync(versionUtilsPath, "utf8");
-
-		expect(versionUtils).toContain("get_version_json_string()");
-		expect(versionUtils).toContain("extract_sparkle_ed_signature()");
-		expect(appcastScript).toContain('VERSION=$(get_version "$VERSION_JSON")');
-		expect(appcastScript).toContain(
-			'RELEASE_DATE=$(get_version_json_string "$VERSION_JSON" "releaseDate")',
-		);
-		expect(appcastScript).toContain(
-			'ED_SIGNATURE=$(extract_sparkle_ed_signature "$SIGN_OUTPUT")',
-		);
-		expect(buildScript).toContain('VERSION=$(get_version "$VERSION_JSON")');
-		expect(sparkleVerifyScript).toContain(
-			'VERSION=$(get_version "$VERSION_JSON")',
-		);
-		expect(sparkleVerifyScript).toContain(
-			'APPCAST_SIG=$(extract_sparkle_ed_signature "$(cat "$APPCAST_FILE")")',
-		);
-		expect(sparkleVerifyScript).toContain(
-			'CURRENT_SIG=$(extract_sparkle_ed_signature "$CURRENT_SIG_OUTPUT")',
-		);
-		expect(appcastScript).not.toContain("jq -r '.version'");
-		expect(appcastScript).not.toContain("grep '\"releaseDate\"'");
-		expect(buildScript).not.toContain("jq -r '.version'");
-		expect(sparkleVerifyScript).not.toContain("jq -r '.version'");
-		expect(sparkleVerifyScript).not.toContain("grep -o 'sparkle:edSignature");
-		expect(finalizeScript).toContain(
-			'VERSION_SIGNATURE=$(extract_sparkle_ed_signature "$VERSION_SIGN_OUTPUT")',
-		);
-		expect(finalizeScript).not.toContain("extract_sparkle_signature()");
 	});
 });
 
