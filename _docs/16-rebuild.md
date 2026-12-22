@@ -145,7 +145,7 @@ The `sha256` field of `public/stable/version.json` is the one exception: packagi
 Run every step in one checkout, and change no host input in it until the last step is done.
 `86` and `08` refuse a checkout whose host inputs are not the candidate's.
 The checkout needs the engine mirror, the vendored binaries of its baselines and a clean tree.
-`<work>`, `<gates>` and `<sign>` are empty folders under `/private/var/tmp`, `<inputs>` holds the engine archive alone, and `<pack>` is a kept folder outside every checkout.
+`<work>`, `<capture>`, `<gates>` and `<sign>` are empty folders under `/private/var/tmp` that you make first, `<inputs>` holds the engine archive alone, and `<pack>` is a kept folder outside every checkout.
 Stop at the first step that does not print its line.
 
 ```bash
@@ -159,6 +159,7 @@ bun scripts/rebuild/87-candidate-audit.ts --root <work>/root-c --other <another 
   --vt-header <work>/root-c/src/yen-terminal/ghostty/include/yen/vt.h
 bun scripts/rebuild/86-candidate-root.ts --work <work> --pack <pack>
 bun scripts/rebuild/88-candidate-maps.ts
+bun scripts/rebuild/20-baseline-capture.ts --work <capture> --yen-app <work>/root-c/host/dd/Build/Products/ReleaseLocal/YEN.app
 bun scripts/rebuild/86-candidate-root.ts --work <work> --remove
 bun scripts/rebuild/08-candidate-gates.ts --run --work <gates> --tar <pack>/YEN-candidate.tar
 bun scripts/rebuild/09-signed-candidate.ts --rehearse --tar <pack>/YEN-candidate.tar --work <sign> --out <new folder>
@@ -173,7 +174,8 @@ bun scripts/rebuild/09-signed-candidate.ts --rehearse --tar <pack>/YEN-candidate
 | 5 | `87` | `RAN\|candidate-audit\|… findings=0` | 2 s |
 | 6 | `87 --controls` | `RAN\|candidate-controls\|controls=3 failed_as_expected=3 after=pass` | 2 to 4 min |
 | 7 | `86 --pack` | `RAN\|candidate-root\|pack record rebuild/build/candidate/pack.json` | 1 s |
-| 8 | `88`, then `86 --remove` | `RAN\|candidate-records\|findings=0 …` | 1 s |
+| 8 | `88` | `RAN\|candidate-records\|findings=0 …` | 1 s |
+| 8a | `20 --yen-app`, only when `20 --check` fails, then `86 --remove` | `RAN\|baseline-capture\|…`, and `20 --check` prints `findings=0` | 1 min |
 | 9 | `08 --run` | `RAN\|candidate-gates\|… remaining=0 findings=0 …` | 30 min |
 | 10 | `09 --rehearse` | `RAN\|signed-candidate\|rehearsed … findings=0` | 1 min |
 
@@ -186,6 +188,8 @@ On signing day, `09 --sign` takes the place of `--rehearse`, `09 --check` judges
 - The declared library and the root's library are 2 builds of one source with one toolchain in 2 folders.
   `86` compares each byte and relocation outside the debug sections before it builds the host, and `88` judges the same comparison, so no other build of the engine is needed.
 - A finding that names `__TEXT,__text` and `__TEXT,__cstring` of `yen_zcu.o` usually means that the declared library holds another release version: start again at step 1.
+- Step 8a is due after a change to the engine input id, the main menu, the scripting dictionary, an App Intent or the version.
+  It runs the app's listing commands with a temporary home and opens no window; run `22-baseline-compare.ts` after it.
 - On a finding about host inputs, run the step in a checkout of the candidate's commit.
 - Step 4 fails with `operator DerivedData … hold the root's path` when a simulator test of any project ends meanwhile, because its result bundle copies the user's CoreSimulator log, which names the folder of each `xcodebuild` run.
   Remove the root and run the step again in a `<work>` with a new name, while no simulator test runs.
@@ -199,18 +203,20 @@ The image needs its own signature, because Apple refuses code without a secure t
 ```bash
 tar --no-mac-metadata -xpf <pack>/YEN-candidate.tar -C <release>
 cp <pack>/YEN-candidate-dSYMs.tar <release>/
-yen-terminal/customizations/finalize-build.sh --app <release>/YEN.app --commit <the candidate's commit>
-hdiutil attach -readonly -nobrowse -mountpoint <empty folder> public/stable/yen-<build>.dmg
+yen-terminal/customizations/finalize-build.sh --app <release>/YEN.app --commit <the candidate's commit> \
+  --no-upload <files>
+hdiutil attach -readonly -nobrowse -mountpoint <empty folder> <files>/yen-<build>.dmg
 bun scripts/rebuild/09-signed-candidate.ts --shipped <the mounted folder>/YEN.app
 hdiutil detach <the mounted folder>
 ```
 
-- `<release>` is a new empty folder outside every checkout; run the commands in the checkout that holds the candidate's records, after `09 --check` passes.
+- `<release>` and `<files>` are new empty folders outside every checkout; run the commands in the checkout that holds the candidate's records, after `09 --check` passes.
 - `finalize-build.sh` strips the copy with the function that `08` judged, signs it, puts it in the image, and signs, notarizes and staples the image.
   The app gets no ticket of its own, because a ticket is a new file inside the bundle.
 - `09 --shipped` must print `RAN|signed-candidate|shipped … findings=0`.
   It fails unless every file, every file mode and all code outside the signatures equal the copy that the gates judged and the guest runs, and every signature has a secure timestamp (`tests/608`).
 - `finalize-build.sh` uploads to GitHub in its last phase; `--no-upload <folder>` makes the same files in a folder and never reaches GitHub ([05-infrastructure.md](05-infrastructure.md#signing-and-notarization)).
+  `125 --release <files>` then judges those files as an installed YEN will ([Update rehearsal](#update-rehearsal)).
 - No tool in `scripts/rebuild/` asks Apple to notarize; only `finalize-build-phases/04-dmg.sh` does.
 - The phase that makes the image opens a Finder window on the Mac.
 
@@ -218,12 +224,12 @@ hdiutil detach <the mounted folder>
 
 A defect found after signing needs a new candidate; never edit, strip or sign the old one again.
 
-1. Restore the release folder: `git restore --source <the old candidate's commit> public/stable`, and move the old image to the Trash.
-   The app ships `version.json`, so `86` refuses a commit where that file names an image.
+1. Check that `public/stable/version.json` holds an empty `sha256`, as a `--no-upload` run leaves it.
+   The app ships that file, so `86` refuses a commit where it names an image.
+   After a run without the option, restore the folder: `git restore --source <the old candidate's commit> public/stable`.
 2. Commit the fix with its failing test first.
    After a change to an engine input, build zmx again (`scripts/48-vendor-zmx.sh`) and commit its baseline.
-   Then also capture the [baseline](#ghostty-feature-baseline) again from the new root, before `86 --remove`.
-3. Remove the old root with `86 --work <old work> --remove`, and take new names for `<work>`, `<gates>`, `<sign>`, `<pack>`, `<out>` and `<release>`.
+3. Remove the old root with `86 --work <old work> --remove`, and take new names for `<work>`, `<gates>`, `<sign>`, `<pack>`, `<out>`, `<release>` and `<files>`.
    Keep the old `<pack>` until the new build is notarized.
 4. Run the order from step 1 to the end, `--shipped` included.
    Each step replaces its record, and no step may be left out because it passed for the old build.

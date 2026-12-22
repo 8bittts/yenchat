@@ -179,6 +179,10 @@ Build this after `2.000` ships, because it changes the zmx binary and its input 
   Upstream zmx should get the report too; the operator decides whether to send it.
   `yen-cli/lib/list-pane-sessions.sh` already keeps a refused socket for its first 10 seconds.
 
+### The written line break in a refused action's error
+
+- [ ] **End the error of a refused `+action` with a line break.** `cli-yen-run-policy.new` writes a backslash and an `n`, so the shell prompt follows on the same line; build this after `2.000` ships, with the next zmx build, because it changes the engine input id.
+
 ### Restart to Update while an unkept process runs
 
 Build this after `2.000` ships.
