@@ -123,11 +123,15 @@ export interface GuestContext {
 
 const IPV4 = /(^|[^0-9.])(?:\d{1,3}\.){3}\d{1,3}(?![0-9.])/;
 const IPV6 = /(^|[^0-9A-Fa-f:])(?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{1,4}/;
+/** An address shortened with `::`; it needs a digit, so `a::b` is no address. */
+const IPV6_SHORT =
+	/(^|[^0-9A-Za-z:])(?=[A-Fa-f:]*[0-9])(?:[0-9A-Fa-f]{1,4}:)+:[0-9A-Fa-f]{1,4}(?![0-9A-Za-z])/;
 const HOST_SUFFIX = /[A-Za-z0-9-]+\.(?:local|lan|home\.arpa|ts\.net)\b/i;
 const USER_AT_HOST = /\b[a-z_][a-z0-9_-]*@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\b/;
 const PRIVATE_TOKENS: [RegExp, string][] = [
 	[IPV4, "IP address"],
 	[IPV6, "IP address"],
+	[IPV6_SHORT, "IP address"],
 	[HOST_SUFFIX, "host name"],
 	[USER_AT_HOST, "user at host"],
 	[/\bpassword\s*[:=]\s*\S/i, "password value"],
@@ -155,6 +159,39 @@ export function privateTokenFindings(
 		if (re.test(text)) findings.push({ where, problem: "forbidden name" });
 	}
 	return findings;
+}
+
+/** What takes the place of each private token: whole names and addresses, so nothing of one is left. */
+const STAND_INS: [RegExp, string][] = [
+	[
+		/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*/g,
+		"<user>@<host>",
+	],
+	[/(?:[A-Za-z0-9-]+\.)+(?:local|lan|home\.arpa|ts\.net)\b/gi, "<host>"],
+	[/(?<![0-9.])(?:\d{1,3}\.){3}\d{1,3}(?![0-9.])/g, "<address>"],
+	[/(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{1,4}:){3,}[0-9A-Fa-f:]*/g, "<address>"],
+	[
+		/(?<![0-9A-Za-z:])(?=[A-Fa-f:]*[0-9])(?:[0-9A-Fa-f]{1,4}:)+:[0-9A-Fa-f:]+/g,
+		"<address>",
+	],
+];
+
+/** Captured text without the addresses, hosts and accounts `privateTokenFindings` refuses, nor the given names. */
+export function withoutPrivateTokens(text: string, names: string[]): string {
+	const named = names
+		.filter((n) => n.length > 0)
+		.reduce(
+			(t, name) =>
+				t.replace(
+					new RegExp(
+						`(?<![A-Za-z0-9])${escapeRegExp(name)}(?![A-Za-z0-9])`,
+						"gi",
+					),
+					"<name>",
+				),
+			text,
+		);
+	return STAND_INS.reduce((t, [token, by]) => t.replace(token, by), named);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

@@ -10,6 +10,7 @@
 // the app, answers a prompt, or puts a real python3, git or compiler on PATH.
 
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
+import { withoutPrivateTokens } from "../17-guest-evaluation";
 import { RUN_DIR } from "./guest-run";
 import type { EssBy, EssJudge, ScfRow } from "./guest-sessions-ess";
 
@@ -527,10 +528,15 @@ function productOf(tree: Record<string, string>): Record<string, string> {
 	return out;
 }
 
-/** Each test file's exit, time, product digest and tests, from the tests and collect steps. */
+/**
+ * Each test file's exit, time, product digest and tests, from the tests and
+ * collect steps. Some test names quote an invented address or account, which
+ * no record may hold, so each name is stripped as it is read.
+ */
 function filesOf(
 	tests: Record<string, string>,
 	collect: Record<string, string>,
+	guestNames: string[],
 ): GtFile[] {
 	const files: GtFile[] = [];
 	for (let i = 1; tests[`file.${i}`] !== undefined; i += 1) {
@@ -543,7 +549,12 @@ function filesOf(
 			tests:
 				xml === "none"
 					? []
-					: junitTests(Buffer.from(xml, "base64").toString("utf8")),
+					: junitTests(Buffer.from(xml, "base64").toString("utf8")).map(
+							(t) => ({
+								...t,
+								name: withoutPrivateTokens(t.name, guestNames),
+							}),
+						),
 		});
 	}
 	return files;
@@ -552,11 +563,12 @@ function filesOf(
 const BULK = (k: string) =>
 	k.startsWith("product.") || k.startsWith("junit.") || /^file\.\d+/.test(k);
 
-/** The record of one run from the markers of its steps. */
+/** The record of one run from the markers of its steps; `guestNames` are the user and host names it may not hold. */
 export function recordFrom(
 	run: string,
 	seen: Record<string, Record<string, string>>,
 	inputs: GtInputs,
+	guestNames: string[],
 ): GtRecord {
 	const plan = GT_RUNS[run];
 	if (!plan) throw new Error(`unknown run ${run}`);
@@ -576,7 +588,11 @@ export function recordFrom(
 		tools: inputs.tools,
 		product: productOf(seen["gt-tree"] ?? {}),
 		product_after_sha256: seen["gt-after"]?.product_after_sha256 ?? "",
-		files: filesOf(seen["gt-tests"] ?? {}, seen["gt-collect"] ?? {}),
+		files: filesOf(
+			seen["gt-tests"] ?? {},
+			seen["gt-collect"] ?? {},
+			guestNames,
+		),
 		steps,
 	};
 }

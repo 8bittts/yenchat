@@ -398,16 +398,21 @@ describe("a run of the tree, tests and after steps on the checkout's product fil
 				});
 				seen[s.name] = Object.fromEntries(r.kv);
 			}
-			return recordFrom(run, seen, {
-				candidate: {
-					commit: "",
-					manifest_sha256: "",
-					tar_sha256: "",
-					archive_sha256: "",
-					executable_sha256: "",
+			return recordFrom(
+				run,
+				seen,
+				{
+					candidate: {
+						commit: "",
+						manifest_sha256: "",
+						tar_sha256: "",
+						archive_sha256: "",
+						executable_sha256: "",
+					},
+					tools: { sha256: "", manifest_sha256: "", files: 0, bun_sha256: "" },
 				},
-				tools: { sha256: "", manifest_sha256: "", files: 0, bun_sha256: "" },
-			});
+				[],
+			);
 		} finally {
 			rmSync(base, { recursive: true, force: true });
 		}

@@ -257,7 +257,8 @@ function runOne(forbid: string[]): void {
 		}
 		return { user: id.get("user") ?? "", host: id.get("host") ?? "" };
 	});
-	const record = recordFrom(run, seen, {
+	const names = [...forbid, ran.result.user, ran.result.host].filter(Boolean);
+	const inputs = {
 		candidate: {
 			commit: candidate.commit,
 			manifest_sha256: candidate.manifest_sha256,
@@ -271,7 +272,8 @@ function runOne(forbid: string[]): void {
 			files: tools.files,
 			bun_sha256: tools.bunSha,
 		},
-	});
+	};
+	const record = recordFrom(run, seen, inputs, names);
 	const text = canonicalJson({
 		...record,
 		guest: {
@@ -282,7 +284,7 @@ function runOne(forbid: string[]): void {
 	});
 	const findings = privateTokenFindings(text, {
 		privacy: machinePrivacyContext(),
-		forbid: [...forbid, ran.result.user, ran.result.host].filter(Boolean),
+		forbid: names,
 	});
 	if (findings.length > 0) {
 		writeFileSync(join(work, "record.json"), text);
