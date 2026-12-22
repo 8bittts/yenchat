@@ -141,6 +141,7 @@ Manual utilities, outside the release and vendor gates:
 | `manual/37-check-token-panel-position.swift <pid>`                             | Token overview stays by its menu bar item (`09-quality.md`)      |
 | `manual/38-check-update-menu.sh <pid>`                                         | One Check for Updates… request in a running copy                 |
 | `manual/39-build-app-icns.sh [--check]`                                        | Builds `Yen.icns` from the icon PNGs, or fails when it differs   |
+| `manual/40-check-app-intents.swift <bundle id> <folder>`                       | Runs each Shortcuts action once in a guest, with no person       |
 
 ## Rebuild
 
@@ -211,6 +212,8 @@ The tracked host, the candidate build, the guest runs, and the generators and va
 | `rebuild/126-release-gates.ts [--check]`                                | Fails when that record is missing, is of another app or image than the candidate, or lacks a line that a gate prints when it passes                                     |
 | `rebuild/127-window-checks.ts --record --logs <dir> ... --work <dir>`   | Writes `rebuild/window-checks.json` from the logs of `33`, `27` and `14`, and compares the verify copy with the candidate; launches nothing (`tests/644`)               |
 | `rebuild/127-window-checks.ts [--check]`                                | Fails when that record is missing, or when a run judged another build than the candidate, stopped early or skipped a check                                              |
+| `rebuild/129-render-compare.ts --app <a> --reference <a> --work <dir>`  | Compares the text of the verify copy with Ghostty at the engine pin, cell by cell; opens 5 windows in turn (`tests/553`)                                                |
+| `rebuild/129-render-compare.ts --judge <dir>`                           | Judges the captures of an earlier run again, with no window                                                                                                             |
 | `rebuild/13-guest-automation.ts --run <run> --ssh <t> --work <dir>`     | Runs shells, the pane report, resize, loopback attach and cycles, or AppleScript, undo-close and saved windows, of the candidate in a guest clone (`tests/252`)         |
 | `rebuild/13-guest-automation.ts [--check]`                              | Writes the `GAU` rows; `--check` fails on a missing record, an unnamed failure, an unused cause or a passed control; counts kept terminals                              |
 | `rebuild/08-candidate-gates.ts --run --work <dir> --tar <tar>`          | Runs the release gates on the candidate and on one change at a time, executing no bundle file; writes `rebuild/build/gates/` and the `CGT` rows                         |

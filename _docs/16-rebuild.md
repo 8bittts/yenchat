@@ -414,6 +414,21 @@ bun scripts/rebuild/124-row-waits.ts --native <dir>/capture.json,<dir 2>/capture
 bun scripts/rebuild/124-row-waits.ts --check
 ```
 
+### Text against stock Ghostty
+
+`129` compares the text of the verify copy with the text of Ghostty at the engine pin, for `IAC-renderer-text`.
+Both apps get the same config and print the same page, and each cell must be equal.
+The reference runs again unchanged and must be equal; another font size and a run without ligatures must differ.
+It opens 5 windows in turn, sends no key, and needs an unlocked screen and the screen recording permission of the terminal that runs it.
+
+The Ghostty installed on a Mac is another commit, so build the reference in a scratch folder from the archive that the pin names.
+
+- Build the engine as `scripts/lib/host-app.sh` does, from the unchanged source, with `msgfmt` on the `PATH`.
+- In the scratch `project.pbxproj`, change the app's bundle identifier to `com.yenchat.renderref`, so the reference never shares preferences with an installed Ghostty.
+- Build the `Ghostty` scheme in `ReleaseLocal` with `-arch arm64`, because the engine holds only that architecture.
+- Pack the app with `ditto -c -k --keepParent`; `tar` rewrites the accented theme names and breaks the signature.
+- Remove the unpacked app from LaunchServices with `unregisterUnder`, and keep only the archive.
+
 ### Release gate record
 
 No commit holds the finished release files, so `126` runs the release gates on a copy of them and keeps the lines that each gate printed in `rebuild/release-gates.json`.

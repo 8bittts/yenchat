@@ -635,7 +635,7 @@ const INVENTORY: Record<string, Ruling> = {
 		...and(
 			suites("IntentPermissionTests"),
 			"run scripts/manual/15-verify-applescript.sh",
-			"person: run each YEN action once in Shortcuts",
+			"run scripts/manual/40-check-app-intents.swift",
 		),
 		text: {
 			contract: "App Intents and AppleScript commands work",
@@ -692,7 +692,7 @@ const INVENTORY: Record<string, Ruling> = {
 		},
 	},
 	"IAC-renderer-text": {
-		...person(),
+		...runs("scripts/rebuild/129-render-compare.ts"),
 		text: {
 			contract: "Text renders with the engine's glyphs, widths and styles",
 			expected:
