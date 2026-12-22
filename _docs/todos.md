@@ -192,7 +192,6 @@ What is proven:
   Every chunking agrees within each core, 36 streams are equal, and the three differences map to upstream commits: `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, where 1.0.2 panics.
   The key encoders agree on all 672 cells, and the option-as-alt flip changes the legacy bytes.
   The replay and its test were removed for `2.000`; commit `8ba80871` holds them.
-- **Query replies.** `scripts/rebuild/96-app-replies.ts` compares 27 query replies of 1.313 in the guest with sessions off and on; sessions on changes no reply. [App query replies](16-rebuild.md#app-query-replies)
 - **Linked engines.** `rebuild/rows/linked-engines.jsonl` judges the 18 Mach-O files of 1.313 with no problem, and the same bundle in direct mode fails on the internal framework in the main executable. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)
 - **zmx.** A comparison of its engine options, which commit `8ba80871` holds, recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
   An experiment built zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or the generated tree, and all seven replays were byte-equal to the shipped zmx; commit `fb0785b1` holds its scripts and records. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)

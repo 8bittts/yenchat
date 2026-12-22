@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Ghostty's custom app icon is a feature YEN 2.000 drops, so the baseline table
-// records the opt-out, and the backlog names it beside the adopted features.
+// records the opt-out.
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
@@ -24,13 +24,5 @@ describe("the custom app icon opt-out", () => {
 		expect(table).toMatch(
 			/^\| [^|]*`macos-icon`[^|]* \| Opted out \| [^|]+ \|$/m,
 		);
-	});
-
-	test("is in the backlog's baseline decisions", () => {
-		const decisions = section(
-			read("_docs/todos.md"),
-			"### Ghostty feature baseline decisions",
-		);
-		expect(decisions).toMatch(/`macos-icon`.*Decision: opt out\./);
 	});
 });

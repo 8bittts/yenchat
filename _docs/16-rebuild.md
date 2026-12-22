@@ -597,13 +597,3 @@ bun scripts/rebuild/100-offline-matrix.ts --check
 ## VT core replay
 
 No script compares 2 terminal cores; the app's own replies are what a program in a pane sees.
-
-### App query replies
-
-`96` compares the answers to one fixed list of terminal queries (`lib/app-replies.ts`) with persistent sessions off and on, and fails on a doubled, missing or changed reply with no cause.
-The records are the `app-replies-off` and `app-replies-on` probes of `28`, which keep a reply only when it matches the query's grammar.
-The list leaves out each query whose answer can hold clipboard text, a path or a host name.
-
-```bash
-bun scripts/rebuild/96-app-replies.ts --check
-```
