@@ -49,6 +49,8 @@ struct Display {
     nonisolated(unsafe) static var displays: [Display] = []
     /// The display that shows the Settings window; none while it is closed.
     static var settings: String?
+    /// No video loads while the drive that holds the files is out.
+    static var driveIsOut = false
     static func snapshot() -> ManagedDisplaySpacesSnapshot {
         func space(_ id: Int) -> [String: Any] {
             ["id64": NSNumber(value: abs(id)), "type": NSNumber(value: id < 0 ? 4 : 0)]
@@ -68,7 +70,10 @@ struct Display {
 final class VideoWallpaperView: Content {
     var hasSound = true
     var onSilent: (() -> Void)?
+    private(set) var plays = false
     func loadVideo(url: URL, resumeTime: CMTime?) {
+        guard !World.driveIsOut else { onFailure?(url, "The wallpaper file is missing."); return }
+        plays = true
         guard url.lastPathComponent.hasPrefix("silent") else { return }
         DispatchQueue.main.async { self.hasSound = false; self.onSilent?() }
     }
@@ -262,6 +267,15 @@ MainActor.assumeIsolated {
         app.pick("a", "mp4", on: [builtIn, external]); app.hear("both have sound")
         app.spaces([builtIn, with(external, spaces: [709, 710], current: 709)]); app.hear("the other is silent")
         app.displays([with(external, spaces: [709, 710], current: 709), builtIn]); app.hear("the main one is silent")
+    case "picked-again":
+        @MainActor func state(_ step: String) {
+            let playing = WallpaperWindowController.open.filter { ($0.content as? VideoWallpaperView)?.plays == true }.count
+            print(step + ": playing=\\(playing) panels=\\(WallpaperWindowController.open.count) issue=\\(app.manager.controlsState.issue != nil)")
+        }
+        World.driveIsOut = true; app.pick("a", "mp4"); state("without the drive")
+        World.driveIsOut = false; app.pick("a", "mp4"); state("picked again with the drive")
+        let views = WallpaperWindowController.open.map { ObjectIdentifier($0.content!) }
+        app.pick("a", "mp4"); print("still the same players", views == WallpaperWindowController.open.map { ObjectIdentifier($0.content!) })
     default: fatalError()
     }
 }
@@ -323,6 +337,16 @@ describe("one wallpaper for all desktops", () => {
 			"paused: EXTERNAL=none BUILT-IN=none panels=0",
 			"replugged while paused: BUILT-IN=none EXTERNAL=none panels=0",
 			`resumed: ${both}`,
+		]);
+	});
+});
+
+describe("a video that could not play", () => {
+	test("plays when the same file is chosen again", () => {
+		expect(run("picked-again")).toEqual([
+			"without the drive: playing=0 panels=2 issue=true",
+			"picked again with the drive: playing=2 panels=2 issue=false",
+			"still the same players true",
 		]);
 	});
 });
