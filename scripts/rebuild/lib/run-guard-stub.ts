@@ -9,9 +9,9 @@
 // forks, prints the child's pid, and the parent exits so the child is
 // reparented. SIGUSR1 makes it exec /bin/sleep, keeping its pid.
 
-import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { mustRun } from "./host";
 
 export const STUB_LIFETIME = 120;
 
@@ -73,21 +73,12 @@ const PLIST = (identifier: string, executable: string) =>
 </plist>
 `;
 
-function mustSpawn(cmd: string, args: string[]): void {
-	const result = spawnSync(cmd, args, { encoding: "utf8" });
-	if (result.error) throw result.error;
-	if (result.status !== 0)
-		throw new Error(
-			`${cmd} ${args.join(" ")} exited ${result.status}: ${result.stderr}`,
-		);
-}
-
 /** Compile the stub once into `dir`; returns the executable to copy into bundles. */
 export function compileStub(dir: string): string {
 	const source = join(dir, "stub.c");
 	const binary = join(dir, "stub");
 	writeFileSync(source, SOURCE);
-	mustSpawn("cc", ["-O0", "-o", binary, source]);
+	mustRun("cc", ["-O0", "-o", binary, source]);
 	return binary;
 }
 
@@ -105,8 +96,8 @@ export function stubApp(
 	const macos = join(bundle, "Contents/MacOS");
 	mkdirSync(macos, { recursive: true });
 	const executable = join(macos, "stub");
-	mustSpawn("cp", [binary, executable]);
+	mustRun("cp", [binary, executable]);
 	writeFileSync(join(bundle, "Contents/Info.plist"), PLIST(identifier, "stub"));
-	mustSpawn("codesign", ["-s", "-", "-f", "-i", identifier, bundle]);
+	mustRun("codesign", ["-s", "-", "-f", "-i", identifier, bundle]);
 	return { bundle, executable };
 }
