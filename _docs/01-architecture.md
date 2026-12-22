@@ -67,6 +67,8 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - The app only marks a pane.
   `PersistentSessions.prepare` sets `YEN_PERSISTENT_SESSION=<pane UUID>`, `ZMX_DIR=~/.local/state/yen/zmx` and `ZMX_DIR_MODE=0700`, and always overwrites or removes a marker in the pane's own variables, because a split or tab inherits its parent's.
   The engine starts each pane from the app's process environment, so the app removes `YEN_PERSISTENT_SESSION` and `YEN_PERSISTENT_SESSION_ZMX` from it before `main` (`YENMinimumSystemVersion.m`), and a marker the app was started with reaches no pane.
+  It removes `ZMX_SESSION_PREFIX` there too, and `yen sessions` unsets it, because zmx puts that prefix in front of every session name and YEN finds, ends and reaps a session by its pane's UUID alone (`tests/506-session-name-prefix.test.ts`).
+  `prepare` also sets `ZMX_NO_DETACH_KEY=1`: without it zmx takes Ctrl+\ as its detach key, the client ends, and the pane closes with the work in it (`tests/505-session-control-backslash.test.ts`).
 - The engine wraps the final command in `src/termio/yen_session.zig` after shell integration, as `zmx attach <UUID> /bin/bash --noprofile --norc -c 'exec -l <shell>'`, so integration and login semantics apply to the shell zmx starts; the marker never reaches the child.
   The engine also drops an inherited `ZMX_SESSION` from every pane, because an app launched from a persistent pane inherits that pane's value and zmx refuses an attach under it as nested.
 - A restored pane keeps its UUID, so restore reattaches to the same session and zmx replays the screen and scrollback.
@@ -121,6 +123,7 @@ The transport lives only in the CLI (`yen-cli/lib/sessions-remote.sh`); the app 
   Through Tailscale SSH on a Mac, the reconnect loop ends at that 0 like any normal end.
   `tests/182-cli-sessions-status-dropping-transport.test.ts` runs both paths through a fake ssh whose `exec-login` step does what macOS `login` does.
 - The peer's own CLI lists and attaches with the zmx build that created each session, and its `attach` refuses an id with no socket, so a remote attach never creates a session.
+- In a remote pane the app opened (`YEN_REMOTE_RECONNECT_MARK=1`), the snippet exports `ZMX_NO_DETACH_KEY=1` on the peer, so Ctrl+\ reaches the program there; an attach typed by hand keeps Ctrl+\ as its way to detach.
 - Input is untrusted on both sides.
   The target must be `[user@]host` with a DNS name (no trailing dot), an IPv4 or an IPv6 address, and never starts with `-`; the id must be a UUID.
   The CLI checks both byte-wise under `LC_ALL=C` before ssh runs, and `RemoteSessions.isValidTarget` mirrors the target rule for the app on printable ASCII bytes.

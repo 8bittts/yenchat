@@ -24,12 +24,15 @@ static void requireSupportedMacOS(void) {
 // reads, and runs a marked pane inside the session the marker names. Only
 // PersistentSessions.prepare marks a pane, in the pane's own variables, so a
 // marker the app was started with would put a pane with an explicit command into
-// a session that is not its own. The thumbnail helpers start no pane.
+// a session that is not its own. zmx puts ZMX_SESSION_PREFIX in front of every
+// session name, and the app finds and ends a session by its pane's UUID alone.
+// The thumbnail helpers start no pane.
 void YENRemoveInheritedSessionMarkers(void);
 
 __attribute__((constructor))
 void YENRemoveInheritedSessionMarkers(void) {
     unsetenv("YEN_PERSISTENT_SESSION");
     unsetenv("YEN_PERSISTENT_SESSION_ZMX");
+    unsetenv("ZMX_SESSION_PREFIX");
 }
 #endif

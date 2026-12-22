@@ -48,6 +48,6 @@ result = {"ready": wait_for(b"READY", 20)[0]}
 os.write(fd, b"\x1c")
 result["received"], result["ended"] = wait_for(b"GOT:1c;", 10)
 if not result["ended"]:
-    os.kill(pid, signal.SIGHUP)
+    os.kill(pid, signal.SIGKILL)
 os.waitpid(pid, 0)
 print(json.dumps(result))

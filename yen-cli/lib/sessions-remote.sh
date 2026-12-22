@@ -127,6 +127,9 @@ remote_command() {
     if [[ "$verb" == list ]]; then
         snippet="$find"'s='"$REMOTE_STATUS_NOT_INSTALLED"'; if [ -n "$y" ]; then "$y" sessions "$@"; s=$?; fi; printf "\n'"$REMOTE_STATUS_LINE"' %s\n" "$s" >&2; exit "$s"'
     else
+        # Ctrl+\ is zmx's detach key. In a pane the app opened it belongs to the
+        # program; typed by hand, an attach keeps it as its way out.
+        remote_mark_wanted && find='export ZMX_NO_DETACH_KEY=1; '"$find"
         snippet="$find"'case "$(/bin/ps -o comm= -p "$PPID" 2>/dev/null)" in */login|login) ;; *) [ -n "$y" ] && exec "$y" sessions "$@"; exit '"$REMOTE_STATUS_NOT_INSTALLED"' ;; esac; s='"$REMOTE_STATUS_NOT_INSTALLED"'; if [ -n "$y" ]; then "$y" sessions "$@"; s=$?; fi; [ "$s" -eq 0 ] || [ "$s" -eq 130 ] && exit "$s"; if [ "$s" -eq '"$REMOTE_STATUS_NOT_INSTALLED"' ] && [ -z "$y" ]; then printf "\nyen sessions: YEN is not installed on the remote Mac; press Return to close\n" >&2; else printf "\nyen sessions: the session did not attach on the remote Mac (status %s); press Return to close\n" "$s" >&2; fi; read -r _; exit "$s"'
     fi
     printf "exec /bin/sh -c '%s' yen-remote %s" "$snippet" "$*"

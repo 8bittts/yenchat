@@ -21,6 +21,9 @@ source "${YEN_LIB}/sessions-remote.sh"
 # existing directory loses group and other access. Never follow a symlink, change only what the
 # user owns, and never fail because the repair did.
 export ZMX_DIR_MODE=0700
+# zmx puts this in front of every session name; a YEN session is named by its
+# pane's UUID alone.
+unset ZMX_SESSION_PREFIX
 secure_sessions_dir() {
     local path
     [[ -d "$SESSIONS_DIR" && ! -L "$SESSIONS_DIR" && -O "$SESSIONS_DIR" ]] || return 0

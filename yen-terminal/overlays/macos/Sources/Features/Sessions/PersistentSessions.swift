@@ -31,6 +31,9 @@ enum PersistentSessions {
     static let socketDirectoryEnvironmentKey = "ZMX_DIR"
     static let socketDirectoryModeEnvironmentKey = "ZMX_DIR_MODE"
     static let socketDirectoryMode = "0700"
+    /// zmx takes Ctrl+\ as its own detach key unless this is set. A detached
+    /// client ends the pane, and closing the pane ends its session.
+    static let noDetachKeyEnvironmentKey = "ZMX_NO_DETACH_KEY"
     /// The zmx build that attaches this pane's session (yen_session.zig).
     static let binaryEnvironmentKey = "YEN_PERSISTENT_SESSION_ZMX"
 
@@ -396,6 +399,7 @@ enum PersistentSessions {
         config.environmentVariables[environmentKey] = sessionName(for: paneID)
         config.environmentVariables[socketDirectoryEnvironmentKey] = socketDirectory
         config.environmentVariables[socketDirectoryModeEnvironmentKey] = socketDirectoryMode
+        config.environmentVariables[noDetachKeyEnvironmentKey] = "1"
         if let binary = resolveBinary(paneID, socketDirectory) {
             config.environmentVariables[binaryEnvironmentKey] = binary
         }
