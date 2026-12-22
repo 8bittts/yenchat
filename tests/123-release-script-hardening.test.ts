@@ -85,6 +85,39 @@ release_shared_workflow_lock
 		expect(r.out).toContain("released");
 	});
 
+	test.each([
+		[
+			"a script's",
+			'LOCK="$1/x.lock"; take_it() { acquire_yen_process_lock "$LOCK" HELD other busy "no pid" "not acquired"; }',
+		],
+		[
+			"the shared",
+			'init_shared_workflow_lock /repo; LOCK="$YEN_SHARED_WORKFLOW_LOCK_DIR"; take_it() { acquire_shared_workflow_lock build; }',
+		],
+	])(
+		"%s lock left by a dead run goes to one of two runs that both saw it",
+		(_, lock) => {
+			// The other run takes the lock between this run's look at the dead
+			// process and its takeover.
+			const r = withLock(
+				`${lock}
+true & DEAD=$!; wait $DEAD
+mkdir "$LOCK"; echo $DEAD > "$LOCK/pid"
+DIR="$1"; LIB="$2"
+kill() {
+ [ "$2" = "$DEAD" ] || { builtin kill "$@"; return; }
+ /bin/bash -c '. "$2"; ${lock.replaceAll("'", "'\\''")}; take_it; echo $? > "$1/other"; exec sleep 30' other "$DIR" "$LIB" & OTHER=$!
+ until [ -s "$DIR/other" ]; do sleep 0.1; done
+ return 1
+}
+take_it > /dev/null; rc=$?
+echo "this=$rc other=$(cat "$DIR/other") holder=$([ "$(cat "$LOCK/pid")" = $OTHER ] && echo other || echo this) left=$(ls "$DIR" | grep -c stale)"
+builtin kill $OTHER`,
+			);
+			expect(r.out).toBe("this=1 other=0 holder=other left=0");
+		},
+	);
+
 	test("every signing, build and vendor script takes a lock", () => {
 		for (const path of [
 			"yen-terminal/customizations/build-release.sh",
