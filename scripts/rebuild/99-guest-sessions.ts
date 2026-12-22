@@ -604,14 +604,9 @@ function guestPart(
 /** The record's steps: names and seconds; every observation is in its own field. */
 const trimSteps = (steps: Step[]) => steps.map((s) => `${s.name} ${s.seconds}`);
 
-/** What the tar says of the candidate it holds; an absent value stays empty and fails the check. */
+/** What the tar says of the candidate it holds. */
 const builtPins = (built: Built | null) =>
-	built && {
-		commit: built.record.candidate?.commit ?? "",
-		manifest_sha256: built.record.candidate?.manifest_sha256 ?? "",
-		tar_sha256: built.record.candidate?.tar_sha256 ?? "",
-		version: built.record.version,
-	};
+	built && { ...built.record.candidate, version: built.record.version };
 
 /** One run's record, with its facts judged from what it saw. */
 export function buildRecord(
@@ -619,7 +614,7 @@ export function buildRecord(
 	plan: SessionPlan,
 	seen: Observed,
 	candidate:
-		| (Omit<Pins["candidate"], "executable_sha256"> & { version?: string })
+		| (Omit<Pins["candidate"], "executable_sha256"> & { version: string })
 		| null,
 	pins: Pins,
 	meta: Record<string, unknown> & { steps: Step[] },
@@ -635,7 +630,7 @@ export function buildRecord(
 				executable_sha256: pins.candidate.executable_sha256,
 				manifest_sha256: candidate.manifest_sha256,
 				tar_sha256: candidate.tar_sha256,
-				...(candidate.version ? { version: candidate.version } : {}),
+				version: candidate.version,
 			},
 		},
 		evidence: "executed",

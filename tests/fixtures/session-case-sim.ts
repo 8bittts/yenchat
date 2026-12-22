@@ -82,6 +82,7 @@ interface Session {
 const UNDO_SECONDS = 5;
 const CLOSE_GRACE_SECONDS = 2;
 const SOCKET_LIMIT = 103;
+const CANDIDATE_VERSION = "2.000";
 /** What a pane of the candidate has (`_docs/12-commands.md` → Shell integration, `_docs/01-architecture.md` → Persistent sessions). */
 const CANDIDATE_PANE: Record<string, string> = {
 	COLORTERM: "truecolor",
@@ -89,12 +90,12 @@ const CANDIDATE_PANE: Record<string, string> = {
 	TERM: "xterm-yen",
 	TERMINFO: "/Applications/YEN.app/Contents/Resources/terminfo",
 	TERM_PROGRAM: "yen",
-	TERM_PROGRAM_VERSION: "1.313",
+	TERM_PROGRAM_VERSION: CANDIDATE_VERSION,
 	YEN_BIN_DIR: "/Applications/YEN.app/Contents/Resources/bin",
 	YEN_RESOURCES_DIR: "/Applications/YEN.app/Contents/Resources/yen",
 	YEN_SHELL_FEATURES: "path,title",
 	YEN_SURFACE_ID: "<uuid>",
-	YEN_VERSION: "1.313",
+	YEN_VERSION: CANDIDATE_VERSION,
 	ZMX_DIR: "<home>/.local/state/yen/zmx",
 	ZMX_DIR_MODE: "0700",
 	ZMX_NO_DETACH_KEY: "1",
@@ -104,6 +105,8 @@ const CANDIDATE_PANE: Record<string, string> = {
 const { ZMX_NO_DETACH_KEY: _, ...SHARED_PANE } = CANDIDATE_PANE;
 const RELEASE_PANE: Record<string, string> = {
 	...SHARED_PANE,
+	TERM_PROGRAM_VERSION: "1.313",
+	YEN_VERSION: "1.313",
 	YEN_BIN_DIR: "/Applications/YEN.app/Contents/MacOS",
 	YEN_IDE_LAST_STATUS: "0",
 	YEN_SHELL_FEATURES: "cursor:blink,path,title",
@@ -469,7 +472,10 @@ class SimulatedClone implements Steps {
 		answer.screen = this.at(label).client
 			? {
 					alt: "1b5b3f313034393b312479",
-					xtversion: xtversionHex("1.313") ?? "",
+					xtversion:
+						xtversionHex(
+							this.installed === "candidate" ? CANDIDATE_VERSION : "1.313",
+						) ?? "",
 				}
 			: { alt: "none", xtversion: "none" };
 	}
@@ -1030,7 +1036,9 @@ export function simulatedRecord(name: string, pins: Pins): SessionCaseRecord {
 		name,
 		plan,
 		clone.collect(),
-		apps.includes("candidate") ? pins.candidate : null,
+		apps.includes("candidate")
+			? { ...pins.candidate, version: CANDIDATE_VERSION }
+			: null,
 		pins,
 		{ cleanup: { deleted: true }, steps: [] },
 	);

@@ -150,10 +150,8 @@ function runConfig(): void {
 		generator: "scripts/rebuild/98-guest-config.ts --run",
 		plan_sha256: planSha256(),
 		candidate: {
-			commit: built.record.candidate?.commit ?? "",
+			...built.record.candidate,
 			executable_sha256: pins.candidate.executable_sha256,
-			manifest_sha256: built.record.candidate?.manifest_sha256 ?? "",
-			tar_sha256: built.record.candidate?.tar_sha256 ?? "",
 		},
 		boot,
 		cleanup: after,

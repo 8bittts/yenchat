@@ -208,12 +208,26 @@ describe("which records stand", () => {
 		[["apps.candidate.manifest_sha256", other], "not the pinned candidate"],
 		[["apps.candidate.commit", other], "not the pinned candidate"],
 		[["apps.candidate.executable_sha256", other], "not the pinned candidate"],
-		[["apps.candidate", null], "not the pinned candidate"],
 	];
 	test("a record of another kind, plan, app or state does not", () => {
 		expect(judgedEach("se-upgrade-killone", standing)).toEqual(
 			expectedEach(standing),
 		);
+	});
+
+	test("a record that names no candidate does not", () => {
+		const unnamed: Change = (r) => {
+			r.apps.candidate = null;
+		};
+		expect(broken("se-upgrade-killone", unnamed)).toEqual([
+			"not the pinned candidate",
+			// Nor can its replies be of the candidate's version.
+			...["b", "c", "d"].map((label) =>
+				expect.stringMatching(
+					`^${label}\\.t1\\.xtversion fails with no cause: `,
+				),
+			),
+		]);
 	});
 
 	for (const f of [
@@ -559,7 +573,6 @@ describe("what needs a cause", () => {
 		const answers =
 			(version: string): Change =>
 			(r) => {
-				must(r.apps.candidate).version = "2.000";
 				for (const pane of Object.values(r.answers).flatMap(Object.values))
 					if (pane.screen) pane.screen.xtversion = versionReply(version);
 			};
@@ -632,7 +645,7 @@ describe("2.000's own rules", () => {
 		],
 		...["YEN_VERSION", "TERM_PROGRAM_VERSION"].map((name): [Edit, string] => [
 			variable(name, "1.312"),
-			`a.open.variables: ${name} is another value, not 1.313`,
+			`a.open.variables: ${name} is another value, not 2.000`,
 		]),
 		[
 			variable("YEN_BIN_DIR", `${BUNDLE}/MacOS`),
@@ -662,7 +675,6 @@ describe("2.000's own rules", () => {
 		const named =
 			(version: string): Change =>
 			(r) => {
-				must(r.apps.candidate).version = "2.000";
 				for (const env of Object.values(r.environment)) {
 					env.YEN_VERSION = sha256(version);
 					env.TERM_PROGRAM_VERSION = sha256(version);
@@ -748,9 +760,13 @@ describe("2.000's own rules", () => {
 			"se-contracts-control",
 			"variables",
 			(r) => {
-				r.environment = structuredClone(
-					from("se-contracts-candidate"),
-				).environment;
+				r.environment = from("se-contracts-candidate").environment;
+				const version = sha256(r.apps.release.version);
+				for (const env of Object.values(r.environment))
+					Object.assign(env, {
+						TERM_PROGRAM_VERSION: version,
+						YEN_VERSION: version,
+					});
 			},
 		],
 		[

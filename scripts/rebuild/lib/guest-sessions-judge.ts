@@ -214,8 +214,7 @@ export interface SessionCaseRecord {
 			manifest_sha256: string;
 			commit: string;
 			executable_sha256: string;
-			/** Absent in the records of the candidates before 2.000, which all said 1.313. */
-			version?: string;
+			version: string;
 		} | null;
 	};
 	panes: PaneRecord[];
@@ -560,10 +559,10 @@ function textFacts(
 	];
 }
 
-/** The version of the app of launch `k`. */
+/** The version of the app of launch `k`; `none` for a record that names no candidate. */
 export function versionAt(r: SessionCaseRecord, k: number): string {
 	return r.launches[k]?.app === "candidate"
-		? (r.apps.candidate?.version ?? "1.313")
+		? (r.apps.candidate?.version ?? "none")
 		: r.apps.release.version;
 }
 
@@ -773,7 +772,7 @@ export function watched(events: string[]): Record<string, WatchedSession> {
 	return out;
 }
 
-/** The sessions 1.313 reopens first: the lowest UUIDs, up to the limit. */
+/** The sessions a relaunch reopens first: the lowest UUIDs, up to the limit. */
 export const firstByUuid = (panes: PaneRecord[]): string[] =>
 	[...panes]
 		.sort((a, b) => ((a.session ?? "") < (b.session ?? "") ? -1 : 1))

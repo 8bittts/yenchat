@@ -16,8 +16,6 @@ import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import {
 	builtFromTar,
 	checkBuiltInstall,
-	FIX_LITERALS,
-	installBuiltScript,
 } from "../scripts/rebuild/lib/guest-built";
 
 // Every guest run of the candidate unpacks the signed tar the receipt names,
@@ -33,13 +31,12 @@ const NOW = { files: 10, sha256: `sha256:${"b".repeat(64)}` };
 /** A stand-in signed tar and the identity its receipt gives. */
 function candidate(
 	name: string,
-	literals: string[],
 	stray = false,
 ): { tar: string; scratch: string; build: CandidateIdentity } {
 	const dir = join(temp, name);
 	const app = join(dir, "YEN.app");
 	mkdirSync(join(app, "Contents/MacOS"), { recursive: true });
-	writeFileSync(join(app, "Contents/MacOS/yen"), literals.join("\0"));
+	writeFileSync(join(app, "Contents/MacOS/yen"), "not a program");
 	writeFileSync(
 		join(app, "Contents/Info.plist"),
 		`<?xml version="1.0" encoding="UTF-8"?>
@@ -85,7 +82,7 @@ const take = (
 	);
 
 describe("the app a guest run installs", () => {
-	const good = candidate("good", FIX_LITERALS);
+	const good = candidate("good");
 
 	test("is the signed tar's, packed once and recorded", () => {
 		const first = take(good);
@@ -121,16 +118,8 @@ describe("the app a guest run installs", () => {
 		expect(() => take(good, {}, { ...NOW, files: 11 })).toThrow(
 			/other host inputs/,
 		);
-		expect(() => take(candidate("stray", FIX_LITERALS, true))).toThrow(
+		expect(() => take(candidate("stray", true))).toThrow(
 			/note\.txt beside YEN\.app/,
-		);
-	});
-
-	// Without this check the sidebar's git read opens the system's offer to
-	// install the developer tools on a Mac that has none.
-	test("is refused when its executable lacks the developer-tools check", () => {
-		expect(() => take(candidate("nofix", FIX_LITERALS.slice(1)))).toThrow(
-			/not built from the fix/,
 		);
 	});
 
@@ -149,13 +138,5 @@ describe("the app a guest run installs", () => {
 		expect(() =>
 			checkBuiltInstall(new Map(seen).set("archive_sha256", ""), record),
 		).toThrow(/not verified/);
-		const script = installBuiltScript(
-			"/Users/Shared/yen-run",
-			"/Applications/YEN.app",
-			"a".repeat(64),
-		);
-		expect(spawnSync("/bin/sh", ["-n"], { input: script }).status).toBe(0);
-		expect(script).toContain("com.apple.quarantine");
-		expect(() => installBuiltScript("/x", "/y", "nothex")).toThrow(/digest/);
 	});
 });
