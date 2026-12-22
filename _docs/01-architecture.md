@@ -24,8 +24,6 @@ Hard boundaries:
 - Never put CLI behavior in upstream source, and never bundle web code into the desktop app.
 - The bundled shell CLI at `Contents/Resources/bin/yen` stays inside the release artifact fingerprint scan even though it is not Mach-O.
 - Every user-facing binary in `Resources/bin/` is registered in the CLI; the checklist is `_docs/12-commands.md` → Adding New Commands.
-- Chat, mail and calendar are fully removed.
-  No runtime, route, binary or Go source remains; restore work starts from git history, never from compatibility code.
 
 ## Cross-Component Contracts
 
@@ -76,7 +74,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - zmx stores local diagnostic logs under `<ZMX_DIR>/logs`.
   These can retain working directories and connection environment details after the session ends.
 - The session directory and its `logs/` and `bin/` are private to the user. zmx creates them 0750 unless `ZMX_DIR_MODE` says otherwise, so every YEN path that runs zmx passes `ZMX_DIR_MODE=0700`: pane sessions, the close path and the reaper in the app (`PersistentSessions.zmxEnvironment`), and `yen sessions` and `list-pane-sessions.sh` in the CLI.
-  An existing directory loses group and other access when the app claims a pane or sweeps, and when the CLI starts; each of the three is changed only when it is a real directory the user owns, never through a symlink, nothing is ever made more open, and a failed repair never stops a session.
+  An existing directory loses group and other access when the app claims a pane or sweeps, and when `yen sessions` runs; each of the three is changed only when it is a real directory the user owns, never through a symlink, nothing is ever made more open, and a failed repair never stops a session.
 - Closing a pane ends its session: `paneLeftTree` checks once undo can no longer bring the pane back and kills the session unless a terminal window holds it again.
   Ghostty can keep a closed pane alive long after that, so `SurfaceView.deinit` is only the fast path.
 - Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes with a live session (`quitKillsProcess`).
@@ -93,7 +91,8 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - Password-prompt detection reads the session's inner pty.
   The pane's own pty belongs to the zmx client, which runs raw, so `canonical and !echo` never shows there.
   `scripts/48-vendor-zmx.sh` patches the zmx daemon to record its pty path in `<ZMX_DIR>/<UUID>.tty` (`zmx ls` skips non-socket files).
-  The engine's termios poll opens that `/dev/tty*` path, reads its mode and closes it at once, because holding the slave open would keep the pty alive.
+  The engine's termios poll keeps that `/dev/tty*` path open while its timer runs, and opens it again when the record changes or a read fails (`InnerTty` in `yen_session.zig`).
+  An open descriptor does not keep a session alive, because the kernel revokes the pty when the shell exits.
   Closing a pane asks its recorded backend to end the session.
   The reaper keeps recovery records while the socket exists and gives new records one normal sweep interval to acquire a socket.
 - A session's output waits for its reader, as on a plain terminal.
@@ -120,7 +119,7 @@ The transport lives only in the CLI (`yen-cli/lib/sessions-remote.sh`); the app 
 - The peer's status travels in-band, because a transport can drop it: Tailscale SSH on a macOS peer runs each command under macOS `login`, which exits 0 whatever the command's status was, so ssh reports 0 for a peer that failed (Tailscale issue 18256, open through 1.104; OpenSSH's sshd and Tailscale SSH on Linux pass the status through, and no client option changes it).
   A listing's snippet ends its stderr with one line, `yen-remote-status <n>`; the CLI takes the last such line as the peer's status, falls back to ssh's status when there is none (ssh failed before the snippet ran), and removes every such line before it replays stderr. ssh's own 255 is classified before the line is read, so a status line never becomes an ssh failure.
   An attach shares a terminal with the session, so its status cannot be read back.
-  When the snippet's parent process is `login`, a failed attach prints why and waits for Return on the peer before it exits, so the message stays on screen although the CLI then exits 0 and the pane closes; under any other parent the snippet execs the peer's CLI as before, so its status reaches the CLI and the pane holds locally.
+  When the snippet's parent process is `login`, a failed attach prints why and waits for Return on the peer before it exits, so the message stays on screen although the CLI then exits 0 and the pane closes; under any other parent the snippet execs the peer's CLI, so its status reaches the CLI and the pane holds locally.
   Through Tailscale SSH on a Mac, the reconnect loop ends at that 0 like any normal end.
   `tests/182-cli-sessions-status-dropping-transport.test.ts` runs both paths through a fake ssh whose `exec-login` step does what macOS `login` does.
 - The peer's own CLI lists and attaches with the zmx build that created each session, and its `attach` refuses an id with no socket, so a remote attach never creates a session.
@@ -271,7 +270,7 @@ The transient Tab Sidebar slides from the terminal edge.
 - The slide plays only on open and close, never on a content refresh.
 
 Quick Terminal keeps upstream geometry, screen state, dock handling, focus restoration and lifecycle unchanged.
-A fail-closed patch replaces only its two `NSAnimationContext` calls with `SlidingUtilityPanel.transition`, and `applyTerminalFacingCorners` runs only after the native controller establishes the window.
+The inherited copy of its controller calls `SlidingUtilityPanel.transition` in place of the two `NSAnimationContext` calls, and `applyTerminalFacingCorners` runs only after the native controller establishes the window.
 
 The transient Tab Sidebar uses `EdgeRevealView`, which applies Quick Terminal's `setInitial`/`setFinal` to content instead of a window.
 It clips to its bounds, parks its content one full extent past its edge, and slides it to rest inside the shared envelope.
@@ -283,9 +282,8 @@ Its first layout registers the text editor before the panel gives it keyboard fo
 
 ### Scrollable Text Surface Alignment
 
-Any scroll view showing code, diffs, logs or selectable text pins content top-leading in every branch, including empty states.
+Any scroll view showing code, logs or selectable text pins content top-leading in every branch, including empty states.
 In SwiftUI use `.frame(minWidth: geometry.size.width, minHeight: geometry.size.height, alignment: .topLeading)`; a bare `minWidth` centers short content.
-Read-only diff text uses the shared `NSTextView` surface (`SelectableDiffTextView`), which is top-leading by construction and honors Copy on Select.
 
 ### Terminal Input Patterns
 
@@ -296,7 +294,7 @@ Read-only diff text uses the shared `NSTextView` surface (`SelectableDiffTextVie
 
 Never use `sendText` for printable characters: zsh's bracketed paste wraps it in `\e[200~` sequences that leak into the prompt.
 `TerminalSurfaceCommandLauncher.swift` is the shared command dispatcher; cross-app dictation paste is owned by `_docs/11-speech-to-text.md`.
-A new feature is an `AppDelegate+FeatureName.swift` extension with its menu item and shortcut in `MainMenu.xib`.
+A feature's menu item is in `MainMenu.xib` with an `AppDelegate+FeatureName.swift` action, or its controller adds the item to the View menu.
 
 ### Vendor-Don't-Fork
 
@@ -361,7 +359,7 @@ Disabling the token menu cancels requests and ends a Claude Code run that is sti
 Measured on the release build with no terminal window open and a 12 GB record history, against the same build with the menu off: the footprint is 36 to 62 MB against 30 MB and peaks at 83 to 93 MB during the first read of the day.
 With no record changing the menu uses no measurable CPU time and no idle wakeups, and a refresh holds the main thread for about 2 ms.
 That was measured in the total view; the rotating limits view wakes once every 5 seconds to show the next reading (`TokenUsageMenu.configureRotation`).
-It was also measured before the plan poll existed: the menu now wakes once every 5 minutes to ask a connected Cursor key and to check whether a Claude usage fetch is due.
+The menu also wakes once every 5 minutes to ask a connected Cursor key and to check whether a Claude usage fetch is due, which that measurement leaves out.
 Typing is not measurably slower with the menu on: key-to-frame latency averaged 18.7 ms against 18.4 ms off, and ten identical runs with the menu off ranged from 17.9 to 19.8 ms.
 While the first analytics read runs, the average rises by about 2 ms and the slowest keys are unchanged.
 Terminal panes and the renderer do not subscribe to usage updates; the tab sidebar redraws its rows on `.yenTokenProjectUsageDidChange`, which the menu posts only when today's folders change.
