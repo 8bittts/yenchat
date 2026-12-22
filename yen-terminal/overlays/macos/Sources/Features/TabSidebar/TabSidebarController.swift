@@ -419,7 +419,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private func animateIn() {
         guard currentMode == .transient else { return }
         guard !visible else { return }
-        guard let terminalWindow = activeTerminalWindow() else { return }
+        guard let terminalWindow = TerminalAuxiliaryAnchorPolicy.activeWindow() else { return }
 
         anchorWindow = terminalWindow
         visible = true
@@ -651,44 +651,13 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     // MARK: - Helpers
 
-    private func activeTerminalWindow(excluding excludedWindow: NSWindow? = nil) -> NSWindow? {
-        let candidates: [NSWindow?] = [
-            NSApp.keyWindow,
-            NSApp.mainWindow,
-            TerminalController.preferredParent?.window,
-        ]
-            + NSApp.orderedWindows
-            + NSApp.windows
-        return TerminalAuxiliaryAnchorPolicy.firstEligible(in: candidates.compactMap {
-            activeTerminalWindowCandidate(for: $0, excluding: excludedWindow)
-        })
-    }
-
-    private func activeTerminalWindowCandidate(
-        for window: NSWindow?,
-        excluding excludedWindow: NSWindow?
-    ) -> TerminalAuxiliaryAnchorPolicy.Candidate<NSWindow>? {
-        guard let window, window !== excludedWindow else { return nil }
-        return TerminalAuxiliaryAnchorPolicy.Candidate(
-            identity: ObjectIdentifier(window),
-            window: window,
-            isEligible: TerminalAuxiliaryAnchorPolicy.canAnchor(
-                windowControllerIsTerminal: window.windowController is TerminalController,
-                isQuickTerminal: window is QuickTerminalWindow,
-                isFullscreen: window.yenIsEffectivelyFullscreen,
-                isMiniaturized: window.isMiniaturized,
-                isVisible: window.isVisible
-            )
-        )
-    }
-
     override var commandTargetWindow: NSWindow? { transientPanelWindow() }
 
     private func transientPanelWindow() -> NSWindow? {
         if currentMode == .transient, let anchorWindow {
             return anchorWindow
         }
-        return activeTerminalWindow()
+        return TerminalAuxiliaryAnchorPolicy.activeWindow()
     }
 
     private func handoffTransientPanel(from closingWindow: NSWindow, to replacementWindow: NSWindow?) {
@@ -797,7 +766,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         guard visible else { return }
         guard let window = notification.object as? NSWindow,
               window.windowController is TerminalController else { return }
-        handoffTransientPanel(from: window, to: activeTerminalWindow(excluding: window))
+        handoffTransientPanel(from: window, to: TerminalAuxiliaryAnchorPolicy.activeWindow(excluding: window))
     }
 
     @objc private func windowDidMiniaturize(_ notification: Notification) {

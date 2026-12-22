@@ -131,7 +131,7 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
 
     func present() {
         guard !visible else { return }
-        guard let terminalWindow = activeTerminalWindow() else { return }
+        guard let terminalWindow = TerminalAuxiliaryAnchorPolicy.activeWindow() else { return }
 
         visible = true
         anchorWindow = terminalWindow

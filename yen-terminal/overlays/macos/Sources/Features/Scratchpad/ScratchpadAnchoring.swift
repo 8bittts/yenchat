@@ -37,37 +37,6 @@ extension ScratchpadController {
                                  y: (panel.frame.midY - bounds.minY) / bounds.height)
     }
 
-    func activeTerminalWindow(excluding: NSWindow? = nil) -> NSWindow? {
-        let candidates: [NSWindow?] = [
-            NSApp.keyWindow,
-            NSApp.mainWindow,
-            TerminalController.preferredParent?.window,
-        ]
-            + NSApp.orderedWindows
-            + NSApp.windows
-        return TerminalAuxiliaryAnchorPolicy.firstEligible(in: candidates.compactMap {
-            activeTerminalWindowCandidate(for: $0, excluding: excluding)
-        })
-    }
-
-    private func activeTerminalWindowCandidate(
-        for window: NSWindow?,
-        excluding excludedWindow: NSWindow?
-    ) -> TerminalAuxiliaryAnchorPolicy.Candidate<NSWindow>? {
-        guard let window, window !== excludedWindow else { return nil }
-        return TerminalAuxiliaryAnchorPolicy.Candidate(
-            identity: ObjectIdentifier(window),
-            window: window,
-            isEligible: TerminalAuxiliaryAnchorPolicy.canAnchor(
-                windowControllerIsTerminal: window.windowController is TerminalController,
-                isQuickTerminal: window is QuickTerminalWindow,
-                isFullscreen: window.yenIsEffectivelyFullscreen,
-                isMiniaturized: window.isMiniaturized,
-                isVisible: window.isVisible
-            )
-        )
-    }
-
     func revealPanel(_ panel: NSPanel, anchoredTo window: NSWindow) {
         if anchorWindow !== window { relativeCenter = CGPoint(x: 0.5, y: 0.5) }
         anchorWindow = window
@@ -166,7 +135,7 @@ extension ScratchpadController {
               window.windowController is TerminalController else { return }
         guard window === anchorWindow else { return }
 
-        if let nextWindow = activeTerminalWindow(excluding: window), let panel {
+        if let nextWindow = TerminalAuxiliaryAnchorPolicy.activeWindow(excluding: window), let panel {
             revealPanel(panel, anchoredTo: nextWindow)
             focusTextEditor()
         } else {
@@ -208,5 +177,24 @@ extension ScratchpadController {
         // The only place a blocking write is correct: the process is exiting, so an
         // async write would race the teardown.
         flushPendingSave(blocking: true)
+    }
+}
+
+extension TerminalAuxiliaryAnchorPolicy {
+    /// The terminal window the Scratchpad or the floating tab sidebar opens over.
+    @MainActor
+    static func activeWindow(excluding excludedWindow: NSWindow? = nil) -> NSWindow? {
+        let windows = [NSApp.keyWindow, NSApp.mainWindow, TerminalController.preferredParent?.window].compactMap(\.self)
+            + NSApp.orderedWindows
+            + NSApp.windows
+        return windows.first { window in
+            window !== excludedWindow && canAnchor(
+                windowControllerIsTerminal: window.windowController is TerminalController,
+                isQuickTerminal: window is QuickTerminalWindow,
+                isFullscreen: window.yenIsEffectivelyFullscreen,
+                isMiniaturized: window.isMiniaturized,
+                isVisible: window.isVisible
+            )
+        }
     }
 }
