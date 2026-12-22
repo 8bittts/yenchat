@@ -42,8 +42,8 @@ is_zig_retryable_flake() {
 }
 
 clear_zig_build_caches() {
-    rm -rf zig-cache .zig-cache
-    rm -rf "$ZIG_GLOBAL_CACHE_DIR"
+    # A ZIG_GLOBAL_CACHE_DIR of the caller holds other projects' files too.
+    rm -rf zig-cache .zig-cache .yen-zig-global-cache
 }
 
 validate_gate_mode() {

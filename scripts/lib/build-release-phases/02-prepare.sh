@@ -28,7 +28,6 @@ else
     rm -rf ghostty/zig-cache ghostty/.zig-cache ghostty/.zig-global-cache ghostty/.yen-zig-global-cache
     remove_dir_robust ghostty/zig-out
     rm -rf ghostty/macos/*.xcframework
-    rm -rf "$ZIG_GLOBAL_CACHE_DIR"
     # Verify xcframework actually removed (stale xcframeworks cause exit code 70 on rebuild)
     if ls ghostty/macos/*.xcframework 1>/dev/null 2>&1; then
         echo "  ERROR: Failed to remove stale xcframework — delete manually and retry"
