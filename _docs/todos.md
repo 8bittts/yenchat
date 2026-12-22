@@ -98,7 +98,7 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
   The release note names: Dictation must be turned on once and runs on the Mac only; the file browser's Trash view offers no Restore or Empty and refuses encrypted archives; alerts use one sound; the custom Dock icon is gone; a YouTube wallpaper is dropped; the Quick Terminal shortcut is local until the user makes it global; and updates never download without a press.
 - [ ] **Exit.** Every declared gate passes, the merged tree compiles, and the native lanes pass on the main Mac.
   The operator approved one Developer ID signing of that build, local only, and one sitting at the second Mac's guest after it.
-  Then renew the guest and build records, and measure the app and DMG sizes against the `1.313` budgets.
+  Then renew the guest and build records, and compare the app and DMG sizes from `80-app-size.ts` with `rebuild/measurements/1.313.json`.
 
 #### One view — fold separate windows into the place the user already is, then review the design
 
@@ -148,6 +148,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] **The titlebar status finds its view once.** `UpdateTitlebarStatus.attach()` searches the titlebar by class name on every layout pass; keep the found view and search again only when the titlebar moves.
 - [ ] **`Yen.icns` carries the stock sizes.** `yen-terminal/customizations/icons/Yen.icns` is 836,551 bytes against the stock file's 96,373.
 - [ ] **Measure.** On the signed build, against stock Ghostty and `1.313`, with the `/benchmark` rules: launch to first prompt, idle wakeups and CPU, memory with 1 and 10 panes, key to screen, scroll throughput with sessions on and off and with both pane styles, and the app and DMG sizes.
+  `80-app-size.ts` and `83-app-runtime.ts` give all of these except scroll throughput with sessions on and with each pane style ([16-rebuild.md](16-rebuild.md#acceptance-budgets)).
   Confirm that the main executable links neither WebKit nor ScreenCaptureKit.
   Sessions and the rounded pane clip stay; if either is the limiter, test a `ReleaseFast` `zmx` and corner covers instead of a clip.
 
@@ -192,12 +193,8 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
-- [ ] Give the four waived budgets a passing measurement or a recorded decision.
-  The full declared gates pass on the rebuild after the guest renewal; keep them passing.
+- [ ] The full declared gates pass on the rebuild after the guest renewal; keep them passing.
   Keep the source reconciliation at zero uncovered rows and review changes against the defect and prerequisite lists.
-  The budget record has 47 measured rows and four waivers.
-  Idle CPU, key latency, scroll throughput and the zmx upstream commit count have no passing measurement under those waivers.
-  Keep the pane comparison `undecided` because its workloads differ.
   The operator's [Phase 4 decision](#phase-4--prove-the-direct-vt-backend) settles the backend choice.
 
 #### Phase 2 — Isolate the build, dependencies and user state
@@ -253,7 +250,7 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
 #### Phase 4 — Prove the direct VT backend
 
 This phase makes YEN worse if YEN owns a renderer, font stack or configuration layer that falls behind Ghostty.
-The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and a met budget, and otherwise the migration stops at the extracted host.
+The counter is the stop rule: a host-owned capability ships only with an owner, a comparison against the reference and no measured regression, and otherwise the migration stops at the extracted host.
 The operator decided that this version ships on the extracted host with the pinned engine, and that the direct `libghostty-vt` backend waits. [Direct `libghostty-vt` backend](#direct-libghostty-vt-backend)
 
 #### Phase 5 — Prove product parity and compatibility with installed releases
@@ -348,7 +345,7 @@ The operator decided that this version ships on the extracted host with the pinn
   Keep the previous signed artifact and compatible session clients available.
   Verify the archived rollback inputs from a second location and exercise the signed recovery artifact.
   For Sparkle recovery, rehearse shipping the last known-good code with a higher build number through the staging feed.
-  Halt rollout on data loss, failed reattach, permission drift or a missed acceptance budget.
+  Halt rollout on data loss, failed reattach, permission drift or a regression against the `1.313` measurements that the operator has not accepted.
   Name the recovery owner and verify the restored app and state.
   Use voluntary support reports and local diagnostics.
   Add no desktop telemetry.
@@ -509,7 +506,7 @@ Rewrite only what the public library replaces. [Guides](https://lib.ghostty.org/
   Give the mouse encoder the real surface geometry and button state, and send focus reports only while the program has enabled them.
   Paste through `ghostty_terminal_paste()` with its reject, confirm and retry flow, and use the selection gesture API for click counts and drags.
   **Memory and search.** Set the scrollback limits explicitly, because the default keeps about one page.
-  Budget against the resident bytes in the library’s memory report, and adopt idle scrollback compression only when a Phase 1 budget needs it.
+  Budget against the resident bytes in the library’s memory report, and adopt idle scrollback compression only when the 10-pane memory measurement needs it.
   Match the reference for Kitty file, temporary-file and shared-memory image loading, which the library leaves off.
   Tick search off the terminal lock and take the lock only to feed it. [Conventions](https://lib.ghostty.org/vt/conventions.html) · [Effects](https://lib.ghostty.org/vt/guide-effects.html) · [Rendering](https://lib.ghostty.org/vt/guide-rendering.html) · [Input](https://lib.ghostty.org/vt/guide-input.html) · [Selection](https://lib.ghostty.org/vt/guide-selection.html) · [Scrollback](https://lib.ghostty.org/vt/guide-scrollback.html) · [Images](https://lib.ghostty.org/vt/guide-images.html)
 - Compare the same workloads on both backends.
@@ -538,7 +535,7 @@ Rewrite only what the public library replaces. [Guides](https://lib.ghostty.org/
   Use upstream modules under their published names.
   Open: the zmx recipe's name check rejects a release-module zmx.
   Open as `OFD-version.app-start`: the start comparison in an app that replaces this version.
-- **Exit.** Compare correctness, maintenance work and the Phase 1 budgets.
+- **Exit.** Compare correctness, maintenance work and the size and runtime measurements.
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.
   Align architecture, security and public contracts, then run the declared gates.

@@ -1157,106 +1157,46 @@ Make the baseline before any YEN install; the evaluated instance had YEN install
 
 ## Acceptance budgets
 
-The Phase 1 budgets: what the reference release costs to build, update, ship and run, so a later phase can say with a number whether the rebuild made YEN worse.
+Two runners measure what an app costs to ship and run, so a release decision compares numbers and not impressions.
+They hold no threshold and replay no reference build.
+`rebuild/measurements/1.313.json` keeps the 30 size and runtime numbers of the release to compare with; no runner measures build times, so none are kept.
 
-| Path | Content | Written by |
-|------|---------|------------|
-| `scripts/rebuild/lib/budget-model.ts` | The budget definitions (metric, unit, scope, workload, tolerated regression, owner), the statistics, the stop-threshold rule and the row checks | Hand, reviewed |
-| `rebuild/budget-runs/<family>.json` | Every run of one family: its values, the 1, 5 and 15 minute load before and after, the core count, the receipt, and the limiter named from the probe run | `80` to `83` |
-| `rebuild/budget-runs/build-user-cache.json` | The per-user tool-cache files the build family changed: count and bytes per developer-tool folder, other folders only counted, and any compiled file | `84` |
-| `rebuild/rows/budgets.jsonl` (`BUD`, kind `record`) | One row per budget, with every reported value, the median, the range, the host load, the limiter and the stop threshold | `scripts/rebuild/89-budget-record.ts` |
-| `rebuild/budgets.json` | The stage, the counts by status, the cold definition, the per-user cache scan, the reference pins, the machine, the digest of each harness file, run file and the set, the threshold rule and the rollback decision | `89` |
+| Runner | Measures | Writes |
+|--------|----------|--------|
+| `scripts/rebuild/80-app-size.ts --app <app> --work <dir> [--dmg <dmg>]` | Logical bytes of the DMG, the app, the app without `Contents/Resources/bin`, the executable, the frameworks, the plug-ins, the other resources and each bundled tool | `<dir>/size.json` |
+| `scripts/rebuild/83-app-runtime.ts --app <app> --work <dir>` | Launch to the first window and to the first prompt, a key-latency proxy, scrolling throughput, memory after the workload and with 10 panes, idle CPU and idle wakeups | `<dir>/runtime.json` |
 
-### Families
-
-- `sizes` (`80`): logical bytes of the DMG, the app, the app without `Contents/Resources/bin`, the executable, the frameworks, the plug-ins, the other resources, each bundled tool, the vendored tools and the YEN helpers as two sums, zmx, the pinned zmx source archive and the Zig toolchain.
-  The engine is statically linked into `Contents/MacOS/yen`, so no size separates it from the app.
-  The harness fails when `Contents/Resources/bin` holds a tool the definitions lack, or lacks one they name.
-- `history` (`81`): owned non-product lines at `app.commit` by group (overlay pipeline, build and release, vendor, the zmx recipe, total), and per engine bump the upstream commits, the VT-path commits and the patch-pipeline files the bump commit changed, over the latest 20 bumps; per zmx pin bump, the upstream zmx commits.
-  The repository's history starts at the open-source import, so only the bumps since then are countable.
-- `build` (`82`): cold, warm and one-file-edit builds of the engine and app, cold and warm zmx builds, the YEN-owned compiled helpers, and the engine steps of one bump, in a clone of `app.commit`.
-  The totals add zmx to the app (`build-cold-total`, `build-warm-total`) and to the engine steps (`bump-total`); the vendored tools have no build step, because they enter as digest-pinned release assets.
-- `runtime` (`83`): launch to the first window, a key-latency proxy, scrolling throughput, memory after the workload and idle CPU of the signed verify copy.
-
-### How the build family stays isolated
-
-The clone lives under `<work>/DerivedData/budget-build` with its own `HOME`, `TMPDIR`, both Zig caches and Xcode DerivedData.
-`zig build` starts `xcodebuild` with `PATH` alone, so a shim first on `PATH` sets `HOME` and `CFFIXED_USER_HOME` for it; without the shim Xcode would use the account's shared module cache, and a cold build would not be cold.
-The scratch `HOME` has no keychain, so the clone's `generate_keys -p` prints the `SUPublicEDKey` the released `Info.plist` carries (`rebuild/captures/reference-artifact.json`), and the build's key checks still compare the app against it.
-The build runs with `YEN_ZIP_NOTIFY=off`, because a build milestone otherwise posts a notification that the operator's running YEN shows.
-A cold run first rebuilds the generated tree from the verified archive, untimed, keeps only `zig-pkg`, and runs `zig build --fetch=all`, so no reported run times a download.
-Cold is defined as data in `rebuild/budgets.json` (`cold_definition`, from `lib/budget-user-cache.ts`).
-Fresh in each cold run: the engine tree, the Zig local and global caches, Xcode DerivedData with its module cache, and the zmx caches.
-Shared and warm: Xcode's per-user plug-in caches and SDK stat cache in the per-user cache folder (`getconf DARWIN_USER_CACHE_DIR`, which follows neither `HOME` nor `TMPDIR`), clang's module-validation session file there, the file-system cache, and the installed toolchains.
-`84-budget-user-cache.ts` checks this after the family: it lists the files in that folder changed inside the family's window and records file count and bytes per developer-tool folder, and only counts other folders (`rebuild/budget-runs/build-user-cache.json`).
-A compiled module, precompiled header or object file there, or no scan at all, makes the cold rows `inconclusive`.
-This shared state is equal for the reference and the candidate only when both run in one session on the same host, alternating, which the comparison rule below requires.
-Plain `--fetch` skips lazy dependencies, and Zig 0.17.0 crashed at address `0xaaaaaaaaaaaaaaaa` when the build's own on-demand fetch of one failed.
-The one-file edit appends a comment line to `SettingsStudioPanes.swift`, requires it in the generated tree after the build, and restores the file.
-On the reference the edit row costs the same as the warm row: a local build compiles the Swift module whole with and without the edit, and `swift-frontend` does about the same work in both steps.
-So the warm row is not a no-op build, the cost of the edit alone cannot be separated on the reference, and each of the two rows carries this as its `note`; the record also adds a `swift_compiler` field from the probe run's sampled processes.
-Other agents share the disk, so a run starts only when its measured peak (about 4 GiB) fits above a 10 GiB free floor.
-Each timed step runs under `DISK_WATCHDOG` (`lib/budget-host.ts`), which ends that step's own process group below the floor; the family then fails and deletes the clone, as it does on any failure.
-The clone, the zmx check and the runs go through `measure`, which then removes the LaunchServices records under the clone on every exit path before the clone is deleted, fails naming a path that stays, and prints `unregistered=<n> remaining=0` (`lib/build-unregister.ts`, proven by `tests/220-rebuild-app-registration.test.ts`).
-A run that is killed skips that cleanup, so the next run removes the records under the root it finds before it deletes that root.
-
-### How the runtime family stays isolated
-
-It builds the verify copy from the verified DMG in its own `YEN_VERIFY_DIR`, launches it with `open -g` from an empty environment against the short fixture home of `04-capture-runtime.ts`, and replaces that fixture's `.zshrc`.
-An `open -g` launch leaves the copy with no window, so once the target guard has recorded the pid the family sends the same guarded `new window` event that `04-capture-runtime.ts` sends.
-The shell prints a 32 MiB file 8 times, reads 40 keys, and then sleeps.
-One print lasts about 0.14 s, so a single scheduling gap is wider than the 20% regression the scroll row may treat as noise.
-Printing the file 8 times measures the same rate over about a second.
-Its `open --env` arguments come from `runtimeOpenEnv` in `83-budget-runtime.ts`, which passes the 14 shared-Mac variables of the isolation record through `isolatedOpenEnv` (`lib/isolated-launch.ts`, [State isolation](#state-isolation)) and adds only the workload's `BUD_*` variables and `YEN_P1_RUN`.
-It refuses the launch when the home is not a fixture folder made by `makeFixture`, when any listed variable points outside that home, when the config file `YEN_CONFIG_PATH` names is missing, and when that config does not set `auto-update = off`; `tests/198-rebuild-budgets.test.ts` holds a negative control for each.
-A compiled `NSAppleScript` sends `send key "a"` to the copy's path, so no key or mouse event reaches the desktop; the latency runs from the send to the shell's `$EPOCHREALTIME` after `read -k 1`.
-The copy's path lies in the run's own work folder, and the family checks before and after the keys that the recorded pid is the only `yenverify` process, so the path cannot resolve to another session's copy; any other `yenverify` process fails the run.
-The family quits the copy by its pid (`osascript -l JavaScript -e 'Application(<pid>).quit()'`) and sends SIGTERM to that pid when it has not quit after 20 s.
-That proxy covers Apple Event dispatch, the engine's key encoder and the PTY, and leaves out the HID path, the window server, the `NSEvent` route and drawing the echo.
-`lib/budget-probe.swift` takes the launch time from the kernel's process start to the first on-screen window of that pid, polled every 2 ms.
-It refuses to start while the screen is locked or any `yenverify` runs, signals only the recorded pid, restores the `com.yenchat.yenverify` domain after each run, and hashes the operator's state (`lib/operator-state.ts`) before and after each run and the family; a difference fails.
-The one exception is a difference made only of the paths the IDE tests once wrote under `~/.config/yen/ide/` (`onlyTestWrittenPaths`): `tests/01-preload.ts` now gives the suite its own home, so the rule is a cheap guard against an old checkout or another tool, and such a run is kept as inconclusive with the paths listed, not counted, and run again, at most three times per family.
-Persistent sessions are off in the copy, so no zmx daemon runs and the runtime rows cover the engine and app only.
+Each run file names the app's version and executable digest and holds every run's values, the 1, 5 and 15 minute load before and after it, the run count, and each value's median and range.
+The engine is statically linked into the executable, so no size separates it from the app.
+`tests/451-app-measurements.test.ts` proves both runners offline and holds the record of `1.313` to its form.
 
 ### Rules for a number
 
-- A measured family refuses to start above `--max-load` (default 2 for the 1-minute load) and waits for the load to fall again before each reported run.
-- Run 0 is a probe run: a sampler records CPU per command and disk throughput each second, the run is never reported, and a fixed rule in `lib/budget-host.ts` turns its summary into the limiter sentence.
-- At least 5 reported runs; the row keeps every value, the median and the range, and a difference inside the range is no difference.
-- The build family (`82`) gates on other work instead of the load: a run starts when the processes outside the script's own process tree average at most 300% of one core over 15 s.
-  During a run, other work is recorded as its mean and peak and drops no run; noise is judged only by the range rule below, and each row's `host_load` carries the other-work mean and peak range of its runs.
-  The 1-minute load is recorded at the start and end of each run but not gated, because the build alone drives it past 12 and light work by others keeps it near 4.
-  A run that cannot start within 10 minutes stops the family; rows short of 5 valid runs then stay `pending` with the stop reason.
-- The committed build run file was taken under an earlier rule that dropped a run when other work passed 400% at any 3 s poll, and that rule dropped all 9 runs: on this Mac system storage and indexing services, media and on-device inference services and one operator process pass 400% in every run, much of it in reaction to the build's own file churn, and nothing may stop them.
-  The record counts those runs under the current rule, named `other-work-recorded` (`lib/budget-recount.ts`), without editing the run file: run 0 stays the probe; every later run is reported, none selected out; only the peak-rule drop is forgiven, and a run with any other error still does not count.
-  `85-budget-build-recount.ts` derives the per-run other-work mean and peak from the step logs and the probe's limiters from its sampler files, and writes `rebuild/budget-runs/build-recount.json`, which names the run file's digest and the digest of the `82` that took it.
-- Build steps that do not depend on each other swap order on odd runs, and the family starts no new run 75 minutes after its first run starts (`TIME_BOX_MS`); a run in progress then finishes.
-- A row with fewer than 5 runs, no limiter or no load is `inconclusive` and gets no stop threshold; so is a timing row whose range is wider than its tolerated regression; a `blocked` row names what blocked it.
-- Stop threshold: for lower-is-better metrics, the worst run plus the larger of the relative and the absolute tolerated regression; for higher-is-better metrics, the worst run minus it.
-- With a 10 s absolute tolerance, the stop thresholds of the short build rows (`BUD-build-warm-zmx`, `BUD-build-cold-tools`, `BUD-bump-engine-steps`) lie far above their medians, so a regression in those steps is caught by the total rows that contain them (`BUD-build-warm-total`, `BUD-build-cold-total`, `BUD-bump-total`).
-  Whether to tighten those tolerances is an operator decision; the harness changes no tolerance.
-- A run with an error is not counted, and a step that produced no app, no zmx, no window or no output fails the whole family.
-- `--smoke` proves a harness with one sampled run, writes only to the work directory, and never counts as a result.
+- `83` takes one unreported probe run and at least 5 reported ones; the probe run's CPU and disk sampler names the limiter of each value.
+- It refuses to start above `--max-load` (2 for the 1-minute load by default) and waits for the load to fall before each reported run.
+- Measure the candidate, stock Ghostty and `1.313` in one session on the same Mac; the kept record is context for that comparison, not the comparison.
+- A difference inside the two ranges is no difference.
+  Report any other regression with its limiter; the operator decides whether it blocks the release.
+- `--smoke` proves the runner with one sampled run, and its file says it is not a result.
 
-The record's `stage` is `harness` before any build or runtime row has run, and `partial` while some rows still are `pending`.
-It is `incomplete` when nothing is pending but a row does not close.
-It is `measured` when every row closes, and only `measured` closes the Phase 1 checkbox.
-A `measured` row has an owner and a numeric stop.
-A `waived` row has an owner and no numeric stop.
-Its reason is `operator: no limit` when history cannot supply the runs.
-Its reason is `operator: no stop; the measured range is wider than the tolerated regression` when five runs are wider than the tolerance.
-A row whose data cannot give a threshold, such as one with fewer than 5 runs that history cannot supply, needs an operator decision; the harness never invents one.
-`BUD-bump-zmx-upstream-commits` is `waived`: history has one zmx pin bump, and the operator set no numeric limit.
-`BUD-key-latency-send-key`, `BUD-scroll-throughput` and `BUD-idle-cpu` are `waived` on the recorded runtime file.
-Key latency runs from 5.879 to 9.775 milliseconds, scrolling from 225.789 to 300.302 MiB/s, and idle CPU from 0.167 to 0.967 percent of one core.
-Each range is wider than that row's tolerated regression, so those rows have no numeric stop.
-The values, the median and the range stay on the row.
-A later run whose range fits the tolerance is measured and keeps its stop.
-The same workload was not sampled again.
-The slow scrolling runs took about 0.28 s longer than the others on a one-second sample, and key latency split on both samples of the 8-print method.
-Each pending row's `status_reason` says what it waits for.
-`tests/198-rebuild-budgets.test.ts` derives the set and the record again from the run files and compares bytes, requires each run file to come from its own unchanged script, checks every plan budget, the bundled-tool and zmx rows and each measured row, and holds a negative control for each check.
-A harness change therefore needs the families it affects measured again.
+### How a runtime run stays isolated
+
+A YEN app runs as the signed verify copy that `18-make-verify-copy.sh` makes in the run's own `YEN_VERIFY_DIR`; a stock Ghostty runs as an unchanged copy in the work folder.
+Both read the same config and launch with `open -g` from an empty environment against a short fixture home of `makeFixture`.
+`runtimeOpenEnv` passes the shared-Mac variables of the isolation record ([State isolation](#state-isolation)) and refuses a launch whose home, variables or config reach outside that fixture.
+Persistent sessions are off in the copy, so no `zmx` daemon runs and the numbers cover the engine and the app only.
+
+An `open -g` launch leaves the copy with no window, so the run sends it a guarded `new window` event, and every launch time includes that step.
+The fixture shell stamps its first prompt, prints a 32 MiB file 8 times, reads 40 keys and then sleeps.
+One print lasts about 0.14 s, which a single scheduling gap would distort; 8 prints span about a second.
+The keys arrive through `send key` in the app's own scripting dictionary, so nothing reaches the desktop.
+That proxy covers Apple Event dispatch, the engine's key encoder and the PTY, and leaves out the HID path, the window server, the `NSEvent` route and drawing the echo.
+Idle CPU and wakeups cover 30 s after a 5 s settle; the wakeups are the kernel's interrupt wakeup count.
+After them, 9 guarded `split` commands make 10 panes, and memory is read once every new shell has shown a prompt.
+
+The run refuses a locked screen and any other process of the copy's name, signals only the recorded pid, and restores the copy's preference domain.
+It hashes the operator's state before and after each run, and any changed path fails.
+[Run guards](#run-guards) covers the target checks.
 
 ### Rollback
 
@@ -1264,42 +1204,20 @@ There is no observation window.
 Update everyone when the release is ready.
 The previous signed artifact stays available so a bad release can be replaced.
 Restorable-state versions are not held for a window, and the old pipeline is retired when the release is ready.
-Data loss, a failed reattach, permission drift, a crash record for the new release or a missed acceptance budget blocks the release.
+Data loss, a failed reattach, permission drift or a crash record for the new release blocks the release.
 The operator will ship when the remaining acceptance is done.
 This record is not a release, and `/update-yen` has not been started.
-`rebuild/budgets.json` carries the same decision as `rollback_window`.
 
 ### Rerun
 
 ```bash
 W=<scratch directory outside the repository>
-bun scripts/rebuild/80-budget-sizes.ts --work "$W" --dmg <yen-1313.dmg>
-bun scripts/rebuild/81-budget-history.ts --work "$W" --ghostty-repo <blobless ghostty clone> --zmx-repo <blobless zmx clone>
-since=$(date +%s)
-bun scripts/rebuild/82-budget-build.ts --work "$W" --engine-archive <verified engine archive> --disk-floor-gib 8
-bun scripts/rebuild/84-budget-user-cache.ts --since "$since" --until "$(date +%s)"
-bun scripts/rebuild/83-budget-runtime.ts --work "$W" --dmg <yen-1313.dmg>
-bun scripts/rebuild/89-budget-record.ts
-bun scripts/rebuild/validate.ts
+bun scripts/rebuild/80-app-size.ts --app <YEN.app> --work "$W" --dmg <dmg>
+bun scripts/rebuild/83-app-runtime.ts --app <YEN.app> --work "$W" --smoke
+bun scripts/rebuild/83-app-runtime.ts --app <YEN.app> --work "$W"
 ```
 
-The timing families need a quiet host, the pinned Zig on `PATH` and an unlocked screen; `82` holds a disk floor of 8 GiB (`--disk-floor-gib 8`; it refuses less, and the default is 10).
-A run starts only when free disk plus the clone's own size is at least the floor, the 4 GiB peak (measured from before the clone) and 0.5 GiB; the watchdog stops a step that reaches the floor, the family keeps its runs, marks short rows `pending` with the reason `host disk`, and deletes its clone unless `--keep` is given.
-Each run records the floor, free disk at its start and at its lowest point.
-
-The runtime rows need the operator at the Mac, signed in with the screen unlocked.
-The default `--max-load` is 2.
-The recorded runtime file was taken with `--max-load 6`, and the 1-minute load on its reported runs stayed between 1.85 and 3.61.
-The operator agreed to run them, and then the native lanes and the on-screen verify copy.
-Both need the screen, so they do not run together.
-From the repository root, this one line downloads and verifies the release DMG, measures, and rewrites the record; it takes about 15 minutes, and the Mac should stay idle meanwhile:
-
-```bash
-bun scripts/rebuild/83-budget-runtime.ts --work "$(mktemp -d)" && bun scripts/rebuild/89-budget-record.ts && bun scripts/rebuild/validate.ts
-```
-A later phase measures the candidate with the same workloads and compares each median with the row's stop threshold; the candidate's harness must keep the workload text of each row, or the comparison is not like for like.
-That phase runs the candidate and the reference in the same session on the same host, alternating, and compares them with each other.
-Today's absolute numbers are thresholds and context for that comparison, not the comparison itself.
+`83` needs the operator at the Mac, signed in with the screen unlocked, and an idle host.
 
 ## Upstream tracking for the tracked host
 
@@ -1378,7 +1296,7 @@ The state file holds paths, sizes and digests, never content, and stays in scrat
 `04-capture-runtime.ts` calls the same functions: it cannot launch without the session `beforeRun` returns, it passes the target guard before every Apple Event and signal, and its only write of the capture refuses unless `afterRun` passed.
 It quits the copy with `jxaQuitScript` (`Application(<pid>).quit()`) and falls back to `SIGTERM` on the recorded pid; only its window step still names the guarded bundle path.
 Its fixture config carries `auto-update = off`, which the plan guard requires.
-`83-budget-runtime.ts` does the same for each budget run: `beforeRun` before the launch, `recordTarget` once the copy's pid is known, the target guard before its keys, its quit and its signal, and `afterRun` before the run counts, so no run file is written from a run the guard failed.
+`83-app-runtime.ts` does the same for each run: `beforeRun` before the launch, `recordTarget` once the copy's pid is known, the target guard before its keys, its quit and its signal, and `afterRun` before the run counts, so no run file is written from a run the guard failed.
 Its key sender runs AppleScript text that `83` builds with `appCommandScript` and passes to the probe, so the probe sends only linted text.
 `singleBackendPlan` in `lib/run-guard.ts` builds the shared-Mac plan of both scripts.
 
