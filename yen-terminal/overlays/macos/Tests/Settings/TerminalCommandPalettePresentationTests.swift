@@ -324,6 +324,23 @@ struct TerminalCommandPalettePresentationTests {
         #expect(shown.contains("New Tab"))
     }
 
+    /// A row must do what it says. macOS has no on-screen keyboard action, and
+    /// YEN opens the config file only in the default editor.
+    @Test func engineRowsThatDoNothingOnMacOSAreHidden() throws {
+        let config = try TemporaryConfig("")
+        #expect(config.commandPaletteEntries.map(\.action).contains("show_on_screen_keyboard"))
+        #expect(config.commandPaletteEntries.map(\.action).contains("open_config:new_window"))
+
+        let shown = TerminalCommandPaletteView.customCommandInvalidationKeys(
+            entries: config.commandPaletteEntries,
+            keyboardShortcutSymbols: { _ in nil }
+        ).map(\.action)
+
+        #expect(!shown.contains("show_on_screen_keyboard"))
+        #expect(!shown.contains("open_config:new_window"))
+        #expect(shown.contains("open_config:os_open"))
+    }
+
     @Test func aRowTheUserAddsForTheSameActionStays() throws {
         let config = try TemporaryConfig("command-palette-entry = title:Name This Tab,action:prompt_tab_title")
 
