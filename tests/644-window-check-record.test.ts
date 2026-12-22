@@ -77,7 +77,7 @@ describe("the verify copy is the candidate with another name and signature", () 
 		[
 			"with a tool that nobody compared",
 			(r) => {
-				delete r.verify_copy.unsigned["Contents/Resources/bin/zmx"];
+				r.verify_copy.unsigned = {};
 			},
 		],
 		[
@@ -116,7 +116,7 @@ describe("the Settings memory run", () => {
 			"where the closed window stays",
 			swap(
 				"settings_memory",
-				/(RESULT mode=release .*window_retained_after_hide=)false/,
+				/(RESULT mode=release .* window_retained_after_hide=)false/,
 				"$1true",
 			),
 		],
@@ -124,7 +124,7 @@ describe("the Settings memory run", () => {
 			"whose control releases the window too",
 			swap(
 				"settings_memory",
-				/(RESULT mode=retain .*window_retained_after_hide=)true/,
+				/(RESULT mode=retain .* window_retained_after_hide=)true/,
 				"$1false",
 			),
 		],

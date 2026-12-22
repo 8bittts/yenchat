@@ -1,0 +1,112 @@
+{
+	"commit": "e96bf38581a37a9f3b980c0f7996ee2ef5b88b9d",
+	"dmg_layout": {
+		"image_sha256": "785fbd709b14e8349ed7c0a799f0136fb90b20a9f6a0a9810cae5024f200cfc7",
+		"lines": [
+			"DMG Layout Verification",
+			"DMG: yen-2000.dmg",
+			"[1/6] Checking local DMG resource assets...",
+			"OK: background.png dimensions match (600x600)",
+			"OK: background@2x.png dimensions match (1200x1200)",
+			"OK: background.png is opaque RGB (PNG color type 02)",
+			"OK: background.png is animated (acTL chunk present)",
+			"[2/6] Verifying DMG integrity...",
+			"OK: hdiutil verify passed",
+			"[3/6] Mounting DMG and validating installer structure...",
+			"OK: mounted at /Volumes/YEN",
+			"OK: YEN.app present",
+			"OK: Applications symlink points to /Applications",
+			"OK: .background directory present",
+			"OK: .background has hidden flag",
+			"OK: mounted background.png dimensions match (600x600)",
+			"OK: mounted background@2x.png dimensions match (1200x1200)",
+			"OK: mounted background.png is opaque RGB (PNG color type 02)",
+			"OK: mounted background.png is animated (acTL chunk present)",
+			"OK: .fseventsd absent from mounted DMG root",
+			"OK: .metadata_never_index absent from mounted DMG root",
+			"[4/6] Validating Finder metadata artifacts...",
+			"OK: .DS_Store present",
+			"OK: .DS_Store references .background",
+			"OK: .DS_Store references background.png",
+			"!: .DS_Store missing explicit Applications string (non-fatal)",
+			"[5/6] Validating Finder layout geometry...",
+			"OK: window size matches (600x660)",
+			"OK: icon size matches (108)",
+			"OK: text size matches (12)",
+			"OK: arrangement matches (not arranged)",
+			"OK: YEN.app position matches (300,241)",
+			"OK: Applications position matches (300,420)",
+			"[6/6] Manual QA checklist (run before shipping):",
+			"[ ] On Retina display: open DMG and verify keyboard art is crisp (no stretching/clipping).",
+			"[ ] On non-Retina display: open DMG and verify composition remains aligned and legible.",
+			"[ ] Verify YEN.app and Applications labels are readable and not overlapping artwork.",
+			"[ ] Drag YEN.app to Applications and confirm install succeeds.",
+			"[ ] Reopen DMG and confirm layout remains deterministic.",
+			"DMG layout verification passed."
+		]
+	},
+	"launch_defaults": {
+		"app": "YENVerify.app",
+		"lines": [
+			"PASS launch, valid CLI setting, child arguments, and error recovery: ['-com.yenchat.yen.dictationEnabled', 'NO', '-com.yenchat.yen.persistentSessions', 'NO', '-com.yenchat.yen.showTokenUsage', 'NO']",
+			"PASS launch, valid CLI setting, child arguments, and error recovery: ['-com.yenchat.yen.dictationEnabled', 'NO', '-com.yenchat.yen.showTokenUsage', 'YES', '-com.yenchat.yen.persistentSessions', 'NO']"
+		]
+	},
+	"settings_memory": {
+		"build_commit": "1e604c42",
+		"host_inputs": "sha256:f6fbe169bcbf9c7a188097d20a250da75c0ef39a725df2b208f939b2a9a99c0c",
+		"lines": [
+			"Modes: release retain",
+			"Iterations: 30",
+			"SETTINGS_MEMORY_BENCHMARK_RESULT mode=release iterations=30 pause_ms=35 resident_start=453558272 resident_end=309133312 resident_delta=-144424960 resident_peak=677216256 footprint_start=1158564312 footprint_end=847088256 footprint_delta=-311476056 footprint_peak=1319996104 window_retained_after_hide=false copy_on_select=false split_labels_enabled=true tab_sidebar_enabled=true tab_sidebar_mode=persistent tab_sidebar_persistent_visible=true window_border_enabled=true window_border_color_mode=manual about_window_available=true about_window_retained_after_hide=false",
+			"SETTINGS_MEMORY_BENCHMARK_RESULT mode=retain iterations=30 pause_ms=35 resident_start=502038528 resident_end=323616768 resident_delta=-178421760 resident_peak=697679872 footprint_start=1143933592 footprint_end=1065192136 footprint_delta=-78741456 footprint_peak=1245891392 window_retained_after_hide=true copy_on_select=false split_labels_enabled=true tab_sidebar_enabled=true tab_sidebar_mode=persistent tab_sidebar_persistent_visible=true window_border_enabled=true window_border_color_mode=manual about_window_available=true about_window_retained_after_hide=false",
+			"Settings memory benchmark completed."
+		],
+		"purpose": "Whether closing Settings releases its window: not a performance measurement, because each mode ran once and under a trace."
+	},
+	"verify_copy": {
+		"added": [
+			"Contents/MacOS/yenverify"
+		],
+		"differ": [
+			"Contents/_CodeSignature/CodeResources",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature/CodeResources",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer",
+			"Contents/Info.plist",
+			"Contents/Resources/bin/yazi",
+			"Contents/Resources/bin/yen-pdfthumb",
+			"Contents/Resources/bin/yen-svgthumb",
+			"Contents/Resources/bin/yen-vidthumb",
+			"Contents/Resources/bin/zmx"
+		],
+		"lines": [
+			"Verified signed YENVerify with Sparkle checks available and its installer removed."
+		],
+		"missing": [
+			"Contents/Frameworks/Sparkle.framework/Autoupdate",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+			"Contents/MacOS/yen"
+		],
+		"plist_keys": [
+			"CFBundleExecutable",
+			"CFBundleIdentifier",
+			"CFBundleName"
+		],
+		"source_manifest_sha256": "44d634c53ab70b07500aaef6287ab8c5ac4a96e9524a16e24362f72ab241ee9b",
+		"unsigned": {
+			"Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": "e4443f38c0b04f7164098767dc0ae5b688c53b14e30163dc5ba4fe4668fedf0d",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": "bbf8ff9ac3854102f2a1c54c167fa0b8c32bd53ecd2b061ed2ea8566889203b7",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": "187469a2ec0903e1a1dbbc1c5c767cfc7d4ceceb5b000e99018dfac7b37b1d27",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": "b7063e673dcaf6879db5998a2d90368d609b520f6004206d68898a6471333381",
+			"Contents/MacOS/yenverify": "5e6db1580412c4f617d51be87aa635f5006f9e0a40d8b7a0270916eeeb433d1d",
+			"Contents/Resources/bin/yazi": "884610a5e31bad763af9e08a77e499ceaeacf687f7ba47c83b9c4bb1654e8010",
+			"Contents/Resources/bin/yen-pdfthumb": "1730c029e33ce9ba135f5e1deb86f1b522bd5ef2d560a8b2b245218d8b4fadfe",
+			"Contents/Resources/bin/yen-svgthumb": "994812778800976e24e212b24e7e43d8faba373c7edd5176802edbb8457d720f",
+			"Contents/Resources/bin/yen-vidthumb": "7c144ea2254142e232f820b043d90a71414374ee53c506c7db40337dc2d72b2e",
+			"Contents/Resources/bin/zmx": "1f2022adb36395e0d9761a232120359bd0c3bf44b4ec59b7801152ddb7d9be9d"
+		}
+	}
+}

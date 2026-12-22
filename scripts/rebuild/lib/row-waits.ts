@@ -12,7 +12,8 @@
 // wait is left; `bun run test` runs those tests. A suite wait ends when the
 // committed lane record lists the suite as passed, a lane's own wait when the
 // lane did (`laneEnds`), and the wait for a release gate when its record stands
-// (`release-gates.ts`). `runWaits` names the run of each row that a guest
+// (`release-gates.ts`), and so for a check on a screen (`window-checks.ts`).
+// `runWaits` names the run of each row that a guest
 // generator judges, from that generator's own table.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -38,6 +39,15 @@ import {
 	SIGNING_CHECK,
 } from "./release-gates";
 import { RUNTIME_CAPTURE_JUDGES } from "./runtime-capture-judges";
+import {
+	COPY_SCRIPT,
+	LAUNCH_SCRIPT,
+	LAYOUT_SCRIPT,
+	MEMORY_SCRIPT,
+	readWindowFacts,
+	readWindowRecord,
+	windowEnds,
+} from "./window-checks";
 
 export const WAIT_SETS = [
 	"entry-identity",
@@ -246,7 +256,16 @@ const PRIVACY: Record<string, Ruling> = {
 	},
 	"EPV-cursor-key-keychain": and(suites("TokenPlanUsageTests"), "person"),
 	"EPV-dictation-local": person(),
-	"EPV-dmg-layout": runs("scripts/manual/14-verify-dmg-layout.sh"),
+	"EPV-dmg-layout": {
+		waits: [
+			`run ${LAYOUT_SCRIPT}`,
+			"person: open the image on a Retina and on a non-Retina display, see crisp and aligned art with both labels readable, then open it again and see the same layout",
+		],
+		text: {
+			expected:
+				"The script passes with its Finder checks, and the window shows the app and the Applications link in place on both kinds of display.",
+		},
+	},
 	"EPV-download-route": {
 		...runs("tests/10-production.prod.ts"),
 		text: {
@@ -544,10 +563,13 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-restore-default-shortcuts": suites("SettingsShellControlsTests"),
 	"EWS-scratchpad": person(),
 	"EWS-settings-last-pane": person(),
-	"EWS-settings-lifetime": and(
-		suites("UtilityWindowLifecycleTests"),
-		"run scripts/manual/27-run-settings-memory-benchmark.sh",
-	),
+	"EWS-settings-lifetime": {
+		...and(suites("UtilityWindowLifecycleTests"), `run ${MEMORY_SCRIPT}`),
+		text: {
+			fixture:
+				"A Debug build with the candidate's host inputs, because script 27's benchmark compiles only there; open and close Settings 20 times or more in each mode",
+		},
+	},
 	"EWS-settings-panes": person(),
 	"EWS-settings-status-notice": person(),
 	"EWS-settings-toggle": person(),
@@ -563,11 +585,13 @@ const WORKSPACE: Record<string, Ruling> = {
 		"SettingsKeyboardStateTests",
 	),
 	"EWS-shortcuts-list": suites("SettingsShortcutsCatalogTests"),
-	"EWS-smoke": runs(
-		"scripts/manual/18-make-verify-copy.sh",
-		"scripts/native/01-macos-smoke.sh",
-		"scripts/manual/33-check-native-launch-defaults.py",
-	),
+	"EWS-smoke": {
+		...runs(COPY_SCRIPT, "scripts/native/01-macos-smoke.sh", LAUNCH_SCRIPT),
+		text: {
+			fixture:
+				"18-make-verify-copy.sh copy of the candidate for script 33; 01-macos-smoke.sh takes no app and tests the checkout's own build",
+		},
+	},
 	"EWS-split-layouts": and(suites("LayoutPresetTests"), "person"),
 	"EWS-tab-sidebar-metadata": suites(
 		"BlockingProcessRunnerTests",
@@ -1037,6 +1061,7 @@ export function waitWrites(
 	const ends = {
 		...laneEnds(native, readBuild(root).receipt.host_inputs.sha256),
 		...gateEnds(readGatesRecord(root), readGateFacts(root)),
+		...windowEnds(readWindowRecord(root), readWindowFacts(root)),
 	};
 	return WAIT_SETS.map((name) => {
 		const spec = readRegistry(root).sets.find((s) => s.name === name);
