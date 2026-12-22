@@ -211,7 +211,6 @@ struct TerminalCommandPaletteView: View {
     /// Re-focuses the terminal surface, then runs `prompt` on the main queue. Shared by the
     /// pane, terminal title and tab title renames; the per-rename trailing call stays at the site.
     private func restoreSurfaceFocusThen(_ prompt: @escaping @MainActor () -> Void) {
-        suppressSurfaceRefocusOnDismiss = true
         DispatchQueue.main.async {
             if let window = surfaceView.window {
                 window.makeFirstResponder(surfaceView)
