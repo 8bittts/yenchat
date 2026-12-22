@@ -184,8 +184,12 @@ final class TabSidebarObservationSession {
             surface.$focusInstant.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             surface.$pwd.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             surface.agentWorkingDirectoryState.$report.dropFirst().map { _ in () }.eraseToAnyPublisher(),
-            surface.$progressReport.dropFirst().map { _ in () }.eraseToAnyPublisher(),
-            surface.$bell.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            // A key press clears the bell and a program repeats its report,
+            // mostly to the value they already have.
+            surface.$progressReport
+                .removeDuplicates { $0?.state == $1?.state && $0?.progress == $1?.progress }
+                .dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            surface.$bell.removeDuplicates().dropFirst().map { _ in () }.eraseToAnyPublisher(),
         ]
         let changes = metadataChanges
         Publishers.MergeMany(publishers)
