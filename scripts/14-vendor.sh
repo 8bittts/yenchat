@@ -269,8 +269,8 @@ preflight_check_zig_version() {
 }
 
 # Check the documented rollback ledger for commit ranges that overlap the
-# current compare range (`current_commit...main`). In `--check` mode this
-# surfaces a warning only; in update mode it blocks unless explicitly bypassed.
+# current compare range (`current_commit...main`). A hit is a warning;
+# YEN_VENDOR_BLOCK_ON_ROLLBACK=1 makes it block an update.
 preflight_check_rollback_history() {
     local current_commit="$1"
     local audit_file="$REPO_ROOT/_docs/04-security.md"
@@ -533,7 +533,6 @@ validate_ghostty_provenance_metadata() {
 
 fetch_latest_tag() {
     local repo="$1"
-    local require_assets="${2:-false}"
     local url
     local http_code
     local body
@@ -552,27 +551,25 @@ fetch_latest_tag() {
         return 0
     fi
 
-    if [ "$require_assets" = true ]; then
-        local latest_asset_count
-        latest_asset_count=$(echo "$body" | python3 -c "import json,sys; print(len(json.load(sys.stdin).get('assets', [])))" 2>/dev/null || echo "0")
-        if [ "${latest_asset_count:-0}" -eq 0 ]; then
-            local releases_http_code
-            local releases_body
-            github_api_get "https://api.github.com/repos/$repo/releases?per_page=5"
-            releases_http_code="$GITHUB_API_RESPONSE_HTTP_CODE"
-            releases_body="$GITHUB_API_RESPONSE_BODY"
+    local latest_asset_count
+    latest_asset_count=$(echo "$body" | python3 -c "import json,sys; print(len(json.load(sys.stdin).get('assets', [])))" 2>/dev/null || echo "0")
+    if [ "${latest_asset_count:-0}" -eq 0 ]; then
+        local releases_http_code
+        local releases_body
+        github_api_get "https://api.github.com/repos/$repo/releases?per_page=5"
+        releases_http_code="$GITHUB_API_RESPONSE_HTTP_CODE"
+        releases_body="$GITHUB_API_RESPONSE_BODY"
 
-            if [ "$releases_http_code" = "200" ]; then
-                LATEST_TAG_VALUE=$(echo "$releases_body" | python3 -c "import json,sys
+        if [ "$releases_http_code" = "200" ]; then
+            LATEST_TAG_VALUE=$(echo "$releases_body" | python3 -c "import json,sys
 releases=json.load(sys.stdin)
 for release in releases:
     if release.get('assets') and release.get('tag_name'):
         print(release.get('tag_name'))
         break
 " 2>/dev/null || echo "")
-                if [ -n "$LATEST_TAG_VALUE" ]; then
-                    return 0
-                fi
+            if [ -n "$LATEST_TAG_VALUE" ]; then
+                return 0
             fi
         fi
     fi
@@ -623,7 +620,7 @@ prefetch_binary_latest_tag() {
     local key="$1"
     local repo="$2"
 
-    fetch_latest_tag "$repo" "true"
+    fetch_latest_tag "$repo"
     write_vendor_status_prefetch "$key" "$LATEST_TAG_HTTP_CODE" "$LATEST_TAG_VALUE"
 }
 
@@ -754,8 +751,6 @@ process_binary_vendor() {
     local version_file="$7"
     local binary_path="$8"
     local script_path="$9"
-    local latest_tag_override="${10:-}"
-    local pinned_reason="${11:-}"
 
     if [ -n "$TARGET" ] && [ "$TARGET" != "$key" ]; then
         return
@@ -780,10 +775,6 @@ process_binary_vendor() {
         echo "  Current: $current (no baseline file)"
     else
         echo "  ! Not vendored"
-    fi
-
-    if [ -n "$pinned_reason" ]; then
-        echo "  Policy: $pinned_reason"
     fi
 
     local installed_version=""
@@ -839,16 +830,13 @@ process_binary_vendor() {
         return
     fi
 
-    local latest="$latest_tag_override"
-    if [ -z "$latest" ]; then
-        if load_vendor_status_prefetch "$key"; then
-            LATEST_TAG_HTTP_CODE="$PREFETCH_STATUS_HTTP_CODE"
-            LATEST_TAG_VALUE="$PREFETCH_STATUS_VALUE"
-        else
-            fetch_latest_tag "$repo" "true"
-        fi
-        latest="$LATEST_TAG_VALUE"
+    if load_vendor_status_prefetch "$key"; then
+        LATEST_TAG_HTTP_CODE="$PREFETCH_STATUS_HTTP_CODE"
+        LATEST_TAG_VALUE="$PREFETCH_STATUS_VALUE"
+    else
+        fetch_latest_tag "$repo"
     fi
+    local latest="$LATEST_TAG_VALUE"
 
     if [ -z "$latest" ]; then
         handle_latest_tag_unavailable
