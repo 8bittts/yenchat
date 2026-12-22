@@ -119,8 +119,10 @@ Settings also reads the other config files the engine loads, in the engine's ord
 The engine resolves a relative path from the folder of the file that holds it, so Settings makes each one absolute as it reads (`ManagedConfigFile.readWithAbsolutePaths`).
 The Shortcuts pane reads `config.yen` alone.
 A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
-Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, and Settings writes the simple `global:` line of an action it changes again, with its prefix.
-A save rewrites only the shortcuts changed in the panel, so every line of another action stays as written, also one added or edited by hand while Settings is open (`SettingsKeybindStore.merged(into:)`, `tests/517-settings-shortcut-writes.test.ts`).
+Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, but a remap replaces every binding of its own action.
+When the panel changes an action, Settings writes its simple `global:` line again and keeps the prefix, unless the change turns the Quick Terminal's any-app switch off.
+A save rewrites only the shortcuts changed in the panel, so every line of another action keeps its text, also one added or edited by hand while Settings is open (`SettingsKeybindStore.merged(into:)`, `tests/517-settings-shortcut-writes.test.ts`).
+Restore Default Shortcuts is the exception: it also removes a remap that was added by hand.
 Every unbind line precedes every bind line, so two swapped shortcuts both work.
 Preferences outside `config.yen` live in `UserDefaults` under `com.yenchat.yen.*` and `YENNotification*` (see `SettingsPreferenceTypes.swift`).
 `WindowBorderPreferences.table` and `WorkspacePreferences.table` (`StoredPreferenceTable`) declare each border and workspace key once: its field, reader, stored form and registered default.

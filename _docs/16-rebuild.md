@@ -748,8 +748,9 @@ lima delete --tty=false --force yen-rh-base
 
 `98` gives the candidate the config files that a user can have, broken ones among them, in one clone.
 It reads each fixture of `lib/guest-config.ts` with `+validate-config` and `+show-config`, then launches the app on it.
+One more launch starts on the preferences of an older version, with no config file.
 Each fixture has its own expected result.
-A run fails when a reader dies, a bad line is not named, a good line is lost, or a launch crashes, opens no pane or changes a user's line.
+A run fails when a reader dies, a bad line is not named, a good line is lost, or a launch crashes, opens no pane, asks to install developer tools or changes a line other than a theme that does not load.
 
 ```bash
 bun scripts/rebuild/98-guest-config.ts --run <guest arguments> --tar <dir>/YEN-signed.tar
