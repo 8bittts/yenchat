@@ -46,7 +46,7 @@ enum SettingsConfigurationReset {
         workspace: WorkspacePreferenceState,
         dictation: SettingsConfigurationRollbackState.DictationState
     ) -> SettingsConfigurationRollbackState {
-        let fileExists = FileManager.default.fileExists(atPath: configPath)
+        let fileExists = ManagedConfigFile.exists(configPath)
         let contents = fileExists
             ? (try? String(contentsOfFile: configPath, encoding: .utf8))
             : nil

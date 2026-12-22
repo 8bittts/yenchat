@@ -12,6 +12,11 @@ enum ManagedConfigFileError: LocalizedError {
 
 /// Reads and writes `config.yen` for every writer in the app.
 enum ManagedConfigFile {
+    /// True for a link too, also when the file it points to is missing.
+    static func exists(_ path: String) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: path)) != nil
+    }
+
     /// The file's text with `\n` line ends, or nil when there is no file. An
     /// existing file that cannot be read throws, so no caller replaces it.
     static func read(_ path: String) throws -> String? {
@@ -19,7 +24,7 @@ enum ManagedConfigFile {
             return try String(contentsOfFile: path, encoding: .utf8)
                 .replacingOccurrences(of: "\r\n", with: "\n")
         } catch {
-            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            guard exists(path) else { return nil }
             throw ManagedConfigFileError.unreadable(
                 name: (path as NSString).lastPathComponent,
                 reason: error.localizedDescription
