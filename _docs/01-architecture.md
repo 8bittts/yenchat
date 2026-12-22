@@ -115,6 +115,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - `PersistentSessionReaper` ends orphans: UUID-named sessions with no client that no terminal window holds.
   It runs only in an app whose preference is on, so a Debug build or test host sharing the socket directory never ends the release app's sessions.
   It sweeps 30 seconds after launch and every 10 minutes, and ends an orphan only after watching it orphaned for 24 hours without a gap: a sweep more than three intervals after the last one restarts observation, because a session detached while YEN was quit was never watched.
+  A sweep starts no process while a window holds every session (`tests/680-reaper-sweep-processes.test.ts`).
 
 ### Remote attach
 

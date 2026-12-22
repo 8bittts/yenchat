@@ -168,13 +168,14 @@ enum PersistentSessionReaper {
         guard FileManager.default.fileExists(atPath: directory) else { return }
         let grace = positive(UserDefaults.standard.double(forKey: graceDefaultsKey)) ?? defaultOrphanGrace
         let interval = positive(UserDefaults.standard.double(forKey: intervalDefaultsKey)) ?? defaultInterval
+        let held = Set(heldPaneIDs())
 
         Task.detached(priority: .utility) {
             PersistentSessions.secureSocketDirectory(directory)
             cleanRecoveryFiles(in: directory, bundled: zmx)
             guard let helper = Bundle.main.path(forResource: "list-pane-sessions", ofType: "sh", inDirectory: "lib"),
-                  let sessions = await listSessions(in: directory, helper: helper, zmx: zmx) else { return }
-            let owners = PersistentSessions.owners(socketDirectory: directory)
+                  let sessions = await listSessions(in: directory, held: held, helper: helper, zmx: zmx) else { return }
+            let owners = sessions.isEmpty ? [:] : PersistentSessions.owners(socketDirectory: directory)
             let kill: [String] = await MainActor.run {
                 guard !PersistentSessions.isTerminating else { return [] }
                 if !adoptedThisLaunch {
@@ -217,7 +218,10 @@ enum PersistentSessionReaper {
     }
 
     /// Nil when the listing failed; status 2 means only some builds answered.
-    nonisolated static func listSessions(in directory: String, helper: String, zmx: String) async -> [Session]? {
+    /// With every session in a window there is no orphan to look for, so the
+    /// usual sweep starts no process.
+    nonisolated static func listSessions(in directory: String, held: Set<UUID>, helper: String, zmx: String) async -> [Session]? {
+        guard !held.isSuperset(of: PersistentSessions.liveSessionIDs(socketDirectory: directory)) else { return [] }
         let listing = await run("/bin/bash", [helper, directory, zmx], in: directory)
         guard listing.status == 0 || listing.status == 2 else { return nil }
         return parseList(String(decoding: listing.stdout, as: UTF8.self))
