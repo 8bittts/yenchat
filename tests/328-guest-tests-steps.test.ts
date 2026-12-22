@@ -13,7 +13,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { sha256 } from "../scripts/lib/rebuild-data";
 import { expectOf } from "../scripts/rebuild/119-guest-tests";
 import { keyValues } from "../scripts/rebuild/lib/guest-remote";
@@ -28,8 +28,10 @@ import {
 	gtFindings,
 	gtSteps,
 	manifestText,
+	productFiles,
 	productMapText,
 	recordFrom,
+	treePathOf,
 } from "../scripts/rebuild/lib/guest-tests";
 
 // The guest steps of the reference-test run (`_docs/16-rebuild.md` →
@@ -324,11 +326,40 @@ describe("the manifest check in the guest", () => {
 });
 
 describe("a run of the tree, tests and after steps on the checkout's product files", () => {
-	// The staged folder holds the checkout's product files at their bundle
-	// paths; the candidate manifest has the same digests (tests/329).
+	// The bundle paths of the checkout's files, so no candidate record is read.
+	const tracked = spawnSync("git", ["ls-files", "-z"], {
+		cwd: ROOT,
+		encoding: "utf8",
+	}).stdout.split("\0");
+	const bundled = (tree: string) =>
+		[
+			`Contents/Resources/${tree.replace(/^yen-cli\//, "")}`,
+			`Contents/Resources/Notices/${basename(tree)}`,
+			"Contents/Resources/YENMenuMark.svg",
+			"Contents/Resources/yen/version.json",
+		].find((bundle) => treePathOf(bundle) === tree);
+	const expected = {
+		...expectOf(ROOT),
+		product: productFiles(
+			tracked.flatMap((tree) => {
+				const path = bundled(tree);
+				return path
+					? [
+							{
+								path,
+								type: "file",
+								sha256: sha256(readFileSync(join(ROOT, tree))),
+							},
+						]
+					: [];
+			}),
+		),
+	};
+
+	// The staged folder holds the checkout's product files at their bundle paths.
 	function stage(base: string, files: string[]): GtWhere {
 		const w = where(base);
-		const product = expectOf(ROOT).product;
+		const { product } = expected;
 		const G = w.dir;
 		mkdirSync(join(G, "tools/bin"), { recursive: true });
 		symlinkSync(process.execPath, join(G, "tools/bin/bun"));
@@ -393,7 +424,7 @@ describe("a run of the tree, tests and after steps on the checkout's product fil
 		expect(failed).toEqual([...CONTROL_FAILS].sort());
 		expect(r.files[0]?.tests.length).toBeGreaterThan(20);
 		expect(r.files[0]?.exit).toBe(1);
-		const findings = gtFindings(r, expectOf(ROOT));
+		const findings = gtFindings(r, expected);
 		// The product differs in the one control file only, so no product finding names another file.
 		expect(
 			findings.filter(
@@ -404,7 +435,7 @@ describe("a run of the tree, tests and after steps on the checkout's product fil
 			false,
 		);
 		expect(r.product[CONTROL_FILE]).not.toBe(
-			expectOf(ROOT).product.find((p) => p.tree === CONTROL_FILE)?.sha256,
+			expected.product.find((p) => p.tree === CONTROL_FILE)?.sha256,
 		);
 	}, 300_000);
 
@@ -415,7 +446,7 @@ describe("a run of the tree, tests and after steps on the checkout's product fil
 		expect(r.files[0]?.tests.length).toBeGreaterThan(5);
 		expect(r.files[0]?.tests.every((t) => t.result === "passed")).toBe(true);
 		expect(gtFacts(r).find((f) => f.fact === file)?.holds).toBe(true);
-		const findings = gtFindings(r, expectOf(ROOT));
+		const findings = gtFindings(r, expected);
 		expect(findings.filter((f) => f.includes("product"))).toEqual([]);
 	}, 300_000);
 });

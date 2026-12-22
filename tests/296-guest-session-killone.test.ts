@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, readRegistry } from "../scripts/lib/rebuild-data";
 import {
@@ -243,6 +243,15 @@ describe("the session-case row set", () => {
 	const all = Object.keys(SESSION_RUNS).flatMap((run) =>
 		judge(good(run), planOf(run)),
 	);
+
+	test("names no fact that neither a run judges nor a committed row holds", () => {
+		const held = readFileSync(join(ROOT, "rebuild", spec.file), "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => (JSON.parse(line) as { fact: string }).fact);
+		const known = new Set([...all.map((f) => f.fact), ...held]);
+		expect(must(enums.fact).filter((f) => !known.has(f))).toEqual([]);
+	});
 
 	test("names every fact and stage a declared run judges", () => {
 		const missing = (field: string, values: string[]) =>

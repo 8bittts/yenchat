@@ -37,6 +37,7 @@ import {
 	OFFLINE_RECORD,
 	type OfflineRecord,
 	offlineRows,
+	PRODUCT_ROOTS,
 	type SideRun,
 	scratchIndex,
 	strangers,
@@ -183,7 +184,12 @@ describe("the files that ran are a bundle's", () => {
 
 	test("every product file of this tree is in the candidate's bundle", () => {
 		const product = currentProduct(root);
-		expect(product.size).toBeGreaterThan(50);
+		// The files are read by git; each root that ships must give some.
+		for (const r of PRODUCT_ROOTS)
+			expect(
+				[...product.keys()].filter((p) => p === r || p.startsWith(`${r}/`)),
+				r,
+			).not.toEqual([]);
 		expect(strangers(product, bundleDigests(root))).toEqual([]);
 	});
 });

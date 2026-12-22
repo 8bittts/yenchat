@@ -5,11 +5,21 @@
 // that leaves the roster leaves this check with it.
 
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import {
 	commitVendorPins,
+	digestTree,
 	VENDOR_ROSTER,
 	vendoredPinFindings,
 	vendoredPinsSha256,
@@ -18,6 +28,7 @@ import {
 import { mustRun } from "../scripts/rebuild/lib/host";
 
 const repoRoot = join(import.meta.dir, "..");
+const VENDOR = join(repoRoot, "yen-terminal/customizations/vendor");
 const A = "a".repeat(64);
 const B = "b".repeat(64);
 
@@ -109,6 +120,34 @@ describe("the vendored folder against its pins", () => {
 			"vendored gone/.version has no pin",
 			"vendored gone/gone has no pin",
 		]);
+	});
+
+	test("the vendored binaries on this disk pass, and one changed byte in any of them fails", () => {
+		const real = commitVendorPins(repoRoot, "HEAD");
+		const dir = mkdtempSync(join(tmpdir(), "yen-vendored-"));
+		try {
+			for (const [path] of real) {
+				mkdirSync(dirname(join(dir, path)), { recursive: true });
+				copyFileSync(join(VENDOR, path), join(dir, path));
+			}
+			expect(vendoredPinFindings(real, digestTree(dir))).toEqual([]);
+			for (const [path, digest] of real) {
+				const file = join(dir, path);
+				const bytes = readFileSync(file);
+				const changed = Buffer.from(bytes);
+				changed.writeUInt8(
+					changed.readUInt8(changed.length - 1) ^ 1,
+					changed.length - 1,
+				);
+				writeFileSync(file, changed);
+				expect(vendoredPinFindings(real, digestTree(dir))).toEqual([
+					`vendored ${path} has digest ${sha256(changed)}, its pin is ${digest}`,
+				]);
+				writeFileSync(file, bytes);
+			}
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	test("the pins' digest is of the path-to-digest pairs only", () => {
