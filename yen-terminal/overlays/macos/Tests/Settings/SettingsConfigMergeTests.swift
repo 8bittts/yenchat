@@ -1891,6 +1891,22 @@ struct SettingsConfigMergeTests {
         #expect(written.hasPrefix(fixture.contents))
     }
 
+    /// The engine ends a line at a line feed only, so what follows another
+    /// separator in a comment is still the comment.
+    @Test func aSaveNeverSplitsALineTheEngineReadsAsOne() throws {
+        let controller = SettingsController.shared
+        let comments = ["\u{2028}", "\u{2029}", "\u{85}", "\u{0B}", "\u{0C}", "\r"]
+            .map { "# sizes\($0)font-size = 40" }
+            .joined(separator: "\n")
+        let fixture = try makeRawPreservationFixture(controller, contents: "font-size = 12\n" + comments)
+        defer { fixture.restore() }
+
+        #expect(controller.fontSize == 12)
+        controller.cursorBlink.toggle()
+
+        #expect(controller.currentManagedSurfaceConfigContentsForTesting().hasPrefix(fixture.contents))
+    }
+
     @Test func aConfigFileThatCannotBeReadIsNeverReplaced() throws {
         let controller = SettingsController.shared
         let fixture = try makeRawPreservationFixture(controller)

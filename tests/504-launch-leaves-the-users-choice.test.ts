@@ -122,6 +122,21 @@ describe("the theme line at launch", () => {
 	});
 });
 
+// Only a line feed ends a line for the engine (`LineIterator` in `cli/args.zig`).
+// Text after another separator in a comment is still the comment.
+test.each([
+	["a line separator", "\u2028"],
+	["a paragraph separator", "\u2029"],
+	["a next line", "\u0085"],
+	["a form feed", "\f"],
+	["a vertical tab", "\v"],
+	["a carriage return", "\r"],
+])("a repaired theme line leaves %s in a comment alone", (_name, separator) => {
+	const note = `# sizes${separator}font-size = 40\n`;
+	const { text } = launch(`theme = Gone\n${note}`, () => {});
+	expect(text).toBe(`theme = YEN\n${note}`);
+});
+
 test("a read-only config is not written at launch", () => {
 	const { path, text } = launch("font-size = 15\n", (_yen, config) =>
 		chmodSync(config, 0o444),
