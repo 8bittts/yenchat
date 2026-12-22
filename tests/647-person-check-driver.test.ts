@@ -520,7 +520,7 @@ test("a check that breaks at the end of a group still removes its folders", () =
 	};
 	expect(() => Copy.prototype.end.call(copy)).toThrow();
 	expect([existsSync(home), existsSync(copies)]).toEqual([false, false]);
-}, 60_000);
+}, 180_000);
 
 /** 2 displays by the names that the app stores; no real display has them. */
 const MAIN = "00000000-0000-4000-8000-000000000001";

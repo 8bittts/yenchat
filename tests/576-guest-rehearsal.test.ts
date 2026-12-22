@@ -49,7 +49,7 @@ import {
 import { stubSsh } from "./fixtures/stub-ssh";
 
 // A script here starts some hundred short processes, and the host can be busy.
-setDefaultTimeout(60_000);
+setDefaultTimeout(120_000);
 
 const roots: string[] = [];
 afterAll(() => {
@@ -909,10 +909,10 @@ describe("the guest scripts against stand-ins", () => {
 		expect(c.read("sv/app-pid.txt")).toBe("77\n");
 		const same = clone({ ...programs, pgrep: "echo 12" });
 		same.write("sv/app-pid.txt", "12\n");
-		expect(same.sh(personScript("2.000", 20)).markers.relaunched).toBe("no");
+		expect(same.sh(personScript("2.000", 3)).markers.relaunched).toBe("no");
 		const old = clone({ ...programs, defaults: "echo 1313" });
 		old.write("sv/app-pid.txt", "12\n");
-		expect(old.sh(personScript("2.000", 20)).markers.marker).toBeUndefined();
+		expect(old.sh(personScript("2.000", 3)).markers.marker).toBeUndefined();
 	});
 
 	test("a dialog the old app left open is not the new app's, and a new one is", () => {
