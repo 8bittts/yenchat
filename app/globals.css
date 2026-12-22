@@ -1797,6 +1797,7 @@ details[open] > summary .ph-disclosure:after {
 	border-top: 1px solid var(--ph-line);
 }
 .ph-wallpaper h3 {
+	font-weight: 520;
 	font-size: clamp(30px, 3vw, 52px);
 	line-height: 1.06;
 	letter-spacing: -0.05em;
