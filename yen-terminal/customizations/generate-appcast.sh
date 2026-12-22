@@ -43,9 +43,7 @@ if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
     exit 1
 fi
 
-# Format version for filename using shared utility
-VERSION_FILENAME=$(get_version_filename "$VERSION")
-DMG_FILENAME="yen-${VERSION_FILENAME}.dmg"
+DMG_FILENAME=$(get_dmg_filename "$VERSION")
 DMG_FILE="$RELEASE_DIR/$DMG_FILENAME"
 SIGN_TOOL="$REPO_ROOT/tools/sparkle/bin/sign_update"
 
@@ -66,7 +64,6 @@ if ! "$REPO_ROOT/tools/sparkle/bin/generate_keys" -p >/dev/null 2>&1; then
     exit 1
 fi
 
-# Extract version info from version.json (jq when available, grep/sed fallback).
 RELEASE_DATE=$(get_version_json_string "$VERSION_JSON" "releaseDate")
 MIN_OS=$(get_version_json_string "$VERSION_JSON" "minOS")
 NOTES=$(get_version_json_string "$VERSION_JSON" "notes")

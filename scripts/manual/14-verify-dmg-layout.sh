@@ -201,8 +201,7 @@ if [ -z "$DMG_PATH" ]; then
         exit 1
     fi
     VERSION=$(get_version "$VERSION_JSON")
-    VERSION_FILENAME=$(get_version_filename "$VERSION")
-    DMG_PATH="$RELEASE_DIR/yen-${VERSION_FILENAME}.dmg"
+    DMG_PATH="$RELEASE_DIR/$(get_dmg_filename "$VERSION")"
 fi
 
 echo ""

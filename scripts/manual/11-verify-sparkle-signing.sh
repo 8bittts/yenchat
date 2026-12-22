@@ -30,8 +30,7 @@ if [ -f "$VERSION_JSON" ]; then
     VERSION=$(get_version "$VERSION_JSON")
 
     if [ -n "$VERSION" ] && [ "$VERSION" != "null" ]; then
-        VERSION_FILENAME=$(get_version_filename "$VERSION")
-        DMG_FILENAME="yen-${VERSION_FILENAME}.dmg"
+        DMG_FILENAME=$(get_dmg_filename "$VERSION")
         DMG_FILE="$RELEASE_DIR/$DMG_FILENAME"
     else
         echo "ERROR: Could not extract version from version.json"

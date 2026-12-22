@@ -69,8 +69,8 @@ fi
 
 NEW_VER="${1:-$(printf '%s\n' "$VERSIONS" | tail -1)}"
 OLD_VER="${2:-$(printf '%s\n' "$VERSIONS" | tail -2 | head -1)}"
-NEW_DMG="yen-$(get_version_filename "$NEW_VER").dmg"
-OLD_DMG="yen-$(get_version_filename "$OLD_VER").dmg"
+NEW_DMG=$(get_dmg_filename "$NEW_VER")
+OLD_DMG=$(get_dmg_filename "$OLD_VER")
 echo "  Delta source: ${OLD_DMG} -> ${NEW_DMG}"
 
 mkdir -p "$SCRATCH/archives"
