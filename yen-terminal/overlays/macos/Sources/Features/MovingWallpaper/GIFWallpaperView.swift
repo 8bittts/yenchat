@@ -21,15 +21,10 @@ final class GIFWallpaperView: NSView, WallpaperContentView {
     var isPlaybackPaused = false {
         didSet {
             guard isPlaybackPaused != oldValue else { return }
-            if isPlaybackPaused {
-                // Keep the last frame up so a pause does not flash the desktop
-                // through an empty layer.
-                animation?.cancel()
-            } else if let currentURL {
-                // A resumed GIF restarts from the first frame; the last frame
-                // stays visible until then.
-                loadGIF(url: currentURL)
-            }
+            // A pause stops the animation after its next frame, so a GIF paused
+            // right after its load still shows one. A resumed GIF restarts from
+            // the first frame; the last frame stays visible until then.
+            if !isPlaybackPaused, let currentURL { loadGIF(url: currentURL) }
         }
     }
 
@@ -78,7 +73,6 @@ final class GIFWallpaperView: NSView, WallpaperContentView {
     func loadGIF(url: URL) {
         currentURL = url
         animation?.cancel()
-        let firstFrameOnly = isPlaybackPaused
         animation = Task.detached(priority: .utility) { [weak self] in
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
                 await self?.fail(url)
@@ -97,7 +91,7 @@ final class GIFWallpaperView: NSView, WallpaperContentView {
                     await self?.fail(url)
                     return
                 }
-                guard await self?.present(surface) == true, !firstFrameOnly, frameCount > 1 else { return }
+                guard await self?.present(surface) == true, frameCount > 1 else { return }
                 // Time frames from a running deadline so decode time does not
                 // slow the animation; start over after falling behind.
                 nextFrame = max(nextFrame + .seconds(Self.frameDelay(of: source, at: index)), clock.now)
@@ -147,8 +141,8 @@ final class GIFWallpaperView: NSView, WallpaperContentView {
         return delay
     }
 
-    /// Show a decoded frame. Returns false once this animation was canceled,
-    /// so a frame decoded for an old GIF never replaces the new one.
+    /// Show a decoded frame, and return whether the next one should follow. A
+    /// frame decoded for an old GIF never replaces the new one.
     private func present(_ surface: IOSurface) -> Bool {
         guard !Task.isCancelled else { return false }
         // No implicit CALayer fade between frames (it looks like tearing).
@@ -156,7 +150,7 @@ final class GIFWallpaperView: NSView, WallpaperContentView {
         CATransaction.setDisableActions(true)
         imageLayer?.contents = surface
         CATransaction.commit()
-        return true
+        return !isPlaybackPaused
     }
 
     private func fail(_ url: URL) {

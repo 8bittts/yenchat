@@ -13,7 +13,7 @@ import { join } from "node:path";
 const root = mkdtempSync(join(tmpdir(), "yen-wallpaper-gif-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-test("a GIF paused right after its load still shows its first frame", () => {
+test("a paused GIF shows a frame, also right after its load, and does not move", () => {
 	const gif = join(root, "one.gif");
 	writeFileSync(
 		gif,
@@ -27,6 +27,7 @@ test("a GIF paused right after its load still shows its first frame", () => {
 		main,
 		`import AppKit
 import AVFoundation
+import ImageIO
 @MainActor protocol WallpaperContentView: NSView { var isPlaybackPaused: Bool { get set } }
 MainActor.assumeIsolated {
     @MainActor func shows(
@@ -39,6 +40,35 @@ MainActor.assumeIsolated {
         RunLoop.main.run(until: Date().addingTimeInterval(1))
         return view.layer!.sublayers![0].contents != nil
     }
+    /// A GIF of 2 frames, 0.05 seconds each. Whether its picture changes in the second after the change settled.
+    @MainActor func moves(_ change: @MainActor (GIFWallpaperView) -> Void) -> Bool {
+        let file = URL(filePath: CommandLine.arguments[1] + ".two.gif")
+        let writer = CGImageDestinationCreateWithURL(file as CFURL, "com.compuserve.gif" as CFString, 2, nil)!
+        for gray in [0.0, 1.0] {
+            let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.setFillColor(gray: gray, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            CGImageDestinationAddImage(writer, context.makeImage()!,
+                [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFUnclampedDelayTime: 0.05]] as CFDictionary)
+        }
+        CGImageDestinationFinalize(writer)
+        let view = GIFWallpaperView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+        view.loadGIF(url: file)
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        change(view)
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        var frames: [ObjectIdentifier] = []
+        for _ in 0..<20 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            let frame = ObjectIdentifier(view.layer!.sublayers![0].contents as AnyObject)
+            if frames.last != frame { frames.append(frame) }
+        }
+        return frames.count > 1
+    }
+    print("moves while playing", moves { _ in })
+    print("moves while paused", moves { $0.isPlaybackPaused = true })
+    print("moves after a resume", moves { $0.isPlaybackPaused = true; $0.isPlaybackPaused = false })
     print("playing", shows({ _ in }, { _ in }))
     print("paused before the load", shows({ $0.isPlaybackPaused = true }, { _ in }))
     print("paused after the load", shows({ _ in }, { $0.isPlaybackPaused = true }))
@@ -68,6 +98,9 @@ MainActor.assumeIsolated {
 	const ran = spawnSync(binary, [gif], { encoding: "utf8" });
 	expect(ran.status, ran.stderr).toBe(0);
 	expect(ran.stdout.trim().split("\n")).toEqual([
+		"moves while playing true",
+		"moves while paused false",
+		"moves after a resume true",
 		"playing true",
 		"paused before the load true",
 		"paused after the load true",
