@@ -11,7 +11,6 @@
 {"evidence":"source-inspected","file":"scripts/manual/26-sync-theme-catalog.sh","id":"EMC-26-sync-theme-catalog.sh","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/27-run-settings-memory-benchmark.sh","id":"EMC-27-run-settings-memory-benchmark.sh","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/28-run-file-browser-preview-benchmark.sh","id":"EMC-28-run-file-browser-preview-benchmark.sh","owner":"_docs/09-quality.md"}
-{"evidence":"source-inspected","file":"scripts/manual/29-run-settings-hitch-benchmark.sh","id":"EMC-29-run-settings-hitch-benchmark.sh","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/30-check-outline-corners.py","id":"EMC-30-check-outline-corners.py","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/31-check-pane-top.py","id":"EMC-31-check-pane-top.py","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/32-check-pane-clearance.py","id":"EMC-32-check-pane-clearance.py","owner":"_docs/09-quality.md"}
