@@ -253,9 +253,13 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         // Full screen fills the display the window is on, so go to the parent's first.
-        if let screen = parent?.screen {
-            c.window?.setFrameOrigin(screen.visibleFrame.origin)
-            c.window?.center()
+        // Only full screen loads the window this early.
+        func goFullscreen(mode: FullscreenMode) {
+            if let screen = parent?.screen {
+                c.window?.setFrameOrigin(screen.visibleFrame.origin)
+                c.window?.center()
+            }
+            c.toggleFullscreen(mode: mode)
         }
 
         if let parent, parent.yenIsEffectivelyFullscreen {
@@ -264,19 +268,19 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             // behavior of macOS apps where new windows create tabs when in native
             // fullscreen but this is how we've always done it. This matches iTerm2
             // behavior.
-            c.toggleFullscreen(mode: .native)
+            goFullscreen(mode: .native)
         } else if let fullscreenMode = yen.config.windowFullscreen {
             switch fullscreenMode {
             case .native:
                 // Native has to be done immediately so that our stylemask contains
                 // fullscreen for the logic later in this method.
-                c.toggleFullscreen(mode: .native)
+                goFullscreen(mode: .native)
 
             case .nonNative, .nonNativeVisibleMenu, .nonNativePaddedNotch:
                 // If we're non-native then we have to do it on a later loop
                 // so that the content view is setup.
                 DispatchQueue.main.async {
-                    c.toggleFullscreen(mode: fullscreenMode)
+                    goFullscreen(mode: fullscreenMode)
                 }
             }
         }

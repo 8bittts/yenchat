@@ -549,6 +549,7 @@ final class TerminalController {
     static func open(_ yen: App, withParent explicitParent: NSWindow?) -> NSScreen? {
         let c = TerminalController(NSWindow(NSRect(x: 0, y: 0, width: 800, height: 632)))
 ${lines(newWindowCode, "        let parent: NSWindow? = explicitParent", "        c.scheduleInitialPresentation {").replace("parent?.windowController as?", "nil as TerminalController? as?")}
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         return c.filled
     }
 }`,
@@ -558,12 +559,14 @@ let configured = TerminalController.App(config: .init(windowFullscreen: .native)
 let plain = TerminalController.App(config: .init(windowFullscreen: nil))
 say("full-screen-parent", TerminalController.open(plain, withParent: NSWindow(desk.frame)))
 say("full-screen-by-config", TerminalController.open(configured, withParent: NSWindow(NSRect(x: -1500, y: 200, width: 800, height: 600))))
+say("full-screen-with-a-notch-by-config", TerminalController.open(TerminalController.App(config: .init(windowFullscreen: .nonNativePaddedNotch)), withParent: NSWindow(NSRect(x: -1500, y: 200, width: 800, height: 600))))
 say("first-window", TerminalController.open(configured, withParent: nil))
 `,
 	);
 	expect(output).toEqual([
 		"full-screen-parent desk",
 		"full-screen-by-config desk",
+		"full-screen-with-a-notch-by-config desk",
 		"first-window laptop",
 	]);
 }, 300_000);
