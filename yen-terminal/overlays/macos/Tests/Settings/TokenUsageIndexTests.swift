@@ -178,16 +178,11 @@ struct TokenUsageIndexTests {
         {"timestamp":\(instant.timeIntervalSince1970),"_meta":{"eventId":"turn"},"params":{"sessionId":"session","update":{"sessionUpdate":"turn_completed","prompt_id":"prompt","usage":{"modelUsage":{"one":{"inputTokens":5,"outputTokens":1}}}}}}
         {"timestamp":\(instant.timeIntervalSince1970),"_meta":{"eventId":"turn"},"params":{"sessionId":"session","update":{"sessionUpdate":"turn_completed","prompt_id":"prompt","usage":{"modelUsage":{"two":{"inputTokens":7,"outputTokens":3}}}}}}
         """)
-        try write(".local/share/opencode/log/opencode.log", """
-        timestamp=\(stamp) id=undefined session.id=session-1 tokens.input=4.0 tokens.output=1 model=sample
-        timestamp=\(stamp) id=undefined session.id=session-2 tokens.input=4.0 tokens.output=1 model=sample
-        """)
         let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
         let counts = try index.read(now: instant, tools: Set(TokenTool.allCases))
         #expect(counts[.claude] == 14)
         #expect(counts[.codex] == 154)
         #expect(counts[.grok] == 16)
-        #expect(counts[.openCode] == 10)
     }
 
     @Test func todayCountsSurvivePartialLinesReplayAndRotation() throws {

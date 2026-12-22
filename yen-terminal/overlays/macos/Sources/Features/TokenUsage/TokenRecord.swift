@@ -13,7 +13,7 @@ enum TokenTool: String, CaseIterable, Sendable {
         return home.appendingPathComponent(paths[self]!)
     }
 
-    /// The reader parses only the lines that hold one of these, or every line when there are none.
+    /// The reader parses only the lines that hold one of these. OpenCode keeps a database instead of lines.
     var markers: [String] {
         switch self {
         case .claude: return ["\"usage\""]
@@ -26,12 +26,7 @@ enum TokenTool: String, CaseIterable, Sendable {
     /// A line over this size is skipped without being held in memory. Usage records are small: in
     /// 6.8 GB of real records the largest was 163 KB for Claude Code, whose record carries the reply,
     /// and under 1 KB for Codex and Grok, whose compaction and image records reach many megabytes.
-    var recordLimit: Int {
-        switch self {
-        case .claude, .openCode: return 8 * 1024 * 1024
-        case .codex, .grok: return 1024 * 1024
-        }
-    }
+    var recordLimit: Int { self == .claude ? 8 * 1024 * 1024 : 1024 * 1024 }
 
     /// Grok's shell log, beside its sessions folder: it records each model request as it finishes,
     /// while a session's record counts a turn only once the whole turn completes.
@@ -44,7 +39,7 @@ enum TokenTool: String, CaseIterable, Sendable {
         case .claude: return url.pathExtension == "jsonl"
         case .codex: return url.lastPathComponent.hasPrefix("rollout-") && url.pathExtension == "jsonl"
         case .grok: return url.lastPathComponent == "updates.jsonl"
-        case .openCode: return url.lastPathComponent == "opencode.log"
+        case .openCode: return ["opencode.db", "opencode.db-wal"].contains(url.lastPathComponent)
         }
     }
 }
@@ -121,8 +116,7 @@ struct TokenRecord {
         switch tool {
         case .claude: return claude(bytes, day: day).map { [$0] } ?? []
         case .grok: return grok(bytes, day: day).map { var record = $0; record.project = source.project; record.session = source.session; return record }
-        case .openCode: return openCode(bytes, day: day).map { [$0] } ?? []
-        case .codex: return []
+        case .codex, .openCode: return []
         }
     }
 
@@ -180,19 +174,5 @@ struct TokenRecord {
             return models.compactMap { name, raw in (raw as? Object).map { record($0, message: key(id, name.isEmpty ? "grok" : name)) } }
         }
         return [record(usage, message: id)]
-    }
-
-    private static func openCode(_ bytes: Data, day: DateInterval) -> Self? {
-        let fields = TokenOpenCode.parseFields(String(decoding: bytes, as: UTF8.self))
-        func field(_ name: String) -> String? {
-            guard let value = text(fields[name]), value != "undefined", value != "\"\"" else { return nil }
-            return value
-        }
-        guard let id = field("id") ?? field("session.id"), let stamp = date(field("timestamp")),
-              stamp >= day.start, stamp < day.end else { return nil }
-        let output = number(fields["tokens.output"]) + number(fields["tokens.reasoning"])
-        return Self(key: key(id, field("run") ?? "opencode-log"), count: output + number(fields["tokens.input"])
-            + number(fields["tokens.cache.read"]) + number(fields["tokens.cache.write"]), output: output, day: localDay(stamp),
-            hour: localHour(stamp))
     }
 }

@@ -215,15 +215,8 @@ struct TokenUsageIndex: Sendable {
         let fm = FileManager.default
         let files: [URL]
         if tool == .openCode {
-            let store = root.appendingPathComponent("opencode.db")
-            if fm.fileExists(atPath: store.path) {
-                try readOpenCode(store, day: day, db: db)
-                files = []
-            } else {
-                let log = root.appendingPathComponent("log/opencode.log")
-                guard fm.isReadableFile(atPath: log.path) else { throw CocoaError(.fileReadNoSuchFile) }
-                files = [log]
-            }
+            try readOpenCode(root.appendingPathComponent("opencode.db"), day: day, db: db)
+            files = []
         } else if let changes {
             guard fm.isReadableFile(atPath: root.path) else { throw CocoaError(.fileReadNoSuchFile) }
             files = changes.filter { tool.accepts($0) && fm.fileExists(atPath: $0.path) }
@@ -385,8 +378,8 @@ struct TokenUsageIndex: Sendable {
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Calls `consume` with each complete line that holds one of `markers` (any line when there are
-    /// none) and is no longer than `limit`, and returns the offset after the last complete line.
+    /// Calls `consume` with each complete line that holds one of `markers` and is no longer than
+    /// `limit`, and returns the offset after the last complete line.
     /// One buffer serves the whole file. It grows only for a line that fits the limit; a longer
     /// line is passed over without being held.
     private func stream(_ handle: FileHandle, from start: Int, through size: Int, containing markers: [String], limit: Int,
@@ -408,7 +401,7 @@ struct TokenUsageIndex: Sendable {
                 while let found = memchr(base + search, 10, end - search) {
                     let lf = UnsafeRawPointer(base).distance(to: UnsafeRawPointer(found))
                     let bytes = UnsafeRawBufferPointer(rebasing: raw[line..<lf])
-                    if !skipping, bytes.count <= limit, needles.isEmpty || needles.contains(where: { TokenRecord.contains(bytes, $0) }) {
+                    if !skipping, bytes.count <= limit, needles.contains(where: { TokenRecord.contains(bytes, $0) }) {
                         try autoreleasepool { try consume(Data(bytes)) }
                     }
                     skipping = false

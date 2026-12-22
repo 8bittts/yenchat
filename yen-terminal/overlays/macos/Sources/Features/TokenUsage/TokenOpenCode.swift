@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reads OpenCode's local message store and decodes its log format.
+/// Reads OpenCode's local message store.
 struct TokenOpenCode {
     let db: SQLiteDatabase
 
@@ -72,77 +72,4 @@ struct TokenOpenCode {
         row.bind(1, table); row.bind(2, column)
         return try row.step()
     }
-
-	static func parseFields(_ line: String) -> [String: String] {
-		var line = line
-		return line.withUTF8 { bytes -> [String: String] in
-			let space = UInt8(ascii: " ")
-			let equals = UInt8(ascii: "=")
-			let quote = UInt8(ascii: "\"")
-			let backslash = UInt8(ascii: "\\")
-			let count = bytes.count
-			var fields: [String: String] = [:]
-			var i = 0
-
-			func slice(_ range: Range<Int>) -> String {
-				range.isEmpty
-					? "" : String(decoding: UnsafeBufferPointer(rebasing: bytes[range]), as: UTF8.self)
-			}
-
-			while i < count {
-				while i < count, bytes[i] == space { i += 1 }
-				let keyStart = i
-				while i < count, bytes[i] != equals, bytes[i] != space { i += 1 }
-				guard i < count, bytes[i] == equals else {
-					while i < count, bytes[i] != space { i += 1 }
-					continue
-				}
-				let key = slice(keyStart..<i)
-				i += 1
-
-				let value: String
-				if i < count, bytes[i] == quote {
-					i += 1
-					let valueStart = i
-					var hasEscape = false
-					while i < count {
-						if bytes[i] == backslash, i + 1 < count {
-							hasEscape = true
-							i += 2
-							continue
-						}
-						if bytes[i] == quote { break }
-						i += 1
-					}
-					let valueEnd = min(i, count)
-					if hasEscape {
-						var out: [UInt8] = []
-						out.reserveCapacity(valueEnd - valueStart)
-						var j = valueStart
-						while j < valueEnd {
-							if bytes[j] == backslash, j + 1 < count {
-								out.append(bytes[j + 1])
-								j += 2
-								continue
-							}
-							out.append(bytes[j])
-							j += 1
-						}
-						value = String(decoding: out, as: UTF8.self)
-					} else {
-						value = slice(valueStart..<valueEnd)
-					}
-					if i < count, bytes[i] == quote { i += 1 }
-				} else {
-					let valueStart = i
-					while i < count, bytes[i] != space { i += 1 }
-					value = slice(valueStart..<i)
-				}
-				if !key.isEmpty { fields[key] = value }
-			}
-
-			return fields
-		}
-	}
-
 }

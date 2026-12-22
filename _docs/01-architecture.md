@@ -326,7 +326,7 @@ Two reads of one cache file can overlap (the menu switched off and on while a re
 The reader parses only the lines that carry a tool's usage marker (`TokenTool.markers`).
 The reader skips a record over 8 MB for Claude Code and over 1 MB for Codex and Grok without holding it in memory (`TokenTool.recordLimit`), because usage records are small and image, tool and compaction payloads are not.
 A provider directory can be a symbolic link.
-OpenCode reads its database in read-only mode and prefers the current copy of a message during schema migration.
+OpenCode reads only its database, in read-only mode, and prefers the current copy of a message during schema migration.
 OpenCode uses cumulative session counters only when the store has no dated assistant usage across its history.
 Each legacy session belongs to its creation day.
 A record can be in several files and can grow while a reply streams, so the index keeps one row for each record: the copy with the most output, then the most tokens.

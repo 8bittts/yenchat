@@ -66,8 +66,7 @@ final class TokenSourceWatcher {
                 return
             }
             let url = URL(fileURLWithPath: path)
-            if tool.accepts(url) || (tool == .openCode && ["opencode.db", "opencode.db-wal"].contains(url.lastPathComponent))
-                || (tool == .grok && url.lastPathComponent == "unified.jsonl") {
+            if tool.accepts(url) || (tool == .grok && url.lastPathComponent == "unified.jsonl") {
                 change(tool, [url])
             }
         }
