@@ -24,18 +24,6 @@ enum DirectionalSplitShortcut {
         (126, .up),
     ]
 
-    static func direction(
-        charactersIgnoringModifiers: String?,
-        modifierFlags: NSEvent.ModifierFlags,
-        pressedKeyCodes: Set<UInt16>
-    ) -> DirectionalSplitDirection? {
-        resolve(
-            modifierFlags: modifierFlags,
-            charactersIgnoringModifiers: { charactersIgnoringModifiers },
-            isKeyPressed: { pressedKeyCodes.contains($0) }
-        )
-    }
-
     static func resolve(
         modifierFlags: NSEvent.ModifierFlags,
         charactersIgnoringModifiers: () -> String?,

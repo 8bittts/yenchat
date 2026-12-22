@@ -11,7 +11,7 @@ struct DirectionalSplitShortcutTests {
         (keyCode: UInt16(126), direction: DirectionalSplitDirection.up),
     ])
     func cmdDUsesTheHeldArrowDirection(keyCode: UInt16, direction: DirectionalSplitDirection) {
-        #expect(DirectionalSplitShortcut.direction(
+        #expect(chordDirection(
             charactersIgnoringModifiers: "d",
             modifierFlags: .command,
             pressedKeyCodes: [keyCode]
@@ -19,27 +19,27 @@ struct DirectionalSplitShortcutTests {
     }
 
     @Test func chordRequiresCmdDAndExactlyOneArrow() {
-        #expect(DirectionalSplitShortcut.direction(
+        #expect(chordDirection(
             charactersIgnoringModifiers: "d",
             modifierFlags: [],
             pressedKeyCodes: [123]
         ) == nil)
-        #expect(DirectionalSplitShortcut.direction(
+        #expect(chordDirection(
             charactersIgnoringModifiers: "d",
             modifierFlags: [.command, .shift],
             pressedKeyCodes: [123]
         ) == nil)
-        #expect(DirectionalSplitShortcut.direction(
+        #expect(chordDirection(
             charactersIgnoringModifiers: "x",
             modifierFlags: .command,
             pressedKeyCodes: [123]
         ) == nil)
-        #expect(DirectionalSplitShortcut.direction(
+        #expect(chordDirection(
             charactersIgnoringModifiers: "d",
             modifierFlags: .command,
             pressedKeyCodes: []
         ) == nil)
-        #expect(DirectionalSplitShortcut.direction(
+        #expect(chordDirection(
             charactersIgnoringModifiers: "d",
             modifierFlags: .command,
             pressedKeyCodes: [123, 126]
@@ -97,6 +97,18 @@ struct DirectionalSplitShortcutTests {
             isKeyPressed: { _ in true }
         ) == nil)
         #expect(characterReads == 0)
+    }
+
+    private func chordDirection(
+        charactersIgnoringModifiers: String?,
+        modifierFlags: NSEvent.ModifierFlags,
+        pressedKeyCodes: Set<UInt16>
+    ) -> DirectionalSplitDirection? {
+        DirectionalSplitShortcut.resolve(
+            modifierFlags: modifierFlags,
+            charactersIgnoringModifiers: { charactersIgnoringModifiers },
+            isKeyPressed: { pressedKeyCodes.contains($0) }
+        )
     }
 
     private func makeKeyEvent(characters: String, flags: NSEvent.ModifierFlags, isARepeat: Bool) -> NSEvent {
