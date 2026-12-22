@@ -169,7 +169,7 @@ struct WholeWindowBackgroundView: View {
                 return
             }
             try? FileManager.default.startDownloadingUbiquitousItem(at: url)
-            try? await Task.sleep(for: .seconds(delay))
+            guard (try? await Task.sleep(for: .seconds(delay))) != nil else { return }
         }
     }
 }
