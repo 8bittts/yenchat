@@ -266,14 +266,23 @@ describe("what GitHub holds after the last upload", () => {
 	});
 
 	test("must hold the image and its checksum", () => {
-		for (const end of ["yen-9001.dmg", "yen-9001.dmg.sha256"]) {
-			rmSync(at("github"), { recursive: true, force: true });
-			whenUploaded(end, ":");
-			const out = fails(`holds no ${end}`);
-			if (end === "yen-9001.dmg")
-				expect(out).not.toContain("is already public");
-			whenRestored();
-		}
+		whenUploaded("yen-9001.dmg", ":");
+		expect(fails("holds no yen-9001.dmg after")).not.toContain(
+			"is already public",
+		);
+		whenRestored();
+		rmSync(at("github"), { recursive: true });
+		whenUploaded(
+			DELTA,
+			'cp "$4" "$G/assets/"; rm "$G/assets/yen-9001.dmg.sha256"',
+		);
+		fails("holds no yen-9001.dmg.sha256 after");
+	});
+
+	test("is not deleted on the word of a run that saw no digest", () => {
+		put("bin/gh", gh.replace("%s sha256:%s", "%s null"), 0o755);
+		const out = fails("GitHub gives no digest of yen-9001.dmg");
+		expect(out).not.toContain("delete-asset");
 	});
 
 	test("must have its tag on the built commit", () => {

@@ -369,7 +369,10 @@ function installFinalizer(root: string) {
 	copy(root, "scripts/lib/finalize-cleanup.sh");
 	copy(root, "scripts/lib/release-files.sh");
 	copy(root, "scripts/lib/release-constants.sh");
-	write(join(root, "scripts/release/check-feed.ts"), "");
+	write(
+		join(root, "scripts/release/check-feed.ts"),
+		'console.log("RAN|release-feed|build=1260 files=1");\n',
+	);
 	write(join(root, "package.json"), "{}\n");
 	write(
 		join(root, "scripts/lib/zip-notify.sh"),

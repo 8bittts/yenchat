@@ -121,7 +121,10 @@ beforeEach(() => {
 	put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
 	put("scripts/12-verify-vendor-audit.sh", 'echo "audited $1 $2"\n');
 	// tests/551 judges the files; the stand-in phases make none.
-	put("scripts/release/check-feed.ts", "");
+	put(
+		"scripts/release/check-feed.ts",
+		'console.log("RAN|release-feed|build=2000 files=1");\n',
+	);
 	put(
 		"bin/gh",
 		'#!/bin/bash\ncase "$2" in */commits/*) echo "${2##*/}"; exit 0 ;; esac\n[ "$1" = api ] && exit 0\necho "release not found" >&2; exit 1\n',
