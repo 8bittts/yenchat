@@ -1,8 +1,6 @@
 import AppKit
-import ImageIO
 import SwiftUI
 import YENKit
-import os
 
 /// This delegate is notified of actions and property changes regarding the terminal view. This
 /// delegate is optional and can be used by a TerminalView caller to react to changes such as
@@ -77,9 +75,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     @State private var trackedWindowNumber: Int?
     @State private var windowIsFocused: Bool = false
     @State private var windowIsFullscreen: Bool = false
-    @State private var terminalViewFrameInWindow: CGRect = .zero
-    @State private var focusedSurfaceFrameTick: Int = 0
-    @State private var frameEvents = TerminalFrameEventsSource()
     @State var wholeWindowBackgroundRuntimeActive: Bool = false
 
     let settingsController = SettingsController.shared
@@ -99,17 +94,8 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             enabled: settingsSnapshot.windowBorderEnabled,
             hasHostingWindow: borderWindow != nil,
             isFullscreen: windowIsFullscreen,
-            isPanelWindow: borderWindow is NSPanel,
-            isQuickTerminalWindow: isQuickTerminalWindow
+            isPanelWindow: borderWindow is NSPanel
         )
-    }
-
-    private var shouldShowWindowScopedBorder: Bool {
-        shouldShowAnyWindowBorder && settingsSnapshot.windowBorderScope == .window
-    }
-
-    private var shouldShowFocusedSplitBorder: Bool {
-        shouldShowAnyWindowBorder && settingsSnapshot.windowBorderScope == .focusedSplit
     }
 
     private var trackedWindow: NSWindow? {
@@ -119,14 +105,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
 
     private var borderWindow: NSWindow? {
         hostingWindow ?? activeOrLastFocusedSurface?.window ?? trackedWindow
-    }
-
-    private var isQuickTerminalWindow: Bool {
-        guard let borderWindow else { return false }
-        if borderWindow is QuickTerminalWindow { return true }
-        if borderWindow.identifier?.rawValue == "com.yenchat.yen.quickTerminal" { return true }
-        guard let controller = borderWindow.windowController else { return false }
-        return controller is QuickTerminalController
     }
 
     private var windowBorderChromeMode: WindowBorderChromeMode {
@@ -160,17 +138,11 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
         focusedSurface ?? lastFocusedSurface.value
     }
 
-    /// The frame publisher holds its surface, so it never gets a closed one.
-    private var observedSurface: YEN.SurfaceView? {
-        activeOrLastFocusedSurface.flatMap { surface in
-            viewModel.surfaceTree.contains(surface) ? surface : nil
-        }
-    }
-
     @ObservedObject private var paneSettings = SplitPaneLabelSettings.shared
 
     private var showsBorderOnSplitLeaf: Bool {
-        guard shouldShowFocusedSplitBorder, let surface = activeOrLastFocusedSurface else { return false }
+        guard shouldShowAnyWindowBorder, settingsSnapshot.windowBorderScope == .focusedSplit,
+              let surface = activeOrLastFocusedSurface else { return false }
         let visibleRoot = viewModel.surfaceTree.zoomed ?? viewModel.surfaceTree.root
         return visibleRoot?.find(id: surface.id) != nil
     }
@@ -193,25 +165,9 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
         )
     }
 
-    private var focusedSplitBorderFrame: CGRect? {
-        guard shouldShowFocusedSplitBorder, !showsBorderOnSplitLeaf else { return nil }
-        _ = focusedSurfaceFrameTick
-        guard let surface = activeOrLastFocusedSurface else { return nil }
-        guard !terminalViewFrameInWindow.isEmpty else { return nil }
-
-        let surfaceFrameInWindow = surface.convert(surface.bounds, to: nil)
-        return WindowBorderRenderingPolicy.focusedSplitBorderFrame(
-            surfaceFrameInWindow: surfaceFrameInWindow,
-            terminalFrameInWindow: terminalViewFrameInWindow
-        )
-    }
-
-    private var shouldFallbackToWindowBorder: Bool {
-        shouldShowFocusedSplitBorder && !showsBorderOnSplitLeaf && focusedSplitBorderFrame == nil
-    }
-
+    /// The window scope, and the focused scope while no visible pane has the focus.
     private var windowOutlinePlacement: WindowOutlinePlacement? {
-        guard shouldShowWindowScopedBorder || shouldFallbackToWindowBorder else { return nil }
+        guard shouldShowAnyWindowBorder, !showsBorderOnSplitLeaf else { return nil }
         return WindowBorderRenderingPolicy.windowOutlinePlacement(
             panesAreFramed: paneSettings.paneStyle == .comfortable
         )
@@ -261,16 +217,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     .paneBorder(framed: false)
                     .allowsHitTesting(false)
                     .ignoresSafeArea(.container, edges: shouldIgnoreTopSafeArea ? .top : [])
-                    .transition(.opacity)
-                }
-                if let focusedSplitBorderFrame {
-                    borderOverlay
-                    .paneBorder(framed: false)
-                    .frame(width: focusedSplitBorderFrame.width, height: focusedSplitBorderFrame.height)
-                    .position(x: focusedSplitBorderFrame.midX, y: focusedSplitBorderFrame.midY)
-                    // Split focus changes should snap to the newly focused pane.
-                    .animation(nil, value: focusedSplitBorderFrame)
-                    .allowsHitTesting(false)
                     .transition(.opacity)
                 }
 
@@ -327,20 +273,12 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             }
             .frame(maxWidth: .greatestFiniteMagnitude, maxHeight: .greatestFiniteMagnitude)
             .animation(YENMotion.appear(reduceMotion: reduceMotion), value: shouldShowAnyWindowBorder)
-            .background(WindowReferenceReader(window: $hostingWindow, frameInWindow: $terminalViewFrameInWindow))
+            .background(WindowReferenceReader(window: $hostingWindow))
             .onAppear {
                 syncWholeWindowBackgroundRuntime()
             }
             .onChange(of: hostingWindow) { _, window in
                 trackWindowAndSyncState(window)
-                // The tick exists only to recompute the focused-split border frame, so
-                // skip it when that border is off (the default). didMoveNotification in
-                // particular fires at display rate while dragging a window by its
-                // titlebar, and WindowReferenceReader correctly emits nothing there
-                // because frame-in-window is invariant under a move. Safe against
-                // staleness: turning the border on republishes settingsSnapshot, which
-                // re-evaluates the body and recomputes the frame.
-                if shouldShowFocusedSplitBorder { focusedSurfaceFrameTick &+= 1 }
             }
             .onChange(of: viewModel.surfaceTree.structuralIdentity) {
                 // Blend the old layout into the new one instead of cutting in one frame.
@@ -395,11 +333,8 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             }
             .onReceive(windowEvents?.publisher ?? TerminalWindowEvents.never) { event in
                 switch event {
-                case .stateChanged(let window):
+                case .stateChanged(let window), .fullscreenTransition(let window):
                     trackWindowAndSyncState(window)
-                case .fullscreenTransition(let window):
-                    trackWindowAndSyncState(window)
-                    if shouldShowFocusedSplitBorder { focusedSurfaceFrameTick &+= 1 }
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -408,11 +343,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                 syncWindowState()
             }
-            .onReceive(frameEvents.publisher(
-                enabled: shouldShowFocusedSplitBorder && !showsBorderOnSplitLeaf,
-                surface: observedSurface,
-                window: borderWindow
-            )) { focusedSurfaceFrameTick &+= 1 }
         }
     }
 
@@ -434,7 +364,6 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                 .focused($focused)
                 .onAppear {
                     self.focused = true
-                    activeOrLastFocusedSurface?.postsFrameChangedNotifications = true
                 }
                 .onChange(of: focusedSurface) { _, newValue in
                     // We want to keep track of our last focused surface so even if
@@ -443,9 +372,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                         lastFocusedSurface = .init(newValue)
                         self.delegate?.focusedSurfaceDidChange(to: newValue)
                     }
-                    newValue?.postsFrameChangedNotifications = true
                     trackWindowAndSyncState(newValue?.window)
-                    if shouldShowFocusedSplitBorder { focusedSurfaceFrameTick &+= 1 }
                 }
                 .onChange(of: pwdURL) { _, newValue in
                     self.delegate?.pwdDidChange(to: newValue)

@@ -1,91 +1,10 @@
 import AppKit
 import CoreGraphics
-import Combine
 import SwiftUI
 import Testing
 @testable import YEN
 
 struct WindowBorderRenderingPolicyTests {
-    @MainActor
-    @Test func focusedFrameEventsIgnoreOtherViewsAndWindows() {
-        let center = NotificationCenter()
-        let surface = NSView()
-        let unrelatedSurface = NSView()
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 200, height: 100),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        let unrelatedWindow = NSWindow(contentRect: .init(x: 0, y: 0, width: 200, height: 100),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        unrelatedWindow.isReleasedWhenClosed = false
-        defer { window.close(); unrelatedWindow.close() }
-        var received = 0
-        let subscription = TerminalFrameEvents.publisher(enabled: true, surface: surface, window: window, center: center)
-            .sink { received += 1 }
-        for _ in 0..<100 {
-            center.post(name: NSView.frameDidChangeNotification, object: unrelatedSurface)
-            center.post(name: NSWindow.didResizeNotification, object: unrelatedWindow)
-            center.post(name: NSWindow.didMoveNotification, object: unrelatedWindow)
-        }
-        #expect(received == 0)
-        center.post(name: NSView.frameDidChangeNotification, object: surface)
-        center.post(name: NSWindow.didResizeNotification, object: window)
-        center.post(name: NSWindow.didMoveNotification, object: window)
-        #expect(received == 3)
-        subscription.cancel()
-        center.post(name: NSView.frameDidChangeNotification, object: surface)
-        #expect(received == 3)
-    }
-
-    @MainActor
-    @Test func disabledAndUnboundFrameEventsNeverObserveGlobalNotifications() {
-        let center = NotificationCenter()
-        let surface = NSView()
-        var received = 0
-        let disabled = TerminalFrameEvents.publisher(enabled: false, surface: surface, window: nil, center: center)
-            .sink { received += 1 }
-        let unbound = TerminalFrameEvents.publisher(enabled: true, surface: nil, window: nil, center: center)
-            .sink { received += 1 }
-        center.post(name: NSView.frameDidChangeNotification, object: surface)
-        center.post(name: NSView.frameDidChangeNotification, object: nil)
-        center.post(name: NSWindow.didResizeNotification, object: nil)
-        center.post(name: NSWindow.didMoveNotification, object: nil)
-        #expect(received == 0)
-        disabled.cancel()
-        unbound.cancel()
-    }
-
-    @MainActor
-    @Test func frameEventsSourceKeepsOnePublisherUntilItsInputsChange() {
-        let center = NotificationCenter()
-        let surface = NSView()
-        let otherSurface = NSView()
-        let source = TerminalFrameEventsSource()
-
-        _ = source.publisher(enabled: false, surface: surface, window: nil, center: center)
-        #expect(source.testingBuildCount == 0)
-
-        for _ in 0..<10 {
-            _ = source.publisher(enabled: true, surface: surface, window: nil, center: center)
-        }
-        #expect(source.testingBuildCount == 1)
-
-        _ = source.publisher(enabled: true, surface: otherSurface, window: nil, center: center)
-        #expect(source.testingBuildCount == 2)
-
-        _ = source.publisher(enabled: false, surface: otherSurface, window: nil, center: center)
-        _ = source.publisher(enabled: true, surface: otherSurface, window: nil, center: center)
-        #expect(source.testingBuildCount == 3)
-
-        var received = 0
-        let subscription = source.publisher(enabled: true, surface: otherSurface, window: nil, center: center)
-            .sink { received += 1 }
-        #expect(source.testingBuildCount == 3)
-        center.post(name: NSView.frameDidChangeNotification, object: surface)
-        center.post(name: NSView.frameDidChangeNotification, object: otherSurface)
-        #expect(received == 1)
-        subscription.cancel()
-    }
-
     @MainActor
     @Test func windowReferenceReaderEmitsLifecycleMetricsWithoutUpdateWriteFallback() {
         let metrics = WindowReferenceReaderTesting.metricsForLifecycleEvents()
@@ -135,8 +54,7 @@ struct WindowBorderRenderingPolicyTests {
                 enabled: true,
                 hasHostingWindow: true,
                 isFullscreen: false,
-                isPanelWindow: false,
-                isQuickTerminalWindow: false
+                isPanelWindow: false
             )
         )
 
@@ -145,8 +63,7 @@ struct WindowBorderRenderingPolicyTests {
                 enabled: false,
                 hasHostingWindow: true,
                 isFullscreen: false,
-                isPanelWindow: false,
-                isQuickTerminalWindow: false
+                isPanelWindow: false
             )
         )
         #expect(
@@ -154,8 +71,7 @@ struct WindowBorderRenderingPolicyTests {
                 enabled: true,
                 hasHostingWindow: false,
                 isFullscreen: false,
-                isPanelWindow: false,
-                isQuickTerminalWindow: false
+                isPanelWindow: false
             )
         )
         #expect(
@@ -163,8 +79,7 @@ struct WindowBorderRenderingPolicyTests {
                 enabled: true,
                 hasHostingWindow: true,
                 isFullscreen: true,
-                isPanelWindow: false,
-                isQuickTerminalWindow: false
+                isPanelWindow: false
             )
         )
         #expect(
@@ -172,17 +87,7 @@ struct WindowBorderRenderingPolicyTests {
                 enabled: true,
                 hasHostingWindow: true,
                 isFullscreen: false,
-                isPanelWindow: true,
-                isQuickTerminalWindow: false
-            )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.shouldShowBorder(
-                enabled: true,
-                hasHostingWindow: true,
-                isFullscreen: false,
-                isPanelWindow: false,
-                isQuickTerminalWindow: true
+                isPanelWindow: true
             )
         )
     }
@@ -227,57 +132,6 @@ struct WindowBorderRenderingPolicyTests {
                 windowIsMain: false,
                 appIsActive: false
             )
-        )
-    }
-
-    @Test func focusedSplitBorderFrameFlipsWindowYCoordinates() {
-        let terminalFrameInWindow = CGRect(x: 100, y: 200, width: 900, height: 600)
-        let topPaneFrameInWindow = CGRect(x: 400, y: 500, width: 300, height: 300)
-        let bottomPaneFrameInWindow = CGRect(x: 400, y: 200, width: 300, height: 300)
-
-        guard let topLocal = WindowBorderRenderingPolicy.focusedSplitBorderFrame(
-            surfaceFrameInWindow: topPaneFrameInWindow,
-            terminalFrameInWindow: terminalFrameInWindow
-        ) else {
-            Issue.record("Expected a valid local frame for top pane")
-            return
-        }
-        guard let bottomLocal = WindowBorderRenderingPolicy.focusedSplitBorderFrame(
-            surfaceFrameInWindow: bottomPaneFrameInWindow,
-            terminalFrameInWindow: terminalFrameInWindow
-        ) else {
-            Issue.record("Expected a valid local frame for bottom pane")
-            return
-        }
-
-        #expect(topLocal.origin.x == 300)
-        #expect(topLocal.origin.y == 0)
-        #expect(bottomLocal.origin.y == 300)
-        #expect(topLocal.minY < bottomLocal.minY)
-    }
-
-    @Test func focusedSplitBorderFrameClipsAndRejectsTinyResults() {
-        let terminalFrameInWindow = CGRect(x: 100, y: 200, width: 900, height: 600)
-
-        let partlyOutsideTop = CGRect(x: 100, y: 750, width: 900, height: 200)
-        guard let clipped = WindowBorderRenderingPolicy.focusedSplitBorderFrame(
-            surfaceFrameInWindow: partlyOutsideTop,
-            terminalFrameInWindow: terminalFrameInWindow
-        ) else {
-            Issue.record("Expected clipped frame for partially visible pane")
-            return
-        }
-        #expect(clipped.origin.x == 0)
-        #expect(clipped.origin.y == 0)
-        #expect(clipped.size.width == 900)
-        #expect(clipped.size.height == 50)
-
-        let topSliver = CGRect(x: 100, y: 799, width: 900, height: 2)
-        #expect(
-            WindowBorderRenderingPolicy.focusedSplitBorderFrame(
-                surfaceFrameInWindow: topSliver,
-                terminalFrameInWindow: terminalFrameInWindow
-            ) == nil
         )
     }
 

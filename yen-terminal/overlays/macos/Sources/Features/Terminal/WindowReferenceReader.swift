@@ -1,21 +1,13 @@
 import AppKit
-import ImageIO
 import SwiftUI
-import YENKit
-import os
 
 struct WindowReferenceReader: NSViewRepresentable {
     @Binding var window: NSWindow?
-    @Binding var frameInWindow: CGRect
+    var frameInWindow: Binding<CGRect>?
 
     func makeNSView(context: Context) -> WindowReaderView {
         let view = WindowReaderView()
-        view.onMetricsChange = { newWindow, newFrame in
-            DispatchQueue.main.async {
-                self.window = newWindow
-                self.frameInWindow = newFrame
-            }
-        }
+        updateNSView(view, context: context)
         return view
     }
 
@@ -25,8 +17,8 @@ struct WindowReferenceReader: NSViewRepresentable {
                 if self.window != newWindow {
                     self.window = newWindow
                 }
-                if self.frameInWindow != newFrame {
-                    self.frameInWindow = newFrame
+                if let frameInWindow, frameInWindow.wrappedValue != newFrame {
+                    frameInWindow.wrappedValue = newFrame
                 }
             }
         }

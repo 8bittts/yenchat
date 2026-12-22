@@ -484,13 +484,11 @@ Failed loads remain retryable, and each window still applies the parsed config t
 
 **Chromatic window border** (Settings > Appearance > Border; scope also through the palette's `Window Border: Toggle Focused Pane`, palettes through its other Window Border actions).
 Settings offers Window or Focused Pane for the outline and Theme or Accent for the color.
-Focused Pane falls back to the window when the focused pane and its frame are unavailable.
+Focused Pane falls back to the window outline while no visible pane has the focus, for example just after the focused pane closes.
 - In the Comfortable pane style both scopes share one frame: the window outline follows the outer edge of the pane frames with the pane corner radius and adds no padding, so the terminal grid does not move when the scope changes.
 - In the Compact pane style, the window outline follows the native corner radius inside the clipping edge and pads the content clear of it; `WindowBorderRenderingPolicy.windowOutlinePlacement` owns the choice.
 - In split layouts the focused outline surrounds the pane, including its header, and follows focus as panes move or resize.
 - A single, split or zoomed pane draws its outline on the visible split-tree leaf.
-  When the focused surface is outside the visible tree, its AppKit frame supplies the fallback.
-  Only that fallback observes frame changes for the surface and its window.
 - Settings apply across the tab group, including new tabs.
   The command palette, the in-window update status and toasts stay above the border.
 - Hidden in fullscreen and Quick Terminal; focused styling requires `NSApp.isActive`.

@@ -83,15 +83,13 @@ enum WindowBorderRenderingPolicy {
         enabled: Bool,
         hasHostingWindow: Bool,
         isFullscreen: Bool,
-        isPanelWindow: Bool,
-        isQuickTerminalWindow: Bool
+        isPanelWindow: Bool
     ) -> Bool {
         guard enabled else { return false }
         guard hasHostingWindow else { return false }
         guard !isFullscreen else { return false }
-        guard !isPanelWindow else { return false }
-        guard !isQuickTerminalWindow else { return false }
-        return true
+        // Quick Terminal is a panel.
+        return !isPanelWindow
     }
 
     /// Framed panes already sit inside the window's corners, so the window outline
@@ -254,27 +252,6 @@ enum WindowBorderRenderingPolicy {
             }
         }
         return (perimeter, doubledArea / 2)
-    }
-
-    static func focusedSplitBorderFrame(
-        surfaceFrameInWindow: CGRect,
-        terminalFrameInWindow: CGRect
-    ) -> CGRect? {
-        guard !surfaceFrameInWindow.isEmpty, !terminalFrameInWindow.isEmpty else { return nil }
-
-        // AppKit window coordinates use a bottom-left origin while SwiftUI view
-        // placement uses top-left-style local coordinates, so Y must be flipped.
-        let relativeFrame = CGRect(
-            x: surfaceFrameInWindow.minX - terminalFrameInWindow.minX,
-            y: terminalFrameInWindow.maxY - surfaceFrameInWindow.maxY,
-            width: surfaceFrameInWindow.width,
-            height: surfaceFrameInWindow.height
-        )
-
-        let terminalBounds = CGRect(origin: .zero, size: terminalFrameInWindow.size)
-        let clipped = relativeFrame.intersection(terminalBounds)
-        guard !clipped.isNull, clipped.width > 1, clipped.height > 1 else { return nil }
-        return clipped
     }
 
     static func effectiveCornerRadius(
