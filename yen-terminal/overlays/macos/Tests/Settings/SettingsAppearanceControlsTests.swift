@@ -245,6 +245,43 @@ struct SettingsAppearanceControlsTests {
         }
     }
 
+    /// The catalog takes a moment to build. A font set in the config file
+    /// meanwhile must still be the picker's selection when the list appears.
+    @Test func aFontReadWhileTheCatalogLoadsIsInThePicker() throws {
+        let controller = SettingsController.shared
+        let originalFontFamily = controller.fontFamily
+        let originalAvailableFonts = controller.availableFonts
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("yen-font-catalog-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
+        try "font-family = Menlo\n".write(to: configURL, atomically: true, encoding: .utf8)
+        SettingsController._testSetConfigPathOverride(configURL.path)
+        SettingsController._testSetCachedMonospaceFonts(nil)
+        controller.availableFonts = []
+        defer {
+            controller.hide()
+            SettingsController._testSetConfigPathOverride(nil)
+            controller.fontFamily = originalFontFamily
+            controller.availableFonts = originalAvailableFonts
+            try? FileManager.default.removeItem(at: tempRoot)
+        }
+
+        controller.show(pane: .appearance)
+        let deadline = Date().addingTimeInterval(30)
+        while controller._testHasShowRefreshTask, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+        controller.applyConfigContentsForTesting("font-family = No Such Mono\n")
+        while controller.availableFonts.isEmpty, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+
+        #expect(controller.availableFonts.first == "No Such Mono")
+        #expect(controller.availableFonts.contains("Menlo"))
+    }
+
     @Test func fontSizeNormalizesImportedAndProgrammaticValuesToWholePointSteps() {
         TestExclusiveLock.withLock(named: "settings-typography") {
             let controller = SettingsController.shared
