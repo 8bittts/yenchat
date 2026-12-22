@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	chmodSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -100,6 +101,19 @@ describe("a native lane does not fail on its own Debug domain", () => {
 				touch(rel, "fixture\n");
 			}
 		} finally {
+			rmSync(home, { recursive: true, force: true });
+		}
+	});
+
+	test("a file that cannot be read stops the snapshot: a change in it would go unseen", () => {
+		const home = mkdtempSync(join(tmpdir(), "iso-unreadable-"));
+		const file = join(home, ".zshrc");
+		try {
+			writeFileSync(file, "fixture\n");
+			chmodSync(file, 0o000);
+			expect(() => snapshotOperatorState(home)).toThrow("permission denied");
+		} finally {
+			chmodSync(file, 0o600);
 			rmSync(home, { recursive: true, force: true });
 		}
 	});
