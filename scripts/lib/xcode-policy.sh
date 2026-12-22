@@ -15,8 +15,8 @@ validate_selected_xcode_release_policy() {
 
     developer_dir="${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null || true)}"
     xcodebuild_out="$(xcodebuild -version 2>/dev/null || true)"
-    version_line="$(printf '%s\n' "$xcodebuild_out" | awk '/^Xcode / { print; exit }')"
-    build_version="$(printf '%s\n' "$xcodebuild_out" | awk '/^Build version / { print $3; exit }')"
+    version_line="$(printf '%s\n' "$xcodebuild_out" | awk '/^Xcode / && !seen++')"
+    build_version="$(printf '%s\n' "$xcodebuild_out" | awk '/^Build version / && !seen++ { print $3 }')"
     developer_dir_lower="$(printf '%s' "$developer_dir" | tr '[:upper:]' '[:lower:]')"
     version_line_lower="$(printf '%s' "$version_line" | tr '[:upper:]' '[:lower:]')"
 

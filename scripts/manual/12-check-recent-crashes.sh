@@ -147,7 +147,7 @@ is_shipped_zmx_report() {
     local uuid
     [ -n "$SHIPPED_ZMX_UUIDS" ] || return 1
     uuid="$(sed -n '1s/.*"slice_uuid":"\([0-9a-fA-F-]\{36\}\)".*/\1/p' "$1" | tr 'A-F' 'a-f')"
-    [ -n "$uuid" ] && printf '%s\n' "$SHIPPED_ZMX_UUIDS" | grep -Fxq "$uuid"
+    [ -n "$uuid" ] && grep -Fxq "$uuid" <<< "$SHIPPED_ZMX_UUIDS"
 }
 
 MATCHED_COUNT=0

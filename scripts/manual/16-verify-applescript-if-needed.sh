@@ -101,7 +101,7 @@ scoped_changes() {
         # headers like +++ and ---). Drop empty output so grep doesn't match.
         relevant_lines=$(printf '%s\n' "$diff_output" | grep -E '^[+-][^+-]' || true)
         [ -z "$relevant_lines" ] && continue
-        if printf '%s\n' "$relevant_lines" | grep -Eiq "$APPLESCRIPT_KEYWORDS"; then
+        if grep -Eiq "$APPLESCRIPT_KEYWORDS" <<< "$relevant_lines"; then
             echo "$path"
         fi
     done
@@ -132,7 +132,7 @@ committed_changes() {
         [ -z "$diff_output" ] && continue
         relevant_lines=$(printf '%s\n' "$diff_output" | grep -E '^[+-][^+-]' || true)
         [ -z "$relevant_lines" ] && continue
-        if printf '%s\n' "$relevant_lines" | grep -Eiq "$APPLESCRIPT_KEYWORDS"; then
+        if grep -Eiq "$APPLESCRIPT_KEYWORDS" <<< "$relevant_lines"; then
             echo "$path"
         fi
     done
@@ -189,7 +189,7 @@ gate_unit_ran verifier "delegated=15-verify-applescript exit=0 triggers=$CHANGED
 # Advance the stamp only when the tree carries no uncommitted tripwire change.
 # A dirty verification cannot be named by a commit, so stamping HEAD would claim
 # coverage for content that is not in HEAD.
-DIRTY=$( { unconditional_changes; scoped_changes; } | awk 'NF' | head -1 )
+DIRTY=$( { unconditional_changes; scoped_changes; } | awk 'NF' )
 if [ -n "$DIRTY" ]; then
     echo "  Stamp not advanced: verified a dirty worktree, which no commit names."
     echo "  Re-run after committing to record the verified commit."

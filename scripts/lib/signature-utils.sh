@@ -37,7 +37,7 @@ resolve_signature_openssl() {
     do
         [ -n "$candidate" ] || continue
         [ -x "$candidate" ] || continue
-        if "$candidate" pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
+        if grep -q -- '-rawin' <<< "$("$candidate" pkeyutl -help 2>&1)"; then
             SIGNATURE_OPENSSL_BIN_CACHE="$candidate"
             printf '%s\n' "$SIGNATURE_OPENSSL_BIN_CACHE"
             return 0
@@ -46,13 +46,13 @@ resolve_signature_openssl() {
 
     path_candidate=$(command -v openssl 2>/dev/null || true)
     if [ -n "$path_candidate" ] && [ -x "$path_candidate" ] && \
-       "$path_candidate" pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
+       grep -q -- '-rawin' <<< "$("$path_candidate" pkeyutl -help 2>&1)"; then
         SIGNATURE_OPENSSL_BIN_CACHE="$path_candidate"
         printf '%s\n' "$SIGNATURE_OPENSSL_BIN_CACHE"
         return 0
     fi
 
-    if [ -x /usr/bin/openssl ] && /usr/bin/openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
+    if [ -x /usr/bin/openssl ] && grep -q -- '-rawin' <<< "$(/usr/bin/openssl pkeyutl -help 2>&1)"; then
         SIGNATURE_OPENSSL_BIN_CACHE=/usr/bin/openssl
         printf '%s\n' "$SIGNATURE_OPENSSL_BIN_CACHE"
         return 0

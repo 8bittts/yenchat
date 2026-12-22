@@ -209,7 +209,7 @@ elif [ ! -f "$YEN_BIN" ]; then
     fail "bin/yen not found"
 else
     # Verify CLI can read version dynamically
-    CLI_VERSION=$("$YEN_BIN" version 2>/dev/null | head -1 | awk '{print $2}')
+    CLI_VERSION=$("$YEN_BIN" version 2>/dev/null | awk 'NR == 1 {print $2}')
     if [ -z "$CLI_VERSION" ]; then
         fail "CLI version command failed"
     elif [ "$CLI_VERSION" != "dev" ] && [ "$CLI_VERSION" != "$VERSION" ]; then
@@ -487,7 +487,7 @@ else
         REGRESSION_OUT=""
         if ! REGRESSION_OUT="$(bun test "${REGRESSION_TESTS[@]}" 2>&1)"; then
             fail "Regression tests failed (bun test ${REGRESSION_TESTS[*]//$REPO_ROOT\//})"
-            DETAILS="$DETAILS\n$(printf '%s\n' "$REGRESSION_OUT" | grep -E '\(fail\)|error:' | head -10)"
+            DETAILS="$DETAILS\n$(grep -m 10 -E '\(fail\)|error:' <<< "$REGRESSION_OUT" || true)"
             gate_unit_skipped regression-tests "bun test failed"
         else
             REGRESSION_PASS=$(printf '%s\n' "$REGRESSION_OUT" | grep -Eo '^[[:space:]]*[0-9]+ pass' | grep -Eo '[0-9]+' | tail -1)
@@ -523,7 +523,7 @@ else
     snapshot_privileged_action_surface "$SURFACE_SNAPSHOT" "$CLI_ENTRYPOINT" "$APP_INTENTS_PERMISSION_POLICY"
 
     if ! SURFACE_DIFF=$(diff_privileged_action_surface "$SURFACE_SNAPSHOT" "$PRIVILEGED_SURFACE_BASELINE_FILE"); then
-        SURFACE_SUMMARY=$(echo "$SURFACE_DIFF" | head -n 20 | tr '\n' ' ' | sed 's/[[:space:]]\+/ /g')
+        SURFACE_SUMMARY=$(sed -n '1,20p' <<< "$SURFACE_DIFF" | tr '\n' ' ' | sed 's/[[:space:]]\+/ /g')
         fail "Privileged-action surface drift (update baseline before build): $SURFACE_SUMMARY"
     fi
 

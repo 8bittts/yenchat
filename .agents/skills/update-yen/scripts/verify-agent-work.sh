@@ -50,7 +50,7 @@ check_verify() {
         "public/stable/version.sig" \
         "public/stable/appcast.xml"
     do
-        if printf '%s\n' "$staged" | /usr/bin/grep -qx "$want"; then
+        if /usr/bin/grep -qx "$want" <<< "$staged"; then
             note_pass "staged: ${want}"
         else
             note_error "not staged: ${want} (07-stage-release.sh stages it)"
@@ -73,7 +73,7 @@ check_verify() {
     done
 
     # The DMG checksum filename carries the version, so match the shape.
-    if printf '%s\n' "$staged" | /usr/bin/grep -qE '^public/stable/.+\.dmg\.sha256$'; then
+    if /usr/bin/grep -qE '^public/stable/.+\.dmg\.sha256$' <<< "$staged"; then
         note_pass "staged: public/stable/<release>.dmg.sha256"
     else
         note_error "not staged: public/stable/<release>.dmg.sha256"
@@ -124,7 +124,7 @@ check_release() {
     fi
 
     # No unstaged changes after commit
-    dirty="$(cd "$REPO_ROOT" && git status --porcelain 2>/dev/null | /usr/bin/grep -v '^??' | head -1 || echo "")"
+    dirty="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no 2>/dev/null || echo "git status failed")"
     if [ -z "$dirty" ]; then
         note_pass "Working tree clean after commit"
     else

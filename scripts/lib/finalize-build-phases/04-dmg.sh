@@ -121,7 +121,7 @@ if ! MOUNT_OUTPUT=$(hdiutil attach -readwrite -noverify -noautoopen -nobrowse "$
     echo "  $MOUNT_OUTPUT"
     exit 1
 fi
-MOUNT_DEVICE=$(echo "$MOUNT_OUTPUT" | awk '/^\/dev\/disk/ { print $1; exit }')
+MOUNT_DEVICE=$(echo "$MOUNT_OUTPUT" | awk '/^\/dev\/disk/ && !seen++ { print $1 }')
 MOUNT_DIR=$(echo "$MOUNT_OUTPUT" | sed -nE 's#.*(/Volumes/'"${DMG_VOLUME_NAME}"'( [0-9]+)?)$#\1#p' | tail -1)
 if [ -z "$MOUNT_DIR" ] || [ ! -d "$MOUNT_DIR" ]; then
     echo "  ERROR: Could not resolve mounted DMG path from hdiutil output"
@@ -157,10 +157,10 @@ if [ -n "$MOUNT_DIR" ] && [ -d "$MOUNT_DIR" ]; then
     FINDER_DISK_READY=0
     for FINDER_REGISTER_ATTEMPT in 1 2 3 4 5; do
         open "$MOUNT_DIR" >/dev/null 2>&1 || true
-        if osascript -e 'tell application "Finder" to get name of every disk' 2>/dev/null \
+        FINDER_DISKS=$(osascript -e 'tell application "Finder" to get name of every disk' 2>/dev/null \
             | tr ',' '\n' \
-            | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
-            | grep -Fxq "$DMG_MOUNT_NAME"; then
+            | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+        if grep -Fxq "$DMG_MOUNT_NAME" <<< "$FINDER_DISKS"; then
             FINDER_DISK_READY=1
             break
         fi

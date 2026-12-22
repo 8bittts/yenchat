@@ -43,7 +43,7 @@ fi
 LOCALE_BRAND_HITS=""
 while IFS= read -r -d '' locale_mo; do
     locale_strings=$(strings "$locale_mo" 2>/dev/null || true)
-    if echo "$locale_strings" | grep -Eiq "ghostty|com\\.mitchellh\\.ghostty"; then
+    if grep -Eiq "ghostty|com\\.mitchellh\\.ghostty" <<< "$locale_strings"; then
         LOCALE_BRAND_HITS="$LOCALE_BRAND_HITS
 $locale_mo"
     fi

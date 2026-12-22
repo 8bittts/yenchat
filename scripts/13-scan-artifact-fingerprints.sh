@@ -382,7 +382,7 @@ scan_binary_tokens() {
     local payload_list
     payload_list="$(mktemp "${TMPDIR:-/tmp}/yen-fp-payloads.XXXXXX")"
     find "$app_root" -type f -print0 | while IFS= read -r -d '' f; do
-        if [ "$f" = "$app_launcher" ] || [ "$f" = "$bundled_cli" ] || file "$f" 2>/dev/null | grep -q "Mach-O"; then
+        if [ "$f" = "$app_launcher" ] || [ "$f" = "$bundled_cli" ] || [[ "$(file "$f" 2>/dev/null)" == *Mach-O* ]]; then
             printf '%s\0' "$f"
         fi
     done > "$payload_list"

@@ -53,7 +53,7 @@ if [ -d "$BIN_DIR" ]; then
     for BIN_FILE in "$BIN_DIR"/*; do
         [ -f "$BIN_FILE" ] || continue
         # Only sign Mach-O binaries (skip shell scripts like yen, browse)
-        if file "$BIN_FILE" | grep -q "Mach-O"; then
+        if [[ "$(file "$BIN_FILE")" == *Mach-O* ]]; then
             BIN_NAME=$(basename "$BIN_FILE")
             BIN_ENT="$BIN_DIR/${BIN_NAME}.entitlements"
             if [ -f "$BIN_ENT" ]; then

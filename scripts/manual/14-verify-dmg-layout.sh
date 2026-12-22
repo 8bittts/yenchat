@@ -88,8 +88,9 @@ register_mount_with_finder() {
     open "$mount_dir" >/dev/null 2>&1 || true
 
     for attempt in 1 2 3 4 5; do
-        finder_disks=$(osascript -e 'tell application "Finder" to get name of every disk' 2>/dev/null || true)
-        if printf '%s\n' "$finder_disks" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -Fxq "$disk_name"; then
+        finder_disks=$(osascript -e 'tell application "Finder" to get name of every disk' 2>/dev/null \
+            | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+        if grep -Fxq "$disk_name" <<< "$finder_disks"; then
             return 0
         fi
         sleep 1

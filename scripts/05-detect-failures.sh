@@ -599,7 +599,7 @@ NESTED_IDS
             if [ -z "$EXPECTED_MAIN_VERSION" ]; then
                 fail "Invalid release version format in version.json: $VERSION"
             fi
-            MAIN_VERSION_LINE=$("$MAIN_BINARY" +version 2>/dev/null | head -1)
+            MAIN_VERSION_LINE=$("$MAIN_BINARY" +version 2>/dev/null | sed -n '1p')
             MAIN_VERSION=$(echo "$MAIN_VERSION_LINE" | awk '{print $2}')
             [ -z "$MAIN_VERSION" ] && fail "Could not parse main binary version from '+version' output"
             [ "$MAIN_VERSION" != "$EXPECTED_MAIN_VERSION" ] && \
@@ -1125,7 +1125,7 @@ if [ -d "$BUILT_APP" ]; then
     for extra_bin in "$BUILT_APP/Contents/Resources/bin"/*; do
         [ -f "$extra_bin" ] || continue
         extra_name=$(basename "$extra_bin")
-        file "$extra_bin" | grep -q "Mach-O" || continue
+        [[ "$(file "$extra_bin")" == *Mach-O* ]] || continue
         found=0
         for known in "${REQUIRED_APP_BINS[@]}"; do
             [ "$extra_name" = "$known" ] && found=1 && break
