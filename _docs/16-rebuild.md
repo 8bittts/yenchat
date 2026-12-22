@@ -902,48 +902,12 @@ After `89-budget-record.ts` rewrites the budget set, run `74` and then `75` with
 
 ## Official distribution and generated-tree predicates
 
-`10-official-artifact.ts` verifies the pinned `libghostty-vt` release that the direct build will use, and writes `rebuild/artifact/official-distribution.json` and the `OFD` rows.
-It downloads every file of `https://release.files.ghostty.org/libghostty-vt/<version>/` into an empty folder outside the repository and the home folder.
-It fetches the three official pages that publish the minisign key and requires the pinned key in each; `scripts/rebuild/lib/official-release.ts` holds the key and the page addresses.
-Then it verifies `SHA256SUMS` and each file's own signature with minisign, and each file against `SHA256SUMS`.
-It requires the release source tarball (its top folder and `LIB_VERSION`), the dependency tarball (exactly the packages `deps/libghostty-vt.txt` names), and the XCFramework (each slice's `lipo` architectures and header version).
-It fails on a missing minisign, a missing or extra file, a wrong digest, a signature by another key, the archive GitHub generates for a tag, and a version other than the pin.
-The record lists each file's name, size, digest, role and signature, the license files and their kinds, and the slice architectures.
-The XCFramework and the documentation zip carry no license file; the record lists them in `archives_without_license`, and the licenses come from the source tarball.
-The version probe compiles `32-vt-build-info.ts`'s C probe against the macOS slice and fails when `GHOSTTY_VT_VERSION` in the header differs from the version the linked library reports.
-The same comparison at app start waits for the candidate app; its `OFD` row is pending.
-The offline rebuild from the dependency tarball passes with the network denied ([Clean-root builds and maps](#clean-root-builds-and-maps)).
-`tests/203` repeats every negative control on a fixture release signed with throwaway keys, with no network.
+YEN builds its engine from the vendored mirror and uses no official `libghostty-vt` release, so no script verifies one.
 
-`11-gate-predicates.ts` writes one `GTP` row per gate predicate that tests a path in `yen-terminal/ghostty/` or `yen-terminal/customizations/vendor/`, and `rebuild/artifact/gate-predicates.json`.
-`47-path-gates.ts` runs the predicates that are one test of one path, `tests/203` runs the required-path manifest and the shared helper, and `tests/255-generated-path-absence.test.ts` runs the others with their path gone.
-The two that check the products of a budget build in `82-budget-build.ts` run only inside such a build.
-`scripts/rebuild/lib/gate-predicates.ts` re-finds the predicates on every run, in tracked `.ts`, `.tsx`, `.sh` and `.py` files under `scripts/`, `tests/`, `.agents/skills/update-yen/scripts/` and `yen-terminal/customizations/`, and in `yen-terminal/prepare-engine.sh`.
-A predicate is an existence test (`existsSync`, `skipIf`, `[ -d ... ]`, `test -f`, `os.path.exists`, `requireGeneratedPath` and similar) on a statement that names a tree path or a variable assigned from one, in the same file or through an exported constant.
-In a shell file, a call to a function whose body tests one of its arguments, such as `subject_present f "ghostty/..."` in `04-verify-branding.sh`, is a predicate on that argument.
-A shell path may be relative to the working folder: `ghostty/...` from `yen-terminal/`, or `macos/...` after `cd ghostty`.
-`scripts/rebuild/lib/shell-cwd.ts` knows a line's working folder from three sources only.
-- A top-level `cd` line whose target resolves, such as `cd "$REPO_ROOT/yen-terminal"` in `04-verify-branding.sh`.
-- A phase driver: `build-release.sh`, `finalize-build.sh` and `bundle-yen-resources.sh` source their phases in order in one shell, so each phase starts in the folder where the driver's source line runs, or where the previous phase ended.
-- A function body runs in the folder of its call sites, when every call site with a known folder agrees.
-
-A relative tree path on a line whose working folder is unknown fails the generator, instead of being resolved or dropped.
-A path built any other way, such as a string assembled at run time, a path passed to a function in another file, or a relative path in a `.ts` or `.py` file, is not found.
-Each site must match exactly one authored rule, and every rule must match a site, so a new predicate without a rule fails the generator.
-A rule's behavior is what the gate does when the path is absent: `fails`, `fails-unless-opt-out`, `absence-required`, `guarded`, `records`, `skips-recorded`, `not-a-gate` or `not-tree`.
-A `guarded` rule names the check that fails in its place, and the generator requires that check to exist.
-The check is either a cited text in a named file, or an entry of `GHOSTTY_REQUIRED_PATHS` in `scripts/lib/ghostty-paths.sh`, which `04-verify-branding.sh` resolves after the build, so a listed path that is absent fails the release.
-An overlay step that renames, rewrites or patches a file only when it exists is `guarded` by the manifest entry for the file it produces, so an upstream file that moved fails the release instead of leaving the step silently undone.
-A rule that `skips` or `passes` fails the generator.
+A gate that reads a path in `yen-terminal/ghostty/` or `yen-terminal/customizations/vendor/` must fail when that path is absent, and never pass or skip without a word.
 `YEN_ALLOW_MISSING_VENDOR_TREE=1` is the only opt-out, and a gate honors it only by printing a `SKIP|generated-tree|<check>|<path>` line; tests do this through `requireGeneratedPath` in `scripts/rebuild/lib/generated-tree.ts`.
-`component-xcode-regression.sh` is the one `skips-recorded` site: in its default `auto` mode a missing YENKit.xcframework writes `SKIP|xcode-regression` to the gate receipt, because the release build makes the framework later.
-`.agents/skills/update-yen/scripts/run-native-slice-if-needed.sh` then reruns the slice with `YEN_COMPONENT_XCODE_REGRESSION_MODE=always` unless the earlier run printed a passing `RAN|xcode-regression` receipt, and `always` fails on a missing framework.
-Row keys hash the predicate text, so `tests/203` compares the committed rows with line numbers ignored, and `--check` compares them exactly.
-
-```bash
-bun scripts/rebuild/10-official-artifact.ts --work <empty folder> --check
-bun scripts/rebuild/11-gate-predicates.ts --check
-```
+`GHOSTTY_REQUIRED_PATHS` in `scripts/lib/ghostty-paths.sh` lists the paths `04-verify-branding.sh` resolves after the build, so a listed path that is absent fails the release.
+`tests/203-missing-generated-tree.test.ts` runs the gates in scratch copies that have no generated tree.
 
 ## State isolation
 
@@ -2711,24 +2675,14 @@ bun scripts/rebuild/07-rollback-archive.ts --check
 ## zmx and linked engines
 
 zmx is the session daemon at `Contents/Resources/bin/zmx`; it runs its own copy of the terminal engine as a Zig module, apart from the app's engine.
-Five generators record how it is built, what it could build against, how its replay compares, and which engine each executable of a bundle links.
+`scripts/48-vendor-zmx.sh` builds it from a pinned archive and the prepared engine, and stops when one of its source edits finds no anchor.
+`yen-terminal/.zmx-baseline` pins the archive, the engine input id and the digest of the binary.
+`tests/476-zmx-engine-input-id.test.ts` proves which files the id covers, and `tests/119-vendor-process-guardrails.test.ts` fails when the recorded id is not the id of the tree.
 
 ```bash
-bun scripts/rebuild/65-zmx-trace.ts --work <scratch> [--check]
-bun scripts/rebuild/66-zmx-options.ts --work <scratch> [--check]
-PATH=<zig 0.17 folder>:$PATH bun scripts/rebuild/67-zmx-experiment.ts --work <scratch> [--check]
-bun scripts/rebuild/69-zmx-replay.ts --work <scratch> --experiment-receipt <67 work>/zmx-experiment-receipt.json [--check]
 bun scripts/rebuild/68-linked-engines.ts --work <scratch> [--check]
 bun scripts/rebuild/68-linked-engines.ts --bundle <YEN.app> [--direct]
 ```
-
-### Build trace
-
-`65-zmx-trace.ts` writes one `zmx-trace` (`ZBT`) row per step of the shipped build, from a fresh download of the pinned archive and the text of `scripts/48-vendor-zmx.sh`.
-The recipe's seven listed source edits are nine anchors, and the trace runs them from an empty environment on a scratch copy.
-The engine input id is recomputed over 79 inputs and must equal both the baseline and the recipe's `--print-input-id`.
-Further rows name the branded `yen-vt` module, the Zig version, the build flags and fixed build root, the vendored binary, its bundle row and every gate predicate that names zmx.
-`rebuild/zmx/trace.json` adds the attach contract as file and line proofs in the zmx source and the reference app source.
 
 ### Snapshot contract
 
@@ -2736,33 +2690,12 @@ The daemon sends the attach replay as VT text from the engine's formatter, in th
 The client and daemon share frozen IPC tags with no version field.
 No library snapshot (`GHOSTSNP`) crosses that wire, so the library's statement that snapshot format version 1 carries no binary-compatibility guarantee does not reach the app today.
 The app attaches to a session with the recorded copy of the zmx build that started it, kept by digest beside the sockets.
-`next_release_accepts` in the trace record lists what the next release must accept from a daemon the reference release started, each rule tied to a proof or recipe edit: the recorded-copy attach, VT text on the PTY, unwrapped rows, the `<name>.tty` record, and a wire-compatible zmx when the copy is gone.
+An update must therefore keep these properties of a daemon that an earlier release started:
 
-### Dependency options
-
-`66-zmx-options.ts` writes one `zmx-options` (`ZDP`) row per engine zmx could use: the pinned mirror as today, the signed release source tarball as a Zig module, the released C ABI, and zmx's own upstream pin.
-It counts 50 engine call sites outside test code in the pinned zmx source and groups them into 18 needs.
-The release headers declare a C equivalent for 15 needs; the escape parser over client input, the shell-redraws-prompt flag zmx clears around a resize, and whether a program set the cursor shape have none.
-The stability page of the pinned release says the C ABI is stable across 1.x and does not mention the Zig module.
-The recommended option is the release Zig module: it changes no call site, needs one build patch, and its build and replay are executed; the C ABI is the promised surface once the three gaps close.
-The generator fails when the experiment or replay stops passing or when every need gains a C equivalent, so the recommendation is reviewed when its evidence changes.
-
-### Build experiment
-
-`67-zmx-experiment.ts` builds zmx in a scratch root from the pinned archive with the recipe's edits against the release source tarball, verified with `SHA256SUMS`, the pin and the minisign key.
-The `--system` folder holds the verified dependency tarball and zmx's own `translate_c` and `aro` packages, fetched by their pinned hashes.
-The first build fails with `panic: unable to find module "yen-vt"`; `rebuild/zmx/release-module-name.patch` changes the four lookups to `ghostty-vt`, and the second build gives an arm64 zmx that links only `libSystem`.
-Zig's cache manifests list every input the build read; none lies in the checkout, the canonical checkout or a `yen-terminal/` path.
-Two roots in one run give the same digest, but the digest changes between scratch folders, because the binary keeps one assert path under `.zig-cache/o/<digest>/`; the shipped zmx keeps one too.
-The release build holds `libghostty` and `ghostty_simd_*` strings, so the recipe's `strings | grep -qi ghostty` name check would reject it.
-The record names two unstable inputs, the Zig module and the Zig toolchain, each owned by the operator through the `/update-yen` vendor phase and checked by this build and the replay.
-
-### Replay comparison
-
-`69-zmx-replay.ts` runs seven synthetic streams (plain, wrapped, alternate screen, colors, wide characters, a resize and scrollback) in sessions of the shipped and the experiment zmx.
-Each session has its own short `ZMX_DIR`, which is also its `HOME`; the probe acts only on processes it started or that its own `ZMX_DIR` names, and requires each to be gone after `zmx kill`.
-The second client's replay must be equal byte for byte, without normalization, and all seven are.
-The negative control changes one input byte and requires a difference.
+- The app attaches with the recorded zmx copy while that copy exists.
+- The replay is VT text on the pane's PTY, and its unwrapped rows wrap again at the pane's width.
+- The app reads the session's tty path from `<ZMX_DIR>/<name>.tty`.
+- When the recorded copy is gone, the bundled zmx has the wire tags of the old daemon.
 
 ### Linked engines
 
