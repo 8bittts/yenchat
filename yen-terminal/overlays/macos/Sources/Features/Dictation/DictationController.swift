@@ -1013,19 +1013,15 @@ final class DictationController: NSObject, NSMenuDelegate {
         fallbackUsed: Bool
     ) {
         let postProcessor = translationPostProcessor
-        let sourceLocaleIdentifier = Self.translationSourceLocaleIdentifier(
-            recognizerLocaleIdentifier: recognizer.activeLocaleIdentifier,
-            fallbackLocaleIdentifier: Locale.current.identifier
-        )
         let processingPlan = postProcessor.processingPlan(
             finalText: text,
-            sourceLocaleIdentifier: sourceLocaleIdentifier
+            sourceLocaleIdentifier: currentTranslationSourceLocaleIdentifier()
         )
         let priorTask = insertionQueueTask
         let queueEpoch = insertionQueueEpoch
-        if priorTask == nil, let immediateResult = processingPlan.immediateResult {
+        if priorTask == nil, case .finished(let result) = processingPlan {
             finishTranscriptInsertion(
-                immediateResult,
+                result,
                 insertionTarget: insertionTarget,
                 sessionID: sessionID,
                 stopCause: stopCause,
@@ -1041,12 +1037,7 @@ final class DictationController: NSObject, NSMenuDelegate {
             defer { self?.completeQueuedInsertion(taskID: taskID) }
             _ = await priorTask?.result
             guard !Task.isCancelled else { return }
-            let processed: DictationTranslationResult
-            if let immediateResult = processingPlan.immediateResult {
-                processed = immediateResult
-            } else {
-                processed = await postProcessor.process(plan: processingPlan)
-            }
+            let processed = await postProcessor.process(plan: processingPlan)
             guard !Task.isCancelled else { return }
 
             await MainActor.run {
@@ -1148,7 +1139,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 event = "translation_failed"
             case .timedOut:
                 event = "translation_timed_out"
-            case .disabled, .unsupportedOS, nil:
+            case .disabled, nil:
                 event = nil
             }
         }

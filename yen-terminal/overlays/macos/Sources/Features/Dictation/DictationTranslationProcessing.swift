@@ -35,12 +35,15 @@ struct DictationTranslationResult: Equatable {
 
     enum FallbackReason: Equatable {
         case disabled
-        case unsupportedOS
         case sameLanguage
         case assetsNotReady
         case unsupportedPair
         case failed
         case timedOut
+    }
+
+    static func original(_ text: String, _ reason: FallbackReason?) -> Self {
+        Self(text: text, translated: false, fallbackReason: reason)
     }
 }
 
@@ -113,7 +116,7 @@ final class DictationTranslationAssetPreparer {
 
     init(
         engine: DictationTranslationEngine = TranslationFrameworkDictationEngine(),
-        isTranslationSupported: @escaping () -> Bool = DictationTranslationPostProcessor.defaultSupportsTranslationRuntime
+        isTranslationSupported: @escaping () -> Bool = DictationTranslationRuntime.supportsInstalledTranslationSession
     ) {
         self.engine = engine
         self.isTranslationSupported = isTranslationSupported
@@ -170,24 +173,18 @@ final class DictationTranslationAssetPreparer {
 }
 
 final class DictationTranslationPostProcessor {
-    struct ProcessingPlan {
-        let finalText: String
-        let sourceText: String
-        let normalizedSourceLocaleIdentifier: String?
-        let normalizedTargetLanguageIdentifier: String?
-        /// `nil` when the text must be translated.
-        let immediateResult: DictationTranslationResult?
+    enum ProcessingPlan: Equatable {
+        case finished(DictationTranslationResult)
+        case translate(String, source: String, target: String)
     }
 
     private let engine: DictationTranslationEngine
-    private let isTranslationSupported: () -> Bool
     private let translateOnDictateEnabled: () -> Bool
     private let targetLanguageIdentifier: () -> String
     private let translationTimeoutNanoseconds: UInt64
 
     init(
         engine: DictationTranslationEngine = TranslationFrameworkDictationEngine(),
-        isTranslationSupported: @escaping () -> Bool = DictationTranslationPostProcessor.defaultSupportsTranslationRuntime,
         translateOnDictateEnabled: @escaping () -> Bool = {
             DictationTranslationPreferences.translateOnDictateEnabled
         },
@@ -197,7 +194,6 @@ final class DictationTranslationPostProcessor {
         translationTimeoutNanoseconds: UInt64 = 2_500_000_000
     ) {
         self.engine = engine
-        self.isTranslationSupported = isTranslationSupported
         self.translateOnDictateEnabled = translateOnDictateEnabled
         self.targetLanguageIdentifier = targetLanguageIdentifier
         self.translationTimeoutNanoseconds = translationTimeoutNanoseconds
@@ -207,172 +203,73 @@ final class DictationTranslationPostProcessor {
         finalText: String,
         sourceLocaleIdentifier: String
     ) async -> DictationTranslationResult {
-        let plan = processingPlan(
+        await process(plan: processingPlan(
             finalText: finalText,
             sourceLocaleIdentifier: sourceLocaleIdentifier
-        )
-        return await process(plan: plan)
+        ))
     }
 
     func processingPlan(
         finalText: String,
         sourceLocaleIdentifier: String
     ) -> ProcessingPlan {
-        let sourceText = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !sourceText.isEmpty else {
-            return ProcessingPlan(
-                finalText: finalText,
-                sourceText: sourceText,
-                normalizedSourceLocaleIdentifier: nil,
-                normalizedTargetLanguageIdentifier: nil,
-                immediateResult: DictationTranslationResult(
-                    text: finalText,
-                    translated: false,
-                    fallbackReason: nil
-                )
-            )
+        guard !finalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .finished(.original(finalText, nil))
         }
-
         guard translateOnDictateEnabled() else {
-            return ProcessingPlan(
-                finalText: finalText,
-                sourceText: sourceText,
-                normalizedSourceLocaleIdentifier: nil,
-                normalizedTargetLanguageIdentifier: nil,
-                immediateResult: DictationTranslationResult(
-                    text: finalText,
-                    translated: false,
-                    fallbackReason: .disabled
-                )
-            )
+            return .finished(.original(finalText, .disabled))
         }
-
-        guard isTranslationSupported() else {
-            return ProcessingPlan(
-                finalText: finalText,
-                sourceText: sourceText,
-                normalizedSourceLocaleIdentifier: nil,
-                normalizedTargetLanguageIdentifier: nil,
-                immediateResult: DictationTranslationResult(
-                    text: finalText,
-                    translated: false,
-                    fallbackReason: .unsupportedOS
-                )
-            )
+        let source = DictationTranslationPreferences.normalizeLanguageIdentifier(sourceLocaleIdentifier)
+        let target = DictationTranslationPreferences.normalizeLanguageIdentifier(targetLanguageIdentifier())
+        guard !DictationTranslationPreferences.isSameLanguage(source, target) else {
+            return .finished(.original(finalText, .sameLanguage))
         }
-
-        let normalizedSource = DictationTranslationPreferences.normalizeLanguageIdentifier(
-            sourceLocaleIdentifier
-        )
-        let normalizedTarget = DictationTranslationPreferences.normalizeLanguageIdentifier(
-            targetLanguageIdentifier()
-        )
-
-        if DictationTranslationPreferences.isSameLanguage(
-            normalizedSource,
-            normalizedTarget
-        ) {
-            return ProcessingPlan(
-                finalText: finalText,
-                sourceText: sourceText,
-                normalizedSourceLocaleIdentifier: normalizedSource,
-                normalizedTargetLanguageIdentifier: normalizedTarget,
-                immediateResult: DictationTranslationResult(
-                    text: finalText,
-                    translated: false,
-                    fallbackReason: .sameLanguage
-                )
-            )
-        }
-
-        return ProcessingPlan(
-            finalText: finalText,
-            sourceText: sourceText,
-            normalizedSourceLocaleIdentifier: normalizedSource,
-            normalizedTargetLanguageIdentifier: normalizedTarget,
-            immediateResult: nil
-        )
+        return .translate(finalText, source: source, target: target)
     }
 
     func process(plan: ProcessingPlan) async -> DictationTranslationResult {
-        if let immediateResult = plan.immediateResult {
-            return immediateResult
-        }
-        guard let normalizedSource = plan.normalizedSourceLocaleIdentifier,
-              let normalizedTarget = plan.normalizedTargetLanguageIdentifier else {
-            return DictationTranslationResult(
-                text: plan.finalText,
-                translated: false,
-                fallbackReason: .failed
-            )
-        }
-
-        let sourceLanguage = Locale.Language(identifier: normalizedSource)
-        let targetLanguage = Locale.Language(identifier: normalizedTarget)
-
-        do {
-            return try await withDictationTimeout(.nanoseconds(Int(translationTimeoutNanoseconds)), timeoutError: TranslationProcessingError.timedOut) {
-                let availability = await self.engine.availability(
-                    source: sourceLanguage,
-                    target: targetLanguage
-                )
-                switch availability {
-                case .installed:
-                    let translatedText = try await self.engine.translate(
-                        text: plan.sourceText,
-                        source: sourceLanguage,
-                        target: targetLanguage
-                    )
-                    let trimmedTranslated = translatedText.trimmingCharacters(
-                        in: .whitespacesAndNewlines
-                    )
-                    guard !trimmedTranslated.isEmpty else {
-                        return DictationTranslationResult(
-                            text: plan.finalText,
-                            translated: false,
-                            fallbackReason: .failed
-                        )
-                    }
-                    return DictationTranslationResult(
-                        text: trimmedTranslated,
-                        translated: true,
-                        fallbackReason: nil
-                    )
-                case .supported:
-                    return DictationTranslationResult(
-                        text: plan.finalText,
-                        translated: false,
-                        fallbackReason: .assetsNotReady
-                    )
-                case .unsupported:
-                    return DictationTranslationResult(
-                        text: plan.finalText,
-                        translated: false,
-                        fallbackReason: .unsupportedPair
+        switch plan {
+        case .finished(let result):
+            return result
+        case .translate(let text, let source, let target):
+            do {
+                return try await withDictationTimeout(.nanoseconds(Int(translationTimeoutNanoseconds)), timeoutError: TranslationProcessingError.timedOut) {
+                    try await self.translate(
+                        text,
+                        source: Locale.Language(identifier: source),
+                        target: Locale.Language(identifier: target)
                     )
                 }
+            } catch TranslationProcessingError.timedOut {
+                return .original(text, .timedOut)
+            } catch {
+                return .original(text, .failed)
             }
-        } catch TranslationProcessingError.timedOut {
-            return DictationTranslationResult(
-                text: plan.finalText,
-                translated: false,
-                fallbackReason: .timedOut
-            )
-        } catch {
-            return DictationTranslationResult(
-                text: plan.finalText,
-                translated: false,
-                fallbackReason: .failed
-            )
+        }
+    }
+
+    private func translate(
+        _ text: String,
+        source: Locale.Language,
+        target: Locale.Language
+    ) async throws -> DictationTranslationResult {
+        switch await engine.availability(source: source, target: target) {
+        case .installed:
+            let translated = try await engine.translate(
+                text: text.trimmingCharacters(in: .whitespacesAndNewlines),
+                source: source,
+                target: target
+            ).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !translated.isEmpty else { return .original(text, .failed) }
+            return DictationTranslationResult(text: translated, translated: true, fallbackReason: nil)
+        case .supported:
+            return .original(text, .assetsNotReady)
+        case .unsupported:
+            return .original(text, .unsupportedPair)
         }
     }
 
     private enum TranslationProcessingError: Error {
         case timedOut
     }
-
-    static func defaultSupportsTranslationRuntime() -> Bool {
-        DictationTranslationRuntime.supportsInstalledTranslationSession()
-    }
-
 }

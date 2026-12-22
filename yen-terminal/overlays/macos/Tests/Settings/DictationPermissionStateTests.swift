@@ -1850,7 +1850,6 @@ struct DictationPermissionStateTests {
                         return "\(text)-translated"
                     }
                 ),
-                isTranslationSupported: { true },
                 translateOnDictateEnabled: { false },
                 targetLanguageIdentifier: { "es" },
                 translationTimeoutNanoseconds: 20_000_000
@@ -1878,7 +1877,6 @@ struct DictationPermissionStateTests {
             recognizer: recognizer,
             translationPostProcessor: DictationTranslationPostProcessor(
                 engine: FakeTranslationEngine(availabilityResult: .installed, translateImpl: fakeTranslateToHolaMundo),
-                isTranslationSupported: { true },
                 translateOnDictateEnabled: { translationEnabled },
                 targetLanguageIdentifier: { "es" }
             ),
@@ -1917,7 +1915,6 @@ struct DictationPermissionStateTests {
                     if text == "one" { return try await firstGate.translate(text: text) }
                     return try await secondGate.translate(text: text)
                 }),
-                isTranslationSupported: { true },
                 translateOnDictateEnabled: { translationEnabled },
                 targetLanguageIdentifier: { "es" }
             ),
@@ -2209,7 +2206,6 @@ struct DictationPermissionStateTests {
                     try await translationCoordinator.translate(text: text)
                 }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" }
         )
@@ -2266,7 +2262,6 @@ struct DictationPermissionStateTests {
                     return "unexpected"
                 }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" }
         )
@@ -2466,7 +2461,6 @@ struct DictationPermissionStateTests {
                     try await translationCoordinator.translate(text: text)
                 }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" }
         )
@@ -2525,7 +2519,6 @@ struct DictationPermissionStateTests {
                     try await translationCoordinator.translate(text: text)
                 }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" }
         )
@@ -3374,7 +3367,6 @@ struct DictationPermissionStateTests {
                     try await translationCoordinator.translate(text: text)
                 }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" }
         )
@@ -3585,7 +3577,6 @@ struct DictationPermissionStateTests {
                     availabilityResult: .installed,
                     translateImpl: { text, _, _ in try await translation.translate(text: text) }
                 ),
-                isTranslationSupported: { true },
                 translateOnDictateEnabled: { true },
                 targetLanguageIdentifier: { "es" }
             ),
@@ -3682,7 +3673,6 @@ struct DictationPermissionStateTests {
     @Test func translateOnDictateDisabledPassthroughsOriginalText() async {
         let processor = DictationTranslationPostProcessor(
             engine: FakeTranslationEngine(availabilityResult: .installed, translateImpl: { text, _, _ in text }),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { false },
             targetLanguageIdentifier: { "es" },
             translationTimeoutNanoseconds: 50_000_000
@@ -3704,7 +3694,6 @@ struct DictationPermissionStateTests {
                 availabilityResult: .installed,
                 translateImpl: fakeTranslateToHolaMundo
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" },
             translationTimeoutNanoseconds: 0
@@ -3726,7 +3715,6 @@ struct DictationPermissionStateTests {
                 availabilityResult: .installed,
                 translateImpl: fakeTranslateToHolaMundo
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" },
             translationTimeoutNanoseconds: 0
@@ -3737,31 +3725,7 @@ struct DictationPermissionStateTests {
             sourceLocaleIdentifier: "en-US"
         )
 
-        #expect(plan.immediateResult == nil)
-        #expect(plan.normalizedSourceLocaleIdentifier == "en")
-        #expect(plan.normalizedTargetLanguageIdentifier == "es")
-    }
-
-    @Test func translateOnDictateFallsBackWhenUnsupportedOnCurrentOS() async {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { _, _, _ in "never-used" }
-            ),
-            isTranslationSupported: { false },
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 1_000_000_000
-        )
-
-        let result = await processor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(result.text == "hello world")
-        #expect(result.translated == false)
-        #expect(result.fallbackReason == .unsupportedOS)
+        #expect(plan == .translate("hello world", source: "en", target: "es"))
     }
 
     @Test func translateOnDictateSkipsWhenSourceAndTargetMatch() async {
@@ -3770,7 +3734,6 @@ struct DictationPermissionStateTests {
                 availabilityResult: .installed,
                 translateImpl: { _, _, _ in "never-used" }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "en" },
             translationTimeoutNanoseconds: 1_000_000_000
@@ -3794,7 +3757,6 @@ struct DictationPermissionStateTests {
                 availabilityResult: .installed,
                 translateImpl: { _, _, _ in throw ExpectedFailure() }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" },
             translationTimeoutNanoseconds: 1_000_000_000
@@ -3819,7 +3781,6 @@ struct DictationPermissionStateTests {
                     return "\(text)-translated"
                 }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" },
             translationTimeoutNanoseconds: 20_000_000
@@ -3847,7 +3808,6 @@ struct DictationPermissionStateTests {
                 },
                 translateImpl: { _, _, _ in "never-used" }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" },
             translationTimeoutNanoseconds: 20_000_000
@@ -3869,7 +3829,6 @@ struct DictationPermissionStateTests {
                 availabilityResult: .unsupported,
                 translateImpl: { _, _, _ in "never-used" }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "fr" },
             translationTimeoutNanoseconds: 1_000_000_000
@@ -3891,7 +3850,6 @@ struct DictationPermissionStateTests {
                 availabilityResult: .supported,
                 translateImpl: { _, _, _ in "never-used" }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "fr" },
             translationTimeoutNanoseconds: 1_000_000_000
@@ -3913,7 +3871,6 @@ struct DictationPermissionStateTests {
                 availabilityResult: .installed,
                 translateImpl: { _, _, _ in "never-used" }
             ),
-            isTranslationSupported: { true },
             translateOnDictateEnabled: { true },
             targetLanguageIdentifier: { "es" },
             translationTimeoutNanoseconds: 1_000_000_000
