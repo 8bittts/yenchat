@@ -72,9 +72,11 @@ enum SVGThumb {
             fail("failed to parse SVG: \(sourcePath)")
         }
 
-        let sourceText = inflatedSVG.map { String(decoding: $0, as: UTF8.self) }
-            ?? (try? String(contentsOf: sourceURL, encoding: .utf8))
-        let sourceSize = resolveSourceSize(image: image, sourceText: sourceText)
+        let sourceSize = resolveSourceSize(
+            image: image,
+            sourceText: inflatedSVG.map { String(decoding: $0, as: UTF8.self) }
+                ?? (try? String(contentsOf: sourceURL, encoding: .utf8))
+        )
         let targetSize = scaledSize(from: sourceSize, maxDimension: maxDimension)
         guard let pngData = rasterize(image: image, targetSize: targetSize) else {
             fail("failed to rasterize SVG")
@@ -153,7 +155,8 @@ enum SVGThumb {
         }
     }
 
-    static func resolveSourceSize(image: NSImage, sourceText: String?) -> CGSize {
+    /// `sourceText` is read only for an SVG whose size AppKit does not know.
+    static func resolveSourceSize(image: NSImage, sourceText: @autoclosure () -> String?) -> CGSize {
         if let size = normalized(size: image.size) {
             return size
         }
@@ -168,7 +171,7 @@ enum SVGThumb {
             }
         }
 
-        if let raw = sourceText,
+        if let raw = sourceText(),
            let tagRange = raw.range(of: "<svg[^>]*>", options: .regularExpression) {
             let header = String(raw[tagRange])
             if let viewBoxSize = parseViewBox(from: header),

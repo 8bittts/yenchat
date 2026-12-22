@@ -2,8 +2,7 @@ import AVFoundation
 import AppKit
 import Foundation
 
-// yen-vidthumb — native macOS video thumbnailer
-// Replaces ffmpeg + ffprobe (~248MB) with a ~1MB binary using AVFoundation.
+// yen-vidthumb — native macOS video thumbnailer using AVFoundation.
 //
 // Usage:
 //   yen-vidthumb <video-path> <output-path> [--seek <seconds>] [--max-width <pixels>] [--max-height <pixels>]
