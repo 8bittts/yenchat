@@ -1,10 +1,9 @@
 #!/bin/bash
 # Centralized Ghostty upstream coordinates + forge adapter shim.
 #
-# Phase 0 of the Ghostty-leaving-GitHub migration plan (_docs/todos.md).
-# Centralizes every literal reference to github.com/ghostty-org/ghostty so
-# Phase 1 can swap to a different forge (Forgejo / Sourcehut / Codeberg /
-# custom — TBD) by writing one new adapter file and flipping defaults.
+# The one place that names github.com/ghostty-org/ghostty. When Ghostty moves to
+# another forge (_docs/todos.md), add its forge_<name>_* functions here and
+# change the defaults; no caller changes.
 #
 # Source from any vendor/branding/fingerprint script:
 #   source "$REPO_ROOT/scripts/lib/upstream.sh"
@@ -24,9 +23,6 @@
 #   upstream_commit_url <ref>
 #   upstream_url_pattern_grep   - literal "<host>/<owner>/<repo>" for grep -F / grep BRE
 #   upstream_url_pattern_regex  - same with `.` escaped, for grep -E / sed BRE
-#
-# Forge adapters: forge_<name>_<verb> functions. Today's only impl: forge_github.
-# Phase 1 will add a second adapter without touching the call sites above.
 
 # Idempotent guard — harmless to source twice.
 if [ -n "${_YEN_UPSTREAM_LOADED:-}" ]; then
@@ -100,9 +96,18 @@ upstream_auth_header() {
 }
 
 # === GitHub forge adapter ===
-# When the destination is announced, add forge_<name>_* siblings here and
-# flip UPSTREAM_FORGE default. Keep forge_github_* for the GH read-only
-# mirror fallback during the transition.
+
+# curl with the GitHub token, when there is one. The token goes in a config
+# file, because every account on the Mac can read an argument list.
+github_curl() {
+    local auth_header
+    auth_header="$(forge_github_auth_header)"
+    if [ -n "$auth_header" ]; then
+        curl --config <(printf 'header = "%s"\n' "$auth_header") "$@"
+    else
+        curl "$@"
+    fi
+}
 
 forge_github_tarball_url() {
     printf 'https://%s/%s/%s/archive/%s.tar.gz' \
@@ -123,25 +128,15 @@ forge_github_file_content() {
     local commit="$1"
     local path="$2"
     [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || return 1
-    local auth_header
-    local -a curl_opts
-    auth_header="$(forge_github_auth_header)"
-    curl_opts=(-H "Accept: application/vnd.github.raw+json")
-    [ -n "$auth_header" ] && curl_opts+=(-H "$auth_header")
-    curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
-        "${curl_opts[@]}" \
+    github_curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
+        -H "Accept: application/vnd.github.raw+json" \
         "https://api.$UPSTREAM_HOST/repos/$UPSTREAM_OWNER/$UPSTREAM_REPO/contents/$path?ref=$commit"
 }
 
 forge_github_verified_commit_sha() {
-    local ref="$1"
-    local auth_header
-    local -a curl_opts
-    auth_header="$(forge_github_auth_header)"
-    curl_opts=(-H "Accept: application/vnd.github+json")
-    [ -n "$auth_header" ] && curl_opts+=(-H "$auth_header")
-    curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
-        "${curl_opts[@]}" "$(forge_github_commit_url "$ref")" 2>/dev/null \
+    github_curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
+        -H "Accept: application/vnd.github+json" \
+        "$(forge_github_commit_url "$1")" 2>/dev/null \
       | python3 -c 'import json,sys
 d=json.load(sys.stdin)
 v=d.get("commit", {}).get("verification", {})
@@ -149,15 +144,9 @@ print(d.get("sha", "") if v.get("verified") is True else "")'
 }
 
 forge_github_newest_verified_commit_sha() {
-    local ref="$1"
-    local auth_header
-    local -a curl_opts
-    auth_header="$(forge_github_auth_header)"
-    curl_opts=(-H "Accept: application/vnd.github+json")
-    [ -n "$auth_header" ] && curl_opts+=(-H "$auth_header")
-    curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
-        "${curl_opts[@]}" \
-        "https://api.$UPSTREAM_HOST/repos/$UPSTREAM_OWNER/$UPSTREAM_REPO/commits?sha=$ref&per_page=100" 2>/dev/null \
+    github_curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
+        -H "Accept: application/vnd.github+json" \
+        "https://api.$UPSTREAM_HOST/repos/$UPSTREAM_OWNER/$UPSTREAM_REPO/commits?sha=$1&per_page=100" 2>/dev/null \
       | python3 -c 'import json,re,sys
 for c in json.load(sys.stdin):
     sha=c.get("sha", "")

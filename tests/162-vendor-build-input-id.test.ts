@@ -72,7 +72,7 @@ function runVendor(env: Record<string, string>, force = false) {
 		'vendor_resolve_tag_commit() { echo "0123456789abcdef0123456789abcdef01234567"; }',
 		'vendor_release_published_date() { echo "2026-01-01"; }',
 		// Serve the fixture tarball for the source download; nothing else may reach the network.
-		`curl() { local out=""; while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; shift; fi; shift; done; cp ${JSON.stringify(join(root, "demo.tar.gz"))} "$out"; }`,
+		`curl() { local out=""; while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; shift; fi; shift; done; [ -n "$out" ] || return 22; cp ${JSON.stringify(join(root, "demo.tar.gz"))} "$out"; }`,
 		// BUILD_ARCHS lets a test hand back a fat binary, as an upstream build
 		// system that defaults to universal output would.
 		"build_demo() {",

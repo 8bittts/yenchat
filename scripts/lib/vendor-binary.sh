@@ -28,7 +28,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vendor-manifest.sh"
 #   {VNUM}    - Tag without v prefix (e.g. 10.2.0)
 #
 # Environment:
-#   GITHUB_TOKEN - Optional token for authenticated GitHub API release checks
+#   GITHUB_TOKEN - Optional token for GitHub API requests (default: the one of gh)
 #   VENDOR_LATEST_TAG - Optional latest release tag supplied by caller to skip API fetch
 #   YEN_VENDOR_ALLOW_UNVERIFIED_DOWNLOADS - Set to 1 to temporarily bypass
 #       provenance failures (writes audit log entry).
@@ -69,6 +69,8 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vendor-manifest.sh"
 
 # shellcheck source=scripts/lib/signature-utils.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/signature-utils.sh"
+# shellcheck source=scripts/lib/upstream.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/upstream.sh"
 # shellcheck source=scripts/lib/version-utils.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/version-utils.sh"
 
@@ -97,15 +99,9 @@ is_valid_sha256() {
 # stdout, so a failure states its reason on stderr and returns 1.
 vendor_fetch_latest_release_tag() {
     local repo="$1"
-    local -a curl_headers
-    curl_headers=(-H "Accept: application/vnd.github+json")
-    if [ -n "${GITHUB_TOKEN:-}" ]; then
-        curl_headers+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-    fi
-
     local response
-    response=$(curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -s -w "\n%{http_code}" \
-        "${curl_headers[@]}" \
+    response=$(github_curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -s -w "\n%{http_code}" \
+        -H "Accept: application/vnd.github+json" \
         "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null || echo "")
 
     local http_code
@@ -136,11 +132,8 @@ vendor_fetch_latest_release_tag() {
 # Emit the upstream release date (YYYY-MM-DD) for a tag, or empty on failure.
 vendor_release_published_date() {
     local repo="$1" tag="$2"
-    local -a curl_headers
-    curl_headers=(-H "Accept: application/vnd.github+json")
-    [ -n "${GITHUB_TOKEN:-}" ] && curl_headers+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-    curl --retry 2 --retry-delay 1 --max-time 20 --connect-timeout 10 -sfL \
-        "${curl_headers[@]}" "https://api.github.com/repos/$repo/releases/tags/$tag" 2>/dev/null \
+    github_curl --retry 2 --retry-delay 1 --max-time 20 --connect-timeout 10 -sfL \
+        -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$repo/releases/tags/$tag" 2>/dev/null \
       | python3 -c 'import json,sys
 try:
     d=json.load(sys.stdin).get("published_at",""); print(d[:10] if d else "")
@@ -150,11 +143,8 @@ except Exception: print("")'
 # Return GitHub's provider-side SHA-256 digest for one named release asset.
 vendor_release_asset_sha256() {
     local repo="$1" tag="$2" asset="$3"
-    local -a curl_headers
-    curl_headers=(-H "Accept: application/vnd.github+json")
-    [ -n "${GITHUB_TOKEN:-}" ] && curl_headers+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-    curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
-        "${curl_headers[@]}" "https://api.github.com/repos/$repo/releases/tags/$tag" 2>/dev/null \
+    github_curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
+        -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$repo/releases/tags/$tag" 2>/dev/null \
       | python3 -c 'import json,sys
 asset_name=sys.argv[1]
 for item in json.load(sys.stdin).get("assets", []):
@@ -166,11 +156,8 @@ for item in json.load(sys.stdin).get("assets", []):
 # Resolve a tag to the immutable commit which owns the downloaded source tree.
 vendor_resolve_tag_commit() {
     local repo="$1" tag="$2"
-    local -a curl_headers
-    curl_headers=(-H "Accept: application/vnd.github+json")
-    [ -n "${GITHUB_TOKEN:-}" ] && curl_headers+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-    curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
-        "${curl_headers[@]}" "https://api.github.com/repos/$repo/commits/$tag" 2>/dev/null \
+    github_curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -sfL \
+        -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$repo/commits/$tag" 2>/dev/null \
       | python3 -c 'import json,sys; print(json.load(sys.stdin).get("sha", ""))'
 }
 
