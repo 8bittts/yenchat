@@ -50,11 +50,6 @@ import { installShellIntegration } from "./fixtures/engine-shell";
 const ROOT = join(import.meta.dir, "..");
 const ECA_PATH = "rebuild/rows/entry-shell-cli.jsonl";
 type Row = Record<string, unknown> & { id: string };
-const _ecaRows = (): Row[] =>
-	readFileSync(join(ROOT, ECA_PATH), "utf8")
-		.trim()
-		.split("\n")
-		.map((l) => JSON.parse(l) as Row);
 const COMMIT = "abc1234";
 const record = (id: string, checks: Record<string, string>): PaneRecord => ({
 	id,
