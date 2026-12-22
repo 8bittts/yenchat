@@ -449,7 +449,7 @@ class BaseTerminalController: NSWindowController,
     ) {
         Task {
             guard let response = await confirmCloseAsync(messageText: messageText, informativeText: informativeText, confirmButtonTitle: confirmButtonTitle) else {
-                completion()
+                // The question is already open, and only its answer may close.
                 return
             }
             if [.alertFirstButtonReturn, .OK].contains(response) {
