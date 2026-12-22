@@ -1144,7 +1144,7 @@ extension YEN {
             }
 
             // On any keyDown event we unset our bell state
-            bell = false
+            if bell { bell = false } // An equal value is published too.
 
             // We need to translate the mods (maybe) to handle configs such as option-as-alt
             let translationModsYEN = YEN.eventModifierFlags(

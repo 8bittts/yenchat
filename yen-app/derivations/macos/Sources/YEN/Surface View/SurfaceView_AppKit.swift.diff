@@ -386,6 +386,9 @@
 @@ -1118 +1139 @@
 -            guard UserDefaults.ghostty.bool(forKey: "com.apple.trackpad.forceClick") else { return }
 +            guard UserDefaults.yen.bool(forKey: "com.apple.trackpad.forceClick") else { return }
+@@ -1129 +1150 @@
+-            bell = false
++            if bell { bell = false } // An equal value is published too.
 @@ -1132,2 +1153,2 @@
 -            let translationModsGhostty = Ghostty.eventModifierFlags(
 -                mods: ghostty_surface_key_translation_mods(
