@@ -20,9 +20,13 @@ import { appSizes } from "../scripts/rebuild/80-app-size";
 import {
 	measuredApp,
 	onlyCopyProblem,
+	promptLatency,
 	RUNTIME_CONFIG,
 	runtimeOpenEnv,
+	SPLITS,
+	wakeupRate,
 	writeRuntimeConfig,
+	ZSHRC,
 } from "../scripts/rebuild/83-app-runtime";
 import {
 	DISK_FLOOR_EXIT,
@@ -43,6 +47,7 @@ import {
 	runFile,
 	summaryOf,
 } from "../scripts/rebuild/lib/measure";
+import { appCommandScript } from "../scripts/rebuild/lib/run-guard-script";
 
 const root = join(import.meta.dir, "..");
 const scratch = mkdtempSync(join(tmpdir(), "yen-451-"));
@@ -193,6 +198,61 @@ describe("the runtime runner's app", () => {
 		expect(onlyCopyProblem("ghostty", 4242, [4242])).toBe("");
 		expect(onlyCopyProblem("ghostty", 4242, [4242, 5151])).toContain("5151");
 		expect(onlyCopyProblem("ghostty", 4242, [])).toContain("none");
+	});
+});
+
+describe("the first prompt, the idle wakeups and the panes", () => {
+	test("the fixture shell stamps its first prompt, and a later pane only checks in", async () => {
+		const out = mkdtempSync(join(scratch, "shell-"));
+		writeFileSync(join(out, ".zshrc"), ZSHRC);
+		const shell = () =>
+			Bun.spawn(["/bin/zsh", "-f", "-c", `. ${out}/.zshrc; _bud_run`], {
+				env: {
+					BUD_KEYS: "0",
+					BUD_OUT: out,
+					BUD_SCROLL_FILE: "/dev/null",
+					BUD_SCROLL_REPEAT: "1",
+					ZDOTDIR: out,
+				},
+				stdout: "ignore",
+			});
+		const before = Date.now();
+		const first = shell();
+		while (!existsSync(join(out, "done"))) {
+			if (Date.now() - before > 10_000) throw new Error("no first shell");
+			await Bun.sleep(20);
+		}
+		first.kill();
+		const stamp = readFileSync(join(out, "prompt.txt"), "utf8");
+		const started = (before - 5) * 1000;
+		expect(promptLatency(stamp, started)).toBeGreaterThan(0);
+		expect(promptLatency(stamp, started)).toBeLessThan(10_000);
+		const later = shell();
+		expect(await later.exited).toBe(0);
+		expect(existsSync(join(out, `pane-${later.pid}`))).toBe(true);
+		expect(readFileSync(join(out, "prompt.txt"), "utf8")).toBe(stamp);
+	}, 20_000);
+
+	test("a prompt before the process start, or no stamp, fails", () => {
+		expect(() => promptLatency("10.0", 11_000_000)).toThrow("first prompt");
+		expect(() => promptLatency("", 0)).toThrow("first prompt");
+	});
+
+	test("the wakeup rate is the counter's difference over the window", () => {
+		expect(wakeupRate("wakeups=100\n", "wakeups=160\n", 30)).toBe(2);
+		expect(() => wakeupRate("", "wakeups=1\n", 30)).toThrow("wakeups");
+		expect(() => wakeupRate("wakeups=9\n", "wakeups=1\n", 30)).toThrow(
+			"wakeups",
+		);
+	});
+
+	test("the splits make 10 panes, each through the guarded copy", () => {
+		expect(SPLITS.length).toBe(9);
+		const target = { pid: 4242, bundle: "/tmp/w/Measured.app" };
+		for (const split of SPLITS)
+			expect(appCommandScript(target, split)).toMatch(
+				/ then split terminal \d of window 1 direction (right|down)$/,
+			);
 	});
 });
 
