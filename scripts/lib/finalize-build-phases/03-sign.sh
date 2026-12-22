@@ -128,33 +128,13 @@ fi
 
 # Verify entitlements actually embedded (silent --entitlements failure = broken dictation)
 echo "  Verifying entitlements embedding..."
-if ! ENT_DUMP=$(codesign -d --entitlements - "$BUILD_PATH" 2>&1); then
-    echo "  ERROR: Failed to read embedded entitlements"
-    echo "  $ENT_DUMP"
+require_finalize_source "$REPO_ROOT/scripts/lib/signature-utils.sh"
+source "$REPO_ROOT/scripts/lib/signature-utils.sh"
+if ! ENTITLEMENTS_ISSUE=$(app_entitlements_issue "$BUILD_PATH" "$ENTITLEMENTS_PATH"); then
+    echo "  ERROR: $ENTITLEMENTS_ISSUE"
     exit 1
 fi
-if [ -z "$ENT_DUMP" ]; then
-    echo "  ERROR: codesign returned empty entitlements — app may not be signed"
-    exit 1
-fi
-if ! grep -q "com.apple.security.device.audio-input" <<< "$ENT_DUMP"; then
-    echo "  ERROR: Audio input entitlement not embedded — dictation will not work"
-    echo "  Verify YEN.entitlements exists and --entitlements flag is correct"
-    exit 1
-fi
-if ! grep -q "com.apple.security.personal-information.speech-recognition" <<< "$ENT_DUMP"; then
-    echo "  ERROR: Speech recognition entitlement not embedded — speech permission prompt may not appear"
-    exit 1
-fi
-if ! grep -q "com.apple.security.personal-information.photos-library" <<< "$ENT_DUMP"; then
-    echo "  ERROR: Photos library entitlement not embedded — Shuffle from Photos is denied without a prompt"
-    exit 1
-fi
-if ! grep -q "com.apple.security.automation.apple-events" <<< "$ENT_DUMP"; then
-    echo "  ERROR: Apple events entitlement not embedded — osascript IPC will not work"
-    exit 1
-fi
-echo "    Entitlements verified (audio-input, speech-recognition, apple-events present)"
+echo "    Entitlements verified ($ENTITLEMENTS_ISSUE)"
 
 # Verify Sparkle helper entitlements
 for SPARKLE_HELPER in "$BUILD_PATH/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate.app" "$BUILD_PATH/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app"; do

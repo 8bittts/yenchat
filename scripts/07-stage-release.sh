@@ -15,6 +15,7 @@ cd "$REPO_ROOT"
 
 # Source shared utilities
 source "$REPO_ROOT/scripts/lib/version-utils.sh"
+source "$REPO_ROOT/scripts/lib/release-constants.sh"
 
 gate_begin 07-stage-release
 
@@ -46,6 +47,15 @@ fi
 DMG_FILENAME=$(get_dmg_filename "$VERSION")
 
 echo "  v$VERSION"
+
+# A feed whose image GitHub does not serve breaks the update of every user.
+DMG_SHA256_URL="$(github_release_asset_url "$VERSION" "$DMG_FILENAME").sha256"
+PUBLISHED_SHA256=$(curl -fsSL "$DMG_SHA256_URL" 2>&1) || PUBLISHED_SHA256=""
+if [ -z "$PUBLISHED_SHA256" ] || [ "$PUBLISHED_SHA256" != "$(cat "public/stable/${DMG_FILENAME}.sha256" 2>/dev/null)" ]; then
+    echo "  X v$VERSION is not published: $DMG_SHA256_URL is not the checksum in public/stable"
+    gate_unit_skipped staged-artifacts "precondition failed"
+    gate_end 1
+fi
 
 # Remove any tracked DMG files from git (DMGs never belong in the repository)
 OLD_DMGS_REMOVED=0

@@ -148,9 +148,9 @@ refuse_without_upload() {
     return 1
 }
 
-# Create the GitHub Release for this version when it does not exist yet. The tag
-# points at the default branch's tip, which carries the source this build came
-# from; the release commit that publishes version.json lands after it.
+# Create the GitHub Release for this version when it does not exist yet, with its
+# tag on the commit the app was built from; the release commit that publishes
+# version.json lands after it.
 ensure_github_release() {
     local tag="$1"
     local title="$2"
@@ -167,7 +167,7 @@ ensure_github_release() {
         return 1
     fi
 
-    if ! view_output=$(gh release create "$tag" --repo "$GITHUB_RELEASES_REPO" \
+    if ! view_output=$(gh release create "$tag" --repo "$GITHUB_RELEASES_REPO" --target "$EXPECTED_COMMIT" \
         --title "$title" --notes "$notes" --latest 2>&1); then
         echo "  ERROR: Could not create GitHub Release $tag"
         echo "  $view_output"

@@ -3,14 +3,17 @@
 # Runs comprehensive verification AFTER build but BEFORE git commit.
 # Outputs compact summary on success, details on failure.
 #
-# Usage: ./scripts/05-detect-failures.sh [--app <YEN.app> --commit <commit>]
+# Usage: ./scripts/05-detect-failures.sh [--app <YEN.app> --commit <commit>] [--release-dir <folder>]
 #   Give the two options that finalize-build.sh signed the app with. Without
 #   them the app is the host build of HEAD (scripts/lib/host-app.sh).
+#   --release-dir reads the image, feed and version files of a run with
+#   --no-upload; without it they are those of public/stable.
 
 set -euo pipefail
 
 DETECT_APP=""
 DETECT_COMMIT=""
+DETECT_RELEASE_DIR=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --app)
@@ -21,6 +24,12 @@ while [ $# -gt 0 ]; do
         --commit)
             [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: --commit needs a commit" >&2; exit 1; }
             DETECT_COMMIT="$2"
+            shift 2
+            ;;
+        --release-dir)
+            [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: --release-dir needs a folder" >&2; exit 1; }
+            [ -d "$2" ] || { echo "ERROR: --release-dir: no folder at $2" >&2; exit 1; }
+            DETECT_RELEASE_DIR="$(cd "$2" && pwd -P)"
             shift 2
             ;;
         *)
@@ -444,12 +453,13 @@ for _gm in \
 done
 
 # Get version and file paths
-VERSION_JSON="$REPO_ROOT/public/stable/version.json"
+RELEASE_FILES="${DETECT_RELEASE_DIR:-$REPO_ROOT/public/stable}"
+VERSION_JSON="$RELEASE_FILES/version.json"
 # Default so an absent version.json cannot abort the run under `set -u`.
 VERSION_FILENAME=""
 DMG_FILENAME=""
-VERSION_SIG="$REPO_ROOT/public/stable/version.sig"
-APPCAST_XML="$REPO_ROOT/public/stable/appcast.xml"
+VERSION_SIG="$RELEASE_FILES/version.sig"
+APPCAST_XML="$RELEASE_FILES/appcast.xml"
 BUILT_APP="${DETECT_APP:-$YEN_HOST_APP}"
 INFO_PLIST="$BUILT_APP/Contents/Info.plist"
 ## CLI_ENTRYPOINT / APP_INTENTS_PERMISSION_POLICY — only needed by privileged surface check (now in 03)
@@ -468,8 +478,8 @@ if [ -f "$VERSION_JSON" ]; then
     VERSION=$(get_version "$VERSION_JSON")
     VERSION_FILENAME=$(get_version_filename "$VERSION")
     DMG_FILENAME=$(get_dmg_filename "$VERSION")
-    RELEASE_DMG="$REPO_ROOT/public/stable/$DMG_FILENAME"
-    DMG_SHA256_FILE="$REPO_ROOT/public/stable/${DMG_FILENAME}.sha256"
+    RELEASE_DMG="$RELEASE_FILES/$DMG_FILENAME"
+    DMG_SHA256_FILE="$RELEASE_FILES/${DMG_FILENAME}.sha256"
 
     if command -v jq >/dev/null 2>&1; then
         VERSION_URL=$(jq -r '.url // ""' "$VERSION_JSON" 2>/dev/null || echo "")
@@ -1064,21 +1074,12 @@ fi
 
 # Appcast checks
 if [ -f "$APPCAST_XML" ]; then
-    # Presence-grep alone is not verification: it matched any occurrence in the
-    # file, including a delta's, and said nothing about whether the signature is
-    # valid for the DMG we actually ship. A bad appcast signature silently stops
-    # auto-update for every installed user, so round-trip it against the DMG
-    # with the same key already used for version.json below.
-    grep -q "sparkle:edSignature" "$APPCAST_XML" || fail "Appcast missing EdDSA signature"
-    APPCAST_SIG=$(extract_sparkle_ed_signature "$(cat "$APPCAST_XML")")
-    if [ -z "$APPCAST_SIG" ]; then
-        fail "Appcast EdDSA signature could not be extracted"
-    elif [ -z "$PUB_KEY" ]; then
-        fail "Sparkle public key unavailable — cannot verify the appcast signature"
-    elif [ ! -f "$RELEASE_DMG" ]; then
-        fail "Release DMG missing — cannot verify the appcast signature against it"
-    elif ! verify_signed_file_with_public_key "$RELEASE_DMG" "$APPCAST_SIG" "$PUB_KEY"; then
-        fail "Appcast EdDSA signature does not verify against $RELEASE_DMG"
+    # The feed is judged as an installed YEN judges it: a wrong address, length,
+    # build, minimum system or signature stops the update for every user.
+    if FEED_CHECK=$(bun "$REPO_ROOT/scripts/release/check-feed.ts" "$RELEASE_FILES" "$BUILT_APP" 2>&1); then
+        FEED_RECEIPT="feed_files=${FEED_CHECK##*files=}"
+    else
+        fail "Appcast: $FEED_CHECK"
     fi
     [ -n "$VERSION_FILENAME" ] && ! grep -q "yen-${VERSION_FILENAME}.dmg" "$APPCAST_XML" && fail "Appcast version mismatch"
     APPCAST_NOTES_ISSUE="$(verify_appcast_plain_notes "$APPCAST_XML")" || fail "Appcast notes: $APPCAST_NOTES_ISSUE"
@@ -1190,7 +1191,7 @@ if [ -f "$APPCAST_XML" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran consistency "download_links+appcast_xml checked=2"
+gate_unit_ran consistency "download_links+appcast_xml checked=2 ${FEED_RECEIPT:-feed_files=unchecked}"
 
 # Check 5: Artifact Credential/URL Scan Gate
 # ============================================================================

@@ -75,6 +75,12 @@ fi
 
 EXPECTED_COMMIT=$(git -C "$REPO_ROOT" rev-parse --verify "${FINALIZE_COMMIT:-HEAD}^{commit}")
 yen_app_commit_matches "$BUILD_PATH" "$EXPECTED_COMMIT" || exit 1
+if [ -n "$FINALIZE_APP" ]; then
+    bun "$REPO_ROOT/scripts/release/check-packed-app.ts" "$BUILD_PATH" "$REPO_ROOT/rebuild/build/candidate/pack.json" || exit 1
+fi
+if [ -z "$FINALIZE_NO_UPLOAD" ]; then
+    require_commit_on_github "$EXPECTED_COMMIT" || exit 1
+fi
 
 bash "$REPO_ROOT/scripts/lib/verify-macos-floor.sh" "$BUILD_PATH" || exit 1
 

@@ -15,7 +15,11 @@ if [ -f "$SCRIPT_DIR/generate-appcast.sh" ]; then
         echo "$APPCAST_OUTPUT"
         exit 1
     fi
-    echo "    Appcast generated"
+    if ! FEED_ISSUE=$(bun "$REPO_ROOT/scripts/release/check-feed.ts" "$RELEASE_DIR" "$BUILD_PATH"); then
+        echo "  ERROR: $FEED_ISSUE"
+        exit 1
+    fi
+    echo "    Appcast generated ($FEED_ISSUE)"
 else
     echo "  ERROR: generate-appcast.sh not found"
     exit 1

@@ -66,6 +66,7 @@ echo ""
 # ============================================================================
 
 find "$STABLE_DIR" -maxdepth 1 -type f \( -name 'yen-*.dmg' -o -name 'yen-*.dmg.sha256' -o -name '*.delta' \) -delete
+RELEASE_COUNT=$(ls -A "$RELEASE_DIR" | grep -c .)
 mv -f "$RELEASE_DIR"/* "$STABLE_DIR"/
 rmdir "$RELEASE_DIR"
 RELEASE_DIR="$STABLE_DIR"

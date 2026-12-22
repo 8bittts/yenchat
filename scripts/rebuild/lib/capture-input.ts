@@ -20,7 +20,7 @@ export interface CaptureSource {
 	yen_commit: string | null;
 }
 
-function plistValue(app: string, key: string): string | null {
+export function plistValue(app: string, key: string): string | null {
 	const r = spawnSync(
 		"/usr/bin/plutil",
 		["-extract", key, "raw", join(app, "Contents/Info.plist")],

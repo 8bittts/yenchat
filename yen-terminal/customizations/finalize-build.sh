@@ -23,7 +23,7 @@
 #   - yen-0XX.dmg.sha256
 #   - YENXXXX-YYYY.delta
 #
-# Usage: ./customizations/finalize-build.sh [--app <YEN.app> --commit <commit>] [--no-upload <folder>]
+# Usage: ./customizations/finalize-build.sh [--app <YEN.app> --commit <commit>] [--no-upload <folder> | --publish <folder>]
 #   --app signs that app in place. It must come from a candidate pack
 #   (rebuild/86-candidate-root.ts --pack): the pack's YEN-candidate-dSYMs.tar
 #   must lie beside it, rebuild/build/candidate/pack.json must name that
@@ -32,6 +32,9 @@
 #   --no-upload signs and notarizes as a release does, writes the image, its
 #   checksum, the version files, the feed and the deltas to a new or empty
 #   folder, and stops. It uploads nothing and leaves public/stable as it is.
+#   --publish uploads the files of such a folder and makes none of them again.
+#   scripts/05-detect-failures.sh must pass on them first; --app is the app that
+#   the --no-upload run signed.
 
 set -e
 set -o pipefail
@@ -39,6 +42,7 @@ set -o pipefail
 FINALIZE_APP=""
 FINALIZE_COMMIT=""
 FINALIZE_NO_UPLOAD=""
+FINALIZE_PUBLISH=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --app)
@@ -56,12 +60,21 @@ while [ $# -gt 0 ]; do
             FINALIZE_NO_UPLOAD="$2"
             shift 2
             ;;
+        --publish)
+            [ $# -ge 2 ] && [ -d "$2" ] || { echo "ERROR: --publish: no folder ${2:-given}" >&2; exit 1; }
+            FINALIZE_PUBLISH="$(cd "$2" && pwd -P)"
+            shift 2
+            ;;
         *)
             echo "ERROR: Unknown argument: $1" >&2
             exit 1
             ;;
     esac
 done
+if [ -n "$FINALIZE_PUBLISH" ] && [ -n "$FINALIZE_NO_UPLOAD" ]; then
+    echo "ERROR: --publish and --no-upload do not go together" >&2
+    exit 1
+fi
 if [ -n "$FINALIZE_APP" ] && [ -z "$FINALIZE_COMMIT" ]; then
     echo "ERROR: --app needs --commit, the commit the app was built from" >&2
     exit 1
@@ -192,6 +205,9 @@ FINALIZE_BUILD_PHASES=(
     "06-appcast.sh"
     "07-upload.sh"
 )
+if [ -n "$FINALIZE_PUBLISH" ]; then
+    FINALIZE_BUILD_PHASES=("01-publish.sh" "02-services.sh" "07-upload.sh")
+fi
 for phase in "${FINALIZE_BUILD_PHASES[@]}"; do
     require_finalize_source "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase"
     bash -n "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase" || exit 1
@@ -221,4 +237,5 @@ DMG_SIZE=$(du -sh "$DMG_PATH" | awk '{print $1}')
 zip_notify "Release complete" "v$VERSION $DMG_FILENAME ($DMG_SIZE) uploaded; appcast published"
 echo ""
 echo "  Release packaged: v$VERSION ($DMG_FILENAME, $DMG_SIZE)"
+echo "RAN|finalize-build|uploaded=yes files=$RELEASE_COUNT sha256=$DMG_SHA256 folder=$RELEASE_DIR"
 FINALIZE_DONE=1
