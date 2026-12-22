@@ -15,23 +15,8 @@ const APP_EXECUTABLE = "Contents/MacOS/yen";
 const DIGEST = /^[0-9a-f]{64}$/;
 const AUDIT = `${CANDIDATE_DIR}/audit.json`;
 
-/**
- * The receipt of the candidate's build, or of the second build in another
- * folder (`--build 2`), which only the engine shader cause reads
- * (`lib/engine-shader-cause.ts`) and which is never the candidate.
- */
-export function buildFiles(build: string | undefined): { receipt: string } {
-	if (build === undefined) return { receipt: CANDIDATE_RECORD };
-	if (build === "2") return { receipt: `${CANDIDATE_DIR}/root-2.json` };
-	throw new Error(`no build ${build}: --build takes 2`);
-}
-
 /** The record of the archive `86 --pack` made: its digests and file count. */
-export function packFile(build: string | undefined): string {
-	if (build !== undefined)
-		throw new Error(`build ${build} is not the candidate: it has no archive`);
-	return `${CANDIDATE_DIR}/pack.json`;
-}
+export const PACK_RECORD = `${CANDIDATE_DIR}/pack.json`;
 
 interface BuildReceipt {
 	commit: string;
@@ -127,7 +112,7 @@ function readJson<T>(root: string, path: string): T {
 export function readBuild(root: string): CandidateBuild {
 	const build: CandidateBuild = {
 		receipt: readJson(root, CANDIDATE_RECORD),
-		pack: readJson(root, packFile(undefined)),
+		pack: readJson(root, PACK_RECORD),
 		machos: readJson<{ link_map: { path: string }[] }>(
 			root,
 			AUDIT,

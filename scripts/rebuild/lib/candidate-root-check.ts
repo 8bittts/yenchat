@@ -6,7 +6,6 @@ import { basename } from "node:path";
 import { vendoredPinsSha256 } from "./build-root";
 import { ENGINE_LIBRARY } from "./candidate-root";
 import type { CodeDifference } from "./engine-code";
-import type { Toolchain } from "./engine-shader-cause";
 import type { HostInputs } from "./host-inputs";
 import type { EngineDecl } from "./tracked-host";
 
@@ -21,13 +20,11 @@ export interface CandidateRecord {
 	engine: {
 		admission: { library: string; findings: string[] };
 		files: { path: string; size: number; sha256: string }[];
-		/** How a rebuilt library differs from the declared one (`86`): section sizes per member. */
+		/** How a rebuilt library differs from the declared one (`86`): section sizes and code bytes per member. */
 		library_difference?: unknown;
 	};
 	unregistered: string;
 	isolation_failures: string[];
-	/** The toolchain the root built with (`toolchainFacts`). */
-	toolchain?: Toolchain;
 }
 
 export interface CandidateControls {
@@ -63,19 +60,11 @@ function commitFindings(r: CandidateRecord): string[] {
 }
 
 /**
- * A library admitted by structure has other bytes than the declared one. The
- * receipt must hold the section sizes of both, member by member, and they
- * may differ in the debug sections only: a rebuild in another folder changes
- * the path strings there, and a size change anywhere else is other code or
- * data. Equal sizes do not prove equal bytes: a receipt that also holds the
- * byte comparison (`code`) is judged by it, and one without it says nothing
- * about the code bytes.
+ * The byte comparison of the two libraries' code and data. Every section
+ * outside the debug sections must hold the same bytes and relocations.
  */
-export function codeFindings(
-	code: CodeDifference,
-	covered: Covered = null,
-): string[] {
-	if (!(code.bytes > 0 && code.members > 0))
+export function codeFindings(code: CodeDifference | undefined): string[] {
+	if (!(code && code.bytes > 0 && code.members > 0))
 		return ["the receipt compared no code of the rebuilt engine library"];
 	return [
 		...(code.members_only_one_side === 0
@@ -83,27 +72,20 @@ export function codeFindings(
 			: [
 					"the code comparison found libraries that do not hold the same members",
 				]),
-		...Object.entries(code.differing)
-			.filter(
-				([section, members]) =>
-					!(
-						covered &&
-						section === covered.section &&
-						members.length === 1 &&
-						members[0] === covered.member
-					),
-			)
-			.map(
-				([section, members]) =>
-					`the rebuilt engine library holds other bytes in ${section}: ${members.join(", ")}`,
-			),
+		...Object.entries(code.differing).map(
+			([section, members]) =>
+				`the rebuilt engine library holds other bytes in ${section}: ${members.join(", ")}`,
+		),
 	];
 }
 
-/** The one member and section a holding engine shader cause covers (`lib/engine-shader-cause.ts`), or none. */
-export type Covered = { section: string; member: string } | null;
-
-function differenceFindings(difference: unknown, covered: Covered): string[] {
+/**
+ * A library admitted by structure has other bytes than the declared one,
+ * because a build in another folder writes other paths into the debug
+ * sections. The receipt must hold the section sizes and the code bytes of
+ * both, member by member, and only the debug sections may differ.
+ */
+export function differenceFindings(difference: unknown): string[] {
 	const s = (
 		difference as {
 			sections?: {
@@ -136,22 +118,17 @@ function differenceFindings(difference: unknown, covered: Covered): string[] {
 		out.push(
 			`the rebuilt engine library differs in size outside its debug sections: ${outside.join(", ")}`,
 		);
-	const code = (difference as { code?: CodeDifference }).code;
-	if (code) out.push(...codeFindings(code, covered));
+	out.push(...codeFindings((difference as { code?: CodeDifference }).code));
 	return out;
 }
 
-function engineRecordFindings(
-	r: CandidateRecord,
-	decl: EngineDecl,
-	covered: Covered,
-): string[] {
+function engineRecordFindings(r: CandidateRecord, decl: EngineDecl): string[] {
 	const out: string[] = [];
 	const { library, findings } = r.engine.admission;
 	if (!["equal", "structure"].includes(library) || findings.length > 0)
 		out.push(`the engine was not admitted (${library})`);
 	if (library === "structure")
-		out.push(...differenceFindings(r.engine.library_difference, covered));
+		out.push(...differenceFindings(r.engine.library_difference));
 	const recorded = new Map(r.engine.files.map((x) => [x.path, x]));
 	for (const f of decl.files) {
 		const built = recorded.get(f.path);
@@ -195,7 +172,6 @@ export function rootFindings(
 	current: HostInputs,
 	decl: EngineDecl,
 	pins: string,
-	covered: Covered = null,
 ): string[] {
 	const out = [...commitFindings(r)];
 	if (r.vendored_pins_sha256 !== pins)
@@ -207,7 +183,7 @@ export function rootFindings(
 		r.host_inputs.files !== current.files
 	)
 		out.push("the root was built from other host inputs than this tree holds");
-	out.push(...engineRecordFindings(r, decl, covered));
+	out.push(...engineRecordFindings(r, decl));
 	if (!/^unregistered=\d+ remaining=0$/.test(r.unregistered))
 		out.push("the LaunchServices cleanup left a record");
 	if (r.isolation_failures.length > 0) out.push("the root's isolation failed");
@@ -256,17 +232,9 @@ export function recordFindings(input: {
 	decl: EngineDecl;
 	/** The vendor pins of the record's commit. */
 	pins: [string, string][];
-	/** What a holding engine shader cause covers. */
-	covered?: Covered;
 }): string[] {
 	const { record: r, audit, controls, current, decl, pins } = input;
-	const out = rootFindings(
-		r,
-		current,
-		decl,
-		vendoredPinsSha256(pins),
-		input.covered ?? null,
-	);
+	const out = rootFindings(r, current, decl, vendoredPinsSha256(pins));
 	if (audit.findings.length > 0) out.push("the audit holds findings");
 	if (audit.bundle_paths !== r.bundle.files)
 		out.push("the audit read another bundle than the receipt");

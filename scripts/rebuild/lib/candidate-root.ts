@@ -95,6 +95,25 @@ export function libraryStructure(path: string): LibraryStructure {
 	};
 }
 
+/**
+ * Why the checkout does not hold the library its `yen-app/engine.json`
+ * declares, or an empty list. `86` compares the library the root builds with
+ * these bytes, so without them the receipt is no evidence.
+ */
+export function declaredLibraryFindings(
+	root: string,
+	decl: EngineDecl,
+): string[] {
+	const path = join(decl.artifact, ENGINE_LIBRARY);
+	const want = decl.files.find((f) => f.path === ENGINE_LIBRARY)?.sha256;
+	const full = join(root, path);
+	const have = existsSync(full) ? sha256(readFileSync(full)) : null;
+	if (want !== undefined && have === want) return [];
+	return [
+		`this checkout does not hold the engine library ${ENGINE_FILE} declares (${path} ${have ? `has digest ${have}` : "is missing"}): build the engine, declare it and commit the declaration first`,
+	];
+}
+
 /** How the library was admitted, with every finding that refuses the artifact. */
 export interface Admission {
 	library: "equal" | "structure" | "refused";

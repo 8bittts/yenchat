@@ -15,12 +15,7 @@ import {
 	type Row,
 	sha256,
 } from "../../lib/rebuild-data";
-import {
-	buildFiles,
-	type PackRecord,
-	packFile,
-	packFindings,
-} from "./candidate-builds";
+import { PACK_RECORD, type PackRecord, packFindings } from "./candidate-builds";
 import {
 	CONTROLS,
 	type Control,
@@ -28,14 +23,12 @@ import {
 } from "./candidate-gates-controls";
 import { GATES, type Gate, type GateRun } from "./candidate-gates-run";
 import { type StripRecord, stripFindings } from "./candidate-gates-strip";
+import { CANDIDATE_RECORD } from "./candidate-root-build";
 import { hostInputs } from "./host-inputs";
 
 export const RECORD_PATH = "rebuild/build/gates/candidate-gates.json";
 export const ROWS_PATH = "rebuild/rows/candidate-gates.jsonl";
 const OWNER = "_docs/16-rebuild.md";
-
-/** The record of the archive the gates judge. */
-export const PACK_RECORD = packFile(undefined);
 
 /** The candidate archive the gates judge: its digest, its bundle's, and the host inputs it was built from. */
 export interface CandidateArchive {
@@ -57,7 +50,7 @@ export function candidateArchive(root: string): CandidateArchive {
 		return JSON.parse(readFileSync(full, "utf8")) as T;
 	};
 	const pack = read<PackRecord>(PACK_RECORD);
-	const problems = packFindings(pack, read(buildFiles(undefined).receipt));
+	const problems = packFindings(pack, read(CANDIDATE_RECORD));
 	if (problems.length > 0) throw new Error(problems.join("; "));
 	return {
 		sha256: pack.tar_sha256,

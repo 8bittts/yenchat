@@ -69,6 +69,7 @@ import { stripCopy } from "./lib/candidate-gates-strip";
 import { bundleManifest } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
+import { hostInputs } from "./lib/host-inputs";
 
 /** Lower than the 16 GiB floor of the native builds: this run unpacks and clones one bundle and builds nothing. */
 const DISK_FLOOR_KB = 12 * 1024 * 1024;
@@ -104,6 +105,19 @@ export function stageInputs(dir: string): void {
 		"YENKit.xcframework",
 	);
 	clone(join(REPO_ROOT, ENGINE, ARTIFACT), join(dir, ENGINE, ARTIFACT));
+}
+
+/** The candidate's archive, refused before any gate runs when it is of other host inputs than the tree. */
+export function currentArchive(
+	root: string,
+	inputs = hostInputs(root).sha256,
+): CandidateArchive {
+	const archive = candidateArchive(root);
+	if (archive.host_inputs !== inputs)
+		throw new Error(
+			"the candidate was built from other host inputs than this tree holds: run the gates in a checkout of the candidate's commit",
+		);
+	return archive;
 }
 
 /** Unpack the candidate tar, refusing any tar or bundle other than the ones the records name. */
@@ -196,7 +210,7 @@ function observe(work: string, tar: string): GatesRecord {
 	const scratch = join(work, "gates");
 	mkdirSync(join(scratch, "tmp"), { recursive: true });
 	// The archive the generated records name: the pack record, proven against the receipt.
-	const archive = candidateArchive(REPO_ROOT);
+	const archive = currentArchive(REPO_ROOT);
 	const unpacked = unpack(tar, join(work, "unpacked"), archive);
 	const pristine = {
 		bundle: join(work, "pristine-app/YEN.app"),
