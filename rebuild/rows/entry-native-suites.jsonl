@@ -5,7 +5,6 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/BackgroundImageStoreTests.swift","id":"ENS-BackgroundImageStoreTests","owner":"_docs/09-quality.md","suite":"BackgroundImageStoreTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/BenchmarkTests.swift","id":"ENS-BenchmarkTests","owner":"_docs/09-quality.md","suite":"BenchmarkTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/GitDrawer/BlockingProcessRunnerTests.swift","id":"ENS-BlockingProcessRunnerTests","owner":"_docs/09-quality.md","suite":"BlockingProcessRunnerTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Browser/BrowserSplitWindowTests.swift","id":"ENS-BrowserSplitWindowTests","owner":"_docs/09-quality.md","suite":"BrowserSplitWindowTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/ColorizedGhosttyIconTests.swift","id":"ENS-ColorizedYENIconTests","owner":"_docs/09-quality.md","suite":"ColorizedYENIconTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/IntentPermissionTests.swift","id":"ENS-CommandEntityIdentityTests","owner":"_docs/09-quality.md","suite":"CommandEntityIdentityTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/CommandPaletteViewTests.swift","id":"ENS-CommandPaletteViewTests","owner":"_docs/09-quality.md","suite":"CommandPaletteViewTests"}
@@ -137,10 +136,6 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/MovingWallpaper/WallpaperDisplayReplugTests.swift","id":"ENS-WallpaperDisplayReplugTests","owner":"_docs/09-quality.md","suite":"WallpaperDisplayReplugTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/MovingWallpaper/WallpaperStateTests.swift","id":"ENS-WallpaperStateTests","owner":"_docs/09-quality.md","suite":"WallpaperStateTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/MovingWallpaper/WallpaperToggleTests.swift","id":"ENS-WallpaperToggleTests","owner":"_docs/09-quality.md","suite":"WallpaperToggleTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Browser/WebPreviewCommandTests.swift","id":"ENS-WebPreviewCommandTests","owner":"_docs/09-quality.md","suite":"WebPreviewCommandTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Browser/WebPreviewModelTests.swift","id":"ENS-WebPreviewModelTests","owner":"_docs/09-quality.md","suite":"WebPreviewModelTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Browser/WebPreviewRepresentableTests.swift","id":"ENS-WebPreviewRepresentableTests","owner":"_docs/09-quality.md","suite":"WebPreviewRepresentableTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Browser/WebPreviewURLPolicyTests.swift","id":"ENS-WebPreviewURLPolicyTests","owner":"_docs/09-quality.md","suite":"WebPreviewURLPolicyTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/WholeWindowBackgroundConfigChangeTests.swift","id":"ENS-WholeWindowBackgroundConfigChangeTests","owner":"_docs/09-quality.md","suite":"WholeWindowBackgroundConfigChangeTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/WholeWindowBackgroundLayerTests.swift","id":"ENS-WholeWindowBackgroundLayerTests","owner":"_docs/09-quality.md","suite":"WholeWindowBackgroundLayerTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/WindowBorderPreferencesTests.swift","id":"ENS-WindowBorderPreferencesTests","owner":"_docs/09-quality.md","suite":"WindowBorderPreferencesTests"}

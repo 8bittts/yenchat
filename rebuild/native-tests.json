@@ -317,7 +317,7 @@
 				}
 			],
 			"run_by": [
-				"_docs/15-browser.md"
+				"scripts/native/01-macos-smoke.sh (1.313 only, by hand)"
 			],
 			"seconds": 7,
 			"status": "executed",

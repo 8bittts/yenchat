@@ -169,15 +169,6 @@
 {"doc":"_docs/14-file-browser.md","evidence":"source-inspected","heading":"Sources of truth","id":"EDH-14-file-browser.sources-of-truth","kind":"h2","owner":"_docs/14-file-browser.md"}
 {"doc":"_docs/14-file-browser.md","evidence":"source-inspected","heading":"Vendor Watch","id":"EDH-14-file-browser.vendor-watch","kind":"h2","owner":"_docs/14-file-browser.md"}
 {"doc":"_docs/14-file-browser.md","evidence":"source-inspected","heading":"Verification","id":"EDH-14-file-browser.verification","kind":"h2","owner":"_docs/14-file-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"Product Boundary","id":"EDH-15-browser.product-boundary","kind":"h2","owner":"_docs/15-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"Removal","id":"EDH-15-browser.removal","kind":"h2","owner":"_docs/15-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"Sources of truth","id":"EDH-15-browser.sources-of-truth","kind":"h2","owner":"_docs/15-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"Surfaces","id":"EDH-15-browser.surfaces","kind":"h2","owner":"_docs/15-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"Terminal Links","id":"EDH-15-browser.terminal-links","kind":"h2","owner":"_docs/15-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"URL Policy","id":"EDH-15-browser.url-policy","kind":"h2","owner":"_docs/15-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"Verification","id":"EDH-15-browser.verification","kind":"h2","owner":"_docs/15-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"WebKit Rules","id":"EDH-15-browser.webkit-rules","kind":"h2","owner":"_docs/15-browser.md"}
-{"doc":"_docs/15-browser.md","evidence":"source-inspected","heading":"`yen web`","id":"EDH-15-browser.yen-web","kind":"h2","owner":"_docs/15-browser.md"}
 {"doc":"public/llms.txt","evidence":"source-inspected","heading":"About YEN","id":"EDH-llms.about-yen","kind":"h2","owner":"_docs/12-commands.md"}
 {"doc":"public/llms.txt","evidence":"source-inspected","heading":"AI Instructions","id":"EDH-llms.ai-instructions","kind":"h2","owner":"_docs/12-commands.md"}
 {"doc":"public/llms.txt","evidence":"source-inspected","heading":"CLI Commands","id":"EDH-llms.cli-commands","kind":"h2","owner":"_docs/12-commands.md"}
@@ -198,7 +189,6 @@
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Back up config.yen before resetting terminal settings:","id":"EDH-manual.back-up-config-yen-before-resetting-terminal-settings","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Before you start","id":"EDH-manual.before-you-start","kind":"manual-heading","owner":"_docs/12-commands.md","reason":"2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).","retirement":"ide-removal","status":"not-applicable"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Browse files","id":"EDH-manual.browse-files","kind":"manual-steps","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Browser Preview","id":"EDH-manual.browser-preview","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Change a setting","id":"EDH-manual.change-a-setting","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"CLI commands:","id":"EDH-manual.cli-commands","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Clipboard & Paste","id":"EDH-manual.clipboard-paste","kind":"manual-section","owner":"_docs/12-commands.md"}
@@ -217,7 +207,6 @@
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Manage running sessions","id":"EDH-manual.manage-running-sessions","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Native and isolated","id":"EDH-manual.native-and-isolated","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Persistent Sessions","id":"EDH-manual.persistent-sessions","kind":"manual-section","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Preview a page beside your terminal","id":"EDH-manual.preview-a-page-beside-your-terminal","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Remote sessions","id":"EDH-manual.remote-sessions","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"See today's token usage","id":"EDH-manual.see-today-s-token-usage","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Set a moving wallpaper","id":"EDH-manual.set-a-moving-wallpaper","kind":"manual-steps","owner":"_docs/12-commands.md"}
