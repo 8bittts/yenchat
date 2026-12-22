@@ -86,15 +86,7 @@ export interface Allowed {
 	/** Text, with whitespace collapsed, that must hold the match. */
 	text: string;
 	reason: string;
-	/**
-	 * The statement belongs to the build step it describes and changes with it,
-	 * so the text may already be gone.
-	 */
-	pending?: true;
 }
-
-const ENGINE =
-	"describes the engine preparation; it changes with that pipeline";
 
 /** Named uses that describe something YEN has or a rule that keeps a thing out. */
 export const ALLOWED: Allowed[] = [
@@ -142,18 +134,6 @@ export const ALLOWED: Allowed[] = [
 		path: "components/shared/footer.tsx",
 		text: "https://btc.email",
 		reason: "a site link to a separate service, not a YEN feature",
-	},
-	{
-		path: "_docs/04-security.md",
-		text: "`YENPackageMeta.swift` aliases DockTilePlugin needs",
-		reason: ENGINE,
-		pending: true,
-	},
-	{
-		path: "scripts/00-scripts-readme.md",
-		text: "Removes the retired Dock tile plug-in target from the generated project",
-		reason: ENGINE,
-		pending: true,
 	},
 ];
 
