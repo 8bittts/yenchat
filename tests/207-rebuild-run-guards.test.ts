@@ -998,8 +998,8 @@ describe("83-app-runtime.ts runs through the guards", () => {
 		);
 		const oneRun = source.slice(source.indexOf("async function oneRun"));
 		const runOrder = [
-			"beforeRun(",
-			"observe(ctx, state, fixture, runDir, sample)",
+			"guardSession(ctx, i, fixture)",
+			"observe(ctx, state, fixture, runDir, variant)",
 			"stopCopy(state, ctx.app)",
 			"guardAfterRun(session)",
 			"guardProblems(guard)",
@@ -1008,25 +1008,47 @@ describe("83-app-runtime.ts runs through the guards", () => {
 		const at = runOrder.map((needle) => oneRun.indexOf(needle));
 		expect(at.every((p) => p >= 0)).toBe(true);
 		expect([...at].sort((a, b) => a - b)).toEqual(at);
-		const observe = source.slice(
-			source.indexOf("async function observe"),
-			source.indexOf("/** The probe's"),
-		);
-		const keyOrder = [
-			"launch(state.session, ctx, fixture, token, runDir)",
+		const inOrder = (from: string, needles: string[]) => {
+			const start = source.indexOf(from);
+			expect(start, from).toBeGreaterThan(0);
+			const body = source.slice(start, source.indexOf("\n}\n", start));
+			const places = needles.map((needle) => body.indexOf(needle));
+			expect(places.every((p) => p >= 0)).toBe(true);
+			expect([...places].sort((a, b) => a - b)).toEqual(places);
+		};
+		inOrder("async function observe", [
+			"await firstWindow(",
+			"await scrollStep(",
+			"await keyStep(",
+		]);
+		inOrder("function guardSession", [
+			"beforeRun(",
+			'singleBackendPlan("measured", ctx.app, fixture.home, homedir())',
+		]);
+		inOrder("async function launchToWindow", [
+			"launch(state.session, ctx, fixture, runDir, keys)",
+		]);
+		inOrder("async function firstWindow", [
+			"await launchToWindow(",
 			"recordStarted(state.session, pid)",
 			"recordTarget(pid, ctx.app, TARGET_OPTIONS)",
+		]);
+		inOrder("async function keyStep", [
+			'onlyCopy(ctx, pid, "before the keys")',
 			"const refused = refusal(state, ctx.app);",
 			"keyScript(scriptTarget(state.target))",
-		];
-		const keyAt = keyOrder.map((needle) => observe.indexOf(needle));
-		expect(keyAt.every((p) => p >= 0)).toBe(true);
-		expect([...keyAt].sort((a, b) => a - b)).toEqual(keyAt);
+		]);
+		inOrder("async function splitStep", [
+			"const refused = refusal(state, ctx.app);",
+			"appCommandScript(scriptTarget(state.target), split)",
+			"mustRun(ctx.probe",
+		]);
 		const main = source.slice(source.indexOf("async function main"));
-		expect(main.indexOf("allRuns(ctx, probe)")).toBeLessThan(
+		expect(main.indexOf("allRuns(contexts")).toBeGreaterThan(0);
+		expect(main.indexOf("allRuns(contexts")).toBeLessThan(
 			main.indexOf("writeRunFile("),
 		);
-		const stop = source.slice(source.indexOf("function stopCopy"));
+		const stop = source.slice(source.indexOf("async function stopCopy"));
 		expect(stop.indexOf("const second = refusal(state, app);")).toBeLessThan(
 			stop.indexOf('process.kill(pid, "SIGTERM")'),
 		);

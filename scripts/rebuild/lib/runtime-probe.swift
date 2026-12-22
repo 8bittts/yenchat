@@ -14,10 +14,15 @@
 //   it is running then send key "a" to terminal 1 of window 1`, which passed
 //   the run-guard lint) and runs it count times. Prints one line per key:
 //   <index> <send_us> <reply_us> <ok|error>
-// wakeups <pid>
-//   Prints wakeups=<n>, the kernel's count of interrupt wakeups (a timer or an
-//   event) charged to the process since it started. The package-idle count
-//   stays 0 on a Mac with other work, so it is not used.
+// usage <pid>...
+//   Prints one line per process: pid=<n> cpu_us=<n> wakeups=<n>, the CPU time
+//   and the interrupt wakeups (a timer or an event) the kernel charged to it
+//   since it started. The package-idle count stays 0 on a Mac with other work,
+//   so it is not used. Fails when one process gives no reading.
+// watch <pid>
+//   Prints front=1 twice a second while the frontmost app and the topmost
+//   layer-0 window both belong to the process and the screen is unlocked, else
+//   front=0, until it is stopped.
 import AppKit
 import CoreGraphics
 import Darwin
@@ -86,14 +91,37 @@ func sendKeys(source: String, count: Int, intervalMs: Int) -> Int32 {
     return failures == 0 ? 0 : 1
 }
 
-func wakeups(_ pid: pid_t) -> Int32 {
-    var info = rusage_info_current()
-    let status = withUnsafeMutablePointer(to: &info) {
-        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_CURRENT, $0) }
+func usage(_ pids: [pid_t]) -> Int32 {
+    var timebase = mach_timebase_info_data_t()
+    mach_timebase_info(&timebase)
+    for pid in pids {
+        var info = rusage_info_current()
+        let status = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_CURRENT, $0) }
+        }
+        guard status == 0 else { print("no usage for pid \(pid)"); return 1 }
+        let ticks = info.ri_user_time + info.ri_system_time
+        let micros = ticks * UInt64(timebase.numer) / UInt64(timebase.denom) / 1000
+        print("pid=\(pid) cpu_us=\(micros) wakeups=\(info.ri_interrupt_wkups)")
     }
-    guard status == 0 else { print("no usage for pid \(pid)"); return 1 }
-    print("wakeups=\(info.ri_interrupt_wkups)")
-    return 0
+    return pids.isEmpty ? 1 : 0
+}
+
+func isInFront(_ pid: pid_t) -> Bool {
+    let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+    guard session != nil, session?["CGSSessionScreenIsLocked"] as? Bool != true else { return false }
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+    let windows = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
+    let top = windows.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
+    return top?[kCGWindowOwnerPID as String] as? pid_t == pid
+}
+
+func watch(_ pid: pid_t) -> Never {
+    while true {
+        print("front=\(isInFront(pid) ? 1 : 0)"); fflush(stdout)
+        // The run loop brings the change of the frontmost app to NSWorkspace.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
+    }
 }
 
 let args = CommandLine.arguments
@@ -102,9 +130,11 @@ case "window" where args.count == 4:
     exit(waitWindow(app: args[2], timeoutMs: Int(args[3]) ?? 30000))
 case "keys" where args.count == 5:
     exit(sendKeys(source: args[2], count: Int(args[3]) ?? 0, intervalMs: Int(args[4]) ?? 100))
-case "wakeups" where args.count == 3:
-    exit(wakeups(pid_t(args[2]) ?? 0))
+case "usage" where args.count >= 3:
+    exit(usage(args[2...].map { pid_t($0) ?? 0 }))
+case "watch" where args.count == 3:
+    watch(pid_t(args[2]) ?? 0)
 default:
-    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | keys <script text> <count> <interval ms> | wakeups <pid>\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | keys <script text> <count> <interval ms> | usage <pid>... | watch <pid>\n".data(using: .utf8)!)
     exit(2)
 }

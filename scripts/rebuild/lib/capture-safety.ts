@@ -136,11 +136,12 @@ export function stopRecorded(
 /** The verify copy's preference domain, the only one the capture writes. */
 export const VERIFY_DOMAIN = "com.yenchat.yenverify";
 
-/** Export the verify domain to `path` and say what the export shows. */
+/** Export the verify domain, or another copy's, to `path` and say what the export shows. */
 export function exportDomainState(
 	path: string,
+	domain: string = VERIFY_DOMAIN,
 ): "present" | "absent" | "failed" {
-	const exported = spawnSync("defaults", ["export", VERIFY_DOMAIN, path], {
+	const exported = spawnSync("defaults", ["export", domain, path], {
 		encoding: "utf8",
 	});
 	if (exported.status !== 0) return "failed";
@@ -151,21 +152,22 @@ export function exportDomainState(
 }
 
 /**
- * Put the verify domain back as the export before the run found it, and say
+ * Put the verify domain, or another copy's, back as the export before the run found it, and say
  * whether a new export now matches: absent again, or equal to the backup.
  */
 export function restoreVerifyDomain(
 	backup: string,
 	existed: "present" | "absent",
+	domain: string = VERIFY_DOMAIN,
 ): boolean {
-	spawnSync("defaults", ["delete", VERIFY_DOMAIN]);
+	spawnSync("defaults", ["delete", domain]);
 	if (existed === "present") {
-		const imported = spawnSync("defaults", ["import", VERIFY_DOMAIN, backup]);
+		const imported = spawnSync("defaults", ["import", domain, backup]);
 		if (imported.status !== 0)
 			throw new Error(`defaults import exited ${String(imported.status)}`);
 	}
 	const check = `${backup}.after`;
-	const now = exportDomainState(check);
+	const now = exportDomainState(check, domain);
 	if (existed === "absent") return now === "absent";
 	const xml = (p: string) =>
 		spawnSync("plutil", ["-convert", "xml1", "-o", "-", p], {

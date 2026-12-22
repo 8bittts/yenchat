@@ -180,23 +180,43 @@ Equal bytes do not prove an equal picture, so compare the rendering in a running
 
 ## Acceptance budgets
 
-Two runners measure what an app costs to ship and run.
+Three runners measure what an app costs to ship and run.
 They hold no threshold; `rebuild/measurements/1.313.json` keeps the numbers of that release for context.
+Each takes one `--app` or more and compares the first with each other one, so give the candidate first, then 1.313, then stock Ghostty.
 
 | Runner | Measures | Writes |
 |--------|----------|--------|
-| `80-app-size.ts --app <app> --work <dir> [--dmg <dmg>]` | The DMG, the app, its executable, frameworks, plug-ins and resources, and each bundled tool | `<dir>/size.json` |
-| `83-app-runtime.ts --app <app> --work <dir> [--smoke]` | Launch to the first window and first prompt, a key-latency proxy, scrolling throughput, memory after the workload and with 10 panes, idle CPU and wakeups | `<dir>/runtime.json` |
+| `80-app-size.ts` | The DMG, the app, its executable, frameworks, plug-ins and resources, and each bundled tool | `<dir>/size.json` |
+| `83-app-runtime.ts` | Launch to the first window and first prompt, a key-latency proxy, scroll throughput with sessions on and off in each pane style, a new pane to its first prompt in zsh and in bash, memory with 1 and 10 panes, idle CPU and wakeups | `<dir>/runtime.json` |
+| `84-shell-startup.ts` | What the bundled shell scripts add to the first prompt of zsh and bash, with no window | `<dir>/shell.json` |
 
-- Measure the candidate, stock Ghostty and the earlier release in one session on the same Mac.
-- `83` takes one unreported probe run and at least 5 reported ones, and waits for the 1-minute load to fall to `--max-load` (2 by default) before each.
-- A difference inside the 2 ranges is no difference; report any other regression with its limiter, and the operator decides whether it blocks the release.
-- `--smoke` proves the runner with one run and is not a result.
-- `83` measures a YEN app as its signed verify copy with persistent sessions off, and a stock Ghostty as an unchanged copy, both against a short fixture home.
+```bash
+bun scripts/rebuild/80-app-size.ts --work <dir> --app <2.000> --dmg <its DMG> --app <1.313> --dmg <its DMG> --app <Ghostty.app>
+caffeinate -di bun scripts/rebuild/83-app-runtime.ts --work <dir> --app <2.000> --app <1.313> --app <Ghostty.app> [--smoke]
+bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <1.313> --app <Ghostty.app>
+```
+
+- The apps take turns in each round, and each one starts a round in turn; `83` and `84` add a first round that is not reported.
+- A record holds each run, the median and range, the load, the cores other work used, and the limiter of each number.
+- A comparison is `inconclusive` when the ranges overlap or a side names no limiter.
+- A record says `not a measurement` for a `--smoke` run, and for a run where other work used more than `--max-busy` cores (2 by default).
+  `83` and `84` wait up to 2 minutes for a quiet Mac before each run, then fail.
+- `83` measures a YEN app as its signed verify copy with the release's defaults, sessions on and Comfortable panes, and stock Ghostty as an unchanged copy.
+  Every number without a suffix has those settings.
+- A print ends when the terminal answers a query sent after it, so output that sessions still hold counts as time.
 - The keys arrive through the app's scripting dictionary, so the key number leaves out the HID path, the window server and drawing.
-- `83` needs the operator at the Mac, signed in with the screen unlocked, and an idle host.
+  No runner measures key to screen.
+- The engine adds no shell integration to macOS's bash, so the bash panes of `83` have none; in `84` the startup file sources the app's script, as a user's does.
 
-`tests/451-app-measurements.test.ts` proves both runners offline.
+`83` needs the operator at the Mac, signed in with the screen unlocked, and hands off.
+
+- Each launch opens a window in front, 5 for each YEN app and 2 for stock Ghostty in a round, and a window that loses the front fails the run.
+- Quit every YENVerify and Ghostty first; the run refuses to start while one runs.
+- A stock copy has the preference domain of the operator's own Ghostty, so `83` saves that domain and puts it back after each launch.
+- macOS asks once for each app whether the terminal may control it; allow it during the `--smoke` run, then run `--smoke` again.
+- Control-C ends the copy and puts the preferences back before the runner exits.
+
+`tests/451`, `tests/595` and `tests/596` prove the runners offline.
 
 ## Acceptance data
 

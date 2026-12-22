@@ -111,8 +111,8 @@ After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --
 This work makes YEN worse if a removed poll hides a state change a user relies on, or if a reordered key path changes what a key does.
 No speed claim is made before the measurement. [Decisions](00-foundation.md#decisions)
 
-- [ ] `build` **Finish the measurement runner.** `83-app-runtime.ts` lacks scroll throughput with sessions on and with each pane style, and the time from pane start to first prompt in zsh and in bash. Run its `--smoke` once.
-- [ ] `signed` **Measure** the signed build against stock Ghostty and `1.313` in one session on a quiet Mac, with every agent paused and the `/benchmark` rules: size, launch, idle CPU and wakeups, memory with 1 and 10 panes, key to screen, and scroll throughput.
+- [ ] `build` **Smoke the runtime runner** once with the operator away from the Mac: `83-app-runtime.ts --smoke` ([Acceptance budgets](16-rebuild.md#acceptance-budgets)).
+- [ ] `signed` **Measure** the signed build against stock Ghostty and `1.313` in one session on a quiet Mac, with every agent paused and the `/benchmark` rules: size, launch, idle CPU and wakeups, memory with 1 and 10 panes, key to screen (`83` times key to shell only), pane start to prompt, and scroll throughput.
   If sessions or the rounded pane clip is the limiter, test a `ReleaseFast` `zmx` and corner covers.
 - [ ] `signed` Prove in the guest session runs that a session's end is detected at once, because the session patch holds the inner tty open between ticks.
 

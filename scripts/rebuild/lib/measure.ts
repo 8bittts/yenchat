@@ -1,10 +1,10 @@
-// Host facts and the run file of the measurement runners (`80-app-size.ts`,
-// `83-app-runtime.ts`). The load goes beside every run, and a CPU and disk
-// sampler runs during a runtime family's one unreported probe run, so its
-// summary names the limiter.
+// Host facts, the run file and the comparison of the measurement runners
+// (`80-app-size.ts`, `83-app-runtime.ts`, `84-shell-startup.ts`). A run file
+// holds every run of every app with the load beside it, and says itself when
+// its numbers are not a measurement.
 
-import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
 import { join } from "node:path";
 import {
 	canonicalJson,
@@ -13,6 +13,7 @@ import {
 	sha256,
 } from "../../lib/rebuild-data";
 import { mustRun, REPO_ROOT, run } from "./host";
+import { pause } from "./interrupt";
 
 const MIN_RUNS = 5;
 
@@ -22,6 +23,10 @@ export interface MeasuredRun {
 	reported: boolean;
 	load_before: number[];
 	load_after: number[];
+	/** Cores that other work kept busy, read around and during the run. */
+	busy_cores: number[];
+	/** Cores each process used during the step a metric times. */
+	cores: Record<string, Record<string, number>>;
 	values: Record<string, number>;
 	receipt: string;
 }
@@ -58,178 +63,110 @@ export interface Options {
 	runs: number;
 	smoke: boolean;
 	work: string;
-	maxLoad: number;
+	/** Cores other work may keep busy during a measured run. */
+	maxBusy: number;
 }
 
-/** --runs <n> (default 5), --smoke, --max-load <1-minute load> (default 2). */
+/** Every value of a flag that may repeat. */
+export function argValues(argv: string[], name: string): string[] {
+	return argv.flatMap((arg, i) =>
+		arg === name && argv[i + 1] ? [argv[i + 1] as string] : [],
+	);
+}
+
+/** --runs <n> (default 5), --smoke, --max-busy <cores of other work> (default 2). */
 export function parseOptions(argv: string[], work: string): Options {
-	const value = (name: string) => {
-		const i = argv.indexOf(name);
-		return i >= 0 ? argv[i + 1] : undefined;
-	};
-	const runs = Number(value("--runs") ?? MIN_RUNS);
+	const smoke = argv.includes("--smoke");
+	const runs = Number(argValues(argv, "--runs")[0] ?? (smoke ? 1 : MIN_RUNS));
 	if (!Number.isInteger(runs) || runs < 1)
 		throw new Error("--runs must be a positive integer");
-	const smoke = argv.includes("--smoke");
 	if (!smoke && runs < MIN_RUNS)
 		throw new Error(
 			`a measured run needs --runs ${MIN_RUNS} or more; use --smoke for a shorter proof`,
 		);
-	return { runs, smoke, work, maxLoad: Number(value("--max-load") ?? 2) };
+	const maxBusy = Number(argValues(argv, "--max-busy")[0] ?? 2);
+	if (!(maxBusy > 0)) throw new Error("--max-busy must be a number of cores");
+	return { runs, smoke, work, maxBusy };
 }
 
-/** A measured family refuses to start on a busy host; a smoke run only records the load. */
-export function requireQuietHost(opts: Options): void {
-	const [one] = loadAverage();
-	if (!opts.smoke && (one ?? 0) > opts.maxLoad) {
-		throw new Error(
-			`host load ${one} is above --max-load ${opts.maxLoad}; a timing taken now is not a result`,
-		);
-	}
+function busyCpuMs(): number {
+	return cpus().reduce(
+		(sum, { times }) => sum + times.user + times.nice + times.sys,
+		0,
+	);
+}
+
+/** Start a reading of the cores in use on the whole Mac; the result ends it. */
+export function startBusyReading(): () => number {
+	const busy = busyCpuMs();
+	const at = nowMs();
+	return () => (busyCpuMs() - busy) / (nowMs() - at);
 }
 
 /**
- * Before each reported run: wait for the 1-minute load to fall below the
- * limit, because the previous run's own work raises it; fail if it never does.
+ * Wait until other work leaves the Mac alone and return the cores in use. The
+ * load average is not used: the previous run's own work holds it up for
+ * minutes. A smoke run reads once and goes on.
  */
-export function waitForQuiet(opts: Options, maxSeconds = 600): number[] {
-	if (opts.smoke) return loadAverage();
+export async function waitForQuiet(
+	opts: Options,
+	maxSeconds = 120,
+): Promise<number> {
 	const end = Date.now() + maxSeconds * 1000;
 	for (;;) {
-		const load = loadAverage();
-		if ((load[0] ?? 0) <= opts.maxLoad) return load;
+		const read = startBusyReading();
+		await pause(2000);
+		const busy = read();
+		if (opts.smoke || busy <= opts.maxBusy) return busy;
 		if (Date.now() > end)
 			throw new Error(
-				`host load stayed at ${load[0]}, above --max-load ${opts.maxLoad}, for ${maxSeconds} s`,
+				`other work kept ${busy.toFixed(1)} cores busy, above --max-busy ${opts.maxBusy}, for ${maxSeconds} s; a timing taken now is not a result`,
 			);
-		Bun.sleepSync(10000);
 	}
-}
-
-// ---------------------------------------------------------------- sampler
-
-export interface Sampler {
-	stop(): SamplerSummary;
-}
-
-export interface SamplerSummary {
-	samples: number;
-	seconds: number;
-	cpu_percent_mean: number;
-	cpu_percent_peak: number;
-	cores: number;
-	top: { command: string; cpu_percent_mean: number }[];
-	disk_mb_per_s_mean: number;
-	disk_mb_per_s_peak: number;
-}
-
-const SAMPLER_SCRIPT = `
-out="$1"; stop="$2"
-while [ ! -e "$stop" ]; do
-  echo "T $(date +%s)"
-  /bin/ps -A -o %cpu=,comm= | /usr/bin/awk '$1 > 0.5 { n=split($2, p, "/"); printf "P %s %s\\n", $1, p[n] }'
-  /usr/sbin/iostat -d -c 2 -w 1 2>/dev/null | /usr/bin/tail -1 | /usr/bin/awk '{ s=0; for (i=3; i<=NF; i+=3) s+=$i; printf "D %s\\n", s }'
-done > "$out"
-`;
-
-/** Sample CPU per command and disk MB/s about once a second until stopped. */
-export function startSampler(dir: string, label: string): Sampler {
-	const out = join(dir, `sampler-${label}.txt`);
-	const stopFile = join(dir, `sampler-${label}.stop`);
-	const script = join(dir, "sampler.sh");
-	writeFileSync(script, SAMPLER_SCRIPT);
-	const child = spawn("/bin/bash", [script, out, stopFile], {
-		stdio: "ignore",
-		env: { NODE_ENV: "production", PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
-	});
-	const started = nowMs();
-	return {
-		stop() {
-			writeFileSync(stopFile, "");
-			const end = Date.now() + 10000;
-			while (child.exitCode === null && Date.now() < end) Bun.sleepSync(100);
-			return summarize(readFileSync(out, "utf8"), (nowMs() - started) / 1000);
-		},
-	};
-}
-
-/** Summarize a sampler file: per-command mean CPU, host CPU and disk throughput per tick. */
-export function summarize(text: string, seconds: number): SamplerSummary {
-	const ticks: { total: number; byCmd: Map<string, number>; disk: number }[] =
-		[];
-	for (const line of text.split("\n")) {
-		const [kind, a, b] = line.split(" ");
-		if (kind === "T") ticks.push({ total: 0, byCmd: new Map(), disk: 0 });
-		const tick = ticks.at(-1);
-		if (!tick) continue;
-		if (kind === "P" && b) {
-			tick.total += Number(a);
-			tick.byCmd.set(b, (tick.byCmd.get(b) ?? 0) + Number(a));
-		}
-		if (kind === "D") tick.disk = Number(a);
-	}
-	const n = Math.max(ticks.length, 1);
-	const sums = new Map<string, number>();
-	for (const tick of ticks)
-		for (const [cmd, cpu] of tick.byCmd)
-			sums.set(cmd, (sums.get(cmd) ?? 0) + cpu);
-	const r = (v: number) => Math.round(v * 10) / 10;
-	return {
-		samples: ticks.length,
-		seconds: r(seconds),
-		cpu_percent_mean: r(ticks.reduce((s, t) => s + t.total, 0) / n),
-		cpu_percent_peak: r(Math.max(0, ...ticks.map((t) => t.total))),
-		cores: coreCount(),
-		top: [...sums]
-			.sort((x, y) => y[1] - x[1])
-			.slice(0, 10)
-			.map(([command, cpu]) => ({ command, cpu_percent_mean: r(cpu / n) })),
-		disk_mb_per_s_mean: r(ticks.reduce((s, t) => s + t.disk, 0) / n),
-		disk_mb_per_s_peak: r(Math.max(0, ...ticks.map((t) => t.disk))),
-	};
 }
 
 /**
- * Name the limiter from a probe-run summary by a fixed rule, so the sentence
- * follows the evidence and not a reading of the code.
+ * Name what bounds a step from the cores each of its processes used: the
+ * process that fills a core, or waiting when none does.
  */
-export function limiterFrom(
-	summary: SamplerSummary,
-	focus: string[] = [],
-): Limiter {
-	const capacity = summary.cores * 100;
-	const share = summary.cpu_percent_mean / capacity;
-	// The step's own busiest process when a focus list names them; another
-	// program on a shared host must not be named as the limiter.
-	const own = summary.top.filter((t) => focus.includes(t.command));
-	const lead = focus.length > 0 ? own[0] : summary.top[0];
-	const focusCpu = own.reduce((s, t) => s + t.cpu_percent_mean, 0);
-	let limiter: string;
-	if (share >= 0.6)
-		limiter = `CPU across cores: mean ${summary.cpu_percent_mean}% of ${capacity}%`;
-	else if (focus.length > 0 && focusCpu >= 80)
-		limiter = `CPU in ${own.map((t) => t.command).join(", ")}: about ${Math.round(focusCpu / 100)} core(s) busy (${Math.round(focusCpu)}%) while the host is ${Math.round(share * 100)}% used`;
-	else if (summary.disk_mb_per_s_mean >= 200)
-		limiter = `disk I/O: mean ${summary.disk_mb_per_s_mean} MB/s`;
-	else
-		limiter = `serial work and waiting: host ${Math.round(share * 100)}% used, busiest ${focus.length > 0 ? "own " : ""}process ${lead?.command ?? "none in the top 10"} at ${lead?.cpu_percent_mean ?? 0}%`;
-	// The repository is public: name only the step's own processes, and give
-	// everything else on the host as a count and a total.
-	const named = focus.length > 0 ? own : summary.top;
-	const others = summary.top.filter((t) => !named.includes(t));
-	const otherCpu = Math.round(
-		others.reduce((s, t) => s + t.cpu_percent_mean, 0),
-	);
-	const top = [
-		...named.map((t) => `${t.command} ${t.cpu_percent_mean}%`),
-		...(others.length > 0
-			? [`${others.length} other processes ${otherCpu}%`]
-			: []),
-	].join(", ");
+export function cpuLimiter(cores: Record<string, number>): Limiter {
+	const parts = Object.entries(cores).sort((a, b) => b[1] - a[1]);
+	const [lead] = parts;
+	if (!lead) throw new Error("no process was read for a limiter");
+	for (const [name, used] of parts)
+		if (!(used >= 0)) throw new Error(`${name} has no CPU reading`);
+	const round = (n: number) => Math.round(n * 100) / 100;
+	const evidence = `median of the runs: ${parts.map(([name, used]) => `${name} ${round(used)} cores`).join(", ")}`;
 	return {
-		limiter,
-		evidence: `probe run, not reported: ${summary.samples} samples over ${summary.seconds} s; host CPU mean ${summary.cpu_percent_mean}% peak ${summary.cpu_percent_peak}% of ${capacity}%; top ${top}; disk mean ${summary.disk_mb_per_s_mean} MB/s peak ${summary.disk_mb_per_s_peak} MB/s`,
+		limiter:
+			lead[1] >= 0.8
+				? `CPU in ${lead[0]}: ${round(lead[1])} cores`
+				: `waiting: ${lead[0]} is the busiest at ${round(lead[1])} cores`,
+		evidence,
 	};
+}
+
+/** The limiter of each metric whose runs recorded CPU, from the median of the runs. */
+export function cpuLimiters(runs: MeasuredRun[]): Record<string, Limiter> {
+	const reported = runs.filter((r) => r.reported);
+	const out: Record<string, Limiter> = {};
+	for (const metric of Object.keys(reported[0]?.cores ?? {})) {
+		const names = Object.keys(reported[0]?.cores[metric] ?? {});
+		out[metric] = cpuLimiter(
+			Object.fromEntries(
+				names.map((name) => [
+					name,
+					median(reported.map((r) => r.cores[metric]?.[name] ?? Number.NaN)),
+				]),
+			),
+		);
+	}
+	return out;
+}
+
+/** The order of `count` apps in a round: each one starts a round in turn. */
+export function rotation(count: number, round: number): number[] {
+	return Array.from({ length: count }, (_, i) => (i + round) % count);
 }
 
 // ---------------------------------------------------------------- run files
@@ -248,6 +185,8 @@ export function newRun(index: number, reported: boolean): MeasuredRun {
 		reported,
 		load_before: loadAverage(),
 		load_after: [],
+		busy_cores: [],
+		cores: {},
 		values: {},
 		receipt: "",
 	};
@@ -313,40 +252,200 @@ export function appFacts(app: string): AppFacts {
 	};
 }
 
-export interface Measurement {
-	kind: "size" | "runtime";
-	script: string;
-	/** The app as given, before any verify copy is made of it. */
+/** One app of a session, as given, before any verify copy is made of it. */
+export interface Subject {
+	name: string;
 	app: string;
-	smoke: boolean;
 	runs: MeasuredRun[];
 	limiters: Record<string, Limiter>;
+}
+
+export interface Measurement {
+	kind: "size" | "runtime" | "shell";
+	script: string;
+	smoke: boolean;
+	maxBusy: number;
+	/** The first is compared with each other one. */
+	subjects: Subject[];
 	notes: string[];
+	higherIsBetter?: (metric: string) => boolean;
+	/** The metric to compare with in an app that lacks this one. */
+	standIn?: (metric: string) => string;
+	/** Pairs of metrics to compare inside each app, as `[metric, against]`. */
+	within?: [string, string][];
+}
+
+export type Verdict =
+	| "better"
+	| "worse"
+	| "equal"
+	| "inconclusive"
+	| "not a measurement";
+
+export interface Comparison {
+	metric: string;
+	subject: string;
+	against: string;
+	/** Named when it is not `metric`. */
+	against_metric?: string;
+	/** The median over the other median. */
+	ratio: number | null;
+	verdict: Verdict;
+	reason: string;
+}
+
+/** `a` against `b`: ranges that meet decide nothing, unless every value is the same. */
+export function compare(
+	a: Summary,
+	b: Summary,
+	higher: boolean,
+): { verdict: Verdict; reason: string } {
+	const [aLow, aHigh] = a.range;
+	const [bLow, bHigh] = b.range;
+	if (aLow === aHigh && bLow === bHigh && aLow === bLow)
+		return { verdict: "equal", reason: "every run gave the same value" };
+	if (aLow <= bHigh && bLow <= aHigh)
+		return { verdict: "inconclusive", reason: "the ranges overlap" };
+	return {
+		verdict: aLow > bHigh === higher ? "better" : "worse",
+		reason: "the ranges do not overlap",
+	};
+}
+
+/** Why the numbers of a session are not a measurement; empty when they are. */
+export function notAMeasurement(m: Measurement): string {
+	if (m.smoke) return "a smoke run proves the runner only";
+	if (m.kind === "size") return "";
+	const reported = m.subjects.flatMap((s) => s.runs.filter((r) => r.reported));
+	if (reported.some((r) => r.busy_cores.length === 0))
+		return "a run has no reading of other work";
+	const busiest = Math.max(...reported.flatMap((r) => r.busy_cores));
+	return busiest <= m.maxBusy
+		? ""
+		: `other work kept ${Math.round(busiest * 10) / 10} cores busy, above ${m.maxBusy}`;
+}
+
+interface Side {
+	name: string;
+	metric: string;
+	limited: boolean;
+	summary: Summary;
+}
+
+function comparison(
+	a: Side,
+	b: Side,
+	higher: boolean,
+	invalid: string,
+): Comparison {
+	let result = compare(a.summary, b.summary, higher);
+	if (!a.limited || !b.limited)
+		result = { verdict: "inconclusive", reason: "no limiter is named" };
+	if (invalid) result = { verdict: "not a measurement", reason: invalid };
+	return {
+		metric: a.metric,
+		subject: a.name,
+		against: b.name,
+		...(b.metric === a.metric ? {} : { against_metric: b.metric }),
+		ratio: b.summary.median > 0 ? a.summary.median / b.summary.median : null,
+		...result,
+	};
 }
 
 export function runFile(m: Measurement) {
-	const loads = m.runs
-		.filter((r) => r.reported)
-		.flatMap((r) => [r.load_before[0], r.load_after[0]])
-		.filter((n): n is number => n !== undefined);
+	if (m.subjects.length === 0) throw new Error("no app was measured");
+	const names = m.subjects.map((s) => s.name);
+	if (new Set(names).size !== names.length)
+		throw new Error(`two apps have one name: ${names.join(", ")}`);
+	const reason = notAMeasurement(m);
+	const summaries = new Map(m.subjects.map((s) => [s, summaryOf(s.runs)]));
+	const side = (s: Subject, metric: string): Side | null => {
+		const summary = summaries.get(s)?.[metric];
+		return summary
+			? { name: s.name, metric, limited: metric in s.limiters, summary }
+			: null;
+	};
+	const pairs: [Side | null, Side | null][] = [];
+	const [first, ...others] = m.subjects as [Subject, ...Subject[]];
+	for (const other of others)
+		for (const metric of Object.keys(summaries.get(first) ?? {}))
+			pairs.push([
+				side(first, metric),
+				side(other, metric) ?? side(other, m.standIn?.(metric) ?? metric),
+			]);
+	for (const s of m.subjects)
+		for (const [metric, against] of m.within ?? [])
+			pairs.push([side(s, metric), side(s, against)]);
 	return {
-		app: appFacts(m.app),
+		comparisons: pairs.flatMap(([a, b]) =>
+			a && b
+				? [comparison(a, b, m.higherIsBetter?.(a.metric) ?? false, reason)]
+				: [],
+		),
 		cores: coreCount(),
 		harness: {
 			script: m.script,
 			sha256: sha256(readFileSync(join(REPO_ROOT, m.script))),
 		},
-		host_load: {
-			one_minute_max: Math.max(...loads),
-			one_minute_min: Math.min(...loads),
-		},
 		kind: m.kind,
-		label: m.smoke ? "smoke" : "measured",
-		limiters: m.limiters,
+		label: reason ? "not a measurement" : "measured",
+		max_busy_cores: m.maxBusy,
 		notes: m.notes,
-		runs: m.runs,
-		summary: summaryOf(m.runs),
+		reason,
+		subjects: Object.fromEntries(
+			m.subjects.map((s) => {
+				const loads = s.runs
+					.filter((r) => r.reported)
+					.flatMap((r) => [r.load_before[0], r.load_after[0]])
+					.filter((n): n is number => n !== undefined);
+				return [
+					s.name,
+					{
+						app: appFacts(s.app),
+						host_load: {
+							one_minute_max: Math.max(...loads),
+							one_minute_min: Math.min(...loads),
+						},
+						limiters: s.limiters,
+						runs: s.runs,
+						summary: summaries.get(s) as Record<string, Summary>,
+					},
+				];
+			}),
+		),
 	};
+}
+
+/** A name for each app from its executable and version; equal ones get a number. */
+export function subjectNames(apps: string[]): string[] {
+	const names = apps.map((app) => {
+		const { executable, version } = appFacts(app);
+		return `${executable}-${version}`;
+	});
+	return names.map((name, i) => {
+		const before = names.slice(0, i).filter((n) => n === name).length;
+		return before > 0 ? `${name}#${before + 1}` : name;
+	});
+}
+
+/** One line for each comparison and, for one app, each metric. */
+export function reportLines(m: Measurement): string[] {
+	const file = runFile(m);
+	const n = (v: number) => String(Math.round(v * 1000) / 1000);
+	const lines = Object.entries(file.subjects).flatMap(([name, s]) =>
+		Object.entries(s.summary).map(
+			([metric, v]) =>
+				`VALUE|${name}|${metric}|median=${n(v.median)} range=${n(v.range[0])}..${n(v.range[1])} runs=${v.runs} limiter=${s.limiters[metric]?.limiter ?? "none named"}`,
+		),
+	);
+	return [
+		...lines,
+		...file.comparisons.map(
+			(c) =>
+				`VERDICT|${c.subject} ${c.metric}|against ${c.against}${c.against_metric ? ` ${c.against_metric}` : ""}|${c.verdict}|ratio=${c.ratio === null ? "none" : n(c.ratio)}|${c.reason}`,
+		),
+		`LABEL|${file.label}${file.reason ? `|${file.reason}` : ""}`,
+	];
 }
 
 /** Write the run file to the work folder and return its path. */

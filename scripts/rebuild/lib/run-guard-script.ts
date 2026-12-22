@@ -302,12 +302,22 @@ export type AppCommand =
 	| 'send key "a" to terminal 1 of window 1'
 	| SplitCommand;
 
-/** Nine splits, each of a different pane, that turn one pane into 10. */
-export const SPLITS = Array.from(
-	{ length: 9 },
-	(_, i): SplitCommand =>
-		`split terminal ${i + 1} of window 1 direction ${i % 2 === 0 ? "right" : "down"}`,
-);
+/**
+ * Nine splits that turn one pane into 10. AppleScript counts a window's panes
+ * from its split tree, left to right, so each split names the first of the
+ * largest panes and no pane is smaller than a sixteenth of the window.
+ */
+export const SPLITS = [
+	"split terminal 1 of window 1 direction right",
+	"split terminal 1 of window 1 direction down",
+	"split terminal 3 of window 1 direction down",
+	"split terminal 1 of window 1 direction right",
+	"split terminal 3 of window 1 direction right",
+	"split terminal 5 of window 1 direction right",
+	"split terminal 7 of window 1 direction right",
+	"split terminal 1 of window 1 direction down",
+	"split terminal 3 of window 1 direction down",
+] as const satisfies SplitCommand[];
 
 const APP_COMMANDS: AppCommand[] = [
 	"activate",

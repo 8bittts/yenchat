@@ -1,26 +1,31 @@
-// Runtime of one app: launch to the first window and to the first prompt, a
-// key-latency proxy, scrolling throughput, memory after the workload and with
-// 10 panes, idle CPU and idle wakeups.
+// Runtime of one to three apps in one session: launch to the first window and
+// to the first prompt, a key-latency proxy, scroll throughput with sessions
+// off and on and in each pane style, the time from a new pane to its first
+// prompt in zsh and in bash, memory with 1 and 10 panes, idle CPU and wakeups.
 //
-// `--app` names a YEN app or a stock Ghostty. A YEN app is measured as the
+// Each `--app` names a YEN app or a stock Ghostty. A YEN app is measured as the
 // signed verify copy (com.yenchat.yenverify) that
 // scripts/manual/18-make-verify-copy.sh makes of it in this run's own
 // YEN_VERIFY_DIR; a stock Ghostty is measured as an unchanged copy in the work
-// folder. Both read the same config and run the same fixture shell.
+// folder. All read the same config and run the same fixture shell. The apps
+// take turns, and the first `--app` is compared with each other one.
 //
-// The copy is launched with open -g from an empty environment against a short
-// synthetic fixture home. That launch creates no window, so after the target
-// guard the run sends the same guarded `new window` event as
-// 04-capture-runtime.ts. The fixture zsh prints a fixed file 8 times, then
-// reads keys that a compiled NSAppleScript sends to the copy's path with `send
-// key`, then sleeps. Nothing posts key or mouse events to the desktop, and only
-// the recorded pid is ever signaled. The operator's YEN state is hashed before
-// and after every run, and any difference, stranded process or unrestored
-// preference domain fails.
+// It needs the screen. Each launch is a user's: `open` brings the copy to the
+// front, from an empty environment and with a short synthetic fixture home, and
+// the app opens its own first window. The run fails when that window is not in
+// front the whole time. Keys and splits are guarded Apple events to the copy;
+// nothing posts a key or mouse event to the desktop, and only processes the run
+// recorded are ever signaled. The operator's YEN state is hashed before and
+// after every launch, the copy's preference domain is put back, and any
+// difference or stranded process fails the run. Control-C stops the copy and
+// puts the domain back first.
 //
-// Usage: bun scripts/rebuild/83-app-runtime.ts --app <app> --work <scratch> [--runs 5] [--smoke] [--max-load 2]
-// Writes <scratch>/runtime.json.
-// Prints RAN|app-runtime|runs=<n> probe=<0|1> operator_changed=0 stranded=0, or FAIL and exit 1.
+// Usage: bun scripts/rebuild/83-app-runtime.ts --app <app> [--app <app>]... --work <scratch>
+//   [--runs 5] [--smoke] [--max-busy 2]
+// Writes <scratch>/runtime.json. Prints a VALUE line per number, a VERDICT line
+// per comparison and RAN|app-runtime|label=<measured|not a measurement>
+// apps=<n> runs=<n> launches=<n> operator_changed=0 stranded=0, or FAIL and
+// exit 1 (128 and the signal's number after a signal).
 
 import { type ChildProcess, spawn } from "node:child_process";
 import {
@@ -30,11 +35,25 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
-import { dirname, join } from "node:path";
-import { sha256 } from "../lib/rebuild-data";
+import { basename, dirname, join } from "node:path";
+import { unregisterUnder } from "./lib/app-registration";
+import {
+	copyDescendants,
+	endLeftovers,
+	mergeRecorded,
+	type RecordedProc,
+	recordProc,
+} from "./lib/capture-cleanup";
+import {
+	exportDomainState,
+	procIdentity,
+	restoreVerifyDomain,
+	sameProcess,
+} from "./lib/capture-safety";
 import { type Fixture, makeFixture } from "./lib/fixture-shell";
 import {
 	argValue,
@@ -45,30 +64,42 @@ import {
 	run,
 } from "./lib/host";
 import {
+	failureExitCode,
+	pause,
+	throwIfInterrupted,
+	uninterrupted,
+	waitFor,
+	watchSignals,
+} from "./lib/interrupt";
+import {
 	fixtureEnvironment,
 	isolatedOpenEnv,
 	SHARED_MAC_ENV,
 } from "./lib/isolated-launch";
 import {
 	appFacts,
+	argValues,
+	cpuLimiters,
 	finishRun,
 	type Limiter,
-	limiterFrom,
 	type MeasuredRun,
+	type Measurement,
 	median,
 	newRun,
 	nowMs,
 	type Options,
 	parseOptions,
-	requireQuietHost,
-	type Sampler,
-	type SamplerSummary,
-	startSampler,
+	reportLines,
+	rotation,
+	startBusyReading,
+	subjectNames,
 	waitForQuiet,
 	writeRunFile,
 } from "./lib/measure";
 import {
 	diffSnapshots,
+	OPERATOR_ROOTS,
+	type Snapshot,
 	snapshotDigest,
 	snapshotOperatorState,
 } from "./lib/operator-state";
@@ -83,6 +114,7 @@ import {
 	singleBackendPlan,
 } from "./lib/run-guard";
 import { TOKEN_VARIABLE } from "./lib/run-guard-leftover";
+import { userProcesses } from "./lib/run-guard-proc";
 import {
 	appCommandScript,
 	jxaQuitScript,
@@ -94,6 +126,21 @@ import {
 	recordTarget,
 	type TargetIdentity,
 } from "./lib/run-guard-target";
+import {
+	BASHRC,
+	focusProblem,
+	higherIsBetter,
+	keyLatencies,
+	keyValues,
+	paneConfig,
+	scrollRate,
+	scrollSeconds,
+	scrollText,
+	stampMs,
+	type Variant,
+	variantsFor,
+	ZSHRC,
+} from "./lib/runtime-workload";
 
 const SCRIPT = "scripts/rebuild/83-app-runtime.ts";
 const KEYS = 40;
@@ -102,8 +149,13 @@ const SCROLL_MIB = 32;
 // One print lasts about 0.14 s, so a single scheduling gap would move the rate
 // by a fifth; 8 prints of the same file span about a second.
 const SCROLL_REPEAT = 8;
-const IDLE_SETTLE_S = 5;
-const IDLE_WINDOW_S = 30;
+const SETTLE_MS = 1000;
+const IDLE_SETTLE_MS = 2000;
+// The idle window ends before YEN's session sweep, 30 s after the launch.
+const IDLE_WINDOW_MS = 12000;
+const BASH_SPLITS = 3;
+/** The longest one app's run may take, apart from the wait for a quiet Mac. */
+const RUN_LIMIT_MS = 10 * 60 * 1000;
 const CLEAN_ENV = [
 	`HOME=${homedir()}`,
 	`USER=${userInfo().username}`,
@@ -113,43 +165,6 @@ const CLEAN_ENV = [
 	"LANG=en_US.UTF-8",
 	`TMPDIR=${process.env.TMPDIR ?? "/tmp"}`,
 ];
-
-// Runs once at the first prompt and writes only under $BUD_OUT: the time, the
-// print, then one timestamp per key read, then a sleep, so a stray key runs
-// nothing. The shell of a later pane only leaves its marker.
-export const ZSHRC = `zmodload zsh/datetime
-HISTFILE="$ZDOTDIR/.zsh_history"
-_bud_run() {
-  if [[ -e "$BUD_OUT/prompt.txt" ]]; then
-    : > "$BUD_OUT/pane-$$"
-    return
-  fi
-  print -r -- "$EPOCHREALTIME" > "$BUD_OUT/prompt.txt"
-  print -r -- "columns=$COLUMNS" > "$BUD_OUT/shell.txt"
-  print -r -- "lines=$LINES" >> "$BUD_OUT/shell.txt"
-  local i=0 t0 t1 n=0 c
-  t0=$EPOCHREALTIME
-  while (( i < BUD_SCROLL_REPEAT )); do /bin/cat "$BUD_SCROLL_FILE"; (( i++ )); done
-  t1=$EPOCHREALTIME
-  print -r -- "start=$t0" > "$BUD_OUT/scroll.txt"
-  print -r -- "end=$t1" >> "$BUD_OUT/scroll.txt"
-  print -r -- "repeat=$BUD_SCROLL_REPEAT" >> "$BUD_OUT/scroll.txt"
-  print -n -- $'\\e[H\\e[2J'
-  : > "$BUD_OUT/keys-ready"
-  while (( n < BUD_KEYS )); do
-    if read -s -t 20 -k 1 c; then
-      print -r -- "$EPOCHREALTIME" >> "$BUD_OUT/keys.txt"
-      (( n++ ))
-    else
-      print -r -- "timeout" >> "$BUD_OUT/keys.txt"
-      break
-    fi
-  done
-  : > "$BUD_OUT/done"
-  exec /bin/sleep 3600
-}
-precmd_functions+=(_bud_run)
-`;
 
 /** How an app is measured: the process name, the preference domain, and the copy that runs. */
 export interface MeasuredApp {
@@ -177,16 +192,21 @@ interface Ctx {
 	opts: Options;
 	work: string;
 	target: MeasuredApp;
+	name: string;
 	app: string;
 	probe: string;
+	/** The copy's preference domain as it was before the session. */
 	backup: string;
-	domainExisted: boolean;
+	domain: "present" | "absent";
+	/** The operator's state no launch may change. */
+	roots: readonly string[];
+	runs: MeasuredRun[];
 }
 
 /** No measured copy carries the release identity, so a shared Mac is assumed. */
 const TARGET_OPTIONS = { sharedMac: true };
 
-/** One run's guard session and the copy it started, once recorded. */
+/** One launch's guard session and the copy it started, once recorded. */
 interface RunState {
 	session: GuardSession;
 	pid: number;
@@ -272,21 +292,28 @@ function makeVerifyCopy(work: string, source: string): string {
 	return app;
 }
 
-function exportDomain(domain: string, path: string): boolean {
-	return run("defaults", ["export", domain, path]).status === 0;
-}
-
-function restoreDomain(ctx: Ctx): boolean {
+/**
+ * A clean preference domain with the launch's two settings. A verify copy keeps
+ * no session unless its preference is set. A stock Ghostty shares its domain
+ * with the operator's own, so nothing is written there.
+ */
+function prepareDomain(ctx: Ctx, variant: Variant): void {
+	if (ctx.target.copy !== "verify") return;
 	const { domain } = ctx.target;
 	run("defaults", ["delete", domain]);
-	if (ctx.domainExisted) mustRun("defaults", ["import", domain, ctx.backup]);
-	const check = `${ctx.backup}.after`;
-	const now = exportDomain(domain, check);
-	if (!ctx.domainExisted)
-		return !now || readFileSync(check, "utf8").includes("<dict/>");
-	const normalize = (p: string) =>
-		mustRun("plutil", ["-convert", "xml1", "-o", "-", p]);
-	return now && normalize(ctx.backup) === normalize(check);
+	mustRun("defaults", [
+		"write",
+		domain,
+		"com.yenchat.yen.persistentSessions",
+		"-bool",
+		String(variant.sessions),
+	]);
+	mustRun("defaults", [
+		"write",
+		domain,
+		"com.yenchat.yen.paneStyle",
+		variant.pane,
+	]);
 }
 
 function compileProbe(work: string): string {
@@ -302,40 +329,13 @@ function compileProbe(work: string): string {
 
 // ---------------------------------------------------------------- one run
 
-/** A fixed 32 MiB print: 80-byte numbered lines, every eighth one colored. */
-export function scrollText(mib: number): string {
-	const lines: string[] = [];
-	const body =
-		"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-+=";
-	const count = Math.floor((mib * 1048576) / 80);
-	for (let i = 0; i < count; i++) {
-		const text = `${String(i).padStart(8, "0")} ${body}`.slice(0, 79);
-		lines.push(
-			i % 8 === 0 ? `\u001b[3${i % 7}m${text.slice(0, 70)}\u001b[0m` : text,
-		);
-	}
-	return `${lines.join("\n")}\n`;
-}
-
-function sleep(ms: number): void {
-	Bun.sleepSync(ms);
-}
-
-function waitFor(check: () => boolean, ms: number): boolean {
-	const end = Date.now() + ms;
-	while (Date.now() < end) {
-		if (check()) return true;
-		sleep(100);
-	}
-	return check();
-}
-
-function alive(pid: number): boolean {
+/** Whether the pid runs. One of root, such as login(1), refuses the signal but runs. */
+export function alive(pid: number): boolean {
 	try {
 		process.kill(pid, 0);
 		return true;
-	} catch {
-		return false;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
 	}
 }
 
@@ -348,6 +348,8 @@ function alive(pid: number): boolean {
  */
 export const RUNTIME_CONFIG = `# Synthetic runtime-measurement config.
 window-save-state = never
+window-width = 120
+window-height = 36
 confirm-close-surface = false
 auto-update = off
 `;
@@ -356,7 +358,7 @@ auto-update = off
 const FIXTURE_HOME = /^\/tmp\/yp1-[^/]+$/;
 
 /** Extra variables a launch may add: the workload's own, and fixture overrides inside the home. */
-const EXTRA_NAME = /^(BUD_[A-Z_]+|YEN_P1_RUN|YEN_RUN_GUARD_TOKEN)$/;
+const EXTRA_NAME = /^(BUD_[A-Z_]+|YEN_RUN_GUARD_TOKEN)$/;
 
 /**
  * The `open --env` arguments of a launch, without launching. Every variable of
@@ -391,6 +393,7 @@ export function runtimeOpenEnv(
 export function writeRuntimeConfig(
 	template: Record<string, string>,
 	home: string,
+	text: string = RUNTIME_CONFIG,
 ): void {
 	const env = fixtureEnvironment(template, home);
 	if (!env.YEN_CONFIG_PATH || !env.XDG_CONFIG_HOME)
@@ -400,8 +403,26 @@ export function writeRuntimeConfig(
 		join(env.XDG_CONFIG_HOME, "ghostty/config"),
 	]) {
 		mkdirSync(dirname(path), { recursive: true });
-		writeFileSync(path, RUNTIME_CONFIG);
+		writeFileSync(path, text);
 	}
+}
+
+/** The `open` arguments of a launch: a new copy, brought to the front as a click does. */
+export function openArguments(
+	app: string,
+	environment: string[],
+	runDir: string,
+): string[] {
+	return [
+		"-n",
+		"-a",
+		app,
+		...environment,
+		"--stdout",
+		join(runDir, "app-stdout.log"),
+		"--stderr",
+		join(runDir, "app-stderr.log"),
+	];
 }
 
 /** Launch the copy; needs the session `beforeRun` returned. */
@@ -409,164 +430,109 @@ function launch(
 	session: GuardSession,
 	ctx: Ctx,
 	fixture: Fixture,
-	token: string,
 	runDir: string,
+	keys: number,
 ): void {
-	const template = SHARED_MAC_ENV;
+	const environment = runtimeOpenEnv(SHARED_MAC_ENV, fixture, {
+		BUD_OUT: fixture.out,
+		BUD_SCROLL_FILE: join(fixture.home, "s.txt"),
+		BUD_SCROLL_REPEAT: String(SCROLL_REPEAT),
+		BUD_KEYS: String(keys),
+		[TOKEN_VARIABLE]: session.token,
+	});
 	mustRun("/usr/bin/env", [
 		"-i",
 		...CLEAN_ENV,
 		"/usr/bin/open",
-		"-g",
-		"-n",
-		"-a",
-		ctx.app,
-		...runtimeOpenEnv(template, fixture, {
-			BUD_OUT: fixture.out,
-			BUD_SCROLL_FILE: join(fixture.home, "s.txt"),
-			BUD_SCROLL_REPEAT: String(SCROLL_REPEAT),
-			BUD_KEYS: String(KEYS),
-			YEN_P1_RUN: token,
-			[TOKEN_VARIABLE]: session.token,
-		}),
-		"--stdout",
-		join(runDir, "app-stdout.log"),
-		"--stderr",
-		join(runDir, "app-stderr.log"),
+		...openArguments(ctx.app, environment, runDir),
 	]);
 }
 
-function pidForToken(name: string, token: string): number {
-	let pid = 0;
-	waitFor(() => {
-		for (const candidate of processPids(name)) {
-			const env = run("ps", [
-				"eww",
-				"-o",
-				"command=",
-				"-p",
-				String(candidate),
-			]).stdout;
-			if (env.includes(`YEN_P1_RUN=${token}`)) pid = candidate;
-		}
-		return pid > 0;
-	}, 30000);
-	if (!pid)
-		throw new Error("the launched copy never appeared with this run's token");
-	return pid;
-}
-
-function startWindowProbe(ctx: Ctx): {
+interface Probe {
 	child: ChildProcess;
 	output: () => string;
-} {
+}
+
+function startProbe(ctx: Ctx, args: string[]): Probe {
 	let out = "";
-	const child = spawn(ctx.probe, ["window", ctx.app, "30000"], {
-		env: { NODE_ENV: "production" },
-	});
+	const child = spawn(ctx.probe, args, { env: { NODE_ENV: "production" } });
 	child.stdout?.on("data", (d: Buffer) => {
 		out += d.toString();
 	});
 	return { child, output: () => out };
 }
 
-/** Bun runs child callbacks only while the event loop turns, so wait asynchronously. */
-async function settle(child: ChildProcess, ms: number): Promise<void> {
-	const end = Date.now() + ms;
-	while (child.exitCode === null && Date.now() < end) await Bun.sleep(20);
+async function stopProbe(probe: Probe): Promise<void> {
+	if (probe.child.exitCode === null) probe.child.kill("SIGTERM");
+	await waitFor(
+		() => probe.child.exitCode !== null || probe.child.signalCode !== null,
+		5000,
+	);
 }
 
-function keyValues(path: string): Record<string, string> {
-	const out: Record<string, string> = {};
-	if (!existsSync(path)) return out;
-	for (const line of readFileSync(path, "utf8").split("\n")) {
-		const at = line.indexOf("=");
-		if (at > 0) out[line.slice(0, at)] = line.slice(at + 1);
-	}
-	return out;
+interface Usage {
+	cpuSeconds: number;
+	wakeups: number;
 }
 
-/** CPU seconds of a pid from ps -o time ([[hh:]mm:]ss.cc). */
-function cpuSeconds(pid: number): number {
-	const text = mustRun("ps", ["-o", "time=", "-p", String(pid)]).trim();
-	return text.split(":").reduce((s, part) => s * 60 + Number(part), 0);
+/** CPU seconds and wakeups of each process since it started. */
+export function parseUsage(text: string, pids: number[]): Usage[] {
+	const lines = text
+		.trim()
+		.split("\n")
+		.map((l) => l.replaceAll(" ", "\n"));
+	const read = lines.map(keyValues);
+	return pids.map((pid) => {
+		const line = read.find((l) => l.pid === String(pid));
+		const cpuSeconds = Number(line?.cpu_us ?? Number.NaN) / 1e6;
+		const wakeups = Number(line?.wakeups ?? Number.NaN);
+		if (!(cpuSeconds >= 0 && wakeups >= 0))
+			throw new Error(`the probe gave no usage for pid ${pid}`);
+		return { cpuSeconds, wakeups };
+	});
 }
 
-function footprintMiB(pid: number): number {
-	const text = mustRun("footprint", ["-f", "bytes", String(pid)]);
+function usage(ctx: Ctx, pids: number[]): Usage[] {
+	if (pids.length === 0) return [];
+	return parseUsage(mustRun(ctx.probe, ["usage", ...pids.map(String)]), pids);
+}
+
+/** What `footprint -f bytes` says a process holds, in MiB. */
+export function footprintMiB(text: string): number {
 	const m =
 		/phys_footprint:\s*([\d,]+)/.exec(text) ??
 		/Footprint:\s*([\d,]+)\s*B/.exec(text);
-	if (!m?.[1]) throw new Error("footprint printed no physical footprint");
-	return Number(m[1].replace(/,/g, "")) / 1048576;
+	const bytes = Number(m?.[1]?.replace(/,/g, "") ?? Number.NaN);
+	if (!(bytes > 0)) throw new Error("footprint printed no physical footprint");
+	return bytes / 1048576;
 }
 
-/** Milliseconds from the process start to the time the shell stamped at its first prompt. */
-export function promptLatency(stamp: string, startMicros: number): number {
-	const ms = Number(stamp.trim() || Number.NaN) * 1000 - startMicros / 1000;
-	if (!(ms > 0)) throw new Error(`the first prompt has no valid time: ${ms}`);
+function memoryMiB(pids: number[]): number {
+	return pids.reduce(
+		(sum, pid) =>
+			sum + footprintMiB(mustRun("footprint", ["-f", "bytes", String(pid)])),
+		0,
+	);
+}
+
+/** Milliseconds from the process start to the shell's first prompt. */
+export function promptLatency(promptMs: number, startMicros: number): number {
+	const ms = promptMs - startMicros / 1000;
+	if (!(startMicros > 0 && ms > 0))
+		throw new Error(`the first prompt has no valid time: ${ms}`);
 	return ms;
 }
 
-/** Interrupt wakeups per second between two readings of the probe's counter. */
+/** Interrupt wakeups per second between two readings of the counter. */
 export function wakeupRate(
-	first: string,
-	last: string,
+	first: number,
+	last: number,
 	seconds: number,
 ): number {
-	const count = (text: string) =>
-		Number(/^wakeups=(\d+)$/m.exec(text)?.[1] ?? Number.NaN);
-	const delta = count(last) - count(first);
-	if (!(delta >= 0)) throw new Error("the wakeups counter gave no difference");
+	const delta = last - first;
+	if (!(delta >= 0 && seconds > 0))
+		throw new Error("the wakeups counter gave no difference");
 	return delta / seconds;
-}
-
-/** The footprint with 10 panes: split the guarded copy, then wait for each new shell's prompt. */
-function tenPaneMemory(ctx: Ctx, state: RunState, fixture: Fixture): number {
-	for (const split of SPLITS) {
-		const refused = refusal(state, ctx.app);
-		if (refused || !state.target)
-			throw new Error(`target guard before a split: ${refused}`);
-		mustRun("osascript", [
-			"-e",
-			appCommandScript(scriptTarget(state.target), split),
-		]);
-	}
-	const panes = () =>
-		readdirSync(fixture.out).filter((f) => f.startsWith("pane-")).length;
-	if (!waitFor(() => panes() >= SPLITS.length, 30000))
-		throw new Error(`${panes()} of ${SPLITS.length} new panes had a prompt`);
-	sleep(IDLE_SETTLE_S * 1000);
-	return footprintMiB(state.pid);
-}
-
-function keyLatencies(
-	fixture: Fixture,
-	sender: string,
-): { latencies: number[]; roundTrips: number[] } {
-	const arrivals = readFileSync(join(fixture.out, "keys.txt"), "utf8")
-		.trim()
-		.split("\n");
-	const sends = sender
-		.trim()
-		.split("\n")
-		.map((l) => l.split(" "));
-	if (
-		arrivals.length !== KEYS ||
-		sends.length !== KEYS ||
-		arrivals.includes("timeout") ||
-		sends.some((s) => s[3] !== "ok")
-	)
-		throw new Error(
-			`keys: sent ${sends.length}, read ${arrivals.length}; every key must arrive`,
-		);
-	const latencies = arrivals.map(
-		(a, i) => Number(a) * 1000 - Number(sends[i]?.[1]) / 1000,
-	);
-	const roundTrips = sends.map((s) => (Number(s[2]) - Number(s[1])) / 1000);
-	if (latencies.some((l) => !(l > 0 && l < 5000)))
-		throw new Error("a key latency is outside 0 to 5000 ms");
-	return { latencies, roundTrips };
 }
 
 function scriptTarget(target: TargetIdentity): ScriptTarget {
@@ -599,7 +565,7 @@ function refusal(state: RunState, app: string): string | null {
  * path or identifier could reach it (`_docs/05-infrastructure.md`). The quit
  * and the signal each pass the target guard first.
  */
-function stopCopy(state: RunState, app: string): string {
+async function stopCopy(state: RunState, app: string): Promise<string> {
 	const pid = state.pid;
 	const first = refusal(state, app);
 	if (first || !state.target) return `refused: ${first}`;
@@ -609,35 +575,286 @@ function stopCopy(state: RunState, app: string): string {
 		"-e",
 		jxaQuitScript(scriptTarget(state.target)),
 	]);
-	if (waitFor(() => !alive(pid), 20000)) return "apple-event-quit-by-pid";
+	if (await waitFor(() => !alive(pid), 20000)) return "apple-event-quit-by-pid";
 	const second = refusal(state, app);
 	if (second) return `refused: ${second}`;
 	process.kill(pid, "SIGTERM");
-	if (waitFor(() => !alive(pid), 10000)) return "sigterm";
+	if (await waitFor(() => !alive(pid), 10000)) return "sigterm";
 	return "still-running";
 }
 
-function descendants(root: number): number[] {
-	const table = mustRun("ps", ["-A", "-o", "pid=,ppid="])
-		.trim()
-		.split("\n")
-		.map((l) => l.trim().split(/\s+/).map(Number));
-	const found: number[] = [];
-	let frontier = [root];
-	while (frontier.length > 0) {
-		const next = table
-			.filter(([, ppid]) => frontier.includes(ppid as number))
-			.map(([p]) => p as number);
-		found.push(...next);
-		frontier = next;
-	}
-	return found;
+/** The zmx processes of this launch: their file is in the copy or in the fixture home. */
+function sessionPids(ctx: Ctx, fixture: Fixture): number[] {
+	const roots = [ctx.app, fixture.home].map((path) => realpathSync(path));
+	return userProcesses()
+		.filter(({ executable }) => {
+			if (!executable || !basename(executable).startsWith("zmx")) return false;
+			return roots.some((root) => executable.startsWith(`${root}/`));
+		})
+		.map((p) => p.pid);
+}
+
+/** The copy's processes now; a session's daemon and its shell are not below the copy. */
+function launchTree(
+	ctx: Ctx,
+	state: RunState,
+	fixture: Fixture,
+): RecordedProc[] {
+	return [state.pid, ...sessionPids(ctx, fixture)].reduce<RecordedProc[]>(
+		(tree, pid) => {
+			const root = recordProc(pid);
+			if (!root) return tree;
+			const own = pid === state.pid ? [] : [root];
+			return mergeRecorded(tree, [...own, ...copyDescendants(root)]);
+		},
+		[],
+	);
+}
+
+/** One step of a launch: its length and the CPU the app and its sessions used. */
+interface Step {
+	ctx: Ctx;
+	state: RunState;
+	zmx: number[];
+}
+
+function stepUsage({ ctx, state, zmx }: Step) {
+	const [app, ...sessions] = usage(ctx, [state.pid, ...zmx]);
+	if (!app) throw new Error("the app has no usage");
+	return {
+		app,
+		zmx: sessions.reduce((sum, s) => sum + s.cpuSeconds, 0),
+	};
+}
+
+/** Cores the app and its sessions used between two readings. */
+function stepCores(
+	step: Step,
+	first: ReturnType<typeof stepUsage>,
+	last: ReturnType<typeof stepUsage>,
+	seconds: number,
+): Record<string, number> {
+	const cores: Record<string, number> = {
+		[step.ctx.target.process]:
+			(last.app.cpuSeconds - first.app.cpuSeconds) / seconds,
+	};
+	if (step.zmx.length > 0) cores.zmx = (last.zmx - first.zmx) / seconds;
+	return cores;
 }
 
 interface Observed {
 	values: Record<string, number>;
-	summaries: Record<string, SamplerSummary | null>;
+	cores: Record<string, Record<string, number>>;
+	busy: number[];
+	/** The window and the grid, to prove that a pane style took effect. */
+	shape: string;
 	receipt: string;
+}
+
+/** Print the file and wait until the terminal has read it. */
+async function scrollStep(
+	step: Step,
+	fixture: Fixture,
+	variant: Variant,
+	seen: Observed,
+): Promise<void> {
+	const first = stepUsage(step);
+	writeFileSync(join(fixture.out, "go-scroll"), "");
+	const path = join(fixture.out, "scroll.txt");
+	if (!(await waitFor(() => existsSync(path), 180000)))
+		throw new Error("the fixture shell never finished the print");
+	const last = stepUsage(step);
+	const text = readFileSync(path, "utf8");
+	const metric = `scroll-throughput${variant.suffix}`;
+	const bytes = statSync(join(fixture.home, "s.txt")).size;
+	seen.values[metric] = scrollRate(text, bytes, SCROLL_REPEAT);
+	seen.cores[metric] = stepCores(
+		step,
+		first,
+		last,
+		scrollSeconds(text, SCROLL_REPEAT),
+	);
+	const shell = keyValues(readFileSync(join(fixture.out, "shell.txt"), "utf8"));
+	if (!(Number(shell.columns) >= 80))
+		throw new Error(`the pane has ${shell.columns} columns; a line would wrap`);
+	seen.shape += ` grid=${shell.columns}x${shell.lines}`;
+}
+
+async function keyStep(
+	step: Step,
+	fixture: Fixture,
+	runDir: string,
+	seen: Observed,
+): Promise<void> {
+	const { ctx, state } = step;
+	const { pid } = state;
+	onlyCopy(ctx, pid, "before the keys");
+	const refused = refusal(state, ctx.app);
+	if (refused || !state.target)
+		throw new Error(`target guard before the keys: ${refused}`);
+	const first = stepUsage(step);
+	const at = nowMs();
+	const sender = mustRun(ctx.probe, [
+		"keys",
+		keyScript(scriptTarget(state.target)),
+		String(KEYS),
+		String(KEY_INTERVAL_MS),
+	]);
+	const last = stepUsage(step);
+	const seconds = (nowMs() - at) / 1000;
+	onlyCopy(ctx, pid, "after the keys");
+	writeFileSync(join(runDir, "keys-sent.txt"), sender);
+	if (!(await waitFor(() => existsSync(join(fixture.out, "done")), 30000)))
+		throw new Error("the fixture shell never finished the keys");
+	const read = readFileSync(join(fixture.out, "keys.txt"), "utf8");
+	seen.values["key-latency-send-key"] = median(
+		keyLatencies(read, sender, KEYS),
+	);
+	seen.cores["key-latency-send-key"] = stepCores(step, first, last, seconds);
+}
+
+/** CPU and wakeups of a focused window that prints nothing, and other work on the Mac. */
+async function idleStep(step: Step, seen: Observed): Promise<void> {
+	await pause(IDLE_SETTLE_MS);
+	const mac = startBusyReading();
+	const at = nowMs();
+	const first = stepUsage(step);
+	await pause(IDLE_WINDOW_MS);
+	const last = stepUsage(step);
+	const seconds = (nowMs() - at) / 1000;
+	const cores = stepCores(step, first, last, seconds);
+	const own = Object.values(cores).reduce((sum, n) => sum + n, 0);
+	seen.busy.push(Math.max(0, mac() - own));
+	seen.values["idle-cpu"] = (cores[step.ctx.target.process] as number) * 100;
+	seen.values["idle-wakeups"] = wakeupRate(
+		first.app.wakeups,
+		last.app.wakeups,
+		seconds,
+	);
+}
+
+/** Split panes one at a time; each time runs from the event to the new shell's prompt. */
+async function splitStep(
+	step: Step,
+	fixture: Fixture,
+	shell: Variant["shell"],
+	count: number,
+	seen: Observed,
+): Promise<void> {
+	const { ctx, state } = step;
+	const metric = `pane-first-prompt-${shell}`;
+	const prompts = () =>
+		readdirSync(fixture.out).filter((f) => f.startsWith("pane-"));
+	const known = new Set(prompts());
+	if (known.size > 0)
+		throw new Error(`${known.size} panes opened that the run did not ask for`);
+	const times: number[] = [];
+	const first = stepUsage({ ...step, zmx: [] });
+	const at = nowMs();
+	for (const split of SPLITS.slice(0, count)) {
+		const refused = refusal(state, ctx.app);
+		if (refused || !state.target)
+			throw new Error(`target guard before a split: ${refused}`);
+		const script = appCommandScript(scriptTarget(state.target), split);
+		const sent = mustRun(ctx.probe, ["keys", script, "1", "0"]).split(" ");
+		const added = () => prompts().filter((f) => !known.has(f));
+		if (!(await waitFor(() => added().length > 0, 30000)))
+			throw new Error(`pane ${times.length + 2} had no prompt`);
+		const [name, ...more] = added();
+		if (!name || more.length > 0)
+			throw new Error("one split opened more than one pane");
+		known.add(name);
+		times.push(
+			promptLatency(stampMs(join(fixture.out, name)), Number(sent[1])),
+		);
+	}
+	const last = stepUsage({ ...step, zmx: [] });
+	seen.values[metric] = median(times);
+	seen.cores[metric] = stepCores(
+		{ ...step, zmx: [] },
+		first,
+		last,
+		(nowMs() - at) / 1000,
+	);
+}
+
+/** Sessions must be as the launch asked, or its numbers belong to another launch. */
+function requireSessions(
+	ctx: Ctx,
+	fixture: Fixture,
+	variant: Variant,
+	panes: number,
+): number[] {
+	const pids = sessionPids(ctx, fixture);
+	if (variant.sessions ? pids.length < panes : pids.length > 0)
+		throw new Error(
+			`${pids.length} zmx processes for ${panes} panes with sessions ${variant.sessions ? "on" : "off"}`,
+		);
+	return pids;
+}
+
+/** Launch the copy and return its first window; the copy's path is this run's alone. */
+async function launchToWindow(
+	ctx: Ctx,
+	state: RunState,
+	fixture: Fixture,
+	runDir: string,
+	keys: number,
+): Promise<{ win: Record<string, string>; openMs: number }> {
+	const probe = startProbe(ctx, ["window", ctx.app, "30000"]);
+	try {
+		if (!(await waitFor(() => probe.output().includes("ready"), 5000)))
+			throw new Error("the window probe did not start");
+		const openMs = Date.now();
+		launch(state.session, ctx, fixture, runDir, keys);
+		await waitFor(() => probe.child.exitCode !== null, 35000, 5);
+		const win = windowFields(probe.output());
+		if (!(Number(win.start_us) / 1000 >= openMs))
+			throw new Error(`pid ${win.pid} started before this launch`);
+		return { win, openMs };
+	} finally {
+		await uninterrupted(() => stopProbe(probe));
+	}
+}
+
+async function firstWindow(
+	ctx: Ctx,
+	state: RunState,
+	fixture: Fixture,
+	runDir: string,
+	variant: Variant,
+	seen: Observed,
+): Promise<void> {
+	const keys = variant.full ? KEYS : 0;
+	const { win, openMs } = await launchToWindow(
+		ctx,
+		state,
+		fixture,
+		runDir,
+		keys,
+	);
+	const pid = Number(win.pid);
+	state.pid = pid;
+	recordStarted(state.session, pid);
+	state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
+	const prompt = join(fixture.out, "prompt");
+	if (!(await waitFor(() => existsSync(prompt), 30000)))
+		throw new Error("the first pane had no prompt");
+	const [used] = usage(ctx, [pid]);
+	const startMs = Number(win.start_us) / 1000;
+	const seconds = (Date.now() - startMs) / 1000;
+	seen.shape = `window=${win.w}x${win.h}`;
+	if (!variant.full) return;
+	const cores = {
+		[ctx.target.process]: (used?.cpuSeconds ?? Number.NaN) / seconds,
+	};
+	const windowMs = Number(win.window_us) / 1000;
+	Object.assign(seen.values, {
+		"launch-first-window": windowMs - startMs,
+		"launch-first-prompt": promptLatency(stampMs(prompt), Number(win.start_us)),
+		"launch-open-to-window": windowMs - openMs,
+	});
+	for (const metric of Object.keys(seen.values)) seen.cores[metric] = cores;
 }
 
 async function observe(
@@ -645,99 +862,43 @@ async function observe(
 	state: RunState,
 	fixture: Fixture,
 	runDir: string,
-	sample: boolean,
-): Promise<Observed & { pid: number; tree: number[] }> {
-	const token = sha256(`${runDir}${Date.now()}`).slice(0, 16);
-	const probe = startWindowProbe(ctx);
-	await settle(probe.child, 300);
-	const sampler: Sampler | null = sample
-		? startSampler(runDir, "launch-scroll")
-		: null;
-	const openMs = nowMs();
-	launch(state.session, ctx, fixture, token, runDir);
-	const pid = pidForToken(ctx.target.process, token);
-	state.pid = pid;
-	recordStarted(state.session, pid);
-	state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
-	requestWindow(state, ctx.app);
-	await settle(probe.child, 30000);
-	const win = windowFields(probe.output());
-	if (Number(win.pid) !== pid)
-		throw new Error(
-			`window probe saw pid ${win.pid ?? "none"}, not the launched ${pid}`,
-		);
-	if (!waitFor(() => existsSync(join(fixture.out, "keys-ready")), 180000))
-		throw new Error("the fixture shell never finished the print");
-	const launchScroll = sampler?.stop() ?? null;
-	const keysSampler = sample ? startSampler(runDir, "keys") : null;
-	onlyCopy(ctx, pid, "before the keys");
-	const refused = refusal(state, ctx.app);
-	if (refused || !state.target)
-		throw new Error(`target guard before the keys: ${refused}`);
-	const sender = mustRun(ctx.probe, [
-		"keys",
-		keyScript(scriptTarget(state.target)),
-		String(KEYS),
-		String(KEY_INTERVAL_MS),
-	]);
-	onlyCopy(ctx, pid, "after the keys");
-	if (!waitFor(() => existsSync(join(fixture.out, "done")), 30000))
-		throw new Error("the fixture shell never finished the keys");
-	const keys = keysSampler?.stop() ?? null;
-	const memory = footprintMiB(pid);
-	sleep(IDLE_SETTLE_S * 1000);
-	const idleSampler = sample ? startSampler(runDir, "idle") : null;
-	const wakeups = () => mustRun(ctx.probe, ["wakeups", String(pid)]);
-	const wakeups0 = wakeups();
-	const cpu0 = cpuSeconds(pid);
-	sleep(IDLE_WINDOW_S * 1000);
-	const idleCpu = ((cpuSeconds(pid) - cpu0) / IDLE_WINDOW_S) * 100;
-	const idleWakeups = wakeupRate(wakeups0, wakeups(), IDLE_WINDOW_S);
-	const idle = idleSampler?.stop() ?? null;
-	const tenPanes = tenPaneMemory(ctx, state, fixture);
-	const scroll = keyValues(join(fixture.out, "scroll.txt"));
-	const seconds = Number(scroll.end) - Number(scroll.start);
-	const { latencies, roundTrips } = keyLatencies(fixture, sender);
-	writeFileSync(join(runDir, "keys-sent.txt"), sender);
-	const values = {
-		"launch-first-window":
-			(Number(win.window_us) - Number(win.start_us)) / 1000,
-		"launch-first-prompt": promptLatency(
-			readFileSync(join(fixture.out, "prompt.txt"), "utf8"),
-			Number(win.start_us),
-		),
-		"launch-open-to-window": Number(win.window_us) / 1000 - openMs,
-		"key-latency-send-key": median(latencies),
-		"scroll-throughput": (SCROLL_MIB * SCROLL_REPEAT) / seconds,
-		"memory-after-workload": memory,
-		"memory-10-panes": tenPanes,
-		"idle-cpu": idleCpu,
-		"idle-wakeups": idleWakeups,
+	variant: Variant,
+): Promise<Observed> {
+	const seen: Observed = {
+		values: {},
+		cores: {},
+		busy: [],
+		shape: "",
+		receipt: "",
 	};
-	const shell = keyValues(join(fixture.out, "shell.txt"));
-	const receipt = `window=${win.w}x${win.h} grid=${shell.columns}x${shell.lines} keys=${latencies.length} ae_round_trip_ms_median=${Math.round(median(roundTrips) * 100) / 100} scroll_s=${Math.round(seconds * 1000) / 1000}`;
-	return {
-		values,
-		summaries: { launchScroll, keys, idle },
-		receipt,
-		pid,
-		tree: descendants(pid),
-	};
-}
-
-/**
- * Ask the recorded copy for its first window. `open -g` leaves it with none,
- * so the probe would time out. The event is the same guarded `new window`
- * 04-capture-runtime.ts sends, and it runs only after the target guard.
- */
-function requestWindow(state: RunState, app: string): void {
-	const blocked = refusal(state, app);
-	if (blocked || !state.target)
-		throw new Error(`target guard before the window: ${blocked}`);
-	mustRun("osascript", [
-		"-e",
-		appCommandScript(scriptTarget(state.target), "new window"),
-	]);
+	const began = nowMs();
+	await firstWindow(ctx, state, fixture, runDir, variant, seen);
+	await pause(SETTLE_MS);
+	const watch = startProbe(ctx, ["watch", String(state.pid)]);
+	const watched = nowMs();
+	try {
+		const zmx = requireSessions(ctx, fixture, variant, 1);
+		const step: Step = { ctx, state, zmx };
+		if (variant.shell === "zsh") await scrollStep(step, fixture, variant, seen);
+		else await splitStep(step, fixture, "bash", BASH_SPLITS, seen);
+		if (variant.full) {
+			await keyStep(step, fixture, runDir, seen);
+			seen.values["memory-1-pane"] = memoryMiB([state.pid]);
+			await idleStep(step, seen);
+			await splitStep(step, fixture, "zsh", SPLITS.length, seen);
+			await pause(IDLE_SETTLE_MS);
+			seen.values["memory-10-panes"] = memoryMiB([state.pid]);
+			const all = requireSessions(ctx, fixture, variant, 10);
+			if (variant.sessions)
+				seen.values["memory-sessions-10-panes"] = memoryMiB(all);
+		}
+		const away = focusProblem(watch.output(), (nowMs() - watched) / 1000);
+		if (away) throw new Error(away);
+	} finally {
+		await uninterrupted(() => stopProbe(watch));
+	}
+	seen.receipt = `${variant.key}: ${seen.shape} zmx=${sessionPids(ctx, fixture).length} seconds=${Math.round((nowMs() - began) / 1000)}`;
+	return seen;
 }
 
 /** The probe's `pid= window_us= start_us= w= h=` line. */
@@ -752,55 +913,96 @@ function windowFields(text: string): Record<string, string> {
 	);
 }
 
+function writeFixture(variant: Variant): Fixture {
+	const fixture = makeFixture();
+	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
+	writeFileSync(join(fixture.home, "bashrc"), BASHRC);
+	writeFileSync(join(fixture.home, "s.txt"), scrollText(SCROLL_MIB));
+	writeRuntimeConfig(
+		SHARED_MAC_ENV,
+		fixture.home,
+		RUNTIME_CONFIG + paneConfig(variant, fixture.home),
+	);
+	return fixture;
+}
+
+/** The guard's session of one launch; a refusal leaves no fixture home. */
+function guardSession(ctx: Ctx, i: number, fixture: Fixture): GuardSession {
+	try {
+		return beforeRun(
+			singleBackendPlan("measured", ctx.app, fixture.home, homedir()),
+			// The first round also requires that the operator's state is at rest.
+			{ harnessPid: process.pid, quietSeconds: i === 0 ? 3 : undefined },
+		);
+	} catch (error) {
+		rmSync(fixture.home, { recursive: true, force: true });
+		throw error;
+	}
+}
+
+/** One launch of one app. Its cleanup runs to the end also after a signal. */
 async function oneRun(
 	ctx: Ctx,
 	i: number,
-	reported: boolean,
-	sample: boolean,
-): Promise<{
-	run: MeasuredRun;
-	summaries: Record<string, SamplerSummary | null>;
-}> {
-	if (reported) waitForQuiet(ctx.opts);
+	variant: Variant,
+): Promise<Observed> {
 	preflight(ctx.target.process);
-	const runDir = freshDir(ctx.work, `runtime-${i}`);
-	const before = snapshotOperatorState();
-	const r = newRun(i, reported);
-	const fixture = makeFixture();
-	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
-	writeFileSync(join(fixture.home, "s.txt"), scrollText(SCROLL_MIB));
-	writeRuntimeConfig(SHARED_MAC_ENV, fixture.home);
-	const session = beforeRun(
-		singleBackendPlan("measured", ctx.app, fixture.home, homedir()),
-		{ harnessPid: process.pid },
-	);
+	const runDir = freshDir(ctx.work, `runtime-${i}-${variant.key}`);
+	const before = snapshotOperatorState(homedir(), ctx.roots);
+	const fixture = writeFixture(variant);
+	const session = guardSession(ctx, i, fixture);
 	console.log(beforeReceipt(session));
 	const state: RunState = { session, pid: 0, target: null };
-	let observed: Awaited<ReturnType<typeof observe>> | null = null;
-	let failure: unknown = null;
-	try {
-		observed = await observe(ctx, state, fixture, runDir, sample);
-	} catch (error) {
-		failure = error;
-	}
-	if (!state.target) adoptLaunched(state, ctx);
-	const stoppedBy = state.pid ? stopCopy(state, ctx.app) : "not-launched";
-	sleep(1000);
-	const restored = restoreDomain(ctx);
-	mustRun("/usr/bin/ditto", [fixture.out, join(runDir, "fixture-out")]);
-	const guard = guardAfterRun(session);
-	rmSync(fixture.home, { recursive: true, force: true });
-	if (failure || !observed)
-		throw failure ?? new Error("the run observed nothing");
-	if (!restored)
-		throw new Error("the copy's preference domain was not restored");
-	const after = afterRun(ctx, before, observed.tree, stoppedBy);
-	const problems = [...after.problems, ...guardProblems(guard)];
-	if (problems.length > 0) throw new Error(`run ${i}: ${problems.join("; ")}`);
-	r.values = observed.values;
-	finishRun(r, `${observed.receipt} stopped_by=${stoppedBy} ${after.receipt}`);
-	console.log(afterReceipt(guard));
-	return { run: r, summaries: observed.summaries };
+	const problems: string[] = [];
+	/** Run a step; its failure fails the launch, and the later steps still run. */
+	const attempt = async <T>(step: () => T | Promise<T>): Promise<T | null> => {
+		try {
+			return await step();
+		} catch (error) {
+			problems.push((error as Error).message);
+			return null;
+		}
+	};
+	const observed = await attempt(() => {
+		prepareDomain(ctx, variant);
+		return observe(ctx, state, fixture, runDir, variant);
+	});
+	await uninterrupted(async () => {
+		if (!state.target) await adoptLaunched(state, ctx);
+		let left: RecordedProc[] = [];
+		await attempt(async () => {
+			const tree = launchTree(ctx, state, fixture);
+			const stoppedBy = state.pid
+				? await stopCopy(state, ctx.app)
+				: "not-launched";
+			console.log(`RAN|runtime-stop|by=${stoppedBy} processes=${tree.length}`);
+			// Sessions outlive a quit by design; anything else gets time to end alone.
+			left = endLeftovers(
+				tree,
+				variant.sessions ? 0 : 3000,
+				10000,
+			).stillRunning;
+		});
+		await attempt(() => {
+			if (!restoreDomain(ctx))
+				throw new Error(
+					`the preference domain ${ctx.target.domain} was not put back; its backup is ${basename(ctx.backup)} in the work folder`,
+				);
+		});
+		await attempt(() => {
+			mustRun("/usr/bin/ditto", [fixture.out, join(runDir, "fixture-out")]);
+		});
+		await attempt(() => {
+			const guard = guardAfterRun(session);
+			console.log(afterReceipt(guard));
+			problems.push(...guardProblems(guard));
+		});
+		rmSync(fixture.home, { recursive: true, force: true });
+		problems.push(...afterRun(ctx, before, left));
+	});
+	if (problems.length > 0 || !observed)
+		throw new Error(`run ${i}: ${problems.join("; ")}`);
+	return observed;
 }
 
 /**
@@ -808,17 +1010,31 @@ async function oneRun(
  * preflight refused to start while any process of its name ran, so the only one now is
  * this run's; the target guard still checks it is inside the copy.
  */
-function adoptLaunched(state: RunState, ctx: Ctx): void {
+async function adoptLaunched(state: RunState, ctx: Ctx): Promise<void> {
+	if (!state.pid)
+		await waitFor(() => processPids(ctx.target.process).length > 0, 2000);
 	const pid = state.pid || (processPids(ctx.target.process)[0] ?? 0);
 	if (!pid) return;
-	state.pid = pid;
 	try {
+		const target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
+		state.pid = pid;
+		state.target = target;
 		if (!state.session.started.some((s) => s.pid === pid))
 			recordStarted(state.session, pid);
-		state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
 	} catch {
-		// stopCopy then refuses with "no recorded target" and names it.
+		// Not this run's copy, or gone; a copy that still runs fails afterRun.
 	}
+}
+
+/** Put the copy's preference domain back; an unchanged one is not written. */
+function restoreDomain(ctx: Ctx): boolean {
+	const now = `${ctx.backup}.now`;
+	if (
+		exportDomainState(now, ctx.target.domain) === ctx.domain &&
+		readFileSync(now).equals(readFileSync(ctx.backup))
+	)
+		return true;
+	return restoreVerifyDomain(ctx.backup, ctx.domain, ctx.target.domain);
 }
 
 /** The run guard's problems, each marked as the guard's; every one fails the run. */
@@ -827,129 +1043,183 @@ export function guardProblems(guard: AfterReport): string[] {
 }
 
 /**
- * The checks after a run: the operator's state, stranded processes and the
+ * The checks after a launch: the operator's state, stranded processes and the
  * quit. Changed paths are listed, never their content.
  */
-function afterRun(
-	ctx: Ctx,
-	before: ReturnType<typeof snapshotOperatorState>,
-	tree: number[],
-	stoppedBy: string,
-): { problems: string[]; receipt: string } {
-	const after = snapshotOperatorState();
+function afterRun(ctx: Ctx, before: Snapshot, left: RecordedProc[]): string[] {
+	const after = snapshotOperatorState(homedir(), ctx.roots);
 	const changed = diffSnapshots(before, after);
-	const stranded =
-		tree.filter(alive).length + processPids(ctx.target.process).length;
-	const problems = [
+	const stranded = [
+		...left
+			.filter((p) => sameProcess(p, procIdentity(p.pid)))
+			.map((p) => p.pid),
+		...processPids(ctx.target.process),
+	];
+	console.log(
+		`RAN|runtime-after|operator_before=${snapshotDigest(before).slice(0, 16)} operator_after=${snapshotDigest(after).slice(0, 16)} operator_changed=${changed.length} stranded=${stranded.length}`,
+	);
+	return [
 		changed.length > 0 ? `operator state changed: ${changed.join(", ")}` : "",
-		stranded > 0 ? `${stranded} processes left running` : "",
-		stoppedBy === "still-running" ? "the copy did not quit" : "",
+		stranded.length > 0 ? `processes left running: ${stranded.join(", ")}` : "",
 	].filter(Boolean);
-	return {
-		problems,
-		receipt: `operator_before=${snapshotDigest(before).slice(0, 16)} operator_after=${snapshotDigest(after).slice(0, 16)} operator_changed=${changed.length} stranded=${stranded}`,
-	};
 }
 
-function limiters(
-	name: string,
-	summaries: Record<string, SamplerSummary | null>,
-): Record<string, Limiter> {
-	const out: Record<string, Limiter> = {};
-	const focus = [name, "zsh", "cat"];
-	if (summaries.launchScroll) {
-		const l = limiterFrom(summaries.launchScroll, focus);
-		const note = `probe run printed the file ${SCROLL_REPEAT} times so the sampler spans it; `;
-		for (const key of [
-			"launch-first-window",
-			"launch-first-prompt",
-			"launch-open-to-window",
-			"scroll-throughput",
-		])
-			out[key] = { limiter: l.limiter, evidence: note + l.evidence };
-	}
-	if (summaries.keys)
-		out["key-latency-send-key"] = limiterFrom(summaries.keys, [
-			name,
-			"runtime-probe",
-			"zsh",
-		]);
-	if (summaries.idle) {
-		const l = limiterFrom(summaries.idle, [name]);
-		out["idle-cpu"] = l;
-		out["idle-wakeups"] = l;
-		for (const key of ["memory-after-workload", "memory-10-panes"])
-			out[key] = {
-				limiter:
-					"none: a footprint reading after a fixed workload, not a timing",
-				evidence: `read with footprint once per run; ${l.evidence}`,
-			};
-	}
-	return out;
-}
-
-/** The probe run (unreported, sampled), then the reported runs. */
-async function allRuns(
+/** Every launch of one app in one round. */
+async function oneRound(
 	ctx: Ctx,
-	probe: boolean,
-): Promise<{
-	runs: MeasuredRun[];
-	summaries: Record<string, SamplerSummary | null>;
-}> {
-	const runs: MeasuredRun[] = [];
-	let summaries: Record<string, SamplerSummary | null> = {};
-	for (let i = 0; i < ctx.opts.runs + (probe ? 1 : 0); i++) {
-		const reported = !(probe && i === 0);
-		const sample = !reported || ctx.opts.smoke;
-		const result = await oneRun(ctx, i, reported, sample);
-		runs.push(result.run);
-		if (sample) summaries = result.summaries;
+	i: number,
+	reported: boolean,
+): Promise<MeasuredRun> {
+	const r = newRun(i, reported);
+	r.busy_cores.push(await waitForQuiet(ctx.opts));
+	const began = nowMs();
+	const shapes = new Map<string, string>();
+	const receipts: string[] = [];
+	for (const variant of variantsFor(ctx.target.copy)) {
+		if (nowMs() - began > RUN_LIMIT_MS)
+			throw new Error("one run of an app took more than 10 minutes");
+		const seen = await oneRun(ctx, i, variant);
+		throwIfInterrupted();
+		Object.assign(r.values, seen.values);
+		Object.assign(r.cores, seen.cores);
+		r.busy_cores.push(...seen.busy);
+		shapes.set(variant.key, seen.shape);
+		receipts.push(seen.receipt);
 	}
-	return { runs, summaries };
+	if (shapes.has("compact") && shapes.get("compact") === shapes.get("shipped"))
+		throw new Error(
+			`the pane style changed nothing: ${shapes.get("shipped")} in both`,
+		);
+	const seconds = Math.round((nowMs() - began) / 1000);
+	finishRun(r, `${receipts.join("; ")}; total ${seconds} s`);
+	console.log(
+		`RAN|runtime-round|${ctx.name} round=${i} reported=${reported} seconds=${seconds} busy_cores=${r.busy_cores.map((n) => n.toFixed(1)).join(",")} ${JSON.stringify(r.values)}`,
+	);
+	return r;
 }
 
-async function main(): Promise<void> {
-	const work = checkWorkDir(argValue("--work"));
-	const opts = parseOptions(process.argv, work);
-	const app = argValue("--app");
-	if (!app) throw new Error("--app <app bundle> is required");
+/** One unreported round that warms the caches, then the reported ones. */
+async function allRuns(contexts: Ctx[], warmUp: boolean): Promise<void> {
+	const rounds = (contexts[0]?.opts.runs ?? 0) + (warmUp ? 1 : 0);
+	for (let i = 0; i < rounds; i++)
+		for (const at of rotation(contexts.length, i)) {
+			const ctx = contexts[at] as Ctx;
+			ctx.runs.push(await oneRound(ctx, i, !(warmUp && i === 0)));
+		}
+}
+
+/** The state of the operator's own Ghostty, which a stock copy must not change. */
+const GHOSTTY_ROOTS = [
+	".config/ghostty",
+	"Library/Application Support/com.mitchellh.ghostty",
+	"Library/Saved Application State/com.mitchellh.ghostty.savedState",
+];
+
+function makeContext(
+	app: string,
+	name: string,
+	opts: Options,
+	probe: string,
+): Ctx {
 	const target = measuredApp(app);
-	requireQuietHost(opts);
 	preflight(target.process);
-	const startState = snapshotOperatorState();
-	const backup = join(work, `${target.domain}-${Date.now()}.plist`);
-	const ctx: Ctx = {
+	const work = freshDir(opts.work, name);
+	const backup = join(work, `${target.domain}.plist`);
+	const domain = exportDomainState(backup, target.domain);
+	if (domain === "failed")
+		throw new Error(`the preference domain ${target.domain} has no backup`);
+	return {
 		opts,
 		work,
 		target,
+		name,
 		app: makeCopy(work, app, target),
-		probe: compileProbe(work),
+		probe,
 		backup,
-		domainExisted: exportDomain(target.domain, backup),
+		domain,
+		roots:
+			target.copy === "verify"
+				? OPERATOR_ROOTS
+				: [...OPERATOR_ROOTS, ...GHOSTTY_ROOTS],
+		runs: [],
 	};
-	const probe = !opts.smoke;
-	const { runs, summaries } = await allRuns(ctx, probe);
-	const changedPaths = diffSnapshots(startState, snapshotOperatorState());
-	if (changedPaths.length > 0)
-		throw new Error(
-			`operator state changed across the runs: ${changedPaths.join(", ")}`,
-		);
-	writeRunFile(work, {
+}
+
+const COUNTER: Limiter = {
+	limiter: "none: a counter read over a fixed time, not a timing",
+	evidence: `the kernel's counters over ${IDLE_WINDOW_MS / 1000} s of an idle window in front`,
+};
+const FOOTPRINT: Limiter = {
+	limiter: "none: a footprint after a fixed workload, not a timing",
+	evidence: "read with footprint once a run",
+};
+
+function limiters(runs: MeasuredRun[]): Record<string, Limiter> {
+	const metrics = runs.flatMap((r) => Object.keys(r.values));
+	return {
+		...cpuLimiters(runs),
+		"idle-cpu": COUNTER,
+		"idle-wakeups": COUNTER,
+		...Object.fromEntries(
+			metrics.filter((m) => m.startsWith("memory-")).map((m) => [m, FOOTPRINT]),
+		),
+	};
+}
+
+async function main(): Promise<void> {
+	const opts = parseOptions(process.argv, checkWorkDir(argValue("--work")));
+	const apps = argValues(process.argv, "--app");
+	if (apps.length === 0) throw new Error("--app <app bundle> is required");
+	watchSignals();
+	await waitForQuiet(opts);
+	const probe = compileProbe(opts.work);
+	const names = subjectNames(apps);
+	const contexts: Ctx[] = [];
+	try {
+		apps.forEach((app, i) => {
+			contexts.push(makeContext(app, names[i] as string, opts, probe));
+		});
+		await allRuns(contexts, !opts.smoke);
+	} finally {
+		// A copy left in the app database can answer for the installed app.
+		unregisterUnder(opts.work);
+	}
+	const measurement: Measurement = {
 		kind: "runtime",
 		script: SCRIPT,
-		app,
 		smoke: opts.smoke,
-		runs,
-		limiters: limiters(target.process, summaries),
-		notes: [
-			target.copy === "verify"
-				? "Measured as the signed verify copy of the app, with persistent sessions off, so no zmx daemon runs."
-				: "Measured as an unchanged copy of the app.",
-			"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo.",
+		maxBusy: opts.maxBusy,
+		subjects: contexts.map((ctx, i) => ({
+			name: ctx.name,
+			app: apps[i] as string,
+			runs: ctx.runs,
+			limiters: limiters(ctx.runs),
+		})),
+		higherIsBetter,
+		standIn: (metric) =>
+			higherIsBetter(metric) ? "scroll-throughput" : metric,
+		within: [
+			["scroll-throughput", "scroll-throughput-sessions-off"],
+			["scroll-throughput", "scroll-throughput-compact"],
+			[
+				"scroll-throughput-sessions-off",
+				"scroll-throughput-compact-sessions-off",
+			],
 		],
-	});
+		notes: [
+			"A YEN app is measured as its signed verify copy with the release's defaults: sessions on, Comfortable panes. A stock Ghostty is an unchanged copy.",
+			"Each launch has a new home, so the first pane also makes the app's copy of zmx.",
+			"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo.",
+			"A print ends when the terminal has read it, not when it is drawn.",
+			"The bash panes run macOS's bash with a startup file of the run; the engine adds no integration to it.",
+		],
+	};
+	writeRunFile(opts.work, measurement);
+	const lines = reportLines(measurement);
+	for (const line of lines) console.log(line);
+	const label = lines.at(-1)?.split("|")[1];
 	console.log(
-		`RAN|app-runtime|runs=${runs.filter((r) => r.reported).length} probe=${probe ? 1 : 0} operator_changed=0 stranded=0 out=<work>/runtime.json`,
+		`RAN|app-runtime|label=${label} apps=${contexts.length} runs=${opts.runs} launches=${contexts.reduce((n, c) => n + c.runs.length * variantsFor(c.target.copy).length, 0)} operator_changed=0 stranded=0 out=<work>/runtime.json`,
 	);
 }
 
@@ -958,6 +1228,6 @@ if (import.meta.main) {
 		await main();
 	} catch (error) {
 		console.error(`FAIL|app-runtime|${(error as Error).message}`);
-		process.exit(1);
+		process.exit(failureExitCode());
 	}
 }

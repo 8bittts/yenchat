@@ -1,6 +1,7 @@
-// The two measurement runners take an app path (`80-app-size.ts`,
+// The measurement runners take app paths (`80-app-size.ts`,
 // `83-app-runtime.ts`) and write one run file each: every run's values, the
-// host load beside it and the run count. They replay no reference and hold no
+// host load beside it and the run count. `tests/595` has the workload and the
+// comparison. They replay no reference and hold no
 // budget; the numbers of 1.313 are one committed record to compare with.
 // Nothing here launches an app.
 
@@ -18,14 +19,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { appSizes } from "../scripts/rebuild/80-app-size";
 import {
+	alive,
+	footprintMiB,
 	measuredApp,
 	onlyCopyProblem,
+	parseUsage,
 	promptLatency,
 	RUNTIME_CONFIG,
 	runtimeOpenEnv,
 	wakeupRate,
 	writeRuntimeConfig,
-	ZSHRC,
 } from "../scripts/rebuild/83-app-runtime";
 import {
 	DISK_FLOOR_EXIT,
@@ -40,7 +43,6 @@ import {
 	SHARED_MAC_ENV,
 } from "../scripts/rebuild/lib/isolated-launch";
 import {
-	limiterFrom,
 	type MeasuredRun,
 	parseOptions,
 	runFile,
@@ -114,6 +116,8 @@ const run = (index: number, value: number, reported = true): MeasuredRun => ({
 	reported,
 	load_before: [index + 1, 1, 1],
 	load_after: [index + 2, 1, 1],
+	busy_cores: [0.5],
+	cores: {},
 	values: { metric: value },
 	receipt: "",
 });
@@ -124,18 +128,25 @@ describe("a run file", () => {
 		const file = runFile({
 			kind: "runtime",
 			script: "scripts/rebuild/83-app-runtime.ts",
-			app: bundle("Run.app", "yen", "com.yenchat.yen"),
 			smoke: false,
-			runs,
-			limiters: {},
+			maxBusy: 2,
+			subjects: [
+				{
+					name: "yen",
+					app: bundle("Run.app", "yen", "com.yenchat.yen"),
+					runs,
+					limiters: {},
+				},
+			],
 			notes: [],
 		});
-		expect(file.runs).toEqual(runs);
-		expect(file.summary).toEqual({
+		const app = file.subjects.yen;
+		expect(app?.runs).toEqual(runs);
+		expect(app?.summary).toEqual({
 			metric: { median: 2, range: [1, 3], runs: 3 },
 		});
-		expect(file.host_load).toEqual({ one_minute_max: 5, one_minute_min: 2 });
-		expect(file.app).toMatchObject({
+		expect(app?.host_load).toEqual({ one_minute_max: 5, one_minute_min: 2 });
+		expect(app?.app).toMatchObject({
 			executable: "yen",
 			identifier: "com.yenchat.yen",
 			version: "9.9",
@@ -152,25 +163,6 @@ describe("a run file", () => {
 	test("a measured run needs five runs, and a smoke run says so in the file", () => {
 		expect(() => parseOptions(["--runs", "4"], "/w")).toThrow("--runs 5");
 		expect(parseOptions(["--runs", "1", "--smoke"], "/w").smoke).toBe(true);
-	});
-
-	test("a limiter names the step's own process, never another program on the host", () => {
-		const summary = {
-			samples: 10,
-			seconds: 10,
-			cpu_percent_mean: 300,
-			cpu_percent_peak: 400,
-			cores: 18,
-			top: [
-				{ command: "btop", cpu_percent_mean: 99 },
-				{ command: "zsh", cpu_percent_mean: 60 },
-			],
-			disk_mb_per_s_mean: 5,
-			disk_mb_per_s_peak: 9,
-		};
-		const own = limiterFrom(summary, ["zsh"]);
-		expect(own.limiter).toContain("zsh");
-		expect(own.limiter + own.evidence).not.toContain("btop");
 	});
 });
 
@@ -203,49 +195,39 @@ describe("the runtime runner's app", () => {
 	});
 });
 
-describe("the first prompt, the idle wakeups and the panes", () => {
-	test("the fixture shell stamps its first prompt, and a later pane only checks in", async () => {
-		const out = mkdtempSync(join(scratch, "shell-"));
-		writeFileSync(join(out, ".zshrc"), ZSHRC);
-		const shell = () =>
-			Bun.spawn(["/bin/zsh", "-f", "-c", `. ${out}/.zshrc; _bud_run`], {
-				env: {
-					BUD_KEYS: "0",
-					BUD_OUT: out,
-					BUD_SCROLL_FILE: "/dev/null",
-					BUD_SCROLL_REPEAT: "1",
-					ZDOTDIR: out,
-				},
-				stdout: "ignore",
-			});
-		const before = Date.now();
-		const first = shell();
-		while (!existsSync(join(out, "done"))) {
-			if (Date.now() - before > 10_000) throw new Error("no first shell");
-			await Bun.sleep(20);
-		}
-		first.kill();
-		const stamp = readFileSync(join(out, "prompt.txt"), "utf8");
-		const started = (before - 5) * 1000;
-		expect(promptLatency(stamp, started)).toBeGreaterThan(0);
-		expect(promptLatency(stamp, started)).toBeLessThan(10_000);
-		const later = shell();
-		expect(await later.exited).toBe(0);
-		expect(existsSync(join(out, `pane-${later.pid}`))).toBe(true);
-		expect(readFileSync(join(out, "prompt.txt"), "utf8")).toBe(stamp);
-	}, 20_000);
-
-	test("a prompt before the process start, or no stamp, fails", () => {
-		expect(() => promptLatency("10.0", 11_000_000)).toThrow("first prompt");
-		expect(() => promptLatency("", 0)).toThrow("first prompt");
+describe("the first prompt, the idle readings and the panes", () => {
+	test("a prompt before the process start, or no start time, fails", () => {
+		expect(promptLatency(1_250, 1_000_000)).toBe(250);
+		expect(() => promptLatency(10_000, 11_000_000)).toThrow("first prompt");
+		expect(() => promptLatency(10_000, Number.NaN)).toThrow("first prompt");
+		expect(() => promptLatency(10_000, 0)).toThrow("first prompt");
 	});
 
 	test("the wakeup rate is the counter's difference over the window", () => {
-		expect(wakeupRate("wakeups=100\n", "wakeups=160\n", 30)).toBe(2);
-		expect(() => wakeupRate("", "wakeups=1\n", 30)).toThrow("wakeups");
-		expect(() => wakeupRate("wakeups=9\n", "wakeups=1\n", 30)).toThrow(
-			"wakeups",
+		expect(wakeupRate(100, 160, 30)).toBe(2);
+		expect(() => wakeupRate(Number.NaN, 1, 30)).toThrow("wakeups");
+		expect(() => wakeupRate(9, 1, 30)).toThrow("wakeups");
+		expect(() => wakeupRate(1, 9, 0)).toThrow("wakeups");
+	});
+
+	test("the usage and footprint of a process that gave none fail", () => {
+		const text = "pid=12 cpu_us=2500000 wakeups=7\npid=13 cpu_us=1 wakeups=0\n";
+		expect(parseUsage(text, [13, 12])).toEqual([
+			{ cpuSeconds: 0.000001, wakeups: 0 },
+			{ cpuSeconds: 2.5, wakeups: 7 },
+		]);
+		expect(() => parseUsage(text, [14])).toThrow("pid 14");
+		expect(() => parseUsage("no usage for pid 12\n", [12])).toThrow("pid 12");
+		expect(footprintMiB("yen [12]: 64-bit    Footprint: 2097152 B (x)")).toBe(
+			2,
 		);
+		expect(() => footprintMiB("footprint: no process")).toThrow("footprint");
+	});
+
+	test("a process of root counts as running", () => {
+		expect(alive(1)).toBe(true);
+		expect(alive(process.pid)).toBe(true);
+		expect(alive(2 ** 30)).toBe(false);
 	});
 
 	test("the splits make 10 panes, each through the guarded copy", () => {
@@ -260,7 +242,7 @@ describe("the first prompt, the idle wakeups and the panes", () => {
 
 describe("the runtime runner's launch isolation", () => {
 	const template = SHARED_MAC_ENV;
-	const extras = { BUD_OUT: "", BUD_KEYS: "40", YEN_P1_RUN: "token" };
+	const extras = { BUD_OUT: "", BUD_KEYS: "40" };
 
 	function withFixture(body: (fixture: Fixture) => void): void {
 		const fixture = makeFixture();
@@ -304,7 +286,7 @@ describe("the runtime runner's launch isolation", () => {
 					value === fixture.home || value.startsWith(`${fixture.home}/`),
 				).toBe(true);
 			}
-			expect(env.get("YEN_P1_RUN")).toBe("token");
+			expect(env.get("BUD_KEYS")).toBe("40");
 		});
 	});
 
