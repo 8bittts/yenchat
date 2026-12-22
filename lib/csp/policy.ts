@@ -27,7 +27,7 @@ export function buildCSP(
 		"font-src 'self'",
 		"img-src 'self' data:",
 		"connect-src 'self' https://vitals.vercel-insights.com https://*.vercel-insights.com",
-		"frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+		"frame-src https://www.youtube-nocookie.com",
 		"frame-ancestors 'none'",
 		"object-src 'none'",
 		"base-uri 'self'",

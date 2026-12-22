@@ -62,7 +62,7 @@ describe("Security headers config", () => {
 
 		const scriptHash = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
 		const csp = buildCSP("test-nonce", [scriptHash]);
-		expect(csp).toContain("frame-src https://www.youtube-nocookie.com");
+		expect(csp).toContain("frame-src https://www.youtube-nocookie.com;");
 		expect(csp).toContain("object-src 'none'");
 		expect(csp).toContain("base-uri 'self'");
 		expect(csp).toContain("form-action 'self'");
