@@ -52,6 +52,8 @@ function refused(...reasons: string[]) {
 	expect(r.out).not.toContain("are the pinned ones");
 	expect(r.status).toBe(1);
 }
+const each = (reason: string) =>
+	SPARKLE_TOOLS.map((name) => `tools/sparkle/bin/${name} ${reason}`);
 const VERSION = "tools/sparkle/VERSION";
 const editPins = (from: RegExp, to: string) =>
 	writeFileSync(
@@ -68,20 +70,17 @@ describe("the pins of the Sparkle tools", () => {
 		expect(r.status).toBe(0);
 	});
 
-	test.each(SPARKLE_TOOLS)("refuse a changed %s", (name) => {
-		appendFileSync(at(`tools/sparkle/bin/${name}`), "x");
-		refused(`tools/sparkle/bin/${name} is not the pinned one`);
+	test("refuse a changed tool, and name each one", () => {
+		for (const name of SPARKLE_TOOLS)
+			appendFileSync(at(`tools/sparkle/bin/${name}`), "x");
+		refused(...each("is not the pinned one"));
 	});
 
-	test.each(SPARKLE_TOOLS)("refuse a missing %s", (name) => {
-		rmSync(at(`tools/sparkle/bin/${name}`));
-		refused(`tools/sparkle/bin/${name} is missing`);
-	});
-
-	test("refuse a tool that cannot run, and name every fault", () => {
-		chmodSync(at("tools/sparkle/bin/sign_update"), 0o644);
-		rmSync(at("tools/sparkle/bin/BinaryDelta"));
-		refused("bin/sign_update is missing or", "bin/BinaryDelta is missing or");
+	test("refuse a tool that is missing or cannot run, and name each one", () => {
+		const [first = "", ...others] = SPARKLE_TOOLS;
+		chmodSync(at(`tools/sparkle/bin/${first}`), 0o644);
+		for (const name of others) rmSync(at(`tools/sparkle/bin/${name}`));
+		refused(...each("is missing or not executable"));
 	});
 
 	test("refuse a tool without a pin", () => {
