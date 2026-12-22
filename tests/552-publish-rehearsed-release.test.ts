@@ -122,7 +122,7 @@ describe("finalize-build.sh --publish", () => {
 		skips(1, "security");
 		refuses("gate 05 skipped", "--publish", at(OUT));
 		skips(2, "git-state", "security");
-		refuses("gate 05 skipped", "--publish", at(OUT));
+		refuses("left no receipt", "--publish", at(OUT));
 		skips(6);
 		refuses("left no receipt", "--publish", at(OUT));
 		skips(1, "git-state");
@@ -427,8 +427,14 @@ describe("the version of the candidate pack", () => {
 		rmSync(at(PACK));
 		const reason = "does not say which version is the candidate";
 		refuses(reason, "--publish", at(OUT));
-		refuses(reason);
-		refuses(reason, "--no-upload", at("../made"));
+		const host = "host/dd/Build/Products/ReleaseLocal/YEN.app";
+		cpSync(at(APP), at(host), { recursive: true });
+		for (const args of [[], ["--no-upload", at("../made")]]) {
+			const r = finalizeAloneWith({ YEN_HOST_WORK: at("host") }, ...args);
+			expect(r.out).toContain(reason);
+			expect(r.status).toBe(1);
+			expect(calls()).not.toMatch(/^(release|sign_update)/m);
+		}
 	});
 
 	test.each([

@@ -6,18 +6,19 @@
 source "$(dirname "${BASH_SOURCE[0]}")/release-constants.sh"
 
 release_file_digests() {
-    (cd "${1:?}" && find . ! -type d -print0 | sort -z | xargs -0 shasum -a 256)
+    (cd "${1:?}" && find . ! -type d -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256)
 }
 
 # judge_release_files <command>: run the judge, and keep the digests of the
 # files it read. An exit status alone proves no judgment, so the judge must
 # leave its receipt: gate 05 its own and the count of the feed judge it runs.
+# Gate 05 may skip only its summary of the git changes.
 JUDGED_FILES=""
 judge_release_files() {
-    local output receipt receipts=('^RAN\|release-feed\|build=[0-9]+ files=[1-9][0-9]*$')
+    local output receipt skipped receipts=('^RAN\|release-feed\|build=[0-9]+ files=[1-9][0-9]*$')
     case "$*" in
         *05-detect-failures.sh*)
-            receipts=('^RECEIPT gate=05-detect-failures ran=[1-9][0-9]* .*result=PASS$'
+            receipts=('^RECEIPT gate=05-detect-failures ran=[1-9][0-9]* skipped=[01] .*result=PASS$'
                 '^RAN\|consistency\|.* feed_files=[1-9][0-9]*$')
             ;;
     esac
@@ -36,6 +37,10 @@ judge_release_files() {
             return 1
         fi
     done
+    if skipped=$(grep '^SKIP|' <<< "$output" | grep -v '^SKIP|git-state|'); then
+        echo "  ERROR: gate 05 skipped a check of the release: $skipped"
+        return 1
+    fi
     require_judged_files "$RELEASE_DIR"
 }
 
@@ -51,12 +56,12 @@ require_judged_files() {
 }
 
 # read_candidate: set CANDIDATE to the commit of the pack record when VERSION is
-# the version that commit holds, and to nothing for an ordinary release.
+# the version that commit holds, and to nothing for an ordinary release. The
+# record is tracked, so its absence is a fault and not an ordinary release.
 CANDIDATE=""
 read_candidate() {
     local pack="$REPO_ROOT/rebuild/build/candidate/pack.json" commit version
     CANDIDATE=""
-    [ -e "$pack" ] || return 0
     commit=$(/usr/bin/plutil -extract commit raw -o - "$pack" 2>/dev/null) || commit=""
     if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]] ||
         ! version=$(git -C "$REPO_ROOT" show "$commit:public/stable/version.json" 2>/dev/null | /usr/bin/plutil -extract version raw -o - - 2>/dev/null) ||
@@ -68,21 +73,57 @@ read_candidate() {
 }
 
 # The candidate goes public only as the files that the guest rehearsals judged,
-# so a run that makes files must not upload them.
+# so a run that makes files must not upload them. Each run for its version works
+# on the app of the pack.
 require_candidate_route() {
     read_candidate || return 1
-    if [ -n "$CANDIDATE" ] && [ -z "$FINALIZE_PUBLISH" ]; then
+    [ -n "$CANDIDATE" ] || return 0
+    if [ -z "$FINALIZE_PUBLISH" ] && [ -z "$FINALIZE_NO_UPLOAD" ]; then
         echo "  ERROR: v$VERSION is the candidate that the pack record names, so this run must not upload it"
         echo "  Make its files: finalize-build.sh --app <YEN.app of the pack> --commit $CANDIDATE --no-upload <folder>"
         echo "  Rehearse them, then: finalize-build.sh --app <the same YEN.app> --commit $CANDIDATE --publish <folder>"
         return 1
     fi
+    if [ -z "$FINALIZE_APP" ] || [ "$EXPECTED_COMMIT" != "$CANDIDATE" ]; then
+        echo "  ERROR: v$VERSION is the candidate that the pack record names, so this run needs --app <YEN.app of the pack> --commit $CANDIDATE"
+        return 1
+    fi
 }
 
+# require_pack_app <signed app>: it is the app of the pack with new signatures.
+require_pack_app() {
+    local answer
+    answer=$(bun "$REPO_ROOT/scripts/rebuild/09-signed-candidate.ts" --shipped "$1" 2>&1) || true
+    if ! grep -Eq '^RAN\|signed-candidate\|shipped files=[1-9][0-9]* .*findings=0$' <<< "$answer"; then
+        echo "  ERROR: $1 is not the app of the pack: $answer"
+        return 1
+    fi
+    echo "$answer"
+}
+
+# require_pack_image <image>: the app in the image is the app of the pack.
+require_pack_image() {
+    local mount output status=0
+    mount=$(mktemp -d "${TMPDIR:-/tmp}/yen-release-image.XXXXXX") || return 1
+    if ! output=$(hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "$1" 2>&1); then
+        rmdir "$mount"
+        echo "  ERROR: could not mount $1: $output"
+        return 1
+    fi
+    require_pack_app "$mount/YEN.app" || status=1
+    hdiutil detach "$mount" -force >/dev/null 2>&1 || { echo "  ERROR: could not detach $mount"; return 1; }
+    rmdir "$mount" 2>/dev/null || true
+    return "$status"
+}
+
+# Asked before the first upload: the app given, the app in the image and the
+# records of its rehearsals.
 require_rehearsal() {
     local answer
     require_candidate_route || return 1
     [ -n "$CANDIDATE" ] || return 0
+    require_pack_app "$FINALIZE_APP" || return 1
+    require_pack_image "$RELEASE_DIR/$DMG_FILENAME" || return 1
     answer=$(bun "$REPO_ROOT/scripts/rebuild/125-guest-rehearsal.ts" --check --release "$RELEASE_DIR" 2>&1) || true
     if ! grep -Eq "^RAN\|guest-rehearsal\|.* archive=$DMG_SHA256 findings=0$" <<< "$answer"; then
         echo "  ERROR: no guest rehearsal of these files is recorded, so the candidate is not published: $answer"
@@ -131,7 +172,7 @@ require_github_agrees() {
     while read -r name digest; do
         [ -n "$name" ] || continue
         if [[ "$digest" != sha256:* ]]; then
-            echo "  ERROR: GitHub gives no digest of $name in release $tag; wait, and run again"
+            echo "  ERROR: GitHub gives no digest of $name in release $tag; wait until it does"
             return 1
         fi
         if [ ! -f "$RELEASE_DIR/$name" ] || [ "$digest" != "sha256:$(shasum -a 256 < "$RELEASE_DIR/$name" | cut -c1-64)" ]; then

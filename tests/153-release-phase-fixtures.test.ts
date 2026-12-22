@@ -374,6 +374,21 @@ function installFinalizer(root: string) {
 		'console.log("RAN|release-feed|build=1260 files=1");\n',
 	);
 	write(join(root, "package.json"), "{}\n");
+	// The pack record names a commit of another version, so this release is an
+	// ordinary one.
+	write(join(root, "public/stable/version.json"), '{ "version": "1.259" }\n');
+	const git = (...args: string[]) => {
+		const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+		expect(r.status, r.stderr).toBe(0);
+		return r.stdout.trim();
+	};
+	git("init", "-q");
+	git("add", "public/stable/version.json");
+	git("commit", "-qm", "fixture");
+	write(
+		join(root, "rebuild/build/candidate/pack.json"),
+		`{ "commit": "${git("rev-parse", "HEAD")}" }\n`,
+	);
 	write(
 		join(root, "scripts/lib/zip-notify.sh"),
 		'zip_notify() { echo "NOTICE:$1"; }\n',

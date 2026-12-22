@@ -106,8 +106,8 @@ if [ ! -f "$VERSION_JSON" ]; then
 fi
 VERSION=$(get_version "$VERSION_JSON")
 yen_app_version_matches "$BUILD_PATH" "$VERSION" || exit 1
+require_candidate_route || exit 1
 if [ -z "$FINALIZE_NO_UPLOAD" ]; then
-    require_candidate_route || exit 1
     require_commit_on_github "$EXPECTED_COMMIT" || exit 1
     require_github_agrees "$(github_release_tag "$VERSION")" || exit 1
 fi

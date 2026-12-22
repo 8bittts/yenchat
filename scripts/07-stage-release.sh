@@ -15,8 +15,7 @@ cd "$REPO_ROOT"
 
 # Source shared utilities
 source "$REPO_ROOT/scripts/lib/version-utils.sh"
-source "$REPO_ROOT/scripts/lib/release-constants.sh"
-source "$REPO_ROOT/scripts/lib/signature-utils.sh"
+source "$REPO_ROOT/scripts/lib/release-files.sh"
 
 gate_begin 07-stage-release
 
@@ -58,31 +57,10 @@ if [ -z "$PUBLISHED_SHA256" ] || [ "$PUBLISHED_SHA256" != "$(cat "public/stable/
     gate_end 1
 fi
 
-# The finalizer judged these files; a later edit of one must not be committed.
-UPDATE_KEY=$(/usr/bin/plutil -extract SUPublicEDKey raw -o - yen-app/inherited/macos/YEN-Info.plist 2>/dev/null) || UPDATE_KEY=""
-if ! verify_signed_file_with_signature_file "$VERSION_JSON" "$VERSION_SIG" "$UPDATE_KEY"; then
-    echo "  X version.sig is not the signature of version.json by the key of the app"
-    gate_unit_skipped staged-artifacts "precondition failed"
-    gate_end 1
-fi
-# feed_length_issue: the first file of the feed whose length is not the feed's.
-feed_length_issue() {
-    local enclosure name length found=0
-    while IFS= read -r enclosure; do
-        [ -n "$enclosure" ] || continue
-        found=1
-        name=$(sed -n 's#.*[[:space:]]url="[^"]*/\([^"/]*\)".*#\1#p' <<< "$enclosure")
-        length=$(sed -n 's/.*[[:space:]]length="\([0-9]*\)".*/\1/p' <<< "$enclosure")
-        if [ -z "$name" ] || [ -z "$length" ] || [ "$(stat -f%z "public/stable/$name" 2>/dev/null)" != "$length" ]; then
-            echo "appcast.xml gives ${name:-a file} a length of ${length:-nothing}, and public/stable does not"
-            return 0
-        fi
-    done <<< "$(tr '\n' ' ' < public/stable/appcast.xml | grep -o '<enclosure [^>]*>')"
-    [ "$found" = 1 ] || echo "appcast.xml names no file"
-}
-FEED_ISSUE=$(feed_length_issue)
-if [ -n "$FEED_ISSUE" ]; then
-    echo "  X $FEED_ISSUE"
+# The finalizer kept the digests of the files it published; a later edit of one
+# must not be committed.
+JUDGED_FILES=$(cat tmp/released-files.sha256 2>/dev/null) || JUDGED_FILES=""
+if ! require_judged_files public/stable; then
     gate_unit_skipped staged-artifacts "precondition failed"
     gate_end 1
 fi

@@ -15,6 +15,7 @@ import { appendFileSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
 import {
 	at,
 	calls,
+	candidate,
 	commit,
 	contents,
 	DELTA,
@@ -76,6 +77,13 @@ describe("a run with --no-upload", () => {
 		expect(version.sha256).toBe(file("yen-9001.dmg.sha256").trim());
 		expect(version.minOS).toBe("27.0");
 		expect(version.releaseDate).toMatch(/^\d{4}-\d\d-\d\d$/);
+	});
+
+	test("makes the candidate's files of the app of the pack", () => {
+		candidate();
+		const r = finalize("--no-upload", at(OUT));
+		expect(r.status, r.out).toBe(0);
+		expect(r.out).toContain("RAN|finalize-build|uploaded=no");
 	});
 
 	test("refuses to publish even when a phase asks for it", () => {

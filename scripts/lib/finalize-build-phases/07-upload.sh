@@ -7,9 +7,15 @@
 
 echo "  Uploading to GitHub Release $RELEASE_TAG..."
 
+# The same order again would make another image, which GitHub's copy refuses.
+end_with_kept_files() {
+    echo "  GitHub may hold the image already, and the files are kept."
+    echo "  End the release with: finalize-build.sh --app $BUILD_PATH --commit $EXPECTED_COMMIT --publish $RELEASE_DIR"
+    exit 1
+}
 ensure_github_release "$RELEASE_TAG" "YEN $VERSION" "Release notes: https://blog.yen.chat/releases" || exit 1
-upload_github_release_asset_retry "DMG" "$DMG_PATH" "$RELEASE_TAG" || exit 1
-require_github_holds "$RELEASE_TAG" "$DMG_FILENAME" || exit 1
+upload_github_release_asset_retry "DMG" "$DMG_PATH" "$RELEASE_TAG" || end_with_kept_files
+require_github_holds "$RELEASE_TAG" "$DMG_FILENAME" || end_with_kept_files
 IMAGE_IS_PUBLIC=1
 upload_github_release_asset_retry "DMG checksum" "$RELEASE_DIR/${DMG_FILENAME}.sha256" "$RELEASE_TAG" || exit 1
 echo "    Published: $RELEASE_DMG_URL"
@@ -65,6 +71,8 @@ for JUDGED_NAME in $(judged_file_names); do
 done
 # The copies must be the judged files, whatever became of the originals.
 require_judged_files "$SWAP_DIR/new" || exit 1
+# 07-stage-release.sh stages these files alone.
+echo "$JUDGED_FILES" > "$REPO_ROOT/tmp/released-files.sha256"
 trap '' INT TERM
 mv "$STABLE_DIR" "$SWAP_DIR/old"
 if ! mv "$SWAP_DIR/new" "$STABLE_DIR"; then

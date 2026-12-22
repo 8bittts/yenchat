@@ -18,6 +18,7 @@ if [ "$(get_version "$FINALIZE_PUBLISH/version.json")" != "$VERSION" ]; then
     exit 1
 fi
 EXPECTED_COMMIT=$(git -C "$REPO_ROOT" rev-parse --verify "$FINALIZE_COMMIT^{commit}")
+require_candidate_route || exit 1
 require_commit_on_github "$EXPECTED_COMMIT" || exit 1
 
 # The gate reads the copy that is uploaded; the folder stays as it was.

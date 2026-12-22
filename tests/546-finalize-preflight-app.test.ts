@@ -100,7 +100,6 @@ beforeEach(() => {
 		cpSync(join(repoRoot, path), at(path), { recursive: true });
 	}
 	put("package.json", "{}\n");
-	put("public/stable/version.json", '{ "version": "2.000" }\n');
 	// Each later phase only says that it ran.
 	for (const phase of [
 		"02-services",
@@ -133,10 +132,15 @@ beforeEach(() => {
 	put("bin/xcrun", "#!/bin/bash\necho history\n", 0o755);
 	put("tools/sparkle/bin/generate_keys", `#!/bin/bash\necho '${KEY}'\n`, 0o755);
 	put("tools/sparkle/bin/sign_update", "#!/bin/bash\nexit 9\n", 0o755);
+	// The commit of the pack record holds an older version, so this release is an
+	// ordinary one.
 	git("init", "-q");
-	git("add", "package.json");
+	put("public/stable/version.json", '{ "version": "1.313" }\n');
+	git("add", "package.json", "public/stable/version.json");
 	git("commit", "-qm", "fixture");
 	commit = git("rev-parse", "HEAD");
+	put("public/stable/version.json", '{ "version": "2.000" }\n');
+	put("rebuild/build/candidate/pack.json", `{ "commit": "${commit}" }\n`);
 
 	putRequiredPaths();
 	for (const name of ["zmx", "yazi"])
