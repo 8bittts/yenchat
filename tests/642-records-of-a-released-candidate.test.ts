@@ -1,0 +1,137 @@
+// A record of a candidate is evidence for the sources it was made from. Until
+// that version is public, those are the sources of this tree, and any change
+// makes the record worthless. After the release the app goes on changing, and
+// the record must go on proving the candidate that shipped: a later app fix or
+// version bump is no fault of the record, but a changed record still is.
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
+import { recordTree } from "../scripts/rebuild/lib/record-tree";
+
+const RECORD = "rebuild/build/candidate/root.json";
+const APP = "yen-app/App.swift";
+const VERSION = "public/stable/version.json";
+const roots: string[] = [];
+afterEach(() => {
+	for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+});
+
+const version = (v: string, sha256 = "") =>
+	JSON.stringify({ version: v, sha256 });
+
+/** A repository whose first commit is a candidate, and whose second holds its record. */
+function candidate() {
+	const root = mkdtempSync(join(tmpdir(), "yen-records-"));
+	roots.push(root);
+	const git = (...args: string[]): string => {
+		const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+		if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+		return r.stdout.trim();
+	};
+	const commit = (files: Record<string, string>): string => {
+		for (const [path, text] of Object.entries(files)) {
+			mkdirSync(dirname(join(root, path)), { recursive: true });
+			writeFileSync(join(root, path), text);
+		}
+		git("add", "-A");
+		git("commit", "-qm", "change");
+		return git("rev-parse", "HEAD");
+	};
+	git("init", "-q", ".");
+	git("config", "user.email", "t@t");
+	git("config", "user.name", "t");
+	const built = commit({
+		[APP]: "app 1\n",
+		[VERSION]: version("2.000"),
+		"rebuild/tracked/project-model.json": JSON.stringify({
+			bundle: { scripts: [{ view: [{ from: VERSION }] }] },
+		}),
+	});
+	const record = (over = {}) =>
+		JSON.stringify({ commit: built, host_inputs: hostInputs(root), ...over });
+	const recorded = record();
+	commit({ [RECORD]: recorded });
+	return {
+		root,
+		commit,
+		record,
+		recorded,
+		release: () => commit({ [VERSION]: version("2.000", "abc") }),
+	};
+}
+
+/** Whether the record names the host inputs of the tree it is judged against. */
+function stands(root: string): boolean {
+	using tree = recordTree(root, [RECORD]);
+	const { host_inputs } = JSON.parse(
+		readFileSync(join(tree.root, RECORD), "utf8"),
+	);
+	return host_inputs.sha256 === hostInputs(tree.root).sha256;
+}
+
+describe("before the version is public", () => {
+	test("a record stands in the tree it was made from, and in no other", () => {
+		const c = candidate();
+		expect(stands(c.root)).toBe(true);
+		c.commit({ [APP]: "app 2\n" });
+		expect(stands(c.root)).toBe(false);
+	});
+});
+
+describe("after the release", () => {
+	test("a record still stands after an app fix and a version bump", () => {
+		const c = candidate();
+		c.release();
+		expect(stands(c.root)).toBe(true);
+		c.commit({ [APP]: "app 2\n" });
+		expect(stands(c.root)).toBe(true);
+		c.commit({ [VERSION]: version("2.001") });
+		expect(stands(c.root)).toBe(true);
+	});
+
+	test("a changed record falls, committed or not", () => {
+		const c = candidate();
+		c.release();
+		c.commit({ [APP]: "app 2\n" });
+		const other = c.record({ host_inputs: { files: 1, sha256: "sha256:0" } });
+		writeFileSync(join(c.root, RECORD), other);
+		expect(() => stands(c.root)).toThrow("other host inputs");
+		c.commit({ [RECORD]: other });
+		expect(() => stands(c.root)).toThrow("other host inputs");
+	});
+
+	test("a record that takes the inputs of the later app falls, because its commit had others", () => {
+		const c = candidate();
+		c.release();
+		c.commit({ [APP]: "app 2\n" });
+		c.commit({ [RECORD]: c.record() });
+		expect(() => stands(c.root)).toThrow("other host inputs");
+	});
+
+	test("a record of a commit that the repository lacks falls", () => {
+		const c = candidate();
+		c.release();
+		c.commit({ [RECORD]: c.record({ commit: "0".repeat(40) }) });
+		expect(() => stands(c.root)).toThrow("0000000");
+	});
+
+	test("the records of the next candidate must be of this tree again", () => {
+		const c = candidate();
+		c.release();
+		const next = c.commit({ [APP]: "app 2\n", [VERSION]: version("2.001") });
+		c.commit({ [RECORD]: c.record({ commit: next }) });
+		expect(stands(c.root)).toBe(true);
+		c.commit({ [APP]: "app 3\n" });
+		expect(stands(c.root)).toBe(false);
+	});
+});
