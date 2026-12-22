@@ -702,10 +702,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     func permissionMonitorTickForTesting() {
         permissionMonitorTick()
     }
-
-    func triggerStopForTesting(_ trigger: StopCause) {
-        stopAndInsert(trigger: trigger)
-    }
 #endif
 
     /// Start listening for speech input.
@@ -1951,7 +1947,7 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     /// Show or hide the menu bar recording indicator.
     /// When recording starts, swaps to the blinking record icon.
-    /// When recording stops, returns to the idle ¥ icon (if background mode
+    /// When recording stops, returns to the idle waveform icon (if background mode
     /// is enabled) or hides entirely.
     private func setRecordingIndicator(_ recording: Bool) {
         guard !suppressInteractiveUI else { return }
