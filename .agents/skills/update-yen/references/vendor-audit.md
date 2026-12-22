@@ -70,7 +70,7 @@ If the range touched AppKit input routing, review the current source explicitly:
 /usr/bin/grep -Rnw 'hitTest\|locationInWindow\|addLocalMonitorForEvents\|mouseDown\|mouseUp\|firstResponder\|becomeFirstResponder' $HOME/Documents/yenchat/yen-terminal/ghostty/macos/Sources 2>/dev/null | head -40
 ```
 
-Confirm before continuing: every `NSPoint` is used in the coordinate space it was converted for; descendant hits inside a pane still belong to that pane; sibling overlays above a pane do not steal ownership unless intended; targeted coverage exists (`yen-terminal/overlays/macos/Tests/Splits/SplitFocusClickHitTestingTests.swift`, `tests/45-overlay-patching.test.ts`). Treat any change here as P1.
+Confirm before continuing: every `NSPoint` is used in the coordinate space it was converted for; descendant hits inside a pane still belong to that pane; sibling overlays above a pane do not steal ownership unless intended; targeted coverage exists (`yen-terminal/overlays/macos/Tests/Splits/SplitFocusClickHitTestingTests.swift`). Treat any change here as P1.
 
 A new engine action appears in the command palette by itself; `YEN.Command.unsupportedActionKeys` hides one that the Mac app does not support.
 
