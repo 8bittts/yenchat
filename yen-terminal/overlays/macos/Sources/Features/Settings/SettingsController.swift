@@ -1657,7 +1657,7 @@ final class SettingsController {
         ),
         .value(
             "copy-on-select", \.copyOnSelect, default: ManagedConfigCodec.defaultCopyOnSelect,
-            parse: { ManagedConfigCodec.parsedCopyOnSelect($0) ?? false },
+            parse: { ManagedConfigCodec.parsedCopyOnSelect($0) ?? ManagedConfigCodec.defaultCopyOnSelect },
             format: { $0 ? "both" : "false" }
         ),
         .value(
