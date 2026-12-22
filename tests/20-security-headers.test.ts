@@ -15,6 +15,7 @@ type HeaderRule = {
 
 type VercelConfig = {
 	headers?: HeaderRule[];
+	redirects?: { source: string; destination: string }[];
 };
 
 function getHeaderValue(
@@ -113,5 +114,21 @@ describe("Security headers config", () => {
 	test("deprecated X-XSS-Protection header is not set", () => {
 		const value = getHeaderValue(globalRule?.headers ?? [], "X-XSS-Protection");
 		expect(value).toBeUndefined();
+	});
+
+	test("short links lead only to this site or to an account YEN owns", () => {
+		const owned = [
+			/^\/#[a-z-]+$/,
+			/^https:\/\/github\.com\/8bittts\/yenchat$/,
+			/^https:\/\/twitter\.com\/yenFTW$/,
+		];
+		const redirects = config.redirects ?? [];
+		expect(redirects.length).toBeGreaterThan(0);
+		expect(
+			redirects.filter(
+				({ destination }) =>
+					!owned.some((pattern) => pattern.test(destination)),
+			),
+		).toEqual([]);
 	});
 });
