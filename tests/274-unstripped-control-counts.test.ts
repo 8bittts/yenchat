@@ -32,8 +32,7 @@ import { GATES } from "../scripts/rebuild/lib/candidate-gates-run";
 
 const REPO_ROOT = join(import.meta.dir, "..");
 const APP_FILE = "Contents/MacOS/yen";
-const DOCK_FILE =
-	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin";
+const OTHER_FILE = "Contents/Resources/bin/yen-vidthumb";
 const NOT_EXACT = [
 	"unstripped-app: the gates did not fail for exactly its reasons",
 ];
@@ -150,9 +149,9 @@ describe.skipIf(process.platform !== "darwin")(
 		});
 
 		test("leave out a class the file does not hold", () => {
-			const app = builtWith(DOCK_FILE, "int main(void) { return 0; }");
-			const measured = unstrippedFingerprints(app, DOCK_FILE);
-			expect(measured).toEqual({ fingerprints: scannerLines(app, DOCK_FILE) });
+			const app = builtWith(OTHER_FILE, "int main(void) { return 0; }");
+			const measured = unstrippedFingerprints(app, OTHER_FILE);
+			expect(measured).toEqual({ fingerprints: scannerLines(app, OTHER_FILE) });
 			expect(measured.fingerprints?.join("\n")).not.toMatch(/symbols:/);
 		});
 
@@ -191,9 +190,8 @@ describe.skipIf(process.platform !== "darwin")(
 );
 
 describe("a control whose reasons are measured", () => {
-	test("the two unstripped controls measure their own file and type no count", () => {
+	test("the unstripped control measures its own file and types no count", () => {
 		expect(control("unstripped-app").measured).toBe(APP_FILE);
-		expect(control("unstripped-dock-tile").measured).toBe(DOCK_FILE);
 		for (const c of CONTROLS.filter((x) => x.measured))
 			expect(c.expect).toEqual({});
 		const source = readFileSync(
@@ -204,7 +202,6 @@ describe("a control whose reasons are measured", () => {
 			source.indexOf('id: "unstripped-app"'),
 			source.indexOf('id: "debug-symbols"'),
 		);
-		expect(block).toContain('id: "unstripped-dock-tile"');
 		expect(block).not.toMatch(/count=/);
 	});
 
@@ -262,7 +259,7 @@ describe("a control whose reasons are measured", () => {
 		["no measurement", undefined],
 		[
 			"a measurement of another file",
-			MEASURED.map((l) => l.replace(APP_FILE, DOCK_FILE)),
+			MEASURED.map((l) => l.replace(APP_FILE, OTHER_FILE)),
 		],
 		[
 			"a measurement of another class",

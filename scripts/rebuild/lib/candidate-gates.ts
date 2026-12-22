@@ -134,7 +134,7 @@ export const PROPERTIES: Property[] = [
 		"macos-floor",
 		["macos-floor"],
 		["raised-plist-floor", "raised-binary-floor"],
-		"The app and plug-in property lists and five YEN executables require macOS 27.0.",
+		"The app's property list and YEN's executables require macOS 27.0.",
 	),
 	judged(
 		"architecture",
@@ -146,7 +146,7 @@ export const PROPERTIES: Property[] = [
 		"bundle-identifiers",
 		["bundle-identifiers"],
 		["other-app-identifier", "other-nested-identifier"],
-		"The app and the five bundles inside it have their own identifiers.",
+		"The app and the Sparkle bundles inside it have their own identifiers.",
 	),
 	judged(
 		"notices",
@@ -176,7 +176,7 @@ export const PROPERTIES: Property[] = [
 			"name-in-symbols",
 			"path-in-binary",
 		],
-		"The scan reads the candidate's paths, every file of it, and the symbol tables of YEN's five own executables.",
+		"The scan reads the candidate's paths, every file of it, and the symbol tables of YEN's own executables.",
 	),
 	judged(
 		"dependency-identifiers",
@@ -197,11 +197,10 @@ export const PROPERTIES: Property[] = [
 			"path-in-binary",
 			"home-path-in-binary",
 			"unstripped-app",
-			"unstripped-dock-tile",
 			"debug-symbols",
 			"composed-name",
 		],
-		"No Mach-O section outside the app executable holds a compiler cache path, and YEN's five own executables hold no home folder path and no absolute path in a symbol table. The upstream builds of fd and rg hold their builder's home folder, and the scan does not look for one there. No path name is composed, so the HFS+ release image stores the names that the signature seals.",
+		"No Mach-O section outside the app executable holds a compiler cache path, and YEN's own executables hold no home folder path and no absolute path in a symbol table. The upstream builds of fd and rg hold their builder's home folder, and the scan does not look for one there. No path name is composed, so the HFS+ release image stores the names that the signature seals.",
 	),
 	judged(
 		"secret-values",
@@ -213,7 +212,7 @@ export const PROPERTIES: Property[] = [
 		"helper-inventory",
 		["vendor-audit", "bin-inventory"],
 		["missing-tool", "undeclared-tool", "undeclared-macho"],
-		"The eleven tools are in Resources/bin, and a list names every Mach-O file of the app.",
+		"The listed tools are in Resources/bin, and a list names every Mach-O file of the app.",
 	),
 	judged(
 		"shell-cli",

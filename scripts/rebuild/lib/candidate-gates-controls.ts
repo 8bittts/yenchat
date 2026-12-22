@@ -246,11 +246,9 @@ function raiseBinaryFloor(full: string, _dir: string, ctx: GateContext): void {
 const RES = "Contents/Resources";
 const BIN = `${RES}/bin`;
 const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B";
-const DOCK = "Contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist";
+const UPDATER = `${SPARKLE}/Updater.app/Contents/Info.plist`;
 const PLIST = "Contents/Info.plist";
 const APP_FILE = "Contents/MacOS/yen";
-const DOCK_FILE =
-	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin";
 const HELPER = `${BIN}/yen-vidthumb`;
 const COMPONENTS = "ThirdPartyComponents.txt";
 const SOURCE_NOTICES = "yen-terminal/customizations/notices";
@@ -461,13 +459,6 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		measured: APP_FILE,
 	},
 	{
-		id: "unstripped-dock-tile",
-		change: "put back the Dock tile plug-in as it was built",
-		...on(DOCK_FILE, (f, _dir, ctx) => copyTo(join(ctx.built, DOCK_FILE), f)),
-		expect: {},
-		measured: DOCK_FILE,
-	},
-	{
 		id: "debug-symbols",
 		change: "add an entry with a dSYM's name to the app",
 		...on(`${RES}/YEN.app.dSYM`, (f) => writeFileSync(f, "x\n")),
@@ -529,11 +520,11 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	},
 	{
 		id: "other-nested-identifier",
-		change: "give the Dock tile plug-in another bundle identifier",
-		...setKey(DOCK, "CFBundleIdentifier", "com.example.other"),
+		change: "give Sparkle's updater another bundle identifier",
+		...setKey(UPDATER, "CFBundleIdentifier", "com.example.other"),
 		expect: {
 			"bundle-identifiers": [
-				`Nested bundle ID incorrect: com.example.other (expected com.yenchat.yen-dock-tile) in ${DOCK}`,
+				`Nested bundle ID incorrect: com.example.other (expected org.sparkle-project.Sparkle.Updater) in ${UPDATER}`,
 			],
 		},
 	},
