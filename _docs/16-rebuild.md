@@ -219,6 +219,7 @@ hdiutil detach <the mounted folder>
   `125 --release <files>` then judges those files as an installed YEN will ([Update rehearsal](#update-rehearsal)).
 - The release publishes these files unchanged: `finalize-build.sh --app <release>/YEN.app --commit <the candidate's commit> --publish <files>`.
   A second signed image has another digest, and every guest record names the first.
+  Run it in the checkout that holds the rehearsal records, because it refuses unless `125 --check --release <files>` passes.
 - No tool in `scripts/rebuild/` asks Apple to notarize; only `finalize-build-phases/04-dmg.sh` does.
 - The phase that makes the image opens a Finder window on the Mac.
 
@@ -505,7 +506,7 @@ Use the base for nothing else, and delete it after the release; the certificate 
 - `--release <dir>` alone judges the release folder on this Mac: the files, sizes, version, minimum system and signatures of `appcast.xml`, against the public key of the app.
 - A run needs the notarized archive, because Gatekeeper must accept the installed app.
 - A run whose step failed writes no record; its markers, logs and pictures stay in the `--work` folder.
-- `--check` compares the records with the digest in `public/stable/version.json`.
+- `--check` compares the records with the digest in `public/stable/version.json`, and with `--release <dir>` with the image and the deltas of that folder.
 
 ```bash
 bun scripts/rebuild/125-guest-rehearsal.ts --base prepare|finish --ssh <target>

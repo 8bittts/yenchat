@@ -76,12 +76,12 @@ It stops before it sends anything when one of these is true:
 - GitHub does not hold `<commit>`, or `<files>` have another version than `public/stable`.
 - `05-detect-failures.sh` fails on the copy with the app and the commit, or `<files>` holds a file that is not of this release.
 - GitHub has the version's tag on another commit, or holds a file for it that is not equal to one of the copy.
-- The 5 guest records do not name this image.
+- The 5 guest records do not name this image and these deltas.
 
 Then it uploads the image, its checksum and the deltas that GitHub does not hold yet, and replaces no file there.
 It checks the address and the size of the image and its checksum, and moves the copy to `public/stable`.
 Require `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, where `<image>` is the `archive=` digest that PF-07 printed.
-Report each `WARNING: delta upload failed` line and run VF-05 again before Step P5: it sends only what is missing. Without its delta an installed copy downloads the whole image.
+Report each `WARNING: GitHub holds no <delta>` line and run VF-05 again before Step P5: it sends only what is missing. Without its delta an installed copy downloads the whole image.
 Then `git ls-remote origin "refs/tags/v<version>"` must print `<commit>`.
 
 ## Step P5: Finish the Release
