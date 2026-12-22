@@ -75,7 +75,7 @@ struct ThemeConfigRepairTests {
 
     @Test func themesTheEngineResolvesAnotherWayAreLeftAlone() {
         #expect(repaired("theme = light:Gone Light,dark:Gone Dark") == nil)
-        #expect(repaired("theme = /Users/me/themes/Gone") == nil)
+        #expect(repaired("theme = /Users/dev/themes/Gone") == nil)
         #expect(repaired("theme = ~/themes/Gone") == nil)
         // An empty value is an explicit reset to the engine default.
         #expect(repaired("theme =") == nil)
@@ -151,22 +151,22 @@ struct ThemeConfigRepairTests {
     @Test func liveEnvironmentMirrorsTheFilesTheEngineLoads() {
         let defaults = ThemeConfigRepair.Environment.live(
             processEnvironment: [:],
-            homeDirectory: "/Users/tester",
+            homeDirectory: "/Users/dev",
             resourcePath: "/Apps/YEN.app/Contents/Resources",
             bundleIdentifier: "com.yenchat.yen"
         )
-        #expect(defaults.configPath == "/Users/tester/Library/Application Support/com.yenchat.yen/config.yen")
-        #expect(defaults.userThemesDirectory == "/Users/tester/.config/yen/themes")
+        #expect(defaults.configPath == "/Users/dev/Library/Application Support/com.yenchat.yen/config.yen")
+        #expect(defaults.userThemesDirectory == "/Users/dev/.config/yen/themes")
         #expect(defaults.bundledThemesDirectory == "/Apps/YEN.app/Contents/Resources/yen/themes")
         #expect(defaults.otherConfigPaths == [
-            "/Users/tester/.config/yen/config",
-            "/Users/tester/.config/yen/config.yen",
-            "/Users/tester/Library/Application Support/com.yenchat.yen/config",
+            "/Users/dev/.config/yen/config",
+            "/Users/dev/.config/yen/config.yen",
+            "/Users/dev/Library/Application Support/com.yenchat.yen/config",
         ])
 
         let explicit = ThemeConfigRepair.Environment.live(
             processEnvironment: ["YEN_CONFIG_PATH": "/tmp/one.yen", "XDG_CONFIG_HOME": "/xdg"],
-            homeDirectory: "/Users/tester",
+            homeDirectory: "/Users/dev",
             resourcePath: "/Apps/YEN.app/Contents/Resources"
         )
         #expect(explicit.configPath == "/tmp/one.yen")

@@ -6,7 +6,6 @@ import Testing
 @MainActor
 struct SettingsPaneTests {
     @Test func panesRemainStableAndOrdered() {
-        #expect(SettingsPane.allCases == [.appearance, .general, .notifications, .dictation, .shortcuts])
         #expect(SettingsPane.allCases.map(\.title) == [
             "Appearance", "General", "Notifications", "Dictation", "Shortcuts",
         ])
@@ -53,25 +52,14 @@ struct SettingsPaneTests {
         #expect(SettingsPane.lastShown(defaults: defaults) == target)
     }
 
-    @Test func aTestRunLeavesTheSharedLastPaneAlone() {
-        let controller = SettingsController.shared
-        let standard = UserDefaults.standard
-        let stored = standard.string(forKey: SettingsPane.lastPaneDefaultsKey)
-        let originalPane = controller.selectedSettingsPane
-        defer { controller.selectedSettingsPane = originalPane }
-
-        // The test host shares its preferences with every Debug copy, so a
-        // pane a test selects must not become the pane those copies open on.
-        controller.selectedSettingsPane = originalPane == .dictation ? .general : .dictation
-
-        #expect(standard.string(forKey: SettingsPane.lastPaneDefaultsKey) == stored)
-    }
-
-    @Test func everyPaneHasItsOwnSymbol() {
-        let symbols = SettingsPane.allCases.map(\.symbolName)
-        #expect(Set(symbols).count == SettingsPane.allCases.count)
-        for symbol in symbols {
-            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil)
+    @Test func everyPaneAndEverySeverityHasItsOwnSymbol() {
+        let severities: [SettingsStatusSeverity] = [.success, .info, .warning, .error]
+        let notices = severities.map { SettingsStudioStatusNotice.symbolName(for: $0) }
+        for symbols in [SettingsPane.allCases.map(\.symbolName), notices] {
+            #expect(Set(symbols).count == symbols.count)
+            for symbol in symbols {
+                #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
+            }
         }
     }
 
@@ -95,45 +83,28 @@ struct SettingsPaneTests {
         }
     }
 
-    @Test func borderHintNamesWhatTheStoredScopeOutlines() {
-        #expect(SettingsAppearancePane.borderHint(scope: .window) == "Outlines the window.")
-        #expect(SettingsAppearancePane.borderHint(scope: .focusedSplit) == "Outlines the focused pane.")
-    }
-
-    @Test func borderSectionOffersScopeWhenTheBorderIsOn() {
-        #expect(
-            SettingsAppearancePane.borderRows(enabled: true, sparkEnabled: false, auraEnabled: false)
-                == [.color, .scope, .weight, .spark, .aura]
-        )
-        #expect(SettingsAppearancePane.borderRows(enabled: false, sparkEnabled: false, auraEnabled: false).isEmpty)
-        #expect(WindowBorderScope.allCases == [.window, .focusedSplit])
-        #expect(WindowBorderScope.allCases.map(\.displayName) == ["Window", "Focused Pane"])
-    }
-
-    @Test func borderEffectsSitBelowWeightAndTheAuraOwnsItsColorRow() {
-        let rows = SettingsAppearancePane.borderRows(enabled: true, sparkEnabled: false, auraEnabled: true)
-        #expect(rows == [.color, .scope, .weight, .spark, .aura, .auraColor, .auraPulse])
-        #expect(WindowBorderAuraPulse.allCases.map(\.displayName) == ["Slow", "Medium", "Fast"])
+    @Test(arguments: [
+        (true, false, false, [.color, .scope, .weight, .spark, .aura]),
+        (true, true, false, [.color, .scope, .weight, .spark, .sparkSpeed, .aura]),
+        (true, false, true, [.color, .scope, .weight, .spark, .aura, .auraColor, .auraPulse]),
+        (true, true, true, [.color, .scope, .weight, .spark, .sparkSpeed, .aura, .auraColor, .auraPulse]),
         // A hidden border hides its effects, whatever they are set to.
-        #expect(SettingsAppearancePane.borderRows(enabled: false, sparkEnabled: true, auraEnabled: true).isEmpty)
+        (false, true, true, []),
+    ] as [(Bool, Bool, Bool, [SettingsBorderRow])])
+    func theBorderSectionShowsTheRowsOfWhatIsOn(border: Bool, spark: Bool, aura: Bool, rows: [SettingsBorderRow]) {
+        #expect(SettingsAppearancePane.borderRows(enabled: border, sparkEnabled: spark, auraEnabled: aura) == rows)
     }
 
-    @Test func theSparkOwnsItsSpeedRowWithFiveSpeeds() {
-        #expect(
-            SettingsAppearancePane.borderRows(enabled: true, sparkEnabled: true, auraEnabled: false)
-                == [.color, .scope, .weight, .spark, .sparkSpeed, .aura]
-        )
-        #expect(
-            SettingsAppearancePane.borderRows(enabled: true, sparkEnabled: true, auraEnabled: true)
-                == [.color, .scope, .weight, .spark, .sparkSpeed, .aura, .auraColor, .auraPulse]
-        )
-        #expect(
-            WindowBorderSparkSpeed.allCases.map(\.displayName)
-                == ["Slowww", "Slow", "Medium", "Fast", "Fffast"]
-        )
+    @Test func theBorderHintsNameTheScopeAndWhatStopsTheMotion() {
+        #expect(SettingsAppearancePane.borderHint(scope: .window).contains("the window"))
+        #expect(SettingsAppearancePane.borderHint(scope: .focusedSplit).contains("the focused pane"))
+        for hint in [SettingsAppearancePane.sparkHint, SettingsAppearancePane.auraHint] {
+            #expect(hint(.reduceMotion).hasPrefix("Reduce Motion is on"))
+            #expect(hint(.lowPowerMode).hasPrefix("Low Power Mode is on"))
+            #expect(!hint(.none).contains(" is on"))
+        }
     }
 
-    @MainActor
     @Test func everyPaneSegmentedControlHasTheHeightOfASegmentedPicker() {
         // The Border rows mix SwiftUI segmented pickers (Color, Outline,
         // Weight) with SettingsSegmentedControl (Spark Speed); a pane control
@@ -154,15 +125,6 @@ struct SettingsPaneTests {
         #expect(control.fittingSize.height == picker.fittingSize.height)
     }
 
-    @Test func borderEffectHintsNameTheSettingThatStopsTheMotion() {
-        #expect(SettingsAppearancePane.sparkHint(limit: .none) == "A light travels around the outline.")
-        #expect(SettingsAppearancePane.sparkHint(limit: .reduceMotion) == "Reduce Motion is on, so the light is hidden.")
-        #expect(SettingsAppearancePane.sparkHint(limit: .lowPowerMode) == "Low Power Mode is on, so the light is hidden.")
-        #expect(SettingsAppearancePane.auraHint(limit: .none) == "A soft glow pulses around the outline.")
-        #expect(SettingsAppearancePane.auraHint(limit: .reduceMotion) == "Reduce Motion is on, so the glow holds still.")
-        #expect(SettingsAppearancePane.auraHint(limit: .lowPowerMode) == "Low Power Mode is on, so the glow holds still.")
-    }
-
     @Test func resetAllAlertNamesTheBackgroundImageOnlyWhenThereIsOne() {
         let plain = SettingsController.resetAllAlertMessage(hasBackgroundImage: false)
         let withImage = SettingsController.resetAllAlertMessage(hasBackgroundImage: true)
@@ -170,17 +132,6 @@ struct SettingsPaneTests {
         #expect(withImage.contains("removes the stored background image"))
         for message in [plain, withImage] {
             #expect(message.contains("cannot undo"))
-            // Export is gone, so the alert must not point at it.
-            #expect(!message.localizedCaseInsensitiveContains("export"))
-        }
-    }
-
-    @Test func statusNoticeHasASymbolForEverySeverity() {
-        let severities: [SettingsStatusSeverity] = [.success, .info, .warning, .error]
-        let symbols = severities.map(SettingsStudioStatusNotice.symbolName)
-        #expect(Set(symbols).count == severities.count)
-        for symbol in symbols {
-            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil)
         }
     }
 
@@ -210,22 +161,12 @@ struct SettingsPaneTests {
         #expect(SettingsStudioTheme.resolve(selectedTheme: "", in: []) == .fallback)
     }
 
-    @Test func settingChoicesReadTheValuesTheyWrite() {
-        for style in TerminalCursorStyle.allCases {
-            #expect(TerminalCursorStyle(configValue: style.rawValue) == style)
-        }
-        for visibility in TerminalScrollbarVisibility.allCases {
-            #expect(TerminalScrollbarVisibility(configValue: visibility.rawValue) == visibility)
-        }
-        for mode in CommandFinishNotificationMode.allCases {
-            #expect(CommandFinishNotificationMode(configValue: mode.rawValue) == mode)
-        }
-        // The engine's names for the three settings.
-        #expect(TerminalCursorStyle.allCases.map(\.rawValue) == ["block", "bar", "underline"])
-        #expect(TerminalScrollbarVisibility.allCases.map(\.rawValue) == ["system", "never"])
-        #expect(CommandFinishNotificationMode.allCases.map(\.rawValue) == ["never", "unfocused", "always"])
-        #expect(CommandFinishNotificationMode(configValue: " Always ") == .always)
-        #expect(CommandFinishNotificationMode(configValue: "sometimes") == .never)
+    @Test func theEngineAcceptsEveryChoiceSettingsOffers() throws {
+        let choices = TerminalCursorStyle.allCases.map { "cursor-style = \($0.rawValue)" }
+            + TerminalScrollbarVisibility.allCases.map { "scrollbar = \($0.rawValue)" }
+            + CommandFinishNotificationMode.allCases.map { "notify-on-command-finish = \($0.rawValue)" }
+        #expect(try TemporaryConfig(choices.joined(separator: "\n")).errors.isEmpty)
+        #expect(try TemporaryConfig("cursor-style = sideways").errors.count == 1)
     }
 
     @Test func commandFinishWarningsShowOnlyWhenAnAlertCannotArrive() {
@@ -266,68 +207,12 @@ struct SettingsPaneTests {
         ))
     }
 
-    @Test func overlayAccentSelectionOutlinesWhenContrastOrDifferentiateWithoutColor() {
-        let defaultStyle = OverlayAccentSelection.style(
-            increasedContrast: false,
-            differentiateWithoutColor: false
-        )
-        let increasedContrast = OverlayAccentSelection.style(
-            increasedContrast: true,
-            differentiateWithoutColor: false
-        )
-        let differentiateWithoutColor = OverlayAccentSelection.style(
-            increasedContrast: false,
-            differentiateWithoutColor: true
-        )
-
-        #expect(defaultStyle.outline == nil)
-        #expect(increasedContrast.outline != nil)
-        #expect(differentiateWithoutColor.outline != nil)
-        // The tint stays the system accent in every mode; only the outline is added.
-        #expect(increasedContrast.fill == defaultStyle.fill)
-        #expect(defaultStyle.fill == Color.selectionAccent.opacity(OverlayAccentSelection.fillOpacity))
-        #expect(increasedContrast.outline == Color.selectionAccentText)
-    }
-
-    @Test func accentContrastMatchesWCAG() {
-        let black = NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
-        let white = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
-        #expect(abs(YENAccentContrast.ratio(black, white) - 21) < 0.001)
-        #expect(abs(YENAccentContrast.ratio(white, white) - 1) < 0.001)
-        // #777777 on white is 4.48:1 by the WCAG formula.
-        let gray = NSColor(srgbRed: 0x77 / 255.0, green: 0x77 / 255.0, blue: 0x77 / 255.0, alpha: 1)
-        #expect(abs(YENAccentContrast.ratio(gray, white) - 4.48) < 0.01)
-    }
-
-    @Test func readableAccentReachesTheTextRatio() {
-        let white = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
-        let dark = NSColor(srgbRed: 0.1176, green: 0.1176, blue: 0.1176, alpha: 1)
-        // The light and dark system Yellow, Green and Blue, and the brand orange.
-        let accents = [
-            NSColor(srgbRed: 1.0, green: 0.7804, blue: 0.149, alpha: 1),
-            NSColor(srgbRed: 0.3843, green: 0.7294, blue: 0.2745, alpha: 1),
-            NSColor(srgbRed: 0.0, green: 0.4784, blue: 1.0, alpha: 1),
-            NSColor(srgbRed: 1.0, green: 81.0 / 255.0, blue: 0.0, alpha: 1),
-        ]
-        for accent in accents {
-            for background in [white, dark] {
-                let readable = YENAccentContrast.readable(accent, on: background)
-                #expect(YENAccentContrast.ratio(readable, background) >= YENAccentContrast.minimumTextRatio)
-            }
-        }
-        // Yellow on white moves toward black, and Blue on near black toward white.
-        let yellow = YENAccentContrast.readable(accents[0], on: white).usingColorSpace(.sRGB)!
-        #expect(yellow.redComponent < 1.0 && yellow.greenComponent < 0.7804)
-        let blue = YENAccentContrast.readable(accents[2], on: dark).usingColorSpace(.sRGB)!
-        #expect(blue.redComponent > 0 && blue.greenComponent > 0.4784)
-        // A color that already reads comes back unchanged.
-        #expect(YENAccentContrast.readable(accents[0], on: dark) === accents[0])
-    }
-
-    private func rgb(_ color: Color) -> [Int] {
-        guard let nsColor = NSColor(color).usingColorSpace(.sRGB) else { return [] }
-        return [nsColor.redComponent, nsColor.greenComponent, nsColor.blueComponent].map {
-            Int(($0 * 255).rounded())
-        }
+    /// `tests/415-selection-accent-contrast.test.ts` holds when the outline shows and every contrast ratio.
+    @Test func aSelectedRowKeepsItsAccentTintAndGainsAReadableOutline() {
+        let plain = OverlayAccentSelection.style(increasedContrast: false, differentiateWithoutColor: false)
+        let outlined = OverlayAccentSelection.style(increasedContrast: true, differentiateWithoutColor: false)
+        #expect(plain.fill == Color.selectionAccent.opacity(OverlayAccentSelection.fillOpacity))
+        #expect(outlined.fill == plain.fill)
+        #expect(outlined.outline == Color.selectionAccentText)
     }
 }

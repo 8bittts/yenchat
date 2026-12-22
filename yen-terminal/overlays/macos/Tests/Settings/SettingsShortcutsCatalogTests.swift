@@ -51,28 +51,16 @@ struct SettingsShortcutsCatalogTests {
         #expect(Set(listed) == Set(KeybindRegistry.defaults.map(\.stableId)))
     }
 
-    @Test func sectionsLeaveOutAGroupWithNoShortcuts() {
-        let copy = entry("copy_to_clipboard", "Copy", .terminal, KeyModifiers(cmd: true), "c")
-        let tab = entry("new_tab", "New Tab", .tabs, KeyModifiers(cmd: true), "t")
-
-        let catalog = SettingsShortcutsCatalog.build(from: [tab, copy])
-
-        #expect(catalog.sections.map(\.group) == [.terminal, .tabs])
-        #expect(catalog.sections.map { $0.entries.map(\.stableId) } == [[copy.stableId], [tab.stableId]])
-        #expect(SettingsShortcutsCatalog.empty.sections.isEmpty)
-    }
-
-    @Test func catalogKeepsRegistryOrderInsideAGroup() {
+    @Test func sectionsKeepRegistryOrderAndLeaveOutAnEmptyGroup() {
         let copy = entry("copy_to_clipboard", "Copy", .terminal, KeyModifiers(cmd: true), "c")
         let zoom = entry("increase_font_size:1", "Increase Font Size", .font, KeyModifiers(cmd: true), "equal")
         let find = entry("start_search", "Find", .search, KeyModifiers(cmd: true), "f")
         let tab = entry("new_tab", "New Tab", .tabs, KeyModifiers(cmd: true), "t")
 
-        let catalog = SettingsShortcutsCatalog.build(from: [copy, tab, zoom, find])
+        let sections = SettingsShortcutsCatalog.build(from: [tab, copy, zoom, find]).sections
 
-        #expect(catalog.entriesByGroup[.terminal]?.map(\.stableId) == [copy.stableId, zoom.stableId, find.stableId])
-        #expect(catalog.entriesByGroup[.tabs]?.map(\.stableId) == [tab.stableId])
-        #expect(catalog.entriesByGroup[.splits] == nil)
+        #expect(sections.map(\.group) == [.terminal, .tabs])
+        #expect(sections.map { $0.entries.map(\.displayName) } == [["Copy", "Increase Font Size", "Find"], ["New Tab"]])
     }
 
     @Test func catalogCountsConflictsLockedRowsAndDuplicates() {

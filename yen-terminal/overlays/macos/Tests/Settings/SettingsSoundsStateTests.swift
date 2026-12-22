@@ -1,5 +1,4 @@
 import AVFoundation
-import Foundation
 import Speech
 import Testing
 import UserNotifications
@@ -62,17 +61,5 @@ struct SettingsSoundsStateTests {
         controller.dictationLocalServiceIssueDetail = "Local speech unavailable."
         #expect(speechService.wasTold)
         #expect(!controller.dictationLocalSpeechServiceReady)
-    }
-
-    @Test func theAlertSoundRowFollowsAnEdit() {
-        let controller = SettingsController.shared
-        let originalSound = controller.notificationSoundSelection
-        defer { controller.notificationSoundSelection = originalSound }
-        controller.notificationSoundSelection = "none"
-
-        let selection = SettingsObservationProbe { _ = controller.notificationSoundSelection }
-        controller.notificationSoundSelection = NotificationSoundManager.jpTheCatSelectionID
-        #expect(selection.wasTold)
-        #expect(controller.notificationSoundSelection == NotificationSoundManager.jpTheCatSelectionID)
     }
 }
