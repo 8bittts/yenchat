@@ -19,7 +19,7 @@ Owns YEN View: the vendored Yazi browser, its launch paths, bundled config and p
 | `browse`, `yen browse` | Works anywhere, no cd-on-quit; sets the static `YAZI_CONFIG_HOME` and puts the bundle's `bin` first on `PATH` |
 
 `y()` delegates to `browse` so every path resolves the same bundled helpers.
-`yen init` does not define `y`; inside YEN, "command not found: y" means the bundled integration is broken, so fix the build rather than dotfiles.
+[12-commands.md](12-commands.md#shell-integration) says which shells get `y`, and what a missing `y` means.
 
 ## Configuration
 
@@ -28,14 +28,15 @@ Yazi is customized only through the bundled config directory, never by patching 
 Visuals are static: `theme.toml` with the bundled Catppuccin flavors; there is no runtime theme generator.
 `bundle-yen-resources.sh` copies the config to `Resources/yazi-config/` and the wrappers to `Resources/bin/`, and fails if the binary, config or wrapper is missing; `05-detect-failures.sh` re-checks the bundle.
 
-Keymap additions in `keymap.toml`: `Enter` opens a read-only view of text in the system `less`, `O` opens the open-with menu, `e` edits through `yen-yazi-edit`, `Space` is Quick Look, `g r` reveals in Finder, `g o` opens in the default app, `Tab` selects.
+`Enter` opens a read-only view of text in the system `less` through the `view` opener in `yazi.toml`, and `O` is Yazi's open-with menu.
+Keymap additions in `keymap.toml`: `e` edits through `yen-yazi-edit`, `Space` is Quick Look, `g r` reveals in Finder, `g o` opens in the default app, `Tab` selects.
 Yazi defaults cover the rest: `h j k l` navigate, `/` finds in the current list, and `Y` or `X` clears the yank selection.
 `s` searches names with `fd`, `S` searches contents with `rg`, `z` jumps with `fzf` and `Z` with `zoxide`.
 Each works only when the user has that tool on `PATH`; YEN includes none of the 4 ([04-security.md](04-security.md) → Bundled Binary Inventory), and `s` and `S` say which tool to install.
 File operations are copy, move, trash, permanent delete and rename; there is no file-operation undo contract.
 `q` changes the shell directory only when launched through `y`.
 
-`yen-yazi-edit` routes a single target through `yen-cli/lib/editor-handoff.sh`, which uses Bash alone, so the first `e` starts no other tool.
+`yen-yazi-edit` routes a single target through `yen-cli/lib/editor-handoff.sh`, which uses only Bash and tools in the base system, so the first `e` never opens the developer tools prompt.
 It keeps quoted `$EDITOR` argv, resolves dash-prefixed names to absolute paths, falls back from `nvr` to `nvim` with no server, and fails when the target or launcher is missing.
 For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-select never captures gutter numbers; `tests/35-yazi-config.test.ts`, `03-verify-components.sh` and `05-detect-failures.sh` fail if those flags drift.
 
@@ -43,7 +44,7 @@ For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-sele
 
 | Plugin | Role | Bounds and failure behavior |
 |--------|------|-----------------------------|
-| `code-guard.yazi` | Wraps upstream `code` preview | Files over 1 MB or minified fall back to plain text cut to the pane width between characters (64 KB sample, decision cache by path+length+mtime, 64-entry line cache) |
+| `code-guard.yazi` | Wraps upstream `code` preview | Files over 1 MB or minified fall back to plain text cut to the pane width between characters (64 KB sample, decision cache by path, length, mtime and mode, 64-entry line cache) |
 | `archive-native.yazi` | Archive listing through macOS `bsdtar` | 128-entry cache, stops reading `bsdtar` at 5000 entries, omits `__MACOSX`, visible slice only; renders `(empty archive)` or an error widget |
 | `search-guard.yazi` | The `s` and `S` search keys, through the user's own `fd` and `rg` | Asks for the query itself and emits `search_do`, because Yazi drops the query of a `search` that a plugin emits; without the tool it shows one notice and starts nothing |
 | `video-native.yazi`, `pdf-native.yazi` | Thumbnails through `yen-vidthumb` and `yen-pdfthumb` | 512-entry metadata caches, preload-owned rendering, honors `image_delay` and preview bounds; a helper failure never breaks the session |
@@ -53,7 +54,7 @@ Extraction is not a plugin: Yazi runs an opener only as a shell command, so the 
 It extracts beside the archive with macOS `bsdtar` in a temporary folder, drops `__MACOSX`, never overwrites a name in use, and fails on an encrypted archive instead of waiting for a passphrase.
 Each folder keeps the mode the archive gives it, a read-only one included, and a failure leaves no work folder behind (`tests/538-extract-folder-modes.test.ts`).
 
-Each plugin keeps upstream's `peek`/`preload`/`seek` shape and changes only its backend; `image_quality` is unapplied because the helpers emit PNG.
+Each preview plugin keeps the parts of upstream's `peek`/`preload`/`seek` shape that it needs and changes only the backend; `image_quality` is unapplied because the helpers emit PNG.
 The SVG rules sit above the archive rules in `prepend_previewers`, because a `.svgz` file has the mime type `application/gzip` and the first matching rule wins.
 `fs.cha` takes a `Url`: a plugin that passes a string or a `Path` raises a Lua error in the preview pane, so wrap the path as `Url(tostring(path))`.
 The archive plugin intentionally omits upstream's compressed-tar re-entry and size column, which `bsdtar` cannot list cheaply.
@@ -86,4 +87,4 @@ The `/update-yen` vendor phase carries the Yazi checks in `.agents/skills/update
 - Enter on an archive still extracts it in a running copy: one file, one folder, several entries, and a name that already exists.
 - Every preview type still renders in a running copy: text, JSON, SVG, `.svgz`, PDF, video, `.zip` and `.tar.gz`.
   A Lua stub cannot show a changed Yazi API; `tests/35-yazi-config.test.ts` rejects only the argument types already known to fail.
-- A native `<S-Enter>` binding does not collide with YEN's Shift + Enter mapping (`\r`).
+- Yazi's `<S-Enter>` (open interactively) stays unreachable, because YEN sends `\r` for Shift + Enter; `O` opens the same menu.
