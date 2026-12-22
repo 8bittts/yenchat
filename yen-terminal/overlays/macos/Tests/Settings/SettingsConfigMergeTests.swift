@@ -268,6 +268,10 @@ struct SettingsConfigMergeTests {
         // Neither value copies to the clipboard that every app reads.
         ("copy-on-select", "none", "false"),
         ("copy-on-select", "primary", "false"),
+        // The engine reports a value it does not know, compares the case, and
+        // keeps its own default, which copies.
+        ("copy-on-select", "clipbord", "both"),
+        ("copy-on-select", "FALSE", "both"),
         ("scrollbar", "NEVER", "never"),
         ("scrollbar", "legacy", "system"),
         ("notify-on-command-finish", "UnFocused", "unfocused"),
