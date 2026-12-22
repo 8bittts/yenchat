@@ -87,13 +87,12 @@ export interface Allowed {
 	text: string;
 	reason: string;
 	/**
-	 * The statement belongs to the gate or build step it describes and changes
-	 * with it, so the text may already be gone.
+	 * The statement belongs to the build step it describes and changes with it,
+	 * so the text may already be gone.
 	 */
 	pending?: true;
 }
 
-const GATE = "names what a release gate reads today; it changes with that gate";
 const ENGINE =
 	"describes the engine preparation; it changes with that pipeline";
 
@@ -146,30 +145,6 @@ export const ALLOWED: Allowed[] = [
 	},
 	{
 		path: "_docs/04-security.md",
-		text: "| `Resources/bin/lazygit` | `binary:ghostty`",
-		reason: GATE,
-		pending: true,
-	},
-	{
-		path: "_docs/04-security.md",
-		text: "| `Resources/bin/fastfetch` | `binary:ghostty`",
-		reason: GATE,
-		pending: true,
-	},
-	{
-		path: "_docs/04-security.md",
-		text: "`Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin` to exist",
-		reason: GATE,
-		pending: true,
-	},
-	{
-		path: "_docs/05-infrastructure.md",
-		text: "command-palette, Settings, keyboard, web-preview and utility-window suites",
-		reason: GATE,
-		pending: true,
-	},
-	{
-		path: "_docs/04-security.md",
 		text: "`YENPackageMeta.swift` aliases DockTilePlugin needs",
 		reason: ENGINE,
 		pending: true,
@@ -178,12 +153,6 @@ export const ALLOWED: Allowed[] = [
 		path: "scripts/00-scripts-readme.md",
 		text: "Removes the retired Dock tile plug-in target from the generated project",
 		reason: ENGINE,
-		pending: true,
-	},
-	{
-		path: "scripts/00-scripts-readme.md",
-		text: "Runs the bundled CLI's `yen web` commands from a pane of the candidate's copy",
-		reason: "the row of a guest check that retires with its script",
 		pending: true,
 	},
 ];
