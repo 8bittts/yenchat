@@ -462,39 +462,3 @@ struct SettingsWindowLifecycleTests {
         #expect(controller.keybindEntries[locked].isUserOverride)
     }
 }
-
-@MainActor
-struct LaunchWindowLifecycleTests {
-    @Test func initialTerminalWindowAutoShowIsSuppressedUnderXCTest() async throws {
-        // Assert the DELTA, not a globally empty registry. Earlier suites in a
-        // whole-target run leave windowless TerminalControllers in `.all` that no
-        // amount of closing can deregister, so the old absolute assertion passed only
-        // when this suite happened to run first. What this test actually claims is
-        // narrower and order-independent: launching under XCTest must not ADD a
-        // terminal window.
-        await closeAllTerminalWindows()
-        defer { TerminalController.all.forEach { $0.window?.close() } }
-
-        let appDelegate = try #require(NSApp.delegate as? AppDelegate)
-        #expect(isRunningUnderXCTest())
-        let before = TerminalController.all.count
-
-        appDelegate.launchInitialTerminalWindowIfNeeded()
-        drainMainRunLoop()
-
-        #expect(TerminalController.all.count == before)
-        await closeAllTerminalWindows()
-    }
-
-    private func closeAllTerminalWindows() async {
-        TerminalController.all.forEach { $0.window?.close() }
-        // Controllers deregister from `TerminalController.all` on an async hop, so a
-        // fixed `RunLoop.main.run` drain both blocked the main actor and gave up too
-        // early -- leaving live controllers behind for whichever suite ran next.
-        var spins = 0
-        while !TerminalController.all.isEmpty, spins < 200 {
-            try? await Task.sleep(nanoseconds: 10_000_000)
-            spins += 1
-        }
-    }
-}

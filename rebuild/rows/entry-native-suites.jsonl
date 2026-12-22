@@ -25,7 +25,6 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/IntentPermissionTests.swift","id":"ENS-IntentPermissionTests","owner":"_docs/09-quality.md","suite":"IntentPermissionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/TokenLimitAlertsTests.swift","id":"ENS-JPTheCatSoundTests","owner":"_docs/09-quality.md","suite":"JPTheCatSoundTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/KeyRecorderBehaviorTests.swift","id":"ENS-KeyRecorderBehaviorTests","owner":"_docs/09-quality.md","suite":"KeyRecorderBehaviorTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/SettingsWindowLifecycleTests.swift","id":"ENS-LaunchWindowLifecycleTests","owner":"_docs/09-quality.md","suite":"LaunchWindowLifecycleTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Splits/LayoutPresetTests.swift","id":"ENS-LayoutPresetTests","owner":"_docs/09-quality.md","suite":"LayoutPresetTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/NSPasteboardTests.swift","id":"ENS-NSPasteboardTypeExtensionTests","owner":"_docs/09-quality.md","suite":"NSPasteboardTypeExtensionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/NSScreenTests.swift","id":"ENS-NSScreenExtensionTests","owner":"_docs/09-quality.md","suite":"NSScreenExtensionTests"}

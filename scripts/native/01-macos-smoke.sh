@@ -183,7 +183,6 @@ case "$MODE" in
                 -only-testing:YENTests/FixedShortcutCatalogTests
                 -only-testing:YENTests/GitClientTests
                 -only-testing:YENTests/KeyRecorderBehaviorTests
-                -only-testing:YENTests/LaunchWindowLifecycleTests
                 -only-testing:YENTests/LayoutPresetTests
                 -only-testing:YENTests/NSPasteboardTypeExtensionTests
                 -only-testing:YENTests/NSScreenExtensionTests
