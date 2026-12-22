@@ -87,6 +87,7 @@ export function serve(folder: string, port: number) {
 
 if (import.meta.main) {
 	const [folder = "", port = ""] = process.argv.slice(2);
-	serve(folder, Number(port));
-	writeFileSync(join(folder, "server.pid"), `${process.pid}\n`);
+	serve(folder, Number(port)).on("listening", () =>
+		writeFileSync(join(folder, "server.pid"), `${process.pid}\n`),
+	);
 }

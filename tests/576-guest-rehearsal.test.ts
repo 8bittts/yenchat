@@ -664,6 +664,9 @@ describe("the guest scripts against stand-ins", () => {
 			w("CoreServicesUIAgent", 9, 8),
 		])
 			expect(seen("new", [...left, added], "old").new_dialogs).toBe("1");
+		seen("before", [w("Dock", 7, 20)]);
+		expect(seen("new", app, "before").new_dialogs).toBe("0");
+		expect(seen("new", left, "before").new_dialogs).toBe("2");
 		writeFileSync(join(c.dir, "list.txt"), "");
 		expect(c.sh(windowsScript("x")).status).not.toBe(0);
 		expect(c.sh(windowsScript("x", "none")).status).not.toBe(0);

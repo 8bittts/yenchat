@@ -222,16 +222,19 @@ export function outcomeScript(
 said() { grep -c "$1" "${log}" || true; }
 asked() { tail -n +$(( $(cat "${RH_DIR}/base.txt") + 1 )) "${RH_DIR}/requests.txt" | grep ' sparkle$' | grep -Ec "$1" || true; }
 staged=no
-i=0
-late=0
-while [ $i -lt ${limit} ] && [ $late -lt ${seconds} ]; do
+start=$(date +%s)
+first=""
+while :; do
+  now=$(date +%s)
+  [ $((now - start)) -lt ${limit} ] || break
+  [ -z "$first" ] || [ $((now - first)) -lt ${seconds} ] || break
   log show --style compact --info --start "$(cat "${RH_DIR}/since.txt")" --predicate 'subsystem == "org.sparkle-project.Sparkle" OR (process == "yen" AND eventMessage CONTAINS "installed silently")' > "${log}" 2> /dev/null || true
   if [ "$(said 'installed silently')" != 0 ]; then staged=yes; break; fi
-  sleep 5; i=$((i+5))
-  if [ "$(asked '\\.(dmg|delta) ')" != 0 ]; then late=$((late+5)); fi
+  if [ -z "$first" ] && [ "$(asked '\\.(dmg|delta) ')" != 0 ]; then first=$(date +%s); fi
+  sleep 5
 done
 echo "staged=$staged"
-echo "outcome_seconds=$i"
+echo "outcome_seconds=$(( $(date +%s) - start ))"
 echo "feed_requests=$(asked ' feed 200 ')"
 echo "archive_requests=$(asked '\\.dmg 200 ')"
 echo "delta_requests=$(asked '\\.delta 200 ')"
@@ -244,7 +247,8 @@ echo "marker=rh-outcome-${label}"
 /** Interrupt the install: end the one installer that waits for the app to quit. */
 export function killInstallerScript(): string {
 	return `set -e
-pid=$(pgrep -x Autoupdate)
+pid=$(pgrep -x Autoupdate || true)
+if [ -z "$pid" ]; then echo "stopped=no installer"; exit 1; fi
 test "$(printf '%s\\n' "$pid" | wc -l | tr -d ' ')" = 1
 case "$(ps -o comm= -p "$pid")" in *org.sparkle-project.Sparkle*|*Sparkle.framework*) ;; *) echo "stopped=not the installer"; exit 1 ;; esac
 kill -KILL "$pid"
@@ -267,8 +271,9 @@ export function personScript(
 	return `set -e
 old=$(cat "${SV_DIR}/app-pid.txt")
 new=""
+start=$(date +%s)
 i=0
-while [ -z "$new" ] && [ $i -lt ${seconds} ]; do
+while [ -z "$new" ] && [ $(( $(date +%s) - start )) -lt ${seconds} ]; do
   sleep 1; i=$((i+1))
   [ $((i % 15)) != 0 ] || echo "waited=$i"
   [ "$(defaults read "${APP_PATH}/Contents/Info.plist" CFBundleVersion 2> /dev/null || true)" = "${build}" ] || continue
@@ -283,18 +288,47 @@ echo "marker=rh-person"
 `;
 }
 
-/** Count the dialogs of the system and of YEN on the screen, and YEN's windows. */
-export function windowsScript(label: string): string {
+/** What 1.313 opens at its first launch in a Mac with no developer tools and no Accessibility grant. */
+const OLD_APP_DIALOGS =
+	"universalAccessAuthWarn|Install Command Line Developer Tools";
+const SYSTEM_DIALOGS = `UserNotificationCenter|CoreServicesUIAgent|Problem Reporter|SecurityAgent|${OLD_APP_DIALOGS}`;
+
+/**
+ * List the windows on the screen. Counts the dialogs of the system, those
+ * that are not the old app's known ones and, against the list of an earlier
+ * step, those of a process that had none then. Counts YEN's windows too; a
+ * sheet is one of them, so their sizes are printed.
+ */
+export function windowsScript(label: string, since?: string): string {
 	need(LABEL.test(label), "label");
+	need(since === undefined || LABEL.test(since), "label");
 	const list = `${RH_DIR}/windows-${label}.txt`;
+	const owners = `sed -nE 's/.*"owner":"(${SYSTEM_DIALOGS})","pid":([0-9]+),.*/\\2 \\1/p'`;
+	const news = since
+		? `earlier="${RH_DIR}/windows-${since}.txt"
+test -f "$earlier"
+${owners} "$earlier" > "${RH_DIR}/dialogs-${since}.txt"
+echo "new_dialogs=$(${owners} "${list}" | grep -vxcFf "${RH_DIR}/dialogs-${since}.txt" || true)"
+`
+		: "";
 	return `set -e
 osascript -l JavaScript "${RUN_DIR}/windows.js" > "${list}"
 test "$(grep -c '"end":true' "${list}")" = 1
 app=$(pgrep -x yen | head -1 || true)
-echo "system_dialogs=$(grep -Ec '"owner":"(UserNotificationCenter|CoreServicesUIAgent|Problem Reporter|SecurityAgent|Install Command Line Developer Tools)"' "${list}" || true)"
-echo "app_windows=$(grep "\\"pid\\":\${app:-0}," "${list}" | grep -c '"layer":0,' || true)"
-echo "app_dialogs=$(grep "\\"pid\\":\${app:-0}," "${list}" | grep -c '"layer":8,' || true)"
+own() { grep '"pid":'"\${app:-0}"',"layer":'"$1", "${list}" || true; }
+echo "system_dialogs=$(${owners} "${list}" | wc -l | tr -d ' ')"
+echo "other_dialogs=$(${owners} "${list}" | grep -Evc ' (${OLD_APP_DIALOGS})$' || true)"
+${news}echo "app_windows=$(own 0 | grep -c . || true)"
+echo "app_window_sizes=$(own 0 | sed -E 's/.*"width":([0-9]+),"height":([0-9]+).*/\\1x\\2/' | paste -sd, -)"
+echo "app_dialogs=$(own 8 | grep -c . || true)"
 echo "marker=rh-windows-${label}"
+`;
+}
+
+/** Every text file the steps left, on standard output; the keys stay behind. */
+export function logsScript(): string {
+	return `cd "${RUN_DIR}"
+find rh sv -type f -name '*.txt' | tar -czf - -T -
 `;
 }
 
@@ -430,9 +464,16 @@ function afterwards(
 	version: string,
 	started: RehearsalStep[],
 	session: boolean,
+	since: "before" | "old" = "old",
 ): RehearsalStep[] {
-	const before = "rh-windows-before";
+	const old: RehearsalStep = {
+		name: "rh-windows-old",
+		script: windowsScript("old"),
+		seconds: 60,
+		want: { other_dialogs: "0" },
+	};
 	return [
+		...(since === "old" ? [old] : []),
 		...started,
 		pane("new", version),
 		{
@@ -444,12 +485,12 @@ function afterwards(
 		{
 			name: "rh-windows-new",
 			picture: true,
-			script: windowsScript("new"),
+			script: windowsScript("new", since),
 			seconds: 60,
 			want: {
 				app_windows: some,
 				app_dialogs: "0",
-				system_dialogs: (v, seen) => v === at(seen, before, "system_dialogs"),
+				new_dialogs: "0",
 			},
 		},
 		{
@@ -550,7 +591,7 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 				want: { developer_tools: "absent" },
 			},
 			...beforeSteps,
-			...afterwards(i.version, newApp(1), false),
+			...afterwards(i.version, newApp(1), false, "before"),
 		];
 	const same = (key: string) => (v: string, seen: Seen) =>
 		v === at(seen, "rh-installed-old", key);
@@ -713,6 +754,14 @@ export function play(steps: RehearsalStep[], player: Player): string[] {
 	const seen: Seen = {};
 	const findings: string[] = [];
 	const setup = steps.findIndex((s) => /^(rh-feed|sv-launch)-/.test(s.name));
+	const attempt = (what: string, keep: () => void) => {
+		try {
+			keep();
+		} catch (error) {
+			const why = error instanceof Error ? error.message : String(error);
+			player.say(`LOST|guest-rehearsal|${what}: ${why}`);
+		}
+	};
 	const one = (step: RehearsalStep, index: number) => {
 		if (step.person) player.say(`PERSON|guest-rehearsal|${step.person}`);
 		const script =
@@ -720,14 +769,15 @@ export function play(steps: RehearsalStep[], player: Player): string[] {
 		seen[step.name] = player.run(step.name, script, step.seconds);
 		const bad = stepFindings(step, seen);
 		for (const f of bad) player.say(`FINDING|${f}`);
-		if (step.picture || bad.length > 0) player.picture(step.name);
+		if (step.picture || bad.length > 0)
+			attempt(`picture ${step.name}`, () => player.picture(step.name));
 		if (bad.length > 0 && index < setup) throw new Error(bad.join("; "));
 		findings.push(...bad);
 	};
 	try {
 		steps.forEach(one);
 	} finally {
-		player.keep();
+		attempt("logs", () => player.keep());
 	}
 	return findings;
 }

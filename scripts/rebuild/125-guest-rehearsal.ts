@@ -48,12 +48,12 @@ import { writeChecked } from "./lib/checked-write";
 import {
 	homeScripts,
 	type Inputs,
+	logsScript,
 	OLD_RELEASE,
 	play,
 	REHEARSAL_KIND,
 	REHEARSALS,
 	type RehearsalRecord,
-	RH_DIR,
 	rehearsalFindings,
 	rehearsalSteps,
 } from "./lib/guest-rehearsal";
@@ -92,8 +92,8 @@ function published(): { version: string; minOS: string; sha256: string } {
 }
 
 function releaseFrom(folder: string): Release {
-	const { version, minOS } = published();
-	return readRelease(folder, version, plistKey(), minOS);
+	const { version, minOS, sha256: named } = published();
+	return readRelease(folder, version, plistKey(), minOS, named);
 }
 
 /** The server, its `bun`, the feeds and the files of the release, as one archive. */
@@ -143,12 +143,9 @@ function appArgs(run: string, release: Release, folder: string) {
 
 /** Copy the raw logs of the clone to the scratch folder. */
 function keepLogs({ target, clone }: Context, scratch: string): void {
-	const logs = sshBytes(
-		target,
-		guestShellCommand(clone),
-		`cd "${RH_DIR}" && tar -czf - *.txt`,
-		300,
-	);
+	const logs = sshBytes(target, guestShellCommand(clone), logsScript(), 300);
+	if (logs.status !== 0)
+		throw new Error(`exit ${logs.status} ${logs.stderr.trim().slice(-300)}`);
 	writeFileSync(join(scratch, "logs.tgz"), logs.stdout);
 	console.log(`KEPT|guest-rehearsal|logs=${logs.stdout.length} dir=${scratch}`);
 }

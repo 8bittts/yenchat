@@ -80,13 +80,15 @@ export interface Release {
 
 /**
  * Read `yen-<build>.dmg`, `appcast.xml` and the deltas of `folder`. Throws on
- * anything that would make an installed 1.313 pass over or refuse the update.
+ * anything that would make an installed 1.313 pass over or refuse the update,
+ * and on another archive than the digest `named`, when there is one.
  */
 export function readRelease(
 	folder: string,
 	version: string,
 	keyText: string,
 	minOS: string,
+	named = "",
 ): Release {
 	const feed = readFileSync(join(folder, "appcast.xml"), "utf8");
 	const key = publicKey(keyText);
@@ -122,6 +124,9 @@ export function readRelease(
 		throw new Error("appcast.xml: not exactly one archive");
 	need(full.url === releaseUrl(version), `wrong URL ${full.url}`);
 	const archive = read(full);
+	const digest = sha256(archive.data);
+	if (named !== "" && named !== digest)
+		throw new Error(`${archive.name} is not the archive of version.json`);
 	const deltas = all
 		.filter((e) => e.deltaFrom !== undefined)
 		.map((e) => ({ from: e.deltaFrom ?? "", ...read(e) }));
@@ -130,7 +135,7 @@ export function readRelease(
 	const other = generateKeyPairSync("ed25519").privateKey;
 	return {
 		version,
-		archive: { ...archive, sha256: sha256(archive.data) },
+		archive: { ...archive, sha256: digest },
 		deltas,
 		feeds: {
 			shipped,
