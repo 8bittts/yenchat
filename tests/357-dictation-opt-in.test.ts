@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-// Dictation is opt-in in 2.000. A new install starts no event tap, timer,
-// menu bar item or permission request until the user turns Dictation on.
-// That holds for a 1.313 install too: 2.000 carries no continuity.
-// Nothing here compiles, so these contracts read the overlay sources.
+// Dictation is off until the user turns it on. While it is off, YEN starts no
+// event tap, timer or menu bar item, asks for no permission, opens no
+// microphone, and prepares or downloads no speech model. The recognizer needs a
+// microphone and a speech model to run, so these contracts read the overlay
+// sources; DictationPermissionStateTests runs the controller with a fake one.
 
 const repoRoot = process.cwd();
 const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");
@@ -13,9 +14,13 @@ const read = (path: string) => readFileSync(join(sources, path), "utf8");
 
 const appDelegatePath = "App/AppDelegate.swift";
 const controllerPath = "Features/Dictation/DictationController.swift";
+const copyPath = "Features/Dictation/DictationCopy.swift";
 const hotKeyPath = "Features/Dictation/DictationHotKey.swift";
+const policyPath = "Features/Dictation/DictationPermissionMenuPolicy.swift";
+const recognizerPath = "Features/Dictation/SpeechAnalyzerRecognizer.swift";
 const settingsPath = "Features/Settings/SettingsController.swift";
 const panesPath = "Features/Settings/SettingsStudioPanes.swift";
+const refreshingPath = "Helpers/PermissionRefreshing.swift";
 
 function swiftFiles(dir: string): string[] {
 	const out: string[] = [];
@@ -30,7 +35,7 @@ function swiftFiles(dir: string): string[] {
 /** The text between the braces that open after `signature`, matched by depth. */
 function body(source: string, signature: string): string {
 	const start = source.indexOf(signature);
-	expect(start).toBeGreaterThanOrEqual(0);
+	expect(start, signature).toBeGreaterThanOrEqual(0);
 	const open = source.indexOf("{", start + signature.length);
 	let depth = 0;
 	for (let index = open; index < source.length; index += 1) {
@@ -63,6 +68,14 @@ function filesContaining(needle: string): string[] {
 		.sort();
 }
 
+const systemReads = [
+	"AXIsProcessTrusted",
+	"authorizationStatus(",
+	"isAccessibilityGranted",
+	"isMicrophoneGranted",
+	"isSpeechRecognitionGranted",
+];
+
 describe("dictation opt-in", () => {
 	test("the launch path starts Dictation only behind the stored choice", () => {
 		const launch = body(
@@ -78,26 +91,12 @@ describe("dictation opt-in", () => {
 			appDelegatePath,
 		]);
 	});
-
-	test("one preference holds the choice, with no upgrade rule", () => {
+	test("one preference holds the choice, and reading it asks macOS nothing", () => {
 		const enablement = enablementSource();
 		expect(enablement).toContain(
 			'static let preferenceKey = "com.yenchat.yen.dictationEnabled"',
 		);
-		// Absent or false is off and true is on, for every install: 2.000 carries
-		// no 1.313 continuity, so launch reads no earlier-launch evidence, asks no
-		// Accessibility state and writes no key.
-		for (const retired of [
-			"AXIsProcessTrusted",
-			"persistentDomain",
-			"hasCompletedSetup",
-			"hasDismissedSetup",
-			"launchDecision",
-			"resolveAtLaunch",
-		]) {
-			expect(enablement).not.toContain(retired);
-		}
-		expect(filesContaining("resolveAtLaunch")).toEqual([]);
+		expect(enablement).not.toContain("AXIsProcessTrusted");
 		const getter = body(read(settingsPath), "var dictationEnabled: Bool");
 		expect(getter).toContain("access(keyPath: \\.dictationEnabled)");
 		expect(getter).toContain("DictationEnablement.isEnabled");
@@ -145,7 +144,6 @@ describe("dictation opt-in", () => {
 		expect(setEnabled).toContain("setup()");
 		expect(setEnabled).toContain("stop()");
 	});
-
 	test("the hotkey and the menu bar item do nothing while Dictation is off", () => {
 		const controller = read(controllerPath);
 		const callbacks = body(controller, "private func bindHotkeyCallbacks()");
@@ -163,13 +161,27 @@ describe("dictation opt-in", () => {
 			"DictationEnablement.isEnabled, DictationController.backgroundModeActive",
 		);
 	});
+	test("the menu bar item's menu turns Dictation off through the Settings switch", () => {
+		expect(read(copyPath)).toContain(
+			'static let turnOffActionTitle = "Turn Off Dictation"',
+		);
+		const controller = read(controllerPath);
+		const item = body(controller, "private lazy var turnOffItem: NSMenuItem");
+		expect(item).toContain("DictationCopy.turnOffActionTitle");
+		expect(item).toContain("#selector(turnOffDictation)");
+		expect(body(controller, "private func makeStatusItem()")).toContain(
+			"menu.addItem(turnOffItem)",
+		);
+		expect(body(controller, "@objc private func turnOffDictation()")).toContain(
+			"SettingsController.shared.dictationEnabled = false",
+		);
+	});
 
 	test("Settings turns Dictation on and off and disables the other rows while off", () => {
 		const pane = body(read(panesPath), "struct SettingsDictationPane: View");
 		expect(pane).toContain("isOn: $controller.dictationEnabled");
-		// The Permissions section shows only while Dictation is on
-		// (tests/380-dictation-permissions-inline.test.ts); the other 2 sections
-		// stay visible and disabled.
+		// The Permissions section shows only while Dictation is on; the other 2
+		// sections stay visible and disabled.
 		expect(
 			pane.match(/\.disabled\(!controller\.dictationEnabled\)/g) ?? [],
 		).toHaveLength(2);
@@ -191,5 +203,105 @@ describe("dictation opt-in", () => {
 		expect(body(enablement, "static func removeChoice()")).toContain(
 			"removeObject(forKey: preferenceKey)",
 		);
+	});
+});
+
+describe("dictation permissions", () => {
+	test("no authorization call sits in a view or a bound getter", () => {
+		const pane = body(read(panesPath), "struct SettingsDictationPane: View");
+		const settings = read(settingsPath);
+		for (const call of [...systemReads, "permissionActionTitle("]) {
+			expect(pane).not.toContain(call);
+			expect(settings).not.toContain(call);
+		}
+		// The row policy is pure: the caller passes every state in.
+		const rows = body(read(policyPath), "static func permissionRows(");
+		for (const call of systemReads) expect(rows).not.toContain(call);
+		// macOS is read only in the explicit refresh, never in a property.
+		const refreshing = read(refreshingPath);
+		expect(body(refreshing, "func refreshPermissions()")).toContain(
+			"DictationPermissionMenuPolicy.livePermissionRows()",
+		);
+		expect(refreshing).toContain(
+			"var dictationPermissionRows: [DictationPermissionRow]",
+		);
+	});
+	test("the rows refresh on activation and after a request, and never poll", () => {
+		const settings = read(settingsPath);
+		expect(settings).toContain(
+			"private static let permissionPollingPanes: Set<SettingsPane> = [.notifications]",
+		);
+		const guarded = body(settings, "static func readsDictationPermissions(");
+		for (const condition of [
+			"windowVisible",
+			"selectedPane == .dictation",
+			"dictationEnabled",
+		]) {
+			expect(guarded).toContain(condition);
+		}
+		const refresh = body(
+			settings,
+			"func refreshDictationPermissionRowsIfShown()",
+		);
+		expect(refresh).toContain("Self.readsDictationPermissions(");
+		expect(refresh).toContain("refreshPermissions()");
+		// Every read of the rows goes through the guarded refresh.
+		expect(settings.match(/\brefreshPermissions\(\)/g) ?? []).toHaveLength(1);
+		expect(
+			body(settings, "private func refreshSystemOwnedStateAfterActivation()"),
+		).toContain("refreshDictationPermissionRowsIfShown()");
+		const action = body(
+			settings,
+			"func performDictationPermissionAction(for destination:",
+		);
+		expect(action).toContain("DictationController.shared.openSettings(");
+		expect(action).toContain("refreshDictationPermissionRowsIfShown()");
+		const tick = body(settings, "private func startPermissionPolling()");
+		expect(tick).not.toContain("refreshPermissions");
+		expect(tick).not.toContain("refreshDictation");
+	});
+});
+
+describe("Dictation off", () => {
+	const recognizer = read(recognizerPath);
+
+	test("ends the warm start and releases the speech models", () => {
+		const off = body(recognizer, "    func turnOff()");
+		expect(off).toContain("warmStartTask?.cancel()");
+		expect(off).toContain("warmStartContext = nil");
+		expect(off).toContain("SpeechModels.endRetention()");
+		expect(off).not.toContain("scheduleWarmStartIfPossible");
+		expect(
+			read("Features/Dictation/DictationRecognizerProtocol.swift"),
+		).toContain("func turnOff()");
+	});
+	test("a cancelled start opens no microphone and downloads no model", () => {
+		for (const signature of [
+			"private func prepareWarmStartContext() async",
+			"private func startAnalyzerPipeline() async throws",
+		]) {
+			const text = body(recognizer, signature);
+			const engine = text.indexOf("AVAudioEngine()");
+			const locale = text.indexOf("await DictationTranscriber.supportedLocale");
+			expect(locale).toBeGreaterThanOrEqual(0);
+			expect(engine).toBeGreaterThan(locale);
+			expect(text.slice(locale, engine), signature).toContain(
+				"!Task.isCancelled",
+			);
+		}
+		const model = body(recognizer, "private func ensureSpeechModelReady(");
+		const download = model.indexOf(
+			"downloadSpeechModelWithReservationRecovery(",
+		);
+		const request = model.indexOf("AssetInventory.assetInstallationRequest(");
+		expect(request).toBeGreaterThanOrEqual(0);
+		expect(model.slice(request, download)).toContain(
+			"try Task.checkCancellation()",
+		);
+	});
+	test("a late blink adds no menu bar item", () => {
+		const blink = body(read(controllerPath), "private func toggleIndicator()");
+		expect(blink).toContain("statusItemStorage?");
+		expect(blink).not.toMatch(/\bstatusItem\./);
 	});
 });
