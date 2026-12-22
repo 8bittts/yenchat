@@ -666,6 +666,26 @@ describe("what needs a cause", () => {
 		]);
 	});
 
+	test("an XTVERSION reply that is not the running app's version", () => {
+		// 2.000 answers with the engine's three-part form, 2.0.0.
+		const reply = (version: string) =>
+			Buffer.from(`\x1bP>|yen ${version}\x1b\\`).toString("hex");
+		const answers =
+			(version: string): Change =>
+			(r) => {
+				const candidate = must(r.apps.candidate);
+				candidate.version = "2.000";
+				for (const [stage, panes] of Object.entries(r.answers))
+					for (const pane of Object.values(panes))
+						if (stage !== "t0" && pane.screen)
+							pane.screen.xtversion = reply(version);
+			};
+		expect(broken("se-relaunch-candidate", answers("2.0.0"))).toEqual([]);
+		const wrong = broken("se-relaunch-candidate", answers("1.0.313"));
+		expect(wrong.length).toBeGreaterThan(0);
+		for (const finding of wrong) expect(finding).toContain(".t1.xtversion");
+	});
+
 	test("a control command that failed", () => {
 		const change: Change = (r) => {
 			must(r.commands[0]).exit = 1;
