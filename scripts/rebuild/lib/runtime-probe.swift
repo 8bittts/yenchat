@@ -22,7 +22,7 @@
 // watch <pid>
 //   Prints front=1 twice a second while the frontmost app and the topmost
 //   layer-0 window both belong to the process and the screen is unlocked, else
-//   front=0, until it is stopped.
+//   front=0 and what was in front instead, until it is stopped.
 import AppKit
 import CoreGraphics
 import Darwin
@@ -107,18 +107,22 @@ func usage(_ pids: [pid_t]) -> Int32 {
     return pids.isEmpty ? 1 : 0
 }
 
-func isInFront(_ pid: pid_t) -> Bool {
+/// What is in front of the process: nil when nothing is.
+func inFrontOf(_ pid: pid_t) -> String? {
     let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-    guard session != nil, session?["CGSSessionScreenIsLocked"] as? Bool != true else { return false }
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+    guard session != nil, session?["CGSSessionScreenIsLocked"] as? Bool != true else { return "a locked screen" }
+    let app = NSWorkspace.shared.frontmostApplication
+    guard app?.processIdentifier == pid else { return "the app \(app?.localizedName ?? "none")" }
     let windows = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
     let top = windows.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
-    return top?[kCGWindowOwnerPID as String] as? pid_t == pid
+    guard top?[kCGWindowOwnerPID as String] as? pid_t != pid else { return nil }
+    return "a window of \(top?[kCGWindowOwnerName as String] as? String ?? "none")"
 }
 
 func watch(_ pid: pid_t) -> Never {
     while true {
-        print("front=\(isInFront(pid) ? 1 : 0)"); fflush(stdout)
+        if let other = inFrontOf(pid) { print("front=0 \(other)") } else { print("front=1") }
+        fflush(stdout)
         // The run loop brings the change of the frontmost app to NSWorkspace.
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
     }

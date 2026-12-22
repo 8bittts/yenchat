@@ -64,9 +64,11 @@ import {
 	BASHRC,
 	focusProblem,
 	keyLatencies,
+	keyValues,
 	paneConfig,
 	scrollRate,
 	stampMs,
+	sweepWait,
 	variantsFor,
 	ZSHRC,
 } from "../scripts/rebuild/lib/runtime-workload";
@@ -86,6 +88,7 @@ function pane(
 	file: string,
 	options: {
 		answers?: boolean;
+		cols?: number;
 		out?: string;
 		perMs?: number;
 		keys?: string;
@@ -116,7 +119,7 @@ function pane(
 			ZDOTDIR: home,
 		},
 		terminal: {
-			cols: 120,
+			cols: options.cols ?? 120,
 			rows: 36,
 			data(terminal, chunk) {
 				read += chunk.length;
@@ -223,6 +226,22 @@ describe("the shells of a pane", () => {
 		later.proc.kill();
 	}, 60_000);
 
+	test("the grid is the one the print ran in, not the one of the first prompt", async () => {
+		const file = join(scratch, "grid.txt");
+		writeFileSync(file, "x\n");
+		const p = pane(file, { cols: 49 });
+		await appears(join(p.out, "prompt"));
+		await Bun.sleep(300);
+		p.proc.terminal?.resize(120, 36);
+		writeFileSync(join(p.out, "go-scroll"), "");
+		await appears(join(p.out, "done"));
+		p.proc.kill();
+		expect(keyValues(readFileSync(join(p.out, "shell.txt"), "utf8"))).toEqual({
+			columns: "120",
+			lines: "36",
+		});
+	}, 60_000);
+
 	test("bash stamps its first prompt from the fixture's startup file and reads no other", async () => {
 		const home = mkdtempSync(join(scratch, "bash-"));
 		const out = join(home, "out");
@@ -320,11 +339,37 @@ describe("the launches of one run", () => {
 	});
 });
 
+describe("the operator's own YEN checks its sessions every 10 minutes", () => {
+	const log = (...at: number[]) =>
+		at
+			.map(
+				(t) =>
+					`[${t}] [info] (default): client connected fd=10 total=2\n[${t}] [info] (default): client disconnected fd=10 remaining=1\n`,
+			)
+			.join("");
+	const logs = [log(400, 1000), log(1001), "[1300] [debug] (page_list): x\n"];
+	test("a launch that would meet the next check waits until it is over", () => {
+		expect(sweepWait(logs, 1100, 180)).toBe(0);
+		expect(sweepWait(logs, 1419, 180)).toBe(0);
+		expect(sweepWait(logs, 1430, 180)).toBe(1621 - 1430);
+		expect(sweepWait(logs, 1610, 180)).toBe(11);
+	});
+	test("no wait without a session, or when the checks have ended", () => {
+		expect(sweepWait([], 1500, 180)).toBe(0);
+		expect(sweepWait(["[1300] [debug] x\n"], 1500, 180)).toBe(0);
+		expect(sweepWait(logs, 1621, 180)).toBe(0);
+	});
+});
+
 describe("the window stays in front", () => {
 	const front = "front=1\n".repeat(20);
 	test("only an unbroken watch passes", () => {
 		expect(focusProblem(front, 10)).toBe("");
-		expect(focusProblem(`${front}front=0\n${front}`, 10)).toContain("1 of 41");
+		const away =
+			"front=0 the app Mail\nfront=0 the app Mail\nfront=0 a locked screen\n";
+		expect(focusProblem(`${front}${away}${front}`, 10)).toContain(
+			"3 of 43 samples (the app Mail, a locked screen)",
+		);
 		expect(focusProblem("", 10)).toContain("0 samples");
 		expect(focusProblem("front=1\nfront=1\n", 10)).toContain("2 samples");
 	});

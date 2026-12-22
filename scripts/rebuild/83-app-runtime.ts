@@ -137,6 +137,7 @@ import {
 	scrollSeconds,
 	scrollText,
 	stampMs,
+	sweepWait,
 	type Variant,
 	variantsFor,
 	ZSHRC,
@@ -155,7 +156,9 @@ const IDLE_SETTLE_MS = 2000;
 const IDLE_WINDOW_MS = 12000;
 const BASH_SPLITS = 3;
 /** The longest one app's run may take, apart from the wait for a quiet Mac. */
-const RUN_LIMIT_MS = 10 * 60 * 1000;
+const RUN_LIMIT_MS = 15 * 60 * 1000;
+/** More than one launch takes from its first guard to its last. */
+const LAUNCH_S = 120;
 const CLEAN_ENV = [
 	`HOME=${homedir()}`,
 	`USER=${userInfo().username}`,
@@ -940,12 +943,30 @@ function guardSession(ctx: Ctx, i: number, fixture: Fixture): GuardSession {
 	}
 }
 
+/** Wait when the operator's own YEN would check its sessions during the next launch. */
+async function afterSessionCheck(): Promise<void> {
+	const dir = join(homedir(), ".local/state/yen/zmx/logs");
+	const names = existsSync(dir)
+		? readdirSync(dir).filter((n) => n.endsWith(".log"))
+		: [];
+	const seconds = sweepWait(
+		names.map((n) => readFileSync(join(dir, n), "utf8")),
+		Date.now() / 1000,
+		LAUNCH_S,
+	);
+	if (seconds === 0) return;
+	console.log(`RAN|runtime-wait|session_check seconds=${Math.ceil(seconds)}`);
+	await pause(seconds * 1000);
+	throwIfInterrupted();
+}
+
 /** One launch of one app. Its cleanup runs to the end also after a signal. */
 async function oneRun(
 	ctx: Ctx,
 	i: number,
 	variant: Variant,
 ): Promise<Observed> {
+	await afterSessionCheck();
 	preflight(ctx.target.process);
 	const runDir = freshDir(ctx.work, `runtime-${i}-${variant.key}`);
 	const before = snapshotOperatorState(homedir(), ctx.roots);
@@ -1077,7 +1098,7 @@ async function oneRound(
 	const receipts: string[] = [];
 	for (const variant of variantsFor(ctx.target.copy)) {
 		if (nowMs() - began > RUN_LIMIT_MS)
-			throw new Error("one run of an app took more than 10 minutes");
+			throw new Error("one run of an app took more than 15 minutes");
 		const seen = await oneRun(ctx, i, variant);
 		throwIfInterrupted();
 		Object.assign(r.values, seen.values);

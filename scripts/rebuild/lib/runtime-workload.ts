@@ -104,10 +104,13 @@ _bud_print() {
 _bud_run() {
   local t0 t1 bud_state=ok c
   local -i n=0
-  print -r -- "columns=$COLUMNS" > "$BUD_OUT/shell.part"
-  print -r -- "lines=$LINES" >> "$BUD_OUT/shell.part"
-  /bin/mv "$BUD_OUT/shell.part" "$BUD_OUT/shell.txt"
+  local -a size
   while [[ ! -e "$BUD_OUT/go-scroll" ]]; do /bin/sleep 0.05; done
+  # The app may start the shell before the window has its configured size.
+  size=($(/bin/stty size))
+  print -r -- "columns=$size[2]" > "$BUD_OUT/shell.part"
+  print -r -- "lines=$size[1]" >> "$BUD_OUT/shell.part"
+  /bin/mv "$BUD_OUT/shell.part" "$BUD_OUT/shell.txt"
   /bin/stty -echo -icanon min 1 time 0
   t0=$EPOCHREALTIME
   _bud_print || bud_state=failed
@@ -235,11 +238,37 @@ export function keyLatencies(
 /** Why the watch does not prove that the window stayed in front; empty when it does. */
 export function focusProblem(watch: string, seconds: number): string {
 	const samples = watch.split("\n").filter((l) => l.startsWith("front="));
-	const away = samples.filter((l) => l !== "front=1").length;
-	if (away > 0)
-		return `the window was not in front in ${away} of ${samples.length} samples; leave the Mac alone during a run`;
+	const away = samples.filter((l) => l !== "front=1");
+	const others = new Set(away.map((l) => l.replace(/^front=0 ?/, "")));
+	if (away.length > 0)
+		return `the window was not in front in ${away.length} of ${samples.length} samples (${[...others].join(", ")}); leave the Mac alone during a run`;
 	// The watch samples twice a second.
 	if (samples.length < seconds)
 		return `the focus watch gave ${samples.length} samples in ${Math.round(seconds)} s`;
 	return "";
+}
+
+/** PersistentSessionReaper asks each session once in this many seconds. */
+const SWEEP_S = 600;
+
+/**
+ * Seconds a launch of `launchS` must wait so that the operator's own YEN does
+ * not check its sessions meanwhile: each check writes the logs and preferences
+ * that the launch must leave unchanged. A wrong guess fails the launch.
+ */
+export function sweepWait(
+	logs: string[],
+	nowS: number,
+	launchS: number,
+): number {
+	const checks = logs.flatMap((log) =>
+		[
+			...log.matchAll(/^\[(\d+)\] \[info\] \(default\): client connected/gm),
+		].map((m) => Number(m[1])),
+	);
+	if (checks.length === 0) return 0;
+	const next = Math.max(...checks) + SWEEP_S;
+	// The system may bring the check forward, and saves the preferences later.
+	const over = next + 20;
+	return nowS + launchS > next - 2 && nowS < over ? over - nowS : 0;
 }
