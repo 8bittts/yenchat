@@ -967,7 +967,7 @@ describe("one entry point runs every guard", () => {
 		];
 		const finishOrder = [
 			"runProblems(\n\t\trecord,\n\t\tchanged,\n\t\tguard,",
-			"capture: guestCaptureBlock(problems, captureRole())",
+			"capture: guestCaptureBlock(problems)",
 			"if (problems.length > 0)\n\t\tthrow new Error(",
 		];
 		expect(main).toContain("afterRun(session)");
