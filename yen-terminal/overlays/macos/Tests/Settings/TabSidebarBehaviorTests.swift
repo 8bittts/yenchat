@@ -335,6 +335,34 @@ struct TabSidebarBehaviorTests {
 		)
 	}
 
+	@MainActor
+	@Test func renamingAnotherTabInADockedRailKeepsThatRailInFront() throws {
+		func makeWindow() -> NSWindow {
+			NSWindow(
+				contentRect: NSRect(x: 0, y: 0, width: 900, height: 700),
+				styleMask: [.titled, .closable, .resizable],
+				backing: .buffered,
+				defer: false
+			)
+		}
+		let front = makeWindow()
+		let other = makeWindow()
+		defer {
+			other.orderOut(nil)
+			front.orderOut(nil)
+		}
+		front.addTabbedWindow(other, ordered: .above)
+		front.tabGroup?.selectedWindow = front
+
+		// Each tab has its own rail, so a switch would hide the row that holds the field.
+		#expect(TabSidebarRenameInteraction.window(renaming: other, style: .docked) === front)
+		#expect(TabSidebarRenameInteraction.window(renaming: front, style: .docked) === front)
+		// The floating panel edits the title in the tab's own window.
+		#expect(TabSidebarRenameInteraction.window(renaming: other, style: .floating) === other)
+		// A tab whose window has no group is its own front window.
+		#expect(TabSidebarRenameInteraction.window(renaming: nil, style: .docked) == nil)
+	}
+
 	@Test func transientRenameUsesNativeWindowEditorWhilePersistentKeepsSidebarInlineRename() {
 		#expect(TabSidebarRenameInteraction.resolve(for: .floating) == .nativeWindow)
 		#expect(TabSidebarRenameInteraction.resolve(for: .docked) == .sidebarInline)

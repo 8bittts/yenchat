@@ -310,6 +310,12 @@ enum TabSidebarRenameInteraction: Equatable {
 			return .nativeWindow
 		}
 	}
+
+	/// The window to make key before a tab's title is edited.
+	@MainActor
+	static func window(renaming tab: NSWindow?, style: TabSidebarStyle) -> NSWindow? {
+		tab
+	}
 }
 
 /// A single tab row in the sidebar.
@@ -571,6 +577,8 @@ private struct TabSidebarRow: View {
 	}
 
 	private func beginRenameInteraction() {
+		guard controller != nil else { return }
+		TabSidebarRenameInteraction.window(renaming: tab.window, style: style)?.makeKeyAndOrderFront(nil)
 		switch TabSidebarRenameInteraction.resolve(for: style) {
 		case .sidebarInline:
 			beginInlineRename()
@@ -583,7 +591,6 @@ private struct TabSidebarRow: View {
 		guard let controller else {
 			return
 		}
-		action()
 		let startingTitle = controller.titleOverride ?? tab.title
 		draftTitle = startingTitle
 		initialDraftTitle = startingTitle
@@ -594,7 +601,6 @@ private struct TabSidebarRow: View {
 		guard let controller else {
 			return
 		}
-		action()
 		DispatchQueue.main.async {
 			controller.changeTabTitle(self.tab.window as Any)
 		}
