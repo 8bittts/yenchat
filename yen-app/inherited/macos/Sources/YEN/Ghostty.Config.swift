@@ -706,10 +706,9 @@ extension YEN {
         var abnormalCommandExitRuntime: Duration {
             let defaultValue: Duration = .milliseconds(250)
             guard let config = self.config else { return defaultValue }
-            var v: UInt32?
+            var v: UInt32 = 0
             let key = "abnormal-command-exit-runtime"
             guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-            guard let v else { return defaultValue }
             return .milliseconds(v)
         }
 

@@ -291,38 +291,42 @@
 @@ -699 +700 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -710 +711 @@
+@@ -708 +709 @@
+-            var v: UInt32?
++            var v: UInt32 = 0
+@@ -710,2 +711 @@
+-            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
+-            guard let v else { return defaultValue }
++            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
+@@ -720 +720 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -720 +721 @@
--            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-+            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -726 +727 @@
+@@ -726 +726 @@
 -        var commandPaletteEntries: [Ghostty.Command] {
 +        var commandPaletteEntries: [YEN.Command] {
-@@ -728 +729 @@
+@@ -728 +728 @@
 -            var v: ghostty_config_command_list_s = .init()
 +            var v: yen_config_command_list_s = .init()
-@@ -730 +731 @@
+@@ -730 +730 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return [] }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return [] }
-@@ -733 +734 @@
+@@ -733 +733 @@
 -            return buffer.map { Ghostty.Command(cValue: $0) }
 +            return buffer.map { YEN.Command(cValue: $0) }
-@@ -740 +741 @@
+@@ -740 +740 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -748 +749 @@
+@@ -748 +748 @@
 -extension Ghostty.Config {
 +extension YEN.Config {
-@@ -769,5 +770 @@
+@@ -769,5 +769 @@
 -                if #available(macOS 26.0, *) {
 -                    self = .macosGlassRegular
 -                } else {
 -                    self = .disabled
 -                }
 +                self = .macosGlassRegular
-@@ -775,5 +772 @@
+@@ -775,5 +771 @@
 -                if #available(macOS 26.0, *) {
 -                    self = .macosGlassClear
 -                } else {
