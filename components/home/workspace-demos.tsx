@@ -142,7 +142,8 @@ function Choice<T extends string>({
 }) {
 	return (
 		<fieldset className="ph-setting">
-			<legend>{label}</legend>
+			<legend className="sr-only">{label}</legend>
+			<span aria-hidden="true">{label}</span>
 			<div className="ph-segment">
 				{options.map((option) => (
 					<button
@@ -274,7 +275,8 @@ export function SplitDemo({ version }: { version: string }) {
 				{aura ? (
 					<>
 						<fieldset className="ph-setting">
-							<legend>Aura Color</legend>
+							<legend className="sr-only">Aura Color</legend>
+							<span aria-hidden="true">Aura Color</span>
 							<div className="ph-swatches">
 								{auraColors.map((color) => (
 									<button
