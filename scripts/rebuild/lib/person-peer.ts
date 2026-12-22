@@ -1,9 +1,10 @@
 // A stand-in for the user's other Mac (`_docs/16-rebuild.md` → Person checks):
 // a private sshd on 127.0.0.1 with its own keys and known hosts, and a
 // Tailscale command that counts its runs and names Macs of a test network.
-// All of it lies in the fixture home; no step reads or writes `~/.ssh`, and the
-// groups end each process that starts here. `scripts/manual/35-verify-remote-attach-loopback.sh`
-// is the same setup for the command line.
+// All of it lies in the fixture home; the sshd reads and writes nothing in
+// `~/.ssh`, and the groups end each process that starts here.
+// `scripts/manual/35-verify-remote-attach-loopback.sh` is a like setup for the
+// command line.
 
 import { randomUUID } from "node:crypto";
 import {
@@ -109,10 +110,7 @@ export class Peer {
 		this.port = await freePort();
 		const publicKey = (name: string) =>
 			readFileSync(this.at(`${name}.pub`), "utf8").trim();
-		writeFileSync(
-			this.at("authorized_keys"),
-			`environment="HOME=${this.dir}" ${publicKey("client_key")}\n`,
-		);
+		writeFileSync(this.at("authorized_keys"), `${publicKey("client_key")}\n`);
 		writeFileSync(
 			this.at("sshd_config"),
 			`Port ${this.port}
@@ -124,7 +122,8 @@ UsePAM no
 StrictModes no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-PermitUserEnvironment yes
+PermitUserRC no
+SetEnv HOME=${this.dir}
 `,
 		);
 		writeFileSync(
