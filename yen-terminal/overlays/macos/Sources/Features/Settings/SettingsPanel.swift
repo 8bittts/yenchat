@@ -145,26 +145,7 @@ enum SettingsPane: String, CaseIterable {
 /// whole settings set fits in five short panes. A notice appears at the bottom
 /// of the inspector only while the controller has something to report.
 struct SettingsPanel: View {
-    let controller: SettingsController
-    @State private var selectedPane: SettingsPane
-
-    init(controller: SettingsController) {
-        self.controller = controller
-        _selectedPane = State(initialValue: controller.selectedSettingsPane)
-    }
-
-    private var paneSelection: Binding<SettingsPane> {
-        Binding(
-            get: { selectedPane },
-            set: { pane in
-                guard selectedPane != pane else { return }
-                selectedPane = pane
-                if controller.selectedSettingsPane != pane {
-                    controller.selectedSettingsPane = pane
-                }
-            }
-        )
-    }
+    @Bindable var controller: SettingsController
 
     var body: some View {
         let previewTheme = SettingsStudioTheme.resolve(
@@ -198,7 +179,7 @@ struct SettingsPanel: View {
             // in one pass, as Apple asks when several views carry glass.
             GlassEffectContainer(spacing: SettingsSpacing.glassBlendDistance) {
                 ZStack(alignment: .bottomLeading) {
-                    if selectedPane == .appearance {
+                    if controller.selectedSettingsPane == .appearance {
                         SettingsStudioThemeDock(controller: controller)
                             .padding(.leading, SettingsSpacing.floatingInset)
                             .padding(.bottom, SettingsSpacing.floatingInset)
@@ -209,7 +190,7 @@ struct SettingsPanel: View {
                             )
                     }
 
-                    SettingsStudioInspector(controller: controller, selection: paneSelection)
+                    SettingsStudioInspector(controller: controller, selection: $controller.selectedSettingsPane)
                     .frame(width: SettingsSpacing.inspectorWidth)
                     .padding(SettingsSpacing.floatingInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -222,10 +203,6 @@ struct SettingsPanel: View {
             idealWidth: SettingsSpacing.panelIdealWidth,
             minHeight: SettingsWindowFactory.minimumContentHeight
         )
-        .onChange(of: controller.selectedSettingsPane) { _, pane in
-            guard selectedPane != pane else { return }
-            selectedPane = pane
-        }
     }
 }
 

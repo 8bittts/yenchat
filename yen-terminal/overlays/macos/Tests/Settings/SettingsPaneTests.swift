@@ -104,8 +104,8 @@ struct SettingsPaneTests {
                 == [.color, .scope, .weight, .spark, .aura]
         )
         #expect(SettingsAppearancePane.borderRows(enabled: false, sparkEnabled: false, auraEnabled: false).isEmpty)
-        #expect(SettingsBorderScopeChoice.allCases.map(\.scope) == [.window, .focusedSplit])
-        #expect(SettingsBorderScopeChoice.allCases.map(\.title) == ["Window", "Focused Pane"])
+        #expect(WindowBorderScope.allCases == [.window, .focusedSplit])
+        #expect(WindowBorderScope.allCases.map(\.displayName) == ["Window", "Focused Pane"])
     }
 
     @Test func borderEffectsSitBelowWeightAndTheAuraOwnsItsColorRow() {

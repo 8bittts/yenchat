@@ -196,32 +196,6 @@ enum SettingsBorderWeight: Double, CaseIterable, Identifiable {
     }
 }
 
-/// Border scopes the Appearance pane offers.
-enum SettingsBorderScopeChoice: String, CaseIterable, Identifiable {
-    case window
-    case focusedPane
-
-    var id: String { rawValue }
-
-    var scope: WindowBorderScope {
-        switch self {
-        case .window: return .window
-        case .focusedPane: return .focusedSplit
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .window: return "Window"
-        case .focusedPane: return "Focused Pane"
-        }
-    }
-
-    init(scope: WindowBorderScope) {
-        self = scope == .window ? .window : .focusedPane
-    }
-}
-
 /// The child rows under the Border toggle, in display order.
 enum SettingsBorderRow: CaseIterable, Identifiable {
     case color
@@ -458,12 +432,12 @@ struct SettingsAppearancePane: View {
         case .scope:
             Picker(
                 selection: Binding(
-                    get: { SettingsBorderScopeChoice(scope: controller.windowBorderScope) },
-                    set: { controller.windowBorderScope = $0.scope }
+                    get: { controller.windowBorderScope },
+                    set: { controller.windowBorderScope = $0 }
                 )
             ) {
-                ForEach(SettingsBorderScopeChoice.allCases) { choice in
-                    Text(choice.title).tag(choice)
+                ForEach(WindowBorderScope.allCases, id: \.self) { scope in
+                    Text(scope.displayName).tag(scope)
                 }
             } label: {
                 SettingsStudioLabel(title: "Outline", isChild: true)
