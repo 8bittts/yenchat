@@ -58,7 +58,8 @@ let desk = NSScreen(NSRect(x: -1920, y: 54, width: 1920, height: 1080), menuBar:
 
 /// Stands in for AppKit's class: a frame, a 32 point title bar, and the
 /// display that holds most of it.
-class NSWindow {
+class NSWindow: Equatable {
+    static func == (a: NSWindow, b: NSWindow) -> Bool { a === b }
     var frame: NSRect
     var isVisible = true
     var alphaValue: CGFloat = 1
@@ -711,4 +712,72 @@ say("closed-again")
 		"resized 100 800",
 		"closed-again 300 500",
 	]);
+}, 300_000);
+
+const surfaceView = `${inherited}/YEN/Surface View`;
+
+test("a pane follows the refresh rate of the display it is on", () => {
+	const output = run(
+		"display-link",
+		[
+			`var sent: [UInt32] = []
+func yen_surface_set_display_id(_ surface: Int, _ id: UInt32) { sent.append(id) }
+class View {
+    var window: NSWindow?, surface: Int? = 1
+    func viewDidMoveToWindow() {}
+}
+final class SurfaceView: View {
+    func viewDidChangeBackingProperties() {}
+${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "override func viewDidMoveToWindow()")}
+${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "private func updateDisplayID()")}
+${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "@objc private func windowDidChangeScreen(").replace("@objc private ", "").replace("SwiftUI.Notification", "Notification")}
+${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "@objc private func didChangeScreenParameters(").replace("@objc private ", "").replace("SwiftUI.Notification", "Notification")}
+}`,
+		],
+		`
+func step(_ name: String, _ action: () -> Void) {
+    sent = []
+    action()
+    print(name, sent)
+}
+let view = SurfaceView()
+let window = NSWindow(NSRect(x: -1500, y: 200, width: 800, height: 600))
+let screens = Notification(name: NSApplication.didChangeScreenParametersNotification)
+step("new-pane") { view.window = window; view.viewDidMoveToWindow() }
+step("moved") {
+    window.setFrameOrigin(NSPoint(x: 100, y: 200))
+    view.windowDidChangeScreen(notification: Notification(name: NSWindow.didChangeScreenNotification, object: window))
+}
+window.setFrameOrigin(NSPoint(x: -1500, y: 200))
+step("display-gone") { NSScreen.screens = [laptop]; view.didChangeScreenParameters(notification: screens) }
+step("no-display") { NSScreen.screens = []; view.didChangeScreenParameters(notification: screens) }
+step("removed") { view.window = nil; view.viewDidMoveToWindow() }
+`,
+	);
+	expect(output).toEqual([
+		"new-pane [5]",
+		"moved [1]",
+		"display-gone [1]",
+		"no-display []",
+		"removed []",
+	]);
+}, 300_000);
+
+test("a pane starts without any display", () => {
+	const scale = read(`${surfaceView}/SurfaceView.swift`).match(
+		/config\.scale_factor = (.*)/,
+	)?.[1];
+	const output = run(
+		"scale",
+		[
+			"extension NSScreen { var backingScaleFactor: CGFloat { 2 } }",
+			`func scale() -> CGFloat { ${scale} }`,
+		],
+		`
+print(scale())
+NSScreen.screens = []
+print(scale())
+`,
+	);
+	expect(output).toEqual(["2.0", "1.0"]);
 }, 300_000);
