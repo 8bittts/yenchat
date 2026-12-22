@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import ServiceManagement
 import Testing
@@ -8,35 +7,24 @@ import Testing
 @Suite(.serialized)
 struct SettingsGeneralStateTests {
     @Test func aBackgroundImageThatGoesMissingReachesThePreview() throws {
-        let controller = SettingsController.shared
-        let originalBackgroundImagePath = controller.backgroundImagePath
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("yen-general-settings-state-\(UUID().uuidString)", isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        try "font-size = 14\n".write(to: configURL, atomically: true, encoding: .utf8)
-        let imageURL = try makeTestImage(named: "appearance.png", in: tempRoot)
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        defer {
-            controller.backgroundImagePath = originalBackgroundImagePath
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
+        try withSettingsConfigFile { file in
+            let controller = SettingsController.shared
+            let imageURL = try TestImage.write(to: file.deletingLastPathComponent().appendingPathComponent("appearance.png"))
+            controller.backgroundImagePath = imageURL.path
+            #expect(controller.hasBackgroundImage)
+            #expect(controller.backgroundImageDisplayTitle == "appearance.png")
+            let preview = SettingsObservationProbe {
+                _ = controller.backgroundImagePreview
+                _ = controller.backgroundImageIssueDescription
+            }
+
+            // The same path is written again after the file is gone.
+            try FileManager.default.removeItem(at: imageURL)
+            controller.backgroundImagePath = imageURL.path
+
+            #expect(preview.wasTold)
+            #expect(controller.backgroundImageIssueDescription == "File missing. Replace or remove it.")
         }
-
-        controller.backgroundImagePath = imageURL.path
-        #expect(controller.hasBackgroundImage)
-        #expect(controller.backgroundImageDisplayTitle == "appearance.png")
-        let preview = SettingsObservationProbe {
-            _ = controller.backgroundImagePreview
-            _ = controller.backgroundImageIssueDescription
-        }
-
-        // The same path is written again after the file is gone.
-        try FileManager.default.removeItem(at: imageURL)
-        controller.backgroundImagePath = imageURL.path
-
-        #expect(preview.wasTold)
-        #expect(controller.backgroundImageIssueDescription == "File missing. Replace or remove it.")
     }
 
     /// `SMAppService` posts no change, so the pane depends on the model saying
@@ -170,13 +158,7 @@ struct SettingsGeneralStateTests {
         let controller = SettingsController.shared
         let defaults = UserDefaults.standard
         let original = defaults.object(forKey: PersistentSessions.enabledDefaultsKey)
-        defer {
-            if let original {
-                defaults.set(original, forKey: PersistentSessions.enabledDefaultsKey)
-            } else {
-                defaults.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
-            }
-        }
+        defer { defaults.set(original, forKey: PersistentSessions.enabledDefaultsKey) }
 
         let row = SettingsObservationProbe { _ = controller.persistentSessionsEnabled }
         // Off, so the test host never starts a session.
@@ -198,20 +180,5 @@ struct SettingsGeneralStateTests {
         controller._testResetWindowState()
         controller.selectedSettingsPane = .general
         controller.resetKeybindReloadStateForTesting()
-    }
-
-    private func makeTestImage(named name: String, in root: URL) throws -> URL {
-        let url = root.appendingPathComponent(name, isDirectory: false)
-        let image = NSImage(size: NSSize(width: 12, height: 12))
-        image.lockFocus()
-        NSColor.systemOrange.setFill()
-        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 12, height: 12)).fill()
-        image.unlockFocus()
-
-        let tiffData = try #require(image.tiffRepresentation)
-        let bitmap = try #require(NSBitmapImageRep(data: tiffData))
-        let imageData = try #require(bitmap.representation(using: .png, properties: [:]))
-        try imageData.write(to: url, options: .atomic)
-        return url
     }
 }
