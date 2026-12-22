@@ -140,12 +140,12 @@ struct TokenProjectUsageTests {
         try db.execute("""
             CREATE TABLE session(id TEXT PRIMARY KEY,directory TEXT);
             CREATE TABLE session_v2(id TEXT PRIMARY KEY,directory TEXT);
-            CREATE TABLE session_message(id TEXT,session_id TEXT,type TEXT,data TEXT);
+            CREATE TABLE session_message(id TEXT,session_id TEXT,type TEXT,time_created INTEGER,data TEXT);
             INSERT INTO session VALUES('a','/Users/dev/app');
             INSERT INTO session_v2 VALUES('b','/Users/dev/site');
-            INSERT INTO session_message VALUES('1','a','assistant','{"time":{"created":\(stamp)},"tokens":{"input":7}}');
-            INSERT INTO session_message VALUES('2','b','assistant','{"time":{"created":\(stamp)},"tokens":{"output":3}}');
-            INSERT INTO session_message VALUES('3','gone','assistant','{"time":{"created":\(stamp)},"tokens":{"input":1}}');
+            INSERT INTO session_message VALUES('1','a','assistant',\(stamp),'{"time":{"created":\(stamp)},"tokens":{"input":7}}');
+            INSERT INTO session_message VALUES('2','b','assistant',\(stamp),'{"time":{"created":\(stamp)},"tokens":{"output":3}}');
+            INSERT INTO session_message VALUES('3','gone','assistant',\(stamp),'{"time":{"created":\(stamp)},"tokens":{"input":1}}');
             """)
         let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
         #expect(try index.read(now: now, tools: [.openCode])[.openCode] == 11)

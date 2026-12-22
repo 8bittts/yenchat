@@ -341,8 +341,8 @@ struct TokenUsageIndexTests {
         let store = TokenTool.openCode.root(home: home)
         try fm.createDirectory(at: store, withIntermediateDirectories: true)
         try SQLiteDatabase(path: store.appendingPathComponent("opencode.db").path).execute("""
-            CREATE TABLE message(id TEXT,session_id TEXT,data TEXT);
-            INSERT INTO message VALUES('m','s','{"role":"assistant","time":{"created":\(Int(at(1).timeIntervalSince1970 * 1000))},"tokens":{"input":7}}');
+            CREATE TABLE message(id TEXT,session_id TEXT,time_created INTEGER,data TEXT);
+            INSERT INTO message VALUES('m','s',\(Int(at(1).timeIntervalSince1970 * 1000)),'{"role":"assistant","time":{"created":\(Int(at(1).timeIntervalSince1970 * 1000))},"tokens":{"input":7}}');
             """)
         let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
         let history = try index.history(now: now)
@@ -395,7 +395,7 @@ struct TokenUsageIndexTests {
         let today = Int(now.timeIntervalSince1970 * 1000)
         let yesterday = Int(Calendar.current.startOfDay(for: now).timeIntervalSince1970 * 1000) - 1
         try db.execute("""
-            CREATE TABLE message(id TEXT,session_id TEXT,data TEXT);
+            CREATE TABLE message(id TEXT,session_id TEXT,time_created INTEGER,data TEXT);
             CREATE TABLE session(time_created INTEGER,tokens_input INTEGER,tokens_output INTEGER,
                 tokens_reasoning INTEGER,tokens_cache_read INTEGER,tokens_cache_write INTEGER);
             INSERT INTO session VALUES(\(today),100,25,3,10,4);
@@ -404,11 +404,11 @@ struct TokenUsageIndexTests {
         func count() throws -> Int? { try index.read(now: now, tools: [.openCode])[.openCode] }
         #expect(try count() == 142)
         try db.execute("""
-            INSERT INTO message VALUES('old','s','{"role":"assistant","time":{"created":\(yesterday)},"tokens":{"input":8}}');
+            INSERT INTO message VALUES('old','s',\(yesterday),'{"role":"assistant","time":{"created":\(yesterday)},"tokens":{"input":8}}');
             """)
         #expect(try count() == 0)
         try db.execute("""
-            INSERT INTO message VALUES('new','s','{"role":"assistant","time":{"created":\(today)},"tokens":{"output":5}}');
+            INSERT INTO message VALUES('new','s',\(today),'{"role":"assistant","time":{"created":\(today)},"tokens":{"output":5}}');
             """)
         #expect(try count() == 5)
     }
@@ -423,11 +423,11 @@ struct TokenUsageIndexTests {
         let db = try SQLiteDatabase(path: url.path)
         let stamp = Int(Date().timeIntervalSince1970 * 1000)
         try db.execute("""
-            CREATE TABLE message(id TEXT,session_id TEXT,data TEXT);
-            CREATE TABLE session_message(id TEXT,session_id TEXT,type TEXT,data TEXT);
-            INSERT INTO message VALUES('x','s','{"role":"assistant","time":{"created":\(stamp)},"tokens":{"input":100}}');
-            INSERT INTO session_message VALUES('x','s','assistant','{"time":{"created":\(stamp)},"tokens":{"input":10,"output":4,"cache":{"read":2}}}');
-            INSERT INTO message VALUES('y','s','{"role":"assistant","time":{"created":\(stamp)},"tokens":{"input":3}}');
+            CREATE TABLE message(id TEXT,session_id TEXT,time_created INTEGER,data TEXT);
+            CREATE TABLE session_message(id TEXT,session_id TEXT,type TEXT,time_created INTEGER,data TEXT);
+            INSERT INTO message VALUES('x','s',\(stamp),'{"role":"assistant","time":{"created":\(stamp)},"tokens":{"input":100}}');
+            INSERT INTO session_message VALUES('x','s','assistant',\(stamp),'{"time":{"created":\(stamp)},"tokens":{"input":10,"output":4,"cache":{"read":2}}}');
+            INSERT INTO message VALUES('y','s',\(stamp),'{"role":"assistant","time":{"created":\(stamp)},"tokens":{"input":3}}');
             """)
         let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
         #expect(try index.read(tools: [.openCode])[.openCode] == 19)

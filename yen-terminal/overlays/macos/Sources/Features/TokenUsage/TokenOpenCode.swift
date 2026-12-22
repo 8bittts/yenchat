@@ -1,16 +1,8 @@
 import Foundation
 
-/// Projects OpenCode's local message store and decodes its log format.
+/// Reads OpenCode's local message store and decodes its log format.
 struct TokenOpenCode {
     let db: SQLiteDatabase
-    private static let total = """
-        COALESCE(t_input,0)+COALESCE(t_output,0)+COALESCE(t_reasoning,0)+COALESCE(t_cache_read,0)+COALESCE(t_cache_write,0)
-        """
-    private static let sessions = """
-        SELECT time_created AS created, NULL AS sid, tokens_input AS t_input, tokens_output AS t_output,
-               tokens_reasoning AS t_reasoning, tokens_cache_read AS t_cache_read, tokens_cache_write AS t_cache_write
-        FROM session
-        """
 
     /// Tokens by local day and hour, and by session folder, inside the interval, read in one snapshot.
     struct Detail: Codable, Equatable {
@@ -24,9 +16,8 @@ struct TokenOpenCode {
         try db.transaction {
             let folders = try folderSource()
             let rows = try db.prepare("""
-                SELECT created,\(Self.total),\(folders == nil ? "NULL" : "f.directory") FROM (\(try source())) AS m
+                SELECT created,n,\(folders == nil ? "NULL" : "f.directory") FROM (\(try source())) AS m
                 \(folders.map { "LEFT JOIN (\($0)) AS f ON f.id=m.sid" } ?? "")
-                WHERE created >= ? AND created < ?
                 """)
             rows.bind(1, Int(interval.start.timeIntervalSince1970 * 1000))
             rows.bind(2, Int(interval.end.timeIntervalSince1970 * 1000))
@@ -42,74 +33,51 @@ struct TokenOpenCode {
     /// Session id to working folder, from whichever session tables the store has with both columns.
     /// Session counters carry no message, so usage read from them has no folder.
     private func folderSource() throws -> String? {
-        let tables = try existingTables(["session", "session_v2"])
-        let parts = try ["session", "session_v2"].filter(tables.contains).filter { table in
-            let columns = try db.prepare("SELECT COUNT(*) FROM pragma_table_info('\(table)') WHERE name IN ('id','directory')")
-            return try columns.step() && columns.int(0) == 2
-        }.map { "SELECT id,directory FROM \($0)" }
-        guard !parts.isEmpty else { return nil }
-        return parts.count == 1 ? parts[0] : parts[0] + " UNION ALL " + parts[1] + " WHERE id NOT IN (SELECT id FROM session)"
+        let parts = try ["session", "session_v2"].filter { try has("id", in: $0) && has("directory", in: $0) }
+            .map { "SELECT id,directory FROM \($0)" }
+        guard parts.count == 2 else { return parts.first }
+        return parts[0] + " UNION ALL " + parts[1] + " WHERE id NOT IN (SELECT id FROM session)"
     }
 
+    /// Every counted item created from ?1 up to ?2 (milliseconds), as `created`, `sid` (session)
+    /// and `n` (tokens).
     private func source() throws -> String {
-        let tables = try existingTables([Self.legacyMessageTable, Self.sessionMessageTable, "session"])
-        guard let messages = Self.assistantProjection(tables: tables) else { return Self.sessions }
-        // A day without usage does not justify attributing lifetime session counters to it.
-        let history = try db.prepare("SELECT 1 FROM (\(messages)) WHERE created>0 AND (\(Self.total))>0 LIMIT 1")
-        guard try !history.step(), tables.contains("session") else { return messages }
-        // Modern schemas can have sessions without the legacy cumulative counters.
-        let counters = try db.prepare("SELECT 1 FROM pragma_table_info('session') WHERE name='tokens_input'")
-        return try counters.step() ? Self.sessions : messages
+        let sessions = """
+            SELECT time_created AS created,NULL AS sid,COALESCE(tokens_input,0)+COALESCE(tokens_output,0)
+                +COALESCE(tokens_reasoning,0)+COALESCE(tokens_cache_read,0)+COALESCE(tokens_cache_write,0) AS n
+            FROM session WHERE time_created>=?1 AND time_created<?2
+            """
+        let current = try has("data", in: "session_message"), older = try has("data", in: "message")
+        var parts: [String] = []
+        if current { parts.append(Self.messages("session_message", "type='assistant'")) }
+        if older {
+            // During a migration a message can be in both tables; the current copy counts.
+            parts.append(Self.messages("message", "json_extract(data,'$.role')='assistant'"
+                + (current ? " AND id NOT IN (SELECT id FROM session_message)" : "")))
+        }
+        guard !parts.isEmpty else { return sessions }
+        let messages = parts.joined(separator: " UNION ALL ")
+        // A day without usage does not justify attributing lifetime session counters to it, and
+        // current stores can have sessions without those counters.
+        let history = try db.prepare("SELECT 1 FROM (\(messages)) WHERE n>0 LIMIT 1")
+        history.bind(1, 0); history.bind(2, Int.max)
+        return try !history.step() && has("tokens_input", in: "session") ? sessions : messages
     }
 
-	static let legacyMessageTable = "message"
-	static let sessionMessageTable = "session_message"
+    /// The time stands outside the message and comes first, so SQLite parses only the interval's
+    /// messages: the store is hundreds of megabytes and is read again after each reply.
+    private static func messages(_ table: String, _ filter: String) -> String {
+        let tokens = ["input", "output", "reasoning", "cache.read", "cache.write"]
+            .map { "COALESCE(json_extract(data,'$.tokens.\($0)'),0)" }.joined(separator: "+")
+        return "SELECT time_created AS created,session_id AS sid,\(tokens) AS n FROM \(table)"
+            + " WHERE time_created>=?1 AND time_created<?2 AND \(filter)"
+    }
 
-	/// The subset of `names` that exist as tables. Throws when `sqlite_master` itself cannot be read.
-	func existingTables(_ names: [String]) throws -> Set<String> {
-		let stmt = try db.prepare("SELECT name FROM sqlite_master WHERE type='table'")
-		var found = Set<String>()
-		while try stmt.step() {
-			if let name = stmt.text(0), names.contains(name) { found.insert(name) }
-		}
-		return found
-	}
-
-	/// One projection over every assistant row, whichever table holds it, with stable column names:
-	/// `created, sid, t_input, t_output, t_reasoning, t_cache_read, t_cache_write`.
-	/// Nil when neither table exists (a legacy session-only store).
-	static func assistantProjection(tables: Set<String>) -> String? {
-		let v2 = tables.contains(sessionMessageTable)
-		let v1 = tables.contains(legacyMessageTable)
-		let sessionMessages = """
-			SELECT json_extract(data, '$.time.created') AS created, session_id AS sid,
-			       json_extract(data, '$.tokens.input') AS t_input,
-			       json_extract(data, '$.tokens.output') AS t_output,
-			       json_extract(data, '$.tokens.reasoning') AS t_reasoning,
-			       json_extract(data, '$.tokens.cache.read') AS t_cache_read,
-			       json_extract(data, '$.tokens.cache.write') AS t_cache_write
-			FROM session_message
-			WHERE type = 'assistant'
-			"""
-		let legacyMessages = """
-			SELECT json_extract(data, '$.time.created') AS created, session_id AS sid,
-			       json_extract(data, '$.tokens.input') AS t_input,
-			       json_extract(data, '$.tokens.output') AS t_output,
-			       json_extract(data, '$.tokens.reasoning') AS t_reasoning,
-			       json_extract(data, '$.tokens.cache.read') AS t_cache_read,
-			       json_extract(data, '$.tokens.cache.write') AS t_cache_write
-			FROM message
-			WHERE json_extract(data, '$.role') = 'assistant'
-			"""
-		switch (v1, v2) {
-		case (false, false): return nil
-		case (true, false): return legacyMessages
-		case (false, true): return sessionMessages
-		case (true, true):
-			return sessionMessages + "\nUNION ALL\n" + legacyMessages
-				+ "  AND id NOT IN (SELECT id FROM session_message)\n"
-		}
-	}
+    private func has(_ column: String, in table: String) throws -> Bool {
+        let row = try db.prepare("SELECT 1 FROM pragma_table_info(?) WHERE name=?")
+        row.bind(1, table); row.bind(2, column)
+        return try row.step()
+    }
 
 	static func parseFields(_ line: String) -> [String: String] {
 		var line = line
