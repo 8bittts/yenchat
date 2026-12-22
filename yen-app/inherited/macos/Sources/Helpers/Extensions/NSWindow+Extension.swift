@@ -12,8 +12,9 @@ extension NSWindow {
 
     /// Adjusts the window frame if necessary to ensure the window remains visible on screen.
     /// This constrains both the size (to not exceed the screen) and the origin (to keep the window on screen).
-    func constrainToScreen() {
-        guard let screen = screen ?? NSScreen.main else { return }
+    /// A window on its way to another display names it, because `screen` is still the old one.
+    func constrainToScreen(_ target: NSScreen? = nil) {
+        guard let screen = target ?? screen ?? NSScreen.main else { return }
         let visibleFrame = screen.visibleFrame
         var windowFrame = frame
 

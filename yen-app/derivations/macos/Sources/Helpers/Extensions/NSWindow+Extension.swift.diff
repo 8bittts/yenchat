@@ -1,14 +1,20 @@
 --- a/macos/Sources/Helpers/Extensions/NSWindow+Extension.swift
 +++ b/macos/Sources/Helpers/Extensions/NSWindow+Extension.swift
-@@ -52 +52 @@
+@@ -15,2 +15,3 @@
+-    func constrainToScreen() {
+-        guard let screen = screen ?? NSScreen.main else { return }
++    /// A window on its way to another display names it, because `screen` is still the old one.
++    func constrainToScreen(_ target: NSScreen? = nil) {
++        guard let screen = target ?? screen ?? NSScreen.main else { return }
+@@ -52 +53 @@
 -        let success = GhosttyAddTabbedWindowSafely(self, child, ordered.rawValue, &error)
 +        let success = YENAddTabbedWindowSafely(self, child, ordered.rawValue, &error)
-@@ -54 +54 @@
+@@ -54 +55 @@
 -            Ghostty.logger.error("addTabbedWindow failed: \(error.localizedDescription, privacy: .public)")
 +            YEN.logger.error("addTabbedWindow failed: \(error.localizedDescription, privacy: .public)")
-@@ -67 +67 @@
+@@ -67 +68 @@
 -        let success = GhosttyShowWindowSafely(self, sender, &error)
 +        let success = YENShowWindowSafely(self, sender, &error)
-@@ -69 +69 @@
+@@ -69 +70 @@
 -            Ghostty.logger.error("showWindow failed: \(error.localizedDescription, privacy: .public)")
 +            YEN.logger.error("showWindow failed: \(error.localizedDescription, privacy: .public)")

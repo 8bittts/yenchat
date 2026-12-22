@@ -252,6 +252,12 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             c.isBackgroundOpaque = parentController.isBackgroundOpaque
         }
 
+        // Full screen fills the display the window is on, so go to the parent's first.
+        if let screen = parent?.screen {
+            c.window?.setFrameOrigin(screen.visibleFrame.origin)
+            c.window?.center()
+        }
+
         if let parent, parent.yenIsEffectivelyFullscreen {
             // If our previous window was fullscreen then we want our new window to
             // be fullscreen. This behavior actually doesn't match the native tabbing
@@ -360,16 +366,18 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         c.showWindowSafely(self)
         c.scheduleInitialPresentation {
             if let window = c.window {
+                let target = position.flatMap { NSScreen.at($0) }
+
                 // If we have a tree size, resize the window's content to match
                 if let treeSize, treeSize.width > 0, treeSize.height > 0 {
                     window.setContentSize(treeSize)
-                    window.constrainToScreen()
+                    window.constrainToScreen(target)
                 }
 
                 if !window.yenIsEffectivelyFullscreen {
                     if let position {
                         window.setFrameTopLeftPoint(position)
-                        window.constrainToScreen()
+                        window.constrainToScreen(target)
                     } else {
                         let hasFixedPos = c.derivedConfig.windowPositionX != nil && c.derivedConfig.windowPositionY != nil
                         Self.applyCascade(to: window, from: parent, hasFixedPos: hasFixedPos)

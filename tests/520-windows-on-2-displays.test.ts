@@ -504,9 +504,10 @@ final class Controller {
     let derivedConfig = Config(), window: NSWindow?
     init(_ window: NSWindow) { self.window = window }
     static func applyCascade(to: NSWindow, from: NSWindow?, hasFixedPos: Bool) {}
+    func scheduleInitialPresentation(_ present: () -> Void) { present() }
     static func present(_ c: Controller, treeSize: CGSize?, position: NSPoint?) {
         let parent: NSWindow? = nil
-${lines(newWindowCode, "            if let window = c.window {\n                // If we have a tree size", "        }\n\n        // Setup our undo")}
+${lines(newWindowCode, "        c.scheduleInitialPresentation {\n            if let window", "        // Setup our undo")}
     }
 }`,
 		],
