@@ -265,7 +265,9 @@ struct SettingsConfigMergeTests {
         ("copy-on-select", "false", "false"),
         ("copy-on-select", "true", "both"),
         ("copy-on-select", "CLIPBOARD", "both"),
-        ("copy-on-select", "invalid", "false"),
+        // Neither value copies to the clipboard that every app reads.
+        ("copy-on-select", "none", "false"),
+        ("copy-on-select", "primary", "false"),
         ("scrollbar", "NEVER", "never"),
         ("scrollbar", "legacy", "system"),
         ("notify-on-command-finish", "UnFocused", "unfocused"),
