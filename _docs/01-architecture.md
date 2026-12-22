@@ -221,7 +221,7 @@ So a peer running either app needs an ordinary ssh server, which on macOS is Rem
 `RemoteHostsStore.shared` (`Sessions/RemoteHostsStore.swift`, main actor) holds the `TailscaleStatus`, the peers and each peer's `PeerState`: `loading` before its first listing, `offline` when Tailscale reports it offline, else `listed(RemoteSessionList)`.
 YEN never runs the Tailscale CLI or ssh for discovery at launch or in the background.
 - A Hosts surface calls `surfaceDidAppear` when it shows and `surfaceDidDisappear` when it hides.
-  The tab sidebar's Hosts section is a Hosts surface only while it is expanded and its sidebar is on screen (`TabSidebarController.transientPanelShowsHosts`, `DockedTabSidebarModel.railShowsHosts`).
+  The tab sidebar's Hosts section is a Hosts surface only while it is expanded and its sidebar is on screen (`TabSidebarController.transientPanelShowsHosts`, `DockedTabSidebarModel.isShowing`).
   In the command palette that is Hosts intent, not the palette itself: the palette is a Hosts surface only while its query passes `RemoteHostsIntent` (a word that starts `hosts` with at least three characters, or the whole word `remote`, `ssh` or `tailscale`; `rem` or `tail` on the way to `remove` or another command does not count).
   Opening the palette for anything else starts nothing.
 - The first visible surface refreshes when the last refresh started 30 seconds ago or more, then a 30-second timer refreshes while any surface stays visible.

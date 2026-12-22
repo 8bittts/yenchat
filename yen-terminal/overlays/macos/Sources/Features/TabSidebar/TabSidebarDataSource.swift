@@ -40,7 +40,8 @@ struct TabSidebarStatusSignal: Equatable {
 
 struct TabSidebarItem: Identifiable, Equatable {
     let id: ObjectIdentifier
-    let window: NSWindow
+    /// Weak, because a rail off screen keeps its rows after a tab closes.
+    weak var window: NSWindow?
     let title: String
     let shortcut: String?
     let color: TerminalTabColor
@@ -85,8 +86,8 @@ class TabSidebarDataSource: NSObject, ObservableObject {
         tabs = updatedTabs
     }
 
-    func switchToTab(_ window: NSWindow) {
-        window.makeKeyAndOrderFront(nil)
+    func switchToTab(_ window: NSWindow?) {
+        window?.makeKeyAndOrderFront(nil)
     }
 
     func newTab() {}

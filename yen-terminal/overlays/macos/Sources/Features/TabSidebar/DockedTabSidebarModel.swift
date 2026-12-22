@@ -23,40 +23,41 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
     func attach(to window: NSWindow?) {
         hostWindow = window
         observeOcclusion(of: window)
-        syncHostsShowing()
-        observationSession.attach(to: window)
+        followScreen()
         refreshTabs()
-        restartRefreshTimerIfNeeded()
     }
 
     func setVisible(_ visible: Bool) {
         railVisible = visible
-        syncHostsShowing()
-        if visible {
-            observationSession.attach(to: hostWindow)
-            restartRefreshTimerIfNeeded()
-            refreshTabs()
-        } else {
-            stopRefreshTimer()
-            observationSession.detach()
-            updateTabsIfNeeded([])
-        }
+        followScreen()
+        if visible { refreshTabs() } else { updateTabsIfNeeded([]) }
     }
 
     override var commandTargetWindow: NSWindow? { hostWindow }
 
-    /// A rail shows its Hosts section only while its window is on screen: a
-    /// background tab, a minimized window or one on another Space is not.
-    nonisolated static func railShowsHosts(railVisible: Bool, hasWindow: Bool, windowOnScreen: Bool) -> Bool {
+    /// A rail is showing only while its window is on screen: a background
+    /// tab, a minimized window or one on another Space is not.
+    nonisolated static func isShowing(railVisible: Bool, hasWindow: Bool, windowOnScreen: Bool) -> Bool {
         railVisible && hasWindow && windowOnScreen
     }
 
-    private func syncHostsShowing() {
-        hostsSection.setShowing(Self.railShowsHosts(
+    /// Every tab of a docked window has its own rail, so a rail follows the
+    /// tabs only while it shows. A hidden one keeps its last rows, and the
+    /// session reads them again when it attaches.
+    private func followScreen() {
+        let showing = Self.isShowing(
             railVisible: railVisible,
             hasWindow: hostWindow != nil,
             windowOnScreen: hostWindow.map(isOnScreen) ?? false
-        ))
+        )
+        hostsSection.setShowing(showing)
+        stopRefreshTimer()
+        guard showing else {
+            observationSession.detach()
+            return
+        }
+        observationSession.attach(to: hostWindow)
+        startRefreshTimer()
     }
 
     private func observeOcclusion(of window: NSWindow?) {
@@ -68,7 +69,7 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
             object: window,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncHostsShowing() }
+            MainActor.assumeIsolated { self?.followScreen() }
         }
     }
 
@@ -79,7 +80,6 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
 
     private func refreshTabs(rescan: Bool = true) {
         guard let hostWindow else {
-            observationSession.detach()
             updateTabsIfNeeded([])
             return
         }
@@ -87,9 +87,7 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
         updateTabsIfNeeded(TabSidebarController.items(for: hostWindow))
     }
 
-    private func restartRefreshTimerIfNeeded() {
-        stopRefreshTimer()
-        guard hostWindow != nil else { return }
+    private func startRefreshTimer() {
         refreshTimer = Timer.scheduledTimer(
             withTimeInterval: TabSidebarController.metadataFallbackRefreshInterval,
             repeats: true

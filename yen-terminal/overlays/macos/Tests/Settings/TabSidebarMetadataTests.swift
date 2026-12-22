@@ -53,7 +53,7 @@ struct TabSidebarMetadataTests {
         show(true)
         #expect(model.tabs.map(\.title) == ["Second"])
         window.title = "Third"
-        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<200 where model.tabs.first?.title != "Third" { try await Task.sleep(for: .milliseconds(20)) }
         #expect(model.tabs.map(\.title) == ["Third"])
 
         show(false)

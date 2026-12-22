@@ -352,6 +352,7 @@ Quick Terminal and the transient Tab Sidebar share the motion contract in `_docs
 Observation, docked presentation, Git context caching, build status, and shared row data each have a separate source file.
 `TabSidebarController` coordinates the floating panel and shared metadata.
 Both presentations retain the two-second fallback tick without clearing every cached path.
+Every tab of a docked window has its own rail; one whose window is off screen (a background tab, a minimized window or another Space) keeps its last rows and does no work until it shows again.
 Canonical paths expire after 15 seconds; Git refreshes and build-status expiry remain independent of that cache.
 Surface publishers coalesce on the main run loop, and observer callbacks render without repeating the metadata scan.
 Sidebar Git reads use `GitDrawerShellClient` with optional locks disabled, a two-second timeout, and forced termination after a 200 ms grace period.

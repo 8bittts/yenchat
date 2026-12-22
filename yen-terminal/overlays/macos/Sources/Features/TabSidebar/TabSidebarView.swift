@@ -326,7 +326,7 @@ private struct TabSidebarRow: View {
 	@FocusState private var titleFieldFocused: Bool
 
 	private var controller: BaseTerminalController? {
-		tab.window.windowController as? BaseTerminalController
+		tab.window?.windowController as? BaseTerminalController
 	}
 
 	private var terminalWindow: TerminalWindow? {
@@ -526,7 +526,7 @@ private struct TabSidebarRow: View {
 
 	@ViewBuilder
 	private var rowContextMenu: some View {
-		if let controller = tab.window.windowController as? TerminalController {
+		if let controller = tab.window?.windowController as? TerminalController {
 			Button("Rename Tab…") {
 				beginRenameInteraction()
 			}
@@ -561,7 +561,7 @@ private struct TabSidebarRow: View {
 			}
 			Divider()
 			Button("Close Tab") {
-				tab.window.performClose(nil)
+				tab.window?.performClose(nil)
 			}
 		}
 	}
