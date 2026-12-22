@@ -126,8 +126,8 @@ struct TokenRecord {
         }
     }
 
-    /// One finished model request from Grok's shell log, keyed by its session. Its count uses the
-    /// same fields as a completed turn, so the requests of a finished turn add up to that turn.
+    /// One finished model request from Grok's shell log, keyed by its session. A request counts
+    /// reasoning beside its completion, so the requests of a finished turn add up to that turn.
     static func grokRequest(_ bytes: Data, day: DateInterval) -> Self? {
         guard let data = object(bytes, containing: "\"shell.turn.inference_done\""),
               data["msg"] as? String == "shell.turn.inference_done", let session = text(data["sid"]),
@@ -183,7 +183,8 @@ struct TokenRecord {
         guard stamp >= day.start, stamp < day.end else { return [] }
         let request = prompt ?? text(params["sessionId"]) ?? id
         func record(_ bag: Object, message: String) -> Self {
-            let output = number(bag["outputTokens"]) + number(bag["reasoningTokens"])
+            // A turn's output already holds its reasoning.
+            let output = number(bag["outputTokens"])
             return Self(key: key(message, request), count: max(number(bag["inputTokens"]), number(bag["cachedReadTokens"])) + output,
                         output: output, day: localDay(stamp), hour: localHour(stamp))
         }
