@@ -340,7 +340,6 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 					"utf8",
 				),
 			);
-		copy(root, "scripts/lib/non-concurrency-warning-allowlist.txt");
 		if (log !== null) write(join(root, "build.log"), log);
 		return shell(
 			root,

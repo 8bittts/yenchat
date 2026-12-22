@@ -21,7 +21,6 @@ removed-gh-guard
 regression-tests
 xcode-regression
 privileged-surface
-non-concurrency-allowlist
 theme-manifest
 view-modifier-lint
 overlay-recurrence

@@ -28,7 +28,6 @@ cd "$REPO_ROOT"
 source "$REPO_ROOT/scripts/lib/version-utils.sh"
 source "$REPO_ROOT/scripts/lib/privileged-surface-utils.sh"
 source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
-source "$REPO_ROOT/scripts/lib/non-concurrency-utils.sh"
 source "$REPO_ROOT/scripts/lib/gate-receipt.sh"
 
 if [ "$NATIVE_SLICE_ONLY" -eq 1 ]; then
@@ -531,29 +530,6 @@ else
     fi
     rm -f "$SURFACE_SNAPSHOT"
 fi
-
-# ============================================================================
-# Check 12: Non-Concurrency Warning Allowlist Metadata
-# ============================================================================
-
-NON_CONCURRENCY_ALLOWLIST_FILE="$REPO_ROOT/scripts/lib/non-concurrency-warning-allowlist.txt"
-NON_CONCURRENCY_ALLOWLIST_REVIEW_DEADLINE="${YEN_NON_CONCURRENCY_ALLOWLIST_REVIEW_DEADLINE:-2026-10-30}"
-
-NON_CONCURRENCY_FINDINGS_FILE=$(mktemp)
-validate_non_concurrency_allowlist_metadata \
-    "$NON_CONCURRENCY_ALLOWLIST_FILE" \
-    "$NON_CONCURRENCY_FINDINGS_FILE" \
-    "$NON_CONCURRENCY_ALLOWLIST_REVIEW_DEADLINE"
-
-NON_CONCURRENCY_FINDINGS_COUNT=$(wc -l < "$NON_CONCURRENCY_FINDINGS_FILE" | tr -d '[:space:]')
-if [ "$NON_CONCURRENCY_FINDINGS_COUNT" -gt 0 ]; then
-    NON_CONCURRENCY_SUMMARY=$(head -n 5 "$NON_CONCURRENCY_FINDINGS_FILE" | tr '\n' ' ' | sed 's/[[:space:]]\+/ /g')
-    fail "Non-concurrency warning allowlist metadata/review gate failed: $NON_CONCURRENCY_SUMMARY"
-fi
-NON_CONCURRENCY_ENTRIES=$(grep -cv '^[[:space:]]*\(#\|$\)' "$NON_CONCURRENCY_ALLOWLIST_FILE" 2>/dev/null || true)
-[ -n "$NON_CONCURRENCY_ENTRIES" ] || NON_CONCURRENCY_ENTRIES=0
-gate_unit_ran non-concurrency-allowlist "entries=$NON_CONCURRENCY_ENTRIES findings=$NON_CONCURRENCY_FINDINGS_COUNT"
-rm -f "$NON_CONCURRENCY_FINDINGS_FILE"
 
 # ============================================================================
 # Check 14: Curated Theme Manifest Gate

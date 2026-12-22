@@ -69,34 +69,6 @@ append_finding() {
     fi
 }
 
-filter_non_concurrency_allowlist() {
-    local findings="$1"
-    local allowlist_file="$2"
-    local regex
-
-    if [ -z "$findings" ]; then
-        printf "%s" ""
-        return 0
-    fi
-
-    if [ ! -f "$allowlist_file" ]; then
-        printf "%s" "$findings"
-        return 0
-    fi
-
-    while IFS= read -r regex || [ -n "$regex" ]; do
-        case "$regex" in
-            ""|\#*)
-                continue
-                ;;
-        esac
-        findings=$(echo "$findings" | grep -Ev -- "$regex" || true)
-    done < "$allowlist_file"
-
-    findings=$(echo "$findings" | sed '/^[[:space:]]*$/d' || true)
-    printf "%s" "$findings"
-}
-
 evaluate_gate_findings() {
     local gate_name="$1"
     local mode="$2"
@@ -162,7 +134,6 @@ run_concurrency_log_gate() {
     fi
 
     findings=$(grep -E "warning:.*(main actor-isolated|nonisolated context|Sendable|global actor|asynchronous alternative function)" "$log_file" || true)
-    findings=$(filter_non_concurrency_allowlist "$findings" "$NON_CONCURRENCY_WARNING_ALLOWLIST_FILE")
 
     evaluate_gate_findings "macOS concurrency diagnostics" "$mode" "$findings"
 }
@@ -190,7 +161,6 @@ run_app_intents_log_gate() {
     fi
 
     app_intents_warnings=$(grep -E "warning:.*Metadata extraction skipped.*AppIntents.framework dependency found|Sources/Features/App Intents/.*(warning:|error:)" "$log_file" || true)
-    app_intents_warnings=$(filter_non_concurrency_allowlist "$app_intents_warnings" "$NON_CONCURRENCY_WARNING_ALLOWLIST_FILE")
     if [ -n "$app_intents_warnings" ]; then
         findings=$(append_finding "$findings" "$app_intents_warnings")
     fi
@@ -200,10 +170,6 @@ run_app_intents_log_gate() {
 
 validate_gate_mode "$CONCURRENCY_GATE_MODE" || exit 1
 validate_gate_mode "$APP_INTENTS_GATE_MODE" || exit 1
-if [ ! -f "$NON_CONCURRENCY_WARNING_ALLOWLIST_FILE" ]; then
-    echo "  ERROR: non-concurrency warning allowlist file not found: $NON_CONCURRENCY_WARNING_ALLOWLIST_FILE"
-    exit 1
-fi
 echo "  Running App Intents source guardrails..."
 if ! run_app_intents_source_guardrails "$APP_INTENTS_GATE_MODE"; then
     exit 1

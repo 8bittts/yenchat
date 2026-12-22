@@ -31,7 +31,7 @@ No manual action is required, but this can still be run explicitly:
 bash $HOME/Documents/yenchat/scripts/02-sync-versions.sh
 ```
 
-## Step 4: Verify Components (16 declared units)
+## Step 4: Verify Components (15 declared units)
 
 ```bash
 set -o pipefail; YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 | tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out
@@ -51,10 +51,9 @@ Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-c
 9. Removed GitHub CLI guard
 10. Overlay + workspace + CLI alias regression tests, plus the process and gate guardrail suites (`bun test tests/35-yazi-config.test.ts tests/45-overlay-patching.test.ts tests/259-shell-integration-contracts.test.ts tests/46 tests/119 tests/120 tests/123 tests/124 tests/127 tests/145 tests/169 tests/171`) plus a targeted `xcodebuild` slice for the command-palette, Settings and utility-window suites, which `always` forces
 11. Privileged-action surface baseline
-12. Non-concurrency warning allowlist
-13. Curated theme manifest gate
-14. SwiftUI view-modifier hygiene (`scripts/41-lint-swift-view-modifiers.sh`)
-15. Overlay recurrence gates for non-DEBUG prints, timer tolerance, warning-only god-file line counts, and the preparation script's Python heredoc inventory (`scripts/42-lint-overlay-recurrence-gates.sh`)
+12. Curated theme manifest gate
+13. SwiftUI view-modifier hygiene (`scripts/41-lint-swift-view-modifiers.sh`)
+14. Overlay recurrence gates for non-DEBUG prints, timer tolerance, warning-only god-file line counts, and the preparation script's Python heredoc inventory (`scripts/42-lint-overlay-recurrence-gates.sh`)
 
 Exit 0 required to proceed.
 
