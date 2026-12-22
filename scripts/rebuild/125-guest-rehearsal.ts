@@ -71,6 +71,7 @@ import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 import {
 	baseCheckScript,
 	baseScript,
+	desktopScript,
 	REHEARSAL_BASE,
 } from "./lib/rehearsal-base";
 import {
@@ -337,8 +338,18 @@ function prepareBase(target: string): void {
 	bootGuest(target, REHEARSAL_BASE);
 	const got = step([], target, REHEARSAL_BASE, "rh-base", baseScript(), 120);
 	stopGuest(target, REHEARSAL_BASE);
+	bootGuest(target, REHEARSAL_BASE);
+	const shown = step(
+		[],
+		target,
+		REHEARSAL_BASE,
+		"rh-base-desktop",
+		desktopScript(),
+		120,
+	);
+	stopGuest(target, REHEARSAL_BASE);
 	console.log(
-		`RAN|guest-rehearsal|base=${REHEARSAL_BASE} root_key=${got.get("root_key")} setup_assistant=${got.get("setup_assistant")} trusted=no, a person does that`,
+		`RAN|guest-rehearsal|base=${REHEARSAL_BASE} root_key=${got.get("root_key")} desktop=${shown.get("desktop")} trusted=no, a person does that`,
 	);
 }
 

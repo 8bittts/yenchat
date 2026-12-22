@@ -565,7 +565,7 @@ bun scripts/rebuild/18-guest-setup.ts --ssh <target> --instance <name> --kicksta
 - `limactl start` can time out on the boot scripts while the guest is fine; `18 --kickstart` finishes the boot.
 - Keep the template's display, because a guest without one never logs in.
 - The guest window comes to the front of the second Mac's screen when it starts.
-- Setup Assistant stays in front in the baseline, because `MiniBuddyLaunch` in the user's `com.apple.loginwindow` preferences opens it at each login; `125 --base prepare` clears that key in `yen-rh-base` only.
+- Setup Assistant stays in front in the baseline, because `MiniBuddyLaunch` in the user's `com.apple.loginwindow` preferences and the reopening of apps each start it at login; `125 --base prepare` turns both off in `yen-rh-base` only, then restarts it and fails unless the desktop is clear.
 - `screencapture` fails in the guest without a grant; `limactl screenshot` captures it from the host.
 - Run one guest at a time on a Mac with little memory.
 
@@ -745,7 +745,7 @@ The command can end with a `fatal` line about the `running` status; go on when t
 - See: a Terminal window, and a macOS dialog that asks for a password to change the Certificate Trust Settings.
 - Do: give that password and confirm; if macOS asks for the login keychain too, it is the same password.
 - See: `TRUSTED. Close this window.` in Terminal.
-- Do: quit TextEdit, because a guest that stops with the password open can show it again in each clone.
+- Do: quit TextEdit, because a saved window could show the password again in a clone.
 - If you see `NOT TRUSTED` or another dialog, write it down, cancel, and stop here.
 
 `125 --base finish --ssh <target>` then checks the trust and stops the guest; it fails while macOS does not trust the certificate or TextEdit still runs.

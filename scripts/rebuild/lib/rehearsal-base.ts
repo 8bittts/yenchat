@@ -20,9 +20,11 @@ fi`;
 
 const ROOT_KEY = `echo "root_key=$([ -e "${REHEARSAL_CA}/root.key" ] && echo present || echo absent)"`;
 
-// loginwindow opens Setup Assistant at each login while this key is set, whatever
-// the `DidSee` keys of `18-guest-setup.ts` say.
-const DESKTOP = `defaults write com.apple.loginwindow MiniBuddyLaunch -bool false
+// loginwindow opens Setup Assistant at a login for 2 reasons, whatever the `DidSee`
+// keys of `18-guest-setup.ts` say: this launch key, and the reopening of each app
+// that ran at the last shutdown. Setup Assistant sets the key again when it runs.
+const DESKTOP = `defaults write com.apple.loginwindow LoginwindowLaunchesRelaunchApps -bool false
+defaults write com.apple.loginwindow MiniBuddyLaunch -bool false
 [ "$(defaults read com.apple.loginwindow MiniBuddyLaunch)" = 0 ] || { echo "setup_assistant=on"; exit 1; }
 echo "setup_assistant=off"`;
 
@@ -43,10 +45,22 @@ echo "marker=rh-base"
 `;
 }
 
+/** Whether the restarted base shows its desktop; Setup Assistant starts after the Dock. */
+export function desktopScript(): string {
+	return `set -e
+pgrep -x Dock > /dev/null || { echo "desktop=no Dock"; exit 1; }
+sleep 15
+found=0; pgrep -x "Setup Assistant" > /dev/null || found=$?
+[ "$found" = 1 ] || { echo "desktop=covered, pgrep exited $found"; exit 1; }
+echo "desktop=clear"
+echo "marker=rh-base-desktop"
+`;
+}
+
 /**
  * Whether macOS accepts the certificate for `yen.chat` by its own trust settings.
- * A TextEdit that still runs can reopen the password in each clone, whose
- * pictures go to the host.
+ * A TextEdit that still runs can keep the password in a saved window, and the
+ * pictures of a clone go to the host.
  */
 export function baseCheckScript(): string {
 	return `set -e
