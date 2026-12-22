@@ -3,8 +3,8 @@ import Foundation
 import Testing
 @testable import YEN
 
-private struct DummyTerminalRestorableState: TerminalRestorable, Equatable {
-    static var version: Int { TerminalRestorableState.version }
+private struct SavedValue: TerminalRestorable, Equatable {
+    static var version: Int { 5 }
 
     let value: Int
 
@@ -12,7 +12,7 @@ private struct DummyTerminalRestorableState: TerminalRestorable, Equatable {
         self.value = value
     }
 
-    init(copy other: DummyTerminalRestorableState) {
+    init(copy other: SavedValue) {
         self.value = other.value
     }
 }
@@ -20,127 +20,64 @@ private struct DummyTerminalRestorableState: TerminalRestorable, Equatable {
 @MainActor
 @Suite(.serialized)
 struct TerminalRestorableVersionTests {
-    // Live terminal controllers spawn login shells. Retain them for the
-    // serialized suite instead of tearing windows down per test, which can
-    // restart the Swift Testing host mid-run.
-    private static var retainedControllers: [TerminalController] = []
+    // Closing a live window in a test can restart the test host.
+    private static var retainedController: TerminalController?
 
-    private var priorSupportedVersion: Int {
-        max(1, DummyTerminalRestorableState.version - 1)
+    /// State saved without a version reads as version 0.
+    @Test(arguments: [(0, false), (1, true), (4, true), (5, true), (6, false)])
+    func stateOfThisVersionOrAnOlderOneIsRestored(codedVersion: Int, isRestored: Bool) {
+        let state = SavedValue(value: 42)
+        #expect(decode(state, codedVersion: codedVersion) == (isRestored ? state : nil))
     }
 
-    @Test func supportsCurrentAndOlderVersions() {
-        #expect(DummyTerminalRestorableState.supportsCodedVersion(DummyTerminalRestorableState.version))
-        #expect(DummyTerminalRestorableState.supportsCodedVersion(priorSupportedVersion))
-        #expect(DummyTerminalRestorableState.supportsCodedVersion(1))
-    }
-
-    @Test func rejectsZeroAndFutureVersions() {
-        #expect(!DummyTerminalRestorableState.supportsCodedVersion(0))
-        #expect(!DummyTerminalRestorableState.supportsCodedVersion(DummyTerminalRestorableState.version + 1))
-    }
-
-    @Test func coderInitDecodesOlderVersionPayload() {
-        let payload = DummyTerminalRestorableState(value: 42)
-        let decoded = decode(payload, codedVersion: priorSupportedVersion)
-
-        #expect(decoded == payload)
-    }
-
-    @Test func coderInitRejectsFutureVersionPayload() {
-        let payload = DummyTerminalRestorableState(value: 99)
-        let decoded = decode(payload, codedVersion: DummyTerminalRestorableState.version + 1)
-
-        #expect(decoded == nil)
-    }
-
-    @Test func quickTerminalRestorableStateDecodesOlderPayloadAndKeepsEnvironmentMarker() {
-        let payload = QuickTerminalRestorableState(
-            focusedSurface: nil,
-            surfaceTree: .init(),
-            screenStateEntries: [:],
-            splitPaneLabels: ["pane": "Scratch"]
-        )
-        let decoded = decode(payload, codedVersion: max(1, QuickTerminalRestorableState.version - 1))
-
-        #expect(decoded?.splitPaneLabels?["pane"] == "Scratch")
-        #expect(decoded?.baseConfig?.environmentVariables["YEN_QUICK_TERMINAL"] == "1")
-    }
-
-    @Test func quickTerminalRestorableStateKeepsTheSizePerDisplay() {
-        let displayID = UUID()
-        let entry = QuickTerminalScreenStateCache.DisplayEntry(
-            frame: NSRect(x: 0, y: 800, width: 1800, height: 400),
-            screenSize: CGSize(width: 1800, height: 1200),
-            scale: 2,
-            lastSeen: Date()
-        )
+    @Test func theQuickTerminalKeepsItsLabelsAndItsSizePerDisplay() throws {
+        let display = UUID()
+        let frame = NSRect(x: 0, y: 800, width: 1800, height: 400)
         let state = QuickTerminalRestorableState(
             focusedSurface: nil,
             surfaceTree: .init(),
-            screenStateEntries: [displayID: entry]
+            screenStateEntries: [display: .init(
+                frame: frame, screenSize: CGSize(width: 1800, height: 1200), scale: 2, lastSeen: Date()
+            )],
+            splitPaneLabels: ["pane": "Scratch"]
         )
+        let restored = try #require(decode(state, codedVersion: QuickTerminalRestorableState.version - 1))
 
-        let restored = QuickTerminalRestorableState(copy: state)
-
-        #expect(restored.screenStateEntries[displayID]?.frame == entry.frame)
+        #expect(restored.splitPaneLabels == ["pane": "Scratch"])
+        #expect(restored.screenStateEntries[display]?.frame == frame)
+        #expect(restored.baseConfig?.environmentVariables["YEN_QUICK_TERMINAL"] == "1")
     }
 
-    @Test func terminalRestorableStateCapturesSplitPaneLabels() {
-        guard let appDelegate = NSApp.delegate as? AppDelegate else {
-            Issue.record("Expected AppDelegate-backed test host.")
-            return
-        }
-
-        let controller = TerminalController(appDelegate.yen)
-        Self.retainedControllers.append(controller)
-
-        guard let surface = controller.surfaceTree.first else {
-            Issue.record("Expected initial terminal surface.")
-            return
-        }
-
-        surface.splitPaneLabelState.setLabel("Scratch")
-
-        let payload = TerminalRestorableState(from: controller)
-        let decoded = decode(payload, codedVersion: TerminalRestorableState.version)
-
-        #expect(decoded?.splitPaneLabels?[surface.id.uuidString] == "Scratch")
-    }
-
-    @Test func terminalRestorableStateCapturesTitleOverride() {
-        guard let appDelegate = NSApp.delegate as? AppDelegate else {
-            Issue.record("Expected AppDelegate-backed test host.")
-            return
-        }
-
-        let controller = TerminalController(appDelegate.yen)
-        Self.retainedControllers.append(controller)
-
-        controller.titleOverride = "Build Logs"
-
-        let payload = TerminalRestorableState(from: controller)
-        let decoded = decode(payload, codedVersion: TerminalRestorableState.version)
-
-        #expect(decoded?.titleOverride == "Build Logs")
-    }
-
-    @Test func terminalRestorableStateCapturesTheRoomForTheDockedSidebar() throws {
-        guard let appDelegate = NSApp.delegate as? AppDelegate else {
-            Issue.record("Expected AppDelegate-backed test host.")
-            return
-        }
-
-        let controller = TerminalController(appDelegate.yen)
-        Self.retainedControllers.append(controller)
+    @Test func aWindowKeepsItsLabelsItsTitleAndTheRoomForTheDockedSidebar() throws {
+        let app = try #require(NSApp.delegate as? AppDelegate)
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 600"
+        let controller = TerminalController(app.yen, withBaseConfig: config)
+        Self.retainedController = controller
+        let pane = try #require(controller.surfaceTree.first)
         let room = DockedSidebarWindowExpansion(widthDelta: 300, originShift: 120)
-
+        pane.splitPaneLabelState.setLabel("Scratch")
+        controller.titleOverride = "Build Logs"
         try #require(controller.terminalViewContainer).dockedSidebarWindowExpansion = room
 
-        let payload = TerminalRestorableState(from: controller)
-        let decoded = decode(payload, codedVersion: TerminalRestorableState.version)
+        let restored = try savedAndReadWithoutPanes(TerminalRestorableState(from: controller))
 
-        #expect(decoded?.dockedSidebarExpansion == room)
+        #expect(restored.splitPaneLabels == [pane.id.uuidString: "Scratch"])
+        #expect(restored.titleOverride == "Build Logs")
+        #expect(restored.dockedSidebarExpansion == room)
+    }
+
+    /// Reading a pane tree starts every pane in it with the login shell, and with persistent
+    /// sessions on it reattaches their sessions, so this reads the state with an empty tree.
+    private func savedAndReadWithoutPanes(_ state: TerminalRestorableState) throws -> TerminalRestorableState {
+        let saved = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state))
+        var fields = try #require(saved as? [String: Any])
+        let noPanes = try JSONEncoder().encode(SplitTree<YEN.SurfaceView>())
+        fields["surfaceTree"] = try JSONSerialization.jsonObject(with: noPanes)
+        let read = try JSONDecoder().decode(
+            TerminalRestorableState.self, from: JSONSerialization.data(withJSONObject: fields)
+        )
+        return TerminalRestorableState(copy: read)
     }
 
     private func decode<Restorable: TerminalRestorable>(
