@@ -1,6 +1,7 @@
 #!/bin/bash
 # eval-phase.sh — Machine-evaluable pass/fail per phase
 # Usage:
+#   eval-phase.sh begin <skill>
 #   eval-phase.sh check <skill> <check_id> <description> <command...>
 #   eval-phase.sh summary <skill>
 #

@@ -52,9 +52,9 @@ Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-c
 10. Overlay + workspace + CLI alias regression tests, plus the process and gate guardrail suites (`bun test tests/35-yazi-config.test.ts tests/45-overlay-patching.test.ts tests/259-shell-integration-contracts.test.ts tests/46 tests/119 tests/120 tests/123 tests/124 tests/127 tests/145 tests/169 tests/171`) plus a targeted `xcodebuild` slice for the command-palette, Settings and utility-window suites, which `always` forces
 11. Privileged-action surface baseline
 12. Non-concurrency warning allowlist
-14. Curated theme manifest gate
-15. SwiftUI view-modifier hygiene (`scripts/41-lint-swift-view-modifiers.sh`)
-16. Overlay recurrence gates for non-DEBUG prints, timer tolerance, warning-only god-file line counts, and the preparation script's Python heredoc inventory (`scripts/42-lint-overlay-recurrence-gates.sh`)
+13. Curated theme manifest gate
+14. SwiftUI view-modifier hygiene (`scripts/41-lint-swift-view-modifiers.sh`)
+15. Overlay recurrence gates for non-DEBUG prints, timer tolerance, warning-only god-file line counts, and the preparation script's Python heredoc inventory (`scripts/42-lint-overlay-recurrence-gates.sh`)
 
 Exit 0 required to proceed.
 
@@ -105,7 +105,7 @@ Timing receipt: `build-release.sh` ends with one `TIMING|build-release|01-prefli
 With `--build-only`, step 9 only verifies the ad hoc signature; the Package step runs `finalize-build.sh`, which prints `TIMING|finalize-build|...` for its phases, and the notarization line carries the seconds from submission to a valid staple.
 Quote these lines for the Step 12 Build Time; they are the only durations a release log holds.
 
-Milestone notifications: `scripts/lib/zip-notify.sh` posts macOS notifications (via the `com.yenchat.yen.buildNotification` DistributedNotification that YEN.app forwards to Notification Center) at major sections only — Build started (step 7), App verified (after step 8), Notarized, Release complete, and Release FAILED on packaging abort. Best-effort and never fail the build; silently dropped if YEN.app is not running. Disable with `YEN_ZIP_NOTIFY=off`. Per-command completion notifications remain owned by `.claude/hooks/notify-complete.sh`.
+Milestone notifications: `scripts/lib/zip-notify.sh` posts macOS notifications (via the `com.yenchat.yen.buildNotification` DistributedNotification that YEN.app forwards to Notification Center) at major sections only — Build started (step 6), App verified (after step 8), Notarized, Release files ready (after the Package step), Release complete, and Release FAILED on packaging abort. Best-effort and never fail the build; silently dropped if YEN.app is not running. Disable with `YEN_ZIP_NOTIFY=off`. Per-command completion notifications remain owned by `.claude/hooks/notify-complete.sh`.
 
 Toolchain hardening (Zig version check, `YEN_SKIP_ZIG_VERSION_CHECK=1`; stable Xcode policy, `YEN_ALLOW_PRERELEASE_XCODE=1`; SDK linker probe, `YEN_SKIP_ZIG_SDK_WORKAROUND=1`) is automatic inside `build-release.sh` and described once in `SKILL.md` -> Release Preflight Gates.
 
