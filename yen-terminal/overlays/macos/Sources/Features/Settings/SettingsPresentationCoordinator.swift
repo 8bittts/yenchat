@@ -1,82 +1,37 @@
-import AppKit
+import Foundation
 
-@MainActor
-enum SettingsPresentationRefreshReason: Equatable {
-    case initialPresentation
-    case reopenHiddenWindow
-    case retargetVisibleWindow
-    case refocusVisibleWindow
-
-    var requiresFullRefresh: Bool {
-        switch self {
-        case .initialPresentation, .reopenHiddenWindow:
-            return true
-        case .retargetVisibleWindow, .refocusVisibleWindow:
-            return false
-        }
-    }
-}
-
+/// Fills an opening Settings window one run-loop turn after it shows, so the
+/// window appears before the config read. A close cancels the refresh.
 @MainActor
 final class SettingsPresentationCoordinator {
-    private var pendingRefreshGeneration: UInt64?
-    private var refreshTaskGeneration: UInt64 = 0
+    private var generation: UInt64 = 0
+    private(set) var hasRefreshTask = false
 
 #if DEBUG
     private(set) var scheduledRefreshCount = 0
 #endif
 
-    func presentationReason(
-        createdWindow: Bool,
-        windowWasVisible: Bool,
-        requestedPane: SettingsPane?
-    ) -> SettingsPresentationRefreshReason {
-        if createdWindow {
-            return .initialPresentation
-        }
-        if windowWasVisible {
-            return requestedPane == nil ? .refocusVisibleWindow : .retargetVisibleWindow
-        }
-        return .reopenHiddenWindow
-    }
-
-    func scheduleRefreshIfNeeded(
-        for reason: SettingsPresentationRefreshReason,
-        isWindowVisible: @escaping @MainActor () -> Bool,
-        refresh: @escaping @MainActor () -> Void
-    ) {
-        guard reason.requiresFullRefresh else { return }
-
+    func scheduleRefresh(_ refresh: @escaping @MainActor () -> Void) {
 #if DEBUG
         scheduledRefreshCount += 1
 #endif
-        cancelRefresh()
-        refreshTaskGeneration &+= 1
-        let generation = refreshTaskGeneration
-        pendingRefreshGeneration = generation
+        generation &+= 1
+        let scheduledGeneration = generation
+        hasRefreshTask = true
         RunLoop.main.perform { [weak self] in
             MainActor.assumeIsolated {
-                guard let self,
-                      self.pendingRefreshGeneration == generation else { return }
-                defer {
-                    if self.pendingRefreshGeneration == generation {
-                        self.pendingRefreshGeneration = nil
-                    }
-                }
-
-                guard isWindowVisible() else { return }
+                guard let self, self.hasRefreshTask, self.generation == scheduledGeneration else { return }
                 refresh()
+                if self.generation == scheduledGeneration {
+                    self.hasRefreshTask = false
+                }
             }
         }
         CFRunLoopWakeUp(CFRunLoopGetMain())
     }
 
     func cancelRefresh() {
-        pendingRefreshGeneration = nil
-    }
-
-    var hasRefreshTask: Bool {
-        pendingRefreshGeneration != nil
+        hasRefreshTask = false
     }
 
 #if DEBUG

@@ -249,12 +249,6 @@ final class SettingsController: PermissionRefreshing {
     // declaration.
     var backgroundImageScope: BackgroundImageScope = BackgroundImageScopePreferences.scope() {
         didSet {
-            if canonicalizeIfNeeded(\.backgroundImageScope, normalize: {
-                BackgroundImageScope.normalized(
-                    rawValue: $0.rawValue,
-                    fallback: BackgroundImageScopePreferences.defaultScope
-                )
-            }) { return }
             guard backgroundImageScope != oldValue else { return }
             if !suppressWorkspacePreferencePersistence {
                 storeWorkspacePreference(\.backgroundImageScope)
@@ -892,10 +886,6 @@ final class SettingsController: PermissionRefreshing {
     @ObservationIgnored private var suppressWindowBorderPersistence = false
     /// Skips controller-side reload handling for config notifications emitted by Settings itself.
     @ObservationIgnored private var pendingSelfInitiatedConfigReloadNotifications = 0
-    @ObservationIgnored private var configReloadObserver: NSObjectProtocol?
-    /// Re-reads system-owned state when YEN becomes active again, so a Login Items
-    /// approval made in System Settings shows without another edit in the panel.
-    @ObservationIgnored private var appActivationObserver: NSObjectProtocol?
     /// Single in-flight refresh task for translation language options.
     @ObservationIgnored private var dictationLanguageRefreshTask: Task<Void, Never>?
     /// Single in-flight asset preparation task for the selected translation pair.
@@ -941,7 +931,8 @@ final class SettingsController: PermissionRefreshing {
         // `copy-on-select = false` was ignored by the Scratchpad, and a saved
         // "Whole Window" background scope rendered per-split.
         loadConfigWhileHidden()
-        configReloadObserver = NotificationCenter.default.addObserver(
+        // The model lives as long as the app, so nothing removes its 2 observers.
+        _ = NotificationCenter.default.addObserver(
             forName: .yenConfigDidReload,
             object: nil,
             queue: .main
@@ -951,7 +942,7 @@ final class SettingsController: PermissionRefreshing {
                 self?.handleConfigReloadNotification()
             }
         }
-        appActivationObserver = NotificationCenter.default.addObserver(
+        _ = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
             queue: .main
@@ -1046,34 +1037,6 @@ final class SettingsController: PermissionRefreshing {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    deinit {
-        if let configReloadObserver {
-            NotificationCenter.default.removeObserver(configReloadObserver)
-        }
-        if let appActivationObserver {
-            NotificationCenter.default.removeObserver(appActivationObserver)
-        }
-        Self.removeWholeWindowBackgroundRuntimeConfigIfPresent(
-            at: Self.wholeWindowBackgroundRuntimeConfigPath(for: Self.defaultConfigPath())
-        )
-        let presentationCoordinator = presentationCoordinator
-        // GenerationalMainActorTask.cancel() is @MainActor-isolated; hop through a
-        // MainActor Task (the helpers are reference types, so capturing them keeps
-        // them alive past self's teardown). Raw Task.cancel() below is nonisolated.
-        let themeCatalog = themeCatalog
-        let deferredFontLoadTask = deferredFontLoadTask
-        let keybinds = keybinds
-        Task { @MainActor in
-            presentationCoordinator.cancelRefresh()
-            themeCatalog.cancelLoads()
-            deferredFontLoadTask.cancel()
-            keybinds.cancelScheduledReload()
-        }
-        dictationLanguageRefreshTask?.cancel()
-        dictationTranslationPreparationTask?.cancel()
-        dictationTranslationPreparationTask = nil
-    }
-
     // MARK: - Window Management
 
     func show() {
@@ -1110,20 +1073,11 @@ final class SettingsController: PermissionRefreshing {
 
         windowController.bringToFront(restoringStoredFrame: createdWindow)
 
-        let reason = presentationCoordinator.presentationReason(
-            createdWindow: createdWindow,
-            windowWasVisible: windowWasVisible,
-            requestedPane: pane
-        )
-        presentationCoordinator.scheduleRefreshIfNeeded(
-            for: reason,
-            isWindowVisible: { [weak self] in
-                self?.window?.isVisible == true
-            },
-            refresh: { [weak self] in
-                self?.performVisibleSessionRefresh()
-            }
-        )
+        guard createdWindow || !windowWasVisible else { return }
+        presentationCoordinator.scheduleRefresh { [weak self] in
+            guard let self, self.window?.isVisible == true else { return }
+            self.performVisibleSessionRefresh()
+        }
     }
 
     func hide() {
