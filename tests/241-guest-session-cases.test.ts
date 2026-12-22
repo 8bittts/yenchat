@@ -1,6 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
@@ -2143,4 +2149,31 @@ describe("what may enter a record", () => {
 		expect(historyFacts("YEN-SE-BEGIN\nshort 001")).toBeNull();
 		expect(historyFacts("short 001\nYEN-SE-END")).toBeNull();
 	});
+});
+
+test("the session home leaves each pane on the installed app's own CLI", () => {
+	const home = mkdtempSync(join(tmpdir(), "yen-session-home-"));
+	const bin = join(home, "stubs");
+	mkdirSync(bin);
+	writeFileSync(join(bin, "defaults"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+	const ran = spawnSync(
+		"/usr/bin/env",
+		[
+			"-i",
+			`HOME=${home}`,
+			`PATH=${bin}:/usr/bin:/bin`,
+			"/bin/sh",
+			"-c",
+			sessionHomeScript([], {}),
+		],
+		{ encoding: "utf8" },
+	);
+	expect([ran.status, ran.stdout.includes("marker=se-home")]).toEqual([
+		0,
+		true,
+	]);
+	const rc = readFileSync(join(home, ".zshrc"), "utf8");
+	rmSync(home, { recursive: true });
+	expect(rc).toContain(sessionsRcFragment());
+	expect(rc).not.toContain("YEN_BIN_DIR");
 });
