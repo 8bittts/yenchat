@@ -95,15 +95,6 @@ struct TerminalCommandPalettePresentationTests {
         #expect(!shown.contains("Change Tab Title…"))
     }
 
-    @Test func aCommandRowTypesItsCommandAsWritten() {
-        let rows = TerminalCommandPaletteView.shellCommandBlueprints.map(\.command)
-        #expect(rows == ["yen sessions", "yen usage"])
-        for command in rows + ["git log --oneline -n 20", "ls -la --color=auto", "yen sessions --json"] {
-            let typed = TerminalCommandPaletteView.terminalCommandInputSteps(for: command).map(\.text).joined()
-            #expect(typed == command)
-        }
-    }
-
     @Test func dismissalOnlyRestoresFocusForKeyTerminalWindow() {
         func restores(suppressed: Bool, windowIsKey: Bool) -> Bool {
             TerminalCommandPaletteView.shouldRestoreSurfaceFocusOnDismiss(

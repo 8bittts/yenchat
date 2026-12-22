@@ -130,7 +130,6 @@ struct SettingsKeyboardStateTests {
     }
 
     private func reset(_ controller: SettingsController) {
-        SettingsWindowController._testSetCloseMemoryModeOverride(nil)
         controller.hide()
         drainMainRunLoop()
         controller._testResetWindowState()

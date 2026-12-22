@@ -11,7 +11,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     nonisolated static let metadataFallbackRefreshInterval: TimeInterval = 2
     nonisolated static let metadataFallbackRefreshTolerance: TimeInterval = 0.4
     nonisolated static let panelWidth: CGFloat = 300
-    nonisolated static let defaultTransientAnimationDuration = SlidingUtilityPanel.defaultAnimationDuration
     nonisolated static let tabSidebarEnabledPreferenceKey = "com.yenchat.yen.tabSidebarEnabled"
     nonisolated static let presentationModePreferenceKey = "com.yenchat.yen.tabSidebarPresentationMode"
     nonisolated static let persistentVisiblePreferenceKey = "com.yenchat.yen.tabSidebarPersistentVisible"
@@ -227,14 +226,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private var observingWindows = false
     private var refreshTimer: Timer?
     private var escapeMonitor: Any?
-
-#if DEBUG
-    nonisolated static func transientAnimationDuration(
-        reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    ) -> TimeInterval {
-        SlidingUtilityPanel.animationDuration(reduceMotion: reduceMotion)
-    }
-#endif
 
     private override init() {
         super.init()
@@ -925,15 +916,6 @@ extension TabSidebarController {
         windowFullscreenStateDidChange(
             Notification(name: .yenNativeFullscreenTransitionDidChange, object: window)
         )
-    }
-
-    func testingReloadVisibleStateFromPreferences() {
-        currentEnabled = Self.tabSidebarEnabled
-        currentMode = Self.presentationMode
-        visible = Self.tabSidebarEnabled && currentMode == .persistent ? Self.persistentVisible : false
-        if !visible {
-            tabs = []
-        }
     }
 
     var testingObservesWindows: Bool { observingWindows }

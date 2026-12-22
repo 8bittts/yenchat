@@ -51,13 +51,7 @@ const testOnly = [
 	"travelBuildCount",
 	"glowDrawCount",
 	"cliPathOverride",
-	"terminalCommandInputSteps",
-	"transientAnimationDuration",
 	"loadThemesAsync",
-	"writeWholeWindowBackgroundRuntimeConfig",
-	"writeCurrentManagedSurfaceConfig",
-	"wholeWindowBackgroundRuntimeConfigContents",
-	"currentManagedSurfaceConfigContents",
 ];
 
 const declaration = new RegExp(

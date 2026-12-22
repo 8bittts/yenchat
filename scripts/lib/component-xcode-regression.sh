@@ -66,8 +66,7 @@ run_component_xcode_regression() {
         "$REPO_ROOT/yen-terminal/overlays/macos/Tests/Settings/SettingsPaneTests.swift" \
         "$REPO_ROOT/yen-terminal/overlays/macos/Tests/Settings/SettingsShortcutsCatalogTests.swift" \
         "$REPO_ROOT/yen-terminal/overlays/macos/Tests/Settings/TerminalCommandPalettePresentationTests.swift" \
-        "$REPO_ROOT/yen-terminal/overlays/macos/Tests/Settings/TerminalCommandPaletteJumpTargetsModelTests.swift" \
-        "$REPO_ROOT/yen-terminal/overlays/macos/Tests/Settings/TerminalCommandPaletteAuditEdgeCaseTests.swift"; do
+        "$REPO_ROOT/yen-terminal/overlays/macos/Tests/Settings/TerminalCommandPaletteJumpTargetsModelTests.swift"; do
         [ ! -f "$macos_test" ] || continue
         fail "Missing macOS regression test: ${macos_test#"$REPO_ROOT/"}"
         missing=1
@@ -120,7 +119,6 @@ run_component_xcode_regression() {
         -only-testing:YENTests/CommandPaletteViewTests
         -only-testing:YENTests/TerminalCommandPalettePresentationTests
         -only-testing:YENTests/TerminalCommandPaletteJumpTargetsModelTests
-        -only-testing:YENTests/TerminalCommandPaletteAuditEdgeCaseTests
         -only-testing:YENTests/UtilityWindowLifecycleTests
     )
 

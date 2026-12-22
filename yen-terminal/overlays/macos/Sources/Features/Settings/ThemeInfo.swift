@@ -19,7 +19,6 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
     private static let previewCacheLock = NSLock()
     private static var previewCache: [String: CachedPreviewColors] = [:]
 #if DEBUG
-    private static var previewParseCount = 0
     private static var previewParseCounts: [String: Int] = [:]
 #endif
 
@@ -89,7 +88,6 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
         previewCacheLock.lock()
         previewCache[path] = parsed
 #if DEBUG
-        previewParseCount += 1
         previewParseCounts[path, default: 0] += 1
 #endif
         previewCacheLock.unlock()
@@ -145,7 +143,6 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
     static func _testResetPreviewCache() {
         previewCacheLock.lock()
         previewCache.removeAll()
-        previewParseCount = 0
         previewParseCounts.removeAll()
         previewCacheLock.unlock()
     }
@@ -153,20 +150,6 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
     static func _testPreviewParseCount(for path: String) -> Int {
         previewCacheLock.lock()
         let count = previewParseCounts[path, default: 0]
-        previewCacheLock.unlock()
-        return count
-    }
-
-    static func _testPreviewCacheContains(path: String) -> Bool {
-        previewCacheLock.lock()
-        let containsPath = previewCache[path] != nil
-        previewCacheLock.unlock()
-        return containsPath
-    }
-
-    static var _testPreviewParseCount: Int {
-        previewCacheLock.lock()
-        let count = previewParseCount
         previewCacheLock.unlock()
         return count
     }

@@ -68,7 +68,6 @@ final class SettingsThemeCatalogStore {
     // MARK: - Scheduled Reload
 
     var hasScheduledReload: Bool { deferredLoadTask.isScheduled }
-    var hasLoadTask: Bool { loadTask != nil }
 
     private func scheduleReload() {
         deferredLoadTask.run(

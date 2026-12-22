@@ -97,11 +97,6 @@ extension TerminalCommandPaletteView {
         let command: String
     }
 
-    struct TerminalCommandInputStep: Equatable {
-        let key: YEN.Input.Key
-        let text: String
-    }
-
     static let settingsDeepLinkDefinitions: [SettingsDeepLinkDefinition] = [
         .init(
             id: "settings:appearance",
@@ -215,13 +210,4 @@ extension TerminalCommandPaletteView {
             command: "yen usage"
         ),
     ]
-
-#if DEBUG
-    static func terminalCommandInputSteps(for command: String) -> [TerminalCommandInputStep] {
-        TerminalSurfaceCommandLauncher.commandInputSteps(for: command).map {
-            TerminalCommandInputStep(key: $0.key, text: $0.text)
-        }
-    }
-#endif
-
 }

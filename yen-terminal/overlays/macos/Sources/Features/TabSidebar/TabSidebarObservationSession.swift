@@ -228,12 +228,3 @@ final class TabSidebarObservationSession {
         }
     }
 }
-
-#if DEBUG
-extension TabSidebarObservationSession {
-    func testingShouldHandle(notificationName: Notification.Name, object: Any?) -> Bool {
-        shouldHandle(notificationName: notificationName, object: object)
-    }
-}
-
-#endif

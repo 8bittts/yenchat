@@ -327,7 +327,7 @@ final class SettingsController {
             }
             window?.title = SettingsWindowFactory.title(for: selectedSettingsPane)
             handleSelectedSettingsPaneChange(from: oldValue, to: selectedSettingsPane)
-            if consumePendingKeybindReloadIfReady(isSettingsVisible: window?.isVisible == true) {
+            if keybinds.consumePendingReloadIfReady(isSettingsVisible: window?.isVisible == true) {
                 scheduleKeybindReload()
             }
         }
@@ -2179,7 +2179,7 @@ final class SettingsController {
 
     /// Snapshot the managed config as a pure `ManagedConfigDocument` value. The
     /// merge algorithm itself lives on that value type (directly unit-testable).
-    private func managedConfigDocument(unchangedKeys: Set<String> = []) -> ManagedConfigDocument {
+    private func managedConfigDocument(unchangedKeys: Set<String>) -> ManagedConfigDocument {
         ManagedConfigDocument(
             settings: buildSettingsList().map { ManagedConfigDocument.Entry(key: $0.0, value: $0.1) },
             hasSelectedTheme: !selectedTheme.isEmpty,
@@ -2496,13 +2496,6 @@ final class SettingsController {
         keybinds.consumeConfigReload(isSettingsVisible: isSettingsVisible)
     }
 
-    /// Consume a deferred keybind reload when the Shortcuts pane is visible and recorder is idle.
-    /// Returns true when the caller should invoke `loadKeybinds()` now.
-    @discardableResult
-    func consumePendingKeybindReloadIfReady(isSettingsVisible: Bool) -> Bool {
-        keybinds.consumePendingReloadIfReady(isSettingsVisible: isSettingsVisible)
-    }
-
     /// Load keybind entries from static catalog, applying any user overrides from config.yen.
     func loadKeybinds() {
         keybinds.load()
@@ -2626,10 +2619,6 @@ extension SettingsController {
         window != nil
     }
 
-    var _testSettingsPaneScrollView: NSScrollView? {
-        settingsPaneScrollViewForTesting()
-    }
-
     var _testStoredWindowFrame: NSRect? {
         windowController.storedFrame
     }
@@ -2644,10 +2633,6 @@ extension SettingsController {
 
     var _testHasDeferredThemeLoadTask: Bool {
         themeCatalog.hasScheduledReload
-    }
-
-    var _testHasThemeCatalogLoadTask: Bool {
-        themeCatalog.hasLoadTask
     }
 
     var _testHasDeferredFontLoadTask: Bool {
@@ -2672,10 +2657,6 @@ extension SettingsController {
 
     var _testHasPendingNotificationPreview: Bool {
         soundPreview.isPending
-    }
-
-    var _testResolvedActiveThemePath: String? {
-        activeThemeInfo?.path
     }
 
     func _testSetThemeCatalogPaths(
@@ -2754,12 +2735,6 @@ extension SettingsController {
         themeCatalog.refreshResolvedActiveThemeInfo()
     }
 
-    func mergedManagedConfigForTesting(existingContents: String) -> String {
-        let existingLines = ManagedConfigDocument.lines(of: existingContents)
-        return managedConfigDocument().merged(intoExistingLines: existingLines)
-            .joined(separator: "\n")
-    }
-
     func resetKeybindReloadStateForTesting() {
         keybinds.endVisibleSession()
         keybinds.cancelScheduledReload()
@@ -2786,31 +2761,6 @@ extension SettingsController {
 
     static func _testSetConfigPathOverride(_ path: String?) {
         testConfigPathOverride = path
-    }
-
-    private func settingsPaneScrollViewForTesting() -> NSScrollView? {
-        window?.contentView?.layoutSubtreeIfNeeded()
-        guard let rootView = window?.contentView else { return nil }
-        let scrollViews = Self.descendantScrollViews(in: rootView)
-        return scrollViews.max { lhs, rhs in
-            lhs.frame.width < rhs.frame.width
-        }
-    }
-
-    private static func descendantScrollViews(in rootView: NSView) -> [NSScrollView] {
-        var found: [NSScrollView] = []
-
-        func walk(_ view: NSView) {
-            if let scrollView = view as? NSScrollView {
-                found.append(scrollView)
-            }
-            for subview in view.subviews {
-                walk(subview)
-            }
-        }
-
-        walk(rootView)
-        return found
     }
 }
 #endif

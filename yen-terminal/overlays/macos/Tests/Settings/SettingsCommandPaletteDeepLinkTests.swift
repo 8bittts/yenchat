@@ -64,6 +64,8 @@ struct SettingsCommandPaletteDeepLinkTests {
         // The row that opens the palette again on the Hosts query.
         (RemoteHostsPaletteRows.staticRow.id, true),
         ("settings:open", false),
+        ("workspace:toggle-tab-sidebar", false),
+        ("search:action:workspace:toggle-tab-sidebar", false),
     ])
     func onlyARowThatTakesTheKeyboardKeepsItFromTheTerminal(_ row: String, _ keeps: Bool) {
         #expect(TerminalCommandPaletteView.shouldSuppressSurfaceRefocusOnDismiss(for: row) == keeps)
