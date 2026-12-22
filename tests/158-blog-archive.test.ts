@@ -1,9 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import BlogWeekPage from "@/app/blog/[slug]/page";
+import { GET } from "@/app/blog/feed/route";
+import HISTORY from "@/content/blog/history.json";
 import BLOG_SLUGS from "@/content/blog/slugs.json";
 import WEEK_COPY from "@/content/blog/weeks.json";
-import { BLOG_MEDIA_PATH, getBlogHeadings, getBlogPosts } from "@/lib/blog";
+import {
+	BLOG_MEDIA_PATH,
+	getBlogHeadings,
+	getBlogPosts,
+	getHistoryLabel,
+} from "@/lib/blog";
 import { getArchiveByMonth } from "@/lib/blog-archive";
 import {
 	blogNoteHref,
@@ -17,6 +26,7 @@ import {
 import { routeBlogHostPath } from "@/lib/http/blog-host";
 import { RELEASE_WEEKS } from "@/lib/release-notes/release-notes-data";
 import { blogSlugIndex } from "@/scripts/gen-blog-slugs";
+import { findRemoved } from "./fixtures/removed-names";
 
 // The Substack export of blog.yen.chat held 53 published posts; every one must stay on the blog.
 const ARCHIVED_POST_COUNT = 53;
@@ -240,10 +250,62 @@ describe("blog.yen.chat archive", () => {
 			}
 		}
 	});
+});
 
-	test("the release notes link each week to its issue", () => {
-		const page = readFileSync("app/blog/releases/page.tsx", "utf8");
-		expect(page).toContain("getBlogWeekForRelease");
-		expect(page).not.toContain("getPostsForReleaseWeek");
+// A note about a feature YEN 2.000 does not have stays online unchanged, under
+// a label that says it describes an earlier version.
+describe("notes about features of an earlier version", () => {
+	/** Notes that name a removed thing only on the way to another subject. */
+	const PASSING = new Map([
+		["happy", "a Settings note that lists a section it no longer has"],
+		["why-do-you-highlight-text-in-a-terminal", "names lazygit as any TUI"],
+	]);
+
+	test("every note about a removed feature has a label", () => {
+		const removedNames = (post: (typeof posts)[number]) =>
+			findRemoved(
+				post.slug,
+				`${post.title} ${post.subtitle} ${post.html.replace(/<[^>]+>/g, " ")}`,
+				[],
+			)
+				.map((hit) => hit.name)
+				// Notes use IDE for other editors too.
+				.filter((name) => name !== "IDE features");
+		const naming = posts.filter((post) => removedNames(post).length > 0);
+		expect(naming.length).toBeGreaterThan(10);
+		expect(
+			naming
+				.filter((post) => !(PASSING.has(post.slug) || getHistoryLabel(post)))
+				.map((post) => `${post.slug}: ${removedNames(post).join(", ")}`),
+		).toEqual([]);
+	});
+
+	test("the issue and the feed show each label once, above the note", async () => {
+		const feed = await GET().text();
+		const labelled = posts.filter((post) => getHistoryLabel(post));
+		expect(labelled.length).toBeGreaterThan(10);
+		expect(labelled.map((post) => post.slug).sort()).toEqual(
+			Object.keys(HISTORY).sort(),
+		);
+		for (const post of labelled) {
+			const label = getHistoryLabel(post) ?? "";
+			expect(label, post.slug).toMatch(
+				/^History: this note describes an earlier version of YEN\. YEN 2\.000 does not have .+\.$/,
+			);
+			const week = getBlogWeekForPost(post);
+			expect(week, post.slug).not.toBeNull();
+			const page = renderToStaticMarkup(
+				await BlogWeekPage({
+					params: Promise.resolve({ slug: week?.slug ?? "" }),
+				}),
+			);
+			// The issue page's shell links to yen.chat, not to the blog host.
+			expect(page, post.slug).toContain('href="https://yen.chat/#guide"');
+			const article = page.slice(page.indexOf(`<article id="${post.slug}"`));
+			const body = article.indexOf('class="blog-prose"');
+			expect(article.indexOf(label), post.slug).toBeGreaterThan(0);
+			expect(article.indexOf(label), post.slug).toBeLessThan(body);
+			expect(feed.split(`id="${post.slug}"`)[1], post.slug).toContain(label);
+		}
 	});
 });

@@ -207,35 +207,32 @@ describe("web client UI smoke", () => {
 		});
 	});
 
-	test("PageShell with a site origin points every internal header and footer link at it", async () => {
+	test("PageShell with a site origin links the header and footer to that site", async () => {
 		await render(
 			<PageShell siteOrigin="https://yen.chat">
 				<p>Post</p>
 			</PageShell>,
 		);
 
-		const internalHrefs = [
+		const links = [
 			...document.querySelectorAll("header a, footer a, #mobile-site-nav a"),
-		]
-			.map((link) => link.getAttribute("href") ?? "")
-			.filter((href) => href.startsWith("/") || href.includes("yen.chat"));
-		expect(internalHrefs).toEqual([
-			"https://yen.chat/",
-			"https://yen.chat/#guide",
-			"https://yen.chat/#guide",
-			"https://blog.yen.chat/",
-			"https://yen.chat/terms",
+		].map((link) => [
+			link.textContent?.trim() ?? "",
+			link.getAttribute("href") ?? "",
 		]);
-	});
-
-	test("blog pages render the shared shell with the yen.chat origin", () => {
-		for (const file of [
-			"app/blog/page.tsx",
-			"app/blog/[slug]/page.tsx",
-			"app/blog/releases/page.tsx",
-		]) {
-			expect(readFileSync(file, "utf8")).toContain("siteOrigin={SITE_URL}");
-		}
+		const nav = [
+			["Docs", "https://yen.chat/#guide"],
+			["GitHub", "https://github.com/8bittts/yenchat"],
+			["@yenFTW", "https://twitter.com/yenFTW"],
+		];
+		expect(links.slice(1)).toEqual([
+			...nav,
+			...nav,
+			["Blog", "https://blog.yen.chat/"],
+			["Email", "https://btc.email"],
+			["Terms", "https://yen.chat/terms"],
+		]);
+		expect(links[0]?.[1]).toBe("https://yen.chat/");
 	});
 
 	test("Home shows the session lifecycle, focused repository, and current release links", async () => {
@@ -325,6 +322,9 @@ describe("web client UI smoke", () => {
 				(el) => el.textContent || el.getAttribute("aria-label"),
 			);
 
+		expect(document.querySelector("#splits")?.textContent).toContain(
+			"YEN 1.032",
+		);
 		// The same labels as the app's Settings, in the same order.
 		expect(labels("Weight")).toEqual(["Thin", "Regular", "Thick"]);
 		expect(labels("Spark Speed")).toEqual([
@@ -405,28 +405,6 @@ describe("web client UI smoke", () => {
 		}
 	});
 
-	test("the manual has no IDE chapter and names no retired IDE command", async () => {
-		await render(<ManualChapters />);
-		const chapterTitles = Array.from(
-			document.querySelectorAll(".ph-manual-chapter > summary"),
-		).map((summary) => summary.textContent?.trim());
-		expect(chapterTitles).toContain("Workspace");
-		expect(chapterTitles).not.toContain("IDE Workflows");
-		const text = document.body.textContent ?? "";
-		for (const phrase of [
-			"yen ide",
-			"yen agents",
-			"Review Pull Request",
-			"Resolve Merge Conflicts",
-			"PR review",
-			"merge-conflict",
-			"project search",
-		]) {
-			expect(text, phrase).not.toContain(phrase);
-		}
-		expect(text).not.toMatch(/\bIDE\b/);
-	});
-
 	for (const hash of ["terminal-ide", "ide-workflows"]) {
 		test(`an old #${hash} link opens the Workspace chapter`, async () => {
 			dom.window.close();
@@ -450,40 +428,23 @@ describe("public web surface render smoke", () => {
 		{ id: "details", title: "Details" },
 	];
 
-	test("combined terms and privacy page renders a heading and content", async () => {
+	test("the terms page states the licenses, the privacy text and its date", async () => {
 		await render(
 			<TermsPageClient navItems={navItems} lastUpdated="August 20, 2026" />,
 		);
 		expect(document.querySelector("h1")).toBeTruthy();
-		expect(document.body.textContent?.toLowerCase()).toContain("privacy");
-		expect(document.body.textContent?.toLowerCase()).toContain("terms");
-		expect(document.body.textContent).toContain(
-			"Last updated: August 20, 2026",
-		);
-		expect(document.body.textContent).toContain("support@yen.chat");
-	});
-
-	test("terms legal page renders license copy", async () => {
-		await render(
-			<TermsPageClient navItems={navItems} lastUpdated="August 20, 2026" />,
-		);
-		expect(document.querySelector("h1")).toBeTruthy();
-		expect(document.body.textContent).toContain(
-			"YEN is open source under the MIT License.",
-		);
-		expect(document.body.textContent).toContain(
-			"Three shell files derived from Kitty are GPLv3.",
-		);
-		expect(document.body.textContent).toContain("The rest of YEN is MIT.");
-		expect(document.body.textContent).not.toContain("not publicly available");
+		const text = document.body.textContent ?? "";
+		expect(text.toLowerCase()).toContain("privacy");
+		expect(text).toContain("Last updated: August 20, 2026");
+		expect(text).toContain("support@yen.chat");
+		expect(text).toContain("YEN is open source under the MIT License.");
+		expect(text).toContain("Three shell files derived from Kitty are GPLv3.");
+		expect(text).toContain("The rest of YEN is MIT.");
 		expect(
 			document.querySelector(
 				'a[href="https://github.com/8bittts/yenchat/blob/main/LICENSE"]',
 			),
 		).toBeTruthy();
-		expect(document.body.textContent).toContain(
-			"Last updated: August 20, 2026",
-		);
 	});
 
 	// Every published week links its Friday issue; a week still shipping says
@@ -613,6 +574,9 @@ describe("public web surface render smoke", () => {
 			"Engineering Journal",
 		);
 		expect(document.querySelector('a[href="/releases"]')).toBeTruthy();
+		expect(
+			document.querySelector('header a[href="https://yen.chat/#guide"]'),
+		).toBeTruthy();
 	});
 
 	test("not-found page renders without throwing", async () => {

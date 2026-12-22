@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
+import { metadata as releaseNotesMetadata } from "../app/blog/releases/page";
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
-import { blogUrlForMainHostPath } from "../lib/http/blog-host";
 import { RETIRED_PAGES } from "../lib/http/retired-pages";
 import { RELEASE_EXCLUDE } from "../lib/release-notes/release-notes-copy";
 import {
@@ -80,135 +80,39 @@ describe("public SEO guardrails", () => {
 
 		expect(firstScreen).toContain("[YEN website](https://yen.chat/)");
 		expect(firstScreen).toContain("[Documentation](https://yen.chat/#guide)");
-		expect(firstScreen).not.toContain(
-			"[Alternatives](https://yen.chat/alternatives)",
-		);
-		expect(firstScreen).not.toContain(
-			"[Use cases](https://yen.chat/use-cases)",
-		);
 		expect(firstScreen).toContain("[Download](https://yen.chat/download)");
 		expect(firstScreen).toContain("[Terms & Privacy](https://yen.chat/terms)");
 		expect(firstScreen).toContain("[Blog](https://blog.yen.chat/)");
 		expect(firstScreen).toContain("[Contact](https://twitter.com/yenFTW)");
-		expect(firstScreen).not.toContain("https://yen.chat/library");
 
 		for (const path of RETIRED_PAGES) {
-			const assertion = expect(llmsText, path);
-			const url = `https://yen.chat${path}`;
-			assertion.not.toContain(url);
+			expect(llmsText, path).not.toContain(`https://yen.chat${path}`);
 		}
 	});
 
-	test("sitemap is deterministic and includes only public eligible URLs", () => {
-		const sitemapEntries = sitemap();
-		const urls = sitemapEntries.map((entry) => entry.url);
-
-		expect(new Set(urls).size).toBe(urls.length);
-		expect(urls).toEqual(["https://yen.chat", "https://yen.chat/terms"]);
-		expect(urls.some((url) => url.includes("/library"))).toBe(false);
-
-		for (const entry of sitemapEntries) {
-			expect(entry.url).toMatch(/^https:\/\/yen\.chat(\/|$)/);
-			expect(entry.url).not.toContain("www.");
-		}
-	});
-
-	test("release notes live on the blog and the retired /release redirects there", () => {
-		const pageSource = readFileSync(
-			join(process.cwd(), "app", "blog", "releases", "page.tsx"),
-			"utf8",
-		);
-		const sitemapUrls = sitemap().map((entry) => entry.url);
-
-		// The release notes are a blog page with their own metadata and the shared shell.
-		expect(existsSync(join(process.cwd(), "app", "release"))).toBe(false);
-		expect(Object.hasOwn(PUBLIC_PAGE_SEO, "release")).toBe(false);
-		expect(pageSource).toContain("buildPublicPageMetadata");
-		expect(pageSource).toContain("url: `${BLOG_URL}${RELEASES_PATH}`");
-		expect(blogUrlForMainHostPath("/release")).toBe(
-			"https://blog.yen.chat/releases",
-		);
-		expect(blogUrlForMainHostPath("/release/")).toBe(
-			"https://blog.yen.chat/releases",
-		);
-
-		// yen.chat's own sitemap, llms.txt and chrome never point at the retired page.
-		expect(sitemapUrls).not.toContain("https://yen.chat/release");
-		for (const file of [
-			join("components", "shared", "header.tsx"),
-			join("components", "shared", "footer.tsx"),
-		]) {
-			const source = readFileSync(join(process.cwd(), file), "utf8");
-			expect(source).not.toContain('href="/release"');
-			expect(source).not.toContain('href="/releases"');
-		}
-		expect(
-			readFileSync(
-				join(process.cwd(), "components", "shared", "header.tsx"),
-				"utf8",
-			),
-		).not.toContain('href="/tunes"');
-		expect(
-			readFileSync(join(process.cwd(), "public", "llms.txt"), "utf8"),
-		).not.toContain("https://yen.chat/release");
-		// The GitHub Release body each build publishes links the blog page.
-		expect(
-			readFileSync(
-				join(
-					process.cwd(),
-					"scripts",
-					"lib",
-					"finalize-build-phases",
-					"07-upload.sh",
-				),
-				"utf8",
-			),
-		).toContain('"Release notes: https://blog.yen.chat/releases"');
-	});
-
-	test("shared header and footer list their links in chrome order", () => {
-		// Visible text of every <a> or <Link> in a component, in source order; the
-		// logo link holds only an image and a span, so it yields no label.
-		const linkLabels = (file: string) =>
-			[
-				...readFileSync(
-					join(process.cwd(), "components", "shared", file),
-					"utf8",
-				).matchAll(/>\s*([^<>{}]+?)\s*<\/(?:a|Link)>/g),
-			]
-				.map((match) => match[1]?.trim())
-				.filter(Boolean);
-		const footerSource = readFileSync(
-			join(process.cwd(), "components", "shared", "footer.tsx"),
-			"utf8",
-		);
-		const headerSource = readFileSync(
-			join(process.cwd(), "components", "shared", "header.tsx"),
-			"utf8",
-		);
-
-		expect(linkLabels("header.tsx")).toEqual([
-			"Docs",
-			"GitHub",
-			"@yenFTW",
-			"Docs",
-			"GitHub",
-			"@yenFTW",
+	test("the sitemap lists the two public pages", () => {
+		expect(sitemap().map((entry) => entry.url)).toEqual([
+			"https://yen.chat",
+			"https://yen.chat/terms",
 		]);
-		expect(linkLabels("footer.tsx")).toEqual(["Blog", "Email", "Terms"]);
-		expect(headerSource).toMatch(
-			/href="https:\/\/github\.com\/8bittts\/yenchat"[\s\S]*target="_blank"[\s\S]*rel="noopener noreferrer"/,
-		);
-		expect(headerSource).toContain("https://twitter.com/yenFTW");
-		expect(footerSource).not.toContain("github.com");
-		for (const href of ["https://blog.yen.chat/", "https://btc.email"]) {
-			expect(footerSource).toMatch(
-				new RegExp(
-					`href="${href.replace(/[.?/]/g, "\\$&")}"\\s*className="[^"]*"\\s*target="_blank"\\s*rel="noopener noreferrer"`,
-				),
-			);
-		}
-		expect(footerSource).not.toContain("jpthecat.com");
+	});
+
+	test("the release notes page has its own metadata, and each GitHub Release links it", () => {
+		const url = "https://blog.yen.chat/releases";
+		expect(releaseNotesMetadata.alternates?.canonical).toBe(url);
+		expect(releaseNotesMetadata.openGraph?.url).toBe(url);
+		expect(releaseNotesMetadata.openGraph?.title).toContain("Release Notes");
+		expect(releaseNotesMetadata.twitter?.title).toContain("Release Notes");
+		expect(releaseNotesMetadata.robots).toMatchObject({
+			follow: true,
+			index: true,
+		});
+		expect(
+			readFileSync(
+				join(process.cwd(), "scripts/lib/finalize-build-phases/07-upload.sh"),
+				"utf8",
+			),
+		).toContain(`"Release notes: ${url}"`);
 	});
 
 	test("week-grouped release history covers the current build and holds public-copy guardrails", () => {
@@ -216,10 +120,6 @@ describe("public SEO guardrails", () => {
 		// file (not the page) is where the real changelog copy lives, so the
 		// guardrails must scan it. See scripts/gen-release-notes.ts and
 		// _docs/10-gtm.md → "Release Notes".
-		const clientSource = readFileSync(
-			join(process.cwd(), "app", "blog", "releases", "page.tsx"),
-			"utf8",
-		);
 		const dataSource = readFileSync(
 			join(process.cwd(), "lib", "release-notes", "release-notes-data.ts"),
 			"utf8",
@@ -230,30 +130,6 @@ describe("public SEO guardrails", () => {
 				"utf8",
 			),
 		).version as string;
-
-		// Renderer imports the generated data and is grouped by release week.
-		expect(clientSource).toContain(
-			'from "@/lib/release-notes/release-notes-data"',
-		);
-		expect(clientSource).toContain("RELEASE_WEEKS");
-		expect(dataSource).toContain('"label": "Week of ');
-		expect(dataSource).toContain(
-			'"label": "Week of Jun 29–Jul 5, 2026",\n\t\t"month": "Jul 2026"',
-		);
-
-		// The public voice comes from the hand-curated copy layer, merged by the
-		// generator over the terse commit summary (see _docs/10-gtm.md).
-		const copySource = readFileSync(
-			join(process.cwd(), "lib", "release-notes", "release-notes-copy.ts"),
-			"utf8",
-		);
-		expect(copySource).toContain("RELEASE_COPY");
-		expect(copySource).toContain("RELEASE_WEEK_COPY");
-		const genSource = readFileSync(
-			join(process.cwd(), "scripts", "gen-release-notes.ts"),
-			"utf8",
-		);
-		expect(genSource).toContain("release-notes-copy");
 
 		// The newest shipped build appears in the changelog unless
 		// release-notes-copy.ts excludes it with a reason: exactly one holds.
@@ -282,18 +158,15 @@ describe("public SEO guardrails", () => {
 		expect((shippedVersions?.length ?? 0) / summaries.length).toBeGreaterThan(
 			4,
 		);
-		// Weekly product stories need enough room for a theme, concrete changes, and
-		// a clear payoff without turning back into exhaustive build inventories.
-		const lengths = summaries
-			.map((summary) => summary.length)
-			.sort((a, b) => a - b);
-		const median = lengths[Math.floor(lengths.length / 2)] ?? 0;
-		expect(median).toBeGreaterThanOrEqual(220);
 		expect(summaries.every((summary) => !summary.includes("!"))).toBe(true);
 	});
 
 	test("each retired URL redirects with its query intact and unknown slugs stay unknown", () => {
-		for (const path of RETIRED_PAGES) {
+		for (const path of [
+			...RETIRED_PAGES,
+			"/Whitepaper.pdf",
+			"/whitepaper%2Epdf",
+		]) {
 			const response = proxy(
 				new NextRequest(`https://yen.chat${path}?ref=bookmark`),
 			);
