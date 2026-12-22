@@ -82,8 +82,9 @@ beforeEach(() => {
 		"scripts/lib/finalize-build-phases/06-upload.sh",
 		"echo phase=06-upload; exit 0\n",
 	);
-	// The compiled files of a real app; its own tests cover this check.
+	// The compiled files of a real app; their own tests cover these checks.
 	put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
+	put("scripts/12-verify-vendor-audit.sh", 'echo "audited $1 $2"\n');
 	put("bin/gh", "#!/bin/bash\nexit 9\n", 0o755);
 	put("bin/xcrun", "#!/bin/bash\necho history\n", 0o755);
 	put("tools/sparkle/bin/generate_keys", `#!/bin/bash\necho '${KEY}'\n`, 0o755);
@@ -147,6 +148,17 @@ describe("the first finalize phase", () => {
 		expect(r.out).toContain("RAN|host-app-version|version=2.000 build=2000");
 		expect(r.out).toContain("phase=06-upload");
 		expect(r.status).toBe(0);
+	});
+
+	test("refuses an app whose tools or updater hold other code than their pins", () => {
+		expect(finalize().out).toMatch(
+			/audited --app \S+\/ReleaseLocal\/YEN\.app\n/,
+		);
+		put(
+			"scripts/12-verify-vendor-audit.sh",
+			"echo 'ERROR: other code'; exit 1\n",
+		);
+		refused("ERROR: other code");
 	});
 
 	test("refuses an app of another version", () => {

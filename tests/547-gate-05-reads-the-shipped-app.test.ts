@@ -303,6 +303,29 @@ describe("05-detect-failures.sh --app", () => {
 		});
 	});
 
+	test("prints what the two scans counted, and fails when one counted nothing", () => {
+		const scan = (path: string, line: string) =>
+			writeFileSync(join(root, path), `#!/bin/bash\necho '${line}'\n`, {
+				mode: 0o755,
+			});
+		const audit = "scripts/12-verify-vendor-audit.sh";
+		const names = "scripts/13-scan-artifact-fingerprints.sh";
+		scan(audit, "RAN|app-bundle|macho=11 sparkle_files=5 sparkle_slices=10");
+		scan(names, "RAN|payload-scan|scanned=92 text_files=2764 findings=0");
+		const whole = detect("--app", app, "--commit", commit).out;
+		expect(whole).toMatch(
+			/RAN\|build-artifacts\|.* sparkle_files=5 sparkle_slices=10\n/,
+		);
+		expect(whole).toMatch(
+			/RAN\|fingerprint-gate\|outcome=pass .* text_files=2764\n/,
+		);
+		scan(audit, "done");
+		scan(names, "done");
+		const silent = detect("--app", app, "--commit", commit).out;
+		expect(silent).toContain("the vendor audit counted no Sparkle file");
+		expect(silent).toContain("the fingerprint scan counted no text file");
+	});
+
 	test("fails on an app of another commit", () => {
 		const r = detect("--app", app, "--commit", "0".repeat(40));
 		expect(r.out).toContain("is the build of");
