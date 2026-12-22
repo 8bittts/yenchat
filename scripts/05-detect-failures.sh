@@ -659,10 +659,16 @@ NESTED_IDS
     [ ! -d "$RESOURCES/commands" ] && fail "CLI commands directory missing"
 
     # Third-party license notices: every vendored component has one, and the
-    # app carries each of them unchanged.
+    # app carries each of them unchanged. Every library inside a vendored tool
+    # has a license text, and the shipped binary holds no library outside the list.
     while IFS= read -r notice_issue; do
         [ -n "$notice_issue" ] && fail "$notice_issue"
-    done < <(third_party_notices_source_issues "$REPO_ROOT"; third_party_notices_bundle_issues "$REPO_ROOT" "$BUILT_APP")
+    done < <(
+        third_party_issues_of third_party_notices_source_issues "$REPO_ROOT"
+        third_party_issues_of third_party_notices_bundle_issues "$REPO_ROOT" "$BUILT_APP"
+        third_party_issues_of third_party_tool_library_issues "$REPO_ROOT"
+        third_party_issues_of third_party_tool_binary_issues "$REPO_ROOT" "$RESOURCES/bin"
+    )
 
     # version.json bundled (`yen version` reads the version from it)
     [ ! -f "$RESOURCES/yen/version.json" ] && fail "Bundled version.json missing at yen/version.json"

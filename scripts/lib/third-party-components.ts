@@ -48,6 +48,14 @@ export function readManifest(repoRoot: string): ComponentManifest {
 	) as ComponentManifest;
 }
 
+/** A license text as the notices print it: Unix line ends, no trailing space. */
+export function cleanLicenseText(text: string): string {
+	return text
+		.replace(/\r\n?/g, "\n")
+		.replace(/[ \t]+$/gm, "")
+		.trim();
+}
+
 /** The top-level entries of a build.zig.zon `.dependencies` block, as key to body text. */
 export function zonDependencies(text: string): Map<string, string> {
 	const deps = new Map<string, string>();

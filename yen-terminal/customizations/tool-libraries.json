@@ -1,0 +1,152 @@
+{
+	"about": "What scripts/gen-tool-library-notices.ts cannot read from the pinned sources of yazi and zmx. `commit` is the revision of the pinned release tag. `files` names the license text of a crate that ships without one: a file in its own repository at the revision the crate records, another crate, or the tool; `standard` adds the general text when that file only names the license. `additions` are parts no package manager lists. `accepted` holds each part the operator allowed that has no permissive license. After a vendor update, correct the revision and the compiler version here, then run the script.",
+	"yazi": {
+		"repository": "sxyazi/yazi",
+		"commit": "8dd895c695a5950330c2623eb43debf323b60654",
+		"rust": "1.98.0",
+		"target": "aarch64-apple-darwin",
+		"packages": [
+			"yazi-fm",
+			"yazi-cli"
+		],
+		"binary": "yazi-fm",
+		"files": {
+			"binrw": {
+				"file": "LICENSE"
+			},
+			"mlua-sys": {
+				"file": "LICENSE"
+			},
+			"objc2": {
+				"file": "LICENSE.md",
+				"standard": "https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/MIT.txt",
+				"note": "The project names the MIT license and publishes no copyright line; the second text is the standard one."
+			},
+			"objc2-encode": {
+				"file": "LICENSE.md",
+				"standard": "https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/MIT.txt",
+				"note": "The project names the MIT license and publishes no copyright line; the second text is the standard one."
+			},
+			"objc2-foundation": {
+				"file": "LICENSE.md",
+				"standard": "https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/MIT.txt",
+				"note": "The project names the MIT license and publishes no copyright line; the second text is the standard one."
+			},
+			"pulp-wasm-simd-flag": {
+				"file": "LICENSE"
+			},
+			"quantette": {
+				"file": "LICENSE-MIT"
+			},
+			"russh": {
+				"file": "LICENSE.txt"
+			},
+			"russh-cryptovec": {
+				"file": "LICENSE.txt"
+			},
+			"russh-util": {
+				"file": "LICENSE-2.0.txt"
+			},
+			"zune-inflate": {
+				"file": "LICENSE-ZLIB",
+				"repository": "etemesi254/zune-image"
+			},
+			"alias_record": {
+				"crate": "ds_parser",
+				"file": "LICENSE.md",
+				"note": "The crate names this license and carries no text; the text is the one its author ships with ds_parser."
+			},
+			"yazi-prebuilt": {
+				"tool": "LICENSE",
+				"note": "The crate names the MIT license and carries no text; the text is the one its author ships with yazi."
+			}
+		},
+		"additions": [
+			{
+				"name": "Lua",
+				"version": "5.5.1",
+				"license": "MIT",
+				"crate": "lua-src",
+				"file": "lua-5.5.1/lua.h",
+				"from": "Copyright (C)"
+			},
+			{
+				"name": "nvim-web-devicons icon table",
+				"version": "",
+				"license": "MIT",
+				"tool": "LICENSE-ICONS"
+			},
+			{
+				"name": "yazi-term, from termina",
+				"version": "",
+				"license": "MIT",
+				"tool": "yazi-term/LICENSE"
+			},
+			{
+				"name": "yazi-sftp, from russh-sftp",
+				"version": "",
+				"license": "Apache-2.0",
+				"tool": "yazi-sftp/LICENSE"
+			},
+			{
+				"name": "bat ansi theme",
+				"version": "0.26.0",
+				"license": "MIT",
+				"url": "https://raw.githubusercontent.com/sharkdp/bat/v0.26.0/LICENSE-MIT"
+			}
+		],
+		"definitions": {
+			"crate": "yazi-prebuilt",
+			"repository": "yazi-rs/prebuilt",
+			"folder": "syntaxes",
+			"overrides": {
+				"assembly-arm": {
+					"license": "LicenseRef-Public-Domain",
+					"file": "README"
+				},
+				"crystal": {
+					"license": "Apache-2.0",
+					"standard": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+				},
+				"hosts": {
+					"repository": "StormeHawke/sublime-hosts"
+				},
+				"livescript": {
+					"repository": "ymeine/LiveScript.tmbundle"
+				},
+				"nginx": {
+					"repository": "heartshare/sublime-nginx"
+				},
+				"official": {
+					"license": "LicenseRef-Sublime-Packages"
+				},
+				"sls": {
+					"license": "Apache-2.0",
+					"standard": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+				},
+				"strace": {
+					"file": "README.md",
+					"from": "# License"
+				}
+			}
+		},
+		"accepted": {}
+	},
+	"zmx": {
+		"zig": "0.17.0",
+		"engine": [
+			"uucode",
+			"wuffs",
+			"simdutf",
+			"highway"
+		],
+		"additions": [
+			{
+				"name": "translate-c helpers",
+				"version": "2.0.2",
+				"license": "MIT",
+				"url": "https://codeberg.org/ziglang/translate-c/raw/commit/cfac21f3199b2b02ce3fd7db652aa456421fe4ab/LICENSE"
+			}
+		]
+	}
+}

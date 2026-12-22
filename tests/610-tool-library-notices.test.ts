@@ -16,6 +16,7 @@ import {
 } from "../scripts/lib/third-party-components";
 import {
 	licenseProblem,
+	matchesLicense,
 	renderToolLibraries,
 	type ToolSection,
 } from "../scripts/lib/tool-libraries";
@@ -415,6 +416,23 @@ describe("the licenses the list accepts", () => {
 			"",
 		]) {
 			expect(licenseProblem(license)).toContain("not a permissive license");
+		}
+	});
+
+	test("a file that only names a license is not its text", () => {
+		const mention =
+			"Licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or the MIT license, at your option.";
+		expect(matchesLicense(mention, "Apache-2.0")).toBe(false);
+		expect(matchesLicense(mention, "MIT")).toBe(false);
+		const engine = readFileSync(
+			join(repoRoot, NOTICES, "ThirdPartyComponents.txt"),
+			"utf8",
+		);
+		for (const license of ["MIT", "Apache-2.0", "MPL-2.0", "Unicode-3.0"]) {
+			expect([license, matchesLicense(engine, license)]).toEqual([
+				license,
+				true,
+			]);
 		}
 	});
 

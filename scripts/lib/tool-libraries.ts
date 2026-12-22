@@ -46,10 +46,10 @@ const PERMISSIVE = new Set([
 	"Zlib",
 ]);
 
-/** A phrase that each license text has. */
+/** A phrase that only the full text of each license has, not a mention of it. */
 const PHRASES: Record<string, RegExp> = {
 	"0BSD": /Permission to use, copy, modify, and\/or distribute/i,
-	"Apache-2.0": /Apache License,? Version 2\.0/i,
+	"Apache-2.0": /TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION/i,
 	"Apache-2.0 WITH LLVM-exception": /LLVM Exceptions/i,
 	"BlueOak-1.0.0": /Blue Oak Model License/i,
 	"BSD-2-Clause": /Redistribution and use in source and binary forms/i,
@@ -63,7 +63,7 @@ const PHRASES: Record<string, RegExp> = {
 		/Permission to copy, use, modify, sell and distribute this software is granted/i,
 	MIT: /Permission is hereby granted, free of charge, to any person obtaining a copy/i,
 	"MIT-0": /Permission is hereby granted, free of charge/i,
-	"MPL-2.0": /Mozilla Public License,? Version 2\.0/i,
+	"MPL-2.0": /Mozilla Public License,? Version 2\.0 .*Covered Software/i,
 	"Unicode-3.0": /UNICODE LICENSE V3/i,
 	Unlicense: /released into the public domain/i,
 	WTFPL: /DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE/i,

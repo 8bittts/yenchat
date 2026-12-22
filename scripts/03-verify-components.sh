@@ -301,8 +301,12 @@ if [ -f "$YAZI_EDIT_WRAPPER" ]; then
 fi
 
 # Third-party license notices: MIT and Apache-2.0 require their notice in every
-# copy, so each vendored component needs one the bundle phase can ship.
-NOTICE_ISSUES="$(third_party_notices_source_issues "$REPO_ROOT" || true)"
+# copy, so each vendored component needs one the bundle phase can ship, and so
+# does each library inside a vendored tool.
+NOTICE_ISSUES="$(
+    third_party_issues_of third_party_notices_source_issues "$REPO_ROOT"
+    third_party_issues_of third_party_tool_library_issues "$REPO_ROOT"
+)"
 if [ -n "$NOTICE_ISSUES" ]; then
     while IFS= read -r notice_issue; do
         [ -n "$notice_issue" ] && fail "$notice_issue"

@@ -13,10 +13,10 @@ The update run already prepared the engine once. Re-run the script; the tally mu
 
 ```bash
 bash $HOME/Documents/yenchat/yen-terminal/prepare-engine.sh
-cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts
+cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts tests/610-tool-library-notices.test.ts
 ```
 
-`tests/475` covers the preparation script and the patch plan, `tests/45` what the patches do, `tests/119` the baselines, manifest and recorded build inputs, and `tests/171` the license notice against the engine's pinned dependencies. They are the vendor commit's only tests, because the release runs the full component gate and the full suite on the tree that contains it.
+`tests/475` covers the preparation script and the patch plan, `tests/45` what the patches do, `tests/119` the baselines, manifest and recorded build inputs, `tests/171` the license notice against the engine's pinned dependencies, and `tests/610` the library lists of yazi and zmx against their baselines. They are the vendor commit's only tests, because the release runs the full component gate and the full suite on the tree that contains it.
 `tests/475` proves apply, second-run and fail-closed behavior. It does not replace semantic review when upstream touches AppKit hit testing, coordinate conversion, responder-chain focus, or local event monitors.
 
 **If a patch failed (anchor drift):** repair with the smallest change that restores the gate, then re-run only Step V2.
@@ -186,7 +186,7 @@ The vendor phase builds no app. Release Step 5's clean build is the one app buil
 2. Skill docs — if upstream-source, forge-adapter, parity-harness, or vendor-gate behavior changed, update the `/update-yen` `SKILL.md` and the affected `references/vendor-*.md` in the same commit.
 3. Memory — a new pattern (anchor shape, API shift, retirement) goes into the `vendor-workflow` memory file, not the `MEMORY.md` index.
 4. Baselines — already written by the vendor scripts.
-5. License notice — when VA-02's `tests/171` reports a stale pin, an engine dependency moved: run `bun scripts/gen-third-party-notices.ts`, then VA-02 again, and stage `yen-terminal/customizations/notices/ThirdPartyComponents.txt` with the vendor commit.
+5. License notice — when VA-02's `tests/171` reports a stale pin, an engine dependency moved: run `bun scripts/gen-third-party-notices.ts`, then VA-02 again, and stage `yen-terminal/customizations/notices/ThirdPartyComponents.txt` with the vendor commit. When `tests/610` reports that a library list is not for the vendored pin, yazi or zmx moved: correct its revision and compiler version in `yen-terminal/customizations/tool-libraries.json`, run `bun scripts/gen-tool-library-notices.ts`, then VA-02 again, and stage both files.
 
 ### Overlay Retirement Checklist
 
@@ -213,6 +213,6 @@ Re-run `bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.
 | Check ID | Description | Command |
 |----------|-------------|---------|
 | VA-01 | A second preparation changes nothing (`0 applied`) | `bash $HOME/Documents/yenchat/yen-terminal/prepare-engine.sh 2>&1 \| /usr/bin/grep 'Engine patches: 0 applied'` |
-| VA-02 | Vendor-output suites pass: engine preparation, baselines and build inputs, license notice | `cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts` |
+| VA-02 | Vendor-output suites pass: engine preparation, baselines and build inputs, license notice | `cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts tests/610-tool-library-notices.test.ts` |
 | VA-03 | Branding clean, with a `result=PASS` receipt | `bash $HOME/Documents/yenchat/scripts/04-verify-branding.sh` |
 | VA-04 | Every required layer has a recorded finding | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-audit-layers.sh <vendor> "$AUDIT_LOG"` |
