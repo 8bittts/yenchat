@@ -7,8 +7,7 @@
 #
 # --native-slice-only runs just the xcodebuild regression slice under its own
 # one-unit roster (scripts/lib/units/03-verify-components-native-slice.units).
-# /update-yen Step 6a uses it after the build, when Step 4 already ran the other
-# units on the same sources.
+# It is the native-component-slice lane of scripts/rebuild/lib/native-lanes.ts.
 
 set -euo pipefail
 

@@ -41,7 +41,7 @@ description: Full YEN maintenance update and release cut. Update YEN's Bun packa
 - **One release commit and push.** The weekly story, the generated notes and the CSP hashes ride in the `v<version>` commit, so one push and one production deploy publish the build and its notes.
 - `/update-yen local` skips the deps phase, the vendor phase, signing, notarization, DMG, and upload, and uses `scripts/native/01-macos-smoke.sh --local` as the canonical non-shipping loop
 - `YEN_PREBUILD_COMPONENT_GATE_MODE=off` when Step 4 already ran verification
-- `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` runs Step 4's native `xcodebuild` slice only when native macOS files or the tracked Ghostty baseline changed since the latest `[deploy]` release; set `always` to force it. Step V4 builds the engine library, so the slice can run in Step 4 of a bump release too; a missing xcframework skips it. Step 6a (VF-04) then forces the slice after Step 5, and only then: when Step 4's saved receipt shows `RAN|xcode-regression|`, 6a skips; otherwise it runs the slice alone with `--native-slice-only`, never the other 16 units again
+- Step 4 of a release sets `YEN_COMPONENT_XCODE_REGRESSION_MODE=always`, so its native `xcodebuild` slice always runs; it fails without the engine library, which Step V4 builds after a Ghostty bump. The default, `auto`, skips the slice when no native file changed since the last release, and local mode keeps it
 
 ## Mode Routing
 
@@ -68,7 +68,7 @@ The plain command never publishes a rehearsed build: it updates, builds and sign
 | vendor commit | V4 | `references/vendor-commit.md` | git add/commit/push, vendor summary, upstream changelog |
 | preflight | 0-1 | `references/zip-preflight.md` | `manual/12-check-recent-crashes.sh`, `01-verify-release-target.sh`, `14-vendor.sh --check --release`, `release-route.sh` |
 | build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `rebuild/20-baseline-capture.ts`, `rebuild/22-baseline-compare.ts`, `finalize-build.sh --no-upload`, `scripts/native/01-macos-smoke.sh` |
-| verify | 6-7 | `references/zip-verify.md` | `run-native-slice-if-needed.sh`, `manual/16-verify-applescript-if-needed.sh`, `finalize-build.sh --publish` (runs `05-detect-failures.sh` first), `07-stage-release.sh` |
+| verify | 6-7 | `references/zip-verify.md` | `manual/16-verify-applescript-if-needed.sh`, `finalize-build.sh --publish` (runs `05-detect-failures.sh` first), `07-stage-release.sh` |
 | publish (publish mode only) | P1-P5 | `references/zip-publish.md` | `rebuild/125-guest-rehearsal.ts`, `rebuild/09-signed-candidate.ts`, `finalize-build.sh --publish`, then Steps 7 to 12 |
 | release | 8-12 | `references/zip-release.md` | `scripts/gen-release-notes.ts`, `bun run check:full` + react-doctor (RL-04), git commit/push (`finalize-build.sh` runs earlier: Step 5 makes the release files, and Step 6b publishes them) |
 
@@ -131,7 +131,7 @@ bash "$E" summary update-yen                                        # after Step
 
 Each phase reference owns its checks in an Eval Checks table; run each operation through its check on its first execution, never a second time only to record it.
 On any FAIL, stop the workflow; do not proceed to the next phase.
-Release IDs match `^(PF|BD|VF|RL)-[0-9][0-9]$`, vendor IDs `^(VC|VU|VA|VK)-[0-9][0-9]$` and deps IDs `^DP-[0-9][0-9]$`; each `summary` must print `Result: PASS`; it fails on an empty set, a missing file, or a failure carried over from before local midnight. A check that reads a saved file or a build product (DP-02, DP-05, VC-01, VU-01, BD-03, VF-04) first tests it `-nt` the run id file `begin` wrote, so an earlier run's artifact cannot pass this one.
+Release IDs match `^(PF|BD|VF|RL)-[0-9][0-9]$`, vendor IDs `^(VC|VU|VA|VK)-[0-9][0-9]$` and deps IDs `^DP-[0-9][0-9]$`; each `summary` must print `Result: PASS`; it fails on an empty set, a missing file, or a failure carried over from before local midnight. A check that reads a saved file or a build product (DP-02, DP-05, VC-01, VU-01, BD-03) first tests it `-nt` the run id file `begin` wrote, so an earlier run's artifact cannot pass this one.
 `/update-yen local` runs PF-01 to PF-05 and BD-01 to BD-03 only, so its summary covers fewer IDs, never zero.
 `/update-yen publish` runs PF-01, PF-03, PF-05, PF-07 to PF-10, VF-03, VF-05, RL-01, RL-03, RL-05 and RL-06, and opens no `yen-deps` or `yen-vendor` run.
 The script prints `[RUN]`, a `[RUNNING]` heartbeat (`YEN_SKILL_EVAL_HEARTBEAT_SECONDS`; `0` disables it), and the output tail on failure; its header documents run scoping and JSON rules.

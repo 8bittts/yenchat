@@ -34,10 +34,10 @@ bash $HOME/Documents/yenchat/scripts/02-sync-versions.sh
 ## Step 4: Verify Components (16 declared units)
 
 ```bash
-set -o pipefail; bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 | tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out
+set -o pipefail; YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 | tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out
 ```
 
-Keep the `tee`: `eval-phase.sh` deletes a passing check's own log, so the saved file is the only copy of Step 4's receipt, and Step 6a decides from it.
+Keep the `tee`: `eval-phase.sh` deletes a passing check's own log, so the saved file is the only copy of Step 4's receipt.
 
 Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-components.units`); item 10 covers two units, `regression-tests` and `xcode-regression`:
 1. Shell compatibility (bash 3.x, BSD-compatible)
@@ -49,7 +49,7 @@ Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-c
 7. Yazi flavor assets
 8. Yazi launch-surface simplicity
 9. Removed GitHub CLI guard
-10. Overlay + workspace + CLI alias regression tests, plus the process and gate guardrail suites (`bun test tests/35-yazi-config.test.ts tests/45-overlay-patching.test.ts tests/259-shell-integration-contracts.test.ts tests/46 tests/119 tests/120 tests/123 tests/124 tests/127 tests/145 tests/169 tests/171`) plus a targeted `xcodebuild` slice for the command-palette, Settings and utility-window suites when `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` sees native macOS changes since the latest `[deploy]` release; set `always` to force it or `off` to skip it
+10. Overlay + workspace + CLI alias regression tests, plus the process and gate guardrail suites (`bun test tests/35-yazi-config.test.ts tests/45-overlay-patching.test.ts tests/259-shell-integration-contracts.test.ts tests/46 tests/119 tests/120 tests/123 tests/124 tests/127 tests/145 tests/169 tests/171`) plus a targeted `xcodebuild` slice for the command-palette, Settings and utility-window suites, which `always` forces
 11. Privileged-action surface baseline
 12. Non-concurrency warning allowlist
 14. Curated theme manifest gate
@@ -58,7 +58,13 @@ Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-c
 
 Exit 0 required to proceed.
 
-Two skip states are expected. `SKIP|xcode-regression|xcframework missing/incomplete` means `yen-terminal/ghostty/macos/YENKit.xcframework` is absent: the V2 update replaces the whole mirror, and only Step V4's engine record builds the library again, so after a complete vendor phase this line means that the record was not made in this checkout. `SKIP|xcode-regression|no native macOS changes since latest [deploy]` means `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` found no path of `scripts/lib/native-component-paths.sh` changed since the latest `[deploy]` release commit, which is normal for release, docs, and test-lane work; set `always` to force it. In either skip state Step 5 is the compile gate, and Step 6a (`references/zip-verify.md`) runs the slice exactly once by reading this saved receipt, so never force it here by hand. Build-path mechanics live in `_docs/05-infrastructure.md` -> `Build Ownership and Toolchain Guardrails`.
+In a release, require `RAN|xcode-regression|suites=<n> executed=<n>` and `RECEIPT gate=03-verify-components … result=PASS`.
+`always` fails when `yen-terminal/ghostty/macos/YENKit.xcframework` is missing, and when no test ran.
+Step V2 replaces the whole mirror, and only Step V4's engine record builds the library again.
+When it is missing, run `bun scripts/rebuild/86-candidate-root.ts --engine-build` in the repo root, then Step 4 again.
+Only BD-06 runs native tests after this step, and only after a Ghostty bump; Step 6b runs none.
+Local mode runs Step 4 without the variable, so a slice with nothing to test gives a `SKIP|xcode-regression|` line.
+Build-path mechanics live in `_docs/05-infrastructure.md` -> `Build Ownership and Toolchain Guardrails`.
 
 ## Step 5: Build
 
@@ -134,7 +140,7 @@ bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --fast
 ```
 
 Require `RECEIPT gate=native-fast executed=<n> result=PASS`, and quote `<n>`.
-The slice of Step 4 or Step 6a never replaces it.
+The slice of Step 4 never replaces it.
 The lane opens windows of the Debug app and can take the focus, so tell the operator before it starts.
 A failure stops the release: fix the cause, commit it, and restart from Step 0.
 
@@ -160,7 +166,7 @@ Run Step 4 through BD-02 on its first execution.
 | Check ID | Description | Command |
 |----------|-------------|---------|
 | BD-01 | `version.json` bumped, format valid | `source $HOME/Documents/yenchat/scripts/lib/version-utils.sh && is_valid_release_version "$(get_version $HOME/Documents/yenchat/public/stable/version.json)"` |
-| BD-02 | Component verification passes, receipt saved for Step 6a | `set -o pipefail; bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out` |
+| BD-02 | Component verification passes with the native slice, receipt saved (local mode: leave the variable out) | `set -o pipefail; YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out` |
 | BD-03 | Build artifacts exist and were built in this run | `REPO_ROOT=$HOME/Documents/yenchat && source "$REPO_ROOT/scripts/lib/host-app.sh" && test "$YEN_HOST_APP/Contents/MacOS/yen" -nt $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-eval-run.id` |
 | BD-04 | The Ghostty feature comparison records this version (full mode only) | `cd $HOME/Documents/yenchat && bun scripts/rebuild/20-baseline-capture.ts --check && bun scripts/rebuild/22-baseline-compare.ts --check` |
 | BD-06 | After a Ghostty bump, the whole native lane passes; run it before BD-05 (full mode only) | `set -o pipefail; SKILL=$HOME/Documents/yenchat/.agents/skills/update-yen; case "$(bash $SKILL/scripts/release-route.sh)" in *" ghostty=same") echo "SKIP: native lane, the Ghostty commit is that of the last release" ;; *) bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --fast ;; esac 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-native-lane.out` |

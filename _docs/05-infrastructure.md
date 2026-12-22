@@ -104,11 +104,12 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
   Never substitute raw `zig build`, and never read a missing xcframework as a test regression.
 - The build passes `-Dxcframework-target=native`, so `YENKit.xcframework` holds one arm64 engine library.
   The universal target compiles a second, x86_64 copy that the arm64-only app never links; `tests/123-release-script-hardening.test.ts` fails if it returns.
-- `03-verify-components.sh` skips its `xcodebuild` slice when the xcframework is incomplete, or when `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` finds no native macOS change since the latest `[deploy]` release; `always` forces it and `off` skips it.
+- `03-verify-components.sh` skips its `xcodebuild` slice when the xcframework is incomplete, or when `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` finds no native macOS change since the latest `[deploy]` release; `off` skips it.
+  `always` forces it and fails without the xcframework; `/update-yen` Step 4 sets it for each release.
 - The component gate declares 16 pre-build units in `scripts/lib/units/03-verify-components.units` and ends in `RECEIPT gate=03-verify-components ... result=PASS`, after one `RAN|` or `SKIP|` line per unit.
   The native slice reports `RAN|xcode-regression|suites=<n> executed=<N>` from `xcodebuild`'s own output.
 - `03-verify-components.sh --native-slice-only` runs just that slice under its own one-unit roster, `scripts/lib/units/03-verify-components-native-slice.units`, and `scripts/lib/component-xcode-regression.sh` holds the slice for both runs.
-  `/update-yen` Step 6a uses it after the build, so the other 16 units never run twice in a release.
+  It is the `native-component-slice` lane of `scripts/rebuild/lib/native-lanes.ts`.
 - Before every `zig build`, a three-valued SDK link probe (`pass`, `fail`, `inconclusive`) decides the synthetic-sysroot workaround; `pass` overrides the SDK `targets:` heuristic, and only `undefined symbol` output is `fail`.
   The probe imports no `std`, so it cannot fail at compile time and be misread as a linker failure (`tests/138-zig-sdk-probe.test.ts`).
   Bypass: `YEN_SKIP_ZIG_SDK_WORKAROUND=1`.
@@ -125,7 +126,7 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
   Installing a new release changes that UUID, so the previous build's reports stop counting (guard: `tests/151-recent-crash-gate.test.ts`).
   Override only with `YEN_ALLOW_RECENT_CRASHES=1` after triage.
 - Release cost model: the clean compile and notarization are irreducible.
-  The shipping artifact never reuses a prior build, the SDK probe is never cached, and the release tree runs its own native slice in `/update-yen` Step 4 or Step 6a.
+  The shipping artifact never reuses a prior build, the SDK probe is never cached, and the release tree runs its own native slice in `/update-yen` Step 4.
   The vendor phase runs no app build, slice or artifact scan of its own, so each runs once per `/update-yen`.
 
 Test the host app (`YEN_HOST_APP`), and never quit or kill `/Applications/YEN.app` during a build, test or release.

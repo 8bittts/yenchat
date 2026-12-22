@@ -95,7 +95,7 @@ Run these steps of the ordinary release, in this order:
 4. Step 8d: the `v<version>: … [deploy]` commit. It holds only the files that Step 7a staged, the 2 release-notes files and the CSP hashes. The app record of Step 5 is already committed.
 5. Steps 9 to 12, with RL-01 and RL-03. Run RL-06 after `Vercel=success`.
 
-Steps D1 to V4, 0b, 1 to 5, 6a and 6c do not run.
+Steps D1 to V4, 0b, 1 to 5 and 6a do not run.
 Their work on this app is in the records that PF-08 judges and in the guest records.
 Keep `<files>` and `<release>` until RL-06 passes.
 

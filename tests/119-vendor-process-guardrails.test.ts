@@ -987,7 +987,7 @@ describe("eval-phase.sh fails closed", () => {
 		}
 	});
 
-	// The freshness checks (DP-02, DP-05, VC-01, VU-01, BD-03, VF-04) run
+	// The freshness checks (DP-02, DP-05, VC-01, VU-01, BD-03) run
 	// `test <output> -nt <run id file>` in /bin/bash 3.2, which compares whole
 	// seconds. An output written in the same second as `begin` read as stale:
 	// a current-deps `npm-check-updates` run finished in under a second and
