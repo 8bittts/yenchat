@@ -68,7 +68,7 @@ extension TerminalCommandPaletteView {
             },
         ])
 
-        if Self.shouldShowTabSidebarCommand(tabSidebarEnabled: settings.tabSidebarEnabled) {
+        if settings.tabSidebarEnabled {
             actions.append(
                 actionDescriptor(
                     id: "workspace:toggle-tab-sidebar",
@@ -114,7 +114,7 @@ extension TerminalCommandPaletteView {
             )
         }
 
-        if Self.shouldShowScratchpadCommand(scratchpadEnabled: settings.scratchpadEnabled) {
+        if settings.scratchpadEnabled {
             actions.append(
                 actionDescriptor(
                     id: "workspace:toggle-scratchpad",
