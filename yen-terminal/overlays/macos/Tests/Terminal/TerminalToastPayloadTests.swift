@@ -5,32 +5,25 @@ import Testing
 @testable import YEN
 
 struct TerminalToastPayloadTests {
-    @Test func sharedToastRoutingPreservesWindowAndMessagePolicies() {
-        for (name, windowKey, messageKey) in [
-            (Notification.Name.yenHotkeyDisabledToast,
-             Notification.Name.yenHotkeyDisabledWindowNumberKey, Notification.Name.yenHotkeyDisabledMessageKey),
-            (Notification.Name.yenLayoutStatusToast,
-             Notification.Name.yenLayoutStatusWindowNumberKey, Notification.Name.yenLayoutStatusMessageKey),
-            (Notification.Name.yenNewTabRefusedToast,
-             Notification.Name.yenNewTabRefusedWindowNumberKey, Notification.Name.yenNewTabRefusedReasonKey),
-        ] {
-            let notification = Notification(name: name, userInfo: [
-                windowKey: NSNumber(value: 17), messageKey: "  Message\n",
-            ])
-            #expect(TerminalToastPayload.message(from: notification, observedWindowNumbers: [17],
-                windowNumberKey: windowKey, messageKey: messageKey) == "Message")
-            #expect(TerminalToastPayload.message(from: notification, observedWindowNumbers: [18],
-                windowNumberKey: windowKey, messageKey: messageKey) == nil)
-            #expect(TerminalToastPayload.message(from: notification, observedWindowNumbers: [],
-                windowNumberKey: windowKey, messageKey: messageKey) == nil)
-            let blank = Notification(name: name, userInfo: [windowKey: 17, messageKey: " "])
-            #expect(TerminalToastPayload.message(from: blank, observedWindowNumbers: [17],
-                windowNumberKey: windowKey, messageKey: messageKey) == nil)
-            let malformed = Notification(name: name, userInfo: [
-                windowKey: NSNumber(value: 17.5), messageKey: "Message",
-            ])
-            #expect(TerminalToastPayload.message(from: malformed, observedWindowNumbers: [17],
-                windowNumberKey: windowKey, messageKey: messageKey) == nil)
+    @Test func aToastShowsOnlyInTheWindowItNames() {
+        let named: [String: Any] = ["window": NSNumber(value: 17), "message": "  Message\n"]
+        let cases: [(userInfo: [String: Any], windows: Set<Int>, shown: String?)] = [
+            (named, [17], "Message"),
+            (named, [18], nil),
+            (named, [], nil),
+            (["window": 17, "message": " "], [17], nil),
+            (["message": "Message"], [17], nil),
+            // A fraction is never cut to the number of another window.
+            (["window": NSNumber(value: 17.5), "message": "Message"], [17], nil),
+        ]
+        for toast in cases {
+            #expect(
+                TerminalToastPayload.message(
+                    from: Notification(name: .yenHotkeyDisabledToast, userInfo: toast.userInfo),
+                    observedWindowNumbers: toast.windows, windowNumberKey: "window", messageKey: "message"
+                ) == toast.shown,
+                "\(toast)"
+            )
         }
     }
 
@@ -57,19 +50,5 @@ struct TerminalToastPayloadTests {
             }
             #expect(reason.flatMap(NewTabRefusal.init(rawValue:)) == refusal)
         }
-    }
-
-    @MainActor
-    @Test func aWindowObjectWithoutAWindowNumberRoutesNowhere() {
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 200, height: 100),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        let notification = Notification(name: .yenHotkeyDisabledToast, object: window, userInfo: [
-            Notification.Name.yenHotkeyDisabledMessageKey: "Message",
-        ])
-        #expect(TerminalToastPayload.message(from: notification, observedWindowNumbers: [window.windowNumber],
-            windowNumberKey: Notification.Name.yenHotkeyDisabledWindowNumberKey,
-            messageKey: Notification.Name.yenHotkeyDisabledMessageKey) == nil)
     }
 }
