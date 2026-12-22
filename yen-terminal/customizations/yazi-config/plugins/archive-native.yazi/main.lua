@@ -26,6 +26,15 @@ local function normalize_entry(raw)
     return path, is_dir
 end
 
+--- A key that puts a folder right before its own entries. Lua compares the parts
+--- between zero bytes one by one, in the order of the user's language, which can
+--- call 2 names equal (any 2 kanji on macOS), so the bytes of each name follow it.
+local function sort_key(entry)
+    return (entry:gsub("([^/]+)/?", function(name)
+        return name .. "\0" .. ("%03d"):rep(#name):format(name:byte(1, -1)) .. "\0"
+    end))
+end
+
 local function listing_error(stderr)
     local s = stderr:lower()
     local encrypted = s:find("encrypted", 1, true)
@@ -76,8 +85,7 @@ function M.list_archive(path)
         if event == 0 then
             local entry, is_dir = normalize_entry(next)
             if entry and not indexed[entry] then
-                -- A "/" sorts first, so a folder stands right before its own entries.
-                local file = { path = Path.os(entry), is_dir = is_dir, order = entry:gsub("/", "\0") }
+                local file = { path = Path.os(entry), is_dir = is_dir, order = sort_key(entry) }
                 indexed[entry], flat[#flat + 1] = file, file
             elseif entry and is_dir then
                 indexed[entry].is_dir = true
