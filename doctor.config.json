@@ -60,22 +60,19 @@
 				"reason": "Vendored upstream Ghostty developer script, never edited (vendor, don't fork) and never bundled into YEN.app. It runs the local Kaitai compiler found on PATH with an argument list and no shell, over repo-owned schema paths."
 			},
 			{
-				"files": ["app/docs/docs-client.tsx", "app/tunes/tunes-client.tsx"],
+				"files": ["app/docs/docs-client.tsx"],
 				"rules": ["react-doctor/iframe-missing-sandbox"]
 			},
 			{
-				"files": ["app/yeni/yeni-client.tsx"],
+				"files": ["scripts/rebuild/lib/person-groups.ts"],
 				"rules": [
-					"react-doctor/nextjs-no-img-element",
-					"react-doctor/no-giant-component"
-				]
+					"react-doctor/server-sequential-independent-await",
+					"react-doctor/async-parallel"
+				],
+				"reason": "Each step types into or reads the one running app, so the order is the test. Two steps at once would send keys to the same window."
 			},
 			{
-				"files": [
-					"app/home-client.tsx",
-					"app/tunes/tunes-client.tsx",
-					"components/shared/theme-toggle.tsx"
-				],
+				"files": ["components/shared/theme-toggle.tsx"],
 				"rules": [
 					"react-doctor/no-initialize-state",
 					"react-doctor/rerender-state-only-in-handlers",
