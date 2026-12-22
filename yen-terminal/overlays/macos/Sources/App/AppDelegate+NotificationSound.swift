@@ -92,7 +92,7 @@ extension AppDelegate {
         title: String,
         subtitle: String? = nil,
         body: String,
-        identifier: String? = nil,
+        identifier: String,
         categoryIdentifier: String? = YEN.userNotificationCategory,
         userInfo: [AnyHashable: Any] = [:],
         logLabel: String? = nil
@@ -102,7 +102,7 @@ extension AppDelegate {
             title: title,
             subtitle: subtitle,
             body: body,
-            identifier: identifier ?? makeNotificationRequestIdentifier(service: service),
+            identifier: identifier,
             categoryIdentifier: categoryIdentifier,
             userInfo: userInfo,
             logLabel: logLabel ?? service.rawValue
@@ -123,27 +123,21 @@ extension AppDelegate {
 
     static func deliverManagedSurfaceNotification(
         surfaceView: YEN.SurfaceView,
-        service: NotificationService = .general,
         title: String,
-        subtitle: String? = nil,
+        subtitle: String,
         body: String,
-        requireFocus: Bool = true,
-        identifier: String? = nil,
-        categoryIdentifier: String? = YEN.userNotificationCategory,
-        logLabel: String? = nil
+        requireFocus: Bool,
+        identifier: String
     ) {
         deliverManagedLocalNotification(
-            service: service,
             title: title,
             subtitle: subtitle,
             body: body,
             identifier: identifier,
-            categoryIdentifier: categoryIdentifier,
             userInfo: buildManagedSurfaceNotificationUserInfo(
                 surfaceID: surfaceView.id,
                 requireFocus: requireFocus
-            ),
-            logLabel: logLabel ?? service.rawValue
+            )
         )
     }
 

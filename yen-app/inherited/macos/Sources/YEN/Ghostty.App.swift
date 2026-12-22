@@ -1612,13 +1612,11 @@ extension YEN {
             guard !isRunningUnderXCTest() else { return }
             AppDelegate.deliverManagedSurfaceNotification(
                 surfaceView: surfaceView,
-                service: .general,
                 title: title,
                 subtitle: surfaceView.title,
                 body: body,
                 requireFocus: requireFocus,
-                identifier: identifier,
-                logLabel: "general"
+                identifier: identifier
             )
         }
 
