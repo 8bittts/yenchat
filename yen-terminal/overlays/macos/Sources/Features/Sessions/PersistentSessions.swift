@@ -193,7 +193,7 @@ enum PersistentSessions {
         return target
     }
 
-    /// The build that should attach this pane. A live session keeps the build
+    /// The build that should attach this pane. A session that answers keeps the build
     /// recorded for it; a session without a record predates the record and uses
     /// the current build; a new session records the current build.
     nonisolated static func sessionBinary(
@@ -201,14 +201,14 @@ enum PersistentSessions {
         socketDirectory: String,
         bundled: String? = zmxPath()
     ) -> String? {
-        if hasSession(paneID, socketDirectory: socketDirectory),
-           let recorded = recordedBinary(for: paneID, socketDirectory: socketDirectory) {
+        let answers = sessionAnswers(paneID, socketDirectory: socketDirectory)
+        if answers, let recorded = recordedBinary(for: paneID, socketDirectory: socketDirectory) {
             return recorded
         }
         guard let bundled, let current = currentBinaryCopy(bundled: bundled, socketDirectory: socketDirectory) else {
             return nil
         }
-        if !hasSession(paneID, socketDirectory: socketDirectory) {
+        if !answers {
             try? current.write(
                 toFile: binaryRecordPath(for: paneID, socketDirectory: socketDirectory),
                 atomically: true,
@@ -392,7 +392,7 @@ enum PersistentSessions {
         // action, a file opener) stays ephemeral: its command is the point.
         // Turning the preference off only affects new panes: a pane whose
         // session is still alive keeps attaching, so nothing is stranded.
-        guard enabled || hasSession(paneID, socketDirectory: socketDirectory),
+        guard enabled || sessionAnswers(paneID, socketDirectory: socketDirectory),
               zmxAvailable, config.command == nil else { return }
         guard socketPath(for: paneID, socketDirectory: socketDirectory).utf8.count <= maxSocketPathLength else { return }
 
@@ -410,6 +410,29 @@ enum PersistentSessions {
     /// True when the pane runs inside a live session, which survives a quit.
     nonisolated static func hasSession(_ paneID: UUID, socketDirectory: String = socketDirectory()) -> Bool {
         FileManager.default.fileExists(atPath: socketPath(for: paneID, socketDirectory: socketDirectory))
+    }
+
+    /// True when the pane's session has a daemon behind its socket. A restart of
+    /// the Mac or a killed daemon leaves the socket on disk, and connecting to
+    /// it is then refused at once.
+    nonisolated static func sessionAnswers(_ paneID: UUID, socketDirectory: String) -> Bool {
+        guard hasSession(paneID, socketDirectory: socketDirectory) else { return false }
+        let path = Array(socketPath(for: paneID, socketDirectory: socketDirectory).utf8)
+        guard path.count <= maxSocketPathLength else { return true }
+        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { return true }
+        defer { close(descriptor) }
+        _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
+        _ = fcntl(descriptor, F_SETFL, O_NONBLOCK)
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: path) }
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        return connected == 0 || errno != ECONNREFUSED
     }
 
     /// Quitting kills a pane's process only when the pane is not in a live

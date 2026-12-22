@@ -82,6 +82,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes with a live session (`quitKillsProcess`).
   A pane closed inside the undo window before the quit is the exception: `endDepartedPanes` ends its session first, because the delayed check never runs after a quit and the session would reopen in a window at the next launch.
 - A restored pane whose session died gets a fresh shell in its saved directory, because `zmx attach` creates a missing session.
+  A restart of the Mac leaves the dead session's socket on disk; `sessionAnswers` connects to it, and a refused connection makes the pane a new one: it records the current zmx build, and with the preference off it gets no session (`tests/508-session-stale-socket.test.ts`).
 - A persistent pane's `YEN_SURFACE_ID` is its UUID (the app's route stamp wins over the engine's per-launch id), so `yen pane cwd` and notification routes still reach the pane after a restore.
   The Quick Terminal saves its split tree, so its pane reattaches when toggled after a relaunch.
 - Each session is listed, attached and ended with the zmx build that created it, because a Sparkle update or vendor bump can ship a zmx with another protocol.
