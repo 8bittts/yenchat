@@ -72,7 +72,7 @@ enum TokenClaudeUsage {
     static func isDue(home: URL, now: Date, lastRun: Date?, minimum: TimeInterval) -> Bool {
         guard TokenClaudeLimits.state(home: home) == .active,
               FileManager.default.fileExists(atPath: TokenClaudeLimits.capture(home: home).path) else { return false }
-        for stamp in [lastRun, TokenLocalPlans.claudeFetched(home: home)] {
+        for stamp in [lastRun, TokenLocalPlans.claude(home: home)?.date] {
             if let stamp, (0..<minimum).contains(now.timeIntervalSince(stamp)) { return false }
         }
         return true

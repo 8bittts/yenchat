@@ -303,7 +303,7 @@ final class TokenUsageMenu: NSObject {
             self.claudeChanged = false
             let plans = Task.detached(priority: .utility) { () -> (date: Date, meters: [TokenPlanMeter]) in
                 let now = Date()
-                return (now, Self.claudePlans(home: home, now: now))
+                return (now, TokenClaudeLimits.meters(home: home, now: now))
             }
             let reading = await plans.value
             guard self.active else { return }
@@ -311,11 +311,6 @@ final class TokenUsageMenu: NSObject {
             self.localPlans[.claude] = reading.meters
             self.applyPlans()
         }
-    }
-
-    /// The saved statusline limits, then any cached window the saved file does not name.
-    nonisolated private static func claudePlans(home: URL, now: Date) -> [TokenPlanMeter] {
-        TokenClaudeLimits.merged(TokenClaudeLimits.meters(home: home, now: now), cache: TokenLocalPlans.claude(home: home, now: now))
     }
 
     /// Shows the local readings with the Cursor pools, and checks the limit alerts against them.
@@ -355,7 +350,7 @@ final class TokenUsageMenu: NSObject {
             let now = Date()
             return TokenMenuReading(counts: counts, date: now,
                                     workspace: tools.contains(.openCode) ? TokenLocalPlans.openCodeWorkspace(home: index.home) : nil, plans: [
-                .claude: Self.claudePlans(home: index.home, now: now),
+                .claude: TokenClaudeLimits.meters(home: index.home, now: now),
                 .codex: (try? index.latestCodexPlan()) ?? [],
                 .grok: TokenLocalPlans.grok(home: index.home, now: now)
             ], projects: (try? index.projects()) ?? [:])

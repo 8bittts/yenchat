@@ -96,26 +96,15 @@ enum TokenLocalPlans {
     }
 
     /// Claude Code's cache of its last usage answer, only when it belongs to the signed-in account.
-    private static func claudeCache(home: URL) -> TokenRecord.Object? {
+    static func claude(home: URL) -> TokenPlanReading? {
         guard let bytes = try? Data(contentsOf: home.appendingPathComponent(".claude.json")),
-              let obj = try? JSONSerialization.jsonObject(with: bytes) as? TokenRecord.Object,
-              let cache = obj["cachedUsageUtilization"] as? TokenRecord.Object,
+              let root = try? JSONSerialization.jsonObject(with: bytes) as? TokenRecord.Object,
+              let cache = root["cachedUsageUtilization"] as? TokenRecord.Object,
               let account = cache["accountUuid"] as? String, !account.isEmpty,
-              (obj["oauthAccount"] as? TokenRecord.Object)?["accountUuid"] as? String == account else { return nil }
-        return cache
-    }
-
-    /// When Claude Code last fetched usage for the signed-in account (`TokenClaudeUsage`).
-    static func claudeFetched(home: URL) -> Date? {
-        guard let stamp = claudeCache(home: home)?["fetchedAtMs"] as? NSNumber, CFGetTypeID(stamp) != CFBooleanGetTypeID(),
-              stamp.doubleValue.isFinite, stamp.doubleValue > 0 else { return nil }
-        return Date(timeIntervalSince1970: stamp.doubleValue / 1000)
-    }
-
-    static func claude(home: URL, now: Date) -> [TokenPlanMeter] {
-        guard let usage = claudeCache(home: home)?["utilization"] as? TokenRecord.Object,
-              let rows = usage["limits"] as? [TokenRecord.Object] else { return [] }
-        return rows.compactMap { row in
+              (root["oauthAccount"] as? TokenRecord.Object)?["accountUuid"] as? String == account,
+              let fetched = (cache["fetchedAtMs"] as? NSNumber)?.doubleValue else { return nil }
+        let rows = (cache["utilization"] as? TokenRecord.Object)?["limits"] as? [TokenRecord.Object] ?? []
+        let meters = rows.compactMap { row -> TokenPlanMeter? in
             let label: String
             switch row["kind"] as? String {
             case "weekly_all": label = "Weekly"
@@ -127,9 +116,10 @@ enum TokenLocalPlans {
                 label = name + " weekly"
             default: return nil
             }
-            guard let end = TokenRecord.date(row["resets_at"]), end > now else { return nil }
+            guard let end = TokenRecord.date(row["resets_at"]) else { return nil }
             return TokenPlanMeter(label, percent: row["percent"], reset: end)
         }
+        return TokenPlanReading(date: Date(timeIntervalSince1970: fetched / 1000), meters: meters)
     }
 
     static func grok(home: URL, now: Date) -> [TokenPlanMeter] {

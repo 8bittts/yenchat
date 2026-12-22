@@ -81,18 +81,16 @@ enum TokenClaudeLimits {
         return String(script[..<start.lowerBound]) + script[finish.upperBound...]
     }
 
-    /// The saved object is `{captured_at, rate_limits: {five_hour, seven_day, model_scoped}}`. A turn
-    /// without limits writes nothing, and one that omits `model_scoped` keeps the saved rows.
+    /// The saved line is `{captured_at, rate_limits: {five_hour, seven_day}}`; a turn without limits
+    /// writes nothing. Two sessions can write at once, and the longer line then leaves its end after
+    /// the shorter one, so only the first line counts and nothing reads the file before a write.
     static func block(variable: String) -> String {
         #"""
         \#(begin) (added by YEN; turn off Claude Plan Limits in YEN Settings to remove it)
         # Saves Claude Code's plan limits for YEN's token menu, which reads only this file.
         if command -v jq >/dev/null 2>&1; then
           __yen_file="$HOME/.local/state/yen/claude-limits.json"
-          __yen_next=$(printf '%s' "$\#(variable)" | jq -c 'select((.rate_limits | type) == "object") | {captured_at: (now | floor), rate_limits: (.rate_limits | {five_hour, seven_day, model_scoped} | with_entries(select(.value != null)))} | select(.rate_limits != {})' 2>/dev/null)
-          if [ -n "$__yen_next" ] && [ -f "$__yen_file" ]; then
-            __yen_next=$(printf '%s' "$__yen_next" | jq -c --slurpfile old "$__yen_file" '($old[0].rate_limits.model_scoped // null) as $kept | if (.rate_limits | has("model_scoped")) or $kept == null then . else .rate_limits.model_scoped = $kept end' 2>/dev/null) || __yen_next=""
-          fi
+          __yen_next=$(printf '%s' "$\#(variable)" | jq -c 'select((.rate_limits | type) == "object") | {captured_at: (now | floor), rate_limits: (.rate_limits | {five_hour, seven_day} | with_entries(select(.value != null)))} | select(.rate_limits != {})' 2>/dev/null)
           if [ -n "$__yen_next" ] && mkdir -p "${__yen_file%/*}" 2>/dev/null; then
             printf '%s\n' "$__yen_next" > "$__yen_file.tmp" 2>/dev/null && mv -f "$__yen_file.tmp" "$__yen_file" 2>/dev/null
           fi
@@ -103,28 +101,25 @@ enum TokenClaudeLimits {
         """#
     }
 
-    /// Current windows from the saved file: `five_hour` and `seven_day` carry `used_percentage` and
-    /// `resets_at` in epoch seconds; `model_scoped` rows carry `utilization` and an ISO 8601 `resets_at`.
-    /// Both percentages are 0 to 100. A window past its reset is dropped, whatever the file's age.
-    static func meters(home: URL, now: Date) -> [TokenPlanMeter] {
-        guard let data = try? Data(contentsOf: capture(home: home)),
-              let root = try? JSONSerialization.jsonObject(with: data) as? TokenRecord.Object,
-              let limits = root["rate_limits"] as? TokenRecord.Object else { return [] }
-        var meters = [("five_hour", "5-hour"), ("seven_day", "Weekly")].compactMap { key, label -> TokenPlanMeter? in
+    /// The windows the block saved: `used_percentage` is 0 to 100 and `resets_at` is in epoch seconds.
+    static func saved(home: URL) -> TokenPlanReading? {
+        guard let line = try? Data(contentsOf: capture(home: home)).split(separator: 10).first,
+              let root = try? JSONSerialization.jsonObject(with: line) as? TokenRecord.Object,
+              let captured = (root["captured_at"] as? NSNumber)?.doubleValue,
+              let limits = root["rate_limits"] as? TokenRecord.Object else { return nil }
+        let meters = [("five_hour", "5-hour"), ("seven_day", "Weekly")].compactMap { key, label -> TokenPlanMeter? in
             guard let row = limits[key] as? TokenRecord.Object, let end = (row["resets_at"] as? NSNumber)?.doubleValue else { return nil }
             return TokenPlanMeter(label, percent: row["used_percentage"], reset: Date(timeIntervalSince1970: end))
         }
-        for row in limits["model_scoped"] as? [TokenRecord.Object] ?? [] {
-            guard let name = row["display_name"] as? String, !name.isEmpty,
-                  let meter = TokenPlanMeter(name + " weekly", percent: row["utilization"], reset: TokenRecord.date(row["resets_at"])),
-                  !meters.contains(where: { $0.label == meter.label }) else { continue }
-            meters.append(meter)
-        }
-        return meters.filter { $0.reset.map { $0 > now } ?? false }
+        return TokenPlanReading(date: Date(timeIntervalSince1970: captured), meters: meters)
     }
 
-    /// The saved limits, then any cached window the saved file does not name.
-    static func merged(_ saved: [TokenPlanMeter], cache: [TokenPlanMeter]) -> [TokenPlanMeter] {
-        saved + cache.filter { meter in !saved.contains { $0.label == meter.label } }
+    /// Claude's current windows from the saved file and from Claude Code's usage cache. Where both
+    /// name a window, the newer reading wins; one past its reset is dropped, whatever its age.
+    static func meters(home: URL, now: Date) -> [TokenPlanMeter] {
+        let readings = [saved(home: home), TokenLocalPlans.claude(home: home)].compactMap { $0 }.sorted { $0.date > $1.date }
+        return readings.flatMap(\.meters).filter { $0.isCurrent(at: now) }.reduce(into: []) { meters, meter in
+            if !meters.contains(where: { $0.label == meter.label }) { meters.append(meter) }
+        }
     }
 }

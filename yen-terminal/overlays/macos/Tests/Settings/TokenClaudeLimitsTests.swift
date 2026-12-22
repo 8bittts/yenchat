@@ -107,37 +107,30 @@ struct TokenClaudeLimitsTests {
         let reset = Int(Date().addingTimeInterval(86_400).timeIntervalSince1970)
         let printed = try run(home, payload: """
             {"model":{"display_name":"Opus"},"rate_limits":{"five_hour":{"used_percentage":12,"resets_at":\(reset)},\
-            "seven_day":{"used_percentage":61,"resets_at":\(reset)},\
-            "model_scoped":[{"display_name":"Fable","utilization":40,"resets_at":"2099-01-01T00:00:00Z"}],"spend":{"x":1}}}
+            "seven_day":{"used_percentage":61,"resets_at":\(reset)},"spend":{"x":1}}}
             """)
         #expect(printed == "Opus", "The user's statusline prints what it printed before")
         let now = Date()
         let meters = TokenClaudeLimits.meters(home: home, now: now)
-        #expect(meters.map(\.label) == ["5-hour", "Weekly", "Fable weekly"])
-        #expect(meters.map(\.percent) == [12, 61, 40])
+        #expect(meters.map(\.label) == ["5-hour", "Weekly"])
+        #expect(meters.map(\.percent) == [12, 61])
 
-        // A later turn that omits the per-model row keeps the one already saved.
         _ = try run(home, payload: #"{"model":{"display_name":"Opus"},"rate_limits":{"seven_day":{"used_percentage":62,"resets_at":\#(reset)}}}"#)
-        #expect(TokenClaudeLimits.meters(home: home, now: now).map(\.percent) == [62, 40])
+        #expect(TokenClaudeLimits.meters(home: home, now: now).map(\.percent) == [62])
         // A turn without limits writes nothing over the last reading.
         _ = try run(home, payload: #"{"model":{"display_name":"Opus"},"rate_limits":null}"#)
-        #expect(TokenClaudeLimits.meters(home: home, now: now).map(\.percent) == [62, 40])
+        #expect(TokenClaudeLimits.meters(home: home, now: now).map(\.percent) == [62])
     }
 
-    @Test func savedLimitsWinOverTheCacheAndExpireAtTheirReset() throws {
+    @Test func aSavedWindowPastItsResetLeavesTheCachedOne() throws {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
         let now = Date()
-        let soon = Int(now.addingTimeInterval(3_600).timeIntervalSince1970)
-        let past = Int(now.addingTimeInterval(-60).timeIntervalSince1970)
-        let file = TokenClaudeLimits.capture(home: home)
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(#"{"captured_at":1,"rate_limits":{"five_hour":{"used_percentage":5,"resets_at":\#(past)},"seven_day":{"used_percentage":61,"resets_at":\#(soon)}}}"#.utf8).write(to: file)
-        let cache = [TokenPlanMeter("Weekly", percent: NSNumber(value: 76), reset: now.addingTimeInterval(60)),
-                     TokenPlanMeter("Fable weekly", percent: NSNumber(value: 100), reset: now.addingTimeInterval(60))].compactMap { $0 }
-        let merged = TokenClaudeLimits.merged(TokenClaudeLimits.meters(home: home, now: now), cache: cache)
-        #expect(merged.map(\.label) == ["Weekly", "Fable weekly"])
-        #expect(merged.map(\.percent) == [61, 100])
+        try writeSavedLimits(home, reset: now.addingTimeInterval(-60), captured: now)
+        try writeUsageCache(home, fetched: now.addingTimeInterval(-3_600), reset: now.addingTimeInterval(60), fable: 100)
+        let meters = TokenClaudeLimits.meters(home: home, now: now)
+        #expect(meters.map(\.label) == ["Weekly", "Fable weekly"])
+        #expect(meters.map(\.percent) == [7, 100])
     }
 
     /// Two sessions can end a turn at the same moment, and the longer line then leaves its end
@@ -164,8 +157,7 @@ struct TokenClaudeLimitsTests {
         defer { try? FileManager.default.removeItem(at: home) }
         let now = Date(), week = now.addingTimeInterval(5 * 86_400)
         func weekly() -> Double? {
-            TokenClaudeLimits.merged(TokenClaudeLimits.meters(home: home, now: now), cache: TokenLocalPlans.claude(home: home, now: now))
-                .first { $0.label == "Weekly" }?.percent
+            TokenClaudeLimits.meters(home: home, now: now).first { $0.label == "Weekly" }?.percent
         }
         try writeSavedLimits(home, reset: week)  // 6%, saved long ago
         try writeUsageCache(home, fetched: now.addingTimeInterval(-60), reset: week)  // 7%
@@ -249,7 +241,7 @@ struct TokenClaudeLimitsTests {
         #expect(!due(lastRun: now.addingTimeInterval(-30), minimum: TokenClaudeUsage.manualInterval))
         // A cache stamped for another account says nothing about this one.
         try writeUsageCache(home, fetched: now.addingTimeInterval(-60), reset: week, cacheAccount: "other")
-        #expect(TokenLocalPlans.claudeFetched(home: home) == nil)
+        #expect(TokenLocalPlans.claude(home: home) == nil)
         #expect(due())
     }
 
@@ -337,8 +329,7 @@ struct TokenClaudeLimitsTests {
         try writeSavedLimits(home, reset: week)
         try writeUsageCache(home, fetched: now.addingTimeInterval(-11 * 86_400), reset: now.addingTimeInterval(-8 * 86_400), fable: 100)
         _ = try installCLI(home)
-        #expect(TokenClaudeLimits.merged(TokenClaudeLimits.meters(home: home, now: now), cache: TokenLocalPlans.claude(home: home, now: now))
-            .map(\.label) == ["Weekly"], "The expired cache has no model row to show")
+        #expect(TokenClaudeLimits.meters(home: home, now: now).map(\.label) == ["Weekly"], "The expired cache has no model row to show")
 
         let runs = OSAllocatedUnfairLock(initialState: 0)
         let cache: @Sendable () -> Void = { [self] in try? self.writeUsageCache(home, fetched: Date(), reset: week) }
