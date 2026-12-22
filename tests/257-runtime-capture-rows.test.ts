@@ -342,6 +342,36 @@ describe("runtime capture judges", () => {
 		expect(record.facts_sha256).toBe(factsDigest(record));
 	});
 
+	test("EID-xtversion takes the engine's three-part form of the app's own version", () => {
+		const base = loadRuntimeCapture(
+			root,
+			"rebuild/captures/guest/candidate-runtime.json",
+		);
+		const findings = (version: string, engine: string) =>
+			runtimeCaptureFindings(
+				{
+					...base,
+					shell: {
+						...base.shell,
+						replies: {
+							...base.shell.replies,
+							xtversion: `\\x1bP>|yen ${engine}\\x1b\\`,
+						},
+						yen_variables: {
+							...base.shell.yen_variables,
+							YEN_VERSION: version,
+						},
+					},
+				},
+				["EID-xtversion"],
+			)[0]?.findings;
+		// get_version_semver in scripts/lib/version-utils.sh.
+		expect(findings("2.000", "2.0.0")).toEqual([]);
+		expect(findings("2.013", "2.0.13")).toEqual([]);
+		expect(findings("2.000", "1.0.313")).toHaveLength(1);
+		expect(findings("2.013", "2.013")).toHaveLength(1);
+	});
+
 	test("ECA-shell-entry-zsh fails when deferred init remains after precmd", () => {
 		const bad: RuntimeCapture = {
 			...captureOff,

@@ -5,6 +5,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	realpathSync,
 	rmSync,
@@ -31,6 +32,7 @@ import { gitShow } from "../scripts/rebuild/lib/host";
 import { requireUnchangedSince } from "../scripts/rebuild/lib/pre-quiet";
 import { appWindowCountScript } from "../scripts/rebuild/lib/run-guard-script";
 import {
+	RUNTIME_CAPTURE_EVIDENCE,
 	RUNTIME_CAPTURE_JUDGES,
 	type RuntimeCapture,
 	webContractFindings,
@@ -85,6 +87,48 @@ function zshFunction(text: string, name: string): string {
 	const end = text.indexOf("\n}\n", start);
 	return text.slice(start, end + 3);
 }
+
+describe("the runtime capture reads the shell of an app that has no browser", () => {
+	const names = [
+		"scripts/rebuild/04-capture-runtime.ts",
+		"scripts/rebuild/13-runtime-capture-rows.ts",
+		"scripts/rebuild/102-guest-runtime-capture.ts",
+		"scripts/rebuild/lib/capture-cleanup.ts",
+		"scripts/rebuild/lib/capture-safety.ts",
+		"scripts/rebuild/lib/fixture-shell.ts",
+		"scripts/rebuild/lib/guest-capture.ts",
+		"scripts/rebuild/lib/runtime-capture-judges.ts",
+	];
+
+	test("no file of the capture names yen web, a link click, a diagnostic launch or the welcome banner", () => {
+		const removed =
+			/yen[ _]web|\bweb\b|terminal.?link|link phase|hand-?off|diagnos|welcome/gi;
+		for (const name of names) {
+			const found = readFileSync(join(root, name), "utf8").match(removed);
+			expect(`${name}: ${[...new Set(found ?? [])].join(", ")}`).toBe(
+				`${name}: `,
+			);
+		}
+	});
+
+	test("the capture runs only in a guest clone: without --guest it refuses and touches nothing", () => {
+		const work = mkdtempSync(join(tmpdir(), "t278-guest-"));
+		const r = spawnSync(
+			"bun",
+			[join(root, "scripts/rebuild/04-capture-runtime.ts"), "--work", work],
+			{ encoding: "utf8", timeout: 20000 },
+		);
+		expect(r.status).toBe(1);
+		expect(r.stderr).toContain("--guest");
+		expect(readdirSync(work)).toEqual([]);
+	}, 30000);
+
+	test("every judged row reads a guest record", () => {
+		expect(Object.keys(RUNTIME_CAPTURE_EVIDENCE).length).toBeGreaterThan(0);
+		for (const path of Object.values(RUNTIME_CAPTURE_EVIDENCE))
+			expect(path).toStartWith("rebuild/captures/guest/");
+	});
+});
 
 describe("hand-off processes the link clicks start", () => {
 	const table: Proc[] = [
