@@ -4,30 +4,24 @@ import Foundation
 struct TokenOpenCode {
     let db: SQLiteDatabase
 
-    /// Tokens by local day and hour, and by session folder, inside the interval, read in one snapshot.
-    struct Detail: Codable, Equatable {
-        var hours: [Int: [Int: Int]] = [:]
-        var projects: [String: Int] = [:]
-        var total: Int { hours.values.reduce(0) { $0 + $1.values.reduce(0, +) } }
-    }
-
-    func detail(in interval: DateInterval) throws -> Detail {
-        var result = Detail()
+    /// The messages created inside the interval, read in one snapshot, each with its session's folder.
+    func records(in interval: DateInterval) throws -> [TokenRecord] {
+        var records: [TokenRecord] = []
         try db.transaction {
             let folders = try folderSource()
             let rows = try db.prepare("""
-                SELECT created,n,\(folders == nil ? "NULL" : "f.directory") FROM (\(try source())) AS m
+                SELECT m.id,created,n,\(folders == nil ? "NULL" : "f.directory") FROM (\(try source())) AS m
                 \(folders.map { "LEFT JOIN (\($0)) AS f ON f.id=m.sid" } ?? "")
                 """)
             rows.bind(1, Int(interval.start.timeIntervalSince1970 * 1000))
             rows.bind(2, Int(interval.end.timeIntervalSince1970 * 1000))
             while try rows.step() {
-                let stamp = Date(timeIntervalSince1970: rows.double(0) / 1000), count = rows.int(1)
-                result.hours[TokenRecord.localDay(stamp), default: [:]][TokenRecord.localHour(stamp), default: 0] += count
-                if let folder = TokenRecord.folder(rows.text(2)) { result.projects[folder, default: 0] += count }
+                let stamp = Date(timeIntervalSince1970: rows.double(1) / 1000)
+                records.append(TokenRecord(key: rows.text(0) ?? "", count: rows.int(2), output: 0, day: TokenRecord.localDay(stamp),
+                                           hour: TokenRecord.localHour(stamp), project: TokenRecord.folder(rows.text(3))))
             }
         }
-        return result
+        return records
     }
 
     /// Session id to working folder, from whichever session tables the store has with both columns.
@@ -39,11 +33,11 @@ struct TokenOpenCode {
         return parts[0] + " UNION ALL " + parts[1] + " WHERE id NOT IN (SELECT id FROM session)"
     }
 
-    /// Every counted item created from ?1 up to ?2 (milliseconds), as `created`, `sid` (session)
-    /// and `n` (tokens).
+    /// Every counted item created from ?1 up to ?2 (milliseconds), as `id`, `created`, `sid`
+    /// (session) and `n` (tokens).
     private func source() throws -> String {
         let sessions = """
-            SELECT time_created AS created,NULL AS sid,COALESCE(tokens_input,0)+COALESCE(tokens_output,0)
+            SELECT rowid AS id,time_created AS created,NULL AS sid,COALESCE(tokens_input,0)+COALESCE(tokens_output,0)
                 +COALESCE(tokens_reasoning,0)+COALESCE(tokens_cache_read,0)+COALESCE(tokens_cache_write,0) AS n
             FROM session WHERE time_created>=?1 AND time_created<?2
             """
@@ -69,7 +63,7 @@ struct TokenOpenCode {
     private static func messages(_ table: String, _ filter: String) -> String {
         let tokens = ["input", "output", "reasoning", "cache.read", "cache.write"]
             .map { "COALESCE(json_extract(data,'$.tokens.\($0)'),0)" }.joined(separator: "+")
-        return "SELECT time_created AS created,session_id AS sid,\(tokens) AS n FROM \(table)"
+        return "SELECT id,time_created AS created,session_id AS sid,\(tokens) AS n FROM \(table)"
             + " WHERE time_created>=?1 AND time_created<?2 AND \(filter)"
     }
 

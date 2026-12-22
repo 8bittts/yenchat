@@ -31,7 +31,7 @@ struct TokenUsageIndex: Sendable {
         let stored = try db.prepare("SELECT start FROM day")
         if try !stored.step() || stored.int(0) != start {
             try db.transaction {
-                try db.execute("DELETE FROM cursors; DELETE FROM events; DELETE FROM opencode; DELETE FROM day; INSERT INTO day VALUES(\(start))")
+                try db.execute("DELETE FROM cursors; DELETE FROM events; DELETE FROM day; INSERT INTO day VALUES(\(start))")
             }
         }
         var counts: Counts = [:]
@@ -67,7 +67,6 @@ struct TokenUsageIndex: Sendable {
             result[folder, default: [:]][tool, default: 0] += rows.int(2)
         }
         for case let (folder?, count) in try grokRunning(db) where count > 0 { result[folder, default: [:]][.grok, default: 0] += count }
-        for (folder, count) in try openCodeDetail(db)?.projects ?? [:] { result[folder, default: [:]][.openCode, default: 0] += count }
         return result
     }
 
@@ -80,16 +79,7 @@ struct TokenUsageIndex: Sendable {
         while try rows.step() {
             if (0..<24).contains(rows.int(0)) { result[rows.int(0)] += rows.int(1) }
         }
-        for hours in try openCodeDetail(db)?.hours.values.map({ $0 }) ?? [] {
-            for (hour, count) in hours where (0..<24).contains(hour) { result[hour] += count }
-        }
         return result
-    }
-
-    private func openCodeDetail(_ db: SQLiteDatabase) throws -> TokenOpenCode.Detail? {
-        let row = try db.prepare("SELECT detail FROM opencode LIMIT 1")
-        guard try row.step(), let text = row.text(0) else { return nil }
-        return try? JSONDecoder().decode(TokenOpenCode.Detail.self, from: Data(text.utf8))
     }
 
     /// Days of history before today. With today, the analytics view covers 90 days.
@@ -186,10 +176,6 @@ struct TokenUsageIndex: Sendable {
     /// Returns tokens by local day and hour.
     private func totals(_ tool: TokenTool, in interval: DateInterval) throws -> [Int: [Int: Int]] {
         let fm = FileManager.default
-        let store = tool.root(home: home).resolvingSymlinksInPath().appendingPathComponent("opencode.db")
-        if tool == .openCode, fm.fileExists(atPath: store.path) {
-            return try TokenOpenCode(db: SQLiteDatabase(readOnlyPath: store.path)).detail(in: interval).hours
-        }
         // The temporary folder is reclaimed by the system, so a quit in the middle of a read leaves nothing behind for good.
         let scratch = fm.temporaryDirectory.appendingPathComponent("yen-token-history-" + UUID().uuidString + ".sqlite").path
         defer { for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: scratch + suffix) } }
@@ -210,10 +196,8 @@ struct TokenUsageIndex: Sendable {
         // Only YEN's disposable cache is migrated. Re-read unchanged logs using the new counting rules.
         try db.transaction {
             try db.execute("""
-                DROP TABLE IF EXISTS day; DROP TABLE IF EXISTS opencode;
-                DROP TABLE IF EXISTS cursors; DROP TABLE IF EXISTS events;
+                DROP TABLE IF EXISTS day; DROP TABLE IF EXISTS cursors; DROP TABLE IF EXISTS events;
                 CREATE TABLE day(start INTEGER);
-                CREATE TABLE opencode(stamp TEXT PRIMARY KEY,count INTEGER,detail TEXT);
                 CREATE TABLE cursors(path TEXT PRIMARY KEY,inode INTEGER,size INTEGER,stamp REAL,offset INTEGER,state TEXT,tail TEXT,tool TEXT);
                 CREATE TABLE events(tool TEXT,id TEXT,n INTEGER,output INTEGER,day INTEGER,hour INTEGER,
                     project TEXT,session TEXT,PRIMARY KEY(tool,id)) WITHOUT ROWID;
@@ -230,11 +214,13 @@ struct TokenUsageIndex: Sendable {
         if tool == .openCode {
             let store = root.appendingPathComponent("opencode.db")
             if fm.fileExists(atPath: store.path) {
-                return try openCodeCount(store, day: day, cache: db)
+                try readOpenCode(store, day: day, db: db)
+                files = []
+            } else {
+                let log = root.appendingPathComponent("log/opencode.log")
+                guard fm.isReadableFile(atPath: log.path) else { throw CocoaError(.fileReadNoSuchFile) }
+                files = [log]
             }
-            let log = root.appendingPathComponent("log/opencode.log")
-            guard fm.isReadableFile(atPath: log.path) else { throw CocoaError(.fileReadNoSuchFile) }
-            files = [log]
         } else if let changes {
             guard fm.isReadableFile(atPath: root.path) else { throw CocoaError(.fileReadNoSuchFile) }
             files = changes.filter { tool.accepts($0) && fm.fileExists(atPath: $0.path) }
@@ -310,25 +296,31 @@ struct TokenUsageIndex: Sendable {
         return nil
     }
 
-    private func openCodeCount(_ url: URL, day: DateInterval, cache: SQLiteDatabase) throws -> Int {
-        let signature = [url.path, url.path + "-wal"].map { path -> String in
-            var info = Darwin.stat()
-            guard lstat(path, &info) == 0 else { return "-" }
-            return "\(info.st_ino)/\(info.st_size)/\(info.st_ctimespec.tv_sec)/\(info.st_ctimespec.tv_nsec)"
-        }.joined(separator: "|")
-        let cached = try cache.prepare("SELECT count FROM opencode WHERE stamp=?")
-        cached.bind(1, signature)
-        if try cached.step() { return cached.int(0) }
-        let detail = try TokenOpenCode(db: SQLiteDatabase(readOnlyPath: url.path)).detail(in: day)
-        try cache.transaction {
-            try cache.execute("DELETE FROM opencode")
-            let save = try cache.prepare("INSERT INTO opencode VALUES(?,?,?)")
-            save.bind(1, signature)
-            save.bind(2, detail.total)
-            save.bind(3, String(decoding: try JSONEncoder().encode(detail), as: UTF8.self))
-            _ = try save.step()
+    /// The store holds every message of the interval, so its rows replace the ones read before.
+    private func readOpenCode(_ store: URL, day: DateInterval, db: SQLiteDatabase) throws {
+        let records = try TokenOpenCode(db: SQLiteDatabase(readOnlyPath: store.path)).records(in: day)
+        try db.transaction {
+            try db.execute("DELETE FROM events WHERE tool='\(TokenTool.openCode.rawValue)'")
+            let save = try saver(TokenTool.openCode.rawValue, db: db)
+            for record in records { try save(record) }
         }
-        return detail.total
+    }
+
+    /// Adds records under a label. A record can be in several files, and grow while a reply
+    /// streams: the fullest copy counts.
+    private func saver(_ label: String, db: SQLiteDatabase) throws -> (TokenRecord) throws -> Void {
+        let insert = try db.prepare("""
+            INSERT INTO events VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(tool,id) DO UPDATE SET n=excluded.n,output=excluded.output,
+                day=excluded.day,hour=excluded.hour,project=excluded.project,session=excluded.session
+                WHERE (excluded.output,excluded.n)>(output,n)
+            """)
+        return { record in
+            insert.reset()
+            insert.bind(1, label); insert.bind(2, record.key); insert.bind(3, record.count)
+            insert.bind(4, record.output); insert.bind(5, record.day); insert.bind(6, record.hour)
+            insert.bind(7, record.project); insert.bind(8, record.session)
+            _ = try insert.step()
+        }
     }
 
     /// Reads a record file from its cursor. With `requests`, the file is Grok's shell log, whose
@@ -354,48 +346,31 @@ struct TokenUsageIndex: Sendable {
         }
         if !samePrefix { offset = 0 }
         try db.transaction {
-            // A record can be in several files, and grow while a reply streams: the fullest copy counts.
-            let insert = try db.prepare("""
-                INSERT INTO events VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(tool,id) DO UPDATE SET n=excluded.n,output=excluded.output,
-                    day=excluded.day,hour=excluded.hour,project=excluded.project,session=excluded.session
-                    WHERE (excluded.output,excluded.n)>(output,n)
-                """)
+            let save = try saver(label, db: db)
             let rollout = tool == .codex ? TokenCodex.rolloutID(url) : ""
             let source = TokenRecord.Source.of(url, tool: tool)
             var folders: [String: String?] = [:]
             let markers = requests ? ["\"shell.turn.inference_done\""] : tool.markers
             let end = try stream(handle, from: offset, through: size, containing: markers,
                                  limit: requests ? 64 * 1024 : tool.recordLimit) { bytes in
-                var entries: [TokenRecord]
                 if requests {
-                    entries = TokenRecord.grokRequest(bytes, day: day).map { [$0] } ?? []
-                } else if tool == .codex {
-                    entries = codex.record(bytes, rollout: rollout, day: day).map { [$0] } ?? []
-                } else {
-                    entries = TokenRecord.decode(bytes, tool: tool, day: day, source: source)
-                }
-                if requests {
+                    guard var request = TokenRecord.grokRequest(bytes, day: day), let session = request.session else { return }
                     // A turn in progress has no completed record yet, so its folder comes from the session folder.
-                    for index in entries.indices {
-                        guard let session = entries[index].session else { continue }
-                        if folders[session] == nil { folders[session] = grokFolder(session: session) }
-                        entries[index].project = folders[session] ?? nil
-                    }
-                }
-                for entry in entries {
-                    insert.reset()
-                    insert.bind(1, label); insert.bind(2, entry.key); insert.bind(3, entry.count)
-                    insert.bind(4, entry.output); insert.bind(5, entry.day); insert.bind(6, entry.hour)
-                    insert.bind(7, entry.project); insert.bind(8, entry.session)
-                    _ = try insert.step()
+                    if folders[session] == nil { folders[session] = grokFolder(session: session) }
+                    request.project = folders[session] ?? nil
+                    try save(request)
+                } else if tool == .codex {
+                    if let request = codex.record(bytes, rollout: rollout, day: day) { try save(request) }
+                } else {
+                    for record in TokenRecord.decode(bytes, tool: tool, day: day, source: source) { try save(record) }
                 }
             }
-            let save = try db.prepare("INSERT OR REPLACE INTO cursors VALUES(?,?,?,?,?,?,?,?)")
-            save.bind(1, url.path); save.bind(2, inode); save.bind(3, size); save.bind(4, stamp)
-            save.bind(5, end)
-            if tool == .codex && !requests { save.bind(6, String(decoding: try JSONEncoder().encode(codex), as: UTF8.self)) }
-            save.bind(7, try checkpoint(handle, offset: end)); save.bind(8, label)
-            _ = try save.step()
+            let cursor = try db.prepare("INSERT OR REPLACE INTO cursors VALUES(?,?,?,?,?,?,?,?)")
+            cursor.bind(1, url.path); cursor.bind(2, inode); cursor.bind(3, size); cursor.bind(4, stamp)
+            cursor.bind(5, end)
+            if tool == .codex && !requests { cursor.bind(6, String(decoding: try JSONEncoder().encode(codex), as: UTF8.self)) }
+            cursor.bind(7, try checkpoint(handle, offset: end)); cursor.bind(8, label)
+            _ = try cursor.step()
         }
     }
 
