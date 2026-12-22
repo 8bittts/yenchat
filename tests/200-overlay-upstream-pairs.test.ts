@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 
 // An engine overlay that replaces an upstream file must be in the pair manifest,
 // or a vendor bump that edits the upstream file is discarded with no signal.
-// The app's upstream files are watched by 35-inherited-bump.ts (tests/477).
+// The app's upstream files are watched by 35-inherited-bump.ts (tests/209).
 // ColorizedYENIcon.swift was the one replaced file with no row, because its
 // overlay name differs from the upstream name it replaces.
 

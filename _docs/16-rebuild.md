@@ -295,7 +295,7 @@ bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <1.313>
 - macOS asks once for each app whether the terminal may control it; allow it during the `--smoke` run, then run `--smoke` again.
 - Control-C ends the copy and puts the preferences back before the runner exits.
 
-`tests/451`, `tests/595` and `tests/596` prove the runners offline.
+`tests/595` proves the runners offline.
 
 ## Acceptance data
 
