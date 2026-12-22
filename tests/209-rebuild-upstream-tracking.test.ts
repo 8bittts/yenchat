@@ -210,13 +210,13 @@ describe("inherited-file manifest (34)", () => {
 		expect(canonicalJsonl(result.rows)).toBe(canonicalJsonl(set));
 	});
 
-	test("an unchanged row matches the generated tree byte for byte", () => {
+	test("an unchanged row's pin is the digest of the mirror's file", () => {
 		const mirror = join(repoRoot, "yen-terminal/ghostty");
 		if (
 			!requireGeneratedPath(
 				mirror,
 				"the inherited-file mirror check",
-				"run apply-overlays.sh",
+				"run scripts/10-update-ghostty.sh",
 			)
 		)
 			return;
@@ -230,7 +230,12 @@ describe("inherited-file manifest (34)", () => {
 			existsSync(file) && !lstatSync(file).isSymbolicLink();
 		expect(isRegular(join(mirror, "no-such-file"))).toBe(false);
 		for (const row of unchanged) {
-			const file = join(mirror, String(row.path));
+			// The preparation leaves macos/ and images/ under upstream's names.
+			const upstream = String(row.upstream_path);
+			const file = join(
+				mirror,
+				/^(?:macos|images)\//.test(upstream) ? upstream : String(row.path),
+			);
 			expect(`${row.path} regular=${isRegular(file)}`).toBe(
 				`${row.path} regular=true`,
 			);
@@ -959,7 +964,7 @@ describe("admission order (37)", () => {
 			!requireGeneratedPath(
 				join(repoRoot, "yen-terminal/ghostty/macos"),
 				"the admission-order regeneration",
-				"run apply-overlays.sh",
+				"run scripts/10-update-ghostty.sh",
 			)
 		)
 			return;
