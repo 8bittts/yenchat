@@ -56,10 +56,10 @@ Each folder keeps the mode the archive gives it, a read-only one included, and a
 
 Each preview plugin keeps the parts of upstream's `peek`/`preload`/`seek` shape that it needs and changes only the backend; `image_quality` is unapplied because the helpers emit PNG.
 Each thumbnail helper gives up after 20 seconds or 2 GB of memory (`ThumbCommon.limitWork`), because a file of 2 KB can ask for 100 million shapes; `tests/261-thumbnail-helpers.test.ts` proves both limits.
-Yazi starts a new Lua state for each `peek` and each `preload`, so a plugin keeps nothing in memory between them: a cache in a plugin table is never read.
-The image that a helper writes to `ya.file_cache` is the one that lasts.
 The SVG rules sit above the archive rules in `prepend_previewers`, because a `.svgz` file has the mime type `application/gzip` and the first matching rule wins.
 `fs.cha` takes a `Url`: a plugin that passes a string or a `Path` raises a Lua error in the preview pane, so wrap the path as `Url(tostring(path))`.
+Yazi starts a new Lua state for each `peek` and each `preload`, so a plugin keeps nothing in memory between them: a cache in a plugin table is never read.
+The image that a helper writes to `ya.file_cache` is the one that lasts.
 The archive plugin intentionally omits upstream's compressed-tar re-entry and size column, which `bsdtar` cannot list cheaply.
 
 ## Known Limitations
