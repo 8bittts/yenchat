@@ -78,17 +78,6 @@ describe("documentation contracts", () => {
 		expect(security).toContain("`TabSidebarHostsSection.wantsDiscovery`");
 	});
 
-	test("a remote pane that cannot attach waits for Return, as the docs say", () => {
-		// Under Tailscale SSH the exit status cannot come back, so the other Mac
-		// prints the reason and holds the pane. No other test sees the wait.
-		expect(read("yen-cli/lib/sessions-remote.sh")).toContain(
-			'press Return to close\\n" "$s" >&2; fi; read -r _; exit',
-		);
-		expect(read("app/docs/docs-client.tsx").replace(/\s+/g, " ")).toContain(
-			"With Tailscale SSH on the other Mac, a remote pane that cannot attach shows the reason from that Mac and closes when you press Return.",
-		);
-	});
-
 	test("public docs, privacy and terms carry the remote sessions contract", () => {
 		const manual = read("app/docs/docs-client.tsx");
 		const start = manual.indexOf('<h3 id="remote-sessions"');
@@ -110,6 +99,9 @@ describe("documentation contracts", () => {
 		expect(remote).toContain("yen sessions attach --host studio <id>");
 		expect(remote).toContain("turn on Remote Login in System Settings &gt;");
 		expect(remote).toContain("signing in must work without a password");
+		expect(remote.replace(/\s+/g, " ")).toContain(
+			"a remote pane that cannot attach shows the reason from that Mac and closes when you press Return",
+		);
 		expect(remote).toContain("Set Up Key Sign-In for &lt;Mac&gt;");
 		expect(llms).toContain("exit codes 10-17");
 		expect(remote).toContain(

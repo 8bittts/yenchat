@@ -3,10 +3,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	cliEnvironment,
 	EXIT,
 	header,
 	RemoteHarness,
 	sessionID,
+	waitForFile,
+	yen,
 } from "./fixtures/sessions-remote-harness";
 
 // Tailscale SSH on a macOS peer runs every command under macOS login, which
@@ -136,6 +139,32 @@ describe("yen sessions attach --host through Tailscale SSH on a Mac", () => {
 		expect(result.stderr).toContain(hold);
 		// The transport reports 0, so the CLI cannot report 14 itself.
 		expect(result.status).toBe(0);
+	});
+
+	test("the pane stays open until Return, then closes", async () => {
+		harness.plan(["1 exec-login"]);
+		const ran = join(harness.sshDir, "peer-pid");
+		const pane = Bun.spawn([yen, "sessions", ...attach], {
+			env: cliEnvironment(harness.sshDir, {
+				YEN_REMOTE_APP: harness.peerApp(`echo "$$" > "${ran}"; ${noSession}`),
+				FAKE_SSH_LOGIN_SHELL: "/bin/bash",
+			}),
+			stderr: "ignore",
+			stdin: "pipe",
+			stdout: "ignore",
+		});
+		try {
+			await waitForFile(ran);
+			await Bun.sleep(1000);
+			expect(pane.exitCode).toBeNull();
+			pane.stdin.write("\n");
+			pane.stdin.flush();
+			const end = await Promise.race([pane.exited, Bun.sleep(10_000)]);
+			expect(end).toBe(0);
+		} finally {
+			pane.stdin.end();
+			await pane.exited;
+		}
 	});
 
 	test("no YEN on the peer is said on screen until Return", () => {
