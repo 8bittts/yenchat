@@ -319,6 +319,7 @@ Routing:
 - Every surface carries `YEN_SURFACE_ID`; service notifications decode `schema_version`, `service` and `surface_id`, keep `userInfo` property-list safe, route a click to the originating surface, and fall back safely when the route is stale.
 - Command-finish notifications use the same managed delivery path as service notifications.
 - Build, check and test notifications from `.claude/hooks/notify-complete.sh` carry task type, command summary and exit status.
+  A command that only started in the background, or that the operator stopped, posts nothing.
 - A bell bounces the Dock icon only while YEN is inactive, sets a badge only when badges are authorized, clears it on activation, and follows the managed delivery policy for sound.
 
 ## Workspace Panels
