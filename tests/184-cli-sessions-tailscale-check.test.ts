@@ -14,6 +14,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -241,7 +242,7 @@ const MARK = "4;0";
 const CLEAR = "0";
 
 describe("yen sessions attach --host: a pending check and the reconnecting mark", () => {
-	const marked = (args: string[], timeout?: number) => {
+	const marked = (args: string[], extra: Record<string, string> = {}) => {
 		const tmp = join(harness.sshDir, "tmp");
 		mkdirSync(tmp);
 		return spawnSync(yen, ["sessions", ...args], {
@@ -249,9 +250,9 @@ describe("yen sessions attach --host: a pending check and the reconnecting mark"
 			env: cliEnvironment(harness.sshDir, {
 				TMPDIR: tmp,
 				YEN_REMOTE_RECONNECT_MARK: "1",
+				...extra,
 			}),
 			input: "",
-			timeout,
 		});
 	};
 
@@ -267,6 +268,23 @@ describe("yen sessions attach --host: a pending check and the reconnecting mark"
 			reports(result.stdout).filter((s) => s === MARK).length,
 		).toBeGreaterThanOrEqual(3);
 		expect(reports(result.stdout).at(-1)).toBe(CLEAR);
+	});
+
+	test("a busy Mac, where each look at ssh takes longer, renews the mark as often", () => {
+		// The watcher counts the lines ssh wrote on every look after the banner.
+		const bin = join(harness.sshDir, "slow-bin");
+		mkdirSync(bin);
+		writeFileSync(
+			join(bin, "wc"),
+			'#!/bin/bash\n/bin/sleep 0.3\nexec /usr/bin/wc "$@"\n',
+			{ mode: 0o755 },
+		);
+		harness.plan(["1 255", "1 check-pass14"]);
+		const result = marked(attach, { PATH: `${bin}:${process.env.PATH}` });
+		expect(result.status, result.stderr).toBe(0);
+		expect(
+			reports(result.stdout).filter((s) => s === MARK).length,
+		).toBeGreaterThanOrEqual(3);
 	});
 
 	test("a denied check after a drop clears the mark and exits 17", () => {
