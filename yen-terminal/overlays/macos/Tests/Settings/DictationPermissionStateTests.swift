@@ -678,43 +678,10 @@ struct DictationPermissionStateTests {
         #expect(frame.height == 82)
     }
 
-    @Test func dictationOverlayRecenterSkipRequiresActualPanelFrameToMatch() {
-        let centeredFrame = NSRect(x: 100, y: 200, width: 320, height: 64)
-        let driftedPanelFrame = NSRect(x: 140, y: 160, width: 320, height: 64)
-
-        #expect(
-            !DictationOverlay.shouldApplyCenteredFrame(
-                currentPanelFrame: centeredFrame,
-                lastCenteredFrame: centeredFrame,
-                computedFrame: centeredFrame
-            )
-        )
-        #expect(
-            DictationOverlay.shouldApplyCenteredFrame(
-                currentPanelFrame: driftedPanelFrame,
-                lastCenteredFrame: centeredFrame,
-                computedFrame: centeredFrame
-            )
-        )
-        #expect(
-            DictationOverlay.shouldApplyCenteredFrame(
-                currentPanelFrame: centeredFrame,
-                lastCenteredFrame: nil,
-                computedFrame: centeredFrame
-            )
-        )
-    }
-
     @Test func dictationOverlayScreenSelectionPrefersMouseDisplay() {
         let screens = [
-            DictationOverlay.ScreenPlacement(
-                frame: NSRect(x: 0, y: 0, width: 1440, height: 900),
-
-            ),
-            DictationOverlay.ScreenPlacement(
-                frame: NSRect(x: 1440, y: 0, width: 1512, height: 982),
-
-            ),
+            NSRect(x: 0, y: 0, width: 1440, height: 900),
+            NSRect(x: 1440, y: 0, width: 1512, height: 982),
         ]
 
         let selectedIndex = DictationOverlay.preferredScreenIndex(
@@ -728,14 +695,8 @@ struct DictationPermissionStateTests {
 
     @Test func dictationOverlayScreenSelectionFallsBackToMainDisplay() {
         let screens = [
-            DictationOverlay.ScreenPlacement(
-                frame: NSRect(x: 0, y: 0, width: 1440, height: 900),
-
-            ),
-            DictationOverlay.ScreenPlacement(
-                frame: NSRect(x: 1440, y: 0, width: 1512, height: 982),
-
-            ),
+            NSRect(x: 0, y: 0, width: 1440, height: 900),
+            NSRect(x: 1440, y: 0, width: 1512, height: 982),
         ]
 
         let selectedIndex = DictationOverlay.preferredScreenIndex(
@@ -748,36 +709,24 @@ struct DictationPermissionStateTests {
     }
 
     @Test func dictationOverlayPanelBehaviorStaysNonActivatingAndClickThrough() {
-        let behavior = DictationOverlay.panelBehavior()
+        let panel = DictationOverlay.makePanel()
 
-        #expect(behavior.styleMask.contains(.borderless))
-        #expect(behavior.styleMask.contains(.nonactivatingPanel))
-        #expect(behavior.collectionBehavior.contains(.canJoinAllSpaces))
-        #expect(behavior.collectionBehavior.contains(.fullScreenAuxiliary))
-        #expect(behavior.isFloatingPanel == true)
-        #expect(behavior.level == .statusBar)
-        #expect(behavior.ignoresMouseEvents == true)
-        #expect(behavior.isReleasedWhenClosed == false)
+        #expect(panel.styleMask.contains(.borderless))
+        #expect(panel.styleMask.contains(.nonactivatingPanel))
+        #expect(panel.collectionBehavior.contains(.canJoinAllSpaces))
+        #expect(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+        #expect(panel.isFloatingPanel == true)
+        #expect(panel.level == .statusBar)
+        #expect(panel.ignoresMouseEvents == true)
+        #expect(panel.isReleasedWhenClosed == false)
     }
 
     @Test func dictationOverlayAccessibilityPoliciesHonorReduceMotionAndTransparency() {
         #expect(
-            DictationOverlay.animationDuration(
-                reduceMotionEnabled: false,
-                phase: .show
-            ) == 0.2
+            DictationOverlay.animationDuration(reduceMotionEnabled: false) == 0.2
         )
         #expect(
-            DictationOverlay.animationDuration(
-                reduceMotionEnabled: false,
-                phase: .hide
-            ) == 0.2
-        )
-        #expect(
-            DictationOverlay.animationDuration(
-                reduceMotionEnabled: true,
-                phase: .show
-            ) == 0
+            DictationOverlay.animationDuration(reduceMotionEnabled: true) == 0
         )
         #expect(
             DictationOverlay.shouldUseOpaqueBackground(
@@ -796,21 +745,6 @@ struct DictationPermissionStateTests {
                 reduceTransparencyEnabled: false,
                 workspaceReduceTransparencyEnabled: true
             ) == true
-        )
-    }
-
-    @Test func dictationOverlayHideCompletionOnlyDismissesMatchingGeneration() {
-        #expect(
-            DictationOverlay.shouldDismissAfterHide(
-                completionGeneration: 4,
-                currentGeneration: 4
-            ) == true
-        )
-        #expect(
-            DictationOverlay.shouldDismissAfterHide(
-                completionGeneration: 4,
-                currentGeneration: 5
-            ) == false
         )
     }
 

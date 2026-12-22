@@ -28,27 +28,6 @@ final class DictationOverlay {
     /// Incremented on every show() so a stale hide() completion becomes a no-op.
     private var showGeneration = 0
 
-    enum AnimationPhase {
-        case show
-        case hide
-    }
-
-    struct PanelBehavior {
-        let styleMask: NSWindow.StyleMask
-        let collectionBehavior: NSWindow.CollectionBehavior
-        let isFloatingPanel: Bool
-        let level: NSWindow.Level
-        let ignoresMouseEvents: Bool
-        let backgroundColor: NSColor
-        let isOpaque: Bool
-        let hasShadow: Bool
-        let isReleasedWhenClosed: Bool
-    }
-
-    struct ScreenPlacement: Equatable {
-        let frame: NSRect
-    }
-
     struct Presentation: Equatable {
         let eyebrowText: String?
         let bodyText: String
@@ -85,12 +64,8 @@ final class DictationOverlay {
         centerPanel(panel)
         panel.orderFrontRegardless()
 
-        let fadeInDuration = Self.animationDuration(
-            reduceMotionEnabled: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            phase: .show
-        )
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = fadeInDuration
+            ctx.duration = Self.fadeDuration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1
         }
@@ -158,21 +133,13 @@ final class DictationOverlay {
     func hide() {
         guard let panel = panel else { return }
         let generation = showGeneration
-        let fadeOutDuration = Self.animationDuration(
-            reduceMotionEnabled: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            phase: .hide
-        )
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = fadeOutDuration
+            ctx.duration = Self.fadeDuration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             // Skip orderOut if show() was called during the fade
-            guard let self else { return }
-            guard Self.shouldDismissAfterHide(
-                completionGeneration: generation,
-                currentGeneration: self.showGeneration
-            ) else { return }
+            guard self?.showGeneration == generation else { return }
             panel.orderOut(nil)
         })
     }
@@ -182,54 +149,47 @@ final class DictationOverlay {
     private func getOrCreatePanel() -> NSPanel {
         if let existing = panel { return existing }
 
-        let pillView = DictationPillView(textStorage: textStorage)
-        let hostingView = NSHostingView(rootView: pillView)
+        let hostingView = NSHostingView(rootView: DictationPillView(textStorage: textStorage))
         hostingView.translatesAutoresizingMaskIntoConstraints = false
-        let behavior = Self.panelBehavior()
-
-        let panel = NSPanel(
-            contentRect: .zero,
-            styleMask: behavior.styleMask,
-            backing: .buffered,
-            defer: false
-        )
-        panel.isFloatingPanel = behavior.isFloatingPanel
-        panel.level = behavior.level
-        panel.ignoresMouseEvents = behavior.ignoresMouseEvents
-        panel.backgroundColor = behavior.backgroundColor
-        panel.isOpaque = behavior.isOpaque
-        panel.hasShadow = behavior.hasShadow
-        panel.collectionBehavior = behavior.collectionBehavior
-        panel.isReleasedWhenClosed = behavior.isReleasedWhenClosed
-
+        let panel = Self.makePanel()
         panel.contentView = hostingView
-
         self.panel = panel
         return panel
     }
 
-    /// Center the panel horizontally, pinned 8px below the top of the visible frame.
+    static func makePanel() -> NSPanel {
+        let panel = NSPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isFloatingPanel = true
+        panel.level = .statusBar
+        panel.ignoresMouseEvents = true
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isReleasedWhenClosed = false
+        return panel
+    }
+
     /// Find the screen containing the mouse cursor (where the user is interacting).
     private func screenForOverlay() -> NSScreen? {
         let screens = NSScreen.screens
-        let placements = screens.map {
-            ScreenPlacement(frame: $0.frame)
-        }
         let mainScreenIndex = NSScreen.main.flatMap { mainScreen in
             screens.firstIndex(where: { $0 == mainScreen })
         }
         guard let index = Self.preferredScreenIndex(
             mouseLocation: NSEvent.mouseLocation,
-            screens: placements,
+            screens: screens.map(\.frame),
             mainScreenIndex: mainScreenIndex
         ) else { return nil }
         return screens[index]
     }
 
-    /// Last frame applied by `centerPanel`, used to skip redundant `setFrame(display:)`
-    /// redraws when a transcript update doesn't change the fitting size.
-    private var lastCenteredFrame: NSRect?
-
+    /// Center the panel horizontally, pinned 8px below the top of the visible frame.
     private func centerPanel(_ panel: NSPanel) {
         guard let screen = screenForOverlay() else { return }
 
@@ -241,21 +201,8 @@ final class DictationOverlay {
             visibleFrame: screen.visibleFrame
         )
 
-        guard Self.shouldApplyCenteredFrame(
-            currentPanelFrame: panel.frame,
-            lastCenteredFrame: lastCenteredFrame,
-            computedFrame: frame
-        ) else { return }
-        lastCenteredFrame = frame
+        guard panel.frame != frame else { return }
         panel.setFrame(frame, display: true)
-    }
-
-    static func shouldApplyCenteredFrame(
-        currentPanelFrame: NSRect,
-        lastCenteredFrame: NSRect?,
-        computedFrame: NSRect
-    ) -> Bool {
-        currentPanelFrame != computedFrame || lastCenteredFrame != computedFrame
     }
 
     private func configureRecenterObservers() {
@@ -311,21 +258,18 @@ final class DictationOverlay {
 
     static func preferredScreenIndex(
         mouseLocation: NSPoint,
-        screens: [ScreenPlacement],
+        screens: [NSRect],
         mainScreenIndex: Int?
     ) -> Int? {
-        screens.firstIndex { NSMouseInRect(mouseLocation, $0.frame, false) } ?? mainScreenIndex
+        screens.firstIndex { NSMouseInRect(mouseLocation, $0, false) } ?? mainScreenIndex
     }
 
-    static func animationDuration(
-        reduceMotionEnabled: Bool,
-        phase: AnimationPhase
-    ) -> TimeInterval {
-        guard !reduceMotionEnabled else { return 0 }
-        switch phase {
-        case .show, .hide:
-            return YENMotion.standard
-        }
+    private static var fadeDuration: TimeInterval {
+        animationDuration(reduceMotionEnabled: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    static func animationDuration(reduceMotionEnabled: Bool) -> TimeInterval {
+        reduceMotionEnabled ? 0 : YENMotion.standard
     }
 
     static func shouldUseOpaqueBackground(
@@ -333,27 +277,6 @@ final class DictationOverlay {
         workspaceReduceTransparencyEnabled: Bool
     ) -> Bool {
         reduceTransparencyEnabled || workspaceReduceTransparencyEnabled
-    }
-
-    static func shouldDismissAfterHide(
-        completionGeneration: Int,
-        currentGeneration: Int
-    ) -> Bool {
-        completionGeneration == currentGeneration
-    }
-
-    static func panelBehavior() -> PanelBehavior {
-        PanelBehavior(
-            styleMask: [.borderless, .nonactivatingPanel],
-            collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary],
-            isFloatingPanel: true,
-            level: .statusBar,
-            ignoresMouseEvents: true,
-            backgroundColor: .clear,
-            isOpaque: false,
-            hasShadow: false,
-            isReleasedWhenClosed: false
-        )
     }
 
     static func presentation(for rawText: String) -> Presentation {
