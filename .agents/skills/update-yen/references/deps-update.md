@@ -25,6 +25,7 @@ git fetch origin main && git rev-list --left-right --count HEAD...origin/main
 ```
 
 - Work in the canonical checkout on `main`, never a worktree; the release scripts assume it.
+- Stop when a rehearsed release waits: `public/stable/version.json` has an empty `sha256` and the `inputs.version` of `rebuild/guest/rehearsal/ur-update.json` is its version. This command would build and sign another app under that version. Ask the operator whether they mean `/update-yen publish`.
 - A lock at this repo's key means another YEN workflow owns the tree. Read its `pid`, check it with `command ps -p <pid> -o pid=,command=`, and stop while it is alive.
 - A dirty tree may be another agent's live work. Date the files with `stat -f '%Sm %N' -t '%m-%d %H:%M'`; edits a few minutes old, or edits under `yen-terminal/overlays/`, mean stop and ask.
 - Otherwise stash with `git stash push -u -m "pre-update stash" -- <paths>`. Name only the real work: a path listed by `git worktree list` is a live checkout and is never stashed.

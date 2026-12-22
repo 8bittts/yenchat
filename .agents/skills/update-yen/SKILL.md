@@ -1,6 +1,6 @@
 ---
 name: update-yen
-description: Full YEN maintenance update and release cut. Update YEN's Bun packages and Sparkle, then every vendored dependency (Ghostty source plus the tools in scripts/lib/vendor-manifest.sh) with a 6-layer breaking-change audit, then build once, sign, notarize, and ship a new YEN desktop release with its blog.yen.chat release notes in one commit, with fail-fast gates and machine-evaluable verification. Runs on autopilot, taking majors and minors by default, with breaking-change review and fixes; its one question asks the operator to adopt or opt out of each upstream feature YEN lacks. Invoke with /update-yen or $update-yen for the deps phase, the vendor phase and a full release, or /update-yen local for an incremental compile and verify that ships nothing.
+description: Full YEN maintenance update and release cut. Update YEN's Bun packages and Sparkle, then every vendored dependency (Ghostty source plus the tools in scripts/lib/vendor-manifest.sh) with a 6-layer breaking-change audit, then build once, sign, notarize, and ship a new YEN desktop release with its blog.yen.chat release notes in one commit, with fail-fast gates and machine-evaluable verification. Runs on autopilot, taking majors and minors by default, with breaking-change review and fixes; its one question asks the operator to adopt or opt out of each upstream feature YEN lacks. Invoke with /update-yen or $update-yen for the deps phase, the vendor phase and a full release, /update-yen publish to publish a build that is already signed, notarized and rehearsed, with no updates and no new build, or /update-yen local for an incremental compile and verify that ships nothing.
 ---
 
 # YEN Update Skill
@@ -48,9 +48,12 @@ description: Full YEN maintenance update and release cut. Update YEN's Bun packa
 | Invocation | Mode | Behavior |
 |-----------|------|----------|
 | `/update-yen` | full | Deps phase (Bun packages, `bun audit`, Sparkle, gates, `deps:` commit, push), then the vendor phase (check, update, audit, `vendor:` commit, push), then a new release cut: build + sign + notarize + DMG + verify + upload + release notes + gates + commit + push |
+| `/update-yen publish <files> <release>` | publish | No updates and no new build. Takes the release files that a rehearsal used, proves that they are the signed, notarized and rehearsed build, merges and pushes the source, publishes the files, then runs release notes + gates + commit + push + live checks |
 | `/update-yen local` | local | Incremental build only: compile + verify. No signing, no ship. |
 
 Local mode uses `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --local` and never ships or updates packages or vendors. Vendor status alone, with no downloads, is `bash $HOME/Documents/yenchat/scripts/14-vendor.sh --check`; it is a read, not a mode.
+Publish mode follows `references/zip-publish.md` alone, which names each step it borrows from the other references.
+The plain command never publishes a rehearsed build: it updates, builds and signs another one, so Step D1 stops when a rehearsed version waits.
 
 ## Phase Map
 
@@ -64,6 +67,7 @@ Local mode uses `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh -
 | preflight | 0-1 | `references/zip-preflight.md` | `manual/12-check-recent-crashes.sh`, `01-verify-release-target.sh`, `14-vendor.sh --check --release` |
 | build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `rebuild/20-baseline-capture.ts`, `rebuild/22-baseline-compare.ts`, `finalize-build.sh --no-upload`, `scripts/native/01-macos-smoke.sh` |
 | verify | 6-7 | `references/zip-verify.md` | `run-native-slice-if-needed.sh`, `manual/16-verify-applescript-if-needed.sh`, `finalize-build.sh --publish` (runs `05-detect-failures.sh` first), `07-stage-release.sh` |
+| publish (publish mode only) | P1-P5 | `references/zip-publish.md` | `rebuild/125-guest-rehearsal.ts`, `rebuild/09-signed-candidate.ts`, `finalize-build.sh --publish`, then Steps 7 to 12 |
 | release | 8-12 | `references/zip-release.md` | `scripts/gen-release-notes.ts`, `bun run check:full` + react-doctor (RL-04), git commit/push (`finalize-build.sh` runs earlier: Step 5 makes the release files, and Step 6b publishes them) |
 
 Load only the reference file for the current phase. Do not preload all references.
@@ -127,6 +131,7 @@ Each phase reference owns its checks in an Eval Checks table; run each operation
 On any FAIL, stop the workflow; do not proceed to the next phase.
 Release IDs match `^(PF|BD|VF|RL)-[0-9][0-9]$`, vendor IDs `^(VC|VU|VA|VK)-[0-9][0-9]$` and deps IDs `^DP-[0-9][0-9]$`; each `summary` must print `Result: PASS`; it fails on an empty set, a missing file, or a failure carried over from before local midnight. A check that reads a saved file or a build product (DP-02, DP-05, VC-01, VU-01, BD-03, VF-04) first tests it `-nt` the run id file `begin` wrote, so an earlier run's artifact cannot pass this one.
 `/update-yen local` runs PF-01 to PF-05 and BD-01 to BD-03 only, so its summary covers fewer IDs, never zero.
+`/update-yen publish` runs PF-01, PF-03, PF-05, PF-07 to PF-10, VF-03, VF-05, RL-01 to RL-03, RL-05 and RL-06, and opens no `yen-deps` or `yen-vendor` run.
 The script prints `[RUN]`, a `[RUNNING]` heartbeat (`YEN_SKILL_EVAL_HEARTBEAT_SECONDS`; `0` disables it), and the output tail on failure; its header documents run scoping and JSON rules.
 
 ## Audit Verification
@@ -181,6 +186,8 @@ If a lock exists, check if the owning PID is alive with `command ps -p <pid>` (t
 Deps phase: restart from the step that failed; once Step D6 pushed, the deps phase is done and a later failure does not repeat it. Vendor phase: restart from the step that failed. `10-update-ghostty.sh` re-checks upstream itself, so V1 is not repeated after an overlay repair. Once Step V4 pushed, the vendor phase is done; a later release failure does not repeat it, because Step 1's release window accepts the pushed `vendor:` baseline. A release gate that fails because of the bump (the Step 4 component gate, the Step 5 compile, or the Step 8 gates) is repaired per `references/vendor-troubleshooting.md` and pushed as a `vendor:` commit before the restart.
 
 Release: on failure, restart from Step 0 (preflight). No mid-release resume. The release is atomic — partial results are not shippable. Exceptions: a network failure in Step 6b repeats that step alone, because `--publish` uploads the judged files again and makes none; and `/update-yen local` failures can be retried from the failed step since no external state is mutated.
+
+Publish mode has its own restart rules in `references/zip-publish.md`; it never goes back to a build step.
 
 ## Output Files
 

@@ -1,0 +1,121 @@
+# Publish Mode (`/update-yen publish <files> <release>`)
+
+This mode publishes release files that exist, are signed and notarized, and passed the update rehearsal.
+It updates no package and no vendor, changes no version, and builds, signs and notarizes nothing.
+It takes only a build made in the order of `_docs/16-rebuild.md` → From a commit to a candidate ready for signing, because only that order leaves the records that this mode judges.
+A build that nobody rehearsed ships with `/update-yen`.
+
+## Inputs
+
+| Input | What it is |
+|-------|------------|
+| `<files>` | The folder that `finalize-build.sh --app … --no-upload <files>` wrote and the guest runs read: the image, its checksum, `version.json`, `version.sig`, `appcast.xml` and the deltas |
+| `<release>` | The folder with the `YEN.app` that the same run signed |
+| The release branch | The branch whose tree holds the build's records: `rebuild/build/candidate/` and the 5 records of `rebuild/guest/rehearsal/`, all committed |
+| `<commit>` | Never typed by hand: `jq -r .commit rebuild/build/candidate/pack.json` |
+
+Ask the operator for a folder that the invocation does not name; never search for one and pick it.
+Never repair, sign or make a file in either folder: a changed file has another digest, and every guest record names the first.
+
+## What Proves the Build
+
+| Statement | Check |
+|-----------|-------|
+| The image is the one that the updater installed in all 5 guest runs, and the feed and deltas carry the signature of the app's key | PF-07 |
+| The app in the image is the copy that the candidate gates judged and the guest ran, with secure timestamps, and this tree still holds its sources | PF-08 |
+| The image is signed, notarized and stapled, holds the app of `<release>`, and that app names `<commit>` | VF-05, before its first upload |
+| `<commit>` is part of `origin/main` | PF-10 |
+
+## Step P1: Preflight and Merge
+
+Work in the canonical checkout, on `main`, with a clean tree.
+Read the workflow locks as in Step D1 of `deps-update.md`, then run `eval-phase.sh begin update-yen`, PF-01, PF-03 and PF-05.
+
+```bash
+cd $HOME/Documents/yenchat && git fetch origin && git merge --ff-only origin/main
+git merge --ff-only <release branch>
+bun install --frozen-lockfile
+git log -1 --format=%s
+```
+
+- Skip the second merge when the build was made on `main`.
+- When it cannot fast-forward, `main` moved. Merge `main` into the release branch there, and start again; PF-08 then says whether the build still belongs to the tree.
+- The newest subject must not carry `[deploy]`, because Step P3 pushes it before the release is public.
+- The gates need the engine mirror (`yen-terminal/ghostty`) and the vendored binaries (`yen-terminal/customizations/vendor`) of this tree's baselines. Git does not carry them, so copy both from the checkout that made the build.
+
+## Step P2: Prove the Build
+
+Run PF-07 and PF-08, then PF-09.
+PF-09 runs the `AGENTS.md` Required Gates without `test:prod`, which reads the live site: until Step 10 the site still serves the pages of the last release.
+`git status --porcelain` must stay empty after it.
+
+Nothing is public yet.
+On a failure, put local `main` back with `git reset --keep origin/main`, and report which check failed.
+A failed PF-07 or PF-08 means that these files are not the rehearsed build; only a new build and new guest runs repair that.
+
+## Step P3: Push the Source
+
+The release tag names `<commit>`, so GitHub must have it on `main` before the release exists.
+
+```bash
+gitleaks git --no-banner
+git push origin main
+```
+
+Pass `dangerouslyDisableSandbox: true` on the push in Claude Code.
+Then run PF-10.
+This push starts no web deploy, and no installed YEN sees a new version, because the feed comes from the deployed site.
+
+## Step P4: Publish
+
+First read what GitHub holds for this version:
+
+```bash
+gh release view "v$(jq -r .version public/stable/version.json)" --repo 8bittts/yenchat --json assets --jq '.assets[] | "\(.name) \(.digest)"'
+```
+
+`release not found` is the expected answer.
+When a release exists, an earlier run of this step stopped: go on only if it holds no image yet, or its image has the `archive=` digest that PF-07 printed.
+Stop on any other digest, because the script would replace a public image.
+
+Run VF-05.
+It copies `<files>`, runs `05-detect-failures.sh` on the copy with the app and the commit, uploads the copy, and moves it to `public/stable`.
+Require `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, where `<image>` is that same `archive=` digest.
+Report each `WARNING: delta upload failed` line and run VF-05 again before Step P5, because without its delta an installed copy downloads the whole image.
+Then `git ls-remote origin "refs/tags/v<version>"` must print `<commit>`.
+
+## Step P5: Finish the Release
+
+Run these steps of the ordinary release, in this order:
+
+1. Step 7 of `zip-verify.md`: stage the release files (VF-03) and verify them.
+2. Steps 8a and 8b of `zip-release.md`: write and generate the release notes. Never edit `version.json`: the app holds a copy, and `version.sig` signs it.
+3. Step 8c with RL-05 in the place of RL-04.
+4. Step 8d: the `v<version>: … [deploy]` commit. It holds only the files that Step 7a staged, the 2 release-notes files and the CSP hashes. The app record of Step 5 is already committed.
+5. Steps 9 to 12, with RL-01, RL-02 and RL-03. Run RL-06 after `Vercel=success`.
+
+Steps D1 to V4, 0b, 1 to 5, 6a and 6c do not run.
+Their work on this app is in the records that PF-08 judges and in the guest records.
+Keep `<files>` and `<release>` until RL-06 passes.
+
+## Stop and Restart
+
+- Before VF-05 uploads, nothing is public. Fix the cause and start again at Step P1.
+- After a network failure in VF-05, run VF-05 again with the same folder, or the `--publish` command that the script printed.
+- After VF-05 passed, never publish other files under this version. Repair a failed gate of Step P5 with a commit after which `09-signed-candidate.ts --check` still passes, and go on from the failed step. The tag stays on `<commit>`.
+- When only a change to the app can repair it, ask the operator. No installed YEN is offered this release until Step 10, and the repair ships as the next version.
+
+## Eval Checks
+
+Run PF-01, PF-03 and PF-05 from `zip-preflight.md`, VF-03 from `zip-verify.md`, and RL-01 to RL-03 from `zip-release.md`, plus this table.
+Replace `<files>` and `<release>` with absolute paths.
+
+| Check ID | Description | Command |
+|----------|-------------|---------|
+| PF-07 | The feed is whole, and all 5 guest runs name this image | `set -o pipefail; cd $HOME/Documents/yenchat && bun scripts/rebuild/125-guest-rehearsal.ts --check --release <files> 2>&1 \| tee tmp/skill-telemetry/update-yen-rehearsal.out` |
+| PF-08 | The app in the image is the tested candidate of this tree | `cd $HOME/Documents/yenchat && bun scripts/rebuild/09-signed-candidate.ts --check && M=$(mktemp -d) && hdiutil attach -readonly -nobrowse -mountpoint "$M" <files>/yen-*.dmg && { bun scripts/rebuild/09-signed-candidate.ts --shipped "$M/YEN.app"; rc=$?; hdiutil detach "$M"; exit $rc; }` |
+| PF-09 | The required gates pass before the push, without the live site | `set -o pipefail; cd $HOME/Documents/yenchat && ( bun run check && bun run build && bun run test && bun run test:policy && bunx react-doctor@latest . --verbose --scope changed --base origin/main ) 2>&1 \| tee tmp/skill-telemetry/update-yen-publish-gates.out` |
+| PF-10 | The build's commit is part of the pushed `main` | `cd $HOME/Documents/yenchat && git fetch origin && git merge-base --is-ancestor "$(jq -er .commit rebuild/build/candidate/pack.json)" origin/main` |
+| VF-05 | Failure detection passes on the rehearsed files, which are then published | `set -o pipefail; cd $HOME/Documents/yenchat && bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --app <release>/YEN.app --commit "$(jq -er .commit rebuild/build/candidate/pack.json)" --publish <files> 2>&1 \| tee tmp/skill-telemetry/update-yen-publish.out` |
+| RL-05 | The required gates pass on the release tree, and the guest runs name the published image | `set -o pipefail; cd $HOME/Documents/yenchat && ( bun run check && bun run build && bun run test && bun run test:policy && bun scripts/rebuild/125-guest-rehearsal.ts --check && bunx react-doctor@latest . --verbose --scope changed --base main ) 2>&1 \| tee tmp/skill-telemetry/update-yen-gates.out` |
+| RL-06 | The live site passes after the deploy | `set -o pipefail; cd $HOME/Documents/yenchat && bun run test:prod 2>&1 \| tee tmp/skill-telemetry/update-yen-live.out` |

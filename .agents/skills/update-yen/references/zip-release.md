@@ -42,6 +42,8 @@ The generator prints curated and fallback counts and warns on typo'd keys; confi
 
 ### 8c. Gates (RL-04)
 
+Publish mode runs RL-05 of `zip-publish.md` here, and the live tests after the deploy.
+
 Run the `AGENTS.md` Required Gates once, as the single RL-04 check, on the final tree. The tree holds the `vendor:` commit, so this is also that commit's web gate. Its `bun run build` refreshes the CSP inline-script hashes for the new notes.
 Chain the gates with `&&` in one check; never record each gate as its own check, because `eval-phase.sh summary` keeps only the latest result per check ID and a later pass would hide an earlier failure.
 Read the counts from the saved `tmp/skill-telemetry/update-yen-gates.out`, because `eval-phase.sh` deletes a passing check's own log.
