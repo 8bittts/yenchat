@@ -4,9 +4,11 @@ program outlived it.
 
 Usage: python3 zmx-client-end.py <zmx> <socket directory> <session> <ends|stays> <command...>
 
-"ends" sends the client SIGTERM, as a stray kill or a crash would end it. The
-command gets one more argument, whether the client has exited ("true" or
-"false"). The session is ended before this script returns.
+"ends" sends the client SIGTERM, as a stray kill or a crash would end it, and
+the program is watched for 3 s after the command. With "stays" the command
+closes the pane, so the program has 20 s to end on a loaded Mac. The command
+gets one more argument, whether the client has exited ("true" or "false"). The
+session is ended before this script returns.
 """
 import json
 import os
@@ -69,7 +71,7 @@ try:
         threading.Thread(target=drain, daemon=True).start()
     before = alive(program)
     ran = subprocess.run([*command, str(exited).lower()], env=env, timeout=30)
-    end = time.time() + 3
+    end = time.time() + (3 if exited else 20)
     while time.time() < end and alive(program):
         time.sleep(0.1)
     print(

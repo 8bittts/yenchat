@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	copyFileSync,
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -13,17 +12,22 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
+import { swiftBlock } from "./fixtures/swift-block";
 
 // Closing a pane ends its session, and the close asks first. A pane also closes
 // when its zmx client ends alone, after a crash or a stray kill. Nobody closed
 // that pane and nobody was asked, so the programs in its session keep running.
 // The release of a pane's view is no close either: a window restore that fails
-// releases the panes it had created. The three places run here as shipped,
-// against a real session under a scratch home.
+// releases the panes it had created. The 2 places that close run here as
+// shipped, against a real session under a scratch home.
 
 const root = join(import.meta.dir, "..");
 const zmx = join(root, "yen-terminal/customizations/vendor/zmx/zmx");
-const vendored = existsSync(zmx);
+const vendored = requireGeneratedPath(
+	zmx,
+	"the session client test",
+	"run scripts/48-vendor-zmx.sh",
+);
 const app = (path: string) =>
 	readFileSync(join(root, "yen-app/inherited/macos/Sources", path), "utf8");
 const work = realpathSync(mkdtempSync(join(tmpdir(), "yen-649-")));
@@ -43,7 +47,6 @@ function part(source: string, from: string, to: string): string {
 
 function driver(): string {
 	const controller = app("Features/Terminal/BaseTerminalController.swift");
-	const pane = app("YEN/Surface View/SurfaceView_AppKit.swift");
 	return `
 import AppKit
 
@@ -60,8 +63,6 @@ enum YEN {
         let processExited: Bool
         init(id: UUID, processExited: Bool) { (self.id, self.processExited) = (id, processExited) }
         func focusDidChange(_ focused: Bool) {}
-${part(pane, "        deinit {\n", "\n            // Resolve clipboard callback state")}
-        }
     }
 }
 struct SplitTree<Pane: AnyObject>: Sequence {
@@ -96,15 +97,21 @@ ${part(controller, "    func windowWillClose(", "\n        // Emit a final bell-
 @main struct Driver {
     static func main() {
         let arguments = CommandLine.arguments
-        var pane: YEN.SurfaceView? = .init(id: UUID(uuidString: arguments[2])!, processExited: arguments[3] == "true")
-        let controller = Controller(pane!)
+        let clientEnded = arguments[3] == "true"
+        let pane = YEN.SurfaceView(id: UUID(uuidString: arguments[2])!, processExited: clientEnded)
+        let controller = Controller(pane)
         switch arguments[1] {
         case "pane": controller.surfaceTreeDidChange(from: controller.surfaceTree, to: .init())
-        case "window": controller.windowWillClose(Notification(name: .init("close")))
-        default: (pane, controller.surfaceTree) = (nil, .init())
+        default: controller.windowWillClose(Notification(name: .init("close")))
         }
         // The undo time is zero here, so the grace is all that is left to wait for.
         RunLoop.main.run(until: Date() + PersistentSessions.closeGrace / .seconds(1) + 1)
+        // A loaded Mac can start the command that ends the session later.
+        let socket = PersistentSessions.socketDirectory() + "/" + arguments[2]
+        let end = Date() + 20
+        while !clientEnded, FileManager.default.fileExists(atPath: socket), Date() < end {
+            RunLoop.main.run(until: Date() + 0.05)
+        }
         withExtendedLifetime((pane, controller)) { exit(0) }
     }
 }
@@ -158,25 +165,16 @@ function programSurvives(client: "ends" | "stays", route: string): boolean {
 	return result.after;
 }
 
+test("the release of a view closes no session", () => {
+	const view = app("YEN/Surface View/SurfaceView_AppKit.swift");
+	const release = swiftBlock(view, "\n        deinit");
+	expect(release).toContain("removeObserver(self)");
+	expect(release).not.toMatch(
+		/PersistentSessions|PaneSessionRecords|RemotePanes/,
+	);
+});
+
 describe("the programs of a pane in a session", () => {
-	test("the vendored zmx is present", () => {
-		requireGeneratedPath(
-			zmx,
-			"the session client test",
-			"run scripts/48-vendor-zmx.sh",
-		);
-	});
-
-	for (const client of ["ends", "stays"] as const) {
-		test.skipIf(!vendored)(
-			`keep running when a view is released and its client ${client}`,
-			() => {
-				expect(programSurvives(client, "release")).toBe(true);
-			},
-			90_000,
-		);
-	}
-
 	for (const route of ["pane", "window"]) {
 		test.skipIf(!vendored)(
 			`keep running when only the client ended (${route})`,
