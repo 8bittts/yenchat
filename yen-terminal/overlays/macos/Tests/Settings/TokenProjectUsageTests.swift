@@ -109,6 +109,26 @@ struct TokenProjectUsageTests {
         #expect(bins.reduce(0, +) == 110)
     }
 
+    @Test func daysSavedInAnotherTimeZoneAreNotCountedAgain() throws {
+        let home = try makeHome()
+        defer { try? fm.removeItem(at: home) }
+        let calendar = Calendar.current
+        let now = Date()
+        let day = try #require(calendar.date(byAdding: .day, value: -3, to: calendar.startOfDay(for: now)))
+        try write([claude("old", input: 99, cwd: "/Users/dev/app", at: day.addingTimeInterval(14 * 3600))],
+                  to: TokenTool.claude.root(home: home).appendingPathComponent("p/one.jsonl"))
+        let cache = home.appendingPathComponent("cache")
+        let index = TokenUsageIndex(home: home, directory: cache)
+        _ = try index.history(now: now)
+        // Before a flight west, the same tokens were saved under that zone's midnight.
+        try SQLiteDatabase(path: cache.appendingPathComponent("history.sqlite").path).execute("""
+            INSERT INTO totals SELECT tool,day-10800,n FROM totals WHERE n>0;
+            INSERT INTO hours SELECT tool,day-10800,hour,n FROM hours;
+            """)
+        #expect(try index.history(now: now)[.claude]?.reduce(0, +) == 100)
+        #expect(try index.rhythm(now: now).reduce(0, +) == 100)
+    }
+
     @Test func openCodeUsageLandsOnItsSessionFolder() throws {
         let home = try makeHome()
         defer { try? fm.removeItem(at: home) }
