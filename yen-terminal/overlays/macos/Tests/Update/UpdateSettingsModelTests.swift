@@ -99,7 +99,7 @@ struct UpdateSettingsPresentationTests {
         #expect(reattach.title == "YEN 2.001 Is Ready")
         #expect(reattach.action == .restart && reattach.action?.title == "Restart to Update")
         #expect(reattach.hint == "YEN restarts and your sessions reattach. The update also installs when you quit YEN.")
-        #expect(reattach.capsuleText == "Restart to Complete Update")
+        #expect(reattach.capsuleText == "Restart to Update")
         let end = make(.ready, item: item, sessions: false)
         #expect(end.hint == "YEN restarts and running programs end. The update also installs when you quit YEN.")
     }

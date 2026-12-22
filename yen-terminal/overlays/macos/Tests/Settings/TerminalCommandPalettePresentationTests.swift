@@ -306,6 +306,36 @@ struct TerminalCommandPalettePresentationTests {
         )
     }
 
+    /// YEN's own rows rename the tab and set the terminal title, so the engine's
+    /// rows for the same 2 actions would show each action twice.
+    @Test func engineRowsThatYENProvidesAreHidden() throws {
+        let config = try TemporaryConfig("")
+        let engineTitles = config.commandPaletteEntries.map(\.title)
+        #expect(engineTitles.contains("Change Tab Title…"))
+        #expect(engineTitles.contains("Change Terminal Title…"))
+
+        let shown = TerminalCommandPaletteView.customCommandInvalidationKeys(
+            entries: config.commandPaletteEntries,
+            keyboardShortcutSymbols: { _ in nil }
+        ).map(\.title)
+
+        #expect(!shown.contains("Change Tab Title…"))
+        #expect(!shown.contains("Change Terminal Title…"))
+        #expect(shown.contains("New Tab"))
+    }
+
+    @Test func aRowTheUserAddsForTheSameActionStays() throws {
+        let config = try TemporaryConfig("command-palette-entry = title:Name This Tab,action:prompt_tab_title")
+
+        let shown = TerminalCommandPaletteView.customCommandInvalidationKeys(
+            entries: config.commandPaletteEntries,
+            keyboardShortcutSymbols: { _ in nil }
+        ).map(\.title)
+
+        #expect(shown.contains("Name This Tab"))
+        #expect(!shown.contains("Change Tab Title…"))
+    }
+
     @Test func shellCommandBlueprintsHoldOnlyTerminalCommands() {
         let blueprints = TerminalCommandPaletteView.shellCommandBlueprints
 
