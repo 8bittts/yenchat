@@ -1549,6 +1549,66 @@ struct DictationPermissionStateTests {
         #expect(restoreActions.count == 1)
     }
 
+    /// Inserts `transcripts` into a text field of YEN within the restore delay, then lets
+    /// every restore run. `duringPaste` runs while a transcript is pasted.
+    private func clipboardAfterInserting(
+        _ transcripts: [String],
+        duringPaste: @escaping (NSPasteboard) -> Void = { _ in }
+    ) throws -> String? {
+        let pasteboard = NSPasteboard.withUniqueName()
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let editor = NSTextView()
+        window.contentView = editor
+        defer { pasteboard.releaseGlobally() }
+        try #require(window.makeFirstResponder(editor))
+        pasteboard.clearContents()
+        pasteboard.setString("original clipboard", forType: .string)
+
+        var restores: [DictationClipboardRestoreScheduler.Action] = []
+        let insertion = DictationInsertionCoordinator(
+            clipboardRestoreScheduler: DictationClipboardRestoreScheduler { restores.append($1) },
+            transcriptInserter: nil,
+            appIsActiveProvider: { true },
+            frontmostApplicationPIDProvider: { nil },
+            frontmostApplicationFocusedElementProvider: { _ in nil },
+            frontmostApplicationFocusFingerprintProvider: { _ in nil },
+            secureEventInputProvider: { false },
+            syntheticEventSource: nil,
+            pasteboard: pasteboard,
+            responderWindowProvider: { window },
+            pasteThroughResponderChain: {
+                let didPaste = editor.readSelection(from: pasteboard)
+                duringPaste(pasteboard)
+                return didPaste
+            }
+        )
+        let target = try #require(insertion.captureInsertionTarget())
+        for transcript in transcripts {
+            let outcome = insertion.performTranscriptInsertion(transcript, insertionTarget: target) { _ in
+                Issue.record("The insertion failed")
+            }
+            #expect(outcome == .responderChainPaste)
+        }
+        #expect(editor.string == transcripts.joined())
+        for restore in restores { restore() }
+        return pasteboard.string(forType: .string)
+    }
+
+    /// Phrases that waited for a translation are inserted together. The clipboard then
+    /// holds the first transcript, which is not what the user copied.
+    @Test func phrasesInsertedTogetherGiveTheUsersClipboardBack() throws {
+        #expect(try clipboardAfterInserting(["first ", "second ", "third"]) == "original clipboard")
+    }
+
+    @Test func aCopyMadeDuringThePasteIsKept() throws {
+        let clipboard = try clipboardAfterInserting(["transcript"], duringPaste: { pasteboard in
+            pasteboard.clearContents()
+            pasteboard.setString("new copy", forType: .string)
+        })
+        #expect(clipboard == "new copy")
+    }
+
     @Test func insertionSkipsClipboardSnapshotWhenNoLocalRestoreIsPossible() {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
