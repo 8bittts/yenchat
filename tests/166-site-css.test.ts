@@ -56,6 +56,9 @@ describe("mobile root backdrop", () => {
 		expect(layout).toContain(
 			'<meta name="theme-color" content={COLORS.chrome} />',
 		);
+		expect(readFileSync("app/manifest.ts", "utf8")).toContain(
+			"theme_color: COLORS.chrome,",
+		);
 	});
 });
 

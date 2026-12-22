@@ -99,7 +99,6 @@ export default function RootLayout({
 				    chrome stays dark too. */}
 				<meta name="theme-color" content={COLORS.chrome} />
 				<link rel="sitemap" type="application/xml" href="/sitemap.xml" />
-				<link rel="author" href="/llms.txt" />
 				{/* JSON-LD Structured Data for SEO and LLMs. Content is static JSON.stringify output, no user input. */}
 				{/* react-doctor-disable-next-line react/no-danger */}
 				<script
