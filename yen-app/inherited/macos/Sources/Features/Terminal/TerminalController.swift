@@ -206,20 +206,21 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
     }
 
-    // Keep track of the last point that our window was launched at so that new
-    // windows "cascade" over each other and don't just launch directly on top
-    // of each other.
-    private static var lastCascadePoint = NSPoint(x: 0, y: 0)
+    /// Step a new window down from the window it was opened from, wherever that
+    /// window is now, past any window that already stands there.
+    private static func applyCascade(to window: NSWindow, from parent: NSWindow?, hasFixedPos: Bool) {
+        guard !hasFixedPos, let parent, parent !== window, parent.isVisible else { return }
 
-    private static func applyCascade(to window: NSWindow, hasFixedPos: Bool) {
-        if hasFixedPos { return }
-
-        if all.count > 1 {
-            lastCascadePoint = window.cascadeTopLeft(from: lastCascadePoint)
-        } else {
-            // We assume the window frame is already correct at this point,
-            // so we pass .zero to let cascade use the current frame position.
-            lastCascadePoint = window.cascadeTopLeft(from: .zero)
+        window.setFrameTopLeftPoint(NSPoint(x: parent.frame.minX, y: parent.frame.maxY))
+        // From .zero, AppKit keeps the window in place and returns the next point.
+        var next = window.cascadeTopLeft(from: .zero)
+        for _ in all {
+            next = window.cascadeTopLeft(from: next)
+            let taken = all.contains {
+                guard let other = $0.window, other !== window, other.isVisible else { return false }
+                return other.frame.minX == window.frame.minX && other.frame.maxY == window.frame.maxY
+            }
+            if !taken { return }
         }
     }
 
@@ -287,11 +288,11 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             if let window = c.window {
                 if !window.yenIsEffectivelyFullscreen {
                     let hasFixedPos = c.derivedConfig.windowPositionX != nil && c.derivedConfig.windowPositionY != nil
-                    // We're dispatching this async because otherwise the lastCascadePoint doesn't
+                    // We're dispatching this async because otherwise the cascade doesn't
                     // take effect after positioning in `showWindow`. Our best theory is there is
                     // some next-event-loop-tick logic that Cocoa is doing that we need to be after.
                     DispatchQueue.main.async {
-                        Self.applyCascade(to: window, hasFixedPos: hasFixedPos)
+                        Self.applyCascade(to: window, from: parent, hasFixedPos: hasFixedPos)
                     }
                 }
             }
@@ -335,7 +336,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     ///   - yen: The YEN app instance.
     ///   - tree: The split tree to use for the new window.
     ///   - position: Optional screen position (top-left corner) for the new window.
-    ///               If nil, the window will cascade from the last cascade point.
+    ///               If nil, the window will cascade from the preferred parent.
     static func newWindow(
         _ yen: YEN.App,
         tree: SplitTree<YEN.SurfaceView>,
@@ -346,6 +347,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         // Calculate the target frame based on the tree's view bounds
         // before moving into the new window
         let treeSize: CGSize? = tree.root?.viewBounds()
+        let parent = preferredParent?.window
 
         let c = TerminalController.init(yen, withSurfaceTree: tree)
         if let inheritBackgroundOpacity {
@@ -370,7 +372,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
                         window.constrainToScreen()
                     } else {
                         let hasFixedPos = c.derivedConfig.windowPositionX != nil && c.derivedConfig.windowPositionY != nil
-                        Self.applyCascade(to: window, hasFixedPos: hasFixedPos)
+                        Self.applyCascade(to: window, from: parent, hasFixedPos: hasFixedPos)
                     }
                 }
             }
@@ -485,7 +487,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         // Windows with `macos-titlebar-style = hidden` create new windows when the
         // new tab binding is pressed, we should cascade those windows as well.
 
-        // We're dispatching this async because otherwise the lastCascadePoint doesn't
+        // We're dispatching this async because otherwise the cascade doesn't
         // take effect after position in `showWindow`. Our best theory is there is some
         // next-event-loop-tick logic that Cocoa is doing that we need to be after.
         controller.scheduleInitialPresentation {
@@ -493,7 +495,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             if !window.yenIsEffectivelyFullscreen &&
                 window.tabGroup?.windows.count ?? 1 == 1 {
                 let hasFixedPos = controller.derivedConfig.windowPositionX != nil && controller.derivedConfig.windowPositionY != nil
-                Self.applyCascade(to: window, hasFixedPos: hasFixedPos)
+                Self.applyCascade(to: window, from: parent, hasFixedPos: hasFixedPos)
             }
 
             // We also activate our app so that it becomes front. This may be
@@ -1254,35 +1256,6 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         super.windowWillClose(notification)
         cancelPendingInitialPresentation()
         self.relabelTabs()
-
-        // If we remove a window, we reset the cascade point to the key window so that
-        // the next window cascade's from that one.
-        if let focusedWindow = NSApplication.shared.keyWindow {
-            // If we are NOT the focused window, then we are a tabbed window. If we
-            // are closing a tabbed window, we want to set the cascade point to be
-            // the next cascade point from this window.
-            if focusedWindow != window {
-                // The cascadeTopLeft call below should NOT move the window. Starting with
-                // macOS 15, we found that specifically when used with the new window snapping
-                // features of macOS 15, this WOULD move the frame. So we keep track of the
-                // old frame and restore it if necessary. Issue:
-                // https://github.com/yen-org/yen/issues/2565
-                let oldFrame = focusedWindow.frame
-
-                Self.lastCascadePoint = focusedWindow.cascadeTopLeft(from: .zero)
-
-                if focusedWindow.frame != oldFrame {
-                    focusedWindow.setFrame(oldFrame, display: true)
-                }
-
-                return
-            }
-
-            // If we are the focused window, then we set the last cascade point to
-            // our own frame so that it shows up in the same spot.
-            let frame = focusedWindow.frame
-            Self.lastCascadePoint = NSPoint(x: frame.minX, y: frame.maxY)
-        }
     }
 
     override func windowDidBecomeKey(_ notification: Notification) {
