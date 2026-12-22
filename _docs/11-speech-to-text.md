@@ -31,11 +31,11 @@ States: `idle -> starting -> listening -> stopping -> inserting -> idle`, with e
 - `onReady` is the only entry to `listening`: locale and model work, `prepareToAnalyze(in:)`, tap installation and `AVAudioEngine.start()` all finish first.
   Releasing the key during startup cancels the pending start, and the overlay never appears.
 - A normal stop (key release) inserts only the recognizer's final result.
-  Partial text is used only for failure stops (recognizer error, watchdog, forced reset) or a `SpeechAnalyzer` stop that finalized with an error.
+  Partial text is used only for failure stops (recognizer error, watchdog) or a `SpeechAnalyzer` stop that finalized with an error.
 - Recognizers return an explicit stop payload with separate `finalText` and `fallbackText`; the controller never infers "final" from the last preview string.
 - Insertions are serialized in completion order so a stop-and-restart cannot cancel a finished transcript; a hard reset bumps the queue epoch and drops stale work.
 - A completed task clears the queue only if it still owns the tail, restoring immediate insertion when translation is disabled.
-- A stop watchdog force-resets a wedged finalization.
+- A stop watchdog force-resets a wedged finalization, and a forced reset inserts nothing.
 - Each session logs `session`, `state`, `stop_cause`, `fallback_used` and `key_up_to_insert_ms` to stdout through `print()`.
 
 **`SpeechAnalyzer` finalization.** `finalizeAndFinishThroughEndOfInput()` guarantees results are published, not that `resultsTask` has drained them.
@@ -45,13 +45,12 @@ Snapshot the active analyzer before launching the finalization task, and finish 
 
 **Startup guards.** Authorization decisions, abort cleanup, and recognizer callbacks have separate controller methods.
 A permission reply must still match the active session before it can start capture or abort that session.
-Model prepare times out at 20s and install at 180s; a stalled asset reservation is released and retried once.
+Model prepare times out at 20s and install at 180s; when the locale reservation quota is full, YEN releases a reserved locale and retries the install once.
 A microphone conversion failure stops the session through the recoverable error path and keeps the last partial.
 Result-stream errors surface through recognizer error callbacks, never only the console.
 There is no eager init-time warm-up; it front-loads launch latency and shows "listening" before capture is live.
 
-**Measured, left alone.** The converter uses `primeMethod = .none`, and a stop-path measurement found no frames after the first pass, so there is no drain loop.
-The macOS 27 SDK includes `AnalyzerInputConverter` and `CaptureInputSequenceProvider`, but YEN still uses its existing converter and capture pipeline.
+The converter uses `primeMethod = .none`, and a stop-path measurement found no frames after the first pass, so there is no drain loop.
 
 ## Insertion
 
@@ -81,7 +80,7 @@ It requires exact Option + Space, consumes every keyDown including repeats (othe
 macOS delivers no key event to the tap while Secure Input is on, so the hotkey starts nothing when a password field already has focus, and that field receives Option + Space as a character.
 The Secure Input rule in Insertion therefore runs only when Secure Input turns on after the session starts.
 
-The overlay is a non-activating, click-through `NSPanel` at `.statusBar` level that joins all spaces, centered on the display under the pointer.
+The overlay is a non-activating, click-through `NSPanel` at `.statusBar` level that joins all spaces, at the top center of the display under the pointer.
 It shows `Listening…` with a live waveform (amplitude at most 15 Hz, redraw at most 30 fps, phase frozen under Reduce Motion), then `Processing…` from the moment stop begins until insertion ends.
 Optional Live Transcript Preview shows the newest 280 characters, drops whitespace and duplicate frames, coalesces repaints to one per 0.12s, and is never insertion-authoritative.
 `DictationLivePreviewController` owns the normalized display cache, throttling, and pending-frame cancellation.
@@ -121,7 +120,7 @@ YEN enumerates Core Audio HAL input devices (aggregate and virtual included, no 
 `AudioObjectID` is never persisted.
 `DictationInputDeviceBinder.apply(to:)` sets the device before the engine's format is read and confirms it by reading `deviceID` back; System Default skips the call so macOS keeps tracking the default.
 A missing or rejected device falls back to the default and records `fallbackReason`, which the recognizer protocol exposes.
-A device change mid-session stops with `RecognizerError.audioDeviceChanged` instead of splicing in another microphone; a picker change applies to the next session.
+A device change mid-session stops with `DictationRecognizerError.audioDeviceChanged` instead of splicing in another microphone; a picker change applies to the next session.
 
 `SettingsController.dictationInputDeviceOptions` is seeded eagerly by `makeDictationInputDeviceOptions()`.
 Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
