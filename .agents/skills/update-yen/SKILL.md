@@ -47,7 +47,7 @@ description: Full YEN maintenance update and release cut. Update YEN's Bun packa
 
 | Invocation | Mode | Behavior |
 |-----------|------|----------|
-| `/update-yen` | full | Deps phase (Bun packages, `bun audit`, Sparkle, gates, `deps:` commit, push), then the vendor phase (check, update, audit, `vendor:` commit, push), then a new release cut: build + sign + notarize + DMG + upload + verify + release notes + gates + commit + push |
+| `/update-yen` | full | Deps phase (Bun packages, `bun audit`, Sparkle, gates, `deps:` commit, push), then the vendor phase (check, update, audit, `vendor:` commit, push), then a new release cut: build + sign + notarize + DMG + verify + upload + release notes + gates + commit + push |
 | `/update-yen local` | local | Incremental build only: compile + verify. No signing, no ship. |
 
 Local mode uses `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --local` and never ships or updates packages or vendors. Vendor status alone, with no downloads, is `bash $HOME/Documents/yenchat/scripts/14-vendor.sh --check`; it is a read, not a mode.
@@ -62,9 +62,9 @@ Local mode uses `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh -
 | vendor audit | V3 | `references/vendor-audit.md` | 6-layer audit (Ghostty), layers 3-6 (others), vendor-output suites |
 | vendor commit | V4 | `references/vendor-commit.md` | git add/commit/push, vendor summary, upstream changelog |
 | preflight | 0-1 | `references/zip-preflight.md` | `manual/12-check-recent-crashes.sh`, `01-verify-release-target.sh`, `14-vendor.sh --check --release` |
-| build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `scripts/native/01-macos-smoke.sh` |
-| verify | 6-7 | `references/zip-verify.md` | `run-native-slice-if-needed.sh`, `manual/16-verify-applescript-if-needed.sh`, `05-detect-failures.sh`, `07-stage-release.sh` |
-| release | 8-12 | `references/zip-release.md` | `scripts/gen-release-notes.ts`, `bun run check:full` + react-doctor (RL-04), git commit/push (`finalize-build.sh` runs earlier, inside build-release.sh step [9/9]) |
+| build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `rebuild/20-baseline-capture.ts`, `rebuild/22-baseline-compare.ts`, `finalize-build.sh --no-upload`, `scripts/native/01-macos-smoke.sh` |
+| verify | 6-7 | `references/zip-verify.md` | `run-native-slice-if-needed.sh`, `manual/16-verify-applescript-if-needed.sh`, `finalize-build.sh --publish` (runs `05-detect-failures.sh` first), `07-stage-release.sh` |
+| release | 8-12 | `references/zip-release.md` | `scripts/gen-release-notes.ts`, `bun run check:full` + react-doctor (RL-04), git commit/push (`finalize-build.sh` runs earlier: Step 5 makes the release files, and Step 6b publishes them) |
 
 Load only the reference file for the current phase. Do not preload all references.
 Step D2 decides the deps phase: nothing outdated skips Steps D3 to D6 and goes to Step V1. Step V1 decides the vendor phase: exit 0 (all current) skips Steps V2 to V4 and goes straight to Step 0. Recovery patterns live in `references/vendor-troubleshooting.md`, and audit conflict resolution in `references/vendor-audit-decision-matrix.md`; Yazi title recovery follows the `ind-app-title` subscriber, not the retired static key.
@@ -99,7 +99,7 @@ Automatic fail-fast gates in `14-vendor.sh` and `10-update-ghostty.sh`:
 The release inherits the vendor phase's hardening via `build-release.sh` and `14-vendor.sh --check --release`:
 
 - **GitHub release-target check** (`scripts/01-verify-release-target.sh`): verifies the release repository is reachable, public, and pushable by the current `gh` session before build and notarization.
-- **Notarization credential check** (`build-release.sh`): requires successful, non-empty `notarytool history` output before compile work; `finalize-build.sh` repeats it as a packaging backstop.
+- **Notarization credential check** (PF-06): requires successful, non-empty `notarytool history` output and the Sparkle key before compile work; `finalize-build.sh` repeats both before its first signature. `build-release.sh` checks them only without `--build-only`.
 - **Zig version check (toolchain preflight)** (`validate-environment.sh`, Step 1/9 of `build-release.sh`): compares local `zig version` to `yen-terminal/ghostty/build.zig.zon` `.minimum_zig_version`; fails fast with a `zigup fetch <version>` recovery command on mismatch. Bypass: `YEN_SKIP_ZIG_VERSION_CHECK=1`.
 - **Stable Xcode policy** (`validate-environment.sh`; guards every smoke and release build, as the SDK linker probe does): rejects beta and release-candidate Xcode selections before any build work. Select `/Applications/Xcode.app`, or use `YEN_ALLOW_PRERELEASE_XCODE=1` only for an explicit non-release experiment.
 - **SDK linker probe** (`build-release.sh`, before every `zig build`): compiles a trivial libSystem-using program to confirm the Xcode SDK resolves Zig's linker symbols; activates the synthetic-sysroot + xcrun-wrapper workaround on probe failure even when the top-`targets:` heuristic says the SDK looks fine. Bypass: `YEN_SKIP_ZIG_SDK_WORKAROUND=1`.
@@ -172,7 +172,7 @@ Scripts use directory-based locks in `$TMPDIR`:
 - `yen-vendor-<cksum>.lock` and `yen-ghostty-vendor-<cksum>.lock` — held by `14-vendor.sh` and `10-update-ghostty.sh` during Steps V1 and V2
 - `yen-workflow-<cksum>.lock` — shared by `14-vendor.sh`, `10-update-ghostty.sh`, `build-release.sh` and `finalize-build.sh`; Step 1's `14-vendor.sh --check` fails with `Another workflow is running` while any of them runs, which is a lock conflict, not a vendor state
 - `yen-build-release-<cksum>.lock` — build phase
-- `yen-finalize-build-<cksum>.lock` — held by `finalize-build.sh` during build-release.sh step [9/9]
+- `yen-finalize-build-<cksum>.lock` — held by `finalize-build.sh` during the Package step and Step 6b
 
 If a lock exists, check if the owning PID is alive with `command ps -p <pid>` (the aliased `ps` rejects the flags and looks like "dead"). Stale locks (dead PID) are auto-cleaned. Never force-remove a live lock.
 
@@ -180,7 +180,7 @@ If a lock exists, check if the owning PID is alive with `command ps -p <pid>` (t
 
 Deps phase: restart from the step that failed; once Step D6 pushed, the deps phase is done and a later failure does not repeat it. Vendor phase: restart from the step that failed. `10-update-ghostty.sh` re-checks upstream itself, so V1 is not repeated after an overlay repair. Once Step V4 pushed, the vendor phase is done; a later release failure does not repeat it, because Step 1's release window accepts the pushed `vendor:` baseline. A release gate that fails because of the bump (the Step 4 component gate, the Step 5 compile, or the Step 8 gates) is repaired per `references/vendor-troubleshooting.md` and pushed as a `vendor:` commit before the restart.
 
-Release: on failure, restart from Step 0 (preflight). No mid-release resume. The release is atomic — partial results are not shippable. Exception: `/update-yen local` failures can be retried from the failed step since no external state is mutated.
+Release: on failure, restart from Step 0 (preflight). No mid-release resume. The release is atomic — partial results are not shippable. Exceptions: a network failure in Step 6b repeats that step alone, because `--publish` uploads the judged files again and makes none; and `/update-yen local` failures can be retried from the failed step since no external state is mutated.
 
 ## Output Files
 

@@ -64,7 +64,7 @@ Two skip states are expected. `SKIP|xcode-regression|xcframework missing/incompl
 
 ### Full Mode
 ```bash
-YEN_PREBUILD_COMPONENT_GATE_MODE=off bash $HOME/Documents/yenchat/yen-terminal/customizations/build-release.sh --skip-vendor
+YEN_PREBUILD_COMPONENT_GATE_MODE=off bash $HOME/Documents/yenchat/yen-terminal/customizations/build-release.sh --build-only --skip-vendor
 ```
 
 ### Local Mode
@@ -75,6 +75,7 @@ bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --local
 Key flags:
 - `YEN_PREBUILD_COMPONENT_GATE_MODE=off` — Step 4 already ran verification
 - `--skip-vendor` — Step 1 already confirmed vendor status
+- `--build-only` — the same clean build, but it signs, packages and uploads nothing; the Package step below does that, so the release is judged before it is public
 - `--local` — (local mode only) skips signing, notarization, DMG packaging
 
 For local mode, the smoke helper applies the same non-shipping defaults automatically: vendor gate skipped, pre-build component gate off, local packaging path only.
@@ -93,7 +94,7 @@ The build script prints 9 numbered steps, `[1/9]` to `[9/9]`:
 9. Package full releases with `finalize-build.sh`: refuse an app of another commit or version, with a missing part, changed vendored code or another update key; then sign, notarize, create DMG, generate checksum/version signature/appcast, judge the feed, and upload DMG/checksum to the version's GitHub Release — appcast generation also computes Sparkle binary-delta patches against up to 5 prior versions when reachable (non-fatal, falls back to full-DMG-only), and the upload adds any resulting `.delta` files. Every GitHub Release keeps its DMG, so older releases stay available as delta sources and nothing is pruned.
 
 Timing receipt: `build-release.sh` ends with one `TIMING|build-release|01-preflight=<n>s ... 06-package=<n>s total=<n>s` line, also when a phase fails.
-Inside step 9, `finalize-build.sh` prints `TIMING|finalize-build|...` for its seven phases, and the notarization line carries the seconds from submission to a valid staple.
+With `--build-only`, step 9 only verifies the ad hoc signature; the Package step runs `finalize-build.sh`, which prints `TIMING|finalize-build|...` for its phases, and the notarization line carries the seconds from submission to a valid staple.
 Quote these lines for the Step 12 Build Time; they are the only durations a release log holds.
 
 Milestone notifications: `scripts/lib/zip-notify.sh` posts macOS notifications (via the `com.yenchat.yen.buildNotification` DistributedNotification that YEN.app forwards to Notification Center) at major sections only — Build started (step 7), App verified (after step 8), Notarized, Release complete, and Release FAILED on packaging abort. Best-effort and never fail the build; silently dropped if YEN.app is not running. Disable with `YEN_ZIP_NOTIFY=off`. Per-command completion notifications remain owned by `.claude/hooks/notify-complete.sh`.
@@ -121,6 +122,20 @@ The capture runs the app's listing commands with a temporary home and opens no w
 A gap with no judgment fails `22`: put it to the operator as in Layer 4 of `vendor-audit.md`, because YEN lost or changed a Ghostty feature.
 Step 8d commits the 4 files that these commands write.
 
+### Package (full mode only)
+
+Sign, notarize and make every release file in a folder outside each git checkout, and upload nothing:
+
+```bash
+cd $HOME/Documents/yenchat && FILES=/private/var/tmp/yen-release-$(jq -r .version public/stable/version.json)
+bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --no-upload "$FILES"
+```
+
+The folder must be new or empty: move the folder of a failed run to the Trash first.
+Require `RAN|finalize-build|uploaded=no files=<n> sha256=<image> folder=<folder>` as the last receipt.
+`public/stable` stays as it was, and Step 6b publishes these files without making one again.
+Make no commit between Step 5 and Step 6b, because both name the app's commit by `HEAD`, and that commit must be on `origin/main`.
+
 ## Eval Checks
 
 Run Step 4 through BD-02 on its first execution.
@@ -131,3 +146,4 @@ Run Step 4 through BD-02 on its first execution.
 | BD-02 | Component verification passes, receipt saved for Step 6a | `set -o pipefail; bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out` |
 | BD-03 | Build artifacts exist and were built in this run | `REPO_ROOT=$HOME/Documents/yenchat && source "$REPO_ROOT/scripts/lib/host-app.sh" && test "$YEN_HOST_APP/Contents/MacOS/yen" -nt $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-eval-run.id` |
 | BD-04 | The Ghostty feature comparison records this version (full mode only) | `cd $HOME/Documents/yenchat && bun scripts/rebuild/20-baseline-capture.ts --check && bun scripts/rebuild/22-baseline-compare.ts --check` |
+| BD-05 | Release files made and not uploaded (full mode only) | `set -o pipefail; cd $HOME/Documents/yenchat && bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --no-upload "/private/var/tmp/yen-release-$(jq -r .version public/stable/version.json)" 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-package.out` |

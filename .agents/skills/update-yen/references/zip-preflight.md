@@ -40,6 +40,8 @@ bash $HOME/Documents/yenchat/scripts/01-verify-release-target.sh
 This gate verifies that `gh` is installed and signed in, that `8bittts/yenchat` is public, and that the session can push to it, which creating a release requires.
 
 Do not wait for the post-notarization upload to discover a missing login or permission.
+PF-06 checks the notarization profile and the Sparkle key here, because Step 5 builds with `--build-only` and `build-release.sh` then skips both checks.
+The finalizer checks them again before its first signature.
 
 ## Step 1: Vendor Status (HARD GATE)
 
@@ -81,3 +83,4 @@ This is a HARD GATE. Do not proceed unless vendors are current, Ghostty is accep
 | PF-03 | No untriaged crashes | `bash $HOME/Documents/yenchat/scripts/manual/12-check-recent-crashes.sh --days 3` |
 | PF-04 | Every vendor current, or Ghostty behind inside the release window, or pinned by rollback | `bash $HOME/Documents/yenchat/scripts/14-vendor.sh --check --release` |
 | PF-05 | GitHub release target public and pushable | `bash $HOME/Documents/yenchat/scripts/01-verify-release-target.sh` |
+| PF-06 | Notarization profile and Sparkle key answer (full mode only) | `source $HOME/Documents/yenchat/scripts/lib/signing-constants.sh && test -n "$(xcrun notarytool history --keychain-profile "$NOTARIZATION_PROFILE" --keychain "$NOTARIZATION_KEYCHAIN" 2>/dev/null)" && test -n "$($HOME/Documents/yenchat/tools/sparkle/bin/generate_keys -p 2>/dev/null)"` |

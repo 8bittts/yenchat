@@ -78,7 +78,8 @@ curl -sIL -o /dev/null -w '%{http_code} %{size_download}\n' "$(jq -r .url public
 
 Expected: HTTP 200 after GitHub's redirect to its asset host.
 The DMG must be accessible before pushing, because Sparkle update checks resolve immediately after push.
-On a 404, check `finalize-build.sh` output for upload errors and re-run it.
+On a 404, read `tmp/skill-telemetry/update-yen-publish.out` for upload errors and run Step 6b's `--publish` again with the same folder.
+Never run the finalizer without `--publish` here, because it makes another image with another digest.
 
 ## Step 10: Push
 
@@ -112,6 +113,7 @@ Check that `/stable/appcast.xml` and the homepage return 200.
 Verify that the homepage contains the field guide and the legacy `/docs` URL redirects there.
 A GET to `/download` returns a 302 whose Location matches the GitHub asset URL in the manifest.
 The route records no download.
+Then move the folder of the Package step (`/private/var/tmp/yen-release-<version>`) to the Trash.
 
 ---
 
