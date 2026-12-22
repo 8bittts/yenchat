@@ -25,7 +25,6 @@ Usage: ./scripts/manual/26-sync-theme-catalog.sh [options]
 Options:
   --doc <path>                Override docs file path (default: _docs/02-design-system.md)
   --settings-theme-catalog <path> Override SettingsThemeCatalog.swift path
-  --settings-controller <path>   Backward-compatible alias for --settings-theme-catalog
   --bundled-dir <path>        Override bundled themes directory
   --custom-dir <path>         Override custom themes directory
   --curated-manifest <path>   Override curated theme manifest path
@@ -43,14 +42,13 @@ while [ $# -gt 0 ]; do
 		fi
 		DOC_PATH="$1"
 		;;
-		--settings-theme-catalog | --settings-controller)
-			option="$1"
-			shift
-			if [ $# -eq 0 ]; then
-				echo "ERROR: $option requires a value"
-				exit 1
-			fi
-			SETTINGS_THEME_CATALOG_PATH="$1"
+	--settings-theme-catalog)
+		shift
+		if [ $# -eq 0 ]; then
+			echo "ERROR: --settings-theme-catalog requires a value"
+			exit 1
+		fi
+		SETTINGS_THEME_CATALOG_PATH="$1"
 		;;
 	--bundled-dir)
 		shift
@@ -195,6 +193,9 @@ display_path_for_docs() {
 	case "$path" in
 	"$REPO_ROOT"/*)
 		printf '.%s' "${path#"$REPO_ROOT"}"
+		;;
+	"$HOME"/*)
+		printf '$HOME%s' "${path#"$HOME"}"
 		;;
 	*)
 		printf '%s' "$path"
