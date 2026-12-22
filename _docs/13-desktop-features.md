@@ -88,6 +88,7 @@ The test host keeps the last pane nowhere (`SettingsController.lastPaneDefaults`
 - Padding is one stepper (step 2) that writes both `window-padding-x` and `window-padding-y`.
 - Border has its own group below Window, with no heading because its switch names it, and its rows open under the switch.
   It shows Border, Color (Theme writes Match Theme, Accent writes manual), Outline (Window or Focused Pane, writes the scope) and Weight (Thin 1, Regular 2, Thick 4); a stored width snaps to the nearest weight.
+  The border is off by default, and its default color is the Sunrise gradient (`#FF6A00` to `#FFD60A`, `WindowBorderPalette.defaultFocused`), not the brand orange.
 - Below Weight, Spark and Aura are switches.
   Spark Speed (Slowww, Slow, Medium, Fast or Fffast) shows only while Spark is on, on its own line under its title because five labels do not fit beside it; the short end labels leave room inside each segment.
   Aura Color (a color well) and Aura Pulse (Slow, Medium or Fast) show only while Aura is on.
