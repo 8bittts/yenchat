@@ -83,26 +83,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             return value
         }
 
-        func invalidate(window: NSWindow) {
-            entries.removeValue(forKey: ObjectIdentifier(window))
-        }
-
-        func invalidate(surfaceID: UUID) {
-            entries = entries.filter { entry in
-                entry.value.window != nil && entry.value.key.focusedSurfaceID != surfaceID
-            }
-        }
-
-        func invalidate(workingDirectory: String) {
-            entries = entries.filter { entry in
-                entry.value.window != nil && entry.value.value.trustedWorkingDirectory != workingDirectory
-            }
-        }
-
-        func invalidateAll() {
-            entries.removeAll()
-        }
-
 #if DEBUG
         func resetForTesting() {
             entries.removeAll()
@@ -509,7 +489,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private func ensurePanel() -> TabSidebarPanel {
         if let existing = panel { return existing }
         let panel = TabSidebarPanel()
-        applyPanelAppearance(to: panel)
         let reveal = EdgeRevealView(edge: .leading)
         reveal.embed(
             TabSidebarHostingViewFactory.make(model: self, style: .floating),
@@ -518,10 +497,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         panel.contentView = reveal
         self.panel = panel
         return panel
-    }
-
-    private func applyPanelAppearance(to panel: TabSidebarPanel) {
-        panel.appearance = nil
     }
 
     /// Rests the panel flush inside the terminal window's left edge. The panel frame
@@ -610,49 +585,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         return metadataCache.value(for: window, key: key, referenceDate: referenceDate) {
             let path = trustedWorkingDirectory(for: surface)
             return MetadataValue(trustedWorkingDirectory: path, cwdSummary: displayPathSummary(for: path))
-        }
-    }
-
-    static func invalidateMetadataCache(for window: NSWindow) {
-        metadataCache.invalidate(window: window)
-    }
-
-    static func invalidateMetadataCache(forSurfaceID surfaceID: UUID) {
-        metadataCache.invalidate(surfaceID: surfaceID)
-    }
-
-    static func invalidateAllMetadataCache() {
-        metadataCache.invalidateAll()
-    }
-
-    static func invalidateMetadataCache(notificationName: Notification.Name, object: Any?) {
-        switch notificationName {
-        case .yenTabSidebarGitContextDidChange:
-            guard let workingDirectory = object as? String else {
-                metadataCache.invalidateAll()
-                return
-            }
-            metadataCache.invalidate(workingDirectory: workingDirectory)
-        case .yenTabSidebarBuildStatusDidChange:
-            guard let surfaceID = object as? UUID else {
-                metadataCache.invalidateAll()
-                return
-            }
-            metadataCache.invalidate(surfaceID: surfaceID)
-        case .yenBellDidRing:
-            guard let surface = object as? YEN.SurfaceView else {
-                metadataCache.invalidateAll()
-                return
-            }
-            metadataCache.invalidate(surfaceID: surface.id)
-        case YEN.Notification.yenFocusSplit,
-             YEN.Notification.yenNewSplit,
-             YEN.Notification.yenCloseSurface,
-             YEN.Notification.didEqualizeSplits,
-             YEN.Notification.yenPresentTerminal:
-            metadataCache.invalidateAll()
-        default:
-            return
         }
     }
 
@@ -772,7 +704,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         refreshTabs(for: replacementWindow)
 
         if let panel {
-            applyPanelAppearance(to: panel)
             positionPanel(panel, relativeTo: replacementWindow)
             if !panel.isVisible {
                 revealView?.showAtRest()
@@ -972,13 +903,11 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     // MARK: - Observation Teardown / Reattach
 
-    /// Strict-order observation teardown shared by every transient hide and dismiss path.
-    /// Order is load-bearing: stop timer, detach session, invalidate metadata cache, clear tabs, drop monitor.
-    /// Callers own their own visible/anchorWindow reset and per-site panel ops (orderOut).
+    /// Shared by every transient hide and dismiss path. Callers own their
+    /// visible/anchorWindow reset and the panel's orderOut.
     private func teardownObservation() {
         stopRefreshTimer()
         observationSession.detach()
-        Self.invalidateAllMetadataCache()
         updateTabsIfNeeded([])
         removeEscapeMonitor()
     }
@@ -988,7 +917,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private func reattachPanel(to window: NSWindow) {
         guard let panel else { return }
         anchorWindow = window
-        applyPanelAppearance(to: panel)
         observationSession.attach(to: window)
         refreshTabs(for: window)
         positionPanel(panel, relativeTo: window)
@@ -1011,14 +939,6 @@ extension TabSidebarController {
 
     static func testingResetMetadataCache() {
         metadataCache.resetForTesting()
-    }
-
-    static func testingInvalidateMetadataCache(for window: NSWindow) {
-        invalidateMetadataCache(for: window)
-    }
-
-    static func testingInvalidateMetadataCache(notificationName: Notification.Name, object: Any?) {
-        invalidateMetadataCache(notificationName: notificationName, object: object)
     }
 
     func testingConfigureFloatingPanel(_ panel: TabSidebarPanel?, visible: Bool) {

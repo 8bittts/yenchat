@@ -188,7 +188,7 @@ struct TabSidebarMetadataTests {
 		)
 	}
 
-	@Test func itemsReusePerWindowMetadataUntilInvalidated() {
+	@Test func itemsReusePerWindowMetadata() {
 		let firstWindow = NSWindow(
 			contentRect: NSRect(x: 0, y: 0, width: 900, height: 700),
 			styleMask: [.titled, .closable, .resizable],
@@ -216,88 +216,6 @@ struct TabSidebarMetadataTests {
 		_ = TabSidebarController.items(for: secondWindow)
 		_ = TabSidebarController.items(for: firstWindow)
 		#expect(TabSidebarController.testingMetadataCacheBuildCount == 2)
-
-		TabSidebarController.testingInvalidateMetadataCache(for: firstWindow)
-		_ = TabSidebarController.items(for: firstWindow)
-		_ = TabSidebarController.items(for: secondWindow)
-		#expect(TabSidebarController.testingMetadataCacheBuildCount == 3)
-
-		TabSidebarController.testingInvalidateMetadataCache(
-			notificationName: .yenTabSidebarBuildStatusDidChange,
-			object: nil
-		)
-		_ = TabSidebarController.items(for: firstWindow)
-		_ = TabSidebarController.items(for: secondWindow)
-		#expect(TabSidebarController.testingMetadataCacheBuildCount == 5)
-	}
-
-	@Test func targetedSurfaceInvalidationEvictsOnlyMatchingCachedItems() throws {
-		let firstController = TerminalController(try Self.requireAppDelegate().yen)
-		let secondController = TerminalController(try Self.requireAppDelegate().yen)
-		defer {
-			TabSidebarController.testingResetMetadataCache()
-			Self.closeTerminalController(firstController)
-			Self.closeTerminalController(secondController)
-		}
-		let firstWindow = try #require(firstController.window)
-		let secondWindow = try #require(secondController.window)
-		let firstSurface = try #require(firstController.surfaceTree.first)
-		let secondSurface = try #require(secondController.surfaceTree.first)
-		firstController.focusedSurface = firstSurface
-		secondController.focusedSurface = secondSurface
-
-		TabSidebarController.testingResetMetadataCache()
-		_ = TabSidebarController.items(for: firstWindow)
-		_ = TabSidebarController.items(for: secondWindow)
-		#expect(TabSidebarController.testingMetadataCacheBuildCount == 2)
-
-		TabSidebarController.testingInvalidateMetadataCache(
-			notificationName: .yenTabSidebarBuildStatusDidChange,
-			object: firstSurface.id
-		)
-		_ = TabSidebarController.items(for: firstWindow)
-		_ = TabSidebarController.items(for: secondWindow)
-		#expect(TabSidebarController.testingMetadataCacheBuildCount == 3)
-	}
-
-	@Test func targetedWorkingDirectoryInvalidationEvictsOnlyMatchingCachedItems() throws {
-		let firstDirectory = FileManager.default.temporaryDirectory
-			.appendingPathComponent(UUID().uuidString, isDirectory: true)
-		let secondDirectory = FileManager.default.temporaryDirectory
-			.appendingPathComponent(UUID().uuidString, isDirectory: true)
-		try FileManager.default.createDirectory(at: firstDirectory, withIntermediateDirectories: true)
-		try FileManager.default.createDirectory(at: secondDirectory, withIntermediateDirectories: true)
-
-		let firstController = TerminalController(try Self.requireAppDelegate().yen)
-		let secondController = TerminalController(try Self.requireAppDelegate().yen)
-		defer {
-			TabSidebarController.testingResetMetadataCache()
-			Self.closeTerminalController(firstController)
-			Self.closeTerminalController(secondController)
-			try? FileManager.default.removeItem(at: firstDirectory)
-			try? FileManager.default.removeItem(at: secondDirectory)
-		}
-		let firstWindow = try #require(firstController.window)
-		let secondWindow = try #require(secondController.window)
-		let firstSurface = try #require(firstController.surfaceTree.first)
-		let secondSurface = try #require(secondController.surfaceTree.first)
-		firstSurface.pwd = firstDirectory.path
-		secondSurface.pwd = secondDirectory.path
-		firstController.focusedSurface = firstSurface
-		secondController.focusedSurface = secondSurface
-
-		TabSidebarController.testingResetMetadataCache()
-		_ = TabSidebarController.items(for: firstWindow)
-		_ = TabSidebarController.items(for: secondWindow)
-		#expect(TabSidebarController.testingMetadataCacheBuildCount == 2)
-
-		TabSidebarController.testingInvalidateMetadataCache(
-			notificationName: .yenTabSidebarGitContextDidChange,
-			object: firstDirectory.resolvingSymlinksInPath().standardizedFileURL.path
-		)
-		_ = TabSidebarController.items(for: firstWindow)
-		_ = TabSidebarController.items(for: secondWindow)
-		#expect(TabSidebarController.testingMetadataCacheBuildCount == 3)
 	}
 
 	@Test func trustedWorkingDirectoryRequiresExistingLocalPath() {

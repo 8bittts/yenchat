@@ -46,10 +46,6 @@ final class TabSidebarObservationSession {
                     Task { @MainActor [weak self] in
                         guard let self else { return }
                         guard self.shouldHandle(notificationName: name, object: notification.object) else { return }
-                        TabSidebarController.invalidateMetadataCache(
-                            notificationName: name,
-                            object: notification.object
-                        )
                         self.queueMetadataRefresh(force: Self.requiresObserverRebuild(for: name))
                     }
                 }
@@ -143,15 +139,8 @@ final class TabSidebarObservationSession {
                 // Published replay fires immediately on subscription; ignore that initial value
                 // or observer installation will schedule an unbounded rebuild loop.
                 .dropFirst()
-                // `controller` is captured weakly: capturing it strongly here closes a retain
-                // cycle (controller -> window -> contentView -> DockedTabSidebarModel ->
-                // observationSession -> cancellables -> this closure -> controller) that leaks
-                // the whole window graph on close in docked/pinned mode.
-                .sink { [weak self, weak controller] _ in
-                    Task { @MainActor [weak self, weak controller] in
-                        if let window = controller?.window {
-                            TabSidebarController.invalidateMetadataCache(for: window)
-                        }
+                .sink { [weak self] _ in
+                    Task { @MainActor [weak self] in
                         self?.queueMetadataRefresh(force: true)
                     }
                 }

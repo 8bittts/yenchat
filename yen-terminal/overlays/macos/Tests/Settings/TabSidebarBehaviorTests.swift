@@ -950,35 +950,6 @@ struct TabSidebarBehaviorTests {
 	}
 
 	@MainActor
-	@Test func immediateTransientDismissInvalidatesMetadataCache() throws {
-		let terminalController = makeTerminalBackedController(title: "Dismiss Cache")
-		let terminalWindow = try #require(terminalController.window)
-		let sidebar = TabSidebarController.shared
-		let panel = TabSidebarPanel()
-		panel.orderFrontRegardless()
-		sidebar.testingConfigureFloatingPanel(panel, visible: true)
-
-		defer {
-			panel.orderOut(nil)
-			closeTerminalController(terminalController)
-			sidebar.testingResetState()
-			TabSidebarController.testingResetMetadataCache()
-		}
-
-		TabSidebarController.testingResetMetadataCache()
-		_ = TabSidebarController.items(for: terminalWindow)
-		let cachedBuildCount = TabSidebarController.testingMetadataCacheBuildCount
-		#expect(cachedBuildCount > 0)
-
-		_ = TabSidebarController.items(for: terminalWindow)
-		#expect(TabSidebarController.testingMetadataCacheBuildCount == cachedBuildCount)
-
-		sidebar.testingResetState()
-		_ = TabSidebarController.items(for: terminalWindow)
-		#expect(TabSidebarController.testingMetadataCacheBuildCount > cachedBuildCount)
-	}
-
-	@MainActor
 	@Test func transientFloatingPanelOrdersOutWhenNonTerminalWindowBecomesKey() async {
 		await withIsolatedDockedSidebarPreferences {
 			let defaults = UserDefaults.standard
