@@ -31,7 +31,7 @@ function git(cwd: string, args: string[]): string {
 
 interface Release {
 	version: string;
-	sha256: string;
+	sha256?: string;
 }
 
 const releaseAt = (root: string, commit: string) =>
@@ -46,7 +46,7 @@ function releaseCommit(root: string, built: string): string | undefined {
 		.filter(Boolean)
 		.find((commit) => {
 			const at = releaseAt(root, commit);
-			return at.version === version && at.sha256 !== "";
+			return at.version === version && Boolean(at.sha256);
 		});
 }
 
