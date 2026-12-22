@@ -167,9 +167,9 @@ bun scripts/rebuild/09-signed-candidate.ts --rehearse --tar <pack>/YEN-candidate
 | 1 | `86 --engine-build` | `RAN\|candidate-engine-build\|version=<release version> library=<digest>` | 4 min |
 | 2 | `53 --write` | `RAN\|tracked-host\|write … engine=written` | 1 s |
 | 3 | `86 --engine-structure`, then the commit | `RAN\|candidate-engine-structure\|members=<n> symbols=<n>` | 1 s |
-| 4 | `86 --work --inputs --commit` | `RAN\|candidate-root\|commit=<sha> … engine_library=structure … remaining=0 isolation_failures=0` | 6 min |
+| 4 | `86 --work --inputs --commit` | `RAN\|candidate-root\|commit=<sha> … engine_library=structure … remaining=0 isolation_failures=0` | 6 to 10 min |
 | 5 | `87` | `RAN\|candidate-audit\|… findings=0` | 2 s |
-| 6 | `87 --controls` | `RAN\|candidate-controls\|controls=3 failed_as_expected=3 after=pass` | 2 min |
+| 6 | `87 --controls` | `RAN\|candidate-controls\|controls=3 failed_as_expected=3 after=pass` | 2 to 4 min |
 | 7 | `86 --pack` | `RAN\|candidate-root\|pack record rebuild/build/candidate/pack.json` | 1 s |
 | 8 | `88`, then `86 --remove` | `RAN\|candidate-records\|findings=0 …` | 1 s |
 | 9 | `08 --run` | `RAN\|candidate-gates\|… remaining=0 findings=0 …` | 30 min |
@@ -185,6 +185,8 @@ On signing day, `09 --sign` takes the place of `--rehearse`, `09 --check` judges
   `86` compares each byte and relocation outside the debug sections before it builds the host, and `88` judges the same comparison, so no other build of the engine is needed.
 - A finding that names `__TEXT,__text` and `__TEXT,__cstring` of `yen_zcu.o` usually means that the declared library holds another release version: start again at step 1.
 - On a finding about host inputs, run the step in a checkout of the candidate's commit.
+- Step 4 fails with `operator DerivedData … hold the root's path` when a simulator test of any project ends meanwhile, because its result bundle copies the user's CoreSimulator log, which names the folder of each `xcodebuild` run.
+  Remove the root and run the step again in a `<work>` with a new name, while no simulator test runs.
 
 #### Candidate gates
 
