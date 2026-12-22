@@ -82,6 +82,7 @@ function shell(root: string, script: string, args: string[] = []) {
 }
 function installOrchestrator(root: string) {
 	copy(root, "yen-terminal/customizations/build-release.sh");
+	copy(root, "scripts/lib/phase-timing.sh");
 	for (const name of [
 		"version-utils",
 		"upstream",
@@ -395,6 +396,7 @@ function installFinalizer(root: string) {
 	copy(root, "yen-terminal/customizations/finalize-build.sh");
 	copy(root, "yen-terminal/customizations/generate-appcast.sh");
 	copy(root, "scripts/lib/finalize-cleanup.sh");
+	copy(root, "scripts/lib/phase-timing.sh");
 	copy(root, "scripts/lib/release-files.sh");
 	copy(root, "scripts/lib/release-constants.sh");
 	copy(root, "scripts/lib/version-utils.sh");
