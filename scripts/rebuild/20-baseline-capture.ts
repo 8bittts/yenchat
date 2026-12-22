@@ -18,14 +18,8 @@
 // --check needs no build: it reads the source-inspected YEN items again and
 // compares the recorded inputs of the rest with this checkout.
 
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
-import { basename, join, relative } from "node:path";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import {
 	canonicalJson,
 	canonicalJsonl,
@@ -51,6 +45,7 @@ import {
 	type SourceConfigKey,
 	sourceOnlyConfigKeys,
 } from "./21-baseline-parse";
+import { builtInputs } from "./lib/built-inputs";
 import { writeChecked } from "./lib/checked-write";
 import {
 	argValue,
@@ -120,7 +115,6 @@ export function itemKey(surface: Surface, name: string): string {
 
 interface AppInput {
 	side: "ghostty" | "yen";
-	app: string;
 	binary: string;
 	resources: string;
 	/** The folders that hold the app's Swift sources, and the root their names are relative to. */
@@ -854,8 +848,10 @@ function checkGhosttySource(source: string): string {
 	return ref.engine.commit;
 }
 
-/** The bundle must be a build of this checkout: its version and dictionary are the tracked ones. */
+/** The bundle must be a build of this checkout: the stamp of its work folder, its version and its dictionary say so. */
 export function checkYenApp(app: string, inputs: Record<string, string>): void {
+	const products = dirname(app);
+	builtInputs(resolve(products, "../../../.."), basename(products));
 	const plist = JSON.parse(
 		mustRun("plutil", [
 			"-convert",
@@ -878,7 +874,6 @@ function captureGhostty(work: string, app: string, source: string) {
 	const commit = checkGhosttySource(source);
 	const input: AppInput = {
 		side: "ghostty",
-		app,
 		binary: join(app, "Contents/MacOS/ghostty"),
 		resources: join(app, "Contents/Resources"),
 		sources: { root: source, folders: [join(source, "macos/Sources")] },
@@ -908,7 +903,6 @@ function captureYen(work: string, app: string, ghostty: Row[]) {
 	checkYenApp(app, inputs);
 	const input: AppInput = {
 		side: "yen",
-		app,
 		binary: join(app, "Contents/MacOS/yen"),
 		resources: join(app, "Contents/Resources"),
 		sources: yenTree(REPO_ROOT),
@@ -973,7 +967,6 @@ function main(): void {
 		throw new Error("--ghostty-app and --ghostty-source go together");
 	if (!ghosttyApp && !yenApp)
 		throw new Error("--yen-app or --ghostty-app is required");
-	mkdirSync(work, { recursive: true });
 	const manifest = JSON.parse(readText(REPO_ROOT, MANIFEST)) as Manifest;
 	manifest.schema = 2;
 	if (ghosttyApp && ghosttySource)

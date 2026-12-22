@@ -32,13 +32,8 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
+import { builtInputs } from "./lib/built-inputs";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT, run } from "./lib/host";
-import {
-	hostInputs,
-	stampFile,
-	stampProblem,
-	type WorkStamp,
-} from "./lib/host-inputs";
 import {
 	type CapturedTest,
 	captureProblems,
@@ -323,18 +318,6 @@ interface LaneReceipt {
 
 const readTree = (path: string) => readFileSync(join(REPO_ROOT, path), "utf8");
 
-/** The digest of the sources of 54's test build; a build of other sources is refused. */
-function builtInputs(derived: string): string {
-	const path = join(dirname(derived), stampFile("Debug"));
-	const stamp = existsSync(path)
-		? (JSON.parse(readFileSync(path, "utf8")) as WorkStamp)
-		: null;
-	const now = hostInputs(REPO_ROOT);
-	const problem = stampProblem(stamp, now);
-	if (problem) throw new Error(`--derived-data: ${problem}`);
-	return now.sha256;
-}
-
 /** Write the run's capture, name each skipped test and each failure, and exit 1 on a failure. */
 function judge(dir: string, receipt: LaneReceipt, tests: CapturedTest[]): void {
 	const { lane, host_inputs, invocations, operator_state } = receipt;
@@ -365,7 +348,7 @@ function runLane(name: string, work: string, derived: string): void {
 	if (!lane) throw new Error(`unknown lane ${name}`);
 	if (!process.argv.includes("--dedicated-session"))
 		throw new Error(`lane ${name} ${LANE_WINDOWS}`);
-	const inputs = builtInputs(derived);
+	const inputs = builtInputs(dirname(derived), "Debug");
 	const project = join(REPO_ROOT, argValue("--project") ?? HOST_PROJECT);
 	const dir = join(work, "lanes", name);
 	if (existsSync(dir)) throw new Error(`${dir} exists; use a fresh work dir`);
