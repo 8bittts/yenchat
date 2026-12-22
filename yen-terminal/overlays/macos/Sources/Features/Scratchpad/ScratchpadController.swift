@@ -53,7 +53,9 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
     var hasLoadedPersistedText = false
     var windowObservers: [NSObjectProtocol] = []
     var observingTermination = false
-    var preserveExistingFileUntilEdit = false
+    /// The text the notes file holds, or the empty buffer after a failed load.
+    /// Read and written only on `persistenceQueue`.
+    nonisolated(unsafe) var savedText: String?
     let persistenceQueue = DispatchQueue(
         label: "com.yenchat.yen.scratchpad-persistence",
         qos: .utility

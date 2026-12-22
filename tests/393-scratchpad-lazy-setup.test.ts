@@ -68,9 +68,7 @@ describe("scratchpad setup on first use", () => {
 
 	test("nothing is written before the file was read", () => {
 		const flush = swiftBlock(persistence, "func flushPendingSave(");
-		expect(flush).toMatch(
-			/guard hasLoadedPersistedText, !preserveExistingFileUntilEdit/,
-		);
+		expect(flush).toContain("guard hasLoadedPersistedText else { return }");
 		const schedule = swiftBlock(persistence, "func scheduleSave()");
 		expect(schedule).toContain("guard hasLoadedPersistedText");
 	});

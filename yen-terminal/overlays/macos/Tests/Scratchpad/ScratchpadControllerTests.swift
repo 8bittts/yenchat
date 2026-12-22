@@ -38,6 +38,8 @@ struct ScratchpadControllerTests {
         controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
 
         #expect(try String(contentsOf: fileURL, encoding: .utf8) == "replacement")
+        let kept = root.appendingPathComponent("scratchpad-unreadable.txt", isDirectory: false)
+        #expect(try Data(contentsOf: kept) == Data([0xFF, 0xFE]))
     }
 
     @Test func notesLoadWhenThePanelIsFirstBuilt() throws {
@@ -69,6 +71,22 @@ struct ScratchpadControllerTests {
         controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
 
         #expect(try String(contentsOf: fileURL, encoding: .utf8) == "my notes")
+    }
+
+    @Test func closingWithoutAnEditKeepsAnOutsideChange() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let fileURL = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
+        try "my notes".write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
+        controller.loadPersistedText()
+        try "from an editor".write(to: fileURL, atomically: true, encoding: .utf8)
+        controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+
+        #expect(try String(contentsOf: fileURL, encoding: .utf8) == "from an editor")
     }
 
     @Test func windowObserversExistOnlyWhileShown() throws {

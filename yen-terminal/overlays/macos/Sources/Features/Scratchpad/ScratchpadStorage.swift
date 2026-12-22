@@ -40,6 +40,22 @@ This is my YENpad. There are many like it, but this one is mine.
     func save(_ text: String) throws {
         let directoryURL = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true, attributes: nil)
-        try Data(text.utf8).write(to: fileURL, options: .atomic)
+        if (try? load()) == nil { try setAsideUnreadableFile() }
+        // An atomic write replaces a link with a plain file.
+        try Data(text.utf8).write(to: fileURL.resolvingSymlinksInPath(), options: .atomic)
+    }
+
+    /// Keeps the bytes of a notes file the Scratchpad cannot show. A failure
+    /// throws, so the save that would replace the file does not run.
+    private func setAsideUnreadableFile() throws {
+        let base = fileURL.deletingPathExtension().lastPathComponent + "-unreadable"
+        let directoryURL = fileURL.deletingLastPathComponent()
+        var number = 1
+        var target = directoryURL.appendingPathComponent("\(base).txt", isDirectory: false)
+        while FileManager.default.fileExists(atPath: target.path) {
+            number += 1
+            target = directoryURL.appendingPathComponent("\(base)-\(number).txt", isDirectory: false)
+        }
+        try FileManager.default.moveItem(at: fileURL, to: target)
     }
 }

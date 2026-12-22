@@ -9,14 +9,11 @@ extension ScratchpadController {
 
     func scheduleSave() {
         guard hasLoadedPersistedText else { return }
-        preserveExistingFileUntilEdit = false
         saveWorkItem?.cancel()
         let snapshot = text
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.persistenceQueue.async { [storage = self.storage] in
-                Self.persist(snapshot, to: storage)
-            }
+            self.persistenceQueue.async { self.persist(snapshot) }
         }
         saveWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
@@ -34,16 +31,12 @@ extension ScratchpadController {
     func flushPendingSave(blocking: Bool = false) {
         saveWorkItem?.cancel()
         saveWorkItem = nil
-        guard hasLoadedPersistedText, !preserveExistingFileUntilEdit else { return }
+        guard hasLoadedPersistedText else { return }
         let snapshot = text
         if blocking {
-            persistenceQueue.sync { [storage] in
-                Self.persist(snapshot, to: storage)
-            }
+            persistenceQueue.sync { persist(snapshot) }
         } else {
-            persistenceQueue.async { [storage] in
-                Self.persist(snapshot, to: storage)
-            }
+            persistenceQueue.async { self.persist(snapshot) }
         }
     }
 
@@ -58,21 +51,26 @@ extension ScratchpadController {
         isLoadingPersistedText = true
         do {
             text = try storage.load()
-            preserveExistingFileUntilEdit = false
         } catch {
-            preserveExistingFileUntilEdit = true
             Self.scratchpadPersistenceLogger.error(
                 "Scratchpad load failed; preserving the existing file: \(error.localizedDescription, privacy: .public)"
             )
         }
         isLoadingPersistedText = false
+        let loaded = text
+        persistenceQueue.sync { savedText = loaded }
     }
 
-    nonisolated private static func persist(_ text: String, to storage: ScratchpadStorage) {
+    /// Runs on `persistenceQueue`. Text the user did not change is not written,
+    /// so a close or a quit cannot replace a file changed outside the app, and
+    /// a failed save is tried again at the next one.
+    nonisolated private func persist(_ text: String) {
+        guard text != savedText else { return }
         do {
             try storage.save(text)
+            savedText = text
         } catch {
-            scratchpadPersistenceLogger.error(
+            Self.scratchpadPersistenceLogger.error(
                 "Scratchpad save failed: \(error.localizedDescription, privacy: .public)"
             )
         }

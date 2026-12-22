@@ -390,6 +390,8 @@ The fullscreen rail uses the available window width and does not write the windo
 
 **Scratchpad** (`Cmd + Shift + J`).
 One app-global buffer, persisted locally, seeded with helper text on first run.
+The notes file is written only when the text changed since the last load or save, so a close or a quit never replaces a change made outside the app.
+A notes file that cannot be read stays untouched until the first edit, which moves it to `scratchpad-unreadable.txt` beside the new one.
 The panel opens centered in the terminal content area and sizes to fit the window.
 Drag its title bar to move it or drag an edge to resize it.
 The next open restores the chosen size within the available space.

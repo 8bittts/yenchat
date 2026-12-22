@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,7 +42,6 @@ final class ScratchpadController {
     var saveWorkItem: DispatchWorkItem?
     var isLoadingPersistedText = false
     var hasLoadedPersistedText = false
-    var preserveExistingFileUntilEdit = false
     nonisolated(unsafe) var savedText: String?
     let persistenceQueue = DispatchQueue(label: "scratchpad-test")
     init(storage: ScratchpadStorage) { self.storage = storage }
@@ -172,6 +173,22 @@ describe("scratchpad notes file", () => {
 		expect(
 			new Uint8Array(readFileSync(join(dir, "scratchpad-unreadable-2.txt"))),
 		).toEqual(new Uint8Array([0xff]));
+	});
+
+	test("a linked notes file stays a link and its target gets the edit", () => {
+		const dir = folder();
+		const target = join(dir, "synced.txt");
+		writeFileSync(target, "old");
+		symlinkSync(target, join(dir, "scratchpad.txt"));
+		drive(dir, "open", "type=new", "quit");
+		expect(lstatSync(join(dir, "scratchpad.txt")).isSymbolicLink()).toBe(true);
+		expect(readFileSync(target, "utf8")).toBe("new");
+	});
+
+	test("a quit before the first open writes nothing", () => {
+		const dir = folder("old");
+		drive(dir, "type=new", "quit");
+		expect(notes(dir)).toBe("old");
 	});
 
 	test("a readable file is never copied aside", () => {
