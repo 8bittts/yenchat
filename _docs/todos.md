@@ -104,6 +104,16 @@ After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --
   The approval covers no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
   Sign only after the native lanes and 2 clean design walks.
 
+#### The next build
+
+The operator decided on 2026-12-21 that `2.000` ships from a new build with these changes, because nothing is signed yet.
+
+- [ ] `build` Bundle the license notices of the libraries that `yazi` and `zmx` link, with a gate that fails when one is missing.
+- [ ] `build` Remove the permission texts that YEN never uses: Contacts, Reminders, Location and Audio Capture.
+- [ ] `build` **Ask before Restart to Update ends a process,** with the same question as a normal quit.
+  Ask only when `PersistentSessions.quitKillsProcess` is true for a pane; a Cancel must keep the downloaded update ready to install.
+- [ ] `build` Land the native test cut and the held close-question cases before the new freeze, and run the native lanes on the result.
+
 #### Runtime weight
 
 This work makes YEN worse if a removed poll hides a state change a user relies on, or if a reordered key path changes what a key does.
@@ -116,14 +126,14 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 
 #### Release rehearsal
 
-- [ ] `operator` [Trust the rehearsal certificate](16-rebuild.md#trust-the-rehearsal-certificate) once in `yen-rh-base`; `ur-update`, `ur-controls`, `ur-old` and `ur-click` wait for it.
+- [ ] `build` [Trust the rehearsal certificate](16-rebuild.md#trust-the-rehearsal-certificate) once in `yen-rh-base` by script: the operator approved lifting the guest's password check for trust settings, in that guest only, and putting it back before a rehearsal runs; `ur-update`, `ur-controls`, `ur-old` and `ur-click` wait for it.
 - [ ] `signed` Run each [update rehearsal](16-rebuild.md#update-rehearsal) with the notarized archive and its real Sparkle signature: `ur-update`, `ur-controls`, `ur-old` and `ur-fresh`.
 - [ ] `operator` Run `ur-click`, because a person presses the update's button.
 - [ ] `signed` Delete `yen-rh-base` from the second Mac after the release.
 - [ ] `signed` Confirm in the running app each update state, one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
-- [ ] `operator` **Decide the release.** The operator starts it by typing `/update-yen`; stop on a skipped step, an empty receipt or an unexplained warning.
+- [ ] `operator` **Decide the release.** The operator starts it by typing `/update-yen publish`; stop on a skipped step, an empty receipt or an unexplained warning.
   Keep the previous signed artifact available, because a bad release is replaced by shipping the last good code with a higher build number.
   Halt the rollout on data loss, permission drift or a regression against the `1.313` measurements that the operator has not accepted.
 
@@ -133,9 +143,9 @@ This work makes YEN worse if a deleted test was the only one that caught a break
 
 - [ ] `build` **Cut the test suite:** remove duplicate and stale tests, tests that only prove a removed feature is gone, and tests of scripts that no step runs.
   Name the test that covers each cut; for security, sessions, updates, signing and user files, break the code once and see that test fail.
-- [ ] `signed` Land the cut of the native suites after the candidate is signed, because those files are in the app's source tree.
 - [ ] `build` **Review `/update-yen` against the rebuilt app:** walk each phase, a Ghostty bump first, and remove steps with no purpose.
-- [ ] `build` Settle how `2.000` itself is released: `/update-yen` updates vendors and makes a new build, but the release must publish the candidate that was signed and rehearsed.
+- [ ] `build` Add `/update-yen publish`: it takes the signed and rehearsed build, checks that it is that build, and publishes it with no update and no new build.
+  The operator chose this for `2.000` on 2026-12-21; the plain command stays the route for routine releases.
 
 #### Public surfaces and documentation
 
@@ -192,14 +202,6 @@ Build this after `2.000` ships, because it changes the zmx binary and its input 
 ### The written line break in a refused action's error
 
 - [ ] **End the error of a refused `+action` with a line break.** `cli-yen-run-policy.new` writes a backslash and an `n`, so the shell prompt follows on the same line; build this after `2.000` ships, with the next zmx build, because it changes the engine input id.
-
-### Restart to Update while an unkept process runs
-
-Build this after `2.000` ships.
-
-- [ ] **Ask before Restart to Update ends a process.** `applicationShouldTerminate` skips every question once the user chose Restart to Update (`shouldTerminateWithoutWarning`), so a pane outside a persistent session, such as one opened for a command, loses its process without a question.
-  Ask as Quit does, only when `PersistentSessions.quitKillsProcess` is true for a pane; a Cancel must keep the downloaded update ready to install.
-  With Keep Sessions Running on, the Updates hint (`UpdateSettingsPresentation.reattachHint`) says that sessions reattach and does not say that such a process ends.
 
 ### Direct `libghostty-vt` backend
 
