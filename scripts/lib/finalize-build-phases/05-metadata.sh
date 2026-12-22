@@ -25,25 +25,7 @@ sync
 sleep 1
 
 # Sign version.json so CLI update checks can verify trusted metadata.
-if [ ! -x "$SPARKLE_SIGN_TOOL" ]; then
-    echo "  ERROR: Sparkle sign_update tool not found: $SPARKLE_SIGN_TOOL"
-    exit 1
-fi
-if [ ! -x "$SPARKLE_KEY_TOOL" ]; then
-    echo "  ERROR: Sparkle generate_keys tool not found: $SPARKLE_KEY_TOOL"
-    exit 1
-fi
-if ! "$SPARKLE_KEY_TOOL" -p >/dev/null 2>&1; then
-    echo "  ERROR: EdDSA private key not found in keychain (required for signed version metadata)"
-    exit 1
-fi
-
-APP_INFO_PLIST="$BUILD_PATH/Contents/Info.plist"
-VERSION_PUBLIC_KEY=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$APP_INFO_PLIST" 2>/dev/null | tr -d '[:space:]' || true)
-if [ -z "$VERSION_PUBLIC_KEY" ]; then
-    echo "  ERROR: SUPublicEDKey missing from app Info.plist"
-    exit 1
-fi
+# 01-preflight.sh checked the tools, the key and the app's public key.
 VERSION_METADATA_SIGNED=0
 for VERSION_SIGN_ATTEMPT in 1 2 3; do
     if ! VERSION_SIGN_OUTPUT=$("$SPARKLE_SIGN_TOOL" "$VERSION_JSON" 2>&1); then
@@ -67,7 +49,7 @@ for VERSION_SIGN_ATTEMPT in 1 2 3; do
         exit 1
     fi
 
-    if verify_signed_metadata_round_trip "$VERSION_JSON" "$VERSION_SIGNATURE_PATH" "$VERSION_PUBLIC_KEY"; then
+    if verify_signed_metadata_round_trip "$VERSION_JSON" "$VERSION_SIGNATURE_PATH" "$APP_UPDATE_KEY"; then
         VERSION_METADATA_SIGNED=1
         break
     fi

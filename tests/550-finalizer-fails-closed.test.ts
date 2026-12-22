@@ -212,6 +212,24 @@ test("a release without its delta says why", () => {
 	expect(r.out).toContain("no past version is readable");
 });
 
+describe("the version signature", () => {
+	test("is not made when sign_update goes after the preflight", () => {
+		put(`${PHASES}/03-sign.sh`, 'rm "$SPARKLE_SIGN_TOOL"\n');
+		stops("ERROR: Failed to sign version.json");
+	});
+
+	test("is not made when sign_update cannot read the key, and the run says why", () => {
+		const real = readFileSync(at("tools/sparkle/bin/sign_update"), "utf8");
+		put(
+			`${PHASES}/03-sign.sh`,
+			`cat > "$SPARKLE_SIGN_TOOL" <<'TOOL'\n${real.replace("\n", "\ncase \"$1\" in *version.json) echo 'the keychain is locked' >&2; exit 3 ;; esac\n")}TOOL\n`,
+		);
+		expect(stops("ERROR: Failed to sign version.json")).toContain(
+			"the keychain is locked",
+		);
+	});
+});
+
 describe("a phase that returns early", () => {
 	test.each([
 		["05-metadata.sh", "ERROR: Appcast generation failed"],
