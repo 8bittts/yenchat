@@ -693,16 +693,28 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ### One sitting at the guest's screen
 
 These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
-Allow about 65 minutes, in this order, because later steps use what the earlier ones left.
+Allow about 80 minutes, in this order, because later steps use what the earlier ones left.
+The time is an estimate; nobody has done the whole list yet.
 
-Prepare the guest from a shell on this Mac, with the notarized image and a verify copy of the same commit:
+Prepare the guest from a shell on this Mac, with the notarized image and a verify copy of the same commit.
+`lima` quotes each argument, because `ssh` joins them and the second Mac's shell reads them again:
 
 ```bash
-lima() { ssh <target> /opt/homebrew/bin/limactl "$@"; }
+lima() { ssh <target> "$(printf '%q ' /opt/homebrew/bin/limactl "$@")"; }
 lima clone --tty=false yen-ref-base yen-sitting
 lima start --tty=false --timeout 2m yen-sitting
 lima shell --workdir / yen-sitting /bin/sh -c 'cat > ~/yen-2000.dmg' < <dir>/yen-2000.dmg
 COPYFILE_DISABLE=1 tar -cf - -C <folder of the copy> YENVerify.app | lima shell --workdir / yen-sitting /usr/bin/tar -xpf - -C /Applications
+```
+
+Three more preparations also run from that shell, so the person at the guest types none of them.
+Give the first one now, the second before step 5, and the third before step 8:
+
+```bash
+guest() { lima shell --workdir / yen-sitting /bin/sh -c "$1"; }
+guest 'for k in "ReaperIntervalSeconds -int 10" "OrphanGraceSeconds -int 5"; do defaults write com.yenchat.yenverify com.yenchat.yen.persistentSession$k; done'
+guest 'nohup sh -c "while :; do echo \$(date +%T) sockets=\$(lsof -nP -a -i -c yen | grep -c TCP); sleep 1; done" > ~/sockets.txt 2>&1 &'
+guest 'sudo install -m 644 -o root /dev/null ~/.local/state/yen/zmx/foreign'
 ```
 
 If `start` times out, run `18-guest-setup.ts --ssh <target> --instance yen-sitting --kickstart`.
@@ -716,12 +728,22 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: choose Set Up Later for the Apple Account, then the least choice on each pane until the desktop shows.
 - See: the desktop with the Dock, and no Setup Assistant window.
 
-**2. Install and first launch (5 minutes).**
+**2. Install and first launch (7 minutes).**
 
-- Do: open `yen-2000.dmg` in the home folder, drag YEN onto Applications, and eject the image.
-- See: a window with YEN above Applications and both labels readable, and YEN in the Applications folder.
+- Do: open `yen-2000.dmg` in the home folder, and look at its window; then close that window and open the image again.
+- See: both times the same window, with crisp art, YEN above Applications, and both labels readable.
+- Do: drag YEN onto Applications, and eject the image.
+- See: YEN in the Applications folder.
 - Do: open YEN from Applications, and wait 30 seconds.
 - See: one window with a prompt that takes typing, and no dialog from macOS: no Accessibility, notification or developer tools prompt.
+- Do: type `yen sessions list --porcelain`.
+- See: one row that says `attached`.
+- Do: press Command + , and choose General.
+- See: Keep Sessions Running is on; under Experimental, Show Token Usage and Moving Wallpaper are both off; the menu bar shows only macOS's own items on the right.
+- Do: turn on Open YEN at Login, choose Open Login Items, look, then turn it off again.
+- See: System Settings lists YEN, and the list is without YEN after the second click.
+- Do: press Command + , 2 times, then open the View menu and press it again.
+- See: Settings closes, then opens; there is one Settings window.
 - Do: type `ls ~/Documents` and choose Don't Allow in the prompt.
 - See: the prompt names YEN, `ls` prints `Operation not permitted`, and the pane still takes typing.
 - Do: turn on Documents for YEN in System Settings > Privacy & Security > Files & Folders, let macOS quit YEN if it asks, open YEN again, and type `ls ~/Documents`.
@@ -741,22 +763,29 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: press Escape and type in the pane.
 - See: the pane takes typing.
 
-**5. Dictation with a real voice (10 minutes).**
+**5. Dictation with a real voice (13 minutes).**
 
 - Do: hold Option + Space in a pane before you turn Dictation on.
-- See: no overlay, no prompt and no Dictation item in the menu bar.
+- See: the cursor moves one cell, because the shell got the key; there is no overlay, no prompt and no Dictation item in the menu bar.
 - Do: turn on Settings > Dictation > Dictation, then give each of the 3 permissions from its row.
 - See: one macOS prompt for each of Microphone and Speech Recognition, System Settings for Accessibility, and 3 rows that turn to Allowed.
 - Do: click in a pane, hold Option + Space, say "the quick brown fox", and release.
 - See: `Listening…` with a wave that follows your voice, then `Processing…`, then the words once at the prompt, not run as a command.
 - Do: say another sentence into a new TextEdit document.
 - See: the words once at the cursor.
+- From the shell on this Mac: `guest 'log show --last 10m --predicate "eventMessage CONTAINS \"key_up_to_insert_ms\""; sort -k2 ~/sockets.txt | tail -1'`.
+- See: one line for each sentence, with `stop_cause`, the recognizer and `key_up_to_insert_ms`; then a last line that says `sockets=0`, because no second had a connection.
+- If that line has a higher number, compare its time with the sentences before you call it a finding, because the update check also uses the network.
 - Do: turn Dictation off, and hold Option + Space again.
 - See: no overlay, and the menu bar item is gone.
+- Do: turn on Settings > Shortcuts > Open Quick Terminal from Any App, click Finder, and press Control + Backtick.
+- See: the Quick Terminal slides in over Finder; the same keys hide it.
+- Do: show it again, type `i=0; while :; do echo $((i+=1)); sleep 1; done`, quit YEN, open it, and press Control + Backtick.
+- See: the same counter goes on, higher than before the quit.
 - If the guest has no microphone, the Microphone list shows only System Default and the wave stays flat.
   Then record the 2 spoken sentences as not tested here, and run the [live matrix](09-quality.md#matrix-cases-fill-in-observed--verdict) on a Mac with a microphone.
 
-**6. The Keychain decoy (6 minutes).**
+**6. The Keychain decoy (7 minutes).**
 
 - Do: quit YEN, open the guest's Terminal, and plant an item under the name YEN uses:
 
@@ -768,6 +797,8 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: "Cursor rejected the key. Check it and reconnect.", and no Keychain prompt.
 - Do: in Terminal, run `security find-generic-password -s com.yenchat.yen.token-usage -a cursor-plan -w`.
 - See: `decoy`, so the verify copy left the release app's item alone.
+- Do: in the YENVerify pane, type `yen sessions list`.
+- See: YEN's sessions are still listed, although the copy's own check for orphans is set to 10 seconds.
 - Do: quit YENVerify, run `defaults write com.yenchat.yen com.yenchat.yen.tokenUsage.cursorPlan -bool true`, open YEN, and turn on Show Token Usage.
 - See: macOS asks whether YEN may use the item, which proves that the decoy would have shown a read; choose Deny, and YEN keeps running.
 
@@ -779,7 +810,7 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: both tabs where they were, the first one printing new times, the second one taking typing, and no dialog and no blank or torn window.
 - If the guest does not sleep, lock the screen with Control + Command + Q, wait, and unlock; then record sleep as not tested here.
 
-**8. A second account (10 minutes).**
+**8. A second account (11 minutes).**
 
 - Do: in the first account, copy the word `first` from a YEN pane, and leave YEN open with a session running.
 - Do: add a standard account in System Settings > Users & Groups, switch to it with the first one still signed in, finish its Setup Assistant, and open YEN.
@@ -792,25 +823,63 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: Microphone and Speech Recognition not allowed yet; write down what Accessibility shows, because macOS keeps that grant for the whole Mac.
 - Do: switch back to the first account.
 - See: its window and its running session as you left them.
+- Do: quit YEN and open it again, then type `ls -l ~/.local/state/yen/zmx/foreign`.
+- See: the pane answers, and the file is still `-rw-r--r--` and owned by `root`.
 
-**9. The windows that no script could look at (15 minutes).**
+**9. The windows that no script could look at (24 minutes).**
 
 - Do: add `focus-follows-mouse = true` to `config.yen`, choose YEN > Reload Configuration, split a pane, choose "Rename Pane…", and move the pointer over the other pane; then do the same with the find bar open (Command + F).
 - See: the text field keeps the keyboard until you press Return or Escape.
 - Do: replace that line with `macos-non-native-fullscreen = true`, reload, choose View > Toggle Full Screen, and press Command + T.
 - See: the message about the new tab in that window; its button works and closes it.
-- Do: in Settings > Appearance, choose another font, choose a background image, then choose Remove.
-- See: the pane follows each choice, and the image is gone.
+- Do: in Settings > Appearance, choose another font and a background image, then type `grep background-image ~/Library/Application\ Support/com.yenchat.yen/config.yen`.
+- See: the pane follows each choice, Image Fills shows below the image, and the file holds the image's path.
+- Do: choose Remove, and run the same `grep`.
+- See: the image and Image Fills are gone, and the shell shows its next prompt at once.
+- Do: show the Quick Terminal and the floating sidebar.
+- See: each one slides in with a fade.
 - Do: turn on Reduce Motion and Increase Contrast in System Settings > Accessibility, and look at a split window with Settings > Appearance > Border on, with Spark and Aura.
 - See: no movement in the outline, and every line and label readable.
+- Do: show the Quick Terminal and the floating sidebar again.
+- See: each one appears at once in its place.
 - Do: choose YEN > Make YEN the Default Terminal, then open a `.command` file in Finder.
 - See: YEN opens it.
 - Do: choose YEN > Secure Keyboard Entry twice.
 - See: a mark in the pane while it is on, and none after.
+- Do: type `sudo -k; sudo true`, look, and press Control + C.
+- See: the same mark comes with the password question and goes with it.
 - Do: add `bell-features = system`, reload, and type `printf '\a'`.
 - See: hear the macOS alert once.
+- Do: type `sleep 3; printf '\a'` and click Finder; then do it again and stay in YEN.
+- See: with Finder in front the Dock icon bounces once and has no badge; with YEN in front it stays still.
+- Do: in Settings > Notifications turn the banner off and the sound on for a focused YEN, type `sleep 3; printf '\e]9;hello\a'`, and click the other pane.
+- See: you hear the sound, and the screen stays as it is.
+- Do: in the same pane of Settings choose a notification for an unfocused window after 10 seconds, allow the prompt, type `sleep 12`, and click another window.
+- See: a notification that names the command.
 - Do: right-click a tab in the sidebar whose program is busy, and choose Close Tab twice.
 - See: the tab stays until you answer.
+- Do: in a window with 2 tabs, one of them with 3 panes, hold Command.
+- See: `3` at the end of that tab, and ⌘1 and ⌘2 while you hold Command.
+- Do: drag the header of one pane to the top edge of another pane.
+- See: the pane moves there.
+- Do: select a word in a pane and paste it in TextEdit; press Command + Shift + J, type a line, select a word of it, and paste that too.
+- See: the Scratchpad shows its helper text first; each word arrives in TextEdit as plain text, and dragging over the line leaves the window in its place.
+- Do: resize the Scratchpad, press Escape, quit YEN, open it, and press Command + Shift + J.
+- See: the same line at the same size.
+- Do: copy a word, type `printf '\e]52;c;?\a'; read -rs -t 9 -d $'\a' x; print -r -- ${#x}`, and choose Deny; do it again and choose Allow.
+- See: the question both times; Deny prints a smaller number than Allow.
+- Do: right-click a folder in Finder and choose Services > New YEN Tab Here, then New YEN Window Here; then drop the folder on the Dock icon.
+- See: 3 new shells, each in that folder.
+- Do: choose Help > YEN Help, then YEN > About YEN.
+- See: Safari opens the guide on yen.chat; About shows 2.000 and one Docs button.
+- Do: choose Settings > Shortcuts > Open Keyboard Settings.
+- See: System Settings opens at the keyboard shortcuts.
+- Do: type `chflags uchg ~/Library/Application\ Support/com.yenchat.yen/config.yen`, then choose Settings > General > Reset All Settings and confirm.
+- See: an error, and the font and the border as they were.
+- Do: type the same line with `nouchg`, turn on Open YEN at Login, then Reset All Settings and confirm.
+- See: the question names what it resets; after it the theme is YEN, the border and Open YEN at Login are off, and the microphone is System Default.
+- Do: with 3 sessions, one of them detached, choose Settings > General > End All Sessions… and confirm.
+- See: the row says 3 and asks; then the open panes close and the row is gone.
 
 Delete the guest when the notes are complete:
 
