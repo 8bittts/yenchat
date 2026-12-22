@@ -121,7 +121,7 @@ final class SettingsKeybindStore {
         var loaded = KeybindRegistry.defaults
 
         // Parse user overrides from config.yen
-        let contents = host.flatMap { try? String(contentsOfFile: $0.keybindConfigPath, encoding: .utf8) } ?? ""
+        let contents = host.flatMap { try? ManagedConfigFile.read($0.keybindConfigPath) } ?? ""
 
         // Collect all keybind = ... lines
         var userOverrides: [(trigger: KeyTrigger, action: String, isGlobal: Bool)] = []
@@ -165,9 +165,11 @@ final class SettingsKeybindStore {
         ConflictDetector.applyConflicts(to: &loaded, using: cache)
 
         entries = loaded
+        markSaved()
     }
 
-    /// Every shortcut back at its default, with conflicts scanned again.
+    /// Every shortcut back at its default, with conflicts scanned again. The next
+    /// save counts each one as changed, so it also removes a remap added outside.
     func restoreDefaults() {
         isRecording = false
         setReloadPending(false)
@@ -175,6 +177,7 @@ final class SettingsKeybindStore {
         let cache = refreshConflictShortcutCache()
         ConflictDetector.applyConflicts(to: &defaults, using: cache)
         entries = defaults
+        saved = [:]
     }
 
     /// Update a keybind to a new trigger, identified by stableId. Re-runs conflict detection.
@@ -271,11 +274,28 @@ final class SettingsKeybindStore {
 
     // MARK: - Saving
 
-    func merged(into lines: [String]) -> [String] {
-        KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: entries)
+    private struct SavedShortcut: Equatable {
+        let trigger: String
+        let isGlobal: Bool
+
+        init(_ entry: KeybindEntry) {
+            trigger = entry.currentTrigger.configString
+            isGlobal = entry.isGlobal
+        }
     }
 
-    func markSaved() {}
+    /// The shortcuts as last read from, or written to, the config file.
+    @ObservationIgnored private var saved: [String: SavedShortcut] = [:]
+
+    /// The config lines with the shortcuts the panel changed since then.
+    func merged(into lines: [String]) -> [String] {
+        let changed = entries.filter { saved[$0.stableId] != SavedShortcut($0) }.map(\.stableId)
+        return KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: entries, changed: Set(changed))
+    }
+
+    func markSaved() {
+        saved = Dictionary(entries.map { ($0.stableId, SavedShortcut($0)) }, uniquingKeysWith: { first, _ in first })
+    }
 
     // MARK: - Conflict Scan
 

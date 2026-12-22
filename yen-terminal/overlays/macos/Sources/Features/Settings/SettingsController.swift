@@ -2457,6 +2457,7 @@ final class SettingsController: PermissionRefreshing {
         do {
             try ManagedConfigFile.write(currentManagedConfigContents(), to: configPath)
             savedManagedValues = managedValues()
+            keybinds.markSaved()
         } catch {
             showStatus("\(failurePrefix): \(error.localizedDescription)", severity: .error, duration: 4)
             return false
@@ -2484,8 +2485,7 @@ final class SettingsController: PermissionRefreshing {
         let managedLines = managedConfigDocument(
             unchangedKeys: ManagedConfigDocument.unchangedKeys(since: savedManagedValues, now: managedValues())
         ).merged(intoExistingLines: contents.components(separatedBy: .newlines))
-        return KeybindConfigMerger.mergingKeybindOverrides(into: managedLines, entries: keybindEntries)
-            .joined(separator: "\n")
+        return keybinds.merged(into: managedLines).joined(separator: "\n")
     }
 
     /// The engine loads this file alone, so it holds the text of every config file.

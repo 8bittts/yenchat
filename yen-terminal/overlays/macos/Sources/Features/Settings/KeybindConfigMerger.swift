@@ -7,8 +7,22 @@ enum KeybindConfigMerger {
     /// - preserve unsupported advanced trigger syntax unless the user is actively overriding that action
     /// - append overrides as "default trigger = unbind" + "new trigger = action"
     ///   so remaps replace defaults instead of creating additive bindings
-    static func mergingKeybindOverrides(into lines: [String], entries: [KeybindEntry]) -> [String] {
-        let editableEntries = entries.filter { $0.isEditable }
+    ///
+    /// `changed` holds the `stableId`s the panel changed; nil means every entry.
+    /// The lines of any other action stay as they are, except a remap in the
+    /// form above, which is written again so that swapped shortcuts keep their order.
+    static func mergingKeybindOverrides(
+        into lines: [String],
+        entries: [KeybindEntry],
+        changed: Set<String>? = nil
+    ) -> [String] {
+        if let changed, changed.isEmpty { return lines }
+        let unboundTriggers = Set(simpleBindings(in: lines).filter { $0.action == "unbind" }.map(\.trigger))
+        let editableEntries = entries.filter {
+            guard $0.isEditable else { return false }
+            guard let changed, !changed.contains($0.stableId) else { return true }
+            return $0.isUserOverride && unboundTriggers.contains($0.defaultTrigger.configString)
+        }
         let editableActions = Set(editableEntries.map { $0.action })
         let overriddenEntries = editableEntries.filter {
             $0.isUserOverride && KeybindRegistry.validationError(for: $0.currentTrigger) == nil
@@ -92,13 +106,19 @@ enum KeybindConfigMerger {
             return true
         }
 
+        // Every unbind comes before every bind. When two shortcuts are swapped, the
+        // unbind of one default would otherwise remove the other's new binding. A
+        // default that a remaining line binds is replaced already.
+        let keptTriggers = Set(simpleBindings(in: merged).filter { $0.action != "unbind" }.map(\.trigger))
+        for entry in overriddenEntries where !keptTriggers.contains(entry.defaultTrigger.configString) {
+            merged.append("keybind = \(entry.defaultTrigger.configString)=unbind")
+        }
         for entry in overriddenEntries {
             // The BIND line carries the `global:` prefix; the UNBIND line must NOT.
             // Prefix rationale: `KeybindRegistry.isGlobal`. An unbind carrying the prefix is
             // never reclaimed by the strict `parseTrigger` filter above, so it duplicates on
             // every write and permanently shadows the default, making Reset a no-op.
             let prefix = entry.isGlobal ? "global:" : ""
-            merged.append("keybind = \(entry.defaultTrigger.configString)=unbind")
             merged.append("keybind = \(prefix)\(entry.currentTrigger.configString)=\(entry.action)")
         }
         // A global shortcut at its default trigger needs one line and no unbind: the bind
@@ -107,6 +127,17 @@ enum KeybindConfigMerger {
             merged.append("keybind = global:\(entry.defaultTrigger.configString)=\(entry.action)")
         }
         return merged
+    }
+
+    /// The bindings of simple `modifier+key` triggers, in canonical spelling.
+    private static func simpleBindings(in lines: [String]) -> [(trigger: String, action: String)] {
+        lines.compactMap { line in
+            guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "keybind",
+                  let value = splitKeybindValue(entry.value),
+                  let trigger = KeybindRegistry.parseTrigger(KeybindRegistry.splitGlobalPrefix(value.trigger).remainder)
+            else { return nil }
+            return (trigger.configString, value.action)
+        }
     }
 
     static func splitKeybindValue(_ value: String) -> (trigger: String, action: String)? {
