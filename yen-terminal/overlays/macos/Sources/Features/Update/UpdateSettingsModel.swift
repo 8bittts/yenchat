@@ -21,6 +21,14 @@ enum UpdateStateKind: Equatable, Sendable {
     /// The user chose Restart to Update and the app is about to quit.
     case installing
     case failed(message: String)
+
+    /// From the offer to the relaunch, one found version is on screen.
+    var namesAnUpdate: Bool {
+        switch self {
+        case .available, .downloading, .preparing, .ready, .installing: return true
+        case .idle, .current, .checking, .failed: return false
+        }
+    }
 }
 
 /// The found update, read from its appcast item.
@@ -161,12 +169,9 @@ struct UpdateSettingsPresentation: Equatable, Sendable {
             result.capsuleText = result.caution ?? failureFallback
         }
 
-        switch kind {
-        case .available, .downloading, .preparing, .ready, .installing:
+        if kind.namesAnUpdate {
             result.notes = item?.notes
             result.showsAllReleaseNotes = item != nil
-        case .idle, .current, .checking, .failed:
-            break
         }
         if result.capsuleWidthText.isEmpty { result.capsuleWidthText = result.capsuleText }
         return result

@@ -15,6 +15,7 @@ class UpdateController {
     private var awaitingManualResult = false
     /// The last check ended on the current version, so idle reads "Up to Date".
     private var lastCheckFoundCurrent = false
+    private var shownItem: (item: SUAppcastItem, info: UpdateItemInfo)?
     /// Set by the verify-copy fixture, which feeds the section itself.
     private var fixtureActive = false
 
@@ -187,7 +188,7 @@ class UpdateController {
             lastCheckFoundCurrent = false
         }
         let kind = Self.kind(of: state, lastCheckFoundCurrent: lastCheckFoundCurrent)
-        settingsModel.show(kind, item: Self.info(Self.item(of: state) ?? userDriver.foundItem, kind: kind))
+        settingsModel.show(kind, item: kind.namesAnUpdate ? info(Self.item(of: state) ?? userDriver.foundItem) : nil)
 
         switch state {
         case .idle:
@@ -238,22 +239,20 @@ class UpdateController {
     }
 
     /// The found item as the section shows it; Sparkle's shared empty item names nothing.
-    private static func info(_ item: SUAppcastItem?, kind: UpdateStateKind) -> UpdateItemInfo? {
-        switch kind {
-        case .available, .downloading, .preparing, .ready, .installing:
-            break
-        case .idle, .current, .checking, .failed:
-            return nil
-        }
+    /// A download reports each piece of data, so the notes are read once for each item.
+    private func info(_ item: SUAppcastItem?) -> UpdateItemInfo? {
         guard let item, item !== SUAppcastItem.empty() else { return nil }
+        if let shownItem, shownItem.item === item { return shownItem.info }
         let installedBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         let delta = installedBuild.flatMap { item.deltaUpdates?[$0]?.contentLength }
-        return UpdateItemInfo(
+        let info = UpdateItemInfo(
             version: item.displayVersionString,
             date: item.date,
             downloadBytes: UpdateDownloadSize.bytes(deltaLength: delta, fullLength: item.contentLength),
             notes: UpdateNotes.plainText(description: item.itemDescription, format: item.itemDescriptionFormat)
         )
+        shownItem = (item, info)
+        return info
     }
 
     // MARK: - Verify-copy fixture
@@ -295,14 +294,7 @@ class UpdateController {
             downloadBytes: 1_200_000,
             notes: Self.fixtureNotes
         )
-        settingsModel.show(kind, item: Self.info(kind: kind, fixtureItem: item))
-    }
-
-    private static func info(kind: UpdateStateKind, fixtureItem: UpdateItemInfo) -> UpdateItemInfo? {
-        switch kind {
-        case .available, .downloading, .preparing, .ready, .installing: return fixtureItem
-        case .idle, .current, .checking, .failed: return nil
-        }
+        settingsModel.show(kind, item: kind.namesAnUpdate ? item : nil)
     }
 
     /// Each button moves the fixture to the state the real action leads to.

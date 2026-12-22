@@ -114,7 +114,7 @@ struct UpdateTab: View {
                 UpdateBadge(model: model)
                     .foregroundStyle(model.iconColor)
                     .frame(width: 14, height: 14)
-                Text(settings.capsule.capsuleText)
+                Text(capsule.capsuleText)
                     .font(Font(Self.titleFont))
                     .lineLimit(1)
                     .truncationMode(.tail)
