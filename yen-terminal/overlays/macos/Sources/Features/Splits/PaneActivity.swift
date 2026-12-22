@@ -190,12 +190,40 @@ enum PaneActivityRefresh {
     }
 }
 
+/// The changes of a pane that its header, activity mark or quiet frame draws. A pane also
+/// publishes each mouse move and resize step, and those must not run the views again.
+final class PaneChromeChanges: ObservableObject {
+    let objectWillChange: AnyPublisher<Void, Never>
+
+    init(_ surface: YEN.SurfaceView) {
+        objectWillChange = Publishers.MergeMany(
+            Self.changes(of: surface.$title),
+            Self.changes(of: surface.$pwd),
+            Self.changes(of: surface.$focusInstant),
+            Self.changes(of: surface.$childExitedMessage),
+            Self.changes(of: surface.$backgroundColor),
+            Self.changes(of: surface.$derivedConfig)
+        ).eraseToAnyPublisher()
+    }
+
+    private static func changes<Value>(of values: Published<Value>.Publisher) -> AnyPublisher<Void, Never> {
+        values.dropFirst().map { _ in }.eraseToAnyPublisher()
+    }
+}
+
 struct PaneActivityReader<Content: View>: View {
-    @ObservedObject var surface: YEN.SurfaceView
+    let surface: YEN.SurfaceView
+    @StateObject private var changes: PaneChromeChanges
     @ViewBuilder let content: (PaneActivity) -> Content
     @State private var activity = PaneActivity.terminal
     @State private var appActive = false
     @State private var windowVisible = false
+
+    init(surface: YEN.SurfaceView, @ViewBuilder content: @escaping (PaneActivity) -> Content) {
+        self.surface = surface
+        self.content = content
+        _changes = StateObject(wrappedValue: PaneChromeChanges(surface))
+    }
 
     private var refreshKey: PaneActivityRefresh.Key {
         PaneActivityRefresh.Key(

@@ -237,9 +237,27 @@ extension EnvironmentValues {
     }
 }
 
+/// The frame of a pane without the outline, in a color that reads on the pane's background.
+private struct QuietPaneFrame: View {
+    let surfaceView: YEN.SurfaceView
+    let shape: RoundedRectangle
+    @StateObject private var changes: PaneChromeChanges
+
+    init(surfaceView: YEN.SurfaceView, shape: RoundedRectangle) {
+        self.surfaceView = surfaceView
+        self.shape = shape
+        _changes = StateObject(wrappedValue: PaneChromeChanges(surfaceView))
+    }
+
+    var body: some View {
+        let background = NSColor(surfaceView.backgroundColor ?? surfaceView.derivedConfig.backgroundColor)
+        shape.strokeBorder(Color(nsColor: SplitPaneLabelRules.textColor(backgroundColor: background)).opacity(0.15))
+    }
+}
+
 private struct TerminalSplitLeaf: View {
     @Environment(\.paneOutline) private var paneOutline
-    @ObservedObject var surfaceView: YEN.SurfaceView
+    let surfaceView: YEN.SurfaceView
     let isSplit: Bool
     let meetsTopEdge: Bool
     let action: (TerminalSplitOperation) -> Void
@@ -292,8 +310,7 @@ private struct TerminalSplitLeaf: View {
                     paneOutline.overlay.paneBorder(framed: framed)
                         .allowsHitTesting(false)
                 } else if framed {
-                    let background = NSColor(surfaceView.backgroundColor ?? surfaceView.derivedConfig.backgroundColor)
-                    shape.strokeBorder(Color(nsColor: SplitPaneLabelRules.textColor(backgroundColor: background)).opacity(0.15))
+                    QuietPaneFrame(surfaceView: surfaceView, shape: shape)
                         .allowsHitTesting(false)
                 }
             }
@@ -398,7 +415,8 @@ private struct TerminalSplitLeaf: View {
 }
 
 private struct SplitPaneLabelView: View {
-    @ObservedObject var surfaceView: YEN.SurfaceView
+    let surfaceView: YEN.SurfaceView
+    @StateObject private var changes: PaneChromeChanges
     @ObservedObject private var labelState: SplitPaneLabelState
     /// Observed only to redraw when an agent reports or drops a directory; the value is read
     /// through `surfaceView.effectiveWorkingDirectory`, which also checks the report is still live.
@@ -417,6 +435,7 @@ private struct SplitPaneLabelView: View {
     init(surfaceView: YEN.SurfaceView, dragEnabled: Bool) {
         self.surfaceView = surfaceView
         self.dragEnabled = dragEnabled
+        _changes = StateObject(wrappedValue: PaneChromeChanges(surfaceView))
         _labelState = ObservedObject(wrappedValue: surfaceView.splitPaneLabelState)
         _agentWorkingDirectory = ObservedObject(wrappedValue: surfaceView.agentWorkingDirectoryState)
     }
