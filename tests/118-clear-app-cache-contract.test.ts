@@ -211,7 +211,12 @@ describe("clear-app-cache removes only what is YEN's", () => {
 			{
 				cwd: dir,
 				encoding: "utf8",
-				env: { HOME: at("home"), PATH: at("bin"), SHELL: "/bin/zsh" },
+				env: {
+					HOME: at("home"),
+					NODE_ENV: "test",
+					PATH: at("bin"),
+					SHELL: "/bin/zsh",
+				},
 			},
 		);
 		result = { status: run.status, out: `${run.stdout}${run.stderr}` };
