@@ -1,6 +1,6 @@
-// Shared readers for the Phase 1 exit records (`_docs/16-rebuild.md` → Phase 1
-// exit records): the registry's rows by set name, every row by ID, and the
-// write-or-check step each exit generator ends with.
+// Shared readers for the rebuild data (`_docs/16-rebuild.md`): the registry's
+// rows by set name, every row by ID, and the write-or-check step a generator
+// ends with.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

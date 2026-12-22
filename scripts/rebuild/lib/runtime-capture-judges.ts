@@ -649,8 +649,6 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 		"The capture proves yen web status after yen web open reports window=open and split=closed and acknowledges the copy's own executable, recorded at run time. It runs after the split sequence, so the split has closed. A focused-target fixture still needs its own pane setup.",
 	"ECA-feature-sudo":
 		"The capture only proves the argument arrays the sudo wrapper passes for ls, -e and --edit against a stub that logs one line per call; without TERMINFO and a live sudo invocation still need separate fixtures.",
-	"ECA-welcome-once":
-		"The capture only proves YEN_WELCOME_SHOWN survives a nested login shell; the banner on a new tab and the no-banner nested tree still need UI fixtures.",
 	"ECA-y-cd-on-quit":
 		"The capture only proves y cd-after-quit with a stub browse launcher; yazi navigation, browse without cd, and y outside YEN still need their fixtures.",
 	"ECA-web-open":
@@ -835,18 +833,6 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 		if (r.shell.yen_sudo_function_loaded !== true)
 			out.push("the sudo shell function is not defined");
 		return [...out, ...judgeSudoStubCalls(r.shell.yen_sudo_stub_calls ?? [])];
-	},
-	"ECA-welcome-once": (r) => {
-		const out = captureOkOff(r);
-		if (r.shell.yen_variables?.YEN_WELCOME_SHOWN !== "1")
-			out.push(
-				`YEN_WELCOME_SHOWN is ${String(r.shell.yen_variables?.YEN_WELCOME_SHOWN)}, not 1`,
-			);
-		if (r.shell.yen_welcome_nested !== "1")
-			out.push(
-				`nested zsh YEN_WELCOME_SHOWN is ${String(r.shell.yen_welcome_nested)}, not 1`,
-			);
-		return out;
 	},
 	"ECA-y-cd-on-quit": (r) => {
 		const out = captureOkOff(r);
@@ -1082,7 +1068,6 @@ export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
 	"ECA-reload": GUEST_OFF,
 	"ECA-web-status": CAPTURE_OFF,
 	"ECA-feature-sudo": GUEST_OFF,
-	"ECA-welcome-once": GUEST_OFF,
 	"ECA-y-cd-on-quit": GUEST_OFF,
 	"ECA-web-open": CAPTURE_OFF,
 	"ECA-web-open-split": CAPTURE_OFF,
@@ -1123,7 +1108,6 @@ export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
 	"ECA-reload": "entry-shell-cli",
 	"ECA-web-status": "entry-shell-cli",
 	"ECA-feature-sudo": "entry-shell-cli",
-	"ECA-welcome-once": "entry-shell-cli",
 	"ECA-y-cd-on-quit": "entry-shell-cli",
 	"ECA-web-open": "entry-shell-cli",
 	"ECA-web-open-split": "entry-shell-cli",

@@ -83,7 +83,6 @@ describe("runtime capture judges", () => {
 			"ECA-pane-report-applied",
 			"ECA-reload",
 			"ECA-shell-entry-zsh",
-			"ECA-welcome-once",
 			"ECA-y-cd-on-quit",
 			"EID-colorterm",
 			"EID-da1",

@@ -119,7 +119,6 @@ export const OFFLINE_RECORD = "rebuild/tracked/offline-matrix.json";
 export const PRODUCT_ROOTS = [
 	"yen-cli",
 	"yen-terminal/customizations/bin",
-	"yen-terminal/customizations/lazygit",
 	"yen-terminal/customizations/notices",
 	"yen-terminal/customizations/shell-integration",
 	"yen-terminal/customizations/theme-curated-manifest.txt",
@@ -143,8 +142,11 @@ const under = (path: string, roots: readonly string[]): boolean =>
 export const isCompiled = (path: string): boolean =>
 	under(path, COMPILED_ROOTS);
 
-/** Tracked files under a product root that no bundle carries. */
-const NOT_BUNDLED = new Set(["yen-cli/00-core-readme.md"]);
+/** Tracked files under a product root that no bundle carries; the bundling phases remove the build-only one. */
+const NOT_BUNDLED = new Set([
+	"yen-cli/00-core-readme.md",
+	"yen-cli/lib/macos-version.sh",
+]);
 
 export function isProduct(path: string): boolean {
 	return !NOT_BUNDLED.has(path) && under(path, PRODUCT_ROOTS);
