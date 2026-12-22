@@ -83,10 +83,15 @@ func say(_ name: String, _ screen: NSScreen?) {
 `;
 
 /** Compiles the shipped parts with a small main program and returns its lines. */
-function run(name: string, shipped: string[], main: string): string[] {
+function run(
+	name: string,
+	shipped: string[],
+	main: string,
+	globals = "",
+): string[] {
 	const folder = mkdtempSync(join(root, `${name}-`));
 	const files = [
-		["displays.swift", displays],
+		["displays.swift", displays + globals],
 		["shipped.swift", `import AppKit\n${shipped.join("\n")}`],
 		["main.swift", `import AppKit\n${main}`],
 	].map(([file, text]) => {
@@ -186,4 +191,77 @@ say("first-stays", first.frame)
 		"moved-back 529,271,800,600",
 		"first-stays 500,300,800,600",
 	]);
+}, 300_000);
+
+const quickTerminal = `${inherited}/Features/QuickTerminal`;
+
+test("the pointer on the top row of a display finds that display", () => {
+	const lines = run(
+		"pointer",
+		[
+			placement(),
+			read(`${quickTerminal}/QuickTerminalScreen.swift`).replace(
+				"NSEvent.mouseLocation",
+				"pointer",
+			),
+		],
+		`
+say("desk", QuickTerminalScreen.mouse.screen)
+pointer = NSPoint(x: 900, y: 1169)
+say("laptop", QuickTerminalScreen.mouse.screen)
+pointer = NSPoint(x: 900, y: 1)
+say("bottom-row", QuickTerminalScreen.mouse.screen)
+pointer = NSPoint(x: 5000, y: 5000)
+say("off-every-display", QuickTerminalScreen.mouse.screen)
+`,
+		"var pointer = NSPoint(x: -900, y: 1134)",
+	);
+	expect(lines).toEqual([
+		"desk desk",
+		"laptop laptop",
+		"bottom-row laptop",
+		"off-every-display laptop",
+	]);
+}, 300_000);
+
+test("Quick Terminal counts as shown only with a display to show it on", () => {
+	const lines = run(
+		"shown",
+		[
+			placement(),
+			read(`${quickTerminal}/QuickTerminalScreen.swift`),
+			`extension Notification.Name { static let quickTerminalDidChangeVisibility = Notification.Name("visibility") }
+enum CGSSpace { static func active() -> Int { 1 } }
+final class Controller {
+    struct Config { let quickTerminalScreen = QuickTerminalScreen.mouse }
+    let derivedConfig = Config(), position = "top"
+    let window: NSWindow? = NSWindow(laptop.frame)
+    var visible = false, animated = 0
+    var previousApp: NSRunningApplication?, previousActiveSpace: Int?
+    func animateWindowIn(window: NSWindow, from: String, on: NSScreen) { animated += 1 }
+    func animateWindowIn(window: NSWindow, from: String) {
+        if derivedConfig.quickTerminalScreen.screen != nil { animated += 1 }
+    }
+${declaration(
+	`${quickTerminal}/QuickTerminalController.swift`,
+	"func animateIn()",
+)
+	.replace(
+		/ {8}\/\/ If our surface tree is empty then[\s\S]*?(?= {8}\/\/ Animate the window in)/,
+		"",
+	)
+	.replace("restorationState = nil", "")}}`,
+		],
+		`
+_ = NSApplication.shared
+let controller = Controller()
+NSScreen.screens = []
+controller.animateIn()
+print("no-display", controller.visible, controller.animated)
+NSScreen.screens = [laptop]
+controller.animateIn()
+print("laptop", controller.visible, controller.animated)
+`,
+	);
+	expect(lines).toEqual(["no-display false 0", "laptop true 1"]);
 }, 300_000);
