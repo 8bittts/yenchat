@@ -1,18 +1,29 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Glob } from "bun";
 import {
 	KEY_GROUPS,
 	PANES,
+	type PersonRun,
 	GROUPS as PLAN,
+	rowReasons,
 	SIDEBAR_OFF,
 } from "../scripts/rebuild/lib/person-checks";
-import { zshrc } from "../scripts/rebuild/lib/person-copy";
-import { STEPS, writeUsage } from "../scripts/rebuild/lib/person-groups";
+import {
+	Copy,
+	type LaunchOptions,
+	zshrc,
+} from "../scripts/rebuild/lib/person-copy";
+import {
+	driveCopy,
+	STEPS,
+	writeUsage,
+} from "../scripts/rebuild/lib/person-groups";
 import { HOST_STEPS } from "../scripts/rebuild/lib/person-groups-hosts";
 import { MACS, tailscaleStatus } from "../scripts/rebuild/lib/person-peer";
+import { Notes } from "../scripts/rebuild/lib/person-run";
 import { lintScript } from "../scripts/rebuild/lib/run-guard-script";
 
 // The driver of the person checks acts on the operator's Mac
@@ -249,4 +260,147 @@ test("the usage of today is 1,500 tokens of 2 tools", () => {
 		input_tokens + output_tokens + info.total_token_usage.input_tokens,
 	).toBe(1500);
 	expect(claude.timestamp).toBe("2026-12-22T10:00:00.000Z");
+});
+
+/** 2 displays by the names that the app stores; no real display has them. */
+const MAIN = "00000000-0000-4000-8000-000000000001";
+const OTHER = "00000000-0000-4000-8000-000000000002";
+
+/** The keys that a saved record must hold, from the store of the app. */
+const REQUIRED = (() => {
+	const store = read(
+		"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper/WallpaperPersistenceStore.swift",
+	);
+	const start = store.indexOf("init?(plistObject");
+	const guard = store.slice(start, store.indexOf("else {", start));
+	return [...guard.matchAll(/plistObject\["(\w+)"\]/g)].map((m) => m[1] ?? "");
+})();
+
+/**
+ * The copy as the wallpaper steps see it, with 2 displays and the rules of the
+ * app: a record that lacks a required key is not read, and Remove clears the
+ * desktop in use of the display that shows Settings.
+ */
+class WallpaperCopy {
+	readonly home = join(scratch, "wallpaper");
+	pid = 0;
+	private readonly here = 41;
+	private readonly prefs = new Map<string, string>();
+	private records: { display: string; space: number }[] = [];
+
+	constructor() {
+		mkdirSync(join(this.home, "work"), { recursive: true });
+	}
+	private get enabled(): boolean {
+		return this.prefs.get("movingWallpaper.enabled") === "true";
+	}
+	setPref(name: string, ...value: string[]): void {
+		this.prefs.set(name, value.at(-1) ?? "");
+	}
+	pref(name: string): string {
+		if (name !== "movingWallpaper.desktopFiles") return "nothing";
+		// As `defaults read` prints records, the bookmark of one with its braces.
+		const dicts = this.records.map(
+			({ display, space }) => `        {
+        bookmark = {length = 716, bytes = 0x626f6f6b cc020000 00000410 ... 00000000 };
+        displayUUID = "${display}";
+        path = "${this.home}/work/clip.mov";
+        spaceID = ${space};
+        spaceIndex = 0;
+    }`,
+		);
+		return `(\n${dicts.join(",\n")}\n)`;
+	}
+	async launch(options: LaunchOptions = {}): Promise<void> {
+		if (options.args) throw new Error("not the wallpaper row");
+		this.pid = 7;
+		const stored = this.prefs.get("movingWallpaper.desktopFiles");
+		if (!stored) return;
+		const plist = Bun.spawnSync(
+			["/usr/bin/plutil", "-convert", "json", "-o", "-", "-"],
+			{ stdin: new TextEncoder().encode(`<plist>${stored}</plist>`) },
+		);
+		if (plist.exitCode !== 0) throw new Error("the records are no plist");
+		const read = JSON.parse(plist.stdout.toString()) as Record<
+			string,
+			unknown
+		>[];
+		this.records = read
+			.filter((r) => REQUIRED.every((key) => key in r))
+			.map((r) => ({
+				display: String(r.displayUUID),
+				space: Number(r.spaceID),
+			}));
+	}
+	async close(): Promise<void> {
+		this.pid = 0;
+	}
+	status() {
+		const plays = this.records.some(
+			(r) => r.display === MAIN && [0, this.here].includes(r.space),
+		);
+		const clip = { id: 1, on: true, layer: -99, frame: [0, 0, 1440, 900] };
+		return {
+			display: MAIN,
+			desktop_level: -100,
+			windows: this.enabled && plays ? [clip] : [],
+		};
+	}
+	config(): string {
+		return "";
+	}
+	async settings(): Promise<string> {
+		return "";
+	}
+	async find(): Promise<string> {
+		return "";
+	}
+	tree(_role: string, text: string) {
+		return [{ value: text }];
+	}
+	shot(_id: number, name: string): string {
+		return name;
+	}
+	image(): { pixels: number } {
+		return { pixels: 9 };
+	}
+	async turn(name: string, to: string): Promise<void> {
+		if (name === "Moving Wallpaper")
+			this.prefs.set("movingWallpaper.enabled", String(to === "on"));
+		// The desktop in use of each display, in no order of the displays.
+		else
+			this.records = [
+				{ display: OTHER, space: 71 },
+				{ display: MAIN, space: this.here },
+			];
+	}
+	async press(_role: string, text: string): Promise<void> {
+		if (text !== "=Remove") throw new Error(`no button ${text}`);
+		this.records = this.records.filter(
+			(r) => r.display !== MAIN || r.space !== this.here,
+		);
+	}
+}
+
+test("the wallpaper steps store what the app reads, for the main display, and write no display down", async () => {
+	expect(REQUIRED.sort()).toEqual(["displayUUID", "path", "spaceID"]);
+	const notes = new Notes();
+	driveCopy(new WallpaperCopy() as unknown as Copy);
+	await STEPS["4"]?.(notes);
+	const run = { values: notes.values, faults: notes.faults } as PersonRun;
+	const row = "EWS-wallpaper";
+	expect(rowReasons(row, PLAN["4"]?.rows[row] ?? [], run)).toEqual([]);
+	expect(JSON.stringify(notes)).not.toMatch(/0{8}-0000-4000/);
+}, 30_000);
+
+test("a preference that could not be written is named without its value", () => {
+	const copy = { build: { domain: join(scratch, "prefs") } };
+	const write = () =>
+		Copy.prototype.setPref.call(
+			copy,
+			"movingWallpaper.desktopFiles",
+			`<array><dict>${MAIN}`,
+		);
+	expect(write).toThrow("movingWallpaper.desktopFiles");
+	expect(write).not.toThrow(MAIN);
 });
