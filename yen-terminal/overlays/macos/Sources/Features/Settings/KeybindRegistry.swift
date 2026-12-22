@@ -132,8 +132,32 @@ struct KeyTrigger: Equatable, Hashable {
     /// Terminal engine config format: "super+d"
     var configString: String {
         let modStr = modifiers.configString
-        if modStr.isEmpty { return key }
-        return "\(modStr)+\(key)"
+        if modStr.isEmpty { return configKey }
+        return "\(modStr)+\(configKey)"
+    }
+
+    /// The engine reads a name such as `equal` as a physical key and `=` as the
+    /// character. Its defaults and the recorder both use the character.
+    private var configKey: String {
+        switch normalizedKey {
+        case "equal": return "="
+        case "minus": return "-"
+        case "comma": return ","
+        case "period": return "."
+        case "slash": return "/"
+        case "backslash": return "\\"
+        case "semicolon": return ";"
+        case "left_bracket": return "["
+        case "right_bracket": return "]"
+        default: return key
+        }
+    }
+
+    /// The engine's second default trigger for Cmd + 1 to 8, on the physical digit
+    /// key. It wins over the character, so a remap must unbind both.
+    var physicalDigitConfigString: String? {
+        guard modifiers == KeyModifiers(cmd: true), ("1"..."8").contains(key), key.count == 1 else { return nil }
+        return "super+digit_\(key)"
     }
 
     /// The shortcut as macOS menus draw it: "⇧⌘D".
@@ -269,8 +293,8 @@ enum ConflictSource {
 // MARK: - Static Keybind Catalog
 
 /// Static catalog of YEN macOS default keybinds.
-/// Built from Config.zig macOS defaults (lines 6532-6818) + YEN injections.
-/// Maintained manually — check after vendor updates.
+/// The engine's macOS defaults plus YEN's own shortcuts, maintained by hand.
+/// `tests/517-settings-shortcut-writes.test.ts` compares it with the engine source.
 @MainActor
 enum KeybindRegistry {
     struct KeyDescriptor {
@@ -422,7 +446,7 @@ enum KeybindRegistry {
         entries.append(keybind("search_selection", "Use Selection for Find", .search, cmd: true, key: "e"))
         entries.append(keybind("end_search", "Hide Find Bar", .search, cmd: true, shift: true, key: "f"))
         entries.append(keybind("navigate_search:next", "Find Next", .search, cmd: true, key: "g"))
-        entries.append(keybind("navigate_search:previous", "Find Previous", .search, cmd: true, shift: true, key: "k"))
+        entries.append(keybind("navigate_search:previous", "Find Previous", .search, cmd: true, shift: true, key: "g"))
 
         // -- Custom (YEN-specific) --
         entries.append(keybind("toggle_quick_terminal", "Quick Terminal", .custom, ctrl: true, key: "backquote"))
@@ -681,10 +705,10 @@ enum KeybindRegistry {
     static func normalizedTriggerKey(_ token: String) -> String? {
         switch token {
         case "+": return "plus"
-        case "←": return "left"
-        case "→": return "right"
-        case "↑": return "up"
-        case "↓": return "down"
+        case "←", "arrow_left": return "left"
+        case "→", "arrow_right": return "right"
+        case "↑", "arrow_up": return "up"
+        case "↓", "arrow_down": return "down"
         case ",": return "comma"
         case ".": return "period"
         case "/": return "slash"
@@ -692,8 +716,8 @@ enum KeybindRegistry {
         case ";": return "semicolon"
         case "'": return "apostrophe"
         case "`": return "backquote"
-        case "[": return "left_bracket"
-        case "]": return "right_bracket"
+        case "[", "bracket_left": return "left_bracket"
+        case "]", "bracket_right": return "right_bracket"
         case "=": return "equal"
         case "-": return "minus"
         case "return": return "enter"
@@ -711,6 +735,9 @@ enum KeybindRegistry {
         default:
             if let scalar = singleDisplayScalar(from: token) {
                 return String(scalar).lowercased()
+            }
+            if token.hasPrefix("digit_"), token.count == 7, let digit = token.last, digit.isNumber {
+                return String(digit)
             }
             guard token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }) else {
                 return nil

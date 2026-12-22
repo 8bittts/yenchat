@@ -65,6 +65,10 @@ enum KeybindConfigMerger {
             return parsedValue.action
         })
 
+        let managedTriggers = Set(
+            simpleBindings(in: lines).filter { editableActions.contains($0.action) }.map(\.trigger)
+        )
+
         var merged = lines.filter { line in
             guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "keybind" else { return true }
             guard let parsedValue = Self.splitKeybindValue(entry.value) else { return true }
@@ -95,12 +99,17 @@ enum KeybindConfigMerger {
             // unparsed made legacy prefixed unbinds unreclaimable.
             let unbindTrigger = KeybindRegistry.splitGlobalPrefix(parsedValue.trigger).remainder
             if parsedValue.action == "unbind",
-               let parsedTrigger = KeybindRegistry.parseTrigger(unbindTrigger),
-               let affectedActions = defaultTriggerToEditableActions[parsedTrigger.configString],
-               affectedActions.contains(where: {
-                   overriddenActions.contains($0) || existingManagedSimpleActions.contains($0)
-               }) {
-                return false
+               let parsedTrigger = KeybindRegistry.parseTrigger(unbindTrigger) {
+                if let affectedActions = defaultTriggerToEditableActions[parsedTrigger.configString],
+                   affectedActions.contains(where: {
+                       overriddenActions.contains($0) || existingManagedSimpleActions.contains($0)
+                   }) {
+                    return false
+                }
+                if unbindTrigger == parsedTrigger.physicalDigitConfigString,
+                   managedTriggers.contains(parsedTrigger.configString) {
+                    return false
+                }
             }
 
             return true
@@ -110,9 +119,14 @@ enum KeybindConfigMerger {
         // unbind of one default would otherwise remove the other's new binding. A
         // default that a remaining line binds is replaced already.
         let keptTriggers = Set(simpleBindings(in: merged).filter { $0.action != "unbind" }.map(\.trigger))
+        var physicalDigits = Set(overriddenEntries.compactMap(\.currentTrigger.physicalDigitConfigString))
         for entry in overriddenEntries where !keptTriggers.contains(entry.defaultTrigger.configString) {
             merged.append("keybind = \(entry.defaultTrigger.configString)=unbind")
+            if let physicalDigit = entry.defaultTrigger.physicalDigitConfigString {
+                physicalDigits.insert(physicalDigit)
+            }
         }
+        merged += physicalDigits.sorted().map { "keybind = \($0)=unbind" }
         for entry in overriddenEntries {
             // The BIND line carries the `global:` prefix; the UNBIND line must NOT.
             // Prefix rationale: `KeybindRegistry.isGlobal`. An unbind carrying the prefix is
@@ -140,12 +154,18 @@ enum KeybindConfigMerger {
         }
     }
 
+    /// Splits at the first `=` that is not itself a key, as the engine does: one
+    /// followed by `=` or `+` belongs to the trigger.
     static func splitKeybindValue(_ value: String) -> (trigger: String, action: String)? {
-        let parts = value.split(separator: "=", maxSplits: 1)
-        guard parts.count == 2 else { return nil }
-        let trigger = parts[0].trimmingCharacters(in: .whitespaces)
-        let action = parts[1].trimmingCharacters(in: .whitespaces)
+        let separator = value.indices.first { index in
+            guard value[index] == "=" else { return false }
+            let next = value.index(after: index)
+            return next == value.endIndex || (value[next] != "=" && value[next] != "+")
+        }
+        guard let separator else { return nil }
+        let trigger = value[..<separator].trimmingCharacters(in: .whitespaces)
+        let action = value[value.index(after: separator)...].trimmingCharacters(in: .whitespaces)
         guard !trigger.isEmpty, !action.isEmpty else { return nil }
-        return (trigger: String(trigger), action: String(action))
+        return (trigger, action)
     }
 }
