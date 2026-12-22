@@ -191,6 +191,8 @@ Updates is the first section of General and the only update window; `UpdateContr
 - Check for Updates Automatically is on by default: once a day YEN asks yen.chat for the newest version, and it asks no question at launch.
   `auto-update` in `config.yen` sets the switch and locks it; `download` acts as `check`.
 - YEN downloads nothing before the user chooses Download, and installs only on Restart to Update or at the next quit after a download.
+- Restart to Update asks the question of a quit, under the same rules, before Sparkle gets its answer (`UpdateController.askBeforeRestart`, `AppDelegate.confirmRestart`).
+  A Cancel therefore leaves the update ready, and the quit that follows an accepted restart asks nothing (`tests/503-quit-review-keeps-other-sessions.test.ts`).
 - One row shows the state and one action: Check Now, Download, Cancel, Restart to Update or Try Again.
   A failure shows its reason as a caution line above the action.
 - While an update is known, the section shows its release notes and All Release Notes….

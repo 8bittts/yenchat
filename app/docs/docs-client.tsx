@@ -99,8 +99,8 @@ function GetStartedSection() {
 				YEN asks yen.chat for a new version once a day, starting at first
 				launch. It downloads nothing until you choose Download in Settings &gt;
 				General &gt; Updates. Restart to Update installs the download, and so
-				does quitting YEN. Turn off Check for Updates Automatically there to
-				stop the daily check.
+				does quitting YEN. Both ask first when a running program would end. Turn
+				off Check for Updates Automatically there to stop the daily check.
 			</p>
 			<p id="requirements" className="text-body">
 				YEN requires macOS 27 or later on Apple silicon. No YEN account is
