@@ -17,8 +17,9 @@ import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 // Closing a pane ends its session, and the close asks first. A pane also closes
 // when its zmx client ends alone, after a crash or a stray kill. Nobody closed
 // that pane and nobody was asked, so the programs in its session keep running.
-// The three places where the app releases a session run here as shipped, against
-// a real session under a scratch home.
+// The release of a pane's view is no close either: a window restore that fails
+// releases the panes it had created. The three places run here as shipped,
+// against a real session under a scratch home.
 
 const root = join(import.meta.dir, "..");
 const zmx = join(root, "yen-terminal/customizations/vendor/zmx/zmx");
@@ -166,7 +167,17 @@ describe("the programs of a pane in a session", () => {
 		);
 	});
 
-	for (const route of ["pane", "window", "release"]) {
+	for (const client of ["ends", "stays"] as const) {
+		test.skipIf(!vendored)(
+			`keep running when a view is released and its client ${client}`,
+			() => {
+				expect(programSurvives(client, "release")).toBe(true);
+			},
+			90_000,
+		);
+	}
+
+	for (const route of ["pane", "window"]) {
 		test.skipIf(!vendored)(
 			`keep running when only the client ended (${route})`,
 			() => {
