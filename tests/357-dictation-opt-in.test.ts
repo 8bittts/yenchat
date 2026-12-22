@@ -228,9 +228,6 @@ describe("dictation permissions", () => {
 	});
 	test("the rows refresh on activation and after a request, and never poll", () => {
 		const settings = read(settingsPath);
-		expect(settings).toContain(
-			"private static let permissionPollingPanes: Set<SettingsPane> = [.notifications]",
-		);
 		const guarded = body(settings, "static func readsDictationPermissions(");
 		for (const condition of [
 			"windowVisible",
@@ -256,7 +253,8 @@ describe("dictation permissions", () => {
 		);
 		expect(action).toContain("DictationController.shared.openSettings(");
 		expect(action).toContain("refreshDictationPermissionRowsIfShown()");
-		const tick = body(settings, "private func startPermissionPolling()");
+		const tick = body(settings, "private func updatePermissionPolling()");
+		expect(tick).toContain("selectedSettingsPane == .notifications");
 		expect(tick).not.toContain("refreshPermissions");
 		expect(tick).not.toContain("refreshDictation");
 	});

@@ -680,61 +680,32 @@ final class SettingsController: PermissionRefreshing {
         }
     }
 
-    /// Populated eagerly rather than left empty until the picker appears.
-    ///
-    /// It used to start `[]` and fill only from the row's own `.onAppear`, which
-    /// made the row's content depend on the row having already been laid out. Build
-    /// the list up front so the picker always has rows to draw on its first render.
-    private(set) var dictationInputDeviceOptions: [DictationInputDeviceOption] =
-        SettingsController.makeDictationInputDeviceOptions()
-
-    /// Reads the HAL and builds the picker rows. Static so it can seed the stored
-    /// property above before `self` exists.
-    static func makeDictationInputDeviceOptions() -> [DictationInputDeviceOption] {
-        let devices = (try? DictationAudioDeviceResolver.inputDevices()) ?? []
-        let defaultName = (try? DictationAudioDeviceResolver.defaultInputDeviceID())
-            .flatMap { id in devices.first(where: { $0.objectID == id })?.name }
-        return DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: devices,
-            selectedUID: DictationAudioDeviceStore.selectedUID(),
-            defaultDeviceName: defaultName
-        )
-    }
+    /// The microphone picker's rows. Filled before the Dictation pane first
+    /// draws (`readStateDrawnFirst`), so the picker always has rows.
+    private(set) var dictationInputDeviceOptions: [DictationInputDeviceOption] = []
 
     /// Why the last dictation session did not use the selected microphone, if it
-    /// did not. Phase 2 records this on the recognizer; showing it is the only
-    /// thing that makes a fallback visible to the user rather than silent.
+    /// did not.
     private(set) var dictationInputDeviceFallbackReason: String?
 
-    /// Watches for hot-plug and default-device changes while Settings is open.
-    /// Held here so it is torn down with the controller; the monitor unregisters
-    /// its HAL listeners on deinit.
-    @ObservationIgnored private var dictationAudioDeviceMonitor: DictationAudioDeviceMonitor?
-
-    func startDictationInputDeviceMonitoring() {
-        refreshDictationInputDeviceOptions()
-        guard dictationAudioDeviceMonitor == nil else { return }
-        let monitor = DictationAudioDeviceMonitor { [weak self] _ in
-            self?.refreshDictationInputDeviceOptions()
-        }
-        monitor.start()
-        dictationAudioDeviceMonitor = monitor
+    /// Watches for hot-plug and default-device changes while the Dictation pane shows.
+    @ObservationIgnored private lazy var dictationAudioDeviceMonitor = DictationAudioDeviceMonitor { [weak self] _ in
+        self?.refreshDictationInputDeviceOptions()
     }
 
-    func stopDictationInputDeviceMonitoring() {
-        dictationAudioDeviceMonitor?.stop()
-        dictationAudioDeviceMonitor = nil
-    }
-
-    /// Re-read the HAL and rebuild the picker rows. Called on Settings open and from
-    /// the device monitor, so hot-plug shows up without a relaunch.
-    func refreshDictationInputDeviceOptions() {
+    private func refreshDictationInputDeviceOptions() {
         let reason = DictationController.shared.lastInputDeviceFallbackReason
         if reason != dictationInputDeviceFallbackReason {
             dictationInputDeviceFallbackReason = reason
         }
 
-        let options = Self.makeDictationInputDeviceOptions()
+        let devices = (try? DictationAudioDeviceResolver.inputDevices()) ?? []
+        let defaultDevice = try? DictationAudioDeviceResolver.defaultInputDeviceID()
+        let options = DictationInputDeviceOptionsBuilder.makeOptions(
+            devices: devices,
+            selectedUID: DictationAudioDeviceStore.selectedUID(),
+            defaultDeviceName: devices.first { $0.objectID == defaultDevice }?.name
+        )
         guard options != dictationInputDeviceOptions else { return }
         dictationInputDeviceOptions = options
     }
@@ -924,7 +895,6 @@ final class SettingsController: PermissionRefreshing {
     // single-slot task (cancel/yield/re-check). See `GenerationalMainActorTask`.
     private let deferredFontLoadTask = GenerationalMainActorTask()
     @ObservationIgnored private var dictationTranslationPreparationTaskGeneration: UInt64 = 0
-    @ObservationIgnored private var hasLoadedNotificationSoundStateForVisibleSession = false
     @ObservationIgnored private var suppressWorkspacePreferencePersistence = false
 
     /// Debounces theme clicks into one write. See `ThemePreviewCoordinator`.
@@ -1186,9 +1156,9 @@ final class SettingsController: PermissionRefreshing {
         if let pane {
             selectedSettingsPane = pane
         }
-        if !windowWasVisible, selectedSettingsPane == .general {
-            // A pane change in a visible window reads it in `handleSelectedSettingsPaneChange`.
-            refreshLoginItemStatus()
+        if !windowWasVisible {
+            // A pane change in a visible window does this in `handleSelectedSettingsPaneChange`.
+            readStateDrawnFirst()
         }
         let createdWindow = windowController.ensureWindow()
         themeCatalog.loadIfNeeded()
@@ -1217,15 +1187,12 @@ final class SettingsController: PermissionRefreshing {
         window?.close()
     }
 
-    /// Panes that show system permission state, which has no change notification.
-    private static let permissionPanes: Set<SettingsPane> = [.notifications, .dictation]
-    /// The Dictation pane reads its permissions on activation and after a
-    /// request instead, so only the Notifications pane polls.
-    private static let permissionPollingPanes: Set<SettingsPane> = [.notifications]
-
-    private func startPermissionPolling() {
-        guard Self.permissionPollingPanes.contains(selectedSettingsPane), window?.isVisible == true else {
-            stopPermissionPolling()
+    /// Notification access has no change notification, so it is polled while the
+    /// pane that shows it is on screen. The Dictation pane reads its permissions
+    /// on activation and after a request instead.
+    private func updatePermissionPolling() {
+        guard window?.isVisible == true, selectedSettingsPane == .notifications else {
+            permissionPolling.stop()
             return
         }
         permissionPolling.start { [weak self] in
@@ -1233,46 +1200,43 @@ final class SettingsController: PermissionRefreshing {
         }
     }
 
-    private func stopPermissionPolling() {
-        permissionPolling.stop()
-    }
-
     private func handleSelectedSettingsPaneChange(from oldPane: SettingsPane, to newPane: SettingsPane) {
-        guard oldPane != newPane else { return }
-        guard window?.isVisible == true else {
-            stopPermissionPolling()
-            return
+        guard oldPane != newPane, window?.isVisible == true else { return }
+        if oldPane == .dictation {
+            dictationAudioDeviceMonitor.stop()
         }
-
-        switch newPane {
-        case .appearance:
+        readStateDrawnFirst()
+        if newPane == .appearance {
             refreshThemeDependentPresentationState()
             scheduleFontCatalogLoadIfNeeded()
-        case .general:
-            refreshSystemOwnedStateAfterActivation()
-        case .notifications, .dictation:
-            ensureNotificationSoundStateLoadedForVisibleSession()
-            refreshVisibleSoundsState()
-        case .shortcuts:
-            // Belt-and-suspenders alongside `selectedSettingsPane`'s `didSet`, which already
-            // consumes a pending reload on pane change: force a load here too if the entry
-            // list is still empty (e.g. first-ever open landed on Shortcuts with no prior
-            // pending flag set), so the pane never renders a silently empty shortcut list.
-            if keybindEntries.isEmpty || consumePendingKeybindReloadIfReady(isSettingsVisible: true) {
-                scheduleKeybindReload()
-            }
-            refreshGlobalShortcutAccessIfShown()
         }
-
-        updatePermissionPollingForCurrentPane()
+        refreshShownPane()
     }
 
-    private func updatePermissionPollingForCurrentPane() {
-        if Self.permissionPollingPanes.contains(selectedSettingsPane) {
-            startPermissionPolling()
-        } else {
-            stopPermissionPolling()
+    /// Reads what the shown pane must have before it first draws.
+    private func readStateDrawnFirst() {
+        switch selectedSettingsPane {
+        case .general: refreshLoginItemStatus()
+        case .dictation:
+            dictationAudioDeviceMonitor.start()
+            refreshDictationInputDeviceOptions()
+        case .appearance, .notifications, .shortcuts: break
         }
+    }
+
+    /// Reads the rest of what only the shown pane needs.
+    private func refreshShownPane() {
+        switch selectedSettingsPane {
+        case .appearance, .general: break
+        case .notifications:
+            refreshNotificationAuthorizationStatus()
+        case .dictation:
+            refreshDictationPermissionRowsIfShown()
+            refreshDictationTranslationLanguageOptions()
+        case .shortcuts:
+            refreshGlobalShortcutAccessIfShown()
+        }
+        updatePermissionPolling()
     }
 
     private func prepareForPresentation() {
@@ -1286,7 +1250,6 @@ final class SettingsController: PermissionRefreshing {
         suppressRealTimeConfigSync = true
         defer { suppressRealTimeConfigSync = false }
 
-        hasLoadedNotificationSoundStateForVisibleSession = false
         loadConfig()
         loadWorkspacePreferences()
         loadWindowBorderPreferences()
@@ -1295,17 +1258,9 @@ final class SettingsController: PermissionRefreshing {
 
         scheduleFontCatalogLoadIfNeeded()
 
-        if Self.permissionPanes.contains(selectedSettingsPane) {
-            ensureNotificationSoundStateLoadedForVisibleSession()
-        }
-
+        loadNotificationSoundState()
         keybinds.beginVisibleSession()
-        refreshGlobalShortcutAccessIfShown()
-
-        if Self.permissionPanes.contains(selectedSettingsPane) {
-            refreshVisibleSoundsState()
-        }
-        updatePermissionPollingForCurrentPane()
+        refreshShownPane()
     }
 
     /// The live preview shows the theme in every pane, so the catalog and the
@@ -1313,20 +1268,6 @@ final class SettingsController: PermissionRefreshing {
     private func refreshThemeDependentPresentationState() {
         scheduleThemeReloadIfNeeded()
         refreshResolvedActiveThemeInfo()
-    }
-
-    private func refreshVisibleSoundsState() {
-        refreshDictationPermissionRowsIfShown()
-        refreshNotificationAuthorizationStatus()
-        refreshDictationLocalSpeechServiceStatus()
-        refreshDictationTranslationLanguageOptions()
-    }
-
-    private func ensureNotificationSoundStateLoadedForVisibleSession() {
-        guard window?.isVisible == true else { return }
-        guard !hasLoadedNotificationSoundStateForVisibleSession else { return }
-        loadNotificationSoundState()
-        hasLoadedNotificationSoundStateForVisibleSession = true
     }
 
     private func scheduleThemeReloadIfNeeded(force: Bool = false) {
@@ -1361,7 +1302,8 @@ final class SettingsController: PermissionRefreshing {
     /// Ends the work that only a visible window needs, and saves what the user
     /// left pending. Runs while the window closes, before its views are released.
     private func endVisibleSession() {
-        stopPermissionPolling()
+        permissionPolling.stop()
+        dictationAudioDeviceMonitor.stop()
         presentationCoordinator.cancelRefresh()
         themeCatalog.cancelLoads()
         deferredFontLoadTask.cancel()
@@ -1375,14 +1317,13 @@ final class SettingsController: PermissionRefreshing {
         statusSeverity = .success
         commitPendingThemeSelectionIfNeeded()
         flushPendingRealTimeConfigSyncIfNeeded()
-        hasLoadedNotificationSoundStateForVisibleSession = false
         keybinds.endVisibleSession()
         stopSoundPreview()
         // `loadConfig` builds it again when the next session starts.
         backgroundImagePreview = nil
     }
 
-    func refreshDictationLocalSpeechServiceStatus() {
+    private func refreshDictationLocalSpeechServiceStatus() {
         let issueDetail = Self.localSpeechStatusDetail(
             for: DictationController.shared.currentLocalServiceIssue
         )
@@ -1391,7 +1332,7 @@ final class SettingsController: PermissionRefreshing {
         }
     }
 
-    func refreshNotificationAuthorizationStatus() {
+    private func refreshNotificationAuthorizationStatus() {
         UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -2797,7 +2738,6 @@ final class SettingsController: PermissionRefreshing {
         // Load focus behavior toggles
         soundWhenFocused = manager.soundWhenFocused
         bannerWhenFocused = manager.bannerWhenFocused
-        hasLoadedNotificationSoundStateForVisibleSession = window?.isVisible == true
     }
 
     func previewSound(_ name: String) {

@@ -138,8 +138,8 @@ So one read of the default decides whether to bind and which microphone the sess
 AVFAudio posts `AVAudioEngineConfigurationChange` for the bind as well, about 100 ms later; YEN ignores a notice only while the engine runs, the hardware still has the tap's format, and the followed default is the same.
 The same check runs once at the end of the start, and a failed check is `microphoneFailed`.
 
-`SettingsController.dictationInputDeviceOptions` is seeded eagerly by `makeDictationInputDeviceOptions()`.
-Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
+Settings reads the microphone list and watches it only while the Dictation pane shows.
+`SettingsController.readStateDrawnFirst` fills `dictationInputDeviceOptions` before the pane first draws: a list that the row's own `.onAppear` fills leaves the Microphone row without rows.
 
 ## Design Decisions
 

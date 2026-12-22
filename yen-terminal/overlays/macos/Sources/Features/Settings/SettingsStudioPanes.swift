@@ -1088,8 +1088,6 @@ struct SettingsDictationPane: View {
             }
             .disabled(!controller.dictationEnabled)
         }
-        .onAppear { controller.startDictationInputDeviceMonitoring() }
-        .onDisappear { controller.stopDictationInputDeviceMonitoring() }
         .background {
             if let request = controller.dictationTranslationPreparationRequest {
                 SettingsDictationTranslationPreparationTask(
