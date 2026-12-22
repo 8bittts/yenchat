@@ -44,7 +44,7 @@ The CLI has no update command; updates live in Settings > General ([13-desktop-f
 ## Shell Integration
 
 YEN-launched shells get the engine's integration automatically (`shell-integration = detect`); zsh and bash also get YEN's `y` and `browse` functions.
-macOS's own `/bin/bash` 3.2 gets no automatic integration; source `$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash` from `.bashrc` there.
+macOS's own `/bin/bash` 3.2 gets no automatic integration; source `$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash` from `~/.bash_profile` there, because YEN starts a login shell and a login bash does not read `.bashrc`.
 `yen init zsh` and `yen init bash` print code for external shells; they do not install or evaluate it.
 Review the output and add it to the matching startup file; neither init output defines `y`.
 
@@ -64,7 +64,7 @@ Review the output and add it to the matching startup file; neither init output d
 - `YEN_VERSION` and `TERM_PROGRAM_VERSION` carry the release name (`2.000`), which the addendum derives from the engine's semantic version (`2.0.0`).
 - The integration starts no program at shell start or on `cd` and prints nothing.
   The engine's bash script forks one subshell for each typed command to read the history; it runs no program.
-- With `ssh-env` or `ssh-terminfo` in `shell-integration-features`, the engine's `ssh` function calls `yen +ssh`, and the CLI hands `+ssh` and `+ssh-cache` to the app executable with their arguments unchanged.
+- With `ssh-env` or `ssh-terminfo` in `shell-integration-features`, the engine's `ssh` function calls `yen +ssh`, and the CLI hands it to the app executable with its arguments unchanged, as it does every `+action`.
 - A wrapper missing inside YEN is bundled-integration drift: fix the build, never dotfiles.
 
 ## Keyboard Shortcuts
@@ -110,7 +110,9 @@ A non-empty query lists the matching actions; the palette searches only its acti
 ## Automation
 
 **`+action` tiers.**
-Public (shown in `yen +help`): `--version`, `+help`, `+list-fonts`, `+list-keybinds`, `+list-themes`, `+list-colors`, `+list-actions`, `+edit-config`, `+explain-config`, `+validate-config`, `+show-face`, `+ssh`, `+ssh-cache`, `+new-window`, `+toggle-quick-terminal`.
+The `yen` CLI hands every `+` name of lowercase letters and hyphens to the app executable, and the engine applies these tiers and refuses an unknown name (`tests/437-cli-ssh-action-forwarding.test.ts`).
+Public (shown in `yen +help`): `--version`, `+help`, `+list-fonts`, `+list-keybinds`, `+list-themes`, `+list-colors`, `+list-actions`, `+edit-config`, `+explain-config`, `+validate-config`, `+show-face`, `+ssh`, `+ssh-cache`, `+new-window`, `+new-tab`, `+toggle-quick-terminal`.
+On macOS the engine refuses the last 3 with "not supported on this platform"; use AppleScript or a shortcut there.
 Support-only, hidden and runnable with `YEN_CLI_SUPPORT_ACTIONS=1`: `+show-config`, `+crash-report`.
 Internal, blocked unless `YEN_CLI_INTERNAL_ACTIONS=1`: `+boo`.
 `05-detect-failures.sh` verifies the tiers on the built binary.
@@ -143,7 +145,7 @@ end tell
 1. Implement the command.
 2. Register it in `yen-cli/bin/yen`: `show_usage()`, `suggest_command()`, and `route_command()` only for a bin-only command with no `commands/core/` script (today only `browse`).
    The script answers `--help` with its usage and does nothing else, because `yen help <name>` runs it.
-3. Copy the new `suggest_command()` list into the `cli-builtins:` line of `scripts/lib/privileged-action-surface-baseline.txt`; `03-verify-components.sh` fails the release on drift, and `bun test` does not check it.
+3. Copy the new `suggest_command()` list into the `cli-builtins:` line of `scripts/lib/privileged-action-surface-baseline.txt`; `03-verify-components.sh` and `tests/437-cli-ssh-action-forwarding.test.ts` fail on drift.
 4. Add a palette descriptor in `TerminalCommandPaletteCatalog.swift` with an SF Symbol, shortcut symbols and search tags; appearance features get quick actions.
 5. Add the row here with Public set to No.
 6. To publish, add it to the relevant guide in `app/docs/docs-client.tsx` and to `public/llms.txt`, then set Public to Yes.

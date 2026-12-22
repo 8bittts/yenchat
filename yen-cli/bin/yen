@@ -376,10 +376,13 @@ show_command_help() {
 # =============================================================================
 
 # The engine's shell integration wraps ssh as `"$YEN_BIN_DIR/yen" +ssh ...`,
-# and YEN_BIN_DIR is this CLI's folder; `+ssh` and `+ssh-cache` are actions of
-# the app executable, so the CLI hands them over with every argument unchanged.
+# and YEN_BIN_DIR is this CLI's folder. Every `+action` belongs to the app
+# executable, so the CLI hands it over with every argument unchanged, and the
+# engine refuses one that is unknown or hidden. The executable shows a window
+# only when no argument is an action, so nothing but an action name passes.
 run_app_action() {
     local action="$1" target status=0
+    [[ "$action" =~ ^\+[a-z]+(-[a-z]+)*$ ]] || route_command "$@"
     shift
     target=$(yen_own_executable_path) || status=$?
     if [[ ${status} -ne 0 ]]; then
@@ -431,7 +434,7 @@ main() {
             # Alias: commands → help
             show_usage
             ;;
-        +ssh|+ssh-cache)
+        +*)
             run_app_action "$cmd" "$@"
             ;;
         *)
