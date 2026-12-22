@@ -56,6 +56,7 @@ import {
 	valuesOf,
 } from "./lib/guest-auto-check";
 import { builtFromTar } from "./lib/guest-built";
+import { guestNames, requiredForbid } from "./lib/guest-record";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript } from "./lib/guest-run";
 import { replaceScript, survivalToolsScript } from "./lib/guest-survival";
@@ -103,9 +104,7 @@ function guestPart(
 	built: Built,
 	pins: Pins,
 ): { names: string[]; seen: Seen } {
-	const id = guestStep(ctx, "identify", identifyScript());
-	const names = [id.get("user") ?? "", id.get("host") ?? ""].filter(Boolean);
-	if (names.length !== 2) throw new Error("guest names missing");
+	const names = guestNames(guestStep(ctx, "identify", identifyScript()));
 	guestStep(ctx, "sv-tools", survivalToolsScript());
 	putInPlace(ctx, built, pins);
 	const seen: Seen = {};
@@ -158,7 +157,8 @@ function inClone<T>(
 	};
 }
 
-function runAuto(name: string, forbid: string[]): void {
+function runAuto(name: string): void {
+	const forbid = requiredForbid();
 	const run = AUTO_RUNS[name] as (typeof AUTO_RUNS)[string];
 	const file = recordName(name, Number(argValue("--repeat") ?? "1"));
 	const { result, boot, after, steps, scratch, waited, hostBefore, apps } =
@@ -217,19 +217,16 @@ function check(forbid: string[], write: boolean): void {
 }
 
 function main(): void {
-	const forbid = forbidFromArgs();
 	const name = argValue("--run");
 	if (name === undefined) {
-		check(forbid, !process.argv.includes("--check"));
+		check(forbidFromArgs(), !process.argv.includes("--check"));
 		return;
 	}
-	if (forbid.length === 0)
-		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
 	if (!(name in AUTO_RUNS))
 		throw new Error(
 			`--run must be one of ${Object.keys(AUTO_RUNS).join(", ")}`,
 		);
-	runAuto(name, forbid);
+	runAuto(name);
 }
 
 if (import.meta.main) main();

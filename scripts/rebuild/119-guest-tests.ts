@@ -33,11 +33,7 @@ import {
 	machinePrivacyContext,
 	sha256,
 } from "../lib/rebuild-data";
-import {
-	forbidFromArgs,
-	privateTokenFindings,
-	refusePrivate,
-} from "./17-guest-evaluation";
+import { privateTokenFindings, refusePrivate } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	cloneName,
@@ -49,6 +45,7 @@ import {
 } from "./28-guest-run";
 import { writeChecked } from "./lib/checked-write";
 import { builtFromTar, checkBuiltInstall } from "./lib/guest-built";
+import { guestNames, requiredForbid } from "./lib/guest-record";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript } from "./lib/guest-run";
 import { judgedText } from "./lib/guest-sessions-ess";
@@ -216,12 +213,11 @@ function stopAfter(
 	return null;
 }
 
-function runOne(forbid: string[]): void {
+function runOne(): void {
 	const run = argValue("--run") ?? "";
 	const plan = GT_RUNS[run];
 	if (!plan) throw new Error(`--run ${Object.keys(GT_RUNS).join("|")}`);
-	if (forbid.length === 0)
-		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
+	const forbid = requiredForbid();
 	const tar = argValue("--tar") ?? "";
 	const target = argValue("--ssh") ?? "";
 	const work = join(checkWorkDir(argValue("--work")), run);
@@ -243,7 +239,9 @@ function runOne(forbid: string[]): void {
 	preflight(target, DEFAULT_BASELINE, clone);
 	const seen: Record<string, Record<string, string>> = {};
 	const ran = executeIn(target, DEFAULT_BASELINE, clone, run, (s) => {
-		const id = step(s, target, clone, "identify", identifyScript());
+		const said = guestNames(
+			step(s, target, clone, "identify", identifyScript()),
+		);
 		push(target, clone, tools.archive, "tools.tgz");
 		push(target, clone, built.archive, "app.tgz");
 		for (const st of steps) {
@@ -254,9 +252,9 @@ function runOne(forbid: string[]): void {
 			const stop = stopAfter(st.name, kv, expect, tools.bunSha);
 			if (stop) throw new Error(stop);
 		}
-		return { user: id.get("user") ?? "", host: id.get("host") ?? "" };
+		return said;
 	});
-	const names = [...forbid, ran.result.user, ran.result.host].filter(Boolean);
+	const names = [...forbid, ...ran.result];
 	const inputs = {
 		candidate: {
 			commit: candidate.commit,
@@ -325,7 +323,7 @@ function check(write: boolean): void {
 
 function main(): void {
 	if (argValue("--run") !== undefined) {
-		runOne(forbidFromArgs());
+		runOne();
 		return;
 	}
 	check(!process.argv.includes("--check"));

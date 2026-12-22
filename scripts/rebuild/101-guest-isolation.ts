@@ -43,6 +43,7 @@ import {
 	waitIdle,
 } from "./28-guest-run";
 import { writeChecked } from "./lib/checked-write";
+import { guestNames, requiredForbid } from "./lib/guest-record";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, RUN_DIR } from "./lib/guest-run";
 import { readPins } from "./lib/guest-survival-check";
@@ -476,7 +477,8 @@ function stopAfter(
 	return null;
 }
 
-function runOne(forbid: string[]): void {
+function runOne(): void {
+	const forbid = requiredForbid();
 	const target = argValue("--ssh") ?? "";
 	const verify = argValue("--verify") ?? "";
 	const release = argValue("--release") ?? "";
@@ -496,7 +498,9 @@ function runOne(forbid: string[]): void {
 	const hostBefore = preflight(target, DEFAULT_BASELINE, clone);
 	const seen: Record<string, Record<string, string>> = {};
 	const ran = executeIn(target, DEFAULT_BASELINE, clone, runId, (s) => {
-		const id = step(s, target, clone, "identify", identifyScript());
+		const said = guestNames(
+			step(s, target, clone, "identify", identifyScript()),
+		);
 		push(target, clone, tools, "tools.tgz");
 		push(target, clone, apps, "apps.tgz");
 		for (const st of steps) {
@@ -507,7 +511,7 @@ function runOne(forbid: string[]): void {
 			const stop = stopAfter(st.name, seen[st.name] ?? {}, releaseExe);
 			if (stop) throw new Error(stop);
 		}
-		return { user: id.get("user") ?? "", host: id.get("host") ?? "" };
+		return said;
 	});
 	const facts = factsOf(seen);
 	const judgment = judgeIsolation(facts);
@@ -535,7 +539,7 @@ function runOne(forbid: string[]): void {
 	});
 	refusePrivate(
 		record,
-		[...forbid, ran.result.user, ran.result.host],
+		[...forbid, ...ran.result],
 		join(work, `${runId}.json`),
 	);
 	writeChecked(ISOLATION_RECORD, record);
@@ -589,7 +593,6 @@ function check(forbid: string[]): void {
 }
 
 if (import.meta.main) {
-	const forbid = forbidFromArgs();
-	if (process.argv.includes("--run")) runOne(forbid);
-	else check(forbid);
+	if (process.argv.includes("--run")) runOne();
+	else check(forbidFromArgs());
 }

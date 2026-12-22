@@ -30,7 +30,7 @@ import {
 	machinePrivacyContext,
 	sha256,
 } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { privateTokenFindings } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	type Context,
@@ -46,6 +46,7 @@ import {
 } from "./28-guest-run";
 import { writeChecked } from "./lib/checked-write";
 import { bootGuest, instanceStatus, stopGuest } from "./lib/guest-boot";
+import { guestNames, requiredForbid } from "./lib/guest-record";
 import {
 	cloneFindings,
 	homeScripts,
@@ -190,7 +191,7 @@ function guestPart(
 		writeFileSync(join(scratch, "steps.json"), canonicalJson(steps));
 		return markers;
 	};
-	const id = go("identify", identifyScript());
+	const names = guestNames(go("identify", identifyScript()));
 	go("tools", toolsScript());
 	go("sv-tools", survivalToolsScript());
 	pushFixture(ctx);
@@ -205,14 +206,13 @@ function guestPart(
 		picture: (name) => keepPicture(ctx, scratch, name),
 		say: (line) => console.log(line),
 	});
-	return { user: id.get("user") ?? "", host: id.get("host") ?? "", findings };
+	return { names, findings };
 }
 
-function runRehearsal(run: string, folder: string, forbid: string[]): void {
+function runRehearsal(run: string, folder: string): void {
 	const spec = REHEARSALS[run];
 	if (!spec) throw new Error(`--run ${Object.keys(REHEARSALS).join("|")}`);
-	if (forbid.length === 0)
-		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
+	const forbid = requiredForbid();
 	if (published().sha256 === "")
 		console.log(
 			"SKIP|guest-rehearsal|version.json names no sha256, so the archive is not compared with it",
@@ -283,7 +283,7 @@ function runRehearsal(run: string, folder: string, forbid: string[]): void {
 		...cloneFindings(after),
 		...privateTokenFindings(record, {
 			privacy: machinePrivacyContext(),
-			forbid: [...forbid, result.user, result.host].filter(Boolean),
+			forbid: [...forbid, ...result.names],
 		}).map((f) => `record privacy: ${f.problem}`),
 	];
 	if (problems.length > 0) {
@@ -414,7 +414,7 @@ function main(): void {
 	else if (action) base(action);
 	else if (!folder)
 		throw new Error("give --release <dir>, with or without --run, or --check");
-	else if (run) runRehearsal(run, folder, forbidFromArgs());
+	else if (run) runRehearsal(run, folder);
 	else {
 		const r = releaseFrom(folder);
 		console.log(

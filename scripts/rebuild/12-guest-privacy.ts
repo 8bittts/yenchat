@@ -62,6 +62,7 @@ import {
 	type PrivacyFacts,
 	type PrivacyRecord,
 } from "./lib/guest-privacy-check";
+import { guestNames, requiredForbid } from "./lib/guest-record";
 import { identifyScript } from "./lib/guest-run";
 import { replaceScript } from "./lib/guest-survival";
 import { type Pins, readPins } from "./lib/guest-survival-check";
@@ -160,15 +161,13 @@ function guestPart(
 	cycles: string[],
 ): Raw {
 	const g = runner(ctx);
-	const id = g("identify", identifyScript());
-	const names = [id.get("user") ?? "", id.get("host") ?? ""];
-	if (!names[0]) throw new Error("guest names missing");
+	const names = guestNames(g("identify", identifyScript()));
 	const staged = stageCandidate(g, ctx, built, pins);
 	g("pv-tools", toolsScript());
 	g("pv-ssh-server", sshServerScript());
 	const facts = factsOf(g, pins, cycles);
 	g("pv-ssh-stop", sshStopScript());
-	return { names: names.filter(Boolean), staged, facts };
+	return { names, staged, facts };
 }
 
 /** A launch's raw markers hold run-specific names; the record keeps only their parsed facts. */
@@ -210,7 +209,8 @@ function buildRecord(
 	};
 }
 
-function runPrivacy(forbid: string[]): void {
+function runPrivacy(): void {
+	const forbid = requiredForbid();
 	const smoke = process.argv.includes("--smoke");
 	const name = smoke ? "privacy-smoke" : "privacy";
 	const cycles = smoke ? CYCLE_IDS.slice(0, 2) : CYCLE_IDS;
@@ -289,14 +289,8 @@ function check(forbid: string[]): void {
 }
 
 function main(): void {
-	const forbid = forbidFromArgs();
-	if (!process.argv.includes("--run")) {
-		check(forbid);
-		return;
-	}
-	if (forbid.length === 0)
-		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
-	runPrivacy(forbid);
+	if (process.argv.includes("--run")) runPrivacy();
+	else check(forbidFromArgs());
 }
 
 if (import.meta.main) main();

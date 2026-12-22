@@ -16,7 +16,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
-import { forbidFromArgs, refusePrivate } from "./17-guest-evaluation";
+import { refusePrivate } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	cloneName,
@@ -43,15 +43,15 @@ import {
 	prepareScript,
 	readPathRecord,
 } from "./lib/guest-config-path";
+import { guestNames, requiredForbid } from "./lib/guest-record";
 import { identifyScript } from "./lib/guest-run";
 import { replaceScript } from "./lib/guest-survival";
 import { readPins } from "./lib/guest-survival-check";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 
-function runOne(forbid: string[]): void {
+function runOne(): void {
 	if (argValue("--run") !== PATH_RUN) throw new Error(`--run ${PATH_RUN}`);
-	if (forbid.length === 0)
-		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
+	const forbid = requiredForbid();
 	const tar = argValue("--tar");
 	if (!tar) throw new Error("--run needs --tar <candidate tar>");
 	const target = argValue("--ssh") ?? "";
@@ -77,12 +77,12 @@ function runOne(forbid: string[]): void {
 		(steps) => {
 			const go = (name: string, script: string, timeout = 300) =>
 				step(steps, target, clone, name, script, timeout);
-			const id = go("identify", identifyScript());
+			const names = guestNames(go("identify", identifyScript()));
 			stageCandidate(go, { target, clone, params, work, steps }, built, pins);
 			go("sv-replace-candidate", replaceScript("candidate"));
 			const ready = go("cp-prepare", prepareScript());
 			return {
-				names: [id.get("user") ?? "", id.get("host") ?? ""].filter(Boolean),
+				names,
 				installed: ready.get("installed_exe_sha256") ?? "",
 				cases: Object.fromEntries(
 					Object.keys(PATH_CASES).map((name) => [
@@ -135,6 +135,6 @@ function check(): void {
 }
 
 if (import.meta.main) {
-	if (argValue("--run") !== undefined) runOne(forbidFromArgs());
+	if (argValue("--run") !== undefined) runOne();
 	check();
 }
