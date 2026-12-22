@@ -101,7 +101,7 @@ On that report, read the upstream change and keep the YEN change below.
 | Split-focus hit testing | `SurfaceView_AppKit.localEventLeftMouseDown()` + `SplitFocusClickHitTesting` | MEDIUM | Upstream adopted the coordinate conversion; retire when it accepts descendant hits (`isDescendant(of:)`) |
 | Clipboard image bridge + paste routing | `NSPasteboard+Extension.swift` + `performKeyEquivalent(with:)` | MEDIUM | Images go to a private pruned temp root; `Cmd + V` routes through the resolved menu action |
 | Surface route env | `SurfaceConfiguration.setRouteEnvironmentID`, called in `SurfaceView.init` | MEDIUM | Stamps `YEN_SURFACE_ID` for notification routing |
-| Command-finish managed delivery | `Ghostty.App.swift` notification helper | MEDIUM | Routes through `AppDelegate.deliverManagedSurfaceNotification(...)` |
+| Command-finish managed delivery | `Ghostty.App.swift` notification helper | MEDIUM | Records the identifier in the pane, so focus and close remove the notification as upstream does, and routes through `AppDelegate.deliverManagedSurfaceNotification(...)` |
 | Native config ownership | `Ghostty.Config.swift` deinitializer | LOW | Retire when upstream frees the final native config directly |
 | Closed pane release | `surfaceTreeDidChange(from:to:)` and `heir(of:from:to:)` in `BaseTerminalController.swift` | MEDIUM | Hands focus to a pane that stays, ends the closed pane's focus and marks the window for saving; retire when upstream does; `ClosedPaneReleaseTests` |
 | Tab title restore invalidation | `titleOverride` didSet in `BaseTerminalController.swift` | MEDIUM | Retire if upstream dirties restorable state on rename |

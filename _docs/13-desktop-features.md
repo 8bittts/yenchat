@@ -322,6 +322,7 @@ Routing:
 
 - Every surface carries `YEN_SURFACE_ID`; service notifications decode `schema_version`, `service` and `surface_id`, keep `userInfo` property-list safe, route a click to the originating surface, and fall back safely when the route is stale.
 - Command-finish notifications use the same managed delivery path as service notifications.
+- A notification a pane sends leaves Notification Center when that pane gains focus or closes, as in Ghostty.
 - Build, check and test notifications from `.claude/hooks/notify-complete.sh` carry task type, command summary and exit status.
 - A bell bounces the Dock icon only while YEN is inactive, sets a badge only when badges are authorized, clears it on activation, and follows the managed delivery policy for sound.
   `bell-features = system` in `config.yen` also plays the macOS alert sound, and `bell-features = audio` plays the file `bell-audio-path` names at `bell-audio-volume` (0 to 1, default 0.5).

@@ -1605,6 +1605,10 @@ extension YEN {
             title: String,
             body: String,
             requireFocus: Bool = true) {
+            // The pane removes its recorded notifications when it gains focus or closes.
+            let identifier = AppDelegate.makeNotificationRequestIdentifier(service: .general)
+            surfaceView.notificationIdentifiers.insert(identifier)
+
             guard !isRunningUnderXCTest() else { return }
             AppDelegate.deliverManagedSurfaceNotification(
                 surfaceView: surfaceView,
@@ -1613,6 +1617,7 @@ extension YEN {
                 subtitle: surfaceView.title,
                 body: body,
                 requireFocus: requireFocus,
+                identifier: identifier,
                 logLabel: "general"
             )
         }
