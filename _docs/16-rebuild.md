@@ -484,18 +484,6 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 - After a run was killed, delete the clone it left on the guest's host, because the next run refuses a clone that exists.
 - When `se-cli-contracts` and its control have records, remove both from `AWAITING` in `lib/guest-sessions-plan.ts`, or `tests/320` fails.
 
-### Session survival in the guest
-
-`39` puts a live persistent session under an in-place replacement of the app.
-A transition holds when the daemon and the shell keep their pid and start time, the shell gives the same secret digest, its counter never restarts, and a client attaches under the new app.
-A new shell in the same folder is no proof.
-`sv-killed` ends the daemon and must fail.
-
-```bash
-bun scripts/rebuild/39-guest-survival.ts --run <sv-same|sv-upgrade|sv-upgrade-kill|sv-killed> <guest arguments> [--tar <dir>/YEN-signed.tar]
-bun scripts/rebuild/39-guest-survival.ts --check
-```
-
 ### Config and CLI parity in the guest
 
 `98` gives 2 apps the same commands, config files and preferences in one clone, and compares exit statuses, output digests, state files and crash records.
