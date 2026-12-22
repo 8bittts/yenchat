@@ -526,6 +526,10 @@
 		@apply text-sm mt-3;
 	}
 
+	.blog-prose .blog-embed-card a {
+		@apply py-0.5;
+	}
+
 	.blog-prose .blog-embed iframe {
 		@apply block w-full aspect-video rounded-lg border-0;
 	}
@@ -691,6 +695,13 @@
 	text-underline-offset: 5px;
 	text-decoration-thickness: 1px;
 }
+/* A link outside a sentence is at least 24px tall for the pointer. The equal
+   negative margin keeps the layout where the text alone would put it. */
+.ph-text-link,
+.ph-verify a {
+	padding-block: 4px;
+	margin-block: -4px;
+}
 .ph-text-link {
 	font-size: 14px;
 	font-weight: 500;
@@ -798,6 +809,10 @@
 }
 .ph-instrument .ph-wrap {
 	padding-block: 14px;
+}
+.ph-instrument a {
+	padding-block: 6px;
+	margin-block: -6px;
 }
 .ph-chapters {
 	border-bottom: 1px solid var(--ph-line);
@@ -1198,6 +1213,17 @@
 	background: var(--ph-line);
 	cursor: pointer;
 }
+/* The switch and the swatches look 22px tall and take a click 30px tall. A
+   swatch measures from inside its 2px border. */
+.ph-switch::after,
+.ph-swatches button::after {
+	content: "";
+	position: absolute;
+	inset: -4px 0;
+}
+.ph-swatches button::after {
+	inset: -6px;
+}
 .ph-switch-knob {
 	position: absolute;
 	top: 3px;
@@ -1221,6 +1247,7 @@
 	min-height: 34px;
 }
 .ph-swatches button {
+	position: relative;
 	width: 22px;
 	height: 22px;
 	border-radius: 50%;
@@ -1366,6 +1393,8 @@ details[open] > summary .ph-disclosure:after {
 	font-size: 12px;
 	color: var(--ph-green);
 	white-space: nowrap;
+	padding-block: 4px;
+	margin-block: -4px;
 }
 .ph-releases h3 {
 	font-weight: 530;
@@ -1669,6 +1698,10 @@ details[open] > summary .ph-disclosure:after {
 	font: 11px / 1.5 var(--ph-mono);
 	color: var(--ph-muted);
 }
+.ph-native figcaption a {
+	padding-block: 4px;
+	margin-block: -4px;
+}
 .ph-text-link:hover,
 .ph-verify a:hover {
 	text-decoration-thickness: 2px;
@@ -1686,7 +1719,7 @@ details[open] > summary .ph-disclosure:after {
 }
 .ph-native .ph-text-link {
 	display: inline-block;
-	margin-top: 20px;
+	margin-top: 16px;
 }
 .ph-site main a:focus-visible,
 .ph-site main button:focus-visible,
@@ -1753,7 +1786,7 @@ details[open] > summary .ph-disclosure:after {
 }
 #experiments .ph-text-link {
 	display: inline-block;
-	margin-top: 20px;
+	margin-top: 16px;
 	color: var(--ph-green);
 }
 .ph-manual-chapter {

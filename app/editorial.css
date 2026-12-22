@@ -92,6 +92,17 @@
 .ed-night-link {
 	color: var(--ph-text);
 }
+/* As on the homepage: 24px or more for the pointer, no change to the layout. */
+.ed-text-link,
+.ed-archive-head a,
+.ed-cover a.ph-kicker {
+	padding-block: 4px;
+	margin-block: -4px;
+}
+.ed-cover a.ph-kicker {
+	width: fit-content;
+	min-height: 24px;
+}
 .ed-sheet,
 .ed-story,
 .ed-legal-body {
@@ -226,6 +237,7 @@
 	margin-block: 22px;
 }
 .ed-story-head a.ed-label {
+	padding-block: 5px;
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
 }
