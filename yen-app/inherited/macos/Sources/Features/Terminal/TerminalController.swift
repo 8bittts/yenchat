@@ -964,26 +964,27 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
                 TerminalController(yen, with: undoState)
             }
 
-            // The first controller becomes the parent window for all tabs.
             // If we don't have a first controller (shouldn't be possible?)
             // then we can't restore tabs.
             guard let firstController = controllers.first else { return }
 
-            // Add all subsequent controllers as tabs to the first window
-            for controller in controllers.dropFirst() {
-                controller.showWindow(nil)
-                if let firstWindow = firstController.window,
-                   let newWindow = controller.window {
-                    firstWindow.addTabbedWindowSafely(newWindow, ordered: .above)
+            // Each window shows itself on the next turn and takes the front, so
+            // make them tabs after that.
+            DispatchQueue.main.async {
+                // Add each window as a tab directly after the one before it
+                for (previous, controller) in zip(controllers, controllers.dropFirst()) {
+                    if let window = previous.window, let newWindow = controller.window {
+                        window.addTabbedWindowSafely(newWindow, ordered: .above)
+                    }
                 }
-            }
 
-            // Make the appropriate window key. If we had a key window, restore it.
-            // Otherwise, make the last window key.
-            if let keyWindowIndex, keyWindowIndex < controllers.count {
-                controllers[keyWindowIndex].window?.makeKeyAndOrderFront(nil)
-            } else {
-                controllers.last?.window?.makeKeyAndOrderFront(nil)
+                // Make the appropriate window key. If we had a key window, restore it.
+                // Otherwise, make the last window key.
+                if let keyWindowIndex, keyWindowIndex < controllers.count {
+                    controllers[keyWindowIndex].window?.makeKeyAndOrderFront(nil)
+                } else {
+                    controllers.last?.window?.makeKeyAndOrderFront(nil)
+                }
             }
 
             // Register redo action on the first controller
