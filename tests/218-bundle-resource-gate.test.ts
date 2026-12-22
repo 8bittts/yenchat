@@ -18,7 +18,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { addOwnExecutables } from "./fixtures/own-executables";
 
 const repoRoot = process.cwd();
@@ -192,6 +192,28 @@ describe("the required resource list", () => {
 		}
 		const keys = entries.map((entry) => entry.path);
 		expect(new Set(keys).size).toBe(keys.length);
+	});
+
+	// Xcode compiles each interface file of the host into one nib, so a deleted
+	// one fails here and not first in the candidate's gates.
+	test("the nibs are those of the host's interface files", () => {
+		const built = spawnSync("git", ["ls-files", "-z", "*.xib"], {
+			cwd: repoRoot,
+			encoding: "utf8",
+		})
+			.stdout.split("\0")
+			.filter((path) => path !== "")
+			.map((path) => `Contents/Resources/${basename(path, ".xib")}.nib`)
+			.sort();
+		expect(built.length).toBeGreaterThan(0);
+		const nibs = (paths: string[]) =>
+			paths.filter((path) => path.endsWith(".nib")).sort();
+		const allowed = readFileSync(
+			join(repoRoot, "scripts/lib/bundle-entries.txt"),
+			"utf8",
+		).split("\n");
+		expect(nibs(readList().map((entry) => entry.path))).toEqual(built);
+		expect(nibs(allowed)).toEqual(built);
 	});
 
 	// 02-cli-resources.sh copies these source folders into the bundle whole,
