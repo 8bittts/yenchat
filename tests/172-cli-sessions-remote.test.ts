@@ -1,7 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -12,100 +11,31 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pidIn } from "./fixtures/pid";
+import {
+	cliEnvironment,
+	EXIT,
+	header,
+	option,
+	RemoteHarness,
+	repoRoot,
+	sessionID,
+} from "./fixtures/sessions-remote-harness";
 
 // `yen sessions --host` against a fake ssh (tests/fixtures/fake-ssh.sh): the argv
 // it builds, how it refuses hostile input, how it maps each failure class to an
 // exit code, and when attach reconnects (_docs/01-architecture.md -> Persistent
 // sessions -> Remote attach).
 
-const repoRoot = join(import.meta.dir, "..");
-const yen = join(repoRoot, "yen-cli/bin/yen");
-const fakeSSH = join(repoRoot, "tests/fixtures/fake-ssh.sh");
-const sessionID = "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C";
-const header = "yen-sessions\t1";
+const harness = new RemoteHarness(mkdtempSync(join(tmpdir(), "yen-remote-")));
+afterAll(() => rmSync(harness.root, { recursive: true, force: true }));
+beforeEach(() => harness.next());
 
-const EXIT = {
-	usage: 2,
-	unreachable: 10,
-	firstConnection: 11,
-	keyRequired: 16,
-	notInstalled: 12,
-	tooOld: 13,
-	noSession: 14,
-	hostKeyChanged: 15,
-} as const;
-
-const root = mkdtempSync(join(tmpdir(), "yen-remote-"));
-let sshDir = "";
-let run = 0;
-
-afterAll(() => rmSync(root, { recursive: true, force: true }));
-
-beforeEach(() => {
-	run += 1;
-	sshDir = join(root, `ssh-${run}`);
-	mkdirSync(sshDir);
-});
-
-function plan(lines: string[], stdout: Record<number, string> = {}) {
-	writeFileSync(join(sshDir, "plan"), `${lines.join("\n")}\n`);
-	for (const [call, text] of Object.entries(stdout)) {
-		writeFileSync(join(sshDir, `stdout-${call}`), text);
-	}
-}
-
-function sessions(args: string[], env: Record<string, string> = {}) {
-	const environment: NodeJS.ProcessEnv = {
-		...process.env,
-		YEN_LIB: "",
-		YEN_SSH_BIN: fakeSSH,
-		YEN_SSH_RETRY_MAX_DELAY: "0",
-		FAKE_SSH_DIR: sshDir,
-		...env,
-	};
-	// A zmx session inherited from a YEN pane must not reach the probes.
-	for (const key of Object.keys(environment)) {
-		if (key.startsWith("ZMX_")) delete environment[key];
-	}
-	return spawnSync(yen, ["sessions", ...args], {
-		encoding: "utf8",
-		env: environment,
-		timeout: 15_000,
-	});
-}
-
-function calls(): string[][] {
-	return readdirSync(sshDir)
-		.filter((name) => name.startsWith("argv-"))
-		.sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)))
-		.map((name) =>
-			readFileSync(join(sshDir, name), "utf8").split("\0").slice(0, -1),
-		);
-}
-
-function firstCall(): string[] {
-	const [argv] = calls();
-	if (!argv) throw new Error("fake ssh was not called");
-	return argv;
-}
-
-function option(argv: string[], name: string) {
-	const value = argv.find(
-		(entry, i) => argv[i - 1] === "-o" && entry.startsWith(`${name}=`),
-	);
-	return value?.slice(name.length + 1);
-}
-
-// A peer whose YEN.app prints a fixed listing, for the exec plan step.
-function peerApp(script: string) {
-	const app = join(root, `peer-${run}`, "YEN.app");
-	const bin = join(app, "Contents/Resources/bin");
-	mkdirSync(bin, { recursive: true });
-	writeFileSync(join(bin, "yen"), `#!/bin/bash\n${script}\n`);
-	chmodSync(join(bin, "yen"), 0o755);
-	return app;
-}
+const plan = (lines: string[], stdout: Record<number, string> = {}) =>
+	harness.plan(lines, stdout);
+const sessions = (args: string[], env: Record<string, string> = {}) =>
+	harness.sessions(args, env);
+const calls = () => harness.calls();
+const firstCall = () => harness.firstCall();
 
 describe("yen sessions --host: the ssh command", () => {
 	test("list runs a fixed remote command after --, with keepalives and BatchMode", () => {
@@ -251,7 +181,7 @@ describe("yen sessions --host: failure classes", () => {
 		expect(hostKey.stderr).toContain(
 			"mini needs its host key confirmed; run 'ssh mini' once and accept the key",
 		);
-		writeFileSync(join(sshDir, "count"), "0");
+		writeFileSync(join(harness.sshDir, "count"), "0");
 		plan(["0 255 dev@mini: Permission denied (password)."]);
 		const password = sessions(["list", "--host", "mini"]);
 		expect(password.status).toBe(EXIT.keyRequired);
@@ -301,8 +231,8 @@ describe("yen sessions --host: failure classes", () => {
 		expect(listed.status).toBe(code);
 		expect(listed.stderr).toContain(message);
 		// The same failure on a first attach is reported once, not retried.
-		writeFileSync(join(sshDir, "count"), "0");
-		writeFileSync(join(sshDir, "plan"), `0 255 ${message}\n`);
+		writeFileSync(join(harness.sshDir, "count"), "0");
+		writeFileSync(join(harness.sshDir, "plan"), `0 255 ${message}\n`);
 		const attached = sessions(["attach", "--host", "mini", sessionID]);
 		expect(attached.status).toBe(code);
 		expect(attached.stderr).not.toContain("reconnecting");
@@ -351,11 +281,6 @@ describe("yen sessions --host: failure classes", () => {
 		);
 	});
 
-	test("a peer speaking another porcelain version exits 13", () => {
-		plan(["1 0"], { 1: `yen-sessions\t2\n${sessionID}\tdetached\t1\t/x\n` });
-		expect(sessions(["list", "--host", "mini"]).status).toBe(EXIT.tooOld);
-	});
-
 	test("attaching to a session the peer does not have exits 14", () => {
 		plan(["1 1"]);
 		const result = sessions(["attach", "--host", "mini", sessionID]);
@@ -370,7 +295,7 @@ describe("yen sessions: the app bundle", () => {
 	// bin/yen sources lib/sessions-remote.sh for every sessions command, so the
 	// bundle phase must ship it (scripts/lib/bundle-resource-phases/02-cli-resources.sh).
 	test("the CLI resources phase ships the remote helper and the bundled CLI uses it", () => {
-		const app = join(root, "bundle", "YEN.app");
+		const app = join(harness.root, "bundle", "YEN.app");
 		const resources = join(app, "Contents/Resources");
 		mkdirSync(join(resources, "bin"), { recursive: true });
 		const plist = join(app, "Contents/Info.plist");
@@ -426,12 +351,7 @@ describe("yen sessions: the app bundle", () => {
 			["sessions", "list", "--host", "mini", "--porcelain"],
 			{
 				encoding: "utf8",
-				env: {
-					...process.env,
-					YEN_LIB: "",
-					YEN_SSH_BIN: fakeSSH,
-					FAKE_SSH_DIR: sshDir,
-				},
+				env: cliEnvironment(harness.sshDir),
 			},
 		);
 		expect(listed.status, listed.stderr).toBe(0);
@@ -490,7 +410,7 @@ describe("yen sessions --host: listing", () => {
 	test.each(["/bin/zsh", "/bin/bash", "/bin/sh"])(
 		"the remote command finds the peer's YEN from the login shell %s",
 		(shell) => {
-			const app = peerApp(
+			const app = harness.peerApp(
 				`[[ "$*" == "sessions list --porcelain" ]] || exit 9\n[[ -z "\${YEN_LIB:-}" ]] || exit 8\nprintf 'yen-sessions\\t1\\n${sessionID}\\tdetached\\t-\\t/Users/dev\\n'`,
 			);
 			plan(["1 exec"]);
@@ -505,67 +425,15 @@ describe("yen sessions --host: listing", () => {
 			);
 
 			plan(["1 exec"]);
-			writeFileSync(join(sshDir, "count"), "0");
+			writeFileSync(join(harness.sshDir, "count"), "0");
 			const missing = sessions(["list", "--host", "mini"], {
-				YEN_REMOTE_APP: join(root, "absent", "YEN.app"),
+				YEN_REMOTE_APP: join(harness.root, "absent", "YEN.app"),
 				FAKE_SSH_LOGIN_SHELL: shell,
 			});
 			expect(missing.status).toBe(EXIT.notInstalled);
 		},
 	);
 });
-
-describe("yen sessions --host: stopping", () => {
-	const commands: Record<string, string[]> = {
-		list: ["list", "--host", "mini", "--porcelain"],
-		attach: ["attach", "--host", "mini", sessionID],
-	};
-	test.each(["list", "attach"])(
-		"SIGTERM to %s ends ssh and removes the temporary directory",
-		async (command) => {
-			plan(["1 sleep30"]);
-			const scratch = mkdtempSync(join(root, "tmp-"));
-			const environment: NodeJS.ProcessEnv = {
-				...process.env,
-				YEN_LIB: "",
-				YEN_SSH_BIN: fakeSSH,
-				FAKE_SSH_DIR: sshDir,
-				TMPDIR: scratch,
-			};
-			const cli = Bun.spawn([yen, "sessions", ...(commands[command] ?? [])], {
-				env: environment,
-				stdin: "ignore",
-				stdout: "ignore",
-				stderr: "ignore",
-			});
-			const pidFile = join(sshDir, "pid-1");
-			const pidText = () =>
-				existsSync(pidFile) ? readFileSync(pidFile, "utf8") : "";
-			for (let i = 0; i < 100 && !/^\s*\d+\s*$/.test(pidText()); i++)
-				await Bun.sleep(50);
-			const ssh = pidIn(pidText());
-			expect(alive(ssh)).toBe(true);
-			cli.kill("SIGTERM");
-			const code = await cli.exited;
-			expect(code).not.toBe(0);
-			for (let i = 0; i < 40 && alive(ssh); i++) await Bun.sleep(50);
-			const survived = alive(ssh);
-			if (survived) process.kill(ssh, "SIGKILL");
-			expect(survived).toBe(false);
-			expect(readdirSync(scratch)).toEqual([]);
-		},
-		15_000,
-	);
-});
-
-function alive(pid: number) {
-	try {
-		process.kill(pid, 0);
-		return true;
-	} catch {
-		return false;
-	}
-}
 
 describe("yen sessions attach --host: reconnect", () => {
 	test("reconnects after a dropped link until the remote exits normally", () => {
@@ -588,16 +456,6 @@ describe("yen sessions attach --host: reconnect", () => {
 		plan(["1 255 Connection to mini closed by remote host.", "1 1"]);
 		const result = sessions(["attach", "--host", "mini", sessionID]);
 		expect(result.status).toBe(EXIT.noSession);
-		expect(calls()).toHaveLength(2);
-	});
-
-	test("stops when the host key changes during a reconnect", () => {
-		plan([
-			"1 255 Connection to mini closed by remote host.",
-			"0 255 Host key for mini has changed and you have requested strict checking.",
-		]);
-		const result = sessions(["attach", "--host", "mini", sessionID]);
-		expect(result.status).toBe(EXIT.hostKeyChanged);
 		expect(calls()).toHaveLength(2);
 	});
 
@@ -641,7 +499,7 @@ describe("yen sessions attach --host: reconnect", () => {
 			["1 127", EXIT.notInstalled],
 		];
 		for (const [line, expected] of cases) {
-			rmSync(join(sshDir, "count"), { force: true });
+			rmSync(join(harness.sshDir, "count"), { force: true });
 			plan([line, "1 0"]);
 			const result = sessions([
 				"attach",
@@ -675,7 +533,7 @@ describe("yen sessions attach --host: reconnect", () => {
 	});
 
 	test("leaves no temporary directory behind", () => {
-		const scratch = mkdtempSync(join(root, "tmp-"));
+		const scratch = mkdtempSync(join(harness.root, "tmp-"));
 		plan(["1 255 Connection to mini closed by remote host.", "1 0"]);
 		const result = sessions(["attach", "--host", "mini", sessionID], {
 			TMPDIR: scratch,

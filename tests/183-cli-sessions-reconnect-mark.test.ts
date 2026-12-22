@@ -14,6 +14,7 @@ import {
 	EXIT,
 	RemoteHarness,
 	sessionID,
+	waitForFile,
 	yen,
 } from "./fixtures/sessions-remote-harness";
 
@@ -159,11 +160,6 @@ describe("yen sessions attach --host: the reconnecting mark", () => {
 		);
 	});
 });
-
-async function waitForFile(path: string) {
-	for (let i = 0; i < 100 && !existsSync(path); i++) await Bun.sleep(50);
-	return Number(readFileSync(path, "utf8"));
-}
 
 describe("yen sessions attach --host: a signal during the wait clears the mark", () => {
 	test.each([
