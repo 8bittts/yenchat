@@ -27,7 +27,6 @@ def read_json(filepath: str) -> dict:
 def write_json(filepath: str, data: dict, indent: str = '  '):
     """Write dict to JSON file with trailing newline."""
     with open(filepath, 'w') as f:
-        # Detect if file uses tabs (like package.json)
         json.dump(data, f, indent=indent)
         f.write('\n')
 
@@ -39,27 +38,6 @@ def get_value(filepath: str, key: str) -> str:
         return str(data[key])
     else:
         raise KeyError(f"Key '{key}' not found in {filepath}")
-
-
-def set_value(filepath: str, key: str, value: str):
-    """Set a single value in JSON file."""
-    data = read_json(filepath)
-
-    # Try to preserve original value type
-    if key in data:
-        original = data[key]
-        if isinstance(original, bool):
-            value = value.lower() in ('true', '1', 'yes')
-        elif isinstance(original, int):
-            value = int(value)
-        elif isinstance(original, float):
-            value = float(value)
-
-    data[key] = value
-
-    # Detect indent style
-    indent = '\t' if 'package.json' in filepath else '  '
-    write_json(filepath, data, indent)
 
 
 def update_values(filepath: str, updates: list):
@@ -83,7 +61,7 @@ def update_values(filepath: str, updates: list):
 
         data[key] = value
 
-    # Detect indent style
+    # package.json is indented with tabs.
     indent = '\t' if 'package.json' in filepath else '  '
     write_json(filepath, data, indent)
 
@@ -114,7 +92,7 @@ def main():
                 sys.exit(1)
             key = sys.argv[3]
             value = sys.argv[4]
-            set_value(filepath, key, value)
+            update_values(filepath, [f'{key}={value}'])
 
         elif command == 'update':
             if len(sys.argv) < 4:
