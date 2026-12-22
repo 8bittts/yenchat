@@ -339,6 +339,7 @@ It does so when it starts and at each new day, whether or not anyone opens the a
 A saved day is never read again, so its total survives the removal of its source records.
 A day is saved only 10 minutes after it ends, so its last reply is in it.
 Only a gap in the saved days starts a new read, from the first missing day.
+No task awaits a read, because awaiting raises it to the priority of the task that waits (`TokenUsageIndex.inBackground`).
 A read runs on one core at utility priority, costs about 2 seconds of CPU time for each gigabyte of records, measured on a busy Mac, and peaks near 60 MB; with every day saved it takes a few milliseconds.
 The menu reads Claude’s account-matched usage cache, Codex’s account limits in token-count events and Grok Build’s latest billing log reading.
 Claude Code writes `cachedUsageUtilization` in `~/.claude.json` only when it fetches usage, such as on `/usage`, so a cached window can expire while the official one is current.
@@ -380,6 +381,7 @@ Each event keeps its local hour and the working folder its record names: Claude 
 OpenCode folders come from the `directory` of the message's session in `session` or `session_v2`, and its messages of the day replace the earlier ones in the same index at each read.
 `TokenUsageIndex.projects` and `hours` read today's cache after a reading; `rhythm` adds the hours `history` keeps for finished days (the `hours` table of `history.sqlite`; a file saved under older counting rules is dropped and read again once).
 Grok writes a turn's usage only when the turn completes, so the reader also tails `~/.grok/logs/unified.jsonl` for `shell.turn.inference_done` requests under their own label.
+The public Grok channel (1.0.116) writes those requests and the billing line of the subscription bar; Grok Build 2.0, an opt-in channel, writes neither, so there a turn counts when it completes and the row has no subscription bar.
 For each session, finished requests minus completed turns is the turn still running; the requests of a finished turn add up to that turn, so they add nothing, and a log rotated mid-session only undercounts.
 After each reading the menu writes `~/.local/state/yen/token-usage.json` (mode 0600) for `yen usage` and evaluates `TokenLimitAlerts`; neither runs in the test host.
 

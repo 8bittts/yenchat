@@ -154,6 +154,10 @@ Build this after `2.000` ships and before the first engine bump.
 - **Ask for 2 permissions in place of 3.** Apple's documents and the SDK say on-device recognition needs only the microphone.
   Build this after `2.000` ships, and land it after one live check with a real microphone on a Mac where the app was never granted that permission.
 
+### Compressed Codex records
+
+- **Count Codex rollouts that Codex has compressed.** YEN cannot read `.jsonl.zst`, which on one Mac left out 41% of the Codex tokens of the last 29 days and 85% of the last 89; days that YEN saves as they end are complete, and the fix needs a bundled zstd decoder.
+
 ### The zmx gap between `bind` and `listen`
 
 Build this after `2.000` ships, because it changes the zmx binary and its input id.
