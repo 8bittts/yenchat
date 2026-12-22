@@ -15,8 +15,8 @@ const view = readFileSync(
 	"utf8",
 );
 
-describe("focused-split frame events", () => {
-	test("watch only a surface that is still in the tree", () => {
+describe("what the terminal view hands to its split tree", () => {
+	test("the outline's frame events watch only a surface that is still in the tree", () => {
 		const start = view.indexOf(".onReceive(frameEvents.publisher(");
 		expect(start).toBeGreaterThan(0);
 		const call = view.slice(start, view.indexOf(")) {", start));
@@ -28,5 +28,15 @@ describe("focused-split frame events", () => {
 		expect(property).toBeGreaterThan(0);
 		const body = view.slice(property, view.indexOf("\n    }\n", property));
 		expect(body).toContain("viewModel.surfaceTree.contains(surface)");
+	});
+
+	// While the palette, the search field or a pane rename has the keyboard, no
+	// surface has SwiftUI focus. The pane and its header then read the last
+	// focused surface from the environment, so the pane in use does not dim.
+	test("the split tree gets the last focused surface", () => {
+		const start = view.indexOf("TerminalSplitTreeView(");
+		expect(start).toBeGreaterThan(0);
+		const modifiers = view.slice(start, view.indexOf(".onAppear", start));
+		expect(modifiers).toContain(".yenLastFocusedSurface(lastFocusedSurface)");
 	});
 });
