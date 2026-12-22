@@ -150,3 +150,40 @@ say("desk-gone", restored(-1910, 60, 1900, 1040))
 		"desk-gone 0,60,1800,1040",
 	]);
 }, 300_000);
+
+test("a new window steps down from the window it was opened from", () => {
+	const lines = run(
+		"cascade",
+		[
+			placement(),
+			`final class TerminalController {
+    static var all: [TerminalController] = []
+    let window: NSWindow?
+    init(_ window: NSWindow) { self.window = window; Self.all.append(self) }
+    static func open(from parent: NSWindow?) -> NSWindow {
+        let window = NSWindow(NSRect(x: 200, y: 200, width: 800, height: 600))
+        _ = TerminalController(window)
+        applyCascade(to: window, from: parent, hasFixedPos: false)
+        return window
+    }
+${declaration(`${inherited}/Features/Terminal/TerminalController.swift`, "static func applyCascade(").replace("private static", "static")}}`,
+		],
+		`
+let first = TerminalController.open(from: nil)
+say("first", first.frame)
+first.setFrameOrigin(NSPoint(x: -1500, y: 300))
+say("second", TerminalController.open(from: first).frame)
+say("third-from-first", TerminalController.open(from: first).frame)
+first.setFrameOrigin(NSPoint(x: 500, y: 300))
+say("moved-back", TerminalController.open(from: first).frame)
+say("first-stays", first.frame)
+`,
+	);
+	expect(lines).toEqual([
+		"first 200,200,800,600",
+		"second -1471,271,800,600",
+		"third-from-first -1442,242,800,600",
+		"moved-back 529,271,800,600",
+		"first-stays 500,300,800,600",
+	]);
+}, 300_000);
