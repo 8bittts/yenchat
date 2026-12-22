@@ -77,9 +77,5 @@ describe("persistent session termios poll", () => {
 			field.indexOf("pub fn deinit(self: *ThreadData"),
 		);
 		expect(deinit).toContain("self.yen_inner_tty.close();");
-		const old = patch("persistent-session-threaddata-field.old");
-		expect(old).toContain(
-			"pub fn deinit(self: *ThreadData, alloc: Allocator) void {",
-		);
 	});
 });

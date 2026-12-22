@@ -88,7 +88,7 @@ describe("[3a/5] build.zig drift normalizer", () => {
 			'normalize-overlay-buildzig.py" overlays/build.zig',
 		)[1];
 		expect(phase).toMatch(
-			/ERROR: upstream build\.zig changed outside[\s\S]*?exit 1/,
+			/ERROR: upstream build\.zig changed outside.*\n(?: {16}.*\n)*? {16}exit 1\n/,
 		);
 	});
 });

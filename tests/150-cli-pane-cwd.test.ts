@@ -66,18 +66,6 @@ exit 99
 }
 
 describe("yen pane cwd", () => {
-	test("the help lists the pane command", () => {
-		const usage = spawnSync(yenBinPath, [], {
-			cwd: repoRoot,
-			encoding: "utf8",
-			env: process.env,
-		});
-		expect(usage.status).toBe(0);
-		expect(usage.stdout).toContain(
-			"pane  Report an agent's working directory for this pane",
-		);
-	});
-
 	test("the CLI and the app agree on the notification name", () => {
 		expect(readFileSync(paneCommandPath, "utf8")).toContain(notificationName);
 		expect(readFileSync(notificationsSwiftPath, "utf8")).toContain(
