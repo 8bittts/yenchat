@@ -472,10 +472,35 @@ class TerminalViewContainer: NSView {
 		window?.invalidateRestorableState()
 	}
 
+	/// The other tabs of the window. Tabs share one frame, so one tab makes the room
+	/// and one gives it back, and each knows what was taken in case the others close.
+	private var otherTabs: [TerminalViewContainer] {
+		(window?.tabGroup?.windows ?? [])
+			.compactMap { $0.contentView as? TerminalViewContainer }
+			.filter { $0 !== self && $0.dockedSidebarHostingView != nil }
+	}
+
 	/// Once for each time the sidebar opens. Later moves and resizes are the user's.
 	private func makeRoomForDockedSidebarIfNeeded() {
-		guard dockedSidebarNeedsRoom, let window, window.isVisible else { return }
-		guard !window.yenIsEffectivelyFullscreen else { return }
+		guard dockedSidebarHostingView != nil else { return }
+		let others = otherTabs
+		if dockedSidebarNeedsRoom {
+			if let tab = others.first(where: { !$0.dockedSidebarNeedsRoom }) {
+				dockedSidebarWindowExpansion = tab.dockedSidebarWindowExpansion
+				dockedSidebarNeedsRoom = false
+			} else {
+				expandWindowForDockedSidebar()
+			}
+		}
+		guard !dockedSidebarNeedsRoom else { return }
+		for tab in others where tab.dockedSidebarNeedsRoom {
+			tab.dockedSidebarWindowExpansion = dockedSidebarWindowExpansion
+			tab.dockedSidebarNeedsRoom = false
+		}
+	}
+
+	private func expandWindowForDockedSidebar() {
+		guard let window, window.isVisible, !window.yenIsEffectivelyFullscreen else { return }
 		guard let visibleFrame = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
 		dockedSidebarNeedsRoom = false
 		guard let adjustment = DockedSidebarGeometry.expandedFrame(
@@ -489,9 +514,12 @@ class TerminalViewContainer: NSView {
 
 	private func reverseDockedSidebarWindowCompensationIfNeeded() {
 		guard let expansion = dockedSidebarWindowExpansion else { return }
-		guard let window else {
-			dockedSidebarWindowExpansion = nil
-			return
+		dockedSidebarWindowExpansion = nil
+		guard let window else { return }
+		if let selected = window.tabGroup?.selectedWindow, selected !== window { return }
+		for tab in otherTabs {
+			tab.dockedSidebarWindowExpansion = nil
+			tab.dockedSidebarNeedsRoom = true
 		}
 
 		let minWidth = max(window.minSize.width, 1)
@@ -502,7 +530,6 @@ class TerminalViewContainer: NSView {
 		)
 		window.setFrame(contractedFrame, display: true)
 		window.constrainToScreen()
-		dockedSidebarWindowExpansion = nil
 	}
 
 	private func updateFullscreenControls() {
