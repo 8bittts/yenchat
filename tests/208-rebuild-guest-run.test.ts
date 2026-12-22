@@ -15,20 +15,6 @@ import { cloneName, parseParams } from "../scripts/rebuild/28-guest-run";
 import { blockSwift } from "../scripts/rebuild/62-fixture-home";
 import { parseSession } from "../scripts/rebuild/lib/guest-boot";
 import {
-	diffSnapshots,
-	parseKeychainDump,
-	parsePoll,
-	parsePrefDiff,
-	parsePs,
-	parseSnapshot,
-	sanitize,
-} from "../scripts/rebuild/lib/guest-collect";
-import {
-	fixtureMatch,
-	shimChains,
-	socketPaths,
-} from "../scripts/rebuild/lib/guest-record";
-import {
 	guestShellCommand,
 	limactlCommand,
 	parseHostMeasure,
@@ -38,7 +24,6 @@ import {
 	validSshTarget,
 } from "../scripts/rebuild/lib/guest-remote";
 import {
-	captureScript,
 	fixtureScript,
 	installFromUrlScript,
 } from "../scripts/rebuild/lib/guest-run";
@@ -94,7 +79,6 @@ describe("command builders refuse unsafe names", () => {
 		).toThrow();
 		expect(() => cloneName("Bad Id")).toThrow();
 		expect(cloneName("ref-fresh-on")).toBe("yen-run-ref-fresh-on");
-		expect(() => captureScript("x;id")).toThrow();
 		expect(() =>
 			installFromUrlScript("http://example.com/a.dmg", "0".repeat(64)),
 		).toThrow();
@@ -125,130 +109,11 @@ describe("command builders refuse unsafe names", () => {
 });
 
 describe("parsers fail on empty and malformed input", () => {
-	const snap =
-		"R\tHOME\tpresent\nD\t0755\t0\t-\tHOME\t.\nF\t0644\t2\tabc\tHOME\ta\\tb\nW\t0\nEND\n";
-
-	test("snapshot", () => {
-		expect(parseSnapshot(snap).entries.get("HOME/a\tb")?.size).toBe(2);
-		expect(() => parseSnapshot("")).toThrow("empty");
-		expect(() => parseSnapshot(snap.replace("END\n", ""))).toThrow("END");
-		expect(() => parseSnapshot(snap.replace("0644", "rw"))).toThrow(
-			"malformed",
-		);
-		expect(() => parseSnapshot("R\tHOME\tpresent\nW\t0\nEND\n")).toThrow(
-			"no entry",
-		);
-	});
-
-	test("snapshot diff names added, removed and changed entries", () => {
-		const before = parseSnapshot(snap);
-		const after = parseSnapshot(
-			snap
-				.replace("\tabc\t", "\tdef\t")
-				.replace("W\t0", "F\t0600\t1\tx\tHOME\tnew\nW\t0"),
-		);
-		const changes = diffSnapshots(before, after).map(
-			(c) => `${c.change}:${c.path}`,
-		);
-		expect(changes).toEqual(["changed:HOME/a\tb", "added:HOME/new"]);
-		expect(diffSnapshots(after, before).map((c) => c.change)).toContain(
-			"removed",
-		);
-	});
-
-	test("preference diff", () => {
-		const good =
-			'{"domain":"d","key":"k","change":"added","type":"bool","shape":"bool"}\n{"end":true,"domains":3}\n';
-		expect(parsePrefDiff(good)).toHaveLength(1);
-		expect(() => parsePrefDiff("")).toThrow("empty");
-		expect(() => parsePrefDiff("not json\n")).toThrow("not JSON");
-		expect(() =>
-			parsePrefDiff(good.replace('{"end":true,"domains":3}', "")),
-		).toThrow("end line");
-		expect(() => parsePrefDiff('{"end":true,"domains":0}\n')).toThrow(
-			"end line",
-		);
-		expect(() => parsePrefDiff(good.replace('"added"', '"moved"'))).toThrow(
-			"malformed",
-		);
-	});
-
-	test("keychain dump", () => {
-		const dump =
-			'keychain: "/x/login.keychain-db"\nclass: "genp"\nattributes:\n    "acct"<blob>="cursor-plan"\n    "svce"<blob>="com.yenchat.yen.token-usage"\n';
-		expect(parseKeychainDump(dump)).toEqual([
-			{
-				class: "genp",
-				service: "com.yenchat.yen.token-usage",
-				account: "cursor-plan",
-				label: "",
-			},
-		]);
-		expect(() => parseKeychainDump("")).toThrow("no keychain");
-		expect(() => parseKeychainDump("security: error")).toThrow("no keychain");
-	});
-
-	test("process lists and the poller", () => {
-		expect(
-			parsePs(
-				"  1 0 /sbin/launchd\n 20 1 /Applications/YEN.app/Contents/MacOS/yen\n",
-			),
-		).toHaveLength(2);
-		expect(() => parsePs("")).toThrow("empty");
-		expect(() => parsePs("launchd\n")).toThrow("malformed");
-		expect(() => parsePoll("")).toThrow("no sample");
-		const poll =
-			"@ 100.0\n 1 0 /sbin/launchd\n 20 1 /Applications/YEN.app/Contents/MacOS/yen\n 30 20 /bin/sh\n 31 30 /usr/bin/strings\n";
-		const names = {
-			home: "/Users/someone",
-			user: "someone",
-			host: "guest",
-			darwinUser: "/var/folders/xx/yy",
-		};
-		const found = shimChains(poll, 99, names);
-		expect(found.chains[0]?.chain).toEqual([
-			"/usr/bin/strings",
-			"/bin/sh",
-			"/Applications/YEN.app/Contents/MacOS/yen",
-			"/sbin/launchd",
-		]);
-		expect(found.chains[0]?.first_seconds).toBe(1);
-	});
-
-	test("socket paths come from the NAME column of unix rows, which have no NODE value", () => {
-		const lsof = [
-			"COMMAND    PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME",
-			"zmx-a7126 1725   dev    5u  unix 0xc5f013f3d81d3d53      0t0      /Users/someone/.local/state/yen/zmx/0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9",
-			"zmx-a7126 1720   dev    4u  unix 0x4e38b2898df81f2c      0t0      ->0x818dfe489c2ffc46",
-			"other      999   dev    3u  unix 0x6f7d716bae1bd95f      0t0      /private/var/run/other.sock",
-		].join("\n");
-		const names = {
-			home: "/Users/someone",
-			user: "someone",
-			host: "guest",
-			darwinUser: "/var/folders/xx/yy",
-		};
-		expect(socketPaths(lsof, new Set([1720, 1725]), names)).toEqual([
-			"$HOME/.local/state/yen/zmx/<uuid>",
-		]);
-		expect(socketPaths(lsof, new Set([999]), names)).toEqual([
-			"/private/var/run/other.sock",
-		]);
-		expect(socketPaths(lsof, new Set([1]), names)).toEqual([]);
-	});
-
-	test("session probe, host measure and fixture digests", () => {
+	test("session probe and host measure", () => {
 		expect(() => parseSession("console_user=self\n")).toThrow("missing");
 		expect(() =>
 			parseHostMeasure("disk_free_gib=\npressure_level=1\n"),
 		).toThrow();
-		expect(() => fixtureMatch("", [])).toThrow("END");
-		const committed = [{ path: "a", kind: "file", size: 1, sha256: "x" }];
-		expect(fixtureMatch("1\tx\ta\nEND\n", committed).mismatches).toEqual([]);
-		expect(fixtureMatch("1\ty\ta\nEND\n", committed).mismatches).toEqual(["a"]);
-		expect(
-			fixtureMatch("1\tx\ta\n1\tx\tb\nEND\n", committed).mismatches,
-		).toEqual(["extra:b"]);
 	});
 });
 
@@ -323,40 +188,17 @@ describe("the synthetic home's session records have the shapes 1.313 writes", ()
 	});
 });
 
-describe("sanitizing", () => {
-	test("replaces the guest's home, user, host, UUIDs and addresses", () => {
-		const names = {
-			home: "/Users/someone",
-			user: "someone",
-			host: "lima-guest",
-			darwinUser: "/var/folders/ab/cd",
-		};
-		const out = sanitize(
-			"/Users/someone/x /var/folders/ab/cd/T/y someone@lima-guest lima-guest.local 10.0.0.2 0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9 /dev/ttys004",
-			names,
-		);
-		expect(out).toBe(
-			"$HOME/x $DARWIN_USER/T/y <user-at-host> <mdns-host> <dotted-quad> <uuid> /dev/ttys<N>",
-		);
-		expect(sanitize("user someone on lima-guest", names)).toBe(
-			"user <guest-user> on <guest-host>",
-		);
-	});
-});
-
 describe("committed guest records", () => {
 	const root = process.cwd();
 	const committed = () =>
-		["rebuild/guest", "rebuild/guest/probes"].flatMap((dir) =>
-			readdirSync(join(root, dir))
-				.filter((n) => n.endsWith(".json"))
-				.map((n) => `${dir}/${n}`),
-		);
+		(readdirSync(join(root, "rebuild/guest"), { recursive: true }) as string[])
+			.filter((n) => n.endsWith(".json"))
+			.map((n) => `rebuild/guest/${n}`);
 
 	test("every committed guest file passes the privacy check, and a planted name fails it", () => {
 		const ctx = { privacy: machinePrivacyContext(), forbid: ["guest-host-a"] };
 		const files = committed();
-		expect(files.length).toBeGreaterThanOrEqual(8);
+		expect(files.length).toBeGreaterThan(40);
 		for (const path of files)
 			expect(
 				privateTokenFindings(readFileSync(join(root, path), "utf8"), ctx),

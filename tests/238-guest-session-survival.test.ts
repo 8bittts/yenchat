@@ -12,7 +12,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { checkReport, restoredOf } from "../scripts/rebuild/39-guest-survival";
-import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
 import {
 	counterSeries,
 	endAppScript,
@@ -534,59 +533,24 @@ describe("every declared run has one committed record", () => {
 	});
 });
 
-describe("the other readers of the probes folder skip a survival record by its kind", () => {
+describe("the survival records are found by their kind", () => {
 	const root = join(temp, "readers");
 	const dir = join(root, "rebuild/guest/probes");
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(
-		join(dir, "pr-control.json"),
-		JSON.stringify({ probe: "control", installer_seen: false, probe_exit: 0 }),
-	);
-	writeFileSync(
-		join(dir, "sh-on.json"),
-		JSON.stringify({
-			id: "sh-on",
-			probe: "app-shell-on",
-			app: { source: "release" },
-			installer_seen: false,
-			probe_exit: 0,
-		}),
-	);
-	writeFileSync(
-		join(dir, "ar-on.json"),
-		JSON.stringify({
-			id: "ar-on",
-			probe: "app-replies-on",
-			installer_seen: false,
-			probe_exit: 0,
-		}),
+		join(dir, "other.json"),
+		JSON.stringify({ id: "other", probe: "sv-same" }),
 	);
 	writeFileSync(
 		join(dir, "sv-same.json"),
 		JSON.stringify({ ...upgradeRecord(), id: "sv-same", probe: "sv-same" }),
 	);
-	writeFileSync(
-		join(dir, "sv-shell.json"),
-		JSON.stringify({
-			kind: SURVIVAL_KIND,
-			id: "sv-shell",
-			probe: "app-shell-on",
-			app: { source: "release" },
-		}),
-	);
-
-	test("96's reference records, which match by the probe name", () => {
-		expect(readRecords(root).on?.path).toBe("rebuild/guest/probes/ar-on.json");
-	});
 	test("39 reads only records of its kind", () => {
 		expect(
 			readSurvivalRecords(root)
 				.map((f) => f.path)
 				.sort(),
-		).toEqual([
-			"rebuild/guest/probes/sv-same.json",
-			"rebuild/guest/probes/sv-shell.json",
-		]);
+		).toEqual(["rebuild/guest/probes/sv-same.json"]);
 	});
 });
 

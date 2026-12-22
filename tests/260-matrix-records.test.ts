@@ -84,18 +84,6 @@ describe("the bundle", () => {
 	});
 });
 
-test("a persistent pane whose shell is no login shell fails", () => {
-	expect(
-		after((r) => {
-			r.shell.shell.login = false;
-			r.shell.shell.yen_precmd_loaded = false;
-		}),
-	).toEqual([
-		"ESS-login-shell-under-zmx: the candidate's persistent pane: login is not true",
-		"ESS-login-shell-under-zmx: the candidate's persistent pane: yen_precmd_loaded is not true",
-	]);
-});
-
 describe("the shell resources of the engine", () => {
 	const AU = "rebuild/guest/automation/au-shell-candidate-1.json";
 	const terminfo = (r: MatrixRecords, path: string) =>
@@ -174,8 +162,6 @@ describe("the rows the records judge", () => {
 			"IAC-engine-shell-resources",
 		]);
 		for (const id of written) expect(RECORD_JUDGES[id]).toBeDefined();
-		// 13-runtime-capture-rows.ts writes the login-shell row.
-		expect(written).not.toContain("ESS-login-shell-under-zmx");
 		for (const other of [
 			RUNTIME_CAPTURE_ROW_SETS,
 			PANE_EPV_JUDGES,

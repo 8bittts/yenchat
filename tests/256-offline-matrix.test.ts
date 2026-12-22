@@ -266,13 +266,13 @@ describe("the committed record", () => {
 
 	test("keeps the finding of a row whose record fails, and counts that row once", () => {
 		const broken = structuredClone(readMatrixRecords(root));
-		broken.shell.shell.login = false;
+		broken.machos = [];
 		const v = offlineVerdict(root, broken);
 		expect(v.findings).toContain(
-			"ESS-login-shell-under-zmx: the candidate's persistent pane: login is not true",
+			"IAC-bundle-arm64-only: no code of the candidate was read",
 		);
-		expect(v.recorded).toContain("ESS-login-shell-under-zmx");
-		expect(v.onCandidate).not.toContain("ESS-login-shell-under-zmx");
+		expect(v.recorded).toContain("IAC-bundle-arm64-only");
+		expect(v.onCandidate).not.toContain("IAC-bundle-arm64-only");
 		expect(v.noProduct.filter((id) => v.recorded.includes(id))).toEqual([]);
 	});
 

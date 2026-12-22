@@ -1,15 +1,10 @@
-// A locally built app for the guest app probes (`_docs/16-rebuild.md` →
-// Reference runs in the guest). `28-guest-run.ts --probe app-* --built <54
-// work folder>` installs the tracked host bundle that `54-tracked-build.ts`
-// built in place of the downloaded release, so a fix on `main` runs in the
-// guest before it ships. `--built <tar>` installs the candidate instead
-// (`builtFromTar`): the tar and its manifest must be those of the signed copy
-// that the receipt names (`signed-candidate.ts`).
+// The candidate as a guest run installs it. `builtFromTar` takes the signed
+// copy that the receipt names (`signed-candidate.ts`): the tar's digest, its
+// manifest and the tree's host inputs must match before anything is packed.
 //
-// The bundle is only read on this Mac: its stamp, its Info.plist through
-// `plutil`, and its executable's bytes. It is packed once per scratch folder,
-// sent through the SSH target into the clone, and checked by digest there.
-// `fixProofFindings` judges the committed records of one fix proof.
+// The bundle is only read on this Mac: its Info.plist through `plutil`, and its
+// executable's bytes. It is packed once per scratch folder, sent through the SSH
+// target into the clone, and checked by digest there.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -27,13 +22,10 @@ import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { unregisterUnder } from "./app-registration";
 import type { CandidateIdentity } from "./candidate-builds";
 import { bundleManifest } from "./candidate-root-build";
-import { APP_PROBES } from "./guest-run";
-import { type HostInputs, hostInputs, workInputs } from "./host-inputs";
+import { type HostInputs, hostInputs } from "./host-inputs";
 import { signedCandidate } from "./signed-candidate";
 
 export const BUILT_CONFIGURATION = "ReleaseLocal";
-/** The app bundle a `54 --config ReleaseLocal --action build` leaves in its work folder. */
-export const BUILT_APP = `dd/Build/Products/${BUILT_CONFIGURATION}/YEN.app`;
 /**
  * Paths only the fixed executable holds: the developer-tools folders that
  * `DeveloperToolAvailability` tests before git starts
@@ -80,25 +72,6 @@ function plistValue(plist: string, key: string): string {
 /** How many of `literals` occur in `bytes`. */
 export function literalCount(bytes: Buffer, literals: string[]): number {
 	return literals.filter((l) => bytes.includes(Buffer.from(l, "utf8"))).length;
-}
-
-/**
- * The built bundle of a `54` work folder, packed as a gzipped tar without
- * extended attributes. Throws when the folder's stamp is not this tree's
- * host inputs (`workInputs`), when the app is missing, or when its
- * executable lacks the fix. The archive and its sidecar are written once to
- * `scratch` and reused while the sidecar names the same inputs and commit.
- */
-export function builtBundle(
-	root: string,
-	work: string,
-	scratch: string,
-): BuiltBundle {
-	const inputs = workInputs(root, work, BUILT_CONFIGURATION);
-	const app = join(work, BUILT_APP);
-	if (!lstatSync(app, { throwIfNoEntry: false })?.isDirectory())
-		throw new Error(`${app}: no built app in the work folder`);
-	return packApp(app, appFacts(app, inputs), scratch);
 }
 
 /** What the record names of a bundle; throws when its executable lacks the fix. */
@@ -188,6 +161,7 @@ export function builtFromTar(
 	scratch: string,
 	build: CandidateIdentity = signedCandidate(root),
 	now: HostInputs = hostInputs(root),
+	unregister: (dir: string) => unknown = unregisterUnder,
 ): BuiltBundle {
 	if (!lstatSync(tar, { throwIfNoEntry: false })?.isFile())
 		throw new Error(`${tar}: no such tar`);
@@ -230,7 +204,7 @@ export function builtFromTar(
 		};
 		return packApp(app, base, scratch);
 	} finally {
-		unregisterUnder(unpack);
+		unregister(unpack);
 		rmSync(unpack, { recursive: true, force: true });
 	}
 }
@@ -291,182 +265,3 @@ export function checkBuiltInstall(
 }
 
 // ------------------------------------------------------------ the fix proof
-
-/** The fields of a committed probe record the fix proof reads. */
-export interface ProbeRecord {
-	id: string;
-	probe: string;
-	installer_seen: boolean;
-	/** Seconds after the launch at which the dialog was first seen. */
-	installer_seen_seconds?: number | null;
-	install_requests_from_app?: number;
-	/** The folder the probe names for the pane; the watch step's `prompt_folders` marker is what the guest saw. */
-	pane_folder?: string;
-	/** `probe` is what the probe names, `mode` what the guest read back before the launch. */
-	sidebar?: { mode?: string | null; probe?: string };
-	/** Each guest step with the key-value lines it printed. */
-	steps?: { name: string; markers: Record<string, string> }[];
-	watch_seconds?: number;
-	app?: {
-		alive_at_end?: string;
-		pane_shell?: string;
-		sha256?: string;
-		source?: string;
-		crash_yencrash?: number;
-		crash_ips?: number;
-	};
-	built?: BuiltRecord;
-	cli_calls?: number;
-	prompts?: number;
-}
-
-/** The records of one fix proof, by role. */
-export interface FixProof {
-	/** `/usr/bin/true`: must show no dialog. */
-	control: ProbeRecord;
-	/** The `/usr/bin/git` shim alone: must show the dialog. */
-	shim: ProbeRecord;
-	/** The built app's probes: each must run to the end with a pane and show no dialog. */
-	built: ProbeRecord[];
-	/** The release's docked-sidebar probe: must show the dialog again. */
-	release: ProbeRecord;
-	/** The release digest the release probe must have installed. */
-	releaseSha256: string;
-}
-
-/** The app probes the built app must pass. */
-export const FIX_PROOF_PROBES = ["app-home", "app-repo", "app-repo-sidebar"];
-
-/** Each rule a built-app probe must meet, with the reason it states when broken. */
-const BUILT_RULES: [string, (r: ProbeRecord) => boolean][] = [
-	["not a built-app probe", (r) => r.app?.source === "built" && !!r.built],
-	["the built app opened the dialog", (r) => !r.installer_seen],
-	[
-		"the log names install requests from the app",
-		(r) => r.install_requests_from_app === 0,
-	],
-	[
-		"the app did not live to the end of the watch",
-		(r) => r.app?.alive_at_end === "yes",
-	],
-	["the app had no pane shell", (r) => r.app?.pane_shell === "yes"],
-	[
-		"the pane never reached its first prompt",
-		(r) => (r.prompts ?? 0) > 0 && (r.cli_calls ?? 0) > 0,
-	],
-	[
-		"the guest holds a crash record",
-		(r) => r.app?.crash_yencrash === 0 && r.app?.crash_ips === 0,
-	],
-	[
-		"the built executable lacks the fix",
-		(r) => r.built?.fix_literals === FIX_LITERALS.length,
-	],
-];
-
-function builtFindings(r: ProbeRecord): string[] {
-	return BUILT_RULES.filter(([, ok]) => !ok(r)).map(
-		([reason]) => `${r.id}: ${reason}`,
-	);
-}
-
-/** What the record's step `step` printed for `key`. */
-function marker(r: ProbeRecord, step: string, key: string): string | undefined {
-	return r.steps?.find((s) => s.name === step)?.markers[key];
-}
-
-/**
- * Why an app probe's pane and sidebar are not the ones its probe names. The
- * guest saw both: the folder of each prompt during the watch, and the
- * sidebar preference it read back before the launch.
- */
-function sceneFindings(r: ProbeRecord): string[] {
-	const spec = APP_PROBES[r.probe];
-	if (!spec) return [];
-	const out: string[] = [];
-	if (
-		r.pane_folder !== spec.folder ||
-		marker(r, "app-watch", "prompt_folders") !== `${spec.folder},`
-	)
-		out.push(
-			`${r.id}: the pane's prompts were not all in the ${spec.folder} folder`,
-		);
-	const mode = spec.sidebar === "persistent" ? "persistent" : "unset";
-	if (r.sidebar?.probe !== spec.sidebar || r.sidebar?.mode !== mode)
-		out.push(`${r.id}: the tab sidebar preference was not ${mode}`);
-	return out;
-}
-
-/**
- * Why the records are not runs on one guest system. A built app opens no
- * dialog on a guest that has the developer tools, so "no dialog" counts only
- * on the system where the git shim and the release opened it: every record
- * names one macOS build, and the app probes one `/usr/bin/git`.
- */
-function systemFindings(proof: FixProof): string[] {
-	const apps = [...proof.built, proof.release];
-	const builds = new Set(
-		[proof.control, proof.shim, ...apps].map((r) =>
-			marker(r, "identify", "build"),
-		),
-	);
-	const gits = new Set(
-		apps.map((r) => marker(r, "system-tools", "git_sha256")),
-	);
-	const one = (set: Set<string | undefined>) =>
-		set.size === 1 && !set.has(undefined);
-	return one(builds) && one(gits)
-		? []
-		: ["the records do not name one guest system"];
-}
-
-/** Why the release's docked-sidebar probe does not show the dialog the built app must not show. */
-function releaseFindings(rel: ProbeRecord, releaseSha256: string): string[] {
-	const out: string[] = [];
-	if (
-		rel.probe !== "app-repo-sidebar" ||
-		rel.app?.source === "built" ||
-		rel.app?.sha256 !== releaseSha256
-	)
-		out.push(`${rel.id}: not the release's docked-sidebar probe`);
-	if (!rel.installer_seen || !((rel.install_requests_from_app ?? 0) > 0))
-		out.push(
-			`${rel.id}: the release showed no dialog, so "no dialog" may be a dead watcher`,
-		);
-	return [...out, ...sceneFindings(rel)];
-}
-
-/** Why the records do not prove the fix, or an empty list. */
-export function fixProofFindings(proof: FixProof): string[] {
-	const out: string[] = [];
-	if (proof.control.probe !== "control" || proof.control.installer_seen)
-		out.push(
-			`${proof.control.id}: the control must be /usr/bin/true with no dialog`,
-		);
-	if (proof.shim.probe !== "git" || !proof.shim.installer_seen)
-		out.push(
-			`${proof.shim.id}: the git shim control saw no dialog, so the watcher is not proven`,
-		);
-	const probes = proof.built.map((r) => r.probe).sort();
-	if (JSON.stringify(probes) !== JSON.stringify([...FIX_PROOF_PROBES].sort()))
-		out.push(
-			`built probes are ${probes.join(",")}, not ${FIX_PROOF_PROBES.join(",")}`,
-		);
-	// A watch that ends before the release shows the dialog proves nothing.
-	const shown =
-		proof.release.installer_seen_seconds ?? Number.POSITIVE_INFINITY;
-	for (const r of proof.built) {
-		out.push(...builtFindings(r), ...sceneFindings(r));
-		if (!((r.watch_seconds ?? 0) > shown))
-			out.push(`${r.id}: the watch ended before the release showed the dialog`);
-	}
-	const archives = new Set(proof.built.map((r) => r.built?.archive_sha256));
-	const inputs = new Set(proof.built.map((r) => r.built?.host_inputs.sha256));
-	if (archives.size !== 1 || inputs.size !== 1)
-		out.push("the built probes did not install one archive of one build");
-	return [
-		...out,
-		...releaseFindings(proof.release, proof.releaseSha256),
-		...systemFindings(proof),
-	];
-}

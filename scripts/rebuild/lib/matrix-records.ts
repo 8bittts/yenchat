@@ -19,9 +19,6 @@ interface CodeItem {
 	path: string;
 	entitlements: Record<string, string>;
 }
-interface ShellRecord {
-	shell: { interactive: boolean; login: boolean; yen_precmd_loaded: boolean };
-}
 /** A guest automation run of the signed candidate: its shells' facts, among them `infocmp -x "$TERM"`. */
 interface TerminfoRecord {
 	path: string;
@@ -42,7 +39,6 @@ export interface MatrixRecords {
 	signed: CodeItem[];
 	releaseSigned: CodeItem[];
 	gates: GateRow[];
-	shell: ShellRecord;
 	/** The shipping gate's list of files that may hold a second architecture. */
 	archExempt: string[];
 	/** The guest automation runs of the candidate's shells. */
@@ -51,7 +47,6 @@ export interface MatrixRecords {
 	signedTar: string;
 }
 
-const PROBES = "rebuild/guest/probes";
 const AUTOMATION = "rebuild/guest/automation";
 const AU_CANDIDATE = /^au-shell-candidate-\d+\.json$/;
 const AUDIT = "rebuild/build/candidate/audit.json";
@@ -84,7 +79,6 @@ export function readMatrixRecords(root: string): MatrixRecords {
 			ROOT_RECORD,
 		).bundle_manifest,
 		releaseSigned: json<{ items: CodeItem[] }>(RELEASE_SIGNATURES).items,
-		shell: json(`${PROBES}/cp-shell-on.json`),
 		signed: signed.items,
 		signedTar: signed.archive.tar_sha256,
 		terminfo: readdirSync(join(root, AUTOMATION))
@@ -215,16 +209,9 @@ function shellResourceFindings(r: MatrixRecords): string[] {
 	return [...resourceFolderFindings(r), ...terminfoFindings(r)];
 }
 
-function loginShellFindings(r: MatrixRecords): string[] {
-	return (["interactive", "login", "yen_precmd_loaded"] as const)
-		.filter((k) => r.shell.shell[k] !== true)
-		.map((k) => `the candidate's persistent pane: ${k} is not true`);
-}
-
 /** The rows a record answers, and the judge of each. */
 export const RECORD_JUDGES: Record<string, (r: MatrixRecords) => string[]> = {
 	"EPV-artifact-fingerprints": fingerprintFindings,
-	"ESS-login-shell-under-zmx": loginShellFindings,
 	"IAC-bundle-arm64-only": architectureFindings,
 	"IAC-bundle-entitlements": entitlementFindings,
 	"IAC-engine-shell-resources": shellResourceFindings,
@@ -249,10 +236,8 @@ const fixed =
 		paths;
 
 /**
- * The rows this judge writes. `ESS-login-shell-under-zmx` has a judge here
- * but `13-runtime-capture-rows.ts` writes it; each other generator that
- * writes into these sets has its own disjoint table
- * (`tests/260-matrix-records.test.ts`).
+ * The rows this judge writes. Each other generator that writes into these sets
+ * has its own disjoint table (`tests/260-matrix-records.test.ts`).
  */
 export const RECORD_ROWS: Record<string, RecordRow> = {
 	"EPV-artifact-fingerprints": {

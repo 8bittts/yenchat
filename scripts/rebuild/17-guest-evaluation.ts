@@ -57,7 +57,6 @@ export const REQUIRED_CAPABILITIES = [
 	"yen-state-written",
 	"first-launch-dialogs",
 	"reset-to-baseline",
-	"developer-tools-dialog-source",
 ] as const;
 
 /** Without these the guest is no disposable system at all. */

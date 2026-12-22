@@ -331,28 +331,6 @@
 			"name": "linked-engines"
 		},
 		{
-			"description": "One row per terminal query of the app-reply comparison: the 1.313 release's reply with sessions off and with sessions on, and each difference's cause (scripts/rebuild/96-app-replies.ts).",
-			"enums": {
-				"result": [
-					"equal",
-					"explained",
-					"finding"
-				]
-			},
-			"fields": [
-				"asks",
-				"causes",
-				"query",
-				"reply_off",
-				"reply_on",
-				"result"
-			],
-			"file": "rows/app-query-replies.jsonl",
-			"id_prefix": "AQR",
-			"kind": "record",
-			"name": "app-query-replies"
-		},
-		{
 			"description": "One row per transition and fact of the session-survival runs in the guest: app, daemon, shell, trap, counter and client before and after an in-place replacement (scripts/rebuild/39-guest-survival.ts).",
 			"enums": {
 				"expect": [

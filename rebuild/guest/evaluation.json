@@ -160,7 +160,7 @@
 			"evidence": "executed",
 			"id": "first-launch-dialogs",
 			"needs_person": true,
-			"observed": "after YEN launched the guest listed a universalAccessAuthWarn window (461x181, the Accessibility permission prompt) and an Install Command Line Developer Tools window (see developer-tools-dialog-source); no script answers either, and no TCC change was made",
+			"observed": "after YEN launched the guest listed a universalAccessAuthWarn window (461x181, the Accessibility permission prompt) and an Install Command Line Developer Tools window; no script answers either, and no TCC change was made",
 			"result": "failed"
 		},
 		{
@@ -168,13 +168,6 @@
 			"id": "reset-to-baseline",
 			"needs_person": false,
 			"observed": "limactl clone of the stopped instance took 1 s and 0 MiB of host disk (APFS clone) and got its own VZ machine identifier; the clone started (boot-script race, then kickstart), logged in unlocked with caffeinate running, macOS 27.2, 13 mounts and no YEN app or preferences; its run used about 248 MiB, stop took 7 s, and delete took under 1 s and freed the 248 MiB",
-			"result": "worked"
-		},
-		{
-			"evidence": "executed",
-			"id": "developer-tools-dialog-source",
-			"needs_person": false,
-			"observed": "in a fresh clone, with no developer-tool shim run by the test, the window list showed 0 Install Command Line Developer Tools windows before launch and after install and 1 within 30 s of launching YEN 1.313; the unified log names the requester as /usr/bin/strings, started three times by three short-lived parents that had exited and whose names the log keeps private; YEN's tree then held only login, zmx and zsh, and no tracked source or bundled script calls strings; the caller is unidentified and passes to the capture slice; the guest reference runs then identified it: the shell integration runs the bundled yen ide detect at the first prompt, which runs the python3 shim in a folder with no project marker (probe-ide-detect opened the dialog in 1.6 s, probe-python3 in 0.2 s, probe-control never, and a 1.313 run with shell-integration = none showed none)",
 			"result": "worked"
 		}
 	],
