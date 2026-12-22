@@ -257,7 +257,7 @@ Turning it off reveals the system wallpaper and keeps assignments for the next e
 A wallpaper that plays with the switch off belongs to another app or to another YEN process.
 Open YEN at Login remains the single startup control.
 Both features default to off and a successful Reset All Settings switches both off.
-Reset All Settings also removes the saved Cursor key (`TokenPlanConnection.reset`) and the token menu’s layout and display choices (`TokenMenuDisplay.reset`), and it turns Limit Alerts back on with no alerted windows (`TokenLimitAlerts.reset`).
+Reset All Settings also removes the saved Cursor key (`TokenPlanConnection.reset`), YEN’s block in the Claude Code statusline script (`ClaudePlanLimitsPreference.reset`), and the token menu’s layout and display choices (`TokenMenuDisplay.reset`), and it turns Limit Alerts back on with no alerted windows (`TokenLimitAlerts.reset`).
 
 ### Settings hitch benchmark
 

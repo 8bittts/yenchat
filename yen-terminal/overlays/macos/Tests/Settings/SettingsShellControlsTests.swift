@@ -47,6 +47,30 @@ struct SettingsShellControlsTests {
         }
     }
 
+    @Test func resetAllSettingsTakesTheBlockOutOfTheClaudeStatusLine() throws {
+        try withIsolatedShellControlsContext { controller, _ in
+            let home = FileManager.default.temporaryDirectory.appendingPathComponent("reset-" + UUID().uuidString)
+            let claude = home.appendingPathComponent(".claude")
+            try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+            ClaudePlanLimitsPreference.scriptHome = home
+            defer {
+                ClaudePlanLimitsPreference.scriptHome = nil
+                try? FileManager.default.removeItem(at: home)
+            }
+            let settings = #"{"statusLine":{"type":"command","command":"bash ~/.claude/statusline.sh"}}"#
+            try settings.write(to: claude.appendingPathComponent("settings.json"), atomically: true, encoding: .utf8)
+            let script = claude.appendingPathComponent("statusline.sh")
+            let original = "input=$(cat)\nprintf '%s' \"$input\"\n"
+            try original.write(to: script, atomically: true, encoding: .utf8)
+            try TokenClaudeLimits.install(home: home)
+            #expect(TokenClaudeLimits.state(home: home) == .active)
+
+            controller.resetAllSettingsToDefaultsForTesting()
+
+            #expect(try String(contentsOf: script, encoding: .utf8) == original)
+        }
+    }
+
     @Test func resetAllSettingsRestoresTheSettingsKeptOutsideTheConfigFile() throws {
         try withIsolatedShellControlsContext { controller, _ in
             let defaults = UserDefaults.standard

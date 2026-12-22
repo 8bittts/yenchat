@@ -1763,6 +1763,7 @@ final class SettingsController: PermissionRefreshing {
                     DesktopExtras.shared.setUsage(false)
                     TokenMenuDisplay.reset()
                     TokenPlanConnection.reset()
+                    ClaudePlanLimitsPreference.reset()
                     TokenLimitAlerts.reset()
                     DesktopExtras.shared.setWallpaper(false)
                     try? TerminalBackgroundImageStore.cleanupManagedImages()

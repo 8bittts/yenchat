@@ -105,6 +105,15 @@ struct LimitAlertsPreference: View {
 /// removes YEN's marked block in that script (`TokenClaudeLimits`). The script is the state.
 /// While the block is there, the token menu also asks Claude Code for usage (`TokenClaudeUsage`).
 struct ClaudePlanLimitsPreference: View {
+    /// The home folder whose script the row changes. A test host starts with none,
+    /// so a suite never edits the script of the person who runs it.
+    static var scriptHome: URL? = isRunningUnderXCTest() ? nil : FileManager.default.homeDirectoryForCurrentUser
+
+    /// Reset All Settings takes YEN's block out of the script.
+    static func reset() {
+        if let scriptHome { try? TokenClaudeLimits.uninstall(home: scriptHome) }
+    }
+
     private let home = FileManager.default.homeDirectoryForCurrentUser
     @State private var state = TokenClaudeLimits.State.unavailable
     @State private var failed = false
