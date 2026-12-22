@@ -3,9 +3,43 @@
 # Runs comprehensive verification AFTER build but BEFORE git commit.
 # Outputs compact summary on success, details on failure.
 #
-# Usage: ./scripts/05-detect-failures.sh
+# Usage: ./scripts/05-detect-failures.sh [--app <YEN.app> --commit <commit>]
+#   Give the two options that finalize-build.sh signed the app with. Without
+#   them the app is the host build of HEAD (scripts/lib/host-app.sh).
 
 set -euo pipefail
+
+DETECT_APP=""
+DETECT_COMMIT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --app)
+            [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: --app needs a path" >&2; exit 1; }
+            DETECT_APP="$2"
+            shift 2
+            ;;
+        --commit)
+            [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: --commit needs a commit" >&2; exit 1; }
+            DETECT_COMMIT="$2"
+            shift 2
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            exit 1
+            ;;
+    esac
+done
+if [ -n "$DETECT_APP" ]; then
+    if [ -z "$DETECT_COMMIT" ]; then
+        echo "ERROR: --app needs --commit, the commit the app was built from" >&2
+        exit 1
+    fi
+    if [ ! -d "$DETECT_APP" ]; then
+        echo "ERROR: --app: no app at $DETECT_APP" >&2
+        exit 1
+    fi
+    DETECT_APP="$(cd "$DETECT_APP" && pwd -P)"
+fi
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$REPO_ROOT/scripts/lib/gate-receipt.sh"
@@ -410,7 +444,7 @@ VERSION_FILENAME=""
 DMG_FILENAME=""
 VERSION_SIG="$REPO_ROOT/public/stable/version.sig"
 APPCAST_XML="$REPO_ROOT/public/stable/appcast.xml"
-BUILT_APP="$YEN_HOST_APP"
+BUILT_APP="${DETECT_APP:-$YEN_HOST_APP}"
 INFO_PLIST="$BUILT_APP/Contents/Info.plist"
 ## CLI_ENTRYPOINT / APP_INTENTS_PERMISSION_POLICY — only needed by privileged surface check (now in 03)
 EXPECTED_BUNDLE_ID=""
@@ -469,6 +503,9 @@ if [ ! -d "$BUILT_APP" ]; then
 else
     INFO_PLIST="$BUILT_APP/Contents/Info.plist"
     RESOURCES="$BUILT_APP/Contents/Resources"
+
+    EXPECTED_COMMIT=$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${DETECT_COMMIT:-HEAD}^{commit}" || true)
+    APP_COMMIT_ISSUE=$(yen_app_commit_matches "$BUILT_APP" "$EXPECTED_COMMIT" 2>&1) || fail "$APP_COMMIT_ISSUE"
 
     # Main binary exists and meets the architecture, platform and macOS floor
     MAIN_BINARY="$BUILT_APP/Contents/MacOS/yen"
@@ -966,6 +1003,12 @@ if [ -f "$RELEASE_DMG" ] && [ -n "$DMG_FILENAME" ]; then
     if ! STAPLER_DMG_OUTPUT=$(xcrun stapler validate "$RELEASE_DMG" 2>&1); then
         fail "DMG stapler validate failed: $(summarize_output "$STAPLER_DMG_OUTPUT")"
     fi
+
+    # The checks above and below read $BUILT_APP; users install the app of the image.
+    if [ -d "$BUILT_APP" ]; then
+        IMAGE_APP_OUTPUT=$(release_image_app_issue "$RELEASE_DMG" "$BUILT_APP") || fail "DMG: $IMAGE_APP_OUTPUT"
+        IMAGE_APP_RECEIPT=$(sed -n 's/^RAN|release-image-app|cdhash=/image_app=/p' <<< "$IMAGE_APP_OUTPUT")
+    fi
 fi
 
 # DMG layout/structure verification gate.
@@ -1046,9 +1089,7 @@ if [ -d "$BUILT_APP" ]; then
     grep -q "flags=.*runtime" <<< "$CODESIGN_OUTPUT" || fail "Hardened runtime not enabled"
     grep -q "Timestamp=" <<< "$CODESIGN_OUTPUT" || fail "No timestamp on signature"
 
-    # Verify entitlements (required for microphone, speech recognition)
-    ENTITLEMENTS_OUTPUT=$(codesign -d --entitlements - "$BUILT_APP" 2>&1 || echo "")
-    grep -q "audio-input" <<< "$ENTITLEMENTS_OUTPUT" || fail "Missing audio-input entitlement"
+    ENTITLEMENTS_ISSUE=$(app_entitlements_issue "$BUILT_APP" "$YEN_HOST_ENTITLEMENTS") || fail "$ENTITLEMENTS_ISSUE"
 
     # A bare `if [ -d ]` with no else reported "Sparkle signed" for a bundle that
     # has no Sparkle at all — an app that cannot auto-update, and one that fails
@@ -1094,7 +1135,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran security "signed_payloads=$(codesign -dv "$BUILT_APP" 2>&1 | grep -c . || true) checks=4"
+gate_unit_ran security "${IMAGE_APP_RECEIPT:-image_app=unchecked} signed_payloads=$(codesign -dv "$BUILT_APP" 2>&1 | grep -c . || true) checks=4"
 
 # Check 3: Critical Files
 # ============================================================================

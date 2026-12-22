@@ -1,6 +1,8 @@
 #!/bin/bash
 # mount-utils.sh — shared helpers for cleaning up stale YEN DMG mounts
 
+# `hdiutil info` names an image once, then its partitions one a line; the mount
+# point is the last tab-separated column of the partition's line.
 detach_stale_yen_mounts() {
     hdiutil info 2>/dev/null | awk '
         /^image-path[[:space:]]*:/ {
@@ -9,9 +11,9 @@ detach_stale_yen_mounts() {
             is_yen_dmg = (tolower(image_path) ~ /\/yen[^\/]*\.dmg$/)
             next
         }
-        /^mount-point[[:space:]]*:/ {
-            mount_point = $0
-            sub(/^mount-point[[:space:]]*:[[:space:]]*/, "", mount_point)
+        /^\/dev\/disk/ {
+            count = split($0, columns, "\t")
+            mount_point = columns[count]
             if (is_yen_dmg && mount_point ~ /^\/Volumes\/YEN( [0-9]+)?$/) {
                 print mount_point
             }

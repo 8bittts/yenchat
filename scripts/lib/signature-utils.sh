@@ -203,3 +203,48 @@ assert_arm64_only_binary() {
     [ -f "$binary_path" ] || return 1
     [ "$(lipo -archs "$binary_path" 2>/dev/null || echo "")" = "arm64" ]
 }
+
+# app_entitlements_issue <app> <entitlements file>: the signed app has exactly
+# the entitlements of the file. A build before its release signature also has
+# development ones, which no release may ship.
+app_entitlements_issue() {
+    local expected actual
+    expected=$(plutil -convert json -r -o - "$2" 2>/dev/null) || expected=""
+    actual=$(codesign -d --entitlements - --xml "$1" 2>/dev/null | plutil -convert json -r -o - - 2>/dev/null) || actual=""
+    if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
+        echo "the app's entitlements are not those of $(basename "$2")"
+        return 1
+    fi
+    echo "RAN|app-entitlements|count=$(grep -c '" : ' <<< "$actual")"
+}
+
+app_cdhash() {
+    codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'
+}
+
+# release_image_app_issue <dmg> <app>: the image holds that app. The code hash
+# covers the seal over every file, and the strict check compares the files of
+# the image with it.
+release_image_app_issue() {
+    local mount image_app out shipped checked status=1
+    mount=$(mktemp -d "${TMPDIR:-/tmp}/yen-release-image.XXXXXX") || return 1
+    if ! out=$(hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "$1" 2>&1); then
+        rmdir "$mount"
+        echo "could not mount $(basename "$1"): $out"
+        return 1
+    fi
+    image_app="$mount/YEN.app"
+    checked=$(app_cdhash "$2") || checked=""
+    shipped=$(app_cdhash "$image_app") || shipped=""
+    if ! out=$(codesign --verify --deep --strict "$image_app" 2>&1); then
+        echo "the app in the image has no valid signature: $out"
+    elif [ -z "$shipped" ] || [ "$shipped" != "$checked" ]; then
+        echo "the image holds another app than the one checked: ${shipped:-no hash}, not ${checked:-no hash}"
+    else
+        echo "RAN|release-image-app|cdhash=$shipped"
+        status=0
+    fi
+    hdiutil detach "$mount" -force >/dev/null 2>&1 || { echo "could not detach $mount"; return 1; }
+    rmdir "$mount" 2>/dev/null || true
+    return "$status"
+}

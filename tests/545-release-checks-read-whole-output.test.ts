@@ -194,7 +194,7 @@ test("gate 05 refuses a forbidden word before a long rest, and sees a required o
 	);
 	put(
 		"bin/codesign",
-		`#!/bin/bash\nprintf 'flags=0x10000(runtime)\\nTimestamp=now\\naudio-input\\n'\n${FILLER}\n`,
+		`#!/bin/bash\nprintf 'flags=0x10000(runtime)\\nTimestamp=now\\n'\n${FILLER}\n`,
 		0o755,
 	);
 	const { out, status } = run([
@@ -218,7 +218,6 @@ test("gate 05 refuses a forbidden word before a long rest, and sees a required o
 		"CLI help missing sessions command",
 		"Hardened runtime not enabled",
 		"No timestamp on signature",
-		"Missing audio-input entitlement",
 	])
 		expect(out).not.toContain(absent);
 });

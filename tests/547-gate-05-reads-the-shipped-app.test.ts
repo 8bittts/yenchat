@@ -117,14 +117,12 @@ mac("the app in the release image", () => {
 	});
 	const issue = (dmg: string) =>
 		call(LIBRARY, "release_image_app_issue", dmg, app);
-	const mounts = () => run(["/sbin/mount"]).out;
 
 	test("passes when it is the app that was checked, and leaves no mount", () => {
-		const before = mounts();
 		const r = issue(image(app, "same"));
 		expect(r.out).toMatch(/^RAN\|release-image-app\|cdhash=[0-9a-f]{40}\n$/);
 		expect(r.status).toBe(0);
-		expect(mounts()).toBe(before);
+		expect(run(["/sbin/mount"]).out).not.toContain("yen-release-image.");
 	});
 
 	test("fails when the image holds another signed app", () => {
@@ -285,6 +283,24 @@ describe("05-detect-failures.sh --app", () => {
 		expect(r.out).toContain("Main binary not found");
 		expect(r.out).toContain("RECEIPT gate=05-detect-failures");
 		expect(r.status).toBe(1);
+	});
+
+	mac("with an image of another app", () => {
+		test("names the image and the entitlements", () => {
+			const dmg = join(root, "public/stable/yen-2000.dmg");
+			must("/bin/mv", image(signedApp("stranger", "e"), "stranger"), dmg);
+			// The layout check opens the image in Finder.
+			writeFileSync(
+				join(root, "scripts/manual/14-verify-dmg-layout.sh"),
+				"#!/bin/bash\nexit 0\n",
+			);
+			const r = detect("--app", app, "--commit", commit);
+			rmSync(dmg);
+			expect(r.out).toContain("DMG: the image holds another app");
+			expect(r.out).toContain("are not those of YEN.entitlements");
+			expect(r.out).toContain("RAN|security|image_app=unchecked");
+			expect(r.status).toBe(1);
+		});
 	});
 
 	test("fails on an app of another commit", () => {
