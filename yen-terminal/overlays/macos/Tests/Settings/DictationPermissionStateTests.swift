@@ -3562,12 +3562,31 @@ struct DictationPermissionStateTests {
         )
         #expect(
             DictationController.localServiceRecoveryBody(for: .noAudioInput)
-                == "No audio input device detected. Open Sound Input Settings, select a microphone, then try Option + Space again."
+                == "No audio input device detected. Select a microphone in System Settings > Sound > Input, then try Option + Space again."
         )
         #expect(
             DictationController.localServiceRecoveryBody(for: .runtimeFailure)
-                == "Local speech service failed. Open Speech Recognition Settings or use Re-check Local Speech Service in YEN."
+                == "Local speech service failed. Try Option + Space again."
         )
+    }
+
+    /// Settings and the notification show this text while the menu bar item is
+    /// hidden, which it is unless Open YEN at Login is on.
+    @Test(arguments: [
+        DictationController.LocalServiceIssue.recognizerUnavailable,
+        .noAudioInput,
+        .foregroundInstallRequired,
+        .runtimeFailure,
+    ])
+    func recoveryTextNamesNoMenuBarCommand(issue: DictationController.LocalServiceIssue) {
+        let body = DictationController.localServiceRecoveryBody(for: issue)
+        for command in [
+            issue.openActionTitle,
+            DictationCopy.recheckLocalServiceTitle,
+            DictationCopy.recheckPermissionsTitle,
+        ] {
+            #expect(!body.contains(command), "\(command) is only in the menu bar item")
+        }
     }
 
     @Test func accessibilityPrivacyCandidatesPreferAccessibilityWithListenEventFallback() {
