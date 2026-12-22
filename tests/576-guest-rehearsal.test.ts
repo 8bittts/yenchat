@@ -10,8 +10,10 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,6 +42,10 @@ import {
 	serverScript,
 	windowsScript,
 } from "../scripts/rebuild/lib/guest-rehearsal";
+import {
+	baseCheckScript,
+	baseScript,
+} from "../scripts/rebuild/lib/rehearsal-base";
 
 // A script here starts some hundred short processes, and the host can be busy.
 setDefaultTimeout(60_000);
@@ -160,7 +166,7 @@ function goodMarkers(name: string): Record<string, string> {
 	}
 	const fixed: Record<string, Record<string, string>> = {
 		"rh-devtools": { developer_tools: "absent" },
-		"rh-server": { trust_exit: "0", resolves: "1", feed_read: "whole" },
+		"rh-server": { trusted: "yes", resolves: "1", feed_read: "whole" },
 		"rh-windows-before": { system_dialogs: "0" },
 		"rh-windows-old": { system_dialogs: "2", other_dialogs: "0" },
 		"rh-windows-new": {
@@ -364,7 +370,7 @@ describe("the player", () => {
 
 	test("stops at a broken setup and still keeps the logs", () => {
 		const d = drive("ur-update", "rh-server");
-		expect(d.go).toThrow("rh-server trust_exit=none");
+		expect(d.go).toThrow("rh-server trusted=none");
 		expect(d.ran).toEqual(["rh-server"]);
 		expect(d.kept()).toBe(1);
 	});
@@ -388,7 +394,7 @@ describe("the player", () => {
 				picture: lost,
 				say: (line) => said.push(line),
 			});
-		expect(() => go("rh-server")).toThrow("rh-server trust_exit=none");
+		expect(() => go("rh-server")).toThrow("rh-server trusted=none");
 		expect(go("rh-pane-new")).toContain("rh-pane-new pane_command=none");
 		expect(said).toContain("LOST|guest-rehearsal|logs: ssh timed out");
 		expect(said).toContain(
@@ -419,28 +425,96 @@ describe("a step that fails", () => {
 		}
 	});
 
-	test("the server step says what it was doing and what the tool answered", () => {
+	/** A clone whose base holds the certificate, with a `security` that answers `exit`. */
+	function served(exit: number, files = ["cert.pem", "key.pem"]) {
 		const c = clone({
-			sudo: `case "$1" in -S) cat > /dev/null ;; -k) ;; security) shift; exec security "$@" ;; *) exit 99 ;; esac`,
-			security: `echo "NO (-60005)" >&2; exit 255`,
+			sudo: `case "$1" in -S) cat > /dev/null ;; -k) ;; *) echo "sudo $1" >&2; exit 99 ;; esac`,
+			security: `echo "$*" > "@ROOT/asked"; echo "no trusted root" >&2; exit ${exit}`,
 		});
 		writeFileSync(join(c.dir, "home/password"), "stand-in\n");
+		mkdirSync(join(c.dir, "home/yen-rehearsal"));
+		for (const f of files)
+			writeFileSync(join(c.dir, "home/yen-rehearsal", f), f);
 		mkdirSync(join(c.dir, "tools"));
-		spawnSync("/usr/bin/tar", [
-			"-czf",
-			join(c.dir, "run/tools.tgz"),
-			"-C",
-			join(c.dir, "tools"),
-			".",
-		]);
-		const digest = createHash("sha256")
-			.update(readFileSync(join(c.dir, "run/tools.tgz")))
-			.digest("hex");
-		const r = c.sh(serverScript(digest, 100));
-		expect([r.status, r.markers.server_step]).toEqual([255, "trust"]);
-		expect(r.stderr).toContain("NO (-60005)");
-		expect(r.markers.marker).toBeUndefined();
+		const tar = join(c.dir, "run/tools.tgz");
+		spawnSync("/usr/bin/tar", ["-czf", tar, "-C", join(c.dir, "tools"), "."]);
+		const digest = createHash("sha256").update(readFileSync(tar)).digest("hex");
+		return { c, r: c.sh(serverScript(digest, 100)) };
+	}
+
+	test("the server step stops before any change when the base is not trusted", () => {
+		const { c, r } = served(1);
+		expect([r.status, r.markers.server_step]).toEqual([1, "trust"]);
+		expect(r.stderr).toContain("no trusted root");
+		expect(readFileSync(join(c.dir, "asked"), "utf8")).toMatch(
+			/^verify-cert .*-p ssl -s yen\.chat$/m,
+		);
 		expect(existsSync(join(c.dir, "hosts"))).toBe(false);
+		const none = served(0, []).r;
+		expect([none.status, none.markers.server_step]).toEqual([1, "certificate"]);
+	});
+
+	test("the server step takes the certificate of a trusted base", () => {
+		const { c, r } = served(0);
+		expect([r.markers.trusted, r.markers.server_step]).toEqual([
+			"yes",
+			"redirect",
+		]);
+		expect(c.read("rh/cert.pem")).toBe("cert.pem");
+	});
+});
+
+describe("the base that a person trusts once", () => {
+	test("holds one certificate for yen.chat, no root key, and a file that raises the prompt", () => {
+		const c = clone();
+		const r = c.sh(baseScript());
+		expect(r.markers).toMatchObject({
+			root_key: "absent",
+			yen_before: "absent",
+			marker: "rh-base",
+		});
+		const dir = join(c.dir, "home/yen-rehearsal");
+		expect(readdirSync(dir).filter((f) => f.endsWith(".key"))).toEqual([]);
+		const file = join(c.dir, "home/Desktop/Trust YEN rehearsal.command");
+		expect(statSync(file).mode & 0o777).toBe(0o755);
+		expect(spawnSync("/bin/zsh", ["-n", file]).status).toBe(0);
+		const text = readFileSync(file, "utf8");
+		expect(text).toContain("security add-trusted-cert -r trustRoot -p ssl ");
+		expect(text).not.toMatch(/sudo|authorizationdb|osascript|password"/);
+		expect(c.sh(baseScript()).status).not.toBe(0);
+	});
+
+	test("is ready only when macOS accepts the certificate without a given root", () => {
+		const base = (exit: number) => {
+			const c = clone({ security: `echo "$*" > "@ROOT/asked"; exit ${exit}` });
+			c.sh(baseScript());
+			return { c, r: c.sh(baseCheckScript()) };
+		};
+		const good = base(0);
+		expect(good.r.markers).toMatchObject({
+			trusted: "yes",
+			root_key: "absent",
+			marker: "rh-base-check",
+		});
+		expect(readFileSync(join(good.c.dir, "asked"), "utf8")).not.toContain(
+			" -r ",
+		);
+		expect(base(1).r.markers.trusted).toBe("no");
+	});
+
+	test("no step of a run or of the base sets trust or answers a prompt", () => {
+		const scripts = RUNS.flatMap((run) =>
+			rehearsalSteps(run, INPUTS).map((s) =>
+				typeof s.script === "string"
+					? s.script
+					: s.script({ "sv-sample-before": { shell_start: "5" } }),
+			),
+		);
+		for (const s of [...scripts, baseCheckScript()])
+			expect(s).not.toMatch(
+				/add-trusted-cert|authorizationdb|trust-settings|tccutil|TCC\.db|NSAppTransportSecurity|keystroke/,
+			);
+		expect(baseScript().match(/add-trusted-cert/g)).toHaveLength(1);
 	});
 });
 
@@ -629,7 +703,8 @@ describe("the guest scripts against stand-ins", () => {
 	test("a dialog the old app left open is not the new app's, and a new one is", () => {
 		const w = (owner: string, pid: number, layer: number, height = 9) =>
 			JSON.stringify({ owner, pid, layer, name: "", width: 90, height });
-		const CLT = "Install Command Line Developer Tools";
+		// macOS gives a window owner's name in 30 characters.
+		const CLT = "Install Command Line Developer ";
 		const left = [
 			w(CLT, 5, 0),
 			w("universalAccessAuthWarn", 6, 8),
@@ -657,6 +732,11 @@ describe("the guest scripts against stand-ins", () => {
 			app_windows: "2",
 			app_window_sizes: "90x600,90x180",
 			app_dialogs: "1",
+		});
+		const panel = [w("YEN", 77, 3, 452), w("YEN", 77, 25, 24)];
+		expect(seen("new", [...left, ...panel], "old")).toMatchObject({
+			app_dialogs: "1",
+			app_dialog_sizes: "90x452",
 		});
 		for (const added of [
 			w("universalAccessAuthWarn", 61, 8),
