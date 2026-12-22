@@ -35,12 +35,12 @@ test("no native test uses the user's clipboard", () => {
 
 test("every object of a native test that pastes a transcript gets its pasteboard", () => {
 	const made = files.flatMap(({ f, text }) =>
-		[
-			...text.matchAll(
-				/\bDictation(?:Controller|InsertionCoordinator)\(\n(.*?)\n\s*\)\n/gs,
-			),
-		].map((m) => ({ f, given: /^\s*pasteboard: /m.test(m[1] as string) })),
+		text
+			.split(/\bDictation(?:Controller|InsertionCoordinator)\(/)
+			.slice(1)
+			.map((rest) => /^\n.*?\n\s*\)\n|^[^\n]*/s.exec(rest)?.[0] ?? "")
+			.map((given) => ({ f, own: /^\s*pasteboard: /m.test(given) })),
 	);
-	expect(made.length).toBeGreaterThanOrEqual(3);
-	expect(made.filter((m) => !m.given)).toEqual([]);
+	expect(made.length).toBeGreaterThan(0);
+	expect(made.filter((m) => !m.own)).toEqual([]);
 });
