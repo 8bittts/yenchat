@@ -180,7 +180,7 @@
 }
 .ed-index summary {
 	cursor: pointer;
-	padding: 14px 4px;
+	padding: 14px 0;
 	font-size: 0.86rem;
 	font-weight: 600;
 }
@@ -188,7 +188,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px 18px;
-	padding: 4px 4px 18px;
+	padding: 4px 0 18px;
 }
 .ed-index a {
 	padding: 4px 0;
