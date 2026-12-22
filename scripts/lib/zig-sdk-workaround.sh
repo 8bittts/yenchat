@@ -14,14 +14,17 @@
 #
 # Usage:  source scripts/lib/zig-sdk-workaround.sh
 #         setup_zig_sdk_workaround     # probe + (if needed) build synthetic sysroot, mutate PATH
-#         teardown_zig_sdk_workaround  # restore PATH
+#         teardown_zig_sdk_workaround  # restore PATH, remove the sysroot
 #
 # State crosses the two calls via the module globals below, so setup and teardown MUST
-# run in the same shell (sourced functions, not subshells). teardown restores PATH only;
-# the ${TMPDIR:-/tmp}/yen-zig-{sysroot,xcrun-wrapper} dirs are intentionally left in place
-# and reaped by the caller's EXIT trap for crash safety.
+# run in the same shell (sourced functions, not subshells). A caller's EXIT trap can call
+# teardown again: it does nothing in a shell that made no sysroot.
+#
+# The folder is named after the checkout that holds this file. Another checkout can build
+# at the same time, and a name that stays the same keeps Zig's cache valid.
 
 ZIG_SDK_WORKAROUND_ACTIVE=""
+ZIG_SDK_WORKAROUND_DIR=""
 ZIG_SDK_WORKAROUND_ORIG_PATH=""
 
 setup_zig_sdk_workaround() {
@@ -125,9 +128,12 @@ ZIG_SDK_PROBE
                         fi
                         echo "  Creating synthetic sysroot with CLT .tbd files for Zig linker"
 
-                        local synth="${TMPDIR:-/tmp}/yen-zig-sysroot"
-                        local wrapper_dir="${TMPDIR:-/tmp}/yen-zig-xcrun-wrapper"
-                        rm -rf "$synth" "$wrapper_dir"
+                        local checkout_key
+                        checkout_key="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd | cksum | awk '{print $1}')"
+                        ZIG_SDK_WORKAROUND_DIR="${TMPDIR:-/tmp}/yen-zig-sdk-${checkout_key}"
+                        local synth="$ZIG_SDK_WORKAROUND_DIR/sysroot"
+                        local wrapper_dir="$ZIG_SDK_WORKAROUND_DIR/bin"
+                        rm -rf "$ZIG_SDK_WORKAROUND_DIR"
 
                         # Build synthetic sysroot: CLT .tbd files + Xcode SDK structure
                         mkdir -p "$synth/usr/lib/system"
@@ -202,8 +208,10 @@ XCRUN_WRAPPER
 }
 
 teardown_zig_sdk_workaround() {
-    if [ -n "$ZIG_SDK_WORKAROUND_ACTIVE" ]; then
+    if [ -n "$ZIG_SDK_WORKAROUND_DIR" ]; then
         export PATH="$ZIG_SDK_WORKAROUND_ORIG_PATH"
+        rm -rf "$ZIG_SDK_WORKAROUND_DIR"
+        ZIG_SDK_WORKAROUND_DIR=""
         ZIG_SDK_WORKAROUND_ACTIVE=""
     fi
 }

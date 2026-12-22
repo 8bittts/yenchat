@@ -83,12 +83,8 @@ function shell(root: string, script: string, args: string[] = []) {
 function installOrchestrator(root: string) {
 	copy(root, "yen-terminal/customizations/build-release.sh");
 	copy(root, "scripts/lib/phase-timing.sh");
-	for (const name of [
-		"version-utils",
-		"upstream",
-		"zip-notify",
-		"zig-sdk-workaround",
-	])
+	copy(root, "scripts/lib/zig-sdk-workaround.sh");
+	for (const name of ["version-utils", "upstream", "zip-notify"])
 		write(join(root, `scripts/lib/${name}.sh`), "# fixture dependency\n");
 	write(
 		join(root, "scripts/lib/workflow-lock.sh"),
@@ -227,7 +223,7 @@ describe("release build phases", () => {
 		["-u YEN_SHARED_WORKFLOW_LOCK_TOKEN", "Another workflow is running"],
 		["", "Another build-release.sh process is running"],
 	])(
-		"a build that a lock refuses leaves the running build its SDK folders (env %s)",
+		"a build that a lock refuses leaves the running build its SDK folder (env %s)",
 		(env, refusal) =>
 			fixture((root) => {
 				installOrchestrator(root);
@@ -239,7 +235,9 @@ describe("release build phases", () => {
 				write(
 					phase,
 					`${readFileSync(phase, "utf8")}
-mkdir "$TMPDIR/yen-zig-sysroot" "$TMPDIR/yen-zig-xcrun-wrapper"
+ZIG_SDK_WORKAROUND_ORIG_PATH="$PATH"
+ZIG_SDK_WORKAROUND_DIR="$TMPDIR/yen-zig-sdk-1"
+mkdir "$ZIG_SDK_WORKAROUND_DIR"
 env ${env} bash customizations/build-release.sh --local && exit 9
 echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 `,
@@ -249,7 +247,7 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 					"bash yen-terminal/customizations/build-release.sh --local",
 				);
 				expect(result.stdout).toContain(refusal);
-				expect(result.stdout).toContain("left=2\n");
+				expect(result.stdout).toContain("left=1\n");
 				expect(result.status, result.stderr).toBe(0);
 				expect(
 					readdirSync(root).filter((name) => name.startsWith("yen-")),
