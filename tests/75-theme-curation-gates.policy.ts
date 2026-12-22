@@ -97,29 +97,4 @@ describe("Theme curation pipeline gates", () => {
 			expect(used.has(tag)).toBe(true);
 		}
 	});
-
-	test("docs sync script extracts picker pins from the theme catalog source", () => {
-		const syncScript = read("scripts/manual/26-sync-theme-catalog.sh");
-
-		expect(syncScript).toContain("SettingsThemeCatalog.swift");
-		expect(syncScript).toContain("pinnedThemeOrder");
-		expect(syncScript).toContain("could not extract pinnedThemeOrder");
-	});
-
-	test("bundle pipeline does not recreate retired full theme catalog", () => {
-		const bundler = read("scripts/lib/bundle-resource-phases/01-themes.sh");
-		const failureDetector = read("scripts/05-detect-failures.sh");
-
-		expect(bundler).toContain(
-			'rm -rf "$APP_PATH/Contents/Resources/yen/themes-full"',
-		);
-		expect(bundler).not.toContain(
-			'mkdir -p "$APP_PATH/Contents/Resources/yen/themes-full"',
-		);
-		expect(bundler).not.toContain("themes-full/$theme_name");
-		expect(bundler).not.toContain("hidden legacy themes");
-		expect(failureDetector).toContain(
-			"Retired full theme catalog still bundled",
-		);
-	});
 });

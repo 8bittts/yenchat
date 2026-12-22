@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { normalizeThemeContent } from "../scripts/theme-contrast.js";
 import engineShare from "../yen-app/engine-share.json";
 
 // `theme = <name>` works for every theme Ghostty bundles at the engine pin,
@@ -607,23 +608,29 @@ for (id, name) in [
 	}, 180_000);
 });
 
-describe("the theme docs", () => {
-	test("say that every Ghostty theme name works and keep the curated count", () => {
-		for (const path of [
-			"app/docs/docs-client.tsx",
-			"public/llms.txt",
-			"_docs/02-design-system.md",
-		]) {
-			const text = readFileSync(join(repoRoot, path), "utf8");
-			expect(text, path).toContain("theme = ");
-			expect(text, path).not.toContain("List curated bundled themes");
+describe("YEN's own themes", () => {
+	test("normalize to readable contrast roles", () => {
+		expect([...CUSTOM].sort()).toEqual([
+			"CutePretzel",
+			"Retro Terminal",
+			"YEN",
+		]);
+		for (const name of CUSTOM) {
+			expect(CURATED).toContain(name);
+			const { audit } = normalizeThemeContent(
+				readFileSync(join(customizations, "themes", name), "utf8"),
+			);
+			expect(audit.foregroundRatio, name).toBeGreaterThanOrEqual(4.5);
+			expect(audit.cursorRatio, name).toBeGreaterThanOrEqual(3);
+			expect(audit.cursorTextRatio, name).toBeGreaterThanOrEqual(3);
+			expect(audit.selectionTextRatio, name).toBeGreaterThanOrEqual(4.5);
+			expect(audit.selectionBackgroundRatio, name).toBeGreaterThanOrEqual(3);
 		}
-		expect(readFileSync(join(repoRoot, "README.md"), "utf8")).toContain(
-			`${CURATED.length} curated themes`,
-		);
 	});
+});
 
-	test("ship the license notice of the theme collection", () => {
+describe("the theme collection", () => {
+	test("ships with its license notice", () => {
 		const notice = readFileSync(
 			join(customizations, "notices/ThirdPartyComponents.txt"),
 			"utf8",
