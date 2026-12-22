@@ -1,12 +1,12 @@
 # Desktop Features
 
 Owns the contracts and invariants of YEN's native desktop surfaces: Settings, window rules, sounds and notifications, workspace panels, and terminal behavior changes.
-Commands and shortcuts are listed in `_docs/12-commands.md`; dictation, themes, file browser and browser preview have their own owner docs.
+Commands and shortcuts are listed in `_docs/12-commands.md`; dictation, themes and the file browser have their own owner docs.
 Code lives under `yen-terminal/overlays/macos/Sources/Features/<Feature>/` with tests under `yen-terminal/overlays/macos/Tests/`.
 
 ## Window Rules
 
-Overlay-owned utility windows (Settings, About, Onboarding) follow AppKit defaults:
+Overlay-owned utility windows (Settings, About) follow AppKit defaults:
 
 - A standard titled `NSWindow` with `titlebarAppearsTransparent = false` and a visible title; never `.hidden` with the `.preference` toolbar style, which leaves an empty title row.
 - Remove `.fullSizeContentView` explicitly; hosting views can add it silently.
@@ -28,7 +28,7 @@ Intentional deltas, not templates for new windows:
   The selected tab uses a muted pill tinted from the theme's label color, and other titles use the secondary label color.
   An explicit `macos-titlebar-style` overrides either default.
 - Quick Terminal is a non-activating `NSPanel` with its own space and fullscreen policy.
-- Tab Sidebar and the dictation overlay are borderless non-activating panels so the terminal keeps focus; Onboarding floats during first run; Configuration Errors uses an elevated level.
+- Tab Sidebar and the dictation overlay are borderless non-activating panels so the terminal keeps focus; Configuration Errors uses an elevated level.
 - Native fullscreen is tracked as an in-flight transition, and overlay consumers read effective fullscreen (`styleMask.contains(.fullScreen)` or a transition in flight); the patch is in `_docs/04-security.md`.
 - Settings is a full-size-content window with a transparent, hidden titlebar and a clear, non-opaque background, because its content is a live terminal preview with floating glass panels (see Settings below).
   The title is still set to the pane name for Mission Control, the Window menu and VoiceOver.
@@ -38,8 +38,9 @@ Shared rules:
 - Auxiliary panels anchor through one policy: scan key, main, preferred parent, ordered, then app windows, skipping helper panels, Quick Terminal, fullscreen, miniaturized and hidden windows; with no standard terminal, present nothing.
 - `BaseTerminalController.windowWillResize` caps a standard window's size to `screen.visibleFrame` through `YENGeometryClamp`, because repeated Fill then Center cycles accumulate rounding drift; the origin is never clamped.
 - A disabled feature invoked by shortcut or palette plays the system alert, shows a VoiceOver-announced terminal toast with an Open Settings action, and grays its menu item (`DisabledFeatureToast` over `MessageToast`).
+- A new tab that a window cannot take shows a toast there with the reason and one step (`NewTabRefusedToast`): Exit Full Screen in non-native full screen, and New Window in the Quick Terminal or with `window-decoration = none`.
 - Overlay-owned warnings in smoke logs, such as an invalid SF Symbol name, are regressions even when the control renders.
-- Native chrome uses shared tokens, never per-file literals: `YENDesignTokens.terminalFacingCornerRadius` (10pt), `Color.selectionAccent` for selection and `Color.yenBrand` (`#ff5100`, matching web `--brand`) for the brand ([02-design-system.md](02-design-system.md) → Native Accent), `SettingsCornerRadius`, `SettingsSpacing`, `SettingsTypography`, `ReviewChrome` and `WebPreviewChromeMetrics`.
+- Native chrome uses shared tokens, never per-file literals: `YENDesignTokens.terminalFacingCornerRadius` (10pt), `Color.selectionAccent` for selection and `Color.yenBrand` (`#ff5100`, matching web `--brand`) for the brand ([02-design-system.md](02-design-system.md) → Native Accent), `SettingsCornerRadius`, `SettingsSpacing` and `SettingsTypography`.
 - Every text uses a `YENTypography` role (system text styles from 10 to 26 pt), never a point size, so it follows Dynamic Type; a weight never depends on focus or selection, and `OverlayTokenLintTests` refuses a fixed size.
 - Overlay transitions use `YENMotion`: `quick` for hover and selection, `standard` for overlays, toasts, borders and split layout changes, easing out on entry and in on exit; edge panels keep the `SlidingUtilityPanel` envelope.
 
@@ -52,10 +53,9 @@ While it is checked, other apps cannot read the keys typed in YEN; the choice pe
 Below it, Make YEN the Default Terminal asks macOS to open Unix executables with this copy of YEN (`public.unix-executable`, the Shell role in `YEN-Info.plist`); a failure shows an alert with the system's reason.
 The item is dimmed while this copy is the default, and only another app, or Finder's Get Info, undoes the choice.
 
-**Help menu** (`MainMenu.xib`, `AppDelegate.setupMenuImages`): YEN Help (`lightbulb`, `https://yen.chat/#guide`), Bitcoin Email (`bitcoinsign.circle`, `https://btc.email`).
-Order is fixed in the XIB; external links use `NSWorkspace.shared.open`.
+**Help menu** (`MainMenu.xib`, `AppDelegate.setupMenuImages`): one item, YEN Help (`lightbulb`, `https://yen.chat/#guide`), opened with `NSWorkspace.shared.open`.
 
-**About** (`AboutView`): bordered small buttons beside the version label open Docs (`https://yen.chat/#guide`) and Bitcoin (`https://btc.email`) through SwiftUI `openURL`.
+**About** (`AboutView`): one bordered small button beside the version label opens Docs (`https://yen.chat/#guide`) through SwiftUI `openURL`.
 The rounded monitor icon pulses while About is active and shows a steady glow with Reduce Motion or when the window is inactive.
 
 ## Settings
@@ -96,9 +96,7 @@ The test host keeps the last pane nowhere (`SettingsController.lastPaneDefaults`
 - `SettingsAppearancePane.borderRows` lists the child rows, and `SettingsPaneTests` fails when one goes missing.
 - Scope and palettes are also reachable from the command palette's Window Border actions; radius has no control and keeps its stored value.
 - Tab Sidebar is one pop-up: Off clears the enabled flag, Floating is transient mode, Docked is persistent mode.
-- Each alert stream is one sound pop-up.
-  It shows None whenever the stream is silent (no sound, a delivery mode without sound, or zero volume).
-  Choosing a sound raises Banner Only or Off to Banner + Sound, raises a zero volume to 100%, and previews it; choosing None changes only the sound.
+- Notifications has one Sound pop-up for every alert; choosing a sound previews it, and None is silence.
 - Background image scope appears only while an image is set.
 
 **Config.** Settings writes `~/Library/Application Support/com.yenchat.yen/config.yen`.
@@ -107,7 +105,7 @@ When `YEN_CONFIG_PATH` names a file, every build, Release included, has the engi
 A copy with another bundle identifier uses its own identifier's folder in place of `com.yenchat.yen`.
 The engine and the bundled CLI take an identifier only when it is a plain one (`[A-Za-z0-9.-]+`, not `.` or `..`) and use `com.yenchat.yen` otherwise, so they always name the same folder.
 `ManagedConfigDocument.merged(intoExistingLines:)` deduplicates non-repeatable keys; for keys in `repeatableKeys` a managed value replaces only the first occurrence, so a `font-family` fallback chain survives.
-`shell-integration-features` always gains `no-cursor` so shell integration cannot override the chosen cursor; other features are preserved.
+Settings neither reads nor writes `shell-integration-features`; the chosen cursor holds at the prompt because YEN's engine default for the `cursor` feature is off ([12-commands.md](12-commands.md#shell-integration)).
 `SettingsController.managedConfigSettings` declares each managed key once, in write order: its default, reader, writer and reset (`ManagedConfigSetting`); `ManagedConfigCodec` holds the defaults, ranges and text forms as pure functions.
 A new config-backed setting is one stored property and one row there.
 `theme` is the one key outside the table, because a reset picks a default theme by appearance.
@@ -147,7 +145,7 @@ Anything reachable from the File menu, a hotkey or the palette reports through `
 `SettingsWindowController` owns the window, its frame memory and the delegate, and holds no settings; its `windowWillClose` calls the model's `endVisibleSession` before it releases the views.
 Closing stores the frame, flushes writes, cancels panel-only work and releases the window graph; a window that lost its `contentView` is recreated, never reused.
 `scripts/manual/27-run-settings-memory-benchmark.sh` compares release-on-close with `YEN_SETTINGS_MEMORY_BENCHMARK_MODE=retain`; `YEN_MEMORY_FIXES_BENCHMARK=1` runs the background-image cache scenario.
-Correctness is proven by `SettingsWindowLifecycleTests`, `OnboardingWindowLifecycleTests` and `UtilityWindowLifecycleTests`, not by the benchmark.
+Correctness is proven by `SettingsWindowLifecycleTests` and `UtilityWindowLifecycleTests`, not by the benchmark.
 
 **Performance guardrails.** Settings is already render-optimized; keep it that way:
 
@@ -174,6 +172,21 @@ Tried and reverted, do not retry without new evidence:
 
 - Deferring the launch theme-catalog build needs a new single-theme resolution path that exactly reproduces name normalization and curated-versus-user precedence, or a Match Theme border flips color after the first frame.
   Measured cost was about 3.5 ms.
+
+### Updates
+
+Updates is the first section of General and the only update window; `UpdateController` feeds it, and [05-infrastructure.md](05-infrastructure.md#sparkle-updates) owns the feed and the Sparkle keys.
+
+- Check for Updates Automatically is on by default: once a day YEN asks yen.chat for the newest version, and it asks no question at launch.
+  `auto-update` in `config.yen` sets the switch and locks it; `download` acts as `check`.
+- YEN downloads nothing before the user chooses Download, and installs only on Restart to Update or at the next quit after a download.
+- One row shows the state and one action: Check Now, Download, Cancel, Restart to Update or Try Again.
+  A failure shows its reason as a caution line above the action.
+- While an update is known, the section shows its release notes and All Release Notes….
+- A known update shows a capsule at the start of the titlebar (`UpdateTitlebarStatus`) and a badge on Check for Updates…; both open this section.
+  A window without titlebar tabs, or in full screen, shows nothing over its content.
+- Check for Updates… with nothing new shows a short titlebar notice and keeps focus; a found update or a failure opens the section.
+- The command palette offers the action that fits the state: Download Update, Restart to Update or Cancel Update.
 
 ### Optional menu and desktop features
 
@@ -216,28 +229,26 @@ A readable source with no usage contributes zero, and an unavailable source is o
 Below the providers, Top folders today lists the five working folders where agents used the most tokens today, all tools together; hovering a row shows its full path.
 Below the daily chart, the analytics view shows tokens by weekday and hour over the same 90 days, one row per weekday from the calendar's first weekday, and names the busiest hour.
 While the menu runs, each tab sidebar row shows today's tokens for its folder after the git branch: usage in that folder and the folders inside it, or, when no agent ran there, the nearest folder above it with usage (`TokenProjectUsage.tokens`).
-Limit Alerts, below Claude Plan Limits, is on by default: a plan pool that reaches 80% and then 95% raises one notification each, once per window, on the Usage Limits stream, and clicking one opens the token panel (`TokenLimitAlerts`).
+Limit Alerts, below Claude Plan Limits, is on by default: a plan pool that reaches 80% and then 95% raises one notification each, once per window, with the one alert sound, and clicking one opens the token panel (`TokenLimitAlerts`).
 The alerted windows are saved, so a relaunch inside a window stays quiet; the next window alerts again.
 `yen usage` prints today's counts, current plan readings and top folders from the report the menu writes after each reading ([12-commands.md](12-commands.md)).
 Turning the switch off cancels collection, removes the item, clears the sidebar counts and deletes the report.
 The [architecture](01-architecture.md) owns the reader and cache boundaries.
 
-On macOS 27 or newer, turning on General → Experimental → Moving Wallpaper shows its controls as buttons in Settings: Demo, Choose File…, YouTube URL…, From Photos…, Shuffle Photos, Remove, Pause and Sound, plus a Wallpaper per Desktop switch.
+Turning on General → Experimental → Moving Wallpaper shows its controls as buttons in Settings: Demo, Choose File…, From Photos…, Shuffle Photos, Remove, Pause and Sound, plus a Wallpaper per Desktop switch.
 Demo plays a random sample other than the one showing; it downloads that sample from yen.chat/videos (`public/videos`) on first use and keeps it in the `Demo` cache (`DemoWallpapers`), and `tests/186-demo-wallpapers.test.ts` keeps the app's list equal to that folder.
 Playback starts muted.
 In Per Desktop mode each source button and Remove act on the current desktop of every display (`WallpaperManager.clearCurrentWallpaper`); in All Desktops mode Remove clears every wallpaper.
 In Per Desktop mode, Showing names the first connected display’s current wallpaper, skipping displays whose current desktop has none.
 Remove is available when Showing names a file.
-It also cancels a pending Demo, YouTube or Shuffle Photos request, so its result cannot restore the removed wallpaper.
+It also cancels a pending Demo or Shuffle Photos request, so its result cannot restore the removed wallpaper.
 macOS gives a display new Space ids when it is plugged in again, so a Per Desktop assignment also saves its Space's position in the system's order of that display's Spaces (`WallpaperState.followSpaces`).
 When none of a display's assigned Spaces exists any more, each assignment moves to the Space now at its position, and the first one with no saved position moves to the display's current Space; this runs on a display change, a Space change and at launch.
 An assignment never moves to another display or onto a Space that already has a wallpaper, and while any assigned Space of the display still exists, nothing moves.
 All Desktops keeps one wallpaper per display whatever the Space ids are.
-A YouTube link downloads as H.264 video up to 1080p with its sound, and needs no ffmpeg.
 YEN owns only its background windows and saved selections.
 Turning it off reveals the system wallpaper and keeps assignments for the next enable.
-The wallpaper engine yields while standalone MovingPaper runs.
-MovingPaper shows its own wallpaper whatever YEN's switch says, so a wallpaper that plays with the switch off belongs to MovingPaper or to another YEN process.
+A wallpaper that plays with the switch off belongs to another app or to another YEN process.
 Open YEN at Login remains the single startup control.
 Both features default to off and a successful Reset All Settings switches both off.
 Reset All Settings also removes the saved Cursor key (`TokenPlanConnection.reset`) and the token menu’s layout and display choices (`TokenMenuDisplay.reset`), and it turns Limit Alerts back on with no alerted windows (`TokenLimitAlerts.reset`).
@@ -279,11 +290,13 @@ Trace contamination rule:
 
 ## Keyboard Shortcut Settings
 
-Settings > Shortcuts lists every `KeybindRegistry` entry in one list with a section for each of five groups (`SettingsShortcutGroup`: Terminal holds terminal, navigation, font and search; Windows; Tabs; Splits; YEN holds the custom entries; `SettingsShortcutsCatalog.sections`), with conflict detection against macOS symbolic hotkeys and known apps (VS Code, iTerm2, Raycast, Alfred, 1Password).
+Settings > Shortcuts lists every `KeybindRegistry` entry in one list with a section for each of five groups (`SettingsShortcutGroup`: Terminal holds terminal, navigation, font and search; Windows; Tabs; Panes; YEN holds the custom entries; `SettingsShortcutsCatalog.sections`), with conflict detection against macOS symbolic hotkeys and known apps (VS Code, iTerm2, Raycast, Alfred, 1Password).
 Each shortcut is its own small bordered button, drawn as menu glyphs (`KeyTrigger.glyphString`, Control, Option, Shift, Command order); clicking it records a new one, and while recording the same button turns red and cancels on click.
 A locked shortcut is the same button, disabled, beside a lock glyph.
 Recorder capture and conflict scans use the current keyboard layout through `UCKeyTranslate`, so non-US layouts match their real logical keys.
-Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + S`, `Cmd + Shift + B`, `Cmd + Shift + J`, `Cmd + Option + 1-0`) are read-only with a lock glyph; each entry's identity is its `stableId` (default trigger plus action).
+Entries sharing an action and the fixed YEN shortcuts (`Cmd + ,`, `Option + Space`, `Cmd + Shift + O`, `Cmd + Shift + B`, `Cmd + Shift + J`, `Cmd + Option + 1-0`) are read-only with a lock glyph; each entry's identity is its `stableId` (default trigger plus action).
+The `Option + Space` row and its reservation exist only while Dictation is on.
+Above the groups, Open Quick Terminal from Any App makes the Quick Terminal shortcut global; an Accessibility row shows under it while a global shortcut lacks that permission.
 The recorder requires Cmd, Ctrl or Option, treats shift-only shortcuts as read-only, cancels on Esc, times out after 10 seconds, and can capture `Cmd + Q` and `Cmd + W`; switching pane stops it.
 The rows of a group are one row of the form: `SettingsShortcutRows` holds them in a `LazyVStack` and draws the separators the form draws, spaced by `SettingsSpacing.formRowPadding`.
 A grouped `Form` is not lazy on macOS, so shortcut rows placed straight in it are all built at once, about 100 of them, and each pane switch into or out of Shortcuts measures slower in a running copy.
@@ -300,25 +313,23 @@ The engine binds some shifted symbols without Shift (`increase_font_size` is `su
 
 ## Sounds and Notifications
 
-Notification sounds come from macOS and one built-in sound, for three streams (`General`, `Build`, `Usage`, shown as Usage Limits):
+Every notification plays one alert sound:
 
 - Sound: `None`, JP the Cat (a meow shipped as the `JPTheCat` data asset in the app's asset catalog), or a macOS system sound from `/System/Library/Sounds`.
-- Default: Usage Limits starts with JP the Cat; General and Build start with `None` (`NotificationService.defaultSelectionID`), and Reset All Settings restores those defaults.
-- Delivery: `Banner + Sound`, `Banner Only`, `Sound Only`, or `Off`; stored per stream, with no Settings control (see the sound pop-up mapping under Settings).
-- Volume: stored per stream from 0 to 1, with no Settings control.
-- While YEN is active: play sounds and show banners independently.
+- Default: `None`, and Reset All Settings restores it.
+- While YEN is active: play sounds (on by default) and show banners (off by default) independently.
+- `NotificationService` (General, Build, Usage) names the source of an alert and routes its click; it carries no sound, delivery mode or volume of its own.
 
 `NotificationSoundManager` is the only owner of persistence, normalization, discovery and playback.
 `Helpers/NotificationPolicies.swift` owns authorization, presentation, recovery, and response-routing decisions; `AppDelegate+NotificationSound.swift` owns delivery and AppKit integration.
-The controller stores one `NotificationServiceSettings` value per configurable service and gives the Notifications pane its rows as `notificationServicePreferences`.
-`NotificationSoundStore` forwards edits to the manager; bulk hydration reads every service without forwarding snapshots back through preference setters.
+`NotificationSoundStore` forwards edits to the manager; bulk hydration reads the stored choices without writing them back.
 `NotificationSoundPreviewCoordinator` debounces one preview and stops it on close.
 Stored ids are `none`, `system:<encodedName>` or `yen:jp-the-cat`; any other `yen:` id is `none`.
 `NotificationSoundManager.canonicalSoundSelectionID` maps a system sound missing on this Mac, any retired `custom:` or `bundled:` id, and malformed ids to `none`; it is the single choke point behind lookup, display and playback.
 Old `sounds/` and `sound-packs/` folders under Application Support stay inert: never scanned, deleted or surfaced.
 
 Custom imports and sound packs are retired; JP the Cat is part of the app, not a pack.
-The Notifications pane shows notification access, command-finish controls, one sound pop-up per stream, and focused behavior; speech permissions, the microphone and translation are on the Dictation pane.
+The Notifications pane shows notification access, the alert sound, command-finish controls, and the behavior while YEN is active; speech permissions, the microphone and translation are on the Dictation pane.
 No release artifact, `public/stable/yen-sound-packs-*` file, or GitHub Release `yen-sound-packs-*` asset may exist, and public docs never advertise custom notification sounds; the bell's `bell-audio-path` is a Ghostty config option, not one of them.
 The retired archive is GitHub release `sound-packs-archive-2026-05-03`.
 
@@ -409,7 +420,7 @@ Small and zoomed panes preserve terminal space, and the engine drag-handle setti
 On supported macOS versions, horizontal tabs center vertically in the toolbar and grow left from its right edge.
 After a tab moves to another window, switching between the remaining tabs keeps the strip width stable.
 The icon uses the local foreground executable and falls back to a recognized terminal title or a terminal symbol.
-"Rename Split Label" sets a label that survives layout rewrites, undo, restore and relaunch (a `UUID -> label` sidecar in terminal and Quick Terminal restore state).
+"Rename Pane…" sets a label that survives layout rewrites, undo, restore and relaunch (a `UUID -> label` sidecar in terminal and Quick Terminal restore state).
 Without a custom label, the header prefers the worktree name (if enabled), recognized agent name, surface title, working directory name, then "Terminal".
 Worktree naming (default off) uses the worktree root's folder name, or the branch when the name is generic (`wt`, `tmp`, a dot-directory) or the repository is bare; a typed label always wins.
 Resolution runs git off the main actor and is cached per directory.
@@ -417,7 +428,7 @@ Label reads and watcher setup share path normalization, capped at 128 entries wi
 Missing paths also expire, so newly created directories and changed symlinks are checked again.
 An informative folder name skips the branch query.
 Each visible header registers with `SplitPaneWorktreeLabelStore.watch(workingDirectory:)`.
-One loop checks the watched directories every five seconds and stops when the last header hides.
+Each watched directory has one file watch on its `HEAD` (`SplitPaneWorktreeHeadWatch`), so git runs again only when the branch changes, and the watch ends when the last header hides.
 
 **Agent worktrees.** A coding agent works in a worktree while its pane's shell stays in the checkout, and agents emit no OSC 7, so `pwd`, the agent's own cwd and its session file all keep the launch directory.
 The agent reports its directory with `yen pane cwd`, which posts `com.yenchat.yen.agentWorkingDirectory` with the pane's `YEN_SURFACE_ID`.
@@ -428,7 +439,7 @@ Codex hooks expose only the session `cwd`, so Codex agents do not report a workt
 
 **Quick Terminal** (`Ctrl + Backtick` while YEN is active, shown in the View menu).
 Upstream ships no default binding, and the YEN default carries no global flag, so a default config installs no global event tap and asks for no Accessibility access.
-A user makes it work from any app with a `global:` keybind line; YEN installs the tap only when Accessibility is already granted, checks again each time YEN becomes active, and never prompts at launch.
+Settings > Shortcuts > Open Quick Terminal from Any App writes the `global:` keybind line that makes it work from any app, and a user can write that line by hand; YEN installs the tap only when Accessibility is already granted, checks again each time YEN becomes active, and never prompts at launch.
 Restorable state is versioned and persists the focused surface, split tree, per-display native frames and pane labels; a one-time geometry version bump drops frames from the retired YEN anchor path.
 
 ## Terminal Behavior
@@ -454,15 +465,10 @@ File URLs paste as paths, and image-only clipboards become private temp files un
 **Restoration.** `window-save-state = always`, so every launch restores windows, tabs, splits and positions, not only after a crash.
 
 **Cursor and config reload.** A config reload always reapplies the configured cursor style, and a successful reload shows a toast.
-Screenshot, disabled-feature, and layout toasts share integral window-ID routing and trimmed message parsing.
-Only screenshots allow a window-object target or a default message; other toast sources require an explicit target and nonempty text.
-
-**Screenshot** (`Cmd + Shift + S`).
-ScreenCaptureKit captures only YEN’s own window at native pixel size without a Screen Recording grant.
-Encoding runs off the main thread, files are allocated exclusively so concurrent captures never overwrite, and the toast in that window reports the real outcome (saved, copied, partial, failed).
+Terminal toasts share integral window-ID routing and trimmed message parsing (`TerminalToastPayload`): each source names its window and gives nonempty text.
 
 **Background image scope** (Settings > Appearance > Image Fills, shown while an image is set).
-`Each Split` (default) keeps upstream per-surface wallpaper.
+`Each Pane` (default) keeps upstream per-surface wallpaper.
 `TerminalView` composes separate background image loading, whole-window background, border, and window-reference helpers.
 `Whole Window` is overlay-owned, not a config key: a transient runtime config zeroes `background-opacity` and `background-image-opacity` on surfaces while one `WholeWindowBackgroundView` renders behind the split tree.
 One parsed runtime config is shared across windows, keyed by settings snapshot, source config generation, runtime path, and override mode.
@@ -475,13 +481,13 @@ Failed loads remain retryable, and each window still applies the parsed config t
 - Images load through `NSImage(data:)` to bypass the path cache, and reload only on `imagePath` change, never on `.yenConfigDidReload`, which caused reload storms.
 - Failed loads retry existing files and ubiquitous items after 1s, 2s, 4s, and 8s; a missing local file fails at once.
 - Leaving `Whole Window`, replacing the image or clearing it rewrites the runtime config to a visible state before removing it.
-- New, restored and re-laid-out splits inherit the scope, and screenshots render the wallpaper once.
+- New, restored and re-laid-out splits inherit the scope.
 
-**Chromatic window border** (Settings > Appearance > Border; scope also through the palette's `Window Border: Toggle Focused Split`, palettes through its other Window Border actions).
+**Chromatic window border** (Settings > Appearance > Border; scope also through the palette's `Window Border: Toggle Focused Pane`, palettes through its other Window Border actions).
 Settings offers Window or Focused Pane for the outline and Theme or Accent for the color.
 Focused Pane falls back to the window when the focused pane and its frame are unavailable.
 - In the Comfortable pane style both scopes share one frame: the window outline follows the outer edge of the pane frames with the pane corner radius and adds no padding, so the terminal grid does not move when the scope changes.
-- In the Compact pane style, or while the browser split is open, the window outline follows the native corner radius inside the clipping edge and pads the content clear of it; `WindowBorderRenderingPolicy.windowOutlinePlacement` owns the choice.
+- In the Compact pane style, the window outline follows the native corner radius inside the clipping edge and pads the content clear of it; `WindowBorderRenderingPolicy.windowOutlinePlacement` owns the choice.
 - In split layouts the focused outline surrounds the pane, including its header, and follows focus as panes move or resize.
 - A single, split or zoomed pane draws its outline on the visible split-tree leaf.
   When the focused surface is outside the visible tree, its AppKit frame supplies the fallback.
@@ -509,10 +515,6 @@ Focused Pane falls back to the window when the focused pane and its frame are un
 - The aura stretches one small image between its corners during a resize.
   Spark measures the resized path once and keeps its place on the outline.
   A color change updates the spark and its glow while the current lap continues.
-
-**Permissions.** Settings > Dictation holds a row with live status for each permission; there is no onboarding window.
-
-**Welcome banner.** Shown once per shell session tree, suppressed through `YEN_WELCOME_SHOWN`.
 
 ## Command Palette
 

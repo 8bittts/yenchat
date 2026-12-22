@@ -4,10 +4,10 @@ Owns YEN View: the vendored Yazi browser, its launch paths, bundled config and p
 
 ## Sources of truth
 
-- `yen-terminal/customizations/bin/browse`, `yen-quicklook`, `yen-yazi-edit`
+- `yen-terminal/customizations/bin/browse`, `yen-quicklook`, `yen-yazi-edit`, `yen-yazi-extract`
 - `yen-terminal/customizations/yazi-config/` (`yazi.toml`, `init.lua`, `theme.toml`, `keymap.toml`, `flavors/`, `plugins/`)
 - `y()` in `yen-terminal/customizations/shell-integration/{zsh,bash}/`
-- `yen-terminal/customizations/vendor/yazi/` (gitignored `yazi` and `ya`)
+- `yen-terminal/customizations/vendor/yazi/` (gitignored `yazi`)
 - `AppDelegate+FileBrowser.swift` and `TerminalSurfaceCommandLauncher.swift`
 
 ## Launch
@@ -16,7 +16,7 @@ Owns YEN View: the vendored Yazi browser, its launch paths, bundled config and p
 |-------|----------|
 | `Cmd + Shift + O`, palette action | The launcher resolves the focused terminal surface, sends `Ctrl + C` as a command boundary, then `y` and Enter as key events (never `sendText`); with no terminal surface it fails closed |
 | `y` | Shell function in YEN-launched bash and zsh shells only; runs bundled `browse --cwd-file` and `cd`s to the last directory on quit |
-| `browse` (`files`, `fm`, `yen browse`) | Works anywhere, no cd-on-quit; sets the static `YAZI_CONFIG_HOME` and puts the bundle's `bin` first on `PATH` |
+| `browse`, `yen browse` | Works anywhere, no cd-on-quit; sets the static `YAZI_CONFIG_HOME` and puts the bundle's `bin` first on `PATH` |
 
 `y()` delegates to `browse` so every path resolves the same bundled helpers.
 `yen init` does not define `y`; inside YEN, "command not found: y" means the bundled integration is broken, so fix the build rather than dotfiles.
@@ -29,13 +29,13 @@ Visuals are static: `theme.toml` with the bundled Catppuccin flavors; there is n
 `bundle-yen-resources.sh` copies the config to `Resources/yazi-config/` and the wrappers to `Resources/bin/`, and fails if the binary, config or wrapper is missing; `05-detect-failures.sh` re-checks the bundle.
 
 Keymap additions in `keymap.toml`: `Enter` opens a read-only view of text in the system `less`, `O` opens the open-with menu, `e` edits through `yen-yazi-edit`, `Space` is Quick Look, `g r` reveals in Finder, `g o` opens in the default app, `Tab` selects.
-Yazi defaults cover the rest: `h j k l` navigate, `/` finds in the current list, `s` searches names with the bundled `fd`, `S` searches contents with the bundled `rg`, and `Y` or `X` clears the yank selection.
-`z` (fzf) and `Z` (zoxide) work only when the user has those tools on `PATH`; YEN bundles neither ([04-security.md](04-security.md) → Bundled Binary Inventory).
+Yazi defaults cover the rest: `h j k l` navigate, `/` finds in the current list, and `Y` or `X` clears the yank selection.
+`s` searches names with `fd`, `S` searches contents with `rg`, `z` jumps with `fzf` and `Z` with `zoxide`.
+Each works only when the user has that tool on `PATH`; YEN includes none of the 4 ([04-security.md](04-security.md) → Bundled Binary Inventory), and `s` and `S` say which tool to install.
 File operations are copy, move, trash, permanent delete and rename; there is no file-operation undo contract.
 `q` changes the shell directory only when launched through `y`.
 
-`yen-yazi-edit` routes a single target through `yen-cli/lib/editor-handoff.sh`, which resolves a `path:line[:col]` target and opens it at that line in a line-aware editor.
-The helper runs the system `python3` to split `$EDITOR` and to parse the target; `python3` is not bundled, so on a Mac without the Command Line Tools, macOS offers to install them the first time `e` runs.
+`yen-yazi-edit` routes a single target through `yen-cli/lib/editor-handoff.sh`, which uses Bash alone, so the first `e` starts no other tool.
 It keeps quoted `$EDITOR` argv, resolves dash-prefixed names to absolute paths, falls back from `nvr` to `nvim` with no server, and fails when the target or launcher is missing.
 For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-select never captures gutter numbers; `tests/35-yazi-config.test.ts`, `03-verify-components.sh` and `05-detect-failures.sh` fail if those flags drift.
 
@@ -59,8 +59,9 @@ The archive plugin intentionally omits upstream's compressed-tar re-entry and si
 
 ## Known Limitations
 
-- Encrypted archive extraction is blocked: `bsdtar` takes passphrases only as arguments, visible in `ps`.
-  `YEN_ALLOW_INSECURE_ARCHIVE_PASSPHRASE=1` opts in.
+- An encrypted archive is refused, because `bsdtar` takes a passphrase only as an argument, visible in `ps`.
+- The Trash view offers no Restore or Empty; use Finder.
+- HEIC, AVIF, JPEG XL and font files show the `file` description, because Yazi previews them with ImageMagick, which macOS lacks.
 - `qlmanage` can abort on audio and video, so `yen-quicklook` sends `public.movie`, `public.video` and `public.audio` to `open`.
 
 ## Verification
