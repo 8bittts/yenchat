@@ -77,6 +77,9 @@ yen-terminal/customizations/vendor/yazi/yazi --version
 ./scripts/manual/28-run-file-browser-preview-benchmark.sh
 ```
 
+To check the browser without launching the app, run the built bundle's `Contents/Resources/bin/browse <dir>` in another terminal; it uses the bundle's own Yazi, config and helpers.
+To try a config edit without a rebuild, copy `yen-terminal/customizations/yazi-config/` over the bundle's `Contents/Resources/yazi-config/`.
+
 ## Vendor Watch
 
 The `/update-yen` vendor phase carries the Yazi checks in `.agents/skills/update-yen/references/vendor-audit.md`; when Yazi updates, confirm:
@@ -87,4 +90,5 @@ The `/update-yen` vendor phase carries the Yazi checks in `.agents/skills/update
 - Enter on an archive still extracts it in a running copy: one file, one folder, several entries, and a name that already exists.
 - Every preview type still renders in a running copy: text, JSON, SVG, `.svgz`, PDF, video, `.zip` and `.tar.gz`.
   A Lua stub cannot show a changed Yazi API; `tests/35-yazi-config.test.ts` rejects only the argument types already known to fail.
+- Each YEN plugin still has the shape of the upstream plugin embedded in the binary; list those with `strings -a yen-terminal/customizations/vendor/yazi/yazi | grep -n 'function M'`.
 - Yazi's `<S-Enter>` (open interactively) stays unreachable, because YEN sends `\r` for Shift + Enter; `O` opens the same menu.

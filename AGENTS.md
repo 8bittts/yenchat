@@ -33,6 +33,7 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
   Never commit personal identity, home-directory paths, customer data, company records, or credentials; use `$HOME` or a repo-relative path in docs and scripts, and `/Users/dev/...` in test fixtures.
 - The pre-open-source history is private and never pushed here; the local `pre-push` hook (`scripts/setup-hooks.ts`) rejects a push containing its root commit.
 - Run `gitleaks git --no-banner` before pushing a change that touches scripts, config, or fixtures.
+  A `.gitleaksignore` entry names its commit, so a rebase makes it stale: scan again after the last rebase and correct the entry before the push.
 
 ## Documentation
 

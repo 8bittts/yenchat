@@ -27,3 +27,5 @@ Recovery patterns for the `/update-yen` vendor phase. Each entry names the sympt
 **Stale lock** — the error names the lock path and PID. Confirm the PID is dead with `command ps -p <pid>` (the aliased `ps` rejects the flags and looks like "dead") and rerun, which clears the lock of a dead PID; remove the path by hand only when the error says that it holds no PID file.
 
 **Integrity bypass left exported** — `YEN_VENDOR_ALLOW_UNVERIFIED_DOWNLOADS` is read live on every call. `unset YEN_VENDOR_ALLOW_UNVERIFIED_DOWNLOADS YEN_VENDOR_INTEGRITY_BYPASS_REASON` after a deliberate bump; the summary warning tells you it was active.
+
+**A config value changed type upstream** — read what each new case means before porting a default. A name can stay while its meaning changes: `copy-on-select`'s `clipboard` now means the system clipboard only, so YEN's default is `both`.

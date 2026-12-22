@@ -68,6 +68,7 @@ Xcode signs both builds ad hoc, so the host app (`YEN_HOST_APP` in `scripts/lib/
 
 A fresh git worktree has no `yen-terminal/ghostty/`, because it is gitignored and regenerated.
 To run `xcodebuild` there without a Zig build, copy the canonical mirror in as real files: `yen-terminal/ghostty/` without `.zig-cache` and `.yen-zig-global-cache`.
+Copy with `cp -cRp`, an APFS clone that uses no extra disk space, and never link the tree: through a symlink `prepare-engine.sh` writes the worktree's engine changes into the canonical mirror, and the clean step of a release build removes the canonical `zig-out` and `YENKit.xcframework`.
 The host links `macos/YENKit.xcframework` from it and copies `zig-out/share`, and the build stops when either is missing or differs from its declaration ([Engine](16-rebuild.md#engine)).
 The unit suite also needs the mirror's `src/config/Config.zig` and the vendored `zmx` (`tests/164`, `tests/165`).
 Copy those prerequisites into a fresh worktree before starting the suite.
@@ -327,9 +328,16 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   Without it the copy starts its sessions in the operator's `~/.local/state/yen/zmx`.
   Turn `com.yenchat.yen.persistentSessions` on in the copy's domain for the pass only, end every session the pass started, and delete the key afterwards.
   Write it with `defaults write … -bool YES`: `PersistentSessions.isEnabled` accepts only a stored Boolean, so the launch argument `-com.yenchat.yen.persistentSessions YES` leaves sessions off in a copy.
+  Prove that shell integration loaded inside a session with `$+functions[_yen_precmd]` in zsh; the hook functions are branded, so the upstream name is absent.
+  A pass that expects nothing to reopen first proves that sessions were on: `com.yenchat.yen.persistentSessionReaperLastSweep` changed and a new window created a socket.
 - When another session may run a copy with the same identifier, address the instance by process identifier, for example `osascript -l JavaScript -e 'Application(<pid>).quit()'`.
   `tell application id` can reach the other session's instance.
 - A status-item panel can be checked without taking focus: launch with `open -g`, press the menu bar item through the Accessibility API (`AXExtrasMenuBar`, `AXPress`), and capture the panel by window id with `screencapture -x -o -l <id>`.
+- `kill -USR2 <pid>` reloads the copy's configuration, for a live-update check with no click.
+- A copy started with `open -g` creates its initial terminal window only at its first activation (`handleInitialActivationIfNeeded`), so open a window with `new window` before the first capture.
+- To read a copy's `print` output, launch it with `open --stdout <file> --stderr <file>`.
+- To prove a launch crash without the screen, run the copy's executable directly with `CFFIXED_USER_HOME` and `HOME` set to a scratch home and read the exit status: 134 is an abort, and 143 is your own `kill`.
+  `/usr/bin/log show --predicate 'processIdentifier == <pid>'` around the time of death names the cause; in zsh, a bare `log` is a builtin.
 - Prove the engine applied the scratch config with a visible canary before judging a config-driven behavior.
   `working-directory`, `window-theme` and `window-padding-x` from a scratch file have shown no effect in the copy's terminals while Settings read and wrote the same file.
 - The Settings preview always draws the focused outline, so a border effect can be checked in a background copy; a terminal window shows Spark and Aura only while the app is active and its window is key.
@@ -388,6 +396,7 @@ Release notes are a required release step owned by `_docs/10-gtm.md` → Release
 Non-shell mirrors such as `lib/version.ts` must fail closed on an invalid version and stay under runtime parity tests.
 `02-sync-versions.sh` writes `package.json`, `rebuild/tracked/project-model.json` and `yen-app/YEN.xcodeproj/project.pbxproj`.
 `finalize-build.sh` writes `version.sig`, an Ed25519 signature over `version.json` made with the Sparkle key.
+When its in-process check of that signature cannot confirm the round trip, it prints `DEFERRED` and `05-detect-failures.sh` decides in a clean process, so never publish before that gate passes.
 The homepage and `yen version` read `version.json` at build or run time and need no sync.
 The shell's `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the engine's build version ([12-commands.md](12-commands.md#shell-integration)).
 
@@ -399,6 +408,7 @@ The shell's `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the engine's buil
 | `ProcessInfoPlistFile` fails or "Update Error!" | `INFOPLIST_PREPROCESS` was re-enabled or `SUFeedURL` is wrong |
 | Repeated update checks after a timeout | Inspect the running process’s Sparkle log for a feed timeout and an active session. Choose Try Again in Settings > General > Updates. If an older app cannot retry, use the signed DMG from `/download` when ready to quit. |
 | Zig dependency fetch fails (`HttpConnectionClosing`, `TlsInitializationFailed`, transient `FileNotFound`) | `build-release.sh` retries three times with cache cleanup; then check `deps.files.ghostty.org` |
+| The build cannot run `metal` (missing Metal Toolchain) after an Xcode update | `xcodebuild -downloadComponent MetalToolchain`; the build retries cannot help, because the tool is absent |
 | Undefined `vt.o`, `zig_macos.o` or `spirv_cross_c.o` symbols | `LibtoolStep.zig` stopped flattening archives; correct the overlay and build with `build-release.sh` |
 | "Improperly signed" update | `scripts/manual/11-verify-sparkle-signing.sh` |
 | Install flickers and fails | The DMG must be notarized and stapled |
@@ -453,5 +463,8 @@ Web, SEO and legal changes ship separately from `/update-yen`:
 
 [HARD REQUIREMENT] Never delete a `public/` asset because nothing references it.
 `public/mascot/` and `public/doc-images/` are kept as backup material; a sweep may report unreferenced media, but removal is the operator's call.
+`public/yeni/` is kept by the operator's decision: it is the Yeni character sheet and its renders, held for future Yeni videos.
+Nothing on the site links to it on purpose, and the `/yeni` page path is a retired route, so never delete the folder as unused.
+No gate reports it today, because `knip` reads only `.ts` and `.tsx` files and no test lists that folder; a media sweep that reports it as unreferenced does not justify removal.
 Keep the `public/mascot/*.mp4` entry in `outputFileTracingExcludes` and `/mascot` in `HEADER_BYPASS_PREFIXES`; they keep that media out of the serverless bundle.
 `public/blog-media/` holds every blog.yen.chat image and video, has the same tracing exclude and bypass entry, and is rewritten only by `scripts/47-import-substack-blog.ts` ([10-gtm.md](10-gtm.md#blog-blogyenchat)).

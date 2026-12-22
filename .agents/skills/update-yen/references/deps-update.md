@@ -47,6 +47,7 @@ gh api repos/sparkle-project/Sparkle/releases/latest --jq '.tag_name'
 - `ncu` reads only declared dependencies, so `bun audit` is the receipt for the whole tree. Any finding counts as an update.
 - A `FetchError`, `ECONNRESET` or `ConnectionRefused` line makes that output incomplete even at exit 0. Re-run it before calling the result current.
 - Print `Sparkle: tools=<ver> app=<ver> latest=<ver>`; the tools and the app hold separate copies, and either one behind counts as an update. An empty `latest` is lost coverage, never "already latest". Use `releases/latest`, which excludes prereleases; a beta tag is never a target.
+- `.worktrees/**` are nested checkouts, not manifests to update.
 
 **No-update path.** When nothing is outdated, the audit is clean, `packageManager` matches and Sparkle is current, record DP-01 to DP-03, skip Steps D3 to D6, and go to Step V1.
 

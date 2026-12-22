@@ -2,6 +2,9 @@
 
 The audit decides whether upstream changes break YEN's customizations. Record one `LAYER n: <finding>` line per layer in `$AUDIT_LOG` as you go; `verify-audit-layers.sh` fails closed without them.
 
+The audit reads the vendored files and never changes them.
+Do not re-sign a binary under `yen-terminal/customizations/vendor/`: a new signature changes the bytes, so the digest no longer equals the baseline's `output_sha256`.
+
 ## Layer 1: Overlay Health (Ghostty only)
 
 **Question:** did every engine patch apply, and does a second run of `prepare-engine.sh` change nothing?
