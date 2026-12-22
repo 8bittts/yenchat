@@ -23,9 +23,11 @@ import {
 import {
 	captureWorkRefusal,
 	domainExportState,
+	exportDomainState,
 	MadeDirs,
 	onlyCopyRefusal,
 	procIdentity,
+	restoreVerifyDomain,
 	sameProcess,
 	stopRecorded,
 } from "../scripts/rebuild/lib/capture-safety";
@@ -375,6 +377,10 @@ describe("a recorded process is signaled only while it is still the same one", (
 	});
 });
 
+/** A property list as `plutil -convert xml1` writes it. */
+const plist = (entries: string): string =>
+	`<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n\t${entries}\n</dict>\n</plist>\n`;
+
 describe("the domain export decides present, absent or failed on positive evidence", () => {
 	test("exit and contents decide", () => {
 		expect(
@@ -394,6 +400,12 @@ describe("the domain export decides present, absent or failed on positive eviden
 		expect(domainExportState(0, "")).toBe("failed");
 	});
 
+	test("a domain whose only value is an empty dictionary is present", () => {
+		expect(domainExportState(0, plist("<key>recent</key>\n\t<dict/>"))).toBe(
+			"present",
+		);
+	});
+
 	test("a domain that does not exist exports as an empty dictionary with exit 0", () => {
 		const dir = scratch("dom");
 		try {
@@ -409,6 +421,69 @@ describe("the domain export decides present, absent or failed on positive eviden
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("the preferences after a run", () => {
+	const DOMAIN = "com.example.app";
+	/** A `defaults` that keeps each domain as a file and refuses an import when `broken` is there. */
+	const DEFAULTS = `#!/bin/sh
+d="$(dirname "$0")/domains"; f="$d/$2.plist"
+case "$1" in
+export) if [ -f "$f" ]; then cp "$f" "$3"; else cp "$d/empty" "$3"; fi ;;
+import) [ ! -e "$d/broken" ] && cp "$3" "$f" ;;
+delete) [ -f "$f" ] && rm "$f" ;;
+esac
+`;
+
+	function withDefaults(
+		run: (paths: { stored: string; backup: string; broken: string }) => void,
+	): void {
+		const dir = scratch("defaults");
+		const path = process.env.PATH;
+		try {
+			mkdirSync(join(dir, "domains"));
+			writeFileSync(join(dir, "defaults"), DEFAULTS, { mode: 0o755 });
+			writeFileSync(
+				join(dir, "domains/empty"),
+				'<plist version="1.0"><dict/></plist>',
+			);
+			process.env.PATH = `${dir}:${path}`;
+			run({
+				stored: join(dir, "domains", `${DOMAIN}.plist`),
+				backup: join(dir, "backup.plist"),
+				broken: join(dir, "domains/broken"),
+			});
+		} finally {
+			process.env.PATH = path;
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+
+	const before = plist("<key>recent</key>\n\t<dict/>");
+	const after = plist("<key>changed</key>\n\t<true/>");
+
+	test("come back when the only value is an empty dictionary", () => {
+		withDefaults(({ stored, backup }) => {
+			writeFileSync(stored, before);
+			const state = exportDomainState(backup, DOMAIN);
+			writeFileSync(stored, after);
+			expect(state).not.toBe("failed");
+			expect(
+				restoreVerifyDomain(backup, state as "present" | "absent", DOMAIN),
+			).toBe(true);
+			expect(readFileSync(stored, "utf8")).toBe(before);
+		});
+	});
+
+	test("that cannot be imported are reported as not back, so the caller names the backup", () => {
+		withDefaults(({ stored, backup, broken }) => {
+			writeFileSync(stored, before);
+			expect(exportDomainState(backup, DOMAIN)).toBe("present");
+			writeFileSync(broken, "");
+			expect(restoreVerifyDomain(backup, "present", DOMAIN)).toBe(false);
+			expect(readFileSync(backup, "utf8")).toBe(before);
+		});
 	});
 });
 
