@@ -77,6 +77,18 @@ describe("a wait that nothing can end is a finding", () => {
 		]);
 	});
 
+	test("but not an automated row whose suites passed and left the person's step", () => {
+		const id = "EWS-shortcut-conflicts";
+		const step =
+			"person: click Open Keyboard Settings and see System Settings open there";
+		const left = rows.map((r) =>
+			r.id === id ? { ...r, status: "pending", waits_for: [step] } : r,
+		);
+		expect(rowWaitFindings(left, root).filter((f) => f.includes(id))).toEqual(
+			[],
+		);
+	});
+
 	test("a ruling whose row is gone, and a cited test that is gone, are findings", () => {
 		const gone = String(rows.find((r) => r.id === "EWS-smoke")?.id);
 		expect(
