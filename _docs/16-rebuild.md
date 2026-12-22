@@ -473,15 +473,18 @@ bun scripts/rebuild/127-window-checks.ts --check
   It looks again before each key, click and activation, and it stops when somebody is back or a prompt opens; it answers no prompt.
 - It refuses a copy whose code is not the candidate's.
 - Keys and clicks go only to the process that the group started.
+  An Apple event goes to the copy's path, which macOS can resolve to another copy with the same identifier, so a step stops while one runs.
   The group reads the copy's own windows through Accessibility and `screencapture -l`, never the screen.
 - YEN copies a selection by default, so every group turns Copy on Select off.
   A run counts the clipboard's changes, never its content, and one change makes the run prove nothing.
 - It starts with an empty preference domain and a scratch home, and at every end it quits the copy and puts the operator's preferences of the copy back.
   When it cannot, it says so and keeps its scratch folder.
+  A copy that ended by itself makes the run prove nothing.
+- It signals a process only while the kernel gives the start time and file that were recorded, because `sshd` changes the name that `ps` shows.
 - The groups `5b` and `5c` start an `sshd` on 127.0.0.1 with keys and a known-hosts file in the scratch folder, and end it; they never read `~/.ssh`.
 - `5d` and `7` refuse to start without `--allowed`.
-  `5d` never runs on a Mac in use, because the app puts each command on the clipboard for a moment and a restore can lose what was there; the row is in [the sitting](#one-sitting-at-the-guests-screen).
-  `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives.
+  `5d` also refuses to start outside a virtual Mac, because the app puts each command on the clipboard for a moment and a restore can lose what was there; the row is in [the sitting](#one-sitting-at-the-guests-screen).
+  `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives, and none of its `ssh` calls adds a key to the operator's known hosts.
 - `6a` runs `leaks` on the Debug build that the window check record uses, because `leaks` cannot read the signed app.
   `6c` reads the `footprint` of the shipped code after each of 3 equal rounds, then of an untouched copy for as long as round 3 took.
   The rise from round 2 to round 3 must not pass the greatest rise of the untouched copy, so the bound is measured in the same run.
