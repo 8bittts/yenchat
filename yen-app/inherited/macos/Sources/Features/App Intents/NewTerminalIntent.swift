@@ -47,7 +47,9 @@ struct NewTerminalIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<TerminalEntity?> {
-        guard await requestIntentPermission() else {
+        // The shell runs the command, and the environment can change what it runs.
+        let needsInput = command?.isEmpty == false || !env.isEmpty
+        guard await requestIntentPermission(scope: needsInput ? .input : .control) else {
             throw YENIntentError.permissionDenied
         }
         guard let appDelegate = NSApp.delegate as? AppDelegate else {

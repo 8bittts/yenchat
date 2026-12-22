@@ -17,33 +17,37 @@
 -    @available(macOS, obsoleted: 26.0, message: "Replaced by supportedModes")
 -    static var openAppWhenRun = false
 -
-@@ -59 +51 @@
+@@ -58,2 +50,4 @@
+-        guard await requestIntentPermission() else {
 -            throw GhosttyIntentError.permissionDenied
++        // The shell runs the command, and the environment can change what it runs.
++        let needsInput = command?.isEmpty == false || !env.isEmpty
++        guard await requestIntentPermission(scope: needsInput ? .input : .control) else {
 +            throw YENIntentError.permissionDenied
-@@ -62 +54 @@
+@@ -62 +56 @@
 -            throw GhosttyIntentError.appUnavailable
 +            throw YENIntentError.appUnavailable
-@@ -64 +56 @@
+@@ -64 +58 @@
 -        let ghostty = appDelegate.ghostty
 +        let yen = appDelegate.yen
-@@ -66 +58 @@
+@@ -66 +60 @@
 -        var config = Ghostty.SurfaceConfiguration()
 +        var config = YEN.SurfaceConfiguration()
-@@ -90 +82 @@
+@@ -90 +84 @@
 -        let parent: Ghostty.SurfaceView?
 +        let parent: YEN.SurfaceView?
-@@ -93 +85 @@
+@@ -93 +87 @@
 -                throw GhosttyIntentError.surfaceNotFound
 +                throw YENIntentError.surfaceNotFound
-@@ -111 +103 @@
+@@ -111 +105 @@
 -                ghostty,
 +                yen,
-@@ -120 +112 @@
+@@ -120 +114 @@
 -                ghostty,
 +                yen,
-@@ -130 +122 @@
+@@ -130 +124 @@
 -                throw GhosttyIntentError.surfaceNotFound
 +                throw YENIntentError.surfaceNotFound
-@@ -156 +148 @@
+@@ -156 +150 @@
 -    var splitDirection: SplitTree<Ghostty.SurfaceView>.NewDirection? {
 +    var splitDirection: SplitTree<YEN.SurfaceView>.NewDirection? {

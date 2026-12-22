@@ -122,6 +122,7 @@ Allow grants last 10 minutes for `control`, 5 for `input`, 3 for `read`.
 The queries behind the Find action and the terminal picker never prompt; [04-security.md](04-security.md) → AppleScript Vendor Posture lists what each value gives them.
 `KeybindIntent` and `CommandPaletteIntent` accept only allowlisted `CommandEntity` values that persist canonical action identities; denials raise intent errors and are logged.
 An action asks for the permission that names what it does: `read` when it copies terminal text to the clipboard or a file, `input` when it pastes or types, `control` otherwise.
+New Terminal asks for `input` when its Command or its environment is filled in, and for `control` when both are empty.
 A request with no window foregrounds YEN and falls back to an app-modal prompt.
 Source: `yen-terminal/overlays/macos/Sources/Features/App Intents/`.
 
