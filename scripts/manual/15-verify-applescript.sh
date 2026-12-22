@@ -22,16 +22,16 @@
 # /Applications/YEN.app both declare com.yenchat.yen, so LaunchServices activates
 # the already-running installed app and every check below then passes against the
 # wrong binary -- a false PASS that looks identical to a real one on screen. The
-# require_no_running_yen_instances guard exists for exactly this. To verify a local
-# build while the operator's session stays up, give the copy its own identity with
-# scripts/manual/18-make-verify-copy.sh; the recipe is in
+# require_no_running_yen_instances guard exists for exactly this. The check also
+# writes over the settings of the app it checks, so it refuses com.yenchat.yen
+# while a settings file of that app exists. Give the build its own identity and
+# settings with scripts/manual/18-make-verify-copy.sh; the recipe is in
 # _docs/05-infrastructure.md -> "Validating the local build without quitting your
 # own YEN.app".
 #
 # Usage:
-#   ./scripts/manual/15-verify-applescript.sh
-#   ./scripts/manual/15-verify-applescript.sh --app /abs/path/to/YEN.app
-#   ./scripts/manual/15-verify-applescript.sh --keep-open
+#   ./scripts/manual/15-verify-applescript.sh --app /abs/path/to/YENVerify.app
+#   ./scripts/manual/15-verify-applescript.sh --app /abs/path/to/YENVerify.app --keep-open
 
 set -e
 set -o pipefail
@@ -212,6 +212,14 @@ fi
 CONFIG_PATHS=("$HOME/Library/Application Support/$APP_BUNDLE_IDENTIFIER/config.yen")
 if [ "$APP_BUNDLE_IDENTIFIER" = "com.yenchat.yen" ]; then
     CONFIG_PATHS+=("$HOME/.config/yen/config.yen")
+    for CONFIG_PATH in "${CONFIG_PATHS[@]}"; do
+        if [ -e "$CONFIG_PATH" ] || [ -L "$CONFIG_PATH" ]; then
+            echo "ERROR: This app reads the settings of your own YEN: $CONFIG_PATH"
+            echo "Check a copy with its own settings. Make it with this command, then pass the path it prints to --app:"
+            echo "  $REPO_ROOT/scripts/manual/18-make-verify-copy.sh --app \"$APP_PATH\""
+            exit 1
+        fi
+    done
 fi
 
 if ! command -v /usr/bin/osascript >/dev/null 2>&1; then

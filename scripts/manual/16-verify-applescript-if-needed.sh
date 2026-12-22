@@ -3,9 +3,8 @@
 # touches AppleScript or workspace-shortcut contract surfaces.
 #
 # Usage:
-#   ./scripts/manual/16-verify-applescript-if-needed.sh
-#   ./scripts/manual/16-verify-applescript-if-needed.sh --keep-open
-#   ./scripts/manual/16-verify-applescript-if-needed.sh --app /abs/path/to/YEN.app
+#   ./scripts/manual/16-verify-applescript-if-needed.sh --app /abs/path/to/YENVerify.app
+#   ./scripts/manual/16-verify-applescript-if-needed.sh --app /abs/path/to/YENVerify.app --keep-open
 #
 # Trigger logic has two tiers of PATH, and three sources of CHANGE.
 #

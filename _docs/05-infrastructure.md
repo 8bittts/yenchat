@@ -303,7 +303,7 @@ The verifier refuses to run while the app it checks is already running, because 
 #### Validating the local build without quitting your own YEN.app
 
 Launching the host app by hand can activate the installed app because both use `com.yenchat.yen`.
-When the operator's session must stay up, give the build its own identity:
+Give the build its own identity, which the verifier requires on a Mac that has YEN settings:
 
 ```bash
 bash $HOME/Documents/yenchat/scripts/manual/18-make-verify-copy.sh
@@ -319,8 +319,8 @@ The builder checks for a running `yenverify` and for processes using the destina
 Wait for the session that owns the running copy.
 When two sessions verify at once, give each its own folder with `YEN_VERIFY_DIR`: the grant follows the identifier and Team ID, not the path, while one shared path lets a later build replace an earlier session's copy in the middle of its test.
 Identify the scripted window by its scratch-directory tab titles and confirm it with `lsappinfo`.
-For a verify copy, the verifier writes over only the `config.yen` in that copy's own Application Support folder; for `com.yenchat.yen` it writes over both of the user's locations.
-It puts each file back at the end, also after Ctrl-C, and keeps the copies and names their folder when it cannot; only a killed run or a power cut leaves its file in place.
+The verifier writes over only the `config.yen` in the copy's own Application Support folder, and it refuses `com.yenchat.yen` while that app has a settings file.
+It puts the file back at the end, also after Ctrl-C, and keeps its backup and names the folder when it cannot; only a killed run or a power cut leaves its file in place.
 
 For a manual or scripted UI pass, launch the same copy with a scratch config instead of running the verifier:
 
