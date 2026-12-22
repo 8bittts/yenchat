@@ -13,15 +13,9 @@
 //
 // Usage: bun scripts/rebuild/22-baseline-compare.ts [--check]
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-	canonicalJson,
-	canonicalJsonl,
-	machinePrivacyContext,
-	privacyFindings,
-	type Row,
-} from "../lib/rebuild-data";
+import { canonicalJson, canonicalJsonl, type Row } from "../lib/rebuild-data";
 import {
 	brandNormalize,
 	GHOSTTY_SET,
@@ -32,6 +26,7 @@ import {
 	YEN_SET,
 } from "./20-baseline-capture";
 import { JUDGMENTS, type Judgment } from "./23-baseline-judgments";
+import { writeChecked } from "./lib/checked-write";
 import { REPO_ROOT } from "./lib/host";
 
 export const GAPS_SET = "rebuild/rows/ghostty-baseline.jsonl";
@@ -495,15 +490,9 @@ function main(): void {
 	for (const problem of [...result.problems, ...findings])
 		console.error(`FAIL ${problem}`);
 	if (result.problems.length > 0 || findings.length > 0) process.exit(1);
-	const ctx = machinePrivacyContext();
-	for (const [path, text] of [
-		[GAPS_SET, canonicalJsonl(result.rows)],
-		[SUMMARY, canonicalJson(summary(result))],
-	] as const) {
-		const found = privacyFindings(text, path, ctx);
-		if (found.length > 0)
-			throw new Error(`${path}: ${found.map((f) => f.problem).join(", ")}`);
-		if (!check) writeFileSync(join(REPO_ROOT, path), text);
+	if (!check) {
+		writeChecked(GAPS_SET, canonicalJsonl(result.rows));
+		writeChecked(SUMMARY, canonicalJson(summary(result)));
 	}
 	const t = summary(result).totals as Record<string, number>;
 	const passed = result.rows.filter((r) => r.status === "pass").length;

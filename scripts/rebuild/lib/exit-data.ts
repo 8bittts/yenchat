@@ -14,11 +14,16 @@ function parseRows(text: string): Row[] {
 		.map((line) => JSON.parse(line) as Row);
 }
 
-/** The committed rows of one registered set; a set the registry lacks is an error. */
-export function setRows(root: string, name: string): Row[] {
+/** The file of one registered set; a set the registry lacks is an error. */
+export function setPath(root: string, name: string): string {
 	const spec = readRegistry(root).sets.find((set) => set.name === name);
 	if (!spec) throw new Error(`set ${name} is not registered`);
-	const path = join(root, "rebuild", spec.file);
+	return `rebuild/${spec.file}`;
+}
+
+/** The committed rows of one registered set. */
+export function setRows(root: string, name: string): Row[] {
+	const path = join(root, setPath(root, name));
 	return existsSync(path) ? parseRows(readFileSync(path, "utf8")) : [];
 }
 

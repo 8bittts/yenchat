@@ -15,8 +15,8 @@ import { factsDigest } from "../scripts/rebuild/lib/capture-digest";
 import {
 	assertVerifyCopy,
 	guardedOpen,
-	VERIFY_IDENTIFIER,
 } from "../scripts/rebuild/lib/capture-input";
+import { VERIFY_DOMAIN } from "../scripts/rebuild/lib/capture-safety";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import { appCommandScript } from "../scripts/rebuild/lib/run-guard-script";
 import { CAPTURE_FILES } from "../scripts/rebuild/lib/runtime-capture-judges";
@@ -288,12 +288,12 @@ describe("the app the capture may open", () => {
 		});
 
 		test("a verify identifier without the renamed executable is refused", () => {
-			const app = fixtureApp(scratch(), VERIFY_IDENTIFIER, "yen");
+			const app = fixtureApp(scratch(), VERIFY_DOMAIN, "yen");
 			expect(() => assertVerifyCopy(app)).toThrow("yenverify");
 		});
 
 		test("a verify copy passes", () => {
-			const app = fixtureApp(scratch(), VERIFY_IDENTIFIER, "yenverify");
+			const app = fixtureApp(scratch(), VERIFY_DOMAIN, "yenverify");
 			expect(() => assertVerifyCopy(app)).not.toThrow();
 		});
 
@@ -309,7 +309,7 @@ describe("the app the capture may open", () => {
 		});
 
 		test("open runs once for a verify copy, and only when -a names that copy", () => {
-			const app = fixtureApp(scratch(), VERIFY_IDENTIFIER, "yenverify");
+			const app = fixtureApp(scratch(), VERIFY_DOMAIN, "yenverify");
 			const other = fixtureApp(scratch(), "com.yenchat.yen", "yen");
 			const calls: string[][] = [];
 			const argv = ["/usr/bin/open", "-g", "-n", "-a", app, "--env", "A=1"];

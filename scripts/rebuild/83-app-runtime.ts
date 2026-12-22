@@ -58,8 +58,9 @@ import {
 	procIdentity,
 	restoreVerifyDomain,
 	sameProcess,
+	VERIFY_DOMAIN,
 } from "./lib/capture-safety";
-import { type Fixture, makeFixture } from "./lib/fixture-shell";
+import { type Fixture, isFixtureHome, makeFixture } from "./lib/fixture-shell";
 import {
 	argValue,
 	checkWorkDir,
@@ -192,7 +193,7 @@ export function measuredApp(app: string): MeasuredApp {
 	if (executable === "yen")
 		return {
 			process: "yenverify",
-			domain: "com.yenchat.yenverify",
+			domain: VERIFY_DOMAIN,
 			copy: "verify",
 		};
 	if (executable === "ghostty")
@@ -367,9 +368,6 @@ confirm-close-surface = false
 auto-update = off
 `;
 
-/** The fixture folder `makeFixture` creates every home in. */
-const FIXTURE_HOME = /^\/tmp\/yp1-[^/]+$/;
-
 /** Extra variables a launch may add: the workload's own, and fixture overrides inside the home. */
 const EXTRA_NAME = /^(BUD_[A-Z_]+|YEN_RUN_GUARD_TOKEN)$/;
 
@@ -384,7 +382,7 @@ export function runtimeOpenEnv(
 	fixture: Fixture,
 	extras: Record<string, string>,
 ): string[] {
-	if (!FIXTURE_HOME.test(fixture.home))
+	if (!isFixtureHome(fixture.home))
 		throw new Error(
 			`refusing to launch: ${fixture.home} is not a fixture home made by makeFixture`,
 		);

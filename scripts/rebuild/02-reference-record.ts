@@ -9,16 +9,12 @@
 // Usage: bun scripts/rebuild/02-reference-record.ts --work <scratch dir>
 //          --ghostty-repo <clone of ghostty-org/ghostty>
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-	canonicalJson,
-	machinePrivacyContext,
-	privacyFindings,
-	sha256,
-} from "../lib/rebuild-data";
+import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { parseBaselineText } from "../lib/rebuild-reference";
 import { zonDependencies } from "../lib/third-party-components";
+import { writeChecked } from "./lib/checked-write";
 import {
 	argValue,
 	checkWorkDir,
@@ -443,14 +439,7 @@ function main(): void {
 		vendors: vendorBaselines,
 		zmx: zmxSection(artifact, zmxBaseline),
 	};
-	const text = canonicalJson(record);
-	const findings = privacyFindings(text, OUTPUT, machinePrivacyContext());
-	if (findings.length > 0) {
-		throw new Error(
-			`refusing to write ${OUTPUT}: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
-	writeFileSync(join(REPO_ROOT, OUTPUT), text);
+	writeChecked(OUTPUT, canonicalJson(record));
 	console.log(
 		`RAN|reference-record|release=${record.release.version} engine=${engine.commit} vt=${record.libghostty_vt.version}`,
 	);

@@ -9,21 +9,10 @@
 // Usage: bun scripts/rebuild/01-capture-artifact.ts --work <scratch dir>
 //          [--release-commit <sha>]
 
-import {
-	lstatSync,
-	readdirSync,
-	readFileSync,
-	readlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
-import {
-	canonicalJson,
-	canonicalJsonl,
-	machinePrivacyContext,
-	privacyFindings,
-	sha256,
-} from "../lib/rebuild-data";
+import { canonicalJson, canonicalJsonl, sha256 } from "../lib/rebuild-data";
+import { writeChecked } from "./lib/checked-write";
 import {
 	argValue,
 	checkWorkDir,
@@ -32,7 +21,6 @@ import {
 	git,
 	gitShow,
 	mustRun,
-	REPO_ROOT,
 	run,
 } from "./lib/host";
 
@@ -215,16 +203,6 @@ function appFacts(app: string, paths: string[]): Record<string, unknown> {
 			),
 		).CFBundleShortVersionString,
 	};
-}
-
-function writeChecked(path: string, text: string): void {
-	const findings = privacyFindings(text, path, machinePrivacyContext());
-	if (findings.length > 0) {
-		throw new Error(
-			`refusing to write ${path}: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
-	writeFileSync(join(REPO_ROOT, path), text);
 }
 
 function main(): void {

@@ -8,7 +8,8 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJsonl, type Row, readRegistry } from "../../lib/rebuild-data";
+import { canonicalJsonl, type Row } from "../../lib/rebuild-data";
+import { setPath, setRows } from "./exit-data";
 import { RELEASE_SIGNATURES } from "./signed-candidate-check";
 
 interface Macho {
@@ -293,13 +294,8 @@ export function recordRowWrites(
 		...new Set(Object.values(RECORD_ROWS).map((s) => s.set)),
 	].sort();
 	return sets.map((name) => {
-		const spec = readRegistry(root).sets.find((s) => s.name === name);
-		if (!spec) throw new Error(`set ${name} is not registered`);
-		const path = `rebuild/${spec.file}`;
-		const rows = readFileSync(join(root, path), "utf8")
-			.split("\n")
-			.filter((l) => l.length > 0)
-			.map((l) => JSON.parse(l) as Row);
+		const path = setPath(root, name);
+		const rows = setRows(root, name);
 		for (const [id, s] of Object.entries(RECORD_ROWS))
 			if (s.set === name && !rows.some((row) => row.id === id))
 				throw new Error(`${id}: no row in ${path}`);

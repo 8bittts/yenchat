@@ -12,15 +12,12 @@
 //   --format rewrites the authored sets in canonical form (sorted rows,
 //   sorted keys), for use after a hand edit.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import {
-	canonicalJsonl,
-	type Finding,
-	type Row,
-	readRegistry,
-} from "../lib/rebuild-data";
+import { canonicalJsonl, type Finding, type Row } from "../lib/rebuild-data";
 import { UNIVERSE_SETS } from "./40-entry-universe";
+import { writeChecked } from "./lib/checked-write";
+import { setPath, setRows } from "./lib/exit-data";
 
 /** The authored acceptance sets, one per Phase 5 area plus terminal identity. */
 export const ACCEPTANCE_SETS = [
@@ -148,42 +145,18 @@ export function coverageCounts(data: EntryData): Record<string, number> {
 	};
 }
 
-function readRows(root: string, file: string): Row[] {
-	const path = join(root, "rebuild", file);
-	if (!existsSync(path)) return [];
-	return readFileSync(path, "utf8")
-		.split("\n")
-		.filter((line) => line.length > 0)
-		.map((line) => JSON.parse(line) as Row);
-}
-
-function setFile(root: string, name: string): string {
-	const spec = readRegistry(root).sets.find((set) => set.name === name);
-	if (!spec) throw new Error(`set ${name} is not registered`);
-	return spec.file;
-}
-
 /** The committed universe, matrix and exemptions of a checkout. */
 export function readEntryData(root: string): EntryData {
 	return {
-		universe: UNIVERSE_SETS.flatMap((set) =>
-			readRows(root, setFile(root, set.name)),
-		),
-		acceptance: ACCEPTANCE_SETS.flatMap((name) =>
-			readRows(root, setFile(root, name)),
-		),
-		exemptions: readRows(root, setFile(root, EXEMPTION_SET)),
+		universe: UNIVERSE_SETS.flatMap((set) => setRows(root, set.name)),
+		acceptance: ACCEPTANCE_SETS.flatMap((name) => setRows(root, name)),
+		exemptions: setRows(root, EXEMPTION_SET),
 	};
 }
 
 function format(root: string): void {
-	for (const name of [...ACCEPTANCE_SETS, EXEMPTION_SET]) {
-		const file = setFile(root, name);
-		writeFileSync(
-			join(root, "rebuild", file),
-			canonicalJsonl(readRows(root, file)),
-		);
-	}
+	for (const name of [...ACCEPTANCE_SETS, EXEMPTION_SET])
+		writeChecked(setPath(root, name), canonicalJsonl(setRows(root, name)));
 }
 
 function main(): void {

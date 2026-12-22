@@ -11,8 +11,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { bundleManifest } from "./candidate-root-build";
-export const VERIFY_IDENTIFIER = "com.yenchat.yenverify";
-export const VERIFY_EXECUTABLE = "yenverify";
+import { VERIFY_DOMAIN } from "./capture-safety";
+
+const VERIFY_EXECUTABLE = "yenverify";
 
 export interface CaptureSource {
 	kind: "app";
@@ -33,9 +34,9 @@ export function plistValue(app: string, key: string): string | null {
 /** Throws unless `app` is a verify copy: its identifier and its renamed executable. */
 export function assertVerifyCopy(app: string): void {
 	const id = plistValue(app, "CFBundleIdentifier");
-	if (id !== VERIFY_IDENTIFIER)
+	if (id !== VERIFY_DOMAIN)
 		throw new Error(
-			`refusing to launch ${String(id)}: a capture launches only ${VERIFY_IDENTIFIER}`,
+			`refusing to launch ${String(id)}: a capture launches only ${VERIFY_DOMAIN}`,
 		);
 	if (
 		plistValue(app, "CFBundleExecutable") !== VERIFY_EXECUTABLE ||

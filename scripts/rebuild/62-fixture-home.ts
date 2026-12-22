@@ -12,7 +12,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
 import { appCommit } from "./lib/exit-data";
-import { gitShow, REPO_ROOT } from "./lib/host";
+import { argValue, gitShow, REPO_ROOT } from "./lib/host";
 import {
 	buildFixture,
 	homePreferences,
@@ -85,11 +85,6 @@ export function fixtureWorkDir(
 	return dir;
 }
 
-function workDir(): string {
-	const index = process.argv.indexOf("--work");
-	return fixtureWorkDir(index >= 0 ? process.argv[index + 1] : undefined);
-}
-
 /** Build the home twice under `work` and return its manifest; exits when the builds differ. */
 function buildTwice(work: string, swift: string): ManifestEntry[] {
 	const [a, b] = ["a", "b"].map((name) => {
@@ -109,7 +104,10 @@ function buildTwice(work: string, swift: string): ManifestEntry[] {
 }
 
 function main(): void {
-	const entries = buildTwice(workDir(), blockSwift(REPO_ROOT));
+	const entries = buildTwice(
+		fixtureWorkDir(argValue("--work")),
+		blockSwift(REPO_ROOT),
+	);
 	const record = fixtureRecord(appCommit(REPO_ROOT), entries);
 	const full = join(REPO_ROOT, FIXTURE_RECORD);
 	const same = existsSync(full) && readFileSync(full, "utf8") === record;

@@ -4,6 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { VERIFY_DOMAIN } from "./capture-safety";
 import { engineVersion } from "./engine-version";
 
 export interface RuntimeCapture {
@@ -69,7 +70,6 @@ export interface RuntimeCapture {
 	};
 }
 
-const VERIFY = "com.yenchat.yenverify";
 const GUEST_OFF = "rebuild/captures/guest/candidate-runtime.json";
 const GUEST_ON = "rebuild/captures/guest/candidate-runtime-sessions-on.json";
 const GUEST_BASH = "rebuild/captures/guest/candidate-runtime-bash.json";
@@ -112,8 +112,10 @@ export function withGuestMark(
 
 function captureHygiene(r: RuntimeCapture): string[] {
 	const out: string[] = [];
-	if (r.copy.bundle_identifier !== VERIFY)
-		out.push(`bundle_identifier is ${r.copy.bundle_identifier}, not ${VERIFY}`);
+	if (r.copy.bundle_identifier !== VERIFY_DOMAIN)
+		out.push(
+			`bundle_identifier is ${r.copy.bundle_identifier}, not ${VERIFY_DOMAIN}`,
+		);
 	if (r.launch.probe_completed !== true) out.push("the probe did not complete");
 	if (r.shell.environment_names.length === 0)
 		out.push("the shell environment was not read");

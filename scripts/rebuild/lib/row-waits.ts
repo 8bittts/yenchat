@@ -19,7 +19,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJsonl, type Row, readRegistry } from "../../lib/rebuild-data";
+import { canonicalJsonl, type Row } from "../../lib/rebuild-data";
 import {
 	PANE_EPV_JUDGES,
 	PANE_JUDGES,
@@ -32,6 +32,7 @@ import {
 } from "../105-guest-telemetry-watch";
 import { SD_JUDGES } from "../106-guest-session-dir";
 import { readBuild } from "./candidate-builds";
+import { setPath, setRows } from "./exit-data";
 import { AUTO_ROWS, checkAuto } from "./guest-auto-check";
 import { CONFIG_JUDGES } from "./guest-config-check";
 import { PATH_RUN, pathInputs } from "./guest-config-path";
@@ -1236,10 +1237,7 @@ export function waitWrites(
 		]),
 	);
 	return WAIT_SETS.map((name) => {
-		const spec = readRegistry(root).sets.find((s) => s.name === name);
-		if (!spec) throw new Error(`set ${name} is not registered`);
-		const path = `rebuild/${spec.file}`;
-		const rows = waitRows(readRows(join(root, path)), native, ends, own);
-		return { path, rows, text: canonicalJsonl(rows) };
+		const rows = waitRows(setRows(root, name), native, ends, own);
+		return { path: setPath(root, name), rows, text: canonicalJsonl(rows) };
 	});
 }
