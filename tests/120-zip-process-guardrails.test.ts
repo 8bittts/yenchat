@@ -14,7 +14,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const repoRoot = process.cwd();
 const zipSkillPath = join(repoRoot, ".agents/skills/update-yen/SKILL.md");
@@ -674,6 +674,8 @@ describe("zip verify-phase agent check is falsifiable", () => {
 		"public/stable/appcast.xml",
 		"public/stable/YEN-1.160.dmg.sha256",
 		"package.json",
+		"rebuild/tracked/project-model.json",
+		"yen-app/YEN.xcodeproj/project.pbxproj",
 	];
 
 	function sandbox(stage: string[]): { root: string; script: string } {
@@ -685,6 +687,7 @@ describe("zip verify-phase agent check is falsifiable", () => {
 		writeFileSync(script, readFileSync(zipAgentVerifierPath, "utf8"));
 		chmodSync(script, 0o755);
 		for (const f of STAGED) {
+			mkdirSync(dirname(join(root, f)), { recursive: true });
 			writeFileSync(join(root, f), '{"version":"1.160"}');
 		}
 		const git = (args: string[]) =>

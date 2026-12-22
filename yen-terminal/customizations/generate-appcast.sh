@@ -215,10 +215,14 @@ if [ -x "$GENAPPCAST_TOOL" ] && [ -n "$DELTA_SCRATCH" ] && [ -d "$DELTA_SCRATCH"
             -o "$DELTA_APPCAST_OUT" \
             "$DELTA_ARCHIVES" 2>&1); then
 
-            DELTA_FRAGMENT=$(python3 "$REPO_ROOT/scripts/lib/select-release-deltas.py" \
-                "$DELTA_APPCAST_OUT" "$VERSION_INT" "$DELTA_ARCHIVES" "$RELEASE_DIR")
-            echo "  Delta(s) generated for build $VERSION_INT: $(find "$RELEASE_DIR" -maxdepth 1 -name '*.delta' | wc -l | tr -d ' ')"
-
+            if DELTA_FRAGMENT=$(python3 "$REPO_ROOT/scripts/lib/select-release-deltas.py" \
+                "$DELTA_APPCAST_OUT" "$VERSION_INT" "$DELTA_ARCHIVES" "$RELEASE_DIR"); then
+                echo "  Delta(s) generated for build $VERSION_INT: $(find "$RELEASE_DIR" -maxdepth 1 -name '*.delta' | wc -l | tr -d ' ')"
+            else
+                echo "  WARNING: delta selection failed (non-fatal, shipping full-DMG-only)"
+                DELTA_FRAGMENT=""
+                find "$RELEASE_DIR" -maxdepth 1 -name '*.delta' -delete
+            fi
         else
             echo "  WARNING: delta generation failed (non-fatal, shipping full-DMG-only): $GENAPPCAST_OUTPUT"
         fi
@@ -257,11 +261,11 @@ fi
 
 # Convert release date to RFC 2822 format for pubDate
 # Input: 2025-12-21, Output: Sun, 21 Dec 2025 12:00:00 +0000
+PUB_DATE=""
 if [ -n "$RELEASE_DATE" ]; then
     PUB_DATE=$(date -j -f "%Y-%m-%d" "$RELEASE_DATE" "+%a, %d %b %Y 12:00:00 +0000" 2>/dev/null || echo "")
-else
-    PUB_DATE=$(date "+%a, %d %b %Y %H:%M:%S %z")
 fi
+[ -n "$PUB_DATE" ] || PUB_DATE=$(date "+%a, %d %b %Y %H:%M:%S %z")
 
 # Split any "]]>" so the notes cannot end the CDATA section.
 NOTES_ESCAPED=$(printf '%s' "$RELEASE_NOTES_TEXT" | sed 's/]]>/]]]]><![CDATA[>/g')

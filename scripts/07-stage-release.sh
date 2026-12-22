@@ -82,8 +82,8 @@ fi
 
 git add public/stable/version.json public/stable/version.sig public/stable/appcast.xml
 
-# Stage version bump files (package.json only - CLI reads version dynamically)
-git add package.json
+# Stage the version bump files that 02-sync-versions.sh writes
+git add package.json rebuild/tracked/project-model.json yen-app/YEN.xcodeproj/project.pbxproj
 
 # Summary
 gate_unit_ran staged-artifacts "files=$(git -C "$REPO_ROOT" diff --cached --name-only | grep -c . || true)"
@@ -94,7 +94,7 @@ if [ "$OLD_DMGS_REMOVED" -gt 0 ]; then
 fi
 echo "  - Checksum: ${DMG_FILENAME}.sha256"
 echo "  - Metadata: version.json, version.sig, appcast.xml"
-echo "  - Version files: package.json"
+echo "  - Version files: package.json, project-model.json, project.pbxproj"
 echo "  - DMG: hosted on GitHub Releases (not in git)"
 echo ""
 

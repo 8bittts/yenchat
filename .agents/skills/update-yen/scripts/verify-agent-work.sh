@@ -48,11 +48,25 @@ check_verify() {
     for want in \
         "public/stable/version.json" \
         "public/stable/version.sig" \
-        "public/stable/appcast.xml" \
-        "package.json"
+        "public/stable/appcast.xml"
     do
         if printf '%s\n' "$staged" | /usr/bin/grep -qx "$want"; then
             note_pass "staged: ${want}"
+        else
+            note_error "not staged: ${want} (07-stage-release.sh stages it)"
+        fi
+    done
+
+    # The version commit may come before the build, and then nothing is left to
+    # stage: require the new content in the index, staged or committed.
+    for want in \
+        "package.json" \
+        "rebuild/tracked/project-model.json" \
+        "yen-app/YEN.xcodeproj/project.pbxproj"
+    do
+        if git -C "$REPO_ROOT" ls-files --error-unmatch -- "$want" >/dev/null 2>&1 &&
+            git -C "$REPO_ROOT" diff --quiet -- "$want"; then
+            note_pass "in the release commit: ${want}"
         else
             note_error "not staged: ${want} (07-stage-release.sh stages it)"
         fi
