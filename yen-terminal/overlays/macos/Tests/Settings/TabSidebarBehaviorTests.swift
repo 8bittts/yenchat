@@ -55,20 +55,18 @@ struct TabSidebarBehaviorTests {
 		let content = NSRect(x: 500, y: 50, width: 900, height: 672)
 		let frame = EdgeRevealPanelGeometry.restFrame(
 			contentFrame: content,
-			edge: .leading,
 			width: TabSidebarController.panelWidth
 		)
 
 		#expect(frame == NSRect(x: 500, y: 50, width: TabSidebarController.panelWidth, height: 672))
 		#expect(EdgeRevealPanelGeometry.sharedWindowCorners(
 			panelFrame: frame,
-			windowFrame: NSRect(x: 500, y: 50, width: 900, height: 700),
-			edge: .leading
+			windowFrame: NSRect(x: 500, y: 50, width: 900, height: 700)
 		) == [.layerMinXMinYCorner])
 	}
 
 	@Test func transientRevealParksContentOneFullWidthPastTheLeftEdge() {
-		let reveal = EdgeRevealView(edge: .leading)
+		let reveal = EdgeRevealView()
 		let width = TabSidebarController.panelWidth
 		reveal.frame = NSRect(x: 0, y: 0, width: width, height: 700)
 		let content = NSView()

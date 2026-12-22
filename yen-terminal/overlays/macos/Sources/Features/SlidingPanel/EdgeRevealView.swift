@@ -1,14 +1,14 @@
 import AppKit
 import QuartzCore
 
-/// Quick Terminal's reveal, applied at a terminal window's edge.
+/// Quick Terminal's reveal, applied at a terminal window's left edge.
 ///
 /// Ghostty's Quick Terminal (`QuickTerminalPosition.setInitial`/`setFinal`) keeps
 /// its full size, starts one full extent past the screen edge at alpha 0, and
 /// slides rigidly to rest while fading in, so the screen edge hides it until it
 /// arrives. The transient Tab Sidebar rests inside a terminal window, so this view
 /// supplies that edge: it clips to its bounds, parks its content one full extent
-/// past `edge`, and slides it to rest through `SlidingUtilityPanel.transition`,
+/// past it, and slides it to rest through `SlidingUtilityPanel.transition`,
 /// the same envelope Quick Terminal runs.
 ///
 /// The content's extent is constant and never animates from zero, so SwiftUI lays
@@ -17,12 +17,6 @@ import QuartzCore
 /// assumes the default non-flipped (bottom-left origin) coordinate system.
 @MainActor
 final class EdgeRevealView: NSView {
-    /// The edge the content hides behind and emerges from.
-    enum Edge {
-        case leading
-        case trailing
-    }
-
     enum Phase {
         case entering
         case exiting
@@ -35,7 +29,6 @@ final class EdgeRevealView: NSView {
         static let none = Corners(radius: 0, mask: [])
     }
 
-    let edge: Edge
     private var extentConstraint: NSLayoutConstraint?
     private var slideConstraint: NSLayoutConstraint?
     private(set) var isRevealed = false
@@ -48,8 +41,7 @@ final class EdgeRevealView: NSView {
 
     override var isFlipped: Bool { false }
 
-    init(edge: Edge) {
-        self.edge = edge
+    init() {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.masksToBounds = true
@@ -73,8 +65,8 @@ final class EdgeRevealView: NSView {
     /// The width of the content.
     var extent: CGFloat { extentConstraint?.constant ?? 0 }
 
-    /// The offset that parks the content one full extent past `edge`.
-    var parkedOffset: CGFloat { edge == .trailing ? extent : -extent }
+    /// The offset that parks the content one full extent past the edge.
+    var parkedOffset: CGFloat { -extent }
 
     var slideOffset: CGFloat { slideConstraint?.constant ?? 0 }
 
@@ -84,10 +76,7 @@ final class EdgeRevealView: NSView {
         addSubview(content)
 
         let extentConstraint = content.widthAnchor.constraint(equalToConstant: extent)
-        let slideConstraint = switch edge {
-        case .leading: content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -extent)
-        case .trailing: content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: extent)
-        }
+        let slideConstraint = content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -extent)
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: topAnchor),
             content.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -149,41 +138,24 @@ final class EdgeRevealView: NSView {
 }
 
 /// Geometry for a utility panel that rests flush inside a terminal window's content
-/// area, against one side edge, the way Quick Terminal rests against a screen edge.
+/// area, against the left edge, the way Quick Terminal rests against a screen edge.
 enum EdgeRevealPanelGeometry {
     /// Ghostty's titled-window radius, used when AppKit does not expose the live one.
     static let fallbackWindowCornerRadius: CGFloat = 16
 
-    /// The rest frame: full content-area height, `width` wide, flush with `edge`.
-    static func restFrame(
-        contentFrame: NSRect,
-        edge: EdgeRevealView.Edge,
-        width: CGFloat
-    ) -> NSRect {
-        let x = edge == .trailing ? contentFrame.maxX - width : contentFrame.minX
-        return NSRect(x: x, y: contentFrame.minY, width: width, height: contentFrame.height)
+    /// The rest frame: full content-area height, `width` wide, flush with the left edge.
+    static func restFrame(contentFrame: NSRect, width: CGFloat) -> NSRect {
+        NSRect(origin: contentFrame.origin, size: NSSize(width: width, height: contentFrame.height))
     }
 
     /// The outer corners a panel at `panelFrame` shares with the window frame. They
     /// must take the window's own radius, or the panel's square corner shows past
     /// the window's rounded one.
-    static func sharedWindowCorners(
-        panelFrame: NSRect,
-        windowFrame: NSRect,
-        edge: EdgeRevealView.Edge
-    ) -> CACornerMask {
+    static func sharedWindowCorners(panelFrame: NSRect, windowFrame: NSRect) -> CACornerMask {
         let tolerance: CGFloat = 0.5
         var mask: CACornerMask = []
-        let touchesBottom = abs(panelFrame.minY - windowFrame.minY) <= tolerance
-        let touchesTop = abs(panelFrame.maxY - windowFrame.maxY) <= tolerance
-        switch edge {
-        case .leading:
-            if touchesBottom { mask.insert(.layerMinXMinYCorner) }
-            if touchesTop { mask.insert(.layerMinXMaxYCorner) }
-        case .trailing:
-            if touchesBottom { mask.insert(.layerMaxXMinYCorner) }
-            if touchesTop { mask.insert(.layerMaxXMaxYCorner) }
-        }
+        if abs(panelFrame.minY - windowFrame.minY) <= tolerance { mask.insert(.layerMinXMinYCorner) }
+        if abs(panelFrame.maxY - windowFrame.maxY) <= tolerance { mask.insert(.layerMinXMaxYCorner) }
         return mask
     }
 
@@ -197,21 +169,16 @@ enum EdgeRevealPanelGeometry {
         return fallbackWindowCornerRadius
     }
 
-    /// Positions `panel` at rest inside `window` against `edge`, and rounds the corners
+    /// Positions `panel` at rest inside `window` against its left edge, and rounds the corners
     /// its `EdgeRevealView` content shares with the window.
     @MainActor
-    static func place(
-        _ panel: NSWindow,
-        edge: EdgeRevealView.Edge,
-        in window: NSWindow,
-        width: CGFloat
-    ) {
+    static func place(_ panel: NSWindow, in window: NSWindow, width: CGFloat) {
         let contentFrame = window.convertToScreen(window.contentLayoutRect)
-        let frame = restFrame(contentFrame: contentFrame, edge: edge, width: width)
+        let frame = restFrame(contentFrame: contentFrame, width: width)
         panel.setFrame(frame, display: true)
         (panel.contentView as? EdgeRevealView)?.corners = .init(
             radius: windowCornerRadius(of: window),
-            mask: sharedWindowCorners(panelFrame: frame, windowFrame: window.frame, edge: edge)
+            mask: sharedWindowCorners(panelFrame: frame, windowFrame: window.frame)
         )
     }
 }

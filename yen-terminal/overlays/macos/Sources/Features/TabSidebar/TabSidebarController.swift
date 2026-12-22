@@ -496,7 +496,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private func ensurePanel() -> TabSidebarPanel {
         if let existing = panel { return existing }
         let panel = TabSidebarPanel()
-        let reveal = EdgeRevealView(edge: .leading)
+        let reveal = EdgeRevealView()
         reveal.embed(
             TabSidebarHostingViewFactory.make(model: self, style: .floating),
             extent: Self.panelWidth
@@ -509,12 +509,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     /// Rests the panel flush inside the terminal window's left edge. The panel frame
     /// never animates; the reveal slides its content from behind that edge.
     private func positionPanel(_ panel: NSWindow, relativeTo terminalWindow: NSWindow) {
-        EdgeRevealPanelGeometry.place(
-            panel,
-            edge: .leading,
-            in: terminalWindow,
-            width: Self.panelWidth
-        )
+        EdgeRevealPanelGeometry.place(panel, in: terminalWindow, width: Self.panelWidth)
     }
 
     // MARK: - Tab State

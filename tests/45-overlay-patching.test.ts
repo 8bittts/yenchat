@@ -307,9 +307,7 @@ describe("the host's own copies of upstream app files", () => {
 		expect(edgeReveal).toContain("final class EdgeRevealView: NSView");
 		expect(edgeReveal).toContain("layer?.masksToBounds = true");
 		expect(edgeReveal).toContain("override func makeBackingLayer() -> CALayer");
-		expect(edgeReveal).toContain(
-			"var parkedOffset: CGFloat { edge == .trailing ? extent : -extent }",
-		);
+		expect(edgeReveal).toContain("var parkedOffset: CGFloat { -extent }");
 		expect(edgeReveal).toContain("SlidingUtilityPanel.transition(");
 		expect(edgeReveal).not.toContain("NSAnimationContext");
 		expect(edgeReveal).toContain(
@@ -342,9 +340,7 @@ describe("the host's own copies of upstream app files", () => {
 		expect(controllerOverlaySources[1]).toContain(
 			"SlidingUtilityPanel.currentAnimationDuration()",
 		);
-		expect(controllerOverlaySources[1]).toContain(
-			"EdgeRevealView(edge: .leading)",
-		);
+		expect(controllerOverlaySources[1]).toContain("EdgeRevealView()");
 		expect(controllerOverlaySources[1]).toMatch(
 			/positionPanel\(panel, relativeTo: terminalWindow\)\s*revealView\?\.park\(\)\s*panel\.orderFront\(nil\)\s*revealView\?\.slide\(\.entering/,
 		);
