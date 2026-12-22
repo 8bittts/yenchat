@@ -103,24 +103,6 @@ describe("help and suggestions", () => {
 			expect(ALL.filter((name) => said.has(name))).toEqual([]);
 		});
 
-	test("the help command names no removed command", () => {
-		const r = spawnSync(join(ROOT, "yen-cli/commands/core/help"), [], {
-			cwd: ROOT,
-			encoding: "utf8",
-			env: {
-				HOME: "/Users/dev",
-				NODE_ENV: "test",
-				PATH: "/usr/bin:/bin",
-				YEN_LIB: join(ROOT, "yen-cli/lib"),
-			},
-			timeout: 30_000,
-		});
-		expect(r.status).toBe(0);
-		const said = words(r.stdout);
-		expect(said.has("sessions")).toBe(true);
-		expect(ALL.filter((name) => said.has(name))).toEqual([]);
-	});
-
 	test("help for a removed command calls it unknown", () => {
 		for (const name of ALL) {
 			const r = app.run(["help", name]);

@@ -6,7 +6,7 @@ Feature behavior behind a command lives in its owner doc.
 
 ## Sources of truth
 
-- `yen-cli/bin/yen` (`route_command()`, `show_usage()`, `suggest_command()`) and `yen-cli/commands/core/help`
+- `yen-cli/bin/yen` (`route_command()`, `show_usage()`, `suggest_command()`)
 - Default keybinds: `yen-terminal/ghostty/src/config/Config.zig`, exported by `yen +list-keybinds --default --plain`
 - Settings catalog: `yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift`
 - Palette catalog: `TerminalCommandPaletteCatalog.swift`
@@ -35,6 +35,7 @@ Write aliases as `primary (alias1, alias2)` in every help table and list.
 
 YEN shells define two functions, `y` and `browse`, and no other name, so every other command is the user's own.
 Any other name is an unknown command: `yen <name>` prints `Unknown command: <name>`, points to `yen help` and exits 1 (`tests/340-retired-cli-commands.test.ts`).
+The CLI runs from the bundle that holds it: it follows a link to itself and ignores another copy's `YEN_LIB`, and `yen init` and `yen config reset` name and reload that same bundle (`tests/535-cli-own-bundle.test.ts`).
 The CLI has no update command; updates live in Settings > General ([13-desktop-features.md](13-desktop-features.md#updates)).
 
 `yen +edit-config` opens `~/Library/Application Support/com.yenchat.yen/config.yen`, and a Debug or verify copy opens the same file under its own bundle identifier; what lives there versus `UserDefaults` is in `_docs/13-desktop-features.md` → Settings.
@@ -141,7 +142,7 @@ end tell
 
 1. Implement the command.
 2. Register it in `yen-cli/bin/yen`: `show_usage()`, `suggest_command()`, and `route_command()` only for a bin-only command with no `commands/core/` script (today only `browse`).
-   Add it to `yen-cli/commands/core/help`.
+   The script answers `--help` with its usage and does nothing else, because `yen help <name>` runs it.
 3. Copy the new `suggest_command()` list into the `cli-builtins:` line of `scripts/lib/privileged-action-surface-baseline.txt`; `03-verify-components.sh` fails the release on drift, and `bun test` does not check it.
 4. Add a palette descriptor in `TerminalCommandPaletteCatalog.swift` with an SF Symbol, shortcut symbols and search tags; appearance features get quick actions.
 5. Add the row here with Public set to No.

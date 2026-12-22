@@ -7,6 +7,21 @@ source "${YEN_LIB}/init.sh"
 # Handle subcommands
 case "${1:-}" in
     reset)
+        case "${2:-}" in
+            "") ;;
+            -h|--help)
+                echo "Usage: yen config reset"
+                echo ""
+                echo "Delete $(yen_app_support_dir)/config.yen after a question, and reload."
+                exit 0
+                ;;
+            *)
+                yen_error "Unknown argument: $2"
+                echo "Usage: yen config reset"
+                exit 1
+                ;;
+        esac
+
         # Reset config to YEN defaults. The bundle's own file only: the CLI never
         # deletes a file that an inherited YEN_CONFIG_PATH names.
         config_path="$(yen_app_support_dir)/config.yen"
@@ -27,7 +42,7 @@ case "${1:-}" in
         if [[ $REPLY =~ ^[Yy]$ ]]; then
             rm -f "$config_path"
             yen_success "Config reset to YEN defaults."
-            if yen reload >/dev/null 2>&1; then
+            if "${YEN_CMD_DIR}/core/reload" >/dev/null 2>&1; then
                 yen_info "Configuration reloaded"
             else
                 yen_info "Run 'yen reload' to apply changes"

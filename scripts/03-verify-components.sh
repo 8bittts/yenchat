@@ -594,7 +594,6 @@ if command -v rg >/dev/null 2>&1; then
     )
     WEATHER_ACTIVE_SURFACE_HITS=$(rg -n -i --no-messages "weather|open-meteo" \
         "$REPO_ROOT/yen-cli/bin/yen" \
-        "$REPO_ROOT/yen-cli/commands/core/help" \
         "$REPO_ROOT/yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh" \
         "$REPO_ROOT/yen-terminal/customizations/shell-integration/bash/yen-integration.bash" \
         "$REPO_ROOT/yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift" \
@@ -627,7 +626,6 @@ else
     )
     WEATHER_ACTIVE_SURFACE_HITS=$(grep -ni -E "weather|open-meteo" \
         "$REPO_ROOT/yen-cli/bin/yen" \
-        "$REPO_ROOT/yen-cli/commands/core/help" \
         "$REPO_ROOT/yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh" \
         "$REPO_ROOT/yen-terminal/customizations/shell-integration/bash/yen-integration.bash" \
         "$REPO_ROOT/yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift" \
@@ -644,7 +642,7 @@ fi
 if [ -n "$WEATHER_ACTIVE_SURFACE_HITS" ]; then
     fail "Retired weather feature returned to an active product surface: $WEATHER_ACTIVE_SURFACE_HITS"
 fi
-gate_unit_ran weather-removal-guard "legacy_patterns=4 active_surfaces=9 command_files=1"
+gate_unit_ran weather-removal-guard "legacy_patterns=4 active_surfaces=8 command_files=1"
 
 # ============================================================================
 # Check 14: Curated Theme Manifest Gate

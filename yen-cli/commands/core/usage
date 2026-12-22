@@ -73,8 +73,10 @@ if ! output=$(
             }
             var home = envString("YEN_USAGE_HOME");
             function number(value) { return Number(value).toLocaleString("en-US"); }
-            function tilde(path) {
-                return home && (path === home || path.indexOf(home + "/") === 0) ? "~" + path.slice(home.length) : path;
+            // A folder name can hold escape sequences, which a terminal would obey.
+            function shown(path) {
+                var short = home && (path === home || path.indexOf(home + "/") === 0) ? "~" + path.slice(home.length) : path;
+                return short.replace(/[\u0000-\u001f\u007f-\u009f]/g, "?");
             }
             function pad(text, width) { while (text.length < width) { text += " "; } return text; }
             function padLeft(text, width) { while (text.length < width) { text = " " + text; } return text; }
@@ -93,7 +95,7 @@ if ! output=$(
                         total += folder.tokens;
                     }
                 });
-                lines.push(number(total) + " tokens today in " + tilde(here));
+                lines.push(number(total) + " tokens today in " + shown(here));
                 return lines.join("\n");
             }
             lines.push("Today: " + number(report.total) + " tokens" +
@@ -109,7 +111,7 @@ if ! output=$(
             if (folders.length) {
                 lines.push("Top folders:");
                 folders.forEach(function (folder) {
-                    lines.push("  " + padLeft(number(folder.tokens), 16) + "  " + tilde(folder.path));
+                    lines.push("  " + padLeft(number(folder.tokens), 16) + "  " + shown(folder.path));
                 });
             }
             lines.push("Updated " + stamp.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));

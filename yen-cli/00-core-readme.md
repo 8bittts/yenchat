@@ -8,7 +8,7 @@ The user-facing command contract is `_docs/12-commands.md`; this file covers lay
 ```
 bin/yen                 # Entry point: help, routing, suggestions
 commands/core/          # One script per subcommand
-  config help pane reload sessions usage
+  config pane reload sessions usage
 lib/common.sh           # Colors, formatting, app lookups
 lib/editor-handoff.sh   # Editor argument planner for the file browser's edit key
 lib/macos-version.sh    # Minimum macOS for the build scripts; not bundled
@@ -33,10 +33,9 @@ yen usage --json
 
 ```bash
 export PATH="$HOME/Documents/yenchat/yen-cli/bin:$PATH"
-export YEN_LIB="$HOME/Documents/yenchat/yen-cli/lib"
 yen help
 ```
 
 ## Adding Commands
 
-Add an executable script under `commands/core/` that sources `${YEN_LIB}/common.sh`, then follow the registration checklist in `_docs/12-commands.md` → Adding New Commands.
+Add an executable script under `commands/core/` that sources `${YEN_LIB}/init.sh`, answers `--help` without doing anything else, then follow the registration checklist in `_docs/12-commands.md` → Adding New Commands.

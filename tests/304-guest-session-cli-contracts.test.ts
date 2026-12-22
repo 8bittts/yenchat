@@ -227,8 +227,9 @@ describe("the CLI contract runs", () => {
 		expect(CLI_TEXT.tcsh).toBe(
 			"Unknown shell: tcsh\nSupported: zsh, bash, fish\n",
 		);
-		expect(CLI_TEXT.fishLine).toBe(
-			"fish_add_path /Applications/YEN.app/Contents/Resources/bin",
+		expect(CLI_TEXT.fishLine).toBe("fish_add_path $R/bin");
+		expect(cliContractsScript(false, builtins, COMMANDS)).toContain(
+			'\nR="/Applications/YEN.app/Contents/Resources"\n',
 		);
 	});
 

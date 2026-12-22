@@ -11,8 +11,9 @@ import { INIT_WRAPPERS, SHELL_FUNCTIONS } from "./guest-sessions-plan";
 
 /** The texts the checks look for, from the ECA rows and the reference tests they cite. */
 export const CLI_TEXT = {
-	pathLine: `export PATH="${APP_PATH}/Contents/Resources/bin:$PATH"`,
-	fishLine: `fish_add_path ${APP_PATH}/Contents/Resources/bin`,
+	// `$R` is the resource folder of the bundle the CLI runs from; `yen init` names that one.
+	pathLine: 'export PATH=\\"$R/bin:\\$PATH\\"',
+	fishLine: "fish_add_path $R/bin",
 	tcsh: "Unknown shell: tcsh\nSupported: zsh, bash, fish\n",
 	notFound: "browse: YEN's browse was not found; this works in a YEN pane",
 	unknown: [
@@ -24,6 +25,8 @@ export const CLI_TEXT = {
 	settings: "Cmd+,",
 	configUsage: "Usage: yen config [reset]",
 	cancelled: "Reset cancelled.",
+	// The bundle's own reload ran and refused outside a YEN pane.
+	reloadLater: "Run 'yen reload' to apply changes",
 	noFile: "Config file does not exist. Using YEN defaults.",
 	notDirectory: "not a directory",
 	paneUsage: "Run 'yen pane --help' for usage.",
@@ -106,7 +109,7 @@ const SETUP = `H="$W/home"; S="$W/stub"; F="$W/fake"; O="$W/out"; C="$W/copy"
 mkdir "$W"
 mkdir -p "$H" "$S" "$F" "$O" "$C" "$W/res/bin"
 P="$S:$F:/usr/bin:/bin:/usr/sbin:/sbin"
-SID=""; CL=""; XT=""; TD=""; UR=""; SB=""; SS=""
+SID=""; XT=""; TD=""; UR=""; SB=""; SS=""
 ${heredoc(
 	'"$S/yen"',
 	`#!/bin/sh
@@ -125,7 +128,7 @@ chmod 755 "$S"/* "$F"/* "$W/res/bin/browse"
 cli() {
   _n=$1; _i=$2; shift 2
   rc=0
-  env -i HOME="$H" PATH="$P" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${CL:+YEN_LIB=$CL} \${XT:+SHELLOPTS=xtrace} \${TD:+TERM=dumb} \${UR:+YEN_TOKEN_USAGE_REPORT=$UR} \${SB:+YEN_SSH_BIN=$SB} \${SS:+YEN_SESSIONS_DIR=$SS} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
+  env -i HOME="$H" PATH="$P" NODE_ENV=test YEN_STUB_LOG="$O/$_n.log" \${SID:+YEN_SURFACE_ID=$SID} \${XT:+SHELLOPTS=xtrace} \${TD:+TERM=dumb} \${UR:+YEN_TOKEN_USAGE_REPORT=$UR} \${SB:+YEN_SSH_BIN=$SB} \${SS:+YEN_SESSIONS_DIR=$SS} perl -e 'alarm 30; exec @ARGV or exit 127' "$Y" "$@" < "$_i" > "$O/$_n.out" 2>&1 || rc=$?
   perl -pi -e 's/\\e\\[[0-9;]*m//g' "$O/$_n.out"
   echo "$rc" > "$O/$_n.rc"
 }
@@ -144,7 +147,7 @@ cli init-zsh /dev/null init ${control ? "bash" : "zsh"}
 cli init-bare /dev/null init
 z1=$(shasum -a 256 < "$H/.zshrc")
 echo "c_init-zsh.exit=$(rc init-zsh)"
-${ok("init-zsh.path-line", `grep -qxF -- '${CLI_TEXT.pathLine}' "$O/init-zsh.out"`)}
+${ok("init-zsh.path-line", `grep -qxF -- "${CLI_TEXT.pathLine}" "$O/init-zsh.out"`)}
 ${ok("init-zsh.yen-function", `grep -qx 'yen() {' "$O/init-zsh.out"`)}
 w=0
 for n in ${wrappers}; do if grep -qE "^$n\\(\\) \\{ yen " "$O/init-zsh.out"; then w=$((w+1)); fi; done
@@ -169,7 +172,7 @@ cli fish /dev/null init ${control ? "zsh" : "fish"}
 cli tcsh /dev/null init ${control ? "bash" : "tcsh"}
 echo "c_fish.exit=$(rc fish)"
 code=$(grep -v '^#' "$O/fish.out" | grep -v '^$' || true)
-${ok("fish.only-path-line", `[ "$code" = '${CLI_TEXT.fishLine}' ]`)}
+${ok("fish.only-path-line", `[ "$code" = "${CLI_TEXT.fishLine}" ]`)}
 echo "c_tcsh.exit=$(rc tcsh)"
 ${heredoc('"$W/e-tcsh"', CLI_TEXT.tcsh.replace(/\n$/, ""), "YEN_CLI_TCSH")}${ok("tcsh.text", `cmp -s "$W/e-tcsh" "$O/tcsh.out"`)}
 `;
@@ -253,9 +256,10 @@ ${heredoc('"$W/set.pl"', SET_PL, "YEN_CLI_SET")}${heredoc('"$W/e-set-app"', SHEL
 
 /** `yen browse` with no shell integration; bash traces which launcher it starts. The control runs a copy of the CLI that has no launcher. */
 function browseChecks(control: boolean): string {
-	return `${control ? 'cp -R "$R/lib" "$R/commands" "$C/"\nCL="$C/lib"\n' : ""}XT=1; TD=1
+	return `Y0="$Y"
+${control ? 'mkdir "$C/bin"\ncp "$Y" "$C/bin/yen"\ncp -R "$R/lib" "$R/commands" "$C/"\nY="$C/bin/yen"\n' : ""}XT=1; TD=1
 cli browse /dev/null browse a 'b c'
-CL=""; XT=""; TD=""
+Y="$Y0"; XT=""; TD=""
 ${ok("browse.launched", `awk '/^[+]+ exec / { sub(/^[+]+ exec /, ""); print }' "$O/browse.out" | grep -qxF "$B/browse a 'b c'"`)}
 `;
 }
@@ -521,7 +525,7 @@ ${ok("reset-y.removed", `[ ! -e "$D/config.yen" ]`)}
 k=$(env -i HOME="$H" PATH="$P" "$DEFAULTS" read ${DOMAIN} ${SENTINEL} 2> /dev/null || true)
 d1=$(env -i HOME="$H" PATH="$P" "$DEFAULTS" read ${DOMAIN} 2> /dev/null | shasum -a 256 || true)
 ${ok("reset-y.defaults-kept", `[ "$k" = kept ] && [ "$d0" = "$d1" ]`)}
-${ok("reset-y.reload-tried", `grep -qx 'reload|' "$O/reset-2.log" 2> /dev/null`)}
+${ok("reset-y.reload-tried", `[ ! -e "$O/reset-2.log" ] && has reset-2 "${CLI_TEXT.reloadLater}"`)}
 cli reset-none /dev/null config reset
 echo "c_reset-none.exit=$(rc reset-none)"
 ${ok("reset-none.text", `has reset-none '${CLI_TEXT.noFile}'`)}

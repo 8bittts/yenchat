@@ -153,7 +153,8 @@ cmd_cwd() {
     case "${mode}" in
         directory)
             local resolved
-            resolved=$(cd "${directory}" 2>/dev/null && pwd -P) || {
+            # `cd ""` succeeds and stays in the current folder.
+            resolved=$([[ -n "${directory}" ]] && cd "${directory}" 2>/dev/null && pwd -P) || {
                 echo "yen pane: not a directory: ${directory}" >&2
                 exit 1
             }

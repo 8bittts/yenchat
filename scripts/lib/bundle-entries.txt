@@ -45,7 +45,6 @@ Contents/Resources/bin/yen-yazi-extract
 Contents/Resources/bin/zmx
 Contents/Resources/commands
 Contents/Resources/commands/core/config
-Contents/Resources/commands/core/help
 Contents/Resources/commands/core/pane
 Contents/Resources/commands/core/reload
 Contents/Resources/commands/core/sessions

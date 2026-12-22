@@ -18,32 +18,4 @@ if [[ -z "$YEN_LIB" ]]; then
     exit 1
 fi
 
-# Use YEN_LIB as canonical base path
-export YEN_LIB_DIR="$YEN_LIB"
-
-# Ensure derived paths are set (should already be set by bin/yen, but ensure for safety)
-export YEN_CMD_DIR="${YEN_CMD_DIR:-${YEN_LIB_DIR}/../commands}"
-
-# =============================================================================
-# COMMON UTILITIES
-# =============================================================================
-# Always source common.sh - it's small and used by everything
-
-source "${YEN_LIB_DIR}/common.sh"
-
-# =============================================================================
-# HELP GENERATION
-# =============================================================================
-
-yen_help() {
-    local cmd="$1"
-
-    local cmd_path="${YEN_CMD_DIR}/core/${cmd}"
-
-    if yen_is_command_name "$cmd" && [[ -x "$cmd_path" ]]; then
-        "$cmd_path" --help 2>/dev/null || echo "Run: yen $cmd --help"
-    else
-        echo "Unknown command: $cmd"
-        echo "Run: yen help"
-    fi
-}
+source "${YEN_LIB}/common.sh"

@@ -4,6 +4,15 @@
 
 source "${YEN_LIB}/init.sh"
 
+case "${1:-}" in
+    -h|--help)
+        echo "Usage: yen reload"
+        echo ""
+        echo "Reload the configuration of the YEN this pane runs in."
+        exit 0
+        ;;
+esac
+
 # The terminal's SIGUSR2 handler reloads the config.
 
 # First: check TERM_PROGRAM environment variable (set by YEN in Exec.zig)

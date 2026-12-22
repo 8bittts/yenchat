@@ -115,7 +115,7 @@ describe("the bundled script tool check", () => {
 			'/usr/bin/python3 -c "print(1)"',
 			"python3",
 		],
-		["perl in a CLI command", "commands/core/help", "perl -e 1", "perl"],
+		["perl in a CLI command", "commands/core/pane", "perl -e 1", "perl"],
 		[
 			"ruby in a CLI command",
 			"commands/core/config",

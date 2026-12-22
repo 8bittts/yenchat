@@ -7,7 +7,6 @@ import {
 	test,
 } from "bun:test";
 import {
-	copyFileSync,
 	existsSync,
 	mkdirSync,
 	readFileSync,
@@ -70,17 +69,6 @@ describe("version, help and unknown commands", () => {
 	});
 
 	test("an entry script that finds no resources fails with three solutions", () => {
-		// The script looks in /Applications by name, so a copy of it looks in this folder instead.
-		const alone = join(app.root, "alone/yen");
-		const source = readFileSync(join(app.resources, "bin/yen"), "utf8");
-		app.script(alone, "");
-		writeFileSync(
-			alone,
-			source.replaceAll("/Applications/YEN.app", `${app.root}/none/YEN.app`),
-		);
-		app.onPath("mdfind");
-		rmSync(join(app.resources, "bin/yen"));
-		copyFileSync(alone, join(app.resources, "bin/yen"));
 		rmSync(join(app.resources, "lib"), { recursive: true });
 		const r = app.run(["version"]);
 		expect(r.status).toBe(1);
@@ -180,13 +168,14 @@ describe("yen config", () => {
 		mkdirSync(join(plist, ".."), { recursive: true });
 		writeFileSync(plist, "keys");
 		app.onPath("yen");
+		app.stub(join(app.resources, "commands/core/reload"), "own reload");
 		app.onPath("defaults");
 		const r = app.run(["config", "reset"], { input: "y" });
 		expect(r.status).toBe(0);
 		expect(existsSync(file())).toBe(false);
 		expect(readFileSync(beside, "utf8")).toBe("x");
 		expect(readFileSync(plist, "utf8")).toBe("keys");
-		expect(app.calls()).toEqual([["yen", "reload"]]);
+		expect(app.calls()).toEqual([["own reload"]]);
 	});
 
 	test("a copy's reset and guidance use its own bundle's folder, never the release folder or YEN_CONFIG_PATH", () => {

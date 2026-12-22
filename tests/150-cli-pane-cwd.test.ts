@@ -15,7 +15,6 @@ import { join } from "node:path";
 const repoRoot = process.cwd();
 const yenBinPath = join(repoRoot, "yen-cli/bin/yen");
 const paneCommandPath = join(repoRoot, "yen-cli/commands/core/pane");
-const helpCommandPath = join(repoRoot, "yen-cli/commands/core/help");
 const notificationsSwiftPath = join(
 	repoRoot,
 	"yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift",
@@ -67,7 +66,7 @@ exit 99
 }
 
 describe("yen pane cwd", () => {
-	test("help surfaces list the pane command", () => {
+	test("the help lists the pane command", () => {
 		const usage = spawnSync(yenBinPath, [], {
 			cwd: repoRoot,
 			encoding: "utf8",
@@ -76,9 +75,6 @@ describe("yen pane cwd", () => {
 		expect(usage.status).toBe(0);
 		expect(usage.stdout).toContain(
 			"pane  Report an agent's working directory for this pane",
-		);
-		expect(readFileSync(helpCommandPath, "utf8")).toContain(
-			"${BOLD}pane${RESET}",
 		);
 	});
 

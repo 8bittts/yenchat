@@ -63,7 +63,6 @@ describe("the bundled CLI", () => {
 		expect(existsSync(join(resources, "fixtures"))).toBe(false);
 		expect(readdirSync(join(resources, "commands/core")).sort()).toEqual([
 			"config",
-			"help",
 			"pane",
 			"reload",
 			"sessions",
@@ -98,25 +97,6 @@ describe("help and suggestions", () => {
 			expect(names).not.toContain("agents");
 		});
 	}
-
-	test("the help command lists neither command", () => {
-		const r = spawnSync(join(ROOT, "yen-cli/commands/core/help"), [], {
-			cwd: ROOT,
-			encoding: "utf8",
-			env: {
-				HOME: "/Users/dev",
-				NODE_ENV: "test",
-				PATH: "/usr/bin:/bin",
-				YEN_LIB: join(ROOT, "yen-cli/lib"),
-			},
-			timeout: 30_000,
-		});
-		expect(r.status).toBe(0);
-		const names = listed(r.stdout);
-		expect(names).toContain("pane");
-		expect(names).not.toContain("ide");
-		expect(names).not.toContain("agents");
-	});
 
 	test("a mistyped command is never answered with a retired one", () => {
 		for (const typo of ["id", "ide", "idee", "agent", "agen", "agents"]) {

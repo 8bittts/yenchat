@@ -2,8 +2,6 @@
 # YEN Common Utilities
 # Shared colors, formatting, and app lookups
 
-# Brand color: #ff5100 (RGB: 255, 81, 0)
-ORANGE='\033[38;2;255;81;0m'
 GREEN='\033[38;2;34;197;94m'
 RED='\033[38;2;239;68;68m'
 YELLOW='\033[38;2;234;179;8m'
@@ -29,11 +27,6 @@ yen_warn() {
 # Print info message
 yen_info() {
     printf "${GRAY}%s${RESET}\n" "$1"
-}
-
-# Print brand-colored header
-yen_header() {
-    printf "\n${ORANGE}${BOLD}%s${RESET}\n\n" "$1"
 }
 
 # A command name is a plain lowercase word, so a path, a glob or an option
@@ -73,23 +66,6 @@ canonical_executable_path() {
     printf "%s/%s\n" "${dir}" "${base}"
 }
 
-# The physical path of the Resources folder this CLI runs from.
-resource_root() {
-    local root=""
-    local lib_dir=""
-
-    if [[ -n "${YEN_RESOURCES:-}" ]]; then
-        root="${YEN_RESOURCES}"
-    elif [[ -n "${YEN_LIB:-}" ]]; then
-        root="${YEN_LIB%/lib}"
-    else
-        lib_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P) || return 1
-        root=$(cd "${lib_dir}/.." 2>/dev/null && pwd -P) || return 1
-    fi
-
-    cd "${root}" 2>/dev/null && pwd -P
-}
-
 # The executable of the app this CLI belongs to. The bundle it runs from names
 # its own executable, whatever the bundle is called, so a renamed or
 # duplicated install names itself. Status 1: the CLI is not inside a bundle.
@@ -100,7 +76,7 @@ yen_own_executable_path() {
     local candidate=""
     local executable=""
 
-    root=$(resource_root) || return 1
+    root=$(cd "${YEN_RESOURCES}" 2>/dev/null && pwd -P) || return 1
     case "${root}" in
         *.app/Contents/Resources)
             app_path="${root%/Contents/Resources}"
