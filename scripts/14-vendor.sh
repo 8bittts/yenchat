@@ -463,7 +463,9 @@ validate_binary_vendor_provenance_metadata() {
     local source_commit
 
     if [ ! -f "$baseline_file" ]; then
-        return 0
+        echo "  ! Baseline missing, so the vendored binary has no digest to match: $baseline_file"
+        echo "    Reinstall with the vendor script and --force."
+        return 1
     fi
 
     provenance_method=$(baseline_value "provenance_verification" "$baseline_file")
@@ -482,6 +484,12 @@ validate_binary_vendor_provenance_metadata() {
                 echo "  ! Immutable source commit metadata is missing or invalid"
                 return 1
             fi
+            ;;
+        published-checksums:*|baseline-pinned|override-*)
+            ;;
+        *)
+            echo "  ! Baseline names no known provenance_verification: '$provenance_method'"
+            return 1
             ;;
     esac
 
@@ -951,10 +959,10 @@ if [ -z "$TARGET" ] || [ "$TARGET" = "ghostty" ]; then
             elif [ "$HTTP_CODE" != "200" ]; then
                 echo "  ? GitHub API returned $HTTP_CODE — status unknown"
                 record_unknown_status
-            elif [ "$COMMITS" = "PARSE_ERROR" ]; then
-                echo "  ? GitHub API returned 200 but response missing total_commits — status unknown"
+            elif ! is_unsigned_integer "$COMMITS"; then
+                echo "  ? GitHub API returned 200 but no total_commits count — status unknown"
                 record_unknown_status
-            elif [ "$COMMITS" -gt 0 ] 2>/dev/null; then
+            elif [ "$COMMITS" -gt 0 ]; then
                 echo "  Update available: $COMMITS commits ahead"
 
                 if [ "$CHECK_ONLY" = true ]; then
