@@ -11,12 +11,12 @@ import { existsSync, realpathSync } from "node:fs";
 export const LSREGISTER =
 	"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 
-/** The registered bundle paths of a database dump that lie under `dir`. */
+/** The registered bundle paths of a database dump that are `dir` or lie under it. */
 export function registeredUnder(dump: string, dir: string): string[] {
 	const out = new Set<string>();
 	for (const line of dump.split("\n")) {
 		const m = /^path:\s+(\/.*?)(?: \(0x[0-9a-f]+\))?$/.exec(line);
-		if (m?.[1]?.startsWith(`${dir}/`)) out.add(m[1]);
+		if (m?.[1] && `${m[1]}/`.startsWith(`${dir}/`)) out.add(m[1]);
 	}
 	return [...out].sort();
 }
@@ -32,9 +32,9 @@ function dump(): string {
 }
 
 /**
- * Remove every bundle under `dir` from the LaunchServices database and return
- * the removed paths. Fails closed: the database is read again, and a path
- * that is still registered throws.
+ * Remove `dir` and every bundle under it from the LaunchServices database and
+ * return the removed paths. Fails closed: the database is read again, and a
+ * path that is still registered throws.
  */
 export function unregisterUnder(dir: string): string[] {
 	if (!existsSync(dir)) return [];

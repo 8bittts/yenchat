@@ -426,6 +426,12 @@ describe("app products", () => {
 			"/work/a/name (0x1) in it/YEN.app",
 		]);
 		expect(registeredUnder(dump, "/work/absent")).toEqual([]);
+		// The app itself, with what lies in it, and no other app beside it.
+		const app = "/work/a/dd/Build/Products/Debug/YEN.app";
+		expect(registeredUnder(dump, app)).toEqual([
+			app,
+			`${app}/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app`,
+		]);
 	});
 });
 

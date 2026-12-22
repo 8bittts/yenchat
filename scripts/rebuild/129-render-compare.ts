@@ -30,7 +30,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { writeRuntimeConfig } from "./83-app-runtime";
 import { unregisterUnder } from "./lib/app-registration";
 import { exportDomainState, restoreVerifyDomain } from "./lib/capture-safety";
@@ -390,7 +390,7 @@ async function main(): Promise<number> {
 				`FAIL: the preferences of ${domain} did not come back from ${work}`,
 			);
 		// `open` registered the reference, and no document may ever open in it.
-		unregisterUnder(dirname(apps.reference));
+		unregisterUnder(apps.reference);
 	}
 	const different = judge(work);
 	return lost.length > 0 ? 1 : different;
