@@ -804,9 +804,14 @@ export class Copy implements Host {
 		return path;
 	}
 
-	/** Write config.yen; the update feed stays off in every one, and a close asks nothing. */
+	/** Write config.yen; in every one the update feed stays off, a close asks nothing and a selection is not copied. */
 	config(...lines: string[]): void {
-		const text = ["confirm-close-surface = false", ...lines, ""].join("\n");
+		const text = [
+			"confirm-close-surface = false",
+			"copy-on-select = false",
+			...lines,
+			"",
+		].join("\n");
 		writeFileSync(
 			this.configPath,
 			configWithRequiredKeys(text, { "auto-update": "off" }),

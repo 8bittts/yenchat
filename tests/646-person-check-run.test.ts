@@ -15,7 +15,13 @@ import {
 // refuse first, and after any end quit the copy, restore its preferences and
 // compare the operator's state.
 
-const AWAY: Here = { idle: 900, locked: false, prompt: "", trusted: true };
+const AWAY: Here = {
+	idle: 900,
+	locked: false,
+	prompt: "",
+	trusted: true,
+	clipboard: 7,
+};
 
 class FakeMac implements Host {
 	readonly calls: string[] = [];
@@ -27,7 +33,7 @@ class FakeMac implements Host {
 		this.calls.push(name);
 		return (this.change[name] as Host[K] | undefined) ?? fallback;
 	}
-	here = () => this.state;
+	here = () => this.step("here", () => this.state)();
 	running = () => this.step("running", () => [])();
 	identify = () =>
 		this.step("identify", () => ({ commit: "e96bf38", code: "code" }))();
@@ -42,7 +48,7 @@ const nothing = async () => undefined;
 const fails = (why: string) => () => {
 	throw new Error(why);
 };
-const END = ["quit", "keys", "restorePrefs", "end"];
+const END = ["quit", "keys", "restorePrefs", "here", "end"];
 
 describe("a group starts only", () => {
 	test.each([
@@ -55,7 +61,7 @@ describe("a group starts only", () => {
 		expect(startRefusal(here, pids)).toContain(why);
 		const mac = new FakeMac({ running: () => pids }, here);
 		await expect(runGroup("1", mac, nothing)).rejects.toThrow(why);
-		expect(mac.calls).toEqual(["identify", "running"]);
+		expect(mac.calls).toEqual(["identify", "here", "running"]);
 	});
 
 	test("on the candidate, which it looks at before the Mac", async () => {
@@ -77,6 +83,7 @@ describe("whatever ends the steps", () => {
 		});
 		expect(mac.calls).toEqual([
 			"identify",
+			"here",
 			"running",
 			"savePrefs",
 			"begin",
@@ -89,8 +96,16 @@ describe("whatever ends the steps", () => {
 			seconds: 0,
 			stopped_by: "apple-event-quit-by-pid",
 			prefs: "restored",
+			clipboard: "unchanged",
 			problems: [],
 		});
+	});
+
+	test("a write to the clipboard during the run is recorded", async () => {
+		let looks = 0;
+		const here = () => ({ ...AWAY, clipboard: looks++ });
+		const made = await runGroup("1", new FakeMac({ here }), nothing);
+		expect(made.end.clipboard).toBe("changed");
 	});
 
 	test("a row that fails is recorded and the next row runs", async () => {
@@ -116,7 +131,7 @@ describe("whatever ends the steps", () => {
 		});
 		expect(made.values).toEqual({});
 		expect(made.end.problems).toEqual(["the operator is back"]);
-		expect(mac.calls.slice(-4)).toEqual(END);
+		expect(mac.calls.slice(-END.length)).toEqual(END);
 	});
 
 	test.each(["savePrefs", "begin", "quit", "keys", "end"] as const)(
@@ -124,7 +139,7 @@ describe("whatever ends the steps", () => {
 		async (name) => {
 			const mac = new FakeMac({ [name]: fails("broken") });
 			const made = await runGroup("1", mac, nothing);
-			expect(mac.calls.slice(-4)).toEqual(END);
+			expect(mac.calls.slice(-END.length)).toEqual(END);
 			expect(made.end.problems).toEqual(["broken"]);
 			expect(made.end.prefs).toBe("restored");
 		},

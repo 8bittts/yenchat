@@ -125,6 +125,7 @@ function windowless(id: string, build: Build, work: string): PersonRun {
 				seconds: 0,
 				stopped_by: "no app",
 				prefs: "not touched",
+				clipboard: "not read",
 				problems: [],
 			},
 		};

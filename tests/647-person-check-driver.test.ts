@@ -43,8 +43,10 @@ describe("the driver acts only on the copy", () => {
 		expect(swift).toContain("event.postToPid(pid)");
 	});
 
-	test("no source names the clipboard, System Events or a screen capture without a window", () => {
-		for (const text of [swift, all]) {
+	test("no source names the clipboard but to count its changes, nor System Events or a screen capture without a window", () => {
+		const counted = swift.replace("NSPasteboard.general.changeCount", "");
+		expect(counted).not.toBe(swift);
+		for (const text of [counted, all]) {
 			const banned =
 				/NSPasteboard|pbcopy|pbpaste|System Events|cliclick|keystroke|CGDisplayCreateImage|CGWindowListCreateImage/g;
 			expect(text.match(banned)).toBeNull();
@@ -199,6 +201,17 @@ test("each group with an app has its steps, and each step its group", () => {
 				all.includes(`\`${fact.key.split(".")[0]}.\${`);
 			expect([fact.key, known]).toEqual([fact.key, true]);
 		}
+});
+
+test("a selection in the copy is not copied, although YEN copies it by default", () => {
+	expect(read("scripts/rebuild/lib/person-copy.ts")).toContain(
+		'"copy-on-select = false"',
+	);
+	expect(
+		read(
+			"yen-terminal/overlays/macos/Sources/Features/Settings/ManagedConfigSetting.swift",
+		),
+	).toContain("static let defaultCopyOnSelect = true");
 });
 
 test("the stand-in for Tailscale names Macs of a network that never exists", () => {

@@ -18,6 +18,8 @@ export interface Here {
 	prompt: string;
 	/** Whether this process may use Accessibility. */
 	trusted: boolean;
+	/** How often the clipboard changed since login; its content is never read. */
+	clipboard: number;
 }
 
 export interface Host {
@@ -102,6 +104,7 @@ export async function runGroup(
 	const began = Date.now();
 	let keys: string[] = [];
 	let stopped_by = "not started";
+	let clipboard: PersonRun["end"]["clipboard"] = "not read";
 	let prefs: PersonRun["end"]["prefs"] = "not restored";
 	const attempt = async (step: () => unknown) => {
 		try {
@@ -126,6 +129,10 @@ export async function runGroup(
 			if (host.restorePrefs()) prefs = "restored";
 		});
 		await attempt(() => {
+			const { clipboard: now } = host.here();
+			clipboard = now === here.clipboard ? "unchanged" : "changed";
+		});
+		await attempt(() => {
 			problems.push(...host.end());
 		});
 	});
@@ -140,6 +147,7 @@ export async function runGroup(
 			seconds: Math.round((Date.now() - began) / 1000),
 			stopped_by,
 			prefs,
+			clipboard,
 			problems,
 		},
 	};

@@ -34,6 +34,7 @@ import { SD_JUDGES } from "../106-guest-session-dir";
 import { readBuild } from "./candidate-builds";
 import { AUTO_ROWS, checkAuto } from "./guest-auto-check";
 import { CONFIG_JUDGES } from "./guest-config-check";
+import { PATH_RUN, pathInputs } from "./guest-config-path";
 import { ECA_JUDGES } from "./guest-sessions-eca";
 import { EPV_JUDGES } from "./guest-sessions-epv";
 import {
@@ -49,7 +50,7 @@ import { RECORD_ROWS } from "./matrix-records";
 import { type CapturedTest, LANES, treeInvocations } from "./native-lanes";
 import {
 	GROUPS,
-	groupOf,
+	groupsOf,
 	groupWait,
 	personEnds,
 	readPersonRecord,
@@ -125,6 +126,7 @@ const runs = (...commands: string[]): Ruling => ({
 });
 
 const RUN_OF: [RegExp, string][] = [
+	[/^cp-/, "scripts/rebuild/131-guest-config-path.ts"],
 	[/^au-/, "scripts/rebuild/13-guest-automation.ts"],
 	[/^gt-/, "scripts/rebuild/119-guest-tests.ts"],
 	[/^pc-/, "scripts/rebuild/104-guest-pane-contracts.ts"],
@@ -145,6 +147,12 @@ const HALVES: Record<string, EssBy[]> = {
 		{ run: "tw-candidate", facts: ["watch-hour", "no-discovery"] },
 		{ run: "tw-control", facts: [] },
 	],
+	"EWS-config-path": [
+		{
+			run: PATH_RUN,
+			facts: ["reads-yen-config", "ignores-ghostty", "files-unchanged"],
+		},
+	],
 	"ESS-long-socket-path-stays-ephemeral": [
 		{ run: "se-ops-candidate", facts: ["long-path-ephemeral"] },
 		{ run: "se-ops-control", facts: [] },
@@ -154,12 +162,12 @@ const HALVES: Record<string, EssBy[]> = {
 	],
 };
 
+const halfWaits = (id: string): string[] =>
+	(HALVES[id] ?? []).map((by) => runWait(by.run));
+
 /** A row that `130-person-checks.ts` reads off the screen, with what a guest run observed of it. */
 const drive = (id: string): Ruling => ({
-	waits: [
-		...(HALVES[id] ?? []).map((by) => runWait(by.run)),
-		groupWait(groupOf(id)),
-	],
+	waits: [...halfWaits(id), ...groupsOf(id).map(groupWait)],
 });
 
 const T165 = "tests/165-cli-sessions.test.ts";
@@ -208,7 +216,9 @@ const SESSIONS: Record<string, Ruling> = {
 			],
 		},
 	},
-	"ESS-hosts-action-rows-type-only": drive("ESS-hosts-action-rows-type-only"),
+	"ESS-hosts-action-rows-type-only": person(
+		"in the guest sitting choose each state row and see its command at the prompt, not run; the app uses the clipboard for it, so no group of person checks does this on a Mac in use",
+	),
 	"ESS-hosts-intent-only": suites(
 		"RemoteHostsPaletteRowsTests",
 		"RemoteHostsStoreTests",
@@ -292,6 +302,11 @@ const SESSIONS: Record<string, Ruling> = {
 			suites("RemotePanesTests"),
 			...(drive("ESS-remote-pane-restore").waits ?? []),
 		),
+		tests: {
+			"yen-terminal/overlays/macos/Tests/Sessions/RemotePanesTests.swift": [
+				"savedIdentitiesDropOnlyTheEntriesThatFailValidation",
+			],
+		},
 		text: {
 			fixture:
 				"Saved state with a remote pane, and the loopback peer started 20 s after launch; the native suite for an entry with an invalid target",
@@ -393,9 +408,9 @@ const PRIVACY: Record<string, Ruling> = {
 		...drive("EPV-memory-leaks"),
 		text: {
 			fixture:
-				"A Debug build with the candidate's host inputs, because `leaks` reads no signed release app: 50 open and close cycles of a split, Settings, the palette and the sidebar; `leaks` on the PID",
+				"Open and close cycles of a split, Settings, the palette and the sidebar. A Debug build with the candidate's host inputs, because `leaks` reads no signed release app: 50 cycles, `leaks` on the PID. The verify copy with the shipped code: 3 rounds of 8 cycles, `footprint` after each, and the same copy untouched for as long as round 3 took",
 			expected:
-				"`leaks` names no class of the YEN overlay, and the leaked bytes after cycle 50 are not above those after cycle 10.",
+				"`leaks` names no class of the YEN overlay, and the leaked bytes after cycle 50 are not above those after cycle 10. The footprint of the shipped code rises from round 2 to round 3 by no more than the greatest rise of the untouched copy.",
 		},
 	},
 	"EPV-no-listener": drive("EPV-no-listener"),
@@ -507,7 +522,8 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-config-merge": suites("SettingsConfigMergeTests"),
 	"EWS-config-path": and(
 		suites("SettingsConfigPathTests"),
-		"person: in a disposable macOS user launch the release identity with the two config files of the fixture, read the font size, then change one setting and compare both files; another identity never reads ~/.config/yen/config",
+		...halfWaits("EWS-config-path"),
+		"person: in the guest sitting choose another font in Settings, then see it in the file under Application Support and the other 2 files as they were",
 	),
 	"EWS-config-preserved-spelling": suites("SettingsConfigMergeTests"),
 	"EWS-config-reload-debounce": suites(
@@ -715,7 +731,7 @@ const WORKSPACE: Record<string, Ruling> = {
 		...drive("EWS-wallpaper"),
 		text: {
 			fixture:
-				"Verify copy with Moving Wallpaper on and a synthetic H.264 clip assigned in its preferences, which is what Choose File… stores; Per Desktop mode; Remove",
+				"Verify copy with Moving Wallpaper on and a synthetic H.264 clip assigned in its preferences, which is what Choose File… stores, so the group does not press Choose File…; Per Desktop mode; Remove. The guest sitting presses Choose File… once",
 		},
 	},
 	"EWS-wallpaper-replug": person(),
@@ -931,7 +947,7 @@ export function waitFindings(
 	if (group) return GROUPS[group] ? [] : [`no group is named ${group}`];
 	const plan = / --(?:run|lane) (\w\S+)$/.exec(wait)?.[1];
 	if (!plan) return [];
-	const known = new RegExp(`["']?${plan}["']?\\s*[:,]`);
+	const known = new RegExp(`["']?${plan}["']?\\s*[:,;]`);
 	const sources = [
 		path,
 		...[
@@ -942,6 +958,7 @@ export function waitFindings(
 			"guest-sessions-plan",
 			"native-lanes",
 			"guest-auto",
+			"guest-config-path",
 		].map((lib) => join(root, `scripts/rebuild/lib/${lib}.ts`)),
 	];
 	return sources.some((s) => known.test(readFileSync(s, "utf8")))
@@ -955,7 +972,11 @@ export function testFindings(ruling: Ruling, root: string): string[] {
 		if (!existsSync(join(root, file))) return [`${file} does not exist`];
 		const text = readFileSync(join(root, file), "utf8");
 		return titles
-			.filter((t) => !text.includes(`"${t}"`))
+			.filter((t) =>
+				file.endsWith(".swift")
+					? !text.includes(`@Test func ${t}(`)
+					: !text.includes(`"${t}"`),
+			)
 			.map((t) => `${file} has no test "${t}"`);
 	});
 }
@@ -1178,15 +1199,17 @@ function guestFacts(root: string): {
 } {
 	const sessions = judgedInputs(root);
 	const watch = watchInputs(readWatchRecords(root), signedCommit(root));
+	const paths = pathInputs(root);
 	const stands = checkAuto(root, []).status === 0;
 	const auto = readRows(join(root, AUTO_ROWS)).map(
 		(r) => ({ ...r, session: "app", stage: "run" }) as unknown as ScfRow,
 	);
 	return {
-		scf: [...sessions.scf, ...watch.scf, ...auto],
+		scf: [...sessions.scf, ...watch.scf, ...paths.scf, ...auto],
 		notStanding: new Map([
 			...sessions.notStanding,
 			...watch.notStanding,
+			...paths.notStanding,
 			...(stands
 				? []
 				: ([["au-script-candidate", "has findings in 13 --check"]] as const)),

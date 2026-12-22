@@ -197,6 +197,19 @@ describe("a wait that nothing can end is a finding", () => {
 		);
 	});
 
+	test("a cited Swift test is found by its function", () => {
+		const file =
+			"yen-terminal/overlays/macos/Tests/Sessions/RemotePanesTests.swift";
+		const cited = (title: string) =>
+			testFindings({ tests: { [file]: [title] } }, root);
+		expect(
+			cited("savedIdentitiesDropOnlyTheEntriesThatFailValidation"),
+		).toEqual([]);
+		expect(cited("savedIdentities")).toEqual([
+			`${file} has no test "savedIdentities"`,
+		]);
+	});
+
 	test("a ruling whose row is gone, and a cited test that is gone, are findings", () => {
 		const gone = String(rows.find((r) => r.id === "EWS-smoke")?.id);
 		expect(

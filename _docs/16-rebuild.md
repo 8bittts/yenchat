@@ -473,13 +473,18 @@ bun scripts/rebuild/127-window-checks.ts --check
   It looks again before each key, click and activation, and it stops when somebody is back or a prompt opens; it answers no prompt.
 - It refuses a copy whose code is not the candidate's.
 - Keys and clicks go only to the process that the group started.
-  The group reads the copy's own windows through Accessibility and `screencapture -l`, never the screen, and it does not touch the clipboard.
+  The group reads the copy's own windows through Accessibility and `screencapture -l`, never the screen.
+- YEN copies a selection by default, so every group turns Copy on Select off.
+  A run counts the clipboard's changes, never its content, and one change makes the run prove nothing.
 - It starts with an empty preference domain and a scratch home, and at every end it quits the copy and puts the operator's preferences of the copy back.
   When it cannot, it says so and keeps its scratch folder.
 - The groups `5b` and `5c` start an `sshd` on 127.0.0.1 with keys and a known-hosts file in the scratch folder, and end it; they never read `~/.ssh`.
-- `5d` and `7` need `--allowed`.
-  In `5d` the app itself puts a command on the clipboard for a moment, and `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives.
-- `6a` counts on the Debug build that the window check record uses, because `leaks` cannot read the signed app.
+- `5d` and `7` refuse to start without `--allowed`.
+  `5d` never runs on a Mac in use, because the app puts each command on the clipboard for a moment and a restore can lose what was there; the row is in [the sitting](#one-sitting-at-the-guests-screen).
+  `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives.
+- `6a` runs `leaks` on the Debug build that the window check record uses, because `leaks` cannot read the signed app.
+  `6c` reads the `footprint` of the shipped code after each of 3 equal rounds, then of an untouched copy for as long as round 3 took.
+  The rise from round 2 to round 3 must not pass the greatest rise of the untouched copy, so the bound is measured in the same run.
 - `6b` judges the preference names that the other groups left, so record it after them.
 - A row whose reading is wrong stays open with that reading, and the group goes on.
 - `124` ends a group's wait for each row that `--check` proves again (`tests/645`, `tests/646`, `tests/647`).
@@ -724,7 +729,7 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ### One sitting at the guest's screen
 
 These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
-Allow about 80 minutes, in this order, because later steps use what the earlier ones left.
+Allow about 85 minutes and the time of step 10, in this order, because later steps use what the earlier ones left.
 The time is an estimate; nobody has done the whole list yet.
 
 Prepare the guest from a shell on this Mac, with the notarized image and a verify copy of the same commit.
@@ -738,14 +743,16 @@ lima shell --workdir / yen-sitting /bin/sh -c 'cat > ~/yen-2000.dmg' < <dir>/yen
 COPYFILE_DISABLE=1 tar -cf - -C <folder of the copy> YENVerify.app | lima shell --workdir / yen-sitting /usr/bin/tar -xpf - -C /Applications
 ```
 
-Three more preparations also run from that shell, so the person at the guest types none of them.
-Give the first one now, the second before step 5, and the third before step 8:
+These preparations also run from that shell, in this checkout, so the person at the guest types none of them.
+Give the first 2 now, the third before step 5, the fourth before step 8, and the last before step 9:
 
 ```bash
 guest() { lima shell --workdir / yen-sitting /bin/sh -c "$1"; }
 guest 'for k in "ReaperIntervalSeconds -int 10" "OrphanGraceSeconds -int 5"; do defaults write com.yenchat.yenverify com.yenchat.yen.persistentSession$k; done'
+lima shell --workdir / yen-sitting /bin/sh -c 'cat > ~/Desktop/clip.mp4' < <a short H.264 clip>
 guest 'nohup sh -c "while :; do echo \$(date +%T) sockets=\$(lsof -nP -a -i -c yen | grep -c TCP); sleep 1; done" > ~/sockets.txt 2>&1 &'
 guest 'sudo install -m 644 -o root /dev/null ~/.local/state/yen/zmx/foreign'
+guest 'mkdir -p ~/.config/ghostty ~/.config/yen; echo "font-size = 30" > ~/.config/ghostty/config; echo "font-size = 14" > ~/.config/yen/config'
 ```
 
 If `start` times out, run `18-guest-setup.ts --ssh <target> --instance yen-sitting --kickstart`.
@@ -787,14 +794,22 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: type `printf '\e]8;;https://example.com\e\\good\e]8;;\e\\ \e]8;;file:///bin/ls\e\\bad\e]8;;\e\\\n'`, then Command-click each word.
 - See: "good" opens Safari; "bad" shows "YEN Blocked This Link" and starts nothing.
 
-**4. Hosts, once (2 minutes).**
+**4. Hosts (6 minutes).**
 
 - Do: press Command + Shift + P, type `hosts`, and choose "Hosts: Show Sessions on Your Other Macs".
 - See: the row "Hosts: Tailscale Is Not Installed" and the step to take; no prompt, no error and no wait longer than a few seconds.
 - Do: press Escape and type in the pane.
 - See: the pane takes typing.
+- Do: quit YEN.
+- From the shell on this Mac, which makes 5 Macs that do not exist and opens YEN with them: `guest 'open $(/bin/bash -s -- ~/yh /Applications/YEN.app) -a YEN' < scripts/rebuild/lib/sitting-hosts.sh`.
+- Do: press Command + Shift + P, type `hosts`, wait for the Macs, and choose "Trust the Host Key of Trust Mac"; look at the prompt, then clear it with Control + U.
+  Do the same with "Set Up Key Sign-In for Key Mac", "Approve Approve Mac in Tailscale" and "Could Not List Sessions on Broken Mac".
+- See: `ssh 192.0.2.11`, `ssh-copy-id 192.0.2.12`, `ssh 192.0.2.13` and `yen sessions list --host 192.0.2.14` at the prompt, in that order, and none of them runs.
+- Do: choose the session on Loop Mac in the same way, and in its tab choose "Trust the Host Key of Trust Mac" again.
+- See: a new tab with the prompt `bash-3.2$`, and nothing typed at it.
+- Do: close that tab, quit YEN, and open it from Applications.
 
-**5. Dictation with a real voice (13 minutes).**
+**5. Dictation with a real voice (12 minutes).**
 
 - Do: hold Option + Space in a pane before you turn Dictation on.
 - See: the cursor moves one cell, because the shell got the key; there is no overlay, no prompt and no Dictation item in the menu bar.
@@ -804,8 +819,8 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: `Listening…` with a wave that follows your voice, then `Processing…`, then the words once at the prompt, not run as a command.
 - Do: say another sentence into a new TextEdit document.
 - See: the words once at the cursor.
-- From the shell on this Mac: `guest 'log show --last 10m --predicate "eventMessage CONTAINS \"key_up_to_insert_ms\""; sort -k2 ~/sockets.txt | tail -1'`.
-- See: one line for each sentence, with `stop_cause`, the recognizer and `key_up_to_insert_ms`; then a last line that says `sockets=0`, because no second had a connection.
+- From the shell on this Mac: `guest 'sort -k2 ~/sockets.txt | tail -1'`.
+- See: a line that says `sockets=0`, because no second had a connection.
 - If that line has a higher number, compare its time with the sentences before you call it a finding, because the update check also uses the network.
 - Do: turn Dictation off, and hold Option + Space again.
 - See: no overlay, and the menu bar item is gone.
@@ -857,16 +872,20 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: quit YEN and open it again, then type `ls -l ~/.local/state/yen/zmx/foreign`.
 - See: the pane answers, and the file is still `-rw-r--r--` and owned by `root`.
 
-**9. The windows that no script could look at (24 minutes).**
+**9. The windows that no script could look at (26 minutes).**
 
 - Do: add `focus-follows-mouse = true` to `config.yen`, choose YEN > Reload Configuration, split a pane, choose "Rename Pane…", and move the pointer over the other pane; then do the same with the find bar open (Command + F).
 - See: the text field keeps the keyboard until you press Return or Escape.
 - Do: replace that line with `macos-non-native-fullscreen = true`, reload, choose View > Toggle Full Screen, and press Command + T.
 - See: the message about the new tab in that window; its button works and closes it.
-- Do: in Settings > Appearance, choose another font and a background image, then type `grep background-image ~/Library/Application\ Support/com.yenchat.yen/config.yen`.
-- See: the pane follows each choice, Image Fills shows below the image, and the file holds the image's path.
-- Do: choose Remove, and run the same `grep`.
-- See: the image and Image Fills are gone, and the shell shows its next prompt at once.
+- Do: in Settings > Appearance, choose another font and a background image, then type `grep -E 'font-family|background-image' ~/Library/Application\ Support/com.yenchat.yen/config.yen; cat ~/.config/{ghostty,yen}/config`.
+- See: the pane follows each choice, Image Fills shows below the image, the file holds the font and the image's path, and the last 2 lines are `font-size = 30` and `font-size = 14`.
+- Do: choose Remove, and run the same line.
+- See: the image and Image Fills are gone, and the first line names only the font.
+- Do: in Settings > General > Experimental turn on Moving Wallpaper, choose Choose File…, and choose `clip.mp4` on the Desktop.
+- See: the clip plays behind every window with no sound, and Showing names `clip.mp4`.
+- Do: choose Remove beside that name, then turn Moving Wallpaper off.
+- See: the guest's own wallpaper.
 - Do: show the Quick Terminal and the floating sidebar.
 - See: each one slides in with a fade.
 - Do: turn on Reduce Motion and Increase Contrast in System Settings > Accessibility, and look at a split window with Settings > Appearance > Border on, with Spark and Aura.
@@ -912,6 +931,10 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: with 3 sessions, one of them detached, choose Settings > General > End All Sessions… and confirm.
 - See: the row says 3 and asks; then the open panes close and the row is gone.
 
+**10. The checks that other owners add.**
+
+The owners of the Keychain, repair, text drawing, Shortcuts and display rows put their lines and their time here.
+
 Delete the guest when the notes are complete:
 
 ```bash
@@ -956,9 +979,16 @@ Each fixture has its own expected result.
 A run fails when a reader dies, a bad line is not named, a good line is lost, or a launch crashes, opens no pane, asks to install developer tools or changes a line other than a theme that does not load.
 `NO_PANE` in `lib/guest-config-check.ts` names the one fixture that opens no pane: with invalid UTF-8 in a font name the app must live, show its error page and leave the file as it is.
 
+`131` shows which file the app reads, because only the release's bundle identifier reads `~/.config/yen/config`.
+It launches the candidate with no config file, with 14 and with 30 as the font size in Application Support, with 30 in both Ghostty paths, and with those beside 14 in `~/.config/yen/config`.
+The pane asks the engine for its cell size, so the reading is what the terminal uses; the first 3 launches must differ, or no fact holds.
+Settings needs a click, so the row's other half is a line of [the sitting](#one-sitting-at-the-guests-screen).
+
 ```bash
 bun scripts/rebuild/98-guest-config.ts --run <guest arguments> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/98-guest-config.ts --check
+bun scripts/rebuild/131-guest-config-path.ts --run cp-candidate <guest arguments> --tar <dir>/YEN-signed.tar
+bun scripts/rebuild/131-guest-config-path.ts --check
 ```
 
 ### Session contracts and faults in the guest

@@ -211,6 +211,12 @@ const READ: Record<string, [good: string, bad: string]> = {
 	"leaks.bytes": ["4096 > 4096", "4096 > 8192"],
 	"leaks.classes": ["0", "2"],
 	"leaks.checked": ["900", "0"],
+	"footprint.rounds": ["8 8 8", "8 8 7"],
+	"footprint.seconds": ["46 s, 45 s", "44 s, 45 s"],
+	"footprint.bytes": [
+		"900 940 920 930 925 > 1100 1300 1340",
+		"900 940 920 930 925 > 1100 1300 1341",
+	],
 	"keys.groups": ["0, 1, 2a, 2b, 3a, 3b, 3c, 4, 5a, 5b, 5c, 5e", "0, 1"],
 	"keys.count": ["42", "0"],
 	"keys.other": ["none", "GhosttyWindow"],
@@ -245,6 +251,7 @@ function run(group: string, values: Values = {}): PersonRun {
 			seconds: 40,
 			stopped_by: "apple-event-quit-by-pid",
 			prefs: "restored",
+			clipboard: "unchanged",
 			problems: [],
 		},
 	};
@@ -307,6 +314,10 @@ describe("a run proves nothing", () => {
 			"group 1: the copy ended by still-running",
 		]);
 		expect(ended({ prefs: "not restored" })).toHaveLength(1);
+		for (const clipboard of ["changed", "not read"] as const)
+			expect(ended({ clipboard })).toEqual([
+				`group 1: the clipboard was ${clipboard}`,
+			]);
 		expect(
 			ended({ problems: ["operator state changed: .ssh/config"] }),
 		).toEqual(["group 1: operator state changed: .ssh/config"]);
@@ -352,6 +363,34 @@ describe("a row", () => {
 			'group 1: folders.before "755 755"; folders.after "700 700"',
 		);
 	});
+});
+
+test("a row that 2 groups prove keeps the wait for the one that is open", () => {
+	const both = {
+		commit: facts.commit,
+		groups: { "6a": run("6a"), "6c": run("6c") },
+	};
+	const row = "EPV-memory-leaks";
+	const waits = (r: PersonRecord) =>
+		Object.keys(personEnds(r, facts)[row] ?? {}).sort();
+	expect(waits(both)).toEqual([groupWait("6a"), groupWait("6c")]);
+	expect(waits(record("6c"))).toEqual([groupWait("6c")]);
+});
+
+test("the shipped code may rise in round 3 by what an untouched copy rose", () => {
+	const row = "EPV-memory-leaks";
+	const opens = (value: string) =>
+		openRows(record("6c", run("6c", { "footprint.bytes": value })), "6c");
+	expect(opens("900 940 920 930 925 > 1100 1300 1340")).toEqual([]);
+	// A copy that only fell by itself gives no room at all.
+	expect(opens("940 930 920 910 900 > 1100 1300 1300")).toEqual([]);
+	expect(opens("940 930 920 910 900 > 1100 1300 1301")).toEqual([row]);
+	for (const cut of [
+		"900 940 920 930 > 1100 1300 1300",
+		"900 940 920 930 925 > 1100 1300",
+		"900 940 920 930 925",
+	])
+		expect(opens(cut)).toEqual([row]);
 });
 
 test("only a preference of YEN, of macOS or SecureInput is expected", () => {

@@ -172,7 +172,7 @@ describe("the steps of a candidate", () => {
 				),
 			]);
 		}
-		expect(seen.size).toBe(11);
+		expect(seen.size).toBe(12);
 		expect(bin.calls()).toEqual([]);
 	}, 60_000);
 });

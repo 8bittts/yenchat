@@ -58,6 +58,26 @@ const unchanged =
 		const [before, after, ...more] = value.split(" | ");
 		return more.length === 0 && before === after && state.test(before ?? "");
 	};
+/** The greatest rise between a reading and a later one. */
+const rise = (readings: number[]): number =>
+	Math.max(
+		0,
+		...readings.flatMap((from, i) =>
+			readings.slice(i + 1).map((to) => to - from),
+		),
+	);
+/** `<idle readings> > <3 readings>`: round 3 adds no more than the untouched copy did by itself. */
+const steady = (value: string): boolean => {
+	const [idle = [], rounds = [], ...more] = value.split(" > ").map(numbers);
+	const [, second = 0, third = Number.POSITIVE_INFINITY] = rounds;
+	return (
+		more.length === 0 &&
+		idle.length >= 5 &&
+		rounds.length === 3 &&
+		[...idle, ...rounds].every((n) => n > 0) &&
+		third - second <= rise(idle)
+	);
+};
 const near = (a: number, b: number, by = 4): boolean => Math.abs(a - b) <= by;
 
 export const PANES = [
@@ -520,7 +540,7 @@ export const GROUPS: Record<string, Group> = {
 		title: "Hosts: the rows that only type a command",
 		seconds: 60,
 		app: "verify",
-		asks: "each of these rows makes the app put its command on the clipboard for a moment and put the old content back",
+		asks: "never on the operator's Mac, because the app puts each command on the clipboard for a moment and a restore can lose what was there; a person does this row in the guest sitting",
 		rows: {
 			"ESS-hosts-action-rows-type-only": [
 				f("typed.trust", /^ssh 192\.0\.2\.\d+$/, "Trust the Host Key"),
@@ -553,6 +573,26 @@ export const GROUPS: Record<string, Group> = {
 					"leaks.checked",
 					relation(1, (n) => n > 100),
 					"YEN's own classes that were looked for",
+				),
+			],
+		},
+	},
+	"6c": {
+		title: "Memory over 3 equal rounds, on the shipped code",
+		seconds: 240,
+		app: "verify",
+		rows: {
+			"EPV-memory-leaks": [
+				f("footprint.rounds", "8 8 8", "the cycles in each round"),
+				f(
+					"footprint.seconds",
+					relation(2, (idle, round) => round > 0 && idle >= round),
+					"the time that the untouched copy was watched, and that of round 3",
+				),
+				f(
+					"footprint.bytes",
+					steady,
+					"the readings of the untouched copy, then those after each round",
 				),
 			],
 		},
@@ -622,6 +662,8 @@ export interface PersonRun {
 		seconds: number;
 		stopped_by: string;
 		prefs: "restored" | "not touched" | "not restored";
+		/** Whether anything wrote to the clipboard during the run. */
+		clipboard: "unchanged" | "changed" | "not read";
 		/** What the guards found after the run. */
 		problems: string[];
 	};
@@ -707,6 +749,10 @@ export function runReasons(
 			`the copy ended by ${end.stopped_by}`,
 		],
 		[end.prefs !== "not restored", "the copy's preferences were not restored"],
+		[
+			app === "none" || end.clipboard === "unchanged",
+			`the clipboard was ${end.clipboard}`,
+		],
 		...end.problems.map((p): [boolean, string] => [false, p]),
 	];
 	return checks.filter(([ok]) => !ok).map(([, why]) => why);
@@ -769,11 +815,13 @@ export function rowStates(
 export const groupWait = (group: string): string =>
 	`run ${PERSON_SCRIPT} --group ${group}`;
 
-/** The group that proves a row. */
-export function groupOf(row: string): string {
-	const found = Object.entries(GROUPS).find(([, group]) => row in group.rows);
-	if (!found) throw new Error(`no group proves ${row}`);
-	return found[0];
+/** The groups that together prove a row. */
+export function groupsOf(row: string): string[] {
+	const found = Object.keys(GROUPS).filter(
+		(id) => row in (GROUPS[id]?.rows ?? {}),
+	);
+	if (found.length === 0) throw new Error(`no group proves ${row}`);
+	return found;
 }
 
 /** For each proved row, the wait that the record ends and the values that end it. */
@@ -781,24 +829,21 @@ export function personEnds(
 	record: PersonRecord | null,
 	facts: WindowFacts,
 ): Record<string, Ends> {
-	return Object.fromEntries(
-		rowStates(record, facts)
-			.filter(({ open }) => open.length === 0)
-			.map(({ group, row }) => {
-				const read = (GROUPS[group] as Group).rows[row] as Fact[];
-				const values = record?.groups[group]?.values ?? {};
-				const by = read.map((fact) => `${fact.key} "${values[fact.key]}"`);
-				return [
-					row,
-					{
-						[groupWait(group)]: {
-							file: PERSON_RECORD,
-							by: `group ${group}: ${by.join("; ")}`,
-						},
-					},
-				];
-			}),
-	);
+	const ends: Record<string, Ends> = {};
+	for (const { group, row, open } of rowStates(record, facts)) {
+		if (open.length > 0) continue;
+		const read = GROUPS[group]?.rows[row] ?? [];
+		const values = record?.groups[group]?.values ?? {};
+		const by = read.map((fact) => `${fact.key} "${values[fact.key]}"`);
+		ends[row] = {
+			...ends[row],
+			[groupWait(group)]: {
+				file: PERSON_RECORD,
+				by: `group ${group}: ${by.join("; ")}`,
+			},
+		};
+	}
+	return ends;
 }
 
 export function readPersonRecord(root: string): PersonRecord | null {

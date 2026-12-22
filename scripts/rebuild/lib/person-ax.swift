@@ -157,7 +157,7 @@ if args.first == "image" { pictures(Array(args.dropFirst())); exit(0) }
 if args.first == "here" {
     // Before a launch, when there is no pid yet.
     out(["idle": Int(idle()), "locked": session["CGSSessionScreenIsLocked"] as? Bool ?? false, "prompt": prompt() ?? "",
-         "trusted": AXIsProcessTrusted()])
+         "trusted": AXIsProcessTrusted(), "clipboard": NSPasteboard.general.changeCount])
     exit(0)
 }
 

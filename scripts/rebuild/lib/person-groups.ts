@@ -1186,6 +1186,33 @@ const ownClasses = (): string[] => {
 	return [...new Set(found ?? [])].sort();
 };
 
+/** Open and close a split, the palette, the sidebar and Settings once; a step that does not happen ends the row. */
+async function openAndClose(copy: Copy): Promise<void> {
+	const field = "Execute a command…";
+	const until = async (what: string, check: () => boolean) => {
+		if (!(await waitFor(check, 4000, 60))) throw new Error(`no ${what}`);
+	};
+	copy.item("File", "Split Right");
+	await until("split", () => copy.terminals().length === 2);
+	copy.item("File", "Close");
+	await until("closed split", () => copy.terminals().length === 1);
+	copy.item("View", "Command Palette*");
+	await copy.find("AXTextField", field);
+	copy.key(KEY.escape);
+	await until(
+		"closed palette",
+		() => copy.tree("AXTextField", field).length === 0,
+	);
+	for (const want of ["1 shown", "0 shown"]) {
+		copy.key(KEY.b, "command", "shift");
+		await until(`sidebar with ${want}`, () => rail(copy) === want);
+	}
+	copy.item("YEN", "Settings…");
+	await until("Settings", () => copy.settingsTitle() !== "");
+	copy.ax("close", copy.settingsTitle());
+	await until("closed Settings", () => copy.settingsTitle() === "");
+}
+
 const memory: Steps = async (notes) => {
 	const copy = theCopy();
 	copy.config();
@@ -1193,29 +1220,6 @@ const memory: Steps = async (notes) => {
 	await notes.row("EPV-memory-leaks", async () => {
 		await copy.launch();
 		await copy.front();
-		const field = "Execute a command…";
-		const round = async () => {
-			copy.item("File", "Split Right");
-			await waitFor(() => copy.terminals().length === 2, 3000, 60);
-			copy.item("File", "Close");
-			await waitFor(() => copy.terminals().length === 1, 3000, 60);
-			copy.item("View", "Command Palette*");
-			await copy.find("AXTextField", field);
-			copy.key(KEY.escape);
-			await waitFor(
-				() => copy.tree("AXTextField", field).length === 0,
-				2000,
-				60,
-			);
-			for (const want of ["1 shown", "0 shown"]) {
-				copy.key(KEY.b, "command", "shift");
-				await waitFor(() => rail(copy) === want, 2000, 60);
-			}
-			copy.item("YEN", "Settings…");
-			await waitFor(() => copy.settingsTitle() !== "", 4000, 60);
-			copy.ax("close", copy.settingsTitle());
-			await waitFor(() => copy.settingsTitle() === "", 3000, 60);
-		};
 		const classes = ownClasses();
 		const measure = async () => {
 			// The undo of a closed split keeps its pane for 5 s.
@@ -1229,9 +1233,9 @@ const memory: Steps = async (notes) => {
 			return { bytes, own: classes.filter((c) => words.has(c)) };
 		};
 		let done = 0;
-		for (; done < 10; done += 1) await round();
+		for (; done < 10; done += 1) await openAndClose(copy);
 		const ten = await measure();
-		for (; done < 50; done += 1) await round();
+		for (; done < 50; done += 1) await openAndClose(copy);
 		const fifty = await measure();
 		notes.see("leaks.rounds", done);
 		notes.see("leaks.bytes", `${ten.bytes} > ${fifty.bytes}`);
@@ -1240,6 +1244,68 @@ const memory: Steps = async (notes) => {
 			"leaks.classes",
 			fifty.own.length === 0 ? "0" : fifty.own.join(", "),
 		);
+	});
+};
+
+// Group 6c, on the shipped code, which `leaks` may not read.
+
+const CYCLES = 8;
+
+/** The lowest of 5 readings in 5 s, because a frame that is being drawn adds to one of them. */
+async function footprint(pid: number): Promise<number> {
+	const seen: number[] = [];
+	for (let i = 0; i < 5; i += 1) {
+		await pause(1000);
+		const bytes = run("/usr/bin/footprint", [
+			"-f",
+			"bytes",
+			"--noCategories",
+			String(pid),
+		]).stdout.match(/phys_footprint: (\d+) B/)?.[1];
+		if (!bytes) throw new Error("footprint printed no total");
+		seen.push(Number(bytes));
+	}
+	return Math.min(...seen);
+}
+
+/** The same start for both runs: a window in front that has drawn its first prompt. */
+async function warm(copy: Copy): Promise<void> {
+	await copy.launch();
+	await copy.front();
+	await openAndClose(copy);
+	await pause(8000);
+}
+
+const shippedMemory: Steps = async (notes) => {
+	const copy = theCopy();
+	copy.config();
+	copy.setPref("tabSidebarEnabled", "-bool", "true");
+	await notes.row("EPV-memory-leaks", async () => {
+		await warm(copy);
+		const rounds: number[] = [];
+		const cycles: number[] = [];
+		let seconds = 0;
+		while (rounds.length < 3) {
+			const began = Date.now();
+			let done = 0;
+			for (; done < CYCLES; done += 1) await openAndClose(copy);
+			// The undo of a closed split keeps its pane for 5 s.
+			await pause(8000);
+			rounds.push(await footprint(copy.pid));
+			cycles.push(done);
+			seconds = Math.ceil((Date.now() - began) / 1000);
+		}
+		await copy.close();
+		await warm(copy);
+		// Untouched for as long as round 3 took: what it adds by itself is the bound.
+		const idle: number[] = [];
+		const began = Date.now();
+		const watched = () => Math.floor((Date.now() - began) / 1000);
+		while (idle.length < 5 || watched() < seconds)
+			idle.push(await footprint(copy.pid));
+		notes.see("footprint.rounds", cycles.join(" "));
+		notes.see("footprint.seconds", `${watched()} s, ${seconds} s`);
+		notes.see("footprint.bytes", `${idle.join(" ")} > ${rounds.join(" ")}`);
 	});
 };
 
@@ -1253,4 +1319,5 @@ export const STEPS: Record<string, Steps> = {
 	"3c": inPane,
 	"4": extras,
 	"6a": memory,
+	"6c": shippedMemory,
 };
