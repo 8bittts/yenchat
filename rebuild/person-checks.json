@@ -1,0 +1,21 @@
+{
+	"commit": "e96bf38581a37a9f3b980c0f7996ee2ef5b88b9d",
+	"groups": {
+		"cli": {
+			"code": "c1583d4c78c491209c84820c5f6677132e058dacc55c4c42ba37bcb78350a9e7",
+			"commit": "e96bf38",
+			"end": {
+				"idle_at_start": 0,
+				"prefs": "not touched",
+				"problems": [],
+				"seconds": 0,
+				"stopped_by": "no app"
+			},
+			"faults": {},
+			"keys": [],
+			"values": {
+				"undo.default": "undo-timeout = 5s"
+			}
+		}
+	}
+}

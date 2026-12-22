@@ -1,0 +1,480 @@
+// The steps of the Hosts groups of person checks (`_docs/16-rebuild.md` →
+// Person checks): a private sshd on 127.0.0.1 stands in for the other Mac.
+// Group 7 alone reaches a real second Mac, and only at the address it is given.
+
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { mustRun, run } from "./host";
+import { pause, waitFor } from "./interrupt";
+import type { Copy, LaunchOptions } from "./person-copy";
+import { count, headers, theCopy } from "./person-groups";
+import { MACS, Peer, tailscaleStatus } from "./person-peer";
+import type { Notes, Steps } from "./person-run";
+import { pidsWithToken } from "./run-guard-leftover";
+import { pidPath } from "./run-guard-proc";
+
+const D = 2;
+const U = 32;
+const CLOSED = "=Hosts";
+
+async function open(
+	copy: Copy,
+	peer: Peer,
+	options: LaunchOptions = {},
+): Promise<void> {
+	copy.setPref("tabSidebarEnabled", "-bool", "true");
+	copy.setPref("tabSidebarPresentationMode", "persistent");
+	copy.setPref("tabSidebarPersistentVisible", "-bool", "true");
+	await copy.launch({ ...options, env: peer.launchEnv() });
+}
+
+const tabs = (copy: Copy): number =>
+	Number(copy.tell("get count of tabs of window 1"));
+const section = (copy: Copy): string =>
+	copy.tree("AXButton", CLOSED)[0]?.value ?? "no Hosts row";
+
+/** Choose the row of the palette that names the text, once the Macs have answered. */
+async function chooseHost(copy: Copy, row: string): Promise<void> {
+	await copy.palette("hosts", row, 15_000);
+	await copy.press("AXButton", row);
+}
+
+/** Open the stand-in's session in a tab and wait until the link is up. */
+async function attach(copy: Copy, peer: Peer): Promise<string> {
+	const before = tabs(copy);
+	await chooseHost(copy, `on ${MACS.loop[0]}`);
+	await waitFor(() => tabs(copy) > before, 5000, 150);
+	if (!(await waitFor(() => peer.state() === "attached", 15_000, 500)))
+		throw new Error("the session on the other Mac was not attached");
+	return copy.focused();
+}
+
+/** The command line of the attach under the copy, from the word sessions on. */
+function attachCommand(copy: Copy): string {
+	const lines = run("/bin/ps", ["-A", "-ww", "-o", "pid=,ppid=,command="])
+		.stdout.split("\n")
+		.map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l))
+		.filter((m): m is RegExpExecArray => m !== null);
+	const below = new Set([String(copy.pid)]);
+	for (let size = 0; size !== below.size; ) {
+		size = below.size;
+		for (const [, pid = "", ppid = ""] of lines)
+			if (below.has(ppid)) below.add(pid);
+	}
+	const found = lines
+		.filter(([, pid = ""]) => below.has(pid))
+		.map(([, , , command = ""]) => command)
+		.find(
+			(c) => /bin\/yen sessions attach --host/.test(c) && !/exec|\$/.test(c),
+		);
+	return found?.replace(/^.*bin\/yen /, "yen ").trim() ?? "none";
+}
+
+// Group 5a and 5e.
+
+const discovery: Steps = async (notes) => {
+	const copy = theCopy();
+	const peer = new Peer(copy);
+	copy.config();
+	await peer.make("loop");
+	await peer.up();
+	await notes.row("EPV-discovery-on-request", async () => {
+		await open(copy, peer);
+		await copy.find("AXButton", CLOSED);
+		await pause(6000);
+		notes.see("looks.closed", peer.runs().length);
+		await copy.press("AXButton", CLOSED);
+		const from = Date.now();
+		await waitFor(() => peer.runs().length > 0, 3000);
+		await pause(1500);
+		notes.see("looks.first", peer.runs().length);
+		await pause(63_000);
+		const all = peer.runs();
+		const seconds = Math.round((Date.now() - from) / 1000);
+		notes.see("looks.open", `${all.length} in ${seconds} s`);
+		const ours = all.every((pid) => pid === copy.pid);
+		notes.see("looks.parent", ours ? "the copy" : "another process");
+	});
+};
+
+const sectionRow: Steps = async (notes) => {
+	const copy = theCopy();
+	const peer = new Peer(copy);
+	copy.config();
+	await peer.make("loop");
+	await peer.up();
+	await notes.row("ESS-hosts-sidebar-section", async () => {
+		await open(copy, peer);
+		await copy.find("AXButton", CLOSED);
+		await pause(2000);
+		const state = () => `${section(copy)}, ${count(peer.runs().length, "run")}`;
+		notes.see("section.new", state());
+		await copy.press("AXButton", CLOSED);
+		await waitFor(() => peer.runs().length > 0, 3000);
+		await pause(1000);
+		notes.see("section.expanded", state());
+		/** More than one refresh long, so an open section would run once more. */
+		const quiet = async () => {
+			await pause(1000);
+			const before = peer.runs().length;
+			await pause(35_000);
+			return `${count(peer.runs().length - before, "run")} in 35 s`;
+		};
+		copy.tell("make new tab in window 1");
+		await copy.ready();
+		notes.see("section.background", await quiet());
+		copy.tell("select tab (tab 1 of window 1)");
+		await pause(1000);
+		const { title } = copy.window();
+		copy.ax("minimize", title, "on");
+		notes.see("section.minimized", await quiet());
+		copy.ax("minimize", title, "off");
+		await pause(1500);
+		copy.tell("make new window");
+		await copy.ready();
+		// The new window hides the first one behind its own Space.
+		const other = copy.window().title;
+		copy.ax("full", other, "on");
+		await waitFor(() => copy.windows().some((w) => w.full), 5000, 200);
+		notes.see("section.space", await quiet());
+		const full = copy.windows().find((w) => w.full);
+		if (!full) throw new Error("no window is in full screen");
+		copy.ax("full", full.title, "off");
+		await waitFor(() => !copy.windows().some((w) => w.full), 5000, 200);
+		await pause(1500);
+		copy.tell("close window 1");
+		const before = peer.runs().length;
+		await waitFor(() => peer.runs().length > before, 36_000, 500);
+		notes.see("section.back", peer.runs().length - before);
+	});
+};
+
+// Group 5b.
+
+async function listeners(notes: Notes, copy: Copy): Promise<void> {
+	const zmx = pidsWithToken(copy.token).filter((pid) =>
+		/zmx/i.test(pidPath(pid) ?? ""),
+	);
+	const listening = (pids: number[]): number =>
+		[["-iTCP", "-sTCP:LISTEN"], ["-iUDP"]]
+			.map((what) =>
+				run("/usr/sbin/lsof", ["-nP", "-a", "-p", pids.join(","), ...what]),
+			)
+			.flatMap(({ stdout }) => stdout.trim().split("\n").slice(1)).length;
+	const own = Bun.listen({
+		hostname: "127.0.0.1",
+		port: 0,
+		socket: { data: () => undefined },
+	});
+	const control = listening([process.pid]);
+	own.stop(true);
+	notes.see("listen.zmx", `${zmx.length} of zmx, 1 of the copy`);
+	notes.see("listen.control", control);
+	notes.see("listen.found", listening([copy.pid, ...zmx]));
+}
+
+async function reconnects(notes: Notes, copy: Copy, peer: Peer): Promise<void> {
+	const mark = (): string => {
+		const row = copy.tree("", MACS.loop[0]).map((e) => e.label);
+		const all = row
+			.join(" ")
+			.match(/(Remote session on|Reconnecting to) Loop Mac/);
+		return all?.[0] ?? "no mark";
+	};
+	const until = async (start: string) => {
+		await waitFor(() => mark().startsWith(start), 20_000, 250);
+		return mark();
+	};
+	notes.see("mark.before", await until("Remote session"));
+	await peer.down();
+	notes.see("mark.lost", await until("Reconnecting"));
+	notes.see("mark.bar", copy.tree("AXProgressIndicator").length);
+	await peer.up();
+	notes.see("mark.after", await until("Remote session"));
+	await copy.close();
+	copy.config("progress-style = false");
+	await open(copy, peer);
+	await attach(copy, peer);
+	await peer.down();
+	await pause(8000);
+	if (peer.state() === "attached") throw new Error("the link was not cut");
+	const text = mark();
+	notes.see("mark.quiet", text.startsWith("Reconnecting") ? text : "no mark");
+	await peer.up();
+}
+
+const remotePane: Steps = async (notes) => {
+	const copy = theCopy();
+	const peer = new Peer(copy);
+	copy.config();
+	copy.setPref("persistentSessions", "-bool", "true");
+	await peer.make("loop");
+	await peer.up();
+	await peer.start();
+	await open(copy, peer);
+	let remote = "";
+	await notes.row("ESS-remote-pane-open-or-focus", async () => {
+		const before = tabs(copy);
+		remote = await attach(copy, peer);
+		notes.see(
+			"attach.first",
+			`${count(before, "tab")} > ${count(tabs(copy), "tab")}`,
+		);
+		notes.see("attach.command", attachCommand(copy));
+		copy.tell("select tab (tab 1 of window 1)");
+		await pause(500);
+		await chooseHost(copy, `on ${MACS.loop[0]}`);
+		await waitFor(() => copy.focused() === remote, 4000, 200);
+		const same = copy.focused() === remote ? "the same" : "another";
+		notes.see("attach.second", `${count(tabs(copy), "tab")}, ${same} pane`);
+	});
+	if (remote) {
+		await notes.row("EPV-no-listener", async () => {
+			if (section(copy) === "Collapsed") await copy.press("AXButton", CLOSED);
+			await listeners(notes, copy);
+		});
+		await notes.row("ESS-remote-pane-split-is-local", async () => {
+			await copy.front();
+			const known = copy.panes();
+			copy.key(D, "command");
+			await waitFor(() => copy.panes().length > known.length, 4000, 150);
+			const added = copy.panes().find((id) => !known.includes(id));
+			if (!added) throw new Error("Command + D made no pane");
+			await copy.ready(added);
+			const shell = pidPath(copy.shell(added).pid) ?? "";
+			notes.see("split.shell", `local ${shell.split("/").at(-1)}`);
+			const all = headers(copy);
+			const plain = all.filter((h) => !h.includes(MACS.loop[0]));
+			notes.see(
+				"split.label",
+				all.length === 2 && plain.length === 1 ? "no host" : all.join("; "),
+			);
+			copy.tell(`close terminal id "${added}"`);
+		});
+		await notes.row("ESS-reconnecting-mark-tab", () =>
+			reconnects(notes, copy, peer),
+		);
+	} else {
+		for (const row of [
+			"EPV-no-listener",
+			"ESS-remote-pane-split-is-local",
+			"ESS-reconnecting-mark-tab",
+		])
+			await notes.row(row, async () => {
+				throw new Error("no remote pane opened");
+			});
+	}
+};
+
+// Group 5c.
+
+const quitAndRestore: Steps = async (notes) => {
+	const copy = theCopy();
+	const peer = new Peer(copy);
+	// The question of a quit is on here, so a remote pane that asked would show it.
+	copy.config("confirm-close-surface = true");
+	await peer.make("loop");
+	await peer.up();
+	await peer.start();
+	const only = async () => {
+		await open(copy, peer);
+		const local = copy.focused();
+		await attach(copy, peer);
+		copy.tell(`close terminal id "${local}"`);
+		await waitFor(() => tabs(copy) === 1, 4000, 200);
+		// The state of the windows is saved a moment after they change.
+		await pause(2000);
+	};
+	await notes.row("ESS-quit-skips-remote-pane", async () => {
+		await only();
+		notes.see("quit.asked", await copy.quitAsks());
+		await waitFor(() => peer.state() !== "attached", 5000, 300);
+		notes.see("quit.peer", peer.state());
+	});
+	if (copy.pid) await copy.close();
+	await notes.row("ESS-remote-pane-restore", async () => {
+		await peer.down();
+		const from = Date.now();
+		await open(copy, peer, { restore: true });
+		const retries = () => attachCommand(copy).includes("--retry-unreachable");
+		await waitFor(retries, 8000, 300);
+		notes.see("restore.command", attachCommand(copy));
+		await pause(Math.max(0, 20_000 - (Date.now() - from)));
+		const waited = Math.round((Date.now() - from) / 1000);
+		const early = peer.state() === "attached";
+		await peer.up();
+		notes.see(
+			"restore.waited",
+			early ? "a peer at once" : `${waited} s without a peer`,
+		);
+		await waitFor(() => peer.state() === "attached", 20_000, 500);
+		notes.see("restore.attached", peer.state());
+		notes.see(
+			"restore.window",
+			`${count(Number(copy.tell("get count of windows")), "window")}, ${count(tabs(copy), "tab")}`,
+		);
+	});
+};
+
+// Group 5d.
+
+const typedRows: Steps = async (notes) => {
+	const copy = theCopy();
+	const peer = new Peer(copy);
+	copy.config();
+	await peer.make("loop", "trust", "key", "approve", "broken");
+	await peer.up();
+	await peer.start();
+	await notes.row("ESS-hosts-action-rows-type-only", async () => {
+		await open(copy, peer);
+		const pane = copy.focused();
+		const log = join(copy.home, "out/ran");
+		const ran = () =>
+			existsSync(log) ? readFileSync(log, "utf8").split("\n").length : 0;
+		const before = ran();
+		const prompt = () => {
+			const text =
+				copy.terminals()[0]?.value.trimEnd().split("\n").at(-1) ?? "";
+			return text.replace(/^ready> ?/, "").trim();
+		};
+		for (const [key, row] of [
+			["trust", `Trust the Host Key of ${MACS.trust[0]}`],
+			["key", `Set Up Key Sign-In for ${MACS.key[0]}`],
+			["approve", `Approve ${MACS.approve[0]} in Tailscale`],
+			["failed", `Could Not List Sessions on ${MACS.broken[0]}`],
+		] as const) {
+			await chooseHost(copy, row);
+			await waitFor(() => prompt() !== "", 3000, 150);
+			notes.see(`typed.${key}`, prompt() || "nothing");
+			await copy.front();
+			copy.key(U, "control");
+			await waitFor(() => prompt() === "", 2000, 100);
+		}
+		notes.see("typed.ran", ran() - before);
+		if (copy.focused() !== pane) throw new Error("a row opened another pane");
+		await attach(copy, peer);
+		await chooseHost(copy, `Trust the Host Key of ${MACS.trust[0]}`);
+		await pause(2000);
+		notes.see("typed.remote", peer.typed().trim() || "nothing");
+	});
+};
+
+// Group 7.
+
+/** The folder of this run on the second Mac; only a name of this form is ever removed. */
+const STAGE = /^\/tmp\/yen-person\.[A-Za-z0-9]{8}$/;
+const SAFE_TARGET = /^[A-Za-z0-9._@:-]+$/;
+const PIECES = ["bin/yen", "bin/zmx", "lib", "commands", "yen"];
+
+const secondMac: Steps = async (notes) => {
+	const copy = theCopy();
+	const address = process.env.YEN_PERSON_PEER ?? "";
+	if (!SAFE_TARGET.test(address) || address.startsWith("-"))
+		throw new Error("YEN_PERSON_PEER names no second Mac");
+	const ssh = (command: string): string =>
+		mustRun("/usr/bin/ssh", ["-o", "BatchMode=yes", address, command]).trim();
+	const stage = ssh("mktemp -d /tmp/yen-person.XXXXXXXX");
+	if (!STAGE.test(stage)) throw new Error("the second Mac made no folder");
+	const app = `${stage}/YEN.app`;
+	const session = randomUUID().toUpperCase();
+	const zmx = `env HOME=${stage} ZMX_DIR=${stage}/.local/state/yen/zmx ${app}/Contents/Resources/bin/zmx`;
+	copy.config();
+	await notes.row("ESS-two-mac-end-to-end", async () => {
+		try {
+			const contents = join(copy.bundle, "Contents");
+			const parts = PIECES.map((p) => `Resources/${p}`);
+			const tar = join(copy.work, "stage.tar");
+			mustRun("/usr/bin/tar", [
+				"-cf",
+				tar,
+				"-C",
+				contents,
+				"Info.plist",
+				...parts,
+			]);
+			mustRun("/usr/bin/scp", [
+				"-q",
+				"-o",
+				"BatchMode=yes",
+				tar,
+				`${address}:${stage}/`,
+			]);
+			// The staged CLI keeps its sessions in the staged folder, not in that user's.
+			const bin = `${app}/Contents/Resources/bin`;
+			ssh(
+				[
+					`mkdir -p ${app}/Contents ${stage}/.local/state/yen/zmx`,
+					`chmod 700 ${stage}/.local/state/yen/zmx`,
+					`tar -xf ${stage}/stage.tar -C ${app}/Contents`,
+					`mkdir -p ${stage}/Wrap.app/Contents/Resources/bin`,
+					`printf '#!/bin/bash\\nexport HOME=${stage}\\nexec ${bin}/yen "$@"\\n' > ${stage}/Wrap.app/Contents/Resources/bin/yen`,
+					`chmod 755 ${stage}/Wrap.app/Contents/Resources/bin/yen`,
+				].join(" && "),
+			);
+			notes.see(
+				"peer.commit",
+				ssh(`plutil -extract YENCommit raw ${app}/Contents/Info.plist`),
+			);
+			ssh(`${zmx} run ${session} -d /bin/bash --norc -c 'sleep 600'`);
+			const dir = join(copy.home, "p");
+			mkdirSync(dir);
+			const status = join(dir, "status.json");
+			writeFileSync(
+				status,
+				JSON.stringify(tailscaleStatus([["Second Mac", address]])),
+			);
+			const command = join(dir, "tailscale");
+			writeFileSync(command, `#!/bin/bash\nexec /bin/cat ${status}\n`, {
+				mode: 0o755,
+			});
+			await copy.launch({
+				env: {
+					YEN_TAILSCALE_BIN: command,
+					YEN_REMOTE_APP: `${stage}/Wrap.app`,
+				},
+			});
+			await copy.palette("hosts", "on Second Mac", 20_000);
+			const rows = copy.tree("AXButton", "on Second Mac").length;
+			notes.see("peer.listed", count(rows, "row"));
+			const before = tabs(copy);
+			await copy.press("AXButton", "on Second Mac");
+			await waitFor(() => tabs(copy) > before, 5000, 150);
+			notes.see(
+				"peer.attached",
+				`${count(before, "tab")} > ${count(tabs(copy), "tab")}`,
+			);
+			await pause(4000);
+			const serving = ssh(
+				`ps -A -ww -o command= | grep ${session} | grep -v grep | grep attach`,
+			);
+			const staged = serving
+				.split("\n")
+				.every((l) => l.includes(stage) && !l.includes("/Applications/"));
+			notes.see(
+				"peer.program",
+				staged ? "the staged one" : "the installed one",
+			);
+		} finally {
+			if (copy.pid) await copy.close();
+			run("/usr/bin/ssh", [
+				"-o",
+				"BatchMode=yes",
+				address,
+				`${zmx} kill ${session}`,
+			]);
+			ssh(`rm -r ${stage}`);
+			const left = ssh(`test -e ${stage} && echo left || echo removed`);
+			notes.see("peer.removed", left);
+		}
+	});
+};
+
+export const HOST_STEPS: Record<string, Steps> = {
+	"5a": discovery,
+	"5b": remotePane,
+	"5c": quitAndRestore,
+	"5d": typedRows,
+	"5e": sectionRow,
+	"7": secondMac,
+};
