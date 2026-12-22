@@ -68,18 +68,6 @@ build_and_bundle_thumb yen-pdfthumb
 # yen-svgthumb (native macOS SVG thumbnailer)
 build_and_bundle_thumb yen-svgthumb
 
-# Remove legacy weather-helper artifacts during incremental/local builds.
-rm -f "$APP_PATH/Contents/Resources/bin/yen-weather" 2>/dev/null || true
-rm -f "$APP_PATH/Contents/Resources/bin/yen-weather.entitlements" 2>/dev/null || true
-rm -rf "$APP_PATH/Contents/Resources/bin/yen-weather.app" 2>/dev/null || true
-
-# Remove retired companion-service binaries so incremental builds cannot ship
-# stale command surfaces from prior app versions.
-rm -f "$APP_PATH/Contents/Resources/bin/chat" 2>/dev/null || true
-rm -f "$APP_PATH/Contents/Resources/bin/mail" 2>/dev/null || true
-rm -f "$APP_PATH/Contents/Resources/bin/email" 2>/dev/null || true
-rm -f "$APP_PATH/Contents/Resources/bin/calendar" 2>/dev/null || true
-
 # Native archive previews/extract use macOS bsdtar (libarchive) via Yazi plugins.
 # No vendored 7zip binary is bundled.
 

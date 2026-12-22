@@ -45,12 +45,6 @@ else
     exit 1
 fi
 
-# Remove legacy dynamic theme generator if present from prior builds.
-LEGACY_YAZI_THEME_GENERATOR="$APP_PATH/Contents/Resources/bin/generate-yazi-theme.sh"
-if [ -e "$LEGACY_YAZI_THEME_GENERATOR" ]; then
-    rm -f "$LEGACY_YAZI_THEME_GENERATOR"
-fi
-
 # Yazi configuration (YEN branding via init.lua ind-app-title DDS event,
 # plus bundled defaults).
 YAZI_CONFIG_DIR="$CUSTOMIZATIONS_DIR/yazi-config"
