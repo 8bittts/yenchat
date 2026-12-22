@@ -64,23 +64,24 @@ export function inputsDigest(entries: [string, string][]): HostInputs {
 export const VERSION_FILE = "public/stable/version.json";
 
 /**
- * The digest of one input file. Packaging writes the image's digest into
- * `sha256` of the version file after the build, so that field is left out:
- * otherwise the candidate's records would not stand in the release's commit.
+ * The digest of one input file. Packaging writes the image's digest and the day
+ * into `sha256` and `releaseDate` of the version file after the build, so both
+ * are left out: otherwise the candidate's records would not stand in the
+ * release's commit.
  */
 export function inputDigest(path: string, data: string | Buffer): string {
 	if (path !== VERSION_FILE) return sha256(data);
 	const release = JSON.parse(data.toString()) as Record<string, unknown>;
-	return sha256(canonicalJson({ ...release, sha256: "" }));
+	return sha256(canonicalJson({ ...release, sha256: "", releaseDate: "" }));
 }
 
-/** Why no candidate may be built with this version file: the app would ship another image's digest. */
+/** Why no candidate may be built with this version file: the app would ship another image's digest or day. */
 export function packagedFindings(text: string): string[] {
 	const release = JSON.parse(text) as Record<string, unknown>;
-	return release.sha256 === ""
+	return release.sha256 === "" && release.releaseDate === ""
 		? []
 		: [
-				`${VERSION_FILE} must hold an empty sha256, because the app ships this file: restore public/stable from the candidate's commit`,
+				`${VERSION_FILE} must hold an empty sha256 and releaseDate, because the app ships this file: restore public/stable from the candidate's commit`,
 			];
 }
 

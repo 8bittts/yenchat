@@ -228,7 +228,7 @@ hdiutil detach <the mounted folder>
 
 A defect found after signing needs a new candidate; never edit, strip or sign the old one again.
 
-1. Check that `public/stable/version.json` holds an empty `sha256`, as a `--no-upload` run leaves it.
+1. Check that `public/stable/version.json` holds an empty `sha256` and an empty `releaseDate`, as a `--no-upload` run leaves it.
    The app ships that file, so `86` refuses a commit where it names an image.
    After a run without the option, restore the folder: `git restore --source <the old candidate's commit> public/stable`.
 2. Commit the fix with its failing test first.
