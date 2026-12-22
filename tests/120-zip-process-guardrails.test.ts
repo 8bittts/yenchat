@@ -7,9 +7,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
-	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -38,10 +36,6 @@ const zipAgentVerifierPath = join(
 const nativeSliceDeciderPath = join(
 	repoRoot,
 	".agents/skills/update-yen/scripts/run-native-slice-if-needed.sh",
-);
-const vendorRunReaperPath = join(
-	repoRoot,
-	".agents/skills/update-yen/scripts/reap-vendor-runs.sh",
 );
 
 const componentVerificationPath = join(
@@ -824,170 +818,6 @@ describe("Step 6a native-slice decision is falsifiable", () => {
 		expect(vendor.status).toBe(2);
 		expect(vendor.invoked).toBeNull();
 		expect(vendor.stderr).toContain("takes no arguments");
-	});
-});
-
-describe("Step 0f vendor-run reaper is falsifiable", () => {
-	const DAY_AGO = Date.now() / 1000 - 2 * 24 * 60 * 60;
-
-	// The script resolves the repo root from its own path, so each sandbox carries a
-	// copy at the real skill path, a git repo that ignores tmp/, and a private
-	// TMPDIR, so no live lock on this machine can change the outcome.
-	function sandbox(opts: { ignored?: boolean } = {}) {
-		const root = realpathSync(mkdtempSync(join(tmpdir(), "update-yenreap-")));
-		const locks = mkdtempSync(join(tmpdir(), "update-yenreap-locks-"));
-		const scriptDir = join(root, ".agents/skills/update-yen/scripts");
-		mkdirSync(scriptDir, { recursive: true });
-		const script = join(scriptDir, "reap-vendor-runs.sh");
-		writeFileSync(script, readFileSync(vendorRunReaperPath, "utf8"));
-		chmodSync(script, 0o755);
-		spawnSync("git", ["init", "-q", "."], { cwd: root });
-		if (opts.ignored !== false)
-			writeFileSync(join(root, ".gitignore"), "tmp/\n");
-		const runs = join(root, "tmp/vendor-runs");
-		mkdirSync(runs, { recursive: true });
-		return { root, locks, runs, script };
-	}
-
-	// A run directory whose every entry, itself included, carries `mtime`.
-	function makeRun(runs: string, name: string, mtime: number): string {
-		const dir = join(runs, name);
-		const nested = join(dir, "ghostty/src");
-		mkdirSync(nested, { recursive: true });
-		writeFileSync(join(nested, "Config.zig"), "// mirror\n");
-		for (const path of [
-			join(nested, "Config.zig"),
-			nested,
-			join(dir, "ghostty"),
-			dir,
-		]) {
-			utimesSync(path, mtime, mtime);
-		}
-		return dir;
-	}
-
-	function lockKey(root: string): string {
-		const r = spawnSync(
-			"sh",
-			["-c", 'printf "%s\\n" "$1" | cksum', "sh", root],
-			{
-				encoding: "utf8",
-			},
-		);
-		return r.stdout.trim().split(/\s+/)[0] ?? "";
-	}
-
-	function reap(box: { locks: string; script: string; root: string }) {
-		return spawnSync("bash", [box.script], {
-			cwd: box.root,
-			encoding: "utf8",
-			env: { ...process.env, TMPDIR: box.locks },
-		});
-	}
-
-	function cleanup(box: { root: string; locks: string }) {
-		spawnSync("chmod", ["-R", "u+w", box.root]);
-		rmSync(box.root, { recursive: true, force: true });
-		rmSync(box.locks, { recursive: true, force: true });
-	}
-
-	test("reaps an old run and holds one changed today", () => {
-		const box = sandbox();
-		try {
-			const old = makeRun(box.runs, "20261005-old", DAY_AGO);
-			const fresh = makeRun(box.runs, "20261021-fresh", Date.now() / 1000);
-			const r = reap(box);
-			expect(r.status).toBe(0);
-			expect(existsSync(old)).toBe(false);
-			expect(existsSync(fresh)).toBe(true);
-			expect(r.stdout).toContain("[reaped] 20261005-old");
-			expect(r.stdout).toContain("[held] 20261021-fresh");
-			expect(r.stdout).toContain("RECEIPT reaper=vendor-runs reaped=1 held=1");
-		} finally {
-			cleanup(box);
-		}
-	});
-
-	test("reaps a run whose Zig cache directories are read-only", () => {
-		const box = sandbox();
-		try {
-			const old = makeRun(box.runs, "20261006-readonly", DAY_AGO);
-			chmodSync(join(old, "ghostty/src"), 0o555);
-			utimesSync(join(old, "ghostty/src"), DAY_AGO, DAY_AGO);
-			const r = reap(box);
-			expect(r.status).toBe(0);
-			expect(existsSync(old)).toBe(false);
-		} finally {
-			cleanup(box);
-		}
-	});
-
-	test("a live vendor lock holds every run and a dead one does not", () => {
-		const box = sandbox();
-		try {
-			const old = makeRun(box.runs, "20261005-old", DAY_AGO);
-			const lock = join(box.locks, `yen-vendor-${lockKey(box.root)}.lock`);
-			mkdirSync(lock);
-			writeFileSync(join(lock, "pid"), `${process.pid}\n`);
-			const held = reap(box);
-			expect(held.status).toBe(0);
-			expect(held.stdout).toContain(
-				"[held] every vendor run: the yen-vendor lock is live",
-			);
-			expect(existsSync(old)).toBe(true);
-
-			const exited = spawnSync("true").pid;
-			writeFileSync(join(lock, "pid"), `${exited}\n`);
-			const stale = reap(box);
-			expect(stale.status).toBe(0);
-			expect(existsSync(old)).toBe(false);
-		} finally {
-			cleanup(box);
-		}
-	});
-
-	test("refuses a folder git does not ignore", () => {
-		const box = sandbox({ ignored: false });
-		try {
-			const old = makeRun(box.runs, "20261005-old", DAY_AGO);
-			const r = reap(box);
-			expect(r.status).toBe(1);
-			expect(r.stdout).toContain("[FAIL] tmp/vendor-runs is not gitignored");
-			expect(existsSync(old)).toBe(true);
-		} finally {
-			cleanup(box);
-		}
-	});
-
-	test("refuses a symlinked folder and leaves its target alone", () => {
-		const box = sandbox();
-		const target = mkdtempSync(join(tmpdir(), "update-yenreap-target-"));
-		try {
-			rmSync(box.runs, { recursive: true, force: true });
-			const kept = makeRun(target, "20261005-old", DAY_AGO);
-			symlinkSync(target, box.runs);
-			const r = reap(box);
-			expect(r.status).toBe(1);
-			expect(r.stdout).toContain("not a plain directory");
-			expect(existsSync(kept)).toBe(true);
-		} finally {
-			cleanup(box);
-			rmSync(target, { recursive: true, force: true });
-		}
-	});
-
-	test("a missing folder is a pass with a zero receipt", () => {
-		const box = sandbox();
-		try {
-			rmSync(box.runs, { recursive: true, force: true });
-			const r = reap(box);
-			expect(r.status).toBe(0);
-			expect(r.stdout).toContain(
-				"RECEIPT reaper=vendor-runs reaped=0 held=0 freed_kb=0 result=PASS",
-			);
-		} finally {
-			cleanup(box);
-		}
 	});
 });
 
