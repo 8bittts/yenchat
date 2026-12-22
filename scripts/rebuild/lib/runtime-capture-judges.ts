@@ -349,8 +349,11 @@ function judgeAllowedYenVariables(r: RuntimeCapture): string[] {
 /** Reference-runtime replies; candidate must stay aligned until re-captured. */
 const REFERENCE_REPLY_DA1 = "\\x1b[?62;22;52c";
 const REFERENCE_REPLY_DA2 = "\\x1b[>1;10;0c";
-/** The engine's default features and the fixture's sudo, in the engine's sorted order. */
-const DEFAULT_SHELL_FEATURES = "cursor:blink,path,sudo,title";
+/**
+ * YEN's default features and the fixture's sudo, in the engine's sorted order.
+ * The engine patch shell-integration-cursor-default turns cursor off.
+ */
+const DEFAULT_SHELL_FEATURES = "path,sudo,title";
 const VERIFY_COPY = "<verify-copy>";
 const FIXTURE_HOME = "<fixture-home>";
 const Y_CD_TARGET = `${FIXTURE_HOME}/out/tree/a/b`;
@@ -441,7 +444,7 @@ export const RUNTIME_CAPTURE_APPLY_SLICE_NOTES: Record<string, string> = {
 	"ESS-surface-id-is-uuid":
 		"The committed verify capture proves YEN_SURFACE_ID matches ZMX_SESSION on first attach only; relaunch and the split header still need the disposable-user fixture.",
 	"ECA-feature-cursor":
-		"The capture only proves the cursor feature is enabled in YEN_SHELL_FEATURES; vi-mode CSI sequences and the Settings bar still need a visual fixture.",
+		"The capture proves the feature is off; tests/457-prompt-cursor-default.test.ts proves in a scripted zsh and bash pane that the prompt then asks for no shape. The shape on the screen is a step of a person.",
 	"ECA-feature-title":
 		"The capture only proves the title feature is enabled; abbreviated path and command titles still need a deep-directory fixture.",
 	"ECA-hook-osc133":
@@ -518,8 +521,10 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 	},
 	"ECA-feature-cursor": (r) => {
 		const out = captureOkOff(r);
-		if (!shellFeatures(r).includes("cursor"))
-			out.push("YEN_SHELL_FEATURES does not include cursor");
+		const features = shellFeatures(r);
+		if (features === "") out.push("YEN_SHELL_FEATURES is missing");
+		if (features.includes("cursor"))
+			out.push(`YEN_SHELL_FEATURES turns the cursor feature on: ${features}`);
 		if (r.shell.yen_preexec_loaded !== true)
 			out.push("yen preexec integration did not load");
 		return out;
