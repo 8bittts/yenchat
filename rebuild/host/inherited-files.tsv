@@ -119,7 +119,6 @@ macos/Sources/Ghostty/Ghostty.Error.swift	66f6857bfea3bee6fa71192b7aeac705e51cc2
 macos/Sources/Ghostty/Ghostty.Event.swift	1cde50ee7976c03bdef1e7a069f972be50722742	yen-app/inherited/macos/Sources/YEN/Ghostty.Event.swift
 macos/Sources/Ghostty/Ghostty.Input.swift	fe28a4d51559bae9fdde16a12c5ca2d0cc9ca432	yen-app/inherited/macos/Sources/YEN/Ghostty.Input.swift
 macos/Sources/Ghostty/Ghostty.Inspector.swift	fc1983b8f34ad095ec656ffdfda02aff1b21154e	yen-app/inherited/macos/Sources/YEN/Ghostty.Inspector.swift
-macos/Sources/Ghostty/Ghostty.MenuShortcutManager.swift	cece791b7dd5aefb9efc7e296318f5f9f9e18edf	yen-app/inherited/macos/Sources/YEN/Ghostty.MenuShortcutManager.swift
 macos/Sources/Ghostty/Ghostty.Shell.swift	a96ea4663b888afd5a43de8cfa2dd9183ca86ca9	yen-app/inherited/macos/Sources/YEN/Ghostty.Shell.swift
 macos/Sources/Ghostty/Ghostty.Surface.swift	4a1ab963f665da31ec5734395d46f36da847d190	yen-app/inherited/macos/Sources/YEN/Ghostty.Surface.swift
 macos/Sources/Ghostty/GhosttyDelegate.swift	a9d255737b67cfdf7a51510b520f36fff9c6c3db	yen-app/inherited/macos/Sources/YEN/GhosttyDelegate.swift

@@ -30,6 +30,8 @@ const removed: [string, string[]][] = [
 	],
 	[`${HOST}/Helpers/VibrantLayer.h`, ["VibrantLayer"]],
 	[`${HOST}/Helpers/VibrantLayer.m`, ["VibrantLayer"]],
+	// YEN's menu uses AppMenuShortcutController.
+	[`${HOST}/YEN/Ghostty.MenuShortcutManager.swift`, ["MenuShortcutManager"]],
 	// AboutController builds its window in code.
 	[`${HOST}/Features/About/About.xib`, []],
 	[
