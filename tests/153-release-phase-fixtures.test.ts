@@ -306,6 +306,98 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			}
 		}));
 
+	/** Run the build phase of a real build-release.sh whose app build leaves this log; null leaves none. */
+	function buildWithLog(root: string, log: string | null, env = "") {
+		installOrchestrator(root);
+		const phase = (name: string) =>
+			join(root, "scripts/lib/build-release-phases", name);
+		write(
+			phase("03-overlays.sh"),
+			`${readFileSync(phase("03-overlays.sh"), "utf8")}
+VERSION=2.000 VERSION_SEMVER=2.0.0
+YEN_HOST_WORK="$REPO_ROOT/work" YEN_HOST_APP="$REPO_ROOT/YEN.app"
+zip_notify() { :; }
+setup_zig_sdk_workaround() { :; }
+teardown_zig_sdk_workaround() { :; }
+yen_build_engine() { :; }
+yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
+`,
+		);
+		write(
+			phase("04-build.sh"),
+			`${readFileSync(join(phaseRoot, "04-build.sh"), "utf8")}\nsequence=4\n`,
+		);
+		const intents = "macos/Sources/Features/App Intents";
+		mkdirSync(join(root, "yen-terminal/ghostty"), { recursive: true });
+		mkdirSync(join(root, "YEN.app/Contents/Resources/Metadata.appintents"), {
+			recursive: true,
+		});
+		for (const name of ["KeybindIntent", "GetTerminalDetailsIntent"])
+			write(
+				join(root, `yen-terminal/overlays/${intents}/${name}.swift`),
+				readFileSync(
+					join(repoRoot, `yen-terminal/overlays/${intents}/${name}.swift`),
+					"utf8",
+				),
+			);
+		copy(root, "scripts/lib/non-concurrency-warning-allowlist.txt");
+		if (log !== null) write(join(root, "build.log"), log);
+		return shell(
+			root,
+			`${env} bash yen-terminal/customizations/build-release.sh --local`,
+		);
+	}
+	const enforced =
+		"YEN_CONCURRENCY_GATE_MODE=enforce YEN_APP_INTENTS_GATE_MODE=enforce";
+
+	test("the build goes on after an app log without a warning that the gates name", () =>
+		fixture((root) => {
+			const result = buildWithLog(
+				root,
+				"/src/A.swift:1:2: warning: 'onChange' was deprecated in macOS 14.0\n** BUILD SUCCEEDED **\n",
+				enforced,
+			);
+			expect(result.stdout).toContain(
+				"macOS concurrency diagnostics gate passed",
+			);
+			expect(result.stdout).toContain(
+				"App Intents build diagnostics gate passed",
+			);
+			expect(result.stdout).toContain("phase=06-package.sh");
+			expect(result.status, result.stderr).toBe(0);
+		}));
+
+	test.each([
+		[
+			"macOS concurrency diagnostics",
+			"/src/A.swift:53:62: warning: main actor-isolated static property 'x' can not be referenced from a nonisolated autoclosure",
+		],
+		[
+			"App Intents build diagnostics",
+			"appintentsmetadataprocessor[1:2] warning: Metadata extraction skipped, no AppIntents.framework dependency found",
+		],
+		[
+			"App Intents build diagnostics",
+			"/src/macos/Sources/Features/App Intents/KeybindIntent.swift:3:4: warning: 'title' is deprecated",
+		],
+	])("one warning stops the build: %s: %s", (gate, warning) =>
+		fixture((root) => {
+			const result = buildWithLog(root, `ok\n${warning}\nok\n`, enforced);
+			expect(result.stdout).toContain(`    ${warning}\n`);
+			expect(result.stdout).toContain(`ERROR: ${gate} gate failed`);
+			expect(result.stdout).not.toContain("phase=05-verify.sh");
+			expect(result.status).toBe(1);
+		}),
+	);
+
+	test("a build that left no app log stops", () =>
+		fixture((root) => {
+			const result = buildWithLog(root, null, enforced);
+			expect(result.stdout).toContain("build log missing: ");
+			expect(result.stdout).not.toContain("phase=05-verify.sh");
+			expect(result.status).toBe(1);
+		}));
+
 	test("a Mac without the signing key builds, and says that the key was not compared", () =>
 		fixture((root) => {
 			write(
