@@ -209,14 +209,54 @@ export function parseFixedShortcuts(source: string): FixedShortcut[] {
 	return out;
 }
 
-/** The action keys a palette hides on macOS (`Ghostty.Command.swift`). */
-export function parseUnsupportedPaletteActions(source: string): string[] {
-	const block =
-		/static let unsupportedActionKeys: \[String\] = \[([^\]]*)\]/.exec(source);
-	if (!block) throw new Error("unsupportedActionKeys not found");
+const HIDDEN_LISTS = ["unsupportedActionKeys", "unsupportedActions"] as const;
+type HiddenList = (typeof HIDDEN_LISTS)[number];
+
+const HIDDEN_CONDITION: Record<HiddenList, string> = {
+	unsupportedActionKeys: "!Self.unsupportedActionKeys.contains(actionKey)",
+	unsupportedActions: "!Self.unsupportedActions.contains(action)",
+};
+
+function hiddenList(source: string, name: HiddenList): string[] {
+	const block = new RegExp(
+		`static let ${name}: \\[String\\] = \\[([^\\]]*)\\]`,
+	).exec(source);
+	if (!block) throw new Error(`${name} not found`);
 	return [...(block[1] as string).matchAll(/"([^"]+)"/g)].map(
 		(m) => m[1] as string,
 	);
+}
+
+/**
+ * Names the list that hides a palette action on macOS (`Ghostty.Command.swift`).
+ * A condition or a list it does not know throws, because the capture would
+ * otherwise record a hidden row as reachable.
+ */
+export function parseHiddenPaletteActions(
+	source: string,
+): (action: string) => HiddenList | undefined {
+	const body = /var isSupported: Bool \{([^}]*)\}/.exec(source);
+	if (!body) throw new Error("isSupported not found");
+	const read = (body[1] as string).split("&&").map((part) => {
+		const condition = part.trim();
+		const name = HIDDEN_LISTS.find((n) => HIDDEN_CONDITION[n] === condition);
+		if (!name) throw new Error(`isSupported has an unknown part: ${condition}`);
+		return name;
+	});
+	const lists = read.map((name) => ({ name, items: hiddenList(source, name) }));
+	for (const [, name] of source.matchAll(
+		/static (?:let|var) (\w+)[^=\n]*=\s*(?:\w+(?:<\w+>)?\()?\[/g,
+	))
+		if (!read.some((known) => known === name))
+			throw new Error(`isSupported does not read the list ${name}`);
+	return (action) =>
+		lists.find(({ name, items }) =>
+			items.includes(
+				name === "unsupportedActionKeys"
+					? (action.split(":")[0] as string)
+					: action,
+			),
+		)?.name;
 }
 
 const PALETTE_FIELD = /(title|description|action):"((?:[^"\\]|\\.)*)"/g;

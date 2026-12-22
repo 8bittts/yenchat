@@ -41,13 +41,13 @@ import {
 	parseConfigProperties,
 	parseFixedShortcuts,
 	parseHelpActions,
+	parseHiddenPaletteActions,
 	parseKeybinds,
 	parseList,
 	parseMemberChecks,
 	parseMenuNib,
 	parsePaletteEntry,
 	parseSdef,
-	parseUnsupportedPaletteActions,
 	type SourceConfigKey,
 	sourceOnlyConfigKeys,
 } from "./21-baseline-parse";
@@ -408,19 +408,18 @@ const SWIFT_PALETTE: [string, RegExp][] = [
 function paletteRows(input: AppInput, keys: ConfigKey[]): Row[] {
 	const entries =
 		keys.find((key) => key.key === "command-palette-entry")?.values ?? [];
-	const unsupported = parseUnsupportedPaletteActions(
+	const hiddenBy = parseHiddenPaletteActions(
 		readFileSync(findSwift(input.sources, "Ghostty.Command.swift"), "utf8"),
 	);
 	const rows: Row[] = [];
 	const seen = new Set<string>();
 	for (const value of entries) {
 		const entry = parsePaletteEntry(value);
-		const actionKey = entry.action.split(":")[0] as string;
 		const name = seen.has(entry.action)
 			? `${entry.action} (${entry.title})`
 			: entry.action;
 		seen.add(entry.action);
-		const reachable = !unsupported.includes(actionKey);
+		const hidden = hiddenBy(entry.action);
 		rows.push(
 			row(
 				input,
@@ -428,10 +427,8 @@ function paletteRows(input: AppInput, keys: ConfigKey[]): Row[] {
 				{
 					name,
 					value: entry.title,
-					reachable,
-					notes: reachable
-						? undefined
-						: "Filtered on macOS by unsupportedActionKeys",
+					reachable: !hidden,
+					notes: hidden && `Filtered on macOS by ${hidden}`,
 				},
 				"executed",
 				"+show-config --default (command-palette-entry)",

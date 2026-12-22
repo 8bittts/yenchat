@@ -136,7 +136,7 @@ Upstream's only border behavior is per-surface `bell-features = border`, so the 
 | Command Palette | base palette | Whole-file `CommandPalette.swift` must keep symbols upstream tests reference (`CommandOptionMatch`, `filteredAndSorted`, `String.matchedIndices`) even though YEN never renders them; dropping them breaks only the test target |
 | About window | upstream window | Overridden UI |
 
-A new upstream palette action appears in the palette by itself; `YEN.Command.unsupportedActionKeys` hides one that the Mac app does not support.
+A new upstream palette action appears in the palette by itself; `YEN.Command.unsupportedActionKeys` hides an action that the Mac app does not support, and `unsupportedActions` hides one form of an action.
 
 ### Ghostty Feature Baseline
 

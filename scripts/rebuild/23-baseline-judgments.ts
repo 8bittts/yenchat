@@ -241,6 +241,23 @@ export const JUDGMENTS: Judgment[] = [
 		table: "Command + Shift + B and O unbound",
 		decision: "opted-out",
 	},
+	// Palette rows for actions that macOS does not have.
+	{
+		ids: ["GFB-palette.show-on-screen-keyboard"],
+		user_effect:
+			"The palette has no Show On-Screen Keyboard row, which does nothing in Ghostty's Mac app.",
+		recommendation: "not-applicable",
+		reasoning:
+			'The engine says of show_on_screen_keyboard: "Only implemented on Linux (GTK)."',
+	},
+	{
+		ids: ["GFB-palette.open-config-new-window.545d81ee"],
+		user_effect:
+			"The palette has no Open Config in New Terminal Window row; Open Config does what that row does in Ghostty's Mac app.",
+		recommendation: "not-applicable",
+		reasoning:
+			'The engine says of open_config:new_window: "GTK only." Ghostty\'s Mac app sends each open_config action to the OS default editor.',
+	},
 	// Menus.
 	{
 		ids: ["GFB-menu.app-Preferences.ceb6b95e"],
