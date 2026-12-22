@@ -37,6 +37,8 @@ struct BackgroundImageStoreTests {
             #expect(TerminalBackgroundImageStore.isManagedBackgroundImagePath(imported.path, appSupportRootOverride: support))
             #expect(files.contentsEqual(atPath: source.path, andPath: imported.path))
             #expect(try files.attributesOfItem(atPath: imported.path)[.posixPermissions] as? Int == 0o600)
+            // The user can choose the copy itself in the open panel.
+            #expect(try TerminalBackgroundImageStore.importImage(from: imported, appSupportRootOverride: support) == imported)
         }
     }
 
