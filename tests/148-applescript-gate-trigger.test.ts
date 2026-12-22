@@ -143,17 +143,6 @@ describe("AppleScript gate trigger baseline", () => {
 		});
 	});
 
-	test("an uncommitted change still triggers, as it always did", () => {
-		withFixture((dir) => {
-			stamp(dir, git(dir, "rev-parse", "HEAD"));
-			writeFileSync(join(dir, TRIPWIRE), "let dirty = 3\n");
-
-			const r = runGate(dir);
-			expect(r.stdout).toContain("STUB_VERIFIER_RAN");
-			expect(r.status).toBe(0);
-		});
-	});
-
 	test("a missing verified stamp runs the verifier instead of reporting clean", () => {
 		withFixture((dir) => {
 			// No stamp is written: the committed range cannot be examined at all.

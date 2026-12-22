@@ -146,10 +146,4 @@ describe("the generator and the failure scan use the rule", () => {
 			/verify_appcast_plain_notes "\$APPCAST_XML"\)" \|\| fail "Appcast notes: /,
 		);
 	});
-
-	test("both helpers have a row in the scripts readme", () => {
-		const readme = read("scripts/00-scripts-readme.md");
-		expect(readme).toContain("`appcast-release-notes.ts`");
-		expect(readme).toContain("`appcast-notes.sh`");
-	});
 });

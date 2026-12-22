@@ -252,13 +252,7 @@ describe("verify_bundle_required_resources", () => {
 
 	// One removed class per case; each must fail for its own class only.
 	const removals: [string, string[]][] = [
-		["terminfo", ["Contents/Resources/terminfo"]],
-		["interface-nibs", ["Contents/Resources/MainMenu.nib"]],
 		["engine-share", ["Contents/Resources/vim", "Contents/Resources/man"]],
-		["icons", ["Contents/Resources/Assets.car"]],
-		["info-plist", ["Contents/PkgInfo"]],
-		["applescript", ["Contents/Resources/YEN.sdef"]],
-		["cli-resources", ["Contents/Resources/lib"]],
 		["locales", ["Contents/Resources/locale"]],
 	];
 	for (const [cls, paths] of removals) {

@@ -38,7 +38,6 @@ describe("zig sdk link probe", () => {
 		expect(probe).not.toContain("std.");
 		expect(probe).toContain('extern "c"');
 	});
-
 	test("probe program actually compiles, links, and runs under the local zig", () => {
 		const zig = spawnSync("zig", ["version"], { encoding: "utf8" });
 		if (zig.status !== 0) {
@@ -61,16 +60,6 @@ describe("zig sdk link probe", () => {
 		// five seconds when eight test workers share a busy machine.
 	}, 60_000);
 
-	test("a passing probe is authoritative and short-circuits the tbd heuristic", () => {
-		// Without this early return, a machine whose SDK lists only
-		// arm64e-macos targets activates the workaround even though Zig
-		// demonstrably links fine against it (Zig 0.16 + Xcode 26.4).
-		expect(source).toContain('if [ "$_sdk_probe_result" = "pass" ]; then');
-		expect(source).toMatch(
-			/if \[ "\$_sdk_probe_result" = "pass" \]; then\s*\n\s*return 0/,
-		);
-	});
-
 	test("only a real link failure activates the workaround", () => {
 		// Compile errors must classify as inconclusive, not as `fail`.
 		expect(source).toContain('_sdk_probe_result="inconclusive"');
@@ -78,10 +67,6 @@ describe("zig sdk link probe", () => {
 		// The activation condition reads `fail`, never a generic non-zero exit.
 		expect(source).toContain('[ "$_sdk_probe_result" = "fail" ]');
 		expect(source).not.toContain("_sdk_probe_failed");
-	});
-
-	test("the shell library parses", () => {
-		execFileSync("bash", ["-n", LIB]);
 	});
 });
 

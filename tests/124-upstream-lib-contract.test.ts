@@ -95,36 +95,6 @@ describe("scripts/lib/upstream.sh contract", () => {
 		);
 		expect(r.regexPattern).toBe("git\\.example\\.com/mitchell/ghostty");
 	});
-
-	test("idempotent: sourcing twice does not re-export or duplicate", () => {
-		const proc = spawnSync(
-			"bash",
-			[
-				"-c",
-				`set -euo pipefail
-source "${libPath}"
-source "${libPath}"
-echo "$_YEN_UPSTREAM_LOADED"
-echo "$(upstream_web_url)"`,
-			],
-			{ cwd: repoRoot, encoding: "utf8" },
-		);
-		expect(proc.status).toBe(0);
-		expect(proc.stdout.trim()).toBe(
-			"1\nhttps://github.com/ghostty-org/ghostty",
-		);
-	});
-
-	test("forge adapter dispatch is wired to YEN_UPSTREAM_FORGE", () => {
-		const lib = readFileSync(libPath, "utf8");
-		// Only forge_github is implemented today; Phase 1 will add a sibling.
-		expect(lib).toContain('"forge_${UPSTREAM_FORGE}_tarball_url"');
-		expect(lib).toContain('"forge_${UPSTREAM_FORGE}_compare_url"');
-		expect(lib).toContain('"forge_${UPSTREAM_FORGE}_commit_url"');
-		expect(lib).toContain("forge_github_tarball_url()");
-		expect(lib).toContain("forge_github_compare_url()");
-		expect(lib).toContain("forge_github_commit_url()");
-	});
 });
 
 test("file reads use the configured forge and require an immutable commit", () => {

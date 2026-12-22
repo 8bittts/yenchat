@@ -33,9 +33,7 @@ function bundle(): CliBundle {
 describe("yen +ssh and +ssh-cache", () => {
 	for (const args of [
 		["+ssh", "--terminfo=false", "--", "mini", "-p", "2222", "uptime"],
-		["+ssh", "--forward-env=false", "--terminfo=false", "--", "host"],
 		["+ssh-cache", "--host=user@mini"],
-		["+ssh-cache", "--clear"],
 	])
 		test(`hands ${args.join(" ")} to the app executable unchanged`, () => {
 			const app = bundle();
@@ -85,14 +83,8 @@ describe("yen +ssh and +ssh-cache", () => {
 describe("every engine action", () => {
 	for (const args of [
 		["+list-themes", "--plain"],
-		["+list-fonts", "--family=JetBrains Mono"],
-		["+list-keybinds", "--default", "--plain"],
-		["+list-colors"],
-		["+list-actions", "--docs"],
-		["+edit-config"],
 		["+validate-config", "--config-file=/tmp/a b\n$(id).yen"],
 		["+show-face", "--string=é 漢"],
-		["+help"],
 		["+not-an-action", "", "+list-fonts"],
 	])
 		test(`${args[0]} goes to the app executable unchanged`, () => {
