@@ -15,6 +15,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import HISTORY from "@/content/blog/history.json";
 
 export const BLOG_URL = "https://blog.yen.chat";
 export const BLOG_TITLE = "Digital Onigiri";
@@ -58,9 +59,16 @@ export interface BlogHeading {
 	title: string;
 }
 
-/** The label of a note about a feature YEN no longer has, or null. */
-export function getHistoryLabel(_post: BlogPost): string | null {
-	return null;
+/**
+ * The label of a note about something YEN 2.000 does not have, or null.
+ * `content/blog/history.json` names what is missing; the note itself stays as
+ * it was published.
+ */
+export function getHistoryLabel(post: BlogPost): string | null {
+	const missing = (HISTORY as Record<string, string>)[post.slug];
+	return missing
+		? `History: this note describes an earlier version of YEN. YEN 2.000 does not have ${missing}.`
+		: null;
 }
 
 let cachedPosts: readonly BlogPost[] | null = null;

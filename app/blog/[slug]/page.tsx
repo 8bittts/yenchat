@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/shared/page-shell";
-import { BLOG_TITLE, formatBlogDate } from "@/lib/blog";
+import { BLOG_TITLE, formatBlogDate, getHistoryLabel } from "@/lib/blog";
 import { RELEASES_PATH, releaseWeekHref } from "@/lib/blog-archive";
 import {
 	blogWeekUrl,
@@ -60,6 +60,7 @@ export async function generateMetadata({
 }
 
 function Note({ note, creator }: { note: RenderedNote; creator: boolean }) {
+	const history = getHistoryLabel(note.post);
 	return (
 		<article
 			id={note.post.slug}
@@ -75,6 +76,7 @@ function Note({ note, creator }: { note: RenderedNote; creator: boolean }) {
 					{formatBlogDate(note.post.publishedAt)}
 				</time>
 			</p>
+			{history ? <p className="ed-byline">{history}</p> : null}
 			{/* The importer sanitizes this repository-owned article before publication. */}
 			{/* react-doctor-disable-next-line react/no-danger, react-doctor/dangerous-html-sink */}
 			<div

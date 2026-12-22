@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import BlogWeekPage from "@/app/blog/[slug]/page";
 import { GET } from "@/app/blog/feed/route";
+import HISTORY from "@/content/blog/history.json";
 import { getBlogPosts, getHistoryLabel } from "@/lib/blog";
 import { getBlogWeekForPost } from "@/lib/blog-weeks";
 import { findRemoved } from "./fixtures/removed-names";
@@ -60,6 +61,9 @@ describe("notes about features of an earlier version", () => {
 		const feed = await GET().text();
 		const labelled = posts.filter((post) => getHistoryLabel(post));
 		expect(labelled.length).toBeGreaterThan(10);
+		expect(labelled.map((post) => post.slug).sort()).toEqual(
+			Object.keys(HISTORY).sort(),
+		);
 		for (const post of labelled) {
 			const label = getHistoryLabel(post) ?? "";
 			const week = getBlogWeekForPost(post);

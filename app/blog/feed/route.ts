@@ -1,6 +1,11 @@
 // RSS feed served at https://blog.yen.chat/feed (the address Substack used), so readers keep their subscription.
 // One item per weekly issue; an old note guid no longer appears, so readers get each issue once.
-import { BLOG_DESCRIPTION, BLOG_TITLE, BLOG_URL } from "@/lib/blog";
+import {
+	BLOG_DESCRIPTION,
+	BLOG_TITLE,
+	BLOG_URL,
+	getHistoryLabel,
+} from "@/lib/blog";
 import {
 	type BlogWeek,
 	blogWeekUrl,
@@ -43,10 +48,10 @@ function issueHtml(week: BlogWeek): string {
 		posts.length === 0
 			? ""
 			: `<h2>${title}</h2>${renderWeekNotes(posts, 4)
-					.map(
-						(note) =>
-							`<h3 id="${note.post.slug}">${escapeXml(note.post.title)}</h3>${note.html}`,
-					)
+					.map((note) => {
+						const history = getHistoryLabel(note.post);
+						return `<h3 id="${note.post.slug}">${escapeXml(note.post.title)}</h3>${history ? `<p>${escapeXml(history)}</p>` : ""}${note.html}`;
+					})
 					.join("")}`;
 	return `<h2>Technical updates</h2>${updates}${notes("Feature notes", week.features)}${notes("Notes from the creator", week.notes)}`;
 }
