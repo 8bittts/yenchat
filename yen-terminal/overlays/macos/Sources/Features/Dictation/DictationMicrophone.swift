@@ -46,8 +46,7 @@ enum DictationMicrophone {
         }
     }
 
-    /// Records from the selected microphone. `makeBlock` gets the format that each
-    /// buffer will have, and `onChange` reports that the session lost its microphone.
+    /// Records from the selected microphone. `onChange` reports that the session lost it.
     ///
     /// One read of the system default decides whether the engine needs a bind and
     /// which microphone the session started on. It comes before the engine exists, so
@@ -60,7 +59,7 @@ enum DictationMicrophone {
         defaults: UserDefaults = .standard,
         onAudioLevel: @escaping @Sendable (Float) -> Void,
         onChange: @escaping @MainActor @Sendable () -> Void,
-        makeBlock: @escaping @Sendable (AVAudioFormat) throws -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void
+        block: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void
     ) async throws -> Session {
         // `UserDefaults` is thread-safe, but the SDK does not mark it `Sendable`.
         nonisolated(unsafe) let defaults = defaults
@@ -83,7 +82,7 @@ enum DictationMicrophone {
                     bufferSize: 4096,
                     format: format,
                     onAudioLevel: onAudioLevel,
-                    block: makeBlock(format)
+                    block: block
                 )
                 engine.prepare()
                 try engine.start()

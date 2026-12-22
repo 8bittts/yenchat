@@ -292,7 +292,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             onChange: { [weak self] in
                 self?.reportError(.audioDeviceChanged)
             },
-            makeBlock: Self.analyzerInputBlock(
+            block: Self.analyzerInputBlock(
                 format: resources.analyzerFormat,
                 continuation: continuation,
                 onFailure: { [weak self] in
@@ -710,46 +710,20 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         format: AVAudioFormat,
         continuation: AsyncStream<AnalyzerInput>.Continuation,
         onFailure: @escaping @Sendable () -> Void
-    ) -> @Sendable (AVAudioFormat) throws -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
-        { microphoneFormat in
-            guard let converter = AVAudioConverter(from: microphoneFormat, to: format) else {
-                throw DictationRecognizerError.microphoneFailed
-            }
-            converter.primeMethod = AVAudioConverterPrimeMethod.none
-            let ratio = format.sampleRate / microphoneFormat.sampleRate
-
-            return { buffer, _ in
-                let outputCapacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 1
-                guard let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: outputCapacity) else {
-                    onFailure()
-                    return
-                }
-
-                var error: NSError?
-                var consumed = false
-                let status = converter.convert(to: output, error: &error) { _, outStatus in
-                    if consumed {
-                        outStatus.pointee = .noDataNow
-                        return nil
-                    }
-                    consumed = true
-                    outStatus.pointee = .haveData
-                    return buffer
-                }
-
-                if didAudioConversionFail(status: status) {
-                    onFailure()
-                } else if output.frameLength > 0 {
-                    continuation.yield(AnalyzerInput(buffer: output))
-                }
+    ) -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
+        // Only the tap calls the block, one buffer at a time.
+        nonisolated(unsafe) let converter = AnalyzerInputConverter(analyzerFormat: format) {
+            $0.primeMethod = .none
+            // Without a map, a microphone with more than 2 inputs converts to silence.
+            $0.channelMap = [0]
+        }
+        return { buffer, _ in
+            do {
+                for input in try converter.convert(buffer, at: nil) { continuation.yield(input) }
+            } catch {
+                onFailure()
             }
         }
-    }
-
-    nonisolated static func didAudioConversionFail(
-        status: AVAudioConverterOutputStatus
-    ) -> Bool {
-        status == .error
     }
 
     private static func composeTranscript(

@@ -277,7 +277,7 @@ struct DictationAudioEngineTapConfigurationTests {
             defaults: defaults,
             onAudioLevel: { _ in },
             onChange: onChange,
-            makeBlock: { _ in { _, _ in } }
+            block: { _, _ in }
         )
     }
 
@@ -335,11 +335,11 @@ struct DictationAudioEngineTapConfigurationTests {
             commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true
         ))
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
-        let block = try SpeechAnalyzerRecognizer.analyzerInputBlock(
+        let block = SpeechAnalyzerRecognizer.analyzerInputBlock(
             format: analyzer,
             continuation: continuation,
             onFailure: { Issue.record("The conversion failed") }
-        )(microphone)
+        )
 
         for start in stride(from: 0, to: 48000, by: 4800) {
             let buffer = try #require(AVAudioPCMBuffer(pcmFormat: microphone, frameCapacity: 4800))

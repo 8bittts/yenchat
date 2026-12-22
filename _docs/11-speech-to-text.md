@@ -58,7 +58,9 @@ The hotkey event tap runs on the main run loop, so on the main thread that wait 
 A start that was cancelled while it waited opens no microphone.
 A microphone that does not start reports `DictationRecognizerError.microphoneFailed`, never a speech service failure.
 
-**Measured, left alone.** The converter uses `primeMethod = .none`, and a stop-path measurement found no frames after the first pass, so there is no drain loop.
+**Conversion.** Apple's `AnalyzerInputConverter` converts each buffer with `primeMethod = .none` and `channelMap = [0]`.
+Dictation hears the first input of a microphone, which the level meter also shows; without the map, macOS converts a microphone with more than 2 inputs to silence.
+The converter holds back less than 4 ms of audio, so nothing flushes it at the release.
 
 ## Insertion
 

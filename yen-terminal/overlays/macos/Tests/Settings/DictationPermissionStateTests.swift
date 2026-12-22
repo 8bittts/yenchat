@@ -1782,15 +1782,6 @@ struct DictationPermissionStateTests {
         #expect(previewOnly.fallbackText == "preview tail")
     }
 
-    @Test func speechAnalyzerAudioConversionErrorsBecomeRecoverableRecognizerFailures() {
-        #expect(
-            SpeechAnalyzerRecognizer.didAudioConversionFail(status: .error)
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.didAudioConversionFail(status: .haveData) == false
-        )
-    }
-
     @Test func speechAnalyzerFragmentMergeAvoidsExtraSpaceBeforePunctuation() {
         #expect(
             SpeechAnalyzerRecognizer.mergeTranscriptFragments("hello", "world")
