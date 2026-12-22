@@ -20,7 +20,6 @@ final class TokenUsageMenu: NSObject {
     private var changes: [TokenTool: Set<URL>] = [:]
     private var worker: Task<TokenMenuReading, Never>?
     private var historian: Task<(days: [TokenTool: [Int]], rhythm: [Int])?, Never>?
-    private var wantsHistory = false
     private var pending = Set<TokenTool>()
     private var delay: Task<Void, Never>?
     private var rotation: Task<Void, Never>?
@@ -96,11 +95,11 @@ final class TokenUsageMenu: NSObject {
             }
         }
         for name in [Notification.Name.NSCalendarDayChanged, NSNotification.Name.NSSystemTimeZoneDidChange] {
-            NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: name, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(dayMayHaveChanged), name: name, object: nil)
         }
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(refreshAll),
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(dayMayHaveChanged),
                                                           name: NSWorkspace.didWakeNotification, object: nil)
-        refreshAll()
+        reload(manual: false)
     }
 
     /// A quit leaves the report for `yen usage`; only the switch removes it.
@@ -183,9 +182,8 @@ final class TokenUsageMenu: NSObject {
         panel = window
         let host = NSHostingView(rootView: TokenUsageOverview(snapshot: snapshot, connection: connection, mark: button.image,
             heightLimit: visible.height - 24,
-            cycle: { [weak self] in self?.cycleDisplay() }, refresh: { [weak self] in self?.refreshNow() },
-            loadHistory: { [weak self] in self?.loadHistory() })
-            .fixedSize())
+            cycle: { [weak self] in self?.cycleDisplay() },
+            refresh: { [weak self] in self?.reload(manual: true) }).fixedSize())
         window.contentView = host
         window.open(below: anchor, size: host.fittingSize, visible: visible)
         button.highlight(true)
@@ -209,7 +207,7 @@ final class TokenUsageMenu: NSObject {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(closePanel),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-        refreshAll()
+        reload(manual: false)
     }
 
     /// Whether a click at a screen point closes the open panel: any click but one on the menu bar item.
@@ -259,12 +257,18 @@ final class TokenUsageMenu: NSObject {
         item.button?.highlight(false)
     }
 
-    /// A day change, a wake or an opened panel reads everything again.
-    @objc private func refreshAll() { reload(manual: false) }
+    /// Foundation names no thread for its day change, so the menu goes to the main one itself.
+    @objc nonisolated private func dayMayHaveChanged() {
+        Task { @MainActor [weak self] in
+            guard let self, self.active else { return }
+            self.reload(manual: false)
+        }
+    }
 
     /// Refresh in the panel or the right-click menu also asks the plan sources again at once.
     @objc private func refreshNow() { reload(manual: true) }
 
+    /// Starting, a new day, a wake and an opened panel read everything again.
     private func reload(manual: Bool) {
         let day = Calendar.current.startOfDay(for: Date())
         if day != displayedDay {
@@ -275,8 +279,7 @@ final class TokenUsageMenu: NSObject {
             snapshot.projects = [:]
             updateTitle()
         }
-        // A source that was unreadable gets another try; finished days are never read again.
-        if wantsHistory, snapshot.history?.count != TokenTool.allCases.count { loadHistory() }
+        loadHistory()
         changes.removeAll()
         pending.formUnion(TokenTool.allCases)
         start()
@@ -389,10 +392,11 @@ final class TokenUsageMenu: NSObject {
         Self.reportQueue.async { try? TokenUsageReport.write(file, to: report) }
     }
 
-    /// The analytics view asks for the finished days once; the first read of a large history takes
-    /// seconds on one core (`_docs/01-architecture.md` → Optional desktop integrations).
+    /// Saves the days that finished since the last read, because Claude Code deletes old records
+    /// and Codex compresses them. The first read of a large history takes seconds on one core
+    /// (`_docs/01-architecture.md` → Optional desktop integrations); with every day saved it takes
+    /// a few milliseconds, which also bring today's hours into the weekday chart.
     private func loadHistory() {
-        wantsHistory = true
         guard active, historian == nil else { return }
         let day = displayedDay
         let task = Task.detached(priority: .utility) { [index] () -> (days: [TokenTool: [Int]], rhythm: [Int])? in
@@ -543,7 +547,7 @@ enum TokenMenuDisplay: String, CaseIterable {
 final class TokenMenuSnapshot: ObservableObject {
     @Published var workspace: String?
     @Published var counts: TokenUsageIndex.Counts?
-    /// Tokens for each finished day, oldest first; nil until the analytics view asks for them.
+    /// Tokens for each finished day, oldest first; nil until read.
     @Published var history: [TokenTool: [Int]]?
     @Published var plans: [TokenTool: [TokenPlanMeter]] = [:]
     /// Today's tokens per working folder and tool.

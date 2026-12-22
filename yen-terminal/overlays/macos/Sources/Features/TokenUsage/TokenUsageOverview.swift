@@ -17,8 +17,9 @@ struct TokenUsageOverview: View {
     let heightLimit: CGFloat
     let cycle: () -> Void
     let refresh: () -> Void
-    let loadHistory: () -> Void
     @State private var showsAnalytics = false
+    /// The hidden face stays empty until its first turn, so opening the panel does not lay out its charts.
+    @State private var analyticsOpened = false
     @State private var showsConnection = false
     @State private var apiKey = ""
     @AppStorage(TokenMenuDisplay.columnsKey) private var twoColumns = false
@@ -64,7 +65,7 @@ struct TokenUsageOverview: View {
                 action(twoColumns ? "rectangle.split.1x2" : "rectangle.split.2x1",
                        twoColumns ? "Use one column" : "Use two columns") { twoColumns.toggle() }
                 action("arrow.clockwise", "Refresh usage", perform: refresh)
-                action("chart.bar.xaxis", "Show analytics") { showsAnalytics = true; loadHistory() }
+                action("chart.bar.xaxis", "Show analytics") { showsAnalytics = true; analyticsOpened = true }
                 action("link", connection.connected ? "Cursor connection: connected" : "Connect Cursor for Cursor and Grok Bot limits") {
                     showsConnection.toggle(); apiKey = ""
                 }.accessibilityLabel("Cursor connection").accessibilityValue(connection.connected ? "Connected" : "Not connected")
@@ -88,7 +89,7 @@ struct TokenUsageOverview: View {
                 action("arrow.uturn.backward", "Show today’s usage") { showsAnalytics = false }
             }
             Divider()
-            if let history = snapshot.history {
+            if analyticsOpened, let history = snapshot.history {
                 // The chart takes every point the totals leave, so the face has no empty band;
                 // a short overview gets a thinner chart without its caption.
                 ViewThatFits(in: .vertical) {
@@ -102,9 +103,11 @@ struct TokenUsageOverview: View {
                     ScrollView { totals(history) }
                 }
             } else {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Reading 90 days of local records…").font(YENTypography.caption).foregroundStyle(.secondary)
+                if analyticsOpened {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Reading 90 days of local records…").font(YENTypography.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
             }
