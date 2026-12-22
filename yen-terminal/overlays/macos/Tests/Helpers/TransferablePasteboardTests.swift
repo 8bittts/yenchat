@@ -6,68 +6,23 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct TransferablePasteboardTests {
-    private struct DummyTransferable: Transferable, Equatable {
-        let payload: String
-
+    private struct Dragged: Transferable {
         static var transferRepresentation: some TransferRepresentation {
-            DataRepresentation(contentType: .utf8PlainText) { value in
-                value.payload.data(using: .utf8)!
-            } importing: { data in
-                let string = String(data: data, encoding: .utf8)!
-                return DummyTransferable(payload: string)
-            }
+            DataRepresentation(exportedContentType: .utf8PlainText) { _ in Data("a pane".utf8) }
+            DataRepresentation(exportedContentType: .plainText) { _ in Data("its text".utf8) }
         }
     }
 
-    private struct MultiTypeTransferable: Transferable {
-        let text: String
-
-        static var transferRepresentation: some TransferRepresentation {
-            DataRepresentation(contentType: .utf8PlainText) { value in
-                value.text.data(using: .utf8)!
-            } importing: { data in
-                MultiTypeTransferable(text: String(data: data, encoding: .utf8)!)
-            }
-            DataRepresentation(contentType: .plainText) { value in
-                value.text.data(using: .utf8)!
-            } importing: { data in
-                MultiTypeTransferable(text: String(data: data, encoding: .utf8)!)
-            }
-        }
-    }
-
-    @Test func pasteboardItemProvidesCorrectData() {
-        let transferable = DummyTransferable(payload: "test data")
-        guard let item = transferable.pasteboardItem() else {
-            Issue.record("Expected pasteboard item to be created")
-            return
-        }
-
-        let pasteboardType = NSPasteboard.PasteboardType(UTType.utf8PlainText.identifier)
-        let pasteboard = NSPasteboard(name: .init("test-\(UUID().uuidString)"))
+    /// A drop target reads one of the types, and the data comes only then.
+    @Test func aDraggedItemServesEachOfItsTypes() throws {
+        let item = try #require(Dragged().pasteboardItem())
+        let pasteboard = NSPasteboard(name: .init("com.yenchat.yen.tests.transferable"))
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.writeObjects([item])
 
-        guard let data = pasteboard.data(forType: pasteboardType) else {
-            Issue.record("Expected data to be available on pasteboard")
-            return
+        for (type, text) in [(UTType.utf8PlainText, "a pane"), (.plainText, "its text")] {
+            #expect(pasteboard.data(forType: .init(type.identifier)) == Data(text.utf8), "\(type)")
         }
-
-        let string = String(data: data, encoding: .utf8)
-        #expect(string == "test data")
-    }
-
-    @Test func multipleTypesAreRegistered() {
-        let transferable = MultiTypeTransferable(text: "multi")
-        guard let item = transferable.pasteboardItem() else {
-            Issue.record("Expected pasteboard item to be created")
-            return
-        }
-
-        let utf8Type = NSPasteboard.PasteboardType(UTType.utf8PlainText.identifier)
-        let plainType = NSPasteboard.PasteboardType(UTType.plainText.identifier)
-
-        #expect(item.types.contains(utf8Type))
-        #expect(item.types.contains(plainType))
     }
 }

@@ -45,10 +45,8 @@ struct ShellTests {
         #expect(YEN.Shell.quote(input) == expected)
     }
 
-    // Ported from upstream Ghostty (7597e85f...291fd050): covers the new
-    // `containsControlCharacters` guard that AppDelegate relies on to refuse
-    // executing files whose paths hide control characters. Kept so the
-    // whole-file overlay does not silently discard upstream's test coverage.
+    /// `AppDelegate` refuses to run a file whose path has one: the path is typed into the
+    /// shell, so a hidden Return in it would run a command of its own.
     @Test(arguments: [
         // Ordinary paths, including non-English text, are allowed.
         ("", false),
