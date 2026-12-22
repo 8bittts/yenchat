@@ -1646,9 +1646,9 @@ extension AppDelegate {
                     confirmButtonTitle: "Terminate",
                 )
 
+                // Closing the window here would also end the kept sessions of
+                // its other panes; the quit ends only what the question names.
                 if [.OK, .alertFirstButtonReturn].contains(response) {
-                    // Close this window and until next review is cancelled
-                    await controller.window?.close()
                     continue
                 } else {
                     await NSApp.reply(toApplicationShouldTerminate: false)
