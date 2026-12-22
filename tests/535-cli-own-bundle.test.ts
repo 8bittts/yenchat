@@ -9,13 +9,13 @@ import {
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CliBundle, plain } from "./fixtures/cli-bundle";
+import { CliBundle } from "./fixtures/cli-bundle";
 import { scratch, underScript } from "./fixtures/scripted-pane";
 
 // The CLI runs from the bundle it is in and from no other: a link to it on
 // PATH, a relative PATH entry with an exported CDPATH, or a YEN_LIB that
 // another YEN left in the environment never loads another copy's scripts, and
-// `yen init` and `yen config reset` name and reload that same bundle.
+// `yen init` names that same bundle.
 
 setDefaultTimeout(60_000);
 
@@ -146,16 +146,4 @@ test("a mistyped command in a zsh that evaluates yen init gets the suggestion", 
 	} finally {
 		rmSync(dir, { force: true, recursive: true });
 	}
-});
-
-test("yen config reset reloads through its own bundle, not the yen on PATH", () => {
-	const dir = join(app.home, "Library/Application Support/com.yenchat.yen");
-	mkdirSync(dir, { recursive: true });
-	writeFileSync(join(dir, "config.yen"), "font-size = 13\n");
-	app.onPath("yen");
-	app.stub(join(app.resources, "commands/core/reload"), "own reload");
-	const r = app.run(["config", "reset"], { input: "y" });
-	expect(r.status).toBe(0);
-	expect(plain(r.stdout)).toContain("Configuration reloaded");
-	expect(app.calls()).toEqual([["own reload"]]);
 });

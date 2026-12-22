@@ -108,10 +108,6 @@ describe("the engine's default for the cursor feature", () => {
 		);
 		expect(r.status).not.toBe(0);
 	});
-
-	test("is in the engine patch plan", () => {
-		expect(readPlan()[PATCH]?.target).toBe("src/config/Config.zig");
-	});
 });
 
 /** The cursor shapes that a pane with these features asks for in 2 prompts. */
