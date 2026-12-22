@@ -23,6 +23,7 @@ import {
 	type Row,
 	sha256,
 } from "../lib/rebuild-data";
+import { machoFiles } from "./lib/build-maps";
 import { setRows, writeOrCheck } from "./lib/exit-data";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import {
@@ -54,7 +55,6 @@ export const LNK_ROWS = "rebuild/rows/linked-engines.jsonl";
 export const LNK_RECORD = "rebuild/zmx/linked-engines.json";
 const CAPTURE = "rebuild/captures/reference-artifact.json";
 const MANIFEST = "rebuild/captures/reference-artifact-files.jsonl";
-const MACHO_MAGIC = new Set(["feedfacf", "cffaedfe", "cafebabe", "bebafeca"]);
 
 /** The released functions and the embedder functions, from upstream's headers at the pin (`host-surface`). */
 export function surfaces(root: string = REPO_ROOT): Surfaces {
@@ -72,12 +72,6 @@ export function surfaces(root: string = REPO_ROOT): Surfaces {
 	if (released.size === 0 || embedder.size === 0)
 		throw new Error("host-surface has no functions");
 	return { embedder, released };
-}
-
-function isMachO(path: string): boolean {
-	const st = lstatSync(path);
-	if (!st.isFile() || st.size < 4) return false;
-	return MACHO_MAGIC.has(readFileSync(path).subarray(0, 4).toString("hex"));
 }
 
 function walk(root: string, dir = ""): string[] {
@@ -113,7 +107,7 @@ export function bundleFacts(app: string): FileFacts[] {
 			join(app, "Contents/Info.plist"),
 		]),
 	) as { CFBundleExecutable: string };
-	const files = walk(app).filter((rel) => isMachO(join(app, rel)));
+	const files = machoFiles(app, walk(app));
 	if (files.length === 0) throw new Error(`${app} holds no Mach-O file`);
 	return files.map((rel) =>
 		factsOf(join(app, rel), rel, roleOf(rel, info.CFBundleExecutable)),

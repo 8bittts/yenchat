@@ -2,26 +2,42 @@
 // Clean-root builds and maps), read from the root's own files and from the
 // Mach-O tools.
 
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+import {
+	closeSync,
+	existsSync,
+	lstatSync,
+	openSync,
+	readdirSync,
+	readFileSync,
+	readSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import { type Row, sha256 } from "../../lib/rebuild-data";
 import type { AuditFinding, MachoFacts } from "./build-audit";
 import { mustRun } from "./host";
 
-const MACHO_MAGIC = new Set([0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca]);
+/** Thin and universal files of 32 and 64 bits in both byte orders, as `scripts/release/macho-code.py` lists them. */
+const MACHO_MAGIC = new Set([
+	0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca,
+	0xcafebabf, 0xbfbafeca,
+]);
 
-/** Bundle files (not symlinks) that start with a Mach-O or universal magic number. */
-export function machoFiles(bundle: string, paths: string[]): string[] {
-	return paths.filter((p) => {
-		const full = join(bundle, p);
-		try {
-			if (!lstatSync(full).isFile()) return false;
-			const fd = readFileSync(full, { flag: "r" }).subarray(0, 4);
-			return fd.length === 4 && MACHO_MAGIC.has(fd.readUInt32BE(0));
-		} catch {
-			return false;
-		}
-	});
+function isMachO(path: string): boolean {
+	if (!lstatSync(path).isFile()) return false;
+	const head = Buffer.alloc(4);
+	const fd = openSync(path, "r");
+	try {
+		return (
+			readSync(fd, head, 0, 4, 0) === 4 && MACHO_MAGIC.has(head.readUInt32BE(0))
+		);
+	} finally {
+		closeSync(fd);
+	}
+}
+
+/** Files of a folder (not symlinks) that start with a Mach-O magic number; a file that cannot be read throws. */
+export function machoFiles(root: string, paths: string[]): string[] {
+	return paths.filter((p) => isMachO(join(root, p)));
 }
 
 /** Architectures, linked libraries, rpaths and UUIDs of one Mach-O file. */
