@@ -146,6 +146,19 @@ describe("the steps of a candidate", () => {
 		expect([...new Set(judged)].sort()).toEqual(runs.map((s) => s.id).sort());
 	});
 
+	// The queue counts a guest run only when its receipt says that the clone went.
+	test("are runs whose generator says in its receipt whether the clone went", () => {
+		for (const script of new Set(
+			runs.filter((s) => s.where === "guest").map((s) => s.argv[0] as string),
+		)) {
+			const text = readFileSync(join(ROOT, script), "utf8");
+			expect([script, /`RAN\|[^`]*\bdeleted=\$\{/.test(text)]).toEqual([
+				script,
+				true,
+			]);
+		}
+	});
+
 	test("are runs the generators accept: each refuses only the missing app", () => {
 		const bin = fakeSsh("accept");
 		const seen = new Set<string>();
