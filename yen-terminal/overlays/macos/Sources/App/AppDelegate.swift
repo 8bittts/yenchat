@@ -289,6 +289,7 @@ class AppDelegate: NSObject,
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if !isRunningUnderXCTest() { PersistentSessions.secureUserFolders() }
         // End persistent sessions no pane holds any more, after restore settles.
         PersistentSessionReaper.start()
         DesktopExtras.shared.restore()

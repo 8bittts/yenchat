@@ -508,6 +508,13 @@ Whoever can set the app's environment, write its preferences or saved state, or 
   Whoever can write those paths chooses what YEN runs or reads on Hosts intent.
 - `tailscale status --json` is a format Tailscale marks as subject to change ([Tailscale CLI](https://tailscale.com/kb/1080/cli)); a change shows as `.unavailable` or an empty list, never as a crash.
 
+## Crash records
+
+A crash record (`~/.local/state/yen/crash/*.yencrash`) holds part of the app's memory, so it can hold terminal text.
+The engine writes it as 0644 in a 0755 folder and keeps its pending copy in `~/.cache/yen/sentry`, and a macOS home folder can be open to other accounts.
+At each launch `PersistentSessions.secureUserFolders` therefore takes group and other access off `~/.local/state/yen` and `~/.cache/yen`, and creates them private when they are missing (`tests/605-private-state-folders.test.ts`).
+It follows `XDG_STATE_HOME`, as the engine does, and leaves a symlink or a folder another account owns unchanged.
+
 ## Optional local usage and wallpaper sources
 
 The usage reader takes counts from local provider records without provider credentials or requests.

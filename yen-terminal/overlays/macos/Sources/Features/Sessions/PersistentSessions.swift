@@ -283,6 +283,27 @@ enum PersistentSessions {
         }
     }
 
+    /// Keep other accounts out of YEN's own state and cache folders. The engine
+    /// writes crash records there, which hold app memory and so terminal text,
+    /// with the default 0755 folder and 0644 file modes.
+    nonisolated static func secureUserFolders(
+        home: String = NSHomeDirectory(),
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) {
+        let stateHome = environment["XDG_STATE_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/.local/state"
+        var folders = [stateHome + "/yen"]
+        // With XDG_CACHE_HOME set, the engine uses ~/Library/Caches, which is already private.
+        if (environment["XDG_CACHE_HOME"] ?? "").isEmpty { folders.append(home + "/.cache/yen") }
+        for folder in folders {
+            try? FileManager.default.createDirectory(
+                atPath: folder,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+            _ = makePrivate(folder)
+        }
+    }
+
     /// True when `path` is now a private directory the user owns.
     nonisolated private static func makePrivate(_ path: String) -> Bool {
         let descriptor = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
