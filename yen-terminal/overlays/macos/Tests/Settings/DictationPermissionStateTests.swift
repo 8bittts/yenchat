@@ -482,7 +482,7 @@ struct DictationPermissionStateTests {
     /// release. Only a Space key that is up proves that the press is over.
     @Test func aReleaseThatTheTapMissedEndsThePress() throws {
         var isSpaceDown = true
-        let hotKey = DictationHotKey(isSpaceDown: { isSpaceDown })
+        let hotKey = DictationHotKey(isSpaceDown: { isSpaceDown }, isSecureInputOn: { false })
         #expect(try send(.keyDown, .maskAlternate, to: hotKey))
         hotKey.endPressIfKeyUpWasLost()
         #expect(hotKey.isPressed)
