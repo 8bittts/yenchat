@@ -16,8 +16,8 @@ import { sha256 } from "../../lib/rebuild-data";
 /**
  * Relative to $HOME: the installed app's config, Application Support,
  * preferences, saved state, sessions and terminfo cache, the Debug domain, the
- * shell startup files and the ssh config. The state isolation rows
- * (`14-state-isolation.ts`) fail when a shared-Mac hash root is not covered here.
+ * shell startup files and the ssh config. `tests/565` fails when a YEN source
+ * names a state path that is not covered here.
  */
 export const OPERATOR_ROOTS = [
 	".bash_login",
@@ -43,8 +43,7 @@ export const OPERATOR_ROOTS = [
  * The native lane's test host is the Debug bundle (`com.yenchat.yen.debug`), so
  * a lane run writes this domain itself: for a lane it is the run's own identity,
  * not foreign state. A capture (`04`) still hashes it, because nothing there may
- * touch it. The operator's own Debug runs share the domain; the `ISO` row
- * `prefs-debug-domain` records that no override isolates it.
+ * touch it. The operator's own Debug runs share the domain, which no override isolates.
  */
 export const NATIVE_LANE_OWN_ROOTS: readonly string[] = [
 	"Library/Preferences/com.yenchat.yen.debug.plist",

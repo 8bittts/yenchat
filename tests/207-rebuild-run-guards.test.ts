@@ -22,21 +22,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import {
-	buildRunGuards,
-	committedResults,
-	isoRowIds,
-	parseJunit,
-	RGD_RECORD,
-	RGD_ROWS,
-	TEST_FILE,
-	testNames,
-} from "../scripts/rebuild/16-run-guard-rows";
 import { guardProblems, keyScript } from "../scripts/rebuild/83-app-runtime";
 import {
 	fixtureEnvironment,
-	sharedMacTemplate,
+	SHARED_MAC_ENV,
 } from "../scripts/rebuild/lib/isolated-launch";
+import { OPERATOR_ROOTS } from "../scripts/rebuild/lib/operator-state";
 import {
 	leftovers,
 	TOKEN_VARIABLE,
@@ -50,7 +41,6 @@ import {
 	resolveReal,
 } from "../scripts/rebuild/lib/run-guard-plan";
 import { pidPath, procInfo } from "../scripts/rebuild/lib/run-guard-proc";
-import { RULES } from "../scripts/rebuild/lib/run-guard-rules";
 import {
 	appCommandScript,
 	jxaQuitScript,
@@ -66,13 +56,10 @@ import {
 import {
 	afterWrites,
 	beforeWrites,
-	classPathsFrom,
 	mutateWatched,
 	quietWindow,
-	recordCanaryClasses,
-	recordClassPaths,
-	recordOperatorRoots,
 	removeWatched,
+	sharedPaths,
 	type WriteState,
 } from "../scripts/rebuild/lib/run-guard-writes";
 import { checkedPid, pidIn } from "./fixtures/pid";
@@ -443,7 +430,7 @@ describe("scripts address only the recorded pid", () => {
 });
 
 describe("the write guard names every changed path", () => {
-	const roots = recordOperatorRoots(root);
+	const roots = OPERATOR_ROOTS;
 
 	function setup(name: string) {
 		const fixture = folder(name, "fx");
@@ -457,16 +444,16 @@ describe("the write guard names every changed path", () => {
 			"fixed-paths": folder(name, "tmp"),
 			"temporary-files": folder(name, "T"),
 		};
-		const classPaths = recordClassPaths(root, canaryDirs);
+		const paths = sharedPaths(canaryDirs["temporary-files"]);
 		const state = beforeWrites({
 			fixtures: [{ home: fixture, control }],
 			token: "tok",
 			canaryDirs,
-			classPaths,
+			sharedPaths: paths,
 			operatorHome: home,
 			operatorRoots: roots,
 		});
-		return { fixture, home, control, canaryDirs, classPaths, state };
+		return { fixture, home, control, canaryDirs, state };
 	}
 
 	test("writes inside the run's own fixture pass, with every snapshot counted", () => {
@@ -508,32 +495,6 @@ describe("the write guard names every changed path", () => {
 		expect(afterWrites(state).problems).toEqual([
 			"operator root changed: $HOME/.config/yen/added.txt",
 		]);
-	});
-
-	test("the canary classes come from the isolation record and a dropped class fails", () => {
-		expect(recordCanaryClasses(root)).toEqual([
-			"fixed-paths",
-			"temporary-files",
-		]);
-		const copy = folder("w-record");
-		mkdirSync(join(copy, "rebuild/isolation"), { recursive: true });
-		const record = JSON.parse(
-			readFileSync(
-				join(root, "rebuild/isolation/state-isolation.json"),
-				"utf8",
-			),
-		) as { unsafe_classes: Record<string, string[]> };
-		for (const host of Object.keys(record.unsafe_classes))
-			record.unsafe_classes[host] = (record.unsafe_classes[host] ?? []).filter(
-				(c) => c !== "temporary-files",
-			);
-		writeFileSync(
-			join(copy, "rebuild/isolation/state-isolation.json"),
-			JSON.stringify(record),
-		);
-		expect(() => recordCanaryClasses(copy)).toThrow(
-			"names no state class temporary-files",
-		);
 	});
 
 	test("a change during the quiet window refuses the run", async () => {
@@ -670,8 +631,8 @@ describe("the leftover guard finds what a run left behind", () => {
 });
 
 describe("the plan guard refuses a plan before anything starts", () => {
-	const template = sharedMacTemplate(root);
-	const needs = planRequirements(root, "shared_mac");
+	const template = SHARED_MAC_ENV;
+	const needs = planRequirements("shared_mac");
 
 	function backend(dir: string, name: string, pty: string): Backend {
 		const home = folder(dir, name);
@@ -857,7 +818,7 @@ describe("the plan guard refuses a plan before anything starts", () => {
 			"reference: XDG_STATE_HOME is not set",
 		]);
 		const guest: RunPlan = { ...p, host: "vm" };
-		expect(planProblems(guest, planRequirements(root, "vm"))).toEqual([]);
+		expect(planProblems(guest, planRequirements("vm"))).toEqual([]);
 	});
 
 	test("a shared-Mac variable outside the fixture home is refused", () => {
@@ -888,7 +849,7 @@ describe("one entry point runs every guard", () => {
 
 	function planFile(dir: string, config: string): string {
 		const home = folder(dir, "fx");
-		const env = fixtureEnvironment(sharedMacTemplate(root), home);
+		const env = fixtureEnvironment(SHARED_MAC_ENV, home);
 		const configPath = env.YEN_CONFIG_PATH as string;
 		mkdirSync(join(configPath, ".."), { recursive: true });
 		writeFileSync(configPath, config);
@@ -924,19 +885,19 @@ describe("one entry point runs every guard", () => {
 		expect(check.status).toBe(0);
 
 		const clean = join(base, "c-ok", "clean.json");
-		const classDirs = `${folder("c-ok", "tmp")},${folder("c-ok", "T")}`;
+		const temporary = folder("c-ok", "T");
 		const before = runCli([
 			"before",
 			"--plan",
 			plan,
 			"--state",
 			clean,
-			"--class-dirs",
-			classDirs,
+			"--temporary-dir",
+			temporary,
 		]);
 		expect(before.status).toBe(0);
 		expect(before.stdout).toMatch(
-			/^RAN\|run-guard\|before backends=1 control_entries=\d+ canaries=2 class_paths=2 operator_entries=\d+ host=shared_mac\n$/,
+			/^RAN\|run-guard\|before backends=1 control_entries=\d+ canaries=2 shared_paths=1 operator_entries=\d+ host=shared_mac\n$/,
 		);
 		const after = runCli(["after", "--state", clean]);
 		expect(after.stderr).toBe("");
@@ -951,8 +912,8 @@ describe("one entry point runs every guard", () => {
 				plan,
 				"--state",
 				dirty,
-				"--class-dirs",
-				classDirs,
+				"--temporary-dir",
+				temporary,
 			]).status,
 		).toBe(0);
 		expect(
@@ -999,7 +960,7 @@ describe("one entry point runs every guard", () => {
 			"recordTarget(state.pid, state.app, TARGET_OPTIONS)",
 			"operate(state)",
 			"function captureRun(",
-			"beforeRun(REPO_ROOT, capturePlan(app, fixture)",
+			"beforeRun(capturePlan(app, fixture)",
 			"launchAndOperate(state, session)",
 			"const guard = afterRun(session)",
 			"writeCapture(state, changed, guard, after)",
@@ -1099,104 +1060,6 @@ describe("83-app-runtime.ts runs through the guards", () => {
 			"run guard: operator root changed: $HOME/.config/yen/config.yen",
 			"run guard: canary (fixed-paths) changed: /x/canary",
 		]);
-	});
-});
-
-describe("the RGD rows regenerate and fail closed", () => {
-	const source = readFileSync(join(root, TEST_FILE), "utf8");
-	const isoIds = isoRowIds(root);
-	const results = committedResults(root);
-
-	test("the committed rows and record regenerate byte for byte, every test passed", () => {
-		const result = buildRunGuards(RULES, source, results, isoIds);
-		expect(result.findings).toEqual([]);
-		expect(result.rowsText).toBe(readFileSync(join(root, RGD_ROWS), "utf8"));
-		expect(result.recordText).toBe(
-			readFileSync(join(root, RGD_RECORD), "utf8"),
-		);
-		const record = JSON.parse(result.recordText) as {
-			tests: Record<string, string>;
-			tests_total: number;
-		};
-		expect(record.tests_total).toBe(testNames(source).length);
-		// This test reads the record of an earlier run, so its own result there is not required.
-		const self =
-			"the committed rows and record regenerate byte for byte, every test passed";
-		const failed = Object.entries(record.tests).filter(
-			([name, result]) => name !== self && result !== "passed",
-		);
-		expect(failed).toEqual([]);
-		expect(result.rows.every((row) => row.evidence === "executed")).toBe(true);
-	});
-
-	test("a rule without its test, a failed test, an unknown ISO rule, no results or a stale report fails", () => {
-		const first = RULES[0] as (typeof RULES)[number];
-		const missing = [{ ...first, key: "x.missing", test: "no such test" }];
-		expect(buildRunGuards(missing, source, results, isoIds).findings).toEqual([
-			{
-				where: "RGD-x.missing",
-				problem: `names no test in ${TEST_FILE}: no such test`,
-			},
-		]);
-		expect(
-			buildRunGuards(
-				[first],
-				source,
-				{ ...results, [first.test]: "failed" },
-				isoIds,
-			).findings,
-		).toEqual([
-			{
-				where: `RGD-${first.key}`,
-				problem: "its test did not pass in the recorded run (failed)",
-			},
-		]);
-		expect(
-			buildRunGuards(
-				[{ ...first, iso_rule: "ISO-rule.none" }],
-				source,
-				results,
-				isoIds,
-			).findings,
-		).toEqual([
-			{ where: `RGD-${first.key}`, problem: "names no ISO row ISO-rule.none" },
-		]);
-		expect(
-			buildRunGuards([first], source, {}, isoIds).findings.map(
-				(f) => f.problem,
-			),
-		).toContain(`no recorded result for ${TEST_FILE}`);
-		const { [first.test]: _, ...stale } = results;
-		expect(
-			buildRunGuards(
-				[],
-				source,
-				{ ...stale, "a renamed test": "passed" },
-				isoIds,
-			).findings.map((f) => f.problem),
-		).toEqual([
-			"no rules",
-			`the recorded run has no result for a test of ${TEST_FILE}: ${first.test}`,
-			`the recorded run has a result for a test ${TEST_FILE} no longer holds: a renamed test`,
-		]);
-	});
-
-	test("the junit reader takes each case of this file and its result", () => {
-		const xml = `<?xml version="1.0"?>
-<testsuites><testsuite name="tests/other.test.ts"><testcase name="elsewhere" /></testsuite>
-<testsuite name="${TEST_FILE}" tests="3"><testsuite name="group">
-<testcase name="a &quot;quoted&quot; name" classname="group" time="0.1" />
-<testcase name="broken" classname="group"><failure type="AssertionError" /></testcase>
-<testcase name="later" classname="group"><skipped /></testcase>
-</testsuite></testsuite></testsuites>`;
-		expect(parseJunit(xml)).toEqual({
-			'a "quoted" name': "passed",
-			broken: "failed",
-			later: "skipped",
-		});
-		expect(() => parseJunit("<testsuites></testsuites>")).toThrow(
-			`the junit report holds no suite for ${TEST_FILE}`,
-		);
 	});
 });
 
@@ -1300,9 +1163,8 @@ describe("the script lint is an allow-list", () => {
 	});
 });
 
-describe("the write guard watches the record's paths for each class", () => {
-	const roots = recordOperatorRoots(root);
-	const uid = process.getuid?.() ?? 0;
+describe("the write guard watches the paths no variable moves", () => {
+	const roots = OPERATOR_ROOTS;
 
 	function setup(name: string) {
 		const fixture = folder(name, "fx");
@@ -1310,63 +1172,19 @@ describe("the write guard watches the record's paths for each class", () => {
 			"fixed-paths": folder(name, "tmp"),
 			"temporary-files": folder(name, "T"),
 		};
-		const classPaths = recordClassPaths(root, canaryDirs);
+		const paths = sharedPaths(canaryDirs["temporary-files"]);
 		const state = beforeWrites({
 			fixtures: [
 				{ home: fixture, control: join(base, name, "fx-control-tok") },
 			],
 			token: "tok",
 			canaryDirs,
-			classPaths,
+			sharedPaths: paths,
 			operatorHome: null,
 			operatorRoots: roots,
 		});
-		return { canaryDirs, classPaths, state };
+		return { canaryDirs, state };
 	}
-
-	test("the class paths come from the isolation record and a record without one fails", () => {
-		const dirs = {
-			"fixed-paths": "/stand-in/tmp",
-			"temporary-files": "/stand-in/T",
-		};
-		expect(recordClassPaths(root, dirs).map((c) => c.path)).toEqual([
-			`/stand-in/tmp/yen-lsp-${uid}`,
-			"/stand-in/T/com.yenchat.yen.clipboard-images",
-		]);
-		const record = JSON.parse(
-			readFileSync(
-				join(root, "rebuild/isolation/state-isolation.json"),
-				"utf8",
-			),
-		) as { hash_skipped: { row: string; what: string }[] };
-		const classes = new Map([
-			["ISO-class.fixed-tmp", "fixed-paths"],
-			["ISO-temp.clipboard-images", "temporary-files"],
-		]);
-		const without = {
-			...record,
-			hash_skipped: record.hash_skipped.filter(
-				(h) => h.row !== "ISO-class.fixed-tmp",
-			),
-		};
-		expect(() => classPathsFrom(without, classes, dirs, uid)).toThrow(
-			"the isolation record names no path for class fixed-paths",
-		);
-	});
-
-	test("a stray socket in a fixed path the record names fails", async () => {
-		const { canaryDirs, state } = setup("k-sock");
-		const lsp = join(canaryDirs["fixed-paths"], `yen-lsp-${uid}`);
-		mkdirSync(lsp);
-		const socket = join(lsp, "stray.sock");
-		const intended = app("Intended", "org.example.runguard.intended");
-		await start(intended.executable, ["--socket", socket]);
-		await end(started.pop() as Started);
-		expect(afterWrites(state).problems).toEqual([
-			`class path (ISO-class.fixed-tmp) changed: ${lsp}`,
-			`class path (ISO-class.fixed-tmp) changed: ${socket}`,
-		]);
-	});
 
 	test("a stray image in the clipboard-image folder fails", () => {
 		const { canaryDirs, state } = setup("k-image");
@@ -1378,14 +1196,14 @@ describe("the write guard watches the record's paths for each class", () => {
 		const image = join(images, "com.yenchat.yen.clipboard-image-1.png");
 		writeFileSync(image, "png");
 		expect(afterWrites(state).problems).toEqual([
-			`class path (ISO-temp.clipboard-images) changed: ${images}`,
-			`class path (ISO-temp.clipboard-images) changed: ${image}`,
+			`shared path changed: ${images}`,
+			`shared path changed: ${image}`,
 		]);
 	});
 });
 
 describe("the guard removes and writes only its own folders", () => {
-	const roots = recordOperatorRoots(root);
+	const roots = OPERATOR_ROOTS;
 
 	function session(name: string, token: string): WriteState {
 		const canaryDirs = {
@@ -1401,7 +1219,7 @@ describe("the guard removes and writes only its own folders", () => {
 			],
 			token,
 			canaryDirs,
-			classPaths: recordClassPaths(root, canaryDirs),
+			sharedPaths: sharedPaths(canaryDirs["temporary-files"]),
 			operatorHome: null,
 			operatorRoots: roots,
 		});

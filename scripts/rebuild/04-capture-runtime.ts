@@ -78,11 +78,11 @@ import {
 	RELAY_REQUEST,
 	withChangedPaths,
 } from "./lib/guest-capture";
-import { argValue, checkWorkDir, mustRun, REPO_ROOT, run } from "./lib/host";
+import { argValue, checkWorkDir, mustRun, run } from "./lib/host";
 import {
 	injectedLaunchNames,
 	isolatedOpenEnv,
-	sharedMacTemplate,
+	SHARED_MAC_ENV,
 } from "./lib/isolated-launch";
 import {
 	diffSnapshots,
@@ -319,17 +319,10 @@ function setPersistentSessionsPreference(on: boolean): void {
 
 /**
  * The run plan of a capture: one backend, the verify copy, on the fixture
- * home with every shared-Mac redirect and the config keys the isolation
- * record requires.
+ * home with every shared-Mac redirect and required config key.
  */
 function capturePlan(app: string, fixture: Fixture): RunPlan {
-	return singleBackendPlan(
-		REPO_ROOT,
-		captureRole(),
-		app,
-		fixture.home,
-		homedir(),
-	);
+	return singleBackendPlan(captureRole(), app, fixture.home, homedir());
 }
 
 /** Launch the copy; needs the session `beforeRun` returned. */
@@ -342,7 +335,7 @@ function launch(
 	const token = session.token;
 	// open passes its own environment to the app, so it starts from an empty
 	// one: a variable of the harness's shell must never reach the fixture shell.
-	// The app gets every shared-Mac redirect of the isolation record, and the
+	// The app gets every redirect of SHARED_MAC_ENV, and the
 	// launch is refused unless each points inside the fixture home
 	// (_docs/16-rebuild.md → State isolation).
 	const launchExtra: Record<string, string> = {
@@ -351,11 +344,7 @@ function launch(
 		YEN_P1_RUN: token,
 		ZDOTDIR: fixture.zdotdir,
 	};
-	const redirects = isolatedOpenEnv(
-		sharedMacTemplate(REPO_ROOT),
-		fixture.home,
-		launchExtra,
-	);
+	const redirects = isolatedOpenEnv(SHARED_MAC_ENV, fixture.home, launchExtra);
 	guardedOpen(
 		app,
 		[
@@ -555,7 +544,7 @@ function makeSanitizer(pairs: [string, string][]): Sanitizer {
 	};
 }
 
-/** Names the capture itself puts on the launch, besides the isolation record. */
+/** Names the capture itself puts on the launch, besides SHARED_MAC_ENV. */
 const CAPTURE_EXTRA = [
 	TOKEN_VARIABLE,
 	"YEN_P1_RUN",
@@ -712,10 +701,7 @@ function shellFacts(fixture: Fixture, clean: Sanitizer): Json {
 	const shell = readKeyValues(join(fixture.out, "shell.txt"));
 	const env = readKeyValues(join(fixture.out, "env.txt"));
 	const replies = readKeyValues(join(fixture.out, "replies.txt"));
-	const injected = injectedLaunchNames(
-		sharedMacTemplate(REPO_ROOT),
-		CAPTURE_EXTRA,
-	);
+	const injected = injectedLaunchNames(SHARED_MAC_ENV, CAPTURE_EXTRA);
 	const pathProbe = shellPathProbeFacts(env, shell, clean);
 	const base = {
 		credential_names_seen: Object.keys(env).filter(
@@ -857,7 +843,7 @@ function captureRecord(
 				state.entryShell === "bash"
 					? "bash: command = /bin/bash with a synthetic $HOME/.bashrc probe"
 					: "zsh: passwd login shell with ZDOTDIR probe .zshrc",
-			home: "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every shared-Mac redirect of rebuild/isolation/state-isolation.json",
+			home: "CFFIXED_USER_HOME=<fixture-home> (synthetic, short path under /tmp), with every redirect of SHARED_MAC_ENV",
 			persistent_sessions: state.persistentSessions
 				? "on: defaults write com.yenchat.yenverify com.yenchat.yen.persistentSessions true before launch"
 				: "off: the verify copy keeps sessions only when its preference is set, and this run sets none",
@@ -1226,7 +1212,7 @@ function captureRun(work: string): void {
 	try {
 		setPersistentSessionsPreference(persistentSessions);
 		requireUnchangedSince(before);
-		session = beforeRun(REPO_ROOT, capturePlan(app, fixture), {
+		session = beforeRun(capturePlan(app, fixture), {
 			harnessPid: process.pid,
 		});
 		console.log(beforeReceipt(session));

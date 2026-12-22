@@ -1,40 +1,45 @@
 // The environment a shared-Mac launch of a verify copy must carry
-// (`_docs/16-rebuild.md` → State isolation). It comes from the committed
-// isolation record's `harness.shared_mac.env`, with `<fixture-home>` replaced
-// by the run's fixture home, and the launch is refused unless every variable
-// points inside that home and the config file it names exists.
+// (`_docs/16-rebuild.md` → State isolation). The launch is refused unless every
+// variable points inside the run's fixture home and the config file it names
+// exists.
 
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
 
-const RECORD = "rebuild/isolation/state-isolation.json";
 const PLACEHOLDER = "<fixture-home>";
+const APP_SUPPORT = `${PLACEHOLDER}/Library/Application Support/com.yenchat.yen`;
+
+/**
+ * Every variable that moves a state path of the app, its engine, its CLI or
+ * its shell, with `<fixture-home>` for the run's fixture home.
+ * `tests/565` derives the names from what the 2.000 sources read.
+ */
+export const SHARED_MAC_ENV: Readonly<Record<string, string>> = {
+	CFFIXED_USER_HOME: PLACEHOLDER,
+	HOME: PLACEHOLDER,
+	XDG_CACHE_HOME: `${PLACEHOLDER}/.cache`,
+	XDG_CONFIG_HOME: `${PLACEHOLDER}/.config`,
+	XDG_STATE_HOME: `${PLACEHOLDER}/.local/state`,
+	YEN_CLAUDE_BIN: `${PLACEHOLDER}/no-claude`,
+	YEN_CONFIG_PATH: `${APP_SUPPORT}/config.yen`,
+	YEN_SESSIONS_DIR: `${PLACEHOLDER}/.local/state/yen/zmx`,
+	YEN_TOKEN_USAGE_REPORT: `${PLACEHOLDER}/.local/state/yen/token-usage.json`,
+	ZDOTDIR: `${PLACEHOLDER}/zdot`,
+};
 
 /**
  * Names the harness puts into the launch environment.
  * A name the app adds is not in this set.
  */
 export function injectedLaunchNames(
-	template: Record<string, string>,
+	template: Readonly<Record<string, string>>,
 	extra: readonly string[],
 ): Set<string> {
 	return new Set([...Object.keys(template), ...extra]);
 }
 
-/** The shared-Mac variables from the isolation record, still with `<fixture-home>`. */
-export function sharedMacTemplate(root: string): Record<string, string> {
-	const record = JSON.parse(readFileSync(join(root, RECORD), "utf8")) as {
-		harness?: { shared_mac?: { env?: Record<string, string> } };
-	};
-	const env = record.harness?.shared_mac?.env ?? {};
-	if (Object.keys(env).length === 0)
-		throw new Error(`${RECORD} lists no shared-Mac environment`);
-	return env;
-}
-
 /** The template with the fixture home filled in. */
 export function fixtureEnvironment(
-	template: Record<string, string>,
+	template: Readonly<Record<string, string>>,
 	home: string,
 ): Record<string, string> {
 	return Object.fromEntries(
@@ -54,7 +59,7 @@ function inside(home: string, value: string | undefined): boolean {
 /** Every reason the environment does not keep the launch inside its fixture. */
 export function launchIsolationProblems(
 	env: Record<string, string>,
-	template: Record<string, string>,
+	template: Readonly<Record<string, string>>,
 	home: string,
 ): string[] {
 	const problems: string[] = [];
@@ -76,7 +81,7 @@ export function launchIsolationProblems(
  * instead of returning when the environment would reach the operator's state.
  */
 export function isolatedOpenEnv(
-	template: Record<string, string>,
+	template: Readonly<Record<string, string>>,
 	home: string,
 	extra: Record<string, string>,
 ): string[] {

@@ -2,11 +2,9 @@
 // Before the run it snapshots three things by path, size and digest: an
 // untouched control copy of the fixture home, a canary folder in each
 // location class outside the fixture that a run could reach by mistake, and,
-// on a shared Mac, every operator root the isolation record lists, through
-// `operator-state.ts` (digests only; no content is kept). It also lists, by
-// name, type and size only, the paths outside the home that the isolation
-// record names for those classes (the fixed LSP socket folder and the
-// clipboard-image folder), which the operator's own YEN may use. After the
+// on a shared Mac, every operator root of `operator-state.ts` (digests only;
+// no content is kept). It also lists, by name, type and size only, the
+// clipboard-image folder, which the operator's own YEN may use. After the
 // run any difference fails and names the path. The guard removes and writes
 // only folders it can prove are its own.
 
@@ -27,29 +25,23 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
 	diffSnapshots,
-	OPERATOR_ROOTS,
 	type Snapshot,
 	snapshotOperatorState,
 } from "./operator-state";
 
-const RECORD = "rebuild/isolation/state-isolation.json";
-const ROWS = "rebuild/rows/state-isolation.jsonl";
-
 /**
  * The location classes outside the fixture and outside the operator's home
- * where a mis-isolated run could write, each with the state class of the
- * isolation record that names it. Operator-home classes are hashed instead of
- * canaried, because placing a file there is itself a write to the operator's
- * state.
+ * where a mis-isolated run could write. Operator-home classes are hashed
+ * instead of canaried, because placing a file there is itself a write to the
+ * operator's state.
  */
-export const CANARY_CLASSES = {
-	"fixed-paths":
-		"the fixture's parent folder, the fixed /tmp of ISO-class.fixed-tmp",
-	"temporary-files":
-		"the per-user temporary folder, which neither CFFIXED_USER_HOME nor TMPDIR moves for Foundation",
-} as const;
-export type CanaryClass = keyof typeof CANARY_CLASSES;
+export const CANARY_CLASSES = ["fixed-paths", "temporary-files"] as const;
+export type CanaryClass = (typeof CANARY_CLASSES)[number];
 
+/**
+ * The canary folders: the fixture's parent, and the per-user temporary folder,
+ * which neither CFFIXED_USER_HOME nor TMPDIR moves for Foundation.
+ */
 export function defaultCanaryDirs(
 	fixtureHome: string,
 ): Record<CanaryClass, string> {
@@ -59,137 +51,23 @@ export function defaultCanaryDirs(
 	};
 }
 
-export interface IsolationRecord {
-	hash_skipped?: { row: string; what: string }[];
-	operator_roots?: string[];
-	plan_classes?: Record<string, string[]>;
-	unsafe_classes?: Record<string, string[]>;
+/** The folder where every copy of the app puts pasted images, in Foundation's temporary folder. */
+const CLIPBOARD_IMAGES = "com.yenchat.yen.clipboard-images";
+
+/** The paths outside the home that no variable moves, in the given temporary folder. */
+export function sharedPaths(temporaryDir: string): string[] {
+	return [join(temporaryDir, CLIPBOARD_IMAGES)];
 }
 
-function readRecord(root: string): IsolationRecord {
-	return JSON.parse(
-		readFileSync(join(root, RECORD), "utf8"),
-	) as IsolationRecord;
-}
-
-/** The operator roots of the record; each must be one `operator-state.ts` hashes. */
-export function recordOperatorRoots(root: string): string[] {
-	const roots = readRecord(root).operator_roots ?? [];
-	if (roots.length === 0) throw new Error(`${RECORD} lists no operator roots`);
-	const unknown = roots.filter((r) => !OPERATOR_ROOTS.includes(r));
-	if (unknown.length > 0)
-		throw new Error(
-			`operator roots not in OPERATOR_ROOTS: ${unknown.join(", ")}`,
-		);
-	return roots;
-}
-
-/** Each canary class must be a state class the isolation record names. */
-export function recordCanaryClasses(root: string): CanaryClass[] {
-	const record = readRecord(root);
-	const named = new Set([
-		...Object.keys(record.plan_classes ?? {}),
-		...Object.values(record.unsafe_classes ?? {}).flat(),
-	]);
-	const classes = Object.keys(CANARY_CLASSES) as CanaryClass[];
-	const missing = classes.filter((c) => !named.has(c));
-	if (missing.length > 0)
-		throw new Error(`${RECORD} names no state class ${missing.join(", ")}`);
-	return classes;
-}
-
-/**
- * How the record writes the folder each class path starts in. Only a path
- * that starts with one of these is a file path the guard can list.
- */
-const CLASS_PREFIX: Record<CanaryClass, string> = {
-	"fixed-paths": "/tmp/",
-	"temporary-files": "<per-user temporary folder>/",
-};
-
-/** A path outside the home that the isolation record names for a canary class. */
-export interface ClassPath {
-	row: string;
-	class: CanaryClass;
-	path: string;
-}
-
-function isCanaryClass(name: string | undefined): name is CanaryClass {
-	return name !== undefined && name in CANARY_CLASSES;
-}
-
-function placeClassPath(
-	entry: { row: string; what: string },
-	cls: CanaryClass,
-	dirs: Record<CanaryClass, string>,
-	uid: number,
-): ClassPath {
-	const prefix = CLASS_PREFIX[cls];
-	if (!entry.what.startsWith(prefix))
-		throw new Error(
-			`${entry.row} names ${entry.what}, which does not start with ${prefix}`,
-		);
-	const rest = entry.what.slice(prefix.length).replaceAll("<uid>", String(uid));
-	if (/[<>*]/.test(rest))
-		throw new Error(`${entry.row} names ${entry.what}, which has a pattern`);
-	return { row: entry.row, class: cls, path: join(dirs[cls], rest) };
-}
-
-/**
- * The class paths of a record, placed in `dirs`: each `hash_skipped` entry of
- * a row whose class is a canary class. Throws when a class has none or when
- * an entry is not a path the guard can place.
- */
-export function classPathsFrom(
-	record: IsolationRecord,
-	classes: Map<string, string>,
-	dirs: Record<CanaryClass, string>,
-	uid: number,
-): ClassPath[] {
-	const found: ClassPath[] = [];
-	for (const entry of record.hash_skipped ?? []) {
-		const cls = classes.get(entry.row);
-		if (isCanaryClass(cls)) found.push(placeClassPath(entry, cls, dirs, uid));
-	}
-	const order = Object.keys(CANARY_CLASSES);
-	for (const cls of order)
-		if (!found.some((c) => c.class === cls))
-			throw new Error(`the isolation record names no path for class ${cls}`);
-	return found.sort(
-		(a, b) =>
-			order.indexOf(a.class) - order.indexOf(b.class) ||
-			a.path.localeCompare(b.path),
-	);
-}
-
-/** The class paths of the committed record, placed in `dirs`. */
-export function recordClassPaths(
-	root: string,
-	dirs: Record<CanaryClass, string>,
-): ClassPath[] {
-	const classes = new Map<string, string>();
-	for (const line of readFileSync(join(root, ROWS), "utf8").split("\n")) {
-		if (!line.trim()) continue;
-		const row = JSON.parse(line) as { id: string; class: string };
-		classes.set(row.id, row.class);
-	}
-	return classPathsFrom(
-		readRecord(root),
-		classes,
-		dirs,
-		process.getuid?.() ?? 0,
-	);
-}
-
-/** The real folders of the classes: the fixed /tmp and Foundation's per-user temporary folder. */
-export function defaultClassDirs(): Record<CanaryClass, string> {
+/** Foundation's per-user temporary folder. */
+export function userTemporaryDir(): string {
 	const temp = spawnSync("/usr/bin/getconf", ["DARWIN_USER_TEMP_DIR"], {
 		encoding: "utf8",
 	});
 	const dir = temp.status === 0 ? temp.stdout.trim().replace(/\/$/, "") : "";
 	if (!dir.startsWith("/"))
 		throw new Error("getconf DARWIN_USER_TEMP_DIR named no folder");
-	return { "fixed-paths": "/tmp", "temporary-files": dir };
+	return dir;
 }
 
 function isLink(path: string): boolean {
@@ -231,8 +109,7 @@ export interface Watched {
 	entries: Entries;
 }
 
-export interface WatchedClass {
-	row: string;
+export interface WatchedShape {
 	path: string;
 	entries: Entries;
 }
@@ -241,7 +118,7 @@ export interface WriteState {
 	token: string;
 	controls: Watched[];
 	canaries: Watched[];
-	classes: WatchedClass[];
+	shared: WatchedShape[];
 	operator: { home: string; roots: string[]; entries: Entries } | null;
 }
 
@@ -264,8 +141,8 @@ export interface WriteOptions {
 	fixtures: FixturePair[];
 	token: string;
 	canaryDirs: Record<CanaryClass, string>;
-	/** The record's class paths, from `recordClassPaths`; listed by shape only. */
-	classPaths: ClassPath[];
+	/** The paths of `sharedPaths`; listed by shape only. */
+	sharedPaths: string[];
 	/** The operator's home on a shared Mac; null on a guest or second user. */
 	operatorHome: string | null;
 	operatorRoots: string[];
@@ -295,12 +172,11 @@ export function beforeWrites(options: WriteOptions): WriteState {
 		canaries.push(watch(label, dir));
 	}
 	if (canaries.length === 0) throw new Error("no canary was placed");
-	if (options.classPaths.length === 0)
-		throw new Error("no class path to watch");
-	const classes = options.classPaths.map((c) => ({
-		row: c.row,
-		path: c.path,
-		entries: [...shapeSnapshot(c.path)],
+	if (options.sharedPaths.length === 0)
+		throw new Error("no shared path to watch");
+	const shared = options.sharedPaths.map((path) => ({
+		path,
+		entries: [...shapeSnapshot(path)],
 	}));
 	const operator =
 		options.operatorHome === null
@@ -317,7 +193,7 @@ export function beforeWrites(options: WriteOptions): WriteState {
 				};
 	if (operator && operator.entries.length === 0)
 		throw new Error("the operator snapshot is empty");
-	return { token: options.token, controls, canaries, classes, operator };
+	return { token: options.token, controls, canaries, shared, operator };
 }
 
 function changedUnder(watched: Watched): string[] {
@@ -333,7 +209,7 @@ export interface WriteReport {
 	problems: string[];
 	control_entries: number;
 	canary_entries: number;
-	class_entries: number;
+	shared_entries: number;
 	operator_entries: number;
 }
 
@@ -346,12 +222,12 @@ export function afterWrites(state: WriteState): WriteReport {
 	for (const canary of state.canaries)
 		for (const path of changedUnder(canary))
 			problems.push(`canary (${canary.label}) changed: ${path}`);
-	for (const watched of state.classes)
+	for (const watched of state.shared)
 		for (const path of diffSnapshots(
 			new Map(watched.entries),
 			shapeSnapshot(watched.path),
 		))
-			problems.push(`class path (${watched.row}) changed: ${path}`);
+			problems.push(`shared path changed: ${path}`);
 	if (state.operator) {
 		const now = snapshotOperatorState(
 			state.operator.home,
@@ -364,7 +240,7 @@ export function afterWrites(state: WriteState): WriteReport {
 		problems,
 		control_entries: state.controls.reduce((n, c) => n + c.entries.length, 0),
 		canary_entries: state.canaries.reduce((n, c) => n + c.entries.length, 0),
-		class_entries: state.classes.reduce((n, c) => n + c.entries.length, 0),
+		shared_entries: state.shared.reduce((n, c) => n + c.entries.length, 0),
 		operator_entries: state.operator?.entries.length ?? 0,
 	};
 }

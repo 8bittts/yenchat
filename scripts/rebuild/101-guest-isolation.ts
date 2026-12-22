@@ -57,8 +57,6 @@ const TOOL_PATHS = [
 	"scripts/rebuild/15-run-guard.ts",
 	"scripts/rebuild/lib",
 	"scripts/lib",
-	"rebuild/isolation",
-	"rebuild/rows/state-isolation.jsonl",
 ];
 
 type Key = "CustomYENIcon" | "CustomYENIcon2";
@@ -206,7 +204,7 @@ const run = await import(R + "/scripts/rebuild/lib/run-guard.ts");
 const launch = await import(R + "/scripts/rebuild/lib/isolated-launch.ts");
 const target = await import(R + "/scripts/rebuild/lib/run-guard-target.ts");
 const [cmd, ...a] = process.argv.slice(2);
-const plan = (name, bundle, home) => run.singleBackendPlan(R, name, bundle, home, homedir());
+const plan = (name, bundle, home) => run.singleBackendPlan(name, bundle, home, homedir());
 if (cmd === "plan") writeFileSync(a[3], JSON.stringify(plan(a[0], a[1], a[2])));
 else if (cmd === "vmplan") writeFileSync(a[3], JSON.stringify({ ...plan(a[0], a[1], a[2]), host: "vm" }));
 else if (cmd === "nc5") {
@@ -217,7 +215,7 @@ else if (cmd === "nc5") {
   writeFileSync(a[3], JSON.stringify(p));
 } else if (cmd === "launch") {
   const b = JSON.parse(readFileSync(a[0], "utf8")).backends[0];
-  const env = launch.isolatedOpenEnv(launch.sharedMacTemplate(R), b.fixture_home, {});
+  const env = launch.isolatedOpenEnv(launch.SHARED_MAC_ENV, b.fixture_home, {});
   const argv = ["/usr/bin/open", "-n", "-a", b.bundle, ...env, "--stdout", a[1] + "/app-stdout.log", "--stderr", a[1] + "/app-stderr.log"];
   const r = Bun.spawnSync(argv, { env: { HOME: homedir(), PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "en_US.UTF-8" } });
   process.exit(r.exitCode ?? 1);

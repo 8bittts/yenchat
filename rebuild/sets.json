@@ -262,104 +262,6 @@
 			"name": "inventory-acceptance"
 		},
 		{
-			"description": "One row per persisted location or preference key of the 1.313 app, CLI, helpers, shell integration, session daemon and updater outside the bundle, with its carry rule; preference keys an entry-preferences row names cite it (scripts/rebuild/60-persisted-state.ts, rebuild/upgrade/state-tokens.json).",
-			"enums": {
-				"carry": [
-					"may-rebuild",
-					"must-carry",
-					"must-not-touch"
-				],
-				"kind": [
-					"app-support",
-					"cache",
-					"config",
-					"crash",
-					"external-read",
-					"home-file",
-					"keychain",
-					"preference",
-					"preference-domain",
-					"restoration",
-					"session",
-					"state-file",
-					"system-grant",
-					"temporary"
-				],
-				"provenance": [
-					"authored",
-					"extracted"
-				]
-			},
-			"fields": [
-				"carry",
-				"cites",
-				"covers",
-				"format",
-				"identity",
-				"key",
-				"kind",
-				"notes",
-				"path",
-				"provenance",
-				"readers",
-				"version_marker",
-				"writers"
-			],
-			"file": "rows/upgrade-state.jsonl",
-			"id_prefix": "UPS",
-			"kind": "record",
-			"name": "upgrade-state"
-		},
-		{
-			"description": "One row per upgrade-state row, per other state class the Phase 2 plan names, and per harness rule: how a macOS guest, a second macOS user and the operator's own account each isolate it, with the override and its cited source (scripts/rebuild/14-state-isolation.ts).",
-			"enums": {
-				"class": [
-					"app-lookups",
-					"app-support",
-					"caches",
-					"cli-state",
-					"clipboard",
-					"configuration",
-					"crash-records",
-					"external-tools",
-					"fixed-paths",
-					"harness",
-					"keychain",
-					"launch-services",
-					"notifications",
-					"preferences",
-					"privacy-grants",
-					"saved-windows",
-					"session-sockets",
-					"shell-startup",
-					"ssh-configuration",
-					"system-settings",
-					"temporary-files",
-					"token-stores",
-					"update-feed"
-				],
-				"row_kind": [
-					"class",
-					"rule",
-					"ups"
-				]
-			},
-			"fields": [
-				"class",
-				"hosts",
-				"location",
-				"negative_control",
-				"row_kind",
-				"shared_mac_hash",
-				"ups",
-				"vm_requirement"
-			],
-			"file": "rows/state-isolation.jsonl",
-			"id_prefix": "ISO",
-			"kind": "acceptance",
-			"name": "state-isolation"
-		},
-		{
 			"description": "One row per capability the disposable macOS system must provide, with what a Lima macOS guest on the second Mac did (scripts/rebuild/17-guest-evaluation.ts from rebuild/guest/evaluation.json).",
 			"enums": {
 				"provider": [
@@ -407,31 +309,6 @@
 			"id_prefix": "USF",
 			"kind": "record",
 			"name": "host-surface"
-		},
-		{
-			"description": "One row per run-guard rule of the comparison harness: the mistake it catches, the test in tests/207 that makes that mistake, and the isolation rule it implements (scripts/rebuild/16-run-guard-rows.ts).",
-			"enums": {
-				"guard": [
-					"entry",
-					"leftover",
-					"plan",
-					"script",
-					"target",
-					"write"
-				]
-			},
-			"fields": [
-				"guard",
-				"iso_rule",
-				"mistake",
-				"negative_control",
-				"rule",
-				"test_file"
-			],
-			"file": "rows/run-guards.jsonl",
-			"id_prefix": "RGD",
-			"kind": "record",
-			"name": "run-guards"
 		},
 		{
 			"description": "One row per Mach-O file of the verified reference bundle and the vendored zmx: which terminal engine it contains or links, and the verdict of each linked-engine rule (scripts/rebuild/68-linked-engines.ts).",

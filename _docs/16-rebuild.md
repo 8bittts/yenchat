@@ -345,8 +345,6 @@ bun scripts/rebuild/62-fixture-home.ts --work <empty dir> --check
 
 ### Persisted state
 
-`rebuild/rows/upgrade-state.jsonl` lists each location and preference key where 1.313 keeps state, and what may happen to it.
-
 The Application Support and Caches folders of a copy follow its own bundle identifier, so a Debug or verify copy never writes the folder of the installed app.
 The engine, Settings, the Scratchpad and the bundled CLI (`yen_app_support_dir` in `yen-cli/lib/common.sh`) all use that folder.
 An identifier that is not plain letters, digits, dots and hyphens gives `com.yenchat.yen` in both the engine and the CLI, so the 2 always name the same folder.
@@ -365,12 +363,12 @@ bun scripts/rebuild/103-guest-upgrade.ts --check
 ## State isolation
 
 A run must never read or write the operator's real state.
-`rebuild/isolation/state-isolation.json` and the `ISO` rows say how a macOS guest, a second account and the operator's own account (a shared Mac) each keep a run apart from it.
-`14` writes both from the reviewed data in `lib/isolation-data.ts`, and fails on a location with no row, an empty cell, or a citation that no longer holds.
+`OPERATOR_ROOTS` in `lib/operator-state.ts` lists that state, and the run guards hash it before and after a run.
+`tests/565` fails when the app or the CLI reads a state variable or a state path that these lists do not know.
 
-On a shared Mac:
+On a shared Mac, which is the operator's own account:
 
-- A launch passes every variable of the record's `harness.shared_mac` list, and `lib/isolated-launch.ts` refuses a launch whose variable or config points outside the fixture home.
+- A launch passes every variable of `SHARED_MAC_ENV` in `lib/isolated-launch.ts`, which refuses a launch whose variable or config points outside the fixture home.
 - `YEN_CONFIG_PATH` moves the config file only, so a run also sets `CFFIXED_USER_HOME`, `HOME` and the XDG variables.
 - `login(1)` sets `HOME` from the account, so a CLI in the pane sees the real home unless its own variable names another folder.
 - Foundation's temporary folder follows neither `CFFIXED_USER_HOME` nor `TMPDIR`, and only zsh startup files can be redirected (`ZDOTDIR`).
@@ -379,10 +377,6 @@ On a shared Mac:
 - `auto-update = off` in the fixture config keeps a run off the update feed.
 
 Only a guest isolates all of these, so a run that touches one belongs in the guest.
-
-```bash
-bun scripts/rebuild/14-state-isolation.ts --check
-```
 
 ### State isolation in the guest
 
@@ -415,7 +409,7 @@ bun scripts/rebuild/15-run-guard.ts after --state <file> [--harness-pid <pid>] [
 - **Plan.** A plan is refused when 2 apps share a writer, a path leaves the fixture home, or a provider log is a real one.
 
 A pass does not cover a write that is undone, a read, or a store with no digest: the keychain, the grants, LaunchServices and the clipboard.
-`tests/207-rebuild-run-guards.test.ts` makes each mistake for real, and `16 --junit <report>` writes its results as the `RGD` rows.
+`tests/207-rebuild-run-guards.test.ts` makes each mistake for real.
 
 ## Disposable macOS guest
 

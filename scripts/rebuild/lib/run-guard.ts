@@ -14,7 +14,8 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
-import { fixtureEnvironment, sharedMacTemplate } from "./isolated-launch";
+import { fixtureEnvironment, SHARED_MAC_ENV } from "./isolated-launch";
+import { OPERATOR_ROOTS } from "./operator-state";
 import {
 	type LeftoverReport,
 	leftovers,
@@ -32,15 +33,12 @@ import {
 	afterWrites,
 	beforeWrites,
 	type CanaryClass,
-	type ClassPath,
 	defaultCanaryDirs,
-	defaultClassDirs,
 	quietWindow,
-	recordCanaryClasses,
-	recordClassPaths,
-	recordOperatorRoots,
 	removeWatched,
 	shapeSnapshot,
+	sharedPaths,
+	userTemporaryDir,
 	type WriteReport,
 	type WriteState,
 } from "./run-guard-writes";
@@ -59,8 +57,8 @@ export interface PlanReport {
 	provider_logs: number;
 }
 
-export function checkPlan(root: string, plan: RunPlan): PlanReport {
-	const needs: PlanRequirements = planRequirements(root, plan.host);
+export function checkPlan(plan: RunPlan): PlanReport {
+	const needs: PlanRequirements = planRequirements(plan.host);
 	return {
 		problems: planProblems(plan, needs),
 		backends: plan.backends.length,
@@ -85,33 +83,31 @@ export interface BeforeOptions {
 	harnessPid: number;
 	/** Override the canary folders; tests aim them at temporary folders. */
 	canaryDirs?: Record<CanaryClass, string> | undefined;
-	/** Override the folders the record's class paths are placed in; tests use stand-ins. */
-	classDirs?: Record<CanaryClass, string> | undefined;
+	/** Override Foundation's temporary folder; tests use a stand-in. */
+	temporaryDir?: string | undefined;
 	/** Seconds the operator roots must stay unchanged before the run starts. */
 	quietSeconds?: number | undefined;
 }
 
 /**
  * The plan of a shared-Mac run of one app copy on one fixture home, with every
- * redirect of the isolation record. It adds each config key the record
- * requires, such as `auto-update = off`, to the fixture config, which it
- * creates when absent.
+ * shared-Mac redirect. It adds each required config key, such as
+ * `auto-update = off`, to the fixture config, which it creates when absent.
  */
 export function singleBackendPlan(
-	root: string,
 	name: string,
 	bundle: string,
 	fixtureHome: string,
 	operatorHome: string,
 ): RunPlan {
-	const env = fixtureEnvironment(sharedMacTemplate(root), fixtureHome);
+	const env = fixtureEnvironment(SHARED_MAC_ENV, fixtureHome);
 	const config = env.YEN_CONFIG_PATH;
 	const sessions = env.YEN_SESSIONS_DIR;
 	if (!config || !sessions)
 		throw new Error("the shared-Mac list names no config or session folder");
 	mkdirSync(dirname(config), { recursive: true });
 	const text = existsSync(config) ? readFileSync(config, "utf8") : "";
-	const keys = planRequirements(root, "shared_mac").configKeys;
+	const keys = planRequirements("shared_mac").configKeys;
 	writeFileSync(config, configWithRequiredKeys(text, keys));
 	return {
 		host: "shared_mac",
@@ -138,50 +134,43 @@ export function controlPath(fixtureHome: string, token: string): string {
 }
 
 /**
- * Refuse to start while the operator's roots or the record's class paths
+ * Refuse to start while the operator's roots or the shared paths
  * change by themselves: a later difference is then less likely to be the
  * operator's own YEN.
  */
 function requireQuiet(
 	home: string,
 	roots: string[],
-	classPaths: ClassPath[],
+	paths: string[],
 	seconds: number,
 ): void {
-	const shapes = classPaths.map((c) => [c, shapeSnapshot(c.path)] as const);
+	const shapes = paths.map((path) => [path, shapeSnapshot(path)] as const);
 	const busy = quietWindow(home, roots, seconds).map(
 		(r) => `operator root $HOME/${r} changed during the quiet window`,
 	);
-	for (const [c, before] of shapes) {
-		const now = shapeSnapshot(c.path);
+	for (const [path, before] of shapes) {
+		const now = shapeSnapshot(path);
 		const same =
 			now.size === before.size &&
-			[...now].every(([path, shape]) => before.get(path) === shape);
-		if (!same)
-			busy.push(
-				`class path ${c.path} (${c.row}) changed during the quiet window`,
-			);
+			[...now].every(([entry, shape]) => before.get(entry) === shape);
+		if (!same) busy.push(`shared path ${path} changed during the quiet window`);
 	}
 	if (busy.length > 0) throw new RunGuardRefused(busy);
 }
 
 /** Check the plan, then take the write guard's snapshots; refuses with every problem. */
-export function beforeRun(
-	root: string,
-	plan: RunPlan,
-	options: BeforeOptions,
-): GuardSession {
-	const report = checkPlan(root, plan);
+export function beforeRun(plan: RunPlan, options: BeforeOptions): GuardSession {
+	const report = checkPlan(plan);
 	if (report.problems.length > 0) throw new RunGuardRefused(report.problems);
 	const sharedMac = plan.host === "shared_mac";
-	const roots = recordOperatorRoots(root);
-	const classPaths = recordClassPaths(
-		root,
-		options.classDirs ?? defaultClassDirs(),
-	);
+	const paths = sharedPaths(options.temporaryDir ?? userTemporaryDir());
 	if (sharedMac && options.quietSeconds && options.quietSeconds > 0)
-		requireQuiet(plan.operator_home, roots, classPaths, options.quietSeconds);
-	recordCanaryClasses(root);
+		requireQuiet(
+			plan.operator_home,
+			OPERATOR_ROOTS,
+			paths,
+			options.quietSeconds,
+		);
 	const token = randomBytes(8).toString("hex");
 	const first = plan.backends[0]?.fixture_home as string;
 	const writes = beforeWrites({
@@ -191,9 +180,9 @@ export function beforeRun(
 		})),
 		token,
 		canaryDirs: options.canaryDirs ?? defaultCanaryDirs(first),
-		classPaths,
+		sharedPaths: paths,
 		operatorHome: sharedMac ? plan.operator_home : null,
-		operatorRoots: roots,
+		operatorRoots: OPERATOR_ROOTS,
 	});
 	return { token, plan, writes, harness_pid: options.harnessPid, started: [] };
 }
@@ -235,11 +224,11 @@ export function afterRun(session: GuardSession): AfterReport {
 export function beforeReceipt(session: GuardSession): string {
 	const w = session.writes;
 	const controls = w.controls.reduce((n, c) => n + c.entries.length, 0);
-	return `RAN|run-guard|before backends=${session.plan.backends.length} control_entries=${controls} canaries=${w.canaries.length} class_paths=${w.classes.length} operator_entries=${w.operator?.entries.length ?? 0} host=${session.plan.host}`;
+	return `RAN|run-guard|before backends=${session.plan.backends.length} control_entries=${controls} canaries=${w.canaries.length} shared_paths=${w.shared.length} operator_entries=${w.operator?.entries.length ?? 0} host=${session.plan.host}`;
 }
 
 export function afterReceipt(report: AfterReport): string {
-	return `RAN|run-guard|after control_entries=${report.writes.control_entries} canary_entries=${report.writes.canary_entries} class_entries=${report.writes.class_entries} operator_entries=${report.writes.operator_entries} processes=${report.leftovers.processes} problems=${report.problems.length}`;
+	return `RAN|run-guard|after control_entries=${report.writes.control_entries} canary_entries=${report.writes.canary_entries} shared_entries=${report.writes.shared_entries} operator_entries=${report.writes.operator_entries} processes=${report.leftovers.processes} problems=${report.problems.length}`;
 }
 
 export function planReceipt(report: PlanReport): string {

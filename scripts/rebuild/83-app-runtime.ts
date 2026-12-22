@@ -47,7 +47,7 @@ import {
 import {
 	fixtureEnvironment,
 	isolatedOpenEnv,
-	sharedMacTemplate,
+	SHARED_MAC_ENV,
 } from "./lib/isolated-launch";
 import {
 	appFacts,
@@ -341,7 +341,7 @@ function alive(pid: number): boolean {
 
 /**
  * The config both apps read, with no automatic update check: YEN from the file
- * the shared-Mac isolation record names (YEN_CONFIG_PATH inside the fixture
+ * SHARED_MAC_ENV names (YEN_CONFIG_PATH inside the fixture
  * home), a stock Ghostty from XDG_CONFIG_HOME. Without YEN_CONFIG_PATH the engine and Settings use the fixed folder
  * `Application Support/com.yenchat.yen`, which is the operator's own whatever
  * the bundle identifier.
@@ -394,7 +394,7 @@ export function writeRuntimeConfig(
 ): void {
 	const env = fixtureEnvironment(template, home);
 	if (!env.YEN_CONFIG_PATH || !env.XDG_CONFIG_HOME)
-		throw new Error("the isolation record names no config path");
+		throw new Error("SHARED_MAC_ENV names no config path");
 	for (const path of [
 		env.YEN_CONFIG_PATH,
 		join(env.XDG_CONFIG_HOME, "ghostty/config"),
@@ -412,7 +412,7 @@ function launch(
 	token: string,
 	runDir: string,
 ): void {
-	const template = sharedMacTemplate(REPO_ROOT);
+	const template = SHARED_MAC_ENV;
 	mustRun("/usr/bin/env", [
 		"-i",
 		...CLEAN_ENV,
@@ -769,10 +769,9 @@ async function oneRun(
 	const fixture = makeFixture();
 	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
 	writeFileSync(join(fixture.home, "s.txt"), scrollText(SCROLL_MIB));
-	writeRuntimeConfig(sharedMacTemplate(REPO_ROOT), fixture.home);
+	writeRuntimeConfig(SHARED_MAC_ENV, fixture.home);
 	const session = beforeRun(
-		REPO_ROOT,
-		singleBackendPlan(REPO_ROOT, "measured", ctx.app, fixture.home, homedir()),
+		singleBackendPlan("measured", ctx.app, fixture.home, homedir()),
 		{ harnessPid: process.pid },
 	);
 	console.log(beforeReceipt(session));

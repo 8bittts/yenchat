@@ -37,7 +37,7 @@ import {
 } from "../scripts/rebuild/lib/fixture-shell";
 import {
 	fixtureEnvironment,
-	sharedMacTemplate,
+	SHARED_MAC_ENV,
 } from "../scripts/rebuild/lib/isolated-launch";
 import {
 	limiterFrom,
@@ -259,7 +259,7 @@ describe("the first prompt, the idle wakeups and the panes", () => {
 });
 
 describe("the runtime runner's launch isolation", () => {
-	const template = sharedMacTemplate(root);
+	const template = SHARED_MAC_ENV;
 	const extras = { BUD_OUT: "", BUD_KEYS: "40", YEN_P1_RUN: "token" };
 
 	function withFixture(body: (fixture: Fixture) => void): void {

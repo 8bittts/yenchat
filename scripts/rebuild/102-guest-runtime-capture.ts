@@ -59,13 +59,11 @@ import { withGuestMark } from "./lib/runtime-capture-judges";
 
 const RC = `${RUN_DIR}/rc`;
 const APP = `${RC}/apps/YENVerify.app`;
-/** The committed sources pushed to the guest: the harness and every module it imports, and the records its run guard reads. */
+/** The committed sources pushed to the guest: the harness and every module it imports. */
 export const GUEST_TOOL_PATHS = [
 	"scripts/rebuild/04-capture-runtime.ts",
 	"scripts/rebuild/lib",
 	"scripts/lib",
-	"rebuild/isolation",
-	"rebuild/rows/state-isolation.jsonl",
 ];
 
 export interface GuestMode {

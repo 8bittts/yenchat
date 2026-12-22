@@ -1,7 +1,7 @@
-// Run guards for a comparison harness run (`_docs/16-rebuild.md` → Run guards).
+// Run guards for a harness run (`_docs/16-rebuild.md` → Run guards).
 //
 //   bun scripts/rebuild/15-run-guard.ts check-plan --plan <plan.json>
-//   bun scripts/rebuild/15-run-guard.ts before --plan <plan.json> --state <file> [--quiet <s>] [--class-dirs <fixed>,<temp>]
+//   bun scripts/rebuild/15-run-guard.ts before --plan <plan.json> --state <file> [--quiet <s>] [--temporary-dir <dir>]
 //   bun scripts/rebuild/15-run-guard.ts after --state <file> [--harness-pid <pid>] [--started <pid,...>]
 //   bun scripts/rebuild/15-run-guard.ts mutate --state <file> --what control|canary
 //
@@ -28,7 +28,7 @@ import {
 } from "./lib/run-guard";
 import type { RunPlan } from "./lib/run-guard-plan";
 import { procInfo } from "./lib/run-guard-proc";
-import { type CanaryClass, mutateWatched } from "./lib/run-guard-writes";
+import { mutateWatched } from "./lib/run-guard-writes";
 
 function fail(command: string, problems: string[]): never {
 	for (const problem of problems)
@@ -61,23 +61,12 @@ function pidList(value: string | undefined): number[] {
 	});
 }
 
-/**
- * `--class-dirs <fixed>,<temp>` places the record's class paths in stand-in
- * folders instead of /tmp and the per-user temporary folder; tests use it.
- */
-function classDirs(): Record<CanaryClass, string> | undefined {
-	const value = argValue("--class-dirs");
-	if (value === undefined) return undefined;
-	const [fixed, temp, ...rest] = value.split(",");
-	if (
-		!fixed ||
-		!temp ||
-		rest.length > 0 ||
-		!isAbsolute(fixed) ||
-		!isAbsolute(temp)
-	)
-		fail("before", ["--class-dirs takes two absolute folders: <fixed>,<temp>"]);
-	return { "fixed-paths": fixed, "temporary-files": temp };
+/** `--temporary-dir <dir>` stands in for the per-user temporary folder; tests use it. */
+function temporaryDir(): string | undefined {
+	const dir = argValue("--temporary-dir");
+	if (dir !== undefined && !isAbsolute(dir))
+		fail("before", ["--temporary-dir needs an absolute folder"]);
+	return dir;
 }
 
 function before(): void {
@@ -85,10 +74,10 @@ function before(): void {
 	if (existsSync(state)) fail("before", [`state file ${state} already exists`]);
 	const quiet = argValue("--quiet");
 	try {
-		const session = beforeRun(REPO_ROOT, readPlan(), {
+		const session = beforeRun(readPlan(), {
 			harnessPid: process.ppid,
 			quietSeconds: quiet ? Number(quiet) : undefined,
-			classDirs: classDirs(),
+			temporaryDir: temporaryDir(),
 		});
 		writeFileSync(state, JSON.stringify(session));
 		console.log(beforeReceipt(session));
@@ -128,7 +117,7 @@ function mutate(): void {
 function main(): void {
 	const command = process.argv[2];
 	if (command === "check-plan") {
-		const report = checkPlan(REPO_ROOT, readPlan());
+		const report = checkPlan(readPlan());
 		if (report.problems.length > 0) fail("check-plan", report.problems);
 		console.log(planReceipt(report));
 	} else if (command === "before") before();

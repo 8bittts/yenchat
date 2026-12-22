@@ -11,11 +11,11 @@
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { launchIsolationProblems } from "./isolated-launch";
+import { launchIsolationProblems, SHARED_MAC_ENV } from "./isolated-launch";
 import { installedApps } from "./run-guard-target";
 
-const RECORD = "rebuild/isolation/state-isolation.json";
-export const HOSTS = ["shared_mac", "second_user", "vm"] as const;
+/** The operator's own account, or a disposable guest. */
+export const HOSTS = ["shared_mac", "vm"] as const;
 export type Host = (typeof HOSTS)[number];
 
 export interface Backend {
@@ -36,32 +36,22 @@ export interface RunPlan {
 	backends: Backend[];
 }
 
-interface HarnessRecord {
-	harness?: Record<
-		string,
-		{ "config-key"?: Record<string, string>; env?: Record<string, string> }
-	>;
-}
-
 export interface PlanRequirements {
 	configKeys: Record<string, string>;
-	/** The shared-Mac variables with `<fixture-home>`; empty for other hosts. */
-	env: Record<string, string>;
+	/** The shared-Mac variables with `<fixture-home>`; empty for a guest. */
+	env: Readonly<Record<string, string>>;
 }
 
-/** The config keys and variables the isolation record requires for a host. */
-export function planRequirements(root: string, host: Host): PlanRequirements {
-	const record = JSON.parse(
-		readFileSync(join(root, RECORD), "utf8"),
-	) as HarnessRecord;
-	const harness = record.harness?.[host];
-	const configKeys = harness?.["config-key"] ?? {};
-	if (configKeys["auto-update"] !== "off")
-		throw new Error(`${RECORD} does not require auto-update = off for ${host}`);
-	const env = host === "shared_mac" ? (harness?.env ?? {}) : {};
-	if (host === "shared_mac" && Object.keys(env).length === 0)
-		throw new Error(`${RECORD} lists no shared-Mac environment`);
-	return { configKeys, env };
+/**
+ * What the fixture config and environment of a run must hold. The update feed
+ * is off everywhere; a saved window of a shared Mac would open the operator's.
+ */
+export function planRequirements(host: Host): PlanRequirements {
+	if (host === "vm") return { configKeys: { "auto-update": "off" }, env: {} };
+	return {
+		configKeys: { "auto-update": "off", "window-save-state": "never" },
+		env: SHARED_MAC_ENV,
+	};
 }
 
 /** A path with every symlink of its existing part resolved. */
