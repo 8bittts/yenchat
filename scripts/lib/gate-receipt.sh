@@ -1,38 +1,11 @@
 #!/bin/bash
 # Gate receipt contract — shared by every script on scripts/lib/gate-roster.txt.
 #
-# WHY THIS EXISTS
-#
-# Every gate in this repo used to answer exactly one question — "did anything
-# fail?" — via its exit code. `exit 0` is unfalsifiable: it is produced
-# identically by "ran everything, found nothing" and by "ran nothing". No gate
-# could answer "what did I run?".
-#
-# That made every hardening fix an ENUMERATION fix: find one route by which a
-# gate can skip its own work, add a NEGATIVE marker for that one route. The
-# enumeration is open-ended (a new `if [ -f ]`, a new optional flag, a new empty
-# scan set, a new absent toolchain, a new git-diff window), so it never closes —
-# 33 distinct shell files were patched this way between 2025-12 and 2026-08, and
-# the discovery rate was still rising.
-#
-# Worse, each negative marker leaves the POSITIVE claim unstated, which
-# manufactures the next inference-from-absence. That is literally what happened:
-# `1da77f08f` added a `— xcodebuild regression SKIPPED (...)` suffix to
-# 03-verify-components.sh, and the next day a reader took the ABSENCE of that
-# suffix as proof the native slice had executed. It had, but nothing in the
-# output said so.
-#
-# THE CONTRACT
-#
-# A gate declares its units of work up front in scripts/lib/units/<gate>.units,
-# records each one as RAN (with a measured quantity) or SKIP (with a reason), and
-# CANNOT print a passing receipt unless every declared unit is accounted for.
-# Any path that reaches the summary without recording work fails — without
-# anyone having had to anticipate that particular route.
-#
-# That is the difference from the 22 prior fixes: "mark every skip" requires
-# enumerating an infinite set; "account for every declared unit" enumerates a
-# finite one that is checked into git.
+# An exit code of 0 says the same for a gate that found nothing and for a gate
+# that ran nothing. So a gate declares its units of work in
+# scripts/lib/units/<gate>.units and records each one as RAN, with a measured
+# quantity, or as SKIP, with a reason. It cannot print a passing receipt while a
+# declared unit has neither, whichever path led to the summary.
 #
 # Output shape (digest LAST, so a truncated transcript is detectable — no
 # RECEIPT line means no pass):
@@ -86,9 +59,8 @@ gate_begin() {
     GATE_RECEIPT_FILE="$(mktemp -t "yen-gate-${GATE_NAME}")"
     GATE_COMPLETED=0
 
-    # Single-slot traps in bash 3.2, so callers hand their cleanup to gate_begin
-    # rather than installing a second EXIT trap that would silently replace this
-    # one. This subsumes the three hand-copied completion sentinels.
+    # A shell has one EXIT trap, so callers hand their cleanup to gate_begin: a
+    # second trap would replace this one.
     trap 'gate_receipt_abort' EXIT
     trap 'gate_receipt_abort' INT
     trap 'gate_receipt_abort' TERM
@@ -107,9 +79,8 @@ EOF
 
 # gate_unit_ran <id> <evidence>
 #
-# `evidence` must be a MEASUREMENT, not a label. A unit that examined nothing is
-# a failure, not a pass — that is the empty-scan-set false green, which has been
-# the single most common shape in this repo's history.
+# `evidence` must be a measurement, not a label. A unit that examined nothing is
+# a failure, not a pass.
 gate_unit_ran() {
     local id="$1"
     local evidence="${2:-}"
@@ -158,30 +129,6 @@ gate_unit_skipped() {
     fi
 
     echo "SKIP|$id|$reason" >> "$GATE_RECEIPT_FILE"
-}
-
-# gate_subgate <id> <command...>
-#
-# Runs a child gate, capturing its output. On success the child's own receipt or
-# summary line becomes this unit's evidence, so sub-gate measurements survive the
-# caller instead of dying in a `>/dev/null`. On failure the full body is printed.
-gate_subgate() {
-    local id="$1"
-    shift
-
-    local body="" rc=0
-    body="$("$@" 2>&1)" || rc=$?
-
-    if [ "$rc" -ne 0 ]; then
-        echo "$body"
-        return "$rc"
-    fi
-
-    local evidence
-    evidence="$(printf '%s\n' "$body" | grep -E '^(RECEIPT |[[:space:]]*(OK|✓) )' | tail -1 | sed 's/^[[:space:]]*//')"
-    [ -n "$evidence" ] || evidence="exit=0 lines=$(printf '%s\n' "$body" | grep -c . || true)"
-    gate_unit_ran "$id" "$evidence"
-    return 0
 }
 
 # gate_end <failed-count> [fail-exit-code]
