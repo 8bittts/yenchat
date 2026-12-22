@@ -527,8 +527,8 @@ function parseSurfaceLines(body: string): number {
 // ---------------------------------------------------------------------------
 describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 	// A Ghostty audit runs after a bump, when the baseline pin is ahead of the
-	// revision the manifest pins. The checkout has no bump in progress, so the
-	// passing case needs a stand-in root that states both revisions.
+	// revision the manifest pins. A checkout is in either state, so each case
+	// uses a stand-in root that states both revisions.
 	const bumped = makeAuditRoot(repoRoot, { binaryVendors: ["yazi"] });
 	temps.push(bumped.root);
 	const { pin12, tracked12 } = bumped;
@@ -601,27 +601,16 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 		}
 	});
 
-	test("the checkout itself fails a Ghostty audit, because no bump is in progress", () => {
-		const here = text("yen-terminal/.ghostty-baseline").match(
-			/^upstream_commit=([0-9a-f]{12})/m,
-		)?.[1] as string;
-		// The manifest pins the reference engine pin, which is the baseline pin
-		// until a vendor bump moves the baseline.
-		expect(here).toBe(pin.slice(0, 12));
+	test("a root with no bump in progress fails a Ghostty audit", () => {
+		const pinned = "a".repeat(40);
+		const still = makeAuditRoot(repoRoot, { pin: pinned, tracked: pinned });
+		temps.push(still.root);
 		const r = auditIn(
-			join(
-				repoRoot,
-				".agents/skills/update-yen/scripts/verify-audit-layers.sh",
-			),
+			still.script,
 			"no-bump",
-			[
-				files
-					.replace(`from=${tracked12}`, `from=${here}`)
-					.replace(`to=${pin12}`, `to=${here}`),
-				surface
-					.replace(`from=${tracked12}`, `from=${here}`)
-					.replace(`to=${pin12}`, `to=${here}`),
-			],
+			[files, surface].map((receipt) =>
+				receipt.replace(`to=${pin12}`, `to=${still.pin12}`),
+			),
 		);
 		expect(r.status).not.toBe(0);
 		expect(r.stdout).toContain(
