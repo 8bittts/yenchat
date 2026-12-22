@@ -216,7 +216,13 @@ function record(
 		if (!found) throw new Error(`no ${step}`);
 		return found.markers;
 	});
-	return { kind: REHEARSAL_KIND, run, inputs: INPUTS, steps };
+	return {
+		kind: REHEARSAL_KIND,
+		run,
+		inputs: INPUTS,
+		cleanup: { deleted: true },
+		steps,
+	};
 }
 
 describe("the steps", () => {
@@ -361,6 +367,15 @@ describe("the judge", () => {
 			at("sv-trap-after").trap_answered = "no";
 		});
 		expect(rehearsalFindings(r)).toEqual([]);
+	});
+
+	test("a run that left its clone on the guest's host does not stand", () => {
+		for (const deleted of [false, undefined]) {
+			const left = { ...record("ur-fresh"), cleanup: { deleted } };
+			expect(rehearsalFindings(left)).toEqual([
+				"ur-fresh: the clone was not deleted",
+			]);
+		}
 	});
 
 	test("the check wants a record of each run, for the archive that ships", () => {
