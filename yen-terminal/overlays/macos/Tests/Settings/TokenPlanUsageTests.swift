@@ -212,8 +212,9 @@ struct TokenPlanUsageTests {
     }
 
     @MainActor @Test func resetDisconnectsCursorAndLeavesTheOtherChoices() throws {
-        let suite = "token-plan-reset-" + UUID().uuidString
+        let suite = "com.yenchat.yen.tests.token-plan-reset"
         let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         for key in [TokenPlanConnection.enabledKey, TokenMenuDisplay.key] { defaults.set(true, forKey: key) }
         // The test supplies the remover; the default one never reaches the Keychain in the test host.
@@ -392,8 +393,9 @@ struct TokenPlanUsageTests {
     }
 
     @MainActor @Test func resetForgetsTheDisplayChoices() throws {
-        let suite = "token-display-reset-" + UUID().uuidString
+        let suite = "com.yenchat.yen.tests.token-display-reset"
         let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let keys = [TokenMenuDisplay.key, TokenMenuDisplay.columnsKey]
         for key in keys { defaults.set(true, forKey: key) }

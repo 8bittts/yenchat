@@ -71,8 +71,9 @@ struct TokenLimitAlertsTests {
     }
 
     @Test func savedStateKeepsARelaunchQuietAndTheSwitchSilencesAlerts() throws {
-        let suite = "yen-limit-alerts-\(UUID().uuidString)"
+        let suite = "com.yenchat.yen.tests.limit-alerts"
         let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let plans: [TokenTool: [TokenPlanMeter]] = [.claude: [meter("Weekly", 84)]]
         #expect(TokenLimitAlerts.evaluate(plans: plans, now: now, defaults: defaults).count == 1)
