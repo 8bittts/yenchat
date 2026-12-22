@@ -12,7 +12,9 @@
 // is needed only for a blob the repository does not hold, as after a pin
 // change. --check renders the project again and checks every copy against
 // its pin and every derivation; when the generated tree exists it also
-// checks the engine artifact and its 2 headers.
+// checks the engine artifact and its 2 headers. --write records the engine
+// library's bytes; --check admits a rebuilt library as 54 does
+// (`admitEngine`), because each build of one source gives other bytes.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -30,6 +32,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
+import { admitEngine, ENGINE_LIBRARY } from "./lib/candidate-root";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, REPO_ROOT } from "./lib/host";
 import { readBlobs } from "./lib/host-git";
@@ -79,21 +82,39 @@ export function catalogTargets(model: ProjectModel): string[] {
 		.map((r) => r.target);
 }
 
-/** Text outputs `--write` produces and `--check` compares; the engine declarations only when the generated tree exists. */
+/** Text outputs `--write` produces and `--check` compares; the engine declarations only when the generated tree exists, which `engine` is then read from. */
 function renderedOutputs(
 	root: string,
 	loaded: Loaded,
-	tree: string | null,
+	engine: EngineDecl | null,
 ): [string, string][] {
 	const out: [string, string][] = [[PBXPROJ, renderProject(loaded.model)]];
-	if (tree) {
-		out.push([ENGINE_FILE, canonicalJson(engineOnDisk(root))]);
+	if (engine) {
+		out.push([ENGINE_FILE, canonicalJson(engine)]);
 		out.push([
 			ENGINE_SHARE_FILE,
 			canonicalJson(engineOnDisk(root, ENGINE_SHARE)),
 		]);
 	}
 	return out;
+}
+
+function readDeclaration(root: string, file: string): EngineDecl {
+	return JSON.parse(readFileSync(join(root, file), "utf8")) as EngineDecl;
+}
+
+/** The artifact on disk with the library as declared: `admitEngine` alone judges the library. */
+function engineExceptLibrary(root: string): EngineDecl {
+	const declared = readDeclaration(root, ENGINE_FILE).files.find(
+		(f) => f.path === ENGINE_LIBRARY,
+	);
+	const disk = engineOnDisk(root);
+	return {
+		...disk,
+		files: disk.files.map((f) =>
+			f.path === ENGINE_LIBRARY && declared ? declared : f,
+		),
+	};
 }
 
 function gitBytes(root: string, args: string[]): Buffer | null {
@@ -209,7 +230,8 @@ export function writeHost(root: string, upstream: string | null): void {
 	const links = loaded.plan.filter((f) => f.link);
 	for (const f of links) writeLink(root, f);
 	const tree = existsSync(join(root, REF_TREE)) ? join(root, REF_TREE) : null;
-	for (const [path, text] of renderedOutputs(root, loaded, tree))
+	const engine = tree ? engineOnDisk(root) : null;
+	for (const [path, text] of renderedOutputs(root, loaded, engine))
 		writeChecked(path, text, root);
 	console.log(
 		`RAN|tracked-host|write files=${loaded.plan.length} derivations=${texts.length} removed=${stale.length} links=${links.length} engine=${tree ? "written" : "absent"}`,
@@ -226,9 +248,7 @@ function shareFindings(root: string, label: string, path: string): string[] {
 		return [
 			`${label}: ${path} reads the generated tree outside the engine artifact`,
 		];
-	const decl = JSON.parse(
-		readFileSync(join(root, ENGINE_SHARE_FILE), "utf8"),
-	) as EngineDecl;
+	const decl = readDeclaration(root, ENGINE_SHARE_FILE);
 	const rel = path.slice(ENGINE_SHARE.length + 1);
 	return rel === "" ||
 		decl.files.some((f) => f.path === rel || f.path.startsWith(`${rel}/`))
@@ -344,21 +364,18 @@ export function checkFindings(
 		tree,
 	});
 	findings.push(...staleDerivations(root, loaded.plan));
-	for (const [path, text] of renderedOutputs(root, loaded, tree)) {
+	const engine = tree ? engineExceptLibrary(root) : null;
+	for (const [path, text] of renderedOutputs(root, loaded, engine)) {
 		const p = join(root, path);
 		if (!existsSync(p) || readFileSync(p, "utf8") !== text)
 			findings.push(`${path}: stale`);
 	}
 	findings.push(...bundleModelFindings(root, loaded));
-	if (tree) {
-		for (const file of [ENGINE_FILE, ENGINE_SHARE_FILE])
-			findings.push(
-				...engineFindings(
-					root,
-					JSON.parse(readFileSync(join(root, file), "utf8")) as EngineDecl,
-				),
-			);
-	}
+	if (tree)
+		findings.push(
+			...admitEngine(root).findings,
+			...engineFindings(root, readDeclaration(root, ENGINE_SHARE_FILE)),
+		);
 	return { findings, loaded };
 }
 
