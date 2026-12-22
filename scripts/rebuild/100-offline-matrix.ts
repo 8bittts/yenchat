@@ -17,7 +17,7 @@
 // first writes the status of each row that `lib/matrix-records.ts` judges
 // from the committed records (`RECORD_ROWS`); `--check` fails when a
 // committed row differs from what its judge gives.
-// Prints RAN|offline-matrix|files=<n> rows=<n> on_candidate=<n> no_product=<n> recorded=<n> recorded_vt=<n> findings=0.
+// Prints RAN|offline-matrix|files=<n> rows=<n> on_candidate=<n> no_product=<n> recorded=<n> findings=0.
 
 import { spawn } from "node:child_process";
 import {
@@ -47,7 +47,7 @@ import {
 	recordRowFindings,
 	recordRowWrites,
 } from "./lib/matrix-records";
-import { MATRIX_SETS, type MatrixRow, vtReason } from "./lib/matrix-rows";
+import { MATRIX_SETS, type MatrixRow, vtRuleFindings } from "./lib/matrix-rows";
 import {
 	type FileRun,
 	hostLoadFindings,
@@ -76,13 +76,13 @@ const MIRROR = "yen-terminal/ghostty";
 const json = <T>(root: string, path: string): T =>
 	JSON.parse(readFileSync(join(root, path), "utf8")) as T;
 
-export function matrixRows(root: string): Map<string, string[]> {
-	return offlineRows(
-		new Map(
-			MATRIX_SETS.map((s) => [s, setRows(root, s) as unknown as MatrixRow[]]),
-		),
+const matrixSets = (root: string): Map<string, MatrixRow[]> =>
+	new Map(
+		MATRIX_SETS.map((s) => [s, setRows(root, s) as unknown as MatrixRow[]]),
 	);
-}
+
+export const matrixRows = (root: string): Map<string, string[]> =>
+	offlineRows(matrixSets(root));
 
 /** The digests the candidate's bundle manifest holds. */
 export function bundleDigests(root: string): Set<string> {
@@ -144,40 +144,25 @@ export function recordFindings(root: string, record: OfflineRecord): string[] {
 	return out;
 }
 
-/** The IDs of the matrix rows that depend on the VT backend (`VT_RULES`). */
-function vtDependent(root: string): Set<string> {
-	return new Set(
-		MATRIX_SETS.flatMap((s) =>
-			(setRows(root, s) as unknown as MatrixRow[])
-				.filter((row) => vtReason(s, row))
-				.map((row) => row.id),
-		),
-	);
-}
-
-/**
- * What the committed records say about this tree: the rows whose test ran,
- * and the rows a record of the candidate answers. A judged row that depends on
- * the VT backend is counted apart (`vtRecorded`).
- */
+/** What the committed records say about this tree: the rows whose test ran, and the rows a record of the candidate answers. */
 export function offlineVerdict(
 	root: string,
 	records: MatrixRecords = readMatrixRecords(root),
-): ReturnType<typeof judge> & { recorded: string[]; vtRecorded: string[] } {
+): ReturnType<typeof judge> & { recorded: string[] } {
 	const rec = json<OfflineRecord>(root, OFFLINE_RECORD);
-	const judged = Object.keys(RECORD_JUDGES).sort();
-	const vt = vtDependent(root);
-	const v = judge(matrixRows(root), rec, new Set(judged));
+	const sets = matrixSets(root);
+	const recorded = Object.keys(RECORD_JUDGES).sort();
+	const v = judge(offlineRows(sets), rec, new Set(recorded));
 	return {
 		...v,
 		findings: [
+			...vtRuleFindings(sets),
 			...recordFindings(root, rec),
 			...v.findings,
 			...recordFindingsOf(records),
 			...recordRowFindings(root, records),
 		],
-		recorded: judged.filter((id) => !vt.has(id)),
-		vtRecorded: judged.filter((id) => vt.has(id)),
+		recorded,
 	};
 }
 
@@ -336,7 +321,7 @@ async function main(): Promise<void> {
 	for (const f of findings) console.error(`FAIL|offline-matrix|${f}`);
 	const total = [...rows.values()].flat().length;
 	console.log(
-		`${findings.length === 0 ? "RAN" : "FAIL"}|offline-matrix|files=${rows.size} rows=${total} on_candidate=${verdict.onCandidate.length} no_product=${verdict.noProduct.length} recorded=${verdict.recorded.length} recorded_vt=${verdict.vtRecorded.length} findings=${findings.length}`,
+		`${findings.length === 0 ? "RAN" : "FAIL"}|offline-matrix|files=${rows.size} rows=${total} on_candidate=${verdict.onCandidate.length} no_product=${verdict.noProduct.length} recorded=${verdict.recorded.length} findings=${findings.length}`,
 	);
 	if (findings.length > 0) process.exit(1);
 }

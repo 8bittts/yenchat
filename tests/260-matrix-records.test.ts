@@ -88,7 +88,7 @@ describe("the bundle", () => {
 describe("the shell resources of the engine", () => {
 	const AU = "rebuild/guest/automation/au-shell-candidate-1.json";
 	const terminfo = (r: MatrixRecords, path: string) =>
-		matrixRecords.terminfoOf(r).find((t) => t.path === path) as {
+		r.terminfo.find((t) => t.path === path) as {
 			tar: string;
 			values: Record<string, string>;
 		};
@@ -123,7 +123,7 @@ describe("the shell resources of the engine", () => {
 	test("fails closed with no guest record of the terminfo entry", () => {
 		expect(
 			after((r) => {
-				matrixRecords.terminfoOf(r).splice(0);
+				r.terminfo.splice(0);
 			}),
 		).toContain(
 			"IAC-engine-shell-resources: no guest record of the candidate's terminfo was read",

@@ -95,9 +95,6 @@ export function readMatrixRecords(root: string): MatrixRecords {
 	};
 }
 
-/** The guest automation records of the candidate's shells that the terminfo clause reads. */
-export const terminfoOf = (r: MatrixRecords): TerminfoRecord[] => r.terminfo;
-
 function architectureFindings(r: MatrixRecords): string[] {
 	if (r.machos.length === 0) return ["no code of the candidate was read"];
 	const more = r.machos.filter((e) => e.archs.join() !== "arm64");

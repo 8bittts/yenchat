@@ -21,11 +21,7 @@ import {
 	packagedFindings,
 	VERSION_FILE,
 } from "../scripts/rebuild/lib/host-inputs";
-import {
-	coverage,
-	type MatrixRow,
-	vtReason,
-} from "../scripts/rebuild/lib/matrix-rows";
+import { type MatrixRow, vtReason } from "../scripts/rebuild/lib/matrix-rows";
 
 const root = join(import.meta.dir, "..");
 
@@ -150,23 +146,6 @@ describe("matrix rows and the VT backend", () => {
 		expect(vtReason("entry-identity", row("EID-xtversion"))).not.toBeNull();
 		expect(vtReason("entry-identity", row("EID-yen-bin-dir"))).toBeNull();
 		expect(vtReason("entry-sessions", row("ESS-x"))).toBeNull();
-	});
-
-	test("coverage names the kind of test a row's evidence is", () => {
-		expect(
-			coverage(row("a", { reference_evidence: "tests/180-x.test.ts" })),
-		).toBe("offline-test");
-		expect(
-			coverage(
-				row("b", {
-					reference_evidence: "yen-terminal/overlays/macos/Tests/A.swift",
-				}),
-			),
-		).toBe("native-test");
-		expect(
-			coverage(row("c", { reference_evidence: "rebuild/rows/x.jsonl" })),
-		).toBe("reference-record");
-		expect(coverage(row("d"))).toBe("none");
 	});
 });
 

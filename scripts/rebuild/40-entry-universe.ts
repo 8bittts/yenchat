@@ -21,12 +21,12 @@ import {
 	type Row,
 } from "../lib/rebuild-data";
 
-/** Reads the files the extractors use, from a checkout or a fixture copy. */
 /** A capture group of a regex match, or "" when it did not take part. */
 function group(match: RegExpMatchArray, index: number): string {
 	return match[index] ?? "";
 }
 
+/** Reads the files the extractors use, from a checkout or a fixture copy. */
 export interface SourceTree {
 	/** Repo-relative paths of the files under `dir`, sorted. */
 	list(dir: string): string[];
@@ -397,8 +397,7 @@ function extractPreferenceKeys(tree: SourceTree, bag: ItemBag): void {
 			);
 		}
 		const ipc = text.match(IPC_BLOCK);
-		for (const match of (ipc ? group(ipc, 1) : "").matchAll(/"([^"]+)"/g) ??
-			[]) {
+		for (const match of (ipc ? group(ipc, 1) : "").matchAll(/"([^"]+)"/g)) {
 			bag.add(
 				`EPR-ipc.${idKey(group(match, 1))}`,
 				{ kind: "distributed-notification", name: group(match, 1) },

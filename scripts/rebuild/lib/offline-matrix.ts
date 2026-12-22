@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { loadavg } from "node:os";
 import { join, resolve } from "node:path";
-import { coverage, type MatrixRow, vtReason } from "./matrix-rows";
+import { type MatrixRow, vtReason } from "./matrix-rows";
 
 /** The environment without the variables that point git at another repository or index. */
 export function isolatedGitEnv(): NodeJS.ProcessEnv {
@@ -181,6 +181,8 @@ export interface OfflineRecord {
 	host_load?: HostLoad;
 }
 
+const OFFLINE_TEST = /^tests\/.+\.(test|policy|integration)\.tsx?$/;
+
 /** The matrix rows this run is for, by test file: not from the VT backend, with a test of the repository that reads no live site. */
 export function offlineRows(
 	sets: Map<string, MatrixRow[]>,
@@ -188,9 +190,8 @@ export function offlineRows(
 	const out = new Map<string, string[]>();
 	for (const [set, rows] of sets)
 		for (const row of rows) {
-			if (vtReason(set, row) || coverage(row) !== "offline-test") continue;
-			const file = row.reference_evidence as string;
-			if (file.endsWith(".prod.ts")) continue;
+			const file = row.reference_evidence ?? "";
+			if (vtReason(set, row) || !OFFLINE_TEST.test(file)) continue;
 			out.set(file, [...(out.get(file) ?? []), row.id].sort());
 		}
 	return new Map([...out].sort(([a], [b]) => (a < b ? -1 : 1)));

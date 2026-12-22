@@ -287,15 +287,6 @@ describe("the committed record", () => {
 		expect(v.noProduct.filter((id) => v.recorded.includes(id))).toEqual([]);
 	});
 
-	test("counts a judged row that depends on the VT backend apart", () => {
-		const v = offlineVerdict(tree.root);
-		expect(v.vtRecorded).toEqual(["IAC-engine-shell-resources"]);
-		expect(v.recorded).not.toContain("IAC-engine-shell-resources");
-		expect([...v.recorded, ...v.vtRecorded].sort()).toEqual(
-			Object.keys(RECORD_JUDGES).sort(),
-		);
-	});
-
 	test("a rule that keeps an engine row out of the offline tests names a row", () => {
 		const path = join(tree.root, "rebuild/rows/entry-identity.jsonl");
 		const rows = readFileSync(path, "utf8");

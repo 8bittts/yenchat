@@ -16,7 +16,6 @@ export interface ConfigKey {
 	key: string;
 	values: string[];
 	documented: boolean;
-	docs: string;
 }
 
 const CONFIG_LINE = /^([a-z0-9-]+) = ?(.*)$/;
@@ -43,7 +42,6 @@ export function parseConfigDocs(text: string): ConfigKey[] {
 				key,
 				values: [value],
 				documented: docs.some((d) => d.trim().length > 0),
-				docs: docs.join("\n"),
 			});
 		}
 		docs = [];

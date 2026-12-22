@@ -1,7 +1,5 @@
-// The acceptance rows of the matrix: which sets hold them, which depend on
-// the terminal engine, and what kind of evidence each names
-// (`_docs/16-rebuild.md` → Offline rows). Each function reads data it is
-// given, so a test can hand it a fixture.
+// The acceptance rows of the matrix: which sets hold them, and which depend on
+// the terminal engine (`_docs/16-rebuild.md` → Offline rows).
 
 /** The acceptance sets of the matrix, each row with a `check` and a `reference_evidence`. */
 export const MATRIX_SETS = [
@@ -99,14 +97,4 @@ export interface MatrixRow {
 export function vtReason(set: string, row: MatrixRow): string | null {
 	const rule = VT_RULES.find((r) => r.set === set && ruleMatches(r, row));
 	return rule ? rule.reason : null;
-}
-
-/** The kind of existing test a row's reference evidence names. */
-export function coverage(row: MatrixRow): string {
-	const ev = row.reference_evidence ?? "";
-	if (/^tests\/.+\.(test|policy|prod|integration)\.tsx?$/.test(ev))
-		return "offline-test";
-	if (ev.startsWith("yen-terminal/overlays/macos/Tests/")) return "native-test";
-	if (ev.startsWith("rebuild/")) return "reference-record";
-	return "none";
 }
