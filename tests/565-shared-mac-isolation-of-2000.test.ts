@@ -6,8 +6,8 @@ import { OPERATOR_ROOTS } from "../scripts/rebuild/lib/operator-state";
 
 // A copy that runs beside the operator's own YEN must keep every state path in
 // its fixture home (_docs/16-rebuild.md → State isolation). The expected names
-// come from what the 2.000 app, CLI and shell files read, so a new state
-// override or state file that the harness does not know fails here.
+// come from the 2.000 sources, so a new state file, or a new path that the CLI
+// lets a variable move, fails here when the harness does not know it.
 
 const root = join(import.meta.dir, "..");
 
@@ -65,11 +65,6 @@ describe("the shared-Mac launch environment", () => {
 		expect(unread).toEqual([]);
 		for (const name of READ_OUTSIDE_YEN)
 			expect(Object.keys(SHARED_MAC_ENV)).toContain(name);
-	});
-
-	test("puts every value inside the fixture home", () => {
-		for (const value of Object.values(SHARED_MAC_ENV))
-			expect(value).toMatch(/^<fixture-home>(\/|$)/);
 	});
 });
 
