@@ -296,6 +296,19 @@ describe("the committed record", () => {
 		);
 	});
 
+	test("a rule that keeps an engine row out of the offline tests names a row", () => {
+		const path = join(tree.root, "rebuild/rows/entry-identity.jsonl");
+		const rows = readFileSync(path, "utf8");
+		try {
+			writeFileSync(path, rows.replace('"id":"EID-da1"', '"id":"EID-renamed"'));
+			expect(offlineVerdict(tree.root).findings).toContain(
+				"VT rule for entry-identity: EID-da1 names no row",
+			);
+		} finally {
+			writeFileSync(path, rows);
+		}
+	});
+
 	test("is refused after a change of a product file, a test file or a build", () => {
 		const [file, run] = Object.entries(record.files)[0] as [string, FileRun];
 		const digest = productDigest(new Map([["yen-cli/bin/yen", "1"]]));
