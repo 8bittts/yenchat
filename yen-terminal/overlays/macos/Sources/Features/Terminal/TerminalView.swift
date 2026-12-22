@@ -130,11 +130,14 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
     }
 
     private var windowBorderChromeMode: WindowBorderChromeMode {
-        let hasWindowDecorations = borderWindow?.styleMask.contains(.titled) ?? true
-        return WindowBorderRenderingPolicy.chromeMode(
+        WindowBorderRenderingPolicy.chromeMode(
             titlebarStyle: yen.config.macosTitlebarStyle,
-            hasWindowDecorations: hasWindowDecorations
+            hasWindowDecorations: hasTitleBar
         )
+    }
+
+    private var hasTitleBar: Bool {
+        borderWindow?.styleMask.contains(.titled) ?? true
     }
 
     private var shouldIgnoreTopSafeArea: Bool {
@@ -423,7 +426,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
 
             TerminalSplitTreeView(
                 tree: viewModel.surfaceTree,
-                alignsWithTabBar: yen.config.macosTitlebarStyle == .tabs && !windowIsFullscreen,
+                alignsWithTabBar: yen.config.macosTitlebarStyle == .tabs && !windowIsFullscreen && hasTitleBar,
                 action: { delegate?.performSplitAction($0) })
                 .environment(\.paneOutline, paneOutline)
                 .environmentObject(yen)
