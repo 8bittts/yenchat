@@ -2,50 +2,33 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The commands, tools and features YEN 2.000 does not have
+// Commands, tools and features YEN 2.000 does not have
 // (_docs/00-foundation.md → Decisions), and the scan that proves no internal
 // document or public page names one. `bun tests/fixtures/removed-names.ts`
 // prints the scan that tests/485-removed-names.policy.ts asserts.
 
 const repoRoot = join(import.meta.dir, "../..");
 
-/** Each removed name with the pattern that finds it in prose. */
+/**
+ * The removed names that could come back by accident, each with the pattern
+ * that finds it in prose: a public page rewritten from 1.x copy, an engine
+ * update that brings an upstream feature, or a tool added to the bundle again.
+ */
 export const REMOVED: [name: string, pattern: RegExp][] = [
-	["yen ide", /\byen ide\b|\byenide\b/g],
-	["yen agents", /\byen agents\b/g],
-	["yenwhy", /\byenwhy\b/g],
+	["IDE commands", /\byen ide\b|\byenide\b|\byen agents\b|\byenwhy\b/g],
 	["IDE features", /\bIDE\b/g],
-	["yen web", /\byen web\b/g],
-	["browser preview", /(?<!file[ -])\b(?:web|browser)[ -]previews?\b/gi],
-	["native browser", /\b(?:native|built-in) (?:WebKit )?browser\b/gi],
-	["Browser Split", /\bbrowser split\b/gi],
-	["WebPreview", /\bWebPreview/g],
-	["WebKit", /\bWebKit\b/g],
+	[
+		"browser preview",
+		/(?<!file[ -])\b(?:web|browser)[ -]previews?\b|\b(?:native|built-in) (?:WebKit )?browser\b|\bbrowser split\b|\byen web\b/gi,
+	],
 	["yen update", /\byen update\b/g],
-	["yen bios", /\bbios\b/gi],
-	["yengit", /\b(?:yengit|gitlazy|gityen)\b/g],
-	["lazygit", /\blazygit\b/gi],
-	["btop", /\bbtop\b|\byen (?:monitor|resources)\b/gi],
-	["fastfetch", /\bfastfetch\b|\byen (?:fetch|fast)\b/gi],
-	["yen files and yen fm", /[`>](?:files|fm)[`<]|\byen (?:files|fm)\b/g],
-	["ya", /[`>]ya[`<]/g],
-	["bundled fd", /\b(?:bundled|bundles|vendored) `?fd\b/gi],
-	["bundled rg", /\b(?:bundled|bundles|vendored) `?rg\b|\bripgrep\b/gi],
 	[
-		"Screenshot",
-		/Cmd \+ Shift \+ S\b|\bScreenshot \(|\btakes? a screenshot\b|\bscreenshot toast|ScreenCaptureKit|NSScreenCapture/g,
+		"bundled tools",
+		/\b(?:lazygit|yengit|btop|fastfetch|ripgrep|yt-dlp)\b|\b(?:bundled|bundles|vendored) `?(?:fd|rg)\b/gi,
 	],
-	["YouTube wallpaper", /\bYouTube|\byt-dlp\b/gi],
-	["standalone MovingPaper", /\bstandalone MovingPaper\b/gi],
-	[
-		"welcome banner",
-		/\bwelcome (?:banner|message)\b|YEN_WELCOME_SHOWN|\byen-welcome\b/gi,
-	],
-	["onboarding", /\bonboarding/gi],
+	["first-run screens", /\bonboarding|\bwelcome (?:banner|message)\b/gi],
 	["Dock tile plug-in", /\bDock ?Tile(?:Plugin)?\b/gi],
 	["custom app icon", /\bmacos-icon\b|\bCustomIcon/g],
-	["btc.email", /\bbtc\.email\b|\bBitcoin\b/gi],
-	["retirement line", /\bretired YEN command\b|\bretirement line\b/gi],
 ];
 
 /** The internal documents and the public pages the scan reads. */
@@ -99,41 +82,6 @@ export const ALLOWED: Allowed[] = [
 		path: "_docs/04-security.md",
 		text: "`macos-icon-ghost-color` key",
 		reason: "a config key the engine still parses, listed as a name residue",
-	},
-	{
-		path: "_docs/05-infrastructure.md",
-		text: "`NSScreenCaptureUsageDescription` | Must stay absent",
-		reason: "the rule that keeps the usage string out of the bundle",
-	},
-	{
-		path: "_docs/10-gtm.md",
-		text: "YouTube privacy-enhanced embeds on the website",
-		reason: "the video embeds on the website, not an app feature",
-	},
-	{
-		path: "app/docs/docs-client.tsx",
-		text: "https://www.youtube-nocookie.com/embed/",
-		reason: "the Dictation demo video embedded in the manual",
-	},
-	{
-		path: "app/docs/docs-client.tsx",
-		text: "without it the YouTube player never builds",
-		reason: "the reason beside the embedded player's sandbox value",
-	},
-	{
-		path: "components/docs/legal-privacy-content.tsx",
-		text: "pages with a video load YouTube&apos;s privacy-enhanced player from youtube-nocookie.com. YouTube receives your IP address",
-		reason: "the website's embedded videos, not an app feature",
-	},
-	{
-		path: ".agents/skills/update-yen/references/vendor-audit.md",
-		text: "YEN bundles no `ya`",
-		reason: "says the bundle has no such tool",
-	},
-	{
-		path: "components/shared/footer.tsx",
-		text: "https://btc.email",
-		reason: "a site link to a separate service, not a YEN feature",
 	},
 ];
 

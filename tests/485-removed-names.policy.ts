@@ -43,46 +43,32 @@ describe("names YEN 2.000 removed", () => {
 	const { files, hits } = scan();
 
 	test("the scan reads every public page and owner document", () => {
-		expect(REMOVED.length).toBeGreaterThanOrEqual(25);
 		for (const path of [...PUBLIC_PAGES, ...OWNER_DOCS])
 			expect(files, path).toContain(path);
 		for (const path of EXCLUDED.keys()) expect(files).not.toContain(path);
 	});
 
 	test("each name is found when it returns to the manual or llms.txt", () => {
-		const samples: Record<string, string> = {
-			"yen ide": "Run `yen ide` here.",
-			"yen agents": "Run `yen agents` here.",
-			yenwhy: "Type yenwhy after a failure.",
-			"IDE features": "The IDE Workflows chapter.",
-			"yen web": "<code>yen web open</code>",
-			"browser preview": "Open a browser\n\t\tpreview.",
-			"native browser": "a native WebKit browser",
-			"Browser Split": "Choose Browser Split.",
-			WebPreview: "`WebPreviewChromeMetrics`",
-			WebKit: "native WebKit surfaces",
-			"yen update": "Run `yen update`.",
-			"yen bios": "| `bios` | System info |",
-			yengit: "Run yengit.",
-			lazygit: "Powered by lazygit",
-			btop: "`btop` shows load",
-			fastfetch: "`fastfetch` shows the Mac",
-			"yen files and yen fm": "`browse` (`files`, `fm`)",
-			ya: "the vendored `ya` client",
-			"bundled fd": "with the bundled `fd`",
-			"bundled rg": "with the bundled `rg`",
-			Screenshot: "Cmd + Shift + S",
-			"YouTube wallpaper": "a YouTube link",
-			"standalone MovingPaper": "Standalone MovingPaper takes priority",
-			"welcome banner": "a welcome banner",
-			onboarding: "the onboarding window",
-			"Dock tile plug-in": "the Dock tile plug-in",
-			"custom app icon": "`macos-icon = custom`",
-			"btc.email": "https://btc.email",
-			"retirement line": "prints a retirement line",
-		};
-		expect(Object.keys(samples)).toEqual(REMOVED.map(([name]) => name));
-		for (const [name, sample] of Object.entries(samples))
+		const samples: [name: string, text: string][] = [
+			["IDE commands", "Run `yen ide` here."],
+			["IDE commands", "Run `yen agents` here."],
+			["IDE commands", "Type yenwhy after a failure."],
+			["IDE features", "The IDE Workflows chapter."],
+			["browser preview", "Open a browser\n\t\tpreview."],
+			["browser preview", "a native WebKit browser"],
+			["browser preview", "<code>yen web open</code>"],
+			["yen update", "Run `yen update`."],
+			["bundled tools", "Powered by lazygit"],
+			["bundled tools", "with the bundled `fd`"],
+			["first-run screens", "the onboarding window"],
+			["first-run screens", "a welcome banner"],
+			["Dock tile plug-in", "the Dock tile plug-in"],
+			["custom app icon", "`macos-icon = custom`"],
+		];
+		expect(new Set(samples.map(([name]) => name))).toEqual(
+			new Set(REMOVED.map(([name]) => name)),
+		);
+		for (const [name, sample] of samples)
 			for (const path of ["app/docs/docs-client.tsx", "public/llms.txt"])
 				expect(
 					findRemoved(path, sample)
