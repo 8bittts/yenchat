@@ -57,7 +57,6 @@ import {
 	shellFacts,
 	stateJob,
 	undoJob,
-	WRAPPED,
 } from "../scripts/rebuild/lib/guest-auto-jobs";
 import { RUN_DIR } from "../scripts/rebuild/lib/guest-run";
 import { SE_DIR } from "../scripts/rebuild/lib/guest-sessions";
@@ -73,9 +72,9 @@ import { copyPins, putPins } from "./fixtures/signed-copy";
 const ROOT = join(import.meta.dir, "..");
 const pins = copyPins(ROOT);
 const good = new Map(
-	Object.entries(RECORDS).map(([name, { run, repeat }]) => [
+	Object.entries(RECORDS).map(([name, { run }]) => [
 		name,
-		canonicalJson(simulatedRun(run, pins, repeat)),
+		canonicalJson(simulatedRun(run, pins)),
 	]),
 );
 const scratch: string[] = [];
@@ -187,9 +186,9 @@ describe("records that keep the contract", () => {
 	test("have no finding and one row per fact", () => {
 		const files = changed("", () => undefined);
 		expect(findings(files)).toEqual([]);
-		// Three shell runs and one script run of each app.
+		// Three shell runs and one script run.
 		expect(autoRows(files).trim().split("\n")).toHaveLength(
-			2 * (3 * FACTS.shell.length + FACTS.script.length),
+			3 * FACTS.shell.length + FACTS.script.length,
 		);
 	});
 
@@ -271,14 +270,7 @@ describe("which records stand", () => {
 		[
 			"another candidate",
 			(r) => {
-				if (r.apps.candidate) r.apps.candidate.manifest_sha256 = "0".repeat(64);
-			},
-			"not the pinned candidate",
-		],
-		[
-			"a candidate run with no candidate",
-			(r) => {
-				r.apps.candidate = null;
+				r.apps.candidate.manifest_sha256 = "0".repeat(64);
 			},
 			"not the pinned candidate",
 		],
@@ -395,7 +387,7 @@ describe("which records stand", () => {
 		}
 	}, 60_000);
 
-	test("who asked for the developer tools stands only for 1.313, with a cause", () => {
+	test("who asked for the developer tools is named by its program and parent", () => {
 		// The app of the second launch asked twice, and a program that the log names once.
 		const asked: Change = (r) => {
 			const pid = r.seen["se-launch-2"]?.app_pid;
@@ -403,33 +395,13 @@ describe("which records stand", () => {
 				installers: "1",
 				asked_1: `git|${pid}|yen`,
 				asked_2: `git|${pid}|unknown`,
-				asked_3: "git|77|lazygit",
+				asked_3: "git|77|browse",
 				asked_count: "3",
 			});
 		};
-		const finding =
-			"the developer tools dialog opened: asked for by git of lazygit, git of the app";
-		const release = "au-script-release";
-		expect(broken(SCRIPT, asked)).toContain(finding);
-		expect(broken(release, asked)).toContain(finding);
-		const cause = (run: string): Cause => ({
-			id: "known",
-			text: "",
-			fails: [
-				{
-					run,
-					value: "developer-tools.asked",
-					got: "git of lazygit, git of the app",
-				},
-			],
-			differs: [],
-		});
-		expect(
-			findings(changed(release, asked), [...CAUSES, cause(release)]),
-		).toEqual([]);
-		expect(
-			findings(changed(SCRIPT, asked), [...CAUSES, cause(SCRIPT)]).join("\n"),
-		).toContain(finding);
+		expect(broken(SCRIPT, asked)).toEqual([
+			"the developer tools dialog opened: asked for by git of browse, git of the app",
+		]);
 	});
 
 	test("a script that failed, except the quit that ends its own target", () => {
@@ -512,22 +484,58 @@ describe("the facts", () => {
 	const digest = "ab".repeat(32);
 	const cases: [string, string, Change, string][] = [
 		[
-			"a wrapper the integration lacks",
+			"a browse command the integration lacks",
 			SHELL,
-			set("au-shells-bash", "bash-source.wrappers", "13"),
-			"bash-source.wrappers is 13, not 14",
+			set("au-shells-bash", "bash-source.browse", "none"),
+			"bash-source.browse is no function, not prints its version",
 		],
 		[
-			"a retired command that runs",
+			"a browse command that fails",
 			SHELL,
-			set("au-shells-zsh", "zsh-auto.retired_exit", "0"),
-			"zsh-auto.retired is 4 exit 0, not 4 exit 127",
+			set("au-shells-bash", "bash-init.browse", "1|0"),
+			"bash-init.browse is exit 1, version lines 0, not prints its version",
 		],
 		[
-			"a bundled tool that fails",
+			"a browse command that prints no version",
 			SHELL,
-			set("au-shells-bash", "bash-init.tool_btop", `1|${digest}`),
-			"bash-init.tools is btop 1, fastfetch 0, lazygit 0, browse 0, not btop 0, fastfetch 0, lazygit 0, browse 0",
+			set("au-shells-zsh", "zsh-auto.browse", "0|0"),
+			"zsh-auto.browse is exit 0, version lines 0, not prints its version",
+		],
+		[
+			"an integration without its prompt hook",
+			SHELL,
+			set("au-shells-zsh", "zsh-auto.hooks", "no"),
+			"zsh-auto.hooks is no, not yes",
+		],
+		[
+			"an integration that keeps the engine's version form",
+			SHELL,
+			set("au-shells-bash", "bash-source.version", "2.0.0"),
+			"bash-source.version is a semantic version, not a release name",
+		],
+		[
+			"a shell in no session of its own",
+			SHELL,
+			set("au-shells-bash", "bash-plain.session", "none"),
+			"bash-plain.session is none, not its own",
+		],
+		[
+			"a shell with another TERM",
+			SHELL,
+			set("au-shells-zsh", "zsh-auto.term", "xterm-256color"),
+			"zsh-auto.term is xterm-256color, not xterm-yen",
+		],
+		[
+			"an undo that finds something to undo when none is due",
+			SCRIPT,
+			set("au-result-undo", "undo_idle", "true"),
+			"undo.answer.idle is true, not false",
+		],
+		[
+			"an app that was the active one",
+			SCRIPT,
+			set("au-result-events", "event_active", "true"),
+			"event.active is true, not false",
 		],
 		[
 			"a folder the prompt did not report",
@@ -538,7 +546,7 @@ describe("the facts", () => {
 		[
 			"a pane report for another pane",
 			SHELL,
-			set("au-result-ide", "pane_inside", "0|0"),
+			set("au-result-pane", "pane_inside", "0|0"),
 			"pane.inside is exit 0, no pane, not exit 0, its own pane",
 		],
 		[
@@ -719,21 +727,21 @@ describe("the facts", () => {
 		],
 		[
 			"a tab name that was not restored",
-			"au-script-release",
+			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-probe"] ?? {};
 				kv.seen_3 = (kv.seen_3 ?? "").replace("au-tab", "");
 			},
-			"saved.restored is changed, not as saved",
+			`cause launch-window-first-tab does not hold: ${SCRIPT} shows saved.seen -*(me pane) -(tab) + -*(window), not -*(me pane) -(tab) + au-tab*(window)`,
 		],
 		[
 			"another selected tab",
-			"au-script-release",
+			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-probe"] ?? {};
 				kv.seen_3 = (kv.seen_3 ?? "").replace("true", "false");
 			},
-			"saved.restored is changed, not as saved",
+			`cause launch-window-first-tab does not hold: ${SCRIPT} shows saved.seen -*(me pane) -(tab) + au-tab(window), not -*(me pane) -(tab) + au-tab*(window)`,
 		],
 	];
 	test.each(cases)("%s", (_, run, change, finding) => {
@@ -774,10 +782,10 @@ describe("the facts", () => {
 describe("the controls", () => {
 	const cases: [string, string, Change, string][] = [
 		[
-			"a bare bash with the wrappers",
+			"a bare bash with the browse command",
 			SHELL,
-			set("au-shells-bash", "bash-plain.wrappers", "14"),
-			"the control of bash-source.wrappers passed: 14",
+			set("au-shells-bash", "bash-plain.browse", "0|1"),
+			"the control of bash-source.browse passed: prints its version",
 		],
 		[
 			"a resize the default config allowed",
@@ -858,87 +866,32 @@ describe("the controls", () => {
 	});
 });
 
-describe("what the first run of 1.313 showed", () => {
-	/** The lines of the first `au-script-release`, with its pane identifiers replaced by the model's. */
-	const recordedUndo: Change = (r) => {
-		const kv = r.seen["au-result-undo"] ?? {};
-		const all = [kv.id_me, kv.id_quit, kv.id_late, kv.id_pane].join(" ");
-		Object.assign(kv, {
-			undone_1: `1|tab||false|${all}`,
-			undone_2: `1|tab||false|${kv.id_tab}`,
-			undone_3: `1|tab||true|${kv.id_window}`,
-			undone_count: "3",
-			undo_late: "true",
-		});
-	};
-
-	const JOINED = "-(me quit late pane) -(tab) -(window)";
-
-	test("1.313's undone window that comes back as a tab is its defect; the candidate brings it back as opened, and a candidate run like 1.313 is a finding", () => {
-		expect(broken("au-script-release", recordedUndo).join("\n")).not.toContain(
-			"undo.layout is",
-		);
-		expect(broken(SCRIPT, recordedUndo)).toContain(
-			`undo.layout is ${JOINED}, not as opened`,
-		);
-		const cause = CAUSES.find((c) => c.id === "undone-window-joins-tabs");
-		expect(cause?.fails).toEqual([
-			{ run: "au-script-release", value: "undo.layout", got: JOINED },
-		]);
-		expect(
-			cause?.differs.map((d) => [d.value, d.release, d.candidate]),
-		).toEqual([
-			["undo.layout", JOINED, "as opened"],
-			[
-				"saved.windows",
-				"-(me pane) -(tab) au-tab*(window)",
-				"-(me pane) -*(tab) + au-tab*(window)",
-			],
-		]);
-	});
-
-	test("a 1.313 run with the fixed layout makes the cause unused", () => {
-		const asOpened: Change = (r) => {
+describe("the undo, the quit and the counts", () => {
+	test("an undone window that comes back as a tab of another window is a finding", () => {
+		const joined: Change = (r) => {
 			const kv = r.seen["au-result-undo"] ?? {};
-			for (const k of Object.keys(kv))
-				if (k.startsWith("undone_")) delete kv[k];
-			for (const [k, v] of Object.entries(kv))
-				if (k.startsWith("opened_")) kv[k.replace("opened", "undone")] = v;
+			const all = [kv.id_me, kv.id_quit, kv.id_late, kv.id_pane].join(" ");
+			Object.assign(kv, {
+				undone_1: `1|tab||false|${all}`,
+				undone_2: `1|tab||false|${kv.id_tab}`,
+				undone_3: `1|tab||true|${kv.id_window}`,
+				undone_count: "3",
+			});
 		};
-		expect(broken("au-script-release", asOpened)).toContain(
-			"cause undone-window-joins-tabs is unused: undo.layout",
+		expect(broken(SCRIPT, joined)).toContain(
+			"undo.layout is -(me quit late pane) -(tab) -(window), not as opened",
 		);
 	});
 
-	test("1.313's undo that answers true with none due is its defect; the candidate answers false, and a candidate true is a finding", () => {
-		expect(broken("au-script-release", () => undefined)).toEqual([]);
-		for (const n of ["late"])
+	test("an undo answers true only while one is due", () => {
+		for (const n of ["late", "again", "idle"])
 			expect(
 				broken(SCRIPT, set("au-result-undo", `undo_${n}`, "true")),
 			).toContain(`undo.answer.${n} is true, not false`);
-		for (const n of ["again", "idle"])
-			expect(
-				findings(changed(SCRIPT, set("au-result-undo", `undo_${n}`, "true"))),
-			).toContain(
-				`cause undo-answers-with-none-due is unused: undo.answer.${n}`,
-			);
-		expect(
-			broken("au-script-release", set("au-result-undo", "undo_late", "false")),
-		).toContain("cause undo-answers-with-none-due is unused: undo.answer.late");
-	});
-
-	test("the fix keeps the undo of a pane, a tab and a window: each answers true on the candidate and the late pane stays closed", () => {
 		for (const n of ["pane", "tab", "window"])
 			expect(
-				findings(changed(SCRIPT, set("au-result-undo", `undo_${n}`, "false"))),
-			).toContain(
-				`cause undo-answers-with-none-due does not hold: ${SCRIPT} shows undo.answer.${n} false, not true`,
-			);
-		expect(
-			findings(
-				changed(SCRIPT, set("au-result-undo", "undo_pane", "false")),
-			).filter((x) => x.includes("does not hold")),
-		).toHaveLength(1);
+				broken(SCRIPT, set("au-result-undo", `undo_${n}`, "false")),
+			).toContain(`undo.answer.${n} is false, not true`);
 		const back: Change = (r) => {
 			const kv = r.seen["au-result-undo"] ?? {};
 			kv.saved_1 = `${kv.saved_1} ${kv.id_late}`;
@@ -946,43 +899,19 @@ describe("what the first run of 1.313 showed", () => {
 		expect(broken(SCRIPT, back).join("\n")).toContain("undo.late is back");
 	});
 
-	test("1.313's refused quit request with AppleScript off is its defect; the candidate quits, and a candidate kill is a finding", () => {
-		expect(
-			broken(SCRIPT, set("au-end-4", "ended_by", "quit-timeout")),
-		).toContain("au-end-4 ended the app by quit-timeout, not by quit");
-		expect(
-			broken("au-script-release", set("au-end-4", "ended_by", "quit")),
-		).toContain(
-			"cause quit-request-without-applescript is unused: end.au-end-4",
-		);
-		expect(
-			broken("au-script-release", set("au-end-3", "ended_by", "quit-timeout")),
-		).toContain("au-end-3 ended the app by quit-timeout, not by quit");
-		expect(
-			broken("au-script-release", set("au-end-4", "ended_by", "died")),
-		).toContain("au-end-4 ended the app by died, not by quit");
+	test("a quit request that the app does not answer is a finding, with AppleScript on and off", () => {
+		const missed = (run: string, step: string) =>
+			expect(broken(run, set(step, "ended_by", "quit-timeout"))).toContain(
+				`${step} ended the app by quit-timeout, not by quit`,
+			);
+		missed(SCRIPT, "au-end-3");
+		missed(SCRIPT, "au-end-4");
+		missed(SHELL, "au-end-2");
+		missed(SHELL, "au-end-4");
 	});
 
-	test("the selected tab that both apps drop in the window of the pane that quit is named for the candidate's two-window layout only", () => {
-		// The candidate's layout after the fixed undo, restored as both apps restore such a window: its first tab selected.
+	test("the first tab that a restored window selects stands only for the window of the pane that quit", () => {
 		expect(broken(SCRIPT, () => undefined)).toEqual([]);
-		const cause = CAUSES.find((c) => c.id === "launch-window-first-tab");
-		expect(cause?.fails).toEqual([
-			{ run: SCRIPT, value: "saved.restored", got: "changed" },
-		]);
-		expect(cause?.requires).toEqual([
-			{
-				run: SCRIPT,
-				value: "saved.windows",
-				want: "-(me pane) -*(tab) + au-tab*(window)",
-			},
-			{
-				run: SCRIPT,
-				value: "saved.seen",
-				want: "-*(me pane) -(tab) + au-tab*(window)",
-			},
-		]);
-		// Any other restore of that layout on the candidate is a finding.
 		const otherTab: Change = (r) => {
 			const kv = r.seen["au-result-probe"] ?? {};
 			kv.seen_2 = (kv.seen_2 ?? "").replace("|false|", "|true|");
@@ -991,17 +920,6 @@ describe("what the first run of 1.313 showed", () => {
 		expect(findings(changed(SCRIPT, otherTab))).toContain(
 			`cause launch-window-first-tab does not hold: ${SCRIPT} shows saved.seen -(me pane) -*(tab) + au-tab*(window), not -*(me pane) -(tab) + au-tab*(window)`,
 		);
-		// 1.313 restores its own layout as saved, so the same change there is a finding.
-		const moved: Change = (r) => {
-			const kv = r.seen["au-result-probe"] ?? {};
-			const [a = "", b = ""] = [kv.seen_1, kv.seen_3];
-			kv.seen_1 = a.replace("|false|", "|true|");
-			kv.seen_3 = b.replace("|true|", "|false|");
-		};
-		expect(broken("au-script-release", moved)).toContain(
-			"saved.restored is changed, not as saved",
-		);
-		// Another saved layout on the candidate is not the one the cause is about.
 		const joinedSaved: Change = (r) => {
 			const kv = r.seen["au-result-undo"] ?? {};
 			kv.saved_2 = kv.saved_2?.replace("|true|", "|false|") ?? "";
@@ -1009,37 +927,6 @@ describe("what the first run of 1.313 showed", () => {
 		expect(findings(changed(SCRIPT, joinedSaved))).toContain(
 			`cause launch-window-first-tab does not hold: ${SCRIPT} shows saved.windows -(me pane) -(tab) + au-tab*(window), not -(me pane) -*(tab) + au-tab*(window)`,
 		);
-	});
-
-	test("the committed script records show each fixed value on the candidate and the defect value on 1.313", () => {
-		const values = (name: string) =>
-			(
-				JSON.parse(
-					readFileSync(join(ROOT, AUTO_DIR, `${name}.json`), "utf8"),
-				) as AutoRecord
-			).values;
-		const release = values("au-script-release");
-		const candidate = values(SCRIPT);
-		const keys = [
-			"undo.layout",
-			"undo.answer.late",
-			"undo.answer.again",
-			"undo.answer.idle",
-			"undo.answer.pane",
-			"undo.answer.tab",
-			"undo.answer.window",
-			"undo.late",
-		];
-		expect(keys.map((k) => [k, release[k], candidate[k]])).toEqual([
-			["undo.layout", JOINED, "as opened"],
-			["undo.answer.late", "true", "false"],
-			["undo.answer.again", "true", "false"],
-			["undo.answer.idle", "true", "false"],
-			["undo.answer.pane", "true", "true"],
-			["undo.answer.tab", "true", "true"],
-			["undo.answer.window", "true", "true"],
-			["undo.late", "stays closed, ended", "stays closed, ended"],
-		]);
 	});
 
 	test("a scroll with no y is refused by its number, whoever words the refusal", () => {
@@ -1081,31 +968,17 @@ describe("what the first run of 1.313 showed", () => {
 	test.each(["before", "middle", "after"])(
 		"the count %s is the settled one, and a pane the app lets go in time is no leak",
 		(tag) => {
-			// Every candidate run keeps a pane before the cycles, so that count is tried on 1.313's run that keeps none.
-			const run = tag === "before" ? "au-shell-release-1" : SHELL;
 			const late = Array.from({ length: LOOKS - 4 }, () => SIX);
-			expect(broken(run, counted(tag, SIX, SIX, FIVE))).toEqual([]);
-			expect(broken(run, counted(tag, ...late, FIVE))).toEqual([]);
-			expect(broken(run, counted(tag, SEVEN))).toContain(
+			expect(broken(SHELL, counted(tag, SIX, SIX, FIVE))).toEqual([]);
+			expect(broken(SHELL, counted(tag, ...late, FIVE))).toEqual([]);
+			expect(broken(SHELL, counted(tag, SEVEN))).toContain(
 				`cycles.${tag} is ${kept(7)}`,
 			);
-			expect(broken(run, counted(tag, FIVE, SEVEN))).toContain(
+			expect(broken(SHELL, counted(tag, FIVE, SEVEN))).toContain(
 				`cycles.${tag} is ${kept(7)}`,
 			);
 		},
 	);
-
-	test("the quit that does not end the app stands only after the cycles, and only for 1.313", () => {
-		const late = (step: string) => set(step, "ended_by", "quit-timeout");
-		expect(broken("au-shell-release-1", late("au-end-2"))).toEqual([]);
-		// The candidate bounds zmx's output queues, so its missed quit has no cause.
-		expect(broken(SHELL, late("au-end-2"))).toContain(
-			"au-end-2 ended the app by quit-timeout, not by quit",
-		);
-		expect(broken(SHELL, late("au-end-4"))).toContain(
-			"au-end-4 ended the app by quit-timeout, not by quit",
-		);
-	});
 
 	test("an extra terminal that a child of the app runs on is a finding in every count", () => {
 		expect(broken(SHELL, counted("before", SIX))).toContain(
@@ -1117,28 +990,6 @@ describe("what the first run of 1.313 showed", () => {
 		expect(broken(SHELL, counted("after", SIX))).toContain(
 			`cycles.after is ${kept(6)}`,
 		);
-	});
-
-	test("the causes name 1.313's quit timeout after the cycles, and no count", () => {
-		// The candidate bounds zmx's output queues (1aeb122c), so only 1.313's
-		// unbounded queues with App Nap explain a missed quit; a candidate quit
-		// that times out has no cause and is a finding.
-		const cause = CAUSES.find((c) => c.id === "unbounded-zmx-queue");
-		expect(cause?.fails).toEqual([
-			{ run: "au-shell-release", value: "end.au-end-2", got: "quit-timeout" },
-		]);
-		expect(cause?.differs).toEqual([]);
-		expect(cause?.text).toContain("1aeb122c");
-		expect(CAUSES.map((c) => c.id)).not.toContain("kept-latest-pane");
-		const timeouts = CAUSES.flatMap((c) => c.fails).filter(
-			(e) => e.run === "au-shell-candidate" && e.got === "quit-timeout",
-		);
-		expect(timeouts).toEqual([]);
-		expect(CAUSES.map((c) => c.id)).not.toContain("release-kept-after-cycles");
-		const counts = CAUSES.flatMap((c) => [...c.fails, ...c.differs]).filter(
-			(e) => e.value.startsWith("cycles."),
-		);
-		expect(counts).toEqual([]);
 	});
 
 	test("the middle count holds one set per pane, also beside a closed pane's terminal that the app alone holds", () => {
@@ -1154,17 +1005,23 @@ describe("what the first run of 1.313 showed", () => {
 		expect(broken(SHELL, middle)).toContain(`cycles.middle is ${kept(6)}`);
 	});
 
-	test("1.313's run whose count after the cycles held two closed panes' terminals stands without a cause of its own", () => {
-		expect(broken("au-shell-release-3", () => undefined)).toEqual([]);
-		const eight = counted("after", "2,3,4,5,6,7,8,9");
-		expect(broken("au-shell-release-3", eight)).toContain(
+	test("a count with the terminals of two closed panes stands, and with one more or another holder it does not", () => {
+		const two =
+			(looks: string, by = "1302"): Change =>
+			(r) => {
+				counted("after", looks)(r);
+				const kv = r.seen["au-cycles"] ?? {};
+				for (let i = 1; i <= LOOKS; i++)
+					kv[`after_${i}`] = `${312 + 5 * i}.0|${looks}|7,8`;
+				const entry = (m: number, pane: string, n: number) =>
+					`${m}: pane ${pane}, session AAAAAAAA-0000-4000-8000-0000000000${n}, opened earlier, closed earlier, held by yen ${by} 41u, used by none`;
+				kv["after.kept"] = `${entry(7, "open", 40)}; ${entry(8, "20", 20)}`;
+			};
+		expect(broken(SHELL, two(SEVEN))).toEqual([]);
+		expect(broken(SHELL, two(`${SEVEN},9`))).toContain(
 			`cycles.after is ${kept(8)}`,
 		);
-		const other = (r: AutoRecord) => {
-			const kv = r.seen["au-cycles"] ?? {};
-			kv["after.kept"] = kv["after.kept"]?.replace("yen 1302", "yen 77") ?? "";
-		};
-		expect(broken("au-shell-release-3", other)).toContain(
+		expect(broken(SHELL, two(SEVEN, "77"))).toContain(
 			`cycles.after is ${kept(7)}`,
 		);
 	});
@@ -1228,7 +1085,7 @@ describe("every control can pass", () => {
 			set(to[0], to[1], r.seen[from[0]]?.[from[1]] ?? "")(r);
 	const [ON, OFF] = ["au-result-events", "au-result-events-off"];
 	const pane = (from: string, to: string) =>
-		copy(["au-result-ide", from], ["au-result-ide", to]);
+		copy(["au-result-pane", from], ["au-result-pane", to]);
 	const exit = (code: string, step: string, key = "exit") =>
 		set(step, key, code);
 	const undo =
@@ -1326,7 +1183,18 @@ describe("every control can pass", () => {
 				(kv) => `${kv.before_pane?.split("|")[0]}|gone|absent`,
 			),
 		),
-		"undo.answer.late": undo("undo_pane", () => "false"),
+		...Object.fromEntries(
+			["late", "again", "idle"].map((n) => [
+				`undo.answer.${n}`,
+				undo("undo_pane", () => "false"),
+			]),
+		),
+		...Object.fromEntries(
+			["pane", "tab", "window"].map((n) => [
+				`undo.answer.${n}`,
+				undo("undo_late", () => "true"),
+			]),
+		),
 		"undo.layout": lines("opened", "saved"),
 		"quit.departed": (r) => {
 			for (const n of ["pane", "tab", "window"])
@@ -1364,59 +1232,12 @@ describe("every control can pass", () => {
 		);
 });
 
-describe("the two apps", () => {
-	test("a difference with no cause", () => {
-		expect(
-			broken(SHELL, set("au-shells-zsh", "zsh-auto.version", "1.314")),
-		).toEqual([
-			"zsh-auto.version differs with no cause: 1.313 in 1.313, 1.313 or 1.314 in the candidate",
-		]);
-	});
-
-	test("the apps are compared by every value that any of their runs showed", () => {
-		// Two terminals kept with one named: a candidate value no 1.313 run shows.
-		const keepsTwo: Change = (r) => {
-			const kv = r.seen["au-cycles"] ?? {};
-			for (let i = 1; i <= LOOKS; i++)
-				kv[`before_${i}`] = `${i}.0|2,3,4,5,6,7,8|7,8`;
-			kv["before.terminals"] = "7";
-		};
-		const seven = "app yes, terminals 7, zmx 10, login 5, sockets 5";
-		const one = "one of each per pane";
-		expect(findings(changed(SHELL, keepsTwo))).toContain(
-			`cycles.before differs with no cause: ${one} in 1.313, ${seven} or ${one} in the candidate`,
-		);
-		// The same values in both apps' runs, in another order of runs, are no difference.
-		const same = changed([SHELL, "au-shell-release-2"], keepsTwo);
-		expect(findings(same).join("\n")).not.toContain("differs");
-		// A 1.313 run that holds the remote case's terminal, named, is judged as one set per pane.
-		const named = changed("au-shell-release-1", (r) => {
-			const kv = r.seen["au-cycles"] ?? {};
-			for (let k = 1; k <= LOOKS; k++)
-				kv[`before_${k}`] = `${k}.0|2,3,4,5,6,7|7`;
-			kv["before.terminals"] = "6";
-			kv["before.kept"] =
-				"7: pane doomed, session AAAAAAAA-0000-4000-8000-000000000041, opened earlier, closed earlier, held by yen 1302 41u, used by none";
-		});
-		expect(findings(named).join("\n")).not.toContain("cycles.before");
-		expect(findings(named).join("\n")).not.toContain("differs");
-	});
-
-	test("a cause stands only for its own values, and only while it is used", () => {
-		const other = findings(
-			changed(SCRIPT, set("au-result-undo", "undo_again", "maybe")),
-		);
-		expect(other).toContain(
-			"undo.answer.again differs with no cause: true in 1.313, maybe in the candidate",
-		);
-		expect(other).toContain(
-			"cause undo-answers-with-none-due is unused: undo.answer.again",
-		);
+describe("the causes", () => {
+	test("a cause must name a result and be used", () => {
 		const unused: Cause = {
 			id: "none",
 			text: "",
 			fails: [{ run: SHELL_RUN, value: "cycles.ended", got: "some" }],
-			differs: [],
 		};
 		const files = changed("", () => undefined);
 		expect(findings(files, [...CAUSES, unused])).toEqual([
@@ -1436,13 +1257,6 @@ describe("the two apps", () => {
 			id: "named",
 			text: "",
 			fails: [{ run: SHELL_RUN, value: "cycles.ended", got }],
-			differs: [
-				{
-					value: "cycles.ended",
-					release: "every one",
-					candidate: "every one or some",
-				},
-			],
 		});
 		expect(findings(files, [...CAUSES, cause("some")])).toEqual([]);
 		expect(findings(files, [...CAUSES, cause("none")]).length).toBe(2);
@@ -1466,10 +1280,10 @@ describe("a tree", () => {
 		const files = changed("", () => undefined);
 		const held = checkAuto(tree(files, autoRows(files)), []);
 		expect([held.errors, held.status]).toEqual([[], 0]);
-		expect(held.receipt).toStartWith("RAN|guest-automation|records=8 of 8");
+		expect(held.receipt).toStartWith("RAN|guest-automation|records=4 of 4");
 		const none = checkAuto(tree([], ""), []);
 		expect(none.status).toBe(1);
-		expect(none.receipt).toStartWith("FAIL|guest-automation|records=0 of 8");
+		expect(none.receipt).toStartWith("FAIL|guest-automation|records=0 of 4");
 	});
 
 	test("names the kept terminals of each settled count of each shell run", () => {
@@ -1488,9 +1302,6 @@ describe("a tree", () => {
 			line(SHELL, "1", "never", "2"),
 			line(`${SHELL_RUN}-2`, "1"),
 			line(`${SHELL_RUN}-3`, "1"),
-			line("au-shell-release-1", "0"),
-			line("au-shell-release-2", "1"),
-			line("au-shell-release-3", "1", "0", "2"),
 		]);
 	});
 });
@@ -1827,22 +1638,18 @@ esac\n`,
 		return { dir, facts };
 	}
 
-	test("a shell's facts tell wrappers from files, in bash and in zsh", () => {
+	test("a shell's facts tell functions from files, in bash and in zsh", () => {
 		for (const shell of ["/bin/bash", "/bin/zsh"]) {
 			const { facts } = factsIn(shell);
 			const bare = facts(":");
-			expect(bare).toContain("\nwrappers=0\n");
-			expect(bare).toContain("\nretired_exit=none\n");
-			expect(bare).toContain("\ntool_btop=none|none\n");
-			const own = [...WRAPPED, "y", "_yen_precmd"]
-				.map((n) => `${n}() { echo "$*"; }`)
-				.join("; ");
-			const held = facts(`${own}; chat() { return 127; }`);
-			expect(held).toContain("\nwrappers=14\n");
-			expect(held).toContain(
-				"\nretired=1\nretired_exit=127\ny=yes\nhooks=yes\n",
+			expect(bare).toContain("\ny=no\nhooks=no\n");
+			expect(bare).toContain("\nbrowse=none\n");
+			const held = facts(
+				'y() { :; }; _yen_precmd() { :; }; browse() { [ "$*" = --version ] && printf "\\nYazi\\n    Version: 1\\n"; }',
 			);
-			expect(held).toContain(`\ntool_btop=0|${sha256("--version\n")}\n`);
+			expect(held).toContain("\ny=yes\nhooks=yes\n");
+			expect(held).toContain("\nbrowse=0|1\n");
+			expect(facts("browse() { return 3; }")).toContain("\nbrowse=3|0\n");
 		}
 	});
 
@@ -1909,7 +1716,7 @@ esac\n`,
 		const log = join(temp(), "log");
 		writeFileSync(
 			log,
-			`#!/bin/sh\necho "2026-12-07 19:17:40.1-0800  localhost lazygit[700]: $*"\n`,
+			`#!/bin/sh\necho "2026-12-07 19:17:40.1-0800  localhost browse[700]: $*"\n`,
 			{ mode: 0o755 },
 		);
 		expect(
@@ -1917,16 +1724,7 @@ esac\n`,
 				["/usr/bin/perl", "-e", ASKED_PL, "2026-12-07 19:17:00", log],
 				`${line("git", 700)}\n${line("git", 800)}\n`,
 			).out,
-		).toBe("asked_1=git|700|lazygit\nasked_2=git|800|unknown\nasked_count=2\n");
-	});
-
-	test("a tool that asks for git gets the run's stand-in, so no install dialog opens", () => {
-		const { dir, facts } = factsIn("/bin/bash");
-		writeFileSync(join(dir, "stub/git"), "#!/bin/sh\necho stand-in\n", {
-			mode: 0o755,
-		});
-		const held = facts("lazygit() { git --version; }");
-		expect(held).toContain(`\ntool_lazygit=0|${sha256("stand-in\n")}\n`);
+		).toBe("asked_1=git|700|browse\nasked_2=git|800|unknown\nasked_count=2\n");
 	});
 
 	test("an attach always leaves a result, whatever its helpers do", () => {
@@ -2030,7 +1828,7 @@ close $f
 			},
 		});
 		const lines = new Map(
-			readFileSync(join(dir, "out/ide.txt"), "utf8")
+			readFileSync(join(dir, "out/pane.txt"), "utf8")
 				.trim()
 				.split("\n")
 				.map((l) => l.split("=") as [string, string]),
@@ -2113,10 +1911,7 @@ describe("a terminal the app alone holds for a closed pane, before or after the 
 			broken(SHELL, count("after", [[SIX, "7"]], entry(7, "open", OPEN))),
 		).toEqual([]);
 		expect(
-			broken(
-				"au-shell-release-1",
-				count("before", [[SIX, "7"]], entry(7, "doomed", DOOMED)),
-			),
+			broken(SHELL, count("before", [[SIX, "7"]], entry(7, "doomed", DOOMED))),
 		).toEqual([]);
 	});
 

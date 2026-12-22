@@ -22,9 +22,7 @@ import {
 	CUTS,
 	inputText,
 	SIZES,
-	TOOLS,
 } from "../../scripts/rebuild/lib/guest-auto-jobs";
-import type { AppKind } from "../../scripts/rebuild/lib/guest-survival";
 import type { Pins } from "../../scripts/rebuild/lib/guest-survival-check";
 
 /**
@@ -48,19 +46,16 @@ function shellMarkers(label: string, n: number): Markers {
 		surface: uuid(n),
 		kind: label.startsWith("zsh") ? "zsh" : "bash",
 		login: "1",
-		wrappers: plain ? "0" : "14",
-		retired: plain ? "0" : "4",
-		retired_exit: plain ? "none" : "127",
 		y: own ? "yes" : "no",
 		hooks: own ? "yes" : "no",
 		path: "yes",
 		term: "xterm-yen",
-		version: "1.313",
+		version: own ? "2.000" : "2.0.0",
 		terminfo: "0",
 		terminfo_unset: "1",
 		folder: own ? "reported" : "not-reported",
+		browse: plain ? "none" : "0|1",
 	};
-	for (const t of TOOLS) m[`tool_${t}`] = plain ? "none|none" : `0|${hex(t)}`;
 	return Object.fromEntries(
 		Object.entries(m).map(([k, v]) => [`${label}.${k}`, v]),
 	);
@@ -153,13 +148,8 @@ function sample(restart: number): Markers {
 	return out;
 }
 
-/** In its second run each app still holds the doomed pane when the cycles start (BDF-app.kept-latest-pane). */
-/** Which runs still hold the doomed pane when the cycles start: every candidate run and 1.313's second and third, as committed (BDF-app.kept-latest-pane). */
-const keptBefore = (app: AppKind, repeat: number) =>
-	app === "candidate" || repeat >= 2;
-
-function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
-	const zmx = hex(`zmx-${app}`);
+function shellSeen(exe: string): Seen {
+	const zmx = hex("zmx");
 	const say = pane("served").digest.slice(0, 8);
 	const doomed = hex("doomed");
 	const attach = (cuts: number, where: string): Markers => ({
@@ -181,7 +171,7 @@ function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 			...BASH_LAUNCH.map((l, i) => shellMarkers(l, i + 1)),
 		),
 		"au-shells-zsh": shellMarkers("zsh-auto", 9),
-		"au-result-ide": paneMarkers(),
+		"au-result-pane": paneMarkers(),
 		"au-result-resize": sizes(SIZES, true),
 		"au-result-resize-off": sizes(SIZES_OFF, false),
 		"au-result-attach-peer": attach(CUTS, "peer"),
@@ -215,11 +205,8 @@ function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 		},
 		"au-panes": { pane_doomed: `7|${uuid(41)}` },
 		"au-cycles": {
-			...looks(
-				"before",
-				5,
-				keptBefore(app, repeat) ? [["doomed", uuid(41)]] : [],
-			),
+			// The app still holds the doomed pane's terminal when the cycles start.
+			...looks("before", 5, [["doomed", uuid(41)]]),
 			...Object.fromEntries(
 				Array.from({ length: CYCLES }, (_, i) => [
 					[`cycle_${i + 1}`, "1.4|gone|absent"],
@@ -234,17 +221,7 @@ function shellSeen(app: AppKind, exe: string, repeat: number): Seen {
 			cycle_open: "1.5|alive|socket",
 			pane_open: `7|300.0|302.0|${uuid(40)}`,
 			...census("open", 6),
-			...looks(
-				"after",
-				5,
-				app === "release" && repeat === 3
-					? [
-							["open", uuid(40)],
-							["20", uuid(20)],
-						]
-					: [],
-				312,
-			),
+			...looks("after", 5, [], 312),
 		},
 		...Object.fromEntries(
 			KEPT.map(pane).map((p) => [
@@ -333,19 +310,7 @@ const tree = (first: string[]): [string, boolean, string[]][][] => [
 	[["au-tab", true, ["window"]]],
 ];
 
-/** An undone window comes back as a tab, without its name, in both apps (BDF-app.undone-window-joins-tabs). */
-const joined = (
-	first: string[],
-	name: string,
-): [string, boolean, string[]][][] => [
-	[
-		["", false, first],
-		["", false, ["tab"]],
-		[name, true, ["window"]],
-	],
-];
-
-/** The candidate's layouts with the fix of BDF-app.undone-window-joins-tabs: the undone window is a window again, with its name. */
+/** The layouts after the undo: the undone window is a window again, with its name. */
 const separate = (
 	first: string[],
 	selected: boolean,
@@ -357,9 +322,8 @@ const separate = (
 	[["au-tab", true, ["window"]]],
 ];
 
-/** The event script closes a window just after it opened it, so in 1.313 each later undo answers true (BDF-app.undo-answers-with-none-due); the candidate answers false. */
-function undoMarkers(app: AppKind): Markers {
-	const fixed = app === "candidate";
+/** The event script closes a window just after it opened it; no undo is due then. */
+function undoMarkers(): Markers {
 	const line = (n: string) => `${800 + UNDO.indexOf(n)}|${hex(n)}|socket`;
 	const gone = (n: string) => `${800 + UNDO.indexOf(n)}|gone|absent`;
 	const kept = ["pane", "tab", "window"];
@@ -370,35 +334,25 @@ function undoMarkers(app: AppKind): Markers {
 		...all("id", UNDO, idOf),
 		named: "au-tab",
 		...all("before", [...kept, "late", "quit"], line),
-		undo_idle: String(!fixed),
+		undo_idle: "false",
 		...state("created", tree(["me", "quit", "late", "pane"])),
 		...state("opened", tree(["me", "quit", "late", "pane"])),
 		...all("close", [...kept, "late", "quit"], () => "closed"),
 		...all("undo", kept, () => "true"),
 		...all("after", kept, line),
-		...state(
-			"undone",
-			fixed
-				? tree(["me", "quit", "late", "pane"])
-				: joined(["me", "quit", "late", "pane"], ""),
-		),
-		undo_late: String(!fixed),
-		undo_again: String(!fixed),
+		...state("undone", tree(["me", "quit", "late", "pane"])),
+		undo_late: "false",
+		undo_again: "false",
 		renamed: "au-tab",
 		after_late: gone("late"),
-		...state(
-			"saved",
-			fixed
-				? separate(["me", "quit", "pane"], true)
-				: joined(["me", "quit", "pane"], "au-tab"),
-		),
+		...state("saved", separate(["me", "quit", "pane"], true)),
 		app_after_quit: "gone",
 		quit_quit: gone("quit"),
 		...all("quit", kept, line),
 	};
 }
 
-const scriptSeen = (app: AppKind): Seen => ({
+const scriptSeen = (): Seen => ({
 	"au-result-events": events(true),
 	"au-result-events-off": events(false),
 	"au-result-input": {
@@ -412,24 +366,17 @@ const scriptSeen = (app: AppKind): Seen => ({
 		"read-cut.sha256": sha256(inputText(7)),
 		"read-cut.ended": "end",
 	},
-	"au-result-undo": undoMarkers(app),
-	// With AppleScript off 1.313 ignores the quit request (BDF-app.quit-request-without-applescript).
-	"au-end-4": { ended_by: app === "candidate" ? "quit" : "quit-timeout" },
+	"au-result-undo": undoMarkers(),
 	"au-result-probe": {
 		reach: "yes",
-		// Both apps bring the window of the pane that quit back with its first tab selected (the au-layout probes).
-		...state(
-			"seen",
-			app === "candidate"
-				? [
-						[
-							["", true, ["me", "pane"]],
-							["", false, ["tab"]],
-						],
-						[["au-tab", true, ["window"]]],
-					]
-				: joined(["me", "pane"], "au-tab"),
-		),
+		// The window of the pane that quit comes back with its first tab selected.
+		...state("seen", [
+			[
+				["", true, ["me", "pane"]],
+				["", false, ["tab"]],
+			],
+			[["au-tab", true, ["window"]]],
+		]),
 	},
 	"au-result-probe-never": {
 		reach: "yes",
@@ -440,23 +387,8 @@ const scriptSeen = (app: AppKind): Seen => ({
 	},
 });
 
-function seenOf(
-	family: Family,
-	app: AppKind,
-	exe: string,
-	repeat: number,
-): Seen {
-	const own: Seen =
-		family === "shell"
-			? {
-					...shellSeen(app, exe, repeat),
-					// 1.313's second and third runs miss the quit after the cycles
-					// (unbounded-zmx-queue); the candidate's bounded zmx quits.
-					...(app === "release" && repeat >= 2
-						? { "au-end-2": { ended_by: "quit-timeout" } }
-						: {}),
-				}
-			: scriptSeen(app);
+function seenOf(family: Family, exe: string): Seen {
+	const own = family === "shell" ? shellSeen(exe) : scriptSeen();
 	const shared: Seen = {
 		"au-load-running": { load_points: "90", load_age: "0.4" },
 		"au-load-stopped": { load_points: "90", load_age: "6.2" },
@@ -484,11 +416,11 @@ function seenOf(
 	);
 }
 
-export function simulatedRun(id: string, pins: Pins, repeat = 1): AutoRecord {
+export function simulatedRun(id: string, pins: Pins): AutoRecord {
 	const run = AUTO_RUNS[id];
 	if (!run) throw new Error(`no run ${id}`);
-	const exe = pins[run.app].executable_sha256;
-	const seen = seenOf(run.family, run.app, exe, repeat);
+	const exe = pins.candidate.executable_sha256;
+	const seen = seenOf(run.family, exe);
 	return {
 		id,
 		kind: AUTO_KIND,
@@ -498,7 +430,7 @@ export function simulatedRun(id: string, pins: Pins, repeat = 1): AutoRecord {
 		steps_sha256: stepsDigest(run.family),
 		apps: {
 			release: { ...pins.release },
-			candidate: run.app === "candidate" ? { ...pins.candidate } : null,
+			candidate: { ...pins.candidate },
 		},
 		boot: {},
 		cleanup: { deleted: true },
@@ -506,7 +438,7 @@ export function simulatedRun(id: string, pins: Pins, repeat = 1): AutoRecord {
 		idle_wait_seconds: 0,
 		steps: [
 			"clone 1",
-			`sv-replace-${run.app} 1`,
+			"sv-replace-candidate 1",
 			...STEPS[run.family].map((s) => `${s.name} 1`),
 		],
 		seen,

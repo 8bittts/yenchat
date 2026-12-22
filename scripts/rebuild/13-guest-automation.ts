@@ -1,18 +1,18 @@
 // Bash and zsh panes, the pane report, a loopback remote attach, window
-// resize, repeated cycles, AppleScript, undo-close and saved windows of 1.313
-// and the candidate, in disposable clones of the guest baseline
+// resize, repeated cycles, AppleScript, undo-close and saved windows of the
+// candidate, in disposable clones of the guest baseline
 // (`_docs/16-rebuild.md` → Shells, AppleScript and cycles in the guest).
 //
-// One run is one clone, one app and one fixed list of steps
+// One run is one clone and one fixed list of steps
 // (`lib/guest-auto.ts`). The `shell` runs send no Apple event. The `script`
 // runs send theirs from a pane of the app, which macOS allows with no grant
 // only when both sides have the same team identifier; a run that macOS blocks
-// writes no record. The candidate of both families is the signed copy that the
+// writes no record. The candidate is the signed copy that the
 // receipt names (`lib/signed-candidate.ts`).
 //
 // Usage:
 //   bun scripts/rebuild/13-guest-automation.ts --run <name> --ssh <target> --work <scratch dir>
-//     --forbid <user>,<host> [--tar <signed copy>] [--baseline yen-ref-base] [--repeat <n>]
+//     --forbid <user>,<host> --tar <signed copy> [--baseline yen-ref-base] [--repeat <n>]
 //     A shell run writes `<name>-<n>.json` for its repeat n (1 to 3, default 1).
 //   bun scripts/rebuild/13-guest-automation.ts           # write the values and rows
 //   bun scripts/rebuild/13-guest-automation.ts --check   # judge the committed records offline
@@ -20,7 +20,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
-import { readDecisions } from "../lib/rebuild-decisions";
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
@@ -48,11 +47,9 @@ import {
 	AUTO_ROWS,
 	type AutoRecord,
 	autoRows,
-	CAUSES,
 	checkAuto,
 	factsOf,
 	readAuto,
-	readAutoRows,
 	recorded,
 	refreshed,
 	type Seen,
@@ -63,7 +60,6 @@ import { builtFromTar, checkBuiltInstall } from "./lib/guest-built";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript } from "./lib/guest-run";
 import {
-	type AppKind,
 	replaceScript,
 	stageCandidateScript,
 	stageReleaseScript,
@@ -95,48 +91,37 @@ function guestStep(
 	}
 }
 
-/** Install the pinned release and, for a candidate run, put the candidate in its place. */
-function putInPlace(
-	ctx: Context,
-	app: AppKind,
-	built: Built | null,
-	pins: Pins,
-): void {
+/** Install the pinned release and put the candidate in its place. */
+function putInPlace(ctx: Context, built: Built, pins: Pins): void {
 	install(ctx);
 	const g = (name: string, script: string) => guestStep(ctx, name, script);
 	const release = g("sv-stage-release", stageReleaseScript());
 	if (release.get("executable_sha256") !== pins.release.executable_sha256)
 		throw new Error("the installed release is not the pinned executable");
-	if (built) {
-		push(ctx.target, ctx.clone, built.archive, "app.tgz");
-		checkBuiltInstall(
-			g(
-				"sv-stage-candidate",
-				stageCandidateScript(built.record.archive_sha256),
-			),
-			built.record,
-		);
-	}
-	const r = g(`sv-replace-${app}`, replaceScript(app));
+	push(ctx.target, ctx.clone, built.archive, "app.tgz");
+	checkBuiltInstall(
+		g("sv-stage-candidate", stageCandidateScript(built.record.archive_sha256)),
+		built.record,
+	);
+	const r = g("sv-replace-candidate", replaceScript("candidate"));
 	if (
-		r.get("installed_exe_sha256") !== expectedExe(pins, app) ||
+		r.get("installed_exe_sha256") !== expectedExe(pins, "candidate") ||
 		r.get("codesign") !== "verified"
 	)
-		throw new Error(`the installed bundle is not the ${app}`);
+		throw new Error("the installed bundle is not the candidate");
 }
 
 function guestPart(
 	ctx: Context,
-	app: AppKind,
 	list: GuestStep[],
-	built: Built | null,
+	built: Built,
 	pins: Pins,
 ): { names: string[]; seen: Seen } {
 	const id = guestStep(ctx, "identify", identifyScript());
 	const names = [id.get("user") ?? "", id.get("host") ?? ""].filter(Boolean);
 	if (names.length !== 2) throw new Error("guest names missing");
 	guestStep(ctx, "sv-tools", survivalToolsScript());
-	putInPlace(ctx, app, built, pins);
+	putInPlace(ctx, built, pins);
 	const seen: Seen = {};
 	for (const s of list) {
 		const kv = guestStep(ctx, s.name, s.script, s.seconds);
@@ -152,8 +137,7 @@ function guestPart(
 /** The clone, the archive and the host's state for one run, and the run itself. */
 function inClone<T>(
 	name: string,
-	app: AppKind,
-	part: (ctx: Context, built: Built | null, pins: Pins) => T,
+	part: (ctx: Context, built: Built, pins: Pins) => T,
 ) {
 	const target = argValue("--ssh") ?? "";
 	const baseline = argValue("--baseline") ?? DEFAULT_BASELINE;
@@ -164,12 +148,8 @@ function inClone<T>(
 	mkdirSync(scratch, { recursive: true });
 	const pins = readPins(REPO_ROOT);
 	const tar = argValue("--tar");
-	if (app === "candidate" && !tar)
-		throw new Error(`${name} needs --tar <signed copy>`);
-	const built =
-		app === "candidate" && tar
-			? builtFromTar(REPO_ROOT, tar, join(scratch, "built"))
-			: null;
+	if (!tar) throw new Error(`${name} needs --tar <signed copy>`);
+	const built = builtFromTar(REPO_ROOT, tar, join(scratch, "built"));
 	const params = parseParams(
 		(flag) =>
 			({ "--run-id": name, "--fixture": "fresh", "--sessions": "on" })[flag],
@@ -187,7 +167,7 @@ function inClone<T>(
 		hostBefore,
 		apps: {
 			release: { ...pins.release },
-			candidate: built && { ...pins.candidate },
+			candidate: { ...pins.candidate },
 		},
 	};
 }
@@ -216,8 +196,8 @@ function runAuto(name: string, forbid: string[]): void {
 	const run = AUTO_RUNS[name] as (typeof AUTO_RUNS)[string];
 	const file = recordName(name, Number(argValue("--repeat") ?? "1"));
 	const { result, boot, after, steps, scratch, waited, hostBefore, apps } =
-		inClone(name, run.app, (ctx, built, pins) =>
-			guestPart(ctx, run.app, STEPS[run.family], built, pins),
+		inClone(name, (ctx, built, pins) =>
+			guestPart(ctx, STEPS[run.family], built, pins),
 		);
 	// Kept in scratch first, so a value that cannot be read loses no observation.
 	writeFileSync(join(scratch, "seen.json"), canonicalJson(result.seen));
@@ -257,15 +237,7 @@ function check(forbid: string[], write: boolean): void {
 	if (write) {
 		const files = readAuto(REPO_ROOT).map(refreshed);
 		for (const f of files) writeChecked(f.path, f.text);
-		writeChecked(
-			AUTO_ROWS,
-			autoRows(
-				files,
-				CAUSES,
-				readAutoRows(REPO_ROOT),
-				readDecisions(REPO_ROOT),
-			),
-		);
+		writeChecked(AUTO_ROWS, autoRows(files));
 	}
 	const report = checkAuto(REPO_ROOT, forbid);
 	for (const line of report.kept) console.log(line);

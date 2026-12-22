@@ -4,8 +4,9 @@
 // `valuesOf` turns the recorded markers into values with no PID, UUID or time.
 // Each fact names the value it needs, where that value is stated, and a
 // control: another value of the same run, taken where the fact is broken on
-// purpose, which must differ. 1.313 and the candidate are compared by every
-// value. No expected value comes from the candidate.
+// purpose, which must differ. `SHOWN` holds the values that every run must show
+// and that no other value of the run can control. No expected value comes from
+// a record.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -18,11 +19,6 @@ import {
 	rowId,
 	sha256,
 } from "../../lib/rebuild-data";
-import {
-	carryRetiredRows,
-	type Decision,
-	readDecisions,
-} from "../../lib/rebuild-decisions";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import {
 	AUTO_RUNS,
@@ -43,14 +39,10 @@ import {
 	EVENT_IDS,
 	INPUT_LINES,
 	inputText,
-	RETIRED,
 	SIZES,
-	TOOLS,
 	UNDO_PANES,
-	WRAPPED,
 } from "./guest-auto-jobs";
 import { lookOf, paneRecord } from "./guest-sessions-parse";
-import type { AppKind } from "./guest-survival";
 import {
 	expectedExe,
 	OWNER,
@@ -61,13 +53,7 @@ import {
 export const AUTO_KIND = "guest-automation";
 export const AUTO_DIR = "rebuild/guest/automation";
 export const AUTO_ROWS = "rebuild/rows/guest-automation.jsonl";
-const AUTO_SET = "guest-automation";
 
-const rowsOf = (text: string): Row[] =>
-	text
-		.split("\n")
-		.filter(Boolean)
-		.map((l) => JSON.parse(l) as Row);
 export const ROW_PREFIX = "GAU";
 
 export type Seen = Record<string, Record<string, string>>;
@@ -80,8 +66,8 @@ export interface AutoRecord {
 	finished: boolean;
 	generator: string;
 	steps_sha256: string;
-	/** The candidate of a candidate run is the signed copy that the receipt names (`signed-candidate.ts`). */
-	apps: { release: Pins["release"]; candidate: Pins["candidate"] | null };
+	/** The candidate is the signed copy that the receipt names (`signed-candidate.ts`). */
+	apps: { release: Pins["release"]; candidate: Pins["candidate"] };
 	boot: unknown;
 	cleanup: { deleted?: unknown };
 	host_before: unknown;
@@ -114,35 +100,40 @@ const list = <T>(n: number, f: (i: number) => T): T[] =>
 const share = (good: number, all: number) =>
 	all > 0 && good === all ? "every one" : good === 0 ? "none" : "some";
 
+/** What `browse --version` did in a shell: the exit status and the count of version lines. */
+function browseValue(marker: string): string {
+	if (marker === "none") return "no function";
+	const [exit, lines] = marker.split("|");
+	return marker === "0|1"
+		? "prints its version"
+		: `exit ${exit}, version lines ${lines}`;
+}
+
 function shellValues(seen: Seen): Values {
 	const out: Values = {};
 	for (const label of SHELLS) {
 		const step = label === "zsh-auto" ? "au-shells-zsh" : "au-shells-bash";
 		const get = (k: string) => at(seen, step, `${label}.${k}`);
-		for (const k of ["kind", "login", "wrappers", "y", "hooks", "folder"])
+		for (const k of ["kind", "login", "y", "hooks", "folder"])
 			out[`${label}.${k}`] = get(k);
-		for (const k of ["path", "term", "version", "terminfo"])
-			out[`${label}.${k}`] = get(k);
+		for (const k of ["path", "term", "terminfo"]) out[`${label}.${k}`] = get(k);
 		out[`${label}.terminfo-unset`] =
 			get("terminfo_unset") === "0" ? "0" : "not found";
-		out[`${label}.retired`] = `${get("retired")} exit ${get("retired_exit")}`;
+		out[`${label}.version`] = /^\d+\.\d{3}$/.test(get("version"))
+			? "a release name"
+			: "a semantic version";
 		out[`${label}.session`] =
 			get("session") !== "none" && get("session") === get("surface")
 				? "its own"
 				: "none";
-		out[`${label}.tools`] = TOOLS.map(
-			(t) => `${t} ${get(`tool_${t}`).split("|")[0]}`,
-		).join(", ");
-		out[`${label}.tool-text`] = TOOLS.map(
-			(t) => get(`tool_${t}`).split("|")[1]?.slice(0, 12) ?? "none",
-		).join(" ");
+		out[`${label}.browse`] = browseValue(get("browse"));
 	}
 	return out;
 }
 
 function paneValues(seen: Seen): Values {
 	const report = (k: string) => {
-		const [exit, own] = at(seen, "au-result-ide", `pane_${k}`).split("|");
+		const [exit, own] = at(seen, "au-result-pane", `pane_${k}`).split("|");
 		return `exit ${exit}, ${own === "1" ? "its own pane" : "no pane"}`;
 	};
 	return { "pane.inside": report("inside"), "pane.outside": report("outside") };
@@ -609,7 +600,6 @@ const SESSIONS = "01-architecture: Persistent sessions";
 const UNDO_TIME = "Config.zig: undo-timeout; Binding.zig: undo";
 const DICTIONARY = "YEN.sdef, 12-commands: AppleScript";
 const PLAIN = "bash-plain";
-const ALL_TOOLS = TOOLS.map((t) => `${t} 0`).join(", ");
 
 const f = (
 	value: string,
@@ -624,16 +614,10 @@ const shellRows = (
 	folder: string,
 	other: string,
 ): Fact[] => [
-	f(`${shell}.wrappers`, String(WRAPPED.length), `${PLAIN}.wrappers`, COMMANDS),
-	f(
-		`${shell}.retired`,
-		`${RETIRED.length} exit 127`,
-		`${PLAIN}.retired`,
-		COMMANDS,
-	),
-	f(`${shell}.tools`, ALL_TOOLS, `${PLAIN}.tools`, COMMANDS),
+	f(`${shell}.browse`, "prints its version", `${PLAIN}.browse`, COMMANDS),
 	f(`${shell}.y`, y, `${other}.y`, COMMANDS),
 	f(`${shell}.folder`, folder, `${other}.folder`, COMMANDS),
+	f(`${shell}.hooks`, y, `${other}.hooks`, COMMANDS),
 	f(`${shell}.terminfo`, "0", `${shell}.terminfo-unset`, COMMANDS),
 ];
 
@@ -670,6 +654,8 @@ export const FACTS: Record<Family, Fact[]> = {
 		...shellRows("bash-init", "no", "not-reported", "bash-source"),
 		...shellRows("zsh-auto", "yes", "reported", "zsh-init"),
 		...shellRows("zsh-init", "no", "not-reported", "zsh-auto"),
+		f("bash-source.version", "a release name", `${PLAIN}.version`, COMMANDS),
+		f("zsh-auto.version", "a release name", "zsh-init.version", COMMANDS),
 		f("pane.inside", "exit 0, its own pane", "pane.outside", PANE),
 		f("pane.outside", "exit 1, no pane", "pane.inside", PANE),
 		f(
@@ -735,7 +721,12 @@ export const FACTS: Record<Family, Fact[]> = {
 			f(`undo.${n}`, "back, same shell", "undo.late", SESSIONS),
 		),
 		f("undo.late", "stays closed, ended", "undo.pane", UNDO_TIME),
-		f("undo.answer.late", "false", "undo.answer.pane", UNDO_TIME),
+		...["pane", "tab", "window"].map((n) =>
+			f(`undo.answer.${n}`, "true", "undo.answer.late", UNDO_TIME),
+		),
+		...["late", "again", "idle"].map((n) =>
+			f(`undo.answer.${n}`, "false", "undo.answer.pane", UNDO_TIME),
+		),
 		f("undo.layout", "as opened", "undo.layout-late", SESSIONS),
 		f("quit.departed", "ended", "quit.kept", SESSIONS),
 		f("quit.kept", "same shell", "quit.departed", SESSIONS),
@@ -743,97 +734,62 @@ export const FACTS: Record<Family, Fact[]> = {
 	],
 };
 
+/** The values that every run of a family must show; a run holds no value that differs from one of them on purpose. */
+const SHOWN: Record<Family, Values> = {
+	shell: {
+		...Object.fromEntries(
+			SHELLS.flatMap((label) => [
+				[`${label}.kind`, label.startsWith("zsh") ? "zsh" : "bash"],
+				[`${label}.login`, "1"],
+				[`${label}.path`, "yes"],
+				[`${label}.session`, "its own"],
+				[`${label}.term`, "xterm-yen"],
+			]),
+		),
+		"remote.direct.exit": "0",
+		"remote.direct.shell": "the session's",
+		"remote.ended.served-by": "none, state",
+		"remote.gone.served-by": "none",
+		"remote.gone.shell": "none",
+	},
+	script: {
+		"event.active": "false",
+		"quit.app": "gone",
+		"undo.idle": "nothing changed",
+		"undo.opened": "-(me quit late pane) -(tab) + au-tab(window)",
+	},
+};
+
 // ---- causes ----
 
-/** Why a fact of one run may fail, or a value may differ between the apps. Each entry must be used. */
+/** Why a fact of one run may fail. Each entry must be used. */
 export interface Cause {
 	id: string;
 	text: string;
 	fails: { run: string; value: string; got: string }[];
-	/** `release` and `candidate` are the two values; `*` stands for a text digest. */
-	differs: { value: string; release: string; candidate: string }[];
-	/** Values that each record of a run must show for the cause to hold, such as what a fix must keep. */
+	/** Values that each record of a run must show for the cause to hold. */
 	requires?: { run: string; value: string; want: string }[];
 }
 
-/** 1.313's two script layouts after the undo, which the fix of BDF-app.undone-window-joins-tabs changes. */
-const JOINED_UNDONE = "-(me quit late pane) -(tab) -(window)";
-const JOINED_SAVED = "-(me pane) -(tab) au-tab*(window)";
-const SEPARATE_SAVED = "-(me pane) -*(tab) + au-tab*(window)";
-/** The candidate's two windows as both apps restore the window of the pane that quit: its first tab selected. */
-const FIRST_TAB_SEEN = "-*(me pane) -(tab) + au-tab*(window)";
-
 export const CAUSES: Cause[] = [
 	{
-		id: "undone-window-joins-tabs",
-		text: "In 1.313 undoing a closed window brings the same shells back as a tab of another window, without its custom tab name, so the saved layout holds one window of three tabs (BDF-app.undone-window-joins-tabs). The candidate has the fix: the undone window comes back as a window of its own with its name, as opened, and the saved layout holds two windows. A candidate run with 1.313's layout is a finding.",
-		fails: [
-			{ run: "au-script-release", value: "undo.layout", got: JOINED_UNDONE },
-		],
-		differs: [
-			{ value: "undo.layout", release: JOINED_UNDONE, candidate: "as opened" },
-			{
-				value: "saved.windows",
-				release: JOINED_SAVED,
-				candidate: SEPARATE_SAVED,
-			},
-		],
-	},
-	{
-		id: "undo-answers-with-none-due",
-		text: "In 1.313, after a window or tab closes within the undo time of its opening, undo answers true for good and undoes nothing (BDF-app.undo-answers-with-none-due); the event script closes one so, and the late, repeated and idle undo answer true. The candidate has the fix: those three answer false, and the undo of a pane, a tab and a window still answers true and brings the same shell back. A candidate run that answers true with none due is a finding.",
-		fails: [
-			{ run: "au-script-release", value: "undo.answer.late", got: "true" },
-		],
-		differs: ["late", "again", "idle"].map((n) => ({
-			value: `undo.answer.${n}`,
-			release: "true",
-			candidate: "false",
-		})),
-		requires: ["pane", "tab", "window"].map((n) => ({
-			run: "au-script-candidate",
-			value: `undo.answer.${n}`,
-			want: "true",
-		})),
-	},
-	{
-		id: "unbounded-zmx-queue",
-		text: "In 1.313's shell runs the quit after the cycles can miss its 30 s. 1.313's zmx lets each client's output queue grow without a limit, and while App Nap slows the app, which is not in front, the backlog grows until the guest's memory compressor takes a whole CPU. Diagnostic runs of the signed candidate ead963b4, which ships the same zmx, showed it: with a pane that prints without end the quit was missed in three of five runs, each time with that memory load, and without the pane or with App Nap off it was handled within 3.1 s in six of six. zmx bounds each output queue from 1aeb122c, and the same run on the candidate of b195df3a quit within 2.5 s in three of three, so a candidate quit after the cycles that times out has no cause and is a finding. A missed quit also happens with no held closed pane's terminal (c13-m2); the separate re-arm diagnostics do not isolate the effect of holding a terminal on quit time (BDF-app.kept-latest-pane).",
-		fails: [
-			{ run: "au-shell-release", value: "end.au-end-2", got: "quit-timeout" },
-		],
-		differs: [],
-	},
-	{
 		id: "launch-window-first-tab",
-		text: "Both apps bring a window back with its first tab selected when it is the window of the pane that sent the AppleScript and the quit, and keep the selected tab of a window that AppleScript's new window made. The au-layout probes, one run of each app in the guest with no undo, made two windows of two tabs with new window and new tab, each with its second tab selected; both apps saved -(l-w1) -*(l-t1) + -(layout) -*(l-ta) and restored -(l-w1) -*(l-t1) + -*(layout) -(l-ta). The candidate's saved layout here, two windows after the fixed undo, is one that 1.313's undo cannot make, because it joins the undone window to the pane's window as a tab. So the candidate's changed restore stands only with that saved layout, and 1.313's own restore is as saved.",
+		text: "The window of the pane that sent the AppleScript and the quit comes back with its first tab selected; a window that AppleScript's new window made keeps its selected tab. The restore stands as changed only with that saved layout and with that window's first tab selected.",
 		fails: [
 			{ run: "au-script-candidate", value: "saved.restored", got: "changed" },
-		],
-		differs: [
-			{ value: "saved.restored", release: "as saved", candidate: "changed" },
-			{ value: "saved.seen", release: JOINED_SAVED, candidate: FIRST_TAB_SEEN },
 		],
 		requires: [
 			{
 				run: "au-script-candidate",
 				value: "saved.windows",
-				want: SEPARATE_SAVED,
+				want: "-(me pane) -*(tab) + au-tab*(window)",
 			},
 			{
 				run: "au-script-candidate",
 				value: "saved.seen",
-				want: FIRST_TAB_SEEN,
+				want: "-*(me pane) -(tab) + au-tab*(window)",
 			},
 		],
-	},
-	{
-		id: "quit-request-without-applescript",
-		text: "With macos-applescript = false 1.313 refuses the quit request that macOS sends as an Apple event, so the run ends it by SIGKILL (BDF-app.quit-request-without-applescript). The candidate has the fix and quits; a candidate run that does not quit on that request is a finding.",
-		fails: [
-			{ run: "au-script-release", value: "end.au-end-4", got: "quit-timeout" },
-		],
-		differs: [],
 	},
 ];
 
@@ -841,38 +797,14 @@ class CauseTable {
 	private readonly used = new Set<object>();
 	constructor(private readonly causes: Cause[]) {}
 
-	private find<T extends object>(
-		entries: (c: Cause) => T[],
-		ok: (e: T) => boolean,
-	): string | null {
+	failing(run: string, value: string, got: string): string | null {
 		for (const c of this.causes)
-			for (const e of entries(c))
-				if (ok(e)) {
+			for (const e of c.fails)
+				if (e.run === run && e.value === value && e.got === got) {
 					this.used.add(e);
 					return c.id;
 				}
 		return null;
-	}
-
-	failing(run: string, value: string, got: string): string | null {
-		return this.find(
-			(c) => c.fails,
-			(e) => e.run === run && e.value === value && e.got === got,
-		);
-	}
-
-	differing(value: string, release: string, candidate: string): string | null {
-		const is = (want: string, got: string) =>
-			want === got ||
-			(want === "*" &&
-				got.split(" or ").every((x) => /^[0-9a-f]{12}$/.test(x)));
-		return this.find(
-			(c) => c.differs,
-			(e) =>
-				e.value === value &&
-				is(e.release, release) &&
-				is(e.candidate, candidate),
-		);
 	}
 
 	/** A value that a cause requires and a record of its run does not show. */
@@ -896,9 +828,8 @@ class CauseTable {
 
 	unused(): string[] {
 		return this.causes.flatMap((c) => {
-			const all = [...c.fails, ...c.differs];
-			if (all.length === 0) return [`cause ${c.id} names no result`];
-			return all
+			if (c.fails.length === 0) return [`cause ${c.id} names no result`];
+			return c.fails
 				.filter((e) => !this.used.has(e))
 				.map((e) => `cause ${c.id} is unused: ${e.value}`);
 		});
@@ -910,12 +841,7 @@ class CauseTable {
 const samePins = <T extends object>(got: T | null | undefined, want: T) =>
 	!!got && (Object.keys(want) as (keyof T)[]).every((k) => got[k] === want[k]);
 
-function standingFindings(
-	r: AutoRecord,
-	family: Family,
-	app: AppKind,
-	pins: Pins,
-): string[] {
+function standingFindings(r: AutoRecord, family: Family, pins: Pins): string[] {
 	const out: string[] = [];
 	if (r.kind !== AUTO_KIND || r.evidence !== "executed")
 		out.push("the record is not an executed automation run");
@@ -925,7 +851,7 @@ function standingFindings(
 		out.push("the run followed other steps");
 	if (!samePins(r.apps?.release, pins.release))
 		out.push("not the pinned release");
-	if (app === "candidate" && !samePins(r.apps?.candidate, pins.candidate))
+	if (!samePins(r.apps?.candidate, pins.candidate))
 		out.push("not the pinned candidate");
 	return out;
 }
@@ -1016,21 +942,11 @@ function askedFor(seen: Seen): string {
 	return [...new Set(asked)].sort().join(", ") || "none";
 }
 
-/** The developer tools dialog may open only in 1.313, and only for the requests that a cause names. */
-function dialogFindings(
-	r: AutoRecord,
-	app: AppKind,
-	causes: CauseTable,
-): string[] {
+function dialogFindings(r: AutoRecord): string[] {
 	const asked = askedFor(r.seen);
 	if (asked === "none" && at(r.seen, "au-closing", "installers") === "0")
 		return [];
-	const known =
-		app === "release" &&
-		causes.failing(r.id, "developer-tools.asked", asked) !== null;
-	return known
-		? []
-		: [`the developer tools dialog opened: asked for by ${asked}`];
+	return [`the developer tools dialog opened: asked for by ${asked}`];
 }
 
 /** The steps in which macOS kept the pane from its app: no fact can be read, and only an app with the release's team changes that. */
@@ -1085,7 +1001,7 @@ function recordFindings(
 ): string[] {
 	const run = AUTO_RUNS[r.id];
 	if (!run) return [`${r.id} is not a declared run`];
-	const out = standingFindings(r, run.family, run.app, pins);
+	const out = standingFindings(r, run.family, pins);
 	const blocked = blockedSteps(r.seen);
 	if (blocked.length > 0)
 		return [
@@ -1096,12 +1012,15 @@ function recordFindings(
 		...stepFindings(r, run.family),
 		...endFindings(r, run.family, causes),
 		...scriptFindings(r),
-		...conditionFindings(r, run.family, expectedExe(pins, run.app)),
-		...dialogFindings(r, run.app, causes),
+		...conditionFindings(r, run.family, expectedExe(pins, "candidate")),
+		...dialogFindings(r),
 	);
 	const values = valuesOf(run.family, r.seen);
 	if (canonicalLine(values) !== canonicalLine(r.values))
 		out.push("the values are not those of the observations");
+	for (const [value, want] of Object.entries(SHOWN[run.family]))
+		if (values[value] !== want)
+			out.push(`${value} is ${values[value] ?? "absent"}, not ${want}`);
 	for (const x of factsOf(run.family, judgedValues(values, r.seen))) {
 		if (!x.holds && causes.failing(r.id, x.value, x.got) === null)
 			out.push(`${x.value} is ${x.got}, not ${x.want}`);
@@ -1118,48 +1037,11 @@ export interface AutoFile {
 	text: string;
 }
 
-/**
- * Values of the `yen ide` facts that the ide-removal decision
- * (`rebuild/decisions.json`) dropped; records of earlier runs still hold them.
- */
-const RETIRED_VALUE = /^ide\./;
-
-const parse = (file: AutoFile): AutoRecord => {
-	const r = JSON.parse(file.text) as AutoRecord;
-	if (r.values)
-		r.values = Object.fromEntries(
-			Object.entries(r.values).filter(([k]) => !RETIRED_VALUE.test(k)),
-		);
-	return r;
-};
+const parse = (file: AutoFile) => JSON.parse(file.text) as AutoRecord;
 const nameOf = (file: AutoFile) => basename(file.path, ".json");
 /** Whether a file is a declared record of the run it names. */
 const declared = (file: AutoFile) =>
 	RECORDS[nameOf(file)]?.run === parse(file).id;
-
-/** The values that one app showed for a name in any of its runs, as one text. */
-const shown = (runs: Values[], name: string): string =>
-	[...new Set(runs.map((v) => v[name] ?? "absent"))].sort().join(" or ");
-
-/** 1.313 and the candidate by every value of each family, over all their runs. */
-function pairFindings(records: AutoRecord[], causes: CauseTable): string[] {
-	const of = (id: string) =>
-		records
-			.filter((r) => r.id === id && r.values)
-			.map((r) => judgedValues(r.values, r.seen));
-	return (["shell", "script"] as const).flatMap((family) => {
-		const a = of(`au-${family}-release`);
-		const b = of(`au-${family}-candidate`);
-		if (a.length === 0 || b.length === 0) return [];
-		const names = [...new Set([...a, ...b].flatMap(Object.keys))].sort();
-		return names.flatMap((n) => {
-			const [x, y] = [shown(a, n), shown(b, n)];
-			return x === y || causes.differing(n, x, y) !== null
-				? []
-				: [`${n} differs with no cause: ${x} in 1.313, ${y} in the candidate`];
-		});
-	});
-}
 
 function fileFindings(
 	file: AutoFile,
@@ -1191,7 +1073,6 @@ export function autoFindings(
 	pins: Pins,
 	forbid: string[],
 	causes: Cause[] = CAUSES,
-	decisions: Decision[] = [],
 ): string[] {
 	const table = new CauseTable(causes);
 	const names = files.map(nameOf);
@@ -1208,16 +1089,8 @@ export function autoFindings(
 	const records = files
 		.filter(declared)
 		.map((file) => ({ name: nameOf(file), record: parse(file) }));
-	out.push(
-		...pairFindings(
-			records.map((x) => x.record),
-			table,
-		),
-		...table.required(records),
-		...table.unused(),
-	);
-	if (rows !== autoRows(files, causes, rowsOf(rows), decisions))
-		out.push(`${AUTO_ROWS} is stale`);
+	out.push(...table.required(records), ...table.unused());
+	if (rows !== autoRows(files, causes)) out.push(`${AUTO_ROWS} is stale`);
 	return out;
 }
 
@@ -1230,31 +1103,10 @@ export function refreshed(file: AutoFile): AutoFile {
 	return { path: file.path, text: canonicalJson({ ...r, values }) };
 }
 
-/**
- * One row per run and fact (`guest-automation`, GAU), and each committed row
- * of a fact that a decision retired, carried as retired.
- */
-export function autoRows(
-	files: AutoFile[],
-	causes: Cause[] = CAUSES,
-	committed: Row[] = [],
-	decisions: Decision[] = [],
-): string {
-	const carried = carryRetiredRows({
-		set: AUTO_SET,
-		kind: "record",
-		fresh: freshRows(files, causes),
-		committed,
-		decisions,
-	});
-	if (carried.findings.length > 0)
-		throw new Error(carried.findings.map((f) => f.problem).join("; "));
-	return canonicalJsonl(carried.rows);
-}
-
-function freshRows(files: AutoFile[], causes: Cause[]): Row[] {
+/** One row per record and fact (`guest-automation`, GAU). */
+export function autoRows(files: AutoFile[], causes: Cause[] = CAUSES): string {
 	const table = new CauseTable(causes);
-	return files.flatMap((file): Row[] => {
+	const rows = files.flatMap((file): Row[] => {
 		const r = parse(file);
 		const run = AUTO_RUNS[r.id];
 		if (!run) return [];
@@ -1262,7 +1114,6 @@ function freshRows(files: AutoFile[], causes: Cause[]): Row[] {
 			id: rowId(ROW_PREFIX, `${nameOf(file)}.${x.value}`),
 			owner: OWNER,
 			evidence: "executed",
-			app: run.app,
 			cause: x.holds ? "none" : (table.failing(r.id, x.value, x.got) ?? "none"),
 			control: `${x.control}: ${x.control_got}`,
 			expected: x.want,
@@ -1274,12 +1125,7 @@ function freshRows(files: AutoFile[], causes: Cause[]): Row[] {
 			source: x.from,
 		}));
 	});
-}
-
-/** The committed GAU rows of a tree. */
-export function readAutoRows(root: string): Row[] {
-	const path = join(root, AUTO_ROWS);
-	return existsSync(path) ? rowsOf(readFileSync(path, "utf8")) : [];
+	return canonicalJsonl(rows);
 }
 
 /** The committed records of a tree. */
@@ -1318,14 +1164,7 @@ export function checkAuto(
 	const files = readAuto(root);
 	const path = join(root, AUTO_ROWS);
 	const rows = existsSync(path) ? readFileSync(path, "utf8") : "";
-	const findings = autoFindings(
-		files,
-		rows,
-		readPins(root),
-		forbid,
-		causes,
-		readDecisions(root),
-	);
+	const findings = autoFindings(files, rows, readPins(root), forbid, causes);
 	const failed = findings.length > 0;
 	return {
 		status: failed ? 1 : 0,

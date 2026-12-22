@@ -20,27 +20,6 @@ export interface Places {
 	ssh: string;
 }
 
-/** The commands both integrations wrap (12-commands: Integrated shells wrap). */
-export const WRAPPED = [
-	"btop",
-	"monitor",
-	"resources",
-	"fastfetch",
-	"fetch",
-	"fast",
-	"bios",
-	"browse",
-	"files",
-	"fm",
-	"yengit",
-	"lazygit",
-	"gitlazy",
-	"gityen",
-] as const;
-export const RETIRED = ["chat", "mail", "email", "calendar"] as const;
-/** The bundled tools a wrapper starts; each prints its version and ends. lazygit asks git for its version first, so the run's stand-ins come first on their PATH. */
-export const TOOLS = ["btop", "fastfetch", "lazygit", "browse"] as const;
-
 /**
  * What a shell says of itself at its first prompt, in the syntax bash 3.2 and
  * zsh share. It ends in the folder `sub`, so the next prompt reports a folder
@@ -49,13 +28,8 @@ export const TOOLS = ["btop", "fastfetch", "lazygit", "browse"] as const;
 export const shellFacts = (p: Places) => `_au_fn() {
   case "$(type "$1" 2> /dev/null)" in *function*) return 0 ;; *) return 1 ;; esac
 }
-_au_count() {
-  local n=0 w
-  for w in "$@"; do if _au_fn "$w"; then n=$((n + 1)); fi; done
-  echo "$n"
-}
 _au_facts() {
-  local label="\${PWD##*/}" bin="\${YEN_RESOURCES_DIR%/*}/bin" t rc login=0
+  local label="\${PWD##*/}" bin="\${YEN_RESOURCES_DIR%/*}/bin" rc login=0
   local out="${p.au}/out/shell-$label"
   if [ -n "\${ZSH_VERSION:-}" ]; then [[ -o login ]] && login=1; else shopt -q login_shell && login=1; fi
   {
@@ -64,10 +38,6 @@ _au_facts() {
     echo "surface=\${YEN_SURFACE_ID:-none}"
     echo "kind=\${ZSH_VERSION:+zsh}\${BASH_VERSION:+bash}"
     echo "login=$login"
-    echo "wrappers=$(_au_count ${WRAPPED.join(" ")})"
-    echo "retired=$(_au_count ${RETIRED.join(" ")})"
-    rc=none; if _au_fn chat; then chat > /dev/null 2>&1; rc=$?; fi
-    echo "retired_exit=$rc"
     if _au_fn y; then echo "y=yes"; else echo "y=no"; fi
     if _au_fn __yen_precmd || _au_fn _yen_precmd; then echo "hooks=yes"; else echo "hooks=no"; fi
     case ":$PATH:" in *":$bin:"*) echo "path=yes" ;; *) echo "path=no" ;; esac
@@ -75,12 +45,10 @@ _au_facts() {
     echo "version=\${TERM_PROGRAM_VERSION:-none}"
     infocmp -x "$TERM" > /dev/null 2>&1; echo "terminfo=$?"
     ( unset TERMINFO TERMINFO_DIRS; infocmp -x "$TERM" > /dev/null 2>&1; echo "terminfo_unset=$?" )
-    for t in ${TOOLS.join(" ")}; do
-      if _au_fn "$t"; then
-        ( PATH="${p.au}/stub:$PATH"; "$t" --version ) > "$out.$t" 2>&1 < /dev/null; rc=$?
-        echo "tool_$t=$rc|$(shasum -a 256 < "$out.$t" | cut -d' ' -f1)"
-      else echo "tool_$t=none|none"; fi
-    done
+    if _au_fn browse; then
+      browse --version > "$out.browse" 2>&1 < /dev/null; rc=$?
+      echo "browse=$rc|$(grep -c '^ *Version: ' "$out.browse")"
+    else echo "browse=none"; fi
   } > "$out.new"
   cd "$PWD/sub" && command mv "$out.new" "$out.txt"
 }
@@ -98,7 +66,7 @@ const runJob = (p: Places, folder: string) =>
  */
 export const bashProfile = (
 	p: Places,
-) => `export YEN_IDE_AUTO_CONTEXT=0 BASH_SILENCE_DEPRECATION_WARNING=1
+) => `export BASH_SILENCE_DEPRECATION_WARNING=1
 case "\${PWD##*/}" in
   bash-source) . "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash" ;;
   bash-init) eval "$("\${YEN_RESOURCES_DIR%/*}/bin/yen" init bash)" ;;
@@ -121,8 +89,7 @@ if [ -n "\${precmd_functions+x}" ]; then precmd_functions+=(_au_first); else PRO
  * shell facts for a `zsh-` folder, and the folder's job. Bracketed paste is
  * off, so text that AppleScript inputs ends a line as a typed one does.
  */
-export const zshRc = (p: Places) => `export YEN_IDE_AUTO_CONTEXT=0
-unset zle_bracketed_paste
+export const zshRc = (p: Places) => `unset zle_bracketed_paste
 [[ "\${PWD:t}" == zsh-init ]] && eval "$("\${YEN_RESOURCES_DIR:h}/bin/yen" init zsh)"
 ${sessionsRcFragment(p.se)}_yen_au_say() {
   local h; h=$(print -rn -- "$_yen_se_nonce" | /usr/bin/shasum -a 256)
@@ -183,14 +150,13 @@ kill "$load"
  * Ask `pane cwd` for its report of a folder with and without the pane's
  * identifier; a dry run prints the report and sends nothing. `python3`, `git`
  * and `swift` are programs of the run that write their name and fail as the
- * system's shims do on a Mac with no developer tools. The output keeps the
- * name `ide`, which is the step of the committed records.
+ * system's shims do on a Mac with no developer tools.
  */
 export const paneReportJob = (
 	p: Places,
 ) => `cd "${p.au}/proj" && project=$(pwd -P) || exit 1
 PATH="${p.au}/stub:$PATH"; export PATH
-out="${p.au}/out/ide"; : > "$out.new"
+out="${p.au}/out/pane"; : > "$out.new"
 report() {
   key=$1; shift
   rc=0; "$@" "${p.app}/Contents/Resources/bin/yen" pane cwd "$project" --dry-run > "$out-pane.out" 2> /dev/null < /dev/null || rc=$?

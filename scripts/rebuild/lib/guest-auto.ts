@@ -1,7 +1,7 @@
 // The steps of the automation runs (`_docs/16-rebuild.md` → Shells,
 // AppleScript and cycles in the guest) as data: one clone and one app per run,
 // and a fixed list of guest scripts that each print `key=value` markers and
-// end with their own name. 1.313 and the candidate get the same list.
+// end with their own name.
 //
 // No step sends a key, mouse or clipboard event, answers a dialog or changes a
 // privacy setting. A step signals only processes the run recorded.
@@ -50,7 +50,6 @@ import {
 } from "./guest-sessions";
 import {
 	APP_EXECUTABLE,
-	type AppKind,
 	type EndMethod,
 	STAGE_DIR,
 	SV_DIR,
@@ -66,15 +65,10 @@ export const PLACES: Places = {
 };
 
 export type Family = "shell" | "script";
-/** A settled count that keeps a pane is judged over three runs of each app, so each shell run has three records. */
-export const AUTO_RUNS: Record<
-	string,
-	{ family: Family; app: AppKind; repeats: number }
-> = {
-	"au-shell-release": { family: "shell", app: "release", repeats: 3 },
-	"au-shell-candidate": { family: "shell", app: "candidate", repeats: 3 },
-	"au-script-release": { family: "script", app: "release", repeats: 1 },
-	"au-script-candidate": { family: "script", app: "candidate", repeats: 1 },
+/** A settled count that keeps a pane is judged over three runs, so the shell run has three records. */
+export const AUTO_RUNS: Record<string, { family: Family; repeats: number }> = {
+	"au-shell-candidate": { family: "shell", repeats: 3 },
+	"au-script-candidate": { family: "script", repeats: 1 },
 };
 
 /** The record name of one repeat of a run: `<run>`, or `<run>-<n>` for a run with repeats. */
@@ -687,7 +681,7 @@ const shellSteps = (): GuestStep[] => [
 	launch(1, "bash-plain"),
 	s("au-open-bash", openScript("bash", BASH_LAUNCH.slice(1))),
 	s("au-shells-bash", shellsScript("bash", BASH_LAUNCH), 1200),
-	result("ide", 10),
+	result("pane", 10),
 	result("resize-off", 10),
 	s("au-end-shells", endShellsScript(BASH_LAUNCH)),
 	end(1, "quit"),

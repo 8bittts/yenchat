@@ -773,23 +773,16 @@
 		{
 			"description": "One row per committed record and fact of the shell, AppleScript and cycle runs in the guest of the Phase 5 box (scripts/rebuild/13-guest-automation.ts).",
 			"enums": {
-				"app": [
-					"candidate",
-					"release"
-				],
 				"result": [
 					"fails",
 					"holds"
 				],
 				"run": [
 					"au-script-candidate",
-					"au-script-release",
-					"au-shell-candidate",
-					"au-shell-release"
+					"au-shell-candidate"
 				]
 			},
 			"fields": [
-				"app",
 				"cause",
 				"control",
 				"expected",
