@@ -44,28 +44,29 @@
 @@ -86 +83 @@
 -                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
 +                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
-@@ -89 +86 @@
+@@ -89 +86,2 @@
 -            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2), y: screen.visibleFrame.height - window.frame.width)
-+            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2), y: screen.visibleFrame.maxY - size.height)
-@@ -94 +91 @@
++            // No edge to slide from, so the window only fades.
++            return finalOrigin(for: size, on: screen)
+@@ -94 +92 @@
 -    func finalOrigin(for window: NSWindow, on screen: NSScreen) -> CGPoint {
 +    func finalOrigin(for size: NSSize, on screen: NSScreen) -> CGPoint {
-@@ -98,2 +95,2 @@
+@@ -98,2 +96,2 @@
 -                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2),
 -                y: screen.visibleFrame.maxY - window.frame.height)
 +                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2),
 +                y: screen.visibleFrame.maxY - size.height)
-@@ -103 +100 @@
+@@ -103 +101 @@
 -                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2),
 +                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2),
-@@ -109 +106 @@
+@@ -109 +107 @@
 -                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
 +                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
-@@ -113,2 +110,2 @@
+@@ -113,2 +111,2 @@
 -                x: screen.visibleFrame.maxX - window.frame.width,
 -                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
 +                x: screen.visibleFrame.maxX - size.width,
 +                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
-@@ -117 +114 @@
+@@ -117 +115 @@
 -            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2), y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
 +            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2), y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))

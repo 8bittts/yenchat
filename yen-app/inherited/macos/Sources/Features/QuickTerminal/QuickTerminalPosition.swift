@@ -83,7 +83,8 @@ enum QuickTerminalPosition: String {
                 y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
 
         case .center:
-            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2), y: screen.visibleFrame.maxY - size.height)
+            // No edge to slide from, so the window only fades.
+            return finalOrigin(for: size, on: screen)
         }
     }
 

@@ -429,7 +429,7 @@ Codex hooks expose only the session `cwd`, so Codex agents do not report a workt
 Upstream ships no default binding, and the YEN default carries no global flag, so a default config installs no global event tap and asks for no Accessibility access.
 Settings > Shortcuts > Open Quick Terminal from Any App writes the `global:` keybind line that makes it work from any app, and a user can write that line by hand; YEN installs the tap only when Accessibility is already granted, checks again each time YEN becomes active, and never prompts at launch.
 Restorable state is versioned and persists the focused surface, split tree, per-display native frames, pane labels and remote panes.
-Its slide stays on its own display: when the start point lies on another display, it only fades in and out in place.
+Its slide stays on its own display: when the start point lies on another display, and at the center, it only fades in and out in place.
 By default it hides when the keyboard goes to another app, window or display, and follows when its own display changes Space.
 The space around its panes has the color a terminal window has there (`BaseTerminalController.preferredBackgroundColor`).
 
