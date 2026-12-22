@@ -250,12 +250,13 @@ struct TokenUsageIndexTests {
         }
         try Data(([100,100,110,105,9].map(cumulative).joined(separator: "\n") + "\n").utf8).write(to: codex)
         let grok = TokenTool.grok.root(home: home).appendingPathComponent("updates.jsonl")
+        // Reasoning is part of the output, so the turn's own total is input plus output.
         let turn = """
-        {"_meta":{"agentTimestampMs":\(Int(instant.timeIntervalSince1970 * 1000)),"eventId":"x"},"params":{"update":{"sessionUpdate":"turn_completed","usage":{"modelUsage":{"one":{"inputTokens":12,"cachedReadTokens":4,"outputTokens":8,"reasoningTokens":1}}}}}}
+        {"_meta":{"agentTimestampMs":\(Int(instant.timeIntervalSince1970 * 1000)),"eventId":"x"},"params":{"update":{"sessionUpdate":"turn_completed","usage":{"modelUsage":{"one":{"inputTokens":12,"cachedReadTokens":4,"outputTokens":8,"reasoningTokens":1,"totalTokens":20}}}}}}
         """
         try Data((turn + "\n" + turn + "\n").utf8).write(to: grok)
         let counts = try index.read(now: instant, tools: tools)
-        #expect(counts == [.claude: 27, .codex: 120, .grok: 21])
+        #expect(counts == [.claude: 27, .codex: 120, .grok: 20])
         let append = try FileHandle(forWritingTo: claude)
         try append.seekToEnd()
         try append.write(contentsOf: Data([10]))
