@@ -374,6 +374,7 @@
 					"long-quit",
 					"new-tab-ephemeral",
 					"not-adopted",
+					"old-dead-socket-removed",
 					"own-session",
 					"owner-rewritten",
 					"pane-clear-and-usage",
@@ -396,8 +397,6 @@
 					"shell",
 					"split-windows",
 					"stale-cleared",
-					"stale-not-live",
-					"stale-parity",
 					"suggest-hidden-builtin",
 					"suggest-list-baseline",
 					"timed-end",
@@ -411,7 +410,8 @@
 					"working-directory",
 					"wrapped-rows",
 					"wrapper-browse",
-					"xtversion"
+					"xtversion",
+					"young-dead-socket-kept"
 				],
 				"result": [
 					"fails",

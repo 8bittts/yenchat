@@ -394,18 +394,18 @@ export function copiesOf(kv: Markers): CopiesSeen {
 	};
 }
 
-/** Each app's listing of the stale socket. */
+/** The listings of a dead session's socket, new and a minute old. */
 export function staleOf(kv: Markers): {
-	release: StaleListing;
-	candidate: StaleListing;
+	young: StaleListing;
+	old: StaleListing;
 } {
-	const listing = (app: string): StaleListing => ({
-		exit: num(kv.get(`stale_${app}_exit`)),
-		state: word(kv.get(`stale_${app}_state`)),
-		output_sha256: digest(kv.get(`stale_${app}_sha256`)) ?? "none",
-		socket_after: word(kv.get(`stale_${app}_socket`)),
+	const listing = (when: string): StaleListing => ({
+		age: num(kv.get(`stale_${when}_age`)),
+		exit: num(kv.get(`stale_${when}_exit`)),
+		state: word(kv.get(`stale_${when}_state`)),
+		socket_after: word(kv.get(`stale_${when}_socket`)),
 	});
-	return { release: listing("release"), candidate: listing("candidate") };
+	return { young: listing("young"), old: listing("old") };
 }
 
 /** The labels of the CLI contract script's checks that the plan reads. */

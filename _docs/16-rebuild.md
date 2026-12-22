@@ -635,7 +635,7 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 - The judges run again every time, because a new record can change what they find.
 - To end it early, make a file named `stop` in the work folder; it finishes the step that runs.
 - After a run was killed, delete the clone it left on the guest's host, because the next run refuses a clone that exists.
-- When `se-cli-contracts` and its control have records, remove both from `AWAITING` in `lib/guest-sessions-plan.ts`, or `tests/294` fails.
+- When a run of `AWAITING` in `lib/guest-sessions-plan.ts` and its control have records, remove both from that list, or `tests/294` fails.
 
 ### One sitting at the guest's screen
 

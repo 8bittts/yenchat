@@ -280,8 +280,8 @@ const ops = (start: AppKind, control = false): SessionPlan => ({
 /**
  * The loopback SSH fixture (`_docs/09-quality.md` → Loopback SSH Peer): the
  * loopback script with the candidate's bundled CLI and zmx against an sshd
- * the guest's user starts on 127.0.0.1, then a stale socket listed by both
- * apps' CLIs. No pane, no launch and no Apple event.
+ * the guest's user starts on 127.0.0.1, then a dead session's socket listed
+ * new and a minute old. No pane, no launch and no Apple event.
  */
 const loopback = (control = false): SessionPlan => ({
 	family: "loopback",
@@ -631,9 +631,18 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 export const CODED =
 	"coded and tested in the desk slice; waits for its first guest run";
 export const AWAITING: Record<string, string> = Object.fromEntries(
-	["se-cli-contracts", "se-cli-contracts-control"].map((run) => [
-		run,
-		"the command set of 2.000 replaced the one its earlier record judged; waits for a run of the new signed candidate",
+	[
+		[
+			"se-cli-contracts",
+			"the command set of 2.000 replaced the one its earlier record judged; waits for a run of the new signed candidate",
+		],
+		[
+			"se-cli-loopback",
+			"the rule of 2.000 for a dead session's socket replaced the comparison its earlier record judged; waits for a run of the new signed candidate",
+		],
+	].flatMap(([run, reason]) => [
+		[run, reason],
+		[`${run}-control`, reason],
 	]),
 );
 
@@ -778,7 +787,11 @@ export const FAMILY_FACTS: Record<Family, readonly string[]> = {
 		"reaper-off",
 		"long-path-ephemeral",
 	],
-	loopback: [...Object.keys(LOOPBACK_FACTS), "stale-not-live", "stale-parity"],
+	loopback: [
+		...Object.keys(LOOPBACK_FACTS),
+		"young-dead-socket-kept",
+		"old-dead-socket-removed",
+	],
 	reaper: ["not-adopted", "long-quit", "restarted"],
 	build: ["listed", "attached", "killed", "copy-kept", "unnamed-deleted"],
 	cli: Object.keys(CLI_FACTS),
@@ -857,16 +870,16 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	// signs in (0, not 11); the jump case goes through the jump host that
 	// refuses the key (16, not 0); no session is started, so none is listed
 	// and none can come back; the id the attach asks for has a live session,
-	// so its socket exists; and the candidate's stale socket keeps its daemon,
-	// so it lists live and its listing differs from 1.313's.
+	// so its socket exists; and the daemon behind the dead session's socket
+	// lives, so both listings show a live session and the old socket stays.
 	loopback: [
 		["run", "failure-classes"],
 		["run", "user-config"],
 		["run", "list-detached"],
 		["run", "reattach"],
 		["run", "attach-never-creates"],
-		["run", "stale-not-live"],
-		["run", "stale-parity"],
+		["run", "young-dead-socket-kept"],
+		["run", "old-dead-socket-removed"],
 	],
 	// Fixed before the first run: the quit lasts less than three intervals,
 	// so observation goes on and the orphan ends sooner than a grace after

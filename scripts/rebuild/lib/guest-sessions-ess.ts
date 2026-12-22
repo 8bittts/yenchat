@@ -129,7 +129,9 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		by: loop("failure-classes", "user-config", "list-detached", "reattach"),
 	},
 	"ESS-remote-attach-never-creates": { by: loop("attach-never-creates") },
-	"ESS-stale-socket-parity": { by: loop("stale-parity", "stale-not-live") },
+	"ESS-dead-session-socket": {
+		by: loop("young-dead-socket-kept", "old-dead-socket-removed"),
+	},
 	// Judged by the reaper runs, at the interval and grace scaled by ruling 2.
 	"ESS-reaper-ends-orphans-after-grace": {
 		by: [{ run: REAPER, facts: ["restarted", "long-quit"] }, REAPER_CONTROL],

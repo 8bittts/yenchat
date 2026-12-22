@@ -21,7 +21,7 @@ export const ZMX_STATE = ".local/state/yen/zmx";
 export const PANE_WAIT_SECONDS = 60;
 /** The longest one command may take inside a pane shell. */
 export const COMMAND_WAIT_SECONDS = 25;
-/** A listing that runs past this many seconds is ended and counts as hung (ESS-stale-socket-parity: 10 s). */
+/** A listing that runs past this many seconds is ended and counts as hung (ESS-dead-session-socket: 10 s). */
 export const STALE_LIST_SECONDS = 10;
 
 const LABEL = /^[a-z][a-z0-9-]{0,20}$/;
@@ -1091,55 +1091,52 @@ echo "marker=se-loopback"
 }
 
 /**
- * List a socket whose daemon was killed with each app's own CLI, in a home of
- * its own per app: a session started by that bundle's zmx, its build record
- * naming the digest copy as the app writes it, then the daemon ended by its
- * recorded PID. The control keeps the candidate's daemon, so its socket is
- * live. Each listing runs under a limit; the output is digested with the
- * session's UUID and start time replaced.
+ * List the socket of a session whose daemon was ended by its recorded PID with
+ * the candidate's own CLI, in a home of its own: a session started by the
+ * bundled zmx, its build record naming the digest copy as the app writes it.
+ * The first listing finds the socket new, the second finds it a minute old. The
+ * control keeps the daemon until both are done, so its socket is live. Each
+ * listing runs under a limit.
  */
 export function staleListScript(control: boolean): string {
-	const one = (app: "release" | "candidate", keep: boolean) =>
-		`stale_one ${app} "${STAGE_DIR}/${app}/YEN.app" ${keep ? 1 : 0}`;
+	const end = "end_session\n";
 	return `set -e
 ${IN_PLACE_UNLAUNCHED}
-stale_one() {
-  app=$1; bundle=$2; keep=$3
-  H="${SE_DIR}/stale-$app"; Z="$H/${ZMX_STATE}"; W="${SE_DIR}/stale-work"
-  mkdir -p "$Z/bin" "$W"
-  chmod 700 "$Z" "$Z/bin"
-  B="$bundle/Contents/Resources/bin"
-  test -x "$B/zmx" && test -x "$B/yen"
-  d=$(shasum -a 256 < "$B/zmx" | cut -c1-16)
-  cp "$B/zmx" "$Z/bin/zmx-$d"
-  u=$(uuidgen)
-  n=$((6000 + $(od -An -N1 -tu1 /dev/urandom | tr -d ' ')))
-  (cd "$W" && env -i PATH=/usr/bin:/bin HOME="$H" ZMX_DIR="$Z" ZMX_DIR_MODE=0700 perl -e 'alarm 20; exec @ARGV' "$Z/bin/zmx-$d" run "$u" -d exec /bin/sleep "$n" < /dev/null > /dev/null 2>&1)
-  s=""; i=0
-  while [ -z "$s" ] && [ $i -lt 40 ]; do s=$(ps -axo pid=,args= | awk -v n="$n" '$2 == "/bin/sleep" && $3 == n { print $1; exit }'); [ -n "$s" ] || sleep 0.25; i=$((i+1)); done
-  test -n "$s"
-  daemon=$(ps -o ppid= -p "$s" | tr -d ' ')
-  case "$(basename -- "$(ps -o comm= -p "$daemon")")" in zmx|zmx-????????????????) ;; *) exit 1 ;; esac
-  printf '%s\\n' "$Z/bin/zmx-$d" > "$Z/$u.zmx"
-  end_session() {
-    kill -KILL "$daemon" 2> /dev/null || true
-    i=0; while kill -0 "$daemon" 2> /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
-    kill "$s" 2> /dev/null || true
-  }
-  [ "$keep" = 1 ] || end_session
-  echo "stale_\${app}_daemon=$(kill -0 "$daemon" 2> /dev/null && echo alive || echo gone)"
-  echo "stale_\${app}_socket_before=$([ -S "$Z/$u" ] && echo socket || echo absent)"
-  O="${SE_DIR}/stale-$app.txt"
+H="${SE_DIR}/stale"; Z="$H/${ZMX_STATE}"; W="${SE_DIR}/stale-work"
+mkdir -p "$Z/bin" "$W"
+chmod 700 "$Z" "$Z/bin"
+B="${STAGE_DIR}/candidate/YEN.app/Contents/Resources/bin"
+test -x "$B/zmx" && test -x "$B/yen"
+d=$(shasum -a 256 < "$B/zmx" | cut -c1-16)
+cp "$B/zmx" "$Z/bin/zmx-$d"
+u=$(uuidgen)
+n=$((6000 + $(od -An -N1 -tu1 /dev/urandom | tr -d ' ')))
+(cd "$W" && env -i PATH=/usr/bin:/bin HOME="$H" ZMX_DIR="$Z" ZMX_DIR_MODE=0700 perl -e 'alarm 20; exec @ARGV' "$Z/bin/zmx-$d" run "$u" -d exec /bin/sleep "$n" < /dev/null > /dev/null 2>&1)
+s=""; i=0
+while [ -z "$s" ] && [ $i -lt 40 ]; do s=$(ps -axo pid=,args= | awk -v n="$n" '$2 == "/bin/sleep" && $3 == n { print $1; exit }'); [ -n "$s" ] || sleep 0.25; i=$((i+1)); done
+test -n "$s"
+daemon=$(ps -o ppid= -p "$s" | tr -d ' ')
+case "$(basename -- "$(ps -o comm= -p "$daemon")")" in zmx|zmx-????????????????) ;; *) exit 1 ;; esac
+printf '%s\\n' "$Z/bin/zmx-$d" > "$Z/$u.zmx"
+end_session() {
+  kill -KILL "$daemon" 2> /dev/null || true
+  i=0; while kill -0 "$daemon" 2> /dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+  kill "$s" 2> /dev/null || true
+}
+list_socket() {
+  O="${SE_DIR}/stale-$1.txt"
+  m=$(stat -f %m "$Z/$u" 2> /dev/null || true)
+  echo "stale_$1_age=$([ -n "$m" ] && echo $(($(date +%s) - m)) || echo none)"
   rc=0
   env -i PATH=/usr/bin:/bin HOME="$H" perl -e 'alarm ${STALE_LIST_SECONDS}; exec @ARGV or exit 127' "$B/yen" sessions list --porcelain < /dev/null > "$O" 2> "$O.err" || rc=$?
-  echo "stale_\${app}_exit=$rc"
-  echo "stale_\${app}_state=$(awk -F'\t' -v id="$u" '$1 == id { print $2; f = 1 } END { if (!f) print "absent" }' "$O")"
-  echo "stale_\${app}_sha256=$(awk -F'\t' -v OFS='\t' -v id="$u" '$1 == id { $1 = "<uuid>"; if ($3 != "-") $3 = "<t>" } { print }' "$O" | shasum -a 256 | cut -d' ' -f1)"
-  echo "stale_\${app}_socket=$([ -S "$Z/$u" ] && echo socket || echo absent)"
-  [ "$keep" = 0 ] || end_session
+  echo "stale_$1_exit=$rc"
+  echo "stale_$1_state=$(awk -F'\t' -v id="$u" '$1 == id { print $2; f = 1 } END { if (!f) print "absent" }' "$O")"
+  echo "stale_$1_socket=$([ -S "$Z/$u" ] && echo socket || echo absent)"
 }
-${one("release", false)}
-${one("candidate", control)}
-echo "marker=se-stale"
+${control ? "" : end}touch -c "$Z/$u"
+list_socket young
+touch -c -t "$(date -v-1M +%Y%m%d%H%M.%S)" "$Z/$u"
+list_socket old
+${control ? end : ""}echo "marker=se-stale"
 `;
 }

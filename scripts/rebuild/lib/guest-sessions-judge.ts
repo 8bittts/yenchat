@@ -149,13 +149,13 @@ export interface LoopbackCheck {
 	expected: string;
 }
 
-/** One app's CLI listing a socket whose daemon was killed. */
+/** The candidate's CLI listing a socket whose daemon was killed. */
 export interface StaleListing {
+	/** The socket's age in seconds when the listing began. */
+	age: number | null;
 	exit: number | null;
 	/** The session's state in the listing, or `absent`. */
 	state: string;
-	/** The listing with the session's UUID and start time replaced. */
-	output_sha256: string;
 	/** Whether the socket was still there after the listing. */
 	socket_after: string;
 }
@@ -164,7 +164,7 @@ export interface StaleListing {
 export interface LoopbackSeen extends InPlace {
 	exit: number | null;
 	checks: Record<string, LoopbackCheck>;
-	stale: { release: StaleListing; candidate: StaleListing } | null;
+	stale: { young: StaleListing; old: StaleListing } | null;
 }
 
 /** What the CLI contract step saw: each check's value by label. */
@@ -1055,10 +1055,17 @@ const judgeOps: Judge = (r, plan) => [
 
 // ---- the loopback SSH fixture ----
 
-/** A listing state that is a live session (01-architecture: attached or detached). */
-const LIVE_STATES = ["attached", "detached"];
-/** The listing never started (126, 127) or ran past its limit (SIGALRM, 142). */
-const NOT_LISTED = [126, 127, 142];
+/** A refused socket younger than this may be a session that is starting, so a listing keeps it (01-architecture → the listing helper). */
+const STARTING_SECONDS = 10;
+
+/** The listing ended well and names the session as one that did not answer. */
+const listedDead = (x: StaleListing | undefined) =>
+	x?.exit === 0 && x.state === "unreachable";
+
+const listingText = (x: StaleListing | undefined) =>
+	x === undefined
+		? "no listing"
+		: `${x.age ?? "unknown"} s old, exit ${x.exit ?? "none"}, ${x.state}, socket after ${x.socket_after}`;
 
 const checkText = (c: LoopbackCheck | undefined) =>
 	c === undefined ? "missing" : c.actual === "" ? "empty" : c.actual;
@@ -1082,8 +1089,6 @@ const judgeLoopback: Judge = (r) => {
 	const l = r.loopback ?? null;
 	const fact = facts("run", "loopback");
 	const s = l?.stale ?? null;
-	const listed = (x: StaleListing) =>
-		x.exit !== null && !NOT_LISTED.includes(x.exit);
 	return [
 		...Object.entries(LOOPBACK_FACTS).map(([name, checks]) =>
 			fact(
@@ -1097,25 +1102,18 @@ const judgeLoopback: Judge = (r) => {
 			),
 		),
 		fact(
-			"stale-not-live",
-			s !== null &&
-				!LIVE_STATES.includes(s.release.state) &&
-				!LIVE_STATES.includes(s.candidate.state),
-			s
-				? `1.313 ${s.release.state}, candidate ${s.candidate.state}`
-				: "no listing",
+			"young-dead-socket-kept",
+			listedDead(s?.young) &&
+				(s?.young.age ?? Number.NaN) < STARTING_SECONDS &&
+				s?.young.socket_after === "socket",
+			listingText(s?.young),
 		),
 		fact(
-			"stale-parity",
-			s !== null &&
-				listed(s.release) &&
-				listed(s.candidate) &&
-				s.release.exit === s.candidate.exit &&
-				s.release.output_sha256 === s.candidate.output_sha256 &&
-				s.release.socket_after === s.candidate.socket_after,
-			s
-				? `exit ${s.release.exit ?? "none"} and ${s.candidate.exit ?? "none"}, listing ${s.release.output_sha256 === s.candidate.output_sha256 ? "equal" : "differs"}, socket after ${s.release.socket_after} and ${s.candidate.socket_after}`
-				: "no listing",
+			"old-dead-socket-removed",
+			listedDead(s?.old) &&
+				(s?.old.age ?? Number.NaN) >= STARTING_SECONDS &&
+				s?.old.socket_after === "absent",
+			listingText(s?.old),
 		),
 	];
 };
