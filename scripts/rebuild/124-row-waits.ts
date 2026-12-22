@@ -16,7 +16,6 @@ import { canonicalJson } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, git, REPO_ROOT } from "./lib/host";
 import {
-	exemptionWrite,
 	NATIVE_RECORD,
 	nativeRecord,
 	rowWaitFindings,
@@ -37,7 +36,7 @@ function main(): void {
 	const writes = waitWrites(REPO_ROOT);
 	const rows = writes.flatMap((w) => w.rows);
 	const findings = rowWaitFindings(rows, REPO_ROOT);
-	for (const { path, text } of [...writes, exemptionWrite(REPO_ROOT)]) {
+	for (const { path, text } of writes) {
 		if (!process.argv.includes("--check")) writeChecked(path, text);
 		else if (readFileSync(join(REPO_ROOT, path), "utf8") !== text)
 			findings.push(

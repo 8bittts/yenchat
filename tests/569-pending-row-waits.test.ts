@@ -3,10 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
 import {
-	exemptionWrite,
 	laneSuites,
 	nativeRecord,
-	RETIRED,
 	RULINGS,
 	type Ruling,
 	rowWaitFindings,
@@ -14,7 +12,6 @@ import {
 	runWaits,
 	testFindings,
 	waitFindings,
-	waitRows,
 	waitWrites,
 } from "../scripts/rebuild/lib/row-waits";
 
@@ -36,7 +33,7 @@ const row: Row = {
 
 describe("the committed rows", () => {
 	test("are what the table gives", () => {
-		for (const { path, text } of [...writes, exemptionWrite(root)])
+		for (const { path, text } of writes)
 			expect(readFileSync(join(root, path), "utf8") === text, path).toBe(true);
 	});
 
@@ -111,14 +108,6 @@ describe("a wait that nothing can end is a finding", () => {
 			),
 		).toHaveLength(1);
 	});
-});
-
-test("a retired row is deleted, and no other table still judges it", () => {
-	const old = Object.keys(RETIRED).map((id) => ({ ...row, id }));
-	expect(old.length).toBeGreaterThan(0);
-	expect(waitRows(old, null)).toEqual([]);
-	const judged = { ...RULINGS, ...runWaits() };
-	expect(old.filter((r) => r.id in judged)).toEqual([]);
 });
 
 describe("the outcome of a ruling", () => {

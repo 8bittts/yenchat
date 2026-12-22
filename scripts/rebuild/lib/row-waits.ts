@@ -676,44 +676,6 @@ export const RULINGS: Record<string, Ruling> = {
 	...INVENTORY,
 };
 
-export interface Retired {
-	class: "continuity" | "removed-feature";
-	/** What still checks the behavior, or why 2.000 has none. */
-	covers: string;
-	/** The universe item that only this row cited, and why it states no contract. */
-	exempts?: { item: string; owner: string; reason: string };
-}
-
-/** Rows that promise nothing to a user of 2.000. The generator deletes them. */
-export const RETIRED: Record<string, Retired> = {
-	"EWS-key-latency": {
-		class: "continuity",
-		covers:
-			"It compared the key latency with 1.313 and set no budget; the script stays as a measuring tool.",
-		exempts: {
-			item: "EMC-34-measure-key-latency.swift",
-			owner: "_docs/09-quality.md",
-			reason:
-				"A manual measuring tool with no budget to pass; it states no contract of the app.",
-		},
-	},
-	"IAC-custom-app-icon": {
-		class: "removed-feature",
-		covers:
-			"2.000 ships one app icon; the feature table in _docs/04-security.md records the opt-out.",
-	},
-	"IAC-dock-tile": {
-		class: "removed-feature",
-		covers:
-			"2.000 has no Dock tile plug-in; tests/360-dock-tile-removal.test.ts and scripts/05-detect-failures.sh refuse one.",
-	},
-	"IAC-engine-build-graph": {
-		class: "continuity",
-		covers:
-			"Its list of inputs was the 1.313 tree; 86-build-root.ts and 87 check the inputs of the candidate.",
-	},
-};
-
 /** Text of rows that another generator judges. */
 const TEXT: Record<string, NonNullable<Ruling["text"]>> = {
 	"EPV-artifact-fingerprints": {
@@ -904,8 +866,7 @@ export function ruled(
 /** One set's rows with every ruling applied and each pending row's wait. */
 export function waitRows(rows: Row[], native: NativeRecord | null): Row[] {
 	const others = runWaits();
-	const kept = rows.filter((r) => !(String(r.id) in RETIRED));
-	return kept.map((row) => {
+	return rows.map((row) => {
 		const id = String(row.id);
 		const ruling = RULINGS[id];
 		if (ruling) return ruled(row, ruling, native);
@@ -947,33 +908,6 @@ const readRows = (path: string): Row[] =>
 		.trim()
 		.split("\n")
 		.map((l) => JSON.parse(l) as Row);
-
-/** The exemptions with one for each item that only a retired row cited. */
-function exemptions(rows: Row[]): Row[] {
-	const own: Row[] = Object.values(RETIRED).flatMap(({ exempts }) =>
-		exempts
-			? [
-					{
-						...exempts,
-						id: `EXM-${exempts.item}`,
-						evidence: "source-inspected",
-						exemption: "no-contract",
-					},
-				]
-			: [],
-	);
-	const ids = new Set(own.map((r) => r.id));
-	return [...rows.filter((r) => !ids.has(r.id)), ...own];
-}
-
-/** The exemption set as the table gives it. */
-export function exemptionWrite(root: string): { path: string; text: string } {
-	const path = "rebuild/rows/entry-exemptions.jsonl";
-	return {
-		path,
-		text: canonicalJsonl(exemptions(readRows(join(root, path)))),
-	};
-}
 
 /** Each rows file of `WAIT_SETS` as the table gives it. */
 export function waitWrites(
