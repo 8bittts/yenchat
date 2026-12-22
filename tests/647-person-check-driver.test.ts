@@ -124,6 +124,20 @@ describe("the driver acts only on the copy", () => {
 		expect(close).toThrow("PATH-TELL");
 	});
 
+	test("a picture is taken only of a window that the copy has now", () => {
+		const copy = {
+			status: () => ({ windows: [{ id: 5 }] }),
+			// A picture that nothing refused ends here, so no run of this test takes one.
+			get work(): string {
+				throw new Error("a picture was started");
+			},
+		};
+		const shot = (id: number) => () =>
+			Copy.prototype.shot.call(copy, id, "one");
+		expect(shot(5)).toThrow("a picture was started");
+		for (const id of [0, 6]) expect(shot(id)).toThrow("no window of the copy");
+	});
+
 	test("a copy that ended by itself did not quit", async () => {
 		const copy = { pid: 7, target: {}, running: () => [] };
 		const stopped_by = await Copy.prototype.quit.call(copy);
