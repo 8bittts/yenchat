@@ -275,7 +275,10 @@ answer = function() return "" end
 Command = setmetatable({ PIPED = 1 }, { __call = function(_, name)
   local words = { name }
   local c = {}
-  function c:arg(word) words[#words + 1] = word; return self end
+  function c:arg(word)
+    for _, w in ipairs(type(word) == "table" and word or { word }) do words[#words + 1] = tostring(w) end
+    return self
+  end
   function c:stdout() return self end
   function c:stderr() return self end
   function c:output()
@@ -293,12 +296,12 @@ describe("a preview that a helper draws", () => {
 		"/a.mp4": "run yen-vidthumb /a.mp4 /cache --max-width 800 --max-height 600",
 		"/a.pdf":
 			"run yen-pdfthumb /a.pdf /cache --page 0 --max-width 800 --max-height 600",
-		"/a.svg": "run yen-svgthumb /a.svg /cache.png --max-dimension 800",
+		"/a.svg": "run yen-svgthumb /a.svg /cache --max-dimension 800",
 	};
 	const CASES = [
-		["video-native", "/a.mp4", "/cache"],
-		["pdf-native", "/a.pdf", "/cache"],
-		["svg-native", "/a.svg", "/cache.png"],
+		["video-native", "/a.mp4"],
+		["pdf-native", "/a.pdf"],
+		["svg-native", "/a.svg"],
 	] as const;
 	/** What each peek of `path` at these skips does; `before` runs ahead of the first. */
 	const peeks = (name: string, path: string, before: string, skips = [0]) =>
@@ -312,31 +315,28 @@ ${before}
 ${skips.map((s) => `peek(${s})`).join("\n")}`)
 			.trimEnd()
 			.split("\n");
-	const renders = (cache: string) =>
-		`answer = function(line) if line:find("/cache") then stats["${cache}"] = { len = 9 } end; return "12" end`;
+	const RENDERS =
+		'answer = function() stats["/cache"] = { len = 9 }; return "" end';
 
-	for (const [name, path, cache] of CASES) {
+	for (const [name, path] of CASES) {
 		test(`${name} renders at the pane's preview size, once, and shows the image`, () => {
-			expect(peeks(name, path, renders(cache), [0, 0])).toEqual([
+			expect(peeks(name, path, RENDERS, [0, 0])).toEqual([
 				RENDER[path],
-				`show ${cache}`,
-				`show ${cache}`,
+				"show /cache",
+				"show /cache",
 			]);
 		});
 
 		test(`${name} renders again over an empty image`, () => {
-			const before = `stats["${cache}"] = { len = 0 }\n${renders(cache)}`;
-			expect(peeks(name, path, before)).toEqual([
-				RENDER[path],
-				`show ${cache}`,
-			]);
+			const before = `stats["/cache"] = { len = 0 }\n${RENDERS}`;
+			expect(peeks(name, path, before)).toEqual([RENDER[path], "show /cache"]);
 		});
 
 		test(`${name} shows the helper's error and no image when the render fails`, () => {
 			const out = peeks(
 				name,
 				path,
-				'answer = function(line) if line:find("/cache") then return "", "bad file" end; return "12" end',
+				'answer = function() return "", "bad file" end',
 			);
 			expect(out).toHaveLength(2);
 			expect(out[0]).toBe(RENDER[path]);
@@ -469,20 +469,6 @@ for _, f in ipairs(files) do print(f.depth .. " " .. tostring(f.path)) end`)
 		]);
 	});
 
-	test("is read again only when the archive changes", () => {
-		const out = lua(`${API}
-local M = dofile(${plugin("archive-native")})
-local calls = 0
-M.list_archive = function() calls = calls + 1; return { "entry" }, nil end
-stats["/a.zip"] = { len = 1, mtime = 2, mode = 33188 }
-M.list_archive_cached("/a.zip"); M.list_archive_cached("/a.zip")
-print(calls)
-stats["/a.zip"] = { len = 2, mtime = 3, mode = 33188 }
-M.list_archive_cached("/a.zip")
-print(calls)`);
-		expect(out).toBe("1\n2\n");
-	});
-
 	test("shows only the rows of the pane, and a nameless path by its full text", () => {
 		// Yazi's ui.truncate raises on nil, and File:icon() is deprecated in 26.9.
 		const out = lua(`${API}
@@ -502,7 +488,7 @@ end
 th = { icon = { match = function() return nil end } }
 Cha = function(value) return value end
 local M = dofile(${plugin("archive-native")})
-M.list_archive_cached = function()
+M.list_archive = function()
   local files = {}
   for i = 1, 20 do files[i] = { path = { name = "file" .. i }, depth = 0, is_dir = false } end
   files[12].path = setmetatable({}, { __tostring = function() return "nameless12" end })
@@ -572,11 +558,18 @@ if widget then print(widget.items[1]) end`);
 		expect(lines.filter((l) => Buffer.byteLength(l) > 40)).toEqual([]);
 	});
 
-	test("is read once for each pane width, not for each look", () => {
-		// The first look reads it twice: to decide, and to cut the lines.
-		const out = lua(`${guard('("x"):rep(2048) .. "\\n"')}
-peek(80, 10); print(opens); peek(80, 10); print(opens); peek(40, 10); print(opens)`);
-		expect(out).toBe("2\n2\n3\n");
+	test("scrolls to the end of the part it reads, and says where that part ends", () => {
+		// 300,000 bytes with one line break: the preview reads 262,144 of them.
+		const out = lua(`${guard('("x"):rep(299999) .. "\\n"')}
+ya.emit = function(_, args) print("back to " .. args[1]) end
+local function last(skip)
+  widget = nil
+  M:peek({ skip = skip, area = { w = 80, h = 10 }, file = { path = "/x.js", url = "/x.js" } })
+  if widget then print(#widget.items, widget.items[#widget.items]) end
+end
+last(3272); last(3273)`);
+		// 3 heading lines, 3277 lines of text, a blank line and the notice.
+		expect(out).toBe("10\t… truncated after 256.0 KB of data\nback to 3272\n");
 	});
 
 	test("scrolls a tenth of the pane for each step, down and up", () => {

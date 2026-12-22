@@ -44,11 +44,11 @@ For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-sele
 
 | Plugin | Role | Bounds and failure behavior |
 |--------|------|-----------------------------|
-| `code-guard.yazi` | Wraps upstream `code` preview | Files over 1 MB or minified fall back to plain text cut to the pane width between characters (64 KB sample, decision cache by path, length, mtime and mode, 64-entry line cache) |
-| `archive-native.yazi` | Archive listing through macOS `bsdtar` | 128-entry cache, stops reading `bsdtar` at 5000 entries, omits `__MACOSX`, visible slice only; renders `(empty archive)` or an error widget |
+| `code-guard.yazi` | Wraps upstream `code` preview | Files over 1 MB or minified (judged on the first 64 KB) fall back to plain text cut to the pane width between characters, from the first 256 KB |
+| `archive-native.yazi` | Archive listing through macOS `bsdtar` | Stops reading `bsdtar` at 5000 entries, sorts them so a folder stands right before its entries, omits `__MACOSX`, visible slice only; renders `(empty archive)` or an error widget |
 | `search-guard.yazi` | The `s` and `S` search keys, through the user's own `fd` and `rg` | Asks for the query itself and emits `search_do`, because Yazi drops the query of a `search` that a plugin emits; without the tool it shows one notice and starts nothing |
-| `video-native.yazi`, `pdf-native.yazi` | Thumbnails through `yen-vidthumb` and `yen-pdfthumb` | 512-entry metadata caches, preload-owned rendering, honors `image_delay` and preview bounds; a helper failure never breaks the session |
-| `svg-native.yazi` | SVG thumbnails through `yen-svgthumb`, which inflates `.svgz` itself (64 MB cap) | A failed render logs `ya.err` and returns an `Err` from `preload`; any other value there leaves a failed task, and `q` then asks before it quits |
+| `video-native.yazi`, `pdf-native.yazi` | Thumbnails through `yen-vidthumb` and `yen-pdfthumb` | Preload-owned rendering, honors `image_delay` and preview bounds; past the last page the PDF helper names the page count; a helper failure never breaks the session |
+| `svg-native.yazi` | SVG thumbnails through `yen-svgthumb`, which inflates `.svgz` itself (64 MB cap) | A failed render returns an `Err` from `preload`; any other value there leaves a failed task, and `q` then asks before it quits |
 
 Extraction is not a plugin: Yazi runs an opener only as a shell command, so the `extract` opener runs the bundled `yen-yazi-extract`.
 It extracts beside the archive with macOS `bsdtar` in a temporary folder, drops `__MACOSX`, never overwrites a name in use, and fails on an encrypted archive instead of waiting for a passphrase.
@@ -56,6 +56,8 @@ Each folder keeps the mode the archive gives it, a read-only one included, and a
 
 Each preview plugin keeps the parts of upstream's `peek`/`preload`/`seek` shape that it needs and changes only the backend; `image_quality` is unapplied because the helpers emit PNG.
 Each thumbnail helper gives up after 20 seconds or 2 GB of memory (`ThumbCommon.limitWork`), because a file of 2 KB can ask for 100 million shapes; `tests/261-thumbnail-helpers.test.ts` proves both limits.
+Yazi starts a new Lua state for each `peek` and each `preload`, so a plugin keeps nothing in memory between them: a cache in a plugin table is never read.
+The image that a helper writes to `ya.file_cache` is the one that lasts.
 The SVG rules sit above the archive rules in `prepend_previewers`, because a `.svgz` file has the mime type `application/gzip` and the first matching rule wins.
 `fs.cha` takes a `Url`: a plugin that passes a string or a `Path` raises a Lua error in the preview pane, so wrap the path as `Url(tostring(path))`.
 The archive plugin intentionally omits upstream's compressed-tar re-entry and size column, which `bsdtar` cannot list cheaply.
@@ -87,6 +89,7 @@ The `/update-yen` vendor phase carries the Yazi checks in `.agents/skills/update
 
 - `theme.toml` still matches the schema (`[tabs]`, `[indicator]`, `[cmp]`, `[icon].{prepend,append}_globs`, `filetype.rules` with `url`); `tests/35-yazi-config.test.ts` guards it.
 - Flavor fields still validate.
+- A new or renamed theme key or mime prefix is taken over: Yazi ignores a key it does not know and cuts `x-` and `vnd.` from each mime type.
 - `init.lua` still receives `ind-app-title`.
 - Enter on an archive still extracts it in a running copy: one file, one folder, several entries, and a name that already exists.
 - Every preview type still renders in a running copy: text, JSON, SVG, `.svgz`, PDF, video, `.zip` and `.tar.gz`.

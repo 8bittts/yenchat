@@ -209,7 +209,7 @@ New Terminal returns the full details of the terminal it opens after the `contro
 
 Re-check each of these when the owning file is re-synced:
 
-- `pdf-native.yazi` and `video-native.yazi` bound their metadata caches to 512 entries.
+- No preview plugin keeps a cache in memory ([14-file-browser.md](14-file-browser.md#plugins)).
 - `code-guard.yazi` downgrades very large or minified files to plain wrapped preview.
 
 ### Upstream Branding Residues (Accepted)

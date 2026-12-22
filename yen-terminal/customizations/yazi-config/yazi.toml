@@ -1,16 +1,11 @@
 # YEN File Browser Configuration
-# Yazi configuration bundled with YEN.app
-#
-# This file sets sensible defaults. The "YEN: {cwd}" window title is
-# wired up in init.lua via the `ind-app-title` DDS event (Yazi v26.5.6
-# removed `title_format`). YAZI_CONFIG_HOME is set when launching from
-# Cmd + Shift + O, so this config is used instead of ~/.config/yazi/
-# (not merged with it).
+# The bundled `browse` command names this folder in YAZI_CONFIG_HOME, so Yazi
+# reads it in place of ~/.config/yazi/ and merges it over its own preset.
+# init.lua sets the "YEN: {cwd}" window title.
 
 [mgr]
 # Column width ratio: [parent, current, preview]
-# Default is [1, 4, 3] which wastes space in the current dir column.
-# [2, 3, 5] gives more room to the preview pane where it matters.
+# More room for the preview than the preset's [1, 4, 3].
 ratio = [2, 3, 5]
 
 # Show hidden files by default (power user expectation)
@@ -28,8 +23,7 @@ show_symlink = true
 # Lines of padding from cursor to viewport edge
 scrolloff = 5
 
-# Keep mouse support simple and avoid motion-event capture side effects.
-# AGENTS.md TUI hyperlink mouse rule is Bubble Tea-scoped (Go TUIs), not Yazi.
+# No "move" or "drag": reported pointer motion costs an event for each step.
 mouse_events = ["click", "scroll", "touch"]
 
 [preview]
@@ -52,7 +46,7 @@ max_height = 2000
 view = [{ run = "less -R -+F -- %s", block = true, desc = "View (less)", for = "unix" }]
 
 # Explicit editor opener used by bulk create/rename flows and open-with.
-# Wrapper keeps EDITOR behavior but can enforce compatibility flags per editor.
+# The wrapper keeps $EDITOR and adds the flags an editor needs here.
 edit = [{ run = "yen-yazi-edit %s", block = true, desc = "$EDITOR", for = "unix" }]
 
 # Archive extraction with macOS bsdtar. Openers run only shell commands and YEN
@@ -77,13 +71,12 @@ prepend_rules = [
     { url = "bulk-create.txt", use = "edit" },
     { url = "bulk-rename.txt", use = "edit" },
     { mime = "text/*", use = [ "view", "edit", "reveal" ] },
-    { mime = "application/{json,ndjson,x-ndjson,javascript,xml,toml,yaml,x-yaml}", use = [ "view", "edit", "reveal" ] },
+    { mime = "application/{json,ndjson,javascript,xml,toml,yaml}", use = [ "view", "edit", "reveal" ] },
     { url = "*.ndjson", use = [ "view", "edit", "reveal" ] },
 ]
 
 [plugin]
-# Use native macOS video thumbnailer (yen-vidthumb) instead of ffmpeg-based preview rendering.
-# prepend_ takes priority over built-in rules.
+# A prepend_ rule wins over every preset rule.
 prepend_previewers = [
     # SVG first: a .svgz file has the mime type application/gzip, and the first
     # matching rule wins, so it must not reach the archive rule below.
@@ -97,7 +90,7 @@ prepend_previewers = [
     { mime = "application/virtualbox-{vhd,vhdx}", run = "archive-native" },
     { url = "*.{img,fat,ext,ext2,ext3,ext4,squashfs,ntfs,hfs,hfsx}", run = "archive-native" },
     { mime = "text/*", run = "code-guard" },
-    { mime = "application/{json,ndjson,x-ndjson,javascript,xml,toml,yaml,x-yaml}", run = "code-guard" },
+    { mime = "application/{json,ndjson,javascript,xml,toml,yaml}", run = "code-guard" },
     { url = "*.ndjson", run = "code-guard" },
     { mime = "video/*", run = "video-native" },
     { mime = "application/pdf", run = "pdf-native" },

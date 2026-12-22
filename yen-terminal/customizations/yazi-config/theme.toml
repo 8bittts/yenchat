@@ -72,11 +72,9 @@ separator = " → "
 separator_style = { fg = "#5c6370" }
 
 [help]
-on = { fg = "#56b6c2" }
-run = { fg = "#c678dd" }
-desc = { fg = "#abb2bf" }
+chord = { fg = "#56b6c2" }
+action = { fg = "#abb2bf" }
 hovered = { reversed = true }
-footer = { fg = "#5c6370", italic = true }
 
 [notify]
 title_info = { fg = "#98c379" }
@@ -84,34 +82,21 @@ title_warn = { fg = "#e5c07b" }
 title_error = { fg = "#e06c75" }
 
 [filetype]
-# Yazi v25.12.29+ requires every rule to specify `url` or `mime`. Pure
-# `is = "link"`/`"orphan"`/`"exec"` rules now need a wildcard `url = "*"`
-# selector; the `is` predicate continues to act as the actual filter.
+# Yazi requires a `url` or `mime` in every rule and takes the first match. It
+# cuts `x-` and `vnd.` from the mime type, and a broken link is also a link.
 rules = [
     { url = "*/", fg = "#61afef", bold = true },
-    { url = "*", is = "link", fg = "#56b6c2" },
     { url = "*", is = "orphan", fg = "#e06c75" },
+    { url = "*", is = "link", fg = "#56b6c2" },
     { url = "*", is = "exec", fg = "#98c379" },
     { url = ".*", fg = "#5c6370" },
     { mime = "image/*", fg = "#e5c07b" },
     { mime = "video/*", fg = "#c678dd" },
     { mime = "audio/*", fg = "#c678dd" },
-    { mime = "application/zip", fg = "#e06c75" },
-    { mime = "application/gzip", fg = "#e06c75" },
-    { mime = "application/x-tar", fg = "#e06c75" },
-    { mime = "application/x-bzip2", fg = "#e06c75" },
-    { mime = "application/x-7z-compressed", fg = "#e06c75" },
-    { mime = "application/x-rar", fg = "#e06c75" },
-    { mime = "application/x-xz", fg = "#e06c75" },
-    { mime = "application/pdf", fg = "#56b6c2" },
-    { mime = "application/msword", fg = "#56b6c2" },
-    { mime = "application/vnd.*", fg = "#56b6c2" },
+    { mime = "application/{zip,gzip,tar,bzip2,7z*,rar,xz}", fg = "#e06c75" },
+    { mime = "application/{pdf,msword,ms-excel,ms-powerpoint,openxmlformats-*,oasis.opendocument.*}", fg = "#56b6c2" },
     { mime = "text/*", fg = "#98c379" },
-    { mime = "application/json", fg = "#98c379" },
-    { mime = "application/javascript", fg = "#98c379" },
-    { mime = "application/xml", fg = "#98c379" },
-    { mime = "application/toml", fg = "#98c379" },
-    { mime = "application/yaml", fg = "#98c379" },
+    { mime = "application/{json,javascript,xml,toml,yaml}", fg = "#98c379" },
 ]
 
 [icon]

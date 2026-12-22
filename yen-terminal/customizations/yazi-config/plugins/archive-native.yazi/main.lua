@@ -4,23 +4,14 @@
 local M = {}
 local MAX_INDEXED_ENTRIES = 5000
 local MAX_STDERR_LINES = 80
-local MAX_STDERR_BYTES = 64 * 1024
-local ARCHIVE_LIST_CACHE_LIMIT = 128
-local archive_list_cache = {}
-local archive_list_order = {}
 
 local function trim_eol(s)
-    return (s or ""):gsub("[\r\n]+$", "")
+    return (s:gsub("[\r\n]+$", ""))
 end
 
 local function normalize_entry(raw)
-    local path = trim_eol(raw)
-    if path == "" or path == "." then
-        return nil
-    end
-
-    path = path:gsub("^%./", "")
-    if path == "__MACOSX" or path:sub(1, 9) == "__MACOSX/" then
+    local path = trim_eol(raw):gsub("^%./", "")
+    if path == "." or path == "__MACOSX" or path:sub(1, 9) == "__MACOSX/" then
         return nil
     end
 
@@ -35,25 +26,15 @@ local function normalize_entry(raw)
     return path, is_dir
 end
 
-local function is_encrypted_or_unsupported(stderr)
+local function listing_error(stderr)
     local s = stderr:lower()
-    return s:find("encrypted", 1, true)
-        or s:find("passphrase", 1, true)
-        or s:find("password", 1, true)
-end
-
-local function is_unsupported_encrypted_7z(stderr)
-    local s = stderr:lower()
-    return s:find("encrypted", 1, true) and s:find("currently not supported", 1, true)
-end
-
-function M.make_file(t)
-    t = t or {}
-    t.path = type(t.path or "") == "string" and Path.os(t.path or "") or t.path
-    t.size = tonumber(t.size) or 0
-    t.depth = tonumber(t.depth) or 0
-    t.is_dir = t.is_dir or false
-    return t
+    local encrypted = s:find("encrypted", 1, true)
+    if encrypted and s:find("currently not supported", 1, true) then
+        return Err("Encrypted 7z headers are unsupported by native backend (`bsdtar`)")
+    elseif encrypted or s:find("passphrase", 1, true) or s:find("password", 1, true) then
+        return Err("File list in this archive is password-protected or unsupported by native backend")
+    end
+    return Err("bsdtar errored while listing files:\n%s", stderr)
 end
 
 function M.treelize(files, parents, f)
@@ -61,12 +42,13 @@ function M.treelize(files, parents, f)
         parents[#parents] = nil
     end
 
+    -- The parent of a top-level path is an empty path, which is no folder.
     local buf, it = {}, f.path.parent
-    while it and it ~= parents[#parents] do
+    while it and #it ~= 0 and it ~= parents[#parents] do
         buf[#buf + 1], it = it, it.parent
     end
     for i = #buf, 1, -1 do
-        files[#files + 1] = M.make_file { path = buf[i], depth = #parents, is_dir = true }
+        files[#files + 1] = { path = buf[i], depth = #parents, is_dir = true }
         parents[#parents + 1] = buf[i]
     end
 
@@ -88,56 +70,31 @@ function M.list_archive(path)
         return {}, Err("Failed to start `bsdtar`, error: %s", err)
     end
 
-    local indexed, stderr = {}, {}
-    local indexed_count = 0
-    local indexed_limit_reached = false
-    local stderr_bytes = 0
-    local stderr_truncated = false
-    while true do
+    local indexed, flat, stderr = {}, {}, {}
+    while #flat < MAX_INDEXED_ENTRIES do
         local next, event = child:read_line()
         if event == 0 then
             local entry, is_dir = normalize_entry(next)
-            if entry then
-                local existing = indexed[entry]
-                if not existing then
-                    if indexed_count < MAX_INDEXED_ENTRIES then
-                        indexed[entry] = M.make_file { path = entry, is_dir = is_dir }
-                        indexed_count = indexed_count + 1
-                        if indexed_count >= MAX_INDEXED_ENTRIES then
-                            indexed_limit_reached = true
-                        end
-                    end
-                elseif is_dir then
-                    existing.is_dir = true
-                end
+            if entry and not indexed[entry] then
+                -- A "/" sorts first, so a folder stands right before its own entries.
+                local file = { path = Path.os(entry), is_dir = is_dir, order = entry:gsub("/", "\0") }
+                indexed[entry], flat[#flat + 1] = file, file
+            elseif entry and is_dir then
+                indexed[entry].is_dir = true
             end
         elseif event == 1 then
-            local line = trim_eol(next)
-            if line ~= "" then
-                local next_bytes = stderr_bytes + #line + 1
-                if #stderr < MAX_STDERR_LINES and next_bytes <= MAX_STDERR_BYTES then
-                    stderr[#stderr + 1] = line
-                    stderr_bytes = next_bytes
-                else
-                    stderr_truncated = true
-                end
+            if #stderr < MAX_STDERR_LINES then
+                stderr[#stderr + 1] = trim_eol(next)
             end
         else
-            break
-        end
-        if indexed_limit_reached then
             break
         end
     end
 
     child:start_kill()
 
-    local flat = {}
-    for _, file in pairs(indexed) do
-        flat[#flat + 1] = file
-    end
     table.sort(flat, function(a, b)
-        return tostring(a.path) < tostring(b.path)
+        return a.order < b.order
     end)
 
     local files, parents = {}, {}
@@ -146,57 +103,15 @@ function M.list_archive(path)
     end
 
     if #stderr > 0 and #files == 0 then
-        local joined = table.concat(stderr, "\n")
-        if stderr_truncated then
-            joined = joined .. "\n..."
-        end
-        if is_unsupported_encrypted_7z(joined) then
-            return {}, Err("Encrypted 7z headers are unsupported by native backend (`bsdtar`)")
-        elseif is_encrypted_or_unsupported(joined) then
-            return {}, Err("File list in this archive is password-protected or unsupported by native backend")
-        end
-        return {}, Err("bsdtar errored while listing files:\n%s", joined)
+        return {}, listing_error(table.concat(stderr, "\n"))
     end
 
     return files, nil
 end
 
-local function archive_list_stamp(path)
-    -- fs.cha takes a Url; Yazi raises on a string or a Path.
-    local cha = fs and fs.cha and fs.cha(Url(tostring(path))) or nil
-    local mtime = cha and (cha.mtime or cha.mtime_sec or cha.modified or cha.change_time) or ""
-    local len = cha and cha.len or ""
-    local mode = cha and cha.mode or ""
-    return string.format("%s|%s|%s|%s", tostring(path), tostring(len), tostring(mtime), tostring(mode))
-end
-
-function M.list_archive_cached(path)
-    local cache_key = tostring(path)
-    local stamp = archive_list_stamp(path)
-    local cached = archive_list_cache[cache_key]
-    if cached and cached.stamp == stamp then
-        return cached.files, cached.err
-    end
-
-    local files, err = M.list_archive(path)
-    if not cached then
-        archive_list_order[#archive_list_order + 1] = cache_key
-    end
-    archive_list_cache[cache_key] = { stamp = stamp, files = files, err = err }
-
-    while #archive_list_order > ARCHIVE_LIST_CACHE_LIMIT do
-        local evicted = table.remove(archive_list_order, 1)
-        if evicted ~= nil then
-            archive_list_cache[evicted] = nil
-        end
-    end
-
-    return files, err
-end
-
 function M:peek(job)
     local limit = job.area.h
-    local files, err = self.list_archive_cached(job.file.path)
+    local files, err = self.list_archive(job.file.path)
     if err then
         return ya.preview_widget(job, err)
     elseif job.skip > 0 and #files < job.skip + limit then
@@ -224,10 +139,10 @@ function M:peek(job)
         left[#left] = ui.Line {
             string.rep(" │", f.depth),
             left[#left],
-            -- `name` is nil for some paths; upstream falls back the same way.
+            -- A path such as "/" or ".." has no `name`.
             ui.truncate(f.path.name or tostring(f.path), {
                 rtl = true,
-                max = math.max(0, job.area.w - ui.width(left[#left])),
+                max = math.max(0, job.area.w - f.depth * 2 - ui.width(left[#left])),
             }),
         }
     end
