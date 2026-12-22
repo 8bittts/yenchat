@@ -216,6 +216,18 @@ describe("gate 04 fails when one checked string of the host changes", () => {
 			"DockTilePlugin target is still in the Xcode project",
 		],
 		[
+			"Info.plist names a Dock tile plug-in",
+			`${INHERITED}/macos/YEN-Info.plist`,
+			swap("<key>SUFeedURL</key>", "<key>NSDockTilePlugIn</key>"),
+			"YEN-Info.plist still names a Dock tile plug-in",
+		],
+		[
+			"the menu gains the screenshot action",
+			"overlays/macos/Sources/App/MainMenu.xib",
+			swap('selector="showSettings:"', 'selector="takeScreenshot:"'),
+			"MainMenu.xib still wires the retired takeScreenshot: action",
+		],
+		[
 			"the host project stops reading the shared sources",
 			PROJECT,
 			swap(

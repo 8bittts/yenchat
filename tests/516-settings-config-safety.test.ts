@@ -136,6 +136,27 @@ describe("a Settings write", () => {
 		);
 	});
 
+	test("keeps every line of a key it does not write", () => {
+		// The engine uses the last line, so a dropped one changes the setting.
+		const path = file(
+			[
+				"shell-integration-features = sudo",
+				"font-size = 12",
+				"shell-integration-features = cursor",
+				"",
+			].join("\n"),
+		);
+		expect(run("save", path, "font-size=12", "font-size=14")).toBe("written");
+		expect(text(path)).toBe(
+			[
+				"shell-integration-features = sudo",
+				"font-size = 14",
+				"shell-integration-features = cursor",
+				"",
+			].join("\n"),
+		);
+	});
+
 	test("adds only the changed setting to a file that lacks both", () => {
 		const path = file("# mine\n");
 		run(

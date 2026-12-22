@@ -64,7 +64,9 @@ describe("one observer for the build notification stream", () => {
 			".claude/hooks/notify-complete.sh",
 			"scripts/lib/zip-notify.sh",
 		])
-			expect(readFileSync(join(repoRoot, rel), "utf8"), rel).toContain(name);
+			expect(readFileSync(join(repoRoot, rel), "utf8"), rel).toContain(
+				`"${name}", payload`,
+			);
 	});
 
 	test("the owner doc states the stream's contract", () => {

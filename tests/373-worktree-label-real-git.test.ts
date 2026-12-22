@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { swiftBlock } from "./fixtures/swift-block";
 
 // The worktree label store against real git, outside the app. A driver
 // compiles the store with its git client and runs each case the HEAD watch
@@ -200,4 +201,30 @@ describe("worktree labels against real git", () => {
 			rmSync(root, { recursive: true, force: true });
 		}
 	}, 240_000);
+
+	// A descriptor closed while its source still watches it can belong to another
+	// file by then. The run above passes with such a close, so this reads the
+	// source: every close sits in a cancel handler.
+	test("a descriptor closes only in its source's cancel handler", () => {
+		const store = readFileSync(
+			join(repoRoot, sources, "Features/Splits/SplitPaneWorktreeLabel.swift"),
+			"utf8",
+		).replace(/\/\/.*$/gm, "");
+		const closes = (text: string) => text.match(/\bclose\(/g)?.length ?? 0;
+		expect(closes(store)).toBeGreaterThan(0);
+		expect(closes(swiftBlock(store, "setCancelHandler"))).toBe(closes(store));
+	});
+
+	test("worktree naming stays off by default, so a new install runs no git for a label", () => {
+		expect(
+			readFileSync(
+				join(
+					repoRoot,
+					sources,
+					"Features/Settings/SettingsPreferenceTypes.swift",
+				),
+				"utf8",
+			),
+		).toContain("static let defaultWorktreeNamingEnabled = false");
+	});
 });
