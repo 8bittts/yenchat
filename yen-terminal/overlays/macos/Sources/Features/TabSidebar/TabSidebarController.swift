@@ -183,11 +183,12 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     /// The stored enabled preference, kept current with `currentMode`.
     private(set) var currentEnabled = true
 
-    /// The transient panel hides itself while YEN is inactive
-    /// (`hidesOnDeactivate`) but stays logically open, so the Hosts section
-    /// counts as showing only while the panel is open and YEN is active.
-    nonisolated static func transientPanelShowsHosts(open: Bool, appIsActive: Bool) -> Bool {
-        open && appIsActive
+    /// The transient panel stays logically open while it is hidden: YEN is
+    /// inactive (`hidesOnDeactivate`), its window is minimized or full screen,
+    /// Settings is key or another Space shows. The Hosts section counts as
+    /// showing only while the panel is on screen and YEN is active.
+    nonisolated static func transientPanelShowsHosts(onScreen: Bool, appIsActive: Bool) -> Bool {
+        onScreen && appIsActive
     }
 
     /// Replaced in tests: a test host is not always the active app.
@@ -196,8 +197,10 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     private func syncHostsShowing() {
         // In persistent mode `visible` describes the docked rails, which
         // carry their own sections; this one lives only in the floating panel.
-        let panelOpen = visible && currentMode == .transient
-        hostsSection.setShowing(Self.transientPanelShowsHosts(open: panelOpen, appIsActive: appIsActive()))
+        // A panel that slides out is still on screen, but no longer `visible`.
+        let onScreen = visible && currentMode == .transient &&
+            panel?.isVisible == true && panel?.occlusionState.contains(.visible) == true
+        hostsSection.setShowing(Self.transientPanelShowsHosts(onScreen: onScreen, appIsActive: appIsActive()))
     }
     private weak var fullscreenSidebarWindow: NSWindow?
     private weak var fullscreenSidebarGroup: NSWindowTabGroup?
@@ -439,6 +442,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         revealView?.park()
         panel.orderFront(nil)
         revealView?.slide(.entering, duration: SlidingUtilityPanel.currentAnimationDuration())
+        syncHostsShowing()
     }
 
     private func animateOut() {
@@ -671,20 +675,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             return
         }
 
-        anchorWindow = replacementWindow
-        observationSession.attach(to: replacementWindow)
-        refreshTabs(for: replacementWindow)
-
-        if let panel {
-            positionPanel(panel, relativeTo: replacementWindow)
-            if !panel.isVisible {
-                revealView?.showAtRest()
-                panel.orderFront(nil)
-            }
-        }
-
-        startRefreshTimer()
-        installEscapeMonitor()
+        reattachPanel(to: replacementWindow)
     }
 
     // MARK: - Notifications
@@ -704,6 +695,8 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             (NSWindow.willCloseNotification, #selector(TabSidebarController.windowWillClose(_:))),
             (.yenNativeFullscreenTransitionDidChange,
              #selector(TabSidebarController.windowFullscreenStateDidChange(_:))),
+            (NSWindow.didChangeOcclusionStateNotification,
+             #selector(TabSidebarController.panelOcclusionDidChange(_:))),
             (NSApplication.didResignActiveNotification,
              #selector(TabSidebarController.applicationDidResignActive(_:))),
             (NSApplication.didBecomeActiveNotification,
@@ -739,13 +732,11 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     @objc private func windowDidBecomeKey(_ notification: Notification) {
         guard currentMode == .transient else { return }
-        guard visible else { return }
-        guard let panel else { return }
+        guard visible, panel != nil else { return }
         guard let window = notification.object as? NSWindow else { return }
 
         guard window.windowController is TerminalController else {
-            panel.orderOut(nil)
-            teardownObservation()
+            suspendPanel()
             return
         }
 
@@ -774,28 +765,32 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
 
     @objc private func windowDidMiniaturize(_ notification: Notification) {
         guard currentMode == .transient else { return }
-        guard visible, let panel else { return }
+        guard visible, panel != nil else { return }
         guard let window = notification.object as? NSWindow,
               window.windowController is TerminalController else { return }
         guard window === anchorWindow else { return }
-        panel.orderOut(nil)
-        teardownObservation()
+        suspendPanel()
     }
 
     @objc private func windowFullscreenStateDidChange(_ notification: Notification) {
         guard currentMode == .transient else { return }
-        guard visible, let panel else { return }
+        guard visible, panel != nil else { return }
         guard let window = notification.object as? NSWindow,
               window.windowController is TerminalController else { return }
         guard window === anchorWindow || window.isKeyWindow else { return }
 
         if window.yenIsEffectivelyFullscreen {
-            panel.orderOut(nil)
-            teardownObservation()
+            suspendPanel()
             return
         }
 
         reattachPanel(to: window)
+    }
+
+    /// Also the only report of a Space change.
+    @objc private func panelOcclusionDidChange(_ notification: Notification) {
+        guard notification.object as? NSWindow === panel else { return }
+        syncHostsShowing()
     }
 
     @objc private func applicationDidBecomeActive(_ notification: Notification) {
@@ -884,6 +879,13 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         removeEscapeMonitor()
     }
 
+    /// Hides the panel while the sidebar stays open, until `reattachPanel`.
+    private func suspendPanel() {
+        panel?.orderOut(nil)
+        teardownObservation()
+        syncHostsShowing()
+    }
+
     /// Reattaches the live panel to `window` and resumes observation. Callers own
     /// any preceding guard/prefix (e.g. the fullscreen early-return).
     private func reattachPanel(to window: NSWindow) {
@@ -897,6 +899,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             revealView?.showAtRest()
             panel.orderFront(nil)
         }
+        syncHostsShowing()
 
         startRefreshTimer()
         installEscapeMonitor()

@@ -75,10 +75,10 @@ struct TabSidebarHostsSectionTests {
         #expect(!DockedTabSidebarModel.isShowing(railVisible: true, hasWindow: true, windowOnScreen: false))
         #expect(!DockedTabSidebarModel.isShowing(railVisible: false, hasWindow: true, windowOnScreen: true))
         #expect(!DockedTabSidebarModel.isShowing(railVisible: true, hasWindow: false, windowOnScreen: true))
-        // The transient panel hides while YEN is inactive but stays open.
-        #expect(TabSidebarController.transientPanelShowsHosts(open: true, appIsActive: true))
-        #expect(!TabSidebarController.transientPanelShowsHosts(open: true, appIsActive: false))
-        #expect(!TabSidebarController.transientPanelShowsHosts(open: false, appIsActive: true))
+        // The transient panel stays open while it is hidden.
+        #expect(TabSidebarController.transientPanelShowsHosts(onScreen: true, appIsActive: true))
+        #expect(!TabSidebarController.transientPanelShowsHosts(onScreen: true, appIsActive: false))
+        #expect(!TabSidebarController.transientPanelShowsHosts(onScreen: false, appIsActive: true))
 
         let fake = CountingHostServices(status: .running(peers: [mini]))
         let (section, store, timers) = make(fake)
