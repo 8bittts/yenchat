@@ -100,21 +100,6 @@ if [ -d "$SPARKLE_FRAMEWORK" ]; then
     fi
 fi
 
-# Sign embedded plugins. 2.000 ships none, and 05-detect-failures.sh fails a
-# bundle that has Contents/PlugIns.
-PLUGINS_DIR="$BUILD_PATH/Contents/PlugIns"
-if [ -d "$PLUGINS_DIR" ]; then
-    for PLUGIN in "$PLUGINS_DIR"/*.plugin; do
-        [ -d "$PLUGIN" ] || continue
-        PLUGIN_NAME=$(basename "$PLUGIN")
-        if ! sign_with_retry "$PLUGIN"; then
-            echo "  ERROR: Failed to sign plugin: $PLUGIN_NAME"
-            exit 1
-        fi
-        echo "    Signed plugin: $PLUGIN_NAME"
-    done
-fi
-
 # Sign the main app with entitlements (required for microphone, speech recognition, etc.)
 if ! sign_with_retry "$BUILD_PATH" "$ENTITLEMENTS_PATH"; then
     echo "  ERROR: Failed to sign main app bundle"

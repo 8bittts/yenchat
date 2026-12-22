@@ -148,7 +148,7 @@ describe("the tool signs with the release's own code", () => {
 		).toThrow("2 codesign calls and 1 with --timestamp");
 	});
 
-	const ANCHOR = "# Sign embedded plugins";
+	const ANCHOR = "# Sign the main app with entitlements";
 	const refused: [string, string][] = [
 		[
 			'codesign --force --timestamp --sign - "$BUILD_PATH"',
@@ -192,7 +192,6 @@ const plist = (id: string, name: string) =>
 	`<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>${name}</string><key>CFBundleIdentifier</key><string>${id}</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n`;
 
 const SPARKLE = "Contents/Frameworks/Sparkle.framework";
-const PLUGIN = "Contents/PlugIns/DockTilePlugin.plugin";
 
 /** An app with the code items of the candidate's kinds; each Mach-O file is a copy of a system tool. */
 function fixtureApp(dir: string, extra: string[] = []): string {
@@ -211,7 +210,6 @@ function fixtureApp(dir: string, extra: string[] = []): string {
 	put("Contents/Resources/bin/zmx", null);
 	put("Contents/Resources/bin/yazi", null);
 	put("Contents/Resources/bin/yen", "#!/bin/sh\n");
-	bundle(PLUGIN, "com.example.dock", "DockTilePlugin");
 	const b = `${SPARKLE}/Versions/B`;
 	bundle(
 		`${b}/XPCServices/Installer.xpc`,
@@ -235,7 +233,7 @@ function fixtureApp(dir: string, extra: string[] = []): string {
 	return app;
 }
 
-/** The order of 03-sign.sh: the tools by name, Sparkle from the inside out, the plug-in, the app. */
+/** The order of 03-sign.sh: the tools by name, Sparkle from the inside out, the app. */
 const ORDER = [
 	"Contents/Resources/bin/yazi",
 	"Contents/Resources/bin/zmx",
@@ -243,7 +241,6 @@ const ORDER = [
 	`${SPARKLE}/Versions/B/Autoupdate`,
 	`${SPARKLE}/Versions/B/Updater.app`,
 	SPARKLE,
-	PLUGIN,
 	"",
 ];
 
@@ -365,6 +362,18 @@ test("a composed path name stops the phase before the first signature", () => {
 	expect(r.status).toBe(1);
 	expect(r.out).toContain("ERROR: The app is not ready to sign (path names)");
 	expect(existsSync(join(stage.scratch, "calls.log"))).toBe(false);
+});
+
+test("a plug-in, which no release ships, stops the phase", () => {
+	const stage = stageOf("plug-in");
+	const app = fixtureApp(stage.scratch);
+	const plugin = join(app, "Contents/PlugIns/Extra.plugin/Contents");
+	mkdirSync(join(plugin, "MacOS"), { recursive: true });
+	writeFileSync(join(plugin, "Info.plist"), plist("com.example.extra", "x"));
+	writeFileSync(join(plugin, "MacOS/x"), "#!/bin/sh\n", { mode: 0o755 });
+	const r = signPart(stage, app);
+	expect(r.out).toContain("ERROR: Failed to sign main app bundle");
+	expect(r.status).toBe(1);
 });
 
 test("an HFS+ volume is recognized by its own mount point", () => {
