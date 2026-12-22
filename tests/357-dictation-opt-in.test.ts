@@ -6,7 +6,7 @@ import { join, relative } from "node:path";
 // event tap, timer or menu bar item, asks for no permission, opens no
 // microphone, and prepares or downloads no speech model. The recognizer needs a
 // microphone and a speech model to run, so these contracts read the overlay
-// sources; DictationPermissionStateTests runs the controller with a fake one.
+// sources; DictationTests runs the controller with a fake one.
 
 const repoRoot = process.cwd();
 const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");

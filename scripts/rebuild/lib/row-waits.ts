@@ -544,11 +544,11 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-design-tokens": suites("OverlayTokenLintTests"),
 	"EWS-dictation-cross-app": suites(
 		"DictationPasteEventTests",
-		"DictationPermissionStateTests",
+		"DictationTests",
 	),
-	"EWS-dictation-finalization": suites("DictationPermissionStateTests"),
+	"EWS-dictation-finalization": suites("DictationTests"),
 	"EWS-dictation-hold": person(),
-	"EWS-dictation-live-preview": suites("DictationPermissionStateTests"),
+	"EWS-dictation-live-preview": suites("DictationTests"),
 	"EWS-dictation-matrix": runs("scripts/native/02-dictation-live-matrix.sh"),
 	"EWS-dictation-microphone": and(
 		suites(
@@ -558,10 +558,10 @@ const WORKSPACE: Record<string, Ruling> = {
 		),
 		"person: with the microphone granted, change the input device while dictating and see the session stop",
 	),
-	"EWS-dictation-one-recognizer": suites("DictationPermissionStateTests"),
+	"EWS-dictation-one-recognizer": suites("DictationTests"),
 	"EWS-dictation-opt-in": {
 		...and(
-			suites("DictationPermissionStateTests", "SettingsShellControlsTests"),
+			suites("DictationTests", "SettingsShellControlsTests"),
 			"person: with Dictation off press Option + Space at a prompt and see the shell receive it",
 		),
 		tests: {
@@ -572,10 +572,10 @@ const WORKSPACE: Record<string, Ruling> = {
 			],
 		},
 	},
-	"EWS-dictation-permissions": suites("DictationPermissionStateTests"),
-	"EWS-dictation-secure-input": suites("DictationPermissionStateTests"),
+	"EWS-dictation-permissions": suites("DictationTests"),
+	"EWS-dictation-secure-input": suites("DictationTests"),
 	"EWS-dictation-translate": suites(
-		"DictationPermissionStateTests",
+		"DictationTests",
 		"DictationTranslationPreferencesTests",
 	),
 	"EWS-dictation-troubleshooting": person(),
@@ -636,7 +636,7 @@ const WORKSPACE: Record<string, Ruling> = {
 		},
 	},
 	"EWS-notify-alert-sound": suites(
-		"NotificationSoundImportTests",
+		"AlertSoundTests",
 		"SettingsNotificationSoundControlsTests",
 		"SettingsShellControlsTests",
 		"SettingsSoundsStateTests",
@@ -649,7 +649,7 @@ const WORKSPACE: Record<string, Ruling> = {
 		"ServiceNotificationPayloadTests",
 		"ServiceNotificationResponseRoutingTests",
 	),
-	"EWS-notify-sound-ids": suites("NotificationSoundImportTests"),
+	"EWS-notify-sound-ids": suites("AlertSoundTests"),
 	"EWS-notify-while-active": and(
 		suites("ServiceNotificationPayloadTests"),
 		"person: with YEN active raise a General notification, hear the sound and see no banner",

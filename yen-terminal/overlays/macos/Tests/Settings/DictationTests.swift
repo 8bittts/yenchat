@@ -263,7 +263,7 @@ private struct WithLiveText: SuiteTrait, TestScoping {
 
 @Suite(.serialized, WithLiveText())
 @MainActor
-struct DictationPermissionStateTests {
+struct DictationTests {
     // MARK: Hotkey
 
     /// Gives the hotkey one Space or modifier event, and returns whether it keeps the

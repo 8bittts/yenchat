@@ -1,4 +1,5 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/AgentWorkingDirectoryTests.swift","id":"ENS-AgentWorkingDirectoryTests","owner":"_docs/09-quality.md","suite":"AgentWorkingDirectoryTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/AlertSoundTests.swift","id":"ENS-AlertSoundTests","owner":"_docs/09-quality.md","suite":"AlertSoundTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/AppMenuShortcutControllerTests.swift","id":"ENS-AppMenuShortcutControllerTests","owner":"_docs/09-quality.md","suite":"AppMenuShortcutControllerTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Update/UpdateSettingsModelTests.swift","id":"ENS-AutoUpdateConfigTests","owner":"_docs/09-quality.md","suite":"AutoUpdateConfigTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/BackgroundImageScopePreferencesTests.swift","id":"ENS-BackgroundImageScopePreferencesTests","owner":"_docs/09-quality.md","suite":"BackgroundImageScopePreferencesTests"}
@@ -14,7 +15,7 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationAudioDeviceMonitorTests.swift","id":"ENS-DictationAudioEngineTapConfigurationTests","owner":"_docs/09-quality.md","suite":"DictationAudioEngineTapConfigurationTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationInputDeviceOptionsTests.swift","id":"ENS-DictationInputDeviceOptionsTests","owner":"_docs/09-quality.md","suite":"DictationInputDeviceOptionsTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationPasteEventTests.swift","id":"ENS-DictationPasteEventTests","owner":"_docs/09-quality.md","suite":"DictationPasteEventTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/DictationPermissionStateTests.swift","id":"ENS-DictationPermissionStateTests","owner":"_docs/09-quality.md","suite":"DictationPermissionStateTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/DictationTests.swift","id":"ENS-DictationTests","owner":"_docs/09-quality.md","suite":"DictationTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/DictationTranslationPreferencesTests.swift","id":"ENS-DictationTranslationPreferencesTests","owner":"_docs/09-quality.md","suite":"DictationTranslationPreferencesTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationTwoDeviceSwitchTests.swift","id":"ENS-DictationTwoDeviceSwitchTests","owner":"_docs/09-quality.md","suite":"DictationTwoDeviceSwitchTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/DirectionalSplitShortcutTests.swift","id":"ENS-DirectionalSplitShortcutTests","owner":"_docs/09-quality.md","suite":"DirectionalSplitShortcutTests"}
@@ -30,7 +31,6 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/NSPasteboardTests.swift","id":"ENS-NSPasteboardTypeExtensionTests","owner":"_docs/09-quality.md","suite":"NSPasteboardTypeExtensionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/NSScreenTests.swift","id":"ENS-NSScreenExtensionTests","owner":"_docs/09-quality.md","suite":"NSScreenExtensionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/NativeFullscreenTransitionTests.swift","id":"ENS-NativeFullscreenTransitionTests","owner":"_docs/09-quality.md","suite":"NativeFullscreenTransitionTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/NotificationSoundImportTests.swift","id":"ENS-NotificationSoundImportTests","owner":"_docs/09-quality.md","suite":"NotificationSoundImportTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/OverlayTokenLintTests.swift","id":"ENS-OverlayTokenLintTests","owner":"_docs/09-quality.md","suite":"OverlayTokenLintTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/PersistentSessionReaperTests.swift","id":"ENS-PersistentSessionReaperTests","owner":"_docs/09-quality.md","suite":"PersistentSessionReaperTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/PersistentSessionsTests.swift","id":"ENS-PersistentSessionsTests","owner":"_docs/09-quality.md","suite":"PersistentSessionsTests"}

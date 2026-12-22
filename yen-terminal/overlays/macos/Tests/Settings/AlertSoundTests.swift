@@ -6,7 +6,7 @@ import Testing
 /// The alert sound. Glass is a sound that every macOS has.
 @MainActor
 @Suite(.serialized)
-struct NotificationSoundImportTests {
+struct AlertSoundTests {
     private let manager = NotificationSoundManager.shared
 
     private func withStoredSound(_ body: (UserDefaults, String) throws -> Void) rethrows {
