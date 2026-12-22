@@ -45,6 +45,31 @@ struct TerminalClipboardShortcutTests {
         #expect(missingMenuAction == nil)
     }
 
+    /// Command+C takes this path too, and it must not read what another app copied.
+    @Test func onlyAPasteShortcutReadsItsClipboard() {
+        var reads: [String] = []
+        func read(_ name: String) -> Bool {
+            reads.append(name)
+            return true
+        }
+
+        for action in [#selector(YEN.SurfaceView.copy(_:)), nil] {
+            _ = YEN.SurfaceView.performableClipboardSelector(
+                menuAction: action,
+                standardClipboardHasContents: read("standard"),
+                selectionClipboardHasContents: read("selection")
+            )
+        }
+        #expect(reads.isEmpty)
+
+        _ = YEN.SurfaceView.performableClipboardSelector(
+            menuAction: #selector(YEN.SurfaceView.paste(_:)),
+            standardClipboardHasContents: read("standard"),
+            selectionClipboardHasContents: read("selection")
+        )
+        #expect(reads == ["standard"])
+    }
+
     @Test func nonFixedMenuShortcutStillRequiresConsumedTerminalBinding() {
         #expect(!YEN.SurfaceView.shouldPerformYENMenuShortcutBeforeTerminalEncoding(
             menuAction: #selector(YEN.SurfaceView.copy(_:)),
