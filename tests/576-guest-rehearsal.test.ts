@@ -524,8 +524,36 @@ describe("a step that fails", () => {
 });
 
 describe("the base that a person trusts once", () => {
+	const flag = (kept: string) => ({
+		defaults: `echo "$*" >> "@ROOT/defaults"; [ "$1" = read ] && echo ${kept}; exit 0`,
+	});
+
+	test("opens on the desktop, because the login no longer starts Setup Assistant", () => {
+		const c = clone(flag("0"));
+		expect(c.sh(baseScript()).markers.setup_assistant).toBe("off");
+		expect(readFileSync(join(c.dir, "defaults"), "utf8")).toContain(
+			"write com.apple.loginwindow MiniBuddyLaunch -bool false\n",
+		);
+		const kept = clone(flag("1")).sh(baseScript());
+		expect(kept.status).not.toBe(0);
+		expect(kept.markers.marker).toBeUndefined();
+	});
+
+	test("is not ready while the window with the password can be open", () => {
+		const shown = (exit: number) => {
+			const c = clone({
+				...flag("0"),
+				pgrep: `[ "$*" = "-x TextEdit" ] && exit ${exit}; exit 1`,
+			});
+			c.sh(baseScript());
+			return c.sh(baseCheckScript()).markers.password_window;
+		};
+		expect(shown(0)).toBe("open");
+		expect(shown(1)).toBe("closed");
+	});
+
 	test("holds one certificate for yen.chat, no root key, and a file that raises the prompt", () => {
-		const c = clone();
+		const c = clone(flag("0"));
 		const r = c.sh(baseScript());
 		expect(r.markers).toMatchObject({
 			root_key: "absent",
@@ -545,7 +573,10 @@ describe("the base that a person trusts once", () => {
 
 	test("is ready only when macOS accepts the certificate without a given root", () => {
 		const base = (exit: number) => {
-			const c = clone({ security: `echo "$*" > "@ROOT/asked"; exit ${exit}` });
+			const c = clone({
+				...flag("0"),
+				security: `echo "$*" > "@ROOT/asked"; exit ${exit}`,
+			});
 			c.sh(baseScript());
 			return { c, r: c.sh(baseCheckScript()) };
 		};
