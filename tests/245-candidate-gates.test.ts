@@ -29,8 +29,13 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
-import { stageInputs, unpack } from "../scripts/rebuild/08-candidate-gates";
+import {
+	currentArchive,
+	stageInputs,
+	unpack,
+} from "../scripts/rebuild/08-candidate-gates";
 import { commitVendorPins } from "../scripts/rebuild/lib/build-root";
+import { PACK_RECORD } from "../scripts/rebuild/lib/candidate-builds";
 import {
 	type CandidateArchive,
 	type ControlRun,
@@ -38,7 +43,6 @@ import {
 	checkFindings,
 	controlFindings,
 	type GatesRecord,
-	PACK_RECORD,
 	PROPERTIES,
 	type Property,
 	propertyResult,
@@ -1419,6 +1423,29 @@ describe("the archive the gates judge comes from generated records", () => {
 				manifest_sha256: pack.manifest_sha256,
 				host_inputs: pack.host_inputs,
 			});
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("08 refuses a candidate of other host inputs before it runs a gate", () => {
+		const dir = rootWith({ pack, receipt });
+		try {
+			expect(currentArchive(dir, pack.host_inputs).sha256).toBe(
+				pack.tar_sha256,
+			);
+			expect(() => currentArchive(dir, `sha256:${"4".repeat(64)}`)).toThrow(
+				"the candidate was built from other host inputs than this tree holds",
+			);
+			const text = readFileSync(
+				join(import.meta.dir, "../scripts/rebuild/08-candidate-gates.ts"),
+				"utf8",
+			);
+			const run = text.slice(text.indexOf("function observe("));
+			expect(run.indexOf("currentArchive(REPO_ROOT)")).toBeGreaterThan(0);
+			expect(run.indexOf("currentArchive(REPO_ROOT)")).toBeLessThan(
+				run.indexOf("unpack("),
+			);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

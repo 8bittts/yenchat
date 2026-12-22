@@ -26,6 +26,7 @@ import {
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
 import { vendoredPinsSha256 } from "../scripts/rebuild/lib/build-root";
 import {
+	declaredLibraryFindings,
 	engineAdmission,
 	type LibraryStructure,
 	libraryStructure,
@@ -274,6 +275,64 @@ describe("54 engine gate", () => {
 		);
 		expect(gate.findings).toEqual(["engine: symbols differ"]);
 		expect(gate.library).toBe("refused");
+	});
+});
+
+describe("the declared library of the checkout that runs 86", () => {
+	const root = temp();
+	const lib = join(root, DECL.artifact, LIB);
+	const declares = (sha: string) => ({
+		...DECL,
+		files: [file(LIB, sha, 4)],
+	});
+
+	test("must be there with the declared bytes, or the rebuilt library has nothing to be compared with", () => {
+		expect(declaredLibraryFindings(root, declares("x"))).toEqual([
+			`this checkout does not hold the engine library yen-app/engine.json declares (${DECL.artifact}/${LIB} is missing): build the engine, declare it and commit the declaration first`,
+		]);
+		mkdirSync(join(lib, ".."), { recursive: true });
+		writeFileSync(lib, "code");
+		expect(declaredLibraryFindings(root, declares("x"))).toEqual([
+			`this checkout does not hold the engine library yen-app/engine.json declares (${DECL.artifact}/${LIB} has digest ${sha256Of(lib)}): build the engine, declare it and commit the declaration first`,
+		]);
+		expect(declaredLibraryFindings(root, declares(sha256Of(lib)))).toEqual([]);
+	});
+
+	test("86 asks before it makes the root, and judges the comparison before it builds the host", () => {
+		const text = readFileSync(
+			join(ROOT, "scripts/rebuild/86-candidate-root.ts"),
+			"utf8",
+		);
+		const body = (name: string) =>
+			new RegExp(
+				`\\nfunction ${name}\\([^\\n]*\\{\\n([\\s\\S]*?)\\n\\}\\n`,
+			).exec(text)?.[1] ?? "";
+		const build = body("buildMode");
+		expect(build).toContain("declaredLibraryFindings(");
+		expect(build.indexOf("declaredLibraryFindings(")).toBeLessThan(
+			build.indexOf("prepare()"),
+		);
+		expect(body("engineFacts")).toContain("differenceFindings(");
+		const steps = body("rootSteps");
+		expect(steps).toContain("engineFacts(ctx)");
+		expect(steps.indexOf("engineFacts(ctx)")).toBeLessThan(
+			steps.indexOf("buildHost(ctx)"),
+		);
+	});
+
+	test("86 compares the host inputs before the engine build and again after the host build", () => {
+		const text = readFileSync(
+			join(ROOT, "scripts/rebuild/86-candidate-root.ts"),
+			"utf8",
+		);
+		const steps =
+			/\nfunction rootSteps\([^\n]*\{\n([\s\S]*?)\n\}\n/.exec(text)?.[1] ?? "";
+		const first = steps.indexOf("requireSameInputs(ctx)");
+		expect(first).toBeGreaterThan(steps.indexOf("fetchSource(ctx)"));
+		expect(first).toBeLessThan(steps.indexOf("buildEngine(ctx)"));
+		expect(steps.indexOf("hostInputFacts(ctx)")).toBeGreaterThan(
+			steps.indexOf("buildHost(ctx)"),
+		);
 	});
 });
 
@@ -746,6 +805,12 @@ describe("record judge", () => {
 			path: `Contents/Resources/bin/${path.split("/").at(-1)}`,
 			sha256,
 		}));
+	const SAME_CODE = {
+		bytes: 18_891_600,
+		differing: {},
+		members: 277,
+		members_only_one_side: 0,
+	};
 	const record = (): CandidateRecord => ({
 		commit: COMMIT,
 		host_inputs: { ...inputs },
@@ -763,6 +828,7 @@ describe("record judge", () => {
 				file(LIB, "lib-rebuilt", 120),
 			],
 			library_difference: {
+				code: { ...SAME_CODE },
 				sections: {
 					members: 277,
 					members_only_one_side: 0,
@@ -892,6 +958,7 @@ describe("record judge", () => {
 		const sections = (over: Record<string, unknown>) => {
 			const r = record();
 			r.engine.library_difference = {
+				code: { ...SAME_CODE },
 				sections: {
 					members: 277,
 					members_only_one_side: 0,
@@ -931,6 +998,25 @@ describe("record judge", () => {
 		text.engine.library_difference = "not compared: no declared library here";
 		expect(judge(text)).toEqual([
 			"the receipt does not compare the rebuilt engine library's sections with the declared one's",
+		]);
+	});
+
+	test("a library admitted by structure must hold the declared library's code bytes in every section", () => {
+		const code = (over?: Record<string, unknown>) => {
+			const r = record();
+			r.engine.library_difference = {
+				...(r.engine.library_difference as object),
+				code: over && { ...SAME_CODE, ...over },
+			};
+			return judge(r);
+		};
+		expect(code({})).toEqual([]);
+		// The embedded Metal library is no exception.
+		expect(code({ differing: { "__TEXT,__const": ["yen_zcu.o"] } })).toEqual([
+			"the rebuilt engine library holds other bytes in __TEXT,__const: yen_zcu.o",
+		]);
+		expect(code()).toEqual([
+			"the receipt compared no code of the rebuilt engine library",
 		]);
 	});
 
