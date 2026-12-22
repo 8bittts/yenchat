@@ -126,7 +126,7 @@ require_tool "python3"
 # Replace exactly the expected anchor in a file; any other count fails closed.
 patch_anchor() {
     local file="$1" old="$2" new="$3" min_count="$4"
-    python3 - "$file" "$old" "$new" "$min_count" <<'PY'
+    python3 - "$file" "$old" "$new" "$min_count" <<'PY' || exit 1
 import sys
 path, old, new, min_count = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 text = open(path).read()
@@ -139,7 +139,7 @@ PY
 
 patch_zmx_source() {
     local source_dir="$1"
-    python3 - "$source_dir/build.zig.zon" <<'PY' >&2
+    python3 - "$source_dir/build.zig.zon" <<'PY' >&2 || exit 1
 import re, sys
 path = sys.argv[1]
 text = open(path).read()
