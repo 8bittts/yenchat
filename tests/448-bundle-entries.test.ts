@@ -87,13 +87,13 @@ describe("verify_bundle_entries", () => {
 
 	test("control: an unlisted executable below a listed folder fails, and a plain file there passes", () => {
 		const root = app("deep");
-		put(root, "Contents/Resources/yazi-config/plugins/new.lua", 0o644);
+		put(root, "Contents/Resources/commands/core/notes.txt", 0o644);
 		expect(check(root).status).toBe(0);
-		put(root, "Contents/Resources/yazi-config/plugins/tool", 0o755);
+		put(root, "Contents/Resources/commands/core/tool", 0o755);
 		const r = check(root);
 		expect(r.status).toBe(1);
 		expect(r.lines).toContain(
-			"ERROR: unlisted executable: Contents/Resources/yazi-config/plugins/tool",
+			"ERROR: unlisted executable: Contents/Resources/commands/core/tool",
 		);
 	});
 
