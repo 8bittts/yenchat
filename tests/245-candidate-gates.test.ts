@@ -31,7 +31,6 @@ import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import {
 	currentArchive,
-	namedControls,
 	stageInputs,
 	unpack,
 } from "../scripts/rebuild/08-candidate-gates";
@@ -61,6 +60,7 @@ import {
 	overwriteString,
 	regionOf,
 } from "../scripts/rebuild/lib/candidate-gates-controls";
+import { namedControls } from "../scripts/rebuild/lib/candidate-gates-lanes";
 import {
 	blockOf,
 	detectProgram,
