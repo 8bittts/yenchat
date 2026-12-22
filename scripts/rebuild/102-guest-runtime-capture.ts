@@ -49,7 +49,12 @@ import {
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, RUN_DIR } from "./lib/guest-run";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
-import { withGuestMark } from "./lib/runtime-capture-judges";
+import { replyFindings, replyPairFindings } from "./lib/query-replies";
+import {
+	loadRuntimeCapture,
+	type RuntimeCapture,
+	withGuestMark,
+} from "./lib/runtime-capture-judges";
 
 const RC = `${RUN_DIR}/rc`;
 const APP = `${RC}/apps/YENVerify.app`;
@@ -349,8 +354,13 @@ function runOne(forbid: string[]): void {
 	mkdirSync(join(REPO_ROOT, GUEST_CAPTURE_DIR), { recursive: true });
 	writeFileSync(join(REPO_ROOT, path), record);
 	const logs = seen["rc-logs"] ?? {};
+	const replies =
+		mode.entryShell === "zsh"
+			? replyFindings((capture as unknown as RuntimeCapture).shell.replies)
+			: [];
+	for (const f of replies) console.log(`FINDING|guest-runtime-capture|${f}`);
 	console.log(
-		`RAN|guest-runtime-capture|run=${runId} record=${path} capture_exit=${seen["rc-capture"]?.capture_exit} tcc_ax_requests=${logs.tcc_ax_requests} reload_signal_lines=${logs.reload_signal_lines} clt_installer_processes=${logs.clt_installer_processes} deleted=${ran.after.deleted}`,
+		`RAN|guest-runtime-capture|run=${runId} record=${path} capture_exit=${seen["rc-capture"]?.capture_exit} tcc_ax_requests=${logs.tcc_ax_requests} reload_signal_lines=${logs.reload_signal_lines} clt_installer_processes=${logs.clt_installer_processes} findings=${replies.length} deleted=${ran.after.deleted}`,
 	);
 }
 
@@ -363,11 +373,22 @@ function guestRecordFiles(): string[] {
 		: [];
 }
 
-/** Every committed guest record: its digest, its guest marker, the mark its facts give and no private token. */
+/** What the candidate's 2 zsh captures, with sessions off and on, say of its query replies. */
+export function candidateReplyFindings(root: string): string[] {
+	const [off, on] = [false, true].map((sessionsOn) =>
+		loadRuntimeCapture(root, guestCapturePath("candidate", sessionsOn, "zsh")),
+	) as [RuntimeCapture, RuntimeCapture];
+	return replyPairFindings(off, on);
+}
+
+/**
+ * Every committed guest record: its digest, its guest marker, the mark its facts
+ * give and no private token; then the candidate's query replies.
+ */
 function check(forbid: string[]): void {
 	const dir = join(REPO_ROOT, GUEST_CAPTURE_DIR);
 	const files = guestRecordFiles();
-	const problems: string[] = [];
+	const problems = candidateReplyFindings(REPO_ROOT);
 	for (const file of files) {
 		const text = readFileSync(join(dir, file), "utf8");
 		const record = JSON.parse(text) as Record<string, unknown>;

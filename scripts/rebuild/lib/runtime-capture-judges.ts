@@ -25,6 +25,7 @@ export interface RuntimeCapture {
 	/** A guest record's runner block (`102-guest-runtime-capture.ts`). */
 	guest?: {
 		cleanup?: { deleted?: boolean | undefined };
+		copy?: { exe_sha256?: string };
 	};
 	process: { descendants?: string[] };
 	shell: {

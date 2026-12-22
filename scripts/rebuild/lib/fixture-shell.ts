@@ -3,7 +3,14 @@
 
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { QUERIES, TRAILING } from "./query-replies";
 import { sudoStubScript } from "./sudo-stub";
+
+/** Every byte as a `printf %b` octal escape, so no query can leave its quotes. */
+const octal = (bytes: string) =>
+	[...Buffer.from(bytes, "latin1")]
+		.map((b) => `\\0${b.toString(8).padStart(3, "0")}`)
+		.join("");
 
 // A Unix socket path holds at most 103 bytes, so the fixture home is short.
 const FIXTURE_PARENT = "/tmp";
@@ -16,17 +23,37 @@ shell-integration-features = sudo
 `;
 
 // Runs once at the first prompt. It writes only under $P1_OUT, asks the
-// terminal for its identity over its own tty (XTVERSION, DA1 and DA2), then
-// replaces the shell with a sleep so a stray keystroke runs nothing.
+// terminal the queries of lib/query-replies.ts over its own tty, then replaces
+// the shell with a sleep so a stray keystroke runs nothing.
 const ZSHRC = `HISTFILE="$ZDOTDIR/.zsh_history"
-_p1_query() {
-  local name=$1 query=$2 stop=$3 reply="" c
-  print -rn -- "$query" > /dev/tty
-  while read -s -t 2 -k 1 c < /dev/tty; do
-    reply+=$c
-    [[ $c == "$stop" ]] && break
+_p1_queries=(
+${QUERIES.map((q) => `  ${q.name} '${octal(q.bytes)}'`).join("\n")}
+)
+# Read until the terminal is quiet, not until a terminator: a reply that comes
+# twice must reach the record. $1 is the wait for the first byte.
+_p1_read_reply() {
+  local c h
+  REPLY=""
+  read -rsk1 -t $1 c || return 0
+  while :; do
+    printf -v h '%02x' "'$c"
+    REPLY+=$h
+    (( \${#REPLY} < 1024 )) && read -rsk1 -t 0.3 c || return 0
   done
-  print -r -- "$name=$(print -rn -- "$reply" | od -An -tx1 | tr -d ' \\n')" >> "$P1_OUT/replies.txt"
+}
+_p1_ask_terminal() {
+  local LC_ALL=C saved name query REPLY
+  saved=$(stty -g < /dev/tty)
+  stty raw -echo < /dev/tty
+  _p1_read_reply 0.3
+  for name query in "\${_p1_queries[@]}"; do
+    printf '%b' "$query" > /dev/tty
+    _p1_read_reply 2
+    print -r -- "$name=$REPLY"
+  done > "$P1_OUT/replies.txt"
+  _p1_read_reply 1
+  print -r -- "${TRAILING}=$REPLY" >> "$P1_OUT/replies.txt"
+  stty "$saved" < /dev/tty
 }
 # The harness reads the process tree once probe-env exists and then writes
 # tree-snapshot, so login and zsh are both still in the tree it reads. The wait
@@ -153,9 +180,7 @@ _p1_probe() {
     "$YEN_BIN_DIR/yen" pane cwd "$P1_OUT/tree/a/b" > "$P1_OUT/pane-cwd.txt" 2>&1
     print -r -- "yen_pane_cwd_exit=$?" >> "$P1_OUT/shell.txt"
   fi
-  _p1_query xtversion $'\\e[>0q' '\\'
-  _p1_query da1 $'\\e[c' c
-  _p1_query da2 $'\\e[>c' c
+  _p1_ask_terminal
   : > "$P1_OUT/probe-env"
   _p1_wait_snapshot
   : > "$P1_OUT/done"
