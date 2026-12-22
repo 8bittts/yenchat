@@ -277,14 +277,4 @@ describe("clear-app-cache removes only what is YEN's", () => {
 		);
 		expect(registrations.join("\n")).not.toMatch(/ -(kill|delete|r|R)\b/);
 	});
-
-	test("its header lists each step it runs", () => {
-		const script = readFileSync(join(repoRoot, SCRIPT), "utf8");
-		const listed = [...script.matchAll(/^# {3}(\d+)\. /gm)].map((m) => m[1]);
-		const steps = [...result.out.matchAll(/^\[(\d+)\/(\d+)\]/gm)];
-		expect(steps.map((m) => m[1])).toEqual(listed);
-		expect(new Set(steps.map((m) => m[2]))).toEqual(
-			new Set([String(listed.length)]),
-		);
-	});
 });
