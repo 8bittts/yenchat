@@ -1,0 +1,181 @@
+// The finalizer uploads the image before it writes the feed. An app that is
+// not the release version.json names, that lacks a part, or that trusts another
+// update key must therefore stop the run in its first phase: before a signature,
+// a notarization, or an upload that replaces a published image.
+
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	chmodSync,
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+const repoRoot = join(import.meta.dir, "..");
+const APP = "work/dd/Build/Products/ReleaseLocal/YEN.app";
+const KEY = "the-public-half";
+const REQUIRED = "scripts/lib/bundle-required-resources.txt";
+
+const temps: string[] = [];
+afterAll(() => {
+	for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+});
+
+let root = "";
+let commit = "";
+const at = (path: string) => join(root, path);
+function put(path: string, text: string, mode = 0o644) {
+	mkdirSync(dirname(at(path)), { recursive: true });
+	writeFileSync(at(path), text);
+	chmodSync(at(path), mode);
+}
+function git(...args: string[]): string {
+	const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+	expect(r.status, r.stderr).toBe(0);
+	return r.stdout.trim();
+}
+
+const plist = (changes: Record<string, string> = {}) => {
+	const values = {
+		CFBundleShortVersionString: "2.000",
+		CFBundleVersion: "2000",
+		SUPublicEDKey: KEY,
+		YENCommit: commit.slice(0, 7),
+		...changes,
+	};
+	const rows = Object.entries(values)
+		.map(([key, value]) => `<key>${key}</key><string>${value}</string>`)
+		.join("");
+	put(
+		`${APP}/Contents/Info.plist`,
+		`<?xml version="1.0"?><plist version="1.0"><dict>${rows}</dict></plist>\n`,
+	);
+};
+
+beforeEach(() => {
+	root = mkdtempSync(join(tmpdir(), "yen-finalize-preflight-"));
+	temps.push(root);
+	for (const path of [
+		"scripts/lib",
+		"yen-cli/lib",
+		"yen-terminal/customizations/finalize-build.sh",
+		"yen-app/inherited/macos/YEN.entitlements",
+	]) {
+		mkdirSync(dirname(at(path)), { recursive: true });
+		cpSync(join(repoRoot, path), at(path), { recursive: true });
+	}
+	put("package.json", "{}\n");
+	put("public/stable/version.json", '{ "version": "2.000" }\n');
+	// Each later phase only says that it ran.
+	for (const phase of ["02-services", "03-sign", "04-dmg", "05-metadata"])
+		put(
+			`scripts/lib/finalize-build-phases/${phase}.sh`,
+			`echo "phase=${phase}"\n`,
+		);
+	put(
+		"scripts/lib/finalize-build-phases/06-upload.sh",
+		"echo phase=06-upload; exit 0\n",
+	);
+	// The compiled files of a real app; its own tests cover this check.
+	put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
+	put("bin/gh", "#!/bin/bash\nexit 9\n", 0o755);
+	put("bin/xcrun", "#!/bin/bash\necho history\n", 0o755);
+	put("tools/sparkle/bin/generate_keys", `#!/bin/bash\necho '${KEY}'\n`, 0o755);
+	put("tools/sparkle/bin/sign_update", "#!/bin/bash\nexit 9\n", 0o755);
+	git("init", "-q");
+	git("add", "package.json");
+	git("commit", "-qm", "fixture");
+	commit = git("rev-parse", "HEAD");
+
+	// Every path the release needs, from the list the release reads.
+	for (const line of readFileSync(join(repoRoot, REQUIRED), "utf8").split(
+		"\n",
+	)) {
+		const [, kind, path, minimum] = line.trim().split(/\s+/);
+		if (!path || line.startsWith("#")) continue;
+		if (kind === "file") put(`${APP}/${path}`, "x\n", 0o755);
+		else
+			for (let i = 0; i < Number(minimum); i++)
+				put(`${APP}/${path}/filler-${i}`, "x\n");
+	}
+	for (const name of ["zmx", "yazi"])
+		put(`${APP}/Contents/Resources/bin/${name}`, "x\n", 0o755);
+	put(
+		`${APP}/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle`,
+		"x\n",
+		0o755,
+	);
+	put(`${APP}/Contents/MacOS/yen`, "x\n", 0o755);
+	plist();
+});
+
+function finalize() {
+	const r = spawnSync(
+		"/bin/bash",
+		[at("yen-terminal/customizations/finalize-build.sh")],
+		{
+			cwd: root,
+			encoding: "utf8",
+			env: {
+				...process.env,
+				PATH: `${at("bin")}:${process.env.PATH}`,
+				TMPDIR: `${root}/`,
+				YEN_HOST_WORK: at("work"),
+				YEN_ZIP_NOTIFY: "off",
+			},
+		},
+	);
+	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+function refused(message: string) {
+	const r = finalize();
+	expect(r.out).toContain(message);
+	expect(r.out).not.toContain("phase=");
+	expect(r.status).toBe(1);
+}
+
+describe("the first finalize phase", () => {
+	test("lets a whole app of this release through", () => {
+		const r = finalize();
+		expect(r.out).toContain("RAN|host-app-version|version=2.000 build=2000");
+		expect(r.out).toContain("phase=06-upload");
+		expect(r.status).toBe(0);
+	});
+
+	test("refuses an app of another version", () => {
+		plist({ CFBundleShortVersionString: "1.313" });
+		refused("is version 1.313 (2000), not 2.000 (2000)");
+	});
+
+	test("refuses an app of another build number", () => {
+		plist({ CFBundleVersion: "1313" });
+		refused("is version 2.000 (1313), not 2.000 (2000)");
+	});
+
+	test("refuses an app that trusts another update key", () => {
+		plist({ SUPublicEDKey: "T1RIRVI=" });
+		refused("SUPublicEDKey is not the public key of the signing key");
+	});
+
+	test("refuses to compare with a key tool that prints nothing", () => {
+		put("tools/sparkle/bin/generate_keys", "#!/bin/bash\nexit 0\n", 0o755);
+		refused("SUPublicEDKey is not the public key of the signing key");
+	});
+
+	test.each([
+		"Contents/Resources/bin/zmx",
+		"Contents/Resources/bin/yazi",
+		"Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
+		"Contents/Resources/terminfo/78/xterm-yen",
+	])("refuses an app without %s", (path) => {
+		rmSync(at(`${APP}/${path}`));
+		refused(`missing file: ${path}`);
+	});
+});
