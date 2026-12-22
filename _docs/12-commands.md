@@ -6,7 +6,7 @@ Feature behavior behind a command lives in its owner doc.
 
 ## Sources of truth
 
-- `yen-cli/bin/yen` (`route_command()`, `show_usage()`, `suggest_command()`)
+- `yen-cli/bin/yen` (`main()`, `show_usage()`, `suggest_command()`)
 - Default keybinds: `yen-terminal/ghostty/src/config/Config.zig`, exported by `yen +list-keybinds --default --plain`
 - Settings catalog: `yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift`
 - Palette catalog: `TerminalCommandPaletteCatalog.swift`
@@ -63,7 +63,7 @@ Review the output and add it to the matching startup file; neither init output d
   `shell-integration-features = cursor` turns on the engine's bar at the prompt.
 - `YEN_VERSION` and `TERM_PROGRAM_VERSION` carry the release name (`2.000`), which the addendum derives from the engine's semantic version (`2.0.0`).
 - YEN's part of the integration starts no program at shell start or on `cd` and prints nothing; the engine's own bash file runs `dirname` once at start under macOS's bash.
-  The engine's bash script forks one subshell for each typed command to read the history; it runs no program.
+  The engine's bash script forks one or two subshells for each typed command to read the history; it runs no program.
 - With `ssh-env` or `ssh-terminfo` in `shell-integration-features`, the engine's `ssh` function calls `yen +ssh`, and the CLI hands it to the app executable with its arguments unchanged, as it does every `+action`.
 - A wrapper missing inside YEN is bundled-integration drift: fix the build, never dotfiles.
 
@@ -84,7 +84,7 @@ Before adding a default shortcut, check `KeybindRegistry.defaults`, the fixed ha
 | `Cmd + Shift + J` | Scratchpad (fixed) | Yes |
 | `Cmd + Option + 1` … `0` | Layouts: Single Pane, Three Columns, Right Stack, Bottom Stack, Quad, Eastward 1-3, Eastward 2-1, Eastward 2-3, Center Stage, Three Column Bottom (fixed) | Yes |
 | `` Ctrl + ` `` | Quick Terminal while YEN is active; Settings > Shortcuts can make it work from any app | Yes |
-| `Cmd + Shift + U`, `Cmd + Ctrl + Shift + U`, `Cmd + Option + Shift + U` | Write the visible screen to a temp file, then paste, copy or open its path | Yes |
+| `Cmd + Shift + U`, `Cmd + Ctrl + Shift + U`, `Cmd + Option + Shift + U` | Write the screen and its scrollback to a temp file, then paste, copy or open its path | Yes |
 | `Cmd + T`, `Cmd + N`, `Cmd + W` | New tab, new window, close | Yes |
 | `Cmd + D`, `Cmd + Shift + D` | Split right, split down | Yes |
 | `Cmd + F` | Find in terminal output | Yes |
@@ -103,8 +103,8 @@ Inside panels:
 
 ## Command Palette Actions
 
-`TerminalCommandPaletteCatalog.swift` is the list of YEN's own actions: Settings and each of its panes, the file browser, title and rename actions, the tab sidebar, the Scratchpad, layouts, window border actions, `Focus:` rows for open panes, the update action that fits the current state, and the Hosts rows.
-The engine's palette entries follow them.
+`TerminalCommandPaletteCatalog.swift` is the list of YEN's own actions: Settings and each of its panes, Persistent Sessions, Token Usage, the file browser, title and rename actions, the tab sidebar, the Scratchpad, layouts, window border actions, `Focus:` rows for open panes, the update action that fits the current state, and the Hosts rows.
+The update action comes first, and the engine's entries and YEN's are sorted together by title.
 A non-empty query lists the matching actions; the palette searches only its action catalog (`_docs/13-desktop-features.md` → Command Palette).
 
 ## Automation
@@ -120,12 +120,12 @@ Internal, blocked unless `YEN_CLI_INTERNAL_ACTIONS=1`: `+boo`.
 **Shortcuts (`macos-shortcuts`).** `ask` prompts once per scope, `allow` skips prompts, `deny` refuses every intent.
 Allow grants last 10 minutes for `control`, 5 for `input`, 3 for `read`.
 The queries behind the Find action and the terminal picker never prompt; [04-security.md](04-security.md) → AppleScript Vendor Posture lists what each value gives them.
-`KeybindIntent` and `CommandPaletteIntent` accept only allowlisted `CommandEntity` values that persist canonical action identities (older family tokens still resolve); denials raise intent errors and are logged.
+`KeybindIntent` and `CommandPaletteIntent` accept only allowlisted `CommandEntity` values that persist canonical action identities; denials raise intent errors and are logged.
 A request with no window foregrounds YEN and falls back to an app-modal prompt.
 Source: `yen-terminal/overlays/macos/Sources/Features/App Intents/`.
 
 **AppleScript (`macos-applescript`, default `true`).** File-configured only; there is no Settings toggle.
-Supported surface, which is also the vendor compatibility boundary: `windows`, `tabs`, `terminals`, `new window`, `new tab`, `split`, `focus`, `close`, `input text`, `send key`, `send mouse *`, `surface configuration`.
+Supported surface, which is also the vendor compatibility boundary: `windows`, `tabs`, `terminals`, `new window`, `new tab`, `split`, `focus`, `close`, `activate window`, `select tab`, `close tab`, `close window`, `input text`, `send key`, `send mouse *`, `surface configuration`.
 Any process allowed to send Apple Events to YEN can use all of it, including input injection; `macos-applescript = false` disables it.
 `perform action` accepts only the App Intents allowlist and fails closed otherwise; layout presets, scratchpad and tab sidebar are not exposed, so recipes compose windows, tabs, splits and `surface configuration` instead of cloning `LayoutTemplate`.
 YEN ships no first-party wrappers.
@@ -144,7 +144,7 @@ end tell
 ## Adding New Commands
 
 1. Implement the command.
-2. Register it in `yen-cli/bin/yen`: `show_usage()`, `suggest_command()`, and `route_command()` only for a bin-only command with no `commands/core/` script (today only `browse`).
+2. Register it in `yen-cli/bin/yen`: `show_usage()`, `suggest_command()`, and a case in `main()` only for a bin-only command with no `commands/core/` script (today only `browse`).
    The script answers `--help` with its usage and does nothing else, because `yen help <name>` runs it.
 3. Copy the new `suggest_command()` list into the `cli-builtins:` line of `scripts/lib/privileged-action-surface-baseline.txt`; `03-verify-components.sh` and `tests/437-cli-ssh-action-forwarding.test.ts` fail on drift.
 4. Add a palette descriptor in `TerminalCommandPaletteCatalog.swift` with an SF Symbol, shortcut symbols and search tags; appearance features get quick actions.
