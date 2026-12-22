@@ -6,6 +6,7 @@ import {
 	CONTROLS,
 	launchConfig,
 	refusedApp,
+	settled,
 	verdict,
 } from "../scripts/rebuild/129-render-compare";
 import {
@@ -254,6 +255,18 @@ describe("a run", () => {
 		expect(verdict({ ...pages, "font size": wrong })).toEqual([
 			"ligatures off: not captured",
 		]);
+	});
+
+	test("waits until the page is drawn and stands still", () => {
+		const page = capture();
+		const empty = { ...page, rgb: new Uint8Array(page.rgb.length) };
+		const half = capture({ blankRow: rowOf("ligatures") });
+		// Two equal pictures of an undrawn window are no page yet.
+		expect(settled(empty, empty)).toContain("no marker");
+		expect(settled(half, half)).toContain("ligatures");
+		expect(settled(half, page)).toContain("ligatures");
+		// What moves around the page does not count.
+		expect(settled(page, capture({ chrome: [255, 81, 0] }))).toBe("");
 	});
 
 	test("starts only the verify copy and the private reference", () => {
