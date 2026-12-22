@@ -132,7 +132,7 @@ class UpdateController {
         awaitingManualResult = fromMenu
         if updater.sessionInProgress {
             // Sparkle may still be acknowledging an error or finishing a background check.
-            guard sessionObservation == nil else { return }
+            // A later press replaces an earlier one that still waits.
             sessionObservation = updater.publisher(for: \.sessionInProgress)
                 .filter { !$0 }.first().receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in
