@@ -297,7 +297,10 @@ enum RemoteHostsPaletteRows {
                 if sessions.isEmpty {
                     rows.append(row("no-sessions", "No Sessions on \(name)", "Turn on Keep Sessions Running in YEN on \(name) and open a terminal there, then select to check again", icon: "rectangle.stack"))
                 }
-                rows += distinguished(sessions.sorted(by: sessionOrder).compactMap { session in
+                // The other Mac writes the listing, and a row's id is its session's.
+                var listed: Set<UUID> = []
+                let unique = sessions.filter { listed.insert($0.id).inserted }
+                rows += distinguished(unique.sorted(by: sessionOrder).compactMap { session in
                     sessionRow(session, peer: peer, isOpenHere: isOpenHere, now: now).map { ($0, session.id) }
                 })
                 if !complete {

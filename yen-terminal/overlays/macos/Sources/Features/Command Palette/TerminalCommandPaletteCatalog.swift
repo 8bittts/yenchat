@@ -19,7 +19,7 @@ extension TerminalCommandPaletteView {
         // several passes. Computing the key once per descriptor leaves only the
         // locale-aware compare, and ordering is unchanged.
         let unsorted = yenActionDescriptors + jumpActionDescriptors + hostsActionDescriptors + terminalActionDescriptors
-        let byID = Dictionary(uniqueKeysWithValues: unsorted.map { ($0.id, $0) })
+        let byID = Dictionary(unsorted.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // Same comparator as sortedTerminalPaletteOptions (upstream 5c952ac/#13872).
         actions.append(contentsOf: sortedTerminalPaletteOptions(unsorted.map(\.commandOption)).compactMap { byID[$0.id] })
         return actions

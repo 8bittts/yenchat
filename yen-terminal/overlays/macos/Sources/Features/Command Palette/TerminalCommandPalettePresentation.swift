@@ -221,7 +221,7 @@ extension TerminalCommandPaletteView {
         searchResults: [TerminalCommandPaletteSearchResult]
     ) -> PalettePresentationState {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let actionLookup = Dictionary(uniqueKeysWithValues: paletteActions.map { ($0.id, $0) })
+        let actionLookup = Dictionary(paletteActions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let displayedOptions = displayedOptions(
             trimmedQuery: trimmedQuery,
             paletteActions: paletteActions,
