@@ -7,14 +7,16 @@
     /// `hasInstalledTap` bookkeeping, and the engine storage. The tap body
     /// stays with the recognizer and is passed in via `install`.
     ///
-    /// `DictationMicrophone` hands one instance from its queue to the recognizer and
-    /// takes it back to close it, so 2 threads never use it at once.
+    /// Only `DictationMicrophone`'s queue uses an instance. The recognizer holds it to
+    /// hand it back to `DictationMicrophone.close`.
     final class DictationAudioEngineTap: @unchecked Sendable {
         private static let levelUpdateInterval: CFTimeInterval = 1.0 / 15.0
         private(set) var engine: AVAudioEngine?
         private var hasInstalledTap = false
         private let levelClock = OSAllocatedUnfairLock<CFTimeInterval>(initialState: 0)
         private var configurationObserver: NSObjectProtocol?
+        private(set) var defaultInputMonitor: DictationAudioDeviceMonitor?
+        private var format: AVAudioFormat?
 
         /// True once an engine is installed and not yet cleared — the recognizer
         /// uses this as its "audio pipeline active" sentinel.
@@ -50,6 +52,7 @@
             }
             hasInstalledTap = true
             self.engine = engine
+            self.format = format
         }
 
         /// True at most once per `levelUpdateInterval`. The tap calls this off
@@ -78,31 +81,40 @@
             return min(max((decibels + 50) / 50, 0), 1)
         }
 
-        /// Report a mid-session audio configuration change for the installed engine.
+        /// Reports once this session no longer records what it started with, so that one
+        /// transcript never holds 2 microphones. The recognizer stops the session.
         ///
-        /// macOS posts `AVAudioEngineConfigurationChange` when the bound device or its
-        /// format changes under a running engine — pulling a USB microphone mid-
-        /// sentence is the common case. The tap is already invalid at that point, so
-        /// the recognizer stops the session and reports it rather than restarting on
-        /// whichever device macOS fell back to. Splicing a second microphone into one
-        /// transcript would silently change the audio source mid-sentence, which is
-        /// the failure this feature exists to remove, not a recovery from it.
+        /// AVFAudio also posts a notice about 100 ms after a bind, when the session can
+        /// already record. That one changed nothing and is ignored.
         ///
-        /// The engine stops itself before it posts a real change. It also posts one
-        /// about 100 ms after a microphone is bound, and by then this engine can
-        /// already record from that microphone: a running engine changed nothing.
-        ///
-        /// Call after `install`. `teardown()` removes the observer.
-        func observeConfigurationChanges(_ handler: @escaping @MainActor @Sendable () -> Void) {
-            guard let engine, configurationObserver == nil else { return }
+        /// Call after `install`. Returns `false` when a change came before this call.
+        /// `teardown()` ends it.
+        @discardableResult
+        func observeConfigurationChanges(
+            following followedDevice: AudioObjectID? = nil,
+            defaultDevice: @escaping @Sendable () -> AudioObjectID? = {
+                try? DictationAudioDeviceResolver.defaultInputDeviceID()
+            },
+            _ handler: @escaping @MainActor @Sendable () -> Void
+        ) -> Bool {
+            guard let engine, configurationObserver == nil else { return false }
+            let isIntact = { [weak self] in
+                self?.engine?.isRunning == true
+            }
+            // The notice arrives on a queue of the engine, which must not be freed there.
+            let check = { @Sendable [weak self] in
+                DictationMicrophone.queue.async {
+                    guard self?.configurationObserver != nil, !isIntact() else { return }
+                    Task { @MainActor in handler() }
+                }
+            }
             configurationObserver = NotificationCenter.default.addObserver(
                 forName: .AVAudioEngineConfigurationChange,
                 object: engine,
-                queue: .main
-            ) { [weak engine] _ in
-                guard engine?.isRunning != true else { return }
-                Task { @MainActor in handler() }
-            }
+                queue: nil
+            ) { _ in check() }
+
+            return isIntact()
         }
 
         /// Remove the tap (if installed) and stop the engine (if running). Safe to
@@ -112,6 +124,8 @@
                 NotificationCenter.default.removeObserver(configurationObserver)
                 self.configurationObserver = nil
             }
+            defaultInputMonitor?.stop()
+            defaultInputMonitor = nil
             if hasInstalledTap {
                 engine?.inputNode.removeTap(onBus: 0)
                 hasInstalledTap = false
@@ -124,6 +138,7 @@
         /// Release the engine reference. Call from `reset()` after `teardown()`.
         func clear() {
             engine = nil
+            format = nil
             levelClock.withLock { $0 = 0 }
         }
     }

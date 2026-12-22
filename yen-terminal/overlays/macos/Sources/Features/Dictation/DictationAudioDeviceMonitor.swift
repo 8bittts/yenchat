@@ -32,7 +32,7 @@
             mElement: kAudioObjectPropertyElementMain
         )
 
-        private let onChange: @MainActor (Change) -> Void
+        let onChange: @MainActor (Change) -> Void
 
         /// The HAL matches listeners by block identity on removal, so the exact block
         /// objects passed to `Add` must be retained and passed back to `Remove`.

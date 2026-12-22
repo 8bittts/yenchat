@@ -351,6 +351,9 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
                     self?.onAudioLevel?(level)
                 }
             },
+            onChange: { [weak self] in
+                self?.reportError(.audioDeviceChanged)
+            },
             makeBlock: Self.analyzerInputBlock(
                 format: resources.analyzerFormat,
                 continuation: continuation,
@@ -369,15 +372,6 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         self.audioContinuation = continuation
         audioTap = microphone.tap
         inputDeviceBinding = microphone.binding
-
-        microphone.tap.observeConfigurationChanges { [weak self] in
-            self?.reportError(.audioDeviceChanged)
-        }
-        // A device change before the observer above was in place stopped the engine
-        // with no report, and nothing was recorded yet.
-        guard microphone.tap.engine?.isRunning == true else {
-            throw DictationRecognizerError.microphoneFailed
-        }
 
         print("SpeechAnalyzerRecognizer: started (locale: \(activeSessionLocaleIdentifier))")
 

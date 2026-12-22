@@ -90,13 +90,17 @@
 
     /// What the engine ended up recording from, and why if it is not what was asked.
     struct DictationInputDeviceBinding: Equatable, Sendable {
-        /// Name of the device explicitly selected, or `nil` when the system default
-        /// is in use. `nil` is the normal case, not an error.
+        /// Name of the chosen microphone when the engine records from it, or `nil` when
+        /// the user chose none or it could not be used. `nil` is the normal case, not
+        /// an error.
         let deviceName: String?
         /// Non-`nil` when a saved choice could not be honored. Settings renders this;
         /// it must never be dropped, because a silent fallback to the built-in
         /// microphone is the original bug.
         let fallbackReason: String?
+        /// The engine was not bound, so macOS moves it when the system default moves.
+        /// True for a chosen microphone that already was the default.
+        var followsSystemDefault = true
 
         static let systemDefault = Self(deviceName: nil, fallbackReason: nil)
 
@@ -173,7 +177,11 @@
             // reporting success is the exact failure this feature exists to fix.
             guard boundDeviceID == device.objectID else { return fallback }
 
-            return DictationInputDeviceBinding(deviceName: device.name, fallbackReason: nil)
+            return DictationInputDeviceBinding(
+                deviceName: device.name,
+                fallbackReason: nil,
+                followsSystemDefault: false
+            )
         }
 
         /// The HAL device the engine's input unit is bound to now.

@@ -72,7 +72,7 @@ struct DictationAudioEngineTapConfigurationTests {
     }
 
     @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))
-    func configurationObserverIsRemovedOnTeardown() throws {
+    func configurationObserverIsRemovedOnTeardown() async throws {
         let tap = DictationAudioEngineTap()
         let engine = AVAudioEngine()
         let format = engine.inputNode.outputFormat(forBus: 0)
@@ -91,6 +91,7 @@ struct DictationAudioEngineTapConfigurationTests {
             name: .AVAudioEngineConfigurationChange,
             object: engine
         )
+        try await settle()
         #expect(fired == 0)
     }
 
@@ -99,11 +100,7 @@ struct DictationAudioEngineTapConfigurationTests {
     /// and AVFAudio stops the engine. The engine here has no device to move to, so a
     /// move reports a fallback.
     @Test func aChosenMicrophoneThatIsTheDefaultIsNotBoundAgain() throws {
-        let suite = "com.yenchat.yen.tests.dictationMicrophone.chosenDefault"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let chosen = try #require(DictationAudioDeviceResolver.inputDevices().first)
-        DictationAudioDeviceStore.setSelectedUID(chosen.uid, defaults: defaults)
+        let (defaults, chosen) = try defaultsWithAChosenMicrophone()
         let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
 
         let kept = DictationInputDeviceBinder.apply(
@@ -152,17 +149,141 @@ struct DictationAudioEngineTapConfigurationTests {
 
         try engine.start()
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
-        await settleMainActor()
+        try await settle()
         #expect(changes == 0)
 
         engine.stop()
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
-        await settleMainActor()
+        try await settle()
         #expect(changes == 1)
     }
 
-    /// Lets the main-actor tasks that are already queued run.
-    private func settleMainActor() async {
+    /// A chosen microphone that is the default is not bound, so macOS moves the engine
+    /// with the default. Both microphones have one format here, and the engine runs on.
+    @Test func aSessionOnTheDefaultEndsWhenTheDefaultMoves() async throws {
+        let (defaults, chosen) = try defaultsWithAChosenMicrophone()
+        let systemDefault = OSAllocatedUnfairLock(initialState: chosen.objectID)
+        let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+        let session = try await openWithoutHardware(engine, defaults: defaults, defaultDevice: { systemDefault.withLock { $0 } }) {
+            changes.withLock { $0 += 1 }
+        }
+        defer { DictationMicrophone.close(session.tap) }
+        #expect(session.binding.deviceName == chosen.name)
+        #expect(session.binding.followsSystemDefault)
+
+        let monitor = try #require(session.tap.defaultInputMonitor)
+        monitor.onChange(.defaultInputChanged)
+        try await settle()
+        #expect(changes.withLock { $0 } == 0)
+
+        systemDefault.withLock { $0 += 1 }
+        monitor.onChange(.defaultInputChanged)
+        try await settle()
+        #expect(engine.isRunning)
+        #expect(changes.withLock { $0 } == 1)
+
+        DictationMicrophone.close(session.tap)
+        try await settle()
+        #expect(session.tap.defaultInputMonitor == nil)
+        #expect(!monitor.isRunning)
+    }
+
+    @Test func aDefaultThatMovesDuringTheStartFailsTheStart() async throws {
+        let (defaults, chosen) = try defaultsWithAChosenMicrophone()
+        let reads = OSAllocatedUnfairLock(initialState: AudioObjectID(0))
+        let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+
+        await #expect(throws: DictationMicrophone.StartError.self) {
+            try await openWithoutHardware(engine, defaults: defaults, defaultDevice: {
+                reads.withLock { read in
+                    defer { read += 1 }
+                    return chosen.objectID + read
+                }
+            }) {}
+        }
+        #expect(!engine.isRunning)
+    }
+
+    /// A chosen microphone that is not the default needs a bind. This engine has no
+    /// device to move to, so it stays on the default and must say so.
+    @Test func aFailedBindIsReportedAndFollowsTheDefault() async throws {
+        let (defaults, chosen) = try defaultsWithAChosenMicrophone()
+        let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+        let session = try await openWithoutHardware(engine, defaults: defaults, defaultDevice: { chosen.objectID + 1 }) {}
+        defer { DictationMicrophone.close(session.tap) }
+
+        #expect(session.binding.didFallBack)
+        #expect(session.binding.deviceName == nil)
+        #expect(session.binding.followsSystemDefault)
+        #expect(session.tap.defaultInputMonitor != nil)
+    }
+
+    /// The system default is not the microphone of a bound session.
+    @Test func aBoundSessionIgnoresTheSystemDefault() async throws {
+        let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+        let tap = DictationAudioEngineTap()
+        try tap.install(engine: engine, bufferSize: 1024, format: DictationMicrophone.captureFormat(of: engine)) { _, _ in }
+        defer { tap.teardown() }
+        try engine.start()
+        var changes = 0
+
+        #expect(tap.observeConfigurationChanges(following: nil, defaultDevice: { 1 }) { changes += 1 })
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+        try await settle()
+        #expect(changes == 0)
+        #expect(tap.defaultInputMonitor == nil)
+    }
+
+    /// A headset can take its new rate after the bind. A tap with the old rate records
+    /// nothing, so neither the start nor a running session may go on with it.
+    @Test func aRateChangeAfterTheBindNeverLeavesASilentSession() async throws {
+        let headset = try #require(AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1))
+        let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+        let tap = DictationAudioEngineTap()
+        try tap.install(engine: engine, bufferSize: 1024, format: DictationMicrophone.captureFormat(of: engine)) { _, _ in }
+        defer { tap.teardown() }
+        #expect(engine.inputNode.setManualRenderingInputPCMFormat(headset) { _ in nil })
+        try engine.start()
+        try #require(DictationMicrophone.captureFormat(of: engine).sampleRate == 24000)
+        var changes = 0
+
+        #expect(!tap.observeConfigurationChanges { changes += 1 })
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+        try await settle()
+        #expect(changes == 1)
+    }
+
+    /// Each test has its own suite, because tests of one suite can run at the same time.
+    private func defaultsWithAChosenMicrophone(_ test: String = #function) throws -> (UserDefaults, DictationAudioDevice) {
+        let suite = "com.yenchat.yen.tests.dictationMicrophone.\(test.prefix { $0 != "(" })"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        let chosen = try #require(DictationAudioDeviceResolver.inputDevices().first)
+        DictationAudioDeviceStore.setSelectedUID(chosen.uid, defaults: defaults)
+        return (defaults, chosen)
+    }
+
+    private func openWithoutHardware(
+        _ engine: AVAudioEngine,
+        defaults: UserDefaults,
+        defaultDevice: @escaping @Sendable () throws -> AudioObjectID,
+        onChange: @escaping @MainActor @Sendable () -> Void
+    ) async throws -> DictationMicrophone.Session {
+        try await DictationMicrophone.open(
+            makeEngine: { engine },
+            defaultDevice: defaultDevice,
+            defaults: defaults,
+            onAudioLevel: { _ in },
+            onChange: onChange,
+            makeBlock: { _ in { _, _ in } }
+        )
+    }
+
+    /// Lets the work that is already queued run, first on the microphone's queue and
+    /// then on the main actor.
+    private func settle() async throws {
+        try await DictationMicrophone.run { _ in }
         for _ in 0..<10 { await Task.yield() }
     }
 

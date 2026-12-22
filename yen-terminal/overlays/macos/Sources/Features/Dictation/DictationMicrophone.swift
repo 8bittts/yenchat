@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import os
 
 /// Opens and closes the microphone away from the main thread, one session at a time.
@@ -19,7 +20,7 @@ enum DictationMicrophone {
         let binding: DictationInputDeviceBinding
     }
 
-    private static let queue = DispatchQueue(
+    static let queue = DispatchQueue(
         label: "com.yenchat.yen.dictation.microphone",
         qos: .userInitiated
     )
@@ -46,26 +47,37 @@ enum DictationMicrophone {
     }
 
     /// Records from the selected microphone. `makeBlock` gets the format that each
-    /// buffer will have.
+    /// buffer will have, and `onChange` reports that the session lost its microphone.
+    ///
+    /// One read of the system default decides whether the engine needs a bind and
+    /// which microphone the session started on. It comes before the engine exists, so
+    /// a default that moves during the start fails the start.
     static func open(
+        makeEngine: @escaping @Sendable () -> AVAudioEngine = { AVAudioEngine() },
+        defaultDevice: @escaping @Sendable () throws -> AudioObjectID = {
+            try DictationAudioDeviceResolver.defaultInputDeviceID()
+        },
+        defaults: UserDefaults = .standard,
         onAudioLevel: @escaping @Sendable (Float) -> Void,
+        onChange: @escaping @MainActor @Sendable () -> Void,
         makeBlock: @escaping @Sendable (AVAudioFormat) throws -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void
     ) async throws -> Session {
-        try await run { isCancelled in
-            let engine = AVAudioEngine()
-            // The input node opens the default microphone, so read which one that is
-            // after the node exists: a later change of the default stops the engine.
-            _ = engine.inputNode
-            let binding = DictationInputDeviceBinder.apply(
-                to: engine,
-                alreadyRecordingFrom: try? DictationAudioDeviceResolver.defaultInputDeviceID()
-            )
-            let format = captureFormat(of: engine)
-            guard format.sampleRate > 0 else { throw DictationRecognizerError.noAudioInput }
-            guard !isCancelled() else { throw CancellationError() }
-
+        // `UserDefaults` is thread-safe, but the SDK does not mark it `Sendable`.
+        nonisolated(unsafe) let defaults = defaults
+        return try await run { isCancelled in
             let tap = DictationAudioEngineTap()
             do {
+                let startDevice = try defaultDevice()
+                let engine = makeEngine()
+                let binding = DictationInputDeviceBinder.apply(
+                    to: engine,
+                    alreadyRecordingFrom: startDevice,
+                    defaults: defaults
+                )
+                let format = captureFormat(of: engine)
+                guard format.sampleRate > 0 else { throw DictationRecognizerError.noAudioInput }
+                guard !isCancelled() else { throw CancellationError() }
+
                 try tap.install(
                     engine: engine,
                     bufferSize: 4096,
@@ -75,11 +87,19 @@ enum DictationMicrophone {
                 )
                 engine.prepare()
                 try engine.start()
+                guard tap.observeConfigurationChanges(
+                    following: binding.followsSystemDefault ? startDevice : nil,
+                    defaultDevice: { try? defaultDevice() },
+                    onChange
+                ) else { throw DictationRecognizerError.microphoneFailed }
+                return Session(tap: tap, binding: binding)
             } catch {
                 tap.teardown()
-                throw StartError(underlying: error)
+                switch error {
+                case is CancellationError, DictationRecognizerError.noAudioInput: throw error
+                default: throw StartError(underlying: error)
+                }
             }
-            return Session(tap: tap, binding: binding)
         }
     }
 

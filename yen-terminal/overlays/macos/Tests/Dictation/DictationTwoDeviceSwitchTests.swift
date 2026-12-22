@@ -115,6 +115,7 @@ struct DictationTwoDeviceSwitchTests {
         let toAggregate = DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
         #expect(!toAggregate.didFallBack)
         #expect(toAggregate.deviceName == aggregate.name)
+        #expect(!toAggregate.followsSystemDefault)
         #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == aggregate.objectID)
 
         // Now move BACK to the built-in on the same engine. A binder that only ever
