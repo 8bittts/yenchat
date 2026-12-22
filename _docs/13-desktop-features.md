@@ -116,6 +116,7 @@ Choosing a theme removes the explicit color keys that would hide it; a reset wri
 `window-save-state` is the one forced key: every write sets it to `always`.
 `ManagedConfigFile` does every read and write of the file, except the snapshot of a reset: an existing file that cannot be read fails the write with a status error and stays as it is, and a linked `config.yen` stays a link.
 Settings also reads the other config files the engine loads, in the engine's order, so it shows a value set in `~/.config/yen/config`; it writes only `config.yen`, and it does not follow `config-file` includes.
+The engine resolves a relative path from the folder of the file that holds it, so Settings makes each one absolute as it reads (`ManagedConfigFile.readWithAbsolutePaths`).
 The Shortcuts pane reads `config.yen` alone.
 A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
 Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, and Settings writes the simple `global:` line of an action it changes again, with its prefix.

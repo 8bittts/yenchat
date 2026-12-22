@@ -27,6 +27,21 @@ enum ManagedConfigFile {
         }
     }
 
+    /// The file's text with every relative path made absolute, for use outside
+    /// the file's folder. The engine resolves a path from the folder of its file.
+    static func readWithAbsolutePaths(_ path: String) throws -> String? {
+        let folder = (path as NSString).deletingLastPathComponent
+        return try read(path)?.components(separatedBy: "\n").map { line in
+            guard let entry = ManagedConfigDocument.entry(from: line),
+                  ManagedConfigDocument.pathKeys.contains(entry.key) else { return line }
+            let isOptional = entry.value.hasPrefix("?")
+            var file = isOptional ? String(entry.value.dropFirst()) : entry.value
+            if file.count >= 2, file.hasPrefix("\""), file.hasSuffix("\"") { file = String(file.dropFirst().dropLast()) }
+            guard !file.isEmpty, !file.hasPrefix("/"), !file.hasPrefix("~/") else { return line }
+            return "\(entry.key) = \"\(isOptional ? "?" : "")\((folder as NSString).appendingPathComponent(file))\""
+        }.joined(separator: "\n")
+    }
+
     /// Replaces the file in one step and leaves it readable only by its owner.
     static func write(_ contents: String, to path: String) throws {
         // An atomic write replaces a link with a plain file.
@@ -124,6 +139,10 @@ struct ManagedConfigDocument: Equatable {
         "custom-shader",
         "gtk-custom-css",
     ]
+
+    /// Every key whose value is a file path, by the engine's own types.
+    /// `tests/500-relative-paths-in-another-config-file.test.ts` derives them again.
+    static let pathKeys: Set<String> = ["background-image", "bell-audio-path", "config-file", "custom-shader"]
 
     static func activeConfigLine(_ line: String) -> String? {
         let trimmed = line.trimmingCharacters(in: .whitespaces)

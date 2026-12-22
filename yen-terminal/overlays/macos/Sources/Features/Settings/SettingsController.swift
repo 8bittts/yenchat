@@ -2046,13 +2046,14 @@ final class SettingsController: PermissionRefreshing {
         guard Self.testConfigPathOverride == nil else { return [] }
 #endif
         return ThemeConfigRepair.Environment.live().otherConfigPaths.compactMap {
-            try? ManagedConfigFile.read($0)
+            try? ManagedConfigFile.readWithAbsolutePaths($0)
         }
     }
 
     /// What the engine reads, in its order. A file that cannot be read adds nothing.
     private var loadedConfigContents: String {
-        (otherConfigContents + [(try? ManagedConfigFile.read(configPath)) ?? ""]).joined(separator: "\n")
+        (otherConfigContents + [(try? ManagedConfigFile.readWithAbsolutePaths(configPath)) ?? ""])
+            .joined(separator: "\n")
     }
 
     func loadConfig() {

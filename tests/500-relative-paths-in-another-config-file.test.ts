@@ -19,7 +19,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const driver = `
 import Foundation
-print(try ManagedConfigFile.read(CommandLine.arguments[1]) ?? "none", terminator: "")
+print(try ManagedConfigFile.readWithAbsolutePaths(CommandLine.arguments[1]) ?? "none", terminator: "")
 `;
 
 beforeAll(() => {
