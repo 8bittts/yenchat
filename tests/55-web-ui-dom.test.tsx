@@ -501,6 +501,19 @@ describe("public web surface render smoke", () => {
 		);
 	}
 
+	// _docs/10-gtm.md: the page says when the current week's issue comes out. An
+	// older week without an issue would promise a Friday that is already past.
+	test("only the newest release week names a coming issue", async () => {
+		await render(<ReleaseNotesPage />);
+
+		const waiting = Array.from(document.querySelectorAll("main section"))
+			.filter((week) => week.textContent?.includes("issue comes out Friday"))
+			.map((week) => week.id);
+		const newest = `w-${RELEASE_WEEKS[0]?.iso}`;
+		expect(document.getElementById(newest)).toBeTruthy();
+		expect(waiting.filter((id) => id !== newest)).toEqual([]);
+	});
+
 	test("release notes render shared landmarks and both download CTAs", async () => {
 		await render(<ReleaseNotesPage />);
 
