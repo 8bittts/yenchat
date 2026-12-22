@@ -190,8 +190,6 @@ macos/Tests/CommandPaletteTests.swift	1f4b45f788d947a761b162c4e65f5ca164129e6e	y
 macos/Tests/Features/AppleScript/ScriptKeyEventCommandTests.swift	b99724e7520a07d7ccfa134c6bf112819486c21e	yen-app/inherited/macos/Tests/Features/AppleScript/ScriptKeyEventCommandTests.swift
 macos/Tests/Ghostty/ConfigTests.swift	a8fc52be4421d880b8baef0555d81f720a068471	yen-terminal/overlays/macos/Tests/Ghostty/ConfigTests.swift
 macos/Tests/Ghostty/KeyEventSynthesizeTests.swift	bc252b0e678c2a3814ef2c52bc5f6044773d1d2c	yen-app/inherited/macos/Tests/Ghostty/KeyEventSynthesizeTests.swift
-macos/Tests/Ghostty/MenuShortcutManagerTests.swift	5961498ffba922b825a16e67e092382425c66a36	yen-terminal/overlays/macos/Tests/Ghostty/MenuShortcutManagerTests.swift
-macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift	f83a0e7ada35bfb9159a00e5b4de4f10ec7ec322	yen-terminal/overlays/macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift
 macos/Tests/Ghostty/ShellTests.swift	8531a4a942e8b34a8d30b4c02076bf6b549a553d	yen-terminal/overlays/macos/Tests/Ghostty/ShellTests.swift
 macos/Tests/Ghostty/Surface View/SurfaceView+SearchStateTests.swift	2894fef43d498edcfa5de5212f2fedc5da81b33b	yen-app/inherited/macos/Tests/Ghostty/Surface View/SurfaceView+SearchStateTests.swift
 macos/Tests/Ghostty/SurfaceViewAppKitTests.swift	03ad63539b9eeec09205a7420640cdb248791bbd	yen-app/inherited/macos/Tests/Ghostty/SurfaceViewAppKitTests.swift
@@ -208,7 +206,6 @@ macos/Tests/Splits/TerminalSplitDropZoneTests.swift	5c956fcc8d62f56de162e251505e
 macos/Tests/Terminal/TerminalViewContainerTests.swift	90373e9dbf122a84b899d25ac2e6423feb5605d5	yen-terminal/overlays/macos/Tests/Terminal/TerminalViewContainerTests.swift
 macos/Tests/URLTests.swift	f3f0ec1519a7126e52c335bf4bcc3100905033e1	yen-app/inherited/macos/Tests/URLTests.swift
 macos/Tests/Update/UpdateStateTests.swift	dfb21ef2461f512e691d2c34e03558fd03238b95	yen-terminal/overlays/macos/Tests/Update/UpdateStateTests.swift
-macos/Tests/Update/UpdateViewModelTests.swift	ee22007f2251442436be5ea2ccfaa636a08e996d	yen-terminal/overlays/macos/Tests/Update/UpdateViewModelTests.swift
 po/be.po	718de36979efb349950c6f4c88797f2b0a54c8d2	engine
 po/bg.po	867600c7dfc53d4490f6cca1cbeb0176cffb13cc	engine
 po/ca.po	eb511a92b538222668a88ab2b4907a888c5f7cb6	engine

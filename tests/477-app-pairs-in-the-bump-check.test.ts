@@ -43,8 +43,6 @@ const FORMER_PAIRS = [
 	"macos/Sources/Features/Update/UpdateController.swift",
 	"macos/Sources/Features/Update/UpdateDelegate.swift",
 	"macos/Tests/Ghostty/ConfigTests.swift",
-	"macos/Tests/Ghostty/MenuShortcutManagerTests.swift",
-	"macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift",
 	"macos/Tests/Ghostty/ShellTests.swift",
 	"macos/Tests/Helpers/TemporaryConfig.swift",
 	"macos/Tests/Helpers/TransferablePasteboardTests.swift",
@@ -54,7 +52,6 @@ const FORMER_PAIRS = [
 	"macos/Tests/Splits/TerminalSplitDropZoneTests.swift",
 	"macos/Tests/Terminal/TerminalViewContainerTests.swift",
 	"macos/Tests/Update/UpdateStateTests.swift",
-	"macos/Tests/Update/UpdateViewModelTests.swift",
 ];
 
 const tree = (blobOf: (path: string, blob: string) => string | null) =>
