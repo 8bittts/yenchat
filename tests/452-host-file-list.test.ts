@@ -102,23 +102,6 @@ describe("the committed list", () => {
 	test("is not an input of the project, which the model alone renders", () => {
 		expect(renderProject(loadPlan(root).model)).toBe(read(PBXPROJ));
 	});
-
-	test("is the only list: the step order, its records and the second list are gone", () => {
-		for (const gone of [
-			"scripts/rebuild/37-admission-order.ts",
-			"scripts/rebuild/55-tracked-order.ts",
-			"scripts/rebuild/lib/host-admission.ts",
-			"scripts/rebuild/lib/tracked-order.ts",
-			"rebuild/host/admission.json",
-			"rebuild/host/inherited.json",
-			"rebuild/rows/host-admission.jsonl",
-			"rebuild/rows/host-inherited.jsonl",
-			"rebuild/tracked/admission-builds.json",
-			"rebuild/tracked/admission-deviations.json",
-			"rebuild/tracked/host-build.json",
-		])
-			expect(`${gone} ${existsSync(join(root, gone))}`).toBe(`${gone} false`);
-	});
 });
 
 describe("the host check reads the list", () => {

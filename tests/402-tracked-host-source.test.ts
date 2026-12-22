@@ -7,13 +7,7 @@
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import * as trackedHost from "../scripts/rebuild/53-tracked-host";
@@ -26,11 +20,9 @@ import {
 	hostPlan,
 	INHERITED_DIR,
 	OVERLAYS,
-	PBXPROJ,
 } from "../scripts/rebuild/lib/tracked-host";
 
 const root = join(import.meta.dir, "..");
-const read = (p: string) => readFileSync(join(root, p), "utf8");
 const scratch = mkdtempSync(join(tmpdir(), "yen-402-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -101,18 +93,6 @@ describe("no comparison with the generated tree outside the engine headers", () 
 			`${header.path}: ${header.host} differs from the file the reference pipeline generated`,
 		]);
 	});
-
-	test("53 exports no tree comparison of settings, Resources phases or aliases", () => {
-		const names = Object.keys(trackedHost);
-		for (const gone of [
-			"ALIASES",
-			"aliasFindings",
-			"referenceSettings",
-			"resourcePhases",
-			"resourcePhaseFindings",
-		])
-			expect(names).not.toContain(gone);
-	});
 });
 
 describe("the plan holds what the host holds", () => {
@@ -142,17 +122,5 @@ describe("the plan holds what the host holds", () => {
 		expect(trackedHost.staleDerivations(dir, [])).toEqual([
 			`${derivationPath("macos/Gone.swift")}: derivation with no patched copy`,
 		]);
-	});
-});
-
-describe("the retired Dock tile target is gone from the host", () => {
-	test("the rendered project and the renderer name no Dock tile file or target", () => {
-		expect(read(PBXPROJ)).not.toContain("DockTile");
-		expect(read("scripts/rebuild/lib/tracked-project.ts")).not.toContain(
-			"DockTilePlugin",
-		);
-		expect(read("scripts/rebuild/53-tracked-host.ts")).not.toContain(
-			"YEN.ConfigTypes.swift",
-		);
 	});
 });

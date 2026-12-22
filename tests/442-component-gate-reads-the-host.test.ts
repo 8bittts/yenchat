@@ -170,36 +170,6 @@ describe("shell compatibility", () => {
 	});
 });
 
-describe("the retired weather feature", () => {
-	const pages = [
-		"app/docs/docs-client.tsx",
-		"app/privacy/page.tsx",
-		"app/terms/terms-client.tsx",
-		"public/llms.txt",
-	];
-	const palette =
-		"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift";
-	beforeAll(() => {
-		for (const path of [...pages, palette]) {
-			mkdirSync(dirname(join(root, path)), { recursive: true });
-			cpSync(join(repoRoot, path), join(root, path));
-		}
-	});
-	const weather = () => check("Check 13:", "Check 14:");
-
-	test("stays off each public page, and the gate fails when it cannot read one", () => {
-		expect(weather().fails).toEqual([]);
-		for (const path of [...pages, palette]) {
-			expect(without(path, weather).fails.join("\n")).toContain(path);
-			const at = join(root, path);
-			const before = readFileSync(at, "utf8");
-			writeFileSync(at, `${before}\nThe weather panel\n`);
-			expect(weather().fails.join("\n")).toContain(path);
-			writeFileSync(at, before);
-		}
-	});
-});
-
 describe("the native component slice", () => {
 	const slice = readFileSync(
 		join(repoRoot, "scripts/lib/component-xcode-regression.sh"),

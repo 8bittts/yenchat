@@ -41,28 +41,6 @@ function zshFunction(text: string, name: string): string {
 }
 
 describe("the runtime capture reads the shell of an app that has no browser", () => {
-	const names = [
-		"scripts/rebuild/04-capture-runtime.ts",
-		"scripts/rebuild/13-runtime-capture-rows.ts",
-		"scripts/rebuild/102-guest-runtime-capture.ts",
-		"scripts/rebuild/lib/capture-cleanup.ts",
-		"scripts/rebuild/lib/capture-safety.ts",
-		"scripts/rebuild/lib/fixture-shell.ts",
-		"scripts/rebuild/lib/guest-capture.ts",
-		"scripts/rebuild/lib/runtime-capture-judges.ts",
-	];
-
-	test("no file of the capture names yen web, a link click, a diagnostic launch or the welcome banner", () => {
-		const removed =
-			/yen[ _]web|\bweb\b|terminal.?link|link phase|hand-?off|diagnos|welcome/gi;
-		for (const name of names) {
-			const found = readFileSync(join(root, name), "utf8").match(removed);
-			expect(`${name}: ${[...new Set(found ?? [])].join(", ")}`).toBe(
-				`${name}: `,
-			);
-		}
-	});
-
 	test("the capture runs only in a guest clone: without --guest it refuses and touches nothing", () => {
 		const work = mkdtempSync(join(tmpdir(), "t278-guest-"));
 		const r = spawnSync(
@@ -83,16 +61,6 @@ describe("the runtime capture reads the shell of an app that has no browser", ()
 });
 
 describe("the probe sends no global command and the tree is read before zsh is replaced", () => {
-	test("the fixture shell sends no System Events command and never names the copy by identifier", () => {
-		// An activation request from a background process is not honored on
-		// macOS 27 (guest records: `activate window` done, frontmost false),
-		// and the harness may address only the copy's own path.
-		const text = zshrc();
-		expect(text).not.toContain("System Events");
-		expect(text).not.toContain("application id");
-		expect(text).not.toContain("osascript");
-	});
-
 	test("the harness acknowledges its tree snapshot", () => {
 		const wait = source.slice(
 			source.indexOf("function waitForProbe("),

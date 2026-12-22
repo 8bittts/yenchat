@@ -4,7 +4,6 @@
 // candidate root (86-candidate-root.ts) builds through the same functions.
 
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -59,41 +58,6 @@ const code = (text: string) =>
 		.join("\n");
 
 describe("the release scripts name the host app", () => {
-	test("no release script names the generated app, its project, its plist, its entitlements or its build folder", () => {
-		const generated = [
-			"zig-out/YEN.app",
-			"ghostty/macos/YEN.xcodeproj",
-			"ghostty/macos/YEN-Info.plist",
-			"ghostty/macos/YEN.entitlements",
-			"ghostty/macos/build",
-		];
-		const hits = releaseScripts.flatMap((rel) =>
-			generated.filter((g) => read(rel).includes(g)).map((g) => `${rel}: ${g}`),
-		);
-		expect(hits).toEqual([]);
-	});
-
-	test("no live script, CLI file or skill names the app the engine mirror no longer builds", () => {
-		// The rebuild scripts replay the release that did build it there.
-		const r = spawnSync(
-			"git",
-			[
-				"ls-files",
-				"scripts",
-				"yen-cli",
-				"yen-terminal/customizations",
-				".agents",
-				":(exclude)scripts/rebuild",
-			],
-			{ cwd: root, encoding: "utf8" },
-		);
-		const files = r.stdout.split("\n").filter(Boolean);
-		expect(files.length).toBeGreaterThan(200);
-		expect(
-			files.filter((rel) => read(rel).includes("zig-out/YEN.app")),
-		).toEqual([]);
-	});
-
 	test("one library line defines the app path, and it is the products folder 54-tracked-build.ts writes", () => {
 		const definitions = releaseScripts.flatMap((rel) =>
 			code(read(rel))

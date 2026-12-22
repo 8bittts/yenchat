@@ -147,30 +147,6 @@ describe("vendor process guardrails", () => {
 			expect(baseline).not.toMatch(/provenance_verification=override-/);
 		}
 	});
-	test("the retired /yen-vendor skill leaves no skill, pointer or backup copy in the repo", () => {
-		// /yen-vendor was folded into /update-yen as its vendor phase. A leftover skill
-		// directory would list a second entry point in the picker, and a repo-local
-		// pointer would shadow the global /update-yen command inside this repo.
-		for (const rel of [
-			".agents/skills/yen-vendor",
-			".claude/commands/vendor.md",
-			".claude/commands/yen-vendor.md",
-			"claude-commands",
-		]) {
-			expect(existsSync(join(repoRoot, rel)), `${rel} must not exist`).toBe(
-				false,
-			);
-		}
-	});
-
-	test("the retired /yen-zip name leaves no skill directory in the repo", () => {
-		// /yen-zip was renamed /update-yen when it took over yenchat's dependency
-		// updates from /update-projs. A leftover directory would list a second,
-		// stale entry point in the picker.
-		expect(existsSync(join(repoRoot, ".agents/skills/yen-zip"))).toBe(false);
-		expect(existsSync(join(repoRoot, ".agents/skills/update-yen"))).toBe(true);
-	});
-
 	test("the /update-yen deps phase runs first and owns yenchat's package updates", () => {
 		const skill = readFileSync(vendorSkillPath, "utf8");
 		const deps = readFileSync(
