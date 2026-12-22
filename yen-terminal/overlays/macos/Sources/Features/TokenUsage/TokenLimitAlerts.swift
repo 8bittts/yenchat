@@ -48,18 +48,34 @@ struct TokenLimitAlerts {
         return [tool.rawValue, meter.label, String(Int(threshold)), reset].joined(separator: "|")
     }
 
+    /// Codex names one window with reset times up to 3 seconds apart; the next window is hours away.
+    private static let resetTolerance: TimeInterval = 60
+
+    private static func window(of key: String) -> (pool: ArraySlice<Substring>, reset: Double) {
+        let parts = key.split(separator: "|")
+        return (parts.dropLast(), parts.last.flatMap { Double($0) } ?? 0)
+    }
+
+    /// Marks a window's threshold as alerted; false when it already was.
+    private static func mark(_ key: String, in fired: inout Set<String>) -> Bool {
+        let new = window(of: key)
+        guard !fired.map(window).contains(where: { $0.pool == new.pool && abs($0.reset - new.reset) <= resetTolerance }) else { return false }
+        fired.insert(key)
+        return true
+    }
+
     /// The alerts this reading raises. A pool past both thresholds raises only the higher one and
     /// marks both, so a launch at 97% shows one alert. Keys of finished windows are dropped.
     static func due(plans: [TokenTool: [TokenPlanMeter]], fired: inout Set<String>, now: Date) -> [Alert] {
         fired = fired.filter { key in
-            guard let epoch = key.split(separator: "|").last.flatMap({ Double($0) }), epoch > 0 else { return true }
-            return Date(timeIntervalSince1970: epoch) > now
+            let reset = window(of: key).reset
+            return reset == 0 || reset + resetTolerance > now.timeIntervalSince1970
         }
         var alerts: [Alert] = []
         for tool in TokenTool.allCases {
             for meter in plans[tool] ?? [] where meter.isCurrent(at: now) {
                 let crossed = [warning, critical].filter { meter.percent >= $0 }
-                let fresh = crossed.filter { fired.insert(key(tool, meter, $0)).inserted }
+                let fresh = crossed.filter { mark(key(tool, meter, $0), in: &fired) }
                 if let top = fresh.max(), top == crossed.max() {
                     alerts.append(Alert(tool: tool, meter: meter, threshold: top))
                 }
