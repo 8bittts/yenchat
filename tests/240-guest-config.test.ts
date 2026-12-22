@@ -375,10 +375,13 @@ function sound(): ConfigRecord {
 	};
 }
 
-const COPIED = [
-	"rebuild/sets.json",
+const ROWS = [
 	"rebuild/rows/inventory-acceptance.jsonl",
 	"rebuild/rows/entry-workspace.jsonl",
+];
+const COPIED = [
+	"rebuild/sets.json",
+	...ROWS,
 	"rebuild/reference.json",
 	"rebuild/captures/reference-artifact-files.jsonl",
 	...readdirSync(join(ROOT, dirname(SIGNED_RECEIPT))).map((name) =>
@@ -423,11 +426,29 @@ describe("the judge", () => {
 			["IAC-config-file-compat", "pass", CONFIG_RECORD],
 			["EWS-config-launch-no-write", "pass", CONFIG_RECORD],
 		]);
-		// The rows in the tree still wait, so the check asks for the writer.
-		expect(checkFindings(root, [])).toEqual([
-			"rebuild/rows/inventory-acceptance.jsonl: stale; run bun scripts/rebuild/98-guest-config.ts",
-			"rebuild/rows/entry-workspace.jsonl: stale; run bun scripts/rebuild/98-guest-config.ts",
-		]);
+		for (const [path, text] of rowFiles(root, []))
+			writeFileSync(join(root, path), text);
+		expect(checkFindings(root, [])).toEqual([]);
+		// A row whose status is not what the record gives asks for the writer.
+		for (const path of ROWS) {
+			const rows = readFileSync(join(root, path), "utf8");
+			writeFileSync(
+				join(root, path),
+				rows
+					.split("\n")
+					.map((l) =>
+						l.includes(`"candidate_evidence":"${CONFIG_RECORD}"`)
+							? l.replace('"status":"pass"', '"status":"pending"')
+							: l,
+					)
+					.join("\n"),
+			);
+		}
+		expect(checkFindings(root, [])).toEqual(
+			ROWS.map(
+				(path) => `${path}: stale; run bun scripts/rebuild/98-guest-config.ts`,
+			),
+		);
 	});
 
 	const read = (r: ConfigRecord, id: string) =>
