@@ -77,8 +77,6 @@ This work makes YEN worse if a retired row hides a defect in a feature that ship
 
 - [ ] `signed` Run both native lanes on the build that ships, and give `124` the captures ([16-rebuild.md](16-rebuild.md#what-a-row-waits-for)).
 - [ ] `signed` Do each step that a pending row leaves to a person: the rows whose `waits_for` in `rebuild/rows/` names `person` or a script.
-- [ ] `signed` Renew every guest and build record once, with [one command](16-rebuild.md#one-command-for-every-guest-record): the sessions (`99`), pane contracts (`104`), telemetry watch (`105`), session directory (`106`), automation (`13`), runtime capture (`102`), isolation (`101`), tests (`119`), offline matrix (`100`), upgrade (`103`) and privacy (`12`).
-  Until then the tests that judge a guest record fail, because the records name an earlier build.
 
 #### The build that ships
 
@@ -102,7 +100,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 
 - [ ] `operator` [Trust the rehearsal certificate](16-rebuild.md#trust-the-rehearsal-certificate) once in `yen-rh-base`; `ur-update`, `ur-controls`, `ur-old` and `ur-click` wait for it.
   A script cannot do it: with the guest's password check for trust settings lifted, macOS still refused, because its trust service asks a second time and needs a person at the window.
-- [ ] `signed` Run each [update rehearsal](16-rebuild.md#update-rehearsal) with the notarized archive and its real Sparkle signature: `ur-update`, `ur-controls`, `ur-old` and `ur-fresh`.
+- [ ] `signed` Run each [update rehearsal](16-rebuild.md#update-rehearsal) with the notarized archive and its real Sparkle signature: `ur-update`, `ur-controls` and `ur-old`; `ur-fresh` passed.
 - [ ] `operator` Run `ur-click`, because a person presses the update's button.
 - [ ] `signed` Delete `yen-rh-base` from the second Mac after the release.
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
@@ -173,6 +171,18 @@ Build this after `2.000` ships, because it changes the zmx binary and its input 
 
 - **Open a pane when a font name holds invalid UTF-8.** `pkg/macos/foundation/string.zig` (`createWithBytes`) reports Core Foundation's refusal of the bytes as `error.OutOfMemory`, so each pane shows the engine's error page; the app lives and the file is kept.
   Fall back to the default font and name the line in the config errors; build this after `2.000` ships, because it changes the engine input id, then remove `invalid-utf8` from `NO_PANE` in `scripts/rebuild/lib/guest-config-check.ts`.
+
+### The first tab after a reopen
+
+- **Bring a window back with the tab that was selected.** When an AppleScript in a pane sends the quit, the window of that pane comes back with its first tab selected; no tab and no session is lost.
+  `launch-window-first-tab` in `scripts/rebuild/lib/guest-auto-check.ts` records it; build this after `2.000` ships, find out first whether a quit from the menu does the same, then remove that cause.
+
+### Small leftovers in the files the app is built from
+
+Each one changes a build input, so build them after `2.000` ships.
+
+- **Remove `updateOverlayIsVisible`** from `BaseTerminalController.swift`: 3 lines set it and none reads it.
+- **Correct the check commands** in the READMEs of `yen-pdfthumb`, `yen-svgthumb` and `yen-vidthumb`: after `cd yen-<name>thumb`, `./scripts/…` names no file.
 
 ### Direct `libghostty-vt` backend
 
