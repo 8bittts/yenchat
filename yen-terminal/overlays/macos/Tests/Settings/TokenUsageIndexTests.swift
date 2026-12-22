@@ -354,6 +354,11 @@ struct TokenUsageIndexTests {
         #expect(history[.grok] == nil)
         try fm.removeItem(at: home.appendingPathComponent(".claude"))
         #expect(try index.history(now: now)[.claude]?.suffix(3) == [21, 0, 12])
+        // A missing earlier day is read again without touching the days that are saved.
+        try fm.createDirectory(at: TokenTool.claude.root(home: home), withIntermediateDirectories: true)
+        try SQLiteDatabase(path: home.appendingPathComponent("cache/history.sqlite").path)
+            .execute("DELETE FROM totals WHERE tool='Claude Code' AND day=\(TokenRecord.localDay(at(2)))")
+        #expect(try index.history(now: now)[.claude]?.suffix(3) == [21, 0, 12])
     }
 
     /// The menu reads the finished day the moment it ends, while a tool can still be writing the
