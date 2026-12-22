@@ -53,20 +53,15 @@
 +        "containerPath": "container:YEN.xcodeproj",
 +        "identifier": "A54F45F22E1F047A0046BD5C",
 +        "name": "YENTests"
-@@ -40,6 +38,7 @@
+@@ -38,8 +35,0 @@
+-    },
+-    {
 -      "parallelizable" : true,
 -      "target" : {
 -        "containerPath" : "container:Ghostty.xcodeproj",
 -        "identifier" : "810ACC9E2E9D3301004F8F92",
 -        "name" : "GhosttyUITests"
 -      }
-+      "parallelizable": true,
-+      "target": {
-+        "containerPath": "container:YEN.xcodeproj",
-+        "identifier": "810ACC9E2E9D3301004F8F92",
-+        "name": "YENUITests"
-+      },
-+      "enabled": false
-@@ -48 +47 @@
+@@ -48 +38 @@
 -  "version" : 1
 +  "version": 1

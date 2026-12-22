@@ -18,12 +18,6 @@ export interface Invocation {
 export interface LaneSpec {
 	name: string;
 	command: string;
-	run_by: string[];
-	targets: string[];
-	/** Set when the lane can never run unattended. */
-	blocked: string | null;
-	/** Set when the lane shows windows, so it runs only in a dedicated session. */
-	desktop: string | null;
 	invocations: { script: string; array: string; test_runner_env: string[] }[];
 }
 
@@ -50,35 +44,20 @@ export interface LaneCapture {
 /** The project that builds the app that ships, and its test bundle. */
 export const HOST_PROJECT = "yen-app/YEN.xcodeproj";
 const SMOKE = "scripts/native/01-macos-smoke.sh";
-// Source-inspected: YENTests runs inside the Debug app host, and its suites
-// create Settings, utility, onboarding, browser and terminal windows and
-// desktop-level wallpaper panels, some made key.
-const WINDOWS =
-	"its YENTests suites open windows and panels in the Debug app host and make some key, so a run passes --dedicated-session to accept that the host shows windows while it runs";
 const SLICE = "scripts/lib/component-xcode-regression.sh";
 
-/** Arrays that only the reference app's scripts declare. */
-const REFERENCE_ONLY = [
-	"WEBPREVIEW_COMMAND_TEST_ARGS",
-	"XCODE_BROWSER_SETTINGS_TEST_ARGS",
-	"XCODE_BROWSER_TEST_ARGS",
-];
-
 /**
- * The lanes of the reference app and where each one is defined; the arguments
- * come from the scripts.
+ * Why a lane runs only with --dedicated-session: YENTests runs inside the
+ * Debug app host, and its suites open windows and panels and make some key.
  */
+export const LANE_WINDOWS =
+	"opens windows and panels in the Debug app host and makes some key, so a run passes --dedicated-session to accept that the host shows windows while it runs";
+
+/** The native test lanes and where each one is defined; the arguments come from the scripts. */
 export const LANES: LaneSpec[] = [
 	{
 		name: "native-fast",
 		command: `bash ${SMOKE} --fast`,
-		run_by: [
-			"_docs/05-infrastructure.md#local-build-loops",
-			"_docs/09-quality.md#native-test-suite",
-		],
-		targets: ["YENTests"],
-		blocked: null,
-		desktop: WINDOWS,
 		invocations: [
 			{
 				script: SMOKE,
@@ -88,51 +67,12 @@ export const LANES: LaneSpec[] = [
 		],
 	},
 	{
-		name: "native-browser",
-		command: `bash ${SMOKE} --browser`,
-		run_by: ["scripts/native/01-macos-smoke.sh (1.313 only, by hand)"],
-		targets: ["YENTests"],
-		blocked: null,
-		desktop: WINDOWS,
-		invocations: [
-			{ script: SMOKE, array: "XCODE_BROWSER_TEST_ARGS", test_runner_env: [] },
-			{
-				script: SMOKE,
-				array: "XCODE_BROWSER_SETTINGS_TEST_ARGS",
-				test_runner_env: [],
-			},
-		],
-	},
-	{
 		name: "native-component-slice",
 		command:
 			"YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash scripts/03-verify-components.sh --native-slice-only",
-		run_by: [
-			".agents/skills/update-yen/SKILL.md (Step 4 pre-build gate, Step 6a)",
-			"scripts/03-verify-components.sh",
-		],
-		targets: ["YENTests"],
-		blocked: null,
-		desktop: WINDOWS,
 		invocations: [
 			{ script: SLICE, array: "XCODE_TEST_ARGS", test_runner_env: [] },
-			{
-				script: SLICE,
-				array: "WEBPREVIEW_COMMAND_TEST_ARGS",
-				test_runner_env: [],
-			},
 		],
-	},
-	{
-		name: "native-ui",
-		command:
-			"TEST_RUNNER_IDE_DISABLED_OS_ACTIVITY_DT_MODE=1 xcodebuild -scheme YEN -only-testing:YENUITests test",
-		run_by: ["_docs/09-quality.md#native-test-suite (retired, by hand only)"],
-		targets: ["YENUITests"],
-		desktop: null,
-		blocked:
-			"YENUITests drives the real desktop with synthetic input and needs an exclusive session and runner grants; YEN.xctestplan disables it (_docs/09-quality.md).",
-		invocations: [],
 	},
 ];
 
@@ -149,11 +89,7 @@ export function bashArray(text: string, name: string): string[] {
 		for (const token of line.split(/\s+/)) {
 			args.push(
 				token
-					.replace(
-						/^"\$XCODE_PROJECT"$/,
-						"yen-terminal/ghostty/macos/YEN.xcodeproj",
-					)
-					.replace(/^"\$YEN_HOST_PROJECT"$/, HOST_PROJECT)
+					.replace(/^"\$(?:XCODE_PROJECT|YEN_HOST_PROJECT)"$/, HOST_PROJECT)
 					.replace(/^"\$REPO_ROOT\/([^"]+)"$/, "$1"),
 			);
 		}
@@ -161,8 +97,8 @@ export function bashArray(text: string, name: string): string[] {
 	return args;
 }
 
-/** The invocations of a lane, from the script texts at the reference commit. */
-export function laneInvocations(
+/** The invocations of a lane, from the scripts of this checkout. */
+export function treeInvocations(
 	lane: LaneSpec,
 	readScript: (path: string) => string,
 ): Invocation[] {
@@ -176,33 +112,6 @@ export function laneInvocations(
 				.map((a) => a.slice("-only-testing:".length)),
 		};
 	});
-}
-
-/**
- * The invocations of a lane, from the scripts of this checkout. Both scripts
- * name the host project; the smoke loop holds it in XCODE_PROJECT.
- */
-export function treeInvocations(
-	lane: LaneSpec,
-	readScript: (path: string) => string,
-): Invocation[] {
-	const kept = lane.invocations.filter((inv) => {
-		if (!REFERENCE_ONLY.includes(inv.array)) return true;
-		if (readScript(inv.script).includes(`${inv.array}=(`))
-			throw new Error(
-				`${inv.script} declares ${inv.array}, which this list holds as reference-only`,
-			);
-		return false;
-	});
-	if (kept.length === 0)
-		throw new Error(`${lane.name} runs only in the reference app`);
-	const invocations = laneInvocations({ ...lane, invocations: kept }, (path) =>
-		readScript(path).replace(
-			/^(\s*-project )"\$XCODE_PROJECT"$/m,
-			'$1"$YEN_HOST_PROJECT"',
-		),
-	);
-	return invocations;
 }
 
 /** Why a lane run is not a pass: no passed test, or a test that did not pass or skip. */

@@ -7,8 +7,8 @@
 //   `--derived-data`, a result bundle per invocation, and an empty environment
 //   plus only the `TEST_RUNNER_*` variables the lane sets. It hashes the
 //   operator's YEN state before and after and fails on any difference.
-//   A lane whose suites open windows runs only with --dedicated-session,
-//   which accepts that the app host shows windows and can take focus.
+//   A lane runs only with --dedicated-session, which accepts that the app
+//   host shows windows and can take focus.
 //   Identifiers come from `xcresulttool`, never from the log or the source.
 //   The run fails when a test fails, when no test passes, or when xcodebuild
 //   exits with an error; it names each skipped test.
@@ -36,6 +36,7 @@ import {
 	type CapturedTest,
 	HOST_PROJECT,
 	type Invocation,
+	LANE_WINDOWS,
 	LANES,
 	type LaneCapture,
 	type LaneResult,
@@ -305,9 +306,8 @@ function startWindowSampler(
 function runLane(name: string, work: string, derived: string): void {
 	const lane = LANES.find((l) => l.name === name);
 	if (!lane) throw new Error(`unknown lane ${name}`);
-	if (lane.blocked) throw new Error(`lane ${name} is blocked: ${lane.blocked}`);
-	if (lane.desktop && !process.argv.includes("--dedicated-session"))
-		throw new Error(`lane ${name} ${lane.desktop}`);
+	if (!process.argv.includes("--dedicated-session"))
+		throw new Error(`lane ${name} ${LANE_WINDOWS}`);
 	const project = join(REPO_ROOT, argValue("--project") ?? HOST_PROJECT);
 	const dir = join(work, "lanes", name);
 	if (existsSync(dir)) throw new Error(`${dir} exists; use a fresh work dir`);

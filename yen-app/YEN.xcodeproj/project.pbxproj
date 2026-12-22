@@ -26,13 +26,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		810ACCA52E9D3302004F8F92 = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A5B30529299BEAAA0047F10C;
-			proxyType = 1;
-			remoteGlobalIDString = A5B30530299BEAAA0047F10C /* YEN */;
-			remoteInfo = YEN;
-		};
 		A54F45F72E1F047A0046BD5C = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A5B30529299BEAAA0047F10C;
@@ -47,7 +40,6 @@
 		3B39CAA42B33949B00DABEB8 /* YENReleaseLocal.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = YENReleaseLocal.entitlements; path = inherited/macos/YENReleaseLocal.entitlements; sourceTree = "<group>"; };
 		55154BDF2B33911F001622DC /* yen */ = {isa = PBXFileReference; lastKnownFileType = folder; name = yen; path = "../yen-terminal/ghostty/zig-out/share/yen"; sourceTree = "<group>"; };
 		552964E52B34A9B400030505 /* vim */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vim; path = "../yen-terminal/ghostty/zig-out/share/vim"; sourceTree = "<group>"; };
-		810ACC9F2E9D3301004F8F92 /* YENUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YENUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8F3A9B4B2FA6B88000A18D13 /* YEN.sdef */ = {isa = PBXFileReference; lastKnownFileType = text.sdef; name = YEN.sdef; path = "../yen-terminal/overlays/macos/YEN.sdef"; sourceTree = "<group>"; };
 		9351BE8E2D22937F003B3499 /* nvim */ = {isa = PBXFileReference; lastKnownFileType = folder; name = nvim; path = "../yen-terminal/ghostty/zig-out/share/nvim"; sourceTree = "<group>"; };
 		A51BFC282B30F26D00E92F16 /* YENDebug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = YENDebug.entitlements; path = inherited/macos/YENDebug.entitlements; sourceTree = "<group>"; };
@@ -70,19 +62,11 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		2ABB271FFECFE9D5D48BA58E /* Inherited Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = "Inherited Tests"; path = inherited/macos/Tests; sourceTree = "<group>"; };
 		3DFB9247AE28BE303A6FF9C5 /* Inherited Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = "Inherited Sources"; path = inherited/macos/Sources; sourceTree = "<group>"; };
-		810ACCA02E9D3302004F8F92 /* YENUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = YENUITests; path = inherited/macos/YENUITests; sourceTree = "<group>"; };
 		81F82BC72E82815D001EDFA7 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Sources; path = "../yen-terminal/overlays/macos/Sources"; sourceTree = "<group>"; };
 		A54F45F42E1F047A0046BD5C /* Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); name = Tests; path = "../yen-terminal/overlays/macos/Tests"; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		810ACC9C2E9D3301004F8F92 = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		A54F45F02E1F047A0046BD5C = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -127,7 +111,6 @@
 				3DFB9247AE28BE303A6FF9C5 /* Inherited Sources */,
 				A54F45F42E1F047A0046BD5C /* Tests */,
 				2ABB271FFECFE9D5D48BA58E /* Inherited Tests */,
-				810ACCA02E9D3302004F8F92 /* YENUITests */,
 				A5D495A3299BECBA00DD1313 /* Frameworks */,
 				A5B30532299BEAAA0047F10C /* Products */,
 			);
@@ -138,7 +121,6 @@
 			children = (
 				A5B30531299BEAAA0047F10C /* YEN.app */,
 				A54F45F32E1F047A0046BD5C /* YENTests.xctest */,
-				810ACC9F2E9D3301004F8F92 /* YENUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -155,29 +137,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		810ACC9E2E9D3301004F8F92 /* YENUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 810ACCA72E9D3302004F8F92;
-			buildPhases = (
-				810ACC9B2E9D3301004F8F92,
-				810ACC9C2E9D3301004F8F92,
-				810ACC9D2E9D3301004F8F92,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				810ACCA62E9D3302004F8F92,
-			);
-			fileSystemSynchronizedGroups = (
-				810ACCA02E9D3302004F8F92 /* YENUITests */,
-			);
-			name = YENUITests;
-			packageProductDependencies = (
-			);
-			productName = YENUITests;
-			productReference = 810ACC9F2E9D3301004F8F92 /* YENUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
 		A54F45F22E1F047A0046BD5C /* YENTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A54F45FC2E1F047A0046BD5C;
@@ -237,10 +196,6 @@
 				LastSwiftUpdateCheck = 2610;
 				LastUpgradeCheck = 1610;
 				TargetAttributes = {
-					810ACC9E2E9D3301004F8F92 = {
-						CreatedOnToolsVersion = 26.1;
-						TestTargetID = A5B30530299BEAAA0047F10C /* YEN */;
-					};
 					A54F45F22E1F047A0046BD5C = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = A5B30530299BEAAA0047F10C /* YEN */;
@@ -269,19 +224,11 @@
 			targets = (
 				A5B30530299BEAAA0047F10C /* YEN */,
 				A54F45F22E1F047A0046BD5C /* YENTests */,
-				810ACC9E2E9D3301004F8F92 /* YENUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		810ACC9D2E9D3301004F8F92 = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		A54F45F12E1F047A0046BD5C = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -367,13 +314,6 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		810ACC9B2E9D3301004F8F92 = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		A54F45EF2E1F047A0046BD5C = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -391,11 +331,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		810ACCA62E9D3302004F8F92 = {
-			isa = PBXTargetDependency;
-			target = A5B30530299BEAAA0047F10C /* YEN */;
-			targetProxy = 810ACCA52E9D3302004F8F92;
-		};
 		A54F45F82E1F047A0046BD5C = {
 			isa = PBXTargetDependency;
 			target = A5B30530299BEAAA0047F10C /* YEN */;
@@ -506,75 +441,6 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "inherited/macos/Sources/App/yen-bridging-header.h";
 				SWIFT_VERSION = 5.0;
-			};
-			name = ReleaseLocal;
-		};
-		810ACCA82E9D3302004F8F92 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2000;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GENERATE_INFOPLIST_FILE = YES;
-				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 2.000;
-				PRODUCT_BUNDLE_IDENTIFIER = com.yenchat.YENUITests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				STRING_CATALOG_GENERATE_SYMBOLS = NO;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = YEN;
-			};
-			name = Debug;
-		};
-		810ACCA92E9D3302004F8F92 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2000;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GENERATE_INFOPLIST_FILE = YES;
-				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 2.000;
-				PRODUCT_BUNDLE_IDENTIFIER = com.yenchat.YENUITests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				STRING_CATALOG_GENERATE_SYMBOLS = NO;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = YEN;
-			};
-			name = Release;
-		};
-		810ACCAA2E9D3302004F8F92 = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2000;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GENERATE_INFOPLIST_FILE = YES;
-				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 2.000;
-				PRODUCT_BUNDLE_IDENTIFIER = com.yenchat.YENUITests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				STRING_CATALOG_GENERATE_SYMBOLS = NO;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = YEN;
 			};
 			name = ReleaseLocal;
 		};
@@ -867,16 +733,6 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		810ACCA72E9D3302004F8F92 = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				810ACCA82E9D3302004F8F92,
-				810ACCA92E9D3302004F8F92,
-				810ACCAA2E9D3302004F8F92,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = ReleaseLocal;
-		};
 		A54F45FC2E1F047A0046BD5C = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

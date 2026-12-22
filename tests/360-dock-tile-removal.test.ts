@@ -72,13 +72,12 @@ describe("Dock tile removal: tracked host", () => {
 		expect(project).toContain("name = YEN;");
 	});
 
-	test("the app target depends on no other target and the project lists 3 targets", () => {
+	test("the app target depends on no other target and the project lists 2 targets", () => {
 		const block = project.slice(project.indexOf("targets = ("));
 		const list = block.slice(0, block.indexOf(");"));
 		expect(list.match(/\/\* [A-Za-z]+ \*\//g)).toEqual([
 			"/* YEN */",
 			"/* YENTests */",
-			"/* YENUITests */",
 		]);
 		expect(project).not.toContain("remoteInfo = DockTilePlugin;");
 	});
@@ -88,7 +87,6 @@ describe("Dock tile removal: tracked host", () => {
 		expect(Object.keys(model.settings).sort()).toEqual([
 			"YEN",
 			"YENTests",
-			"YENUITests",
 			"project",
 		]);
 		const resources = model.bundle.resources as { target: string }[];

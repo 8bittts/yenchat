@@ -78,21 +78,6 @@ describe("owner docs agree with the tracked sources they describe", () => {
 			expect(line, folder).toContain(`\`${folder}/\``);
 	});
 
-	test("the disabled UI test count matches the host's UI tests", () => {
-		const folder = "yen-app/inherited/macos/YENUITests";
-		const cases = readdirSync(join(root, folder))
-			.filter((name) => name.endsWith(".swift"))
-			.flatMap(
-				(name) =>
-					committed(`${folder}/${name}`).match(/func yenDisabled_test/g) ?? [],
-			).length;
-		expect(cases).toBeGreaterThan(0);
-		expect(WORDS[cases], `a number word for ${cases}`).toBeDefined();
-		expect(committed("_docs/09-quality.md")).toContain(
-			`renames ${WORDS[cases]} harness-measuring cases`,
-		);
-	});
-
 	test("the finalize phase count matches the phase list", () => {
 		const list = /FINALIZE_BUILD_PHASES=\(([^)]*)\)/.exec(
 			committed("yen-terminal/customizations/finalize-build.sh"),

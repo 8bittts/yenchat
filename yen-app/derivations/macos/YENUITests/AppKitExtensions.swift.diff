@@ -1,5 +1,0 @@
---- a/macos/GhosttyUITests/AppKitExtensions.swift
-+++ b/macos/YENUITests/AppKitExtensions.swift
-@@ -3 +3 @@
--//  Ghostty
-+//  YEN

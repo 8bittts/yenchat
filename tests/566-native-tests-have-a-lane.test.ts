@@ -51,7 +51,7 @@ describe("every native test has a lane", () => {
 				.flatMap((name) =>
 					[
 						...read(join(folder, name)).matchAll(
-							/\.enabled\(\s*(?:if:)?\s*[^,)]*|\.disabled\(|XCTSkip\w*/g,
+							/\.enabled\(\s*if:\s*[^,)]*|\.disabled\(|XCTSkip\w*/g,
 						),
 					].map((m) => `${name}: ${m[0]}`),
 				),

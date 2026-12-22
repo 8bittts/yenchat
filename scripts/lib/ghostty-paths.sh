@@ -53,7 +53,6 @@ GHOSTTY_REQUIRED_PATHS=(
     "f|../yen-app/inherited/macos/YEN.xctestplan"
     "f|../yen-app/inherited/macos/YENDebug.entitlements"
     "f|../yen-app/inherited/macos/YENReleaseLocal.entitlements"
-    "d|../yen-app/inherited/macos/YENUITests"
     "f|customizations/icons/Yen.icns"
     "d|overlays/macos/Sources"
     "f|overlays/macos/Sources/App/AppDelegate+Settings.swift"

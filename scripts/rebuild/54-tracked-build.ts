@@ -74,7 +74,7 @@ import {
 import { derivedName } from "./lib/tracked-products";
 import { type ProjectModel, renderProject } from "./lib/tracked-project";
 
-export const SWIFT_TARGETS = ["YEN", "YENTests", "YENUITests"];
+export const SWIFT_TARGETS = ["YEN", "YENTests"];
 
 /** Space a build needs above the shared floor before it starts. */
 const BUILD_MARGIN_KB = 6 * 1024 * 1024;

@@ -197,12 +197,6 @@ export const GROUPS: SyncGroup[] = [
 		owner: "YENTests",
 		name: "Inherited Tests",
 	},
-	{
-		key: "inherited-uitests",
-		folder: `${INHERITED_DIR}/macos/YENUITests`,
-		owner: "YENUITests",
-		name: "YENUITests",
-	},
 ];
 
 /**

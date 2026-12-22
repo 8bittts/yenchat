@@ -10,7 +10,7 @@ import { ENGINE_ARTIFACT, GROUPS, HOST_DIR } from "./tracked-host";
 import { type PDict, type PValue, writePbxproj } from "./tracked-pbxproj";
 
 export const CONFIGS = ["Debug", "Release", "ReleaseLocal"] as const;
-export const SCOPES = ["project", "YEN", "YENTests", "YENUITests"] as const;
+export const SCOPES = ["project", "YEN", "YENTests"] as const;
 
 export interface SettingChange {
 	scope: string;
@@ -147,29 +147,6 @@ const TARGETS: Record<string, TargetIds> = {
 		},
 		group: null,
 	},
-	YENUITests: {
-		id: "810ACC9E2E9D3301004F8F92",
-		product: "810ACC9F2E9D3301004F8F92",
-		productName: "YENUITests.xctest",
-		productType: "com.apple.product-type.bundle.ui-testing",
-		explicitType: "wrapper.cfbundle",
-		sources: "810ACC9B2E9D3301004F8F92",
-		frameworks: "810ACC9C2E9D3301004F8F92",
-		resources: "810ACC9D2E9D3301004F8F92",
-		list: "810ACCA72E9D3302004F8F92",
-		configs: {
-			Debug: "810ACCA82E9D3302004F8F92",
-			Release: "810ACCA92E9D3302004F8F92",
-			ReleaseLocal: "810ACCAA2E9D3302004F8F92",
-		},
-		dependency: {
-			id: "810ACCA62E9D3302004F8F92",
-			proxy: "810ACCA52E9D3302004F8F92",
-			target: "YEN",
-			info: "YEN",
-		},
-		group: null,
-	},
 };
 
 const PROJECT_CONFIGS: Record<string, string> = {
@@ -183,7 +160,6 @@ const PROJECT_LIST = "A5B3052C299BEAAA0047F10C";
 const GROUP_IDS: Record<string, string> = {
 	"overlay-sources": "81F82BC72E82815D001EDFA7",
 	"overlay-tests": "A54F45F42E1F047A0046BD5C",
-	"inherited-uitests": "810ACCA02E9D3302004F8F92",
 };
 
 /** A stable 24-digit identifier for an object the reference does not have. */
@@ -493,10 +469,6 @@ function addProject(objects: Record<string, PDict>, model: ProjectModel): void {
 			LastSwiftUpdateCheck: "2610",
 			LastUpgradeCheck: "1610",
 			TargetAttributes: {
-				[TARGETS.YENUITests?.id as string]: {
-					CreatedOnToolsVersion: "26.1",
-					TestTargetID: TARGETS.YEN?.id as string,
-				},
 				[TARGETS.YENTests?.id as string]: {
 					CreatedOnToolsVersion: "26.0",
 					TestTargetID: TARGETS.YEN?.id as string,
@@ -517,9 +489,7 @@ function addProject(objects: Record<string, PDict>, model: ProjectModel): void {
 		productRefGroup: ID.products,
 		projectDirPath: "",
 		projectRoot: "",
-		targets: ["YEN", "YENTests", "YENUITests"].map(
-			(n) => TARGETS[n]?.id as string,
-		),
+		targets: ["YEN", "YENTests"].map((n) => TARGETS[n]?.id as string),
 	};
 	configList(objects, PROJECT_LIST, PROJECT_CONFIGS, (c) =>
 		hostSettings(model, "project", c),
@@ -549,9 +519,7 @@ function addMainGroups(
 	};
 	objects[ID.products] = {
 		isa: "PBXGroup",
-		children: ["YEN", "YENTests", "YENUITests"].map(
-			(n) => TARGETS[n]?.product as string,
-		),
+		children: ["YEN", "YENTests"].map((n) => TARGETS[n]?.product as string),
 		name: "Products",
 		sourceTree: "<group>",
 	};

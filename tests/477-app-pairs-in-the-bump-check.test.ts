@@ -42,7 +42,6 @@ const FORMER_PAIRS = [
 	"macos/Sources/Features/Terminal/TerminalViewContainer.swift",
 	"macos/Sources/Features/Update/UpdateController.swift",
 	"macos/Sources/Features/Update/UpdateDelegate.swift",
-	"macos/Tests/BenchmarkTests.swift",
 	"macos/Tests/Ghostty/ConfigTests.swift",
 	"macos/Tests/Ghostty/MenuShortcutManagerTests.swift",
 	"macos/Tests/Ghostty/NormalizedMenuShortcutKeyTests.swift",

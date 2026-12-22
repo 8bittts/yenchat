@@ -33,15 +33,6 @@
         "identifier": "A54F45F22E1F047A0046BD5C",
         "name": "YENTests"
       }
-    },
-    {
-      "parallelizable": true,
-      "target": {
-        "containerPath": "container:YEN.xcodeproj",
-        "identifier": "810ACC9E2E9D3301004F8F92",
-        "name": "YENUITests"
-      },
-      "enabled": false
     }
   ],
   "version": 1

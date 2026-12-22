@@ -45,17 +45,6 @@
                ReferencedContainer = "container:YEN.xcodeproj">
             </BuildableReference>
          </TestableReference>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "810ACC9E2E9D3301004F8F92"
-               BuildableName = "YENUITests.xctest"
-               BlueprintName = "YENUITests"
-               ReferencedContainer = "container:YEN.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

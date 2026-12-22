@@ -24,7 +24,7 @@ import {
 // one at a time with `-only-testing:`. Nothing forced a new suite into those lists,
 // so suites could be added, compile forever, and never execute — which is exactly
 // how TerminalViewContainerTests sat red for weeks against an AGENTS.md
-// surface. This gate makes every unlisted suite an explicit, reviewed decision.
+// surface. This gate allows no unlisted suite.
 
 const repoRoot = process.cwd();
 // Each folder has a floor below its current suite count, so neither can drop
@@ -35,19 +35,6 @@ const TEST_FOLDERS = {
 };
 const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
-
-// Suites deliberately excluded from every run list, each with a recorded reason.
-// Adding a name here is a review decision, not a default — an unlisted suite that
-// is not in this map fails the gate.
-const DOCUMENTED_EXCLUSIONS: Record<string, string> = {
-	BenchmarkTests:
-		"Upstream-mirrored benchmark harness, declared .enabled(if: false). Nothing to execute.",
-};
-
-// Empty on purpose: every compiled suite is on a run list or in
-// DOCUMENTED_EXCLUSIONS. The ratchet below still fails if a new suite
-// appears without being listed. Do not put names back here.
-const KNOWN_UNRUN: readonly string[] = [];
 
 function swiftTestFiles(dir: string): string[] {
 	const out: string[] = [];
@@ -107,7 +94,7 @@ function allowlistedSuites(): Set<string> {
 }
 
 describe("Swift suite allowlist drift", () => {
-	test("every compiled Swift suite is either in a run list or a documented exclusion", () => {
+	test("every compiled Swift suite is in a run list", () => {
 		const declared = declaredSuites();
 		const allowlisted = allowlistedSuites();
 
@@ -115,26 +102,11 @@ describe("Swift suite allowlist drift", () => {
 		expect(declared.size).toBeGreaterThan(50);
 		expect(allowlisted.size).toBeGreaterThan(20);
 
-		const unrun = [...declared]
-			.filter((s) => !allowlisted.has(s))
-			.filter((s) => !(s in DOCUMENTED_EXCLUSIONS))
-			.sort();
-
-		// Ratchet: the backlog is empty. A new unlisted suite is a failure, not
-		// a new KNOWN_UNRUN entry. What must never happen again is silent GROWTH.
-		const added = unrun.filter((s) => !KNOWN_UNRUN.includes(s));
+		const unrun = [...declared].filter((s) => !allowlisted.has(s)).sort();
 		expect(
-			added,
-			`New Swift suite(s) that no script runs:\n  ${added.join("\n  ")}\n` +
-				"Add each to a -only-testing list in scripts/native/01-macos-smoke.sh, or record a reason in DOCUMENTED_EXCLUSIONS.",
-		).toEqual([]);
-
-		// Shrinking the backlog must also shrink the baseline, or the list rots into
-		// permission to stop caring.
-		const stale = KNOWN_UNRUN.filter((s) => !unrun.includes(s));
-		expect(
-			stale,
-			`These suites now run (or no longer exist) — remove them from KNOWN_UNRUN:\n  ${stale.join("\n  ")}`,
+			unrun,
+			`Swift suite(s) that no script runs:\n  ${unrun.join("\n  ")}\n` +
+				"Add each to the -only-testing list of scripts/native/01-macos-smoke.sh.",
 		).toEqual([]);
 	});
 
@@ -304,36 +276,5 @@ describe("Swift suite allowlist drift", () => {
 			expect(inv?.only_testing.length).toBeGreaterThan(5);
 		}
 		expect(HOST_PROJECT).toBe("yen-app/YEN.xcodeproj");
-		expect(() => treeInvocations(lane("native-browser"), read)).toThrow(
-			"native-browser runs only in the reference app",
-		);
-		// An array may be left out only while its script does not declare it.
-		const restored = (path: string) =>
-			`${read(path)}\nWEBPREVIEW_COMMAND_TEST_ARGS=(\n    -scheme YEN\n)\n`;
-		expect(() =>
-			treeInvocations(lane("native-component-slice"), restored),
-		).toThrow("WEBPREVIEW_COMMAND_TEST_ARGS");
-	});
-
-	test("documented exclusions stay honest", () => {
-		const declared = declaredSuites();
-		const allowlisted = allowlistedSuites();
-
-		for (const [name, reason] of Object.entries(DOCUMENTED_EXCLUSIONS)) {
-			// A stale exclusion is worse than none: it silently keeps a suite out of
-			// the run lists long after the suite is gone or has been re-listed.
-			expect(
-				declared.has(name),
-				`exclusion names a suite that no longer exists: ${name}`,
-			).toBe(true);
-			expect(
-				allowlisted.has(name),
-				`${name} is both allowlisted and excluded — drop the exclusion`,
-			).toBe(false);
-			expect(
-				reason.length,
-				`exclusion for ${name} needs a real reason`,
-			).toBeGreaterThan(40);
-		}
 	});
 });
