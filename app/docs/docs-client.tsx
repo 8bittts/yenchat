@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 
 function DocSection({
 	id,
@@ -82,9 +81,9 @@ function GetStartedSection() {
 		<DocSection id="install" title="Get Started">
 			<Steps title="Install YEN">
 				<li>
-					<Link href={DOWNLOAD_HREF} className="link-brand underline">
+					<a href={DOWNLOAD_HREF} className="link-brand underline">
 						Download YEN
-					</Link>{" "}
+					</a>{" "}
 					and open the .dmg file.
 				</li>
 				<li>Drag YEN to Applications.</li>

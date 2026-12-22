@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { DOWNLOAD_HREF } from "@/lib/analytics/download-cta";
 import { trackProductEvent } from "@/lib/analytics/product-analytics";
 
@@ -14,16 +13,12 @@ interface TrackedDownloadLinkProps {
 }
 
 /**
- * Client island for a `/download` CTA that fires a Vercel Analytics event.
+ * Client island for a `/download` CTA that fires a Vercel Analytics event, so
+ * the page around it can stay a Server Component. Keep `track` out of the pages:
+ * it would turn a page's whole tree into client code.
  *
- * This exists so a page whose ONLY client behavior is download tracking can
- * stay a Server Component. The release notes page once carried `"use client"`
- * for exactly these two handlers, which shipped the entire `RELEASE_WEEKS`
- * dataset and all of its paragraph splitting to the browser for no other reason.
- *
- * Keep the tracking here rather than in the pages: `track` pulls the analytics
- * runtime into whatever module imports it, so re-inlining it into a page
- * silently re-clientises that page's whole tree.
+ * A plain anchor, not next/link: `/download` redirects to GitHub, and the CSP
+ * blocks the fetch the router would make first.
  */
 export function TrackedDownloadLink({
 	location,
@@ -32,12 +27,12 @@ export function TrackedDownloadLink({
 	siteOrigin = "",
 }: TrackedDownloadLinkProps) {
 	return (
-		<Link
+		<a
 			href={`${siteOrigin}${DOWNLOAD_HREF}`}
 			className={className}
 			onClick={() => trackProductEvent("download_click", { location })}
 		>
 			{children}
-		</Link>
+		</a>
 	);
 }
