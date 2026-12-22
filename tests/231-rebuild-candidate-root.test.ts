@@ -15,6 +15,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	renameSync,
 	rmSync,
 	symlinkSync,
@@ -31,7 +32,10 @@ import {
 	toolsFolder,
 	WORK_MARKER,
 } from "../scripts/rebuild/54-tracked-build";
-import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
+import {
+	buildInCandidateRoot,
+	removeCandidateRoot,
+} from "../scripts/rebuild/86-candidate-root";
 import { withClone } from "../scripts/rebuild/87-candidate-audit";
 import type { MachoFacts } from "../scripts/rebuild/lib/build-audit";
 import {
@@ -40,6 +44,7 @@ import {
 } from "../scripts/rebuild/lib/build-maps";
 import {
 	commitVendorPins,
+	createRoot,
 	digestTree,
 	rootVendoredMap,
 	VENDOR_ROSTER,
@@ -573,6 +578,27 @@ describe("the candidate root unregisters its app products", () => {
 		).toThrow(
 			"host-build exited 65; still registered: /Users/dev/root-c/YEN.app",
 		);
+	});
+
+	test("a folder that the builder did not mark keeps its records and its files", () => {
+		const work = realpathSync(temp());
+		const root = join(work, "root-c");
+		mkdirSync(root);
+		writeFileSync(join(root, "kept"), "");
+		const asked: string[] = [];
+		const unregister = (dir: string) => {
+			asked.push(dir);
+			return ["/Users/dev/root-c/host/dd/YEN.app"];
+		};
+		expect(() => removeCandidateRoot(work, unregister)).toThrow("marker");
+		expect(asked).toEqual([]);
+		expect(existsSync(join(root, "kept"))).toBe(true);
+
+		rmSync(root, { recursive: true });
+		createRoot(work, "c");
+		expect(removeCandidateRoot(work, unregister)).toBe(1);
+		expect(asked).toEqual([root]);
+		expect(existsSync(root)).toBe(false);
 	});
 
 	test("main builds only through the seam", () => {

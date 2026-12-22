@@ -837,14 +837,24 @@ function packMode(keep: string): void {
 	console.log(`RAN|candidate-root|pack record ${PACK_RECORD}`);
 }
 
+/** Remove the root in `work` and the LaunchServices records under it; returns how many records went. */
+export function removeCandidateRoot(
+	work: string,
+	unregister: Unregister = unregisterUnder,
+): number {
+	const root = rootIn(work, NAME);
+	const removed = unregister(root).length;
+	removeRoot(work, NAME, root);
+	return removed;
+}
+
 function removeMode(): void {
 	const work = realpathSync(argValue("--work") ?? "");
 	const root = rootIn(work, NAME);
 	const kb = Number(
 		mustRun("/usr/bin/du", ["-sk", root]).trim().split(/\s+/)[0],
 	);
-	const removed = unregisterUnder(root).length;
-	removeRoot(work, NAME, root);
+	const removed = removeCandidateRoot(work);
 	console.log(
 		`RAN|candidate-root|removed unregistered=${removed} remaining=0 root_kb=${kb} free_after_kb=${diskFreeKb(work)}`,
 	);
