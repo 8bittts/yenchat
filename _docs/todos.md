@@ -97,7 +97,6 @@ This work makes YEN worse if the signed build comes from another path than the t
 No commit may touch the app, the CLI, the overlays or `scripts/lib/` between the build and the release gate.
 After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --write`, then `--check`.
 
-- [ ] `build` **Rehearse the release scripts** up to signing: version sync, path strip, dSYM archive, notices, DMG, appcast and signature steps, each with its failure proved.
 - [ ] `build` Merge `main` into the rebuild branch before the app's inputs freeze, and recheck what it changes.
 - [ ] `signed` Run every declared gate and the native lanes on the final tip, build the candidate, run the release gate, and sign the build.
   Follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1: the engine that `yen-app/engine.json` declares was built before the version became `2.000`.
@@ -139,11 +138,11 @@ Public changes stay on the rebuild branch until the release.
 
 ### Shipping-line gate gaps
 
-- [ ] Verify path removal on the next signed build.
-  Require all three strip receipts before signing, the matching UUID in the dSYM archive and a passing `05-detect-failures.sh` on both app and DMG.
-- [ ] Verify the candidate text and Sparkle controls on the shipping pipeline.
-  Reject the upstream name outside the approved texts and any changed Sparkle executable slice.
-  Require the text file count and `sparkle_files=5 sparkle_slices=10` from the signed release checks.
+The release scripts ran on a copy with stand-ins for Apple's services, and each failure below was proved there.
+Only the signed release shows these on the files that ship.
+
+- [ ] `signed` Require the 3 strip receipts before the first signature ([05-infrastructure.md](05-infrastructure.md#signing-and-notarization)), and the app's UUID as the folder name in the dSYM archive.
+- [ ] `signed` Require a passing `05-detect-failures.sh` with the finalizer's `--app` and `--commit`: `image_app` in its `security` receipt, a `text_files` count, and `sparkle_files=5 sparkle_slices=10`.
 
 ### Ghostty feature baseline decisions
 

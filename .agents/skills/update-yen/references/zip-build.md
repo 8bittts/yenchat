@@ -22,8 +22,8 @@ jq . $HOME/Documents/yenchat/public/stable/version.json
 
 Auto-handled by `build-release.sh` when it detects a version mismatch. The script reads `version.json` and syncs to:
 - `package.json`
-- Xcode project
-- Info.plist
+- `yen-app/YEN.xcodeproj/project.pbxproj`
+- `rebuild/tracked/project-model.json`
 
 No manual action is required, but this can still be run explicitly:
 
@@ -49,7 +49,7 @@ Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-c
 7. Yazi flavor assets
 8. Yazi launch-surface simplicity
 9. Removed GitHub CLI guard
-10. Overlay + workspace + CLI alias regression tests, plus the process and gate guardrail suites (`bun test tests/35-yazi-config.test.ts tests/45-overlay-patching.test.ts tests/51-cli-alias-parity.test.ts tests/46 tests/119 tests/120 tests/123 tests/124 tests/127 tests/145 tests/169 tests/171`) plus a targeted `xcodebuild` slice for the command-palette, browser, keyboard, and utility-window suites when `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` sees native macOS changes since the latest `[deploy]` release; set `always` to force it or `off` to skip it
+10. Overlay + workspace + CLI alias regression tests, plus the process and gate guardrail suites (`bun test tests/35-yazi-config.test.ts tests/45-overlay-patching.test.ts tests/51-cli-alias-parity.test.ts tests/46 tests/119 tests/120 tests/123 tests/124 tests/127 tests/145 tests/169 tests/171`) plus a targeted `xcodebuild` slice for the command-palette, Settings and utility-window suites when `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` sees native macOS changes since the latest `[deploy]` release; set `always` to force it or `off` to skip it
 11. Privileged-action surface baseline
 12. Non-concurrency warning allowlist
 13. Weather removal regression guard
@@ -59,7 +59,7 @@ Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-c
 
 Exit 0 required to proceed.
 
-Two skip states are expected. `SKIP|xcode-regression|xcframework missing/incomplete` means `yen-terminal/ghostty/macos/YENKit.xcframework` has not been rebuilt yet (every Ghostty vendor bump removes it). `SKIP|xcode-regression|no native macOS changes since latest [deploy]` means `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` found no tracked native path (`yen-terminal/overlays/**`, `prepare-engine.sh`, `.ghostty-baseline`, `VENDOR_INFO.txt`) changed since the latest `[deploy]` release commit, which is normal for release, docs, and test-lane work; set `always` to force it. In either skip state Step 5 is the compile gate, and Step 6a (`references/zip-verify.md`) runs the slice exactly once by reading this saved receipt, so never force it here by hand. Build-path mechanics live in `_docs/05-infrastructure.md` -> `Build Ownership and Toolchain Guardrails`.
+Two skip states are expected. `SKIP|xcode-regression|xcframework missing/incomplete` means `yen-terminal/ghostty/macos/YENKit.xcframework` has not been rebuilt yet (every Ghostty vendor bump removes it). `SKIP|xcode-regression|no native macOS changes since latest [deploy]` means `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` found no path of `scripts/lib/native-component-paths.sh` changed since the latest `[deploy]` release commit, which is normal for release, docs, and test-lane work; set `always` to force it. In either skip state Step 5 is the compile gate, and Step 6a (`references/zip-verify.md`) runs the slice exactly once by reading this saved receipt, so never force it here by hand. Build-path mechanics live in `_docs/05-infrastructure.md` -> `Build Ownership and Toolchain Guardrails`.
 
 ## Step 5: Build
 
@@ -87,11 +87,11 @@ The build script prints 9 numbered steps, `[1/9]` to `[9/9]`:
 2. Skip the internal vendor gate when `--skip-vendor` is set, but always run vendor-audit doc validation and the configurable pre-build component gate.
 3. Clean artifacts in full mode; local mode preserves caches but removes the prior local `YEN.app`.
 4. Verify prerequisites and auto-sync version mirrors if mismatched.
-5. Apply overlays.
-6. Resolve Swift packages with visible errors on failure.
-7. Build `YEN.app` with an arm64-only engine library (`-Dxcframework-target=native`) and post-build diagnostic log gates.
+5. Prepare the engine source with `prepare-engine.sh`.
+6. Build the arm64-only engine library (`-Dxcframework-target=native`).
+7. Build `YEN.app` from the tracked host project `yen-app/YEN.xcodeproj`, with post-build diagnostic log gates.
 8. Verify built-app vendor inventory and run branding verification (`04-verify-branding.sh`, 2 declared units; reports `guarded subjects` present/total).
-9. Package full releases: sign, notarize, create DMG, upload DMG/checksum to the version's GitHub Release, and generate checksum/appcast/version signature — appcast generation also computes Sparkle binary-delta patches against up to 5 prior versions when reachable (non-fatal, falls back to full-DMG-only), uploading any resulting `.delta` files. Every GitHub Release keeps its DMG, so older releases stay available as delta sources and nothing is pruned.
+9. Package full releases with `finalize-build.sh`: refuse an app of another commit or version, with a missing part, changed vendored code or another update key; then sign, notarize, create DMG, upload DMG/checksum to the version's GitHub Release, and generate checksum/appcast/version signature — appcast generation also computes Sparkle binary-delta patches against up to 5 prior versions when reachable (non-fatal, falls back to full-DMG-only), uploading any resulting `.delta` files. Every GitHub Release keeps its DMG, so older releases stay available as delta sources and nothing is pruned.
 
 Timing receipt: `build-release.sh` ends with one `TIMING|build-release|01-preflight=<n>s ... 06-package=<n>s total=<n>s` line, also when a phase fails.
 Inside step 9, `finalize-build.sh` prints `TIMING|finalize-build|...` for its seven phases, and the notarization line carries the seconds from submission to a valid staple.

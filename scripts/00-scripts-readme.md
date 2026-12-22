@@ -14,7 +14,7 @@ Run repo scripts by absolute path; never rely on `cd`.
 | `04-verify-branding.sh`       | Branding gate; 2 declared units, reports `guarded subjects` present/total                                                                                                                                             |
 | `05-detect-failures.sh`       | Post-build failure detection (details below)                                                                                                                                                                          |
 | `06-verify-download-links.sh` | Download-link parity, called by `05`                                                                                                                                                                                  |
-| `07-stage-release.sh`         | Stages `version.json`, `version.sig`, `appcast.xml`, the DMG checksum and `package.json` only                                                                                                                         |
+| `07-stage-release.sh`         | Stages `version.json`, `version.sig`, `appcast.xml`, the DMG checksum and the 3 version files of `02-sync-versions.sh` only                                                                                           |
 | `gen-release-notes.ts`        | Rebuilds `lib/release-notes/release-notes-data.ts` from `release-notes-copy.ts`, the frozen `lib/release-notes/release-ledger.ts` and `version.json` bump commits; run `bun run build` after it to refresh CSP hashes |
 | `verify-home-downloads.tsx`   | The home page's download links against `version.json`, called by `06`                                                                                                                                                 |
 
@@ -84,11 +84,11 @@ The regression unit runs `tests/35`, `45` and `51` plus the guardrail suites.
 
 ### `05-detect-failures.sh`
 
-Post-build checks in seven categories:
+Post-build checks in seven categories; `--app <YEN.app> --commit <commit>` checks an app that `finalize-build.sh --app` signed:
 
 1. Artifacts: main binary architecture and macOS floor, arm64-only bundled binaries, plist keys, bundled CLI, DMG and checksum, signed metadata, shell integration; DMG URL and SHA-256 parity, `hdiutil verify`, `spctl` and `stapler validate`.
    The built binary must resolve `copy-on-select = true` to `both`, and the bundle must hold every tracked license notice unchanged.
-2. Security: hardened runtime, timestamps, Sparkle and app signatures, `codesign --verify --strict` on every required `Resources/bin` binary, and the audio-input entitlement.
+2. Security: hardened runtime, timestamps, Sparkle and app signatures, `codesign --verify --strict` on every required `Resources/bin` binary, the exact release entitlements, and the same app in the DMG.
 3. Critical files present and non-empty.
 4. Consistency: download links and well-formed appcast XML.
 5. Artifact credential and URL scan (`YEN_ARTIFACT_URL_SCAN_GATE_MODE`, default `enforce`; allowlist `YEN_ARTIFACT_URL_ALLOWLIST_FILE`).
@@ -232,7 +232,7 @@ Their orchestrators and shared-state contracts are described in `_docs/05-infras
 | `copy-on-select-compat.sh`                                                                                                                          | Asks a built binary what `copy-on-select = true` resolves to, in a temporary home                                             |
 | `third-party-notices.sh`                                                                                                                            | Requires a license notice per vendor baseline, and each notice in the built app                                               |
 | `bundle-entries.sh`, `bundle-entries.txt`                                                                                                           | Every top-level entry and executable file YEN.app may hold; fails on an unlisted one                                          |
-| `bundle-required-resources.sh`, `bundle-required-resources.txt`                                                                                     | Resource paths the built app must hold, checked by `05-detect-failures.sh`                                                    |
+| `bundle-required-resources.sh`, `bundle-required-resources.txt`                                                                                     | Resource paths the built app must hold, checked before the first signature and by `05-detect-failures.sh`                     |
 | `bundled-script-tools.sh`, `bundled-script-tools-allowlist.txt`                                                                                     | No bundled script starts python3, perl, ruby or a tool YEN stopped bundling, checked by `05-detect-failures.sh` (`tests/440`) |
 | `shell-integration-files.sh`                                                                                                                        | Branded engine zsh and bash scripts and YEN's addenda: phase 05 installs, `05-detect-failures.sh` checks                      |
 | `build-paths.sh`                                                                                                                                    | Symbol archive, strip and build-path check of YEN's own executables (`tests/248`)                                             |

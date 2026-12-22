@@ -4,7 +4,7 @@
 
 ### 6a. Native Regression Slice, Only If Step 4 Did Not Run It (REQUIRED Decision)
 
-A Ghostty vendor bump cleans `YENKit.xcframework`, so Step 4 cannot run the native `xcodebuild` slice and records `SKIP|xcode-regression|xcframework missing/incomplete`. Step 5 rebuilds it, so this is the only point in such a release where the slice can run at all; skipping it ships the command-palette, browser, keyboard, and utility-window suites unexecuted. When Step 4 did run the slice, forcing it again repeats Step 4 for no added coverage.
+A Ghostty vendor bump cleans `YENKit.xcframework`, so Step 4 cannot run the native `xcodebuild` slice and records `SKIP|xcode-regression|xcframework missing/incomplete`. Step 5 rebuilds it, so this is the only point in such a release where the slice can run at all; skipping it ships the command-palette, Settings and utility-window suites unexecuted. When Step 4 did run the slice, forcing it again repeats Step 4 for no added coverage.
 
 Run Step 6a only through VF-04, which makes the decision from Step 4's saved receipt (`tmp/skill-telemetry/update-yen-components.out`, written by BD-02's `tee`):
 
@@ -30,9 +30,11 @@ Never type the forced invocation by hand after Step 4 recorded `RAN|xcode-regres
 bash $HOME/Documents/yenchat/scripts/05-detect-failures.sh
 ```
 
+When `finalize-build.sh` signed an app with `--app` and `--commit`, give this script the same 2 options.
+
 7 verification categories:
 1. **Build Artifacts** — app exists, the main binary meets the architecture and macOS floor, the CLI and bundled tools exist and are arm64-only, static config/flavors are valid, shell integration is present, legacy upstream-named shell/theme files are absent, release DMG/checksum/appcast/version signature exist, and DMG contract/trust/layout gates pass.
-2. **Security** — hardened runtime, timestamp, Sparkle signed, app signature valid, `audio-input` entitlement present, and required bundled Mach-O binaries pass `codesign --verify --strict`.
+2. **Security** — hardened runtime, timestamp, Sparkle signed, app signature valid, exactly the entitlements of `YEN.entitlements`, required bundled Mach-O binaries pass `codesign --verify --strict`, and the DMG holds the app that was checked (`image_app` in the receipt).
 3. **Critical Files** — key metadata and runtime files exist and are non-empty.
 4. **Consistency** — download links match version metadata, and `appcast.xml` is well-formed with visible `xmllint` errors on failure.
 5. **Artifact Credential/URL Scan** — release metadata and built artifacts are scanned for credential-like material and unexpected public URL domains. Mode: `YEN_ARTIFACT_URL_SCAN_GATE_MODE=off|report|enforce` (`enforce` default).
@@ -70,7 +72,7 @@ This stages:
 - `public/stable/version.sig`
 - `public/stable/appcast.xml`
 - `public/stable/*.dmg.sha256`
-- `package.json` (version bump)
+- `package.json`, `yen-app/YEN.xcodeproj/project.pbxproj` and `rebuild/tracked/project-model.json` (version bump)
 
 ### 7b. Agent Verification
 
@@ -78,7 +80,7 @@ This stages:
 bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-agent-work.sh verify
 ```
 
-Asserts that all five artifacts above are actually staged, and fails when any is missing.
+Asserts that the 4 `public/stable` files are staged and that the 3 version files are staged or already committed, and fails when any is not.
 Run it AFTER Step 7a — it is not a mid-phase probe.
 `tests/120` drives it in a sandbox to prove it can fail.
 
@@ -91,4 +93,4 @@ Run it AFTER Step 7a — it is not a mid-phase probe.
 | VF-03 | Release staging passes | `bash $HOME/Documents/yenchat/scripts/07-stage-release.sh` |
 | VF-04 | Native slice covered exactly once: Step 6a forces it only when Step 4's saved receipt from this run shows it did not run | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/run-native-slice-if-needed.sh` |
 
-**Commit any vendor bump BEFORE release Step 0.** `07-stage-release.sh` stages only `public/stable/*`, `version.json`, `version.sig`, `appcast.xml`, the DMG checksum and `package.json`. It does **not** stage `yen-terminal/.*-baseline`, `yen-terminal/VENDOR_INFO.txt` or `_docs/04-security.md`. If the vendor phase ran without its own commit first, the release ships from an engine whose baseline is untracked, and the release commit will look complete while those files sit dirty. Step V4 exists for exactly this — do not skip it just because the release follows.
+**Commit any vendor bump BEFORE release Step 0.** `07-stage-release.sh` stages only `public/stable/*`, `version.json`, `version.sig`, `appcast.xml`, the DMG checksum and the 3 version files. It does **not** stage `yen-terminal/.*-baseline`, `yen-terminal/VENDOR_INFO.txt` or `_docs/04-security.md`. If the vendor phase ran without its own commit first, the release ships from an engine whose baseline is untracked, and the release commit will look complete while those files sit dirty. Step V4 exists for exactly this — do not skip it just because the release follows.

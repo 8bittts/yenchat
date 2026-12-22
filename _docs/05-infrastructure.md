@@ -142,9 +142,16 @@ Sign bottom-up: vendored binaries, then every nested Sparkle binary, `.app` and 
 Never use `--deep`, which re-signs nested code with the wrong entitlements.
 Without `--entitlements` on the main app, the microphone and speech prompts never appear.
 
-`finalize-build.sh` then verifies that `audio-input`, `speech-recognition` and `apple-events` are embedded, and that every Mach-O found with BSD `find -perm +111` (never GNU `/111`) has a Developer ID signature with the right team.
+`finalize-build.sh` then verifies that the 4 entitlements of `YEN.entitlements` are embedded, and that every Mach-O found with BSD `find -perm +111` (never GNU `/111`) has a Developer ID signature with the right team.
 That scan misses dylibs without the executable bit; add any such file to the signing loop explicitly.
 It also asserts `REPO_ROOT` is the repo root before packaging.
+
+**An app from a candidate pack.** `finalize-build.sh --app <YEN.app> --commit <commit>` signs and packages an app that was built and tested earlier, in place of the host build.
+The pack's `YEN-candidate-dSYMs.tar` lies beside the app, and `rebuild/build/candidate/pack.json` names that archive and the commit.
+Give `05-detect-failures.sh` the same 2 options, because without them it reads the host build of `HEAD`.
+
+**Before the first signature.** The upload comes before `05-detect-failures.sh`, so the finalizer's first phase refuses an app that must not ship.
+It requires the expected commit, version, build number and macOS floor, each path of `scripts/lib/bundle-required-resources.txt`, no file outside `scripts/lib/bundle-entries.txt`, the vendored tools and Sparkle that `12-verify-vendor-audit.sh` pins, and the public key of the signing key in the keychain.
 
 **Release credential preflight.** Before the Zig build, `build-release.sh` checks signing access and requires successful, non-empty `notarytool history` output.
 It runs `scripts/01-verify-release-target.sh`, which fails when `gh` is missing, the release repository is unreachable or not public, or the session cannot push to it.
@@ -152,6 +159,7 @@ It runs `scripts/01-verify-release-target.sh`, which fails when `gh` is missing,
 
 **Entitlements.** `YEN.entitlements` (Release), `YENDebug.entitlements` and `YENReleaseLocal.entitlements` carry `com.apple.security.device.audio-input`, `com.apple.security.personal-information.speech-recognition`, `com.apple.security.personal-information.photos-library` and `com.apple.security.automation.apple-events`.
 The hardened runtime denies a protected resource without its entitlement and shows no prompt, so Shuffle from Photos needs the Photos entry.
+`05-detect-failures.sh` requires exactly the entitlements of the Release file, so an unsigned build's `get-task-allow` fails it.
 The Debug and ReleaseLocal files also carry `com.apple.security.cs.disable-library-validation`; the Release file does not.
 No file carries another `personal-information.*` entitlement; upstream's do, so do not copy one in at a vendor bump.
 
@@ -188,6 +196,7 @@ A release ships no such path, and keeps the dSYMs of each build in a private arc
 
 The notarization request, the upload and the deltas are in the later phases `04-dmg.sh`, `06-upload.sh` and `07-appcast.sh`, so nothing leaves the Mac before the scan passes.
 `05-detect-failures.sh` repeats the scan on the app and the DMG after the upload.
+Its receipt gives the text files that the scan read (`text_files`) and the Sparkle files and slices that match their pins (`sparkle_files=5 sparkle_slices=10`).
 `finalize-build.sh` can run again on the app it signed: the archive is checked, and an app with no build path is not stripped again.
 A build with `--local` or `--build-only` does not sign for release, so it keeps its debug map and needs no archive.
 
@@ -219,7 +228,7 @@ xcrun atos -arch arm64 -l <load address> \
 
 `tests/248-release-build-paths.test.ts` runs the real signing phase on a compiled fixture with stand-ins for the signer and the scan.
 Only a signed release, which the operator starts, shows the whole path.
-Its log must hold `RAN|archive-symbols|`, `RAN|strip-build-paths|files=2` and `RAN|release-build-paths|executables=5 findings=0` before the first signature.
+Its log must hold `RAN|archive-symbols|`, `RAN|strip-build-paths|files=1` and `RAN|release-build-paths|executables=4 findings=0` before the first signature.
 
 ## DMG
 
@@ -244,6 +253,7 @@ Packaging rules:
 - `scripts/lib/mount-utils.sh` detaches stale `/Volumes/YEN*` mounts.
 
 `05-detect-failures.sh` requires `version.json.url` to match the version's GitHub Release asset URL, both checksums to match the DMG, and `hdiutil verify`, `spctl -a -t open --context context:primary-signature` and `xcrun stapler validate` to pass.
+It mounts the image and requires the app inside to be the app that it checked, by code hash (`image_app` in the `security` receipt).
 It runs the layout verifier as the authoritative gate; `YEN_DMG_LAYOUT_GATE_MODE` is `enforce` by default, and any other mode also needs `YEN_ALLOW_GATE_DOWNGRADE=1`.
 `YEN_DMG_LAYOUT_SKIP_FINDER_CHECK=1` is an emergency structure-only override for when Finder readback is unavailable.
 Before shipping, open the DMG on Retina and non-Retina displays, check both labels, drag-install once, and reopen to confirm the layout holds.
@@ -380,7 +390,7 @@ It is placed in the toolbar's view like the tab bar, not added as a toolbar item
 A window without titlebar tabs, or in full screen, shows no capsule; the badge on Check for Updates… is its signal.
 
 Delta updates: `generate-appcast.sh` downloads the DMGs of up to five prior GitHub Releases, runs the vendored `generate_appcast` in a scratch directory, and splices only `<sparkle:deltas>` into YEN's hand-built appcast item.
-Every delta step is non-fatal and falls back to a full-DMG update.
+Every delta step is non-fatal and falls back to a full-DMG update, because the image is public before the feed is made.
 Sparkle may emit multiple items when the minimum macOS version changes.
 Select only the item matching the target build and copy its signed patches into the release directory.
 To exercise installation mechanics, run `bash scripts/manual/17-verify-sparkle-delta-dryrun.sh <new-version> <old-version>`.
@@ -394,7 +404,8 @@ Release notes are a required release step owned by `_docs/10-gtm.md` → Release
 `public/stable/version.json` is the only version source, in `X.XXX` form; `0.999` is followed by `1.000`.
 `scripts/lib/version-utils.sh` alone derives `CFBundleVersion`, `sparkle:version`, the DMG and checksum file names; never strip dots by hand.
 Non-shell mirrors such as `lib/version.ts` must fail closed on an invalid version and stay under runtime parity tests.
-`02-sync-versions.sh` writes `package.json`, `rebuild/tracked/project-model.json` and `yen-app/YEN.xcodeproj/project.pbxproj`.
+`02-sync-versions.sh` writes `package.json`, `yen-app/YEN.xcodeproj/project.pbxproj` and `rebuild/tracked/project-model.json`, from which that project is written.
+`07-stage-release.sh` stages the 3 files for the release commit.
 `finalize-build.sh` writes `version.sig`, an Ed25519 signature over `version.json` made with the Sparkle key.
 When its in-process check of that signature cannot confirm the round trip, it prints `DEFERRED` and `05-detect-failures.sh` decides in a clean process, so never publish before that gate passes.
 The homepage and `yen version` read `version.json` at build or run time and need no sync.

@@ -158,7 +158,7 @@ bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-agent-work
 bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-agent-work.sh release   # after Step 10
 ```
 
-`verify` asserts that the five release artifacts are staged; `release` asserts the release commit format, remote `main` at `HEAD`, and a clean tree.
+`verify` asserts that the 4 `public/stable` files are staged and the 3 version files are staged or committed; `release` asserts the release commit format, remote `main` at `HEAD`, and a clean tree.
 
 ## CWD Guards
 
