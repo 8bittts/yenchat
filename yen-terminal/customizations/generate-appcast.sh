@@ -5,7 +5,9 @@
 # 1. Signs versioned DMG (e.g. yen-0999.dmg / yen-1000.dmg) with EdDSA key (stored in macOS Keychain)
 # 2. Generates appcast.xml with version info and signature
 #
-# Usage: ./customizations/generate-appcast.sh
+# Usage: ./customizations/generate-appcast.sh [--release-dir <folder>]
+#   The folder holds the image and version.json, and takes the feed and the
+#   deltas. It is public/stable by default.
 #
 # Prerequisites:
 # - Versioned DMG (e.g. yen-0999.dmg / yen-1000.dmg) must exist in public/stable/
@@ -18,6 +20,12 @@ set -eo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RELEASE_DIR="$REPO_ROOT/public/stable"
+if [ "${1:-}" = --release-dir ] && [ $# -eq 2 ] && [ -d "$2" ]; then
+    RELEASE_DIR="$2"
+elif [ $# -gt 0 ]; then
+    echo "ERROR: usage: generate-appcast.sh [--release-dir <folder>]" >&2
+    exit 1
+fi
 VERSION_JSON="$RELEASE_DIR/version.json"
 APPCAST_FILE="$RELEASE_DIR/appcast.xml"
 source "$REPO_ROOT/scripts/lib/release-constants.sh"

@@ -7,7 +7,7 @@
 
 echo "  Generating appcast..."
 if [ -f "$SCRIPT_DIR/generate-appcast.sh" ]; then
-    if APPCAST_OUTPUT=$("$SCRIPT_DIR/generate-appcast.sh" 2>&1); then
+    if APPCAST_OUTPUT=$("$SCRIPT_DIR/generate-appcast.sh" --release-dir "$RELEASE_DIR" 2>&1); then
         :
     else
         APPCAST_STATUS=$?
@@ -21,6 +21,7 @@ else
     exit 1
 fi
 echo ""
+[ -z "$FINALIZE_NO_UPLOAD" ] || return 0
 
 # ============================================================================
 # UPLOAD DELTA UPDATES (best-effort; non-fatal — a delta 404 just makes that

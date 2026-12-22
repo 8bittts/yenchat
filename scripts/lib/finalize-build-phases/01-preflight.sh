@@ -24,6 +24,11 @@ require_python3 "for release metadata updates" || exit 1
 
 VERSION_JSON="$REPO_ROOT/public/stable/version.json"
 RELEASE_DIR="$REPO_ROOT/public/stable"
+if [ -n "$FINALIZE_NO_UPLOAD" ]; then
+    RELEASE_DIR="$FINALIZE_NO_UPLOAD"
+    cp "$VERSION_JSON" "$RELEASE_DIR/version.json"
+    VERSION_JSON="$RELEASE_DIR/version.json"
+fi
 VERSION_SIGNATURE_FILENAME="version.sig"
 # Source shared signing identity (single source of truth)
 require_finalize_source "$REPO_ROOT/scripts/lib/signing-constants.sh"

@@ -18,18 +18,22 @@
 #   - yen-0XX.dmg.sha256
 #   - YENXXXX-YYYY.delta
 #
-# Usage: ./customizations/finalize-build.sh [--app <YEN.app> --commit <commit>]
+# Usage: ./customizations/finalize-build.sh [--app <YEN.app> --commit <commit>] [--no-upload <folder>]
 #   --app signs that app in place. It must come from a candidate pack
 #   (rebuild/86-candidate-root.ts --pack): the pack's YEN-candidate-dSYMs.tar
 #   must lie beside it, rebuild/build/candidate/pack.json must name that
 #   archive and --commit, and its YENCommit must name --commit. Without --app,
 #   the app must be the build of HEAD, with its dSYMs beside it.
+#   --no-upload signs and notarizes as a release does, writes the image, its
+#   checksum, the version files, the feed and the deltas to a new or empty
+#   folder, and stops. It uploads nothing and leaves public/stable as it is.
 
 set -e
 set -o pipefail
 
 FINALIZE_APP=""
 FINALIZE_COMMIT=""
+FINALIZE_NO_UPLOAD=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --app)
@@ -40,6 +44,11 @@ while [ $# -gt 0 ]; do
         --commit)
             [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: --commit needs a commit" >&2; exit 1; }
             FINALIZE_COMMIT="$2"
+            shift 2
+            ;;
+        --no-upload)
+            [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: --no-upload needs a folder" >&2; exit 1; }
+            FINALIZE_NO_UPLOAD="$2"
             shift 2
             ;;
         *)
@@ -61,6 +70,7 @@ if [ -n "$FINALIZE_APP" ]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FINALIZE_CALLER_DIR="$PWD"
 cd "$SCRIPT_DIR/.."
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
@@ -69,6 +79,29 @@ if [ ! -f "$REPO_ROOT/package.json" ] || [ ! -d "$REPO_ROOT/yen-terminal" ]; the
     echo "ERROR: REPO_ROOT mismatch (expected yenchat/, got $REPO_ROOT)"
     echo "Check that build-release.sh returns to yen-terminal/ after 'cd ghostty'"
     exit 1
+fi
+if [ -n "$FINALIZE_NO_UPLOAD" ]; then
+    case "$FINALIZE_NO_UPLOAD" in /*) ;; *) FINALIZE_NO_UPLOAD="$FINALIZE_CALLER_DIR/$FINALIZE_NO_UPLOAD" ;; esac
+    if ! NO_UPLOAD_PARENT="$(cd "$(dirname "$FINALIZE_NO_UPLOAD")" 2>/dev/null && pwd -P)"; then
+        echo "ERROR: --no-upload: no folder $(dirname "$FINALIZE_NO_UPLOAD")" >&2
+        exit 1
+    fi
+    FINALIZE_NO_UPLOAD="$NO_UPLOAD_PARENT/$(basename "$FINALIZE_NO_UPLOAD")"
+    case "$FINALIZE_NO_UPLOAD/" in
+        "$(cd "$REPO_ROOT" && pwd -P)/public/"*)
+            echo "ERROR: --no-upload writes outside public/stable, not to $FINALIZE_NO_UPLOAD" >&2
+            exit 1
+            ;;
+    esac
+    if [ -L "$FINALIZE_NO_UPLOAD" ] || { [ -e "$FINALIZE_NO_UPLOAD" ] && [ ! -d "$FINALIZE_NO_UPLOAD" ]; }; then
+        echo "ERROR: --no-upload: $FINALIZE_NO_UPLOAD is not a folder" >&2
+        exit 1
+    fi
+    mkdir -p "$FINALIZE_NO_UPLOAD"
+    if [ -n "$(ls -A "$FINALIZE_NO_UPLOAD")" ]; then
+        echo "ERROR: --no-upload: $FINALIZE_NO_UPLOAD is not empty" >&2
+        exit 1
+    fi
 fi
 source "$REPO_ROOT/scripts/lib/workflow-lock.sh"
 source "$REPO_ROOT/scripts/lib/zip-notify.sh"
@@ -146,6 +179,9 @@ FINALIZE_BUILD_PHASES=(
     "07-appcast.sh"
 )
 for phase in "${FINALIZE_BUILD_PHASES[@]}"; do
+    if [ -n "$FINALIZE_NO_UPLOAD" ] && [ "$phase" = "06-upload.sh" ]; then
+        continue
+    fi
     phase_path="$REPO_ROOT/scripts/lib/finalize-build-phases/$phase"
     require_finalize_source "$phase_path"
     phase_timing_open "${phase%.sh}"
@@ -156,6 +192,13 @@ phase_timing_close
 # ============================================================================
 # DONE
 # ============================================================================
+
+if [ -n "$FINALIZE_NO_UPLOAD" ]; then
+    zip_notify "Release files ready" "v$VERSION $DMG_FILENAME, not uploaded"
+    echo "  Release files for v$VERSION made, not uploaded"
+    echo "RAN|finalize-build|uploaded=no files=$(ls -A "$RELEASE_DIR" | grep -c .) sha256=$DMG_SHA256 folder=$RELEASE_DIR"
+    exit 0
+fi
 
 DMG_SIZE=$(du -sh "$DMG_PATH" | awk '{print $1}')
 zip_notify "Release complete" "v$VERSION $DMG_FILENAME ($DMG_SIZE) uploaded; appcast published"

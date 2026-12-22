@@ -150,6 +150,11 @@ It also asserts `REPO_ROOT` is the repo root before packaging.
 The pack's `YEN-candidate-dSYMs.tar` lies beside the app, and `rebuild/build/candidate/pack.json` names that archive and the commit.
 Give `05-detect-failures.sh` the same 2 options, because without them it reads the host build of `HEAD`.
 
+**Release files without a release.** `finalize-build.sh … --no-upload <folder>` signs, notarizes and staples as a release does, and writes the image, its checksum, `version.json`, `version.sig`, `appcast.xml` and the deltas to a new or empty folder.
+It skips the upload phase, `ensure_github_release` and `upload_github_release_asset_retry` refuse to run, and `public/stable` stays as it is.
+It still reads the past images from GitHub for the deltas.
+Its last line is `RAN|finalize-build|uploaded=no files=<n> sha256=<image> folder=<folder>`, and the feed already names the GitHub addresses of the version (`tests/549-finalize-no-upload.test.ts`).
+
 **Before the first signature.** The upload comes before `05-detect-failures.sh`, so the finalizer's first phase refuses an app that must not ship.
 It requires the expected commit, version, build number and macOS floor, each path of `scripts/lib/bundle-required-resources.txt`, no file outside `scripts/lib/bundle-entries.txt`, the vendored tools and Sparkle that `12-verify-vendor-audit.sh` pins, and the public key of the signing key in the keychain.
 

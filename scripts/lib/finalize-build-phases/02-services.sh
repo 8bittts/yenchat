@@ -140,6 +140,14 @@ verify_remote_content_length() {
     fi
 }
 
+# Both functions that publish call this first, so a phase that runs by mistake
+# cannot publish what --no-upload made.
+refuse_without_upload() {
+    [ -n "$FINALIZE_NO_UPLOAD" ] || return 0
+    echo "  ERROR: --no-upload refuses to publish: $1"
+    return 1
+}
+
 # Create the GitHub Release for this version when it does not exist yet. The tag
 # points at the default branch's tip, which carries the source this build came
 # from; the release commit that publishes version.json lands after it.
@@ -148,6 +156,8 @@ ensure_github_release() {
     local title="$2"
     local notes="$3"
     local view_output=""
+
+    refuse_without_upload "GitHub Release $tag" || return 1
 
     if view_output=$(gh release view "$tag" --repo "$GITHUB_RELEASES_REPO" --json tagName --jq .tagName 2>&1); then
         [ "$view_output" = "$tag" ] && return 0
@@ -175,6 +185,7 @@ upload_github_release_asset_retry() {
     local attempt=1
     local upload_output=""
 
+    refuse_without_upload "$label" || return 1
     if [ ! -f "$local_path" ]; then
         echo "  ERROR: ${label} not found: $local_path"
         return 1
