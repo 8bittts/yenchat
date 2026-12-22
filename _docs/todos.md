@@ -154,6 +154,10 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
   Confirm that the main executable links neither WebKit nor ScreenCaptureKit.
   Sessions and the rounded pane clip stay; if either is the limiter, test a `ReleaseFast` `zmx` and corner covers instead of a clip.
 
+- [ ] Closed pane kept open: after a pane closes and can no longer be undone, the app can keep that pane's terminal open until more panes open.
+  1.313 did it too, and the cause is not found; the closed view stayed first responder and `focusedSurface`.
+  Check it in a running copy of 2.000: close 1 of 2 panes, wait past the undo limit, and count the app's open terminals. Fix it if it still holds one.
+
 #### Acceptance matrix — prove what 2.000 ships
 
 This work makes YEN worse if a retired row hides a defect in a feature that ships, or if a kept row forces code for a promise the reset dropped.
