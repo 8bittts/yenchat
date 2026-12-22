@@ -358,29 +358,36 @@ export class Copy implements Host {
 
 	end(): string[] {
 		const problems: string[] = [];
-		const token = this.guard?.token;
-		const left = [
-			...this.own,
-			...(token ? pidsWithToken(token) : [])
-				.map(procInfo)
-				.filter((p) => p !== null),
-		];
-		const stay = endOwn(left, 10_000);
-		if (stay.length > 0)
-			problems.push(`still running: ${stay.map((p) => p.pid).join(", ")}`);
-		// The Debug build's own preferences are one of the operator's files; restorePrefs compares them.
-		const own = `operator root changed: $HOME/Library/Preferences/${this.build.domain}.plist`;
-		if (this.guard)
-			problems.push(...afterRun(this.guard).problems.filter((p) => p !== own));
-		const ssh = diffSnapshots(
-			this.ssh,
-			snapshotOperatorState(this.user, SSH_FILES),
-		);
-		if (ssh.length > 0) problems.push(`changed: ${ssh.join(", ")}`);
-		if (this.bundle) unregisterUnder(dirname(this.bundle));
-		if (this.home) rmSync(this.home, { recursive: true, force: true });
-		if (this.bundle)
-			rmSync(dirname(this.bundle), { recursive: true, force: true });
+		try {
+			const token = this.guard?.token;
+			const left = [
+				...this.own,
+				...(token ? pidsWithToken(token) : [])
+					.map(procInfo)
+					.filter((p) => p !== null),
+			];
+			const stay = endOwn(left, 10_000);
+			if (stay.length > 0)
+				problems.push(`still running: ${stay.map((p) => p.pid).join(", ")}`);
+			// The Debug build's own preferences are one of the operator's files; restorePrefs compares them.
+			const own = `operator root changed: $HOME/Library/Preferences/${this.build.domain}.plist`;
+			if (this.guard)
+				problems.push(
+					...afterRun(this.guard).problems.filter((p) => p !== own),
+				);
+			const ssh = diffSnapshots(
+				this.ssh,
+				snapshotOperatorState(this.user, SSH_FILES),
+			);
+			if (ssh.length > 0) problems.push(`changed: ${ssh.join(", ")}`);
+		} finally {
+			if (this.home) rmSync(this.home, { recursive: true, force: true });
+			if (this.bundle) {
+				const copies = dirname(this.bundle);
+				unregisterUnder(copies);
+				rmSync(copies, { recursive: true, force: true });
+			}
+		}
 		return problems;
 	}
 
