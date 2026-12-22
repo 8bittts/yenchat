@@ -15,7 +15,6 @@ Contents/MacOS
 Contents/MacOS/yen
 Contents/PkgInfo
 Contents/Resources
-Contents/Resources/About.nib
 Contents/Resources/Assets.car
 Contents/Resources/ClipboardConfirmation.nib
 Contents/Resources/ConfigurationErrors.nib

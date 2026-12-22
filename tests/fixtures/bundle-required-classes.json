@@ -70,7 +70,6 @@
 	"interface-nibs": {
 		"dirs": [],
 		"files": [
-			"Contents/Resources/About.nib",
 			"Contents/Resources/ClipboardConfirmation.nib",
 			"Contents/Resources/ConfigurationErrors.nib",
 			"Contents/Resources/MainMenu.nib",
