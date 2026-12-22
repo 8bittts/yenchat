@@ -72,9 +72,12 @@ class BaseTerminalController: NSWindowController { var surfaceTree = SplitTree<Y
 enum RemotePanes {
     static func prepare(_ config: inout YEN.SurfaceConfiguration, paneID: UUID) {}
     nonisolated static func identity(for paneID: UUID) -> String? { nil }
-    static func paneLeftTree(_ paneID: UUID, after: Duration, isStillPresent: @escaping @MainActor (UUID) -> Bool) {}
+    nonisolated static func forget(_ paneID: UUID) {}
 }
-enum PaneSessionRecords { static func setLive(_ paneID: UUID, _ live: Bool) {} }
+enum PaneSessionRecords {
+    static func setLive(_ paneID: UUID, _ live: Bool) {}
+    nonisolated static func isLive(_ paneID: UUID) -> Bool { false }
+}
 
 final class Controller {
     static let surfaceControllers = NSMapTable<YEN.SurfaceView, NSObject>.weakToWeakObjects()

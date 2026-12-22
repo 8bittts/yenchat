@@ -514,21 +514,34 @@ enum PersistentSessions {
     /// Grace added to the undo timeout before a departed pane is judged closed.
     static let closeGrace: Duration = .seconds(2)
 
+    /// One close of a pane. Undo can bring the pane back and a person can close
+    /// it again, so a later close replaces an earlier one.
+    nonisolated private struct Departure: Equatable {
+        let id = UUID()
+        let endsSession: Bool
+    }
+
     /// Panes that left a tree or a closing window and wait for the undo window
     /// to end. A quit judges them at once (`endDepartedPanes`).
     private static let departedLock = NSLock()
-    nonisolated(unsafe) private static var departed: Set<UUID> = []
+    nonisolated(unsafe) private static var departed: [UUID: Departure] = [:]
 
-    /// Take a pane out of the waiting set; false when a quit already judged it.
-    nonisolated private static func takeDeparted(_ paneID: UUID) -> Bool {
-        departedLock.withLock { departed.remove(paneID) != nil }
+    /// Take a pane out of the waiting set; false when a later close replaced
+    /// this one or a quit already judged it.
+    nonisolated private static func takeDeparted(_ paneID: UUID, _ departure: Departure) -> Bool {
+        departedLock.withLock {
+            guard departed[paneID] == departure else { return false }
+            departed[paneID] = nil
+            return true
+        }
     }
 
     /// A pane left its split tree or its window closed. Once undo can no longer
-    /// bring it back, end its session unless a terminal window holds it again
-    /// (an undone close, or a pane moved to another window). When the pane's
-    /// client ended first, nobody closed the pane, so a session that outlived
-    /// its client keeps running.
+    /// bring it back, forget its remote identity and end its session, unless a
+    /// terminal window holds it again (an undone close, or a pane moved to
+    /// another window). When the pane's client ended first, nobody closed the
+    /// pane, so a session that outlived its client keeps running. A new pane
+    /// has a session before the session has a socket.
     static func paneLeftTree(
         _ paneID: UUID,
         clientEnded: Bool = false,
@@ -537,14 +550,14 @@ enum PersistentSessions {
         isStillPresent: @escaping @MainActor (UUID) -> Bool = paneIsInAnyTerminalWindow,
         close: @escaping @MainActor (UUID) -> Void = { paneDidClose($0) }
     ) {
-        // A remote pane has no local session; forget its identity once gone.
-        RemotePanes.paneLeftTree(paneID, after: undoExpiration + closeGrace, isStillPresent: isStillPresent)
-        guard !clientEnded, hasSession(paneID, socketDirectory: socketDirectory) else { return }
-        departedLock.withLock { _ = departed.insert(paneID) }
+        let isInSession = PaneSessionRecords.isLive(paneID) || hasSession(paneID, socketDirectory: socketDirectory)
+        let departure = Departure(endsSession: isInSession && !clientEnded)
+        departedLock.withLock { departed[paneID] = departure }
         let delay = seconds(undoExpiration + closeGrace)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            guard takeDeparted(paneID), !isTerminating, !isStillPresent(paneID) else { return }
-            close(paneID)
+            guard takeDeparted(paneID, departure), !isTerminating, !isStillPresent(paneID) else { return }
+            RemotePanes.forget(paneID)
+            if departure.endsSession { close(paneID) }
         }
     }
 
@@ -558,7 +571,7 @@ enum PersistentSessions {
     ) {
         let waiting = departedLock.withLock {
             defer { departed.removeAll() }
-            return departed
+            return departed.filter(\.value.endsSession).keys
         }
         for paneID in waiting.sorted(by: { $0.uuidString < $1.uuidString }) where !isStillPresent(paneID) {
             close(paneID)

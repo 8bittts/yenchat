@@ -77,6 +77,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - The session directory and its `logs/` and `bin/` are private to the user. zmx creates them 0750 unless `ZMX_DIR_MODE` says otherwise, so every YEN path that runs zmx passes `ZMX_DIR_MODE=0700`: pane sessions, the close path and the reaper in the app (`PersistentSessions.zmxEnvironment`), and `yen sessions` and `list-pane-sessions.sh` in the CLI.
   An existing directory loses group and other access when the app claims a pane or sweeps, and when `yen sessions` runs; each of the three is changed only when it is a real directory the user owns, never through a symlink, nothing is ever made more open, and a failed repair never stops a session.
 - Closing a pane ends its session: `paneLeftTree` checks once undo can no longer bring the pane back and kills the session unless a terminal window holds it again.
+  Each close replaces the one before, so a pane closed, undone and closed again keeps its session for the whole undo time of its last close (`tests/650-pane-departures.test.ts`).
   Ghostty can keep a closed pane alive long after that, so `SurfaceView.deinit` is only the fast path.
   A pane that closes because its zmx client ended alone (a crash or a stray kill) keeps its session, because nobody closed it and nobody was asked (`tests/649-session-outlives-its-client.test.ts`).
   `yen sessions` lists that session, the next launch reopens it, and the reaper treats it as an orphan until then.
@@ -241,14 +242,14 @@ A remote pane is a local pane whose command is the bundled `yen sessions attach 
   The engine's `exec -l` puts a dash in front of the first word's argv[0], and env takes that dash so sh is not a login shell: run bare, bash 3.2 as /bin/sh runs `~/.bash_logout` when the wrapper calls `exit`, and dash or ksh selected as /bin/sh read `~/.profile` (measured on macOS 27; `RemotePanesContractTests`).
   The wrapper exits with a normal end (0) or Ctrl-C (130), so the pane closes like a local shell that exits; any other status replaces the wrapper with a shell that prints the status under the CLI's own message and waits for Return.
   The engine holds every surface created with a command after it exits (the embedded API forces `wait-after-command`), so each split leaf closes a remote pane when its process ends (`RemotePanes.paneProcessEnded`); the engine's own exit status is not used, because it is unreliable on macOS behind `login`.
-- The identity is forgotten when the pane leaves its tree for good: `PersistentSessions.paneLeftTree` (also used for a closing window) calls `RemotePanes.paneLeftTree`, which waits out the undo time plus the close grace and keeps the identity when undo or a move put the pane back.
+- The identity is forgotten when the pane leaves its tree for good: `PersistentSessions.paneLeftTree` (also used for a closing window) calls `RemotePanes.forget` after the undo time plus the close grace, unless undo or a move put the pane back.
 - The identity is checked again wherever it comes from: the target must pass `RemoteSessions.isValidTarget`, and the display name goes through `TailscaleDiscovery.displayLabel` and is cut to 32 characters.
 - Window restore saves `remotePanes` (pane UUID to identity) in `TerminalRestorableState` and `QuickTerminalRestorableState` and registers it before the split tree decodes, so a restored remote pane is created with its attach command, with `--retry-unreachable`, and reattaches through the CLI.
   A saved entry that fails validation is dropped on its own.
   The window stays restorable, because its base configuration has no command (a window created with a command is not restorable).
   This reattach is the only ssh YEN starts at launch, and only for panes the user opened.
 - Session state is recorded once per pane at creation: `RemotePanes.prepare` records the remote identity and `PersistentSessions.prepare` records whether the pane got a persistent session (`PaneSessionRecords`).
-  Both are forgotten with the remote identity after the undo window (`RemotePanes.paneLeftTree`).
+  Both are forgotten with the remote identity after the undo window (`RemotePanes.forget`).
   A tab's state (`TabSessionState`) is a lookup over its panes' records, recomputed only when the tab's split tree changes (the tab accessory follows `surfaceTree`) and when the sidebar's row list already refreshes; nothing scans processes or files for it.
 - Quit confirmation skips a remote pane (`quitKillsProcess`), because quitting ends only the local client; the session keeps running on the peer.
 

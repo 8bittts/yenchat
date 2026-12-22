@@ -448,9 +448,13 @@ struct RemotePanesTests {
             var config = markedConfig(identity)
             withFakeCLI { RemotePanes.prepare(&config, paneID: paneID) }
         }
-        RemotePanes.paneLeftTree(gone, after: .milliseconds(50), isStillPresent: { _ in false })
-        RemotePanes.paneLeftTree(undone, after: .milliseconds(50), isStillPresent: { _ in true })
-        try await Task.sleep(for: .milliseconds(400))
+        for paneID in [gone, undone] {
+            PersistentSessions.paneLeftTree(
+                paneID, undoExpiration: .zero, socketDirectory: "/tmp/yen-no-such-dir",
+                isStillPresent: { $0 == undone }, close: { _ in }
+            )
+        }
+        try await Task.sleep(for: PersistentSessions.closeGrace + .milliseconds(800))
         #expect(RemotePanes.identity(for: gone) == nil)
         #expect(RemotePanes.identity(for: undone) == identity)
     }
