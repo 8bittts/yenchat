@@ -225,7 +225,6 @@ function runOne(): void {
 	const expect = expectOf();
 	const built = builtFromTar(REPO_ROOT, tar, join(work, "built"));
 	const candidate = built.record.candidate;
-	if (!candidate) throw new Error("the tar names no candidate");
 	const tools = toolsArchive(work, expect);
 	const steps = gtSteps(run, {
 		tools_sha256: sha256(tools.archive),

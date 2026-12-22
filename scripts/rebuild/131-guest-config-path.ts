@@ -99,9 +99,9 @@ function runOne(): void {
 		finished: true,
 		plan_sha256: pathPlanSha256(),
 		candidate: {
-			commit: built.record.candidate?.commit ?? "",
+			commit: built.record.candidate.commit,
 			executable_sha256: pins.candidate.executable_sha256,
-			tar_sha256: built.record.candidate?.tar_sha256 ?? "",
+			tar_sha256: built.record.candidate.tar_sha256,
 		},
 		installed_exe_sha256: result.installed,
 		cleanup: after,
