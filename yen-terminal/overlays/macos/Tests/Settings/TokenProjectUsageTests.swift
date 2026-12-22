@@ -4,140 +4,33 @@ import Testing
 
 /// Per-folder counts, today's hours, Grok turns still running and the weekday-hour chart.
 struct TokenProjectUsageTests {
+    private typealias Home = TokenRecordHome
+    private let home: TokenRecordHome
     private let fm = FileManager.default
 
-    private func makeHome() throws -> URL {
-        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at: home, withIntermediateDirectories: true)
-        return home
-    }
-
-    private func write(_ lines: [String], to file: URL) throws {
-        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: file)
-    }
-
-    private func claude(_ id: String, input: Int, cwd: String, at stamp: Date) -> String {
-        """
-        {"type":"assistant","timestamp":"\(stamp.ISO8601Format())","cwd":"\(cwd)","sessionId":"s","requestId":"r\(id)","message":{"id":"m\(id)","model":"claude-sonnet","usage":{"input_tokens":\(input),"output_tokens":1}}}
-        """
-    }
-
-    private func grokTurn(_ id: String, input: Int, at stamp: Date) -> String {
-        """
-        {"_meta":{"agentTimestampMs":\(Int(stamp.timeIntervalSince1970 * 1000)),"eventId":"\(id)"},"params":{"update":{"sessionUpdate":"turn_completed","usage":{"modelUsage":{"one":{"inputTokens":\(input),"outputTokens":1}}}}}}
-        """
-    }
-
-    private func grokRequest(_ session: String, loop: Int, prompt: Int, at stamp: Date) -> String {
-        """
-        {"ts":"\(stamp.ISO8601Format())","src":"shell","sid":"\(session)","msg":"shell.turn.inference_done","ctx":{"loop_index":\(loop),"prompt_tokens":\(prompt),"cached_prompt_tokens":0,"completion_tokens":1,"reasoning_tokens":0}}
-        """
-    }
+    init() throws { home = try TokenRecordHome() }
 
     @Test func eachToolsUsageLandsOnItsWorkingFolder() throws {
-        let home = try makeHome()
-        defer { try? fm.removeItem(at: home) }
-        let now = Date()
-        try write([claude("1", input: 10, cwd: "/Users/dev/app", at: now), claude("2", input: 20, cwd: "/Users/dev/site/", at: now)],
-                  to: TokenTool.claude.root(home: home).appendingPathComponent("-Users-dev-app/one.jsonl"))
-        let stamp = now.ISO8601Format()
-        try write([
+        try home.write([Home.claude("1", input: 10), Home.claude("2", input: 20, cwd: "/Users/dev/site/")], to: "-Users-dev-app/one.jsonl", of: .claude)
+        let stamp = Home.noon.ISO8601Format()
+        try home.write([
             #"{"timestamp":"\#(stamp)","type":"session_meta","payload":{"cwd":"/Users/dev/app","base_instructions":"x"}}"#,
-            #"{"timestamp":"\#(stamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":5},"last_token_usage":{"input_tokens":5}}}}"#,
+            Home.codex(total: 5, last: 5),
             #"{"timestamp":"\#(stamp)","type":"turn_context","payload":{"cwd":"/Users/dev/tool"}}"#,
-            #"{"timestamp":"\#(stamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":12},"last_token_usage":{"input_tokens":7}}}}"#,
-        ], to: TokenTool.codex.root(home: home).appendingPathComponent("2026/11/23/rollout-a.jsonl"))
-        try write([grokTurn("a", input: 6, at: now)],
-                  to: TokenTool.grok.root(home: home).appendingPathComponent("%2FUsers%2Fdev%2Fapp/sess/updates.jsonl"))
-        let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
-        let counts = try index.read(now: now, tools: [.claude, .codex, .grok])
-        #expect(counts[.claude] == 32 && counts[.codex] == 12 && counts[.grok] == 7)
-        let projects = try index.projects()
-        #expect(projects["/Users/dev/app"] == [.claude: 11, .codex: 5, .grok: 7])
-        #expect(projects["/Users/dev/site"] == [.claude: 21])
-        #expect(projects["/Users/dev/tool"] == [.codex: 7])
-        #expect(try index.hours()[TokenRecord.localHour(now)] == 51)
-    }
+            Home.codex(total: 12, last: 7),
+        ], to: "2026/11/23/rollout-a.jsonl", of: .codex)
+        try home.write([Home.grok("a", input: 6)], to: "%2FUsers%2Fdev%2Fapp/sess/updates.jsonl", of: .grok)
 
-    @Test func grokRequestsCountOnlyTheTurnStillRunning() throws {
-        let home = try makeHome()
-        defer { try? fm.removeItem(at: home) }
-        let now = Date()
-        let session = TokenTool.grok.root(home: home).appendingPathComponent("%2FUsers%2Fdev%2Fapp/s1/updates.jsonl")
-        // The finished turn made two requests that add up to it; a second turn has made one so far.
-        try write([grokTurn("t1", input: 30, at: now)], to: session)
-        let log = TokenTool.grok.grokLog(home: home)
-        try write([grokRequest("s1", loop: 0, prompt: 10, at: now), grokRequest("s1", loop: 1, prompt: 19, at: now),
-                   grokRequest("s1", loop: 2, prompt: 40, at: now)], to: log)
-        let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
-        #expect(try index.read(now: now, tools: [.grok])[.grok] == 31 + 41)
-        #expect(try index.projects()["/Users/dev/app"] == [.grok: 72])
-
-        // The turn completes: its record now holds what the request log held, so nothing is counted twice.
-        try write([grokTurn("t1", input: 30, at: now), grokTurn("t2", input: 40, at: now)], to: session)
-        #expect(try index.read(now: now, tools: [.grok], changes: [.grok: [session]])[.grok] == 72)
-
-        // A session that has not completed a turn yet still finds its folder.
-        try write([grokRequest("s1", loop: 0, prompt: 10, at: now), grokRequest("s1", loop: 1, prompt: 19, at: now),
-                   grokRequest("s1", loop: 2, prompt: 40, at: now), grokRequest("s2", loop: 0, prompt: 99, at: now)], to: log)
-        try fm.createDirectory(at: TokenTool.grok.root(home: home).appendingPathComponent("%2FUsers%2Fdev%2Fother/s2"),
-                               withIntermediateDirectories: true)
-        #expect(try index.read(now: now, tools: [.grok], changes: [.grok: [log]])[.grok] == 172)
-        #expect(try index.projects()["/Users/dev/other"] == [.grok: 100])
-    }
-
-    @Test func finishedDaysKeepTheirHoursForTheWeekdayChart() throws {
-        let home = try makeHome()
-        defer { try? fm.removeItem(at: home) }
-        let calendar = Calendar.current
-        let now = Date()
-        let today = calendar.startOfDay(for: now)
-        let earlier = try #require(calendar.date(byAdding: .hour, value: 14, to: calendar.date(byAdding: .day, value: -3, to: today)!))
-        try write([claude("old", input: 99, cwd: "/Users/dev/app", at: earlier), claude("new", input: 9, cwd: "/Users/dev/app", at: now)],
-                  to: TokenTool.claude.root(home: home).appendingPathComponent("p/one.jsonl"))
-        let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
-        _ = try index.read(now: now, tools: Set(TokenTool.allCases))
-        let history = try index.history(now: now)
-        #expect(history[.claude]?.reduce(0, +) == 100)
-        let bins = try index.rhythm(now: now)
-        #expect(bins.count == 168)
-        let weekday = calendar.component(.weekday, from: earlier)
-        #expect(bins[(weekday - 1) * 24 + 14] == 100)
-        let todayBin = (calendar.component(.weekday, from: now) - 1) * 24 + calendar.component(.hour, from: now)
-        #expect(bins[todayBin] >= 10)
-        #expect(bins.reduce(0, +) == 110)
-    }
-
-    @Test func daysSavedInAnotherTimeZoneAreNotCountedAgain() throws {
-        let home = try makeHome()
-        defer { try? fm.removeItem(at: home) }
-        let calendar = Calendar.current
-        let now = Date()
-        let day = try #require(calendar.date(byAdding: .day, value: -3, to: calendar.startOfDay(for: now)))
-        try write([claude("old", input: 99, cwd: "/Users/dev/app", at: day.addingTimeInterval(14 * 3600))],
-                  to: TokenTool.claude.root(home: home).appendingPathComponent("p/one.jsonl"))
-        let cache = home.appendingPathComponent("cache")
-        let index = TokenUsageIndex(home: home, directory: cache)
-        _ = try index.history(now: now)
-        // Before a flight west, the same tokens were saved under that zone's midnight.
-        try SQLiteDatabase(path: cache.appendingPathComponent("history.sqlite").path).execute("""
-            INSERT INTO totals SELECT tool,day-10800,n FROM totals WHERE n>0;
-            INSERT INTO hours SELECT tool,day-10800,hour,n FROM hours;
-            """)
-        #expect(try index.history(now: now)[.claude]?.reduce(0, +) == 100)
-        #expect(try index.rhythm(now: now).reduce(0, +) == 100)
+        #expect(try home.index.read(now: Home.noon, tools: [.claude, .codex, .grok]) == [.claude: 32, .codex: 12, .grok: 7])
+        #expect(try home.index.projects() == [
+            "/Users/dev/app": [.claude: 11, .codex: 5, .grok: 7], "/Users/dev/site": [.claude: 21], "/Users/dev/tool": [.codex: 7],
+        ])
+        #expect(try home.index.hours()[12] == 51)
     }
 
     @Test func openCodeUsageLandsOnItsSessionFolder() throws {
-        let home = try makeHome()
-        defer { try? fm.removeItem(at: home) }
-        let root = TokenTool.openCode.root(home: home)
-        try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        let db = try SQLiteDatabase(path: root.appendingPathComponent("opencode.db").path)
-        let now = Date()
-        let stamp = Int(now.timeIntervalSince1970 * 1000)
-        try db.execute("""
+        let stamp = Int(Home.noon.timeIntervalSince1970 * 1000)
+        try home.openCodeStore().execute("""
             CREATE TABLE session(id TEXT PRIMARY KEY,directory TEXT);
             CREATE TABLE session_v2(id TEXT PRIMARY KEY,directory TEXT);
             CREATE TABLE session_message(id TEXT,session_id TEXT,type TEXT,time_created INTEGER,data TEXT);
@@ -147,13 +40,59 @@ struct TokenProjectUsageTests {
             INSERT INTO session_message VALUES('2','b','assistant',\(stamp),'{"time":{"created":\(stamp)},"tokens":{"output":3}}');
             INSERT INTO session_message VALUES('3','gone','assistant',\(stamp),'{"time":{"created":\(stamp)},"tokens":{"input":1}}');
             """)
-        let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
-        #expect(try index.read(now: now, tools: [.openCode])[.openCode] == 11)
-        let projects = try index.projects()
-        #expect(projects["/Users/dev/app"] == [.openCode: 7])
-        #expect(projects["/Users/dev/site"] == [.openCode: 3])
-        #expect(projects.count == 2)
-        #expect(try index.hours()[TokenRecord.localHour(now)] == 11)
+        #expect(try home.read(.openCode) == 11)
+        #expect(try home.index.projects() == ["/Users/dev/app": [.openCode: 7], "/Users/dev/site": [.openCode: 3]])
+        #expect(try home.index.hours()[12] == 11)
+    }
+
+    @Test func grokRequestsCountOnlyTheTurnStillRunning() throws {
+        func request(_ session: String, loop: Int, prompt: Int) -> String {
+            """
+            {"ts":"\(Home.noon.ISO8601Format())","src":"shell","sid":"\(session)","msg":"shell.turn.inference_done","ctx":{"loop_index":\(loop),"prompt_tokens":\(prompt),"cached_prompt_tokens":0,"completion_tokens":1,"reasoning_tokens":0}}
+            """
+        }
+        let session = "%2FUsers%2Fdev%2Fapp/s1/updates.jsonl"
+        // The finished turn made two requests that add up to it; a second turn has made one so far.
+        try home.write([Home.grok("t1", input: 30)], to: session, of: .grok)
+        let requests = [request("s1", loop: 0, prompt: 10), request("s1", loop: 1, prompt: 19), request("s1", loop: 2, prompt: 40)]
+        let log = try home.write(requests, to: "../logs/unified.jsonl", of: .grok)
+        #expect(try home.read(.grok) == 31 + 41)
+        #expect(try home.index.projects() == ["/Users/dev/app": [.grok: 72]])
+
+        // The turn completes: its record now holds what the request log held, so nothing is counted twice.
+        let record = try home.write([Home.grok("t1", input: 30), Home.grok("t2", input: 40)], to: session, of: .grok)
+        #expect(try home.read(.grok, changes: [record]) == 72)
+
+        // A session that has not completed a turn yet still finds its folder.
+        try home.write(requests + [request("s2", loop: 0, prompt: 99)], to: "../logs/unified.jsonl", of: .grok)
+        try fm.createDirectory(at: TokenTool.grok.root(home: home.url).appendingPathComponent("%2FUsers%2Fdev%2Fother/s2"),
+                               withIntermediateDirectories: true)
+        #expect(try home.read(.grok, changes: [log]) == 172)
+        #expect(try home.index.projects()["/Users/dev/other"] == [.grok: 100])
+    }
+
+    @Test func finishedDaysKeepTheirHoursForTheWeekdayChart() throws {
+        let earlier = Home.day(3, hour: 14)
+        try home.write([Home.claude("old", input: 99, at: earlier), Home.claude("new", input: 9)], to: "p/one.jsonl", of: .claude)
+        _ = try home.read(.claude)
+        #expect(try home.index.history(now: Home.noon)[.claude]?.reduce(0, +) == 100)
+        func bin(_ date: Date, hour: Int) -> Int { (Calendar.current.component(.weekday, from: date) - 1) * 24 + hour }
+        var expected = Array(repeating: 0, count: 168)
+        expected[bin(earlier, hour: 14)] = 100
+        expected[bin(Home.noon, hour: 12)] = 10
+        #expect(try home.index.rhythm(now: Home.noon) == expected)
+    }
+
+    @Test func daysSavedInAnotherTimeZoneAreNotCountedAgain() throws {
+        try home.write([Home.claude("old", input: 99, at: Home.day(3, hour: 14))], to: "p/one.jsonl", of: .claude)
+        _ = try home.index.history(now: Home.noon)
+        // Before a flight west, the same tokens were saved under that zone's midnight.
+        try SQLiteDatabase(path: home.cache.appendingPathComponent("history.sqlite").path).execute("""
+            INSERT INTO totals SELECT tool,day-10800,n FROM totals WHERE n>0;
+            INSERT INTO hours SELECT tool,day-10800,hour,n FROM hours;
+            """)
+        #expect(try home.index.history(now: Home.noon)[.claude]?.reduce(0, +) == 100)
+        #expect(try home.index.rhythm(now: Home.noon).reduce(0, +) == 100)
     }
 
     @Test func aTabFindsItsFolderOrTheNearestOneAbove() {
@@ -176,8 +115,7 @@ struct TokenProjectUsageTests {
         #expect(report.total == 105 && report.sources == 2)
         #expect(report.folders.map(\.path) == ["/a", "/b"])
         #expect(report.tools.first?.limits.map(\.label) == ["Weekly"])
-        let url = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("usage.json")
-        defer { try? fm.removeItem(at: url.deletingLastPathComponent()) }
+        let url = home.cache.appendingPathComponent("usage.json")
         try TokenUsageReport.write(report, to: url)
         let attributes = try fm.attributesOfItem(atPath: url.path)
         #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
