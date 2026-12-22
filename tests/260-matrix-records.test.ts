@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PANE_EPV_JUDGES } from "../scripts/rebuild/104-guest-pane-contracts";
 import { WATCH_JUDGES } from "../scripts/rebuild/105-guest-telemetry-watch";
 import { SD_JUDGES } from "../scripts/rebuild/106-guest-session-dir";
-import { setRows } from "../scripts/rebuild/lib/exit-data";
+import { setRows, writeOrCheck } from "../scripts/rebuild/lib/exit-data";
 import { EPV_JUDGES } from "../scripts/rebuild/lib/guest-sessions-epv";
 import * as matrixRecords from "../scripts/rebuild/lib/matrix-records";
 import {
@@ -273,4 +274,19 @@ describe("the rows the records judge", () => {
 			);
 		}
 	});
+});
+
+test("a generator writes into the tree that it compared", () => {
+	const tree = mkdtempSync(join(tmpdir(), "yen-260-"));
+	const name = "yen-260-output.json";
+	try {
+		expect(writeOrCheck(tree, [[name, "{}\n"]], true)).toBe(1);
+		expect(existsSync(join(tree, name))).toBe(false);
+		expect(writeOrCheck(tree, [[name, "{}\n"]], false)).toBe(1);
+		expect(existsSync(join(tree, name))).toBe(true);
+		expect(writeOrCheck(tree, [[name, "{}\n"]], true)).toBe(0);
+	} finally {
+		rmSync(tree, { recursive: true, force: true });
+		rmSync(join(ROOT, name), { force: true });
+	}
 });
