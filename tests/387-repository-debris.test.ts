@@ -30,8 +30,6 @@ const REMOVED = [
 const NEEDLES = [...REMOVED, "gui-settings-2025-12"];
 
 const ALLOWED: Record<string, string> = {
-	"scripts/rebuild/71-reconciliation.ts":
-		"attributes the files of the 1.313 reference tree (`rebuild/reference.json` app.commit), which still holds them",
 	".gitleaksignore":
 		"fingerprints of a history commit that still holds the workflows; `gitleaks git` scans the whole history",
 };

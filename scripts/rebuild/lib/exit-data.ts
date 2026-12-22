@@ -22,27 +22,12 @@ export function setRows(root: string, name: string): Row[] {
 	return existsSync(path) ? parseRows(readFileSync(path, "utf8")) : [];
 }
 
-/** Every row of every registered set, by ID, with the name of its set. */
-export function allRows(root: string): Map<string, { set: string; row: Row }> {
-	const out = new Map<string, { set: string; row: Row }>();
-	for (const spec of readRegistry(root).sets) {
-		const path = join(root, "rebuild", spec.file);
-		if (!existsSync(path)) continue;
-		for (const row of parseRows(readFileSync(path, "utf8"))) {
-			out.set(String(row.id), { set: spec.name, row });
-		}
-	}
-	return out;
-}
-
-/** Every row of every `acceptance` set, by ID. */
-export function acceptanceRows(root: string): Map<string, Row> {
-	const out = new Map<string, Row>();
-	for (const spec of readRegistry(root).sets) {
-		if (spec.kind !== "acceptance") continue;
-		for (const row of setRows(root, spec.name)) out.set(String(row.id), row);
-	}
-	return out;
+/** The commit of the reference release's app (`rebuild/reference.json`). */
+export function appCommit(root: string): string {
+	const reference = JSON.parse(
+		readFileSync(join(root, "rebuild/reference.json"), "utf8"),
+	) as { app: { commit: string } };
+	return reference.app.commit;
 }
 
 /**

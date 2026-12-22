@@ -12,8 +12,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appCommit } from "../scripts/rebuild/60-persisted-state";
 import { factsDigest } from "../scripts/rebuild/lib/capture-digest";
+import { appCommit } from "../scripts/rebuild/lib/exit-data";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import {
 	frontMsTotal,

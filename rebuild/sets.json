@@ -720,45 +720,6 @@
 			"name": "upgrade-state"
 		},
 		{
-			"description": "Authored rows, one per migration, compatibility reader or legacy path in the 1.313 sources, each anchored to a string its file must hold; reach says whether it acts only on state older than 1.313 or still on 1.313 state; nothing is removed (scripts/rebuild/61-below-floor.ts, rebuild/upgrade/below-floor.json).",
-			"enums": {
-				"reach": [
-					"below-floor",
-					"reaches-floor"
-				]
-			},
-			"fields": [
-				"anchors",
-				"cites",
-				"handles",
-				"notes",
-				"proof",
-				"reach",
-				"sources"
-			],
-			"file": "rows/upgrade-below-floor.jsonl",
-			"id_prefix": "UPF",
-			"kind": "record",
-			"name": "upgrade-below-floor"
-		},
-		{
-			"description": "Generated upgrade acceptance rows: one per must-carry and per must-not-touch UPS row, with its fixture from rebuild/upgrade/fixture-manifest.json, one per reaches-floor UPF row, plus a live session started under 1.313, a downgrade to 1.313, the kept 1.313 shell calling the candidate CLI and a release launch with YEN_CONFIG_PATH (scripts/rebuild/63-upgrade-acceptance.ts, rebuild/upgrade/acceptance.json).",
-			"enums": {
-				"carry": [
-					"must-carry",
-					"must-not-touch"
-				]
-			},
-			"fields": [
-				"carry",
-				"cites"
-			],
-			"file": "rows/upgrade-acceptance.jsonl",
-			"id_prefix": "UPG",
-			"kind": "acceptance",
-			"name": "upgrade-acceptance"
-		},
-		{
 			"description": "One row per capability a terminal pane needs, from the throwaway pane on the released libghostty-vt (rebuild/pane): what provides it (library functions by ESR ID, a host callback or host code with its line count), its state, the proof in the committed headless report, the guide it follows and what the full app still owns (scripts/rebuild/92-pane-capabilities.ts).",
 			"enums": {
 				"area": [
@@ -806,74 +767,6 @@
 			"id_prefix": "PAN",
 			"kind": "record",
 			"name": "pane-capabilities"
-		},
-		{
-			"description": "One parity acceptance row per baseline surface and class (shared with Ghostty, or YEN-only) that no gap row names, from the authored contracts in scripts/rebuild/71-reconciliation.ts; the record rebuild/exit/reconciliation.json holds the source, group and feature reconciliation.",
-			"enums": {
-				"comparison": [
-					"shared",
-					"yen-only"
-				]
-			},
-			"fields": [
-				"comparison",
-				"contract",
-				"items",
-				"surface"
-			],
-			"file": "rows/reconciliation.jsonl",
-			"id_prefix": "REC",
-			"kind": "acceptance",
-			"name": "reconciliation"
-		},
-		{
-			"description": "One row per baseline defect: a wrong behavior of the 1.313 reference, its engine library or its test record, with the proof, the rows it touches and what the candidate must do (scripts/rebuild/72-baseline-defects.ts).",
-			"enums": {
-				"action": [
-					"fix",
-					"keep",
-					"operator"
-				],
-				"subject": [
-					"app",
-					"library",
-					"release-pipeline",
-					"test-record"
-				]
-			},
-			"fields": [
-				"action",
-				"defect",
-				"links",
-				"shown_by",
-				"subject",
-				"touches"
-			],
-			"file": "rows/baseline-defects.jsonl",
-			"id_prefix": "BDF",
-			"kind": "record",
-			"name": "baseline-defects"
-		},
-		{
-			"description": "One row per distinct manual prerequisite of the acceptance matrix and the native test record: who provides it, whether an agent can, and the rows that need it (scripts/rebuild/73-manual-prerequisites.ts).",
-			"enums": {
-				"agent": [
-					"no",
-					"yes"
-				]
-			},
-			"fields": [
-				"agent",
-				"agent_reason",
-				"match",
-				"needed_for",
-				"prerequisite",
-				"providers"
-			],
-			"file": "rows/manual-prerequisites.jsonl",
-			"id_prefix": "MPR",
-			"kind": "record",
-			"name": "manual-prerequisites"
 		},
 		{
 			"description": "One row per upgrade-state row, per other state class the Phase 2 plan names, and per harness rule: how a macOS guest, a second macOS user and the operator's own account each isolate it, with the override and its cited source (scripts/rebuild/14-state-isolation.ts).",
@@ -1187,68 +1080,6 @@
 			"id_prefix": "CAP",
 			"kind": "record",
 			"name": "capability-assignments"
-		},
-		{
-			"description": "One row per reference or candidate run in a disposable clone of the guest baseline: fixture, persistent sessions, what it wrote and the digest of its record (scripts/rebuild/29-guest-reconcile.ts from rebuild/guest/runs/).",
-			"enums": {
-				"fixture": [
-					"current",
-					"fresh",
-					"older-forms"
-				]
-			},
-			"fields": [
-				"accessibility_prompt",
-				"app_version",
-				"config",
-				"crash_records_added",
-				"ended_by",
-				"files_changed",
-				"fixture",
-				"installer_dialog_seconds",
-				"keychain_added",
-				"persistent_sessions",
-				"prefs_changed",
-				"processes_after_end",
-				"processes_at_end",
-				"record",
-				"record_sha256",
-				"saved_state_files",
-				"sockets_at_end"
-			],
-			"file": "rows/guest-runs.jsonl",
-			"id_prefix": "GRN",
-			"kind": "record",
-			"name": "guest-runs"
-		},
-		{
-			"description": "One row per kind of state a guest run of the reference wrote that no upgrade-state row names: what wrote it and whether an upgrade must carry it (scripts/rebuild/29-guest-reconcile.ts).",
-			"enums": {
-				"carry": [
-					"may-rebuild",
-					"must-carry",
-					"must-not-touch"
-				],
-				"item_kind": [
-					"file",
-					"keychain",
-					"pref"
-				]
-			},
-			"fields": [
-				"carry",
-				"example",
-				"item_kind",
-				"matched",
-				"pattern",
-				"related",
-				"runs",
-				"writer"
-			],
-			"file": "rows/guest-written-state.jsonl",
-			"id_prefix": "RWS",
-			"kind": "record",
-			"name": "guest-written-state"
 		},
 		{
 			"description": "One row per throwaway-pane measurement and per acceptance budget: whether the two measure the same workload in the same unit by the same method, the pane value, the reference value, the stop threshold and the verdict (scripts/rebuild/74-pane-budget-comparison.ts).",

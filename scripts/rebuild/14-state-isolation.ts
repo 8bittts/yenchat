@@ -28,12 +28,6 @@ import {
 	type Row,
 	sha256,
 } from "../lib/rebuild-data";
-import {
-	checkProof,
-	type Proof,
-	type ProofContext,
-	proofContext,
-} from "./72-baseline-defects";
 import { setRows, writeOrCheck } from "./lib/exit-data";
 import { REPO_ROOT } from "./lib/host";
 import {
@@ -53,6 +47,12 @@ import {
 	type Rule,
 } from "./lib/isolation-data";
 import { OPERATOR_ROOTS } from "./lib/operator-state";
+import {
+	checkProof,
+	type Proof,
+	type ProofContext,
+	proofContext,
+} from "./lib/proof";
 
 export const ISO_ROWS = "rebuild/rows/state-isolation.jsonl";
 export const ISO_RECORD = "rebuild/isolation/state-isolation.json";

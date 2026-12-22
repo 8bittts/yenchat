@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJsonl, sha256 } from "../scripts/lib/rebuild-data";
 import { admission } from "../scripts/rebuild/37-admission-order";
-import { extractReference } from "../scripts/rebuild/60-persisted-state";
+import { setRows } from "../scripts/rebuild/lib/exit-data";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	REPLAY_CACHE_ENV,
@@ -28,10 +28,6 @@ import {
 	verifyReplayCache,
 	writeReplayManifest,
 } from "../scripts/rebuild/lib/reference-replay";
-import {
-	MIRROR_DIR,
-	readSourceRows,
-} from "../scripts/rebuild/lib/upgrade-corpus";
 
 const repoRoot = join(import.meta.dir, "..");
 const reference = JSON.parse(
@@ -46,6 +42,8 @@ const tmp = () => {
 afterAll(() => {
 	for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
 });
+
+const MIRROR_DIR = "yen-terminal/ghostty";
 
 describe("a missing replay input fails closed", () => {
 	test("no cache names the one command that prepares it", () => {
@@ -164,7 +162,7 @@ describe("a cached replay is used only when its digest holds", () => {
 
 describe("reference-derived sets read the replay, not the live tree", () => {
 	const patched = "src/apprt/embedded.zig";
-	const row = readSourceRows(repoRoot).find(
+	const row = setRows(repoRoot, "source-files").find(
 		(r) => r.root === "mirror" && r.path === patched,
 	);
 	/**
@@ -183,7 +181,7 @@ describe("reference-derived sets read the replay, not the live tree", () => {
 			)
 		)
 			return false;
-		const rows = readSourceRows(repoRoot);
+		const rows = setRows(repoRoot, "source-files");
 		for (const path of [patched, "src/renderer/generic.zig"]) {
 			const inventory = rows.find(
 				(r) => r.root === "mirror" && r.path === path,
@@ -204,17 +202,8 @@ describe("reference-derived sets read the replay, not the live tree", () => {
 		);
 	});
 
-	test("the persisted-state tokens and the admission order are the committed ones", () => {
+	test("the admission order is the committed one", () => {
 		livePatched();
-		const record = JSON.parse(
-			readFileSync(join(repoRoot, "rebuild/upgrade/state-tokens.json"), "utf8"),
-		) as {
-			tokens: Record<string, string[]>;
-			corpus: { tracked: number; mirror: number };
-		};
-		const extracted = extractReference(repoRoot);
-		expect(extracted.corpus).toEqual(record.corpus);
-		expect(extracted.tokens).toEqual(record.tokens);
 		const again = admission(repoRoot);
 		expect(again.findings).toEqual([]);
 		expect(

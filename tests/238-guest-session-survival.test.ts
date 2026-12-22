@@ -14,10 +14,6 @@ import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { checkReport, restoredOf } from "../scripts/rebuild/39-guest-survival";
 import { readRecords } from "../scripts/rebuild/lib/app-replies-compare";
 import {
-	readProbes,
-	readShellProbes,
-} from "../scripts/rebuild/lib/guest-backing";
-import {
 	counterSeries,
 	endAppScript,
 	endDaemonScript,
@@ -579,16 +575,6 @@ describe("the other readers of the probes folder skip a survival record by its k
 		}),
 	);
 
-	test("29's probe list", () => {
-		expect(readProbes(root).map((p) => p.path)).toEqual([
-			"rebuild/guest/probes/ar-on.json",
-			"rebuild/guest/probes/pr-control.json",
-			"rebuild/guest/probes/sh-on.json",
-		]);
-	});
-	test("29's shell probes, even for a survival record that names a shell probe", () => {
-		expect(readShellProbes(root).map((p) => p.id)).toEqual(["sh-on"]);
-	});
 	test("96's reference records, which match by the probe name", () => {
 		expect(readRecords(root).on?.path).toBe("rebuild/guest/probes/ar-on.json");
 	});

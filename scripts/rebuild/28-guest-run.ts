@@ -11,7 +11,7 @@
 // that never started or an empty collection fails the run.
 //
 // Usage:
-//   bun scripts/rebuild/28-guest-run.ts --ssh <target> --run-id <id> --fixture fresh|current|older-forms
+//   bun scripts/rebuild/28-guest-run.ts --ssh <target> --run-id <id> --fixture fresh|current
 //     --sessions on|off --work <scratch dir> --forbid <user>,<host>
 //     [--baseline yen-ref-base] [--app reference | --app url:<https url> --sha256 <hex> --version <v>
 //      | --app file:<local dmg> --sha256 <hex> --version <v>] [--wait 60] [--control 45]
@@ -90,10 +90,10 @@ import {
 import { shellFactsOf } from "./lib/guest-shell";
 import { uiFactsOf } from "./lib/guest-ui";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
-import { buildFixture, type HomeVariant } from "./lib/upgrade-fixture";
+import { buildFixture } from "./lib/upgrade-fixture";
 
 export const RUNS_DIR = "rebuild/guest/runs";
-export const FIXTURES = ["fresh", "current", "older-forms"] as const;
+export const FIXTURES = ["fresh", "current"] as const;
 export type FixtureName = (typeof FIXTURES)[number];
 /** The config lines every fixture run appends: the fixture's shell and no update check. */
 export const FIXTURE_OVERLAY = ["command = /bin/zsh", "auto-update = off"];
@@ -186,7 +186,7 @@ export function parseParams(
 		throw new Error("--run-id must match ^[a-z0-9][a-z0-9-]{1,30}$");
 	const fixture = argv("--fixture") as FixtureName;
 	if (!FIXTURES.includes(fixture))
-		throw new Error("--fixture must be fresh, current or older-forms");
+		throw new Error("--fixture must be fresh or current");
 	const sessions = argv("--sessions");
 	if (sessions !== "on" && sessions !== "off")
 		throw new Error("--sessions must be on or off");
@@ -258,12 +258,9 @@ export function push(
 		throw new Error(`push of ${name} exited ${result.status}`);
 }
 
-function buildFixtureTar(
-	work: string,
-	variant: HomeVariant,
-): { tar: Buffer; buildPath: string } {
-	const buildPath = join(work, `fixture-${variant}`);
-	buildFixture(buildPath, blockSwift(REPO_ROOT), variant);
+function buildFixtureTar(work: string): { tar: Buffer; buildPath: string } {
+	const buildPath = join(work, "fixture-current");
+	buildFixture(buildPath, blockSwift(REPO_ROOT));
 	const tar = spawnSync("tar", ["-czf", "-", "-C", buildPath, "."], {
 		maxBuffer: 256 * 1024 * 1024,
 	});
@@ -272,23 +269,18 @@ function buildFixtureTar(
 	return { tar: tar.stdout, buildPath };
 }
 
-export function committedManifest(
-	variant: HomeVariant,
-): { path: string; kind: string; size: number; sha256: string }[] {
+export function committedManifest(): {
+	path: string;
+	kind: string;
+	size: number;
+	sha256: string;
+}[] {
 	const record = JSON.parse(
 		readFileSync(join(REPO_ROOT, FIXTURE_RECORD), "utf8"),
 	) as {
 		entries: { path: string; kind: string; size: number; sha256: string }[];
-		variants: Record<
-			string,
-			{
-				entries: { path: string; kind: string; size: number; sha256: string }[];
-			}
-		>;
 	};
-	return variant === "current"
-		? record.entries
-		: (record.variants[variant]?.entries ?? []);
+	return record.entries;
 }
 
 export interface Context {
@@ -307,8 +299,7 @@ export function pushFixture(ctx: Context): Record<string, unknown> {
 		}
 		return { variant: "fresh", overlay: params.config };
 	}
-	const variant = params.fixture as HomeVariant;
-	const { tar, buildPath } = buildFixtureTar(join(work, params.runId), variant);
+	const { tar, buildPath } = buildFixtureTar(join(work, params.runId));
 	push(target, clone, tar, "fixture.tgz");
 	const overlay = overlayLines(params.fixture, params.config);
 	const kv = step(
@@ -320,7 +311,7 @@ export function pushFixture(ctx: Context): Record<string, unknown> {
 	);
 	if (kv.get("fixture_build_path_left") !== "0")
 		throw new Error("fixture build path left in the guest copy");
-	return { variant, overlay };
+	return { variant: "current", overlay };
 }
 
 function configOnlyScript(lines: string[]): string {
@@ -558,7 +549,7 @@ function fixtureProofOf(
 	if (params.fixture === "fresh") return { ...result.fixture };
 	const match = fixtureMatch(
 		readFileSync(join(result.outDir, "fixture-normalized.txt"), "utf8"),
-		committedManifest(params.fixture as HomeVariant),
+		committedManifest(),
 	);
 	if (match.mismatches.length > 0) {
 		throw new Error(

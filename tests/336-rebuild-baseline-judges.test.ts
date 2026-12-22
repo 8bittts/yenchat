@@ -8,16 +8,10 @@ import {
 	readSides,
 } from "../scripts/rebuild/22-baseline-compare";
 import {
-	parityRows,
-	REC_ROWS,
-	readReconData,
-} from "../scripts/rebuild/71-reconciliation";
-import {
 	BASELINE_ENTRY_JUDGES,
 	type BaselineEvidence,
 	entryRowsText,
 	gapOutcome,
-	parityOutcome,
 	readBaselineEvidence,
 	statusFindings,
 } from "../scripts/rebuild/122-baseline-judges";
@@ -38,7 +32,6 @@ import {
 
 const root = process.cwd();
 const evidence = readBaselineEvidence(root);
-const reconData = readReconData(root);
 const { ghostty, yen } = readSides();
 const rows = (path: string): Row[] =>
 	readFileSync(join(root, path), "utf8")
@@ -58,12 +51,6 @@ function optedOut(ev: BaselineEvidence): Map<string, string> {
 	);
 }
 
-/** The REC rows' statuses that the judge gives on this evidence. */
-function parity(ev: BaselineEvidence): Map<string, string> {
-	const data = { ...reconData, evidence: ev };
-	return new Map(parityRows(data).map((r) => [String(r.id), String(r.status)]));
-}
-
 const PASSING_GAPS = [
 	"GFB-cli.crash-report",
 	"GFB-cli.show-config",
@@ -78,15 +65,6 @@ const PASSING_GAPS = [
 	"GFB-default-keybind.super-ctrl-shift-j.fa405b58",
 	"GFB-default-keybind.super-ctrl-shift-u.13f54974",
 	"GFB-default-keybind.super-shift-u.e819dfa7",
-];
-
-const PASSING_PARITY = [
-	"REC-shared.applescript",
-	"REC-shared.cli",
-	"REC-shared.default-keybind",
-	"REC-shared.keybind-action",
-	"REC-shared.theme",
-	"REC-yen-only.theme",
 ];
 
 const SHIFT_ENTER = "GFB-default-keybind.shift-enter.0a5829b5";
@@ -143,20 +121,6 @@ describe("baseline judges on the committed records", () => {
 		}
 	});
 
-	test("the REC rows the records prove pass, and the rest stay pending", () => {
-		const got = parity(evidence);
-		expect(got.size).toBe(13);
-		const passing = [...got].filter(([, s]) => s === "pass").map(([id]) => id);
-		expect(passing.sort()).toEqual([...PASSING_PARITY].sort());
-	});
-
-	test("REC-shared.config stays pending on its two source-only keys", () => {
-		const row = rows(REC_ROWS).find((r) => r.id === "REC-shared.config") as Row;
-		expect(row.status).toBe("pending");
-		expect(String(row.notes)).toContain("config.link");
-		expect(String(row.notes)).toContain("config.quick-terminal-size");
-	});
-
 	test("the three entry rows stay pending and name what no record holds", () => {
 		const notes = (id: string) =>
 			String(
@@ -187,14 +151,6 @@ describe("baseline judges on the committed records", () => {
 				canonicalJsonl(gaps),
 			),
 		).toEqual([]);
-		const rec = parityRows({ ...reconData, evidence });
-		expect(
-			statusFindings(
-				REC_ROWS,
-				readFileSync(join(root, REC_ROWS), "utf8"),
-				canonicalJsonl(rec),
-			),
-		).toEqual([]);
 		for (const path of [
 			"rebuild/rows/entry-workspace.jsonl",
 			"rebuild/rows/inventory-acceptance.jsonl",
@@ -209,20 +165,12 @@ describe("baseline judges on the committed records", () => {
 
 describe("controls: a broken fact keeps the row pending and fails the check", () => {
 	const committedGaps = readFileSync(join(root, GAPS_SET), "utf8");
-	const committedRec = readFileSync(join(root, REC_ROWS), "utf8");
 	const gapCheck = (ev: BaselineEvidence) =>
 		statusFindings(
 			GAPS_SET,
 			committedGaps,
 			canonicalJsonl(buildGapRows(ghostty, yen, undefined, ev).rows),
 		);
-	const recCheck = (ev: BaselineEvidence) =>
-		statusFindings(
-			REC_ROWS,
-			committedRec,
-			canonicalJsonl(parityRows({ ...reconData, evidence: ev })),
-		);
-
 	test("a command whose apps do not agree (keybind judge)", () => {
 		const ev = clone();
 		commandRow(
@@ -232,12 +180,8 @@ describe("controls: a broken fact keeps the row pending and fails the check", ()
 			"candidate",
 		).agrees = "no";
 		expect(optedOut(ev).get(SHIFT_ENTER)).toBe("pending");
-		expect(parity(ev).get("REC-shared.default-keybind")).toBe("pending");
 		expect(gapCheck(ev)).toContain(
 			`${GAPS_SET}: ${SHIFT_ENTER} is pass, its judge gives pending`,
-		);
-		expect(recCheck(ev)).toContain(
-			`${REC_ROWS}: REC-shared.default-keybind is pass, its judge gives pending`,
 		);
 	});
 
@@ -274,42 +218,10 @@ describe("controls: a broken fact keeps the row pending and fails the check", ()
 		expect(gapCheck(ev).length).toBeGreaterThan(0);
 	});
 
-	test("an output that no longer equals 1.313's capture receipt", () => {
-		const ev = clone();
-		const help = ev.receipts["+help"];
-		if (!help) throw new Error("no +help receipt");
-		help.sha256 = "0".repeat(64);
-		expect(parity(ev).get("REC-shared.cli")).toBe("pending");
-		expect(recCheck(ev).length).toBeGreaterThan(0);
-	});
-
 	test("a capture that no longer binds the committed baseline-yen set", () => {
 		const ev = clone();
 		ev.yenSetBound = false;
 		expect(optedOut(ev).get("GFB-config.term")).toBe("pending");
-	});
-
-	test("a bundle file of the signed copy that differs from the release (file judge)", () => {
-		const ev = clone();
-		ev.signedFiles.set("Contents/Resources/YEN.sdef", "0".repeat(64));
-		expect(parity(ev).get("REC-shared.applescript")).toBe("pending");
-		expect(recCheck(ev)).toContain(
-			`${REC_ROWS}: REC-shared.applescript is pass, its judge gives pending`,
-		);
-	});
-
-	test("a theme the candidate's list no longer holds (theme judge)", () => {
-		const ev = clone();
-		ev.themes.candidate = ev.themes.candidate.filter((n) => n !== "YEN");
-		expect(parity(ev).get("REC-yen-only.theme")).toBe("pending");
-		expect(recCheck(ev).length).toBeGreaterThan(0);
-	});
-
-	test("a theme listing with a second cause", () => {
-		const ev = clone();
-		commandRow(ev, "app-list-themes", CLI_RECORD, "candidate").cause =
-			"engine-themes,icon-record";
-		expect(parity(ev).get("REC-shared.theme")).toBe("pending");
 	});
 
 	test("a refused action whose message differs from 1.313's probe (tier judge)", () => {
@@ -325,10 +237,6 @@ describe("controls: a broken fact keeps the row pending and fails the check", ()
 		const ev = clone();
 		ev.cliFindings = ["rebuild/guest/cli/cli-parity.json: a finding"];
 		expect([...optedOut(ev).values()].every((s) => s === "pending")).toBe(true);
-		// Only the file judge reads no command record.
-		expect(
-			[...parity(ev)].filter(([, s]) => s === "pass").map(([id]) => id),
-		).toEqual(["REC-shared.applescript"]);
 	});
 
 	test("a record of another candidate than the signed one", () => {
@@ -365,8 +273,7 @@ describe("controls: a broken fact keeps the row pending and fails the check", ()
 		);
 	});
 
-	test("an opted-out row and a parity row judged with no members or no item", () => {
-		expect(parityOutcome([], evidence).status).toBe("pending");
+	test("an opted-out row judged with no item", () => {
 		expect(
 			gapOutcome(
 				{ surface: "menu", decision: "opted-out" },

@@ -30,7 +30,7 @@ const PINS = {
 	},
 } as Pins;
 
-function record(change: (r: UpgradeRecord) => void = () => {}): UpgradeRecord {
+function record(change?: (r: UpgradeRecord) => void): UpgradeRecord {
 	const launch = (prompts_before: number) => ({
 		app_before: "no",
 		app_count: "1",
@@ -51,7 +51,7 @@ function record(change: (r: UpgradeRecord) => void = () => {}): UpgradeRecord {
 		show_config_exit: "0",
 		crash_records: { before: 1, after: 1 },
 	};
-	change(r);
+	change?.(r);
 	return r;
 }
 

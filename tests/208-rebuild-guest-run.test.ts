@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-	existsSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
@@ -10,16 +9,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32 } from "node:zlib";
-import { machinePrivacyContext, sha256 } from "../scripts/lib/rebuild-data";
+import { machinePrivacyContext } from "../scripts/lib/rebuild-data";
 import { privateTokenFindings } from "../scripts/rebuild/17-guest-evaluation";
 import { cloneName, parseParams } from "../scripts/rebuild/28-guest-run";
-import {
-	build,
-	coverageFills,
-	GRN_ROWS,
-	RECONCILE_RECORD,
-	RWS_ROWS,
-} from "../scripts/rebuild/29-guest-reconcile";
 import { blockSwift } from "../scripts/rebuild/62-fixture-home";
 import { parseSession } from "../scripts/rebuild/lib/guest-boot";
 import {
@@ -31,8 +23,6 @@ import {
 	parseSnapshot,
 	sanitize,
 } from "../scripts/rebuild/lib/guest-collect";
-import { COVERAGE_FILLS } from "../scripts/rebuild/lib/guest-coverage";
-import { reconcile } from "../scripts/rebuild/lib/guest-reconcile";
 import {
 	fixtureMatch,
 	shimChains,
@@ -47,12 +37,6 @@ import {
 	validInstanceName,
 	validSshTarget,
 } from "../scripts/rebuild/lib/guest-remote";
-import {
-	EXEMPTIONS,
-	locationRules,
-	prefRules,
-	rwsRules,
-} from "../scripts/rebuild/lib/guest-rules";
 import {
 	captureScript,
 	fixtureScript,
@@ -290,7 +274,7 @@ describe("the synthetic home decodes where the reference reads it", () => {
 		const work = mkdtempSync(join(tmpdir(), "yen-208-"));
 		try {
 			const home = join(work, "home");
-			buildFixture(home, blockSwift(process.cwd()), "current");
+			buildFixture(home, blockSwift(process.cwd()));
 			const png = readFileSync(
 				join(
 					home,
@@ -318,7 +302,7 @@ describe("the synthetic home's session records have the shapes 1.313 writes", ()
 		const work = mkdtempSync(join(tmpdir(), "yen-208-"));
 		try {
 			const home = join(work, "home");
-			buildFixture(home, blockSwift(process.cwd()), "current");
+			buildFixture(home, blockSwift(process.cwd()));
 			const zmx = join(home, ".local/state/yen/zmx");
 			const mode = (name: string) =>
 				(statSync(join(zmx, name)).mode & 0o777).toString(8);
@@ -363,107 +347,11 @@ describe("sanitizing", () => {
 describe("committed guest records", () => {
 	const root = process.cwd();
 	const committed = () =>
-		["rebuild/guest", "rebuild/guest/runs", "rebuild/guest/probes"]
-			.filter((dir) => existsSync(join(root, dir)))
-			.flatMap((dir) =>
-				readdirSync(join(root, dir))
-					.filter((n) => n.endsWith(".json"))
-					.map((n) => `${dir}/${n}`),
-			)
-			.concat([GRN_ROWS, RWS_ROWS]);
-
-	test("the reconciliation regenerates byte for byte and names each run record's digest", () => {
-		const { outputs, findings } = build(root);
-		expect(findings).toEqual([]);
-		for (const [path, text] of outputs)
-			expect(readFileSync(join(root, path), "utf8")).toBe(text);
-		const record = JSON.parse(
-			readFileSync(join(root, RECONCILE_RECORD), "utf8"),
+		["rebuild/guest", "rebuild/guest/probes"].flatMap((dir) =>
+			readdirSync(join(root, dir))
+				.filter((n) => n.endsWith(".json"))
+				.map((n) => `${dir}/${n}`),
 		);
-		expect(record.runs.length).toBeGreaterThanOrEqual(4);
-		for (const run of record.runs as { path: string; sha256: string }[])
-			expect(sha256(readFileSync(join(root, run.path), "utf8"))).toBe(
-				run.sha256,
-			);
-		const rows = readFileSync(join(root, GRN_ROWS), "utf8")
-			.trim()
-			.split("\n")
-			.map((l) => JSON.parse(l));
-		for (const row of rows)
-			expect(sha256(readFileSync(join(root, row.record), "utf8"))).toBe(
-				row.record_sha256,
-			);
-	});
-
-	test("the runs cover fresh and fixture homes with sessions off and on, and repeat one configuration", () => {
-		const rows = readFileSync(join(root, GRN_ROWS), "utf8")
-			.trim()
-			.split("\n")
-			.map((l) => JSON.parse(l));
-		const plain = rows.filter((r) => r.config.length === 0);
-		for (const fixture of ["fresh", "current"])
-			for (const sessions of [false, true])
-				expect(
-					plain.some(
-						(r) => r.fixture === fixture && r.persistent_sessions === sessions,
-					),
-				).toBe(true);
-		const record = JSON.parse(
-			readFileSync(join(root, RECONCILE_RECORD), "utf8"),
-		);
-		expect(record.variance.length).toBeGreaterThan(0);
-	});
-
-	test("an injected unmatched path, preference key or keychain item fails the reconciliation", () => {
-		const rules = [
-			...prefRules(),
-			...locationRules(),
-			...rwsRules(),
-			...EXEMPTIONS,
-		];
-		const item = (kind: "file" | "pref" | "keychain", key: string) => ({
-			kind,
-			key,
-			change: "added",
-			runs: ["x"],
-			in_control: false,
-		});
-		const known = [
-			item(
-				"file",
-				"$HOME/Library/Application Support/com.yenchat.yen/config.yen",
-			),
-			item("file", "$DARWIN_USER/C/com.yenchat.yen/com.apple.metal"),
-			item("file", "$DARWIN_USER/T/yen-detect-501.env"),
-			item("file", "$DARWIN_USER/T/yen-ide-detect-1-1.XXXXXX.env"),
-			item("file", "$HOME/.local"),
-			item("file", "$HOME/.zsh_history"),
-		];
-		const base = reconcile(known, rules).findings.filter(
-			(f) => !f.endsWith("matches no written item"),
-		);
-		expect(base).toEqual([]);
-		for (const injected of [
-			item("file", "$HOME/.config/yen/new-state.json"),
-			item("pref", "user~com.yenchat.yen com.yenchat.yen.inventedKey"),
-			item("keychain", "genp|com.yenchat.yen.invented|account"),
-			item(
-				"file",
-				"$HOME/Library/Preferences/com.apple.dt.CommandLineTools.plist.yen",
-			),
-		]) {
-			const out = reconcile([...known, injected], rules).findings;
-			expect(out).toContain(`unmatched ${injected.kind} ${injected.key}`);
-		}
-		// Two rules for one item are a finding too, not a silent first match.
-		const doubled = reconcile(known, [
-			...rules,
-			{ id: "RWS-dup", kind: "file", pattern: /^\$HOME\/\.zsh_history$/ },
-		]).findings;
-		expect(
-			doubled.some((f) => f.startsWith("ambiguous file $HOME/.zsh_history")),
-		).toBe(true);
-	});
 
 	test("every committed guest file passes the privacy check, and a planted name fails it", () => {
 		const ctx = { privacy: machinePrivacyContext(), forbid: ["guest-host-a"] };
@@ -473,38 +361,8 @@ describe("committed guest records", () => {
 			expect(
 				privateTokenFindings(readFileSync(join(root, path), "utf8"), ctx),
 			).toEqual([]);
-		const planted = readFileSync(join(root, RWS_ROWS), "utf8").replace(
-			"$HOME",
-			"/Users/guest-host-a",
-		);
+		const planted = '{"path":"/Users/dev/guest-host-a/.zshrc"}';
 		expect(privateTokenFindings(planted, ctx).length).toBeGreaterThan(0);
-	});
-});
-
-describe("fixture coverage fills", () => {
-	test("each phase2 or partial entry has a fill, and a claimed rule that matched nothing fails", () => {
-		const root = process.cwd();
-		const matched = new Map<string, unknown[]>(
-			Object.values(COVERAGE_FILLS)
-				.map((f) => f.shown_by)
-				.filter((id): id is string => id !== null)
-				.map((id) => [id, [{}]]),
-		);
-		expect(coverageFills(root, matched).findings).toEqual([]);
-		expect(
-			coverageFills(root, new Map()).findings.some((f) =>
-				f.includes("matched nothing"),
-			),
-		).toBe(true);
-		const saved = COVERAGE_FILLS["UPS-system.grants"];
-		Reflect.deleteProperty(COVERAGE_FILLS, "UPS-system.grants");
-		try {
-			expect(coverageFills(root, matched).findings).toContain(
-				"no coverage fill for UPS-system.grants",
-			);
-		} finally {
-			if (saved) COVERAGE_FILLS["UPS-system.grants"] = saved;
-		}
 	});
 });
 

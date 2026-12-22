@@ -309,11 +309,6 @@ describe("privacy", () => {
 // The owner-doc sentences the Phase 1 exit audit corrected stay pinned to the
 // rebuild row or source that proves them, so they cannot drift again.
 describe("owner docs agree with the tracked sources they describe", () => {
-	const rowsOf = (file: string): Row[] =>
-		committed(file)
-			.split("\n")
-			.filter((line) => line.length > 0)
-			.map((line) => JSON.parse(line) as Row);
 	// Number words up to the current count; a longer list fails below until
 	// its word is added, so the check never passes on a missing word.
 	const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven"];
@@ -321,9 +316,9 @@ describe("owner docs agree with the tracked sources they describe", () => {
 
 	test("the patch sentences name the vacuous marker while the patch plan holds it", () => {
 		// The marker is a line the unpatched target already holds in other
-		// getters, so the already-applied check passes without the patch
-		// (BDF-release.vacuous-patch-marker). The docs name the exception while
-		// the plan keeps that marker, and drop it when the plan changes.
+		// getters, so the already-applied check passes without the patch. The
+		// docs name the exception while the plan keeps that marker, and drop it
+		// when the plan changes.
 		const VACUOUS =
 			"guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else {";
 		const plan = JSON.parse(
@@ -332,10 +327,6 @@ describe("owner docs agree with the tracked sources they describe", () => {
 		const args = plan["undo-timeout-default-preservation"]?.arguments ?? [];
 		const at = args.indexOf("--marker");
 		const vacuous = at >= 0 && args[at + 1] === VACUOUS;
-		const row = rowsOf("rebuild/rows/baseline-defects.jsonl").find(
-			(r) => r.id === "BDF-release.vacuous-patch-marker",
-		);
-		expect(row, "the defect row of the reference").toBeDefined();
 		for (const doc of ["_docs/01-architecture.md", "_docs/04-security.md"]) {
 			const names = committed(doc).includes(
 				"`BDF-release.vacuous-patch-marker`",

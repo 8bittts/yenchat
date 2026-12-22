@@ -1,10 +1,9 @@
 // The baseline judges (`_docs/16-rebuild.md` → Baseline judges): the status of
-// each opted-out Ghostty feature-baseline row, each reconciliation parity row
-// and three entry rows, from committed records of the signed candidate and of
+// each opted-out Ghostty feature-baseline row and three entry rows, from committed records of the signed candidate and of
 // 1.313. A row passes only when every clause of its contract holds in those
 // records; an uncovered or broken clause keeps it pending, with a note that
-// names the clause. `22-baseline-compare.ts` and `71-reconciliation.ts` write
-// the outcomes into the sets they own; this generator writes the three entry
+// names the clause. `22-baseline-compare.ts` writes the
+// outcomes into the set it owns; this generator writes the three entry
 // rows into their authored sets, as `104` writes its ECA rows.
 //
 // The records:
@@ -564,34 +563,6 @@ export function gapOutcome(
 		],
 		"",
 	);
-}
-
-const tagOf = (row: Row) => `${row.surface}.${row.name}`;
-
-/** A parity row: every member item is in the signed candidate with 1.313's value. */
-export function parityOutcome(members: Row[], ev: BaselineEvidence): Outcome {
-	if (members.length === 0) return outcomeOf([], "");
-	const failed = new Map<string, string[]>();
-	const clauses: Clause[] = [];
-	for (const m of members) {
-		const own = itemClauses(m, ev);
-		clauses.push(...own);
-		const why = own.find((c) => !c.ok);
-		if (why && !why.ok)
-			failed.set(why.why, [...(failed.get(why.why) ?? []), tagOf(m)]);
-	}
-	if (failed.size === 0)
-		return outcomeOf(clauses, `each of the ${members.length} items`);
-	const n = [...failed.values()].reduce((sum, tags) => sum + tags.length, 0);
-	const groups = [...failed]
-		.sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))
-		.slice(0, 3)
-		.map(([why, tags]) => `${listedShort(tags)}: ${why}`);
-	return {
-		status: "pending",
-		candidate_evidence: null,
-		notes: `Pending: ${n} of ${members.length} items are not proven. ${groups.join("; ")}${failed.size > 3 ? `; and ${failed.size - 3} more reasons` : ""}.`,
-	};
 }
 
 // ---------------------------------------------------------------- entry rows

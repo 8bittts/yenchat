@@ -13,7 +13,7 @@
 //   - not-isolated: the run reaches the operator's state, with the reason;
 //   - unverified: neither the sources nor a run show the answer.
 
-import type { Proof } from "../72-baseline-defects";
+import type { Proof } from "./proof";
 
 export type Mode = "host" | "override" | "not-isolated" | "unverified";
 export const MODES: Mode[] = ["host", "override", "not-isolated", "unverified"];

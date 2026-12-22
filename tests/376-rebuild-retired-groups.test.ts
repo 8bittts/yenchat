@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -23,13 +17,6 @@ import {
 	RETIRE_REASONS,
 	readInventoryData,
 } from "../scripts/rebuild/70-inventory-coverage";
-import {
-	features,
-	parityRows,
-	REC_RECORD,
-	readReconData,
-	reconcile,
-} from "../scripts/rebuild/71-reconciliation";
 
 // An inventory group whose members a product decision removed keeps its id
 // and its rules: it becomes a retire group with the reason product-decision
@@ -199,49 +186,4 @@ describe("the git review group after the IDE removal", () => {
 			"macos/Sources/Features/Review/IDEBlockingProcessRunner.swift",
 		]);
 	});
-
-	test("leaves the reconciliation with no finding and the committed record current", () => {
-		const result = reconcile(readReconData(repoRoot));
-		expect(result.findings).toEqual([]);
-		expect(result.recordText).toBe(
-			readFileSync(join(repoRoot, REC_RECORD), "utf8"),
-		);
-	}, 60_000);
-});
-
-describe("documented headings in the reconciliation", () => {
-	test("a heading the decision removed is exempt, and a live heading cited only by a retired row is uncovered", () => {
-		const data = readReconData(repoRoot);
-		const heading = (id: string, extra: Row = {}): Row => ({
-			id,
-			owner: "_docs/16-rebuild.md",
-			...extra,
-		});
-		const entry = {
-			...data.entry,
-			universe: [
-				...data.entry.universe,
-				heading("EDH-sample.gone", {
-					reason: "Gone with the sample.",
-					retirement: "ide-removal",
-					status: "not-applicable",
-				}),
-				heading("EDH-sample.kept"),
-			],
-			acceptance: [
-				...data.entry.acceptance,
-				{
-					cites: ["EDH-sample.kept"],
-					id: "ECA-sample-gone",
-					retirement: "ide-removal",
-					status: "not-applicable",
-				},
-			],
-		};
-		const result = features({ ...data, entry }, parityRows(data));
-		const where = result.findings.map((f) => f.where);
-		expect(where).toContain("EDH-sample.kept");
-		expect(where).not.toContain("EDH-sample.gone");
-		expect(result.counts.documented?.retired).toBeGreaterThan(0);
-	}, 60_000);
 });
