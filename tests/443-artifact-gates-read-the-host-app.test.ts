@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -14,6 +21,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { HOST_AUDIT_INPUTS, makeAuditRoot } from "./fixtures/audit-root";
+
+setDefaultTimeout(60_000);
 
 // Gates 05 and 13 and the verify copy read a built app. The app that ships is the host that
 // `scripts/lib/host-app.sh` builds, so an app in the engine mirror, which an

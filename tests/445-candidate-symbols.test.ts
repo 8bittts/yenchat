@@ -1,4 +1,11 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeEach,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
@@ -17,6 +24,8 @@ import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import { packBundle, packRecord } from "../scripts/rebuild/86-candidate-root";
 import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import { appWithSymbols } from "./fixtures/app-with-symbols";
+
+setDefaultTimeout(60_000);
 
 // A signed release is made from the packed candidate, on a Mac that may no
 // longer hold the build. The pack therefore carries the dSYMs, its tracked

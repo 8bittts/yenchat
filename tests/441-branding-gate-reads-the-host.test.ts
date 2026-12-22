@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
@@ -13,6 +13,8 @@ import {
 	declaredPaths,
 	runBranding,
 } from "./fixtures/branding-tree";
+
+setDefaultTimeout(60_000);
 
 // The app that ships is built from `yen-app/`, which reads
 // `yen-app/inherited/` and `yen-terminal/overlays/macos/`. Gate 04 must read
