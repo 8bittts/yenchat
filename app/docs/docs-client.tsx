@@ -91,11 +91,17 @@ function GetStartedSection() {
 				<li>Open YEN from Applications.</li>
 				<li>
 					Choose YEN &gt; Check for Updates. If YEN is up to date, a brief
-					notice appears beside the window buttons. When there is no visible
-					terminal title bar, look in the macOS menu bar. If the check fails,
-					click Retry. Automatic checks are optional.
+					notice appears beside the window buttons, or in the macOS menu bar
+					when no window is open.
 				</li>
 			</Steps>
+			<p id="updates" className="text-body">
+				YEN asks yen.chat for a new version once a day, starting at first
+				launch. It downloads nothing until you choose Download in Settings &gt;
+				General &gt; Updates. Restart to Update installs the download, and so
+				does quitting YEN. Turn off Check for Updates Automatically there to
+				stop the daily check.
+			</p>
 			<p id="requirements" className="text-body">
 				YEN requires macOS 27 or later on Apple silicon. No YEN account is
 				required. For an Intel Mac or macOS 13 through 26, download{" "}
@@ -105,8 +111,8 @@ function GetStartedSection() {
 				>
 					YEN 1.283
 				</a>
-				, the last release for those Macs. Dictation needs extra permissions;
-				see{" "}
+				, the last release for those Macs. Dictation is off until you turn it
+				on; see{" "}
 				<a href="#voice-dictation" className="link-brand underline">
 					dictation setup
 				</a>
@@ -179,21 +185,17 @@ function TerminalIDESection() {
 			/>
 			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
-					<strong>Bundled tools:</strong> fd and rg for file-browser search,
-					lazygit, btop, and fastfetch.
+					<strong>Your own tools:</strong> YEN adds no commands over yours. Git
+					clients, system monitors, and search tools come from your own setup.
 				</li>
 				<li>
 					<strong>Shell integration:</strong> bash, zsh, fish, elvish, and
-					nushell are detected automatically. YEN command wrappers and
-					cd-on-quit are for bash and zsh.
+					nushell are detected automatically. The{" "}
+					<code className="inline-code-brand">y</code> and{" "}
+					<code className="inline-code-brand">browse</code> functions are for
+					bash and zsh.
 				</li>
 			</ul>
-			<h3 id="git-drawer" className="text-heading-sm">
-				Local Git changes
-			</h3>
-			<p className="text-body">
-				Run <code className="inline-code-brand">yengit</code> for Git.
-			</p>
 		</DocSection>
 	);
 }
@@ -309,8 +311,8 @@ function VoiceDictationSection() {
 
 			<Steps title="Dictate into any app">
 				<li>
-					Open Settings &gt; Dictation and grant Accessibility, Microphone, and
-					Speech Recognition.
+					Open Settings &gt; Dictation, turn on Dictation, and grant
+					Accessibility, Microphone, and Speech Recognition.
 				</li>
 				<li>Click into a text field in any app.</li>
 				<li>
@@ -330,6 +332,10 @@ function VoiceDictationSection() {
 				</p>
 			</div>
 			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
+				<li>
+					<strong>Off by default:</strong> until you turn Dictation on, YEN asks
+					for no permission and leaves Option + Space to your other apps.
+				</li>
 				<li>
 					<strong>On your Mac:</strong> Dictation runs only on this Mac.
 					Apple&apos;s SpeechAnalyzer transcribes on-device once its language
@@ -441,8 +447,7 @@ function AgentTokenUsageSection() {
 				<li>
 					<strong>Limit alerts:</strong> on by default under Show Token Usage. A
 					plan pool that reaches 80% and then 95% sends one notification each
-					per window, with JP the Cat&apos;s meow. Settings &gt; Notifications
-					&gt; Usage Limits changes the sound.
+					per window.
 				</li>
 				<li>
 					<strong>Terminal:</strong> run{" "}
@@ -544,8 +549,8 @@ function SettingsSection() {
 					in the color and at the speed you pick.
 				</li>
 				<li>
-					<strong>General:</strong> open at login, copy on select, the scroll
-					bar, the tab sidebar, panes, and how terminal links open. Under
+					<strong>General:</strong> updates, open at login, copy on select,
+					running sessions, the scroll bar, the tab sidebar, and panes. Under
 					Experimental, you can turn on{" "}
 					<a href="#agent-token-usage" className="link-brand underline">
 						agent token usage
@@ -557,13 +562,13 @@ function SettingsSection() {
 					.
 				</li>
 				<li>
-					<strong>Notifications:</strong> command-finish alerts, one sound each
-					for General, Build, and Usage Limits alerts (a macOS sound or JP the
-					Cat), and what happens while YEN is active.
+					<strong>Notifications:</strong> command-finish alerts, one sound for
+					every alert (None, JP the Cat, or a macOS sound), and what happens
+					while YEN is active.
 				</li>
 				<li>
-					<strong>Dictation:</strong> permissions, the microphone, the live
-					transcript, and translation.
+					<strong>Dictation:</strong> the switch that turns it on, then
+					permissions, the microphone, the live transcript, and translation.
 				</li>
 				<li>
 					<strong>Shortcuts:</strong> click a shortcut, then press the new keys.
@@ -583,8 +588,8 @@ function SettingsSection() {
 					Click Demo to try a sample video. Click it again for another one.
 				</li>
 				<li>
-					Or click Choose File, YouTube URL, From Photos, or Shuffle Photos to
-					use your own video or GIF.
+					Or click Choose File, From Photos, or Shuffle Photos to use your own
+					video or GIF.
 				</li>
 				<li>
 					For a different wallpaper on each desktop, turn on Wallpaper per
@@ -594,8 +599,7 @@ function SettingsSection() {
 			<p className="text-body">
 				Playback starts muted. The Pause, Sound, and Remove buttons control the
 				wallpaper. Demo downloads each sample from yen.chat the first time it
-				plays. A YouTube link downloads at up to 1080p with its sound, and
-				Shuffle from Photos can ask for access to your library. With Wallpaper
+				plays. Shuffle Photos can ask for access to your library. With Wallpaper
 				per Desktop, a per-desktop wallpaper on an external display comes back
 				when you plug the display in again, even though macOS gives that display
 				new desktops.
@@ -603,8 +607,7 @@ function SettingsSection() {
 			<p className="text-body">
 				YEN draws behind your desktop icons and keeps your Mac&apos;s own
 				wallpaper. Turn the feature off to see it again at once. YEN keeps your
-				choices for next time. Standalone MovingPaper takes priority while it
-				runs.
+				choices for next time.
 			</p>
 			<p className="text-body">
 				Reset All Settings in General restores every setting and shortcut;
@@ -670,7 +673,7 @@ function TabSidebarSection() {
 				<li>Click a row to switch to that tab.</li>
 				<li>Click a row&apos;s terminal icon to give the tab a color.</li>
 				<li>
-					To rename a tab, right-click its row and choose Change Title. Custom
+					To rename a tab, right-click its row and choose Rename Tab. Custom
 					titles come back when you relaunch.
 				</li>
 				<li>
@@ -732,7 +735,7 @@ function SplitPaneLabelsSection() {
 				<li>
 					Click the pencil to rename the pane. Clear the name to go back to
 					automatic naming. You can also run{" "}
-					<code className="inline-code-brand">Rename Split Label</code> from the
+					<code className="inline-code-brand">Rename Pane</code> from the
 					command palette.
 				</li>
 			</Steps>
@@ -796,7 +799,7 @@ function PersistentSessionsSection() {
 			</p>
 			<p className="text-body">
 				Sessions stay on your Mac and end when it restarts. YEN can reopen up to
-				eight detached sessions that window restore missed; use{" "}
+				8 detached sessions that window restore missed; use{" "}
 				<code className="inline-code-brand">yen sessions</code> to find the
 				others. A detached session that no window holds ends after YEN has
 				watched it for a day.
@@ -1007,14 +1010,15 @@ function FileBrowserSection() {
 								<code className="inline-code-brand">S</code> to search file
 								contents. <code className="inline-code-brand">z</code> opens
 								fuzzy search and <code className="inline-code-brand">Z</code>{" "}
-								lists frequent directories; these two need fzf and zoxide
-								installed
+								lists frequent directories. These four use your own fd, rg, fzf,
+								and zoxide
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
 							<td className="align-top py-2 pl-4 pr-4">File operations</td>
 							<td className="align-top py-2 pr-4 text-left">
-								Copy, move, trash or delete, bulk rename, archive extract
+								Copy, move, trash or delete, bulk rename, and extract an archive
+								without a password
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
@@ -1023,14 +1027,6 @@ function FileBrowserSection() {
 							</td>
 							<td className="align-top py-2 pr-4 text-left">
 								h / j / k / l, visual selection, click, scroll
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								Git status indicators
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								Modified, staged, untracked icons inline
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
@@ -1057,127 +1053,6 @@ function FileBrowserSection() {
 								Press <code className="inline-code-brand">?</code> inside the
 								file browser
 							</td>
-						</tr>
-					</tbody>
-				</table>
-			</TerminalPanel>
-		</DocSection>
-	);
-}
-
-// Source: WebPreview/{WebPreviewURLPolicy,BrowserCommandService,WebPreviewRepresentable}.swift; yen-cli/commands/core/web.
-function BrowserPreviewSection() {
-	return (
-		<DocSection id="browser-preview" title="Browser Preview">
-			<Steps title="Preview a page beside your terminal">
-				<li>
-					Press <code className="inline-code-brand">Cmd + Shift + P</code>.
-				</li>
-				<li>
-					Type <code className="inline-code-brand">Browser Split</code> to open
-					the page in a split, or{" "}
-					<code className="inline-code-brand">Browser</code> for a window.
-					Searching <code className="inline-code-brand">localhost</code>,{" "}
-					<code className="inline-code-brand">dev server</code>, or{" "}
-					<code className="inline-code-brand">web preview</code> finds them too.
-				</li>
-				<li>Press Enter, then type an HTTPS or localhost address.</li>
-			</Steps>
-			<Shot
-				src="/doc-images/command-palette.png"
-				alt="The command palette open over a terminal, with Browser and Browser Split at the top of the list."
-				width={1160}
-				height={580}
-				sizes="(min-width: 768px) 560px, 100vw"
-				className="w-full h-auto max-w-xl"
-				caption="Browser and Browser Split in the command palette."
-			/>
-			<p className="text-body">
-				From a shell,{" "}
-				<code className="inline-code-brand">
-					yen web open --split http://localhost:3000
-				</code>{" "}
-				does the same. YEN opens docs, HTTPS pages, and localhost or loopback
-				development servers in a native WebKit window or split.
-			</p>
-			<div className="callout-card mb-6">
-				<h3 className="text-heading-sm mb-3">Native and isolated</h3>
-				<p className="text-body">
-					WebKit connects directly to each site you open, and YEN does not
-					receive that browsing activity. The browser uses a non-persistent
-					WebKit data store. <code className="inline-code-brand">yen web</code>{" "}
-					can open, navigate, reload, close, and report status, with explicit
-					window, split, automatic, or focused targets for stateful commands.
-					When the CLI can identify the intended app copy, status confirms the
-					executable that answered. Terminal link capture is off by default,
-					explicit-activation only, and controlled from Settings &gt; General
-					&gt; Links. There is no bundled browser runtime.
-				</p>
-			</div>
-
-			<div className="mb-6">
-				<TerminalCodeBlock
-					title="Terminal"
-					code={`yen web open https://yen.chat/#guide
-yen web open --split http://localhost:3000
-yen web reload --target window
-yen web status
-yen web close`}
-				/>
-			</div>
-
-			<TerminalPanel className="mb-6">
-				<table className="w-full min-w-[36rem] text-body table-fixed">
-					<thead>
-						<tr className="border-b border-border bg-card-header">
-							<th
-								scope="col"
-								className="text-left py-3 pl-4 pr-4 font-bold text-text-primary"
-							>
-								URL
-							</th>
-							<th
-								scope="col"
-								className="text-left py-3 pr-4 font-bold text-text-primary"
-							>
-								Behavior
-							</th>
-						</tr>
-					</thead>
-					<tbody className="text-body bg-card">
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">https://...</code>
-							</td>
-							<td className="align-top py-2 pr-4 text-left">Opens in YEN</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">http://localhost</code>,{" "}
-								<code className="inline-code-brand">127.0.0.1</code>,{" "}
-								<code className="inline-code-brand">::1</code>
-							</td>
-							<td className="align-top py-2 pr-4 text-left">Opens in YEN</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">mailto:</code>,{" "}
-								<code className="inline-code-brand">tel:</code>
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								Hands off direct links to macOS; blocked in embedded frames
-							</td>
-						</tr>
-						<tr>
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">file:</code>,{" "}
-								<code className="inline-code-brand">data:</code>,{" "}
-								<code className="inline-code-brand">javascript:</code>,
-								<code className="inline-code-brand">blob:</code>, unknown
-								schemes, non-local{" "}
-								<code className="inline-code-brand">http:</code>
-							</td>
-							<td className="align-top py-2 pr-4 text-left">Blocked</td>
 						</tr>
 					</tbody>
 				</table>
@@ -1352,15 +1227,6 @@ function CommandsSection() {
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">Browser preview</td>
-							<td className="align-top py-2 pr-4 text-left">
-								Command palette &rarr; Browser / Browser Split
-								<span className="block text-body">
-									search web preview, localhost, or terminal browser
-								</span>
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
 							<td className="align-top py-2 pl-4 pr-4">Settings</td>
 							<td className="align-top py-2 pr-4 text-left">
 								<code className="inline-code-brand">Cmd + ,</code>
@@ -1373,7 +1239,9 @@ function CommandsSection() {
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">Speech-to-text</td>
+							<td className="align-top py-2 pl-4 pr-4">
+								Speech-to-text, while Dictation is on
+							</td>
 							<td className="align-top py-2 pr-4 text-left">
 								<code className="inline-code-brand">Option + Space</code>
 							</td>
@@ -1414,15 +1282,12 @@ function CommandsSection() {
 						<tr className="border-b border-border-light">
 							<td className="align-top py-2 pl-4 pr-4">Quick Terminal</td>
 							<td className="align-top py-2 pr-4 text-left">
-								<code className="inline-code-brand">Ctrl + `</code>
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								Window screenshot to file and clipboard
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								<code className="inline-code-brand">Cmd + Shift + S</code>
+								<code className="inline-code-brand">Ctrl + `</code> while YEN is
+								active
+								<span className="block text-body">
+									For any app, turn on Open Quick Terminal from Any App in
+									Settings &gt; Shortcuts
+								</span>
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
@@ -1477,13 +1342,13 @@ function CommandsSection() {
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">Focus adjacent split</td>
+							<td className="align-top py-2 pl-4 pr-4">Focus adjacent pane</td>
 							<td className="align-top py-2 pr-4 text-left">
 								<code className="inline-code-brand">Cmd + Option + Arrow</code>
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">Zoom focused split</td>
+							<td className="align-top py-2 pl-4 pr-4">Zoom focused pane</td>
 							<td className="align-top py-2 pr-4 text-left">
 								<code className="inline-code-brand">Cmd + Shift + Enter</code>
 							</td>
@@ -1502,9 +1367,9 @@ function CommandsSection() {
 							</td>
 						</tr>
 						<tr>
-							<td className="align-top py-2 pl-4 pr-4">Rename split label</td>
+							<td className="align-top py-2 pl-4 pr-4">Rename pane</td>
 							<td className="align-top py-2 pr-4 text-left">
-								Command palette &rarr; Rename Split Label
+								Command palette &rarr; Rename Pane
 							</td>
 						</tr>
 					</tbody>
@@ -1513,16 +1378,19 @@ function CommandsSection() {
 
 			<h3 className="text-heading-sm mb-3">CLI commands:</h3>
 			<p id="shell-setup" className="text-body mb-4">
-				YEN-launched bash and zsh shells include command wrappers. In an
-				external shell, run{" "}
-				<code className="inline-code-brand">yen init zsh</code> or{" "}
-				<code className="inline-code-brand">yen init bash</code> to print setup
+				YEN-launched bash and zsh shells define{" "}
+				<code className="inline-code-brand">y</code> and{" "}
+				<code className="inline-code-brand">browse</code>, and nothing else. In
+				an external shell, run{" "}
+				<code className="inline-code-brand">yen init zsh</code>,{" "}
+				<code className="inline-code-brand">yen init bash</code>, or{" "}
+				<code className="inline-code-brand">yen init fish</code> to print setup
 				code. Review and add that output to your shell startup file (
-				<code className="inline-code-brand">~/.zshrc</code>, or{" "}
-				<code className="inline-code-brand">~/.bashrc</code> /{" "}
-				<code className="inline-code-brand">~/.bash_profile</code>), then
-				restart the shell. The command does not edit those files. If yen is not
-				on PATH, invoke{" "}
+				<code className="inline-code-brand">~/.zshrc</code>,{" "}
+				<code className="inline-code-brand">~/.bashrc</code>, or{" "}
+				<code className="inline-code-brand">~/.config/fish/config.fish</code>),
+				then restart the shell. The command does not edit those files. If yen is
+				not on PATH, invoke{" "}
 				<code className="inline-code-brand">
 					/Applications/YEN.app/Contents/Resources/bin/yen
 				</code>
@@ -1550,47 +1418,9 @@ function CommandsSection() {
 					<tbody className="text-body bg-card">
 						<tr className="border-b border-border-light">
 							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">btop</code> (
-								<code className="inline-code-brand">monitor</code>,{" "}
-								<code className="inline-code-brand">resources</code>)
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								System monitor TUI (bundled btop)
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">fastfetch</code> (
-								<code className="inline-code-brand">fetch</code>,{" "}
-								<code className="inline-code-brand">fast</code>)
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								System info snapshot (bundled fastfetch)
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">bios</code>
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								System info snapshot with YEN BIOS branding
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">browse</code> (
-								<code className="inline-code-brand">files</code>,{" "}
-								<code className="inline-code-brand">fm</code>)
+								<code className="inline-code-brand">browse</code>
 							</td>
 							<td className="align-top py-2 pr-4 text-left">File browser</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">web</code>
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								Native browser controls and optional split target
-							</td>
 						</tr>
 						<tr className="border-b border-border-light">
 							<td className="align-top py-2 pl-4 pr-4">
@@ -1602,21 +1432,10 @@ function CommandsSection() {
 						</tr>
 						<tr className="border-b border-border-light">
 							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">yengit</code> (
-								<code className="inline-code-brand">lazygit</code>,{" "}
-								<code className="inline-code-brand">gitlazy</code>,{" "}
-								<code className="inline-code-brand">gityen</code>)
-							</td>
-							<td className="align-top py-2 pr-4 text-left">
-								Git TUI (bundled lazygit)
-							</td>
-						</tr>
-						<tr className="border-b border-border-light">
-							<td className="align-top py-2 pl-4 pr-4">
 								<code className="inline-code-brand">yen help</code>
 							</td>
 							<td className="align-top py-2 pr-4 text-left">
-								Full command reference and aliases
+								Full command reference
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
@@ -1685,11 +1504,19 @@ function CommandsSection() {
 						</tr>
 						<tr className="border-b border-border-light">
 							<td className="align-top py-2 pl-4 pr-4">
-								<code className="inline-code-brand">yen update</code>
+								<code className="inline-code-brand">yen init fish</code>
 							</td>
 							<td className="align-top py-2 pr-4 text-left">
-								Check signed release metadata (requires OpenSSL 3); install
-								updates through YEN
+								Print shell setup for external fish
+							</td>
+						</tr>
+						<tr className="border-b border-border-light">
+							<td className="align-top py-2 pl-4 pr-4">
+								<code className="inline-code-brand">yen usage</code>
+							</td>
+							<td className="align-top py-2 pr-4 text-left">
+								Print today&apos;s agent tokens and plan limits; needs Show
+								Token Usage
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">
@@ -1711,7 +1538,7 @@ function CommandsSection() {
 			</TerminalPanel>
 
 			<p className="text-body mb-4">
-				Need the complete command + alias reference? Run{" "}
+				Need the complete command reference? Run{" "}
 				<code className="inline-code-brand">yen help</code>. For full file
 				browser shortcuts, press <code className="inline-code-brand">?</code>{" "}
 				inside the file browser.
@@ -1740,14 +1567,16 @@ function TroubleshootingSection() {
 					<a href="#shell-setup" className="link-brand underline">
 						shell setup instructions
 					</a>
-					. In YEN, check that shell integration is enabled. Bare command
-					wrappers and <code className="inline-code-brand">y</code> require bash
-					or zsh.
+					. In YEN, check that shell integration is enabled.{" "}
+					<code className="inline-code-brand">y</code> and{" "}
+					<code className="inline-code-brand">browse</code> as bare commands
+					require bash or zsh.
 				</li>
 				<li>
-					<strong>Speech-to-text not working:</strong> Grant Accessibility,
-					Microphone, and Speech Recognition permissions in System Settings &gt;
-					Privacy & Security. Dictation listens to exact{" "}
+					<strong>Speech-to-text not working:</strong> Turn on Dictation in
+					Settings &gt; Dictation, then grant Accessibility, Microphone, and
+					Speech Recognition permissions in System Settings &gt; Privacy &
+					Security. Dictation listens to exact{" "}
 					<code className="inline-code-brand">Option + Space</code> only (no
 					Cmd/Ctrl/Shift). Click the YEN menu bar extra (a template waveform
 					when idle, or the recording-dot status item while dictation is active)
@@ -1772,8 +1601,8 @@ function TroubleshootingSection() {
 				</li>
 				<li>
 					<strong>Opacity slider looks unchanged:</strong> Background opacity
-					applies after app restart. Use Window Border for an immediate focus
-					cue.
+					applies after app restart. Use Border in Appearance for an immediate
+					focus cue.
 				</li>
 
 				<li>
@@ -1781,25 +1610,10 @@ function TroubleshootingSection() {
 					is focused, not the Settings panel or another window.
 				</li>
 				<li>
-					<strong>Browser preview blocks a URL:</strong> Use HTTPS for remote
-					pages or localhost / loopback HTTP for local development servers.
-					File, data, JavaScript, blob, unknown-scheme, and non-local HTTP URLs
-					are intentionally blocked.
-				</li>
-				<li>
 					<strong>&quot;command not found: y&quot;:</strong> The cd-on-quit
 					wrapper is supplied only in YEN-launched bash and zsh shells. External
 					shells can use <code className="inline-code-brand">yen browse</code>,
 					which does not change the shell directory.
-				</li>
-				<li>
-					<strong>btop / fastfetch runs a system command:</strong> Check the
-					<a href="#shell-setup" className="link-brand underline">
-						{" "}
-						shell setup
-					</a>{" "}
-					and restart the shell. YEN&apos;s wrappers should resolve the bundled
-					tools.
 				</li>
 			</ul>
 
@@ -1818,9 +1632,9 @@ function TroubleshootingSection() {
 				overrides stored in{" "}
 				<code className="inline-code-brand">config.yen</code> (font, cursor,
 				background opacity, padding, theme, keyboard overrides). Preferences
-				kept in macOS UserDefaults — Window Border, workspace and link toggles,
-				dictation preview and translation state, and notification routing —
-				survive this. To restore every in-app preference, open Settings (
+				kept in macOS UserDefaults — Window Border, workspace choices,
+				dictation, and notifications — survive this. To restore every in-app
+				preference, open Settings (
 				<code className="inline-code-brand">Cmd + ,</code>) &gt; General and use{" "}
 				<strong>Reset All Settings</strong>.
 			</p>
@@ -1841,7 +1655,6 @@ export function ManualChapters() {
 			<VoiceDictationSection />
 			<SettingsSection />
 			<FileBrowserSection />
-			<BrowserPreviewSection />
 			<AutomationSection />
 			<CommandsSection />
 			<TroubleshootingSection />

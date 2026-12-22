@@ -235,10 +235,9 @@ export function HomeClient({ version }: { version: string }) {
 					</div>
 					<div>
 						<p>
-							Choose a video, GIF, YouTube link, or a clip from Photos. YEN
-							plays it behind the desktop icons, muted at first. Give each
-							desktop its own selection, or switch it off to return to your
-							wallpaper.
+							Choose a video, a GIF, or a clip from Photos. YEN plays it behind
+							the desktop icons, muted at first. Give each desktop its own
+							selection, or switch it off to return to your wallpaper.
 						</p>
 						<a className="ph-text-link" href="#moving-wallpaper">
 							Read the Moving Wallpaper guide ↓
