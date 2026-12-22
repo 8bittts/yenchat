@@ -88,12 +88,25 @@ run_app_intents_source_guardrails() {
     evaluate_gate_findings "App Intents source-compatibility" "$findings"
 }
 
+# A log without the step that a gate judges has no warning to find, so the gate
+# would pass on it. A local build compiles only what changed.
+unread_log_finding() {
+    local log_file="$1" step="$2"
+    if [ ! -f "$log_file" ]; then
+        echo "build log missing: $log_file"
+    elif ! grep -q '^\*\* BUILD SUCCEEDED \*\*' "$log_file"; then
+        echo "build log does not end in a finished build: $log_file"
+    elif [ "$LOCAL_BUILD" != true ] && ! grep -q "^$step .*(in target 'YEN' " "$log_file"; then
+        echo "build log shows no $step step of the app: $log_file"
+    fi
+}
+
 run_concurrency_log_gate() {
     local log_file="$1"
-    local findings=""
+    local findings
 
-    if [ ! -f "$log_file" ]; then
-        findings=$(append_finding "$findings" "build log missing: $log_file")
+    findings=$(unread_log_finding "$log_file" SwiftCompile)
+    if [ -n "$findings" ]; then
         evaluate_gate_findings "macOS concurrency diagnostics" "$findings"
         return $?
     fi
@@ -105,12 +118,12 @@ run_concurrency_log_gate() {
 
 run_app_intents_log_gate() {
     local log_file="$1"
-    local findings=""
+    local findings
     local app_intents_warnings=""
     local metadata_dir="$YEN_HOST_APP/Contents/Resources/Metadata.appintents"
 
-    if [ ! -f "$log_file" ]; then
-        findings=$(append_finding "$findings" "build log missing: $log_file")
+    findings=$(unread_log_finding "$log_file" ExtractAppIntentsMetadata)
+    if [ -n "$findings" ]; then
         evaluate_gate_findings "App Intents build diagnostics" "$findings"
         return $?
     fi
