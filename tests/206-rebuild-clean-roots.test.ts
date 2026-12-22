@@ -376,31 +376,20 @@ describe("the build audit on synthetic roots", () => {
 		);
 	});
 
-	test("a program of the home folder that ran beside the build is no path of the build; any other line is", () => {
+	test("no line of a build log may hold a path of the home folder", () => {
 		const r = goodRoot();
 		const program = join(r.home, "Library/Simulator/Other.app/Other");
-		const judged = (line: string, rel = "logs/watched.log") => {
-			mkdirSync(dirname(join(r.root, rel)), { recursive: true });
-			writeFileSync(join(r.root, rel), `BUDGET_LOAD 4.1\n${line}\nend\n`);
-			const found = audit(r).map((f) => f.detail);
-			rmSync(join(r.root, rel));
-			return found;
-		};
-		const home = ["build-log holds a path of the home folder"];
-		// The form DISK_WATCHDOG prints: a total, then each busy program with its share.
-		expect(judged(`BUDGET_OTHER 360 ${program}:64.5 bun:61`)).toEqual([]);
-		expect(judged(`cd ${program}`)).toEqual(home);
-		expect(judged(`BUDGET_OTHER 360 ${program}`)).toEqual(home);
-		expect(judged(`BUDGET_OTHER ${program}:64.5`)).toEqual(home);
-		expect(judged(`x BUDGET_OTHER 360 ${program}:64.5`)).toEqual(home);
-		expect(judged(`BUDGET_OTHER 360 a:1 -I${program} b`)).toEqual(home);
-		// Only a log has such lines.
-		expect(
-			judged(
-				`BUDGET_OTHER 360 ${program}:64.5`,
-				`${ENGINE}/macos/build/YEN.build/x.d`,
-			),
-		).toEqual(["dependency-file holds a path of the home folder"]);
+		const log = join(r.root, "logs/watched.log");
+		mkdirSync(dirname(log), { recursive: true });
+		for (const line of [
+			`cd ${program}`,
+			`BUDGET_OTHER 360 ${program}:64.5 bun:61`,
+		]) {
+			writeFileSync(log, `start\n${line}\nend\n`);
+			expect(audit(r).map((f) => f.detail)).toEqual([
+				"build-log holds a path of the home folder",
+			]);
+		}
 	});
 
 	test("a symlink into the other root fails as symlink-leaves-root", () => {
