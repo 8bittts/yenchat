@@ -1480,27 +1480,16 @@ final class SettingsController {
         }
     }
 
-    /// Show a layout status where the user can actually see it.
-    ///
-    /// `showStatus` only renders in the Settings footer. Layouts are applied from the
-    /// File menu, a hotkey, and the command palette, so with Settings closed every
-    /// message — "Layout applied", "Already a single pane", "Open a terminal window
-    /// first", "No focused terminal pane", "Layout failed", and the destructive
-    /// single-pane confirmation — was invisible. Mirror it onto the terminal toast
-    /// stack when the Settings window is not on screen.
-    func showLayoutStatus(
+    /// Shows a layout status in the Settings footer or, when that window is not on
+    /// screen, as a toast in the terminal window the layout is for.
+    private func showLayoutStatus(
         _ message: String,
-        severity: SettingsStatusSeverity = .success,
-        duration: TimeInterval = 2,
-        targetWindow: NSWindow? = nil
+        severity: SettingsStatusSeverity,
+        duration: TimeInterval,
+        targetWindow: NSWindow?
     ) {
         showStatus(message, severity: severity, duration: duration)
-        guard window?.isVisible != true else { return }
-        // Prefer the window `applyLayout` already resolved. `NSApp.keyWindow` is nil in
-        // the branch the layout routing explicitly supports — no key window, main window
-        // is a terminal — and returning there dropped the toast in exactly the case this
-        // exists for.
-        guard let windowNumber = (targetWindow ?? NSApp.keyWindow ?? NSApp.mainWindow)?.windowNumber else { return }
+        guard window?.isVisible != true, let windowNumber = targetWindow?.windowNumber else { return }
         NotificationCenter.default.post(
             name: .yenLayoutStatusToast,
             object: nil,
@@ -2556,8 +2545,8 @@ final class SettingsController {
 
     // MARK: - Layout Application
 
-    func applyLayout(_ layout: LayoutTemplate, controller targetController: BaseTerminalController? = nil) {
-        layoutApplier.apply(layout, controller: targetController)
+    func applyLayout(_ layout: LayoutTemplate, controller: BaseTerminalController) {
+        layoutApplier.apply(layout, controller: controller)
     }
 
 }

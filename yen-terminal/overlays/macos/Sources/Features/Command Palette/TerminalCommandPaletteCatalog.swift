@@ -289,7 +289,8 @@ extension TerminalCommandPaletteView {
                 sortKey: nil,
                 searchTags: ["layout", "split", "workspace"] + layout.displayName.lowercased().split(separator: " ").map(String.init)
             ) {
-                SettingsController.shared.applyLayout(layout)
+                guard let activeTerminalController else { return }
+                SettingsController.shared.applyLayout(layout, controller: activeTerminalController)
             }
         }
     }

@@ -30,7 +30,7 @@ final class SettingsLayoutApplier {
         _ message: String,
         severity: SettingsStatusSeverity = .success,
         duration: TimeInterval = 2,
-        targetWindow: NSWindow? = nil
+        targetWindow: NSWindow?
     ) {
         statusHandler(message, severity, duration, targetWindow)
     }
@@ -40,15 +40,8 @@ final class SettingsLayoutApplier {
     /// Apply a split layout template to the focused terminal pane.
     /// Builds the target tree directly and swaps it in with a single replaceSurfaceTree call,
     /// giving atomic undo, one focus move, and no intermediate states.
-    func apply(_ layout: LayoutTemplate, controller targetController: BaseTerminalController? = nil) {
+    func apply(_ layout: LayoutTemplate, controller: BaseTerminalController) {
         dispatchPrecondition(condition: .onQueue(.main))
-
-        // Find the active terminal controller
-        guard let controller = targetController ?? foregroundTerminalController else {
-            YEN.logger.info("layout: no terminal window available")
-            showLayoutStatus("Open a terminal window first", severity: .info, duration: 3)
-            return
-        }
 
         guard let focusedSurface = controller.focusedSurface else {
             YEN.logger.info("layout: no focused surface")
@@ -167,12 +160,6 @@ final class SettingsLayoutApplier {
         } else {
             controller.window?.makeKeyAndOrderFront(nil)
         }
-    }
-
-    /// The palette names no controller: it runs in the terminal window that is key.
-    private var foregroundTerminalController: BaseTerminalController? {
-        NSApp.keyWindow?.windowController as? BaseTerminalController
-            ?? NSApp.mainWindow?.windowController as? BaseTerminalController
     }
 
     private func clearPendingLayoutConfirmation(for controller: BaseTerminalController) {

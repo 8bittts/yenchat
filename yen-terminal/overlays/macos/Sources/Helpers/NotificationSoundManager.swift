@@ -165,17 +165,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    private static func displayName(for selection: SoundSelection) -> String {
-        switch selection {
-        case .none:
-            return "None"
-        case .system(let name):
-            return name
-        case .builtIn(let name):
-            return builtInSounds.first { $0.id == "yen:\(name)" }?.name ?? "None"
-        }
-    }
-
     private func optionForSystemSound(named name: String) -> NotificationSoundOption {
         NotificationSoundOption(id: Self.storedValue(for: .system(name: name)), name: name)
     }
@@ -225,13 +214,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         testPreferenceMutationCounts.soundSelectionWrites += 1
 #endif
         UserDefaults.standard.set(canonicalSoundSelectionID(selectionID), forKey: Self.soundKey)
-    }
-
-    /// Human-readable display name for a stored sound selection ID.
-    func displayName(for selectionID: String) -> String {
-        let canonicalID = canonicalSoundSelectionID(selectionID)
-        guard let parsed = Self.parseStoredValue(canonicalID) else { return "None" }
-        return Self.displayName(for: parsed)
     }
 
     // MARK: - Notification Sound Resolution

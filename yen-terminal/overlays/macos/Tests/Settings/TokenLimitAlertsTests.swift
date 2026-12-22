@@ -102,7 +102,7 @@ struct JPTheCatSoundTests {
         defer { defaults.set(saved, forKey: NotificationSoundManager.soundKey) }
         manager.setSoundName(NotificationSoundManager.jpTheCatSelectionID)
         #expect(manager.soundName() == NotificationSoundManager.jpTheCatSelectionID)
-        #expect(manager.displayName(for: NotificationSoundManager.jpTheCatSelectionID) == "JP the Cat")
+        #expect(NotificationSoundManager.builtInSounds.map(\.name) == ["JP the Cat"])
         // Only the sounds YEN ships resolve; any other yen: id is silence.
         manager.setSoundName("yen:not-a-sound")
         #expect(manager.soundName() == NotificationSoundManager.silentSelectionID)
