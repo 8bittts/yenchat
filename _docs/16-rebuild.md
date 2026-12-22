@@ -557,10 +557,10 @@ bun scripts/rebuild/106-guest-session-dir.ts --run sd-candidate|sd-control <gues
 `13-guest-automation.ts` runs one fixed list of steps per clone (`STEPS` in `lib/guest-auto.ts`).
 
 - The `au-shell` runs send no Apple event: bash and zsh panes, window size, a remote attach on loopback, and repeated panes and restarts under output.
-  Each app has 3 of them (`--repeat 1` to `3`).
+  The candidate has 3 of them (`--repeat 1` to `3`).
 - The `au-script` runs send each command of the scripting dictionary from a pane of the app, which macOS allows with no prompt only between programs of one team.
 
-A failed fact or a difference between the apps stands only when `CAUSES` in `lib/guest-auto-check.ts` names it with its values.
+A failed fact stands only when `CAUSES` in `lib/guest-auto-check.ts` names it with its values.
 The app is never the active app in the guest, so password detection, real key presses and Shortcuts grants need a person.
 
 ```bash
@@ -568,16 +568,6 @@ bun scripts/rebuild/13-guest-automation.ts --run au-shell-candidate --repeat <1|
 bun scripts/rebuild/13-guest-automation.ts --run au-script-candidate <guest arguments> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/13-guest-automation.ts --check
 ```
-
-The next 2 runs, and `au-layout`, are diagnostics: they write only to the scratch folder and judge no row.
-
-#### Who keeps a closed pane
-
-`--run au-holders-candidate` takes a memory graph of the app after its panes close, and names the objects that still hold a closed pane.
-
-#### What the app does during the quit wait
-
-`--run au-quit-wait-candidate` samples the app and its windows every 5 seconds while a quit after the cycles waits, up to 30 seconds.
 
 ## Offline rows
 
