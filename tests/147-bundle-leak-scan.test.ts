@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { htmlEscapeJsonString } from "next/dist/shared/lib/htmlescape";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	collectCredentials,
 	encodingsFor,
@@ -150,6 +152,33 @@ describe("detection", () => {
 		await Bun.write(path, `const t="${escaped}";`);
 		const findings = scanArtifacts([path], [credential]);
 		expect(findings.map((finding) => finding.encoding)).toContain("js-unicode");
+	});
+
+	/*
+	 * Only some characters are escaped in these forms, so neither the raw value
+	 * nor a form that escapes every character is in the artifact.
+	 */
+	const marked = { name: "TEST_PASSWORD", value: `p&ss<w0rd>'q"0123` };
+	test.each([
+		["the text React writes", renderToStaticMarkup(marked.value)],
+		[
+			"the inline JSON Next writes",
+			htmlEscapeJsonString(JSON.stringify(marked.value)),
+		],
+		[
+			"the inline Flight data Next writes",
+			htmlEscapeJsonString(JSON.stringify(JSON.stringify(marked.value))),
+		],
+	])("finds a value with markup characters in %s", async (name, text) => {
+		expect(text).not.toContain(marked.value);
+		const path = join(
+			mkdtempSync(join(tmpdir(), "yen-leak-markup-")),
+			`${name.replaceAll(" ", "-")}.html`,
+		);
+		await Bun.write(path, `<p>${text}</p>`);
+		const findings = scanArtifacts([path], [marked]);
+		rmSync(dirname(path), { recursive: true });
+		expect(findings.length).toBeGreaterThan(0);
 	});
 
 	test("finds a value that only appears base64-encoded", async () => {
