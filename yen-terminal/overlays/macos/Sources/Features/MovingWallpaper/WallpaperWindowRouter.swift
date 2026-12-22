@@ -78,16 +78,21 @@ final class WallpaperWindowRouter {
     }
 
     private func install(_ plan: Plan, in controller: WallpaperWindowController) {
+        let fail: (URL, String) -> Void = { [weak self, weak controller] url, message in
+            // The file can play later, so choosing it again must load it again.
+            controller?.currentURL = nil
+            self?.onPlaybackFailure?(url, message)
+        }
         switch plan.type {
         case .video:
             let videoView = VideoWallpaperView(frame: .zero)
-            videoView.onFailure = onPlaybackFailure
+            videoView.onFailure = fail
             videoView.onSilent = { [weak self] in self?.updateSound() }
             controller.show(videoView, url: plan.url)
             videoView.loadVideo(url: plan.url, resumeTime: plan.resumeTime)
         case .gif:
             let gifView = GIFWallpaperView(frame: .zero)
-            gifView.onFailure = onPlaybackFailure
+            gifView.onFailure = fail
             controller.show(gifView, url: plan.url)
             gifView.loadGIF(url: plan.url)
         }
