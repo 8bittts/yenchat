@@ -39,6 +39,19 @@ struct TokenLimitAlertsTests {
         #expect(fired.count == 1)
     }
 
+    @Test func aResetReportedAFewSecondsApartIsStillTheSameWindow() throws {
+        var fired = Set<String>()
+        // Codex reported one weekly window with 4 reset seconds in one session.
+        let alerts = try [0, 1, 3, 2, 0].flatMap { seconds in
+            let reading = try #require(TokenPlanMeter("Weekly", percent: NSNumber(value: 84), reset: now.addingTimeInterval(86_400 + seconds)))
+            return TokenLimitAlerts.due(plans: [.codex: [reading]], fired: &fired, now: now)
+        }
+        #expect(alerts.map(\.threshold) == [80])
+        // The window's last seconds do not forget it either.
+        let last = try #require(TokenPlanMeter("Weekly", percent: NSNumber(value: 84), reset: now.addingTimeInterval(86_403)))
+        #expect(TokenLimitAlerts.due(plans: [.codex: [last]], fired: &fired, now: now.addingTimeInterval(86_401)).isEmpty)
+    }
+
     @Test func expiredAndSeparatePoolsAreIndependent() {
         var fired = Set<String>()
         let expired = TokenPlanMeter("Weekly", percent: NSNumber(value: 99), reset: now.addingTimeInterval(-60))!
