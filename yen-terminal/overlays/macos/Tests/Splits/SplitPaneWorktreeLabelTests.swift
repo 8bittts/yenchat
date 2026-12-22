@@ -177,23 +177,10 @@ private actor FakeWorktreeGitRunner: GitRunning {
         recorded
     }
 
-    func run(
-        _ command: GitCommand,
-        currentDirectory: String,
-        timeout: TimeInterval,
-        stdoutLimit: Int,
-        stderrLimit: Int
-    ) async throws -> GitOutput {
-        let key = command.arguments.joined(separator: " ")
+    func run(_ arguments: [String], in directory: String) -> String? {
+        let key = arguments.joined(separator: " ")
         recorded.append(key)
-        if failures.contains(key) {
-            throw GitError.commandFailed(key)
-        }
-        return GitOutput(
-            stdout: outputs[key] ?? "",
-            stderr: "",
-            wasTruncated: false
-        )
+        return failures.contains(key) ? nil : outputs[key] ?? ""
     }
 }
 

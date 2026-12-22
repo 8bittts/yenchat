@@ -112,9 +112,9 @@ enum TailscaleDiscovery {
     ) async -> TailscaleStatus {
         // The app executable acts as the CLI only when it is told to; a GUI
         // launch from a background process is never wanted here.
-        let outcome = await SessionsProcess.run(
+        let outcome = await HelperProcess.run(
             path, arguments,
-            environment: SessionsProcess.helperEnvironment(environment, adding: ["TAILSCALE_BE_CLI": "1"]),
+            environment: HelperProcess.environment(environment, adding: ["TAILSCALE_BE_CLI": "1"]),
             timeout: timeout
         )
         let usable = outcome.timedOut
@@ -125,7 +125,7 @@ enum TailscaleDiscovery {
 
     /// `usableNames` is the set of MagicDNS names that resolve here to their
     /// peer's own address; nil skips that check (tests of the parser alone).
-    nonisolated static func status(from outcome: SessionsProcess.Outcome, usableNames: Set<String>? = nil) -> TailscaleStatus {
+    nonisolated static func status(from outcome: HelperProcess.Outcome, usableNames: Set<String>? = nil) -> TailscaleStatus {
         if outcome.timedOut { return .unavailable }
         // `status --json` prints the state even when stopped or logged out and
         // exits 0; a failure to reach the daemon prints no JSON and exits non-zero.

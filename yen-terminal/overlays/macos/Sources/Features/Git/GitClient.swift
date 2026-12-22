@@ -1,93 +1,36 @@
 import Foundation
 
-struct GitCommand: Equatable, Sendable {
-    let arguments: [String]
-}
-
-struct GitOutput: Equatable, Sendable {
-    let stdout: String
-    let stderr: String
-    let wasTruncated: Bool
-}
-
-enum GitError: Error, Equatable {
-    case missingGit
-    case commandFailed(String)
-    case timedOut
-}
-
 protocol GitRunning: Sendable {
-    func run(
-        _ command: GitCommand,
-        currentDirectory: String,
-        timeout: TimeInterval,
-        stdoutLimit: Int,
-        stderrLimit: Int
-    ) async throws -> GitOutput
+    /// The whole output of a short read-only query, or nil when git is absent, fails, takes
+    /// too long or prints too much.
+    func run(_ arguments: [String], in directory: String) async -> String?
 }
 
 struct GitClient: GitRunning {
-    var disableOptionalLocks = false
-    var terminationGracePeriod: TimeInterval? = nil
     /// Checked before every run: on a Mac without the developer tools, `/usr/bin/git` is a shim
     /// that opens the install dialog, and the tab sidebar and split labels run git on their own.
     var developerToolsInstalled: @Sendable () -> Bool = { DeveloperToolAvailability.gitIsInstalled() }
-    var executableURL: URL = Self.gitExecutableURL
+    var executable = Self.git
 
-    nonisolated static let defaultTimeout: TimeInterval = 2
-    nonisolated static let defaultStdoutLimit = 256 * 1024
-    nonisolated static let defaultStderrLimit = 16 * 1024
-    nonisolated static let gitExecutableURL = URL(fileURLWithPath: "/usr/bin/git")
+    nonisolated static let git = "/usr/bin/git"
 
-    func run(
-        _ command: GitCommand,
-        currentDirectory: String,
-        timeout: TimeInterval = Self.defaultTimeout,
-        stdoutLimit: Int = Self.defaultStdoutLimit,
-        stderrLimit: Int = Self.defaultStderrLimit
-    ) async throws -> GitOutput {
-        guard developerToolsInstalled(),
-              FileManager.default.isExecutableFile(atPath: executableURL.path) else {
-            throw GitError.missingGit
-        }
-
-        return try await withThrowingTaskGroup(of: GitOutput.self) { group in
-            group.addTask {
-                let output = try await BlockingProcessRunner.run(
-                    executableURL: executableURL,
-                    // A file system monitor is a command the repository can name.
-                    arguments: ["-C", currentDirectory, "-c", "core.fsmonitor=false"] + command.arguments,
-                    currentDirectory: currentDirectory,
-                    environment: nonInteractiveGitEnvironment(),
-                    terminationGracePeriod: terminationGracePeriod,
-                    stdoutLimit: stdoutLimit,
-                    stderrLimit: stderrLimit,
-                    toolUnavailable: GitError.missingGit,
-                    commandFailed: { GitError.commandFailed($0) }
-                )
-                return GitOutput(
-                    stdout: output.stdout, stderr: output.stderr,
-                    wasTruncated: output.wasTruncated
-                )
-            }
-            group.addTask {
-                try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                throw GitError.timedOut
-            }
-
-            let result = try await group.next()
-            group.cancelAll()
-            return result ?? GitOutput(stdout: "", stderr: "", wasTruncated: false)
-        }
-    }
-
-    private func nonInteractiveGitEnvironment() -> [String: String] {
-        var environment = ProcessInfo.processInfo.environment
-        environment["GIT_TERMINAL_PROMPT"] = "0"
-        // A fetch would run the repository's own ssh command.
-        environment["GIT_NO_LAZY_FETCH"] = "1"
-        if disableOptionalLocks { environment["GIT_OPTIONAL_LOCKS"] = "0" }
-        return environment
+    func run(_ arguments: [String], in directory: String) async -> String? {
+        guard developerToolsInstalled(), FileManager.default.isExecutableFile(atPath: executable) else { return nil }
+        let outcome = await HelperProcess.run(
+            executable,
+            // A file system monitor is a command the repository can name.
+            ["-C", directory, "-c", "core.fsmonitor=false"] + arguments,
+            environment: HelperProcess.environment(adding: [
+                "GIT_TERMINAL_PROMPT": "0",
+                "GIT_OPTIONAL_LOCKS": "0",
+                // A fetch would run the repository's own ssh command.
+                "GIT_NO_LAZY_FETCH": "1",
+            ]),
+            directory: URL(fileURLWithPath: directory),
+            outputLimit: 256 * 1024, timeout: .seconds(2), grace: .milliseconds(200)
+        )
+        guard outcome.status == 0, !outcome.wasTruncated else { return nil }
+        return String(decoding: outcome.stdout, as: UTF8.self)
     }
 }
 

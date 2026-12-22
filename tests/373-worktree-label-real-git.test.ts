@@ -21,9 +21,9 @@ const repoRoot = process.cwd();
 const sources = "yen-terminal/overlays/macos/Sources";
 
 const STORE_SOURCES = [
+	"Helpers/HelperProcess.swift",
 	"Helpers/LocalPathResolver.swift",
 	"Helpers/String+Trimmed.swift",
-	"Features/Git/BlockingProcessRunner.swift",
 	"Features/Git/GitBranchResolver.swift",
 	"Features/Git/GitClient.swift",
 	"Features/Splits/SplitPaneWorktreeLabel.swift",

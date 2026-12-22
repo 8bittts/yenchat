@@ -115,7 +115,7 @@ ${records()}
         case "closed": PersistentSessions.paneLeftTree(pane, undoExpiration: .seconds(600))
         case "ending":
             PersistentSessions.paneLeftTree(pane, undoExpiration: .zero, close: { _ in })
-            RunLoop.main.run(until: Date() + PersistentSessions.seconds(PersistentSessions.closeGrace) + 1)
+            RunLoop.main.run(until: Date() + PersistentSessions.closeGrace / .seconds(1) + 1)
         // The process that started this one runs too, and no process has the other id.
         case "elsewhere", "earlier":
             PaneSessionRecords.setLive(pane, false)
@@ -157,14 +157,11 @@ beforeAll(() => {
 			...linked.flatMap((word) => ["-Xlinker", word]),
 			...["-module-cache-path", join(work, "modules"), "-o", binary, source],
 			...[
-				"PersistentSessionReaper",
-				"PersistentSessions",
-				"SessionsProcess",
+				"Features/Sessions/PersistentSessionReaper",
+				"Features/Sessions/PersistentSessions",
+				"Helpers/HelperProcess",
 			].map((name) =>
-				join(
-					root,
-					`yen-terminal/overlays/macos/Sources/Features/Sessions/${name}.swift`,
-				),
+				join(root, `yen-terminal/overlays/macos/Sources/${name}.swift`),
 			),
 		],
 		{ encoding: "utf8" },

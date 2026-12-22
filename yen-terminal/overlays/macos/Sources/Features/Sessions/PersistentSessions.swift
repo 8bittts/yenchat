@@ -553,7 +553,7 @@ enum PersistentSessions {
         let isInSession = PaneSessionRecords.isLive(paneID) || hasSession(paneID, socketDirectory: socketDirectory)
         let departure = Departure(endsSession: isInSession && !clientEnded)
         departedLock.withLock { departed[paneID] = departure }
-        let delay = seconds(undoExpiration + closeGrace)
+        let delay = (undoExpiration + closeGrace) / .seconds(1)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard takeDeparted(paneID, departure), !isTerminating, !isStillPresent(paneID) else { return }
             RemotePanes.forget(paneID)
@@ -597,11 +597,7 @@ enum PersistentSessions {
             .contains { controller in controller.surfaceTree.contains { $0.id == paneID } }
     }
 
-    nonisolated static func seconds(_ duration: Duration) -> Double {
-        let parts = duration.components
-        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
-    }
-
+    /// Starts a helper that must outlive the app, so nothing waits for it or stops it.
     nonisolated private static func launchDetached(_ path: String, _ arguments: [String], _ environment: [String: String]) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)

@@ -106,11 +106,10 @@ beforeAll(() => {
 		[
 			...["swiftc", "-parse-as-library", "-default-isolation", "MainActor"],
 			...["-module-cache-path", join(work, "modules"), "-o", binary, driver],
-			...[
-				"PersistentSessionReaper",
-				"PersistentSessions",
-				"SessionsProcess",
-			].map((name) => join(sessions, `${name}.swift`)),
+			...["PersistentSessionReaper", "PersistentSessions"].map((name) =>
+				join(sessions, `${name}.swift`),
+			),
+			join(sessions, "../../Helpers/HelperProcess.swift"),
 		],
 		{ encoding: "utf8" },
 	);

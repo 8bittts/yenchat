@@ -180,9 +180,9 @@ enum RemoteSessions {
         timeout: Duration = listTimeout
     ) async -> RemoteSessionList {
         guard let cliPath, let arguments = listArguments(host: host) else { return .failed }
-        let outcome = await SessionsProcess.run(
+        let outcome = await HelperProcess.run(
             cliPath, arguments,
-            environment: SessionsProcess.helperEnvironment(environment),
+            environment: HelperProcess.environment(environment),
             timeout: timeout
         )
         return listResult(status: outcome.status, stdout: outcome.stdout, timedOut: outcome.timedOut)

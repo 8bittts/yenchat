@@ -71,7 +71,7 @@ final class TabSidebarGitContextCache {
         now: @escaping @MainActor () -> Date = { Date() },
         resolve: @escaping @Sendable (String) async -> TabSidebarGitSnapshot? = { directory in
             await TabSidebarGitSnapshotResolver.resolve(workingDirectory: directory,
-                runner: GitClient(disableOptionalLocks: true, terminationGracePeriod: 0.2))
+                runner: GitClient())
         }
     ) {
         self.now = now
@@ -132,12 +132,8 @@ enum TabSidebarGitSnapshotResolver {
             return await GitBranchResolver.resolve(in: workingDirectory, runner: runner)
                 .map { TabSidebarGitSnapshot(branch: $0, dirty: false, ahead: 0, behind: 0) }
         }
-        guard let output = try? await runner.run(
-            GitCommand(arguments: TabSidebarGitStatusSemantics.trackedOnlyStatusArguments),
-            currentDirectory: workingDirectory, timeout: 2,
-            stdoutLimit: GitClient.defaultStdoutLimit,
-            stderrLimit: GitClient.defaultStderrLimit),
-              !output.wasTruncated, let metadata = GitStatusPorcelainV2(output.stdout) else { return nil }
+        guard let metadata = await runner.run(TabSidebarGitStatusSemantics.trackedOnlyStatusArguments, in: workingDirectory)
+            .flatMap(GitStatusPorcelainV2.init) else { return nil }
         let branch = metadata.isDetached
             ? await GitBranchResolver.detached(in: workingDirectory, runner: runner) ?? "detached"
             : metadata.head

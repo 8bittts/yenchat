@@ -104,7 +104,7 @@ ${part(controller, "    func windowWillClose(", "\n        // Emit a final bell-
         default: (pane, controller.surfaceTree) = (nil, .init())
         }
         // The undo time is zero here, so the grace is all that is left to wait for.
-        RunLoop.main.run(until: Date() + PersistentSessions.seconds(PersistentSessions.closeGrace) + 1)
+        RunLoop.main.run(until: Date() + PersistentSessions.closeGrace / .seconds(1) + 1)
         withExtendedLifetime((pane, controller)) { exit(0) }
     }
 }

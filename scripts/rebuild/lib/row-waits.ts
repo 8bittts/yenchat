@@ -703,7 +703,7 @@ const WORKSPACE: Record<string, Ruling> = {
 		...(drive("EWS-split-layouts").waits ?? []),
 	),
 	"EWS-tab-sidebar-metadata": suites(
-		"BlockingProcessRunnerTests",
+		"HelperProcessTests",
 		"TabSidebarMetadataTests",
 	),
 	"EWS-tab-sidebar-modes": drive("EWS-tab-sidebar-modes"),

@@ -368,7 +368,7 @@ It exchanges a Cursor API key the user supplies for a temporary access token on 
 The menu asks Cursor when it starts, every 5 minutes and on Refresh; a failed request keeps the last reading until its reset, and a rejected key clears it.
 A source that was readable and fails one read, such as a locked store, gets one more try after the 8-second debounce; a second failure waits for the next file change, so an absent tool costs no wakeups.
 macOS reports a file change when the writer closes the file, so a tool that kept its record file open would be read again only when it closed it or the panel opened; Claude Code appends and closes for each record.
-Disabling the token menu cancels requests and ends a Claude Code run that is still working (`SessionsProcess.run`).
+Disabling the token menu cancels requests and ends a Claude Code run that is still working (`HelperProcess.run`).
 Measured on a release before `2.000`, and not yet on `2.000`, with no terminal window open and a 12 GB record history, against the same build with the menu off: the footprint is 36 to 62 MB against 30 MB and peaks at 83 to 93 MB during the first read of the day.
 With no record changing the menu uses no measurable CPU time and no idle wakeups, and a refresh holds the main thread for about 2 ms.
 That was measured in the total view; the rotating limits view wakes once every 5 seconds to show the next reading (`TokenUsageMenu.configureRotation`), and touches the menu bar only when the text changes.

@@ -54,10 +54,10 @@ function enclosingFunction(
 const IDENT = "([A-Za-z_][A-Za-z0-9_]*)";
 const QUALIFIER = "(?:(?:Self|self|[A-Z][A-Za-z0-9_]*)\\.)?";
 
-/** Names declared `let|var <name> [: URL] = <value>` in `text`. */
+/** Names declared `let|var <name> [: URL|String] = <value>` in `text`. */
 function declaredAs(text: string, value: string): string[] {
 	const pattern = new RegExp(
-		`\\b(?:let|var)\\s+${IDENT}\\s*(?::\\s*URL)?\\s*=\\s*${value}`,
+		`\\b(?:let|var)\\s+${IDENT}\\s*(?::\\s*(?:URL|String))?\\s*=\\s*${value}`,
 		"g",
 	);
 	return [...text.matchAll(pattern)].flatMap((m) => (m[1] ? [m[1]] : []));
@@ -82,8 +82,9 @@ function unguardedShimStarts(
 	shims: string[],
 	userInvoked: Record<string, string>,
 ): Violation[] {
-	const literal = `URL\\(fileURLWithPath:\\s*"/usr/bin/(?:${shims.map(esc).join("|")})"\\)`;
-	// Constants that hold a shim URL, usable from any file.
+	const path = `"/usr/bin/(?:${shims.map(esc).join("|")})"`;
+	const literal = `(?:URL\\(fileURLWithPath:\\s*${path}\\)|${path})`;
+	// Constants that hold a shim, usable from any file.
 	const constants = new Set(
 		Object.values(files).flatMap((text) => declaredAs(text, literal)),
 	);
@@ -99,7 +100,7 @@ function unguardedShimStarts(
 		const alt = [...localNames(text, constants)].map(esc).join("|");
 		const value = alt ? `(?:${literal}|${QUALIFIER}(?:${alt})\\b)` : literal;
 		const start = new RegExp(
-			`(?:\\bexecutableURL:|\\.executableURL\\s*=)\\s*${value}`,
+			`(?:\\bexecutableURL:|\\.executableURL\\s*=|\\bHelperProcess\\.run\\()\\s*${value}`,
 			"g",
 		);
 		for (const m of [...text.matchAll(start), ...text.matchAll(byName)]) {
@@ -170,6 +171,15 @@ describe("the app starts no developer-tools shim on its own", () => {
         run(executableURL: URL(fileURLWithPath: "/usr/bin/env"))
     }
 }`;
+		const helper = `struct D {
+    static let git = "/usr/bin/git"
+    var executable = Self.git
+    func load() async {
+        _ = await HelperProcess.run(
+            executable, ["status"])
+        _ = await HelperProcess.run("/usr/bin/git", ["status"])
+    }
+}`;
 		const scan = (
 			files: Record<string, string>,
 			allow: Record<string, string> = {},
@@ -185,6 +195,10 @@ describe("the app starts no developer-tools shim on its own", () => {
 			"b.swift#load:4",
 		]);
 		expect(scan({ "c.swift": notAShim })).toEqual([]);
+		expect(scan({ "d.swift": helper })).toEqual([
+			"d.swift#load:5",
+			"d.swift#load:7",
+		]);
 		// A shim reached by name through env or a shell is a start too.
 		const throughEnv = `struct D {
     func load() {

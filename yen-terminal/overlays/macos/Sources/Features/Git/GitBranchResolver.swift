@@ -21,14 +21,7 @@ enum GitBranchResolver {
 extension GitRunning {
     /// The one line a short git query prints, or nil when it fails or prints nothing.
     func line(_ arguments: [String], in workingDirectory: String) async -> String? {
-        let output = try? await run(
-            GitCommand(arguments: arguments),
-            currentDirectory: workingDirectory,
-            timeout: GitClient.defaultTimeout,
-            stdoutLimit: 8 * 1024,
-            stderrLimit: 4 * 1024
-        )
-        return output?.stdout.trimmedOrNil
+        await run(arguments, in: workingDirectory)?.trimmedOrNil
     }
 }
 
@@ -42,14 +35,8 @@ enum GitRepositoryFilters {
     static func mayRun<Runner: GitRunning>(
         in workingDirectory: String, runner: Runner
     ) async -> Bool {
-        guard let output = try? await runner.run(
-            GitCommand(arguments: arguments),
-            currentDirectory: workingDirectory,
-            timeout: GitClient.defaultTimeout,
-            stdoutLimit: GitClient.defaultStdoutLimit,
-            stderrLimit: GitClient.defaultStderrLimit
-        ), !output.wasTruncated else { return true }
-        let fields = output.stdout.split(separator: "\0", omittingEmptySubsequences: false)
+        guard let output = await runner.run(arguments, in: workingDirectory) else { return true }
+        let fields = output.split(separator: "\0", omittingEmptySubsequences: false)
         return zip(fields, fields.dropFirst()).contains { scope, key in
             (scope == "local" || scope == "worktree") && mayNameProgram(key)
         }

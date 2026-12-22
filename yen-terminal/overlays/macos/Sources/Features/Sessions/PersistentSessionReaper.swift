@@ -228,10 +228,10 @@ enum PersistentSessionReaper {
     }
 
     /// `zmx kill` waits for its daemon without a limit, so each helper has a deadline.
-    nonisolated private static func run(_ path: String, _ arguments: [String], in directory: String) async -> SessionsProcess.Outcome {
-        await SessionsProcess.run(
+    nonisolated private static func run(_ path: String, _ arguments: [String], in directory: String) async -> HelperProcess.Outcome {
+        await HelperProcess.run(
             path, arguments,
-            environment: SessionsProcess.helperEnvironment(adding: PersistentSessions.zmxEnvironment(socketDirectory: directory)),
+            environment: HelperProcess.environment(adding: PersistentSessions.zmxEnvironment(socketDirectory: directory)),
             timeout: .seconds(30)
         )
     }

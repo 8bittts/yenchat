@@ -39,20 +39,26 @@ struct GitClientTests {
         try "#!/bin/sh\n: > '\(marker.path)'\nprintf 'false\\n'\n"
             .write(to: recorder, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recorder.path)
-        let command = GitCommand(arguments: ["rev-parse", "--is-bare-repository"])
+        let query = ["rev-parse", "--is-bare-repository"]
 
-        let absent = GitClient(developerToolsInstalled: { false }, executableURL: recorder)
-        await #expect(throws: GitError.missingGit) {
-            try await absent.run(command, currentDirectory: directory.path, timeout: 10,
-                stdoutLimit: 1024, stderrLimit: 1024)
-        }
+        let absent = GitClient(developerToolsInstalled: { false }, executable: recorder.path)
+        #expect(await absent.run(query, in: directory.path) == nil)
         #expect(!FileManager.default.fileExists(atPath: marker.path))
 
-        let present = GitClient(developerToolsInstalled: { true }, executableURL: recorder)
-        let output = try await present.run(command, currentDirectory: directory.path, timeout: 10,
-            stdoutLimit: 1024, stderrLimit: 1024)
-        #expect(output.stdout == "false\n")
+        let present = GitClient(developerToolsInstalled: { true }, executable: recorder.path)
+        #expect(await present.run(query, in: directory.path) == "false\n")
         #expect(FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    /// A part of an answer would show a clean branch for a changed one, so there is none.
+    @Test(arguments: ["printf main; exit 1", "head -c 262145 /dev/zero", "trap '' TERM; printf main; while :; do :; done"])
+    func aQueryThatFailsPrintsTooMuchOrHangsGivesNoAnswer(script: String) async throws {
+        let git = FileManager.default.temporaryDirectory.appendingPathComponent("yen-git-\(UUID().uuidString)")
+        try "#!/bin/sh\n\(script)\n".write(to: git, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: git) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: git.path)
+        let client = GitClient(developerToolsInstalled: { true }, executable: git.path)
+        #expect(await client.run([], in: "/") == nil)
     }
 
     /// The availability answer comes from file tests in the order `xcode-select` resolves the

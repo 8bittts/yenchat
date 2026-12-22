@@ -89,7 +89,7 @@ enum TokenClaudeUsage {
     /// Starts Claude Code in YEN's own state folder, so the run loads no project's instructions.
     static let run: Runner = { executable, home in
         let folder = TokenClaudeLimits.capture(home: home).deletingLastPathComponent()
-        let outcome = await SessionsProcess.run(executable, arguments, environment: SessionsProcess.helperEnvironment(),
+        let outcome = await HelperProcess.run(executable, arguments, environment: HelperProcess.environment(),
                                                 directory: folder, input: Data(request.utf8), timeout: timeout)
         return outcome.status == 0 && answered(outcome.stdout)
     }
