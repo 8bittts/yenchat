@@ -41,13 +41,95 @@ yen_require_host_inputs() {
     done
 }
 
-# yen_build_host <work> [54-tracked-build.ts options]: build the host,
-# ReleaseLocal, on the engine built in this tree, and set YEN_HOST_BUILD_LOG
-# to the xcodebuild log. The engine is admitted by its archive members and
-# symbols, because a library built at another path has other bytes.
+append_finding() {
+    local existing="$1"
+    local message="$2"
+    if [ -n "$existing" ]; then
+        printf "%s\n%s" "$existing" "$message"
+    else
+        printf "%s" "$message"
+    fi
+}
+
+evaluate_gate_findings() {
+    local gate_name="$1"
+    local findings="$2"
+
+    if [ -n "$findings" ]; then
+        echo "  $gate_name gate findings:"
+        echo "$findings" | sed 's/^/    /'
+        echo "  ERROR: $gate_name gate failed"
+        return 1
+    fi
+
+    echo "  $gate_name gate passed"
+}
+
+# A log without the step that a gate judges has no warning to find, so the gate
+# would pass on it. An incremental build compiles only what changed.
+unread_log_finding() {
+    local log_file="$1" step="$2" incremental="$3"
+    if [ ! -f "$log_file" ]; then
+        echo "build log missing: $log_file"
+    elif ! grep -q '^\*\* BUILD SUCCEEDED \*\*' "$log_file"; then
+        echo "build log does not end in a finished build: $log_file"
+    elif [ "$incremental" != true ] && ! grep -q "^$step .*(in target 'YEN' " "$log_file"; then
+        echo "build log shows no $step step of the app: $log_file"
+    fi
+}
+
+run_concurrency_log_gate() {
+    local log_file="$1" incremental="$2"
+    local findings
+
+    findings=$(unread_log_finding "$log_file" SwiftCompile "$incremental")
+    if [ -n "$findings" ]; then
+        evaluate_gate_findings "macOS concurrency diagnostics" "$findings"
+        return $?
+    fi
+
+    findings=$(grep -E "warning:.*(main actor-isolated|nonisolated context|Sendable|global actor|asynchronous alternative function)" "$log_file" || true)
+
+    evaluate_gate_findings "macOS concurrency diagnostics" "$findings"
+}
+
+run_app_intents_log_gate() {
+    local log_file="$1" incremental="$2"
+    local findings
+    local app_intents_warnings=""
+    local metadata_dir="$3/Contents/Resources/Metadata.appintents"
+
+    findings=$(unread_log_finding "$log_file" ExtractAppIntentsMetadata "$incremental")
+    if [ -n "$findings" ]; then
+        evaluate_gate_findings "App Intents build diagnostics" "$findings"
+        return $?
+    fi
+
+    if [ ! -d "$metadata_dir" ]; then
+        findings=$(append_finding "$findings" "App Intents metadata bundle missing: $metadata_dir")
+    fi
+
+    app_intents_warnings=$(grep -E "warning:.*Metadata extraction skipped.*AppIntents.framework dependency found|Sources/Features/App Intents/.*(warning:|error:)" "$log_file" || true)
+    if [ -n "$app_intents_warnings" ]; then
+        findings=$(append_finding "$findings" "$app_intents_warnings")
+    fi
+
+    evaluate_gate_findings "App Intents build diagnostics" "$findings"
+}
+
+# yen_build_host <work> [--incremental] [54-tracked-build.ts options]: build the
+# host, ReleaseLocal, on the engine built in this tree, set YEN_HOST_BUILD_LOG
+# to the xcodebuild log, and stop on a warning that the 2 log gates name. Only a
+# build that never ships passes --incremental. The engine is admitted by its
+# archive members and symbols, because a library built at another path has other
+# bytes.
 yen_build_host() {
-    local work="$1" out status=0
+    local work="$1" out status=0 incremental=false
     shift
+    if [ "${1:-}" = --incremental ]; then
+        incremental=true
+        shift
+    fi
     YEN_HOST_BUILD_LOG=""
     yen_require_host_inputs || return 1
     mkdir -p "$work" || return 1
@@ -66,6 +148,8 @@ yen_build_host() {
         return 1
     fi
     YEN_HOST_BUILD_LOG="$work/logs/ReleaseLocal-build.log"
+    run_concurrency_log_gate "$YEN_HOST_BUILD_LOG" "$incremental" || return 1
+    run_app_intents_log_gate "$YEN_HOST_BUILD_LOG" "$incremental" "$work${YEN_HOST_APP#"$YEN_HOST_WORK"}" || return 1
 }
 
 # yen_app_commit_matches <app> <full commit>: the app's YENCommit stamp, the

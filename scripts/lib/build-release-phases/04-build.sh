@@ -46,30 +46,6 @@ clear_zig_build_caches() {
     rm -rf zig-cache .zig-cache .yen-zig-global-cache
 }
 
-append_finding() {
-    local existing="$1"
-    local message="$2"
-    if [ -n "$existing" ]; then
-        printf "%s\n%s" "$existing" "$message"
-    else
-        printf "%s" "$message"
-    fi
-}
-
-evaluate_gate_findings() {
-    local gate_name="$1"
-    local findings="$2"
-
-    if [ -n "$findings" ]; then
-        echo "  $gate_name gate findings:"
-        echo "$findings" | sed 's/^/    /'
-        echo "  ERROR: $gate_name gate failed"
-        return 1
-    fi
-
-    echo "  $gate_name gate passed"
-}
-
 run_app_intents_source_guardrails() {
     local findings=""
     local keybind_file="overlays/macos/Sources/Features/App Intents/KeybindIntent.swift"
@@ -86,58 +62,6 @@ run_app_intents_source_guardrails() {
     fi
 
     evaluate_gate_findings "App Intents source-compatibility" "$findings"
-}
-
-# A log without the step that a gate judges has no warning to find, so the gate
-# would pass on it. A local build compiles only what changed.
-unread_log_finding() {
-    local log_file="$1" step="$2"
-    if [ ! -f "$log_file" ]; then
-        echo "build log missing: $log_file"
-    elif ! grep -q '^\*\* BUILD SUCCEEDED \*\*' "$log_file"; then
-        echo "build log does not end in a finished build: $log_file"
-    elif [ "$LOCAL_BUILD" != true ] && ! grep -q "^$step .*(in target 'YEN' " "$log_file"; then
-        echo "build log shows no $step step of the app: $log_file"
-    fi
-}
-
-run_concurrency_log_gate() {
-    local log_file="$1"
-    local findings
-
-    findings=$(unread_log_finding "$log_file" SwiftCompile)
-    if [ -n "$findings" ]; then
-        evaluate_gate_findings "macOS concurrency diagnostics" "$findings"
-        return $?
-    fi
-
-    findings=$(grep -E "warning:.*(main actor-isolated|nonisolated context|Sendable|global actor|asynchronous alternative function)" "$log_file" || true)
-
-    evaluate_gate_findings "macOS concurrency diagnostics" "$findings"
-}
-
-run_app_intents_log_gate() {
-    local log_file="$1"
-    local findings
-    local app_intents_warnings=""
-    local metadata_dir="$YEN_HOST_APP/Contents/Resources/Metadata.appintents"
-
-    findings=$(unread_log_finding "$log_file" ExtractAppIntentsMetadata)
-    if [ -n "$findings" ]; then
-        evaluate_gate_findings "App Intents build diagnostics" "$findings"
-        return $?
-    fi
-
-    if [ ! -d "$metadata_dir" ]; then
-        findings=$(append_finding "$findings" "App Intents metadata bundle missing: $metadata_dir")
-    fi
-
-    app_intents_warnings=$(grep -E "warning:.*Metadata extraction skipped.*AppIntents.framework dependency found|Sources/Features/App Intents/.*(warning:|error:)" "$log_file" || true)
-    if [ -n "$app_intents_warnings" ]; then
-        findings=$(append_finding "$findings" "$app_intents_warnings")
-    fi
-
-    evaluate_gate_findings "App Intents build diagnostics" "$findings"
 }
 
 echo "  Running App Intents source guardrails..."
@@ -209,19 +133,11 @@ cd "$SCRIPT_DIR/.."
 
 echo ""
 echo "[7/9] Building YEN.app (yen-app/YEN.xcodeproj, ReleaseLocal)..."
-HOST_BUILD_OPTIONS=()
-if [ "$LOCAL_BUILD" != true ]; then
-    HOST_BUILD_OPTIONS+=(--clean)
+HOST_BUILD_OPTION=--clean
+if [ "$LOCAL_BUILD" = true ]; then
+    HOST_BUILD_OPTION=--incremental
 fi
-if ! yen_build_host "$YEN_HOST_WORK" "${HOST_BUILD_OPTIONS[@]}"; then
-    exit 1
-fi
-
-echo "  Running post-build diagnostics preflight..."
-if ! run_concurrency_log_gate "$YEN_HOST_BUILD_LOG"; then
-    exit 1
-fi
-if ! run_app_intents_log_gate "$YEN_HOST_BUILD_LOG"; then
+if ! yen_build_host "$YEN_HOST_WORK" "$HOST_BUILD_OPTION"; then
     exit 1
 fi
 

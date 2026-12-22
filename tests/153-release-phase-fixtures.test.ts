@@ -306,18 +306,11 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			}
 		}));
 
-	/** Lines that each whole log of a clean app build holds. */
-	const compiled =
-		"SwiftCompile normal arm64 /src/A.swift (in target 'YEN' from project 'YEN')";
-	const extracted =
-		"ExtractAppIntentsMetadata (in target 'YEN' from project 'YEN')";
-	const ended = "** BUILD SUCCEEDED **";
-
-	/** Run the build phase of a real build-release.sh whose app build leaves this log; null leaves none. */
-	function buildWithLog(
+	/** Run the build phase of a real build-release.sh whose host build exits with this status. */
+	function buildWithHost(
 		root: string,
-		log: string | null,
-		mode: "--build-only" | "--local" = "--build-only",
+		mode: "--build-only" | "--local",
+		hostStatus: number,
 	) {
 		installOrchestrator(root, mode === "--local");
 		const phase = (name: string) =>
@@ -326,12 +319,13 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			phase("03-overlays.sh"),
 			`${readFileSync(phase("03-overlays.sh"), "utf8")}
 VERSION=2.000 VERSION_SEMVER=2.0.0
-YEN_HOST_WORK="$REPO_ROOT/work" YEN_HOST_APP="$REPO_ROOT/YEN.app"
+source "${join(repoRoot, "scripts/lib/host-app.sh")}"
+YEN_HOST_WORK="$REPO_ROOT/work"
 zip_notify() { :; }
 setup_zig_sdk_workaround() { :; }
 teardown_zig_sdk_workaround() { :; }
 yen_build_engine() { :; }
-yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
+yen_build_host() { shift; echo "host build: $*"; return ${hostStatus}; }
 `,
 		);
 		write(
@@ -340,9 +334,6 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 		);
 		const intents = "macos/Sources/Features/App Intents";
 		mkdirSync(join(root, "yen-terminal/ghostty"), { recursive: true });
-		mkdirSync(join(root, "YEN.app/Contents/Resources/Metadata.appintents"), {
-			recursive: true,
-		});
 		for (const name of ["KeybindIntent", "GetTerminalDetailsIntent"])
 			write(
 				join(root, `yen-terminal/overlays/${intents}/${name}.swift`),
@@ -351,102 +342,27 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 					"utf8",
 				),
 			);
-		if (log !== null) write(join(root, "build.log"), log);
 		return shell(
 			root,
 			`bash yen-terminal/customizations/build-release.sh ${mode}`,
 		);
 	}
-	test("the build goes on after an app log without a warning that the gates name", () =>
-		fixture((root) => {
-			const result = buildWithLog(
-				root,
-				`${compiled}\n/src/A.swift:1:2: warning: 'onChange' was deprecated in macOS 14.0\n${extracted}\n${ended}\n`,
-			);
-			expect(result.stdout).toContain(
-				"macOS concurrency diagnostics gate passed",
-			);
-			expect(result.stdout).toContain(
-				"App Intents build diagnostics gate passed",
-			);
-			expect(result.stdout).toContain("phase=06-package.sh");
-			expect(result.status, result.stderr).toBe(0);
-		}));
-
 	test.each([
-		[
-			"macOS concurrency diagnostics",
-			"/src/A.swift:53:62: warning: main actor-isolated static property 'x' can not be referenced from a nonisolated autoclosure",
-		],
-		[
-			"App Intents build diagnostics",
-			"appintentsmetadataprocessor[1:2] warning: Metadata extraction skipped, no AppIntents.framework dependency found",
-		],
-		[
-			"App Intents build diagnostics",
-			"/src/macos/Sources/Features/App Intents/KeybindIntent.swift:3:4: warning: 'title' is deprecated",
-		],
-	])("one warning stops the build: %s: %s", (gate, warning) =>
-		fixture((root) => {
-			const result = buildWithLog(
-				root,
-				`${compiled}\n${warning}\n${extracted}\n${ended}\n`,
-			);
-			expect(result.stdout).toContain(`    ${warning}\n`);
-			expect(result.stdout).toContain(`ERROR: ${gate} gate failed`);
-			expect(result.stdout).not.toContain("phase=05-verify.sh");
-			expect(result.status).toBe(1);
-		}),
+		["--build-only", "--clean"],
+		["--local", "--incremental"],
+	] as const)(
+		"%s builds the host with %s, and stops when that build fails",
+		(mode, option) =>
+			fixture((root) => {
+				const built = buildWithHost(root, mode, 0);
+				expect(built.stdout).toContain(`host build: ${option}\n`);
+				expect(built.stdout).toContain("phase=06-package.sh");
+				expect(built.status, built.stderr).toBe(0);
+				const failed = buildWithHost(root, mode, 1);
+				expect(failed.stdout).not.toContain("phase=05-verify.sh");
+				expect(failed.status).toBe(1);
+			}),
 	);
-
-	const noEnd = "build log does not end in a finished build: ";
-	test.each([
-		["empty", [], "macOS concurrency", noEnd],
-		[
-			"cut off before its end",
-			[compiled, extracted],
-			"macOS concurrency",
-			noEnd,
-		],
-		[
-			"without a compile step of the app",
-			[compiled.replace("target 'YEN'", "target 'Other'"), extracted, ended],
-			"macOS concurrency",
-			"build log shows no SwiftCompile step of the app: ",
-		],
-		[
-			"without the App Intents step of the app",
-			[compiled, ended],
-			"App Intents build",
-			"build log shows no ExtractAppIntentsMetadata step of the app: ",
-		],
-	])("an app log that is %s stops the build", (_, lines, gate, finding) =>
-		fixture((root) => {
-			const result = buildWithLog(root, lines.map((l) => `${l}\n`).join(""));
-			expect(result.stdout).toContain(`    ${finding}`);
-			expect(result.stdout).toContain(`ERROR: ${gate} diagnostics gate failed`);
-			expect(result.stdout).not.toContain("phase=05-verify.sh");
-			expect(result.status).toBe(1);
-		}),
-	);
-
-	test("a local build that had nothing to compile goes on, and still needs its end", () =>
-		fixture((root) => {
-			const unchanged = buildWithLog(root, `${ended}\n`, "--local");
-			expect(unchanged.stdout).toContain("phase=06-package.sh");
-			expect(unchanged.status, unchanged.stderr).toBe(0);
-			const empty = buildWithLog(root, "", "--local");
-			expect(empty.stdout).toContain(noEnd);
-			expect(empty.status).toBe(1);
-		}));
-
-	test("a build that left no app log stops", () =>
-		fixture((root) => {
-			const result = buildWithLog(root, null);
-			expect(result.stdout).toContain("build log missing: ");
-			expect(result.stdout).not.toContain("phase=05-verify.sh");
-			expect(result.status).toBe(1);
-		}));
 
 	test("a Mac without the signing key builds, and says that the key was not compared", () =>
 		fixture((root) => {

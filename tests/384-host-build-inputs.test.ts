@@ -50,7 +50,7 @@ const ended = "** BUILD SUCCEEDED **";
 function checkout(
 	bunOutput: string,
 	bunStatus = 0,
-	log = [compiled, extracted, ended],
+	log: string[] = [compiled, extracted, ended],
 ): string {
 	const dir = mkdtempSync(join(tmpdir(), "yen-host-build-"));
 	dirs.push(dir);
@@ -81,10 +81,10 @@ function bash(dir: string, script: string) {
 	});
 }
 
-function buildHost(dir: string) {
+function buildHost(dir: string, option = "--clean") {
 	return bash(
 		dir,
-		'set -eo pipefail; REPO_ROOT="$1"; source "$REPO_ROOT/scripts/lib/host-app.sh"; yen_build_host "$1/work" --clean; echo "LOG=$YEN_HOST_BUILD_LOG"',
+		`set -eo pipefail; REPO_ROOT="$1"; source "$REPO_ROOT/scripts/lib/host-app.sh"; yen_build_host "$1/work" ${option}; echo "LOG=$YEN_HOST_BUILD_LOG"`,
 	);
 }
 
@@ -142,8 +142,14 @@ describe("the host build", () => {
 });
 
 describe("the compiler warnings of the host build", () => {
-	test("a candidate build with a clean log goes on", () => {
-		const r = buildCandidate(checkout(RECEIPTS));
+	test("a candidate build goes on after a warning that the gates do not name", () => {
+		const other =
+			"/src/A.swift:1:2: warning: 'onChange' was deprecated in macOS 14.0";
+		const r = buildCandidate(
+			checkout(RECEIPTS, 0, [compiled, other, extracted, ended]),
+		);
+		expect(r.stdout).toContain("macOS concurrency diagnostics gate passed");
+		expect(r.stdout).toContain("App Intents build diagnostics gate passed");
 		expect(r.status, r.stderr).toBe(0);
 	});
 
@@ -167,6 +173,67 @@ describe("the compiler warnings of the host build", () => {
 		expect(r.stdout).toContain(`    ${warning}\n`);
 		expect(r.stdout).toContain(`ERROR: ${gate} gate failed`);
 		expect(r.status).toBe(1);
+	});
+
+	const noEnd = "build log does not end in a finished build: ";
+	test.each([
+		["empty", [], "macOS concurrency", noEnd],
+		[
+			"cut off before its end",
+			[compiled, extracted],
+			"macOS concurrency",
+			noEnd,
+		],
+		[
+			"without a compile step of the app",
+			[compiled.replace("target 'YEN'", "target 'Other'"), extracted, ended],
+			"macOS concurrency",
+			"build log shows no SwiftCompile step of the app: ",
+		],
+		[
+			"without the App Intents step of the app",
+			[compiled, ended],
+			"App Intents build",
+			"build log shows no ExtractAppIntentsMetadata step of the app: ",
+		],
+	])("an app log that is %s stops the build", (_, log, gate, finding) => {
+		const r = buildCandidate(checkout(RECEIPTS, 0, log));
+		expect(r.stdout).toContain(`    ${finding}`);
+		expect(r.stdout).toContain(`ERROR: ${gate} diagnostics gate failed`);
+		expect(r.status).toBe(1);
+	});
+
+	test("an app without App Intents metadata in the work folder that was built stops the build", () => {
+		const dir = checkout(RECEIPTS);
+		const metadata = `${dir}/work/dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources/Metadata.appintents`;
+		rmSync(metadata, { recursive: true });
+		const r = buildCandidate(dir);
+		expect(r.stdout).toContain(
+			`    App Intents metadata bundle missing: ${metadata}\n`,
+		);
+		expect(r.status).toBe(1);
+	});
+
+	test("an incremental build that had nothing to compile goes on, and still needs its end", () => {
+		const dir = checkout(RECEIPTS, 0, [ended]);
+		const unchanged = buildHost(dir, "--incremental");
+		expect(unchanged.status, unchanged.stderr).toBe(0);
+		expect(readFileSync(join(dir, "bun-called"), "utf8")).not.toContain(
+			"--incremental",
+		);
+		const empty = buildHost(checkout(RECEIPTS, 0, []), "--incremental");
+		expect(empty.stdout).toContain(noEnd);
+		expect(empty.status).toBe(1);
+	});
+
+	test("no candidate build asks for an incremental one", () => {
+		for (const rel of [
+			"scripts/rebuild/86-candidate-root.ts",
+			"scripts/rebuild/lib/candidate-root-build.ts",
+		])
+			expect(readFileSync(join(root, rel), "utf8")).not.toContain(
+				"--incremental",
+			);
 	});
 });
 
@@ -322,9 +389,6 @@ describe("the host app the release scripts name", () => {
 				'HOST_APP_HELPER="$REPO_ROOT/scripts/lib/host-app.sh"',
 			);
 			expect(prepare).toContain('source "$HOST_APP_HELPER"');
-			expect(read(`${BUILD_PHASES}/04-build.sh`)).toContain(
-				'local metadata_dir="$YEN_HOST_APP/Contents/Resources/Metadata.appintents"',
-			);
 			expect(read(`${BUILD_PHASES}/05-verify.sh`)).toContain(
 				'BUILT_APP="$YEN_HOST_APP"',
 			);
