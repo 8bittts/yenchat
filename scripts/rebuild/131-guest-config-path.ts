@@ -119,6 +119,7 @@ function runOne(forbid: string[]): void {
 		);
 	}
 	writeChecked(PATH_RECORD, text);
+	console.log(`RAN|guest-config-path|run=${PATH_RUN} deleted=${after.deleted}`);
 }
 
 function check(): void {
