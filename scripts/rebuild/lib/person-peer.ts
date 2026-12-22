@@ -161,9 +161,10 @@ esac
 exec /usr/bin/ssh -F ${this.at("ssh_config")} "$@"`,
 		);
 		// A wrapper, not a link: the CLI finds its library beside its real path.
+		// It names its home itself, so no login can show it the operator's sessions.
 		script(
 			this.at(bin, "yen"),
-			`exec ${join(this.copy.bundle, "Contents/Resources/bin/yen")} "$@"`,
+			`export HOME=${this.dir}\nexec ${join(this.copy.bundle, "Contents/Resources/bin/yen")} "$@"`,
 		);
 		writeFileSync(this.at("runs"), "");
 		writeFileSync(
