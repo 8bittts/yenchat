@@ -65,6 +65,7 @@ import {
 	layoutOf,
 	type RootLayout,
 	reachableFromHomebrew,
+	removalRefusals,
 	removeRoot,
 	rootEnv,
 	rootIn,
@@ -116,7 +117,7 @@ import {
 import { DISK_FLOOR_KB, diskFreeKb } from "./lib/disk-guard";
 import { codeDifferences } from "./lib/engine-code";
 import { writeOrCheck } from "./lib/exit-data";
-import { argValue, mustRun, REPO_ROOT } from "./lib/host";
+import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 import {
 	hostInputs,
 	packagedFindings,
@@ -590,9 +591,8 @@ export function buildInCandidateRoot<T>(
 // ---------------------------------------------------------------- modes
 
 function prepare(): { layout: RootLayout; canonical: string } {
-	const workArg = argValue("--work");
-	if (!workArg) throw new Error("--work is required");
-	const work = realpathSync(workArg);
+	const workArg = argValue("--work") ?? "";
+	const work = checkWorkDir(workArg);
 	const canonical = canonicalCheckout();
 	const where = [
 		...rootLocationFindings(rootIn(work, NAME), [
@@ -813,7 +813,7 @@ export function packBundle(
 }
 
 function packMode(keep: string): void {
-	const work = realpathSync(argValue("--work") ?? "");
+	const work = checkWorkDir(argValue("--work"));
 	const record = JSON.parse(
 		readFileSync(join(REPO_ROOT, CANDIDATE_RECORD), "utf8"),
 	) as PackReceipt;
@@ -843,13 +843,15 @@ export function removeCandidateRoot(
 	unregister: Unregister = unregisterUnder,
 ): number {
 	const root = rootIn(work, NAME);
+	const refusals = removalRefusals(work, NAME, root);
+	if (refusals.length > 0) throw new Error(refusals.join("; "));
 	const removed = unregister(root).length;
 	removeRoot(work, NAME, root);
 	return removed;
 }
 
 function removeMode(): void {
-	const work = realpathSync(argValue("--work") ?? "");
+	const work = checkWorkDir(argValue("--work"));
 	const root = rootIn(work, NAME);
 	const kb = Number(
 		mustRun("/usr/bin/du", ["-sk", root]).trim().split(/\s+/)[0],
