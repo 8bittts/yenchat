@@ -109,8 +109,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
 #if DEBUG
-    /// What a close does with the window's views. The memory benchmark and the
-    /// lifecycle tests compare the two.
+    /// What a close does with the window's views. The memory benchmark compares
+    /// the two.
     enum CloseMemoryMode {
         case releaseWindowGraph
         case retainWindowGraph
