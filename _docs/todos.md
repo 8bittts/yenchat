@@ -308,3 +308,10 @@ Reopen it when one of these is true:
 
 A switch takes two releases: the first ships both entries and keeps the default, and a later one changes the default, so that a rollback of one release keeps every session working.
 Before the default changes, prove that the new zmx and the previous release's zmx work together in both directions, and that the SSH helper does not treat a host prepared for `xterm-yen` as ready.
+
+### Move the local `yen-tunes/` folder out of the checkout
+
+The operator's checkout still holds a `yen-tunes/` folder from the retired music pipeline ([00-foundation.md](00-foundation.md#timeline)).
+It is a large local media folder that git excludes, so it is in no clone.
+The operator chose to leave it in place for now.
+When this becomes active, move the folder to a location outside this repository's directory.

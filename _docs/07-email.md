@@ -12,7 +12,7 @@ The desktop app and the website send no email.
 - Replies go out through Gmail "Send mail as" over Resend SMTP: `smtp.resend.com`, port `587`, user `resend`, a Resend API key as password, TLS.
   A typo'd `smtp.<domain>` host is the usual failure.
 - This works only while `yen.chat` is a verified Resend domain; its DKIM, SPF, return-path (`send.yen.chat`), and `mail.yen.chat -> send.forge.rmta.net` CNAME records stay DNS-only in Cloudflare.
-- `deathnote.ai` and `zoe.date` use the same setup, documented in their own repos; the cross-repo BIMI rollout state — which domains carry a live record and which still wait on DMARC enforcement — is owned by the fleet reference [`8leeai/_global/cloudflare.md`](https://github.com/8bittts/8leeai/blob/main/_global/cloudflare.md), section "BIMI", and this document owns only `yen.chat`'s record.
+- `deathnote.ai` uses the same setup, documented in its own repo; the cross-repo BIMI rollout state — which domains carry a live record and which still wait on DMARC enforcement — is owned by the fleet reference [`8leeai/_global/cloudflare.md`](https://github.com/8bittts/8leeai/blob/main/_global/cloudflare.md), section "BIMI", and this document owns only `yen.chat`'s record.
 
 ## BIMI
 

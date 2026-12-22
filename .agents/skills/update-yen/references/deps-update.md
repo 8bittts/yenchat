@@ -1,6 +1,6 @@
 # Dependency Update (Steps D1 to D6)
 
-The deps phase keeps YEN's Bun packages and the vendored Sparkle framework current.
+The deps phase keeps YEN's Bun packages, the Sparkle tools in `tools/sparkle/` and the app's Sparkle package current.
 It runs first in full mode, before the vendor phase, and it is the only updater for them: `/update-projs` does not cover yenchat.
 It never touches `yen-terminal/ghostty/` or anything in `scripts/lib/vendor-manifest.sh`; those belong to the vendor phase.
 
@@ -38,6 +38,7 @@ bun --version
 bunx npm-check-updates > "$T/yen-deps-ncu.out" 2>&1; echo "$?" > "$T/yen-deps-ncu.out.code"
 bun audit > "$T/yen-deps-audit.out" 2>&1; echo "$?" > "$T/yen-deps-audit.out.code"
 grep '^sparkle_version=' tools/sparkle/VERSION
+grep '"version" : "' yen-app/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 gh api repos/sparkle-project/Sparkle/releases/latest --jq '.tag_name'
 ```
 
@@ -45,8 +46,8 @@ gh api repos/sparkle-project/Sparkle/releases/latest --jq '.tag_name'
 - Ignore the `bun` row in the ncu output; it is the `packageManager` field.
 - `ncu` reads only declared dependencies, so `bun audit` is the receipt for the whole tree. Any finding counts as an update.
 - A `FetchError`, `ECONNRESET` or `ConnectionRefused` line makes that output incomplete even at exit 0. Re-run it before calling the result current.
-- Print `Sparkle: local=<ver> latest=<ver>`. An empty `latest` is lost coverage, never "already latest". Use `releases/latest`, which excludes prereleases; a beta tag is never a target.
-- `workstreams/**` are nested checkouts, not manifests to update.
+- Print `Sparkle: tools=<ver> app=<ver> latest=<ver>`; the tools and the app hold separate copies, and either one behind counts as an update. An empty `latest` is lost coverage, never "already latest". Use `releases/latest`, which excludes prereleases; a beta tag is never a target.
+- `.worktrees/**` are nested checkouts, not manifests to update.
 
 **No-update path.** When nothing is outdated, the audit is clean, `packageManager` matches and Sparkle is current, record DP-01 to DP-03, skip Steps D3 to D6, and go to Step V1.
 
@@ -74,16 +75,25 @@ bun install
 ```
 
 - Add a `--reject <pkg>` only for a major held at Step D5.
-- Read the whole `overrides` block in `package.json` before installing. Each entry must equal its declared version or be a documented security pin in `_docs/04-security.md`; remove any other pin.
+- When `package.json` has an `overrides` block, each entry must equal its declared version or be a documented security pin in `_docs/04-security.md`; remove any other pin.
 - When `bun audit` still reports a finding, run `bun audit fix`, then `bun audit` again until it prints `No vulnerabilities found`. Confirm with `git diff package.json bun.lock`: it can also rewrite an exact pin. Never run `bun audit fix --latest`.
 - If `@biomejs/biome` moved, run `bunx biome migrate --write`, then `bunx biome format --write .` until a pass changes nothing.
 
-**Sparkle 2.x patch or minor.**
+**Sparkle tools, 2.x patch or minor.**
+They sign the feed and make the deltas; the app does not link them.
 
 1. Download `Sparkle-<version>.tar.xz` from the GitHub release, never a SwiftPM artifact.
 2. Replace `tools/sparkle/Sparkle.framework` and `tools/sparkle/bin/`. Copy the whole `Versions/B/` tree, including `Updater.app`, `Autoupdate` and both `XPCServices/*.xpc`, and restore the top-level framework symlinks onto `Versions/Current/<name>`.
 3. Refresh every field in `tools/sparkle/VERSION`; `sparkle_binary_sha256` is `shasum -a 256 tools/sparkle/Sparkle.framework/Versions/B/Sparkle`.
-4. Confirm each `required_paths` entry in `VERSION` exists. The release cut's Step 5 build is the compile gate for the new framework.
+4. Confirm each `required_paths` entry in `VERSION` exists.
+
+**The app's Sparkle package, 2.x patch or minor.**
+
+1. Set the version of `XCRemoteSwiftPackageReference` in `scripts/rebuild/lib/tracked-project.ts`, then run `bun scripts/rebuild/53-tracked-host.ts --write`.
+2. Set the version and the revision of its release tag in the project's `Package.resolved`.
+3. Run `bun scripts/gen-sparkle-pins.ts` and `bun scripts/gen-third-party-notices.ts`.
+4. For a security release, raise `SPARKLE_RUNTIME_FLOOR` in `scripts/lib/sparkle-runtime-floor.sh` and `tests/123` together.
+5. Run `bun test tests/251-release-app-contents.test.ts tests/171-third-party-notices.test.ts`; the release cut's Step 5 build is the compile gate.
 
 ## Step D5. Gates
 
@@ -101,7 +111,7 @@ Run the repo `AGENTS.md` Required Gates, with the full output in a file:
 
 ## Step D6. Commit and push
 
-- Stage only the files this phase changed (`package.json`, `bun.lock`, the CSP manifest, `tools/sparkle/`, formatter output), never `git add .`.
+- Stage only the files this phase changed (`package.json`, `bun.lock`, the CSP manifest, `tools/sparkle/`, the files the app's Sparkle steps wrote, formatter output), never `git add .`.
 - Commit as `deps: <summary of moved packages>`, with no `[deploy]` marker. The release cut ships the website with its own `[deploy]` commits.
 - Push to `origin main`. Claude Code needs `dangerouslyDisableSandbox: true` on that Bash call.
 - Restore the D1 stash. `git stash list` must show no workflow stash, and `git status --porcelain` must match what was stashed.

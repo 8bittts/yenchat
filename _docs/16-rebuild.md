@@ -84,7 +84,7 @@ The ReleaseLocal build makes the whole app bundle.
 Xcode compiles the sources and catalogs, embeds Sparkle and copies the engine resources.
 One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, the locales, the shell integration, the themes and the notices, and writes the version and commit into `Info.plist`.
 
-- The phase gives the driver a view folder with one link per path it reads (`VIEW_SOURCES` in `scripts/rebuild/lib/tracked-host.ts`), and a read of any other path fails the build.
+- The phase gives the driver a view folder with one link per path it reads (`bundle.scripts[].view` in `rebuild/tracked/project-model.json`), and a read of any other path fails the build.
 - The phase runs on every build, because Xcode refuses a second producer of one output.
 - `54` puts only the pinned host tools on `PATH` and passes `CLANG_COVERAGE_MAPPING=NO`, because the scheme's test plan otherwise turns coverage on in a plain build.
 - Xcode signs ad hoc; the Developer ID signature, notarization and the DMG belong to the release scripts.
@@ -102,7 +102,8 @@ The rule: every upstream change to a file the host took, and every addition to t
 The clone is blobless and outside the repository: `git clone --filter=blob:none https://github.com/ghostty-org/ghostty <scratch>/ghostty`.
 
 - Each disposition names the new blob or item, so a later change to the same file needs a new line.
-- Both checks start at the engine pin of `rebuild/reference.json`, which stays through a bump, so the dispositions accumulate.
+- `35` starts at the revision in the header of `rebuild/host/inherited-files.tsv`, and `36` at the engine pin of `rebuild/reference.json`.
+  Neither check moves its start, so the dispositions accumulate.
 - A `take` or `adapt` may be the maintainer's decision; a `skip`, an `opt-out` and every surface addition are the operator's.
 - `pending` records that the operator was asked and deferred; it also needs a [todos.md](todos.md) item, and the next run asks again.
 - `35 --template` prints the missing lines.
@@ -124,8 +125,8 @@ The candidate is the build that the guest runs judge before a release.
 - The inputs folder holds exactly `engine.tar.gz`, whose digest `rebuild/build/declared-inputs.json` declares (`24`).
 - Each vendored tool must have the digest of the commit's `yen-terminal/.<tool>-baseline`.
 - `CANDIDATE_TOOLCHAIN` in `scripts/rebuild/lib/candidate-root-build.ts` pins Zig, Xcode and the SDK, and any other version builds nothing.
-- `rebuild/build/candidate/host-tools-trace.json` pins `git`, `msgfmt`, `msgunfmt`, `node` and `python3` by path and digest.
-  A Homebrew or macOS update makes it stale; write it again with `--trace-tools`.
+- `rebuild/build/candidate/host-tools-trace.json` pins `git`, `msgfmt`, `msgunfmt`, `node` and `python3` by path, digest and version.
+  A tool that moved to another path still counts when its digest and version are equal; after any other change, write the file again with `--trace-tools`.
 - `--pack` writes the app and its dSYMs as 2 archives and the record `pack.json`.
   A rebuild does not give the same bytes, so keep the archives outside temporary storage.
 - `--remove` deletes the root and its LaunchServices records.
@@ -300,7 +301,7 @@ The site build does not read the folder.
 - `check` is `automated`, `signed-app`, `hardware` or `human`.
 - An ID is the set's prefix and a key that never moves, and a retired ID is never used again.
 - Every file is canonical: sorted keys and sorted rows, so equal data has equal bytes.
-- A generated row changes only through its generator; an authored set changes by hand, and `41 --format` puts it back in canonical form.
+- A generated row changes only through its generator; an authored set changes by hand, and `41 --format` puts the authored `entry-*` sets back in canonical form.
 
 `rebuild/reference.json` pins the release, commits, engine, vendored tools and toolchain that the records compare with.
 It changes on purpose (`01`, then `02`), never as part of a vendor bump, and each digest in it needs a new `.gitleaksignore` entry.
@@ -425,9 +426,8 @@ A gate that reads a path in `yen-terminal/ghostty/` or `yen-terminal/customizati
 
 ## Upgrade from 1.313
 
-The floor: an upgrade accepts the state, config and live sessions of 1.313 and every later release, and nothing older.
-That floor bounds the installs a run starts from.
-What `2.000` promises such a user is narrower: the update installs and the app runs ([Decisions](00-foundation.md#decisions)).
+An upgrade run starts from an install of 1.313, and no run starts from an older release.
+`2.000` promises such a user one thing: the update installs and the app runs ([Decisions](00-foundation.md#decisions)).
 
 `62` builds the synthetic 1.313 home that the guest runs start from, twice, and requires equal digests.
 Every value in it is invented.
@@ -579,18 +579,12 @@ Every guest run takes the same arguments, written `<guest arguments>` in this do
 - `--run` makes the clone, runs the steps, deletes the clone and writes one record.
 - `--check` judges the committed records offline, and a script that owns rows writes them when it runs with neither flag.
 - A record of another candidate than `signed.json` names does not count, so every candidate record is run again after a new signed build.
-- Each family has a control that breaks its facts on purpose, and a control that passes is a finding.
+- The runs of `99`, `101`, `104`, `105`, `106` and `119` have controls that break their facts on purpose, and a control that passes is a finding.
 - A record holds no host name, user name, home path, address or password, and its generator refuses one that does.
   `119` replaces those that its test names quote, because the tests make them up.
 - A loaded host slows a guest, so repeat a failed run on a quiet host before you believe it.
 
-`28-guest-run.ts` is the plain run: it installs one app from a verified DMG, or a `54` build with `--built`, launches it on a fixture home, and records the files, keys, processes, sockets and windows it left.
-`--probe <name>` runs one small case instead (`PROBES` and `APP_PROBES` in `lib/guest-run.ts`).
-
-```bash
-bun scripts/rebuild/28-guest-run.ts <guest arguments> --run-id <id> --fixture fresh|current --sessions on|off
-bun scripts/rebuild/28-guest-run.ts <guest arguments> --run-id <id> --probe <name> [--built <54 work folder>]
-```
+`28-guest-run.ts` holds the steps that the guest runs share, such as the clone, the pushes, the install and the deletion, and it has no command of its own.
 
 ### One command for every guest record
 
@@ -601,7 +595,7 @@ nohup caffeinate -i -s bun scripts/rebuild/123-guest-queue.ts <guest arguments> 
 bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ```
 
-- The order is `99`, `104`, `105`, `106`, `13`, `102`, `101`, `119`, `100`, `12`, `103`, then the judges; the run tables of the generators give the runs.
+- The order is `99`, `104`, `105`, `106`, `13`, `102`, `101`, `119`, `100`, `12`, `98`, `103`, then the judges; the run tables of the generators give the runs.
 - `--release` is the unpacked signed copy, which `101` needs beside the verify copy.
 - It refuses to start, before any ssh, when the tar is not the one in the committed `signed.json`, this tree's host inputs have changed, or a copy is of another commit.
 - Before each guest run it waits for 2 load readings in a row under 8, a minute apart, and the step fails after an hour without them.
@@ -762,7 +756,7 @@ bun scripts/rebuild/98-guest-config.ts --check
 ### Session contracts and faults in the guest
 
 `99` runs one plan of `lib/guest-sessions-plan.ts` per clone, and `SESSION_RUNS` there names them all.
-The families are `contracts`, `relaunch`, `faults`, `interrupt`, `limit`, `ops`, `loopback`, `reaper`, `build`, `cli`, `names` and `rollback`.
+The families are `contracts`, `relaunch`, `faults`, `interrupt`, `limit`, `ops`, `loopback`, `reaper`, `build` and `cli`.
 The expected values come from [01-architecture.md](01-architecture.md), never from the candidate.
 `AWAITING` names each declared run that has no record, with its reason, and any other missing record fails.
 A time in a record is an observation of one run, not a budget.
@@ -770,12 +764,6 @@ A time in a record is an observation of one run, not a budget.
 #### Session operations in the guest
 
 The `ops` runs cover a split and a new tab, an undone close, a close, a close then a quit, a session that ends while no app runs, the owner record, the reaper with sessions off, and a socket path past the limit.
-
-#### zmx protocol versions
-
-Old and new zmx protocol versions are closed by a decision made under the operator's delegation, not by a run.
-The floor in [Upgrade from 1.313](#upgrade-from-1313) accepts no release older than 1.313, whose zmx is already v1.0.2.
-So no supported upgrade source holds a session of the older protocol, and no older DMG is pinned for a run.
 
 #### Panes
 
@@ -844,7 +832,3 @@ A run at a 1 minute load average above 60 writes no record and prints `VOID|offl
 bun scripts/rebuild/100-offline-matrix.ts --run --work <empty dir>
 bun scripts/rebuild/100-offline-matrix.ts --check
 ```
-
-## VT core replay
-
-No script compares 2 terminal cores; the app's own replies are what a program in a pane sees.

@@ -5,7 +5,7 @@ import { delimiter, dirname, join, relative } from "node:path";
 import { createCliTemp } from "./fixtures/cli-temp";
 
 // A test process must never write into the home directory of whoever runs the
-// suite: the real `gh`, `npm` and `go` write device ids, logs and telemetry
+// suite: the real `gh` and `npm` write device ids, logs and telemetry
 // under `$HOME`. Each case below runs a command the suite runs, with the environment
 // every test file inherits, and points `HOME` at an empty directory so any
 // write that still resolves through `$HOME` lands where this test can see it.
@@ -26,7 +26,6 @@ function filesUnder(root: string): string[] {
 
 function createProject(): string {
 	const project = cliTemp("yen-home-isolation-project-");
-	writeFileSync(join(project, "go.mod"), "module example.com/x\n\ngo 1.22\n");
 	writeFileSync(
 		join(project, "package.json"),
 		JSON.stringify({ name: "x", private: true, scripts: { test: "true" } }),
@@ -57,13 +56,11 @@ function runWithScratchHome(
 }
 
 describe("test processes leave the home directory untouched", () => {
-	test("gh, npm and the Go tools on the test PATH write nothing under HOME", () => {
+	test("gh and npm on the test PATH write nothing under HOME", () => {
 		const project = createProject();
 		const probes: [string, string[]][] = [
 			["gh", ["pr", "view", "--json", "number"]],
 			["npm", ["run", "-s", "test"]],
-			["go", ["version"]],
-			["gofmt", ["-l", project]],
 		];
 		const writes: Record<string, string[]> = {};
 		const expected: Record<string, string[]> = {};

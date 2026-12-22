@@ -2,6 +2,9 @@
 
 The audit decides whether upstream changes break YEN's customizations. Record one `LAYER n: <finding>` line per layer in `$AUDIT_LOG` as you go; `verify-audit-layers.sh` fails closed without them.
 
+The audit reads the vendored files and never changes them.
+Do not re-sign a binary under `yen-terminal/customizations/vendor/`: a new signature changes the bytes, so the digest no longer equals the baseline's `output_sha256`.
+
 ## Layer 1: Overlay Health (Ghostty only)
 
 **Question:** did every engine patch apply, and does a second run of `prepare-engine.sh` change nothing?
@@ -67,9 +70,9 @@ If the range touched AppKit input routing, review the current source explicitly:
 /usr/bin/grep -Rnw 'hitTest\|locationInWindow\|addLocalMonitorForEvents\|mouseDown\|mouseUp\|firstResponder\|becomeFirstResponder' $HOME/Documents/yenchat/yen-terminal/ghostty/macos/Sources 2>/dev/null | head -40
 ```
 
-Confirm before continuing: every `NSPoint` is used in the coordinate space it was converted for; descendant hits inside a pane still belong to that pane; sibling overlays above a pane do not steal ownership unless intended; targeted coverage exists (`yen-terminal/overlays/macos/Tests/Splits/SplitFocusClickHitTestingTests.swift`, `tests/45-overlay-patching.test.ts`). Treat any change here as P1: the split-focus regression that motivated this check came from upstream reusing a surface-local point with `window.contentView.hitTest(...)`.
+Confirm before continuing: every `NSPoint` is used in the coordinate space it was converted for; descendant hits inside a pane still belong to that pane; sibling overlays above a pane do not steal ownership unless intended; targeted coverage exists (`yen-terminal/overlays/macos/Tests/Splits/SplitFocusClickHitTestingTests.swift`, `tests/45-overlay-patching.test.ts`). Treat any change here as P1.
 
-New command-palette actions merge into `TerminalCommandPaletteCatalog.swift`; preserve the overlay's `actionCatalog` / `PaletteActionDescriptor` groupings.
+A new engine action appears in the command palette by itself; `YEN.Command.unsupportedActionKeys` hides one that the Mac app does not support.
 
 ### Feature baseline (both upstream projects)
 
@@ -127,7 +130,7 @@ It never adopts or opts out for the operator.
 #### Tracked-host upstream checks
 
 The tracked host copies upstream files instead of regenerating them, so no upstream change reaches it by itself.
-Two checks list what this bump changed against the engine pin of `rebuild/reference.json`; their dispositions accumulate, so a file or item decided in an earlier run needs no new line unless upstream changed it again.
+Two checks list what upstream changed since the revision the host took its files from; their dispositions accumulate, so a file or item decided in an earlier run needs no new line unless upstream changed it again.
 `_docs/16-rebuild.md` → Upstream tracking for the tracked host owns the rules.
 
 ```bash
@@ -144,7 +147,7 @@ bun scripts/rebuild/36-upstream-surface.ts --ghostty-repo "$CLONE" --to "$NEW"
 3. Removals and changed defaults. Each `REMOVED|` and `CHANGED|` line needs no disposition; read it as Layer 4 evidence for a removed feature or a changed default.
 4. Rerun both commands until each ends with a `RAN|` line, append those two lines to `$AUDIT_LOG`, and stage both dispositions files with the vendor commit.
 
-Never pass `--from`: both checks start at the revision `rebuild/host/inherited-files.tsv` pins.
+Never pass `--from`: the verifier accepts only the revision that `rebuild/host/inherited-files.tsv` pins.
 `verify-audit-layers.sh` fails a Ghostty audit without both `RAN|` lines, with a `from=` other than that revision, with a `to=` other than the baseline pin, with `findings` other than 0, or with fewer dispositions than changes.
 Delete the clone after the audit.
 
@@ -163,7 +166,7 @@ Update the release named in Ghostty Feature Baseline when `vt` moves (Layer 6).
 **Question:** what in the range can break the compile?
 
 Name it from the Layer 4 review: Swift concurrency isolation, renamed upstream APIs, new `@MainActor` requirements, Zig std renames that reach `.old`/`.new` payloads, and bool-to-enum config migrations. Coordinate and responder bugs compile cleanly, so Layer 4 is the only gate for them.
-The vendor phase runs no build. Release Step 5's clean build is the one compile in the run and the compile gate for this bump; a failure there follows the compile repair entry in `vendor-troubleshooting.md`.
+The vendor phase builds no app. Release Step 5's clean build is the one app build in the run and the compile gate for this bump; a failure there follows the compile repair entry in `vendor-troubleshooting.md`.
 
 ## Layer 6: Decision and Documentation
 
@@ -189,7 +192,7 @@ Re-run `bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.
 
 ## Binary and Source-Built Vendors (Layers 3-6)
 
-- **Yazi:** `for f in $HOME/Documents/yenchat/yen-terminal/customizations/yazi-config/plugins/*/*.lua; do luac -p "$f"; done`; `bun test tests/35-yazi-config.test.ts tests/365-yazi-extract-helper.test.ts tests/438-file-browser-external-calls.test.ts`; `$HOME/Documents/yenchat/yen-terminal/customizations/vendor/yazi/yazi --version`; YEN bundles no `ya`, `fd`, `rg`, `fzf`, `zoxide`, ImageMagick, mediainfo or exiftool, so read the release's preset `yazi-default.toml`, `keymap-default.toml` and `yazi-plugin/preset/plugins/*.lua` for every opener, key, previewer and preloader that starts a program outside macOS and the bundle, override each one in YEN's `yazi.toml` or `keymap.toml`, and update the preset lists in `tests/438` (today `play` and `reveal` are `open` only, `download` and `trash` are empty, `extract` runs `yen-yazi-extract`, AVIF, HEIC, JPEG XL and font previews use `file`, and `s` and `S` run `search-guard`); if upstream adds a native `<S-Enter>` binding, re-evaluate YEN's terminal-level Shift+Enter mapping.
+- **Yazi:** `for f in $HOME/Documents/yenchat/yen-terminal/customizations/yazi-config/plugins/*/*.lua; do luac -p "$f"; done`; `bun test tests/35-yazi-config.test.ts tests/365-yazi-extract-helper.test.ts tests/438-file-browser-external-calls.test.ts`; `$HOME/Documents/yenchat/yen-terminal/customizations/vendor/yazi/yazi --version`; YEN bundles no `ya`, `fd`, `rg`, `fzf`, `zoxide`, ImageMagick, mediainfo or exiftool, so read the release's preset `yazi-default.toml`, `keymap-default.toml` and `yazi-plugin/preset/plugins/*.lua` for every opener, key, previewer and preloader that starts a program outside macOS and the bundle, override each one in YEN's `yazi.toml` or `keymap.toml`, and update the preset lists in `tests/438` (today `play` and `reveal` are `open` only, `download` and `trash` are empty, `extract` runs `yen-yazi-extract`, AVIF, HEIC, JPEG XL and font previews use `file`, and `s` and `S` run `search-guard`); Yazi's `<S-Enter>` binding stays unreachable, because YEN sends `\r` for Shift + Enter.
 - **zmx:** the flags and output formats YEN's session code reads are unchanged; `lipo -archs` prints exactly `arm64` (the scripts enforce it).
 - Read the upstream release notes for the new version and record the impact in the audit log.
 
@@ -197,7 +200,7 @@ Re-run `bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.
 
 | Check ID | Description | Command |
 |----------|-------------|---------|
-| VA-01 | A second preparation changes nothing (`0 applied`) | `bash $HOME/Documents/yenchat/yen-terminal/prepare-engine.sh` |
+| VA-01 | A second preparation changes nothing (`0 applied`) | `bash $HOME/Documents/yenchat/yen-terminal/prepare-engine.sh 2>&1 \| /usr/bin/grep 'Engine patches: 0 applied'` |
 | VA-02 | Vendor-output suites pass: engine preparation, baselines and build inputs, license notice | `cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts` |
 | VA-03 | Branding clean, with a `result=PASS` receipt | `bash $HOME/Documents/yenchat/scripts/04-verify-branding.sh` |
 | VA-04 | Every required layer has a recorded finding | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-audit-layers.sh <vendor> "$AUDIT_LOG"` |

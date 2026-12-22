@@ -18,7 +18,7 @@ bun run test:prod
   A file must not read state another file leaves behind, and a fixed port or a fixed path under the home folder is shared by every worker.
 - `bun run test:policy`: editorial and shipped-data policy gates that should not run on every default test pass.
   Documentation-copy contracts live in `tests/154-documentation-contracts.policy.ts`.
-  `tests/485-removed-names.policy.ts` fails when a command, tool or feature that YEN 2.000 removed is named in a public page or an internal document; `bun tests/fixtures/removed-names.ts` prints the same scan.
+  `tests/485-removed-names.policy.ts` fails when a command, tool or feature that YEN 2.000 removed is named in a public page or an internal document, except the ones in `EXCLUDED` of `tests/fixtures/removed-names.ts`; `bun tests/fixtures/removed-names.ts` prints the same scan.
 - `bun run test:prod`: live production probes against `https://yen.chat` and the GitHub Release it points to.
 
 ## Key Live Suites
@@ -49,14 +49,23 @@ A test that chains many CLI calls or waits on a daemon passes `CLI_SLOW_TEST_TIM
 
 A test process never holds a live provider credential.
 `bun test` skips `.env.local` but inherits the shell, and the operator shell exports `RESEND_API_KEY`; `tests/01-preload.ts` strips every credential-shaped variable before any file loads, and `tests/160-credential-strip.test.ts` asserts that strip.
-A test that needs a provider injects a fake client, and a test whose behavior depends on `new Date()` pins the clock with `setSystemTime` — guarding only the assertion still runs the side effect, which is how a Monday run once sent a real production email.
+A test that needs a provider injects a fake client, and a test whose behavior depends on `new Date()` pins the clock with `setSystemTime` — guarding only the assertion still runs the side effect.
 
 A test process never writes into the home directory of whoever runs the suite.
-`tests/01-preload.ts` creates a scratch directory and points `HISTFILE`, `GH_CONFIG_DIR` and the npm cache and user config into it, plus `YEN_IDE_STATE_DIR` and `YEN_AGENTS_STATE_DIR`, which only a 1.313 `yen` still reads.
+`tests/01-preload.ts` creates a scratch directory and points `HISTFILE`, `GH_CONFIG_DIR` and the npm cache and user config into it.
 Under `--parallel` the preload runs again for each file, so each file gets its own directory, removed after that file; without it, every file in the run shares one.
-It also puts two kinds of shim first on `PATH`: a `gh` that always fails, so a test does not reach GitHub, and Go tool wrappers that run the real tool with a scratch `HOME`, `GOTOOLCHAIN=local` and `GOPROXY=off`.
-A test that needs `gh` puts its own fake earlier on `PATH`.
-Two spawn forms look past the shims: `Bun.spawn` and `Bun.spawnSync` without `env` find the command on the `PATH` the process started with, and a login shell (`bash -lc`) reorders `PATH` through `path_helper`.
+It also puts a `gh` that always fails first on `PATH`, so a test does not reach GitHub; a test that needs `gh` puts its own fake earlier on `PATH`.
+Two spawn forms look past it: `Bun.spawn` and `Bun.spawnSync` without `env` find the command on the `PATH` the process started with, and a login shell (`bash -lc`) reorders `PATH` through `path_helper`.
 Spawn such a tool through `node:child_process` or pass `env`, and give a login-shell step a scratch `HOME`.
 The variables reach every child in every form, so a real `gh` reached that way still finds no login.
 `tests/201-test-home-isolation.test.ts` runs the tools with an empty `HOME` and fails if any file lands there.
+
+`bun test` evaluates JavaScript in UTC, while a child process it starts, such as `date` or a shell script, uses the machine's local time.
+A test that builds a date tag a shell script will resolve takes it from the same `date` command the script uses, never from `new Date()`; `dateTag()` in `tests/119-vendor-process-guardrails.test.ts` is the pattern.
+Pinning the clock does not help there, because the child never sees the pinned time.
+
+At a test's time limit Bun sends `SIGTERM` to a `spawnSync` child, so the call returns `status: null`; read that as the limit, not as the command's own result.
+Under Claude Code (`CLAUDECODE=1`) `bun test` prints failures and totals only; add `--reporter=junit --reporter-outfile=<file>` for a line and a time per test.
+
+Before removing copy or metadata from a page, search `tests/` for each removed phrase, because many guardrails assert on page source.
+The `test:prod` lane reads the live site, so a phrase removed there fails only after the next deploy.

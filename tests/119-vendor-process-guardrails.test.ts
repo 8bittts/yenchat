@@ -349,9 +349,11 @@ describe("vendor process guardrails", () => {
 			expect(doc).not.toMatch(/^\| VB-\d\d \|/m);
 		}
 		expect(skill).toContain(
-			"**One build per run.** The vendor phase never compiles.",
+			"**One build per run.** The vendor phase never builds the app;",
 		);
-		expect(skill).toContain("Release Step 5's clean build is the only compile");
+		expect(skill).toContain(
+			"Release Step 5's clean build is the only app build",
+		);
 	});
 
 	test("saved-output eval checks reject a file from an earlier run", () => {

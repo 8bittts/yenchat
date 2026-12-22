@@ -78,6 +78,7 @@ The text before and after an edit is `scripts/lib/engine-prep/patches/<edit>.old
 Each `.new` file holds the end state, and no patch may change text that another patch wrote (`tests/475`).
 Every anchor fails closed on drift.
 Retire a patch with the checklist in `.agents/skills/update-yen/references/vendor-audit.md`.
+This table and the next list only the changes with a condition to watch; the plan file and `yen-app/derivations/` hold all of them.
 
 | Patch | Anchor | Risk | Retire or watch condition |
 |-------|--------|------|---------------------------|
@@ -99,15 +100,13 @@ On that report, read the upstream change and keep the YEN change below.
 |--------|-------|------|---------------------------|
 | Split-focus hit testing | `SurfaceView_AppKit.localEventLeftMouseDown()` + `SplitFocusClickHitTesting` | MEDIUM | Upstream adopted the coordinate conversion; retire when it accepts descendant hits (`isDescendant(of:)`) |
 | Clipboard image bridge + paste routing | `NSPasteboard+Extension.swift` + `performKeyEquivalent(with:)` | MEDIUM | Images go to a private pruned temp root; `Cmd + V` routes through the resolved menu action |
-| Surface route env | `SurfaceConfiguration` init block | MEDIUM | Stamps `YEN_SURFACE_ID` for notification routing |
+| Surface route env | `SurfaceConfiguration.setRouteEnvironmentID`, called in `SurfaceView.init` | MEDIUM | Stamps `YEN_SURFACE_ID` for notification routing |
 | Command-finish managed delivery | `Ghostty.App.swift` notification helper | MEDIUM | Routes through `AppDelegate.deliverManagedSurfaceNotification(...)` |
-| Notification callback cleanup | `SurfaceView_AppKit.swift` notification scheduling | MEDIUM | Captures `self` weakly |
 | Native config ownership | `Ghostty.Config.swift` deinitializer | LOW | Retire when upstream frees the final native config directly |
 | Closed pane release | `surfaceTreeDidChange(from:to:)` and `heir(of:from:to:)` in `BaseTerminalController.swift` | MEDIUM | Hands focus to a pane that stays, ends the closed pane's focus and marks the window for saving; retire when upstream does; `ClosedPaneReleaseTests` |
 | Tab title restore invalidation | `titleOverride` didSet in `BaseTerminalController.swift` | MEDIUM | Retire if upstream dirties restorable state on rename |
 | Remote pane tab title | the title publisher's `.map` in `BaseTerminalController.focusedSurfaceDidChange(to:)` and the `titleOverride` argument in `applyTitleToWindow()` call `RemotePanes.tabTitle` | LOW | Two one-line redirects; all logic is in the overlay. A local pane's title passes through unchanged (`RemotePanesTests`) |
 | Remote pane close confirmation | `needsConfirmQuit` in `SurfaceView_AppKit.swift` and the `withConfirmation:` argument in `BaseTerminalController.yenDidCloseSurface(_:)` call `RemotePanes.closeNeedsConfirmation` | LOW | Two one-line redirects. A remote pane's process is only the local client, so closing a remote pane, tab or window never asks; a local pane keeps the engine's answer, so a mixed tab still asks for its local process. Retire if the engine learns which panes are remote. |
-| Resign-key focus deferral | `BaseTerminalController.windowDidResignKey(_:)` | MEDIUM | Defers `yen_surface_set_focus` to avoid re-entering the focus lock |
 | Horizontal titlebar tabs | Native tab accessory in `TerminalWindow.swift` and track geometry in `TitlebarTabsTahoeTerminalWindow.swift` | MEDIUM | On an AppKit update, verify selection, close and drag after resizing; the pane count and the Command reveal live in the tab accessory and find the engine's shortcut label as its only text field, so check both after an engine update. The accessory also relies on AppKit's private tab layout: the `_titleContainerView` and `_closeButton` identifiers, a tab stack that keeps a hidden view's slot (so the close button is detached by visibility priority), and a tab label drawn from `NSWindowTab.attributedTitle`; `WorkspaceTabPillTests` fails when any of these moves |
 | Native fullscreen transition guard | `Fullscreen.swift`, `TerminalController`, `BaseTerminalController` delegates | MEDIUM | Also refuses `resizeWindow` while `window.yenIsEffectivelyFullscreen`; `NativeFullscreenTransitionTests` |
 | MenuShortcutKey test access | `modifiersRawValue` in `Ghostty.MenuShortcutManager.swift` | LOW | Test-only; retire when upstream widens access |
@@ -122,13 +121,13 @@ Overlays call these upstream interfaces directly; a signature change breaks the 
 | Coupling | Caller | Breaks if |
 |----------|--------|-----------|
 | `appDelegate.yen.reloadConfig()` | `SettingsController.swift` | `Ghostty.App.reloadConfig(soft:)` changes |
-| `surfaceModel?.sendKeyEvent()`, `YEN.Input.KeyEvent` | `AppDelegate+FileBrowser.swift` | The `KeyEvent` struct or `SurfaceView` model API changes |
+| `surfaceModel?.sendKeyEvent()`, `YEN.Input.KeyEvent` | `TerminalSurfaceCommandLauncher.swift` | The `KeyEvent` struct or `SurfaceView` model API changes |
 | `MainMenu.xib` outlets | `MainMenu.xib` overlay | Upstream adds `@IBOutlet` menu items |
 | Window border hooks | `TerminalView.swift`, `TerminalViewBackgroundRuntime.swift` | Terminal view layering, window ownership, or key/fullscreen notification flow changes |
 
 ### Swift Overlay Features vs Upstream
 
-Pure YEN additions, no upstream counterpart: Dictation, Tab Sidebar, Layout Shortcuts, message toasts, Chromatic Window Border.
+Pure YEN additions with no upstream counterpart include Dictation, Tab Sidebar, Layout Shortcuts, message toasts, Chromatic Window Border.
 Upstream's only border behavior is per-surface `bell-features = border`, so the border remains overlay-only.
 
 | Feature | Upstream | Watch |
@@ -137,8 +136,7 @@ Upstream's only border behavior is per-surface `bell-features = border`, so the 
 | Command Palette | base palette | Whole-file `CommandPalette.swift` must keep symbols upstream tests reference (`CommandOptionMatch`, `filteredAndSorted`, `String.matchedIndices`) even though YEN never renders them; dropping them breaks only the test target |
 | About window | upstream window | Overridden UI |
 
-Merge new upstream palette actions into `TerminalCommandPaletteCatalog.swift` groupings each bump.
-`move_tab_to_new_window` stays out of the palette because upstream marks it GTK-only.
+A new upstream palette action appears in the palette by itself; `YEN.Command.unsupportedActionKeys` hides one that the Mac app does not support.
 
 ### Ghostty Feature Baseline
 
@@ -156,7 +154,6 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 
 | Upstream feature | Disposition | Reason |
 |------------------|-------------|--------|
-| `move_tab_to_new_window` palette action | Not applicable | Upstream marks it GTK-only |
 | `+show-config`, `+crash-report` and `+boo` as plain CLI actions | Opted out | The `+action` tiers hide or block them ([12-commands.md](12-commands.md)) |
 | Every keybind action through AppleScript `perform action` and App Intents | Opted out | YEN's action policy accepts only its allowlist ([12-commands.md](12-commands.md)) |
 | `copy-on-select = primary` as the default | Opted out | YEN's `both` also fills the system clipboard; Ghostty's value stays one config line away |
@@ -173,11 +170,11 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 | Command + Comma opens the config file | Opted out | It opens Settings, as macOS apps do; the menu still opens the config file |
 | Command + Shift + B and O unbound | Opted out | They open the tab sidebar and the file browser |
 | Preferences… menu label | Opted out | Settings and Open Configuration File name the two paths |
-| Custom app icon (`macos-icon` and its frame, colors and file keys) | Opted out | YEN ships one icon; the engine still accepts the keys, and no YEN code reads them |
+| Custom app icon (`macos-icon` and its frame, colors and file keys) | Opted out | YEN ships one icon; the engine still accepts the keys, and no YEN code acts on them |
 | Split in the menu labels | Opted out | YEN calls a split a pane; the items run the same actions |
 | Change Tab Title, Quick Terminal and Cancel or Skip Update labels | Opted out | The labels differ and the actions are the same |
 | Use as Default menu label | Opted out | Always Float on Top says what the action does |
-| AppKit's handler for Bring All to Front | Opted out | YEN's handler has the same intent; the signed-app check is in [todos.md](todos.md) |
+| AppKit's handler for Bring All to Front | Opted out | YEN's handler has the same intent |
 
 Config Default Overrides and Swift Overlay Features vs Upstream list where YEN changes a default or replaces an upstream surface with its own.
 The table holds the operator's recorded answers.
@@ -186,8 +183,7 @@ The comparison of this version of YEN with a pristine Ghostty build finds each g
 ### AppleScript Vendor Posture
 
 YEN keeps upstream's AppleScript surface branded (`YEN.sdef`, `YENScript*`) and enabled (`macos-applescript = true`), with no Settings toggle.
-The supported command set is the compatibility boundary for bumps; it is listed in `_docs/12-commands.md` → macOS AppleScript.
-`perform action` uses the same allowlist as App Intents, so layout presets, scratchpad and tab sidebar are not AppleScript API.
+The supported command set is the compatibility boundary for bumps, and [12-commands.md](12-commands.md#automation) lists it with the `perform action` allowlist.
 `yen-terminal/overlays/macos/YEN.sdef` is the one dictionary the app bundles; port an upstream change to `macos/Ghostty.sdef` into it at each bump.
 
 Shortcuts terminal queries are stricter than upstream's.
@@ -219,7 +215,7 @@ Re-check each of these when the owning file is re-synced:
 
 | Residue | Location | Why accepted |
 |---------|----------|--------------|
-| `Ghostty*.swift` filenames | `macos/Sources/YEN/` (count with `find ... -name 'Ghostty*.swift'`) | Content is branded; names keep pbxproj compatibility |
+| `Ghostty*.swift` filenames | `yen-app/inherited/macos/Sources/YEN/` | Content is branded; each name matches the upstream file it is copied from |
 | `macos-icon-ghost-color` key, "The color of the ghost" doc | `Config.zig` | Renaming breaks config compatibility; not in normal UI |
 
 ### Public Documentation Branding
@@ -243,6 +239,7 @@ Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so
 | `MacOS/yen` | `binary:zig_global_cache` | Zig embeds cache paths |
 
 A new Go binary built on `tcell` or Bubble Tea will need its own entry.
+The scan runs its `strings` passes in parallel (`YEN_FINGERPRINT_SCAN_JOBS`, default the core count) and stays fail-closed: an unreadable file or a missing worker output becomes a `scan_error` or `scan_incomplete` finding, and `tests/46-artifact-fingerprint-gate.test.ts` requires the same findings with 1 job and with 6.
 
 ### Upstream Name in Text Files
 
@@ -256,9 +253,7 @@ It does not unpack a compressed file.
 | Files | Why the name is there |
 |-------|-----------------------|
 | `Notices/TerminalEngine.txt`, `Notices/ThirdPartyComponents.txt` | The copyright notice and the archive URLs of the licenses; `same_as` the tracked notices |
-| `lib/common.sh` | The path of a local build in a YEN checkout |
 | `bash-preexec.sh` | A comment in third-party code marks the engine project's change |
-| `zsh/.zshenv` | The engine's variable as a fallback, and a comment on the variable it must not use |
 
 An unreadable file, a missing, empty or malformed list, and an app with no such file fail the scan.
 `tests/251-release-app-contents.test.ts` scans the tracked sources of these files, so a new use of the name, or an entry that no source needs, fails before a build.
@@ -267,7 +262,7 @@ Remove the name from a new file instead of adding an entry, unless a license, a 
 ### Third-Party License Notices
 
 MIT and Apache-2.0 require their notice in every copy, so `YEN.app` carries one text file per bundled third-party component in `Contents/Resources/Notices/`.
-The sources are `yen-terminal/customizations/notices/*.txt`, each the upstream license file at the vendored version under a name and URL header.
+The sources are `yen-terminal/customizations/notices/*.txt`: a vendored tool's file is its upstream license at the vendored version under a name and URL header.
 The vendor baselines are the list of components: `yen-terminal/.<name>-baseline` requires `<name>.txt`, and a new vendored tool fails the build until its notice exists.
 The engine's notice is `TerminalEngine.txt`, because the fingerprint gate rejects the upstream name in a bundle path and in the code signature's resource list.
 Its text names the upstream project and copyright holder, as MIT requires, and the gate allows that only while the bundled notice equals the tracked one ([Upstream Name in Text Files](#upstream-name-in-text-files)).
@@ -282,12 +277,11 @@ The scan reads only file headers in those folders: it cannot see third-party cod
 A header that carries its own license statement, such as the GPLv3 header of a Kitty-derived script, is reported by the scan and gets no entry from this check.
 Three shell files derived from Kitty are GPLv3, and the rest of YEN is MIT.
 `LICENSE` carries that sentence.
-`BDF-app.gplv3-shell-integration-no-notice` records the 1.313 gap.
 libintl is LGPL-2.1 and linked statically; its section points to the public YEN source, the pinned upstream engine commit (`yen-terminal/.ghostty-baseline`) and the libintl archive so a user can rebuild with a modified libintl, and that pointer must stay while YEN links libintl.
 
 ### High-Priority Watch Items
 
-- **Targets.** YEN is macOS-only; upstream deleted the iOS target.
+- **Targets.** YEN is macOS-only.
   YEN ships no plug-in or embedded target; a new one needs signing in `finalize-build.sh`.
 - **Anchor discipline.** Keep each payload in `scripts/lib/engine-prep/patches/` on the canonical upstream shape; never add compatibility branches for older shapes.
 - **Whole-file overlays.** They are the most fragile overlays.
@@ -300,23 +294,22 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 - **Disposable guest.** The rebuild's reference and candidate runs launch the app under test in a Lima macOS guest with no host folder mounted, because a shared Mac does not isolate the keychain item, system privacy grants, the clipboard or ssh configuration ([16-rebuild.md](16-rebuild.md#state-isolation)).
   The guest's generated password stays inside the guest: only the guest-side commands of `18-guest-setup.ts` read it, and no command prints it, copies it to the host or logs it ([16-rebuild.md](16-rebuild.md#log-in-without-a-person)).
   A committed guest record holds no host name, user name, home path, address or password, and its generator refuses one that does ([16-rebuild.md](16-rebuild.md#reference-runs-in-the-guest)).
-- **Shell integration resources.** Bundled scripts read `YEN_RESOURCES_DIR` only and fail closed without it; never restore `GHOSTTY_RESOURCES_DIR`.
+- **Shell integration resources.** Bundled scripts read `YEN_RESOURCES_DIR` only and fail closed without it.
   Judge branding from the built `Contents/Resources/yen/shell-integration/`, not the gitignored source.
 - **Ghostty updates.** The vendor check compares the pinned commit with upstream `main`.
   The [YEN deployment target](05-infrastructure.md#requirements-and-toolchain) applies independently of Ghostty’s minimum.
 - **Exposure gaps.** Settings exposes generic title editing, not upstream's separate window/tab title actions.
-  Command palette border actions do not switch scope.
-- **Theme discovery.** Runtime themes come from `$XDG_CONFIG_HOME/yen/themes` (`~/.config/yen/themes` when unset) and bundled `Resources/yen/themes`, which holds the whole upstream collection ([02-design-system.md](02-design-system.md) → Bundling); never restore migration from `~/.yen/themes`.
+- **Theme discovery.** Runtime themes come from `$XDG_CONFIG_HOME/yen/themes` (`~/.config/yen/themes` when unset) and bundled `Resources/yen/themes`, which holds the whole upstream collection ([02-design-system.md](02-design-system.md) → Bundling).
 - **Stale verifier.** When a check fails after a bump, confirm the checked symbol did not just move in a YEN refactor before blaming upstream.
 - **zmx builds against the vendored engine.** `scripts/48-vendor-zmx.sh` points zmx's engine dependency at a clone of `yen-terminal/ghostty`, records the engine commit plus a digest of the tracked YEN inputs that shape the engine sources (`prepare-engine.sh`, `scripts/lib/engine-prep/`, the Zig overlays and the recipe itself) as `build_input_id`, and builds stripped from one fixed path so the output pin reproduces; an engine bump rebuilds zmx and re-records the pin.
   The script also patches zmx to record each session's pty path in `<UUID>.tty` (password detection) and to send soft-wrapped rows unwrapped in its attach snapshot, so a new pane can reflow early output; `tests/164-zmx-snapshot-unwrap.test.ts` runs the vendored binary and fails if a zmx bump undoes the second.
-  zmx v1.0.1 freed the caller-owned socket path with the daemon's post-fork C allocator, so every session daemon aborted with SIGABRT at shutdown; upstream f5d604e (#316) fixed it in v1.0.2.
   `tests/181-zmx-daemon-shutdown.test.ts` ends real sessions of the vendored binary and fails unless every daemon exits 0.
+  The rebuilt binary is untracked, so copy it into each other checkout whose gates must pass.
   `14-vendor.sh` compares the recorded id with `48-vendor-zmx.sh --print-input-id`, because the zmx tag alone stays current across an engine bump; `tests/119-vendor-process-guardrails.test.ts` fails when the committed id drifts from the tree.
   An edit to one of those inputs outside a vendor run lands with its own rebuild: `VENDOR_LATEST_TAG=<pinned tag> ./scripts/48-vendor-zmx.sh` keeps the zmx version and rewrites only `build_input_id` and `output_sha256` in `.zmx-baseline`.
   After a pull that changes the zmx pin, the integrity gate refuses the old local binary until `./scripts/48-vendor-zmx.sh --force` rebuilds it; the build reproduces the pinned digest.
 - **arm64-only vendors.** YEN requires macOS 27, which runs only on Apple silicon, so every vendored binary and thumbnail helper holds the arm64 slice and nothing else.
-  A baseline records `architecture=arm64`, and an output pin binds only a baseline with that value, so a baseline from the universal era does not fail a correct reinstall.
+  A baseline records `architecture=arm64`, and an output pin binds only a baseline with that value.
   `14-vendor.sh` still fails closed on a digest mismatch at the same version, so after a pull that changes a pin, reinstall with the vendor script and `--force`; the reinstall must reproduce the pinned digest.
 
 ### Fail-Closed Gate Contracts (Do Not Regress)
@@ -333,8 +326,8 @@ Contracts the receipts do not cover by themselves:
 | `10-update-ghostty.sh` | Runs `04-verify-branding.sh` before the baseline write, aborts if the verifier is missing, and restores `ghostty.backup` on failure. The `[3a/5]` structural diff runs only on a freshly downloaded tree | `tests/119` |
 | `03-verify-components.sh` | Check 10 runs the process and gate guardrail suites (`tests/46`, `119`, `120`, `123`, `124`, `127`, `145`), so they execute on a release path | Check 10 itself |
 | `40-vendor-parity-snapshot.sh` | Captures the real exit status and requires the Summary banner plus one header per manifest vendor | `tests/119` |
-| `build.zig` drift | Hard fail after `scripts/lib/normalize-overlay-buildzig.py` reverses only the documented YEN customizations (`// YEN:` comments, branded `libyen-vt` / `include/yen` / `<yen/vt.h>` literals); bypass `YEN_VENDOR_SKIP_BUILDZIG_DRIFT=1` | `tests/45`, `tests/152` |
-| Overlay pairs tripwire | `.overlay-upstream-pairs.txt` is generated from a pristine upstream tarball, never from `yen-terminal/ghostty/`. A renamed overlay names its upstream path in a third field. `overlay_pairs_check` (`scripts/lib/overlay-upstream-pairs.sh`) walks it. A missing path is not waivable; a changed hash is, with `YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1` after review. Every overlay recorded as replacing an upstream file needs a row | `tests/45`, `tests/200` |
+| `build.zig` drift | Hard fail after `scripts/lib/normalize-overlay-buildzig.py` reverses only the documented YEN customizations (`// YEN:` comments, branded `libyen-vt` / `include/yen` / `<yen/vt.h>` literals); bypass `YEN_VENDOR_SKIP_BUILDZIG_DRIFT=1` | `tests/152` |
+| Overlay pairs tripwire | `.overlay-upstream-pairs.txt` is generated from a pristine upstream tarball, never from `yen-terminal/ghostty/`. A renamed overlay names its upstream path in a third field. `overlay_pairs_check` (`scripts/lib/overlay-upstream-pairs.sh`) walks it. After review, `YEN_VENDOR_ACCEPT_OVERLAY_PAIR_LOSS=1` waives a missing path and `YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1` a changed hash. Every overlay recorded as replacing an upstream file needs a row | `tests/45`, `tests/200` |
 | `scripts/lib/engine-prep/patch-plan.py` | Each edit must match exactly the number of places its plan entry gives, or already hold its end state in all of them. A missing target, a moved anchor and a half-patched file are reported together in one run, and then no file is written | `tests/475` |
 | `scripts/lib/ghostty-paths.sh` | Declares every upstream path the branding gate guards, literal or indirect; an empty manifest returns non-zero | `tests/123` |
 | arm64-only binaries | `assert_arm64_only_binary` requires `lipo -archs` to print exactly `arm64`, before any baseline write and for every required bundled binary in `05` and `12`; `file \| grep arm64` passes a fat binary. `05` also runs `verify_bundle_arm64_only` over every Mach-O file in the bundle, with Sparkle's universal files exempt ([Bundled Binary Inventory](#bundled-binary-inventory-resourcesbin)) | `tests/123`, `tests/162` |
@@ -403,7 +396,7 @@ It runs on the built app in `build-release.sh`, before anything is signed or upl
 The project's `Package.resolved` names the package revision, `Package.swift` at that revision names the binary artifact and its SHA-256, and the artifact must have that digest.
 
 A signature changes a Mach-O file, so a pin is the digest of what `codesign` leaves alone (`scripts/release/macho-code.py`): the slice without its signature and without the load-command fields that hold the sizes of the signature and of `__LINKEDIT`.
-The package's files, the ad hoc candidate and the Developer ID signed 1.313 have the same digests.
+The package's files, an ad hoc copy and a Developer ID signed app have the same digests.
 The check fails on a changed byte, a missing slice, data between or after the slices, a missing file, an executable in the framework that no pin names, and missing or empty pins.
 The framework's other files, such as its nibs and translations, have no pin.
 
@@ -442,7 +435,7 @@ The mechanics live in [01-architecture.md](01-architecture.md) → Persistent se
   Every path that runs zmx passes `ZMX_DIR_MODE=0700`: the engine's pane (`PersistentSessions.prepare`), the app's own zmx calls (`PersistentSessions.zmxEnvironment`), and the CLI and its listing helper (`export ZMX_DIR_MODE=0700` in `yen-cli/commands/core/sessions` and `yen-cli/lib/list-pane-sessions.sh`). zmx's own default would be 0750.
 - An existing directory is repaired: `PersistentSessions.secureSocketDirectory` (run from `PersistentSessions.claim` and the reaper's sweep) and the CLI's `secure_sessions_dir` take group and other access off the directory, `logs/` and `bin/`.
   Both skip a symlink and anything the user does not own, never add a permission, and never stop a session when the repair fails.
-- Log files are 0640 and the `.zmx` and `.owner` records 0644, so the directory mode is the only thing that keeps other accounts out of them.
+- Log files are 0640 and the `.zmx` and `.owner` records 0644, so the modes of this directory and of `~/.local/state/yen` keep other accounts out of them.
 
 ### How Tailscale gates it
 
@@ -522,7 +515,6 @@ Whoever can set the app's environment, write its preferences or saved state, or 
 - A host label is display text, not identity: the ssh target and its host key are what authenticate.
   A caller with Automation permission for YEN can still open a pane that runs any command, including `ssh`, though not a labeled remote pane.
   Saved window state is validated but not authenticated, so whoever can write it as the user chooses what a restored remote pane connects to.
-- A session directory written by an older YEN stays group-readable until a YEN with the repair runs on that Mac: a persistent pane, the reaper's sweep, or any `yen sessions` command.
 - Discovery runs the first executable of `/Applications/Tailscale.app/Contents/MacOS/Tailscale`, `/usr/local/bin/tailscale` and `/opt/homebrew/bin/tailscale` (`TailscaleDiscovery.candidatePaths`), and may point it at `/var/run/tailscaled.socket`, a root-owned socket.
   Whoever can write those paths chooses what YEN runs or reads on Hosts intent.
 - `tailscale status --json` is a format Tailscale marks as subject to change ([Tailscale CLI](https://tailscale.com/kb/1080/cli)); a change shows as `.unavailable` or an empty list, never as a crash.
@@ -548,7 +540,7 @@ The run uses Claude Code’s own sign-in, and YEN reads no Claude credential; [0
 A connected Cursor API key is one generic password of YEN’s own (service `<bundle id>.token-usage`, account `cursor-plan`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).
 YEN sends it only to `https://api2.cursor.sh`, on an ephemeral session with no cache, no cookies and no redirects, and deletes it on Disconnect and on Reset All Settings.
 Cursor’s answer is untrusted input: a percentage is clamped to 0 through 100 and anything else is dropped.
-Its cache holds record identifiers, source paths, read positions, counts, local hours, working folder paths and session ids.
+The usage reader's cache holds record identifiers, source paths, read positions, counts, local hours, working folder paths and session ids.
 While the menu runs it writes `~/.local/state/yen/token-usage.json` (folder 0700, file 0600) with counts, plan readings and working folder paths for `yen usage`, and deletes it when Show Token Usage is turned off; after a quit the file keeps the last reading with its time.
 Record text never enters it.
 The Photos picker shares the selected video with YEN.

@@ -29,12 +29,12 @@ Dates are the evidence in this doc; the owner docs carry none.
   The Cursor key connection, removed on 2026-11-22 so that the menu held no credential and made no request, returns for the Cursor and Grok Bot pools, because no local file records them.
   The menu also asks Claude Code for usage in the background for the Fable bar, because Claude Code 2.1.325 stopped sending per-model limits to the statusline and refreshes its usage cache only on a fetch.
 - 2026-12-06: the operator approves rebuilding the native app as one tracked YEN app on libghostty, to replace the generated mirror and the overlay pipeline ([todos.md](todos.md)).
+  Two rules come with it: Ghostty is the feature baseline, and the rebuild admits code by acceptance row instead of porting legacy code.
+  It ships as the next major release, and its upgrade floor is 1.313, the most recent release that day.
 - 2026-12-21: the operator decides that `2.000` ships without the IDE features, so that YEN is the fastest and trimmest complete terminal on libghostty ([todos.md](todos.md)).
 - 2026-12-21: after an audit of every feature YEN adds to the engine, the operator names the further removals for `2.000` ([todos.md](todos.md)).
 - 2026-12-21: the operator decides that `2.000` is a reset with no continuity for `1.313` users beyond a working update ([todos.md](todos.md)).
 - 2026-12-21: the operator asks for one view per task: a permission is asked for in the Settings pane that owns the feature, not in a window of its own, followed by a full design review of the trimmed app ([todos.md](todos.md)).
-  Two rules come with it: Ghostty is the feature baseline, and the rebuild admits code by acceptance row instead of porting legacy code.
-  It ships as the next major release, and its upgrade floor is 1.313, the most recent release that day.
 
 ## Remote session validation
 
@@ -77,7 +77,7 @@ Dates are the evidence in this doc; the owner docs carry none.
   Peers come from the installed Tailscale CLI (`tailscale status --json`), read only while the user has asked for hosts.
   Rejected: embedding Tailscale (`tsnet`), which would put a second tailnet node and its keys inside YEN; requiring Tailscale SSH, which the Tailscale apps for macOS cannot serve; and a YEN daemon that listens on the tailnet, which would add an authentication surface of YEN's own.
 - **YEN is open source under MIT.** The repository starts from a fresh root commit; the pre-open-source history is private and never pushed to the public repository (`AGENTS.md` → Public Repository).
-  Ghostty's MIT notice stays in `LICENSE` because the overlays carry Ghostty-derived code.
+  Ghostty's MIT notice stays in `LICENSE` because the overlays and `yen-app/inherited/` carry Ghostty-derived code.
 - **No account, no telemetry.** The desktop app requires no YEN account and sends no terminal content or usage telemetry; dictation is off by default and runs only on the Mac through Apple's `SpeechAnalyzer` ([11-speech-to-text.md](11-speech-to-text.md)).
 - **Ghostty is the feature baseline.** YEN keeps every user-facing Ghostty feature on macOS unless the operator opts out, so a feature YEN lacks is in maintenance scope (Timeline, 2026-12-06).
   Each vendor audit gives every upstream Ghostty and `libghostty-vt` addition a disposition, and one table lists the opt-outs ([04-security.md](04-security.md#ghostty-feature-baseline)).
@@ -95,7 +95,7 @@ Dates are the evidence in this doc; the owner docs carry none.
 - **Native frameworks before bundled binaries.** Every bundled binary is pinned, inventoried and verified by the vendor audit ([04-security.md](04-security.md)).
 - **Deploy by subject marker.** Vercel builds only `[deploy]` in the commit subject; a marker written in a commit body once launched an unintended build ([05-infrastructure.md](05-infrastructure.md)).
 - **Releases live on GitHub Releases.** Each version is a release tagged `v<version>` on the public repository, holding the DMG, its checksum and the Sparkle deltas ([05-infrastructure.md](05-infrastructure.md)).
-- **The release cost model is settled.** Reusing a prior build for the shipping artifact, caching the SDK probe, and skipping the release's own native slice were each rejected as determinism hazards, so the vendor phase builds nothing and the release's clean build is the one compile in a run ([05-infrastructure.md](05-infrastructure.md)).
+- **The release cost model is settled.** Reusing a prior build for the shipping artifact, caching the SDK probe, and skipping the release's own native slice were each rejected as determinism hazards, so the vendor phase builds no app and the release's clean build is the one compile in a run ([05-infrastructure.md](05-infrastructure.md)).
 - **Gate receipts account for every unit.** The unit contract replaced per-incident skip markers ([04-security.md](04-security.md)).
 - **Native UI findings are verified in a running build.** The shortcut list once stayed one update behind in the running app, which no test showed because the suites exercised the derived-state model and never the view path that fed it ([09-quality.md](09-quality.md)).
 - **No download tracking.** The download database and the owner report were removed when the source went public; the site keeps Vercel Web Analytics only ([08-growth.md](08-growth.md)).

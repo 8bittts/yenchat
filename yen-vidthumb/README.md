@@ -1,7 +1,7 @@
 # yen-vidthumb
 
-Native macOS video thumbnailer for the YEN file browser. Replaces
-`ffmpeg` + `ffprobe` with an AVFoundation binary that shares
+Native macOS video thumbnailer for the YEN file browser: an AVFoundation binary
+that shares
 `yen-thumbcommon/ThumbCommon.swift` with the sibling `yen-svgthumb` /
 `yen-pdfthumb` helpers.
 
@@ -26,7 +26,7 @@ cd yen-vidthumb
 ./scripts/38-eval-vidthumb.sh
 ```
 
-There is no reference renderer (`ffmpeg`/`ffprobe` were removed), so the eval is
+There is no reference renderer, so the eval is
 **self-validating** rather than a similarity compare. It builds the helper and the
 reviewable Swift fixture generator (`make-fixtures.swift`), generates the binary
 corpus into `yen-vidthumb/fixtures/` (gitignored; only `manifest.csv` is
