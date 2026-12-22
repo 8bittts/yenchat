@@ -440,128 +440,57 @@ struct DictationPermissionStateTests {
         )
     }
 
-    @Test func hotkeyUpSynthesisTriggersWhenSpaceIsNoLongerHeldDuringRecovery() {
-        #expect(
-            DictationHotKey.shouldSynthesizeHotkeyUp(
-                isHotkeyPressed: true,
-                isSpaceKeyDown: false,
-                keyboardFlags: [.maskAlternate]
-            ) == true
-        )
-        #expect(
-            DictationHotKey.shouldSynthesizeHotkeyUp(
-                isHotkeyPressed: true,
-                isSpaceKeyDown: false,
-                keyboardFlags: []
-            ) == true
-        )
+    /// Gives the hotkey one Space or modifier event, and returns whether it keeps the
+    /// event from the focused app. The event is never posted.
+    private func send(
+        _ type: CGEventType,
+        _ modifiers: CGEventFlags,
+        isRepeat: Bool = false,
+        to hotKey: DictationHotKey
+    ) throws -> Bool {
+        let key: CGKeyCode = type == .flagsChanged ? 0x3A : 0x31
+        let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: type != .keyUp))
+        event.flags = modifiers
+        event.setIntegerValueField(.keyboardEventAutorepeat, value: isRepeat ? 1 : 0)
+        return hotKey.consumes(type, event)
     }
 
-    @Test func hotkeyEventResolutionConsumesInitialPressAndKeyRepeat() {
-        #expect(
-            DictationHotKey.hotkeyEventResolution(
-                type: .keyDown,
-                keyCode: 0x31,
-                reducedFlags: [.maskAlternate],
-                isHotkeyPressed: false
-            ) == DictationHotKey.HotkeyEventResolution(
-                shouldBeginPress: true,
-                releaseReason: nil,
-                consumeEvent: true
-            )
-        )
-        #expect(
-            DictationHotKey.hotkeyEventResolution(
-                type: .keyDown,
-                keyCode: 0x31,
-                reducedFlags: [.maskAlternate],
-                isHotkeyPressed: true
-            ) == DictationHotKey.HotkeyEventResolution(
-                shouldBeginPress: false,
-                releaseReason: nil,
-                consumeEvent: true
-            )
-        )
+    @Test func aHeldHotkeyIsOnePressAndReachesNoApp() throws {
+        let hotKey = DictationHotKey(isSpaceDown: { true })
+        #expect(try send(.keyDown, .maskAlternate, to: hotKey))
+        #expect(hotKey.isPressed)
+        #expect(try send(.keyDown, .maskAlternate, isRepeat: true, to: hotKey))
+        #expect(hotKey.isPressed)
+        #expect(try send(.keyUp, .maskAlternate, to: hotKey))
+        #expect(!hotKey.isPressed)
     }
 
-    @Test func hotkeyEventResolutionHandlesSpaceAndModifierReleaseOrdering() {
-        #expect(
-            DictationHotKey.hotkeyEventResolution(
-                type: .keyUp,
-                keyCode: 0x31,
-                reducedFlags: [.maskAlternate],
-                isHotkeyPressed: true
-            ) == DictationHotKey.HotkeyEventResolution(
-                shouldBeginPress: false,
-                releaseReason: .spaceKeyUp,
-                consumeEvent: true
-            )
-        )
-        #expect(
-            DictationHotKey.hotkeyEventResolution(
-                type: .flagsChanged,
-                keyCode: 0x3A,
-                reducedFlags: [],
-                isHotkeyPressed: true
-            ) == DictationHotKey.HotkeyEventResolution(
-                shouldBeginPress: false,
-                releaseReason: .modifierFlagsChanged,
-                consumeEvent: false
-            )
-        )
+    @Test func releasingOptionFirstEndsThePress() throws {
+        let hotKey = DictationHotKey(isSpaceDown: { true })
+        #expect(try send(.keyDown, .maskAlternate, to: hotKey))
+        #expect(try !send(.flagsChanged, [], to: hotKey))
+        #expect(!hotKey.isPressed)
     }
 
-    @Test func hotkeyTapRecoveryQueuesPressedStateOnlyForActiveChord() {
-        #expect(
-            DictationHotKey.shouldQueuePressedStateRecovery(
-                isHotkeyPressed: true
-            ) == true
-        )
-        #expect(
-            DictationHotKey.shouldQueuePressedStateRecovery(
-                isHotkeyPressed: false
-            ) == false
-        )
+    @Test(arguments: [[], .maskShift, [.maskAlternate, .maskShift], [.maskAlternate, .maskCommand]] as [CGEventFlags])
+    func spaceWithOtherModifiersReachesTheApp(modifiers: CGEventFlags) throws {
+        let hotKey = DictationHotKey(isSpaceDown: { true })
+        #expect(try !send(.keyDown, modifiers, to: hotKey))
+        #expect(try !send(.keyUp, modifiers, to: hotKey))
+        #expect(!hotKey.isPressed)
     }
 
-    @Test func hotkeyUpSynthesisIgnoresModifierDriftWhileSpaceRemainsHeld() {
-        #expect(
-            DictationHotKey.shouldSynthesizeHotkeyUp(
-                isHotkeyPressed: true,
-                isSpaceKeyDown: true,
-                keyboardFlags: [.maskAlternate, .maskShift]
-            ) == false
-        )
-    }
-
-    @Test func hotkeyUpSynthesisStaysDisabledWhileExactOptionSpaceIsStillHeld() {
-        #expect(
-            DictationHotKey.shouldSynthesizeHotkeyUp(
-                isHotkeyPressed: false,
-                isSpaceKeyDown: false,
-                keyboardFlags: []
-            ) == false
-        )
-        #expect(
-            DictationHotKey.shouldSynthesizeHotkeyUp(
-                isHotkeyPressed: true,
-                isSpaceKeyDown: true,
-                keyboardFlags: [.maskAlternate]
-            ) == false
-        )
-    }
-
-    @Test func accessibilityTrustLossEmitsHotkeyUpOnlyWhenPressWasActive() {
-        #expect(
-            DictationHotKey.shouldEmitHotkeyUpOnAccessibilityTrustLoss(
-                isHotkeyPressed: true
-            ) == true
-        )
-        #expect(
-            DictationHotKey.shouldEmitHotkeyUpOnAccessibilityTrustLoss(
-                isHotkeyPressed: false
-            ) == false
-        )
+    /// macOS turns the tap off when the main thread is slow, and the tap then misses the
+    /// release. Only a Space key that is up proves that the press is over.
+    @Test func aReleaseThatTheTapMissedEndsThePress() throws {
+        var isSpaceDown = true
+        let hotKey = DictationHotKey(isSpaceDown: { isSpaceDown })
+        #expect(try send(.keyDown, .maskAlternate, to: hotKey))
+        hotKey.endPressIfKeyUpWasLost()
+        #expect(hotKey.isPressed)
+        isSpaceDown = false
+        hotKey.endPressIfKeyUpWasLost()
+        #expect(!hotKey.isPressed)
     }
 
     @Test func restartAfterStopRequiresQueuedRestartAndPressedHotkey() {

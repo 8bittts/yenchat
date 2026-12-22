@@ -128,13 +128,10 @@ describe("dictation opt-in", () => {
 
 		const hotKey = read(hotKeyPath);
 		const hotKeyStop = body(hotKey, "    func stop()");
-		for (const call of [
-			"stopHealthMonitoring()",
-			"retryTimer?.invalidate()",
-			"stopTapResources()",
-		]) {
+		for (const call of ["healthTimer?.invalidate()", "stopTapResources()"]) {
 			expect(hotKeyStop).toContain(call);
 		}
+		expect(hotKey.match(/\bTimer\(/g) ?? []).toHaveLength(1);
 		const tapResources = body(hotKey, "private func stopTapResources()");
 		expect(tapResources).toContain("CFMachPortInvalidate(tap)");
 		expect(tapResources).toContain("CFRunLoopRemoveSource(");

@@ -509,9 +509,9 @@ final class DictationController: NSObject, NSMenuDelegate {
         SettingsController.shared.validateDictationTranslationSelectionInBackground()
     }
 
-    /// Stops what `setup()` started: the event tap with its health and retry
-    /// timers, the permission monitor, a session in progress with its timers,
-    /// the recording blink and the menu bar item.
+    /// Stops what `setup()` started: the event tap with its health timer, the
+    /// permission monitor, a session in progress with its timers, the recording
+    /// blink and the menu bar item.
     func stop() {
         guard isRunning else { return }
         isRunning = false

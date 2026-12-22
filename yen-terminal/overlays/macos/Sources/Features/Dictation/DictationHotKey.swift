@@ -1,241 +1,96 @@
 import Cocoa
 
-/// Detects Option+Space hotkey for dictation (hold to speak, release to transcribe).
+/// Detects Option + Space for dictation (hold to speak, release to transcribe).
 final class DictationHotKey {
     static let shared = DictationHotKey()
 
-    enum HotkeyReleaseReason: Equatable {
-        case spaceKeyUp
-        case modifierFlagsChanged
-
-        var logReason: String {
-            switch self {
-            case .spaceKeyUp:
-                return "space-key-up"
-            case .modifierFlagsChanged:
-                return "modifier-flags-changed"
-            }
-        }
-    }
-
-    struct HotkeyEventResolution: Equatable {
-        let shouldBeginPress: Bool
-        let releaseReason: HotkeyReleaseReason?
-        let consumeEvent: Bool
-
-        static let passthrough = Self(
-            shouldBeginPress: false,
-            releaseReason: nil,
-            consumeEvent: false
-        )
-    }
-
     var onHotkeyDown: (() -> Void)?
     var onHotkeyUp: (() -> Void)?
-    var isPressed: Bool { isHotkeyPressed }
+    private(set) var isPressed = false
 
+    private let isSpaceDown: () -> Bool
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var retryTimer: Timer?
     private var healthTimer: Timer?
-    private var isHotkeyPressed = false
-    private var pressedStateRecoveryPending = false
 
-    // Space key virtual keycode
-    private let spaceKeyCode: CGKeyCode = 0x31
-    private let permissionRetryInterval: TimeInterval = 5.0
-    private let healthCheckInterval: TimeInterval = 2.0
+    private static let spaceKeyCode: CGKeyCode = 0x31
+    private static let healthCheckInterval: TimeInterval = 2
 
-    private init() {}
+    init(
+        isSpaceDown: @escaping () -> Bool = {
+            CGEventSource.keyState(.combinedSessionState, key: DictationHotKey.spaceKeyCode)
+        }
+    ) {
+        self.isSpaceDown = isSpaceDown
+    }
 
     deinit {
         stop()
     }
 
-    /// Start listening for Option+Space hotkey.
+    /// Starts the event tap now, or as soon as the user grants Accessibility.
     func start() {
-        startHealthMonitoringIfNeeded()
-        if let tap = eventTap {
-            if !isEventTapHealthy(tap) {
-                rebuildEventTap(reason: "start-health-check")
-            } else if pressedStateRecoveryPending {
-                reconcilePressedStateWithSystemInput(reason: "start-recovery")
+        if healthTimer == nil {
+            let timer = Timer(timeInterval: Self.healthCheckInterval, repeats: true) { [weak self] _ in
+                self?.checkTap()
             }
-            return
+            timer.tolerance = 0.25
+            // Common mode, so the checks keep running during tracking loops.
+            RunLoop.main.add(timer, forMode: .common)
+            healthTimer = timer
         }
-
-        guard AXIsProcessTrusted() else {
-            startPermissionRetryTimerIfNeeded()
-            return
-        }
-
-        retryTimer?.invalidate()
-        retryTimer = nil
-
-        // Create event tap for key events
-        let eventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
-
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: CGEventMask(eventMask),
-            callback: { (proxy, type, event, refcon) -> Unmanaged<CGEvent>? in
-                guard let refcon = refcon else { return Unmanaged.passUnretained(event) }
-                let handler = Unmanaged<DictationHotKey>.fromOpaque(refcon).takeUnretainedValue()
-                return handler.handleEvent(proxy: proxy, type: type, event: event)
-            },
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
-        ) else {
-            print("DictationHotKey: Failed to create event tap, retrying in 5s")
-            startPermissionRetryTimerIfNeeded()
-            return
-        }
-
-        eventTap = tap
-        runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-
-        if let source = runLoopSource {
-            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
-            CGEvent.tapEnable(tap: tap, enable: true)
-        }
-
-        if pressedStateRecoveryPending {
-            reconcilePressedStateWithSystemInput(reason: "tap-started-recovery")
-        }
+        checkTap()
     }
 
-    /// Stop listening for hotkey. A press held at this moment ends here, so the
+    /// Stop listening for the hotkey. A press held at this moment ends here, so the
     /// next `start()` begins released.
     func stop() {
-        stopHealthMonitoring()
-        retryTimer?.invalidate()
-        retryTimer = nil
-        pressedStateRecoveryPending = false
-        isHotkeyPressed = false
+        healthTimer?.invalidate()
+        healthTimer = nil
+        isPressed = false
         stopTapResources()
     }
 
-    /// Handle incoming events.
-    private func handleEvent(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
-        // Re-enable tap if disabled
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            recoverTapFromDisableEvent(type: type)
-            return Unmanaged.passUnretained(event)
-        }
-
-        let flags = event.flags
-        let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
-        let reducedFlags = flags.intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift])
-        let resolution = Self.hotkeyEventResolution(
-            type: type,
-            keyCode: keyCode,
-            reducedFlags: reducedFlags,
-            isHotkeyPressed: isHotkeyPressed,
-            spaceKeyCode: spaceKeyCode
-        )
-
-        if resolution.shouldBeginPress {
-            isHotkeyPressed = true
-            DispatchQueue.main.async {
-                self.onHotkeyDown?()
-            }
-        }
-
-        if let releaseReason = resolution.releaseReason {
-            emitHotkeyUpIfNeeded(reason: releaseReason.logReason)
-        }
-
-        if resolution.consumeEvent {
-            return nil
-        }
-
-        return Unmanaged.passUnretained(event)
-    }
-
-    private func startPermissionRetryTimerIfNeeded() {
-        guard retryTimer == nil else { return }
-        let timer = Timer(timeInterval: permissionRetryInterval, repeats: true) { [weak self] _ in
-            self?.start()
-        }
-        timer.tolerance = 0.5
-        // Common mode so permission-retry recovery keeps firing during tracking loops.
-        RunLoop.main.add(timer, forMode: .common)
-        retryTimer = timer
-    }
-
-    private func startHealthMonitoringIfNeeded() {
-        guard healthTimer == nil else { return }
-        let timer = Timer(timeInterval: healthCheckInterval, repeats: true) { [weak self] _ in
-            self?.validateTapHealth()
-        }
-        timer.tolerance = 0.25
-        // Common mode so tap-health checks keep firing during tracking loops.
-        RunLoop.main.add(timer, forMode: .common)
-        healthTimer = timer
-    }
-
-    private func stopHealthMonitoring() {
-        healthTimer?.invalidate()
-        healthTimer = nil
-    }
-
-    private func validateTapHealth() {
+    /// Creates the tap when there is none, and replaces one that macOS ended.
+    private func checkTap() {
         guard AXIsProcessTrusted() else {
             if eventTap != nil {
                 print("DictationHotKey: Accessibility permission lost, stopping event tap")
                 stopTapResources()
-                if Self.shouldEmitHotkeyUpOnAccessibilityTrustLoss(isHotkeyPressed: isHotkeyPressed) {
-                    emitHotkeyUpIfNeeded(reason: "accessibility-trust-loss")
-                } else {
-                    isHotkeyPressed = false
-                }
             }
-            startPermissionRetryTimerIfNeeded()
+            endPress(reason: "accessibility-trust-loss")
             return
         }
-
-        retryTimer?.invalidate()
-        retryTimer = nil
-
-        guard let tap = eventTap else {
-            start()
-            return
+        if let eventTap {
+            if CFMachPortIsValid(eventTap), CGEvent.tapIsEnabled(tap: eventTap) { return }
+            print("DictationHotKey: rebuilding event tap")
+            stopTapResources()
         }
-
-        guard isEventTapHealthy(tap) else {
-            rebuildEventTap(reason: "health-timer")
-            return
-        }
-
-        if pressedStateRecoveryPending {
-            reconcilePressedStateWithSystemInput(reason: "health-recovery-poll")
-        }
+        createTap()
     }
 
-    private func recoverTapFromDisableEvent(type: CGEventType) {
-        guard let tap = eventTap else {
-            start()
+    private func createTap() {
+        let events: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: events.reduce(0) { $0 | 1 << $1.rawValue },
+            callback: { _, type, event, refcon in
+                guard let refcon else { return Unmanaged.passUnretained(event) }
+                let hotKey = Unmanaged<DictationHotKey>.fromOpaque(refcon).takeUnretainedValue()
+                return hotKey.consumes(type, event) ? nil : Unmanaged.passUnretained(event)
+            },
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else {
+            print("DictationHotKey: failed to create event tap")
             return
         }
+        eventTap = tap
+        runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
-        if !isEventTapHealthy(tap) {
-            rebuildEventTap(reason: "\(type)")
-            return
-        }
-        if Self.shouldQueuePressedStateRecovery(isHotkeyPressed: isHotkeyPressed) {
-            pressedStateRecoveryPending = true
-        }
-        reconcilePressedStateWithSystemInput(reason: "tap-disabled-recovery")
-    }
-
-    private func rebuildEventTap(reason: String) {
-        print("DictationHotKey: rebuilding event tap (\(reason))")
-        if Self.shouldQueuePressedStateRecovery(isHotkeyPressed: isHotkeyPressed) {
-            pressedStateRecoveryPending = true
-        }
-        stopTapResources()
-        start()
+        endPressIfKeyUpWasLost()
     }
 
     private func stopTapResources() {
@@ -244,91 +99,53 @@ final class DictationHotKey {
             CFMachPortInvalidate(tap)
         }
         if let source = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), source, .commonModes)
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
         }
         eventTap = nil
         runLoopSource = nil
     }
 
-    private func isEventTapHealthy(_ tap: CFMachPort) -> Bool {
-        CFMachPortIsValid(tap) && CGEvent.tapIsEnabled(tap: tap)
-    }
+    /// Whether the event is the hotkey's, so the focused app must not get it.
+    func consumes(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        let modifiers = event.flags.intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift])
+        let isSpace = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode)) == Self.spaceKeyCode
 
-    private func reconcilePressedStateWithSystemInput(reason: String) {
-        defer { pressedStateRecoveryPending = false }
-        let flags = CGEventSource.flagsState(.combinedSessionState)
-        let isSpaceKeyDown = CGEventSource.keyState(.combinedSessionState, key: spaceKeyCode)
-        guard Self.shouldSynthesizeHotkeyUp(
-            isHotkeyPressed: isHotkeyPressed,
-            isSpaceKeyDown: isSpaceKeyDown,
-            keyboardFlags: flags
-        ) else { return }
-
-        emitHotkeyUpIfNeeded(reason: reason)
-    }
-
-    static func shouldSynthesizeHotkeyUp(
-        isHotkeyPressed: Bool,
-        isSpaceKeyDown: Bool,
-        keyboardFlags: CGEventFlags
-    ) -> Bool {
-        guard isHotkeyPressed else { return false }
-        _ = keyboardFlags
-        // Recovery synthesis is intentionally conservative. Normal Option/Space release
-        // ordering is handled by event callbacks; recovery only closes sessions once the
-        // physical Space key is no longer held.
-        return !isSpaceKeyDown
-    }
-
-    static func hotkeyEventResolution(
-        type: CGEventType,
-        keyCode: CGKeyCode,
-        reducedFlags: CGEventFlags,
-        isHotkeyPressed: Bool,
-        spaceKeyCode: CGKeyCode = 0x31
-    ) -> HotkeyEventResolution {
-        let isExactOptionHotkey = reducedFlags == .maskAlternate
-
-        if keyCode == spaceKeyCode && isExactOptionHotkey {
-            if type == .keyDown {
-                return HotkeyEventResolution(
-                    shouldBeginPress: !isHotkeyPressed,
-                    releaseReason: nil,
-                    consumeEvent: true
-                )
-            }
-            if type == .keyUp && isHotkeyPressed {
-                return HotkeyEventResolution(
-                    shouldBeginPress: false,
-                    releaseReason: .spaceKeyUp,
-                    consumeEvent: true
-                )
-            }
+        switch type {
+        case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
+            checkTap()
+            endPressIfKeyUpWasLost()
+        case .flagsChanged where modifiers != .maskAlternate:
+            endPress(reason: "modifier-flags-changed")
+        case .keyDown where isSpace && modifiers == .maskAlternate:
+            beginPress()
+            return true
+        case .keyUp where isSpace && modifiers == .maskAlternate && isPressed:
+            endPress(reason: "space-key-up")
+            return true
+        default:
+            break
         }
+        return false
+    }
 
-        if type == .flagsChanged && !isExactOptionHotkey && isHotkeyPressed {
-            return HotkeyEventResolution(
-                shouldBeginPress: false,
-                releaseReason: .modifierFlagsChanged,
-                consumeEvent: false
-            )
+    private func beginPress() {
+        guard !isPressed else { return }
+        isPressed = true
+        DispatchQueue.main.async {
+            self.onHotkeyDown?()
         }
-
-        return .passthrough
     }
 
-    static func shouldQueuePressedStateRecovery(isHotkeyPressed: Bool) -> Bool {
-        isHotkeyPressed
+    /// The tap gets no event while macOS has it turned off, so Space can be up already.
+    func endPressIfKeyUpWasLost() {
+        if isPressed, !isSpaceDown() { endPress(reason: "key-up-lost") }
     }
 
-    static func shouldEmitHotkeyUpOnAccessibilityTrustLoss(isHotkeyPressed: Bool) -> Bool {
-        isHotkeyPressed
-    }
-
-    private func emitHotkeyUpIfNeeded(reason: String) {
-        guard isHotkeyPressed else { return }
+    private func endPress(reason: String) {
+        guard isPressed else { return }
         print("DictationHotKey: hotkey released (\(reason))")
-        isHotkeyPressed = false
+        isPressed = false
         DispatchQueue.main.async {
             self.onHotkeyUp?()
         }
