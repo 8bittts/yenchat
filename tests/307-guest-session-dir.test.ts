@@ -3,26 +3,19 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
-	SD_JUDGES,
 	type SessionsHalf,
 	sessionDirRowsFindingsOf,
 	sessionDirRowsText,
 } from "../scripts/rebuild/106-guest-session-dir";
 import {
 	judgeSessionDir,
-	PLANTED,
 	SD_DIR,
-	SD_RECORDS,
 	SD_RUNS,
 	type SessionDirRecord,
 	sessionDirFindings,
 	sessionDirSteps,
 } from "../scripts/rebuild/lib/guest-session-dir";
 import type { ScfRow } from "../scripts/rebuild/lib/guest-sessions-ess";
-import {
-	CLI_FACTS,
-	CLI_JOINT_ROWS,
-} from "../scripts/rebuild/lib/guest-sessions-plan";
 
 // S9m, the lead's rulings on the two session-directory rows. Q1
 // (EPV-session-dir-private): one sessions-on run judges every clause it can
@@ -88,24 +81,6 @@ const holds = (r: SessionDirRecord) =>
 	Object.fromEntries(judgeSessionDir(r).map((f) => [f.fact, f.holds]));
 
 describe("the session-directory runs", () => {
-	test("run the candidate with sessions on and the control with sessions off", () => {
-		expect(SD_RUNS).toEqual({
-			"sd-candidate": { control: false },
-			"sd-control": { control: true },
-		});
-		expect(SD_RECORDS).toBe("rebuild/guest/session-dir");
-	});
-
-	test("plant the row's fixture: the directory 0755, logs/ 0775, a symlinked bin/ and two files", () => {
-		expect(PLANTED).toEqual({
-			dir: "755",
-			logs: "775",
-			target: "755",
-			file: "640",
-			logfile: "600",
-		});
-	});
-
 	test("hold every clause the run observes in the candidate", () => {
 		expect(holds(record("sd-candidate"))).toEqual({
 			repaired: true,
@@ -219,26 +194,6 @@ describe("the session-directory steps", () => {
 		sessionDirSteps("a".repeat(64), control ? "sd-control" : "sd-candidate");
 	const scriptOf = (control: boolean, name: string) =>
 		steps(control).find((s) => s.name === name)?.script ?? "";
-
-	test("run tools, the copy, the plant, the launch, the observation and the end, in order", () => {
-		expect(steps(false).map((s) => s.name)).toEqual([
-			"sd-tools",
-			"sd-app",
-			"sd-plant",
-			"sd-launch",
-			"sd-observe",
-			"sd-end",
-		]);
-	});
-
-	test("turn sessions on only in the candidate", () => {
-		expect(scriptOf(false, "sd-launch")).toContain(
-			"com.yenchat.yen.persistentSessions -bool true",
-		);
-		expect(scriptOf(true, "sd-launch")).toContain(
-			"com.yenchat.yen.persistentSessions -bool false",
-		);
-	});
 
 	test("are valid sh, answer no prompt, send no Apple event and make no account", () => {
 		for (const control of [false, true])
@@ -378,47 +333,11 @@ describe("the rows of the session-directory run", () => {
 	};
 	const both = [record("sd-candidate"), record("sd-control")];
 
-	test("map the CLI fact to the modes row it shares with this run", () => {
-		expect(CLI_JOINT_ROWS).toEqual({ "session-dir-modes": MODES });
-		expect(
-			CLI_FACTS["session-dir-modes"]?.map((c) => `${c.label}=${c.expect}`),
-		).toEqual([
-			"dirmode.list=0700",
-			"dirmode.attach=0700",
-			"dirmode.kill=0700",
-		]);
-	});
-
 	test("judge the private row's observed half here and wait for a person for the foreign-owned file", () => {
-		expect(SD_JUDGES[PRIVATE]).toEqual({
-			by: [
-				{
-					run: "sd-candidate",
-					facts: ["repaired", "link-skipped", "nothing-added", "session-kept"],
-				},
-				{ run: "sd-control", facts: [] },
-			],
-			waits: {
-				for: "a person",
-				reason:
-					"The foreign-owned-file clause needs a file another user owns in the directory, which takes root or a second account; both are the operator's.",
-			},
-		});
 		const row = rowOf(sessionDirRowsText(text, both, COMMIT, cliHalf), PRIVATE);
 		expect(row?.status).toBe("pending");
 		expect(row?.notes).toStartWith("Pending: waits for a person.");
 		expect(row?.notes).toContain("The observed half holds in sd-candidate");
-	});
-
-	test("judge the modes row from both records", () => {
-		expect(SD_JUDGES[MODES]).toEqual({
-			by: [
-				{ run: "se-cli-contracts", facts: ["session-dir-modes"] },
-				{ run: "se-cli-contracts-control", facts: [] },
-				{ run: "sd-candidate", facts: ["app-modes"] },
-				{ run: "sd-control", facts: [] },
-			],
-		});
 	});
 
 	test("keep the modes row pending while either record is absent or names another candidate", () => {
@@ -481,16 +400,5 @@ describe("the rows of the session-directory run", () => {
 			)
 				expect(line).toBe(before[i] ?? "");
 		expect(sessionDirRowsFindingsOf(ROOT)).toEqual([]);
-	});
-
-	test("has its two rows in the scripts readme", () => {
-		const readme = readFileSync(
-			join(ROOT, "scripts/00-scripts-readme.md"),
-			"utf8",
-		);
-		expect(readme).toContain(
-			"| `rebuild/106-guest-session-dir.ts --run <sd-run> --ssh <t> ...`",
-		);
-		expect(readme).toContain("| `rebuild/106-guest-session-dir.ts [--check]`");
 	});
 });

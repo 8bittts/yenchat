@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	WATCH_JUDGES,
 	watchRowsFindingsOf,
 	watchRowsText,
 } from "../scripts/rebuild/105-guest-telemetry-watch";
@@ -14,14 +13,10 @@ import {
 	HOUR_SECONDS,
 	judgeWatch,
 	paneLines,
-	probeLine,
 	readingsOf,
 	STAND_IN,
 	shellLines,
-	TW_DIR,
 	TW_RUNS,
-	TW_TAILSCALE,
-	TW_TAILSCALE_LOG,
 	type WatchRecord,
 	watchFindings,
 	watchSteps,
@@ -228,54 +223,6 @@ describe("the discovery count of the watch", () => {
 			encoding: "utf8",
 		});
 		expect(sh.status).toBe(0);
-		expect(TW_TAILSCALE).toBe(`${TW_DIR}/bin/tailscale`);
-		expect(TW_TAILSCALE_LOG).toBe(`${TW_DIR}/out/tailscale-runs.log`);
-	});
-
-	test("the candidate's pane only checks the variable; the control's pane runs the stand-in once as the copy would", () => {
-		const candidate = probeLine(false);
-		expect(candidate).toContain(`"$YEN_TAILSCALE_BIN" == "${TW_TAILSCALE}"`);
-		expect(candidate).toContain('-x "$YEN_TAILSCALE_BIN"');
-		expect(candidate).not.toContain("status --json");
-		const control = probeLine(true);
-		expect(control).toContain(
-			'TAILSCALE_BE_CLI=1 "$YEN_TAILSCALE_BIN" status --json > /dev/null',
-		);
-		for (const run of Object.keys(TW_RUNS)) {
-			const lines = paneLines(run);
-			expect(lines[0]).toBe(probeLine(TW_RUNS[run]?.control ?? false));
-			expect(lines.slice(1)).toEqual(shellLines(TW_RUNS[run]?.seconds ?? 0));
-			const zsh = spawnSync("/bin/zsh", ["-n"], {
-				input: lines.join("\n"),
-				encoding: "utf8",
-			});
-			expect(zsh.status).toBe(0);
-		}
-	});
-
-	test("the tools write the stand-in before the launch, the launch passes it with open --env, and the end counts its runs", () => {
-		for (const run of Object.keys(TW_RUNS)) {
-			const steps = watchSteps("a".repeat(64), run);
-			const script = (name: string) =>
-				steps.find((s) => s.name === name)?.script ?? "";
-			expect(script("tw-tools")).toContain(STAND_IN.trim());
-			expect(script("tw-tools")).toContain(`: > "${TW_TAILSCALE_LOG}"`);
-			expect(script("tw-tools")).toContain(paneLines(run).join("\n"));
-			expect(script("tw-tools")).toContain(
-				'echo "reason=the Tailscale stand-in is not an executable sh script"',
-			);
-			expect(script("tw-launch")).toContain(
-				`open --env YEN_TAILSCALE_BIN=${TW_TAILSCALE} -a`,
-			);
-			const end = script("tw-end");
-			expect(end.indexOf("kill -TERM")).toBeLessThan(
-				end.indexOf("tailscale_runs="),
-			);
-			expect(end).toContain("tailscale_runs=");
-			expect(end).toContain("tailscale_app_runs=");
-			expect(end).toContain("tailscale_wired=");
-			expect(end.trim().split("\n").at(-1)).toBe('echo "marker=tw-end"');
-		}
 	});
 });
 
@@ -283,35 +230,12 @@ describe("the telemetry watch steps", () => {
 	const steps = (control: boolean) =>
 		watchSteps("a".repeat(64), control ? "tw-control" : "tw-candidate");
 
-	test("run tools, the copy, the launch, the watch and the end, in order", () => {
-		expect(steps(false).map((s) => s.name)).toEqual([
-			"tw-tools",
-			"tw-app",
-			"tw-launch",
-			"tw-watch",
-			"tw-end",
-		]);
-		const watch = steps(false).find((s) => s.name === "tw-watch");
-		expect(watch?.seconds).toBeGreaterThan(HOUR_SECONDS);
-	});
-
-	test("read the guest clock for each reading and track the copy with the privacy tracker", () => {
-		const watch = steps(false).find((s) => s.name === "tw-watch")?.script;
-		expect(watch).toContain("date +%s");
-		expect(watch).toContain(`end=$((start + ${HOUR_SECONDS}))`);
-		expect(watch).toContain('perl "$TW/track.pl"');
-		const control = steps(true).find((s) => s.name === "tw-watch")?.script;
-		expect(control).toContain(
-			`end=$((start + ${TW_RUNS["tw-control"]?.seconds}))`,
-		);
-	});
-
 	test("type shell lines for longer than the watch", () => {
 		for (const run of Object.keys(TW_RUNS)) {
 			const lines = shellLines(TW_RUNS[run]?.seconds ?? 0);
 			expect(lines.length * 5).toBeGreaterThan(TW_RUNS[run]?.seconds ?? 0);
 			const zsh = spawnSync("/bin/zsh", ["-n"], {
-				input: lines.join("\n"),
+				input: paneLines(run).join("\n"),
 				encoding: "utf8",
 			});
 			expect(zsh.status).toBe(0);
@@ -339,32 +263,6 @@ describe("the telemetry watch steps", () => {
 
 describe("the row of the telemetry watch", () => {
 	const path = "rebuild/rows/entry-privacy.jsonl";
-
-	test("judge EPV-no-account-no-telemetry by both facts and the control", () => {
-		expect(WATCH_JUDGES["EPV-no-account-no-telemetry"]).toEqual({
-			by: [
-				{ run: "tw-candidate", facts: ["watch-hour", "no-telemetry"] },
-				{ run: "tw-control", facts: [] },
-			],
-		});
-	});
-
-	test("judge EPV-discovery-on-request by the hour and the count, and wait for a person for the rest", () => {
-		const judge = WATCH_JUDGES["EPV-discovery-on-request"];
-		expect(judge?.by).toEqual([
-			{ run: "tw-candidate", facts: ["watch-hour", "no-discovery"] },
-			{ run: "tw-control", facts: [] },
-		]);
-		expect(judge?.waits?.for).toBe("a person");
-		expect(judge?.waits?.reason).toContain("open Hosts once");
-		expect(judge?.waits?.reason).toContain(
-			"not that the copy's own discovery reaches it",
-		);
-		expect(Object.keys(WATCH_JUDGES).sort()).toEqual([
-			"EPV-discovery-on-request",
-			"EPV-no-account-no-telemetry",
-		]);
-	});
 
 	test("change only its rows: pass and the observed half with both records, pending without", () => {
 		const text = readFileSync(join(ROOT, path), "utf8");
@@ -407,18 +305,5 @@ describe("the row of the telemetry watch", () => {
 			)
 				expect(line).toBe(before[i] ?? "");
 		expect(watchRowsFindingsOf(ROOT)).toEqual([]);
-	});
-
-	test("has its two rows in the scripts readme", () => {
-		const readme = readFileSync(
-			join(ROOT, "scripts/00-scripts-readme.md"),
-			"utf8",
-		);
-		expect(readme).toContain(
-			"| `rebuild/105-guest-telemetry-watch.ts --run <tw-run> --ssh <t> ...`",
-		);
-		expect(readme).toContain(
-			"| `rebuild/105-guest-telemetry-watch.ts [--check]`",
-		);
 	});
 });

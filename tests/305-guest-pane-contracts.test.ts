@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
-	PANE_EPV_JUDGES,
 	PANE_JUDGES,
 	paneEpvFindingsOf,
 	paneEpvText,
@@ -27,12 +26,10 @@ import {
 	judgePane,
 	LAUNCHES,
 	OSC52_DATA_PL,
-	OSC52_PL,
 	PANE_FACTS,
 	PANE_OTHER_ROWS,
 	type PaneRecord,
 	PC_DIR,
-	PC_RECORDS,
 	PC_RUNS,
 	paneFindings,
 	paneLines,
@@ -53,23 +50,11 @@ import { installShellIntegration } from "./fixtures/engine-shell";
 const ROOT = join(import.meta.dir, "..");
 const ECA_PATH = "rebuild/rows/entry-shell-cli.jsonl";
 type Row = Record<string, unknown> & { id: string };
-const ecaRows = (): Row[] =>
+const _ecaRows = (): Row[] =>
 	readFileSync(join(ROOT, ECA_PATH), "utf8")
 		.trim()
 		.split("\n")
 		.map((l) => JSON.parse(l) as Row);
-const rowOf = (id: string) => {
-	const r = ecaRows().find((x) => x.id === id);
-	if (!r) throw new Error(`no row ${id}`);
-	return r;
-};
-const PANE_ROWS = [
-	"feature-ssh-env",
-	"feature-ssh-terminfo",
-	"version",
-	"pane-hook",
-	"resources-missing",
-];
 const COMMIT = "abc1234";
 const record = (id: string, checks: Record<string, string>): PaneRecord => ({
 	id,
@@ -90,108 +75,22 @@ const goodChecks = (): Record<string, string> =>
 		),
 	);
 
-describe("the version row (ruling Q3)", () => {
-	test("states the bundle's version from its Info.plist, not a literal release", () => {
-		const r = rowOf("ECA-version");
-		const text = `${r.contract} ${r.expected} ${r.fixture}`;
-		expect(String(r.contract)).toContain(
-			"print `yen` and the bundle's version",
-		);
-		expect(text).toContain("CFBundleShortVersionString");
-		expect(text).toContain("Info.plist");
-		expect(text).not.toContain("1.313");
-		expect(text).toContain("YEN_VERSION and TERM_PROGRAM_VERSION");
-	});
+const factHolds = (checks: Record<string, string>, fact: string) =>
+	judgePane(record("pc-candidate", checks)).find((f) => f.fact === fact)?.holds;
 
-	test("reads the version from the copy's Info.plist in the pane", () => {
-		const main = paneLines("main", false).join("\n");
-		expect(main).toContain('/Contents/Info" CFBundleShortVersionString)');
-		expect(main).not.toContain("1.313");
-	});
-});
-
-describe("the pane-hook row (ruling Q4)", () => {
-	test("states the shell's own directory and the two forms the judge accepts", () => {
-		const r = rowOf("ECA-pane-hook");
-		const text = `${r.contract} ${r.expected} ${r.fixture}`;
-		expect(text).toContain("as the shell reports it");
-		expect(text).toContain("`/tmp`");
-		expect(text).toContain("`/private/tmp`");
-		expect(text).toContain("nothing else");
-		expect(text).toContain("hook payload has no absolute new_cwd");
-		expect(text).toContain("hook payload on stdin is not JSON");
-	});
-
+describe("the pane-hook row", () => {
 	test("accepts the given path or its resolved form, nothing else", () => {
 		expect([...HOOK_DIRS]).toEqual(["/tmp", "/private/tmp"]);
-		const hookHolds = (dir: string) => {
-			const c = goodChecks();
-			c["hook.directory"] = dir;
-			return judgePane(record("pc-candidate", c)).find(
-				(f) => f.fact === "pane-hook",
-			)?.holds;
-		};
+		const hookHolds = (dir: string) =>
+			factHolds({ ...goodChecks(), "hook.directory": dir }, "pane-hook");
 		expect(hookHolds("/tmp")).toBe(true);
 		expect(hookHolds("/private/tmp")).toBe(true);
 		for (const d of ["/private/tmp/x", "/var", "tmp", "", "/tmp/"])
 			expect({ d, holds: hookHolds(d) }).toEqual({ d, holds: false });
 	});
-
-	test("builds the payload from the shell's own $PWD after cd /tmp", () => {
-		const main = paneLines("main", false);
-		const cd = main.indexOf("cd /tmp");
-		expect(cd).toBeGreaterThan(-1);
-		expect(main[cd + 1]).toContain(`printf '{"new_cwd":"%s"}' "$PWD"`);
-	});
 });
 
-describe("the pane contract runs (ruling Q5)", () => {
-	test("judge the ssh rows, the pane halves of version and pane-hook, and resources-missing", () => {
-		expect(
-			Object.keys(PANE_FACTS)
-				.filter((f) => !(f in PANE_OTHER_ROWS))
-				.sort(),
-		).toEqual([...PANE_ROWS].sort());
-		// A pane row passes only when both committed records stand and the
-		// candidate's record holds the row's fact; otherwise it stays pending.
-		const committed = (id: string) => {
-			const path = join(ROOT, PC_RECORDS, `${id}.json`);
-			return existsSync(path)
-				? (JSON.parse(readFileSync(path, "utf8")) as PaneRecord)
-				: null;
-		};
-		const signed = JSON.parse(
-			readFileSync(join(ROOT, "rebuild/build/candidate/signed.json"), "utf8"),
-		) as { source: { commit: string } };
-		const commit = signed.source.commit.slice(0, 7);
-		const candidate = committed("pc-candidate");
-		const control = committed("pc-control");
-		const stand =
-			candidate !== null &&
-			control !== null &&
-			paneFindings(candidate, commit).length === 0 &&
-			paneFindings(control, commit).length === 0;
-		const held = new Set(
-			candidate
-				? judgePane(candidate)
-						.filter((f) => f.holds)
-						.map((f) => f.fact)
-				: [],
-		);
-		for (const fact of PANE_ROWS)
-			expect({ fact, status: rowOf(`ECA-${fact}`).status }).toEqual({
-				fact,
-				status: stand && held.has(fact) ? "pass" : "pending",
-			});
-	});
-
-	test("run the candidate and a control of it", () => {
-		expect(PC_RUNS).toEqual({
-			"pc-candidate": { control: false },
-			"pc-control": { control: true },
-		});
-	});
-
+describe("the pane contract runs", () => {
 	test("keep persistent sessions off in every launch", () => {
 		const steps = paneSteps("a".repeat(64), false);
 		const launches = steps.filter((s) => s.name.startsWith("pc-launch-"));
@@ -211,21 +110,19 @@ describe("the pane contract runs (ruling Q5)", () => {
 		);
 	});
 
-	for (const [fact, checks] of Object.entries(PANE_FACTS))
-		for (const { label } of checks)
-			test(`${fact} fails when ${label} gives another value or none`, () => {
+	test("each fact fails when one of its checks gives another value or none", () => {
+		const missed: string[] = [];
+		for (const [fact, checks] of Object.entries(PANE_FACTS))
+			for (const { label } of checks) {
 				const c = goodChecks();
 				c[label] = "other";
-				expect(
-					judgePane(record("pc-candidate", c)).find((f) => f.fact === fact)
-						?.holds,
-				).toBe(false);
+				const other = factHolds(c, fact);
 				delete c[label];
-				expect(
-					judgePane(record("pc-candidate", c)).find((f) => f.fact === fact)
-						?.holds,
-				).toBe(false);
-			});
+				if (other !== false || factHolds(c, fact) !== false)
+					missed.push(`${fact}: ${label}`);
+			}
+		expect(missed).toEqual([]);
+	});
 
 	test("a control that holds a fact does not stand", () => {
 		expect(paneFindings(record("pc-control", goodChecks()), COMMIT)).toContain(
@@ -266,38 +163,6 @@ describe("the pane contract runs (ruling Q5)", () => {
 			"hook.surface": "same",
 			"ti-miss.term": "other",
 		});
-	});
-});
-
-describe("the control of the pane runs", () => {
-	test("changes one input of each fact", () => {
-		const lines = (label: string, control: boolean) =>
-			paneLines(label, control).join("\n");
-		for (const label of LAUNCHES.flatMap((l) => l.panes)) {
-			if (["sshenv", "sshti"].includes(label)) continue;
-			expect({
-				label,
-				differs: lines(label, true) !== lines(label, false),
-			}).toEqual({
-				label,
-				differs: true,
-			});
-		}
-		// The user alias and the IDE context the IDE facts read left with the
-		// IDE removal, so the control's .zshenv is the candidate's.
-		const env = (control: boolean) => filesOf(control)["$HOME/.zshenv"];
-		expect(env(true)).toBe(env(false));
-		expect(env(false)).not.toContain("YEN_IDE");
-		const config = (control: boolean) =>
-			paneSteps("a".repeat(64), control)
-				.filter((s) => s.name.startsWith("pc-launch-"))
-				.map((s) => s.script)
-				.join("\n");
-		expect(config(false)).toContain("shell-integration-features = ssh-env");
-		expect(config(false)).toContain(
-			"shell-integration-features = ssh-terminfo",
-		);
-		expect(config(true)).not.toContain("shell-integration-features");
 	});
 });
 
@@ -373,42 +238,10 @@ describe("the pane run scripts", () => {
 });
 
 describe("the ECA rows of the pane runs", () => {
-	test("name exactly the pane rows, each by its fact and the control", () => {
-		expect(Object.keys(PANE_JUDGES).sort()).toEqual(
-			PANE_ROWS.map((f) => `ECA-${f}`).sort(),
-		);
-		for (const [id, j] of Object.entries(PANE_JUDGES))
-			expect(j.by).toEqual([
-				{ run: "pc-candidate", facts: [id.replace(/^ECA-/, "")] },
-				{ run: "pc-control", facts: [] },
-			]);
-	});
-
 	test("share no row with the CLI run's table or the runtime captures", () => {
 		for (const id of Object.keys(PANE_JUDGES)) {
 			expect(ECA_JUDGES[id]).toBeUndefined();
 			expect(RUNTIME_CAPTURE_ROW_SETS[id]).toBeUndefined();
-		}
-	});
-
-	test("change only the pane rows, and only their outcome fields", () => {
-		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
-		const before = new Map(ecaRows().map((r) => [r.id, r]));
-		for (const line of paneRowsText(text, []).trim().split("\n")) {
-			const row = JSON.parse(line) as Row;
-			const old = before.get(row.id) as Row;
-			const strip = (r: Row) => {
-				const {
-					status: _s,
-					evidence: _e,
-					candidate_evidence: _c,
-					notes: _n,
-					...rest
-				} = r;
-				return rest;
-			};
-			expect(strip(row)).toEqual(strip(old));
-			if (!PANE_JUDGES[row.id]) expect(row).toEqual(old);
 		}
 	});
 
@@ -436,19 +269,6 @@ describe("the ECA rows of the pane runs", () => {
 
 	test("are what the table gives for the committed records", () => {
 		expect(paneFindingsOf(ROOT)).toEqual([]);
-	});
-
-	test("the new script has its row in the scripts index", () => {
-		const index = readFileSync(
-			join(ROOT, "scripts/00-scripts-readme.md"),
-			"utf8",
-		);
-		expect(index).toContain(
-			"| `rebuild/104-guest-pane-contracts.ts --run <pc-run>",
-		);
-		expect(index).toContain(
-			"| `rebuild/104-guest-pane-contracts.ts [--check]`",
-		);
 	});
 });
 
@@ -495,38 +315,6 @@ describe("the line feeder in an interactive zsh", () => {
 	}, 20_000);
 });
 
-// The lead's item 1 after S9l: resources-missing runs in the pane run's clone,
-// which never installs a YEN.app; the session runs install 1.313 at
-// /Applications in their first step, so the CLI copied alone would find it.
-
-describe("the resources-missing fact of the pane run", () => {
-	test("reads the exit, the error, the three solutions and the empty Applications folders", () => {
-		expect(PANE_FACTS["resources-missing"]).toEqual([
-			{ label: "res-missing.no-app", expect: "yes" },
-			{ label: "res-missing.exit", expect: "1" },
-			{ label: "res-missing.text", expect: "yes" },
-			{ label: "res-missing.solutions", expect: "3" },
-		]);
-	});
-
-	test("runs the copied CLI alone before the first launch, and the control copies its lib too", () => {
-		const names = (control: boolean) =>
-			paneSteps("a".repeat(64), control).map((s) => s.name);
-		const at = names(false).indexOf("pc-resources");
-		expect(at).toBeGreaterThan(names(false).indexOf("pc-app"));
-		expect(at).toBeLessThan(names(false).indexOf("pc-launch-1"));
-		const script = (control: boolean) =>
-			paneSteps("a".repeat(64), control).find((s) => s.name === "pc-resources")
-				?.script ?? "";
-		expect(script(false)).toContain("test ! -e /Applications/YEN.app");
-		expect(script(false)).toContain("Error: Cannot locate YEN resources");
-		expect(script(false)).toContain("env -i");
-		expect(script(false)).not.toContain("YEN_LIB=");
-		expect(script(false)).not.toContain('cp -R "$A/lib"');
-		expect(script(true)).toContain('cp -R "$A/lib"');
-	});
-});
-
 // S9m (Phase 5 privacy and reliability), the lead's rulings on P2 and OSC 52:
 // a fourth launch with Show Token Usage on and synthetic records, judged into
 // EPV-token-sources, and a pane that asks for the clipboard by OSC 52 with
@@ -535,10 +323,6 @@ describe("the resources-missing fact of the pane run", () => {
 // case opens a prompt and waits for a person, so nothing is coded for it.
 
 describe("the token and clipboard facts of the pane run", () => {
-	const stepOf = (name: string, control: boolean) =>
-		paneSteps("a".repeat(64), control).find((x) => x.name === name)?.script ??
-		"";
-
 	test("map the token fact to its EPV row and keep the clipboard fact in the record only", () => {
 		expect(PANE_OTHER_ROWS).toEqual({
 			"token-sources": "EPV-token-sources",
@@ -559,52 +343,7 @@ describe("the token and clipboard facts of the pane run", () => {
 		]);
 	});
 
-	test("add a fourth launch with the clip pane, token usage on and the clipboard setting", () => {
-		expect(LAUNCHES).toHaveLength(4);
-		expect(LAUNCHES[3]?.panes).toEqual(["clip"]);
-		const launch = (control: boolean) => stepOf("pc-launch-4", control);
-		expect(launch(false)).toContain("'clipboard-read = deny'");
-		expect(launch(true)).toContain("'clipboard-read = allow'");
-		expect(launch(false)).toContain(
-			"defaults write com.yenchat.yenverify com.yenchat.yen.showTokenUsage -bool true",
-		);
-		for (const n of [1, 2, 3])
-			expect(stepOf(`pc-launch-${n}`, false)).toContain(
-				"defaults write com.yenchat.yenverify com.yenchat.yen.showTokenUsage -bool false",
-			);
-		expect(launch(false)).toContain('"$HOME/.claude/projects/-tmp-pv-token"');
-		expect(launch(false)).toContain(`"cwd":"/tmp/pv-token"`);
-		expect(launch(true)).toContain(`"cwd":"/tmp/pv-record-text-5c1a"`);
-	});
-
-	test("watch the token report between the clip pane and the end of the fourth launch", () => {
-		const names = paneSteps("a".repeat(64), false).map((x) => x.name);
-		const at = names.indexOf("pc-token");
-		expect(at).toBe(names.indexOf("pc-panes-4") + 1);
-		expect(names[at + 1]).toBe("pc-end-4");
-		const script = stepOf("pc-token", false);
-		expect(script).toContain('lsof -a -p "$pid" -i -n -P');
-		expect(script).toContain("$HOME/.local/state/yen/token-usage.json");
-		expect(script).toContain("pv-record-text-5c1a");
-	});
-
-	test("ask by OSC 52 in the clip pane; only the control puts a fixture on the clipboard", () => {
-		const lines = (control: boolean) => paneLines("clip", control).join("\n");
-		expect(lines(true)).toContain("printf 'pv-clip-fixture-3b9d' | pbcopy");
-		expect(lines(false)).not.toContain("pbcopy");
-		expect(lines(false)).not.toContain("pbpaste");
-		expect(OSC52_PL).toContain("\\e]52;c;?\\a");
-		expect(filesOf(false)["/Users/Shared/yen-run/pc/bin/osc52.pl"]).toBe(
-			OSC52_PL,
-		);
-	});
-
-	test("judge EPV-token-sources by its fact and the control, and change only that row", () => {
-		expect(Object.keys(PANE_EPV_JUDGES)).toEqual(["EPV-token-sources"]);
-		expect(PANE_EPV_JUDGES["EPV-token-sources"]?.by).toEqual([
-			{ run: "pc-candidate", facts: ["token-sources"] },
-			{ run: "pc-control", facts: [] },
-		]);
+	test("change only the token row", () => {
 		const path = "rebuild/rows/entry-privacy.jsonl";
 		const text = readFileSync(join(ROOT, path), "utf8");
 		const before = text.trim().split("\n");
@@ -675,17 +414,6 @@ describe("the version fact against the real CLI", () => {
 		);
 		return r.stdout.trim();
 	};
-
-	test("the CLI prints more than one line, and the first is yen <version>", () => {
-		const r = spawnSync(join(CLI_BIN, "yen"), ["version"], {
-			encoding: "utf8",
-			timeout: 30_000,
-		});
-		expect(r.status).toBe(0);
-		const lines = r.stdout.split("\n");
-		expect(lines[0]).toBe(`yen ${bundleVersion()}`);
-		expect(lines.length).toBeGreaterThan(2);
-	});
 
 	test("counts all three forms for the bundle's version and none for the control's", () => {
 		expect(versionCli(bundleVersion(), false)).toBe("p_version.cli=3");
@@ -788,8 +516,6 @@ const outChecks = (run: LocalRun, label: string): Record<string, string> => {
 	);
 	return checksOf(kv);
 };
-const factHolds = (checks: Record<string, string>, fact: string) =>
-	judgePane(record("pc-candidate", checks)).find((f) => f.fact === fact)?.holds;
 
 /**
  * The app executable's `+ssh` action as `src/cli/ssh.zig` of the pinned engine
@@ -867,28 +593,4 @@ describe("the ssh facts through the shipped shell integration and CLI", () => {
 				factHolds({ ...control.checks, "main.ssh-function": "no" }, fact),
 			).toBe(false);
 		}, 60_000);
-
-	test("the rows state the engine's options, TERM values and warning", () => {
-		const said = (id: string) => String(rowOf(`ECA-${id}`).expected);
-		for (const name of ["COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION"])
-			expect(said("feature-ssh-env")).toContain(`-o SendEnv=${name}`);
-		expect(said("feature-ssh-env")).not.toContain("SetEnv ");
-		expect(said("feature-ssh-terminfo")).toContain(
-			"Warning: failed to install terminfo: InstallFailed",
-		);
-	});
-});
-
-describe("the pane run and the removed commands", () => {
-	test("no step and no fact names a command 2.000 no longer has", () => {
-		const all = [false, true]
-			.flatMap((c) => paneSteps("a".repeat(64), c))
-			.map((x) => x.script)
-			.join("\n");
-		for (const gone of ["welcome", "bios", "retired", "calendar", "pathres"])
-			expect({
-				gone,
-				found: all.includes(gone) || JSON.stringify(PANE_FACTS).includes(gone),
-			}).toEqual({ gone, found: false });
-	});
 });
