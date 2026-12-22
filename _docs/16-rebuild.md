@@ -63,14 +63,17 @@ A rebuilt library is therefore admitted by its content: it must hold the archive
 `53 --check` always judges the library by that rule, and `54` does with `--admit-rebuilt-engine`, which the release build and the candidate root pass.
 Every other engine file must be byte-equal to its declaration.
 
-After a change to an engine source, patch or Zig overlay, record the engine again in the same commit:
+After a change to an engine source, a patch, a Zig overlay or the release version, record the engine again in the same commit:
 
-1. Run `yen-terminal/prepare-engine.sh`, then build with the `zig build` line of `yen_build_engine`.
-   Leave `ZIG_LOCAL_CACHE_DIR` unset and keep the global cache in the engine tree, because a cache elsewhere writes its path into the library.
-2. Run `53-tracked-host.ts --write` for the declarations.
-3. Run `86-candidate-root.ts --engine-structure` for the members and symbols.
+```bash
+bun scripts/rebuild/86-candidate-root.ts --engine-build
+bun scripts/rebuild/53-tracked-host.ts --write
+bun scripts/rebuild/86-candidate-root.ts --engine-structure
+```
 
-Without step 3 the next build refuses the library.
+`--engine-build` prepares the mirror and builds the library with the version of `public/stable/version.json` and with its caches in the engine tree, because a cache elsewhere writes its path into the library.
+The library holds the version as code, so a library declared before a version change is not the engine that the release builds.
+Without `--engine-structure` the next build refuses the library.
 
 Each build writes its products, caches, package checkout and temporary files to its own work folder, with its own `HOME`, `CFFIXED_USER_HOME` and `TMPDIR`.
 Xcode still records the built app in the user's LaunchServices database, so `54` removes the records under its folder and fails when one stays.
@@ -135,14 +138,53 @@ The candidate is the build that the guest runs judge before a release.
 
 A record is evidence only for the host inputs it names, so an edit of the host makes each candidate record stale until the next candidate is built.
 
+#### From a commit to a candidate ready for signing
+
+Run every step in one checkout, and change no host input in it until the last step is done.
+`86` and `08` refuse a checkout whose host inputs are not the candidate's.
+The checkout needs the engine mirror, the vendored binaries of its baselines and a clean tree.
+`<work>`, `<gates>` and `<sign>` are empty folders under `/private/var/tmp`, `<inputs>` holds the engine archive alone, and `<pack>` is a kept folder outside every checkout.
+Stop at the first step that does not print its line.
+
 ```bash
-bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha> [--trace-tools]
-bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <another root>
-bun scripts/rebuild/87-candidate-audit.ts --root <dir>/root-c --other <another root> --controls --vt-header <vt.h>
-bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <kept folder>
-bun scripts/rebuild/86-candidate-root.ts --work <dir> --remove
+bun scripts/rebuild/86-candidate-root.ts --engine-build
+bun scripts/rebuild/53-tracked-host.ts --write
+bun scripts/rebuild/86-candidate-root.ts --engine-structure
+git commit yen-app rebuild/build/candidate/engine-structure.json
+bun scripts/rebuild/86-candidate-root.ts --work <work> --inputs <inputs> --commit <sha>
+bun scripts/rebuild/87-candidate-audit.ts --root <work>/root-c --other <another root>
+bun scripts/rebuild/87-candidate-audit.ts --root <work>/root-c --other <another root> --controls \
+  --vt-header <work>/root-c/src/yen-terminal/ghostty/include/yen/vt.h
+bun scripts/rebuild/86-candidate-root.ts --work <work> --pack <pack>
 bun scripts/rebuild/88-candidate-maps.ts
+bun scripts/rebuild/86-candidate-root.ts --work <work> --remove
+bun scripts/rebuild/08-candidate-gates.ts --run --work <gates> --tar <pack>/YEN-candidate.tar
+bun scripts/rebuild/09-signed-candidate.ts --rehearse --tar <pack>/YEN-candidate.tar --work <sign> --out <new folder>
 ```
+
+| Step | Command | Must print | Time |
+|------|---------|------------|------|
+| 1 | `86 --engine-build` | `RAN\|candidate-engine-build\|version=<release version> library=<digest>` | 4 min |
+| 2 | `53 --write` | `RAN\|tracked-host\|write … engine=written` | 1 s |
+| 3 | `86 --engine-structure`, then the commit | `RAN\|candidate-engine-structure\|members=<n> symbols=<n>` | 1 s |
+| 4 | `86 --work --inputs --commit` | `RAN\|candidate-root\|commit=<sha> … engine_library=structure … remaining=0 isolation_failures=0` | 6 min |
+| 5 | `87` | `RAN\|candidate-audit\|… findings=0` | 2 s |
+| 6 | `87 --controls` | `RAN\|candidate-controls\|controls=3 failed_as_expected=3 after=pass` | 2 min |
+| 7 | `86 --pack` | `RAN\|candidate-root\|pack record rebuild/build/candidate/pack.json` | 1 s |
+| 8 | `88`, then `86 --remove` | `RAN\|candidate-records\|findings=0 …` | 1 s |
+| 9 | `08 --run` | `RAN\|candidate-gates\|… remaining=0 findings=0 …` | 30 min |
+| 10 | `09 --rehearse` | `RAN\|signed-candidate\|rehearsed … findings=0` | 1 min |
+
+The times are of a Mac that did other heavy work.
+Steps 1 to 3 change nothing when the library is there, is declared and holds the release version.
+On signing day, `09 --sign` takes the place of `--rehearse`, `09 --check` judges its receipt, and one commit then takes all the records.
+
+`--other` names a path that the root must not mention, such as the previous candidate's root, and the path need not exist.
+
+- The declared library and the root's library are 2 builds of one source with one toolchain in 2 folders.
+  `86` compares each byte and relocation outside the debug sections before it builds the host, and `88` judges the same comparison, so no other build of the engine is needed.
+- A finding that names `__TEXT,__text` and `__TEXT,__cstring` of `yen_zcu.o` usually means that the declared library holds another release version: start again at step 1.
+- On a finding about host inputs, run the step in a checkout of the candidate's commit.
 
 #### Candidate gates
 
@@ -152,11 +194,6 @@ The gates run in a sandbox with no network, and no file of the app runs.
 A gate passes only when it reaches its end and gives no reason, and a control must fail for exactly the reason it names (`tests/245-candidate-gates.test.ts`).
 Entitlements, nested signatures, the hardened runtime and notarization need the signed release build.
 
-```bash
-bun scripts/rebuild/08-candidate-gates.ts --run --work <empty dir> --tar <dir>/YEN-candidate.tar
-bun scripts/rebuild/08-candidate-gates.ts --check
-```
-
 #### Signed copy
 
 The guest runs install one copy of the archive that the release identity signs.
@@ -165,18 +202,6 @@ macOS asks before a program in a pane of an ad hoc signed YEN may send it an App
 The copy has no secure timestamp and no notarization ticket, is uploaded nowhere, and stays outside the repository.
 `signed.json` proves that each file is the archive's, apart from the signatures and the strip, and names no value of the certificate.
 `--rehearse` does the same with no certificate, and no guest run accepts that copy.
-
-```bash
-bun scripts/rebuild/09-signed-candidate.ts --sign --tar <dir>/YEN-candidate.tar --work <empty dir> --out <new dir>
-bun scripts/rebuild/09-signed-candidate.ts --check
-```
-
-#### Build toolchain
-
-The engine embeds its compiled Metal shaders, and another Metal compiler writes other bytes for the same source.
-`rebuild/build/candidate/engine-shader.json` covers that one member and section when the declared library and the candidate come from different compilers, and any other difference in the engine's code stays a finding.
-Its proof is a second build in another folder (`86 --build 2`, then `86 --shader-cause --second <dir 2>`).
-Equal bytes do not prove an equal picture, so compare the rendering in a running app.
 
 ## Acceptance budgets
 

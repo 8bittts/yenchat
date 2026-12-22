@@ -98,10 +98,10 @@ This work makes YEN worse if the signed build comes from another path than the t
 No commit may touch the app, the CLI, the overlays or `scripts/lib/` between the build and the release gate.
 After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --write`, then `--check`.
 
-- [ ] `build` **Prove the command order** from a commit to a build ready to sign, with every record check at zero findings, and write it as a runbook in its owner doc.
 - [ ] `build` **Rehearse the release scripts** up to signing: version sync, path strip, dSYM archive, notices, DMG, appcast and signature steps, each with its failure proved.
 - [ ] `build` Merge `main` into the rebuild branch before the app's inputs freeze, and recheck what it changes.
 - [ ] `signed` Run every declared gate and the native lanes on the final tip, build the candidate, run the release gate, and sign the build.
+  Follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1: the engine that `yen-app/engine.json` declares was built before the version became `2.000`.
   The operator approved signing, notarizing and signing the update archive with the Sparkle key on 2026-12-21, and a repeat with a new build when a test finds a defect.
   The approval covers no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
   Sign only after the native lanes and 2 clean design walks.
