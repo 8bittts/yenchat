@@ -2,7 +2,6 @@ import AppKit
 import UserNotifications
 
 private struct ManagedNotificationRequest {
-    let service: NotificationService
     let title: String
     let subtitle: String?
     let body: String
@@ -46,7 +45,6 @@ private enum ManagedNotificationQueuePolicy {
 extension AppDelegate {
     /// Marks service notifications so foreground delivery can suppress system sound.
     static let serviceManagedSoundUserInfoKey = "YENServiceManagedSound"
-    static let routeSchemaVersionUserInfoKey = "YENNotificationRouteSchemaVersion"
     static let routeServiceUserInfoKey = "YENNotificationRouteService"
     static let routeSurfaceIDUserInfoKey = "YENNotificationRouteSurfaceID"
     static let legacySurfaceIDUserInfoKey = "surface"
@@ -97,7 +95,6 @@ extension AppDelegate {
         logLabel: String? = nil
     ) {
         let request = ManagedNotificationRequest(
-            service: service,
             title: title,
             subtitle: subtitle,
             body: body,
@@ -148,7 +145,6 @@ extension AppDelegate {
         guard let envelope = ServiceNotificationEnvelope.decode(from: notification, fallbackTitle: fallbackTitle) else { return }
         Self.deliverManagedNotification(
             ManagedNotificationRequest(
-                service: service,
                 title: envelope.title,
                 subtitle: nil,
                 body: envelope.body,
@@ -172,34 +168,16 @@ extension AppDelegate {
             routeServiceUserInfoKey: service.rawValue,
         ]
 
-        if let schemaVersion = routeMetadata.schemaVersion {
-            userInfo[routeSchemaVersionUserInfoKey] = schemaVersion
-        }
         if let surfaceID = routeMetadata.surfaceID {
             userInfo[routeSurfaceIDUserInfoKey] = surfaceID
-        }
-        if let emittingService = routeMetadata.service {
-            userInfo[ServiceNotificationRouteMetadata.servicePayloadKey] = emittingService
         }
 
         return userInfo
     }
 
-    static func buildManagedNotificationUserInfo(
-        service: NotificationService,
-        existingUserInfo: [AnyHashable: Any]
-    ) -> [AnyHashable: Any] {
+    static func buildManagedNotificationUserInfo(existingUserInfo: [AnyHashable: Any]) -> [AnyHashable: Any] {
         var userInfo = existingUserInfo
         userInfo[serviceManagedSoundUserInfoKey] = true
-
-        let hasRouteMetadata =
-            userInfo[routeServiceUserInfoKey] != nil ||
-            userInfo[routeSchemaVersionUserInfoKey] != nil ||
-            userInfo[routeSurfaceIDUserInfoKey] != nil
-        if hasRouteMetadata && userInfo[routeServiceUserInfoKey] == nil {
-            userInfo[routeServiceUserInfoKey] = service.rawValue
-        }
-
         return userInfo
     }
 
@@ -301,10 +279,7 @@ extension AppDelegate {
             content.categoryIdentifier = categoryIdentifier
         }
 
-        content.userInfo = Self.buildManagedNotificationUserInfo(
-            service: request.service,
-            existingUserInfo: request.userInfo
-        )
+        content.userInfo = Self.buildManagedNotificationUserInfo(existingUserInfo: request.userInfo)
 
         let pendingRequest = UNNotificationRequest(
             identifier: request.identifier,
@@ -327,7 +302,6 @@ extension AppDelegate {
     static func pendingNotificationCoalescingKeyForTesting(identifier: String) -> String {
         ManagedNotificationQueuePolicy.coalescingKey(
             for: ManagedNotificationRequest(
-                service: .general,
                 title: "",
                 subtitle: nil,
                 body: "",

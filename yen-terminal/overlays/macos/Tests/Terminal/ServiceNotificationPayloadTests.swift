@@ -43,7 +43,7 @@ struct ServiceNotificationPayloadTests {
             (fromService, .focusSurface(pane)), (fromPane, .focusSurface(pane)), ([:], .passthrough),
         ]
         for (existing, decision) in cases {
-            let userInfo = AppDelegate.buildManagedNotificationUserInfo(service: .general, existingUserInfo: existing)
+            let userInfo = AppDelegate.buildManagedNotificationUserInfo(existingUserInfo: existing)
             #expect(userInfo[AppDelegate.serviceManagedSoundUserInfoKey] as? Bool == true)
             // macOS refuses a notification whose user info is no property list.
             #expect(PropertyListSerialization.propertyList(userInfo, isValidFor: .binary))
