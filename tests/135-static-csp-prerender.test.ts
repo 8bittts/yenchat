@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -56,17 +57,6 @@ function artifactNames(
 }
 
 describe("static CSP prerender build", () => {
-	test("Vercel deploy input retains the custom web build entrypoints", () => {
-		const vercelIgnore = readFileSync(
-			join(process.cwd(), ".vercelignore"),
-			"utf8",
-		);
-		expect(vercelIgnore).not.toMatch(/^scripts\/$/m);
-		expect(vercelIgnore).toContain("!scripts/44-build-web-csp.ts");
-		expect(vercelIgnore).toContain("!scripts/lib/");
-		expect(vercelIgnore).toContain("!scripts/lib/web-build-id.ts");
-	});
-
 	/*
 	 * .vercelignore excludes scripts/* with a hand-written allowlist, so a script
 	 * added to `build` but not to that allowlist is simply absent in the deploy
@@ -113,22 +103,42 @@ describe("static CSP prerender build", () => {
 		for (const script of referenced) {
 			expect(vercelIgnore).toContain(`!${script}`);
 		}
+		// The build scripts import from scripts/lib.
+		expect(vercelIgnore).not.toMatch(/^scripts\/$/m);
+		expect(vercelIgnore).toContain("!scripts/lib/");
+		expect(vercelIgnore).toContain("!scripts/lib/web-build-id.ts");
 	});
 
 	/*
-	 * The deploy marker is documented as a commit SUBJECT marker. Matching the
-	 * whole message let the literal string "[deploy]" written in prose in a body
-	 * trigger a real production build — that is exactly how deployment
-	 * dpl_HNmY7iHew9kmA9zLsLnxo7TEGLGG was launched and then failed.
+	 * Matching the whole message let the literal string "[deploy]" in a commit
+	 * body start a production build. This runs the configured command the way
+	 * Vercel does, with the message in the environment, outside the repository
+	 * so no `git log` fallback reads this checkout's HEAD.
 	 */
-	test("the deploy marker is matched on the commit subject only", () => {
-		const vercelConfig = JSON.parse(
-			readFileSync(join(process.cwd(), "vercel.json"), "utf8"),
-		) as { ignoreCommand: string; regions: string[] };
-		expect(vercelConfig.ignoreCommand).toContain("head -1");
-		expect(vercelConfig.ignoreCommand).toContain("\\[deploy\\]");
-		expect(vercelConfig.regions).toEqual(["pdx1"]);
-	});
+	test.each([
+		["feat: ship the thing [deploy]", "build"],
+		["chore: update packages", "skip"],
+		[
+			"chore: update packages\n\nReverts the [deploy] marker discussion.\n",
+			"skip",
+		],
+		["", "skip"],
+	] as const)(
+		"the deploy marker counts in the subject only: %j",
+		(message, decision) => {
+			const { ignoreCommand, regions } = JSON.parse(
+				readFileSync(join(process.cwd(), "vercel.json"), "utf8"),
+			) as { ignoreCommand: string; regions: string[] };
+			expect(ignoreCommand).toBeTruthy();
+			expect(regions).toEqual(["pdx1"]);
+			const run = spawnSync("/bin/sh", ["-c", ignoreCommand], {
+				cwd: tmpdir(),
+				env: { ...process.env, VERCEL_GIT_COMMIT_MESSAGE: message },
+			});
+			// Vercel ignores the build on exit 0 and builds on any other status.
+			expect(run.status === 0 ? "skip" : "build").toBe(decision);
+		},
+	);
 
 	test("manifest metadata route has no conflicting public file", () => {
 		expect(existsSync(join(process.cwd(), "app/manifest.ts"))).toBe(true);
