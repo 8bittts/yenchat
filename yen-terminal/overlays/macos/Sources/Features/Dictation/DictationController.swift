@@ -512,6 +512,14 @@ final class DictationController: NSObject, NSMenuDelegate {
         isRunning = false
         DictationHotKey.shared.stop()
         permissions.stopMonitoring()
+        discardSessionWork()
+        stopBlinkTimer()
+        hideOverlay()
+        removeStatusItem()
+    }
+
+    /// Drops the session in progress and everything an earlier one left to do.
+    func discardSessionWork() {
         clearQueuedRestartAfterStop()
         if sessionState != .idle || Self.hasActiveCaptureSession(
             pendingStart: pendingStart,
@@ -520,9 +528,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         ) {
             forceStopAndResetSession(reason: "dictation-turned-off")
         }
-        stopBlinkTimer()
-        hideOverlay()
-        removeStatusItem()
     }
 
     /// Turns Dictation on or off in the running app and stores the choice.

@@ -60,6 +60,7 @@ private final class FakeDictationRecognizer: DictationRecognizerProtocol {
     var startCallCount = 0
     var stopCallCount = 0
     var cancelCallCount = 0
+    var turnOffCallCount = 0
     var autoReady = true
     var stopBehavior: ((@escaping @MainActor @Sendable (DictationRecognizerStopResult) -> Void) -> Void)?
 
@@ -107,6 +108,10 @@ private final class FakeDictationRecognizer: DictationRecognizerProtocol {
 
     func cancel() {
         cancelCallCount += 1
+    }
+
+    func turnOff() {
+        turnOffCallCount += 1
     }
 
     func startupIssue() -> DictationRecognizerError? {
@@ -3949,6 +3954,55 @@ struct DictationPermissionStateTests {
         for pane in SettingsPane.allCases where pane != .dictation {
             #expect(SettingsController.needsDictationPaneShown(windowVisible: true, selectedPane: pane))
         }
+    }
+
+    @Test func turningDictationOffInsertsNothingAnEarlierSessionLeftInTranslation() async throws {
+        let translation = SequencedTranslationCoordinator(firstResult: "too late", laterResults: [])
+        let recognizer = FakeDictationRecognizer()
+        var insertedTexts: [String] = []
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            translationPostProcessor: DictationTranslationPostProcessor(
+                engine: FakeTranslationEngine(
+                    availabilityResult: .installed,
+                    translateImpl: { text, _, _ in try await translation.translate(text: text) }
+                ),
+                isTranslationSupported: { true },
+                translateOnDictateEnabled: { true },
+                targetLanguageIdentifier: { "es" }
+            ),
+            transcriptInserter: { text in
+                insertedTexts.append(text)
+                return .responderChainPaste
+            }
+        )
+        controller.handleHotkeyDown()
+        controller.handleHotkeyUp()
+        recognizer.deliverStop(.init(finalText: "first phrase", fallbackText: nil))
+        try await Task.sleep(for: .milliseconds(20))
+        // A short second press leaves the controller idle while the first phrase is still translated.
+        recognizer.autoReady = false
+        controller.handleHotkeyDown()
+        controller.handleHotkeyUp()
+        #expect(controller.testingSessionState == .idle)
+        #expect(insertedTexts.isEmpty)
+
+        controller.discardSessionWork()
+        await translation.resumeFirst()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(insertedTexts.isEmpty, "Dictation is off, so no text may appear at the cursor")
+    }
+
+    @Test func turningDictationOffReleasesTheRecognizerIdleAndInMidPhrase() {
+        let recognizer = FakeDictationRecognizer()
+        let controller = makeHeadlessDictationController(recognizer: recognizer)
+        controller.discardSessionWork()
+        #expect(recognizer.turnOffCallCount == 1)
+        controller.handleHotkeyDown()
+        #expect(controller.testingSessionState == .listening)
+        controller.discardSessionWork()
+        #expect(controller.testingSessionState == .idle)
+        #expect(recognizer.turnOffCallCount == 2)
     }
 
     @Test func permissionActionPlansMatchPermissionState() {
