@@ -140,6 +140,28 @@ struct TokenPlanUsageTests {
         #expect(grokRow().isEmpty)
     }
 
+    /// `yen usage` reads the report, so a write that is still on its way must not outlive the menu.
+    @MainActor @Test func theReportIsGoneOnceTheMenuIsOff() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let report = home.appendingPathComponent("state/token-usage.json")
+        for round in 0..<10 {
+            let connection = TokenPlanConnection(client: Self.cursorClient(period: #"{"planUsage":{"totalPercentUsed":12}}"#),
+                                                 savedKey: { "fixture-key" }, connected: true)
+            let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")),
+                                      alert: nil, report: report, connection: connection, fetchUsage: nil)
+            for _ in 0..<500 where connection.meters.isEmpty || !FileManager.default.fileExists(atPath: report.path) {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(FileManager.default.fileExists(atPath: report.path))
+            // The pools change, which writes a new report, and the menu goes off in the same turn.
+            connection.disconnect()
+            menu.stop()
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(!FileManager.default.fileExists(atPath: report.path), "round \(round)")
+        }
+    }
+
     @MainActor @Test func aMenuWithoutACursorKeyAsksNoOne() async throws {
         let asked = OSAllocatedUnfairLock(initialState: 0)
         let client = TokenPlanClient { _ in

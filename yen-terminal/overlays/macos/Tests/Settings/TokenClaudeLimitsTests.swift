@@ -326,6 +326,32 @@ struct TokenClaudeLimitsTests {
         #expect(runs.withLock { $0 } == 1)
     }
 
+    /// Off means no process: a usage request that is still running ends with the menu.
+    @MainActor @Test func turningTheMenuOffEndsARunningUsageRequest() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let week = Date().addingTimeInterval(5 * 86_400)
+        try TokenClaudeLimits.install(home: home)
+        try writeSavedLimits(home, reset: week)
+        let pidFile = home.appendingPathComponent("pid.txt")
+        _ = try installCLI(home, script: "#!/bin/sh\necho $$ > '\(pidFile.path)'\nexec sleep 20\n")
+        let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")),
+                                  fetchUsage: TokenClaudeUsage.run)
+        var stopped = false
+        defer { if !stopped { menu.stop() } }
+        func pid() -> pid_t? {
+            (try? String(contentsOf: pidFile, encoding: .utf8)).flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        for _ in 0..<500 where pid() == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let running = try #require(pid())
+        #expect(kill(running, 0) == 0)
+
+        menu.stop()
+        stopped = true
+        for _ in 0..<300 where kill(running, 0) == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(kill(running, 0) != 0, "Claude Code still runs after the menu is off")
+    }
+
     @MainActor @Test func theMenuStartsNoFetchWithPlanLimitsOff() async throws {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
