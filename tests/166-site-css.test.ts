@@ -113,3 +113,14 @@ describe("split preview size", () => {
 		}
 	});
 });
+
+// `overflow-x: hidden` on body, beside the same rule on html, makes body a
+// scroll container that never scrolls, and a sticky child then never sticks.
+describe("sticky guide heading", () => {
+	test("body clips sideways overflow without becoming a scroll container", () => {
+		expect(mediaBlock("(min-width: 900px)")).toMatch(
+			/\.ph-guide-intro \{[^}]*position: sticky;/,
+		);
+		expect(declaration(ruleBody("\tbody"), "overflow-x")).toBe("clip");
+	});
+});
