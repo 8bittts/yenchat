@@ -1,16 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PANE_JUDGES } from "../scripts/rebuild/104-guest-pane-contracts";
 import {
 	expectOf,
 	gtRowsFindingsOf,
 	gtRowsText,
 } from "../scripts/rebuild/119-guest-tests";
-import { ECA_JUDGES } from "../scripts/rebuild/lib/guest-sessions-eca";
 import { ESS_JUDGES } from "../scripts/rebuild/lib/guest-sessions-ess";
 import {
-	ECA_FILE,
 	ESS_FILE,
 	GT_AWAITS,
 	GT_FILES,
@@ -50,14 +47,14 @@ const ELIGIBLE: Record<string, string[]> = {
 	"ESS-remote-status-in-band": ["182"],
 	"ESS-retry-unreachable-flag": ["172", "177"],
 	"ESS-tailscale-check-approval": ["184"],
-	"ECA-web-removal-boundary": ["258"],
 };
 const fileOf = (n: string) =>
 	Object.keys(GT_FILES).find((f) => f.startsWith(`tests/${n}-`)) as string;
 
 describe("the rows table of the reference-test run", () => {
-	test("names the 11 eligible rows, each by the test files of its reference evidence", () => {
-		const all = { ...GT_JUDGES[ESS_FILE], ...GT_JUDGES[ECA_FILE] };
+	test("names the 10 eligible rows, each by the test files of its reference evidence", () => {
+		expect(Object.keys(GT_JUDGES)).toEqual([ESS_FILE]);
+		const all = { ...GT_JUDGES[ESS_FILE] };
 		expect(Object.keys(all).sort()).toEqual(Object.keys(ELIGIBLE).sort());
 		for (const [id, judge] of Object.entries(all)) {
 			expect(judge.by).toEqual([
@@ -87,10 +84,6 @@ describe("the rows table of the reference-test run", () => {
 	test("is the only table that judges its rows", () => {
 		for (const id of Object.keys(GT_JUDGES[ESS_FILE] ?? {}))
 			expect(ESS_JUDGES[id]).toBeUndefined();
-		for (const id of Object.keys(GT_JUDGES[ECA_FILE] ?? {})) {
-			expect(ECA_JUDGES[id]).toBeUndefined();
-			expect(PANE_JUDGES[id]).toBeUndefined();
-		}
 	});
 
 	test("leaves the rows whose reference tests need developer tools or the app waiting for the tools base", () => {

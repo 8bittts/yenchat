@@ -81,7 +81,7 @@ describe("retired entry-point rows", () => {
 		}
 		const live = cli.filter((row) => !isRetiredRow(row));
 		expect(live.map((row) => row.id)).toContain("ECL-sessions");
-		expect(live.map((row) => row.id)).toContain("ECL-web");
+		expect(live.map((row) => row.id)).toContain("ECL-browse");
 	});
 
 	test("the removed shell hooks, IDE variables and review suites are retired", () => {
@@ -125,6 +125,36 @@ describe("retired entry-point rows", () => {
 			expect(readFileSync(join(repoRoot, path), "utf8")).toBe(text);
 		}
 		expect(readDecisions(repoRoot).map((d) => d.id)).toContain("ide-removal");
+	});
+});
+
+// 2.000 has no native browser. Its entry rows are deleted, not retired: no
+// later record reads them. The inventory group stays as a retire group,
+// because the 1.313 files it classifies stay in the fact sets.
+describe("the rows of the removed browser", () => {
+	const BROWSER =
+		/^(ECL-web(\.|$)|ECA-(web-|terminal-links$)|EPV-browser-|ENS-(WebPreview|BrowserSplit)|EDH-15-browser|EXM-EDH-15-browser|EDH-manual\.(browser-preview|preview-a-page)|EPR-(control\.(links|open-links-in-yen|open-the-browser-in-a-split)|defaults\.com\.yenchat\.yen\.browser\.|ipc\.com\.yenchat\.yen\.webCommand))/;
+
+	test("no entry set holds, cites or exempts one", () => {
+		const data = readEntryData(repoRoot);
+		const named = [...data.universe, ...data.acceptance, ...data.exemptions]
+			.flatMap((row) => [row.id, row.item, ...((row.cites as []) ?? [])])
+			.map(String)
+			.filter((id) => BROWSER.test(id));
+		expect(data.universe.length).toBeGreaterThan(500);
+		expect(named).toEqual([]);
+	});
+
+	test("the inventory group is retired by the browser-removal decision", () => {
+		const group = committed("inventory-groups.jsonl").find(
+			(row) => row.id === "INV-macos-browser",
+		);
+		expect(group).toMatchObject({
+			acceptance: [],
+			disposition: "retire",
+			retire_reason: "product-decision",
+			retirement: "browser-removal",
+		});
 	});
 });
 
