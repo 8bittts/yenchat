@@ -55,9 +55,9 @@ The retired yen.chat `/release` 308s there, and each week keeps its `w-<iso>` an
   Never a feature inventory or implementation log.
 - Paragraphs are separated by a literal `\n\n`, which `app/blog/releases/page.tsx` renders as one `<p>` each: 2-3 for a big week, 1-2 for a thin one.
 - No hype, emojis, exclamation marks or invented benefits; a thin week stays short.
-  `tests/121` fails on an exclamation mark or summaries regressing toward commit shorthand.
+  `tests/121` fails on an exclamation mark.
 - Never name the upstream engine; write "terminal engine".
-  The generator strips it per paragraph as a backstop, and `tests/121` fails if `\bGhostty\b` reaches the data file.
+  The generator strips it per paragraph as a backstop, and `tests/121` fails if a weekly story names Ghostty.
 - Retired features stay out: versions whose final text matches the `RETIRED` pattern, plus the explicit `RELEASE_EXCLUDE` set, are excluded; mixed builds are curated to the surviving part.
 - Keep the hero download CTA, the closing "Ready to try it?" section and every `Download for macOS` link, which passes `siteOrigin` so it reaches `https://yen.chat/download` from the blog host.
 - After editing either copy layer, run the generator and `bun run build`, confirm no unused keys, and ship the data and CSP hashes in a `[deploy]` commit.
