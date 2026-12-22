@@ -21,10 +21,17 @@
 import { ZSHRC } from "./guest-pane-contracts";
 import { UPDATE_HOST } from "./guest-privacy";
 import { TRACK_PL } from "./guest-privacy-tools";
-import { RUN_DIR } from "./guest-run";
+import {
+	CLEAN_HOME,
+	copyAppStep,
+	type GuestStep,
+	heredoc,
+	RUN_DIR,
+	VERIFY_COPY,
+} from "./guest-run";
 
 export const TW_DIR = `${RUN_DIR}/tw`;
-export const TW_APP = `${TW_DIR}/apps/YENVerify.app`;
+export const TW_APP = `${TW_DIR}/apps/${VERIFY_COPY}`;
 export const TW_DOMAIN = "com.yenchat.yenverify";
 export const TW_RECORDS = "rebuild/guest/telemetry-watch";
 export const TW_TAILSCALE = `${TW_DIR}/bin/tailscale`;
@@ -88,15 +95,9 @@ export function paneLines(run: string): string[] {
 	return [probeLine(plan.control), ...shellLines(plan.seconds)];
 }
 
-const heredoc = (path: string, text: string, tag: string) => {
-	need(!text.split("\n").includes(tag), "file text");
-	return `cat > "${path}" <<'${tag}'\n${text.replace(/\n$/, "")}\n${tag}\n`;
-};
-
 function toolsScript(run: string): string {
 	return `set -e
-test ! -e "$HOME/.zshrc"; test ! -e "$HOME/.zshenv"
-if ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
+${CLEAN_HOME}
 mkdir -p "${TW_DIR}/job" "${TW_DIR}/out" "${TW_DIR}/apps" "${TW_DIR}/work/use" "${TW_DIR}/bin"
 printf 'export PC="%s"\\n' "${TW_DIR}" > "$HOME/.zshenv"
 ${heredoc("$HOME/.zshrc", ZSHRC, "YEN_TW_FILE")}${heredoc(`${TW_DIR}/job/use.lines`, paneLines(run).join("\n"), "YEN_TW_FILE")}${heredoc(TW_TAILSCALE, STAND_IN, "YEN_TW_FILE")}chmod 755 "${TW_TAILSCALE}"
@@ -108,21 +109,6 @@ perl -c "${TW_DIR}/track.pl" 2> /dev/null
 dscacheutil -q host -a name ${UPDATE_HOST} | sed -n 's/^ip.*_address: /update-host /p' >> "${TW_DIR}/classes.txt"
 echo "update_addresses=$(grep -c '^update-host ' "${TW_DIR}/classes.txt" || true)"
 echo "marker=tw-tools"
-`;
-}
-
-function appScript(sha: string): string {
-	need(/^[0-9a-f]{64}$/.test(sha), "digest");
-	return `set -e
-cd "${RUN_DIR}"
-test "$(shasum -a 256 app.tgz | cut -d' ' -f1)" = "${sha}"
-tar -xzf app.tgz -C "${TW_DIR}/apps"
-codesign --verify --deep --strict "${TW_APP}"
-echo "verify_id=$(defaults read "${TW_APP}/Contents/Info" CFBundleIdentifier)"
-echo "verify_commit=$(defaults read "${TW_APP}/Contents/Info" YENCommit)"
-echo "verify_version=$(defaults read "${TW_APP}/Contents/Info" CFBundleShortVersionString)"
-echo "verify_exe_sha256=$(shasum -a 256 "${TW_APP}/Contents/MacOS/yenverify" | cut -d' ' -f1)"
-echo "marker=tw-app"
 `;
 }
 
@@ -182,19 +168,13 @@ fi
 echo "marker=tw-end"
 `;
 
-export interface WatchStep {
-	name: string;
-	script: string;
-	seconds: number;
-}
-
 /** The run's steps after identify and the push of the copy. */
-export function watchSteps(appSha: string, run: string): WatchStep[] {
+export function watchSteps(appSha: string, run: string): GuestStep[] {
 	const plan = TW_RUNS[run];
 	if (!plan) throw new Error(`no run ${run}`);
 	return [
 		{ name: "tw-tools", script: toolsScript(run), seconds: 120 },
-		{ name: "tw-app", script: appScript(appSha), seconds: 300 },
+		copyAppStep("tw", TW_DIR, appSha),
 		{ name: "tw-launch", script: LAUNCH, seconds: 120 },
 		{
 			name: "tw-watch",

@@ -13,10 +13,17 @@
 // value each label must give. A control run changes one input of each fact,
 // so every fact must fail there.
 
-import { RUN_DIR } from "./guest-run";
+import {
+	CLEAN_HOME,
+	copyAppStep,
+	type GuestStep,
+	heredoc,
+	RUN_DIR,
+	VERIFY_COPY,
+} from "./guest-run";
 
 export const PC_DIR = `${RUN_DIR}/pc`;
-export const PC_APP = `${PC_DIR}/apps/YENVerify.app`;
+export const PC_APP = `${PC_DIR}/apps/${VERIFY_COPY}`;
 export const PC_DOMAIN = "com.yenchat.yenverify";
 export const PC_RECORDS = "rebuild/guest/pane-contracts";
 /** The key with which the copy keeps persistent sessions; every launch sets it off. */
@@ -330,19 +337,16 @@ export function filesOf(control: boolean): Record<string, string> {
 /** Write the files, check each program's syntax, and record that the clone holds no YEN state. */
 export function toolsScript(control: boolean): string {
 	const files = filesOf(control);
-	const writes = Object.entries(files).map(([path, text]) => {
-		need(!/^YEN_PC_FILE$/m.test(text), "file text");
-		return `cat > "${path}" <<'YEN_PC_FILE'\n${text.replace(/\n$/, "")}\nYEN_PC_FILE`;
-	});
+	const writes = Object.entries(files).map(([path, text]) =>
+		heredoc(path, text, "YEN_PC_FILE"),
+	);
 	const folders = LAUNCHES.flatMap((l) => l.panes);
 	for (const f of folders) need(LABEL.test(f), "folder");
 	return `set -e
-test ! -e "$HOME/.zshrc"; test ! -e "$HOME/.zshenv"
-if ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
+${CLEAN_HOME}
 mkdir -p "${P}/bin" "${P}/job" "${P}/out" "${P}/stub" "${P}/apps"
 for l in ${folders.join(" ")}; do mkdir -p "${P}/work/$l"; done
-${writes.join("\n")}
-chmod 755 "${P}/stub/ssh"
+${writes.join("")}chmod 755 "${P}/stub/ssh"
 /bin/sh -n "${P}/stub/ssh"
 /bin/zsh -n "$HOME/.zshrc"; /bin/zsh -n "$HOME/.zshenv"
 for f in "${P}"/job/*.lines; do /bin/zsh -n "$f"; done
@@ -350,22 +354,6 @@ osacompile -l JavaScript -o "${P}/out/listen.scpt" "${P}/bin/listen.js"
 perl -c "${P}/bin/osc52.pl" 2> /dev/null; perl -c "${P}/bin/osc52-data.pl" 2> /dev/null
 echo "files=${writes.length}"
 echo "marker=pc-tools"
-`;
-}
-
-/** Unpack the verify copy, and check its signature. */
-export function appScript(sha: string): string {
-	need(/^[0-9a-f]{64}$/.test(sha), "digest");
-	return `set -e
-cd "${RUN_DIR}"
-test "$(shasum -a 256 app.tgz | cut -d' ' -f1)" = "${sha}"
-tar -xzf app.tgz -C "${P}/apps"
-codesign --verify --deep --strict "${PC_APP}"
-echo "verify_id=$(defaults read "${PC_APP}/Contents/Info" CFBundleIdentifier)"
-echo "verify_commit=$(defaults read "${PC_APP}/Contents/Info" YENCommit)"
-echo "verify_version=$(defaults read "${PC_APP}/Contents/Info" CFBundleShortVersionString)"
-echo "verify_exe_sha256=$(shasum -a 256 "${PC_APP}/Contents/MacOS/yenverify" | cut -d' ' -f1)"
-echo "marker=pc-app"
 `;
 }
 
@@ -510,17 +498,11 @@ echo "marker=pc-resources"
 `;
 }
 
-export interface PaneStep {
-	name: string;
-	script: string;
-	seconds: number;
-}
-
 /** The run's steps after identify and the push of the copy. */
-export function paneSteps(appSha: string, control: boolean): PaneStep[] {
+export function paneSteps(appSha: string, control: boolean): GuestStep[] {
 	return [
 		{ name: "pc-tools", script: toolsScript(control), seconds: 120 },
-		{ name: "pc-app", script: appScript(appSha), seconds: 300 },
+		copyAppStep("pc", PC_DIR, appSha),
 		{ name: "pc-resources", script: resourcesScript(control), seconds: 60 },
 		...LAUNCHES.flatMap((l, i) => [
 			{

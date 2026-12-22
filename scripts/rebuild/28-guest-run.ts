@@ -410,7 +410,9 @@ export function pullScratch(
 		undefined,
 		300,
 	);
-	if (result.status === 0) writeFileSync(dest, result.stdout);
+	if (result.status !== 0)
+		throw new Error(`pull of ${name} exited ${result.status}`);
+	writeFileSync(dest, result.stdout);
 }
 
 /** Install the pinned release, keep a copy of it, and unpack the candidate beside it. */

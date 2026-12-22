@@ -4,9 +4,10 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	watchRowsFindingsOf,
+	WATCH_FAMILY,
 	watchRowsText,
 } from "../scripts/rebuild/105-guest-telemetry-watch";
+import { staleRows } from "../scripts/rebuild/lib/guest-run-family";
 import {
 	CHUNK_SECONDS,
 	GAP_SLACK_SECONDS,
@@ -292,6 +293,6 @@ describe("the row of the telemetry watch", () => {
 		expect(out).toHaveLength(before.length);
 		for (const [i, line] of out.entries())
 			if (!line.includes(`"id":"${id}"`)) expect(line).toBe(before[i] ?? "");
-		expect(watchRowsFindingsOf(ROOT)).toEqual([]);
+		expect(staleRows(WATCH_FAMILY, ROOT)).toEqual([]);
 	});
 });

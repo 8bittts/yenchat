@@ -14,10 +14,17 @@
 // by SIGTERM to its recorded pid.
 
 import { ZSHRC } from "./guest-pane-contracts";
-import { RUN_DIR } from "./guest-run";
+import {
+	CLEAN_HOME,
+	copyAppStep,
+	type GuestStep,
+	heredoc,
+	RUN_DIR,
+	VERIFY_COPY,
+} from "./guest-run";
 
 export const SD_DIR = `${RUN_DIR}/sd`;
-export const SD_APP = `${SD_DIR}/apps/YENVerify.app`;
+export const SD_APP = `${SD_DIR}/apps/${VERIFY_COPY}`;
 export const SD_DOMAIN = "com.yenchat.yenverify";
 export const SD_RECORDS = "rebuild/guest/session-dir";
 
@@ -53,39 +60,18 @@ export const PANE_LINES = [
 	'sleep 20; print -r -- late > "$PC/out/late.txt"',
 ];
 
-const heredoc = (path: string, text: string, tag: string) => {
-	if (text.split("\n").includes(tag)) throw new Error("unsafe file text");
-	return `cat > "${path}" <<'${tag}'\n${text.replace(/\n$/, "")}\n${tag}\n`;
-};
-
 const modes = (prefix: string) =>
 	`${ITEMS.map((i) => `echo "${prefix}_${i}=$(stat -f %Lp ${PATHS[i]} 2> /dev/null)"`).join("\n")}
 if [ -L ${D}/bin ]; then echo "bin_link=yes"; else echo "bin_link=no"; fi
 `;
 
 const TOOLS = `set -e
-test ! -e "$HOME/.zshrc"; test ! -e "$HOME/.zshenv"
-if ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
+${CLEAN_HOME}
 mkdir -p "${SD_DIR}/job" "${SD_DIR}/out" "${SD_DIR}/apps" "${SD_DIR}/work/use"
 printf 'export PC="%s"\\n' "${SD_DIR}" > "$HOME/.zshenv"
 ${heredoc("$HOME/.zshrc", ZSHRC, "YEN_SD_FILE")}${heredoc(`${SD_DIR}/job/use.lines`, PANE_LINES.join("\n"), "YEN_SD_FILE")}/bin/zsh -n "$HOME/.zshrc"; /bin/zsh -n "${SD_DIR}/job/use.lines"
 echo "marker=sd-tools"
 `;
-
-function appScript(sha: string): string {
-	if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error("unsafe digest");
-	return `set -e
-cd "${RUN_DIR}"
-test "$(shasum -a 256 app.tgz | cut -d' ' -f1)" = "${sha}"
-tar -xzf app.tgz -C "${SD_DIR}/apps"
-codesign --verify --deep --strict "${SD_APP}"
-echo "verify_id=$(defaults read "${SD_APP}/Contents/Info" CFBundleIdentifier)"
-echo "verify_commit=$(defaults read "${SD_APP}/Contents/Info" YENCommit)"
-echo "verify_version=$(defaults read "${SD_APP}/Contents/Info" CFBundleShortVersionString)"
-echo "verify_exe_sha256=$(shasum -a 256 "${SD_APP}/Contents/MacOS/yenverify" | cut -d' ' -f1)"
-echo "marker=sd-app"
-`;
-}
 
 /** The row's fixture, made by the user the run logs in as; every item is theirs. */
 const PLANT = `set -e
@@ -155,19 +141,13 @@ if kill -0 "$pid" 2> /dev/null; then echo "ended=no"; else echo "ended=yes"; fi
 echo "marker=sd-end"
 `;
 
-export interface SessionDirStep {
-	name: string;
-	script: string;
-	seconds: number;
-}
-
 /** The run's steps after identify and the push of the copy. */
-export function sessionDirSteps(appSha: string, run: string): SessionDirStep[] {
+export function sessionDirSteps(appSha: string, run: string): GuestStep[] {
 	const plan = SD_RUNS[run];
 	if (!plan) throw new Error(`no run ${run}`);
 	return [
 		{ name: "sd-tools", script: TOOLS, seconds: 120 },
-		{ name: "sd-app", script: appScript(appSha), seconds: 300 },
+		copyAppStep("sd", SD_DIR, appSha),
 		{ name: "sd-plant", script: PLANT, seconds: 60 },
 		{ name: "sd-launch", script: launchScript(plan.control), seconds: 120 },
 		{ name: "sd-observe", script: OBSERVE, seconds: 180 },

@@ -12,10 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+	PANE_FAMILY,
 	PANE_JUDGES,
-	paneEpvFindingsOf,
 	paneEpvText,
-	paneFindingsOf,
 	paneRowsText,
 } from "../scripts/rebuild/104-guest-pane-contracts";
 import {
@@ -38,6 +37,7 @@ import {
 	toolsScript,
 	ZSHRC,
 } from "../scripts/rebuild/lib/guest-pane-contracts";
+import { staleRows } from "../scripts/rebuild/lib/guest-run-family";
 import { ECA_JUDGES } from "../scripts/rebuild/lib/guest-sessions-eca";
 import { RUNTIME_CAPTURE_JUDGES } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { CliBundle } from "./fixtures/cli-bundle";
@@ -268,7 +268,7 @@ describe("the ECA rows of the pane runs", () => {
 	});
 
 	test("are what the table gives for the committed records", () => {
-		expect(paneFindingsOf(ROOT)).toEqual([]);
+		expect(staleRows(PANE_FAMILY, ROOT)).toEqual([]);
 	});
 });
 
@@ -354,7 +354,6 @@ describe("the token and clipboard facts of the pane run", () => {
 			if (row.id !== "EPV-token-sources") expect(line).toBe(before[i] ?? "");
 			else expect(row.status).toBe("pending");
 		}
-		expect(paneEpvFindingsOf(ROOT)).toEqual([]);
 	});
 
 	test("read an OSC 52 reply: no data, the fixture, or other data", () => {

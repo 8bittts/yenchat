@@ -10,8 +10,46 @@ export const APP_PATH = "/Applications/YEN.app";
 /** The CLI the installed app bundles. */
 export const BUNDLED_CLI = `${APP_PATH}/Contents/Resources/bin/yen`;
 
-const write = (path: string, text: string, tag: string) =>
-	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;
+/** The name of a pushed verify copy (`lib/guest-copy-run.ts`). */
+export const VERIFY_COPY = "YENVerify.app";
+
+export interface GuestStep {
+	name: string;
+	script: string;
+	seconds: number;
+}
+
+/** Shell that writes a file from its text; `tag` must be no line of the text. */
+export function heredoc(path: string, text: string, tag: string): string {
+	if (text.split("\n").includes(tag)) throw new Error("unsafe file text");
+	return `cat > "${path}" <<'${tag}'\n${text.replace(/\n$/, "")}\n${tag}\n`;
+}
+
+/** Shell that fails on a home with shell files and says whether it holds YEN preferences. */
+export const CLEAN_HOME = `test ! -e "$HOME/.zshrc"; test ! -e "$HOME/.zshenv"
+if ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi`;
+
+/** The `<prefix>-app` step: unpack the pushed verify copy into `dir`/apps, check its signature and name its build. */
+export function copyAppStep(
+	prefix: string,
+	dir: string,
+	sha: string,
+): GuestStep {
+	if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error("unsafe digest");
+	const app = `${dir}/apps/${VERIFY_COPY}`;
+	const script = `set -e
+cd "${RUN_DIR}"
+test "$(shasum -a 256 app.tgz | cut -d' ' -f1)" = "${sha}"
+tar -xzf app.tgz -C "${dir}/apps"
+codesign --verify --deep --strict "${app}"
+echo "verify_id=$(defaults read "${app}/Contents/Info" CFBundleIdentifier)"
+echo "verify_commit=$(defaults read "${app}/Contents/Info" YENCommit)"
+echo "verify_version=$(defaults read "${app}/Contents/Info" CFBundleShortVersionString)"
+echo "verify_exe_sha256=$(shasum -a 256 "${app}/Contents/MacOS/yenverify" | cut -d' ' -f1)"
+echo "marker=${prefix}-app"
+`;
+	return { name: `${prefix}-app`, script, seconds: 300 };
+}
 
 /** Names the sanitizer replaces; printed once, never committed. */
 export function identifyScript(): string {
@@ -32,8 +70,8 @@ echo "marker=identify"
 export function toolsScript(): string {
 	return `set -e
 mkdir -p "${RUN_DIR}/out"
-${write(`${RUN_DIR}/snap.pl`, SNAPSHOT_PL, "YEN_PL")}
-${write(`${RUN_DIR}/windows.js`, WINDOWS_JS, "YEN_JS")}
+${heredoc(`${RUN_DIR}/snap.pl`, SNAPSHOT_PL, "YEN_PL")}
+${heredoc(`${RUN_DIR}/windows.js`, WINDOWS_JS, "YEN_JS")}
 echo "marker=tools"
 `;
 }

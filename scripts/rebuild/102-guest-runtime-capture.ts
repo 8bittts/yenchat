@@ -18,37 +18,31 @@
 //     --forbid <user>,<host> --verify <YENVerify.app>
 //   bun scripts/rebuild/102-guest-runtime-capture.ts [--check] [--forbid <user>,<host>]
 
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
-import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
-	cloneName,
-	executeIn,
-	preflight,
-	pullScratch,
-	push,
-	step,
-	waitIdle,
-} from "./28-guest-run";
+	canonicalJson,
+	machinePrivacyContext,
+	sha256,
+} from "../lib/rebuild-data";
+import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { pullScratch } from "./28-guest-run";
 import { factsDigest, withFactsDigest } from "./lib/capture-digest";
 import {
 	type CaptureRole,
 	GUEST_CAPTURE_DIR,
 	guestCapturePath,
 } from "./lib/guest-capture";
-import { requireSafe } from "./lib/guest-remote";
-import { identifyScript, RUN_DIR } from "./lib/guest-run";
-import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
+import { copyInput, guestBlock, runCopy } from "./lib/guest-copy-run";
+import { writeGuestRecord } from "./lib/guest-record";
+import {
+	copyAppStep,
+	type GuestStep,
+	RUN_DIR,
+	VERIFY_COPY,
+} from "./lib/guest-run";
+import { signedCommit } from "./lib/guest-run-family";
+import { argValue, freshDir, mustRun, REPO_ROOT } from "./lib/host";
 import { replyFindings, replyPairFindings } from "./lib/query-replies";
 import {
 	loadRuntimeCapture,
@@ -57,7 +51,7 @@ import {
 } from "./lib/runtime-capture-judges";
 
 const RC = `${RUN_DIR}/rc`;
-const APP = `${RC}/apps/YENVerify.app`;
+const APP = `${RC}/apps/${VERIFY_COPY}`;
 /** The committed sources pushed to the guest: the harness and every module it imports. */
 export const GUEST_TOOL_PATHS = [
 	"scripts/rebuild/04-capture-runtime.ts",
@@ -69,12 +63,6 @@ export interface GuestMode {
 	role: CaptureRole;
 	sessionsOn: boolean;
 	entryShell: "zsh" | "bash";
-}
-
-export interface CaptureStep {
-	name: string;
-	script: string;
-	seconds: number;
 }
 
 /** The clone id of one of the four runs. */
@@ -94,21 +82,6 @@ echo "bun=$("${RC}/tools/bun" --version)"
 if [ -e /Applications/YEN.app ] || ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
 if xcode-select -p > /dev/null 2>&1; then echo "developer_tools=present"; else echo "developer_tools=absent"; fi
 echo "marker=rc-tools"
-`;
-}
-
-function appScript(sha: string): string {
-	return `set -e
-cd "${RUN_DIR}"
-test "$(shasum -a 256 app.tgz | cut -d' ' -f1)" = "${sha}"
-tar -xzf app.tgz -C "${RC}/apps"
-codesign --verify --deep --strict "${APP}"
-echo "verify_id=$(defaults read "${APP}/Contents/Info" CFBundleIdentifier)"
-echo "verify_commit=$(defaults read "${APP}/Contents/Info" YENCommit)"
-echo "verify_version=$(defaults read "${APP}/Contents/Info" CFBundleShortVersionString)"
-echo "verify_exe_sha256=$(shasum -a 256 "${APP}/Contents/MacOS/yenverify" | cut -d' ' -f1)"
-echo "verify_team=$(codesign -dv "${APP}" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
-echo "marker=rc-app"
 `;
 }
 
@@ -175,55 +148,34 @@ export function captureSteps(
 	toolsSha: string,
 	appSha: string,
 	mode: GuestMode,
-): CaptureStep[] {
+): GuestStep[] {
 	return [
 		{ name: "rc-tools", script: toolsScript(toolsSha), seconds: 300 },
-		{ name: "rc-app", script: appScript(appSha), seconds: 300 },
+		copyAppStep("rc", RC, appSha),
 		{ name: "rc-capture", script: captureScript(mode), seconds: 900 },
 		{ name: "rc-logs", script: logsScript(), seconds: 300 },
 	];
 }
 
-function sha256(data: Buffer): string {
-	return createHash("sha256").update(data).digest("hex");
-}
-
-function mustRun(argv: string[], cwd?: string): void {
-	const r = spawnSync(argv[0] as string, argv.slice(1), {
-		cwd,
-		encoding: "utf8",
-	});
-	if (r.status !== 0)
-		throw new Error(
-			`${argv.join(" ")} exited ${r.status}: ${(r.stderr ?? "").slice(-400)}`,
-		);
-}
-
-/** The tools archive (bun and the committed capture sources) and the copy's archive, built in scratch. */
-function archives(
-	work: string,
-	verify: string,
-): { tools: Buffer; app: Buffer } {
-	const tools = join(work, "tools");
-	const app = join(work, "app");
-	mkdirSync(join(tools, "repo"), { recursive: true });
-	mkdirSync(app, { recursive: true });
-	mustRun(
-		[
-			"/bin/sh",
-			"-c",
-			`git archive --format=tar HEAD -- ${GUEST_TOOL_PATHS.join(" ")} | tar -xf - -C "${join(tools, "repo")}"`,
-		],
-		REPO_ROOT,
-	);
-	mustRun(["/bin/cp", process.execPath, join(tools, "bun")]);
-	mustRun(["/usr/bin/ditto", verify, join(app, "YENVerify.app")]);
-	mustRun(["/usr/bin/tar", "-czf", join(work, "tools.tgz"), "-C", tools, "."]);
-	mustRun(["/usr/bin/tar", "-czf", join(work, "app.tgz"), "-C", app, "."]);
-	return {
-		tools: readFileSync(join(work, "tools.tgz")),
-		app: readFileSync(join(work, "app.tgz")),
-	};
+/** The tools archive: bun and the committed capture sources. */
+function toolsArchive(scratch: string): Buffer {
+	const tools = freshDir(scratch, "tools");
+	const sources = join(tools, "repo.tar");
+	mustRun("git", [
+		"archive",
+		"--format=tar",
+		`--output=${sources}`,
+		"HEAD",
+		"--",
+		...GUEST_TOOL_PATHS,
+	]);
+	const root = join(tools, "root");
+	mustRun("/bin/mkdir", ["-p", join(root, "repo")]);
+	mustRun("/usr/bin/tar", ["-xf", sources, "-C", join(root, "repo")]);
+	mustRun("/bin/cp", [process.execPath, join(root, "bun")]);
+	const tgz = join(tools, "tools.tgz");
+	mustRun("/usr/bin/tar", ["-czf", tgz, "-C", root, "."]);
+	return readFileSync(tgz);
 }
 
 /** The commit each app's verify copy must carry: the pinned 1.313 or the signed candidate. */
@@ -234,29 +186,7 @@ function expectedCommit(role: CaptureRole): string {
 		) as { app: { info_plist_commit: string } };
 		return ref.app.info_plist_commit;
 	}
-	const signed = JSON.parse(
-		readFileSync(
-			join(REPO_ROOT, "rebuild/build/candidate/signed.json"),
-			"utf8",
-		),
-	) as { source: { commit: string } };
-	return signed.source.commit.slice(0, 7);
-}
-
-/** Why a step's markers stop the run before the capture. */
-function stopAfter(
-	name: string,
-	kv: Record<string, string>,
-	commit: string,
-): string | null {
-	if (name === "rc-tools" && kv.yen_before !== "absent")
-		return "the clone already holds YEN state";
-	if (name !== "rc-app") return null;
-	if (kv.verify_id !== "com.yenchat.yenverify")
-		return "the pushed copy carries the wrong identifier";
-	if (kv.verify_commit !== commit)
-		return `the pushed copy carries commit ${kv.verify_commit}, not ${commit}`;
-	return null;
+	return signedCommit();
 }
 
 function modeOf(): GuestMode {
@@ -278,89 +208,56 @@ function modeOf(): GuestMode {
 	return mode;
 }
 
-function runOne(forbid: string[]): void {
+function runOne(): void {
 	const mode = modeOf();
-	const target = argValue("--ssh") ?? "";
-	const verify = argValue("--verify") ?? "";
-	if (!existsSync(join(verify, "Contents/MacOS/yenverify")))
-		throw new Error(`no verify copy at ${verify}`);
 	const runId = runIdOf(mode);
-	const clone = cloneName(runId);
-	const work = join(checkWorkDir(argValue("--work")), runId);
-	mkdirSync(work, { recursive: true });
-	const commit = expectedCommit(mode.role);
-	const { tools, app } = archives(work, verify);
-	const steps = captureSteps(sha256(tools), sha256(app), mode);
-	requireSafe(target, DEFAULT_BASELINE);
-	requireSafe(target, clone);
-	waitIdle(target);
-	const hostBefore = preflight(target, DEFAULT_BASELINE, clone);
-	const seen: Record<string, Record<string, string>> = {};
-	const ran = executeIn(target, DEFAULT_BASELINE, clone, runId, (s) => {
-		const id = step(s, target, clone, "identify", identifyScript());
-		push(target, clone, tools, "tools.tgz");
-		push(target, clone, app, "app.tgz");
-		for (const st of steps) {
-			seen[st.name] = Object.fromEntries(
-				step(s, target, clone, st.name, st.script, st.seconds),
-			);
-			writeFileSync(join(work, "seen.json"), canonicalJson(seen));
-			const stop = stopAfter(st.name, seen[st.name] ?? {}, commit);
-			if (stop) throw new Error(stop);
-		}
-		pullScratch(target, clone, "capture.json", join(work, "capture.json"));
-		pullScratch(target, clone, "evidence.tgz", join(work, "evidence.tgz"));
-		return { user: id.get("user") ?? "", host: id.get("host") ?? "" };
-	});
-	if (!existsSync(join(work, "capture.json")))
-		throw new Error(
-			`the guest capture wrote no record: ${seen["rc-capture"]?.capture_fail ?? "no FAIL line"}; evidence in ${work}`,
-		);
-	const capture = JSON.parse(
-		readFileSync(join(work, "capture.json"), "utf8"),
-	) as Record<string, unknown>;
+	const input = copyInput(runId, expectedCommit(mode.role));
+	const { target, clone, scratch } = input;
+	const tools = toolsArchive(scratch);
+	const path = join(scratch, "capture.json");
+	const ran = runCopy(
+		input,
+		"rc",
+		captureSteps(sha256(tools), input.sha256, mode),
+		{ "tools.tgz": tools },
+		(seen) => {
+			pullScratch(target, clone, "evidence.tgz", join(scratch, "evidence.tgz"));
+			const said = seen["rc-capture"] ?? {};
+			if (said.capture_json !== "present")
+				throw new Error(
+					`the guest capture wrote no record: ${said.capture_fail ?? "no FAIL line"}; evidence in ${scratch}`,
+				);
+			pullScratch(target, clone, "capture.json", path);
+		},
+	);
+	const capture = JSON.parse(readFileSync(path, "utf8")) as Record<
+		string,
+		unknown
+	>;
 	const record = canonicalJson(
 		withFactsDigest(
 			withGuestMark({
 				...capture,
 				guest: {
-					baseline: DEFAULT_BASELINE,
-					cleanup: ran.after,
+					...guestBlock(ran, "102-guest-runtime-capture.ts"),
 					clone: runId,
-					copy: {
-						commit: seen["rc-app"]?.verify_commit,
-						exe_sha256: seen["rc-app"]?.verify_exe_sha256,
-						team: seen["rc-app"]?.verify_team,
-						version: seen["rc-app"]?.verify_version,
-					},
-					generator: "scripts/rebuild/102-guest-runtime-capture.ts --run",
-					host_before: hostBefore,
+					copy: ran.copy,
+					host_before: ran.hostBefore,
 					steps: ran.steps,
 				},
 			}),
 		),
 	);
-	const findings = privateTokenFindings(record, {
-		privacy: machinePrivacyContext(),
-		forbid: [...forbid, ran.result.user, ran.result.host].filter(Boolean),
-	});
-	const path = guestCapturePath(mode.role, mode.sessionsOn, mode.entryShell);
-	if (findings.length > 0) {
-		writeFileSync(join(work, "record.json"), record);
-		throw new Error(
-			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
-	mkdirSync(join(REPO_ROOT, GUEST_CAPTURE_DIR), { recursive: true });
-	writeFileSync(join(REPO_ROOT, path), record);
-	const logs = seen["rc-logs"] ?? {};
+	const file = guestCapturePath(mode.role, mode.sessionsOn, mode.entryShell);
+	writeGuestRecord(file, record, ran.names, scratch);
+	const logs = ran.seen["rc-logs"] ?? {};
 	const replies =
 		mode.entryShell === "zsh"
 			? replyFindings((capture as unknown as RuntimeCapture).shell.replies)
 			: [];
 	for (const f of replies) console.log(`FINDING|guest-runtime-capture|${f}`);
 	console.log(
-		`RAN|guest-runtime-capture|run=${runId} record=${path} capture_exit=${seen["rc-capture"]?.capture_exit} tcc_ax_requests=${logs.tcc_ax_requests} reload_signal_lines=${logs.reload_signal_lines} clt_installer_processes=${logs.clt_installer_processes} findings=${replies.length} deleted=${ran.after.deleted}`,
+		`RAN|guest-runtime-capture|run=${runId} record=${file} capture_exit=${ran.seen["rc-capture"]?.capture_exit} tcc_ax_requests=${logs.tcc_ax_requests} reload_signal_lines=${logs.reload_signal_lines} clt_installer_processes=${logs.clt_installer_processes} findings=${replies.length} deleted=${ran.cleanup.deleted}`,
 	);
 }
 
@@ -414,7 +311,6 @@ function check(forbid: string[]): void {
 }
 
 if (import.meta.main) {
-	const forbid = forbidFromArgs();
-	if (process.argv.includes("--run")) runOne(forbid);
-	else check(forbid);
+	if (process.argv.includes("--run")) runOne();
+	else check(forbidFromArgs());
 }

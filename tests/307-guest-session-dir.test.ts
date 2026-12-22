@@ -3,10 +3,11 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
+	SESSION_DIR_FAMILY,
 	type SessionsHalf,
-	sessionDirRowsFindingsOf,
 	sessionDirRowsText,
 } from "../scripts/rebuild/106-guest-session-dir";
+import { staleRows } from "../scripts/rebuild/lib/guest-run-family";
 import {
 	judgeSessionDir,
 	SD_DIR,
@@ -399,6 +400,6 @@ describe("the rows of the session-directory run", () => {
 				!line.includes(`"id":"${MODES}"`)
 			)
 				expect(line).toBe(before[i] ?? "");
-		expect(sessionDirRowsFindingsOf(ROOT)).toEqual([]);
+		expect(staleRows(SESSION_DIR_FAMILY, ROOT)).toEqual([]);
 	});
 });
