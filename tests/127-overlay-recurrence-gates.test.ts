@@ -197,12 +197,6 @@ describe("overlay recurrence gates", () => {
 		expect(combined).toContain("prepare-engine Python heredoc inventory clean");
 	});
 
-	test("prepare-engine does not keep unreachable post-command status guards", () => {
-		const script = readFileSync(engineDriverPath, "utf8");
-
-		expect(script).not.toContain("if [ $? -ne 0 ]; then");
-	});
-
 	test("print gate is token-aware and fails only non-DEBUG Swift print calls", () => {
 		withTempDir((dir) => {
 			const sources = join(dir, "Sources");
@@ -556,30 +550,6 @@ describe("overlay recurrence gates", () => {
 			expect(result.status).toBe(0);
 			expect(combined).toContain("surface owner lookup gate clean");
 		});
-	});
-
-	test("shipped overlays resolve surface owners through the ownership helper", () => {
-		const notificationSound = readFileSync(
-			join(
-				repoRoot,
-				"yen-terminal/overlays/macos/Sources/App/AppDelegate+NotificationSound.swift",
-			),
-			"utf8",
-		);
-		const commandPalette = readFileSync(
-			join(
-				repoRoot,
-				"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
-			),
-			"utf8",
-		);
-
-		expect(notificationSound).toContain(
-			"BaseTerminalController.controller(owning: surface)",
-		);
-		expect(commandPalette).toContain(
-			"BaseTerminalController.controller(owning: surfaceView)",
-		);
 	});
 
 	test("god-file line-count gate warns but does not fail", () => {

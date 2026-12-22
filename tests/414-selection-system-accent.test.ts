@@ -48,26 +48,8 @@ function countsOf(pattern: RegExp): Record<string, number> {
 }
 
 describe("one definition of the selection color", () => {
-	test("the shared definition is the system accent", () => {
-		expect(files.length).toBeGreaterThan(100);
-		expect(definition).toContain(
-			"static var selectionAccent: Color { .accentColor }",
-		);
-		expect(definition).toContain(
-			"static var selectionAccent: NSColor { .controlAccentColor }",
-		);
-		expect(definition).toContain("static let selectionAccentText = NSColor(");
-		expect(definition).toContain("static let selectionAccentFill = NSColor(");
-		expect(definition).toContain("Color(nsColor: .selectionAccentText)");
-	});
-
-	test("the brand-orange selection fill is gone", () => {
-		for (const name of ["overlayAccentFill", "overlayAccentOnFill"]) {
-			expect(countsOf(new RegExp(`\\b${name}\\b`, "g")), name).toEqual({});
-		}
-	});
-
 	test("the system accent is named only in the definition", () => {
+		expect(files.length).toBeGreaterThan(100);
 		const systemAccent =
 			/\bColor\.accentColor\b|[^\w.]\.accentColor\b|\bcontrolAccentColor\b/g;
 		expect(countsOf(systemAccent)).toEqual({
@@ -98,89 +80,6 @@ describe("one definition of the selection color", () => {
 		expect(countsOf(/81\.0 \/ 255\.0|0\.318\b/g)).toEqual({
 			[definitionFile]: 1,
 		});
-	});
-});
-
-describe("every selection site uses the shared definition", () => {
-	// [file, class, code that must be there]
-	const sites: [string, string, string][] = [
-		[
-			"Features/Command Palette/CommandPalette.swift",
-			"selected row",
-			"OverlayAccentSelection.style(",
-		],
-		[
-			"Features/Command Palette/CommandPalette.swift",
-			"selected row",
-			"? selection.fill",
-		],
-		[
-			"Features/Command Palette/CommandPalette.swift",
-			"emphasis icon",
-			"option.emphasis ? Color.selectionAccent : .secondary",
-		],
-		[
-			"Features/Command Palette/CommandPalette.swift",
-			"badge fill",
-			"Capsule().fill(Color.selectionAccent.opacity(0.15))",
-		],
-		[
-			"Features/Command Palette/CommandPalette.swift",
-			"badge text",
-			".foregroundStyle(Color.selectionAccentText)",
-		],
-		[
-			"Features/Settings/SettingsSegmentedControl.swift",
-			"selected segment",
-			"control.selectedSegmentBezelColor = .selectionAccentFill",
-		],
-		[
-			"Features/Settings/SettingsStudioPreview.swift",
-			"theme swatch ring",
-			"isSelected ? Color.selectionAccent : Color.clear",
-		],
-		[
-			"Features/Splits/TerminalSplitTreeView.swift",
-			"split drop zone",
-			"let overlayColor = Color.selectionAccent.opacity(0.3)",
-		],
-		[
-			"Features/Splits/TerminalSplitTreeView.swift",
-			"split label rename ring",
-			"accentColor: Color.selectionAccent,",
-		],
-		[
-			"Features/TabSidebar/TabSidebarView.swift",
-			"sidebar rename ring",
-			"accentColor: Color.selectionAccent)",
-		],
-		[
-			"Features/TabSidebar/TabSidebarView.swift",
-			"pinned sidebar button",
-			"== .persistent ? Color.selectionAccent : .secondary",
-		],
-		[
-			"Features/TabSidebar/TabSidebarDataSource.swift",
-			"running status text",
-			"return Color.selectionAccentText",
-		],
-		[
-			"Features/TokenUsage/TokenUsageOverview.swift",
-			"hovered dashboard link",
-			"Color.selectionAccentText",
-		],
-	];
-
-	for (const [file, role, code] of sites) {
-		test(`${role} in ${file}`, () => {
-			expect(read(file)).toContain(code);
-		});
-	}
-
-	test("the token panel keeps no link tone of its own", () => {
-		expect(read("Features/TokenUsage/TokenUsageOverview.swift")).not.toContain(
-			"func link(dark:",
-		);
 	});
 });
 

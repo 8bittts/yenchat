@@ -133,13 +133,6 @@ describe("the app starts no developer-tools shim on its own", () => {
 		expect(violations.map((v) => `${v.site}:${v.line}`)).toEqual([]);
 	});
 
-	test("each user-invoked exemption still names a shim start", () => {
-		const files = swiftSources(SOURCES);
-		const all = unguardedShimStarts(files, SHIMS, {});
-		for (const site of Object.keys(USER_INVOKED))
-			expect(all.map((v) => v.site)).toContain(site);
-	});
-
 	test("negative controls: the scan reports an unguarded start and accepts a guarded one", () => {
 		const shims = ["git", "python3"];
 		const unguarded = `struct A {

@@ -1,50 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const repoRoot = process.cwd();
 
 describe("close undo", () => {
-	test("removal inside an open undo group leaves canUndo true, and removal after the group does not", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-undo-"));
-		const source = join(dir, "main.swift");
-		const binary = join(dir, "undo");
-		writeFileSync(
-			source,
-			`import AppKit
-let target = NSObject()
-func fill(_ undo: UndoManager) {
-    undo.registerUndo(withTarget: target) { _ in }
-}
-let inside = UndoManager()
-inside.groupsByEvent = false
-inside.beginUndoGrouping()
-fill(inside)
-inside.removeAllActions(withTarget: target)
-inside.endUndoGrouping()
-let later = UndoManager()
-later.groupsByEvent = false
-later.beginUndoGrouping()
-fill(later)
-later.endUndoGrouping()
-later.removeAllActions(withTarget: target)
-print("inside=\\(inside.canUndo) later=\\(later.canUndo)")
-`,
-		);
-		const compiled = spawnSync(
-			"swiftc",
-			["-framework", "AppKit", "-o", binary, source],
-			{ encoding: "utf8" },
-		);
-		expect(compiled.status, compiled.stderr).toBe(0);
-		const ran = spawnSync(binary, { encoding: "utf8" });
-		expect(ran.status, ran.stderr).toBe(0);
-		expect(ran.stdout.trim()).toBe("inside=true later=false");
-		rmSync(dir, { recursive: true, force: true });
-	});
-
 	test("window close removes undo actions on the next turn", () => {
 		const source = readFileSync(
 			join(

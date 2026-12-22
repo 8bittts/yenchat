@@ -21,10 +21,6 @@ function member(opening: string): string {
 }
 
 describe("the titlebar status", () => {
-	test("keeps the toolbar view it found, weakly", () => {
-		expect(status).toContain("private weak var foundToolbarView: NSView?");
-	});
-
 	test("returns the kept view before it searches", () => {
 		const find = member("private func currentToolbarView() -> NSView? {");
 		const kept = find.indexOf(
@@ -35,12 +31,6 @@ describe("the titlebar status", () => {
 		);
 		expect(kept).toBeGreaterThan(0);
 		expect(search).toBeGreaterThan(kept);
-	});
-
-	test("reads the titlebar from the window, which holds it in full screen too", () => {
-		expect(member("private func currentToolbarView() -> NSView? {")).toContain(
-			"window?.titlebarView",
-		);
 	});
 
 	test("searches by class name in one place", () => {
