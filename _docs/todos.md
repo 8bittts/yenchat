@@ -179,6 +179,14 @@ Build this after `2.000` ships, because it changes the zmx binary and its input 
   Upstream zmx should get the report too; the operator decides whether to send it.
   `yen-cli/lib/list-pane-sessions.sh` already keeps a refused socket for its first 10 seconds.
 
+### Restart to Update while an unkept process runs
+
+Build this after `2.000` ships.
+
+- [ ] **Ask before Restart to Update ends a process.** `applicationShouldTerminate` skips every question once the user chose Restart to Update (`shouldTerminateWithoutWarning`), so a pane outside a persistent session, such as one opened for a command, loses its process without a question.
+  Ask as Quit does, only when `PersistentSessions.quitKillsProcess` is true for a pane; a Cancel must keep the downloaded update ready to install.
+  With Keep Sessions Running on, the Updates hint (`UpdateSettingsPresentation.reattachHint`) says that sessions reattach and does not say that such a process ends.
+
 ### Direct `libghostty-vt` backend
 
 This version ships on the extracted host: the tracked app on the pinned engine.
