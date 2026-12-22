@@ -10,6 +10,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -122,7 +123,7 @@ describe("verify_bundle_modes", () => {
 		const r = spawnSync(
 			"/bin/bash",
 			["-c", `source "$1" && verify_bundle_modes "$2"`, "_", LIB, root],
-			{ encoding: "utf8" },
+			{ encoding: "utf8", timeout: 20_000, killSignal: "SIGKILL" },
 		);
 		return { status: r.status, out: `${r.stdout}${r.stderr}` };
 	};
@@ -194,6 +195,44 @@ describe("verify_bundle_modes", () => {
 			expect(r.status).toBe(1);
 		},
 	);
+
+	test.skipIf(process.platform !== "darwin")(
+		"a link with an access list fails, and a plain link passes",
+		() => {
+			const root = plainApp("link");
+			const link = join(root, "Contents/Resources/link");
+			symlinkSync("commands", link);
+			expect(modes(root).status).toBe(0);
+			run("/bin/chmod", "-h", "+a", "everyone allow write", link);
+			const r = modes(root);
+			expect(r.out).toContain("mode or access list: Contents/Resources/link\n");
+			expect(r.status).toBe(1);
+		},
+	);
+
+	test.skipIf(process.platform !== "darwin")(
+		"an attribute whose name ends as the system's mark does fails",
+		() => {
+			const root = plainApp("mark");
+			// The same line as a marked file of this name would give.
+			put(root, `${PLAIN}: evil`, 0o644);
+			const name = "evil: com.apple.provenance";
+			run("/usr/bin/xattr", "-w", name, "x", join(root, PLAIN));
+			const r = modes(root);
+			expect(r.out).toContain(`extended attribute: ${PLAIN}: ${name}\n`);
+			expect(r.status).toBe(1);
+		},
+	);
+
+	test("a named pipe fails at once, named", () => {
+		const root = plainApp("pipe");
+		run("mkfifo", "-m", "644", join(root, "Contents/Resources/pipe"));
+		const r = modes(root);
+		expect(r.out).toContain(
+			"ERROR: not a file, a folder or a link: Contents/Resources/pipe\n",
+		);
+		expect(r.status).toBe(1);
+	});
 
 	test("an absent app, an app with no file and an unreadable folder fail", () => {
 		expect(modes(join(scratch, "none.app")).status).toBe(1);
