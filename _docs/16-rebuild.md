@@ -508,11 +508,10 @@ Only a guest isolates all of these, so a run that touches one belongs in the gue
 
 ### State isolation in the guest
 
-`101` launches a verify copy through the run guards in a clone whose home holds decoys, and its controls must fail: a changed control file, an include outside the fixture, a wrong process, 2 apps on one session folder and a written clipboard.
-The Dock loads the tile plug-in of 1.313, which reaches the release preference domain from any copy; `2.000` has no such plug-in.
+`101` launches a verify copy through the run guards in a clone whose home holds decoys, and its controls must fail: the release-identifier copy, which writes the release domain, a changed control file, an include outside the fixture, a wrong process, 2 apps on one session folder and a written clipboard.
 
 ```bash
-bun scripts/rebuild/101-guest-isolation.ts --run --app reference|candidate <guest arguments> --verify <YENVerify.app> --release <YEN.app>
+bun scripts/rebuild/101-guest-isolation.ts --run <guest arguments> --verify <YENVerify.app> --release <YEN.app>
 bun scripts/rebuild/101-guest-isolation.ts --check
 ```
 
@@ -748,16 +747,16 @@ Delete the base after the release:
 lima delete --tty=false --force yen-rh-base
 ```
 
-### Config and CLI parity in the guest
+### Config files in the guest
 
-`98` gives 2 apps the same commands, config files and preferences in one clone, and compares exit statuses, output digests, state files and crash records.
-`lib/guest-cli.ts` holds the plan and the commands it leaves out, each with a reason.
-A difference stands only when one named cause explains it exactly.
-`--reverse` runs the candidate first, and `--compat` runs only the config fixture in the 1.313 format.
+`98` gives the candidate the config files that a user can have, broken ones among them, in one clone.
+It reads each fixture of `lib/guest-config.ts` with `+validate-config` and `+show-config`, then launches the app on it.
+Each fixture has its own expected result.
+A run fails when a reader dies, a bad line is not named, a good line is lost, or a launch crashes, opens no pane or changes a user's line.
 
 ```bash
-bun scripts/rebuild/98-guest-cli.ts --run [--reverse | --compat] <guest arguments> --tar <dir>/YEN-signed.tar
-bun scripts/rebuild/98-guest-cli.ts --check
+bun scripts/rebuild/98-guest-config.ts --run <guest arguments> --tar <dir>/YEN-signed.tar
+bun scripts/rebuild/98-guest-config.ts --check
 ```
 
 ### Session contracts and faults in the guest
