@@ -2,9 +2,7 @@ import AppKit
 import Foundation
 
 // Shared helpers for the yen-*thumb native thumbnailers (pdf/svg/vid).
-// Appended to each tool's swiftc invocation in its build.sh so usage/fail,
-// PNG encoding, and output-dir-create+write live in one place and can't drift
-// between the three tools (the vidthumb mkdir gap was that drift materialized).
+// scripts/lib/build-thumb.sh compiles this file into each tool.
 enum ThumbCommon {
     static func fail(_ message: String) -> Never {
         fputs("Error: \(message)\n", stderr)
@@ -18,6 +16,27 @@ enum ThumbCommon {
         exit(1)
     }
 
+    /// The input is untrusted, and a file of 2 KB can ask for 100 million shapes.
+    /// Give it up before it takes the Mac's memory or holds a preview worker.
+    static func limitWork() {
+        let deadline = Date.now + 20
+        Thread.detachNewThread {
+            while true {
+                var usage = rusage()
+                getrusage(RUSAGE_SELF, &usage)
+                if usage.ru_maxrss > 2 << 30 { giveUp("the file needs too much memory") }
+                if .now > deadline { giveUp("the file takes too long to draw") }
+                usleep(50_000)
+            }
+        }
+    }
+
+    /// `_exit`, because the main thread is still drawing.
+    private static func giveUp(_ reason: String) -> Never {
+        fputs("Error: \(reason)\n", stderr)
+        _exit(1)
+    }
+
     static func encodePNG(cgImage: CGImage) -> Data? {
         NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])
     }
@@ -29,7 +48,8 @@ enum ThumbCommon {
                 at: outputURL.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            try data.write(to: outputURL)
+            // The previewers take any file with bytes in it for a finished thumbnail.
+            try data.write(to: outputURL, options: .atomic)
         } catch {
             fail("failed to write output: \(error.localizedDescription)")
         }

@@ -45,6 +45,7 @@ enum SVGThumb {
             fail("file not found: \(sourcePath)")
         }
 
+        ThumbCommon.limitWork()
         let sourceURL = URL(fileURLWithPath: sourcePath)
         // An `.svgz` file is a gzip member around the SVG text. AppKit reads
         // only the plain form, so inflate it here and parse the bytes.

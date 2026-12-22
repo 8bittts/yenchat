@@ -26,6 +26,7 @@ enum PDFThumb {
             fail("file not found: \(pdfPath)")
         }
 
+        ThumbCommon.limitWork()
         let pdfURL = URL(fileURLWithPath: pdfPath)
         guard let document = PDFDocument(url: pdfURL) else {
             fail("failed to open PDF: \(pdfPath)")

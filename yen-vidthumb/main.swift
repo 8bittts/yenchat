@@ -36,6 +36,7 @@ enum VidThumb {
             fail("file not found: \(videoPath)")
         }
 
+        ThumbCommon.limitWork()
         let asset = AVURLAsset(url: videoURL)
 
         // --duration mode: print duration in seconds and exit
