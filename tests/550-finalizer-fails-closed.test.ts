@@ -253,6 +253,7 @@ test.each([
 });
 
 test.each([
+	["HUP", 129],
 	["INT", 130],
 	["TERM", 143],
 ])(
@@ -309,10 +310,12 @@ exec /bin/${name} "$@"`,
 	);
 
 	test.each([
-		["mv", 1],
-		["mv", 2],
-	])("a signal at %s, call %i, leaves a whole set", (name, n) => {
-		failsAt(name, n, "kill -TERM $PPID; sleep 0.2");
+		["mv", 1, "TERM"],
+		["mv", 2, "TERM"],
+		["mv", 1, "HUP"],
+		["mv", 2, "HUP"],
+	])("a signal at %s, call %i, leaves a whole set: %s", (name, n, signal) => {
+		failsAt(name, n, `kill -${signal} $PPID; sleep 0.2`);
 		const r = finalize();
 		const after = contents("public/stable");
 		if (r.status === 0) expect(Object.keys(after)).toHaveLength(6);

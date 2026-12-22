@@ -218,11 +218,20 @@ describe("finalize-build.sh --publish", () => {
 		["YEN_FINGERPRINT_GATE_MODE", "off"],
 		["YEN_ARTIFACT_URL_SCAN_GATE_MODE", "report"],
 		["YEN_DMG_LAYOUT_GATE_MODE", "off"],
+		["YEN_DMG_LAYOUT_SKIP_FINDER_CHECK", "1"],
+		["YEN_FINGERPRINT_ALLOWLIST_FILE", "/any=_GATE_MODE=enforce"],
+		["YEN_ARTIFACT_URL_ALLOWLIST_FILE", "/any="],
+		["YEN_FINGERPRINT_SCAN_JOBS", "1"],
+		["YEN_UPSTREAM_OWNER", "x"],
+		["_YEN_UPSTREAM_LOADED", "1"],
+		["YEN_SIGNATURE_OPENSSL_BIN", "/usr/bin/true"],
+		["SIGNATURE_OPENSSL_BIN_CACHE", "/usr/bin/true"],
+		["YEN_A_NAME_THAT_NOBODY_KNOWS", "1"],
 	])("does not start with %s=%s, in any route", (name, value) => {
 		const live = contents("public/stable");
 		for (const args of [[], ["--publish", at(OUT)]]) {
 			const r = finalizeWith({ [name]: value }, ...args);
-			expect(r.out).toContain(`${name}=${value} weakens a gate`);
+			expect(r.out).toContain(`${name}=${value} can weaken a gate`);
 			expect(r.out).not.toContain("Release folder");
 			expect(r.status).toBe(1);
 			expect(calls()).toBe("");
@@ -230,9 +239,25 @@ describe("finalize-build.sh --publish", () => {
 		}
 	});
 
-	test("starts with each gate in its full mode", () => {
+	test("starts in a pane of YEN, with each gate in its full mode", () => {
+		const pane = Object.fromEntries(
+			[
+				"YEN_BIN_DIR",
+				"YEN_RESOURCES_DIR",
+				"YEN_SHELL_FEATURES",
+				"YEN_SHELL_INTEGRATION_XDG_DIR",
+				"YEN_SURFACE_ID",
+				"YEN_VERSION",
+				"YEN_WELCOME_SHOWN",
+				"YEN_IDE_LAST_STATUS",
+				"YEN_IDE_LAST_COMMAND",
+				"YEN_QUICK_TERMINAL",
+				"YEN_PERSISTENT_SESSION",
+				"YEN_PERSISTENT_SESSION_ZMX",
+			].map((name) => [name, "1"]),
+		);
 		const full = {
-			YEN_ALLOW_GATE_DOWNGRADE: "0",
+			...pane,
 			YEN_FINGERPRINT_GATE_MODE: "enforce",
 			YEN_DMG_LAYOUT_GATE_MODE: "",
 		};

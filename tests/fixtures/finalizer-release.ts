@@ -285,8 +285,15 @@ feed=$(bun "$(dirname "$0")/release/check-feed.ts" "$d" "$app") || { echo "$feed
 echo "RAN|consistency|download_links+appcast_xml checked=2 feed_files=\${feed##*files=}"
 echo "RECEIPT gate=05-detect-failures ran=7 skipped=0 declared=7 result=PASS"`;
 
+/** This shell without its own YEN names, which the finalizer judges. */
+export function shell() {
+	const env = { ...process.env };
+	for (const name of Object.keys(env))
+		if (/^_?YEN_/.test(name)) delete env[name];
+	return env;
+}
 export const environment = (extra: Record<string, string> = {}) => ({
-	...process.env,
+	...shell(),
 	HOME: at("home"),
 	TMPDIR: `${root}/tmp/`,
 	PATH: `${at("bin")}:${dirname(process.execPath)}:${process.env.PATH}`,
