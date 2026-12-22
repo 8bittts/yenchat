@@ -1,7 +1,7 @@
 # yen-pdfthumb
 
-Native macOS PDF thumbnailer for the YEN file browser. Replaces `pdftoppm` with a
-small AppKit/PDFKit binary that shares `yen-thumbcommon/ThumbCommon.swift`
+Native macOS PDF thumbnailer for the YEN file browser: a small AppKit/PDFKit
+binary that shares `yen-thumbcommon/ThumbCommon.swift`
 with the sibling `yen-svgthumb` / `yen-vidthumb` helpers.
 
 ## Build
@@ -25,7 +25,7 @@ cd yen-pdfthumb
 ./scripts/36-eval-pdfthumb.sh
 ```
 
-There is no reference renderer (`pdftoppm` was removed), so the eval is
+There is no reference renderer, so the eval is
 **self-validating** rather than a similarity compare. It builds the helper and the
 reviewable Swift fixture generator (`make-fixtures.swift`), generates the binary
 corpus into `yen-pdfthumb/fixtures/` (gitignored; only `manifest.csv` is
