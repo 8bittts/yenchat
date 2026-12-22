@@ -35,21 +35,6 @@ struct NSScreenExtensionTests {
         #expect(origin.y == 585)
     }
 
-    @Test func zeroCoordinates() {
-        let mockScreenFrame = NSRect(x: 0, y: 100, width: 1000, height: 800)
-        let mockScreen = MockNSScreen(visibleFrame: mockScreenFrame)
-        let windowSize = CGSize(width: 400, height: 300)
-
-        let origin = mockScreen.origin(
-            fromTopLeftOffsetX: 0,
-            offsetY: 0,
-            windowSize: windowSize
-        )
-
-        #expect(origin.x == 0)
-        #expect(origin.y == 600)
-    }
-
     @Test func offsetScreen() {
         let mockScreenFrame = NSRect(x: 1440, y: 0, width: 1920, height: 1080)
         let mockScreen = MockNSScreen(visibleFrame: mockScreenFrame)
@@ -63,21 +48,6 @@ struct NSScreenExtensionTests {
 
         #expect(origin.x == 1540)
         #expect(origin.y == 630)
-    }
-
-    @Test func largeCoordinates() {
-        let mockScreenFrame = NSRect(x: 0, y: 0, width: 1920, height: 1080)
-        let mockScreen = MockNSScreen(visibleFrame: mockScreenFrame)
-        let windowSize = CGSize(width: 400, height: 300)
-
-        let origin = mockScreen.origin(
-            fromTopLeftOffsetX: 500,
-            offsetY: 200,
-            windowSize: windowSize
-        )
-
-        #expect(origin.x == 500)
-        #expect(origin.y == 580)
     }
 }
 

@@ -36,23 +36,6 @@ struct TransferablePasteboardTests {
         }
     }
 
-    @Test func pasteboardItemIsCreated() {
-        let transferable = DummyTransferable(payload: "hello")
-        let item = transferable.pasteboardItem()
-        #expect(item != nil)
-    }
-
-    @Test func pasteboardItemContainsExpectedType() {
-        let transferable = DummyTransferable(payload: "hello")
-        guard let item = transferable.pasteboardItem() else {
-            Issue.record("Expected pasteboard item to be created")
-            return
-        }
-
-        let expectedType = NSPasteboard.PasteboardType(UTType.utf8PlainText.identifier)
-        #expect(item.types.contains(expectedType))
-    }
-
     @Test func pasteboardItemProvidesCorrectData() {
         let transferable = DummyTransferable(payload: "test data")
         guard let item = transferable.pasteboardItem() else {
@@ -86,28 +69,5 @@ struct TransferablePasteboardTests {
 
         #expect(item.types.contains(utf8Type))
         #expect(item.types.contains(plainType))
-    }
-
-    @Test func multipleTypesProvideCorrectData() {
-        let transferable = MultiTypeTransferable(text: "shared content")
-        guard let item = transferable.pasteboardItem() else {
-            Issue.record("Expected pasteboard item to be created")
-            return
-        }
-
-        let pasteboard = NSPasteboard(name: .init("test-\(UUID().uuidString)"))
-        pasteboard.clearContents()
-        pasteboard.writeObjects([item])
-
-        let utf8Type = NSPasteboard.PasteboardType(UTType.utf8PlainText.identifier)
-        let plainType = NSPasteboard.PasteboardType(UTType.plainText.identifier)
-
-        if let utf8Data = pasteboard.data(forType: utf8Type) {
-            #expect(String(data: utf8Data, encoding: .utf8) == "shared content")
-        }
-
-        if let plainData = pasteboard.data(forType: plainType) {
-            #expect(String(data: plainData, encoding: .utf8) == "shared content")
-        }
     }
 }

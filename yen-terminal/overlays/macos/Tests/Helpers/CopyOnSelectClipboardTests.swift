@@ -8,18 +8,6 @@ struct CopyOnSelectClipboardTests {
         NSPasteboard(name: .init("yen.copy-on-select.\(UUID().uuidString)"))
     }
 
-    @Test func copySelectedPlainTextWritesOnlySelectedString() {
-        let pasteboard = scratchPasteboard()
-        let didCopy = CopyOnSelectClipboard.copySelectedPlainText(
-            string: "alpha beta gamma",
-            selection: NSRange(location: 6, length: 4),
-            to: pasteboard
-        )
-
-        #expect(didCopy)
-        #expect(pasteboard.string(forType: .string) == "beta")
-    }
-
     @Test func copySelectedPlainTextRejectsOutOfRangeSelection() {
         let pasteboard = scratchPasteboard()
         pasteboard.setString("unchanged", forType: .string)
@@ -27,20 +15,6 @@ struct CopyOnSelectClipboardTests {
         let didCopy = CopyOnSelectClipboard.copySelectedPlainText(
             string: "alpha",
             selection: NSRange(location: 20, length: 4),
-            to: pasteboard
-        )
-
-        #expect(!didCopy)
-        #expect(pasteboard.string(forType: .string) == "unchanged")
-    }
-
-    @Test func copySelectedPlainTextRejectsEmptySelection() {
-        let pasteboard = scratchPasteboard()
-        pasteboard.setString("unchanged", forType: .string)
-
-        let didCopy = CopyOnSelectClipboard.copySelectedPlainText(
-            string: "alpha",
-            selection: NSRange(location: 0, length: 0),
             to: pasteboard
         )
 

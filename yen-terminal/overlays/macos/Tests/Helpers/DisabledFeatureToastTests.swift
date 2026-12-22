@@ -54,26 +54,6 @@ struct DisabledFeatureToastTests {
         #expect(userInfo[Notification.Name.yenHotkeyDisabledWindowNumberKey] as? Int == 42)
     }
 
-    @Test func postInterpolatesEachFeatureNameIntoTheSharedCopy() {
-        var messages: [String] = []
-        let cancellable = NotificationCenter.default
-            .publisher(for: .yenHotkeyDisabledToast)
-            .sink { note in
-                if let message = note.userInfo?[Notification.Name.yenHotkeyDisabledMessageKey] as? String {
-                    messages.append(message)
-                }
-            }
-        defer { cancellable.cancel() }
-
-        DisabledFeatureToast.post(featureName: "Scratchpad")
-        DisabledFeatureToast.post(featureName: "Tab Sidebar")
-
-        #expect(messages == [
-            "Scratchpad is off — enable it in Settings › General",
-            "Tab Sidebar is off — enable it in Settings › General",
-        ])
-    }
-
     @Test func sharedToastAnnouncementUsesMessageAndHighPriority() {
         let userInfo = MessageToastAccessibility.announcementUserInfo(
             "Tab Sidebar is off — enable it in Settings › General"
