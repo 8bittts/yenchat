@@ -273,7 +273,7 @@ The transient Tab Sidebar slides from the terminal edge.
 - The slide plays only on open and close, never on a content refresh.
 
 Quick Terminal keeps upstream screen state, dock handling, focus restoration and lifecycle, and its geometry except for the display rules in `_docs/13-desktop-features.md` → Workspace Panels.
-The inherited copy of its controller calls `SlidingUtilityPanel.transition` in place of the two `NSAnimationContext` calls, and `applyTerminalFacingCorners` runs only after the native controller establishes the window.
+The inherited copy of its controller calls `SlidingUtilityPanel.transition` in place of the two `NSAnimationContext` calls, and its `syncAppearance` gives the window its rounded corners and fill (`applyTerminalFacingCorners`) before each slide.
 
 The transient Tab Sidebar uses `EdgeRevealView`, which applies Quick Terminal's `setInitial`/`setFinal` to content instead of a window.
 It clips to its bounds, parks its content one full extent past its edge, and slides it to rest inside the shared envelope.

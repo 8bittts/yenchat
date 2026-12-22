@@ -454,6 +454,9 @@ class QuickTerminalController: BaseTerminalController {
         // Grab our last closed frame to use from the cache.
         let closedFrame = screenStateCache.frame(for: screen)
 
+        // The window must have its color and its corners while it slides.
+        syncAppearance()
+
         // Move our window off screen to the initial animation position.
         position.setInitial(
             in: window,
@@ -644,29 +647,21 @@ class QuickTerminalController: BaseTerminalController {
         // Change the collection behavior of the window depending on the configuration.
         window.collectionBehavior = derivedConfig.quickTerminalSpaceBehavior.collectionBehavior
 
-        // If our window is not visible, then no need to sync the appearance yet.
-        // Some APIs such as window blur have no effect unless the window is visible.
-        guard window.isVisible else { return }
-
         // If we have window transparency then set it transparent. Otherwise set it opaque.
         // Also check if the user has overridden transparency to be fully opaque.
-        if !isBackgroundOpaque && (self.derivedConfig.backgroundOpacity < 1 || derivedConfig.backgroundBlur.isGlassStyle) {
-            window.isOpaque = false
+        let transparent = !isBackgroundOpaque &&
+            (self.derivedConfig.backgroundOpacity < 1 || derivedConfig.backgroundBlur.isGlassStyle)
+        let color = preferredBackgroundColor ?? NSColor(yen.config.backgroundColor)
+        (window as? QuickTerminalWindow)?.applyTerminalFacingCorners(
+            for: fullscreenStyle?.isFullscreen == true ? nil : position,
+            fill: transparent ? nil : color.withAlphaComponent(1))
 
-            // This is weird, but we don't use ".clear" because this creates a look that
-            // matches Terminal.app much more closer. This lets users transition from
-            // Terminal.app more easily.
-            window.backgroundColor = .white.withAlphaComponent(0.001)
+        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: preferredBackgroundColor)
 
-            if !derivedConfig.backgroundBlur.isGlassStyle, let app = yen.app {
-                yen_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
-            }
-        } else {
-            window.isOpaque = true
-            window.backgroundColor = .windowBackgroundColor
+        // The window blur has no effect unless the window is visible.
+        if transparent, window.isVisible, !derivedConfig.backgroundBlur.isGlassStyle, let app = yen.app {
+            yen_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
         }
-
-        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: nil)
     }
 
     override func confirmCloseAsync(messageText: String, informativeText: String, confirmButtonTitle: String = "Close") async -> NSApplication.ModalResponse? {
@@ -752,7 +747,7 @@ class QuickTerminalController: BaseTerminalController {
 
         syncAppearance()
 
-        terminalViewContainer?.yenConfigDidChange(config, preferredBackgroundColor: nil)
+        terminalViewContainer?.yenConfigDidChange(config, preferredBackgroundColor: preferredBackgroundColor)
     }
 
     @objc private func onNewTab(notification: SwiftUI.Notification) {

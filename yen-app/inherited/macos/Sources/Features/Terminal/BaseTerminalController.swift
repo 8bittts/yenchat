@@ -888,6 +888,31 @@ class BaseTerminalController: NSWindowController,
             // There is no surface to listen to titles for.
             titleDidChange(to: "YEN")
         }
+
+        // When our focus changes, we update our window appearance based on the
+        // currently focused surface.
+        guard let focusedSurface else { return }
+        syncAppearance()
+
+        // We also want to get notified of certain changes to update our appearance.
+        focusedSurface.$derivedConfig
+            .dropFirst()
+            .sink { [weak self, weak focusedSurface] _ in self?.syncAppearanceOnPropertyChange(focusedSurface) }
+            .store(in: &focusedSurfaceCancellables)
+        focusedSurface.$backgroundColor
+            .dropFirst()
+            .sink { [weak self, weak focusedSurface] _ in self?.syncAppearanceOnPropertyChange(focusedSurface) }
+            .store(in: &focusedSurfaceCancellables)
+    }
+
+    private func syncAppearanceOnPropertyChange(_ surface: YEN.SurfaceView?) {
+        guard let surface else { return }
+        DispatchQueue.main.async { [weak self, weak surface] in
+            guard let surface else { return }
+            guard let self else { return }
+            guard self.focusedSurface == surface else { return }
+            self.syncAppearance()
+        }
     }
 
     private func computeTitle(title: String, bell: Bool) -> String {
@@ -1071,9 +1096,32 @@ class BaseTerminalController: NSWindowController,
     /// as we add new things:
     ///
     ///  - ``toggleBackgroundOpacity``
+    ///  - ``focusedSurfaceDidChange(to:)``
     func syncAppearance() {
         // Purposely a no-op. This lets subclasses override this and we can call
         // it virtually from here.
+    }
+
+    /// The background color of the surface tree for the window around it, or nil without a surface.
+    ///
+    /// This background color will include alpha transparency if set. If the caller doesn't want that,
+    /// change the alpha channel again manually.
+    var preferredBackgroundColor: NSColor? {
+        guard let treeRoot = surfaceTree.root else { return nil }
+
+        // If our focused surface borders the top then we prefer its background color.
+        // If it doesn't border the top, we use the top-left leaf.
+        let surface: YEN.SurfaceView = if let focusedSurface,
+            let focusedNode = treeRoot.node(view: focusedSurface),
+            treeRoot.spatial().doesBorder(side: .up, from: focusedNode) {
+            focusedSurface
+        } else {
+            treeRoot.leftmostLeaf()
+        }
+
+        let backgroundColor = surface.backgroundColor ?? surface.derivedConfig.backgroundColor
+        let alpha = surface.derivedConfig.backgroundOpacity.clamped(to: 0.001...1)
+        return NSColor(backgroundColor).withAlphaComponent(alpha)
     }
 
     // MARK: Fullscreen

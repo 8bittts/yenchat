@@ -23,18 +23,22 @@ class QuickTerminalWindow: NSPanel {
         styleMask.insert(.nonactivatingPanel)
     }
 
-    /// Applies only the terminal-facing mask after the native controller has
-    /// established its frame. Positioning and animation remain vendor-native.
-    func applyTerminalFacingCorners(for position: QuickTerminalPosition) {
+    /// Rounds the corners that face the terminal, none without a position, and
+    /// fills the space around the panes. The rounded content view has the fill,
+    /// because the window's own color would show in its square corners. Without
+    /// a fill the window is see-through, with the color `TerminalWindow` has then.
+    func applyTerminalFacingCorners(for position: QuickTerminalPosition?, fill: NSColor?) {
         guard let contentView else { return }
         isOpaque = false
-        backgroundColor = .clear
+        backgroundColor = fill == nil ? .white.withAlphaComponent(0.001) : .clear
         hasShadow = true
         contentView.wantsLayer = true
         guard let layer = contentView.layer else { return }
 
         let maskedCorners: CACornerMask
         switch position {
+        case nil:
+            maskedCorners = []
         case .top:
             maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         case .bottom:
@@ -52,6 +56,7 @@ class QuickTerminalWindow: NSPanel {
             ]
         }
 
+        layer.backgroundColor = fill?.cgColor
         layer.cornerRadius = Self.terminalFacingCornerRadius
         layer.cornerCurve = .continuous
         layer.maskedCorners = maskedCorners

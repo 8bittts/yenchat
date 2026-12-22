@@ -49,9 +49,6 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     /// The configuration derived from the YEN config so we don't need to rely on references.
     private(set) var derivedConfig: DerivedConfig
 
-    /// The notification cancellable for focused surface property changes.
-    private var surfaceAppearanceCancellables: Set<AnyCancellable> = []
-
     init(_ yen: YEN.App,
          withBaseConfig base: YEN.SurfaceConfiguration? = nil,
          withSurfaceTree tree: SplitTree<YEN.SurfaceView>? = nil,
@@ -1513,40 +1510,6 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     @IBAction func toggleTerminalInspector(_ sender: Any?) {
         guard let surface = focusedSurface?.surface else { return }
         yen.toggleTerminalInspector(surface: surface)
-    }
-
-    // MARK: - TerminalViewDelegate
-
-    override func focusedSurfaceDidChange(to: YEN.SurfaceView?) {
-        super.focusedSurfaceDidChange(to: to)
-
-        // We always cancel our event listener
-        surfaceAppearanceCancellables.removeAll()
-
-        // When our focus changes, we update our window appearance based on the
-        // currently focused surface.
-        guard let focusedSurface else { return }
-        syncAppearance(focusedSurface.derivedConfig)
-
-        // We also want to get notified of certain changes to update our appearance.
-        focusedSurface.$derivedConfig
-            .dropFirst()
-            .sink { [weak self, weak focusedSurface] _ in self?.syncAppearanceOnPropertyChange(focusedSurface) }
-            .store(in: &surfaceAppearanceCancellables)
-        focusedSurface.$backgroundColor
-            .dropFirst()
-            .sink { [weak self, weak focusedSurface] _ in self?.syncAppearanceOnPropertyChange(focusedSurface) }
-            .store(in: &surfaceAppearanceCancellables)
-    }
-
-    private func syncAppearanceOnPropertyChange(_ surface: YEN.SurfaceView?) {
-        guard let surface else { return }
-        DispatchQueue.main.async { [weak self, weak surface] in
-            guard let surface else { return }
-            guard let self else { return }
-            guard self.focusedSurface == surface else { return }
-            self.syncAppearance(surface.derivedConfig)
-        }
     }
 
     // MARK: - Notifications

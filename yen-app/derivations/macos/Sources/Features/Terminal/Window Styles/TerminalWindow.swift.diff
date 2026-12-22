@@ -35,47 +35,66 @@
 -                ghostty_set_window_background_blur(
 +               let app = appDelegate.yen.app {
 +                yen_set_window_background_blur(
-@@ -575 +573 @@
+@@ -574,20 +572 @@
+-        if let terminalController, !terminalController.surfaceTree.isEmpty {
 -            let surface: Ghostty.SurfaceView?
-+            let surface: YEN.SurfaceView?
-@@ -623 +621 @@
+-
+-            // If our focused surface borders the top then we prefer its background color
+-            if let focusedSurface = terminalController.focusedSurface,
+-               let treeRoot = terminalController.surfaceTree.root,
+-               let focusedNode = treeRoot.node(view: focusedSurface),
+-               treeRoot.spatial().doesBorder(side: .up, from: focusedNode) {
+-                surface = focusedSurface
+-            } else {
+-                // If it doesn't border the top, we use the top-left leaf
+-                surface = terminalController.surfaceTree.root?.leftmostLeaf()
+-            }
+-
+-            if let surface {
+-                let backgroundColor = surface.backgroundColor ?? surface.derivedConfig.backgroundColor
+-                let alpha = surface.derivedConfig.backgroundOpacity.clamped(to: 0.001...1)
+-                return NSColor(backgroundColor).withAlphaComponent(alpha)
+-            }
+-        }
++        if let color = terminalController?.preferredBackgroundColor { return color }
+@@ -623 +602 @@
 -        safeOrigin.x = min(max(safeOrigin.x, vf.minX), vf.maxX - frame.width)
 +        safeOrigin.x = max(min(safeOrigin.x, vf.maxX - frame.width), vf.minX)
-@@ -646 +644 @@
+@@ -646 +625 @@
 -        let backgroundBlur: Ghostty.Config.BackgroundBlur
 +        let backgroundBlur: YEN.Config.BackgroundBlur
-@@ -649,2 +647,2 @@
+@@ -649,2 +628,2 @@
 -        let macosWindowButtons: Ghostty.MacOSWindowButtons
 -        let macosTitlebarStyle: Ghostty.Config.MacOSTitlebarStyle
 +        let macosWindowButtons: YEN.MacOSWindowButtons
 +        let macosTitlebarStyle: YEN.Config.MacOSTitlebarStyle
-@@ -663 +661 @@
+@@ -663 +642 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {
-@@ -692 +690 @@
+@@ -692 +671 @@
 -        /// Calculates the top padding based on toolbar visibility and macOS version
 +        /// Calculates the top padding based on toolbar visibility
-@@ -694,5 +692 @@
+@@ -694,5 +673 @@
 -            if #available(macOS 26.0, *) {
 -                return hasToolbar ? 10 : 5
 -            } else {
 -                return hasToolbar ? 9 : 4
 -            }
 +            hasToolbar ? 10 : 5
-@@ -714 +708 @@
+@@ -714 +689 @@
 -                    .help("Reset Split Zoom")
 +                    .help("Reset Pane Zoom")
-@@ -765,3 +759,3 @@
+@@ -765,3 +740,3 @@
 -    private static let closeTabsOnRightMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.closeTabsOnTheRightMenuItem")
 -    private static let changeTitleMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.changeTitleMenuItem")
 -    private static let tabColorSeparatorIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.tabColorSeparator")
 +    private static let closeTabsOnRightMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.closeTabsOnTheRightMenuItem")
 +    private static let changeTitleMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.changeTitleMenuItem")
 +    private static let tabColorSeparatorIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.tabColorSeparator")
-@@ -769 +763 @@
+@@ -769 +744 @@
 -    private static let tabColorPaletteIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.tabColorPalette")
 +    private static let tabColorPaletteIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.tabColorPalette")
-@@ -829,2 +823,2 @@
+@@ -829,2 +804,2 @@
 -        // Rename Tab...
 -        let changeTitleItem = NSMenuItem(title: "Rename Tab...", action: #selector(TerminalWindow.renameTabFromContextMenu(_:)), keyEquivalent: "")
 +        // Rename Tab…

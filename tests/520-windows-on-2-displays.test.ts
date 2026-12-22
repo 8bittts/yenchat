@@ -1005,7 +1005,7 @@ extension Double {
 
 test("the space around the Quick Terminal's panes has the terminal's color", () => {
 	const quick = `${quickTerminal}/QuickTerminalController.swift`;
-	const colors = `${terminal}/Window Styles/TerminalWindow.swift`;
+	const colors = `${terminal}/BaseTerminalController.swift`;
 	const base = read(`${terminal}/BaseTerminalController.swift`);
 	const output = run(
 		"surround",
@@ -1017,9 +1017,7 @@ extension Notification.Name { static let YENConfigChangeKey = "config" }
 enum RemotePanes { static func tabTitle(_ title: String, for: Pane?, in: Any) -> String { title } }`,
 			read(`${overlay}/Features/QuickTerminal/QuickTerminalWindow.swift`),
 			`class Base: NSObject {
-    var terminalController: Base? { self }
     var window: NSWindow?, surfaceTree = Tree(), focusedSurface: Pane?
-    var derivedConfig: (backgroundColor: NSColor, backgroundOpacity: Double) { (.magenta, 1) }
     var focusedSurfaceCancellables: Set<AnyCancellable> = []
     func syncAppearance() {}
     func computeTitle(title: String, bell: Bool) -> String { title }

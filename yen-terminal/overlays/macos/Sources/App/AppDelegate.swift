@@ -1395,12 +1395,7 @@ class AppDelegate: NSObject,
     }
 
     @IBAction func toggleQuickTerminal(_ sender: Any) {
-        let controller = quickController
-        controller.toggle()
-        if controller.visible,
-           let window = controller.window as? QuickTerminalWindow {
-            window.applyTerminalFacingCorners(for: derivedConfig.quickTerminalPosition)
-        }
+        quickController.toggle()
     }
 
     /// Toggles visibility of all Ghosty Terminal windows. When hidden, activates YEN as the frontmost application
