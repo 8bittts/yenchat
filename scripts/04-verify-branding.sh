@@ -1,6 +1,6 @@
 #!/bin/bash
 # YEN Branding Verification Script
-# Called by build-release.sh Step 7 (verify branding)
+# Called by the verify phase of build-release.sh and by 10-update-ghostty.sh
 # Outputs single summary line on success, details on failure.
 #
 # Usage: ./scripts/04-verify-branding.sh
@@ -669,21 +669,10 @@ if subject_present f "$SURFACE_VIEW_APPKIT_SWIFT"; then
 fi
 
 # Check 49: palette shell commands still inject full commands into the active surface
-PALETTE_SWIFT_DIR=""
-if subject_present d "overlays/macos/Sources/Features/Command Palette"; then
-    PALETTE_SWIFT_DIR="overlays/macos/Sources/Features/Command Palette"
-fi
-if [ -n "$PALETTE_SWIFT_DIR" ]; then
-    PALETTE_SWIFT_COMBINED="${TMPDIR:-/tmp}/yen-command-palette-sources.$$"
-    : > "$PALETTE_SWIFT_COMBINED"
-    for palette_file in "$PALETTE_SWIFT_DIR"/TerminalCommandPalette*.swift; do
-        [ -f "$palette_file" ] || continue
-        cat "$palette_file" >> "$PALETTE_SWIFT_COMBINED"
-        printf '\n' >> "$PALETTE_SWIFT_COMBINED"
-    done
-    grep -Eq 'surfaceView\.surfaceModel\?\.sendKeyEvent|TerminalSurfaceCommandLauncher\.dispatch' "$PALETTE_SWIFT_COMBINED" || add_issue "Terminal command palette no longer uses sendKeyEvent or TerminalSurfaceCommandLauncher for command injection"
-    grep -Eq 'terminalCommandInputSteps\(for:|TerminalSurfaceCommandLauncher\.commandInputSteps\(for:' "$PALETTE_SWIFT_COMBINED" || add_issue "Terminal command palette no longer routes commands through terminalCommandInputSteps or TerminalSurfaceCommandLauncher"
-    rm -f "$PALETTE_SWIFT_COMBINED"
+PALETTE_SWIFT_DIR="overlays/macos/Sources/Features/Command Palette"
+if subject_present d "$PALETTE_SWIFT_DIR"; then
+    grep -Eqs 'surfaceView\.surfaceModel\?\.sendKeyEvent|TerminalSurfaceCommandLauncher\.dispatch' "$PALETTE_SWIFT_DIR"/TerminalCommandPalette*.swift || add_issue "Terminal command palette no longer uses sendKeyEvent or TerminalSurfaceCommandLauncher for command injection"
+    grep -Eqs 'terminalCommandInputSteps\(for:|TerminalSurfaceCommandLauncher\.commandInputSteps\(for:' "$PALETTE_SWIFT_DIR"/TerminalCommandPalette*.swift || add_issue "Terminal command palette no longer routes commands through terminalCommandInputSteps or TerminalSurfaceCommandLauncher"
 else
     add_issue "TerminalCommandPalette sources not found for command-injection check"
 fi
