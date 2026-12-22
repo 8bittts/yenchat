@@ -130,13 +130,11 @@ func resolveAutomationCommandIdentity(
 
     let supportedCommands = commands.filter(\.isSupported)
 
-    if let exactMatch = supportedCommands.first(where: {
-        normalizedAutomationAction($0.action) == normalized
-    }) {
-        return isAutomationCommandBlocked(exactMatch) ? nil : exactMatch
-    }
-
-    return nil
+    // `text:G` and `text:g` are 2 commands, so the exact action wins.
+    let match = supportedCommands.first(where: { $0.action == identity })
+        ?? supportedCommands.first(where: { normalizedAutomationAction($0.action) == normalized })
+    guard let match, !isAutomationCommandBlocked(match) else { return nil }
+    return match
 }
 
 @MainActor
