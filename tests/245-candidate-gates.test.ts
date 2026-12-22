@@ -689,7 +689,6 @@ describe("the authored tables", () => {
 		"notarization",
 		"notices",
 		"paths",
-		"published-module-names",
 		"required-resources",
 		"secret-values",
 		"shell-cli",

@@ -243,15 +243,6 @@ export const PROPERTIES: Property[] = [
 		["undeclared-macho", "input-undeclared", "engine-undeclared"],
 		"A binary that is not declared fails in the app, in the inputs and in the engine artifact.",
 	),
-	{
-		id: "published-module-names",
-		gates: [],
-		controls: [],
-		gaps: [],
-		signed: false,
-		detail:
-			"The candidate links the engine through YENKit, which is no published module. The yen-vt package imports GhosttyVt under its published name, and no gate reads a module name from the app.",
-	},
 	signed(
 		"entitlements",
 		"finalize-build.sh applies YEN.entitlements when it signs; the ad hoc candidate also holds get-task-allow and disable-library-validation.",
@@ -336,7 +327,7 @@ export const SKIPPED: Skipped[] = [
 		"05-resources",
 		DETECT,
 		"file browser, shell integration, theme, App Intents and privacy text checks",
-		"They judge no property of this list; 49-candidate-parity.ts compares each of these files with the host bundle.",
+		"They judge no property of this list, and the release runs them on the signed app.",
 	),
 	skip(
 		"05-sparkle-keys",
