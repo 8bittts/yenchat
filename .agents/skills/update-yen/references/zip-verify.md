@@ -20,8 +20,11 @@ Run Step 6a first: this step makes the release public.
 `--publish` copies the folder of the Package step, runs `scripts/05-detect-failures.sh --release-dir <copy>` on the copy, uploads that copy only after the gate passes, and moves it to `public/stable`.
 Always give it the app and the commit it was built from, so the gate reads that app and the release tag names that commit.
 Require `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>` with the `sha256` of the Package step.
+It uploads only the files that GitHub does not hold yet, and replaces none.
+It stops before the upload when GitHub has the version's tag on another commit, or holds a file for it that is not equal to one of the copy.
 After a network failure, run the same command again; it makes no file again.
 After a gate failure nothing is public: fix the cause and restart from Step 0.
+Once the image is public, only these files can finish this version, and a new build needs the next version.
 
 ```bash
 cd $HOME/Documents/yenchat && FILES=/private/var/tmp/yen-release-$(jq -r .version public/stable/version.json)
@@ -29,13 +32,13 @@ REPO_ROOT=$PWD && source scripts/lib/host-app.sh
 bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --app "$YEN_HOST_APP" --commit "$(git rev-parse HEAD)" --publish "$FILES"
 ```
 
-When `finalize-build.sh` signed an app with `--app` and `--commit`, give this script the same 2 options, and `--release-dir <folder>` for a folder that `--no-upload` made.
+To run `05-detect-failures.sh` alone on these files, give it the same `--app` and `--commit`, and `--release-dir <folder>`.
 
 7 verification categories:
-1. **Build Artifacts** — app exists, the main binary meets the architecture and macOS floor, the CLI and bundled tools exist and are arm64-only, static config/flavors are valid, shell integration is present, legacy upstream-named shell/theme files are absent, release DMG/checksum/appcast/version signature exist, and DMG contract/trust/layout gates pass.
+1. **Build Artifacts** — app exists, holds only listed entries, and has no set-id file, no path that others can write, no access list and no foreign extended attribute, the main binary meets the architecture and macOS floor, the CLI and bundled tools exist and are arm64-only, static config/flavors are valid, shell integration is present, legacy upstream-named shell/theme files are absent, release DMG/checksum/appcast/version signature exist, and DMG contract/trust/layout gates pass.
 2. **Security** — hardened runtime, timestamp, Sparkle signed, app signature valid, exactly the entitlements of `YEN.entitlements`, required bundled Mach-O binaries pass `codesign --verify --strict`, and the DMG holds the app that was checked (`image_app` in the receipt).
 3. **Critical Files** — key metadata and runtime files exist and are non-empty.
-4. **Consistency** — download links match version metadata, and `appcast.xml` is well-formed with visible `xmllint` errors on failure.
+4. **Consistency** — download links match version metadata, and `scripts/release/check-feed.ts` accepts the feed, `version.json`, both signatures and every file of the folder as an installed YEN reads them.
 5. **Artifact Credential/URL Scan** — release metadata and built artifacts are scanned for credential-like material and unexpected public URL domains. Mode: `YEN_ARTIFACT_URL_SCAN_GATE_MODE=off|report|enforce` (`enforce` default).
 6. **Artifact Fingerprint Gate** — built app and release DMG payload are scanned for lineage/provenance residues across paths, code-signature metadata, Mach-O strings, the bundled shell CLI (`Contents/Resources/bin/yen`), and locale catalogs. Mode: `YEN_FINGERPRINT_GATE_MODE=off|report|enforce` (`enforce` default).
 7. **Git State** — unstaged/staged summary, informational only. It reports a skip on a clean worktree, because the receipt framework fails any unit recording RAN with a bare zero quantity.

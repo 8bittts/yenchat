@@ -73,7 +73,7 @@ Commit message rules:
 
 ## Step 9: The Published Image
 
-Nothing to run: `07-upload.sh` read the image and its checksum back from GitHub, and `07-stage-release.sh` refused a version whose published checksum is not the one in `public/stable`.
+Nothing to run: `07-upload.sh` checked the address and the size of the image and its checksum on GitHub, and `07-stage-release.sh` refused a version whose published checksum is not the one in `public/stable`.
 When Step 7a reports that the version is not published, read `tmp/skill-telemetry/update-yen-publish.out` for upload errors and run Step 6b's `--publish` again with the same folder.
 Never run the finalizer without `--publish` here, because it makes another image with another digest.
 

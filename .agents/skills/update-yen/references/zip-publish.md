@@ -68,21 +68,19 @@ This push starts no web deploy, and no installed YEN sees a new version, because
 
 ## Step P4: Publish
 
-First read what GitHub holds for this version:
-
-```bash
-gh release view "v$(jq -r .version public/stable/version.json)" --repo 8bittts/yenchat --json assets --jq '.assets[] | "\(.name) \(.digest)"'
-```
-
-`release not found` is the expected answer.
-When a release exists, an earlier run of this step stopped: go on only if it holds no image yet, or its image has the `archive=` digest that PF-07 printed.
-Stop on any other digest, because the script would replace a public image.
-
 Run VF-05.
-It refuses a run without `--app` and `--commit`, a file in `<files>` that does not belong to the release, guest records that do not name the image, and a release tag on another commit.
-Then it copies `<files>`, runs `05-detect-failures.sh` on the copy with the app and the commit, uploads the copy, and moves it to `public/stable`.
-Require `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, where `<image>` is that same `archive=` digest.
-Report each `WARNING: delta upload failed` line and run VF-05 again before Step P5, because without its delta an installed copy downloads the whole image.
+It copies `<files>`, judges the copy, and sends only that copy.
+It stops before it sends anything when one of these is true:
+
+- GitHub does not hold `<commit>`, or `<files>` have another version than `public/stable`.
+- `05-detect-failures.sh` fails on the copy with the app and the commit, or `<files>` holds a file that is not of this release.
+- GitHub has the version's tag on another commit, or holds a file for it that is not equal to one of the copy.
+- The 5 guest records do not name this image.
+
+Then it uploads the image, its checksum and the deltas that GitHub does not hold yet, and replaces no file there.
+It checks the address and the size of the image and its checksum, and moves the copy to `public/stable`.
+Require `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, where `<image>` is the `archive=` digest that PF-07 printed.
+Report each `WARNING: delta upload failed` line and run VF-05 again before Step P5: it sends only what is missing. Without its delta an installed copy downloads the whole image.
 Then `git ls-remote origin "refs/tags/v<version>"` must print `<commit>`.
 
 ## Step P5: Finish the Release
@@ -102,8 +100,9 @@ Keep `<files>` and `<release>` until RL-06 passes.
 ## Stop and Restart
 
 - Before VF-05 uploads, nothing is public. Fix the cause and start again at Step P1.
-- After a network failure in VF-05, run VF-05 again with the same folder, or the `--publish` command that the script printed.
-- After VF-05 passed, never publish other files under this version. Repair a failed gate of Step P5 with a commit after which `09-signed-candidate.ts --check` still passes, and go on from the failed step. The tag stays on `<commit>`.
+- After a network failure in VF-05, run VF-05 again with the same folder. When the image was already public, the script prints a `--publish` command, and that one works too.
+- Once the image is public, no other files can go out under this version: the script refuses them.
+- After VF-05 passed, repair a failed gate of Step P5 with a commit after which `09-signed-candidate.ts --check` still passes, and go on from the failed step. The tag stays on `<commit>`.
 - When only a change to the app can repair it, ask the operator. No installed YEN is offered this release until Step 10, and the repair ships as the next version.
 
 ## Eval Checks

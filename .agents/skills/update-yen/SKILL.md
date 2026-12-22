@@ -187,7 +187,7 @@ If a lock exists, check if the owning PID is alive with `command ps -p <pid>` (t
 
 Deps phase: restart from the step that failed; once Step D6 pushed, the deps phase is done and a later failure does not repeat it. Vendor phase: restart from the step that failed. `10-update-ghostty.sh` re-checks upstream itself, so V1 is not repeated after an overlay repair. Once Step V4 pushed, the vendor phase is done; a later release failure does not repeat it, because Step 1's release window accepts the pushed `vendor:` baseline. A release gate that fails because of the bump (the Step 4 component gate, the Step 5 compile, or the Step 8 gates) is repaired per `references/vendor-troubleshooting.md` and pushed as a `vendor:` commit before the restart.
 
-Release: on failure, restart from Step 0 (preflight). No mid-release resume. The release is atomic — partial results are not shippable. Exceptions: a network failure in Step 6b repeats that step alone, because `--publish` uploads the judged files again and makes none; and `/update-yen local` failures can be retried from the failed step since no external state is mutated.
+Release: on failure, restart from Step 0 (preflight). No mid-release resume. The release is atomic — partial results are not shippable. Once Step 6b made the image public, a new build needs the next version, because no script replaces a public file. Exceptions: a network failure in Step 6b repeats that step alone, because `--publish` makes no file again and sends only the files that GitHub does not hold yet; and `/update-yen local` failures can be retried from the failed step since no external state is mutated.
 
 Publish mode has its own restart rules in `references/zip-publish.md`; it never goes back to a build step.
 
