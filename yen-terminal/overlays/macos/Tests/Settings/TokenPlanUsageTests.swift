@@ -365,6 +365,7 @@ struct TokenPlanUsageTests {
 
     @MainActor @Test func menuBarMarkComesBeforeTheTokenCount() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
         let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")))
         defer { menu.stop() }
         #expect(menu.statusButton?.imagePosition == .imageLeading)
@@ -378,6 +379,7 @@ struct TokenPlanUsageTests {
     /// click: an outside-click close on mouse-down let the mouse-up open the panel again.
     @MainActor @Test func clickOnTheMenuBarItemIsLeftToTheToggle() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
         let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")))
         defer { menu.stop() }
         let button = try #require(menu.statusButton)
@@ -465,6 +467,7 @@ struct TokenPlanUsageTests {
 
     @MainActor @Test func rightClickMenuOffersRefreshUpdatesAndQuit() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
         let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")))
         defer { menu.stop() }
         let items = menu.contextMenu().items.filter { !$0.isSeparatorItem }
