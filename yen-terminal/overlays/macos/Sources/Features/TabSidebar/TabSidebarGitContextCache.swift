@@ -102,9 +102,11 @@ final class TabSidebarGitContextCache {
         Task {
             let snapshot = await resolve(workingDirectory)
             let refreshedAt = now()
+            let changed = self.entries[workingDirectory]?.snapshot != snapshot
             self.entries[workingDirectory] = CacheEntry(snapshot: snapshot, refreshedAt: refreshedAt)
             self.pruneEntries(referenceDate: refreshedAt)
             self.inFlight.remove(workingDirectory)
+            guard changed else { return }
             NotificationCenter.default.post(name: .yenTabSidebarGitContextDidChange, object: workingDirectory)
         }
     }
