@@ -31,6 +31,52 @@ struct TabSidebarMetadataTests {
         #expect(model.testingMetadataScanCount == scans + 1)
     }
 
+    /// A pane clears its bell on each key press and a program repeats its
+    /// progress report, so an equal value must not read and build the rows again.
+    @Test func aRepeatedPaneValueDoesNotRefreshTheRows() async throws {
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 60"
+        let controller = TerminalController(try Self.requireAppDelegate().yen, withBaseConfig: config)
+        defer { Self.closeTerminalController(controller) }
+        let surface = try #require(controller.surfaceTree.first)
+        var refreshes = 0
+        let session = TabSidebarObservationSession { refreshes += 1 }
+        session.attach(to: try #require(controller.window))
+        defer { session.detach() }
+
+        // A new pane sets its title and directory by itself first.
+        var settled = -1
+        while settled != refreshes {
+            settled = refreshes
+            try await Task.sleep(for: .milliseconds(800))
+        }
+        func waitForRefresh(_ count: Int) async throws {
+            for _ in 0..<200 where refreshes < settled + count { try await Task.sleep(for: .milliseconds(20)) }
+        }
+
+        surface.progressReport = YEN.Action.ProgressReport(state: .set, progress: 42)
+        try await waitForRefresh(1)
+        #expect(refreshes == settled + 1)
+
+        surface.progressReport = YEN.Action.ProgressReport(state: .set, progress: 42)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(refreshes == settled + 1)
+
+        surface.keyDown(with: try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0
+        )))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(refreshes == settled + 1)
+
+        surface.progressReport = YEN.Action.ProgressReport(state: .set, progress: 43)
+        try await waitForRefresh(2)
+        #expect(refreshes == settled + 2)
+        surface.progressReport = nil
+        try await waitForRefresh(3)
+        #expect(refreshes == settled + 3)
+    }
+
     @Test func aRailOffScreenDoesNoWorkAndCatchesUpWhenItShows() async throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled], backing: .buffered, defer: false)
