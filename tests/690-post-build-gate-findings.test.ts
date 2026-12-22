@@ -167,5 +167,15 @@ describe("the result of a parallel gate", () => {
 });
 
 test("the receipts of the two scans carry the measured outcome", () => {
-	expect(gate).not.toContain("PARALLEL_GATE_OUTCOME:-pass");
+	const receipts = gate.match(
+		/^apply_parallel_gate_result "\$ARTIFACT_URL_RESULT_FILE"\n[\s\S]*?^gate_unit_ran fingerprint-gate .*$/m,
+	)?.[0];
+	writeFileSync(join(dir, "scanned"), "pass\nfiles=3\n");
+	const { out } = bash(`DETAILS=""; FAILED=0; FINGERPRINT_GATE_MODE=enforce
+ARTIFACT_URL_RESULT_FILE="$REPO_ROOT/absent"; FINGERPRINT_RESULT_FILE="$REPO_ROOT/scanned"
+gate_unit_ran() { echo "$1|$2"; }
+${receipts}`);
+	expect(out).toBe(
+		"url-scan-gate|outcome=none mode=enforce\nfingerprint-gate|outcome=pass mode=enforce files=3\n",
+	);
 });
