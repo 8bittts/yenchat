@@ -27,11 +27,16 @@ final class AboutController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        yenReleaseOwnedUtilityWindow(from: notification)
+        releaseWindow()
+    }
+
+    private func releaseWindow() {
+        window?.delegate = nil
+        window?.contentView = nil
+        window = nil
     }
 
     private func ensureWindowAvailable() {
-        yenDiscardReleasedUtilityWindowIfNeeded()
         if window == nil {
             createWindow()
         }
@@ -82,7 +87,7 @@ extension AboutController {
 
     func _testResetState() {
         window?.orderOut(nil)
-        yenReleaseOwnedUtilityWindow()
+        releaseWindow()
     }
 }
 #endif

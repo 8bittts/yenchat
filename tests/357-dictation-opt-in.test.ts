@@ -20,7 +20,6 @@ const policyPath = "Features/Dictation/DictationPermissionMenuPolicy.swift";
 const recognizerPath = "Features/Dictation/SpeechAnalyzerRecognizer.swift";
 const settingsPath = "Features/Settings/SettingsController.swift";
 const panesPath = "Features/Settings/SettingsStudioPanes.swift";
-const refreshingPath = "Helpers/PermissionRefreshing.swift";
 
 function swiftFiles(dir: string): string[] {
 	const out: string[] = [];
@@ -215,12 +214,11 @@ describe("dictation permissions", () => {
 		const rows = body(read(policyPath), "static func permissionRows(");
 		for (const call of systemReads) expect(rows).not.toContain(call);
 		// macOS is read only in the explicit refresh, never in a property.
-		const refreshing = read(refreshingPath);
-		expect(body(refreshing, "func refreshPermissions()")).toContain(
-			"DictationPermissionMenuPolicy.livePermissionRows()",
-		);
-		expect(refreshing).toContain(
-			"var dictationPermissionRows: [DictationPermissionRow]",
+		expect(
+			body(settings, "func refreshDictationPermissionRowsIfShown()"),
+		).toContain("DictationPermissionMenuPolicy.livePermissionRows()");
+		expect(settings).toContain(
+			"var dictationPermissionRows: [DictationPermissionRow] = []",
 		);
 	});
 	test("the rows refresh on activation and after a request, and never poll", () => {
@@ -237,10 +235,12 @@ describe("dictation permissions", () => {
 			settings,
 			"func refreshDictationPermissionRowsIfShown()",
 		);
-		expect(refresh).toContain("Self.readsDictationPermissions(");
-		expect(refresh).toContain("refreshPermissions()");
+		expect(refresh).toMatch(
+			/^\s*guard Self\.readsDictationPermissions\([\s\S]*?\) else \{ return \}\s*let rows = DictationPermissionMenuPolicy\.livePermissionRows\(\)/,
+		);
 		// Every read of the rows goes through the guarded refresh.
-		expect(settings.match(/\brefreshPermissions\(\)/g) ?? []).toHaveLength(1);
+		expect(filesContaining(".livePermissionRows()")).toEqual([settingsPath]);
+		expect(settings.match(/\.livePermissionRows\(\)/g)).toHaveLength(1);
 		expect(
 			body(settings, "private func refreshSystemOwnedStateAfterActivation()"),
 		).toContain("refreshDictationPermissionRowsIfShown()");
@@ -252,7 +252,7 @@ describe("dictation permissions", () => {
 		expect(action).toContain("refreshDictationPermissionRowsIfShown()");
 		const tick = body(settings, "private func updatePermissionPolling()");
 		expect(tick).toContain("selectedSettingsPane == .notifications");
-		expect(tick).not.toContain("refreshPermissions");
+		expect(tick).not.toContain("livePermissionRows");
 		expect(tick).not.toContain("refreshDictation");
 	});
 });

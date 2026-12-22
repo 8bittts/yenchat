@@ -11,7 +11,7 @@ import Translation
 /// Native settings panel controller for YEN Terminal.
 @MainActor
 @Observable
-final class SettingsController: PermissionRefreshing {
+final class SettingsController {
     static let shared = SettingsController()
     nonisolated private static let commonTerminalFonts = [
         "JetBrains Mono",
@@ -978,13 +978,17 @@ final class SettingsController: PermissionRefreshing {
         !(windowVisible && selectedPane == .dictation)
     }
 
+    /// The only place that reads the permissions, so a view that shows the rows asks macOS nothing.
     func refreshDictationPermissionRowsIfShown() {
         guard Self.readsDictationPermissions(
             windowVisible: window?.isVisible == true,
             selectedPane: selectedSettingsPane,
             dictationEnabled: dictationEnabled
         ) else { return }
-        refreshPermissions()
+        let rows = DictationPermissionMenuPolicy.livePermissionRows()
+        if dictationPermissionRows != rows {
+            dictationPermissionRows = rows
+        }
         refreshDictationLocalSpeechServiceStatus()
     }
 

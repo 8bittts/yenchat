@@ -597,7 +597,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
     }
 
     static func trustedWorkingDirectory(from rawPath: String?) -> String? {
-        LocalPathResolver.canonicalPath(rawPath, trimWhitespace: true, requireAbsolute: true)
+        LocalPathResolver.canonicalPath(rawPath)
     }
 
     private static func displayPathSummary(for path: String?) -> String? {

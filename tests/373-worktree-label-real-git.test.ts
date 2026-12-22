@@ -48,7 +48,7 @@ function sidebarHelpers(): string {
 		"utf8",
 	);
 	const trust =
-		"static func trustedWorkingDirectory(from rawPath: String?) -> String? {\n        LocalPathResolver.canonicalPath(rawPath, trimWhitespace: true, requireAbsolute: true)\n    }";
+		"static func trustedWorkingDirectory(from rawPath: String?) -> String? {\n        LocalPathResolver.canonicalPath(rawPath)\n    }";
 	expect(controller).toContain(trust);
 	return `import Foundation\n${cache.slice(start, end + 3)}\nenum TabSidebarController {\n    ${trust}\n}\n`;
 }
