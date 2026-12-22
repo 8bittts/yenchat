@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DocSection } from "@/components/docs/doc-section";
 import { PageShell } from "@/components/shared/page-shell";
 import { TrackedDownloadLink } from "@/components/shared/tracked-download-link";
-import { BLOG_TITLE, BLOG_URL } from "@/lib/blog";
+import { BLOG_TITLE, BLOG_URL, formatBlogDate } from "@/lib/blog";
 import { RELEASES_PATH, releaseWeekId } from "@/lib/blog-archive";
 import {
 	addDays,
@@ -38,6 +38,11 @@ const NAV_ITEMS = (() => {
 	return items;
 })();
 
+/** Keeps "Dec 21" on one line when the narrow heading column wraps. */
+function unbrokenDates(label: string): string {
+	return label.replace(/([A-Z][a-z]{2}) (\d)/g, "$1\u00a0$2");
+}
+
 export default function ReleaseNotesPage() {
 	return (
 		<PageShell siteOrigin={SITE_URL} mainClassName="ed-page">
@@ -59,7 +64,7 @@ export default function ReleaseNotesPage() {
 							className="ph-download"
 							siteOrigin={SITE_URL}
 						>
-							Download for macOS ↓
+							Download for macOS <span aria-hidden="true">↓</span>
 						</TrackedDownloadLink>
 						<a className="ed-night-link" href="#release-log">
 							Read the log ↓
@@ -85,7 +90,7 @@ export default function ReleaseNotesPage() {
 							<DocSection
 								key={week.iso}
 								id={releaseWeekId(week)}
-								title={week.label}
+								title={unbrokenDates(week.label)}
 							>
 								<p className="ed-label">{describeWeekBuilds(week)}</p>
 								{/* Weekly stories are authored as blank-line-separated paragraphs in
@@ -110,7 +115,7 @@ export default function ReleaseNotesPage() {
 											</Link>
 										</>
 									) : (
-										`This week's issue comes out Friday, ${addDays(week.iso, 4)}.`
+										`This week's issue comes out Friday, ${formatBlogDate(`${addDays(week.iso, 4)}T17:00:00.000Z`)}.`
 									)}
 								</p>
 							</DocSection>
@@ -129,10 +134,7 @@ export default function ReleaseNotesPage() {
 								className="ph-download"
 								siteOrigin={SITE_URL}
 							>
-								<span>Download YEN for macOS</span>
-								<span className="ml-2" aria-hidden="true">
-									↓
-								</span>
+								Download YEN for macOS <span aria-hidden="true">↓</span>
 							</TrackedDownloadLink>
 							<Link href={`${SITE_URL}/#guide`} className="ed-text-link">
 								Read the docs
