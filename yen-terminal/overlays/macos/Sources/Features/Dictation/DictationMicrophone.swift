@@ -103,10 +103,7 @@ enum DictationMicrophone {
     }
 
     static func close(_ tap: DictationAudioEngineTap) {
-        queue.async {
-            tap.teardown()
-            tap.clear()
-        }
+        queue.async { tap.teardown() }
     }
 
     /// The format a tap on `engine`'s microphone must have. The node's output format

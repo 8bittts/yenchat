@@ -301,10 +301,7 @@ struct DictationAudioEngineTapConfigurationTests {
         try tap.install(engine: engine, bufferSize: 1024, format: format) { buffer, _ in
             continuation.yield((buffer.format.sampleRate, buffer.frameLength))
         }
-        defer {
-            tap.teardown()
-            tap.clear()
-        }
+        defer { tap.teardown() }
         engine.prepare()
         try engine.start()
 
@@ -384,6 +381,5 @@ struct DictationAudioEngineTapConfigurationTests {
             object: nil
         )
         #expect(fired == 0)
-        #expect(!tap.isActive)
     }
 }

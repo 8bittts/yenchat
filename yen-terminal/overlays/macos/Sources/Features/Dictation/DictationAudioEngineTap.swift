@@ -2,29 +2,20 @@
     import AVFoundation
     import os
 
-    /// Owns the dictation `AVAudioEngine` and its input-node tap lifecycle: the
-    /// teardown (remove-tap-if-installed + stop-if-running), the
-    /// `hasInstalledTap` bookkeeping, and the engine storage. The tap body
-    /// stays with the recognizer and is passed in via `install`.
+    /// Owns the `AVAudioEngine` of one session with its input tap, from `install` to
+    /// `teardown`. The tap body stays with the recognizer.
     ///
     /// Only `DictationMicrophone`'s queue uses an instance. The recognizer holds it to
     /// hand it back to `DictationMicrophone.close`.
     final class DictationAudioEngineTap: @unchecked Sendable {
         private static let levelUpdateInterval: CFTimeInterval = 1.0 / 15.0
-        private(set) var engine: AVAudioEngine?
-        private var hasInstalledTap = false
-        private let levelClock = OSAllocatedUnfairLock<CFTimeInterval>(initialState: 0)
+        private var engine: AVAudioEngine?
         private var configurationObserver: NSObjectProtocol?
         private(set) var defaultInputMonitor: DictationAudioDeviceMonitor?
         private var format: AVAudioFormat?
 
-        /// True once an engine is installed and not yet cleared — the recognizer
-        /// uses this as its "audio pipeline active" sentinel.
-        var isActive: Bool { engine != nil }
-
         /// Install `block` as an input tap on `engine`'s input node and take
-        /// ownership of the engine. Callers prepare/start the engine themselves
-        /// (the analyzer path interleaves other async setup around this).
+        /// ownership of the engine. The caller prepares and starts the engine.
         ///
         /// Throws when the node rejects the tap, for example a format that does
         /// not match the bound device. The engine is not taken in that case.
@@ -37,8 +28,7 @@
             onAudioLevel: (@Sendable (Float) -> Void)? = nil,
             block: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void
         ) throws {
-            let levelClock = levelClock
-            levelClock.withLock { $0 = 0 }
+            let levelClock = OSAllocatedUnfairLock<CFTimeInterval>(initialState: 0)
             try engine.inputNode.installAudioTap(
                 onBus: 0,
                 bufferSize: bufferSize,
@@ -50,7 +40,6 @@
                 }
                 block(buffer, time)
             }
-            hasInstalledTap = true
             self.engine = engine
             self.format = format
         }
@@ -135,8 +124,8 @@
                 && hardware.channelCount == format.channelCount
         }
 
-        /// Remove the tap (if installed) and stop the engine (if running). Safe to
-        /// call repeatedly and when nothing is installed. Guards against double-stop.
+        /// Stops what `install` and `observeConfigurationChanges` started and frees the
+        /// engine. Does nothing when nothing is installed.
         func teardown() {
             if let configurationObserver {
                 NotificationCenter.default.removeObserver(configurationObserver)
@@ -144,19 +133,8 @@
             }
             defaultInputMonitor?.stop()
             defaultInputMonitor = nil
-            if hasInstalledTap {
-                engine?.inputNode.removeTap(onBus: 0)
-                hasInstalledTap = false
-            }
-            if engine?.isRunning == true {
-                engine?.stop()
-            }
-        }
-
-        /// Release the engine reference. Call from `reset()` after `teardown()`.
-        func clear() {
+            engine?.inputNode.removeTap(onBus: 0)
+            engine?.stop()
             engine = nil
-            format = nil
-            levelClock.withLock { $0 = 0 }
         }
     }
