@@ -11,6 +11,9 @@ import { join } from "node:path";
 // explicit command into the session it names, where it outlives the app. The
 // app removes both variables before `main`, which is before `yen_init` takes
 // its view of the environment.
+//
+// ZMX_SESSION_PREFIX goes with them: zmx puts it in front of every session
+// name, and the app finds, ends and reaps a session by its pane's UUID alone.
 
 const ROOT = join(import.meta.dir, "..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -44,6 +47,7 @@ function namesInMain(name: string, flags: string[]): string[] {
 			YEN_PERSISTENT_SESSION_ZMX: "/usr/bin/true",
 			YEN_PERSISTENT_SESSION_OTHER: "stays",
 			ZMX_DIR: "/stays",
+			ZMX_SESSION_PREFIX: "work-",
 		},
 	});
 	expect(ran.status, ran.stderr).toBe(0);
@@ -54,7 +58,7 @@ function namesInMain(name: string, flags: string[]): string[] {
 		.sort();
 }
 
-describe("a session marker in the app's own environment", () => {
+describe("a session variable in the app's own environment", () => {
 	test("is gone before main, and every other variable stays", () => {
 		expect(namesInMain("app", [])).toEqual([
 			"YEN_PERSISTENT_SESSION_OTHER",
@@ -79,7 +83,7 @@ describe("a session marker in the app's own environment", () => {
 		);
 		expect(
 			[...startup.matchAll(/unsetenv\("([^"]+)"\)/g)].map((m) => m[1]),
-		).toEqual(MARKERS);
+		).toEqual([...MARKERS, "ZMX_SESSION_PREFIX"]);
 	});
 
 	test("is no business of the thumbnail helpers, which share the file", () => {
@@ -91,6 +95,7 @@ describe("a session marker in the app's own environment", () => {
 			"YEN_PERSISTENT_SESSION_OTHER",
 			...MARKERS.slice(1),
 			"ZMX_DIR",
+			"ZMX_SESSION_PREFIX",
 		]);
 	});
 });

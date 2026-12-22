@@ -28,6 +28,8 @@ struct PersistentSessionsTests {
         #expect(config.environmentVariables[PersistentSessions.socketDirectoryEnvironmentKey] == socketDirectory)
         #expect(config.environmentVariables[PersistentSessions.socketDirectoryModeEnvironmentKey] == "0700")
         #expect(config.environmentVariables[PersistentSessions.binaryEnvironmentKey] == "/z/zmx-test")
+        // Ctrl+\ belongs to the program in the pane, not to zmx.
+        #expect(config.environmentVariables["ZMX_NO_DETACH_KEY"] == "1")
         #expect(config.environmentVariables["TERM"] == "xterm-256color")
         // The process that shows a pane owns its session.
         #expect(owned == ["\(paneID.uuidString) in \(socketDirectory)"])
