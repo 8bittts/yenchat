@@ -47,18 +47,20 @@ sign_with_retry() {
     return 1
 }
 
+# The files are public when these run, so a stalled answer must not hold the run.
+release_curl() {
+    curl --connect-timeout 10 --max-time 60 "$@"
+}
+
 public_url_status() {
     local url="$1"
     local method="$2"
     if [ "$method" = "HEAD" ]; then
-        # HEAD avoids streaming the full body (the DMG is ~102MB) just to read a
-        # status code. Only the status line is consumed here; the authoritative
-        # byte-exact size check lives in verify_remote_content_length (which keeps
-        # its Cloudflare content-range fallback). Keep the small .sha256 probe on
-        # GET so it never leans on the documented HEAD Content-Length quirk.
-        curl -o /dev/null -sIL -w '%{http_code}' "$url" 2>/dev/null || true
+        # HEAD reads the status of the image without its body. The size check is
+        # verify_remote_content_length.
+        release_curl -o /dev/null -sIL -w '%{http_code}' "$url" 2>/dev/null || true
     else
-        curl -o /dev/null -sL -w '%{http_code}' "$url" 2>/dev/null || true
+        release_curl -o /dev/null -sL -w '%{http_code}' "$url" 2>/dev/null || true
     fi
 }
 
@@ -121,12 +123,12 @@ verify_remote_content_length() {
         exit 1
     fi
 
-    remote_size=$(curl -sIL "$url" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }' | tail -1 || true)
+    remote_size=$(release_curl -sIL "$url" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }' | tail -1 || true)
     if [ -z "$remote_size" ]; then
         # A CDN edge can omit Content-Length on HEAD for small text/plain assets.
         # Fall back to a single-byte range GET and parse
         # `content-range: bytes 0-0/<total>` for the authoritative size.
-        remote_size=$(curl -sL -r 0-0 -D - -o /dev/null "$url" 2>/dev/null | tr -d '\r' \
+        remote_size=$(release_curl -sL -r 0-0 -D - -o /dev/null "$url" 2>/dev/null | tr -d '\r' \
             | awk 'tolower($1) == "content-range:" { split($3, a, "/"); print a[2] }' | tail -1 || true)
     fi
     if [ -z "$remote_size" ]; then
@@ -217,5 +219,3 @@ upload_github_release_asset_retry() {
         return 1
     done
 }
-
-# Keychain access already verified by build-release.sh Step 1

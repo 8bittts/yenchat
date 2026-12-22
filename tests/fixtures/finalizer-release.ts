@@ -104,7 +104,7 @@ exit 0`,
 		`echo "curl $*" >> '${at("calls")}'
 case "$*" in
 	*http_code*) for url; do :; done; [ -f '${at("github/assets")}'/"$(basename "$url")" ] && printf 200 || printf 404 ;;
-	*-sIL*) echo "content-length: $(stat -f%z '${at("github/assets")}'/"$(basename "$2")")" ;;
+	*-sIL*) for url; do :; done; echo "content-length: $(stat -f%z '${at("github/assets")}'/"$(basename "$url")")" ;;
 esac`,
 	);
 	tool("bin/xcrun", "echo history");
