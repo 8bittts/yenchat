@@ -1,83 +1,73 @@
 import AppKit
-import Foundation
 import ApplicationServices
-import CoreGraphics
 import AVFoundation
+import CoreGraphics
+import Foundation
 import Speech
 import SwiftUI
 import Testing
 @preconcurrency @testable import YEN
 
-private struct FakeTranslationEngine: DictationTranslationEngine {
-    let availabilityImpl: (Locale.Language, Locale.Language) async -> DictationTranslationAvailability
-    let translateImpl: (String, Locale.Language, Locale.Language) async throws -> String
+/// Holds a fake translation until the test opens it.
+private final class Gate: Sendable {
+    private let arrival = AsyncStream<Void>.makeStream()
+    private let opening = AsyncStream<Void>.makeStream()
 
-    init(
-        availabilityResult: DictationTranslationAvailability,
-        translateImpl: @escaping (String, Locale.Language, Locale.Language) async throws -> String
-    ) {
-        self.availabilityImpl = { _, _ in availabilityResult }
-        self.translateImpl = translateImpl
-    }
-
-    init(
-        availabilityImpl: @escaping (Locale.Language, Locale.Language) async -> DictationTranslationAvailability,
-        translateImpl: @escaping (String, Locale.Language, Locale.Language) async throws -> String
-    ) {
-        self.availabilityImpl = availabilityImpl
-        self.translateImpl = translateImpl
-    }
-
-    func availability(
-        source: Locale.Language,
-        target: Locale.Language
-    ) async -> DictationTranslationAvailability {
-        await availabilityImpl(source, target)
-    }
-
-    func translate(
-        text: String,
-        source: Locale.Language,
-        target: Locale.Language
-    ) async throws -> String {
-        try await translateImpl(text, source, target)
+    func open() { opening.continuation.finish() }
+    /// Returns when a translation waits at the gate.
+    func arrived() async { for await _ in arrival.stream {} }
+    /// Returns when the gate opens or the task is cancelled.
+    func wait() async {
+        arrival.continuation.finish()
+        for await _ in opening.stream {}
     }
 }
 
-private func fakeTranslateToHolaMundo(
-    _ text: String,
-    _ source: Locale.Language,
-    _ target: Locale.Language
-) async throws -> String {
-    "hola mundo"
+/// Puts the language pair before the text, such as "en>es hello".
+private struct FakeTranslationEngine: DictationTranslationEngine {
+    var status = DictationTranslationAvailability.installed
+    var statusGate: Gate?
+    var gates: [String: Gate] = [:]
+    var output: ((String) throws -> String)?
+
+    func availability(source: Locale.Language, target: Locale.Language) async -> DictationTranslationAvailability {
+        await statusGate?.wait()
+        return status
+    }
+
+    func translate(text: String, source: Locale.Language, target: Locale.Language) async throws -> String {
+        await gates[text]?.wait()
+        return try output?(text) ?? "\(source.minimalIdentifier)>\(target.minimalIdentifier) \(text)"
+    }
+
+    /// A timeout of 0 waits without a limit.
+    func processor(
+        target: String = "es", timeout: UInt64 = 0, isOn: @escaping () -> Bool = { true }
+    ) -> DictationTranslationPostProcessor {
+        DictationTranslationPostProcessor(
+            engine: self, translateOnDictateEnabled: isOn, targetLanguageIdentifier: { target },
+            translationTimeoutNanoseconds: timeout
+        )
+    }
 }
 
 @MainActor
 private final class FakeDictationRecognizer: DictationRecognizerProtocol {
-    var activeLocaleIdentifier: String
-    var inputDeviceBinding: DictationInputDeviceBinding = .systemDefault
-    var startupIssueValue: DictationRecognizerError?
-    var startCallCount = 0
-    var stopCallCount = 0
-    var cancelCallCount = 0
-    var turnOffCallCount = 0
-    var autoReady = true
-    var stopBehavior: ((@escaping @MainActor @Sendable (DictationRecognizerStopResult) -> Void) -> Void)?
-
+    let activeLocaleIdentifier = "en-US"
+    let inputDeviceBinding = DictationInputDeviceBinding.systemDefault
+    var issue: DictationRecognizerError?
+    /// False while the microphone still opens; the test then calls `onReady`.
+    var isReadyAtOnce = true
+    private(set) var issueReads = 0
+    private(set) var starts = 0
+    private(set) var stops = 0
+    private(set) var cancels = 0
+    private(set) var turnOffs = 0
     private(set) var onReady: (@MainActor @Sendable () -> Void)?
     private(set) var onAudioLevel: (@MainActor @Sendable (Float) -> Void)?
     private(set) var onPartialResult: (@MainActor @Sendable (String) -> Void)?
     private(set) var onError: (@MainActor @Sendable (DictationRecognizerError) -> Void)?
-    private var stopCompletion: (@MainActor @Sendable (DictationRecognizerStopResult) -> Void)?
-    private var lastStopCompletion: (@MainActor @Sendable (DictationRecognizerStopResult) -> Void)?
-
-    init(
-        activeLocaleIdentifier: String = "en-US",
-        startupIssueValue: DictationRecognizerError? = nil
-    ) {
-        self.activeLocaleIdentifier = activeLocaleIdentifier
-        self.startupIssueValue = startupIssueValue
-    }
+    private(set) var onStop: (@MainActor @Sendable (DictationRecognizerStopResult) -> Void)?
 
     func startListening(
         onReady: (@MainActor @Sendable () -> Void)?,
@@ -85,366 +75,201 @@ private final class FakeDictationRecognizer: DictationRecognizerProtocol {
         onPartialResult: @MainActor @Sendable @escaping (String) -> Void,
         onError: (@MainActor @Sendable (DictationRecognizerError) -> Void)?
     ) {
-        startCallCount += 1
+        starts += 1
         self.onReady = onReady
         self.onAudioLevel = onAudioLevel
         self.onPartialResult = onPartialResult
         self.onError = onError
-        if autoReady {
-            self.onReady?()
-            self.onReady = nil
-        }
+        if isReadyAtOnce { onReady?() }
     }
 
     func stopListening(completion: @MainActor @Sendable @escaping (DictationRecognizerStopResult) -> Void) {
-        stopCallCount += 1
-        lastStopCompletion = completion
-        if let stopBehavior {
-            stopBehavior(completion)
-            return
-        }
-        stopCompletion = completion
+        stops += 1
+        onStop = completion
     }
 
-    func cancel() {
-        cancelCallCount += 1
-    }
-
-    func turnOff() {
-        turnOffCallCount += 1
-    }
+    func cancel() { cancels += 1 }
+    func turnOff() { turnOffs += 1 }
 
     func startupIssue() -> DictationRecognizerError? {
-        startupIssueValue
-    }
-
-    func emitPartial(_ text: String) {
-        onPartialResult?(text)
-    }
-
-    func emitAudioLevel(_ level: Float) {
-        onAudioLevel?(level)
-    }
-
-    func emitError(_ error: DictationRecognizerError) {
-        onError?(error)
-    }
-
-    func deliverStop(_ result: DictationRecognizerStopResult) {
-        let completion = stopCompletion
-        stopCompletion = nil
-        completion?(result)
-    }
-
-    func replayLastStop(_ result: DictationRecognizerStopResult) {
-        lastStopCompletion?(result)
-    }
-
-    func emitReady() {
-        let ready = onReady
-        onReady = nil
-        ready?()
+        issueReads += 1
+        return issue
     }
 }
 
+/// A controller with a fake recognizer, and everything that it gives to the user.
 @MainActor
-private final class WatchdogHandlerCapture {
-    var handler: (@Sendable @MainActor () -> Void)?
+private final class Dictation {
+    let recognizer = FakeDictationRecognizer()
+    let pasteboard = NSPasteboard.withUniqueName()
+    var isYENActive = true
+    var frontmostPID: pid_t?
+    var missing: [DictationController.PrivacyDestination] = []
+    /// True keeps each permission check open until the test calls its reply.
+    var holdsPermissionReplies = false
+    private(set) var permissionReplies: [(Bool) -> Void] = []
+    private(set) var permissionPrompts: [Bool] = []
+    private(set) var permissionReads = 0
+    private(set) var inserted: [String] = []
+    private(set) var toasts: [String] = []
+    private(set) var notices: [(title: String, body: String)] = []
+    private(set) var watchdogs: [@Sendable @MainActor () -> Void] = []
+    private var isHotkeyHeld = false
+    private(set) var controller: DictationController!
+
+    init(translation: DictationTranslationPostProcessor? = nil, secureInput: Bool = false) {
+        let insert: DictationController.TranscriptInserter = { [weak self] in
+            self?.inserted.append($0)
+            return .responderChainPaste
+        }
+        controller = DictationController(
+            recognizer: recognizer,
+            translationPostProcessor: translation ?? FakeTranslationEngine().processor(isOn: { false }),
+            permissionAuthorizer: { [weak self] allowPrompts, reply in
+                guard let self else { return }
+                permissionPrompts.append(allowPrompts)
+                guard !holdsPermissionReplies else { return permissionReplies.append(reply) }
+                // The order of the real check: read the permissions, then reply.
+                controller.refreshPermissionStateForTesting()
+                reply(missing.isEmpty)
+            },
+            privacyDestinationProvider: { [weak self] in
+                self?.permissionReads += 1
+                return self?.missing ?? []
+            },
+            hotkeyPressedProvider: { [weak self] in self?.isHotkeyHeld ?? false },
+            stopWatchdogScheduler: { [weak self] _, handler in
+                self?.watchdogs.append(handler)
+                return DictationController.ScheduledWork(cancelImpl: {})
+            },
+            transcriptInserter: secureInput ? nil : insert,
+            appIsActiveProvider: { [weak self] in self?.isYENActive ?? false },
+            frontmostApplicationPIDProvider: { [weak self] in self?.frontmostPID },
+            frontmostApplicationFocusedElementProvider: { _ in nil },
+            secureEventInputProvider: { secureInput },
+            backgroundRecoveryReporter: { [weak self] in self?.notices.append(($0, $1)) },
+            foregroundRecoveryReporter: { [weak self] in self?.toasts.append($0) },
+            suppressInteractiveUI: true,
+            livePreviewMinimumInterval: 0,
+            pasteboard: pasteboard
+        )
+    }
+
+    deinit { pasteboard.releaseGlobally() }
+
+    var state: DictationController.SessionState { controller.testingSessionState }
+    var overlay: String? { controller.testingOverlayVisible ? controller.testingOverlayText ?? "" : nil }
+
+    /// What is left of a session; empty when Dictation waits for the next press.
+    var leftovers: [String] {
+        var found: [String] = []
+        if state != .idle { found.append("state \(state.rawValue)") }
+        if controller.testingActiveSessionID != nil { found.append("session") }
+        if controller.testingPendingStart { found.append("pending start") }
+        if let overlay { found.append("overlay \(overlay)") }
+        return found
+    }
+
+    func press() {
+        isHotkeyHeld = true
+        controller.handleHotkeyDown()
+    }
+
+    func release() {
+        isHotkeyHeld = false
+        controller.handleHotkeyUp()
+    }
+
+    /// The recognizer's answer to a stop, and the insertion of every phrase that waits.
+    func finish(_ final: String?, fallback: String? = nil, failed: Bool = false) async {
+        recognizer.onStop?(.init(finalText: final, fallbackText: fallback, stopMarkedAsFailure: failed))
+        await controller.waitForInsertionQueueDrainForTesting()
+    }
 }
 
-private actor SequencedTranslationCoordinator {
-    private var pendingFirstContinuation: CheckedContinuation<String, Error>?
-    private var hasBufferedFirstResume = false
-    private let firstResult: String
-    private let laterResults: [String]
-    private var callCount = 0
-
-    init(firstResult: String, laterResults: [String]) {
-        self.firstResult = firstResult
-        self.laterResults = laterResults
-    }
-
-    func translate(text: String) async throws -> String {
-        callCount += 1
-        if callCount == 1 {
-            if hasBufferedFirstResume {
-                hasBufferedFirstResume = false
-                return firstResult
-            }
-            return try await withCheckedThrowingContinuation { continuation in
-                pendingFirstContinuation = continuation
-            }
-        }
-        let laterIndex = min(callCount - 2, max(laterResults.count - 1, 0))
-        guard !laterResults.isEmpty else { return text }
-        return laterResults[laterIndex]
-    }
-
-    func resumeFirst() {
-        let continuation = pendingFirstContinuation
-        pendingFirstContinuation = nil
-        if let continuation {
-            continuation.resume(returning: firstResult)
-        } else {
-            hasBufferedFirstResume = true
-        }
-    }
-}
-
+/// YEN's window, the app in front and the clipboard, as an insertion finds them.
 @MainActor
-private func makeHeadlessDictationController(
-    recognizer: FakeDictationRecognizer,
-    hotkeyPressed: @escaping DictationController.HotkeyPressedProvider = { false },
-    translationPostProcessor: DictationTranslationPostProcessor = DictationTranslationPostProcessor(
-        translateOnDictateEnabled: { false }
-    ),
-    permissionAuthorizer: DictationController.PermissionAuthorizer? = nil,
-    privacyDestinationProvider: DictationController.PrivacyDestinationProvider? = nil,
-    stopWatchdogScheduler: @escaping DictationController.StopWatchdogScheduler = { _, _ in
-        DictationController.ScheduledWork(cancelImpl: {})
-    },
-    transcriptInserter: DictationController.TranscriptInserter? = nil,
-    appIsActiveProvider: @escaping DictationController.AppIsActiveProvider = { true },
-    frontmostApplicationPIDProvider: @escaping DictationController.FrontmostApplicationPIDProvider = { nil },
-    frontmostApplicationFocusedElementProvider: @escaping DictationController.FrontmostApplicationFocusedElementProvider = { _ in nil },
-    secureEventInputProvider: @escaping @MainActor () -> Bool = { false },
-    backgroundRecoveryReporter: DictationController.BackgroundRecoveryReporter? = nil,
-    foregroundRecoveryReporter: DictationController.ForegroundRecoveryReporter? = nil,
-    livePreviewMinimumInterval: TimeInterval = 0.12,
-    pasteboard: NSPasteboard = .withUniqueName()
-) -> DictationController {
-    DictationController(
-        recognizer: recognizer,
-        translationPostProcessor: translationPostProcessor,
-        permissionAuthorizer: permissionAuthorizer ?? { _, completion in
-            completion(true)
-        },
-        privacyDestinationProvider: privacyDestinationProvider ?? { [] },
-        hotkeyPressedProvider: hotkeyPressed,
-        stopWatchdogScheduler: stopWatchdogScheduler,
-        transcriptInserter: transcriptInserter,
-        appIsActiveProvider: appIsActiveProvider,
-        frontmostApplicationPIDProvider: frontmostApplicationPIDProvider,
-        frontmostApplicationFocusedElementProvider: frontmostApplicationFocusedElementProvider,
-        secureEventInputProvider: secureEventInputProvider,
-        backgroundRecoveryReporter: backgroundRecoveryReporter,
-        foregroundRecoveryReporter: foregroundRecoveryReporter,
-        suppressInteractiveUI: true,
-        livePreviewMinimumInterval: livePreviewMinimumInterval,
-        pasteboard: pasteboard
-    )
+private final class Focus {
+    var isYENActive = true
+    var window: NSWindow
+    let editor = NSTextView()
+    var frontmostPID: pid_t?
+    var element: AXUIElement?
+    let pasteboard = NSPasteboard.withUniqueName()
+    /// Runs while a transcript is pasted.
+    var duringPaste: (NSPasteboard) -> Void = { _ in }
+    private(set) var snapshots = 0
+    private(set) var restores: [ClipboardRestoreScheduler.Action] = []
+    private(set) var failures = 0
+    private(set) var insertion: DictationInsertionCoordinator!
+
+    init() {
+        window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = editor
+        window.makeFirstResponder(editor)
+        copy("user copy")
+        insertion = DictationInsertionCoordinator(
+            clipboardRestoreScheduler: ClipboardRestoreScheduler(
+                capture: { [weak self] in
+                    self?.snapshots += 1
+                    return PasteboardSnapshot.capture(from: $0)
+                },
+                schedule: { [weak self] in self?.restores.append($1) }
+            ),
+            transcriptInserter: nil,
+            appIsActiveProvider: { [weak self] in self?.isYENActive ?? false },
+            frontmostApplicationPIDProvider: { [weak self] in self?.frontmostPID },
+            frontmostApplicationFocusedElementProvider: { [weak self] _ in self?.element },
+            secureEventInputProvider: { false },
+            syntheticEventSource: nil,
+            pasteboard: pasteboard,
+            responderWindowProvider: { [weak self] in self?.window },
+            pasteThroughResponderChain: { [weak self] in
+                guard let self else { return false }
+                defer { duringPaste(pasteboard) }
+                return editor.readSelection(from: pasteboard)
+            }
+        )
+    }
+
+    deinit { pasteboard.releaseGlobally() }
+
+    var clipboard: String? { pasteboard.string(forType: .string) }
+
+    func copy(_ text: String) {
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
+
+    func insert(
+        _ text: String, at target: DictationInsertionCoordinator.CapturedInsertionTarget?
+    ) -> DictationController.InsertionOutcome {
+        insertion.performTranscriptInsertion(text, insertionTarget: target) { _ in failures += 1 }
+    }
 }
 
-@Suite(.serialized)
+/// Turns the live text on for the suite, so the overlay shows what a session received.
+private struct WithLiveText: SuiteTrait, TestScoping {
+    @MainActor func provideScope(
+        for test: Test, testCase: Test.Case?, performing function: @concurrent @Sendable () async throws -> Void
+    ) async throws {
+        let stored = DictationPreviewPreferences.liveTranscriptEnabled
+        defer { DictationPreviewPreferences.liveTranscriptEnabled = stored }
+        DictationPreviewPreferences.liveTranscriptEnabled = true
+        try await function()
+    }
+}
+
+@Suite(.serialized, WithLiveText())
 @MainActor
 struct DictationPermissionStateTests {
-    @Test func permissionSnapshotsRetainPreviousStateAcrossProviderChanges() {
-        var missing: [DictationController.PrivacyDestination] = []
-        let permissions = DictationPermissionController(
-            privacyDestinationProvider: { missing },
-            suppressInteractiveUI: true
-        )
-        let initial = permissions.refreshSnapshot()
-        #expect(initial.previous == nil)
-        #expect(initial.current.missing.isEmpty)
-        missing = [.microphone]
-        let revoked = permissions.refreshSnapshot()
-        #expect(revoked.previous == initial.current)
-        #expect(revoked.current.missing == [.microphone])
-        missing = []
-        let restored = permissions.refreshSnapshot()
-        #expect(restored.previous == revoked.current)
-        #expect(restored.current.missing.isEmpty)
-    }
-
-    @Test func permissionOverridePreservesPromptIntentAndRecoveryReporter() {
-        var promptIntents: [Bool] = []
-        var outcomes: [Bool] = []
-        var refreshCount = 0
-        var messages: [String] = []
-        let permissions = DictationPermissionController(
-            permissionAuthorizer: { allowPrompts, completion in
-                promptIntents.append(allowPrompts)
-                completion(allowPrompts)
-            },
-            backgroundRecoveryReporter: { title, body in messages.append(title + body) },
-            suppressInteractiveUI: true
-        )
-        for allowPrompts in [false, true] {
-            permissions.authorizeForDictation(
-                allowNativePrompts: allowPrompts,
-                refreshState: { refreshCount += 1 },
-                completion: { outcomes.append($0) }
-            )
-        }
-        #expect(promptIntents == [false, true])
-        #expect(outcomes == [false, true])
-        #expect(refreshCount == 0)
-        permissions.deliverBackgroundRecoveryNotification(
-            identifierPrefix: "test", title: "Recovery", body: " required", logLabel: "test"
-        )
-        #expect(messages == ["Recovery required"])
-    }
-
-    @Test func liveTranscriptAnnouncementsRequireMaterialThrottledChanges() {
-        #expect(!DictationOverlay.shouldAnnounceTranscript(text: "", previousText: nil, elapsed: 10))
-        #expect(!DictationOverlay.shouldAnnounceTranscript(text: "hi", previousText: nil, elapsed: 10))
-        #expect(!DictationOverlay.shouldAnnounceTranscript(text: "hello", previousText: nil, elapsed: 1.9))
-        #expect(!DictationOverlay.shouldAnnounceTranscript(text: "hello", previousText: "hello", elapsed: 3))
-        #expect(DictationOverlay.shouldAnnounceTranscript(text: "hello world", previousText: "hello", elapsed: 2))
-    }
-
-    @Test func showingOverlayStartsFreshTranscriptAnnouncementSession() {
-        let overlay = DictationOverlay()
-        var announcements: [String] = []
-        overlay.testAnnouncementHandler = { announcements.append($0) }
-
-        overlay.show()
-        overlay.update(text: "hello world", announceTranscript: true)
-        overlay.update(text: "hello world", announceTranscript: true)
-
-        overlay.show()
-        overlay.update(text: "hello world", announceTranscript: true)
-        overlay.hide()
-
-        #expect(announcements == ["hello world", "hello world"])
-    }
-
-    @Test func menuStateShowsEnabledCopyWhenAllPermissionsGranted() {
-        let state = DictationController.menuState(
-            missing: [],
-            localServiceIssue: nil,
-            launchNeedsApproval: false
-        )
-
-        #expect(state.summaryTitle == DictationCopy.enabledSummary)
-        #expect(state.detailTitle == DictationCopy.enabledDetail)
-        #expect(state.openPrimaryTitle == DictationCopy.openAllGrantedTitle)
-        #expect(state.openPrimaryEnabled == false)
-        #expect(state.toolTip == DictationCopy.enabledToolTip(launchNeedsApproval: false))
-    }
-
-    @Test func menuStateShowsPendingApprovalCopyWhenLoginItemNeedsApproval() {
-        let state = DictationController.menuState(
-            missing: [],
-            localServiceIssue: nil,
-            launchNeedsApproval: true
-        )
-
-        #expect(state.summaryTitle == "Open YEN at Login is pending approval")
-        #expect(state.toolTip == "YEN — Open YEN at Login pending approval in System Settings")
-        #expect(state.openPrimaryEnabled == false)
-        #expect(state.toolTip == DictationCopy.enabledToolTip(launchNeedsApproval: true))
-    }
-
-    @Test func menuStateShowsBlockedReasonAndRecoveryAction() {
-        let state = DictationController.menuState(
-            missing: [.accessibility, .microphone],
-            localServiceIssue: nil,
-            launchNeedsApproval: true
-        )
-
-        #expect(state.summaryTitle == DictationCopy.blockedSummary)
-        #expect(state.detailTitle == "Blocked: enable Accessibility, Microphone")
-        #expect(state.openPrimaryTitle == "Open Accessibility Settings")
-        #expect(state.openPrimaryEnabled == true)
-        #expect(state.openPrimaryAction == .openMissingPermission)
-        #expect(state.toolTip == "YEN — Dictation blocked (Accessibility, Microphone; Open YEN at Login pending approval)")
-    }
-
-    @Test func missingPermissionOverridesLocalServiceIssue() {
-        let state = DictationController.menuState(
-            missing: [.microphone],
-            localServiceIssue: .runtimeFailure,
-            launchNeedsApproval: false
-        )
-
-        #expect(state.summaryTitle == DictationCopy.blockedSummary)
-        #expect(state.detailTitle == "Blocked: enable Microphone")
-    }
-
-    @Test func localServiceFailureMapsToDedicatedBlockedCopyAndActions() {
-        let state = DictationController.menuState(
-            missing: [],
-            localServiceIssue: .noAudioInput,
-            launchNeedsApproval: false
-        )
-
-        #expect(state.summaryTitle == DictationCopy.blockedSummary)
-        #expect(state.detailTitle == DictationCopy.localNoAudioInputDetail)
-        #expect(state.openPrimaryTitle == DictationCopy.openSoundInputSettingsTitle)
-        #expect(state.openPrimaryEnabled == true)
-        #expect(state.openPrimaryAction == .openSoundInputSettings)
-        #expect(state.recheckTitle == DictationCopy.recheckLocalServiceTitle)
-    }
-
-    @Test func languageWithoutOnDeviceModelSaysNotAvailableAndOpensLanguageSettings() {
-        let state = DictationController.menuState(
-            missing: [],
-            localServiceIssue: .recognizerUnavailable,
-            launchNeedsApproval: false
-        )
-
-        #expect(state.summaryTitle == DictationCopy.blockedSummary)
-        #expect(state.detailTitle == "Blocked: Dictation is not available on this Mac for your language")
-        #expect(state.openPrimaryTitle == "Open Language & Region Settings")
-        #expect(state.openPrimaryEnabled == true)
-        #expect(state.openPrimaryAction == .openLanguageSettings)
-        #expect(state.recheckTitle == DictationCopy.recheckLocalServiceTitle)
-    }
-
-    @Test func foregroundInstallRequirementMapsToBringAppForwardRecovery() {
-        let state = DictationController.menuState(
-            missing: [],
-            localServiceIssue: .foregroundInstallRequired,
-            launchNeedsApproval: false
-        )
-
-        #expect(state.summaryTitle == DictationCopy.blockedSummary)
-        #expect(state.detailTitle == DictationCopy.localForegroundInstallRequiredDetail)
-        #expect(state.openPrimaryTitle == DictationCopy.activateYENTitle)
-        #expect(state.openPrimaryEnabled == true)
-        #expect(state.openPrimaryAction == .activateYEN)
-        #expect(state.recheckTitle == DictationCopy.recheckLocalServiceTitle)
-    }
-
-    @Test func hotkeyEligibilityBlocksOnlyOnLocalServiceIssue() {
-        #expect(
-            DictationController.hotkeyEligibility(
-                localServiceIssue: nil
-            ) == .allowed
-        )
-        #expect(
-            DictationController.hotkeyEligibility(
-                localServiceIssue: .runtimeFailure
-            ) == .blocked(.runtimeFailure)
-        )
-    }
-
-    @Test func hotkeyDownActionIgnoresWhenAlreadyListeningOrPendingStart() {
-        #expect(
-            DictationController.hotkeyDownAction(
-                isStopping: false,
-                isListening: true,
-                pendingStart: false
-            ) == .ignore
-        )
-        #expect(
-            DictationController.hotkeyDownAction(
-                isStopping: false,
-                isListening: false,
-                pendingStart: true
-            ) == .ignore
-        )
-    }
+    // MARK: Hotkey
 
     /// Gives the hotkey one Space or modifier event, and returns whether it keeps the
     /// event from the focused app. The event is never posted.
     private func send(
-        _ type: CGEventType,
-        _ modifiers: CGEventFlags,
-        isRepeat: Bool = false,
-        to hotKey: DictationHotKey
+        _ type: CGEventType, _ modifiers: CGEventFlags, isRepeat: Bool = false, to hotKey: DictationHotKey
     ) throws -> Bool {
         let key: CGKeyCode = type == .flagsChanged ? 0x3A : 0x31
         let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: type != .keyUp))
@@ -460,13 +285,6 @@ struct DictationPermissionStateTests {
         #expect(try send(.keyDown, .maskAlternate, isRepeat: true, to: hotKey))
         #expect(hotKey.isPressed)
         #expect(try send(.keyUp, .maskAlternate, to: hotKey))
-        #expect(!hotKey.isPressed)
-    }
-
-    @Test func releasingOptionFirstEndsThePress() throws {
-        let hotKey = DictationHotKey(isSpaceDown: { true })
-        #expect(try send(.keyDown, .maskAlternate, to: hotKey))
-        #expect(try !send(.flagsChanged, [], to: hotKey))
         #expect(!hotKey.isPressed)
     }
 
@@ -492,10 +310,11 @@ struct DictationPermissionStateTests {
     }
 
     /// The user lets go of Option a moment before Space, and Space still repeats.
-    @Test func aHeldSpaceTypesNothingAfterOptionIsReleased() throws {
+    @Test func releasingOptionFirstEndsThePressAndTheHeldSpaceTypesNothing() throws {
         let hotKey = DictationHotKey(isSpaceDown: { true }, isSecureInputOn: { false })
         #expect(try send(.keyDown, .maskAlternate, to: hotKey))
         #expect(try !send(.flagsChanged, [], to: hotKey))
+        #expect(!hotKey.isPressed)
         #expect(try send(.keyDown, [], isRepeat: true, to: hotKey))
         #expect(try send(.keyUp, [], to: hotKey))
 
@@ -522,939 +341,764 @@ struct DictationPermissionStateTests {
         #expect(try !send(.keyUp, [], to: hotKey))
     }
 
-    @Test func restartAfterStopRequiresQueuedRestartAndPressedHotkey() {
-        #expect(
-            DictationController.shouldRestartAfterStop(
-                queuedRestart: true,
-                hotkeyStillPressed: true
-            ) == true
-        )
-        #expect(
-            DictationController.shouldRestartAfterStop(
-                queuedRestart: true,
-                hotkeyStillPressed: false
-            ) == false
-        )
-        #expect(
-            DictationController.shouldRestartAfterStop(
-                queuedRestart: false,
-                hotkeyStillPressed: true
-            ) == false
-        )
+    // MARK: Session
+
+    @Test func aPressStartsOneSessionThatShowsWhatItDoes() {
+        let dictation = Dictation()
+        let recognizer = dictation.recognizer
+        recognizer.isReadyAtOnce = false
+        dictation.press()
+        dictation.press()
+        #expect(dictation.state == .starting)
+        #expect(dictation.overlay == nil)
+
+        recognizer.onReady?()
+        dictation.press()
+        #expect(recognizer.starts == 1)
+        #expect(dictation.state == .listening)
+        #expect(dictation.overlay == "Listening…")
+        recognizer.onAudioLevel?(0.6)
+        #expect(dictation.controller.testingOverlayAudioLevel == 0.6)
+
+        dictation.release()
+        recognizer.onAudioLevel?(0.6)
+        recognizer.onPartialResult?("late words")
+        #expect(dictation.state == .stopping)
+        #expect(dictation.overlay == "Processing…")
+        #expect(dictation.controller.testingOverlayAudioLevel == 0)
+
+        recognizer.onStop?(.empty)
+        #expect(dictation.leftovers == [])
+        #expect(dictation.inserted == [])
     }
 
-    @Test func finalResultForInsertionTrimsWhitespaceAndDropsEmptyValues() {
-        #expect(DictationController.finalResultForInsertion(nil) == nil)
-        #expect(DictationController.finalResultForInsertion("   ") == nil)
-        #expect(DictationController.finalResultForInsertion(" hello ") == " hello ")
+    @Test(arguments: [true, false])
+    func aReleaseBeforeTheStartEndsTheSession(duringPermissionCheck: Bool) {
+        let dictation = Dictation()
+        dictation.holdsPermissionReplies = duringPermissionCheck
+        dictation.recognizer.isReadyAtOnce = false
+        dictation.press()
+        #expect(dictation.state == .starting)
+
+        dictation.release()
+        #expect(dictation.recognizer.cancels == 1)
+        #expect(dictation.leftovers == [])
+
+        dictation.permissionReplies.first?(true)
+        dictation.recognizer.onReady?()
+        #expect(dictation.recognizer.starts == (duringPermissionCheck ? 0 : 1))
+        #expect(dictation.recognizer.stops == 0)
+        #expect(dictation.leftovers == [])
     }
 
-    @Test func sessionStateTransitionContractMatchesExpectedFlow() {
-        #expect(DictationController.isValidSessionStateTransition(from: .idle, to: .starting) == true)
-        #expect(DictationController.isValidSessionStateTransition(from: .idle, to: .failed) == true)
-        #expect(DictationController.isValidSessionStateTransition(from: .starting, to: .listening) == true)
-        #expect(DictationController.isValidSessionStateTransition(from: .listening, to: .stopping) == true)
-        #expect(DictationController.isValidSessionStateTransition(from: .stopping, to: .inserting) == true)
-        #expect(DictationController.isValidSessionStateTransition(from: .inserting, to: .idle) == true)
-        #expect(DictationController.isValidSessionStateTransition(from: .listening, to: .starting) == false)
-        #expect(DictationController.isValidSessionStateTransition(from: .idle, to: .listening) == false)
-    }
+    enum Ending: CaseIterable { case release, watchdog, error }
 
-    @Test func sessionCallbackAcceptanceRequiresMatchingSessionID() {
-        let active = UUID()
-        let stale = UUID()
+    /// After a failure the live text is all there is, so it is inserted.
+    @Test(arguments: Ending.allCases)
+    func aStopInsertsOnePhraseAndIgnoresALateResult(_ ending: Ending) async {
+        let dictation = Dictation()
+        dictation.press()
+        dictation.recognizer.onPartialResult?("live text")
+        #expect(dictation.overlay == "live text")
+        if ending == .error { dictation.recognizer.onError?(.taskFailed) } else { dictation.release() }
+        #expect(dictation.overlay == "Processing…")
 
-        #expect(
-            DictationController.shouldAcceptSessionCallback(
-                activeSessionID: active,
-                callbackSessionID: active
-            ) == true
-        )
-        #expect(
-            DictationController.shouldAcceptSessionCallback(
-                activeSessionID: active,
-                callbackSessionID: stale
-            ) == false
-        )
-        #expect(
-            DictationController.shouldAcceptSessionCallback(
-                activeSessionID: nil,
-                callbackSessionID: stale
-            ) == false
-        )
-    }
-
-    @Test func liveTranscriptPreviewRendersOnlyWhenEnabledAndActivelyListening() {
-        #expect(
-            DictationController.shouldRenderLiveTranscriptPreview(
-                liveTranscriptEnabled: true,
-                isStopping: false
-            ) == true
-        )
-        #expect(
-            DictationController.shouldRenderLiveTranscriptPreview(
-                liveTranscriptEnabled: false,
-                isStopping: false
-            ) == false
-        )
-        #expect(
-            DictationController.shouldRenderLiveTranscriptPreview(
-                liveTranscriptEnabled: true,
-                isStopping: true
-            ) == false
-        )
-    }
-
-    @Test func normalizedLivePreviewTextTrimsWhitespaceAndRejectsEmptyFrames() {
-        #expect(DictationController.normalizedLivePreviewText(nil) == nil)
-        #expect(DictationController.normalizedLivePreviewText("  \n\t  ") == nil)
-        #expect(
-            DictationController.normalizedLivePreviewText("  preview text  \n") == "preview text"
-        )
-    }
-
-    @Test func previewThrottleDelayOnlyAppliesInsideMinimumInterval() {
-        let minimumInterval: TimeInterval = 0.12
-        #expect(
-            DictationLivePreviewController.delayUntilNextFrame(
-                now: 10.0,
-                lastRenderedAt: 0,
-                minimumInterval: minimumInterval
-            ) == nil
-        )
-        #expect(
-            DictationLivePreviewController.delayUntilNextFrame(
-                now: 10.20,
-                lastRenderedAt: 10.0,
-                minimumInterval: minimumInterval
-            ) == nil
-        )
-        let delayed = DictationLivePreviewController.delayUntilNextFrame(
-            now: 10.05,
-            lastRenderedAt: 10.0,
-            minimumInterval: minimumInterval
-        )
-        #expect(delayed != nil)
-        #expect(delayed! > 0)
-        #expect(delayed! < minimumInterval)
-    }
-
-    @Test func dictationOverlayFramePinsToTopCenterOfVisibleFrame() {
-        let visibleFrame = NSRect(x: 100, y: 50, width: 1200, height: 800)
-        let frame = DictationOverlay.overlayFrame(
-            contentSize: NSSize(width: 400, height: 52),
-            visibleFrame: visibleFrame
-        )
-
-        #expect(frame.origin.x == 500)
-        #expect(frame.origin.y == 790)
-        #expect(frame.width == 400)
-        #expect(frame.height == 52)
-    }
-
-    @Test func dictationOverlayFrameClampsToVisibleWidthInsets() {
-        let visibleFrame = NSRect(x: 40, y: 20, width: 300, height: 140)
-        let frame = DictationOverlay.overlayFrame(
-            contentSize: NSSize(width: 600, height: 60),
-            visibleFrame: visibleFrame
-        )
-
-        #expect(frame.origin.x == 56)
-        #expect(frame.origin.y == 92)
-        #expect(frame.width == 268)
-        #expect(frame.height == 60)
-    }
-
-    @Test func dictationOverlayFrameClampsTallContentToVisibleHeight() {
-        let visibleFrame = NSRect(x: 0, y: 0, width: 320, height: 90)
-        let frame = DictationOverlay.overlayFrame(
-            contentSize: NSSize(width: 240, height: 200),
-            visibleFrame: visibleFrame
-        )
-
-        #expect(frame.origin.x == 40)
-        #expect(frame.origin.y == 0)
-        #expect(frame.width == 240)
-        #expect(frame.height == 82)
-    }
-
-    @Test func dictationOverlayScreenSelectionPrefersMouseDisplay() {
-        let screens = [
-            NSRect(x: 0, y: 0, width: 1440, height: 900),
-            NSRect(x: 1440, y: 0, width: 1512, height: 982),
-        ]
-
-        let selectedIndex = DictationOverlay.preferredScreenIndex(
-            mouseLocation: NSPoint(x: 1700, y: 500),
-            screens: screens,
-            mainScreenIndex: 0
-        )
-
-        #expect(selectedIndex == 1)
-    }
-
-    @Test func dictationOverlayScreenSelectionFallsBackToMainDisplay() {
-        let screens = [
-            NSRect(x: 0, y: 0, width: 1440, height: 900),
-            NSRect(x: 1440, y: 0, width: 1512, height: 982),
-        ]
-
-        let selectedIndex = DictationOverlay.preferredScreenIndex(
-            mouseLocation: NSPoint(x: -400, y: -200),
-            screens: screens,
-            mainScreenIndex: 1
-        )
-
-        #expect(selectedIndex == 1)
-    }
-
-    @Test func dictationOverlayPanelBehaviorStaysNonActivatingAndClickThrough() {
-        let panel = DictationOverlay.makePanel()
-
-        #expect(panel.styleMask.contains(.borderless))
-        #expect(panel.styleMask.contains(.nonactivatingPanel))
-        #expect(panel.collectionBehavior.contains(.canJoinAllSpaces))
-        #expect(panel.collectionBehavior.contains(.fullScreenAuxiliary))
-        #expect(panel.isFloatingPanel == true)
-        #expect(panel.level == .statusBar)
-        #expect(panel.ignoresMouseEvents == true)
-        #expect(panel.isReleasedWhenClosed == false)
-    }
-
-    @Test func dictationOverlayAccessibilityPoliciesHonorReduceMotionAndTransparency() {
-        #expect(
-            DictationOverlay.animationDuration(reduceMotionEnabled: false) == 0.2
-        )
-        #expect(
-            DictationOverlay.animationDuration(reduceMotionEnabled: true) == 0
-        )
-        #expect(
-            DictationOverlay.shouldUseOpaqueBackground(
-                reduceTransparencyEnabled: false,
-                workspaceReduceTransparencyEnabled: false
-            ) == false
-        )
-        #expect(
-            DictationOverlay.shouldUseOpaqueBackground(
-                reduceTransparencyEnabled: true,
-                workspaceReduceTransparencyEnabled: false
-            ) == true
-        )
-        #expect(
-            DictationOverlay.shouldUseOpaqueBackground(
-                reduceTransparencyEnabled: false,
-                workspaceReduceTransparencyEnabled: true
-            ) == true
-        )
-    }
-
-    @Test func dictationOverlayPresentationKeepsStatusCopyMinimal() {
-        #expect(
-            DictationOverlay.presentation(for: DictationCopy.overlayListeningLine)
-                == DictationOverlay.Presentation(
-                    eyebrowText: nil,
-                    bodyText: DictationCopy.overlayListeningLine
-                )
-        )
-        #expect(
-            DictationOverlay.presentation(for: DictationCopy.overlayProcessingLine)
-                == DictationOverlay.Presentation(
-                    eyebrowText: nil,
-                    bodyText: DictationCopy.overlayProcessingLine
-                )
-        )
-    }
-
-    @Test func dictationOverlayAudioMeterTracksListeningAndClampsSignalLevel() {
-        #expect(DictationOverlay.shouldShowAudioMeter(for: ""))
-        #expect(DictationOverlay.shouldShowAudioMeter(for: DictationCopy.overlayListeningLine))
-        #expect(DictationOverlay.shouldShowAudioMeter(for: "live transcript preview"))
-        #expect(!DictationOverlay.shouldShowAudioMeter(for: DictationCopy.overlayProcessingLine))
-        #expect(DictationOverlay.clampedAudioLevel(-0.5) == 0)
-        #expect(DictationOverlay.clampedAudioLevel(0.42) == 0.42)
-        #expect(DictationOverlay.clampedAudioLevel(2) == 1)
-        #expect(DictationOverlay.clampedAudioLevel(.nan) == 0)
-
-        let overlay = DictationOverlay()
-        overlay.updateAudioLevel(0.65)
-        #expect(overlay.testingAudioLevel == 0.65)
-        overlay.update(text: DictationCopy.overlayProcessingLine)
-        #expect(overlay.testingAudioLevel == 0)
-    }
-
-    @Test func dictationAudioLevelNormalizationMapsSilenceAndFullScale() {
-        guard let format = AVAudioFormat(
-            commonFormat: .pcmFormatFloat32,
-            sampleRate: 48_000,
-            channels: 1,
-            interleaved: false
-        ), let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32) else {
-            Issue.record("Failed to create audio-level test buffer")
-            return
+        switch ending {
+        case .release: await dictation.finish("final text", fallback: "final text live")
+        case .watchdog: dictation.watchdogs.last?()
+        case .error: await dictation.finish(nil, fallback: "live text", failed: true)
         }
-        buffer.frameLength = 32
-        guard let samples = buffer.floatChannelData?[0] else {
-            Issue.record("Missing float samples")
-            return
+        let expected = [ending == .release ? "final text" : "live text"]
+        #expect(dictation.inserted == expected)
+        #expect(dictation.recognizer.cancels == (ending == .watchdog ? 1 : 0))
+        #expect(dictation.leftovers == [])
+
+        await dictation.finish("late result")
+        #expect(dictation.inserted == expected)
+        #expect(dictation.leftovers == [])
+    }
+
+    /// The live text can still change, so only a stop that failed inserts it.
+    @Test(arguments: [false, true])
+    func theLiveTextIsInsertedOnlyWhenTheStopFailed(failed: Bool) async {
+        let dictation = Dictation()
+        dictation.press()
+        dictation.recognizer.onPartialResult?("live text")
+        dictation.release()
+        await dictation.finish(nil, fallback: "live text", failed: failed)
+        #expect(dictation.inserted == (failed ? ["live text"] : []))
+        #expect(dictation.leftovers == [])
+    }
+
+    @Test func theWatchdogOfAnEarlierStopLeavesTheNextOneAlone() async throws {
+        let dictation = Dictation()
+        dictation.press()
+        dictation.release()
+        await dictation.finish("first")
+        dictation.press()
+        dictation.release()
+        try #require(dictation.watchdogs.count == 2)
+
+        dictation.watchdogs[0]()
+        #expect(dictation.recognizer.cancels == 0)
+        #expect(dictation.state == .stopping)
+        dictation.watchdogs[1]()
+        #expect(dictation.recognizer.cancels == 1)
+        #expect(dictation.leftovers == [])
+    }
+
+    @Test(arguments: [true, false])
+    func aPressDuringAStopStartsTheNextSessionWhileTheKeysAreHeld(held: Bool) async {
+        let dictation = Dictation()
+        dictation.press()
+        let firstSession = dictation.controller.testingActiveSessionID
+        let recognizer = dictation.recognizer
+        let (words, level, error) = (recognizer.onPartialResult, recognizer.onAudioLevel, recognizer.onError)
+        dictation.release()
+        dictation.press()
+        if !held { dictation.release() }
+        await dictation.finish("first phrase")
+
+        #expect(dictation.inserted == ["first phrase"])
+        #expect(recognizer.starts == (held ? 2 : 1))
+        guard held else { return #expect(dictation.leftovers == []) }
+        #expect(dictation.state == .listening)
+        #expect(dictation.controller.testingActiveSessionID != firstSession)
+        // The first session can still report, and the second one is not at fault.
+        words?("words of the first session")
+        level?(0.6)
+        error?(.taskFailed)
+        #expect(dictation.state == .listening)
+        #expect(dictation.overlay == "Listening…")
+        #expect(dictation.controller.testingOverlayAudioLevel == 0)
+        #expect(dictation.controller.currentLocalServiceIssue == nil)
+    }
+
+    @Test func aRestartHidesTheOverlayUntilTheMicrophoneIsReady() async {
+        let gate = Gate()
+        let dictation = Dictation(translation: FakeTranslationEngine(statusGate: gate).processor())
+        dictation.recognizer.isReadyAtOnce = false
+        dictation.press()
+        dictation.recognizer.onReady?()
+        dictation.release()
+        dictation.press()
+        #expect(dictation.overlay == "Processing…")
+        dictation.recognizer.onStop?(.init(finalText: "one", fallbackText: nil))
+        #expect(dictation.state == .starting)
+        #expect(dictation.overlay == nil)
+
+        dictation.recognizer.onReady?()
+        gate.open()
+        await dictation.controller.waitForInsertionQueueDrainForTesting()
+        #expect(dictation.inserted == ["en>es one"])
+        #expect(dictation.state == .listening)
+        #expect(dictation.overlay == "Listening…")
+    }
+
+    @Test func phrasesArriveInOrderAndWaitOnlyForATranslation() async {
+        var isTranslated = true
+        let gates = ["one": Gate(), "two": Gate()]
+        let dictation = Dictation(translation: FakeTranslationEngine(gates: gates).processor(isOn: { isTranslated }))
+        func say(_ text: String) {
+            dictation.press()
+            dictation.release()
+            dictation.recognizer.onStop?(.init(finalText: text, fallbackText: nil))
         }
+        say("one")
+        say("two")
+        isTranslated = false
+        say("three")
+        #expect(dictation.inserted == [])
 
-        for index in 0..<Int(buffer.frameLength) {
-            samples[index] = 0
+        gates["one"]?.open()
+        for _ in 0..<500 where dictation.inserted.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(dictation.inserted == ["en>es one"])
+        // The queue still holds 2 phrases after the first one is done.
+        say("four")
+        #expect(dictation.inserted == ["en>es one"])
+
+        gates["two"]?.open()
+        await dictation.controller.waitForInsertionQueueDrainForTesting()
+        #expect(dictation.inserted == ["en>es one", "en>es two", "three", "four"])
+        #expect(dictation.leftovers == [])
+
+        say("five")
+        #expect(dictation.inserted.last == "five")
+        #expect(dictation.leftovers == [])
+    }
+
+    @Test(arguments: [(DictationTranslationAvailability.installed, "en>es last words"), (.supported, "last words")])
+    func theOverlayShowsProcessingUntilTheTranslationIsInserted(
+        _ status: DictationTranslationAvailability, _ expected: String
+    ) async {
+        let gate = Gate()
+        let dictation = Dictation(translation: FakeTranslationEngine(status: status, statusGate: gate).processor())
+        dictation.press()
+        dictation.release()
+        dictation.recognizer.onStop?(.init(finalText: "last words", fallbackText: nil))
+        await Task.yield()
+        #expect(dictation.state == .inserting)
+        #expect(dictation.overlay == "Processing…")
+        #expect(dictation.inserted == [])
+
+        gate.open()
+        await dictation.controller.waitForInsertionQueueDrainForTesting()
+        #expect(dictation.inserted == [expected])
+        #expect(dictation.leftovers == [])
+    }
+
+    @Test func turningDictationOffReleasesTheRecognizerIdleAndInMidPhrase() {
+        let dictation = Dictation()
+        dictation.controller.discardSessionWork()
+        #expect(dictation.recognizer.turnOffs == 1)
+        dictation.press()
+        #expect(dictation.state == .listening)
+        dictation.controller.discardSessionWork()
+        #expect(dictation.leftovers == [])
+        #expect(dictation.recognizer.turnOffs == 2)
+    }
+
+    @Test func turningDictationOffDropsAPhraseThatIsStillInTranslation() async throws {
+        let gate = Gate()
+        let dictation = Dictation(translation: FakeTranslationEngine(statusGate: gate).processor())
+        dictation.press()
+        dictation.release()
+        dictation.recognizer.onStop?(.init(finalText: "first phrase", fallbackText: nil))
+        await gate.arrived()
+        // A short second press leaves the controller idle while the first phrase is still translated.
+        dictation.recognizer.isReadyAtOnce = false
+        dictation.press()
+        dictation.release()
+        #expect(dictation.state == .idle)
+
+        dictation.controller.discardSessionWork()
+        gate.open()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(dictation.inserted == [], "Dictation is off, so no text may appear at the cursor")
+    }
+
+    // MARK: Live text
+
+    @Test func theOverlayShowsLiveTextOnlyWhileItIsTurnedOn() {
+        let dictation = Dictation()
+        dictation.press()
+        dictation.recognizer.onPartialResult?("  first words \n")
+        #expect(dictation.overlay == "first words")
+        dictation.recognizer.onPartialResult?("  \n\t ")
+        #expect(dictation.overlay == "first words")
+
+        DictationPreviewPreferences.liveTranscriptEnabled = false
+        #expect(dictation.overlay == "Listening…")
+        dictation.recognizer.onPartialResult?("more words")
+        #expect(dictation.overlay == "Listening…")
+
+        DictationPreviewPreferences.liveTranscriptEnabled = true
+        #expect(dictation.overlay == "more words")
+    }
+
+    /// Runs a preview on a clock and a schedule of its own.
+    @MainActor private final class Preview {
+        var now: CFAbsoluteTime = 100
+        var isOn = true
+        private(set) var rendered: [String] = []
+        private(set) var scheduled: [(delay: TimeInterval, work: DispatchWorkItem)] = []
+        private(set) lazy var controller = DictationLivePreviewController(
+            minimumInterval: 0.25,
+            canRender: { [unowned self] in isOn },
+            render: { [unowned self] in rendered.append($0) },
+            now: { [unowned self] in now },
+            schedule: { [unowned self] in scheduled.append(($0, $1)) }
+        )
+    }
+
+    @Test func rapidLiveTextIsDrawnOncePerInterval() throws {
+        let preview = Preview()
+        preview.controller.queue(normalizedText: "first")
+        preview.controller.queue(normalizedText: "first")
+        preview.now = 100.125
+        preview.controller.queue(normalizedText: "second")
+        preview.controller.queue(normalizedText: "latest")
+        #expect(preview.rendered == ["first"])
+        #expect(preview.scheduled.map(\.delay) == [0.125])
+
+        preview.now = 100.25
+        try #require(preview.scheduled.first).work.perform()
+        #expect(preview.rendered == ["first", "latest"])
+
+        // Words that the recognizer takes back before their turn are never drawn.
+        preview.controller.queue(normalizedText: "superseded")
+        preview.controller.queue(normalizedText: "latest")
+        #expect(preview.scheduled.last?.work.isCancelled == true)
+        preview.now = 101
+        preview.scheduled.last?.work.perform()
+        #expect(preview.rendered == ["first", "latest"])
+    }
+
+    @Test func liveTextThatWaitsIsNotDrawnAfterItIsTurnedOffOrTheSessionEnds() throws {
+        let preview = Preview()
+        preview.controller.queue(normalizedText: "first")
+        preview.controller.queue(normalizedText: "turned off")
+        preview.isOn = false
+        preview.now = 101
+        try #require(preview.scheduled.first).work.perform()
+        #expect(preview.rendered == ["first"])
+
+        preview.isOn = true
+        preview.controller.reset()
+        preview.controller.queue(normalizedText: "next session")
+        preview.controller.queue(normalizedText: "ended")
+        preview.controller.reset()
+        let ended = try #require(preview.scheduled.last).work
+        #expect(ended.isCancelled)
+        ended.perform()
+        #expect(preview.rendered == ["first", "next session"])
+    }
+
+    // MARK: Permissions
+
+    @Test func aPermissionSnapshotKeepsTheOneBeforeIt() {
+        var missing: [DictationController.PrivacyDestination] = []
+        let permissions = DictationPermissionController(
+            privacyDestinationProvider: { missing }, suppressInteractiveUI: true
+        )
+        #expect(permissions.refreshSnapshot().previous == nil)
+        missing = [.microphone]
+        let revoked = permissions.refreshSnapshot()
+        #expect(revoked.previous?.missing == [])
+        #expect(revoked.current.missing == [.microphone])
+        missing = []
+        let restored = permissions.refreshSnapshot()
+        #expect(restored.previous == revoked.current)
+        #expect(restored.current.missing == [])
+    }
+
+    /// A revocation ends a session that started with every permission, and only that.
+    @Test func aLostPermissionEndsOnlyAnActiveSessionThatHadAllOfThem() {
+        let idle = DictationCaptureSessionCoordinator()
+        let active = DictationCaptureSessionCoordinator(isListening: true)
+        #expect(active.losesPermission(previousMissing: [], currentMissing: [.microphone]))
+        #expect(!idle.losesPermission(previousMissing: [], currentMissing: [.microphone]))
+        #expect(!active.losesPermission(previousMissing: nil, currentMissing: [.microphone]))
+        #expect(!active.losesPermission(previousMissing: [], currentMissing: []))
+        #expect(!active.losesPermission(previousMissing: [.microphone], currentMissing: [.microphone]))
+        #expect(!active.losesPermission(previousMissing: [.microphone], currentMissing: []))
+    }
+
+    /// In the background macOS must not show a request, and a toast in YEN would not be seen.
+    @Test(arguments: [true, false])
+    func aMissingPermissionIsReportedWhereTheUserIs(isYENActive: Bool) {
+        let dictation = Dictation()
+        dictation.isYENActive = isYENActive
+        dictation.controller.refreshPermissionStateForTesting()
+
+        // Revoked at idle: nothing to end, so the next press says it.
+        dictation.missing = [.microphone]
+        dictation.controller.refreshPermissionStateForTesting(showRevocationNotice: true)
+        #expect(dictation.recognizer.cancels == 0)
+        #expect(dictation.toasts.isEmpty && dictation.notices.isEmpty)
+        dictation.press()
+        dictation.release()
+        #expect(dictation.recognizer.starts == 0)
+        #expect(dictation.leftovers == [])
+
+        // Revoked while the microphone is open.
+        dictation.missing = []
+        dictation.press()
+        #expect(dictation.state == .listening)
+        dictation.missing = [.microphone]
+        dictation.controller.permissionMonitorTickForTesting()
+        #expect(dictation.leftovers == [])
+
+        #expect(dictation.permissionPrompts == [isYENActive, isYENActive])
+        #expect(dictation.toasts == (isYENActive ? [
+            "Dictation needs Microphone — see Settings › Dictation",
+            "Dictation stopped because Microphone is no longer allowed — see Settings › Dictation",
+        ] : []))
+        #expect(dictation.notices.map(\.title) == (isYENActive ? [] : [
+            "YEN Dictation Requires Permissions", "YEN Dictation Permissions Revoked",
+        ]))
+    }
+
+    @Test func aPermissionToastNamesEachPermission() {
+        #expect(DictationRecoveryToastPolicy.missingPermissionsMessage(names: ["Microphone", "Accessibility"])
+            == "Dictation needs Microphone, Accessibility — see Settings › Dictation")
+        #expect(DictationRecoveryToastPolicy.missingPermissionsMessage(names: [])
+            == "Dictation needs permissions — see Settings › Dictation")
+        #expect(DictationRecoveryToastPolicy.revokedPermissionsMessage(names: ["Microphone", "Speech Recognition"])
+            == "Dictation stopped because Microphone, Speech Recognition are no longer allowed — see Settings › Dictation")
+    }
+
+    @Test(arguments: [DictationController.SessionState.starting, .listening, .stopping])
+    func aRevokedPermissionEndsTheSession(at stage: DictationController.SessionState) async {
+        let dictation = Dictation()
+        dictation.holdsPermissionReplies = stage == .starting
+        dictation.press()
+        if stage == .stopping { dictation.release() }
+        dictation.controller.permissionMonitorTickForTesting()
+        #expect(dictation.state == stage)
+
+        dictation.missing = [.microphone]
+        dictation.controller.permissionMonitorTickForTesting()
+        #expect(dictation.recognizer.cancels == 1)
+        #expect(dictation.leftovers == [])
+        await dictation.finish("words after the revocation")
+        #expect(dictation.inserted == [])
+    }
+
+    @Test func aRevokedPermissionLetsTheLastPhraseArrive() async {
+        let gate = Gate()
+        let dictation = Dictation(translation: FakeTranslationEngine(statusGate: gate).processor())
+        dictation.press()
+        dictation.release()
+        dictation.recognizer.onStop?(.init(finalText: "last words", fallbackText: nil))
+        dictation.missing = [.microphone]
+        dictation.controller.refreshPermissionStateForTesting()
+        gate.open()
+        await dictation.controller.waitForInsertionQueueDrainForTesting()
+        #expect(dictation.recognizer.cancels == 0)
+        #expect(dictation.inserted == ["en>es last words"])
+        #expect(dictation.leftovers == [])
+    }
+
+    @Test(arguments: [false, true])
+    func aLatePermissionReplyLeavesTheNewerSessionAlone(authorized: Bool) throws {
+        let dictation = Dictation()
+        dictation.holdsPermissionReplies = true
+        dictation.press()
+        dictation.release()
+        dictation.press()
+        let session = dictation.controller.testingActiveSessionID
+        try #require(dictation.permissionReplies.count == 2)
+
+        dictation.permissionReplies[0](authorized)
+        #expect(dictation.controller.testingActiveSessionID == session)
+        #expect(dictation.state == .starting)
+        #expect(dictation.recognizer.starts == 0)
+
+        dictation.permissionReplies[1](true)
+        #expect(dictation.controller.testingActiveSessionID == session)
+        #expect(dictation.state == .listening)
+        #expect(dictation.recognizer.starts == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func aDeniedPermissionOpensNoMicrophone(revokedDuringTheCheck: Bool) {
+        let dictation = Dictation()
+        dictation.holdsPermissionReplies = true
+        dictation.press()
+        if revokedDuringTheCheck { dictation.missing = [.microphone] }
+        dictation.permissionReplies.first?(revokedDuringTheCheck)
+        #expect(dictation.recognizer.starts == 0)
+        #expect(dictation.leftovers == [])
+    }
+
+    @Test func permissionsAreReadOnlyDuringASession() {
+        let dictation = Dictation()
+        dictation.controller._testResetLocalServiceIssueState()
+        let permissionReads = dictation.permissionReads
+        let issueReads = dictation.recognizer.issueReads
+        #expect(!dictation.controller.testingMonitorsPermissions)
+        dictation.controller.permissionMonitorTickForTesting()
+        #expect(dictation.permissionReads == permissionReads)
+        #expect(dictation.recognizer.issueReads == issueReads)
+
+        dictation.press()
+        #expect(dictation.controller.testingMonitorsPermissions)
+        dictation.controller.discardSessionWork()
+        #expect(!dictation.controller.testingMonitorsPermissions)
+    }
+
+    @Test(arguments: [
+        (AVAuthorizationStatus.authorized, SFSpeechRecognizerAuthorizationStatus.authorized, "Allowed", nil),
+        (.notDetermined, .notDetermined, "Not Set", "Grant"),
+        (.denied, .denied, "Not Allowed", "Open Settings"),
+        (.restricted, .restricted, "Not Allowed", "Open Settings"),
+    ] as [(AVAuthorizationStatus, SFSpeechRecognizerAuthorizationStatus, String, String?)])
+    func aPermissionRowOffersWhatMacOSAllows(
+        _ microphone: AVAuthorizationStatus, _ speech: SFSpeechRecognizerAuthorizationStatus,
+        _ label: String, _ button: String?
+    ) {
+        let rows = DictationPermissionMenuPolicy.permissionRows(
+            accessibilityTrusted: true, microphoneStatus: microphone, speechStatus: speech
+        )
+        #expect(rows.map(\.name) == ["Accessibility", "Microphone", "Speech Recognition"])
+        #expect(rows.map(\.statusLabel) == ["Allowed", label, label])
+        #expect(rows.map(\.actionTitle) == [nil, button, button])
+        #expect(rows[1].action == (button == "Grant" ? .request : button.map { _ in .openSystemSettings }))
+        #expect(rows[1].actionAccessibilityLabel
+            == (button == "Grant" ? "Grant Microphone" : button.map { _ in "Open Microphone Settings" }))
+    }
+
+    /// macOS has no request that YEN can show for Accessibility.
+    @Test func theAccessibilityRowAlwaysOpensSystemSettings() {
+        for status in [DictationPermissionStatus.denied, .notAsked] {
+            #expect(DictationPermissionMenuPolicy.row(for: .accessibility, status: status).action == .openSystemSettings)
         }
-        #expect(DictationAudioEngineTap.normalizedAudioLevel(buffer: buffer) == 0)
+        let row = DictationPermissionMenuPolicy.permissionRows(
+            accessibilityTrusted: false, microphoneStatus: .notDetermined, speechStatus: .authorized
+        )[0]
+        #expect(row.statusLabel == "Not Allowed")
+        #expect(row.actionAccessibilityLabel == "Open Accessibility Settings")
+    }
 
-        for index in 0..<Int(buffer.frameLength) {
-            samples[index] = 1
+    @Test func aPermissionThatMacOSCanStillAskForIsRequested() {
+        typealias Plan = DictationController.PermissionSettingsActionPlan
+        for (permission, speech, microphone, plan) in [
+            (.accessibility, .notDetermined, .notDetermined, .promptAccessibilityThenOpenPrivacySettings),
+            (.speechRecognition, .notDetermined, .authorized, .requestSpeechRecognitionAuthorization),
+            (.speechRecognition, .restricted, .notDetermined, .openPrivacySettings),
+            (.microphone, .authorized, .notDetermined, .requestMicrophoneAccess),
+            (.microphone, .notDetermined, .denied, .openPrivacySettings),
+        ] as [(DictationController.PrivacyDestination, SFSpeechRecognizerAuthorizationStatus, AVAuthorizationStatus, Plan)] {
+            #expect(DictationController.permissionSettingsActionPlan(
+                for: permission, speechStatus: speech, microphoneStatus: microphone
+            ) == plan, "\(permission)")
         }
-        #expect(DictationAudioEngineTap.normalizedAudioLevel(buffer: buffer) == 1)
+        #expect(!DictationController.shouldOpenPrivacySettingsAfterSpeechAuthorization(.authorized))
+        #expect(DictationController.shouldOpenPrivacySettingsAfterSpeechAuthorization(.denied))
+        #expect(!DictationController.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(true))
+        #expect(DictationController.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(false))
     }
 
-    @Test func headlessControllerShowsLiveAudioLevelOnlyWhileListening() {
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitAudioLevel(0.6)
-        #expect(controller.testingOverlayAudioLevel == 0.6)
-
-        controller.handleHotkeyUp()
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-        #expect(controller.testingOverlayAudioLevel == 0)
-        recognizer.deliverStop(.empty)
+    @Test func settingsReadsAndShowsPermissionsOnlyOnTheDictationPane() {
+        for pane in SettingsPane.allCases {
+            let isDictation = pane == .dictation
+            #expect(SettingsController.readsDictationPermissions(
+                windowVisible: true, selectedPane: pane, dictationEnabled: true) == isDictation)
+            #expect(!SettingsController.readsDictationPermissions(
+                windowVisible: true, selectedPane: pane, dictationEnabled: false))
+            #expect(!SettingsController.readsDictationPermissions(
+                windowVisible: false, selectedPane: pane, dictationEnabled: true))
+            // Turning Dictation on opens the pane unless it is on screen.
+            #expect(SettingsController.needsDictationPaneShown(windowVisible: true, selectedPane: pane) != isDictation)
+            #expect(SettingsController.needsDictationPaneShown(windowVisible: false, selectedPane: pane))
+        }
     }
 
-    @Test func dictationOverlayPresentationShowsPreviewEyebrowAndTailCapsLongText() {
-        let previewText = Array(repeating: "segment", count: 60).joined(separator: " ")
-        let presentation = DictationOverlay.presentation(for: previewText)
+    @Test func dictationIsOffUntilTheStoredChoiceIsTrue() throws {
+        let suiteName = "com.yenchat.yen.tests.dictation-enablement"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        #expect(presentation.eyebrowText == "Live Transcript Preview")
-        #expect(presentation.bodyText.hasPrefix("…"))
-        #expect(presentation.bodyText.contains("segment segment"))
-        #expect(presentation.bodyText.count <= DictationOverlay.maxPreviewCharacterCount + 1)
-        #expect(
-            DictationOverlay.maxPreviewWidth == 600
-        )
-        #expect(
-            DictationOverlay.maxPreviewLineCount == 8
-        )
+        #expect(!DictationEnablement.isOn(in: defaults))
+        // A launch argument arrives as a string.
+        for (stored, isOn) in [(false, false), (true, true), ("NO", false), ("YES", true)] as [(Any, Bool)] {
+            defaults.set(stored, forKey: "com.yenchat.yen.dictationEnabled")
+            #expect(DictationEnablement.isOn(in: defaults) == isOn, "\(stored)")
+        }
     }
 
-    @Test func dictationOverlayAccessibilityPresentationUsesStableLabelAndCurrentValue() {
-        let listening = DictationOverlay.presentation(for: DictationCopy.overlayListeningLine)
-        #expect(
-            DictationOverlay.accessibilityPresentation(for: listening)
-                == DictationOverlay.AccessibilityPresentation(
-                    label: "Dictation",
-                    value: DictationCopy.overlayListeningLine
-                )
-        )
+    // MARK: Speech service
 
-        let preview = DictationOverlay.presentation(for: "ship the accessibility update")
-        #expect(
-            DictationOverlay.accessibilityPresentation(for: preview)
-                == DictationOverlay.AccessibilityPresentation(
-                    label: "Dictation",
-                    value: "Live Transcript Preview: ship the accessibility update"
-                )
-        )
+    @Test func eachSpeechServiceIssueSaysWhatIsWrongAndWhatToDo() throws {
+        for (error, detail, button, action, toast, body) in [
+            (.recognizerIsUnavailable, "Dictation is not available on this Mac for your language",
+             "Open Language & Region Settings", .openLanguageSettings,
+             "Dictation is not available on this Mac for your language",
+             "Dictation is not available on this Mac for your language. Choose a supported language in System Settings > General > Language & Region."),
+            (.noAudioInput, "no audio input device detected", "Open Sound Input Settings", .openSoundInputSettings,
+             "Dictation found no audio input device",
+             "No audio input device detected. Select a microphone in System Settings > Sound > Input, then try Option + Space again."),
+            (.microphoneFailed, "the microphone did not start", "Open Sound Input Settings", .openSoundInputSettings,
+             "Dictation could not start the microphone",
+             "The microphone did not start. Try Option + Space again, or choose another microphone in Settings > Dictation."),
+            (.foregroundActivationRequired, "bring YEN to the foreground to finish installing local speech",
+             "Bring YEN to Front", .activateYEN,
+             "Dictation needs YEN in front to finish installing local speech",
+             "Bring YEN to the foreground so macOS can finish installing the local speech model, then try Option + Space again."),
+            (.taskFailed, "local speech service failed", "Open Speech Recognition Settings", .openSpeechRecognitionSettings,
+             "Dictation's local speech service failed", "Local speech service failed. Try Option + Space again."),
+        ] as [(DictationRecognizerError, String, String, DictationController.MenuState.PrimaryAction, String, String)] {
+            let issue = try #require(DictationController.mapRecognizerErrorToLocalServiceIssue(error))
+            #expect(DictationController.menuState(missing: [], localServiceIssue: issue, launchNeedsApproval: false) == .init(
+                summaryTitle: "Speech-to-Text is blocked", detailTitle: "Blocked: \(detail)",
+                openPrimaryTitle: button, openPrimaryEnabled: true, openPrimaryAction: action,
+                recheckTitle: "Re-check Local Speech Service", recheckEnabled: true,
+                toolTip: "YEN — Dictation blocked (Blocked: \(detail))"
+            ))
+            #expect(DictationRecoveryToastPolicy.localServiceMessage(for: issue) == "\(toast) — see Settings › Dictation")
+            let shown = DictationController.localServiceRecoveryBody(for: issue)
+            #expect(shown == body)
+            // Settings and the notification show it while the menu bar item is hidden.
+            for command in [issue.openActionTitle, "Re-check Local Speech Service", "Re-check Permissions"] {
+                #expect(!shown.contains(command), "\(command) is only in the menu bar item")
+            }
+        }
+        // The next press takes the new microphone, so nothing is broken.
+        #expect(DictationController.mapRecognizerErrorToLocalServiceIssue(.audioDeviceChanged) == nil)
     }
 
-    @Test func transcriptForInsertionPrefersFinalResultAndLimitsFallbackToFailurePaths() {
-        #expect(
-            DictationController.transcriptForInsertion(
-                stopResult: DictationRecognizerStopResult(
-                    finalText: "final text",
-                    fallbackText: "partial text"
-                ),
-                fallbackTranscript: "partial text",
-                stopCause: .hotkeyRelease
-            ) == DictationController.TranscriptInsertionDecision(
-                text: "final text",
-                source: .final
+    @Test func theMenuBarItemNamesTheMissingPermissionsAndTheLoginItem() {
+        typealias Menu = DictationController.MenuState
+        func menu(
+            _ missing: [DictationController.PrivacyDestination], _ issue: DictationController.LocalServiceIssue?,
+            needsApproval: Bool
+        ) -> Menu {
+            DictationController.menuState(missing: missing, localServiceIssue: issue, launchNeedsApproval: needsApproval)
+        }
+        func working(_ summary: String, _ toolTip: String) -> Menu {
+            Menu(
+                summaryTitle: summary, detailTitle: "Hold Option + Space to dictate (fixed)",
+                openPrimaryTitle: "Open Missing Permission Settings (all granted)", openPrimaryEnabled: false,
+                openPrimaryAction: .none, recheckTitle: "Re-check Permissions", recheckEnabled: true, toolTip: toolTip
             )
-        )
-        #expect(
-            DictationController.transcriptForInsertion(
-                stopResult: DictationRecognizerStopResult(
-                    finalText: nil,
-                    fallbackText: "partial text"
-                ),
-                fallbackTranscript: "partial text",
-                stopCause: .hotkeyRelease
-            ) == nil
-        )
-        #expect(
-            DictationController.transcriptForInsertion(
-                stopResult: DictationRecognizerStopResult(
-                    finalText: nil,
-                    fallbackText: "partial text"
-                ),
-                fallbackTranscript: "partial text",
-                stopCause: .watchdog
-            ) == DictationController.TranscriptInsertionDecision(
-                text: "partial text",
-                source: .fallback
-            )
-        )
-        #expect(
-            DictationController.transcriptForInsertion(
-                stopResult: DictationRecognizerStopResult(
-                    finalText: "   ",
-                    fallbackText: "   "
-                ),
-                fallbackTranscript: "   ",
-                stopCause: .recognizerError
-            ) == nil
-        )
-    }
-
-    @Test func transcriptFallbackIsAllowedOnlyForFailureStopCauses() {
-        let failureStopCauses: [DictationController.StopCause] = [
-            .recognizerError,
-            .watchdog,
-            .forcedReset,
-        ]
-
-        for stopCause in failureStopCauses {
-            #expect(
-                DictationController.transcriptForInsertion(
-                    stopResult: DictationRecognizerStopResult(
-                        finalText: nil,
-                        fallbackText: "partial text"
-                    ),
-                    fallbackTranscript: "partial text",
-                    stopCause: stopCause
-                ) == DictationController.TranscriptInsertionDecision(
-                    text: "partial text",
-                    source: .fallback
-                )
-            )
         }
+        #expect(menu([], nil, needsApproval: false)
+            == working("Speech-to-Text is enabled", "YEN — Option + Space to dictate"))
+        #expect(menu([], nil, needsApproval: true)
+            == working("Open YEN at Login is pending approval", "YEN — Open YEN at Login pending approval in System Settings"))
+        // A missing permission hides the service issue, which it can cause.
+        #expect(menu([.accessibility, .microphone], .runtimeFailure, needsApproval: true) == Menu(
+            summaryTitle: "Speech-to-Text is blocked", detailTitle: "Blocked: enable Accessibility, Microphone",
+            openPrimaryTitle: "Open Accessibility Settings", openPrimaryEnabled: true,
+            openPrimaryAction: .openMissingPermission, recheckTitle: "Re-check Permissions", recheckEnabled: true,
+            toolTip: "YEN — Dictation blocked (Accessibility, Microphone; Open YEN at Login pending approval)"
+        ))
     }
 
-    @Test func keyUpToInsertLatencyIsReportedOnlyForHotkeyStops() {
-        let hotkeyLatency = DictationController.keyUpToInsertLatencyMilliseconds(
-            stopCause: .hotkeyRelease,
-            stopRequestedAt: 100,
-            insertedAt: 100.125
-        )
-        #expect(hotkeyLatency == 125)
-
-        let watchdogLatency = DictationController.keyUpToInsertLatencyMilliseconds(
-            stopCause: .watchdog,
-            stopRequestedAt: 100,
-            insertedAt: 100.125
-        )
-        #expect(watchdogLatency == nil)
-    }
-
-    @Test func recognizerErrorsMapToLocalServiceIssues() {
-        #expect(
-            DictationController.mapRecognizerErrorToLocalServiceIssue(.recognizerIsUnavailable)
-            == .recognizerUnavailable
-        )
-        #expect(
-            DictationController.mapRecognizerErrorToLocalServiceIssue(.noAudioInput)
-            == .noAudioInput
-        )
-        #expect(
-            DictationController.mapRecognizerErrorToLocalServiceIssue(.foregroundActivationRequired)
-            == .foregroundInstallRequired
-        )
-        #expect(
-            DictationController.mapRecognizerErrorToLocalServiceIssue(.taskFailed)
-            == .runtimeFailure
-        )
-        #expect(DictationController.mapRecognizerErrorToLocalServiceIssue(nil) == nil)
-    }
-
-    @Test func aMicrophoneThatDoesNotStartIsNotReportedAsASpeechServiceFailure() throws {
-        let error = SpeechAnalyzerRecognizer.recognizerError(
-            for: DictationMicrophone.StartError(
-                underlying: NSError(domain: "com.apple.coreaudio.avfaudio", code: -10868)
-            )
-        )
-        let issue = try #require(DictationController.mapRecognizerErrorToLocalServiceIssue(error))
-
-        #expect(
-            DictationRecoveryToastPolicy.localServiceMessage(for: issue)
-                == "Dictation could not start the microphone — see Settings › Dictation"
-        )
-        #expect(issue.detailTitle == "Blocked: the microphone did not start")
-        #expect(issue.openAction == .openSoundInputSettings)
-        #expect(
-            DictationController.localServiceRecoveryBody(for: issue)
-                == "The microphone did not start. Try Option + Space again, or choose another microphone in Settings > Dictation."
-        )
-        // The next press must be free to try again.
+    /// The next press must be free to try again after these 2, which no check can see beforehand.
+    @Test(arguments: [DictationController.LocalServiceIssue.microphoneFailed, .runtimeFailure])
+    func aFailureOfOneSessionDoesNotBlockTheNext(issue: DictationController.LocalServiceIssue) {
         #expect(DictationController.resolvedLocalServiceIssue(persistedIssue: issue, startupIssue: nil) == nil)
+        #expect(DictationController.resolvedLocalServiceIssue(persistedIssue: issue, startupIssue: .noAudioInput)
+            == .noAudioInput)
     }
 
-    @Test func translationSourceLocaleUsesRecognizerSessionLocaleWhenAvailable() {
-        #expect(
-            DictationController.translationSourceLocaleIdentifier(
-                recognizerLocaleIdentifier: "fr-FR",
-                fallbackLocaleIdentifier: "en-US"
-            ) == "fr-FR"
-        )
+    @Test func aMicrophoneThatDoesNotStartIsNotASpeechServiceFailure() {
+        let error = DictationMicrophone.StartError(underlying: NSError(domain: "com.apple.coreaudio.avfaudio", code: -10868))
+        #expect(SpeechAnalyzerRecognizer.recognizerError(for: error) == .microphoneFailed)
     }
 
-    @Test func translationSourceLocaleFallsBackWhenRecognizerLocaleMissingOrEmpty() {
-        #expect(
-            DictationController.translationSourceLocaleIdentifier(
-                recognizerLocaleIdentifier: nil,
-                fallbackLocaleIdentifier: "en-US"
-            ) == "en-US"
-        )
-        #expect(
-            DictationController.translationSourceLocaleIdentifier(
-                recognizerLocaleIdentifier: "   ",
-                fallbackLocaleIdentifier: "en-US"
-            ) == "en-US"
-        )
+    /// Each press checks again, also within the 8 seconds in which the menu does not.
+    @Test(arguments: [
+        (DictationRecognizerError.recognizerIsUnavailable,
+         "Dictation is not available on this Mac for your language — see Settings › Dictation"),
+        (.noAudioInput, "Dictation found no audio input device — see Settings › Dictation"),
+    ])
+    func anIssueBlocksAPressUntilItIsGone(_ issue: DictationRecognizerError, _ toast: String) {
+        let dictation = Dictation()
+        dictation.controller.refreshPermissionStateForTesting()
+        dictation.recognizer.issue = issue
+        dictation.press()
+        dictation.release()
+        #expect(dictation.recognizer.starts == 0)
+        #expect(dictation.leftovers == [])
+        #expect(dictation.toasts == [toast])
+        #expect(dictation.notices.isEmpty)
+
+        dictation.recognizer.issue = nil
+        dictation.press()
+        #expect(dictation.recognizer.starts == 1)
+        #expect(dictation.state == .listening)
+        #expect(dictation.controller.currentLocalServiceIssue == nil)
+        #expect(dictation.toasts == [toast])
     }
 
-    @Test func pasteboardSnapshotRestoresRichItemsWithoutLoss() throws {
-        let richType = NSPasteboard.PasteboardType("com.yen.dictation.rich")
-        let plistType = NSPasteboard.PasteboardType("com.yen.dictation.plist")
-        let item = NSPasteboardItem()
-        item.setString("hello", forType: .string)
-        item.setData(Data([0xDE, 0xAD, 0xBE, 0xEF]), forType: richType)
-        item.setPropertyList(["language": "en", "count": 2], forType: plistType)
-        let pasteboard = NSPasteboard.withUniqueName()
-        defer { pasteboard.releaseGlobally() }
-        #expect(pasteboard.writeObjects([item]))
+    /// No on-device model serves the language: the session stops through the
+    /// same recognizer, and no other recognizer takes over.
+    @Test func aModelThatFailsInAPhraseEndsItAndBlocksTheNextPress() async {
+        let dictation = Dictation()
+        dictation.press()
+        dictation.recognizer.onPartialResult?("live text")
+        dictation.recognizer.issue = .recognizerIsUnavailable
+        dictation.recognizer.onError?(.recognizerIsUnavailable)
+        #expect(dictation.recognizer.stops == 1)
+        #expect(dictation.controller.currentLocalServiceIssue == .recognizerUnavailable)
+        await dictation.finish(nil)
+        #expect(dictation.inserted == ["live text"])
+        #expect(dictation.leftovers == [])
 
-        let snapshot = PasteboardSnapshot.capture(from: pasteboard)
-        pasteboard.clearContents()
-        pasteboard.setString("dictated", forType: .string)
-        snapshot.restore(to: pasteboard)
-
-        let restored = try #require(pasteboard.pasteboardItems)
-        #expect(restored.count == 1)
-        #expect(restored.first?.string(forType: .string) == "hello")
-        #expect(restored.first?.data(forType: richType) == Data([0xDE, 0xAD, 0xBE, 0xEF]))
-        let propertyList = restored.first?.propertyList(forType: plistType) as? [String: Any]
-        #expect(propertyList?["language"] as? String == "en")
-        #expect(propertyList?["count"] as? Int == 2)
+        dictation.press()
+        #expect(dictation.recognizer.starts == 1)
+        #expect(dictation.leftovers == [])
     }
 
-    @Test(arguments: [(copy: nil, expected: "previous"), (copy: "user copied later", expected: "user copied later")])
-    func aRestoreRunsOnceUnlessTheUserCopies(copy: String?, expected: String) {
-        let pasteboard = NSPasteboard.withUniqueName()
-        defer { pasteboard.releaseGlobally() }
-        pasteboard.setString("previous", forType: .string)
-        var scheduled: [(TimeInterval, ClipboardRestoreScheduler.Action)] = []
-        let scheduler = ClipboardRestoreScheduler(schedule: { scheduled.append(($0, $1)) })
-        let userClipboard = scheduler.userClipboard(on: pasteboard)
-        pasteboard.clearContents()
-        pasteboard.setString("dictated", forType: .string)
-        scheduler.scheduleRestore(of: userClipboard, to: pasteboard, changeCount: pasteboard.changeCount)
-        if let copy {
-            pasteboard.clearContents()
-            pasteboard.setString(copy, forType: .string)
-        }
+    @Test func aModelThatIsRemovedDuringAPhraseLetsItFinish() async {
+        let dictation = Dictation()
+        dictation.press()
+        dictation.recognizer.issue = .recognizerIsUnavailable
+        dictation.controller._testResetLocalServiceIssueState()
+        dictation.controller.refreshPermissionStateForTesting()
+        #expect(dictation.recognizer.cancels == 0)
+        #expect(dictation.state == .listening)
 
-        #expect(scheduled.map(\.0) == [0.3])
-        scheduled.removeFirst().1()
-        #expect(scheduled.isEmpty)
-        #expect(pasteboard.string(forType: .string) == expected)
+        dictation.release()
+        await dictation.finish("final text")
+        #expect(dictation.inserted == ["final text"])
+        dictation.press()
+        #expect(dictation.recognizer.starts == 1)
+        #expect(dictation.leftovers == [])
     }
 
-    @Test func secureInputSkipsPasteboardWriteAndReportsRecovery() async {
-        let pasteboard = NSPasteboard.withUniqueName()
-        defer { pasteboard.releaseGlobally() }
-        pasteboard.setString("sentinel-before-secure-input", forType: .string)
+    @Test func aFailureBeforeTheMicrophoneIsReadyPostsANotificationInTheBackground() {
+        let dictation = Dictation()
+        dictation.isYENActive = false
+        dictation.recognizer.isReadyAtOnce = false
+        dictation.press()
+        dictation.recognizer.onError?(.taskFailed)
+        #expect(dictation.recognizer.cancels == 1)
+        #expect(dictation.leftovers == [])
+        #expect(dictation.notices.map(\.title) == ["YEN Dictation Needs Attention"])
+        #expect(dictation.notices.map(\.body) == ["Local speech service failed. Try Option + Space again."])
+    }
 
-        let recognizer = FakeDictationRecognizer()
-        recognizer.stopBehavior = { completion in
-            completion(
-                DictationRecognizerStopResult(
-                    finalText: "private dictated transcript",
-                    fallbackText: nil
-                )
+    /// Chosen as the menu chooses it, through the item's own target and action.
+    @Test func theRecheckCommandUnblocksDictationAtOnce() throws {
+        let dictation = Dictation()
+        dictation.recognizer.issue = .noAudioInput
+        // The blocked press keeps the issue until something checks again.
+        dictation.press()
+        dictation.release()
+        let item = dictation.controller.testingRecheckItem
+        #expect(item.title == "Re-check Local Speech Service")
+
+        // Opening the menu inside the 8 s throttle does not see the new microphone.
+        dictation.recognizer.issue = nil
+        dictation.controller.refreshPermissionStateForTesting()
+        #expect(dictation.controller.currentLocalServiceIssue == .noAudioInput)
+
+        let action = try #require(item.action)
+        #expect(NSApplication.shared.sendAction(action, to: item.target, from: item))
+        #expect(dictation.controller.currentLocalServiceIssue == nil)
+        #expect(item.title == "Re-check Permissions")
+        #expect(dictation.recognizer.starts == 0)
+    }
+
+    // MARK: Transcript
+
+    @Test func aStopChoosesTheTextToInsert() {
+        typealias Row = (final: String?, fallback: String?, failed: Bool, live: String?, DictationController.StopCause, String?)
+        for (final, fallback, failed, live, cause, expected) in [
+            ("final text", "live text", false, "live text", .hotkeyRelease, "final final text"),
+            ("final text", "live text", true, "live text", .watchdog, "final final text"),
+            (nil, "live text", false, "live text", .hotkeyRelease, nil),
+            (nil, "live text", true, nil, .hotkeyRelease, "fallback live text"),
+            (nil, "live text", false, "older", .recognizerError, "fallback live text"),
+            (nil, nil, false, "live text", .watchdog, "fallback live text"),
+            (nil, "live text", false, nil, .forcedReset, "fallback live text"),
+            ("   ", "   ", false, "   ", .recognizerError, nil),
+        ] as [Row] {
+            let decision = DictationController.transcriptForInsertion(
+                stopResult: .init(finalText: final, fallbackText: fallback, stopMarkedAsFailure: failed),
+                fallbackTranscript: live, stopCause: cause
             )
-        }
-        var notices: [(String, String)] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            appIsActiveProvider: { false },
-            frontmostApplicationPIDProvider: { 42 },
-            secureEventInputProvider: { true },
-            backgroundRecoveryReporter: { title, body in
-                notices.append((title, body))
-            },
-            pasteboard: pasteboard
-        )
-
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(pasteboard.string(forType: .string) == "sentinel-before-secure-input")
-        #expect(notices.count == 1)
-        #expect(notices.first?.0 == "YEN Dictation Blocked by Secure Input")
-        #expect(notices.first?.1.contains("did not write the transcript") == true)
-    }
-
-    @Test func stopCompletionEventNameDifferentiatesInsertAndNoInsert() {
-        #expect(
-            DictationController.stopCompletionEventName(
-                hasInsertionDecision: true
-            ) == "stop_completion_ready_for_insert"
-        )
-        #expect(
-            DictationController.stopCompletionEventName(
-                hasInsertionDecision: false
-            ) == "stop_completion_without_insert"
-        )
-    }
-
-    @Test func insertSessionEventNameUsesDedicatedManualRecoveryEvent() {
-        #expect(
-            DictationController.insertSessionEventName(
-                for: .directSurfacePaste
-            ) == "insert_completed"
-        )
-        #expect(
-            DictationController.insertSessionEventName(
-                for: .responderChainPaste
-            ) == "insert_completed"
-        )
-        #expect(
-            DictationController.insertSessionEventName(
-                for: .remoteCommandVPaste
-            ) == "insert_completed"
-        )
-        #expect(
-            DictationController.insertSessionEventName(
-                for: .manualRecoveryRequired
-            ) == "insert_manual_recovery_required"
-        )
-    }
-
-    /// The app, window and field that an insertion finds when it asks.
-    @MainActor private final class Focus {
-        var isYENActive = true
-        var window: NSWindow?
-        var frontmostPID: pid_t?
-
-        func makeInsertion() -> DictationInsertionCoordinator {
-            DictationInsertionCoordinator(
-                clipboardRestoreScheduler: ClipboardRestoreScheduler(schedule: { _, _ in }),
-                transcriptInserter: nil,
-                appIsActiveProvider: { self.isYENActive },
-                frontmostApplicationPIDProvider: { self.frontmostPID },
-                frontmostApplicationFocusedElementProvider: { _ in nil },
-                secureEventInputProvider: { false },
-                syntheticEventSource: nil,
-                pasteboard: .withUniqueName(),
-                responderWindowProvider: { self.window }
-            )
+            #expect(decision.map { "\($0.source.rawValue) \($0.text)" } == expected, "\(cause) \(failed)")
         }
     }
 
-    @Test func capturedLocalInsertionTargetRequiresSameWindowAndResponder() throws {
-        func makeWindow() -> (window: NSWindow, field: NSTextView) {
-            let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            let field = NSTextView()
-            window.contentView = field
-            window.makeFirstResponder(field)
-            return (window, field)
+    /// `scripts/native/02-dictation-live-matrix.sh` reads these from the session log.
+    @Test func theSessionLogNamesHowAStopEnded() {
+        #expect(DictationController.stopCompletionEventName(hasInsertionDecision: true) == "stop_completion_ready_for_insert")
+        #expect(DictationController.stopCompletionEventName(hasInsertionDecision: false) == "stop_completion_without_insert")
+        for outcome in [DictationController.InsertionOutcome.directSurfacePaste, .responderChainPaste, .remoteCommandVPaste] {
+            #expect(DictationController.insertSessionEventName(for: outcome) == "insert_completed")
         }
-        let (window, field) = makeWindow()
-        let other = makeWindow()
-        let focus = Focus()
-        focus.window = window
-        let insertion = focus.makeInsertion()
-        let target = try #require(insertion.captureInsertionTarget())
-        #expect(insertion.isCapturedInsertionTargetValid(target))
-
-        focus.window = other.window
-        #expect(!insertion.isCapturedInsertionTargetValid(target))
-        focus.window = window
-
-        #expect(window.makeFirstResponder(nil))
-        #expect(!insertion.isCapturedInsertionTargetValid(target))
-        #expect(window.makeFirstResponder(field))
-        #expect(insertion.isCapturedInsertionTargetValid(target))
-
-        focus.isYENActive = false
-        #expect(!insertion.isCapturedInsertionTargetValid(target))
-    }
-
-    @Test func capturedRemoteInsertionTargetRequiresSameFrontmostProcess() throws {
-        let focus = Focus()
-        focus.isYENActive = false
-        focus.frontmostPID = 42
-        let insertion = focus.makeInsertion()
-        let target = try #require(insertion.captureInsertionTarget())
-        #expect(insertion.isCapturedInsertionTargetValid(target))
-
-        focus.frontmostPID = 7
-        #expect(!insertion.isCapturedInsertionTargetValid(target))
-        focus.frontmostPID = 42
-
-        focus.isYENActive = true
-        #expect(!insertion.isCapturedInsertionTargetValid(target))
-    }
-
-    @Test func syntheticCommandVPrePostGateRequiresSameFrontmostProcessAtPostTime() {
-        #expect(
-            DictationPasteExecutor.shouldPostSyntheticCommandV(
-                capturedFrontmostProcessIdentifier: 42,
-                currentFrontmostProcessIdentifier: 42,
-                isYENActive: false
-            ) == true
-        )
-        #expect(
-            DictationPasteExecutor.shouldPostSyntheticCommandV(
-                capturedFrontmostProcessIdentifier: 42,
-                currentFrontmostProcessIdentifier: 99,
-                isYENActive: false
-            ) == false
-        )
-        #expect(
-            DictationPasteExecutor.shouldPostSyntheticCommandV(
-                capturedFrontmostProcessIdentifier: 42,
-                currentFrontmostProcessIdentifier: nil,
-                isYENActive: false
-            ) == false
-        )
-        #expect(
-            DictationPasteExecutor.shouldPostSyntheticCommandV(
-                capturedFrontmostProcessIdentifier: 42,
-                currentFrontmostProcessIdentifier: 42,
-                isYENActive: true
-            ) == false
-        )
-    }
-
-    @Test func stopRequestCapturesRemoteInsertionTargetAtHotkeyReleaseTime() {
-        let recognizer = FakeDictationRecognizer()
-        var frontmostPID: pid_t? = 42
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            appIsActiveProvider: { false },
-            frontmostApplicationPIDProvider: { frontmostPID }
-        )
-
-        controller.handleHotkeyDown()
-        #expect(controller.testingSessionState == .listening)
-
-        controller.handleHotkeyUp()
-        #expect(
-            controller.testingPendingInsertionTargetDescriptor
-                == .syntheticCommandV(frontmostProcessIdentifier: 42)
-        )
-
-        frontmostPID = 99
-        #expect(
-            controller.testingPendingInsertionTargetDescriptor
-                == .syntheticCommandV(frontmostProcessIdentifier: 42)
-        )
-    }
-
-    @Test func stopRequestCapturesProcessOnlyRemoteInsertionTargetWhenFocusIsUnreadable() {
-        let recognizer = FakeDictationRecognizer()
-        var frontmostPID: pid_t? = 42
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            appIsActiveProvider: { false },
-            frontmostApplicationPIDProvider: { frontmostPID },
-            frontmostApplicationFocusedElementProvider: { _ in nil }
-        )
-
-        controller.handleHotkeyDown()
-        #expect(controller.testingSessionState == .listening)
-
-        controller.handleHotkeyUp()
-        #expect(controller.testingPendingInsertionTargetDescriptor != nil)
-        #expect(controller.testingValidatePendingInsertionTarget() == true)
-
-        frontmostPID = 99
-        #expect(controller.testingValidatePendingInsertionTarget() == false)
-    }
-
-    @Test func insertionRestoresLocalPasteButSkipsInvalidatedLocalTargetSnapshot() throws {
-        let pasteboard = NSPasteboard.withUniqueName()
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 120))
-        window.contentView = editor
-        defer {
-            window.close()
-            pasteboard.releaseGlobally()
-        }
-        #expect(window.makeFirstResponder(editor))
-        var snapshots = 0
-        var failures = 0
-        var restoreActions: [ClipboardRestoreScheduler.Action] = []
-        let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: ClipboardRestoreScheduler(capture: { board in
-                snapshots += 1
-                return PasteboardSnapshot.capture(from: board)
-            }, schedule: { delay, action in
-                #expect(delay == 0.3)
-                restoreActions.append(action)
-            }),
-            transcriptInserter: nil,
-            appIsActiveProvider: { true },
-            frontmostApplicationPIDProvider: { nil },
-            frontmostApplicationFocusedElementProvider: { _ in nil },
-            secureEventInputProvider: { false },
-            syntheticEventSource: nil,
-            pasteboard: pasteboard,
-            responderWindowProvider: { window },
-            pasteThroughResponderChain: { editor.readSelection(from: pasteboard) }
-        )
-        let target = try #require(insertion.captureInsertionTarget())
-        pasteboard.clearContents()
-        pasteboard.setString("original clipboard", forType: .string)
-        let outcome = insertion.performTranscriptInsertion("local transcript", insertionTarget: target) { _ in failures += 1 }
-        #expect(outcome == .responderChainPaste)
-        #expect(editor.string == "local transcript")
-        #expect(snapshots == 1)
-        #expect(restoreActions.count == 1)
-        let restore = try #require(restoreActions.first)
-        restore()
-        #expect(pasteboard.string(forType: .string) == "original clipboard")
-
-        #expect(window.makeFirstResponder(nil))
-        let staleOutcome = insertion.performTranscriptInsertion("stale target transcript", insertionTarget: target) { _ in failures += 1 }
-        #expect(staleOutcome == .manualRecoveryRequired)
-        #expect(pasteboard.string(forType: .string) == "stale target transcript")
-        #expect(snapshots == 1)
-        #expect(failures == 1)
-        #expect(restoreActions.count == 1)
-    }
-
-    /// Inserts `transcripts` into a text field of YEN within the restore delay, then lets
-    /// every restore run. `duringPaste` runs while a transcript is pasted.
-    private func clipboardAfterInserting(
-        _ transcripts: [String],
-        duringPaste: @escaping (NSPasteboard) -> Void = { _ in }
-    ) throws -> String? {
-        let pasteboard = NSPasteboard.withUniqueName()
-        let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        let editor = NSTextView()
-        window.contentView = editor
-        defer { pasteboard.releaseGlobally() }
-        try #require(window.makeFirstResponder(editor))
-        pasteboard.clearContents()
-        pasteboard.setString("original clipboard", forType: .string)
-
-        var restores: [ClipboardRestoreScheduler.Action] = []
-        let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: ClipboardRestoreScheduler(schedule: { restores.append($1) }),
-            transcriptInserter: nil,
-            appIsActiveProvider: { true },
-            frontmostApplicationPIDProvider: { nil },
-            frontmostApplicationFocusedElementProvider: { _ in nil },
-            secureEventInputProvider: { false },
-            syntheticEventSource: nil,
-            pasteboard: pasteboard,
-            responderWindowProvider: { window },
-            pasteThroughResponderChain: {
-                let didPaste = editor.readSelection(from: pasteboard)
-                duringPaste(pasteboard)
-                return didPaste
-            }
-        )
-        let target = try #require(insertion.captureInsertionTarget())
-        for transcript in transcripts {
-            let outcome = insertion.performTranscriptInsertion(transcript, insertionTarget: target) { _ in
-                Issue.record("The insertion failed")
-            }
-            #expect(outcome == .responderChainPaste)
-        }
-        #expect(editor.string == transcripts.joined())
-        for restore in restores { restore() }
-        return pasteboard.string(forType: .string)
-    }
-
-    /// Phrases that waited for a translation are inserted together. The clipboard then
-    /// holds the first transcript, which is not what the user copied.
-    @Test func phrasesInsertedTogetherGiveTheUsersClipboardBack() throws {
-        #expect(try clipboardAfterInserting(["first ", "second ", "third"]) == "original clipboard")
-    }
-
-    @Test func aCopyMadeDuringThePasteIsKept() throws {
-        let clipboard = try clipboardAfterInserting(["transcript"], duringPaste: { pasteboard in
-            pasteboard.clearContents()
-            pasteboard.setString("new copy", forType: .string)
-        })
-        #expect(clipboard == "new copy")
-    }
-
-    @Test func insertionSkipsClipboardSnapshotWhenNoLocalRestoreIsPossible() {
-        let pasteboard = NSPasteboard.withUniqueName()
-        defer { pasteboard.releaseGlobally() }
-        var pid: pid_t? = 42
-        var snapshots = 0
-        var failures = 0
-        var restores = 0
-        let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: ClipboardRestoreScheduler(capture: { board in
-                snapshots += 1
-                return PasteboardSnapshot.capture(from: board)
-            }, schedule: { _, _ in restores += 1 }),
-            transcriptInserter: nil,
-            appIsActiveProvider: { false },
-            frontmostApplicationPIDProvider: { pid },
-            frontmostApplicationFocusedElementProvider: { _ in nil },
-            secureEventInputProvider: { false },
-            syntheticEventSource: nil,
-            pasteboard: pasteboard
-        )
-        let remoteTarget = insertion.captureInsertionTarget()
-        #expect(remoteTarget != nil)
-        // Nobody can prove that the other app took the text, so the transcript stays.
-        #expect(!insertion.restoresClipboard(after: remoteTarget))
-        pid = 99
-        let remoteOutcome = insertion.performTranscriptInsertion("remote transcript", insertionTarget: remoteTarget) { _ in failures += 1 }
-        #expect(remoteOutcome == .manualRecoveryRequired)
-        #expect(pasteboard.string(forType: .string) == "remote transcript")
-        let missingOutcome = insertion.performTranscriptInsertion("missing target transcript", insertionTarget: nil) { _ in failures += 1 }
-        #expect(missingOutcome == .manualRecoveryRequired)
-        #expect(pasteboard.string(forType: .string) == "missing target transcript")
-        #expect(failures == 2)
-        #expect(restores == 0)
-        #expect(snapshots == 0)
-    }
-
-    @Test func remoteInsertionValidationUsesFocusedElementEqualityWhenAvailable() {
-        let recognizer = FakeDictationRecognizer()
-        var currentFocusedElement: AXUIElement? = AXUIElementCreateApplication(42)
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            appIsActiveProvider: { false },
-            frontmostApplicationPIDProvider: { 42 },
-            frontmostApplicationFocusedElementProvider: { _ in currentFocusedElement }
-        )
-
-        controller.handleHotkeyDown()
-        #expect(controller.testingSessionState == .listening)
-
-        controller.handleHotkeyUp()
-        #expect(controller.testingPendingInsertionTargetHasFocusedElement == true)
-
-        #expect(controller.testingValidatePendingInsertionTarget() == true)
-
-        currentFocusedElement = AXUIElementCreateApplication(99)
-        #expect(controller.testingValidatePendingInsertionTarget() == false)
-
-        currentFocusedElement = nil
-        #expect(controller.testingValidatePendingInsertionTarget() == false)
+        #expect(DictationController.insertSessionEventName(for: .manualRecoveryRequired) == "insert_manual_recovery_required")
+        #expect(DictationController.keyUpToInsertLatencyMilliseconds(
+            stopCause: .hotkeyRelease, stopRequestedAt: 100, insertedAt: 100.125) == 125)
+        #expect(DictationController.keyUpToInsertLatencyMilliseconds(
+            stopCause: .watchdog, stopRequestedAt: 100, insertedAt: 100.125) == nil)
     }
 
     /// Dictation refuses to start in a locale that this check rejects. macOS serves a
@@ -1513,2378 +1157,366 @@ struct DictationPermissionStateTests {
         #expect(restart.errors.isEmpty)
     }
 
-    @Test func speechAnalyzerErrorsAreSuppressedOnlyForStopOrCancellation() {
-        #expect(
-            SpeechAnalyzerRecognizer.shouldReportError(
-                isTaskCancelled: false,
-                isStopping: false
-            ) == true
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.shouldReportError(
-                isTaskCancelled: true,
-                isStopping: false
-            ) == false
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.shouldReportError(
-                isTaskCancelled: false,
-                isStopping: true
-            ) == false
-        )
+    /// A microphone or a model starts none of these in a test, so the rules are read alone.
+    @Test func theRecognizerFinalizesOnlyAnOpenMicrophoneAndHidesTheErrorsOfAStop() {
+        #expect(SpeechAnalyzerRecognizer.stopListeningPath(hasActiveAudioPipeline: false, resultsTaskCompleted: false)
+            == .startupDidNotReachActivePipeline)
+        #expect(SpeechAnalyzerRecognizer.stopListeningPath(hasActiveAudioPipeline: true, resultsTaskCompleted: true)
+            == .completedResultsReadyForImmediateDelivery)
+        #expect(SpeechAnalyzerRecognizer.stopListeningPath(hasActiveAudioPipeline: true, resultsTaskCompleted: false)
+            == .finalizePendingAudio)
+        #expect(SpeechAnalyzerRecognizer.shouldReportError(isTaskCancelled: false, isStopping: false))
+        #expect(!SpeechAnalyzerRecognizer.shouldReportError(isTaskCancelled: true, isStopping: false))
+        #expect(!SpeechAnalyzerRecognizer.shouldReportError(isTaskCancelled: false, isStopping: true))
     }
 
-    @Test func speechAnalyzerStopListeningPathSeparatesStartupImmediateDeliveryAndFinalize() {
-        #expect(
-            SpeechAnalyzerRecognizer.stopListeningPath(
-                hasActiveAudioPipeline: false,
-                resultsTaskCompleted: false
-            ) == .startupDidNotReachActivePipeline
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.stopListeningPath(
-                hasActiveAudioPipeline: true,
-                resultsTaskCompleted: true
-            ) == .completedResultsReadyForImmediateDelivery
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.stopListeningPath(
-                hasActiveAudioPipeline: true,
-                resultsTaskCompleted: false
-            ) == .finalizePendingAudio
-        )
-    }
-
-    @Test func speechAnalyzerStopResultKeepsVolatileTailOutOfAuthoritativeFinalText() {
-        let result = SpeechAnalyzerRecognizer.makeStopResult(
-            finalizedText: "final text",
-            volatileText: "preview tail"
-        )
-
-        #expect(result.finalText == "final text")
-        #expect(result.fallbackText == "final text preview tail")
-
-        let finalOnly = SpeechAnalyzerRecognizer.makeStopResult(
-            finalizedText: "final text",
-            volatileText: ""
-        )
-        #expect(finalOnly.finalText == "final text")
-        #expect(finalOnly.fallbackText == nil)
-
-        let previewOnly = SpeechAnalyzerRecognizer.makeStopResult(
-            finalizedText: "",
-            volatileText: "preview tail"
-        )
-        #expect(previewOnly.finalText == nil)
-        #expect(previewOnly.fallbackText == "preview tail")
-    }
-
-    @Test func speechAnalyzerFragmentMergeAvoidsExtraSpaceBeforePunctuation() {
-        #expect(
-            SpeechAnalyzerRecognizer.mergeTranscriptFragments("hello", "world")
-            == "hello world"
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.mergeTranscriptFragments("hello", "!")
-            == "hello!"
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.mergeTranscriptFragments("hello,", "world")
-            == "hello, world"
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.mergeTranscriptFragments("it", "'s")
-            == "it's"
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.mergeTranscriptFragments("你好", "世界")
-            == "你好世界"
-        )
-        #expect(
-            SpeechAnalyzerRecognizer.mergeTranscriptFragments("テスト", "です")
-            == "テストです"
-        )
-    }
-
-    @Test func activeCaptureSessionDetectionMatchesLifecycleFlags() throws {
-        var session = DictationCaptureSessionCoordinator()
-        #expect(!session.isActive)
-        session.pendingStart = true
-        #expect(session.isActive)
-        session.beginListening(sessionID: UUID())
-        #expect(!session.pendingStart)
-        #expect(session.isActive)
-        let request = session.beginStop(trigger: .hotkeyRelease, now: 0)
-        let stop = try #require(request)
-        session.isListening = false
-        #expect(session.isActive)
-        _ = session.completeStop(
-            token: stop.token,
-            stopResult: DictationRecognizerStopResult(finalText: nil, fallbackText: nil, stopMarkedAsFailure: false),
-            fallbackTranscript: nil,
-            hotkeyStillPressed: false
-        )
-        #expect(!session.isActive)
-    }
-
-    /// A revocation ends a session that started with every permission, and only that.
-    @Test func aLostPermissionEndsOnlyAnActiveSessionThatHadAllOfThem() {
-        let idle = DictationCaptureSessionCoordinator()
-        let active = DictationCaptureSessionCoordinator(isListening: true)
-        #expect(active.losesPermission(previousMissing: [], currentMissing: [.microphone]))
-        #expect(!idle.losesPermission(previousMissing: [], currentMissing: [.microphone]))
-        #expect(!active.losesPermission(previousMissing: nil, currentMissing: [.microphone]))
-        #expect(!active.losesPermission(previousMissing: [], currentMissing: []))
-        #expect(!active.losesPermission(previousMissing: [.microphone], currentMissing: [.microphone]))
-        #expect(!active.losesPermission(previousMissing: [.microphone], currentMissing: []))
-    }
-
-    @Test func transcriptFallbackIsAllowedWhenRecognizerMarksNormalStopAsFailed() {
-        #expect(
-            DictationController.transcriptForInsertion(
-                stopResult: DictationRecognizerStopResult(
-                    finalText: nil,
-                    fallbackText: "partial text",
-                    stopMarkedAsFailure: true
-                ),
-                fallbackTranscript: nil,
-                stopCause: .hotkeyRelease
-            ) == DictationController.TranscriptInsertionDecision(
-                text: "partial text",
-                source: .fallback
-            )
-        )
-    }
-
-    @Test func captureSessionCoordinatorQueuesRestartWhenHotkeyRepressesDuringStop() {
-        var coordinator = DictationCaptureSessionCoordinator(
-            activeSessionID: UUID(),
-            pendingStart: false,
-            isListening: false,
-            stopSession: .init(
-                token: UUID(),
-                sessionID: UUID(),
-                stopCause: .hotkeyRelease,
-                stopRequestedAt: 10,
-                restartRequested: false
-            )
-        )
-
-        #expect(coordinator.beginStartRequest() == .queueRestartAfterStop)
-        #expect(coordinator.stopSession?.restartRequested == true)
-    }
-
-    @Test func captureSessionCoordinatorBeginStartRequestTracksPendingSession() {
-        var coordinator = DictationCaptureSessionCoordinator()
-
-        let action = coordinator.beginStartRequest()
-
-        guard case .beginPermissionCheck(let sessionID) = action else {
-            Issue.record("Expected beginPermissionCheck action")
-            return
-        }
-
-        #expect(coordinator.pendingStart == true)
-        #expect(coordinator.activeSessionID == sessionID)
-        #expect(coordinator.isListening == false)
-        #expect(coordinator.stopSession == nil)
-    }
-
-    @Test func captureSessionCoordinatorCancelPendingStartClearsSessionState() {
-        let sessionID = UUID()
-        var coordinator = DictationCaptureSessionCoordinator(
-            activeSessionID: sessionID,
-            pendingStart: true,
-            isListening: false,
-            stopSession: nil
-        )
-
-        #expect(coordinator.cancelPendingStartOnStopRequest() == sessionID)
-        #expect(coordinator.pendingStart == false)
-        #expect(coordinator.activeSessionID == nil)
-        #expect(coordinator.isListening == false)
-    }
-
-    @Test func captureSessionCoordinatorStopCompletionPreservesInsertionTailAndRequestsRestart() {
-        let sessionID = UUID()
-        let token = UUID()
-        var coordinator = DictationCaptureSessionCoordinator(
-            activeSessionID: sessionID,
-            pendingStart: false,
-            isListening: true,
-            stopSession: .init(
-                token: token,
-                sessionID: sessionID,
-                stopCause: .hotkeyRelease,
-                stopRequestedAt: 25,
-                restartRequested: true
-            )
-        )
-
-        let outcome = coordinator.completeStop(
-            token: token,
-            stopResult: DictationRecognizerStopResult(
-                finalText: "final text",
-                fallbackText: "final text preview tail"
-            ),
-            fallbackTranscript: "final text preview tail",
-            hotkeyStillPressed: true
-        )
-
-        #expect(outcome?.insertionDecision == DictationController.TranscriptInsertionDecision(
-            text: "final text",
-            source: .final
-        ))
-        #expect(outcome?.shouldRestart == true)
-        #expect(coordinator.activeSessionID == sessionID)
-        #expect(coordinator.isListening == false)
-        #expect(coordinator.stopSession == nil)
-    }
-
-    @Test func captureSessionCoordinatorWatchdogRequiresMatchingStopToken() {
-        let token = UUID()
-        var coordinator = DictationCaptureSessionCoordinator(
-            activeSessionID: UUID(),
-            pendingStart: false,
-            isListening: true,
-            stopSession: .init(
-                token: token,
-                sessionID: UUID(),
-                stopCause: .hotkeyRelease,
-                stopRequestedAt: 50,
-                restartRequested: false
-            )
-        )
-
-        #expect(coordinator.markWatchdogTriggered(token: UUID()) == false)
-        #expect(coordinator.stopSession?.stopCause == .hotkeyRelease)
-        #expect(coordinator.markWatchdogTriggered(token: token) == true)
-        #expect(coordinator.stopSession?.stopCause == .watchdog)
-    }
-
-    @Test func headlessControllerPassthroughInsertionCompletesWithoutQueueDrain() {
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        recognizer.stopBehavior = { completion in
-            completion(
-                DictationRecognizerStopResult(
-                    finalText: "instant text",
-                    fallbackText: nil
-                )
-            )
-        }
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            translationPostProcessor: DictationTranslationPostProcessor(
-                engine: FakeTranslationEngine(
-                    availabilityResult: .installed,
-                    translateImpl: { text, _, _ in
-                        try await Task.sleep(nanoseconds: 200_000_000)
-                        return "\(text)-translated"
-                    }
-                ),
-                translateOnDictateEnabled: { false },
-                targetLanguageIdentifier: { "es" },
-                translationTimeoutNanoseconds: 20_000_000
-            ),
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-
-        #expect(insertedTexts == ["instant text"])
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func passthroughInsertionIsImmediateAfterTranslatedQueueDrains() async {
-        let recognizer = FakeDictationRecognizer()
-        var translationEnabled = true
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            translationPostProcessor: DictationTranslationPostProcessor(
-                engine: FakeTranslationEngine(availabilityResult: .installed, translateImpl: fakeTranslateToHolaMundo),
-                translateOnDictateEnabled: { translationEnabled },
-                targetLanguageIdentifier: { "es" }
-            ),
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "hello world", fallbackText: nil))
-        await controller.waitForInsertionQueueDrainForTesting()
-        #expect(insertedTexts == ["hola mundo"])
-
-        translationEnabled = false
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "instant follow-up", fallbackText: nil))
-        #expect(insertedTexts == ["hola mundo", "instant follow-up"])
-        #expect(controller.testingSessionState == .idle)
-        await controller.waitForInsertionQueueDrainForTesting()
-    }
-
-    @Test func earlierInsertionCompletionCannotClearNewerQueuedWork() async {
-        let recognizer = FakeDictationRecognizer()
-        let firstGate = SequencedTranslationCoordinator(firstResult: "uno", laterResults: [])
-        let secondGate = SequencedTranslationCoordinator(firstResult: "dos", laterResults: [])
-        var translationEnabled = true
-        var insertedTexts: [String] = []
-        let insertionEvents = AsyncStream<Void>.makeStream()
-        defer { insertionEvents.continuation.finish() }
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            translationPostProcessor: DictationTranslationPostProcessor(
-                engine: FakeTranslationEngine(availabilityResult: .installed, translateImpl: { text, _, _ in
-                    if text == "one" { return try await firstGate.translate(text: text) }
-                    return try await secondGate.translate(text: text)
-                }),
-                translateOnDictateEnabled: { translationEnabled },
-                targetLanguageIdentifier: { "es" }
-            ),
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                insertionEvents.continuation.yield(())
-                return .responderChainPaste
-            }
-        )
-        func submit(_ text: String) {
-            controller.handleHotkeyDown()
-            controller.handleHotkeyUp()
-            recognizer.deliverStop(.init(finalText: text, fallbackText: nil))
-        }
-        submit("one")
-        submit("two")
-        await firstGate.resumeFirst()
-        var events = insertionEvents.stream.makeAsyncIterator()
-        _ = await events.next()
-        #expect(insertedTexts == ["uno"])
-
-        translationEnabled = false
-        submit("three")
-        #expect(insertedTexts == ["uno"])
-        await secondGate.resumeFirst()
-        await controller.waitForInsertionQueueDrainForTesting()
-        #expect(insertedTexts == ["uno", "dos", "three"])
-        #expect(controller.testingSessionState == .idle)
-    }
-
-    @Test func headlessControllerIgnoresDuplicateStopCompletionAfterNormalRelease() async {
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "first result", fallbackText: nil))
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        recognizer.replayLastStop(.init(finalText: "duplicate result", fallbackText: nil))
-
-        #expect(insertedTexts == ["first result"])
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-    }
-
-    @Test func headlessControllerWaitsForRecognizerReadyBeforeListening() {
-        let recognizer = FakeDictationRecognizer()
-        recognizer.autoReady = false
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true }
-        )
-
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(controller.testingSessionState == .starting)
-        #expect(controller.testingPendingStart == true)
-
-        recognizer.emitReady()
-
-        #expect(controller.testingSessionState == .listening)
-        #expect(controller.testingPendingStart == false)
-    }
-
-    @Test func headlessControllerDisablingLivePreviewRevertsOverlayToListeningImmediately() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("preview text")
-
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "preview text")
-
-        DictationPreviewPreferences.liveTranscriptEnabled = false
-        await Task.yield()
-        await Task.yield()
-
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.overlayListeningLine)
-    }
-
-    @Test func headlessControllerEnablingLivePreviewShowsLatestPartialImmediately() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = false
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("preview text")
-
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.overlayListeningLine)
-
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        await Task.yield()
-        await Task.yield()
-
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "preview text")
-    }
-
-    @Test func headlessControllerSuppressesWhitespaceOnlyAndEquivalentLivePreviewFrames() {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true }
-        )
-
-        controller.handleHotkeyDown()
-        let listeningUpdateCount = controller.testingOverlayUpdateCount
-
-        recognizer.emitPartial("preview text")
-        let firstPreviewUpdateCount = controller.testingOverlayUpdateCount
-
-        #expect(firstPreviewUpdateCount == listeningUpdateCount + 1)
-        #expect(controller.testingOverlayText == "preview text")
-
-        recognizer.emitPartial("preview text")
-        recognizer.emitPartial("  preview text  \n")
-        recognizer.emitPartial("  \n\t ")
-
-        #expect(controller.testingOverlayUpdateCount == firstPreviewUpdateCount)
-        #expect(controller.testingOverlayText == "preview text")
-    }
-
-    @Test func previewPipelineReadsRenderPermissionOncePerSubmittedOrDeferredFrame() throws {
-        var timestamp: CFAbsoluteTime = 100
-        var permissionReads = 0
-        var rendered: [String] = []
-        var scheduled: [DispatchWorkItem] = []
-        let preview = DictationLivePreviewController(
-            minimumInterval: 0.2,
-            canRender: { permissionReads += 1; return true },
-            render: { rendered.append($0) },
-            now: { timestamp },
-            schedule: { _, work in scheduled.append(work) }
-        )
-        preview.queue(normalizedText: "first")
-        #expect(permissionReads == 1)
-        #expect(rendered == ["first"])
-        timestamp = 100.01
-        preview.queue(normalizedText: "second")
-        preview.queue(normalizedText: "latest")
-        #expect(permissionReads == 3)
-        #expect(scheduled.count == 1)
-        timestamp = 100.21
-        let work = try #require(scheduled.first)
-        work.perform()
-        #expect(permissionReads == 4)
-        #expect(rendered == ["first", "latest"])
-    }
-
-    @Test func previewPipelineRejectsDisabledDeferredFrameAndCancelsResetWork() throws {
-        var timestamp: CFAbsoluteTime = 100
-        var enabled = true
-        var rendered: [String] = []
-        var scheduled: [DispatchWorkItem] = []
-        let preview = DictationLivePreviewController(
-            minimumInterval: 0.2,
-            canRender: { enabled },
-            render: { rendered.append($0) },
-            now: { timestamp },
-            schedule: { _, work in scheduled.append(work) }
-        )
-        preview.queue(normalizedText: "first")
-        preview.queue(normalizedText: "disabled pending")
-        enabled = false
-        timestamp = 100.21
-        let disabledWork = try #require(scheduled.first)
-        disabledWork.perform()
-        #expect(rendered == ["first"])
-
-        enabled = true
-        preview.reset()
-        preview.queue(normalizedText: "new session")
-        preview.queue(normalizedText: "canceled pending")
-        let canceledWork = try #require(scheduled.last)
-        preview.reset()
-        #expect(canceledWork.isCancelled)
-        canceledWork.perform()
-        #expect(rendered == ["first", "new session"])
-    }
-
-    @Test func headlessControllerDropsQueuedPreviewWhenLatestPartialMatchesRenderedText() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer { DictationPreviewPreferences.liveTranscriptEnabled = originalPreference }
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            livePreviewMinimumInterval: 0.05
-        )
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("current text")
-        let renderedCount = controller.testingOverlayUpdateCount
-        recognizer.emitPartial("superseded text")
-        recognizer.emitPartial("current text")
-        try? await Task.sleep(for: .milliseconds(100))
-        #expect(controller.testingOverlayText == "current text")
-        #expect(controller.testingOverlayUpdateCount == renderedCount)
-    }
-
-    @Test func headlessControllerCoalescesRapidLivePreviewFramesWithinThrottleWindow() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            livePreviewMinimumInterval: 0.2
-        )
-
-        controller.handleHotkeyDown()
-        let listeningUpdateCount = controller.testingOverlayUpdateCount
-
-        recognizer.emitPartial("preview one")
-
-        #expect(controller.testingOverlayUpdateCount == listeningUpdateCount + 1)
-        #expect(controller.testingOverlayText == "preview one")
-
-        recognizer.emitPartial("preview two")
-        recognizer.emitPartial("preview three")
-        recognizer.emitPartial("preview latest")
-
-        #expect(controller.testingOverlayUpdateCount == listeningUpdateCount + 1)
-        #expect(controller.testingOverlayText == "preview one")
-
-        try? await Task.sleep(nanoseconds: 300_000_000)
-        await Task.yield()
-
-        #expect(controller.testingOverlayUpdateCount == listeningUpdateCount + 2)
-        #expect(controller.testingOverlayText == "preview latest")
-    }
-
-    @Test func headlessControllerKeepsProcessingOverlayStableDuringTranslatedInsertion() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        let translationCoordinator = SequencedTranslationCoordinator(
-            firstResult: "translated tail",
-            laterResults: []
-        )
-        let postProcessor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { text, source, target in
-                    try await translationCoordinator.translate(text: text)
-                }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" }
-        )
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            translationPostProcessor: postProcessor,
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("live preview")
-
-        #expect(controller.testingOverlayText == "live preview")
-
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "tail text", fallbackText: nil))
-        await Task.yield()
-
-        #expect(controller.testingSessionState == .inserting)
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-        let processingUpdateCount = controller.testingOverlayUpdateCount
-
-        await translationCoordinator.resumeFirst()
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(insertedTexts == ["translated tail"])
-        #expect(controller.testingOverlayUpdateCount == processingUpdateCount)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func headlessControllerKeepsProcessingOverlayStableWhenTranslationAssetsAreMissing() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        let postProcessor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityImpl: { _, _ in
-                    try? await Task.sleep(nanoseconds: 200_000_000)
-                    return .supported
-                },
-                translateImpl: { _, _, _ in
-                    Issue.record("Translation should not run when assets are not installed")
-                    return "unexpected"
-                }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" }
-        )
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            translationPostProcessor: postProcessor,
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("live preview")
-
-        #expect(controller.testingOverlayText == "live preview")
-
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "tail text", fallbackText: nil))
-        await Task.yield()
-
-        #expect(controller.testingSessionState == .inserting)
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-        let processingUpdateCount = controller.testingOverlayUpdateCount
-
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(insertedTexts == ["tail text"])
-        #expect(controller.testingOverlayUpdateCount == processingUpdateCount)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func headlessControllerRuntimeUnavailabilityStopsTheSessionAndBlocksTheNextPress() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("partial preview")
-
-        #expect(controller.testingOverlayText == "partial preview")
-
-        // No on-device model serves the language: the session stops through the
-        // same recognizer, and no other recognizer takes over.
-        recognizer.startupIssueValue = .recognizerIsUnavailable
-        recognizer.emitError(.recognizerIsUnavailable)
-
-        #expect(recognizer.stopCallCount == 1)
-        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
-
-        recognizer.deliverStop(.empty)
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(insertedTexts == ["partial preview"])
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingOverlayVisible == false)
-
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
-    }
-    @Test func startupUnavailabilityMidSessionLetsTheSessionFinishThenBlocks() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("preview text")
-        // The model becomes unavailable mid-session, and the throttle has elapsed.
-        recognizer.startupIssueValue = .recognizerIsUnavailable
-        controller._testResetLocalServiceIssueState()
-        controller.refreshPermissionStateForTesting()
-
-        #expect(recognizer.cancelCallCount == 0)
-        #expect(controller.testingSessionState == .listening)
-        #expect(controller.testingOverlayText == "preview text")
-
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "final text", fallbackText: nil))
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(insertedTexts == ["final text"])
-        #expect(controller.testingSessionState == .idle)
-
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
-    }
-    @Test func headlessControllerCancelsRecognizerStartupWhenHotkeyReleasesBeforeReady() {
-        let recognizer = FakeDictationRecognizer()
-        recognizer.autoReady = false
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false }
-        )
-
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        recognizer.emitReady()
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(recognizer.stopCallCount == 0)
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingPendingStart == false)
-        #expect(controller.testingActiveSessionID == nil)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func headlessControllerRestartsCleanlyWhenHotkeyRepressesDuringStop() async {
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        var hotkeyPressed = false
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { hotkeyPressed },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        hotkeyPressed = true
-        controller.handleHotkeyDown()
-        let firstSessionID = controller.testingActiveSessionID
-
-        hotkeyPressed = false
-        controller.handleHotkeyUp()
-        #expect(controller.testingSessionState == .stopping)
-
-        hotkeyPressed = true
-        controller.handleHotkeyDown()
-        recognizer.deliverStop(
-            DictationRecognizerStopResult(
-                finalText: "first session",
-                fallbackText: nil
-            )
-        )
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(recognizer.startCallCount == 2)
-        #expect(insertedTexts == ["first session"])
-        #expect(controller.testingActiveSessionID != firstSessionID)
-        #expect(controller.testingSessionState == .listening)
-    }
-
-    @Test func headlessControllerRestartHidesPriorProcessingOverlayUntilNextReady() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let translationCoordinator = SequencedTranslationCoordinator(
-            firstResult: "primer reinicio",
-            laterResults: []
-        )
-        let postProcessor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { text, source, target in
-                    try await translationCoordinator.translate(text: text)
-                }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" }
-        )
-        let recognizer = FakeDictationRecognizer()
-        recognizer.autoReady = false
-        var hotkeyPressed = false
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { hotkeyPressed },
-            translationPostProcessor: postProcessor,
-            transcriptInserter: { _ in .responderChainPaste }
-        )
-
-        hotkeyPressed = true
-        controller.handleHotkeyDown()
-        recognizer.emitReady()
-        recognizer.emitPartial("first preview")
-
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "first preview")
-
-        hotkeyPressed = false
-        controller.handleHotkeyUp()
-
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-
-        hotkeyPressed = true
-        controller.handleHotkeyDown()
-        recognizer.deliverStop(.init(finalText: "first session", fallbackText: nil))
-
-        #expect(controller.testingSessionState == .starting)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-
-        recognizer.emitReady()
-
-        #expect(controller.testingSessionState == .listening)
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.overlayListeningLine)
-
-        await translationCoordinator.resumeFirst()
-        await controller.waitForInsertionQueueDrainForTesting()
-    }
-
-    @Test func headlessControllerSerializesInsertionAcrossRestartedSessions() async {
-        let recognizer = FakeDictationRecognizer()
-        let translationCoordinator = SequencedTranslationCoordinator(
-            firstResult: "uno",
-            laterResults: ["dos"]
-        )
-        let postProcessor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { text, source, target in
-                    try await translationCoordinator.translate(text: text)
-                }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" }
-        )
-        var insertedTexts: [String] = []
-        var hotkeyPressed = false
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { hotkeyPressed },
-            translationPostProcessor: postProcessor,
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        hotkeyPressed = true
-        controller.handleHotkeyDown()
-        hotkeyPressed = false
-        controller.handleHotkeyUp()
-
-        hotkeyPressed = true
-        controller.handleHotkeyDown()
-        recognizer.deliverStop(.init(finalText: "one", fallbackText: nil))
-        await Task.yield()
-
-        #expect(recognizer.startCallCount == 2)
-        #expect(insertedTexts.isEmpty)
-        #expect(controller.testingSessionState == .listening)
-
-        hotkeyPressed = false
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "two", fallbackText: nil))
-        await Task.yield()
-
-        #expect(recognizer.stopCallCount == 2)
-        #expect(insertedTexts.isEmpty)
-
-        await translationCoordinator.resumeFirst()
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(insertedTexts == ["uno", "dos"])
-        #expect(controller.testingSessionState == .idle)
-    }
-
-    @Test func headlessControllerAllowsFallbackOnlyWhenStopIsMarkedFailed() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("preview only")
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "preview only")
-        controller.handleHotkeyUp()
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-        recognizer.deliverStop(
-            DictationRecognizerStopResult(
-                finalText: nil,
-                fallbackText: "preview only",
-                stopMarkedAsFailure: false
-            )
-        )
-        await controller.waitForInsertionQueueDrainForTesting()
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-        #expect(controller.testingSessionState == .idle)
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("preview only")
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "preview only")
-        controller.handleHotkeyUp()
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-        recognizer.deliverStop(
-            DictationRecognizerStopResult(
-                finalText: nil,
-                fallbackText: "preview only",
-                stopMarkedAsFailure: true
-            )
-        )
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(insertedTexts == ["preview only"])
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-        #expect(controller.testingSessionState == .idle)
-    }
-
-    @Test func headlessControllerWatchdogCancelsRecognizerAndUsesFallback() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        let watchdogCapture = WatchdogHandlerCapture()
-        var insertedTexts: [String] = []
-        let captureWatchdog: DictationController.StopWatchdogScheduler = { _, handler in
-            watchdogCapture.handler = handler
-            return DictationController.ScheduledWork(cancelImpl: {})
-        }
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            stopWatchdogScheduler: captureWatchdog,
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("watchdog fallback")
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "watchdog fallback")
-        controller.handleHotkeyUp()
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-        watchdogCapture.handler?()
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(insertedTexts == ["watchdog fallback"])
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func headlessControllerIgnoresLateRecognizerStopAfterWatchdogFallback() async {
-        let recognizer = FakeDictationRecognizer()
-        let watchdogCapture = WatchdogHandlerCapture()
-        var insertedTexts: [String] = []
-        let captureWatchdog: DictationController.StopWatchdogScheduler = { _, handler in
-            watchdogCapture.handler = handler
-            return DictationController.ScheduledWork(cancelImpl: {})
-        }
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            stopWatchdogScheduler: captureWatchdog,
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("watchdog fallback")
-        controller.handleHotkeyUp()
-        watchdogCapture.handler?()
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        recognizer.replayLastStop(.init(finalText: "late recognizer result", fallbackText: nil))
-
-        #expect(insertedTexts == ["watchdog fallback"])
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-    }
-
-    @Test func headlessControllerPermissionRevocationForcesResetDuringStartup() {
-        let recognizer = FakeDictationRecognizer()
-        var missingPermissions: [DictationController.PrivacyDestination] = []
-        var pendingPermissionCompletion: ((Bool) -> Void)?
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            permissionAuthorizer: { _, completion in
-                pendingPermissionCompletion = completion
-            },
-            privacyDestinationProvider: { missingPermissions }
-        )
-
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-
-        #expect(controller.testingSessionState == .starting)
-        #expect(controller.testingPendingStart == true)
-
-        missingPermissions = [.microphone]
-        controller.refreshPermissionStateForTesting()
-
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingPendingStart == false)
-        #expect(controller.testingActiveSessionID == nil)
-        #expect(pendingPermissionCompletion != nil)
-    }
-
-    @Test(arguments: [false, true])
-    func stalePermissionReplyCannotAbortOrStartNewerSession(authorized: Bool) {
-        let recognizer = FakeDictationRecognizer()
-        var permissionReplies: [(Bool) -> Void] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            permissionAuthorizer: { _, completion in permissionReplies.append(completion) }
-        )
-        controller.handleHotkeyDown()
-        let firstSession = controller.testingActiveSessionID
-        controller.handleHotkeyUp()
-        controller.handleHotkeyDown()
-        let secondSession = controller.testingActiveSessionID
-        #expect(firstSession != secondSession)
-        #expect(permissionReplies.count == 2)
-
-        permissionReplies[0](authorized)
-        #expect(controller.testingActiveSessionID == secondSession)
-        #expect(controller.testingSessionState == .starting)
-        #expect(controller.testingPendingStart)
-        #expect(recognizer.startCallCount == 0)
-
-        permissionReplies[1](true)
-        #expect(controller.testingActiveSessionID == secondSession)
-        #expect(controller.testingSessionState == .listening)
-        #expect(recognizer.startCallCount == 1)
-        controller.handleHotkeyUp()
-    }
-
-    @Test(arguments: [false, true])
-    func failedPermissionReplyOrRecheckAbortsBeforeRecognizerStarts(revokedDuringCheck: Bool) {
-        let recognizer = FakeDictationRecognizer()
-        var reply: ((Bool) -> Void)?
-        var missing: [DictationController.PrivacyDestination] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            permissionAuthorizer: { _, completion in reply = completion },
-            privacyDestinationProvider: { missing }
-        )
-        controller.handleHotkeyDown()
-        #expect(controller.testingPendingStart)
-        if revokedDuringCheck { missing = [.microphone] }
-        reply?(revokedDuringCheck)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-        #expect(!controller.testingPendingStart)
-        #expect(!controller.testingOverlayVisible)
-        #expect(recognizer.startCallCount == 0)
-    }
-
-    @Test func headlessControllerCancelsPendingPermissionCheckWhenHotkeyReleasesEarly() {
-        let recognizer = FakeDictationRecognizer()
-        var pendingPermissionCompletion: ((Bool) -> Void)?
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            permissionAuthorizer: { _, completion in
-                pendingPermissionCompletion = completion
-            }
-        )
-
-        controller.handleHotkeyDown()
-
-        #expect(controller.testingSessionState == .starting)
-        #expect(controller.testingPendingStart == true)
-
-        controller.handleHotkeyUp()
-
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingPendingStart == false)
-        #expect(controller.testingActiveSessionID == nil)
-
-        pendingPermissionCompletion?(true)
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-    }
-
-    @Test func headlessControllerIgnoresDuplicateStopCompletionAfterRecognizerError() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("partial failure tail")
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "partial failure tail")
-        recognizer.emitError(.taskFailed)
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-        recognizer.deliverStop(
-            .init(
-                finalText: nil,
-                fallbackText: "partial failure tail",
-                stopMarkedAsFailure: true
-            )
-        )
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        recognizer.replayLastStop(.init(finalText: "late duplicate", fallbackText: nil))
-
-        #expect(insertedTexts == ["partial failure tail"])
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func headlessControllerLocalSpeechFailureDoesNotShowPreviewOverlay() {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer(
-            startupIssueValue: .noAudioInput
-        )
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true }
-        )
-
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func headlessControllerReportsBackgroundRecoveryWhenRecognizerFailsBeforeReady() {
-        let recognizer = FakeDictationRecognizer()
-        recognizer.autoReady = false
-        var notices: [(String, String)] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            appIsActiveProvider: { false },
-            backgroundRecoveryReporter: { title, body in
-                notices.append((title, body))
-            }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitError(.taskFailed)
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(notices.count == 1)
-        guard let notice = notices.first else { return }
-        #expect(notice.0 == "YEN Dictation Needs Attention")
-        #expect(notice.1 == DictationController.localServiceRecoveryBody(for: .runtimeFailure))
-    }
-
-    @Test func headlessForegroundPermissionRevocationDoesNotOpenModalAlert() {
-        let recognizer = FakeDictationRecognizer()
-        var missing: [DictationController.PrivacyDestination] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            privacyDestinationProvider: { missing },
-            appIsActiveProvider: { true }
-        )
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-        #expect(controller.testingSessionState == .listening)
-        missing = [.microphone]
-        controller.refreshPermissionStateForTesting(showRevocationNotice: true)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-        #expect(!controller.testingOverlayVisible)
-    }
-
-    @Test func headlessControllerPermissionRevocationForcesResetDuringActiveCapture() {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        var missingPermissions: [DictationController.PrivacyDestination] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            privacyDestinationProvider: { missingPermissions }
-        )
-
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("stale preview")
-
-        #expect(controller.testingSessionState == .listening)
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "stale preview")
-
-        missingPermissions = [.microphone]
-        controller.refreshPermissionStateForTesting()
-
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func idlePermissionRevocationIsReportedOnTheNextHotkeyPress() {
-        var missing: [DictationController.PrivacyDestination] = []
-        var notices: [(String, String)] = []
-        var controllerBox: DictationController?
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            // The real checkPermissions order: refresh the permission state, then complete.
-            permissionAuthorizer: { _, completion in
-                controllerBox?.refreshPermissionStateForTesting()
-                completion(missing.isEmpty)
-            },
-            privacyDestinationProvider: { missing },
-            appIsActiveProvider: { false },
-            backgroundRecoveryReporter: { title, body in
-                notices.append((title, body))
-            }
-        )
-        controllerBox = controller
-        controller.refreshPermissionStateForTesting()
-
-        missing = [.microphone]
-        controller.permissionMonitorTickForTesting()
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-        #expect(notices.count == 1)
-        #expect(notices.first?.0 == "YEN Dictation Requires Permissions")
-    }
-
-    @Test func recoveryToastsNameTheStateAndPointAtDictationSettings() {
-        #expect(
-            DictationRecoveryToastPolicy.missingPermissionsMessage(names: ["Microphone"])
-                == "Dictation needs Microphone — see Settings › Dictation"
-        )
-        #expect(
-            DictationRecoveryToastPolicy.missingPermissionsMessage(names: ["Microphone", "Accessibility"])
-                == "Dictation needs Microphone, Accessibility — see Settings › Dictation"
-        )
-        #expect(
-            DictationRecoveryToastPolicy.missingPermissionsMessage(names: [])
-                == "Dictation needs permissions — see Settings › Dictation"
-        )
-        #expect(
-            DictationRecoveryToastPolicy.revokedPermissionsMessage(names: ["Microphone"])
-                == "Dictation stopped because Microphone is no longer allowed — see Settings › Dictation"
-        )
-        #expect(
-            DictationRecoveryToastPolicy.revokedPermissionsMessage(names: ["Microphone", "Speech Recognition"])
-                == "Dictation stopped because Microphone, Speech Recognition are no longer allowed — see Settings › Dictation"
-        )
-        #expect(
-            DictationRecoveryToastPolicy.localServiceMessage(for: .recognizerUnavailable)
-                == "Dictation is not available on this Mac for your language — see Settings › Dictation"
-        )
-        #expect(
-            DictationRecoveryToastPolicy.localServiceMessage(for: .noAudioInput)
-                == "Dictation found no audio input device — see Settings › Dictation"
-        )
-        #expect(
-            DictationRecoveryToastPolicy.localServiceMessage(for: .foregroundInstallRequired)
-                == "Dictation needs YEN in front to finish installing local speech — see Settings › Dictation"
-        )
-        #expect(
-            DictationRecoveryToastPolicy.localServiceMessage(for: .runtimeFailure)
-                == "Dictation's local speech service failed — see Settings › Dictation"
-        )
-    }
-
-    @Test func foregroundPressWithMissingPermissionShowsTheToastNotANotification() {
-        var notices: [(String, String)] = []
-        var toasts: [String] = []
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            permissionAuthorizer: { _, completion in completion(false) },
-            privacyDestinationProvider: { [.microphone] },
-            appIsActiveProvider: { true },
-            backgroundRecoveryReporter: { title, body in notices.append((title, body)) },
-            foregroundRecoveryReporter: { message in toasts.append(message) }
-        )
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(toasts == ["Dictation needs Microphone — see Settings › Dictation"])
-        #expect(notices.isEmpty)
-    }
-
-    @Test func backgroundPressWithMissingPermissionPostsTheNotificationNotTheToast() {
-        var notices: [(String, String)] = []
-        var toasts: [String] = []
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            permissionAuthorizer: { _, completion in completion(false) },
-            privacyDestinationProvider: { [.microphone] },
-            appIsActiveProvider: { false },
-            backgroundRecoveryReporter: { title, body in notices.append((title, body)) },
-            foregroundRecoveryReporter: { message in toasts.append(message) }
-        )
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(toasts.isEmpty)
-        #expect(notices.count == 1)
-        #expect(notices.first?.0 == "YEN Dictation Requires Permissions")
-    }
-
-    @Test func foregroundRevocationDuringCaptureShowsTheToast() {
-        var missing: [DictationController.PrivacyDestination] = []
-        var notices: [(String, String)] = []
-        var toasts: [String] = []
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            privacyDestinationProvider: { missing },
-            appIsActiveProvider: { true },
-            backgroundRecoveryReporter: { title, body in notices.append((title, body)) },
-            foregroundRecoveryReporter: { message in toasts.append(message) }
-        )
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-        #expect(controller.testingSessionState == .listening)
-
-        missing = [.microphone]
-        controller.permissionMonitorTickForTesting()
-
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(toasts == ["Dictation stopped because Microphone is no longer allowed — see Settings › Dictation"])
-        #expect(notices.isEmpty)
-    }
-
-    @Test func foregroundPressBlockedByTheLanguageShowsTheNotAvailableToast() {
-        var notices: [(String, String)] = []
-        var toasts: [String] = []
-        let recognizer = FakeDictationRecognizer(startupIssueValue: .recognizerIsUnavailable)
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            appIsActiveProvider: { true },
-            backgroundRecoveryReporter: { title, body in notices.append((title, body)) },
-            foregroundRecoveryReporter: { message in toasts.append(message) }
-        )
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
-        #expect(toasts == ["Dictation is not available on this Mac for your language — see Settings › Dictation"])
-        #expect(notices.isEmpty)
-    }
-
-    @Test func startupUnavailabilityBlocksTheFirstStartAfterSetup() {
-        var controllerBox: DictationController?
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            permissionAuthorizer: { _, completion in
-                controllerBox?.refreshPermissionStateForTesting()
-                completion(true)
-            }
-        )
-        controllerBox = controller
-        controller._testResetLocalServiceIssueState()
-        controller.refreshPermissionStateForTesting()
-
-        // The model becomes unavailable after setup, and the throttle has elapsed.
-        recognizer.startupIssueValue = .recognizerIsUnavailable
-        controller._testResetLocalServiceIssueState()
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.currentLocalServiceIssue == .recognizerUnavailable)
-    }
-    @Test func microphoneConnectedInsideTheStartupThrottleIsSeenAtStart() {
-        var controllerBox: DictationController?
-        let recognizer = FakeDictationRecognizer(
-            startupIssueValue: .noAudioInput
-        )
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            permissionAuthorizer: { _, completion in
-                controllerBox?.refreshPermissionStateForTesting()
-                completion(true)
-            },
-            appIsActiveProvider: { false },
-            backgroundRecoveryReporter: { _, _ in }
-        )
-        controllerBox = controller
-        controller._testResetLocalServiceIssueState()
-        controller.refreshPermissionStateForTesting()
-        #expect(controller.currentLocalServiceIssue == .noAudioInput)
-
-        // A microphone is connected well inside the 8 s throttle.
-        recognizer.startupIssueValue = nil
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(controller.testingSessionState == .listening)
-        #expect(controller.currentLocalServiceIssue == nil)
-    }
-
-    /// Chosen as the menu chooses it, through the item's own target and action.
-    @Test func theRecheckCommandUnblocksDictationAtOnce() throws {
-        let recognizer = FakeDictationRecognizer(startupIssueValue: .noAudioInput)
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            backgroundRecoveryReporter: { _, _ in },
-            foregroundRecoveryReporter: { _ in }
-        )
-        // The blocked press keeps the issue until something checks again.
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        let item = controller.testingRecheckItem
-        #expect(controller.currentLocalServiceIssue == .noAudioInput)
-        #expect(item.title == DictationCopy.recheckLocalServiceTitle)
-
-        // Opening the menu inside the 8 s throttle does not see the new microphone.
-        recognizer.startupIssueValue = nil
-        controller.refreshPermissionStateForTesting()
-        #expect(controller.currentLocalServiceIssue == .noAudioInput)
-
-        let action = try #require(item.action)
-        #expect(NSApplication.shared.sendAction(action, to: item.target, from: item))
-
-        #expect(controller.currentLocalServiceIssue == nil)
-        #expect(item.title == DictationCopy.recheckPermissionsTitle)
-        #expect(recognizer.startCallCount == 0)
-    }
-
-    @Test func connectingAMicrophoneUnblocksTheNextPressWithoutRecheck() {
-        var notices: [(String, String)] = []
-        var controllerBox: DictationController?
-        let recognizer = FakeDictationRecognizer(
-            startupIssueValue: .noAudioInput
-        )
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            permissionAuthorizer: { _, completion in
-                controllerBox?.refreshPermissionStateForTesting()
-                completion(true)
-            },
-            appIsActiveProvider: { false },
-            backgroundRecoveryReporter: { title, body in
-                notices.append((title, body))
-            }
-        )
-        controllerBox = controller
-
-        controller.handleHotkeyDown()
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(notices.count == 1)
-        #expect(notices.first?.1 == DictationController.localServiceRecoveryBody(for: .noAudioInput))
-
-        recognizer.startupIssueValue = nil
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(controller.testingSessionState == .listening)
-        #expect(controller.currentLocalServiceIssue == nil)
-        #expect(notices.count == 1)
-    }
-
-    @Test func idlePermissionMonitorTickMakesNoPermissionOrServiceQuery() {
-        var providerCalls = 0
-        var serviceChecks = 0
-        DictationController._testSetStartupLocalServiceIssueOverride {
-            serviceChecks += 1
-            return nil
-        }
-        defer { DictationController._testSetStartupLocalServiceIssueOverride(nil) }
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            privacyDestinationProvider: {
-                providerCalls += 1
-                return []
-            }
-        )
-        controller._testResetLocalServiceIssueState()
-        providerCalls = 0
-        serviceChecks = 0
-
-        controller.permissionMonitorTickForTesting()
-        controller.permissionMonitorTickForTesting()
-
-        #expect(controller.testingSessionState == .idle)
-        #expect(providerCalls == 0)
-        #expect(serviceChecks == 0)
-    }
-
-    @Test func permissionsAreMonitoredOnlyDuringASession() {
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(recognizer: recognizer, hotkeyPressed: { true })
-        #expect(!controller.testingMonitorsPermissions)
-
-        controller.handleHotkeyDown()
-        #expect(controller.testingSessionState == .listening)
-        #expect(controller.testingMonitorsPermissions)
-
-        controller.discardSessionWork()
-        #expect(controller.testingSessionState == .idle)
-        #expect(!controller.testingMonitorsPermissions)
-    }
-
-    @Test func activePermissionMonitorTickTearsDownAndNotifiesOnRevocation() {
-        var missing: [DictationController.PrivacyDestination] = []
-        var notices: [(String, String)] = []
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            privacyDestinationProvider: { missing },
-            appIsActiveProvider: { false },
-            backgroundRecoveryReporter: { title, body in
-                notices.append((title, body))
-            }
-        )
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-        #expect(controller.testingSessionState == .listening)
-
-        controller.permissionMonitorTickForTesting()
-        #expect(controller.testingSessionState == .listening)
-        #expect(notices.isEmpty)
-
-        missing = [.microphone]
-        controller.permissionMonitorTickForTesting()
-
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(controller.testingSessionState == .idle)
-        #expect(notices.count == 1)
-        #expect(notices.first?.0 == "YEN Dictation Permissions Revoked")
-    }
-
-    @Test func headlessControllerPermissionRevocationForcesResetDuringStopFinalization() async {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        var missingPermissions: [DictationController.PrivacyDestination] = []
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            privacyDestinationProvider: { missingPermissions },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("stale preview")
-        controller.handleHotkeyUp()
-
-        #expect(controller.testingIsStopping == true)
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == DictationCopy.overlayProcessingLine)
-
-        missingPermissions = [.microphone]
-        controller.refreshPermissionStateForTesting()
-        recognizer.deliverStop(.init(finalText: "stale stop", fallbackText: nil))
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(recognizer.cancelCallCount == 1)
-        #expect(insertedTexts.isEmpty)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
-    @Test func headlessControllerIdlePermissionRefreshDoesNotForceReset() {
-        let recognizer = FakeDictationRecognizer()
-        var missingPermissions: [DictationController.PrivacyDestination] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            privacyDestinationProvider: { missingPermissions }
-        )
-
-        controller.refreshPermissionStateForTesting()
-        missingPermissions = [.microphone]
-        controller.refreshPermissionStateForTesting()
-
-        #expect(recognizer.cancelCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingActiveSessionID == nil)
-    }
-
-    @Test func headlessControllerPermissionRefreshDoesNotDropPostCaptureInsertionTail() async {
-        let recognizer = FakeDictationRecognizer()
-        let translationCoordinator = SequencedTranslationCoordinator(
-            firstResult: "translated tail",
-            laterResults: []
-        )
-        let postProcessor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { text, source, target in
-                    try await translationCoordinator.translate(text: text)
-                }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" }
-        )
-        var missingPermissions: [DictationController.PrivacyDestination] = []
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            translationPostProcessor: postProcessor,
-            privacyDestinationProvider: { missingPermissions },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "tail text", fallbackText: nil))
-        await Task.yield()
-
-        #expect(controller.testingSessionState == .inserting)
-        #expect(insertedTexts.isEmpty)
-
-        missingPermissions = [.microphone]
-        controller.refreshPermissionStateForTesting()
-        await translationCoordinator.resumeFirst()
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(recognizer.cancelCallCount == 0)
-        #expect(insertedTexts == ["translated tail"])
-        #expect(controller.testingSessionState == .idle)
-    }
-
-    @Test func stopWatchdogRequiresActiveStopAndMatchingToken() {
-        #expect(DictationController.shouldForceStopWatchdog(isStopping: true, stopTokenMatches: true) == true)
-        #expect(DictationController.shouldForceStopWatchdog(isStopping: true, stopTokenMatches: false) == false)
-        #expect(DictationController.shouldForceStopWatchdog(isStopping: false, stopTokenMatches: true) == false)
-    }
-
-    @Test func runtimeFailureDoesNotLatchWhenStartupProbeRecovers() {
-        #expect(
-            DictationController.resolvedLocalServiceIssue(
-                persistedIssue: .runtimeFailure,
-                startupIssue: nil
-            ) == nil
-        )
-        #expect(
-            DictationController.resolvedLocalServiceIssue(
-                persistedIssue: .runtimeFailure,
-                startupIssue: .recognizerUnavailable
-            ) == .recognizerUnavailable
-        )
-    }
-
-    @Test func localServiceRecoveryBodyProvidesIssueSpecificGuidance() {
-        #expect(
-            DictationController.localServiceRecoveryBody(for: .recognizerUnavailable)
-                == "Dictation is not available on this Mac for your language. Choose a supported language in System Settings > General > Language & Region."
-        )
-        #expect(
-            DictationController.localServiceRecoveryBody(for: .noAudioInput)
-                == "No audio input device detected. Select a microphone in System Settings > Sound > Input, then try Option + Space again."
-        )
-        #expect(
-            DictationController.localServiceRecoveryBody(for: .runtimeFailure)
-                == "Local speech service failed. Try Option + Space again."
-        )
-    }
-
-    /// Settings and the notification show this text while the menu bar item is
-    /// hidden, which it is unless Open YEN at Login is on.
     @Test(arguments: [
-        DictationController.LocalServiceIssue.recognizerUnavailable,
-        .noAudioInput,
-        .microphoneFailed,
-        .foregroundInstallRequired,
-        .runtimeFailure,
+        ("final text", "live tail", "final text", "final text live tail"),
+        ("final text", "", "final text", nil),
+        ("", "live tail", nil, "live tail"),
+    ] as [(String, String, String?, String?)])
+    func wordsThatCanStillChangeAreNoFinalText(
+        _ finalized: String, _ volatile: String, _ final: String?, _ fallback: String?
+    ) {
+        let result = SpeechAnalyzerRecognizer.makeStopResult(finalizedText: finalized, volatileText: volatile)
+        #expect(result == DictationRecognizerStopResult(finalText: final, fallbackText: fallback))
+    }
+
+    @Test(arguments: [
+        ("hello", "world", "hello world"), ("hello", "!", "hello!"), ("hello,", "world", "hello, world"),
+        ("it", "'s", "it's"), ("你好", "世界", "你好世界"), ("テスト", "です", "テストです"),
     ])
-    func recoveryTextNamesNoMenuBarCommand(issue: DictationController.LocalServiceIssue) {
-        let body = DictationController.localServiceRecoveryBody(for: issue)
-        for command in [
-            issue.openActionTitle,
-            DictationCopy.recheckLocalServiceTitle,
-            DictationCopy.recheckPermissionsTitle,
-        ] {
-            #expect(!body.contains(command), "\(command) is only in the menu bar item")
+    func phrasesJoinWithASpaceOnlyWhereTheLanguageHasOne(_ first: String, _ second: String, _ joined: String) {
+        #expect(SpeechAnalyzerRecognizer.mergeTranscriptFragments(first, second) == joined)
+    }
+
+    // MARK: Insertion
+
+    @Test func aClipboardWithSeveralTypesComesBackWhole() throws {
+        let rich = NSPasteboard.PasteboardType("com.yen.dictation.rich")
+        let list = NSPasteboard.PasteboardType("com.yen.dictation.plist")
+        let item = NSPasteboardItem()
+        item.setString("hello", forType: .string)
+        item.setData(Data([0xDE, 0xAD, 0xBE, 0xEF]), forType: rich)
+        item.setPropertyList(["language": "en", "count": 2], forType: list)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        #expect(pasteboard.writeObjects([item]))
+
+        let snapshot = PasteboardSnapshot.capture(from: pasteboard)
+        pasteboard.clearContents()
+        pasteboard.setString("dictated", forType: .string)
+        snapshot.restore(to: pasteboard)
+
+        let items = try #require(pasteboard.pasteboardItems)
+        #expect(items.count == 1)
+        #expect(items.first?.string(forType: .string) == "hello")
+        #expect(items.first?.data(forType: rich) == Data([0xDE, 0xAD, 0xBE, 0xEF]))
+        #expect(items.first?.propertyList(forType: list) as? NSDictionary == ["language": "en", "count": 2])
+    }
+
+    @Test(arguments: [(copy: nil, expected: "previous"), (copy: "user copied later", expected: "user copied later")])
+    func aRestoreRunsOnceUnlessTheUserCopies(copy: String?, expected: String) {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("previous", forType: .string)
+        var scheduled: [(TimeInterval, ClipboardRestoreScheduler.Action)] = []
+        let scheduler = ClipboardRestoreScheduler(schedule: { scheduled.append(($0, $1)) })
+        let userClipboard = scheduler.userClipboard(on: pasteboard)
+        pasteboard.clearContents()
+        pasteboard.setString("dictated", forType: .string)
+        scheduler.scheduleRestore(of: userClipboard, to: pasteboard, changeCount: pasteboard.changeCount)
+        if let copy {
+            pasteboard.clearContents()
+            pasteboard.setString(copy, forType: .string)
+        }
+
+        #expect(scheduled.map(\.0) == [0.3])
+        scheduled.removeFirst().1()
+        #expect(scheduled.isEmpty)
+        #expect(pasteboard.string(forType: .string) == expected)
+    }
+
+    @Test func aTranscriptGoesOnlyIntoTheWindowAndFieldOfThePress() throws {
+        let focus = Focus()
+        let target = try #require(focus.insertion.captureInsertionTarget())
+        let window = focus.window
+        #expect(focus.insertion.isCapturedInsertionTargetValid(target))
+
+        focus.window = Focus().window
+        #expect(!focus.insertion.isCapturedInsertionTargetValid(target))
+        focus.window = window
+        #expect(window.makeFirstResponder(nil))
+        #expect(!focus.insertion.isCapturedInsertionTargetValid(target))
+        #expect(window.makeFirstResponder(focus.editor))
+        #expect(focus.insertion.isCapturedInsertionTargetValid(target))
+        focus.isYENActive = false
+        #expect(!focus.insertion.isCapturedInsertionTargetValid(target))
+    }
+
+    /// Not every app tells which field has the focus; the app alone must then match.
+    @Test(arguments: [false, true])
+    func aTranscriptGoesOnlyIntoTheAppAndFieldOfThePress(isFieldKnown: Bool) throws {
+        let element = isFieldKnown ? AXUIElementCreateApplication(42) : nil
+        let focus = Focus()
+        focus.isYENActive = false
+        focus.frontmostPID = 42
+        focus.element = element
+        let target = try #require(focus.insertion.captureInsertionTarget())
+        #expect(focus.insertion.isCapturedInsertionTargetValid(target))
+
+        focus.frontmostPID = 7
+        #expect(!focus.insertion.isCapturedInsertionTargetValid(target))
+        focus.frontmostPID = 42
+        focus.isYENActive = true
+        #expect(!focus.insertion.isCapturedInsertionTargetValid(target))
+        focus.isYENActive = false
+        #expect(focus.insertion.isCapturedInsertionTargetValid(target))
+
+        for other in [AXUIElementCreateApplication(99), nil] {
+            focus.element = other
+            #expect(focus.insertion.isCapturedInsertionTargetValid(target) == !isFieldKnown)
         }
     }
 
-    @Test func permissionRowsListAccessibilityMicrophoneAndSpeechInPaneOrder() {
-        let rows = DictationPermissionMenuPolicy.permissionRows(
-            accessibilityTrusted: true,
-            microphoneStatus: .authorized,
-            speechStatus: .authorized
-        )
-        #expect(rows.map(\.destination) == [.accessibility, .microphone, .speechRecognition])
-        #expect(rows.map(\.name) == ["Accessibility", "Microphone", "Speech Recognition"])
-        for row in rows {
-            #expect(row.status == .allowed)
-            #expect(row.statusLabel == "Allowed")
-            #expect(row.action == nil)
-            #expect(row.actionTitle == nil)
-        }
+    @Test func theAppInFrontAtTheReleaseGetsTheTranscript() {
+        let dictation = Dictation()
+        dictation.isYENActive = false
+        dictation.frontmostPID = 7
+        dictation.press()
+        dictation.frontmostPID = 42
+        dictation.release()
+        dictation.frontmostPID = 99
+        #expect(dictation.controller.testingPendingInsertionTargetDescriptor
+            == .syntheticCommandV(frontmostProcessIdentifier: 42))
     }
 
-    @Test func aPermissionNotAskedYetIsRequestedInPlace() {
-        let rows = DictationPermissionMenuPolicy.permissionRows(
-            accessibilityTrusted: true,
-            microphoneStatus: .notDetermined,
-            speechStatus: .notDetermined
-        )
-        for row in rows where row.destination != .accessibility {
-            #expect(row.status == .notAsked)
-            #expect(row.statusLabel == "Not Set")
-            #expect(row.action == .request)
-            #expect(row.actionTitle == "Grant")
-            #expect(row.actionAccessibilityLabel == "Grant \(row.name)")
-        }
+    /// The last check before the key events, which a test never posts.
+    @Test(arguments: [(42, false, true), (99, false, false), (nil, false, false), (42, true, false)] as [(pid_t?, Bool, Bool)])
+    func commandVIsPostedOnlyToTheAppOfThePress(_ frontmost: pid_t?, _ isYENActive: Bool, _ posts: Bool) {
+        #expect(DictationPasteExecutor.shouldPostSyntheticCommandV(
+            capturedFrontmostProcessIdentifier: 42, currentFrontmostProcessIdentifier: frontmost, isYENActive: isYENActive
+        ) == posts)
     }
 
-    @Test func aDeniedOrRestrictedPermissionOpensSystemSettings() {
-        for (microphone, speech) in [
-            (AVAuthorizationStatus.denied, SFSpeechRecognizerAuthorizationStatus.denied),
-            (.restricted, .restricted),
-        ] {
-            let rows = DictationPermissionMenuPolicy.permissionRows(
-                accessibilityTrusted: true,
-                microphoneStatus: microphone,
-                speechStatus: speech
+    /// Phrases that waited for a translation are inserted together. The clipboard then
+    /// holds the first transcript, which is not what the user copied.
+    @Test func phrasesInsertedTogetherGiveTheUsersClipboardBack() throws {
+        let focus = Focus()
+        let target = try #require(focus.insertion.captureInsertionTarget())
+        for phrase in ["first ", "second ", "third"] {
+            #expect(focus.insert(phrase, at: target) == .responderChainPaste)
+        }
+        #expect(focus.editor.string == "first second third")
+        focus.restores.forEach { $0() }
+        #expect(focus.clipboard == "user copy")
+        #expect(focus.failures == 0)
+    }
+
+    @Test func aCopyMadeDuringThePasteIsKept() throws {
+        let focus = Focus()
+        focus.duringPaste = {
+            $0.clearContents()
+            $0.setString("new copy", forType: .string)
+        }
+        let target = try #require(focus.insertion.captureInsertionTarget())
+        #expect(focus.insert("transcript", at: target) == .responderChainPaste)
+        focus.restores.forEach { $0() }
+        #expect(focus.clipboard == "new copy")
+    }
+
+    /// Nobody can prove that the text arrived, so the transcript stays for a manual paste.
+    @Test func aTranscriptWithoutItsTargetStaysOnTheClipboard() throws {
+        let focus = Focus()
+        let field = try #require(focus.insertion.captureInsertionTarget())
+        #expect(focus.window.makeFirstResponder(nil))
+        focus.isYENActive = false
+        focus.frontmostPID = 42
+        let app = try #require(focus.insertion.captureInsertionTarget())
+        #expect(!focus.insertion.restoresClipboard(after: app))
+        focus.frontmostPID = 99
+
+        for (target, text) in [(field, "for the field"), (app, "for the app"), (nil, "for nobody")] {
+            focus.isYENActive = text == "for the field"
+            #expect(focus.insert(text, at: target) == .manualRecoveryRequired)
+            #expect(focus.clipboard == text)
+        }
+        #expect(focus.failures == 3)
+        #expect(focus.snapshots == 0)
+        #expect(focus.restores.isEmpty)
+    }
+
+    @Test func secureInputKeepsTheTranscriptOffTheClipboard() async {
+        let dictation = Dictation(secureInput: true)
+        dictation.pasteboard.setString("user copy", forType: .string)
+        dictation.isYENActive = false
+        dictation.frontmostPID = 42
+        dictation.press()
+        dictation.release()
+        await dictation.finish("private words")
+
+        #expect(dictation.pasteboard.string(forType: .string) == "user copy")
+        #expect(dictation.notices.map(\.title) == ["YEN Dictation Blocked by Secure Input"])
+        #expect(dictation.notices.first?.body.contains("did not write the transcript") == true)
+    }
+
+    // MARK: Translation
+
+    @Test(arguments: [("fr-FR", "fr-FR"), (nil, "en-US"), ("   ", "en-US")] as [(String?, String)])
+    func theSourceLanguageIsTheOneOfTheSession(_ session: String?, _ source: String) {
+        #expect(DictationController.translationSourceLocaleIdentifier(
+            recognizerLocaleIdentifier: session, fallbackLocaleIdentifier: "en-US") == source)
+    }
+
+    /// Whatever stops a translation, the user's own words are inserted.
+    @Test func aTranslationThatFailsGivesTheOriginalText() async {
+        typealias Reason = DictationTranslationResult.FallbackReason
+        struct Failure: Error {}
+        let quick: UInt64 = 20_000_000
+        for (name, processor, reason) in [
+            ("off", FakeTranslationEngine().processor(isOn: { false }), .disabled),
+            ("same language", FakeTranslationEngine().processor(target: "en"), .sameLanguage),
+            ("not installed", FakeTranslationEngine(status: .supported).processor(), .assetsNotReady),
+            ("unsupported", FakeTranslationEngine(status: .unsupported).processor(), .unsupportedPair),
+            ("error", FakeTranslationEngine(output: { _ in throw Failure() }).processor(), .failed),
+            ("empty", FakeTranslationEngine(output: { _ in " \n" }).processor(), .failed),
+            ("slow translation", FakeTranslationEngine(gates: ["hello world": Gate()]).processor(timeout: quick), .timedOut),
+            ("slow check", FakeTranslationEngine(statusGate: Gate()).processor(timeout: quick), .timedOut),
+        ] as [(String, DictationTranslationPostProcessor, Reason)] {
+            let result = await processor.process(finalText: "hello world", sourceLocaleIdentifier: "en-US")
+            #expect(result == .original("hello world", reason), "\(name)")
+        }
+
+        let working = FakeTranslationEngine().processor(target: "fr", timeout: 2_500_000_000)
+        let translated = await working.process(finalText: " hello world ", sourceLocaleIdentifier: "en-US")
+        #expect(translated == .init(text: "en>fr hello world", translated: true, fallbackReason: nil))
+        let nothing = await working.process(finalText: "   ", sourceLocaleIdentifier: "en-US")
+        #expect(nothing == .original("   ", nil))
+    }
+
+    @Test func aMissingTranslationIsRequestedOnlyFromTheForeground() async {
+        typealias Outcome = DictationTranslationAssetPreparationOutcome
+        for (status, target, isActive, outcome) in [
+            (.supported, "es", true, nil), (.supported, "fr", false, .inactiveApp),
+            (.installed, "en-GB", true, .sameLanguage), (.installed, "es", true, .alreadyInstalled),
+            (.unsupported, "fr", true, .unsupportedPair),
+        ] as [(DictationTranslationAvailability, String, Bool, Outcome?)] {
+            let plan = await DictationTranslationAssetPreparer(engine: FakeTranslationEngine(status: status)).preparationPlan(
+                sourceLocaleIdentifier: "en-US", targetLanguageIdentifier: target, isAppActive: { isActive }
             )
-            for row in rows where row.destination != .accessibility {
-                #expect(row.status == .denied)
-                #expect(row.statusLabel == "Not Allowed")
-                #expect(row.action == .openSystemSettings)
-                #expect(row.actionTitle == "Open Settings")
+            switch plan {
+            case .terminal(let found):
+                #expect(found == outcome)
+            case .request(let request):
+                #expect(outcome == nil)
+                #expect(request.sourceLocaleIdentifier == "en")
+                #expect(request.targetLanguageIdentifier == target)
             }
         }
     }
 
-    @Test func untrustedAccessibilityAlwaysOpensSystemSettings() {
-        let rows = DictationPermissionMenuPolicy.permissionRows(
-            accessibilityTrusted: false,
-            microphoneStatus: .notDetermined,
-            speechStatus: .authorized
-        )
-        let accessibility = rows[0]
-        #expect(accessibility.destination == .accessibility)
-        #expect(accessibility.status == .denied)
-        #expect(accessibility.statusLabel == "Not Allowed")
-        #expect(accessibility.action == .openSystemSettings)
-        #expect(accessibility.actionAccessibilityLabel == "Open Accessibility Settings")
-        #expect(DictationPermissionMenuPolicy.row(for: .accessibility, status: .notAsked).action == .openSystemSettings)
-        #expect(rows[1].action == .request)
-        #expect(rows[2].action == nil)
+    // MARK: Overlay
+
+    @Test func liveTextIsAnnouncedOnlyWhenItChangedAndNotTooOften() {
+        #expect(!DictationOverlay.shouldAnnounceTranscript(text: "", previousText: nil, elapsed: 10))
+        #expect(!DictationOverlay.shouldAnnounceTranscript(text: "hi", previousText: nil, elapsed: 10))
+        #expect(!DictationOverlay.shouldAnnounceTranscript(text: "hello", previousText: nil, elapsed: 1.9))
+        #expect(!DictationOverlay.shouldAnnounceTranscript(text: "hello", previousText: "hello", elapsed: 3))
+        #expect(DictationOverlay.shouldAnnounceTranscript(text: "hello world", previousText: "hello", elapsed: 2))
     }
 
-    @Test func settingsReadsDictationPermissionsOnlyWhileThePaneShowsThem() {
-        #expect(SettingsController.readsDictationPermissions(
-            windowVisible: true, selectedPane: .dictation, dictationEnabled: true
-        ))
-        #expect(!SettingsController.readsDictationPermissions(
-            windowVisible: true, selectedPane: .dictation, dictationEnabled: false
-        ))
-        #expect(!SettingsController.readsDictationPermissions(
-            windowVisible: false, selectedPane: .dictation, dictationEnabled: true
-        ))
-        for pane in SettingsPane.allCases where pane != .dictation {
-            #expect(!SettingsController.readsDictationPermissions(
-                windowVisible: true, selectedPane: pane, dictationEnabled: true
-            ))
+    @Test func showingOverlayStartsFreshTranscriptAnnouncementSession() {
+        let overlay = DictationOverlay()
+        var announcements: [String] = []
+        overlay.testAnnouncementHandler = { announcements.append($0) }
+        overlay.show()
+        overlay.update(text: "hello world", announceTranscript: true)
+        overlay.update(text: "hello world", announceTranscript: true)
+        overlay.show()
+        overlay.update(text: "hello world", announceTranscript: true)
+        overlay.hide()
+        #expect(announcements == ["hello world", "hello world"])
+    }
+
+    @Test(arguments: [
+        (NSSize(width: 400, height: 52), NSRect(x: 100, y: 50, width: 1200, height: 800),
+         NSRect(x: 500, y: 790, width: 400, height: 52)),
+        // Too wide, then too tall for the screen.
+        (NSSize(width: 600, height: 60), NSRect(x: 40, y: 20, width: 300, height: 140),
+         NSRect(x: 56, y: 92, width: 268, height: 60)),
+        (NSSize(width: 240, height: 200), NSRect(x: 0, y: 0, width: 320, height: 90),
+         NSRect(x: 40, y: 0, width: 240, height: 82)),
+    ])
+    func theOverlayIsAtTheTopCenterAndInsideTheScreen(_ content: NSSize, _ screen: NSRect, _ frame: NSRect) {
+        #expect(DictationOverlay.overlayFrame(contentSize: content, visibleFrame: screen) == frame)
+    }
+
+    @Test func theOverlayIsOnTheScreenOfThePointer() {
+        let screens = [NSRect(x: 0, y: 0, width: 1440, height: 900), NSRect(x: 1440, y: 0, width: 1512, height: 982)]
+        #expect(DictationOverlay.preferredScreenIndex(
+            mouseLocation: NSPoint(x: 1700, y: 500), screens: screens, mainScreenIndex: 0) == 1)
+        #expect(DictationOverlay.preferredScreenIndex(
+            mouseLocation: NSPoint(x: -400, y: -200), screens: screens, mainScreenIndex: 1) == 1)
+    }
+
+    /// The overlay is over the app that the user dictates into, so it takes no focus and no click.
+    @Test func theOverlayTakesNoFocusAndNoClickOnEverySpace() {
+        let panel = DictationOverlay.makePanel()
+        #expect(panel.styleMask.contains(.nonactivatingPanel))
+        #expect(panel.ignoresMouseEvents)
+        #expect(panel.level == .statusBar)
+        #expect(panel.collectionBehavior.isSuperset(of: [.canJoinAllSpaces, .fullScreenAuxiliary]))
+        #expect(!panel.isReleasedWhenClosed)
+    }
+
+    @Test func theOverlayFollowsReduceMotionAndReduceTransparency() {
+        #expect(DictationOverlay.animationDuration(reduceMotionEnabled: false) > 0)
+        #expect(DictationOverlay.animationDuration(reduceMotionEnabled: true) == 0)
+        for (view, workspace) in [(false, false), (true, false), (false, true)] {
+            #expect(DictationOverlay.shouldUseOpaqueBackground(
+                reduceTransparencyEnabled: view, workspaceReduceTransparencyEnabled: workspace) == (view || workspace))
         }
     }
 
-    @Test func turningDictationOnShowsTheDictationPaneUnlessItIsOnScreen() {
-        #expect(!SettingsController.needsDictationPaneShown(windowVisible: true, selectedPane: .dictation))
-        #expect(SettingsController.needsDictationPaneShown(windowVisible: false, selectedPane: .dictation))
-        for pane in SettingsPane.allCases where pane != .dictation {
-            #expect(SettingsController.needsDictationPaneShown(windowVisible: true, selectedPane: pane))
+    @Test func theOverlayNamesLiveTextAndShowsItsNewestWords() {
+        for status in ["Listening…", "Processing…"] {
+            let shown = DictationOverlay.presentation(for: status)
+            #expect(shown == .init(eyebrowText: nil, bodyText: status))
+            #expect(DictationOverlay.accessibilityPresentation(for: shown) == .init(label: "Dictation", value: status))
         }
+        let short = DictationOverlay.presentation(for: "ship the update")
+        #expect(short == .init(eyebrowText: "Live Transcript Preview", bodyText: "ship the update"))
+        #expect(DictationOverlay.accessibilityPresentation(for: short)
+            == .init(label: "Dictation", value: "Live Transcript Preview: ship the update"))
+
+        // 46 of these words are 275 characters, and 47 would be 281: more than the 280 that fit.
+        let words = (1000..<1100).map { "w\($0)" }
+        #expect(DictationOverlay.presentation(for: words.joined(separator: " ")).bodyText
+            == "…" + words.suffix(46).joined(separator: " "))
     }
 
-    @Test func turningDictationOffInsertsNothingAnEarlierSessionLeftInTranslation() async throws {
-        let translation = SequencedTranslationCoordinator(firstResult: "too late", laterResults: [])
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            translationPostProcessor: DictationTranslationPostProcessor(
-                engine: FakeTranslationEngine(
-                    availabilityResult: .installed,
-                    translateImpl: { text, _, _ in try await translation.translate(text: text) }
-                ),
-                translateOnDictateEnabled: { true },
-                targetLanguageIdentifier: { "es" }
-            ),
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        recognizer.deliverStop(.init(finalText: "first phrase", fallbackText: nil))
-        try await Task.sleep(for: .milliseconds(20))
-        // A short second press leaves the controller idle while the first phrase is still translated.
-        recognizer.autoReady = false
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        #expect(controller.testingSessionState == .idle)
-        #expect(insertedTexts.isEmpty)
-
-        controller.discardSessionWork()
-        await translation.resumeFirst()
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(insertedTexts.isEmpty, "Dictation is off, so no text may appear at the cursor")
-    }
-
-    @Test func turningDictationOffReleasesTheRecognizerIdleAndInMidPhrase() {
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(recognizer: recognizer)
-        controller.discardSessionWork()
-        #expect(recognizer.turnOffCallCount == 1)
-        controller.handleHotkeyDown()
-        #expect(controller.testingSessionState == .listening)
-        controller.discardSessionWork()
-        #expect(controller.testingSessionState == .idle)
-        #expect(recognizer.turnOffCallCount == 2)
-    }
-
-    @Test func permissionActionPlansMatchPermissionState() {
-        #expect(
-            DictationController.permissionSettingsActionPlan(
-                for: .accessibility,
-                speechStatus: .notDetermined,
-                microphoneStatus: .notDetermined
-            ) == .promptAccessibilityThenOpenPrivacySettings
-        )
-        #expect(
-            DictationController.permissionSettingsActionPlan(
-                for: .speechRecognition,
-                speechStatus: .notDetermined,
-                microphoneStatus: .authorized
-            ) == .requestSpeechRecognitionAuthorization
-        )
-        #expect(
-            DictationController.permissionSettingsActionPlan(
-                for: .speechRecognition,
-                speechStatus: .restricted,
-                microphoneStatus: .authorized
-            ) == .openPrivacySettings
-        )
-        #expect(
-            DictationController.permissionSettingsActionPlan(
-                for: .microphone,
-                speechStatus: .authorized,
-                microphoneStatus: .notDetermined
-            ) == .requestMicrophoneAccess
-        )
-        #expect(
-            DictationController.permissionSettingsActionPlan(
-                for: .microphone,
-                speechStatus: .authorized,
-                microphoneStatus: .denied
-            ) == .openPrivacySettings
-        )
-    }
-
-    @Test func permissionActionFollowUpPoliciesOnlyOpenSettingsForFailedAuth() {
-        #expect(
-            !DictationController.shouldOpenPrivacySettingsAfterSpeechAuthorization(.authorized)
-        )
-        #expect(
-            DictationController.shouldOpenPrivacySettingsAfterSpeechAuthorization(.denied)
-        )
-        #expect(
-            DictationController.shouldOpenPrivacySettingsAfterSpeechAuthorization(.restricted)
-        )
-        #expect(
-            !DictationController.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(true)
-        )
-        #expect(
-            DictationController.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(false)
-        )
-    }
-
-    @Test func translateOnDictateDisabledPassthroughsOriginalText() async {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(availabilityResult: .installed, translateImpl: { text, _, _ in text }),
-            translateOnDictateEnabled: { false },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 50_000_000
-        )
-
-        let result = await processor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(result.text == "hello world")
-        #expect(result.translated == false)
-        #expect(result.fallbackReason == .disabled)
-    }
-
-    @Test func translateOnDictateUsesTranslatedTextWhenSuccessful() async {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: fakeTranslateToHolaMundo
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 0
-        )
-
-        let result = await processor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(result.text == "hola mundo")
-        #expect(result.translated == true)
-        #expect(result.fallbackReason == nil)
-    }
-
-    @Test func translateOnDictateBuildsTranslationPlanWhenFeatureIsEnabled() {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: fakeTranslateToHolaMundo
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 0
-        )
-
-        let plan = processor.processingPlan(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(plan == .translate("hello world", source: "en", target: "es"))
-    }
-
-    @Test func translateOnDictateSkipsWhenSourceAndTargetMatch() async {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { _, _, _ in "never-used" }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "en" },
-            translationTimeoutNanoseconds: 1_000_000_000
-        )
-
-        let result = await processor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(result.text == "hello world")
-        #expect(result.translated == false)
-        #expect(result.fallbackReason == .sameLanguage)
-    }
-
-    @Test func translateOnDictateFallsBackOnFailureAndTimeout() async {
-        struct ExpectedFailure: Error {}
-
-        let failedProcessor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { _, _, _ in throw ExpectedFailure() }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 1_000_000_000
-        )
-
-        let failedResult = await failedProcessor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-        #expect(failedResult.text == "hello world")
-        #expect(failedResult.translated == false)
-        #expect(
-            failedResult.fallbackReason == .failed ||
-            failedResult.fallbackReason == .timedOut
-        )
-
-        let timedOutProcessor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { text, _, _ in
-                    try await Task.sleep(nanoseconds: 200_000_000)
-                    return "\(text)-translated"
-                }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 20_000_000
-        )
-
-        let timeoutResult = await timedOutProcessor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-        #expect(timeoutResult.text == "hello world")
-        #expect(timeoutResult.translated == false)
-        #expect(timeoutResult.fallbackReason == .timedOut)
-    }
-
-    @Test func translateOnDictateTimesOutWhenAvailabilityCheckStalls() async {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityImpl: { _, _ in
-                    do {
-                        try await Task.sleep(nanoseconds: 200_000_000)
-                    } catch {
-                        return .installed
-                    }
-                    return .installed
-                },
-                translateImpl: { _, _, _ in "never-used" }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 20_000_000
-        )
-
-        let result = await processor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(result.text == "hello world")
-        #expect(result.translated == false)
-        #expect(result.fallbackReason == .timedOut)
-    }
-
-    @Test func translateOnDictateFallsBackWhenLanguagePairUnsupported() async {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .unsupported,
-                translateImpl: { _, _, _ in "never-used" }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "fr" },
-            translationTimeoutNanoseconds: 1_000_000_000
-        )
-
-        let result = await processor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(result.text == "hello world")
-        #expect(result.translated == false)
-        #expect(result.fallbackReason == .unsupportedPair)
-    }
-
-    @Test func translateOnDictateFallsBackWhenAssetsNotInstalledYet() async {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .supported,
-                translateImpl: { _, _, _ in "never-used" }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "fr" },
-            translationTimeoutNanoseconds: 1_000_000_000
-        )
-
-        let result = await processor.process(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(result.text == "hello world")
-        #expect(result.translated == false)
-        #expect(result.fallbackReason == .assetsNotReady)
-    }
-
-    @Test func translateOnDictatePassthroughsWhitespaceTranscript() async {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { _, _, _ in "never-used" }
-            ),
-            translateOnDictateEnabled: { true },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 1_000_000_000
-        )
-
-        let result = await processor.process(
-            finalText: "   ",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(result.text == "   ")
-        #expect(result.translated == false)
-        #expect(result.fallbackReason == nil)
-    }
-
-    @Test func translationAssetPreparerBuildsViewScopedPreparationRequestsOnlyForForegroundPairs() async {
-        let preparer = DictationTranslationAssetPreparer(
-            engine: FakeTranslationEngine(
-                availabilityResult: .supported,
-                translateImpl: { _, _, _ in "never-used" }
-            )
-        )
-
-        let foregroundPlan = await preparer.preparationPlan(
-            sourceLocaleIdentifier: "en-US",
-            targetLanguageIdentifier: "es",
-            isAppActive: { true }
-        )
-        let inactivePlan = await preparer.preparationPlan(
-            sourceLocaleIdentifier: "en-US",
-            targetLanguageIdentifier: "fr",
-            isAppActive: { false }
-        )
-
-        switch foregroundPlan {
-        case .request(let request):
-            #expect(request.sourceLocaleIdentifier == "en")
-            #expect(request.targetLanguageIdentifier == "es")
-        case .terminal(let outcome):
-            Issue.record("Expected a preparation request, got terminal outcome: \(outcome)")
+    @Test func theAudioMeterShowsAValidLevelUntilTheMicrophoneCloses() {
+        let overlay = DictationOverlay()
+        for (level, shown) in [(-0.5, 0), (0.42, 0.42), (2, 1), (.nan, 0)] as [(Float, Float)] {
+            overlay.updateAudioLevel(level)
+            #expect(overlay.testingAudioLevel == shown)
         }
-
-        #expect(inactivePlan == .terminal(.inactiveApp))
+        overlay.updateAudioLevel(0.65)
+        for text in ["", "Listening…", "live text"] {
+            overlay.update(text: text)
+            #expect(overlay.testingAudioLevel == 0.65)
+        }
+        overlay.update(text: "Processing…")
+        #expect(overlay.testingAudioLevel == 0)
     }
 
-    @Test func translationAssetPreparerReturnsTerminalOutcomesForNonRequestableCases() async {
-        let installedPreparer = DictationTranslationAssetPreparer(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { _, _, _ in "never-used" }
-            )
-        )
-        let unsupportedPreparer = DictationTranslationAssetPreparer(
-            engine: FakeTranslationEngine(
-                availabilityResult: .unsupported,
-                translateImpl: { _, _, _ in "never-used" }
-            )
-        )
-
-        let sameLanguagePlan = await installedPreparer.preparationPlan(
-            sourceLocaleIdentifier: "en-US",
-            targetLanguageIdentifier: "en-GB",
-            isAppActive: { true }
-        )
-        let installedPlan = await installedPreparer.preparationPlan(
-            sourceLocaleIdentifier: "en-US",
-            targetLanguageIdentifier: "es",
-            isAppActive: { true }
-        )
-        let unsupportedPlan = await unsupportedPreparer.preparationPlan(
-            sourceLocaleIdentifier: "en-US",
-            targetLanguageIdentifier: "fr",
-            isAppActive: { true }
-        )
-
-        #expect(sameLanguagePlan == .terminal(.sameLanguage))
-        #expect(installedPlan == .terminal(.alreadyInstalled))
-        #expect(unsupportedPlan == .terminal(.unsupportedPair))
-    }
-
-    // MARK: - Opt-in preference
-
-    @Test func dictationIsOffUntilTheStoredChoiceIsTrue() throws {
-        let suiteName = "com.yenchat.yen.tests.dictation-enablement"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        #expect(!DictationEnablement.isOn(in: defaults))
-        defaults.set(false, forKey: DictationEnablement.preferenceKey)
-        #expect(!DictationEnablement.isOn(in: defaults))
-        defaults.set(true, forKey: DictationEnablement.preferenceKey)
-        #expect(DictationEnablement.isOn(in: defaults))
-        defaults.set("NO", forKey: DictationEnablement.preferenceKey)
-        #expect(!DictationEnablement.isOn(in: defaults))
-        defaults.set("YES", forKey: DictationEnablement.preferenceKey)
-        #expect(DictationEnablement.isOn(in: defaults))
+    @Test(arguments: [0, 1] as [Float])
+    func theAudioLevelRunsFromSilenceToFullScale(_ sample: Float) throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32))
+        buffer.frameLength = 32
+        let samples = try #require(buffer.floatChannelData?[0])
+        for index in 0..<32 { samples[index] = sample }
+        #expect(DictationAudioEngineTap.normalizedAudioLevel(buffer: buffer) == sample)
     }
 }
