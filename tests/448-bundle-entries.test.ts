@@ -136,3 +136,21 @@ describe("the list", () => {
 		expect(new Set(listed).size).toBe(listed.length);
 	});
 });
+
+describe("the release gate runs the check", () => {
+	test("05-detect-failures fails on it, and on a pass without a count, before the release artifacts", () => {
+		const s = readFileSync(join(REPO, "scripts/05-detect-failures.sh"), "utf8");
+		expect(s).toContain('source "$REPO_ROOT/scripts/lib/bundle-entries.sh"');
+		const call = s.search(
+			/if ! BUNDLE_ENTRIES_OUT=\$\(verify_bundle_entries "\$BUILT_APP" 2>&1\); then\n\s*fail /,
+		);
+		expect(call).toBeGreaterThan(s.indexOf("# Check 1: Build Artifacts"));
+		expect(call).toBeLessThan(s.indexOf("# Release artifacts"));
+		expect(s).toMatch(
+			/\[ -n "\$BUNDLE_ENTRIES_RECEIPT" \] \|\| fail "Bundle entry check passed but printed no count"/,
+		);
+		expect(s).toMatch(
+			/^gate_unit_ran build-artifacts ".*\$\{BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked\}.*"$/m,
+		);
+	});
+});

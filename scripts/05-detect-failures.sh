@@ -17,6 +17,7 @@ source "$REPO_ROOT/scripts/lib/required-app-bins.sh"
 source "$REPO_ROOT/scripts/lib/signing-constants.sh"
 source "$REPO_ROOT/scripts/lib/signature-utils.sh"
 source "$REPO_ROOT/scripts/lib/bundle-arch-policy.sh"
+source "$REPO_ROOT/scripts/lib/bundle-entries.sh"
 source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 source "$REPO_ROOT/scripts/lib/bundled-script-tools.sh"
 source "$REPO_ROOT/scripts/lib/shell-integration-files.sh"
@@ -799,6 +800,17 @@ NESTED_IDS
         REQUIRED_RESOURCES_RECEIPT=$(printf '%s\n' "$REQUIRED_RESOURCES_OUT" | sed -n 's/^Verified required resources: \([0-9][0-9]*\) paths in [0-9][0-9]* classes\.$/required_resources=\1/p')
         [ -n "$REQUIRED_RESOURCES_RECEIPT" ] || fail "Required bundle resource check passed but printed no count"
     fi
+
+    # Nothing ships that nobody listed (scripts/lib/bundle-entries.txt).
+    if ! BUNDLE_ENTRIES_OUT=$(verify_bundle_entries "$BUILT_APP" 2>&1); then
+        fail "Bundle entry check failed"
+        while IFS= read -r entry_line; do
+            fail "${entry_line#ERROR: }"
+        done <<< "$BUNDLE_ENTRIES_OUT"
+    else
+        BUNDLE_ENTRIES_RECEIPT=$(printf '%s\n' "$BUNDLE_ENTRIES_OUT" | sed -n 's/^Verified bundle entries: \([0-9][0-9]*\) top-level entries and [0-9][0-9]* executable files\.$/bundle_entries=\1/p')
+        [ -n "$BUNDLE_ENTRIES_RECEIPT" ] || fail "Bundle entry check passed but printed no count"
+    fi
     # Shell integration: zsh and bash are the engine build's scripts for this
     # brand, byte for byte, beside YEN's addenda; fish, elvish and nushell are
     # the engine's under YEN names.
@@ -1025,7 +1037,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================
