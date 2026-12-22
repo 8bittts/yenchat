@@ -43,12 +43,7 @@ extension ScratchpadController {
         eventWindowIsPanel: Bool,
         eventWindowFirstResponder: NSResponder?
     ) -> Bool {
-        eventWindowIsPanel || !isActiveFieldEditor(eventWindowFirstResponder)
-    }
-
-    private nonisolated static func isActiveFieldEditor(_ responder: NSResponder?) -> Bool {
-        guard let textView = responder as? NSTextView else { return false }
-        return MainActor.assumeIsolated { textView.isFieldEditor }
+        eventWindowIsPanel || eventWindowFirstResponder?.editsTextField != true
     }
 
     func handleScratchpadCommandKey(_ event: NSEvent, in panel: NSPanel) -> Bool {

@@ -65,8 +65,7 @@ enum SplitPaneLabelFocus {
     @MainActor
     static func responder(_ firstResponder: NSResponder?) -> Responder {
         if firstResponder is YEN.SurfaceView { return .surface }
-        if let textView = firstResponder as? NSTextView, textView.isFieldEditor { return .textInput }
-        if firstResponder is NSTextField { return .textInput }
+        if firstResponder is NSTextField || firstResponder?.editsTextField == true { return .textInput }
         return .other
     }
 

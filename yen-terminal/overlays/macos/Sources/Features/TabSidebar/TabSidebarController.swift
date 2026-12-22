@@ -845,15 +845,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         panelFirstResponder: NSResponder?,
         activeTerminalFirstResponder: NSResponder?
     ) -> Bool {
-        !hasActiveFieldEditor(firstResponder: panelFirstResponder) &&
-        !hasActiveFieldEditor(firstResponder: activeTerminalFirstResponder)
-    }
-
-    private nonisolated static func hasActiveFieldEditor(firstResponder: NSResponder?) -> Bool {
-        guard let textView = firstResponder as? NSTextView else { return false }
-        return MainActor.assumeIsolated {
-            textView.isFieldEditor
-        }
+        panelFirstResponder?.editsTextField != true && activeTerminalFirstResponder?.editsTextField != true
     }
 
     private func removeEscapeMonitor() {

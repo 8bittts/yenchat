@@ -62,6 +62,7 @@ test("a pane's views run for what they draw and for nothing else", () => {
 			`${overlay}/Features/Terminal/WindowBorderEffectsView.swift`,
 			`${overlay}/Features/Terminal/WindowBorderRenderingPolicy.swift`,
 			`${overlay}/Helpers/InlineRenameField.swift`,
+			`${overlay}/Helpers/NSResponder+FieldEditor.swift`,
 			`${overlay}/Helpers/String+Trimmed.swift`,
 			`${overlay}/Helpers/YENBrandColor.swift`,
 			`${overlay}/Helpers/YENDesignTokens.swift`,
