@@ -73,7 +73,6 @@ source "$REPO_ROOT/scripts/lib/host-app.sh"
 ## privileged-surface-utils.sh — no longer needed here (promoted to 03-verify-components.sh)
 
 FAILED=0
-CHECKS=0
 DETAILS=""
 PARALLEL_GATE_DIR=""
 PARALLEL_GATE_OUTCOME=""
@@ -1058,23 +1057,14 @@ if [ -f "$RELEASE_DMG" ] && [ "$DMG_LAYOUT_GATE_MODE" != "off" ]; then
             DETAILS="$DETAILS\n    ! DMG layout gate script missing (report mode)"
         fi
     else
+        DMG_LAYOUT_COMMAND=("$DMG_LAYOUT_VERIFY_SCRIPT" --dmg "$RELEASE_DMG")
+        DMG_LAYOUT_VERIFY_DESC="full"
         if [ "$DMG_LAYOUT_SKIP_FINDER_CHECK" = "1" ]; then
-            DMG_LAYOUT_VERIFY_DESC="structure-only (--skip-finder-check)"
-            if DMG_LAYOUT_OUTPUT=$("$DMG_LAYOUT_VERIFY_SCRIPT" --dmg "$RELEASE_DMG" --skip-finder-check 2>&1); then
-                DMG_LAYOUT_STATUS=0
-            else
-                DMG_LAYOUT_STATUS=$?
-            fi
-        else
-            DMG_LAYOUT_VERIFY_DESC="full Finder geometry"
-            if DMG_LAYOUT_OUTPUT=$("$DMG_LAYOUT_VERIFY_SCRIPT" --dmg "$RELEASE_DMG" 2>&1); then
-                DMG_LAYOUT_STATUS=0
-            else
-                DMG_LAYOUT_STATUS=$?
-            fi
+            DMG_LAYOUT_COMMAND+=(--skip-finder-check)
+            DMG_LAYOUT_VERIFY_DESC="structure-only"
         fi
-        if [ "$DMG_LAYOUT_STATUS" -eq 0 ]; then
-            :
+        if DMG_LAYOUT_OUTPUT=$("${DMG_LAYOUT_COMMAND[@]}" 2>&1); then
+            DMG_LAYOUT_RECEIPT="dmg_layout=$DMG_LAYOUT_VERIFY_DESC"
         else
             DMG_LAYOUT_SUMMARY=$(summarize_output "$DMG_LAYOUT_OUTPUT")
             if [ "$DMG_LAYOUT_GATE_MODE" = "enforce" ]; then
@@ -1108,11 +1098,12 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${DMG_LAYOUT_RECEIPT:-dmg_layout=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================
 
+SIGNED_TOOLS=0
 if [ -d "$BUILT_APP" ]; then
     CODESIGN_OUTPUT=$(codesign -d --verbose=2 "$BUILT_APP" 2>&1 || echo "")
     grep -q "flags=.*runtime" <<< "$CODESIGN_OUTPUT" || fail "Hardened runtime not enabled"
@@ -1137,7 +1128,11 @@ if [ -d "$BUILT_APP" ]; then
         BIN_REL_PATH=$(required_app_bin_path "$bin_name")
         BIN_PATH="$BUILT_APP/Contents/Resources/bin/$BIN_REL_PATH"
         [ -f "$BIN_PATH" ] || { fail "Bundled binary missing for signature verification: $BIN_REL_PATH"; continue; }
-        codesign --verify --strict "$BIN_PATH" 2>&1 >/dev/null || fail "Bundled binary signature invalid: $bin_name"
+        if codesign --verify --strict "$BIN_PATH" >/dev/null 2>&1; then
+            SIGNED_TOOLS=$((SIGNED_TOOLS + 1))
+        else
+            fail "Bundled binary signature invalid: $bin_name"
+        fi
     done
 
     # Detect unexpected Mach-O binaries not in REQUIRED_APP_BINS
@@ -1164,7 +1159,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran security "${IMAGE_APP_RECEIPT:-image_app=unchecked} signed_payloads=$(codesign -dv "$BUILT_APP" 2>&1 | grep -c . || true) checks=4"
+gate_unit_ran security "${IMAGE_APP_RECEIPT:-image_app=unchecked} signed_tools=$SIGNED_TOOLS"
 
 # Check 3: Critical Files
 # ============================================================================

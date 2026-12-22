@@ -2,7 +2,14 @@
 // Its output goes into release logs, so a finding names the file and the place
 // and never the value; and a scan that read nothing is not a pass.
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
@@ -14,6 +21,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// A shell of its own per case passes 5 s beside other work.
+setDefaultTimeout(60_000);
 
 const repoRoot = join(import.meta.dir, "..");
 const gate = readFileSync(
