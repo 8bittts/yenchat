@@ -5,7 +5,9 @@ import { join, relative } from "node:path";
 // YEN asks macOS for Accessibility in one place: the shared permission
 // action behind the Settings rows. The global key tap is installed only
 // through `GlobalKeyTapPolicy`, which needs a grant the user already gave,
-// so launch and a config reload show no prompt and open no window.
+// so launch and a config reload show no prompt and open no window. The default
+// Quick Terminal shortcut is local for the same reason: a default with the
+// engine's `global` flag would need that tap in every install.
 
 const repoRoot = process.cwd();
 const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");
@@ -51,6 +53,14 @@ function hits(pattern: string): string[] {
 	});
 }
 
+function quickTerminalBlock(source: string): string {
+	const start = source.indexOf("// Toggle quick terminal (YEN default");
+	expect(start).toBeGreaterThanOrEqual(0);
+	const end = source.indexOf(");", start);
+	expect(end).toBeGreaterThan(start);
+	return source.slice(start, end + 2);
+}
+
 describe("one Accessibility prompt and a policy-gated key tap", () => {
 	test("the global key tap is enabled only through GlobalKeyTapPolicy", () => {
 		expect(hits("GlobalEventTap.shared.enable()")).toEqual([delegatePath]);
@@ -58,6 +68,7 @@ describe("one Accessibility prompt and a policy-gated key tap", () => {
 			read(delegatePath),
 			"private func updateGlobalEventTap()",
 		);
+		expect(update).toContain("isAccessibilityTrusted: AXIsProcessTrusted()");
 		expect(update).toMatch(
 			/if GlobalKeyTapPolicy\.shouldEnable\([\s\S]*?\n\s*\) \{\s*GlobalEventTap\.shared\.enable\(\)/,
 		);
@@ -117,5 +128,26 @@ describe("one Accessibility prompt and a policy-gated key tap", () => {
 		);
 		expect(reload).not.toContain("performAccessibilityPermissionAction");
 		expect(reload).not.toContain("show(pane:");
+	});
+
+	test("the engine default binds Ctrl+backquote without the global flag", () => {
+		const block = quickTerminalBlock(
+			readFileSync(
+				join(repoRoot, "scripts/lib/engine-prep/patches/default-keybinds.new"),
+				"utf8",
+			),
+		);
+		expect(block).toContain("try self.set.put(");
+		expect(block).toContain(
+			".{ .key = .{ .physical = .backquote }, .mods = .{ .ctrl = true } },",
+		);
+		expect(block).toContain(".{ .toggle_quick_terminal = {} },");
+		expect(block).not.toContain("putFlags");
+		expect(block).not.toContain(".global = true");
+	});
+	test("a grant given while YEN runs takes effect the next time YEN is active", () => {
+		expect(
+			body(read(delegatePath), "func applicationDidBecomeActive("),
+		).toContain("updateGlobalEventTap()");
 	});
 });
