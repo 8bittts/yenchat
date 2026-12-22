@@ -369,6 +369,26 @@ describe("web client UI smoke", () => {
 		expect(row("Aura Color")).toBeNull();
 	});
 
+	test("Split preview draws each group's name as a row label, not as a legend", async () => {
+		// Safari paints a visible legend on the top line of its fieldset, even when
+		// the legend floats, and the choices then drop to a second line.
+		await render(<HomeClient version="2.000" />);
+		const groups = Array.from(document.querySelectorAll("#splits fieldset"));
+		expect(groups).toHaveLength(5);
+		for (const group of groups) {
+			const legend = group.querySelector("legend");
+			expect(legend?.textContent).toBeTruthy();
+			expect(legend?.classList.contains("sr-only")).toBe(true);
+		}
+		const rows = groups.filter((el) => el.classList.contains("ph-setting"));
+		expect(rows).toHaveLength(4);
+		for (const row of rows) {
+			const label = row.querySelector(":scope > span");
+			expect(label?.textContent).toBe(row.querySelector("legend")?.textContent);
+			expect(label?.getAttribute("aria-hidden")).toBe("true");
+		}
+	});
+
 	test("static page trees stay Server Components", () => {
 		// These pages carry no hooks, handlers, or browser APIs. Marking any of
 		// them "use client" ships its whole static tree to the browser a second time
