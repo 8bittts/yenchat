@@ -196,8 +196,9 @@ Updates is the first section of General and the only update window; `UpdateContr
 - One row shows the state and one action: Check Now, Download, Cancel, Restart to Update or Try Again.
   A failure shows its reason as a caution line above the action.
 - While an update is known, the section shows its release notes and All Release Notes….
-- A known update shows a capsule at the start of the titlebar (`UpdateTitlebarStatus`) and a badge on Check for Updates…; both open this section.
-  A window without titlebar tabs, or in full screen, shows nothing over its content.
+- A known update shows a capsule in the titlebar and a badge on Check for Updates…; both open this section.
+  The capsule is at the start of a titlebar with tabs in it (`UpdateTitlebarStatus`), and at the end of a `native` or `transparent` one (`UpdatePill`).
+  A hidden titlebar shows only the badge, as does a window with titlebar tabs in full screen, and no window shows the update over its content.
 - Check for Updates… with nothing new shows a 2-second notice in the titlebar, or in the menu bar with no window open, and keeps focus; a found update or a failure opens the section.
 - The command palette offers the action that fits the state: Download Update, Restart to Update or Cancel Update.
 
