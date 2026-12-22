@@ -94,6 +94,8 @@ struct ServiceNotificationResponseRoutingTests {
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 60"
         let pane = YEN.SurfaceView(app, baseConfig: config)
+        // A new pane counts as focused until it is told otherwise.
+        pane.focusDidChange(false)
 
         YEN.App.showDesktopNotification(pane, title: "Build", body: "Done")
         #expect(pane.notificationIdentifiers.count == 1)
