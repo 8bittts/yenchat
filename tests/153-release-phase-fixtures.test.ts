@@ -80,7 +80,7 @@ function shell(root: string, script: string, args: string[] = []) {
 		},
 	});
 }
-function installOrchestrator(root: string) {
+function installOrchestrator(root: string, local = true) {
 	copy(root, "yen-terminal/customizations/build-release.sh");
 	copy(root, "scripts/lib/phase-timing.sh");
 	copy(root, "scripts/lib/zig-sdk-workaround.sh");
@@ -100,7 +100,7 @@ acquire_yen_process_lock() { mkdir -p "$1"; printf -v "$2" true; echo process-ac
 			join(root, "scripts/lib/build-release-phases", name),
 			`
 test "$BUILD_ONLY" = true
-test "$LOCAL_BUILD" = true
+test "$LOCAL_BUILD" = ${local}
 test "$(pwd)" = "$REPO_ROOT/yen-terminal"
 test "\u0024{sequence:-0}" = ${index}
 sequence=${index + 1}
@@ -306,9 +306,20 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			}
 		}));
 
+	/** Lines that each whole log of a clean app build holds. */
+	const compiled =
+		"SwiftCompile normal arm64 /src/A.swift (in target 'YEN' from project 'YEN')";
+	const extracted =
+		"ExtractAppIntentsMetadata (in target 'YEN' from project 'YEN')";
+	const ended = "** BUILD SUCCEEDED **";
+
 	/** Run the build phase of a real build-release.sh whose app build leaves this log; null leaves none. */
-	function buildWithLog(root: string, log: string | null) {
-		installOrchestrator(root);
+	function buildWithLog(
+		root: string,
+		log: string | null,
+		mode: "--build-only" | "--local" = "--build-only",
+	) {
+		installOrchestrator(root, mode === "--local");
 		const phase = (name: string) =>
 			join(root, "scripts/lib/build-release-phases", name);
 		write(
@@ -343,14 +354,14 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 		if (log !== null) write(join(root, "build.log"), log);
 		return shell(
 			root,
-			"bash yen-terminal/customizations/build-release.sh --local",
+			`bash yen-terminal/customizations/build-release.sh ${mode}`,
 		);
 	}
 	test("the build goes on after an app log without a warning that the gates name", () =>
 		fixture((root) => {
 			const result = buildWithLog(
 				root,
-				"/src/A.swift:1:2: warning: 'onChange' was deprecated in macOS 14.0\n** BUILD SUCCEEDED **\n",
+				`${compiled}\n/src/A.swift:1:2: warning: 'onChange' was deprecated in macOS 14.0\n${extracted}\n${ended}\n`,
 			);
 			expect(result.stdout).toContain(
 				"macOS concurrency diagnostics gate passed",
@@ -377,13 +388,57 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 		],
 	])("one warning stops the build: %s: %s", (gate, warning) =>
 		fixture((root) => {
-			const result = buildWithLog(root, `ok\n${warning}\nok\n`);
+			const result = buildWithLog(
+				root,
+				`${compiled}\n${warning}\n${extracted}\n${ended}\n`,
+			);
 			expect(result.stdout).toContain(`    ${warning}\n`);
 			expect(result.stdout).toContain(`ERROR: ${gate} gate failed`);
 			expect(result.stdout).not.toContain("phase=05-verify.sh");
 			expect(result.status).toBe(1);
 		}),
 	);
+
+	const noEnd = "build log does not end in a finished build: ";
+	test.each([
+		["empty", [], "macOS concurrency", noEnd],
+		[
+			"cut off before its end",
+			[compiled, extracted],
+			"macOS concurrency",
+			noEnd,
+		],
+		[
+			"without a compile step of the app",
+			[compiled.replace("target 'YEN'", "target 'Other'"), extracted, ended],
+			"macOS concurrency",
+			"build log shows no SwiftCompile step of the app: ",
+		],
+		[
+			"without the App Intents step of the app",
+			[compiled, ended],
+			"App Intents build",
+			"build log shows no ExtractAppIntentsMetadata step of the app: ",
+		],
+	])("an app log that is %s stops the build", (_, lines, gate, finding) =>
+		fixture((root) => {
+			const result = buildWithLog(root, lines.map((l) => `${l}\n`).join(""));
+			expect(result.stdout).toContain(`    ${finding}`);
+			expect(result.stdout).toContain(`ERROR: ${gate} diagnostics gate failed`);
+			expect(result.stdout).not.toContain("phase=05-verify.sh");
+			expect(result.status).toBe(1);
+		}),
+	);
+
+	test("a local build that had nothing to compile goes on, and still needs its end", () =>
+		fixture((root) => {
+			const unchanged = buildWithLog(root, `${ended}\n`, "--local");
+			expect(unchanged.stdout).toContain("phase=06-package.sh");
+			expect(unchanged.status, unchanged.stderr).toBe(0);
+			const empty = buildWithLog(root, "", "--local");
+			expect(empty.stdout).toContain(noEnd);
+			expect(empty.status).toBe(1);
+		}));
 
 	test("a build that left no app log stops", () =>
 		fixture((root) => {
