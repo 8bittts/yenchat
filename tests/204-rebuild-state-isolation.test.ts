@@ -116,7 +116,6 @@ describe("a native lane does not fail on its own Debug domain", () => {
 		expect(source).toContain(
 			"own_state:{roots:NATIVE_LANE_OWN_ROOTS,changed:ownChanged}",
 		);
-		expect(source).toContain("if(changed.length>0){");
 	});
 });
 

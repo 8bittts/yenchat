@@ -409,7 +409,8 @@ A cited test title that is gone, a suite in no lane and a run that does not exis
 Run `124` after every other generator that writes one of these sets.
 
 After a lane run on the build that ships, give `124` the captures of both lanes: each suite that passed ends its waits.
-A lane ends its own wait when it ran on the candidate's sources and each test passed or says why it was skipped; the row names the skipped tests.
+`124` refuses a capture of a run that failed or that ran on other sources, and the record proves a row only while its sources are the candidate's.
+A lane ends its own wait when each test passed or says why it was skipped; the row names the skipped tests.
 
 ```bash
 bun scripts/rebuild/124-row-waits.ts --native <dir>/capture.json,<dir 2>/capture.json --commit <sha>
@@ -514,7 +515,8 @@ bun scripts/rebuild/124-row-waits.ts
 
 `lib/native-lanes.ts` names the native test lanes and the script that defines each one, and the lanes build and test the tracked host.
 `50` runs one lane on a prebuilt test bundle and reads each test's result from the result bundle, never from the log.
-It fails when a test fails, when no test passes, or when `xcodebuild` exits with an error, and it names each skipped test.
+It takes only `54`'s build of this tree's sources, by the stamp in the work folder.
+It fails when a test fails, when no test passes, when a listed suite runs no test, or when `xcodebuild` exits with an error, and it names each skipped test.
 A lane opens windows in the Debug test host, so it needs `--dedicated-session` and the operator's screen; `--listing` launches nothing.
 
 ```bash

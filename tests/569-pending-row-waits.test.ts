@@ -357,7 +357,6 @@ describe("the outcome of a ruling", () => {
 				nativeRecord("a".repeat(40), INPUTS, [
 					capture(result, "native-fast", reason),
 				]),
-				INPUTS,
 			);
 
 		test("ends when each test passed or says why it was skipped, and names those", () => {
@@ -367,18 +366,15 @@ describe("the outcome of a ruling", () => {
 			expect(done[LANE]?.by).toContain("BTests/holds()");
 		});
 
-		test("does not end on a failure, an unexplained skip, other sources or no record", () => {
+		test("does not end on a failure, an unexplained skip or no record", () => {
 			expect(ends("failed", "it broke")).toEqual({});
 			expect(ends("skipped")).toEqual({});
-			const passed = nativeRecord("a".repeat(40), INPUTS, [capture("passed")]);
-			expect(laneEnds(passed, "sha256:other")).toEqual({});
-			expect(laneEnds(null, INPUTS)).toEqual({});
+			expect(laneEnds(null)).toEqual({});
 			expect(
 				laneEnds(
 					nativeRecord("a".repeat(40), INPUTS, [
 						{ lane: "native-fast", tests: [] },
 					]),
-					INPUTS,
 				),
 			).toEqual({});
 		});

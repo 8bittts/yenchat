@@ -11,8 +11,8 @@
 // `RULINGS` holds the rows that no guest generator judges: this table gives
 // their status. A row passes when each named test title is in its file and no
 // wait is left; `bun run test` runs those tests. A suite wait ends when the
-// committed lane record lists the suite as passed, a lane's own wait when the
-// lane did (`laneEnds`), and the wait for a release gate when its record stands
+// committed lane record is of the candidate's sources and lists the suite as
+// passed, a lane's own wait when the lane did (`laneEnds`), and the wait for a release gate when its record stands
 // (`release-gates.ts`), and so for a check on a screen (`window-checks.ts`).
 // `runWaits` names the run of each row that a guest
 // generator judges, from that generator's own table.
@@ -1014,16 +1014,12 @@ export function nativeRecord(
 }
 
 /**
- * The waits for a whole lane that the record ends: the lane ran on the sources
- * of the candidate, tests passed, and each other test was skipped for a reason.
+ * The waits for a whole lane that the record ends: tests passed, and each other
+ * test was skipped for a reason.
  */
-export function laneEnds(
-	native: NativeRecord | null,
-	candidateInputs: string,
-): Ends {
-	if (native?.host_inputs !== candidateInputs) return {};
+export function laneEnds(native: NativeRecord | null): Ends {
 	return Object.fromEntries(
-		Object.entries(native.lanes)
+		Object.entries(native?.lanes ?? {})
 			.filter(
 				([, { passed, others }]) =>
 					passed > 0 &&
@@ -1041,17 +1037,20 @@ export function laneEnds(
 					`run scripts/rebuild/50-native-lanes.ts --lane ${lane}`,
 					{
 						file: NATIVE_RECORD,
-						by: `${lane} at ${native.commit.slice(0, 8)}: ${passed} passed${skipped}`,
+						by: `${lane} at ${native?.commit.slice(0, 8)}: ${passed} passed${skipped}`,
 					},
 				];
 			}),
 	);
 }
 
-export function readNativeRecord(root: string): NativeRecord | null {
+/** The committed lane record, or null when its lanes ran on other sources than the candidate's. */
+function readNativeRecord(root: string): NativeRecord | null {
 	const path = join(root, NATIVE_RECORD);
-	return existsSync(path)
-		? (JSON.parse(readFileSync(path, "utf8")) as NativeRecord)
+	if (!existsSync(path)) return null;
+	const record = JSON.parse(readFileSync(path, "utf8")) as NativeRecord;
+	return record.host_inputs === readBuild(root).receipt.host_inputs.sha256
+		? record
 		: null;
 }
 
@@ -1223,7 +1222,7 @@ export function waitWrites(
 ): { path: string; rows: Row[]; text: string }[] {
 	const native = readNativeRecord(root);
 	const ends = {
-		...laneEnds(native, readBuild(root).receipt.host_inputs.sha256),
+		...laneEnds(native),
 		...gateEnds(readGatesRecord(root), readGateFacts(root)),
 		...windowEnds(readWindowRecord(root), readWindowFacts(root)),
 	};

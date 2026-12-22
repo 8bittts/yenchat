@@ -23,7 +23,6 @@ export interface LaneSpec {
 
 /** One executed identifier in a lane capture. */
 export interface CapturedTest {
-	framework: "swift-testing" | "xctest";
 	target: string;
 	suite: string;
 	test: string;
@@ -38,6 +37,10 @@ export interface CapturedTest {
 
 export interface LaneCapture {
 	lane: string;
+	/** The digest of the sources that the test build read (`host-inputs.ts`). */
+	host_inputs: string;
+	/** What the run did wrong beside its tests: an xcodebuild error, a change of the operator's state. */
+	failures: string[];
 	tests: CapturedTest[];
 }
 
@@ -114,13 +117,24 @@ export function treeInvocations(
 	});
 }
 
-/** Why a lane run is not a pass: no passed test, or a test that did not pass or skip. */
-export function laneFailures(
-	tests: Pick<CapturedTest, "identifier" | "result">[],
+/** Why a lane run is not a pass: the run failed, a test did not pass or skip, or a listed suite ran no test. */
+export function captureProblems(
+	{ lane, failures, tests }: LaneCapture,
+	readScript: (path: string) => string,
 ): string[] {
-	const out = tests
-		.filter((t) => t.result === "failed" || t.result === "expected-failure")
-		.map((t) => `${t.identifier}: ${t.result}`);
-	if (!tests.some((t) => t.result === "passed")) out.push("no test passed");
-	return out;
+	const spec = LANES.find((l) => l.name === lane);
+	if (!spec) return [`${lane} is no lane`];
+	const ran = new Set(tests.map((t) => t.suite.split("/")[0]));
+	return [
+		...failures,
+		...tests
+			.filter((t) => t.result === "failed" || t.result === "expected-failure")
+			.map((t) => `${t.identifier}: ${t.result}`),
+		...(tests.some((t) => t.result === "passed") ? [] : ["no test passed"]),
+		...treeInvocations(spec, readScript)
+			.flatMap((inv) => inv.only_testing)
+			.map((id) => id.split("/")[1] as string)
+			.filter((suite) => !ran.has(suite))
+			.map((suite) => `${suite} ran no test`),
+	];
 }

@@ -10,8 +10,9 @@
 //   A lane runs only with --dedicated-session, which accepts that the app
 //   host shows windows and can take focus.
 //   Identifiers come from `xcresulttool`, never from the log or the source.
-//   The run fails when a test fails, when no test passes, or when xcodebuild
-//   exits with an error; it names each skipped test.
+//   The run fails when a test fails, when no test passes, when a listed suite
+//   runs no test, or when xcodebuild exits with an error; it names each skipped
+//   test. The test build must be 54's build of this tree's sources, by its stamp.
 // --listing: writes the Swift Testing generators compiled into the built
 //   YENTests bundle, read with `nm`; it launches nothing.
 //
@@ -33,14 +34,20 @@ import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT, run } from "./lib/host";
 import {
+	hostInputs,
+	stampFile,
+	stampProblem,
+	type WorkStamp,
+} from "./lib/host-inputs";
+import {
 	type CapturedTest,
+	captureProblems,
 	HOST_PROJECT,
 	type Invocation,
 	LANE_WINDOWS,
 	LANES,
 	type LaneCapture,
 	type LaneResult,
-	laneFailures,
 	treeInvocations,
 } from "./lib/native-lanes";
 import {
@@ -92,9 +99,11 @@ function reasonOf(node: XcNode): string | null {
 	return messages.length > 0 ? sanitizeReason(messages.join(" | ")) : null;
 }
 
-type Executed = Omit<CapturedTest, "framework">;
-
-function testCase(node: XcNode, target: string, suites: string[]): Executed {
+function testCase(
+	node: XcNode,
+	target: string,
+	suites: string[],
+): CapturedTest {
 	const result = RESULT_NAMES[node.result ?? ""];
 	if (!result) throw new Error(`unknown result ${node.result}`);
 	const args = (node.children ?? []).filter(
@@ -116,8 +125,10 @@ function testCase(node: XcNode, target: string, suites: string[]): Executed {
 const BUNDLES = new Set(["Unit test bundle", "UI test bundle"]);
 
 /** Every test case of a `xcresulttool get test-results tests` tree. */
-export function testsFromResults(root: { testNodes?: XcNode[] }): Executed[] {
-	const out: Executed[] = [];
+export function testsFromResults(root: {
+	testNodes?: XcNode[];
+}): CapturedTest[] {
+	const out: CapturedTest[] = [];
 	const visit = (node: XcNode, outerTarget: string, outerSuites: string[]) => {
 		const type = node.nodeType ?? "";
 		const target = BUNDLES.has(type) ? (node.name ?? "") : outerTarget;
@@ -203,7 +214,7 @@ function runInvocation(
 	dir: string,
 	project: string,
 	derived: string,
-): { receipt: InvocationReceipt; tests: Executed[] } {
+): { receipt: InvocationReceipt; tests: CapturedTest[] } {
 	const bundle = join(dir, `${index}-${inv.array}.xcresult`);
 	const env: Record<string, string> = {};
 	let fixtures: string | null = null;
@@ -303,23 +314,68 @@ function startWindowSampler(
 	};
 }
 
+interface LaneReceipt {
+	lane: string;
+	host_inputs: string;
+	invocations: Pick<InvocationReceipt, "array" | "exit">[];
+	operator_state: { changed: string[] };
+}
+
+const readTree = (path: string) => readFileSync(join(REPO_ROOT, path), "utf8");
+
+/** The digest of the sources of 54's test build; a build of other sources is refused. */
+function builtInputs(derived: string): string {
+	const path = join(dirname(derived), stampFile("Debug"));
+	const stamp = existsSync(path)
+		? (JSON.parse(readFileSync(path, "utf8")) as WorkStamp)
+		: null;
+	const now = hostInputs(REPO_ROOT);
+	const problem = stampProblem(stamp, now);
+	if (problem) throw new Error(`--derived-data: ${problem}`);
+	return now.sha256;
+}
+
+/** Write the run's capture, name each skipped test and each failure, and exit 1 on a failure. */
+function judge(dir: string, receipt: LaneReceipt, tests: CapturedTest[]): void {
+	const { lane, host_inputs, invocations, operator_state } = receipt;
+	const { changed } = operator_state;
+	const capture: LaneCapture = {
+		lane,
+		host_inputs,
+		failures: [
+			...invocations
+				.filter((r) => r.exit !== 0)
+				.map((r) => `${r.array}: xcodebuild exited ${r.exit}`),
+			...(changed.length > 0
+				? [`operator state changed: ${changed.join(", ")}`]
+				: []),
+		],
+		tests,
+	};
+	writeFileSync(join(dir, "capture.json"), canonicalJson(capture));
+	for (const t of tests.filter((t) => t.result === "skipped"))
+		console.log(`SKIP ${t.identifier}: ${t.reason ?? "no reason given"}`);
+	const failures = captureProblems(capture, readTree);
+	for (const failure of failures) console.error(`FAIL ${failure}`);
+	if (failures.length > 0) process.exit(1);
+}
+
 function runLane(name: string, work: string, derived: string): void {
 	const lane = LANES.find((l) => l.name === name);
 	if (!lane) throw new Error(`unknown lane ${name}`);
 	if (!process.argv.includes("--dedicated-session"))
 		throw new Error(`lane ${name} ${LANE_WINDOWS}`);
+	const inputs = builtInputs(derived);
 	const project = join(REPO_ROOT, argValue("--project") ?? HOST_PROJECT);
 	const dir = join(work, "lanes", name);
 	if (existsSync(dir)) throw new Error(`${dir} exists; use a fresh work dir`);
 	mkdirSync(dir, { recursive: true });
-	const invocations = treeInvocations(lane, (p) =>
-		readFileSync(join(REPO_ROOT, p), "utf8"),
-	);
+	const invocations = treeInvocations(lane, readTree);
 	const sampler = startWindowSampler(work, name, derived);
 	const before = snapshotLaneState();
 	const started = Date.now();
 	const receipts: InvocationReceipt[] = [];
-	const tests: Executed[] = [];
+	const tests: CapturedTest[] = [];
 	try {
 		invocations.forEach((inv, index) => {
 			const done = runInvocation(inv, index, dir, project, derived);
@@ -334,6 +390,7 @@ function runLane(name: string, work: string, derived: string): void {
 	const ownChanged = diffSnapshots(before.own, after.own);
 	const receipt = {
 		lane: name,
+		host_inputs: inputs,
 		seconds: Math.round((Date.now() - started) / 1000),
 		invocations: receipts,
 		operator_state: {
@@ -346,35 +403,11 @@ function runLane(name: string, work: string, derived: string): void {
 		own_state: { roots: NATIVE_LANE_OWN_ROOTS, changed: ownChanged },
 	};
 	writeFileSync(join(dir, "receipt.json"), canonicalJson(receipt));
-	writeFileSync(
-		join(dir, "capture.json"),
-		canonicalJson({ lane: name, tests } satisfies Omit<LaneCapture, "tests"> & {
-			tests: unknown[];
-		}),
-	);
 	const tally = (r: LaneResult) => tests.filter((t) => t.result === r).length;
 	console.log(
 		`RAN|native-lane|lane=${name} executed=${tests.length} passed=${tally("passed")} failed=${tally("failed")} skipped=${tally("skipped")} expected_failure=${tally("expected-failure")} seconds=${receipt.seconds} operator_state_changed=${changed.length} own_state_changed=${ownChanged.length}`,
 	);
-	if (changed.length > 0) {
-		console.error(`operator state changed: ${changed.join(", ")}`);
-		process.exit(2);
-	}
-	judge(
-		tests,
-		receipts
-			.filter((r) => r.exit !== 0)
-			.map((r) => `${r.array}: xcodebuild exited ${r.exit}`),
-	);
-}
-
-/** Name each skipped test and each failure, and exit 1 on a failure. */
-function judge(tests: Executed[], problems: string[] = []): void {
-	for (const t of tests.filter((t) => t.result === "skipped"))
-		console.log(`SKIP ${t.identifier}: ${t.reason ?? "no reason given"}`);
-	const failures = [...problems, ...laneFailures(tests)];
-	for (const failure of failures) console.error(`FAIL ${failure}`);
-	if (failures.length > 0) process.exit(1);
+	judge(dir, receipt, tests);
 }
 
 /** The mangled macro context of each compiled `@Test` generator symbol. */
@@ -436,15 +469,15 @@ function recapture(name: string, work: string): void {
 		.filter((f) => f.endsWith(".tests.json"))
 		.sort();
 	if (files.length === 0) throw new Error(`${dir} holds no saved results`);
+	const path = join(dir, "receipt.json");
+	if (!existsSync(path))
+		throw new Error(`${dir} holds no receipt: the run did not finish`);
+	const receipt = JSON.parse(readFileSync(path, "utf8")) as LaneReceipt;
 	const tests = files.flatMap((f) =>
 		testsFromResults(JSON.parse(readFileSync(join(dir, f), "utf8"))),
 	);
-	writeFileSync(
-		join(dir, "capture.json"),
-		canonicalJson({ lane: name, tests }),
-	);
 	console.log(`RAN|native-recapture|lane=${name} tests=${tests.length}`);
-	judge(tests);
+	judge(dir, receipt, tests);
 }
 
 function main(): void {

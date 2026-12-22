@@ -15,6 +15,7 @@ import {
 	TEST_HOST_CONFIG,
 	testsFromResults,
 } from "../scripts/rebuild/50-native-lanes";
+import { passedCaptures } from "../scripts/rebuild/124-row-waits";
 import { LANES, treeInvocations } from "../scripts/rebuild/lib/native-lanes";
 
 // 50-native-lanes.ts is the one judge of a native lane, so its exit status must
@@ -158,6 +159,25 @@ describe("the verdict of a native lane", () => {
 			status: 1,
 			capture: null,
 		});
+	});
+
+	test("only the capture of a run that passed on this tree's sources reaches the record", () => {
+		const saved = (name: string, run: Run = {}) => {
+			judge(name, PASS, run);
+			return join(work, name, "lanes/native-fast/capture.json");
+		};
+		const good = saved("good");
+		expect(passedCaptures(good, INPUTS)).toHaveLength(1);
+		expect(() => passedCaptures(good, "sha256:other")).toThrow(
+			"native-fast: ran on other sources",
+		);
+		expect(() =>
+			passedCaptures(`${good},${saved("bad", { exit: 65 })}`, INPUTS),
+		).toThrow("native-fast: XCODE_TEST_ARGS: xcodebuild exited 65");
+		const old = saved("old");
+		const { host_inputs: _, ...rest } = JSON.parse(readFileSync(old, "utf8"));
+		writeFileSync(old, JSON.stringify(rest));
+		expect(() => passedCaptures(old, INPUTS)).toThrow("other sources");
 	});
 
 	test("a listed suite that ran no test fails the lane and is named", () => {
