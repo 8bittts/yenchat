@@ -64,18 +64,16 @@ Every removal, the IDE features included, is on the rebuild branch, and `yazi` a
   Check callback order, thread ownership and lifetime against the linked engine under resize, focus changes and teardown.
   Fix each defect proved by a run, delete dead code the removals left, and add no feature.
 
-#### One view — fold separate windows into the place the user already is, then review the design
-
-This work makes YEN worse if a consolidated view hides a step the system requires, if a moved control loses its keyboard or VoiceOver path, or if a new layout is invented where a shared component already fits.
-Use only the tokens and shared components of the [design system](02-design-system.md) and the [desktop surfaces](13-desktop-features.md).
-
-- [ ] `operator` **Remove the Speech Recognition row.** Apple's documents and the SDK say on-device recognition needs only the microphone, and the removal is written; land it after one live check with a real microphone, in a guest where the app was never granted that permission.
-
 #### Acceptance matrix
 
 This work makes YEN worse if a retired row hides a defect in a feature that ships, or if a kept row forces code for a promise the reset dropped.
 
-- [ ] `signed` Do each step that a pending row leaves to a person: the rows whose `waits_for` in `rebuild/rows/` names `person` or a script.
+The [sitting](16-rebuild.md#one-sitting-at-the-guests-screen) covers only some of the rows whose `waits_for` in `rebuild/rows/` names `person`.
+
+- [ ] `build` Give each of those rows one owner: a step of the sitting, a script that drives the verify copy on the screen, a session between 2 Macs, or a release step.
+  The operator decided that none is waived: each row passes before `2.000` ships.
+- [ ] `signed` Do the steps that this list gives to a script, and record each run.
+- [ ] `signed` **Attach to another Mac with the app that ships.** The guest runs prove the `ssh` path to the same computer only; nothing has opened a pane from Hosts, lost and regained the link, or restored a remote pane with `2.000` between 2 Macs.
 
 #### The build that ships
 
@@ -96,8 +94,6 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 
 #### Release rehearsal
 
-- [ ] `operator` [Trust the rehearsal certificate](16-rebuild.md#trust-the-rehearsal-certificate) once in `yen-rh-base`; `ur-update`, `ur-controls`, `ur-old` and `ur-click` wait for it.
-  A script cannot do it: with the guest's password check for trust settings lifted, macOS still refused, because its trust service asks a second time and needs a person at the window.
 - [ ] `signed` Run each [update rehearsal](16-rebuild.md#update-rehearsal) with the notarized archive and its real Sparkle signature: `ur-update`, `ur-controls` and `ur-old`; `ur-fresh` passed.
 - [ ] `operator` Run `ur-click`, because a person presses the update's button.
 - [ ] `signed` Delete `yen-rh-base` from the second Mac after the release.
@@ -139,6 +135,11 @@ Build this after `2.000` ships and before the first engine bump.
 
 - **Merge each inherited copy three ways.** `53-tracked-host.ts --write --to <revision>` builds the new copy from the current copy, the branded old upstream file and the branded new upstream file, with the brand rules of `yen-terminal/prepare-engine.sh`.
   A conflict stops the run and names the file, and `35-inherited-bump.ts` still asks for a disposition of each change.
+
+### The Speech Recognition permission
+
+- **Ask for 2 permissions in place of 3.** Apple's documents and the SDK say on-device recognition needs only the microphone.
+  Build this after `2.000` ships, and land it after one live check with a real microphone on a Mac where the app was never granted that permission.
 
 ### The zmx gap between `bind` and `listen`
 

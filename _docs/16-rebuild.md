@@ -817,12 +817,11 @@ lima start --tty=false --timeout 2m yen-rh-base
 
 The command can end with a `fatal` line about the `running` status; go on when the guest's window on the second Mac shows the desktop.
 
-- Do: open the file `password` in the home folder with TextEdit.
+- Do: open Terminal and run `pbcopy < ~/password`; the password is a random one of this guest, not one you know.
 - Do: double-click "Trust YEN rehearsal.command" on the desktop.
 - See: a Terminal window, and a macOS dialog that asks for a password to change the Certificate Trust Settings.
-- Do: give that password and confirm; if macOS asks for the login keychain too, it is the same password.
+- Do: paste that password and confirm; if macOS asks for the login keychain too, it is the same password.
 - See: `TRUSTED. Close this window.` in Terminal.
-- Do: quit TextEdit, because a saved window could show the password again in a clone.
 - If you see `NOT TRUSTED` or another dialog, write it down, cancel, and stop here.
 
 `125 --base finish --ssh <target>` then checks the trust and stops the guest; it fails while macOS does not trust the certificate or TextEdit still runs.
