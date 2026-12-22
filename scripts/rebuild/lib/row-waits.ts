@@ -317,17 +317,17 @@ const SCREEN =
 	"the terminal and the Settings preview show the change after the reload";
 const WORKSPACE: Record<string, Ruling> = {
 	"EWS-appearance-cursor": and(
-		suites("SettingsConfigMergeTests", "SettingsCursorControlsTests"),
+		suites("SettingsConfigMergeTests", "SettingsAppearanceControlsTests"),
 		`person: choose Bar and turn Blink off; ${SCREEN}`,
 	),
 	"EWS-appearance-font": and(
-		suites("SettingsConfigMergeTests", "SettingsTypographyControlsTests"),
+		suites("SettingsConfigMergeTests", "SettingsAppearanceControlsTests"),
 		`person: choose Menlo and size 15; ${SCREEN}`,
 	),
 	"EWS-appearance-opacity": person(),
 	"EWS-appearance-padding": suites(
 		"SettingsConfigMergeTests",
-		"SettingsPaddingControlsTests",
+		"SettingsAppearanceControlsTests",
 	),
 	"EWS-appearance-scroll-bar": suites("SettingsConfigMergeTests"),
 	"EWS-background-image": person(),
