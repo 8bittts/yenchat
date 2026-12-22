@@ -13,7 +13,11 @@ struct ThemeCatalogPaths: Sendable {
         resourcePath: String = Bundle.main.resourcePath ?? ""
     ) -> ThemeCatalogPaths {
         ThemeCatalogPaths(
-            userThemesDirectory: "\(homeDirectory)/.config/yen/themes",
+            userThemesDirectory: ThemeConfigRepair.Environment.live(
+                processEnvironment: processEnvironment,
+                homeDirectory: homeDirectory,
+                resourcePath: resourcePath
+            ).userThemesDirectory,
             themesDirectory: "\(resourcePath)/yen/themes",
             bundledThemeManifestPath: "\(resourcePath)/yen/theme-curated-manifest.txt",
             bundledThemeTagsPath: "\(resourcePath)/yen/theme-curated-tags.txt"
