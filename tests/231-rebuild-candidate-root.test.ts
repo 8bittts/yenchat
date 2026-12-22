@@ -26,8 +26,10 @@ import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import {
 	buildMarginKb,
 	engineGate,
+	prepareWork,
 	privateSpelling,
 	toolsFolder,
+	WORK_MARKER,
 } from "../scripts/rebuild/54-tracked-build";
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
 import type { MachoFacts } from "../scripts/rebuild/lib/build-audit";
@@ -467,6 +469,43 @@ describe("54 start margin", () => {
 		expect(buildMarginKb("3")).toBe(3 * 1024 * 1024);
 		for (const bad of ["1", "7", "2.5", "x", ""])
 			expect(() => buildMarginKb(bad)).toThrow("--disk-margin-gib");
+	});
+});
+
+describe("54 --clean", () => {
+	/** A folder that holds a DerivedData folder with one file in it. */
+	function withDerivedData(): { work: string; product: string } {
+		const work = temp();
+		const product = join(work, "dd/Build/product");
+		mkdirSync(dirname(product), { recursive: true });
+		writeFileSync(product, "x");
+		return { work, product };
+	}
+
+	test("keeps the dd of a folder that 54 did not mark", () => {
+		const { work, product } = withDerivedData();
+		expect(() => prepareWork(work, true)).toThrow("not a marked work folder");
+		expect(readdirSync(work)).toEqual(["dd"]);
+		expect(existsSync(product)).toBe(true);
+	});
+
+	test("removes the dd of its own folder, and takes a new one", () => {
+		const { work } = withDerivedData();
+		writeFileSync(join(work, WORK_MARKER), "");
+		expect(prepareWork(work, true)).toBe(work);
+		expect(readdirSync(work)).toEqual([WORK_MARKER]);
+		const fresh = join(work, "fresh");
+		expect(prepareWork(fresh, true)).toBe(fresh);
+		expect(readdirSync(fresh)).toEqual([WORK_MARKER]);
+	});
+
+	test("makes no folder inside the repository, also through a link", () => {
+		const link = join(temp(), "repo");
+		symlinkSync(ROOT, link);
+		for (const inside of [join(ROOT, "tmp-231"), join(link, "tmp-231")]) {
+			expect(() => prepareWork(inside, true)).toThrow("outside the repository");
+			expect(existsSync(inside)).toBe(false);
+		}
 	});
 });
 

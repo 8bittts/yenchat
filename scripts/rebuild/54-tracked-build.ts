@@ -424,15 +424,14 @@ export function cleanDerivedData(work: string): void {
 }
 
 /** Create and mark the work folder; refuse a symbolic link. */
-function prepareWork(): string {
-	const work = argValue("--work");
+export function prepareWork(work: string | undefined, clean: boolean): string {
 	if (!work) throw new Error("--work <scratch folder> is required");
 	mkdirSync(work, { recursive: true });
 	if (lstatSync(work).isSymbolicLink())
 		throw new Error("--work must not be a symbolic link");
 	if (!existsSync(join(work, WORK_MARKER)))
 		writeFileSync(join(work, WORK_MARKER), "54-tracked-build\n");
-	if (process.argv.includes("--clean")) cleanDerivedData(work);
+	if (clean) cleanDerivedData(work);
 	return work;
 }
 
@@ -472,7 +471,10 @@ function stampWork(
 function main(): void {
 	const problem = throughProblem(argValue("--through"));
 	if (problem) throw new Error(problem);
-	const work = prepareWork();
+	const work = prepareWork(
+		argValue("--work"),
+		process.argv.includes("--clean"),
+	);
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? "build-for-testing";
 	const trace = traceFolder();
