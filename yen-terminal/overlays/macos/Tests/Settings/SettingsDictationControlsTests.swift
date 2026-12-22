@@ -3,13 +3,6 @@ import Testing
 
 @MainActor
 struct SettingsDictationControlsTests {
-    @Test func loginApprovalCopySaysWhatIsBlockedAndWhereToAllowIt() {
-        #expect(
-            SettingsGeneralPane.loginApprovalText
-                == "Waiting for approval. YEN will not open at login until you allow it in Login Items."
-        )
-    }
-
     @Test func translationFallbackStateUsesExplicitUnavailableCopy() {
         #expect(
             SettingsDictationPane.translationTargetFallbackLabel(

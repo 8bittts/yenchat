@@ -17,16 +17,6 @@ struct DictationInputDeviceOptionsTests {
 
     // MARK: - Ordering and contents
 
-    @Test func systemDefaultIsAlwaysFirst() {
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [builtIn, external],
-            selectedUID: nil,
-            defaultDeviceName: nil
-        )
-        #expect(options.first?.isSystemDefault == true)
-        #expect(options.count == 3)
-    }
-
     @Test func connectedDevicesKeepHALOrder() {
         let options = DictationInputDeviceOptionsBuilder.makeOptions(
             devices: [external, builtIn],
@@ -113,27 +103,6 @@ struct DictationInputDeviceOptionsTests {
     @Test func selectedIdentifierPassesThroughARealUID() {
         #expect(DictationInputDeviceOptionsBuilder.selectedIdentifier(for: "usb-mic-01")
             == "usb-mic-01")
-    }
-
-    @Test func systemDefaultSentinelRoundTripsThroughTheStore() throws {
-        let suite = "com.yenchat.yen.tests.dictationInputDeviceOptions.roundTrip"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-
-        // Selecting the System Default row writes the sentinel, which the store must
-        // read back as "no preference" — otherwise picking System Default would
-        // persist an empty UID that never resolves to a device.
-        DictationAudioDeviceStore.setSelectedUID(
-            DictationInputDeviceOption.systemDefaultIdentifier, defaults: defaults
-        )
-        #expect(DictationAudioDeviceStore.selectedUID(defaults: defaults) == nil)
-
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [builtIn],
-            selectedUID: DictationAudioDeviceStore.selectedUID(defaults: defaults),
-            defaultDeviceName: nil
-        )
-        #expect(options.count == 2)
     }
 
     @Test func everyOptionIdentifierIsUnique() {

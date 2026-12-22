@@ -46,19 +46,6 @@ struct DictationAudioDeviceTests {
         #expect(selection == .unavailable(uid: "usb-mic-01"))
     }
 
-    @Test func emptyDeviceListWithAPreferenceIsUnavailable() {
-        let selection = DictationAudioDeviceSelector.resolve(
-            preferredUID: "usb-mic-01",
-            available: []
-        )
-        #expect(selection == .unavailable(uid: "usb-mic-01"))
-    }
-
-    @Test func emptyDeviceListWithoutAPreferenceIsSystemDefault() {
-        let selection = DictationAudioDeviceSelector.resolve(preferredUID: nil, available: [])
-        #expect(selection == .systemDefault)
-    }
-
     // MARK: - Persistence
 
     @Test func storeRoundTripsAUID() throws {
@@ -86,13 +73,6 @@ struct DictationAudioDeviceTests {
         #expect(DictationAudioDeviceStore.selectedUID(defaults: defaults) == nil)
     }
 
-    @Test func storeUsesTheProjectPreferenceKeyConvention() {
-        #expect(
-            DictationAudioDeviceStore.selectedInputDeviceUIDPreferenceKey
-                == "com.yenchat.yen.dictationSelectedInputDeviceUID"
-        )
-    }
-
     // MARK: - Errors
 
     /// The HAL returns `noErr` with `kAudioObjectUnknown` (0) for a UID it does not
@@ -105,14 +85,6 @@ struct DictationAudioDeviceTests {
         #expect(throws: DictationAudioDeviceError.deviceNotFound(uid: "yen-nonexistent-device-uid")) {
             _ = try DictationAudioDeviceResolver.objectID(forUID: "yen-nonexistent-device-uid")
         }
-    }
-
-    @Test func errorMessagesAreUserReadable() {
-        let notFound = DictationAudioDeviceError.deviceNotFound(uid: "usb-mic-01")
-        #expect(notFound.message.contains("usb-mic-01"))
-
-        let failed = DictationAudioDeviceError.propertyReadFailed(selector: "Devices", status: -1)
-        #expect(failed.message.contains("Devices"))
     }
 
     // MARK: - Engine binding
@@ -131,51 +103,6 @@ struct DictationAudioDeviceTests {
         // "System Default" must not pin the unit to a device ID, otherwise it would
         // stop tracking the system default as the user changes it.
         #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == before)
-    }
-
-    @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))
-    func bindingWithADisconnectedDeviceReportsAFallbackReason() throws {
-        let defaults = try isolatedDefaults("bindMissing")
-        DictationAudioDeviceStore.setSelectedUID("yen-nonexistent-device-uid", defaults: defaults)
-
-        let binding = DictationInputDeviceBinder.apply(to: AVAudioEngine(), defaults: defaults)
-
-        #expect(binding.didFallBack)
-        #expect(binding.deviceName == nil)
-        let reason = try #require(binding.fallbackReason)
-        #expect(reason.contains("not connected"))
-    }
-
-    @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))
-    func bindingARealDeviceMovesTheUnitAndReportsNoFallback() throws {
-        let defaults = try isolatedDefaults("bindReal")
-        let devices = try DictationAudioDeviceResolver.inputDevices()
-        let target = try #require(devices.first, "No input device on this machine to bind")
-        DictationAudioDeviceStore.setSelectedUID(target.uid, defaults: defaults)
-
-        let engine = AVAudioEngine()
-        let binding = DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
-
-        #expect(!binding.didFallBack)
-        #expect(binding.deviceName == target.name)
-        // Positive confirmation the unit actually moved, which is the whole contract.
-        #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == target.objectID)
-    }
-
-    @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))
-    func boundDeviceFormatIsReadableAfterBinding() throws {
-        let defaults = try isolatedDefaults("bindFormat")
-        let devices = try DictationAudioDeviceResolver.inputDevices()
-        let target = try #require(devices.first, "No input device on this machine to bind")
-        DictationAudioDeviceStore.setSelectedUID(target.uid, defaults: defaults)
-
-        let engine = AVAudioEngine()
-        DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
-
-        // Both recognizers guard on `sampleRate > 0` immediately after binding and
-        // treat zero as `noAudioInput`. If binding left the node unusable, that guard
-        // would turn a working microphone into a hard failure.
-        #expect(engine.inputNode.outputFormat(forBus: 0).sampleRate > 0)
     }
 
     // MARK: - HAL

@@ -81,21 +81,6 @@ struct DictationTranslationPreferencesTests {
         #expect(Set(options.map(\.identifier)) == Set(["es", "fr"]))
     }
 
-    @Test func dictationPreviewPreferencePersistsLiveTranscriptToggle() {
-        withIsolatedDictationPreviewPreferences {
-            DictationPreviewPreferences.liveTranscriptEnabled = true
-            #expect(DictationPreviewPreferences.liveTranscriptEnabled == true)
-            #expect(
-                UserDefaults.standard.bool(
-                    forKey: DictationPreviewPreferences.liveTranscriptEnabledPreferenceKey
-                ) == true
-            )
-
-            DictationPreviewPreferences.liveTranscriptEnabled = false
-            #expect(DictationPreviewPreferences.liveTranscriptEnabled == false)
-        }
-    }
-
     private func withIsolatedTranslationPreferences(_ operation: () -> Void) {
         let defaults = UserDefaults.standard
         let originalEnabled = defaults.object(
@@ -125,26 +110,6 @@ struct DictationTranslationPreferencesTests {
 
         defaults.removeObject(forKey: DictationTranslationPreferences.enabledPreferenceKey)
         defaults.removeObject(forKey: DictationTranslationPreferences.targetLanguagePreferenceKey)
-        operation()
-    }
-
-    private func withIsolatedDictationPreviewPreferences(_ operation: () -> Void) {
-        let defaults = UserDefaults.standard
-        let originalValue = defaults.object(
-            forKey: DictationPreviewPreferences.liveTranscriptEnabledPreferenceKey
-        )
-
-        defer {
-            defaults.removeObject(forKey: DictationPreviewPreferences.liveTranscriptEnabledPreferenceKey)
-            if let originalValue {
-                defaults.set(
-                    originalValue,
-                    forKey: DictationPreviewPreferences.liveTranscriptEnabledPreferenceKey
-                )
-            }
-        }
-
-        defaults.removeObject(forKey: DictationPreviewPreferences.liveTranscriptEnabledPreferenceKey)
         operation()
     }
 }

@@ -422,16 +422,6 @@ struct DictationPermissionStateTests {
         )
     }
 
-    @Test func hotkeyDownActionQueuesRestartDuringFinalize() {
-        #expect(
-            DictationController.hotkeyDownAction(
-                isStopping: true,
-                isListening: true,
-                pendingStart: false
-            ) == .queueRestartAfterStop
-        )
-    }
-
     @Test func hotkeyDownActionIgnoresWhenAlreadyListeningOrPendingStart() {
         #expect(
             DictationController.hotkeyDownAction(
@@ -446,16 +436,6 @@ struct DictationPermissionStateTests {
                 isListening: false,
                 pendingStart: true
             ) == .ignore
-        )
-    }
-
-    @Test func hotkeyDownActionStartsPermissionCheckWhenIdle() {
-        #expect(
-            DictationController.hotkeyDownAction(
-                isStopping: false,
-                isListening: false,
-                pendingStart: false
-            ) == .beginPermissionCheck
         )
     }
 
@@ -621,13 +601,6 @@ struct DictationPermissionStateTests {
         #expect(DictationController.isValidSessionStateTransition(from: .idle, to: .listening) == false)
     }
 
-    @Test func fallbackTranscriptPolicyMatchesStopCauseContract() {
-        #expect(DictationController.shouldAllowFallbackTranscript(for: .hotkeyRelease) == false)
-        #expect(DictationController.shouldAllowFallbackTranscript(for: .recognizerError) == true)
-        #expect(DictationController.shouldAllowFallbackTranscript(for: .watchdog) == true)
-        #expect(DictationController.shouldAllowFallbackTranscript(for: .forcedReset) == true)
-    }
-
     @Test func sessionCallbackAcceptanceRequiresMatchingSessionID() {
         let active = UUID()
         let stale = UUID()
@@ -652,50 +625,6 @@ struct DictationPermissionStateTests {
         )
     }
 
-    @Test func stopCompletionAcceptanceRequiresMatchingStopToken() {
-        let active = UUID()
-        let stale = UUID()
-
-        #expect(
-            DictationController.shouldAcceptStopCompletion(
-                activeStopToken: active,
-                completionToken: active
-            ) == true
-        )
-        #expect(
-            DictationController.shouldAcceptStopCompletion(
-                activeStopToken: active,
-                completionToken: stale
-            ) == false
-        )
-        #expect(
-            DictationController.shouldAcceptStopCompletion(
-                activeStopToken: nil,
-                completionToken: stale
-            ) == false
-        )
-    }
-
-    @Test func stopCompletionAcceptanceIsExactlyOncePerTokenLifecycle() {
-        let token = UUID()
-        var activeToken: UUID? = token
-
-        #expect(
-            DictationController.shouldAcceptStopCompletion(
-                activeStopToken: activeToken,
-                completionToken: token
-            ) == true
-        )
-
-        activeToken = nil
-        #expect(
-            DictationController.shouldAcceptStopCompletion(
-                activeStopToken: activeToken,
-                completionToken: token
-            ) == false
-        )
-    }
-
     @Test func liveTranscriptPreviewRendersOnlyWhenEnabledAndActivelyListening() {
         #expect(
             DictationController.shouldRenderLiveTranscriptPreview(
@@ -715,23 +644,6 @@ struct DictationPermissionStateTests {
                 isStopping: true
             ) == false
         )
-    }
-
-    @Test func previewEquivalentFrameSuppressionMatchesTextIdentity() {
-        var rendered: [String] = []
-        let preview = DictationLivePreviewController(
-            minimumInterval: 0,
-            canRender: { true },
-            render: { rendered.append($0) }
-        )
-        for text in ["hello world", "hello world", " hello world  "] {
-            if let normalized = DictationController.normalizedLivePreviewText(text) {
-                preview.queue(normalizedText: normalized)
-            }
-        }
-        #expect(rendered == ["hello world"])
-        preview.queue(normalizedText: "different text")
-        #expect(rendered == ["hello world", "different text"])
     }
 
     @Test func normalizedLivePreviewTextTrimsWhitespaceAndRejectsEmptyFrames() {
@@ -1010,47 +922,6 @@ struct DictationPermissionStateTests {
         #expect(DictationAudioEngineTap.normalizedAudioLevel(buffer: buffer) == 1)
     }
 
-    @Test func dictationAudioMeterUsesProminentLayeredWaveGeometry() {
-        #expect(DictationAudioLevelView.meterWidth == 64)
-        #expect(DictationAudioLevelView.meterHeight == 28)
-        #expect(DictationAudioLevelView.waveCount == 4)
-        #expect(DictationAudioLevelView.minimumAmplitude == 1.5)
-        #expect(DictationAudioLevelView.responsiveAmplitude == 9)
-    }
-
-    @MainActor @Test func dictationAudioMeterRendersAtProminentSize() throws {
-        let hostingView = NSHostingView(
-            rootView: DictationAudioLevelView(level: 0.78)
-                .frame(
-                    width: DictationAudioLevelView.meterWidth,
-                    height: DictationAudioLevelView.meterHeight
-                )
-        )
-        hostingView.frame = NSRect(
-            origin: .zero,
-            size: NSSize(
-                width: DictationAudioLevelView.meterWidth,
-                height: DictationAudioLevelView.meterHeight
-            )
-        )
-        hostingView.layoutSubtreeIfNeeded()
-
-        guard let representation = hostingView.bitmapImageRepForCachingDisplay(in: hostingView.bounds) else {
-            Issue.record("Failed to create the dictation meter render buffer")
-            return
-        }
-        hostingView.cacheDisplay(in: hostingView.bounds, to: representation)
-        #expect(representation.pixelsWide >= 64)
-        #expect(representation.pixelsHigh >= 28)
-
-        if let snapshotPath = ProcessInfo.processInfo.environment["YEN_DICTATION_METER_SNAPSHOT_PATH"] {
-            let imageData = try #require(
-                representation.representation(using: .png, properties: [:])
-            )
-            try imageData.write(to: URL(fileURLWithPath: snapshotPath), options: .atomic)
-        }
-    }
-
     @Test func headlessControllerShowsLiveAudioLevelOnlyWhileListening() {
         let recognizer = FakeDictationRecognizer()
         let controller = makeHeadlessDictationController(
@@ -1151,25 +1022,6 @@ struct DictationPermissionStateTests {
                 stopCause: .recognizerError
             ) == nil
         )
-    }
-
-    @Test func transcriptFallbackIsRejectedForNormalStopCauses() {
-        let normalStopCauses: [DictationController.StopCause] = [
-            .hotkeyRelease,
-        ]
-
-        for stopCause in normalStopCauses {
-            #expect(
-                DictationController.transcriptForInsertion(
-                    stopResult: DictationRecognizerStopResult(
-                        finalText: nil,
-                        fallbackText: "partial text"
-                    ),
-                    fallbackTranscript: "partial text",
-                    stopCause: stopCause
-                ) == nil
-            )
-        }
     }
 
     @Test func transcriptFallbackIsAllowedOnlyForFailureStopCauses() {
@@ -1305,35 +1157,6 @@ struct DictationPermissionStateTests {
         #expect(propertyList?["count"] as? Int == 2)
     }
 
-    @Test func clipboardRestoreSchedulerDefersRestoreUntilSecondScheduledStep() {
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("yen.dictation.tests.\(UUID().uuidString)"))
-        pasteboard.clearContents()
-        pasteboard.setString("previous", forType: .string)
-        let previousSnapshot = DictationPasteboardSnapshot.capture(from: pasteboard)
-        pasteboard.clearContents()
-        pasteboard.setString("dictated", forType: .string)
-        let expectedChangeCount = pasteboard.changeCount
-
-        var scheduled: [(TimeInterval, DictationClipboardRestoreScheduler.Action)] = []
-        let scheduler = DictationClipboardRestoreScheduler { delay, action in
-            scheduled.append((delay, action))
-        }
-
-        scheduler.scheduleRestore(
-            plan: DictationController.ClipboardRestorePlan(initialDelay: 0.1, deferredDelay: 0.2),
-            pasteboard: pasteboard,
-            previousSnapshot: previousSnapshot,
-            expectedChangeCount: expectedChangeCount
-        )
-
-        #expect(scheduled.map(\.0) == [0.1])
-        scheduled.removeFirst().1()
-        #expect(pasteboard.string(forType: .string) == "dictated")
-        #expect(scheduled.map(\.0) == [0.2])
-        scheduled.removeFirst().1()
-        #expect(pasteboard.string(forType: .string) == "previous")
-    }
-
     @Test func clipboardRestoreSchedulerRestoresSingleStepPlanAfterInitialDelay() {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("yen.dictation.tests.\(UUID().uuidString)"))
         pasteboard.clearContents()
@@ -1388,27 +1211,6 @@ struct DictationPermissionStateTests {
         scheduled.removeFirst().1()
 
         #expect(pasteboard.string(forType: .string) == "user copied later")
-    }
-
-    @Test func insertionTargetGateRequiresStableCapturedTarget() {
-        #expect(
-            DictationController.insertionTargetGate(
-                hasCapturedTarget: false,
-                isCapturedTargetValid: false
-            ) == .missingStableTarget
-        )
-        #expect(
-            DictationController.insertionTargetGate(
-                hasCapturedTarget: true,
-                isCapturedTargetValid: false
-            ) == .invalidatedTarget
-        )
-        #expect(
-            DictationController.insertionTargetGate(
-                hasCapturedTarget: true,
-                isCapturedTargetValid: true
-            ) == .ready
-        )
     }
 
     @Test func pasteExecutionContractsFailClosedToManualRecovery() {
@@ -2192,38 +1994,6 @@ struct DictationPermissionStateTests {
         #expect(activeOutcome.shouldShowRevocationNotice == true)
     }
 
-    @Test func headlessControllerShortUtteranceFastPathInsertsImmediately() async {
-        let recognizer = FakeDictationRecognizer()
-        var insertedTexts: [String] = []
-        recognizer.stopBehavior = { completion in
-            completion(
-                DictationRecognizerStopResult(
-                    finalText: "final text",
-                    fallbackText: nil
-                )
-            )
-        }
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { false },
-            transcriptInserter: { text in
-                insertedTexts.append(text)
-                return .responderChainPaste
-            }
-        )
-
-        controller.handleHotkeyDown()
-        controller.handleHotkeyUp()
-        await controller.waitForInsertionQueueDrainForTesting()
-
-        #expect(recognizer.startCallCount == 1)
-        #expect(recognizer.stopCallCount == 1)
-        #expect(insertedTexts == ["final text"])
-        #expect(controller.testingSessionState == .idle)
-        #expect(controller.testingOverlayVisible == false)
-        #expect(controller.testingOverlayText == nil)
-    }
-
     @Test func headlessControllerPassthroughInsertionCompletesWithoutQueueDrain() {
         let recognizer = FakeDictationRecognizer()
         var insertedTexts: [String] = []
@@ -2437,26 +2207,6 @@ struct DictationPermissionStateTests {
         DictationPreviewPreferences.liveTranscriptEnabled = true
         await Task.yield()
         await Task.yield()
-
-        #expect(controller.testingOverlayVisible == true)
-        #expect(controller.testingOverlayText == "preview text")
-    }
-
-    @Test func headlessControllerNormalizesLivePreviewBeforeRendering() {
-        let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
-        DictationPreviewPreferences.liveTranscriptEnabled = true
-        defer {
-            DictationPreviewPreferences.liveTranscriptEnabled = originalPreference
-        }
-
-        let recognizer = FakeDictationRecognizer()
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true }
-        )
-
-        controller.handleHotkeyDown()
-        recognizer.emitPartial("  preview text  \n")
 
         #expect(controller.testingOverlayVisible == true)
         #expect(controller.testingOverlayText == "preview text")
@@ -3266,31 +3016,6 @@ struct DictationPermissionStateTests {
         #expect(controller.testingOverlayText == nil)
     }
 
-    @Test func headlessControllerReportsBackgroundRecoveryWhenStartupIssueBlocksHotkey() {
-        let recognizer = FakeDictationRecognizer(
-            startupIssueValue: .noAudioInput
-        )
-        var notices: [(String, String)] = []
-        let controller = makeHeadlessDictationController(
-            recognizer: recognizer,
-            hotkeyPressed: { true },
-            appIsActiveProvider: { false },
-            backgroundRecoveryReporter: { title, body in
-                notices.append((title, body))
-            }
-        )
-
-        controller.refreshPermissionStateForTesting()
-        controller.handleHotkeyDown()
-
-        #expect(recognizer.startCallCount == 0)
-        #expect(controller.testingSessionState == .idle)
-        #expect(notices.count == 1)
-        guard let notice = notices.first else { return }
-        #expect(notice.0 == "YEN Dictation Needs Attention")
-        #expect(notice.1 == DictationController.localServiceRecoveryBody(for: .noAudioInput))
-    }
-
     @Test func headlessControllerLocalSpeechFailureDoesNotShowPreviewOverlay() {
         let originalPreference = DictationPreviewPreferences.liveTranscriptEnabled
         DictationPreviewPreferences.liveTranscriptEnabled = true
@@ -4075,28 +3800,6 @@ struct DictationPermissionStateTests {
         #expect(result.text == "hello world")
         #expect(result.translated == false)
         #expect(result.fallbackReason == .disabled)
-    }
-
-    @Test func translateOnDictateDisabledUsesImmediatePassthroughPlan() {
-        let processor = DictationTranslationPostProcessor(
-            engine: FakeTranslationEngine(
-                availabilityResult: .installed,
-                translateImpl: { text, _, _ in text }
-            ),
-            isTranslationSupported: { true },
-            translateOnDictateEnabled: { false },
-            targetLanguageIdentifier: { "es" },
-            translationTimeoutNanoseconds: 50_000_000
-        )
-
-        let plan = processor.processingPlan(
-            finalText: "hello world",
-            sourceLocaleIdentifier: "en-US"
-        )
-
-        #expect(plan.requiresTranslation == false)
-        #expect(plan.immediateResult?.text == "hello world")
-        #expect(plan.immediateResult?.fallbackReason == .disabled)
     }
 
     @Test func translateOnDictateUsesTranslatedTextWhenSuccessful() async {

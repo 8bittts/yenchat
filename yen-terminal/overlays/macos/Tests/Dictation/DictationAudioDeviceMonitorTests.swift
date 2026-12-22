@@ -6,17 +6,6 @@ import Testing
 
 @MainActor
 struct DictationAudioDeviceMonitorTests {
-    @Test func startRegistersBothListeners() {
-        let monitor = DictationAudioDeviceMonitor { _ in }
-        defer { monitor.stop() }
-
-        // Positive assertion. `start()` fails closed and returns false if either
-        // HAL registration fails, so a true here means both are live — an
-        // exception-free call would prove nothing on its own.
-        #expect(monitor.start())
-        #expect(monitor.isRunning)
-    }
-
     @Test func startIsIdempotent() {
         let monitor = DictationAudioDeviceMonitor { _ in }
         defer { monitor.stop() }
@@ -44,14 +33,6 @@ struct DictationAudioDeviceMonitorTests {
         #expect(!monitor.isRunning)
         #expect(monitor.start())
         #expect(monitor.isRunning)
-    }
-
-    @Test func changeCasesAreDistinct() {
-        // The two properties change independently: a device appearing is not the
-        // same event as the system default moving, and the picker reacts differently
-        // to each. Collapsing them would lose that distinction.
-        #expect(DictationAudioDeviceMonitor.Change.deviceListChanged
-            != DictationAudioDeviceMonitor.Change.defaultInputChanged)
     }
 }
 

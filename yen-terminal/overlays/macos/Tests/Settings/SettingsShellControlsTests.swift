@@ -23,6 +23,9 @@ struct SettingsShellControlsTests {
             controller.bannerWhenFocused = true
             controller.keyboardRecordingActive = true
             controller.keybindEntries = []
+            #expect(DictationPreviewPreferences.liveTranscriptEnabled)
+            #expect(!NotificationSoundManager.shared.soundWhenFocused)
+            #expect(NotificationSoundManager.shared.bannerWhenFocused)
 
             let theme = resetThemeSelection(controller)
             controller.resetAllSettingsToDefaultsForTesting()
@@ -157,37 +160,6 @@ struct SettingsShellControlsTests {
             let writtenConfig = try String(contentsOf: configURL, encoding: .utf8)
             #expect(!writtenConfig.contains(recorded.configString))
             #expect(writtenConfig.contains("background-opacity = 0.45"))
-        }
-    }
-
-    @Test func liveTranscriptPreviewPersistsAndResets() throws {
-        try withIsolatedShellControlsContext { controller, _ in
-            controller.dictationLiveTranscriptPreviewEnabled = true
-
-            #expect(controller.dictationLiveTranscriptPreviewEnabled)
-            #expect(DictationPreviewPreferences.liveTranscriptEnabled)
-
-            controller.resetAllSettingsToDefaultsForTesting()
-
-            #expect(!controller.dictationLiveTranscriptPreviewEnabled)
-            #expect(!DictationPreviewPreferences.liveTranscriptEnabled)
-        }
-    }
-
-    @Test func focusBehaviorPersistsAndResets() throws {
-        try withIsolatedShellControlsContext { controller, _ in
-            controller.soundWhenFocused = false
-            controller.bannerWhenFocused = true
-
-            #expect(!NotificationSoundManager.shared.soundWhenFocused)
-            #expect(NotificationSoundManager.shared.bannerWhenFocused)
-
-            controller.resetAllSettingsToDefaultsForTesting()
-
-            #expect(controller.soundWhenFocused)
-            #expect(!controller.bannerWhenFocused)
-            #expect(NotificationSoundManager.shared.soundWhenFocused)
-            #expect(!NotificationSoundManager.shared.bannerWhenFocused)
         }
     }
 

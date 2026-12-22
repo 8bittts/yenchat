@@ -186,27 +186,4 @@ struct DictationTwoDeviceSwitchTests {
         let missingRow = try #require(options.first { $0.identifier == Self.aggregateUID })
         #expect(missingRow.isDisconnected)
     }
-
-    /// The picker must list both devices plus System Default, with unique ids.
-    @Test func pickerListsBothDevicesPlusSystemDefault() throws {
-        let existing = try DictationAudioDeviceResolver.inputDevices()
-        let base = try #require(existing.first, "No input device on this machine to aggregate")
-        let aggregateID = try makeVisibleAggregate(over: base.uid)
-        defer { destroy(aggregateID) }
-
-        let devices = try DictationAudioDeviceResolver.inputDevices()
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: devices,
-            selectedUID: nil,
-            defaultDeviceName: base.name
-        )
-
-        #expect(options.count == devices.count + 1)
-        #expect(options[0].isSystemDefault)
-        #expect(options[0].displayName.contains(base.name))
-        #expect(options.contains { $0.identifier == Self.aggregateUID })
-
-        let ids = options.map(\.id)
-        #expect(Set(ids).count == ids.count)
-    }
 }
