@@ -30,6 +30,8 @@ const removed: [string, string[]][] = [
 	],
 	[`${HOST}/Helpers/VibrantLayer.h`, ["VibrantLayer"]],
 	[`${HOST}/Helpers/VibrantLayer.m`, ["VibrantLayer"]],
+	// AboutController builds its window in code.
+	[`${HOST}/Features/About/About.xib`, []],
 	[
 		`${OVERLAYS}/Sources/Helpers/NSApplicationActivationCompat.swift`,
 		["yenActivateCompat"],
