@@ -20,8 +20,8 @@ import {
 	type SessionPlan,
 	SURVIVE,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
+import { copyPins } from "./fixtures/signed-copy";
 
 // An upgrade with one daemon killed before the relaunch (`_docs/16-rebuild.md`
 // → Session contracts and faults in the guest): the killed session must fail
@@ -29,7 +29,7 @@ import { simulatedRecord } from "./fixtures/session-case-sim";
 // new session under the same name, and every other session must hold.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const RUN = "se-upgrade-killone";
 const planOf = (run: string) => SESSION_RUNS[run] as SessionPlan;
 const good = (run = RUN) =>

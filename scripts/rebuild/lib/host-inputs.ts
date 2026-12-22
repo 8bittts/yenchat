@@ -1,11 +1,9 @@
 // The tracked files a host build reads, as one digest
-// (`_docs/16-rebuild.md` → Phase 3 exit check → Recorded builds).
+// (`_docs/16-rebuild.md` → Candidate root).
 //
 // `54-tracked-build.ts` stamps its work folder with the digest of the tree it
-// built from. A record of that folder's bundle (`57 --snapshot`,
-// `58 --signatures`) carries the stamp, and `58 --check` compares it with the
-// tree. A record made from other sources is then never read as proof for
-// this tree: its rows are open until the build is recorded again.
+// built from, and the candidate's receipt carries it. A record made from
+// other sources is then never read as proof for this tree.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
@@ -115,15 +113,4 @@ export function workInputs(
 	const problem = stampProblem(stamp, hostInputs(root));
 	if (problem || !stamp) throw new Error(`${path}: ${problem}`);
 	return { files: stamp.files, sha256: stamp.sha256 };
-}
-
-/** Why a record made from `recorded` is no proof for the tree with inputs `current`, or null. */
-export function inputsProblem(
-	recorded: HostInputs | undefined,
-	current: HostInputs,
-): string | null {
-	if (!recorded) return "The record names no host inputs";
-	if (recorded.sha256 !== current.sha256)
-		return "The record was made from other host inputs than this tree holds";
-	return null;
 }

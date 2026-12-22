@@ -30,29 +30,6 @@ const call = (mod: Record<string, unknown>, name: string) => {
 
 const SCRIPTS: Script[] = [
 	{
-		file: "24-clean-root",
-		seam: (mod) => (dir, steps, unregister) =>
-			call(mod, "buildInRoot")(
-				{ layout: { root: dir } },
-				false,
-				steps,
-				unregister,
-			),
-		wiring: {
-			seam: "buildInRoot",
-			steps: [
-				"rootSteps",
-				"hostTools",
-				"fetchSource",
-				"placeInputs",
-				"generateMirror",
-				"buildApp",
-				"buildZmx",
-				"collectOutputs",
-			],
-		},
-	},
-	{
 		file: "27-offline-rebuild",
 		seam: (mod) => (dir, steps, unregister) =>
 			call(mod, "buildOffline")(
@@ -223,12 +200,6 @@ function removalProblems(
 
 /** Each place a script deletes a folder that a build may have left records under. */
 const REMOVALS = [
-	{
-		file: "24-clean-root",
-		fn: "removeMode",
-		remove: "removeRoot(",
-		guards: ["unregisterUnder(root)"],
-	},
 	{
 		file: "82-budget-build",
 		fn: "main",

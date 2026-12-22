@@ -50,7 +50,6 @@ import {
 	expectedExe,
 	OWNER,
 	type Pins,
-	pinsOfBuild,
 	readPins,
 } from "./guest-survival-check";
 import { rowId } from "./tree";
@@ -717,10 +716,9 @@ class CauseTable {
 function recordFindings(
 	r: SessionCaseRecord,
 	plan: SessionPlan,
-	allPins: Pins,
+	pins: Pins,
 	causes: CauseTable,
 ): string[] {
-	const pins = pinsOfBuild(allPins, r.apps.candidate?.tar_sha256);
 	const want = new Replay(plan, r);
 	const facts = judge(r, plan);
 	const claim = JSON.stringify(

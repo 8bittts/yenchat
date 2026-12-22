@@ -1,7 +1,6 @@
 // The candidate root's host-tools trace (`86-candidate-root.ts --trace-tools`,
-// `_docs/16-rebuild.md` → Candidate root): the same steps as the trace of
-// `24-clean-root.ts`, which wrote the 1.313 list. 24 keeps its own copy,
-// because the unregister-run record (`59`) binds the digest of its source.
+// `_docs/16-rebuild.md` → Candidate root): the build runs through a logging
+// wrapper of each tool, and the record pins the tools it ran.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";

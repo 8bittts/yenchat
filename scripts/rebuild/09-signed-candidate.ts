@@ -33,10 +33,11 @@ import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
 import { diskFreeKb } from "./lib/build-steps";
+import { identityOf } from "./lib/candidate-builds";
 import { stripCopy } from "./lib/candidate-gates-strip";
+import { codeItems, readBundle } from "./lib/code-signatures";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
-import { codeItems, readBundle } from "./lib/host-exit-sign";
 import { hostInputs } from "./lib/host-inputs";
 import {
 	buildOfTar,
@@ -78,15 +79,15 @@ function namedBy(tar: string): Record<string, string> {
 	);
 }
 
-/** The admitted build of the archive, which must be of this tree's host inputs. */
+/** The build of the archive, which must be of this tree's host inputs. */
 function sourceOf(tar: string) {
 	const digest = sha256(readFileSync(tar));
 	if (namedBy(tar).sha256 !== digest)
 		throw new Error("the archive is not the one its text file names");
-	const found = buildOfTar(REPO_ROOT, digest);
-	if (found.identity.host_inputs.sha256 !== hostInputs(REPO_ROOT).sha256)
+	const build = buildOfTar(REPO_ROOT, digest);
+	if (build.receipt.host_inputs.sha256 !== hostInputs(REPO_ROOT).sha256)
 		throw new Error("the archive is of other host inputs than this tree holds");
-	return found;
+	return build;
 }
 
 /** `--out` is a new folder outside every checkout: the copy is private. */
@@ -117,7 +118,8 @@ async function makeCopy(
 	work: string,
 	signer: Signer,
 ): Promise<SignedReceipt> {
-	const { build, identity } = sourceOf(tar);
+	const build = sourceOf(tar);
+	const identity = identityOf(build);
 	const stage: Stage = {
 		root: REPO_ROOT,
 		scratch: join(work, "signing"),
@@ -132,10 +134,9 @@ async function makeCopy(
 	const before = contentsOf(app);
 	if (before.manifest_sha256 !== identity.manifest_sha256)
 		throw new Error("the unpacked bundle is not the one the receipt names");
-	const machos = build.bundle.entries
-		.filter((e) => e.type === "macho")
-		.map((e) => e.path);
+	const { machos } = build;
 	const temp = join(stage.scratch, "tmp");
+	const built = unsignedDigests(app, machos, temp);
 	const { files } = stripCopy(REPO_ROOT, stage.scratch, app);
 	const stripped = unsignedDigests(
 		app,
@@ -155,7 +156,10 @@ async function makeCopy(
 				kind: machos.includes(e.path) ? "macho" : "signature",
 				size: e.size as number,
 				sha256: e.sha256 as string,
-				...(unsigned[e.path] && { unsigned_masked_sha256: unsigned[e.path] }),
+				...(unsigned[e.path] && {
+					unsigned_masked_sha256: unsigned[e.path],
+					built_unsigned_masked_sha256: built[e.path],
+				}),
 			}),
 		);
 	const paths = codeItems(machos);

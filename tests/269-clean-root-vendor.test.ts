@@ -1,5 +1,5 @@
 // A reference root takes reference inputs (`_docs/16-rebuild.md` → Clean-root
-// builds and maps): `24-clean-root.ts --vendor <dir>` names the vendored
+// builds and maps): `24-declared-inputs.ts --vendor <dir>` names the vendored
 // folder the root uses, and each pinned binary in it must carry its pin from
 // rebuild/reference.json. Without --vendor the live vendor folder is used.
 
@@ -25,7 +25,7 @@ afterAll(() => {
 const manifestCheck = (extra: string[]) => {
 	const r = spawnSync(
 		process.execPath,
-		["scripts/rebuild/24-clean-root.ts", "--manifest", "--check", ...extra],
+		["scripts/rebuild/24-declared-inputs.ts", "--check", ...extra],
 		{ cwd: repoRoot, encoding: "utf8" },
 	);
 	return { status: r.status, output: `${r.stdout}${r.stderr}` };
@@ -77,7 +77,7 @@ describe("the clean root's vendored folder", () => {
 		);
 	});
 
-	test("without --vendor the root reads the live vendor folder", () => {
+	test("without --vendor the manifest reads the live vendor folder", () => {
 		if (!present()) return;
 		const live = manifestCheck([]);
 		const named = manifestCheck(["--vendor", LIVE]);

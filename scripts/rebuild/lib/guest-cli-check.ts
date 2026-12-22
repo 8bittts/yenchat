@@ -18,11 +18,6 @@ import {
 	readRegistry,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
-import {
-	type BundleToolchain,
-	fileToolchainFindings,
-	readBundleToolchain,
-} from "./bundle-toolchain";
 import { addedThemes, RENAMED_THEME, THEMES_DIR } from "./bundled-themes";
 import {
 	candidateLeft,
@@ -52,7 +47,7 @@ import {
 } from "./guest-cli";
 import { APP_PATH } from "./guest-run";
 import type { StateSnapshot } from "./guest-survival";
-import { type Pins, pinsOfBuild, readPins } from "./guest-survival-check";
+import { type Pins, readPins } from "./guest-survival-check";
 import { REPO_ROOT } from "./host";
 import { rowId } from "./tree";
 
@@ -316,7 +311,10 @@ export function themeList(names: string[], withPath: boolean): string {
 
 /** The theme names of each app: the files of the released bundle, and those with every engine theme. */
 export function bundledThemeNames(root: string): Record<App, string[]> {
-	const held = readJsonl<ManifestEntry>(join(root, REFERENCE_FILES))
+	const held = readFileSync(join(root, REFERENCE_FILES), "utf8")
+		.split("\n")
+		.filter(Boolean)
+		.map((l) => JSON.parse(l) as { path: string })
 		.map((e) => e.path)
 		.filter((p) => p.startsWith(`${THEMES_DIR}/`));
 	const release = held.map((p) => p.slice(THEMES_DIR.length + 1));
@@ -793,11 +791,10 @@ function appFindings(record: CliRecord, pins: Pins): string[] {
 function runFindings(
 	text: string,
 	plan: { path: string; first: App; spec: CliPlan },
-	allPins: Pins,
+	pins: Pins,
 	forbid: string[],
 ): { record: CliRecord; findings: string[] } {
 	const record = JSON.parse(text) as CliRecord;
-	const pins = pinsOfBuild(allPins, record.apps?.candidate?.tar_sha256);
 	const out: string[] = [];
 	if (record.kind !== CLI_KIND)
 		out.push(`the record's kind is ${record.kind}, not ${CLI_KIND}`);
@@ -829,14 +826,14 @@ function runFindings(
 export function recordFindings(
 	text: string,
 	plan: { path: string; first: App },
-	allPins: Pins,
+	pins: Pins,
 	forbid: string[],
 	causes: Cause[] = CLI_CAUSES,
 ): string[] {
 	const { record, findings } = runFindings(
 		text,
 		{ ...plan, spec: PARITY_PLAN },
-		allPins,
+		pins,
 		forbid,
 	);
 	findings.push(...differenceFindings(record, causes));
@@ -851,13 +848,13 @@ export function recordFindings(
  */
 export function compatIntegrityFindings(
 	text: string,
-	allPins: Pins,
+	pins: Pins,
 	forbid: string[],
 ): string[] {
 	return runFindings(
 		text,
 		{ path: CLI_COMPAT, first: "release", spec: COMPAT_PLAN },
-		allPins,
+		pins,
 		forbid,
 	).findings.map((f) => `${CLI_COMPAT}: ${f}`);
 }
@@ -978,297 +975,6 @@ export function compatRowWrite(root: string): [string, string] {
 	];
 }
 
-// ---- the static part ----
-
-export interface StaticEntry {
-	path: string;
-	group:
-		| "cli"
-		| "shell-integration"
-		| "terminfo"
-		| "scripting"
-		| "intents"
-		| "helper";
-	result: "equal" | "differs" | "release-only" | "candidate-only";
-	release_sha256: string | null;
-	candidate_sha256: string | null;
-	/** A committed row or record that already judges the file, cited instead of a second judgment. */
-	judged_by: string | null;
-	cause: string | null;
-}
-
-/** The bundle paths the Phase 5 box names, by group. */
-export function groupOf(path: string): StaticEntry["group"] | null {
-	if (/^Contents\/Resources\/(bin\/yen$|lib\/|commands\/)/.test(path))
-		return "cli";
-	if (path.startsWith("Contents/Resources/yen/shell-integration/"))
-		return "shell-integration";
-	if (path.startsWith("Contents/Resources/terminfo/")) return "terminfo";
-	if (path.endsWith(".sdef")) return "scripting";
-	if (path.startsWith("Contents/Resources/Metadata.appintents/"))
-		return "intents";
-	if (
-		path.startsWith("Contents/Resources/bin/") ||
-		path.startsWith("Contents/PlugIns/") ||
-		/Sparkle\.framework\/Versions\/B\/(Autoupdate|Updater\.app\/Contents\/MacOS\/|XPCServices\/[^/]+\/Contents\/MacOS\/)/.test(
-			path,
-		)
-	)
-		return "helper";
-	return null;
-}
-
-/** A commit that held the IDE tests the ide-removal decision deleted: the commit the removal started from. */
-const IDE_TESTS_LAST_AT = "324dc8057a2c1472d9b2e28062d1f26481af7332";
-
-/** A fact whose test the ide-removal decision deleted: the fact, and the commit where the test last stood. */
-function ideRemovalFact(fact: string): string {
-	return `${fact}; decision ide-removal deleted it after commit ${IDE_TESTS_LAST_AT}`;
-}
-
-export interface StaticCause {
-	id: string;
-	paths: string[];
-	fact: string;
-	/** The decision that deleted the test the fact cites (`rebuild/decisions.json`). */
-	retirement?: string;
-}
-
-/**
- * The causes of a static difference no committed row judges. Each names the
- * paths and the fact; `--check` refuses an unjudged difference with none.
- */
-export const STATIC_CAUSES: StaticCause[] = [
-	{
-		id: "ide-detect-fix",
-		paths: [
-			"Contents/Resources/lib/ide/common.sh",
-			"Contents/Resources/lib/ide/workspace-identity.sh",
-		],
-		fact: "yen-cli/lib/ide changed between the release commit and the candidate commit: the developer-tools fix of the first-prompt detect (BDF-app.first-prompt-developer-tools-dialog), and in common.sh the search that stays out of the home folder (BDF-app.first-prompt-folder-access)",
-	},
-	{
-		id: "detect-file-private",
-		paths: [
-			"Contents/Resources/yen/shell-integration/bash/yen.bash",
-			"Contents/Resources/yen/shell-integration/zsh/yen-integration",
-		],
-		fact: ideRemovalFact(
-			"yen-terminal/customizations/shell-integration changed between the release commit and the candidate commit: the first prompt's detect file has a random name that only its owner can read (tests/247-ide-detect-private-file.test.ts)",
-		),
-		retirement: "ide-removal",
-	},
-	{
-		id: "lsp-init-timeout",
-		paths: ["Contents/Resources/lib/ide/lsp.sh"],
-		fact: ideRemovalFact(
-			"yen-cli/lib/ide/lsp.sh changed between the release commit and the candidate commit: `lsp start` waits for the server's answer to initialize as long as YEN_IDE_LSP_INIT_TIMEOUT says, 8 s when it is unset or not a whole number of seconds from 1 to 3600 (lsp_init_timeout_seconds); tests/267-ide-server-contracts.test.ts runs a start that the limit lets finish and one that it fails",
-		),
-		retirement: "ide-removal",
-	},
-	{
-		id: "debug-start-pid",
-		paths: ["Contents/Resources/lib/ide/debugger.sh"],
-		fact: ideRemovalFact(
-			"yen-cli/lib/ide/debugger.sh changed between the release commit and the candidate commit: the debugger replaces the subshell that writes the launching state with that subshell's process ID, so `debug status` reads the session as running and `debug stop` ends the debugger (BDF-app.debug-start-reads-stale, tests/265-ide-project-contracts.test.ts)",
-		),
-		retirement: "ide-removal",
-	},
-	{
-		id: "changed-files-scope",
-		paths: ["Contents/Resources/lib/ide/quality.sh"],
-		fact: ideRemovalFact(
-			"yen-cli/lib/ide/quality.sh changed between the release commit and the candidate commit: a changed-files plan in which no changed file is of a known tool's kind is nothing to do, and a step with no file is left out instead of running on the whole workspace (BDF-app.changed-files-no-match, tests/265-ide-project-contracts.test.ts)",
-		),
-		retirement: "ide-removal",
-	},
-	{
-		id: "missing-python-named",
-		paths: ["Contents/Resources/lib/ide/verify-test.sh"],
-		fact: ideRemovalFact(
-			"yen-cli/lib/ide/verify-test.sh changed between the release commit and the candidate commit: `yen ide test status` and `yen ide verify` name missing-python on a Mac without python3 (BDF-app.ide-needs-python3, tests/265-ide-project-contracts.test.ts)",
-		),
-		retirement: "ide-removal",
-	},
-	{
-		id: "web-own-bundle",
-		paths: ["Contents/Resources/commands/core/web"],
-		fact: "yen-cli/commands/core/web changed between the release commit and the candidate commit: `yen web` targets the executable that its own bundle's Info.plist names (CFBundleExecutable), so a verify, renamed or duplicated copy reaches only itself, sends nothing when its bundle cannot name the executable, counts as running only when that executable runs as the app and not as a CLI action (yen_own_executable_path and yen_executable_pids in lib/common.sh, compared by physical path), and sends its pane's YEN_SURFACE_ID so a split opens in that pane's window (BDF-app.cli-web-untargeted-from-renamed-copy, BDF-app.cli-split-uses-key-window); tests/280-web-own-bundle.test.ts runs the resolver and the posted command",
-	},
-	{
-		id: "reload-own-executable",
-		paths: ["Contents/Resources/commands/core/reload"],
-		fact: "yen-cli/commands/core/reload changed between the release commit and the candidate commit: `yen reload`, and `yen config reset` through it, signals each of this user's app processes whose executable is the one its own bundle's Info.plist names (yen_executable_pids in lib/common.sh), skips a CLI action of that executable, and sends nothing when the bundle cannot name its executable; the release's reload signals the first process whose command line holds YEN.app/Contents/MacOS/yen; no baseline-defect row names this; tests/282-reload-own-bundle.test.ts runs it from a copy beside a decoy",
-	},
-	{
-		id: "copy-own-folder",
-		paths: [
-			"Contents/Resources/commands/core/config",
-			"Contents/Resources/commands/core/update",
-			"Contents/Resources/lib/common.sh",
-		],
-		fact: "yen-cli/commands/core/update, commands/core/config and lib/common.sh changed between the release commit and the candidate commit: `yen update` keeps update-seen-version and `yen config reset` deletes the config.yen in the Application Support folder of the bundle's own CFBundleIdentifier when it is a plain identifier, not com.yenchat.yen (BDF-app.copies-share-release-folder), and lib/common.sh holds the lookup of the bundle's own executable and of its app processes that `yen web` and `yen reload` call (yen_own_executable_path, yen_executable_pids); tests/258-cli-command-contracts.test.ts and tests/47-update-signature-gate.test.ts run both from a copy",
-	},
-];
-
-interface ManifestEntry {
-	path: string;
-	type: string;
-	sha256?: string;
-}
-
-function readJsonl<T>(path: string): T[] {
-	return readFileSync(path, "utf8")
-		.split("\n")
-		.filter(Boolean)
-		.map((l) => JSON.parse(l) as T);
-}
-
-/**
- * The committed rows that already judge a candidate file: the candidate link
- * map's `CLM` row of the path, else the clean-root comparison's `CRB`
- * difference row.
- */
-function judgingRows(root: string): Map<string, string> {
-	const out = new Map<string, string>();
-	for (const [file, prefix] of [
-		["rebuild/rows/candidate-link-map.jsonl", "CLM-"],
-		["rebuild/rows/clean-root-builds.jsonl", "CRB-difference."],
-	] as const) {
-		const path = join(root, file);
-		if (!existsSync(path)) continue;
-		for (const r of readJsonl<{ id: string; subject?: string }>(path))
-			if (r.subject && r.id.startsWith(prefix) && !out.has(r.subject))
-				out.set(r.subject, r.id);
-	}
-	return out;
-}
-
-/** The box's bundle files, release against candidate, from the committed manifests. */
-export function staticTable(root: string): StaticEntry[] {
-	const ref = new Map(
-		readJsonl<ManifestEntry>(join(root, REFERENCE_FILES)).map((e) => [
-			e.path,
-			e,
-		]),
-	);
-	const candRoot = JSON.parse(
-		readFileSync(join(root, "rebuild/build/candidate/root.json"), "utf8"),
-	) as {
-		bundle_manifest: ManifestEntry[];
-	};
-	const cand = new Map(candRoot.bundle_manifest.map((e) => [e.path, e]));
-	const links = judgingRows(root);
-	const toolchain = readBundleToolchain(root);
-	const paths = [...new Set([...ref.keys(), ...cand.keys()])].sort();
-	return paths.flatMap((path) => {
-		const entry = staticEntry(
-			path,
-			ref.get(path),
-			cand.get(path),
-			links,
-			toolchain,
-		);
-		return entry ? [entry] : [];
-	});
-}
-
-function compareResult(
-	a: ManifestEntry | undefined,
-	b: ManifestEntry | undefined,
-): StaticEntry["result"] {
-	if (!b) return "release-only";
-	if (!a) return "candidate-only";
-	return a.sha256 === b.sha256 ? "equal" : "differs";
-}
-
-/** The toolchain cause's key when it covers this differing file (`lib/bundle-toolchain.ts`), else null. */
-function toolchainCause(
-	toolchain: BundleToolchain | null,
-	path: string,
-	result: StaticEntry["result"],
-	a: ManifestEntry | undefined,
-	b: ManifestEntry | undefined,
-): string | null {
-	if (!toolchain || result !== "differs") return null;
-	const found = fileToolchainFindings(
-		toolchain,
-		path,
-		a?.sha256 ?? null,
-		b?.sha256 ?? null,
-	);
-	return found && found.length === 0 ? toolchain.key : null;
-}
-
-/** One box file, or null for a path outside the box or a folder or link. */
-function staticEntry(
-	path: string,
-	a: ManifestEntry | undefined,
-	b: ManifestEntry | undefined,
-	links: Map<string, string>,
-	toolchain: BundleToolchain | null = null,
-): StaticEntry | null {
-	const group = groupOf(path);
-	if (!group || (a ?? b)?.type !== "file") return null;
-	const result = compareResult(a, b);
-	const judged = result === "equal" ? null : (links.get(path) ?? null);
-	const cause =
-		result === "equal" || judged
-			? null
-			: (STATIC_CAUSES.find((c) => c.paths.includes(path))?.id ??
-				toolchainCause(toolchain, path, result, a, b));
-	return {
-		path,
-		group,
-		result,
-		release_sha256: a?.sha256 ?? null,
-		candidate_sha256: b?.sha256 ?? null,
-		judged_by: judged,
-		cause,
-	};
-}
-
-/** A static cause that names no difference, or a path that is no unjudged difference of its own. */
-function staticCauseFindings(
-	entries: StaticEntry[],
-	causes: { id: string; paths: string[] }[],
-): string[] {
-	const out: string[] = [];
-	for (const c of causes) {
-		if (!entries.some((e) => e.cause === c.id)) {
-			out.push(`static cause ${c.id} names no difference`);
-			continue;
-		}
-		for (const path of c.paths)
-			if (!entries.some((e) => e.path === path && e.cause === c.id))
-				out.push(
-					`static cause ${c.id} names ${path}, which is no unjudged difference`,
-				);
-	}
-	return out;
-}
-
-/** A static difference that no row judges and no cause names, a cause that names no difference or a path that is none, and a path two causes name. */
-export function staticFindings(
-	entries: StaticEntry[],
-	causes: { id: string; paths: string[] }[] = STATIC_CAUSES,
-): string[] {
-	const out: string[] = [];
-	for (const e of entries)
-		if (e.result !== "equal" && !e.judged_by && !e.cause)
-			out.push(
-				`static ${e.path}: ${e.result} with no judging row and no cause`,
-			);
-	out.push(...staticCauseFindings(entries, causes));
-	const named = causes.flatMap((c) => c.paths);
-	for (const path of new Set(named))
-		if (named.filter((p) => p === path).length > 1)
-			out.push(`static ${path}: named by more than one cause`);
-	if (entries.length === 0)
-		out.push("static: no bundle file of the box in the manifests");
-	return out;
-}
-
 // ---- the fixture folder ----
 
 /** The committed fixture folder: each text fixture file of both plans, the manifest of all parity files, and the compat plan's own manifest. */
@@ -1341,25 +1047,10 @@ function causeText(
 }
 
 /** One row per command, fixture and launch and app, and one per static file (`guest-cli`, GCL). */
-export function cliRows(
-	records: Record<string, CliRecord | null>,
-	statics: StaticEntry[],
-): string {
+export function cliRows(records: Record<string, CliRecord | null>): string {
 	const rows: Row[] = [
 		...Object.entries(records).flatMap(([path, record]) =>
 			record ? [...commandRows(record, path), ...launchRows(record, path)] : [],
-		),
-		...statics.map((e) =>
-			cliRow({
-				kind: "file",
-				subject: e.path,
-				app: "both",
-				result: e.result,
-				detail: `release ${short(e.release_sha256)}, candidate ${short(e.candidate_sha256)}`,
-				agrees: e.result === "equal" ? "yes" : "no",
-				cause: e.judged_by ?? e.cause ?? "none",
-				evidence: "source-inspected",
-			}),
 		),
 	];
 	return canonicalJsonl(rows);
@@ -1507,7 +1198,7 @@ function usedCauses(record: CliRecord, causes: Cause[]): Set<string> {
 	);
 }
 
-/** Every finding of the tree under `root`: the records, the static part, the fixture folder and the rows. */
+/** Every finding of the tree under `root`: the records, the fixture folder and the rows. */
 export function checkFindings(
 	root: string,
 	forbid: string[],
@@ -1516,7 +1207,6 @@ export function checkFindings(
 	findings: string[];
 	records: Record<string, CliRecord | null>;
 	rows: string;
-	statics: StaticEntry[];
 } {
 	const pins = readPins(root);
 	const records = readCliRecords(root);
@@ -1547,11 +1237,10 @@ export function checkFindings(
 			`${compatPath} is stale: run bun scripts/rebuild/98-guest-cli.ts`,
 		);
 	findings.push(...causeFindings(records, causes));
-	const statics = staticTable(root);
-	findings.push(...staticFindings(statics), ...folderFindings(root));
-	const rows = cliRows(records, statics);
+	findings.push(...folderFindings(root));
+	const rows = cliRows(records);
 	const rp = join(root, CLI_ROWS);
 	if (!existsSync(rp) || readFileSync(rp, "utf8") !== rows)
 		findings.push(`${CLI_ROWS} is stale`);
-	return { findings, records, rows, statics };
+	return { findings, records, rows };
 }

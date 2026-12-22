@@ -62,7 +62,7 @@ import {
 import { RUN_DIR } from "../scripts/rebuild/lib/guest-run";
 import { SE_DIR } from "../scripts/rebuild/lib/guest-sessions";
 import { simulatedRun } from "./fixtures/automation-sim";
-import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
+import { copyPins, putPins } from "./fixtures/signed-copy";
 
 // Shells, AppleScript and cycles in the guest (`_docs/16-rebuild.md`): the
 // rules `13-guest-automation.ts --check` judges the records by, each proved by
@@ -70,7 +70,7 @@ import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
 // the parts of the guest programs that run without an app.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const good = new Map(
 	Object.entries(RECORDS).map(([name, { run, repeat }]) => [
 		name,
@@ -306,8 +306,13 @@ describe("which records stand", () => {
 	});
 
 	test("a record counts only for the signed copy", () => {
-		const other = pins.builds[1];
-		if (!other) throw new Error("no build that was not signed");
+		const digest = "d".repeat(64);
+		const other = {
+			...pins.candidate,
+			tar_sha256: digest,
+			manifest_sha256: digest,
+			executable_sha256: digest,
+		};
 		for (const run of [SHELL, SCRIPT])
 			expect(
 				broken(run, (r) => {
@@ -1422,12 +1427,7 @@ describe("a tree", () => {
 			mkdirSync(dirname(join(root, path)), { recursive: true });
 			writeFileSync(join(root, path), text);
 		};
-		for (const path of [
-			"rebuild/reference.json",
-			"rebuild/captures/reference-artifact-files.jsonl",
-		])
-			put(path, readFileSync(join(ROOT, path), "utf8"));
-		spawnSync("/bin/cp", ["-R", `${PAIR_ROOT}/rebuild/.`, `${root}/rebuild`]);
+		putPins(ROOT, root);
 		for (const x of files) put(x.path, x.text);
 		if (rows) put(AUTO_ROWS, rows);
 		return root;

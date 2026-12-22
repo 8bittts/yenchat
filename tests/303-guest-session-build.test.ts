@@ -28,8 +28,8 @@ import {
 	SESSIONS_DIR,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
+import { copyPins } from "./fixtures/signed-copy";
 
 // Each session is listed, attached and ended with the zmx build that created
 // it (`_docs/01-architecture.md` → Persistent sessions; ESS-zmx-build-per-session):
@@ -38,7 +38,7 @@ import { simulatedRecord } from "./fixtures/session-case-sim";
 // reaper keeps that copy and deletes a copy no record names.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const RUN = "se-zmx-build";
 const CONTROL = "se-zmx-build-control";
 const planOf = (run: string) => SESSION_RUNS[run] as SessionPlan;

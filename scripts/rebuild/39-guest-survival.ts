@@ -83,7 +83,6 @@ import {
 	type Observed,
 	type Pins,
 	type PlannedTransition,
-	pinsOfBuild,
 	readPins,
 	readSurvivalRecords,
 	type SetLine,
@@ -557,10 +556,7 @@ function runSurvival(forbid: string[]): void {
 		needsCandidate && tar
 			? builtFromTar(REPO_ROOT, tar, join(scratch, "built"))
 			: null;
-	const pins = pinsOfBuild(
-		readPins(REPO_ROOT),
-		built?.record.candidate?.tar_sha256,
-	);
+	const pins = readPins(REPO_ROOT);
 	const cli = checkoutCli();
 	const params = parseParams(
 		(flag) =>

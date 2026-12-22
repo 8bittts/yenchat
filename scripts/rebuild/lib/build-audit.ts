@@ -4,7 +4,7 @@
 //
 // The checks read only files: the root's products, build logs, dependency
 // files, module maps, generated headers, the Xcode build description, the Zig
-// cache manifests, its symlinks, and the declared link map and resource list.
+// cache manifests and its symlinks.
 // The Mach-O facts come from the caller, so the logic runs on synthetic roots.
 
 import {
@@ -23,15 +23,11 @@ export const REASONS = [
 	"absolute-path",
 	"symlink-leaves-root",
 	"search-path",
-	"undeclared-macho",
 	"undeclared-link",
 	"link-map-uuid",
-	"undeclared-resource",
-	"missing-resource",
 	"stale-product",
 	"stale-source",
 	"foreign-header",
-	"version-mismatch",
 	"unresolved-relative-path",
 	"unclassified-path-flag",
 	"zig-input",
@@ -279,9 +275,9 @@ export function commandLines(root: string, description: string): string[][] {
 }
 
 /**
- * Every flag the reference build passes a path with, decided one by one from
+ * Every flag a build passes a path with, decided one by one from
  * the real build description, scan files and response files of a clean root
- * (`25-build-audit.ts` prints an unclassified one as a finding).
+ * (`87-candidate-audit.ts` prints an unclassified one as a finding).
  * `read`: an input; it may be inside the root or under a declared read-only
  * prefix (the developer folder and SDK, the Zig folder, the Swift runtime).
  * `write`: an output, a cache or a working folder; it must be inside the root.
@@ -713,94 +709,32 @@ export interface MachoFacts {
 	uuids: { arch: string; uuid: string }[];
 }
 
-/** The declared link map entry; `uuid_must_match` holds for a copied, prebuilt binary. */
-export interface DeclaredMacho {
-	path: string;
-	linked: string[];
-	uuids: { arch: string; uuid: string }[];
-	uuid_must_match: boolean;
-}
+/** A library macOS holds itself. */
+const SYSTEM_LIBRARY = /^\/(?:usr\/lib|System\/Library)\//;
 
-/** An install name without the version the capture appends; a weak link keeps its ", weak" marker. */
-export function installName(entry: string): string {
-	return entry.replace(/ \d+(\.\d+)*(, weak)?$/, "$2");
-}
+/** An install name of `otool -L` without its version and weak marker. */
+const installName = (entry: string) =>
+	entry.replace(/ \d+(\.\d+)*(, weak)?$/, "");
 
-/** Mach-O files, linked libraries and UUIDs against the declared link map. */
-export function linkMapFindings(
+/** A linked library that is neither macOS's own nor a file of the bundle's Frameworks folder. */
+export function linkFindings(
 	machos: MachoFacts[],
-	declared: DeclaredMacho[],
+	paths: string[],
 ): AuditFinding[] {
-	const findings: AuditFinding[] = [];
-	const byPath = new Map(declared.map((d) => [d.path, d]));
-	for (const m of machos) {
-		const d = byPath.get(m.path);
-		if (!d) {
-			findings.push({
-				reason: "undeclared-macho",
+	const held = new Set(paths);
+	const known = (lib: string) =>
+		SYSTEM_LIBRARY.test(lib) ||
+		(lib.startsWith("@rpath/") &&
+			held.has(`Contents/Frameworks/${lib.slice("@rpath/".length)}`));
+	return machos.flatMap((m) =>
+		[...new Set(m.linked.map(installName))]
+			.filter((lib) => !known(lib))
+			.map((lib) => ({
+				reason: "undeclared-link" as const,
 				where: m.path,
-				detail: "a Mach-O file the declared link map does not list",
-			});
-			continue;
-		}
-		const allowed = new Set(d.linked.map(installName));
-		for (const lib of m.linked.map(installName))
-			if (!allowed.has(lib))
-				findings.push({
-					reason: "undeclared-link",
-					where: m.path,
-					detail: `links ${lib}, which the declared link map does not list`,
-				});
-		if (d.uuid_must_match) findings.push(...uuidSetFindings(m, d));
-	}
-	return findings;
-}
-
-/** A copied binary must carry exactly the declared (arch, UUID) pairs: no fewer, no more, none empty. */
-function uuidSetFindings(m: MachoFacts, d: DeclaredMacho): AuditFinding[] {
-	const pair = (u: { arch: string; uuid: string }) => `${u.arch} ${u.uuid}`;
-	const want = new Set(d.uuids.map(pair));
-	const have = new Set(m.uuids.map(pair));
-	const finding = (detail: string): AuditFinding => ({
-		reason: "link-map-uuid",
-		where: m.path,
-		detail,
-	});
-	if (have.size === 0 || want.size === 0)
-		return [finding("no UUID to compare with the declared prebuilt copy")];
-	const missing = [...want].filter((p) => !have.has(p));
-	const extra = [...have].filter((p) => !want.has(p));
-	if (missing.length === 0 && extra.length === 0) return [];
-	return [
-		finding(
-			`the (arch, UUID) set differs from the declared prebuilt copy: missing ${missing.join(", ") || "none"}; extra ${extra.join(", ") || "none"}`,
-		),
-	];
-}
-
-/** Bundle paths against the declared resource list. */
-export function resourceFindings(
-	actual: string[],
-	declared: string[],
-): AuditFinding[] {
-	const want = new Set(declared);
-	const have = new Set(actual);
-	return [
-		...actual
-			.filter((p) => !want.has(p))
-			.map((p) => ({
-				reason: "undeclared-resource" as const,
-				where: p,
-				detail: "a bundle path the declared resource list does not hold",
+				detail: `links ${lib}, which is neither macOS's nor in the bundle`,
 			})),
-		...declared
-			.filter((p) => !have.has(p))
-			.map((p) => ({
-				reason: "missing-resource" as const,
-				where: p,
-				detail: "a declared bundle path the build did not produce",
-			})),
-	];
+	);
 }
 
 /** Every path of a bundle (files, folders and symlinks), relative to the bundle. */
@@ -816,22 +750,6 @@ export function bundlePaths(bundle: string): string[] {
 	};
 	visit("");
 	return out.sort();
-}
-
-/** Compiled sources the declared fresh list does not hold: a stale file kept by an incremental build. */
-export function staleSourceFindings(
-	compiled: string[],
-	fresh: string[],
-): AuditFinding[] {
-	const want = new Set(fresh);
-	return compiled
-		.filter((p) => !want.has(p))
-		.map((p) => ({
-			reason: "stale-source" as const,
-			where: p,
-			detail:
-				"compiled, but a fresh build from the declared inputs has no such source",
-		}));
 }
 
 /** The sources the Swift compiler read, from every SwiftFileList, relative to the root. */

@@ -18,7 +18,7 @@ import {
 	type Row,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
-import type { AdmittedBuild } from "./candidate-builds";
+import type { CandidateIdentity } from "./candidate-builds";
 import type {
 	AppKind,
 	EndMethod,
@@ -104,18 +104,16 @@ export type Fact = (typeof FACTS)[number];
 /** The facts a negative control must fail by: ending the daemon ends the session. */
 export const NEGATIVE_FACTS: Fact[] = ["daemon", "shell", "trap", "counter"];
 
-/** One build of the candidate that a guest run may install, by the digests a record states. */
+/** The candidate that a guest run installs, by the digests a record states. */
 export type CandidatePin = Pick<
-	AdmittedBuild,
+	CandidateIdentity,
 	"tar_sha256" | "manifest_sha256" | "commit" | "executable_sha256"
 >;
 
 export interface Pins {
 	release: { dmg_sha256: string; version: string; executable_sha256: string };
-	/** The build a record or run is judged by: the first, or the one `pinsOfBuild` chose. */
+	/** The one build a guest run may install: the signed copy (`signed-candidate.ts`). */
 	candidate: CandidatePin;
-	/** Every build a guest run may install: the signed copy (`signed-candidate.ts`). */
-	builds: CandidatePin[];
 }
 
 function readJson<T>(root: string, path: string): T {
@@ -153,17 +151,7 @@ export function readPins(root: string): Pins {
 		commit: b.commit,
 		executable_sha256: b.executable_sha256,
 	};
-	return { release: releasePins(root), candidate, builds: [candidate] };
-}
-
-/**
- * The pins with the candidate build whose tar digest is `tarSha256`, so that
- * every other digest of a record or run is judged against that build alone.
- * Without such a build the first stays, and it refuses the record by its tar.
- */
-export function pinsOfBuild(pins: Pins, tarSha256: string | undefined): Pins {
-	const build = pins.builds.find((b) => b.tar_sha256 === tarSha256);
-	return build ? { ...pins, candidate: build } : pins;
+	return { release: releasePins(root), candidate };
 }
 
 export interface SetLine {
@@ -490,12 +478,11 @@ function judgmentFindings(t: TransitionRecord, failed: Fact[]): string[] {
 export function recordFindings(
 	path: string,
 	text: string,
-	allPins: Pins,
+	pins: Pins,
 	forbid: string[],
 	plans: Record<string, SurvivalPlan> = SURVIVAL_RUNS,
 ): string[] {
 	const r = JSON.parse(text) as SurvivalRecord;
-	const pins = pinsOfBuild(allPins, r.apps?.candidate?.tar_sha256);
 	const out: string[] = [];
 	const plan = plans[r.id];
 	if (!plan) return [`${path}: ${r.id} is not a declared survival run`];

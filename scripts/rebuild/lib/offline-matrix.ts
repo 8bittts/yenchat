@@ -1,17 +1,17 @@
-// The matrix rows whose check is an offline test, run on the files of both
-// builds (`_docs/16-rebuild.md` → Offline rows on both builds). The tests run
-// the CLI, the shell integration, the file browser config and the bundled
-// tools from a source tree; a tree whose product files have the digests of a
-// bundle's files runs that bundle's bytes. A test that compiles a source, or
-// reads one, takes the source each build was made of. Each test file runs in
-// three trees: the candidate's files, 1.313's files, and no product file. A test
-// file that passes with no product file says nothing about a build.
+// The matrix rows whose check is an offline test, run on the candidate's files
+// (`_docs/16-rebuild.md` → Offline rows). The tests run the CLI, the shell
+// integration, the file browser config and the bundled tools from a source
+// tree; a tree whose product files have the digests of the bundle's files runs
+// that bundle's bytes. A test that compiles a source, or reads one, takes the
+// source the candidate was made of. Each test file runs in two trees: the
+// candidate's files, and no product file. A test file that passes with no
+// product file says nothing about the build.
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { loadavg } from "node:os";
 import { join, resolve } from "node:path";
-import { coverage, type MatrixRow, vtReason } from "./host-exit";
+import { coverage, type MatrixRow, vtReason } from "./matrix-rows";
 
 /** The environment without the variables that point git at another repository or index. */
 export function isolatedGitEnv(): NodeJS.ProcessEnv {
@@ -128,7 +128,7 @@ export const PRODUCT_ROOTS = [
 	"yen-terminal/customizations/yazi-config",
 ] as const;
 
-/** The sources that a build compiles: the host inputs bind them to the candidate, and the app commit to 1.313. */
+/** The sources that a build compiles; the host inputs bind them to the candidate. */
 export const COMPILED_ROOTS = [
 	"yen-pdfthumb",
 	"yen-svgthumb",
@@ -150,7 +150,7 @@ export function isProduct(path: string): boolean {
 	return !NOT_BUNDLED.has(path) && under(path, PRODUCT_ROOTS);
 }
 
-export const SIDES = ["candidate", "release", "none"] as const;
+export const SIDES = ["candidate", "none"] as const;
 export type Side = (typeof SIDES)[number];
 
 /** One test file in one tree. */
@@ -165,24 +165,15 @@ export interface SideRun {
 export interface FileRun {
 	sha256: string;
 	candidate: SideRun;
-	release: SideRun;
 	none: SideRun;
 }
 
-/** Why a test fails on 1.313's files: the change after 1.313 that it tests. */
-export interface ReleaseCause {
-	file: string;
-	test: string;
-	cause: string;
-}
-
 export interface OfflineRecord {
-	/** One digest over the product files of each tree. */
-	product: Record<"candidate" | "release", { files: number; sha256: string }>;
+	/** One digest over the product files of the candidate's tree. */
+	product: { files: number; sha256: string };
 	candidate_commit: string;
 	/** The digest of the sources that the candidate was built from. */
 	host_inputs: string;
-	release_commit: string;
 	files: Record<string, FileRun>;
 	/** The host load through the run; a record without it, or above the limit, is refused. */
 	host_load?: HostLoad;
@@ -205,54 +196,41 @@ export function offlineRows(
 
 export interface FileVerdict {
 	file: string;
-	/** `both`: it ran on both builds; `no-product`: it reads no product file. */
-	state: "both" | "no-product" | "fails";
+	/** `candidate`: it ran on the candidate's files; `no-product`: it reads no product file. */
+	state: "candidate" | "no-product" | "fails";
 	findings: string[];
 }
 
-const sideFindings = (file: string, side: Side, run: SideRun): string[] => [
-	...(run.broken ? [`${file}: did not load on the ${side} files`] : []),
+const sideFindings = (file: string, run: SideRun): string[] => [
+	...(run.broken ? [`${file}: did not load on the candidate files`] : []),
 	...(run.passed === 0 && !run.broken
-		? [`${file}: passed no test on the ${side} files`]
+		? [`${file}: passed no test on the candidate files`]
 		: []),
-	...run.skipped.map((t) => `${file}: skipped on the ${side} files: ${t}`),
+	...run.skipped.map((t) => `${file}: skipped on the candidate files: ${t}`),
 ];
 
-/** Judge one test file: every test passes on the candidate's files, and on 1.313's except where a cause names it. */
-export function fileVerdict(
-	file: string,
-	run: FileRun,
-	causes: ReleaseCause[],
-): FileVerdict {
-	const own = causes.filter((c) => c.file === file);
+/** Judge one test file: every test passes on the candidate's files. */
+export function fileVerdict(file: string, run: FileRun): FileVerdict {
 	const findings = [
-		...sideFindings(file, "candidate", run.candidate),
-		...sideFindings(file, "release", run.release),
+		...sideFindings(file, run.candidate),
 		...run.candidate.failed.map((t) => `${file}: fails on the candidate: ${t}`),
-		...run.release.failed
-			.filter((t) => !own.some((c) => c.test === t))
-			.map((t) => `${file}: fails on 1.313 with no cause: ${t}`),
-		...own
-			.filter((c) => !run.release.failed.includes(c.test))
-			.map((c) => `${file}: a cause for a test that does not fail: ${c.test}`),
 	];
 	const needsProduct = run.none.broken || run.none.failed.length > 0;
 	if (findings.length > 0) return { file, state: "fails", findings };
-	return { file, state: needsProduct ? "both" : "no-product", findings };
+	return { file, state: needsProduct ? "candidate" : "no-product", findings };
 }
 
 /**
- * The rows that ran on both builds, the rows whose test reads no product file, and every finding.
- * A row in `judged` is counted by the record that judges it, never here: a test on both builds alone does not prove it.
+ * The rows that ran on the candidate, the rows whose test reads no product file, and every finding.
+ * A row in `judged` is counted by the record that judges it, never here: a test alone does not prove it.
  * Its file's findings stay.
  */
 export function judge(
 	rows: Map<string, string[]>,
 	record: OfflineRecord,
-	causes: ReleaseCause[],
 	judged: ReadonlySet<string>,
-): { both: string[]; noProduct: string[]; findings: string[] } {
-	const both: string[] = [];
+): { onCandidate: string[]; noProduct: string[]; findings: string[] } {
+	const onCandidate: string[] = [];
 	const noProduct: string[] = [];
 	const findings: string[] = [];
 	for (const [file, ids] of rows) {
@@ -261,17 +239,19 @@ export function judge(
 			findings.push(`${file}: no run`);
 			continue;
 		}
-		const v = fileVerdict(file, run, causes);
+		const v = fileVerdict(file, run);
 		findings.push(...v.findings);
 		const counted = ids.filter((id) => !judged.has(id));
-		if (v.state === "both") both.push(...counted);
+		if (v.state === "candidate") onCandidate.push(...counted);
 		if (v.state === "no-product") noProduct.push(...counted);
 	}
 	for (const file of Object.keys(record.files))
 		if (!rows.has(file)) findings.push(`${file}: a run for no matrix row`);
-	for (const c of causes)
-		if (!rows.has(c.file)) findings.push(`${c.file}: a cause for no test file`);
-	return { both: both.sort(), noProduct: noProduct.sort(), findings };
+	return {
+		onCandidate: onCandidate.sort(),
+		noProduct: noProduct.sort(),
+		findings,
+	};
 }
 
 /** The tests of a JUnit report, by file. */

@@ -22,7 +22,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
-import type { AdmittedBuild } from "./candidate-builds";
+import type { CandidateIdentity } from "./candidate-builds";
 import { bundleManifest } from "./candidate-root-build";
 import type { HostInputs } from "./host-inputs";
 
@@ -97,7 +97,7 @@ export function appSource(app: string): CaptureSource {
 export function unpackSignedTar(
 	tar: string,
 	scratch: string,
-	build: AdmittedBuild,
+	build: CandidateIdentity,
 	now: HostInputs,
 ): { app: string; source: CaptureSource } {
 	if (!lstatSync(tar, { throwIfNoEntry: false })?.isFile())

@@ -23,12 +23,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 7,
-				"skipped": []
-			},
 			"sha256": "3f9bc1de91a614a7c8bdb731c75018d5e64205dacfa23e5d891959889d26eef6"
 		},
 		"tests/101-ide-s3o-editor-handoff.test.ts": {
@@ -57,12 +51,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 12,
-				"skipped": []
-			},
 			"sha256": "6550c9a4f61eef04f4a48e3f649f1cf4a05cea6659e1884e0d2637323b3fc357"
 		},
 		"tests/102-ide-s3p-remote-parity.test.ts": {
@@ -85,12 +73,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 6,
-				"skipped": []
-			},
 			"sha256": "15f7aa6627d19747d3fed3be26add197b7adc60ff229c494c0972ef957e5dcc7"
 		},
 		"tests/104-ide-detect-cache.test.ts": {
@@ -110,12 +92,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
-				"skipped": []
-			},
 			"sha256": "b6b6831e1bb91af2b870a53c4161635f07da222a1d71dfa578b925325f0b4c0e"
 		},
 		"tests/105-ide-s3q-remote-sharing.test.ts": {
@@ -133,12 +109,6 @@
 					"IDE remote share/session baseline > remote share status falls back to cached metadata during SSH disconnects and resumes cleanly"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "859f13bc1a3e99e513455e896dc029cf37c2264bea6265403b8fac1fb2f90968"
@@ -163,12 +133,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 6,
-				"skipped": []
-			},
 			"sha256": "1e718ccf5df61b217e78053adb837106d64e0bb70a0e485ef3ef579bf5da47e7"
 		},
 		"tests/107-ide-s3s-build-ci-watch.test.ts": {
@@ -186,12 +150,6 @@
 					"IDE S3S local build + CI watch baseline > workflow build watch reuses the shared progress model and verify status surfaces the workflow-native build session"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "80d9cc81f612a4e3a5e2c5736378535ea277986e52b196edbed012cdeffea41a"
@@ -214,12 +172,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 4,
-				"skipped": []
-			},
 			"sha256": "a32dad9b5e27e57601361f53c57b0250fa43be678541bc9574a33f50a9848664"
 		},
 		"tests/109-ide-s3u-debugger-readiness.test.ts": {
@@ -237,12 +189,6 @@
 					"IDE S3U debugger readiness follow-on > workspace capabilities keep VS Code debugger guidance pointed at yen ide debug status"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "09c82095107e067225c48acc8157080ebf2fae5adee6b8375ad0e934d5046deb"
@@ -263,12 +209,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 2,
-				"skipped": []
-			},
 			"sha256": "a985839477feda80e02d1330a7aebeb1222a94563cf27b5295510c305e89295e"
 		},
 		"tests/115-ide-s4a-debugger-tui.integration.ts": {
@@ -285,12 +225,6 @@
 					"IDE S4A debugger TUI parity > debug tui renders active managed-session source, transcript, breakpoints, watches, and live controls"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 2,
 				"skipped": []
 			},
 			"sha256": "c8d5e8405c2e826a193db7317e9e05eedc63e134ddc9d1aaad352eeff0054208"
@@ -317,12 +251,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 8,
-				"skipped": []
-			},
 			"sha256": "4c96b5af6e7b1bbe55f5720ef5181cbf79a704b82ee1a67a31af5ecc5f07812e"
 		},
 		"tests/117-cli-diagnostics-contract.test.ts": {
@@ -333,12 +261,6 @@
 				"skipped": []
 			},
 			"none": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
-				"skipped": []
-			},
-			"release": {
 				"broken": false,
 				"failed": [],
 				"passed": 3,
@@ -362,12 +284,6 @@
 					"release script hardening > standalone YEN commands enforce the same macOS minimum outside Finder"
 				],
 				"passed": 45,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 49,
 				"skipped": []
 			},
 			"sha256": "7cb11c9cc8a655e215a6b4dac252227859e3217b34c1d70f3223309478f703cd"
@@ -394,12 +310,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 8,
-				"skipped": []
-			},
 			"sha256": "0080004aa249e1a34109a0ad2ead0cff9d2d3aaf7c5ba3da3037ef9145de35ab"
 		},
 		"tests/151-recent-crash-gate.test.ts": {
@@ -410,12 +320,6 @@
 				"skipped": []
 			},
 			"none": {
-				"broken": false,
-				"failed": [],
-				"passed": 7,
-				"skipped": []
-			},
-			"release": {
 				"broken": false,
 				"failed": [],
 				"passed": 7,
@@ -448,12 +352,6 @@
 				"passed": 8,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 19,
-				"skipped": []
-			},
 			"sha256": "1b6b67e1d7f5a6736b83b99ef369fb619fa8d5804c7446acd3639033b55f4af0"
 		},
 		"tests/163-yen-session-zig.test.ts": {
@@ -471,12 +369,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 1,
-				"skipped": []
-			},
 			"sha256": "175fa6edbe20885faa86251dc600205d886843e0bc47a681b4aa2b45447c5698"
 		},
 		"tests/164-zmx-snapshot-unwrap.test.ts": {
@@ -492,12 +384,6 @@
 					"zmx attach snapshot > sends a soft-wrapped line unwrapped so the pane can reflow it"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 1,
 				"skipped": []
 			},
 			"sha256": "e0011fa91104ee44de18f15b76641ac46663bd22fe171980949f273d208be987"
@@ -523,12 +409,6 @@
 					"yen sessions > reports a listing failure for an unreadable session directory"
 				]
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 6,
-				"skipped": []
-			},
 			"sha256": "e64b4b9e421a521620a86b8c84814fc3af7f4c0c73e841bbc4e5572dc152e5bb"
 		},
 		"tests/169-copy-on-select-compat.test.ts": {
@@ -539,12 +419,6 @@
 				"skipped": []
 			},
 			"none": {
-				"broken": false,
-				"failed": [],
-				"passed": 5,
-				"skipped": []
-			},
-			"release": {
 				"broken": false,
 				"failed": [],
 				"passed": 5,
@@ -570,15 +444,6 @@
 					"third-party notices in the repository > the engine notice carries the upstream copyright line under a neutral file name"
 				],
 				"passed": 6,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [
-					"engine and framework components > every third-party file in the engine's resource tree has a license, pinned to its digest",
-					"engine and framework components > the notice carries every shipped component at its current pin"
-				],
-				"passed": 10,
 				"skipped": []
 			},
 			"sha256": "8323fbd8d840f7ccda885416bdd7c199f36efc861b11fba190e4ebd040ca980a"
@@ -669,12 +534,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 72,
-				"skipped": []
-			},
 			"sha256": "84eec7468c3ab2823522fefe4ae9e2f62cd2d85d42f19f56630fb680991ce7f4"
 		},
 		"tests/173-cli-sessions-directory-mode.test.ts": {
@@ -697,12 +556,6 @@
 					"yen sessions keeps the session directory private > a daemon whose socket is gone is still ended, by its recorded pid",
 					"yen sessions keeps the session directory private > zmx run by the CLI creates logs/ as 0700 (kill on a real session)"
 				]
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 6,
-				"skipped": []
 			},
 			"sha256": "dae3ef91e095f1276d87e4b3a12bc3237da54805bb5977c79e3a3303407d859c"
 		},
@@ -750,12 +603,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 30,
-				"skipped": []
-			},
 			"sha256": "795176cee1335dd85efc8658470ead8d11020db5d229949aa6e3f3320e67bd40"
 		},
 		"tests/177-cli-sessions-remote-listing-attach.test.ts": {
@@ -794,12 +641,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 22,
-				"skipped": []
-			},
 			"sha256": "d9aefba9a68b96d6d08dda2be8acee601b6780db83f7973605df8da219957ea8"
 		},
 		"tests/178-cli-sessions-directory-repair.test.ts": {
@@ -816,12 +657,6 @@
 					"yen sessions repairs the session directory without opening it further > only group and other access is removed; owner bits and a locked directory stay as they were"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 2,
 				"skipped": []
 			},
 			"sha256": "a81faa5823825e2220ca85c320d499797f6da7aca259e04b7fb5982ebde5cf06"
@@ -842,12 +677,6 @@
 				"skipped": [
 					"an inherited ZMX_SESSION > does not stop the reaper's listing or the CLI from listing and ending a session"
 				]
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 2,
-				"skipped": []
 			},
 			"sha256": "e05c80597f722a4c7f58271e114aa0f985cc993b366b158cacbc3455a2f844de"
 		},
@@ -873,12 +702,6 @@
 				"passed": 2,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 10,
-				"skipped": []
-			},
 			"sha256": "63c7c56db44911ef1c312028d0f836260d617bc73c2fb9c51127b258d1c871db"
 		},
 		"tests/181-zmx-daemon-shutdown.test.ts": {
@@ -894,12 +717,6 @@
 					"zmx session daemon shutdown > every ended session daemon exits 0 and a running session survives"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 1,
 				"skipped": []
 			},
 			"sha256": "ab019804bd0d76307ca4db3632d324c67266f5fa6d99ddfe1fbff3daa1f078bb"
@@ -941,12 +758,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 23,
-				"skipped": []
-			},
 			"sha256": "21d3731e986ba55bec7e53b19ac83732d23a35803ec664f43f6a67c6a8a5c9a3"
 		},
 		"tests/183-cli-sessions-reconnect-mark.test.ts": {
@@ -972,12 +783,6 @@
 					"yen sessions attach --host: the reconnecting mark > without the app's flag nothing is written, whatever happens"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 11,
 				"skipped": []
 			},
 			"sha256": "f52a7d164f1a71fc4e9d08109c7586d244f524c11b085b08c4cb3fd703b9a327"
@@ -1016,12 +821,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 20,
-				"skipped": []
-			},
 			"sha256": "12618b88e2169ba678c6fbf225eb8dbc907e0d8df561512e36c379c347b9351c"
 		},
 		"tests/189-welcome-banner.test.ts": {
@@ -1037,12 +836,6 @@
 					"the welcome logo and text start in the prompt column"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 1,
 				"skipped": []
 			},
 			"sha256": "accd23ab80ea9f54b12810ffa6accdc2a843a8f5a374aad307f9f097b568470f"
@@ -1088,15 +881,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [
-					"yen config > a copy's reset and guidance use its own bundle's folder, never the release folder or YEN_CONFIG_PATH",
-					"yen config > an identifier that is not a plain bundle identifier names the release folder"
-				],
-				"passed": 25,
-				"skipped": []
-			},
 			"sha256": "b95b5c1b131353778c97f28d05e82d21f9243241eeb8acd67f6f3a30eb5ea308"
 		},
 		"tests/259-shell-integration-contracts.test.ts": {
@@ -1137,20 +921,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [
-					"a second hang-up while detect files are removed > leaves none in zsh or bash",
-					"bash > ends a detect that still runs when the folder changes, and keeps the newer one",
-					"bash > ends a detect that still runs when the shell exits",
-					"bash > keeps the user's traps, exit hooks and exit status when it ends a detect",
-					"zsh > ends a detect that still runs when the folder changes, and keeps the newer one",
-					"zsh > ends a detect that still runs when the shell exits",
-					"zsh > keeps the user's traps, exit hooks and exit status when it ends a detect"
-				],
-				"passed": 17,
-				"skipped": []
-			},
 			"sha256": "73b247cb8d0b96d86154c5d8ac3c9f69ac1e4c78d75d06cf20bdf97b7fe47a62"
 		},
 		"tests/261-thumbnail-helpers.test.ts": {
@@ -1166,12 +936,6 @@
 					"(unnamed)"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 6,
 				"skipped": []
 			},
 			"sha256": "7b76bbfa5048165d3ca67023abc7ed3782bf061a220eac83b88a55b0a1d57b52"
@@ -1190,12 +954,6 @@
 					"a session socket with no daemon > is listed once as unreachable, then is gone"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "8f7810dd06f121a96c55f6dd002a545ad82a79c7756d46ed6e1527af84340058"
@@ -1233,12 +991,6 @@
 				"passed": 1,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 20,
-				"skipped": []
-			},
 			"sha256": "aa9521551a63debca654d18a0e84c0026899e37bf71a786d8c15ad476bbc9659"
 		},
 		"tests/264-ide-review-contracts.test.ts": {
@@ -1264,12 +1016,6 @@
 					"pr-review writes a decision > with its note, posts nothing, and takes request_changes for request-changes"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 11,
 				"skipped": []
 			},
 			"sha256": "cde9832cd2b4a83de93c93d5d2f6378312fee227db65a3255c0ae72507b93398"
@@ -1309,19 +1055,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [
-					"debug start > a debugger in the foreground reads as running",
-					"debug start > debug stop in a second shell ends the debugger in the foreground",
-					"fmt, lint and fix say why nothing ran > changed files that the linter does not read are nothing to do",
-					"verify and test > a watch interval is a number of seconds above zero, also without python3",
-					"verify and test > name missing-python on a Mac without python3",
-					"verify and test > reject a zero watch interval without python3"
-				],
-				"passed": 15,
-				"skipped": []
-			},
 			"sha256": "d9fd22b589152b0672954a2b5254718924a15769250c2c4922b1c674b8489641"
 		},
 		"tests/266-ide-debug-contracts.test.ts": {
@@ -1343,12 +1076,6 @@
 					"debug status --devcontainer > the target is the workspace unless the user names the container"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 7,
 				"skipped": []
 			},
 			"sha256": "b8a388da0565cb7fceaee6e37f383db2838308e3621c0e8909f833449cf5aeb3"
@@ -1382,28 +1109,6 @@
 					"the limit for the server's first answer > takes 60 whole seconds"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [
-					"a language server > fails the start when the server does not answer within YEN_IDE_LSP_INIT_TIMEOUT",
-					"a language server > waits for the server's first answer as long as YEN_IDE_LSP_INIT_TIMEOUT says",
-					"the limit for the server's first answer > falls back to the 8-second default when a fraction",
-					"the limit for the server's first answer > falls back to the 8-second default when a leading zero",
-					"the limit for the server's first answer > falls back to the 8-second default when a space",
-					"the limit for the server's first answer > falls back to the 8-second default when above 3600",
-					"the limit for the server's first answer > falls back to the 8-second default when empty",
-					"the limit for the server's first answer > falls back to the 8-second default when far above 3600",
-					"the limit for the server's first answer > falls back to the 8-second default when negative",
-					"the limit for the server's first answer > falls back to the 8-second default when not a number",
-					"the limit for the server's first answer > falls back to the 8-second default when unset",
-					"the limit for the server's first answer > falls back to the 8-second default when zero",
-					"the limit for the server's first answer > takes 1 whole seconds",
-					"the limit for the server's first answer > takes 3600 whole seconds",
-					"the limit for the server's first answer > takes 60 whole seconds"
-				],
-				"passed": 2,
 				"skipped": []
 			},
 			"sha256": "997adb81744a63240ca2e582447ba3cea0dd2feb6df090b029e0b69d4dac771d"
@@ -1468,12 +1173,6 @@
 				"passed": 3,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 49,
-				"skipped": []
-			},
 			"sha256": "9e2fb59b5dc2616771a0151f6fdc4cfd88249a8ad710be5f7a14faf5596415e0"
 		},
 		"tests/47-update-signature-gate.test.ts": {
@@ -1496,14 +1195,6 @@
 					"yen update signed metadata gate > treats v1.001 as newer than v1.000 for the first post-v1 point release"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [
-					"yen update keeps its trusted version in the folder of its own bundle > a copy's CLI writes update-seen-version under the copy's identifier, not com.yenchat.yen"
-				],
-				"passed": 7,
 				"skipped": []
 			},
 			"sha256": "087add67dc583734a76f5ffd9138eef8144e577dfa3fc5e46a36724480830be1"
@@ -1530,15 +1221,6 @@
 					"CLI alias parity guards > web command validates user input before app dispatch"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [
-					"CLI alias parity guards > web command exposes the native browser command contract",
-					"CLI alias parity guards > web command keeps schema-one fallback and explicit target override"
-				],
-				"passed": 8,
 				"skipped": []
 			},
 			"sha256": "0e7fe1b4a44c76e1e5358b326686333fa1f76816de7b940953cf65cd026be3d8"
@@ -1577,15 +1259,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [
-					"IDE S2 controls > bash shell detect applies a result that lands while the prompt checks the detect",
-					"IDE S2 controls > zsh shell detect applies a result that lands while the prompt checks the detect"
-				],
-				"passed": 18,
-				"skipped": []
-			},
 			"sha256": "3d0d42585d7c59f3c9a18fff9223e28a80945b00b116003ebece9b73b6a79745"
 		},
 		"tests/76-ide-s3-workflow-gates.test.ts": {
@@ -1614,12 +1287,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 12,
-				"skipped": []
-			},
 			"sha256": "6136bf0dc662669017b5557238a6c8622359ad396fd0692671457e4ca4ee51d4"
 		},
 		"tests/77-ide-non-interference.test.ts": {
@@ -1637,12 +1304,6 @@
 					"IDE non-interference guardrails > recording repeated SLO breaches activates auto freeze beyond error budget"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "da3e724076d6a84da55d6f4f5defe5e7af81058094575055a7c720e54e6391f6"
@@ -1693,12 +1354,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 32,
-				"skipped": []
-			},
 			"sha256": "e370044c055d86b65a1a2919fd06267c6debf001032237a50f104ef940070f69"
 		},
 		"tests/79-ide-s2-search.test.ts": {
@@ -1718,12 +1373,6 @@
 					"IDE S2 universal search > search surfaces symbol matches with review routing hints"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 5,
 				"skipped": []
 			},
 			"sha256": "9f6cb3fb68955f86231c9ca867c4f3233cdae3a422105fd5e93d3fd650ac7c80"
@@ -1746,12 +1395,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 4,
-				"skipped": []
-			},
 			"sha256": "6c43554151bf0bf319e50a7e0083fc9574cea0871f919b3803fd1d69679af12a"
 		},
 		"tests/81-ide-s2-workflow-engine.test.ts": {
@@ -1770,12 +1413,6 @@
 					"IDE S2 workflow engine > workflow schema validation rejects files missing schema_version"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 4,
 				"skipped": []
 			},
 			"sha256": "b49e7a7b2c129ee72fab2487625f01aad3542a8c70ce0625141e12d022f6396d"
@@ -1803,12 +1440,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 9,
-				"skipped": []
-			},
 			"sha256": "e40a40c7299a7a8049166e2191a4c67a9fc9f1477d67e5651e600b3fbc9f6c5c"
 		},
 		"tests/85-ide-s3c-diagnostics.test.ts": {
@@ -1827,12 +1458,6 @@
 					"IDE S3C diagnostics > lsp diagnostics reports unreadable snapshots instead of pretending there were no matches"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 4,
 				"skipped": []
 			},
 			"sha256": "d83201ef33922282b4445931c0bf89aef93931f364ee55200717a7772f376593"
@@ -1855,12 +1480,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 4,
-				"skipped": []
-			},
 			"sha256": "6bf07f14ba9598f77b77cf875ef1da58632486db9868525aa50759c16d40e8ba"
 		},
 		"tests/87-ide-s3c-lsp-requests.test.ts": {
@@ -1877,12 +1496,6 @@
 					"IDE S3C interactive LSP surfaces > interactive requests reject booting runtimes until the initialize handshake finishes"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 2,
 				"skipped": []
 			},
 			"sha256": "1abe3c4519401fd016e1d45b48cb8588d86687847eccac62ebab4962ced8de70"
@@ -1902,12 +1515,6 @@
 					"IDE S3D devcontainer/vscode plus AST fallback > vscode inventory/import classify and emit deterministic project-local artifacts"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "0f9324a6bd8e4209e5bf32454278ba1647d0e0855bca88e27dac53552bfce048"
@@ -1933,12 +1540,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 7,
-				"skipped": []
-			},
 			"sha256": "a68b376f6175713fb266c8584a4f32cf8305ce2c200cde19db099769c2f0d924"
 		},
 		"tests/92-ide-s3f-doctor.test.ts": {
@@ -1957,12 +1558,6 @@
 					"IDE S3F workspace doctor > doctor strict mode fails on warnings even when no blockers exist"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 4,
 				"skipped": []
 			},
 			"sha256": "a9bbde86289ada10135933278af3e6366f82ab3b13ea014b5fccb3977c447d77"
@@ -1984,12 +1579,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
-				"skipped": []
-			},
 			"sha256": "1b9ab668dabda678ddebe60ec5c5ac2f0eb4b9721f2da1a4e07479388ebbdec8"
 		},
 		"tests/95-ide-s3i-trust-center.test.ts": {
@@ -2007,12 +1596,6 @@
 					"IDE S3I workspace trust center > trust status keeps expired share inspection read-only"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 3,
 				"skipped": []
 			},
 			"sha256": "6126003c94e076d75478ec952ed7687a2e3d18f5c3d6d558231164c365edb038"
@@ -2037,12 +1620,6 @@
 					"IDE S3J test runner UX baseline > test status surfaces unavailable runner reasons before any rerun logic exists"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 8,
 				"skipped": []
 			},
 			"sha256": "d4db82a0fd49f8618c21c3d22a5b8e2fa910e8dbbe56e46d6def596824ebc611"
@@ -2073,12 +1650,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 12,
-				"skipped": []
-			},
 			"sha256": "799faadfda3f24dc2afd09f764d1472dc46499ee9a37f4311a917fd8e640b4ec"
 		},
 		"tests/98-ide-s3l-security-rails.test.ts": {
@@ -2097,12 +1668,6 @@
 					"IDE S3L default security rails expansion > verify status stays backward-compatible with older seven-column verify summaries"
 				],
 				"passed": 0,
-				"skipped": []
-			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 4,
 				"skipped": []
 			},
 			"sha256": "364b817a82a6be7054996e0e4eb3190f7058f313ccc98ede5433034f49ef4641"
@@ -2131,12 +1696,6 @@
 				"passed": 0,
 				"skipped": []
 			},
-			"release": {
-				"broken": false,
-				"failed": [],
-				"passed": 10,
-				"skipped": []
-			},
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
@@ -2150,14 +1709,7 @@
 		"start": 14.92
 	},
 	"product": {
-		"candidate": {
-			"files": 114,
-			"sha256": "cfde814b608400264e21c8930c71743e9a175b1ff998b871db5950647d4da3c2"
-		},
-		"release": {
-			"files": 114,
-			"sha256": "c4763a5ad677abc479154fea9ae1901674342aee2e76b79d88a1f263383cc081"
-		}
-	},
-	"release_commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f"
+		"files": 114,
+		"sha256": "cfde814b608400264e21c8930c71743e9a175b1ff998b871db5950647d4da3c2"
+	}
 }

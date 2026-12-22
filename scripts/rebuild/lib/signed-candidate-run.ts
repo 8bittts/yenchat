@@ -8,9 +8,11 @@
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
+	copyFileSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
+	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
@@ -20,7 +22,6 @@ import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
-import { unsignedMaskedDigest } from "../57-host-bundle";
 import { sandboxProfile } from "./candidate-gates-run";
 import { type BundleEntry, bundleManifest } from "./candidate-root-build";
 import { mustRun } from "./host";
@@ -343,7 +344,60 @@ export function contentsOf(app: string): Contents {
 	};
 }
 
-/** Each Mach-O file's digest without its signature, as `57-host-bundle.ts` takes it. */
+const LC_SEGMENT_64 = 0x19;
+
+function maskSlice(buf: Buffer, at: number): void {
+	if (buf.readUInt32LE(at) !== 0xfeedfacf)
+		throw new Error(`not a 64-bit Mach-O slice at ${at}`);
+	const ncmds = buf.readUInt32LE(at + 16);
+	let off = at + 32;
+	for (let i = 0; i < ncmds; i++) {
+		const cmd = buf.readUInt32LE(off);
+		const size = buf.readUInt32LE(off + 4);
+		const name = buf.subarray(off + 8, off + 24).toString("latin1");
+		if (cmd === LC_SEGMENT_64 && name.startsWith("__LINKEDIT\0"))
+			buf.fill(0, off + 32, off + 40);
+		off += size;
+	}
+}
+
+/**
+ * A copy of a Mach-O file with the vmsize of each slice's __LINKEDIT segment
+ * zeroed. A thin 64-bit file has one slice; a universal file lists its slices
+ * in a big-endian header.
+ */
+export function linkeditMasked(data: Buffer): Buffer {
+	const buf = Buffer.from(data);
+	if (buf.readUInt32BE(0) === 0xcafebabe) {
+		const n = buf.readUInt32BE(4);
+		for (let i = 0; i < n; i++)
+			maskSlice(buf, buf.readUInt32BE(8 + i * 20 + 8));
+	} else maskSlice(buf, 0);
+	return buf;
+}
+
+/**
+ * The digest of a Mach-O file with its signature removed and each slice's
+ * __LINKEDIT vmsize zeroed, because the removal keeps the size the removed
+ * signature needed. Only a scratch copy is changed.
+ */
+export function unsignedMaskedDigest(full: string, scratch: string): string {
+	const dir = mkdtempSync(join(scratch, "mask-"));
+	try {
+		const copy = join(dir, "file");
+		copyFileSync(full, copy);
+		const r = spawnSync("codesign", ["--remove-signature", copy], {
+			encoding: "utf8",
+		});
+		if (r.status !== 0)
+			throw new Error(`codesign --remove-signature failed: ${r.stderr}`);
+		return sha256(linkeditMasked(readFileSync(copy)));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+/** Each Mach-O file's digest without its signature. */
 export function unsignedDigests(
 	app: string,
 	paths: string[],

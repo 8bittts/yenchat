@@ -30,8 +30,8 @@ import {
 	SESSIONS_DIR,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
+import { copyPins } from "./fixtures/signed-copy";
 
 // The loopback SSH fixture in the guest (`_docs/16-rebuild.md` → Session
 // contracts and faults in the guest, `_docs/09-quality.md` → Loopback SSH
@@ -40,7 +40,7 @@ import { simulatedRecord } from "./fixtures/session-case-sim";
 // check, and a stale socket listed by both apps' CLIs.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const RUN = "se-cli-loopback";
 const CONTROL = "se-cli-loopback-control";
 const SCRIPT = join(ROOT, "scripts/manual/35-verify-remote-attach-loopback.sh");

@@ -1,113 +1,93 @@
 // A candidate root's vendored binaries are judged against the pins of the
-// commit it builds, never the reference release's: the declared UUIDs of a
-// vendored path come from the root's input copy, accepted only when that
-// copy's digest is the commit's pin. Every other prebuilt copy (Sparkle)
-// keeps the release link map (`_docs/16-rebuild.md` → Candidate root).
+// commit it builds: the UUIDs of a bundled tool must be those of the root's
+// input copy, accepted only when that copy's digest is the commit's pin
+// (`_docs/16-rebuild.md` → Candidate root).
 
 import { describe, expect, test } from "bun:test";
+import type { MachoFacts } from "../scripts/rebuild/lib/build-audit";
 import {
-	type DeclaredMacho,
-	linkMapFindings,
-	type MachoFacts,
-} from "../scripts/rebuild/lib/build-audit";
-import {
-	candidateLinkMap,
 	type VendoredCopy,
+	vendoredCopies,
 } from "../scripts/rebuild/lib/build-maps";
 import { rootVendoredMap } from "../scripts/rebuild/lib/build-root";
+import { vendoredFindings } from "../scripts/rebuild/lib/candidate-root-check";
 
 const ZMX = "Contents/Resources/bin/zmx";
-const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle";
-const RELEASE_ZMX = "94D7B6F7-EBE6-3278-8C40-4808B21FB20C";
+const OTHER_ZMX = "94D7B6F7-EBE6-3278-8C40-4808B21FB20C";
 const PINNED_ZMX = "4A589DBC-8B62-36EF-A8FD-7229F7F5B744";
-const SPARKLE_UUID = "11111111-2222-3333-4444-555555555555";
 const PIN = "a".repeat(64);
 
-const release: DeclaredMacho[] = [
-	{
-		path: ZMX,
-		linked: [],
-		uuids: [{ arch: "arm64", uuid: RELEASE_ZMX }],
-		uuid_must_match: true,
-	},
-	{
-		path: SPARKLE,
-		linked: [],
-		uuids: [{ arch: "arm64", uuid: SPARKLE_UUID }],
-		uuid_must_match: true,
-	},
-];
-
 const pins: [string, string][] = [["zmx/zmx", PIN]];
+const arm = (uuid: string) => ({ arch: "arm64", uuid });
 
 const pinnedCopy = (path: string): VendoredCopy | null =>
-	path === "zmx/zmx"
-		? { sha256: PIN, uuids: [{ arch: "arm64", uuid: PINNED_ZMX }] }
-		: null;
+	path === "zmx/zmx" ? { sha256: PIN, uuids: [arm(PINNED_ZMX)] } : null;
 
-function built(zmx: string, sparkle = SPARKLE_UUID): MachoFacts[] {
-	const facts = (path: string, uuid: string): MachoFacts => ({
-		path,
-		archs: ["arm64"],
-		linked: [],
-		rpaths: [],
-		uuids: [{ arch: "arm64", uuid }],
-	});
-	return [facts(ZMX, zmx), facts(SPARKLE, sparkle)];
-}
+const built = (uuids: MachoFacts["uuids"]): MachoFacts[] => [
+	{ path: ZMX, archs: ["arm64"], linked: [], rpaths: [], uuids },
+];
 
-function audit(machos: MachoFacts[], copy = pinnedCopy) {
-	const map = candidateLinkMap(release, pins, copy);
-	return [...map.findings, ...linkMapFindings(machos, map.declared)];
-}
+const audit = (uuids: MachoFacts["uuids"], copy = pinnedCopy) =>
+	vendoredCopies(built(uuids), pins, copy).findings;
 
 describe("a candidate's vendored binaries follow its commit's pins", () => {
 	test("the bundle's pinned copy passes, and a zmx whose UUID is not the pinned input's fails", () => {
-		expect(audit(built(PINNED_ZMX))).toEqual([]);
-		const wrong = audit(built(RELEASE_ZMX));
-		expect(wrong.map((f) => [f.reason, f.where])).toEqual([
+		expect(audit([arm(PINNED_ZMX)])).toEqual([]);
+		expect(audit([arm(OTHER_ZMX)]).map((f) => [f.reason, f.where])).toEqual([
 			["link-map-uuid", ZMX],
 		]);
 	});
 
+	test("the bundled file must have exactly the copy's architectures and UUIDs", () => {
+		const intel = { arch: "x86_64", uuid: OTHER_ZMX };
+		expect(audit([])).toHaveLength(1);
+		expect(audit([arm(PINNED_ZMX), intel])).toHaveLength(1);
+		const both = () => ({ sha256: PIN, uuids: [intel, arm(PINNED_ZMX)] });
+		expect(audit([arm(PINNED_ZMX), intel], both)).toEqual([]);
+		expect(audit([arm(PINNED_ZMX)], both)).toHaveLength(1);
+		expect(audit([], () => ({ sha256: PIN, uuids: [] }))).toHaveLength(1);
+	});
+
 	test("an input copy whose digest is not the commit's pin fails, and so does a missing one", () => {
-		const other = (path: string): VendoredCopy | null => {
-			const copy = pinnedCopy(path);
-			return copy ? { ...copy, sha256: "b".repeat(64) } : null;
-		};
-		const unpinned = audit(built(PINNED_ZMX), other);
-		expect(unpinned.some((f) => f.detail.includes("the commit pins"))).toBe(
-			true,
+		const other = (): VendoredCopy => ({
+			sha256: "b".repeat(64),
+			uuids: [arm(PINNED_ZMX)],
+		});
+		expect(audit([arm(PINNED_ZMX)], other)[0]?.detail).toContain(
+			"the commit pins",
 		);
-		const missing = audit(built(PINNED_ZMX), () => null);
-		expect(missing.some((f) => f.detail.includes("no input copy"))).toBe(true);
+		expect(audit([arm(PINNED_ZMX)], () => null)[0]?.detail).toContain(
+			"no input copy",
+		);
 	});
 
-	test("Sparkle still compares with the release link map", () => {
-		const map = candidateLinkMap(release, pins, pinnedCopy);
-		expect(map.declared.find((d) => d.path === SPARKLE)).toEqual(release[1]);
-		const findings = audit(built(PINNED_ZMX, PINNED_ZMX));
-		expect(findings.map((f) => [f.reason, f.where])).toEqual([
-			["link-map-uuid", SPARKLE],
-		]);
-	});
-
-	test("a pinned tool the release link map does not list fails", () => {
-		const map = candidateLinkMap(release, [["fd/fd", PIN]], () => ({
-			sha256: PIN,
-			uuids: [{ arch: "arm64", uuid: PINNED_ZMX }],
-		}));
-		expect(map.findings.map((f) => f.where)).toEqual([
-			"Contents/Resources/bin/fd",
+	test("a pinned tool the bundle lacks fails", () => {
+		const { findings } = vendoredCopies([], pins, pinnedCopy);
+		expect(findings.map((f) => [f.where, f.detail])).toEqual([
+			[ZMX, "the bundle lacks vendored zmx/zmx"],
 		]);
 	});
 
 	test("the accepted copies are recorded with their bundle path, digest and UUIDs", () => {
-		const map = candidateLinkMap(release, pins, pinnedCopy);
-		expect(map.accepted).toEqual([
-			{ path: ZMX, sha256: PIN, uuids: [{ arch: "arm64", uuid: PINNED_ZMX }] },
+		const of = (copy: typeof pinnedCopy) =>
+			vendoredCopies(built([arm(PINNED_ZMX)]), pins, copy).accepted;
+		expect(of(pinnedCopy)).toEqual([
+			{ path: ZMX, sha256: PIN, uuids: [arm(PINNED_ZMX)] },
 		]);
-		expect(candidateLinkMap(release, pins, () => null).accepted).toEqual([]);
+		expect(of(() => null)).toEqual([]);
+	});
+
+	test("the committed audit must record each pinned copy with the commit's digest", () => {
+		expect(vendoredFindings(pins, [{ path: ZMX, sha256: PIN }])).toEqual([]);
+		expect(vendoredFindings(pins, [])).toEqual([
+			`the audit records no pinned copy of ${ZMX}`,
+		]);
+		expect(
+			vendoredFindings(pins, [{ path: ZMX, sha256: "b".repeat(64) }])[0],
+		).toContain("the commit pins");
+		expect(vendoredFindings([], [])).toEqual([
+			"the commit pins no vendored binary",
+		]);
 	});
 
 	test("the dependency map lists the root's vendored files, and a pinned file with another digest stops it", () => {

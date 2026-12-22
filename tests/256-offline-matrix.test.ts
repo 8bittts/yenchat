@@ -21,13 +21,10 @@ import {
 	runSide,
 } from "../scripts/rebuild/100-offline-matrix";
 import {
-	type MatrixRow,
-	matrixSummary,
-} from "../scripts/rebuild/lib/host-exit";
-import {
 	RECORD_JUDGES,
 	readMatrixRecords,
 } from "../scripts/rebuild/lib/matrix-records";
+import type { MatrixRow } from "../scripts/rebuild/lib/matrix-rows";
 import {
 	type FileRun,
 	fileVerdict,
@@ -44,12 +41,11 @@ import {
 	scratchIndex,
 	strangers,
 } from "../scripts/rebuild/lib/offline-matrix";
-import { RELEASE_CAUSES } from "../scripts/rebuild/lib/offline-matrix-causes";
 
-// The offline tests of the matrix rows ran on the files of both builds
-// (_docs/16-rebuild.md → Offline rows on both builds). The record counts a
-// row only when its test file passed on the candidate's files and on 1.313's,
-// and did not pass without any product file.
+// The offline tests of the matrix rows ran on the candidate's files
+// (_docs/16-rebuild.md → Offline rows). The record counts a row only when its
+// test file passed on the candidate's files, and did not pass without any
+// product file.
 
 const root = join(import.meta.dir, "..");
 const FILE = "tests/1-x.test.ts";
@@ -64,31 +60,30 @@ const side = (over: Partial<SideRun> = {}): SideRun => ({
 const fileRun = (over: Partial<FileRun> = {}): FileRun => ({
 	candidate: side(),
 	none: side({ failed: ["a"], passed: 0 }),
-	release: side(),
 	sha256: "0",
 	...over,
 });
 
-describe("a test file on both builds", () => {
-	test("counts when it passes on both and needs the product files", () => {
-		expect(fileVerdict(FILE, fileRun(), [])).toEqual({
+describe("a test file on the candidate", () => {
+	test("counts when it passes and needs the product files", () => {
+		expect(fileVerdict(FILE, fileRun())).toEqual({
 			file: FILE,
 			findings: [],
-			state: "both",
+			state: "candidate",
 		});
 		const broken = fileRun({ none: side({ broken: true, passed: 0 }) });
-		expect(fileVerdict(FILE, broken, []).state).toBe("both");
+		expect(fileVerdict(FILE, broken).state).toBe("candidate");
 	});
 
 	test("does not count when it passes with no product file", () => {
-		expect(fileVerdict(FILE, fileRun({ none: side() }), []).state).toBe(
+		expect(fileVerdict(FILE, fileRun({ none: side() })).state).toBe(
 			"no-product",
 		);
 	});
 
 	test("fails on a failed, skipped or missing test of the candidate", () => {
 		const of = (run: Partial<SideRun>) =>
-			fileVerdict(FILE, fileRun({ candidate: side(run) }), []).findings;
+			fileVerdict(FILE, fileRun({ candidate: side(run) })).findings;
 		expect(of({ failed: ["a"] })).toEqual([
 			`${FILE}: fails on the candidate: a`,
 		]);
@@ -102,18 +97,6 @@ describe("a test file on both builds", () => {
 			`${FILE}: did not load on the candidate files`,
 		]);
 	});
-
-	test("needs a cause for each test that 1.313 fails, and no other", () => {
-		const run = fileRun({ release: side({ failed: ["new behavior"] }) });
-		const cause = { cause: "a later fix", file: FILE, test: "new behavior" };
-		expect(fileVerdict(FILE, run, []).findings).toEqual([
-			`${FILE}: fails on 1.313 with no cause: new behavior`,
-		]);
-		expect(fileVerdict(FILE, run, [cause]).state).toBe("both");
-		expect(fileVerdict(FILE, fileRun(), [cause]).findings).toEqual([
-			`${FILE}: a cause for a test that does not fail: new behavior`,
-		]);
-	});
 });
 
 describe("the rows and the runs", () => {
@@ -121,54 +104,37 @@ describe("the rows and the runs", () => {
 		candidate_commit: "c",
 		files,
 		host_inputs: "h",
-		product: {
-			candidate: { files: 1, sha256: "0" },
-			release: { files: 1, sha256: "0" },
-		},
-		release_commit: "r",
+		product: { files: 1, sha256: "0" },
 	});
 
-	test("a file with no run, a run for no row and a cause for no file fail", () => {
+	test("a file with no run and a run for no row fail", () => {
 		const rows = new Map([[FILE, ["R-1", "R-2"]]]);
-		expect(judge(rows, record({ [FILE]: fileRun() }), [], new Set())).toEqual({
-			both: ["R-1", "R-2"],
+		expect(judge(rows, record({ [FILE]: fileRun() }), new Set())).toEqual({
+			onCandidate: ["R-1", "R-2"],
 			findings: [],
 			noProduct: [],
 		});
-		const odd = { cause: "x", file: "tests/3.test.ts", test: "t" };
 		expect(
-			judge(rows, record({ "tests/2.test.ts": fileRun() }), [odd], new Set())
-				.findings,
-		).toEqual([
-			`${FILE}: no run`,
-			"tests/2.test.ts: a run for no matrix row",
-			"tests/3.test.ts: a cause for no test file",
-		]);
+			judge(rows, record({ "tests/2.test.ts": fileRun() }), new Set()).findings,
+		).toEqual([`${FILE}: no run`, "tests/2.test.ts: a run for no matrix row"]);
 	});
 
 	test("count a row a record judges by the record alone, and keep every finding of its file", () => {
 		const rows = new Map([[FILE, ["R-1", "R-2"]]]);
 		const judged = new Set(["R-1"]);
-		expect(judge(rows, record({ [FILE]: fileRun() }), [], judged)).toEqual({
-			both: ["R-2"],
+		expect(judge(rows, record({ [FILE]: fileRun() }), judged)).toEqual({
+			onCandidate: ["R-2"],
 			findings: [],
 			noProduct: [],
 		});
 		const noProduct = fileRun({ none: side() });
 		expect(
-			judge(rows, record({ [FILE]: noProduct }), [], judged).noProduct,
+			judge(rows, record({ [FILE]: noProduct }), judged).noProduct,
 		).toEqual(["R-2"]);
-		for (const run of [
-			fileRun({ candidate: side({ failed: ["t"] }) }),
-			fileRun({ release: side({ failed: ["t"] }) }),
-		]) {
-			const v = judge(rows, record({ [FILE]: run }), [], judged);
-			expect(v.both).toEqual([]);
-			expect(v.findings).toHaveLength(1);
-			expect(v.findings[0]).toMatch(
-				/^tests\/1-x\.test\.ts: fails on (the candidate|1\.313 with no cause): t$/,
-			);
-		}
+		const failed = fileRun({ candidate: side({ failed: ["t"] }) });
+		const v = judge(rows, record({ [FILE]: failed }), judged);
+		expect(v.onCandidate).toEqual([]);
+		expect(v.findings).toEqual([`${FILE}: fails on the candidate: t`]);
 	});
 
 	test("take offline tests only, and no test of the live site", () => {
@@ -218,7 +184,7 @@ describe("the files that ran are a bundle's", () => {
 	test("every product file of this tree is in the candidate's bundle", () => {
 		const product = currentProduct(root);
 		expect(product.size).toBeGreaterThan(50);
-		expect(strangers(product, bundleDigests(root, "candidate"))).toEqual([]);
+		expect(strangers(product, bundleDigests(root))).toEqual([]);
 	});
 });
 
@@ -229,7 +195,7 @@ describe("a side's test run", () => {
 			const file = "tests/t.test.ts";
 			for (const [name, want] of [
 				["candidate", "side-other"],
-				["release", "side-release"],
+				["none", "side-none"],
 			] as const) {
 				mkdirSync(join(work, name, "tests"), { recursive: true });
 				writeFileSync(
@@ -241,19 +207,19 @@ describe("a side's test run", () => {
 				(await runSide(join(work, "candidate"), [file])).get(file)?.failed,
 			).toEqual(["t"]);
 			expect(
-				(await runSide(join(work, "release"), [file])).get(file)?.failed,
+				(await runSide(join(work, "none"), [file])).get(file)?.failed,
 			).toEqual([]);
 			expect(
 				readdirSync(work)
 					.filter((f) => f.endsWith(".xml"))
 					.sort(),
-			).toEqual(["report-candidate.xml", "report-release.xml"]);
+			).toEqual(["report-candidate.xml", "report-none.xml"]);
 			expect(
 				readFileSync(join(work, "report-candidate.xml"), "utf8"),
 			).toContain("side-other");
-			expect(
-				readFileSync(join(work, "report-release.xml"), "utf8"),
-			).not.toContain("<failure");
+			expect(readFileSync(join(work, "report-none.xml"), "utf8")).not.toContain(
+				"<failure",
+			);
 		} finally {
 			rmSync(work, { force: true, recursive: true });
 		}
@@ -267,55 +233,34 @@ describe("the committed record", () => {
 
 	test("has no finding", () => {
 		expect(recordFindings(root, record)).toEqual([]);
-		const { both, findings } = judge(
+		const { onCandidate, findings } = judge(
 			matrixRows(root),
 			record,
-			RELEASE_CAUSES,
 			new Set(Object.keys(RECORD_JUDGES)),
 		);
 		expect(findings).toEqual([]);
-		expect(both.length).toBeGreaterThan(100);
+		expect(onCandidate.length).toBeGreaterThan(100);
 	});
 
 	test("keeps the finding of a row whose record fails, and counts that row once", () => {
 		const broken = structuredClone(readMatrixRecords(root));
-		broken.shells.candidate.shell.login = false;
+		broken.shell.shell.login = false;
 		const v = offlineVerdict(root, broken);
 		expect(v.findings).toContain(
 			"ESS-login-shell-under-zmx: the candidate's persistent pane: login is not true",
 		);
 		expect(v.recorded).toContain("ESS-login-shell-under-zmx");
-		expect(v.both).not.toContain("ESS-login-shell-under-zmx");
+		expect(v.onCandidate).not.toContain("ESS-login-shell-under-zmx");
 		expect(v.noProduct.filter((id) => v.recorded.includes(id))).toEqual([]);
 	});
 
-	test("counts a judged row that depends on the VT backend apart from the Phase 3 rows", () => {
-		const v = offlineVerdict(root) as ReturnType<typeof offlineVerdict> & {
-			vtRecorded?: string[];
-		};
+	test("counts a judged row that depends on the VT backend apart", () => {
+		const v = offlineVerdict(root);
 		expect(v.vtRecorded).toEqual(["IAC-engine-shell-resources"]);
 		expect(v.recorded).not.toContain("IAC-engine-shell-resources");
-		expect([...v.recorded, ...(v.vtRecorded ?? [])].sort()).toEqual(
+		expect([...v.recorded, ...v.vtRecorded].sort()).toEqual(
 			Object.keys(RECORD_JUDGES).sort(),
 		);
-	});
-
-	test("gives the Phase 3 exit the rows that ran on both builds", () => {
-		const row = readFileSync(join(root, "rebuild/rows/host-exit.jsonl"), "utf8")
-			.trim()
-			.split("\n")
-			.map((l) => JSON.parse(l))
-			.find((r) => r.id === "HEX-matrix-non-vt-rows");
-		const { both, noProduct, recorded } = offlineVerdict(root);
-		expect(row.status).toBe("open");
-		expect(row.facts.run_against_host).toBe(both.length + recorded.length);
-		expect(both.filter((id) => recorded.includes(id))).toEqual([]);
-		expect(row.facts.offline_test_reads_no_product).toBe(noProduct.length);
-		const sets = new Map([
-			["entry-privacy", [{ check: null, id: "A", reference_evidence: FILE }]],
-		]);
-		expect(matrixSummary(sets).run_against_host).toBe(0);
-		expect(matrixSummary(sets, new Set(["A"])).run_against_host).toBe(1);
 	});
 
 	test("is refused after a change of a product file, a test file or a build", () => {
@@ -326,13 +271,11 @@ describe("the committed record", () => {
 			candidate_commit: "other",
 			files: { ...record.files, [file]: { ...run, sha256: "0" } },
 			host_inputs: "other",
-			product: { ...record.product, candidate: digest },
-			release_commit: "other",
+			product: digest,
 		};
 		expect(recordFindings(root, changed)).toEqual([
 			"the tree's product files are not the ones that ran",
 			"the tree's sources are not the ones that ran",
-			"the release files are of another commit",
 			"the candidate is another build",
 			`${file}: changed after the run`,
 		]);
@@ -488,43 +431,5 @@ describe("a tree clone answers git from a throwaway copy of the checkout's git",
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
-	});
-});
-
-describe("the causes of the CLI cases that fail on 1.313 by design", () => {
-	// Measured: tests/47, 51 and 258 run in the matrix's release tree, whose
-	// yen-cli files equal the reference replay's, fail exactly these cases and
-	// pass every case in the candidate's tree.
-	const MEASURED: Record<string, string[]> = {
-		"tests/47-update-signature-gate.test.ts": [
-			"yen update keeps its trusted version in the folder of its own bundle > a copy's CLI writes update-seen-version under the copy's identifier, not com.yenchat.yen",
-		],
-		"tests/51-cli-alias-parity.test.ts": [
-			"CLI alias parity guards > web command exposes the native browser command contract",
-			"CLI alias parity guards > web command keeps schema-one fallback and explicit target override",
-		],
-		"tests/258-cli-command-contracts.test.ts": [
-			"yen config > a copy's reset and guidance use its own bundle's folder, never the release folder or YEN_CONFIG_PATH",
-			"yen config > an identifier that is not a plain bundle identifier names the release folder",
-		],
-	};
-
-	test("each measured case has its cause, and each cause of these files names a measured case", () => {
-		for (const [file, failed] of Object.entries(MEASURED))
-			expect(
-				fileVerdict(
-					file,
-					fileRun({ release: side({ failed }) }),
-					RELEASE_CAUSES,
-				).findings,
-			).toEqual([]);
-	});
-
-	test("each cause names the 1.313 file whose behavior it states", () => {
-		for (const c of RELEASE_CAUSES.filter((x) => x.file in MEASURED))
-			expect([c.test, /1\.313's yen-cli\/[\w./-]+/.test(c.cause)]).toEqual([
-				c.test,
-				true,
-			]);
 	});
 });

@@ -1,17 +1,10 @@
 // The candidate maps under the candidate toolchain (`_docs/16-rebuild.md` →
 // Candidate root → Build toolchain): the engine library's embedded Metal
 // shader library is the one code difference a toolchain cause may cover, and
-// only with a second build on the same toolchain as proof; linked libraries
-// are compared without versions only when the recorded toolchains differ;
-// the thumbnail tools' UUIDs follow the 87 toolchain cause. Fixtures only.
+// only with a second build on the same toolchain as proof. Fixtures only.
 
 import { describe, expect, test } from "bun:test";
-import {
-	clmRows,
-	codeFindings,
-	mapDifferences,
-	toolchainUuidRows,
-} from "../scripts/rebuild/lib/candidate-root-check";
+import { codeFindings } from "../scripts/rebuild/lib/candidate-root-check";
 import type { CodeDifference } from "../scripts/rebuild/lib/engine-code";
 import {
 	type EngineShaderCause,
@@ -21,10 +14,6 @@ import {
 	shaderCauseFindings,
 	shaderCauseRecord,
 } from "../scripts/rebuild/lib/engine-shader-cause";
-import {
-	type ToolchainUuids,
-	toolchainUuidRecord,
-} from "../scripts/rebuild/lib/toolchain-uuids";
 
 const REF = { xcode_build: "27B52", sdk_build: "26B118" };
 const HOST = { xcode_build: "27C47", sdk_build: "26C57" };
@@ -218,140 +207,5 @@ describe("the shader cause in 88", () => {
 		expect(
 			judged(shaderCauseRecord(input()), { second: undefined }).covered,
 		).not.toBeNull();
-	});
-});
-
-describe("linked libraries in 88", () => {
-	const row = (linked: string[], side: string) => ({
-		id: `DLM-macho.${side}`,
-		kind: "macho",
-		subject: "Contents/MacOS/yen",
-		archs: ["arm64"],
-		linked,
-		rpaths: [],
-		uuids: [],
-	});
-	const METAL = "/usr/lib/swift/libswiftMetal.dylib";
-	const APPKIT =
-		"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit";
-	const cand = [row([`${APPKIT} 2775.30.113`, `${METAL} 384.7.0, weak`], "c")];
-	const ref = [row([`${APPKIT} 2775.20.133`, `${METAL} 383.1.0, weak`], "r")];
-
-	test("on one toolchain pair, a moved version is still a difference", () => {
-		expect(mapDifferences(cand, ref, { versionFree: false })).toEqual([
-			{ group: "macho", subject: "Contents/MacOS/yen", field: "linked" },
-		]);
-	});
-
-	test("across toolchains, only install names and weak flags count", () => {
-		expect(mapDifferences(cand, ref, { versionFree: true })).toEqual([]);
-		const strong = [row([`${APPKIT} 2775.30.113`, `${METAL} 384.7.0`], "c")];
-		expect(mapDifferences(strong, ref, { versionFree: true })).toEqual([
-			{ group: "macho", subject: "Contents/MacOS/yen", field: "linked" },
-		]);
-		const added = [
-			row(
-				[
-					`${APPKIT} 2775.30.113`,
-					`${METAL} 384.7.0, weak`,
-					"/usr/lib/libz.1.dylib 1.2.12",
-				],
-				"c",
-			),
-		];
-		expect(mapDifferences(added, ref, { versionFree: true })).toEqual([
-			{ group: "macho", subject: "Contents/MacOS/yen", field: "linked" },
-		]);
-	});
-
-	test("the moved versions stay in the map as facts", () => {
-		const rows = clmRows(cand, ref, [], { versionFree: true });
-		expect(rows[0]?.differs).toEqual([]);
-		expect(rows[0]?.linked_versions_moved).toEqual([
-			{ library: APPKIT, candidate: "2775.30.113", reference: "2775.20.133" },
-			{ library: `${METAL}, weak`, candidate: "384.7.0", reference: "383.1.0" },
-		]);
-	});
-});
-
-describe("the thumbnail tools' UUIDs in 88", () => {
-	const PDF = "Contents/Resources/bin/yen-pdfthumb";
-	const ZMX = "Contents/Resources/bin/zmx";
-	const mrow = (subject: string, uuid: string) => ({
-		id: `DLM-macho.${subject}`,
-		kind: "macho",
-		subject,
-		archs: ["arm64"],
-		linked: [],
-		rpaths: [],
-		uuids: [{ arch: "arm64", uuid }],
-	});
-	const record = (): ToolchainUuids =>
-		toolchainUuidRecord({
-			declared: [
-				{
-					path: PDF,
-					linked: [],
-					uuids: [{ arch: "arm64", uuid: "P-REF" }],
-					uuid_must_match: true,
-				},
-				{
-					path: ZMX,
-					linked: [],
-					uuids: [{ arch: "arm64", uuid: "Z" }],
-					uuid_must_match: true,
-				},
-			],
-			candidate: [
-				{
-					path: PDF,
-					archs: ["arm64"],
-					linked: [],
-					rpaths: [],
-					uuids: [{ arch: "arm64", uuid: "P-NEW" }],
-				},
-				{
-					path: ZMX,
-					archs: ["arm64"],
-					linked: [],
-					rpaths: [],
-					uuids: [{ arch: "arm64", uuid: "Z" }],
-				},
-			],
-			trackedHost: [
-				{
-					path: PDF,
-					archs: ["arm64"],
-					linked: [],
-					rpaths: [],
-					uuids: [{ arch: "arm64", uuid: "P-NEW" }],
-				},
-			],
-			reference: REF,
-			host: HOST,
-		});
-	const reference = () => [mrow(PDF, "P-REF"), mrow(ZMX, "Z")];
-
-	test("the 87 cause's candidate UUIDs stand for its paths, so the maps agree", () => {
-		const r = toolchainUuidRows(reference(), record(), TOOLCHAINS);
-		expect(r.findings).toEqual([]);
-		const cand = [mrow(PDF, "P-NEW"), mrow(ZMX, "Z")];
-		expect(mapDifferences(cand, r.rows, { versionFree: true })).toEqual([]);
-	});
-
-	test("any other path whose UUID differs is a difference, and a cause that does not hold is a finding", () => {
-		const r = toolchainUuidRows(reference(), record(), TOOLCHAINS);
-		const cand = [mrow(PDF, "P-NEW"), mrow(ZMX, "Z-OTHER")];
-		expect(mapDifferences(cand, r.rows, { versionFree: true })).toEqual([
-			{ group: "macho", subject: ZMX, field: "uuids" },
-		]);
-		const other = toolchainUuidRows(reference(), record(), {
-			reference: REF,
-			host: { xcode_build: "27D1", sdk_build: "26D1" },
-		});
-		expect(other.findings).toHaveLength(1);
-		expect(other.rows.find((x) => x.subject === PDF)?.uuids).toEqual([
-			{ arch: "arm64", uuid: "P-REF" },
-		]);
 	});
 });

@@ -84,7 +84,7 @@ import {
 	TRACK_PL,
 } from "../scripts/rebuild/lib/guest-privacy-tools";
 import { keyValues } from "../scripts/rebuild/lib/guest-remote";
-import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
+import { copyPins, putPins } from "./fixtures/signed-copy";
 
 // Privacy and reliability in the guest (`_docs/16-rebuild.md` → Privacy and
 // reliability in the guest): the programs the run installs in the guest, run
@@ -418,7 +418,7 @@ describe("the guest scripts", () => {
 // ---- the rules ----
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const D = (n: number) => n.toString(16).padStart(64, "0");
 const both = <T>(make: (app: App) => T) =>
 	Object.fromEntries(APPS.map((a) => [a, make(a)])) as Record<App, T>;
@@ -584,26 +584,6 @@ function record(first: App = "release"): PrivacyRecord {
 	};
 }
 
-const TREE_FILES: [string, string[]][] = [
-	[
-		ROOT,
-		[
-			"rebuild/reference.json",
-			"rebuild/captures/reference-artifact-files.jsonl",
-		],
-	],
-	[
-		PAIR_ROOT,
-		[
-			"rebuild/build/candidate/root.json",
-			"rebuild/build/candidate/parity-bundle.json",
-			"rebuild/build/candidate/signed.json",
-			"rebuild/build/candidate/root-2.json",
-			"rebuild/build/candidate/parity-bundle-2.json",
-			"rebuild/build/candidate/seals-2.json",
-		],
-	],
-];
 const NONE: Tables = { causes: [], breaks: [] };
 
 let trees = 0;
@@ -617,8 +597,7 @@ function tree(
 	reverse: PrivacyRecord | null = record("candidate"),
 ): string {
 	const root = join(temp, `t${trees++}`);
-	for (const [from, files] of TREE_FILES)
-		for (const f of files) put(root, f, readFileSync(join(from, f), "utf8"));
+	putPins(ROOT, root);
 	if (rec) put(root, PRIVACY_RECORD, canonicalJson(rec));
 	if (reverse) put(root, PRIVACY_REVERSE, canonicalJson(reverse));
 	put(
@@ -793,23 +772,22 @@ describe("a record counts only for the signed copy", () => {
 		"manifest_sha256",
 		"executable_sha256",
 	] as const;
-	/** Write the digests of a build that was not signed for the copy's. */
+	/** Write another archive's digests for the copy's. */
 	const swap =
 		(fields: readonly (typeof FIELDS)[number][]): Edit =>
 		(r) => {
-			const [first, second] = pins.builds;
-			if (!first || !second) throw new Error("the copy and a build expected");
 			let text = JSON.stringify(r);
-			for (const f of fields) text = text.replaceAll(first[f], second[f]);
+			for (const f of fields)
+				text = text.replaceAll(pins.candidate[f], "d".repeat(64));
 			return Object.assign(r, JSON.parse(text));
 		};
-	test("a run of an admitted build that was not signed fails", () => {
+	test("a run of another archive fails", () => {
 		expect(after(swap(FIELDS)).join("\n")).toContain(
 			"not the pinned candidate",
 		);
 	});
 	for (const f of FIELDS)
-		test(`that build's ${f} in a run of the copy`, () => {
+		test(`another archive's ${f} in a run of the copy`, () => {
 			expect(after(swap([f])).join("\n")).toContain("not the pinned candidate");
 		});
 });

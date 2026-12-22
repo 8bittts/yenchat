@@ -61,9 +61,9 @@ import {
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
 import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
-import { pairPins } from "./fixtures/candidate-pair";
 import { CliBundle } from "./fixtures/cli-bundle";
 import { simulatedRecord } from "./fixtures/session-case-sim";
+import { copyPins } from "./fixtures/signed-copy";
 
 // The shell and CLI contracts of the installed candidate in the guest
 // (`_docs/16-rebuild.md` → Session contracts and faults in the guest, the ECA
@@ -76,7 +76,7 @@ import { simulatedRecord } from "./fixtures/session-case-sim";
 setDefaultTimeout(120_000);
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const RUN = "se-cli-contracts";
 const CONTROL = "se-cli-contracts-control";
 const BASELINE = readFileSync(

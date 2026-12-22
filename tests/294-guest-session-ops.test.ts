@@ -45,8 +45,8 @@ import {
 	type SessionPlan,
 	SHORT_HOME,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
+import { copyPins, putPins } from "./fixtures/signed-copy";
 
 // The session operations a person does in a running app (`_docs/16-rebuild.md`
 // → Session operations in the guest): split and tab, undo of a close, close,
@@ -56,7 +56,7 @@ import { simulatedRecord } from "./fixtures/session-case-sim";
 // record that keeps the contract except for that condition.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const RUN = "se-ops-release";
 const planOf = (run: string) => SESSION_RUNS[run] as SessionPlan;
 const good = (run = RUN) =>
@@ -558,14 +558,7 @@ describe("runs awaiting their first record", () => {
 			mkdirSync(dirname(join(root, path)), { recursive: true });
 			writeFileSync(join(root, path), text);
 		};
-		for (const [from, path] of [
-			[ROOT, "rebuild/reference.json"],
-			[ROOT, "rebuild/captures/reference-artifact-files.jsonl"],
-			[PAIR_ROOT, "rebuild/build/candidate/root.json"],
-			[PAIR_ROOT, "rebuild/build/candidate/parity-bundle.json"],
-			[PAIR_ROOT, "rebuild/build/candidate/signed.json"],
-		] as const)
-			put(path, readFileSync(join(from, path), "utf8"));
+		putPins(ROOT, root);
 		for (const f of list) put(f.path, f.text);
 		put(SESSIONS_ROWS, caseRows(list, []));
 		return checkCases(root, [], [], listed);

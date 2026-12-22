@@ -85,7 +85,7 @@ import {
 } from "./lib/guest-privacy-check";
 import { cliExtractScript, identifyScript } from "./lib/guest-run";
 import { replaceScript } from "./lib/guest-survival";
-import { type Pins, pinsOfBuild, readPins } from "./lib/guest-survival-check";
+import { type Pins, readPins } from "./lib/guest-survival-check";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 
 type KV = Map<string, string>;
@@ -288,10 +288,7 @@ function runPrivacy(forbid: string[]): void {
 	const tar = argValue("--tar");
 	if (!tar) throw new Error("--run needs --tar <candidate tar>");
 	const built = builtFromTar(REPO_ROOT, tar, join(scratch, "built"));
-	const pins = pinsOfBuild(
-		readPins(REPO_ROOT),
-		built.record.candidate?.tar_sha256,
-	);
+	const pins = readPins(REPO_ROOT);
 	const params = parseParams(
 		(flag) =>
 			({ "--run-id": name, "--fixture": "fresh", "--sessions": "off" })[flag],

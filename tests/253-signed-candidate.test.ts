@@ -16,21 +16,19 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
-import { readFirstBuild } from "../scripts/rebuild/lib/candidate-builds";
-import { stripList } from "../scripts/rebuild/lib/candidate-gates-strip";
+import { readBuild } from "../scripts/rebuild/lib/candidate-builds";
+import { readBundle } from "../scripts/rebuild/lib/code-signatures";
 import { builtFromTar } from "../scripts/rebuild/lib/guest-built";
 import {
 	readPins,
 	releasePins,
 } from "../scripts/rebuild/lib/guest-survival-check";
-import { readBundle } from "../scripts/rebuild/lib/host-exit-sign";
 import {
 	derivationFindings,
 	identityFindings,
 	publicItem,
 	SIGNED_RECEIPT,
 	type SignedReceipt,
-	STRIPPED,
 	signedCandidate,
 } from "../scripts/rebuild/lib/signed-candidate";
 import {
@@ -66,8 +64,7 @@ import {
 	withoutIdentity,
 	writeTools,
 } from "../scripts/rebuild/lib/signed-candidate-run";
-import { PAIR_ROOT, pinOf } from "./fixtures/candidate-pair";
-import { standIn, standInCopy } from "./fixtures/signed-copy";
+import { pinOf, putPins, standIn, standInCopy } from "./fixtures/signed-copy";
 
 // The copy of the candidate that the release identity signs for the guest runs
 // (`_docs/16-rebuild.md` → Candidate root → Signed copy). No test uses a
@@ -522,8 +519,8 @@ describe("the release identity stays in memory", () => {
 // ---------------------------------------------------------------- the receipt
 
 type Edit = (r: SignedReceipt) => void;
-const edited = (edit: Edit, root = ROOT): SignedReceipt => {
-	const r = JSON.parse(canonicalJson(standIn(root))) as SignedReceipt;
+const edited = (edit: Edit): SignedReceipt => {
+	const r = JSON.parse(canonicalJson(standIn(ROOT))) as SignedReceipt;
 	edit(r);
 	return r;
 };
@@ -806,9 +803,9 @@ describe("a receipt stands only when each of its facts does", () => {
 				expect(judge(edit)).toEqual(want);
 			});
 
-	test("another archive than an admitted build's is no source", () => {
+	test("another archive than the candidate's is no source", () => {
 		expect(() => judge((r) => (r.source.tar_sha256 = D))).toThrow(
-			"the archive is not that of an admitted candidate build",
+			"the archive is not that of the candidate's build",
 		);
 	});
 	test("other host inputs than the tree's", () => {
@@ -822,9 +819,6 @@ describe("a receipt stands only when each of its facts does", () => {
 		expect(checkFindings(ROOT, JSON.stringify(standIn(ROOT)), NOW)).toEqual([
 			"the receipt is not canonical JSON",
 		]);
-	});
-	test("the two stripped files are the release's list", () => {
-		expect(stripList(ROOT).sort()).toEqual([...STRIPPED].sort());
 	});
 });
 
@@ -905,10 +899,10 @@ describe("a rehearsal", () => {
 	});
 	test("is never the copy the guest installs", () => {
 		const r = edited(adHoc);
-		const build = readFirstBuild(ROOT);
+		const build = readBuild(ROOT);
 		expect(derivationFindings(r, build)).toEqual([]);
 		expect(identityFindings(r)).toHaveLength(1 + 2 * r.items.length);
-		const root = tree(canonicalJson(edited(adHoc, PAIR_ROOT)));
+		const root = tree(canonicalJson(edited(adHoc)));
 		expect(() => signedCandidate(root)).toThrow(
 			"the copy's signature is ad hoc, not Developer ID",
 		);
@@ -923,27 +917,26 @@ describe("a rehearsal", () => {
 
 // ---------------------------------------------------------- the guest readers
 
-/** The records of the pair's builds, with `receipt` as the signed copy's. */
+/** The files a guest reader takes its pins from, with `receipt` as the signed copy's. */
 function tree(receipt: string | null): string {
 	const root = fresh("tree");
-	const dir = "rebuild/build/candidate";
-	cpSync(join(PAIR_ROOT, dir), join(root, dir), { recursive: true });
-	rmSync(join(root, SIGNED_RECEIPT), { force: true });
+	putPins(ROOT, root);
+	rmSync(join(root, SIGNED_RECEIPT));
 	if (receipt !== null) writeFileSync(join(root, SIGNED_RECEIPT), receipt);
 	return root;
 }
 
 describe("the candidate of a guest run", () => {
 	test("is the signed copy, with the digests of the receipt alone", () => {
-		const r = standIn(PAIR_ROOT);
+		const r = standIn(ROOT);
 		const copy = signedCandidate(tree(canonicalJson(r)));
-		expect(copy).toEqual(standInCopy(PAIR_ROOT));
-		const built = readFirstBuild(PAIR_ROOT);
+		expect(copy).toEqual(standInCopy(ROOT));
+		const built = readBuild(ROOT);
 		expect(copy.tar_sha256).toBe(r.archive.tar_sha256);
 		expect(copy.manifest_sha256).toBe(r.archive.manifest_sha256);
 		expect(copy.executable_sha256).toBe(sha256(`signed ${YEN}`));
 		expect(copy.commit).toBe(built.receipt.commit);
-		expect(copy.info_commit).toBe(built.bundle.facts.info_commit);
+		expect(copy.info_commit).toBe(built.receipt.bundle.yen_commit);
 	});
 	test("is missing without a receipt, and no other archive takes its place", () => {
 		expect(() => signedCandidate(tree(null))).toThrow(
@@ -951,18 +944,10 @@ describe("the candidate of a guest run", () => {
 		);
 	});
 	test("is what every guest reader takes from the tree", () => {
-		const copy = standInCopy(PAIR_ROOT);
-		const root = tree(canonicalJson(standIn(PAIR_ROOT)));
-		for (const f of [
-			"rebuild/reference.json",
-			"rebuild/captures/reference-artifact-files.jsonl",
-		]) {
-			mkdirSync(dirname(join(root, f)), { recursive: true });
-			copyFileSync(join(ROOT, f), join(root, f));
-		}
+		const copy = standInCopy(ROOT);
+		const root = tree(canonicalJson(standIn(ROOT)));
 		const pins = readPins(root);
 		expect(pins.candidate).toEqual(pinOf(copy));
-		expect(pins.builds).toEqual([pinOf(copy)]);
 		rmSync(join(root, SIGNED_RECEIPT));
 		expect(() => readPins(root)).toThrow(`${SIGNED_RECEIPT} is missing`);
 		expect(releasePins(root)).toEqual(pins.release);
@@ -973,24 +958,18 @@ describe("the candidate of a guest run", () => {
 		const take = (root: string) => () =>
 			builtFromTar(root, tar, join(temp, "never"), undefined, NOW);
 		expect(take(tree(null))).toThrow(`${SIGNED_RECEIPT} is missing`);
-		expect(take(tree(canonicalJson(standIn(PAIR_ROOT))))).toThrow(
+		expect(take(tree(canonicalJson(standIn(ROOT))))).toThrow(
 			"the tar is not the signed copy of the candidate",
 		);
 		expect(existsSync(join(temp, "never"))).toBe(false);
 	});
 	test("is refused with a receipt that does not prove it", () => {
-		const r = standIn(PAIR_ROOT);
+		const r = standIn(ROOT);
 		r.modes.archive = D;
 		expect(() => signedCandidate(tree(canonicalJson(r)))).toThrow(
 			`${SIGNED_RECEIPT}: a file mode changed`,
 		);
 	});
-});
-
-test("the pair's receipt is the one the fixture gives for its first build", () => {
-	expect(readFileSync(join(PAIR_ROOT, SIGNED_RECEIPT), "utf8")).toBe(
-		canonicalJson(standIn(PAIR_ROOT)),
-	);
 });
 
 test("the committed receipt proves the signed copy of this tree's candidate", () => {

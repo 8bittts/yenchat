@@ -24,8 +24,8 @@ import {
 	SESSIONS_DIR,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
+import { copyPins } from "./fixtures/signed-copy";
 
 // The reaper's grace across a quit, and an orphan another copy left
 // (`_docs/16-rebuild.md` → Session contracts and faults in the guest;
@@ -35,7 +35,7 @@ import { simulatedRecord } from "./fixtures/session-case-sim";
 // copy opens no window.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const RUN = "se-reaper-restart";
 const CONTROL = "se-reaper-restart-control";
 const planOf = (run: string) => SESSION_RUNS[run] as SessionPlan;

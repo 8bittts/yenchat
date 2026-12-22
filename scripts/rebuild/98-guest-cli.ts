@@ -92,7 +92,6 @@ import {
 	fixtureFolderFiles,
 	type LaunchEntry,
 	readCliRecords,
-	staticTable,
 	withCauses,
 } from "./lib/guest-cli-check";
 import { LIMACTL, sshBytes } from "./lib/guest-remote";
@@ -105,7 +104,7 @@ import {
 	stateOf,
 	stateScript,
 } from "./lib/guest-survival";
-import { type Pins, pinsOfBuild, readPins } from "./lib/guest-survival-check";
+import { type Pins, readPins } from "./lib/guest-survival-check";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 
 /** The longest a normalized text may be to be kept in the record. */
@@ -633,10 +632,7 @@ function runCli(forbid: string[]): void {
 	const tar = argValue("--tar");
 	if (!tar) throw new Error("--run needs --tar <candidate tar>");
 	const built = builtFromTar(REPO_ROOT, tar, join(scratch, "built"));
-	const pins = pinsOfBuild(
-		readPins(REPO_ROOT),
-		built.record.candidate?.tar_sha256,
-	);
+	const pins = readPins(REPO_ROOT);
 	const cli = checkoutCli();
 	const fx = fixtureArchive(scratch, plan.spec);
 	const params = parseParams(
@@ -706,15 +702,11 @@ export function checkReport(
 	forbid: string[],
 	causes: Cause[] = CLI_CAUSES,
 ): { status: number; errors: string[]; receipt: string } {
-	const { findings, records, rows, statics } = checkFindings(
-		root,
-		forbid,
-		causes,
-	);
+	const { findings, records, rows } = checkFindings(root, forbid, causes);
 	const held = Object.values(records).filter((r) => r !== null);
 	const total = (pick: (r: CliRecord) => object | undefined) =>
 		held.reduce((n, r) => n + Object.keys(pick(r) ?? {}).length, 0);
-	const counts = `records=${held.length} commands=${total((r) => r.commands)} fixtures=${total((r) => r.fixtures)} launches=${total((r) => r.launches)} differences=${total((r) => r.differences)} files=${statics.length} rows=${rows.split("\n").filter(Boolean).length}`;
+	const counts = `records=${held.length} commands=${total((r) => r.commands)} fixtures=${total((r) => r.fixtures)} launches=${total((r) => r.launches)} differences=${total((r) => r.differences)} rows=${rows.split("\n").filter(Boolean).length}`;
 	if (findings.length > 0)
 		return {
 			status: 1,
@@ -739,10 +731,7 @@ function check(forbid: string[], write: boolean): void {
 		const records = readCliRecords(REPO_ROOT);
 		for (const [path, record] of Object.entries(records))
 			if (record) writeChecked(path, canonicalJson(withCauses(record)));
-		writeChecked(
-			CLI_ROWS,
-			cliRows(readCliRecords(REPO_ROOT), staticTable(REPO_ROOT)),
-		);
+		writeChecked(CLI_ROWS, cliRows(readCliRecords(REPO_ROOT)));
 		const [rowsPath, rowsText] = compatRowWrite(REPO_ROOT);
 		writeChecked(rowsPath, rowsText);
 	}

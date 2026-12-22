@@ -25,7 +25,7 @@ import {
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { unregisterUnder } from "./app-registration";
-import type { AdmittedBuild } from "./candidate-builds";
+import type { CandidateIdentity } from "./candidate-builds";
 import { bundleManifest } from "./candidate-root-build";
 import { APP_PROBES } from "./guest-run";
 import { type HostInputs, hostInputs, workInputs } from "./host-inputs";
@@ -186,14 +186,13 @@ export function builtFromTar(
 	root: string,
 	tar: string,
 	scratch: string,
-	builds: AdmittedBuild[] = [signedCandidate(root)],
+	build: CandidateIdentity = signedCandidate(root),
 	now: HostInputs = hostInputs(root),
 ): BuiltBundle {
 	if (!lstatSync(tar, { throwIfNoEntry: false })?.isFile())
 		throw new Error(`${tar}: no such tar`);
 	const tarSha = sha256(readFileSync(tar));
-	const build = builds.find((b) => b.tar_sha256 === tarSha);
-	if (!build)
+	if (build.tar_sha256 !== tarSha)
 		throw new Error(
 			"the tar is not the signed copy of the candidate that the receipt names",
 		);

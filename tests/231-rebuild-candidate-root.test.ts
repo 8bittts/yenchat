@@ -17,7 +17,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Row } from "../scripts/lib/rebuild-data";
 import {
 	buildMarginKb,
 	engineGate,
@@ -54,9 +53,6 @@ import {
 import {
 	type CandidateControls,
 	type CandidateRecord,
-	causeFindings,
-	clmRows,
-	mapDifferences,
 	REQUIRED_CONTROLS,
 	recordFindings,
 } from "../scripts/rebuild/lib/candidate-root-check";
@@ -588,8 +584,6 @@ describe("the candidate host-tools pin", () => {
 		);
 		expect(
 			scratchOf({
-				drop: undefined,
-				dropTest: undefined,
 				trace: "/w/tools",
 				through: 5,
 				last: 5,
@@ -753,154 +747,19 @@ describe("bundle facts", () => {
 	});
 });
 
-describe("map comparison", () => {
-	const ref: Row[] = [
-		{ id: "DLM-zig.engine.p.1", kind: "zig-package", subject: "p" },
-		{ id: "DLM-zig.zmx.q.2", kind: "zig-package", subject: "q" },
-		{
-			id: "DLM-macho.yen.3",
-			kind: "macho",
-			subject: "Contents/MacOS/yen",
-			archs: ["arm64"],
-			linked: ["L"],
-			rpaths: [],
-			uuids: [{ arch: "arm64", uuid: "A" }],
-		},
-	];
-	const cand: Row[] = [
-		{ id: "DLM-zig.engine.p.1", kind: "zig-package", subject: "p" },
-		{
-			id: "DLM-macho.yen.3",
-			kind: "macho",
-			subject: "Contents/MacOS/yen",
-			archs: ["arm64"],
-			linked: ["L"],
-			rpaths: [],
-			uuids: [{ arch: "arm64", uuid: "B" }],
-		},
-	];
-
-	test("finds each field that differs and each entry on one side only", () => {
-		expect(mapDifferences(cand, ref)).toEqual([
-			{ group: "macho", subject: "Contents/MacOS/yen", field: "uuids" },
-			{ group: "zig.zmx", subject: "q", field: "only-reference" },
-		]);
-	});
-
-	test("finds a linked library, a vendored digest and a candidate-only entry", () => {
-		const yen = cand[1] as Row;
-		const more: Row[] = [
-			cand[0] as Row,
-			{ ...yen, linked: ["L", "Extra"], uuids: [{ arch: "arm64", uuid: "A" }] },
-			{
-				id: "DLM-vendored.t.4",
-				kind: "vendored",
-				subject: "bin/t",
-				sha256: "new",
-			},
-			{ id: "DLM-zig.engine.r.5", kind: "zig-package", subject: "r" },
-		];
-		const refMore: Row[] = [
-			...ref,
-			{
-				id: "DLM-vendored.t.4",
-				kind: "vendored",
-				subject: "bin/t",
-				sha256: "old",
-			},
-		];
-		expect(mapDifferences(more, refMore)).toEqual([
-			{ group: "macho", subject: "Contents/MacOS/yen", field: "linked" },
-			{ group: "vendored", subject: "bin/t", field: "sha256" },
-			{ group: "zig.engine", subject: "r", field: "only-candidate" },
-			{ group: "zig.zmx", subject: "q", field: "only-reference" },
-		]);
-	});
-
-	test("a cause for another subject or another field explains nothing", () => {
-		const diffs = mapDifferences(cand, ref);
-		const zmx = { group: "zig.zmx", field: "only-reference", cause: "no zmx" };
-		expect(
-			causeFindings(diffs, [
-				{
-					group: "macho",
-					subject: "Contents/MacOS/other",
-					field: "uuids",
-					cause: "x",
-				},
-				zmx,
-			]),
-		).toEqual([
-			"cause macho/Contents/MacOS/other/uuids matches no difference",
-			"difference macho/Contents/MacOS/yen/uuids has no cause",
-		]);
-		expect(
-			causeFindings(diffs, [
-				{
-					group: "macho",
-					subject: "Contents/MacOS/yen",
-					field: "linked",
-					cause: "x",
-				},
-				zmx,
-			]),
-		).toEqual([
-			"cause macho/Contents/MacOS/yen/linked matches no difference",
-			"difference macho/Contents/MacOS/yen/uuids has no cause",
-		]);
-	});
-
-	test("every difference needs a cause, and every cause a difference", () => {
-		const diffs = mapDifferences(cand, ref);
-		const causes = [
-			{
-				group: "macho",
-				subject: "Contents/MacOS/yen",
-				field: "uuids",
-				cause: "built per root",
-			},
-			{ group: "zig.zmx", field: "only-reference", cause: "no zmx build" },
-		];
-		expect(causeFindings(diffs, causes)).toEqual([]);
-		expect(causeFindings(diffs, causes.slice(1))).toEqual([
-			"difference macho/Contents/MacOS/yen/uuids has no cause",
-		]);
-		expect(
-			causeFindings(diffs, [
-				...causes,
-				{ group: "vendored", field: "sha256", cause: "x" },
-			]),
-		).toEqual(["cause vendored/*/sha256 matches no difference"]);
-		expect(
-			causeFindings(diffs, [
-				{ ...causes[0], cause: " " } as never,
-				causes[1] as never,
-			]),
-		).toEqual(["cause macho/uuids: empty cause"]);
-	});
-
-	test("rows carry the reference row, the differing fields and their causes", () => {
-		const rows = clmRows(cand, ref, [
-			{ group: "macho", field: "uuids", cause: "built per root" },
-			{ group: "zig.zmx", field: "only-reference", cause: "no zmx build" },
-		]);
-		const yen = rows.find((r) => r.subject === "Contents/MacOS/yen");
-		expect(yen?.reference).toBe("DLM-macho.yen.3");
-		expect(yen?.differs).toEqual(["uuids"]);
-		expect(yen?.causes).toEqual(["built per root"]);
-		expect(rows.find((r) => r.subject === "q")?.side).toBe("reference");
-		expect(rows.find((r) => r.subject === "p")?.differs).toEqual([]);
-	});
-});
-
 describe("record judge", () => {
 	const COMMIT = "40cc147a".padEnd(40, "0");
 	const inputs = { files: 900, sha256: "sha256:abc" };
-	const PINS = "p".repeat(64);
+	const PINS: [string, string][] = [["zmx/zmx", "a".repeat(64)]];
+	const copies = (pins: [string, string][]) =>
+		pins.map(([path, sha256]) => ({
+			path: `Contents/Resources/bin/${path.split("/").at(-1)}`,
+			sha256,
+		}));
 	const record = (): CandidateRecord => ({
 		commit: COMMIT,
 		host_inputs: { ...inputs },
-		vendored_pins_sha256: PINS,
+		vendored_pins_sha256: vendoredPinsSha256(PINS),
 		steps: [{ step: "source", marker: `HEAD=${COMMIT}` }],
 		bundle: {
 			files: 484,
@@ -937,11 +796,14 @@ describe("record judge", () => {
 		r = record(),
 		c = controls(),
 		current = inputs,
-		audit = { findings: [] as unknown[], bundle_paths: 484 },
+		audit: { findings: unknown[]; bundle_paths: number } = {
+			findings: [],
+			bundle_paths: 484,
+		},
 	) =>
 		recordFindings({
 			record: r,
-			audit,
+			audit: { ...audit, vendored_copies: copies(PINS) },
 			controls: c,
 			current,
 			decl: DECL,
@@ -976,11 +838,15 @@ describe("record judge", () => {
 		expect(
 			recordFindings({
 				record: r,
-				audit: { findings: [], bundle_paths: 484 },
+				audit: {
+					findings: [],
+					bundle_paths: 484,
+					vendored_copies: copies(commit),
+				},
 				controls: controls(),
 				current: inputs,
 				decl: DECL,
-				pins: vendoredPinsSha256(commit),
+				pins: commit,
 			}),
 		).toEqual([
 			"the root's vendored files were checked against other pins than its commit's baselines",
@@ -1098,7 +964,7 @@ describe("record judge", () => {
 	test("a control recorded with another expectation fails", () => {
 		const c = controls();
 		const first = c.controls[0] as { expected: string; reasons: string[] };
-		first.expected = "undeclared-resource";
+		first.expected = "undeclared-link";
 		first.reasons = ["foreign-header"];
 		expect(judge(record(), c)).toEqual([
 			"control header-from-other-build did not fail for exactly foreign-header",
@@ -1168,7 +1034,7 @@ describe("record judge", () => {
 			"control header-from-other-build did not run",
 		]);
 		const e = controls();
-		e.after_reasons = ["undeclared-resource"];
+		e.after_reasons = ["undeclared-link"];
 		expect(judge(record(), e)).toEqual([
 			"the audit failed after the controls were undone",
 		]);

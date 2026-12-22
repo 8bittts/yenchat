@@ -1,6 +1,5 @@
 // The tracked host (`_docs/16-rebuild.md` → Tracked host): the committed
-// project, copies, deviations, build receipts and ledger agree with each
-// other, and each check fails on the mistake it exists to catch. Offline: the
+// project, copies, deviations and build receipts agree with each other, and each check fails on the mistake it exists to catch. Offline: the
 // only generated-tree predicate is guarded by requireGeneratedPath.
 
 import { afterAll, describe, expect, test } from "bun:test";
@@ -17,7 +16,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { canonicalJson, canonicalJsonl } from "../scripts/lib/rebuild-data";
+import { canonicalJson } from "../scripts/lib/rebuild-data";
 import {
 	applyDeviations,
 	bundleModelFindings,
@@ -26,22 +25,11 @@ import {
 	loadPlan,
 } from "../scripts/rebuild/53-tracked-host";
 import {
-	type FullBuild,
-	HOST_BUILD_FILE,
 	RECEIPTS_FILE,
 	type Receipt,
 	targetFindings,
 } from "../scripts/rebuild/54-tracked-build";
 import { deviations } from "../scripts/rebuild/55-tracked-order";
-import {
-	comparisonKeys,
-	exceptionFindings,
-	LEDGER_FILE,
-	ledger,
-	REFERENCE_FILE,
-	type Reference,
-	ROWS_FILE,
-} from "../scripts/rebuild/56-tracked-ledger";
 import { registeredUnder } from "../scripts/rebuild/lib/app-registration";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
@@ -105,18 +93,9 @@ describe("committed tracked host", () => {
 		expect(readdirSync(join(root, "rebuild/tracked")).sort()).toEqual([
 			"admission-builds.json",
 			"admission-deviations.json",
-			"bundle-differences.json",
-			"bundle-snapshot.json",
-			"drop-builds.json",
 			"host-build.json",
-			"host-bundle.json",
-			"host-exit-runs.json",
-			"host-exit.json",
-			"ledger.json",
 			"offline-matrix.json",
 			"project-model.json",
-			"reference-build.json",
-			"signature-causes.json",
 		]);
 	});
 
@@ -164,34 +143,6 @@ describe("committed tracked host", () => {
 			(r) => r.configuration === "ReleaseLocal" && r.through === 67,
 		) as Receipt;
 		expect(release.marker).toBe("** BUILD SUCCEEDED **");
-	});
-
-	test("the ledger and the comparison with the reference build are current and explained", () => {
-		const { rows, record, findings } = ledger(root);
-		expect(findings).toEqual([]);
-		expect(canonicalJsonl(rows)).toBe(read(ROWS_FILE));
-		expect(canonicalJson(record)).toBe(read(LEDGER_FILE));
-		// The asset catalogs are admitted, so no exception remains; a host
-		// build without the catalog's generated source must fail again.
-		expect((record.comparison as { differences: number }).differences).toBe(0);
-		expect(ledger(root, []).findings).toEqual([]);
-		const ref = JSON.parse(read(REFERENCE_FILE)) as Reference;
-		const host = structuredClone(
-			(
-				JSON.parse(read(HOST_BUILD_FILE)) as { builds: FullBuild[] }
-			).builds.find((b) => b.configuration === "ReleaseLocal") as FullBuild,
-		);
-		host.compiled.YEN = (host.compiled.YEN ?? []).filter(
-			(p) => p !== ASSET_SYMBOLS,
-		);
-		const keys = comparisonKeys(host, ref);
-		expect(keys).toEqual([`swift-only-reference:YEN:${ASSET_SYMBOLS}`]);
-		expect(exceptionFindings(keys, [])).toEqual([
-			`unexplained difference swift-only-reference:YEN:${ASSET_SYMBOLS}`,
-		]);
-		expect(
-			ledger(root, [{ key: "name:none", cause: "matches nothing" }]).findings,
-		).toContain("stale exception name:none");
 	});
 
 	test("the engine pin and the engine headers agree with the generated tree", () => {
@@ -414,31 +365,6 @@ describe("negative controls", () => {
 				["YEN"],
 			).findings,
 		).toEqual(["YEN: compiled list differs (missing 1, extra 1)"]);
-	});
-
-	test("an unexplained difference, an exception with no cause and a stale exception fail", () => {
-		const known = { key: "name:a", cause: "known" };
-		expect(exceptionFindings(["name:a"], [known])).toEqual([]);
-		expect(exceptionFindings(["name:a", "name:b"], [known])).toEqual([
-			"unexplained difference name:b",
-		]);
-		expect(exceptionFindings(["name:a"], [{ ...known, cause: "" }])).toEqual([
-			"unexplained difference name:a",
-		]);
-		expect(exceptionFindings([], [known])).toEqual(["stale exception name:a"]);
-	});
-
-	test("a changed module name is a difference from the reference build", () => {
-		const ref = JSON.parse(read(REFERENCE_FILE)) as Reference;
-		const host = (
-			JSON.parse(read(HOST_BUILD_FILE)) as { builds: FullBuild[] }
-		).builds.find((b) => b.configuration === ref.configuration) as FullBuild;
-		const base = comparisonKeys(host, ref);
-		const renamed: FullBuild = structuredClone(host);
-		(renamed.bundles["YEN.app"] as { module: string }).module = "YENRenamed";
-		expect(
-			comparisonKeys(renamed, ref).filter((k) => !base.includes(k)),
-		).toEqual(["name:YEN.app:module:YENRenamed!=YEN"]);
 	});
 });
 

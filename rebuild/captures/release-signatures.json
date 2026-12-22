@@ -1,0 +1,173 @@
+{
+	"evidence": "executed",
+	"items": [
+		{
+			"entitlements": {
+				"com.apple.security.automation.apple-events": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+				"com.apple.security.device.audio-input": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+				"com.apple.security.personal-information.photos-library": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74",
+				"com.apple.security.personal-information.speech-recognition": "sha256:a17fcf0a2f50e2d495e4f90ce263410edc183add6c62699a2facbccf60410f74"
+			},
+			"flags": "runtime",
+			"identifier": "com.yenchat.yen",
+			"path": "",
+			"requirement": "identifier \"com.yenchat.yen\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "org.sparkle-project.Sparkle",
+			"path": "Contents/Frameworks/Sparkle.framework",
+			"requirement": "identifier \"org.sparkle-project.Sparkle\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "Autoupdate",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+			"requirement": "identifier Autoupdate and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "org.sparkle-project.Sparkle.Updater",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app",
+			"requirement": "identifier \"org.sparkle-project.Sparkle.Updater\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "org.sparkle-project.DownloaderService",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc",
+			"requirement": "identifier \"org.sparkle-project.DownloaderService\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "org.sparkle-project.InstallerLauncher",
+			"path": "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc",
+			"requirement": "identifier \"org.sparkle-project.InstallerLauncher\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "com.yenchat.yen-dock-tile",
+			"path": "Contents/PlugIns/DockTilePlugin.plugin",
+			"requirement": "identifier \"com.yenchat.yen-dock-tile\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "btop",
+			"path": "Contents/Resources/bin/btop",
+			"requirement": "identifier btop and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "com.apple.fastfetch",
+			"path": "Contents/Resources/bin/fastfetch",
+			"requirement": "identifier \"com.apple.fastfetch\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "fd",
+			"path": "Contents/Resources/bin/fd",
+			"requirement": "identifier fd and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "lazygit",
+			"path": "Contents/Resources/bin/lazygit",
+			"requirement": "identifier lazygit and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "rg",
+			"path": "Contents/Resources/bin/rg",
+			"requirement": "identifier rg and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "ya",
+			"path": "Contents/Resources/bin/ya",
+			"requirement": "identifier ya and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "yazi",
+			"path": "Contents/Resources/bin/yazi",
+			"requirement": "identifier yazi and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "yen-pdfthumb",
+			"path": "Contents/Resources/bin/yen-pdfthumb",
+			"requirement": "identifier \"yen-pdfthumb\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "yen-svgthumb",
+			"path": "Contents/Resources/bin/yen-svgthumb",
+			"requirement": "identifier \"yen-svgthumb\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "yen-vidthumb",
+			"path": "Contents/Resources/bin/yen-vidthumb",
+			"requirement": "identifier \"yen-vidthumb\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		},
+		{
+			"entitlements": {},
+			"flags": "runtime",
+			"identifier": "zmx",
+			"path": "Contents/Resources/bin/zmx",
+			"requirement": "identifier zmx and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = <team>",
+			"signature": "developer-id",
+			"team": "sha256:05fbde0daf9780687e6227e407c6054f193b90e840063ead2e300de1403a1d9b"
+		}
+	],
+	"version": "1.313"
+}

@@ -16,12 +16,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import {
-	type AdmittedBuild,
-	admittedBuilds,
 	type CandidateBuild,
+	type CandidateIdentity,
 	identityOf,
-	readFirstBuild,
-	readLaterBuilds,
+	readBuild,
 } from "./candidate-builds";
 import type { StrippedFile } from "./candidate-gates-strip";
 import { CANDIDATE_DIR } from "./candidate-root";
@@ -31,26 +29,23 @@ import {
 	codeItems,
 	signDifferences,
 	signFindings,
-} from "./host-exit-sign";
+} from "./code-signatures";
 import type { SandboxFacts, Verified } from "./signed-candidate-run";
 
 export const SIGNED_RECEIPT = `${CANDIDATE_DIR}/signed.json`;
 const APP_EXECUTABLE = "Contents/MacOS/yen";
 const DIGEST = /^[0-9a-f]{64}$/;
-
-/** The files a release strips before it signs; `09 --check` compares them with the release's own list. */
-export const STRIPPED = [
-	APP_EXECUTABLE,
-	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-];
+const SIGNATURE_RECORD = /(^|\/)_CodeSignature\/CodeResources$/;
 
 export interface ChangedFile {
 	path: string;
 	kind: "macho" | "signature";
 	size: number;
 	sha256: string;
-	/** A Mach-O file without its signature (`57-host-bundle.ts`). */
+	/** A Mach-O file without its signature (`unsignedMaskedDigest`). */
 	unsigned_masked_sha256?: string | undefined;
+	/** The same of the built file, taken from the archive before anything was stripped or signed. */
+	built_unsigned_masked_sha256?: string | undefined;
 }
 
 /** A code item whose team and requirement are named only by whose they are. */
@@ -63,7 +58,7 @@ export interface SignedReceipt {
 	evidence: "executed";
 	/** The ad hoc archive the copy was made of. */
 	source: Pick<
-		AdmittedBuild,
+		CandidateIdentity,
 		"tar_sha256" | "manifest_sha256" | "commit" | "host_inputs"
 	>;
 	archive: { tar_sha256: string; manifest_sha256: string };
@@ -104,10 +99,11 @@ export function signedManifest(
 }
 
 /** What a Mach-O file of the copy must be without its signature. */
-function unsignedWant(path: string, r: SignedReceipt, b: CandidateBuild) {
-	return STRIPPED.includes(path)
-		? r.strip.find((s) => s.path === path)?.unsigned_masked_sha256
-		: b.bundle.entries.find((e) => e.path === path)?.unsigned_masked_sha256;
+function unsignedWant(c: ChangedFile, r: SignedReceipt) {
+	const stripped = r.strip.find((s) => s.path === c.path);
+	return stripped
+		? stripped.unsigned_masked_sha256
+		: c.built_unsigned_masked_sha256;
 }
 
 /** Why one changed file is not an admitted change of the built file. */
@@ -116,13 +112,14 @@ function changeFindings(
 	r: SignedReceipt,
 	b: CandidateBuild,
 ): string[] {
-	const type = b.bundle.entries.find((e) => e.path === c.path)?.type;
+	const kind =
+		(b.machos.includes(c.path) && "macho") ||
+		(SIGNATURE_RECORD.test(c.path) && "signature");
 	const built = b.receipt.bundle_manifest.find((e) => e.path === c.path);
 	const out: string[] = [];
-	if (!["macho", "signature"].includes(c.kind) || type !== c.kind)
-		out.push("a changed file of no admitted kind");
+	if (kind !== c.kind) out.push("a changed file of no admitted kind");
 	if (built?.sha256 === c.sha256) out.push("listed as changed and equal");
-	const want = unsignedWant(c.path, r, b);
+	const want = unsignedWant(c, r);
 	if (c.kind === "macho" && (!want || c.unsigned_masked_sha256 !== want))
 		out.push("differs without its signature");
 	return out.map((f) => `${c.path}: ${f}`);
@@ -135,15 +132,16 @@ function changedFindings(r: SignedReceipt, b: CandidateBuild): string[] {
 		...paths
 			.filter((p, i) => paths.indexOf(p) !== i)
 			.map((p) => `${p}: listed twice`),
-		...b.bundle.entries
-			.filter((e) => e.type === "macho" && !paths.includes(e.path))
-			.map((e) => `${e.path}: not signed again`),
+		...b.machos
+			.filter((p) => !paths.includes(p))
+			.map((p) => `${p}: not signed again`),
 	];
 }
 
 function stripFindings(r: SignedReceipt, b: CandidateBuild): string[] {
-	if (!same(r.strip.map((s) => s.path).sort(), [...STRIPPED].sort()))
-		return ["the stripped files are not the two a release strips"];
+	const paths = r.strip.map((s) => s.path);
+	if (!paths.includes(APP_EXECUTABLE) || new Set(paths).size !== paths.length)
+		return ["the strip does not hold the app executable, each file once"];
 	return r.strip.flatMap(({ path, before, after }) => {
 		const built = b.receipt.bundle_manifest.find((e) => e.path === path);
 		const ok =
@@ -160,9 +158,7 @@ function stripFindings(r: SignedReceipt, b: CandidateBuild): string[] {
 
 /** A nested item must be signed before each bundle that seals it. */
 function orderFindings(r: SignedReceipt, b: CandidateBuild): string[] {
-	const want = codeItems(
-		b.bundle.entries.filter((e) => e.type === "macho").map((e) => e.path),
-	);
+	const want = codeItems(b.machos);
 	const out: string[] = [];
 	if (!same([...r.order].sort(), want))
 		out.push("the signed items are not the bundle's code items, each once");
@@ -228,8 +224,8 @@ export function derivationFindings(
 	build: CandidateBuild,
 ): string[] {
 	const source = {
-		tar_sha256: build.bundle.tar_sha256,
-		manifest_sha256: build.receipt.bundle.manifest_sha256,
+		tar_sha256: build.pack.tar_sha256,
+		manifest_sha256: build.pack.manifest_sha256,
 		commit: build.receipt.commit,
 		host_inputs: build.receipt.host_inputs,
 	};
@@ -307,43 +303,22 @@ export function readReceipt(root: string): SignedReceipt {
 	return JSON.parse(readFileSync(path, "utf8")) as SignedReceipt;
 }
 
-/** The build of `builds` whose archive has this digest. */
-function buildOf(builds: CandidateBuild[], tarSha256: string): CandidateBuild {
-	const build = builds.find((b) => b.bundle.tar_sha256 === tarSha256);
-	if (!build)
-		throw new Error("the archive is not that of an admitted candidate build");
+/** The candidate's build, whose archive must have this digest. */
+export function buildOfTar(root: string, tarSha256: string): CandidateBuild {
+	const build = readBuild(root);
+	if (build.pack.tar_sha256 !== tarSha256)
+		throw new Error("the archive is not that of the candidate's build");
 	return build;
 }
 
-/** The admitted build under `root` whose archive has this digest; throws when a build of the tree is not the candidate. */
-export function buildOfTar(
-	root: string,
-	tarSha256: string,
-): { build: CandidateBuild; identity: AdmittedBuild } {
-	admittedBuilds(root);
-	const builds = [readFirstBuild(root), ...readLaterBuilds(root)];
-	const build = buildOf(builds, tarSha256);
-	return { build, identity: identityOf(build) };
-}
-
 /** The digests of the copy that a proven receipt names. */
-export function copyOf(r: SignedReceipt, of: AdmittedBuild): AdmittedBuild {
+export function copyOf(
+	r: SignedReceipt,
+	of: CandidateIdentity,
+): CandidateIdentity {
 	const executable = r.changed.find((c) => c.path === APP_EXECUTABLE)?.sha256;
 	if (!executable) throw new Error("the receipt names no app executable");
 	return { ...of, ...r.archive, executable_sha256: executable };
-}
-
-/** The copy the tree's receipt names, proven from one of `builds`, which the caller has admitted. */
-export function copyOfBuilds(
-	root: string,
-	builds: CandidateBuild[],
-): AdmittedBuild {
-	const r = readReceipt(root);
-	const build = buildOf(builds, r.source.tar_sha256);
-	const findings = [...derivationFindings(r, build), ...identityFindings(r)];
-	if (findings.length > 0)
-		throw new Error(`${SIGNED_RECEIPT}: ${findings.join("; ")}`);
-	return copyOf(r, identityOf(build));
 }
 
 /**
@@ -351,7 +326,11 @@ export function copyOfBuilds(
  * Throws when the receipt is missing or does not prove the copy, so no guest
  * record of another archive stands.
  */
-export function signedCandidate(root: string): AdmittedBuild {
-	admittedBuilds(root);
-	return copyOfBuilds(root, [readFirstBuild(root), ...readLaterBuilds(root)]);
+export function signedCandidate(root: string): CandidateIdentity {
+	const r = readReceipt(root);
+	const build = buildOfTar(root, r.source.tar_sha256);
+	const findings = [...derivationFindings(r, build), ...identityFindings(r)];
+	if (findings.length > 0)
+		throw new Error(`${SIGNED_RECEIPT}: ${findings.join("; ")}`);
+	return copyOf(r, identityOf(build));
 }

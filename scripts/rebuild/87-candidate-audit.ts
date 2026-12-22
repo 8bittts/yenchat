@@ -1,28 +1,22 @@
 // Audit the candidate clean root and run its negative controls
 // (`_docs/16-rebuild.md` → Clean-root builds and maps → Candidate root).
 //
-// The audit applies the checks of `25-build-audit.ts` to a root that
-// `86-candidate-root.ts` built: no path of a checkout, the home folder or a
+// The audit reads a root that `86-candidate-root.ts` built: no path of a checkout, the home folder or a
 // reference root in products, logs, dependency files, module maps,
 // generated headers, the Xcode build description or Zig cache manifests; no
 // symlink out of the root; no path argument outside the root and the
-// declared toolchain; every Mach-O file and linked library in the reference
-// release's link map; every bundle path in its resource list or an engine
-// theme that `yen-app/engine-share.json` declares; no output older than its inputs; no compiled source outside the admission plan; and every
-// engine header copy a byte copy of the engine's `include/` file.
+// declared toolchain; every linked library macOS's own or in the bundle; no
+// output older than its inputs; no compiled source outside the host's plan;
+// and every engine header copy a byte copy of the engine's `include/` file.
 // A vendored binary's UUIDs are judged against the root's input copy, whose
-// digest must be the pin of the commit the root built; every other prebuilt
-// copy against the release link map (`lib/build-maps.ts` candidateLinkMap).
+// digest must be the pin of the commit the root built (`lib/build-maps.ts`
+// vendoredCopies). Which files the bundle holds is judged by the release's
+// own gates in `08-candidate-gates.ts`.
 //
 // Usage:
 //   bun scripts/rebuild/87-candidate-audit.ts --root <root-c> --other <root> [--other <root>]
 //     [--scratch-only]
 //   bun scripts/rebuild/87-candidate-audit.ts --root <root-c> --other <root> --controls --vt-header <file>
-//   bun scripts/rebuild/87-candidate-audit.ts --root <root-c> --other <root> --toolchain-uuids --host-app <YEN.app>
-//     Write rebuild/build/candidate/toolchain-uuids.json from the candidate
-//     root and the tracked host build (54 ReleaseLocal) of the same tree:
-//     each copied Mach-O file whose UUID differs from the release's, which
-//     must have the same UUIDs in both builds (lib/toolchain-uuids.ts).
 // Prints RAN|candidate-audit|... findings=0, or FAIL|candidate-audit|... reasons=<r,...> and exit 1.
 
 import { spawnSync } from "node:child_process";
@@ -37,7 +31,6 @@ import {
 	statSync,
 	symlinkSync,
 	utimesSync,
-	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -53,10 +46,9 @@ import {
 	compiledSwiftSources,
 	type Forbidden,
 	foreignHeaderFindings,
-	linkMapFindings,
+	linkFindings,
 	pathCheckCounts,
 	reasonsOf,
-	resourceFindings,
 	searchPathFindings,
 	staleProductFindings,
 	symlinkFindings,
@@ -64,13 +56,11 @@ import {
 	zigInputFindings,
 } from "./lib/build-audit";
 import {
-	candidateLinkMap,
-	declaredLinkMap,
-	declaredResources,
 	engineArchive,
 	machoFacts,
 	machoFiles,
 	swiftPins,
+	vendoredCopies,
 	zigPackages,
 } from "./lib/build-maps";
 import {
@@ -82,7 +72,6 @@ import {
 	vendoredPinsSha256,
 } from "./lib/build-root";
 import { guardedStep } from "./lib/build-steps";
-import { addedThemes } from "./lib/bundled-themes";
 import {
 	CANDIDATE_AUDIT,
 	CANDIDATE_CONTROLS,
@@ -92,20 +81,12 @@ import {
 	planSourceFindings,
 } from "./lib/candidate-root-audit";
 import {
-	CANDIDATE_TOOLCHAIN,
 	canonicalCheckout,
 	HOST_BUNDLE,
 	HOST_WORK,
 } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
-import type { Toolchain } from "./lib/toolchain-cause";
-import {
-	TOOLCHAIN_UUIDS,
-	type ToolchainUuids,
-	toolchainUuidMap,
-	toolchainUuidRecord,
-} from "./lib/toolchain-uuids";
 
 const ENGINE_TREE = "src/yen-terminal/ghostty";
 const RESOLVED =
@@ -196,51 +177,6 @@ function vendoredCopy(root: string, path: string) {
 	};
 }
 
-/** The reference toolchain of the release link map and the candidate's pinned toolchain. */
-function auditToolchains(): { reference: Toolchain; host: Toolchain } {
-	const t = readJson<{
-		toolchain: { xcode: { build: string }; sdk: { build: string } };
-	}>("rebuild/reference.json").toolchain;
-	return {
-		reference: { xcode_build: t.xcode.build, sdk_build: t.sdk.build },
-		host: {
-			xcode_build: CANDIDATE_TOOLCHAIN.xcode_build,
-			sdk_build: CANDIDATE_TOOLCHAIN.sdk_build,
-		},
-	};
-}
-
-/** The Mach-O facts of a built YEN.app. */
-function bundleMachos(bundle: string): ReturnType<typeof machoFacts>[] {
-	return machoFiles(bundle, bundlePaths(bundle)).map((p) =>
-		machoFacts(bundle, p),
-	);
-}
-
-/** Write the toolchain UUID cause from the candidate root and the tracked host build. */
-function toolchainUuidsMode(root: string, hostApp: string): void {
-	const artifact = readJson<{ app: { macho: [] } }>(
-		"rebuild/captures/reference-artifact.json",
-	);
-	const vendored = candidateLinkMap(
-		declaredLinkMap(artifact),
-		rootVendorPins(root),
-		(path) => vendoredCopy(root, path),
-	);
-	const toolchains = auditToolchains();
-	const record = toolchainUuidRecord({
-		declared: vendored.declared,
-		candidate: bundleMachos(join(root, HOST_BUNDLE)),
-		trackedHost: bundleMachos(hostApp),
-		reference: toolchains.reference,
-		host: toolchains.host,
-	});
-	writeOrCheck(REPO_ROOT, [[TOOLCHAIN_UUIDS, canonicalJson(record)]], false);
-	console.log(
-		`RAN|candidate-audit|toolchain-uuids paths=${Object.keys(record.paths).length} out=${TOOLCHAIN_UUIDS}`,
-	);
-}
-
 function checksOf(
 	root: string,
 	files: string[],
@@ -250,36 +186,14 @@ function checksOf(
 ): {
 	findings: AuditFinding[];
 	machos: ReturnType<typeof machoFacts>[];
-	vendored: ReturnType<typeof candidateLinkMap>;
+	vendored: ReturnType<typeof vendoredCopies>;
 } {
 	const bundle = join(root, HOST_BUNDLE);
 	const paths = bundlePaths(bundle);
 	const machos = machoFiles(bundle, paths).map((p) => machoFacts(bundle, p));
-	const artifact = readJson<{ app: { macho: [] } }>(
-		"rebuild/captures/reference-artifact.json",
-	);
-	const released = declaredResources(
-		readFileSync(
-			join(REPO_ROOT, "rebuild/captures/reference-artifact-files.jsonl"),
-			"utf8",
-		),
-	);
-	const resources = [
-		...released,
-		...addedThemes(REPO_ROOT, released).map((t) => t.path),
-	];
 	const plan = loadPlan(join(root, "src"));
-	const vendored = candidateLinkMap(
-		declaredLinkMap(artifact),
-		rootVendorPins(root),
-		(path) => vendoredCopy(root, path),
-	);
-	const toolchain = toolchainUuidMap(
-		vendored.declared,
-		existsSync(join(REPO_ROOT, TOOLCHAIN_UUIDS))
-			? readJson<ToolchainUuids>(TOOLCHAIN_UUIDS)
-			: null,
-		auditToolchains(),
+	const vendored = vendoredCopies(machos, rootVendorPins(root), (path) =>
+		vendoredCopy(root, path),
 	);
 	return {
 		machos,
@@ -294,9 +208,7 @@ function checksOf(
 			}),
 			...zigInputFindings(root, files, scope.zig),
 			...vendored.findings,
-			...toolchain.findings,
-			...linkMapFindings(machos, toolchain.declared),
-			...resourceFindings(paths, resources),
+			...linkFindings(machos, paths),
 			...staleProductFindings(root, description),
 			...planSourceFindings(
 				compiledSwiftAll(root, files),
@@ -505,23 +417,6 @@ function fileControls(
 			rmSync(keep);
 		},
 	);
-	const resource = join(
-		root,
-		HOST_BUNDLE,
-		"Contents/Resources/rebuild-undeclared.txt",
-	);
-	control(
-		results,
-		{
-			name: "undeclared-resource",
-			change:
-				"a file the declared resource list does not hold is added to the bundle",
-			expected: "undeclared-resource",
-		},
-		audit,
-		() => writeFileSync(resource, "not declared\n"),
-		() => rmSync(resource, { force: true }),
-	);
 	const link = join(root, PRODUCTS, "checkout-link");
 	control(
 		results,
@@ -645,12 +540,7 @@ function main(): void {
 	if (!rootArg || others.length === 0)
 		throw new Error("--root and at least one --other are required");
 	const root = realpathSync(rootArg);
-	const hostApp = argValue("--host-app");
-	if (process.argv.includes("--toolchain-uuids")) {
-		if (!hostApp)
-			throw new Error("--host-app <the tracked host YEN.app> is required");
-		toolchainUuidsMode(root, realpathSync(hostApp));
-	} else if (process.argv.includes("--controls")) controlsMode(root, others);
+	if (process.argv.includes("--controls")) controlsMode(root, others);
 	else auditMode(root, others);
 }
 

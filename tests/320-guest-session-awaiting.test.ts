@@ -30,7 +30,8 @@ const PIN_FILES = [
 	"rebuild/reference.json",
 	"rebuild/captures/reference-artifact-files.jsonl",
 	"rebuild/build/candidate/root.json",
-	"rebuild/build/candidate/parity-bundle.json",
+	"rebuild/build/candidate/pack.json",
+	"rebuild/build/candidate/audit.json",
 	"rebuild/build/candidate/signed.json",
 ];
 

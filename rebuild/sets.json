@@ -1286,52 +1286,6 @@
 			"name": "pane-budget-comparison"
 		},
 		{
-			"description": "One row per build-side negative control on a clean root (did the whole audit fail for its stated reason) and per bundle file that differs between two clean roots after signatures are removed (scripts/rebuild/26-root-compare.ts from rebuild/build/controls.json and rebuild/build/root-compare.json).",
-			"enums": {
-				"kind": [
-					"control",
-					"difference"
-				],
-				"result": [
-					"differs",
-					"equal",
-					"failed-as-expected",
-					"missed"
-				]
-			},
-			"fields": [
-				"kind",
-				"observed",
-				"result",
-				"subject",
-				"why"
-			],
-			"file": "rows/clean-root-builds.jsonl",
-			"id_prefix": "CRB",
-			"kind": "record",
-			"name": "clean-root-builds"
-		},
-		{
-			"description": "One row per dependency and linked Mach-O file of a clean root of the reference: Zig packages of the engine and zmx, Swift package pins, vendored digests, the engine pin, and each bundle Mach-O with its links, rpaths and UUIDs (scripts/rebuild/25-build-audit.ts).",
-			"enums": {
-				"kind": [
-					"engine",
-					"macho",
-					"swift-package",
-					"vendored",
-					"zig-package"
-				]
-			},
-			"fields": [
-				"kind",
-				"subject"
-			],
-			"file": "rows/dependency-link-map.jsonl",
-			"id_prefix": "DLM",
-			"kind": "record",
-			"name": "dependency-link-map"
-		},
-		{
 			"description": "One row per step of the shipped zmx build: the pinned archive, each source edit of scripts/48-vendor-zmx.sh, the engine module, the engine input id and each file it hashes, the toolchain, the build flags, the vendored binary, its bundle row and each gate that checks it (scripts/rebuild/65-zmx-trace.ts).",
 			"enums": {
 				"step": [
@@ -1400,82 +1354,6 @@
 			"name": "zmx-options"
 		},
 		{
-			"description": "One row per admitted file of the tracked host: its class, host path, targets, recorded and admitted order, deviation source, and the targets whose full build compiled it (scripts/rebuild/56-tracked-ledger.ts).",
-			"enums": {
-				"class": [
-					"alias",
-					"engine-header",
-					"host-project",
-					"inherited",
-					"inherited-patched",
-					"overlay",
-					"project-copy",
-					"step-copy"
-				]
-			},
-			"fields": [
-				"class",
-				"compiled_in",
-				"deviation",
-				"host",
-				"order",
-				"path",
-				"recorded_order",
-				"step",
-				"targets"
-			],
-			"file": "rows/tracked-host.jsonl",
-			"id_prefix": "THA",
-			"kind": "record",
-			"name": "tracked-host"
-		},
-		{
-			"description": "One row per path of the tracked host's ReleaseLocal bundle or the reference bundle: how the two compare (equal, equal under a named rule, or a recorded difference with its cause), its BND row, and the host mechanism that produces it (scripts/rebuild/57-host-bundle.ts).",
-			"enums": {
-				"result": [
-					"difference",
-					"equal",
-					"rule"
-				]
-			},
-			"fields": [
-				"bnd",
-				"causes",
-				"host_mechanism",
-				"path",
-				"producer",
-				"result",
-				"rule"
-			],
-			"file": "rows/host-bundle.jsonl",
-			"id_prefix": "HBN",
-			"kind": "record",
-			"name": "host-bundle"
-		},
-		{
-			"description": "One row per requirement of the Phase 3 exit text: proven from committed records by scripts/rebuild/58-host-exit.ts --check, or open with the run it needs and who can do it.",
-			"enums": {
-				"status": [
-					"open",
-					"proven"
-				]
-			},
-			"fields": [
-				"checks",
-				"facts",
-				"findings",
-				"open_run",
-				"records",
-				"requirement",
-				"status",
-				"who"
-			],
-			"file": "rows/host-exit.jsonl",
-			"id_prefix": "HEX",
-			"kind": "record",
-			"name": "host-exit"
-		},
-		{
 			"description": "One row per synthetic byte stream replayed through the reference terminal core and the candidate libghostty-vt release at every chunking: the comparison within each core, the comparison between the cores, and the cause of each difference (scripts/rebuild/76-vt-replay.ts).",
 			"enums": {
 				"cross_core": [
@@ -1523,34 +1401,6 @@
 			"name": "vt-replay-open"
 		},
 		{
-			"description": "One row per dependency and linked Mach-O file of the candidate clean root, and per reference row with no candidate entry, each compared with the reference root's DLM row of the same subject, with the differing fields and the cause of each (scripts/rebuild/88-candidate-maps.ts).",
-			"enums": {
-				"kind": [
-					"engine",
-					"macho",
-					"swift-package",
-					"vendored",
-					"zig-package"
-				],
-				"side": [
-					"candidate",
-					"reference"
-				]
-			},
-			"fields": [
-				"causes",
-				"differs",
-				"kind",
-				"reference",
-				"side",
-				"subject"
-			],
-			"file": "rows/candidate-link-map.jsonl",
-			"id_prefix": "CLM",
-			"kind": "record",
-			"name": "candidate-link-map"
-		},
-		{
 			"description": "One row per terminal query of the app-reply comparison: the 1.313 release's reply with sessions off and with sessions on, and each difference's cause (scripts/rebuild/96-app-replies.ts).",
 			"enums": {
 				"result": [
@@ -1571,31 +1421,6 @@
 			"id_prefix": "AQR",
 			"kind": "record",
 			"name": "app-query-replies"
-		},
-		{
-			"description": "One row per path kind of the candidate clean root's bundle compared with the checkout-built host snapshot, and per guest probe of the candidate app compared with the release's and the checkout-built host's records, with each difference's cause (scripts/rebuild/49-candidate-parity.ts).",
-			"enums": {
-				"result": [
-					"equal",
-					"explained"
-				],
-				"side": [
-					"bundle",
-					"guest"
-				]
-			},
-			"fields": [
-				"causes",
-				"compared",
-				"result",
-				"results",
-				"side",
-				"subject"
-			],
-			"file": "rows/candidate-parity.jsonl",
-			"id_prefix": "CPR",
-			"kind": "record",
-			"name": "candidate-parity"
 		},
 		{
 			"description": "One row per transition and fact of the session-survival runs in the guest: app, daemon, shell, trap, counter and client before and after an in-place replacement (scripts/rebuild/39-guest-survival.ts).",

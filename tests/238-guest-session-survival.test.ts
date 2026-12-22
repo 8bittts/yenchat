@@ -49,8 +49,7 @@ import {
 	type TransitionRecord,
 } from "../scripts/rebuild/lib/guest-survival-check";
 import { SIGNED_RECEIPT } from "../scripts/rebuild/lib/signed-candidate";
-import { copyPins } from "./fixtures/candidate-pair";
-import { standIn } from "./fixtures/signed-copy";
+import { copyPins, standIn } from "./fixtures/signed-copy";
 
 // Session survival in the guest (`_docs/16-rebuild.md` → Session survival in
 // the guest): the records of `39-guest-survival.ts --run` and the rules
@@ -1270,7 +1269,8 @@ describe("the check of a tree names stale rows", () => {
 		"rebuild/reference.json",
 		"rebuild/captures/reference-artifact-files.jsonl",
 		"rebuild/build/candidate/root.json",
-		"rebuild/build/candidate/parity-bundle.json",
+		"rebuild/build/candidate/pack.json",
+		"rebuild/build/candidate/audit.json",
 		SIGNED_RECEIPT,
 		SURVIVAL_ROWS,
 	];
@@ -1334,7 +1334,8 @@ describe("the check's report of a tree", () => {
 		"rebuild/reference.json",
 		"rebuild/captures/reference-artifact-files.jsonl",
 		"rebuild/build/candidate/root.json",
-		"rebuild/build/candidate/parity-bundle.json",
+		"rebuild/build/candidate/pack.json",
+		"rebuild/build/candidate/audit.json",
 		SIGNED_RECEIPT,
 		SURVIVAL_ROWS,
 	];

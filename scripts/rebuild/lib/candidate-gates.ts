@@ -15,7 +15,12 @@ import {
 	type Row,
 	sha256,
 } from "../../lib/rebuild-data";
-import { buildFiles, packFile } from "./candidate-builds";
+import {
+	buildFiles,
+	type PackRecord,
+	packFile,
+	packFindings,
+} from "./candidate-builds";
 import {
 	CONTROLS,
 	type Control,
@@ -29,7 +34,7 @@ export const RECORD_PATH = "rebuild/build/gates/candidate-gates.json";
 export const ROWS_PATH = "rebuild/rows/candidate-gates.jsonl";
 const OWNER = "_docs/16-rebuild.md";
 
-/** The pack record of the first build: the archive the gates judge. */
+/** The record of the archive the gates judge. */
 export const PACK_RECORD = packFile(undefined);
 
 /** The candidate archive the gates judge: its digest, its bundle's, and the host inputs it was built from. */
@@ -51,28 +56,8 @@ export function candidateArchive(root: string): CandidateArchive {
 			throw new Error(`${path} is missing; run 86-candidate-root.ts --pack`);
 		return JSON.parse(readFileSync(full, "utf8")) as T;
 	};
-	const pack = read<{
-		commit: string;
-		files: number;
-		host_inputs: string;
-		manifest_sha256: string;
-		tar_sha256: string;
-	}>(PACK_RECORD);
-	const receipt = read<{
-		commit: string;
-		host_inputs: { sha256: string };
-		bundle: { manifest_sha256: string; files: number };
-	}>(buildFiles(undefined).receipt);
-	const problems = [
-		pack.manifest_sha256 !== receipt.bundle.manifest_sha256 &&
-			"the pack's bundle manifest is not the receipt's",
-		pack.commit !== receipt.commit &&
-			"the pack is of another commit than the receipt",
-		pack.host_inputs !== receipt.host_inputs.sha256 &&
-			"the pack names other host inputs than the receipt",
-		pack.files !== receipt.bundle.files &&
-			"the pack counts other bundle files than the receipt",
-	].filter((p): p is string => typeof p === "string");
+	const pack = read<PackRecord>(PACK_RECORD);
+	const problems = packFindings(pack, read(buildFiles(undefined).receipt));
 	if (problems.length > 0) throw new Error(problems.join("; "));
 	return {
 		sha256: pack.tar_sha256,

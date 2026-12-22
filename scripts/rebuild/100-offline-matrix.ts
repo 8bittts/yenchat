@@ -1,14 +1,13 @@
-// Run the offline tests of the matrix rows on the files of both builds
-// (`_docs/16-rebuild.md` → Offline rows on both builds).
+// Run the offline tests of the matrix rows on the candidate's files
+// (`_docs/16-rebuild.md` → Offline rows).
 //
 //   bun scripts/rebuild/100-offline-matrix.ts --run --work <empty scratch dir>
 //   bun scripts/rebuild/100-offline-matrix.ts [--check]
 //
-// `--run` makes three trees in the work folder, each a clone of the tracked
-// files: one with the candidate's product files, one with 1.313's from the
-// release's app commit, and one with none. It refuses a tree that holds a
-// product file whose digest the build's bundle manifest lacks, runs each test
-// file in each tree, and writes rebuild/tracked/offline-matrix.json. It
+// `--run` makes two trees in the work folder, each a clone of the tracked
+// files: one with the candidate's product files and one with none. It refuses
+// a product file whose digest the candidate's bundle manifest lacks, runs each
+// test file in each tree, and writes rebuild/tracked/offline-matrix.json. It
 // launches no app and executes no file inside a bundle. It samples the 1
 // minute load average at its start, every 30 seconds and at its end, and
 // writes no record when a sample is above LOAD_LIMIT or cannot be read.
@@ -18,9 +17,9 @@
 // first writes the status of each row that `lib/matrix-records.ts` judges
 // from the committed records (`RECORD_ROWS`); `--check` fails when a
 // committed row differs from what its judge gives.
-// Prints RAN|offline-matrix|files=<n> rows=<n> both=<n> no_product=<n> recorded=<n> recorded_vt=<n> release_causes=<n> findings=0.
+// Prints RAN|offline-matrix|files=<n> rows=<n> on_candidate=<n> no_product=<n> recorded=<n> recorded_vt=<n> findings=0.
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
 	constants,
 	copyFileSync,
@@ -40,7 +39,6 @@ import { isRetiredRow } from "../lib/rebuild-decisions";
 import { writeChecked } from "./lib/checked-write";
 import { setRows, writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, git, REPO_ROOT } from "./lib/host";
-import { MATRIX_SETS, type MatrixRow, vtReason } from "./lib/host-exit";
 import { hostInputs } from "./lib/host-inputs";
 import {
 	type MatrixRecords,
@@ -50,6 +48,7 @@ import {
 	recordRowFindings,
 	recordRowWrites,
 } from "./lib/matrix-records";
+import { MATRIX_SETS, type MatrixRow, vtReason } from "./lib/matrix-rows";
 import {
 	type FileRun,
 	hostLoadFindings,
@@ -70,18 +69,13 @@ import {
 	type SideRun,
 	strangers,
 } from "./lib/offline-matrix";
-import { RELEASE_CAUSES } from "./lib/offline-matrix-causes";
 
 const ROOT_RECORD = "rebuild/build/candidate/root.json";
-const RELEASE_FILES = "rebuild/captures/reference-artifact-files.jsonl";
 const VENDOR = "yen-terminal/customizations/vendor";
 const MIRROR = "yen-terminal/ghostty";
 
 const json = <T>(root: string, path: string): T =>
 	JSON.parse(readFileSync(join(root, path), "utf8")) as T;
-
-export const releaseCommit = (root: string): string =>
-	json<{ app: { commit: string } }>(root, "rebuild/reference.json").app.commit;
 
 export function matrixRows(root: string): Map<string, string[]> {
 	return offlineRows(
@@ -96,33 +90,17 @@ export function matrixRows(root: string): Map<string, string[]> {
 	);
 }
 
-/** The digests a build's bundle manifest holds. */
-export function bundleDigests(
-	root: string,
-	side: "candidate" | "release",
-): Set<string> {
-	const entries: { sha256?: string }[] =
-		side === "candidate"
-			? json<{ bundle_manifest: { sha256?: string }[] }>(root, ROOT_RECORD)
-					.bundle_manifest
-			: readFileSync(join(root, RELEASE_FILES), "utf8")
-					.trim()
-					.split("\n")
-					.map((l) => JSON.parse(l));
-	return new Set(entries.flatMap((e) => (e.sha256 ? [e.sha256] : [])));
+/** The digests the candidate's bundle manifest holds. */
+export function bundleDigests(root: string): Set<string> {
+	const { bundle_manifest } = json<{ bundle_manifest: { sha256?: string }[] }>(
+		root,
+		ROOT_RECORD,
+	);
+	return new Set(bundle_manifest.flatMap((e) => (e.sha256 ? [e.sha256] : [])));
 }
 
 const tracked = (root: string): string[] =>
 	git(["ls-files", "-z"], root).split("\0").filter(Boolean);
-
-function bytesAt(root: string, commit: string, path: string): Buffer {
-	const r = spawnSync("git", ["show", `${commit}:${path}`], {
-		cwd: root,
-		maxBuffer: 64 * 1024 * 1024,
-	});
-	if (r.status !== 0) throw new Error(`${path}: not in ${commit}`);
-	return r.stdout;
-}
 
 /** The product files of this tree, with their digests. */
 export function currentProduct(root: string): Map<string, string> {
@@ -135,16 +113,6 @@ export function currentProduct(root: string): Map<string, string> {
 
 const ofProduct = (path: string): boolean =>
 	isProduct(path) || isCompiled(path);
-
-/** The product files and compiled sources of 1.313's app commit, with their bytes. */
-function releaseProduct(root: string, commit: string): Map<string, Buffer> {
-	return new Map(
-		git(["ls-tree", "-r", "--name-only", "-z", commit], root)
-			.split("\0")
-			.filter((p) => p && ofProduct(p))
-			.map((p) => [p, bytesAt(root, commit, p)]),
-	);
-}
 
 export const productDigest = (
 	files: Map<string, string>,
@@ -162,17 +130,12 @@ export const productDigest = (
 export function recordFindings(root: string, record: OfflineRecord): string[] {
 	const out: string[] = [...hostLoadFindings(record.host_load)];
 	const now = currentProduct(root);
-	if (
-		canonicalJson(productDigest(now)) !==
-		canonicalJson(record.product.candidate)
-	)
+	if (canonicalJson(productDigest(now)) !== canonicalJson(record.product))
 		out.push("the tree's product files are not the ones that ran");
-	for (const p of strangers(now, bundleDigests(root, "candidate")))
+	for (const p of strangers(now, bundleDigests(root)))
 		out.push(`${p}: not a file of the candidate's bundle`);
 	if (record.host_inputs !== hostInputs(root).sha256)
 		out.push("the tree's sources are not the ones that ran");
-	if (record.release_commit !== releaseCommit(root))
-		out.push("the release files are of another commit");
 	if (
 		record.candidate_commit !==
 		json<{ commit: string }>(root, ROOT_RECORD).commit
@@ -200,9 +163,8 @@ function vtDependent(root: string): Set<string> {
 
 /**
  * What the committed records say about this tree: the rows whose test ran,
- * and the rows a record of each build answers. A judged row that depends on
- * the VT backend is counted apart (`vtRecorded`), because the Phase 3 count
- * holds only the rows that do not.
+ * and the rows a record of the candidate answers. A judged row that depends on
+ * the VT backend is counted apart (`vtRecorded`).
  */
 export function offlineVerdict(
 	root: string,
@@ -211,7 +173,7 @@ export function offlineVerdict(
 	const rec = json<OfflineRecord>(root, OFFLINE_RECORD);
 	const judged = Object.keys(RECORD_JUDGES).sort();
 	const vt = vtDependent(root);
-	const v = judge(matrixRows(root), rec, RELEASE_CAUSES, new Set(judged));
+	const v = judge(matrixRows(root), rec, new Set(judged));
 	return {
 		...v,
 		findings: [
@@ -241,25 +203,10 @@ function cloneFolder(from: string, to: string): void {
 }
 
 /** A clone of the tracked files with one side's product files; the tests read the mirror and the packages through links. */
-function makeTree(
-	root: string,
-	dir: string,
-	side: Side,
-	release: Map<string, Buffer>,
-): void {
+function makeTree(root: string, dir: string, side: Side): void {
 	for (const p of tracked(root))
 		if (side === "candidate" || !ofProduct(p))
 			clone(join(root, p), join(dir, p));
-	if (side === "release")
-		for (const [p, bytes] of release) {
-			const mode = /^100755/.test(
-				git(["ls-tree", releaseCommit(root), "--", p], root),
-			)
-				? 0o755
-				: 0o644;
-			mkdirSync(dirname(join(dir, p)), { recursive: true });
-			writeFileSync(join(dir, p), bytes, { mode });
-		}
 	if (side !== "none") cloneFolder(join(root, VENDOR), join(dir, VENDOR));
 	symlinkSync(join(root, MIRROR), join(dir, MIRROR));
 	symlinkSync(join(root, "node_modules"), join(dir, "node_modules"));
@@ -325,27 +272,16 @@ async function record(
 	work: string,
 	calm: () => void,
 ): Promise<OfflineRecord> {
-	const commit = releaseCommit(root);
-	const release = releaseProduct(root, commit);
-	const digests = {
-		candidate: currentProduct(root),
-		release: new Map(
-			[...release].flatMap(([p, b]): [string, string][] =>
-				isProduct(p) ? [[p, sha256(b)]] : [],
-			),
-		),
-	};
-	for (const side of ["candidate", "release"] as const) {
-		const odd = strangers(digests[side], bundleDigests(root, side));
-		if (odd.length > 0)
-			throw new Error(`${side}: not files of its bundle: ${odd.join(", ")}`);
-	}
+	const product = currentProduct(root);
+	const odd = strangers(product, bundleDigests(root));
+	if (odd.length > 0)
+		throw new Error(`not files of the candidate's bundle: ${odd.join(", ")}`);
 	const files = [...matrixRows(root).keys()];
 	const sides = new Map<Side, Map<string, SideRun>>();
 	for (const side of SIDES) {
 		const dir = join(work, side);
 		mkdirSync(dir);
-		makeTree(root, dir, side, release);
+		makeTree(root, dir, side);
 		sides.set(side, await runSide(dir, files));
 		console.log(`RAN|offline-matrix|side=${side} files=${files.length}`);
 		calm();
@@ -360,17 +296,12 @@ async function record(
 				{
 					candidate: of("candidate", f),
 					none: of("none", f),
-					release: of("release", f),
 					sha256: sha256(readFileSync(join(root, f))),
 				},
 			]),
 		),
 		host_inputs: hostInputs(root).sha256,
-		product: {
-			candidate: productDigest(digests.candidate),
-			release: productDigest(digests.release),
-		},
-		release_commit: commit,
+		product: productDigest(product),
 	};
 }
 
@@ -411,7 +342,7 @@ async function main(): Promise<void> {
 	for (const f of findings) console.error(`FAIL|offline-matrix|${f}`);
 	const total = [...rows.values()].flat().length;
 	console.log(
-		`${findings.length === 0 ? "RAN" : "FAIL"}|offline-matrix|files=${rows.size} rows=${total} both=${verdict.both.length} no_product=${verdict.noProduct.length} recorded=${verdict.recorded.length} recorded_vt=${verdict.vtRecorded.length} release_causes=${RELEASE_CAUSES.length} findings=${findings.length}`,
+		`${findings.length === 0 ? "RAN" : "FAIL"}|offline-matrix|files=${rows.size} rows=${total} on_candidate=${verdict.onCandidate.length} no_product=${verdict.noProduct.length} recorded=${verdict.recorded.length} recorded_vt=${verdict.vtRecorded.length} findings=${findings.length}`,
 	);
 	if (findings.length > 0) process.exit(1);
 }

@@ -7,7 +7,6 @@
 // Usage: bun scripts/rebuild/54-tracked-build.ts --work <scratch folder>
 //          --through <order>[,<order>...|all] [--config Debug|ReleaseLocal]
 //          [--action build|build-for-testing] [--clean] [--record]
-//          [--drop <generated path>] [--drop-test <generated path>]
 //          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
 //          [--trace-tools <folder>]
 //
@@ -25,17 +24,6 @@
 // --disk-margin-gib lowers the space a build needs above the shared floor
 // before it starts (6 GiB by default, at least 2); the watchdog still stops
 // the build at the floor. A clean root that already holds its engine passes it.
-//
-// --drop takes one overlay Swift source out of the plan for this run only,
-// as a scratch removal: the rendered project excludes it, the expected
-// compile lists omit it, and the committed project is restored afterwards.
-// It cannot be combined with --record. Without --clean it is an incremental
-// build, so it is refused unless an earlier build in --work compiled the file.
-//
-// --drop-test takes one Swift file of a test target out of the plan for this
-// run only, the same way, for the Phase 3 exit check's control (58-host-exit.ts
-// --control test-file). It needs --action build-for-testing, cannot be
-// combined with --record or --drop, and writes no committed record.
 //
 // Every build product, DerivedData folder, module cache, package checkout
 // and temporary file lies under --work, with its own HOME, CFFIXED_USER_HOME
@@ -564,144 +552,13 @@ function recordFull(work: string, loaded: Loaded, r: Receipt): void {
 	console.log(`RAN|tracked-build|full ${key(entry)} bundles=${BUNDLES.length}`);
 }
 
-/** Fresh and incremental builds with one source dropped (`--drop`). */
-export const DROP_FILE = "rebuild/tracked/drop-builds.json";
-
-export interface DropBuild {
-	path: string;
-	mode: "fresh" | "incremental";
-	configuration: string;
-	marker: string | null;
-	/** Targets whose compiled list held the dropped file; must be empty. */
-	compiled_in: string[];
-	/** Files each target compiled. */
-	compiled: Record<string, number>;
-}
-
-/** Targets whose compiled list holds a file. */
-export function compiledIn(
-	lists: Map<string, string[]>,
-	path: string,
-): string[] {
-	return [...lists].filter(([, l]) => l.includes(path)).map(([t]) => t);
-}
-
-/**
- * Why a `--drop` run without `--clean` would prove nothing: no earlier
- * build in the work folder compiled the file, so the run would be a first
- * build with an incremental label. Null when an earlier build did.
- */
-export function dropStartProblem(
-	before: Map<string, string[]>,
-	path: string,
-): string | null {
-	return compiledIn(before, path).length > 0
-		? null
-		: `--drop without --clean needs an earlier build in --work that compiled ${path}; run a full build there first, or pass --clean for a fresh build`;
-}
-
-function requireDropStart(
-	work: string,
-	config: string,
-	drop: string | undefined,
-): void {
-	if (!drop || process.argv.includes("--clean")) return;
-	const before = compiledSwift(work, config, loadPlan(REPO_ROOT));
-	const problem = dropStartProblem(before, drop);
-	if (problem) throw new Error(problem);
-}
-
-/** Record a dropped-source build; only a build with no finding counts. */
-function recordDrop(
-	work: string,
-	loaded: Loaded,
-	path: string,
-	r: Receipt,
-): void {
-	if (r.findings.length > 0) return;
-	const lists = compiledSwift(work, r.configuration, {
-		...loaded,
-		plan: loaded.plan.map((f) => (f.path === path ? { ...f, order: 0 } : f)),
-	});
-	const entry: DropBuild = {
-		path,
-		mode: process.argv.includes("--clean") ? "fresh" : "incremental",
-		configuration: r.configuration,
-		marker: r.marker,
-		compiled_in: compiledIn(lists, path),
-		compiled: Object.fromEntries([...lists].map(([t, l]) => [t, l.length])),
-	};
-	const file = join(REPO_ROOT, DROP_FILE);
-	const prior = existsSync(file)
-		? (JSON.parse(readFileSync(file, "utf8")) as { builds: DropBuild[] }).builds
-		: [];
-	const builds = [...prior.filter((b) => b.mode !== entry.mode), entry].sort(
-		(a, b) => a.mode.localeCompare(b.mode),
-	);
-	writeChecked(DROP_FILE, canonicalJson({ builds }));
-	console.log(
-		`RAN|tracked-build|drop ${entry.mode} ${path} compiled_in=${entry.compiled_in.length}`,
-	);
-}
-
-/** The plan with one overlay Swift source moved past every admission order, so no build admits it. */
-export function withDropped(loaded: Loaded, path: string): Loaded {
-	const file = loaded.plan.find((f) => f.path === path);
-	if (file?.cls !== "overlay" || !path.endsWith(".swift"))
-		throw new Error(
-			`--drop: ${path} is not an overlay Swift source of the plan`,
-		);
-	return {
-		...loaded,
-		plan: loaded.plan.map((f) =>
-			f.path === path ? { ...f, order: Number.MAX_SAFE_INTEGER } : f,
-		),
-	};
-}
-
-/** Why `--drop-test <path>` cannot run with these arguments, or null. */
-export function dropTestProblem(
-	loaded: Loaded,
-	path: string,
-	action: string,
-	args: string[],
-): string | null {
-	const file = loaded.plan.find((f) => f.path === path);
-	if (!file?.targets.some((t) => t === "YENTests" || t === "YENUITests"))
-		return `--drop-test: ${path} is not a Swift file of a test target`;
-	if (action !== "build-for-testing")
-		return "--drop-test needs --action build-for-testing";
-	if (args.includes("--record") || args.includes("--drop"))
-		return "--drop-test is a scratch removal and cannot be recorded or combined with --drop";
-	return null;
-}
-
-/** The plan for this run: the committed plan, or with `--drop` or `--drop-test` one source taken out. */
-function planFor(drop: string | undefined, action: string): Loaded {
-	const dropTest = argValue("--drop-test");
-	if (dropTest) {
-		const loaded = loadPlan(REPO_ROOT);
-		const problem = dropTestProblem(loaded, dropTest, action, process.argv);
-		if (problem) throw new Error(problem);
-		return withDropped(loaded, dropTest);
-	}
-	if (!drop) return loadPlan(REPO_ROOT);
-	if (process.argv.includes("--record"))
-		throw new Error("--drop is a scratch removal and cannot be recorded");
-	return withDropped(loadPlan(REPO_ROOT), drop);
-}
-
 /** What a build left out of the committed plan, or null for a build of the whole plan. */
 export function scratchOf(build: {
-	drop: string | undefined;
-	dropTest: string | undefined;
 	trace?: string | undefined;
 	through: number;
 	last: number;
 }): string | null {
 	if (build.trace) return "--trace-tools";
-	if (build.drop) return `--drop ${build.drop}`;
-	if (build.dropTest) return `--drop-test ${build.dropTest}`;
 	if (build.through !== build.last) return `--through ${build.through}`;
 	return null;
 }
@@ -709,7 +566,6 @@ export function scratchOf(build: {
 /**
  * Stamp the work folder with the host inputs this configuration's products
  * were built from, when every build passed and no input changed meanwhile.
- * 57 --snapshot and 58 --signatures record a bundle only with this stamp.
  */
 function stampWork(
 	path: string,
@@ -737,11 +593,9 @@ function main(): void {
 	const work = prepareWork();
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? "build-for-testing";
-	const drop = argValue("--drop");
 	const trace = traceFolder();
-	const loaded = planFor(drop, action);
+	const loaded = loadPlan(REPO_ROOT);
 	preflight(work, loaded);
-	requireDropStart(work, config, drop);
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);
@@ -763,14 +617,11 @@ function main(): void {
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
 	const scratch = scratchOf({
-		drop,
-		dropTest: argValue("--drop-test"),
 		trace,
 		through: receipts.at(-1)?.through ?? -1,
 		last: lastOrder(loaded.admission),
 	});
 	stampWork(stamp, inputs, scratch, receipts);
-	if (drop) for (const r of receipts) recordDrop(work, loaded, drop, r);
 	if (process.argv.includes("--record")) record(receipts);
 	if (process.argv.includes("--record"))
 		for (const r of receipts) recordFull(work, loaded, r);

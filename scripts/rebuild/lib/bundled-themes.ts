@@ -11,7 +11,6 @@ import { ENGINE_SHARE_FILE, type EngineDecl } from "./tracked-host";
 
 const SHARE = "yen/themes/";
 export const THEMES_DIR = "Contents/Resources/yen/themes";
-export const THEMES_PHASE = "scripts/lib/bundle-resource-phases/01-themes.sh";
 /** The engine's name of a theme and the name `01-themes.sh` ships it under. */
 export const RENAMED_THEME = {
 	engine: "Ghostty Default Style Dark",

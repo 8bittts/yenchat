@@ -13,7 +13,7 @@ import {
 } from "../../lib/rebuild-data";
 import { RECORD_PATH } from "./candidate-gates";
 import { type StripRecord, stripList } from "./candidate-gates-strip";
-import type { CodeItem } from "./host-exit-sign";
+import { type CodeItem, codeItems } from "./code-signatures";
 import { type HostInputs, hostInputs } from "./host-inputs";
 import {
 	buildOfTar,
@@ -23,28 +23,24 @@ import {
 	releaseFindings,
 	SIGNED_RECEIPT,
 	type SignedReceipt,
-	STRIPPED,
 } from "./signed-candidate";
 import { releaseIdentity } from "./signed-candidate-run";
 
-const EXIT_RUNS = "rebuild/tracked/host-exit-runs.json";
+/** The signature facts of the published 1.313, read from the release itself. */
+export const RELEASE_SIGNATURES = "rebuild/captures/release-signatures.json";
 
 function readJson<T>(root: string, path: string): T {
 	return JSON.parse(readFileSync(join(root, path), "utf8")) as T;
 }
 
-/** The code items of the published 1.313, as `58-host-exit.ts --signatures` read them. */
+/** The code items of the published 1.313. */
 export function releaseItems(root: string): CodeItem[] {
-	const runs = readJson<{ signatures?: { reference: CodeItem[] } }>(
-		root,
-		EXIT_RUNS,
-	);
-	const items = runs.signatures?.reference ?? [];
+	const { items } = readJson<{ items: CodeItem[] }>(root, RELEASE_SIGNATURES);
 	if (
 		items.length === 0 ||
 		!items.every((i) => i.signature === "developer-id" && i.team !== "none")
 	)
-		throw new Error(`${EXIT_RUNS} holds no signatures of the release`);
+		throw new Error(`${RELEASE_SIGNATURES} holds no signatures of the release`);
 	return items;
 }
 
@@ -52,8 +48,8 @@ export function releaseItems(root: string): CodeItem[] {
 function stripFindings(root: string, r: SignedReceipt): string[] {
 	const out: string[] = [];
 	const list = stripList(root).sort();
-	if (canonicalJson(list) !== canonicalJson([...STRIPPED].sort()))
-		out.push("a release strips other files than the receipt's rule names");
+	if (canonicalJson(list) !== canonicalJson(r.strip.map((s) => s.path).sort()))
+		out.push("a release strips other files than the receipt names");
 	const gates = readJson<{ strip: StripRecord }>(root, RECORD_PATH).strip.files;
 	const judgedByPath = new Map(gates.map((file) => [file.path, file]));
 	if (judgedByPath.size !== gates.length)
@@ -64,6 +60,12 @@ function stripFindings(root: string, r: SignedReceipt): string[] {
 			out.push(`${s.path}: not the stripped file the candidate gates judged`);
 	}
 	return out;
+}
+
+/** The release's signatures of the code items the candidate still has: 1.313 held bundles that 2.000 removed. */
+function comparedItems(root: string, r: SignedReceipt): CodeItem[] {
+	const kept = codeItems(buildOfTar(root, r.source.tar_sha256).machos);
+	return releaseItems(root).filter((i) => kept.includes(i.path));
 }
 
 /** A value of the signing certificate, or a path or name of this Mac, in the receipt. */
@@ -97,9 +99,8 @@ function copyFindings(
 	r: SignedReceipt,
 	now: HostInputs,
 ): string[] {
-	const { build } = buildOfTar(root, r.source.tar_sha256);
 	return [
-		...derivationFindings(r, build),
+		...derivationFindings(r, buildOfTar(root, r.source.tar_sha256)),
 		...stripFindings(root, r),
 		...(r.source.host_inputs.sha256 === now.sha256
 			? []
@@ -119,7 +120,7 @@ export function checkFindings(
 		...(canonicalJson(r) === text ? [] : ["the receipt is not canonical JSON"]),
 		...copyFindings(root, r, now ?? hostInputs(root)),
 		...identityFindings(r),
-		...releaseFindings(r, releaseItems(root)),
+		...releaseFindings(r, comparedItems(root, r)),
 		...privateFindings(root, text),
 	];
 }
@@ -153,7 +154,7 @@ export function rehearsalFindings(
 	const out = copyFindings(root, r, now ?? hostInputs(root));
 	if (r.signature.kind !== "ad hoc")
 		out.push(`the rehearsal's signature is ${r.signature.kind}, not ad hoc`);
-	for (const d of releaseDifferences(r, releaseItems(root)))
+	for (const d of releaseDifferences(r, comparedItems(root, r)))
 		if (!adHocDifference(d))
 			out.push(
 				`unexpected signature difference ${d.key} (${d.host}, release ${d.reference})`,

@@ -12,7 +12,11 @@
 
 import { sha256 } from "../../lib/rebuild-data";
 import type { CodeDifference } from "./engine-code";
-import type { Toolchain } from "./toolchain-cause";
+
+export interface Toolchain {
+	xcode_build: string;
+	sdk_build: string;
+}
 
 export const ENGINE_SHADER = "rebuild/build/candidate/engine-shader.json";
 export const SHADER_MEMBER = "yen_zcu.o";

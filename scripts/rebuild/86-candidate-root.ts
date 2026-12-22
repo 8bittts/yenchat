@@ -46,16 +46,6 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
-import {
-	isolationFailures,
-	isolationRows,
-	listAll,
-	NEUTRALIZE,
-	rootSpellings,
-	toolchainFacts,
-	UNREDIRECTABLE,
-	zigDir,
-} from "./24-clean-root";
 import { unregisterUnder } from "./lib/app-registration";
 import {
 	commitVendorPins,
@@ -110,6 +100,16 @@ import {
 	pathCounts,
 	sectionDifferences,
 } from "./lib/candidate-root-build";
+import {
+	isolationFailures,
+	isolationRows,
+	listAll,
+	NEUTRALIZE,
+	rootSpellings,
+	toolchainFacts,
+	UNREDIRECTABLE,
+	zigDir,
+} from "./lib/clean-root";
 import { codeDifferences, memberSection } from "./lib/engine-code";
 import {
 	ENGINE_SHADER,

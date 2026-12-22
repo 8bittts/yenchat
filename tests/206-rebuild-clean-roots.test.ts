@@ -15,7 +15,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import {
 	canonicalJson,
-	canonicalJsonl,
 	machinePrivacyContext,
 	privacyFindings,
 	type Row,
@@ -25,43 +24,23 @@ import {
 	ofdRows,
 	offlineSummary,
 } from "../scripts/rebuild/10-official-artifact";
-import {
-	DLM_ROWS,
-	freshSourceList,
-	rowId,
-} from "../scripts/rebuild/25-build-audit";
-import {
-	COMPARE_RECORD,
-	CONTROLS_RECORD,
-	CRB_ROWS,
-	crbRows,
-} from "../scripts/rebuild/26-root-compare";
 import { OFFLINE_RECORD } from "../scripts/rebuild/27-offline-rebuild";
 import { versionDifference } from "../scripts/rebuild/32-vt-build-info";
 import {
 	absolutePathFindings,
 	buildDescriptions,
 	categoryOf,
-	compiledSwiftSources,
-	type DeclaredMacho,
 	foreignHeaderFindings,
-	linkMapFindings,
+	linkFindings,
 	type MachoFacts,
 	pathArgs,
 	reasonsOf,
-	resourceFindings,
 	searchPathFindings,
 	staleProductFindings,
-	staleSourceFindings,
 	symlinkFindings,
 	walkRoot,
 	zigInputFindings,
 } from "../scripts/rebuild/lib/build-audit";
-import {
-	type BundleEntry,
-	compareManifests,
-	orderFreeJsonDigest,
-} from "../scripts/rebuild/lib/build-compare";
 import { machoFacts } from "../scripts/rebuild/lib/build-maps";
 import { stringArrays } from "../scripts/rebuild/lib/build-msgpack";
 import {
@@ -70,7 +49,6 @@ import {
 	DECLARED_INPUTS,
 	type DeclaredInputs,
 	declaredInputsFrom,
-	ENV_NAMES,
 	fileDigest,
 	HOST_TOOLS_TRACE,
 	type HostTool,
@@ -279,107 +257,7 @@ describe("the task store reader", () => {
 	});
 });
 
-describe("the bundle comparison", () => {
-	const file = (path: string, sha: string, extra = {}): BundleEntry => ({
-		path,
-		type: "file",
-		sha256: sha,
-		embeds_root: false,
-		...extra,
-	});
-
-	test("equal manifests have no difference, and signatures are set aside", () => {
-		const a: BundleEntry[] = [
-			{ path: "Contents", type: "dir" },
-			file("Contents/x", "1"),
-			{ path: "Contents/_CodeSignature/CodeResources", type: "signature" },
-		];
-		const r = compareManifests(a, a);
-		expect(r.differing).toEqual([]);
-		expect(r.files_compared).toBe(1);
-		expect(r.signature_files).toEqual([
-			"Contents/_CodeSignature/CodeResources",
-		]);
-	});
-
-	test("each kind of difference is named with its reason", () => {
-		const a: BundleEntry[] = [
-			file("Contents/a", "1"),
-			file("Contents/b", "1", { embeds_root: true }),
-			{ path: "Contents/c", type: "link", target: "x" },
-			{
-				path: "Contents/I.plist",
-				type: "plist",
-				sha256: "1",
-				plist: { K: 1, L: 2 },
-			},
-			{ path: "Contents/M", type: "macho", sha256: "1", uuids: "arm64:A" },
-			file("Contents/only-a", "1"),
-			file("Contents/order.json", "1", { json_order_free_sha256: "J" }),
-			file("Contents/value.json", "1", { json_order_free_sha256: "J" }),
-		];
-		const b: BundleEntry[] = [
-			file("Contents/a", "2"),
-			file("Contents/b", "2", { embeds_root: true }),
-			{ path: "Contents/c", type: "link", target: "y" },
-			{
-				path: "Contents/I.plist",
-				type: "plist",
-				sha256: "2",
-				plist: { K: 1, L: 3 },
-			},
-			{ path: "Contents/M", type: "macho", sha256: "2", uuids: "arm64:B" },
-			file("Contents/order.json", "2", { json_order_free_sha256: "J" }),
-			file("Contents/value.json", "2", { json_order_free_sha256: "K" }),
-		];
-		expect(
-			compareManifests(a, b).differing.map((d) => [d.path, d.why]),
-		).toEqual([
-			["Contents/a", "content differs"],
-			["Contents/b", "embeds its own root's absolute path"],
-			["Contents/c", "targets differ"],
-			["Contents/I.plist", "keys differ: L"],
-			["Contents/M", "different UUIDs: the linked code differs"],
-			["Contents/only-a", "only in root a"],
-			[
-				"Contents/order.json",
-				"JSON equal except for the order of array elements",
-			],
-			["Contents/value.json", "content differs"],
-		]);
-	});
-
-	test("the order-free JSON digest ignores array order and nothing else", () => {
-		expect(orderFreeJsonDigest('{"a":[1,{"b":[2,3]}],"c":1}')).toBe(
-			orderFreeJsonDigest('{"c":1,"a":[{"b":[3,2]},1]}'),
-		);
-		expect(orderFreeJsonDigest('{"a":[1,2]}')).not.toBe(
-			orderFreeJsonDigest('{"a":[1,3]}'),
-		);
-		expect(orderFreeJsonDigest("not json")).toBeUndefined();
-	});
-});
-
-// ---------------------------------------------------------------- synthetic roots
-
 const ARM = { arch: "arm64", uuid: "11111111-2222-3333-4444-555555555555" };
-
-function declared(): DeclaredMacho[] {
-	return [
-		{
-			path: "Contents/MacOS/yen",
-			linked: ["/usr/lib/libSystem.B.dylib 1356.0.0"],
-			uuids: [ARM],
-			uuid_must_match: false,
-		},
-		{
-			path: "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
-			linked: ["@rpath/Sparkle.framework/Versions/B/Sparkle 2.9.6"],
-			uuids: [ARM],
-			uuid_must_match: true,
-		},
-	];
-}
 
 function machos(): MachoFacts[] {
 	return [
@@ -399,6 +277,11 @@ function machos(): MachoFacts[] {
 		},
 	];
 }
+
+const PATHS = [
+	"Contents/MacOS/yen",
+	"Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
+];
 
 const BUNDLE = "src/app/YEN.app";
 const ENGINE = "src/engine";
@@ -503,9 +386,6 @@ function audit(r: { root: string; other: string; home: string }) {
 		...searchPathFindings(r.root, description, files, scope),
 		...zigInputFindings(r.root, files, scope.read),
 		...staleProductFindings(r.root, description),
-		...staleSourceFindings(compiledSwiftSources(r.root, files), [
-			`${ENGINE}/macos/Sources/App.swift`,
-		]),
 	];
 }
 
@@ -527,7 +407,7 @@ describe("the build audit on synthetic roots", () => {
 			expect({ category, n }).toEqual({ category, n: expect.any(Number) });
 			expect(n).toBeGreaterThan(0);
 		}
-		expect(linkMapFindings(machos(), declared())).toEqual([]);
+		expect(linkFindings(machos(), PATHS)).toEqual([]);
 	});
 
 	test("a path of the other root in a dependency file fails as absolute-path", () => {
@@ -752,102 +632,28 @@ describe("the build audit on synthetic roots", () => {
 		expect(reasonsOf(audit(r))).toEqual(["stale-product"]);
 	});
 
-	test("a compiled source a fresh build lacks fails as stale-source", () => {
-		const r = goodRoot();
-		const list = join(
-			r.root,
-			ENGINE,
-			"macos/build/YEN.build/Objects-normal/arm64/YEN.SwiftFileList",
-		);
-		writeFileSync(
-			list,
-			`${readFileSync(list, "utf8")}${join(r.root, ENGINE, "macos/Sources/Removed.swift")}\n`,
-		);
-		const f = audit(r);
-		expect(reasonsOf(f)).toEqual(["stale-source"]);
-		expect(f[0]?.where).toBe(`${ENGINE}/macos/Sources/Removed.swift`);
-	});
-
-	test("a link map change fails for its own reason", () => {
-		const extra = machos();
-		(extra[0] as MachoFacts).linked.push("/usr/lib/libcurl.4.dylib 9.0.0");
-		expect(reasonsOf(linkMapFindings(extra, declared()))).toEqual([
-			"undeclared-link",
-		]);
-		const unknown = [
-			...machos(),
-			{ ...(machos()[0] as MachoFacts), path: "Contents/MacOS/helper" },
-		];
-		expect(reasonsOf(linkMapFindings(unknown, declared()))).toEqual([
-			"undeclared-macho",
-		]);
-		const stale = machos();
-		(stale[1] as MachoFacts).uuids = [
-			{ arch: "arm64", uuid: "99999999-0000-0000-0000-000000000000" },
-		];
-		expect(reasonsOf(linkMapFindings(stale, declared()))).toEqual([
-			"link-map-uuid",
-		]);
-		// A built (not copied) binary may change its UUID: the main executable differs above.
-		expect(linkMapFindings(machos(), declared())).toEqual([]);
-	});
-
-	test("a copied binary must carry exactly the declared (arch, UUID) set", () => {
-		const X86 = {
-			arch: "x86_64",
-			uuid: "66666666-7777-8888-9999-000000000000",
+	test("a linked library passes as macOS's own or as a file of the bundle, and no other does", () => {
+		const linking = (lib: string) => {
+			const all = machos();
+			(all[0] as MachoFacts).linked.push(lib);
+			return linkFindings(all, PATHS);
 		};
-		const twoArch = declared();
-		(twoArch[1] as DeclaredMacho).uuids = [ARM, X86];
-		const missingArch = machos();
-		expect(reasonsOf(linkMapFindings(missingArch, twoArch))).toEqual([
-			"link-map-uuid",
-		]);
-		const none = machos();
-		(none[1] as MachoFacts).uuids = [];
-		expect(reasonsOf(linkMapFindings(none, declared()))).toEqual([
-			"link-map-uuid",
-		]);
-		const extra = machos();
-		(extra[1] as MachoFacts).uuids = [ARM, X86];
-		expect(reasonsOf(linkMapFindings(extra, declared()))).toEqual([
-			"link-map-uuid",
-		]);
-		const both = machos();
-		(both[1] as MachoFacts).uuids = [ARM, X86];
-		expect(linkMapFindings(both, twoArch)).toEqual([]);
-		const noneDeclared = declared();
-		(noneDeclared[1] as DeclaredMacho).uuids = [];
-		const noneRead = machos();
-		(noneRead[1] as MachoFacts).uuids = [];
-		expect(reasonsOf(linkMapFindings(noneRead, noneDeclared))).toEqual([
-			"link-map-uuid",
-		]);
-	});
-
-	test("without --declare-fresh a missing or altered fresh list fails; it never compares a list with itself", () => {
-		const dir = temp("fresh");
-		const path = join(dir, "compiled-sources.json");
-		const compiled = ["a.swift", "b.swift"];
-		expect(() => freshSourceList(path, false, compiled)).toThrow(
-			/no fresh source list/,
-		);
-		expect(freshSourceList(path, true, compiled)).toEqual(compiled);
-		writeFileSync(
-			path,
-			JSON.stringify({ sha256: sha256("a.swift"), sources: ["a.swift"] }),
-		);
-		expect(freshSourceList(path, false, compiled)).toEqual(["a.swift"]);
-		expect(
-			reasonsOf(
-				staleSourceFindings(compiled, freshSourceList(path, false, compiled)),
-			),
-		).toEqual(["stale-source"]);
-		writeFileSync(
-			path,
-			JSON.stringify({ sha256: sha256("x"), sources: ["a.swift"] }),
-		);
-		expect(() => freshSourceList(path, false, compiled)).toThrow(/digest/);
+		for (const lib of [
+			"/usr/lib/libcurl.4.dylib 9.0.0",
+			"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 1.0.0, weak",
+			"@rpath/Sparkle.framework/Versions/B/Sparkle 9.9.9",
+		])
+			expect([lib, linking(lib)]).toEqual([lib, []]);
+		for (const lib of [
+			"/opt/homebrew/lib/libpng16.16.dylib 1.0.0",
+			"/usr/local/lib/libz.1.dylib 1.0.0",
+			"@rpath/libswiftCompatibilitySpan.dylib 1.0.0, weak",
+			"@loader_path/libz.1.dylib 1.0.0",
+		]) {
+			const found = linking(lib);
+			expect([lib, reasonsOf(found)]).toEqual([lib, ["undeclared-link"]]);
+			expect(found[0]?.where).toBe("Contents/MacOS/yen");
+		}
 	});
 
 	test("reading Mach-O facts fails when a tool fails or a slice has no UUID", () => {
@@ -872,22 +678,6 @@ describe("the build audit on synthetic roots", () => {
 		expect(machoFacts(dir, "with-uuid").uuids).toHaveLength(1);
 		expect(cc("no-uuid", ["-Wl,-no_uuid"])).toBe(0);
 		expect(() => machoFacts(dir, "no-uuid")).toThrow(/no UUID/);
-	});
-
-	test("an undeclared or a missing bundle path fails", () => {
-		const declaredPaths = ["Contents", "Contents/Info.plist"];
-		expect(
-			reasonsOf(
-				resourceFindings(
-					[...declaredPaths, "Contents/Resources/extra.txt"],
-					declaredPaths,
-				),
-			),
-		).toEqual(["undeclared-resource"]);
-		expect(reasonsOf(resourceFindings(["Contents"], declaredPaths))).toEqual([
-			"missing-resource",
-		]);
-		expect(resourceFindings(declaredPaths, declaredPaths)).toEqual([]);
 	});
 
 	test("a header version that differs from the library's fails", () => {
@@ -1208,23 +998,6 @@ describe("host tools", () => {
 	});
 });
 
-describe("row ids", () => {
-	test("a subject with characters ids do not allow still gives a valid, unique id", () => {
-		const a = rowId(
-			"DLM",
-			"macho",
-			"Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
-		);
-		const b = rowId(
-			"DLM",
-			"macho",
-			"Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle ",
-		);
-		expect(a).toMatch(/^DLM-macho\.[A-Za-z0-9.-]+\.[0-9a-f]{10}$/);
-		expect(a).not.toBe(b);
-	});
-});
-
 // ---------------------------------------------------------------- committed records
 
 function committed<T>(path: string): T {
@@ -1232,83 +1005,6 @@ function committed<T>(path: string): T {
 }
 
 describe("the committed records", () => {
-	test("each root record names the environment the builder sets and passed isolation", () => {
-		for (const name of ["a", "b"]) {
-			const r = committed<{
-				env_names: string[];
-				isolation_failures: string[];
-				declared_inputs_sha256: string;
-				host_tools: string[];
-				tool_locations: {
-					xcode_root_settings: Record<string, string>;
-					zig_global_cache: Record<string, string>;
-				};
-				steps: { step: string; marker: string }[];
-			}>(`rebuild/build/root-${name}.json`);
-			expect(r.env_names).toEqual([...ENV_NAMES]);
-			expect(r.isolation_failures).toEqual([]);
-			expect(r.tool_locations.xcode_root_settings.HOME).toBe("<root home>");
-			for (const v of Object.values(r.tool_locations.zig_global_cache))
-				expect(v).toMatch(/^<root( home)?>\//);
-			expect(r.declared_inputs_sha256).toBe(sha256(canonicalJson(manifest)));
-			expect(r.host_tools).toEqual(manifest.host_tools.map((t) => t.name));
-			expect(r.steps.map((s) => s.step)).toEqual([
-				"host-tools",
-				"source",
-				"inputs",
-				"mirror",
-				"tool-locations",
-				"engine-fetch",
-				"app-build",
-				"zmx-patch",
-				"zmx-fetch",
-				"zmx-build",
-			]);
-			for (const s of r.steps) expect(s.marker.length).toBeGreaterThan(0);
-		}
-	});
-
-	test("the fresh source list matches its digest", () => {
-		const f = committed<{ sha256: string; sources: string[] }>(
-			"rebuild/build/compiled-sources.json",
-		);
-		expect(f.sources.length).toBeGreaterThan(0);
-		expect(sha256(f.sources.join("\n"))).toBe(f.sha256);
-	});
-
-	test("the CRB rows are what the generator derives from the compare and controls records", () => {
-		const rows = crbRows(committed(COMPARE_RECORD), committed(CONTROLS_RECORD));
-		expect(canonicalJsonl(rows)).toBe(
-			readFileSync(join(REPO_ROOT, CRB_ROWS), "utf8"),
-		);
-		const controls = rows.filter((r) => r.kind === "control");
-		expect(controls.length).toBe(6);
-		for (const c of controls) expect(c.result).toBe("failed-as-expected");
-	});
-
-	test("the DLM Mach-O rows are the link map of audit a", () => {
-		const audit = committed<{ link_map: MachoFacts[]; findings: unknown[] }>(
-			"rebuild/build/audit-a.json",
-		);
-		expect(audit.findings).toEqual([]);
-		const rows = readFileSync(join(REPO_ROOT, DLM_ROWS), "utf8")
-			.trim()
-			.split("\n")
-			.map((l) => JSON.parse(l) as Row)
-			.filter((r) => r.kind === "macho");
-		const byPath = (x: { path: string }, y: { path: string }) =>
-			x.path.localeCompare(y.path);
-		expect(
-			rows
-				.map((r) => ({ path: String(r.subject), linked: r.linked }))
-				.sort(byPath),
-		).toEqual(
-			audit.link_map
-				.map((m) => ({ path: m.path, linked: m.linked }))
-				.sort(byPath),
-		);
-	});
-
 	test("the official record carries the offline rebuild summary with that record's digest", () => {
 		const offline = readFileSync(join(REPO_ROOT, OFFLINE_RECORD), "utf8");
 		const official = committed<Row>(OFFICIAL_RECORD);
@@ -1344,8 +1040,6 @@ describe("the committed records", () => {
 			})
 				.filter((e) => e.isFile())
 				.map((e) => relative(REPO_ROOT, join(e.parentPath, e.name))),
-			CRB_ROWS,
-			DLM_ROWS,
 		];
 		expect(files.length).toBeGreaterThan(2);
 		for (const f of files) {

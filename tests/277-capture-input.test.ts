@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
-import type { AdmittedBuild } from "../scripts/rebuild/lib/candidate-builds";
+import type { CandidateIdentity } from "../scripts/rebuild/lib/candidate-builds";
 import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import {
 	assertVerifyCopy,
@@ -101,8 +101,8 @@ describe("the signed tar is the copy the receipt names", () => {
 	function build(
 		app: string,
 		tar: string,
-		over: Partial<AdmittedBuild> = {},
-	): AdmittedBuild {
+		over: Partial<CandidateIdentity> = {},
+	): CandidateIdentity {
 		return {
 			tar_sha256: sha256(readFileSync(tar)),
 			manifest_sha256: sha256(canonicalJson(bundleManifest(app))),

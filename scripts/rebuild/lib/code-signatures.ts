@@ -1,6 +1,5 @@
-// The signature facts of a signed bundle that `57-host-bundle.ts` does not
-// record (`_docs/16-rebuild.md` → Phase 3 exit check): for the app and each
-// nested code item, the signing identifier, the signature kind, the team, the
+// The signature facts of a signed bundle (`_docs/16-rebuild.md` → Candidate
+// root → Signed copy): for the app and each nested code item, the signing identifier, the signature kind, the team, the
 // code-directory flags, the designated requirement and one digest per
 // entitlement key. A bundle is only read, with `codesign -d`; no file inside
 // it is executed.

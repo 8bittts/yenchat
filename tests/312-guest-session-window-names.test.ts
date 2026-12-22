@@ -41,8 +41,8 @@ import {
 	SESSIONS_DIR,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
+import { copyPins } from "./fixtures/signed-copy";
 
 // The window names of the app, read from inside a pane (`_docs/16-rebuild.md`
 // → Session contracts and faults in the guest): the probe `se-names-probe`
@@ -50,7 +50,7 @@ import { simulatedRecord } from "./fixtures/session-case-sim";
 // control judges the rollback row's Configuration Errors clause.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const PROBE = "se-names-probe";
 const RUN = "se-rollback-names";
 const CONTROL = "se-rollback-names-control";

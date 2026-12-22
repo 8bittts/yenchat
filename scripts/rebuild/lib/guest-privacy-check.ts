@@ -58,7 +58,7 @@ import {
 	WATCH_SECONDS,
 	type Watch,
 } from "./guest-privacy";
-import { type Pins, pinsOfBuild, readPins } from "./guest-survival-check";
+import { type Pins, readPins } from "./guest-survival-check";
 import { rowId } from "./tree";
 
 /** Each committed record and the app its run puts first. */
@@ -804,12 +804,11 @@ function appFindings(record: PrivacyRecord, app: App, pins: Pins): string[] {
 export function recordFindings(
 	text: string,
 	plan: { path: string; first: App },
-	allPins: Pins,
+	pins: Pins,
 	forbid: string[],
 	tables: Tables = TABLES,
 ): string[] {
 	const record = JSON.parse(text) as PrivacyRecord;
-	const pins = pinsOfBuild(allPins, record.apps?.candidate?.tar_sha256);
 	const holes = coverageFindings(record);
 	const out = [
 		...pinFindings(record, pins),

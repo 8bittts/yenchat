@@ -89,12 +89,7 @@ import {
 	trapScript,
 	waitClientScript,
 } from "./lib/guest-survival";
-import {
-	expectedExe,
-	type Pins,
-	pinsOfBuild,
-	readPins,
-} from "./lib/guest-survival-check";
+import { expectedExe, type Pins, readPins } from "./lib/guest-survival-check";
 import {
 	browseScript,
 	CLI_LIB,
@@ -1012,10 +1007,7 @@ function runUpgrade(forbid: string[]): void {
 	const tar = argValue("--tar");
 	if (!tar) throw new Error(`${name} needs --tar <candidate tar>`);
 	const built = builtFromTar(REPO_ROOT, tar, join(scratch, "built"));
-	const pins = pinsOfBuild(
-		readPins(REPO_ROOT),
-		built.record.candidate?.tar_sha256,
-	);
+	const pins = readPins(REPO_ROOT);
 	const params = parseParams(
 		(flag) =>
 			({

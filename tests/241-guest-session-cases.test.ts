@@ -1,12 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
@@ -75,15 +69,15 @@ import {
 	SESSIONS_ROWS,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { PAIR_ROOT, pairPins } from "./fixtures/candidate-pair";
 import { simulatedRecord } from "./fixtures/session-case-sim";
+import { copyPins, putPins } from "./fixtures/signed-copy";
 
 // Session contracts and faults in the guest (`_docs/16-rebuild.md`): the rules
 // `99-guest-sessions.ts --check` judges the records by. Each rule is proved by
 // records that keep the contract except for the one fact the rule guards.
 
 const ROOT = join(import.meta.dir, "..");
-const pins = pairPins(ROOT);
+const pins = copyPins(ROOT);
 const good = new Map(
 	Object.keys(SESSION_RUNS).map((n) => [
 		n,
@@ -255,35 +249,20 @@ describe("which records stand", () => {
 			expect(broken("se-upgrade", change)).toEqual([finding]);
 		});
 
-	/** Write the second admitted build's digests for the first's, one field's or all. */
-	const ofSecondBuild =
-		(
-			fields: ("tar_sha256" | "manifest_sha256" | "executable_sha256")[],
-		): Change =>
-		(r) => {
-			const [first, second] = pins.builds;
-			let text = JSON.stringify(r);
-			for (const f of fields)
-				text = text.replaceAll(must(first)[f], must(second)[f]);
-			Object.assign(r, JSON.parse(text));
-		};
-	test("a run of the second admitted build stands", () => {
-		const all = ofSecondBuild([
-			"tar_sha256",
-			"manifest_sha256",
-			"executable_sha256",
-		]);
-		expect(broken("se-upgrade", all)).toEqual([]);
-	});
 	for (const f of [
 		"tar_sha256",
 		"manifest_sha256",
 		"executable_sha256",
 	] as const)
-		test(`the second build's ${f} in a run of the first`, () => {
-			expect(broken("se-upgrade", ofSecondBuild([f]))).toContain(
-				"not the pinned candidate",
-			);
+		test(`another archive's ${f}`, () => {
+			const other = (r: SessionCaseRecord) =>
+				Object.assign(
+					r,
+					JSON.parse(
+						JSON.stringify(r).replaceAll(pins.candidate[f], "d".repeat(64)),
+					),
+				);
+			expect(broken("se-upgrade", other)).toContain("not the pinned candidate");
 		});
 
 	test("a private token", () => {
@@ -1011,14 +990,7 @@ describe("a tree", () => {
 			mkdirSync(dirname(join(root, path)), { recursive: true });
 			writeFileSync(join(root, path), text);
 		};
-		for (const [from, path] of [
-			[ROOT, "rebuild/reference.json"],
-			[ROOT, "rebuild/captures/reference-artifact-files.jsonl"],
-			[PAIR_ROOT, "rebuild/build/candidate/root.json"],
-			[PAIR_ROOT, "rebuild/build/candidate/parity-bundle.json"],
-			[PAIR_ROOT, "rebuild/build/candidate/signed.json"],
-		] as const)
-			put(path, readFileSync(join(from, path), "utf8"));
+		putPins(ROOT, root);
 		for (const f of files) put(f.path, f.text);
 		if (rows !== null) put(SESSIONS_ROWS, rows);
 		return checkCases(root, [], []);

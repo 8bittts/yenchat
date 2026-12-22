@@ -1,12 +1,11 @@
 // The dependency map and the link map of a built root (`_docs/16-rebuild.md` →
 // Clean-root builds and maps), read from the root's own files and from the
-// Mach-O tools, and the declared link map and resource list of the reference
-// release (rebuild/captures).
+// Mach-O tools.
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { type Row, sha256 } from "../../lib/rebuild-data";
-import type { AuditFinding, DeclaredMacho, MachoFacts } from "./build-audit";
+import type { AuditFinding, MachoFacts } from "./build-audit";
 import { mustRun } from "./host";
 
 const MACHO_MAGIC = new Set([0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca]);
@@ -67,32 +66,6 @@ export function machoFacts(bundle: string, path: string): MachoFacts {
 	};
 }
 
-/** Copied, prebuilt Mach-O files whose UUID must equal the release's. */
-export function prebuiltPath(path: string): boolean {
-	return (
-		path.startsWith("Contents/Frameworks/Sparkle.framework/") ||
-		path.startsWith("Contents/Resources/bin/")
-	);
-}
-
-interface CapturedMacho {
-	path: string;
-	linked: string[];
-	uuids: { arch: string; uuid: string }[];
-}
-
-/** The release's Mach-O files as the declared link map. */
-export function declaredLinkMap(artifact: {
-	app: { macho: CapturedMacho[] };
-}): DeclaredMacho[] {
-	return artifact.app.macho.map((m) => ({
-		path: m.path,
-		linked: m.linked,
-		uuids: m.uuids,
-		uuid_must_match: prebuiltPath(m.path),
-	}));
-}
-
 /** A vendored binary's copy in a root: the digest of its bytes and its UUIDs. */
 export interface VendoredCopy {
 	sha256: string;
@@ -100,57 +73,52 @@ export interface VendoredCopy {
 }
 
 /**
- * The declared link map of a candidate root, whose vendored binaries follow
- * the pins of the commit it builds (`pins`, from `pinnedVendorDigests`). Each
- * vendored path takes the UUIDs of the root's input copy (`copy`, by path
- * under the vendor folder), only after that copy's digest is proven to be
- * the pin; a missing copy, another digest or a tool the release map lacks is
- * a finding, and the path keeps the release's UUIDs. Every other prebuilt
- * copy, Sparkle among them, keeps the release link map.
+ * The bundle's vendored binaries against the root's input copies (`copy`, by
+ * path under the vendor folder): each copy's digest must be the pin of the
+ * commit the root built (`pins`, from `pinnedVendorDigests`), and the bundled
+ * file must have exactly the copy's (architecture, UUID) pairs, because the
+ * release signs it again and its digest is another one.
  */
-export function candidateLinkMap(
-	release: DeclaredMacho[],
+export function vendoredCopies(
+	machos: MachoFacts[],
 	pins: [string, string][],
 	copy: (path: string) => VendoredCopy | null,
 ): {
-	declared: DeclaredMacho[];
 	findings: AuditFinding[];
-	/** The copies whose UUIDs now stand for their path, by bundle path. */
+	/** The copies whose digest is the pin, by bundle path. */
 	accepted: ({ path: string } & VendoredCopy)[];
 } {
-	const declared = release.map((d) => ({ ...d }));
 	const findings: AuditFinding[] = [];
 	const accepted: ({ path: string } & VendoredCopy)[] = [];
-	const finding = (where: string, detail: string) =>
-		findings.push({ reason: "link-map-uuid", where, detail });
+	const pairs = (u: VendoredCopy["uuids"]) =>
+		u
+			.map((x) => `${x.arch} ${x.uuid}`)
+			.sort()
+			.join(", ");
 	for (const [path, pin] of pins) {
 		const where = `Contents/Resources/bin/${basename(path)}`;
-		const entry = declared.find((d) => d.path === where);
+		const finding = (detail: string) =>
+			findings.push({ reason: "link-map-uuid", where, detail });
+		const built = machos.find((m) => m.path === where);
 		const input = copy(path);
-		if (!entry)
-			finding(where, `vendored ${path} has no entry in the declared link map`);
-		else if (!input)
-			finding(where, `the root holds no input copy of vendored ${path}`);
+		if (!input) finding(`the root holds no input copy of vendored ${path}`);
 		else if (input.sha256 !== pin)
 			finding(
-				where,
 				`the root's input copy of vendored ${path} has digest ${input.sha256}; the commit pins ${pin}`,
 			);
 		else {
-			entry.uuids = input.uuids;
 			accepted.push({ path: where, ...input });
+			if (!built) finding(`the bundle lacks vendored ${path}`);
+			else if (
+				built.uuids.length === 0 ||
+				pairs(built.uuids) !== pairs(input.uuids)
+			)
+				finding(
+					`the bundled file has UUIDs ${pairs(built.uuids) || "none"}, its pinned copy ${pairs(input.uuids) || "none"}`,
+				);
 		}
 	}
-	return { declared, findings, accepted };
-}
-
-/** The release's bundle paths as the declared resource list. */
-export function declaredResources(jsonl: string): string[] {
-	return jsonl
-		.split("\n")
-		.filter((l) => l.length > 0)
-		.map((l) => (JSON.parse(l) as { path: string }).path)
-		.sort();
+	return { findings, accepted };
 }
 
 /** The engine archive the main executable links, from the link task of the build description. */

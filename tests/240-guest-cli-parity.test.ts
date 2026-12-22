@@ -1,19 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-	cpSync,
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
-import { readDecisions } from "../scripts/lib/rebuild-decisions";
 import { checkReport, normalizeText } from "../scripts/rebuild/98-guest-cli";
 import {
 	APPS,
@@ -50,16 +40,11 @@ import {
 	fixtureFolderFiles,
 	ICON_RECORD_READ,
 	normalizeStatePath,
-	STATIC_CAUSES,
-	type StaticEntry,
-	staticFindings,
-	staticTable,
 	themeList,
 } from "../scripts/rebuild/lib/guest-cli-check";
 import type { StateSnapshot } from "../scripts/rebuild/lib/guest-survival";
 import { SIGNED_RECEIPT } from "../scripts/rebuild/lib/signed-candidate";
-import { copyPins } from "./fixtures/candidate-pair";
-import { standIn } from "./fixtures/signed-copy";
+import { copyPins, standIn } from "./fixtures/signed-copy";
 
 type RunStep = { name: string; markers: Record<string, string> };
 
@@ -78,11 +63,8 @@ const TREE_FILES = [
 	"rebuild/reference.json",
 	"rebuild/captures/reference-artifact-files.jsonl",
 	"rebuild/build/candidate/root.json",
-	"rebuild/build/candidate/parity-bundle.json",
-	"rebuild/rows/candidate-link-map.jsonl",
-	"rebuild/rows/clean-root-builds.jsonl",
-	"rebuild/tracked/bundle-differences.json",
-	"rebuild/tracked/bundle-snapshot.json",
+	"rebuild/build/candidate/pack.json",
+	"rebuild/build/candidate/audit.json",
 	// The check also writes and judges the compat row (IAC-config-file-compat).
 	"rebuild/sets.json",
 	"rebuild/rows/inventory-acceptance.jsonl",
@@ -261,10 +243,7 @@ function tree(
 	mkdirSync(dirname(join(root, CLI_RECORD)), { recursive: true });
 	if (rec) writeFileSync(join(root, CLI_RECORD), canonicalJson(rec));
 	if (reverse) writeFileSync(join(root, CLI_REVERSE), canonicalJson(reverse));
-	const rows = cliRows(
-		{ [CLI_RECORD]: rec, [CLI_REVERSE]: reverse },
-		staticTable(root),
-	);
+	const rows = cliRows({ [CLI_RECORD]: rec, [CLI_REVERSE]: reverse });
 	mkdirSync(dirname(join(root, CLI_ROWS)), { recursive: true });
 	writeFileSync(
 		join(root, CLI_ROWS),
@@ -325,7 +304,7 @@ describe("a complete record of the plan in which both apps agree stands", () => 
 		const r = checkReport(tree(record()), [], []);
 		expect(r.status).toBe(0);
 		expect(r.receipt).toMatch(
-			/^RAN\|guest-cli\|records=2 commands=\d+ fixtures=\d+ launches=\d+ differences=0 files=\d+ rows=\d+ stale=0 findings=0$/,
+			/^RAN\|guest-cli\|records=2 commands=\d+ fixtures=\d+ launches=\d+ differences=0 rows=\d+ stale=0 findings=0$/,
 		);
 	});
 });
@@ -1383,179 +1362,6 @@ describe("stale rows and a stale fixture folder are refused", () => {
 		expectOnly(
 			checkFindings(tree(record(), { staleFolder: true }), [], []).findings,
 			/valid\/config\.yen is stale$/,
-		);
-	});
-});
-
-describe("the static part judges every box file once", () => {
-	const entry = (over: Partial<StaticEntry>): StaticEntry => ({
-		path: "Contents/Resources/bin/yen",
-		group: "cli",
-		result: "equal",
-		release_sha256: D(1),
-		candidate_sha256: D(1),
-		judged_by: null,
-		cause: null,
-		...over,
-	});
-	test("the committed manifests: the bundled CLI, terminfo and scripting definition are equal, and the shell integration but for the detect file", () => {
-		const t = staticTable(ROOT);
-		expect(
-			t
-				.filter((e) => e.group === "shell-integration" && e.result !== "equal")
-				.map((e) => [e.path.split("/").at(-1), e.result, e.cause]),
-		).toEqual([
-			["yen.bash", "differs", "detect-file-private"],
-			["yen-integration", "differs", "detect-file-private"],
-		]);
-		for (const g of ["terminfo", "scripting"] as const) {
-			const of = t.filter((e) => e.group === g);
-			expect(of.length).toBeGreaterThan(0);
-			expect(of.every((e) => e.result === "equal")).toBe(true);
-		}
-		expect(t.find((e) => e.path === "Contents/Resources/bin/yen")?.result).toBe(
-			"equal",
-		);
-		expect(staticFindings(t)).toEqual([]);
-	});
-	test("a difference with no judging row and no cause", () => {
-		expect(staticFindings([entry({ result: "differs" })])).toContain(
-			"static Contents/Resources/bin/yen: differs with no judging row and no cause",
-		);
-	});
-	test("a file only one bundle has", () => {
-		expect(
-			staticFindings([
-				entry({ result: "release-only", candidate_sha256: null }),
-			]),
-		).toContain(
-			"static Contents/Resources/bin/yen: release-only with no judging row and no cause",
-		);
-	});
-	test("a static cause that names no difference", () => {
-		expect(staticFindings([entry({})])).toContain(
-			"static cause ide-detect-fix names no difference",
-		);
-	});
-	test("a static cause that names a path that does not differ, or that another cause names", () => {
-		const A = "Contents/Resources/lib/ide/a.sh";
-		const B = "Contents/Resources/lib/ide/b.sh";
-		const entries = [
-			entry({ path: A }),
-			entry({ path: B, result: "differs", cause: "x" }),
-		];
-		expect(staticFindings(entries, [{ id: "x", paths: [A, B] }])).toEqual([
-			`static cause x names ${A}, which is no unjudged difference`,
-		]);
-		expect(
-			staticFindings(entries, [
-				{ id: "x", paths: [B] },
-				{ id: "y", paths: [B] },
-			]),
-		).toEqual([
-			"static cause y names no difference",
-			`static ${B}: named by more than one cause`,
-		]);
-	});
-	test("the committed manifests: each CLI file that differs has its one cause, whose fact names a test that exists", () => {
-		const differing = staticTable(ROOT)
-			.filter((e) => e.group === "cli" && e.result !== "equal")
-			.map((e) => [e.path.replace("Contents/Resources/", ""), e.cause]);
-		expect(differing).toEqual([
-			["commands/core/config", "copy-own-folder"],
-			["commands/core/reload", "reload-own-executable"],
-			["commands/core/update", "copy-own-folder"],
-			["commands/core/web", "web-own-bundle"],
-			["lib/common.sh", "copy-own-folder"],
-			["lib/ide/common.sh", "ide-detect-fix"],
-			["lib/ide/debugger.sh", "debug-start-pid"],
-			["lib/ide/lsp.sh", "lsp-init-timeout"],
-			["lib/ide/quality.sh", "changed-files-scope"],
-			["lib/ide/verify-test.sh", "missing-python-named"],
-			["lib/ide/workspace-identity.sh", "ide-detect-fix"],
-		]);
-		for (const c of STATIC_CAUSES.filter((x) => !x.retirement))
-			for (const t of c.fact.match(/tests\/[\w.-]+\.test\.ts/g) ?? [])
-				expect([c.id, t, existsSync(join(ROOT, t))]).toEqual([c.id, t, true]);
-		for (const c of STATIC_CAUSES.filter((x) => x.id !== "ide-detect-fix"))
-			expect([c.id, /tests\/[\w.-]+\.test\.ts/.test(c.fact)]).toEqual([
-				c.id,
-				true,
-			]);
-	});
-	test("a cause whose test a decision deleted names the decision and a commit where the test stood", () => {
-		const known = new Set(readDecisions(ROOT).map((d) => d.id));
-		const retired = STATIC_CAUSES.filter((c) => c.retirement);
-		expect(retired.map((c) => c.id)).toEqual([
-			"detect-file-private",
-			"lsp-init-timeout",
-			"debug-start-pid",
-			"changed-files-scope",
-			"missing-python-named",
-		]);
-		for (const c of retired) {
-			expect([c.id, known.has(String(c.retirement))]).toEqual([c.id, true]);
-			const at = /deleted it after commit ([0-9a-f]{40})/.exec(c.fact)?.[1];
-			expect([c.id, typeof at]).toEqual([c.id, "string"]);
-			const tests = c.fact.match(/tests\/[\w.-]+\.test\.ts/g) ?? [];
-			expect(tests.length).toBeGreaterThan(0);
-			for (const t of tests) {
-				expect([c.id, t, existsSync(join(ROOT, t))]).toEqual([c.id, t, false]);
-				const stood = spawnSync("git", ["cat-file", "-e", `${at}:${t}`], {
-					cwd: ROOT,
-				});
-				expect([c.id, t, stood.status]).toEqual([c.id, t, 0]);
-			}
-		}
-	});
-	test("the causes of reload, web and lib/common.sh name the executable lookup where the source holds it", () => {
-		const common = readFileSync(join(ROOT, "yen-cli/lib/common.sh"), "utf8");
-		const web = readFileSync(join(ROOT, "yen-cli/commands/core/web"), "utf8");
-		const reload = readFileSync(
-			join(ROOT, "yen-cli/commands/core/reload"),
-			"utf8",
-		);
-		// The lookup is defined once, in lib/common.sh, and both commands call it.
-		expect(/^yen_own_executable_path\(\)/m.test(common)).toBe(true);
-		expect(/^yen_executable_pids\(\)/m.test(common)).toBe(true);
-		expect(web).not.toMatch(
-			/^\s*(yen_own_executable_path|yen_executable_pids)\(\)/m,
-		);
-		expect(reload).toContain("yen_executable_pids");
-		expect(reload).not.toContain("pgrep");
-		const byId = (id: string) => STATIC_CAUSES.find((c) => c.id === id);
-		expect(byId("reload-own-executable")?.paths).toEqual([
-			"Contents/Resources/commands/core/reload",
-		]);
-		expect(byId("reload-own-executable")?.fact).toContain(
-			"tests/282-reload-own-bundle.test.ts",
-		);
-		for (const id of [
-			"copy-own-folder",
-			"web-own-bundle",
-			"reload-own-executable",
-		])
-			expect([id, byId(id)?.fact.includes("yen_executable_pids")]).toEqual([
-				id,
-				true,
-			]);
-	});
-	test("debug_state_set_pid, which nothing called, is gone from yen-cli and from the debug-start-pid cause", () => {
-		const r = spawnSync(
-			"grep",
-			["-rn", "debug_state_set_pid", join(ROOT, "yen-cli")],
-			{
-				encoding: "utf8",
-			},
-		);
-		expect([r.status, r.stdout]).toEqual([1, ""]);
-		const cause = STATIC_CAUSES.find((c) => c.id === "debug-start-pid");
-		expect(cause?.paths).toEqual(["Contents/Resources/lib/ide/debugger.sh"]);
-		expect(cause?.fact).not.toContain("debug_state_set_pid");
-	});
-	test("no box file at all", () => {
-		expect(staticFindings([])).toContain(
-			"static: no bundle file of the box in the manifests",
 		);
 	});
 });

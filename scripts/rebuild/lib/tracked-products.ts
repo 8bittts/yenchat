@@ -5,7 +5,7 @@
 // compiled Swift files as generated-tree paths. The same reader serves the
 // host build and the reference build, so the two sides cannot drift in form.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { mustSpawn } from "./budget-host";
 
@@ -64,23 +64,6 @@ export function bundleFacts(products: string, bundle: string): BundleFacts {
 		libraries: parseOtool(otool.stdout),
 		module,
 	};
-}
-
-/**
- * A SwiftFileList mapped through `map`, which receives each absolute path; a
- * path the map does not know becomes `unplanned:outside`, so no machine path
- * reaches a record.
- */
-export function swiftList(
-	file: string,
-	map: (abs: string) => string | undefined,
-): string[] {
-	if (!existsSync(file)) throw new Error(`no Swift file list at ${file}`);
-	return readFileSync(file, "utf8")
-		.split("\n")
-		.filter(Boolean)
-		.map((line) => map(line.replace(/\\ /g, " ")) ?? "unplanned:outside")
-		.sort();
 }
 
 /**

@@ -1,54 +1,68 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../scripts/lib/rebuild-data";
 import {
+	type CandidateIdentity,
 	identityOf,
-	readFirstBuild,
+	readBuild,
 } from "../../scripts/rebuild/lib/candidate-builds";
-import type {
-	StrippedFile,
-	StripRecord,
+import {
+	type StrippedFile,
+	type StripRecord,
+	stripList,
 } from "../../scripts/rebuild/lib/candidate-gates-strip";
-import type { GuestRecord } from "../../scripts/rebuild/lib/candidate-parity-guest";
-import type { CodeItem } from "../../scripts/rebuild/lib/host-exit-sign";
-import { codeItems } from "../../scripts/rebuild/lib/host-exit-sign";
+import { codeItems } from "../../scripts/rebuild/lib/code-signatures";
+import {
+	type CandidatePin,
+	type Pins,
+	releasePins,
+} from "../../scripts/rebuild/lib/guest-survival-check";
 import {
 	type ChangedFile,
 	copyOf,
+	SIGNED_RECEIPT,
 	type SignedReceipt,
-	STRIPPED,
 	signedManifest,
 } from "../../scripts/rebuild/lib/signed-candidate";
+import { releaseItems } from "../../scripts/rebuild/lib/signed-candidate-check";
 
-const REPO = join(import.meta.dir, "../..");
 const read = <T>(path: string): T =>
 	JSON.parse(readFileSync(path, "utf8")) as T;
 
-/** The strip the candidate gates recorded for this build, or one with invented digests. */
+/** The files a release strips: as the candidate gates recorded each, or with invented digests. */
 function strips(
 	root: string,
 	digest: (path: string) => string,
 ): StrippedFile[] {
 	const gates = join(root, "rebuild/build/gates/candidate-gates.json");
-	if (existsSync(gates)) return read<{ strip: StripRecord }>(gates).strip.files;
+	const judged = existsSync(gates)
+		? read<{ strip: StripRecord }>(gates).strip.files
+		: [];
 	const facts = { uuid: "U", functions: 9 };
-	return STRIPPED.map((path) => ({
-		path,
-		before: { ...facts, sha256: digest(path), paths: 3 },
-		after: { ...facts, sha256: sha256(`stripped ${path}`), paths: 0 },
-	}));
+	return stripList(root).map(
+		(path) =>
+			judged.find((f) => f.path === path) ?? {
+				path,
+				before: { ...facts, sha256: digest(path), paths: 3 },
+				after: { ...facts, sha256: sha256(`stripped ${path}`), paths: 0 },
+			},
+	);
 }
 
 /**
- * A receipt that proves an invented signed copy of the first build under
+ * A receipt that proves an invented signed copy of the candidate's build under
  * `root`: every digest of a signed file is made up, and everything else is what
  * the build's records and 1.313's signatures require.
  */
 export function standIn(root: string): SignedReceipt {
-	const build = readFirstBuild(root);
-	const { entries } = build.bundle;
+	const build = readBuild(root);
 	const list = build.receipt.bundle_manifest;
-	const machos = entries.filter((e) => e.type === "macho").map((e) => e.path);
 	const strip = strips(
 		root,
 		(p) => list.find((e) => e.path === p)?.sha256 ?? "",
@@ -56,47 +70,48 @@ export function standIn(root: string): SignedReceipt {
 		...s,
 		unsigned_masked_sha256: sha256(`unsigned ${s.path}`),
 	}));
-	const changed = entries
+	const changed = list
 		.filter(
 			(e) =>
-				e.type === "macho" ||
+				build.machos.includes(e.path) ||
 				e.path === "Contents/_CodeSignature/CodeResources",
 		)
-		.map(
-			(e): ChangedFile => ({
+		.map((e): ChangedFile => {
+			const signed = {
 				path: e.path,
-				kind: e.type === "macho" ? "macho" : "signature",
 				size: 7,
 				sha256: sha256(`signed ${e.path}`),
-				...(e.type === "macho" && {
-					unsigned_masked_sha256:
-						strip.find((s) => s.path === e.path)?.unsigned_masked_sha256 ??
-						e.unsigned_masked_sha256,
-				}),
-			}),
-		);
-	const { signatures } = read<{ signatures: { reference: CodeItem[] } }>(
-		join(REPO, "rebuild/tracked/host-exit-runs.json"),
-	);
-	const items = codeItems(machos);
+			};
+			if (!build.machos.includes(e.path))
+				return { ...signed, kind: "signature" };
+			const built = sha256(`built ${e.path}`);
+			return {
+				...signed,
+				kind: "macho",
+				built_unsigned_masked_sha256: built,
+				unsigned_masked_sha256:
+					strip.find((s) => s.path === e.path)?.unsigned_masked_sha256 ?? built,
+			};
+		});
+	const items = codeItems(build.machos);
 	const modes = sha256("modes");
 	return {
 		evidence: "executed",
 		source: {
-			tar_sha256: build.bundle.tar_sha256,
+			tar_sha256: build.pack.tar_sha256,
 			manifest_sha256: build.receipt.bundle.manifest_sha256,
 			commit: build.receipt.commit,
 			host_inputs: build.receipt.host_inputs,
 		},
 		archive: {
-			tar_sha256: sha256(`signed ${build.bundle.tar_sha256}`),
+			tar_sha256: sha256(`signed ${build.pack.tar_sha256}`),
 			manifest_sha256: sha256(canonicalJson(signedManifest(list, changed))),
 		},
 		signature: { kind: "Developer ID", secure_timestamps: 0 },
 		changed,
 		strip,
 		modes: { source: modes, archive: modes },
-		items: signatures.reference
+		items: releaseItems(root)
 			.filter((i) => items.includes(i.path))
 			.map((i) => ({ ...i, team: "release", requirement: "release" })),
 		order: [...items]
@@ -116,26 +131,34 @@ export function standIn(root: string): SignedReceipt {
 	};
 }
 
-/** The digests of the stand-in copy of the first build under `root`. */
+/** The digests of the stand-in copy of the candidate's build under `root`. */
 export const standInCopy = (root: string) =>
-	copyOf(standIn(root), identityOf(readFirstBuild(root)));
+	copyOf(standIn(root), identityOf(readBuild(root)));
 
-/** A committed probe of the candidate as a run of the stand-in copy would have written it. */
-export function probeOfCopy(g: GuestRecord, root: string): GuestRecord {
-	if (!g.name.startsWith("cp-")) return g;
-	const copy = standInCopy(root);
-	const record = JSON.parse(g.text) as {
-		built: { candidate: object; host_inputs: object; commit: string };
-		steps: { name: string; markers: Record<string, string> }[];
-	} & Record<string, unknown>;
-	record.built.commit = copy.info_commit;
-	record.built.host_inputs = copy.host_inputs;
-	record.built.candidate = {
-		commit: copy.commit,
-		manifest_sha256: copy.manifest_sha256,
-		tar_sha256: copy.tar_sha256,
-	};
-	for (const s of record.steps)
-		if (s.name === "install") s.markers.commit = copy.info_commit;
-	return { ...g, record, text: JSON.stringify(record) };
+export const pinOf = (b: CandidateIdentity): CandidatePin => ({
+	tar_sha256: b.tar_sha256,
+	manifest_sha256: b.manifest_sha256,
+	commit: b.commit,
+	executable_sha256: b.executable_sha256,
+});
+
+/** The tree's pinned release with the stand-in signed copy of its candidate. */
+export const copyPins = (root: string): Pins => ({
+	release: releasePins(root),
+	candidate: pinOf(standInCopy(root)),
+});
+
+/** The files a guest reader takes its pins from, copied from `root` to `tree`, with the stand-in's receipt. */
+export function putPins(root: string, tree: string): void {
+	for (const path of [
+		"rebuild/reference.json",
+		"rebuild/captures/reference-artifact-files.jsonl",
+		"rebuild/build/candidate/root.json",
+		"rebuild/build/candidate/pack.json",
+		"rebuild/build/candidate/audit.json",
+	]) {
+		mkdirSync(dirname(join(tree, path)), { recursive: true });
+		copyFileSync(join(root, path), join(tree, path));
+	}
+	writeFileSync(join(tree, SIGNED_RECEIPT), canonicalJson(standIn(root)));
 }

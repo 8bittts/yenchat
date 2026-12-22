@@ -15,14 +15,12 @@ import {
 } from "../scripts/rebuild/lib/matrix-records";
 import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
 
-// The matrix rows that a record of each build answers (_docs/16-rebuild.md →
-// Offline rows on both builds): each judge finds the contract in the committed
+// The matrix rows that a record of the candidate answers (_docs/16-rebuild.md →
+// Offline rows): each judge finds the contract in the committed
 // records, and one changed fact fails its own row only.
 
 const ROOT = join(import.meta.dir, "..");
 const committed = readMatrixRecords(ROOT);
-const INFO = "Contents/Info.plist";
-const CLI = "Contents/Resources/bin/yen";
 
 /** The findings after one change to a copy of the records. */
 function after(change: (r: MatrixRecords) => void): string[] {
@@ -30,68 +28,23 @@ function after(change: (r: MatrixRecords) => void): string[] {
 	change(r);
 	return recordFindingsOf(r);
 }
-const keysOf = (r: MatrixRecords) =>
-	r.bundle.find((e) => e.path === INFO)?.plist_keys as Record<string, string>;
 const code = (r: MatrixRecords, path: string) =>
-	r.bundle.find((e) => e.path === path) as { uuids?: string };
+	r.machos.find((e) => e.path === path) as { archs: string[] };
 const app = (r: MatrixRecords) =>
 	r.signed.find((i) => i.path === "")?.entitlements as Record<string, string>;
 
 test("the committed records hold each contract", () => {
 	expect(Object.keys(RECORD_JUDGES).length).toBeGreaterThan(0);
 	expect(recordFindingsOf(committed)).toEqual([]);
-	expect(committed.release).toHaveLength(484);
 	expect(committed.archExempt).toHaveLength(5);
 });
 
-describe("Info.plist", () => {
-	test("fails on a changed, missing, new or returned key, and not on another commit", () => {
-		expect(
-			after((r) => {
-				keysOf(r).CFBundleIdentifier = "sha256:0";
-				Reflect.deleteProperty(keysOf(r), "NSMicrophoneUsageDescription");
-				keysOf(r).NSCameraUsageDescription = "sha256:0";
-				keysOf(r).GhosttyCommit = "sha256:0";
-				keysOf(r).YENCommit = "sha256:0";
-			}).sort(),
-		).toEqual([
-			"IAC-bundle-plist: CFBundleIdentifier is missing or has another value",
-			"IAC-bundle-plist: GhosttyCommit is back",
-			"IAC-bundle-plist: NSCameraUsageDescription is new",
-			"IAC-bundle-plist: NSMicrophoneUsageDescription is missing or has another value",
-		]);
-	});
-
-	test("fails when no key of the release was read", () => {
-		expect(
-			after((r) => {
-				r.releaseKeys = {};
-			}),
-		).toContain("IAC-bundle-plist: no key of the release was read");
-	});
-});
-
 describe("the bundle", () => {
-	test("fails on a release path that is gone or has another type, and on a new one outside the themes", () => {
-		expect(
-			after((r) => {
-				r.manifest = r.manifest.filter((e) => e.path !== CLI);
-				const link = r.manifest.find((e) => e.type === "link");
-				if (link) link.path = "Contents/Resources/yen/themes/a link";
-				r.manifest.push({ path: "Contents/Resources/extra", type: "file" });
-			}),
-		).toEqual([
-			expect.stringMatching(/Sparkle\.framework\/.* is missing or has another/),
-			`IAC-bundle-structure: ${CLI} is missing or has another type`,
-			"IAC-bundle-structure: Contents/Resources/extra is new",
-		]);
-	});
-
 	test("fails on a second architecture without an exemption and on an exemption nobody needs", () => {
 		expect(
 			after((r) => {
-				code(r, "Contents/MacOS/yen").uuids = "arm64:A,x86_64:B";
-				code(r, "Contents/Resources/bin/rg").uuids = "x86_64:B";
+				code(r, "Contents/MacOS/yen").archs = ["arm64", "x86_64"];
+				code(r, "Contents/Resources/bin/rg").archs = ["x86_64"];
 				r.archExempt.push("Contents/Resources/bin/fd");
 			}),
 		).toEqual([
@@ -131,20 +84,19 @@ describe("the bundle", () => {
 	});
 });
 
-test("a persistent pane whose shell is no login shell fails, on either build", () => {
+test("a persistent pane whose shell is no login shell fails", () => {
 	expect(
 		after((r) => {
-			r.shells.candidate.shell.login = false;
-			r.shells.release.shell.yen_precmd_loaded = false;
+			r.shell.shell.login = false;
+			r.shell.shell.yen_precmd_loaded = false;
 		}),
 	).toEqual([
 		"ESS-login-shell-under-zmx: the candidate's persistent pane: login is not true",
-		"ESS-login-shell-under-zmx: the release's persistent pane: yen_precmd_loaded is not true",
+		"ESS-login-shell-under-zmx: the candidate's persistent pane: yen_precmd_loaded is not true",
 	]);
 });
 
 describe("the shell resources of the engine", () => {
-	const FISH = "Contents/Resources/fish/vendor_completions.d/yen.fish";
 	const AU = "rebuild/guest/automation/au-shell-candidate-1.json";
 	const terminfo = (r: MatrixRecords, path: string) =>
 		matrixRecords.terminfoOf(r).find((t) => t.path === path) as {
@@ -152,31 +104,14 @@ describe("the shell resources of the engine", () => {
 			values: Record<string, string>;
 		};
 
-	test("fails on a file name that is gone or new under a resource folder", () => {
+	test("fails when a resource folder ships no file", () => {
 		expect(
 			after((r) => {
-				r.manifest = r.manifest.filter((e) => e.path !== FISH);
-				r.manifest.push({
-					path: "Contents/Resources/zsh/site-functions/_extra",
-					type: "file",
-				});
-			}).filter((f) => f.startsWith("IAC-engine-shell-resources:")),
-		).toEqual([
-			`IAC-engine-shell-resources: ${FISH} is missing or has another type`,
-			"IAC-engine-shell-resources: Contents/Resources/zsh/site-functions/_extra is new",
-		]);
-	});
-
-	test("fails when the release holds no path of a folder", () => {
-		expect(
-			after((r) => {
-				r.release = r.release.filter(
-					(e) => !e.path.startsWith("Contents/Resources/man"),
+				r.manifest = r.manifest.filter(
+					(e) => !e.path.startsWith("Contents/Resources/fish/"),
 				);
 			}),
-		).toContain(
-			"IAC-engine-shell-resources: no path of the release was read under man",
-		);
+		).toEqual(["IAC-engine-shell-resources: no file ships under fish"]);
 	});
 
 	test("fails when the candidate's terminfo entry did not resolve, resolved without it, or came from another build", () => {
@@ -227,7 +162,6 @@ describe("the rows the records judge", () => {
 		return out;
 	};
 	const MIC = "com.apple.security.device.audio-input";
-	const FISH = "Contents/Resources/fish/vendor_completions.d/yen.fish";
 	const gate = (r: MatrixRecords, id: string) =>
 		r.gates.find((g) => g.id === id) as { result: string };
 
@@ -237,8 +171,6 @@ describe("the rows the records judge", () => {
 			"EPV-artifact-fingerprints",
 			"IAC-bundle-arm64-only",
 			"IAC-bundle-entitlements",
-			"IAC-bundle-plist",
-			"IAC-bundle-structure",
 			"IAC-engine-shell-resources",
 		]);
 		for (const id of written) expect(RECORD_JUDGES[id]).toBeDefined();
@@ -278,27 +210,17 @@ describe("the rows the records judge", () => {
 		});
 		expect(rows.get("IAC-bundle-arm64-only")).toMatchObject(
 			pass(
-				"rebuild/build/candidate/parity-bundle.json, scripts/lib/bundle-arch-policy.sh",
+				"rebuild/build/candidate/audit.json, scripts/lib/bundle-arch-policy.sh",
 			),
 		);
 		expect(rows.get("IAC-bundle-entitlements")).toMatchObject(
 			pass(
-				"rebuild/build/candidate/signed.json, rebuild/tracked/host-exit-runs.json",
-			),
-		);
-		expect(rows.get("IAC-bundle-plist")).toMatchObject(
-			pass(
-				"rebuild/build/candidate/parity-bundle.json, rebuild/tracked/bundle-snapshot.json, rebuild/tracked/bundle-differences.json, rebuild/build/candidate/root.json",
-			),
-		);
-		expect(rows.get("IAC-bundle-structure")).toMatchObject(
-			pass(
-				"rebuild/build/candidate/root.json, rebuild/captures/reference-artifact-files.jsonl",
+				"rebuild/build/candidate/signed.json, rebuild/captures/release-signatures.json",
 			),
 		);
 		expect(rows.get("IAC-engine-shell-resources")).toMatchObject(
 			pass(
-				"rebuild/build/candidate/root.json, rebuild/captures/reference-artifact-files.jsonl, rebuild/build/candidate/signed.json, rebuild/guest/automation/au-shell-candidate-1.json, rebuild/guest/automation/au-shell-candidate-2.json, rebuild/guest/automation/au-shell-candidate-3.json",
+				"rebuild/build/candidate/root.json, rebuild/build/candidate/signed.json, rebuild/guest/automation/au-shell-candidate-1.json, rebuild/guest/automation/au-shell-candidate-2.json, rebuild/guest/automation/au-shell-candidate-3.json",
 			),
 		);
 	});
@@ -326,7 +248,7 @@ describe("the rows the records judge", () => {
 			[
 				["IAC-bundle-arm64-only"],
 				(r) => {
-					code(r, "Contents/MacOS/yen").uuids = "arm64:A,x86_64:B";
+					code(r, "Contents/MacOS/yen").archs = ["arm64", "x86_64"];
 				},
 				"Contents/MacOS/yen is not arm64-only and has no exemption",
 			],
@@ -338,25 +260,13 @@ describe("the rows the records judge", () => {
 				`${MIC} is missing or has another value`,
 			],
 			[
-				["IAC-bundle-plist"],
+				["IAC-engine-shell-resources"],
 				(r) => {
-					keysOf(r).CFBundleIdentifier = "sha256:0";
+					r.manifest = r.manifest.filter(
+						(e) => !e.path.startsWith("Contents/Resources/fish/"),
+					);
 				},
-				"CFBundleIdentifier is missing or has another value",
-			],
-			[
-				["IAC-bundle-structure"],
-				(r) => {
-					r.manifest = r.manifest.filter((e) => e.path !== CLI);
-				},
-				`${CLI} is missing or has another type`,
-			],
-			[
-				["IAC-bundle-structure", "IAC-engine-shell-resources"],
-				(r) => {
-					r.manifest = r.manifest.filter((e) => e.path !== FISH);
-				},
-				`${FISH} is missing or has another type`,
+				"no file ships under fish",
 			],
 		];
 		const before = rowsOf(committed);

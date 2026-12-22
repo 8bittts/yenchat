@@ -127,10 +127,10 @@ describe("authored inventory on the committed data", () => {
 
 	test("no group that claims an overlay phase the engine or zmx build runs says retire", () => {
 		// The candidate's engine is built from a mirror that every overlay phase
-		// rewrote (24-clean-root.ts runs apply-overlays.sh), and the zmx build
+		// rewrote (lib/clean-root.ts runs apply-overlays.sh), and the zmx build
 		// hashes the brand-rewrite phases into its input id (48-vendor-zmx.sh).
 		const text = (p: string) => readFileSync(join(repoRoot, p), "utf8");
-		expect(text("scripts/rebuild/24-clean-root.ts")).toContain(
+		expect(text("scripts/rebuild/lib/clean-root.ts")).toContain(
 			'cd "$1/yen-terminal" && bash apply-overlays.sh',
 		);
 		const list = /OVERLAY_PHASES=\(([^)]*)\)/.exec(

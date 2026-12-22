@@ -1,6 +1,5 @@
 // Restore a tracked file that a run changed for its own duration, when a
-// signal ends the run (`_docs/16-rebuild.md` → Phase 3 exit check →
-// Controls). A person stops a run with SIGINT, a tool's timeout sends SIGTERM
+// signal ends the run (`_docs/16-rebuild.md` → Tracked host). A person stops a run with SIGINT, a tool's timeout sends SIGTERM
 // and a closed terminal sends SIGHUP; without a handler each one ends the
 // process before its `finally` block runs.
 //
