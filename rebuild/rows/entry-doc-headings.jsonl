@@ -29,12 +29,14 @@
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Artifact Fingerprint Allowlist (Release Gate)","id":"EDH-04-security.artifact-fingerprint-allowlist-release-gate","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Bundled Binary Inventory (Resources/bin/)","id":"EDH-04-security.bundled-binary-inventory-resources-bin","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Config Default Overrides","id":"EDH-04-security.config-default-overrides","kind":"h3","owner":"_docs/04-security.md"}
+{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Crash records","id":"EDH-04-security.crash-records","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Engine Patches","id":"EDH-04-security.engine-patches","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Fail-Closed Gate Contracts (Do Not Regress)","id":"EDH-04-security.fail-closed-gate-contracts-do-not-regress","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Ghostty Feature Baseline","id":"EDH-04-security.ghostty-feature-baseline","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Ghostty Rollback History","id":"EDH-04-security.ghostty-rollback-history","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"High-Priority Watch Items","id":"EDH-04-security.high-priority-watch-items","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"How Tailscale gates it","id":"EDH-04-security.how-tailscale-gates-it","kind":"h3","owner":"_docs/04-security.md"}
+{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Links in terminal output","id":"EDH-04-security.links-in-terminal-output","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Optional local usage and wallpaper sources","id":"EDH-04-security.optional-local-usage-and-wallpaper-sources","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Persistent Memory-Leak Hardening (Vendor-Adjacent)","id":"EDH-04-security.persistent-memory-leak-hardening-vendor-adjacent","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Public Documentation Branding","id":"EDH-04-security.public-documentation-branding","kind":"h3","owner":"_docs/04-security.md"}

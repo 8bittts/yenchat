@@ -4,6 +4,7 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/BackgroundImageScopePreferencesTests.swift","id":"ENS-BackgroundImageScopePreferencesTests","owner":"_docs/09-quality.md","suite":"BackgroundImageScopePreferencesTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/BackgroundImageStoreTests.swift","id":"ENS-BackgroundImageStoreTests","owner":"_docs/09-quality.md","suite":"BackgroundImageStoreTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/GitDrawer/BlockingProcessRunnerTests.swift","id":"ENS-BlockingProcessRunnerTests","owner":"_docs/09-quality.md","suite":"BlockingProcessRunnerTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/ClosedPaneReleaseTests.swift","id":"ENS-ClosedPaneReleaseTests","owner":"_docs/09-quality.md","suite":"ClosedPaneReleaseTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/IntentPermissionTests.swift","id":"ENS-CommandEntityIdentityTests","owner":"_docs/09-quality.md","suite":"CommandEntityIdentityTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/CommandPaletteViewTests.swift","id":"ENS-CommandPaletteViewTests","owner":"_docs/09-quality.md","suite":"CommandPaletteViewTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Ghostty/ConfigTests.swift","id":"ENS-ConfigTests","owner":"_docs/09-quality.md","suite":"ConfigTests"}

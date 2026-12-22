@@ -75,7 +75,7 @@ Every removal is on the rebuild branch, and `yazi` and `zmx` are the only vendor
 This work makes YEN worse if a consolidated view hides a step the system requires, if a moved control loses its keyboard or VoiceOver path, or if a new layout is invented where a shared component already fits.
 Use only the tokens and shared components of the [design system](02-design-system.md) and the [desktop surfaces](13-desktop-features.md).
 
-- [ ] `build` **Settle the Speech Recognition row.** If on-device recognition works without that permission, remove the row, its authorization calls, the entitlement and the usage string.
+- [ ] `operator` **Remove the Speech Recognition row.** Apple's documents and the SDK say on-device recognition needs only the microphone, and the removal is written; land it after one live check with a real microphone, in a guest where the app was never granted that permission.
 - [ ] `build` **Walk the running app until 2 walks in a row find nothing.**
   Cover every pane, menu and palette group at the default and the smallest window size, in light and dark, with reduced motion and increased contrast, and with the keyboard alone.
   Check the split outline with Spark and Aura first, because the operator treats it as the product's signature.
@@ -135,10 +135,6 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 This work makes YEN worse if a public page or a document describes an app that no longer exists.
 Public changes stay on the rebuild branch until the release.
 
-- [ ] `build` **Read every public surface against the build:** the homepage and manual, `public/llms.txt`, the release notes, the blog posts, the terms and privacy text, SEO metadata, the feeds and the social previews.
-  Correct each false statement, and check each changed page at desktop and mobile widths in a real browser.
-  Edit only a legal sentence the comparison proves wrong.
-- [ ] `build` **Retire the whitepaper.** Remove `public/whitepaper.pdf`, redirect its URL to the homepage and give `scripts/manual/28` another fixture.
 - [ ] `build` **Read every internal document** for a statement about a retired input, and require zero references to each retired path, script, variable and identifier.
 - [ ] `signed` Recapture the manual's screenshots that show changed UI, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
 - [ ] `operator` Merge into `main` and deploy with the release, verify the production commit and the live pages, then remove this plan.
