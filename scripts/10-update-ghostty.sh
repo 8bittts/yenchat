@@ -42,8 +42,19 @@ GHOSTTY_VENDOR_LOCK_DIR="${TMPDIR:-/tmp}/yen-ghostty-vendor-${LOCK_KEY}.lock"
 GHOSTTY_VENDOR_LOCK_ACQUIRED=false
 
 GHOSTTY_TEMP_TAR=""  # Set before download, cleaned on exit
+# True while ghostty.backup is the tree this run moved aside. An older backup
+# belongs to no run and is never put back.
+GHOSTTY_BACKUP_HELD=false
 
+# Runs on every exit, so a run that stops before the new tree passed its checks
+# puts the previous one back, whatever stopped it.
 release_ghostty_vendor_lock() {
+    if [ "$GHOSTTY_BACKUP_HELD" = true ] && [ -d "$YEN_TERMINAL/ghostty.backup" ]; then
+        echo "  Restoring previous ghostty/ from backup..."
+        rm -rf "$YEN_TERMINAL/ghostty"
+        mv "$YEN_TERMINAL/ghostty.backup" "$YEN_TERMINAL/ghostty"
+        GHOSTTY_BACKUP_HELD=false
+    fi
     # Clean temp tarball if download was interrupted
     if [ -n "$GHOSTTY_TEMP_TAR" ] && [ -f "$GHOSTTY_TEMP_TAR" ]; then
         rm -f "$GHOSTTY_TEMP_TAR"
@@ -66,10 +77,8 @@ If no update process is running, remove the stale lock and retry." \
         "ERROR: Could not acquire Ghostty vendor lock: $GHOSTTY_VENDOR_LOCK_DIR" || exit 1
 }
 
-# The sentinel is now the shared one in scripts/lib/gate-receipt.sh -- this was
-# the third hand-written copy, and its own comment named the first two (05 and
-# 13) while still copy-pasting. bash 3.2 traps are single-slot, so the lock
-# release is handed to gate_begin rather than installed as a second EXIT trap.
+# bash 3.2 traps are single-slot, so the cleanup is handed to gate_begin rather
+# than installed as a second EXIT trap.
 gate_begin 10-update-ghostty release_ghostty_vendor_lock
 acquire_shared_workflow_lock "ghostty-vendor" || exit 1
 acquire_ghostty_vendor_lock
@@ -279,11 +288,9 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
 
         if [ "$HTTP_CODE" = "403" ]; then
             echo "ERROR: GitHub API rate limited"
-            [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
             exit 1
         elif [ "$HTTP_CODE" != "200" ]; then
             echo "ERROR: GitHub API returned $HTTP_CODE"
-            [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
             exit 1
         fi
 
@@ -292,7 +299,6 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
 
     if [ -z "${COMMIT_HASH:-}" ]; then
         echo "ERROR: Failed to resolve upstream commit hash"
-        [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
         exit 1
     fi
 
@@ -302,7 +308,6 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
             "$REPO_ROOT" \
             "ghostty:$VERSION@$COMMIT_HASH" \
             "upstream commit is not verified by the configured forge"; then
-            [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
             exit 1
         fi
         PROVENANCE_VERIFICATION="override-unverified-commit"
@@ -314,6 +319,7 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
     # Backup current version
     if [ -d "ghostty" ]; then
         rm -rf ghostty.backup
+        GHOSTTY_BACKUP_HELD=true
         mv ghostty ghostty.backup
     fi
 
@@ -321,10 +327,9 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
     TEMP_TAR=$(mktemp)
     GHOSTTY_TEMP_TAR="$TEMP_TAR"
     SOURCE_ARCHIVE_URL="$(upstream_tarball_url "$COMMIT_HASH")"
-    if ! curl --max-time 600 --connect-timeout 30 -sL -o "$TEMP_TAR" "$SOURCE_ARCHIVE_URL"; then
+    if ! curl --max-time 600 --connect-timeout 30 -sfL -o "$TEMP_TAR" "$SOURCE_ARCHIVE_URL"; then
         echo "ERROR: Download failed: $SOURCE_ARCHIVE_URL"
         rm -f "$TEMP_TAR"
-        [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
         exit 1
     fi
     SOURCE_ARCHIVE_SHA256=$(shasum -a 256 "$TEMP_TAR" | awk '{print $1}')
@@ -338,7 +343,6 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
                     "$INTEGRITY_CONTEXT" \
                     "source archive digest mismatch vs baseline pin"; then
                     rm -f "$TEMP_TAR"
-                    [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
                     exit 1
                 fi
                 PROVENANCE_VERIFICATION="override-source-mismatch"
@@ -352,7 +356,6 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
                 "$INTEGRITY_CONTEXT" \
                 "missing baseline source_archive_sha256 for current commit"; then
                 rm -f "$TEMP_TAR"
-                [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
                 exit 1
             fi
             PROVENANCE_VERIFICATION="override-missing-pin"
@@ -368,7 +371,6 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
             "$INTEGRITY_CONTEXT" \
             "pin-on-first-fetch: forge-verified new commit $COMMIT_HASH, digest $SOURCE_ARCHIVE_SHA256 pinned"; then
             rm -f "$TEMP_TAR"
-            [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
             exit 1
         fi
         echo "  Pinned source digest on first fetch of forge-verified commit"
@@ -378,7 +380,6 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
             "$INTEGRITY_CONTEXT" \
             "no pinned source digest for new commit $COMMIT_HASH"; then
             rm -f "$TEMP_TAR"
-            [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
             exit 1
         fi
         PROVENANCE_VERIFICATION="override-new-version"
@@ -387,31 +388,24 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
     tar xzf "$TEMP_TAR" || {
         echo "ERROR: Extract failed"
         rm -f "$TEMP_TAR"
-        [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
         exit 1
     }
     rm -f "$TEMP_TAR"
 
     # Archive root, derived from the configured repo rather than hardcoded, so a
     # YEN_UPSTREAM_REPO / forge cutover does not silently look for the wrong
-    # directory. Every sibling failure path above restores ghostty.backup; this
-    # one used to have none, so a bad archive root left the tree without
-    # ghostty/ at all (the backup survived, but nothing put it back).
+    # directory.
     EXTRACT_DIR="${UPSTREAM_REPO}-${COMMIT_HASH}"
     if [ ! -d "$EXTRACT_DIR" ]; then
         echo "ERROR: extracted archive root not found: $EXTRACT_DIR"
         echo "  The upstream archive did not unpack to the expected <repo>-<sha> layout."
-        [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
         exit 1
     fi
     if ! mv "$EXTRACT_DIR" ghostty; then
         echo "ERROR: could not move $EXTRACT_DIR into place"
-        [ -d "ghostty.backup" ] && mv ghostty.backup ghostty
         exit 1
     fi
     CURRENT_DATE=$(date +%Y-%m-%d)
-
-    # Don't delete backup yet — overlays may still fail
 fi
 
 echo "[2b/5] Neutralizing upstream agent instructions..."
@@ -420,11 +414,6 @@ echo "[2b/5] Neutralizing upstream agent instructions..."
 # was vendored before this step existed still gets cleaned.
 if ! neutralize_vendored_agent_files; then
     echo "ERROR: could not neutralize upstream agent instructions in ghostty/"
-    if [ -d "ghostty.backup" ]; then
-        echo "  Restoring previous ghostty/ from backup..."
-        rm -rf ghostty
-        mv ghostty.backup ghostty
-    fi
     exit 1
 fi
 
@@ -455,7 +444,6 @@ if [ -d overlays ]; then
     if [ ! -s "$OVERLAY_PAIRS" ]; then
         echo "  ERROR: overlay/upstream pair manifest missing or empty: $OVERLAY_PAIRS"
         echo "  Refusing to report structural parity without it."
-        [ -d "ghostty.backup" ] && { rm -rf ghostty; mv ghostty.backup ghostty; }
         exit 1
     fi
 
@@ -465,7 +453,6 @@ if [ -d overlays ]; then
     overlay_pairs_check "$OVERLAY_PAIRS" overlays ghostty || OVERLAY_PAIRS_STATUS=$?
     if [ "$OVERLAY_PAIRS_STATUS" -eq 2 ]; then
         echo "  Refusing to report structural parity without it."
-        [ -d "ghostty.backup" ] && { rm -rf ghostty; mv ghostty.backup ghostty; }
         exit 1
     fi
 
@@ -474,7 +461,6 @@ if [ -d overlays ]; then
         echo "  Re-anchor the overlay against the new upstream location, then regenerate the manifest."
         echo "  Structural breaks are NOT covered by the content-drift bypass."
         if [ "${YEN_VENDOR_ACCEPT_OVERLAY_PAIR_LOSS:-0}" != "1" ]; then
-        [ -d "ghostty.backup" ] && { rm -rf ghostty; mv ghostty.backup ghostty; }
             exit 1
         fi
         echo "  WARNING: pair loss accepted via YEN_VENDOR_ACCEPT_OVERLAY_PAIR_LOSS=1"
@@ -485,7 +471,6 @@ if [ -d overlays ]; then
         echo "  Read upstream's change, port what applies into yen-terminal/overlays/, then"
         echo "  re-run with YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1 to re-pin."
         if [ "${YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT:-0}" != "1" ]; then
-        [ -d "ghostty.backup" ] && { rm -rf ghostty; mv ghostty.backup ghostty; }
             exit 1
         fi
         # Only re-pin a complete set; a short write would drop files from coverage.
@@ -498,7 +483,6 @@ if [ -d overlays ]; then
             echo "  WARNING: content drift accepted and re-pinned via YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1"
         else
             echo "  ERROR: refusing to re-pin an incomplete manifest."
-        [ -d "ghostty.backup" ] && { rm -rf ghostty; mv ghostty.backup ghostty; }
             exit 1
         fi
     fi
@@ -517,9 +501,6 @@ if [ -d overlays ]; then
         OVERLAY_UNTRACKED=$((OVERLAY_UNTRACKED + 1))
     done < <(/usr/bin/find overlays/build.zig overlays/src -type f 2>/dev/null)
 
-    # Both halves clean. The old "N of M diverge" line is gone: forks ALWAYS
-    # diverge from upstream, so it fired on every pair every run and carried no
-    # signal. Content drift against the pinned upstream hash is the real one.
     echo "  Overlay pairs: ${OVERLAY_PAIR_COUNT} tracked, upstream unchanged."
 
     # Build.zig drift gate (fail-closed). The overlay legitimately diverges from
@@ -534,7 +515,6 @@ if [ -d overlays ]; then
     if [ -f overlays/build.zig ] && [ -f ghostty/build.zig ]; then
         STRIPPED_BUILDZIG=$(python3 "$REPO_ROOT/scripts/lib/normalize-overlay-buildzig.py" overlays/build.zig) || {
             echo "  ERROR: could not normalize overlays/build.zig for the drift check."
-            [ -d "ghostty.backup" ] && { rm -rf ghostty; mv ghostty.backup ghostty; }
             exit 1
         }
         if ! /usr/bin/diff -B <(printf '%s\n' "$STRIPPED_BUILDZIG") ghostty/build.zig >/dev/null 2>&1; then
@@ -547,22 +527,15 @@ if [ -d overlays ]; then
                 echo "  Drift (overlay with YEN customizations normalized) vs fresh upstream:"
                 { /usr/bin/diff -u <(printf '%s\n' "$STRIPPED_BUILDZIG") ghostty/build.zig || true; } | head -60
                 echo "  Bypass only if intentional: YEN_VENDOR_SKIP_BUILDZIG_DRIFT=1"
-                if [ -d "ghostty.backup" ]; then
-                    echo "  Restoring previous ghostty/ from backup..."
-                    rm -rf ghostty
-                    mv ghostty.backup ghostty
-                fi
                 exit 1
             fi
         else
             echo "  build.zig: only YEN customization diverges (no upstream drift)."
         fi
     fi
-
-    # The separate .build-overlay-upstream.sha256 tripwire is retired: its three
-    # entries (build.zig, src/build/main.zig, src/build/LibtoolStep.zig) were a
-    # strict subset of the manifest above, which now pins upstream content for
-    # every paired overlay rather than only the Zig build files.
+else
+    echo "  ERROR: overlays/ is missing, so there is nothing to compare with upstream."
+    exit 1
 fi
 fi
 
@@ -571,12 +544,6 @@ echo "[3/5] Preparing the engine..."
 if [ -f "prepare-engine.sh" ]; then
     bash prepare-engine.sh || {
         echo "ERROR: prepare-engine.sh failed"
-        # Restore backup if available
-        if [ -d "ghostty.backup" ]; then
-            echo "  Restoring previous ghostty/ from backup..."
-            rm -rf ghostty
-            mv ghostty.backup ghostty
-        fi
         exit 1
     }
 else
@@ -585,36 +552,20 @@ else
 fi
 
 # The engine is prepared. Verify branding BEFORE bumping any tracking file, so a
-# branding regression aborts the run without persisting a new baseline. The
-# backup is kept until verification passes so we can roll the tree back.
+# branding regression aborts the run without persisting a new baseline.
 echo "[4/5] Verifying..."
 
 VERIFY_SCRIPT="$REPO_ROOT/scripts/04-verify-branding.sh"
-# A missing verifier must abort, not skip. Skipping here would delete
-# ghostty.backup and persist a new baseline with zero verification — the same
-# class of failure d6b7eb0f5 hardened this block against. Matches the
-# prepare-engine.sh existence check above.
+# A missing verifier must abort: a skip would persist a new baseline with zero
+# verification.
 if [ ! -f "$VERIFY_SCRIPT" ]; then
     echo "ERROR: branding verifier not found at $VERIFY_SCRIPT"
-    if [ -d "ghostty.backup" ]; then
-        echo "  Restoring previous ghostty/ from backup..."
-        rm -rf ghostty
-        mv ghostty.backup ghostty
-    fi
     exit 1
 fi
 if ! bash "$VERIFY_SCRIPT"; then
     echo "ERROR: branding verification failed — refusing to bump baseline"
-    if [ -d "ghostty.backup" ]; then
-        echo "  Restoring previous ghostty/ from backup..."
-        rm -rf ghostty
-        mv ghostty.backup ghostty
-    fi
     exit 1
 fi
-
-# Verification passed — safe to remove backup and persist tracking files
-rm -rf ghostty.backup
 
 TRACKING_NEEDS_REFRESH=0
 if [ "$SKIP_DOWNLOAD" -eq 1 ]; then
@@ -633,6 +584,12 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ] || [ "$TRACKING_NEEDS_REFRESH" -eq 1 ]; then
     write_tracking_files
 fi
 
+# The tree passed its checks and the baseline names it.
+if [ "$GHOSTTY_BACKUP_HELD" = true ]; then
+    GHOSTTY_BACKUP_HELD=false
+    rm -rf ghostty.backup
+fi
+
 echo "Vendor update: $VERSION (${COMMIT_HASH:0:8})"
 echo "Next: ./customizations/build-release.sh"
 
@@ -644,7 +601,7 @@ if [ "$SKIP_DOWNLOAD" -eq 1 ]; then
     gate_unit_skipped structural-diff "not run on the already-current path"
 else
     gate_unit_ran download "version=$VERSION commit=${COMMIT_HASH:0:8}"
-    gate_unit_ran structural-diff "overlay_pairs=$(grep -vc '^#' "$REPO_ROOT/yen-terminal/.overlay-upstream-pairs.txt" 2>/dev/null || true)"
+    gate_unit_ran structural-diff "overlay_pairs=$OVERLAY_PAIR_COUNT"
 fi
 gate_unit_ran engine-prepared "patches=$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))))' "$REPO_ROOT/scripts/lib/engine-prep/patch-plan.json")"
 if [ "$SKIP_DOWNLOAD" -eq 0 ] || [ "$TRACKING_NEEDS_REFRESH" -eq 1 ]; then

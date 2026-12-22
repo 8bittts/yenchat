@@ -565,8 +565,7 @@ describe("the vendor update fails closed", () => {
 		expect(walk).toContain("shasum -a 256");
 		// Empty manifest is failure, not "nothing to check".
 		expect(gate).toMatch(/if \[ ! -s "\$OVERLAY_PAIRS" \][\s\S]*?exit 1/);
-		// Both failure paths roll the tree back.
-		expect(gate).toContain("mv ghostty.backup ghostty");
+		// tests/692 runs the script and proves that each stop restores the tree.
 	});
 
 	test("the content-drift env cannot forgive a structural break", () => {
