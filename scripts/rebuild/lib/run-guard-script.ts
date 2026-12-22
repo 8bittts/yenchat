@@ -289,17 +289,33 @@ export function systemEventsScript(
 }
 
 /**
- * The app-level commands the harness sends to the guarded bundle. The last
- * one is the key sender of `83-app-runtime.ts`, through YEN's scripting
- * dictionary, not System Events.
+ * The app-level commands the harness sends to the guarded bundle. The
+ * key sender and the splits are `83-app-runtime.ts`'s, through the app's own
+ * scripting dictionary, not System Events.
  */
-const APP_COMMANDS = [
+type SplitCommand =
+	`split terminal ${number} of window 1 direction ${"right" | "down"}`;
+export type AppCommand =
+	| "activate"
+	| "new window"
+	| "quit"
+	| 'send key "a" to terminal 1 of window 1'
+	| SplitCommand;
+
+/** Nine splits, each of a different pane, that turn one pane into 10. */
+export const SPLITS = Array.from(
+	{ length: 9 },
+	(_, i): SplitCommand =>
+		`split terminal ${i + 1} of window 1 direction ${i % 2 === 0 ? "right" : "down"}`,
+);
+
+const APP_COMMANDS: AppCommand[] = [
 	"activate",
 	"new window",
 	"quit",
 	'send key "a" to terminal 1 of window 1',
-] as const;
-export type AppCommand = (typeof APP_COMMANDS)[number];
+	...SPLITS,
+];
 
 /** An app-level command to the guarded bundle by its exact path. */
 export function appCommandScript(

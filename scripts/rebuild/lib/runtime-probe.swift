@@ -14,6 +14,10 @@
 //   it is running then send key "a" to terminal 1 of window 1`, which passed
 //   the run-guard lint) and runs it count times. Prints one line per key:
 //   <index> <send_us> <reply_us> <ok|error>
+// wakeups <pid>
+//   Prints wakeups=<n>, the kernel's count of interrupt wakeups (a timer or an
+//   event) charged to the process since it started. The package-idle count
+//   stays 0 on a Mac with other work, so it is not used.
 import AppKit
 import CoreGraphics
 import Darwin
@@ -82,13 +86,25 @@ func sendKeys(source: String, count: Int, intervalMs: Int) -> Int32 {
     return failures == 0 ? 0 : 1
 }
 
+func wakeups(_ pid: pid_t) -> Int32 {
+    var info = rusage_info_current()
+    let status = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_CURRENT, $0) }
+    }
+    guard status == 0 else { print("no usage for pid \(pid)"); return 1 }
+    print("wakeups=\(info.ri_interrupt_wkups)")
+    return 0
+}
+
 let args = CommandLine.arguments
 switch args.count > 1 ? args[1] : "" {
 case "window" where args.count == 4:
     exit(waitWindow(app: args[2], timeoutMs: Int(args[3]) ?? 30000))
 case "keys" where args.count == 5:
     exit(sendKeys(source: args[2], count: Int(args[3]) ?? 0, intervalMs: Int(args[4]) ?? 100))
+case "wakeups" where args.count == 3:
+    exit(wakeups(pid_t(args[2]) ?? 0))
 default:
-    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | keys <script text> <count> <interval ms>\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | keys <script text> <count> <interval ms> | wakeups <pid>\n".data(using: .utf8)!)
     exit(2)
 }

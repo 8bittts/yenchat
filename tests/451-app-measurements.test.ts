@@ -23,7 +23,6 @@ import {
 	promptLatency,
 	RUNTIME_CONFIG,
 	runtimeOpenEnv,
-	SPLITS,
 	wakeupRate,
 	writeRuntimeConfig,
 	ZSHRC,
@@ -47,7 +46,10 @@ import {
 	runFile,
 	summaryOf,
 } from "../scripts/rebuild/lib/measure";
-import { appCommandScript } from "../scripts/rebuild/lib/run-guard-script";
+import {
+	appCommandScript,
+	SPLITS,
+} from "../scripts/rebuild/lib/run-guard-script";
 
 const root = join(import.meta.dir, "..");
 const scratch = mkdtempSync(join(tmpdir(), "yen-451-"));

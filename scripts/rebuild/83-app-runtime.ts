@@ -1,5 +1,6 @@
-// Runtime of one app: launch to the first window, a key-latency proxy,
-// scrolling throughput, memory after the workload and idle CPU.
+// Runtime of one app: launch to the first window and to the first prompt, a
+// key-latency proxy, scrolling throughput, memory after the workload and with
+// 10 panes, idle CPU and idle wakeups.
 //
 // `--app` names a YEN app or a stock Ghostty. A YEN app is measured as the
 // signed verify copy (com.yenchat.yenverify) that
@@ -25,6 +26,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	realpathSync,
 	rmSync,
@@ -85,6 +87,7 @@ import {
 	appCommandScript,
 	jxaQuitScript,
 	type ScriptTarget,
+	SPLITS,
 } from "./lib/run-guard-script";
 import {
 	guardTarget,
@@ -111,13 +114,17 @@ const CLEAN_ENV = [
 	`TMPDIR=${process.env.TMPDIR ?? "/tmp"}`,
 ];
 
-// Runs once at the first prompt and writes only under $BUD_OUT: the print,
-// then one timestamp per key read, then a sleep, so a stray key runs nothing.
-const ZSHRC = `zmodload zsh/datetime
+// Runs once at the first prompt and writes only under $BUD_OUT: the time, the
+// print, then one timestamp per key read, then a sleep, so a stray key runs
+// nothing. The shell of a later pane only leaves its marker.
+export const ZSHRC = `zmodload zsh/datetime
 HISTFILE="$ZDOTDIR/.zsh_history"
 _bud_run() {
-  [[ -e "$BUD_OUT/started" ]] && return
-  : > "$BUD_OUT/started"
+  if [[ -e "$BUD_OUT/prompt.txt" ]]; then
+    : > "$BUD_OUT/pane-$$"
+    return
+  fi
+  print -r -- "$EPOCHREALTIME" > "$BUD_OUT/prompt.txt"
   print -r -- "columns=$COLUMNS" > "$BUD_OUT/shell.txt"
   print -r -- "lines=$LINES" >> "$BUD_OUT/shell.txt"
   local i=0 t0 t1 n=0 c
@@ -494,6 +501,45 @@ function footprintMiB(pid: number): number {
 	return Number(m[1].replace(/,/g, "")) / 1048576;
 }
 
+/** Milliseconds from the process start to the time the shell stamped at its first prompt. */
+export function promptLatency(stamp: string, startMicros: number): number {
+	const ms = Number(stamp.trim() || Number.NaN) * 1000 - startMicros / 1000;
+	if (!(ms > 0)) throw new Error(`the first prompt has no valid time: ${ms}`);
+	return ms;
+}
+
+/** Interrupt wakeups per second between two readings of the probe's counter. */
+export function wakeupRate(
+	first: string,
+	last: string,
+	seconds: number,
+): number {
+	const count = (text: string) =>
+		Number(/^wakeups=(\d+)$/m.exec(text)?.[1] ?? Number.NaN);
+	const delta = count(last) - count(first);
+	if (!(delta >= 0)) throw new Error("the wakeups counter gave no difference");
+	return delta / seconds;
+}
+
+/** The footprint with 10 panes: split the guarded copy, then wait for each new shell's prompt. */
+function tenPaneMemory(ctx: Ctx, state: RunState, fixture: Fixture): number {
+	for (const split of SPLITS) {
+		const refused = refusal(state, ctx.app);
+		if (refused || !state.target)
+			throw new Error(`target guard before a split: ${refused}`);
+		mustRun("osascript", [
+			"-e",
+			appCommandScript(scriptTarget(state.target), split),
+		]);
+	}
+	const panes = () =>
+		readdirSync(fixture.out).filter((f) => f.startsWith("pane-")).length;
+	if (!waitFor(() => panes() >= SPLITS.length, 30000))
+		throw new Error(`${panes()} of ${SPLITS.length} new panes had a prompt`);
+	sleep(IDLE_SETTLE_S * 1000);
+	return footprintMiB(state.pid);
+}
+
 function keyLatencies(
 	fixture: Fixture,
 	sender: string,
@@ -641,10 +687,14 @@ async function observe(
 	const memory = footprintMiB(pid);
 	sleep(IDLE_SETTLE_S * 1000);
 	const idleSampler = sample ? startSampler(runDir, "idle") : null;
+	const wakeups = () => mustRun(ctx.probe, ["wakeups", String(pid)]);
+	const wakeups0 = wakeups();
 	const cpu0 = cpuSeconds(pid);
 	sleep(IDLE_WINDOW_S * 1000);
 	const idleCpu = ((cpuSeconds(pid) - cpu0) / IDLE_WINDOW_S) * 100;
+	const idleWakeups = wakeupRate(wakeups0, wakeups(), IDLE_WINDOW_S);
 	const idle = idleSampler?.stop() ?? null;
+	const tenPanes = tenPaneMemory(ctx, state, fixture);
 	const scroll = keyValues(join(fixture.out, "scroll.txt"));
 	const seconds = Number(scroll.end) - Number(scroll.start);
 	const { latencies, roundTrips } = keyLatencies(fixture, sender);
@@ -652,11 +702,17 @@ async function observe(
 	const values = {
 		"launch-first-window":
 			(Number(win.window_us) - Number(win.start_us)) / 1000,
+		"launch-first-prompt": promptLatency(
+			readFileSync(join(fixture.out, "prompt.txt"), "utf8"),
+			Number(win.start_us),
+		),
 		"launch-open-to-window": Number(win.window_us) / 1000 - openMs,
 		"key-latency-send-key": median(latencies),
 		"scroll-throughput": (SCROLL_MIB * SCROLL_REPEAT) / seconds,
 		"memory-after-workload": memory,
+		"memory-10-panes": tenPanes,
 		"idle-cpu": idleCpu,
+		"idle-wakeups": idleWakeups,
 	};
 	const shell = keyValues(join(fixture.out, "shell.txt"));
 	const receipt = `window=${win.w}x${win.h} grid=${shell.columns}x${shell.lines} keys=${latencies.length} ae_round_trip_ms_median=${Math.round(median(roundTrips) * 100) / 100} scroll_s=${Math.round(seconds * 1000) / 1000}`;
@@ -807,6 +863,7 @@ function limiters(
 		const note = `probe run printed the file ${SCROLL_REPEAT} times so the sampler spans it; `;
 		for (const key of [
 			"launch-first-window",
+			"launch-first-prompt",
 			"launch-open-to-window",
 			"scroll-throughput",
 		])
@@ -821,10 +878,13 @@ function limiters(
 	if (summaries.idle) {
 		const l = limiterFrom(summaries.idle, [name]);
 		out["idle-cpu"] = l;
-		out["memory-after-workload"] = {
-			limiter: "none: a footprint reading after a fixed workload, not a timing",
-			evidence: `read with footprint once per run after the print and the keys; ${l.evidence}`,
-		};
+		out["idle-wakeups"] = l;
+		for (const key of ["memory-after-workload", "memory-10-panes"])
+			out[key] = {
+				limiter:
+					"none: a footprint reading after a fixed workload, not a timing",
+				evidence: `read with footprint once per run; ${l.evidence}`,
+			};
 	}
 	return out;
 }
