@@ -269,6 +269,14 @@ final class SettingsKeybindStore {
         host?.keybindEntriesDidChange()
     }
 
+    // MARK: - Saving
+
+    func merged(into lines: [String]) -> [String] {
+        KeybindConfigMerger.mergingKeybindOverrides(into: lines, entries: entries)
+    }
+
+    func markSaved() {}
+
     // MARK: - Conflict Scan
 
     private func refreshConflictShortcutCache() -> ConflictDetector.CachedShortcuts {
