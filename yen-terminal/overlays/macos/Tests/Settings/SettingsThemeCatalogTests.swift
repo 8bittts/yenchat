@@ -174,8 +174,8 @@ struct SettingsThemeCatalogTests {
         controller.loadThemes()
         controller.selectedTheme = "Baseline"
 
-        controller.applyTheme(ThemeInfo(name: "First Theme", path: "/tmp/first.yen", bundled: false))
-        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen", bundled: false))
+        controller.applyTheme(ThemeInfo(name: "First Theme", path: "/tmp/first.yen"))
+        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen"))
         #expect(controller._testHasPendingThemeSelectionCommit)
         controller.commitPendingThemeSelectionForTesting()
 
@@ -272,7 +272,7 @@ struct SettingsThemeCatalogTests {
         controller.loadThemes()
         controller.selectedTheme = "Baseline"
 
-        controller.applyTheme(ThemeInfo(name: "Clicked Theme", path: "/tmp/clicked.yen", bundled: false))
+        controller.applyTheme(ThemeInfo(name: "Clicked Theme", path: "/tmp/clicked.yen"))
         #expect(controller._testHasPendingThemeSelectionCommit)
 
         NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
@@ -315,7 +315,7 @@ struct SettingsThemeCatalogTests {
         controller.loadThemes()
         controller.selectedTheme = "Baseline"
 
-        controller.applyTheme(ThemeInfo(name: "Clicked Theme", path: "/tmp/clicked.yen", bundled: false))
+        controller.applyTheme(ThemeInfo(name: "Clicked Theme", path: "/tmp/clicked.yen"))
         #expect(controller._testHasPendingThemeSelectionCommit)
 
         let theme = resetThemeSelection(controller)
@@ -404,7 +404,7 @@ struct SettingsThemeCatalogTests {
         controller.selectedTheme = "Baseline"
 
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: tempRoot.path)
-        controller.applyTheme(ThemeInfo(name: "Broken Theme", path: "/tmp/broken.yen", bundled: false))
+        controller.applyTheme(ThemeInfo(name: "Broken Theme", path: "/tmp/broken.yen"))
         #expect(controller._testHasPendingThemeSelectionCommit)
         controller.commitPendingThemeSelectionForTesting()
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tempRoot.path)

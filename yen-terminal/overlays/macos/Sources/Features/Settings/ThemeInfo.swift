@@ -27,7 +27,6 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
     var id: String { path }
     let name: String
     let path: String
-    let bundled: Bool
     let tags: Set<String>
     /// The value written to the `theme` config key.
     ///
@@ -46,13 +45,11 @@ struct ThemeInfo: Identifiable, Hashable, Sendable {
     init(
         name: String,
         path: String,
-        bundled: Bool,
         tags: Set<String> = [],
         configReference: String? = nil
     ) {
         self.name = name
         self.path = path
-        self.bundled = bundled
         self.tags = tags
         self.configReference = configReference ?? name
 

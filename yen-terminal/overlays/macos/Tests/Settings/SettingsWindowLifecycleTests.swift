@@ -148,7 +148,7 @@ struct SettingsWindowLifecycleTests {
         controller.show(pane: .appearance)
         waitForSettingsBootstrapToFinish(controller)
 
-        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen", bundled: false))
+        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen"))
         #expect(controller._testHasPendingThemeSelectionCommit)
 
         controller.show(pane: .general)
@@ -188,7 +188,7 @@ struct SettingsWindowLifecycleTests {
         waitForSettingsBootstrapToFinish(controller)
 
         controller.copyOnSelect = !originalCopyOnSelect
-        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen", bundled: false))
+        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen"))
 
         #expect(controller._testHasPendingRealTimeConfigSync)
         #expect(controller._testHasPendingThemeSelectionCommit)
@@ -1083,7 +1083,7 @@ struct SettingsWindowLifecycleTests {
 
         for index in 0..<8 {
             controller.applyTheme(
-                ThemeInfo(name: "Burst Theme \(index)", path: "/tmp/burst-\(index).yen", bundled: false)
+                ThemeInfo(name: "Burst Theme \(index)", path: "/tmp/burst-\(index).yen")
             )
         }
         #expect(controller._testHasPendingThemeSelectionCommit)
@@ -1142,7 +1142,7 @@ struct SettingsWindowLifecycleTests {
         let expectedFrame = NSRect(x: 120, y: 140, width: 1000, height: 720)
         controller.window?.setFrame(expectedFrame, display: false)
 
-        controller.applyTheme(ThemeInfo(name: "Live Theme", path: "/tmp/live.yen", bundled: false))
+        controller.applyTheme(ThemeInfo(name: "Live Theme", path: "/tmp/live.yen"))
         #expect(controller._testHasPendingThemeSelectionCommit)
         controller.commitPendingThemeSelectionForTesting()
 

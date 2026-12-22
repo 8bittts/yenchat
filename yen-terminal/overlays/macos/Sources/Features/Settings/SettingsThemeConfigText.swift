@@ -1,9 +1,9 @@
 import Foundation
 
 // The text transforms Settings applies to `config.yen` for a theme: reading the
-// selected theme, matching a theme name, applying a theme and overriding keys. Pure functions of their arguments; nothing here reads
-// or holds settings state. They stay static on `SettingsController` because the
-// tests call them there.
+// selected theme, matching a theme name, applying a theme and overriding keys.
+// Pure functions of their arguments; nothing here reads or holds settings state.
+// They stay static on `SettingsController` because the tests call them there.
 extension SettingsController {
     // MARK: - Theme Names
 
@@ -48,9 +48,10 @@ extension SettingsController {
         }
 
         let folded = baseName.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        // The catalog sort calls this for each theme, so no regular expression.
         return folded
             .lowercased()
-            .replacingOccurrences(of: "[\\s\\-_]+", with: "", options: .regularExpression)
+            .filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
     }
 
     // MARK: - Config Text

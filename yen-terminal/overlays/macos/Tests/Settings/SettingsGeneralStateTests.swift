@@ -46,7 +46,6 @@ struct SettingsGeneralStateTests {
         controller.backgroundImagePath = imageURL.path
         #expect(controller.hasBackgroundImage)
         #expect(controller.backgroundImageDisplayTitle == "appearance.png")
-        let baselinePreviewVersion = controller.backgroundImagePreviewVersion
         let preview = SettingsObservationProbe {
             _ = controller.backgroundImagePreview
             _ = controller.backgroundImageIssueDescription
@@ -58,7 +57,6 @@ struct SettingsGeneralStateTests {
 
         #expect(preview.wasTold)
         #expect(controller.backgroundImageIssueDescription == "File missing. Replace or remove it.")
-        #expect(controller.backgroundImagePreviewVersion > baselinePreviewVersion)
     }
 
     /// `SMAppService` posts no change, so the pane depends on the model saying

@@ -312,7 +312,7 @@ struct WindowBorderPreferencesTests {
         }
         defer { try? FileManager.default.removeItem(atPath: themePath) }
 
-        let theme = ThemeInfo(name: "unit-theme", path: themePath, bundled: false)
+        let theme = ThemeInfo(name: "unit-theme", path: themePath)
         controller.availableThemes = [theme]
         controller.selectedTheme = theme.name
         controller.windowBorderFocusedPalette = .ocean
@@ -371,8 +371,7 @@ struct WindowBorderPreferencesTests {
 
         let theme = ThemeInfo(
             name: "unit-low-contrast-theme-\(UUID().uuidString)",
-            path: themePath,
-            bundled: false
+            path: themePath
         )
         controller.availableThemes = [theme]
         controller.selectedTheme = theme.name
@@ -417,8 +416,7 @@ struct WindowBorderPreferencesTests {
 
         let theme = ThemeInfo(
             name: "unit-equal-focused-colors-\(UUID().uuidString)",
-            path: themePath,
-            bundled: false
+            path: themePath
         )
         controller.availableThemes = [theme]
         controller.selectedTheme = theme.name
@@ -460,8 +458,7 @@ struct WindowBorderPreferencesTests {
 
         let theme = ThemeInfo(
             name: "Unit Blend Theme",
-            path: themePath,
-            bundled: false
+            path: themePath
         )
         controller.availableThemes = [theme]
         controller.selectedTheme = "\"unit-blend_theme.yentheme\""
@@ -497,8 +494,7 @@ struct WindowBorderPreferencesTests {
 
         let theme = ThemeInfo(
             name: "unit-quoted-theme-\(UUID().uuidString)",
-            path: themePath,
-            bundled: false
+            path: themePath
         )
         controller.availableThemes = [theme]
         controller.selectedTheme = "\"\(theme.name)\""
@@ -545,13 +541,11 @@ struct WindowBorderPreferencesTests {
 
         let themeA = ThemeInfo(
             name: "unit-reload-theme-a-\(UUID().uuidString)",
-            path: themeAPath,
-            bundled: false
+            path: themeAPath
         )
         let themeB = ThemeInfo(
             name: "unit-reload-theme-b-\(UUID().uuidString)",
-            path: themeBPath,
-            bundled: false
+            path: themeBPath
         )
 
         controller.availableThemes = [themeA, themeB]
@@ -608,13 +602,11 @@ struct WindowBorderPreferencesTests {
 
         let themeA = ThemeInfo(
             name: "unit-visible-reload-theme-a-\(UUID().uuidString)",
-            path: themeAPath,
-            bundled: false
+            path: themeAPath
         )
         let themeB = ThemeInfo(
             name: "unit-visible-reload-theme-b-\(UUID().uuidString)",
-            path: themeBPath,
-            bundled: false
+            path: themeBPath
         )
 
         controller.show(pane: .general)

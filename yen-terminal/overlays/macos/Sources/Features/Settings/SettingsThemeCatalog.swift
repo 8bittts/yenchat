@@ -58,14 +58,12 @@ struct ThemeCatalogEntry: Sendable, Equatable {
     /// This is the only reference the engine resolves for a named theme.
     let fileName: String
     let path: String
-    let bundled: Bool
     let tags: Set<String>
 
     func makeThemeInfo() -> ThemeInfo {
         ThemeInfo(
             name: name,
             path: path,
-            bundled: bundled,
             tags: tags,
             configReference: fileName
         )
@@ -153,20 +151,16 @@ enum SettingsThemeCatalog {
 
         appendThemes(
             from: userThemesDirectory,
-            bundled: false,
             allowedBundledThemes: nil,
             themeTags: curatedThemeTags,
-            includeInVisibleThemes: true,
             visibleEntries: &visibleEntries,
             visibleSeen: &visibleSeen,
             resolvedEntriesByLookupKey: &resolvedEntriesByLookupKey
         )
         appendThemes(
             from: themesDirectory,
-            bundled: true,
             allowedBundledThemes: curatedBundledThemes,
             themeTags: curatedThemeTags,
-            includeInVisibleThemes: true,
             visibleEntries: &visibleEntries,
             visibleSeen: &visibleSeen,
             resolvedEntriesByLookupKey: &resolvedEntriesByLookupKey
@@ -190,7 +184,7 @@ enum SettingsThemeCatalog {
     }
 
     static func resolveThemeInfo(named themeName: String, in snapshot: ThemeCatalogSnapshot) -> ThemeInfo? {
-        let lookupKey = normalizedThemeLookupKey(themeName)
+        let lookupKey = SettingsController.normalizedThemeLookupKey(themeName)
         guard !lookupKey.isEmpty,
               let entry = snapshot.resolvedEntriesByLookupKey[lookupKey] else {
             return nil
@@ -233,19 +227,16 @@ enum SettingsThemeCatalog {
         )
     }
 
-    @discardableResult
     private static func appendThemes(
         from directory: String,
-        bundled: Bool,
         allowedBundledThemes: Set<String>?,
         themeTags: [String: Set<String>],
-        includeInVisibleThemes: Bool,
         visibleEntries: inout [ThemeCatalogEntry],
         visibleSeen: inout Set<String>,
         resolvedEntriesByLookupKey: inout [String: ThemeCatalogEntry]
-    ) -> Bool {
+    ) {
         guard FileManager.default.fileExists(atPath: directory),
-              let files = try? FileManager.default.contentsOfDirectory(atPath: directory) else { return false }
+              let files = try? FileManager.default.contentsOfDirectory(atPath: directory) else { return }
 
 #if DEBUG
         metricsLock.lock()
@@ -253,12 +244,11 @@ enum SettingsThemeCatalog {
         metricsLock.unlock()
 #endif
 
-        var foundThemes = false
         for file in files {
-            if Task.isCancelled { return foundThemes }
+            if Task.isCancelled { return }
             guard !file.hasPrefix(".") else { continue }
             let name = file.hasSuffix(".yen") ? String(file.dropLast(4)) : file
-            let lookupKey = normalizedThemeLookupKey(name)
+            let lookupKey = SettingsController.normalizedThemeLookupKey(name)
             // The bundle holds every Ghostty theme. One outside the curated list
             // resolves when a config names it, and the picker does not show it.
             let isListed = allowedBundledThemes?.contains(lookupKey) ?? true
@@ -266,22 +256,18 @@ enum SettingsThemeCatalog {
                 name: name,
                 fileName: file,
                 path: "\(directory)/\(file)",
-                bundled: bundled,
                 tags: themeTags[lookupKey] ?? []
             )
             guard !lookupKey.isEmpty else { continue }
-            foundThemes = true
 
             if resolvedEntriesByLookupKey[lookupKey] == nil {
                 resolvedEntriesByLookupKey[lookupKey] = entry
             }
 
-            if includeInVisibleThemes, isListed, visibleSeen.insert(name).inserted {
+            if isListed, visibleSeen.insert(name).inserted {
                 visibleEntries.append(entry)
             }
         }
-
-        return foundThemes
     }
 
     private static func sortedVisibleThemes(
@@ -296,7 +282,7 @@ enum SettingsThemeCatalog {
             (
                 entry: entry,
                 pinned: pinnedThemeOrder.firstIndex(of: entry.name) ?? Int.max,
-                manifest: curatedBundledThemeOrder[normalizedThemeLookupKey(entry.name)] ?? Int.max
+                manifest: curatedBundledThemeOrder[SettingsController.normalizedThemeLookupKey(entry.name)] ?? Int.max
             )
         }
 
@@ -320,7 +306,7 @@ enum SettingsThemeCatalog {
             .compactMap { line -> String? in
                 let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { return nil }
-                let lookupKey = normalizedThemeLookupKey(trimmed)
+                let lookupKey = SettingsController.normalizedThemeLookupKey(trimmed)
                 guard !lookupKey.isEmpty else { return nil }
                 return lookupKey
             }
@@ -339,7 +325,7 @@ enum SettingsThemeCatalog {
 
             let parts = line.split(separator: "|", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { continue }
-            let themeName = normalizedThemeLookupKey(parts[0])
+            let themeName = SettingsController.normalizedThemeLookupKey(parts[0])
             guard !themeName.isEmpty else { continue }
 
             let tags = parts[1]
@@ -353,36 +339,5 @@ enum SettingsThemeCatalog {
         }
 
         return tagsByTheme
-    }
-
-    private static func normalizedThemeName(_ rawValue: String) -> String {
-        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2 else { return trimmed }
-        if (trimmed.hasPrefix("\"") && trimmed.hasSuffix("\""))
-            || (trimmed.hasPrefix("'") && trimmed.hasSuffix("'")) {
-            return String(trimmed.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return trimmed
-    }
-
-    private static func normalizedThemeLookupKey(_ rawValue: String) -> String {
-        let normalizedName = normalizedThemeName(rawValue)
-        guard !normalizedName.isEmpty else { return "" }
-
-        var baseName = normalizedName
-        let lowercasedName = normalizedName.lowercased()
-        if lowercasedName.hasSuffix(".yentheme") {
-            baseName = String(normalizedName.dropLast(9))
-        } else if lowercasedName.hasSuffix(".yen") {
-            baseName = String(normalizedName.dropLast(4))
-        }
-
-        let folded = baseName.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        // `[\s\-_]+` is a pure character class, so a filter is exactly equivalent and
-        // does not compile an NSRegularExpression on every call. This runs twice per
-        // sort comparison.
-        return folded
-            .lowercased()
-            .filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
     }
 }

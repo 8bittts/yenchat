@@ -299,7 +299,6 @@ final class SettingsController: PermissionRefreshing {
     }
     private(set) var backgroundImagePreview: NSImage?
     private(set) var backgroundImageIssueDescription: String = ""
-    private(set) var backgroundImagePreviewVersion: Int = 0
     var selectedTheme: String = "" {
         didSet {
             guard selectedTheme != oldValue else { return }
@@ -2101,7 +2100,6 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func refreshBackgroundImagePresentationState() {
-        backgroundImagePreviewVersion &+= 1
         let normalizedPath = TerminalBackgroundImageStore.normalizedConfigPath(backgroundImagePath)
         guard !normalizedPath.isEmpty else {
             backgroundImagePreview = nil

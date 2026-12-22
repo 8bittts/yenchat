@@ -16,7 +16,7 @@ struct ThemePreviewCacheTests {
             defer { try? FileManager.default.removeItem(atPath: path) }
 
             for _ in 0..<5 {
-                _ = ThemeInfo(name: "unit-repeat", path: path, bundled: false)
+                _ = ThemeInfo(name: "unit-repeat", path: path)
             }
 
             #expect(ThemeInfo._testPreviewCacheContains(path: path))
@@ -33,7 +33,7 @@ struct ThemePreviewCacheTests {
             """)
             defer { try? FileManager.default.removeItem(atPath: path) }
 
-            _ = ThemeInfo(name: "unit-modified", path: path, bundled: false)
+            _ = ThemeInfo(name: "unit-modified", path: path)
             #expect(ThemeInfo._testPreviewCacheContains(path: path))
             #expect(ThemeInfo._testPreviewParseCount(for: path) == 1)
 
@@ -47,7 +47,7 @@ struct ThemePreviewCacheTests {
                 modificationDate: Date(timeIntervalSinceNow: 5)
             )
 
-            _ = ThemeInfo(name: "unit-modified", path: path, bundled: false)
+            _ = ThemeInfo(name: "unit-modified", path: path)
 
             #expect(ThemeInfo._testPreviewCacheContains(path: path))
             #expect(ThemeInfo._testPreviewParseCount(for: path) == 2)
@@ -82,7 +82,7 @@ struct ThemePreviewCacheTests {
 
             for _ in 0..<4 {
                 for (index, path) in paths.enumerated() {
-                    _ = ThemeInfo(name: "unit-\(index)", path: path, bundled: false)
+                    _ = ThemeInfo(name: "unit-\(index)", path: path)
                 }
             }
 
@@ -102,8 +102,8 @@ struct ThemePreviewCacheTests {
             """)
             defer { try? FileManager.default.removeItem(atPath: path) }
 
-            let first = ThemeInfo(name: "unit-identity", path: path, bundled: false)
-            let rescanned = ThemeInfo(name: "unit-identity", path: path, bundled: false)
+            let first = ThemeInfo(name: "unit-identity", path: path)
+            let rescanned = ThemeInfo(name: "unit-identity", path: path)
             // A second scan of an unchanged file is the same theme.
             #expect(first == rescanned)
             #expect(first.id == rescanned.id)
@@ -120,7 +120,7 @@ struct ThemePreviewCacheTests {
 
             // A recolor keeps the identity, so a list row is updated in place,
             // and breaks equality, so observers are told.
-            let recolored = ThemeInfo(name: "unit-identity", path: path, bundled: false)
+            let recolored = ThemeInfo(name: "unit-identity", path: path)
             #expect(recolored != first)
             #expect(recolored.id == first.id)
         }
@@ -137,9 +137,9 @@ struct ThemePreviewCacheTests {
             let path = try makeTempThemeFile(contents: contents)
             defer { try? FileManager.default.removeItem(atPath: path) }
 
-            let first = ThemeInfo(name: "unit-touched", path: path, bundled: false)
+            let first = ThemeInfo(name: "unit-touched", path: path)
             try rewriteThemeFile(at: path, contents: contents, modificationDate: Date(timeIntervalSinceNow: 5))
-            let resaved = ThemeInfo(name: "unit-touched", path: path, bundled: false)
+            let resaved = ThemeInfo(name: "unit-touched", path: path)
 
             // The file was parsed again, and the result draws the same, so no
             // observer republishes.
@@ -157,7 +157,7 @@ struct ThemePreviewCacheTests {
             """)
             defer { try? FileManager.default.removeItem(atPath: path) }
 
-            let first = SettingsStudioTheme(theme: ThemeInfo(name: "unit-palette", path: path, bundled: false))
+            let first = SettingsStudioTheme(theme: ThemeInfo(name: "unit-palette", path: path))
             #expect(rgb(first.palette[0]) == [255, 0, 0])
 
             try rewriteThemeFile(
@@ -169,7 +169,7 @@ struct ThemePreviewCacheTests {
                 modificationDate: Date(timeIntervalSinceNow: 5)
             )
 
-            let second = SettingsStudioTheme(theme: ThemeInfo(name: "unit-palette", path: path, bundled: false))
+            let second = SettingsStudioTheme(theme: ThemeInfo(name: "unit-palette", path: path))
             #expect(rgb(second.palette[0]) == [0, 255, 0])
             #expect(second != first)
         }
