@@ -40,24 +40,11 @@ struct WindowBorderPreferencesTests {
 
     // MARK: - Settings
 
-    private func borderState(_ controller: SettingsController) -> WindowBorderPreferenceState {
-        WindowBorderPreferenceState(
-            enabled: controller.windowBorderEnabled,
-            scope: controller.windowBorderScope,
-            width: controller.windowBorderWidth,
-            radius: controller.windowBorderRadius,
-            colorMode: controller.windowBorderColorMode,
-            focusedPalette: controller.windowBorderFocusedPalette,
-            unfocusedPalette: controller.windowBorderUnfocusedPalette,
-            effects: controller.windowBorderEffects
-        )
-    }
-
     @Test func everyBorderSettingIsStoredWhenItChangesAndReadBack() throws {
         let settings = try SettingsSandbox()
         defer { settings.end() }
         let controller = settings.controller
-        #expect(borderState(controller) == WindowBorderPreferences.defaultState)
+        #expect(controller.windowBorderState == WindowBorderPreferences.defaultState)
 
         controller.windowBorderEnabled = true
         controller.windowBorderScope = .focusedSplit
@@ -80,12 +67,12 @@ struct WindowBorderPreferencesTests {
                 auraPulse: .fast, sparkSpeed: .superFast
             )
         )
-        #expect(borderState(controller) == changed)
+        #expect(controller.windowBorderState == changed)
         #expect(WindowBorderPreferences.state() == changed)
 
         WindowBorderPreferences.store(WindowBorderPreferences.defaultState)
         controller.loadWindowBorderPreferences()
-        #expect(borderState(controller) == WindowBorderPreferences.defaultState)
+        #expect(controller.windowBorderState == WindowBorderPreferences.defaultState)
     }
 
     @Test func theQuickActionsToggleTheBorderAndCycleOnlyManualPalettes() throws {

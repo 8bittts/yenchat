@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import ServiceManagement
 import Testing
@@ -7,296 +6,188 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct SettingsShellControlsTests {
+    private let defaults = UserDefaults.standard
+
+    /// Changes one or more settings in each group a reset covers.
+    private func changeEveryGroup(_ controller: SettingsController) {
+        controller.backgroundOpacity = 0.45
+        controller.windowBorderEnabled = true
+        controller.windowBorderWidth = 6.5
+        controller.paneStyle = .compact
+        controller.splitPaneLabelsEnabled = false
+        controller.dictationLiveTranscriptPreviewEnabled = true
+        controller.dictationSelectedInputDeviceIdentifier = "unit-test-microphone-uid"
+        controller.soundWhenFocused = false
+        controller.bannerWhenFocused = true
+        controller.notificationSoundSelection = NotificationSoundManager.jpTheCatSelectionID
+        // Sessions stay off, so the test host never starts one.
+        controller.persistentSessionsEnabled = false
+        defaults.set(true, forKey: TokenClaudeUsage.enabledKey)
+        defaults.set(false, forKey: TokenLimitAlerts.enabledKey)
+    }
+
+    private func withLoginItemOn(_ operation: (FakeLoginItemService) throws -> Void) rethrows {
+        let controller = SettingsController.shared
+        let original = controller.loginItemService
+        defer { controller.loginItemService = original }
+        let loginItem = FakeLoginItemService(status: .enabled)
+        controller.loginItemService = loginItem
+        try operation(loginItem)
+    }
+
     @Test func resetAllSettingsRestoresEveryGroupOfSettings() throws {
-        try withIsolatedShellControlsContext { controller, _ in
-            controller.selectedTheme = "Retro Theme"
-            controller.backgroundOpacity = 0.45
-            controller.windowBorderEnabled = true
-            controller.windowBorderScope = .focusedSplit
-            controller.windowBorderWidth = 6.5
-            controller.windowBorderRadius = 18.0
-            controller.windowBorderColorMode = .matchTheme
-            controller.windowBorderFocusedPalette = .aurora
-            controller.windowBorderUnfocusedPalette = .graphite
-            controller.dictationLiveTranscriptPreviewEnabled = true
-            controller.soundWhenFocused = false
-            controller.bannerWhenFocused = true
+        let settings = try SettingsSandbox(config: "font-size = 14\n")
+        defer { settings.end() }
+        let controller = settings.controller
+        try withLoginItemOn { loginItem in
+            changeEveryGroup(controller)
             controller.keyboardRecordingActive = true
-            controller.keybindEntries = []
-            #expect(DictationPreviewPreferences.liveTranscriptEnabled)
-            #expect(!NotificationSoundManager.shared.soundWhenFocused)
-            #expect(NotificationSoundManager.shared.bannerWhenFocused)
+            #expect(controller.launchAtLogin)
 
-            let theme = resetThemeSelection(controller)
-            // The model keeps no copy of the 2 toggles, so each row must be told.
-            let soundsRow = SettingsObservationProbe { _ = controller.soundWhenFocused }
-            let bannersRow = SettingsObservationProbe { _ = controller.bannerWhenFocused }
+            // The model keeps no copy of these, so each row must be told.
+            let rows = [
+                SettingsObservationProbe { _ = controller.soundWhenFocused },
+                SettingsObservationProbe { _ = controller.bannerWhenFocused },
+                SettingsObservationProbe { _ = controller.persistentSessionsEnabled },
+                SettingsObservationProbe { _ = controller.launchAtLogin },
+            ]
             controller.resetAllSettingsToDefaultsForTesting()
-            #expect(soundsRow.wasTold)
-            #expect(bannersRow.wasTold)
+            #expect(rows.map(\.wasTold) == [true, true, true, true])
 
-            #expect(controller.selectedTheme == theme)
+            #expect(controller.statusSeverity == .success)
+            #expect(controller.fontSize == 13)
             #expect(controller.backgroundOpacity == 1.0)
-            #expect(!controller.windowBorderEnabled)
-            #expect(controller.windowBorderScope == .window)
-            #expect(controller.windowBorderWidth == 2.0)
-            #expect(controller.windowBorderRadius == 10.0)
-            #expect(controller.windowBorderColorMode == .manual)
-            #expect(controller.windowBorderFocusedPalette == .defaultFocused)
-            #expect(controller.windowBorderUnfocusedPalette == .defaultUnfocused)
+            try #expect(!settings.config.contains("background-opacity = 0.45"))
+            #expect(controller.windowBorderState == WindowBorderPreferences.defaultState)
+            #expect(WindowBorderPreferences.state() == WindowBorderPreferences.defaultState)
+            #expect(controller.captureWorkspacePreferenceState() == WorkspacePreferences.defaultState)
+            #expect(WorkspacePreferences.state() == WorkspacePreferences.defaultState)
             #expect(!controller.dictationLiveTranscriptPreviewEnabled)
             #expect(!DictationPreviewPreferences.liveTranscriptEnabled)
-            #expect(controller.soundWhenFocused)
-            #expect(!controller.bannerWhenFocused)
-            #expect(NotificationSoundManager.shared.soundWhenFocused)
-            #expect(!NotificationSoundManager.shared.bannerWhenFocused)
-            #expect(!controller.keyboardRecordingActive)
-            #expect(controller.keybindEntries.count == KeybindRegistry.defaults.count)
-        }
-    }
-
-    @Test func resetAllSettingsTurnsClaudePlanLimitsOff() throws {
-        try withIsolatedShellControlsContext { controller, _ in
-            let defaults = UserDefaults.standard, saved = defaults.object(forKey: TokenClaudeUsage.enabledKey)
-            defer { defaults.set(saved, forKey: TokenClaudeUsage.enabledKey) }
-            defaults.set(true, forKey: TokenClaudeUsage.enabledKey)
-
-            controller.resetAllSettingsToDefaultsForTesting()
-
-            #expect(!defaults.bool(forKey: TokenClaudeUsage.enabledKey))
-        }
-    }
-
-    @Test func resetAllSettingsRestoresTheSettingsKeptOutsideTheConfigFile() throws {
-        try withIsolatedShellControlsContext { controller, _ in
-            let defaults = UserDefaults.standard
-            let originalSessions = defaults.object(forKey: PersistentSessions.enabledDefaultsKey)
-            let originalMicrophone = controller.dictationSelectedInputDeviceIdentifier
-            let originalLoginItem = controller.loginItemService
-            let loginItem = FakeLoginItemService(status: .enabled)
-            defer {
-                controller.loginItemService = originalLoginItem
-                controller.dictationSelectedInputDeviceIdentifier = originalMicrophone
-                if let originalSessions {
-                    defaults.set(originalSessions, forKey: PersistentSessions.enabledDefaultsKey)
-                } else {
-                    defaults.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
-                }
-            }
-
-            // An explicit choice for each of the three, none of them the default.
-            // Sessions stay off, so the test host never starts one.
-            controller.persistentSessionsEnabled = false
-            controller.dictationSelectedInputDeviceIdentifier = "unit-test-microphone-uid"
-            controller.loginItemService = loginItem
-            #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) != nil)
-            #expect(DictationAudioDeviceStore.selectedUID() == "unit-test-microphone-uid")
-            #expect(controller.launchAtLogin)
-            // Neither value is stored in the model, so each row must be told.
-            let sessionsRow = SettingsObservationProbe { _ = controller.persistentSessionsEnabled }
-            let loginRow = SettingsObservationProbe { _ = controller.launchAtLogin }
-
-            controller.resetAllSettingsToDefaultsForTesting()
-
-            #expect(sessionsRow.wasTold)
-            #expect(loginRow.wasTold)
-
-            // Keep Sessions Running returns to the default of this build.
-            #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) == nil)
             // The microphone returns to System Default.
             #expect(controller.dictationSelectedInputDeviceIdentifier.isEmpty)
             #expect(DictationAudioDeviceStore.selectedUID() == nil)
-            // Open YEN at Login is off.
+            #expect(NotificationSoundManager.shared.soundWhenFocused)
+            #expect(!NotificationSoundManager.shared.bannerWhenFocused)
+            #expect(NotificationSoundManager.shared.soundName() == NotificationSoundManager.silentSelectionID)
+            // Keep Sessions Running returns to the default of this build.
+            #expect(SettingsConfigurationReset.persistentSessionsPreference() == nil)
+            #expect(defaults.object(forKey: TokenClaudeUsage.enabledKey) == nil)
+            #expect(defaults.object(forKey: TokenLimitAlerts.enabledKey) == nil)
+            #expect(!controller.keyboardRecordingActive)
+            #expect(controller.keybindEntries.count == KeybindRegistry.defaults.count)
             #expect(!controller.launchAtLogin)
+            #expect(loginItem.unregisterCount == 1)
+
+            // A login item that is off is left alone.
+            controller.resetAllSettingsToDefaultsForTesting()
             #expect(loginItem.unregisterCount == 1)
             #expect(loginItem.registerCount == 0)
         }
     }
 
-    @Test func resetAllSettingsLeavesAnUnregisteredLoginItemAlone() throws {
-        try withIsolatedShellControlsContext { controller, _ in
-            let originalLoginItem = controller.loginItemService
-            let loginItem = FakeLoginItemService(status: .notRegistered)
-            defer { controller.loginItemService = originalLoginItem }
-            controller.loginItemService = loginItem
+    @Test func aResetThatCannotBeSavedPutsEverySettingBack() throws {
+        let settings = try SettingsSandbox(config: "font-size = 17\n")
+        defer { settings.end() }
+        let controller = settings.controller
+        try withLoginItemOn { loginItem in
+            changeEveryGroup(controller)
+            controller.flushPendingRealTimeConfigSyncForApplicationTermination()
+            let saved = try settings.config
+            #expect(saved.contains("background-opacity = 0.45"))
+            let border = controller.windowBorderState
+            let workspace = controller.captureWorkspacePreferenceState()
 
+            try settings.lockFolder()
             controller.resetAllSettingsToDefaultsForTesting()
 
+            #expect(controller.statusMessage == "Reset failed: restored previous settings.")
+            #expect(controller.statusSeverity == .error)
+            try #expect(settings.config == saved)
+            #expect(controller.fontSize == 17)
+            #expect(controller.backgroundOpacity == 0.45)
+            #expect(controller.windowBorderState == border)
+            #expect(WindowBorderPreferences.state() == border)
+            #expect(controller.captureWorkspacePreferenceState() == workspace)
+            #expect(WorkspacePreferences.state() == workspace)
+            #expect(controller.dictationLiveTranscriptPreviewEnabled)
+            #expect(controller.dictationSelectedInputDeviceIdentifier == "unit-test-microphone-uid")
+            #expect(DictationAudioDeviceStore.selectedUID() == "unit-test-microphone-uid")
+            #expect(!controller.soundWhenFocused)
+            #expect(controller.bannerWhenFocused)
+            #expect(controller.notificationSoundSelection == NotificationSoundManager.jpTheCatSelectionID)
+            #expect(SettingsConfigurationReset.persistentSessionsPreference() == false)
+            #expect(defaults.bool(forKey: TokenClaudeUsage.enabledKey))
             #expect(loginItem.unregisterCount == 0)
-            #expect(loginItem.registerCount == 0)
         }
     }
 
     @Test func restoreDefaultShortcutsRestoresShortcutsAndLeavesOtherSettingsAlone() throws {
-        try withIsolatedShellControlsContext { controller, configURL in
-            controller.loadKeybinds()
-            let editable = try #require(controller.keybindEntries.first(where: { $0.isEditable }))
-            let recorded = KeyTrigger(modifiers: KeyModifiers(cmd: true, ctrl: true, option: true), key: "u")
-            #expect(controller.updateKeybind(stableId: editable.stableId, trigger: recorded) == .recorded)
-            #expect(controller.keybindEntries.contains(where: { $0.isUserOverride }))
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.loadKeybinds()
+        let editable = try #require(controller.keybindEntries.first { $0.isEditable })
+        let recorded = KeyTrigger(modifiers: KeyModifiers(cmd: true, ctrl: true, option: true), key: "u")
+        #expect(controller.updateKeybind(stableId: editable.stableId, trigger: recorded) == .recorded)
+        controller.flushPendingRealTimeConfigSyncForApplicationTermination()
+        try #expect(settings.config.contains(recorded.configString))
 
-            controller.backgroundOpacity = 0.45
-            controller.windowBorderEnabled = true
-            controller.keyboardRecordingActive = true
+        controller.backgroundOpacity = 0.45
+        controller.windowBorderEnabled = true
+        controller.keyboardRecordingActive = true
 
-            controller.restoreDefaultShortcutsForTesting()
+        controller.restoreDefaultShortcutsForTesting()
 
-            #expect(!controller.keyboardRecordingActive)
-            #expect(controller.keybindEntries.count == KeybindRegistry.defaults.count)
-            #expect(!controller.keybindEntries.contains(where: { $0.isUserOverride }))
-            let restored = try #require(controller.keybindEntries.first(where: { $0.stableId == editable.stableId }))
-            #expect(restored.currentTrigger == editable.defaultTrigger)
-            // Only shortcuts are restored.
-            #expect(controller.backgroundOpacity == 0.45)
-            #expect(controller.windowBorderEnabled)
-
-            let writtenConfig = try String(contentsOf: configURL, encoding: .utf8)
-            #expect(!writtenConfig.contains(recorded.configString))
-            #expect(writtenConfig.contains("background-opacity = 0.45"))
-        }
+        #expect(!controller.keyboardRecordingActive)
+        #expect(controller.keybindEntries.count == KeybindRegistry.defaults.count)
+        #expect(!controller.keybindEntries.contains { $0.isUserOverride })
+        let restored = controller.keybindEntries.first { $0.stableId == editable.stableId }
+        #expect(restored?.currentTrigger == editable.defaultTrigger)
+        try #expect(!settings.config.contains(recorded.configString))
+        // Only shortcuts are restored.
+        #expect(controller.windowBorderEnabled)
+        try #expect(settings.config.contains("background-opacity = 0.45"))
     }
 
     @Test func translateOnDictateSelectionTracksAvailableTargetsAndResets() throws {
-        try withIsolatedShellControlsContext { controller, _ in
-            controller.availableDictationTargetLanguages = [
-                DictationTranslationLanguageCatalog.option(for: "es"),
-                DictationTranslationLanguageCatalog.option(for: "fr")
-            ]
-            controller.translateOnDictateEnabled = true
-            controller.dictationTranslateTargetLanguageIdentifier = "fr"
-
-            #expect(controller.translateOnDictateEnabled)
-            #expect(DictationTranslationPreferences.translateOnDictateEnabled)
-            #expect(controller.dictationTranslateTargetLanguageIdentifier == "fr")
-            #expect(DictationTranslationPreferences.targetLanguageIdentifier == "fr")
-
-            controller.availableDictationTargetLanguages = [
-                DictationTranslationLanguageCatalog.option(for: "es")
-            ]
-            #expect(controller.dictationTranslateTargetLanguageIdentifier == "es")
-            #expect(DictationTranslationPreferences.targetLanguageIdentifier == "es")
-
-            controller.availableDictationTargetLanguages = []
-            #expect(!controller.translateOnDictateEnabled)
-            #expect(!DictationTranslationPreferences.translateOnDictateEnabled)
-
-            controller.availableDictationTargetLanguages = [
-                DictationTranslationLanguageCatalog.option(for: "es"),
-                DictationTranslationLanguageCatalog.option(for: "fr")
-            ]
-            controller.translateOnDictateEnabled = true
-            #expect(controller.translateOnDictateEnabled)
-
-            controller.resetAllSettingsToDefaultsForTesting()
-
-            #expect(!controller.translateOnDictateEnabled)
-            #expect(!DictationTranslationPreferences.translateOnDictateEnabled)
-            #expect(
-                controller.dictationTranslateTargetLanguageIdentifier
-                    == SettingsController.normalizeDictationTranslationIdentifier(
-                        DictationTranslationPreferences.preferredTargetLanguageIdentifier
-                    )
-            )
+        let settings = try SettingsSandbox()
+        let controller = settings.controller
+        let hostLanguages = controller.availableDictationTargetLanguages
+        defer {
+            controller.availableDictationTargetLanguages = hostLanguages
+            settings.end()
         }
-    }
-
-    @Test func capturedSettingsStateRestoresWhatAResetChanged() throws {
-        try withIsolatedShellControlsContext { controller, configURL in
-            try "font-size = 17\nbackground-opacity = 0.6\n".write(to: configURL, atomically: true, encoding: .utf8)
-            controller.loadConfigForTesting()
-            controller.windowBorderEnabled = true
-            controller.soundWhenFocused = false
-            controller.dictationLiveTranscriptPreviewEnabled = true
-            let captured = controller.captureSettingsStateForTesting()
-
-            controller.resetAllSettingsToDefaultsForTesting()
-            #expect(controller.fontSize == 13)
-            #expect(!controller.windowBorderEnabled)
-
-            controller.restoreSettingsStateForTesting(captured)
-
-            #expect(controller.fontSize == 17)
-            #expect(controller.backgroundOpacity == 0.6)
-            #expect(controller.windowBorderEnabled)
-            #expect(!controller.soundWhenFocused)
-            #expect(controller.dictationLiveTranscriptPreviewEnabled)
+        func offer(_ languages: String...) {
+            controller.availableDictationTargetLanguages = languages.map(DictationTranslationLanguageCatalog.option)
         }
-    }
 
-    @Test func capturedSettingsStateRestoresTheSessionAndMicrophoneChoices() throws {
-        try withIsolatedShellControlsContext { controller, _ in
-            let defaults = UserDefaults.standard
-            let originalSessions = defaults.object(forKey: PersistentSessions.enabledDefaultsKey)
-            let originalMicrophone = controller.dictationSelectedInputDeviceIdentifier
-            defer {
-                controller.dictationSelectedInputDeviceIdentifier = originalMicrophone
-                if let originalSessions {
-                    defaults.set(originalSessions, forKey: PersistentSessions.enabledDefaultsKey)
-                } else {
-                    defaults.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
-                }
-            }
+        offer("es", "fr")
+        controller.translateOnDictateEnabled = true
+        controller.dictationTranslateTargetLanguageIdentifier = "fr"
+        #expect(DictationTranslationPreferences.translateOnDictateEnabled)
+        #expect(DictationTranslationPreferences.targetLanguageIdentifier == "fr")
 
-            controller.persistentSessionsEnabled = false
-            controller.dictationSelectedInputDeviceIdentifier = "unit-test-microphone-uid"
-            let captured = controller.captureSettingsStateForTesting()
+        offer("es")
+        #expect(controller.dictationTranslateTargetLanguageIdentifier == "es")
+        #expect(DictationTranslationPreferences.targetLanguageIdentifier == "es")
 
-            controller.resetAllSettingsToDefaultsForTesting()
-            #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) == nil)
-            #expect(controller.dictationSelectedInputDeviceIdentifier.isEmpty)
+        offer()
+        #expect(!controller.translateOnDictateEnabled)
+        #expect(!DictationTranslationPreferences.translateOnDictateEnabled)
 
-            // A reset whose save fails puts both choices back.
-            controller.restoreSettingsStateForTesting(captured)
+        offer("es", "fr")
+        controller.translateOnDictateEnabled = true
+        controller.resetAllSettingsToDefaultsForTesting()
 
-            #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) as? Bool == false)
-            #expect(controller.dictationSelectedInputDeviceIdentifier == "unit-test-microphone-uid")
-            #expect(DictationAudioDeviceStore.selectedUID() == "unit-test-microphone-uid")
-        }
-    }
-
-    private func withIsolatedShellControlsContext(
-        _ operation: (SettingsController, URL) throws -> Void
-    ) throws {
-        try TestExclusiveLock.withLock(named: "settings-shell-controls") {
-            let controller = SettingsController.shared
-            let baselineState = controller.captureSettingsStateForTesting()
-            let originalBackgroundImagePath = controller.backgroundImagePath
-            let originalSelectedSettingsTab = controller.selectedSettingsPane
-            let tempRoot = FileManager.default.temporaryDirectory
-                .appendingPathComponent("yen-settings-shell-\(UUID().uuidString)", isDirectory: true)
-            let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
-
-            try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-            try "font-size = 14\n".write(to: configURL, atomically: true, encoding: .utf8)
-
-            SettingsController._testSetConfigPathOverride(configURL.path)
-            controller.hide()
-            drainMainRunLoop()
-            controller._testResetWindowState()
-            controller.resetKeybindReloadStateForTesting()
-            controller._testResetStatusState()
-            controller.applyConfigContentsForTesting("font-size = 14\n")
-
-            defer {
-                controller.hide()
-                drainMainRunLoop()
-                controller._testResetWindowState()
-                controller.resetKeybindReloadStateForTesting()
-                // Restores into the temporary config, never the real one.
-                controller.restoreSettingsStateForTesting(baselineState)
-                controller.backgroundImagePath = originalBackgroundImagePath
-                controller.selectedSettingsPane = originalSelectedSettingsTab
-                controller._testResetStatusState()
-                SettingsController._testSetConfigPathOverride(nil)
-                try? FileManager.default.removeItem(at: tempRoot)
-            }
-
-            try operation(controller, configURL)
-        }
-    }
-
-    private func drainMainRunLoop(for duration: TimeInterval = 0.02) {
-        RunLoop.main.run(until: Date().addingTimeInterval(duration))
+        #expect(!controller.translateOnDictateEnabled)
+        #expect(!DictationTranslationPreferences.translateOnDictateEnabled)
+        #expect(
+            controller.dictationTranslateTargetLanguageIdentifier
+                == SettingsController.normalizeDictationTranslationIdentifier(
+                    DictationTranslationPreferences.preferredTargetLanguageIdentifier
+                )
+        )
     }
 }
 

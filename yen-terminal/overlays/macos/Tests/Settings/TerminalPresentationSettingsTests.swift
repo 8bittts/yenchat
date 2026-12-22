@@ -89,175 +89,71 @@ struct TerminalPresentationSettingsTests {
         #expect(previousGeneration == nil)
     }
 
-    @Test func ignoresIrrelevantSettingsChanges() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+    /// Counts how often an observer tells its views to redraw.
+    private final class Redraws {
+        private(set) var count = 0
+        private var subscription: AnyCancellable?
 
-        let observer = TerminalPresentationSettings(settingsController: controller)
-        let baseline = observer.snapshot
-        var emissionCount = 0
-        let cancellable = observer.objectWillChange.sink {
-            emissionCount += 1
+        init(of observer: some ObservableObject) {
+            subscription = observer.objectWillChange.sink { [weak self] _ in self?.count += 1 }
         }
-        defer { cancellable.cancel() }
-
-        controller.selectedSettingsPane = .shortcuts
-        drainMainRunLoop()
-
-        #expect(observer.snapshot == baseline)
-        #expect(emissionCount == 0)
     }
 
-    @Test func republishesWhenTerminalSettingsChange() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+    @Test func aPaneSwitchRedrawsNoTerminal() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let terminals = TerminalPresentationSettings(settingsController: settings.controller)
+        let paneLabels = SplitPaneLabelSettings(settingsController: settings.controller)
+        let redraws = [Redraws(of: terminals), Redraws(of: paneLabels)]
 
-        controller.windowBorderEnabled = false
-        let observer = TerminalPresentationSettings(settingsController: controller)
-        let baseline = observer.snapshot
-        var emissionCount = 0
-        let cancellable = observer.objectWillChange.sink {
-            emissionCount += 1
-        }
-        defer { cancellable.cancel() }
-
-        controller.windowBorderEnabled = true
+        settings.controller.selectedSettingsPane = .shortcuts
         drainMainRunLoop()
 
-        #expect(observer.snapshot.windowBorderEnabled != baseline.windowBorderEnabled)
-        #expect(emissionCount == 1)
+        #expect(redraws.map(\.count) == [0, 0])
     }
 
-    @Test func republishesWhenDerivedBorderGradientChanges() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.windowBorderColorMode = .manual
-        controller.windowBorderFocusedPalette = .sunrise
-        let observer = TerminalPresentationSettings(settingsController: controller)
-        let baseline = observer.snapshot
-        var emissionCount = 0
-        let cancellable = observer.objectWillChange.sink {
-            emissionCount += 1
-        }
-        defer { cancellable.cancel() }
-
-        controller.windowBorderFocusedPalette = .ocean
-        drainMainRunLoop()
-
-        #expect(observer.snapshot.windowBorderFocusedGradient != baseline.windowBorderFocusedGradient)
-        #expect(emissionCount == 1)
-    }
-
-    @Test func republishesWhenABorderEffectChanges() {
-        let controller = SettingsController.shared
-        reset(controller)
-        let originalEffects = controller.windowBorderEffects
-        defer {
-            controller.windowBorderSparkEnabled = originalEffects.sparkEnabled
-            controller.windowBorderAuraEnabled = originalEffects.auraEnabled
-            controller.windowBorderAuraColorHex = originalEffects.auraColorHex
-            reset(controller)
+    @Test func everyBorderChangeReachesTheTerminals() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        let terminals = TerminalPresentationSettings(settingsController: controller)
+        func redraws(after change: () -> Void) -> Int {
+            let redraws = Redraws(of: terminals)
+            change()
+            drainMainRunLoop()
+            return redraws.count
         }
 
-        controller.windowBorderSparkEnabled = false
-        controller.windowBorderAuraEnabled = false
-        controller.windowBorderAuraColorHex = "#FF5100"
-        let observer = TerminalPresentationSettings(settingsController: controller)
-        var emissionCount = 0
-        let cancellable = observer.objectWillChange.sink {
-            emissionCount += 1
-        }
-        defer { cancellable.cancel() }
-
-        controller.windowBorderSparkEnabled = true
-        controller.windowBorderAuraEnabled = true
-        controller.windowBorderAuraColorHex = "#22C55E"
-        drainMainRunLoop()
-
-        #expect(observer.snapshot.windowBorderEffects == WindowBorderEffects(
+        #expect(redraws { controller.windowBorderEnabled = true } == 1)
+        #expect(terminals.snapshot.windowBorderEnabled)
+        #expect(redraws { controller.windowBorderFocusedPalette = .ocean } == 1)
+        #expect(rgb(terminals.snapshot.windowBorderFocusedGradient.startColor) == [14, 165, 233])
+        #expect(redraws { controller.windowBorderSparkEnabled = true } == 1)
+        #expect(redraws { controller.windowBorderAuraEnabled = true } == 1)
+        #expect(redraws { controller.windowBorderAuraColorHex = "#22C55E" } == 1)
+        #expect(terminals.snapshot.windowBorderEffects == WindowBorderEffects(
             sparkEnabled: true,
             auraEnabled: true,
             auraColorHex: "#22C55E"
         ))
-        #expect(emissionCount >= 1)
     }
 
-    @Test func splitPaneLabelObserverIgnoresIrrelevantSettingsChanges() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        let observer = SplitPaneLabelSettings(settingsController: controller)
-        let baseline = observer.isEnabled
-        var emissionCount = 0
-        let cancellable = observer.objectWillChange.sink {
-            emissionCount += 1
-        }
-        defer { cancellable.cancel() }
-
-        controller.selectedSettingsPane = .shortcuts
-        drainMainRunLoop()
-
-        #expect(observer.isEnabled == baseline)
-        #expect(emissionCount == 0)
-    }
-
-    @Test func splitPaneLabelObserverRepublishesOnWorkspaceSettingChanges() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.splitPaneLabelsEnabled = false
-        let observer = SplitPaneLabelSettings(settingsController: controller)
-        let baseline = observer.isEnabled
-        var emissionCount = 0
-        let cancellable = observer.objectWillChange.sink {
-            emissionCount += 1
-        }
-        defer { cancellable.cancel() }
-
-        controller.splitPaneLabelsEnabled = true
-        drainMainRunLoop()
-
-        #expect(observer.isEnabled != baseline)
-        #expect(emissionCount == 1)
-    }
-
-    @Test func worktreeNamingStaysOffWhileSplitLabelsAreOff() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
+    @Test func worktreeNamingStaysOffWhileSplitLabelsAreOff() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
         controller.splitPaneLabelsEnabled = false
         controller.splitPaneWorktreeNamingEnabled = true
-        let observer = SplitPaneLabelSettings(settingsController: controller)
+        let paneLabels = SplitPaneLabelSettings(settingsController: controller)
 
         // The stored preference is on, but the parent toggle gates it.
-        #expect(controller.splitPaneWorktreeNamingEnabled)
-        #expect(observer.isWorktreeNamingEnabled == false)
+        #expect(!paneLabels.isEnabled)
+        #expect(!paneLabels.isWorktreeNamingEnabled)
 
         controller.splitPaneLabelsEnabled = true
         drainMainRunLoop()
 
-        #expect(observer.isWorktreeNamingEnabled)
-    }
-
-    private func reset(_ controller: SettingsController) {
-        SettingsWindowController._testSetCloseMemoryModeOverride(nil)
-        controller.splitPaneLabelsEnabled = SplitPaneLabelsPreferences.defaultEnabled
-        controller.splitPaneWorktreeNamingEnabled = SplitPaneLabelsPreferences.defaultWorktreeNamingEnabled
-        controller.hide()
-        drainMainRunLoop()
-        controller._testResetWindowState()
-        controller.selectedSettingsPane = .general
-        controller.resetKeybindReloadStateForTesting()
-    }
-
-    private func drainMainRunLoop(for duration: TimeInterval = 0.02) {
-        RunLoop.main.run(until: Date().addingTimeInterval(duration))
+        #expect(paneLabels.isEnabled)
+        #expect(paneLabels.isWorktreeNamingEnabled)
     }
 }
