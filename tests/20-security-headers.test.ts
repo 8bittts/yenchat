@@ -116,6 +116,15 @@ describe("Security headers config", () => {
 		expect(value).toBeUndefined();
 	});
 
+	test("only content-hashed paths are cached as immutable", () => {
+		const immutable = (config.headers ?? []).filter((rule) =>
+			getHeaderValue(rule.headers, "Cache-Control")?.includes("immutable"),
+		);
+		expect(immutable.map((rule) => rule.source)).toEqual([
+			"/_next/static/(.*)",
+		]);
+	});
+
 	test("short links lead only to this site or to an account YEN owns", () => {
 		const owned = [
 			/^\/#[a-z-]+$/,
