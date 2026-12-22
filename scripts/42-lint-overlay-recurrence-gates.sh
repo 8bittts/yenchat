@@ -319,16 +319,10 @@ def swift_files(root: Path) -> list[Path]:
     return sorted(path for path in root.rglob("*.swift") if "/Tests/" not in path.as_posix())
 
 
-# An empty scan set is a broken gate, not a clean tree. 41-lint-swift-view-modifiers.sh
-# has carried this floor since it was written; 42 was added later and did not
-# inherit it, because the rule lived only as prose. Verified before the fix:
-# --sources-dir /tmp/nonexistent printed four "OK ... clean" lines and exited 0.
 SWIFT_SOURCES: list[Path] = []
 
-# A MISSING sources dir is a broken gate — that is the reproduction: pointing
-# --sources-dir at a nonexistent path used to print four "OK ... clean" lines and
-# exit 0. An EXISTING but empty dir is different: callers pass one deliberately to
-# isolate the applicator-only gates, so it is allowed but announced, never silent.
+# A missing folder would leave nothing to scan. An existing empty folder is
+# allowed and announced, because a test passes one to run the engine gates alone.
 for sources_dir in sources_dirs:
     if not sources_dir.exists():
         print(f"X Overlay recurrence gates: sources dir does not exist: {sources_dir}")
@@ -400,34 +394,6 @@ def scan_timers(path: Path) -> list[tuple[str, int, str, str]]:
             continue
         findings.append((display_path(path), line_number, target or "Timer.scheduledTimer", snippet))
     return findings
-
-
-def compare_counts(
-    label: str,
-    actual: Counter[str],
-    allowed: dict[str, int],
-    findings_by_path: dict[str, list[tuple]],
-    extra_heading: str,
-) -> list[str]:
-    errors: list[str] = []
-    for path in sorted(actual):
-        expected = allowed.get(path, 0)
-        if actual[path] <= expected:
-            continue
-        errors.append(f"{label}: {path} has {actual[path]} baseline count {expected}")
-        for finding in findings_by_path.get(path, []):
-            line_number = finding[1]
-            subject = finding[2]
-            snippet = finding[-1]
-            errors.append(f"  {extra_heading}: {line_number}: {subject} {snippet}")
-    if strict_allowlist:
-        for path in sorted(set(allowed) - set(actual)):
-            if allowed[path] != 0:
-                errors.append(f"{label}: stale allowlist entry {path} count {allowed[path]} current 0")
-        for path in sorted(set(actual) & set(allowed)):
-            if actual[path] < allowed[path]:
-                errors.append(f"{label}: stale allowlist entry {path} count {allowed[path]} current {actual[path]}")
-    return errors
 
 
 def compare_site_counts(
@@ -607,7 +573,7 @@ else:
 if any(line.startswith("prepare-engine Python heredoc inventory drift") for line in failures):
     pass
 else:
-    print(f"OK prepare-engine Python heredoc inventory clean")
+    print("OK prepare-engine Python heredoc inventory clean")
 
 if surface_owner_drift:
     pass
