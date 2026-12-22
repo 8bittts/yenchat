@@ -120,7 +120,13 @@ import {
 import { codeDifferences } from "./lib/engine-code";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
-import { hostInputs, stampFile, type WorkStamp } from "./lib/host-inputs";
+import {
+	hostInputs,
+	packagedFindings,
+	stampFile,
+	VERSION_FILE,
+	type WorkStamp,
+} from "./lib/host-inputs";
 import { traceLog, traceRecord, traceSelfTest } from "./lib/host-tools-trace";
 import { scannerHomeFindings, scannerHomePattern } from "./lib/scanner-home";
 import {
@@ -636,6 +642,10 @@ function buildMode(): void {
 	) as DeclaredInputs;
 	// Read before the root exists, so a commit without its pins builds nothing.
 	const pins = commitVendorPins(REPO_ROOT, commit);
+	const packaged = packagedFindings(
+		mustRun("git", ["-C", REPO_ROOT, "show", `${commit}:${VERSION_FILE}`]),
+	);
+	if (packaged.length > 0) throw new Error(packaged.join("; "));
 	const missing = declaredLibraryFindings(
 		REPO_ROOT,
 		JSON.parse(

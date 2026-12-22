@@ -8,7 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
-import { sha256 } from "../../lib/rebuild-data";
+import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { HOST_DIR, MODEL_FILE, OVERLAYS, REF_TREE } from "./tracked-host";
 
 export interface HostInputs {
@@ -60,11 +60,36 @@ export function inputsDigest(entries: [string, string][]): HostInputs {
 	return { files: entries.length, sha256: `sha256:${sha256(lines)}` };
 }
 
-function entryDigest(full: string): string {
+/** The release's version file, which the host build copies into the app. */
+export const VERSION_FILE = "public/stable/version.json";
+
+/**
+ * The digest of one input file. Packaging writes the image's digest into
+ * `sha256` of the version file after the build, so that field is left out:
+ * otherwise the candidate's records would not stand in the release's commit.
+ */
+export function inputDigest(path: string, data: string | Buffer): string {
+	if (path !== VERSION_FILE) return sha256(data);
+	const release = JSON.parse(data.toString()) as Record<string, unknown>;
+	return sha256(canonicalJson({ ...release, sha256: "" }));
+}
+
+/** Why no candidate may be built with this version file: the app would ship another image's digest. */
+export function packagedFindings(text: string): string[] {
+	const release = JSON.parse(text) as Record<string, unknown>;
+	return release.sha256 === ""
+		? []
+		: [
+				`${VERSION_FILE} must hold an empty sha256, because the app ships this file: restore public/stable from the candidate's commit`,
+			];
+}
+
+function entryDigest(root: string, path: string): string {
+	const full = join(root, path);
 	const stat = lstatSync(full, { throwIfNoEntry: false });
 	if (!stat) return "missing";
 	if (stat.isSymbolicLink()) return `link:${readlinkSync(full)}`;
-	return sha256(readFileSync(full));
+	return inputDigest(path, readFileSync(full));
 }
 
 /** The digest of this tree's host inputs: each tracked file's bytes as the working tree holds them. */
@@ -79,7 +104,7 @@ export function hostInputs(root: string): HostInputs {
 	const files = listed.stdout.split("\0").filter((p) => p !== "");
 	if (files.length === 0)
 		throw new Error("no tracked host input; the digest would prove nothing");
-	return inputsDigest(files.map((p) => [p, entryDigest(join(root, p))]));
+	return inputsDigest(files.map((p) => [p, entryDigest(root, p)]));
 }
 
 /** Why a work folder's stamp is no record of the tree with inputs `now`, or null. */
