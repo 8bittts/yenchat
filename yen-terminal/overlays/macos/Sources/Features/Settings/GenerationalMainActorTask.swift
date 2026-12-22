@@ -1,17 +1,9 @@
 import Foundation
 
-/// A single-slot, generation-guarded `@MainActor` task, extracted from the
-/// several near-identical deferred-reload schedulers in `SettingsController`
-/// (theme catalog, font catalog, keybind reload). Each scheduler previously
-/// carried its own `Task<Void, Never>?` plus a `UInt64` generation counter and
-/// repeated the same cancel / bump / `Task.yield()` / re-check bookkeeping.
+/// One slot for a `@MainActor` task: a new run replaces the one before it.
 ///
-/// `run` cancels any in-flight task, bumps the generation, and starts a fresh
-/// task that — after an initial yield — invokes `body` only if it is still the
-/// current generation, not cancelled, and `shouldProceed()` holds. `body`
-/// receives an `isStillCurrent` probe so bodies with their own suspension points
-/// (e.g. the font catalog's detached build) can re-validate before publishing
-/// results.
+/// `body` receives an `isStillCurrent` probe, so a body that waits can check
+/// again before it publishes its result.
 @MainActor
 final class GenerationalMainActorTask {
     private var task: Task<Void, Never>?

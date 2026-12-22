@@ -1,11 +1,7 @@
 import Foundation
 
-/// Owns the Settings window-session permission-polling timer, extracted from
-/// `SettingsController`. While the Notifications or Dictation pane is visible the timer re-checks
-/// microphone / notification / local-speech authorization every few seconds so
-/// the UI reflects grants made in System Settings without a reopen. The caller
-/// owns the tab/visibility gating and supplies the per-tick refresh work; this
-/// type only owns the `Timer` lifecycle.
+/// A repeating timer for a permission the user can change in System Settings
+/// while Settings shows it. The caller starts it with its pane and stops it.
 @MainActor
 final class SettingsPermissionPollingController {
     private var timer: Timer?

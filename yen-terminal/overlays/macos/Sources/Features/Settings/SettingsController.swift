@@ -836,7 +836,7 @@ final class SettingsController: PermissionRefreshing {
             } catch {
                 refreshLoginItemStatus(afterWrite: true)
                 YEN.logger.error("SettingsController: Launch at login failed: \(error)")
-                showStatus("Open YEN at Login failed: \(error.localizedDescription)", severity: .error, duration: 4)
+                showStatus("Open YEN at Login failed: \(error.localizedDescription)", severity: .error)
                 return
             }
             refreshLoginItemStatus(afterWrite: true)
@@ -1874,9 +1874,8 @@ final class SettingsController: PermissionRefreshing {
             return
         }
 
-        // The decode reads the image at full resolution and keeps it resident, so a
-        // config read with no window skips it; `performVisibleSessionRefresh` builds
-        // it on present.
+        // The preview stays in memory, so a config read with no window skips it;
+        // `performVisibleSessionRefresh` builds it on present.
         guard !skipsBackgroundImagePreview else {
             backgroundImagePreview = nil
             backgroundImageIssueDescription = ""
@@ -2147,7 +2146,7 @@ final class SettingsController: PermissionRefreshing {
             savedManagedValues = managedValues()
             keybinds.markSaved()
         } catch {
-            showStatus("\(failurePrefix): \(error.localizedDescription)", severity: .error, duration: 4)
+            showStatus("\(failurePrefix): \(error.localizedDescription)", severity: .error)
             return false
         }
 
@@ -2463,7 +2462,7 @@ final class SettingsController: PermissionRefreshing {
             )
             return true
         } catch {
-            showStatus("Import failed: \(error.localizedDescription)", severity: .error, duration: 4)
+            showStatus("Import failed: \(error.localizedDescription)", severity: .error)
             return false
         }
     }
@@ -2607,7 +2606,7 @@ extension SettingsController: ThemePreviewHost {
 
     func themePreviewDidFail(_ error: Error) {
         selectedTheme = Self.extractThemeName(from: loadedConfigContents)
-        showStatus("Apply failed: \(error.localizedDescription)", severity: .error, duration: 4)
+        showStatus("Apply failed: \(error.localizedDescription)", severity: .error)
     }
 }
 
