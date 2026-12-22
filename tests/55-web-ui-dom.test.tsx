@@ -175,27 +175,21 @@ afterEach(async () => {
 });
 
 describe("web client UI smoke", () => {
-	test("Header marks the current page, toggles mobile navigation, and flips theme state", async () => {
-		const mobileNavStates: boolean[] = [];
+	test("Header toggles mobile navigation, and flips theme state", async () => {
 		resolvedTheme = "dark";
 
-		await render(
-			<Header
-				currentPage="docs"
-				mobileNavOpen={false}
-				onMobileNavToggle={(open) => mobileNavStates.push(open)}
-			/>,
-		);
+		await render(<Header />);
 
-		const docsLink = document.querySelector(
-			'a[href="/#guide"][aria-current="page"]',
+		const menu = document.getElementById("mobile-site-nav");
+		const toggle = document.querySelector(
+			'button[aria-label="Toggle navigation menu"]',
 		);
-		expect(docsLink?.textContent).toBe("Docs");
-
-		await click(
-			document.querySelector('button[aria-label="Toggle navigation menu"]'),
-		);
-		expect(mobileNavStates).toEqual([true]);
+		expect(menu?.hasAttribute("hidden")).toBe(true);
+		await click(toggle);
+		expect(menu?.hasAttribute("hidden")).toBe(false);
+		expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+		await click(menu?.querySelector('a[href="/#guide"]') ?? null);
+		expect(menu?.hasAttribute("hidden")).toBe(true);
 
 		await click(
 			document.querySelector('button[aria-label="Switch to light mode"]'),
@@ -379,7 +373,7 @@ describe("web client UI smoke", () => {
 		// These pages carry no hooks, handlers, or browser APIs. Marking any of
 		// them "use client" ships its whole static tree to the browser a second time
 		// as a hydratable chunk — the release notes once re-shipped every week for two
-		// analytics onClicks. The interactive leaves (PageShell, TerminalCodeBlock,
+		// analytics onClicks. The interactive leaves (Header, TerminalCodeBlock,
 		// TrackedDownloadLink) carry their own directives, so nothing here needs one.
 		// Nothing else guards this: re-adding the directive, or inlining `track` or a
 		// hook, silently re-clientises the tree with every other suite still green.
@@ -388,6 +382,7 @@ describe("web client UI smoke", () => {
 			"app/home-client.tsx",
 			"app/blog/releases/page.tsx",
 			"app/blog/page.tsx",
+			"components/shared/page-shell.tsx",
 		]) {
 			const source = readFileSync(relativePath, "utf8");
 			expect(source).not.toMatch(/^\s*["']use client["']/);

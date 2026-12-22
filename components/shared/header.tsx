@@ -2,13 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { trackProductEvent } from "@/lib/analytics/product-analytics";
 import { ThemeToggle } from "./theme-toggle";
 
 interface HeaderProps {
-	currentPage?: "home" | "docs" | undefined;
-	onMobileNavToggle?: (open: boolean) => void;
-	mobileNavOpen?: boolean;
 	/**
 	 * Origin prefixed to internal links. blog.yen.chat passes yen.chat, because
 	 * there "/" is the blog index and other paths only reach yen.chat by redirect.
@@ -16,15 +14,8 @@ interface HeaderProps {
 	siteOrigin?: string | undefined;
 }
 
-export function Header({
-	currentPage = "home",
-	onMobileNavToggle,
-	mobileNavOpen = false,
-	siteOrigin = "",
-}: HeaderProps) {
-	const handleToggle = () => {
-		onMobileNavToggle?.(!mobileNavOpen);
-	};
+export function Header({ siteOrigin = "" }: HeaderProps) {
+	const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
 	return (
 		<>
@@ -53,10 +44,7 @@ export function Header({
 					>
 						<Link
 							href={`${siteOrigin}/#guide`}
-							aria-current={currentPage === "docs" ? "page" : undefined}
-							className={`nav-link ${
-								currentPage === "docs" ? "nav-link-active" : "nav-link-inactive"
-							}`}
+							className="nav-link nav-link-inactive"
 							onClick={() =>
 								trackProductEvent("header_click", { item: "Docs" })
 							}
@@ -91,7 +79,7 @@ export function Header({
 						<ThemeToggle />
 						<button
 							type="button"
-							onClick={handleToggle}
+							onClick={() => setMobileNavOpen(!mobileNavOpen)}
 							className="p-2.5 text-text-primary hover:bg-card-header rounded-md transition focus-ring"
 							aria-label="Toggle navigation menu"
 							aria-expanded={mobileNavOpen}
@@ -137,7 +125,7 @@ export function Header({
 							href={`${siteOrigin}/#guide`}
 							className="mobile-menu-link"
 							onClick={() => {
-								onMobileNavToggle?.(false);
+								setMobileNavOpen(false);
 								trackProductEvent("header_click", {
 									item: "Docs",
 									mobile: true,

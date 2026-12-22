@@ -74,7 +74,7 @@ function Download({ location }: { location: string }) {
 }
 export function HomeClient({ version }: { version: string }) {
 	return (
-		<PageShell currentPage="home">
+		<PageShell>
 			<section className="ph-hero">
 				<div className="ph-wrap ph-hero-grid">
 					<div>
