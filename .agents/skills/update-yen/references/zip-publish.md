@@ -93,7 +93,7 @@ Run these steps of the ordinary release, in this order:
 2. Steps 8a and 8b of `zip-release.md`: write and generate the release notes. Never edit `version.json`: the app holds a copy, and `version.sig` signs it.
 3. Step 8c with RL-05 in the place of RL-04.
 4. Step 8d: the `v<version>: … [deploy]` commit. It holds only the files that Step 7a staged, the 2 release-notes files and the CSP hashes. The app record of Step 5 is already committed.
-5. Steps 9 to 12, with RL-01, RL-02 and RL-03. Run RL-06 after `Vercel=success`.
+5. Steps 9 to 12, with RL-01 and RL-03. Run RL-06 after `Vercel=success`.
 
 Steps D1 to V4, 0b, 1 to 5, 6a and 6c do not run.
 Their work on this app is in the records that PF-08 judges and in the guest records.
@@ -108,7 +108,7 @@ Keep `<files>` and `<release>` until RL-06 passes.
 
 ## Eval Checks
 
-Run PF-01, PF-03 and PF-05 from `zip-preflight.md`, VF-03 from `zip-verify.md`, and RL-01 to RL-03 from `zip-release.md`, plus this table.
+Run PF-01, PF-03 and PF-05 from `zip-preflight.md`, VF-03 from `zip-verify.md`, and RL-01 and RL-03 from `zip-release.md`, plus this table.
 Replace `<files>` and `<release>` with absolute paths.
 
 | Check ID | Description | Command |

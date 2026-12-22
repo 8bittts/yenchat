@@ -71,16 +71,10 @@ Commit message rules:
 - Description summarizes what changed in this release
 - `[deploy]` is required because `/update-yen` always stages `public/stable/*`, which Vercel serves
 
-## Step 9: Verify the GitHub Release Upload
+## Step 9: The Published Image
 
-Confirm the DMG is accessible:
-```bash
-curl -sIL -o /dev/null -w '%{http_code} %{size_download}\n' "$(jq -r .url public/stable/version.json)"
-```
-
-Expected: HTTP 200 after GitHub's redirect to its asset host.
-The DMG must be accessible before pushing, because Sparkle update checks resolve immediately after push.
-On a 404, read `tmp/skill-telemetry/update-yen-publish.out` for upload errors and run Step 6b's `--publish` again with the same folder.
+Nothing to run: `07-upload.sh` read the image and its checksum back from GitHub, and `07-stage-release.sh` refused a version whose published checksum is not the one in `public/stable`.
+When Step 7a reports that the version is not published, read `tmp/skill-telemetry/update-yen-publish.out` for upload errors and run Step 6b's `--publish` again with the same folder.
 Never run the finalizer without `--publish` here, because it makes another image with another digest.
 
 ## Step 10: Push
@@ -96,7 +90,7 @@ Keep the push on its own Bash call: a guard hook refuses any line that carries a
 
 Only push after:
 1. Commit is clean (Step 8)
-2. DMG is accessible (Step 9)
+2. The published image is the one in `public/stable` (Step 7a)
 3. All verification passed (Steps 6-7)
 4. The release commit includes `[deploy]` so Vercel rebuilds `yen.chat/stable/*`
 
@@ -158,7 +152,6 @@ It must not push a second time.
 | Check ID | Description | Command |
 |----------|-------------|---------|
 | RL-01 | The release commit for this version carries the deploy suffix | `v="$(jq -r .version public/stable/version.json)"; git log --extended-regexp --grep="^v${v}: .*\\[deploy\\]$" -1 --format=%s \| /usr/bin/grep -qE "^v${v}: .*\\[deploy\\]$"` (binds the match to `version.json`'s version, so an older release commit cannot satisfy it; the newest match is still read when a commit lands on top, without an early-closing pipe) |
-| RL-02 | DMG served with HTTP 200 | `test "$(curl -sIL -o /dev/null -w '%{http_code}' "$(jq -r .url public/stable/version.json)")" = 200` |
 | RL-03 | Published remote matches local HEAD | `test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main \| awk 'NR == 1 {print $1}')"` |
 | RL-04 | Every required gate passed, in one check | `set -o pipefail; cd $HOME/Documents/yenchat && ( bun run check:full && bunx react-doctor@latest . --verbose --scope changed --base main ) 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-gates.out` |
 
