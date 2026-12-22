@@ -23,10 +23,6 @@ const registry = readRegistry(root).sets;
 
 /** Text a row may hold although it matches a removed name, with its reason. */
 const ALLOWED = new Map([
-	[
-		"WallpaperRetiredYouTubeTests",
-		"the native suite that proves a saved 1.313 wallpaper of the removed source loads as none",
-	],
 	["Cannot locate YEN resources", "the CLI's error, not a command"],
 	["bundle's yen resources folder", "a folder of the bundle, not a command"],
 	[
@@ -82,9 +78,6 @@ describe("the entry-point rows", () => {
 
 	test("the scan finds a removed name in a row", () => {
 		expect(removedNames({ id: "ECL-btop" })).toEqual(["btop"]);
-		expect(
-			removedNames({ id: "ENS-WallpaperRetiredYouTubeTests", file: "x" }),
-		).toEqual([]);
 	});
 });
 
