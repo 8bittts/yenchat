@@ -1,0 +1,149 @@
+// The Sparkle tools sign the feed and read the signing key. A release runs only
+// the tools whose digests `tools/sparkle/VERSION` names, and it stops before it
+// runs any of them. The finalizer's case is in tests/546.
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	appendFileSync,
+	chmodSync,
+	cpSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pinSparkleTools, SPARKLE_TOOLS } from "./fixtures/sparkle-pins";
+
+const repoRoot = join(import.meta.dir, "..");
+const LIBRARY = "scripts/lib/sparkle-tools.sh";
+let root = "";
+const at = (path: string) => join(root, path);
+beforeEach(() => {
+	root = realpathSync(mkdtempSync(join(tmpdir(), "yen-sparkle-")));
+	cpSync(join(repoRoot, "tools/sparkle"), at("tools/sparkle"), {
+		recursive: true,
+	});
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+function check(folder = root) {
+	const r = spawnSync(
+		"/bin/bash",
+		[
+			"-c",
+			'set -e; source "$1"; require_pinned_sparkle_tools "$2"',
+			"_",
+			join(repoRoot, LIBRARY),
+			folder,
+		],
+		{ encoding: "utf8" },
+	);
+	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+function refused(...reasons: string[]) {
+	const r = check();
+	for (const reason of reasons) expect(r.out).toContain(reason);
+	expect(r.out).not.toContain("are the pinned ones");
+	expect(r.status).toBe(1);
+}
+const VERSION = "tools/sparkle/VERSION";
+const editPins = (from: RegExp, to: string) =>
+	writeFileSync(
+		at(VERSION),
+		readFileSync(at(VERSION), "utf8").replace(from, to),
+	);
+
+describe("the pins of the Sparkle tools", () => {
+	test("hold for the tools of this checkout", () => {
+		const r = check(repoRoot);
+		expect(r.out).toContain(
+			`  Sparkle tools are the pinned ones: ${SPARKLE_TOOLS.join(" ")}\n`,
+		);
+		expect(r.status).toBe(0);
+	});
+
+	test.each(SPARKLE_TOOLS)("refuse a changed %s", (name) => {
+		appendFileSync(at(`tools/sparkle/bin/${name}`), "x");
+		refused(`tools/sparkle/bin/${name} is not the pinned one`);
+	});
+
+	test.each(SPARKLE_TOOLS)("refuse a missing %s", (name) => {
+		rmSync(at(`tools/sparkle/bin/${name}`));
+		refused(`tools/sparkle/bin/${name} is missing`);
+	});
+
+	test("refuse a tool that cannot run, and name every fault", () => {
+		chmodSync(at("tools/sparkle/bin/sign_update"), 0o644);
+		rmSync(at("tools/sparkle/bin/BinaryDelta"));
+		refused("bin/sign_update is missing or", "bin/BinaryDelta is missing or");
+	});
+
+	test("refuse a tool without a pin", () => {
+		editPins(/^\w+ +sign_update\n/m, "");
+		refused("tools/sparkle/VERSION has no SHA-256 of sign_update");
+		editPins(/^\w+(?= +generate_keys$)/m, "");
+		refused("tools/sparkle/VERSION has no SHA-256 of generate_keys");
+		rmSync(at(VERSION));
+		refused("tools/sparkle/VERSION has no SHA-256 of BinaryDelta");
+	});
+});
+
+describe("the build of a release", () => {
+	const put = (path: string, text: string) => {
+		mkdirSync(dirname(at(path)), { recursive: true });
+		writeFileSync(at(path), text, { mode: 0o755 });
+	};
+	/** The first phase, up to the vendor gate that follows it. */
+	const preflight = () => {
+		const r = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				'set -e; REPO_ROOT="$1"; BUILD_ONLY=false; SKIP_VENDOR=true; source "$1/scripts/lib/build-release-phases/01-preflight.sh"',
+				"_",
+				root,
+			],
+			{
+				cwd: root,
+				encoding: "utf8",
+				env: { ...process.env, PATH: `${at("bin")}:/usr/bin:/bin` },
+			},
+		);
+		return { status: r.status, out: `${r.stdout}${r.stderr}` };
+	};
+	beforeEach(() => {
+		cpSync(join(repoRoot, "scripts/lib"), at("scripts/lib"), {
+			recursive: true,
+		});
+		for (const name of ["clang", "codesign"]) put(`bin/${name}`, "#!/bin/sh\n");
+		put("bin/xcrun", "#!/bin/sh\necho history\n");
+		put("customizations/validate-environment.sh", "exit 0\n");
+		put("scripts/01-verify-release-target.sh", "exit 0\n");
+		for (const name of SPARKLE_TOOLS)
+			put(
+				`tools/sparkle/bin/${name}`,
+				`#!/bin/sh\necho "${name} $*" >> "${at("calls")}"\n`,
+			);
+		pinSparkleTools(root);
+	});
+
+	test("asks the key tool when the tools are the pinned ones", () => {
+		expect(preflight().out).toContain("Release credentials verified");
+		expect(readFileSync(at("calls"), "utf8")).toBe("generate_keys -p\n");
+	});
+
+	test("stops before it runs a tool that is not the pinned one", () => {
+		appendFileSync(at("tools/sparkle/bin/generate_appcast"), "x");
+		const r = preflight();
+		expect(r.out).toContain("bin/generate_appcast is not the pinned one");
+		expect(r.out).not.toContain("Release credentials verified");
+		expect(r.status).toBe(1);
+		expect(existsSync(at("calls"))).toBe(false);
+	});
+});

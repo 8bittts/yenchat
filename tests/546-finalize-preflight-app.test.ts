@@ -15,6 +15,7 @@ import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
 	cpSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -24,6 +25,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { shell } from "./fixtures/finalizer-release";
+import { pinSparkleTools, SPARKLE_TOOLS } from "./fixtures/sparkle-pins";
 
 setDefaultTimeout(60_000);
 
@@ -131,8 +133,10 @@ beforeEach(() => {
 		0o755,
 	);
 	put("bin/xcrun", "#!/bin/bash\necho history\n", 0o755);
+	for (const name of SPARKLE_TOOLS)
+		put(`tools/sparkle/bin/${name}`, "#!/bin/bash\nexit 9\n", 0o755);
 	put("tools/sparkle/bin/generate_keys", `#!/bin/bash\necho '${KEY}'\n`, 0o755);
-	put("tools/sparkle/bin/sign_update", "#!/bin/bash\nexit 9\n", 0o755);
+	pinSparkleTools(root);
 	// The commit of the pack record holds an older version, so this release is an
 	// ordinary one.
 	git("init", "-q");
@@ -230,7 +234,19 @@ describe("the first finalize phase", () => {
 
 	test("refuses to compare with a key tool that prints nothing", () => {
 		put("tools/sparkle/bin/generate_keys", "#!/bin/bash\nexit 0\n", 0o755);
+		pinSparkleTools(root);
 		refused("SUPublicEDKey is not the public key of the signing key");
+	});
+
+	test("runs no Sparkle tool when one is not the pinned one", () => {
+		const key = `#!/bin/bash\ntouch '${at("ran")}'\necho '${KEY}'\n`;
+		put("tools/sparkle/bin/generate_keys", key, 0o755);
+		pinSparkleTools(root);
+		expect(finalize().status).toBe(0);
+		rmSync(at("ran"));
+		put("tools/sparkle/bin/sign_update", "#!/bin/bash\nexit 8\n", 0o755);
+		refused("tools/sparkle/bin/sign_update is not the pinned one");
+		expect(existsSync(at("ran"))).toBe(false);
 	});
 
 	test.each([

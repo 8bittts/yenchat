@@ -26,6 +26,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { manifestSha256 } from "../../scripts/rebuild/lib/capture-input";
+import { pinSparkleTools } from "./sparkle-pins";
 
 export const repoRoot = join(import.meta.dir, "../..");
 export const APP = "pack/YEN.app";
@@ -119,6 +120,7 @@ esac`,
 esac
 exit 0`,
 	);
+	tool("tools/sparkle/bin/BinaryDelta", "exit 0");
 	tool("tools/sparkle/bin/generate_keys", `echo '${publicKey}'`);
 	put("key.pem", String(keyPem));
 	put(
@@ -312,6 +314,7 @@ export function finalizeAloneWith(
 	env: Record<string, string>,
 	...args: string[]
 ) {
+	pinSparkleTools(root);
 	const r = spawnSync("/bin/bash", [at(FINALIZE), ...args], {
 		cwd: root,
 		encoding: "utf8",
