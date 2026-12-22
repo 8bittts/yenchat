@@ -25,7 +25,6 @@ else
     exit 1
 fi
 
-# Verify SUPublicEDKey preserved after build (zig packaging can corrupt the plist)
 BUILT_PLIST="$BUILT_APP/Contents/Info.plist"
 if [ -f "$BUILT_PLIST" ] && [ -n "$EXPECTED_SUPUBLIC_EDKEY" ]; then
     if ! assert_su_public_ed_key "$BUILT_PLIST" "$EXPECTED_SUPUBLIC_EDKEY" "built app"; then

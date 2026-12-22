@@ -32,18 +32,6 @@ else
     fi
 fi
 
-extract_expected_sparkle_key() {
-    local key_tool="$1"
-    "$key_tool" -p 2>&1 | awk '
-        /OVERVIEW|Usage|Error/ { next }
-        NF {
-            gsub(/[[:space:]]/, "", $0)
-            print
-            exit
-        }
-    '
-}
-
 assert_su_public_ed_key() {
     local plist_path="$1"
     local expected_key="$2"
@@ -61,9 +49,10 @@ assert_su_public_ed_key() {
 }
 
 SPARKLE_KEY_TOOL="$REPO_ROOT/tools/sparkle/bin/generate_keys"
-EXPECTED_SUPUBLIC_EDKEY=""
-if [ -x "$SPARKLE_KEY_TOOL" ]; then
-    EXPECTED_SUPUBLIC_EDKEY=$(extract_expected_sparkle_key "$SPARKLE_KEY_TOOL")
+# Only a Mac that signs releases holds the key; the finalizer requires it.
+if ! EXPECTED_SUPUBLIC_EDKEY=$("$SPARKLE_KEY_TOOL" -p 2>/dev/null); then
+    EXPECTED_SUPUBLIC_EDKEY=""
+    echo "  [WARNING] no Sparkle signing key on this Mac: SUPublicEDKey not compared"
 fi
 
 # Pre-build SUPublicEDKey check (catches key mismatch before 10-min build)
