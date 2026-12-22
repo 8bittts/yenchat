@@ -482,39 +482,10 @@ describe("vendor process guardrails", () => {
 // the failure mode that gets likelier as upstream cadence rises.
 // ---------------------------------------------------------------------------
 describe("unknown-status fail-closed gates", () => {
-	const upstreamLibPath = join(repoRoot, "scripts/lib/upstream.sh");
-	const checkUpstreamPath = join(repoRoot, "scripts/08-check-upstream.sh");
-	const analyzeImpactPath = join(repoRoot, "scripts/09-analyze-impact.sh");
 	const auditLayersPath = join(
 		repoRoot,
 		".agents/skills/update-yen/scripts/verify-audit-layers.sh",
 	);
-
-	test("forge auth header is centralized and used by every API caller", () => {
-		const lib = readFileSync(upstreamLibPath, "utf8");
-		expect(lib).toContain("upstream_auth_header()");
-		expect(lib).toContain("forge_github_auth_header()");
-		// Dispatch through the forge indirection like every other verb.
-		expect(lib).toContain('"forge_${UPSTREAM_FORGE}_auth_header"');
-
-		for (const p of [checkUpstreamPath, analyzeImpactPath]) {
-			expect(readFileSync(p, "utf8")).toContain("upstream_auth_header");
-		}
-	});
-
-	test("08-check-upstream reports UNKNOWN instead of 'up to date' on API failure", () => {
-		const script = readFileSync(checkUpstreamPath, "utf8");
-		// A non-200 must not fall through to the up-to-date branch.
-		expect(script).not.toMatch(
-			/HTTP_CODE" = "403"[\s\S]{0,120}TOTAL_COMMITS=0/,
-		);
-		expect(script).toContain("Upstream: UNKNOWN");
-		// Every UNKNOWN branch exits non-zero.
-		const unknownBranches = [
-			...script.matchAll(/Upstream: UNKNOWN"\n\s*exit 1/g),
-		];
-		expect(unknownBranches.length).toBeGreaterThanOrEqual(3);
-	});
 
 	test("14-vendor counts unknown status separately and fails update mode", () => {
 		const script = readFileSync(vendorScriptPath, "utf8");

@@ -354,18 +354,6 @@ export const SKIPPED: Skipped[] = [
 		"It stages release files in git.",
 	),
 	skip(
-		"08",
-		"scripts/08-check-upstream.sh",
-		"all",
-		"It fetches upstream changes.",
-	),
-	skip(
-		"09",
-		"scripts/09-analyze-impact.sh",
-		"all",
-		"It compares upstream sources with the overlays.",
-	),
-	skip(
 		"10",
 		"scripts/10-update-ghostty.sh",
 		"all",

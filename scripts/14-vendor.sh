@@ -905,7 +905,6 @@ process_binary_vendor() {
 # Type: Source code (tar.gz download, full rebuild)
 # Baseline: yen-terminal/.ghostty-baseline
 # Script: scripts/10-update-ghostty.sh
-# Check: scripts/08-check-upstream.sh
 # ============================================================================
 
 start_vendor_status_prefetches
