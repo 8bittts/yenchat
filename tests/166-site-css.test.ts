@@ -194,3 +194,36 @@ describe("disclosure sign", () => {
 		expect(css).not.toMatch(/details\[open\] \.ph-disclosure/);
 	});
 });
+
+// An SVG drawn as a CSS background is its own document: currentColor there is
+// black, whatever the link's color is, and black does not show on dark ground.
+describe("hover squiggle under links", () => {
+	function squiggle(selector: string): string {
+		const file = ruleBody(selector).match(
+			/--squiggle: url\("(\/[\w-]+\.svg)"\);/,
+		)?.[1];
+		expect(file, `--squiggle in ${selector}`).toBeDefined();
+		return readFileSync(`public${file}`, "utf8");
+	}
+	const stroke = (svg: string) =>
+		svg.match(/stroke='(#[0-9a-f]{6})'/)?.[1] ?? "";
+
+	test("its stroke shows on the ground of each theme and of the header", () => {
+		const paper = resolveColor("var(--ph-paper)");
+		expect(contrast(stroke(squiggle("\t:root")), paper)).toBeGreaterThan(3);
+		for (const dark of [
+			"\t.dark",
+			".ph-site :is(header.bg-background, footer, #mobile-site-nav)",
+		]) {
+			expect(contrast(stroke(squiggle(dark)), footerColor)).toBeGreaterThan(3);
+		}
+	});
+
+	test("it holds still for reduced motion", () => {
+		for (const selector of ["\t:root", "\t.dark"]) {
+			expect(squiggle(selector)).toMatch(
+				/prefers-reduced-motion: reduce\)[^}]*animation: none;/,
+			);
+		}
+	});
+});
