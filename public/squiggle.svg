@@ -18,10 +18,15 @@
 				transform: translateX(0);
 			}
 		}
+		@media (prefers-reduced-motion: reduce) {
+			.squiggle {
+				animation: none;
+			}
+		}
 	</style>
 	<path
 		fill='none'
-		stroke='currentColor'
+		stroke='#275437'
 		stroke-width='1'
 		class='squiggle'
 		d='M0,17.5 c 2.5,0,2.5,-1.5,5,-1.5 s 2.5,1.5,5,1.5'

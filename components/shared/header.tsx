@@ -77,7 +77,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 						<button
 							type="button"
 							onClick={() => setMobileNavOpen(!mobileNavOpen)}
-							className="p-2.5 text-text-primary hover:bg-card-header rounded-md transition focus-ring"
+							className="cursor-pointer p-2.5 text-text-primary hover:bg-card-header rounded-md transition focus-ring"
 							aria-label="Toggle navigation menu"
 							aria-expanded={mobileNavOpen}
 							aria-controls="mobile-site-nav"

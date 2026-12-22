@@ -21,7 +21,7 @@ export function ThemeToggle() {
 			<button
 				type="button"
 				disabled
-				className="p-2.5 rounded-md text-text-muted"
+				className="cursor-pointer p-2.5 rounded-md text-text-muted"
 				aria-label="Toggle theme"
 			>
 				<svg
@@ -54,7 +54,7 @@ export function ThemeToggle() {
 		<button
 			type="button"
 			onClick={handleToggle}
-			className="p-2.5 rounded-md text-text-muted hover:text-text-primary hover:bg-card-header transition-colors focus-ring"
+			className="cursor-pointer p-2.5 rounded-md text-text-muted hover:text-text-primary hover:bg-card-header transition-colors focus-ring"
 			aria-pressed={isDark}
 			aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
 		>

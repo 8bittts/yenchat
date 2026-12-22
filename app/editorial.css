@@ -269,6 +269,7 @@
 	border-top: 2px solid var(--ph-ink);
 	padding-block: 30px;
 	display: grid;
+	justify-items: start;
 	gap: 16px;
 	margin-top: 3rem;
 }
@@ -416,6 +417,14 @@ section.ed-creator > h2 {
 	padding-top: 0;
 }
 
+.ed-night-link:hover,
+.ed-text-link:hover,
+.ed-next a:hover,
+.ed-archive-head a:hover,
+.ed-index a:hover,
+.ed-legal-nav a:hover {
+	text-decoration-thickness: 2px;
+}
 .ed-row a:hover h3,
 .ed-lead a:hover {
 	text-decoration: underline;

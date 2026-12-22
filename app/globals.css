@@ -28,6 +28,7 @@
 
 @layer base {
 	:root {
+		--squiggle: url("/squiggle.svg");
 		/* Site chrome: the header, footer and homepage are always this dark. */
 		--ph-night: #0a110e;
 
@@ -67,6 +68,7 @@
 	   ========================================================================= */
 
 	.dark {
+		--squiggle: url("/squiggle-dark.svg");
 		--background: 136 26% 8%;
 		--foreground: 0 0% 93%;
 
@@ -267,7 +269,7 @@
 	.link-brand:hover {
 		/* Animation exception: keep subtle squiggle underline motion for branded link affordance. */
 		color: hsl(var(--brand-dark));
-		background-image: url("/squiggle.svg");
+		background-image: var(--squiggle);
 		background-repeat: repeat-x;
 		background-position: bottom left;
 		background-origin: content-box;
@@ -285,7 +287,7 @@
 	.nav-link:hover {
 		/* Animation exception: keep subtle squiggle underline motion for interactive navigation feedback. */
 		color: hsl(var(--text-primary));
-		background-image: url("/squiggle.svg");
+		background-image: var(--squiggle);
 		background-repeat: repeat-x;
 		background-position: bottom left;
 		background-origin: content-box;
@@ -407,7 +409,7 @@
 	.mobile-menu-link:hover {
 		/* Animation exception: keep subtle squiggle underline motion for mobile nav hover parity. */
 		color: hsl(var(--brand-dark));
-		background-image: url("/squiggle.svg");
+		background-image: var(--squiggle);
 		background-repeat: repeat-x;
 		background-position: bottom left;
 		background-origin: content-box;
@@ -473,6 +475,10 @@
 	.blog-prose a {
 		color: hsl(var(--brand-dark));
 		@apply underline underline-offset-4;
+	}
+
+	.blog-prose a:hover {
+		text-decoration-thickness: 2px;
 	}
 
 	.blog-prose ul {
@@ -555,6 +561,7 @@
 	--ph-reader-line: #354c3b;
 }
 .ph-site :is(header.bg-background, footer, #mobile-site-nav) {
+	--squiggle: url("/squiggle-dark.svg");
 	--background: 149 26% 5%;
 	--foreground: 130 20% 93%;
 	--text-primary: 130 20% 93%;
@@ -1391,6 +1398,7 @@ details[open] > summary .ph-disclosure:after {
 	font-family: var(--ph-mono);
 	font-size: 12px;
 	color: var(--ph-green);
+	justify-self: start;
 	white-space: nowrap;
 	padding-block: 4px;
 	margin-block: -4px;

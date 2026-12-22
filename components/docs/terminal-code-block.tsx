@@ -59,7 +59,7 @@ export function TerminalCodeBlock({
 				<button
 					type="button"
 					onClick={handleCopy}
-					className="text-xs text-code-text-muted hover:text-code-text transition-colors rounded px-2 py-1"
+					className="cursor-pointer text-xs text-code-text-muted hover:text-code-text transition-colors rounded px-2 py-1"
 					aria-label={status === "idle" ? "Copy code" : label}
 				>
 					{label}
