@@ -36,6 +36,7 @@ struct Display {
     /// Space ids; a full-screen app's Space is negative.
     var spaces: [Int]
     var current: Int
+    var reportsUUID = true
 }
 
 @MainActor enum World {
@@ -45,15 +46,15 @@ struct Display {
             ["id64": NSNumber(value: abs(id)), "type": NSNumber(value: id < 0 ? 4 : 0)]
         }
         return .from(
-            rawEntries: displays.map {
+            rawEntries: displays.filter(\\.reportsUUID).map {
                 ["Display Identifier": $0.name, "Current Space": space($0.current), "Spaces": $0.spaces.map(space)]
             },
-            screensByDisplayIdentifier: Dictionary(uniqueKeysWithValues: displays.map { ($0.name, $0.id) }),
+            screensByDisplayIdentifier: Dictionary(uniqueKeysWithValues: displays.filter(\\.reportsUUID).map { ($0.name, $0.id) }),
             fallbackGlobalSpaceID: UInt64(abs(displays.first?.current ?? 1))
         )
     }
     static let identity = DisplayIdentity(
-        uuid: { id in displays.first { $0.id == id }?.name },
+        uuid: { id in displays.first { $0.id == id && $0.reportsUUID }?.name },
         connectedDisplayID: { name in displays.first { $0.name == name }?.id }
     )
 }
@@ -153,6 +154,8 @@ MainActor.assumeIsolated {
     case "all-replug":
         app.pick("a"); app.show("set")
         app.displays([builtIn]); app.show("unplugged")
+        var nameless = external; nameless.reportsUUID = false
+        app.displays([builtIn, nameless]); app.show("plugged in without a UUID")
         app.displays([builtIn, with(external, id: 6, spaces: [801])]); app.show("plugged in")
         app.quit()
         World.displays = [builtIn]; app.launch(); app.show("launched without it")
@@ -176,6 +179,12 @@ MainActor.assumeIsolated {
         World.displays = [builtIn, other]; app.launch(); app.show("launched with another display")
         app.quit()
         World.displays = [builtIn, with(external, id: 6)]; app.launch(); app.show("launched with the first again")
+    case "no-uuid":
+        app.manager.togglePerDesktop(); app.pick("a"); app.quit()
+        var nameless = with(external, spaces: [40]); nameless.name = "NO-UUID"; nameless.reportsUUID = false
+        World.displays = [builtIn, nameless]; app.launch(); app.show("launched")
+        app.pick("b"); app.manager.toggleMute()
+        app.displays([builtIn, with(external, id: 6)]); app.show("the first display is back")
     case "full-screen":
         app.manager.togglePerDesktop()
         app.pick("a")
@@ -254,6 +263,7 @@ describe("one wallpaper for all desktops", () => {
 		expect(run("all-replug")).toEqual([
 			`set: ${both}`,
 			"unplugged: BUILT-IN=a panels=1",
+			`plugged in without a UUID: ${both}`,
 			`plugged in: ${both}`,
 			"launched without it: BUILT-IN=a panels=1",
 			"connected: EXTERNAL=a BUILT-IN=a panels=2",
@@ -283,6 +293,13 @@ describe("a wallpaper per desktop", () => {
 		expect(run("another-display")).toEqual([
 			"launched with another display: BUILT-IN=a OTHER=none panels=1",
 			`launched with the first again: ${both}`,
+		]);
+	});
+
+	test("is not taken by a display that reports no UUID", () => {
+		expect(run("no-uuid")).toEqual([
+			"launched: BUILT-IN=a NO-UUID=none panels=1",
+			"the first display is back: BUILT-IN=b EXTERNAL=a panels=2",
 		]);
 	});
 
