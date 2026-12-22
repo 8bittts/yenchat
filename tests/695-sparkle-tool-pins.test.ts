@@ -2,7 +2,14 @@
 // the tools whose digests `tools/sparkle/VERSION` names, and it stops before it
 // runs any of them. The finalizer's case is in tests/546.
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
@@ -19,6 +26,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pinSparkleTools, SPARKLE_TOOLS } from "./fixtures/sparkle-pins";
+
+// A case starts a shell for each fault of each tool.
+setDefaultTimeout(60_000);
 
 const repoRoot = join(import.meta.dir, "..");
 const LIBRARY = "scripts/lib/sparkle-tools.sh";
