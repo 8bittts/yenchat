@@ -5,7 +5,7 @@
 ![YEN Terminal](https://yen.chat/doc-images/_yen-0.png)
 
 YEN is a free, open-source, GPU-accelerated terminal for macOS that just works.
-Your panes keep running through quits, crashes and updates, you can talk to any app on your Mac, and nothing needs configuring before it is useful.
+Your panes keep running through quits, crashes and updates, and nothing needs configuring before it is useful.
 It is built on [Ghostty](https://github.com/ghostty-org/ghostty) and released under the [MIT License](LICENSE).
 
 [Download for macOS](https://yen.chat) · [Docs](https://yen.chat/#guide) · [Release notes](https://blog.yen.chat/releases)

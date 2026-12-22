@@ -59,7 +59,7 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 `2.000` ships without the IDE features, and their code is removed on the rebuild branch. [Decisions](00-foundation.md#decisions)
 
 - [ ] `build` Remove the `yen ide` facts from the guest harness: `17-guest-evaluation.ts`, `guest-cli.ts`, `guest-cli-check.ts`, `guest-sessions-plan.ts`, `guest-sessions-parse.ts`, `guest-pane-contracts.ts` and `isolation-data.ts`.
-- [ ] `operator` Pick the README tagline, because Dictation is off until the user turns it on. Propose wording for each other tagline a removal makes inaccurate, and change one only after the pick.
+- [ ] `operator` Propose wording for each tagline a removal makes inaccurate, and change one only after the operator's pick. The README line is picked and changed.
 
 #### 2.000 trim
 
@@ -89,8 +89,6 @@ This work makes YEN worse if a retired row hides a defect in a feature that ship
 - [ ] `build` **Rule on every pending row.** Class it `product`, `release` or `reference` and keep it, or `continuity` or `removed-feature` and retire it.
   Retire by a decision table in the generator that owns the set, never by hand in a row file, and delete a script or test that produces only retired rows.
   Each kept row names the run, the test or the person it waits for.
-- [ ] `build` **Clear `41-entry-coverage.ts`.** Regenerate the entry sets with `40-entry-universe.ts`, and retire the rows of the removed tools, wrappers and commands in the same change, so `tests/194` and `375` pass.
-- [ ] `build` **Remove the harness of removed features.** The web and link phases of `04-capture-runtime.ts` go with their judges.
 - [ ] `build` **Make one command run every guest record.** It runs each guest step of the new candidate in order, keeps the two-reading load gate between runs, stops with the failing step's own words, and can resume.
   `119-guest-tests.ts` refuses its own record because the captured output holds addresses and a host name: strip them at capture.
 - [ ] `build` **Give every native test a lane or delete it.** `rebuild/rows/native-test-dispositions.jsonl` at commit `88690ec8` names 74 cases outside a lane and 32 with a prerequisite.
@@ -107,7 +105,10 @@ After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --
 - [ ] `build` **Prove the command order** from a commit to a build ready to sign, with every record check at zero findings, and write it as a runbook in its owner doc.
 - [ ] `build` **Rehearse the release scripts** up to signing: version sync, path strip, dSYM archive, notices, DMG, appcast and signature steps, each with its failure proved.
 - [ ] `build` Merge `main` into the rebuild branch before the app's inputs freeze, and recheck what it changes.
-- [ ] `signed` Run every declared gate and the native lanes on the final tip, build the candidate, run the release gate, and sign that one build. The operator approved this signing, local only.
+- [ ] `signed` Run every declared gate and the native lanes on the final tip, build the candidate, run the release gate, and sign the build.
+  The operator approved signing, notarizing and signing the update archive with the Sparkle key on 2026-12-21, and a repeat with a new build when a test finds a defect.
+  The approval covers no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
+  Sign only after the native lanes and 2 clean design walks.
 
 #### Runtime weight
 
@@ -117,7 +118,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `build` **Closed pane kept open.** After a pane closes and can no longer be undone, the app can keep that pane's terminal open until more panes open; the closed view stayed first responder and `focusedSurface`.
   Find the cause, prove it with a failing test, and fix it.
 - [ ] `build` **Finish the measurement runner.** `83-app-runtime.ts` lacks scroll throughput with sessions on and with each pane style, and the time from pane start to first prompt in zsh and in bash. Run its `--smoke` once.
-- [ ] `signed` **Measure** the signed build against stock Ghostty and `1.313` in one session, with the `/benchmark` rules: size, launch, idle CPU and wakeups, memory with 1 and 10 panes, key to screen, and scroll throughput.
+- [ ] `signed` **Measure** the signed build against stock Ghostty and `1.313` in one session on a quiet Mac, with every agent paused and the `/benchmark` rules: size, launch, idle CPU and wakeups, memory with 1 and 10 panes, key to screen, and scroll throughput.
   If sessions or the rounded pane clip is the limiter, test a `ReleaseFast` `zmx` and corner covers.
 - [ ] `signed` Prove in the guest session runs that a session's end is detected at once, because the session patch holds the inner tty open between ticks.
 
@@ -127,7 +128,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
   Require that `2.000` launches, opens a pane and is byte-identical to the build that ships, and that a live `1.313` session neither hangs the launch nor blocks it.
   An archive signed with another EdDSA key, and an interrupted download, must leave `1.313` working.
   The update delegate returns the production feed in code, so build no variant with another feed.
-- [ ] `signed` Run it, then a fresh install with no checkout, developer tools or development `PATH`, and an update from an install older than the upgrade floor.
+- [ ] `signed` Run it with the notarized archive and its real Sparkle signature on a feed that only the guest reaches, then a fresh install with no checkout, developer tools or development `PATH`, and an update from an install older than the upgrade floor.
 - [ ] `signed` Confirm in the running app each update state, one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from a written checklist: Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
