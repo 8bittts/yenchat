@@ -1,9 +1,41 @@
 {
 	"commit": "1e604c427cb17c301df493ba185527fc19c8fffc",
-	"lanes": [
-		"native-component-slice",
-		"native-fast"
-	],
+	"host_inputs": "sha256:f6fbe169bcbf9c7a188097d20a250da75c0ef39a725df2b208f939b2a9a99c0c",
+	"lanes": {
+		"native-component-slice": {
+			"others": {},
+			"passed": 170
+		},
+		"native-fast": {
+			"others": {
+				"DictationAudioDeviceTests/bindingWithNoPreferenceLeavesTheEngineOnTheSystemDefault()": {
+					"reason": "Test skipped: Microphone not granted; engine binding needs it and prompting would block the run",
+					"result": "skipped"
+				},
+				"DictationAudioEngineTapConfigurationTests/configurationObserverIsRemovedOnTeardown()": {
+					"reason": "Test skipped: Microphone not granted; engine binding needs it and prompting would block the run",
+					"result": "skipped"
+				},
+				"DictationAudioEngineTapConfigurationTests/installedTapDeliversBuffersInTheInstalledFormat()": {
+					"reason": "Test skipped: Microphone not granted; a running tap needs it and prompting would block the run",
+					"result": "skipped"
+				},
+				"DictationTwoDeviceSwitchTests/bindingSwitchesBetweenTwoDistinctDevices()": {
+					"reason": "Test skipped: Microphone not granted; engine binding needs it and prompting would block the run",
+					"result": "skipped"
+				},
+				"DictationTwoDeviceSwitchTests/disconnectingTheSelectedDeviceFallsBackAndSaysWhy()": {
+					"reason": "Test skipped: Microphone not granted; engine binding needs it and prompting would block the run",
+					"result": "skipped"
+				},
+				"DictationTwoDeviceSwitchTests/formatRemainsUsableAfterSwitchingDevices()": {
+					"reason": "Test skipped: Microphone not granted; engine binding needs it and prompting would block the run",
+					"result": "skipped"
+				}
+			},
+			"passed": 1382
+		}
+	},
 	"suites": {
 		"AgentWorkingDirectoryTests": 10,
 		"AppMenuShortcutControllerTests": 5,
