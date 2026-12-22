@@ -118,11 +118,8 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 
 #### Release rehearsal
 
-- [ ] `build` **Write the update rehearsal.** In a disposable guest: install the released `1.313`, populate it, serve a staging feed by redirecting `yen.chat` inside the guest, then choose Download and Restart to Update.
-  Require that `2.000` launches, opens a pane and is byte-identical to the build that ships, and that a live `1.313` session neither hangs the launch nor blocks it.
-  An archive signed with another EdDSA key, and an interrupted download, must leave `1.313` working.
-  The update delegate returns the production feed in code, so build no variant with another feed.
-- [ ] `signed` Run it with the notarized archive and its real Sparkle signature on a feed that only the guest reaches, then a fresh install with no checkout, developer tools or development `PATH`, and an update from an install older than the upgrade floor.
+- [ ] `signed` Run each [update rehearsal](16-rebuild.md#update-rehearsal) with the notarized archive and its real Sparkle signature: `ur-update`, `ur-controls`, `ur-old` and `ur-fresh`.
+- [ ] `operator` Run `ur-click`, because a person presses the update's button.
 - [ ] `signed` Confirm in the running app each update state, one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.

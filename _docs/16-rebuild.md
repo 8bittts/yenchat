@@ -372,11 +372,38 @@ An identifier that is not plain letters, digits, dots and hyphens gives `com.yen
 
 `103` installs 1.313 on the populated home, launches it until a pane reaches its prompt, quits it, copies the signed candidate over `/Applications/YEN.app`, and launches that.
 It passes when each app opened a pane and quit, the candidate's signature holds, its `+show-config` accepts the 1.313 config, and no crash record appears.
-The copy stands in for Sparkle's download, signature check and relaunch, so the run does not prove how an update reaches the Mac.
+The copy stands in for Sparkle's download, signature check and relaunch, which the [update rehearsal](#update-rehearsal) proves.
 
 ```bash
 bun scripts/rebuild/103-guest-upgrade.ts --run <guest arguments> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/103-guest-upgrade.ts --check
+```
+
+### Update rehearsal
+
+`125` gives the archive that ships to an installed release through that release's own updater, in one clone per run.
+The clone resolves `yen.chat` to itself and trusts a certificate it made, so no build with another feed exists.
+The served feed is the shipped feed with only the address of its files changed.
+
+| Run | Starts from | What it proves |
+|-----|-------------|----------------|
+| `ur-update` | 1.313, populated, with 2 panes and a live session | The update installs, and the app is the shipped bundle byte for byte, opens a pane, runs a command, shows no dialog and quits |
+| `ur-controls` | 1.313 | Another EdDSA key, half an archive, a dropped download and an ended installer each leave 1.313 unchanged and working; the good archive then installs on the same rig |
+| `ur-click` | 1.313 | The same as `ur-update`, with a person at the update's button and Sparkle's own relaunch |
+| `ur-old` | 1.284, older than the floor | The update installs from the full archive and the app runs |
+| `ur-fresh` | No YEN and no developer tools | The shipped image installs and the app runs |
+
+- A script cannot press the button without an Accessibility grant, so the runs without a person set `auto-update = download` in the config, and the update installs at the next quit.
+- `ur-click` prints what the person must do and waits 25 minutes: finish Setup Assistant, choose Check for Updates… and press Install and Relaunch.
+- `--release <dir>` alone judges the release folder on this Mac: the files, sizes, version, minimum system and signatures of `appcast.xml`, against the public key of the app.
+- A run needs the notarized archive, because Gatekeeper must accept the installed app.
+- A run whose step failed writes no record; its markers, logs and pictures stay in the `--work` folder.
+- `--check` compares the records with the digest in `public/stable/version.json`.
+
+```bash
+bun scripts/rebuild/125-guest-rehearsal.ts --release <dir>
+bun scripts/rebuild/125-guest-rehearsal.ts --run <ur-run> --release <dir> <guest arguments>
+bun scripts/rebuild/125-guest-rehearsal.ts --check
 ```
 
 ## State isolation
