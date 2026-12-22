@@ -59,9 +59,6 @@ enum DictationEnablement {
 @MainActor
 final class DictationController: NSObject, NSMenuDelegate {
     static let shared = DictationController()
-#if DEBUG
-    private static var startupLocalServiceIssueOverrideForTesting: (@MainActor () -> LocalServiceIssue?)?
-#endif
 
     /// Whether Launch at Login is enabled — used to keep app alive after last window closes.
     /// Duplicated in SettingsController.launchAtLogin (getter) for SwiftUI binding.
@@ -220,7 +217,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 #if DEBUG
     private var overlayVisibleForTesting = false
     private var overlayTextForTesting: String?
-    private var overlayUpdateCountForTesting = 0
 #endif
 
     enum LocalServiceIssue: Equatable {
@@ -652,16 +648,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         pendingStart
     }
 
-    var testingIsStopping: Bool {
-        isStopping
-    }
-
     var testingPendingInsertionTargetDescriptor: CapturedInsertionTargetDescriptor? {
         pendingStopInsertionTarget?.target?.descriptor
-    }
-
-    var testingPendingInsertionTargetHasFocusedElement: Bool {
-        pendingStopInsertionTarget?.target?.focusedElement != nil
     }
 
     var testingOverlayVisible: Bool {
@@ -674,15 +662,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     var testingOverlayAudioLevel: Float {
         overlay.testingAudioLevel
-    }
-
-    var testingOverlayUpdateCount: Int {
-        overlayUpdateCountForTesting
-    }
-
-    func testingValidatePendingInsertionTarget() -> Bool? {
-        guard let target = pendingStopInsertionTarget?.target else { return nil }
-        return insertionCoordinator.isCapturedInsertionTargetValid(target)
     }
 
     func waitForInsertionQueueDrainForTesting() async {
@@ -1322,7 +1301,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 #if DEBUG
         overlayVisibleForTesting = true
         overlayTextForTesting = text
-        overlayUpdateCountForTesting += 1
 #endif
         guard !suppressInteractiveUI else { return }
         overlay.update(text: text, announceTranscript: announceTranscript)
@@ -1787,12 +1765,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     private func startupLocalServiceIssue() -> LocalServiceIssue? {
-#if DEBUG
-        if let override = Self.startupLocalServiceIssueOverrideForTesting {
-            return override()
-        }
-#endif
-        return Self.mapRecognizerErrorToLocalServiceIssue(recognizer.startupIssue())
+        Self.mapRecognizerErrorToLocalServiceIssue(recognizer.startupIssue())
     }
 
     var currentLocalServiceIssue: LocalServiceIssue? {
@@ -1835,12 +1808,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
 #if DEBUG
-    static func _testSetStartupLocalServiceIssueOverride(
-        _ override: (@MainActor () -> LocalServiceIssue?)?
-    ) {
-        startupLocalServiceIssueOverrideForTesting = override
-    }
-
     func _testResetLocalServiceIssueState() {
         localServiceIssue = nil
         cachedStartupLocalServiceIssue = nil
