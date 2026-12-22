@@ -46,9 +46,7 @@ struct TerminalClipboardImagePasteboardTests {
             #expect(pasteboard.getOpinionatedStringContents() == "hello world")
         }
         try withPasteboard { pasteboard in
-            let item = NSPasteboardItem()
-            item.setPropertyList("file:///no/such/picture.png", forType: .fileURL)
-            pasteboard.writeObjects([item])
+            pasteboard.writeObjects([URL(fileURLWithPath: "/no/such/picture.png") as NSURL])
             pasteboard.setData(try picture().png, forType: .png)
 
             let path = try #require(pasteboard.getOpinionatedStringContents())
