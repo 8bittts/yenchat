@@ -39,7 +39,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 
 					{/* Desktop navigation */}
 					<nav
-						className="hidden md:flex gap-6 items-center"
+						className="hidden md:flex gap-6 items-center -mr-2.5"
 						aria-label="Primary navigation"
 					>
 						<Link
@@ -70,7 +70,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 
 					{/* Mobile navigation */}
 					<nav
-						className="md:hidden flex items-center gap-2"
+						className="md:hidden flex items-center gap-2 -mr-2.5"
 						aria-label="Mobile primary navigation"
 					>
 						<ThemeToggle />

@@ -280,7 +280,6 @@
 		@apply text-sm transition rounded px-2 py-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2;
 		--tw-ring-color: hsl(var(--ring));
 		--tw-ring-offset-color: hsl(var(--background));
-		padding-bottom: 0.125rem;
 	}
 
 	.nav-link:hover {
@@ -291,7 +290,6 @@
 		background-position: bottom left;
 		background-origin: content-box;
 		background-size: 5px 0.5rem;
-		padding-bottom: 0.125rem;
 	}
 
 	/* ---------------------------------------------------------------------------

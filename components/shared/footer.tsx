@@ -17,7 +17,7 @@ export function Footer({ siteOrigin = "" }: FooterProps) {
 			<div className="container-page flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
 				{/* Navigation links */}
 				<nav
-					className="flex flex-wrap items-center gap-3 md:gap-6"
+					className="-ml-2 flex flex-wrap items-center gap-3 md:gap-6"
 					aria-label="Footer navigation"
 				>
 					<a
