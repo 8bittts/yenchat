@@ -1,7 +1,6 @@
 {
 	"decisions": {
-		"adopt": 1232,
-		"opted-out": 38
+		"opted-out": 60
 	},
 	"per_surface": {
 		"app-intent": {
@@ -36,10 +35,10 @@
 		},
 		"config": {
 			"branded": 1,
-			"changes": 4,
+			"changes": 5,
 			"ghostty": 214,
 			"hides": 0,
-			"identical": 209,
+			"identical": 208,
 			"lacks": 0,
 			"yen": 214,
 			"yen-only": 0
@@ -48,20 +47,20 @@
 			"branded": 0,
 			"changes": 0,
 			"ghostty": 65,
-			"hides": 5,
-			"identical": 60,
+			"hides": 6,
+			"identical": 59,
 			"lacks": 0,
 			"yen": 65,
 			"yen-only": 0
 		},
 		"default-keybind": {
 			"branded": 0,
-			"changes": 21,
+			"changes": 20,
 			"ghostty": 93,
 			"hides": 0,
 			"identical": 89,
 			"lacks": 2,
-			"yen": 110,
+			"yen": 109,
 			"yen-only": 0
 		},
 		"keybind-action": {
@@ -76,45 +75,45 @@
 		},
 		"menu": {
 			"branded": 1,
-			"changes": 6,
+			"changes": 17,
 			"ghostty": 88,
 			"hides": 0,
-			"identical": 80,
-			"lacks": 1,
-			"yen": 91,
-			"yen-only": 4
+			"identical": 66,
+			"lacks": 4,
+			"yen": 90,
+			"yen-only": 6
 		},
 		"palette": {
 			"branded": 1,
 			"changes": 0,
 			"ghostty": 98,
 			"hides": 0,
-			"identical": 97,
-			"lacks": 0,
-			"yen": 111,
-			"yen-only": 13
+			"identical": 96,
+			"lacks": 1,
+			"yen": 107,
+			"yen-only": 10
 		},
 		"theme": {
 			"branded": 0,
 			"changes": 0,
 			"ghostty": 1243,
 			"hides": 0,
-			"identical": 17,
-			"lacks": 1226,
-			"yen": 20,
+			"identical": 1243,
+			"lacks": 0,
+			"yen": 1246,
 			"yen-only": 3
 		}
 	},
-	"rows": 1270,
+	"rows": 60,
 	"schema": 1,
 	"totals": {
 		"branded": 3,
-		"changes": 33,
+		"changes": 44,
 		"ghostty": 2114,
-		"hides": 8,
-		"identical": 860,
-		"lacks": 1229,
-		"yen": 924,
-		"yen-only": 20
+		"hides": 9,
+		"identical": 2069,
+		"lacks": 7,
+		"yen": 2144,
+		"yen-only": 19
 	}
 }

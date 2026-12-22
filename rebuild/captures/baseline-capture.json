@@ -48,24 +48,31 @@
 			"version": "{app} 1.4.1-dev+0000000"
 		}
 	},
-	"schema": 1,
+	"schema": 2,
 	"sets": {
 		"rebuild/rows/baseline-ghostty.jsonl": "b1c96baf43b5c32681072dd8c1bcf886a3e807996e9e4a34c5236962a3545c9a",
-		"rebuild/rows/baseline-yen.jsonl": "286e963558b57a25bc896329692791328eefa357dcd7ce4acd2736ff47faf94e"
+		"rebuild/rows/baseline-yen.jsonl": "4b5d86ff6ecb440a90c86645ab4eb93584bcf804421701e560ed2e4e4be97507"
 	},
 	"yen": {
-		"build": "Contents of the verified release DMG",
+		"build": "A build of the tracked host of this checkout",
 		"counts": {
 			"app-intent": 165,
 			"applescript": 40,
 			"cli": 19,
 			"config": 214,
 			"config-value": 65,
-			"default-keybind": 110,
+			"default-keybind": 109,
 			"keybind-action": 89,
-			"menu": 91,
-			"palette": 111,
-			"theme": 20
+			"menu": 90,
+			"palette": 107,
+			"theme": 1246
+		},
+		"inputs": {
+			"app_intents": "7a7c17bcb4e40aa0f35274594b11b437553f48fb7290fefd3b3134b28c01ba11",
+			"engine": "engine-9564c9eda70c-630c7d3b84e97031",
+			"main_menu": "7cfc6afe26237e401dc3c28fa25502b34a7bde5d0793a43cc35bc42f88d789ff",
+			"scripting_dictionary": "6f0d5444ed17f7c4370c55f1e96d0cd5401598c60392a3e70b8b1c4aa023a8e1",
+			"version": "2.000"
 		},
 		"receipts": {
 			"+help": {
@@ -85,13 +92,13 @@
 			},
 			"+list-themes --plain": {
 				"exit": 0,
-				"lines": 20,
-				"sha256": "f2b65a45ff10d7b8dc29e1f3f624ebbd1ccab22921e5ca2f8c6a763b0050d509"
+				"lines": 1246,
+				"sha256": "89c1b72a17c7446c2d7a7470eb36f2b5074907cdbdc1c986dfded97b5df00532"
 			},
 			"+show-config --default --docs (YEN_CLI_SUPPORT_ACTIONS)": {
 				"exit": 0,
-				"lines": 4363,
-				"sha256": "9f781df41fb14e8d49ca23f68335147d4faa56f479de758fb78f2cd467cc9796"
+				"lines": 4365,
+				"sha256": "a0f919ff9756e2b8f7a74cdc578fd6d33a76261ab954f40d92b1596517bb0f9b"
 			},
 			"+version": {
 				"exit": 0,
