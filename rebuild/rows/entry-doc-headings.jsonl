@@ -109,6 +109,7 @@
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Speech Recognition permission","id":"EDH-11-speech-to-text.speech-recognition-permission","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"`SpeechAnalyzer` finalization","id":"EDH-11-speech-to-text.speechanalyzer-finalization","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Startup guards","id":"EDH-11-speech-to-text.startup-guards","kind":"lead","owner":"_docs/11-speech-to-text.md"}
+{"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"The microphone opens off the main thread","id":"EDH-11-speech-to-text.the-microphone-opens-off-the-main-thread","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Translate-on-Dictate","id":"EDH-11-speech-to-text.translate-on-dictate","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Troubleshooting","id":"EDH-11-speech-to-text.troubleshooting","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Turning It On","id":"EDH-11-speech-to-text.turning-it-on","kind":"h2","owner":"_docs/11-speech-to-text.md"}

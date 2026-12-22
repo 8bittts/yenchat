@@ -23,4 +23,5 @@
 {"evidence":"source-inspected","file":"scripts/manual/37-check-token-panel-position.swift","id":"EMC-37-check-token-panel-position.swift","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/38-check-update-menu.sh","id":"EMC-38-check-update-menu.sh","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/39-build-app-icns.sh","id":"EMC-39-build-app-icns.sh","owner":"_docs/09-quality.md"}
+{"evidence":"source-inspected","file":"scripts/manual/40-check-app-intents.swift","id":"EMC-40-check-app-intents.swift","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/native/source-fixtures.py","id":"EMC-source-fixtures.py","owner":"_docs/09-quality.md"}
