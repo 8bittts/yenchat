@@ -17,10 +17,8 @@ import WEEK_COPY from "@/content/blog/weeks.json";
 import {
 	accessibleArticleHtml,
 	BLOG_URL,
-	type BlogHeading,
 	type BlogImage,
 	type BlogPost,
-	getBlogHeadings,
 	getBlogPosts,
 } from "@/lib/blog";
 import {
@@ -210,9 +208,9 @@ export function weekKindLabel(week: BlogWeek): string {
 }
 
 /** "11 builds through v1.284", or a plain note for a week with no build. */
-export function describeWeekBuilds(week: BlogWeek): string {
-	if (!week.release) return "No build shipped this week";
-	const { builds, latestVersion } = week.release;
+export function describeWeekBuilds(release: ReleaseWeek | null): string {
+	if (!release) return "No build shipped this week";
+	const { builds, latestVersion } = release;
 	return `${builds} ${builds === 1 ? "build" : "builds"} through v${latestVersion}`;
 }
 
@@ -220,7 +218,6 @@ export interface RenderedNote {
 	post: BlogPost;
 	/** The note's markup, ready to render inside its issue. */
 	html: string;
-	headings: BlogHeading[];
 }
 
 /** A note's address: its issue, at the note's anchor. */
@@ -230,15 +227,11 @@ export function blogNoteHref(post: BlogPost): string | null {
 }
 
 /**
- * Notes as they render inside one issue. Each note's headings start at
- * `firstLevel`, a heading id that an earlier note on the page already uses
- * gets the note's slug as a prefix (its in-note links follow), and a link to
- * another note points at that note inside its own issue.
+ * Notes as they render inside one issue. A heading id that an earlier note on
+ * the page already uses gets the note's slug as a prefix (its in-note links
+ * follow), and a link to another note points at that note inside its own issue.
  */
-export function renderWeekNotes(
-	notes: readonly BlogPost[],
-	firstLevel: number,
-): RenderedNote[] {
+export function renderWeekNotes(notes: readonly BlogPost[]): RenderedNote[] {
 	const used = new Set<string>(notes.map((post) => post.slug));
 	return notes.map((post) => {
 		let html = post.html;
@@ -260,7 +253,6 @@ export function renderWeekNotes(
 			const href = target ? blogNoteHref(target) : null;
 			return href ? `href="${href}"` : link;
 		});
-		html = accessibleArticleHtml(html, firstLevel);
-		return { post, html, headings: getBlogHeadings(html) };
+		return { post, html: accessibleArticleHtml(html) };
 	});
 }

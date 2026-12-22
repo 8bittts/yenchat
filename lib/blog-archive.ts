@@ -52,9 +52,3 @@ export function getArchiveByMonth(): ArchiveMonth[] {
 		};
 	});
 }
-
-/** "10 builds through v1.268" */
-export function describeReleaseWeek(week: ReleaseWeek): string {
-	const builds = `${week.builds} ${week.builds === 1 ? "build" : "builds"}`;
-	return `${builds} through v${week.latestVersion}`;
-}

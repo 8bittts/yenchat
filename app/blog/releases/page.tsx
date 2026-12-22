@@ -4,13 +4,10 @@ import { DocSection } from "@/components/docs/doc-section";
 import { PageShell } from "@/components/shared/page-shell";
 import { TrackedDownloadLink } from "@/components/shared/tracked-download-link";
 import { BLOG_TITLE, BLOG_URL } from "@/lib/blog";
-import {
-	describeReleaseWeek,
-	RELEASES_PATH,
-	releaseWeekId,
-} from "@/lib/blog-archive";
+import { RELEASES_PATH, releaseWeekId } from "@/lib/blog-archive";
 import {
 	addDays,
+	describeWeekBuilds,
 	getBlogWeekForRelease,
 	weekKindLabel,
 } from "@/lib/blog-weeks";
@@ -90,7 +87,7 @@ export default function ReleaseNotesPage() {
 								id={releaseWeekId(week)}
 								title={week.label}
 							>
-								<p className="ed-label">{describeReleaseWeek(week)}</p>
+								<p className="ed-label">{describeWeekBuilds(week)}</p>
 								{/* Weekly stories are authored as blank-line-separated paragraphs in
 						    lib/release-notes/release-notes-copy.ts so a long week reads as a
 						    few short beats. See _docs/10-gtm.md → "Release Notes". */}

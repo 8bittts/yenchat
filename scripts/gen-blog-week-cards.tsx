@@ -94,7 +94,7 @@ async function main(): Promise<void> {
 					}}
 				>
 					<span>{week.label}</span>
-					<span>{describeWeekBuilds(week)}</span>
+					<span>{describeWeekBuilds(week.release)}</span>
 				</div>
 			</div>,
 			WEEK_CARD_SIZE,

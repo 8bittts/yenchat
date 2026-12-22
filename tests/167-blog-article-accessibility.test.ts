@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
-import { getBlogHeadings } from "@/lib/blog";
 import { getBlogWeeks, renderWeekNotes } from "@/lib/blog-weeks";
 
 // Notes render inside a weekly issue: issue h1 > section h2 > note title h3,
@@ -12,7 +11,7 @@ import { getBlogWeeks, renderWeekNotes } from "@/lib/blog-weeks";
 const NOTE_FIRST_LEVEL = 4;
 const issues = getBlogWeeks().map((week) => ({
 	week,
-	notes: renderWeekNotes([...week.features, ...week.notes], NOTE_FIRST_LEVEL),
+	notes: renderWeekNotes([...week.features, ...week.notes]),
 }));
 const notes = issues.flatMap((issue) => issue.notes);
 
@@ -101,15 +100,6 @@ describe("blog issue accessibility", () => {
 					expect(ids, `${note.post.slug} -> #${target}`).toContain(target);
 				}
 			}
-		}
-	});
-
-	test("section index still lists every h2 and h3 anchor of a note", () => {
-		for (const note of notes) {
-			const anchors = articleBody(note.html).querySelectorAll(
-				"h2[id], h3[id]",
-			).length;
-			expect(getBlogHeadings(note.html).length, note.post.slug).toBe(anchors);
 		}
 	});
 });

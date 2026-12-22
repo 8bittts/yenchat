@@ -43,8 +43,8 @@ function WeekRow({ week }: { week: BlogWeek }) {
 					<p>{week.deck}</p>
 					<p className="ed-row-meta">
 						{personal
-							? `${week.notes.length} ${week.notes.length === 1 ? "note" : "notes"} from the creator · ${describeWeekBuilds(week)}`
-							: describeWeekBuilds(week)}
+							? `${week.notes.length} ${week.notes.length === 1 ? "note" : "notes"} from the creator · ${describeWeekBuilds(week.release)}`
+							: describeWeekBuilds(week.release)}
 					</p>
 				</div>
 				<span aria-hidden="true">↗</span>

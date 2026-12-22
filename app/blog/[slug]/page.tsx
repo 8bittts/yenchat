@@ -38,7 +38,7 @@ export async function generateMetadata({
 	if (!week) return {};
 	const metadata = buildPublicPageMetadata({
 		title: `${week.title} — ${BLOG_TITLE}`,
-		description: `${week.deck} ${weekKindLabel(week)}, ${week.label.replace(/^Week/, "week")}: ${describeWeekBuilds(week).toLowerCase()}.`,
+		description: `${week.deck} ${weekKindLabel(week)}, ${week.label.replace(/^Week/, "week")}: ${describeWeekBuilds(week.release).toLowerCase()}.`,
 		url: blogWeekUrl(week),
 		imageAlt: week.imageAlt,
 		image: {
@@ -92,8 +92,8 @@ export default async function BlogWeekPage({ params }: BlogWeekRouteProps) {
 	if (!week) notFound();
 	const { newer, older } = getAdjacentBlogWeeks(week.slug);
 	// Issue h1 > section h2 > note h3 > the note's own headings from h4.
-	const features = renderWeekNotes(week.features, 4);
-	const notes = renderWeekNotes(week.notes, 4);
+	const features = renderWeekNotes(week.features);
+	const notes = renderWeekNotes(week.notes);
 	const personal = week.kind === "personal";
 	return (
 		<PageShell siteOrigin={SITE_URL} mainClassName="ed-page">
@@ -147,7 +147,7 @@ export default async function BlogWeekPage({ params }: BlogWeekRouteProps) {
 							aria-labelledby={`${TECHNICAL_UPDATES_ID}-title`}
 						>
 							<h2 id={`${TECHNICAL_UPDATES_ID}-title`}>Technical updates</h2>
-							<p className="ed-label">{describeWeekBuilds(week)}</p>
+							<p className="ed-label">{describeWeekBuilds(week.release)}</p>
 							{week.release ? (
 								<div className="blog-prose">
 									{week.release.summary.split("\n\n").map((paragraph) => (

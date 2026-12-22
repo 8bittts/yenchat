@@ -20,8 +20,6 @@ import HISTORY from "@/content/blog/history.json";
 export const BLOG_URL = "https://blog.yen.chat";
 export const BLOG_TITLE = "Digital Onigiri";
 export const BLOG_DESCRIPTION = "On Building YEN: A Terminal App";
-/** Public path of the post media in `public/blog-media/`. */
-export const BLOG_MEDIA_PATH = "/blog-media/";
 
 const POSTS_DIR = path.join(process.cwd(), "content", "blog", "posts");
 
@@ -54,11 +52,6 @@ export interface BlogPost {
 	html: string;
 }
 
-export interface BlogHeading {
-	id: string;
-	title: string;
-}
-
 /**
  * The label of a note about something YEN 2.000 does not have, or null.
  * `content/blog/history.json` names what is missing; the note itself stays as
@@ -75,21 +68,22 @@ let cachedPosts: readonly BlogPost[] | null = null;
 
 const FULL_SIZE_IMAGE_LABEL = "Open full-size image";
 
+/** A note's first heading level: it sits under its own h3 title in an issue. */
+const NOTE_FIRST_LEVEL = 4;
+
 /**
  * Imported Substack markup needs three accessibility repairs before render:
  * image links whose image has empty alt text get a name, headings get an
- * aria-level so the note's outline starts at `firstLevel` and never skips,
+ * aria-level so the note's outline starts below its title and never skips,
  * and code blocks become focusable so keyboard users can scroll them.
- * A note sits under its own title inside a weekly issue, so the issue page
- * passes the level below that title. The visual tags stay the same, so the
- * article styles do not change.
+ * The visual tags stay the same, so the article styles do not change.
  */
-export function accessibleArticleHtml(html: string, firstLevel = 2): string {
+export function accessibleArticleHtml(html: string): string {
 	const levels = [...html.matchAll(/<h([1-6])\b/g)].map((match) =>
 		Number(match[1]),
 	);
 	const ranks = [...new Set(levels)].sort((a, b) => a - b);
-	let previous = firstLevel - 1;
+	let previous = NOTE_FIRST_LEVEL - 1;
 	return html
 		.replace(/<pre>/g, '<pre tabindex="0">')
 		.replace(
@@ -98,7 +92,7 @@ export function accessibleArticleHtml(html: string, firstLevel = 2): string {
 		)
 		.replace(/<h([1-6])\b/g, (tag, level: string) => {
 			const outline = Math.min(
-				ranks.indexOf(Number(level)) + firstLevel,
+				ranks.indexOf(Number(level)) + NOTE_FIRST_LEVEL,
 				previous + 1,
 			);
 			previous = outline;
@@ -108,7 +102,7 @@ export function accessibleArticleHtml(html: string, firstLevel = 2): string {
 
 /**
  * Every note, newest first, with its stored markup. Pages render a note
- * through `accessibleArticleHtml` at the level it sits under.
+ * through `accessibleArticleHtml`.
  */
 export function getBlogPosts(): readonly BlogPost[] {
 	if (!cachedPosts) {
@@ -131,21 +125,4 @@ export function getBlogPost(slug: string): BlogPost | null {
 
 export function formatBlogDate(iso: string): string {
 	return DATE_LABEL.format(new Date(iso));
-}
-
-/** The h2/h3 section anchors the importer added to a note's markup. */
-export function getBlogHeadings(html: string): BlogHeading[] {
-	return [
-		...html.matchAll(/<h[23]\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h[23]>/g),
-	].map((match) => ({
-		id: match[1] ?? "",
-		title: (match[2] ?? "")
-			.replace(/<[^>]+>/g, "")
-			.replace(/&amp;/g, "&")
-			.replace(/&lt;/g, "<")
-			.replace(/&gt;/g, ">")
-			.replace(/&quot;/g, '"')
-			.replace(/&#39;/g, "'")
-			.trim(),
-	}));
 }

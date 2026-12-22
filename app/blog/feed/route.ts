@@ -47,7 +47,7 @@ function issueHtml(week: BlogWeek): string {
 	const notes = (title: string, posts: BlogWeek["notes"]) =>
 		posts.length === 0
 			? ""
-			: `<h2>${title}</h2>${renderWeekNotes(posts, 4)
+			: `<h2>${title}</h2>${renderWeekNotes(posts)
 					.map((note) => {
 						const history = getHistoryLabel(note.post);
 						return `<h3 id="${note.post.slug}">${escapeXml(note.post.title)}</h3>${history ? `<p>${escapeXml(history)}</p>` : ""}${note.html}`;

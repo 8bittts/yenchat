@@ -7,12 +7,7 @@ import { GET } from "@/app/blog/feed/route";
 import HISTORY from "@/content/blog/history.json";
 import BLOG_SLUGS from "@/content/blog/slugs.json";
 import WEEK_COPY from "@/content/blog/weeks.json";
-import {
-	BLOG_MEDIA_PATH,
-	getBlogHeadings,
-	getBlogPosts,
-	getHistoryLabel,
-} from "@/lib/blog";
+import { getBlogPosts, getHistoryLabel } from "@/lib/blog";
 import { getArchiveByMonth } from "@/lib/blog-archive";
 import {
 	blogNoteHref,
@@ -30,6 +25,8 @@ import { findRemoved } from "./fixtures/removed-names";
 
 // The Substack export of blog.yen.chat held 53 published posts; every one must stay on the blog.
 const ARCHIVED_POST_COUNT = 53;
+/** Public path of the post media in `public/blog-media/`. */
+const BLOG_MEDIA_PATH = "/blog-media/";
 
 const posts = getBlogPosts();
 const weeks = getBlogWeeks();
@@ -216,7 +213,7 @@ describe("blog.yen.chat archive", () => {
 		}
 	});
 
-	test("links neighbor issues and exposes note section headings", () => {
+	test("links neighbor issues", () => {
 		const [first, second, third] = weeks;
 		if (!first || !second || !third) throw new Error("archive too small");
 		expect(getAdjacentBlogWeeks(second.slug)).toEqual({
@@ -224,8 +221,6 @@ describe("blog.yen.chat archive", () => {
 			older: third,
 		});
 		expect(getAdjacentBlogWeeks(first.slug).newer).toBeNull();
-		const skills = posts.find((post) => post.slug === "skills");
-		expect(skills && getBlogHeadings(skills.html).length).toBeGreaterThan(0);
 	});
 
 	test("no issue or note slug collides with a blog page route", () => {
