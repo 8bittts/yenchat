@@ -620,6 +620,7 @@ test("the preview benchmark measures the plain preview that ships", () => {
 			env: {
 				ARCHIVE_ENTRIES: "3",
 				HOME: dir,
+				NODE_ENV: "test",
 				PATH: process.env.PATH,
 				PDF_FIXTURE: fixture,
 				SVG_FIXTURE_COMPLEX: fixture,

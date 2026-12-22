@@ -302,6 +302,7 @@ describe("the AppleScript verifier leaves the user's settings as they were", () 
 				encoding: "utf8",
 				env: {
 					HOME: home,
+					NODE_ENV: "test",
 					PATH: "/usr/bin:/bin",
 					TMPDIR: join(dir, "tmp"),
 				},
