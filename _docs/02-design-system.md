@@ -175,6 +175,10 @@ Code examples use `TerminalCodeBlock` (`wrap` for prose-style blocks); framed ta
 The product manual uses `text-body` for paragraphs, lists, tables, and disclosure summaries; subsection headings use semantic `h3` elements with `text-heading-sm`.
 Do not shrink ordinary instructions or use muted text as a second body style.
 `inline-code-brand` inherits its surrounding font size; code blocks retain their shared monospace treatment.
+It keeps its label on one line, so a flag never splits after its dashes; a label longer than a phone's line also takes `whitespace-normal`.
+`TerminalCodeBlock` with `showPrompt` puts a prompt on every line, so one line holds one command.
+Blocks in a manual chapter sit 24 px apart (`space-y-6`), and a subheading sits 12 px above its text (`mb-3`); a block sets no other margin of its own.
+Every picture in the manual takes `media-border`.
 
 Phosphor uses the responsive `ph-wrap` width for the hero, demos, field guide, and release log.
 Policy and journal indexes use native disclosures and fragment links that work before hydration.
@@ -184,10 +188,14 @@ Policy and journal indexes use native disclosures and fragment links that work b
 - Tailwind v4 utilities only, no shadcn, no inline styles, no `!important`-style overrides.
 - Use type tokens (`text-heading-md`), never raw `text-2xl font-bold`.
 - No developer language on public pages ("scaffold", "MVP", "v1").
+- Keyboard focus shows on every control: `main` gives each one a shared outline, a filled button's ring takes `--ph-focus`, and a scroll region draws its ring inside its edge.
+- A link or control outside running text is at least 24 px high and wide, by padding with an equal negative margin or by an `::after` hit area, so the layout does not move.
+- An SVG background cannot read the link's color, so the hover squiggle has one file per ground, named by `--squiggle`.
 - Breakpoints are Tailwind defaults (`sm` 640, `md` 768, `lg` 1024), mobile first; the component classes also use their own media queries at 639, 700, 850 and 900 pixels.
 
 The homepage uses a fixed dark surround for the phosphor monitor and terminal previews.
-The split preview (`SplitDemo` in `components/home/workspace-demos.tsx`) draws the app's Spark and Aura on its focused pane: stacked SVG strokes that share one head, and a pulsing glow on the pane slot.
+The split preview (`SplitDemo` in `components/home/workspace-demos.tsx`) draws the app's Spark and Aura on its focused pane: stacked SVG strokes that share one head, and a pulsing glow.
+The glow's outer half sits on the pane slot and its inner half under the outline, so an aura color never tints the outline, as in the app.
 Both animations sit inside the `prefers-reduced-motion: no-preference` block, so reduced motion hides the spark and holds the glow, as the app does.
 The spark follows the app's color rule: white has too little contrast on the pale green outline, so it uses the outline color deepened toward black.
 Compact keeps the grid's padding and gap and grows each pane into the gutter by the same amount it pads its content, so switching styles never moves the page or the pane text.
