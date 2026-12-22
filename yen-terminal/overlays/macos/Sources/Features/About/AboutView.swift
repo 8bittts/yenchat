@@ -98,9 +98,3 @@ private struct AboutMonitorIcon: View {
         }
     }
 }
-
-struct AboutView_Previews: PreviewProvider {
-    static var previews: some View {
-        AboutView()
-    }
-}

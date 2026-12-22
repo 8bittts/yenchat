@@ -51,8 +51,6 @@ final class AboutController: NSWindowController, NSWindowDelegate {
         }
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.titlebarAppearsTransparent = false
-        window.isMovableByWindowBackground = false
 
         self.window = window
     }
