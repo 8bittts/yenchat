@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
 	getVersionFilename,
 	isValidReleaseVersion,
@@ -15,6 +18,32 @@ function runBash(script: string) {
 }
 
 describe("release version helpers", () => {
+	test("a version.json without the key, or without JSON, fails", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-version-json-"));
+		const file = join(dir, "version.json");
+		const read = (text: string, key: string) => {
+			writeFileSync(file, text);
+			return runBash(
+				`source scripts/lib/version-utils.sh; get_version_json_string "${file}" ${key}`,
+			);
+		};
+		try {
+			const good = read(
+				'{ "version": "1.001", "notes": "A \\"B\\" c" }',
+				"notes",
+			);
+			expect([good.status, good.stdout]).toEqual([0, 'A "B" c\n']);
+			for (const text of ['{ "version": "1.001" }', '{ "notes": null }', "{"]) {
+				const bad = read(text, "notes");
+				expect(bad.status, text).not.toBe(0);
+				expect(bad.stdout, text).toBe("");
+				expect(bad.stderr, text).toContain("notes");
+			}
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	test("derive monotonic build numbers, filenames, and semver across 0.999 -> 1.000 -> 1.001", () => {
 		const result = runBash(`
 			source scripts/lib/version-utils.sh
