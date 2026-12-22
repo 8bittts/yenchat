@@ -215,6 +215,38 @@ describe("a phase that returns early", () => {
 	});
 });
 
+/** The run kept its files, and its last lines name the run that ends the release. */
+function endsWithKeptFiles(out: string) {
+	expect(out).toContain("End the release with: finalize-build.sh --app");
+	const kept = /--publish (\S+)/.exec(out)?.[1] ?? "";
+	tool("scripts/05-detect-failures.sh", GATE_05);
+	const again = finalize("--publish", kept);
+	expect(again.status, again.out).toBe(0);
+	expect(Object.keys(contents("public/stable"))).toContain(DELTA);
+}
+
+test.each([
+	["gives no digest", `printf '%s null\\n' yen-9001.dmg; exit 0`],
+	["gives no answer", 'echo "HTTP 502" >&2; exit 1'],
+])("GitHub %s after the image upload: the run names the way out", (_, body) => {
+	const gh = readFileSync(at("bin/gh"), "utf8");
+	const view = '[ ! -d "$G/assets" ] || {';
+	expect(gh).toContain(view);
+	put(
+		"bin/gh",
+		gh.replace(
+			view,
+			`[ ! -f "$G/assets/yen-9001.dmg" ] || { ${body}; }; ${view}`,
+		),
+		0o755,
+	);
+	const r = finalize();
+	expect(r.status).toBe(1);
+	expect(contents("public/stable")).toEqual(before);
+	put("bin/gh", gh, 0o755);
+	endsWithKeptFiles(r.out);
+});
+
 describe("a stop while the live files are replaced", () => {
 	/** `name` counts its calls for the live files and does `body` at call `n`. */
 	const failsAt = (name: string, n: number, body: string) =>
@@ -239,13 +271,8 @@ exec /bin/${name} "$@"`,
 			expect(r.status).toBe(1);
 			expect(contents("public/stable")).toEqual(before);
 			expect(r.out).toContain("v9.001 is already public");
-			// The files are kept, and the message names the run that ends the release.
-			const kept = /--publish (\S+)/.exec(r.out)?.[1] ?? "";
 			rmSync(at(`bin/${name}`));
-			tool("scripts/05-detect-failures.sh", GATE_05);
-			const again = finalize("--publish", kept);
-			expect(again.status, again.out).toBe(0);
-			expect(Object.keys(contents("public/stable"))).toContain(DELTA);
+			endsWithKeptFiles(r.out);
 		},
 	);
 
@@ -283,6 +310,9 @@ test("a failed upload leaves the live release files", () => {
 	expect(r.status).not.toBe(0);
 	expect(r.out).toContain("HTTP 422");
 	expect(contents("public/stable")).toEqual(before);
+	// GitHub may hold an image whose upload reported an error.
+	put("bin/gh", gh, 0o755);
+	endsWithKeptFiles(r.out);
 });
 
 test("a release replaces the live release files with a whole set", () => {

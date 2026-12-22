@@ -27,11 +27,13 @@ import {
 	commit,
 	contents,
 	DELTA,
+	digests,
 	finalize,
 	finalizeAlone,
 	finalizeAloneWith,
 	GATE_05,
 	makeRelease,
+	OTHER,
 	OUT,
 	put,
 	removeReleases,
@@ -105,6 +107,30 @@ describe("finalize-build.sh --publish", () => {
 	test("publishes nothing that the gate refuses", () => {
 		tool(GATE, "echo 'the gate says no'; exit 1");
 		refuses("the gate says no", "--publish", at(OUT));
+	});
+
+	test("accepts no unit that the gate skipped, except the git summary", () => {
+		const receipt = "ran=7 skipped=0 declared=7";
+		const skips = (n: number, ...units: string[]) => {
+			const lines = units.map((u) => `echo "SKIP|${u}|no reason"\n`).join("");
+			const counted = GATE_05.replace(
+				receipt,
+				`ran=${7 - n} skipped=${n} declared=7`,
+			);
+			tool(GATE, lines + counted);
+		};
+		skips(1, "security");
+		refuses("gate 05 skipped", "--publish", at(OUT));
+		skips(2, "git-state", "security");
+		refuses("gate 05 skipped", "--publish", at(OUT));
+		skips(6);
+		refuses("left no receipt", "--publish", at(OUT));
+		skips(1, "git-state");
+		const r = finalize("--publish", at(OUT));
+		expect(r.status, r.out).toBe(0);
+		expect(readFileSync(at("tmp/released-files.sha256"), "utf8")).toBe(
+			digests("public/stable"),
+		);
 	});
 
 	test("refuses the files of another version", () => {
@@ -314,6 +340,12 @@ describe("what GitHub holds after the last upload", () => {
 	const whenRestored = () => put("bin/gh", gh, 0o755);
 });
 
+/** The commit before the pack's; it holds an older version. */
+const older = () =>
+	spawnSync("git", ["-C", at("."), "rev-parse", "HEAD~1"], {
+		encoding: "utf8",
+	}).stdout.trim();
+
 describe("the version of the candidate pack", () => {
 	const PACK = "rebuild/build/candidate/pack.json";
 	beforeEach(candidate);
@@ -325,8 +357,6 @@ describe("the version of the candidate pack", () => {
 			cpSync(at(APP), at("host/dd/Build/Products/ReleaseLocal/YEN.app"), {
 				recursive: true,
 			});
-			const git = ["-C", at("."), "reset", "-q", "--soft", commit];
-			expect(spawnSync("git", git).status).toBe(0);
 			const r = finalizeAloneWith({ YEN_HOST_WORK: at("host") }, ...args);
 			expect(r.out).toContain("v9.001 is the candidate");
 			expect(r.out).toContain("--no-upload <folder>");
@@ -336,6 +366,38 @@ describe("the version of the candidate pack", () => {
 			expect(calls()).not.toMatch(/^(release|sign_update)/m);
 			expect(contents("public/stable")).toEqual(live);
 		}
+	});
+
+	test("has its files made of the pack's app alone", () => {
+		const host = "host/dd/Build/Products/ReleaseLocal/YEN.app";
+		cpSync(at(APP), at(host), { recursive: true });
+		put(`${host}/${OTHER}`, "x\n");
+		const env = { YEN_HOST_WORK: at("host") };
+		const r = finalizeAloneWith(env, "--no-upload", at("../made"));
+		expect(r.out).toContain(`needs --app <YEN.app of the pack> --commit`);
+		expect(r.out).not.toContain("Computing checksum");
+		expect(r.status).toBe(1);
+	});
+
+	test("is not published with another commit than the pack's", () => {
+		const args = ["--app", at(APP), "--commit", older(), "--publish", at(OUT)];
+		const r = finalizeAlone(...args);
+		expect(r.out).toContain(`--commit ${commit}`);
+		expect(r.status).toBe(1);
+		expect(calls()).not.toMatch(/^release (create|upload)/m);
+	});
+
+	test.each([
+		["app that --app names", APP],
+		["app in the image", "volume/YEN/YEN.app"],
+	])("is not published when the %s is not the pack's", (_, app) => {
+		put(`${app}/${OTHER}`, "x\n");
+		refuses(`${OTHER}: not in the tested app`, "--publish", at(OUT));
+	});
+
+	test("is not published when nothing compared the app", () => {
+		put("scripts/rebuild/09-signed-candidate.ts", "");
+		refuses("is not the app of the pack", "--publish", at(OUT));
 	});
 
 	test("needs the rehearsals at the host build path too", () => {
@@ -359,6 +421,14 @@ describe("the version of the candidate pack", () => {
 	test("is published with its rehearsals", () => {
 		const r = finalize("--publish", at(OUT));
 		expect(r.status, r.out).toBe(0);
+	});
+
+	test("stays unknown without a record, which stops each kind of run", () => {
+		rmSync(at(PACK));
+		const reason = "does not say which version is the candidate";
+		refuses(reason, "--publish", at(OUT));
+		refuses(reason);
+		refuses(reason, "--no-upload", at("../made"));
 	});
 
 	test.each([
@@ -397,7 +467,7 @@ describe("the guest rehearsals", () => {
 	test("an ordinary release, of another version than the pack's, needs none", () => {
 		put(RECORDS, "process.exit(1);\n");
 		const pack = "rebuild/build/candidate/pack.json";
-		put(pack, JSON.stringify({ commit }));
+		put(pack, JSON.stringify({ commit: older() }));
 		const r = finalize("--publish", at(OUT));
 		expect(r.status, r.out).toBe(0);
 	});

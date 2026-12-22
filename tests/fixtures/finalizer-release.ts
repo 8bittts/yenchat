@@ -4,6 +4,7 @@
 
 import { spawnSync } from "node:child_process";
 import {
+	createHash,
 	createPrivateKey,
 	createPublicKey,
 	generateKeyPairSync,
@@ -34,6 +35,8 @@ export const DELTA = "YEN9001-9000.delta";
 /** The folder of a run with --no-upload lies outside every checkout. */
 export const OUT = "../out";
 export const IMAGE = "image of 9.001\n";
+/** The file that makes an app another one than the pack's. */
+export const OTHER = "Contents/Resources/other";
 
 // A key made for this run signs in place of the release key.
 const pair = generateKeyPairSync("ed25519");
@@ -108,7 +111,12 @@ esac`,
 	tool("bin/spctl", "exit 0");
 	tool(
 		"bin/hdiutil",
-		`[ "$1" = attach ] && printf '/dev/disk9s1\\tApple_HFS\\t%s\\n' '${at("volume/YEN")}'\nexit 0`,
+		`case "$*" in
+	attach*-mountpoint*) while [ "$1" != -mountpoint ]; do shift; done; cp -R '${at("volume/YEN/YEN.app")}' "$2/" ;;
+	attach*) printf '/dev/disk9s1\\tApple_HFS\\t%s\\n' '${at("volume/YEN")}' ;;
+	detach*/yen-release-image.*) rm -r "$2/YEN.app" ;;
+esac
+exit 0`,
 	);
 	tool("tools/sparkle/bin/generate_keys", `echo '${publicKey}'`);
 	put("key.pem", String(keyPem));
@@ -205,6 +213,19 @@ const image = readFileSync(\`\${folder}/yen-9001.dmg\`);
 console.log(\`RAN|guest-rehearsal|runs=5 archive=\${createHash("sha256").update(image).digest("hex")} findings=0\`);
 `,
 	);
+	// 09 --shipped reads a real signed app; here a changed app has this file.
+	put(
+		"scripts/rebuild/09-signed-candidate.ts",
+		`import { existsSync } from "node:fs";
+const [mode, app] = process.argv.slice(2);
+if (mode !== "--shipped" || !existsSync(\`\${app}/Contents/Info.plist\`)) process.exit(2);
+if (existsSync(\`\${app}/${OTHER}\`)) {
+	console.error("FINDING|signed-candidate|${OTHER}: not in the tested app");
+	process.exit(1);
+}
+console.log("RAN|signed-candidate|shipped files=4 findings=0");
+`,
+	);
 	put(
 		"rebuild/build/candidate/pack.json",
 		`${JSON.stringify({ commit, manifest_sha256: manifestSha256(at(APP)) })}\n`,
@@ -222,14 +243,31 @@ console.log(\`RAN|guest-rehearsal|runs=5 archive=\${createHash("sha256").update(
 		put(`public/stable/${name}`, `live ${name}\n`);
 }
 
-/** The pack record names a commit that holds the version of this release. */
+/** The lines that say what a folder holds: digest, name. */
+export const digests = (folder: string) =>
+	readdirSync(at(folder))
+		.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+		.map((name) => {
+			const bytes = readFileSync(at(`${folder}/${name}`));
+			return `${createHash("sha256").update(bytes).digest("hex")}  ./${name}\n`;
+		})
+		.join("");
+
+/** The pack is of a commit that holds the version of this release. */
 export function candidate() {
 	const git = (...args: string[]) =>
 		spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout.trim();
 	git("commit", "-qam", "version");
-	const pack = "rebuild/build/candidate/pack.json";
-	const record = JSON.parse(readFileSync(at(pack), "utf8"));
-	put(pack, JSON.stringify({ ...record, commit: git("rev-parse", "HEAD") }));
+	const gh = readFileSync(at("bin/gh"), "utf8");
+	const before = commit;
+	commit = git("rev-parse", "HEAD");
+	put("bin/gh", gh.replaceAll(before, commit), 0o755);
+	put(`${APP}/Contents/Info.plist`, infoPlist());
+	put("volume/YEN/YEN.app/Contents/Info.plist", infoPlist());
+	put(
+		"rebuild/build/candidate/pack.json",
+		JSON.stringify({ commit, manifest_sha256: manifestSha256(at(APP)) }),
+	);
 }
 
 /** Gate 05 with only its judge of the release files, and its receipts. */

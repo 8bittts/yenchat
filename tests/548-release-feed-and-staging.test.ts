@@ -11,7 +11,7 @@ import {
 	test,
 } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
 	chmodSync,
 	cpSync,
@@ -204,6 +204,13 @@ describe("the release commit", () => {
 			'<enclosure\n  url="https://example.test/yen-9001.dmg"\n  length="6" />\n<enclosure url="https://example.test/YEN9001-9000.delta" length="5" />\n',
 		);
 		published("x");
+		const lines = readdirSync(at("public/stable"))
+			.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+			.map((name) => {
+				const bytes = readFileSync(at(`public/stable/${name}`));
+				return `${createHash("sha256").update(bytes).digest("hex")}  ./${name}\n`;
+			});
+		put("tmp/released-files.sha256", lines.join(""));
 	};
 	/** GitHub serves this text as the checksum of the image. */
 	const published = (text: string) =>
@@ -259,24 +266,30 @@ describe("the release commit", () => {
 		expect(git("diff", "--cached", "--name-only")).toEqual([""]);
 	});
 
-	test("is not staged with a signature of another version file, or another length in the feed", () => {
-		const wrong: [string, string, string, string][] = [
-			["version.json", "Short line", "Other line", "version.sig"],
-			["appcast.xml", 'length="6"', 'length="7"', "yen-9001.dmg"],
-			["appcast.xml", 'length="5"', 'length="9"', "YEN9001-9000.delta"],
-			["appcast.xml", "enclosure", "other", "names no file"],
+	test("is not staged with a file that changed after the release", () => {
+		const refused = (what: string) => {
+			const r = run("scripts/07-stage-release.sh");
+			expect(r.out, what).toContain("are not the ones that were judged");
+			expect(r.status, what).toBe(1);
+			expect(git("diff", "--cached", "--name-only")).toEqual([""]);
+		};
+		const wrong: [string, string, string][] = [
+			["version.json", "Short line", "Other line"],
+			["appcast.xml", 'length="6"', 'length="7"'],
+			["appcast.xml", "example.test", "other.test"],
+			["yen-9001.dmg", "image", "IMAGE"],
+			["YEN9001-9000.delta", "delta", "DELTA"],
 		];
-		for (const [name, from, to, reason] of wrong) {
+		for (const [name, from, to] of wrong) {
 			releaseFiles();
 			const path = `public/stable/${name}`;
 			const text = readFileSync(at(path), "utf8");
 			put(path, text.replaceAll(from, to));
-			const r = run("scripts/07-stage-release.sh");
-			expect(r.out).toContain(reason);
-			expect(r.status, reason).toBe(1);
-			expect(git("diff", "--cached", "--name-only")).toEqual([""]);
+			refused(name);
 			put(path, text);
 		}
+		rmSync(at("tmp/released-files.sha256"));
+		refused("no record of the release");
 	});
 
 	test("needs no version file that an earlier commit holds", () => {
