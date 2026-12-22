@@ -84,17 +84,6 @@ upstream_newest_verified_commit_sha() {
     "forge_${UPSTREAM_FORGE}_newest_verified_commit_sha" "$1"
 }
 
-# Curl auth header for the configured forge, or empty output when no token is
-# available. Anonymous requests are rate-limited far more aggressively, and a
-# rate-limited status probe is the most common way a vendor script reports
-# "up to date" when it actually learned nothing — so every script that hits the
-# forge API should send this. Use as:
-#   AUTH="$(upstream_auth_header)"
-#   if [ -n "$AUTH" ]; then CURL_OPTS+=(-H "$AUTH"); fi
-upstream_auth_header() {
-    "forge_${UPSTREAM_FORGE}_auth_header"
-}
-
 # === GitHub forge adapter ===
 
 # curl with the GitHub token, when there is one. The token goes in a config

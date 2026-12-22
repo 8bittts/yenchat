@@ -425,7 +425,6 @@ read_github_api_cache() {
 github_api_get() {
     local url="$1"
     local response
-    local -a curl_headers
 
     GITHUB_API_RESPONSE_HTTP_CODE=""
     GITHUB_API_RESPONSE_BODY=""
@@ -434,13 +433,8 @@ github_api_get() {
         return 0
     fi
 
-    curl_headers=(-H "Accept: application/vnd.github+json")
-    if [ -n "${GITHUB_TOKEN:-}" ]; then
-        curl_headers+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-    fi
-
-    response=$(curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -s -w "\n%{http_code}" \
-        "${curl_headers[@]}" \
+    response=$(github_curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -s -w "\n%{http_code}" \
+        -H "Accept: application/vnd.github+json" \
         "$url" 2>/dev/null || echo "")
 
     GITHUB_API_RESPONSE_HTTP_CODE=$(echo "$response" | tail -1)

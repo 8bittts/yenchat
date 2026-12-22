@@ -34,6 +34,7 @@ const repoRoot = join(import.meta.dir, "..");
 const COMMIT = "c".repeat(40);
 const BUILD_ZIG = "// upstream build\n";
 const OLD_BASELINE = `upstream_commit=${"b".repeat(40)}\nupstream_version=main\n`;
+const TOKEN = "a-secret-token";
 let dir = "";
 const at = (path: string) => join(dir, path);
 const put = (path: string, text: string, mode = 0o644) => {
@@ -56,6 +57,7 @@ beforeAll(() => {
 		"bin/curl",
 		`#!/bin/bash
 out="" fail=0
+echo "$*" >> '${at("tmp/arguments")}'
 while [ $# -gt 0 ]; do
 	case "$1" in
 		-o) out="$2"; shift ;;
@@ -102,7 +104,7 @@ function update(env: Record<string, string> = {}) {
 				...process.env,
 				API: "200",
 				ARCHIVE: "present",
-				GITHUB_TOKEN: "test",
+				GITHUB_TOKEN: TOKEN,
 				PATH: `${at("bin")}:${process.env.PATH}`,
 				TMPDIR: at("tmp"),
 				YEN_VENDOR_INTEGRITY_AUDIT_LOG: at("tmp/audit.log"),
@@ -123,6 +125,10 @@ test("an update that passes keeps the new tree and records it", () => {
 		`upstream_commit=${COMMIT}\n`,
 	);
 	expect(r.out).toContain("RAN|structural-diff|overlay_pairs=1\n");
+	// Other accounts on the Mac can read an argument list.
+	const requests = readFileSync(at("tmp/arguments"), "utf8");
+	expect(requests).toContain("--config ");
+	expect(requests).not.toContain(TOKEN);
 });
 
 const STOPS: [string, () => Record<string, string>][] = [

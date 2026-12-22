@@ -8,6 +8,7 @@ import {
 	cpSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	realpathSync,
 	rmSync,
 	writeFileSync,
@@ -19,6 +20,7 @@ const repoRoot = join(import.meta.dir, "..");
 const TOOL = "#!/bin/sh\necho yazi\n";
 const TOOL_SHA = createHash("sha256").update(TOOL).digest("hex");
 const DIGEST = "a".repeat(64);
+const TOKEN = "a-secret-token";
 let dir = "";
 const at = (path: string) => join(dir, path);
 
@@ -28,9 +30,15 @@ beforeAll(() => {
 	mkdirSync(at("bin"));
 	mkdirSync(at("tmp"));
 	mkdirSync(at("yen-terminal/customizations/vendor/yazi"), { recursive: true });
-	writeFileSync(at("bin/curl"), '#!/bin/sh\nprintf "%s\\n200" "$ANSWER"\n', {
-		mode: 0o755,
-	});
+	writeFileSync(
+		at("bin/curl"),
+		`#!/bin/bash
+echo "$*" >> '${at("arguments")}'
+[ "$1" != --config ] || cat "$2" >> '${at("config")}'
+printf "%s\\n200" "$ANSWER"
+`,
+		{ mode: 0o755 },
+	);
 	writeFileSync(at("bin/lipo"), "#!/bin/sh\necho arm64\n", { mode: 0o755 });
 	writeFileSync(
 		at("yen-terminal/.ghostty-baseline"),
@@ -59,6 +67,7 @@ function check(vendor: string, answer: unknown) {
 			env: {
 				...process.env,
 				ANSWER: JSON.stringify(answer),
+				GITHUB_TOKEN: TOKEN,
 				PATH: `${at("bin")}:${process.env.PATH}`,
 				TMPDIR: at("tmp"),
 				YEN_GITHUB_API_CACHE_TTL_SECONDS: "0",
@@ -67,6 +76,12 @@ function check(vendor: string, answer: unknown) {
 	);
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
+
+test("the GitHub token is no argument, which other accounts can read", () => {
+	check("ghostty", { total_commits: 0 });
+	expect(readFileSync(at("config"), "utf8")).toContain(TOKEN);
+	expect(readFileSync(at("arguments"), "utf8")).not.toContain(TOKEN);
+});
 
 describe("the Ghostty commit count", () => {
 	test("is current at 0", () => {

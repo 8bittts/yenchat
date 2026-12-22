@@ -24,15 +24,6 @@ init_shared_workflow_lock "$REPO_ROOT"
 
 require_python3 "for GitHub API JSON parsing" || exit 1
 
-# Auto-detect GitHub token for rate limit headroom (consistent with 14-vendor.sh)
-if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh &>/dev/null; then
-    GITHUB_TOKEN=$(gh auth token 2>/dev/null || true)
-fi
-CURL_AUTH_HEADER=""
-if [ -n "${GITHUB_TOKEN:-}" ]; then
-    CURL_AUTH_HEADER="Authorization: token $GITHUB_TOKEN"
-fi
-
 echo "Ghostty Vendor Update"
 
 cd "$YEN_TERMINAL"
@@ -241,8 +232,7 @@ if [ "$VERSION" = "main" ] && [ -n "$CURRENT_BASELINE" ]; then
 
     # Fetch latest commit with rate limit handling
     CURL_GH_OPTS=(--max-time 30 --connect-timeout 10 --retry 3 --retry-delay 2 -s -w "\n%{http_code}")
-    if [ -n "$CURL_AUTH_HEADER" ]; then CURL_GH_OPTS+=(-H "$CURL_AUTH_HEADER"); fi
-    API_RESPONSE=$(curl "${CURL_GH_OPTS[@]}" "$(upstream_commit_url main)" 2>/dev/null || echo "")
+    API_RESPONSE=$(github_curl "${CURL_GH_OPTS[@]}" "$(upstream_commit_url main)" 2>/dev/null || echo "")
     HTTP_CODE=$(echo "$API_RESPONSE" | tail -1)
     API_BODY=$(echo "$API_RESPONSE" | sed '$d')
 
@@ -280,8 +270,7 @@ if [ "$SKIP_DOWNLOAD" -eq 0 ]; then
 
     if [ -z "${COMMIT_HASH:-}" ]; then
         CURL_GH_OPTS2=(--max-time 30 --connect-timeout 10 --retry 3 --retry-delay 2 -s -w "\n%{http_code}")
-        if [ -n "$CURL_AUTH_HEADER" ]; then CURL_GH_OPTS2+=(-H "$CURL_AUTH_HEADER"); fi
-        API_RESPONSE=$(curl "${CURL_GH_OPTS2[@]}" \
+        API_RESPONSE=$(github_curl "${CURL_GH_OPTS2[@]}" \
             "$(upstream_commit_url "$VERSION")" 2>/dev/null || echo "")
         HTTP_CODE=$(echo "$API_RESPONSE" | tail -1)
         API_BODY=$(echo "$API_RESPONSE" | sed '$d')
