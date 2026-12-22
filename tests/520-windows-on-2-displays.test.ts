@@ -36,7 +36,7 @@ function lines(path: string, from: string, to: string): string {
 	return source.slice(start, end);
 }
 
-const displays = `
+const screens = `
 import AppKit
 
 /// Stands in for AppKit's class, which knows only the real displays.
@@ -56,7 +56,9 @@ final class NSScreen: Equatable {
 
 let laptop = NSScreen(NSRect(x: 0, y: 0, width: 1800, height: 1169), menuBar: 39, id: 1)
 let desk = NSScreen(NSRect(x: -1920, y: 54, width: 1920, height: 1080), menuBar: 30, id: 5)
+`;
 
+const displays = `${screens}
 /// Stands in for AppKit's class: a frame, a 32 point title bar, and the
 /// display that holds most of it.
 class NSWindow: Equatable {
@@ -142,18 +144,32 @@ function run(
 const placement = () =>
 	read(`${overlay}/Features/Terminal/GeometryClamp.swift`);
 
-test("a window comes back on the display it was last on", () => {
-	const lines = run(
-		"restore",
-		[placement(), read(`${inherited}/Helpers/LastWindowPosition.swift`)],
-		`
+const memory = `
 final class Memory: UserDefaults {
     var values: [String: Any] = [:]
     override func set(_ value: Any?, forKey key: String) { values[key] = value }
     override func array(forKey key: String) -> [Any]? { values[key] as? [Any] }
 }
 extension UserDefaults { static let yen: UserDefaults = Memory() }
-func restored(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> NSRect {
+`;
+
+test("a window comes back on the display it was last on", () => {
+	const lines = run(
+		"restore",
+		[
+			placement(),
+			read(`${inherited}/Helpers/LastWindowPosition.swift`),
+			`struct DockedSidebarWindowExpansion { let widthDelta, originShift: CGFloat }
+final class TerminalViewContainer {
+    var dockedSidebarWindowExpansion: DockedSidebarWindowExpansion?
+    let ownsWindowFrame = true
+}
+extension NSWindow {
+    var contentView: Any? { nil }
+    var yenIsEffectivelyFullscreen: Bool { false }
+}`,
+		],
+		`${memory}func restored(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> NSRect {
     UserDefaults.yen.set([x, y, width, height], forKey: "NSWindowLastPosition")
     let window = NSWindow(NSRect(x: 10, y: 10, width: 800, height: 600))
     LastWindowPosition.shared.restore(window)
@@ -608,13 +624,14 @@ test("a pane dragged to another display keeps its size there", () => {
 		"drag-out",
 		[
 			placement(),
-			`extension NSWindow {
+			`final class TerminalViewContainer { var dockedSidebarWindowExpansion: Int? }
+extension NSWindow {
     var yenIsEffectivelyFullscreen: Bool { false }
 ${windowHelpers()}
 }
 final class Controller {
     struct Config { let windowPositionX: Int16? = nil, windowPositionY: Int16? = nil }
-    let derivedConfig = Config(), window: NSWindow?
+    let derivedConfig = Config(), window: NSWindow?, terminalViewContainer: TerminalViewContainer? = nil
     init(_ window: NSWindow) { self.window = window }
     static func applyCascade(to: NSWindow, from: NSWindow?, hasFixedPos: Bool) {}
     func scheduleInitialPresentation(_ present: () -> Void) { present() }
@@ -783,7 +800,7 @@ final class TabGroup: NSWindowTabGroup {
     override var selectedWindow: NSWindow? { get { Self.tabs[ObjectIdentifier(self)]!.front } set {} }
 }
 /// Reports itself shown at the frame it was last given; it never is.
-final class Window: NSWindow {
+class Window: NSWindow {
     var placed: NSRect?, tabs: Tabs?, minimized = false
     override var tabGroup: NSWindowTabGroup? { tabs?.group }
     override var isVisible: Bool { !minimized && (tabs == nil || tabs?.front === self) }
@@ -797,11 +814,14 @@ final class Window: NSWindow {
 test("the tab sidebar moves its window only when it opens and closes", () => {
 	const output = run(
 		"sidebar",
-		[read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`)],
+		[
+			placement(),
+			read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
+		],
 		`
 _ = NSApplication.shared
 var open = false
-func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+func turn() { for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.04)) } }
 func toggle() {
     open.toggle()
     NotificationCenter.default.post(name: .yenTabSidebarStateDidChange, object: nil)
@@ -846,11 +866,14 @@ say("closed-again")
 test("the tabs of a window make room for the tab sidebar once", () => {
 	const output = run(
 		"sidebar-tabs",
-		[read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`)],
+		[
+			placement(),
+			read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
+		],
 		`
 _ = NSApplication.shared
 var open = false
-func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+func turn() { for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
 func post(_ name: Notification.Name, _ window: NSWindow? = nil) { NotificationCenter.default.post(name: name, object: window); turn() }
 func toggle() { open.toggle(); post(.yenTabSidebarStateDidChange) }
 let edge = NSScreen.main!.visibleFrame.minX
@@ -969,6 +992,480 @@ do {
 		"first-closed 200 700",
 		"dragged-out-closed 200 700",
 		"own-closed 200 700",
+	]);
+}, 300_000);
+
+/** What the shipped open, restore, undo and drag-out code names around a window. */
+const launchNeighbors = () =>
+	`${screens}${memory}${sidebarNeighbors
+		.replace("    func constrainToScreen() {}\n", windowHelpers())
+		.replace(
+			"var yenIsEffectivelyFullscreen: Bool { false }",
+			"var yenIsEffectivelyFullscreen: Bool { (self as? TerminalWindow)?.fullScreen == true }",
+		)
+		.replace("final class TerminalController: BaseTerminalController {}\n", "")
+		.replace(
+			"final class AppDelegate {",
+			"final class AppDelegate: NSObject, NSApplicationDelegate {\n    let yen = YEN.App()",
+		)}
+extension NSScreen {
+${declaration(`${inherited}/Helpers/Extensions/NSScreen+Extension.swift`, "func origin(fromTopLeftOffsetX")}
+}
+extension NSWindow {
+    /// The made-up display that holds most of the window.
+    var screen: NSScreen? { NSScreen.holding(frame) }
+    func addTabbedWindowSafely(_ window: NSWindow, ordered: NSWindow.OrderingMode) {
+        guard let window = window as? Window, let tabs = (self as? Window)?.tabs else { return }
+        tabs.all.append(window)
+        tabs.front = window
+        window.tabs = tabs
+    }
+}
+extension YEN.Config { var windowSaveState: String { "default" } }
+extension YEN {
+    struct App { let config = Config() }
+    struct SurfaceConfiguration {}
+    final class SurfaceView: NSView { let id = UUID() }
+    static func moveFocus(to: SurfaceView, from: SurfaceView?) {}
+}
+struct SplitTree<View>: Codable, Sequence {
+    struct Root { let size: CGSize; func viewBounds() -> CGSize { size } }
+    var root: Root? { nil }
+    func makeIterator() -> AnyIterator<YEN.SurfaceView> { AnyIterator { nil } }
+    var first: YEN.SurfaceView? { nil }
+}
+enum FullscreenMode: String, Codable { case native, nonNative }
+enum TerminalTabColor: Int, Codable { case none }
+enum SplitPaneLabelPersistence {
+    static func snapshot(for tree: SplitTree<YEN.SurfaceView>) -> [String: String] { [:] }
+    static func restore(_ labels: [String: String], to tree: SplitTree<YEN.SurfaceView>) {}
+}
+enum RemotePanes {
+    struct SavedIdentities: Codable { let entries: [String]?; init(_ entries: [String]) { self.entries = entries } }
+    static func snapshot(for tree: SplitTree<YEN.SurfaceView>) -> [String]? { nil }
+    static func decodingTree<T>(restoring: [String]?, _ decode: () throws -> T) rethrows -> T { try decode() }
+}
+/// Saves its frame as \`windowDidMove\` and \`windowDidResize\` do. Like AppKit, it
+/// encodes its state again only after someone called the old state stale.
+final class TerminalWindow: Window {
+    var tabColor = TerminalTabColor.none, shown = false, fullScreen = false, stale = true, state = Data()
+    override var isVisible: Bool { shown && super.isVisible }
+    override func setFrame(_ frame: NSRect, display: Bool) {
+        super.setFrame(frame, display: display)
+        LastWindowPosition.shared.save(self)
+    }
+    override func setFrameOrigin(_ point: NSPoint) { setFrame(NSRect(origin: point, size: frame.size), display: true) }
+    override func setFrameTopLeftPoint(_ point: NSPoint) { setFrameOrigin(NSPoint(x: point.x, y: point.y - frame.height)) }
+    override func setContentSize(_ size: NSSize) {
+        setFrame(NSRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height), display: true)
+    }
+    override func center() { setFrame(YENGeometryClamp.centered(size: frame.size, on: laptop.visibleFrame), display: true) }
+    override func makeKeyAndOrderFront(_ sender: Any?) {}
+    override func invalidateRestorableState() { stale = true }
+    func encodeIfStale() {
+        guard stale, let controller = windowController as? TerminalController else { return }
+        let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+        TerminalRestorableState(from: controller).encode(with: archiver)
+        (state, stale) = (archiver.encodedData, false)
+    }
+${declaration(`${terminal}/Window Styles/TerminalWindow.swift`, "func setInitialWindowPosition(")}
+}
+final class TerminalController: BaseTerminalController {
+    struct Config { var windowPositionX: Int16?, windowPositionY: Int16? }
+    struct Style { let fullscreenMode: FullscreenMode }
+    /// The \`window-position-x/y\` and \`window-width/height\` settings.
+    static var config = Config(), defaultSize: NSSize?
+    /// What a window hears when it is shown: a window behind others never becomes key.
+    static var shown = NSWindow.didBecomeKeyNotification
+    let surfaceTree = SplitTree<YEN.SurfaceView>(), fullscreenStyle: Style? = nil
+    var focusedSurface: YEN.SurfaceView?, titleOverride: String?
+    var derivedConfig: Config { Self.config }
+    var defaultSize: NSSize? { Self.defaultSize }
+    convenience init(_ yen: YEN.App, withSurfaceTree tree: SplitTree<YEN.SurfaceView>) {
+        let window = TerminalWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.borderless, .resizable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        self.init(window: window)
+        window.contentView = TerminalViewContainer(
+            terminalContentView: NSView(), dockedSidebarVisibility: { open && $0?.yenIsEffectivelyFullscreen == false }, dockedSidebarHostingViewFactory: { _ in NSView() })
+        if let defaultSize { window.setContentSize(defaultSize) }
+    }
+    func show() {
+        (window as? TerminalWindow)?.shown = true
+        NotificationCenter.default.post(name: Self.shown, object: window)
+    }
+    func syncAppearance() {}
+    func toggleFullscreen(mode: FullscreenMode) {}
+    func showWindowSafely(_ sender: Any?) { showWindow(sender) }
+    func scheduleInitialPresentation(_ present: @escaping () -> Void) { DispatchQueue.main.async(execute: present) }
+    static func applyCascade(to: NSWindow, from: NSWindow?, hasFixedPos: Bool) {}
+    static func present(_ c: TerminalController, treeSize: CGSize?, position: NSPoint?) {
+        let parent: NSWindow? = nil
+${lines(newWindowCode, "        c.showWindowSafely(self)\n        c.scheduleInitialPresentation {\n            if let window", "        // Setup our undo")}
+    }
+${declaration(newWindowCode, "override func showWindow(").replace("super.showWindow(sender)", "show()")}
+${declaration(newWindowCode, "struct UndoState {")}
+${declaration(newWindowCode, "var undoState: UndoState?").replace("guard !surfaceTree.isEmpty else { return nil }", "")}
+${declaration(newWindowCode, "func finishUndoneWindow(").replace("private func", "func")}
+}
+var open = false
+`;
+
+const launchCode = () => [
+	placement(),
+	read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
+	read(`${overlay}/Features/Terminal/TerminalRestorable.swift`),
+	read(`${inherited}/Helpers/CodableBridge.swift`),
+	read(`${inherited}/Helpers/LastWindowPosition.swift`),
+];
+
+/** Opens, quits and toggles as the user does, around the shipped code. */
+const launchSteps = `
+_ = NSApplication.shared
+let delegate = AppDelegate()
+NSApp.delegate = delegate
+var app: [TerminalController] = []
+var windows: [TerminalWindow] { app.map { $0.window as! TerminalWindow } }
+/// Enough passes for each update that waits for the next one, at any load.
+func turn() {
+    for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.004)) }
+    windows.forEach { $0.encodeIfStale() }
+}
+func sidebar(_ shown: Bool) {
+    open = shown
+    NotificationCenter.default.post(name: .yenTabSidebarStateDidChange, object: nil)
+    turn()
+}
+func create() -> TerminalController {
+    let controller = TerminalController(delegate.yen, withSurfaceTree: .init())
+    app.append(controller)
+    return controller
+}
+func newWindow() -> TerminalWindow {
+    let controller = create()
+    controller.showWindow(nil)
+    turn()
+    return controller.window as! TerminalWindow
+}
+/// What AppKit does with a window it saved: it asks for the window, then sets the frame.
+func restoreWindow(_ state: Data, _ frame: NSRect) -> TerminalWindow {
+    let coder = try! NSKeyedUnarchiver(forReadingFrom: state)
+    TerminalWindowRestoration.restoreWindow(withIdentifier: .init("TerminalWindowRestoration"), state: coder) { window, error in
+        guard let controller = window?.windowController as? TerminalController else { fatalError("\\(String(describing: error))") }
+        app.append(controller)
+        window?.setFrame(frame, display: true)
+        controller.show()
+    }
+    turn()
+    return windows.last!
+}
+func quit() {
+    for window in windows { window.shown = false; window.contentView = nil }
+    app = []
+}
+func text(_ frame: NSRect) -> String {
+    [frame.minX, frame.minY, frame.width, frame.height].map { String(Int($0)) }.joined(separator: ",")
+}
+/// AppKit gives a window that leaves full screen the frame it had before.
+func fullScreen(_ window: TerminalWindow, _ on: Bool, before: NSRect) {
+    window.fullScreen = on
+    if !on { window.setFrame(before, display: true) }
+    NotificationCenter.default.post(name: .yenNativeFullscreenTransitionDidChange, object: window)
+    turn()
+    if on { window.setFrame(laptop.frame, display: true) }
+}
+/// Forgets everything and opens 1 window at \`frame\`.
+func fresh(_ frame: NSRect, sidebar shown: Bool) -> TerminalWindow {
+    quit()
+    (UserDefaults.yen as! Memory).values = [:]
+    open = false
+    let window = newWindow()
+    window.setFrame(frame, display: true)
+    if shown { sidebar(true) }
+    return window
+}
+`;
+
+test("a window keeps its frame over 5 launches with the tab sidebar open or closed", () => {
+	const output = run(
+		"sidebar-launches",
+		launchCode(),
+		`${launchSteps}
+func launches(_ name: String, _ frame: NSRect, sidebar shown: Bool = true, by user: (TerminalWindow) -> Void = { _ in }) {
+    for restored in [false, true] {
+        var window = fresh(frame, sidebar: shown)
+        user(window)
+        turn()
+        var frames = [text(window.frame)]
+        for _ in 1...5 {
+            let (state, last) = (window.state, window.frame)
+            quit()
+            window = restored ? restoreWindow(state, last) : newWindow()
+            frames.append(text(window.frame))
+        }
+        let same = Set(frames).count == 1
+        sidebar(false)
+        print(restored ? "macos" : "yen", name, same ? frames[0] : frames.joined(separator: " "), "then", text(window.frame))
+    }
+}
+func all() {
+    launches("closed", NSRect(x: 500, y: 200, width: 700, height: 500), sidebar: false)
+    launches("open", NSRect(x: 500, y: 200, width: 700, height: 500))
+    launches("near-the-left-edge", NSRect(x: 120, y: 200, width: 700, height: 500))
+    launches("near-the-right-edge", NSRect(x: 1100, y: 200, width: 700, height: 500))
+    launches("room-for-200", NSRect(x: 100, y: 200, width: 1600, height: 500))
+    launches("dragged", NSRect(x: 120, y: 200, width: 700, height: 500)) { $0.setFrame(NSRect(x: 600, y: 200, width: 1000, height: 500), display: true) }
+    launches("wider", NSRect(x: 500, y: 200, width: 700, height: 500)) { $0.setFrame(NSRect(x: 200, y: 200, width: 1400, height: 500), display: true) }
+    launches("narrower-from-full-width", NSRect(x: 0, y: 200, width: 1800, height: 500)) { $0.setFrame(NSRect(x: 400, y: 200, width: 900, height: 500), display: true) }
+}
+NSScreen.screens = [laptop]
+all()
+print("2 displays")
+NSScreen.screens = [laptop, desk]
+all()
+launches("closed-on-the-desk", NSRect(x: -1500, y: 200, width: 700, height: 500), sidebar: false)
+launches("on-the-desk", NSRect(x: -1500, y: 200, width: 700, height: 500))
+launches("near-the-desk-edge", NSRect(x: -1900, y: 200, width: 700, height: 500))
+`,
+		"",
+		launchNeighbors(),
+	);
+	const both = (line: string) => [`yen ${line}`, `macos ${line}`];
+	const laptopOnly = [
+		"closed 500,200,700,500 then 500,200,700,500",
+		"open 200,200,1000,500 then 500,200,700,500",
+		"near-the-left-edge 0,200,1000,500 then 120,200,700,500",
+		"near-the-right-edge 800,200,1000,500 then 1100,200,700,500",
+		"room-for-200 0,200,1800,500 then 100,200,1600,500",
+		"dragged 600,200,1000,500 then 720,200,700,500",
+		"wider 200,200,1400,500 then 500,200,1100,500",
+		"narrower-from-full-width 400,200,900,500 then 400,200,900,500",
+	].flatMap(both);
+	expect(output).toEqual([
+		...laptopOnly,
+		"2 displays",
+		...laptopOnly,
+		...[
+			"closed-on-the-desk -1500,200,700,500 then -1500,200,700,500",
+			"on-the-desk -1800,200,1000,500 then -1500,200,700,500",
+			"near-the-desk-edge -1920,200,1000,500 then -1900,200,700,500",
+		].flatMap(both),
+	]);
+}, 300_000);
+
+test("a configured size or position keeps the window in place at each launch", () => {
+	const output = run(
+		"sidebar-configured",
+		launchCode(),
+		`${launchSteps}
+func launches(_ name: String, by user: (TerminalWindow) -> Void = { _ in }) {
+    quit()
+    (UserDefaults.yen as! Memory).values = [:]
+    open = true
+    var window = newWindow()
+    user(window)
+    var frames = [text(window.frame)]
+    for _ in 1...5 {
+        quit()
+        window = newWindow()
+        frames.append(text(window.frame))
+    }
+    sidebar(false)
+    print(name, Set(frames).count == 1 ? frames[0] : frames.joined(separator: " "), "then", text(window.frame))
+}
+TerminalController.defaultSize = NSSize(width: 700, height: 500)
+launches("size")
+launches("size-dragged") {
+    sidebar(false)
+    $0.setFrame(NSRect(x: 120, y: 200, width: 700, height: 500), display: true)
+    sidebar(true)
+    $0.setFrameOrigin(NSPoint(x: 600, y: 200))
+}
+TerminalController.config = .init(windowPositionX: 400, windowPositionY: 100)
+launches("size-and-position")
+TerminalController.defaultSize = nil
+launches("position")
+`,
+		"",
+		launchNeighbors(),
+	);
+	expect(output).toEqual([
+		"size 250,473,1000,500 then 550,473,700,500",
+		"size-dragged 600,200,1000,500 then 720,200,700,500",
+		"size-and-position 100,530,1000,500 then 400,530,700,500",
+		"position 100,430,1100,600 then 400,430,800,600",
+	]);
+}, 300_000);
+
+test("the room for the tab sidebar goes with a frame inside 1 launch", () => {
+	const output = run(
+		"sidebar-one-launch",
+		launchCode(),
+		`${launchSteps}
+func say(_ name: String, _ window: NSWindow) { print(name, text(window.frame)) }
+let base = NSRect(x: 500, y: 200, width: 700, height: 500)
+func group(_ first: TerminalWindow) -> Tabs {
+    let tabs = Tabs()
+    (tabs.all, tabs.front, tabs.frame) = ([first], first, first.frame)
+    first.tabs = tabs
+    return tabs
+}
+do {
+    let first = fresh(base, sidebar: true)
+    let second = newWindow()
+    say("new-window", second)
+    sidebar(false)
+    say("new-window-closed", second)
+    say("first-closed", first)
+}
+do {
+    _ = fresh(base, sidebar: true)
+    quit()
+    open = false
+    say("sidebar-closed-without-a-window", newWindow())
+}
+for (name, size, position) in [("plain", nil, nil), ("size", NSSize(width: 700, height: 500), nil), ("position", nil, Int16(200))] as [(String, NSSize?, Int16?)] {
+    TerminalController.defaultSize = size
+    TerminalController.config = .init(windowPositionX: position, windowPositionY: position)
+    let first = fresh(base, sidebar: true)
+    let tabs = group(first)
+    for _ in 1...3 {
+        let tab = create()
+        turn()
+        first.addTabbedWindowSafely(tab.window!, ordered: .above)
+        tab.showWindow(nil)
+        turn()
+    }
+    print("tabs-" + name, Int(tabs.frame!.width))
+    sidebar(false)
+    print("tabs-" + name + "-closed", Int(tabs.frame!.width))
+}
+TerminalController.defaultSize = nil
+TerminalController.config = .init()
+do {
+    _ = fresh(base, sidebar: true)
+    let pane = create()
+    TerminalController.present(pane, treeSize: CGSize(width: 400, height: 300), position: NSPoint(x: 900, y: 900))
+    turn()
+    say("dragged-out-pane", pane.window!)
+    sidebar(false)
+    say("dragged-out-pane-closed", pane.window!)
+}
+do {
+    let closed = fresh(NSRect(x: 100, y: 200, width: 1600, height: 500), sidebar: true)
+    let undo = (closed.windowController as! TerminalController).undoState!
+    let other = newWindow()
+    other.setFrame(base, display: true)
+    sidebar(false)
+    sidebar(true)
+    let undone = create()
+    undone.finishUndoneWindow(undo)
+    turn()
+    say("undone", undone.window!)
+    sidebar(false)
+    say("undone-closed", undone.window!)
+}
+do {
+    let first = fresh(base, sidebar: true)
+    let tabs = group(first)
+    let tab = create()
+    first.addTabbedWindowSafely(tab.window!, ordered: .above)
+    tab.showWindow(nil)
+    turn()
+    let undo = tab.undoState!
+    (tabs.all, tabs.front) = ([first], first)
+    tab.window?.contentView = nil
+    sidebar(false)
+    create().finishUndoneWindow(undo)
+    turn()
+    print("undone-tab-after-the-sidebar-closed", tabs.all.count, text(tabs.frame!))
+}
+do {
+    quit()
+    (UserDefaults.yen as! Memory).values = [:]
+    open = true
+    let controller = create(), behind = controller.window as! TerminalWindow
+    turn()
+    TerminalController.shown = NSWindow.didChangeOcclusionStateNotification
+    controller.showWindow(nil)
+    TerminalController.shown = NSWindow.didBecomeKeyNotification
+    turn()
+    let (state, frame) = (behind.state, behind.frame)
+    say("shown-behind", behind)
+    quit()
+    say("shown-behind-and-back", restoreWindow(state, frame))
+}
+do {
+    let window = fresh(base, sidebar: true)
+    for _ in 1...2 {
+        let before = window.frame
+        fullScreen(window, true, before: before)
+        fullScreen(window, false, before: before)
+    }
+    say("after-full-screen", window)
+    let before = window.frame
+    fullScreen(window, true, before: before)
+    let state = window.state
+    quit()
+    let again = restoreWindow(state, before)
+    say("quit-in-full-screen", again)
+    sidebar(false)
+    say("quit-in-full-screen-closed", again)
+}
+do {
+    let window = fresh(base, sidebar: true)
+    fullScreen(window, true, before: window.frame)
+    quit()
+    let next = newWindow()
+    say("next-window-from-full-screen", next)
+    sidebar(false)
+    say("next-window-from-full-screen-closed", next)
+}
+do {
+    _ = fresh(NSRect(x: -1910, y: 200, width: 1600, height: 500), sidebar: true)
+    quit()
+    NSScreen.screens = [laptop]
+    let moved = newWindow()
+    say("display-gone", moved)
+    sidebar(false)
+    say("display-gone-closed", moved)
+    NSScreen.screens = [laptop, desk]
+}
+do {
+    let wide = fresh(NSRect(x: -1000, y: 200, width: 700, height: 500), sidebar: true)
+    wide.setFrame(NSRect(x: -1300, y: 200, width: 2500, height: 500), display: true)
+    sidebar(false)
+    say("over-both-displays-closed", wide)
+}
+`,
+		"",
+		launchNeighbors(),
+	);
+	expect(output).toEqual([
+		"new-window 200,200,1000,500",
+		"new-window-closed 500,200,700,500",
+		"first-closed 500,200,700,500",
+		"sidebar-closed-without-a-window 500,200,700,500",
+		"tabs-plain 1000",
+		"tabs-plain-closed 700",
+		"tabs-size 1000",
+		"tabs-size-closed 700",
+		"tabs-position 1000",
+		"tabs-position-closed 700",
+		"dragged-out-pane 600,600,700,300",
+		"dragged-out-pane-closed 900,600,400,300",
+		"undone 0,200,1800,500",
+		"undone-closed 100,200,1600,500",
+		"undone-tab-after-the-sidebar-closed 2 500,200,700,500",
+		"shown-behind 200,398,1100,600",
+		"shown-behind-and-back 200,398,1100,600",
+		"after-full-screen 200,200,1000,500",
+		"quit-in-full-screen 200,200,1000,500",
+		"quit-in-full-screen-closed 500,200,700,500",
+		"next-window-from-full-screen 0,0,1800,1130",
+		"next-window-from-full-screen-closed 0,0,1800,1130",
+		"display-gone 0,200,1800,500",
+		"display-gone-closed 10,200,1600,500",
+		"over-both-displays-closed -1000,200,2200,500",
 	]);
 }, 300_000);
 
