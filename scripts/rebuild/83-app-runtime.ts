@@ -63,6 +63,7 @@ import {
 import { type Fixture, isFixtureHome, makeFixture } from "./lib/fixture-shell";
 import {
 	argValue,
+	argValues,
 	checkWorkDir,
 	freshDir,
 	mustRun,
@@ -84,7 +85,6 @@ import {
 } from "./lib/isolated-launch";
 import {
 	appFacts,
-	argValues,
 	cpuLimiters,
 	finishRun,
 	type Limiter,
@@ -1240,7 +1240,7 @@ function limiters(runs: MeasuredRun[]): Record<string, Limiter> {
 
 async function main(): Promise<void> {
 	const opts = parseOptions(process.argv, checkWorkDir(argValue("--work")));
-	const apps = argValues(process.argv, "--app");
+	const apps = argValues("--app");
 	if (apps.length === 0) throw new Error("--app <app bundle> is required");
 	watchSignals();
 	await waitForQuiet(opts);

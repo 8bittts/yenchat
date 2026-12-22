@@ -836,6 +836,9 @@ describe("the size and runtime runners", () => {
 		test("a measured run needs five runs, and a smoke run says so in the file", () => {
 			expect(() => parseOptions(["--runs", "4"], "/w")).toThrow("--runs 5");
 			expect(parseOptions(["--runs", "1", "--smoke"], "/w").smoke).toBe(true);
+			expect(() => parseOptions(["--runs"], "/w")).toThrow(
+				"--runs needs a value",
+			);
 		});
 	});
 

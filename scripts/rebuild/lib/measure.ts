@@ -12,7 +12,7 @@ import {
 	privacyFindings,
 	sha256,
 } from "../../lib/rebuild-data";
-import { mustRun, REPO_ROOT, run } from "./host";
+import { argValues, mustRun, REPO_ROOT, run } from "./host";
 import { pause } from "./interrupt";
 
 const MIN_RUNS = 5;
@@ -67,24 +67,17 @@ export interface Options {
 	maxBusy: number;
 }
 
-/** Every value of a flag that may repeat. */
-export function argValues(argv: string[], name: string): string[] {
-	return argv.flatMap((arg, i) =>
-		arg === name && argv[i + 1] ? [argv[i + 1] as string] : [],
-	);
-}
-
 /** --runs <n> (default 5), --smoke, --max-busy <cores of other work> (default 2). */
 export function parseOptions(argv: string[], work: string): Options {
 	const smoke = argv.includes("--smoke");
-	const runs = Number(argValues(argv, "--runs")[0] ?? (smoke ? 1 : MIN_RUNS));
+	const runs = Number(argValues("--runs", argv)[0] ?? (smoke ? 1 : MIN_RUNS));
 	if (!Number.isInteger(runs) || runs < 1)
 		throw new Error("--runs must be a positive integer");
 	if (!smoke && runs < MIN_RUNS)
 		throw new Error(
 			`a measured run needs --runs ${MIN_RUNS} or more; use --smoke for a shorter proof`,
 		);
-	const maxBusy = Number(argValues(argv, "--max-busy")[0] ?? 2);
+	const maxBusy = Number(argValues("--max-busy", argv)[0] ?? 2);
 	if (!(maxBusy > 0)) throw new Error("--max-busy must be a number of cores");
 	return { runs, smoke, work, maxBusy };
 }

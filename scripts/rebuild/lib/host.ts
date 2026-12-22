@@ -112,8 +112,8 @@ export function argValue(name: string): string | undefined {
 }
 
 /** Every value of a flag that may repeat; a flag without a value throws. */
-export function argValues(name: string): string[] {
-	return process.argv.flatMap((arg, i, all) => {
+export function argValues(name: string, argv = process.argv): string[] {
+	return argv.flatMap((arg, i, all) => {
 		if (arg !== name) return [];
 		const value = all[i + 1];
 		if (!value) throw new Error(`${name} needs a value`);

@@ -22,14 +22,13 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { argValue, checkWorkDir, freshDir } from "./lib/host";
+import { argValue, argValues, checkWorkDir, freshDir } from "./lib/host";
 import {
 	failureExitCode,
 	throwIfInterrupted,
 	watchSignals,
 } from "./lib/interrupt";
 import {
-	argValues,
 	cpuLimiters,
 	finishRun,
 	type MeasuredRun,
@@ -197,7 +196,7 @@ async function measureApp(
 
 async function main(): Promise<void> {
 	const opts = parseOptions(process.argv, checkWorkDir(argValue("--work")));
-	const apps = argValues(process.argv, "--app");
+	const apps = argValues("--app");
 	if (apps.length === 0) throw new Error("--app <app bundle> is required");
 	watchSignals();
 	const names = subjectNames(apps);
