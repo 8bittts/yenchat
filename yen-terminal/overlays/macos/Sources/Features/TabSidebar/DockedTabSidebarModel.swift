@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 final class DockedTabSidebarModel: TabSidebarDataSource {
     private weak var hostWindow: NSWindow?
+    private let isOnScreen: @MainActor (NSWindow) -> Bool
     private lazy var observationSession = TabSidebarObservationSession { [weak self] in
         self?.refreshTabs(rescan: false)
     }
@@ -14,6 +15,10 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
     #if DEBUG
     var testingMetadataScanCount: Int { observationSession.testingMetadataScanCount }
     #endif
+
+    init(isOnScreen: @escaping @MainActor (NSWindow) -> Bool = { $0.occlusionState.contains(.visible) }) {
+        self.isOnScreen = isOnScreen
+    }
 
     func attach(to window: NSWindow?) {
         hostWindow = window
@@ -50,7 +55,7 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
         hostsSection.setShowing(Self.railShowsHosts(
             railVisible: railVisible,
             hasWindow: hostWindow != nil,
-            windowOnScreen: hostWindow?.occlusionState.contains(.visible) == true
+            windowOnScreen: hostWindow.map(isOnScreen) ?? false
         ))
     }
 

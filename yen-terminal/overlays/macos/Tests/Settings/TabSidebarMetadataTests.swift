@@ -7,7 +7,7 @@ struct TabSidebarMetadataTests {
     @Test func dockedFallbackTickKeepsUnchangedPathMetadataCached() async throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled], backing: .buffered, defer: false)
-        let model = DockedTabSidebarModel()
+        let model = DockedTabSidebarModel(isOnScreen: { _ in true })
         defer { model.setVisible(false); window.orderOut(nil); TabSidebarController.testingResetMetadataCache() }
         TabSidebarController.testingResetMetadataCache()
         model.attach(to: window)
@@ -21,7 +21,7 @@ struct TabSidebarMetadataTests {
     @Test func dockedObserverCallbackDoesNotRescanMetadata() async throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled], backing: .buffered, defer: false)
-        let model = DockedTabSidebarModel()
+        let model = DockedTabSidebarModel(isOnScreen: { _ in true })
         defer { model.setVisible(false); window.orderOut(nil); TabSidebarController.testingResetMetadataCache() }
         model.attach(to: window)
         let scans = model.testingMetadataScanCount
@@ -29,6 +29,54 @@ struct TabSidebarMetadataTests {
         try await Task.sleep(for: .milliseconds(100))
         #expect(model.tabs.first?.title == "Updated title")
         #expect(model.testingMetadataScanCount == scans + 1)
+    }
+
+    @Test func aRailOffScreenDoesNoWorkAndCatchesUpWhenItShows() async throws {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = "First"
+        var onScreen = false
+        let model = DockedTabSidebarModel(isOnScreen: { _ in onScreen })
+        defer { model.setVisible(false); window.orderOut(nil) }
+        func show(_ shown: Bool) {
+            onScreen = shown
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        }
+        // A new rail has its rows before its window appears.
+        model.attach(to: window)
+        #expect(model.tabs.map(\.title) == ["First"])
+        let scans = model.testingMetadataScanCount
+        window.title = "Second"
+        try await Task.sleep(for: .milliseconds(2600))
+        #expect(model.testingMetadataScanCount == scans)
+
+        show(true)
+        #expect(model.tabs.map(\.title) == ["Second"])
+        window.title = "Third"
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.tabs.map(\.title) == ["Third"])
+
+        show(false)
+        let hidden = model.testingMetadataScanCount
+        window.title = "Fourth"
+        try await Task.sleep(for: .milliseconds(2600))
+        #expect(model.testingMetadataScanCount == hidden)
+        // The rows stay, so a rail that comes back is never empty.
+        #expect(model.tabs.map(\.title) == ["Third"])
+    }
+
+    @Test func aRowDoesNotKeepAClosedWindow() throws {
+        var item: TabSidebarItem?
+        autoreleasepool {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+                styleMask: [.titled], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            item = TabSidebarItem(id: ObjectIdentifier(window), window: window, title: "", shortcut: nil, color: .none,
+                isSelected: false, cwdSummary: nil, gitSummary: nil, statusSummary: nil, statusTone: .idle)
+        }
+        let row = try #require(item)
+        let window: NSWindow? = row.window
+        #expect(window == nil)
     }
 
     @Test func cachedPathsKeepGitRefreshAndBuildExpiryLive() async throws {
