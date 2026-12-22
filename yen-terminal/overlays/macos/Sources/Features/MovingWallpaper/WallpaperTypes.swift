@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import UniformTypeIdentifiers
 
@@ -10,7 +9,9 @@ enum WallpaperMode: String {
 
 /// Composite key for per-desktop wallpaper assignments.
 struct DesktopKey: Hashable {
-    let displayID: CGDirectDisplayID
+    /// The display's UUID. Its number can change each time it is connected, and
+    /// a number that belongs to no display gives no UUID.
+    let display: UUID
     let spaceID: UInt64
 
     /// Whether this is a display's all-desktops slot. Space ID 0 is that
@@ -18,13 +19,13 @@ struct DesktopKey: Hashable {
     var isAllDesktops: Bool { spaceID == 0 }
 
     /// The all-desktops slot of a display.
-    init(displayID: CGDirectDisplayID) {
-        self.displayID = displayID
+    init(display: UUID) {
+        self.display = display
         self.spaceID = 0
     }
 
-    init(displayID: CGDirectDisplayID, spaceID: UInt64) {
-        self.displayID = displayID
+    init(display: UUID, spaceID: UInt64) {
+        self.display = display
         self.spaceID = spaceID
     }
 }

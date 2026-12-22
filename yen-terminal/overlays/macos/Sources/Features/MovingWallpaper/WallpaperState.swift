@@ -1,4 +1,3 @@
-import CoreGraphics
 import CoreMedia
 import Foundation
 
@@ -20,9 +19,9 @@ struct WallpaperState: Equatable {
 
     func localURL(for key: DesktopKey) -> URL? { entries[key]?.localURL }
 
-    /// The first assigned file among the desktops currently on screen.
-    func firstAssignedFile(on desktops: [DesktopKey]) -> URL? {
-        desktops.lazy.compactMap(localURL(for:)).first
+    /// The first assignment among the desktops currently on screen.
+    func firstEntry(on desktops: [DesktopKey]) -> WallpaperEntry? {
+        desktops.lazy.compactMap { entries[$0] }.first
     }
 
     /// The entry with the smallest `DesktopKey`, chosen deterministically so that
@@ -31,7 +30,7 @@ struct WallpaperState: Equatable {
     /// `.allDesktops` mode every entry is identical, so this is stable there too.
     var canonicalEntry: WallpaperEntry? {
         entries.min {
-            ($0.key.displayID, $0.key.spaceID) < ($1.key.displayID, $1.key.spaceID)
+            ($0.key.display.uuidString, $0.key.spaceID) < ($1.key.display.uuidString, $1.key.spaceID)
         }?.value
     }
 
@@ -56,9 +55,9 @@ struct WallpaperState: Equatable {
 
     /// Replace all assignments with a single shared entry across the given displays.
     /// Used when switching to `.allDesktops` mode or when the wallpaper changes globally.
-    mutating func applyShared(entry: WallpaperEntry, across displayIDs: [CGDirectDisplayID]) {
+    mutating func applyShared(entry: WallpaperEntry, across displays: [UUID]) {
         spacePositions.removeAll()
-        let keys = Set(displayIDs.map(DesktopKey.init(displayID:)))
+        let keys = Set(displays.map(DesktopKey.init(display:)))
         for key in Array(entries.keys) where !keys.contains(key) {
             entries.removeValue(forKey: key)
         }
@@ -75,27 +74,27 @@ struct WallpaperState: Equatable {
     mutating func assign(
         _ entry: WallpaperEntry,
         mode: WallpaperMode,
-        connectedDisplayIDs: [CGDirectDisplayID],
-        currentSpaceID: (CGDirectDisplayID) -> UInt64
+        connectedDisplays: [UUID],
+        currentSpaceID: (UUID) -> UInt64
     ) {
         switch mode {
         case .allDesktops:
-            applyShared(entry: entry, across: connectedDisplayIDs)
+            applyShared(entry: entry, across: connectedDisplays)
         case .perDesktop:
-            for id in connectedDisplayIDs {
-                setEntry(entry, for: DesktopKey(displayID: id, spaceID: currentSpaceID(id)))
+            for display in connectedDisplays {
+                setEntry(entry, for: DesktopKey(display: display, spaceID: currentSpaceID(display)))
             }
         }
     }
 
-    /// Drop assignments for displays not in `connectedDisplayIDs` and pin the
+    /// Drop assignments for displays not in `connectedDisplays` and pin the
     /// shared value (if any) to every connected display. With no display
     /// connected the state is left alone, so the wallpaper is still there for
     /// the next display.
     @discardableResult
-    mutating func reconcileAllDesktops(connectedDisplayIDs: [CGDirectDisplayID]) -> Bool {
-        guard let shared = canonicalEntry, !connectedDisplayIDs.isEmpty else { return false }
-        let expected = Set(connectedDisplayIDs.map(DesktopKey.init(displayID:)))
+    mutating func reconcileAllDesktops(connectedDisplays: [UUID]) -> Bool {
+        guard let shared = canonicalEntry, !connectedDisplays.isEmpty else { return false }
+        let expected = Set(connectedDisplays.map(DesktopKey.init(display:)))
         var changed = false
 
         for key in Array(entries.keys) where !expected.contains(key) {
@@ -104,8 +103,8 @@ struct WallpaperState: Equatable {
             changed = true
         }
 
-        for id in connectedDisplayIDs {
-            let key = DesktopKey(displayID: id)
+        for display in connectedDisplays {
+            let key = DesktopKey(display: display)
             if entries[key] != shared {
                 setEntry(shared, for: key)
                 changed = true
@@ -117,14 +116,14 @@ struct WallpaperState: Equatable {
 
     /// Re-key existing assignments to (display, currentSpace) so per-desktop
     /// switching from `.allDesktops` preserves the wallpaper on the active Space.
-    mutating func migrateToPerDesktop(currentSpace: (CGDirectDisplayID) -> UInt64) {
+    mutating func migrateToPerDesktop(currentSpace: (UUID) -> UInt64) {
         let snapshot = entries
         let positions = playbackPositions
         entries.removeAll()
         playbackPositions.removeAll()
         for (oldKey, entry) in snapshot {
-            let space = currentSpace(oldKey.displayID)
-            let newKey = DesktopKey(displayID: oldKey.displayID, spaceID: space)
+            let space = currentSpace(oldKey.display)
+            let newKey = DesktopKey(display: oldKey.display, spaceID: space)
             entries[newKey] = entry
             playbackPositions[newKey] = positions[oldKey]
         }
@@ -144,16 +143,16 @@ struct WallpaperState: Equatable {
     /// and nothing moves. Returns whether anything to save changed.
     @discardableResult
     mutating func followSpaces(
-        _ liveSpaces: [CGDirectDisplayID: [UInt64]],
-        currentSpace: (CGDirectDisplayID) -> UInt64
+        _ liveSpaces: [UUID: [UInt64]],
+        currentSpace: (UUID) -> UInt64
     ) -> Bool {
         var changed = false
-        for (displayID, live) in liveSpaces where !live.isEmpty {
-            let assigned = entries.keys.filter { $0.displayID == displayID && !$0.isAllDesktops }
+        for (display, live) in liveSpaces where !live.isEmpty {
+            let assigned = entries.keys.filter { $0.display == display && !$0.isAllDesktops }
             if !assigned.isEmpty, !assigned.contains(where: { live.contains($0.spaceID) }) {
-                changed = moveOrphans(assigned, onto: live, currentSpace: currentSpace(displayID)) || changed
+                changed = moveOrphans(assigned, onto: live, currentSpace: currentSpace(display)) || changed
             }
-            for key in entries.keys where key.displayID == displayID && !key.isAllDesktops {
+            for key in entries.keys where key.display == display && !key.isAllDesktops {
                 guard let position = live.firstIndex(of: key.spaceID), spacePositions[key] != position else { continue }
                 spacePositions[key] = position
                 changed = true
@@ -182,7 +181,7 @@ struct WallpaperState: Equatable {
     /// Move one assignment, with its playback position, to another Space of
     /// the same display. Refuses a Space that already has a wallpaper.
     private mutating func move(_ key: DesktopKey, to spaceID: UInt64) -> Bool {
-        let target = DesktopKey(displayID: key.displayID, spaceID: spaceID)
+        let target = DesktopKey(display: key.display, spaceID: spaceID)
         guard entries[target] == nil, let entry = entries.removeValue(forKey: key) else { return false }
         entries[target] = entry
         playbackPositions[target] = playbackPositions.removeValue(forKey: key)

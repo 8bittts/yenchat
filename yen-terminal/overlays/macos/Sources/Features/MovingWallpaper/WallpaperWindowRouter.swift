@@ -3,8 +3,8 @@ import CoreMedia
 
 /// Reconciles per-display `WallpaperWindowController` instances against a plan.
 /// Knows nothing about modes, Spaces, or persistence — the caller hands in a
-/// plan keyed by `CGDirectDisplayID` and reads back current playback positions
-/// keyed the same way, then translates to its own state keys.
+/// plan for each screen and reads back current playback positions
+/// keyed by `CGDirectDisplayID`, then translates to its own state keys.
 @MainActor
 final class WallpaperWindowRouter {
 
@@ -60,15 +60,13 @@ final class WallpaperWindowRouter {
     /// Bring every connected screen in sync with its plan, creating/replacing
     /// controllers where the URL differs and tearing down ones whose screens
     /// are gone or whose plan is nil.
-    func reconcile(screens: [NSScreen], plan: (CGDirectDisplayID) -> Plan?) {
+    func reconcile(screens: [NSScreen], plan: (NSScreen) -> Plan?) {
         let screensByID = Dictionary(
             uniqueKeysWithValues: screens.compactMap { screen in
                 screen.displayID.map { ($0, screen) }
             }
         )
-        let plansByID = screensByID.keys.reduce(into: [CGDirectDisplayID: Plan]()) { acc, id in
-            if let plan = plan(id) { acc[id] = plan }
-        }
+        let plansByID = screensByID.compactMapValues(plan)
         let existingURLs = controllers.compactMapValues { $0.currentURL }
 
         let actions = Self.reconcileActions(
@@ -125,12 +123,6 @@ final class WallpaperWindowRouter {
             controller.close()
         }
         controllers.removeAll()
-    }
-
-    /// Remove a single display's controller without disturbing the others.
-    /// Used when the caller wants to clear one slot (e.g. per-desktop "Remove").
-    func closeController(for displayID: CGDirectDisplayID) {
-        controllers.removeValue(forKey: displayID)?.close()
     }
 
     private func makeController(screen: NSScreen, plan: Plan) -> WallpaperWindowController {

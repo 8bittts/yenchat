@@ -29,17 +29,12 @@ struct WallpaperControlsTests {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private static func snapshot(displayID: CGDirectDisplayID, spaces: [UInt64], current: UInt64) -> ManagedDisplaySpacesSnapshot {
-        let identifier = "TEST-DISPLAY-UUID"
-        return ManagedDisplaySpacesSnapshot.from(
-            rawEntries: [[
-                "Display Identifier": identifier,
-                "Current Space": ["id64": NSNumber(value: current)],
-                "Spaces": spaces.map { ["id64": NSNumber(value: $0)] },
-            ]],
-            screensByDisplayIdentifier: [identifier: displayID],
-            fallbackGlobalSpaceID: 1
-        )
+    private static func snapshot(display: UUID, spaces: [UInt64], current: UInt64) -> ManagedDisplaySpacesSnapshot {
+        ManagedDisplaySpacesSnapshot(rawEntries: [[
+            "Display Identifier": display.uuidString,
+            "Current Space": ["id64": NSNumber(value: current)],
+            "Spaces": spaces.map { ["id64": NSNumber(value: $0)] },
+        ]])
     }
 
     // MARK: - Demo
@@ -168,12 +163,12 @@ struct WallpaperControlsTests {
 
     @Test func removeInPerDesktopModeClearsOnlyTheCurrentDesktop() throws {
         defer { cleanUp() }
-        let displayID = try #require(NSScreen.screens.first?.displayID)
+        let display = try #require(NSScreen.screens.first?.displayUUID)
         var saved = WallpaperState()
-        saved.entries[DesktopKey(displayID: displayID, spaceID: 1501)] = WallpaperEntry(localURL: wallpaper)
-        saved.entries[DesktopKey(displayID: displayID, spaceID: 1502)] = WallpaperEntry(localURL: otherWallpaper)
+        saved.entries[DesktopKey(display: display, spaceID: 1501)] = WallpaperEntry(localURL: wallpaper)
+        saved.entries[DesktopKey(display: display, spaceID: 1502)] = WallpaperEntry(localURL: otherWallpaper)
         store.save(mode: .perDesktop, isMuted: true, state: saved)
-        let live = Self.snapshot(displayID: displayID, spaces: [1501, 1502], current: 1502)
+        let live = Self.snapshot(display: display, spaces: [1501, 1502], current: 1502)
         let manager = WallpaperManager(persistenceStore: store, spacesSnapshot: { live })
         defer { manager.tearDown() }
 
@@ -184,7 +179,7 @@ struct WallpaperControlsTests {
         manager.clearCurrentWallpaper()
 
         #expect(store.load().state.entries.mapValues(\.localURL.lastPathComponent)
-            == [DesktopKey(displayID: displayID, spaceID: 1501): "loop.gif"])
+            == [DesktopKey(display: display, spaceID: 1501): "loop.gif"])
         let after = manager.controlsState
         #expect(after.fileName == nil)
         #expect(after.hasAnyWallpaper)

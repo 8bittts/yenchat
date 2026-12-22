@@ -1,67 +1,52 @@
-import CoreGraphics
 import Foundation
 
-/// One on-disk wallpaper record. `displayUUID` survives a restart where
-/// `displayID` may not, `bookmark` finds a user's file after it is moved or
-/// renamed, and `spaceIndex`, the Space's position on its display, finds the
-/// desktop again after macOS gives the display new Space ids. A record with a
-/// key outside `keys` is not one this store wrote, so its desktop starts
-/// without a wallpaper.
+/// One on-disk wallpaper record. `bookmark` finds a user's file after it is
+/// moved or renamed, and `spaceIndex`, the Space's position on its display,
+/// finds the desktop again after macOS gives the display new Space ids. A
+/// record with no display UUID, or with a key outside `keys`, is not one this
+/// store reads, so its desktop starts without a wallpaper. A record can hold
+/// the display's number (`displayID`), which is ignored.
 struct WallpaperPersistedRecord: Equatable {
     static let keys: Set<String> = ["displayID", "spaceID", "path", "displayUUID", "bookmark", "spaceIndex"]
 
-    var displayID: CGDirectDisplayID
-    var spaceID: UInt64
+    var key: DesktopKey
     var path: String
-    var displayUUID: String?
     var bookmark: Data?
     var spaceIndex: Int?
 
     init(
         key: DesktopKey,
         path: String,
-        displayUUID: String? = nil,
         bookmark: Data? = nil,
         spaceIndex: Int? = nil
     ) {
-        self.displayID = key.displayID
-        self.spaceID = key.spaceID
+        self.key = key
         self.path = path
-        self.displayUUID = displayUUID
         self.bookmark = bookmark
         self.spaceIndex = spaceIndex
     }
 
     init?(plistObject: [String: Any]) {
         guard
-            let displayIDNum = plistObject["displayID"] as? NSNumber,
+            let display = (plistObject["displayUUID"] as? String).flatMap(UUID.init(uuidString:)),
             let spaceIDNum = plistObject["spaceID"] as? NSNumber,
             let path = plistObject["path"] as? String,
             Set(plistObject.keys).isSubset(of: Self.keys)
         else {
             return nil
         }
-        self.displayID = displayIDNum.uint32Value
-        self.spaceID = spaceIDNum.uint64Value
+        self.key = DesktopKey(display: display, spaceID: spaceIDNum.uint64Value)
         self.path = path
-        self.displayUUID = plistObject["displayUUID"] as? String
         self.bookmark = plistObject["bookmark"] as? Data
         self.spaceIndex = (plistObject["spaceIndex"] as? NSNumber)?.intValue
     }
 
-    var key: DesktopKey {
-        DesktopKey(displayID: displayID, spaceID: spaceID)
-    }
-
     func plistObject() -> [String: Any] {
         var record: [String: Any] = [
-            "displayID": NSNumber(value: displayID),
-            "spaceID": NSNumber(value: spaceID),
+            "displayUUID": key.display.uuidString,
+            "spaceID": NSNumber(value: key.spaceID),
             "path": path,
         ]
-        if let displayUUID {
-            record["displayUUID"] = displayUUID
-        }
         if let bookmark {
             record["bookmark"] = bookmark
         }
@@ -93,23 +78,19 @@ struct WallpaperPersistenceStore {
 
     private let userDefaults: UserDefaults
     private let fileExists: (String) -> Bool
-    private let displayIdentity: DisplayIdentity
 
     init(
         userDefaults: UserDefaults = .standard,
-        fileExists: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
-        displayIdentity: DisplayIdentity = .system
+        fileExists: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) {
         self.userDefaults = userDefaults
         self.fileExists = fileExists
-        self.displayIdentity = displayIdentity
     }
 
     private func record(key: DesktopKey, path: URL, spaceIndex: Int? = nil) -> [String: Any] {
         WallpaperPersistedRecord(
             key: key,
             path: path.path(percentEncoded: false),
-            displayUUID: displayIdentity.uuid(key.displayID),
             // Apple: a bookmark "offers a more sure way of locating the file
             // or directory later."
             bookmark: try? path.bookmarkData(),
@@ -127,15 +108,6 @@ struct WallpaperPersistenceStore {
               fileExists(url.path(percentEncoded: false))
         else { return nil }
         return url
-    }
-
-    /// The record's key on this boot: its display UUID mapped to the display's
-    /// current ID when that display is connected, else the saved ID.
-    private func currentKey(for record: WallpaperPersistedRecord) -> DesktopKey {
-        guard let uuid = record.displayUUID,
-              let displayID = displayIdentity.connectedDisplayID(uuid)
-        else { return record.key }
-        return DesktopKey(displayID: displayID, spaceID: record.spaceID)
     }
 
     func save(
@@ -170,7 +142,7 @@ struct WallpaperPersistenceStore {
                 continue
             }
 
-            let key = currentKey(for: parsed)
+            let key = parsed.key
             if let spaceIndex = parsed.spaceIndex, !key.isAllDesktops {
                 persisted.state.spacePositions[key] = spaceIndex
             }

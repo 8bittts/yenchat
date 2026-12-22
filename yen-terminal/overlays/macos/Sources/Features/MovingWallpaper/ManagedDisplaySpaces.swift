@@ -6,20 +6,16 @@ private func CGSMainConnectionID() -> CGSConnectionID
 @_silgen_name("CGSCopyManagedDisplaySpaces")
 private func CGSCopyManagedDisplaySpaces(_: CGSConnectionID) -> Unmanaged<CFArray>?
 
-/// Snapshot of the active and ordered Spaces for each connected display.
+/// Snapshot of the active and ordered Spaces of each display the system lists.
 struct ManagedDisplaySpacesSnapshot: Equatable {
-    let activeSpaceByDisplayID: [CGDirectDisplayID: UInt64]
+    var activeSpaces: [UUID: UInt64] = [:]
     /// Each display's Spaces in the order the system lists them (Mission
-    /// Control order), for the displays the system actually listed. A display
-    /// that fell back to the global Space has no entry here.
-    let orderedSpacesByDisplayID: [CGDirectDisplayID: [UInt64]]
+    /// Control order).
+    var orderedSpaces: [UUID: [UInt64]] = [:]
 
-    static func current(screens: [NSScreen] = NSScreen.screens) -> ManagedDisplaySpacesSnapshot {
-        let rawEntries = (CGSCopyManagedDisplaySpaces(CGSMainConnectionID())?.takeRetainedValue() as? [[String: Any]]) ?? []
-        return from(
-            rawEntries: rawEntries,
-            screensByDisplayIdentifier: displayIdentifiers(for: screens),
-            fallbackGlobalSpaceID: activeGlobalSpaceID()
+    static func current() -> ManagedDisplaySpacesSnapshot {
+        ManagedDisplaySpacesSnapshot(
+            rawEntries: (CGSCopyManagedDisplaySpaces(CGSMainConnectionID())?.takeRetainedValue() as? [[String: Any]]) ?? []
         )
     }
 
@@ -29,57 +25,21 @@ struct ManagedDisplaySpacesSnapshot: Equatable {
         UInt64(CGSSpace.active().rawValue)
     }
 
-    static func from(
-        rawEntries: [[String: Any]],
-        screensByDisplayIdentifier: [String: CGDirectDisplayID],
-        fallbackGlobalSpaceID: UInt64
-    ) -> ManagedDisplaySpacesSnapshot {
-        // Collapse (never trap) if two identifiers resolve to the same displayID.
-        var activeSpaceByDisplayID = Dictionary(
-            screensByDisplayIdentifier.values.map { ($0, fallbackGlobalSpaceID) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        var orderedSpacesByDisplayID: [CGDirectDisplayID: [UInt64]] = [:]
-
+    init(rawEntries: [[String: Any]] = []) {
         for entry in rawEntries {
             guard
-                let displayIdentifier = entry["Display Identifier"] as? String,
-                let displayID = screensByDisplayIdentifier[displayIdentifier],
-                let currentSpace = spaceID(from: entry["Current Space"])
+                let display = (entry["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)),
+                let currentSpace = Self.spaceID(from: entry["Current Space"])
             else {
                 continue
             }
+            activeSpaces[display] = currentSpace
 
-            activeSpaceByDisplayID[displayID] = currentSpace
-
-            if let spaces = entry["Spaces"] as? [Any] {
-                let ordered = spaces.compactMap(spaceID(from:))
-                if !ordered.isEmpty {
-                    orderedSpacesByDisplayID[displayID] = ordered
-                }
+            let ordered = (entry["Spaces"] as? [Any])?.compactMap(Self.spaceID(from:)) ?? []
+            if !ordered.isEmpty {
+                orderedSpaces[display] = ordered
             }
         }
-
-        return ManagedDisplaySpacesSnapshot(
-            activeSpaceByDisplayID: activeSpaceByDisplayID,
-            orderedSpacesByDisplayID: orderedSpacesByDisplayID
-        )
-    }
-
-    private static func displayIdentifiers(for screens: [NSScreen]) -> [String: CGDirectDisplayID] {
-        Dictionary(
-            screens.compactMap { screen -> (String, CGDirectDisplayID)? in
-                guard
-                    let displayID = screen.displayID,
-                    let identifier = DisplayIdentity.systemUUID(for: displayID)
-                else {
-                    return nil
-                }
-                return (identifier, displayID)
-            },
-            // Two screens reporting the same display UUID would otherwise trap.
-            uniquingKeysWith: { first, _ in first }
-        )
     }
 
     private static func spaceID(from value: Any?) -> UInt64? {

@@ -41,7 +41,7 @@ From Photos… opens the “Choose a Video from Photos” panel.
 Switching Moving Wallpaper off must close the picker.
 With the feature on, closing the picker without a selection must preserve the current assignment.
 When the operator selects a video, verify that it becomes the assignment and appears in the copy’s `MovingWallpaper/Photos` folder.
-With two displays, assign the videos through launch arguments so the pass needs no clicks: `-com.yenchat.yen.movingWallpaper.enabled YES`, `-com.yenchat.yen.movingWallpaper.wallpaperMode perDesktop` (or `allDesktops`) and `-com.yenchat.yen.movingWallpaper.desktopFiles` with an XML `<array>` of `<dict>` records holding integer `displayID` and `spaceID` and a string `path`; Space 0 is a display's all-desktops slot.
+With two displays, assign the videos through launch arguments so the pass needs no clicks: `-com.yenchat.yen.movingWallpaper.enabled YES`, `-com.yenchat.yen.movingWallpaper.wallpaperMode perDesktop` (or `allDesktops`) and `-com.yenchat.yen.movingWallpaper.desktopFiles` with an XML `<array>` of `<dict>` records holding the strings `displayUUID` and `path` and an integer `spaceID`; Space 0 is a display's all-desktops slot.
 Each display must then own one wallpaper window with that display's bounds, the windows must stop changing under `sudo pmset -a powermode 1` and change again after `powermode 0`, and an unplugged display's window must go away while the others keep playing.
 
 Native fast tests inspect a temporary snapshot of their Swift source, shortcut docs, and vendored config.

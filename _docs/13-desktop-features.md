@@ -258,6 +258,8 @@ Remove is available when Showing names a file.
 It also cancels a pending Demo or Shuffle Photos request, so its result cannot restore the removed wallpaper.
 macOS gives a display new Space ids when it is plugged in again, so a Per Desktop assignment also saves its Space's position in the system's order of that display's Spaces (`WallpaperState.followSpaces`).
 When none of a display's assigned Spaces exists any more, each assignment moves to the Space now at its position, and the first one with no saved position moves to the display's current Space; this runs on a display change, a Space change and at launch.
+An assignment belongs to a display's UUID, never to its number, because macOS can give a display a new number each time it is connected (`DesktopKey`).
+A saved record without a display UUID is dropped, and a display that reports no UUID shows the All Desktops wallpaper but keeps none of its own.
 An assignment never moves to another display or onto a Space that already has a wallpaper, and while any assigned Space of the display still exists, nothing moves.
 All Desktops keeps one wallpaper per display whatever the Space ids are.
 YEN owns only its background windows and saved selections.

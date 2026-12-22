@@ -25,8 +25,9 @@ import CoreMedia
 final class NSScreen {
     static var screens: [NSScreen] { World.displays.map(NSScreen.init) }
     let displayID: CGDirectDisplayID?
+    let displayUUID: UUID?
     let frame: NSRect
-    init(_ display: Display) { displayID = display.id; frame = display.frame }
+    init(_ display: Display) { displayID = display.id; displayUUID = display.uuid; frame = display.frame }
 }
 
 struct Display {
@@ -37,6 +38,11 @@ struct Display {
     var spaces: [Int]
     var current: Int
     var reportsUUID = true
+    /// The same name always gives the same UUID.
+    var uuid: UUID? {
+        guard reportsUUID else { return nil }
+        return UUID(uuidString: "00000000-0000-4000-8000-" + String(format: "%012x", name.utf8.reduce(0) { $0 * 31 % 0xffff + Int($1) }))
+    }
 }
 
 @MainActor enum World {
@@ -45,18 +51,10 @@ struct Display {
         func space(_ id: Int) -> [String: Any] {
             ["id64": NSNumber(value: abs(id)), "type": NSNumber(value: id < 0 ? 4 : 0)]
         }
-        return .from(
-            rawEntries: displays.filter(\\.reportsUUID).map {
-                ["Display Identifier": $0.name, "Current Space": space($0.current), "Spaces": $0.spaces.map(space)]
-            },
-            screensByDisplayIdentifier: Dictionary(uniqueKeysWithValues: displays.filter(\\.reportsUUID).map { ($0.name, $0.id) }),
-            fallbackGlobalSpaceID: UInt64(abs(displays.first?.current ?? 1))
-        )
+        return ManagedDisplaySpacesSnapshot(rawEntries: displays.filter(\\.reportsUUID).map {
+            ["Display Identifier": $0.uuid!.uuidString, "Current Space": space($0.current), "Spaces": $0.spaces.map(space)]
+        })
     }
-    static let identity = DisplayIdentity(
-        uuid: { id in displays.first { $0.id == id && $0.reportsUUID }?.name },
-        connectedDisplayID: { name in displays.first { $0.name == name }?.id }
-    )
 }
 
 @MainActor protocol WallpaperContentView: NSView { var isPlaybackPaused: Bool { get set } }
@@ -110,7 +108,7 @@ let folder = URL(filePath: CommandLine.arguments[2])
     }
     func launch() {
         manager = WallpaperManager(
-            persistenceStore: WallpaperPersistenceStore(userDefaults: UserDefaults(suiteName: suite)!, displayIdentity: World.identity),
+            persistenceStore: WallpaperPersistenceStore(userDefaults: UserDefaults(suiteName: suite)!),
             spacesSnapshot: { World.snapshot() }
         )
     }
@@ -224,7 +222,6 @@ beforeAll(() => {
 		"WallpaperWindowRouter",
 		"WallpaperRequestCoordinator",
 		"WallpaperControlsInput",
-		"DisplayIdentity",
 		"ManagedDisplaySpaces",
 		"PowerStateMonitor",
 		"Log",

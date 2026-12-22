@@ -31,8 +31,8 @@ struct WallpaperToggleTests {
     @Test func theSwitchShowsAndRemovesTheWallpaperEveryTime() throws {
         defer { cleanUp() }
         var saved = WallpaperState()
-        let displayID = try #require(NSScreen.screens.first?.displayID)
-        saved.entries[DesktopKey(displayID: displayID)] = WallpaperEntry(localURL: wallpaper)
+        let display = try #require(NSScreen.screens.first?.displayUUID)
+        saved.entries[DesktopKey(display: display)] = WallpaperEntry(localURL: wallpaper)
         store.save(mode: .allDesktops, isMuted: true, state: saved)
         let extras = DesktopExtras(defaults: defaults)
         defer { extras.stop() }

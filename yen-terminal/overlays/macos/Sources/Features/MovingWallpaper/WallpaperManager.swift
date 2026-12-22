@@ -20,9 +20,7 @@ final class WallpaperManager {
     /// can finish after the switch went off; its result may be saved, but it
     /// must not put a window back on the desktop.
     private var isStopped = false
-    private var activeSpaceIDs: [CGDirectDisplayID: UInt64] = [:]
-    /// Each listed display's Spaces in the system's order, from the last snapshot.
-    private var orderedSpaceIDs: [CGDirectDisplayID: [UInt64]] = [:]
+    private var spaces = ManagedDisplaySpacesSnapshot()
     /// What the Settings row shows while a request runs, and after a failure.
     private var activity: WallpaperActivity?
     private var issue: WallpaperIssue?
@@ -49,7 +47,7 @@ final class WallpaperManager {
         router.onPlaybackFailure = { [weak self] url, message in
             self?.handlePlaybackFailure(url: url, message: message)
         }
-        refreshManagedDisplaySpaces()
+        spaces = spacesSnapshot()
         restoreState()
         observeScreenChanges()
         observeSpaceChanges()
@@ -74,33 +72,28 @@ final class WallpaperManager {
 
     // MARK: - Displays and Spaces
 
-    private var connectedDisplayIDs: [CGDirectDisplayID] {
-        NSScreen.screens.compactMap(\.displayID)
-    }
-
-    private func refreshManagedDisplaySpaces() {
-        let snapshot = spacesSnapshot()
-        activeSpaceIDs = snapshot.activeSpaceByDisplayID
-        orderedSpaceIDs = snapshot.orderedSpacesByDisplayID
+    /// A display that reports no UUID keeps no Per Desktop wallpaper.
+    private var connectedDisplays: [UUID] {
+        NSScreen.screens.compactMap(\.displayUUID)
     }
 
     /// Move Per Desktop assignments onto a display's new Space ids
     /// (`WallpaperState.followSpaces`). Returns whether there is something to save.
     private func followLiveSpaces() -> Bool {
-        state.followSpaces(orderedSpaceIDs) { [self] displayID in currentSpaceID(for: displayID) }
+        state.followSpaces(spaces.orderedSpaces) { [self] display in currentSpaceID(for: display) }
     }
 
-    private func currentSpaceID(for displayID: CGDirectDisplayID) -> UInt64 {
-        activeSpaceIDs[displayID] ?? ManagedDisplaySpacesSnapshot.activeGlobalSpaceID()
+    private func currentSpaceID(for display: UUID) -> UInt64 {
+        spaces.activeSpaces[display] ?? ManagedDisplaySpacesSnapshot.activeGlobalSpaceID()
     }
 
     /// The DesktopKey for a display on the current space, respecting mode.
-    private func desktopKey(for displayID: CGDirectDisplayID) -> DesktopKey {
+    private func desktopKey(for display: UUID) -> DesktopKey {
         switch mode {
         case .allDesktops:
-            DesktopKey(displayID: displayID)
+            DesktopKey(display: display)
         case .perDesktop:
-            DesktopKey(displayID: displayID, spaceID: currentSpaceID(for: displayID))
+            DesktopKey(display: display, spaceID: currentSpaceID(for: display))
         }
     }
 
@@ -152,7 +145,7 @@ final class WallpaperManager {
     /// wallpaper on its current desktop.
     private var currentFileName: String? {
         if mode == .allDesktops { return state.sharedLocalURL?.lastPathComponent }
-        return state.firstAssignedFile(on: connectedDisplayIDs.map(desktopKey(for:)))?.lastPathComponent
+        return state.firstEntry(on: connectedDisplays.map(desktopKey(for:)))?.localURL.lastPathComponent
     }
 
     // MARK: - Sources
@@ -236,8 +229,8 @@ final class WallpaperManager {
         state.assign(
             WallpaperEntry(localURL: url),
             mode: mode,
-            connectedDisplayIDs: connectedDisplayIDs,
-            currentSpaceID: { [self] displayID in currentSpaceID(for: displayID) }
+            connectedDisplays: connectedDisplays,
+            currentSpaceID: { [self] display in currentSpaceID(for: display) }
         )
         _ = followLiveSpaces()
 
@@ -263,12 +256,11 @@ final class WallpaperManager {
         }
         cancelRequest()
         issue = nil
-        for displayID in connectedDisplayIDs {
-            let key = desktopKey(for: displayID)
-            state.clearEntry(for: key)
-            router.closeController(for: displayID)
+        for display in connectedDisplays {
+            state.clearEntry(for: desktopKey(for: display))
         }
         saveState()
+        rebuildAllWindows()
     }
 
     /// Remove all wallpapers.
@@ -289,11 +281,11 @@ final class WallpaperManager {
 
         switch newMode {
         case .allDesktops:
-            if let shared = state.canonicalEntry {
-                state.applyShared(entry: shared, across: connectedDisplayIDs)
+            if let shared = state.firstEntry(on: connectedDisplays.map(desktopKey(for:))) ?? state.canonicalEntry {
+                state.applyShared(entry: shared, across: connectedDisplays)
             }
         case .perDesktop:
-            state.migrateToPerDesktop { [self] displayID in currentSpaceID(for: displayID) }
+            state.migrateToPerDesktop { [self] display in currentSpaceID(for: display) }
             _ = followLiveSpaces()
         }
 
@@ -353,7 +345,7 @@ final class WallpaperManager {
     }
 
     private func reconcileAllDesktopsIfNeeded() {
-        if mode == .allDesktops, state.reconcileAllDesktops(connectedDisplayIDs: connectedDisplayIDs) {
+        if mode == .allDesktops, state.reconcileAllDesktops(connectedDisplays: connectedDisplays) {
             saveState()
         }
     }
@@ -367,14 +359,14 @@ final class WallpaperManager {
         }
 
         router.setMuted(isMuted)
-        router.reconcile(screens: NSScreen.screens) { [self] displayID in
-            let key = desktopKey(for: displayID)
-            guard let url = state.localURL(for: key),
+        router.reconcile(screens: NSScreen.screens) { [self] screen in
+            let key = screen.displayUUID.map(desktopKey(for:))
+            guard let url = mode == .allDesktops ? state.sharedLocalURL : key.flatMap(state.localURL(for:)),
                   let type = WallpaperFileType.detect(for: url) else { return nil }
             return WallpaperWindowRouter.Plan(
                 url: url,
                 type: type,
-                resumeTime: state.playbackPositions[key]
+                resumeTime: key.flatMap { state.playbackPositions[$0] }
             )
         }
         router.setPlaybackSuspended(systemPaused)
@@ -388,8 +380,10 @@ final class WallpaperManager {
     }
 
     private func savePlaybackPositions() {
-        for (displayID, time) in router.currentPlaybackTimes() {
-            state.playbackPositions[desktopKey(for: displayID)] = time
+        let times = router.currentPlaybackTimes()
+        for screen in NSScreen.screens {
+            guard let time = screen.displayID.flatMap({ times[$0] }), let display = screen.displayUUID else { continue }
+            state.playbackPositions[desktopKey(for: display)] = time
         }
     }
 
@@ -408,7 +402,7 @@ final class WallpaperManager {
     }
 
     private func handleScreenChange() {
-        refreshManagedDisplaySpaces()
+        spaces = spacesSnapshot()
         if followLiveSpaces() {
             saveState()
         }
@@ -432,7 +426,7 @@ final class WallpaperManager {
         // Positions belong to the Space being left, so save them before the
         // active-Space table moves on.
         savePlaybackPositions()
-        refreshManagedDisplaySpaces()
+        spaces = spacesSnapshot()
         if followLiveSpaces() {
             saveState()
         }
