@@ -784,3 +784,93 @@ print(scale())
 	);
 	expect(output).toEqual(["2.0", "1.0"]);
 }, 300_000);
+
+/** The other names the full screen code uses. The windows are real and never shown. */
+const fullscreenNeighbors = `
+import AppKit
+
+struct CGSSpace: Equatable {
+    enum Kind { case user, fullscreen }
+    let type = Kind.user
+    static func active() -> CGSSpace { CGSSpace() }
+    static func list(for window: CGWindowID) -> [CGSSpace] { [CGSSpace()] }
+}
+extension NSScreen {
+    var displayID: UInt32? { 1 }
+    var hasDock: Bool { false }
+}
+extension NSApplication {
+    func acquirePresentationOption(_ option: PresentationOptions.Element) {}
+    func releasePresentationOption(_ option: PresentationOptions.Element) {}
+}
+extension NSWindow {
+    var cgWindowId: CGWindowID? { nil }
+    var hasTitleBar: Bool { styleMask.contains(.titled) }
+    func addTabbedWindowSafely(_ window: NSWindow, ordered: OrderingMode) {}
+}
+final class TerminalWindow: NSWindow {
+    func isTabBar(_ controller: NSTitlebarAccessoryViewController) -> Bool { false }
+    override var screen: NSScreen? { NSScreen.main }
+    override func makeKeyAndOrderFront(_ sender: Any?) {}
+}
+`;
+
+test("a window keeps its frame through non-native full screen", () => {
+	const output = run(
+		"non-native",
+		[
+			placement(),
+			read(`${inherited}/Helpers/Fullscreen.swift`)
+				.replace("import YENKit", "")
+				.replace("return NativeFullscreen(window)", "return nil")
+				.replace(
+					/\/\/\/ macOS native fullscreen\.[\s\S]*?(?=class NonNativeFullscreen:)/,
+					"",
+				),
+		],
+		`
+_ = NSApplication.shared
+let area = NSScreen.main!.visibleFrame
+func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+func rounds(_ name: String, _ mask: NSWindow.StyleMask, _ change: (TerminalWindow) -> Void = { _ in }) {
+    let window = TerminalWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: mask, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    change(window)
+    let first = NSRect(x: area.minX + 100, y: area.minY + 100, width: 600, height: 420)
+    window.setFrame(first, display: false)
+    let style = NonNativeFullscreen(window)!
+    for _ in 1...3 {
+        style.enter()
+        turn()
+        let filled = window.frame.width == NSScreen.main!.frame.width
+        style.exit()
+        turn()
+        let frame = window.frame
+        print(name, filled, frame == first ? "same" : [frame.minX - first.minX, frame.minY - first.minY, frame.width - first.width, frame.height - first.height])
+    }
+}
+func bar(_ style: NSWindow.ToolbarStyle) -> (TerminalWindow) -> Void {
+    { $0.toolbar = NSToolbar(identifier: "bar"); $0.toolbarStyle = style }
+}
+let plain: NSWindow.StyleMask = [.titled, .resizable, .closable, .miniaturizable]
+rounds("plain", plain)
+rounds("toolbar", plain, bar(.unifiedCompact))
+rounds("tabs", plain.union(.fullSizeContentView), bar(.unified))
+rounds("hidden", plain.union(.fullSizeContentView))
+rounds("accessory", plain) {
+    let accessory = NSTitlebarAccessoryViewController()
+    accessory.view = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 28))
+    accessory.layoutAttribute = .bottom
+    $0.addTitlebarAccessoryViewController(accessory)
+}
+rounds("no-title-bar", [.borderless, .resizable])
+`,
+		"",
+		fullscreenNeighbors,
+	);
+	expect(output).toEqual(
+		["plain", "toolbar", "tabs", "hidden", "accessory", "no-title-bar"].flatMap(
+			(name) => Array(3).fill(`${name} true same`),
+		),
+	);
+}, 300_000);
