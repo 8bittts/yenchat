@@ -34,13 +34,19 @@ function part(source: string, from: string, to: string): string {
 	return source.slice(start, end + to.length);
 }
 
+// The stand-in class has the header of the real one, so the compiler applies
+// the same actor rules to the shipped methods as in the app.
+const header = delegate.match(/^(?:@.*\n)*class AppDelegate:[^{]*\{/m);
+
 beforeAll(() => {
+	expect(header).not.toBeNull();
 	const main = join(root, "main.swift");
 	const asks = "    var askBeforeRestart";
 	writeFileSync(
 		main,
 		`
 import AppKit
+import UserNotifications
 
 // Sparkle's types, as far as the update state names them.
 final class SUAppcastItem { let displayVersionString = "2.001" }
@@ -55,14 +61,12 @@ struct Pane {
     let kept: Bool
 }
 
-@MainActor
 final class FakeWindow {
     var isOpen = true
     var windowController: AnyObject?
     func close() { isOpen = false }
 }
 
-@MainActor
 final class BaseTerminalController {
     let window: FakeWindow? = FakeWindow()
     let surfaceTree: [Pane]
@@ -73,7 +77,7 @@ final class BaseTerminalController {
         window?.windowController = self
     }
     func windowCanBeClosedWithoutConfirmation() -> Bool { !surfaceTree.contains { $0.needsConfirmQuit } }
-    func confirmCloseAsync(
+    @MainActor func confirmCloseAsync(
         messageText: String, informativeText: String, confirmButtonTitle: String
     ) async -> NSApplication.ModalResponse? {
         Self.asked += 1
@@ -81,18 +85,16 @@ final class BaseTerminalController {
     }
 }
 
-@MainActor
 final class NSApplication {
     typealias ModalResponse = AppKit.NSApplication.ModalResponse
     typealias TerminateReply = AppKit.NSApplication.TerminateReply
     static let shared = NSApplication()
     var windows: [FakeWindow] = []
     var replies: [Bool] = []
-    func reply(toApplicationShouldTerminate answer: Bool) { replies.append(answer) }
+    @MainActor func reply(toApplicationShouldTerminate answer: Bool) { replies.append(answer) }
 }
 let NSApp = NSApplication.shared
 
-@MainActor
 final class NSAlert {
     static var choice = NSApplication.ModalResponse.alertFirstButtonReturn
     static var shown = 0
@@ -101,7 +103,7 @@ final class NSAlert {
 }
 
 enum PersistentSessions {
-    @MainActor static func quitKillsProcess(needsConfirmQuit: Bool, paneID: UUID) -> Bool {
+    static func quitKillsProcess(needsConfirmQuit: Bool, paneID: UUID) -> Bool {
         needsConfirmQuit && !NSApp.windows.contains {
             ($0.windowController as? BaseTerminalController)?.surfaceTree.contains { $0.id == paneID && $0.kept } == true
         }
@@ -128,7 +130,6 @@ ${controller.includes(asks) ? part(controller, asks, "\n    }\n") : ""}
 ${part(controller, "    private func perform(_ action: UpdateAction)", "\n    private func stateChanged(").replace(/\n {4}private func stateChanged\($/, "")}
 }
 
-@MainActor
 final class Engine {
     var asksToConfirm = true
     var needsConfirmQuit: Bool {
@@ -138,8 +139,8 @@ final class Engine {
     }
 }
 
-@MainActor
-final class AppDelegate {
+protocol YENAppDelegate: AnyObject {}
+${header?.[0]}
     static var shared: AppDelegate?
     let updateController = UpdateController()
     let yen = Engine()
