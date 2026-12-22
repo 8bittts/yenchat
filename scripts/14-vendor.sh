@@ -69,8 +69,6 @@ for arg in "$@"; do
         --check)  CHECK_ONLY=true ;;
         --release) RELEASE_CHECK=true ;;
         --force)  FORCE=true ;;
-        ffmpeg)   echo "NOTE: ffmpeg removed — video previews use native yen-vidthumb now"; exit 0 ;;
-        7zip|sevenzip) echo "NOTE: 7zip removed — archive preview/extract now use native bsdtar"; exit 0 ;;
         --help|-h)
             echo ""
             echo "Usage: ./scripts/14-vendor.sh [vendor] [options]"
@@ -85,8 +83,6 @@ for arg in "$@"; do
                     "$(vendor_manifest_field "$help_key" subtitle)" \
                     "$(vendor_manifest_field "$help_key" type)"
             done
-            echo "  (ffmpeg removed — video previews use native yen-vidthumb)"
-            echo "  (7zip removed — archive preview/extract use native bsdtar)"
             echo ""
             echo "Options:"
             echo "  --check    Check for updates only (no downloads)"
