@@ -212,6 +212,14 @@ describe("the edit key runs only base-system programs", () => {
 	}
 });
 
+test("the edit key loads its own bundle's helper, not another copy's", () => {
+	const other = join(dir, "other-lib");
+	mkdirSync(other);
+	writeFileSync(join(other, "editor-handoff.sh"), "exit 7\n");
+	const r = run([abs("plain.txt")], undefined, { YEN_LIB: other });
+	expect([r.status, r.argv]).toEqual([0, [stub("vi"), "--", abs("plain.txt")]]);
+});
+
 describe("editor command parsing keeps quoted argv and evaluates nothing", () => {
 	test("a quoted path with a space and a flag", () => {
 		const editor = join(spaced, "my editor");
