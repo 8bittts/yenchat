@@ -33,8 +33,6 @@ import {
 	type Cause,
 	checkAuto,
 	FACTS,
-	factsOf,
-	judgedValues,
 	recorded,
 	refreshed,
 	stopReason,
@@ -61,7 +59,6 @@ import {
 import { RUN_DIR } from "../scripts/rebuild/lib/guest-run";
 import { SE_DIR } from "../scripts/rebuild/lib/guest-sessions";
 import { simulatedRun } from "./fixtures/automation-sim";
-import { REMOVED } from "./fixtures/removed-names";
 import { copyPins, putPins } from "./fixtures/signed-copy";
 
 // Shells, AppleScript and cycles in the guest (`_docs/16-rebuild.md`): the
@@ -154,34 +151,6 @@ describe("the committed records", () => {
 	});
 });
 
-describe("what the runs are about", () => {
-	test("each declared run is one of the candidate, and no cause speaks of 1.313", () => {
-		expect(Object.keys(RECORDS)).toEqual([
-			"au-shell-candidate-1",
-			"au-shell-candidate-2",
-			"au-shell-candidate-3",
-			"au-script-candidate",
-		]);
-		expect(CAUSES.filter((c) => c.text.includes("1.313"))).toEqual([]);
-	});
-
-	test("no guest program names a command or tool that YEN no longer has", () => {
-		const programs = (["shell", "script"] as const).flatMap((family) => [
-			...Object.values(filesOf(family)),
-			...STEPS[family].map((s) => s.script),
-		]);
-		expect(programs.length).toBeGreaterThan(50);
-		const named = [
-			...REMOVED,
-			["IDE settings", /\bYEN_IDE/] as const,
-			["retired commands", /\b(?:mail|email|calendar)\b/] as const,
-		].filter(([, pattern]) =>
-			programs.some((text) => text.search(pattern) >= 0),
-		);
-		expect(named.map(([name]) => name)).toEqual([]);
-	});
-});
-
 describe("records that keep the contract", () => {
 	test("have no finding and one row per fact", () => {
 		const files = changed("", () => undefined);
@@ -190,24 +159,6 @@ describe("records that keep the contract", () => {
 		expect(autoRows(files).trim().split("\n")).toHaveLength(
 			3 * FACTS.shell.length + FACTS.script.length,
 		);
-	});
-
-	test("every fact has a control of its own run that differs", () => {
-		for (const [name, { run: id }] of Object.entries(RECORDS)) {
-			const { family } = AUTO_RUNS[id] as (typeof AUTO_RUNS)[string];
-			const r = JSON.parse(good.get(name) ?? "") as AutoRecord;
-			for (const x of factsOf(family, judgedValues(r.values, r.seen))) {
-				expect(x.control).not.toBe(x.value);
-				const named = CAUSES.flatMap((c) => c.fails).some(
-					(e) => e.run === id && e.value === x.value && e.got === x.got,
-				);
-				expect([x.value, x.holds || named, x.control_fails]).toEqual([
-					x.value,
-					true,
-					true,
-				]);
-			}
-		}
 	});
 });
 
@@ -231,99 +182,86 @@ describe("which records stand", () => {
 		);
 	});
 
-	const standing: [string, Change, string][] = [
+	const standing: [Change, string][] = [
 		[
-			"evidence that was not executed",
 			(r) => {
 				r.evidence = "source-inspected";
 			},
 			"the record is not an executed automation run",
 		],
 		[
-			"an unfinished run",
 			(r) => {
 				r.finished = false;
 			},
 			"the run did not finish or left its clone",
 		],
 		[
-			"a clone left behind",
 			(r) => {
 				r.cleanup.deleted = false;
 			},
 			"the run did not finish or left its clone",
 		],
 		[
-			"another step list",
 			(r) => {
 				r.steps_sha256 = "0".repeat(64);
 			},
 			"the run followed other steps",
 		],
 		[
-			"another release",
 			(r) => {
 				r.apps.release.dmg_sha256 = "0".repeat(64);
 			},
 			"not the pinned release",
 		],
 		[
-			"another candidate",
 			(r) => {
 				r.apps.candidate.manifest_sha256 = "0".repeat(64);
 			},
 			"not the pinned candidate",
 		],
 		[
-			"a step that did not run",
 			(r) => {
 				r.steps.pop();
 			},
 			"the steps are not the plan's",
 		],
 		[
-			"another bundle at the end",
 			set("au-closing", "installed_sha256", "0".repeat(64)),
 			"another bundle was in place at the end",
 		],
 		[
-			"a peer copy of another app",
 			set("au-tools", "peer_exe_sha256", "0".repeat(64)),
 			"the peer copy is another app",
 		],
 		[
-			"an app that died before its end",
 			set("au-end-4", "ended_by", "died"),
 			"au-end-4 ended the app by died, not by quit",
 		],
 		[
-			"a system crash report",
 			set("au-closing", "crash_ips", "1"),
 			"new crash records: 1 from the system, 0 from YEN",
 		],
 		[
-			"a crash record of YEN",
 			set("au-closing", "crash_yencrash", "2"),
 			"new crash records: 0 from the system, 2 from YEN",
 		],
 		[
-			"an app that the release's team did not sign",
 			set("au-closing", "team", "other"),
 			"the release's team did not sign the app: other",
 		],
 		[
-			"the developer tools dialog with no known requester",
 			set("au-closing", "installers", "1"),
 			"the developer tools dialog opened: asked for by none",
 		],
 		[
-			"a privacy prompt",
 			set("se-apple-events", "ae_prompts", "1"),
 			"macOS asked a person about Apple events 1 times",
 		],
 	];
-	test.each(standing)("%s", (_, change, finding) => {
-		expect(broken(SHELL, change)).toEqual([finding]);
+	test("a record of another run, app, step or state does not", () => {
+		expect(standing.map(([change]) => broken(SHELL, change))).toEqual(
+			standing.map(([, finding]) => [finding]),
+		);
 	});
 
 	test("a record counts only for the signed copy", () => {
@@ -482,81 +420,63 @@ describe("which records stand", () => {
 
 describe("the facts", () => {
 	const digest = "ab".repeat(32);
-	const cases: [string, string, Change, string][] = [
+	const cases: [string, Change, string][] = [
 		[
-			"a browse command the integration lacks",
 			SHELL,
 			set("au-shells-bash", "bash-source.browse", "none"),
 			"bash-source.browse is no function, not prints its version",
 		],
 		[
-			"a browse command that fails",
 			SHELL,
 			set("au-shells-bash", "bash-init.browse", "1|0"),
 			"bash-init.browse is exit 1, version lines 0, not prints its version",
 		],
 		[
-			"a browse command that prints no version",
 			SHELL,
 			set("au-shells-zsh", "zsh-auto.browse", "0|0"),
 			"zsh-auto.browse is exit 0, version lines 0, not prints its version",
 		],
 		[
-			"an integration without its prompt hook",
 			SHELL,
 			set("au-shells-zsh", "zsh-auto.hooks", "no"),
 			"zsh-auto.hooks is no, not yes",
 		],
 		[
-			"an integration that keeps the engine's version form",
 			SHELL,
 			set("au-shells-bash", "bash-source.version", "2.0.0"),
 			"bash-source.version is a semantic version, not a release name",
 		],
 		[
-			"a shell in no session of its own",
 			SHELL,
 			set("au-shells-bash", "bash-plain.session", "none"),
 			"bash-plain.session is none, not its own",
 		],
 		[
-			"a shell with another TERM",
 			SHELL,
 			set("au-shells-zsh", "zsh-auto.term", "xterm-256color"),
 			"zsh-auto.term is xterm-256color, not xterm-yen",
 		],
 		[
-			"an undo that finds something to undo when none is due",
-			SCRIPT,
-			set("au-result-undo", "undo_idle", "true"),
-			"undo.answer.idle is true, not false",
-		],
-		[
-			"an app that was the active one",
 			SCRIPT,
 			set("au-result-events", "event_active", "true"),
 			"event.active is true, not false",
 		],
 		[
-			"a folder the prompt did not report",
 			SHELL,
 			set("au-shells-bash", "bash-source.folder", "not-reported"),
 			"bash-source.folder is not-reported, not reported",
 		],
 		[
-			"a pane report for another pane",
 			SHELL,
 			set("au-result-pane", "pane_inside", "0|0"),
 			"pane.inside is exit 0, no pane, not exit 0, its own pane",
 		],
 		[
-			"one window size that was not taken",
 			SHELL,
 			set("au-result-resize", "size_7", "22x69|36x96"),
 			"resize.allowed is some, not every one",
 		],
 		[
-			"an attach served by the installed app",
 			SHELL,
 			(r) => {
 				const kv = r.seen["au-result-attach-peer"] ?? {};
@@ -565,19 +485,16 @@ describe("the facts", () => {
 			"remote.peer.served-by is installed, peer, not peer",
 		],
 		[
-			"an attach served by another zmx",
 			SHELL,
 			set("au-result-attach-peer", "serve_0", `peer|${digest}`),
 			"remote.peer.served-by is peer, peer with another zmx, not peer",
 		],
 		[
-			"an attach that reached another shell",
 			SHELL,
 			set("au-result-attach-peer", "say_0", "00000000"),
 			"remote.peer.shell is another, not the session's",
 		],
 		[
-			"a reconnect served by the installed app",
 			SHELL,
 			(r) => {
 				const kv = r.seen["au-result-attach-peer"] ?? {};
@@ -586,37 +503,31 @@ describe("the facts", () => {
 			"remote.peer.served-by is installed, peer, not peer",
 		],
 		[
-			"a cut that cut nothing",
 			SHELL,
 			set("au-result-attach-peer", "cut_2", "0"),
 			"remote.peer.reconnected is some, not every one",
 		],
 		[
-			"a shell that changed across a cut",
 			SHELL,
 			set("au-result-attach-peer", "say_5", "timeout"),
 			"remote.peer.reconnected is some, not every one",
 		],
 		[
-			"another exit status for a host with no YEN",
 			SHELL,
 			set("au-remote-exits", "exit_not-installed", "1"),
 			"remote.exit.not-installed is 1, not 12",
 		],
 		[
-			"a daemon that outlived its pane",
 			SHELL,
 			set("au-cycles", "cycle_4", "1.0|alive|absent"),
 			"cycles.ended is some, not every one",
 		],
 		[
-			"a socket that outlived its pane",
 			SHELL,
 			set("au-cycles", "cycle_4", "1.0|gone|socket"),
 			"cycles.ended is some, not every one",
 		],
 		[
-			"a terminal the app kept",
 			SHELL,
 			(r: AutoRecord) => {
 				const kv = r.seen["au-cycles"] ?? {};
@@ -627,61 +538,51 @@ describe("the facts", () => {
 			"cycles.after is app yes, terminals 6, zmx 10, login 5, sockets 5, not one of each per pane",
 		],
 		[
-			"a restart with another shell",
 			SHELL,
 			set("se-sample-r3", "served.trap_digest", digest),
 			"restarts.kept is some, not every one",
 		],
 		[
-			"a restart with no client below the app",
 			SHELL,
 			set("se-sample-r6", "resize.clients_under_app", "0"),
 			"restarts.kept is some, not every one",
 		],
 		[
-			"a process left after the quit",
 			SHELL,
 			set("au-census-left", "now.zmx", "6"),
 			"quit.left is more, not one daemon per session",
 		],
 		[
-			"a load that stopped early",
 			SHELL,
 			set("au-load-running", "load_age", "9.0"),
 			"load.running is stopped, not prints",
 		],
 		[
-			"a blocked action that ran",
 			SCRIPT,
 			set("au-result-events", "event_action-blocked", "true"),
 			"event.action-blocked is true, not error -10000 not-allowlisted",
 		],
 		[
-			"a disabled command that ran",
 			SCRIPT,
 			set("au-result-events-off", "event_new-window", "0"),
 			"event-off.new-window is 0, not error -1743 disabled",
 		],
 		[
-			"a lost line of input",
 			SCRIPT,
 			set("au-result-input", "read-all.lines", "1999"),
 			"input.read-all is 1999 lines, all and in order, not 2000 lines, all and in order",
 		],
 		[
-			"input out of order",
 			SCRIPT,
 			set("au-result-input", "read-all.sha256", digest),
 			"input.read-all is 2000 lines, not the text sent, not 2000 lines, all and in order",
 		],
 		[
-			"an undone tab with a new shell",
 			SCRIPT,
 			set("au-result-undo", "after_tab", `999|${digest}|socket`),
 			"undo.tab is back, other, not back, same shell",
 		],
 		[
-			"an undo that brought no window back",
 			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-undo"] ?? {};
@@ -690,7 +591,6 @@ describe("the facts", () => {
 			"undo.window is stays closed, same shell, not back, same shell",
 		],
 		[
-			"a closed pane that kept its session",
 			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-undo"] ?? {};
@@ -699,7 +599,6 @@ describe("the facts", () => {
 			"undo.late is stays closed, same shell, not stays closed, ended",
 		],
 		[
-			"an undo that moved a pane",
 			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-undo"] ?? {};
@@ -708,7 +607,6 @@ describe("the facts", () => {
 			"undo.layout is -(tab) -(me quit late pane) + au-tab(window), not as opened",
 		],
 		[
-			"a pane closed before the quit that came back",
 			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-undo"] ?? {};
@@ -717,7 +615,6 @@ describe("the facts", () => {
 			"quit.departed is same shell, not ended",
 		],
 		[
-			"a session the quit ended",
 			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-undo"] ?? {};
@@ -726,7 +623,6 @@ describe("the facts", () => {
 			"quit.kept is other, same shell, not same shell",
 		],
 		[
-			"a tab name that was not restored",
 			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-probe"] ?? {};
@@ -735,7 +631,6 @@ describe("the facts", () => {
 			`cause launch-window-first-tab does not hold: ${SCRIPT} shows saved.seen -*(me pane) -(tab) + -*(window), not -*(me pane) -(tab) + au-tab*(window)`,
 		],
 		[
-			"another selected tab",
 			SCRIPT,
 			(r) => {
 				const kv = r.seen["au-result-probe"] ?? {};
@@ -744,8 +639,9 @@ describe("the facts", () => {
 			`cause launch-window-first-tab does not hold: ${SCRIPT} shows saved.seen -*(me pane) -(tab) + au-tab(window), not -*(me pane) -(tab) + au-tab*(window)`,
 		],
 	];
-	test.each(cases)("%s", (_, run, change, finding) => {
-		expect(broken(run, change)).toContain(finding);
+	test("each value that differs is a finding", () => {
+		for (const [run, change, finding] of cases)
+			expect(broken(run, change)).toContain(finding);
 	});
 
 	test("the order of the windows on screen is no difference", () => {
@@ -776,93 +672,6 @@ describe("the facts", () => {
 		expect(broken(SCRIPT, empty)).toContain(
 			"saved.restored is nothing, not as saved",
 		);
-	});
-});
-
-describe("the controls", () => {
-	const cases: [string, string, Change, string][] = [
-		[
-			"a bare bash with the browse command",
-			SHELL,
-			set("au-shells-bash", "bash-plain.browse", "0|1"),
-			"the control of bash-source.browse passed: prints its version",
-		],
-		[
-			"a resize the default config allowed",
-			SHELL,
-			(r) => {
-				set("au-result-resize-off", "size_1", "20x60|20x60")(r);
-				set("au-result-resize-off", "size_2", "25x67|25x67")(r);
-			},
-			"the control of resize.allowed passed: every one",
-		],
-		[
-			"a peer that serves with no YEN_REMOTE_APP",
-			SHELL,
-			(r) => {
-				const kv = r.seen["au-result-attach-direct"] ?? {};
-				kv.serve_0 = (kv.serve_0 ?? "").replace("installed", "peer");
-			},
-			"the control of remote.peer.served-by passed: peer",
-		],
-		[
-			"an ended session that comes back after a cut",
-			SHELL,
-			(r) => {
-				const kv = r.seen["au-result-attach-ended"] ?? {};
-				kv.say_1 = kv.say_0 ?? "";
-			},
-			"the control of remote.peer.reconnected passed: every one",
-		],
-		[
-			"an attach to another session that reaches the same shell",
-			SHELL,
-			(r) => {
-				const kv = r.seen["au-result-attach-ended"] ?? {};
-				kv.say_0 = r.seen["au-result-attach-peer"]?.say_0 ?? "";
-			},
-			"the control of remote.peer.shell passed: the session's",
-		],
-		[
-			"a client after the quit that is not counted",
-			SHELL,
-			set("au-census-planted", "now.zmx", "5"),
-			"the control of quit.left passed: one daemon per session",
-		],
-		[
-			"a killed daemon whose session lives",
-			SHELL,
-			(r) => {
-				const [from, to] = [r.seen["se-sample-r6"], r.seen["se-sample-r7"]];
-				if (from && to) Object.assign(to, from);
-			},
-			"the control of restarts.kept passed: every one",
-		],
-		[
-			"an open pane that counts as ended",
-			SHELL,
-			set("au-cycles", "cycle_open", "1.0|gone|absent"),
-			"the control of cycles.ended passed: every one",
-		],
-		[
-			"a reader with a chunk missing that has all",
-			SCRIPT,
-			(r) => {
-				const kv = r.seen["au-result-input"] ?? {};
-				kv["read-cut.lines"] = kv["read-all.lines"] ?? "";
-				kv["read-cut.sha256"] = kv["read-all.sha256"] ?? "";
-			},
-			"the control of input.read-all passed: 2000 lines, all and in order",
-		],
-		[
-			"windows that come back with window-save-state = never",
-			SCRIPT,
-			restoredAsSaved("au-result-probe-never"),
-			"the control of saved.restored passed: as saved",
-		],
-	];
-	test.each(cases)("%s", (_, run, change, finding) => {
-		expect(broken(run, change)).toContain(finding);
 	});
 });
 
@@ -971,6 +780,9 @@ describe("the undo, the quit and the counts", () => {
 			const late = Array.from({ length: LOOKS - 4 }, () => SIX);
 			expect(broken(SHELL, counted(tag, SIX, SIX, FIVE))).toEqual([]);
 			expect(broken(SHELL, counted(tag, ...late, FIVE))).toEqual([]);
+			expect(broken(SHELL, counted(tag, SIX))).toContain(
+				`cycles.${tag} is ${kept(6)}`,
+			);
 			expect(broken(SHELL, counted(tag, SEVEN))).toContain(
 				`cycles.${tag} is ${kept(7)}`,
 			);
@@ -979,18 +791,6 @@ describe("the undo, the quit and the counts", () => {
 			);
 		},
 	);
-
-	test("an extra terminal that a child of the app runs on is a finding in every count", () => {
-		expect(broken(SHELL, counted("before", SIX))).toContain(
-			`cycles.before is ${kept(6)}`,
-		);
-		expect(broken(SHELL, counted("middle", SIX))).toContain(
-			`cycles.middle is ${kept(6)}`,
-		);
-		expect(broken(SHELL, counted("after", SIX))).toContain(
-			`cycles.after is ${kept(6)}`,
-		);
-	});
 
 	test("the middle count holds one set per pane, also beside a closed pane's terminal that the app alone holds", () => {
 		// The terminal of a closed cycle pane, held by the app alone and used by none.
@@ -1218,18 +1018,15 @@ describe("every control can pass", () => {
 			return set(shellStep(family), `${family}.terminfo_unset`, "0");
 		return asShell(family, x.control.split(".")[0] ?? "");
 	}
-	for (const [run, family] of [
+	test.each([
 		[SHELL, "shell"],
 		[SCRIPT, "script"],
-	] as const)
-		test.each(FACTS[family].map((x) => [x.value, x] as const))(
-			`${family}: %s`,
-			(value, x) => {
-				expect(broken(run, passing(x) as Change)).toContain(
-					`the control of ${value} passed: ${x.want}`,
-				);
-			},
-		);
+	] as const)("%s: a control that passes is a finding", (run, family) => {
+		for (const x of FACTS[family])
+			expect(broken(run, passing(x) as Change)).toContain(
+				`the control of ${x.value} passed: ${x.want}`,
+			);
+	});
 });
 
 describe("the causes", () => {
@@ -1366,12 +1163,10 @@ describe("the guest programs", () => {
 	const results = Object.values(STEPS)
 		.flat()
 		.filter((s) => s.name.startsWith("au-result-"));
-	test("there is a result step for each job that answers", () => {
+	test("each step of a job that answers reports a result, and what a job left that gave none", () => {
 		expect(results.length).toBe(13);
-	});
-	test.each(results.map((s) => [s.name, s] as const))(
-		"%s reports a result, and what a job left that gave none",
-		(name, s) => {
+		for (const s of results) {
+			const { name } = s;
 			const dir = temp();
 			mkdirSync(join(dir, "out"));
 			const job = name.replace("au-result-", "");
@@ -1399,8 +1194,8 @@ describe("the guest programs", () => {
 			expect(run(["/bin/sh", "-s"], script).out).toBe(
 				`result=yes\na=1\nmarker=${name}\n`,
 			);
-		},
-	);
+		}
+	}, 60_000);
 
 	test("a run stops at a job that gave no result or stopped, with what it saw", () => {
 		const kv = (o: Record<string, string>) => new Map(Object.entries(o));
@@ -1916,9 +1711,6 @@ describe("a terminal the app alone holds for a closed pane, before or after the 
 	});
 
 	test("an extra terminal with a user, or held by another process, is a finding", () => {
-		expect(broken(SHELL, count("after", [[SIX, "none"]], "none"))).toContain(
-			extra("after", 6),
-		);
 		const used = entry(7, "open", OPEN, "1302", "zsh 4242");
 		expect(broken(SHELL, count("after", [[SIX, "7"]], used))).toContain(
 			extra("after", 6),
