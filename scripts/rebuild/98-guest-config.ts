@@ -19,12 +19,8 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-	canonicalJson,
-	machinePrivacyContext,
-	sha256,
-} from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { canonicalJson, sha256 } from "../lib/rebuild-data";
+import { forbidFromArgs } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	type Context,
@@ -57,6 +53,11 @@ import {
 	checkFindings,
 	rowFiles,
 } from "./lib/guest-config-check";
+import {
+	guestNames,
+	requiredForbid,
+	writeGuestRecord,
+} from "./lib/guest-record";
 import { identifyScript } from "./lib/guest-run";
 import { replaceScript } from "./lib/guest-survival";
 import { type Pins, readPins } from "./lib/guest-survival-check";
@@ -90,7 +91,7 @@ function guestPart(
 ): Facts {
 	const go = (name: string, script: string, timeout = 300) =>
 		step(ctx.steps, ctx.target, ctx.clone, name, script, timeout);
-	const id = go("identify", identifyScript());
+	const names = guestNames(go("identify", identifyScript()));
 	stageCandidate(go, ctx, built, pins);
 	go("sv-replace-candidate", replaceScript("candidate"));
 	const fixtures = fixtureArchive(ctx.work);
@@ -98,7 +99,7 @@ function guestPart(
 	go("cf-fixtures", fixturesScript(sha256(fixtures)));
 	const read = go("cf-read", readScript(), 1800);
 	return {
-		names: [id.get("user") ?? "", id.get("host") ?? ""].filter(Boolean),
+		names,
 		reads: Object.fromEntries(
 			CONFIG_FIXTURES.map((f) => [f.id, readOf(read, f.id)]),
 		),
@@ -111,7 +112,8 @@ function guestPart(
 	};
 }
 
-function runConfig(forbid: string[]): void {
+function runConfig(): void {
+	const forbid = requiredForbid();
 	const target = argValue("--ssh") ?? "";
 	const baseline = argValue("--baseline") ?? DEFAULT_BASELINE;
 	const clone = cloneName(RUN);
@@ -160,33 +162,23 @@ function runConfig(forbid: string[]): void {
 		steps,
 		...facts,
 	};
-	const text = canonicalJson(record);
-	const findings = privateTokenFindings(text, {
-		privacy: machinePrivacyContext(),
-		forbid: [...forbid, ...names],
-	});
-	if (findings.length > 0) {
-		writeFileSync(join(scratch, "rejected.json"), text);
-		throw new Error(
-			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
-	writeChecked(CONFIG_RECORD, text);
+	writeGuestRecord(
+		CONFIG_RECORD,
+		canonicalJson(record),
+		[...forbid, ...names],
+		scratch,
+	);
 	console.log(
 		`RAN|guest-config|run=${RUN} fixtures=${CONFIG_FIXTURES.length} launches=${LAUNCHES.length} deleted=${after.deleted}`,
 	);
 }
 
 function main(): void {
-	const forbid = forbidFromArgs();
 	if (process.argv.includes("--run")) {
-		if (forbid.length === 0)
-			throw new Error(
-				"--run needs --forbid <guest-host user>,<guest-host name>",
-			);
-		runConfig(forbid);
+		runConfig();
 		return;
 	}
+	const forbid = forbidFromArgs();
 	if (!process.argv.includes("--check"))
 		for (const [path, text] of rowFiles(REPO_ROOT, forbid))
 			writeChecked(path, text);

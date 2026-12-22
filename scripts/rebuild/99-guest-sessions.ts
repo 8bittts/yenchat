@@ -23,23 +23,28 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { canonicalJson } from "../lib/rebuild-data";
+import { forbidFromArgs } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	type Context,
 	cloneName,
 	executeIn,
-	install,
 	parseParams,
 	preflight,
-	push,
 	type Step,
+	stageCandidate,
+	stageRelease,
 	step,
 	waitIdle,
 } from "./28-guest-run";
 import { writeChecked } from "./lib/checked-write";
-import { builtFromTar, checkBuiltInstall } from "./lib/guest-built";
+import { builtFromTar } from "./lib/guest-built";
+import {
+	guestNames,
+	requiredForbid,
+	writeGuestRecord,
+} from "./lib/guest-record";
 import { LIMACTL, requireSafe, sshBytes } from "./lib/guest-remote";
 import { identifyScript, sessionsScript } from "./lib/guest-run";
 import {
@@ -134,8 +139,6 @@ import {
 	endAppScript,
 	replaceScript,
 	restoredOf,
-	stageCandidateScript,
-	stageReleaseScript,
 	survivalToolsScript,
 } from "./lib/guest-survival";
 import { expectedExe, type Pins, readPins } from "./lib/guest-survival-check";
@@ -534,27 +537,6 @@ echo "marker=se-forget"
 
 // ---- one run ----
 
-function stageApps(
-	run: CaseRun,
-	ctx: Context,
-	built: Built | null,
-	pins: Pins,
-) {
-	install(ctx);
-	const release = run.g("sv-stage-release", stageReleaseScript());
-	if (release.get("executable_sha256") !== pins.release.executable_sha256)
-		throw new Error("the installed release is not the pinned executable");
-	if (!built) return;
-	push(ctx.target, ctx.clone, built.archive, "app.tgz");
-	const candidate = run.g(
-		"sv-stage-candidate",
-		stageCandidateScript(built.record.archive_sha256),
-	);
-	checkBuiltInstall(candidate, built.record);
-	if (candidate.get("executable_sha256") !== pins.candidate.executable_sha256)
-		throw new Error("the staged candidate is not the pinned executable");
-}
-
 /** Stream the session-case folder to local scratch; best effort on a failed run. */
 function collectTo(ctx: Context, dest: string): boolean {
 	const tar = sshBytes(
@@ -574,12 +556,14 @@ function guestPart(
 	built: Built | null,
 	pins: Pins,
 	scratch: string,
-): { user: string; host: string; seen: Observed } {
+): { names: string[]; seen: Observed } {
 	const run = new CaseRun(ctx, plan, pins);
 	try {
-		const id = run.g("identify", identifyScript());
+		const names = guestNames(run.g("identify", identifyScript()));
 		run.g("sv-tools", survivalToolsScript());
-		stageApps(run, ctx, built, pins);
+		const go = (name: string, script: string) => run.g(name, script);
+		if (built) stageCandidate(go, ctx, built, pins);
+		else stageRelease(go, ctx, pins);
 		const labels = [
 			...plan.panes.map((p) => p.label),
 			"e",
@@ -606,11 +590,7 @@ function guestPart(
 		const tgz = join(scratch, "se.tgz");
 		if (!collectTo(ctx, tgz)) throw new Error("the folder was not collected");
 		run.finish(tgz);
-		return {
-			user: id.get("user") ?? "",
-			host: id.get("host") ?? "",
-			seen: run.seen,
-		};
+		return { names, seen: run.seen };
 	} catch (error) {
 		collectTo(ctx, join(scratch, "failed-se.tgz"));
 		writeFileSync(
@@ -670,7 +650,8 @@ export function buildRecord(
 	return canonicalJson(record);
 }
 
-function runCase(forbid: string[]): void {
+function runCase(): void {
+	const forbid = requiredForbid();
 	const name = argValue("--run") ?? "";
 	const plan = SESSION_RUNS[name];
 	if (!plan)
@@ -721,17 +702,12 @@ function runCase(forbid: string[]): void {
 		idle_wait_seconds: waited,
 		steps,
 	});
-	const findings = privateTokenFindings(text, {
-		privacy: machinePrivacyContext(),
-		forbid: [...forbid, result.user, result.host].filter(Boolean),
-	});
-	if (findings.length > 0) {
-		writeFileSync(join(scratch, "rejected.json"), text);
-		throw new Error(
-			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
-	writeChecked(`${SESSIONS_DIR}/${name}.json`, text);
+	writeGuestRecord(
+		`${SESSIONS_DIR}/${name}.json`,
+		text,
+		[...forbid, ...result.names],
+		scratch,
+	);
 	const { facts } = JSON.parse(text) as SessionCaseRecord;
 	for (const f of facts.filter((x) => !x.holds))
 		console.log(`FAILS ${f.session}.${f.stage}.${f.fact}: ${f.observed}`);
@@ -765,14 +741,8 @@ function check(forbid: string[], write: boolean): void {
 }
 
 function main(): void {
-	const forbid = forbidFromArgs();
-	if (argValue("--run") === undefined) {
-		check(forbid, !process.argv.includes("--check"));
-		return;
-	}
-	if (forbid.length === 0)
-		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
-	runCase(forbid);
+	if (process.argv.includes("--run")) runCase();
+	else check(forbidFromArgs(), !process.argv.includes("--check"));
 }
 
 if (import.meta.main) main();

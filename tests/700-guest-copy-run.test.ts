@@ -5,9 +5,19 @@
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	guestNames,
+	writeGuestRecord,
+} from "../scripts/rebuild/lib/guest-record";
 import { stubSsh } from "./fixtures/stub-ssh";
 
 const ROOT = join(import.meta.dir, "..");
@@ -141,4 +151,32 @@ describe("a guest run of the verify copy", () => {
 			expect(packed.stdout).not.toContain("old.txt");
 		}, 30_000);
 	}
+});
+
+describe("the private names of a guest record", () => {
+	test("a guest that says no user or no host has no names to check for", () => {
+		const id = { user: "someuser", host: "somehost" };
+		expect(guestNames(new Map(Object.entries(id)))).toEqual([
+			"someuser",
+			"somehost",
+		]);
+		for (const missing of ["user", "host"]) {
+			const said = new Map(Object.entries(id));
+			said.delete(missing);
+			expect(() => guestNames(said)).toThrow("did not say");
+			expect(() => guestNames(said.set(missing, ""))).toThrow("did not say");
+		}
+	});
+
+	test("a record that holds one is kept in scratch and never written", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-700-"));
+		scratch.push(dir);
+		const path = "rebuild/guest/yen-700-never-written.json";
+		const text = '{"path":"/Volumes/somehost/x"}\n';
+		expect(() => writeGuestRecord(path, text, ["somehost"], dir)).toThrow(
+			"forbidden name",
+		);
+		expect(existsSync(join(ROOT, path))).toBe(false);
+		expect(readFileSync(join(dir, "rejected.json"), "utf8")).toBe(text);
+	});
 });

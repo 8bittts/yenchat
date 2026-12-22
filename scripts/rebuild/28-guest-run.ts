@@ -407,17 +407,24 @@ export function pullScratch(
 	writeFileSync(dest, result.stdout);
 }
 
-/** Install the pinned release, keep a copy of it, and unpack the candidate beside it. */
-export function stageCandidate(
-	go: (name: string, script: string) => Map<string, string>,
-	ctx: Context,
-	built: ReturnType<typeof builtFromTar>,
-	pins: Pins,
-): Map<string, string> {
+type Go = (name: string, script: string) => Map<string, string>;
+
+/** Install the pinned release and keep a copy of it. */
+export function stageRelease(go: Go, ctx: Context, pins: Pins): void {
 	install(ctx);
 	const release = go("sv-stage-release", stageReleaseScript());
 	if (release.get("executable_sha256") !== pins.release.executable_sha256)
 		throw new Error("the installed release is not the pinned executable");
+}
+
+/** Install the pinned release, keep a copy of it, and unpack the candidate beside it. */
+export function stageCandidate(
+	go: Go,
+	ctx: Context,
+	built: ReturnType<typeof builtFromTar>,
+	pins: Pins,
+): Map<string, string> {
+	stageRelease(go, ctx, pins);
 	push(ctx.target, ctx.clone, built.archive, "app.tgz");
 	const candidate = go(
 		"sv-stage-candidate",

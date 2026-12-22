@@ -13,10 +13,9 @@
 // --check judges the committed record offline (`lib/guest-upgrade.ts`) and
 // fails when there is none or it names another candidate than the signed one.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { canonicalJson } from "../lib/rebuild-data";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	type Context,
@@ -29,8 +28,12 @@ import {
 	step,
 	waitIdle,
 } from "./28-guest-run";
-import { writeChecked } from "./lib/checked-write";
 import { builtFromTar } from "./lib/guest-built";
+import {
+	guestNames,
+	requiredForbid,
+	writeGuestRecord,
+} from "./lib/guest-record";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, sessionsScript, toolsScript } from "./lib/guest-run";
 import {
@@ -88,10 +91,10 @@ function guestPart(
 	ctx: Context,
 	built: ReturnType<typeof builtFromTar>,
 	pins: Pins,
-): { user: string; host: string; record: UpgradeRecord } {
+): { names: string[]; record: UpgradeRecord } {
 	const go: Go = (name, script, timeout = 900) =>
 		step(ctx.steps, ctx.target, ctx.clone, name, script, timeout);
-	const id = go("identify", identifyScript());
+	const names = guestNames(go("identify", identifyScript()));
 	go("tools", toolsScript());
 	go("sv-tools", survivalToolsScript());
 	pushFixture(ctx);
@@ -111,8 +114,7 @@ function guestPart(
 	const candidate = launch(go, 2, "candidate", release.prompts_after);
 	const config = go("up-show-config", showConfigScript());
 	return {
-		user: id.get("user") ?? "",
-		host: id.get("host") ?? "",
+		names,
 		record: {
 			kind: UPGRADE_KIND,
 			home: "current",
@@ -129,7 +131,8 @@ function guestPart(
 	};
 }
 
-function runUpgrade(forbid: string[]): void {
+function runUpgrade(): void {
+	const forbid = requiredForbid();
 	const target = argValue("--ssh") ?? "";
 	const baseline = argValue("--baseline") ?? DEFAULT_BASELINE;
 	const clone = cloneName(RUN);
@@ -165,17 +168,7 @@ function runUpgrade(forbid: string[]): void {
 		idle_wait_seconds: waited,
 		steps,
 	});
-	const problems = privateTokenFindings(record, {
-		privacy: machinePrivacyContext(),
-		forbid: [...forbid, result.user, result.host].filter(Boolean),
-	});
-	if (problems.length > 0) {
-		writeFileSync(join(scratch, "rejected.json"), record);
-		throw new Error(
-			`record privacy findings: ${problems.map((f) => f.problem).join(", ")}`,
-		);
-	}
-	writeChecked(RECORD, record);
+	writeGuestRecord(RECORD, record, [...forbid, ...result.names], scratch);
 	console.log(`RAN|guest-upgrade|run=${RUN} deleted=${after.deleted}`);
 }
 
@@ -193,18 +186,9 @@ function check(): void {
 }
 
 function main(): void {
-	const forbid = forbidFromArgs();
-	if (process.argv.includes("--run")) {
-		if (forbid.length === 0)
-			throw new Error(
-				"--run needs --forbid <guest-host user>,<guest-host name>",
-			);
-		runUpgrade(forbid);
-		return;
-	}
-	if (!process.argv.includes("--check"))
-		throw new Error("give --run or --check");
-	check();
+	if (process.argv.includes("--run")) runUpgrade();
+	else if (process.argv.includes("--check")) check();
+	else throw new Error("give --run or --check");
 }
 
 if (import.meta.main) main();
