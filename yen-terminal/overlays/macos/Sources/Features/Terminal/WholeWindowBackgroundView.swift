@@ -1,8 +1,5 @@
 import AppKit
-import ImageIO
 import SwiftUI
-import YENKit
-import os
 
 /// The whole-window wallpaper as `TerminalView` mounts it: one image behind the split tree
 /// that also backs the titlebar, because the surfaces above it are fully transparent.
@@ -126,8 +123,6 @@ struct WholeWindowBackgroundView: View {
     let backgroundOpacity: Double
 
     @State private var image: NSImage?
-    @State private var retryTask: Task<Void, Never>?
-    @State private var loadTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geometry in
@@ -148,70 +143,33 @@ struct WholeWindowBackgroundView: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear { loadImage() }
-        .onChange(of: imagePath) {
-            // Path changed — always load the new image.
-            loadImage()
-        }
-        .onDisappear {
-            loadTask?.cancel()
-            loadTask = nil
-            retryTask?.cancel()
-            retryTask = nil
-        }
+        .task(id: imagePath) { await loadImage() }
     }
 
-    private func loadImage() {
-        loadTask?.cancel()
-        loadTask = nil
-        retryTask?.cancel()
-        retryTask = nil
-
-        let normalizedPath = TerminalBackgroundImageStore.normalizedConfigPath(imagePath)
-        guard !normalizedPath.isEmpty else {
+    private func loadImage() async {
+        let path = TerminalBackgroundImageStore.normalizedConfigPath(imagePath)
+        guard !path.isEmpty else {
             image = nil
             return
         }
 
-        let pathSnapshot = normalizedPath
-        loadTask = Task { @MainActor in
-            let fileURL = URL(fileURLWithPath: pathSnapshot)
-            if let loaded = await TerminalBackgroundImageLoader.shared.image(at: fileURL) {
-                guard !Task.isCancelled, imagePathMatches(pathSnapshot) else { return }
+        let url = URL(fileURLWithPath: path)
+        for delay in [1, 2, 4, 8, nil] {
+            let loaded = await TerminalBackgroundImageLoader.shared.image(at: url)
+            guard !Task.isCancelled else { return }
+            if let loaded {
                 image = loaded
                 return
             }
+            guard let delay else { return }
 
-            guard FileManager.default.isUbiquitousItem(at: fileURL) ||
-                  FileManager.default.fileExists(atPath: pathSnapshot) else {
+            // An iCloud file can be absent until its download ends.
+            guard FileManager.default.isUbiquitousItem(at: url) || FileManager.default.fileExists(atPath: path) else {
                 image = nil
                 return
             }
-
-            try? FileManager.default.startDownloadingUbiquitousItem(at: fileURL)
-            scheduleUbiquitousRetry(pathSnapshot: pathSnapshot)
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            try? await Task.sleep(for: .seconds(delay))
         }
-    }
-
-    @MainActor
-    private func scheduleUbiquitousRetry(pathSnapshot: String) {
-        retryTask = Task { @MainActor in
-            for seconds: UInt64 in [1, 2, 4, 8] {
-                guard !Task.isCancelled else { return }
-                try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
-                guard !Task.isCancelled else { return }
-                let retryURL = URL(fileURLWithPath: pathSnapshot)
-                if let loaded = await TerminalBackgroundImageLoader.shared.image(at: retryURL) {
-                    guard !Task.isCancelled, imagePathMatches(pathSnapshot) else { return }
-                    image = loaded
-                    return
-                }
-            }
-        }
-    }
-
-    @MainActor
-    private func imagePathMatches(_ path: String) -> Bool {
-        TerminalBackgroundImageStore.normalizedConfigPath(imagePath) == path
     }
 }
