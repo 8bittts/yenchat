@@ -5,6 +5,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -589,4 +590,50 @@ for _, units in ipairs({ 1, 5, -1 }) do
 end`);
 		expect(out).toBe("12\n22\n20\n");
 	});
+});
+
+test("the preview benchmark measures the plain preview that ships", () => {
+	const dir = mkdtempSync(join(tmpdir(), "yen-preview-benchmark-"));
+	try {
+		const script = "scripts/manual/28-run-file-browser-preview-benchmark.sh";
+		mkdirSync(join(dir, "scripts/manual"), { recursive: true });
+		mkdirSync(join(dir, "yen-terminal"));
+		symlinkSync(
+			join(CONFIG, ".."),
+			join(dir, "yen-terminal/customizations"),
+			"dir",
+		);
+		writeFileSync(
+			join(dir, script),
+			readFileSync(join(import.meta.dir, "..", script), "utf8"),
+		);
+		for (const name of ["yen-vidthumb", "yen-pdfthumb", "yen-svgthumb"]) {
+			mkdirSync(join(dir, name));
+			writeFileSync(join(dir, name, name), "#!/bin/sh\necho 4\n", {
+				mode: 0o755,
+			});
+		}
+		const fixture = join(dir, "fixture");
+		writeFileSync(fixture, "x");
+		const r = spawnSync("/bin/bash", [join(dir, script)], {
+			encoding: "utf8",
+			env: {
+				ARCHIVE_ENTRIES: "3",
+				HOME: dir,
+				PATH: process.env.PATH,
+				PDF_FIXTURE: fixture,
+				SVG_FIXTURE_COMPLEX: fixture,
+				SVG_FIXTURE_LARGE: fixture,
+				TMPDIR: dir,
+				VIDEO_FIXTURE: fixture,
+			},
+		});
+		expect(r.stderr).toBe("");
+		expect(r.stdout).toMatch(/^code-guard-first,0,\d+\.\d+,0$/m);
+		expect(r.stdout).toMatch(/^code-guard-scroll,0,\d+\.\d+,0$/m);
+		expect(r.stdout).toMatch(/^svg-large-repeat,0,/m);
+		expect(r.status).toBe(0);
+	} finally {
+		rmSync(dir, { force: true, recursive: true });
+	}
 });
