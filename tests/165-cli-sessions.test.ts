@@ -7,6 +7,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	rmSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -162,7 +163,7 @@ describe("yen sessions", () => {
 	);
 
 	test.skipIf(!vendored)(
-		"removes a refused socket after its owning client confirms it is stale",
+		"removes a refused socket once it is too old to belong to a session that is starting",
 		() => {
 			const socket = join(socketDir, "11111111-2222-3333-4444-555555555555");
 			const bound = spawnSync("python3", [
@@ -172,7 +173,13 @@ describe("yen sessions", () => {
 				socket,
 			]);
 			expect(bound.status).toBe(0);
+			// zmx binds before it listens, so a new session refuses for a moment too.
+			// Without its socket nobody could attach to it again.
+			expect(sessions([]).status).toBe(0);
 			expect(existsSync(socket)).toBe(true);
+
+			const minuteAgo = Date.now() / 1000 - 60;
+			utimesSync(socket, minuteAgo, minuteAgo);
 			const result = sessions([]);
 			expect(result.status).toBe(0);
 			expect(result.stdout).toContain("unreachable");
