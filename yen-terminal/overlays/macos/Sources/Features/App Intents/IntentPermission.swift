@@ -143,15 +143,27 @@ private func resolveMacOSShortcutsConfig() -> YEN.Config.MacShortcuts? {
     AppDelegate.shared?.yen.config.macosShortcuts
 }
 
+/// The window that shows the question as a sheet. A menu bar icon, the wallpaper and the sidebar
+/// are visible windows too, but none of them can become key.
+@MainActor
+private func permissionPromptWindow(
+    keyWindow: NSWindow?,
+    mainWindow: NSWindow?,
+    orderedWindows: [NSWindow],
+    windows: [NSWindow]
+) -> NSWindow? {
+    ([keyWindow, mainWindow].compactMap { $0 } + orderedWindows + windows)
+        .first { $0.isVisible && $0.canBecomeKey }
+}
+
 @MainActor
 private func permissionPromptWindowIfAvailable() -> NSWindow? {
-    if let activeWindow = NSApp.keyWindow ?? NSApp.mainWindow {
-        return activeWindow
-    }
-    return NSApp.orderedWindows.first(where: \.isVisible)
-        ?? NSApp.windows.first(where: \.isVisible)
-        ?? NSApp.orderedWindows.first
-        ?? NSApp.windows.first
+    permissionPromptWindow(
+        keyWindow: NSApp.keyWindow,
+        mainWindow: NSApp.mainWindow,
+        orderedWindows: NSApp.orderedWindows,
+        windows: NSApp.windows
+    )
 }
 
 @MainActor
@@ -164,13 +176,14 @@ func resolveIntentPermissionPromptPlan(
     isHidden: Bool,
     isFrontmost: Bool
 ) -> IntentPermissionPromptPlan {
-    let hasPromptWindow = keyWindow != nil
-        || mainWindow != nil
-        || !orderedWindows.isEmpty
-        || !windows.isEmpty
-
+    let promptWindow = permissionPromptWindow(
+        keyWindow: keyWindow,
+        mainWindow: mainWindow,
+        orderedWindows: orderedWindows,
+        windows: windows
+    )
     return IntentPermissionPromptPlan(
-        presentation: hasPromptWindow ? .sheet : .appModal,
+        presentation: promptWindow == nil ? .appModal : .sheet,
         requiresActivation: isHidden || !isActive || !isFrontmost
     )
 }
