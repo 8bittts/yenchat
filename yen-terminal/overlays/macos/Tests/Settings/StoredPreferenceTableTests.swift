@@ -5,9 +5,12 @@ import Testing
 /// The window border and workspace preferences are each declared in one table.
 /// These tests hold the table to the contract its four users rely on.
 struct StoredPreferenceTableTests {
-    private func makeDefaults() throws -> (defaults: UserDefaults, suite: String) {
-        let suite = "com.yenchat.yen.tests.storedPreference.\(UUID().uuidString)"
-        return (try #require(UserDefaults(suiteName: suite)), suite)
+    /// Each test has its own suite, because macOS keeps a file for each name and these tests can run at the same time.
+    private func makeDefaults(_ test: String = #function) throws -> (defaults: UserDefaults, suite: String) {
+        let suite = "com.yenchat.yen.tests.storedPreference.\(test.prefix { $0 != "(" })"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        return (defaults, suite)
     }
 
     // MARK: - Window border

@@ -256,8 +256,9 @@ struct PersistentSessionsTests {
     }
 
     @Test func onlyTheReleaseAppKeepsSessionsByDefaultAndAnExplicitChoiceWins() throws {
-        let suite = "yen-persistent-sessions-\(UUID().uuidString)"
+        let suite = "com.yenchat.yen.tests.persistent-sessions"
         let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 
         #expect(PersistentSessions.isEnabled(defaults: defaults, bundleIdentifier: "com.yenchat.yen"))

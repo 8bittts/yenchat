@@ -17,8 +17,9 @@ struct SettingsPaneTests {
     }
 
     @Test func lastShownPaneIsRememberedAcrossLaunches() throws {
-        let suiteName = "yen-settings-pane-\(UUID().uuidString)"
+        let suiteName = "com.yenchat.yen.tests.settings-pane-last-shown"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         // Nothing stored, or a name this build does not know: Appearance.
@@ -33,8 +34,9 @@ struct SettingsPaneTests {
     }
 
     @Test func choosingAPaneRemembersIt() throws {
-        let suiteName = "yen-settings-pane-\(UUID().uuidString)"
+        let suiteName = "com.yenchat.yen.tests.settings-pane-choosing"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
         let controller = SettingsController.shared
         let originalPane = controller.selectedSettingsPane
         let originalStore = controller.lastPaneDefaults
