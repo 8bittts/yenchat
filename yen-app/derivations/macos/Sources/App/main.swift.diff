@@ -33,21 +33,18 @@
 +// The engine retains argv for configuration reloads. AppKit receives the original argv.
 +let engineArgv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: engineArguments.count)
 +engineArgv.initialize(from: engineArguments, count: engineArguments.count)
-+defer { engineArgv.deallocate() }
 +if yen_init(UInt(engineCount), engineArgv) != YEN_SUCCESS {
-@@ -10,0 +35,2 @@
 +    YEN.logger.critical("yen_init failed")
-+
-@@ -12 +38 @@
+@@ -12 +36 @@
 -    switch Ghostty.launchSource {
 +    switch YEN.launchSource {
-@@ -16 +42 @@
+@@ -16 +40 @@
 -            "Ghostty failed to initialize! If you're executing Ghostty from the command line\n" +
 +            "YEN failed to initialize! If you're executing YEN from the command line\n" +
-@@ -19 +45 @@
+@@ -19 +43 @@
 -            "View all available actions by running `ghostty +help`.\n")
 +            "View all available actions by running `yen +help`.\n")
-@@ -30,2 +56,2 @@
+@@ -30,2 +54,2 @@
 -// action is a command starting with a `+`, such as `ghostty +boo`.
 -ghostty_cli_try_action()
 +// action is a command starting with a `+`, such as `yen +boo`.

@@ -29,9 +29,7 @@ engineArguments.append(nil)
 // The engine retains argv for configuration reloads. AppKit receives the original argv.
 let engineArgv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: engineArguments.count)
 engineArgv.initialize(from: engineArguments, count: engineArguments.count)
-defer { engineArgv.deallocate() }
 if yen_init(UInt(engineCount), engineArgv) != YEN_SUCCESS {
-
     YEN.logger.critical("yen_init failed")
 
     // We also write to stderr if this is executed from the CLI or zig run
