@@ -146,6 +146,37 @@ struct SettingsBackgroundImageControlsTests {
         }
     }
 
+    /// A decoded image can hold tens of megabytes, and only the Settings
+    /// preview draws this one.
+    @Test func closingSettingsReleasesTheDecodedImageUntilTheNextOpen() throws {
+        try withIsolatedBackgroundImageControlsContext { controller, tempRoot, _, appSupportRoot in
+            let source = try makeTestImage(named: "background-closed.png", in: tempRoot)
+            controller.show(pane: .general)
+            waitUntil { !controller._testHasShowRefreshTask }
+            #expect(controller._testImportBackgroundImage(from: source, appSupportRootOverride: appSupportRoot))
+            let path = controller.backgroundImagePath
+            #expect(controller.backgroundImagePreview != nil)
+
+            controller.hide()
+            waitUntil { !controller._testHasWindow }
+
+            #expect(controller.backgroundImagePreview == nil)
+            #expect(controller.backgroundImagePath == path)
+
+            controller.show(pane: .general)
+            waitUntil { !controller._testHasShowRefreshTask }
+
+            #expect(controller.backgroundImagePreview != nil)
+        }
+    }
+
+    private func waitUntil(_ condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(10)
+        while !condition(), Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+    }
+
     private func withIsolatedBackgroundImageControlsContext(
         _ operation: (SettingsController, URL, URL, URL) throws -> Void
     ) throws {
