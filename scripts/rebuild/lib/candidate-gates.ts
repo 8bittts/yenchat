@@ -208,6 +208,12 @@ export const PROPERTIES: Property[] = [
 		"The listed tools are in Resources/bin, and a list names every Mach-O file of the app.",
 	),
 	judged(
+		"linked-engines",
+		["linked-engines"],
+		["second-engine", "undeclared-tool", "undeclared-macho"],
+		"The app executable and zmx hold one terminal engine each, and no other Mach-O file holds one.",
+	),
+	judged(
 		"shell-cli",
 		["bundled-cli", "required-resources", "fingerprints"],
 		["missing-cli", "name-in-cli"],

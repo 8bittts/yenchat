@@ -534,6 +534,8 @@ zmx is the session daemon in the bundle, and it compiles its own copy of the ter
 
 `68` classifies the engine that each executable of a bundle links.
 It fails on 2 engines in one file, an undeclared engine import, no engine in the app or zmx, and an engine in any other file.
+`08` runs it on each candidate as the gate `linked-engines`.
+Its controls make the app executable load the released engine library too, and put a copy of zmx in another place.
 
 An update keeps these properties of a daemon that an earlier release started:
 

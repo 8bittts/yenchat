@@ -260,6 +260,17 @@ function raiseBinaryFloor(full: string, _dir: string, ctx: GateContext): void {
 	copyFileSync(out, full);
 }
 
+/** Make an executable load the released engine library where it loaded the system library. */
+function linkReleasedEngine(full: string): void {
+	tool("/usr/bin/xcrun", [
+		"install_name_tool",
+		"-change",
+		"/usr/lib/libSystem.B.dylib",
+		"@rpath/libghostty-vt.dylib",
+		full,
+	]);
+}
+
 // ---------------------------------------------------------------- controls
 
 const RES = "Contents/Resources";
@@ -285,6 +296,9 @@ const RESOURCE_LIST = "scripts/lib/bundle-required-resources.txt";
 const listed = readFileSync(join(REPO_ROOT, RESOURCE_LIST), "utf8")
 	.split("\n")
 	.filter((line) => /^[^#\s]/.test(line)).length;
+/** What the linked-engine gate says of a copy of zmx, which holds an engine of its own. */
+const zmxCopy = (path: string): string =>
+	`${path}: duplicate engine outside the app and zmx: zig-module`;
 const listFailure = (failed: number): string =>
 	`${failed} of ${listed} required resource entries failed; the list is <repo>/${RESOURCE_LIST}`;
 
@@ -368,6 +382,7 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 			"bin-inventory": [
 				"Unexpected Mach-O binary not in REQUIRED_APP_BINS: extra-tool",
 			],
+			"linked-engines": [zmxCopy(`${BIN}/extra-tool`)],
 		},
 	},
 	{
@@ -379,6 +394,17 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		expect: {
 			"vendor-audit": [
 				`Undeclared Mach-O file in the bundle: ${RES}/lib/extra-tool`,
+			],
+			"linked-engines": [zmxCopy(`${RES}/lib/extra-tool`)],
+		},
+	},
+	{
+		id: "second-engine",
+		change: "make the app executable load the released engine library too",
+		...on(APP_FILE, linkReleasedEngine),
+		expect: {
+			"linked-engines": [
+				`${APP_FILE}: two engines in one executable: internal-framework, release-dynamic`,
 			],
 		},
 	},

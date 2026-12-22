@@ -215,6 +215,7 @@ const ERROR = /^\s*(?:ERROR: )(.+)$/;
 const ANY = new RegExp(`^(?!${END} )(.+)$`);
 const DETAIL = /^ {4}X (.+)$/;
 const FINGERPRINT = /^ {2}! (.+)$/;
+const FAIL = /^FAIL (.+)$/;
 
 /** A whole script or a sourced function: `status` is what it returned. */
 const shell =
@@ -350,6 +351,7 @@ const BINS = `${LIB}/required-app-bins.sh`;
 const ARCH = `${LIB}/bundle-arch-policy.sh`;
 const SIGNATURE = `${LIB}/signature-utils.sh`;
 const NOTICES = `${LIB}/third-party-notices.sh`;
+const ENGINES = "scripts/rebuild/68-linked-engines.ts";
 
 /** The baseline file of each tool of the roster, the engine's included. */
 export const BASELINES = rosterVendors(
@@ -433,6 +435,21 @@ export const GATES: Gate[] = [
 			'bash "$ROOT/scripts/12-verify-vendor-audit.sh" --app "$APP"',
 			ERROR,
 			"no-script",
+		),
+	},
+	{
+		id: "linked-engines",
+		subject: "bundle",
+		file: ENGINES,
+		unit: "--bundle",
+		reads: [
+			"scripts/rebuild/lib/build-maps.ts",
+			"scripts/rebuild/lib/linked-engines.ts",
+			"rebuild/rows/host-surface.jsonl",
+		],
+		run: shell(
+			`"${process.execPath}" "$ROOT/${ENGINES}" --bundle "$APP"`,
+			FAIL,
 		),
 	},
 	{
