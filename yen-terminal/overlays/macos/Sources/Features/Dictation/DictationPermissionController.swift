@@ -121,6 +121,8 @@ final class DictationPermissionController {
         }
     }
 
+    var isMonitoring: Bool { permissionMonitorTimer != nil }
+
     func startMonitoring(refreshState: @MainActor @escaping () -> Void) {
         stopMonitoring()
         permissionMonitorTimer = Timer.scheduledTimer(withTimeInterval: Self.permissionMonitorIntervalSeconds, repeats: true) { [weak self] _ in

@@ -478,16 +478,13 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// Starts the hotkey listener and its monitors. Called at launch when
-    /// Dictation is on, and when the user turns it on.
+    /// Starts the hotkey listener. Called at launch when Dictation is on, and
+    /// when the user turns it on.
     func setup() {
         guard !isRunning else { return }
         isRunning = true
         DictationHotKey.shared.start()
         refreshPermissionState(showRevocationNotice: false)
-        permissions.startMonitoring { [weak self] in
-            self?.permissionMonitorTick()
-        }
         updateIdlePresence()
         SettingsController.shared.validateDictationTranslationSelectionInBackground()
     }
@@ -599,8 +596,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// The idle permission tick makes no system call, so a start first brings
-    /// what that tick kept current up to date while no session is active yet:
+    /// Nothing watches permissions at idle, so a start first brings this up to
+    /// date while no session is active yet:
     /// - the permission snapshot, so a revocation made at idle reaches the
     ///   start's permission check as a denial, not as a teardown of the new
     ///   session that would skip the permission notice;
@@ -709,6 +706,8 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     var testingRecheckItem: NSMenuItem { recheckPermissionsItem }
+
+    var testingMonitorsPermissions: Bool { permissions.isMonitoring }
 
     func permissionMonitorTickForTesting() {
         permissionMonitorTick()
@@ -1287,6 +1286,13 @@ final class DictationController: NSObject, NSMenuDelegate {
         guard previousState != newState else { return }
 
         sessionState = newState
+        if newState == .idle {
+            permissions.stopMonitoring()
+        } else if previousState == .idle {
+            permissions.startMonitoring { [weak self] in
+                self?.permissionMonitorTick()
+            }
+        }
         print(
             "DictationController: session_state_transition session=\(sessionID?.uuidString ?? "none") from=\(previousState.rawValue) to=\(newState.rawValue) reason=\(reason)"
         )
@@ -1696,10 +1702,10 @@ final class DictationController: NSObject, NSMenuDelegate {
         )
     }
 
-    /// The repeating permission check. Its only effects are the revocation
-    /// teardown and notice, which act on an active capture session, so an idle
-    /// tick makes no system call. The menu refreshes itself when it opens, and
-    /// each dictation start checks permissions before it captures.
+    /// The repeating permission check of a session. Its only effects are the
+    /// revocation teardown and notice, so the insertion that follows the capture
+    /// needs no system call. The menu refreshes itself when it opens, and each
+    /// dictation start checks permissions before it captures.
     private func permissionMonitorTick() {
         guard Self.hasActiveCaptureSession(
             pendingStart: pendingStart,

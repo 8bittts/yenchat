@@ -113,7 +113,7 @@ Settings > Dictation > Permissions shows live status while Dictation is on; Micr
 A hotkey press raises a native prompt only while YEN is active and macOS has not asked for that permission yet; from another app it raises none, and it never shows an alert.
 While YEN is active, a missing or revoked permission and a blocked start show the existing Open Settings toast in the visible terminal window, and its action opens Settings > Dictation; with no visible terminal window nothing shows, and the Settings rows and the menu keep the state.
 In the background the same states post a system notification.
-The permission monitor ticks every 4s (0.6s tolerance) but queries permissions only during capture or finalization, where a revocation tears the session down; at idle it makes no system call, the menu refreshes when it opens, and each hotkey start refreshes the permission snapshot and the speech-service readiness check, unthrottled, before its permission check, so a revocation made at idle gets the permission notice and a language change unblocks the start.
+The permission monitor runs only during a session, every 4s (0.6s tolerance), and a revocation during capture or finalization tears the session down; at idle nothing watches permissions, the menu refreshes when it opens, and each hotkey start refreshes the permission snapshot and the speech-service readiness check, unthrottled, before its permission check, so a revocation made at idle gets the permission notice and a language change unblocks the start.
 Each deep link names `Privacy_Accessibility`, `Privacy_Microphone` or `Privacy_SpeechRecognition` in the Privacy & Security extension first, and in the older `com.apple.preference.security` address second.
 
 ## Translate-on-Dictate

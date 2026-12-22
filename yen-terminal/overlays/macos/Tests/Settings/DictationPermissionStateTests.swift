@@ -3362,6 +3362,20 @@ struct DictationPermissionStateTests {
         #expect(serviceChecks == 0)
     }
 
+    @Test func permissionsAreMonitoredOnlyDuringASession() {
+        let recognizer = FakeDictationRecognizer()
+        let controller = makeHeadlessDictationController(recognizer: recognizer, hotkeyPressed: { true })
+        #expect(!controller.testingMonitorsPermissions)
+
+        controller.handleHotkeyDown()
+        #expect(controller.testingSessionState == .listening)
+        #expect(controller.testingMonitorsPermissions)
+
+        controller.discardSessionWork()
+        #expect(controller.testingSessionState == .idle)
+        #expect(!controller.testingMonitorsPermissions)
+    }
+
     @Test func activePermissionMonitorTickTearsDownAndNotifiesOnRevocation() {
         var missing: [DictationController.PrivacyDestination] = []
         var notices: [(String, String)] = []
