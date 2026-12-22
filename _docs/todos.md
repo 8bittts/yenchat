@@ -168,6 +168,17 @@ Build this after `2.000` ships and before the first engine bump.
 A change here is not active work, has no checkbox and holds no phase of the rebuild.
 The operator moves it to ACTIVE or removes it.
 
+### The zmx gap between `bind` and `listen`
+
+Build this after `2.000` ships, because it changes the zmx binary and its input id.
+
+- [ ] **Do not take a starting session for a dead one.** zmx 1.0.2 binds a session's socket before it listens on it, and a client that connects between the two is refused and deletes the socket as stale.
+  With the gap held open, 2 clients that create the same id leave 2 daemons, and nobody can attach to the first.
+  Without the hold the gap was 2 microseconds at the median and 5 at most in 40 sessions on a loaded Mac, and the fault was never seen.
+  Treat a refusal as stale only after a second try, or make the socket visible only once it listens; prove the fix with the gap held open.
+  Upstream zmx should get the report too; the operator decides whether to send it.
+  `yen-cli/lib/list-pane-sessions.sh` already keeps a refused socket for its first 10 seconds.
+
 ### Direct `libghostty-vt` backend
 
 This version ships on the extracted host: the tracked app on the pinned engine.
