@@ -116,7 +116,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 				className="mobile-menu-dropdown"
 				hidden={!mobileNavOpen}
 			>
-				<div className="mobile-menu-container">
+				<div className="container-page py-3">
 					<div className="text-sm text-text-muted flex items-center gap-6 flex-wrap">
 						<Link
 							href={`${siteOrigin}/#guide`}

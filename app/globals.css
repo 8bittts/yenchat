@@ -396,14 +396,10 @@
 		border-bottom: 1px solid hsl(var(--border));
 	}
 
-	.mobile-menu-container {
-		@apply max-w-7xl mx-auto px-4 sm:px-6 py-3;
-	}
-
 	.mobile-menu-link {
 		color: hsl(var(--text-primary));
 		transition: color 0.2s ease;
-		padding-bottom: 0.125rem;
+		padding-block: 0.125rem;
 	}
 
 	.mobile-menu-link:hover {
@@ -578,7 +574,7 @@
 	--color-card-header: #263a2d;
 	--color-brand-dark: var(--ph-green);
 }
-.ph-site :is(header, footer) .container-page,
+.ph-site :is(header, footer, #mobile-site-nav) .container-page,
 .ph-wrap {
 	width: min(calc(100% - clamp(44px, 12vw, 200px)), 1440px);
 	max-width: none;
@@ -1482,7 +1478,7 @@ details[open] > summary .ph-disclosure:after {
 	}
 }
 @media (max-width: 700px) {
-	.ph-site :is(header, footer) .container-page,
+	.ph-site :is(header, footer, #mobile-site-nav) .container-page,
 	.ph-wrap {
 		width: calc(100% - 40px);
 	}
