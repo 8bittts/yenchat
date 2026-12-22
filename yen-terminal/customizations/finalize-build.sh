@@ -31,7 +31,7 @@
 #   the app must be the build of HEAD, with its dSYMs beside it.
 #   --no-upload signs and notarizes as a release does, writes the image, its
 #   checksum, the version files, the feed and the deltas to a new or empty
-#   folder, and stops. It uploads nothing and leaves public/stable as it is.
+#   folder outside every git checkout, and stops. It uploads nothing and leaves public/stable as it is.
 #   --publish uploads the files of such a folder and makes none of them again.
 #   scripts/05-detect-failures.sh must pass on them first; --app is the app that
 #   the --no-upload run signed.
@@ -39,6 +39,14 @@
 set -e
 set -o pipefail
 
+# These names are the options' own: a caller that exports one expects a run it
+# does not get, such as a run that uploads.
+for name in FINALIZE_APP FINALIZE_COMMIT FINALIZE_NO_UPLOAD FINALIZE_PUBLISH; do
+    if [ -n "${!name+set}" ]; then
+        echo "ERROR: $name is set in the environment; use the option" >&2
+        exit 1
+    fi
+done
 FINALIZE_APP=""
 FINALIZE_COMMIT=""
 FINALIZE_NO_UPLOAD=""
@@ -105,12 +113,16 @@ if [ -n "$FINALIZE_NO_UPLOAD" ]; then
         exit 1
     fi
     FINALIZE_NO_UPLOAD="$NO_UPLOAD_PARENT/$(basename "$FINALIZE_NO_UPLOAD")"
-    case "$FINALIZE_NO_UPLOAD/" in
-        "$(cd "$REPO_ROOT" && pwd -P)/public/"*)
-            echo "ERROR: --no-upload writes outside public/stable, not to $FINALIZE_NO_UPLOAD" >&2
+    # One folder has many spellings, so ask the folders above it for a checkout.
+    above="$NO_UPLOAD_PARENT"
+    while :; do
+        if [ -e "$above/.git" ]; then
+            echo "ERROR: --no-upload: $FINALIZE_NO_UPLOAD lies in the git checkout $above" >&2
             exit 1
-            ;;
-    esac
+        fi
+        [ "$above" != / ] || break
+        above="$(dirname "$above")"
+    done
     if [ -L "$FINALIZE_NO_UPLOAD" ] || { [ -e "$FINALIZE_NO_UPLOAD" ] && [ ! -d "$FINALIZE_NO_UPLOAD" ]; }; then
         echo "ERROR: --no-upload: $FINALIZE_NO_UPLOAD is not a folder" >&2
         exit 1
@@ -176,7 +188,12 @@ If no packaging process is running, remove the stale lock and retry." \
 
 # Bash 3.2 gives the EXIT trap status 0 after a syntax error in a sourced file.
 FINALIZE_DONE=""
+IMAGE_IS_PUBLIC=""
 finalize_exit_code() {
+    if [ -n "$IMAGE_IS_PUBLIC" ]; then
+        echo "ERROR: v$VERSION is already public, and public/stable still holds the files from before this run" >&2
+        echo "  End the release with: finalize-build.sh ${FINALIZE_APP:+--app $FINALIZE_APP --commit $FINALIZE_COMMIT }--publish $RELEASE_DIR" >&2
+    fi
     if [ "$1" -eq 0 ] && [ -z "$FINALIZE_DONE" ]; then
         echo "ERROR: the run ended before its last step" >&2
         return 1
@@ -212,9 +229,19 @@ for phase in "${FINALIZE_BUILD_PHASES[@]}"; do
     require_finalize_source "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase"
     bash -n "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase" || exit 1
 done
+bash -n "$SCRIPT_DIR/generate-appcast.sh" || exit 1
 for phase in "${FINALIZE_BUILD_PHASES[@]}"; do
-    if [ -n "$FINALIZE_NO_UPLOAD" ] && [ "$phase" = "07-upload.sh" ]; then
-        continue
+    if [ "$phase" = "07-upload.sh" ]; then
+        # Judge the files and not the status of the phases that made them. For
+        # --publish, 05-detect-failures.sh has done this.
+        if [ -z "$FINALIZE_PUBLISH" ]; then
+            if ! RELEASE_FILES=$(bun "$REPO_ROOT/scripts/release/check-feed.ts" "$RELEASE_DIR" "$BUILD_PATH"); then
+                echo "  ERROR: the release files are not whole: $RELEASE_FILES"
+                exit 1
+            fi
+            echo "  $RELEASE_FILES"
+        fi
+        [ -z "$FINALIZE_NO_UPLOAD" ] || continue
     fi
     phase_timing_open "${phase%.sh}"
     source "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase"

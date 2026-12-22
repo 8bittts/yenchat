@@ -27,6 +27,7 @@ else
     echo "    Uploaded: $RELEASE_DMG_URL"
 fi
 
+IMAGE_IS_PUBLIC=1
 verify_public_url "DMG" "$RELEASE_DMG_URL" HEAD
 verify_remote_content_length "DMG" "$RELEASE_DMG_URL" "$DMG_PATH"
 verify_public_url "DMG checksum" "$RELEASE_DMG_URL.sha256"
@@ -65,10 +66,26 @@ echo ""
 # REPLACE THE RELEASE FILES OF THE CHECKOUT
 # ============================================================================
 
-find "$STABLE_DIR" -maxdepth 1 -type f \( -name 'yen-*.dmg' -o -name 'yen-*.dmg.sha256' -o -name '*.delta' \) -delete
+# Make the whole new folder beside the old one, then swap the 2 names, so the
+# checkout holds one whole set at every moment that a run can end.
 RELEASE_COUNT=$(ls -A "$RELEASE_DIR" | grep -c .)
-mv -f "$RELEASE_DIR"/* "$STABLE_DIR"/
-rmdir "$RELEASE_DIR"
+SWAP_DIR=$(mktemp -d "$REPO_ROOT/tmp/stable.XXXXXX")
+cp -Rp "$STABLE_DIR" "$SWAP_DIR/new"
+find "$SWAP_DIR/new" -maxdepth 1 -type f \( -name 'yen-*.dmg' -o -name 'yen-*.dmg.sha256' -o -name '*.delta' \) -delete
+cp -p "$RELEASE_DIR"/* "$SWAP_DIR/new"/
+for RELEASE_FILE in "$RELEASE_DIR"/*; do
+    cmp "$RELEASE_FILE" "$SWAP_DIR/new/$(basename "$RELEASE_FILE")"
+done
+trap '' INT TERM
+mv "$STABLE_DIR" "$SWAP_DIR/old"
+if ! mv "$SWAP_DIR/new" "$STABLE_DIR"; then
+    mv "$SWAP_DIR/old" "$STABLE_DIR"
+    exit 1
+fi
+IMAGE_IS_PUBLIC=""
+trap 'exit 130' INT
+trap 'exit 143' TERM
+rm -r "$SWAP_DIR" "$RELEASE_DIR"
 RELEASE_DIR="$STABLE_DIR"
 DMG_PATH="$RELEASE_DIR/$DMG_FILENAME"
 echo "  Release files moved to public/stable"

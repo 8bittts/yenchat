@@ -151,10 +151,15 @@ The pack's `YEN-candidate-dSYMs.tar` lies beside the app, and `rebuild/build/can
 An app with another file or another byte is refused before it is signed; unpack the candidate again for a second run.
 Give `05-detect-failures.sh` the same 2 options, because without them it reads the host build of `HEAD`.
 
-**Release files without a release.** `finalize-build.sh … --no-upload <folder>` signs, notarizes and staples as a release does, and writes the image, its checksum, `version.json`, `version.sig`, `appcast.xml` and the deltas to a new or empty folder.
+**Release files without a release.** `finalize-build.sh … --no-upload <folder>` signs, notarizes and staples as a release does, and writes the image, its checksum, `version.json`, `version.sig`, `appcast.xml` and the deltas to a new or empty folder outside every git checkout.
 It skips the upload phase, `ensure_github_release` and `upload_github_release_asset_retry` refuse to run, and `public/stable` stays as it is.
 It still reads the past images from GitHub for the deltas.
+A run does not start when the caller exported `FINALIZE_NO_UPLOAD` or another variable of an option.
 Its last line is `RAN|finalize-build|uploaded=no files=<n> sha256=<image> folder=<folder>`, and the feed already names the GitHub addresses of the version (`tests/549-finalize-no-upload.test.ts`).
+
+**The live files change last.** The finalizer judges the finished folder with `scripts/release/check-feed.ts` before the upload, whatever status the phases gave.
+After the upload it makes the whole new `public/stable` in `tmp/` and swaps the 2 folder names, so a run that stops leaves the old set or the new one, never a mix.
+A run that fails when the image is already public says so, and prints the `--publish` command that ends the release (`tests/550-finalizer-fails-closed.test.ts`).
 
 **Publish the files that were rehearsed.** `finalize-build.sh --app <the signed YEN.app> --commit <commit> --publish <folder>` uploads the files of a `--no-upload` folder and signs or makes nothing again, so the published image has the digest that the rehearsal judged.
 It copies the folder, runs `05-detect-failures.sh --app … --commit … --release-dir <copy>` on the copy, uploads the copy, and moves it to `public/stable`; the folder stays as it was (`tests/552-publish-rehearsed-release.test.ts`).
@@ -411,6 +416,7 @@ Select only the item matching the target build and copy its signed patches into 
 To exercise installation mechanics, run `bash scripts/manual/17-verify-sparkle-delta-dryrun.sh <new-version> <old-version>`.
 It applies a generated delta to a disposable copy from two published DMGs and verifies the result without launching either app.
 `appcast.xml` generation fails closed on an invalid `minOS`, and `scripts/release/check-feed.ts` judges the feed as an installed YEN does: one item, its version and minimum system, and the GitHub address, length and signature of the image and of each delta.
+It also requires the checksum file to hold the digest of the image, and `version.sig` to sign `version.json`.
 The finalizer runs it before the upload and `05-detect-failures.sh` runs it again; `--release-dir <folder>` makes that gate read another folder than `public/stable` (`tests/551-release-feed-judge.test.ts`).
 
 Release notes are a required release step owned by `_docs/10-gtm.md` → Release Notes.
