@@ -142,21 +142,6 @@ export function forbiddenHits(
 	return [...hits].sort();
 }
 
-/**
- * The disk watchdog around a build (`DISK_WATCHDOG` in `disk-guard.ts`) writes
- * the busy programs that are not the build's into the build's log, and one of
- * them can run from the home folder. Only a line of that whole form is left out.
- */
-const OTHER_PROGRAMS = /^BUDGET_OTHER \d+(?: \S+:\d+(?:\.\d+)?)*$/gm;
-
-/** A build log without the watchdog's lines about other programs; each byte of every other line stays. */
-export function withoutOtherPrograms(log: Buffer): Buffer {
-	return Buffer.from(
-		log.toString("latin1").replace(OTHER_PROGRAMS, "BUDGET_OTHER"),
-		"latin1",
-	);
-}
-
 /** Absolute paths of a checkout, the other root or the home folder in the scanned categories. */
 export function absolutePathFindings(
 	root: string,
@@ -181,11 +166,7 @@ export function absolutePathFindings(
 		if (!category) continue;
 		scanned[category]++;
 		const data = readFileSync(join(root, rel));
-		const hits = forbiddenHits(
-			category === "build-log" ? withoutOtherPrograms(data) : data,
-			forbidden,
-			allowed,
-		);
+		const hits = forbiddenHits(data, forbidden, allowed);
 		for (const label of hits)
 			findings.push({
 				reason: "absolute-path",
