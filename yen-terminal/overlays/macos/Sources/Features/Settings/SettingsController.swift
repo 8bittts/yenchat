@@ -797,9 +797,7 @@ final class SettingsController: PermissionRefreshing {
     // Status
     var statusMessage: String = ""
     var statusSeverity: SettingsStatusSeverity = .success
-    @ObservationIgnored private var statusClearWorkItem: DispatchWorkItem?
-    @ObservationIgnored private var statusClearGeneration: UInt64 = 0
-    @ObservationIgnored private var statusClearActiveGeneration: UInt64?
+    private let statusClear = DebouncedAction()
 
     /// Open YEN at Login is the app's login item, not a config key. A test
     /// replaces the service so it never registers the test host.
@@ -926,12 +924,10 @@ final class SettingsController: PermissionRefreshing {
     /// Debounces theme clicks into one write. See `ThemePreviewCoordinator`.
     @ObservationIgnored private lazy var themePreview = ThemePreviewCoordinator(host: self)
 
-    /// Debounce work item for sound previews so popover teardown can't stack plays.
-    /// Owns the debounced notification-sound live preview. See
-    /// `NotificationSoundPreviewCoordinator`.
-    private let soundPreview = NotificationSoundPreviewCoordinator()
-    /// Debounce work item for real-time config sync from General/Keyboard controls.
-    @ObservationIgnored private var realTimeConfigSyncWork: DispatchWorkItem?
+    /// Arrow-key scrubbing through the sound list plays only the last sound.
+    private let soundPreview = DebouncedAction()
+    /// Collects the edits of a drag or a burst into one config write.
+    private let realTimeConfigSync = DebouncedAction()
     /// Suppresses auto-sync while controller is hydrating state from disk.
     @ObservationIgnored private var suppressRealTimeConfigSync = false
     /// True while the config is read with no Settings window to show the preview.
@@ -1383,24 +1379,15 @@ final class SettingsController: PermissionRefreshing {
         dictationLanguageRefreshTask?.cancel()
         dictationLanguageRefreshTask = nil
         cancelDictationTranslationAssetPreparation()
-        // Reset the status BEFORE the close-time flushes below. Those flushes can produce
-        // a genuine "Apply failed: ..." that the user must still see on the next open;
-        // clearing afterwards would erase the very failure this close just discovered.
-        // Clearing here still kills a stale toast frozen by the cancelled timer.
-        statusClearActiveGeneration = nil
-        statusMessage = ""
+        // Clear the status before the flushes below: one of them can fail, and the
+        // user must still see that failure on the next open.
+        dismissStatus()
         statusSeverity = .success
         commitPendingThemeSelectionIfNeeded()
         flushPendingRealTimeConfigSyncIfNeeded()
         hasLoadedNotificationSoundStateForVisibleSession = false
         keybinds.endVisibleSession()
-        soundPreview.cancelAndStop()
-        // The work item scheduled by `showStatus` is the ONLY production clearer of
-        // `statusMessage`, so cancelling it without clearing the message froze the footer
-        // badge into the next open. The reset itself happens ABOVE, before the close-time
-        // flushes, so a failure those flushes report is preserved.
-        statusClearWorkItem?.cancel()
-        statusClearWorkItem = nil
+        stopSoundPreview()
     }
 
     func refreshDictationLocalSpeechServiceStatus() {
@@ -2401,36 +2388,19 @@ final class SettingsController: PermissionRefreshing {
     private func scheduleRealTimeConfigSync() {
         guard !suppressRealTimeConfigSync else { return }
         guard window?.isVisible == true else {
-            realTimeConfigSyncWork?.cancel()
-            realTimeConfigSyncWork = nil
-            _ = persistConfig(
-                postReloadNotification: false,
-                successMessage: nil,
-                failurePrefix: "Apply failed"
-            )
+            realTimeConfigSync.cancel()
+            persistConfig()
             return
         }
-
-        realTimeConfigSyncWork?.cancel()
-        var work: DispatchWorkItem?
-        work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            defer {
-                if let work, self.realTimeConfigSyncWork === work {
-                    self.realTimeConfigSyncWork = nil
-                }
-            }
-            _ = self.persistConfig(postReloadNotification: false, successMessage: nil, failurePrefix: "Apply failed")
+        realTimeConfigSync.schedule(after: 0.18) { [weak self] in
+            self?.persistConfig()
         }
-        realTimeConfigSyncWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work!)
     }
 
     private func flushPendingRealTimeConfigSyncIfNeeded() {
-        guard realTimeConfigSyncWork != nil else { return }
-        realTimeConfigSyncWork?.cancel()
-        realTimeConfigSyncWork = nil
-        _ = persistConfig(postReloadNotification: false, successMessage: nil, failurePrefix: "Apply failed")
+        guard realTimeConfigSync.isPending else { return }
+        realTimeConfigSync.cancel()
+        persistConfig()
     }
 
     /// Flush BOTH debounced writers before the process exits.
@@ -2447,9 +2417,9 @@ final class SettingsController: PermissionRefreshing {
 
     @discardableResult
     private func persistConfig(
-        postReloadNotification: Bool,
-        successMessage: String?,
-        failurePrefix: String
+        postReloadNotification: Bool = false,
+        successMessage: String? = nil,
+        failurePrefix: String = "Apply failed"
     ) -> Bool {
         // This write stores the panel's own theme selection.
         themePreview.cancelPending()
@@ -2556,37 +2526,21 @@ final class SettingsController: PermissionRefreshing {
         severity: SettingsStatusSeverity = .success,
         duration: TimeInterval = 2
     ) {
-        statusClearWorkItem?.cancel()
-        statusClearWorkItem = nil
-        statusClearActiveGeneration = nil
+        statusClear.cancel()
         statusMessage = message
         statusSeverity = severity
         announceStatus(message, severity: severity)
         // An error stays until it is dismissed or replaced. A failure that vanished
         // after four seconds was easy to miss, and impossible to read at a slow pace.
         guard severity != .error else { return }
-        statusClearGeneration &+= 1
-        let generation = statusClearGeneration
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            if self.statusMessage == message, self.statusSeverity == severity {
-                self.statusMessage = ""
-            }
-            if self.statusClearActiveGeneration == generation {
-                self.statusClearActiveGeneration = nil
-            }
-            self.statusClearWorkItem = nil
+        statusClear.schedule(after: duration) { [weak self] in
+            self?.statusMessage = ""
         }
-        statusClearWorkItem = work
-        statusClearActiveGeneration = generation
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
     }
 
     /// Clears the status notice. The inspector shows a dismiss button for errors.
     func dismissStatus() {
-        statusClearWorkItem?.cancel()
-        statusClearWorkItem = nil
-        statusClearActiveGeneration = nil
+        statusClear.cancel()
         statusMessage = ""
     }
 
@@ -2887,7 +2841,18 @@ final class SettingsController: PermissionRefreshing {
     }
 
     func previewSound(_ name: String) {
-        soundPreview.preview(name)
+        guard name != NotificationSoundManager.silentSelectionID else {
+            stopSoundPreview()
+            return
+        }
+        soundPreview.schedule(after: 0.06) {
+            NotificationSoundManager.shared.playPreview(soundName: name)
+        }
+    }
+
+    private func stopSoundPreview() {
+        soundPreview.cancel()
+        NotificationSoundManager.shared.stopPreview()
     }
 
     func displaySoundSelection(_ selectionID: String) -> String {
@@ -3020,21 +2985,17 @@ extension SettingsController {
 
     /// Test hook to reset footer status state and cancel auto-clear.
     func _testResetStatusState() {
-        statusClearWorkItem?.cancel()
-        statusClearWorkItem = nil
-        statusClearActiveGeneration = nil
+        dismissStatus()
         presentationCoordinator.cancelRefresh()
         themeCatalog.cancelScheduledReload()
         deferredFontLoadTask.cancel()
         keybinds.cancelScheduledReload()
         permissionPolling.stop()
-        statusMessage = ""
         statusSeverity = .success
     }
 
-    /// Test hook for checking whether showStatus replaced the clear timer.
-    var _testStatusClearWorkItemIdentifier: UInt64? {
-        statusClearActiveGeneration
+    var _testStatusClearsItself: Bool {
+        statusClear.isPending
     }
 
     var _testPermissionPollingActive: Bool {
@@ -3078,7 +3039,7 @@ extension SettingsController {
     }
 
     var _testHasPendingRealTimeConfigSync: Bool {
-        realTimeConfigSyncWork != nil
+        realTimeConfigSync.isPending
     }
 
     var _testHasPendingThemeSelectionCommit: Bool {
@@ -3086,7 +3047,7 @@ extension SettingsController {
     }
 
     var _testHasPendingNotificationPreview: Bool {
-        soundPreview.hasPendingPreview
+        soundPreview.isPending
     }
 
     var _testResolvedActiveThemePath: String? {
@@ -3122,8 +3083,7 @@ extension SettingsController {
     }
 
     func applyConfigContentsForTesting(_ contents: String) {
-        realTimeConfigSyncWork?.cancel()
-        realTimeConfigSyncWork = nil
+        realTimeConfigSync.cancel()
         let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
         suppressRealTimeConfigSync = true
         defer { suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync }
@@ -3131,8 +3091,7 @@ extension SettingsController {
     }
 
     func loadConfigForTesting() {
-        realTimeConfigSyncWork?.cancel()
-        realTimeConfigSyncWork = nil
+        realTimeConfigSync.cancel()
         let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
         suppressRealTimeConfigSync = true
         defer { suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync }

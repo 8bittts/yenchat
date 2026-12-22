@@ -134,7 +134,7 @@ The reader of the whole state, the reset writer and the one-field write in a pro
 
 `KeybindConfigMerger` owns keybind reconciliation and value parsing for config writes.
 
-**Applying changes.** Config-backed edits write in real time (debounced) and call `yen.reloadConfig()` in process; theme, workspace and notification choices apply immediately.
+**Applying changes.** Config-backed edits write in real time (`DebouncedAction`) and call `yen.reloadConfig()` in process; theme, workspace and notification choices apply immediately.
 A theme click is written after a short debounce, so a burst of clicks makes one write (`ThemePreviewCoordinator`).
 State changed while the window is hidden persists immediately, and reopening or deep-linking flushes pending debounced edits before rehydration.
 A config reload that arrives while an edit is still debounced writes that edit first and then re-reads the file, so the edit survives.
@@ -153,7 +153,7 @@ Restore Default Shortcuts changes only keybinds.
 It posts each message to VoiceOver as an announcement, and an error stays until it is dismissed or replaced while other severities clear on their timer.
 Status text uses a label color and the symbol carries the severity color, because colored text on its own tint measured about 2:1 in a light appearance.
 Anything reachable from the File menu, a hotkey or the palette reports through `showLayoutStatus`, which mirrors to the terminal toast stack.
-`endVisibleSession` resets `statusMessage`, `statusSeverity` and `statusClearActiveGeneration` along with cancelling the clear timer, or a frozen notice survives into the next open.
+`endVisibleSession` clears the message together with its timer, or a frozen notice survives into the next open; it does so before it writes pending edits, so a write that fails is still reported there.
 
 **Lifetime and memory.** `SettingsController.shared` is the settings model and app-wide live state; closing never clears it.
 `SettingsWindowController` owns the window, its frame memory and the delegate, and holds no settings; its `windowWillClose` calls the model's `endVisibleSession` before it releases the views.
@@ -311,7 +311,7 @@ Every notification plays one alert sound:
 `NotificationSoundManager` is the only owner of persistence, normalization, discovery and playback.
 `Helpers/NotificationPolicies.swift` owns authorization, presentation, recovery, and response-routing decisions; `AppDelegate+NotificationSound.swift` owns delivery and AppKit integration.
 `NotificationSoundStore` forwards edits to the manager; bulk hydration reads the stored choices without writing them back.
-`NotificationSoundPreviewCoordinator` debounces one preview and stops it on close.
+`SettingsController.previewSound` debounces one preview, and closing Settings stops it.
 Stored ids are `none`, `system:<encodedName>` or `yen:jp-the-cat`; any other `yen:` id is `none`.
 `NotificationSoundManager.canonicalSoundSelectionID` maps a system sound missing on this Mac and any other id to `none`; it is the single choke point behind lookup, display and playback.
 

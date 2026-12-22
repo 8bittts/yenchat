@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 
 /// What the theme debounce needs from `SettingsController`.
 @MainActor
@@ -15,8 +15,7 @@ protocol ThemePreviewHost: AnyObject {
 @MainActor
 final class ThemePreviewCoordinator {
     private weak var host: ThemePreviewHost?
-    private var debounceWork: DispatchWorkItem?
-    private var debounceGeneration = 0
+    private let debounce = DebouncedAction()
     private var pendingSelection: ThemeInfo?
 
     init(host: ThemePreviewHost) {
@@ -25,7 +24,7 @@ final class ThemePreviewCoordinator {
 
     /// True while a debounced theme selection is still waiting to be written.
     var hasPendingCommit: Bool {
-        debounceWork != nil
+        pendingSelection != nil
     }
 
     /// Select a theme and schedule its write.
@@ -33,29 +32,17 @@ final class ThemePreviewCoordinator {
         guard let host, !host.themePreviewIsCatalogLoading else { return }
         host.themePreviewSelectedTheme = theme.configReference
         pendingSelection = theme
-
-        debounceWork?.cancel()
-        debounceGeneration += 1
-        let generation = debounceGeneration
-        // Capture only a value-type generation token (never the work item itself):
-        // capturing the local `work` box strong-referenced the DispatchWorkItem that
-        // owns the block, forming an item -> block -> box -> item cycle that leaked one
-        // work item + closure per superseded/fired preview during theme browsing.
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.debounceGeneration == generation else { return }
-            self.commitPendingIfNeeded()
+        debounce.schedule(after: 0.15) { [weak self] in
+            self?.commitPendingIfNeeded()
         }
-        debounceWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 
     /// Write a debounced selection now (the debounce ended, a deep-link reopen,
     /// window close, quit). No-op when nothing is pending.
     func commitPendingIfNeeded() {
-        guard debounceWork != nil else { return }
-        let selection = pendingSelection
+        guard let selection = pendingSelection else { return }
         cancelPending()
-        guard let host, let selection else { return }
+        guard let host else { return }
         // The click is the latest intent. A config reload inside the debounce
         // re-reads `theme` from disk into the host, which dropped the click.
         if host.themePreviewSelectedTheme != selection.configReference {
@@ -71,9 +58,7 @@ final class ThemePreviewCoordinator {
     /// Drop a pending write. A full write that follows stores the host's own
     /// selection: a reset that ran after the click is the later intent.
     func cancelPending() {
-        debounceWork?.cancel()
-        debounceWork = nil
+        debounce.cancel()
         pendingSelection = nil
-        debounceGeneration += 1
     }
 }

@@ -388,16 +388,16 @@ struct SettingsWindowLifecycleTests {
         controller._testShowStatus("Apply failed: disk full", severity: .error, duration: 0.01)
 
         #expect(controller.statusMessage == "Apply failed: disk full")
-        #expect(controller._testStatusClearWorkItemIdentifier == nil)
+        #expect(!controller._testStatusClearsItself)
         #expect(announcements == ["Apply failed: disk full"])
 
         controller._testShowStatus("Imported background image", severity: .success, duration: 5)
-        #expect(controller._testStatusClearWorkItemIdentifier != nil)
+        #expect(controller._testStatusClearsItself)
         #expect(announcements == ["Apply failed: disk full", "Imported background image"])
 
         controller.dismissStatus()
         #expect(controller.statusMessage.isEmpty)
-        #expect(controller._testStatusClearWorkItemIdentifier == nil)
+        #expect(!controller._testStatusClearsItself)
     }
 
     @Test func windowFactoryConfiguresTitleMinSizeAndChrome() {
@@ -843,22 +843,24 @@ struct SettingsWindowLifecycleTests {
         controller._testShowStatus(
             KeybindRegistry.missingRequiredModifierValidationMessage,
             severity: .warning,
-            duration: 3
+            duration: 60
         )
-        let firstTimer = controller._testStatusClearWorkItemIdentifier
 
         controller._testShowStatus(
             KeybindRegistry.missingRequiredModifierValidationMessage,
             severity: .warning,
             duration: 0.35
         )
-        let secondTimer = controller._testStatusClearWorkItemIdentifier
 
         #expect(controller.statusMessage == KeybindRegistry.missingRequiredModifierValidationMessage)
         #expect(controller.statusSeverity == .warning)
-        #expect(firstTimer != nil)
-        #expect(secondTimer != nil)
-        #expect(firstTimer != secondTimer)
+
+        // The second call set the time, so the message goes long before the first minute ends.
+        let deadline = Date().addingTimeInterval(10)
+        while controller._testStatusClearsItself, Date() < deadline {
+            drainMainRunLoop()
+        }
+        #expect(controller.statusMessage.isEmpty)
     }
 
     @Test func applicationTerminationFlushesPendingRealTimeConfigSync() throws {
