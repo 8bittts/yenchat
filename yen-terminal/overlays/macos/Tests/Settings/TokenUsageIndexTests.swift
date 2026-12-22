@@ -264,8 +264,9 @@ struct TokenUsageIndexTests {
         try append.write(contentsOf: Data([10]))
         try append.close()
         #expect(try index.read(now: instant, tools: [.claude], changes: [.claude: [claude]])[.claude] == 54)
+        // A file written again with fewer records takes no used token back.
         try Data((first + "\n").utf8).write(to: claude, options: .atomic)
-        #expect(try index.read(now: instant, tools: [.claude])[.claude] == 27)
+        #expect(try index.read(now: instant, tools: [.claude])[.claude] == 54)
         let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: instant))
         #expect(try index.read(now: tomorrow, tools: [.claude])[.claude] == 0)
     }
@@ -296,6 +297,34 @@ struct TokenUsageIndexTests {
         // A copy of the rollout under another name holds the same requests.
         try Data(("{}\n" + first + row(125, 15, now)).utf8).write(to: root.appendingPathComponent("rollout-b-\(uuid).jsonl"))
         #expect(try index.read(now: now, tools: [.codex])[.codex] == 25)
+    }
+
+    /// Codex moves a rollout out of its sessions folder when the user archives the session, and
+    /// Claude Code deletes old transcripts. The tokens were still used today.
+    @Test func todayKeepsTheTokensOfAnArchivedOrDeletedSession() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+        let stamp = Date().ISO8601Format()
+        let rollout = TokenTool.codex.root(home: home).appendingPathComponent("2026/12/22/rollout-a.jsonl")
+        let transcript = TokenTool.claude.root(home: home).appendingPathComponent("project/session.jsonl")
+        for (file, row) in [
+            (rollout, #"{"type":"event_msg","timestamp":"\#(stamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":30},"last_token_usage":{"input_tokens":30}}}}"#),
+            (transcript, #"{"type":"assistant","timestamp":"\#(stamp)","cwd":"/Users/dev/app","requestId":"r","message":{"id":"m","model":"claude-sonnet","usage":{"input_tokens":4,"output_tokens":1}}}"#),
+        ] {
+            try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data((row + "\n").utf8).write(to: file)
+        }
+        let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
+        #expect(try index.read(tools: [.codex, .claude]) == [.codex: 30, .claude: 5])
+        let archive = home.appendingPathComponent(".codex/archived_sessions")
+        try fm.createDirectory(at: archive, withIntermediateDirectories: true)
+        try fm.moveItem(at: rollout, to: archive.appendingPathComponent(rollout.lastPathComponent))
+        try fm.removeItem(at: transcript)
+        // The file event that names the lost file, then a full look at the folders.
+        #expect(try index.read(tools: [.codex, .claude], changes: [.codex: [rollout], .claude: [transcript]]) == [.codex: 30, .claude: 5])
+        #expect(try index.read(tools: [.codex, .claude]) == [.codex: 30, .claude: 5])
+        #expect(try index.projects()["/Users/dev/app"] == [.claude: 5])
     }
 
     /// A subagent's rollout starts at its parent's running total. The parent's rollout already
