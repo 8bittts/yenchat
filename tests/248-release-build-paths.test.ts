@@ -745,7 +745,7 @@ mac("the signing phase", () => {
 			const text = readFileSync(join(REPO_ROOT, PHASES, n), "utf8");
 			return sends.test(text.replace(/^\w+\(\) \{[\s\S]*?^\}$/gm, ""));
 		});
-		expect(senders).toEqual(["04-dmg.sh", "06-upload.sh", "07-appcast.sh"]);
+		expect(senders).toEqual(["04-dmg.sh", "07-upload.sh"]);
 		for (const n of senders)
 			expect(order.indexOf(n)).toBeGreaterThan(order.indexOf("03-sign.sh"));
 	});

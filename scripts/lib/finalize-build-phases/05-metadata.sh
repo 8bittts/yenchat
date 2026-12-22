@@ -77,16 +77,11 @@ for VERSION_SIGN_ATTEMPT in 1 2 3; do
     fi
 done
 if [ "$VERSION_METADATA_SIGNED" -ne 1 ]; then
-    echo "  WARNING: version.json signature round-trip could not be confirmed inside finalize-build.sh"
-    echo "  Deferring authoritative metadata verification to scripts/05-detect-failures.sh"
+    echo "  ERROR: the version.json signature does not verify against the app's SUPublicEDKey"
+    exit 1
 fi
 
 echo "    Checksum: $DMG_SHA256"
 echo "    Signed metadata: $(basename "$VERSION_SIGNATURE_PATH")"
-if [ "$VERSION_METADATA_SIGNED" -eq 1 ]; then
-    echo "    Metadata signature round-trip verified"
-else
-    echo "    Metadata signature round-trip NOT confirmed in-process — DEFERRED."
-    echo "    scripts/05-detect-failures.sh MUST pass before publishing this release."
-fi
+echo "    Metadata signature round-trip verified"
 echo ""

@@ -31,10 +31,6 @@ DMG_HIDDEN_METADATA_X=300
 DMG_BACKGROUND_FOLDER_Y=760
 DMG_FSEVENTSD_FOLDER_Y=800
 
-# Clean old release files
-find "$RELEASE_DIR" -name "yen-*.dmg" -type f ! -name "$DMG_FILENAME" -delete 2>/dev/null || true
-find "$RELEASE_DIR" -name "yen-*.dmg.sha256" -type f ! -name "${DMG_FILENAME}.sha256" -delete 2>/dev/null || true
-
 # Create staging directory for DMG contents
 STAGING_DIR=$(mktemp -d)
 DMG_TEMP=$(mktemp -d)/temp.dmg

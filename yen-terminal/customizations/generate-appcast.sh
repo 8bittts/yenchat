@@ -102,6 +102,24 @@ if [ "$MIN_OS" != "$YEN_MIN_MACOS" ]; then
     exit 1
 fi
 
+# The feed offers this image to every installed copy, so it must be the one that
+# version.json names, signed, notarized and stapled.
+if [ "$(get_sha256 "$DMG_FILE")" != "$(get_version_json_string "$VERSION_JSON" "sha256")" ]; then
+    echo "  ERROR: $DMG_FILENAME is not the image version.json names"
+    exit 1
+fi
+require_image_check() {
+    local what="$1" output
+    shift
+    if ! output=$("$@" "$DMG_FILE" 2>&1); then
+        echo "  ERROR: $DMG_FILENAME is not $what: $output"
+        exit 1
+    fi
+}
+require_image_check "signed" codesign --verify --strict
+require_image_check "stapled" xcrun stapler validate
+require_image_check "accepted by Gatekeeper" spctl -a -t open --context context:primary-signature
+
 # Get DMG file size
 FILE_SIZE=$(stat -f%z "$DMG_FILE")
 
@@ -116,9 +134,14 @@ cleanup_appcast_mount() {
         hdiutil detach "$APPCAST_MOUNT_POINT" -force 2>/dev/null || true
     fi
 }
-trap cleanup_appcast_mount EXIT INT TERM
+trap cleanup_appcast_mount EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-MOUNT_OUTPUT=$(hdiutil attach -nobrowse -readonly "$DMG_FILE" 2>&1)
+if ! MOUNT_OUTPUT=$(hdiutil attach -nobrowse -readonly "$DMG_FILE" 2>&1); then
+    echo "  ERROR: Failed to mount $DMG_FILENAME: $MOUNT_OUTPUT"
+    exit 1
+fi
 # Parse mount point robustly - hdiutil output format: "/dev/diskX  Apple_HFS  /Volumes/YEN"
 MOUNT_POINT=$(echo "$MOUNT_OUTPUT" | sed -nE 's#.*(/Volumes/YEN( [0-9]+)?)$#\1#p' | tail -1)
 APPCAST_MOUNT_POINT="$MOUNT_POINT"
@@ -154,7 +177,10 @@ if [ "$DMG_VERSION" != "$VERSION" ]; then
 fi
 
 # Sign the DMG update and capture signature
-SIGN_OUTPUT=$("$SIGN_TOOL" "$DMG_FILE" 2>&1)
+if ! SIGN_OUTPUT=$("$SIGN_TOOL" "$DMG_FILE" 2>&1); then
+    echo "  ERROR: Failed to sign $DMG_FILENAME: $SIGN_OUTPUT"
+    exit 1
+fi
 
 # Extract signature from output (format: sparkle:edSignature="..." length="...")
 ED_SIGNATURE=$(extract_sparkle_ed_signature "$SIGN_OUTPUT")

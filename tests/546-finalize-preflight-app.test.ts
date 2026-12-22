@@ -1,9 +1,16 @@
-// The finalizer uploads the image before it writes the feed. An app that is
+// The upload comes before gate 05. An app that is
 // not the release version.json names, that lacks a part, or that trusts another
 // update key must therefore stop the run in its first phase: before a signature,
 // a notarization, or an upload that replaces a published image.
 
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeEach,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -16,6 +23,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+
+setDefaultTimeout(60_000);
 
 const repoRoot = join(import.meta.dir, "..");
 const APP = "work/dd/Build/Products/ReleaseLocal/YEN.app";
@@ -92,14 +101,20 @@ beforeEach(() => {
 	put("package.json", "{}\n");
 	put("public/stable/version.json", '{ "version": "2.000" }\n');
 	// Each later phase only says that it ran.
-	for (const phase of ["02-services", "03-sign", "04-dmg", "05-metadata"])
+	for (const phase of [
+		"02-services",
+		"03-sign",
+		"04-dmg",
+		"05-metadata",
+		"06-appcast",
+	])
 		put(
 			`scripts/lib/finalize-build-phases/${phase}.sh`,
 			`echo "phase=${phase}"\n`,
 		);
 	put(
-		"scripts/lib/finalize-build-phases/06-upload.sh",
-		"echo phase=06-upload; exit 0\n",
+		"scripts/lib/finalize-build-phases/07-upload.sh",
+		"echo phase=07-upload; FINALIZE_DONE=1; exit 0\n",
 	);
 	// The compiled files of a real app; their own tests cover these checks.
 	put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
@@ -155,7 +170,7 @@ describe("the first finalize phase", () => {
 	test("lets a whole app of this release through", () => {
 		const r = finalize();
 		expect(r.out).toContain("RAN|host-app-version|version=2.000 build=2000");
-		expect(r.out).toContain("phase=06-upload");
+		expect(r.out).toContain("phase=07-upload");
 		expect(r.status).toBe(0);
 	});
 

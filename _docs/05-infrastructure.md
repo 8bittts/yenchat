@@ -199,7 +199,10 @@ A release ships no such path, and keeps the dSYMs of each build in a private arc
 4. Sign, from the tools to the app, and verify the signatures.
 5. Run `13-scan-artifact-fingerprints.sh` on the signed app.
 
-The notarization request, the upload and the deltas are in the later phases `04-dmg.sh`, `06-upload.sh` and `07-appcast.sh`, so nothing leaves the Mac before the scan passes.
+The notarization request and the upload are in the later phases `04-dmg.sh` and `07-upload.sh`, so nothing leaves the Mac before the scan passes.
+The feed is made before the upload, for an image that `codesign`, `stapler` and `spctl` accept and `version.json` names.
+Each file is made in a new folder under `tmp/`, and the files replace those of `public/stable` together after the upload, so a run that fails leaves the live release files as they were.
+The folder of a failed run stays, and its path is in the log.
 `05-detect-failures.sh` repeats the scan on the app and the DMG after the upload.
 Its receipt gives the text files that the scan read (`text_files`) and the Sparkle files and slices that match their pins (`sparkle_files=5 sparkle_slices=10`).
 `finalize-build.sh` can run again on the app it signed: the archive is checked, and an app with no build path is not stripped again.
@@ -395,7 +398,7 @@ It is placed in the toolbar's view like the tab bar, not added as a toolbar item
 A window without titlebar tabs, or in full screen, shows no capsule; the badge on Check for Updates… is its signal.
 
 Delta updates: `generate-appcast.sh` downloads the DMGs of up to five prior GitHub Releases, runs the vendored `generate_appcast` in a scratch directory, and splices only `<sparkle:deltas>` into YEN's hand-built appcast item.
-Every delta step is non-fatal and falls back to a full-DMG update, because the image is public before the feed is made.
+Every delta step is non-fatal and falls back to a full-DMG update, so an optional file never stops a release.
 Sparkle may emit multiple items when the minimum macOS version changes.
 Select only the item matching the target build and copy its signed patches into the release directory.
 To exercise installation mechanics, run `bash scripts/manual/17-verify-sparkle-delta-dryrun.sh <new-version> <old-version>`.

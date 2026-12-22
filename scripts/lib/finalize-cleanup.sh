@@ -8,4 +8,4 @@ cleanup() {
     # Chain the finalize lock release so it is never dropped.
     release_finalize_lock
 }
-trap 'FINALIZE_EXIT_CODE=$?; cleanup; exit "$FINALIZE_EXIT_CODE"' EXIT
+trap 'FINALIZE_EXIT_CODE=$?; finalize_exit_code "$FINALIZE_EXIT_CODE" || FINALIZE_EXIT_CODE=$?; cleanup; exit "$FINALIZE_EXIT_CODE"' EXIT

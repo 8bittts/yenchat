@@ -6,8 +6,13 @@
 # 1. Signs the app with Developer ID
 # 2. Notarizes with Apple
 # 3. Creates DMG (primary distribution)
-# 4. Generates checksum, uploads DMG to the version's GitHub Release
-# 5. Generates appcast (Sparkle update feed) and uploads its deltas
+# 4. Generates the checksum, the version signature, the appcast (Sparkle update
+#    feed) and its deltas
+# 5. Uploads the DMG and the deltas to the version's GitHub Release
+#
+# Each file is made in a new folder under tmp/. They replace the ones in
+# public/stable together, after the upload, so a run that fails before that
+# leaves the live release files as they were.
 #
 # Output (local):
 #   - yen-0XX.dmg (signed DMG containing signed/notarized app)
@@ -156,7 +161,16 @@ If no packaging process is running, remove the stale lock and retry." \
         "ERROR: Could not acquire finalize lock: $FINALIZE_LOCK_DIR" || exit 1
 }
 
-trap 'FINALIZE_EXIT_CODE=$?; release_finalize_lock; exit "$FINALIZE_EXIT_CODE"' EXIT
+# Bash 3.2 gives the EXIT trap status 0 after a syntax error in a sourced file.
+FINALIZE_DONE=""
+finalize_exit_code() {
+    if [ "$1" -eq 0 ] && [ -z "$FINALIZE_DONE" ]; then
+        echo "ERROR: the run ended before its last step" >&2
+        return 1
+    fi
+    return "$1"
+}
+trap 'FINALIZE_EXIT_CODE=$?; finalize_exit_code "$FINALIZE_EXIT_CODE" || FINALIZE_EXIT_CODE=$?; release_finalize_lock; exit "$FINALIZE_EXIT_CODE"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 acquire_shared_workflow_lock "finalize-build" || exit 1
@@ -175,17 +189,19 @@ FINALIZE_BUILD_PHASES=(
     "03-sign.sh"
     "04-dmg.sh"
     "05-metadata.sh"
-    "06-upload.sh"
-    "07-appcast.sh"
+    "06-appcast.sh"
+    "07-upload.sh"
 )
 for phase in "${FINALIZE_BUILD_PHASES[@]}"; do
-    if [ -n "$FINALIZE_NO_UPLOAD" ] && [ "$phase" = "06-upload.sh" ]; then
+    require_finalize_source "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase"
+    bash -n "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase" || exit 1
+done
+for phase in "${FINALIZE_BUILD_PHASES[@]}"; do
+    if [ -n "$FINALIZE_NO_UPLOAD" ] && [ "$phase" = "07-upload.sh" ]; then
         continue
     fi
-    phase_path="$REPO_ROOT/scripts/lib/finalize-build-phases/$phase"
-    require_finalize_source "$phase_path"
     phase_timing_open "${phase%.sh}"
-    source "$phase_path"
+    source "$REPO_ROOT/scripts/lib/finalize-build-phases/$phase"
 done
 phase_timing_close
 
@@ -197,6 +213,7 @@ if [ -n "$FINALIZE_NO_UPLOAD" ]; then
     zip_notify "Release files ready" "v$VERSION $DMG_FILENAME, not uploaded"
     echo "  Release files for v$VERSION made, not uploaded"
     echo "RAN|finalize-build|uploaded=no files=$(ls -A "$RELEASE_DIR" | grep -c .) sha256=$DMG_SHA256 folder=$RELEASE_DIR"
+    FINALIZE_DONE=1
     exit 0
 fi
 
@@ -204,3 +221,4 @@ DMG_SIZE=$(du -sh "$DMG_PATH" | awk '{print $1}')
 zip_notify "Release complete" "v$VERSION $DMG_FILENAME ($DMG_SIZE) uploaded; appcast published"
 echo ""
 echo "  Release packaged: v$VERSION ($DMG_FILENAME, $DMG_SIZE)"
+FINALIZE_DONE=1

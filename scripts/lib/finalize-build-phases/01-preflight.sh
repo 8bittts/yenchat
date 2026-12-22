@@ -22,13 +22,15 @@ source "$REPO_ROOT/scripts/lib/signature-utils.sh"
 
 require_python3 "for release metadata updates" || exit 1
 
-VERSION_JSON="$REPO_ROOT/public/stable/version.json"
-RELEASE_DIR="$REPO_ROOT/public/stable"
-if [ -n "$FINALIZE_NO_UPLOAD" ]; then
-    RELEASE_DIR="$FINALIZE_NO_UPLOAD"
-    cp "$VERSION_JSON" "$RELEASE_DIR/version.json"
-    VERSION_JSON="$RELEASE_DIR/version.json"
+STABLE_DIR="$REPO_ROOT/public/stable"
+RELEASE_DIR="$FINALIZE_NO_UPLOAD"
+if [ -z "$RELEASE_DIR" ]; then
+    mkdir -p "$REPO_ROOT/tmp"
+    RELEASE_DIR=$(mktemp -d "$REPO_ROOT/tmp/release.XXXXXX")
 fi
+echo "  Release folder: $RELEASE_DIR"
+VERSION_JSON="$RELEASE_DIR/version.json"
+cp "$STABLE_DIR/version.json" "$VERSION_JSON"
 VERSION_SIGNATURE_FILENAME="version.sig"
 # Source shared signing identity (single source of truth)
 require_finalize_source "$REPO_ROOT/scripts/lib/signing-constants.sh"

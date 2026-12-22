@@ -157,6 +157,8 @@ for phase in "${BUILD_RELEASE_PHASES[@]}"; do
         echo "ERROR: Build phase missing or unreadable: $phase_path" >&2
         exit 1
     fi
+    # Bash 3.2 ends with status 0 after a syntax error in a sourced file.
+    bash -n "$phase_path" || exit 1
     phase_timing_open "${phase%.sh}"
     source "$phase_path"
 done

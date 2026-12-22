@@ -159,7 +159,7 @@ describe("public SEO guardrails", () => {
 					"scripts",
 					"lib",
 					"finalize-build-phases",
-					"06-upload.sh",
+					"07-upload.sh",
 				),
 				"utf8",
 			),

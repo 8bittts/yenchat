@@ -210,7 +210,7 @@ hdiutil detach <the mounted folder>
   The app gets no ticket of its own, because a ticket is a new file inside the bundle.
 - `09 --shipped` must print `RAN|signed-candidate|shipped … findings=0`.
   It fails unless every file, every file mode and all code outside the signatures equal the copy that the gates judged and the guest runs, and every signature has a secure timestamp (`tests/608`).
-- `finalize-build.sh` uploads to GitHub in its last 2 phases, so a run without that approval must stop before `06-upload.sh`.
+- `finalize-build.sh` uploads to GitHub in its last phase; `--no-upload <folder>` makes the same files in a folder and never reaches GitHub ([05-infrastructure.md](05-infrastructure.md#signing-and-notarization)).
 - No tool in `scripts/rebuild/` asks Apple to notarize; only `finalize-build-phases/04-dmg.sh` does.
 - The phase that makes the image opens a Finder window on the Mac.
 

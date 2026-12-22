@@ -4,7 +4,7 @@
 # `hdiutil info` names an image once, then its partitions one a line; the mount
 # point is the last tab-separated column of the partition's line.
 detach_stale_yen_mounts() {
-    hdiutil info 2>/dev/null | awk '
+    { hdiutil info 2>/dev/null || true; } | awk '
         /^image-path[[:space:]]*:/ {
             image_path = $0
             sub(/^image-path[[:space:]]*:[[:space:]]*/, "", image_path)
