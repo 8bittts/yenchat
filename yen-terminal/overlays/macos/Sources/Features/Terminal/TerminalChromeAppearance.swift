@@ -44,6 +44,14 @@ final class TerminalChromeAppearance: ObservableObject {
     }
 }
 
+extension ColorScheme {
+    /// The scheme whose text reads on `background`. Chrome that draws the terminal's
+    /// background uses it, because its window can have the other appearance.
+    init(on background: Color) {
+        self = NSColor(background).isLightColor ? .light : .dark
+    }
+}
+
 /// AppKit owns the tab buttons, overflow menu and drag behavior. Give their host
 /// a preferred width, while its required trailing edge keeps narrow windows usable.
 @MainActor

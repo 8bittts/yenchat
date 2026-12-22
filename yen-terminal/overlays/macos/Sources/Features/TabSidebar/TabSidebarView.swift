@@ -113,6 +113,7 @@ struct TabSidebarView<Model: TabSidebarDataSource>: View {
 		.frame(width: TabSidebarController.panelWidth)
 		.background(SidebarBackgroundView(chrome: chrome, style: style))
 		.modifier(SidebarClipModifier(cornerRadius: cornerRadius))
+		.modifier(SidebarColorScheme(chrome: chrome))
 	}
 
 	private var header: some View {
@@ -248,6 +249,14 @@ private struct SidebarBackgroundView: View {
 
 	private var borderColor: Color {
 		Color(NSColor.separatorColor).opacity(0.45)
+	}
+}
+
+private struct SidebarColorScheme: ViewModifier {
+	@ObservedObject var chrome: TerminalChromeAppearance
+
+	func body(content: Content) -> some View {
+		content.environment(\.colorScheme, ColorScheme(on: chrome.backgroundColor))
 	}
 }
 

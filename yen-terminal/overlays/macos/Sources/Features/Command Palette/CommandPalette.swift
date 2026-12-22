@@ -158,12 +158,6 @@ struct CommandPaletteView: View {
     }
 
     var body: some View {
-        let scheme: ColorScheme = if NSColor(backgroundColor).isLightColor {
-            .light
-        } else {
-            .dark
-        }
-
         let _ = shownRows.show(filteredOptions)
 
         VStack(alignment: .leading, spacing: 0) {
@@ -252,7 +246,7 @@ struct CommandPaletteView: View {
         )
         .shadow(radius: 32, x: 0, y: 12)
         .padding()
-        .environment(\.colorScheme, scheme)
+        .environment(\.colorScheme, ColorScheme(on: backgroundColor))
         .onChange(of: filteredOptionIDs) { _, ids in
             if ids.isEmpty {
                 selectedIndex = nil
