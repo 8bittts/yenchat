@@ -23,34 +23,21 @@ function DesktopPrivacy() {
 				</p>
 				<ul className="list-disc pl-6 text-body-sm text-text-muted space-y-1 mb-4">
 					<li>
-						<strong className="text-text-primary">Update checks</strong> — when
-						you manually check for updates or enable automatic Sparkle checks,
-						YEN requests update metadata from yen.chat. Standard update requests
-						can include app version and macOS version.
-					</li>
-					<li>
-						<strong className="text-text-primary">Native browser</strong> — when
-						you open a URL in YEN Browser, WebKit connects directly to the site
-						you selected. YEN uses a non-persistent WebKit data store and does
-						not receive your browsing activity.
+						<strong className="text-text-primary">Update checks</strong> — once
+						a day, starting at first launch, and when you choose Check for
+						Updates, YEN requests update metadata from yen.chat. You can turn
+						off the daily check in Settings &gt; General. YEN downloads an
+						update from GitHub only after you choose Download. Standard update
+						requests can include app version and macOS version.
 					</li>
 					<li>
 						<strong className="text-text-primary">
 							Experimental wallpaper.
 						</strong>{" "}
 						Demo downloads a sample video from yen.chat the first time it picks
-						that video. Choosing a YouTube link can download a verified helper
-						from GitHub and contact YouTube and its media servers. Restoring a
-						selected video can repeat the download if its cached file is
-						missing. Apple’s Photos picker shares the video you select. Shuffle
-						from Photos requests library permission. iCloud Photos can download
-						media. YEN keeps selections and cached media on your Mac.
-					</li>
-					<li>
-						<strong className="text-text-primary">Bundled lazygit</strong> —
-						when you open the Git TUI, lazygit checks GitHub for its own new
-						releases at most once a day. YEN turns off its startup update
-						prompt.
+						that video. Apple’s Photos picker shares the video you select.
+						Shuffle Photos requests library permission. iCloud Photos can
+						download media. YEN keeps selections and cached media on your Mac.
 					</li>
 				</ul>
 				<p className="text-body-sm text-text-muted mb-4">
@@ -80,10 +67,11 @@ function DesktopPrivacy() {
 			<div>
 				<h3 className="text-heading-sm mb-2">Speech-to-text</h3>
 				<p className="text-body-sm text-text-muted mb-4">
-					Voice dictation uses Apple&apos;s on-device SpeechAnalyzer. Dictation
-					runs entirely on your Mac and never sends audio off it. YEN does not
-					receive audio or transcripts and does not run a YEN speech service.
-					macOS downloads and manages the speech assets.
+					Dictation is off until you turn it on in Settings. It uses
+					Apple&apos;s on-device SpeechAnalyzer. Dictation runs entirely on your
+					Mac and never sends audio off it. YEN does not receive audio or
+					transcripts and does not run a YEN speech service. macOS downloads and
+					manages the speech assets.
 				</p>
 			</div>
 
@@ -211,10 +199,7 @@ function WebsitePrivacy() {
 				<div>
 					<h3 className="text-heading-sm mb-2">Desktop app</h3>
 					<p className="text-body-sm text-text-muted mb-4">
-						YEN does not use cookies or a web view for desktop analytics. Sites
-						you open in browser preview may use cookies and other website data
-						in WebKit&apos;s non-persistent, memory-only store. YEN does not
-						import your regular browser profile or save that store to disk.
+						The YEN desktop app has no web view and uses no cookies.
 					</p>
 				</div>
 

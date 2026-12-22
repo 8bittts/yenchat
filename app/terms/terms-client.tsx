@@ -86,9 +86,9 @@ export function TermsPageClient({
 					<DocSection id="what-yen-is" title="What YEN Is">
 						<p className="text-body-sm text-text-muted">
 							YEN is a free, GPU-accelerated terminal emulator for macOS. It
-							includes built-in speech-to-text, a file browser, and native
-							WebKit browser preview. It is provided at no cost and does not
-							require an account for local desktop terminal usage.
+							includes opt-in speech-to-text and a file browser. It is provided
+							at no cost and does not require an account for local desktop
+							terminal usage.
 						</p>
 					</DocSection>
 
@@ -145,10 +145,8 @@ export function TermsPageClient({
 								software under their own terms.
 							</li>
 							<li>
-								Use only wallpaper media you have permission to display. If you
-								choose a YouTube link, you are responsible for following
-								YouTube&apos;s Terms of Service. YEN grants no rights to any
-								video.
+								Use only wallpaper media you have permission to display. YEN
+								grants no rights to any video.
 							</li>
 						</ul>
 					</DocSection>
@@ -189,11 +187,12 @@ export function TermsPageClient({
 
 					<DocSection id="updates" title="Updates">
 						<p className="text-body-sm text-text-muted">
-							YEN can check for updates through Sparkle when you manually
-							request a check or enable automatic update checks. If automatic
-							downloads or installs are enabled, Sparkle may download or install
-							updates for you. We may change, suspend, or discontinue any part
-							of the Software at any time. We'll do our best to communicate
+							YEN checks for updates through Sparkle once a day, starting at
+							first launch, and when you request a check. You can turn off the
+							daily check in Settings &gt; General. YEN downloads an update only
+							after you choose Download, and installs it when you choose Restart
+							to Update or quit YEN. We may change, suspend, or discontinue any
+							part of the Software at any time. We'll do our best to communicate
 							significant changes via our{" "}
 							<a
 								href="https://blog.yen.chat/"
