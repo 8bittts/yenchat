@@ -59,7 +59,7 @@ Step 1 takes the vendor locks itself, so the reap runs before it.
 bash $HOME/Documents/yenchat/scripts/14-vendor.sh --check --release
 ```
 
-Checks every vendor in `scripts/lib/vendor-manifest.sh` for upstream updates. `--release` changes one reading: a Ghostty `behind` is accepted when the committed `.ghostty-baseline` was pushed by a `vendor:` commit within the 24h window in `scripts/lib/release-vendor-window.sh`, the vendor files are clean in the tree, and that commit is on `origin/main` after a fresh fetch. The output then carries a `Release Window` block and `RAN|release-window|accepted_behind_commits=N ...`; the release ships the audited baseline and the newer upstream commits wait for the next `/update-yen` vendor phase. Unknown status, errors, a missing binary, a binary vendor behind, and a Ghostty baseline older than the window still block.
+Checks every vendor in `scripts/lib/vendor-manifest.sh` for upstream updates. `--release` changes one reading: a Ghostty `behind` is accepted when the committed `.ghostty-baseline` was pushed by a `vendor:` commit within the 24h window in `scripts/lib/release-vendor-window.sh`, the vendor, engine and app files hold no uncommitted work besides the version numbers, and that commit is on `origin/main` after a fresh fetch. The output then carries a `Release Window` block and `RAN|release-window|accepted_behind_commits=N ...`; the release ships the audited baseline and the newer upstream commits wait for the next `/update-yen` vendor phase. Unknown status, errors, a missing binary, a binary vendor behind, and a Ghostty baseline older than the window still block.
 
 Default behavior:
 - Exit 0: every vendor is current. Proceed to build phase.
