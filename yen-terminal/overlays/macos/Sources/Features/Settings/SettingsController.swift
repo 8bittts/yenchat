@@ -109,29 +109,8 @@ final class SettingsController: PermissionRefreshing {
     /// The Settings window, when one exists.
     var window: NSWindow? { windowController.window }
 
-    private enum SettingsNotificationTopic: Hashable {
-        case terminalPresentation
-        case splitPaneLabel
-
-        func post(from controller: SettingsController) {
-            switch self {
-            case .terminalPresentation:
-                NotificationCenter.default.post(
-                    name: .yenTerminalPresentationSettingsDidChange,
-                    object: controller
-                )
-            case .splitPaneLabel:
-                NotificationCenter.default.post(
-                    name: .yenSplitPaneLabelSettingsDidChange,
-                    object: controller
-                )
-            }
-        }
-    }
-
     @ObservationIgnored private var settingsNotificationCoalescingDepth = 0
-    @ObservationIgnored private var pendingSettingsNotificationTopics: [SettingsNotificationTopic] = []
-    @ObservationIgnored private var pendingSettingsNotificationTopicSet: Set<SettingsNotificationTopic> = []
+    @ObservationIgnored private var pendingSettingsNotifications: [Notification.Name] = []
 
     // MARK: - Property Canonicalization
 
@@ -2425,44 +2404,32 @@ final class SettingsController: PermissionRefreshing {
         return fonts.sorted()
     }
 
+    /// Posts each notice once, after the operation, however many settings it changes.
     private func withCoalescedSettingsNotifications(_ operation: () -> Void) {
         settingsNotificationCoalescingDepth += 1
-        defer {
-            settingsNotificationCoalescingDepth -= 1
-            if settingsNotificationCoalescingDepth == 0 {
-                flushCoalescedSettingsNotifications()
-            }
-        }
         operation()
+        settingsNotificationCoalescingDepth -= 1
+        guard settingsNotificationCoalescingDepth == 0 else { return }
+
+        let names = pendingSettingsNotifications
+        pendingSettingsNotifications = []
+        for name in names { postSettingsNotification(name) }
     }
 
-    private func enqueueOrPostSettingsNotification(_ topic: SettingsNotificationTopic) {
-        guard settingsNotificationCoalescingDepth > 0 else {
-            topic.post(from: self)
-            return
-        }
-
-        if pendingSettingsNotificationTopicSet.insert(topic).inserted {
-            pendingSettingsNotificationTopics.append(topic)
-        }
-    }
-
-    private func flushCoalescedSettingsNotifications() {
-        let topics = pendingSettingsNotificationTopics
-        pendingSettingsNotificationTopics.removeAll(keepingCapacity: true)
-        pendingSettingsNotificationTopicSet.removeAll(keepingCapacity: true)
-
-        for topic in topics {
-            topic.post(from: self)
+    private func postSettingsNotification(_ name: Notification.Name) {
+        if settingsNotificationCoalescingDepth == 0 {
+            NotificationCenter.default.post(name: name, object: self)
+        } else if !pendingSettingsNotifications.contains(name) {
+            pendingSettingsNotifications.append(name)
         }
     }
 
     private func notifyTerminalPresentationObservers() {
-        enqueueOrPostSettingsNotification(.terminalPresentation)
+        postSettingsNotification(.yenTerminalPresentationSettingsDidChange)
     }
 
     private func notifySplitPaneLabelObservers() {
-        enqueueOrPostSettingsNotification(.splitPaneLabel)
+        postSettingsNotification(.yenSplitPaneLabelSettingsDidChange)
     }
 
     func loadThemes() {
