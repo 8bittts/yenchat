@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
-import { staleFindings } from "../scripts/rebuild/20-baseline-capture";
+import { staleFindings, YEN_SET } from "../scripts/rebuild/20-baseline-capture";
 import { GAPS_SET } from "../scripts/rebuild/22-baseline-compare";
 
 // Ghostty is YEN's feature baseline, so the comparison must read the app that
@@ -14,6 +14,13 @@ const gaps = readFileSync(join(root, GAPS_SET), "utf8")
 	.split("\n")
 	.map((line) => JSON.parse(line) as Row);
 const gap = (id: string) => gaps.some((r) => String(r.id).startsWith(id));
+
+const yen = readFileSync(join(root, YEN_SET), "utf8")
+	.trim()
+	.split("\n")
+	.map((line) => JSON.parse(line) as Row);
+const value = (surface: string, name: string) =>
+	yen.find((r) => r.surface === surface && r.name === name)?.value;
 
 describe("the Ghostty baseline is compared with this version of YEN", () => {
 	test("the committed YEN list is the one this checkout gives", () => {
@@ -37,5 +44,30 @@ describe("the Ghostty baseline is compared with this version of YEN", () => {
 		expect(gap("GFB-config-value.bell-features-")).toBe(false);
 		// Dictation still takes Option + Space while it is on.
 		expect(gap("GFB-default-keybind.alt-space")).toBe(true);
+	});
+
+	// The defaults that _docs/04-security.md → Config Default Overrides promises,
+	// as the built app answers them with an empty configuration.
+	test.each([
+		["window-save-state", "always"],
+		["copy-on-select", "both"],
+		["scrollbar", "system"],
+		["macos-titlebar-style", "tabs"],
+		["notify-on-command-finish", "never"],
+	])("%s defaults to %s", (key, want) => {
+		const table = readFileSync(join(root, "_docs/04-security.md"), "utf8");
+		const row = table.split("\n").find((l) => l.startsWith(`| \`${key}\``));
+		expect(row?.split("|")[2]).toContain(`\`${want}\``);
+		expect(value("config", key)).toBe(want);
+	});
+
+	test("the prompt keeps the cursor style, and the two added keys are bound", () => {
+		expect(
+			String(value("config", "shell-integration-features")).split(","),
+		).toContain("no-cursor");
+		expect(value("default-keybind", "ctrl+backquote")).toBe(
+			"toggle_quick_terminal",
+		);
+		expect(value("default-keybind", "shift+enter")).toBe("text:\\x0d");
 	});
 });
