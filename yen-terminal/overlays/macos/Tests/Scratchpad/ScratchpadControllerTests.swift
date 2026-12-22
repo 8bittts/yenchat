@@ -222,6 +222,30 @@ struct ScratchpadControllerTests {
         #expect(panel.firstResponder !== textView)
     }
 
+    @Test func aCommandKeyInAnotherWindowLeavesTheNotesAlone() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let fileURL = root.appendingPathComponent("scratchpad.txt")
+        try "my notes".write(to: fileURL, atomically: true, encoding: .utf8)
+        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
+        let panel = controller.ensurePanel()
+        defer { panel.orderOut(nil) }
+        panel.contentView?.layoutSubtreeIfNeeded()
+        let textView = try #require(controller.textView)
+        // The panel keeps its first responder while Settings or another window is key.
+        #expect(panel.makeFirstResponder(textView))
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0
+        ))
+        #expect(!controller.handleScratchpadCommandKey(event, in: panel))
+        #expect(textView.selectedRange().length == 0)
+    }
+
     @Test func auxiliaryAnchorPolicySkipsIneligiblePreferredWindowsBeforeFallback() {
         let helperPanel = TerminalAuxiliaryAnchorTestIdentity()
         let staleTerminal = TerminalAuxiliaryAnchorTestIdentity()
