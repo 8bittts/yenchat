@@ -181,13 +181,12 @@ describe("Dock tile removal: app sources", () => {
 		expect(hits).toEqual([]);
 	});
 
-	test("only the config bridge tests read the macos-icon values", () => {
+	test("no source or test reads the macos-icon values", () => {
 		const reader =
 			/\.macos(?:Icon|CustomIcon|IconFrame|IconGhostColor|IconScreenColor)\b/;
 		const readers = files.filter((f) => reader.test(text[f] ?? ""));
-		expect(readers.sort()).toEqual([
-			"yen-terminal/overlays/macos/Tests/Ghostty/ConfigTests.swift",
-		]);
+		expect(files.length).toBeGreaterThan(0);
+		expect(readers).toEqual([]);
 	});
 
 	test("the config bridge still declares all 5 keys, so a 1.313 line still loads", () => {

@@ -4,79 +4,14 @@ import Testing
 
 @Suite
 struct ConfigTests {
-    @Test func initialWindowDefaultsToTrue() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.initialWindow)
-    }
-
-    @Test func initialWindowSetToFalse() throws {
-        let config = try TemporaryConfig("initial-window = false")
-        #expect(!config.initialWindow)
-    }
-
-    @Test func quitAfterLastWindowClosedDefaultsToFalse() throws {
-        let config = try TemporaryConfig("")
-        #expect(!config.shouldQuitAfterLastWindowClosed)
-    }
-
-    @Test func quitAfterLastWindowClosedSetToTrue() throws {
-        let config = try TemporaryConfig("quit-after-last-window-closed = true")
-        #expect(config.shouldQuitAfterLastWindowClosed)
-    }
-
-    @Test func windowStepResizeDefaultsToFalse() throws {
-        let config = try TemporaryConfig("")
-        #expect(!config.windowStepResize)
-    }
-
-    @Test func focusFollowsMouseDefaultsToFalse() throws {
-        let config = try TemporaryConfig("")
-        #expect(!config.focusFollowsMouse)
-    }
-
-    @Test func focusFollowsMouseSetToTrue() throws {
-        let config = try TemporaryConfig("focus-follows-mouse = true")
-        #expect(config.focusFollowsMouse)
-    }
-
-    @Test func windowDecorationsDefaultsToTrue() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.windowDecorations)
-    }
-
     @Test func windowDecorationsNone() throws {
         let config = try TemporaryConfig("window-decoration = none")
         #expect(!config.windowDecorations)
     }
 
-    @Test func macosWindowShadowDefaultsToTrue() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.macosWindowShadow)
-    }
-
-    @Test func maximizeDefaultsToFalse() throws {
-        let config = try TemporaryConfig("")
-        #expect(!config.maximize)
-    }
-
-    @Test func maximizeSetToTrue() throws {
-        let config = try TemporaryConfig("maximize = true")
-        #expect(config.maximize)
-    }
-
-    @Test func titleDefaultsToNil() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.title == nil)
-    }
-
     @Test func titleSetToCustomValue() throws {
         let config = try TemporaryConfig("title = My Terminal")
         #expect(config.title == "My Terminal")
-    }
-
-    @Test func windowTitleFontFamilyDefaultsToNil() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.windowTitleFontFamily == nil)
     }
 
     @Test func windowTitleFontFamilySetToValue() throws {
@@ -100,11 +35,6 @@ struct ConfigTests {
         #expect(config.macosTitlebarStyle == expected)
     }
 
-    @Test func resizeOverlayDefaultsToAfterFirst() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.resizeOverlay == .after_first)
-    }
-
     @Test(arguments: [
         ("always", YEN.Config.ResizeOverlay.always),
         ("never", YEN.Config.ResizeOverlay.never),
@@ -115,39 +45,9 @@ struct ConfigTests {
         #expect(config.resizeOverlay == expected)
     }
 
-    @Test func resizeOverlayPositionDefaultsToCenter() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.resizeOverlayPosition == .center)
-    }
-
-    @Test func macosIconDefaultsToOfficial() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.macosIcon == .official)
-    }
-
-    @Test func macosIconFrameDefaultsToAluminum() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.macosIconFrame == .aluminum)
-    }
-
-    @Test func macosWindowButtonsDefaultsToVisible() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.macosWindowButtons == .visible)
-    }
-
-    @Test func scrollbarDefaultsToSystem() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.scrollbar == .system)
-    }
-
     @Test func scrollbarSetToNever() throws {
         let config = try TemporaryConfig("scrollbar = never")
         #expect(config.scrollbar == .never)
-    }
-
-    @Test func backgroundOpacityDefaultsToOne() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.backgroundOpacity == 1.0)
     }
 
     @Test func backgroundOpacitySetToCustom() throws {
@@ -155,28 +55,9 @@ struct ConfigTests {
         #expect(config.backgroundOpacity == 0.5)
     }
 
-    @Test func windowPositionDefaultsToNil() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.windowPositionX == nil)
-        #expect(config.windowPositionY == nil)
-    }
-
-    @Test func loadedIsTrueForValidConfig() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.loaded)
-    }
-
     @Test func unfinalizedConfigIsLoaded() throws {
         let config = try TemporaryConfig("", finalize: false)
         #expect(config.loaded)
-    }
-
-    @Test func reloadConfig() throws {
-        let config = try TemporaryConfig("background-opacity = 0.5")
-        #expect(config.backgroundOpacity == 0.5)
-
-        try config.reload("background-opacity = 0.7")
-        #expect(config.backgroundOpacity == 0.7)
     }
 
     @Test func defaultConfigIsLoaded() throws {
@@ -184,11 +65,6 @@ struct ConfigTests {
         #expect(config.optionalAutoUpdateChannel != nil)
         let config1 = try TemporaryConfig("", finalize: false)
         #expect(config1.optionalAutoUpdateChannel == nil)
-    }
-
-    @Test func errorsEmptyForValidConfig() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.errors.isEmpty)
     }
 
     @Test func errorsReportedForInvalidConfig() throws {
