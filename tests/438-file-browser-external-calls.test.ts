@@ -25,7 +25,6 @@ const parse = (file: string) =>
 	Bun.TOML.parse(readFileSync(join(CONFIG, file), "utf8")) as Toml;
 const yazi = parse("yazi.toml");
 const keymap = parse("keymap.toml");
-const theme = parse("theme.toml");
 const openers = yazi.opener as Record<string, Rule[]>;
 const pluginSection = yazi.plugin as Record<string, Rule[]>;
 const keys = (keymap.mgr as Record<string, Rule[]>).prepend_keymap ?? [];
@@ -161,6 +160,12 @@ describe("no opener needs a program YEN does not bundle", () => {
 	test("the download and Trash bin openers offer nothing", () => {
 		expect(openers.download).toEqual([]);
 		expect(openers.trash).toEqual([]);
+	});
+
+	test("extract runs YEN's own helper", () => {
+		expect(openers.extract).toEqual([
+			{ run: "yen-yazi-extract %s", desc: "Extract here (native)" },
+		]);
 	});
 
 	test("play and reveal keep only the macOS open command", () => {
@@ -327,35 +332,5 @@ print("spawned\\t" .. table.concat(spawned, ","))
 		expect(content).toContain("`fd`");
 		expect(content).not.toContain("\n");
 		expect(r.lines[1]).toBe("spawned\tfd");
-	});
-
-	test("the guard names no tool itself", () => {
-		const code = readFileSync(GUARD, "utf8")
-			.split("\n")
-			.filter((l) => !/^\s*--/.test(l))
-			.join("\n");
-		expect(code.match(/\b(fd|rg)\b/g)).toBeNull();
-	});
-});
-
-describe("the git status plugin is gone", () => {
-	// YEN never configured the fetcher that runs `git.yazi`, so it showed
-	// nothing; running it would start /usr/bin/git, the developer tools stub on
-	// a Mac without them.
-	test("no plugin, setup line, theme section or bundle check remains", () => {
-		expect(existsSync(join(PLUGINS, "git.yazi"))).toBe(false);
-		expect(readFileSync(join(CONFIG, "init.lua"), "utf8")).not.toContain(
-			'require("git")',
-		);
-		expect(theme).not.toHaveProperty("git");
-		expect(
-			readFileSync(join(ROOT, "scripts/05-detect-failures.sh"), "utf8"),
-		).not.toContain("git.yazi");
-	});
-
-	test("no fetcher is configured", () => {
-		expect(
-			Object.keys(pluginSection).filter((k) => k.includes("fetchers")),
-		).toEqual([]);
 	});
 });

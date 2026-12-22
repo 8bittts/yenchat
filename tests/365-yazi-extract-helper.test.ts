@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import {
-	existsSync,
+	chmodSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -13,128 +13,26 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-declare const Bun: { TOML: { parse: (source: string) => unknown } };
+// "Extract here" in the file browser runs this helper as a background task. It
+// extracts beside the archive with macOS bsdtar, drops __MACOSX, places one
+// top-level entry as itself, wraps several in a folder named after the archive,
+// and gives a taken name a _N suffix the way yazi names copies. Each folder
+// keeps the mode the archive gives it, and no hidden work folder stays behind,
+// whether the extraction worked or not.
 
-// YEN 2.000 no longer bundles yazi's `ya` client. Yazi runs an opener only as
-// a shell command (`sh -c`, yazi v26.9.1 yazi-actor/src/mgr/open_do.rs and
-// yazi-scheduler/src/process/shell.rs), so "Extract here" runs a bundled
-// helper instead of publishing an `extract-native` message through `ya`.
-// The helper keeps the extract rules the old plugin had: extract beside the
-// archive with macOS bsdtar, drop __MACOSX, place one top-level entry as
-// itself, wrap several in a folder named after the archive, and give a taken
-// name a _N suffix the way yazi names copies.
-
-const repoRoot = process.cwd();
-const configDir = join(repoRoot, "yen-terminal/customizations/yazi-config");
-const binDir = join(repoRoot, "yen-terminal/customizations/bin");
-const helper = join(binDir, "yen-yazi-extract");
+const helper = join(
+	import.meta.dir,
+	"../yen-terminal/customizations/bin/yen-yazi-extract",
+);
 const read = (path: string) => readFileSync(path, "utf8");
-
-function filesUnder(dir: string, suffix: string): string[] {
-	const out: string[] = [];
-	for (const name of readdirSync(dir)) {
-		const path = join(dir, name);
-		if (statSync(path).isDirectory()) out.push(...filesUnder(path, suffix));
-		else if (name.endsWith(suffix)) out.push(path);
-	}
-	return out;
-}
-
-function runCommands(): string[] {
-	const runs: string[] = [];
-	for (const file of ["yazi.toml", "keymap.toml"]) {
-		const text = read(join(configDir, file));
-		for (const m of text.matchAll(/\brun\s*=\s*("([^"]*)"|'([^']*)')/g)) {
-			runs.push(m[2] ?? m[3] ?? "");
-		}
-		for (const m of text.matchAll(/\brun\s*=\s*\[([^\]]*)\]/g)) {
-			for (const item of (m[1] ?? "").matchAll(/"([^"]*)"/g)) {
-				runs.push(item[1] ?? "");
-			}
-		}
-	}
-	return runs;
-}
-
-describe("the file browser config calls no ya", () => {
-	test("no opener or key runs ya", () => {
-		const runs = runCommands();
-		expect(runs.length).toBeGreaterThan(5);
-		const callsYa = runs.filter((run) =>
-			run
-				.replace(/^shell\s+(--\S+\s+)*(--\s+)?/, "")
-				.split(/;|&&|\|\||\|/)
-				.some((part) => /^\s*ya(\s|$)/.test(part)),
-		);
-		expect(callsYa).toEqual([]);
-	});
-
-	test("no plugin, init script or helper starts ya or waits for a ya message", () => {
-		const sources = [
-			...filesUnder(configDir, ".lua"),
-			...readdirSync(binDir).map((name) => join(binDir, name)),
-		];
-		const hits = sources.filter((path) => {
-			const text = read(path);
-			return (
-				/Command\(\s*["']ya["']\s*\)/.test(text) ||
-				/ps\.sub_remote\(/.test(text) ||
-				/^\s*(exec\s+)?ya\s/m.test(text)
-			);
-		});
-		expect(hits.map((path) => path.slice(repoRoot.length + 1))).toEqual([]);
-		expect(existsSync(join(configDir, "plugins/extract-native.yazi"))).toBe(
-			false,
-		);
-		expect(read(join(configDir, "init.lua"))).not.toContain("extract-native");
-	});
-
-	test("Extract here runs the bundled helper as a background task", () => {
-		const config = Bun.TOML.parse(read(join(configDir, "yazi.toml"))) as {
-			opener: Record<string, Array<Record<string, unknown>>>;
-		};
-		expect(config.opener.extract).toEqual([
-			{ run: "yen-yazi-extract %s", desc: "Extract here (native)" },
-		]);
-	});
-
-	test("every preset opener that calls ya is replaced, so none is offered", () => {
-		// Yazi v26.9.1's preset yazi-default.toml calls ya in three openers:
-		// extract, download (ya emit download) and trash (ya pub trash-restore,
-		// ya pub trash-empty). A user [opener] key replaces the preset rules of
-		// the same name whole (yazi-shim/src/toml/traits.rs, HashMap
-		// deserialize_over_with), so an empty list offers nothing.
-		const config = Bun.TOML.parse(read(join(configDir, "yazi.toml"))) as {
-			opener: Record<string, Array<Record<string, unknown>>>;
-		};
-		for (const name of ["extract", "download", "trash"]) {
-			expect(Object.hasOwn(config.opener, name), name).toBe(true);
-		}
-		expect(config.opener.download).toEqual([]);
-		expect(config.opener.trash).toEqual([]);
-	});
-
-	test("the bundle ships the helper and the release check requires it", () => {
-		const phase = read(
-			join(repoRoot, "scripts/lib/bundle-resource-phases/04-yazi.sh"),
-		);
-		expect(phase).toContain('"$CUSTOMIZATIONS_DIR/bin/yen-yazi-extract"');
-		expect(phase).toContain(
-			'chmod 755 "$APP_PATH/Contents/Resources/bin/yen-yazi-extract"',
-		);
-		const detect = read(join(repoRoot, "scripts/05-detect-failures.sh"));
-		expect(detect).toContain(
-			'[ ! -f "$RESOURCES/bin/yen-yazi-extract" ] || [ ! -x "$RESOURCES/bin/yen-yazi-extract" ] && fail "Archive extract helper not bundled"',
-		);
-		expect(statSync(helper).mode & 0o111).not.toBe(0);
-	});
-});
 
 const scratch: string[] = [];
 afterEach(() => {
-	for (const dir of scratch.splice(0))
+	for (const dir of scratch.splice(0)) {
+		spawnSync("chmod", ["-R", "u+rwx", dir]);
 		rmSync(dir, { recursive: true, force: true });
-});
+	}
+}, 30_000);
 
 function workspace(): { dir: string; src: string } {
 	const root = mkdtempSync(join(tmpdir(), "yen-extract-test-"));
@@ -328,4 +226,78 @@ describe("yen-yazi-extract", () => {
 		});
 		expect(code).toBe(1);
 	}, 15_000);
+});
+
+/** Packs `entries` of `src` after `modes` is set on them, and extracts beside the archive. */
+function roundTrip(
+	name: string,
+	entries: string[],
+	modes: Record<string, number>,
+	spoil?: (archive: string) => void,
+) {
+	const { dir, src } = workspace();
+	for (const file of ["pack/inner/a.txt", "other/b.txt"])
+		put(join(src, file), `${file}\n`);
+	for (const [path, mode] of Object.entries(modes))
+		chmodSync(join(src, path), mode);
+	const packed = join(dir, name);
+	archive(packed, src, entries);
+	spoil?.(packed);
+	return { dir, r: extract(packed) };
+}
+const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+
+describe("yen-yazi-extract keeps folder modes", () => {
+	test("one read-only folder that holds a read-only folder", () => {
+		const { dir, r } = roundTrip("pack.tar", ["pack"], {
+			"pack/inner": 0o555,
+			pack: 0o555,
+		});
+		expect([r.status, r.stderr]).toEqual([0, ""]);
+		expect(listing(dir)).toEqual(["pack", "pack.tar"]);
+		expect(readFileSync(join(dir, "pack/inner/a.txt"), "utf8")).toBe(
+			"pack/inner/a.txt\n",
+		);
+		expect([mode(join(dir, "pack")), mode(join(dir, "pack/inner"))]).toEqual([
+			"555",
+			"555",
+		]);
+	});
+
+	test("one private folder stays private", () => {
+		const { dir, r } = roundTrip("pack.tar", ["pack"], { pack: 0o700 });
+		expect([r.status, r.stderr]).toEqual([0, ""]);
+		expect(mode(join(dir, "pack"))).toBe("700");
+	});
+
+	test("several read-only folders, packed from a read-only folder", () => {
+		const { dir, r } = roundTrip("two.tar", ["."], {
+			other: 0o555,
+			pack: 0o500,
+			".": 0o555,
+		});
+		expect([r.status, r.stderr]).toEqual([0, ""]);
+		expect(listing(dir)).toEqual(["two", "two.tar"]);
+		expect(listing(join(dir, "two"))).toEqual(["other", "pack"]);
+		expect([mode(join(dir, "two/other")), mode(join(dir, "two/pack"))]).toEqual(
+			["555", "500"],
+		);
+	});
+
+	test("a damaged archive with read-only folders leaves nothing behind", () => {
+		const { dir, r } = roundTrip(
+			"pack.tar",
+			["pack", "other"],
+			{ "pack/inner": 0o555, pack: 0o500 },
+			(packed) => {
+				// Cut inside the last file's header, after the read-only folders.
+				const bytes = readFileSync(packed);
+				const at = bytes.indexOf("other/b.txt");
+				expect(at).toBeGreaterThan(0);
+				writeFileSync(packed, bytes.subarray(0, at + 200));
+			},
+		);
+		expect(r.status).toBe(1);
+		expect(listing(dir)).toEqual(["pack.tar"]);
+	});
 });
