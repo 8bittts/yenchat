@@ -639,3 +639,33 @@ describe("48-vendor-zmx.sh build step", () => {
 			);
 	});
 });
+
+describe("the tracked vendor records", () => {
+	const repoRoot = join(import.meta.dir, "..");
+
+	test("each bundled tool's baseline pins the digest of its binary", () => {
+		for (const tool of ["yazi", "zmx"])
+			expect(
+				readFileSync(join(repoRoot, `yen-terminal/.${tool}-baseline`), "utf8"),
+				tool,
+			).toMatch(/^output_sha256=[0-9a-f]{64}$/m);
+	});
+
+	test("the audit-layer script audits each vendor by how it is built", () => {
+		const text = readFileSync(
+			join(
+				repoRoot,
+				".agents/skills/update-yen/scripts/verify-audit-layers.sh",
+			),
+			"utf8",
+		);
+		const arms = [
+			...text.matchAll(/^ {4}([a-z|-]+)\)\n {8}vendor_type="([a-z-]+)"/gm),
+		].map((m) => [m[1], m[2]]);
+		expect(arms).toEqual([
+			["ghostty", "source"],
+			["zmx", "source-built"],
+			["yazi", "binary"],
+		]);
+	});
+});

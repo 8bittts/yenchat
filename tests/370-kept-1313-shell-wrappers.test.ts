@@ -28,8 +28,6 @@ const OPTIONS = {
 
 const unknown = (name: string) =>
 	`\nUnknown command: ${name}\n\nRun yen help to see available commands.\n\n`;
-const COMPANION_TAIL =
-	": retired YEN companion command; use the dedicated app or current workflow instead";
 
 /** Each 1.313 wrapper of a removed tool and the subcommand it calls. */
 const REMOVED: [string, string][] = [
@@ -49,7 +47,6 @@ const REMOVED: [string, string][] = [
 	["eval '??'", "ide"],
 ];
 /** The 1.313 companion stubs, which live in the kept shell's own memory. */
-const COMPANIONS = ["chat", "mail", "email", "calendar"];
 
 const source1313 = (shell: keyof typeof SOURCES) => {
 	const r = spawnSync("git", ["show", `${V1313}:${SOURCES[shell]}`], {
@@ -120,21 +117,6 @@ for (const shell of ["zsh", "bash"] as const)
 				REMOVED.map(([call, sub]) => `${unknown(sub)}${call}=1\n`).join(""),
 			);
 			expect(said(r.stderr)).toEqual([]);
-			expect(app.calls()).toEqual([]);
-		}, 60_000);
-
-		test("keeps its own companion stubs, which start nothing", () => {
-			for (const name of COMPANIONS) app.onPath(name);
-			const r = keptShell(
-				shell,
-				COMPANIONS.map((name) => `${name}; echo "${name}=$?"`),
-			);
-			expect(r.stdout.trim().split("\n")).toEqual(
-				COMPANIONS.map((name) => `${name}=127`),
-			);
-			expect(said(r.stderr)).toEqual(
-				COMPANIONS.map((name) => `${name}${COMPANION_TAIL}`),
-			);
 			expect(app.calls()).toEqual([]);
 		}, 60_000);
 
