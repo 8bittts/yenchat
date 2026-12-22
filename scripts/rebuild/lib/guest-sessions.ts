@@ -425,11 +425,9 @@ export function askScript(
 	>;
 	const print = file[command]
 		? `sed 's/^/out_/' "$D/${file[command]}.txt"`
-		: command === "script" && arg.startsWith("names-")
-			? NAMES_PRINT
-			: command === "script"
-				? `awk '{ printf "line_%d=%s\\n", NR, $0 }' "$D/script.txt"`
-				: ":";
+		: command === "script"
+			? `awk '{ printf "line_%d=%s\\n", NR, $0 }' "$D/script.txt"`
+			: ":";
 	return `set -e
 ${IS_SHELL}
 ${lineOf(label)}
@@ -678,127 +676,6 @@ export function scriptFilesScript(): string {
 ${write(`${SE_DIR}/layout.applescript`, LAYOUT, "YEN_AS")}
 ${write(`${SE_DIR}/ephemeral.sh`, EPHEMERAL_SH, "YEN_SH")}
 echo "marker=se-scripts"
-`;
-}
-
-// ---- the window names, read from a pane ----
-
-/**
- * The names of the app's windows through its own scripting dictionary: one
- * `ae_window=<n>|<pane ids>|<name>` line per window of `windows`, then
- * `ae_count`. The dictionary lists the terminal windows only
- * (`scriptWindows`), so the Configuration Errors window may never appear here.
- * A refused or timed-out event comes back as `ae=error <number>`, a value.
- */
-export const NAMES_AE_SCRIPT = `try
-${tell(`set out to "ae=ok" & linefeed
-set n to 0
-repeat with w in windows
-set n to n + 1
-set ids to ""
-repeat with s in terminals of w
-set ids to ids & (id of s) & " "
-end repeat
-set out to out & "ae_window=" & n & "|" & ids & "|" & (name of w) & linefeed
-end repeat
-return out & "ae_count=" & n & linefeed`)}
-on error m number e
-return "ae=error " & e & linefeed
-end try`;
-
-/**
- * The window server's list of the recorded app's windows, read by JavaScript
- * in the pane with no Apple event: `CGWindowListCopyWindowInfo` gives each
- * window's level, whether it is on screen, its size and, only where macOS
- * allows the reader to see it, its title. `CGPreflightScreenCaptureAccess` and
- * `AXIsProcessTrusted` only read whether the pane's app holds those grants;
- * neither asks a person.
- */
-export const NAMES_JS = `ObjC.import('CoreGraphics');
-ObjC.import('Foundation');
-function run() {
-  var nl = String.fromCharCode(10);
-  var out = '';
-  var pid = -1;
-  try {
-    pid = parseInt(ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError('${SV_DIR}/app-pid.txt', $.NSUTF8StringEncoding, null)), 10);
-  } catch (e) {}
-  out += 'cg_pid=' + pid + nl;
-  var screen = 'unknown';
-  try {
-    ObjC.bindFunction('CGPreflightScreenCaptureAccess', ['bool', []]);
-    screen = $.CGPreflightScreenCaptureAccess() ? 'yes' : 'no';
-  } catch (e) { screen = 'error'; }
-  out += 'cg_screen=' + screen + nl;
-  var ax = 'unknown';
-  try {
-    ObjC.import('ApplicationServices');
-    ax = $.AXIsProcessTrusted() ? 'yes' : 'no';
-  } catch (e) { ax = 'error'; }
-  out += 'cg_ax=' + ax + nl;
-  try {
-    var list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(0, 0))) || [];
-    var mine = list.filter(function (w) { return w.kCGWindowOwnerPID === pid; });
-    out += 'cg=ok' + nl + 'cg_count=' + mine.length + nl;
-    mine.forEach(function (w) {
-      var b = w.kCGWindowBounds || {};
-      var name = w.kCGWindowName === undefined || w.kCGWindowName === null ? '-' : '=' + String(w.kCGWindowName).replace(/[\\r\\n]/g, ' ');
-      out += 'cg_window=' + w.kCGWindowLayer + '|' + (w.kCGWindowIsOnscreen ? 1 : 0) + '|' + Math.round(b.Width || 0) + 'x' + Math.round(b.Height || 0) + '|' + name + nl;
-    });
-  } catch (e) { out += 'cg=error' + nl; }
-  return out;
-}`;
-
-/** The AppleScript a pane runs for the window list: the JavaScript in its own process, no Apple event to an app. */
-export const NAMES_WL_SCRIPT = `try
-return do shell script "/usr/bin/osascript -l JavaScript ${SE_DIR}/names.js" without altering line endings
-on error m number e
-return "cg=error " & e & linefeed
-end try`;
-
-/** The step that writes the two names scripts and the JavaScript. */
-export const NAMES_FILES_STEP = "se-names-files";
-
-/** Write the scripts a pane runs to read the app's window names. */
-export function namesFilesScript(): string {
-	return `set -e
-${write(`${SE_DIR}/names-ae.applescript`, NAMES_AE_SCRIPT, "YEN_AS")}
-${write(`${SE_DIR}/names-wl.applescript`, NAMES_WL_SCRIPT, "YEN_AS")}
-${write(`${SE_DIR}/names.js`, NAMES_JS, "YEN_JS")}
-echo "marker=${NAMES_FILES_STEP}"
-`;
-}
-
-/**
- * Print a names script's lines with the home, the user and the host names
- * replaced and every byte outside printable ASCII as `?`, so no private name
- * leaves the guest in a window title.
- */
-export const NAMES_SANITIZE_PL =
-	'BEGIN { $h = $ENV{HOME} // ""; @p = sort { length($b) <=> length($a) } grep { length($_) > 2 } map { $ENV{$_} // "" } qw(YEN_U YEN_N YEN_F YEN_C); } chomp; s/\\r//g; s/\\Q$h\\E/~/g if length($h) > 1; for my $x (@p) { s/\\Q$x\\E/<private>/g; } s/[^\\x20-\\x7e]/?/g; printf "line_%d=%s\\n", $., $_;';
-
-const NAMES_PRINT = `YEN_U="$(id -un)" YEN_N="$(hostname -s)" YEN_F="$(hostname)" YEN_C="$(scutil --get ComputerName 2> /dev/null || true)" perl -ne '${NAMES_SANITIZE_PL}' "$D/script.txt"`;
-
-/** The steps that add and remove one config line while no app runs. */
-export const CONFIG_STEPS = {
-	add: "se-config-add",
-	remove: "se-config-remove",
-} as const;
-
-/** Add one line to the app's config, or remove every copy of it, while no app runs. */
-export function configLineScript(line: string, on: boolean): string {
-	need(/^[a-z-]+ = [A-Za-z0-9:/._-]+$/.test(line), "config line");
-	const edit = on
-		? `printf '%s\\n' "$L" >> "$C"`
-		: `YEN_L="$L" perl -i -ne 'print unless $_ eq "$ENV{YEN_L}\\n"' "$C"`;
-	return `set -e
-if pgrep -x yen > /dev/null; then echo "stopped=an app runs while the config changes"; exit 1; fi
-C="$HOME/Library/Application Support/${DOMAIN}/config.yen"
-if [ ! -f "$C" ]; then echo "stopped=the home has no config file"; exit 1; fi
-L='${line}'
-${edit}
-echo "config_count=$(grep -cxF "$L" "$C" || true)"
-echo "marker=${on ? CONFIG_STEPS.add : CONFIG_STEPS.remove}"
 `;
 }
 

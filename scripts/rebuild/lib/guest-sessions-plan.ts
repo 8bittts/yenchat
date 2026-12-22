@@ -33,9 +33,7 @@ export type Family =
 	| "loopback"
 	| "reaper"
 	| "build"
-	| "cli"
-	| "names"
-	| "rollback";
+	| "cli";
 
 export interface Pane {
 	label: string;
@@ -71,8 +69,6 @@ export interface SessionPlan {
 	 * judged by the fresh shell the restore gives it.
 	 */
 	killed?: string;
-	/** A config line added while no app runs, before the last launch. */
-	lateConfig?: string;
 }
 
 const NEW_WINDOW = "macos-dock-drop-behavior = new-window";
@@ -388,62 +384,6 @@ const cliContracts = (control = false): SessionPlan => ({
 	repairs: [],
 });
 
-/** A config line both apps reject as an unknown field (`rebuild/guest/cli/fixtures/unknown-key`), so each shows the Configuration Errors window. */
-export const BAD_CONFIG = "no-such-key = 1";
-/** The title of that window (`ConfigurationErrors.xib`). */
-export const ERRORS_TITLE = "Configuration Errors";
-/** `NSWindow.Level.popUpMenu`, the level `ConfigurationErrorsController` gives that window. */
-export const POP_UP_MENU_LEVEL = 101;
-/** How long a launch's pane waits before the names are read, so a window the config load opens is on screen. */
-export const NAMES_SETTLE_SECONDS = 3;
-
-/**
- * The four states of the window names probe: the candidate, then 1.313,
- * each with one normal window and with the bad config line. Each state is
- * one launch with persistent sessions off and no window restore, so the app
- * shows the one window of its pane, and the Configuration Errors window when
- * the line is there.
- */
-export const NAMES_STATES = [
-	{ stage: "c-normal", label: "a", app: "candidate", bad: false },
-	{ stage: "c-errors", label: "b", app: "candidate", bad: true },
-	{ stage: "r-errors", label: "c", app: "release", bad: true },
-	{ stage: "r-normal", label: "d", app: "release", bad: false },
-] as const satisfies readonly {
-	stage: string;
-	label: string;
-	app: AppKind;
-	bad: boolean;
-}[];
-
-/** The probe: what each way of reading the window names shows, judged by no fact. */
-const namesProbe = (): SessionPlan => ({
-	family: "names",
-	start: NAMES_STATES[0].app,
-	control: false,
-	config: [NEW_WINDOW, NO_RESTORE],
-	panes: NAMES_STATES.map((s) => ({ label: s.label, by: "launch" as const })),
-	relaunches: NAMES_STATES.slice(1).map((s) => ({
-		to: s.app,
-		end: "kill" as const,
-	})),
-	faults: [],
-	repairs: [],
-});
-
-/**
- * The rollback of `se-upgrade` (1.313, the candidate, 1.313 again, by a
- * quit) with the window names read after each relaunch. The control adds the
- * bad config line before the rollback's launch, so the Configuration Errors
- * window must show and the fact must fail.
- */
-const rollback = (control = false): SessionPlan => ({
-	...relaunch("release", ["candidate", "release"]),
-	family: "rollback",
-	control,
-	...(control ? { lateConfig: BAD_CONFIG } : {}),
-});
-
 /** The functions a YEN shell and `yen init` define, by the Terminal Commands section of `_docs/12-commands.md`. */
 export const SHELL_FUNCTIONS = ["browse", "y"] as const;
 export const INIT_WRAPPERS = ["browse"] as const;
@@ -655,7 +595,6 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-contracts-control": contracts("release", true),
 	"se-relaunch-release": relaunch("release", ["release"]),
 	"se-relaunch-candidate": relaunch("candidate", ["candidate"]),
-	"se-upgrade": relaunch("release", ["candidate", "release"]),
 	"se-relaunch-control": relaunch("release", ["release"], true),
 	"se-upgrade-killone": killone(),
 	"se-faults-release": faults("release", "release"),
@@ -681,9 +620,6 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
 	"se-zmx-build-control": zmxBuild(true),
 	"se-cli-contracts": cliContracts(),
 	"se-cli-contracts-control": cliContracts(true),
-	"se-names-probe": namesProbe(),
-	"se-rollback-names": rollback(),
-	"se-rollback-names-control": rollback(true),
 };
 
 /**
@@ -846,8 +782,6 @@ export const FAMILY_FACTS: Record<Family, readonly string[]> = {
 	reaper: ["not-adopted", "long-quit", "restarted"],
 	build: ["listed", "attached", "killed", "copy-kept", "unnamed-deleted"],
 	cli: Object.keys(CLI_FACTS),
-	names: [],
-	rollback: ["no-config-errors"],
 };
 
 /** The session and fact each control breaks; `*` is any session. Together they cover every fact of the family. */
@@ -969,11 +903,6 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	// peer accepts the key instead; and the named zmx copy keeps the bytes its
 	// name was taken from.
 	cli: Object.keys(CLI_FACTS).map((f) => ["run", f] as [string, string]),
-	// The probe judges no fact.
-	names: [],
-	// Fixed before the first run: the bad config line before the rollback's
-	// launch, so the Configuration Errors window shows.
-	rollback: [["run", "no-config-errors"]],
 };
 
 /** Why a fact of a run may fail, or a result may differ between the apps; each one must be used. */

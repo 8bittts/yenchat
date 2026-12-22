@@ -9,15 +9,12 @@ import {
 	askScript,
 	backupRecordsScript,
 	collectSessionsScript,
-	configLineScript,
 	ENV_PL,
 	ephemeralScript,
 	FAULTS,
 	faultScript,
 	historyScript,
 	launchSessionsScript,
-	NAMES_SANITIZE_PL,
-	namesFilesScript,
 	openPaneScript,
 	PANE_COMMANDS,
 	repairScript,
@@ -54,7 +51,6 @@ import {
 } from "../scripts/rebuild/lib/guest-sessions-parse";
 import {
 	ADOPTION_LIMIT,
-	BAD_CONFIG,
 	CAUSES,
 	type Cause,
 	CONTROL_FAILS,
@@ -156,15 +152,17 @@ describe("which records stand", () => {
 
 	test("a second record of one run", () => {
 		const files = changed("", () => undefined);
-		const copy = must(files.find((f) => f.path.includes("se-upgrade")));
+		const copy = must(files.find((f) => f.path.includes("se-upgrade-killone")));
 		const twice = [...files, { ...copy, path: `${SESSIONS_DIR}/again.json` }];
-		expect(findings(twice)).toContain("se-upgrade: 2 committed records, not 1");
+		expect(findings(twice)).toContain(
+			"se-upgrade-killone: 2 committed records, not 1",
+		);
 	});
 
 	test("a record of no declared run", () => {
 		expect(
 			broken(
-				"se-upgrade",
+				"se-upgrade-killone",
 				(r) => {
 					r.id = "se-else";
 				},
@@ -254,7 +252,7 @@ describe("which records stand", () => {
 	];
 	for (const [name, change, finding] of standing)
 		test(name, () => {
-			expect(broken("se-upgrade", change)).toEqual([finding]);
+			expect(broken("se-upgrade-killone", change)).toEqual([finding]);
 		});
 
 	for (const f of [
@@ -270,11 +268,13 @@ describe("which records stand", () => {
 						JSON.stringify(r).replaceAll(pins.candidate[f], "d".repeat(64)),
 					),
 				);
-			expect(broken("se-upgrade", other)).toContain("not the pinned candidate");
+			expect(broken("se-upgrade-killone", other)).toContain(
+				"not the pinned candidate",
+			);
 		});
 
 	test("a private token", () => {
-		const files = changed("se-upgrade", (r) => {
+		const files = changed("se-upgrade-killone", (r) => {
 			must(r.panes[0]).nonce_type = "scalar";
 			(r as unknown as Record<string, string>).note = "host-of-the-guest";
 		});
@@ -290,9 +290,10 @@ describe("which records stand", () => {
 
 	test("a claim the observations do not give", () => {
 		const claim: Change = (r) => {
-			must(r.facts[0]).holds = false;
+			const first = must(r.facts[0]);
+			first.holds = !first.holds;
 		};
-		expect(broken("se-upgrade", claim, true)).toContain(
+		expect(broken("se-upgrade-killone", claim, true)).toContain(
 			"the facts are not those of the observations",
 		);
 	});
@@ -302,7 +303,7 @@ describe("which records stand", () => {
 			const { a: _, ...rest } = look(r, "t1").sessions;
 			look(r, "t1").sessions = rest;
 		};
-		expect(broken("se-upgrade", gone, true)).toContain(
+		expect(broken("se-upgrade-killone", gone, true)).toContain(
 			"the record cannot be judged: no session a in look t1",
 		);
 	});
@@ -362,7 +363,7 @@ describe("what the plan did", () => {
 		[
 			"a look is missing",
 			(r) => {
-				r.looks.extra = look(r, "t2");
+				r.looks.extra = look(r, "t1");
 			},
 			"the looks are not the plan's",
 		],
@@ -390,7 +391,7 @@ describe("what the plan did", () => {
 		[
 			"a watch is missing",
 			(r) => {
-				r.watches.extra = watch(r, "t2");
+				r.watches.extra = watch(r, "t1");
 			},
 			"the watches are not the plan's",
 		],
@@ -425,7 +426,7 @@ describe("what the plan did", () => {
 	];
 	for (const [name, change, finding] of steps)
 		test(name, () => {
-			expect(broken("se-upgrade", change, true)).toContain(finding);
+			expect(broken("se-upgrade-killone", change, true)).toContain(finding);
 		});
 
 	test("a fault that did not take", () => {
@@ -445,7 +446,7 @@ describe("an observation shorter than declared", () => {
 		w.events[w.events.length - 1] = `end ${(begin + 20).toFixed(2)}`;
 	};
 	test("a watch", () => {
-		expect(broken("se-upgrade", (r) => cut(r, "t1"))).toContain(
+		expect(broken("se-upgrade-killone", (r) => cut(r, "t1"))).toContain(
 			"watch t1 lasted 20.0 s, not the declared 50 s",
 		);
 	});
@@ -473,10 +474,10 @@ describe("an observation shorter than declared", () => {
 	});
 	test("a watch that was not taken", () => {
 		const change: Change = (r) => {
-			const { t2: _, ...rest } = r.watches;
+			const { t1: _, ...rest } = r.watches;
 			r.watches = rest;
 		};
-		expect(broken("se-upgrade", change)).toEqual([
+		expect(broken("se-upgrade-killone", change)).toEqual([
 			"the watches are not the plan's",
 		]);
 	});
@@ -530,14 +531,14 @@ describe("each result came beside its own bundle", () => {
 				must(r.commands.find((c) => c.stage === "t1")).installed_sha256 =
 					release;
 			},
-			"command t1.a.info was taken with another bundle than the candidate",
+			"command t1.b.info was taken with another bundle than the candidate",
 		],
 		[
 			"the process beside a command",
 			(r) => {
 				must(r.commands.find((c) => c.stage === "t1")).running_pid = 1;
 			},
-			"command t1.a.info ran beside another process than launch 2",
+			"command t1.b.info ran beside another process than launch 2",
 		],
 		[
 			"the installed bundle of a watch",
@@ -556,7 +557,7 @@ describe("each result came beside its own bundle", () => {
 	];
 	for (const [name, change, finding] of places)
 		test(name, () => {
-			expect(broken("se-upgrade", change)).toEqual([finding]);
+			expect(broken("se-upgrade-killone", change)).toEqual([finding]);
 		});
 
 	test("an app beside a command that the plan asks with none", () => {
@@ -618,7 +619,7 @@ describe("what needs a cause", () => {
 			(r) => {
 				must(r.commands.find((c) => c.stage === "t1")).running_pid = null;
 			},
-			"a.t1.info-app fails with no cause: the app of launch 2 was gone",
+			"b.t1.info-app fails with no cause: the app of launch 2 was gone",
 		],
 		[
 			"an app that ended during a watch",
@@ -630,16 +631,16 @@ describe("what needs a cause", () => {
 		[
 			"a system crash report",
 			(r) => {
-				look(r, "t2").crashes.ips = 1;
+				look(r, "g1").crashes.ips = 1;
 			},
-			"run.t2.crashes fails with no cause: 1 system reports, 0 YEN records",
+			"run.g1.crashes fails with no cause: 1 system reports, 0 YEN records",
 		],
 		[
 			"a YEN crash record",
 			(r) => {
-				look(r, "t2").crashes.yencrash = 2;
+				look(r, "g1").crashes.yencrash = 2;
 			},
-			"run.t2.crashes fails with no cause: 0 system reports, 2 YEN records",
+			"run.g1.crashes fails with no cause: 0 system reports, 2 YEN records",
 		],
 		[
 			"a fact that fails",
@@ -651,17 +652,15 @@ describe("what needs a cause", () => {
 	];
 	for (const [name, change, finding] of conditions)
 		test(name, () => {
-			expect(broken("se-upgrade", change)).toEqual([finding]);
+			expect(broken("se-upgrade-killone", change)).toEqual([finding]);
 		});
 
 	test("a counter that broke", () => {
 		const change: Change = (r) => {
-			must(r.counters.a).breaks = 1;
+			must(r.counters.b).breaks = 1;
 		};
-		// A break in the series fails the counter fact of each stage it spans.
-		expect(broken("se-upgrade", change)).toEqual([
-			expect.stringMatching(/^a\.t1\.counter fails with no cause: /),
-			expect.stringMatching(/^a\.t2\.counter fails with no cause: /),
+		expect(broken("se-upgrade-killone", change)).toEqual([
+			expect.stringMatching(/^b\.t1\.counter fails with no cause: /),
 		]);
 	});
 
@@ -705,8 +704,8 @@ describe("what needs a cause", () => {
 			c.asked = "no-shell";
 			c.exit = null;
 		};
-		expect(broken("se-upgrade", change)).toEqual([
-			"a.t1.info fails with no cause: no-shell",
+		expect(broken("se-upgrade-killone", change)).toEqual([
+			"b.t1.info fails with no cause: no-shell",
 		]);
 	});
 
@@ -790,7 +789,7 @@ describe("causes", () => {
 		text: "A reason.",
 		fails: [
 			{
-				run: "se-upgrade",
+				run: "se-upgrade-killone",
 				fact: "b.t1.xtversion",
 				observed: "none",
 				...over,
@@ -798,7 +797,7 @@ describe("causes", () => {
 		],
 		differs: [],
 	});
-	const files = changed("se-upgrade", noReply);
+	const files = changed("se-upgrade-killone", noReply);
 
 	test("a named failing fact stands", () => {
 		expect(findings(files, [fails()])).toEqual([]);
@@ -812,7 +811,7 @@ describe("causes", () => {
 		test(`a cause that states another ${Object.keys(over)[0]}`, () => {
 			const got = findings(files, [fails(over)]);
 			expect(got).toContain(
-				`${SESSIONS_DIR}/se-upgrade.json: b.t1.xtversion fails with no cause: none`,
+				`${SESSIONS_DIR}/se-upgrade-killone.json: b.t1.xtversion fails with no cause: none`,
 			);
 			expect(got.some((f) => f.startsWith("cause no-reply is unused"))).toBe(
 				true,
@@ -1969,11 +1968,6 @@ describe("the guest scripts", () => {
 		events: appleEventsScript(),
 		backup: backupRecordsScript(),
 		repair: repairScript("a"),
-		names: namesFilesScript(),
-		"config add": configLineScript(BAD_CONFIG, true),
-		"config remove": configLineScript(BAD_CONFIG, false),
-		"ask names-ae": askScript("a", "script", "t1-a-ae", "names-ae"),
-		"ask names-wl": askScript("a", "script", "t1-a-wl", "names-wl"),
 		...Object.fromEntries(
 			PANE_COMMANDS.map((c) => [`ask ${c}`, askScript("a", c, "t0")]),
 		),
@@ -2006,7 +2000,7 @@ describe("the guest scripts", () => {
 	});
 
 	test("the perl programs compile", () => {
-		for (const text of [ENV_PL, SCREEN_PL, WATCH_PL, NAMES_SANITIZE_PL])
+		for (const text of [ENV_PL, SCREEN_PL, WATCH_PL])
 			parses("/usr/bin/perl", ["-c"], text);
 	});
 

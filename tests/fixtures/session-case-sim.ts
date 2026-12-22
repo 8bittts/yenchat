@@ -112,14 +112,8 @@ class SimulatedClone implements Steps {
 		cli: null,
 		builds: {},
 		copies: {},
-		windows: {},
-		config_edits: [],
 	};
 	private t = 0;
-	/** The copies of the bad config line the config file holds. */
-	private badLines = 0;
-	/** Whether the running app loaded a config with an error, so its Configuration Errors window shows. */
-	private errorsShown = false;
 	/** The copy the sessions 1.313 started record, removed. */
 	private copyGone = false;
 	/** A copy under `bin/` no build made: `named` when a record names it. */
@@ -295,7 +289,6 @@ class SimulatedClone implements Steps {
 		this.advance(2);
 		this.pid += 10;
 		this.app = { pid: this.pid, start: this.t, sweeps: 0, reaper: this.on };
-		this.errorsShown = this.badLines > 0;
 		this.lastPid = this.pid;
 		this.marked = env.YEN_SE_MARK === INHERITED;
 		this.fakeHome = env.CFFIXED_USER_HOME ?? null;
@@ -464,69 +457,9 @@ class SimulatedClone implements Steps {
 		]);
 	}
 
-	layoutFromProbe(stage: string, names = false): void {
+	layoutFromProbe(stage: string): void {
 		this.layout(stage, `probe-${stage}`);
-		if (names) this.reading(stage, true);
 		this.command(stage, `probe-${stage}`, "exit");
-	}
-
-	names(stage: string): void {
-		this.reading(stage, false);
-	}
-
-	/**
-	 * What an app that keeps its windows as the dictionary and the window
-	 * server show them gives a pane: the terminal windows by name in the
-	 * dictionary, and in the server's list each at the normal level with no
-	 * title, as for a reader with no screen capture grant, with the
-	 * Configuration Errors window at the pop-up menu level while it shows.
-	 */
-	private reading(stage: string, probe: boolean): void {
-		this.advance(1);
-		const probeId = uuidOf(`${this.name} probe ${stage}`);
-		const terminals = [
-			...this.windows.map((w) => ({
-				name: `work/${w[0] ?? "none"}`,
-				panes: w.map((l) => this.at(l).id),
-				probe: false,
-			})),
-			...(probe
-				? [{ name: `work/probe-${stage}`, panes: [probeId], probe: true }]
-				: []),
-		];
-		const window = (layer: number) => ({
-			layer,
-			onscreen: true,
-			size: layer === 0 ? "800x600" : "480x270",
-			name: null,
-		});
-		this.seen.windows = {
-			...this.seen.windows,
-			[stage]: {
-				...this.place(),
-				dictionary: { asked: "yes", exit: 0, status: "ok", windows: terminals },
-				server: {
-					asked: "yes",
-					exit: 0,
-					status: "ok",
-					pid: this.app?.pid ?? null,
-					screen_capture: "no",
-					accessibility: "no",
-					windows: [
-						...terminals.map(() => window(0)),
-						...(this.errorsShown ? [window(101)] : []),
-					],
-				},
-			},
-		};
-	}
-
-	config(line: string, on: boolean): void {
-		this.badLines = on ? this.badLines + 1 : 0;
-		this.seen.config_edits = [
-			...(this.seen.config_edits ?? []),
-			{ line, on, count: this.badLines },
-		];
 	}
 
 	private sessionLook(s: Session): SessionLook {

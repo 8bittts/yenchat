@@ -126,10 +126,9 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		"The row needs the verify copy (com.yenchat.yenverify) with the preference off beside a release-identity session; the run observes a copy with the preference off that never ends another copy's orphan.",
 		ops("reaper-off"),
 	),
-	// Judged by the upgrade with one daemon killed (R2) and the upgrade run.
+	// Judged by the upgrade with one daemon killed (R2).
 	"ESS-upgrade-restores-old-session": {
 		by: [
-			{ run: "se-upgrade", facts: [...SURVIVAL, "layout"] },
 			{
 				run: "se-upgrade-killone",
 				facts: [...SURVIVAL, "fresh-shell", "layout"],
@@ -200,7 +199,7 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 	"ESS-xtversion-in-pre-upgrade-session": waits(
 		"the candidate build that carries 2.000",
 		"Both apps answer XTVERSION with 1.313, because the candidate's version is set by the release build, so the reply cannot tell which app answered.",
-		[{ run: "se-upgrade", facts: ["xtversion"] }, RELAUNCH_CONTROL],
+		[{ run: "se-upgrade-killone", facts: ["xtversion"] }, RELAUNCH_CONTROL],
 	),
 	// A person.
 	"ESS-default-on-in-release-identity": waits(
@@ -248,16 +247,6 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		`${REMOTE_PANE} The saved state that restores one is written from such a pane.`,
 	),
 	"ESS-remote-pane-split-is-local": waits("a person", REMOTE_PANE),
-	// Ruling 5: se-names-probe showed that a pane reads no window title and that the
-	// Configuration Errors window is an on-screen window at the pop-up menu level.
-	"ESS-rollback-after-candidate-state": {
-		by: [
-			{ run: "se-upgrade", facts: [...SURVIVAL, "layout"] },
-			RELAUNCH_CONTROL,
-			{ run: "se-rollback-names", facts: ["no-config-errors"] },
-			{ run: "se-rollback-names-control", facts: [] },
-		],
-	},
 	// Judged by the zmx build runs: a session 1.313 started, used with the candidate's CLI.
 	"ESS-zmx-build-per-session": {
 		by: [

@@ -9,7 +9,6 @@ import {
 	BUILD_STAGE,
 	CLI_FACTS,
 	COPIES_STAGE,
-	ERRORS_TITLE,
 	expectedHistory,
 	FAULT_SESSIONS,
 	type HistoryFacts,
@@ -17,7 +16,6 @@ import {
 	LAUNCH_SETTLE_SECONDS,
 	LOOPBACK_FACTS,
 	PLANTED_SESSION,
-	POP_UP_MENU_LEVEL,
 	REAPER_QUIT,
 	type SessionPlan,
 	xtversionHex,
@@ -201,49 +199,6 @@ export interface CopiesSeen extends InPlace {
 	names: string[];
 }
 
-/**
- * What a pane read of the app's windows, two ways: the app's own scripting
- * dictionary, by an Apple event, and the window server's list for the
- * recorded app PID, with no Apple event. A refused or timed-out read is a
- * status, never a stop.
- */
-export interface WindowReading extends InPlace {
-	dictionary: {
-		asked: string;
-		exit: number | null;
-		/** `ok`, `refused`, `timeout`, `not-running`, `error-<n>`, `exit-<n>`, `no-output` or `no-answer`. */
-		status: string;
-		/** `name of` each of `windows`, its panes, and whether it holds the pane that read. */
-		windows: { name: string; panes: string[]; probe: boolean }[];
-	};
-	server: {
-		asked: string;
-		exit: number | null;
-		/** `ok`, `error`, `exit-<n>`, `no-output` or `no-answer`. */
-		status: string;
-		/** The PID whose windows were listed, read from the recorded app PID. */
-		pid: number | null;
-		/** Whether the pane's app may see other apps' titles (`CGPreflightScreenCaptureAccess`). */
-		screen_capture: string;
-		/** `AXIsProcessTrusted` of the pane's app. */
-		accessibility: string;
-		/** Each window's level, whether it is on screen, its size, and its title where the server gave one. */
-		windows: {
-			layer: number | null;
-			onscreen: boolean;
-			size: string;
-			name: string | null;
-		}[];
-	};
-}
-
-/** One config line added or removed while no app ran, and how many copies the file then held. */
-export interface ConfigEdit {
-	line: string;
-	on: boolean;
-	count: number | null;
-}
-
 export interface SessionCaseRecord {
 	kind: string;
 	id: string;
@@ -294,10 +249,6 @@ export interface SessionCaseRecord {
 	builds?: Record<string, BuildUse>;
 	/** The copy listings, by stage; absent in records of the other families. */
 	copies?: Record<string, CopiesSeen>;
-	/** The window readings, by stage; absent in records of the other families. */
-	windows?: Record<string, WindowReading>;
-	/** The config edits, in order; absent in records of the other families. */
-	config_edits?: ConfigEdit[];
 	facts: FactResult[];
 }
 
@@ -1331,54 +1282,6 @@ const judgeCli: Judge = (r) => {
 	);
 };
 
-// ---- window names ----
-
-/**
- * Each way a reading shows the Configuration Errors window: its title in
- * either list, or an on-screen window of the app at the level that window
- * has. The level is the shape most likely seen, because the server gives a
- * title only to a reader with the screen capture grant; the probe
- * `se-names-probe` must confirm it before the rollback row is judged.
- */
-export function errorsWindowSeen(w: WindowReading): string[] {
-	return [
-		...(w.dictionary.windows.some((x) => x.name === ERRORS_TITLE)
-			? ["the dictionary's name"]
-			: []),
-		...(w.server.windows.some((x) => x.name === ERRORS_TITLE)
-			? ["the window list's name"]
-			: []),
-		...(w.server.windows.some(
-			(x) => x.onscreen && x.layer === POP_UP_MENU_LEVEL,
-		)
-			? ["the pop-up menu level"]
-			: []),
-	];
-}
-
-const readingText = (w: WindowReading): string => {
-	const on = w.server.windows.filter((x) => x.onscreen);
-	const seen = errorsWindowSeen(w);
-	return `window list ${w.server.status}, ${on.length} on screen at levels ${on.map((x) => x.layer ?? "none").join(" ") || "none"}; dictionary ${w.dictionary.status}, ${w.dictionary.windows.length} windows; the Configuration Errors window ${seen.length > 0 ? `seen by ${seen.join(" and ")}` : "not seen"}`;
-};
-
-/** The probe judges no fact: its record is what each reading showed. */
-const judgeNames: Judge = () => [];
-
-/** After the rollback no Configuration Errors window shows, by a window list that was read. */
-const judgeRollback: Judge = (r, plan) => {
-	const stage = `t${plan.relaunches.length}`;
-	const w = r.windows?.[stage];
-	if (!w) throw new Error(`no window reading ${stage}`);
-	return [
-		facts("run", stage)(
-			"no-config-errors",
-			w.server.status === "ok" && errorsWindowSeen(w).length === 0,
-			readingText(w),
-		),
-	];
-};
-
 const JUDGES: Record<SessionPlan["family"], Judge> = {
 	contracts: judgeContracts,
 	relaunch: judgeRelaunch,
@@ -1390,8 +1293,6 @@ const JUDGES: Record<SessionPlan["family"], Judge> = {
 	reaper: judgeReaper,
 	build: judgeBuild,
 	cli: judgeCli,
-	names: judgeNames,
-	rollback: judgeRollback,
 };
 
 /** Every fact of one record, from its observations alone; throws when an observation the plan needs is absent. */

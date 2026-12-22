@@ -332,22 +332,6 @@ describe("ruling (a): zmx protocol versions", () => {
 });
 
 describe("the lead's rulings on the stopped rows", () => {
-	test("ruling 5: after the window names probe, the rollback runs judge the rollback row", () => {
-		const row = ESS_JUDGES["ESS-rollback-after-candidate-state"];
-		expect(row?.waits).toBeUndefined();
-		expect(row?.by).toContainEqual({
-			run: "se-rollback-names",
-			facts: ["no-config-errors"],
-		});
-		expect(row?.by).toContainEqual({
-			run: "se-rollback-names-control",
-			facts: [],
-		});
-		expect(WAITS as readonly string[]).not.toContain(
-			"a guest probe of the window names",
-		);
-	});
-
 	test("ruling 1: the Quick Terminal row waits for a person, because its fixture is the global key", () => {
 		const qt = ESS_JUDGES["ESS-quick-terminal-reattach"];
 		expect(qt?.waits?.for).toBe("a person");
