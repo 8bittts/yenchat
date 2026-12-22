@@ -48,6 +48,31 @@ DMG_FILENAME=$(get_dmg_filename "$VERSION")
 
 echo "  v$VERSION"
 
+# The release commit takes the whole index, so a file that another task staged
+# would be published with it.
+if ! STAGED=$(git -c core.quotePath=false diff --cached --no-renames --name-status); then
+    echo "  X git cannot list the staged files"
+    gate_unit_skipped staged-artifacts "precondition failed"
+    gate_end 1
+fi
+FOREIGN=""
+while IFS=$'\t' read -r STAGED_KIND STAGED_PATH; do
+    case "$STAGED_KIND $STAGED_PATH" in
+        " " | "D public/stable/yen-"*.dmg | "D public/stable/yen-"*.dmg.sha256) ;;
+        [AM]" public/stable/version.json" | [AM]" public/stable/version.sig" | [AM]" public/stable/appcast.xml") ;;
+        [AM]" public/stable/$DMG_FILENAME.sha256") ;;
+        "M package.json" | "M rebuild/tracked/project-model.json" | "M yen-app/YEN.xcodeproj/project.pbxproj") ;;
+        *) FOREIGN="$FOREIGN    $STAGED_PATH"$'\n' ;;
+    esac
+done <<< "$STAGED"
+if [ -n "$FOREIGN" ]; then
+    echo "  X These staged files are not part of a release:"
+    printf '%s' "$FOREIGN"
+    echo "  Commit them on their own or unstage them (git restore --staged <file>), then run this again."
+    gate_unit_skipped staged-artifacts "precondition failed"
+    gate_end 1
+fi
+
 # A feed whose image GitHub does not serve breaks the update of every user.
 DMG_SHA256_URL="$(github_release_asset_url "$VERSION" "$DMG_FILENAME").sha256"
 PUBLISHED_SHA256=$(curl -fsSL "$DMG_SHA256_URL" 2>&1) || PUBLISHED_SHA256=""
@@ -93,14 +118,8 @@ for OLD_SHA in $(git ls-files 'public/stable/yen-*.dmg.sha256' 2>/dev/null); do
 done
 
 # Stage release metadata (DMG is on GitHub Releases, not in git)
-if [ -f "public/stable/${DMG_FILENAME}.sha256" ]; then
-    git add "public/stable/${DMG_FILENAME}.sha256"
-else
-    echo "  X ${DMG_FILENAME}.sha256 not found — checksum is required before staging release"
-    echo "  Run: ./yen-terminal/customizations/finalize-build.sh"
-    gate_unit_skipped staged-artifacts "precondition failed"
-    gate_end 1
-fi
+git add "public/stable/${DMG_FILENAME}.sha256"
+
 # Verify appcast references current version
 if ! grep -q "$DMG_FILENAME" public/stable/appcast.xml; then
     echo "  ERROR: appcast.xml does not reference current DMG ($DMG_FILENAME)"
