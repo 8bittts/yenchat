@@ -9,8 +9,9 @@
 # plain check for that reason, each costing another full vendor run.
 #
 # Acceptance requires ALL of:
-#   1. no in-flight vendor mutation: the baseline, VENDOR_INFO.txt, overlays,
-#      the overlay pair manifest and _docs/04-security.md are clean in the tree
+#   1. no in-flight vendor or app work: the tracked paths below are clean in
+#      the tree. The version numbers may differ, because 02-sync-versions.sh
+#      writes them before the build, and so may the AppleScript check's stamp.
 #   2. the newest commit touching yen-terminal/.ghostty-baseline has a
 #      `vendor:` subject, which is how the vendor phase commits its audited run
 #   3. that commit's committer time is within RELEASE_VENDOR_WINDOW_HOURS
@@ -25,7 +26,34 @@
 # Bash 3.2 compatible. Sourced, never executed.
 
 RELEASE_VENDOR_WINDOW_HOURS=24
-RELEASE_VENDOR_TRACKED_PATHS="yen-terminal/.ghostty-baseline yen-terminal/VENDOR_INFO.txt yen-terminal/.overlay-upstream-pairs.txt yen-terminal/overlays _docs/04-security.md"
+RELEASE_VENDOR_VERSION_FILES="yen-app/YEN.xcodeproj/project.pbxproj rebuild/tracked/project-model.json"
+RELEASE_VENDOR_TRACKED_PATHS="yen-terminal yen-app rebuild/host rebuild/tracked scripts/lib/engine-prep _docs/04-security.md :(exclude)yen-terminal/.applescript-verified"
+
+release_vendor_without_versions() {
+    sed -E 's/((MARKETING|CURRENT_PROJECT)_VERSION(": "| = ))[0-9.]+/\1/'
+}
+
+# release_vendor_dirty_path <repo_root>
+# Prints the first tracked path with uncommitted work; fails when git cannot say.
+release_vendor_dirty_path() {
+    local repo_root="$1" paths="$RELEASE_VENDOR_TRACKED_PATHS" file out
+    for file in $RELEASE_VENDOR_VERSION_FILES; do
+        paths="$paths :(exclude)$file"
+    done
+    # shellcheck disable=SC2086
+    out="$(git -C "$repo_root" status --porcelain --untracked-files=all -- $paths 2>/dev/null)" || return 1
+    if [ -n "$out" ]; then
+        echo "${out%%$'\n'*}"
+        return 0
+    fi
+    for file in $RELEASE_VENDOR_VERSION_FILES; do
+        if [ "$(git -C "$repo_root" show "HEAD:$file" 2>/dev/null | release_vendor_without_versions)" != \
+            "$(cat "$repo_root/$file" 2>/dev/null | release_vendor_without_versions)" ]; then
+            echo " M $file"
+            return 0
+        fi
+    done
+}
 
 # release_vendor_window_accepts_ghostty <repo_root>
 # Sets RELEASE_VENDOR_WINDOW_REASON (why it was refused) or
@@ -41,10 +69,12 @@ release_vendor_window_accepts_ghostty() {
         return 1
     fi
 
-    # shellcheck disable=SC2086
-    dirty="$(git -C "$repo_root" status --porcelain -- $RELEASE_VENDOR_TRACKED_PATHS 2>/dev/null | head -1)"
+    if ! dirty="$(release_vendor_dirty_path "$repo_root")"; then
+        RELEASE_VENDOR_WINDOW_REASON="git could not read the state of the working tree"
+        return 1
+    fi
     if [ -n "$dirty" ]; then
-        RELEASE_VENDOR_WINDOW_REASON="vendor files are modified in the working tree (${dirty}); commit the vendor run first"
+        RELEASE_VENDOR_WINDOW_REASON="vendor files are modified in the working tree (${dirty}); commit the app or vendor work first"
         return 1
     fi
 
