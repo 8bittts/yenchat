@@ -34,8 +34,8 @@ Run as `yen <command>`; in YEN shells `browse` also works bare.
 Write aliases as `primary (alias1, alias2)` in every help table and list.
 
 YEN shells define two functions, `y` and `browse`, and no other name, so every other command is the user's own.
-Any other name is an unknown command: `yen <name>` prints `Unknown command: <name>`, points to `yen help` and exits 1 (`tests/340-retired-cli-commands.test.ts`).
-The CLI runs from the bundle that holds it: it follows a link to itself and ignores another copy's `YEN_LIB`, and `yen init` and `yen config reset` name and reload that same bundle (`tests/535-cli-own-bundle.test.ts`).
+Any other name is an unknown command: `yen <name>` prints `Unknown command: <name>`, points to `yen help` and exits 1 (`tests/536-cli-help-and-names.test.ts`).
+The CLI runs from the bundle that holds it: it follows a link to itself and ignores another copy's `YEN_LIB`, and `yen init` and `yen config reset` name and reload that same bundle (`tests/535-cli-own-bundle.test.ts`, `tests/258-cli-command-contracts.test.ts`).
 The CLI has no update command; updates live in Settings > General ([13-desktop-features.md](13-desktop-features.md#updates)).
 
 `yen +edit-config` opens `~/Library/Application Support/com.yenchat.yen/config.yen`, and a Debug or verify copy opens the same file under its own bundle identifier; what lives there versus `UserDefaults` is in `_docs/13-desktop-features.md` → Settings.

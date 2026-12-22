@@ -447,7 +447,7 @@ if ! command -v bun &>/dev/null; then
 else
     YAZI_CONFIG_TEST="$REPO_ROOT/tests/35-yazi-config.test.ts"
     OVERLAY_PATCH_TEST="$REPO_ROOT/tests/45-overlay-patching.test.ts"
-    CLI_ALIAS_PARITY_TEST="$REPO_ROOT/tests/51-cli-alias-parity.test.ts"
+    CLI_ALIAS_PARITY_TEST="$REPO_ROOT/tests/259-shell-integration-contracts.test.ts"
 
     # The gate/process guardrail suites run here too. They were previously
     # invoked by nothing — not this script, not /update-yen, not a hook — so the

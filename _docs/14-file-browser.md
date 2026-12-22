@@ -38,7 +38,7 @@ File operations are copy, move, trash, permanent delete and rename; there is no 
 
 `yen-yazi-edit` routes a single target through `yen-cli/lib/editor-handoff.sh`, which uses only Bash and tools in the base system, so the first `e` never opens the developer tools prompt.
 It keeps quoted `$EDITOR` argv, resolves dash-prefixed names to absolute paths, falls back from `nvr` to `nvim` with no server, and fails when the target or launcher is missing.
-For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-select never captures gutter numbers; `tests/35-yazi-config.test.ts`, `03-verify-components.sh` and `05-detect-failures.sh` fail if those flags drift.
+For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-select never captures gutter numbers; `tests/342-yazi-edit-handoff.test.ts`, `03-verify-components.sh` and `05-detect-failures.sh` fail if those flags drift.
 
 ## Plugins
 
@@ -52,7 +52,7 @@ For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-sele
 
 Extraction is not a plugin: Yazi runs an opener only as a shell command, so the `extract` opener runs the bundled `yen-yazi-extract`.
 It extracts beside the archive with macOS `bsdtar` in a temporary folder, drops `__MACOSX`, never overwrites a name in use, and fails on an encrypted archive instead of waiting for a passphrase.
-Each folder keeps the mode the archive gives it, a read-only one included, and a failure leaves no work folder behind (`tests/538-extract-folder-modes.test.ts`).
+Each folder keeps the mode the archive gives it, a read-only one included, and a failure leaves no work folder behind (`tests/365-yazi-extract-helper.test.ts`).
 
 Each preview plugin keeps the parts of upstream's `peek`/`preload`/`seek` shape that it needs and changes only the backend; `image_quality` is unapplied because the helpers emit PNG.
 The SVG rules sit above the archive rules in `prepend_previewers`, because a `.svgz` file has the mime type `application/gzip` and the first matching rule wins.
