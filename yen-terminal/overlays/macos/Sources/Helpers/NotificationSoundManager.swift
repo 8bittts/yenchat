@@ -7,16 +7,6 @@ struct NotificationSoundOption: Identifiable, Hashable, Sendable {
     let name: String
 }
 
-#if DEBUG
-struct NotificationSoundPreferenceMutationCounts: Equatable, Sendable {
-    var soundSelectionWrites: Int = 0
-    var soundWhenFocusedWrites: Int = 0
-    var bannerWhenFocusedWrites: Int = 0
-
-    static let zero = NotificationSoundPreferenceMutationCounts()
-}
-#endif
-
 /// Which YEN notification stream an alert belongs to. The name routes a click
 /// on the banner; every stream plays the one alert sound.
 enum NotificationService: String, CaseIterable, Identifiable {
@@ -63,9 +53,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     var soundWhenFocused: Bool {
         get { (UserDefaults.standard.object(forKey: Self.soundWhenFocusedKey) as? Bool) ?? true }
         set {
-#if DEBUG
-            testPreferenceMutationCounts.soundWhenFocusedWrites += 1
-#endif
             UserDefaults.standard.set(newValue, forKey: Self.soundWhenFocusedKey)
         }
     }
@@ -73,9 +60,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     var bannerWhenFocused: Bool {
         get { (UserDefaults.standard.object(forKey: Self.bannerWhenFocusedKey) as? Bool) ?? false }
         set {
-#if DEBUG
-            testPreferenceMutationCounts.bannerWhenFocusedWrites += 1
-#endif
             UserDefaults.standard.set(newValue, forKey: Self.bannerWhenFocusedKey)
         }
     }
@@ -103,10 +87,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
     }
 
     private var resolvedFileURLCache: [String: ResolvedSoundFileURL] = [:]
-
-#if DEBUG
-    private var testPreferenceMutationCounts: NotificationSoundPreferenceMutationCounts = .zero
-#endif
 
     private override init() {
         super.init()
@@ -207,9 +187,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
 
     /// Stores the alert sound.
     func setSoundName(_ selectionID: String) {
-#if DEBUG
-        testPreferenceMutationCounts.soundSelectionWrites += 1
-#endif
         UserDefaults.standard.set(canonicalSoundSelectionID(selectionID), forKey: Self.soundKey)
     }
 
@@ -306,14 +283,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         activeSound = nil
         previewSound = nil
         isPreviewPlaying = false
-    }
-
-    func _testResetPreferenceMutationCounts() {
-        testPreferenceMutationCounts = .zero
-    }
-
-    var _testPreferenceMutationCounts: NotificationSoundPreferenceMutationCounts {
-        testPreferenceMutationCounts
     }
 #endif
 
