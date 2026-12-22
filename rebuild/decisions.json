@@ -65,8 +65,7 @@
 				],
 				"entry-shell-cli": [
 					"ECA-agents-*",
-					"ECA-ide-*",
-					"ECA-yenide-yenwhy"
+					"ECA-ide-*"
 				],
 				"entry-workspace": [
 					"EWS-git-drawer",
