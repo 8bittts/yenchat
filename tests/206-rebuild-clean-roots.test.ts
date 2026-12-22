@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -16,7 +17,12 @@ import { dirname, join, relative } from "node:path";
 import {
 	machinePrivacyContext,
 	privacyFindings,
+	sha256,
 } from "../scripts/lib/rebuild-data";
+import {
+	commitPins,
+	inputFindings,
+} from "../scripts/rebuild/86-candidate-root";
 import {
 	absolutePathFindings,
 	buildDescriptions,
@@ -117,6 +123,78 @@ describe("the engine archive of a root", () => {
 		expect(archiveFindings(PIN, [{ ...archive, sha256: other }])).toEqual([
 			`input engine.tar.gz has digest ${other}, the commit pins ${SHA}`,
 		]);
+	});
+
+	test("an engine update moves what 86 asks for, and each commit keeps its own", () => {
+		const dir = temp("bump");
+		const repo = join(dir, "repo");
+		const put = (path: string, text: string) => {
+			mkdirSync(dirname(path), { recursive: true });
+			writeFileSync(path, text);
+		};
+		const git = (...args: string[]): string => {
+			const who = { NAME: "fixture", EMAIL: "fixture@fixture.invalid" };
+			const r = spawnSync("git", ["-C", repo, ...args], {
+				encoding: "utf8",
+				env: {
+					PATH: process.env.PATH,
+					GIT_CONFIG_NOSYSTEM: "1",
+					GIT_CONFIG_GLOBAL: "/dev/null",
+					...Object.fromEntries(
+						Object.entries(who).flatMap(([k, v]) => [
+							[`GIT_AUTHOR_${k}`, v],
+							[`GIT_COMMITTER_${k}`, v],
+						]),
+					),
+				} as unknown as NodeJS.ProcessEnv,
+			});
+			expect(r.status, r.stderr).toBe(0);
+			return r.stdout.trim();
+		};
+		const pinEngine = (commit: string, archive: string) =>
+			put(
+				join(repo, "yen-terminal/.ghostty-baseline"),
+				`upstream_commit=${commit}\nsource_archive_sha256=${sha256(archive)}\n`,
+			);
+		const commitAll = (message: string) => {
+			git("add", "-A");
+			git("commit", "-q", "-m", message);
+			return git("rev-parse", "HEAD");
+		};
+		const vendor = join(dir, "vendor");
+		put(join(vendor, "zmx/zmx"), "zmx");
+		for (const name of ["old", "new"])
+			put(join(dir, name, "engine.tar.gz"), `${name} engine`);
+
+		put(
+			join(repo, "scripts/lib/vendor-manifest.sh"),
+			'VENDORS=(\n  "ghostty|Ghostty|x|x|x|"\n  "zmx|zmx|x|x|x|zmx"\n)\n',
+		);
+		put(
+			join(repo, "yen-terminal/.zmx-baseline"),
+			`output_sha256=${sha256("zmx")}\n`,
+		);
+		git("init", "-q", "-b", "main");
+		pinEngine("1".repeat(40), "old engine");
+		const before = commitAll("the engine before the update");
+		pinEngine("2".repeat(40), "new engine");
+		const after = commitAll("the engine update");
+		// A pin that is not committed is no pin of either commit.
+		pinEngine("3".repeat(40), "engine of the working tree");
+
+		expect(commitPins(repo, before).engine.commit).toBe("1".repeat(40));
+		expect(commitPins(repo, after).engine.commit).toBe("2".repeat(40));
+		const judged = (commit: string, inputs: string) =>
+			inputFindings(commitPins(repo, commit), join(dir, inputs), vendor);
+		expect(judged(before, "old")).toEqual({ provided: 2, findings: [] });
+		expect(judged(after, "new")).toEqual({ provided: 2, findings: [] });
+		for (const [commit, given, wanted] of [
+			[after, "old", "new"],
+			[before, "new", "old"],
+		] as const)
+			expect(judged(commit, given).findings).toEqual([
+				`input engine.tar.gz has digest ${sha256(`${given} engine`)}, the commit pins ${sha256(`${wanted} engine`)}`,
+			]);
 	});
 });
 

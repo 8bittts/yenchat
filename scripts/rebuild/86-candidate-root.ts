@@ -141,15 +141,17 @@ const TREE = "yen-terminal/ghostty";
 /** Free space a step needs above the floor before it starts, in KiB. */
 const STEP_MARGIN_KB = 3 * 1024 * 1024;
 
-interface Ctx {
+/** What a commit pins of the inputs of its root: the engine source and each vendored binary. */
+interface CommitPins {
+	engine: EnginePin;
+	pins: [string, string][];
+}
+
+interface Ctx extends CommitPins {
 	layout: RootLayout;
 	env: NodeJS.ProcessEnv;
 	inputs: string;
 	commit: string;
-	/** The engine source's pin at `commit`. */
-	engine: EnginePin;
-	/** The vendored binaries' pins at `commit` (`commitVendorPins`). */
-	pins: [string, string][];
 	steps: StepRecord[];
 	/** The host tools the build runs, at the paths it runs them from; empty in a trace build. */
 	tools: HostTool[];
@@ -335,10 +337,32 @@ function fetchSource(ctx: Ctx): void {
 	});
 }
 
-/**
- * The engine archive and the vendored tools, each against the pins of the
- * commit the root builds (its baseline files). Nothing else is provided.
- */
+/** The pins of `commit`, read from its own baseline files and never from the working tree. */
+export function commitPins(repo: string, commit: string): CommitPins {
+	return {
+		engine: commitEnginePin(repo, commit),
+		pins: commitVendorPins(repo, commit),
+	};
+}
+
+/** Why the engine archive in `inputs` and the tools in `vendor` are not exactly what a commit pins. */
+export function inputFindings(
+	want: CommitPins,
+	inputs: string,
+	vendor: string,
+): { provided: number; findings: string[] } {
+	const archives = digestTree(inputs);
+	const vendored = digestTree(vendor);
+	return {
+		provided: archives.length + vendored.length,
+		findings: [
+			...archiveFindings(want.engine, archives),
+			...vendoredPinFindings(want.pins, vendored),
+		],
+	};
+}
+
+/** Copy the vendored tools into the root and check both inputs against the commit it builds. */
 function placeInputs(ctx: Ctx): void {
 	const { src } = ctx.layout;
 	mustRun("/bin/cp", [
@@ -346,14 +370,12 @@ function placeInputs(ctx: Ctx): void {
 		join(REPO_ROOT, VENDOR_DIR),
 		join(src, VENDOR_DIR),
 	]);
-	const archives = digestTree(ctx.inputs);
-	const vendored = digestTree(join(src, VENDOR_DIR));
-	const findings = [
-		...archiveFindings(ctx.engine, archives),
-		...vendoredPinFindings(ctx.pins, vendored),
-	];
+	const { provided, findings } = inputFindings(
+		ctx,
+		ctx.inputs,
+		join(src, VENDOR_DIR),
+	);
 	if (findings.length > 0) throw new Error(findings.join("; "));
-	const provided = archives.length + vendored.length;
 	ctx.steps.push({
 		step: "inputs",
 		marker: `inputs=${provided} findings=0`,
@@ -647,8 +669,7 @@ function buildMode(): void {
 		`${argValue("--commit") ?? "HEAD"}^{commit}`,
 	]).trim();
 	// Read before the root exists, so a commit without its pins builds nothing.
-	const engine = commitEnginePin(REPO_ROOT, commit);
-	const pins = commitVendorPins(REPO_ROOT, commit);
+	const wanted = commitPins(REPO_ROOT, commit);
 	const packaged = packagedFindings(
 		mustRun("git", ["-C", REPO_ROOT, "show", `${commit}:${VERSION_FILE}`]),
 	);
@@ -666,12 +687,11 @@ function buildMode(): void {
 	const toolchain = toolchainFacts(env);
 	checkCandidateToolchain(toolchain);
 	const ctx: Ctx = {
+		...wanted,
 		layout,
 		env,
-		engine,
 		inputs: realpathSync(inputs),
 		commit,
-		pins,
 		steps: [],
 		tools: [],
 		disk: [],
@@ -698,8 +718,8 @@ function buildMode(): void {
 	const record = {
 		...value,
 		commit,
-		engine_pin: engine,
-		vendored_pins_sha256: vendoredPinsSha256(pins),
+		engine_pin: wanted.engine,
+		vendored_pins_sha256: vendoredPinsSha256(wanted.pins),
 		deviations: CANDIDATE_DEVIATIONS,
 		disk: { root_kb: rootKb, steps: ctx.disk },
 		env_names: [...ENV_NAMES],
