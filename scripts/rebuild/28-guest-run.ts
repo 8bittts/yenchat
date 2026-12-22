@@ -149,7 +149,14 @@ export function step(
 	timeout = 900,
 ): Map<string, string> {
 	const start = Date.now();
-	const kv = keyValues(inGuest(target, clone, script, timeout));
+	let output: string;
+	try {
+		output = inGuest(target, clone, script, timeout);
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		throw new Error(`step ${name}: ${why}`);
+	}
+	const kv = keyValues(output);
 	if (kv.get("marker") !== name)
 		throw new Error(`step ${name} printed no marker`);
 	const markers = Object.fromEntries(

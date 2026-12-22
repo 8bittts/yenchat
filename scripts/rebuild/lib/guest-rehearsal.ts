@@ -85,9 +85,9 @@ export function certificateScript(dir = RH_DIR): string {
 cat > cert.conf <<'YEN_CONF'
 ${CERT_CONF}
 YEN_CONF
-/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 30 -config cert.conf -extensions root -subj "/CN=YEN rehearsal" -keyout root.key -out root.pem 2> openssl.txt
-/usr/bin/openssl req -newkey rsa:2048 -nodes -sha256 -config cert.conf -subj "/CN=yen.chat" -keyout key.pem -out leaf.csr 2>> openssl.txt
-/usr/bin/openssl x509 -req -in leaf.csr -CA root.pem -CAkey root.key -CAcreateserial -days 30 -sha256 -extfile cert.conf -extensions leaf -out cert.pem 2>> openssl.txt
+/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 30 -config cert.conf -extensions root -subj "/CN=YEN rehearsal" -keyout root.key -out root.pem
+/usr/bin/openssl req -newkey rsa:2048 -nodes -sha256 -config cert.conf -subj "/CN=yen.chat" -keyout key.pem -out leaf.csr
+/usr/bin/openssl x509 -req -in leaf.csr -CA root.pem -CAkey root.key -CAcreateserial -days 30 -sha256 -extfile cert.conf -extensions leaf -out cert.pem
 /bin/rm root.key
 `;
 }
@@ -104,21 +104,29 @@ export function serverScript(toolsSha256: string, feedBytes: number): string {
 	need(Number.isInteger(feedBytes) && feedBytes > 0, "feed size");
 	const auth = "com.apple.trust-settings.admin";
 	return `set -e
+echo "server_step=unpack"
 test "$(shasum -a 256 "${RUN_DIR}/tools.tgz" | cut -d' ' -f1)" = "${toolsSha256}"
 tar -xzf "${RUN_DIR}/tools.tgz" -C "${RH_DIR}"
-${certificateScript()}${SUDO_FROM_FILE}
-sudo security authorizationdb write ${auth} allow 2> /dev/null
+echo "server_step=certificate"
+${certificateScript()}echo "server_step=password"
+${SUDO_FROM_FILE}
+echo "server_step=allow-trust"
+sudo security authorizationdb write ${auth} allow
+echo "server_step=trust"
 trust=0
 sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "${RH_DIR}/root.pem" || trust=$?
-sudo security authorizationdb remove ${auth} 2> /dev/null
+sudo security authorizationdb remove ${auth}
 echo "trust_exit=$trust"
+echo "server_step=redirect"
 printf '127.0.0.1 yen.chat\\n::1 yen.chat\\n' | sudo tee -a /etc/hosts > /dev/null
 sudo dscacheutil -flushcache
-sudo /bin/sh -c 'nohup "${RH_DIR}/bun" "${RH_DIR}/server.ts" "${RH_DIR}" 443 > "${RH_DIR}/server.log" 2>&1 < /dev/null &'
+echo "server_step=start"
+sudo /bin/sh -c 'nohup "${RH_DIR}/bun" "${RH_DIR}/server.ts" "${RH_DIR}" 443 > "${RH_DIR}/server.txt" 2>&1 < /dev/null &'
 sudo -k
 i=0
 while [ ! -s "${RH_DIR}/server.pid" ] && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1)); done
 echo "resolves=$(dscacheutil -q host -a name yen.chat | grep -c '^ip_address: 127.0.0.1$' || true)"
+echo "server_step=read"
 got=$(osascript -l JavaScript -e '${FETCH_JS}' 2> /dev/null || echo error)
 echo "feed_read=$([ "$got" = "${feedBytes}" ] && echo whole || echo "$got")"
 echo "marker=rh-server"
