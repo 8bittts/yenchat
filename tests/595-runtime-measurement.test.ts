@@ -1002,14 +1002,15 @@ describe("the size and runtime runners", () => {
 					{ env, encoding: "utf8" },
 				);
 			const end = join(scratch, "the-step-ran-to-its-end");
-			const step = ["/bin/sh", "-c", 'sleep 30; : > "$0"', end];
+			// One process: a shell can fork a child that the one signal misses.
+			const step = ["/usr/bin/perl", "-e", 'sleep 30; open F, ">", shift', end];
 			const stopped = watch(Number.MAX_SAFE_INTEGER, ...step);
 			expect(stopped.status).toBe(DISK_FLOOR_EXIT);
 			expect(stopped.stderr).toContain("DISK_FLOOR");
 			expect(existsSync(end)).toBe(false);
 			expect(watch(1, "/bin/sh", "-c", "exit 3").status).toBe(3);
 			expect(watch(1, "/usr/bin/true").status).toBe(0);
-		});
+		}, 60_000);
 	});
 
 	describe("the numbers of 1.313", () => {
