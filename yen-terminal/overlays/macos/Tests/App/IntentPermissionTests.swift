@@ -37,6 +37,22 @@ private class VisibleWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 }
 
+/// A script's `perform action`, with its terminal already resolved.
+private final class PerformActionCommand: NSScriptCommand {
+    private let terminal: ScriptTerminal
+
+    init(_ action: String, on terminal: ScriptTerminal, description: NSScriptCommandDescription) {
+        self.terminal = terminal
+        super.init(commandDescription: description)
+        directParameter = action
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var evaluatedArguments: [String: Any]? { ["on": terminal] }
+}
+
 /// The menu bar icon, the wallpaper and the sidebar are windows of this kind.
 private final class VisibleWindowWithoutKeyFocus: VisibleWindow {
     override var canBecomeKey: Bool { false }
@@ -554,6 +570,61 @@ struct IntentPermissionTests {
             #expect(
                 resolveAutomationCommandIdentity(command.action, commands: commands)?.action == command.action
             )
+        }
+    }
+
+    /// A script and a shortcut run the palette commands that YEN supports, and nothing else.
+    @Test func scriptsAndShortcutsRunOnlyTheSupportedPaletteCommands() async throws {
+        let cases: [(action: String, runs: Bool)] = [
+            ("scroll_to_top", true),
+            (" SCROLL_TO_TOP ", true),
+            // The palette lists these 2, and YEN does not support them.
+            ("show_on_screen_keyboard", false),
+            ("open_config:new_window", false),
+            // A key can run this one, and the palette does not list it.
+            ("ignore", false),
+            // Names of `+` actions, which are no palette commands.
+            ("show-config", false),
+            ("crash-report", false),
+            ("boo", false),
+            ("+scroll_to_top", false),
+            ("no_such_action", false),
+            ("", false),
+        ]
+        let description = try #require(
+            NSScriptSuiteRegistry.shared().commandDescription(
+                withAppleEventClass: "Ghst".fourCharCode,
+                andAppleEventCode: "PfAc".fourCharCode
+            )
+        )
+        try await withTerminal(policy: "allow") { surface in
+            let terminal = TerminalEntity(withoutDetailsOf: surface)
+            for (action, runs) in cases {
+                let script = PerformActionCommand(
+                    action,
+                    on: ScriptTerminal(surfaceView: surface),
+                    description: description
+                )
+                let result = NSApp.handlePerformActionScriptCommand(script)
+                #expect(result?.boolValue == (runs ? true : nil), "script: \(action)")
+                #expect(script.scriptErrorNumber == (runs ? 0 : errAEEventFailed), "script: \(action)")
+                #expect(
+                    script.scriptErrorString == (runs ? nil : "This AppleScript action is not allowlisted in YEN."),
+                    "script: \(action)"
+                )
+
+                let command = CommandEntity(
+                    makeAutomationCommand(actionKey: action, action: action),
+                    for: terminal
+                )
+                let ran: Bool?
+                do {
+                    ran = try await performAllowlistedControlAction(terminal: terminal, command: command) { _ in true }
+                } catch YENIntentError.actionNotAllowed {
+                    ran = nil
+                }
+                #expect(ran == (runs ? true : nil), "shortcut: \(action)")
+            }
         }
     }
 }
