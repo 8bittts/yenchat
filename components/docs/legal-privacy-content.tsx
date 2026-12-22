@@ -71,7 +71,8 @@ function DesktopPrivacy() {
 					Apple&apos;s on-device SpeechAnalyzer. Dictation runs entirely on your
 					Mac and never sends audio off it. YEN does not receive audio or
 					transcripts and does not run a YEN speech service. macOS downloads and
-					manages the speech assets.
+					manages the speech assets, and the translation languages if you turn
+					on translation.
 				</p>
 			</div>
 
@@ -239,7 +240,8 @@ function DataSharingPrivacy() {
 				<ul className="list-disc pl-6 text-body-sm text-text-muted space-y-1 mb-4">
 					<li>
 						<code className="inline-code-brand">Apple macOS Speech</code> —
-						on-device speech recognition and language-asset management by macOS.
+						on-device speech recognition and translation, and language-asset
+						management by macOS.
 					</li>
 					<li>
 						<code className="inline-code-brand">Sparkle</code> — embedded macOS
