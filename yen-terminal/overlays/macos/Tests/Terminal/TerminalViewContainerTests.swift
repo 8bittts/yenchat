@@ -50,16 +50,6 @@ final class MockConfig: YEN.Config {
 
 @MainActor
 struct TerminalViewContainerTests {
-    @Test func windowMoveWithoutDockedSidebarDoesNotScheduleCompensation() {
-        let container = TerminalViewContainer(terminalContentView: NSView(), dockedSidebarVisibility: { _ in false })
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = container
-        defer { window.contentView = nil; window.orderOut(nil) }
-        NotificationCenter.default.post(name: NSWindow.didMoveNotification, object: window)
-        #expect(!container.testingHasPendingSidebarCompensation)
-    }
-
     @Test func windowEventsComeOnlyFromTheContainersWindow() {
         let container = TerminalViewContainer(terminalContentView: NSView(), dockedSidebarVisibility: { _ in false })
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),

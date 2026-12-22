@@ -661,41 +661,7 @@ struct TabSidebarBehaviorTests {
 		#expect(contracted == NSRect(x: 120, y: 80, width: 900, height: 700))
 	}
 
-	@Test func rebalancedAdjustmentExpandsAgainWhenRoomIncreases() {
-		let currentFrame = NSRect(x: 0, y: 80, width: 1000, height: 700)
-		let existingExpansion = DockedSidebarWindowExpansion(widthDelta: 100, originShift: 100)
-		let visibleFrame = NSRect(x: 0, y: 0, width: 1600, height: 900)
-
-		let adjustment = DockedSidebarGeometry.rebalancedAdjustment(
-			for: currentFrame,
-			existingExpansion: existingExpansion,
-			visibleFrame: visibleFrame,
-			sidebarWidth: 300,
-			minWidth: 400
-		)
-
-		#expect(adjustment?.frame == NSRect(x: 0, y: 80, width: 1200, height: 700))
-		#expect(adjustment?.expansion == DockedSidebarWindowExpansion(widthDelta: 300, originShift: 100))
-	}
-
-	@Test func rebalancedAdjustmentShrinksWhenScreenGetsTighter() {
-		let currentFrame = NSRect(x: 220, y: 80, width: 1200, height: 700)
-		let existingExpansion = DockedSidebarWindowExpansion(widthDelta: 300, originShift: 300)
-		let visibleFrame = NSRect(x: 350, y: 0, width: 1070, height: 900)
-
-		let adjustment = DockedSidebarGeometry.rebalancedAdjustment(
-			for: currentFrame,
-			existingExpansion: existingExpansion,
-			visibleFrame: visibleFrame,
-			sidebarWidth: 300,
-			minWidth: 400
-		)
-
-		#expect(adjustment?.frame == NSRect(x: 350, y: 80, width: 1070, height: 700))
-		#expect(adjustment?.expansion == DockedSidebarWindowExpansion(widthDelta: 170, originShift: 170))
-	}
-
-	@Test func dockedSidebarDefersWindowCompensationDuringFrameNotifications() async throws {
+	@Test func openDockedSidebarLeavesAMovedWindowInPlace() async throws {
 		try await withIsolatedDockedSidebarPreferences {
 			let defaults = UserDefaults.standard
 			defaults.set(true, forKey: TabSidebarPreferences.enabledPreferenceKey)
@@ -741,16 +707,13 @@ struct TabSidebarBehaviorTests {
 			window.setFrame(movedFrame, display: false)
 			let userMoveFrameSetCount = window.setFrameCallCount
 
-			NotificationCenter.default.post(
-				name: NSWindow.didMoveNotification,
-				object: window
-			)
-
-			await advanceMainQueueTurn()
-			#expect(window.setFrameCallCount == userMoveFrameSetCount)
-			await waitUntil(description: "deferred docked sidebar compensation") {
-				window.setFrameCallCount > userMoveFrameSetCount && window.frame != movedFrame
+			for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didBecomeKeyNotification] {
+				NotificationCenter.default.post(name: name, object: window)
 			}
+			try await Task.sleep(for: .milliseconds(200))
+
+			#expect(window.setFrameCallCount == userMoveFrameSetCount)
+			#expect(window.frame == movedFrame)
 		}
 	}
 

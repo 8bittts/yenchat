@@ -47,31 +47,6 @@ enum DockedSidebarGeometry {
 		contracted.origin.x += min(expansion.originShift, widthDelta)
 		return contracted
 	}
-
-	static func rebalancedAdjustment(
-		for frame: NSRect,
-		existingExpansion: DockedSidebarWindowExpansion?,
-		visibleFrame: NSRect,
-		sidebarWidth: CGFloat,
-		minWidth: CGFloat
-	) -> DockedSidebarFrameAdjustment? {
-		let baselineFrame: NSRect
-		if let existingExpansion {
-			baselineFrame = contractedFrame(
-				for: frame,
-				expansion: existingExpansion,
-				minWidth: minWidth
-			)
-		} else {
-			baselineFrame = frame
-		}
-
-		return expandedFrame(
-			for: baselineFrame,
-			visibleFrame: visibleFrame,
-			sidebarWidth: sidebarWidth
-		)
-	}
 }
 
 /// Focus, occlusion and full-screen events of one container's window, for the terminal view it hosts.
@@ -122,20 +97,15 @@ class TerminalViewContainer: NSView {
 	private var updateTitlebarStatus: UpdateTitlebarStatus?
 	private var dockedSidebarModel: DockedTabSidebarModel?
 	private var dockedSidebarWindowExpansion: DockedSidebarWindowExpansion?
-	private var dockedSidebarWindowCompensationSuppressed = false
+	/// The sidebar opened and the window has not made room for it yet.
+	private var dockedSidebarNeedsRoom = false
 	private var dockedSidebarUpdateScheduled = false
 	private var dockedSidebarLayoutScheduled = false
 	private var dockedSidebarActivationScheduled = false
-	private var dockedSidebarWindowCompensationWorkItem: DispatchWorkItem?
-	#if DEBUG
-	var testingHasPendingSidebarCompensation: Bool { dockedSidebarWindowCompensationWorkItem != nil }
-	#endif
 	private var sidebarObservers: [NSObjectProtocol] = []
 	private var windowScopedObservers: [NSObjectProtocol] = []
 	private weak var observedWindow: NSWindow?
 	let windowEvents: TerminalWindowEvents
-
-	private static let dockedSidebarWindowCompensationDelay: TimeInterval = 0.08
 
 	/// Background color applied with glass effect
 	private(set) var glassEffectView: NSView?
@@ -199,7 +169,6 @@ class TerminalViewContainer: NSView {
 	}
 
 	deinit {
-		dockedSidebarWindowCompensationWorkItem?.cancel()
 		reverseDockedSidebarWindowCompensationIfNeeded()
 		MainActor.assumeIsolated {
 			dockedSidebarModel?.setVisible(false)
@@ -295,23 +264,6 @@ class TerminalViewContainer: NSView {
 			)
 		}
 
-		let recomputeNames: [Notification.Name] = [
-			NSWindow.didMoveNotification,
-			NSWindow.didResizeNotification,
-			NSWindow.didChangeScreenNotification,
-		]
-		for name in recomputeNames {
-			windowScopedObservers.append(
-				center.addObserver(
-					forName: name,
-					object: window,
-					queue: .main
-				) { [weak self] _ in
-					self?.scheduleDockedSidebarWindowCompensation()
-				}
-			)
-		}
-
 		let windowStateNames: [Notification.Name] = [
 			NSWindow.didBecomeKeyNotification,
 			NSWindow.didResignKeyNotification,
@@ -327,6 +279,7 @@ class TerminalViewContainer: NSView {
 					queue: .main
 				) { [weak self] notification in
 					guard let window = notification.object as? NSWindow else { return }
+					self?.makeRoomForDockedSidebarIfNeeded()
 					self?.windowEvents.send(.stateChanged(window))
 				}
 			)
@@ -344,8 +297,6 @@ class TerminalViewContainer: NSView {
 	}
 
 	private func removeWindowScopedObservers() {
-		dockedSidebarWindowCompensationWorkItem?.cancel()
-		dockedSidebarWindowCompensationWorkItem = nil
 		let center = NotificationCenter.default
 		for observer in windowScopedObservers {
 			center.removeObserver(observer)
@@ -426,6 +377,7 @@ class TerminalViewContainer: NSView {
 		hostingView.setContentHuggingPriority(.required, for: .horizontal)
 		hostingView.setContentCompressionResistancePriority(.required, for: .horizontal)
 		dockedSidebarHostingView = hostingView
+		dockedSidebarNeedsRoom = true
 
 		addSubview(hostingView)
 
@@ -458,8 +410,7 @@ class TerminalViewContainer: NSView {
 			return
 		}
 
-		dockedSidebarWindowCompensationSuppressed = true
-		defer { dockedSidebarWindowCompensationSuppressed = false }
+		dockedSidebarNeedsRoom = false
 		reverseDockedSidebarWindowCompensationIfNeeded()
 		dockedSidebarModel?.setVisible(false)
 		dockedSidebarModel?.attach(to: nil)
@@ -510,74 +461,30 @@ class TerminalViewContainer: NSView {
 		}
 	}
 
-	private func scheduleDockedSidebarWindowCompensation() {
-		guard dockedSidebarHostingView != nil else { return }
-		dockedSidebarWindowCompensationWorkItem?.cancel()
-		let workItem = DispatchWorkItem { [weak self] in
-			guard let self else { return }
-			self.dockedSidebarWindowCompensationWorkItem = nil
-			self.recomputeDockedSidebarWindowCompensationIfNeeded()
-		}
-		dockedSidebarWindowCompensationWorkItem = workItem
-		DispatchQueue.main.asyncAfter(
-			deadline: .now() + Self.dockedSidebarWindowCompensationDelay,
-			execute: workItem
-		)
-	}
-
 	private func activateDockedSidebarIfNeeded() {
 		guard shouldShowDockedSidebarInWindow(window) else { return }
 		guard dockedSidebarHostingView != nil else { return }
 		dockedSidebarModel?.attach(to: window)
-		recomputeDockedSidebarWindowCompensationIfNeeded()
+		makeRoomForDockedSidebarIfNeeded()
 		invalidateIntrinsicContentSize()
 		needsLayout = true
 		scheduleDockedSidebarLayoutIfNeeded()
 		window?.invalidateRestorableState()
 	}
 
-	private func recomputeDockedSidebarWindowCompensationIfNeeded() {
-		guard window?.yenIsEffectivelyFullscreen != true else { return }
-		guard dockedSidebarHostingView != nil else { return }
-		guard !dockedSidebarWindowCompensationSuppressed else { return }
-		guard let window, window.isVisible else { return }
-		guard let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
-		let minWidth = max(window.minSize.width, 1)
-		guard let adjustment = DockedSidebarGeometry.rebalancedAdjustment(
+	/// Once for each time the sidebar opens. Later moves and resizes are the user's.
+	private func makeRoomForDockedSidebarIfNeeded() {
+		guard dockedSidebarNeedsRoom, let window, window.isVisible else { return }
+		guard !window.yenIsEffectivelyFullscreen else { return }
+		guard let visibleFrame = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+		dockedSidebarNeedsRoom = false
+		guard let adjustment = DockedSidebarGeometry.expandedFrame(
 			for: window.frame,
-			existingExpansion: dockedSidebarWindowExpansion,
 			visibleFrame: visibleFrame,
-			sidebarWidth: TabSidebarController.panelWidth,
-			minWidth: minWidth
-		) else {
-			if let expansion = dockedSidebarWindowExpansion {
-				let baselineFrame = DockedSidebarGeometry.contractedFrame(
-					for: window.frame,
-					expansion: expansion,
-					minWidth: minWidth
-				)
-				if window.frame != baselineFrame {
-					applyDockedSidebarWindowFrame(baselineFrame, to: window)
-				}
-				dockedSidebarWindowExpansion = nil
-			}
-			return
-		}
-
-		if window.frame != adjustment.frame {
-			applyDockedSidebarWindowFrame(adjustment.frame, to: window)
-		}
+			sidebarWidth: TabSidebarController.panelWidth
+		) else { return }
+		window.setFrame(adjustment.frame, display: true)
 		dockedSidebarWindowExpansion = adjustment.expansion
-	}
-
-	private func applyDockedSidebarWindowFrame(_ frame: NSRect, to window: NSWindow) {
-		dockedSidebarWindowCompensationWorkItem?.cancel()
-		dockedSidebarWindowCompensationWorkItem = nil
-		dockedSidebarWindowCompensationSuppressed = true
-		window.setFrame(frame, display: true)
-		DispatchQueue.main.async { [weak self] in
-			self?.dockedSidebarWindowCompensationSuppressed = false
-		}
 	}
 
 	private func reverseDockedSidebarWindowCompensationIfNeeded() {
