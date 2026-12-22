@@ -7,7 +7,6 @@ import ApplicationServices
 final class DictationInsertionCoordinator {
     typealias InsertionOutcome = DictationController.InsertionOutcome
     typealias CapturedInsertionTargetDescriptor = DictationController.CapturedInsertionTargetDescriptor
-    typealias InsertionValidationState = DictationController.InsertionValidationState
 
     enum Failure {
         case secureInput
@@ -19,7 +18,6 @@ final class DictationInsertionCoordinator {
     private let appIsActiveProvider: DictationController.AppIsActiveProvider
     private let frontmostApplicationPIDProvider: DictationController.FrontmostApplicationPIDProvider
     private let frontmostApplicationFocusedElementProvider: DictationController.FrontmostApplicationFocusedElementProvider
-    private let frontmostApplicationFocusFingerprintProvider: DictationController.FrontmostApplicationFocusFingerprintProvider
     private let secureEventInputProvider: DictationController.SecureEventInputProvider
     /// Reuse one private event source for synthetic Cmd+V.
     private let syntheticEventSource: CGEventSource?
@@ -33,7 +31,6 @@ final class DictationInsertionCoordinator {
         appIsActiveProvider: @escaping DictationController.AppIsActiveProvider,
         frontmostApplicationPIDProvider: @escaping DictationController.FrontmostApplicationPIDProvider,
         frontmostApplicationFocusedElementProvider: @escaping DictationController.FrontmostApplicationFocusedElementProvider,
-        frontmostApplicationFocusFingerprintProvider: @escaping DictationController.FrontmostApplicationFocusFingerprintProvider,
         secureEventInputProvider: @escaping DictationController.SecureEventInputProvider,
         syntheticEventSource: CGEventSource?,
         pasteboard: NSPasteboard = .general,
@@ -47,7 +44,6 @@ final class DictationInsertionCoordinator {
         self.appIsActiveProvider = appIsActiveProvider
         self.frontmostApplicationPIDProvider = frontmostApplicationPIDProvider
         self.frontmostApplicationFocusedElementProvider = frontmostApplicationFocusedElementProvider
-        self.frontmostApplicationFocusFingerprintProvider = frontmostApplicationFocusFingerprintProvider
         self.secureEventInputProvider = secureEventInputProvider
         self.syntheticEventSource = syntheticEventSource
         self.pasteboard = pasteboard
@@ -137,21 +133,20 @@ final class DictationInsertionCoordinator {
         case .terminalSurface:
             guard let surface = target.surfaceReference?.surface else {
                 print("DictationController: terminal surface deallocated before paste — transcript left on clipboard for manual paste")
-                return DictationPasteExecutor.terminalSurfacePasteOutcome(surfaceAvailable: false)
+                return .manualRecoveryRequired
             }
             surface.paste(nil)
-            return DictationPasteExecutor.terminalSurfacePasteOutcome(surfaceAvailable: true)
+            return .directSurfacePaste
         case .responderChain:
-            let didPaste = pasteThroughResponderChain()
-            let outcome = DictationPasteExecutor.responderChainPasteOutcome(didPaste: didPaste)
-            if outcome == .manualRecoveryRequired {
+            guard pasteThroughResponderChain() else {
                 print("DictationController: responder-chain paste failed — transcript left on clipboard for manual paste")
+                return .manualRecoveryRequired
             }
-            return outcome
-        case .syntheticCommandV(let frontmostProcessIdentifier, _):
+            return .responderChainPaste
+        case .syntheticCommandV(let frontmostProcessIdentifier):
             guard let events = DictationPasteExecutor.makeSyntheticCommandVEvents(source: syntheticEventSource) else {
                 print("DictationController: CGEvent creation failed — transcript left on clipboard for manual paste")
-                return DictationPasteExecutor.syntheticCommandVPasteOutcome(createdEvents: false)
+                return .manualRecoveryRequired
             }
             guard DictationPasteExecutor.shouldPostSyntheticCommandV(
                 capturedFrontmostProcessIdentifier: frontmostProcessIdentifier,
@@ -159,7 +154,7 @@ final class DictationInsertionCoordinator {
                 isYENActive: appIsActiveProvider()
             ) else { return .manualRecoveryRequired }
             DictationPasteExecutor.postSyntheticCommandV(events)
-            return DictationPasteExecutor.syntheticCommandVPasteOutcome(createdEvents: true)
+            return .remoteCommandVPaste
         }
     }
 
@@ -177,7 +172,7 @@ final class DictationInsertionCoordinator {
                 )
             }
 
-            guard let responderWindow = responderWindowForInsertion(),
+            guard let responderWindow = responderWindowProvider(),
                   let firstResponder = responderWindow.firstResponder else {
                 return nil
             }
@@ -195,28 +190,11 @@ final class DictationInsertionCoordinator {
         guard let frontmostProcessIdentifier = frontmostApplicationPIDProvider() else {
             return nil
         }
-        if let focusedElement = frontmostApplicationFocusedElementProvider(frontmostProcessIdentifier) {
-            return CapturedInsertionTarget(
-                descriptor: .syntheticCommandV(
-                    frontmostProcessIdentifier: frontmostProcessIdentifier,
-                    focusFingerprint: Int(CFHash(focusedElement))
-                ),
-                surfaceReference: nil,
-                focusedElement: focusedElement
-            )
-        }
         return CapturedInsertionTarget(
-            descriptor: .syntheticCommandV(
-                frontmostProcessIdentifier: frontmostProcessIdentifier,
-                focusFingerprint: frontmostApplicationFocusFingerprintProvider(frontmostProcessIdentifier)
-            ),
+            descriptor: .syntheticCommandV(frontmostProcessIdentifier: frontmostProcessIdentifier),
             surfaceReference: nil,
-            focusedElement: nil
+            focusedElement: frontmostApplicationFocusedElementProvider(frontmostProcessIdentifier)
         )
-    }
-
-    private func responderWindowForInsertion() -> NSWindow? {
-        responderWindowProvider()
     }
 
     private func keyWindowFocusedSurfaceForInsertion(_ window: NSWindow) -> YEN.SurfaceView? {
@@ -230,28 +208,16 @@ final class DictationInsertionCoordinator {
 
     func isCapturedInsertionTargetValid(_ target: CapturedInsertionTarget) -> Bool {
         switch target.descriptor {
-        case .syntheticCommandV(let expectedPID, let expectedFingerprint):
+        case .syntheticCommandV(let expectedPID):
             guard !appIsActiveProvider(), frontmostApplicationPIDProvider() == expectedPID else { return false }
-            if let expectedFocusedElement = target.focusedElement {
-                guard let currentFocusedElement = frontmostApplicationFocusedElementProvider(expectedPID) else {
-                    return false
-                }
-                return CFEqual(expectedFocusedElement, currentFocusedElement)
-            }
-            guard let expectedFingerprint else { return true }
-            return frontmostApplicationFocusFingerprintProvider(expectedPID) == expectedFingerprint
-        case .terminalSurface, .responderChain:
-            let window = responderWindowForInsertion()
-            return DictationController.isCapturedInsertionTargetValid(
-                target.descriptor,
-                currentState: InsertionValidationState(
-                    isYENActive: appIsActiveProvider(),
-                    windowNumber: window?.windowNumber,
-                    firstResponderIdentifier: window?.firstResponder.map(ObjectIdentifier.init),
-                    frontmostProcessIdentifier: nil,
-                    frontmostFocusFingerprint: nil
-                )
-            )
+            guard let expectedElement = target.focusedElement else { return true }
+            guard let element = frontmostApplicationFocusedElementProvider(expectedPID) else { return false }
+            return CFEqual(expectedElement, element)
+        case .terminalSurface(let windowNumber, let responderIdentifier),
+             .responderChain(let windowNumber, let responderIdentifier):
+            guard appIsActiveProvider(), let window = responderWindowProvider() else { return false }
+            return window.windowNumber == windowNumber
+                && window.firstResponder.map(ObjectIdentifier.init) == responderIdentifier
         }
     }
 }

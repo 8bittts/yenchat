@@ -107,7 +107,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     typealias AppIsActiveProvider = @MainActor () -> Bool
     typealias FrontmostApplicationPIDProvider = @MainActor () -> pid_t?
     typealias FrontmostApplicationFocusedElementProvider = @MainActor (_ pid: pid_t) -> AXUIElement?
-    typealias FrontmostApplicationFocusFingerprintProvider = @MainActor (_ pid: pid_t) -> Int?
     typealias SecureEventInputProvider = @MainActor () -> Bool
     typealias BackgroundRecoveryReporter = @MainActor (_ title: String, _ body: String) -> Void
     typealias ForegroundRecoveryReporter = @MainActor (_ message: String) -> Void
@@ -162,24 +161,10 @@ final class DictationController: NSObject, NSMenuDelegate {
         case manualRecoveryRequired = "manual-recovery-required"
     }
 
-    enum InsertionTargetGate: Equatable {
-        case ready
-        case missingStableTarget
-        case invalidatedTarget
-    }
-
     enum CapturedInsertionTargetDescriptor: Equatable {
         case terminalSurface(windowNumber: Int, responderIdentifier: ObjectIdentifier)
         case responderChain(windowNumber: Int, responderIdentifier: ObjectIdentifier)
-        case syntheticCommandV(frontmostProcessIdentifier: pid_t, focusFingerprint: Int?)
-    }
-
-    struct InsertionValidationState: Equatable {
-        let isYENActive: Bool
-        let windowNumber: Int?
-        let firstResponderIdentifier: ObjectIdentifier?
-        let frontmostProcessIdentifier: pid_t?
-        let frontmostFocusFingerprint: Int?
+        case syntheticCommandV(frontmostProcessIdentifier: pid_t)
     }
 
     struct TranscriptInsertionDecision: Equatable {
@@ -424,7 +409,6 @@ final class DictationController: NSObject, NSMenuDelegate {
             NSWorkspace.shared.frontmostApplication?.processIdentifier
         },
         frontmostApplicationFocusedElementProvider: @escaping FrontmostApplicationFocusedElementProvider = DictationController.liveFrontmostApplicationFocusedElement,
-        frontmostApplicationFocusFingerprintProvider: @escaping FrontmostApplicationFocusFingerprintProvider = DictationController.liveFrontmostApplicationFocusFingerprint,
         secureEventInputProvider: @escaping SecureEventInputProvider = DictationController.liveSecureEventInputEnabled,
         backgroundRecoveryReporter: BackgroundRecoveryReporter? = nil,
         foregroundRecoveryReporter: ForegroundRecoveryReporter? = nil,
@@ -454,7 +438,6 @@ final class DictationController: NSObject, NSMenuDelegate {
             appIsActiveProvider: appIsActiveProvider,
             frontmostApplicationPIDProvider: frontmostApplicationPIDProvider,
             frontmostApplicationFocusedElementProvider: frontmostApplicationFocusedElementProvider,
-            frontmostApplicationFocusFingerprintProvider: frontmostApplicationFocusFingerprintProvider,
             secureEventInputProvider: secureEventInputProvider,
             syntheticEventSource: syntheticEventSource ?? CGEventSource(stateID: .privateState),
             pasteboard: pasteboard
@@ -1631,24 +1614,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         return max(0, (insertedAt - stopRequestedAt) * 1000)
     }
 
-    static func isCapturedInsertionTargetValid(
-        _ descriptor: CapturedInsertionTargetDescriptor,
-        currentState: InsertionValidationState
-    ) -> Bool {
-        switch descriptor {
-        case .terminalSurface(let windowNumber, let responderIdentifier),
-             .responderChain(let windowNumber, let responderIdentifier):
-            guard currentState.isYENActive else { return false }
-            guard currentState.windowNumber == windowNumber else { return false }
-            return currentState.firstResponderIdentifier == responderIdentifier
-        case .syntheticCommandV(let frontmostProcessIdentifier, let focusFingerprint):
-            guard !currentState.isYENActive else { return false }
-            guard currentState.frontmostProcessIdentifier == frontmostProcessIdentifier else { return false }
-            guard let focusFingerprint else { return true }
-            return currentState.frontmostFocusFingerprint == focusFingerprint
-        }
-    }
-
     static func translationSourceLocaleIdentifier(
         recognizerLocaleIdentifier: String?,
         fallbackLocaleIdentifier: String
@@ -1669,14 +1634,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         hasInsertionDecision
             ? "stop_completion_ready_for_insert"
             : "stop_completion_without_insert"
-    }
-
-    static func insertionTargetGate(
-        hasCapturedTarget: Bool,
-        isCapturedTargetValid: Bool
-    ) -> InsertionTargetGate {
-        guard hasCapturedTarget else { return .missingStableTarget }
-        return isCapturedTargetValid ? .ready : .invalidatedTarget
     }
 
     static func insertSessionEventName(
@@ -1950,13 +1907,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         guard result == .success, let focusedElement else { return nil }
         guard CFGetTypeID(focusedElement) == AXUIElementGetTypeID() else { return nil }
         return unsafeBitCast(focusedElement, to: AXUIElement.self)
-    }
-
-    private static func liveFrontmostApplicationFocusFingerprint(for pid: pid_t) -> Int? {
-        guard let focusedElement = liveFrontmostApplicationFocusedElement(for: pid) else {
-            return nil
-        }
-        return Int(CFHash(focusedElement))
     }
 
     private static func liveSecureEventInputEnabled() -> Bool {

@@ -207,7 +207,6 @@ private func makeHeadlessDictationController(
     appIsActiveProvider: @escaping DictationController.AppIsActiveProvider = { true },
     frontmostApplicationPIDProvider: @escaping DictationController.FrontmostApplicationPIDProvider = { nil },
     frontmostApplicationFocusedElementProvider: @escaping DictationController.FrontmostApplicationFocusedElementProvider = { _ in nil },
-    frontmostApplicationFocusFingerprintProvider: @escaping DictationController.FrontmostApplicationFocusFingerprintProvider = { _ in nil },
     secureEventInputProvider: @escaping @MainActor () -> Bool = { false },
     backgroundRecoveryReporter: DictationController.BackgroundRecoveryReporter? = nil,
     foregroundRecoveryReporter: DictationController.ForegroundRecoveryReporter? = nil,
@@ -227,7 +226,6 @@ private func makeHeadlessDictationController(
         appIsActiveProvider: appIsActiveProvider,
         frontmostApplicationPIDProvider: frontmostApplicationPIDProvider,
         frontmostApplicationFocusedElementProvider: frontmostApplicationFocusedElementProvider,
-        frontmostApplicationFocusFingerprintProvider: frontmostApplicationFocusFingerprintProvider,
         secureEventInputProvider: secureEventInputProvider,
         backgroundRecoveryReporter: backgroundRecoveryReporter,
         foregroundRecoveryReporter: foregroundRecoveryReporter,
@@ -1138,33 +1136,6 @@ struct DictationPermissionStateTests {
         #expect(pasteboard.string(forType: .string) == expected)
     }
 
-    @Test func pasteExecutionContractsFailClosedToManualRecovery() {
-        #expect(
-            DictationPasteExecutor.terminalSurfacePasteOutcome(surfaceAvailable: true)
-            == .directSurfacePaste
-        )
-        #expect(
-            DictationPasteExecutor.terminalSurfacePasteOutcome(surfaceAvailable: false)
-            == .manualRecoveryRequired
-        )
-        #expect(
-            DictationPasteExecutor.responderChainPasteOutcome(didPaste: true)
-            == .responderChainPaste
-        )
-        #expect(
-            DictationPasteExecutor.responderChainPasteOutcome(didPaste: false)
-            == .manualRecoveryRequired
-        )
-        #expect(
-            DictationPasteExecutor.syntheticCommandVPasteOutcome(createdEvents: true)
-            == .remoteCommandVPaste
-        )
-        #expect(
-            DictationPasteExecutor.syntheticCommandVPasteOutcome(createdEvents: false)
-            == .manualRecoveryRequired
-        )
-    }
-
     @Test func secureInputSkipsPasteboardWriteAndReportsRecovery() async {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
@@ -1185,7 +1156,6 @@ struct DictationPermissionStateTests {
             hotkeyPressed: { false },
             appIsActiveProvider: { false },
             frontmostApplicationPIDProvider: { 42 },
-            frontmostApplicationFocusFingerprintProvider: { _ in 100 },
             secureEventInputProvider: { true },
             backgroundRecoveryReporter: { title, body in
                 notices.append((title, body))
@@ -1239,118 +1209,71 @@ struct DictationPermissionStateTests {
         )
     }
 
-    @Test func capturedLocalInsertionTargetRequiresSameWindowAndResponder() {
-        let responder = NSObject()
-        let otherResponder = NSObject()
-        let descriptor = DictationController.CapturedInsertionTargetDescriptor.responderChain(
-            windowNumber: 7,
-            responderIdentifier: ObjectIdentifier(responder)
-        )
+    /// The app, window and field that an insertion finds when it asks.
+    @MainActor private final class Focus {
+        var isYENActive = true
+        var window: NSWindow?
+        var frontmostPID: pid_t?
 
-        #expect(
-            DictationController.isCapturedInsertionTargetValid(
-                descriptor,
-                currentState: DictationController.InsertionValidationState(
-                    isYENActive: true,
-                    windowNumber: 7,
-                    firstResponderIdentifier: ObjectIdentifier(responder),
-                    frontmostProcessIdentifier: nil,
-                    frontmostFocusFingerprint: nil
-                )
-            ) == true
-        )
-        #expect(
-            DictationController.isCapturedInsertionTargetValid(
-                descriptor,
-                currentState: DictationController.InsertionValidationState(
-                    isYENActive: true,
-                    windowNumber: 8,
-                    firstResponderIdentifier: ObjectIdentifier(responder),
-                    frontmostProcessIdentifier: nil,
-                    frontmostFocusFingerprint: nil
-                )
-            ) == false
-        )
-        #expect(
-            DictationController.isCapturedInsertionTargetValid(
-                descriptor,
-                currentState: DictationController.InsertionValidationState(
-                    isYENActive: true,
-                    windowNumber: 7,
-                    firstResponderIdentifier: ObjectIdentifier(otherResponder),
-                    frontmostProcessIdentifier: nil,
-                    frontmostFocusFingerprint: nil
-                )
-            ) == false
-        )
-        #expect(
-            DictationController.isCapturedInsertionTargetValid(
-                descriptor,
-                currentState: DictationController.InsertionValidationState(
-                    isYENActive: false,
-                    windowNumber: 7,
-                    firstResponderIdentifier: ObjectIdentifier(responder),
-                    frontmostProcessIdentifier: 42,
-                    frontmostFocusFingerprint: nil
-                )
-            ) == false
-        )
+        func makeInsertion() -> DictationInsertionCoordinator {
+            DictationInsertionCoordinator(
+                clipboardRestoreScheduler: DictationClipboardRestoreScheduler { _, _ in },
+                transcriptInserter: nil,
+                appIsActiveProvider: { self.isYENActive },
+                frontmostApplicationPIDProvider: { self.frontmostPID },
+                frontmostApplicationFocusedElementProvider: { _ in nil },
+                secureEventInputProvider: { false },
+                syntheticEventSource: nil,
+                pasteboard: .withUniqueName(),
+                responderWindowProvider: { self.window }
+            )
+        }
     }
 
-    @Test func capturedRemoteInsertionTargetRequiresSameFrontmostProcess() {
-        let descriptor = DictationController.CapturedInsertionTargetDescriptor.syntheticCommandV(
-            frontmostProcessIdentifier: 42,
-            focusFingerprint: 100
-        )
+    @Test func capturedLocalInsertionTargetRequiresSameWindowAndResponder() throws {
+        func makeWindow() -> (window: NSWindow, field: NSTextView) {
+            let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            let field = NSTextView()
+            window.contentView = field
+            window.makeFirstResponder(field)
+            return (window, field)
+        }
+        let (window, field) = makeWindow()
+        let other = makeWindow()
+        let focus = Focus()
+        focus.window = window
+        let insertion = focus.makeInsertion()
+        let target = try #require(insertion.captureInsertionTarget())
+        #expect(insertion.isCapturedInsertionTargetValid(target))
 
-        #expect(
-            DictationController.isCapturedInsertionTargetValid(
-                descriptor,
-                currentState: DictationController.InsertionValidationState(
-                    isYENActive: false,
-                    windowNumber: nil,
-                    firstResponderIdentifier: nil,
-                    frontmostProcessIdentifier: 42,
-                    frontmostFocusFingerprint: 100
-                )
-            ) == true
-        )
-        #expect(
-            DictationController.isCapturedInsertionTargetValid(
-                descriptor,
-                currentState: DictationController.InsertionValidationState(
-                    isYENActive: false,
-                    windowNumber: nil,
-                    firstResponderIdentifier: nil,
-                    frontmostProcessIdentifier: 42,
-                    frontmostFocusFingerprint: 101
-                )
-            ) == false
-        )
-        #expect(
-            DictationController.isCapturedInsertionTargetValid(
-                descriptor,
-                currentState: DictationController.InsertionValidationState(
-                    isYENActive: false,
-                    windowNumber: nil,
-                    firstResponderIdentifier: nil,
-                    frontmostProcessIdentifier: 7,
-                    frontmostFocusFingerprint: 100
-                )
-            ) == false
-        )
-        #expect(
-            DictationController.isCapturedInsertionTargetValid(
-                descriptor,
-                currentState: DictationController.InsertionValidationState(
-                    isYENActive: true,
-                    windowNumber: 3,
-                    firstResponderIdentifier: nil,
-                    frontmostProcessIdentifier: 42,
-                    frontmostFocusFingerprint: 100
-                )
-            ) == false
-        )
+        focus.window = other.window
+        #expect(!insertion.isCapturedInsertionTargetValid(target))
+        focus.window = window
+
+        #expect(window.makeFirstResponder(nil))
+        #expect(!insertion.isCapturedInsertionTargetValid(target))
+        #expect(window.makeFirstResponder(field))
+        #expect(insertion.isCapturedInsertionTargetValid(target))
+
+        focus.isYENActive = false
+        #expect(!insertion.isCapturedInsertionTargetValid(target))
+    }
+
+    @Test func capturedRemoteInsertionTargetRequiresSameFrontmostProcess() throws {
+        let focus = Focus()
+        focus.isYENActive = false
+        focus.frontmostPID = 42
+        let insertion = focus.makeInsertion()
+        let target = try #require(insertion.captureInsertionTarget())
+        #expect(insertion.isCapturedInsertionTargetValid(target))
+
+        focus.frontmostPID = 7
+        #expect(!insertion.isCapturedInsertionTargetValid(target))
+        focus.frontmostPID = 42
+
+        focus.isYENActive = true
+        #expect(!insertion.isCapturedInsertionTargetValid(target))
     }
 
     @Test func syntheticCommandVPrePostGateRequiresSameFrontmostProcessAtPostTime() {
@@ -1387,13 +1310,11 @@ struct DictationPermissionStateTests {
     @Test func stopRequestCapturesRemoteInsertionTargetAtHotkeyReleaseTime() {
         let recognizer = FakeDictationRecognizer()
         var frontmostPID: pid_t? = 42
-        var focusFingerprint: Int? = 100
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { false },
             appIsActiveProvider: { false },
-            frontmostApplicationPIDProvider: { frontmostPID },
-            frontmostApplicationFocusFingerprintProvider: { _ in focusFingerprint }
+            frontmostApplicationPIDProvider: { frontmostPID }
         )
 
         controller.handleHotkeyDown()
@@ -1402,14 +1323,13 @@ struct DictationPermissionStateTests {
         controller.handleHotkeyUp()
         #expect(
             controller.testingPendingInsertionTargetDescriptor
-                == .syntheticCommandV(frontmostProcessIdentifier: 42, focusFingerprint: 100)
+                == .syntheticCommandV(frontmostProcessIdentifier: 42)
         )
 
         frontmostPID = 99
-        focusFingerprint = 200
         #expect(
             controller.testingPendingInsertionTargetDescriptor
-                == .syntheticCommandV(frontmostProcessIdentifier: 42, focusFingerprint: 100)
+                == .syntheticCommandV(frontmostProcessIdentifier: 42)
         )
     }
 
@@ -1421,8 +1341,7 @@ struct DictationPermissionStateTests {
             hotkeyPressed: { false },
             appIsActiveProvider: { false },
             frontmostApplicationPIDProvider: { frontmostPID },
-            frontmostApplicationFocusedElementProvider: { _ in nil },
-            frontmostApplicationFocusFingerprintProvider: { _ in nil }
+            frontmostApplicationFocusedElementProvider: { _ in nil }
         )
 
         controller.handleHotkeyDown()
@@ -1462,7 +1381,6 @@ struct DictationPermissionStateTests {
             appIsActiveProvider: { true },
             frontmostApplicationPIDProvider: { nil },
             frontmostApplicationFocusedElementProvider: { _ in nil },
-            frontmostApplicationFocusFingerprintProvider: { _ in nil },
             secureEventInputProvider: { false },
             syntheticEventSource: nil,
             pasteboard: pasteboard,
@@ -1513,7 +1431,6 @@ struct DictationPermissionStateTests {
             appIsActiveProvider: { true },
             frontmostApplicationPIDProvider: { nil },
             frontmostApplicationFocusedElementProvider: { _ in nil },
-            frontmostApplicationFocusFingerprintProvider: { _ in nil },
             secureEventInputProvider: { false },
             syntheticEventSource: nil,
             pasteboard: pasteboard,
@@ -1566,7 +1483,6 @@ struct DictationPermissionStateTests {
             appIsActiveProvider: { false },
             frontmostApplicationPIDProvider: { pid },
             frontmostApplicationFocusedElementProvider: { _ in nil },
-            frontmostApplicationFocusFingerprintProvider: { _ in nil },
             secureEventInputProvider: { false },
             syntheticEventSource: nil,
             pasteboard: pasteboard
@@ -1590,18 +1506,12 @@ struct DictationPermissionStateTests {
     @Test func remoteInsertionValidationUsesFocusedElementEqualityWhenAvailable() {
         let recognizer = FakeDictationRecognizer()
         var currentFocusedElement: AXUIElement? = AXUIElementCreateApplication(42)
-        var focusFingerprint: Int? = 100
-        var fingerprintReads = 0
         let controller = makeHeadlessDictationController(
             recognizer: recognizer,
             hotkeyPressed: { false },
             appIsActiveProvider: { false },
             frontmostApplicationPIDProvider: { 42 },
-            frontmostApplicationFocusedElementProvider: { _ in currentFocusedElement },
-            frontmostApplicationFocusFingerprintProvider: { _ in
-                fingerprintReads += 1
-                return focusFingerprint
-            }
+            frontmostApplicationFocusedElementProvider: { _ in currentFocusedElement }
         )
 
         controller.handleHotkeyDown()
@@ -1610,16 +1520,13 @@ struct DictationPermissionStateTests {
         controller.handleHotkeyUp()
         #expect(controller.testingPendingInsertionTargetHasFocusedElement == true)
 
-        focusFingerprint = 999
         #expect(controller.testingValidatePendingInsertionTarget() == true)
 
         currentFocusedElement = AXUIElementCreateApplication(99)
         #expect(controller.testingValidatePendingInsertionTarget() == false)
 
         currentFocusedElement = nil
-        focusFingerprint = 100
         #expect(controller.testingValidatePendingInsertionTarget() == false)
-        #expect(fingerprintReads == 0)
     }
 
     /// Dictation refuses to start in a locale that this check rejects. macOS serves a

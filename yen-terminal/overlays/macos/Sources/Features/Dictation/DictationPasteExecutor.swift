@@ -7,24 +7,6 @@ struct DictationPasteExecutor {
         let keyUp: CGEvent
     }
 
-    static func terminalSurfacePasteOutcome(
-        surfaceAvailable: Bool
-    ) -> DictationController.InsertionOutcome {
-        surfaceAvailable ? .directSurfacePaste : .manualRecoveryRequired
-    }
-
-    static func responderChainPasteOutcome(
-        didPaste: Bool
-    ) -> DictationController.InsertionOutcome {
-        didPaste ? .responderChainPaste : .manualRecoveryRequired
-    }
-
-    static func syntheticCommandVPasteOutcome(
-        createdEvents: Bool
-    ) -> DictationController.InsertionOutcome {
-        createdEvents ? .remoteCommandVPaste : .manualRecoveryRequired
-    }
-
     static func makeSyntheticCommandVEvents(
         source: CGEventSource?,
         virtualKey: CGKeyCode = 0x09
