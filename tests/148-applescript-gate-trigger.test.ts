@@ -1,5 +1,5 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
 	chmodSync,
 	existsSync,
@@ -246,6 +246,7 @@ describe("AppleScript gate trigger baseline", () => {
  */
 describe("the AppleScript verifier leaves the user's settings as they were", () => {
 	const VERIFIER = "scripts/manual/15-verify-applescript.sh";
+	const EXECUTABLE = `yen-stand-in-${process.pid}`;
 	const FILES = [
 		".config/yen/config.yen",
 		"Library/Application Support/com.yenchat.yen/config.yen",
@@ -254,7 +255,8 @@ describe("the AppleScript verifier leaves the user's settings as they were", () 
 	function verify(
 		settings: (string | null)[],
 		osascript: string,
-		prepare?: (home: string) => void,
+		prepare?: (home: string, app: string) => void,
+		identifier = "com.yenchat.yen",
 	) {
 		const dir = mkdtempSync(join(tmpdir(), "yen-applescript-settings-"));
 		try {
@@ -281,7 +283,7 @@ describe("the AppleScript verifier leaves the user's settings as they were", () 
 			);
 			writeFileSync(
 				join(app, "Contents/Info.plist"),
-				`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>yen-stand-in-${process.pid}</string><key>CFBundleIdentifier</key><string>com.example.stand-in</string></dict></plist>`,
+				`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>${EXECUTABLE}</string><key>CFBundleIdentifier</key><string>${identifier}</string></dict></plist>`,
 			);
 			writeFileSync(
 				stub,
@@ -294,7 +296,7 @@ describe("the AppleScript verifier leaves the user's settings as they were", () 
 				mkdirSync(join(home, file, ".."), { recursive: true });
 				writeFileSync(join(home, file), body);
 			}
-			prepare?.(home);
+			prepare?.(home, app);
 			const r = spawnSync("/bin/bash", [join(dir, VERIFIER), "--app", app], {
 				cwd: dir,
 				encoding: "utf8",
@@ -353,5 +355,47 @@ describe("the AppleScript verifier leaves the user's settings as they were", () 
 		expect(r.settings).toEqual(BOTH);
 		expect(r.status).not.toBe(0);
 		expect(r.calls).toBe("");
+	});
+
+	// The user's own YEN may run beside a verify copy, and a copy reads only the
+	// file in the folder of its own identifier.
+	test("for a verify copy, it writes the copy's file and not the user's", () => {
+		const identifier = "com.yenchat.yenverify";
+		const own = `Library/Application Support/${identifier}/config.yen`;
+		const r = verify(
+			BOTH,
+			[...FILES, own]
+				.map(
+					(file) => `echo "$(head -1 "$HOME/${file}")" >> "$TMPDIR/../calls"`,
+				)
+				.concat("exit 1")
+				.join("\n"),
+			undefined,
+			identifier,
+		);
+		expect(r.calls.split("\n").slice(1, 4)).toEqual([
+			"font-size = 14",
+			"theme = YEN",
+			"macos-applescript = true",
+		]);
+		expect(r.settings).toEqual(BOTH);
+	});
+
+	test("refuses while the app it checks is already running", () => {
+		let running: ReturnType<typeof spawn> | undefined;
+		try {
+			const r = verify(BOTH, "exit 1", (_home, app) => {
+				const program = join(app, "Contents/MacOS", EXECUTABLE);
+				mkdirSync(join(program, ".."));
+				writeFileSync(program, "read -r _\n");
+				running = spawn("/bin/bash", [program]);
+			});
+			expect(r.output).toContain(`PID ${running?.pid} `);
+			expect(r.status).toBe(1);
+			expect(r.calls).toBe("");
+			expect(r.settings).toEqual(BOTH);
+		} finally {
+			running?.kill();
+		}
 	});
 });
