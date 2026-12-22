@@ -438,6 +438,23 @@ test("the sshd of the test takes nothing from the account's own ssh folder", asy
 	expect(setting("SetEnv")).toBe(`HOME=${home}/p`);
 });
 
+test("the other Mac's CLI sees only the sessions of the fixture, whatever home a login gives", async () => {
+	const home = mkdtempSync(join(scratch, "peer-"));
+	const bundle = join(home, "YENVerify.app");
+	const bin = "Contents/Resources/bin/yen";
+	mkdirSync(join(bundle, "Contents/Resources/bin"), { recursive: true });
+	writeFileSync(join(bundle, bin), '#!/bin/bash\necho "$HOME $*"\n', {
+		mode: 0o755,
+	});
+	const peer = new Peer({ home, bundle } as unknown as Copy);
+	await peer.make("loop");
+	const { stdout } = Bun.spawnSync(
+		[join(home, "p/Applications/YEN.app", bin), "sessions", "list"],
+		{ env: { HOME: join(home, "account") } },
+	);
+	expect(stdout.toString().trim()).toBe(`${home}/p sessions list`);
+});
+
 test("a link that is cut ends the sshd and what it serves, once", async () => {
 	const home = mkdtempSync(join(scratch, "peer-"));
 	let sshd = 0;
