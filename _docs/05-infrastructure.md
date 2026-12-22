@@ -142,18 +142,23 @@ Sign bottom-up: vendored binaries, then every nested Sparkle binary, `.app` and 
 Never use `--deep`, which re-signs nested code with the wrong entitlements.
 Without `--entitlements` on the main app, the microphone and speech prompts never appear.
 
-`finalize-build.sh` then verifies that the 4 entitlements of `YEN.entitlements` are embedded, and that every Mach-O found with BSD `find -perm +111` (never GNU `/111`) has a Developer ID signature with the right team.
+`finalize-build.sh` then verifies that the app has exactly the 4 entitlements of `YEN.entitlements`, and that every Mach-O found with BSD `find -perm +111` (never GNU `/111`) has a Developer ID signature with the right team.
 That scan misses dylibs without the executable bit; add any such file to the signing loop explicitly.
 It also asserts `REPO_ROOT` is the repo root before packaging.
 
 **An app from a candidate pack.** `finalize-build.sh --app <YEN.app> --commit <commit>` signs and packages an app that was built and tested earlier, in place of the host build.
-The pack's `YEN-candidate-dSYMs.tar` lies beside the app, and `rebuild/build/candidate/pack.json` names that archive and the commit.
+The pack's `YEN-candidate-dSYMs.tar` lies beside the app, and `rebuild/build/candidate/pack.json` names that archive, the commit and the manifest of the app.
+An app with another file or another byte is refused before it is signed; unpack the candidate again for a second run.
 Give `05-detect-failures.sh` the same 2 options, because without them it reads the host build of `HEAD`.
 
 **Release files without a release.** `finalize-build.sh … --no-upload <folder>` signs, notarizes and staples as a release does, and writes the image, its checksum, `version.json`, `version.sig`, `appcast.xml` and the deltas to a new or empty folder.
 It skips the upload phase, `ensure_github_release` and `upload_github_release_asset_retry` refuse to run, and `public/stable` stays as it is.
 It still reads the past images from GitHub for the deltas.
 Its last line is `RAN|finalize-build|uploaded=no files=<n> sha256=<image> folder=<folder>`, and the feed already names the GitHub addresses of the version (`tests/549-finalize-no-upload.test.ts`).
+
+**Publish the files that were rehearsed.** `finalize-build.sh --app <the signed YEN.app> --commit <commit> --publish <folder>` uploads the files of a `--no-upload` folder and signs or makes nothing again, so the published image has the digest that the rehearsal judged.
+It copies the folder, runs `05-detect-failures.sh --app … --commit … --release-dir <copy>` on the copy, uploads the copy, and moves it to `public/stable`; the folder stays as it was (`tests/552-publish-rehearsed-release.test.ts`).
+Its last receipt is `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, as in a run that makes its files.
 
 **Before the first signature.** The upload comes before `05-detect-failures.sh`, so the finalizer's first phase refuses an app that must not ship.
 It requires the expected commit, version, build number and macOS floor, each path of `scripts/lib/bundle-required-resources.txt`, no file outside `scripts/lib/bundle-entries.txt`, the vendored tools and Sparkle that `12-verify-vendor-audit.sh` pins, and the public key of the signing key in the keychain.
@@ -379,7 +384,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 Every desktop release is a GitHub Release on the public `8bittts/yenchat` repository, tagged `v<version>` (for example `v2.000`).
 `scripts/lib/release-constants.sh` owns the repository and the URL shape, and `lib/release-host.ts` mirrors it for the `/download` allowlist.
 The release holds `yen-<v>.dmg`, `yen-<v>.dmg.sha256`, and that release's Sparkle deltas; nothing is pruned, because older DMGs are the delta sources.
-`finalize-build.sh` creates the release when it is missing, with its tag on the default branch tip, and uploads with `gh release upload --clobber`, retrying only network and server errors.
+`finalize-build.sh` creates the release when it is missing, with its tag on the commit the app was built from, which must be on GitHub before the run, and uploads with `gh release upload --clobber`, retrying only network and server errors.
 It then verifies the public URL and the byte size of each asset, following GitHub's redirect to its asset host.
 The status probe retries up to `YEN_RELEASE_URL_VERIFY_ATTEMPTS` times (default 18, `YEN_RELEASE_URL_VERIFY_DELAY_SECONDS` apart, default 10, so about three minutes), because the asset host can answer 404 for a short time after an upload, then fails closed.
 A private repository would make every download and update fail, so the release-target preflight rejects one.
@@ -405,7 +410,8 @@ Sparkle may emit multiple items when the minimum macOS version changes.
 Select only the item matching the target build and copy its signed patches into the release directory.
 To exercise installation mechanics, run `bash scripts/manual/17-verify-sparkle-delta-dryrun.sh <new-version> <old-version>`.
 It applies a generated delta to a disposable copy from two published DMGs and verifies the result without launching either app.
-`appcast.xml` generation fails closed on an invalid `minOS`, and `05-detect-failures.sh` verifies `sparkle:edSignature` against the DMG.
+`appcast.xml` generation fails closed on an invalid `minOS`, and `scripts/release/check-feed.ts` judges the feed as an installed YEN does: one item, its version and minimum system, and the GitHub address, length and signature of the image and of each delta.
+The finalizer runs it before the upload and `05-detect-failures.sh` runs it again; `--release-dir <folder>` makes that gate read another folder than `public/stable` (`tests/551-release-feed-judge.test.ts`).
 
 Release notes are a required release step owned by `_docs/10-gtm.md` → Release Notes.
 
@@ -415,9 +421,9 @@ Release notes are a required release step owned by `_docs/10-gtm.md` → Release
 `scripts/lib/version-utils.sh` alone derives `CFBundleVersion`, `sparkle:version`, the DMG and checksum file names; never strip dots by hand.
 Non-shell mirrors such as `lib/version.ts` must fail closed on an invalid version and stay under runtime parity tests.
 `02-sync-versions.sh` writes `package.json`, `yen-app/YEN.xcodeproj/project.pbxproj` and `rebuild/tracked/project-model.json`, from which that project is written.
-`07-stage-release.sh` stages the 3 files for the release commit.
+`07-stage-release.sh` stages the 3 files for the release commit, and refuses a version whose image GitHub does not serve.
 `finalize-build.sh` writes `version.sig`, an Ed25519 signature over `version.json` made with the Sparkle key.
-When its in-process check of that signature cannot confirm the round trip, it prints `DEFERRED` and `05-detect-failures.sh` decides in a clean process, so never publish before that gate passes.
+A signature that does not verify against the key of the app stops the run before the upload.
 The homepage and `yen version` read `version.json` at build or run time and need no sync.
 The shell's `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the engine's build version ([12-commands.md](12-commands.md#shell-integration)).
 

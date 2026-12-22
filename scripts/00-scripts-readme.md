@@ -32,6 +32,8 @@ Run repo scripts by absolute path; never rely on `cd`.
 | `gen-third-party-notices.ts`                   | Writes the notice of the engine's libraries, fonts and third-party files, and of Sparkle; run it when `tests/171` reports a changed pin                                                                             |
 | `gen-tool-library-notices.ts`                  | Writes the notice of the libraries inside the vendored yazi and zmx binaries from their pinned sources; run it after a vendor update moved either pin                                                               |
 | `release/macho-code.py`                        | Digest of a Mach-O file without its signature, and Sparkle's executables against their pins, for `12`                                                                                                               |
+| `release/check-feed.ts`                        | Judges the feed of a release folder as an installed YEN does, for the finalizer and `05`                                                                                                                            |
+| `release/check-packed-app.ts`                  | The app to sign has the manifest that `pack.json` names                                                                                                                                                             |
 | `release/scan-text.py`                         | Upstream name in app files that are not Mach-O, against `release/text-allowances.json`, for `13`                                                                                                                    |
 | `40-vendor-parity-snapshot.sh`                 | No-write parity harness around `14-vendor.sh --check` (`--baseline <path>`, then `--verify <path>`)                                                                                                                 |
 | `41-lint-swift-view-modifiers.sh`              | Fails on a SwiftUI modifier missing its leading dot                                                                                                                                                                 |
@@ -85,7 +87,7 @@ The regression unit runs `tests/35`, `45` and `259` plus the guardrail suites.
 
 ### `05-detect-failures.sh`
 
-Post-build checks in seven categories; `--app <YEN.app> --commit <commit>` checks an app that `finalize-build.sh --app` signed:
+Post-build checks in seven categories; `--app <YEN.app> --commit <commit>` checks an app that `finalize-build.sh --app` signed, and `--release-dir <folder>` the files that `--no-upload` made:
 
 1. Artifacts: main binary architecture and macOS floor, arm64-only bundled binaries, plist keys, bundled CLI, DMG and checksum, signed metadata, shell integration; DMG URL and SHA-256 parity, `hdiutil verify`, `spctl` and `stapler validate`.
    The built binary must resolve `copy-on-select = true` to `both`, and the bundle must hold every tracked license notice unchanged.

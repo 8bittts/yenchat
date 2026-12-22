@@ -348,7 +348,7 @@ Contracts the receipts do not cover by themselves:
 | `scripts/lib/verify-decomposed-paths.py` | The signing phase stops before the first signature on a composed path name, an unreadable folder or an empty scan | `tests/248`, `tests/249` |
 | `scripts/lib/bundle-required-resources.sh` | The first phase of `finalize-build.sh`, and `05`, fail when a path in `bundle-required-resources.txt` is missing or a listed folder holds fewer files than its minimum, and on an empty or malformed list | `tests/218`, `tests/546` |
 | `scripts/lib/third-party-notices.sh` | Fails when it finds no vendor baseline or no tracked notice, and when a notice is missing, empty or altered in the bundle. Fails on a library inside a vendored tool that has no license text, a library list that is empty or not for the vendored pin, and a crate in the shipped binary that is not listed | `tests/171`, `tests/610` |
-| Appcast | `sparkle:edSignature` is verified against the DMG; a missing `Sparkle.framework` fails | `tests/123` |
+| Appcast | `scripts/release/check-feed.ts` fails on another item count, version, minimum system, address or length, and on a signature of the image or a delta that is not by the key of the app; a missing `Sparkle.framework` fails | `tests/551`, `tests/123` |
 | `prepare-engine.sh` | Ends with `Engine patches: N applied, M already in place` and `Engine prepared`; `build-release.sh` fails if either line is absent | `tests/475`, `tests/123` |
 | Source-built no-op | `vendor-binary.sh` prints `Output digest revalidated against baseline pin` before `Already current` | `tests/119` |
 | `verify-audit-layers.sh` | Requires the audit log and one finding per required layer | `tests/119`, `tests/120` |

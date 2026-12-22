@@ -217,6 +217,8 @@ hdiutil detach <the mounted folder>
   It fails unless every file, every file mode and all code outside the signatures equal the copy that the gates judged and the guest runs, and every signature has a secure timestamp (`tests/608`).
 - `finalize-build.sh` uploads to GitHub in its last phase; `--no-upload <folder>` makes the same files in a folder and never reaches GitHub ([05-infrastructure.md](05-infrastructure.md#signing-and-notarization)).
   `125 --release <files>` then judges those files as an installed YEN will ([Update rehearsal](#update-rehearsal)).
+- The release publishes these files unchanged: `finalize-build.sh --app <release>/YEN.app --commit <the candidate's commit> --publish <files>`.
+  A second signed image has another digest, and every guest record names the first.
 - No tool in `scripts/rebuild/` asks Apple to notarize; only `finalize-build-phases/04-dmg.sh` does.
 - The phase that makes the image opens a Finder window on the Mac.
 

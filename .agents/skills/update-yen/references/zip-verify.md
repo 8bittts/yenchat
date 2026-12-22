@@ -30,7 +30,7 @@ Never type the forced invocation by hand after Step 4 recorded `RAN|xcode-regres
 bash $HOME/Documents/yenchat/scripts/05-detect-failures.sh
 ```
 
-When `finalize-build.sh` signed an app with `--app` and `--commit`, give this script the same 2 options.
+When `finalize-build.sh` signed an app with `--app` and `--commit`, give this script the same 2 options, and `--release-dir <folder>` for a folder that `--no-upload` made.
 
 7 verification categories:
 1. **Build Artifacts** — app exists, the main binary meets the architecture and macOS floor, the CLI and bundled tools exist and are arm64-only, static config/flavors are valid, shell integration is present, legacy upstream-named shell/theme files are absent, release DMG/checksum/appcast/version signature exist, and DMG contract/trust/layout gates pass.
