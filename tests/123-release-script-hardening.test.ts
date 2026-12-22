@@ -85,7 +85,7 @@ describe("release script hardening", () => {
 	test("in-app docs branding rejects lineage while public plaintext may credit Ghostty", () => {
 		const script = readFileSync(brandingVerifyPath, "utf8");
 		const start = script.indexOf("LINEAGE_PATTERN=");
-		const end = script.indexOf("# Check 9:", start);
+		const end = script.indexOf("# Check 11:", start);
 		expect(start).toBeGreaterThan(0);
 		expect(end).toBeGreaterThan(start);
 		const root = mkdtempSync(join(tmpdir(), "yen-doc-branding-"));
@@ -129,12 +129,9 @@ exit "$ISSUES"
 	test("native component selection follows extracted overlay implementation and data", () => {
 		const helper = join(repoRoot, "scripts/lib/native-component-paths.sh");
 		for (const path of [
-			"yen-terminal/apply-overlays.sh",
-			"scripts/lib/overlay-phases/02-renames.sh",
-			"scripts/lib/overlay-data/retired-paths.tsv",
-			"scripts/lib/overlay-branding.sh",
-			"scripts/lib/patches/shift-enter.new",
-			"scripts/lib/patch-file.py",
+			"yen-terminal/prepare-engine.sh",
+			"scripts/lib/engine-prep/patch-plan.json",
+			"scripts/lib/engine-prep/patches/default-keybinds.new",
 		]) {
 			const result = spawnSync("bash", [
 				"-c",
@@ -694,15 +691,11 @@ describe("branding gate upstream-path coverage", () => {
 		] as const)
 			for (const m of readFileSync(join(repoRoot, file), "utf8").matchAll(name))
 				referenced.add(`../yen-app/${m[1]}`);
-		// An entry may also guard an overlay step: one that renames, rewrites or
-		// patches a file only when it exists relies on the manifest to fail the
-		// release when it is absent.
-		const steps = [
-			...new Bun.Glob("scripts/lib/overlay-**/*.sh").scanSync(repoRoot),
-			...new Bun.Glob("scripts/lib/overlay-*.sh").scanSync(repoRoot),
-		];
-		expect(steps.length).toBeGreaterThan(8);
-		const overlay = steps
+		// An entry may also be a file the engine preparation renames or patches.
+		const overlay = [
+			"yen-terminal/prepare-engine.sh",
+			"scripts/lib/engine-prep/patch-plan.json",
+		]
 			.map((f) => readFileSync(join(repoRoot, f), "utf8"))
 			.join("\n");
 		const names = new Set(overlay.split(/[\s"'/|]+/));

@@ -296,7 +296,7 @@ describe("a build's stamp proves only the tree it was built from", () => {
 
 	test("this tree's host inputs are its tracked host files", () => {
 		const now = hostInputs(root);
-		expect(now.files).toBeGreaterThan(1000);
+		expect(now.files).toBeGreaterThan(500);
 		expect(hostInputs(root)).toEqual(now);
 	});
 

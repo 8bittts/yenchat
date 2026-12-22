@@ -44,7 +44,7 @@ beforeAll(() => {
 		"yen-app/inherited/macos/YEN.entitlements",
 		"yen-cli",
 		"yen-terminal/customizations",
-		"yen-terminal/apply-overlays.sh",
+		"yen-terminal/prepare-engine.sh",
 		...readdirSync(join(repoRoot, "yen-terminal"))
 			.filter((name) => name.endsWith("-baseline"))
 			.map((name) => `yen-terminal/${name}`),
@@ -230,7 +230,7 @@ describe("the Swift source lints", () => {
 		tree = mkdtempSync(join(tmpdir(), "yen-swift-lints-"));
 		for (const path of [
 			"scripts",
-			"yen-terminal/apply-overlays.sh",
+			"yen-terminal/prepare-engine.sh",
 			...HOST_SOURCES,
 		]) {
 			mkdirSync(dirname(join(tree, path)), { recursive: true });

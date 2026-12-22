@@ -16,10 +16,10 @@ const gateScript = join(
 	repoRoot,
 	"scripts/42-lint-overlay-recurrence-gates.sh",
 );
-const applyOverlaysPath = join(repoRoot, "yen-terminal/apply-overlays.sh");
+const engineDriverPath = join(repoRoot, "yen-terminal/prepare-engine.sh");
 const heredocInventoryPath = join(
 	repoRoot,
-	"scripts/lib/overlay-recurrence-allowlist/apply-overlays-python-heredocs.txt",
+	"scripts/lib/overlay-recurrence-allowlist/prepare-engine-python-heredocs.txt",
 );
 const componentVerifyPath = join(repoRoot, "scripts/03-verify-components.sh");
 const nativeSmokePath = join(repoRoot, "scripts/native/01-macos-smoke.sh");
@@ -63,7 +63,7 @@ function writeAllowlistFixture(root: string, files: Record<string, string>) {
 	const allowlistDir = join(root, "allowlists");
 	mkdirSync(allowlistDir, { recursive: true });
 	writeFileSync(
-		join(allowlistDir, "apply-overlays-python-heredocs.txt"),
+		join(allowlistDir, "prepare-engine-python-heredocs.txt"),
 		readFileSync(heredocInventoryPath, "utf8"),
 		"utf8",
 	);
@@ -93,12 +93,12 @@ describe("overlay recurrence gates", () => {
 		);
 	});
 
-	test("component verification scans apply-overlays for macOS Bash compatibility", () => {
+	test("component verification scans prepare-engine for macOS Bash compatibility", () => {
 		const componentVerify = readFileSync(componentVerifyPath, "utf8");
 
 		expect(componentVerify).toContain("BASH4_PATTERN=");
 		expect(componentVerify).toContain(
-			'"$REPO_ROOT/yen-terminal/apply-overlays.sh"',
+			'"$REPO_ROOT/yen-terminal/prepare-engine.sh"',
 		);
 		expect(componentVerify).toContain('"$REPO_ROOT/yen-cli/bin/yen"');
 	});
@@ -194,11 +194,11 @@ describe("overlay recurrence gates", () => {
 		expect(result.status).toBe(0);
 		expect(combined).toContain("Overlay print gate clean");
 		expect(combined).toContain("Timer tolerance gate clean");
-		expect(combined).toContain("apply-overlays Python heredoc inventory clean");
+		expect(combined).toContain("prepare-engine Python heredoc inventory clean");
 	});
 
-	test("apply-overlays does not keep unreachable post-command status guards", () => {
-		const script = readFileSync(applyOverlaysPath, "utf8");
+	test("prepare-engine does not keep unreachable post-command status guards", () => {
+		const script = readFileSync(engineDriverPath, "utf8");
 
 		expect(script).not.toContain("if [ $? -ne 0 ]; then");
 	});
@@ -238,8 +238,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 			]);
 			const combined = output(result);
 
@@ -282,8 +282,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 				"--allowlist-dir",
 				allowlistDir,
 			]);
@@ -320,8 +320,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 				"--allowlist-dir",
 				allowlistDir,
 			]);
@@ -354,8 +354,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 			]);
 			const combined = output(result);
 
@@ -396,8 +396,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 				"--allowlist-dir",
 				allowlistDir,
 			]);
@@ -438,8 +438,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 			]);
 			const combined = output(result);
 
@@ -470,8 +470,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 			]);
 			const combined = output(result);
 
@@ -504,8 +504,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 			]);
 			const combined = output(result);
 
@@ -548,8 +548,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 			]);
 			const combined = output(result);
 
@@ -596,8 +596,8 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				sources,
-				"--apply-overlays",
-				applyOverlaysPath,
+				"--engine-driver",
+				engineDriverPath,
 				"--god-file-threshold",
 				"10",
 			]);
@@ -609,18 +609,18 @@ describe("overlay recurrence gates", () => {
 		});
 	});
 
-	test("god-file line-count gate covers apply-overlays.sh (warn, not fail)", () => {
+	test("god-file line-count gate covers prepare-engine.sh (warn, not fail)", () => {
 		withTempDir((dir) => {
-			const oversizedApply = join(dir, "apply-overlays.sh");
-			writeFileSync(oversizedApply, "# fixture\n".repeat(150));
+			const oversizedDriver = join(dir, "prepare-engine.sh");
+			writeFileSync(oversizedDriver, "# fixture\n".repeat(150));
 			const emptySources = join(dir, "empty-sources");
 			mkdirSync(emptySources, { recursive: true });
 
 			const result = runGate([
 				"--sources-dir",
 				emptySources,
-				"--apply-overlays",
-				oversizedApply,
+				"--engine-driver",
+				oversizedDriver,
 				"--god-file-threshold",
 				"100",
 			]);
@@ -628,44 +628,18 @@ describe("overlay recurrence gates", () => {
 
 			expect(result.status).toBe(0);
 			expect(combined).toContain("WARN overlay god-file line-count");
-			expect(combined).toContain("apply-overlays.sh");
+			expect(combined).toContain("prepare-engine.sh");
 		});
 	});
 
-	test("phase scan fails closed on absent files and inline Python", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "sources");
-			const phases = join(dir, "phases");
-			mkdirSync(sources);
-			mkdirSync(phases);
-			const args = ["--sources-dir", sources, "--phase-dir", phases];
-			const empty = runGate(args);
-			expect(empty.status).toBe(1);
-			expect(output(empty)).toContain("phase scan matched zero scripts");
-			writeFileSync(
-				join(phases, "fixture.sh"),
-				"python3 - \"$PHASE_INLINE_PATCH\" <<'PATCHPY'\nprint('patch')\nPATCHPY\n",
-			);
-			const invalid = runGate(args);
-			expect(invalid.status).toBe(1);
-			expect(output(invalid)).toContain("PHASE_INLINE_PATCH");
-			writeFileSync(join(phases, "fixture.sh"), "printf 'fixture\\n'\n");
-			const valid = runGate(args);
-			expect(valid.status, output(valid)).toBe(0);
-			expect(output(valid)).toContain(
-				"Python heredoc inventory clean; scanned",
-			);
-		});
-	});
-
-	test("apply-overlays Python heredoc inventory fails closed on new heredocs", () => {
+	test("prepare-engine Python heredoc inventory fails closed on new heredocs", () => {
 		withTempDir((dir) => {
 			const emptySources = join(dir, "empty-sources");
 			mkdirSync(emptySources, { recursive: true });
-			const modifiedApplyOverlays = join(dir, "apply-overlays.sh");
+			const modifiedDriver = join(dir, "prepare-engine.sh");
 			writeFileSync(
-				modifiedApplyOverlays,
-				readFileSync(applyOverlaysPath, "utf8").concat(
+				modifiedDriver,
+				readFileSync(engineDriverPath, "utf8").concat(
 					[
 						"",
 						"python3 - \"$NEW_INLINE_PATCH\" << 'PATCHPY'",
@@ -680,14 +654,14 @@ describe("overlay recurrence gates", () => {
 			const result = runGate([
 				"--sources-dir",
 				emptySources,
-				"--apply-overlays",
-				modifiedApplyOverlays,
+				"--engine-driver",
+				modifiedDriver,
 			]);
 			const combined = output(result);
 
 			expect(result.status).toBe(1);
 			expect(combined).toContain(
-				"apply-overlays Python heredoc inventory drift",
+				"prepare-engine Python heredoc inventory drift",
 			);
 			expect(combined).toContain("NEW_INLINE_PATCH");
 		});

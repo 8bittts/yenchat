@@ -52,7 +52,7 @@ export function makeAuditRoot(
 	mkdirSync(dirname(join(root, VERIFIER)), { recursive: true });
 	copyFileSync(join(repoRoot, VERIFIER), join(root, VERIFIER));
 	for (const path of [
-		"yen-terminal/apply-overlays.sh",
+		"yen-terminal/prepare-engine.sh",
 		"scripts/04-verify-branding.sh",
 		"scripts/03-verify-components.sh",
 		"_docs/04-security.md",
