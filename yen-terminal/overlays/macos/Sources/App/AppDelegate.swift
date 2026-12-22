@@ -1621,7 +1621,7 @@ extension AppDelegate {
                     confirmButtonTitle: "Terminate",
                 )
 
-                reply([.OK, .alertFirstButtonReturn].contains(response))
+                await reply([.OK, .alertFirstButtonReturn].contains(response))
             }
 
             return .terminateLater
@@ -1656,12 +1656,12 @@ extension AppDelegate {
                 if [.OK, .alertFirstButtonReturn].contains(response) {
                     continue
                 } else {
-                    reply(false)
+                    await reply(false)
                     // Cancel the review
                     return
                 }
             }
-            reply(true)
+            await reply(true)
         }
     }
 }
