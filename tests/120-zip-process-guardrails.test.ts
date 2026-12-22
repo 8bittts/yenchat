@@ -102,16 +102,20 @@ describe("zip process guardrails", () => {
 		);
 	});
 
-	test("VF-01 launches a copy of the app and saves its receipt", () => {
+	test("VF-01 launches a verify copy of the app and saves its receipt", () => {
 		// The release publishes the signed app after this check, and a launch can
-		// put an attribute on it that verify_bundle_modes refuses. eval-phase.sh
-		// deletes a passing check's log, so the receipt needs its own file.
+		// put an attribute on it that verify_bundle_modes refuses. The verifier
+		// refuses a copy that shares the settings of the operator's own YEN.
+		// eval-phase.sh deletes a passing check's log, so the receipt needs its
+		// own file.
 		const row = readFileSync(zipVerifyRefPath, "utf8")
 			.split("\n")
 			.find((line) => line.startsWith("| VF-01 |"));
-		expect(row).toContain('cp -cRp "$YEN_HOST_APP" "$C"');
 		expect(row).toContain(
-			'16-verify-applescript-if-needed.sh --app "$C" 2>&1 \\| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out',
+			'YEN_VERIFY_DIR="$V" bash $HOME/Documents/yenchat/scripts/manual/18-make-verify-copy.sh && ',
+		);
+		expect(row).toContain(
+			'16-verify-applescript-if-needed.sh --app "$V/YENVerify.app" 2>&1 \\| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out',
 		);
 	});
 

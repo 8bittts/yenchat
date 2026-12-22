@@ -237,9 +237,10 @@ describe("AppleScript gate trigger baseline", () => {
 });
 
 /**
- * The verifier pins AppleScript on by writing over the user's 2 settings files
- * and puts them back at the end. However the run ends, both files must hold
- * what they held before, and a file that was absent must be absent again.
+ * The verifier pins AppleScript on by writing over the settings of the app it
+ * checks, and puts them back at the end. However the run ends, each file must
+ * hold what it held before, and a file that was absent must be absent again.
+ * It never starts on the settings of the user's own YEN.
  *
  * The real script runs on a copy with a stand-in for osascript, a home folder
  * of its own and an app whose executable name no running process has.
@@ -247,16 +248,19 @@ describe("AppleScript gate trigger baseline", () => {
 describe("the AppleScript verifier leaves the user's settings as they were", () => {
 	const VERIFIER = "scripts/manual/15-verify-applescript.sh";
 	const EXECUTABLE = `yen-stand-in-${process.pid}`;
+	const COPY = "com.yenchat.yenverify";
+	/** The 2 files of the user's YEN, then the one of a verify copy. */
 	const FILES = [
 		".config/yen/config.yen",
 		"Library/Application Support/com.yenchat.yen/config.yen",
+		`Library/Application Support/${COPY}/config.yen`,
 	];
 
 	function verify(
 		settings: (string | null)[],
 		osascript: string,
 		prepare?: (home: string, app: string) => void,
-		identifier = "com.yenchat.yen",
+		identifier = COPY,
 	) {
 		const dir = mkdtempSync(join(tmpdir(), "yen-applescript-settings-"));
 		try {
@@ -326,16 +330,26 @@ describe("the AppleScript verifier leaves the user's settings as they were", () 
 		}
 	}
 
-	const BOTH = ["font-size = 14\n", "theme = YEN\n"];
+	const USER = ["font-size = 14\n", "theme = YEN\n"];
+	const ALL = [...USER, "cursor-style = bar\n"];
 
 	test.each([
 		["INT", 130],
 		["TERM", 143],
 		["HUP", 129],
 	])("stopped by SIG%s", (signal, status) => {
-		for (const before of [BOTH, [BOTH[0] as string, null], [null, null]]) {
-			const r = verify(before, `kill -${signal} $PPID`);
-			expect(r.settings).toEqual(before);
+		for (const [before, identifier] of [
+			[ALL, COPY],
+			[[...USER, null], COPY],
+			[[null, null, null], "com.yenchat.yen"],
+		] as const) {
+			const r = verify(
+				[...before],
+				`kill -${signal} $PPID`,
+				undefined,
+				identifier,
+			);
+			expect(r.settings).toEqual([...before]);
 			expect(r.status).toBe(status);
 			expect(r.calls).toContain("to activate");
 			expect(r.scratch).toEqual([]);
@@ -343,49 +357,55 @@ describe("the AppleScript verifier leaves the user's settings as they were", () 
 	});
 
 	test("ended by an app that never answers", () => {
-		const r = verify(BOTH, "exit 1");
-		expect(r.settings).toEqual(BOTH);
+		const r = verify(ALL, "exit 1");
+		expect(r.settings).toEqual(ALL);
 		expect(r.status).toBe(1);
 		expect(r.calls).toContain("to activate");
 	});
 
-	test("when a file cannot be copied first, it writes over none", () => {
-		const r = verify(BOTH, "exit 0", (home) =>
-			chmodSync(join(home, FILES[1] as string), 0o000),
+	test("when the file cannot be copied first, it is not written over", () => {
+		const r = verify(ALL, "exit 0", (home) =>
+			chmodSync(join(home, FILES[2] as string), 0o000),
 		);
-		expect(r.settings).toEqual(BOTH);
+		expect(r.settings).toEqual(ALL);
 		expect(r.status).not.toBe(0);
 		expect(r.calls).toBe("");
 	});
 
-	// The user's own YEN may run beside a verify copy, and a copy reads only the
-	// file in the folder of its own identifier.
-	test("for a verify copy, it writes the copy's file and not the user's", () => {
-		const identifier = "com.yenchat.yenverify";
-		const own = `Library/Application Support/${identifier}/config.yen`;
+	test("the app under test finds AppleScript on in its own file only", () => {
 		const r = verify(
-			BOTH,
-			[...FILES, own]
-				.map(
-					(file) => `echo "$(head -1 "$HOME/${file}")" >> "$TMPDIR/../calls"`,
-				)
+			ALL,
+			FILES.map(
+				(file) => `echo "$(head -1 "$HOME/${file}")" >> "$TMPDIR/../calls"`,
+			)
 				.concat("exit 1")
 				.join("\n"),
-			undefined,
-			identifier,
 		);
 		expect(r.calls.split("\n").slice(1, 4)).toEqual([
 			"font-size = 14",
 			"theme = YEN",
 			"macos-applescript = true",
 		]);
-		expect(r.settings).toEqual(BOTH);
+		expect(r.settings).toEqual(ALL);
+	});
+
+	test("refuses the user's own YEN while one of its settings files exists", () => {
+		for (const before of [
+			[USER[0] as string, null, null],
+			[null, USER[1] as string, null],
+		]) {
+			const r = verify(before, "exit 0", undefined, "com.yenchat.yen");
+			expect(r.output).toContain("scripts/manual/18-make-verify-copy.sh");
+			expect(r.status).toBe(1);
+			expect(r.calls).toBe("");
+			expect(r.settings).toEqual(before);
+		}
 	});
 
 	test("refuses while the app it checks is already running", () => {
 		let running: ReturnType<typeof spawn> | undefined;
 		try {
-			const r = verify(BOTH, "exit 1", (_home, app) => {
+			const r = verify(ALL, "exit 1", (_home, app) => {
 				const program = join(app, "Contents/MacOS", EXECUTABLE);
 				mkdirSync(join(program, ".."));
 				writeFileSync(program, "read -r _\n");
@@ -394,7 +414,7 @@ describe("the AppleScript verifier leaves the user's settings as they were", () 
 			expect(r.output).toContain(`PID ${running?.pid} `);
 			expect(r.status).toBe(1);
 			expect(r.calls).toBe("");
-			expect(r.settings).toEqual(BOTH);
+			expect(r.settings).toEqual(ALL);
 		} finally {
 			running?.kill();
 		}
