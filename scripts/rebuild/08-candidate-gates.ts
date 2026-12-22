@@ -44,7 +44,6 @@ import {
 	sha256,
 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
-import { diskFreeKb } from "./lib/build-steps";
 import { requireAudited } from "./lib/candidate-builds";
 import {
 	type CandidateArchive,
@@ -74,6 +73,7 @@ import {
 } from "./lib/candidate-gates-run";
 import { stripCopy } from "./lib/candidate-gates-strip";
 import { bundleDigest } from "./lib/candidate-root-build";
+import { diskFreeKb } from "./lib/disk-guard";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";

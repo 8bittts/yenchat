@@ -76,12 +76,7 @@ import {
 	writeToolsFolder,
 	writeTraceFolder,
 } from "./lib/build-root";
-import {
-	DISK_FLOOR_KB,
-	diskFreeKb,
-	guardedStep,
-	type StepRecord,
-} from "./lib/build-steps";
+import { guardedStep, type StepRecord } from "./lib/build-steps";
 import { type Unregister, unregisterAfter } from "./lib/build-unregister";
 import { PACK_RECORD } from "./lib/candidate-builds";
 import {
@@ -118,6 +113,7 @@ import {
 	UNREDIRECTABLE,
 	zigDir,
 } from "./lib/clean-root";
+import { DISK_FLOOR_KB, diskFreeKb } from "./lib/disk-guard";
 import { codeDifferences } from "./lib/engine-code";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
@@ -266,7 +262,7 @@ function step(
 		logs: ctx.layout.logs,
 		marker: opts.marker,
 	});
-	ctx.steps.push({ step: label, marker, product: null, sha256: null });
+	ctx.steps.push({ step: label, marker });
 	return marker;
 }
 
@@ -288,8 +284,6 @@ function hostTools(ctx: Ctx): void {
 		ctx.steps.push({
 			step: "host-tools",
 			marker: `trace: ${n} logging wrappers for the Homebrew and listed system tools`,
-			product: null,
-			sha256: null,
 		});
 		return;
 	}
@@ -310,8 +304,6 @@ function hostTools(ctx: Ctx): void {
 	ctx.steps.push({
 		step: "host-tools",
 		marker: `${declared.size} declared host tools on PATH; ${undeclared.length} other Homebrew tools do not resolve`,
-		product: null,
-		sha256: null,
 	});
 }
 
@@ -339,8 +331,6 @@ function fetchSource(ctx: Ctx): void {
 	ctx.steps.push({
 		step: "source",
 		marker: `HEAD=${head}`,
-		product: null,
-		sha256: null,
 	});
 }
 
@@ -366,8 +356,6 @@ function placeInputs(ctx: Ctx): void {
 	ctx.steps.push({
 		step: "inputs",
 		marker: `inputs=${provided} findings=0`,
-		product: null,
-		sha256: null,
 	});
 }
 
