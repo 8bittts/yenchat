@@ -227,8 +227,9 @@ if [ ! -x "$EXECUTABLE" ]; then
 fi
 
 # SettingsMemoryBenchmark compiles only in Debug builds. A build without it
-# ignores the mode and never quits, so xctrace would record forever.
-if ! LC_ALL=C grep -aFq "YEN_SETTINGS_MEMORY_BENCHMARK_MODE" "$EXECUTABLE"; then
+# ignores the mode and never quits, so xctrace would record forever. Xcode puts
+# the code of a Debug build in a library beside the executable.
+if ! LC_ALL=C grep -aFqs "YEN_SETTINGS_MEMORY_BENCHMARK_MODE" "$EXECUTABLE" "$EXECUTABLE.debug.dylib"; then
     echo "ERROR: $EXECUTABLE has no Settings memory benchmark (it compiles only in Debug builds)"
     exit 1
 fi
