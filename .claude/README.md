@@ -10,7 +10,7 @@ The retired `/yen-vendor` is its vendor phase and has no command, link or backup
 `/update-yen` deliberately has no `~/.claude/skills/` link, which would list it twice in this repo's picker.
 Shared global commands (`/ship-it`, `/check`, `/fix`, `/vercel`, ...) and their backups are owned by the operator's global configuration in `8leeai/_global/`; `/vercel` audits and never deploys.
 
-To reset YEN app data, run `yen-terminal/customizations/clear-app-cache.sh` (`--fresh` for a first-launch state); its header lists every category it clears and how `config.yen` is backed up.
+To reset YEN app data, run `yen-terminal/customizations/clear-app-cache.sh` (`--fresh` for a first-launch state); its header lists every category it clears and which files it brings back.
 
 ## Hooks
 

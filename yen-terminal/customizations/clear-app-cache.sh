@@ -3,9 +3,7 @@
 #
 # For a first-launch test, or when YEN keeps a bad state. It quits YEN and
 # removes the preferences, data and caches of the bundle identifier
-# com.yenchat.yen. Your Scratchpad text, installed sound packs and wallpaper
-# files are part of that data, and only config.yen and its background images
-# come back.
+# com.yenchat.yen. The files that you wrote in its data folder come back.
 #
 # What it does:
 #   1. Quits every process named exactly `yen`, YEN test copies included
@@ -26,14 +24,19 @@
 # Ghostty too), ~/.config/yen when it holds files, ~/.local/state/yen
 # (sessions and usage totals), ~/.cache/yen, and this checkout's host build.
 #
-# config.yen and the backgrounds/ directory it references are copied to
-# ~/Library/Application Support/yen-config-backups/<timestamp>/ before the wipe and
-# restored afterwards, so the clear does not cost the user their settings.
+# What comes back: every file in ~/Library/Application Support/com.yenchat.yen
+# except the ones that YEN makes itself. These are config.yen, the files beside
+# it that it names, the background images, and the Scratchpad text with its kept
+# copies. They are copied to
+# ~/Library/Application Support/yen-config-backups/<timestamp>/ before the wipe.
 # Pass --fresh to skip the restore and get a true first-launch state.
 # The newest 10 backups are kept; older ones are pruned.
 #
+# What is lost: the preferences outside config.yen, the videos of the moving
+# wallpaper, and the sound packs of YEN 1.x.
+#
 # Usage:
-#   ./customizations/clear-app-cache.sh           # wipe, then restore config.yen
+#   ./customizations/clear-app-cache.sh           # wipe, then restore your files
 #   ./customizations/clear-app-cache.sh --fresh   # wipe, keep the backup, restore nothing
 #
 # Exit codes:
@@ -66,15 +69,15 @@ source "$REPO_DIR/../scripts/lib/yen-cli-resolve.sh"
 # ARGUMENTS
 # ============================================================================
 
-RESTORE_CONFIG=1
+RESTORE_FILES=1
 for arg in "$@"; do
     case "$arg" in
         --fresh)
-            RESTORE_CONFIG=0
+            RESTORE_FILES=0
             ;;
         -h|--help)
             echo "Usage: clear-app-cache.sh [--fresh]"
-            echo "  --fresh  Do not restore config.yen after the wipe (true first-launch state)."
+            echo "  --fresh  Do not restore your files after the wipe (true first-launch state)."
             echo "           A backup is still written to ~/Library/Application Support/yen-config-backups/."
             exit 0
             ;;
@@ -143,12 +146,11 @@ touch_shell_integration_bundle() {
     return 0
 }
 
-USER_CONFIG_PATH="$HOME/Library/Application Support/com.yenchat.yen/config.yen"
-USER_BACKGROUNDS_DIR="$HOME/Library/Application Support/com.yenchat.yen/backgrounds"
-CONFIG_BACKUP_DIR="$HOME/Library/Application Support/yen-config-backups"
-CONFIG_BACKUP_PATH=""
-# Backups now carry image data, so keep the directory bounded.
-CONFIG_BACKUP_KEEP=10
+DATA_DIR="$HOME/Library/Application Support/$bundle"
+BACKUP_DIR="$HOME/Library/Application Support/yen-config-backups"
+BACKUP_PATH=""
+# The copies hold image data, so keep the directory bounded.
+BACKUP_KEEP=10
 
 SHELL_TYPE="$(detect_shell_type)"
 CLI_SCRIPT="$(primary_cli_script || true)"
@@ -198,42 +200,33 @@ else
     echo "  ✗ $FINAL_COUNT instance(s) could not be killed (may require sudo)"
 fi
 
-# Step 1b: Back up config.yen and the backgrounds it references
-# Runs AFTER termination: the app flushes its debounced config writes on quit, so
-# backing up earlier can capture a file that is missing the user's last edit.
+# Step 1b: Back up the files that the user wrote
+# Runs AFTER termination: the app flushes its debounced writes on quit, so an
+# earlier copy can miss the user's last edit.
 #
-# backgrounds/ travels WITH the config. TerminalBackgroundImageStore copies a chosen
-# image into that directory and writes the copy's path into config.yen, so restoring
-# the config without the directory leaves `background-image` pointing at a file the
-# wipe deleted.
-echo "[1b/12] Backing up user config..."
-if [ -f "$USER_CONFIG_PATH" ]; then
-    CONFIG_BACKUP_PATH="$CONFIG_BACKUP_DIR/$(date +%Y%m%d-%H%M%S)"
-    if mkdir -p "$CONFIG_BACKUP_PATH" 2>/dev/null &&
-        cp "$USER_CONFIG_PATH" "$CONFIG_BACKUP_PATH/config.yen" 2>/dev/null; then
-        echo "  ✓ Backed up config.yen to: $CONFIG_BACKUP_PATH"
+# The list names what YEN makes, not what the user wrote: config.yen can name any
+# file beside it, and a file that nobody thought of must not be lost.
+echo "[1b/12] Backing up your files..."
+USER_FILES=()
+for entry in "$DATA_DIR"/* "$DATA_DIR"/.[!.]*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    case "${entry##*/}" in
+        MovingWallpaper | sound-packs | sound-packs-install.lock | sounds | update-seen-version) ;;
+        *) USER_FILES+=("$entry") ;;
+    esac
+done
+if [ "${#USER_FILES[@]}" -gt 0 ]; then
+    BACKUP_PATH="$BACKUP_DIR/$(date +%Y%m%d-%H%M%S)"
+    if mkdir -p "$BACKUP_PATH" && cp -Rp "${USER_FILES[@]}" "$BACKUP_PATH/"; then
+        echo "  ✓ Backed up to: $BACKUP_PATH"
+        printf '    %s\n' "${USER_FILES[@]##*/}"
     else
-        CONFIG_BACKUP_PATH=""
-        echo "  ✗ Backup FAILED — aborting so settings are not lost"
-        echo "    Copy it manually, then rerun:"
-        echo "    cp \"$USER_CONFIG_PATH\" ~/Desktop/config.yen.backup"
+        echo "  ✗ Backup FAILED — aborting so that nothing is lost"
+        echo "    Copy your files out of $DATA_DIR, then rerun."
         exit 1
     fi
-
-    # `cp -R src dst` NESTS into dst when dst already exists (BSD cp). Copying the
-    # contents into a pre-made directory is the same result whether or not dst exists.
-    if [ -d "$USER_BACKGROUNDS_DIR" ]; then
-        if mkdir -p "$CONFIG_BACKUP_PATH/backgrounds" 2>/dev/null &&
-            cp -R "$USER_BACKGROUNDS_DIR/." "$CONFIG_BACKUP_PATH/backgrounds/" 2>/dev/null; then
-            echo "  ✓ Backed up background images"
-        else
-            echo "  ✗ Background image backup FAILED — aborting"
-            echo "    A restored config.yen would point at deleted images."
-            exit 1
-        fi
-    fi
 else
-    echo "  • No existing config.yen to back up"
+    echo "  • No files of yours to back up"
 fi
 
 # Step 2: Clear the quarantine flag
@@ -274,11 +267,11 @@ rm -f ~/Library/Preferences/${bundle}.plist 2>/dev/null || true
 defaults delete ${bundle} 2>/dev/null || true
 echo "  ✓ Done"
 
-# Step 6: Clear Application Support (includes config.yen)
+# Step 6: Clear Application Support
 echo "[6/12] Clearing Application Support..."
 rm -rf ~/Library/Application\ Support/${bundle} 2>/dev/null || true
 rmdir ~/.config/yen 2>/dev/null || true
-echo "  ✓ Done (config.yen removed)"
+echo "  ✓ Done"
 
 # Step 7: Clear Caches directory
 echo "[7/12] Clearing Caches directory..."
@@ -323,55 +316,38 @@ for shell_config in ~/.zshrc ~/.bashrc; do
     fi
 done
 
-# Restore config.yen unless --fresh was requested
+# Restore the user's files unless --fresh was requested
 echo ""
-echo "[restore] User config..."
-if [ -z "$CONFIG_BACKUP_PATH" ]; then
-    echo "  • Nothing to restore (no config.yen existed)"
-elif [ "$RESTORE_CONFIG" -eq 0 ]; then
+echo "[restore] Your files..."
+if [ -z "$BACKUP_PATH" ]; then
+    echo "  • Nothing to restore"
+elif [ "$RESTORE_FILES" -eq 0 ]; then
     echo "  • Skipped (--fresh): next launch uses bundled YEN defaults"
-    echo "    Backup kept at: $CONFIG_BACKUP_PATH"
+    echo "    Backup kept at: $BACKUP_PATH"
+elif mkdir -p "$DATA_DIR" && cp -Rp "$BACKUP_PATH/." "$DATA_DIR/"; then
+    echo "  ✓ Restored"
+    echo "    Backup kept at: $BACKUP_PATH"
 else
-    mkdir -p "$(dirname "$USER_CONFIG_PATH")" 2>/dev/null || true
-
-    # Restore backgrounds BEFORE the config, so the app never observes a config.yen
-    # whose background-image path is not yet on disk.
-    if [ -d "$CONFIG_BACKUP_PATH/backgrounds" ]; then
-        if mkdir -p "$USER_BACKGROUNDS_DIR" 2>/dev/null &&
-            cp -R "$CONFIG_BACKUP_PATH/backgrounds/." "$USER_BACKGROUNDS_DIR/" 2>/dev/null; then
-            echo "  ✓ Restored background images"
-        else
-            echo "  ✗ Background image restore FAILED — restore it manually:"
-            echo "    cp -R \"$CONFIG_BACKUP_PATH/backgrounds/.\" \"$USER_BACKGROUNDS_DIR/\""
-            exit 1
-        fi
-    fi
-
-    if cp "$CONFIG_BACKUP_PATH/config.yen" "$USER_CONFIG_PATH" 2>/dev/null; then
-        echo "  ✓ Restored config.yen (settings preserved)"
-        echo "    Backup kept at: $CONFIG_BACKUP_PATH"
-    else
-        echo "  ✗ Restore FAILED — restore it manually:"
-        echo "    cp \"$CONFIG_BACKUP_PATH/config.yen\" \"$USER_CONFIG_PATH\""
-        exit 1
-    fi
+    echo "  ✗ Restore FAILED — restore them manually:"
+    echo "    cp -Rp \"$BACKUP_PATH/.\" \"$DATA_DIR/\""
+    exit 1
 fi
 
-# Prune old backups, newest first, keeping CONFIG_BACKUP_KEEP.
+# Prune old backups, newest first, keeping BACKUP_KEEP.
 # Timestamped names sort lexicographically in chronological order.
-if [ -d "$CONFIG_BACKUP_DIR" ]; then
-    ls "$CONFIG_BACKUP_DIR" 2>/dev/null | sort -r | tail -n +$((CONFIG_BACKUP_KEEP + 1)) |
+if [ -d "$BACKUP_DIR" ]; then
+    ls "$BACKUP_DIR" 2>/dev/null | sort -r | tail -n +$((BACKUP_KEEP + 1)) |
         while IFS= read -r stale; do
             [ -n "$stale" ] || continue
-            rm -rf "$CONFIG_BACKUP_DIR/$stale" 2>/dev/null || true
+            rm -rf "$BACKUP_DIR/$stale" 2>/dev/null || true
             echo "  • Pruned old backup: $stale"
         done
 fi
 
 # Summary
 echo ""
-if [ "$RESTORE_CONFIG" -eq 1 ] && [ -n "$CONFIG_BACKUP_PATH" ]; then
-    echo "Next launch keeps your config.yen; all other state returns to YEN defaults."
+if [ "$RESTORE_FILES" -eq 1 ] && [ -n "$BACKUP_PATH" ]; then
+    echo "Next launch keeps your files; all other state returns to YEN defaults."
 else
     echo "Next launch will use bundled YEN defaults."
 fi
@@ -383,12 +359,11 @@ if [ -d "$LOCAL_BUILD_APP" ]; then
 fi
 echo "If testing an installed app copy, ensure it matches the latest version."
 echo ""
-if [ -n "$CONFIG_BACKUP_PATH" ]; then
-    echo "Config backups live in: $CONFIG_BACKUP_DIR"
+if [ -n "$BACKUP_PATH" ]; then
+    echo "Backups live in: $BACKUP_DIR"
     echo "To restore an older one:"
-    echo "  cp \"$CONFIG_BACKUP_DIR/<timestamp>/config.yen\" \"$USER_CONFIG_PATH\""
-    echo "  cp -R \"$CONFIG_BACKUP_DIR/<timestamp>/backgrounds/.\" \"$USER_BACKGROUNDS_DIR/\""
-    echo "Keeping the newest $CONFIG_BACKUP_KEEP backups; older ones are pruned."
+    echo "  cp -Rp \"$BACKUP_DIR/<timestamp>/.\" \"$DATA_DIR/\""
+    echo "Keeping the newest $BACKUP_KEEP backups; older ones are pruned."
 fi
 echo ""
 echo "SHELL INTEGRATION: Close and reopen all terminal windows to reload shell integration files."
