@@ -39,6 +39,7 @@ import {
 import { withClone } from "../scripts/rebuild/87-candidate-audit";
 import type { MachoFacts } from "../scripts/rebuild/lib/build-audit";
 import {
+	machoFiles,
 	type VendoredCopy,
 	vendoredCopies,
 } from "../scripts/rebuild/lib/build-maps";
@@ -611,6 +612,41 @@ describe("the candidate root unregisters its app products", () => {
 			"";
 		expect(build).toContain("buildInCandidateRoot(layout.root, () =>");
 		expect(build.match(/rootSteps\(/g)?.length).toBe(1);
+	});
+});
+
+describe("the audit's list of Mach-O files", () => {
+	const MAGICS = [
+		"feedface",
+		"cefaedfe",
+		"feedfacf",
+		"cffaedfe",
+		"cafebabe",
+		"bebafeca",
+		"cafebabf",
+		"bfbafeca",
+	];
+
+	test("holds a file of every Mach-O magic number, and no other file", () => {
+		const bundle = temp();
+		for (const magic of MAGICS)
+			writeFileSync(join(bundle, magic), Buffer.from(`${magic}00`, "hex"));
+		writeFileSync(join(bundle, "short"), Buffer.from("cffa", "hex"));
+		writeFileSync(join(bundle, "text"), "#!/bin/sh\n");
+		mkdirSync(join(bundle, "folder"));
+		symlinkSync("cffaedfe", join(bundle, "link"));
+		expect(
+			machoFiles(bundle, [...MAGICS, "short", "text", "folder", "link"]),
+		).toEqual(MAGICS);
+	});
+
+	test("fails on a file that it cannot read", () => {
+		const bundle = temp();
+		const path = join(bundle, "tool");
+		writeFileSync(path, Buffer.from("cffaedfe", "hex"));
+		chmodSync(path, 0o000);
+		expect(() => machoFiles(bundle, ["tool"])).toThrow("EACCES");
+		expect(() => machoFiles(bundle, ["gone"])).toThrow("ENOENT");
 	});
 });
 
