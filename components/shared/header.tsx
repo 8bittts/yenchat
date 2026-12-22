@@ -44,7 +44,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 					>
 						<Link
 							href={`${siteOrigin}/#guide`}
-							className="nav-link nav-link-inactive"
+							className="nav-link"
 							onClick={() =>
 								trackProductEvent("header_click", { item: "Docs" })
 							}
@@ -53,7 +53,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 						</Link>
 						<a
 							href="https://github.com/8bittts/yenchat"
-							className="nav-link nav-link-inactive"
+							className="nav-link"
 							target="_blank"
 							rel="noopener noreferrer"
 							onClick={() =>
@@ -62,10 +62,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 						>
 							GitHub
 						</a>
-						<a
-							className="nav-link nav-link-inactive"
-							href="https://twitter.com/yenFTW"
-						>
+						<a className="nav-link" href="https://twitter.com/yenFTW">
 							@yenFTW
 						</a>
 						<ThemeToggle />

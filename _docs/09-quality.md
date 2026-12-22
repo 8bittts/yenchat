@@ -191,7 +191,7 @@ These apply to the homepage, Terms, and the separate blog.
 
 **Responsive.** Dense tables scroll horizontally inside wrappers with minimum widths, and header and footer controls keep touch-size targets.
 Product-manual tables align text left and body cells to the top; use the existing `min-w-[36rem]` table pattern for dense references.
-Mobile footer spacing is part of the layout contract: no desktop `section-padding`, `min-h-screen` or spacer block directly above the footer, and footer groups stack before a link label wraps.
+Mobile footer spacing is part of the layout contract: no `min-h-screen`, desktop section padding or spacer block directly above the footer, and footer groups stack before a link label wraps.
 Check every changed public page at about 390x844 for the last-section-to-footer gap, footer height and space after the footer; a zero after-footer gap is not enough if a blank band above it dominates the viewport.
 
 **Embeds.** Every `<iframe>` has `loading="lazy"` and a descriptive `title`.

@@ -47,25 +47,15 @@
 		--text-primary: 0 0% 6%;
 		--text-body: 0 0% 25%;
 		--text-muted: 0 0% 41%;
-		--text-tertiary: 0 0% 55%;
 		--text-inverse: 0 0% 100%;
-		--text-on-brand: 0 0% 6%;
 
 		/* Components */
 		--card: 0 0% 100%;
 		--card-header: 0 0% 92%;
 		--card-content: 0 0% 89%;
 
-		/* Status */
-		--status-error: 0 67% 52%;
-		--status-warning: 38 92% 47%;
-
 		/* Terminal */
-		--terminal-text: 213 13% 36%;
-		--terminal-text-muted: 213 13% 40%;
 		--terminal-dot-red: 0 91% 71%;
-		--terminal-dot-yellow: 48 96% 53%;
-		--terminal-dot-green: 142 69% 58%;
 
 		/* Layout */
 		--header-height: 65px;
@@ -89,16 +79,11 @@
 		--text-primary: 0 0% 95%;
 		--text-body: 0 0% 85%;
 		--text-muted: 0 0% 75%;
-		--text-tertiary: 0 0% 65%;
 		--text-inverse: 0 0% 6%;
-		--text-on-brand: 0 0% 6%;
 
 		--card: 0 0% 12%;
 		--card-header: 0 0% 16%;
 		--card-content: 0 0% 10%;
-
-		--terminal-text: 213 13% 80%;
-		--terminal-text-muted: 213 13% 70%;
 	}
 
 	/* =========================================================================
@@ -176,18 +161,6 @@
 	}
 }
 
-@layer utilities {
-	@supports (height: 100dvh) {
-		.min-h-screen {
-			min-height: 100dvh;
-		}
-
-		.h-screen {
-			height: 100dvh;
-		}
-	}
-}
-
 /* =============================================================================
    2. TAILWIND THEME TOKENS
    Reference CSS vars so utilities like bg-background, text-text-primary
@@ -216,29 +189,16 @@
 
 	/* Text hierarchy */
 	--color-text-primary: hsl(var(--text-primary));
-	--color-text-body: hsl(var(--text-body));
 	--color-text-muted: hsl(var(--text-muted));
-	--color-text-tertiary: hsl(var(--text-tertiary));
-	--color-text-inverse: hsl(var(--text-inverse));
-	--color-text-on-brand: hsl(var(--text-on-brand));
 
 	/* Components */
 	--color-card: hsl(var(--card));
 	--color-card-header: hsl(var(--card-header));
-	--color-card-content: hsl(var(--card-content));
-
-	/* Terminal text (switches for contrast on card-content background) */
-	--color-terminal-text: hsl(var(--terminal-text));
-	--color-terminal-text-muted: hsl(var(--terminal-text-muted));
 
 	/* Terminal dots (static — same in both modes) */
 	--color-terminal-dot-red: hsl(0 91% 71%);
 	--color-terminal-dot-yellow: hsl(48 96% 53%);
 	--color-terminal-dot-green: hsl(142 69% 58%);
-
-	/* Status */
-	--color-status-error: hsl(var(--status-error));
-	--color-status-warning: hsl(var(--status-warning));
 
 	/* Code blocks (static — always dark terminal style) */
 	--color-code-bg: hsl(0 0% 6%);
@@ -261,22 +221,9 @@
 		@apply max-w-7xl mx-auto px-4 sm:px-6;
 	}
 
-	.container-centered {
-		@apply max-w-2xl mx-auto text-center;
-	}
-
-	.section-padding {
-		@apply py-20 md:py-28;
-	}
-
 	/* ---------------------------------------------------------------------------
 	   Typography
 	   --------------------------------------------------------------------------- */
-
-	.text-heading-lg {
-		color: hsl(var(--text-primary));
-		@apply text-3xl md:text-4xl lg:text-5xl font-bold leading-tight;
-	}
 
 	.text-heading-md {
 		color: hsl(var(--text-primary));
@@ -349,19 +296,6 @@
 		padding-bottom: 0.125rem;
 	}
 
-	.nav-link-active {
-		@apply font-medium;
-		color: hsl(var(--brand-dark));
-	}
-
-	.nav-link-inactive {
-		color: hsl(var(--text-muted));
-	}
-
-	.nav-link-inactive:hover {
-		color: hsl(var(--text-primary));
-	}
-
 	/* ---------------------------------------------------------------------------
 	   Terminal Window
 	   --------------------------------------------------------------------------- */
@@ -383,11 +317,6 @@
 
 	.terminal-dot {
 		@apply w-3 h-3 rounded-full;
-	}
-
-	.terminal-content {
-		@apply p-4 md:p-8 font-mono text-sm min-h-64 md:min-h-96;
-		background-color: hsl(var(--card-content));
 	}
 
 	/* ---------------------------------------------------------------------------
@@ -440,12 +369,6 @@
 		.status-indicator-ping {
 			animation: none;
 			opacity: 0.3;
-		}
-
-		/* Tailwind utility animations used outside design-system classes */
-		.animate-pulse,
-		.animate-ping {
-			animation: none;
 		}
 	}
 
@@ -515,19 +438,6 @@
 		@apply focus:outline-hidden focus:ring-2 focus:ring-offset-2;
 		--tw-ring-color: hsl(var(--ring));
 		--tw-ring-offset-color: hsl(var(--background));
-	}
-
-	/* ---------------------------------------------------------------------------
-	   Tables (in terminal windows)
-	   --------------------------------------------------------------------------- */
-
-	table {
-		width: 100%;
-		table-layout: auto;
-	}
-
-	.overflow-x-auto table {
-		min-width: max-content;
 	}
 
 	pre code {
@@ -619,11 +529,6 @@
 
 	.blog-prose .blog-embed iframe {
 		@apply block w-full aspect-video rounded-lg border-0;
-	}
-
-	/* Ensure brand color in pre blocks */
-	pre .text-brand {
-		color: hsl(var(--brand));
 	}
 }
 
@@ -1375,10 +1280,6 @@
 .ph-topics details > div {
 	color: var(--ph-secondary);
 }
-.ph-guide-intro > a {
-	display: inline-block;
-	margin-top: 26px;
-}
 .ph-topics details {
 	border-top: 1px solid var(--ph-reader-line);
 }
@@ -1398,12 +1299,6 @@
 }
 .ph-topics summary::-webkit-details-marker {
 	display: none;
-}
-.ph-topics kbd {
-	margin-left: auto;
-	font: 11px var(--ph-mono);
-	color: var(--ph-secondary);
-	white-space: nowrap;
 }
 .ph-disclosure {
 	width: 12px;
@@ -1432,18 +1327,6 @@ details[open] .ph-disclosure:after {
 }
 .ph-topics details > div > * + * {
 	margin-top: 12px;
-}
-.ph-topics details > div > code {
-	display: block;
-	padding: 9px 13px;
-	background: #142119;
-	color: #d3f4d9;
-	border-radius: 3px;
-	font-size: 13px;
-}
-.ph-topics .ph-text-link {
-	display: inline-block;
-	color: var(--ph-ink);
 }
 .ph-releases {
 	background: var(--ph-night);
@@ -1629,14 +1512,8 @@ details[open] .ph-disclosure:after {
 		flex-direction: column;
 		gap: 18px;
 	}
-	.ph-guide-intro > a {
-		margin-top: 13px;
-	}
 	.ph-topics summary {
 		gap: 8px;
-	}
-	.ph-topics kbd {
-		font-size: 10px;
 	}
 	.ph-screen {
 		min-height: 190px;

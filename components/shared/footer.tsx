@@ -22,7 +22,7 @@ export function Footer({ siteOrigin = "" }: FooterProps) {
 				>
 					<a
 						href="https://blog.yen.chat/"
-						className="nav-link nav-link-inactive"
+						className="nav-link"
 						target="_blank"
 						rel="noopener noreferrer"
 						onClick={() => trackProductEvent("footer_click", { item: "Blog" })}
@@ -31,7 +31,7 @@ export function Footer({ siteOrigin = "" }: FooterProps) {
 					</a>
 					<a
 						href="https://btc.email"
-						className="nav-link nav-link-inactive"
+						className="nav-link"
 						target="_blank"
 						rel="noopener noreferrer"
 						onClick={() => trackProductEvent("footer_click", { item: "Email" })}
@@ -40,7 +40,7 @@ export function Footer({ siteOrigin = "" }: FooterProps) {
 					</a>
 					<Link
 						href={`${siteOrigin}/terms`}
-						className="nav-link nav-link-inactive"
+						className="nav-link"
 						onClick={() => trackProductEvent("footer_click", { item: "Terms" })}
 					>
 						Terms

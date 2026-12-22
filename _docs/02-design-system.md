@@ -156,14 +156,14 @@ Phones paint the root color in the safe areas, behind a collapsed toolbar and in
 
 **Utilities to reuse, never re-create:**
 
-- Layout: `container-page`, `container-centered`, `section-padding`.
-- Type: `text-heading-lg|md|sm`, `text-body`, `text-body-sm`, `text-body-xs`, `heading-spacing`.
-- Text colors: `text-text-primary`, `text-body`, `text-text-muted`, `text-text-tertiary`, `text-text-inverse`; brand via `text-brand`, `text-brand-dark`, `bg-brand`.
-- Components: `link-brand`, `nav-link`, `nav-link-active`, `nav-link-inactive`, `ph-primary`, `callout-card`, `media-border`, `media-caption`, `status-indicator`, `skip-link`, `focus-ring`.
-- Terminal and code: `terminal-window`, `terminal-header`, `terminal-dots`, `terminal-content`, and the always-dark `code-*` tokens.
+- Layout: `container-page`, `ph-wrap`.
+- Type: `text-heading-md|sm`, `text-body`, `text-body-sm`, `text-body-xs`, `heading-spacing`.
+- Text colors: `text-text-primary`, `text-body`, `text-text-muted`; brand via `text-brand`, `text-brand-dark`, `bg-brand`.
+- Components: `link-brand`, `nav-link`, `ph-primary`, `callout-card`, `media-border`, `media-caption`, `status-indicator`, `skip-link`, `focus-ring`.
+- Terminal and code: `terminal-window`, `terminal-header`, `terminal-dots`, and the always-dark `code-*` tokens.
 
 **Components.** Every public page uses `PageShell`, never a hand-rolled header without mobile-nav state.
-Header and footer navigation links share `nav-link` / `nav-link-inactive` (see `components/shared/{header,footer}.tsx`); do not size footer links down with `text-body-xs`.
+Header and footer navigation links share `nav-link` (see `components/shared/{header,footer}.tsx`); do not size footer links down with `text-body-xs`.
 The homepage field guide uses native disclosures within the Phosphor grid.
 Direct section links open the relevant chapter.
 Terms opens with a desktop privacy receipt and direct policy links.

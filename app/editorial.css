@@ -400,13 +400,6 @@ section.ed-creator > h2 {
 	text-underline-offset: 0.14em;
 }
 
-.ed-reading:has(> div:only-child) {
-	display: block;
-}
-.ed-reading > div:only-child {
-	margin-inline: auto;
-}
-
 /* Weekly issues come in two kinds. A personal issue carries notes the creator
    wrote by hand: its index row, its lead, and its notes section sit on the
    card tint with a brand rule. A weekly update keeps the plain paper. */
