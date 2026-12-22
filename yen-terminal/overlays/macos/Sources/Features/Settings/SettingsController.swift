@@ -685,10 +685,6 @@ final class SettingsController: PermissionRefreshing {
     }
     var translateOnDictateEnabled: Bool = DictationTranslationPreferences.translateOnDictateEnabled {
         didSet {
-            if !dictationTranslationSupportedOnThisMac && translateOnDictateEnabled {
-                translateOnDictateEnabled = false
-                return
-            }
             DictationTranslationPreferences.translateOnDictateEnabled = translateOnDictateEnabled
             if translateOnDictateEnabled {
                 scheduleDictationTranslationAssetPreparationIfNeeded()
@@ -849,19 +845,6 @@ final class SettingsController: PermissionRefreshing {
         }
     }
 
-    var dictationTranslationSupportedOnThisMac: Bool {
-        DictationTranslationRuntime.supportsInstalledTranslationSession()
-    }
-
-    private func enforceDictationTranslationAvailability() {
-        guard !dictationTranslationSupportedOnThisMac else { return }
-        if translateOnDictateEnabled {
-            translateOnDictateEnabled = false
-        } else {
-            DictationTranslationPreferences.translateOnDictateEnabled = false
-        }
-    }
-
     /// Owns the window-session permission-polling timer. See
     /// `SettingsPermissionPollingController`.
     private let permissionPolling = SettingsPermissionPollingController()
@@ -950,7 +933,6 @@ final class SettingsController: PermissionRefreshing {
                 self?.refreshSystemOwnedStateAfterActivation()
             }
         }
-        enforceDictationTranslationAvailability()
     }
 
     /// `SMAppService` status and the Dictation permissions have no change
@@ -1056,7 +1038,6 @@ final class SettingsController: PermissionRefreshing {
     }
 
     func show(pane: SettingsPane?) {
-        enforceDictationTranslationAvailability()
         let windowWasVisible = window?.isVisible == true
         if let pane {
             selectedSettingsPane = pane
@@ -1312,7 +1293,6 @@ final class SettingsController: PermissionRefreshing {
 
     private func scheduleDictationTranslationAssetPreparationIfNeeded() {
         cancelDictationTranslationAssetPreparation()
-        guard dictationTranslationSupportedOnThisMac else { return }
         guard translateOnDictateEnabled else { return }
         guard window?.isVisible == true else { return }
         guard !availableDictationTargetLanguages.isEmpty else { return }
@@ -1389,7 +1369,7 @@ final class SettingsController: PermissionRefreshing {
                 severity: .info,
                 duration: 3
             )
-        case .unsupportedOS, .alreadyInstalled, .inactiveApp:
+        case .alreadyInstalled, .inactiveApp:
             break
         }
     }

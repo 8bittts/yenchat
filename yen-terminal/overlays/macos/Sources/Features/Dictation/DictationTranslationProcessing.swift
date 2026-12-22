@@ -1,15 +1,6 @@
 import Cocoa
 import Translation
 
-enum DictationTranslationRuntime {
-    static func supportsInstalledTranslationSession() -> Bool {
-        // Runtime probe keeps settings/runtime parity and avoids assuming
-        // Translation symbols are present just from OS version checks.
-        NSClassFromString("Translation.TranslationSession") != nil
-            || NSClassFromString("TranslationSession") != nil
-    }
-}
-
 enum DictationTranslationAvailability {
     case installed
     case supported
@@ -101,7 +92,6 @@ struct TranslationFrameworkDictationEngine: DictationTranslationEngine {
 }
 
 enum DictationTranslationAssetPreparationOutcome: Equatable {
-    case unsupportedOS
     case sameLanguage
     case alreadyInstalled
     case prepared
@@ -112,14 +102,9 @@ enum DictationTranslationAssetPreparationOutcome: Equatable {
 
 final class DictationTranslationAssetPreparer {
     private let engine: DictationTranslationEngine
-    private let isTranslationSupported: () -> Bool
 
-    init(
-        engine: DictationTranslationEngine = TranslationFrameworkDictationEngine(),
-        isTranslationSupported: @escaping () -> Bool = DictationTranslationRuntime.supportsInstalledTranslationSession
-    ) {
+    init(engine: DictationTranslationEngine = TranslationFrameworkDictationEngine()) {
         self.engine = engine
-        self.isTranslationSupported = isTranslationSupported
     }
 
     func preparationPlan(
@@ -127,10 +112,6 @@ final class DictationTranslationAssetPreparer {
         targetLanguageIdentifier: String,
         isAppActive: @escaping @MainActor () -> Bool = { NSApp.isActive }
     ) async -> DictationTranslationAssetPreparationPlan {
-        guard isTranslationSupported() else {
-            return .terminal(.unsupportedOS)
-        }
-
         let normalizedSource = DictationTranslationPreferences.normalizeLanguageIdentifier(
             sourceLocaleIdentifier
         )

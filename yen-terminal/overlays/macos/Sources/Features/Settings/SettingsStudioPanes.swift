@@ -930,22 +930,16 @@ struct SettingsDictationPane: View {
     static let permissionsFooter = "Speech is recognized only on this Mac."
 
     static func translationTargetFallbackLabel(
-        translationSupportedOnThisMac: Bool,
         availableTargetLanguages: [DictationTranslationLanguageOption]
     ) -> String? {
-        guard translationSupportedOnThisMac, availableTargetLanguages.isEmpty else { return nil }
-        return "No compatible languages"
+        availableTargetLanguages.isEmpty ? "No compatible languages" : nil
     }
 
     /// Lines shown under the Translation section for the current state.
     static func translationDetailTexts(
-        translationSupportedOnThisMac: Bool,
         translateOnDictateEnabled: Bool,
         availableTargetLanguages: [DictationTranslationLanguageOption]
     ) -> [String] {
-        guard translationSupportedOnThisMac else {
-            return ["Translation is unavailable on this Mac."]
-        }
         guard translateOnDictateEnabled else { return [] }
 
         var details: [String] = []
@@ -958,7 +952,6 @@ struct SettingsDictationPane: View {
 
     var body: some View {
         let details = Self.translationDetailTexts(
-            translationSupportedOnThisMac: controller.dictationTranslationSupportedOnThisMac,
             translateOnDictateEnabled: controller.translateOnDictateEnabled,
             availableTargetLanguages: controller.availableDictationTargetLanguages
         )
@@ -1021,11 +1014,9 @@ struct SettingsDictationPane: View {
                 ) {
                     SettingsStudioLabel(title: "Translate Dictation", hint: Self.translateHint)
                 }
-                .disabled(!controller.dictationTranslationSupportedOnThisMac)
 
-                if controller.dictationTranslationSupportedOnThisMac, controller.translateOnDictateEnabled {
+                if controller.translateOnDictateEnabled {
                     if let fallback = Self.translationTargetFallbackLabel(
-                        translationSupportedOnThisMac: controller.dictationTranslationSupportedOnThisMac,
                         availableTargetLanguages: controller.availableDictationTargetLanguages
                     ) {
                         LabeledContent {

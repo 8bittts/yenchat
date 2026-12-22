@@ -6,13 +6,11 @@ struct SettingsDictationControlsTests {
     @Test func translationFallbackStateUsesExplicitUnavailableCopy() {
         #expect(
             SettingsDictationPane.translationTargetFallbackLabel(
-                translationSupportedOnThisMac: true,
                 availableTargetLanguages: []
             ) == "No compatible languages"
         )
         #expect(
             SettingsDictationPane.translationTargetFallbackLabel(
-                translationSupportedOnThisMac: true,
                 availableTargetLanguages: [
                     DictationTranslationLanguageOption(identifier: "fr", displayName: "French")
                 ]
@@ -21,14 +19,12 @@ struct SettingsDictationControlsTests {
         // The row is hidden while translation is off, so there is nothing to explain.
         #expect(
             SettingsDictationPane.translationDetailTexts(
-                translationSupportedOnThisMac: true,
                 translateOnDictateEnabled: false,
                 availableTargetLanguages: []
             ).isEmpty
         )
         #expect(
             SettingsDictationPane.translationDetailTexts(
-                translationSupportedOnThisMac: true,
                 translateOnDictateEnabled: true,
                 availableTargetLanguages: []
             ) == [
@@ -38,7 +34,6 @@ struct SettingsDictationControlsTests {
         )
         #expect(
             SettingsDictationPane.translationDetailTexts(
-                translationSupportedOnThisMac: true,
                 translateOnDictateEnabled: true,
                 availableTargetLanguages: [
                     DictationTranslationLanguageOption(identifier: "fr", displayName: "French")
@@ -46,13 +41,6 @@ struct SettingsDictationControlsTests {
             ) == [
                 "If translation fails or times out, YEN types what you said."
             ]
-        )
-        #expect(
-            SettingsDictationPane.translationDetailTexts(
-                translationSupportedOnThisMac: false,
-                translateOnDictateEnabled: true,
-                availableTargetLanguages: []
-            ) == ["Translation is unavailable on this Mac."]
         )
     }
 

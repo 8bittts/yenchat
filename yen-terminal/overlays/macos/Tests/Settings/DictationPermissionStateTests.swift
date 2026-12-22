@@ -3825,8 +3825,7 @@ struct DictationPermissionStateTests {
             engine: FakeTranslationEngine(
                 availabilityResult: .supported,
                 translateImpl: { _, _, _ in "never-used" }
-            ),
-            isTranslationSupported: { true }
+            )
         )
 
         let foregroundPlan = await preparer.preparationPlan(
@@ -3856,22 +3855,13 @@ struct DictationPermissionStateTests {
             engine: FakeTranslationEngine(
                 availabilityResult: .installed,
                 translateImpl: { _, _, _ in "never-used" }
-            ),
-            isTranslationSupported: { true }
+            )
         )
         let unsupportedPreparer = DictationTranslationAssetPreparer(
             engine: FakeTranslationEngine(
                 availabilityResult: .unsupported,
                 translateImpl: { _, _, _ in "never-used" }
-            ),
-            isTranslationSupported: { true }
-        )
-        let unsupportedOSPreparer = DictationTranslationAssetPreparer(
-            engine: FakeTranslationEngine(
-                availabilityResult: .supported,
-                translateImpl: { _, _, _ in "never-used" }
-            ),
-            isTranslationSupported: { false }
+            )
         )
 
         let sameLanguagePlan = await installedPreparer.preparationPlan(
@@ -3889,16 +3879,10 @@ struct DictationPermissionStateTests {
             targetLanguageIdentifier: "fr",
             isAppActive: { true }
         )
-        let unsupportedOSPlan = await unsupportedOSPreparer.preparationPlan(
-            sourceLocaleIdentifier: "en-US",
-            targetLanguageIdentifier: "de",
-            isAppActive: { true }
-        )
 
         #expect(sameLanguagePlan == .terminal(.sameLanguage))
         #expect(installedPlan == .terminal(.alreadyInstalled))
         #expect(unsupportedPlan == .terminal(.unsupportedPair))
-        #expect(unsupportedOSPlan == .terminal(.unsupportedOS))
     }
 
     // MARK: - Opt-in preference
