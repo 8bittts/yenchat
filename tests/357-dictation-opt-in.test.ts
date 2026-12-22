@@ -301,7 +301,10 @@ describe("Dictation off", () => {
 			1,
 		);
 		const microphone = read("Features/Dictation/DictationMicrophone.swift");
-		const open = body(microphone, "    static func open(");
+		const open = microphone.slice(
+			microphone.indexOf("    static func open("),
+			microphone.indexOf("    static func close("),
+		);
 		const queued = open.indexOf("try await run {");
 		expect(queued).toBeGreaterThanOrEqual(0);
 		for (const call of ["= makeEngine()", ".prepare()", ".start()"]) {

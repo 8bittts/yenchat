@@ -130,10 +130,13 @@ YEN enumerates Core Audio HAL input devices (aggregate and virtual included, no 
 The tap and the converter use `inputNode.inputFormat(forBus: 0)`, the format of the bound hardware.
 `outputFormat(forBus: 0)` keeps the sample rate of the engine's own default path after a bind, and AVFAudio refuses a tap with that rate when the hardware has another one.
 That happens even when the chosen headset is the system default: the default path runs it at 48000 Hz in call mode, and a direct bind drops it to 24000 Hz a few milliseconds later.
-So YEN does not bind a chosen microphone that already is the system default, and such a session stops when the default changes.
+So YEN does not bind a chosen microphone that already is the system default.
 A missing or rejected device falls back to the default and records `fallbackReason`, which the recognizer protocol exposes.
 A device change mid-session stops with `DictationRecognizerError.audioDeviceChanged` instead of splicing in another microphone; a picker change applies to the next session.
-The engine posts `AVAudioEngineConfigurationChange` for the bind as well, about 100 ms later, so only a change that stopped the engine counts.
+AVFAudio promises to stop the engine only for a new sample rate or channel count, and an engine without a bind moves with the system default.
+So one read of the default decides whether to bind and which microphone the session started on, and a session without a bind also listens for a default change and ends when the default is another microphone.
+AVFAudio posts `AVAudioEngineConfigurationChange` for the bind as well, about 100 ms later; YEN ignores a notice only while the engine runs, the hardware still has the tap's format, and the followed default is the same.
+The same check runs once at the end of the start, and a failed check is `microphoneFailed`.
 
 `SettingsController.dictationInputDeviceOptions` is seeded eagerly by `makeDictationInputDeviceOptions()`.
 Left empty for the row's `.onAppear` to fill, the Microphone row never renders.

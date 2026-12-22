@@ -84,6 +84,11 @@
         /// Reports once this session no longer records what it started with, so that one
         /// transcript never holds 2 microphones. The recognizer stops the session.
         ///
+        /// AVFAudio promises to stop the engine only for a new sample rate or channel
+        /// count. An engine that follows the system default can move to a microphone
+        /// with an equal format, so `followedDevice`, the default that the session
+        /// started on, is compared as well. Pass `nil` for a bound engine.
+        ///
         /// AVFAudio also posts a notice about 100 ms after a bind, when the session can
         /// already record. That one changed nothing and is ignored.
         ///
@@ -99,7 +104,8 @@
         ) -> Bool {
             guard let engine, configurationObserver == nil else { return false }
             let isIntact = { [weak self] in
-                self?.engine?.isRunning == true
+                guard let self, self.isRecordingInTheTapFormat else { return false }
+                return followedDevice == nil || defaultDevice() == followedDevice
             }
             // The notice arrives on a queue of the engine, which must not be freed there.
             let check = { @Sendable [weak self] in
@@ -114,7 +120,19 @@
                 queue: nil
             ) { _ in check() }
 
+            if followedDevice != nil {
+                let monitor = DictationAudioDeviceMonitor { _ in check() }
+                guard monitor.start() else { return false }
+                defaultInputMonitor = monitor
+            }
             return isIntact()
+        }
+
+        private var isRecordingInTheTapFormat: Bool {
+            guard let engine, let format, engine.isRunning else { return false }
+            let hardware = DictationMicrophone.captureFormat(of: engine)
+            return hardware.sampleRate == format.sampleRate
+                && hardware.channelCount == format.channelCount
         }
 
         /// Remove the tap (if installed) and stop the engine (if running). Safe to
