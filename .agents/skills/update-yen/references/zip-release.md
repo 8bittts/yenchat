@@ -46,9 +46,9 @@ Run the `AGENTS.md` Required Gates once, as the single RL-04 check, on the final
 Chain the gates with `&&` in one check; never record each gate as its own check, because `eval-phase.sh summary` keeps only the latest result per check ID and a later pass would hide an earlier failure.
 Read the counts from the saved `tmp/skill-telemetry/update-yen-gates.out`, because `eval-phase.sh` deletes a passing check's own log.
 
-`tests/245`, `253` and `256` compare the committed candidate records with this tree.
-A new version, a changed file in `yen-app/` or `yen-terminal/overlays/`, or a new Sparkle package fails them until those records are renewed (`_docs/16-rebuild.md` → From a commit to a candidate ready for signing).
-When they are the only failures, stop and ask the operator which records this release renews; never skip or loosen them.
+`tests/245`, `253` and `256` judge the records of the last candidate, and an ordinary release does not renew them (`_docs/16-rebuild.md` → Records of a released candidate).
+A failure there means that a record changed, or that a candidate waits for its release and the tree moved after its build.
+Stop on it; never skip or loosen them.
 
 ### 8d. Stage and Commit
 

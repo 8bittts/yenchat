@@ -238,6 +238,18 @@ A defect found after signing needs a new candidate; never edit, strip or sign th
 The version stays the same while no build of it is public.
 The ticket of an unused image does no harm: it names that image's digest alone.
 
+#### Records of a released candidate
+
+`tests/245`, `253` and `256` judge the committed records in the tree that `lib/record-tree.ts` gives them.
+
+- Until the candidate's version is public, that is this tree, so any change to a host input after the build fails them.
+  The version is not public while `public/stable/version.json` names it with an empty `sha256`.
+- After the release, or after a bump to another version, it is a scratch checkout of the commit that holds the records.
+  The commit that `root.json` names must then exist and hold the host inputs that `root.json` names, so a changed record still fails.
+- `08`, `09` and `100` with `--check`, and `09 --shipped`, always judge this tree.
+  They prove the build that a release publishes.
+  The tests cannot tell that a bumped version needs new records.
+
 #### Candidate gates
 
 `08-candidate-gates.ts --run` runs the release gates that can read an unsigned bundle on the packed archive, then makes one change at a time that each must refuse.
