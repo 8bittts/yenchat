@@ -10,6 +10,8 @@
 //   A lane whose suites open windows runs only with --dedicated-session,
 //   which accepts that the app host shows windows and can take focus.
 //   Identifiers come from `xcresulttool`, never from the log or the source.
+//   The run fails when a test fails, when no test passes, or when xcodebuild
+//   exits with an error; it names each skipped test.
 // --listing: writes the Swift Testing generators compiled into the built
 //   YENTests bundle, read with `nm`; it launches nothing.
 //
@@ -37,6 +39,7 @@ import {
 	LANES,
 	type LaneCapture,
 	type LaneResult,
+	laneFailures,
 	treeInvocations,
 } from "./lib/native-lanes";
 import {
@@ -357,6 +360,21 @@ function runLane(name: string, work: string, derived: string): void {
 		console.error(`operator state changed: ${changed.join(", ")}`);
 		process.exit(2);
 	}
+	judge(
+		tests,
+		receipts
+			.filter((r) => r.exit !== 0)
+			.map((r) => `${r.array}: xcodebuild exited ${r.exit}`),
+	);
+}
+
+/** Name each skipped test and each failure, and exit 1 on a failure. */
+function judge(tests: Executed[], problems: string[] = []): void {
+	for (const t of tests.filter((t) => t.result === "skipped"))
+		console.log(`SKIP ${t.identifier}: ${t.reason ?? "no reason given"}`);
+	const failures = [...problems, ...laneFailures(tests)];
+	for (const failure of failures) console.error(`FAIL ${failure}`);
+	if (failures.length > 0) process.exit(1);
 }
 
 /** The mangled macro context of each compiled `@Test` generator symbol. */
@@ -426,6 +444,7 @@ function recapture(name: string, work: string): void {
 		canonicalJson({ lane: name, tests }),
 	);
 	console.log(`RAN|native-recapture|lane=${name} tests=${tests.length}`);
+	judge(tests);
 }
 
 function main(): void {

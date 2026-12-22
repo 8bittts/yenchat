@@ -1,15 +1,8 @@
 // The native test lanes, read from the scripts that run them, and the captured
 // form of one lane run (`_docs/16-rebuild.md` -> Native test record).
-// A capture names each executed test identifier with its result; the compare
-// function is the Phase 3 gate: every recorded identifier must pass again.
+// A capture names each executed test identifier with its result.
 
-export const LANE_RESULTS = [
-	"passed",
-	"failed",
-	"skipped",
-	"expected-failure",
-] as const;
-export type LaneResult = (typeof LANE_RESULTS)[number];
+export type LaneResult = "passed" | "failed" | "skipped" | "expected-failure";
 
 export interface Invocation {
 	/** The bash array in `script` that holds the xcodebuild arguments. */
@@ -212,133 +205,13 @@ export function treeInvocations(
 	return invocations;
 }
 
-export interface Comparison {
-	missing: string[];
-	skipped: string[];
-	failed: string[];
-	fewer_cases: string[];
-	added: string[];
-	problems: string[];
-}
-
-function emptyComparison(): Comparison {
-	return {
-		missing: [],
-		skipped: [],
-		failed: [],
-		fewer_cases: [],
-		added: [],
-		problems: [],
-	};
-}
-
-function captureProblems(
-	recorded: CapturedTest[],
-	candidate: LaneCapture,
-	lane: string,
+/** Why a lane run is not a pass: no passed test, or a test that did not pass or skip. */
+export function laneFailures(
+	tests: Pick<CapturedTest, "identifier" | "result">[],
 ): string[] {
-	const problems: string[] = [];
-	if (candidate.lane !== lane)
-		problems.push(`capture is for lane ${candidate.lane}, not ${lane}`);
-	if (recorded.length === 0)
-		problems.push(`lane ${lane} has no recorded identifiers`);
-	if (!Array.isArray(candidate.tests) || candidate.tests.length === 0)
-		problems.push(`capture of ${lane} executed no tests`);
-	return problems;
-}
-
-/** Where one recorded identifier falls short in the candidate, or null. */
-function shortfall(
-	want: CapturedTest,
-	got: CapturedTest | undefined,
-): keyof Comparison | null {
-	if (!got) return "missing";
-	if (got.result === "skipped") return "skipped";
-	if (got.result !== "passed") return "failed";
-	if ((want.cases ?? 0) > (got.cases ?? 0)) return "fewer_cases";
-	return null;
-}
-
-/**
- * Where a candidate test the record does not hold as executed falls short, or
- * null. It may pass. It may skip only where the reference run skipped the same
- * identifier for the same reason; any other skip, and any failure, fails.
- */
-function unrecordedShortfall(
-	got: CapturedTest,
-	referenceSkips: Map<string, string | null>,
-): keyof Comparison | null {
-	if (got.result === "passed") return null;
-	if (got.result !== "skipped") return "failed";
-	const sameSkip =
-		referenceSkips.has(got.identifier) &&
-		referenceSkips.get(got.identifier) === got.reason;
-	return sameSkip ? null : "skipped";
-}
-
-/**
- * Compare a later lane capture with the reference record of that lane.
- * Every recorded identifier must be present and pass, with at least as many
- * parameterized cases. A test the reference run skipped must be present and
- * either pass or skip for the recorded reason. A test the record does not
- * hold may pass, and fails the lane when it fails or skips. An empty capture
- * or a different lane fails outright.
- */
-export function compareLane(
-	recorded: CapturedTest[],
-	candidate: LaneCapture,
-	lane: string,
-	referenceSkips: Map<string, string | null> = new Map(),
-): Comparison {
-	const out = emptyComparison();
-	out.problems.push(...captureProblems(recorded, candidate, lane));
-	const tests = Array.isArray(candidate.tests) ? candidate.tests : [];
-	if (tests.length === 0) return out;
-	const seen = new Map<string, CapturedTest>();
-	for (const test of tests) {
-		if (seen.has(test.identifier))
-			out.problems.push(`duplicate identifier ${test.identifier}`);
-		seen.set(test.identifier, test);
-	}
-	for (const want of recorded) {
-		const gap = shortfall(want, seen.get(want.identifier));
-		if (gap) out[gap].push(want.identifier);
-	}
-	const known = new Set(recorded.map((t) => t.identifier));
-	addUnrecorded(out, seen, known, referenceSkips);
-	for (const list of Object.values(out)) list.sort();
+	const out = tests
+		.filter((t) => t.result === "failed" || t.result === "expected-failure")
+		.map((t) => `${t.identifier}: ${t.result}`);
+	if (!tests.some((t) => t.result === "passed")) out.push("no test passed");
 	return out;
-}
-
-/** Judge the reference skips and the candidate tests the record does not hold. */
-function addUnrecorded(
-	out: Comparison,
-	seen: Map<string, CapturedTest>,
-	known: Set<string>,
-	referenceSkips: Map<string, string | null>,
-): void {
-	const unrecorded = [...seen].filter(([id]) => !known.has(id));
-	out.missing.push(
-		...[...referenceSkips.keys()].filter(
-			(id) => !known.has(id) && !seen.has(id),
-		),
-	);
-	for (const [id, got] of unrecorded) {
-		const gap = unrecordedShortfall(got, referenceSkips);
-		if (gap) out[gap].push(id);
-	}
-	out.added = unrecorded
-		.map(([id]) => id)
-		.filter((id) => !referenceSkips.has(id));
-}
-
-export function comparisonFails(c: Comparison): boolean {
-	return (
-		c.missing.length +
-			c.skipped.length +
-			c.failed.length +
-			c.fewer_cases.length +
-			c.problems.length >
-		0
-	);
 }

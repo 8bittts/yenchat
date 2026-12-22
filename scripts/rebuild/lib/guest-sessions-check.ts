@@ -11,6 +11,7 @@ import {
 	canonicalJsonl,
 	machinePrivacyContext,
 	type Row,
+	rowId,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import type { Fault, PaneCommand, WatchMode } from "./guest-sessions";
@@ -52,7 +53,6 @@ import {
 	type Pins,
 	readPins,
 } from "./guest-survival-check";
-import { rowId } from "./tree";
 
 export interface CaseFile {
 	path: string;

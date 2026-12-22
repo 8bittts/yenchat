@@ -16,6 +16,7 @@ import {
 	machinePrivacyContext,
 	type Row,
 	readRegistry,
+	rowId,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import { addedThemes, RENAMED_THEME, THEMES_DIR } from "./bundled-themes";
@@ -49,7 +50,6 @@ import { APP_PATH } from "./guest-run";
 import type { StateSnapshot } from "./guest-survival";
 import { type Pins, readPins } from "./guest-survival-check";
 import { REPO_ROOT } from "./host";
-import { rowId } from "./tree";
 
 export const CLI_RECORD = "rebuild/guest/cli/cli-parity.json";
 /** The same plan with the candidate first in the clone. */

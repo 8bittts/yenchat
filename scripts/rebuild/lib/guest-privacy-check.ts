@@ -21,6 +21,7 @@ import {
 	canonicalJsonl,
 	machinePrivacyContext,
 	type Row,
+	rowId,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import {
@@ -59,7 +60,6 @@ import {
 	type Watch,
 } from "./guest-privacy";
 import { type Pins, readPins } from "./guest-survival-check";
-import { rowId } from "./tree";
 
 /** Each committed record and the app its run puts first. */
 export const PRIVACY_RECORD = "rebuild/guest/privacy/privacy.json";

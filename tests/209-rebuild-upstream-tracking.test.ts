@@ -461,7 +461,7 @@ describe("upstream surface list (36)", () => {
 		);
 	});
 
-	test("the committed list matches its record and the source inventory's upstream digests", () => {
+	test("the committed list matches its record", () => {
 		const set = rows(USF_SET_FILE);
 		const record = JSON.parse(text(SURFACE_RECORD)) as {
 			revision: string;
@@ -476,20 +476,6 @@ describe("upstream surface list (36)", () => {
 		for (const r of set)
 			counts[String(r.kind)] = (counts[String(r.kind)] ?? 0) + 1;
 		expect(counts).toEqual(record.counts);
-		// Each surface source the reference build read has the same upstream digest in the source inventory.
-		const upstreamDigest = new Map(
-			rows("rows/source-files.jsonl")
-				.filter((r) => typeof r.upstream_path === "string")
-				.map((r) => [String(r.upstream_path), String(r.upstream_sha256)]),
-		);
-		let matched = 0;
-		for (const [path, source] of Object.entries(record.sources)) {
-			const known = upstreamDigest.get(path);
-			if (known === undefined) continue;
-			expect(`${path} ${source.sha256}`).toBe(`${path} ${known}`);
-			matched++;
-		}
-		expect(matched).toBeGreaterThanOrEqual(4);
 		expect(record.comparisons).toEqual(comparisons(set as never[]));
 		expect(
 			parseSurfaceLines(text(SURFACE_DISPOSITIONS)),

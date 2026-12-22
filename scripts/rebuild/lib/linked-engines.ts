@@ -23,14 +23,6 @@ export const ENGINE_MARKERS = [
 	"conemu_guimacro",
 ] as const;
 
-/** The engine source file each marker is a literal or log scope of. */
-export const MARKER_SOURCES: Record<(typeof ENGINE_MARKERS)[number], string> = {
-	stream_terminal: "src/terminal/stream_terminal.zig",
-	"failed to restore compressed terminal page": "src/terminal/PageList.zig",
-	kitty_keyboard_push: "src/terminal/stream.zig",
-	conemu_guimacro: "src/terminal/osc.zig",
-};
-
 export type Family =
 	| "internal-framework"
 	| "release-static"

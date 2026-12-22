@@ -107,6 +107,11 @@ export function sha256(data: string | Uint8Array): string {
 	return createHash("sha256").update(data).digest("hex");
 }
 
+/** A stable row ID: the set prefix and the first 12 hex digits of the key's SHA-256. */
+export function rowId(prefix: string, key: string): string {
+	return `${prefix}-${sha256(key).slice(0, 12)}`;
+}
+
 /** What a machine reports about itself. */
 export interface MachineFacts {
 	username: string;

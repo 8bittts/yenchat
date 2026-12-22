@@ -2,11 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -188,40 +189,20 @@ describe("overlay_pairs_check", () => {
 	});
 });
 
+/** The engine overlays that add a file upstream does not have, so they replace nothing. */
+const ADDED = ["src/termio/yen_session.zig"];
+
 describe("pair manifest coverage", () => {
-	// The pristine upstream tree is untracked, so the recorded fact for which
-	// overlays replace an upstream file is rebuild/rows/change-inputs.jsonl at
-	// the reference release: copy_effect "replaced" means the overlay copy
-	// overwrote a file that the upstream tree (after renames) already had.
-	const replaced = readFileSync(
-		join(repoRoot, "rebuild/rows/change-inputs.jsonl"),
-		"utf8",
-	)
-		.split("\n")
-		.filter(Boolean)
-		.map((line) => JSON.parse(line) as Record<string, unknown>)
-		.filter(
-			(row) => row.kind === "overlay-file" && row.copy_effect === "replaced",
-		)
-		.map((row) => row.target as string);
-
-	test("the recorded fact still lists replaced overlays", () => {
-		// A schema change that empties this set would turn the next test green.
-		expect(replaced.length).toBeGreaterThan(30);
-		expect(replaced).toContain(renamedOverlay);
-	});
-
-	test("every replaced engine overlay that still exists has a pair row", () => {
-		const listed = new Set(
-			manifestRows(readFileSync(manifestPath, "utf8")).map((r) => r.overlay),
+	test("every engine overlay has a pair row or adds a file of YEN's own", () => {
+		const root = join(repoRoot, "yen-terminal/overlays");
+		const overlays = (readdirSync(root, { recursive: true }) as string[])
+			.filter((rel) => statSync(join(root, rel)).isFile())
+			.filter((rel) => !rel.startsWith("macos/") && !rel.endsWith(".DS_Store"))
+			.sort();
+		const listed = manifestRows(readFileSync(manifestPath, "utf8")).map(
+			(r) => r.overlay,
 		);
-		const engine = replaced.filter((rel) => !rel.startsWith("macos/"));
-		expect(engine.length).toBeGreaterThan(0);
-		const unpaired = engine.filter(
-			(rel) =>
-				existsSync(join(repoRoot, "yen-terminal/overlays", rel)) &&
-				!listed.has(rel),
-		);
-		expect(unpaired).toEqual([]);
+		expect(listed.length).toBeGreaterThan(0);
+		expect([...listed, ...ADDED].sort()).toEqual(overlays);
 	});
 });

@@ -16,6 +16,7 @@ import {
 	canonicalJsonl,
 	machinePrivacyContext,
 	type Row,
+	rowId,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
 import type { CandidateIdentity } from "./candidate-builds";
@@ -28,7 +29,6 @@ import type {
 } from "./guest-survival";
 import { SURVIVAL_KIND } from "./guest-survival";
 import { signedCandidate } from "./signed-candidate";
-import { rowId } from "./tree";
 
 export { SURVIVAL_KIND };
 export const PROBES_DIR = "rebuild/guest/probes";

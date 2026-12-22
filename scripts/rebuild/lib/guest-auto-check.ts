@@ -15,6 +15,7 @@ import {
 	canonicalLine,
 	machinePrivacyContext,
 	type Row,
+	rowId,
 	sha256,
 } from "../../lib/rebuild-data";
 import {
@@ -56,7 +57,6 @@ import {
 	type Pins,
 	readPins,
 } from "./guest-survival-check";
-import { rowId } from "./tree";
 
 export const AUTO_KIND = "guest-automation";
 export const AUTO_DIR = "rebuild/guest/automation";

@@ -11,8 +11,10 @@ import {
 	GHOSTTY_SET,
 	MANIFEST,
 	SOURCE_KEY_SOURCE,
+	sourceConfigRows,
 	YEN_SET,
 } from "../scripts/rebuild/20-baseline-capture";
+import { sourceOnlyConfigKeys } from "../scripts/rebuild/21-baseline-parse";
 import {
 	backlogFindings,
 	buildGapRows,
@@ -24,7 +26,7 @@ import {
 	summary,
 } from "../scripts/rebuild/22-baseline-compare";
 import { JUDGMENTS } from "../scripts/rebuild/23-baseline-judgments";
-import { withSourceKeys } from "../scripts/rebuild/38-baseline-source-keys";
+import { extractConfigKeys } from "../scripts/rebuild/lib/host-surface";
 
 // The rebuild plan (_docs/todos.md, Phase 1) requires the reference app to be
 // compared with a pristine Ghostty build on config keys, keybind actions, menu
@@ -372,9 +374,19 @@ describe("config keys the docs dump cannot print", () => {
 	];
 	const readers = (key: string) =>
 		key === "quick-terminal-size" ? ["macos/Sources/Config.swift"] : [];
+	const sourceRows = (rows: Row[]) =>
+		sourceConfigRows(
+			"ghostty",
+			sourceOnlyConfigKeys(
+				configZig,
+				extractConfigKeys(configZig),
+				new Set(rows.map((row) => String(row.name))),
+			),
+			readers,
+		);
 
 	test("the join adds each field the dump lacks, with its settable state from the doc comment", () => {
-		const { added } = withSourceKeys(dumped, "ghostty", configZig, readers);
+		const added = sourceRows(dumped);
 		expect(
 			added.map((row) => [row.id, row.reachable, row.documented, row.source]),
 		).toEqual([
@@ -386,12 +398,6 @@ describe("config keys the docs dump cannot print", () => {
 		);
 	});
 
-	test("rerunning the join replaces its own rows rather than adding them twice", () => {
-		const first = withSourceKeys(dumped, "ghostty", configZig, readers);
-		const again = withSourceKeys(first.rows, "ghostty", configZig, readers);
-		expect(canonicalJsonl(again.rows)).toBe(canonicalJsonl(first.rows));
-	});
-
 	test("a key the dump printed gets no source row", () => {
 		const withSize = [
 			...dumped,
@@ -401,7 +407,7 @@ describe("config keys the docs dump cannot print", () => {
 				name: "quick-terminal-size",
 			},
 		];
-		const { added } = withSourceKeys(withSize, "ghostty", configZig, readers);
+		const added = sourceRows(withSize);
 		expect(added.map((row) => row.name)).toEqual(["link"]);
 	});
 });

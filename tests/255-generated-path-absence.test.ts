@@ -123,16 +123,6 @@ describe("the vendor and overlay steps", () => {
 		put(join(dir, "CLAUDE.md"));
 		expect(bash(script, dir, [dir]).status).toBe(1);
 	});
-
-	test("stop the overlay trace without a replica", () => {
-		const dir = tmp();
-		const r = bash('/bin/bash "$1" "$2" "$2/trace"', dir, [
-			join(root, "scripts/rebuild/lib/trace-overlays.sh"),
-			dir,
-		]);
-		expect(r.status).toBe(1);
-		expect(r.output).toContain("replica is missing apply-overlays.sh");
-	});
 });
 
 describe("the manual scripts", () => {

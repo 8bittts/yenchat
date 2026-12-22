@@ -2,18 +2,6 @@
 	"decisions": [
 		{
 			"date": "2026-12-21",
-			"id": "browser-removal",
-			"reason": "2.000 ships without the native browser, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).",
-			"record": "_docs/00-foundation.md#decisions",
-			"retires": {
-				"inventory-groups": [
-					"INV-macos-browser"
-				]
-			},
-			"summary": "YEN 2.000 ships without the native browser: the browser window and split, the yen web command and the link settings that opened a page in YEN."
-		},
-		{
-			"date": "2026-12-21",
 			"id": "ide-removal",
 			"reason": "2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).",
 			"record": "_docs/00-foundation.md#decisions",
@@ -98,10 +86,6 @@
 					"GAU-d921d59ca220",
 					"GAU-eda4af795ecc",
 					"GAU-fac68f51f359"
-				],
-				"inventory-groups": [
-					"INV-ide-surfaces",
-					"INV-macos-git-review"
 				]
 			},
 			"summary": "YEN 2.000 ships without the IDE features: the yen ide and yen agents commands, their shell hooks and variables, the IDE palette actions and project search, and the pull request review and merge conflict workspaces."
