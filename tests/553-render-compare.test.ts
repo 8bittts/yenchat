@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import {
 	CONTROLS,
 	launchConfig,
+	putBack,
 	refusedApp,
 	settled,
+	stopApp,
 	verdict,
 } from "../scripts/rebuild/129-render-compare";
 import {
@@ -19,6 +22,8 @@ import {
 	ROWS,
 	readPng,
 } from "../scripts/rebuild/lib/render-compare";
+import { procInfo } from "../scripts/rebuild/lib/run-guard-proc";
+import { compileStub, stubApp } from "../scripts/rebuild/lib/run-guard-stub";
 
 type Color = [number, number, number];
 
@@ -278,6 +283,49 @@ describe("a run", () => {
 		expect(refusedApp("reference", "com.mitchellh.ghostty")).toContain(
 			"com.mitchellh.ghostty",
 		);
+	});
+});
+
+describe("the end of a run", () => {
+	test("stops the process that it started, and no other one of the same app", async () => {
+		const dir = realpathSync(mkdtempSync(join(tmpdir(), "yen-553-")));
+		const { bundle, executable } = stubApp(
+			compileStub(dir),
+			dir,
+			"Reference",
+			"com.yenchat.renderref",
+		);
+		const both = [0, 1].map(() =>
+			Bun.spawn([executable], { stdout: "ignore" }),
+		);
+		const [ours, other] = both.map((p) => p.pid) as [number, number];
+		try {
+			const own = procInfo(ours);
+			if (!own) throw new Error("the stand-in does not run");
+			await stopApp(bundle, own);
+			expect(procInfo(ours)).toBeNull();
+			expect(procInfo(other)?.executable).toBe(executable);
+		} finally {
+			for (const p of both) p.kill();
+			await Promise.all(both.map((p) => p.exited));
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}, 30_000);
+
+	test("puts every preference domain back, also when one of them breaks", () => {
+		const saved = ["one", "two", "three"].map((domain) => ({
+			domain,
+			backup: `/nowhere/${domain}.plist`,
+			state: "present" as const,
+		}));
+		const seen: string[] = [];
+		const lost = putBack(saved, (_backup, _state, domain) => {
+			seen.push(domain);
+			if (domain === "one") throw new Error("defaults import exited 1");
+			return domain !== "two";
+		});
+		expect(seen).toEqual(["one", "two", "three"]);
+		expect(lost).toEqual(["one", "two"]);
 	});
 });
 
