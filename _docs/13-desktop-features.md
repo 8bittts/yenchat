@@ -263,40 +263,6 @@ Open YEN at Login remains the single startup control.
 Both features default to off and a successful Reset All Settings switches both off.
 Reset All Settings also removes the saved Cursor key (`TokenPlanConnection.reset`), YEN’s block in the Claude Code statusline script (`ClaudePlanLimitsPreference.reset`), and the token menu’s layout and display choices (`TokenMenuDisplay.reset`), and it turns Limit Alerts back on with no alerted windows (`TokenLimitAlerts.reset`).
 
-### Settings hitch benchmark
-
-Only the operator runs the recording, with no agent session active: a live agent session measured `100.6%` CPU, more than a busy browser, so numbers recorded from inside one are indicative only.
-An agent may edit the harness, read `summary.csv` and do the re-pin arithmetic.
-
-`scripts/manual/29-run-settings-hitch-benchmark.sh` first rebuilds the host app through `01-macos-smoke.sh --build-only` (skip with `--skip-build`), never touches the installed app, and launches that app (`YEN_HOST_APP`) once per scenario under `xcrun xctrace record --template "Animation Hitches" --launch -- "$YEN_TRACE_EXE"`, driving the scenario through `YEN_SETTINGS_HITCH_SCENARIO` and discarding rows before the `YEN_SETTINGS_HITCH_START_FILE` start-file release point.
-`SettingsHitchBenchmark` compiles only in a Debug build, and the host app is a Release build, so today the script stops with that reason before it records.
-It exports hitches with `xcrun xctrace export --xpath '//trace-toc[1]/run[1]/data[1]/table[62]'` and hangs with `--xpath '//trace-toc[1]/run[1]/data[1]/table[19]'`.
-The comparator is `tests/fixtures/settings-hitches/2026-03-05-summary.csv`, the tracked copy of `tmp/perf/settings-hitches/2026-03-05/summary.csv`, with this schema:
-
-```csv
-scenario,hitches_rows,hitches_max_ms,hitches_p95_ms,hitches_over100ms,expensive_updates,expensive_renders,potential_hangs,potential_hang_max_ms
-```
-
-Scenarios: `first-open` (cold launch, open Settings once), `reopen` (close and reopen without quitting), `rapid-tabs` (20 pane switches), `sounds-refresh` (open on Notifications, refresh status, switch to Dictation).
-A run fails when any scenario exceeds its budget:
-
-| Scenario | `hitches_rows` | `hitches_max_ms` | `hitches_p95_ms` | `hitches_over100ms` | `expensive_updates` | `expensive_renders` | `potential_hangs` | `potential_hang_max_ms` |
-|----------|----------------|------------------|------------------|---------------------|---------------------|---------------------|-------------------|-------------------------|
-| `first-open` | hitches_rows<=32 | hitches_max_ms<=391.67 | hitches_p95_ms<=100 | hitches_over100ms<=3 | expensive_updates<=8 | expensive_renders<=3 | potential_hangs<=14 | potential_hang_max_ms<=233.65 |
-| `reopen` | hitches_rows<=40 | hitches_max_ms<=383.33 | hitches_p95_ms<=66.67 | hitches_over100ms<=3 | expensive_updates<=8 | expensive_renders<=4 | potential_hangs<=11 | potential_hang_max_ms<=234.70 |
-| `rapid-tabs` | hitches_rows<=72 | hitches_max_ms<=641.66 | hitches_p95_ms<=200 | hitches_over100ms<=8 | expensive_updates<=9 | expensive_renders<=2 | potential_hangs<=26 | potential_hang_max_ms<=543.57 |
-| `sounds-refresh` | hitches_rows<=30 | hitches_max_ms<=583.33 | hitches_p95_ms<=508.33 | hitches_over100ms<=5 | expensive_updates<=3 | expensive_renders<=2 | potential_hangs<=19 | potential_hang_max_ms<=680.86 |
-
-It also fails on a missing scenario, missing column, non-numeric metric, missing XML export, or zero-byte XML export.
-
-Trace contamination rule:
-
-- A valid trace records the exact bundle path, executable, PID, signing identity and scenario.
-- Do not close, quit, or retarget any existing `/Applications/YEN.app` process; if the target cannot be isolated to one PID of the built app, stop.
-- Machine load is part of the trace: the run aborts above `--max-load` (default `4.0`) and records `conditions.txt` before and after each scenario.
-  Back-to-back runs raise the load and the numbers with no code change, so keep `--cooldown-sec` and use `--prune-traces` for repeated sessions.
-- A video call (`avconferenced`, `cameracaptured`, `VTEncoderXPCService`) contends for the same GPU path and invalidates a run.
-
 ## Keyboard Shortcut Settings
 
 Settings > Shortcuts lists every `KeybindRegistry` entry in one list with a section for each of five groups (`SettingsShortcutGroup`: Terminal holds terminal, navigation, font and search; Windows; Tabs; Panes; YEN holds the custom entries; `SettingsShortcutsCatalog.sections`), with conflict detection against macOS symbolic hotkeys and known apps (VS Code, iTerm2, Raycast, Alfred, 1Password).

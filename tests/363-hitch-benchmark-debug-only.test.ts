@@ -34,16 +34,4 @@ describe("Settings hitch benchmark stays out of the Release build", () => {
 		expect(block).toContain("SettingsHitchBenchmark.maybeStart()");
 		expect(delegate.match(/Benchmark\.maybeStart\(\)/g)?.length).toBe(3);
 	});
-
-	test("the manual hitch harness refuses a build without the benchmark", () => {
-		const harness = readFileSync(
-			join(repoRoot, "scripts/manual/29-run-settings-hitch-benchmark.sh"),
-			"utf8",
-		);
-		const guard = harness.indexOf(
-			'LC_ALL=C grep -aFq "YEN_SETTINGS_HITCH_SCENARIO" "$EXECUTABLE"',
-		);
-		expect(guard).toBeGreaterThan(0);
-		expect(guard).toBeLessThan(harness.indexOf("xcrun xctrace record"));
-	});
 });

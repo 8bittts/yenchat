@@ -513,9 +513,6 @@ const WORKSPACE: Record<string, Ruling> = {
 		"run scripts/manual/27-run-settings-memory-benchmark.sh",
 	),
 	"EWS-settings-panes": person(),
-	"EWS-settings-performance": runs(
-		"scripts/manual/29-run-settings-hitch-benchmark.sh",
-	),
 	"EWS-settings-status-notice": person(),
 	"EWS-settings-toggle": person(),
 	"EWS-shift-optional-symbols": suites("AppMenuShortcutControllerTests"),
