@@ -135,11 +135,11 @@ final class TokenPlanConnection: ObservableObject {
     private var task: Task<Void, Never>?
     private var lastAttempt = Date.distantPast
     private let client: TokenPlanClient
-    private let savedKey: () -> String?
+    private let savedKey: @Sendable () -> String?
 
     /// A test supplies the client, the saved key and the connection state, so it never touches the
     /// Keychain or the network. The test host starts disconnected whatever its preferences say.
-    init(client: TokenPlanClient = TokenPlanClient(), savedKey: @escaping () -> String? = TokenPlanKey.read,
+    init(client: TokenPlanClient = TokenPlanClient(), savedKey: @escaping @Sendable () -> String? = { TokenPlanKey.read() },
          connected: Bool = TokenPlanConnection.storedConnection) {
         self.client = client
         self.savedKey = savedKey
@@ -160,46 +160,54 @@ final class TokenPlanConnection: ObservableObject {
     func connect(_ key: String) {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return }
-        load(key: key, save: true)
+        load(entered: key)
     }
 
     func refresh(force: Bool = false) {
         guard connected, task == nil, force || Date().timeIntervalSince(lastAttempt) >= Self.interval else { return }
-        lastAttempt = Date()
-        guard let key = savedKey() else { message = "Unlock the Keychain or reconnect to Cursor."; return }
-        load(key: key, save: false)
+        load(entered: nil)
     }
 
-    private func load(key: String, save: Bool) {
+    /// Reads the pools with a key the user just entered, and then saves it, or with the saved key.
+    private func load(entered: String?) {
         stop()
         loading = true
         message = nil
         lastAttempt = Date()
-        task = Task {
-            do {
-                let pools = try await client.read(key: key)
-                try Task.checkCancellation()
-                if save {
-                    guard TokenPlanKey.save(key) else {
-                        throw CocoaError(.fileWriteNoPermission)
-                    }
-                    UserDefaults.standard.set(true, forKey: Self.enabledKey)
-                    connected = true
-                }
-                meters = pools.meters
-                if pools.partial { message = "Some Cursor plan readings are unavailable." }
-                else if meters.isEmpty { message = "No included plan pools reported." }
-            } catch {
-                guard !Task.isCancelled else { return }
-                // A dropped request keeps the last reading; each pool still expires at its own reset.
-                if case TokenPlanClient.Failure.signIn = error {
-                    meters = []
-                    message = "Cursor rejected the key. Check it and reconnect."
-                } else if error is CocoaError { message = "Couldn’t save the key in Keychain." }
-                else { message = "Couldn’t read the Cursor plan. Try again." }
-            }
+        task = Task { [savedKey] in
+            // The Keychain can stop to ask for a password, and YEN reads the key while it starts.
+            var key = entered
+            if key == nil { key = await Task.detached { savedKey() }.value }
+            guard !Task.isCancelled else { return }
+            if let key { await read(key: key, save: entered != nil) } else { message = "Unlock the Keychain or reconnect to Cursor." }
+            guard !Task.isCancelled else { return }
             loading = false
             task = nil
+        }
+    }
+
+    private func read(key: String, save: Bool) async {
+        do {
+            let pools = try await client.read(key: key)
+            try Task.checkCancellation()
+            if save {
+                guard TokenPlanKey.save(key) else {
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+                UserDefaults.standard.set(true, forKey: Self.enabledKey)
+                connected = true
+            }
+            meters = pools.meters
+            if pools.partial { message = "Some Cursor plan readings are unavailable." }
+            else if meters.isEmpty { message = "No included plan pools reported." }
+        } catch {
+            guard !Task.isCancelled else { return }
+            // A dropped request keeps the last reading; each pool still expires at its own reset.
+            if case TokenPlanClient.Failure.signIn = error {
+                meters = []
+                message = "Cursor rejected the key. Check it and reconnect."
+            } else if error is CocoaError { message = "Couldn’t save the key in Keychain." }
+            else { message = "Couldn’t read the Cursor plan. Try again." }
         }
     }
 
