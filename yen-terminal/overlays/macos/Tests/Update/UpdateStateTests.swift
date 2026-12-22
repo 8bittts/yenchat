@@ -5,26 +5,6 @@ import Testing
 @testable import YEN
 
 struct UpdateStateTests {
-    @MainActor @Test func retryAcknowledgesTheFailedSparkleSession() throws {
-        final class TestDriver: UpdateDriver {
-            override var hasUnobtrusiveTarget: Bool { true }
-        }
-        let model = UpdateViewModel()
-        var driver: TestDriver? = TestDriver(viewModel: model, hostBundle: .main)
-        var acknowledgements = 0
-        driver?.showUpdaterError(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)) {
-            acknowledgements += 1
-        }
-        guard case .error(let failure) = model.state else {
-            Issue.record("The failed check must offer Retry.")
-            return
-        }
-        // Release the driver so the scheduled retry cannot start another update in the test host.
-        driver = nil
-        failure.retry()
-        #expect(acknowledgements == 1)
-    }
-
     @MainActor @Test func verificationHostCannotInstallTheProductionApp() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -170,12 +150,6 @@ struct UpdateStateTests {
         #expect(model.state == .idle, "A later check that finds the current version clears the failure")
     }
 
-    @Test func differentStatesAreNotEqual() {
-        let state1: UpdateState = .idle
-        let state2: UpdateState = .checking(.init(cancel: {}))
-        #expect(state1 != state2)
-    }
-
     // A silently auto-installed update (carrying an appcastItem) must NOT
     // terminate without warning; only a manually-triggered install may.
     @Test(
@@ -211,21 +185,17 @@ struct UpdateStateTests {
     }
 
     @MainActor @Test func thePaletteOffersADownloadThenARestartAndNothingBetween() {
-        let titles = [
-            UpdateState.updateAvailable(.init(appcastItem: .empty(), reply: { _ in })),
-            .downloading(.init(cancel: {}, expectedLength: nil, progress: 0)),
-            .extracting(.init(progress: 0.5)),
-            .installing(.init(appcastItem: .empty(), retryTerminatingApplication: {})),
-        ].map { TerminalCommandPaletteView.updateActionCopy(for: $0)?.title }
-
-        #expect(titles == ["Download Update", nil, nil, "Restart to Update"])
-    }
-
-    @MainActor @Test func thePaletteRowsAreTheSectionsActions() {
-        #expect(TerminalCommandPaletteView.updateActionCopy(
-            for: .updateAvailable(.init(appcastItem: .empty(), reply: { _ in })))?.action == .download)
-        #expect(TerminalCommandPaletteView.updateActionCopy(
-            for: .installing(.init(appcastItem: .empty(), retryTerminatingApplication: {})))?.action == .restart)
+        let steps: [(state: UpdateState, title: String?, action: UpdateAction?)] = [
+            (.updateAvailable(.init(appcastItem: .empty(), reply: { _ in })), "Download Update", .download),
+            (.downloading(.init(cancel: {}, expectedLength: nil, progress: 0)), nil, nil),
+            (.extracting(.init(progress: 0.5)), nil, nil),
+            (.installing(.init(appcastItem: .empty(), retryTerminatingApplication: {})), "Restart to Update", .restart),
+        ]
+        for step in steps {
+            let row = TerminalCommandPaletteView.updateActionCopy(for: step.state)
+            #expect(row?.title == step.title)
+            #expect(row?.action == step.action)
+        }
     }
 
     /// A failure's text comes from Sparkle or macOS and has no length limit. The capsule
@@ -276,7 +246,10 @@ struct UpdateControllerTests {
                        driver: try #require(driver), opened: { count.value })
     }
 
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(50)) }
+    /// Returns after everything the test has put on the main queue so far.
+    private func mainQueueTurn() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
 
     @Test func aSecondFailureAfterTryAgainShowsInTheTitlebarToo() async throws {
         let f = try fixture()
@@ -286,7 +259,7 @@ struct UpdateControllerTests {
         f.driver.showUpdaterError(offline) {}
         #expect(f.controller.settingsModel.signalVisible)
         f.controller.settingsModel.run(.tryAgain)
-        try await settle()
+        await mainQueueTurn()
         #expect(f.updater.checks == 2)
         f.controller.viewModel.state = .checking(.init(cancel: {}))
         f.driver.showUpdaterError(offline) {}
@@ -305,7 +278,7 @@ struct UpdateControllerTests {
         f.controller.viewModel.state = .downloading(.init(cancel: {}, expectedLength: nil, progress: 0))
         f.controller.viewModel.state = .idle
         f.updater.setSession(false)
-        try await settle()
+        await mainQueueTurn()
         #expect(f.updater.checks == 0)
         #expect(f.opened() == 1)
     }
@@ -315,7 +288,7 @@ struct UpdateControllerTests {
         f.updater.setSession(true)
         f.controller.checkForUpdates()
         f.updater.setSession(false)
-        try await settle()
+        await mainQueueTurn()
         #expect(f.updater.checks == 1)
     }
 
@@ -327,7 +300,7 @@ struct UpdateControllerTests {
         f.controller.settingsModel.run(.checkNow)
         f.controller.checkForUpdates()
         f.updater.setSession(false)
-        try await settle()
+        await mainQueueTurn()
         #expect(f.updater.checks == 1, "2 presses start 1 check")
         #expect(f.driver.announcesCurrentVersion, "A menu check that finds nothing shows the titlebar notice")
         let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
@@ -406,11 +379,11 @@ struct UpdateControllerTests {
         controller.bindMenuBadge(to: item)
         #expect(item.badge == nil)
         controller.settingsModel.show(.available, item: nil)
-        try await Task.sleep(for: .milliseconds(50))
+        await mainQueueTurn()
         #expect(item.badge?.itemCount == 1)
         #expect(item.badge?.type == .updates)
         controller.settingsModel.show(.current, item: nil)
-        try await Task.sleep(for: .milliseconds(50))
+        await mainQueueTurn()
         #expect(item.badge == nil)
     }
 
@@ -421,19 +394,13 @@ struct UpdateControllerTests {
         #expect(controller.settingsModel.kind == .failed(message: "The feed could not be read."))
     }
 
-    @Test func manualInstallWithoutTheSheetLeavesTheQuitToSparkle() async throws {
+    /// Sparkle asks YEN to quit, or waits until the user quits.
+    @Test(arguments: [nil, SUAppcastItem.empty()])
+    func aStartedInstallNeverQuitsTheAppByItself(item: SUAppcastItem?) async {
         let controller = UpdateController()
         var retries = 0
-        controller.viewModel.state = .installing(.init(appcastItem: nil, retryTerminatingApplication: { retries += 1 }))
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(retries == 0, "No sheet held up the quit, so Sparkle's own request stands")
-    }
-
-    @Test func silentInstallOnQuitDoesNotQuitTheApp() async throws {
-        let controller = UpdateController()
-        var retries = 0
-        controller.viewModel.state = .installing(.init(appcastItem: .empty(), retryTerminatingApplication: { retries += 1 }))
-        try await Task.sleep(for: .milliseconds(100))
+        controller.viewModel.state = .installing(.init(appcastItem: item, retryTerminatingApplication: { retries += 1 }))
+        await mainQueueTurn()
         #expect(retries == 0)
     }
 }

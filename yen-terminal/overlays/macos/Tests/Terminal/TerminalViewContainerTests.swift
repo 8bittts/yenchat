@@ -134,16 +134,15 @@ struct TerminalViewContainerTests {
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
     }
 
-    @Test func glassAvailability() async throws {
+    /// A later attach shows as a flicker when a new tab opens.
+    @Test func aGlassWindowHasItsGlassAtOnce() {
         let view = MockTerminalViewContainer {
             EmptyView()
         }
 
         let config = MockConfig(backgroundBlur: .macosGlassRegular, backgroundColor: .clear, backgroundOpacity: 1)
         view.yenConfigDidChange(config, preferredBackgroundColor: nil)
-        try await Task.sleep(nanoseconds: UInt64(1e8))
 
         #expect(view.glassEffectView != nil)
     }
-
 }

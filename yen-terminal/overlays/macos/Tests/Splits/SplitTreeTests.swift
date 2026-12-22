@@ -28,537 +28,247 @@ class MockView: NSView, Codable, Identifiable {
 
 @MainActor
 struct SplitTreeTests {
-    /// Creates a two-view horizontal split tree (view1 | view2).
-    private func makeHorizontalSplit() throws -> (SplitTree<MockView>, MockView, MockView) {
-        let view1 = MockView()
-        let view2 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-        return (tree, view1, view2)
+    private typealias Tree = SplitTree<MockView>
+
+    private struct Unsplit: Error {}
+
+    private func makeSplit(_ direction: Tree.NewDirection) throws -> (Tree, MockView, MockView) {
+        let first = MockView()
+        let second = MockView()
+        return (try Tree(view: first).inserting(view: second, at: first, direction: direction), first, second)
     }
 
-    // MARK: - Contains and Find
-
-    @Test func doesNotFindUninsertedView() {
-        let view1 = MockView()
-        let view2 = MockView()
-        let tree = SplitTree<MockView>(view: view1)
-        #expect((tree.find(id: view2.id) == nil))
+    /// 3 columns, the last 2 inside a split of their own.
+    private func makeColumns() throws -> (Tree, MockView, MockView, MockView) {
+        let (tree, first, second) = try makeSplit(.right)
+        let third = MockView()
+        return (try tree.inserting(view: third, at: second, direction: .right), first, second, third)
     }
 
-    // MARK: - Removing and Replacing
-
-    @Test func treeDoesNotContainRemovedView() throws {
-        var (tree, view1, view2) = try makeHorizontalSplit()
-        tree = tree.removing(.leaf(view: view1))
-        #expect(!tree.contains(.leaf(view: view1)))
-        #expect(tree.contains(.leaf(view: view2)))
+    private func makeGrid() throws -> (tree: Tree, topLeft: MockView, topRight: MockView, bottomLeft: MockView, bottomRight: MockView) {
+        let (row, topLeft, topRight) = try makeSplit(.right)
+        let bottomLeft = MockView()
+        let bottomRight = MockView()
+        let tree = try row
+            .inserting(view: bottomLeft, at: topLeft, direction: .down)
+            .inserting(view: bottomRight, at: topRight, direction: .down)
+        return (tree, topLeft, topRight, bottomLeft, bottomRight)
     }
 
-    @Test func removingNonexistentNodeLeavesTreeUnchanged() {
-        let view1 = MockView()
-        let view2 = MockView()
-        let tree = SplitTree<MockView>(view: view1)
-        let result = tree.removing(.leaf(view: view2))
-        #expect(result.contains(.leaf(view: view1)))
-        #expect(!result.isEmpty)
+    private func split(_ node: Tree.Node?) throws -> Tree.Node.Split {
+        guard case .split(let split) = node else { throw Unsplit() }
+        return split
     }
 
-    @Test func replacingViewShouldRemoveAndInsertView() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        let view3 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-        #expect(tree.contains(.leaf(view: view2)))
-        let result = try tree.replacing(node: .leaf(view: view2), with: .leaf(view: view3))
-        #expect(result.contains(.leaf(view: view1)))
-        #expect(!result.contains(.leaf(view: view2)))
-        #expect(result.contains(.leaf(view: view3)))
-    }
+    // MARK: - Contents
 
-    @Test func replacingViewWithItselfShouldBeAValidOperation() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-        let result = try tree.replacing(node: .leaf(view: view2), with: .leaf(view: view2))
-        #expect(result.contains(.leaf(view: view1)))
-        #expect(result.contains(.leaf(view: view2)))
-    }
-
-    // MARK: - Focus Target
-
-    @Test func focusTargetOnEmptyTreeReturnsNil() {
-        let tree = SplitTree<MockView>()
-        let view = MockView()
-        let target = tree.focusTarget(for: .next, from: .leaf(view: view))
-        #expect(target == nil)
-    }
-
-    @Test func focusTargetShouldFindNextFocusedNode() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-        let target = tree.focusTarget(for: .next, from: .leaf(view: view1))
-        #expect(target === view2)
-    }
-
-    @Test func focusTargetShouldFindItselfWhenOnlyView() throws {
-        let view1 = MockView()
-        let tree = SplitTree<MockView>(view: view1)
-
-        let target = tree.focusTarget(for: .next, from: .leaf(view: view1))
-        #expect(target === view1)
-    }
-
-    // When there's no next view, wraps around to the first
-    @Test func focusTargetShouldHandleWrappingForNextNode() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-        let target = tree.focusTarget(for: .next, from: .leaf(view: view2))
-        #expect(target === view1)
-    }
-
-    @Test func focusTargetShouldFindPreviousFocusedNode() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-        let target = tree.focusTarget(for: .previous, from: .leaf(view: view2))
-        #expect(target === view1)
-    }
-
-    @Test func focusTargetShouldFindSpatialFocusedNode() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-        let target = tree.focusTarget(for: .spatial(.left), from: .leaf(view: view2))
-        #expect(target === view1)
-    }
-
-    // MARK: - Equalized
-
-    @Test func equalizedAdjustsRatioByLeafCount() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        let view3 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-        tree = try tree.inserting(view: view3, at: view2, direction: .right)
-
-        guard case .split(let before) = tree.root else {
-            Issue.record("unexpected node type")
-            return
+    @Test func aTreeListsItsViewsInOrderAndFindsNoOther() throws {
+        let (tree, first, second, third) = try makeColumns()
+        #expect(tree.map(\.id) == [first.id, second.id, third.id])
+        #expect(tree.count == 3)
+        #expect(tree[1] === second)
+        for view in [first, second, third] {
+            #expect(tree.find(id: view.id) == .leaf(view: view))
+            #expect(tree.root?.node(view: view) == .leaf(view: view))
+            #expect(tree.contains(.leaf(view: view)))
         }
-        #expect(abs(before.ratio - 0.5) < 0.001)
 
-        let equalized = tree.equalized()
+        let stranger = MockView()
+        #expect(tree.find(id: stranger.id) == nil)
+        #expect(tree.root?.node(view: stranger) == nil)
+        #expect(!tree.contains(.leaf(view: stranger)))
+    }
 
-        if case .split(let s) = equalized.root {
-            #expect(abs(s.ratio - 1.0/3.0) < 0.001)
+    @Test func removingAViewLeavesTheOthers() throws {
+        let (tree, first, second) = try makeSplit(.right)
+        #expect(tree.removing(.leaf(view: first)).map(\.id) == [second.id])
+        #expect(tree.removing(.leaf(view: MockView())).map(\.id) == [first.id, second.id])
+        #expect(Tree(view: first).removing(.leaf(view: first)).isEmpty)
+    }
+
+    @Test func replacingAViewLeavesTheOthers() throws {
+        let (tree, first, second) = try makeSplit(.right)
+        for replacement in [MockView(), second] {
+            let replaced = try tree.replacing(node: .leaf(view: second), with: .leaf(view: replacement))
+            #expect(replaced.map(\.id) == [first.id, replacement.id])
         }
     }
 
-    // MARK: - Resizing
+    @Test func aSavedTreeKeepsItsSplitAndItsZoom() throws {
+        let (tree, first, second) = try makeSplit(.right)
+        for zoomed in [nil, second] {
+            let saved = try JSONEncoder().encode(Tree(root: tree.root, zoomed: zoomed.map { .leaf(view: $0) }))
+            let read = try JSONDecoder().decode(Tree.self, from: saved)
+            #expect(read.isSplit)
+            #expect(read.map(\.id) == [first.id, second.id])
+            #expect(read.zoomed?.leaves().map(\.id) == zoomed.map { [$0.id] })
+        }
+    }
 
-    @Test func resizingAdjustsRatio() throws {
-        let cases: [(SplitTree<MockView>.Spatial.Direction, SplitTree<MockView>.NewDirection, CGRect, UInt16, Double)] = [
-            (.right, .right, CGRect(x: 0, y: 0, width: 1000, height: 500), 100, 0.6),
-            (.left, .right, CGRect(x: 0, y: 0, width: 1000, height: 500), 50, 0.45),
-            (.down, .down, CGRect(x: 0, y: 0, width: 500, height: 1000), 200, 0.7),
-            (.up, .down, CGRect(x: 0, y: 0, width: 500, height: 1000), 50, 0.45),
+    // MARK: - Focus
+
+    @Test func focusWrapsInOrderButStopsAtAnEdge() throws {
+        let (tree, left, right) = try makeSplit(.right)
+        let moves: [(from: MockView, direction: Tree.FocusDirection, target: MockView?)] = [
+            (left, .next, right),
+            (right, .next, left),
+            (right, .previous, left),
+            (left, .previous, right),
+            (right, .spatial(.left), left),
+            (left, .spatial(.left), nil),
         ]
+        for move in moves {
+            #expect(tree.focusTarget(for: move.direction, from: .leaf(view: move.from)) === move.target, "\(move.direction)")
+        }
+        #expect(Tree(view: left).focusTarget(for: .next, from: .leaf(view: left)) === left)
+        #expect(Tree().focusTarget(for: .next, from: .leaf(view: left)) == nil)
+    }
 
-        for (resizeDirection, insertDirection, bounds, pixels, expectedRatio) in cases {
-            let view1 = MockView()
-            let view2 = MockView()
-            var tree = SplitTree<MockView>(view: view1)
-            tree = try tree.inserting(view: view2, at: view1, direction: insertDirection)
+    // MARK: - Zoom
 
-            let resized = try tree.resizing(node: .leaf(view: view1), by: pixels, in: resizeDirection, with: bounds)
-
-            guard case .split(let split) = resized.root else {
-                Issue.record("unexpected node type")
-                return
-            }
-            #expect(abs(split.ratio - expectedRatio) < 0.001)
+    @Test func onlyAViewInASplitCanBeZoomed() throws {
+        let (tree, first, _) = try makeSplit(.right)
+        #expect(Tree(root: tree.root, zoomed: .leaf(view: first)).isZoomed)
+        for unzoomable in [
+            Tree(root: .leaf(view: first), zoomed: .leaf(view: first)),
+            Tree(root: tree.root, zoomed: .leaf(view: MockView())),
+        ] {
+            #expect(unzoomable.zoomed == nil)
+            #expect(!unzoomable.isZoomed)
         }
     }
 
-    // MARK: - Codable
+    @Test func theZoomEndsWithItsViewOrWithTheLastSplit() throws {
+        let (tree, first, second, third) = try makeColumns()
+        let zoomed = Tree(root: tree.root, zoomed: .leaf(view: second))
+        #expect(zoomed.removing(.leaf(view: second)).zoomed == nil)
 
-    @Test func encodingAndDecodingPreservesTree() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-        let data = try JSONEncoder().encode(tree)
-        let decoded = try JSONDecoder().decode(SplitTree<MockView>.self, from: data)
-        #expect(decoded.find(id: view1.id) != nil)
-        #expect(decoded.find(id: view2.id) != nil)
-        #expect(decoded.isSplit)
+        let twoLeft = zoomed.removing(.leaf(view: first))
+        #expect(twoLeft.zoomed == .leaf(view: second))
+        #expect(twoLeft.isZoomed)
+
+        let oneLeft = twoLeft.removing(.leaf(view: third))
+        #expect(!oneLeft.isSplit)
+        #expect(oneLeft.zoomed == nil)
     }
 
-    @Test func encodingAndDecodingPreservesZoomedPath() throws {
-        let (tree, _, view2) = try makeHorizontalSplit()
-        let treeWithZoomed = SplitTree<MockView>(root: tree.root, zoomed: .leaf(view: view2))
+    // MARK: - Ratios
 
-        let data = try JSONEncoder().encode(treeWithZoomed)
-        let decoded = try JSONDecoder().decode(SplitTree<MockView>.self, from: data)
+    @Test func equalizedGivesEachColumnTheSameWidth() throws {
+        let (tree, _, _, _) = try makeColumns()
+        #expect(try split(tree.root).ratio == 0.5)
 
-        #expect(decoded.zoomed != nil)
-        if case .leaf(let zoomedView) = decoded.zoomed! {
-            #expect(zoomedView.id == view2.id)
-        } else {
-            Issue.record("unexpected node type")
-        }
+        let outer = try split(tree.equalized().root)
+        #expect(abs(outer.ratio - 1.0 / 3.0) < 0.001)
+        #expect(abs(try split(outer.right).ratio - 0.5) < 0.001)
     }
 
-    // MARK: - Zooming
-
-    @Test func nonSplitTreeCannotBeZoomed() {
-        let view = MockView()
-        let tree = SplitTree<MockView>(root: .leaf(view: view), zoomed: .leaf(view: view))
-        #expect(tree.zoomed == nil)
-        #expect(!tree.isZoomed)
-    }
-
-    @Test func zoomedNodeMustExistInTree() throws {
-        let (tree, _, _) = try makeHorizontalSplit()
-        let outsideView = MockView()
-        let treeWithZoomed = SplitTree<MockView>(root: tree.root, zoomed: .leaf(view: outsideView))
-        #expect(treeWithZoomed.zoomed == nil)
-        #expect(!treeWithZoomed.isZoomed)
-    }
-
-    @Test func removingSiblingClearsZoomWhenNoLongerSplit() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-        let treeWithZoomed = SplitTree<MockView>(root: tree.root, zoomed: .leaf(view: view2))
-        #expect(treeWithZoomed.zoomed != nil)
-        #expect(treeWithZoomed.isZoomed)
-
-        let remaining = treeWithZoomed.removing(.leaf(view: view1))
-        #expect(!remaining.isSplit)
-        #expect(remaining.zoomed == nil)
-        #expect(!remaining.isZoomed)
-    }
-
-    @Test func removingZoomedNodeClearsZoom() throws {
-        let (tree, _, view2) = try makeHorizontalSplit()
-        let treeWithZoomed = SplitTree<MockView>(root: tree.root, zoomed: .leaf(view: view2))
-        let remaining = treeWithZoomed.removing(.leaf(view: view2))
-        #expect(remaining.zoomed == nil)
-        #expect(!remaining.isZoomed)
-    }
-
-    @Test func removingSiblingPreservesZoomIfStillSplit() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        let view3 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-        tree = try tree.inserting(view: view3, at: view2, direction: .right)
-
-        let treeWithZoomed = SplitTree<MockView>(root: tree.root, zoomed: .leaf(view: view2))
-        #expect(treeWithZoomed.zoomed != nil)
-        #expect(treeWithZoomed.isZoomed)
-
-        // Removing view1 leaves view2 and view3, which is still split
-        let remaining = treeWithZoomed.removing(.leaf(view: view1))
-        #expect(remaining.isSplit)
-        #expect(remaining.zoomed != nil)
-        #expect(remaining.isZoomed)
-
-        // Removing view3 leaves only view2, so it's no longer split
-        let finalTree = remaining.removing(.leaf(view: view3))
-        #expect(!finalTree.isSplit)
-        #expect(finalTree.zoomed == nil)
-        #expect(!finalTree.isZoomed)
-    }
-
-    // MARK: - Collection Conformance
-
-    @Test func treeIteratesLeavesInOrder() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        let view3 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-        tree = try tree.inserting(view: view3, at: view2, direction: .right)
-
-        #expect(tree.startIndex == 0)
-        #expect(tree.endIndex == 3)
-        #expect(tree.index(after: 0) == 1)
-
-        #expect(tree[0] === view1)
-        #expect(tree[1] === view2)
-        #expect(tree[2] === view3)
-
-        var ids: [UUID] = []
-        for view in tree {
-            ids.append(view.id)
-        }
-        #expect(ids == [view1.id, view2.id, view3.id])
-    }
-
-    // MARK: - Structural Identity
-
-    @Test func structuralIdentityComparesShapeNotRatio() throws {
-        let (tree, view1, _) = try makeHorizontalSplit()
-
-        let bounds = CGRect(x: 0, y: 0, width: 1000, height: 500)
-        let resized = try tree.resizing(node: .leaf(view: view1), by: 100, in: .right, with: bounds)
-        #expect(tree.structuralIdentity == resized.structuralIdentity)
-    }
-
-    @Test func structuralIdentityForDifferentStructures() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        let view3 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-
-        let expanded = try tree.inserting(view: view3, at: view2, direction: .down)
-        #expect(tree.structuralIdentity != expanded.structuralIdentity)
-    }
-
-    @Test func structuralIdentityIdentifiesDifferentOrdersShapes() throws {
-        let (tree, _, _) = try makeHorizontalSplit()
-
-        let (otherTree, _, _) = try makeHorizontalSplit()
-        #expect(tree.structuralIdentity != otherTree.structuralIdentity)
-    }
-
-    // MARK: - View Bounds
-
-    @Test func viewBoundsReturnsLeafViewSize() {
-        let view1 = MockView()
-        view1.frame = NSRect(x: 0, y: 0, width: 500, height: 300)
-        let tree = SplitTree<MockView>(view: view1)
-
-        let bounds = tree.viewBounds()
-        #expect(bounds.width == 500)
-        #expect(bounds.height == 300)
-    }
-
-    @Test func viewBoundsReturnsZeroForEmptyTree() {
-        let tree = SplitTree<MockView>()
-        let bounds = tree.viewBounds()
-
-        #expect(bounds.width == 0)
-        #expect(bounds.height == 0)
-    }
-
-    @Test func viewBoundsHorizontalSplit() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        view1.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
-        view2.frame = NSRect(x: 0, y: 0, width: 200, height: 500)
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-
-        let bounds = tree.viewBounds()
-        #expect(bounds.width == 600)
-        #expect(bounds.height == 500)
-    }
-
-    @Test func viewBoundsVerticalSplit() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        view1.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
-        view2.frame = NSRect(x: 0, y: 0, width: 500, height: 400)
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .down)
-
-        let bounds = tree.viewBounds()
-        #expect(bounds.width == 500)
-        #expect(bounds.height == 600)
-    }
-
-    // MARK: - Node
-
-    @Test func nodeFindsLeavesInSplitTree() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-
-        #expect(tree.root?.node(view: view1) == .leaf(view: view1))
-        #expect(tree.root?.node(view: view2) == .leaf(view: view2))
-    }
-
-    @Test func nodeReturnsNilForMissingView() {
-        let view1 = MockView()
-        let view2 = MockView()
-
-        let tree = SplitTree<MockView>(view: view1)
-        #expect(tree.root?.node(view: view2) == nil)
-    }
-
-    @Test func resizingLeavesLeafUnchanged() {
-        let view1 = MockView()
-        let tree = SplitTree<MockView>(view: view1)
-
-        guard let root = tree.root else {
-            Issue.record("expected non-empty tree")
-            return
-        }
-        let resized = root.resizing(to: 0.7)
-        #expect(resized == root)
-    }
-
-    // MARK: - Spatial
-
-    @Test func doesBorderEdge() throws {
-        let cases: [(SplitTree<MockView>.Spatial.Direction, SplitTree<MockView>.NewDirection)] = [
-            (.left, .right),
-            (.right, .right),
-            (.up, .down),
-            (.down, .down),
+    @Test func resizingMovesTheSplitByPixelsAndKeepsATenthForEachSide() throws {
+        let wide = CGRect(x: 0, y: 0, width: 1000, height: 500)
+        let tall = CGRect(x: 0, y: 0, width: 500, height: 1000)
+        let cases: [(Tree.Spatial.Direction, Tree.NewDirection, CGRect, UInt16, Double)] = [
+            (.right, .right, wide, 100, 0.6),
+            (.left, .right, wide, 50, 0.45),
+            (.down, .down, tall, 200, 0.7),
+            (.up, .down, tall, 50, 0.45),
+            (.right, .right, wide, 900, 0.9),
+            (.up, .down, tall, 900, 0.1),
         ]
-
-        for (side, insertDirection) in cases {
-            let view1 = MockView()
-            let view2 = MockView()
-            var tree = SplitTree<MockView>(view: view1)
-            tree = try tree.inserting(view: view2, at: view1, direction: insertDirection)
-
-            let spatial = tree.root!.spatial(within: CGSize(width: 1000, height: 500))
-
-            let (borderView, nonBorderView): (MockView, MockView) =
-                (side == .right || side == .down) ? (view2, view1) : (view1, view2)
-            #expect(spatial.doesBorder(side: side, from: .leaf(view: borderView)))
-            #expect(!spatial.doesBorder(side: side, from: .leaf(view: nonBorderView)))
+        for (direction, layout, bounds, pixels, ratio) in cases {
+            let (tree, first, _) = try makeSplit(layout)
+            let resized = try tree.resizing(node: .leaf(view: first), by: pixels, in: direction, with: bounds)
+            #expect(abs(try split(resized.root).ratio - ratio) < 0.001, "\(direction) by \(pixels)")
         }
     }
 
-    // MARK: - Calculate View Bounds
+    // MARK: - Structural identity
 
-    @Test func calculateViewBoundsCustomRatio() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
+    /// SwiftUI rebuilds the panes when the identity changes, so a resize must not change it.
+    @Test func theIdentityFollowsTheViewsAndTheirArrangementButNotTheRatio() throws {
+        let (tree, first, second) = try makeSplit(.right)
+        let resized = try tree.resizing(
+            node: .leaf(view: first), by: 100, in: .right, with: CGRect(x: 0, y: 0, width: 1000, height: 500)
+        )
+        #expect(Set([tree.structuralIdentity, resized.structuralIdentity]).count == 1)
 
-        guard case .split(let s) = tree.root else {
-            Issue.record("unexpected node type")
-            return
-        }
-
-        let resizedRoot = SplitTree<MockView>.Node.split(s).resizing(to: 0.3)
-        let container = CGRect(x: 0, y: 0, width: 1000, height: 400)
-        let result = resizedRoot.calculateViewBounds(in: container)
-        #expect(result.count == 2)
-
-        let leftBounds = result.first { $0.view === view1 }!.bounds
-        let rightBounds = result.first { $0.view === view2 }!.bounds
-        #expect(leftBounds.width == 300)
-        #expect(rightBounds.width == 700)
-        #expect(rightBounds.minX == 300)
-    }
-
-    @Test func calculateViewBoundsGrid() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        let view3 = MockView()
-        let view4 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-        tree = try tree.inserting(view: view3, at: view1, direction: .down)
-        tree = try tree.inserting(view: view4, at: view2, direction: .down)
-        guard let root = tree.root else {
-            Issue.record("expected non-empty tree")
-            return
-        }
-        let container = CGRect(x: 0, y: 0, width: 1000, height: 800)
-        let result = root.calculateViewBounds(in: container)
-        #expect(result.count == 4)
-
-        let b1 = result.first { $0.view === view1 }!.bounds
-        let b2 = result.first { $0.view === view2 }!.bounds
-        let b3 = result.first { $0.view === view3 }!.bounds
-        let b4 = result.first { $0.view === view4 }!.bounds
-        #expect(b1 == CGRect(x: 0, y: 400, width: 500, height: 400))
-        #expect(b2 == CGRect(x: 500, y: 400, width: 500, height: 400))
-        #expect(b3 == CGRect(x: 0, y: 0, width: 500, height: 400))
-        #expect(b4 == CGRect(x: 500, y: 0, width: 500, height: 400))
-    }
-
-    @Test func slotsFromNode() throws {
-        let cases: [(SplitTree<MockView>.Spatial.Direction, SplitTree<MockView>.NewDirection)] = [
-            (.right, .right),
-            (.left, .right),
-            (.down, .down),
-            (.up, .down),
+        let others = [
+            try tree.inserting(view: MockView(), at: second, direction: .down),
+            try makeSplit(.right).0,
+            try Tree(view: first).inserting(view: second, at: first, direction: .down),
         ]
+        #expect(Set((others + [tree]).map(\.structuralIdentity)).count == 4)
 
-        for (direction, insertDirection) in cases {
-            let view1 = MockView()
-            let view2 = MockView()
-            var tree = SplitTree<MockView>(view: view1)
-            tree = try tree.inserting(view: view2, at: view1, direction: insertDirection)
+        let parts = try split(tree.root)
+        let nodes = [try #require(tree.root), parts.left, parts.right]
+        #expect(Set(nodes.map(\.structuralIdentity)).count == 3)
+    }
 
-            let spatial = tree.root!.spatial(within: CGSize(width: 1000, height: 500))
+    // MARK: - Bounds
 
-            let (fromView, expectedView): (MockView, MockView) =
-                (direction == .right || direction == .down) ? (view1, view2) : (view2, view1)
-            let slots = spatial.slots(in: direction, from: .leaf(view: fromView))
-            #expect(slots.count == 1)
-            #expect(slots[0].node == .leaf(view: expectedView))
+    @Test func viewBoundsAddUpAlongASplitAndTakeTheLargestAcrossIt() throws {
+        for (direction, size) in [
+            (Tree.NewDirection.right, CGSize(width: 600, height: 500)),
+            (.down, CGSize(width: 400, height: 800)),
+        ] {
+            let (tree, first, second) = try makeSplit(direction)
+            first.frame.size = CGSize(width: 400, height: 300)
+            second.frame.size = CGSize(width: 200, height: 500)
+            #expect(tree.viewBounds() == size)
+        }
+        #expect(Tree().viewBounds() == .zero)
+    }
+
+    @Test func eachViewGetsItsPartOfTheContainer() throws {
+        let (row, left, right) = try makeSplit(.right)
+        let narrow = try #require(row.root).resizing(to: 0.3)
+        let columns = narrow.calculateViewBounds(in: CGRect(x: 0, y: 0, width: 1000, height: 400))
+        #expect(columns.map(\.view.id) == [left.id, right.id])
+        #expect(columns.map(\.bounds) == [
+            CGRect(x: 0, y: 0, width: 300, height: 400), CGRect(x: 300, y: 0, width: 700, height: 400),
+        ])
+        let leaf = Tree.Node.leaf(view: left)
+        #expect(leaf.resizing(to: 0.7) == leaf)
+
+        let grid = try makeGrid()
+        let cells = try #require(grid.tree.root)
+            .calculateViewBounds(in: CGRect(x: 0, y: 0, width: 1000, height: 800))
+        #expect(cells.count == 4)
+        for (view, x, y) in [
+            (grid.topLeft, 0, 400), (grid.topRight, 500, 400), (grid.bottomLeft, 0, 0), (grid.bottomRight, 500, 0),
+        ] {
+            #expect(cells.first { $0.view === view }?.bounds == CGRect(x: x, y: y, width: 500, height: 400))
         }
     }
 
-    @Test func slotsGridFromTopLeft() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        let view3 = MockView()
-        let view4 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-        tree = try tree.inserting(view: view3, at: view1, direction: .down)
-        tree = try tree.inserting(view: view4, at: view2, direction: .down)
-        let spatial = tree.root!.spatial(within: CGSize(width: 1000, height: 800))
-        let rightSlots = spatial.slots(in: .right, from: .leaf(view: view1))
-        let downSlots = spatial.slots(in: .down, from: .leaf(view: view1))
-        #expect(rightSlots.contains { $0.node == .leaf(view: view2) })
-        #expect(downSlots.contains { $0.node == .leaf(view: view3) })
-    }
-
-    @Test func slotsGridFromBottomRight() throws {
-        let view1 = MockView()
-        let view2 = MockView()
-        let view3 = MockView()
-        let view4 = MockView()
-        var tree = SplitTree<MockView>(view: view1)
-        tree = try tree.inserting(view: view2, at: view1, direction: .right)
-        tree = try tree.inserting(view: view3, at: view1, direction: .down)
-        tree = try tree.inserting(view: view4, at: view2, direction: .down)
-        let spatial = tree.root!.spatial(within: CGSize(width: 1000, height: 800))
-        let leftSlots = spatial.slots(in: .left, from: .leaf(view: view4))
-        let upSlots = spatial.slots(in: .up, from: .leaf(view: view4))
-        #expect(leftSlots.contains { $0.node == .leaf(view: view3) })
-        #expect(upSlots.contains { $0.node == .leaf(view: view2) })
-    }
-
-    @Test func slotsReturnsEmptyWhenNoNodesInDirection() throws {
-        let (tree, view1, view2) = try makeHorizontalSplit()
-
-        let spatial = tree.root!.spatial(within: CGSize(width: 1000, height: 500))
-        #expect(spatial.slots(in: .left, from: .leaf(view: view1)).isEmpty)
-        #expect(spatial.slots(in: .right, from: .leaf(view: view2)).isEmpty)
-        #expect(spatial.slots(in: .up, from: .leaf(view: view1)).isEmpty)
-        #expect(spatial.slots(in: .down, from: .leaf(view: view2)).isEmpty)
-    }
-
-    @Test func structuralIdentityHashableBehavior() throws {
-        let (tree, _, _) = try makeHorizontalSplit()
-        let id = tree.structuralIdentity
-
-        #expect(id == id)
-
-        var seen: Set<SplitTree<MockView>.StructuralIdentity> = []
-        seen.insert(id)
-        seen.insert(id)
-        #expect(seen.count == 1)
-
-        var cache: [SplitTree<MockView>.StructuralIdentity: String] = [:]
-        cache[id] = "two-pane"
-        #expect(cache[id] == "two-pane")
-    }
-
-    @Test func nodeStructuralIdentityInSet() throws {
-        let (tree, _, _) = try makeHorizontalSplit()
-
-        guard case .split(let s) = tree.root else {
-            Issue.record("unexpected node type")
-            return
+    @Test func aSlotKnowsItsNeighborsAndTheEdgesItTouches() throws {
+        let sides: [(side: Tree.Spatial.Direction, layout: Tree.NewDirection, across: Tree.Spatial.Direction)] = [
+            (.left, .right, .up),
+            (.right, .right, .down),
+            (.up, .down, .left),
+            (.down, .down, .right),
+        ]
+        for (side, layout, across) in sides {
+            let (tree, first, second) = try makeSplit(layout)
+            let spatial = try #require(tree.root).spatial(within: CGSize(width: 1000, height: 500))
+            let isFirst = side == .left || side == .up
+            let outer = Tree.Node.leaf(view: isFirst ? first : second)
+            let inner = Tree.Node.leaf(view: isFirst ? second : first)
+            #expect(spatial.slots(in: side, from: inner).map(\.node) == [outer], "\(side)")
+            #expect(spatial.slots(in: side, from: outer).isEmpty, "\(side)")
+            #expect(spatial.slots(in: across, from: outer).isEmpty, "\(across)")
+            #expect(spatial.doesBorder(side: side, from: outer), "\(side)")
+            #expect(!spatial.doesBorder(side: side, from: inner), "\(side)")
         }
 
-        var nodeIds: Set<SplitTree<MockView>.Node.StructuralIdentity> = []
-        nodeIds.insert(tree.root!.structuralIdentity)
-        nodeIds.insert(s.left.structuralIdentity)
-        nodeIds.insert(s.right.structuralIdentity)
-        #expect(nodeIds.count == 3)
+        let grid = try makeGrid()
+        let cells = try #require(grid.tree.root).spatial(within: CGSize(width: 1000, height: 800))
+        for (from, side, neighbor) in [
+            (grid.topLeft, Tree.Spatial.Direction.right, grid.topRight),
+            (grid.topLeft, .down, grid.bottomLeft),
+            (grid.bottomRight, .left, grid.bottomLeft),
+            (grid.bottomRight, .up, grid.topRight),
+        ] {
+            #expect(cells.slots(in: side, from: .leaf(view: from)).contains { $0.node == .leaf(view: neighbor) }, "\(side)")
+        }
     }
 }

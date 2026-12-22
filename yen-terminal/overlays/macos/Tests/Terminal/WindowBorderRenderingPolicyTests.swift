@@ -15,243 +15,93 @@ struct WindowBorderRenderingPolicyTests {
         #expect(metrics.last == WindowReferenceReaderMetric(hasWindow: false, frameInWindow: .zero))
     }
 
-    @Test func chromeModeResolvesKnownTitlebarStyles() {
-        #expect(WindowBorderChromeMode.allCases == [
-            .native,
-            .transparent,
-            .tabs,
-            .hidden,
-            .decorationNone,
-        ])
-        #expect(
-            WindowBorderRenderingPolicy.chromeMode(titlebarStyle: .native, hasWindowDecorations: true)
-                == .native
-        )
-        #expect(
-            WindowBorderRenderingPolicy.chromeMode(titlebarStyle: .transparent, hasWindowDecorations: true)
-                == .transparent
-        )
-        #expect(
-            WindowBorderRenderingPolicy.chromeMode(titlebarStyle: .tabs, hasWindowDecorations: true)
-                == .tabs
-        )
-        #expect(
-            WindowBorderRenderingPolicy.chromeMode(titlebarStyle: .hidden, hasWindowDecorations: true)
-                == .hidden
-        )
+    @Test func theOutlineFollowsTheTitlebarStyle() {
+        let styles: [(YEN.Config.MacOSTitlebarStyle, WindowBorderChromeMode, ignoresTopSafeArea: Bool)] = [
+            (.native, .native, false), (.transparent, .transparent, false), (.tabs, .tabs, false), (.hidden, .hidden, true),
+        ]
+        for (style, mode, ignoresTopSafeArea) in styles {
+            #expect(WindowBorderRenderingPolicy.chromeMode(titlebarStyle: style, hasWindowDecorations: true) == mode)
+            #expect(
+                WindowBorderRenderingPolicy.chromeMode(titlebarStyle: style, hasWindowDecorations: false) == .decorationNone
+            )
+            #expect(WindowBorderRenderingPolicy.shouldIgnoreTopSafeArea(titlebarStyle: style) == ignoresTopSafeArea)
+        }
     }
 
-    @Test func chromeModeUsesDecorationNoneWhenWindowDecorationsAreDisabled() {
-        #expect(
-            WindowBorderRenderingPolicy.chromeMode(titlebarStyle: .tabs, hasWindowDecorations: false)
-                == .decorationNone
-        )
-    }
-
-    @Test func shouldShowBorderHonorsWindowStateGates() {
-        #expect(
+    @Test func theOutlineNeedsANormalWindow() {
+        func shows(enabled: Bool = true, window: Bool = true, fullscreen: Bool = false, panel: Bool = false) -> Bool {
             WindowBorderRenderingPolicy.shouldShowBorder(
-                enabled: true,
-                hasHostingWindow: true,
-                isFullscreen: false,
-                isPanelWindow: false
+                enabled: enabled, hasHostingWindow: window, isFullscreen: fullscreen, isPanelWindow: panel
             )
-        )
-
-        #expect(
-            !WindowBorderRenderingPolicy.shouldShowBorder(
-                enabled: false,
-                hasHostingWindow: true,
-                isFullscreen: false,
-                isPanelWindow: false
-            )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.shouldShowBorder(
-                enabled: true,
-                hasHostingWindow: false,
-                isFullscreen: false,
-                isPanelWindow: false
-            )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.shouldShowBorder(
-                enabled: true,
-                hasHostingWindow: true,
-                isFullscreen: true,
-                isPanelWindow: false
-            )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.shouldShowBorder(
-                enabled: true,
-                hasHostingWindow: true,
-                isFullscreen: false,
-                isPanelWindow: true
-            )
-        )
+        }
+        #expect(shows())
+        #expect(!shows(enabled: false))
+        #expect(!shows(window: false))
+        #expect(!shows(fullscreen: true))
+        #expect(!shows(panel: true))
     }
 
-    @Test func shouldIgnoreTopSafeAreaTracksHiddenTitlebarStyle() {
-        #expect(WindowBorderRenderingPolicy.shouldIgnoreTopSafeArea(titlebarStyle: .hidden))
-        #expect(!WindowBorderRenderingPolicy.shouldIgnoreTopSafeArea(titlebarStyle: .tabs))
+    @Test func aWindowIsFocusedWhileItIsKeyOrMainInTheActiveApp() {
+        for (key, main, active, focused) in [
+            (true, false, true, true), (false, true, true, true), (false, false, true, false),
+            (true, false, false, false), (false, true, false, false),
+        ] {
+            #expect(
+                WindowBorderRenderingPolicy.isWindowFocused(windowIsKey: key, windowIsMain: main, appIsActive: active) == focused
+            )
+        }
     }
 
-    @Test func isWindowFocusedRequiresActiveAppAndFocusedWindowRole() {
-        #expect(
-            WindowBorderRenderingPolicy.isWindowFocused(
-                windowIsKey: true,
-                windowIsMain: false,
-                appIsActive: true
-            )
-        )
-        #expect(
-            WindowBorderRenderingPolicy.isWindowFocused(
-                windowIsKey: false,
-                windowIsMain: true,
-                appIsActive: true
-            )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.isWindowFocused(
-                windowIsKey: false,
-                windowIsMain: false,
-                appIsActive: true
-            )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.isWindowFocused(
-                windowIsKey: false,
-                windowIsMain: true,
-                appIsActive: false
-            )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.isWindowFocused(
-                windowIsKey: true,
-                windowIsMain: false,
-                appIsActive: false
-            )
-        )
-    }
-
-    @Test func windowOutlineTracesFramedPanesLikeTheFocusedPaneOutline() {
-        // Framed panes already sit inside the window's corners, so the window
-        // outline shares their frame and curve and adds no padding of its own.
+    /// Framed panes sit inside the window's corners, so the window outline shares their frame and
+    /// curve and adds no padding of its own. Other panes reach the window's clipping edge.
+    @Test func theWindowOutlineTracesFramedPanesAndElseTheWindowEdge() {
         #expect(WindowBorderRenderingPolicy.windowOutlinePlacement(panesAreFramed: true) == .paneGrid)
-    }
-
-    @Test func windowOutlineStaysAtTheWindowEdgeWithoutAFramedPaneGrid() {
-        // Edge-to-edge panes reach the window's clipping edge.
         #expect(WindowBorderRenderingPolicy.windowOutlinePlacement(panesAreFramed: false) == .windowEdge)
     }
 
-    @Test func effectiveCornerRadiusUsesInsetAndChromeModeOffsets() {
-        let lineWidth: CGFloat = WindowBorderRenderingPolicy.lineWidth(for: 2.0)
-        let inset = WindowBorderRenderingPolicy.inset(forLineWidth: lineWidth)
-
-        let native = WindowBorderRenderingPolicy.effectiveCornerRadius(
-            requestedRadius: 10,
-            lineWidth: lineWidth,
-            chromeMode: .native
-        )
-        let tabs = WindowBorderRenderingPolicy.effectiveCornerRadius(
-            requestedRadius: 10,
-            lineWidth: lineWidth,
-            chromeMode: .tabs
-        )
-
-        #expect(native == 10 - inset)
-        #expect(tabs == native + 1.0)
-    }
-
-    @Test func effectiveCornerRadiusNeverGoesNegative() {
-        let lineWidth: CGFloat = WindowBorderRenderingPolicy.lineWidth(for: 8.0)
-        let smallRadius = WindowBorderRenderingPolicy.effectiveCornerRadius(
-            requestedRadius: 0.5,
-            lineWidth: lineWidth,
-            chromeMode: .tabs
-        )
-        let zeroRadius = WindowBorderRenderingPolicy.effectiveCornerRadius(
-            requestedRadius: 0,
-            lineWidth: lineWidth,
-            chromeMode: .tabs
-        )
-
-        #expect(smallRadius == 0)
-        #expect(zeroRadius == 0)
-    }
-
-    @Test func dashPatternOnlyAppliesToUnfocusedDifferentiateMode() {
-        let lineWidth: CGFloat = 2.0
-
-        #expect(
-            WindowBorderRenderingPolicy.dashPattern(
-                forLineWidth: lineWidth,
-                isFocused: true,
-                useDashedUnfocusedStyle: true
-            ).isEmpty
-        )
-        #expect(
-            WindowBorderRenderingPolicy.dashPattern(
-                forLineWidth: lineWidth,
-                isFocused: false,
-                useDashedUnfocusedStyle: false
-            ).isEmpty
-        )
-
-        let pattern = WindowBorderRenderingPolicy.dashPattern(
-            forLineWidth: lineWidth,
-            isFocused: false,
-            useDashedUnfocusedStyle: true
-        )
-        #expect(pattern.count == 2)
-        #expect(abs(pattern[0] - 4.0) < 0.0001)
-        #expect(abs(pattern[1] - 3.2) < 0.0001)
-    }
-
-    @Test func dashedStyleFollowsAccessibilityState() {
-        #expect(
-            WindowBorderRenderingPolicy.shouldUseDashedUnfocusedStyle(
-                differentiateWithoutColor: true
+    @Test func aStrokeIsDrawnInsideTheEdgeWithItsCurveAndDashedOnlyWhenAskedAndUnfocused() {
+        func stroke(
+            width: Double = 2, radius: Double = 10, mode: WindowBorderChromeMode = .native,
+            focused: Bool = true, dashed: Bool = false
+        ) -> WindowBorderStrokeModel {
+            WindowBorderRenderingPolicy.strokeModel(
+                width: width, radius: radius, chromeMode: mode, isFocused: focused, useDashedUnfocusedStyle: dashed
             )
-        )
-        #expect(
-            !WindowBorderRenderingPolicy.shouldUseDashedUnfocusedStyle(
-                differentiateWithoutColor: false
-            )
-        )
+        }
+        #expect(stroke().lineWidth == 2)
+        #expect(stroke().inset == 1)
+        #expect(stroke().cornerRadius == 9)
+        // A window with tabs has a larger corner.
+        #expect(stroke(mode: .tabs).cornerRadius == 10)
+        #expect(stroke(width: 8, radius: 0.5, mode: .tabs).cornerRadius == 0)
+        #expect(stroke(width: 8, radius: 0, mode: .tabs).cornerRadius == 0)
+
+        #expect(stroke(focused: false, dashed: true).dashPattern == [4, 3.2])
+        #expect(stroke(focused: true, dashed: true).dashPattern.isEmpty)
+        #expect(stroke(focused: false, dashed: false).dashPattern.isEmpty)
     }
 
     // MARK: Effects
 
     private let bothEffects = WindowBorderEffects(sparkEnabled: true, auraEnabled: true, auraColorHex: "#22C55E")
 
-    @Test func effectsMarkOnlyTheFocusedOutline() {
-        #expect(
-            WindowBorderRenderingPolicy.effectPlan(effects: bothEffects, isFocused: true, motionLimit: .none)
-                == WindowBorderEffectPlan(showsSpark: true, showsAura: true, auraPulses: true)
-        )
-        #expect(
-            WindowBorderRenderingPolicy.effectPlan(effects: bothEffects, isFocused: false, motionLimit: .none)
-                == WindowBorderEffectPlan(showsSpark: false, showsAura: false, auraPulses: false)
-        )
-        #expect(
-            WindowBorderRenderingPolicy.effectPlan(effects: .none, isFocused: true, motionLimit: .none)
-                == WindowBorderEffectPlan(showsSpark: false, showsAura: false, auraPulses: false)
-        )
+    /// Motion that the user or the battery limits hides the spark and holds the aura still.
+    @Test func effectsMarkOnlyTheFocusedOutlineAndObeyAMotionLimit() {
         let sparkOnly = WindowBorderEffects(sparkEnabled: true, auraEnabled: false, auraColorHex: "#22C55E")
-        #expect(
-            WindowBorderRenderingPolicy.effectPlan(effects: sparkOnly, isFocused: true, motionLimit: .none)
-                == WindowBorderEffectPlan(showsSpark: true, showsAura: false, auraPulses: false)
-        )
-    }
-
-    @Test func aMotionLimitHidesTheSparkAndHoldsTheAuraStill() {
-        for limit in [WindowBorderMotionLimit.reduceMotion, .lowPowerMode] {
+        let cases: [(effects: WindowBorderEffects, focused: Bool, limit: WindowBorderMotionLimit, spark: Bool, aura: Bool, pulse: Bool)] = [
+            (bothEffects, true, .none, true, true, true),
+            (bothEffects, true, .reduceMotion, false, true, false),
+            (bothEffects, true, .lowPowerMode, false, true, false),
+            (bothEffects, false, .none, false, false, false),
+            (sparkOnly, true, .none, true, false, false),
+            (.none, true, .none, false, false, false),
+        ]
+        for plan in cases {
             #expect(
-                WindowBorderRenderingPolicy.effectPlan(effects: bothEffects, isFocused: true, motionLimit: limit)
-                    == WindowBorderEffectPlan(showsSpark: false, showsAura: true, auraPulses: false)
+                WindowBorderRenderingPolicy.effectPlan(
+                    effects: plan.effects, isFocused: plan.focused, motionLimit: plan.limit
+                ) == WindowBorderEffectPlan(showsSpark: plan.spark, showsAura: plan.aura, auraPulses: plan.pulse),
+                "\(plan)"
             )
         }
     }
@@ -271,15 +121,11 @@ struct WindowBorderRenderingPolicyTests {
         let monitor = LowPowerModeMonitor(readState: { lowPower }, center: center)
         #expect(!monitor.isLowPowerModeEnabled)
 
-        lowPower = true
-        center.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        #expect(monitor.isLowPowerModeEnabled)
-
-        lowPower = false
-        center.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        #expect(!monitor.isLowPowerModeEnabled)
+        for state in [true, false] {
+            lowPower = state
+            center.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
+            #expect(runLoopReaches { monitor.isLowPowerModeEnabled == state })
+        }
     }
 
     @Test func auraPulseSpeedsRunFromSlowToFast() {
@@ -388,9 +234,7 @@ struct WindowBorderRenderingPolicyTests {
 
     @MainActor
     @Test func sparkTravelsOnlyWhileItsViewIsInAWindowAndMatchesTheWeight() {
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 400, height: 300),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = makeWindow()
         defer { window.close() }
         let view = WindowBorderSparkLayerView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         let geometry = WindowBorderEffectGeometry(cornerRadius: 10, inset: 2, lineWidth: 4)
@@ -415,7 +259,7 @@ struct WindowBorderRenderingPolicyTests {
     @MainActor
     @Test func sparkStandsOutFromItsStrokeOnDarkAndLightBackdrops() {
         func luminance(_ color: NSColor) -> Double {
-            WindowBorderGradientResolver.contrastRatioForTesting(of: color, against: .black) * 0.05 - 0.05
+            WindowBorderGradientResolver.contrastRatio(of: color, against: .black) * 0.05 - 0.05
         }
         let sunrise = WindowBorderGradient(
             startColor: WindowBorderPalette.sunrise.startColor,
@@ -437,7 +281,7 @@ struct WindowBorderRenderingPolicyTests {
             for backdropIsLight in [false, true] {
                 let spark = WindowBorderOverlay.sparkColor(for: gradient, backdropIsLight: backdropIsLight)
                 #expect(
-                    WindowBorderGradientResolver.contrastRatioForTesting(of: spark, against: middle)
+                    WindowBorderGradientResolver.contrastRatio(of: spark, against: middle)
                         >= WindowBorderOverlay.minimumSparkContrastRatio
                 )
             }
@@ -446,9 +290,7 @@ struct WindowBorderRenderingPolicyTests {
 
     @MainActor
     @Test func sparkChangesColorWithoutRestartingTravel() throws {
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 400, height: 300),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = makeWindow()
         defer { window.close() }
         let view = WindowBorderSparkLayerView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         window.contentView?.addSubview(view)
@@ -487,9 +329,7 @@ struct WindowBorderRenderingPolicyTests {
 
     @MainActor
     @Test func auraGlowsWhenHeldAndPulsesAtTheChosenSpeed() {
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 400, height: 300),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = makeWindow()
         defer { window.close() }
         let view = WindowBorderAuraLayerView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         window.contentView?.addSubview(view)
@@ -514,9 +354,7 @@ struct WindowBorderRenderingPolicyTests {
 
     @MainActor
     @Test func auraResizesWithoutDrawingItsGlowAgain() {
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 400, height: 300),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = makeWindow()
         defer { window.close() }
         let view = WindowBorderAuraLayerView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         window.contentView?.addSubview(view)
@@ -560,19 +398,16 @@ struct WindowBorderRenderingPolicyTests {
         .transaction { $0.disablesAnimations = true }
         let hosting = NSHostingView(rootView: content)
         hosting.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 400, height: 300),
-            styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = makeWindow()
         defer { window.close() }
         window.contentView = hosting
         hosting.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
 
         func descendants(of view: NSView) -> [NSView] {
             view.subviews.flatMap { [$0] + descendants(of: $0) }
         }
         // The aura is mounted, so the hit tests below go through a real effect layer.
-        #expect(descendants(of: hosting).contains { $0 is WindowBorderAuraLayerView })
+        #expect(runLoopReaches { descendants(of: hosting).contains { $0 is WindowBorderAuraLayerView } })
 
         // The middle of the pane, a point on the stroke, and a point in the glow.
         for point in [NSPoint(x: 200, y: 150), NSPoint(x: 3, y: 150), NSPoint(x: 10, y: 150), NSPoint(x: 200, y: 3)] {
@@ -587,5 +422,20 @@ struct WindowBorderRenderingPolicyTests {
         let aura = WindowBorderAuraLayerView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         #expect(spark.hitTest(NSPoint(x: 200, y: 1)) == nil)
         #expect(aura.hitTest(NSPoint(x: 200, y: 1)) == nil)
+    }
+
+    @MainActor
+    private func makeWindow() -> NSWindow {
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        return window
+    }
+
+    @MainActor
+    private func runLoopReaches(_ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(20)
+        while !condition(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        return condition()
     }
 }

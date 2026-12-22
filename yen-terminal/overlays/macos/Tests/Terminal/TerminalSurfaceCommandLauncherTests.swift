@@ -4,85 +4,38 @@ import Testing
 
 @MainActor
 struct TerminalSurfaceCommandLauncherTests {
-    @Test func fileBrowserLaunchEventsEstablishCommandBoundary() {
-        let events = TerminalSurfaceCommandLauncher.launchEvents(
-            for: TerminalSurfaceCommandLauncher.fileBrowserCommand
-        )
+    @Test func theFileBrowserStartsOnAnEmptyPrompt() {
+        let events = TerminalSurfaceCommandLauncher.launchEvents(for: TerminalSurfaceCommandLauncher.fileBrowserCommand)
 
-        #expect(events.count == 3)
-        #expect(events[0].key == .c)
-        #expect(events[0].mods == .ctrl)
-        #expect(events[0].text == nil)
-        #expect(events[1].key == .y)
-        #expect(events[1].text == "y")
-        #expect(events[2].key == .enter)
-        #expect(events[2].text == "\r")
+        // Control+C drops what is typed there.
+        #expect(events.map(\.key) == [.c, .y, .enter])
+        #expect(events.first?.mods == .ctrl)
+        #expect(events.map(\.text) == [nil, "y", "\r"])
     }
 
-    @Test func commandInputStepsPreserveExpectedCharacters() {
-        let rendered = TerminalSurfaceCommandLauncher
-            .commandInputSteps(for: "git log --oneline -n 20 --no-color")
-            .map(\.text)
-            .joined()
-
-        #expect(rendered == "git log --oneline -n 20 --no-color")
+    /// A character without a key is left out without an error.
+    @Test func everyPaletteCommandIsTypedInFull() {
+        let commands = TerminalCommandPaletteView.shellCommandBlueprints.map(\.command)
+        #expect(!commands.isEmpty)
+        for command in commands {
+            let steps = TerminalSurfaceCommandLauncher.commandInputSteps(for: command)
+            #expect(steps.map(\.text).joined() == command)
+        }
     }
 
-    @Test func responderChainTargetWinsOverFallback() {
-        let fallback = TestTargetResponder()
-        let target = TestTargetResponder()
-        let intermediate = TestResponder(next: target)
-        let chain = TestResponder(next: intermediate)
+    @Test func aCommandGoesToThePaneThatHasTheKeyboardThenToTheFallback() {
+        func target(_ first: NSResponder, fallback: NSTextField?) -> NSTextField? {
+            TerminalSurfaceCommandLauncher.resolvedTarget(firstResponder: first, fallback: fallback)
+        }
+        let fallback = NSTextField()
+        let focused = NSTextField()
+        let between = NSView()
+        let inside = NSView()
+        focused.addSubview(between)
+        between.addSubview(inside)
 
-        let resolved = TerminalSurfaceCommandLauncher.resolvedTarget(
-            firstResponder: chain,
-            fallback: fallback
-        )
-
-        #expect(resolved === target)
-    }
-
-    @Test func fallbackIsUsedWhenResponderChainHasNoTarget() {
-        let fallback = TestTargetResponder()
-        let chain = TestResponder(next: TestResponder())
-
-        let resolved = TerminalSurfaceCommandLauncher.resolvedTarget(
-            firstResponder: chain,
-            fallback: fallback
-        )
-
-        #expect(resolved === fallback)
-    }
-
-    @Test func unresolvedTargetFailsClosed() {
-        let resolved: TestTargetResponder? = TerminalSurfaceCommandLauncher.resolvedTarget(
-            firstResponder: TestResponder(next: TestResponder()),
-            fallback: nil
-        )
-
-        #expect(resolved == nil)
-    }
-}
-
-@MainActor
-private final class TestResponder: NSResponder {
-    init(next: NSResponder? = nil) {
-        super.init()
-        self.nextResponder = next
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-}
-
-@MainActor
-private final class TestTargetResponder: NSResponder {
-    override init() {
-        super.init()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+        #expect(target(inside, fallback: fallback) === focused)
+        #expect(target(NSView(), fallback: fallback) === fallback)
+        #expect(target(NSView(), fallback: nil) == nil)
     }
 }

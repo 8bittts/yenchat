@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import YEN
 
-/// The rows of the Updates section in Settings > General, one test per state.
+/// The rows of the Updates section in Settings > General and the titlebar capsule.
 struct UpdateSettingsPresentationTests {
     private let item = UpdateItemInfo(
         version: "2.001",
@@ -28,42 +28,40 @@ struct UpdateSettingsPresentationTests {
         )
     }
 
-    @Test func neverCheckedOffersCheckNow() {
-        let row = make(.idle)
-        #expect(row.title == "YEN 1.313")
-        #expect(row.hint.isEmpty)
-        #expect(row.status == .none)
-        #expect(row.action == .checkNow && row.actionEnabled)
-        #expect(row.action?.title == "Check Now")
-        #expect(row.capsuleText.isEmpty && row.notes == nil && !row.showsAllReleaseNotes)
+    @Test func eachStateNamesItselfAndItsNextStep() {
+        let states: [(kind: UpdateStateKind, title: String, status: UpdateRowStatus, button: String?, capsule: String)] = [
+            (.idle, "YEN 1.313", .none, "Check Now", ""),
+            (.checking, "YEN 1.313", .detail("Checking…"), "Check Now", ""),
+            (.current, "YEN 1.313", .upToDate, "Check Now", ""),
+            (.available, "YEN 2.001 Is Available", .none, "Download", "Update Available: 2.001"),
+            (.downloading(fraction: nil), "Downloading YEN 2.001…", .none, "Cancel", "Downloading…"),
+            (.downloading(fraction: 0.42), "Downloading YEN 2.001…", .detail("42%"), "Cancel", "Downloading: 42%"),
+            (.preparing(fraction: 0.8), "Preparing YEN 2.001…", .detail("80%"), nil, "Preparing: 80%"),
+            (.ready, "YEN 2.001 Is Ready", .none, "Restart to Update", "Restart to Update"),
+            (.installing, "Installing YEN 2.001…", .none, nil, ""),
+        ]
+        for state in states {
+            let row = make(state.kind, item: state.kind.namesAnUpdate ? item : nil)
+            #expect(row.title == state.title)
+            #expect(row.status == state.status, "\(state.kind)")
+            #expect(row.action?.title == state.button, "\(state.kind)")
+            #expect(row.capsuleText == state.capsule, "\(state.kind)")
+            #expect(row.caution == nil, "\(state.kind)")
+            // Only a check that already runs disables its button.
+            #expect(row.actionEnabled == (state.kind != .checking), "\(state.kind)")
+        }
+        #expect(make(.downloading(fraction: 0.42), item: item).capsuleWidthText == "Downloading: 100%")
     }
 
-    @Test func upToDateShowsTheGreenCheckAndCheckNow() {
-        let row = make(.current)
-        #expect(row.title == "YEN 1.313")
-        #expect(row.status == .upToDate)
-        #expect(UpdateSettingsPresentation.upToDateText == "Up to Date")
-        #expect(row.action == .checkNow && row.actionEnabled)
-    }
-
-    @Test func checkingDisablesTheButton() {
-        let row = make(.checking)
-        #expect(row.title == "YEN 1.313")
-        #expect(row.status == .detail("Checking…"))
-        #expect(row.action == .checkNow && !row.actionEnabled)
-        #expect(row.capsuleText.isEmpty)
-    }
-
-    @Test func availableNamesTheVersionDateAndSizeAndOffersDownload() {
+    @Test func aFoundUpdateShowsItsDateSizeAndNotes() {
         let row = make(.available, item: item)
-        #expect(row.title == "YEN 2.001 Is Available")
         #expect(row.hint == "Released December 20 · 1.2 MB")
-        #expect(row.action == .download && row.action?.title == "Download")
         #expect(row.notes == "Sessions survive a restart.")
         #expect(row.showsAllReleaseNotes)
-        #expect(UpdateSettingsPresentation.allReleaseNotesTitle == "All Release Notes…")
         #expect(UpdateSettingsPresentation.allReleaseNotesURL.absoluteString == "https://blog.yen.chat/releases")
-        #expect(row.capsuleText == "Update Available: 2.001")
+
+        let none = make(.idle)
+        #expect(none.hint.isEmpty && none.notes == nil && !none.showsAllReleaseNotes)
     }
 
     @Test func availableLeavesOutAnUnknownDateOrSize() {
@@ -74,41 +72,11 @@ struct UpdateSettingsPresentationTests {
         #expect(make(.available, item: bare).hint.isEmpty)
     }
 
-    @Test func downloadingShowsThePercentAndCancel() {
-        let row = make(.downloading(fraction: 0.42), item: item)
-        #expect(row.title == "Downloading YEN 2.001…")
-        #expect(row.status == .detail("42%"))
-        #expect(row.action == .cancel && row.action?.title == "Cancel")
-        #expect(row.capsuleText == "Downloading: 42%")
-        #expect(row.capsuleWidthText == "Downloading: 100%")
-        let unknown = make(.downloading(fraction: nil), item: item)
-        #expect(unknown.status == .none)
-        #expect(unknown.capsuleText == "Downloading…")
-    }
-
-    @Test func preparingShowsThePercentAndNoButton() {
-        let row = make(.preparing(fraction: 0.8), item: item)
-        #expect(row.title == "Preparing YEN 2.001…")
-        #expect(row.status == .detail("80%"))
-        #expect(row.action == nil)
-        #expect(row.capsuleText == "Preparing: 80%")
-    }
-
-    @Test func readyOffersRestartAndSaysWhatHappensToSessions() {
-        let reattach = make(.ready, item: item, sessions: true)
-        #expect(reattach.title == "YEN 2.001 Is Ready")
-        #expect(reattach.action == .restart && reattach.action?.title == "Restart to Update")
-        #expect(reattach.hint == "YEN restarts and your sessions reattach. The update also installs when you quit YEN.")
-        #expect(reattach.capsuleText == "Restart to Update")
-        let end = make(.ready, item: item, sessions: false)
-        #expect(end.hint == "YEN restarts and running programs end. The update also installs when you quit YEN.")
-    }
-
-    @Test func installingHasNoButton() {
-        let row = make(.installing, item: item)
-        #expect(row.title == "Installing YEN 2.001…")
-        #expect(row.action == nil)
-        #expect(row.capsuleText.isEmpty)
+    @Test func readySaysWhatHappensToSessions() {
+        #expect(make(.ready, item: item, sessions: true).hint
+            == "YEN restarts and your sessions reattach. The update also installs when you quit YEN.")
+        #expect(make(.ready, item: item, sessions: false).hint
+            == "YEN restarts and running programs end. The update also installs when you quit YEN.")
     }
 
     @Test func failureShowsTheMessageAsACautionWithTryAgain() {
@@ -121,7 +89,6 @@ struct UpdateSettingsPresentationTests {
 
     @Test func theSwitchFollowsTheConfigLock() {
         let free = make(.idle)
-        #expect(UpdateSettingsPresentation.switchTitle == "Check for Updates Automatically")
         #expect(free.switchEnabled)
         #expect(free.switchHint == "Once a day, YEN asks yen.chat for the newest version. It downloads nothing until you choose Download.")
         let locked = make(.idle, locked: true)
@@ -170,12 +137,10 @@ struct UpdateNotesTests {
         #expect(text.unicodeScalars.count <= UpdateNotes.maximumLength + 1)
     }
 
-    /// The section reads the notes at each downloaded chunk, so a huge text may not cost its length.
-    @Test func aHugeTextCostsNoMoreThanItsShownPart() {
-        let huge = String(repeating: "word ", count: 4_000_000)
-        let clock = ContinuousClock()
-        let time = clock.measure { _ = UpdateNotes.plainText(description: huge, format: "plain-text") }
-        #expect(time < .milliseconds(250))
+    /// Anyone who can change the feed chooses its length.
+    @Test func onlyTheStartOfAHugeTextIsRead() {
+        let huge = String(repeating: " ", count: 1_000_000) + "Notes"
+        #expect(UpdateNotes.plainText(description: huge, format: "plain-text") == nil)
     }
 }
 

@@ -3,120 +3,78 @@ import Testing
 @testable import YEN
 
 struct TerminalClipboardImagePasteboardTests {
-    @Test func rawClipboardPngMaterializesAsTemporaryImagePath() throws {
-        let pasteboard = NSPasteboard(name: .init("test-\(UUID().uuidString)"))
-        pasteboard.clearContents()
-        let rootURL = try NSPasteboard.opinionatedClipboardImageDirectoryURL()
+    private static let filePrefix = "com.yenchat.yen.clipboard-image-"
 
-        let image = NSImage(size: NSSize(width: 12, height: 12))
-        image.lockFocus()
-        NSColor.systemOrange.setFill()
-        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 12, height: 12)).fill()
-        image.unlockFocus()
+    @Test func aCopiedPictureIsPastedAsThePathOfAPrivateFile() throws {
+        let folder = try NSPasteboard.opinionatedClipboardImageDirectoryURL()
+        for (type, data) in [(NSPasteboard.PasteboardType.png, try picture().png), (.tiff, try picture().tiff)] {
+            try withPasteboard { pasteboard in
+                pasteboard.setData(data, forType: type)
+                #expect(pasteboard.hasOpinionatedStringContents())
 
-        let tiffData = try #require(image.tiffRepresentation)
-        let bitmap = try #require(NSBitmapImageRep(data: tiffData))
-        let pngData = try #require(bitmap.representation(using: .png, properties: [:]))
-        pasteboard.setData(pngData, forType: .png)
-
-        #expect(pasteboard.hasOpinionatedStringContents())
-
-        let imagePath = try #require(pasteboard.getOpinionatedStringContents())
-        #expect(imagePath.contains("com.yenchat.yen.clipboard-image-"))
-        #expect(imagePath.hasSuffix(".png"))
-        #expect(FileManager.default.fileExists(atPath: imagePath))
-        #expect(URL(fileURLWithPath: imagePath).deletingLastPathComponent() == rootURL)
-        let attributes = try #require(
-            try? FileManager.default.attributesOfItem(atPath: imagePath)
-        )
-        let permissions = try #require(attributes[.posixPermissions] as? NSNumber)
-        #expect(permissions.intValue == 0o600)
-        let rootAttributes = try #require(
-            try? FileManager.default.attributesOfItem(atPath: rootURL.path)
-        )
-        let rootPermissions = try #require(rootAttributes[.posixPermissions] as? NSNumber)
-        #expect(rootPermissions.intValue == 0o700)
-
-        try? FileManager.default.removeItem(atPath: imagePath)
+                let file = URL(fileURLWithPath: try #require(pasteboard.getOpinionatedStringContents()))
+                defer { try? FileManager.default.removeItem(at: file) }
+                #expect(file.deletingLastPathComponent() == folder)
+                #expect(file.lastPathComponent.hasPrefix(Self.filePrefix))
+                #expect(file.pathExtension == "png")
+                #expect(NSBitmapImageRep(data: try Data(contentsOf: file))?.pixelsWide == 3)
+                #expect(try permissions(of: file) == 0o600)
+            }
+        }
+        #expect(try permissions(of: folder) == 0o700)
     }
 
-    @Test func opinionatedPasteboardContentsStillPreferExistingStrings() throws {
-        let pasteboard = NSPasteboard(name: .init("test-\(UUID().uuidString)"))
-        pasteboard.clearContents()
-        pasteboard.setString("hello world", forType: .string)
-        let image = NSImage(size: NSSize(width: 4, height: 4))
-        image.lockFocus()
-        NSColor.systemBlue.setFill()
-        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 4, height: 4)).fill()
-        image.unlockFocus()
-        let tiffData = try #require(image.tiffRepresentation)
-        let bitmap = try #require(NSBitmapImageRep(data: tiffData))
-        let pngData = try #require(bitmap.representation(using: .png, properties: [:]))
-        pasteboard.setData(pngData, forType: .png)
+    @Test func aNewPictureRemovesThoseOlderThanADay() throws {
+        let stale = try NSPasteboard.opinionatedClipboardImageDirectoryURL()
+            .appendingPathComponent("\(Self.filePrefix)stale.png")
+        try Data().write(to: stale)
+        let date = Date(timeIntervalSinceNow: -25 * 60 * 60)
+        try FileManager.default.setAttributes([.modificationDate: date, .creationDate: date], ofItemAtPath: stale.path)
 
-        #expect(pasteboard.hasOpinionatedStringContents())
-        #expect(pasteboard.getOpinionatedStringContents() == "hello world")
+        try withPasteboard { pasteboard in
+            pasteboard.setData(try picture().png, forType: .png)
+            let path = try #require(pasteboard.getOpinionatedStringContents())
+            try FileManager.default.removeItem(atPath: path)
+        }
+        #expect(!FileManager.default.fileExists(atPath: stale.path))
     }
 
-    @Test func staleOpinionatedClipboardImagesArePrunedWhenMaterializingNewPath() throws {
-        let fileManager = FileManager.default
-        let rootURL = try NSPasteboard.opinionatedClipboardImageDirectoryURL()
-        let staleURL = rootURL.appendingPathComponent("com.yenchat.yen.clipboard-image-stale.png")
-        try Data("x".utf8).write(to: staleURL, options: .atomic)
-        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: staleURL.path)
-        let staleDate = Date(timeIntervalSinceNow: -(60 * 60 * 25))
-        try fileManager.setAttributes(
-            [.modificationDate: staleDate, .creationDate: staleDate],
-            ofItemAtPath: staleURL.path
-        )
+    @Test func textIsPastedBeforeAPictureButAMissingFileIsNot() throws {
+        try withPasteboard { pasteboard in
+            pasteboard.setString("hello world", forType: .string)
+            pasteboard.setData(try picture().png, forType: .png)
+            #expect(pasteboard.getOpinionatedStringContents() == "hello world")
+        }
+        try withPasteboard { pasteboard in
+            pasteboard.writeObjects([URL(fileURLWithPath: "/no/such/picture.png") as NSURL])
+            pasteboard.setData(try picture().png, forType: .png)
 
-        let pasteboard = NSPasteboard(name: .init("test-\(UUID().uuidString)"))
-        pasteboard.clearContents()
-        let image = NSImage(size: NSSize(width: 6, height: 6))
-        image.lockFocus()
-        NSColor.systemGreen.setFill()
-        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 6, height: 6)).fill()
-        image.unlockFocus()
-
-        let tiffData = try #require(image.tiffRepresentation)
-        let bitmap = try #require(NSBitmapImageRep(data: tiffData))
-        let pngData = try #require(bitmap.representation(using: .png, properties: [:]))
-        pasteboard.setData(pngData, forType: .png)
-
-        let imagePath = try #require(pasteboard.getOpinionatedStringContents())
-        #expect(FileManager.default.fileExists(atPath: imagePath))
-        #expect(!FileManager.default.fileExists(atPath: staleURL.path))
-
-        try? fileManager.removeItem(atPath: imagePath)
+            let path = try #require(pasteboard.getOpinionatedStringContents())
+            defer { try? FileManager.default.removeItem(atPath: path) }
+            #expect(path.contains(Self.filePrefix))
+        }
     }
 
-    @Test func missingFileURLPayloadFallsBackToFreshImagePath() throws {
-        let pasteboard = NSPasteboard(name: .init("test-\(UUID().uuidString)"))
+    /// Named pasteboards stay in the pasteboard server until they are released.
+    private func withPasteboard(_ body: (NSPasteboard) throws -> Void) throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
+        try body(pasteboard)
+    }
 
-        let missingPath = URL(
-            fileURLWithPath: "/tmp/com.yenchat.yen.clipboard-images-missing-\(UUID().uuidString).png"
+    private func picture() throws -> (png: Data, tiff: Data) {
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 3, pixelsHigh: 3, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        return (
+            try #require(bitmap.representation(using: .png, properties: [:])),
+            try #require(bitmap.tiffRepresentation)
         )
-        let item = NSPasteboardItem()
-        item.setPropertyList(missingPath.absoluteString, forType: .fileURL)
-        pasteboard.writeObjects([item])
+    }
 
-        let image = NSImage(size: NSSize(width: 8, height: 8))
-        image.lockFocus()
-        NSColor.systemPink.setFill()
-        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 8, height: 8)).fill()
-        image.unlockFocus()
-
-        let tiffData = try #require(image.tiffRepresentation)
-        let bitmap = try #require(NSBitmapImageRep(data: tiffData))
-        let pngData = try #require(bitmap.representation(using: .png, properties: [:]))
-        pasteboard.setData(pngData, forType: .png)
-
-        let contents = try #require(pasteboard.getOpinionatedStringContents())
-        #expect(!contents.contains("missing-"))
-        #expect(contents.contains("com.yenchat.yen.clipboard-image-"))
-        #expect(FileManager.default.fileExists(atPath: contents))
-
-        try? FileManager.default.removeItem(atPath: contents)
+    private func permissions(of url: URL) throws -> Int? {
+        try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
     }
 }
