@@ -257,16 +257,14 @@ function extractCliEntry(tree: SourceTree, bag: ItemBag): void {
 	for (const token of caseArmTokens(functionBody(text, "show_init"))) {
 		addCliToken(bag, "init", token, CLI_ENTRY);
 	}
-	const aliases = text.match(/_YEN_ALIASES='([^']*)'/);
-	if (!aliases) throw new Error("_YEN_ALIASES table not found");
-	for (const line of group(aliases, 1).split("\n")) {
-		const [fn] = line.trim().split(/\s+/);
-		if (fn)
-			bag.add(
-				`ECL-init.wrapper.${idKey(fn)}`,
-				{ command: "init", kind: "wrapper", name: fn },
-				CLI_ENTRY,
-			);
+	const wrappers = [...text.matchAll(/^(\w+)\(\) \{ yen \w+ "\\\$@"; \}$/gm)];
+	if (wrappers.length === 0) throw new Error("yen init wrappers not found");
+	for (const wrapper of wrappers) {
+		bag.add(
+			`ECL-init.wrapper.${idKey(group(wrapper, 1))}`,
+			{ command: "init", kind: "wrapper", name: group(wrapper, 1) },
+			CLI_ENTRY,
+		);
 	}
 }
 

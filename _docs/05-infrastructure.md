@@ -16,7 +16,7 @@ Web deploys follow Public Web Release Practice below and never need `/update-yen
 ## Requirements and Toolchain
 
 YEN requires macOS 27.0 or later on Apple silicon.
-The build uses the minimum in `yen-cli/lib/macos-version.sh` for Xcode targets, Launch Services, thumbnail helpers and the standalone CLI.
+The build uses the minimum in `yen-cli/lib/macos-version.sh` for Xcode targets, Launch Services and the thumbnail helpers.
 Direct invocation of the app or a thumbnail helper checks the running OS against the compiled deployment target before entering main.
 Before signing metadata or generating the Sparkle feed, the release gate verifies the macOS platform and minimum version in every packaged YEN binary slice.
 Libghostty and bundled vendor tools can target earlier systems.
