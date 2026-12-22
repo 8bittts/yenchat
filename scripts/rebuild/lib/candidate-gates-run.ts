@@ -346,7 +346,9 @@ function vendoredInputs(ctx: GateContext): GateRun {
 /**
  * The tracked build's check of the engine artifact (`54-tracked-build.ts`).
  * Each build of one source gives a library of other bytes, so the library is
- * judged by its members and symbols, and every other file by its bytes.
+ * judged by its members and symbols, and every other file by its bytes. A
+ * changed code byte that keeps both passes here: `86-candidate-root.ts` builds
+ * the shipped app from source and compares the code of the library it rebuilds.
  */
 const engineArtifact = (ctx: GateContext): GateRun =>
 	found(admitEngine(ctx.root, ctx.inputs).findings);
