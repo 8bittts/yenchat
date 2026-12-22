@@ -341,13 +341,40 @@ class BaseTerminalController: NSWindowController,
         for surfaceView in from where !to.contains(surfaceView) {
             cancelPendingClipboardConfirmation(for: surfaceView)
             PersistentSessions.paneLeftTree(surfaceView.id, undoExpiration: undoExpiration)
+
+            // Focus syncs only over the tree, so a closed pane would keep its
+            // secure input. A pane another window already took keeps its focus.
+            if Self.surfaceControllers.object(forKey: surfaceView) == nil {
+                surfaceView.focusDidChange(false)
+            }
         }
 
         // If our surface tree becomes empty then we have no focused surface.
         if to.isEmpty {
             focusedSurface = nil
+        } else if let focusedSurface, !to.contains(focusedSurface) {
+            // SwiftUI reports a new focus late, and never for a hidden window.
+            // Until then this reference would keep the closed pane's terminal
+            // open and the next close would send focus back to it.
+            focusedSurfaceDidChange(to: Self.heir(of: focusedSurface, from: from, to: to))
         }
         syncSurfaceTreeOcclusionState()
+        window?.invalidateRestorableState()
+    }
+
+    /// The pane that takes over from one that left the tree: the closest
+    /// earlier pane that stays, or else the closest later one, as in
+    /// `findNextFocusTargetAfterClosing(node:)`.
+    private static func heir(
+        of surface: YEN.SurfaceView,
+        from: SplitTree<YEN.SurfaceView>,
+        to: SplitTree<YEN.SurfaceView>
+    ) -> YEN.SurfaceView? {
+        let panes = Array(from)
+        let index = panes.firstIndex { $0 === surface } ?? panes.endIndex
+        return panes[..<index].last { to.contains($0) }
+            ?? panes[index...].first { to.contains($0) }
+            ?? to.first
     }
 
     /// Update all surfaces with the focus state. This ensures that libyen has an accurate view about

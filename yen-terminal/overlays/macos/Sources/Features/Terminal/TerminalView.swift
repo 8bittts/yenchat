@@ -157,6 +157,13 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
         focusedSurface ?? lastFocusedSurface.value
     }
 
+    /// The frame publisher holds its surface, so it never gets a closed one.
+    private var observedSurface: YEN.SurfaceView? {
+        activeOrLastFocusedSurface.flatMap { surface in
+            viewModel.surfaceTree.contains(surface) ? surface : nil
+        }
+    }
+
     @ObservedObject private var paneSettings = SplitPaneLabelSettings.shared
 
     private var showsBorderOnSplitLeaf: Bool {
@@ -400,7 +407,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
             }
             .onReceive(frameEvents.publisher(
                 enabled: shouldShowFocusedSplitBorder && !showsBorderOnSplitLeaf,
-                surface: activeOrLastFocusedSurface,
+                surface: observedSurface,
                 window: borderWindow
             )) { focusedSurfaceFrameTick &+= 1 }
         }

@@ -111,8 +111,6 @@ After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --
 This work makes YEN worse if a removed poll hides a state change a user relies on, or if a reordered key path changes what a key does.
 No speed claim is made before the measurement. [Decisions](00-foundation.md#decisions)
 
-- [ ] `build` **Closed pane kept open.** After a pane closes and can no longer be undone, the app can keep that pane's terminal open until more panes open; the closed view stayed first responder and `focusedSurface`.
-  Find the cause, prove it with a failing test, and fix it.
 - [ ] `build` **Finish the measurement runner.** `83-app-runtime.ts` lacks scroll throughput with sessions on and with each pane style, and the time from pane start to first prompt in zsh and in bash. Run its `--smoke` once.
 - [ ] `signed` **Measure** the signed build against stock Ghostty and `1.313` in one session on a quiet Mac, with every agent paused and the `/benchmark` rules: size, launch, idle CPU and wakeups, memory with 1 and 10 panes, key to screen, and scroll throughput.
   If sessions or the rounded pane clip is the limiter, test a `ReleaseFast` `zmx` and corner covers.
