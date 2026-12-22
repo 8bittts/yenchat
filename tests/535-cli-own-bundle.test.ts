@@ -7,9 +7,10 @@ import {
 	test,
 } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CliBundle, plain } from "./fixtures/cli-bundle";
+import { scratch, underScript } from "./fixtures/scripted-pane";
 
 // The CLI runs from the bundle it is in and from no other: a link to it on
 // PATH, a relative PATH entry with an exported CDPATH, or a YEN_LIB that
@@ -125,6 +126,26 @@ describe("yen init", () => {
 			odd.remove();
 		}
 	});
+});
+
+// The printed yen() function hid the CLI from the handler, so it never suggested.
+test("a mistyped command in a zsh that evaluates yen init gets the suggestion", () => {
+	const { dir, env } = scratch("yen-init-suggest-");
+	try {
+		const bin = join(app.resources, "bin");
+		const init = run(join(bin, "yen"), ["init", "zsh"]).stdout;
+		writeFileSync(join(dir, "z/.zshrc"), init);
+		const pane = underScript(dir, env, "/bin/zsh -d -i", [
+			"sessio",
+			"nosuchname",
+			"exit 0",
+		]);
+		expect(pane.status).toBe(0);
+		expect(pane.tty).toContain("Did you mean: yen sessions");
+		expect(pane.tty).toContain("zsh: command not found: nosuchname");
+	} finally {
+		rmSync(dir, { force: true, recursive: true });
+	}
 });
 
 test("yen config reset reloads through its own bundle, not the yen on PATH", () => {
