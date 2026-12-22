@@ -35,9 +35,7 @@ enum CopyOnSelectClipboard {
             return false
         }
 
-        let selectedText = String(string[range])
-        guard !selectedText.isEmpty else { return false }
         pasteboard.clearContents()
-        return pasteboard.setString(selectedText, forType: .string)
+        return pasteboard.setString(String(string[range]), forType: .string)
     }
 }
