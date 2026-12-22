@@ -75,7 +75,7 @@ extension SettingsController {
                 continue
             }
 
-            guard let key = Self.configKey(from: line) else {
+            guard let key = ManagedConfigDocument.key(from: line) else {
                 newLines.append(line)
                 continue
             }
@@ -123,7 +123,7 @@ extension SettingsController {
                 continue
             }
 
-            guard let key = Self.configKey(from: line) else {
+            guard let key = ManagedConfigDocument.key(from: line) else {
                 newLines.append(line)
                 continue
             }

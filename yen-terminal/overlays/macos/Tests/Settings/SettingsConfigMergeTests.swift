@@ -1030,23 +1030,23 @@ struct SettingsConfigMergeTests {
     }
 
     @Test func configEntryHelpersPreserveNarrowLineParsingSemantics() {
-        let entry = SettingsController.configEntryForTesting("  theme = Mixed=Case Theme  ")
+        let entry = ManagedConfigDocument.entry(from: "  theme = Mixed=Case Theme  ")
         #expect(entry?.key == "theme")
         #expect(entry?.value == "Mixed=Case Theme")
 
-        let uppercaseEntry = SettingsController.configEntryForTesting("  THEME = Upper Theme  ")
+        let uppercaseEntry = ManagedConfigDocument.entry(from: "  THEME = Upper Theme  ")
         #expect(uppercaseEntry?.key == "THEME")
         #expect(uppercaseEntry?.value == "Upper Theme")
 
-        #expect(SettingsController.configEntryForTesting("") == nil)
-        #expect(SettingsController.configEntryForTesting("   # comment = ignored") == nil)
-        #expect(SettingsController.configEntryForTesting("font-size") == nil)
+        #expect(ManagedConfigDocument.entry(from: "") == nil)
+        #expect(ManagedConfigDocument.entry(from: "   # comment = ignored") == nil)
+        #expect(ManagedConfigDocument.entry(from: "font-size") == nil)
         // The engine reads an empty value as a return to its default.
-        #expect(SettingsController.configEntryForTesting("font-size = ")?.value == "")
-        #expect(SettingsController.configEntryForTesting("theme = \"Nord\"")?.value == "Nord")
-        #expect(SettingsController.configKeyForTesting("font-size") == "font-size")
-        #expect(SettingsController.configKeyForTesting("  FONT-SIZE = 20") == "FONT-SIZE")
-        #expect(SettingsController.configKeyForTesting("  # comment") == nil)
+        #expect(ManagedConfigDocument.entry(from: "font-size = ")?.value == "")
+        #expect(ManagedConfigDocument.entry(from: "theme = \"Nord\"")?.value == "Nord")
+        #expect(ManagedConfigDocument.key(from: "font-size") == "font-size")
+        #expect(ManagedConfigDocument.key(from: "  FONT-SIZE = 20") == "FONT-SIZE")
+        #expect(ManagedConfigDocument.key(from: "  # comment") == nil)
     }
 
     @Test func opacityManagedSettingsListIncludesFormattedBackgroundKeyOnly() {

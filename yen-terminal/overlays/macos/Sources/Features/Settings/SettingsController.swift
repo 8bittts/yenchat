@@ -75,13 +75,6 @@ final class SettingsController: PermissionRefreshing {
         guard FileManager.default.fileExists(atPath: path) else { return }
         try? FileManager.default.removeItem(atPath: path)
     }
-    static func configEntry(from line: String) -> ManagedConfigDocument.Entry? {
-        ManagedConfigDocument.entry(from: line)
-    }
-
-    static func configKey(from line: String) -> String? {
-        ManagedConfigDocument.key(from: line)
-    }
     private let dictationTranslationAssetPreparer = DictationTranslationAssetPreparer()
     @ObservationIgnored private lazy var layoutApplier = SettingsLayoutApplier(showStatus: { [weak self] message, severity, duration, window in
         self?.showLayoutStatus(message, severity: severity, duration: duration, targetWindow: window)
@@ -1914,7 +1907,7 @@ final class SettingsController: PermissionRefreshing {
 
         var seenKeys: Set<String> = []
         for line in ManagedConfigDocument.lines(of: contents) {
-            guard let entry = Self.configEntry(from: line) else { continue }
+            guard let entry = ManagedConfigDocument.entry(from: line) else { continue }
             if entry.key == "theme" {
                 selectedTheme = Self.normalizedThemeName(entry.value)
                 continue
@@ -2885,15 +2878,6 @@ extension SettingsController {
 
     func resetAllSettingsToDefaultsForTesting() {
         resetAllSettingsToDefaults()
-    }
-
-    static func configEntryForTesting(_ line: String) -> (key: String, value: String)? {
-        guard let entry = Self.configEntry(from: line) else { return nil }
-        return (key: entry.key, value: entry.value)
-    }
-
-    static func configKeyForTesting(_ line: String) -> String? {
-        Self.configKey(from: line)
     }
 
     func refreshResolvedActiveThemeInfoForTesting() {

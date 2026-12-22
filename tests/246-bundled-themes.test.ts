@@ -399,9 +399,6 @@ import SwiftUI
 
 // What the theme sources ask of the settings model.
 enum SettingsController {
-    static let themeColorKeys = ManagedConfigDocument.themeColorKeys
-    static func configEntry(from line: String) -> ManagedConfigDocument.Entry? { ManagedConfigDocument.entry(from: line) }
-    static func configKey(from line: String) -> String? { ManagedConfigDocument.key(from: line) }
     static func resolveConfigPath(environment: [String: String], homeDirectory: String, bundleIdentifier: String) -> String { "" }
 }
 // A preview's ANSI colors, which no check here reads.
