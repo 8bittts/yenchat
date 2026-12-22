@@ -327,7 +327,7 @@ final class SettingsController {
             }
             window?.title = SettingsWindowFactory.title(for: selectedSettingsPane)
             handleSelectedSettingsPaneChange(from: oldValue, to: selectedSettingsPane)
-            if consumePendingKeybindReloadIfReady(isSettingsVisible: window?.isVisible == true) {
+            if keybinds.consumePendingReloadIfReady(isSettingsVisible: window?.isVisible == true) {
                 scheduleKeybindReload()
             }
         }
@@ -2512,13 +2512,6 @@ final class SettingsController {
     @discardableResult
     func consumeConfigReloadForKeybinds(isSettingsVisible: Bool) -> Bool {
         keybinds.consumeConfigReload(isSettingsVisible: isSettingsVisible)
-    }
-
-    /// Consume a deferred keybind reload when the Shortcuts pane is visible and recorder is idle.
-    /// Returns true when the caller should invoke `loadKeybinds()` now.
-    @discardableResult
-    func consumePendingKeybindReloadIfReady(isSettingsVisible: Bool) -> Bool {
-        keybinds.consumePendingReloadIfReady(isSettingsVisible: isSettingsVisible)
     }
 
     /// Load keybind entries from static catalog, applying any user overrides from config.yen.
