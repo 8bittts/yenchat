@@ -662,7 +662,8 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 			const r = audit(name, [...extra]);
 			expect(r.status).not.toBe(0);
 			expect(r.stdout).toContain(reason);
-		});
+			// One run of the script passes bun's 5 s default on a loaded host.
+		}, 30_000);
 	}
 
 	test("a binary vendor needs no tracked-host receipt", () => {
