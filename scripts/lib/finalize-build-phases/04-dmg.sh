@@ -7,7 +7,7 @@
 # ============================================================================
 
 echo "  Creating DMG..."
-DMG_FILENAME="yen-${VERSION_FILENAME}.dmg"
+DMG_FILENAME=$(get_dmg_filename "$VERSION")
 DMG_PATH="$RELEASE_DIR/$DMG_FILENAME"
 DMG_VOLUME_NAME="YEN"
 DMG_WINDOW_BOUNDS_LEFT=200
@@ -88,9 +88,7 @@ if [ "$DMG_CREATE_OK" -ne 1 ]; then
     exit 1
 fi
 
-# Configure DMG appearance (fail closed by default).
-# Emergency local override only:
-#   YEN_ALLOW_DMG_LAYOUT_FALLBACK=1
+# Configure DMG appearance.
 detach_stale_yen_mounts
 
 detach_dmg_mount() {
@@ -107,7 +105,6 @@ detach_dmg_mount() {
     [ "$detach_ok" -eq 1 ]
 }
 
-DMG_ALLOW_LAYOUT_FALLBACK="${YEN_ALLOW_DMG_LAYOUT_FALLBACK:-0}"
 DMG_LAYOUT_MAX_ATTEMPTS=5
 DMG_LAYOUT_RETRY_DELAY_SECONDS=2
 DMG_LAYOUT_VERIFY_SCRIPT="$REPO_ROOT/scripts/manual/14-verify-dmg-layout.sh"
@@ -125,53 +122,48 @@ if [ -z "$MOUNT_DIR" ] || [ ! -d "$MOUNT_DIR" ]; then
     if [ -n "$MOUNT_DEVICE" ]; then
         detach_dmg_mount "$MOUNT_DEVICE" || true
     fi
-    if [ "$DMG_ALLOW_LAYOUT_FALLBACK" = "1" ]; then
-        echo "  WARNING: Continuing due to YEN_ALLOW_DMG_LAYOUT_FALLBACK=1"
-    else
-        exit 1
-    fi
+    exit 1
 fi
-if [ -n "$MOUNT_DIR" ] && [ -d "$MOUNT_DIR" ]; then
-    DMG_MOUNT_NAME=$(basename "$MOUNT_DIR")
-    rm -rf "$MOUNT_DIR/.fseventsd" 2>/dev/null || true
-    # .metadata_never_index suppresses Spotlight while staging, but if it ships
-    # inside the DMG Finder will auto-place it and push the visible icon column
-    # downward on reopen.
-    rm -f "$MOUNT_DIR/.metadata_never_index" 2>/dev/null || true
+DMG_MOUNT_NAME=$(basename "$MOUNT_DIR")
+rm -rf "$MOUNT_DIR/.fseventsd" 2>/dev/null || true
+# .metadata_never_index suppresses Spotlight while staging, but if it ships
+# inside the DMG Finder will auto-place it and push the visible icon column
+# downward on reopen.
+rm -f "$MOUNT_DIR/.metadata_never_index" 2>/dev/null || true
 
-    if [ -d "$MOUNT_DIR/.background" ]; then
-        chflags hidden "$MOUNT_DIR/.background" 2>/dev/null || true
-        SetFile -a V "$MOUNT_DIR/.background" 2>/dev/null || true
+if [ -d "$MOUNT_DIR/.background" ]; then
+    chflags hidden "$MOUNT_DIR/.background" 2>/dev/null || true
+    SetFile -a V "$MOUNT_DIR/.background" 2>/dev/null || true
+fi
+
+# Set DMG window appearance (with optional background image).
+BACKGROUND_CMD=""
+if [ -f "$MOUNT_DIR/.background/background.png" ]; then
+    BACKGROUND_CMD='set background picture of theViewOptions to file ".background:background.png"'
+fi
+
+FINDER_DISK_READY=0
+for FINDER_REGISTER_ATTEMPT in 1 2 3 4 5; do
+    open "$MOUNT_DIR" >/dev/null 2>&1 || true
+    FINDER_DISKS=$(osascript -e 'tell application "Finder" to get name of every disk' 2>/dev/null \
+        | tr ',' '\n' \
+        | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
+    if grep -Fxq "$DMG_MOUNT_NAME" <<< "$FINDER_DISKS"; then
+        FINDER_DISK_READY=1
+        break
     fi
+    sleep 1
+done
+if [ "$FINDER_DISK_READY" -ne 1 ]; then
+    echo "    WARNING: Finder did not list mounted DMG $DMG_MOUNT_NAME before layout attempts"
+fi
 
-    # Set DMG window appearance (with optional background image).
-    BACKGROUND_CMD=""
-    if [ -f "$MOUNT_DIR/.background/background.png" ]; then
-        BACKGROUND_CMD='set background picture of theViewOptions to file ".background:background.png"'
-    fi
-
-    FINDER_DISK_READY=0
-    for FINDER_REGISTER_ATTEMPT in 1 2 3 4 5; do
-        open "$MOUNT_DIR" >/dev/null 2>&1 || true
-        FINDER_DISKS=$(osascript -e 'tell application "Finder" to get name of every disk' 2>/dev/null \
-            | tr ',' '\n' \
-            | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true)
-        if grep -Fxq "$DMG_MOUNT_NAME" <<< "$FINDER_DISKS"; then
-            FINDER_DISK_READY=1
-            break
-        fi
-        sleep 1
-    done
-    if [ "$FINDER_DISK_READY" -ne 1 ]; then
-        echo "    WARNING: Finder did not list mounted DMG $DMG_MOUNT_NAME before layout attempts"
-    fi
-
-    DMG_LAYOUT_APPLIED=0
-    OSASCRIPT_OUTPUT=""
-    LAYOUT_ATTEMPT=1
-    while [ "$LAYOUT_ATTEMPT" -le "$DMG_LAYOUT_MAX_ATTEMPTS" ]; do
-        OSASCRIPT_STATUS=0
-        OSASCRIPT_OUTPUT=$(osascript <<EOF 2>&1
+DMG_LAYOUT_APPLIED=0
+OSASCRIPT_OUTPUT=""
+LAYOUT_ATTEMPT=1
+while [ "$LAYOUT_ATTEMPT" -le "$DMG_LAYOUT_MAX_ATTEMPTS" ]; do
+    OSASCRIPT_STATUS=0
+    OSASCRIPT_OUTPUT=$(osascript <<EOF 2>&1
 set dmgDiskName to "$DMG_MOUNT_NAME"
 tell application "Finder"
     tell disk dmgDiskName
@@ -214,38 +206,33 @@ tell application "Finder"
     end tell
 end tell
 EOF
-        ) || OSASCRIPT_STATUS=$?
+    ) || OSASCRIPT_STATUS=$?
 
-        if [ "$OSASCRIPT_STATUS" -eq 0 ]; then
-            DMG_LAYOUT_APPLIED=1
-            break
-        fi
-
-        echo "    WARNING: DMG appearance script attempt $LAYOUT_ATTEMPT/$DMG_LAYOUT_MAX_ATTEMPTS failed (exit $OSASCRIPT_STATUS)"
-        echo "    $OSASCRIPT_OUTPUT"
-        sleep "$DMG_LAYOUT_RETRY_DELAY_SECONDS"
-        LAYOUT_ATTEMPT=$((LAYOUT_ATTEMPT + 1))
-    done
-
-    rm -rf "$MOUNT_DIR/.fseventsd" 2>/dev/null || true
-    sync
-    sleep 2
-
-    if ! detach_dmg_mount "$MOUNT_DIR"; then
-        echo "    ERROR: Failed to detach DMG mount — DMG may be corrupt"
-        exit 1
+    if [ "$OSASCRIPT_STATUS" -eq 0 ]; then
+        DMG_LAYOUT_APPLIED=1
+        break
     fi
 
-    if [ "$DMG_LAYOUT_APPLIED" -ne 1 ]; then
-        if [ "$DMG_ALLOW_LAYOUT_FALLBACK" = "1" ]; then
-            echo "  WARNING: DMG layout failed after $DMG_LAYOUT_MAX_ATTEMPTS attempts; continuing due to YEN_ALLOW_DMG_LAYOUT_FALLBACK=1"
-            echo "  Last osascript output: $OSASCRIPT_OUTPUT"
-        else
-            echo "  ERROR: DMG layout failed after $DMG_LAYOUT_MAX_ATTEMPTS attempts; refusing to ship default Finder layout"
-            echo "  Last osascript output: $OSASCRIPT_OUTPUT"
-            exit 1
-        fi
-    fi
+    echo "    WARNING: DMG appearance script attempt $LAYOUT_ATTEMPT/$DMG_LAYOUT_MAX_ATTEMPTS failed (exit $OSASCRIPT_STATUS)"
+    echo "    $OSASCRIPT_OUTPUT"
+    sleep "$DMG_LAYOUT_RETRY_DELAY_SECONDS"
+    LAYOUT_ATTEMPT=$((LAYOUT_ATTEMPT + 1))
+done
+
+rm -rf "$MOUNT_DIR/.fseventsd" 2>/dev/null || true
+sync
+sleep 2
+
+if ! detach_dmg_mount "$MOUNT_DIR"; then
+    echo "    ERROR: Failed to detach DMG mount — DMG may be corrupt"
+    exit 1
+fi
+MOUNT_DIR=""
+
+if [ "$DMG_LAYOUT_APPLIED" -ne 1 ]; then
+    echo "  ERROR: DMG layout failed after $DMG_LAYOUT_MAX_ATTEMPTS attempts; refusing to ship default Finder layout"
+    echo "  Last osascript output: $OSASCRIPT_OUTPUT"
+    exit 1
 fi
 
 # Convert to compressed DMG
