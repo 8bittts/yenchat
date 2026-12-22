@@ -3,9 +3,13 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	chmodSync,
+	closeSync,
+	constants,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	openSync,
+	readFileSync,
 	rmSync,
 	utimesSync,
 	writeFileSync,
@@ -227,5 +231,33 @@ describe("yen sessions", () => {
 			expect(existsSync(join(socketDir, paneID))).toBe(false);
 		},
 		60_000,
+	);
+
+	// The app holds the inner pty open for its password check
+	// (yen_session.zig), and a pty that is still open reports no end of file.
+	test.skipIf(!vendored)(
+		"a session ends with its shell while another process holds its pty open",
+		async () => {
+			const id = "EEEEEEEE-3333-4444-5555-666666666666";
+			const socket = join(socketDir, id);
+			expect(zmxRun(["run", id, "-d", "true"]).status).toBe(0);
+			const tty = readFileSync(`${socket}.tty`, "utf8").trim();
+			expect(tty).toStartWith("/dev/tty");
+			const held = openSync(
+				tty,
+				constants.O_RDONLY | constants.O_NOCTTY | constants.O_NONBLOCK,
+			);
+			try {
+				expect(existsSync(socket)).toBe(true);
+				zmxRun(["run", id, "-d", "exit"]);
+				const end = Date.now() + 5_000;
+				while (existsSync(socket) && Date.now() < end) await Bun.sleep(10);
+				expect(existsSync(socket)).toBe(false);
+			} finally {
+				closeSync(held);
+				if (existsSync(socket)) zmxRun(["kill", id]);
+			}
+		},
+		30_000,
 	);
 });
