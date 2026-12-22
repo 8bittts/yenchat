@@ -429,6 +429,14 @@ Codex hooks expose only the session `cwd`, so Codex agents do not report a workt
 Upstream ships no default binding, and the YEN default carries no global flag, so a default config installs no global event tap and asks for no Accessibility access.
 Settings > Shortcuts > Open Quick Terminal from Any App writes the `global:` keybind line that makes it work from any app, and a user can write that line by hand; YEN installs the tap only when Accessibility is already granted, checks again each time YEN becomes active, and never prompts at launch.
 Restorable state is versioned and persists the focused surface, split tree, per-display native frames, pane labels and remote panes.
+Its slide stays on its own display: when the start point lies on another display, it only fades in and out in place.
+
+**Displays** (`YENGeometryClamp`, `NSScreen.holding`, `NSScreen.at`).
+
+- A window comes back on the display that held most of it, at its size when that display has the room.
+- A new window opens on the display of the window it came from, one step down from where that window is now.
+- After a display change, a window moves only when its title bar is out of reach: some visible frame must hold the bar's full height and 100 points of its width.
+  A window larger than its only display is cut to it, non-native full screen fills its display again, and the Quick Terminal goes back to its edge.
 
 ## Terminal Behavior
 

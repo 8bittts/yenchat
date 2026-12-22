@@ -162,6 +162,9 @@
 -            config.platform = ghostty_platform_u(macos: ghostty_platform_macos_s(
 +            config.platform_tag = YEN_PLATFORM_MACOS
 +            config.platform = yen_platform_u(macos: yen_platform_macos_s(
+@@ -635 +683 @@
+-            config.scale_factor = NSScreen.main!.backingScaleFactor
++            config.scale_factor = NSScreen.main.map { Double($0.backingScaleFactor) } ?? 1
 @@ -663,2 +711,2 @@
 -                                // Create array of ghostty_env_var_s
 -                                var envVars = [ghostty_env_var_s]()

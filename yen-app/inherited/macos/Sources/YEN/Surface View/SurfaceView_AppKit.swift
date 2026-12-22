@@ -366,6 +366,11 @@ extension YEN {
                 selector: #selector(windowDidChangeScreen),
                 name: NSWindow.didChangeScreenNotification,
                 object: nil)
+            center.addObserver(
+                self,
+                selector: #selector(didChangeScreenParameters),
+                name: NSApplication.didChangeScreenParametersNotification,
+                object: nil)
 
             // Listen for local events that we need to know of outside of
             // single surface handlers.
@@ -827,13 +832,8 @@ extension YEN {
         @objc private func windowDidChangeScreen(notification: SwiftUI.Notification) {
             guard let window = self.window else { return }
             guard let object = notification.object as? NSWindow, window == object else { return }
-            guard let screen = window.screen else { return }
-            guard let surface = self.surface else { return }
 
-            // When the window changes screens, we need to update libyen with the screen
-            // ID. If vsync is enabled, this will be used with the CVDisplayLink to ensure
-            // the proper refresh rate is going.
-            yen_surface_set_display_id(surface, screen.displayID ?? 0)
+            updateDisplayID()
 
             // We also just trigger a backing property change. Just in case the screen has
             // a different scaling factor, this ensures that we update our content scale.
@@ -843,7 +843,24 @@ extension YEN {
             }
         }
 
+        @objc private func didChangeScreenParameters(notification: SwiftUI.Notification) {
+            updateDisplayID()
+        }
+
+        /// Give libyen the window's display. If vsync is enabled, its CVDisplayLink takes the
+        /// refresh rate from there, and it must not stay on a display that is gone.
+        private func updateDisplayID() {
+            guard let surface = self.surface, let window = self.window else { return }
+            guard let displayID = (window.screen ?? NSScreen.main)?.displayID else { return }
+            yen_surface_set_display_id(surface, displayID)
+        }
+
         // MARK: - NSView
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            updateDisplayID()
+        }
 
         override func becomeFirstResponder() -> Bool {
             let result = super.becomeFirstResponder()

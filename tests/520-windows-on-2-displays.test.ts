@@ -746,7 +746,7 @@ let screens = Notification(name: NSApplication.didChangeScreenParametersNotifica
 step("new-pane") { view.window = window; view.viewDidMoveToWindow() }
 step("moved") {
     window.setFrameOrigin(NSPoint(x: 100, y: 200))
-    view.windowDidChangeScreen(notification: Notification(name: NSWindow.didChangeScreenNotification, object: window))
+    view.windowDidChangeScreen(notification: Notification(name: AppKit.NSWindow.didChangeScreenNotification, object: window))
 }
 window.setFrameOrigin(NSPoint(x: -1500, y: 200))
 step("display-gone") { NSScreen.screens = [laptop]; view.didChangeScreenParameters(notification: screens) }
@@ -771,7 +771,7 @@ test("a pane starts without any display", () => {
 		"scale",
 		[
 			"extension NSScreen { var backingScaleFactor: CGFloat { 2 } }",
-			`func scale() -> CGFloat { ${scale} }`,
+			`func scale() -> Double { ${scale} }`,
 		],
 		`
 print(scale())

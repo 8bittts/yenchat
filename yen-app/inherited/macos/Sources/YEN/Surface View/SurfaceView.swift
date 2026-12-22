@@ -680,7 +680,7 @@ extension YEN {
             config.platform = yen_platform_u(macos: yen_platform_macos_s(
                 nsview: Unmanaged.passUnretained(view).toOpaque()
             ))
-            config.scale_factor = NSScreen.main!.backingScaleFactor
+            config.scale_factor = NSScreen.main.map { Double($0.backingScaleFactor) } ?? 1
 
             // Zero is our default value that means to inherit the font size.
             config.font_size = fontSize ?? 0
