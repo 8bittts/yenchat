@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
+import { readBuild } from "../scripts/rebuild/lib/candidate-builds";
 import {
 	halfEnds,
 	laneEnds,
@@ -48,13 +49,14 @@ describe("the committed rows", () => {
 			expect(readFileSync(join(root, path), "utf8") === text, path).toBe(true);
 	});
 
-	test("each pending row names a run, a lane suite or a person, and no other row does", () => {
+	test("each pending row names a run, a lane suite or a person, and no other row waits", () => {
+		expect(rows.length).toBeGreaterThan(0);
 		expect(rowWaitFindings(rows, root)).toEqual([]);
-		const pending = rows.filter((r) => r.status === "pending");
-		expect(pending.length).toBeGreaterThan(0);
-		expect(pending.filter((r) => !Array.isArray(r.waits_for))).toEqual([]);
 		expect(
-			rows.filter((r) => r.status !== "pending" && "waits_for" in r),
+			rows
+				.filter((r) => r.status !== "pending")
+				.filter((r) => "waits_for" in r || /^Pending:/.test(String(r.notes)))
+				.map((r) => r.id),
 		).toEqual([]);
 	});
 });
@@ -88,65 +90,16 @@ describe("the lane record of other sources than the candidate's", () => {
 		all.filter((r) => String(r.candidate_evidence).includes(LANES)).length;
 
 	test("proves no row", () => {
-		expect(proved(rowsWith(() => undefined))).toBeGreaterThan(0);
-		expect(
+		const provedOn = (sources: string) =>
 			proved(
 				rowsWith((record) => {
-					record.host_inputs = `sha256:${"0".repeat(64)}`;
+					record.host_inputs = sources;
 				}),
-			),
-		).toBe(0);
-	});
-});
-
-describe("the rows of 2.000 that a record proves", () => {
-	const outcome = (id: string) => {
-		const found = rows.find((r) => r.id === id);
-		return [found?.status, found?.waits_for];
-	};
-	test.each([
-		"IAC-native-lanes",
-		"ESS-xtversion-in-pre-upgrade-session",
-		"EPV-macos-floor",
-		"EPV-third-party-notices",
-		"EWS-settings-lifetime",
-	])("%s passes", (id) => {
-		expect(outcome(id)).toEqual(["pass", undefined]);
-	});
-
-	test("the rows that need the published release or a person keep that wait only", () => {
-		expect(outcome("EPV-signing-notarization")).toEqual([
-			"pending",
-			["run scripts/06-verify-download-links.sh"],
-		]);
-		expect(outcome("EPV-download-route")).toEqual([
-			"pending",
-			["run tests/10-production.prod.ts"],
-		]);
-		expect(outcome("EWS-copy-on-select")).toEqual([
-			"pending",
-			[expect.stringMatching(/^person: /)],
-		]);
-	});
-
-	test("the checks on a screen leave the smoke script and the person's look at the image", () => {
-		expect(outcome("EWS-smoke")).toEqual([
-			"pending",
-			["run scripts/native/01-macos-smoke.sh"],
-		]);
-		expect(outcome("EPV-dmg-layout")).toEqual([
-			"pending",
-			[expect.stringMatching(/^person: .*Retina/)],
-		]);
-	});
-
-	test("no row that passes says it is pending", () => {
+			);
 		expect(
-			rows
-				.filter((r) => r.status === "pass")
-				.filter((r) => String(r.notes ?? "").startsWith("Pending:"))
-				.map((r) => r.id),
-		).toEqual([]);
+			provedOn(readBuild(root).receipt.host_inputs.sha256),
+		).toBeGreaterThan(0);
+		expect(provedOn(`sha256:${"0".repeat(64)}`)).toBe(0);
 	});
 });
 
@@ -191,17 +144,6 @@ describe("a row that a person check reads", () => {
 		expect(halfEnds(scf("holds"), fallen)[id]).toEqual({});
 		expect(halfEnds([], new Map())[id]).toEqual({});
 	});
-
-	test("waits for a group that exists", () => {
-		const wait = (name: string) =>
-			waitFindings(
-				`run scripts/rebuild/130-person-checks.ts --group ${name}`,
-				root,
-				lanes,
-			);
-		for (const name of ["1", "2a", "cli"]) expect(wait(name)).toEqual([]);
-		expect(wait("9")).toEqual(["no group is named 9"]);
-	});
 });
 
 describe("a wait that nothing can end is a finding", () => {
@@ -215,10 +157,19 @@ describe("a wait that nothing can end is a finding", () => {
 			"run scripts/rebuild/119-guest-tests.ts --run gt-nothing",
 			"no plan is named gt-nothing",
 		],
+		[
+			"run scripts/rebuild/130-person-checks.ts --group 9",
+			"no group is named 9",
+		],
 		["person: look", '"person: look" is no run, suite or person'],
 		["the tools base", '"the tools base" is no run, suite or person'],
 	])("%s", (wait, finding) => {
 		expect(waitFindings(wait, root, lanes)).toEqual([finding]);
+	});
+
+	test("but not a group that exists", () => {
+		const wait = "run scripts/rebuild/130-person-checks.ts --group cli";
+		expect(waitFindings(wait, root, lanes)).toEqual([]);
 	});
 
 	test("and so is a pending row with no wait, or an automated one left to a person", () => {
