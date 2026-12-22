@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Cocoa
 
 /// Detects Option + Space for dictation (hold to speak, release to transcribe).
@@ -9,6 +10,7 @@ final class DictationHotKey {
     private(set) var isPressed = false
 
     private let isSpaceDown: () -> Bool
+    private let isSecureInputOn: () -> Bool
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var healthTimer: Timer?
@@ -19,9 +21,11 @@ final class DictationHotKey {
     init(
         isSpaceDown: @escaping () -> Bool = {
             CGEventSource.keyState(.combinedSessionState, key: DictationHotKey.spaceKeyCode)
-        }
+        },
+        isSecureInputOn: @escaping () -> Bool = IsSecureEventInputEnabled
     ) {
         self.isSpaceDown = isSpaceDown
+        self.isSecureInputOn = isSecureInputOn
     }
 
     deinit {

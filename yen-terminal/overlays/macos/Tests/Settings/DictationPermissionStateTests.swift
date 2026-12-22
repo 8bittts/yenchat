@@ -493,6 +493,37 @@ struct DictationPermissionStateTests {
         #expect(!hotKey.isPressed)
     }
 
+    /// The user lets go of Option a moment before Space, and Space still repeats.
+    @Test func aHeldSpaceTypesNothingAfterOptionIsReleased() throws {
+        let hotKey = DictationHotKey(isSpaceDown: { true }, isSecureInputOn: { false })
+        #expect(try send(.keyDown, .maskAlternate, to: hotKey))
+        #expect(try !send(.flagsChanged, [], to: hotKey))
+        #expect(try send(.keyDown, [], isRepeat: true, to: hotKey))
+        #expect(try send(.keyUp, [], to: hotKey))
+
+        #expect(try !send(.keyDown, [], to: hotKey))
+        #expect(try !send(.keyDown, [], isRepeat: true, to: hotKey))
+        #expect(try !send(.keyUp, [], to: hotKey))
+    }
+
+    /// A password prompt or the lock screen turns Secure Input on during a hold. macOS
+    /// then hides the release from the tap, and the microphone would stay open.
+    @Test func secureInputDuringAHoldEndsThePress() throws {
+        var isSecureInputOn = false
+        let hotKey = DictationHotKey(isSpaceDown: { true }, isSecureInputOn: { isSecureInputOn })
+        #expect(try send(.keyDown, .maskAlternate, to: hotKey))
+        hotKey.endPressIfKeyUpWasLost()
+        #expect(hotKey.isPressed)
+
+        isSecureInputOn = true
+        hotKey.endPressIfKeyUpWasLost()
+        #expect(!hotKey.isPressed)
+
+        isSecureInputOn = false
+        #expect(try !send(.keyDown, [], to: hotKey))
+        #expect(try !send(.keyUp, [], to: hotKey))
+    }
+
     @Test func restartAfterStopRequiresQueuedRestartAndPressedHotkey() {
         #expect(
             DictationController.shouldRestartAfterStop(
