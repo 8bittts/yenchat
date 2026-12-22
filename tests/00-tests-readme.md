@@ -18,7 +18,7 @@ bun run test:prod
   A file must not read state another file leaves behind, and a fixed port or a fixed path under the home folder is shared by every worker.
 - `bun run test:policy`: editorial and shipped-data policy gates that should not run on every default test pass.
   Documentation-copy contracts live in `tests/154-documentation-contracts.policy.ts`.
-  `tests/485-removed-names.policy.ts` fails when a command, tool or feature that YEN 2.000 removed is named in a public page or an internal document, except the ones in `EXCLUDED` of `tests/fixtures/removed-names.ts`; `bun tests/fixtures/removed-names.ts` prints the same scan.
+  `tests/485-removed-names.policy.ts` fails when a public page or an internal document names one of the removed commands, tools and features in `tests/fixtures/removed-names.ts`, which lists only names that could come back by accident; `bun tests/fixtures/removed-names.ts` prints the same scan.
 - `bun run test:prod`: live production probes against `https://yen.chat` and the GitHub Release it points to.
 
 ## Key Live Suites
@@ -48,7 +48,7 @@ A test that reads a process ID from a file or from output and then signals it re
 A test that chains many CLI calls or waits on a daemon passes `CLI_SLOW_TEST_TIMEOUT_MS` as its `timeout`, never a number; `tests/170-cli-test-limits.test.ts` proves the limits and refuses a numeric one.
 
 A test process never holds a live provider credential.
-`bun test` skips `.env.local` but inherits the shell, and the operator shell exports `RESEND_API_KEY`; `tests/01-preload.ts` strips every credential-shaped variable before any file loads, and `tests/160-credential-strip.test.ts` asserts that strip.
+`bun test` skips `.env.local` but inherits the shell, and the operator shell exports `RESEND_API_KEY`; `tests/01-preload.ts` strips every credential-shaped variable before any file loads, and `tests/201-test-home-isolation.test.ts` asserts that strip.
 A test that needs a provider injects a fake client, and a test whose behavior depends on `new Date()` pins the clock with `setSystemTime` — guarding only the assertion still runs the side effect.
 
 A test process never writes into the home directory of whoever runs the suite.

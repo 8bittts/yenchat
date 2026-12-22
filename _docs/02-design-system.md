@@ -151,7 +151,7 @@ The stylesheet uses `:root` and `.dark` for HSL channel values, `@theme` mapping
 Only a class declared with `@utility` accepts variants (`lg:`, `hover:`) in Tailwind v4, and the stylesheet declares none.
 Dark mode is `next-themes` switching the `.dark` overrides; text tokens meet WCAG AA in both modes.
 The header and footer are dark in both modes, so `html`, `body` and the `theme-color` meta use the dark chrome color `--ph-night` (`COLORS.chrome`) in both modes; `PageShell` paints the theme background on its own box.
-Phones paint the root color in the safe areas, behind a collapsed toolbar and in overscroll, so a light root shows as a band below the footer; `tests/166-mobile-root-backdrop.test.ts` guards it, and only the iOS Simulator or a phone shows it, never headless Chrome.
+Phones paint the root color in the safe areas, behind a collapsed toolbar and in overscroll, so a light root shows as a band below the footer; `tests/166-site-css.test.ts` guards it, and only the iOS Simulator or a phone shows it, never headless Chrome.
 
 **Utilities to reuse, never re-create:**
 

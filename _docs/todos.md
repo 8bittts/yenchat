@@ -63,7 +63,7 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 
 #### 2.000 trim
 
-The operator decided each removal by name ([Decisions](00-foundation.md#decisions)), and a removed name leaves nothing behind; `tests/fixtures/removed-names.ts` lists them.
+The operator decided each removal by name ([Decisions](00-foundation.md#decisions)), and a removed name leaves nothing behind; `tests/fixtures/removed-names.ts` lists the ones that could come back by accident.
 Every removal is on the rebuild branch, and `yazi` and `zmx` are the only vendored tools.
 
 - [ ] `build` Review the code that ships as an adversary, one area at a time: the terminal, panes and tabs; sessions and remote attach; Settings, updates and Dictation; the CLI and shell integration; the release scripts.
