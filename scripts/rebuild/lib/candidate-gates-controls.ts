@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { GateContext } from "./candidate-gates-run";
+import { ENGINE_LIBRARY } from "./candidate-root";
 import { REPO_ROOT } from "./host";
 
 export interface Control {
@@ -174,6 +175,18 @@ export function overwriteString(
 	throw new Error(`no string of ${text.length} characters in ${region}`);
 }
 
+/** Give a symbol another name of the same length wherever the file holds it as a whole string. */
+function renameSymbol(path: string, from: string, to: string): void {
+	const data = readFileSync(path);
+	const [old, next] = [from, to].map((n) => Buffer.from(`\0${n}\0`));
+	if (!old || !next || old.length !== next.length)
+		throw new Error("the new name has another length");
+	let at = data.indexOf(old);
+	if (at < 0) throw new Error(`no symbol ${from} in the library`);
+	for (; at >= 0; at = data.indexOf(old, at + 1)) next.copy(data, at);
+	writeFileSync(path, data);
+}
+
 // ----------------------------------------------------------------- changes
 
 function tool(cmd: string, args: string[]): void {
@@ -255,6 +268,7 @@ const COMPONENTS = "ThirdPartyComponents.txt";
 const SOURCE_NOTICES = "yen-terminal/customizations/notices";
 const VENDOR = "yen-terminal/customizations/vendor";
 const ENGINE = "yen-terminal/ghostty/macos/YENKit.xcframework";
+const ENGINE_HEADER = "macos-arm64/Headers/yen.h";
 const SPARKLE_PIN =
 	/^(Project: https:\/\/sparkle-project\.org.*\nVersion: )\S+/m;
 
@@ -618,24 +632,28 @@ const INPUT_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 	{
 		id: "engine-missing",
 		change: "remove the engine header from the engine artifact",
-		...remove(`${ENGINE}/macos-arm64/Headers/yen.h`),
+		...remove(`${ENGINE}/${ENGINE_HEADER}`),
 		expect: {
-			"engine-artifact": ["engine: missing file macos-arm64/Headers/yen.h"],
+			"engine-artifact": [`engine: missing file ${ENGINE_HEADER}`],
 		},
 	},
 	{
-		id: "engine-bad-hash",
-		change: "change the last byte of the engine library",
-		...on(`${ENGINE}/macos-arm64/libyen-internal.a`, (f) => {
-			const data = readFileSync(f);
-			data[data.length - 1] = (data[data.length - 1] as number) ^ 1;
-			writeFileSync(f, data);
-		}),
+		id: "engine-changed-header",
+		change: "add a line to the engine header",
+		...on(`${ENGINE}/${ENGINE_HEADER}`, (f) => appendFileSync(f, "\n")),
 		expect: {
 			"engine-artifact": [
-				"engine: digest differs for macos-arm64/libyen-internal.a",
+				`engine: digest differs for ${ENGINE_HEADER}, and only the library may`,
 			],
 		},
+	},
+	{
+		id: "engine-changed-symbol",
+		change: "rename one symbol of the engine library",
+		...on(`${ENGINE}/${ENGINE_LIBRARY}`, (f) =>
+			renameSymbol(f, "_yen_app_new", "_yen_app_nex"),
+		),
+		expect: { "engine-artifact": ["engine: the library's symbols differ"] },
 	},
 	{
 		id: "engine-undeclared",

@@ -235,8 +235,14 @@ export const PROPERTIES: Property[] = [
 	judged(
 		"vendor-bad-hash",
 		["vendor-audit", "vendored-inputs", "engine-artifact"],
-		["changed-tool", "changed-sparkle", "input-bad-hash", "engine-bad-hash"],
-		"One changed byte of a tool fails in the app and in the inputs, one of a Sparkle executable fails in the app, and one of the engine library fails before the build.",
+		[
+			"changed-tool",
+			"changed-sparkle",
+			"input-bad-hash",
+			"engine-changed-header",
+			"engine-changed-symbol",
+		],
+		"One changed byte of a tool fails in the app and in the inputs, one of a Sparkle executable fails in the app, and one of the engine header fails before the build. The engine library may hold other bytes, because each build of one source does, but one renamed symbol fails.",
 	),
 	judged(
 		"vendor-undeclared",

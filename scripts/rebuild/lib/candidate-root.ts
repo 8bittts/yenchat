@@ -187,14 +187,15 @@ export interface StructureRecord {
 }
 
 /**
- * Admit the engine artifact of a tree against `yen-app/engine.json` and the
- * committed structure record (`54-tracked-build.ts --admit-rebuilt-engine`).
+ * Admit the engine artifact under `inputs` (the tree itself, or a staged copy
+ * of its inputs) against the tree's `yen-app/engine.json` and structure record
+ * (`54-tracked-build.ts --admit-rebuilt-engine`).
  */
-export function admitEngine(root: string): Admission {
+export function admitEngine(root: string, inputs = root): Admission {
 	const decl = JSON.parse(
 		readFileSync(join(root, ENGINE_FILE), "utf8"),
 	) as EngineDecl;
-	if (!existsSync(join(root, decl.artifact)))
+	if (!existsSync(join(inputs, decl.artifact)))
 		return {
 			library: "refused",
 			findings: [`engine: artifact missing: ${decl.artifact}`],
@@ -205,8 +206,8 @@ export function admitEngine(root: string): Admission {
 		: null;
 	return engineAdmission(
 		decl,
-		engineOnDisk(root, decl.artifact),
+		engineOnDisk(inputs, decl.artifact),
 		declared,
-		() => libraryStructure(join(root, decl.artifact, ENGINE_LIBRARY)),
+		() => libraryStructure(join(inputs, decl.artifact, ENGINE_LIBRARY)),
 	);
 }

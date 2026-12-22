@@ -21,12 +21,12 @@ import {
 	VENDOR_ROSTER,
 	vendoredPinFindings,
 } from "./build-root";
+import { admitEngine, ENGINE_STRUCTURE } from "./candidate-root";
 import { CANDIDATE_RECORD } from "./candidate-root-build";
 import { REPO_ROOT } from "./host";
-import { type EngineDecl, engineFindings } from "./tracked-host";
+import { ENGINE_FILE } from "./tracked-host";
 
 const DETECT = "scripts/05-detect-failures.sh";
-const ENGINE_FILE = "yen-app/engine.json";
 const NOTICE_TEST = "tests/171-third-party-notices.test.ts";
 
 export type Subject = "bundle" | "inputs" | "signature";
@@ -343,13 +343,13 @@ function vendoredInputs(ctx: GateContext): GateRun {
 	);
 }
 
-/** The tracked build's check of the engine artifact (`54-tracked-build.ts`). */
-function engineArtifact(ctx: GateContext): GateRun {
-	const decl = JSON.parse(
-		readFileSync(join(ctx.root, ENGINE_FILE), "utf8"),
-	) as EngineDecl;
-	return found(engineFindings(ctx.inputs, decl));
-}
+/**
+ * The tracked build's check of the engine artifact (`54-tracked-build.ts`).
+ * Each build of one source gives a library of other bytes, so the library is
+ * judged by its members and symbols, and every other file by its bytes.
+ */
+const engineArtifact = (ctx: GateContext): GateRun =>
+	found(admitEngine(ctx.root, ctx.inputs).findings);
 
 // ------------------------------------------------------------------- gates
 
@@ -549,9 +549,9 @@ export const GATES: Gate[] = [
 	{
 		id: "engine-artifact",
 		subject: "inputs",
-		file: "scripts/rebuild/lib/tracked-host.ts",
-		unit: "engineFindings",
-		reads: [ENGINE_FILE],
+		file: "scripts/rebuild/lib/candidate-root.ts",
+		unit: "admitEngine",
+		reads: [ENGINE_FILE, ENGINE_STRUCTURE],
 		run: engineArtifact,
 	},
 	{
