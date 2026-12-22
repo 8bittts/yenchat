@@ -149,7 +149,7 @@ struct RemotePanesContractTests {
         let local = try Fixtures.controller(nil)
         let pane = try #require(local.surfaceTree.first)
 
-        struct Forged: Encodable {
+        @MainActor struct Forged: @MainActor Encodable {
             let surfaceTree: SplitTree<YEN.SurfaceView>
             let tabColor: TerminalTabColor
             let remotePanes: String

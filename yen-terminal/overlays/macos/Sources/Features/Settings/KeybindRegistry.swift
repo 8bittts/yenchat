@@ -302,7 +302,7 @@ enum KeybindRegistry {
     /// All default keybinds for macOS, organized by category.
     static let defaults: [KeybindEntry] = buildDefaults()
 
-    static let dictationPushToTalkAction = "yen_dictation_push_to_talk"
+    nonisolated static let dictationPushToTalkAction = "yen_dictation_push_to_talk"
 
     /// Fixed YEN shortcuts other than Dictation's, reserved always.
     private static let alwaysReservedFixedTriggers: Set<KeyTrigger> = Set(defaults.compactMap {

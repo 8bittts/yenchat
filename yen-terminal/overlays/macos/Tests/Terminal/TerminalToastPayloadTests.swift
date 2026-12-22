@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import Testing
 @testable import YEN
@@ -41,9 +42,9 @@ struct TerminalToastPayloadTests {
         defer { window.close() }
         for refusal in NewTabRefusal.allCases {
             var posts: [Notification] = []
-            let observer = NotificationCenter.default.addObserver(
-                forName: .yenNewTabRefusedToast, object: nil, queue: nil) { posts.append($0) }
-            defer { NotificationCenter.default.removeObserver(observer) }
+            let observer = NotificationCenter.default.publisher(for: .yenNewTabRefusedToast)
+                .sink { posts.append($0) }
+            defer { observer.cancel() }
 
             refusal.post(in: nil)
             #expect(posts.isEmpty)

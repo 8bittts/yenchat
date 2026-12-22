@@ -353,6 +353,7 @@ struct DictationAudioEngineTapConfigurationTests {
 
     /// An audio interface has more inputs than one voice needs. The voice is on the
     /// first one, which the level meter shows as well.
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Speech has no other way to read the samples of an input")
     @Test(arguments: [1, 2, 4, 8] as [UInt32])
     func theFirstInputOfEveryMicrophoneIsHeard(channels: UInt32) async throws {
         var peak: Int16 = 0

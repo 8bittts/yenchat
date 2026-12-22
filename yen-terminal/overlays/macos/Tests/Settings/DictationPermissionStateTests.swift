@@ -1048,7 +1048,7 @@ struct DictationPermissionStateTests {
         defer { pasteboard.releaseGlobally() }
         pasteboard.setString("previous", forType: .string)
         var scheduled: [(TimeInterval, ClipboardRestoreScheduler.Action)] = []
-        let scheduler = ClipboardRestoreScheduler { scheduled.append(($0, $1)) }
+        let scheduler = ClipboardRestoreScheduler(schedule: { scheduled.append(($0, $1)) })
         let userClipboard = scheduler.userClipboard(on: pasteboard)
         pasteboard.clearContents()
         pasteboard.setString("dictated", forType: .string)
@@ -1145,7 +1145,7 @@ struct DictationPermissionStateTests {
 
         func makeInsertion() -> DictationInsertionCoordinator {
             DictationInsertionCoordinator(
-                clipboardRestoreScheduler: ClipboardRestoreScheduler { _, _ in },
+                clipboardRestoreScheduler: ClipboardRestoreScheduler(schedule: { _, _ in }),
                 transcriptInserter: nil,
                 appIsActiveProvider: { self.isYENActive },
                 frontmostApplicationPIDProvider: { self.frontmostPID },
@@ -1354,7 +1354,7 @@ struct DictationPermissionStateTests {
 
         var restores: [ClipboardRestoreScheduler.Action] = []
         let insertion = DictationInsertionCoordinator(
-            clipboardRestoreScheduler: ClipboardRestoreScheduler { restores.append($1) },
+            clipboardRestoreScheduler: ClipboardRestoreScheduler(schedule: { restores.append($1) }),
             transcriptInserter: nil,
             appIsActiveProvider: { true },
             frontmostApplicationPIDProvider: { nil },

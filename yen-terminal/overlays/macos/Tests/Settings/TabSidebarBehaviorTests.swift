@@ -1138,7 +1138,7 @@ struct TabSidebarBehaviorTests {
 				sidebar.testingResetState()
 				sidebar.appIsActive = { NSApp.isActive }
 			}
-			func report(onScreen: Bool) {
+			@MainActor func report(onScreen: Bool) {
 				panel.onScreen = onScreen
 				NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: panel)
 			}

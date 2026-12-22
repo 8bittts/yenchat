@@ -100,7 +100,7 @@ struct WorkspaceTabPillTests {
             #expect(abs(title.minX - pill.minX - Self.edgeInset) <= 0.5, "Title leads at \(title.minX - pill.minX)")
             #expect(abs(pill.maxX - count.maxX - Self.edgeInset) <= 0.5, "Count trails at \(pill.maxX - count.maxX)")
             // The x takes no room until the pointer is over the tab.
-            #expect(try button.descendants(withClassName: "NSButton").allSatisfy { $0.identifier?.rawValue != "_closeButton" })
+            #expect(button.descendants(withClassName: "NSButton").allSatisfy { $0.identifier?.rawValue != "_closeButton" })
         }
     }
 

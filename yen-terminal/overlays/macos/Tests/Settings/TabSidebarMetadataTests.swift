@@ -41,7 +41,8 @@ struct TabSidebarMetadataTests {
         let surface = try #require(controller.surfaceTree.first)
         var refreshes = 0
         let session = TabSidebarObservationSession { refreshes += 1 }
-        session.attach(to: try #require(controller.window))
+        let window = try #require(controller.window)
+        session.attach(to: window)
         defer { session.detach() }
 
         // A new pane sets its title and directory by itself first.

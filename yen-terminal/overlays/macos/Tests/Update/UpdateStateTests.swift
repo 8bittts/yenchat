@@ -47,7 +47,7 @@ struct UpdateStateTests {
     }
 
     /// Sparkle's reply, recorded from the closure the driver holds.
-    private final class Replies: @unchecked Sendable {
+    fileprivate final class Replies: @unchecked Sendable {
         var choices: [SPUUserUpdateChoice] = []
     }
 
@@ -76,6 +76,7 @@ struct UpdateStateTests {
     }
 
     /// A real item, distinct from Sparkle's shared empty item.
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Sparkle has no other public way to make an item")
     static func foundItem(version: String) -> SUAppcastItem? {
         SUAppcastItem(dictionary: [
             "title": "YEN \(version)",
@@ -367,14 +368,14 @@ struct UpdateControllerTests {
     @Test func anAnswerAfterTheUpdateEndedInstallsNothing() throws {
         let controller = UpdateController()
         let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
-        var replies = 0
+        let replies = UpdateStateTests.Replies()
         var accept: () -> Void = {}
         controller.askBeforeRestart = { accept = $0 }
-        controller.viewModel.state = .installing(.init(appcastItem: item, retryTerminatingApplication: { replies += 1 }))
+        controller.viewModel.state = .installing(.init(appcastItem: item, retryTerminatingApplication: { replies.choices.append(.install) }))
         controller.settingsModel.run(.restart)
-        controller.viewModel.state = .updateAvailable(.init(appcastItem: item, reply: { _ in replies += 1 }))
+        controller.viewModel.state = .updateAvailable(.init(appcastItem: item, reply: { replies.choices.append($0) }))
         accept()
-        #expect(replies == 0, "The answer was about a restart, not about a download")
+        #expect(replies.choices.isEmpty, "The answer was about a restart, not about a download")
         #expect(controller.settingsModel.kind == .available)
     }
 
