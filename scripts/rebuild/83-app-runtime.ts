@@ -1,55 +1,42 @@
-// Runtime budgets of the reference release (`_docs/16-rebuild.md` →
-// Acceptance budgets): launch to the first window, a key-latency proxy,
+// Runtime of one app: launch to the first window, a key-latency proxy,
 // scrolling throughput, memory after the workload and idle CPU.
 //
-// It builds the signed verify copy (com.yenchat.yenverify) from the verified
-// release DMG with scripts/manual/18-make-verify-copy.sh in its own
-// YEN_VERIFY_DIR, as scripts/rebuild/04-capture-runtime.ts does, and launches
-// it with open -g from an empty environment against a short synthetic fixture
-// home. That launch creates no window, so after the target guard the run
-// sends the same guarded `new window` event as 04-capture-runtime.ts. The
-// fixture zsh prints a fixed file 8 times, then reads keys that a compiled
-// NSAppleScript sends to the copy's path with `send key`, then sleeps. Nothing
-// posts key or mouse events to the desktop, and only the recorded pid is ever
-// signaled. The operator's YEN state is hashed before and after every run, and
-// any difference, stranded process or unrestored preference domain fails.
+// `--app` names a YEN app or a stock Ghostty. A YEN app is measured as the
+// signed verify copy (com.yenchat.yenverify) that
+// scripts/manual/18-make-verify-copy.sh makes of it in this run's own
+// YEN_VERIFY_DIR; a stock Ghostty is measured as an unchanged copy in the work
+// folder. Both read the same config and run the same fixture shell.
 //
-// Usage: bun scripts/rebuild/83-budget-runtime.ts --work <scratch> [--dmg <yen-1313.dmg>] [--runs 5] [--smoke] [--max-load 2]
-// Without --dmg it downloads release.url and requires release.sha256.
-// Prints RAN|budget-runtime|runs=<n> probe=<0|1> operator_changed=0 stranded=0 errors=0, or FAIL and exit 1.
+// The copy is launched with open -g from an empty environment against a short
+// synthetic fixture home. That launch creates no window, so after the target
+// guard the run sends the same guarded `new window` event as
+// 04-capture-runtime.ts. The fixture zsh prints a fixed file 8 times, then
+// reads keys that a compiled NSAppleScript sends to the copy's path with `send
+// key`, then sleeps. Nothing posts key or mouse events to the desktop, and only
+// the recorded pid is ever signaled. The operator's YEN state is hashed before
+// and after every run, and any difference, stranded process or unrestored
+// preference domain fails.
+//
+// Usage: bun scripts/rebuild/83-app-runtime.ts --app <app> --work <scratch> [--runs 5] [--smoke] [--max-load 2]
+// Writes <scratch>/runtime.json.
+// Prints RAN|app-runtime|runs=<n> probe=<0|1> operator_changed=0 stranded=0, or FAIL and exit 1.
 
 import { type ChildProcess, spawn } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
-import {
-	finishRun,
-	limiterFrom,
-	newRun,
-	nowMs,
-	type Options,
-	onlyTestWrittenPaths,
-	parseOptions,
-	requireQuietHost,
-	type Sampler,
-	type SamplerSummary,
-	startSampler,
-	waitForQuiet,
-	writeRunFile,
-} from "./lib/budget-host";
-import { type BudgetRun, type Limiter, median } from "./lib/budget-model";
 import { type Fixture, makeFixture } from "./lib/fixture-shell";
 import {
 	argValue,
 	checkWorkDir,
-	download,
 	freshDir,
 	mustRun,
 	REPO_ROOT,
@@ -60,6 +47,24 @@ import {
 	isolatedOpenEnv,
 	sharedMacTemplate,
 } from "./lib/isolated-launch";
+import {
+	appFacts,
+	finishRun,
+	type Limiter,
+	limiterFrom,
+	type MeasuredRun,
+	median,
+	newRun,
+	nowMs,
+	type Options,
+	parseOptions,
+	requireQuietHost,
+	type Sampler,
+	type SamplerSummary,
+	startSampler,
+	waitForQuiet,
+	writeRunFile,
+} from "./lib/measure";
 import {
 	diffSnapshots,
 	snapshotDigest,
@@ -87,12 +92,13 @@ import {
 	type TargetIdentity,
 } from "./lib/run-guard-target";
 
-const SCRIPT = "scripts/rebuild/83-budget-runtime.ts";
-const VERIFY_DOMAIN = "com.yenchat.yenverify";
+const SCRIPT = "scripts/rebuild/83-app-runtime.ts";
 const KEYS = 40;
 const KEY_INTERVAL_MS = 100;
 const SCROLL_MIB = 32;
-const PROBE_SCROLL_REPEAT = 8;
+// One print lasts about 0.14 s, so a single scheduling gap would move the rate
+// by a fifth; 8 prints of the same file span about a second.
+const SCROLL_REPEAT = 8;
 const IDLE_SETTLE_S = 5;
 const IDLE_WINDOW_S = 30;
 const CLEAN_ENV = [
@@ -138,16 +144,39 @@ _bud_run() {
 precmd_functions+=(_bud_run)
 `;
 
+/** How an app is measured: the process name, the preference domain, and the copy that runs. */
+export interface MeasuredApp {
+	process: string;
+	domain: string;
+	copy: "verify" | "as-is";
+}
+
+export function measuredApp(app: string): MeasuredApp {
+	const { executable, identifier } = appFacts(app);
+	if (executable === "yen")
+		return {
+			process: "yenverify",
+			domain: "com.yenchat.yenverify",
+			copy: "verify",
+		};
+	if (executable === "ghostty")
+		return { process: "ghostty", domain: identifier, copy: "as-is" };
+	throw new Error(
+		`${identifier} (${executable}) is neither a YEN app nor a stock Ghostty`,
+	);
+}
+
 interface Ctx {
 	opts: Options;
 	work: string;
+	target: MeasuredApp;
 	app: string;
 	probe: string;
 	backup: string;
 	domainExisted: boolean;
 }
 
-/** The verify copy is never the release identity, so a shared Mac is assumed. */
+/** No measured copy carries the release identity, so a shared Mac is assumed. */
 const TARGET_OPTIONS = { sharedMac: true };
 
 /** One run's guard session and the copy it started, once recorded. */
@@ -157,84 +186,64 @@ interface RunState {
 	target: TargetIdentity | null;
 }
 
-// ---------------------------------------------------------------- verify copy
+// ---------------------------------------------------------------- measured copy
 
-function verifyPids(): number[] {
-	const result = run("/usr/bin/pgrep", ["-x", "yenverify"]);
+function processPids(name: string): number[] {
+	const result = run("/usr/bin/pgrep", ["-x", name]);
 	if (result.status === 1) return [];
 	if (result.status !== 0)
-		throw new Error("pgrep could not list yenverify processes");
+		throw new Error(`pgrep could not list ${name} processes`);
 	return result.stdout.trim().split("\n").map(Number);
 }
 
 /**
  * The key sender addresses the copy by its path in this run's own work folder.
  * Whatever process that path resolves to, it can only be the recorded pid when
- * no other yenverify process runs; another session's copy fails the run.
+ * no other process of that name runs; another session's copy fails the run.
  */
-export function onlyCopyProblem(pid: number, running: number[]): string {
+export function onlyCopyProblem(
+	name: string,
+	pid: number,
+	running: number[],
+): string {
 	if (running.length === 1 && running[0] === pid) return "";
-	return `expected only the launched copy ${pid}, found yenverify pids ${running.join(", ") || "none"}`;
+	return `expected only the launched copy ${pid}, found ${name} pids ${running.join(", ") || "none"}`;
 }
 
-function onlyCopy(pid: number, when: string): void {
-	const problem = onlyCopyProblem(pid, verifyPids());
+function onlyCopy(ctx: Ctx, pid: number, when: string): void {
+	const name = ctx.target.process;
+	const problem = onlyCopyProblem(name, pid, processPids(name));
 	if (problem) throw new Error(`${when}: ${problem}`);
 }
 
-function preflight(): void {
+function preflight(name: string): void {
 	const lock = run("/usr/sbin/ioreg", ["-n", "Root", "-d1", "-a"]).stdout;
 	if (/CGSSessionScreenIsLocked<\/key>\s*<true\/>/.test(lock))
 		throw new Error(
 			"the screen is locked; a launched copy would create no window",
 		);
-	const running = verifyPids();
+	const running = processPids(name);
 	if (running.length > 0)
 		throw new Error(
-			`a yenverify copy is already running (pid ${running.join(", ")}); wait for its session`,
+			`a ${name} process is already running (pid ${running.join(", ")}); wait for its session`,
 		);
 }
 
-/** The verified release app in a zig-out layout with its release entitlements, as 04 stages it. */
-function stageReleaseApp(work: string, dmg: string): string {
-	const mount = freshDir(work, "runtime-mnt");
-	const build = freshDir(work, "ref-build");
-	mustRun("hdiutil", [
-		"attach",
-		"-readonly",
-		"-nobrowse",
-		"-noautoopen",
-		"-mountpoint",
-		mount,
-		dmg,
-	]);
-	try {
-		const zigOutApp = join(build, "zig-out/YEN.app");
-		mustRun("/usr/bin/ditto", [join(mount, "YEN.app"), zigOutApp]);
-		mkdirSync(join(build, "macos"), { recursive: true });
-		const xml = mustRun("codesign", [
-			"-d",
-			"--entitlements",
-			"-",
-			"--xml",
-			zigOutApp,
-		]);
-		writeFileSync(join(build, "macos/YEN.entitlements"), xml);
-		return zigOutApp;
-	} finally {
-		mustRun("hdiutil", ["detach", mount]);
-	}
+/** The copy the runs launch. A quarantined app would open a dialog, so it is refused. */
+function makeCopy(work: string, app: string, target: MeasuredApp): string {
+	if (run("xattr", ["-p", "com.apple.quarantine", app]).status === 0)
+		throw new Error(`${app} is quarantined; measure a copy that is not`);
+	if (target.copy === "verify") return makeVerifyCopy(work, app);
+	const copy = join(realpathSync(freshDir(work, "copy")), "Measured.app");
+	mustRun("/usr/bin/ditto", [app, copy]);
+	return copy;
 }
 
-function makeVerifyCopy(work: string, zigOutApp: string): string {
+function makeVerifyCopy(work: string, source: string): string {
 	const verifyDir = freshDir(work, "verify");
 	const result = run(
 		"bash",
-		[
-			join(REPO_ROOT, "scripts/manual/18-make-verify-copy.sh"),
-			"--app",
-			zigOutApp,
-		],
+		[join(REPO_ROOT, "scripts/manual/18-make-verify-copy.sh"), "--app", source],
 		{
 			env: {
 				...process.env,
@@ -256,28 +265,30 @@ function makeVerifyCopy(work: string, zigOutApp: string): string {
 	return app;
 }
 
-function exportDomain(path: string): boolean {
-	return run("defaults", ["export", VERIFY_DOMAIN, path]).status === 0;
+function exportDomain(domain: string, path: string): boolean {
+	return run("defaults", ["export", domain, path]).status === 0;
 }
 
-function restoreDomain(backup: string, existed: boolean): boolean {
-	run("defaults", ["delete", VERIFY_DOMAIN]);
-	if (existed) mustRun("defaults", ["import", VERIFY_DOMAIN, backup]);
-	const check = `${backup}.after`;
-	const now = exportDomain(check);
-	if (!existed) return !now || readFileSync(check, "utf8").includes("<dict/>");
+function restoreDomain(ctx: Ctx): boolean {
+	const { domain } = ctx.target;
+	run("defaults", ["delete", domain]);
+	if (ctx.domainExisted) mustRun("defaults", ["import", domain, ctx.backup]);
+	const check = `${ctx.backup}.after`;
+	const now = exportDomain(domain, check);
+	if (!ctx.domainExisted)
+		return !now || readFileSync(check, "utf8").includes("<dict/>");
 	const normalize = (p: string) =>
 		mustRun("plutil", ["-convert", "xml1", "-o", "-", p]);
-	return now && normalize(backup) === normalize(check);
+	return now && normalize(ctx.backup) === normalize(check);
 }
 
 function compileProbe(work: string): string {
-	const out = join(work, "budget-probe");
+	const out = join(work, "runtime-probe");
 	mustRun("swiftc", [
 		"-O",
 		"-o",
 		out,
-		join(REPO_ROOT, "scripts/rebuild/lib/budget-probe.swift"),
+		join(REPO_ROOT, "scripts/rebuild/lib/runtime-probe.swift"),
 	]);
 	return out;
 }
@@ -322,13 +333,13 @@ function alive(pid: number): boolean {
 }
 
 /**
- * The verify copy's config: the file the shared-Mac isolation record names
- * (YEN_CONFIG_PATH inside the fixture home), with no automatic update check.
- * Without YEN_CONFIG_PATH the engine and Settings use the fixed folder
+ * The config both apps read, with no automatic update check: YEN from the file
+ * the shared-Mac isolation record names (YEN_CONFIG_PATH inside the fixture
+ * home), a stock Ghostty from XDG_CONFIG_HOME. Without YEN_CONFIG_PATH the engine and Settings use the fixed folder
  * `Application Support/com.yenchat.yen`, which is the operator's own whatever
  * the bundle identifier.
  */
-export const RUNTIME_CONFIG = `# Synthetic budget-runtime config.
+export const RUNTIME_CONFIG = `# Synthetic runtime-measurement config.
 window-save-state = never
 confirm-close-surface = false
 auto-update = off
@@ -369,12 +380,21 @@ export function runtimeOpenEnv(
 	return args;
 }
 
-/** Write the runtime config where the isolation record's YEN_CONFIG_PATH points. */
-function writeRuntimeConfig(template: Record<string, string>, home: string) {
-	const path = fixtureEnvironment(template, home).YEN_CONFIG_PATH;
-	if (!path) throw new Error("the isolation record names no YEN_CONFIG_PATH");
-	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, RUNTIME_CONFIG);
+/** Write the runtime config where each app reads it, inside the fixture home. */
+export function writeRuntimeConfig(
+	template: Record<string, string>,
+	home: string,
+): void {
+	const env = fixtureEnvironment(template, home);
+	if (!env.YEN_CONFIG_PATH || !env.XDG_CONFIG_HOME)
+		throw new Error("the isolation record names no config path");
+	for (const path of [
+		env.YEN_CONFIG_PATH,
+		join(env.XDG_CONFIG_HOME, "ghostty/config"),
+	]) {
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, RUNTIME_CONFIG);
+	}
 }
 
 /** Launch the copy; needs the session `beforeRun` returned. */
@@ -383,7 +403,6 @@ function launch(
 	ctx: Ctx,
 	fixture: Fixture,
 	token: string,
-	repeat: number,
 	runDir: string,
 ): void {
 	const template = sharedMacTemplate(REPO_ROOT);
@@ -398,7 +417,7 @@ function launch(
 		...runtimeOpenEnv(template, fixture, {
 			BUD_OUT: fixture.out,
 			BUD_SCROLL_FILE: join(fixture.home, "s.txt"),
-			BUD_SCROLL_REPEAT: String(repeat),
+			BUD_SCROLL_REPEAT: String(SCROLL_REPEAT),
 			BUD_KEYS: String(KEYS),
 			YEN_P1_RUN: token,
 			[TOKEN_VARIABLE]: session.token,
@@ -410,10 +429,10 @@ function launch(
 	]);
 }
 
-function pidForToken(token: string): number {
+function pidForToken(name: string, token: string): number {
 	let pid = 0;
 	waitFor(() => {
-		for (const candidate of verifyPids()) {
+		for (const candidate of processPids(name)) {
 			const env = run("ps", [
 				"eww",
 				"-o",
@@ -580,7 +599,6 @@ async function observe(
 	state: RunState,
 	fixture: Fixture,
 	runDir: string,
-	repeat: number,
 	sample: boolean,
 ): Promise<Observed & { pid: number; tree: number[] }> {
 	const token = sha256(`${runDir}${Date.now()}`).slice(0, 16);
@@ -590,8 +608,8 @@ async function observe(
 		? startSampler(runDir, "launch-scroll")
 		: null;
 	const openMs = nowMs();
-	launch(state.session, ctx, fixture, token, repeat, runDir);
-	const pid = pidForToken(token);
+	launch(state.session, ctx, fixture, token, runDir);
+	const pid = pidForToken(ctx.target.process, token);
 	state.pid = pid;
 	recordStarted(state.session, pid);
 	state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
@@ -606,7 +624,7 @@ async function observe(
 		throw new Error("the fixture shell never finished the print");
 	const launchScroll = sampler?.stop() ?? null;
 	const keysSampler = sample ? startSampler(runDir, "keys") : null;
-	onlyCopy(pid, "before the keys");
+	onlyCopy(ctx, pid, "before the keys");
 	const refused = refusal(state, ctx.app);
 	if (refused || !state.target)
 		throw new Error(`target guard before the keys: ${refused}`);
@@ -616,7 +634,7 @@ async function observe(
 		String(KEYS),
 		String(KEY_INTERVAL_MS),
 	]);
-	onlyCopy(pid, "after the keys");
+	onlyCopy(ctx, pid, "after the keys");
 	if (!waitFor(() => existsSync(join(fixture.out, "done")), 30000))
 		throw new Error("the fixture shell never finished the keys");
 	const keys = keysSampler?.stop() ?? null;
@@ -636,7 +654,7 @@ async function observe(
 			(Number(win.window_us) - Number(win.start_us)) / 1000,
 		"launch-open-to-window": Number(win.window_us) / 1000 - openMs,
 		"key-latency-send-key": median(latencies),
-		"scroll-throughput": (SCROLL_MIB * repeat) / seconds,
+		"scroll-throughput": (SCROLL_MIB * SCROLL_REPEAT) / seconds,
 		"memory-after-workload": memory,
 		"idle-cpu": idleCpu,
 	};
@@ -684,26 +702,21 @@ async function oneRun(
 	reported: boolean,
 	sample: boolean,
 ): Promise<{
-	run: BudgetRun;
+	run: MeasuredRun;
 	summaries: Record<string, SamplerSummary | null>;
-	inconclusive: boolean;
 }> {
 	if (reported) waitForQuiet(ctx.opts);
-	preflight();
+	preflight(ctx.target.process);
 	const runDir = freshDir(ctx.work, `runtime-${i}`);
 	const before = snapshotOperatorState();
 	const r = newRun(i, reported);
 	const fixture = makeFixture();
 	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
 	writeFileSync(join(fixture.home, "s.txt"), scrollText(SCROLL_MIB));
-	// One print lasts about 0.14 s, and a single scheduling gap then exceeds the
-	// 20% regression the row is allowed to call noise. Eight prints are the
-	// same file and the same rate over about a second.
-	const repeat = PROBE_SCROLL_REPEAT;
 	writeRuntimeConfig(sharedMacTemplate(REPO_ROOT), fixture.home);
 	const session = beforeRun(
 		REPO_ROOT,
-		singleBackendPlan(REPO_ROOT, "reference", ctx.app, fixture.home, homedir()),
+		singleBackendPlan(REPO_ROOT, "measured", ctx.app, fixture.home, homedir()),
 		{ harnessPid: process.pid },
 	);
 	console.log(beforeReceipt(session));
@@ -711,14 +724,14 @@ async function oneRun(
 	let observed: Awaited<ReturnType<typeof observe>> | null = null;
 	let failure: unknown = null;
 	try {
-		observed = await observe(ctx, state, fixture, runDir, repeat, sample);
+		observed = await observe(ctx, state, fixture, runDir, sample);
 	} catch (error) {
 		failure = error;
 	}
-	if (!state.target) adoptLaunched(state, ctx.app);
+	if (!state.target) adoptLaunched(state, ctx);
 	const stoppedBy = state.pid ? stopCopy(state, ctx.app) : "not-launched";
 	sleep(1000);
-	const restored = restoreDomain(ctx.backup, ctx.domainExisted);
+	const restored = restoreDomain(ctx);
 	mustRun("/usr/bin/ditto", [fixture.out, join(runDir, "fixture-out")]);
 	const guard = guardAfterRun(session);
 	rmSync(fixture.home, { recursive: true, force: true });
@@ -726,59 +739,36 @@ async function oneRun(
 		throw failure ?? new Error("the run observed nothing");
 	if (!restored)
 		throw new Error("the copy's preference domain was not restored");
-	const after = afterRun(before, observed.tree, stoppedBy);
+	const after = afterRun(ctx, before, observed.tree, stoppedBy);
 	const problems = [...after.problems, ...guardProblems(guard)];
-	r.values = observed.values;
-	// An inconclusive run keeps its values for the record but is not counted.
-	r.errors = problems.length + (after.testWritten ? 1 : 0);
-	finishRun(
-		r,
-		`RAN|budget-runtime-run|index=${i} reported=${reported} scroll_repeat=${repeat} ${observed.receipt} stopped_by=${stoppedBy} ${after.receipt}`,
-	);
 	if (problems.length > 0) throw new Error(`run ${i}: ${problems.join("; ")}`);
+	r.values = observed.values;
+	finishRun(r, `${observed.receipt} stopped_by=${stoppedBy} ${after.receipt}`);
 	console.log(afterReceipt(guard));
-	return {
-		run: r,
-		summaries: observed.summaries,
-		inconclusive: after.testWritten,
-	};
+	return { run: r, summaries: observed.summaries };
 }
 
 /**
  * Record a copy that started but failed before observe recorded it. The
- * preflight refused to start while any yenverify ran, so the only one now is
+ * preflight refused to start while any process of its name ran, so the only one now is
  * this run's; the target guard still checks it is inside the copy.
  */
-function adoptLaunched(state: RunState, app: string): void {
-	const pid = state.pid || (verifyPids()[0] ?? 0);
+function adoptLaunched(state: RunState, ctx: Ctx): void {
+	const pid = state.pid || (processPids(ctx.target.process)[0] ?? 0);
 	if (!pid) return;
 	state.pid = pid;
 	try {
 		if (!state.session.started.some((s) => s.pid === pid))
 			recordStarted(state.session, pid);
-		state.target = recordTarget(pid, app, TARGET_OPTIONS);
+		state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
 	} catch {
 		// stopCopy then refuses with "no recorded target" and names it.
 	}
 }
 
-const OPERATOR_CHANGE = "operator root changed: $HOME/";
-
-/**
- * The run guard's problems, each marked as the guard's. An operator path the
- * IDE tests write is left to the inconclusive rule of `afterRun` below, which
- * sees the same change.
- */
+/** The run guard's problems, each marked as the guard's; every one fails the run. */
 export function guardProblems(guard: AfterReport): string[] {
-	return guard.problems
-		.filter(
-			(p) =>
-				!(
-					p.startsWith(OPERATOR_CHANGE) &&
-					onlyTestWrittenPaths([p.slice(OPERATOR_CHANGE.length)])
-				),
-		)
-		.map((p) => `run guard: ${p}`);
+	return guard.problems.map((p) => `run guard: ${p}`);
 }
 
 /**
@@ -786,39 +776,35 @@ export function guardProblems(guard: AfterReport): string[] {
  * quit. Changed paths are listed, never their content.
  */
 function afterRun(
+	ctx: Ctx,
 	before: ReturnType<typeof snapshotOperatorState>,
 	tree: number[],
 	stoppedBy: string,
-): { problems: string[]; testWritten: boolean; receipt: string } {
+): { problems: string[]; receipt: string } {
 	const after = snapshotOperatorState();
 	const changed = diffSnapshots(before, after);
-	const stranded = tree.filter(alive).length + verifyPids().length;
-	const testWritten = onlyTestWrittenPaths(changed);
+	const stranded =
+		tree.filter(alive).length + processPids(ctx.target.process).length;
 	const problems = [
-		changed.length > 0 && !testWritten
-			? `operator state changed: ${changed.join(", ")}`
-			: "",
+		changed.length > 0 ? `operator state changed: ${changed.join(", ")}` : "",
 		stranded > 0 ? `${stranded} processes left running` : "",
 		stoppedBy === "still-running" ? "the copy did not quit" : "",
 	].filter(Boolean);
-	const paths = testWritten
-		? ` inconclusive=test-written-paths paths=${changed.join(",")}`
-		: "";
 	return {
 		problems,
-		testWritten,
-		receipt: `operator_before=${snapshotDigest(before).slice(0, 16)} operator_after=${snapshotDigest(after).slice(0, 16)} operator_changed=${changed.length} stranded=${stranded}${paths}`,
+		receipt: `operator_before=${snapshotDigest(before).slice(0, 16)} operator_after=${snapshotDigest(after).slice(0, 16)} operator_changed=${changed.length} stranded=${stranded}`,
 	};
 }
 
 function limiters(
+	name: string,
 	summaries: Record<string, SamplerSummary | null>,
 ): Record<string, Limiter> {
 	const out: Record<string, Limiter> = {};
-	const focus = ["yenverify", "zsh", "cat"];
+	const focus = [name, "zsh", "cat"];
 	if (summaries.launchScroll) {
 		const l = limiterFrom(summaries.launchScroll, focus);
-		const note = `probe run printed the file ${PROBE_SCROLL_REPEAT} times so the sampler spans it; `;
+		const note = `probe run printed the file ${SCROLL_REPEAT} times so the sampler spans it; `;
 		for (const key of [
 			"launch-first-window",
 			"launch-open-to-window",
@@ -828,12 +814,12 @@ function limiters(
 	}
 	if (summaries.keys)
 		out["key-latency-send-key"] = limiterFrom(summaries.keys, [
-			"yenverify",
-			"budget-probe",
+			name,
+			"runtime-probe",
 			"zsh",
 		]);
 	if (summaries.idle) {
-		const l = limiterFrom(summaries.idle, ["yenverify"]);
+		const l = limiterFrom(summaries.idle, [name]);
 		out["idle-cpu"] = l;
 		out["memory-after-workload"] = {
 			limiter: "none: a footprint reading after a fixed workload, not a timing",
@@ -843,105 +829,68 @@ function limiters(
 	return out;
 }
 
-/** At most this many reruns of inconclusive runs before the family stops. */
-const MAX_RERUNS = 3;
-
-/**
- * The probe run (unreported, sampled), then the reported runs. A run met by
- * another session's test writes is kept as inconclusive and run again.
- */
+/** The probe run (unreported, sampled), then the reported runs. */
 async function allRuns(
 	ctx: Ctx,
 	probe: boolean,
 ): Promise<{
-	runs: BudgetRun[];
+	runs: MeasuredRun[];
 	summaries: Record<string, SamplerSummary | null>;
-	reruns: number;
 }> {
-	const runs: BudgetRun[] = [];
+	const runs: MeasuredRun[] = [];
 	let summaries: Record<string, SamplerSummary | null> = {};
-	let reruns = 0;
-	let counted = 0;
-	const wanted = ctx.opts.runs + (probe ? 1 : 0);
-	for (let i = 0; counted < wanted; i++) {
-		const reported = !(probe && counted === 0);
+	for (let i = 0; i < ctx.opts.runs + (probe ? 1 : 0); i++) {
+		const reported = !(probe && i === 0);
 		const sample = !reported || ctx.opts.smoke;
 		const result = await oneRun(ctx, i, reported, sample);
 		runs.push(result.run);
-		if (result.inconclusive) {
-			reruns++;
-			if (reruns > MAX_RERUNS)
-				throw new Error(
-					`${reruns} runs were inconclusive from test-written paths; wait for the test-isolation fix`,
-				);
-			continue;
-		}
 		if (sample) summaries = result.summaries;
-		counted++;
 	}
-	return { runs, summaries, reruns };
+	return { runs, summaries };
 }
 
 async function main(): Promise<void> {
 	const work = checkWorkDir(argValue("--work"));
 	const opts = parseOptions(process.argv, work);
-	const reference = JSON.parse(
-		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
-	) as { release: { sha256: string; url: string } };
-	// Without --dmg, download the release DMG and require its pinned digest.
-	const dmg =
-		argValue("--dmg") ??
-		download(reference.release.url, work, "dmg", reference.release.sha256).path;
-	if (sha256(readFileSync(dmg)) !== reference.release.sha256)
-		throw new Error("--dmg digest does not match release.sha256");
+	const app = argValue("--app");
+	if (!app) throw new Error("--app <app bundle> is required");
+	const target = measuredApp(app);
 	requireQuietHost(opts);
-	preflight();
+	preflight(target.process);
 	const startState = snapshotOperatorState();
-	const app = makeVerifyCopy(work, stageReleaseApp(work, dmg));
-	const backup = join(work, `${VERIFY_DOMAIN}-${Date.now()}.plist`);
+	const backup = join(work, `${target.domain}-${Date.now()}.plist`);
 	const ctx: Ctx = {
 		opts,
 		work,
-		app,
+		target,
+		app: makeCopy(work, app, target),
 		probe: compileProbe(work),
 		backup,
-		domainExisted: exportDomain(backup),
+		domainExisted: exportDomain(target.domain, backup),
 	};
 	const probe = !opts.smoke;
-	const { runs, summaries, reruns } = await allRuns(ctx, probe);
-	const endState = snapshotOperatorState();
-	const changedPaths = diffSnapshots(startState, endState);
-	if (changedPaths.length > 0 && !onlyTestWrittenPaths(changedPaths))
+	const { runs, summaries } = await allRuns(ctx, probe);
+	const changedPaths = diffSnapshots(startState, snapshotOperatorState());
+	if (changedPaths.length > 0)
 		throw new Error(
-			`operator state changed across the family: ${changedPaths.join(", ")}`,
+			`operator state changed across the runs: ${changedPaths.join(", ")}`,
 		);
-	const notes = [
-		...(changedPaths.length > 0
-			? [
-					`Across the family only paths the IDE tests once wrote under .config/yen/ide changed, so another process wrote them, not this copy: ${changedPaths.join(", ")}.`,
-				]
-			: []),
-		...(reruns > 0
-			? [
-					`${reruns} runs were inconclusive because only test-written paths changed during them; they stay in the file with errors=1 and were run again.`,
-				]
-			: []),
-		`Operator state digest before ${snapshotDigest(startState)} and after ${snapshotDigest(endState)}, ${startState.size} entries.`,
-		`Every run prints the ${SCROLL_MIB} MiB file ${PROBE_SCROLL_REPEAT} times, so one scheduling gap stays inside the tolerated regression.`,
-		"Persistent sessions are off in the verify copy, so no zmx daemon runs and the runtime rows cover the engine and app only.",
-		"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo.",
-	];
-	const path = writeRunFile(
-		"runtime",
-		SCRIPT,
-		opts,
+	writeRunFile(work, {
+		kind: "runtime",
+		script: SCRIPT,
+		app,
+		smoke: opts.smoke,
 		runs,
-		limiters(summaries),
-		{},
-		notes,
-	);
+		limiters: limiters(target.process, summaries),
+		notes: [
+			target.copy === "verify"
+				? "Measured as the signed verify copy of the app, with persistent sessions off, so no zmx daemon runs."
+				: "Measured as an unchanged copy of the app.",
+			"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo.",
+		],
+	});
 	console.log(
-		`RAN|budget-runtime|runs=${runs.filter((r) => r.reported).length} probe=${probe ? 1 : 0} operator_changed=0 stranded=0 errors=0 out=${path.startsWith("rebuild/") ? path : "<work>"}`,
+		`RAN|app-runtime|runs=${runs.filter((r) => r.reported).length} probe=${probe ? 1 : 0} operator_changed=0 stranded=0 out=<work>/runtime.json`,
 	);
 }
 
@@ -949,7 +898,7 @@ if (import.meta.main) {
 	try {
 		await main();
 	} catch (error) {
-		console.error(`FAIL|budget-runtime|${(error as Error).message}`);
+		console.error(`FAIL|app-runtime|${(error as Error).message}`);
 		process.exit(1);
 	}
 }

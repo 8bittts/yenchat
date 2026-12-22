@@ -74,15 +74,14 @@ describe("the size runner", () => {
 		put(join(app, "Contents/Resources/bin/zmx"), 7);
 		const plist = readFileSync(join(app, "Contents/Info.plist")).length;
 		expect(appSizes(app)).toEqual({
-			app: 1000 + 200 + 30 + 4 + 5 + 7 + plist,
-			"app-executable": 1000,
-			"app-without-tools": 1000 + 200 + 30 + 4 + plist,
-			frameworks: 200,
-			plugins: 30,
-			"resources-other": 4,
-			"tool-yen": 5,
-			"tool-zmx": 7,
-			tools: 12,
+			"size-app": 1000 + 200 + 30 + 4 + 5 + 7 + plist,
+			"size-app-executable": 1000,
+			"size-app-without-tools": 1000 + 200 + 30 + 4 + plist,
+			"size-frameworks": 200,
+			"size-plugins": 30,
+			"size-resources-other": 4,
+			"size-tool-yen": 5,
+			"size-tool-zmx": 7,
 		});
 	});
 
@@ -90,9 +89,9 @@ describe("the size runner", () => {
 		const app = bundle("Plain.app", "ghostty", "com.mitchellh.ghostty");
 		put(join(app, "Contents/Resources/terminfo"), 4);
 		const sizes = appSizes(app);
-		expect(sizes.tools).toBe(0);
-		expect(sizes.frameworks).toBe(0);
-		expect(sizes.app).toBe(sizes["app-without-tools"] as number);
+		expect(sizes["size-frameworks"]).toBe(0);
+		expect(sizes["size-plugins"]).toBe(0);
+		expect(sizes["size-app"]).toBe(sizes["size-app-without-tools"] as number);
 	});
 
 	test("a path that is not an app bundle is refused", () => {

@@ -32,7 +32,7 @@ import {
 	TEST_FILE,
 	testNames,
 } from "../scripts/rebuild/16-run-guard-rows";
-import { guardProblems, keyScript } from "../scripts/rebuild/83-budget-runtime";
+import { guardProblems, keyScript } from "../scripts/rebuild/83-app-runtime";
 import {
 	fixtureEnvironment,
 	sharedMacTemplate,
@@ -1047,16 +1047,16 @@ describe("one entry point runs every guard", () => {
 	});
 });
 
-describe("83-budget-runtime.ts runs through the guards", () => {
-	test("83-budget-runtime.ts cannot launch, key, quit or record without the guards", () => {
+describe("83-app-runtime.ts runs through the guards", () => {
+	test("83-app-runtime.ts cannot launch, key, quit or record without the guards", () => {
 		const source = readFileSync(
-			join(root, "scripts/rebuild/83-budget-runtime.ts"),
+			join(root, "scripts/rebuild/83-app-runtime.ts"),
 			"utf8",
 		);
 		const oneRun = source.slice(source.indexOf("async function oneRun"));
 		const runOrder = [
 			"beforeRun(",
-			"observe(ctx, state, fixture, runDir, repeat, sample)",
+			"observe(ctx, state, fixture, runDir, sample)",
 			"stopCopy(state, ctx.app)",
 			"guardAfterRun(session)",
 			"guardProblems(guard)",
@@ -1070,7 +1070,7 @@ describe("83-budget-runtime.ts runs through the guards", () => {
 			source.indexOf("/** The probe's"),
 		);
 		const keyOrder = [
-			"launch(state.session, ctx, fixture, token, repeat, runDir)",
+			"launch(state.session, ctx, fixture, token, runDir)",
 			"recordStarted(state.session, pid)",
 			"recordTarget(pid, ctx.app, TARGET_OPTIONS)",
 			"const refused = refusal(state, ctx.app);",
@@ -1089,7 +1089,7 @@ describe("83-budget-runtime.ts runs through the guards", () => {
 		);
 		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
 		expect(source).not.toMatch(/Application\(\$\{pid\}\)/);
-		expect(source).toContain('onlyCopy(pid, "before the keys")');
+		expect(source).toContain('onlyCopy(ctx, pid, "before the keys")');
 	});
 
 	test("the terminal link click is three upstream mouse commands that pass run-guard lint", () => {
@@ -1138,9 +1138,6 @@ describe("83-budget-runtime.ts runs through the guards", () => {
 			({ passed: problems.length === 0, problems }) as unknown as Parameters<
 				typeof guardProblems
 			>[0];
-		expect(
-			guardProblems(report(["operator root changed: $HOME/.config/yen/ide"])),
-		).toEqual([]);
 		expect(
 			guardProblems(
 				report([

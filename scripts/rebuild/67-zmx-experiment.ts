@@ -30,7 +30,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { factsOf, surfaces } from "./68-linked-engines";
-import { DISK_FLOOR_KB, diskFreeKb } from "./lib/budget-host";
+import { DISK_FLOOR_KB, diskFreeKb } from "./lib/disk-guard";
 import { writeOrCheck } from "./lib/exit-data";
 import {
 	argValue,

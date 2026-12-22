@@ -7,7 +7,7 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { mustSpawn } from "./budget-host";
+import { mustSpawn } from "./disk-guard";
 
 export const BUNDLES = ["YEN.app"] as const;
 

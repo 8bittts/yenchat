@@ -43,16 +43,16 @@ import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { type Loaded, lastOrder, loadPlan } from "./53-tracked-host";
 import { unregisterUnder } from "./lib/app-registration";
+import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
+import { type Admission, admitEngine } from "./lib/candidate-root";
+import { candidateHostTools, movedHostTools } from "./lib/candidate-root-build";
+import { writeChecked } from "./lib/checked-write";
 import {
 	DISK_FLOOR_KB,
 	DISK_WATCHDOG,
 	diskFreeKb,
 	mustSpawn,
-} from "./lib/budget-host";
-import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
-import { type Admission, admitEngine } from "./lib/candidate-root";
-import { candidateHostTools, movedHostTools } from "./lib/candidate-root-build";
-import { writeChecked } from "./lib/checked-write";
+} from "./lib/disk-guard";
 import { requireGeneratedPath } from "./lib/generated-tree";
 import { argValue, REPO_ROOT } from "./lib/host";
 import {

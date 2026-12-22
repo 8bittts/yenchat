@@ -1,6 +1,6 @@
-// Probes for the runtime budgets (scripts/rebuild/83-budget-runtime.ts).
+// Probes for the runtime runner (scripts/rebuild/83-app-runtime.ts).
 // It reads window bounds and process facts only, never titles or pixels, and
-// sends only the AppleScript text 83-budget-runtime.ts builds and lints for
+// sends only the AppleScript text 83-app-runtime.ts builds and lints for
 // the recorded copy (`_docs/16-rebuild.md` → Run guards). It posts no key or
 // mouse event to the desktop.
 //
@@ -89,6 +89,6 @@ case "window" where args.count == 4:
 case "keys" where args.count == 5:
     exit(sendKeys(source: args[2], count: Int(args[3]) ?? 0, intervalMs: Int(args[4]) ?? 100))
 default:
-    FileHandle.standardError.write("usage: budget-probe window <app> <timeout ms> | keys <script text> <count> <interval ms>\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | keys <script text> <count> <interval ms>\n".data(using: .utf8)!)
     exit(2)
 }

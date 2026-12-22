@@ -430,6 +430,26 @@ describe("the candidate root unregisters its app products", () => {
 		]);
 	});
 
+	test("a record that stays fails with its path and keeps the build's error", () => {
+		const stays = () => {
+			throw new Error("still registered: /Users/dev/root-c/YEN.app");
+		};
+		expect(() =>
+			buildInCandidateRoot("/Users/dev/root-c", () => "built", stays),
+		).toThrow("still registered: /Users/dev/root-c/YEN.app");
+		expect(() =>
+			buildInCandidateRoot(
+				"/Users/dev/root-c",
+				() => {
+					throw new Error("host-build exited 65");
+				},
+				stays,
+			),
+		).toThrow(
+			"host-build exited 65; still registered: /Users/dev/root-c/YEN.app",
+		);
+	});
+
 	test("main builds only through the seam", () => {
 		const text = readFileSync(
 			join(ROOT, "scripts/rebuild/86-candidate-root.ts"),

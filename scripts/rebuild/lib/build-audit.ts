@@ -143,7 +143,7 @@ export function forbiddenHits(
 }
 
 /**
- * The disk watchdog around a build (`DISK_WATCHDOG` in `budget-host.ts`) writes
+ * The disk watchdog around a build (`DISK_WATCHDOG` in `disk-guard.ts`) writes
  * the busy programs that are not the build's into the build's log, and one of
  * them can run from the home folder. Only a line of that whole form is left out.
  */

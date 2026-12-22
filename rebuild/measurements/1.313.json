@@ -1,0 +1,439 @@
+{
+	"cores": 18,
+	"machine": {
+		"chip": "Apple M5 Max",
+		"macos": "27.2.1",
+		"model": "Mac17,6"
+	},
+	"metrics": {
+		"idle-cpu": {
+			"host_load": {
+				"one_minute_max": 3.61,
+				"one_minute_min": 1.85
+			},
+			"limiter": "serial work and waiting: host 4% used, busiest own process none in the top 10 at 0%",
+			"median": 0.233,
+			"range": [
+				0.167,
+				0.967
+			],
+			"runs": 5,
+			"unit": "percent of one core"
+		},
+		"key-latency-send-key": {
+			"host_load": {
+				"one_minute_max": 3.61,
+				"one_minute_min": 1.85
+			},
+			"limiter": "serial work and waiting: host 5% used, busiest own process budget-probe at 3%",
+			"median": 9.707,
+			"range": [
+				5.879,
+				9.775
+			],
+			"runs": 5,
+			"unit": "milliseconds"
+		},
+		"launch-first-window": {
+			"host_load": {
+				"one_minute_max": 3.61,
+				"one_minute_min": 1.85
+			},
+			"limiter": "CPU in yenverify: about 1 core(s) busy (118%) while the host is 15% used",
+			"median": 414.36,
+			"range": [
+				387.811,
+				419.957
+			],
+			"runs": 5,
+			"unit": "milliseconds"
+		},
+		"launch-open-to-window": {
+			"host_load": {
+				"one_minute_max": 3.61,
+				"one_minute_min": 1.85
+			},
+			"limiter": "CPU in yenverify: about 1 core(s) busy (118%) while the host is 15% used",
+			"median": 456.313,
+			"range": [
+				434.443,
+				465.676
+			],
+			"runs": 5,
+			"unit": "milliseconds"
+		},
+		"memory-after-workload": {
+			"host_load": {
+				"one_minute_max": 3.61,
+				"one_minute_min": 1.85
+			},
+			"limiter": "none: a footprint reading after a fixed workload, not a timing",
+			"median": 168.892,
+			"range": [
+				168.329,
+				171.204
+			],
+			"runs": 5,
+			"unit": "MiB"
+		},
+		"scroll-throughput": {
+			"host_load": {
+				"one_minute_max": 3.61,
+				"one_minute_min": 1.85
+			},
+			"limiter": "CPU in yenverify: about 1 core(s) busy (118%) while the host is 15% used",
+			"median": 294.581,
+			"range": [
+				225.789,
+				300.302
+			],
+			"runs": 5,
+			"unit": "MiB/s"
+		},
+		"size-app": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 114187915,
+			"range": [
+				114187915,
+				114187915
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-app-executable": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 32729088,
+			"range": [
+				32729088,
+				32729088
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-app-without-tools": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 54705555,
+			"range": [
+				54705555,
+				54705555
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-dmg": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 53019249,
+			"range": [
+				53019249,
+				53019249
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-frameworks": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 2777878,
+			"range": [
+				2777878,
+				2777878
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-plugins": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 6419806,
+			"range": [
+				6419806,
+				6419806
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-resources-other": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 12713905,
+			"range": [
+				12713905,
+				12713905
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-browse": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 815,
+			"range": [
+				815,
+				815
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-btop": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 2081040,
+			"range": [
+				2081040,
+				2081040
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-fastfetch": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 1836656,
+			"range": [
+				1836656,
+				1836656
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-fd": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 3004528,
+			"range": [
+				3004528,
+				3004528
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-lazygit": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 20282512,
+			"range": [
+				20282512,
+				20282512
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-rg": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 3829520,
+			"range": [
+				3829520,
+				3829520
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-ya": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 7160832,
+			"range": [
+				7160832,
+				7160832
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-yazi": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 18753104,
+			"range": [
+				18753104,
+				18753104
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-yen": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 19787,
+			"range": [
+				19787,
+				19787
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-yen-pdfthumb": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 87696,
+			"range": [
+				87696,
+				87696
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-yen-quicklook": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 1351,
+			"range": [
+				1351,
+				1351
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-yen-svgthumb": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 120768,
+			"range": [
+				120768,
+				120768
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-yen-vidthumb": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 109840,
+			"range": [
+				109840,
+				109840
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tool-yen-yazi-edit": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 2087,
+			"range": [
+				2087,
+				2087
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tools-vendored": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 56948192,
+			"range": [
+				56948192,
+				56948192
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-tools-yen-helpers": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 342344,
+			"range": [
+				342344,
+				342344
+			],
+			"runs": 5,
+			"unit": "bytes"
+		},
+		"size-zmx": {
+			"host_load": {
+				"one_minute_max": 6.12,
+				"one_minute_min": 5.78
+			},
+			"limiter": "none: a byte count of fixed release files, not a timing",
+			"median": 2191824,
+			"range": [
+				2191824,
+				2191824
+			],
+			"runs": 5,
+			"unit": "bytes"
+		}
+	},
+	"notes": [
+		"Measured before the rebuild; the runtime values come from the signed verify copy of the release.",
+		"The range of idle CPU, key latency and scroll throughput was wide, so a small difference in them decides nothing."
+	],
+	"release": {
+		"commit": "44849a16b55adeb85fdf7ef3fd8802f7babf747f",
+		"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+		"version": "1.313"
+	}
+}

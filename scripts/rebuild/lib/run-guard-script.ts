@@ -290,7 +290,7 @@ export function systemEventsScript(
 
 /**
  * The app-level commands the harness sends to the guarded bundle. The last
- * one is the key sender of `83-budget-runtime.ts`, through YEN's scripting
+ * one is the key sender of `83-app-runtime.ts`, through YEN's scripting
  * dictionary, not System Events.
  */
 const APP_COMMANDS = [

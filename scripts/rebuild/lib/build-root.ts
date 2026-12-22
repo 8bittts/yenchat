@@ -5,8 +5,6 @@
 //
 // A root is one folder outside every checkout with its own HOME, TMPDIR, Zig
 // caches, DerivedData, Swift package cache, module cache and output folder.
-// The shapes follow the budget harness (`82-budget-build.ts`), which builds the
-// same commit with the same environment and the same xcodebuild shim.
 
 import { spawnSync } from "node:child_process";
 import {

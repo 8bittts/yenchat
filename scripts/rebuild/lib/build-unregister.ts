@@ -1,6 +1,5 @@
-// The build seam of each rebuild script that builds the app outside the
-// tracked build (82-budget-build, 86-candidate-root): the
-// LaunchServices records under the script's own folder are removed after the
+// The build seam of the script that builds the app outside the tracked build
+// (86-candidate-root): the LaunchServices records under the script's own folder are removed after the
 // build on every exit path (`app-registration.ts` says why), and a record that
 // stays fails the run.
 

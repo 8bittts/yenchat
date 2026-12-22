@@ -8,11 +8,11 @@
 		"write": 11
 	},
 	"rows": 56,
-	"set_digest": "7d569ac4d6ad1882f41b0ac5980ded6a3e7660eb65f2729fb327c529f65c3299",
+	"set_digest": "405b4108f13647446fb8ffb9a9ce3e43994328c08b1f6be6ccafae7a601828d1",
 	"test_file": "tests/207-rebuild-run-guards.test.ts",
 	"tests": {
 		"04-capture-runtime.ts cannot launch without before or report without after": "passed",
-		"83-budget-runtime.ts cannot launch, key, quit or record without the guards": "passed",
+		"83-app-runtime.ts cannot launch, key, quit or record without the guards": "passed",
 		"a change during the quiet window refuses the run": "passed",
 		"a clean run leaves nothing and counts the processes it checked": "passed",
 		"a config line without an equals sign is not read as a config-file": "passed",
@@ -68,7 +68,7 @@
 		"the CLI prints receipts, and after fails on a mutated canary and names it": "passed",
 		"the canary classes come from the isolation record and a dropped class fails": "passed",
 		"the class paths come from the isolation record and a record without one fails": "passed",
-		"the committed rows and record regenerate byte for byte, every test passed": "failed",
+		"the committed rows and record regenerate byte for byte, every test passed": "passed",
 		"the junit reader takes each case of this file and its result": "passed",
 		"the key sender's script is the guarded path tell, and a run guard problem fails the run": "passed",
 		"the terminal link click is three upstream mouse commands that pass run-guard lint": "passed",
@@ -77,6 +77,6 @@
 		"two backends writing one session socket are refused": "passed",
 		"writes inside the run's own fixture pass, with every snapshot counted": "passed"
 	},
-	"tests_passed": 64,
+	"tests_passed": 65,
 	"tests_total": 65
 }
