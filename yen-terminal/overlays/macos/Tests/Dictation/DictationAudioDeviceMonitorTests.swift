@@ -38,6 +38,38 @@ struct DictationAudioDeviceMonitorTests {
 
 @MainActor
 struct DictationAudioEngineTapConfigurationTests {
+    /// An engine that renders in memory and opens no device. Its microphone runs at
+    /// `hardwareRate` while its node still hands out `nodeRate`, the state a real
+    /// engine is in after it moves from the default microphone to a chosen one.
+    private func engineWithoutHardware(hardwareRate: Double, nodeRate: Double) throws -> AVAudioEngine {
+        let hardware = try #require(AVAudioFormat(standardFormatWithSampleRate: hardwareRate, channels: 1))
+        let node = try #require(AVAudioFormat(standardFormatWithSampleRate: nodeRate, channels: 1))
+        let engine = AVAudioEngine()
+        try engine.enableManualRenderingMode(.offline, format: node, maximumFrameCount: 1024)
+        #expect(engine.inputNode.setManualRenderingInputPCMFormat(hardware) { _ in nil })
+        engine.connect(engine.inputNode, to: engine.mainMixerNode, format: node)
+        return engine
+    }
+
+    /// AVFAudio refuses a tap whose rate is not the hardware's.
+    @Test func captureFormatIsTheHardwareFormatWhenTheNodeHasAnotherOne() throws {
+        let engine = try engineWithoutHardware(hardwareRate: 24000, nodeRate: 48000)
+        try #require(engine.inputNode.outputFormat(forBus: 0).sampleRate == 48000)
+
+        #expect(DictationMicrophone.captureFormat(of: engine).sampleRate == 24000)
+    }
+
+    /// The main run loop serves the hotkey event tap. While it waits, macOS turns the
+    /// tap off, the press is lost, and the held keys reach the terminal.
+    @Test func openingTheMicrophoneLeavesTheMainThreadFreeForTheHotkey() async throws {
+        let servedByMain = DispatchSemaphore(value: 0)
+        let served = try await DictationMicrophone.run { _ in
+            DispatchQueue.main.async { servedByMain.signal() }
+            return servedByMain.wait(timeout: .now() + 2) == .success
+        }
+        #expect(served)
+    }
+
     @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))
     func configurationObserverIsRemovedOnTeardown() throws {
         let tap = DictationAudioEngineTap()

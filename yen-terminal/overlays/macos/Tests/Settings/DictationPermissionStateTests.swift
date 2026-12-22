@@ -1085,6 +1085,28 @@ struct DictationPermissionStateTests {
         #expect(DictationController.mapRecognizerErrorToLocalServiceIssue(nil) == nil)
     }
 
+    @Test func aMicrophoneThatDoesNotStartIsNotReportedAsASpeechServiceFailure() throws {
+        let error = SpeechAnalyzerRecognizer.recognizerError(
+            for: DictationMicrophone.StartError(
+                underlying: NSError(domain: "com.apple.coreaudio.avfaudio", code: -10868)
+            )
+        )
+        let issue = try #require(DictationController.mapRecognizerErrorToLocalServiceIssue(error))
+
+        #expect(
+            DictationRecoveryToastPolicy.localServiceMessage(for: issue)
+                == "Dictation could not start the microphone — see Settings › Dictation"
+        )
+        #expect(issue.detailTitle == "Blocked: the microphone did not start")
+        #expect(issue.openAction == .openSoundInputSettings)
+        #expect(
+            DictationController.localServiceRecoveryBody(for: issue)
+                == "The microphone did not start. Try Option + Space again, or choose another microphone in Settings > Dictation."
+        )
+        // The next press must be free to try again.
+        #expect(DictationController.resolvedLocalServiceIssue(persistedIssue: issue, startupIssue: nil) == nil)
+    }
+
     @Test func translationSourceLocaleUsesRecognizerSessionLocaleWhenAvailable() {
         #expect(
             DictationController.translationSourceLocaleIdentifier(

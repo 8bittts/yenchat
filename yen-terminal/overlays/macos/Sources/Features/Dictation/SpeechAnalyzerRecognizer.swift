@@ -195,7 +195,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
                         return
                     }
                     print("SpeechAnalyzerRecognizer: pipeline error — \(error)")
-                    reportError(.taskFailed)
+                    reportError(Self.recognizerError(for: error))
                 }
             }
         }
@@ -352,8 +352,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         // and tap for the wrong one.
         let audioEngine = AVAudioEngine()
         inputDeviceBinding = DictationInputDeviceBinder.apply(to: audioEngine)
-        let inputNode = audioEngine.inputNode
-        let micFormat = inputNode.outputFormat(forBus: 0)
+        let micFormat = DictationMicrophone.captureFormat(of: audioEngine)
 
         guard micFormat.sampleRate > 0 else {
             reportError(.noAudioInput)
@@ -858,6 +857,10 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     private func reportAudioConversionFailure() {
         guard !isStopping else { return }
         reportError(.taskFailed)
+    }
+
+    nonisolated static func recognizerError(for error: any Error) -> DictationRecognizerError {
+        .taskFailed
     }
 
     nonisolated static func didAudioConversionFail(
