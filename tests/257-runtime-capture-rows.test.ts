@@ -169,6 +169,29 @@ describe("runtime capture judges", () => {
 		expect(findings("2.013", "2.013")).toHaveLength(1);
 	});
 
+	test("the shell features are 2.000's defaults and the fixture's sudo: no cursor", () => {
+		// The shell-integration-cursor-default patch turns the engine's cursor
+		// feature off (tests/457), so the prompt keeps the Settings cursor.
+		const base = loadRuntimeCapture(root, GUEST_OFF);
+		const findings = (features: string) =>
+			runtimeCaptureFindings(
+				{
+					...base,
+					shell: {
+						...base.shell,
+						yen_variables: {
+							...base.shell.yen_variables,
+							YEN_SHELL_FEATURES: features,
+						},
+					},
+				},
+				["EID-yen-shell-features", "ECA-feature-cursor"],
+			).map((row) => row.findings.length);
+		expect(findings("path,sudo,title")).toEqual([0, 0]);
+		expect(findings("cursor:blink,path,sudo,title")).toEqual([1, 1]);
+		expect(findings("")).toEqual([1, 1]);
+	});
+
 	test("ECA-shell-entry-zsh fails when deferred init remains after precmd", () => {
 		const bad: RuntimeCapture = {
 			...captureOff,
