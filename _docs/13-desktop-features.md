@@ -120,7 +120,7 @@ Settings also reads the other config files the engine loads, in the engine's ord
 The Shortcuts pane reads `config.yen` alone.
 A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
 Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, and Settings reclaims a `global:` line only at a non-default trigger (one it wrote for a remap), while a remap keeps a user's own `global:` prefix.
-A save rewrites only the shortcuts changed in the panel, so an extra shortcut for another action, or one added outside, stays (`SettingsKeybindStore.merged(into:)`).
+A save rewrites only the shortcuts changed in the panel, so every line of another action stays as written, also one added or edited by hand while Settings is open (`SettingsKeybindStore.merged(into:)`, `tests/517-settings-shortcut-writes.test.ts`).
 Every unbind line precedes every bind line, so two swapped shortcuts both work.
 Preferences outside `config.yen` live in `UserDefaults` under `com.yenchat.yen.*` and `YENNotification*` (see `SettingsPreferenceTypes.swift`).
 `WindowBorderPreferences.table` and `WorkspacePreferences.table` (`StoredPreferenceTable`) declare each border and workspace key once: its field, reader, stored form and registered default.

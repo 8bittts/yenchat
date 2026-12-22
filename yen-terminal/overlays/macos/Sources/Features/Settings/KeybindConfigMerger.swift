@@ -9,22 +9,28 @@ enum KeybindConfigMerger {
     ///   so remaps replace defaults instead of creating additive bindings
     ///
     /// `changed` holds the `stableId`s the panel changed; nil means every entry.
-    /// The lines of any other action stay as they are, except a remap in the
-    /// form above, which is written again so that swapped shortcuts keep their order.
+    /// The lines of any other action keep their text. Those of a remap in the form
+    /// above move behind the unbinds, so that swapped shortcuts both work.
     static func mergingKeybindOverrides(
         into lines: [String],
         entries: [KeybindEntry],
         changed: Set<String>? = nil
     ) -> [String] {
         if let changed, changed.isEmpty { return lines }
-        let unboundTriggers = Set(simpleBindings(in: lines).filter { $0.action == "unbind" }.map(\.trigger))
-        let editableEntries = entries.filter {
-            guard $0.isEditable else { return false }
-            guard let changed, !changed.contains($0.stableId) else { return true }
-            return $0.isUserOverride && unboundTriggers.contains($0.defaultTrigger.configString)
+        let written = simpleBindings(in: lines)
+        let unboundTriggers = Set(written.filter { $0.action == "unbind" }.map(\.trigger))
+        let boundActions = Set(written.map(\.action))
+        let changedEntries = entries.filter { $0.isEditable && changed?.contains($0.stableId) != false }
+        let changedActions = Set(changedEntries.map(\.action))
+        // The file decides about these, because it can be newer than the panel.
+        let keptRemaps = entries.filter {
+            $0.isEditable && !changedActions.contains($0.action) && boundActions.contains($0.action)
+                && unboundTriggers.contains($0.defaultTrigger.configString)
         }
+        let keptRemapActions = Set(keptRemaps.map(\.action))
+        let editableEntries = changedEntries + keptRemaps
         let editableActions = Set(editableEntries.map { $0.action })
-        let overriddenEntries = editableEntries.filter {
+        let overriddenEntries = changedEntries.filter {
             $0.isUserOverride && KeybindRegistry.validationError(for: $0.currentTrigger) == nil
         }
         let overriddenActions = Set(overriddenEntries.map { $0.action })
@@ -65,10 +71,9 @@ enum KeybindConfigMerger {
             return parsedValue.action
         })
 
-        let managedTriggers = Set(
-            simpleBindings(in: lines).filter { editableActions.contains($0.action) }.map(\.trigger)
-        )
+        let managedTriggers = Set(written.filter { editableActions.contains($0.action) }.map(\.trigger))
 
+        var keptRemapLines: [String] = []
         var merged = lines.filter { line in
             guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "keybind" else { return true }
             guard let parsedValue = Self.splitKeybindValue(entry.value) else { return true }
@@ -89,6 +94,7 @@ enum KeybindConfigMerger {
                 // Settings owns simple trigger syntax for editable actions, and it must
                 // replace advanced bindings for actions the user actively remapped.
                 if parsedTrigger != nil || overriddenActions.contains(parsedValue.action) {
+                    if keptRemapActions.contains(parsedValue.action) { keptRemapLines.append(line) }
                     return false
                 }
             }
@@ -119,14 +125,19 @@ enum KeybindConfigMerger {
         // unbind of one default would otherwise remove the other's new binding. A
         // default that a remaining line binds is replaced already.
         let keptTriggers = Set(simpleBindings(in: merged).filter { $0.action != "unbind" }.map(\.trigger))
-        var physicalDigits = Set(overriddenEntries.compactMap(\.currentTrigger.physicalDigitConfigString))
-        for entry in overriddenEntries where !keptTriggers.contains(entry.defaultTrigger.configString) {
+        let keptRemapTriggers = simpleBindings(in: keptRemapLines)
+            .compactMap { KeybindRegistry.parseTrigger($0.trigger)?.physicalDigitConfigString }
+        var physicalDigits = Set(
+            overriddenEntries.compactMap(\.currentTrigger.physicalDigitConfigString) + keptRemapTriggers
+        )
+        for entry in overriddenEntries + keptRemaps where !keptTriggers.contains(entry.defaultTrigger.configString) {
             merged.append("keybind = \(entry.defaultTrigger.configString)=unbind")
             if let physicalDigit = entry.defaultTrigger.physicalDigitConfigString {
                 physicalDigits.insert(physicalDigit)
             }
         }
         merged += physicalDigits.sorted().map { "keybind = \($0)=unbind" }
+        merged += keptRemapLines
         for entry in overriddenEntries {
             // The BIND line carries the `global:` prefix; the UNBIND line must NOT.
             // Prefix rationale: `KeybindRegistry.isGlobal`. An unbind carrying the prefix is
@@ -137,7 +148,7 @@ enum KeybindConfigMerger {
         }
         // A global shortcut at its default trigger needs one line and no unbind: the bind
         // replaces the built-in binding at the same trigger.
-        for entry in editableEntries where entry.isGlobal && !entry.isUserOverride {
+        for entry in changedEntries where entry.isGlobal && !entry.isUserOverride {
             merged.append("keybind = global:\(entry.defaultTrigger.configString)=\(entry.action)")
         }
         return merged

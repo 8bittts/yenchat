@@ -311,7 +311,7 @@ describe("a Settings write and the shortcut lines", () => {
 						"open",
 						edit,
 						...other,
-						"record close_tab:this super+j",
+						"record new_split:down super+j",
 						"save",
 					),
 					"new_tab",
