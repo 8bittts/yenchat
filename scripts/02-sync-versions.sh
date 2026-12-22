@@ -53,17 +53,15 @@ echo "Version Sync: $VERSION"
 UPDATED=()
 
 # 1. Update package.json
-if [ -f "$REPO_ROOT/package.json" ]; then
-    OLD_VER=$(get_version "$REPO_ROOT/package.json" 2>/dev/null || echo "")
-    python3 "$REPO_ROOT/scripts/lib/json-utils.py" set "$REPO_ROOT/package.json" version "$VERSION" || {
-        echo "ERROR: Failed to update package.json"
-        gate_unit_skipped version-validation "precondition failed"
-        gate_unit_skipped file-sync "not reached"
-        gate_end 1
-    }
-    if [ "$OLD_VER" != "$VERSION" ]; then
-        UPDATED+=("package.json: $OLD_VER → $VERSION")
-    fi
+OLD_VER=$(get_version "$REPO_ROOT/package.json" 2>/dev/null || echo "")
+python3 "$REPO_ROOT/scripts/lib/json-utils.py" set "$REPO_ROOT/package.json" version "$VERSION" || {
+    echo "ERROR: Failed to update package.json"
+    gate_unit_skipped version-validation "precondition failed"
+    gate_unit_skipped file-sync "not reached"
+    gate_end 1
+}
+if [ "$OLD_VER" != "$VERSION" ]; then
+    UPDATED+=("package.json: $OLD_VER → $VERSION")
 fi
 
 # 2. The tracked host: its project and the model 53-tracked-host.ts renders
@@ -92,11 +90,7 @@ else
     gate_end 1
 fi
 
-# Note: CLI version is now dynamic (reads from bundled version.json at runtime)
-# No need to update yen-cli/lib/common.sh or yen-cli/bin/yen
-
-# Note: Download links in home-client.tsx are now dynamic (computed from version prop)
-# No longer need to update them here
+# The CLI reads the bundled version.json, and the website takes the version as a prop.
 
 gate_unit_ran version-validation "version=$VERSION"
 gate_unit_ran file-sync "updated=${#UPDATED[@]}"

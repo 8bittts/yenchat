@@ -70,7 +70,6 @@ source "$REPO_ROOT/scripts/lib/third-party-notices.sh"
 source "$REPO_ROOT/scripts/lib/appcast-notes.sh"
 source "$REPO_ROOT/scripts/lib/sparkle-update-keys.sh"
 source "$REPO_ROOT/scripts/lib/host-app.sh"
-## privileged-surface-utils.sh — no longer needed here (promoted to 03-verify-components.sh)
 
 FAILED=0
 DETAILS=""
@@ -89,16 +88,8 @@ cleanup_parallel_gate_dir() {
     fi
 }
 
-# Completion sentinel. An EXIT trap SWALLOWS a `set -euo pipefail` fatal abort
-# in bash 3.2: $? is already 0 when the trap fires, so the script exits 0 having
-# verified nothing. Reproduced — with version.json absent this printed only
-# "VERSION_FILENAME: unbound variable" and exited 0, which /update-yen Step 6 reads as
-# PASS on a shipping gate. The `set -u` hole itself is fixed below by
-# initializing the filenames, but any future abort in a 1000-line script would
-# do the same, so assert we actually reached the summary.
-# The sentinel is now the shared one in scripts/lib/gate-receipt.sh -- this was
-# one of three hand-written copies. bash 3.2 traps are single-slot, so the
-# existing cleanup is handed to gate_begin rather than installed separately.
+# gate_begin owns the one EXIT trap, so it gets the cleanup. A run that ends
+# before gate_end fails.
 gate_begin 05-detect-failures cleanup_parallel_gate_dir
 
 summarize_output() {
@@ -398,9 +389,6 @@ run_fingerprint_gate() {
     return 0
 }
 
-## snapshot_privileged_action_surface() — sourced from scripts/lib/privileged-surface-utils.sh
-## validate_non_concurrency_allowlist_metadata() — sourced from scripts/lib/non-concurrency-utils.sh
-
 ARTIFACT_URL_SCAN_GATE_MODE="${YEN_ARTIFACT_URL_SCAN_GATE_MODE:-enforce}"
 case "$ARTIFACT_URL_SCAN_GATE_MODE" in
     off|report|enforce) ;;
@@ -410,9 +398,6 @@ case "$ARTIFACT_URL_SCAN_GATE_MODE" in
         ;;
 esac
 ARTIFACT_URL_ALLOWLIST_FILE="${YEN_ARTIFACT_URL_ALLOWLIST_FILE:-$REPO_ROOT/scripts/lib/artifact-url-domain-allowlist.txt}"
-
-## Privileged-action surface gate — promoted to pre-build (03-verify-components.sh Check 11).
-## Removed from post-build: source files don't change during compilation.
 
 FINGERPRINT_GATE_MODE="${YEN_FINGERPRINT_GATE_MODE:-enforce}"
 case "$FINGERPRINT_GATE_MODE" in
@@ -424,7 +409,6 @@ case "$FINGERPRINT_GATE_MODE" in
 esac
 FINGERPRINT_SCAN_SCRIPT="$REPO_ROOT/scripts/13-scan-artifact-fingerprints.sh"
 FINGERPRINT_ALLOWLIST_FILE="${YEN_FINGERPRINT_ALLOWLIST_FILE:-$REPO_ROOT/scripts/lib/fingerprint-allowlist.txt}"
-## Non-concurrency allowlist gate — promoted to pre-build (03-verify-components.sh Check 12).
 
 DMG_LAYOUT_GATE_MODE="${YEN_DMG_LAYOUT_GATE_MODE:-enforce}"
 case "$DMG_LAYOUT_GATE_MODE" in
@@ -466,7 +450,6 @@ VERSION_SIG="$RELEASE_FILES/version.sig"
 APPCAST_XML="$RELEASE_FILES/appcast.xml"
 BUILT_APP="${DETECT_APP:-$YEN_HOST_APP}"
 INFO_PLIST="$BUILT_APP/Contents/Info.plist"
-## CLI_ENTRYPOINT / APP_INTENTS_PERMISSION_POLICY — only needed by privileged surface check (now in 03)
 EXPECTED_BUNDLE_ID=""
 PUB_KEY=""
 VERSION_URL=""
@@ -713,9 +696,7 @@ NESTED_IDS
     fi
     [ -e "$RESOURCES/bin/generate-yazi-theme.sh" ] && fail "Legacy Yazi theme generator should not be bundled"
 
-    # Yazi config bundled with YEN branding.
-    # Yazi v26.5.6 removed `title_format` in favor of the `ind-app-title`
-    # DDS event, so the YEN branding now lives in init.lua instead.
+    # Yazi config; init.lua holds the YEN title
     YAZI_CONFIG="$RESOURCES/yazi-config/yazi.toml"
     [ ! -f "$YAZI_CONFIG" ] && fail "Yazi config not bundled"
 
@@ -1174,9 +1155,6 @@ for file in "${CRITICAL_FILES[@]}"; do
     [ -s "$file" ] || fail "Missing or empty: $(basename "$file")"
 done
 
-## App Intent source-level hardening checks — covered by 04-verify-branding.sh Check 12d.
-## Removed from post-build: source files don't change during compilation.
-
 # ============================================================================
 gate_unit_ran critical-files "version.json+Info.plist+common.sh checked=${#CRITICAL_FILES[@]}"
 
@@ -1210,8 +1188,6 @@ FINGERPRINT_RESULT_FILE="$PARALLEL_GATE_DIR/fingerprint.result"
 run_artifact_url_scan_gate "$ARTIFACT_URL_RESULT_FILE" &
 ARTIFACT_URL_GATE_PID=$!
 
-## Check 6 (Privileged-Action Surface Diff) — promoted to pre-build (03-verify-components.sh Check 11).
-
 # ============================================================================
 # Check 6: Artifact Fingerprint Gate
 # ============================================================================
@@ -1240,12 +1216,8 @@ gate_unit_ran fingerprint-gate "$FINGERPRINT_RECEIPT"
 # ============================================================================
 # Summary
 # ============================================================================
-# git-state is informational (see Check 7 above), but the receipt framework
-# fails any unit that records RAN with a zero quantity — correctly, since a scan
-# that examined nothing has not passed. A CLEAN tree legitimately has zero
-# tracked changes, so reporting RAN there aborted the whole gate on the one tree
-# state that should be least alarming, contradicting "Info only, doesn't fail".
-# Report a skip with the reason instead, so a clean tree yields a real RECEIPT.
+# git-state is informational. A clean tree is a skip, because the receipt
+# refuses a unit that ran on a zero quantity.
 GIT_STATE_TRACKED_CHANGES=$(git -C "$REPO_ROOT" status --porcelain 2>/dev/null | grep -c . || true)
 if [ "$GIT_STATE_TRACKED_CHANGES" -gt 0 ]; then
     gate_unit_ran git-state "tracked_changes=$GIT_STATE_TRACKED_CHANGES"
@@ -1260,7 +1232,4 @@ if [ "$FAILED" -ne 0 ]; then
     echo "  DO NOT COMMIT. Fix issues and restart /update-yen from Step 1."
 fi
 
-# gate_end prints every unit on BOTH branches. $DETAILS previously carried
-# report-mode notices that were discarded on green runs -- exactly the runs where
-# nobody was looking.
 gate_end "$FAILED"
