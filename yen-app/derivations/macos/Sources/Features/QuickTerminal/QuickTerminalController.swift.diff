@@ -10,7 +10,7 @@
 -    // The active space when the quick terminal was last shown.
 -    private var previousActiveSpace: CGSSpace?
 +    // The current space of each display when the quick terminal was last shown.
-+    private var previousSpaces: [CGDirectDisplayID: UInt64] = [:]
++    private var previousSpaces: [UUID: UInt64] = [:]
 @@ -30 +30 @@
 -    /// The configuration derived from the Ghostty config so we don't need to rely on references.
 +    /// The configuration derived from the YEN config so we don't need to rely on references.
@@ -43,19 +43,20 @@
 @@ -141 +141 @@
 -            TerminalView(ghostty: ghostty, viewModel: self, delegate: self)
 +            TerminalView(yen: yen, viewModel: self, delegate: self)
-@@ -197,2 +197,3 @@
+@@ -197,2 +197,4 @@
 -                let currentActiveSpace = CGSSpace.active()
 -                if previousActiveSpace == currentActiveSpace {
-+                let currentSpaces = ManagedDisplaySpacesSnapshot.current().activeSpaceByDisplayID
++                let currentSpaces = ManagedDisplaySpacesSnapshot.shownSpaces(
++                    on: NSScreen.screens.compactMap(\.displayUUID))
 +                if !QuickTerminalSpaceBehavior.changedSpace(
-+                    on: window?.screen?.displayID, from: previousSpaces, to: currentSpaces) {
-@@ -200 +201 @@
++                    on: window?.screen?.displayUUID, from: previousSpaces, to: currentSpaces) {
+@@ -200 +202 @@
 -                    // current space. Animate out.
 +                    // current space or on another display. Animate out.
-@@ -219 +220 @@
+@@ -219 +221 @@
 -                    self.previousActiveSpace = currentActiveSpace
 +                    self.previousSpaces = currentSpaces
-@@ -251 +252,27 @@
+@@ -251 +253,27 @@
 -    override func focusSurface(_ view: Ghostty.SurfaceView) {
 +    override func didChangeScreenParametersNotification(_ notification: Notification) {
 +        guard visible else { return }
@@ -84,16 +85,16 @@
 +    }
 +
 +    override func focusSurface(_ view: YEN.SurfaceView) {
-@@ -261 +288 @@
+@@ -261 +289 @@
 -            Ghostty.moveFocus(to: view)
 +            YEN.moveFocus(to: view)
-@@ -267 +294 @@
+@@ -267 +295 @@
 -    override func surfaceTreeDidChange(from: SplitTree<Ghostty.SurfaceView>, to: SplitTree<Ghostty.SurfaceView>) {
 +    override func surfaceTreeDidChange(from: SplitTree<YEN.SurfaceView>, to: SplitTree<YEN.SurfaceView>) {
-@@ -287 +314 @@
+@@ -287 +315 @@
 -        _ node: SplitTree<Ghostty.SurfaceView>.Node,
 +        _ node: SplitTree<YEN.SurfaceView>.Node,
-@@ -315,6 +342,6 @@
+@@ -315,6 +343,6 @@
 -        at oldView: Ghostty.SurfaceView,
 -        direction: SplitTree<Ghostty.SurfaceView>.NewDirection,
 -        baseConfig config: Ghostty.SurfaceConfiguration? = nil
@@ -106,37 +107,38 @@
 +    ) -> YEN.SurfaceView? {
 +        var config = config ?? YEN.SurfaceConfiguration()
 +        config.environmentVariables["YEN_QUICK_TERMINAL"] = "1"
-@@ -338,0 +366 @@
+@@ -338,0 +367 @@
 +        guard let screen = derivedConfig.quickTerminalScreen.screen else { return }
-@@ -356,2 +384,2 @@
+@@ -356,2 +385,3 @@
 -        // Set previous active space
 -        self.previousActiveSpace = CGSSpace.active()
 +        // Set previous spaces
-+        self.previousSpaces = ManagedDisplaySpacesSnapshot.current().activeSpaceByDisplayID
-@@ -363 +391 @@
++        self.previousSpaces = ManagedDisplaySpacesSnapshot.shownSpaces(
++            on: NSScreen.screens.compactMap(\.displayUUID))
+@@ -363 +393 @@
 -           let ghostty_app = ghostty.app {
 +           let yen_app = yen.app {
-@@ -378,2 +406,2 @@
+@@ -378,2 +408,2 @@
 -                var config = Ghostty.SurfaceConfiguration()
 -                config.environmentVariables["GHOSTTY_QUICK_TERMINAL"] = "1"
 +                var config = YEN.SurfaceConfiguration()
 +                config.environmentVariables["YEN_QUICK_TERMINAL"] = "1"
-@@ -381 +409 @@
+@@ -381 +411 @@
 -                let view = Ghostty.SurfaceView(ghostty_app, baseConfig: config)
 +                let view = YEN.SurfaceView(yen_app, baseConfig: config)
-@@ -388 +416 @@
+@@ -388 +418 @@
 -        animateWindowIn(window: window, from: position)
 +        animateWindowIn(window: window, from: position, on: screen)
-@@ -425,3 +453 @@
+@@ -425,3 +455 @@
 -    private func animateWindowIn(window: NSWindow, from position: QuickTerminalPosition) {
 -        guard let screen = derivedConfig.quickTerminalScreen.screen else { return }
 -
 +    private func animateWindowIn(window: NSWindow, from position: QuickTerminalPosition, on screen: NSScreen) {
-@@ -430,0 +457,3 @@
+@@ -430,0 +459,3 @@
 +        // The window must have its color and its corners while it slides.
 +        syncAppearance()
 +
-@@ -464,9 +493,13 @@
+@@ -464,9 +495,13 @@
 -        NSAnimationContext.runAnimationGroup({ context in
 -            context.duration = derivedConfig.quickTerminalAnimationDuration
 -            context.timingFunction = .init(name: .easeIn)
@@ -159,13 +161,13 @@
 +                    closedFrame: closedFrame)
 +            },
 +            completion: {
-@@ -502 +535 @@
+@@ -502 +537 @@
 -                    // shown on a screen that has no other Ghostty windows, it takes
 +                    // shown on a screen that has no other YEN windows, it takes
-@@ -504 +537 @@
+@@ -504 +539 @@
 -                    // https://github.com/ghostty-org/ghostty/issues/2409
 +                    // https://github.com/yen-org/yen/issues/2409
-@@ -587,9 +620,13 @@
+@@ -587,9 +622,13 @@
 -        NSAnimationContext.runAnimationGroup({ context in
 -            context.duration = derivedConfig.quickTerminalAnimationDuration
 -            context.timingFunction = .init(name: .easeIn)
@@ -188,12 +190,12 @@
 +                    closedFrame: window.frame)
 +            },
 +            completion: {
-@@ -613,4 +649,0 @@
+@@ -613,4 +651,0 @@
 -        // If our window is not visible, then no need to sync the appearance yet.
 -        // Some APIs such as window blur have no effect unless the window is visible.
 -        guard window.isVisible else { return }
 -
-@@ -619,7 +652,6 @@
+@@ -619,7 +654,6 @@
 -        if !isBackgroundOpaque && (self.derivedConfig.backgroundOpacity < 1 || derivedConfig.backgroundBlur.isGlassStyle) {
 -            window.isOpaque = false
 -
@@ -207,7 +209,7 @@
 +        (window as? QuickTerminalWindow)?.applyTerminalFacingCorners(
 +            for: fullscreenStyle?.isFullscreen == true ? nil : position,
 +            fill: transparent ? nil : color.withAlphaComponent(1))
-@@ -627,7 +659 @@
+@@ -627,7 +661 @@
 -            if !derivedConfig.backgroundBlur.isGlassStyle, let app = ghostty.app {
 -                ghostty_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
 -            }
@@ -216,13 +218,13 @@
 -            window.backgroundColor = .windowBackgroundColor
 -        }
 +        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: preferredBackgroundColor)
-@@ -635 +661,4 @@
+@@ -635 +663,4 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: nil)
 +        // The window blur has no effect unless the window is visible.
 +        if transparent, window.isVisible, !derivedConfig.backgroundBlur.isGlassStyle, let app = yen.app {
 +            yen_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
 +        }
-@@ -648,9 +676,0 @@
+@@ -648,9 +678,0 @@
 -    private func showNoNewTabAlert() {
 -        guard let window else { return }
 -        let alert = NSAlert()
@@ -232,41 +234,41 @@
 -        alert.alertStyle = .warning
 -        alert.beginSheetModal(for: window)
 -    }
-@@ -665 +685 @@
+@@ -665 +687 @@
 -        showNoNewTabAlert()
 +        NewTabRefusal.quickTerminal.post(in: window)
-@@ -668 +688 @@
+@@ -668 +690 @@
 -    @IBAction func toggleGhosttyFullScreen(_ sender: Any) {
 +    @IBAction func toggleYENFullScreen(_ sender: Any) {
-@@ -670 +690 @@
+@@ -670 +692 @@
 -        ghostty.toggleFullscreen(surface: surface)
 +        yen.toggleFullscreen(surface: surface)
-@@ -675 +695 @@
+@@ -675 +697 @@
 -        ghostty.toggleTerminalInspector(surface: surface)
 +        yen.toggleTerminalInspector(surface: surface)
-@@ -688 +708 @@
+@@ -688 +710 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -715 +735 @@
+@@ -715 +737 @@
 -    @objc private func ghosttyConfigDidChange(_ notification: Notification) {
 +    @objc private func yenConfigDidChange(_ notification: Notification) {
-@@ -722,2 +742,2 @@
+@@ -722,2 +744,2 @@
 -            Notification.Name.GhosttyConfigChangeKey
 -        ] as? Ghostty.Config else { return }
 +            Notification.Name.YENConfigChangeKey
 +        ] as? YEN.Config else { return }
-@@ -730 +750 @@
+@@ -730 +752 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(config, preferredBackgroundColor: nil)
 +        terminalViewContainer?.yenConfigDidChange(config, preferredBackgroundColor: preferredBackgroundColor)
-@@ -734 +754 @@
+@@ -734 +756 @@
 -        guard let surfaceView = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let surfaceView = notification.object as? YEN.SurfaceView else { return }
-@@ -738 +758 @@
+@@ -738 +760 @@
 -        showNoNewTabAlert()
 +        NewTabRefusal.quickTerminal.post(in: window)
-@@ -748 +768 @@
+@@ -748 +770 @@
 -        let backgroundBlur: Ghostty.Config.BackgroundBlur
 +        let backgroundBlur: YEN.Config.BackgroundBlur
-@@ -760 +780 @@
+@@ -760 +782 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {

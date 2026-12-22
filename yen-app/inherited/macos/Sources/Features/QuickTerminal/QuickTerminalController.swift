@@ -19,7 +19,7 @@ class QuickTerminalController: BaseTerminalController {
     private var previousApp: NSRunningApplication?
 
     // The current space of each display when the quick terminal was last shown.
-    private var previousSpaces: [CGDirectDisplayID: UInt64] = [:]
+    private var previousSpaces: [UUID: UInt64] = [:]
 
     /// Cache for per-screen window state.
     let screenStateCache: QuickTerminalScreenStateCache
@@ -194,9 +194,10 @@ class QuickTerminalController: BaseTerminalController {
                 animateOut()
 
             case .move:
-                let currentSpaces = ManagedDisplaySpacesSnapshot.current().activeSpaceByDisplayID
+                let currentSpaces = ManagedDisplaySpacesSnapshot.shownSpaces(
+                    on: NSScreen.screens.compactMap(\.displayUUID))
                 if !QuickTerminalSpaceBehavior.changedSpace(
-                    on: window?.screen?.displayID, from: previousSpaces, to: currentSpaces) {
+                    on: window?.screen?.displayUUID, from: previousSpaces, to: currentSpaces) {
                     // We haven't moved spaces. We lost focus to another app on the
                     // current space or on another display. Animate out.
                     animateOut()
@@ -382,7 +383,8 @@ class QuickTerminalController: BaseTerminalController {
         }
 
         // Set previous spaces
-        self.previousSpaces = ManagedDisplaySpacesSnapshot.current().activeSpaceByDisplayID
+        self.previousSpaces = ManagedDisplaySpacesSnapshot.shownSpaces(
+            on: NSScreen.screens.compactMap(\.displayUUID))
 
         // If our surface tree is empty then we initialize a new terminal. The surface
         // tree can be empty if for example we run "exit" in the terminal and force
