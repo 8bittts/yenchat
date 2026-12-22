@@ -210,6 +210,22 @@ describe("public statements against the 2.000 build", () => {
 		}
 	});
 
+	test("the manual names only commands that the terminal's right-click menu has", () => {
+		const view = read(
+			"yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+		);
+		const menu = [...view.matchAll(/addItem\(withTitle: "([^"…]+)…?"/g)].map(
+			(match) => match[1] ?? "",
+		);
+		expect(menu.length).toBeGreaterThan(5);
+		const row =
+			manual.match(/Right-click in a terminal .*?menu with ([^.]+)\./)?.[1] ??
+			"";
+		const named = row.split(/ \/ |, (?:and )?/).map((name) => name.trim());
+		expect(named.length).toBeGreaterThan(1);
+		expect(named.filter((name) => !menu.includes(name))).toEqual([]);
+	});
+
 	test("no page offers the new-window action, which the engine refuses on macOS", () => {
 		for (const text of [llms, manual, readme]) {
 			expect(says(text, "+new-window")).toBe(false);
