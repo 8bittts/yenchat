@@ -157,7 +157,7 @@ Anything reachable from the File menu, a hotkey or the palette reports through `
 
 **Lifetime and memory.** `SettingsController.shared` is the settings model and app-wide live state; closing never clears it.
 `SettingsWindowController` owns the window, its frame memory and the delegate, and holds no settings; its `windowWillClose` calls the model's `endVisibleSession` before it releases the views.
-Closing stores the frame, flushes writes, cancels panel-only work and releases the window graph; a window that lost its `contentView` is recreated, never reused.
+Closing stores the frame, flushes writes, cancels panel-only work and releases the window graph and the decoded background image; a window that lost its `contentView` is recreated, never reused.
 `scripts/manual/27-run-settings-memory-benchmark.sh` compares release-on-close with `YEN_SETTINGS_MEMORY_BENCHMARK_MODE=retain`; `YEN_MEMORY_FIXES_BENCHMARK=1` runs the background-image cache scenario.
 Correctness is proven by `SettingsWindowLifecycleTests` and `UtilityWindowLifecycleTests`, not by the benchmark.
 

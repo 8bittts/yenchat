@@ -1388,6 +1388,8 @@ final class SettingsController: PermissionRefreshing {
         hasLoadedNotificationSoundStateForVisibleSession = false
         keybinds.endVisibleSession()
         stopSoundPreview()
+        // `loadConfig` builds it again when the next session starts.
+        backgroundImagePreview = nil
     }
 
     func refreshDictationLocalSpeechServiceStatus() {
