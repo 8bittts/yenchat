@@ -5,282 +5,137 @@ import Testing
 
 @MainActor
 struct KeyRecorderBehaviorTests {
-    @Test func cmdQAndCmdWAreCapturedByRecorder() {
+    private func keyDown(
+        _ keyCode: UInt16, _ characters: String, _ modifiers: NSEvent.ModifierFlags = []
+    ) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
+            characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
+        ))
+    }
+
+    @Test func theRecorderTakesShortcutsThatTheAppAndMacOSUse() throws {
         let recorder = KeyRecorderNSView()
-        var captured: [KeyTrigger] = []
+        var captured: [String] = []
         recorder.onRecord = {
-            captured.append($0)
+            captured.append($0.configString)
             return .recorded
         }
 
-        let cmdQ = NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [.command],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: "q",
-            charactersIgnoringModifiers: "q",
-            isARepeat: false,
-            keyCode: 12
-        )
-        #expect(cmdQ != nil)
-        guard let cmdQ else { return }
-        #expect(recorder.processKeyEventForTesting(cmdQ) == nil)
-        #expect(captured.count == 1)
-        #expect(captured[0].key == "q")
-        #expect(captured[0].modifiers == KeyModifiers(cmd: true))
-
-        let cmdW = NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [.command],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: "w",
-            charactersIgnoringModifiers: "w",
-            isARepeat: false,
-            keyCode: 13
-        )
-        #expect(cmdW != nil)
-        guard let cmdW else { return }
-        #expect(recorder.processKeyEventForTesting(cmdW) == nil)
-        #expect(captured.count == 2)
-        #expect(captured[1].key == "w")
-        #expect(captured[1].modifiers == KeyModifiers(cmd: true))
-    }
-
-    @Test func recorderRejectsShortcutWithoutRequiredModifier() {
-        let recorder = KeyRecorderNSView()
-        var captured: [KeyTrigger] = []
-        var rejections: [KeyRecorderRejection] = []
-        var announcements: [String] = []
-        recorder.onRecord = {
-            captured.append($0)
-            return .recorded
+        for event in [
+            try keyDown(12, "q", .command), try keyDown(13, "w", .command), try keyDown(126, "↑", [.command, .option]),
+        ] {
+            #expect(recorder.processKeyEventForTesting(event) == nil)
         }
-        recorder.onReject = { rejections.append($0) }
-        recorder.testAnnouncementHandler = { announcements.append($0) }
-
-        let plainA = NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: "a",
-            charactersIgnoringModifiers: "a",
-            isARepeat: false,
-            keyCode: 0
-        )
-        #expect(plainA != nil)
-        guard let plainA else { return }
-        #expect(recorder.processKeyEventForTesting(plainA) == nil)
-        #expect(captured.isEmpty)
-        #expect(rejections == [.missingRequiredModifier])
-        #expect(announcements == ["Add Command, Control, or Option to record a shortcut."])
+        #expect(captured == ["super+q", "super+w", "alt+super+up"])
     }
 
-    @Test func recorderRejectsUnsupportedKeyWithAccurateFeedback() throws {
-        let recorder = KeyRecorderNSView()
-        var rejections: [KeyRecorderRejection] = []
-        var announcements: [String] = []
-        recorder.onReject = { rejections.append($0) }
-        recorder.testAnnouncementHandler = { announcements.append($0) }
+    @Test func theRecorderSaysWhyItRefusesAKey() throws {
+        for (event, rejection, announcement) in [
+            (try keyDown(0, "a"), KeyRecorderRejection.missingRequiredModifier,
+             "Add Command, Control, or Option to record a shortcut."),
+            (try keyDown(255, "", .command), .unsupportedKey, "That key can't be recorded."),
+        ] {
+            let recorder = KeyRecorderNSView()
+            var captured = 0
+            var rejections: [KeyRecorderRejection] = []
+            var announcements: [String] = []
+            recorder.onRecord = { _ in
+                captured += 1
+                return .recorded
+            }
+            recorder.onReject = { rejections.append($0) }
+            recorder.testAnnouncementHandler = { announcements.append($0) }
 
-        let unsupportedKey = NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [.command],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: "",
-            charactersIgnoringModifiers: "",
-            isARepeat: false,
-            keyCode: 255
-        )
-        let event = try #require(unsupportedKey)
-
-        #expect(recorder.processKeyEventForTesting(event) == nil)
-        #expect(rejections == [.unsupportedKey])
-        #expect(announcements == ["That key can't be recorded."])
+            #expect(recorder.processKeyEventForTesting(event) == nil)
+            #expect(captured == 0)
+            #expect(rejections == [rejection])
+            #expect(announcements == [announcement])
+        }
     }
 
-    @Test func recorderAnnouncesListeningStateWhenRecordingStarts() {
-        let recorder = KeyRecorderNSView()
-        var announcements: [String] = []
-        recorder.testAnnouncementHandler = { announcements.append($0) }
-
-        recorder.startMonitoring()
-        defer { recorder.stopMonitoring() }
-
-        #expect(recorder.isMonitoring)
-        #expect(announcements == ["Listening for a new shortcut. Press Escape to cancel."])
-    }
-
-    @Test func recorderAnnouncesTimeoutWhenRecordingExpires() {
+    @Test func theRecorderAnnouncesThatItListensAndThatItsTimeEnded() {
         let recorder = KeyRecorderNSView()
         var announcements: [String] = []
         var cancelCount = 0
         recorder.testAnnouncementHandler = { announcements.append($0) }
         recorder.onCancel = { cancelCount += 1 }
+        defer { recorder.stopMonitoring() }
 
         recorder.startMonitoring()
+        #expect(recorder.isMonitoring)
+        #expect(announcements == ["Listening for a new shortcut. Press Escape to cancel."])
+
         recorder.fireTimeoutForTesting()
-
-        #expect(recorder.isMonitoring == false)
+        #expect(!recorder.isMonitoring)
         #expect(cancelCount == 1)
-        #expect(
-            announcements == [
-                "Listening for a new shortcut. Press Escape to cancel.",
-                "Shortcut recording timed out."
-            ]
-        )
+        #expect(announcements.dropFirst() == ["Shortcut recording timed out."])
     }
 
-    @Test func keyDescriptorPrefersLayoutAwareTranslatedCharactersOverUSKeyCodeMap() {
+    /// Each key code with what it types alone and with its modifiers, then the name and the label it gets.
+    @Test(arguments: [
+        (12, "a", "a", "a", nil),
+        (21, "'", "4", "apostrophe", "4"),
+        (126, "↑", "↑", "up", nil),
+        (18, nil, nil, "1", nil), (19, nil, nil, "2", nil), (20, nil, nil, "3", nil), (21, nil, nil, "4", nil),
+        (23, nil, nil, "5", nil), (22, nil, nil, "6", nil), (26, nil, nil, "7", nil), (28, nil, nil, "8", nil),
+        (25, nil, nil, "9", nil), (29, nil, nil, "0", nil),
+    ] as [(UInt16, String?, String?, String, String?)])
+    func aKeyIsNamedByWhatItTypes(
+        _ keyCode: UInt16, _ alone: String?, _ typed: String?, _ key: String, _ label: String?
+    ) {
         let descriptor = KeybindRegistry.keyDescriptor(
-            forKeyCode: 12,
-            translatedCharacters: "a",
-            displayCharacters: "a"
+            forKeyCode: keyCode, translatedCharacters: alone, displayCharacters: typed
         )
-
-        #expect(descriptor.key == "a")
-        #expect(descriptor.displayKey == nil)
+        #expect(descriptor.key == key)
+        #expect(descriptor.displayKey == label)
     }
 
-    @Test func keyDescriptorSeparatesCanonicalKeyFromLayoutAwareDisplayLabel() {
-        let descriptor = KeybindRegistry.keyDescriptor(
-            forKeyCode: 21,
-            translatedCharacters: "'",
-            displayCharacters: "4"
-        )
-
-        #expect(descriptor.key == "apostrophe")
-        #expect(descriptor.displayKey == "4")
-
-        let trigger = KeyTrigger(
-            modifiers: KeyModifiers(cmd: true, shift: true),
-            key: descriptor.key,
-            displayKey: descriptor.displayKey
-        )
+    @Test func aShortcutShowsTheLabelOfItsKey() {
+        let trigger = KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "apostrophe", displayKey: "4")
         #expect(trigger.displayString == "Cmd + Shift + 4")
     }
 
-    @Test func keyDescriptorNormalizesArrowGlyphLayoutCharacters() {
-        let descriptor = KeybindRegistry.keyDescriptor(
-            forKeyCode: 126,
-            translatedCharacters: "↑",
-            displayCharacters: "↑"
-        )
-
-        #expect(descriptor.key == "up")
-        #expect(descriptor.displayKey == nil)
-    }
-
-    @Test func recorderCanonicalizesArrowGlyphEvents() {
-        let recorder = KeyRecorderNSView()
-        var captured: [KeyTrigger] = []
-        recorder.onRecord = {
-            captured.append($0)
-            return .recorded
-        }
-
-        let arrowUp = NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [.command, .option],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: "↑",
-            charactersIgnoringModifiers: "↑",
-            isARepeat: false,
-            keyCode: 126
-        )
-        #expect(arrowUp != nil)
-        guard let arrowUp else { return }
-        #expect(recorder.processKeyEventForTesting(arrowUp) == nil)
-        #expect(captured.count == 1)
-        #expect(captured[0].key == "up")
-        #expect(captured[0].modifiers == KeyModifiers(cmd: true, option: true))
-    }
-
-    @Test func recorderButtonShowsInlineInvalidFeedbackWhenRecordCallbackRejectsShortcut() throws {
+    @Test func aRefusedShortcutKeepsTheButtonRecordingAndShowsWhy() throws {
         var isRecording = true
         var invalidFeedbackCount = 0
-        var capturedTrigger: KeyTrigger?
+        var captured: KeyTrigger?
         var rejections: [KeyRecorderRejection] = []
-
-        let button = KeyRecorderButton(
-            isRecording: Binding(
-                get: { isRecording },
-                set: { isRecording = $0 }
-            ),
-            onRecord: { trigger in
-                capturedTrigger = trigger
+        let host = NSHostingView(rootView: KeyRecorderButton(
+            isRecording: Binding(get: { isRecording }, set: { isRecording = $0 }),
+            onRecord: {
+                captured = $0
                 return .rejected(.reservedFixedShortcut)
             },
             onReject: { rejections.append($0) },
             invalidRejectionDelayForTesting: 60,
-            onInvalidRejectionForTesting: {
-                invalidFeedbackCount += 1
-            }
-        )
-        let host = NSHostingView(rootView: button)
+            onInvalidRejectionForTesting: { invalidFeedbackCount += 1 }
+        ))
         host.frame = NSRect(x: 0, y: 0, width: 180, height: 32)
         host.layoutSubtreeIfNeeded()
         drainMainRunLoop()
-
         let recorder = try #require(host.firstSubview(ofType: KeyRecorderNSView.self))
         var announcements: [String] = []
         recorder.testAnnouncementHandler = { announcements.append($0) }
-        let reservedScratchpadShortcut = NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [.command, .shift],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: "j",
-            charactersIgnoringModifiers: "j",
-            isARepeat: false,
-            keyCode: 38
-        )
-        let event = try #require(reservedScratchpadShortcut)
 
-        #expect(recorder.processKeyEventForTesting(event) == nil)
+        #expect(recorder.processKeyEventForTesting(try keyDown(38, "j", [.command, .shift])) == nil)
         drainMainRunLoop()
 
-        #expect(
-            capturedTrigger
-                == KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "j", keyCode: 38)
-        )
+        #expect(captured?.configString == "shift+super+j")
+        #expect(captured?.keyCode == 38)
         #expect(invalidFeedbackCount == 1)
         #expect(isRecording)
         #expect(rejections == [.reservedFixedShortcut])
-        #expect(announcements == [KeybindRegistry.reservedFixedShortcutValidationMessage])
+        #expect(announcements == ["Reserved by YEN; kept for conflict checks."])
     }
 
-    private func drainMainRunLoop(for duration: TimeInterval = 0.02) {
-        RunLoop.main.run(until: Date().addingTimeInterval(duration))
+    private func drainMainRunLoop() {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
     }
 }
 
 private extension NSView {
     func firstSubview<T: NSView>(ofType type: T.Type) -> T? {
-        if let match = self as? T {
-            return match
-        }
-        for subview in subviews {
-            if let match = subview.firstSubview(ofType: type) {
-                return match
-            }
-        }
-        return nil
+        (self as? T) ?? subviews.lazy.compactMap { $0.firstSubview(ofType: type) }.first
     }
 }
