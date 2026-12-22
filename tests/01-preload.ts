@@ -26,8 +26,8 @@ for (const name of Object.keys(process.env)) {
 }
 
 // A test process must never write into the home directory of whoever runs the suite.
-// Measured: the real `gh`, `npm` and `go` wrote a device id, debug logs, an update check and
-// telemetry under `$HOME`. Every run of this preload gets its own scratch directory; a test
+// Measured: the real `gh` and `npm` wrote a device id, debug logs and an update check
+// under `$HOME`. Every run of this preload gets its own scratch directory; a test
 // that asserts on state still passes its own.
 // `tests/201-test-home-isolation.test.ts` proves nothing lands under `$HOME`.
 const scratch = mkdtempSync(join(tmpdir(), "yen-test-home-"));
@@ -36,10 +36,6 @@ const scratch = mkdtempSync(join(tmpdir(), "yen-test-home-"));
 // preload runs again for each file and the hook fires after that file.
 afterAll(() => rmSync(scratch, { force: true, recursive: true }));
 
-// The retired `yen ide` and `yen agents` read these; a 1.313 build on PATH still does, and
-// it must not reach the real `~/.config/yen/ide` or `~/.config/yen/agents` from a test.
-process.env.YEN_IDE_STATE_DIR = join(scratch, "ide");
-process.env.YEN_AGENTS_STATE_DIR = join(scratch, "agents");
 // The `gh` stub below is only a `PATH` entry, and `Bun.spawn` without `env` and a login
 // shell both look past it. This variable reaches every child, so a real `gh` finds no login.
 process.env.GH_CONFIG_DIR = join(scratch, "gh-config");
@@ -55,32 +51,16 @@ installToolShims(join(scratch, "bin"));
 
 // `gh` is replaced by a stub that always fails, so a test that finds `gh` on `PATH` cannot
 // reach GitHub; a test that needs `gh` puts its own fake earlier on `PATH`.
-// The Go tools keep working, but with a scratch `HOME` (its telemetry directory has no other
-// override), no toolchain or module downloads, and a build cache outside the home.
 function installToolShims(dir: string): void {
 	mkdirSync(dir);
 	writeShim(join(dir, "gh"), [
 		'echo "gh is disabled under bun test (tests/01-preload.ts); put a fake gh earlier on PATH" >&2',
 		"exit 1",
 	]);
-	for (const tool of ["go", "gofmt", "gopls"]) {
-		const real = Bun.which(tool);
-		if (!real) continue;
-		writeShim(join(dir, tool), [
-			`export HOME=${shellQuote(join(scratch, "go-home"))}`,
-			`export GOCACHE=${shellQuote(join(tmpdir(), "yen-test-go-build"))}`,
-			"export GOTOOLCHAIN=local GOPROXY=off",
-			`exec ${shellQuote(real)} "$@"`,
-		]);
-	}
 	process.env.PATH = `${dir}${delimiter}${process.env.PATH ?? ""}`;
 }
 
 function writeShim(path: string, body: string[]): void {
 	writeFileSync(path, ["#!/bin/sh", ...body, ""].join("\n"));
 	chmodSync(path, 0o755);
-}
-
-function shellQuote(value: string): string {
-	return `'${value.replaceAll("'", "'\\''")}'`;
 }
