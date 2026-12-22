@@ -354,8 +354,10 @@ if subject_present f "$HOST_PROJECT"; then
     # Check 15b: Sparkle runtime security floor (release-time tripwire).
     # The host project pins the version; this gate stops a release whose project
     # names a downgraded or unpinned updater. See scripts/lib/sparkle-runtime-floor.sh.
-    SPARKLE_FLOOR_RESULT="$(assert_sparkle_runtime_floor "$HOST_PROJECT" "$SPARKLE_RUNTIME_FLOOR" 2>&1)" \
-        || add_issue "$(printf '%s\n' "$SPARKLE_FLOOR_RESULT" | sed -n '1s/^[[:space:]]*ERROR: //p')"
+    if ! SPARKLE_FLOOR_RESULT="$(assert_sparkle_runtime_floor "$HOST_PROJECT" "$SPARKLE_RUNTIME_FLOOR" 2>&1)"; then
+        SPARKLE_FLOOR_REASON="$(sed -n '/^[[:space:]]*ERROR: /{s///p;q;}' <<< "$SPARKLE_FLOOR_RESULT")"
+        add_issue "${SPARKLE_FLOOR_REASON:-Sparkle version check failed: ${SPARKLE_FLOOR_RESULT%%$'\n'*}}"
+    fi
     # These upstream-named files are ordinary members of a synchronized root
     # group, which the project does not list, so presence is checked on disk.
     [ -f "../yen-app/inherited/macos/Sources/App/AppDelegate+Ghostty.swift" ] || add_issue "AppDelegate+Ghostty.swift missing from disk"
