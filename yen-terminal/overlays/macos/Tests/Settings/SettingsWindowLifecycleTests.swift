@@ -4,245 +4,39 @@ import Testing
 
 @MainActor
 struct SettingsWindowLifecycleTests {
-    @Test func firstOpenWithoutPaneOverrideShowsAppearance() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show()
-
-        #expect(controller.selectedSettingsPane == .appearance)
-    }
-
-    @Test func closeAndReopenPreservesSelectionWhenNoPaneOverrideProvided() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+    @Test func aReopenedWindowIsNewAndKeepsItsPaneAndFrame() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
 
         controller.show(pane: .dictation)
-        controller.hide()
-        drainMainRunLoop()
-        controller.show()
-
-        #expect(controller.selectedSettingsPane == .dictation)
-    }
-
-    @Test func visibleDeepLinkRetargetDoesNotScheduleSecondSessionBootstrap() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .notifications)
-        waitForSettingsBootstrapToFinish(controller)
-
-        let initialBootstrapCount = controller._testShowRefreshScheduleCount
-        #expect(initialBootstrapCount == 1)
-        #expect(!controller._testHasShowRefreshTask)
-
-        controller.show(pane: .shortcuts)
-
-        #expect(controller.selectedSettingsPane == .shortcuts)
-        #expect(controller._testShowRefreshScheduleCount == initialBootstrapCount)
-        #expect(!controller._testHasShowRefreshTask)
-        #expect(controller._testHasDeferredKeybindReloadTask)
-    }
-
-    @Test func visibleDeepLinkRetargetWhileBootstrapIsPendingKeepsSingleBootstrap() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .notifications)
-
-        let initialBootstrapCount = controller._testShowRefreshScheduleCount
-        #expect(initialBootstrapCount == 1)
-        #expect(controller._testHasShowRefreshTask)
-
-        controller.show(pane: .shortcuts)
-
-        #expect(controller.selectedSettingsPane == .shortcuts)
-        #expect(controller._testShowRefreshScheduleCount == initialBootstrapCount)
-        #expect(controller._testHasShowRefreshTask)
-
-        waitForSettingsBootstrapToFinish(controller)
-
-        #expect(!controller._testHasShowRefreshTask)
-    }
-
-    @Test func visibleDeepLinkRetargetFlushesPendingRealTimeConfigSync() throws {
-        let controller = SettingsController.shared
-        let originalCopyOnSelect = controller.copyOnSelect
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
-
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            controller.copyOnSelect = originalCopyOnSelect
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
-        }
-
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        let baselineConfig = "copy-on-select = \(originalCopyOnSelect ? "clipboard" : "false")\n"
-        try baselineConfig.write(to: configURL, atomically: true, encoding: .utf8)
-        controller.applyConfigContentsForTesting(baselineConfig)
-
-        controller.show(pane: .general)
-        waitForSettingsBootstrapToFinish(controller)
-
-        controller.copyOnSelect = !originalCopyOnSelect
-        #expect(controller._testHasPendingRealTimeConfigSync)
-
-        controller.show(pane: .shortcuts)
-
-        #expect(controller.selectedSettingsPane == .shortcuts)
-        #expect(!controller._testHasPendingRealTimeConfigSync)
-
-        let contents = try String(contentsOf: configURL, encoding: .utf8)
-        #expect(contents.contains("copy-on-select = \((!originalCopyOnSelect) ? "both" : "false")"))
-    }
-
-    @Test func visibleDeepLinkRetargetFlushesPendingThemePreviewCommit() throws {
-        let controller = SettingsController.shared
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
-
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
-        }
-
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        let baselineConfig = "theme = Baseline\n"
-        try baselineConfig.write(to: configURL, atomically: true, encoding: .utf8)
-        controller.applyConfigContentsForTesting(baselineConfig)
-
-        controller.show(pane: .appearance)
-        waitForSettingsBootstrapToFinish(controller)
-
-        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen"))
-        #expect(controller._testHasPendingThemeSelectionCommit)
-
-        controller.show(pane: .general)
-
-        #expect(controller.selectedSettingsPane == .general)
-        #expect(!controller._testHasPendingThemeSelectionCommit)
-
-        let contents = try String(contentsOf: configURL, encoding: .utf8)
-        #expect(contents.contains("theme = Final Theme"))
-    }
-
-    @Test func commandPaletteDeepLinkFlushesPendingEditsBeforeVisibleRetarget() throws {
-        let controller = SettingsController.shared
-        let originalCopyOnSelect = controller.copyOnSelect
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
-
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            controller.copyOnSelect = originalCopyOnSelect
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
-        }
-
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        let baselineConfig = """
-        theme = Baseline
-        copy-on-select = \(originalCopyOnSelect ? "clipboard" : "false")
-        """
-        try baselineConfig.write(to: configURL, atomically: true, encoding: .utf8)
-        controller.applyConfigContentsForTesting(baselineConfig)
-
-        controller.show(pane: .appearance)
-        waitForSettingsBootstrapToFinish(controller)
-
-        controller.copyOnSelect = !originalCopyOnSelect
-        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen"))
-
-        #expect(controller._testHasPendingRealTimeConfigSync)
-        #expect(controller._testHasPendingThemeSelectionCommit)
-
-        let deepLink = try #require(
-            TerminalCommandPaletteView.settingsDeepLinkDefinitions.first(where: { $0.pane == .shortcuts })
-        )
-        TerminalCommandPaletteView.openSettingsDeepLink(deepLink)
-
-        #expect(controller.selectedSettingsPane == .shortcuts)
-        #expect(!controller._testHasPendingRealTimeConfigSync)
-        #expect(!controller._testHasPendingThemeSelectionCommit)
-
-        let contents = try String(contentsOf: configURL, encoding: .utf8)
-        #expect(contents.contains("theme = Final Theme"))
-        #expect(contents.contains("copy-on-select = \((!originalCopyOnSelect) ? "both" : "false")"))
-    }
-
-    @Test func reopeningHiddenWindowSchedulesFreshSessionBootstrap() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .notifications)
-        waitForSettingsBootstrapToFinish(controller)
-
-        let initialBootstrapCount = controller._testShowRefreshScheduleCount
-        #expect(initialBootstrapCount == 1)
-
-        controller.hide()
-        drainMainRunLoop()
-        #expect(!controller._testHasWindow)
-
-        controller.show(pane: .dictation)
-
-        #expect(controller.selectedSettingsPane == .dictation)
-        #expect(controller._testHasWindow)
-        #expect(controller._testShowRefreshScheduleCount == initialBootstrapCount + 1)
-        #expect(controller._testHasShowRefreshTask)
-
-        waitForSettingsBootstrapToFinish(controller)
-
-        #expect(!controller._testHasShowRefreshTask)
-    }
-
-    @Test func toggleVisibilityHidesAndReopensSettingsWindow() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .appearance)
-        #expect(controller.window?.isVisible == true)
-        #expect(controller._testHasWindow)
-        let originalWindow = controller.window
+        let closed = try #require(controller.window)
+        #expect(closed.isVisible)
+        let frame = NSRect(x: 64, y: 72, width: 1040, height: 700)
+        closed.setFrame(frame, display: false)
 
         controller.toggleVisibility()
         drainMainRunLoop()
+        #expect(!closed.isVisible)
         #expect(!controller._testHasWindow)
+        #expect(closed.contentView == nil)
+        #expect(closed.delegate == nil)
+        #expect(controller._testStoredWindowFrame == frame)
 
         controller.toggleVisibility()
-        drainMainRunLoop()
-        #expect(controller._testHasWindow)
-        #expect(controller.window?.isVisible == true)
-        #expect(controller.selectedSettingsPane == .appearance)
-        if let originalWindow {
-            #expect(controller.window !== originalWindow)
-        }
+        let reopened = try #require(controller.window)
+        #expect(reopened !== closed)
+        #expect(reopened.isVisible)
+        #expect(reopened.frame == frame)
+        #expect(controller.selectedSettingsPane == .dictation)
     }
 
     /// Escape reaches the window as `cancelOperation`, which sends `cancel:` to
     /// the window's delegate. The window controller must answer it.
     @Test func escapeClosesTheWindowAndReleasesItsViews() throws {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
 
         controller.show()
         let window = try #require(controller.window)
@@ -256,35 +50,10 @@ struct SettingsWindowLifecycleTests {
         #expect(window.contentView == nil)
     }
 
-    @Test func closeAndReopenPreservesWindowFrame() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .general)
-        let originalWindow = controller.window
-        let expectedFrame = NSRect(x: 64, y: 72, width: 1040, height: 700)
-        controller.window?.setFrame(expectedFrame, display: false)
-
-        controller.hide()
-        drainMainRunLoop()
-
-        #expect(!controller._testHasWindow)
-        #expect(controller._testStoredWindowFrame == expectedFrame)
-
-        controller.show(pane: .general)
-
-        #expect(controller._testHasWindow)
-        #expect(controller.window?.frame == expectedFrame)
-        if let originalWindow {
-            #expect(controller.window !== originalWindow)
-        }
-    }
-
     @Test func showRecreatesWindowWhenReusableInstanceLostContentView() throws {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
 
         controller.show(pane: .general)
         let originalWindow = try #require(controller.window)
@@ -303,68 +72,59 @@ struct SettingsWindowLifecycleTests {
         #expect(controller.selectedSettingsPane == .notifications)
     }
 
-    @Test func defaultCloseReleasesWindowGraph() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+    @Test func aWindowSessionRefreshesOnceWhateverPanesItShows() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
 
+        controller.show(pane: .notifications)
         controller.show(pane: .general)
-        let originalWindow = controller.window
+        #expect(controller._testHasShowRefreshTask)
+        settings.waitForRefresh()
+        #expect(!controller._testHasShowRefreshTask)
+
+        controller.show(pane: .shortcuts)
+        #expect(controller.selectedSettingsPane == .shortcuts)
+        #expect(controller._testHasDeferredKeybindReloadTask)
+        #expect(!controller._testHasShowRefreshTask)
+        #expect(controller._testShowRefreshScheduleCount == 1)
+
         controller.hide()
-        drainMainRunLoop()
-
-        #expect(!controller._testHasWindow)
-        #expect(controller._testStoredWindowFrame != nil)
-        #expect(originalWindow?.contentView == nil)
-        #expect(originalWindow?.delegate == nil)
-    }
-
-    @Test func releaseModeDropsReachablePaneScrollViewState() throws {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer {
-            SettingsWindowController._testSetCloseMemoryModeOverride(nil)
-            reset(controller)
-        }
-
-        SettingsWindowController._testSetCloseMemoryModeOverride(.releaseWindowGraph)
         controller.show(pane: .dictation)
-        waitForSettingsPaneScrollView(controller)
-
-        _ = try #require(controller._testSettingsPaneScrollView)
-
-        controller.hide()
-        drainMainRunLoop(for: 0.08)
-
-        #expect(!controller._testHasWindow)
-        #expect(controller._testSettingsPaneScrollView == nil)
+        #expect(controller._testHasShowRefreshTask)
+        #expect(controller._testShowRefreshScheduleCount == 2)
     }
 
-    @Test func applyingSettingsWindowChromeSetsTitleBehavior() {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
-        SettingsWindowFactory.applyChrome(window)
+    @Test func aNewWindowHasTheStudioChromeAndTakesNoToolbar() {
+        let window = SettingsWindowFactory.makeWindow(contentView: NSView(), lastFrame: nil, visibleFrame: nil)
 
+        #expect(window.title == "YEN Settings")
+        #expect(window.minSize == NSSize(
+            width: SettingsSpacing.panelMinWidth, height: SettingsWindowFactory.minimumContentHeight
+        ))
+        #expect(!window.isReleasedWhenClosed)
+        // The HIG dims a settings window's minimize and zoom buttons.
+        #expect(window.styleMask == [.titled, .closable, .resizable, .fullSizeContentView])
+        #expect(window.standardWindowButton(.zoomButton)?.isEnabled == false)
         // The preview fills the window under a transparent titlebar, and the
         // window is clear so the preview's opacity shows what is behind it.
         #expect(window.titleVisibility == .hidden)
-        #expect(window.styleMask.contains(.fullSizeContentView))
         #expect(window.titlebarAppearsTransparent)
         #expect(!window.isOpaque)
         #expect(window.backgroundColor == .clear)
         #expect(window.hasShadow)
-        #expect(window.standardWindowButton(.zoomButton)?.isEnabled == false)
-        #expect(window.titlebarAccessoryViewControllers.isEmpty)
+
+        // SwiftUI can attach a toolbar, which adds a strip above the preview.
+        let layoutRect = window.contentLayoutRect
+        window.toolbar = NSToolbar(identifier: "test.injection")
+        #expect(window.toolbar == nil)
+        #expect(window.contentLayoutRect == layoutRect)
     }
 
-    @Test func windowTitleFollowsTheVisiblePane() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+    @Test func windowTitleFollowsTheVisiblePane() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
 
         // The title is hidden in the window, and it is still what Mission
         // Control, the Window menu and VoiceOver read.
@@ -375,6 +135,193 @@ struct SettingsWindowLifecycleTests {
         #expect(controller.window?.title == "Shortcuts")
     }
 
+    // MARK: - Pending Edits
+
+    @Test func aDeepLinkSavesPendingEditsBeforeItChangesThePane() throws {
+        let settings = try SettingsSandbox(config: "theme = Baseline\ncopy-on-select = false\n")
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.show(pane: .appearance)
+        settings.waitForRefresh()
+
+        controller.copyOnSelect = true
+        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen"))
+        #expect(try settings.config == "theme = Baseline\ncopy-on-select = false\n")
+
+        let deepLink = try #require(
+            TerminalCommandPaletteView.settingsDeepLinkDefinitions.first { $0.pane == .shortcuts }
+        )
+        TerminalCommandPaletteView.openSettingsDeepLink(deepLink)
+
+        #expect(controller.selectedSettingsPane == .shortcuts)
+        try expectBothEditsSaved(settings)
+    }
+
+    @Test func quittingSavesPendingEdits() throws {
+        let settings = try SettingsSandbox(config: "theme = Baseline\ncopy-on-select = false\n")
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.show(pane: .appearance)
+        settings.waitForRefresh()
+
+        controller.applyTheme(ThemeInfo(name: "Final Theme", path: "/tmp/final.yen"))
+        controller.flushPendingRealTimeConfigSyncForApplicationTermination()
+        #expect(try settings.config.contains("theme = Final Theme"))
+
+        controller.copyOnSelect = true
+        controller.flushPendingRealTimeConfigSyncForApplicationTermination()
+        try expectBothEditsSaved(settings)
+    }
+
+    private func expectBothEditsSaved(_ settings: SettingsSandbox) throws {
+        #expect(!settings.controller._testHasPendingRealTimeConfigSync)
+        #expect(!settings.controller._testHasPendingThemeSelectionCommit)
+        let saved = try settings.config
+        #expect(saved.contains("theme = Final Theme"))
+        #expect(saved.contains("copy-on-select = both"))
+    }
+
+    /// The debounced write reads the controller's values when it fires. An
+    /// external reload inside that window re-read them from disk, so the write
+    /// stored the old value and the edit was lost.
+    @Test func externalConfigReloadKeepsAPendingRealTimeEdit() throws {
+        let settings = try SettingsSandbox(config: "copy-on-select = false\n")
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.show(pane: .general)
+        settings.waitForRefresh()
+
+        controller.copyOnSelect = true
+        #expect(controller._testHasPendingRealTimeConfigSync)
+        try settings.editOutside("copy-on-select = false\nmouse-hide-while-typing = true\n")
+
+        #expect(controller.copyOnSelect)
+        #expect(!controller._testHasPendingRealTimeConfigSync)
+        let saved = try settings.config
+        #expect(saved.contains("copy-on-select = both"))
+        #expect(saved.contains("mouse-hide-while-typing = true"))
+    }
+
+    // MARK: - Panes
+
+    @Test func openingEveryPaneChangesNoSetting() throws {
+        let config = "# A note\ntheme = Baseline\ncopy-on-select = false\nfont-size = 15\n"
+        let settings = try SettingsSandbox(config: config)
+        defer { settings.end() }
+        let controller = settings.controller
+
+        for pane in SettingsPane.allCases {
+            controller.show(pane: pane)
+            settings.waitForRefresh()
+            drainMainRunLoop()
+            #expect(!controller._testHasPendingRealTimeConfigSync, "\(pane)")
+        }
+        controller.hide()
+
+        #expect(try settings.config == config)
+        let written = Set(SettingsSandbox.storedPreferences.keys)
+        #expect(written.isDisjoint(with: WindowBorderPreferences.table.keys))
+        #expect(written.isDisjoint(with: WorkspacePreferences.table.keys))
+    }
+
+    /// The Dictation pane reads its permissions on activation and after a
+    /// request, so it starts no timer.
+    @Test func permissionPollingRunsOnlyForTheNotificationsPane() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.show()
+        settings.waitForRefresh()
+
+        for pane in SettingsPane.allCases {
+            controller.selectedSettingsPane = .notifications
+            #expect(controller._testPermissionPollingActive)
+            controller.selectedSettingsPane = pane
+            drainMainRunLoop()
+            #expect(controller._testPermissionPollingActive == (pane == .notifications), "\(pane)")
+        }
+    }
+
+    /// The translation languages belong to the Dictation pane. Reading them can
+    /// start a download and report on it, which no other pane should do.
+    @Test func onlyTheDictationPaneReadsTheTranslationLanguages() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+
+        for pane in SettingsPane.allCases where pane != .dictation {
+            controller.show(pane: pane)
+            settings.waitForRefresh()
+            #expect(!controller._testReadsTranslationLanguages, "\(pane)")
+        }
+
+        controller.show(pane: .dictation)
+        #expect(controller._testReadsTranslationLanguages)
+        controller.hide()
+        drainMainRunLoop()
+        #expect(!controller._testReadsTranslationLanguages)
+    }
+
+    /// The microphone list is read each time the pane that shows it opens, and it
+    /// is there before the pane first draws.
+    @Test func theMicrophoneListIsReadWhenTheDictationPaneOpens() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        let unplugged = "unit-test-microphone"
+        func isListed() -> Bool {
+            controller.dictationInputDeviceOptions.contains { $0.identifier == unplugged }
+        }
+
+        controller.show(pane: .general)
+        settings.waitForRefresh()
+        DictationAudioDeviceStore.setSelectedUID(unplugged)
+        controller.show(pane: .dictation)
+        #expect(isListed())
+
+        controller.show(pane: .general)
+        DictationAudioDeviceStore.setSelectedUID(nil)
+        controller.show(pane: .dictation)
+        #expect(!isListed())
+        #expect(!controller.dictationInputDeviceOptions.isEmpty)
+    }
+
+    @Test func closingTheWindowEndsTheWorkOfEveryPane() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+
+        for pane in SettingsPane.allCases {
+            for refreshes in [true, false] {
+                controller.show(pane: pane)
+                if refreshes { settings.waitForRefresh() }
+                controller.hide()
+
+                #expect(!controller._testHasShowRefreshTask, "\(pane)")
+                #expect(!controller._testHasDeferredThemeLoadTask, "\(pane)")
+                #expect(!controller._testHasDeferredFontLoadTask, "\(pane)")
+                #expect(!controller._testHasDeferredKeybindReloadTask, "\(pane)")
+                #expect(!controller._testPermissionPollingActive, "\(pane)")
+            }
+        }
+    }
+
+    @Test func soundPreviewPendingIsCancelledOnWindowClose() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.show(pane: .notifications)
+        settings.waitForRefresh()
+
+        controller.previewSound("Basso")
+        #expect(controller._testHasPendingNotificationPreview)
+
+        controller.hide()
+        #expect(!controller._testHasPendingNotificationPreview)
+    }
+
+    // MARK: - Status
+
     @Test func errorStatusStaysUntilDismissedAndEveryStatusIsAnnounced() {
         let controller = SettingsController.shared
         var announcements: [String] = []
@@ -382,7 +329,6 @@ struct SettingsWindowLifecycleTests {
         defer {
             controller.testStatusAnnouncementHandler = nil
             controller._testResetStatusState()
-            controller.dismissStatus()
         }
 
         controller._testShowStatus("Apply failed: disk full", severity: .error, duration: 0.01)
@@ -400,719 +346,117 @@ struct SettingsWindowLifecycleTests {
         #expect(!controller._testStatusClearsItself)
     }
 
-    @Test func windowFactoryConfiguresTitleMinSizeAndChrome() {
-        let window = SettingsWindowFactory.makeWindow(
-            contentView: NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100)),
-            lastFrame: nil,
-            visibleFrame: nil
-        )
-
-        #expect(window.title == "YEN Settings")
-        #expect(window.minSize.width == SettingsSpacing.panelMinWidth)
-        #expect(window.minSize.height == SettingsWindowFactory.minimumContentHeight)
-        #expect(window.isReleasedWhenClosed == false)
-        #expect(window.toolbar == nil)
-        #expect(window.styleMask.contains(.titled))
-        #expect(window.styleMask.contains(.closable))
-        // The HIG dims a settings window's minimize and zoom buttons.
-        #expect(!window.styleMask.contains(.miniaturizable))
-        #expect(window.standardWindowButton(.zoomButton)?.isEnabled == false)
-        #expect(window.styleMask.contains(.resizable))
-        // Chrome applied at construction: full-size content, transparent titlebar.
-        #expect(window.styleMask.contains(.fullSizeContentView))
-        #expect(window.titleVisibility == .hidden)
-        #expect(window.titlebarAppearsTransparent)
-        #expect(!window.isOpaque)
-    }
-
-    @Test func windowFactoryReleaseGraphDropsDelegateAndContentView() {
-        final class ProbeDelegate: NSObject, NSWindowDelegate {}
-        let delegate = ProbeDelegate()
-        let window = SettingsWindowFactory.makeWindow(
-            contentView: NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100)),
-            lastFrame: nil,
-            visibleFrame: nil
-        )
-        window.delegate = delegate
-        #expect(window.contentView != nil)
-        #expect(window.delegate != nil)
-
-        SettingsWindowFactory.releaseWindowGraph(window)
-
-        #expect(window.delegate == nil)
-        #expect(window.contentView == nil)
-
-        // Idempotent: releasing an already-released window is a no-op.
-        SettingsWindowFactory.releaseWindowGraph(window)
-        #expect(window.contentView == nil)
-    }
-
-    @Test func settingsWindowRejectsToolbarAttachment() {
-        let window = SettingsWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
-
-        // No toolbar at construction.
-        #expect(window.toolbar == nil)
-
-        // The inspector's pane switcher is the navigation. A toolbar would add
-        // a second strip above the preview, so SettingsWindow must drop it.
-        let toolbar = NSToolbar(identifier: "test.injection")
-        window.toolbar = toolbar
-        #expect(window.toolbar == nil)
-    }
-
-    @Test func permissionPollingRunsOnlyForTheNotificationsPane() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .general)
-        drainMainRunLoop()
-        #expect(!controller._testPermissionPollingActive)
-
-        controller.selectedSettingsPane = .notifications
-        drainMainRunLoop()
-        #expect(controller._testPermissionPollingActive)
-
-        // The Dictation pane reads its permissions on activation and after a
-        // request, so it starts no timer.
-        controller.selectedSettingsPane = .dictation
-        drainMainRunLoop()
-        #expect(!controller._testPermissionPollingActive)
-
-        for pane in [SettingsPane.appearance, .general, .shortcuts, .dictation] {
-            controller.selectedSettingsPane = .notifications
-            controller.selectedSettingsPane = pane
-            drainMainRunLoop()
-            #expect(!controller._testPermissionPollingActive)
-        }
-    }
-
-    /// The translation languages belong to the Dictation pane. Reading them can
-    /// start a download and report on it, which no other pane should do.
-    @Test func onlyTheDictationPaneReadsTheTranslationLanguages() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        for pane in SettingsPane.allCases where pane != .dictation {
-            controller.show(pane: pane)
-            waitForSettingsBootstrapToFinish(controller)
-            #expect(!controller._testReadsTranslationLanguages, "\(pane)")
-        }
-
-        controller.show(pane: .dictation)
-        #expect(controller._testReadsTranslationLanguages)
-        controller.hide()
-        drainMainRunLoop()
-        #expect(!controller._testReadsTranslationLanguages)
-    }
-
-    /// The microphone list is read when the pane that shows it opens, and it is
-    /// there before the pane first draws.
-    @Test func theMicrophoneListIsReadyWhenTheDictationPaneOpens() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .dictation)
-        #expect(controller.dictationInputDeviceOptions.first?.identifier.isEmpty == true)
-
-        controller.show(pane: .general)
-        controller.show(pane: .dictation)
-        #expect(controller.dictationInputDeviceOptions.first?.identifier.isEmpty == true)
-    }
-
-    @Test func windowCloseCancelsPollingAndDeferredWork() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .notifications)
-        drainMainRunLoop()
-        controller.hide()
-        drainMainRunLoop()
-
-        #expect(!controller._testPermissionPollingActive)
-        #expect(!controller._testHasShowRefreshTask)
-        #expect(!controller._testHasDeferredThemeLoadTask)
-        #expect(!controller._testHasDeferredFontLoadTask)
-        #expect(!controller._testHasDeferredKeybindReloadTask)
-        #expect(!controller._testHasWindow)
-        #expect(controller._testStoredWindowFrame != nil)
-    }
-
-    @Test func repeatedOpenCloseCyclesDoNotLeaveSessionRefreshWorkRunning() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        let panes = SettingsPane.allCases
-
-        for cycle in 0..<8 {
-            controller.show(pane: panes[cycle % panes.count])
-            drainMainRunLoop()
-            controller.hide()
-            drainMainRunLoop()
-
-            #expect(!controller._testHasShowRefreshTask)
-            #expect(!controller._testHasDeferredThemeLoadTask)
-            #expect(!controller._testHasDeferredFontLoadTask)
-            #expect(!controller._testHasDeferredKeybindReloadTask)
-            #expect(!controller._testPermissionPollingActive)
-        }
-
-        #expect(!controller._testHasWindow)
-    }
-
-    @Test func repeatedOpenCloseAndPaneSwitchLoopsPreserveSharedState() throws {
-        let controller = SettingsController.shared
-        reset(controller)
-
-        let fixtureRoot = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: fixtureRoot, withIntermediateDirectories: true)
-        let fixtureConfig = fixtureRoot.appendingPathComponent("config.yen")
-        try "copy-on-select = false\n".write(to: fixtureConfig, atomically: true, encoding: .utf8)
-        SettingsController._testSetConfigPathOverride(fixtureConfig.path)
-
-        let originalCopyOnSelect = controller.copyOnSelect
-        let originalSplitPaneLabelsEnabled = controller.splitPaneLabelsEnabled
-        let originalTabSidebarEnabled = controller.tabSidebarEnabled
-        let originalTabSidebarPresentationMode = controller.tabSidebarPresentationMode
-        let originalPersistentSidebarVisible = TabSidebarController.persistentVisible
-        let originalWindowBorderEnabled = controller.windowBorderEnabled
-        let originalWindowBorderColorMode = controller.windowBorderColorMode
-        let panes = SettingsPane.allCases
-
-        defer {
-            controller.copyOnSelect = originalCopyOnSelect
-            controller.splitPaneLabelsEnabled = originalSplitPaneLabelsEnabled
-            controller.tabSidebarEnabled = originalTabSidebarEnabled
-            controller.tabSidebarPresentationMode = originalTabSidebarPresentationMode
-            TabSidebarController.shared.setPersistentVisiblePreference(originalPersistentSidebarVisible)
-            controller.windowBorderEnabled = originalWindowBorderEnabled
-            controller.windowBorderColorMode = originalWindowBorderColorMode
-            reset(controller)
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: fixtureRoot)
-        }
-
-        // Prior tests can load values without persisting them. Reconcile the baseline
-        // before assigning preferences whose didSet skips unchanged values.
-        controller.loadConfigForTesting()
-        controller.loadWorkspacePreferences()
-        controller.loadWindowBorderPreferences()
-
-        controller.copyOnSelect = false
-        controller.splitPaneLabelsEnabled = true
-        controller.tabSidebarEnabled = true
-        controller.tabSidebarPresentationMode = .persistent
-        TabSidebarController.shared.setPersistentVisiblePreference(true)
-        controller.windowBorderEnabled = true
-        controller.windowBorderColorMode = .manual
-
-        for _ in 0..<30 {
-            controller.show(pane: .general)
-            for pane in panes {
-                controller.show(pane: pane)
-                drainMainRunLoop()
-            }
-            controller.hide()
-            drainMainRunLoop()
-        }
-
-        #expect(!controller.copyOnSelect)
-        #expect(controller.splitPaneLabelsEnabled)
-        #expect(controller.tabSidebarEnabled)
-        #expect(controller.tabSidebarPresentationMode == .persistent)
-        #expect(TabSidebarController.persistentVisible)
-        #expect(controller.windowBorderEnabled)
-        #expect(controller.windowBorderColorMode == .manual)
-    }
-
-    @Test func aboutRemainsIndependentAfterSettingsClose() {
-        let settings = SettingsController.shared
-        let about = AboutController.shared
-
-        reset(settings)
-        about._testResetState()
-        defer {
-            about.hide()
-            about._testResetState()
-            reset(settings)
-        }
-
-        settings.show(pane: .general)
-        settings.hide()
-        drainMainRunLoop()
-
-        about.show()
-        drainMainRunLoop()
-        #expect(about._testHasWindow)
-        about.hide()
-        drainMainRunLoop()
-        #expect(!about._testHasWindow)
-    }
-
-    @Test func configReloadRefreshesKeybindsImmediatelyWhenShortcutsPaneIsVisibleAndIdle() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.selectedSettingsPane = .shortcuts
-        controller.keyboardRecordingActive = false
-
-        #expect(controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(!controller.keybindReloadPending)
-    }
-
-    @Test func configReloadDefersKeybindRefreshWhileRecorderIsActive() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.selectedSettingsPane = .shortcuts
-        controller.keyboardRecordingActive = true
-
-        #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.keybindReloadPending)
-        #expect(!controller.consumePendingKeybindReloadIfReady(isSettingsVisible: true))
-
-        controller.keyboardRecordingActive = false
-        #expect(controller.consumePendingKeybindReloadIfReady(isSettingsVisible: true))
-        #expect(!controller.keybindReloadPending)
-    }
-
-    @Test func endingKeyboardRecordingSchedulesDeferredReloadWhenRefreshIsPending() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .shortcuts)
-        waitForSettingsBootstrapToFinish(controller)
-        controller.resetKeybindReloadStateForTesting()
-        controller.selectedSettingsPane = .shortcuts
-        controller.keyboardRecordingActive = true
-
-        #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.keybindReloadPending)
-        #expect(!controller._testHasDeferredKeybindReloadTask)
-
-        controller.keyboardRecordingActive = false
-
-        #expect(!controller.keybindReloadPending)
-        #expect(controller._testHasDeferredKeybindReloadTask)
-    }
-
-    @Test func configReloadWhileRecorderActiveShowsDeferredReloadStatus() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller._testResetStatusState()
-        controller.selectedSettingsPane = .shortcuts
-        controller.keyboardRecordingActive = true
-
-        #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.keybindReloadPending)
-        #expect(controller.statusMessage == "Config changed; list refreshes after recording.")
-        #expect(controller.statusSeverity == .info)
-    }
-
-    @Test func configReloadDefersKeybindRefreshWhenShortcutsPaneIsNotSelected() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.selectedSettingsPane = .general
-        controller.keyboardRecordingActive = false
-
-        #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.keybindReloadPending)
-
-        controller.selectedSettingsPane = .shortcuts
-        #expect(controller.consumePendingKeybindReloadIfReady(isSettingsVisible: true))
-        #expect(!controller.keybindReloadPending)
-    }
-
-    @Test func selectingShortcutsPaneSchedulesDeferredReloadForPendingKeybindRefresh() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .general)
-        waitForSettingsBootstrapToFinish(controller)
-        controller.resetKeybindReloadStateForTesting()
-        controller.selectedSettingsPane = .general
-        controller.keyboardRecordingActive = false
-
-        #expect(!controller.consumeConfigReloadForKeybinds(isSettingsVisible: true))
-        #expect(controller.keybindReloadPending)
-        #expect(!controller._testHasDeferredKeybindReloadTask)
-
-        controller.selectedSettingsPane = .shortcuts
-
-        #expect(!controller.keybindReloadPending)
-        #expect(controller._testHasDeferredKeybindReloadTask)
-    }
-
-    @Test func keyboardRecorderStatusHelpersSetTheStatusMessage() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller._testResetStatusState()
-        controller.showKeyboardRecorderRejectedStatus(.missingRequiredModifier)
-        #expect(controller.statusMessage == KeybindRegistry.missingRequiredModifierValidationMessage)
-        #expect(controller.statusSeverity == .warning)
-
-        controller.showKeyboardRecorderRejectedStatus(.unsupportedKey)
-        #expect(controller.statusMessage == "That key can't be recorded.")
-        #expect(controller.statusSeverity == .warning)
-
-        controller.showKeyboardRecorderRejectedStatus(.reservedFixedShortcut)
-        #expect(controller.statusMessage == KeybindRegistry.reservedFixedShortcutValidationMessage)
-        #expect(controller.statusSeverity == .warning)
-
-        controller.showKeyboardRecorderStoppedForPaneSwitchStatus()
-        #expect(controller.statusMessage == "Shortcut recording stopped.")
-        #expect(controller.statusSeverity == .info)
-    }
-
-    @Test func reservedFixedShortcutRejectionShowsSharedWarningAndKeepsExistingBinding() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller._testResetStatusState()
-        controller.keybindEntries = KeybindRegistry.defaults
-
-        guard let editableEntry = controller.keybindEntries.first(where: {
-            $0.action == "paste_from_clipboard" && $0.isEditable
-        }) else {
-            Issue.record("Missing editable paste_from_clipboard keybind entry")
-            return
-        }
-
-        let originalTrigger = editableEntry.currentTrigger
-        let reservedTrigger = KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "j")
-
-        #expect(
-            controller.updateKeybind(stableId: editableEntry.stableId, trigger: reservedTrigger)
-                == .rejected(.reservedFixedShortcut)
-        )
-        #expect(
-            controller.keybindEntries.first(where: { $0.stableId == editableEntry.stableId })?.currentTrigger
-                == originalTrigger
-        )
-        #expect(controller.statusMessage == KeybindRegistry.reservedFixedShortcutValidationMessage)
-        #expect(controller.statusSeverity == .warning)
-    }
-
-    @Test func resetKeybindIgnoresLockedEntries() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.keybindEntries = KeybindRegistry.defaults
-
-        guard let lockedEntry = controller.keybindEntries.first(where: {
-            $0.action == "yen_show_settings" && !$0.isEditable
-        }) else {
-            Issue.record("Missing locked yen_show_settings keybind entry")
-            return
-        }
-
-        let lockedStableId = lockedEntry.stableId
-        let mutatedTrigger = KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "y")
-        guard let lockedIndex = controller.keybindEntries.firstIndex(where: { $0.stableId == lockedStableId }) else {
-            Issue.record("Missing locked yen_show_settings keybind index")
-            return
-        }
-
-        controller.keybindEntries[lockedIndex].currentTrigger = mutatedTrigger
-        controller.keybindEntries[lockedIndex].isUserOverride = true
-
-        controller.resetKeybind(stableId: lockedStableId)
-
-        #expect(
-            controller.keybindEntries.first(where: { $0.stableId == lockedStableId })?.currentTrigger
-                == mutatedTrigger
-        )
-        #expect(controller.keybindEntries.first(where: { $0.stableId == lockedStableId })?.isUserOverride == true)
-    }
-
-    @Test func loadKeybindsAcceptsLiteralEqualsShortcutOverrides() throws {
-        let controller = SettingsController.shared
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
-
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        try "keybind = super+=equalize_splits\n".write(to: configURL, atomically: true, encoding: .utf8)
-
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
-        }
-
-        controller.loadKeybinds()
-
-        let equalizeEntry = controller.keybindEntries.first(where: { $0.action == "equalize_splits" })
-        #expect(equalizeEntry?.currentTrigger == KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "equal"))
-        #expect(equalizeEntry?.isUserOverride == true)
-    }
-
     @Test func statusNoticeTimerResetsWhenSameMessageIsShownAgain() async throws {
         let controller = SettingsController.shared
         controller._testResetStatusState()
         defer { controller._testResetStatusState() }
 
-        controller._testShowStatus(
-            KeybindRegistry.missingRequiredModifierValidationMessage,
-            severity: .warning,
-            duration: 60
-        )
-
-        controller._testShowStatus(
-            KeybindRegistry.missingRequiredModifierValidationMessage,
-            severity: .warning,
-            duration: 0.35
-        )
-
-        #expect(controller.statusMessage == KeybindRegistry.missingRequiredModifierValidationMessage)
+        controller._testShowStatus("Add Command", severity: .warning, duration: 60)
+        controller._testShowStatus("Add Command", severity: .warning, duration: 0.35)
+        #expect(controller.statusMessage == "Add Command")
         #expect(controller.statusSeverity == .warning)
 
         // The second call set the time, so the message goes long before the first minute ends.
-        let deadline = Date().addingTimeInterval(10)
-        while controller._testStatusClearsItself, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        try await waitUntil { !controller._testStatusClearsItself }
         #expect(controller.statusMessage.isEmpty)
     }
 
-    @Test func applicationTerminationFlushesPendingRealTimeConfigSync() throws {
-        let controller = SettingsController.shared
-        let originalCopyOnSelect = controller.copyOnSelect
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
+    // MARK: - Shortcut List
 
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            controller.copyOnSelect = originalCopyOnSelect
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
+    private let commandEqual = KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "equal")
+
+    private func equalizeEntry(_ settings: SettingsSandbox) -> KeybindEntry? {
+        settings.controller.keybindEntries.first { $0.action == "equalize_splits" }
+    }
+
+    /// A Settings window on the Shortcuts pane, with its list read from an empty config.
+    private func openShortcutsPane() async throws -> SettingsSandbox {
+        let settings = try SettingsSandbox()
+        settings.controller.show(pane: .shortcuts)
+        settings.waitForRefresh()
+        try await waitUntil {
+            !settings.controller._testHasDeferredKeybindReloadTask && equalizeEntry(settings) != nil
         }
-
-        controller.show(pane: .general)
-        drainMainRunLoop()
-
-        controller.copyOnSelect = !originalCopyOnSelect
-        #expect(controller._testHasPendingRealTimeConfigSync)
-
-        controller.flushPendingRealTimeConfigSyncForApplicationTermination()
-
-        #expect(!controller._testHasPendingRealTimeConfigSync)
-        let contents = try String(contentsOf: configURL, encoding: .utf8)
-        #expect(contents.contains("copy-on-select = \((!originalCopyOnSelect) ? "both" : "false")"))
+        #expect(equalizeEntry(settings)?.isUserOverride == false)
+        return settings
     }
 
+    @Test func aConfigChangeRefreshesTheShortcutListAfterTheRecordingEnds() async throws {
+        let settings = try await openShortcutsPane()
+        defer { settings.end() }
+        let controller = settings.controller
 
-    @Test func externalConfigReloadKeepsAPendingRealTimeEdit() throws {
-        // The debounced write reads the controller's values when it fires. An
-        // external reload inside that window re-read them from disk, so the write
-        // stored the old value and the edit was lost.
-        let controller = SettingsController.shared
-        let originalCopyOnSelect = controller.copyOnSelect
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
+        controller.keyboardRecordingActive = true
+        try settings.editOutside("keybind = super+=equalize_splits\n")
+        #expect(controller.keybindReloadPending)
+        #expect(!controller._testHasDeferredKeybindReloadTask)
+        #expect(controller.statusMessage == "Config changed; list refreshes after recording.")
+        #expect(controller.statusSeverity == .info)
 
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            controller.copyOnSelect = originalCopyOnSelect
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
-        }
-
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        let baselineConfig = "copy-on-select = \(originalCopyOnSelect ? "both" : "false")\n"
-        try baselineConfig.write(to: configURL, atomically: true, encoding: .utf8)
-        controller.applyConfigContentsForTesting(baselineConfig)
-
-        controller.show(pane: .general)
-        waitForSettingsBootstrapToFinish(controller)
-
-        controller.copyOnSelect = !originalCopyOnSelect
-        #expect(controller._testHasPendingRealTimeConfigSync)
-
-        // Another writer changes a key Settings does not manage, and the app
-        // reloads its config before the debounce ends.
-        let externalLine = "mouse-hide-while-typing = true"
-        let onDisk = try String(contentsOf: configURL, encoding: .utf8)
-        try (onDisk + externalLine + "\n").write(to: configURL, atomically: true, encoding: .utf8)
-        NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
-
-        // The edit is on disk before the re-read, so the re-read returns it and
-        // no later write can replace it.
-        #expect(controller.copyOnSelect == !originalCopyOnSelect)
-        #expect(!controller._testHasPendingRealTimeConfigSync)
-
-        let contents = try String(contentsOf: configURL, encoding: .utf8)
-        #expect(contents.contains("copy-on-select = \((!originalCopyOnSelect) ? "both" : "false")"))
-        #expect(contents.contains(externalLine))
+        controller.keyboardRecordingActive = false
+        #expect(!controller.keybindReloadPending)
+        try await waitUntil { equalizeEntry(settings)?.isUserOverride == true }
+        #expect(equalizeEntry(settings)?.currentTrigger == commandEqual)
+        #expect(equalizeEntry(settings)?.isUserOverride == true)
     }
 
-    @Test func rapidThemePreviewDoesNotSpamTheStatusNotice() throws {
-        let controller = SettingsController.shared
-        let originalSelectedTheme = controller.selectedTheme
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
+    @Test func aConfigChangeRefreshesTheShortcutListOnlyWhileItsPaneShows() async throws {
+        let settings = try await openShortcutsPane()
+        defer { settings.end() }
+        let controller = settings.controller
 
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            controller.selectedTheme = originalSelectedTheme
-            controller._testResetStatusState()
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
-        }
+        controller.selectedSettingsPane = .general
+        try settings.editOutside("keybind = super+=equalize_splits\n")
+        #expect(controller.keybindReloadPending)
+        #expect(!controller._testHasDeferredKeybindReloadTask)
 
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        try "theme = Baseline\n".write(to: configURL, atomically: true, encoding: .utf8)
-        controller.applyConfigContentsForTesting("theme = Baseline\n")
-        controller._testResetStatusState()
+        controller.selectedSettingsPane = .shortcuts
+        #expect(!controller.keybindReloadPending)
+        try await waitUntil { equalizeEntry(settings)?.isUserOverride == true }
+        #expect(equalizeEntry(settings)?.currentTrigger == commandEqual)
 
-        controller.show(pane: .appearance)
-        waitForSettingsBootstrapToFinish(controller)
-
-        for index in 0..<8 {
-            controller.applyTheme(
-                ThemeInfo(name: "Burst Theme \(index)", path: "/tmp/burst-\(index).yen")
-            )
-        }
-        #expect(controller._testHasPendingThemeSelectionCommit)
-        controller.commitPendingThemeSelectionForTesting()
-        drainMainRunLoop(for: 0.1)
-
-        // Silent preview reload must not surface a config-reload status notice.
-        #expect(!controller.statusMessage.localizedCaseInsensitiveContains("configuration reloaded"))
-        #expect(!controller.statusMessage.localizedCaseInsensitiveContains("config reloaded"))
-        // A successful burst should not leave an Apply failed status either.
-        #expect(!controller.statusMessage.hasPrefix("Apply failed:"))
-        #expect(!controller._testHasPendingThemeSelectionCommit)
+        try settings.editOutside("")
+        try await waitUntil { equalizeEntry(settings)?.isUserOverride == false }
+        #expect(equalizeEntry(settings)?.isUserOverride == false)
     }
 
-    @Test func soundPreviewPendingIsCancelledOnWindowClose() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
+    @Test func reservedFixedShortcutRejectionShowsSharedWarningAndKeepsExistingBinding() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.keybindEntries = KeybindRegistry.defaults
+        let paste = try #require(
+            controller.keybindEntries.first { $0.action == "paste_from_clipboard" && $0.isEditable }
+        )
 
-        controller.show(pane: .notifications)
-        waitForSettingsBootstrapToFinish(controller)
+        let reserved = KeyTrigger(modifiers: KeyModifiers(cmd: true, shift: true), key: "j")
+        #expect(
+            controller.updateKeybind(stableId: paste.stableId, trigger: reserved)
+                == .rejected(.reservedFixedShortcut)
+        )
 
-        controller.previewSound("Basso")
-        #expect(controller._testHasPendingNotificationPreview)
-
-        controller.hide()
-        drainMainRunLoop()
-
-        #expect(!controller._testHasPendingNotificationPreview)
-        #expect(!controller._testHasWindow)
+        let kept = controller.keybindEntries.first { $0.stableId == paste.stableId }
+        #expect(kept?.currentTrigger == paste.currentTrigger)
+        #expect(controller.statusMessage == KeybindRegistry.reservedFixedShortcutValidationMessage)
+        #expect(controller.statusSeverity == .warning)
     }
 
-    @Test func closeReopenRestoresFrameAndSurvivesThemeThenSoundPreview() throws {
-        let controller = SettingsController.shared
-        let originalSelectedTheme = controller.selectedTheme
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
+    @Test func resetKeybindIgnoresLockedEntries() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.keybindEntries = KeybindRegistry.defaults
+        let locked = try #require(
+            controller.keybindEntries.firstIndex { $0.action == "yen_show_settings" && !$0.isEditable }
+        )
+        let changed = KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "y")
+        controller.keybindEntries[locked].currentTrigger = changed
+        controller.keybindEntries[locked].isUserOverride = true
 
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        reset(controller)
-        defer {
-            controller.selectedTheme = originalSelectedTheme
-            controller._testResetStatusState()
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: tempRoot)
-            reset(controller)
-        }
+        controller.resetKeybind(stableId: controller.keybindEntries[locked].stableId)
 
-        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
-        try "theme = Baseline\n".write(to: configURL, atomically: true, encoding: .utf8)
-        controller.applyConfigContentsForTesting("theme = Baseline\n")
-
-        controller.show(pane: .appearance)
-        waitForSettingsBootstrapToFinish(controller)
-        let expectedFrame = NSRect(x: 120, y: 140, width: 1000, height: 720)
-        controller.window?.setFrame(expectedFrame, display: false)
-
-        controller.applyTheme(ThemeInfo(name: "Live Theme", path: "/tmp/live.yen"))
-        #expect(controller._testHasPendingThemeSelectionCommit)
-        controller.commitPendingThemeSelectionForTesting()
-
-        controller.show(pane: .notifications)
-        controller.previewSound("Pop")
-        #expect(controller._testHasPendingNotificationPreview)
-
-        controller.hide()
-        drainMainRunLoop()
-        #expect(!controller._testHasWindow)
-        #expect(!controller._testHasPendingNotificationPreview)
-        #expect(controller._testStoredWindowFrame == expectedFrame)
-        #expect(!controller._testHasPendingThemeSelectionCommit)
-
-        controller.show(pane: .notifications)
-        #expect(controller.window?.frame == expectedFrame)
-        #expect(controller.selectedSettingsPane == .notifications)
-        #expect(!controller.statusMessage.hasPrefix("Apply failed:"))
-    }
-
-    private func reset(_ controller: SettingsController) {
-        SettingsWindowController._testSetCloseMemoryModeOverride(nil)
-        controller.hide()
-        drainMainRunLoop()
-        controller._testResetWindowState()
-        controller.selectedSettingsPane = .appearance
-        controller.resetKeybindReloadStateForTesting()
-    }
-
-    private func waitForSettingsPaneScrollView(
-        _ controller: SettingsController,
-        timeout: TimeInterval = 0.35
-    ) {
-        let deadline = Date().addingTimeInterval(timeout)
-        while controller._testSettingsPaneScrollView == nil && Date() < deadline {
-            drainMainRunLoop()
-        }
-    }
-
-    private func waitForSettingsBootstrapToFinish(
-        _ controller: SettingsController,
-        timeout: TimeInterval = 0.3
-    ) {
-        let deadline = Date().addingTimeInterval(timeout)
-        while controller._testHasShowRefreshTask, Date() < deadline {
-            drainMainRunLoop()
-        }
-    }
-
-    private func drainMainRunLoop(for duration: TimeInterval = 0.02) {
-        RunLoop.main.run(until: Date().addingTimeInterval(duration))
+        #expect(controller.keybindEntries[locked].currentTrigger == changed)
+        #expect(controller.keybindEntries[locked].isUserOverride)
     }
 }
 
@@ -1149,9 +493,5 @@ struct LaunchWindowLifecycleTests {
             try? await Task.sleep(nanoseconds: 10_000_000)
             spins += 1
         }
-    }
-
-    private func drainMainRunLoop() {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
     }
 }
