@@ -11,16 +11,16 @@ struct TokenUsageIndexTests {
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let now = Date()
         let stamp = now.ISO8601Format()
-        func row(_ input: Int) -> String {
+        func row(_ total: Int, _ last: Int) -> String {
             """
-            {"timestamp":"\(stamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(input)}}}}
+            {"timestamp":"\(stamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(total)},"last_token_usage":{"input_tokens":\(last)}}}}
             """
         }
         let compacted = """
             {"timestamp":"\(stamp)","ordinal":42,"type":"compacted","payload":{"message":"\(String(repeating: "x", count: 9 * 1024 * 1024))"}}
             """
         let file = root.appendingPathComponent("rollout-large.jsonl")
-        try Data(([row(15), compacted, row(28)].joined(separator: "\n") + "\n").utf8).write(to: file)
+        try Data(([row(15, 15), compacted, row(28, 13)].joined(separator: "\n") + "\n").utf8).write(to: file)
         let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
         #expect(try index.read(now: now, tools: [.codex])[.codex] == 28)
     }
@@ -180,7 +180,7 @@ struct TokenUsageIndexTests {
         let file = root.appendingPathComponent("rollout-last-night.jsonl")
         // The weekly window outlives the day that reported it.
         let row = """
-            {"type":"event_msg","timestamp":"\(lastNight.ISO8601Format())","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100}},"rate_limits":{"limit_id":"codex","primary":{"window_minutes":10080,"used_percent":40,"resets_at":\(Int(now.timeIntervalSince1970) + 86400)}}}}
+            {"type":"event_msg","timestamp":"\(lastNight.ISO8601Format())","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100},"last_token_usage":{"input_tokens":100}},"rate_limits":{"limit_id":"codex","primary":{"window_minutes":10080,"used_percent":40,"resets_at":\(Int(now.timeIntervalSince1970) + 86400)}}}}
             """
         try Data((row + "\n").utf8).write(to: file)
         try fm.setAttributes([.modificationDate: lastNight], ofItemAtPath: file.path)
@@ -208,8 +208,8 @@ struct TokenUsageIndexTests {
         {"type":"assistant","timestamp":"\(stamp)","requestId":"","message":{"id":"a","model":"claude-sonnet","usage":{"input_tokens":500,"output_tokens":1}}}
         """)
         try write(".codex/sessions/rollout-example.jsonl", """
-        {"type":"event_msg","timestamp":"\(stamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":90,"output_tokens":2}}}}
-        {"type":"event_msg","timestamp":"\(stamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":50,"cached_input_tokens":0,"output_tokens":2}}}}
+        {"type":"event_msg","timestamp":"\(stamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":90,"output_tokens":2},"last_token_usage":{"input_tokens":100,"cached_input_tokens":90,"output_tokens":2}}}}
+        {"type":"event_msg","timestamp":"\(stamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":50,"cached_input_tokens":0,"output_tokens":2},"last_token_usage":{"input_tokens":50,"cached_input_tokens":0,"output_tokens":2}}}}
         """)
         try write(".grok/sessions/project/session/updates.jsonl", """
         {"timestamp":\(instant.timeIntervalSince1970),"_meta":{"eventId":"turn"},"params":{"sessionId":"session","update":{"sessionUpdate":"turn_completed","prompt_id":"prompt","usage":{"modelUsage":{"one":{"inputTokens":5,"outputTokens":1}}}}}}
@@ -243,12 +243,14 @@ struct TokenUsageIndexTests {
         """
         try Data((first + "\n" + first + "\n" + first.replacingOccurrences(of: "\"a\"", with: "\"b\"")).utf8).write(to: claude)
         let codex = TokenTool.codex.root(home: home).appendingPathComponent("rollout-test.jsonl")
-        func cumulative(_ n: Int) -> String {
+        // A count that repeats the session's total is a refresh of the limits, not a request.
+        func request(total: Int, last: Int) -> String {
             """
-            {"type":"event_msg","timestamp":"\(timestamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(n),"cached_input_tokens":7,"output_tokens":3,"reasoning_output_tokens":2}}}}
+            {"type":"event_msg","timestamp":"\(timestamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(total),"cached_input_tokens":7,"output_tokens":3,"reasoning_output_tokens":2},"last_token_usage":{"input_tokens":\(last),"cached_input_tokens":7,"output_tokens":3,"reasoning_output_tokens":2}}}}
             """
         }
-        try Data(([100,100,110,105,9].map(cumulative).joined(separator: "\n") + "\n").utf8).write(to: codex)
+        let requests = [request(total: 97, last: 97), request(total: 97, last: 97), request(total: 117, last: 17)]
+        try Data((requests.joined(separator: "\n") + "\n").utf8).write(to: codex)
         let grok = TokenTool.grok.root(home: home).appendingPathComponent("updates.jsonl")
         // Reasoning is part of the output, so the turn's own total is input plus output.
         let turn = """
@@ -268,37 +270,54 @@ struct TokenUsageIndexTests {
         #expect(try index.read(now: tomorrow, tools: [.claude])[.claude] == 0)
     }
 
-    @Test func codexCorrectionsStayInTheirRolloutAndRespectMidnight() throws {
+    @Test func codexCountsARequestOnItsOwnDayAndOnceAcrossCopiesOfARollout() throws {
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: home) }
         let root = TokenTool.codex.root(home: home)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let now = Date(), yesterday = Calendar.current.startOfDay(for: now).addingTimeInterval(-1)
-        func row(_ input: Int, _ cached: Int, _ date: Date) -> String {
+        func row(_ total: Int, _ last: Int, _ date: Date) -> String {
             """
-            {"type":"event_msg","timestamp":"\(date.ISO8601Format())","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(input),"cached_input_tokens":\(cached)}}}}
+            {"type":"event_msg","timestamp":"\(date.ISO8601Format())","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(total)},"last_token_usage":{"input_tokens":\(last)}}}}
             """ + "\n"
         }
         let uuid = UUID().uuidString
         let original = root.appendingPathComponent("rollout-a-\(uuid).jsonl")
-        let replay = root.appendingPathComponent("rollout-b-\(uuid).jsonl")
         let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
-        let prefix = row(100, 10, yesterday) + row(110, 10, now)
-        try Data(prefix.utf8).write(to: original)
+        let first = row(100, 100, yesterday) + row(110, 10, now)
+        try Data(first.utf8).write(to: original)
         #expect(try index.read(now: now, tools: [.codex])[.codex] == 10)
-        let correction = row(100, 15, now)
         let handle = try FileHandle(forWritingTo: original)
         try handle.seekToEnd()
-        try handle.write(contentsOf: Data(correction.utf8))
+        try handle.write(contentsOf: Data(row(125, 15, now).utf8))
         try handle.close()
-        // Remove today's ten uncached tokens, then add five cached tokens.
-        #expect(try index.read(now: now, tools: [.codex])[.codex] == 5)
-        try Data(("{}\n" + prefix + correction).utf8).write(to: replay)
-        #expect(try index.read(now: now, tools: [.codex])[.codex] == 5)
-        try fm.removeItem(at: original)
-        try fm.removeItem(at: replay)
-        #expect(try index.read(now: now, tools: [.codex])[.codex] == 0)
+        #expect(try index.read(now: now, tools: [.codex])[.codex] == 25)
+        // A copy of the rollout under another name holds the same requests.
+        try Data(("{}\n" + first + row(125, 15, now)).utf8).write(to: root.appendingPathComponent("rollout-b-\(uuid).jsonl"))
+        #expect(try index.read(now: now, tools: [.codex])[.codex] == 25)
+    }
+
+    /// A subagent's rollout starts at its parent's running total. The parent's rollout already
+    /// holds those tokens.
+    @Test func aCodexSubagentCountsOnlyItsOwnRequests() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+        let root = TokenTool.codex.root(home: home)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let stamp = Date().ISO8601Format()
+        func write(_ requests: [(total: Int, last: Int)]) throws {
+            let rows = requests.map { """
+                {"type":"event_msg","timestamp":"\(stamp)","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\($0.total)},"last_token_usage":{"input_tokens":\($0.last)}}}}
+                """ }
+            try Data((rows.joined(separator: "\n") + "\n").utf8)
+                .write(to: root.appendingPathComponent("rollout-\(UUID().uuidString).jsonl"))
+        }
+        try write([(1_000, 1_000), (3_000, 2_000)])
+        try write([(3_040, 40), (3_100, 60)])
+        let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
+        #expect(try index.read(tools: [.codex])[.codex] == 3_100)
     }
 
     @Test func historyCountsEachFinishedDayOnceAndKeepsItAfterTheSourceIsGone() throws {
@@ -317,16 +336,16 @@ struct TokenUsageIndexTests {
             {"type":"assistant","timestamp":"\(date.ISO8601Format())","requestId":"r","message":{"id":"\(id)","model":"claude-sonnet","usage":{"input_tokens":\(input),"output_tokens":\(output)}}}
             """
         }
-        func codex(_ total: Int, _ date: Date) -> String {
+        func codex(_ total: Int, _ last: Int, _ date: Date) -> String {
             """
-            {"type":"event_msg","timestamp":"\(date.ISO8601Format())","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(total)}}}}
+            {"type":"event_msg","timestamp":"\(date.ISO8601Format())","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":\(total)},"last_token_usage":{"input_tokens":\(last)}}}}
             """
         }
         try write(".claude/projects/a.jsonl", [claude("old", at(3), input: 20, output: 1), claude("new", at(1), input: 10, output: 2),
                                                claude("today", now, input: 100, output: 1)])
         // A resumed session logs the same request again; the fuller copy is the one counted.
         try write(".claude/projects/b.jsonl", [claude("old", at(3), input: 5, output: 0)])
-        try write(".codex/sessions/rollout-history.jsonl", [codex(100, at(2)), codex(150, at(1))])
+        try write(".codex/sessions/rollout-history.jsonl", [codex(100, 100, at(2)), codex(150, 50, at(1))])
         let store = TokenTool.openCode.root(home: home)
         try fm.createDirectory(at: store, withIntermediateDirectories: true)
         try SQLiteDatabase(path: store.appendingPathComponent("opencode.db").path).execute("""

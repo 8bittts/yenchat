@@ -44,9 +44,9 @@ struct TokenProjectUsageTests {
         let stamp = now.ISO8601Format()
         try write([
             #"{"timestamp":"\#(stamp)","type":"session_meta","payload":{"cwd":"/Users/dev/app","base_instructions":"x"}}"#,
-            #"{"timestamp":"\#(stamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":5}}}}"#,
+            #"{"timestamp":"\#(stamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":5},"last_token_usage":{"input_tokens":5}}}}"#,
             #"{"timestamp":"\#(stamp)","type":"turn_context","payload":{"cwd":"/Users/dev/tool"}}"#,
-            #"{"timestamp":"\#(stamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":12}}}}"#,
+            #"{"timestamp":"\#(stamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":12},"last_token_usage":{"input_tokens":7}}}}"#,
         ], to: TokenTool.codex.root(home: home).appendingPathComponent("2026/11/23/rollout-a.jsonl"))
         try write([grokTurn("a", input: 6, at: now)],
                   to: TokenTool.grok.root(home: home).appendingPathComponent("%2FUsers%2Fdev%2Fapp/sess/updates.jsonl"))
