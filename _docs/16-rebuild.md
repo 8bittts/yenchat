@@ -426,16 +426,19 @@ bun scripts/rebuild/103-guest-upgrade.ts --check
 `125` gives the archive that ships to an installed release through that release's own updater, in one clone per run.
 The clone resolves `yen.chat` to itself and trusts a certificate it made, so no build with another feed exists.
 The served feed is the shipped feed with only the address of its files changed.
+macOS 27 gives that trust only to a person at the screen, and `125` does not answer the prompt, so a run that serves a feed stops at `rh-server`; `ur-fresh` serves none.
 
 | Run | Starts from | What it proves |
 |-----|-------------|----------------|
-| `ur-update` | 1.313, populated, with 2 panes and a live session | The update installs, and the app is the shipped bundle byte for byte, opens a pane, runs a command, shows no dialog and quits |
+| `ur-update` | 1.313, populated, with 2 panes and a live session | The update installs, and the app is the shipped bundle byte for byte, opens a pane, runs a command, opens no new dialog and quits |
 | `ur-controls` | 1.313 | Another EdDSA key, half an archive, a dropped download and an ended installer each leave 1.313 unchanged and working; the good archive then installs on the same rig |
 | `ur-click` | 1.313 | The same as `ur-update`, with a person at the update's button and Sparkle's own relaunch |
 | `ur-old` | 1.284, older than the floor | The update installs from the full archive and the app runs |
 | `ur-fresh` | No YEN and no developer tools | The shipped image installs and the app runs |
 
 - A script cannot press the button without an Accessibility grant, so the runs without a person set `auto-update = download` in the config, and the update installs at the next quit.
+- 1.313 opens the Accessibility prompt and the developer tools installer in a clean guest, and nothing answers them, so a run lists the dialogs after the old app's last quit and refuses only another owner or a new one after the update.
+- A sheet is a plain window to macOS, so the record names the size of each YEN window and the `--work` folder keeps a picture for a person to read.
 - `ur-click` prints what the person must do and waits 25 minutes: finish Setup Assistant, choose Check for Updates… and press Install and Relaunch.
 - `--release <dir>` alone judges the release folder on this Mac: the files, sizes, version, minimum system and signatures of `appcast.xml`, against the public key of the app.
 - A run needs the notarized archive, because Gatekeeper must accept the installed app.
