@@ -145,7 +145,8 @@ function goodMarkers(name: string): Record<string, string> {
 	if (name.startsWith("rh-installed-"))
 		return { ...bundle, manifest: "old", version: "1.313" };
 	if (name.startsWith("sv-launch-")) return started;
-	if (name === "rh-person") return { ...started, relaunched: "yes" };
+	if (name === "rh-person")
+		return { ...started, relaunched: "yes", delivered: "delta" };
 	if (name.startsWith("rh-pane-"))
 		return {
 			pane_command: "ran",
@@ -160,6 +161,10 @@ function goodMarkers(name: string): Record<string, string> {
 			feed_requests: "1",
 			archive_requests: "1",
 			delta_requests: "1",
+			delivered:
+				refused || name.endsWith("-full") || name.endsWith("-killed")
+					? "full"
+					: "delta",
 			signature_accepted: refused ? "0" : "1",
 			signature_refused: "1",
 		};
@@ -168,7 +173,7 @@ function goodMarkers(name: string): Record<string, string> {
 		"rh-devtools": { developer_tools: "absent" },
 		"rh-server": { trusted: "yes", resolves: "1", feed_read: "whole" },
 		"rh-windows-before": { system_dialogs: "0" },
-		"rh-windows-old": { system_dialogs: "2", other_dialogs: "0" },
+		"rh-windows-old": { system_dialogs: "2", update_dialogs: "0" },
 		"rh-windows-new": {
 			new_dialogs: "0",
 			app_windows: "1",
@@ -293,12 +298,14 @@ describe("the judge", () => {
 		["ur-update", "rh-archive", "public_key", "other"],
 		["ur-update", "rh-archive", "bundle_id", "com.yenchat.other"],
 		["ur-update", "rh-outcome-shipped", "staged", "no"],
-		["ur-update", "rh-outcome-shipped", "delta_requests", "0"],
+		["ur-update", "rh-outcome-shipped", "delivered", "none"],
+		["ur-update", "rh-outcome-shipped", "delivered", "delta-then-full"],
+		["ur-click", "rh-person", "delivered", "delta-then-full"],
 		["ur-update", "rh-pane-new", "pane_version", "1.313"],
 		["ur-update", "rh-pane-new", "pane_command", "none"],
 		["ur-update", "rh-windows-new", "app_dialogs", "1"],
 		["ur-update", "rh-windows-new", "new_dialogs", "1"],
-		["ur-update", "rh-windows-old", "other_dialogs", "1"],
+		["ur-update", "rh-windows-old", "update_dialogs", "1"],
 		["ur-fresh", "rh-windows-new", "new_dialogs", "1"],
 		["ur-update", "rh-windows-new", "app_windows", "0"],
 		["ur-update", "sv-trap-after", "trap_answered", "no"],
@@ -318,6 +325,30 @@ describe("the judge", () => {
 			at(step)[key] = value;
 		});
 		expect(rehearsalFindings(r)).toContain(`${run}: ${step} ${key}=${value}`);
+	});
+
+	test("the delta or the full image may deliver the update", () => {
+		for (const [run, step] of [
+			["ur-update", "rh-outcome-shipped"],
+			["ur-click", "rh-person"],
+		] as const)
+			for (const delivered of ["delta", "full"]) {
+				const r = record(run, (at) => {
+					at(step).delivered = delivered;
+					if (delivered === "full") at(step).delta_requests = "0";
+				});
+				expect(rehearsalFindings(r)).toEqual([]);
+			}
+	});
+
+	test("a dialog that the old app left is recorded and does not fail the new app", () => {
+		const r = record("ur-update", (at) => {
+			Object.assign(at("rh-windows-old"), {
+				system_dialogs: "3",
+				dialogs: "UserNotificationCenter:0:400x200",
+			});
+		});
+		expect(rehearsalFindings(r)).toEqual([]);
 	});
 
 	test("an old session that ended did not hang", () => {
@@ -348,6 +379,31 @@ describe("the judge", () => {
 			RUNS.map((r) => `${r}: the record is of another archive; run again`),
 		);
 	});
+});
+
+test("a run says when no digest is there to compare the archive with", () => {
+	const { sha256 } = JSON.parse(
+		readFileSync("public/stable/version.json", "utf8"),
+	) as { sha256: string };
+	const args = [
+		"--run",
+		"ur-fresh",
+		"--release",
+		"/nonexistent",
+		"--ssh",
+		"-x",
+		"--forbid",
+		"a,b",
+	];
+	const r = spawnSync(
+		process.execPath,
+		["scripts/rebuild/125-guest-rehearsal.ts", ...args],
+		{ encoding: "utf8" },
+	);
+	expect(r.status).not.toBe(0);
+	const line =
+		"SKIP|guest-rehearsal|version.json names no sha256, so the archive is not compared with it";
+	expect(r.stdout.includes(line)).toBe(sha256 === "");
 });
 
 describe("the player", () => {
@@ -587,6 +643,19 @@ describe("the guest scripts against stand-ins", () => {
 		});
 	});
 
+	test("a full image after the delta says that the delta did not apply", () => {
+		const done = "Version: 2.000 installed silently, waiting for relaunch...\n";
+		const delta = "x YEN2000-1313.delta 200 5 5 sparkle\n";
+		const full = "x yen-2000.dmg 200 9 9 sparkle\n";
+		expect(updater(done, delta).delivered).toBe("delta");
+		expect(updater(done, full).delivered).toBe("full");
+		expect(updater(done, delta + full).delivered).toBe("delta-then-full");
+		expect(
+			updater(done, delta.replace("sparkle", "other") + full).delivered,
+		).toBe("full");
+		expect(updater(done, "").delivered).toBe("none");
+	});
+
 	test("the wait ends by the clock, however slow the log is", () => {
 		const c = clone({
 			log: `t=$(cat "@ROOT/clock"); echo $((t + 40)) > "@ROOT/clock"`,
@@ -686,7 +755,13 @@ describe("the guest scripts against stand-ins", () => {
 		};
 		const c = clone(programs);
 		c.write("sv/app-pid.txt", "12\n");
+		c.write("rh/base.txt", "1\n");
+		c.write(
+			"rh/requests.txt",
+			"x yen-2000.dmg 200 9 9 sparkle\nx YEN2000-1313.delta 200 5 5 sparkle\n",
+		);
 		expect(c.sh(personScript("2.000")).markers).toMatchObject({
+			delivered: "delta",
 			relaunched: "yes",
 			app_count: "1",
 			marker: "rh-person",
@@ -721,11 +796,20 @@ describe("the guest scripts against stand-ins", () => {
 		};
 		expect(seen("old", left)).toMatchObject({
 			system_dialogs: "2",
-			other_dialogs: "0",
+			update_dialogs: "0",
+			dialogs:
+				"Install Command Line Developer :0:90x9,universalAccessAuthWarn:8:90x9",
 		});
 		expect(
-			seen("asked", [...left, w("SecurityAgent", 8, 0)]).other_dialogs,
-		).toBe("1");
+			seen("asked", [...left, w("UserNotificationCenter", 8, 0)])
+				.update_dialogs,
+		).toBe("0");
+		for (const owner of [
+			"SecurityAgent",
+			"CoreServicesUIAgent",
+			"Problem Reporter",
+		])
+			expect(seen("asked", [...left, w(owner, 8, 0)]).update_dialogs).toBe("1");
 		const app = [w("YEN", 77, 0, 600), w("YEN", 77, 0, 180), w("YEN", 77, 8)];
 		expect(seen("new", [...left.toReversed(), ...app], "old")).toMatchObject({
 			new_dialogs: "0",
@@ -736,8 +820,15 @@ describe("the guest scripts against stand-ins", () => {
 		const panel = [w("YEN", 77, 3, 452), w("YEN", 77, 25, 24)];
 		expect(seen("new", [...left, ...panel], "old")).toMatchObject({
 			app_dialogs: "1",
-			app_dialog_sizes: "90x452",
+			app_dialog_windows: "YEN:3:90x452",
 		});
+		// The level of the Configuration Errors window is popUpMenu.
+		expect(seen("new", [...left, w("YEN", 77, 101, 270)], "old")).toMatchObject(
+			{
+				app_dialogs: "1",
+				app_dialog_windows: "YEN:101:90x270",
+			},
+		);
 		for (const added of [
 			w("universalAccessAuthWarn", 61, 8),
 			w(CLT, 51, 0),
