@@ -27,7 +27,7 @@
 		"test": "bun test --parallel=8",
 		"test:all": "bun run test && bun run test:policy && bun run test:prod",
 		"test:coverage": "bun test --coverage",
-		"test:policy": "bun test ./tests/75-theme-curation-gates.policy.ts ./tests/126-settings-hitch-docs.policy.ts ./tests/154-documentation-contracts.policy.ts",
+		"test:policy": "bun test ./tests/75-theme-curation-gates.policy.ts ./tests/126-settings-hitch-docs.policy.ts ./tests/154-documentation-contracts.policy.ts ./tests/485-removed-names.policy.ts",
 		"test:prod": "bun test ./tests/10-production.prod.ts"
 	},
 	"dependencies": {

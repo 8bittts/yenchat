@@ -18,6 +18,7 @@ bun run test:prod
   A file must not read state another file leaves behind, and a fixed port or a fixed path under the home folder is shared by every worker.
 - `bun run test:policy`: editorial and shipped-data policy gates that should not run on every default test pass.
   Documentation-copy contracts live in `tests/154-documentation-contracts.policy.ts`.
+  `tests/485-removed-names.policy.ts` fails when a command, tool or feature that YEN 2.000 removed is named in a public page or an internal document; `bun tests/fixtures/removed-names.ts` prints the same scan.
 - `bun run test:prod`: live production probes against `https://yen.chat` and the GitHub Release it points to.
 
 ## Key Live Suites
