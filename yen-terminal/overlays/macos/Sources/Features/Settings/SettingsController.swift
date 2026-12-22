@@ -891,7 +891,6 @@ final class SettingsController: PermissionRefreshing {
     /// Single in-flight asset preparation task for the selected translation pair.
     @ObservationIgnored private var dictationTranslationPreparationTask: Task<Void, Never>?
 
-
     static func normalizeDictationTranslationIdentifier(_ identifier: String) -> String {
         DictationTranslationPreferences.normalizeLanguageIdentifier(identifier)
     }
@@ -2527,7 +2526,6 @@ final class SettingsController: PermissionRefreshing {
         soundPreview.cancel()
         NotificationSoundManager.shared.stopPreview()
     }
-
 
     // MARK: - Keybind Management
 
