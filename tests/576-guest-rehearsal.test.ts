@@ -45,6 +45,7 @@ import {
 import {
 	baseCheckScript,
 	baseScript,
+	desktopScript,
 } from "../scripts/rebuild/lib/rehearsal-base";
 
 // A script here starts some hundred short processes, and the host can be busy.
@@ -534,9 +535,33 @@ describe("the base that a person trusts once", () => {
 		expect(readFileSync(join(c.dir, "defaults"), "utf8")).toContain(
 			"write com.apple.loginwindow MiniBuddyLaunch -bool false\n",
 		);
+		expect(readFileSync(join(c.dir, "defaults"), "utf8")).toContain(
+			"write com.apple.loginwindow LoginwindowLaunchesRelaunchApps -bool false\n",
+		);
 		const kept = clone(flag("1")).sh(baseScript());
 		expect(kept.status).not.toBe(0);
 		expect(kept.markers.marker).toBeUndefined();
+	});
+
+	test("counts as open on the desktop only with a Dock and no Setup Assistant", () => {
+		const seen = (dock: number, assistant: number) =>
+			clone({
+				pgrep: `case "$*" in "-x Dock") exit ${dock} ;; "-x Setup Assistant") exit ${assistant} ;; esac; exit 2`,
+			}).sh(desktopScript());
+		expect(seen(0, 1)).toMatchObject({
+			status: 0,
+			markers: { desktop: "clear", marker: "rh-base-desktop" },
+		});
+		for (const [dock, assistant] of [
+			[0, 0],
+			[1, 1],
+			[0, 2],
+		] as const) {
+			const r = seen(dock, assistant);
+			expect(r.status).not.toBe(0);
+			expect(r.markers.desktop).not.toBe("clear");
+			expect(r.markers.marker).toBeUndefined();
+		}
 	});
 
 	test("is not ready while the window with the password can be open", () => {
