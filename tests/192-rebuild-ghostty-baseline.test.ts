@@ -14,7 +14,10 @@ import {
 	sourceConfigRows,
 	YEN_SET,
 } from "../scripts/rebuild/20-baseline-capture";
-import { sourceOnlyConfigKeys } from "../scripts/rebuild/21-baseline-parse";
+import {
+	parseHiddenPaletteActions,
+	sourceOnlyConfigKeys,
+} from "../scripts/rebuild/21-baseline-parse";
 import {
 	BACKLOG_HEADING,
 	backlogFindings,
@@ -407,5 +410,90 @@ describe("config keys the docs dump cannot print", () => {
 		];
 		const added = sourceRows(withSize);
 		expect(added.map((row) => row.name)).toEqual(["link"]);
+	});
+});
+
+describe("palette rows an app hides on macOS", () => {
+	const KEYS = `static let unsupportedActionKeys: [String] = [
+		"show_gtk_inspector",
+	]`;
+	const ACTIONS = `static let unsupportedActions: [String] = [
+		"open_config:new_window",
+	]`;
+	const KEY_TEST = "!Self.unsupportedActionKeys.contains(actionKey)";
+	const ACTION_TEST = "!Self.unsupportedActions.contains(action)";
+	const source = (body: string, ...lists: string[]) =>
+		`var isSupported: Bool {\n\t${body}\n}\n${lists.join("\n")}\n`;
+
+	test("a hidden key covers each of its actions, and a hidden action only itself", () => {
+		const hides = parseHiddenPaletteActions(
+			source(`${KEY_TEST} && ${ACTION_TEST}`, KEYS, ACTIONS),
+		);
+		expect(hides("show_gtk_inspector")).toBe("unsupportedActionKeys");
+		expect(hides("show_gtk_inspector:x")).toBe("unsupportedActionKeys");
+		expect(hides("open_config:new_window")).toBe("unsupportedActions");
+		expect(hides("open_config:os_open")).toBeUndefined();
+		expect(hides("open_config")).toBeUndefined();
+	});
+
+	test("Ghostty's own file, which has only the key list, is read", () => {
+		const hides = parseHiddenPaletteActions(source(KEY_TEST, KEYS));
+		expect(hides("show_gtk_inspector")).toBe("unsupportedActionKeys");
+		expect(hides("open_config:new_window")).toBeUndefined();
+	});
+
+	test("this checkout hides the rows macOS cannot run", () => {
+		const hides = parseHiddenPaletteActions(
+			readFileSync(
+				join(
+					repoRoot,
+					"yen-app/inherited/macos/Sources/YEN/Ghostty.Command.swift",
+				),
+				"utf8",
+			),
+		);
+		expect(hides("show_on_screen_keyboard")).toBe("unsupportedActionKeys");
+		expect(hides("open_config:new_window")).toBe("unsupportedActions");
+		expect(hides("open_config:os_open")).toBeUndefined();
+	});
+
+	test.each([
+		[
+			"a third list in the file",
+			source(
+				KEY_TEST,
+				KEYS,
+				'static let hiddenTitles: [String] = [\n"Show"\n]',
+			),
+			"hiddenTitles",
+		],
+		[
+			"a third list with an inferred type",
+			source(KEY_TEST, KEYS, 'static let hiddenTitles = ["Show"]'),
+			"hiddenTitles",
+		],
+		[
+			"a third list as a set",
+			source(KEY_TEST, KEYS, 'static let hidden: Set<String> = ["Show"]'),
+			"hidden",
+		],
+		[
+			"a list that isSupported does not read",
+			source(KEY_TEST, KEYS, ACTIONS),
+			"unsupportedActions",
+		],
+		[
+			"a condition of another form",
+			source(`${KEY_TEST} && !title.isEmpty`, KEYS),
+			"!title.isEmpty",
+		],
+		[
+			"a condition on a list the file does not hold",
+			source(`${KEY_TEST} && ${ACTION_TEST}`, KEYS),
+			"unsupportedActions",
+		],
+		["no isSupported", KEYS, "isSupported"],
+	])("%s fails the parser", (_name, text, named) => {
+		expect(() => parseHiddenPaletteActions(text)).toThrow(named);
 	});
 });
