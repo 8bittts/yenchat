@@ -191,9 +191,64 @@ test("each preference that a group sets or reads is one of the app", () => {
 			),
 		),
 	);
-	expect([...new Set(names)].filter((n) => !keys.has(n))).toEqual([
-		"hasCompletedSetup",
-	]);
+	expect([...new Set(names)].filter((n) => !keys.has(n))).toEqual([]);
+});
+
+test("a step finds each menu under the name that the app under test gives it", () => {
+	const xib = read("yen-terminal/overlays/macos/Sources/App/MainMenu.xib");
+	const copy = read("scripts/manual/18-make-verify-copy.sh").match(
+		/Set :CFBundleName (\w+)/,
+	)?.[1];
+	// macOS titles the first menu with the name of the app, and these are 3 apps.
+	const names = ["YEN", copy ?? "", "YEN[DEBUG]"];
+	expect(copy).toBe("YENVerify");
+	const used = [...all.matchAll(/(?:\.item\(|"item",)\s*"([^"]+)"/g)].map(
+		(m) => m[1] ?? "",
+	);
+	expect(used.length).toBeGreaterThan(8);
+	const finds = (path: string, title: string) =>
+		path.endsWith("*") ? title.startsWith(path.slice(0, -1)) : path === title;
+	const others = [
+		...xib.matchAll(
+			/<menu key="submenu" title="([^"]+)"(?! systemMenu="apple")/g,
+		),
+	].map((m) => m[1] ?? "");
+	const missing = [...new Set(used)].filter(
+		(path) =>
+			!names.every((name) => finds(path, name)) && !others.includes(path),
+	);
+	expect(missing).toEqual([]);
+});
+
+describe("the front terminal window", () => {
+	const pane = (x: number, y: number) => ({ frame: [x, y + 28, 1200, 772] });
+	const window = (title: string, x: number, y: number, main = false) => ({
+		title,
+		main,
+		frame: [x, y, 1200, 800],
+	});
+	const front = (windows: object[], panes: object[]) =>
+		Copy.prototype.window.call({
+			windows: () => windows,
+			terminals: () => panes,
+			settingsTitle: () => "General",
+		});
+
+	test("is the new one, which lies to the right of its parent", () => {
+		const windows = [window("new", 90, 90, true), window("old", 60, 60)];
+		const panes = [pane(60, 60), pane(90, 90)];
+		expect(front(windows, panes).title).toBe("new");
+		// macOS gives the main window, and the order says nothing about it.
+		expect(front(windows.toReversed(), panes).title).toBe("new");
+	});
+
+	test("is the first behind Settings, which holds no pane", () => {
+		const settings = { ...window("General", 0, 0, true) };
+		settings.frame = [0, 0, 2000, 1200];
+		const windows = [settings, window("new", 90, 90), window("old", 60, 60)];
+		expect(front(windows, [pane(60, 60), pane(90, 90)]).title).toBe("new");
+		expect(() => front([settings], [])).toThrow("no terminal window");
+	});
 });
 
 test("each group with an app has its steps, and each step its group", () => {
