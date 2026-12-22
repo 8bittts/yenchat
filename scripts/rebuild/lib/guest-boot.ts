@@ -5,6 +5,7 @@
 
 import { kickstartScript } from "../18-guest-setup";
 import {
+	guestShellCommand,
 	inGuest,
 	keyValues,
 	LIMACTL,
@@ -58,7 +59,7 @@ function sleepSeconds(seconds: number): void {
 function shellWorks(target: string, instance: string): boolean {
 	const result = ssh(
 		target,
-		`${LIMACTL} shell --workdir / ${instance} true`,
+		guestShellCommand(instance, "true"),
 		undefined,
 		60,
 	);
@@ -92,12 +93,7 @@ function waitForSession(
 ): SessionState {
 	let session: SessionState | null = null;
 	while (Date.now() < deadline) {
-		const probe = ssh(
-			target,
-			`${LIMACTL} shell --workdir / ${instance} /bin/sh -s`,
-			SESSION_PROBE,
-			60,
-		);
+		const probe = ssh(target, guestShellCommand(instance), SESSION_PROBE, 60);
 		if (probe.status === 0) {
 			session = parseSession(probe.stdout);
 			if (session.ready && !session.locked) return session;

@@ -26,6 +26,7 @@ import {
 	copyAppStep,
 	type GuestStep,
 	heredoc,
+	need,
 	RUN_DIR,
 	VERIFY_COPY,
 } from "./guest-run";
@@ -50,10 +51,6 @@ export const TW_RUNS: Record<string, { control: boolean; seconds: number }> = {
 
 /** A remote end of one of these classes is not a broken rule, as in the privacy run. */
 const ALLOWED = ["apple", "loopback", "update-host"];
-
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
 
 /** The lines the pane types, one every 5 s, for longer than the watch. */
 export function shellLines(seconds: number): string[] {

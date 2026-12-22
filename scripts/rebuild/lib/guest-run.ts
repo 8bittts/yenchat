@@ -13,6 +13,11 @@ export const BUNDLED_CLI = `${APP_PATH}/Contents/Resources/bin/yen`;
 /** The name of a pushed verify copy (`lib/guest-copy-run.ts`). */
 export const VERIFY_COPY = "YENVerify.app";
 
+/** Refuse a value that could leave its place in a script; `what` names it, and the value is not shown. */
+export function need(ok: boolean, what: string): void {
+	if (!ok) throw new Error(`unsafe ${what}`);
+}
+
 export interface GuestStep {
 	name: string;
 	script: string;
@@ -21,7 +26,7 @@ export interface GuestStep {
 
 /** Shell that writes a file from its text; `tag` must be no line of the text. */
 export function heredoc(path: string, text: string, tag: string): string {
-	if (text.split("\n").includes(tag)) throw new Error("unsafe file text");
+	need(!text.split("\n").includes(tag), "file text");
 	return `cat > "${path}" <<'${tag}'\n${text.replace(/\n$/, "")}\n${tag}\n`;
 }
 
@@ -35,7 +40,7 @@ export function copyAppStep(
 	dir: string,
 	sha: string,
 ): GuestStep {
-	if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error("unsafe digest");
+	need(/^[0-9a-f]{64}$/.test(sha), "digest");
 	const app = `${dir}/apps/${VERIFY_COPY}`;
 	const script = `set -e
 cd "${RUN_DIR}"

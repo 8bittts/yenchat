@@ -7,7 +7,7 @@
 // `limactl shell ... /bin/sh -s` and prints `key=value` step markers.
 
 import { canonicalLine } from "../../lib/rebuild-data";
-import { RUN_DIR } from "./guest-run";
+import { need, RUN_DIR } from "./guest-run";
 import { SV_DIR } from "./guest-survival";
 import type { Pins } from "./guest-survival-check";
 
@@ -24,10 +24,6 @@ export const TRANSITION_METHOD = {
 } as const;
 
 const LABEL = /^[a-z0-9-]{1,40}$/;
-
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
 
 /**
  * Prepare the home: every pane shell appends `<pid> <TERM>` to `prompts.txt`

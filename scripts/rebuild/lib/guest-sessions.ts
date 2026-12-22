@@ -11,7 +11,7 @@
 // is ever sent: the harness signals only shells whose PID it recorded.
 
 import { paneWake } from "./guest-pane-wake";
-import { APP_PATH, BUNDLED_CLI, RUN_DIR } from "./guest-run";
+import { APP_PATH, BUNDLED_CLI, need, RUN_DIR } from "./guest-run";
 import { APP_EXECUTABLE, STAGE_DIR, SV_DIR } from "./guest-survival";
 
 export const SE_DIR = `${RUN_DIR}/se`;
@@ -29,10 +29,6 @@ const FOLDER = /^\/[A-Za-z0-9._/-]+$/;
 const DOMAIN = "com.yenchat.yen";
 /** A fake home of the run, for `CFFIXED_USER_HOME`. */
 const HOME_DIR = new RegExp(`^${SE_DIR}/home-[a-z-]+$`);
-
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
 
 const write = (path: string, text: string, tag: string) =>
 	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;

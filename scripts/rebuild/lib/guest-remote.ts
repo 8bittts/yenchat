@@ -60,10 +60,12 @@ export function limactlCommand(
 	return [LIMACTL, sub, ...extra, instance].join(" ");
 }
 
-/** The remote command line that runs a script from standard input inside the guest. */
-export function guestShellCommand(instance: string): string {
-	if (!validInstanceName(instance)) throw new Error("unsafe instance name");
-	return `${LIMACTL} shell --workdir / ${instance} /bin/sh -s`;
+/** The remote command line that runs one command inside the guest: a script from standard input unless `command` names another. */
+export function guestShellCommand(
+	instance: string,
+	command = "/bin/sh -s",
+): string {
+	return `${limactlCommand("shell", instance, ["--workdir", "/"])} ${command}`;
 }
 
 export interface RemoteResult {

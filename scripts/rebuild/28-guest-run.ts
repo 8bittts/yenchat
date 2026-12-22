@@ -12,11 +12,13 @@ import { blockSwift } from "./62-fixture-home";
 import { bootGuest, instanceStatus, stopGuest } from "./lib/guest-boot";
 import { type builtFromTar, checkBuiltInstall } from "./lib/guest-built";
 import {
+	guestShellCommand,
 	HOST_DISK_FLOOR_GIB,
 	hostMeasure,
 	inGuest,
 	keyValues,
 	LIMACTL,
+	limactlCommand,
 	PRESSURE_CRITICAL,
 	ssh,
 	sshBytes,
@@ -172,7 +174,7 @@ export function push(
 	if (!/^[a-z.]+$/.test(name)) throw new Error("unsafe push name");
 	const result = sshBytes(
 		target,
-		`${LIMACTL} shell --workdir / ${clone} /bin/dd of=${RUN_DIR}/${name} bs=1048576`,
+		guestShellCommand(clone, `/bin/dd of=${RUN_DIR}/${name} bs=1048576`),
 		data,
 		600,
 	);
@@ -325,7 +327,7 @@ function cleanup(target: string, clone: string): Record<string, unknown> {
 		part("delete", () => {
 			const del = ssh(
 				target,
-				`${LIMACTL} delete --tty=false --force ${clone}`,
+				limactlCommand("delete", clone, ["--tty=false", "--force"]),
 				undefined,
 				180,
 			);
@@ -398,7 +400,7 @@ export function pullScratch(
 	if (!/^[a-z.-]+$/.test(name)) throw new Error("unsafe pull name");
 	const result = sshBytes(
 		target,
-		`${LIMACTL} shell --workdir / ${clone} /bin/cat ${RUN_DIR}/${name}`,
+		guestShellCommand(clone, `/bin/cat ${RUN_DIR}/${name}`),
 		undefined,
 		300,
 	);

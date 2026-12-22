@@ -5,7 +5,7 @@
 // and the values they must give are `CLI_FACTS` in the plan. No key, mouse or
 // clipboard event is sent, and no app is started or asked.
 
-import { APP_PATH } from "./guest-run";
+import { APP_PATH, need } from "./guest-run";
 import { IN_PLACE_UNLAUNCHED, SE_DIR } from "./guest-sessions";
 import { INIT_WRAPPERS, SHELL_FUNCTIONS } from "./guest-sessions-plan";
 
@@ -69,10 +69,6 @@ const SURFACE = "5E0F7A52-1D3C-4B8E-9F21-0A6B3C4D5E6F";
 const SENTINEL = "YENCliResetSentinel";
 const DOMAIN = "com.yenchat.yen";
 const SAFE = /^[A-Za-z0-9 ._/+=():<>,|-]*$/;
-
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
 
 /** The builtins line of the release surface baseline, after its `cli-builtins:` tag. */
 export function baselineBuiltins(text: string): string {

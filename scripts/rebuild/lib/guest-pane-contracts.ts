@@ -18,6 +18,7 @@ import {
 	copyAppStep,
 	type GuestStep,
 	heredoc,
+	need,
 	RUN_DIR,
 	VERIFY_COPY,
 } from "./guest-run";
@@ -164,10 +165,6 @@ print "$out\\n";`;
 
 const P = PC_DIR;
 const LABEL = /^[a-z][a-z0-9-]{0,20}$/;
-function need(ok: boolean, what: string): void {
-	if (!ok) throw new Error(`unsafe ${what}`);
-}
-
 // ---- the files ----
 
 /** `.zshenv`: the run folder, before the integration reads it. */

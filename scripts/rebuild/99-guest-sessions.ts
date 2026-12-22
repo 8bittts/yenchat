@@ -45,7 +45,7 @@ import {
 	requiredForbid,
 	writeGuestRecord,
 } from "./lib/guest-record";
-import { LIMACTL, requireSafe, sshBytes } from "./lib/guest-remote";
+import { guestShellCommand, requireSafe, sshBytes } from "./lib/guest-remote";
 import { identifyScript, sessionsScript } from "./lib/guest-run";
 import {
 	actionFileScript,
@@ -548,7 +548,7 @@ echo "marker=se-forget"
 function collectTo(ctx: Context, dest: string): boolean {
 	const tar = sshBytes(
 		ctx.target,
-		`${LIMACTL} shell --workdir / ${ctx.clone} /bin/sh -s`,
+		guestShellCommand(ctx.clone),
 		collectSessionsScript(),
 		600,
 	);
