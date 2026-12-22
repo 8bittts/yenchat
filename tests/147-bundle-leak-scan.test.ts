@@ -9,7 +9,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { htmlEscapeJsonString } from "next/dist/shared/lib/htmlescape";
+import {
+	htmlEscapeAttributeString,
+	htmlEscapeJsonString,
+} from "next/dist/shared/lib/htmlescape";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	collectCredentials,
@@ -161,6 +164,7 @@ describe("detection", () => {
 	const marked = { name: "TEST_PASSWORD", value: `p&ss<w0rd>'q"0123` };
 	test.each([
 		["the text React writes", renderToStaticMarkup(marked.value)],
+		["the attribute Next writes", htmlEscapeAttributeString(marked.value)],
 		[
 			"the inline JSON Next writes",
 			htmlEscapeJsonString(JSON.stringify(marked.value)),

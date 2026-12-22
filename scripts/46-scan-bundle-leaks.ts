@@ -155,6 +155,26 @@ export function isNonCredential(name: string): boolean {
 	);
 }
 
+/* The characters React escapes in markup; Next's own attributes differ in one. */
+const REACT_ESCAPES: Record<string, string> = {
+	'"': "&quot;",
+	"&": "&amp;",
+	"'": "&#x27;",
+	"<": "&lt;",
+	">": "&gt;",
+};
+const NEXT_ATTRIBUTE_ESCAPES = { ...REACT_ESCAPES, "'": "&#39;" };
+/* The characters Next escapes in JSON it writes into an inline script. */
+const INLINE_ESCAPES: Record<string, string> = {
+	"&": "\\u0026",
+	"<": "\\u003c",
+	">": "\\u003e",
+	"\u2028": "\\u2028",
+	"\u2029": "\\u2029",
+};
+const replaceEach = (text: string, escapes: Record<string, string>): string =>
+	Array.from(text, (char) => escapes[char] ?? char).join("");
+
 /*
  * Every encoding a credential could survive into a browser artifact through.
  * A leak that only reaches the bundle JS-escaped or HTML-entity-encoded is
@@ -162,11 +182,22 @@ export function isNonCredential(name: string): boolean {
  */
 export function encodingsFor(value: string): Encoding[] {
 	const jsonBody = JSON.stringify(value).slice(1, -1);
+	/* RSC/Flight payloads embed a JSON string inside a JSON string. */
+	const flightBody = JSON.stringify(jsonBody).slice(1, -1);
 	const encodings: Encoding[] = [
 		{ label: "raw", needle: value },
 		{ label: "json", needle: jsonBody },
-		/* RSC/Flight payloads embed a JSON string inside a JSON string. */
-		{ label: "rsc-flight", needle: JSON.stringify(jsonBody).slice(1, -1) },
+		{ label: "rsc-flight", needle: flightBody },
+		{ label: "html-react", needle: replaceEach(value, REACT_ESCAPES) },
+		{
+			label: "html-attribute",
+			needle: replaceEach(value, NEXT_ATTRIBUTE_ESCAPES),
+		},
+		{ label: "json-inline", needle: replaceEach(jsonBody, INLINE_ESCAPES) },
+		{
+			label: "rsc-flight-inline",
+			needle: replaceEach(flightBody, INLINE_ESCAPES),
+		},
 		{ label: "uri", needle: encodeURIComponent(value) },
 		{ label: "base64", needle: Buffer.from(value, "utf8").toString("base64") },
 	];
