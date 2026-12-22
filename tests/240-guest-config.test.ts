@@ -202,7 +202,7 @@ describe("the guest scripts", () => {
 
 	test("the read step tells a good reader from one that loses a line, hides an error or dies", () => {
 		// A reader that prints the file's own good lines and names an unknown key.
-		const read = (name: string, first = "true") => {
+		const read = (name: string, first = "true", themed = "") => {
 			const g = guest(`read-${name}`);
 			g.place();
 			g.stub(
@@ -210,7 +210,7 @@ describe("the guest scripts", () => {
 				`f="$HOME/.config/yen/config.yen"
 case "$1" in
 +show-config) ${first}; [ "$YEN_CLI_SUPPORT_ACTIONS" = 1 ] || exit 9; cat "$f" 2> /dev/null; exit 0 ;;
-+validate-config) if grep -q '^no-such-key' "$f" 2> /dev/null; then echo "$f:1:no-such-key: unknown field"; exit 1; fi; exit 0 ;;
++validate-config) if grep -q '^no-such-key' "$f" 2> /dev/null; then echo "$f:1:no-such-key: unknown field"; exit 1; fi; if [ -n "${themed}" ] && grep -q '^theme = Nord' "$f" 2> /dev/null; then echo "${themed}"; exit 1; fi; exit 0 ;;
 esac`,
 			);
 			const r = g.run(readScript());
@@ -236,6 +236,13 @@ esac`,
 			named: false,
 			show_exit: 0,
 			missing: [4],
+		});
+		// With a theme that loads, the engine reads the file's values again and
+		// names an unknown field without the file and the line.
+		const themed = read("themed", "true", "no-such-setting: unknown field");
+		expect(themed(RELEASE_FIXTURE)).toMatchObject({
+			validate_exit: 1,
+			named: true,
 		});
 		expect(read("dies", "kill -SEGV $$")("valid").show_exit).toBe(139);
 	}, 60_000);
@@ -355,7 +362,7 @@ function sound(): ConfigRecord {
 					alive_seconds: 20,
 					alive_at_end: true,
 					ended_by: "term",
-					panes: 1,
+					panes: id === "invalid-utf8" ? 0 : 1,
 					crash_new: 0,
 					installer_new: 0,
 					config:
@@ -549,6 +556,39 @@ describe("the judge", () => {
 			"launch unreadable: opened no pane",
 		],
 		[
+			"a pane where the known error page was",
+			(r) => {
+				launched(r, "invalid-utf8").panes = 1;
+			},
+			"launch invalid-utf8: opened a pane, so its known cause is out of date",
+		],
+		[
+			"a known error page beside a crash",
+			(r) => {
+				launched(r, "invalid-utf8").crash_new = 1;
+			},
+			"launch invalid-utf8: 1 crash records",
+		],
+		[
+			"a known error page of an app that died",
+			(r) => {
+				Object.assign(launched(r, "invalid-utf8"), {
+					alive_seconds: 3,
+					alive_at_end: false,
+				});
+			},
+			"launch invalid-utf8: lived 3 s of 20",
+		],
+		[
+			"a known error page and a changed file",
+			(r) => {
+				Object.assign(launched(r, "invalid-utf8").config ?? {}, {
+					same_bytes: false,
+				});
+			},
+			"launch invalid-utf8: changed the file that its known cause keeps",
+		],
+		[
 			"a crash record",
 			(r) => {
 				launched(r, PREFS_LAUNCH).crash_new = 1;
@@ -593,6 +633,16 @@ describe("the judge", () => {
 			]);
 		},
 	);
+
+	test("only invalid UTF-8 in a font name may open no pane", () => {
+		for (const id of LAUNCHES.filter((x) => x !== "invalid-utf8")) {
+			const record = sound();
+			launched(record, id).panes = 0;
+			expect(judgeRecord(tree(record), []).findings).toEqual([
+				`${CONFIG_RECORD}: launch ${id}: opened no pane`,
+			]);
+		}
+	});
 
 	test("a launch may add the theme line to a file with no theme that loads", () => {
 		const record = sound();

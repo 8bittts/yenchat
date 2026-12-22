@@ -5,6 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { canonicalJson } from "../scripts/lib/rebuild-data";
 import type { Pins } from "../scripts/rebuild/lib/guest-survival-check";
 import {
 	crashCountScript,
@@ -61,6 +62,13 @@ const findings = (change?: (r: UpgradeRecord) => void) =>
 describe("the judge of the upgrade run", () => {
 	test("a run in which both apps opened a pane and quit has no finding", () => {
 		expect(findings()).toEqual([]);
+	});
+
+	test("a record as the run writes it, with its keys in another order, is of the same apps", () => {
+		const written = JSON.parse(canonicalJson(record())) as UpgradeRecord;
+		const keys = (o: object) => Object.keys(o).join();
+		expect(keys(written.pins.candidate)).not.toBe(keys(PINS.candidate));
+		expect(upgradeFindings(written, PINS)).toEqual([]);
 	});
 
 	test.each([

@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { canonicalJson } from "../scripts/lib/rebuild-data";
+import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import {
 	appleEventsScript,
 	askScript,
@@ -40,6 +40,7 @@ import {
 	caseFindings,
 	caseRows,
 	checkCases,
+	usesCandidate,
 } from "../scripts/rebuild/lib/guest-sessions-check";
 import {
 	judge,
@@ -599,6 +600,234 @@ describe("what needs a cause", () => {
 		expect(broken("se-relaunch-control", change)).toEqual([
 			"the control does not fail c working-directory",
 		]);
+	});
+});
+
+describe("2.000's own rules", () => {
+	const SET = "1b5b3f313034393b312479";
+	const variable = (name: string, value: string | null): Edit => [
+		`${name} ${value}`,
+		(r: SessionCaseRecord) => {
+			const env = must(r.environment.a);
+			if (value === null) delete env[name];
+			else env[name] = sha256(value);
+		},
+	];
+	const BUNDLE = "/Applications/YEN.app/Contents";
+	const variables: [Edit, string][] = [
+		// Names a pane must not have: the retired IDE and welcome page, the app's own markers, and any other new one.
+		...["YEN_IDE_LAST_STATUS", "YEN_WELCOME_SHOWN", "YEN_X", "ZMX_X"].map(
+			(name): [Edit, string] => [
+				variable(name, "0"),
+				`a.open.variables: has ${name}`,
+			],
+		),
+		[
+			variable("ZMX_NO_DETACH_KEY", null),
+			"a.open.variables: ZMX_NO_DETACH_KEY is absent, not 1",
+		],
+		[
+			variable("ZMX_NO_DETACH_KEY", "0"),
+			"a.open.variables: ZMX_NO_DETACH_KEY is another value, not 1",
+		],
+		...["YEN_VERSION", "TERM_PROGRAM_VERSION"].map((name): [Edit, string] => [
+			variable(name, "1.312"),
+			`a.open.variables: ${name} is another value, not 1.313`,
+		]),
+		[
+			variable("YEN_BIN_DIR", `${BUNDLE}/MacOS`),
+			`a.open.variables: YEN_BIN_DIR is another value, not ${BUNDLE}/Resources/bin`,
+		],
+		[
+			variable("YEN_RESOURCES_DIR", "/Applications/Other.app"),
+			`a.open.variables: YEN_RESOURCES_DIR is another value, not ${BUNDLE}/Resources/yen`,
+		],
+		[
+			variable("TERMINFO", "/usr/share/terminfo"),
+			`a.open.variables: TERMINFO is another value, not ${BUNDLE}/Resources/terminfo`,
+		],
+		[
+			variable("YEN_SHELL_FEATURES", "cursor:blink,path,title"),
+			"a.open.variables: YEN_SHELL_FEATURES is another value, not path,title",
+		],
+		[variable("PATH", null), "a.open.variables: PATH is absent"],
+	];
+	test("the variables of a pane", () => {
+		expect(judgedEach("se-contracts-candidate", variables)).toEqual(
+			expectedEach(variables),
+		);
+	});
+
+	test("the version is the one of the record's own candidate", () => {
+		const named =
+			(version: string): Change =>
+			(r) => {
+				must(r.apps.candidate).version = "2.000";
+				for (const env of Object.values(r.environment)) {
+					env.YEN_VERSION = sha256(version);
+					env.TERM_PROGRAM_VERSION = sha256(version);
+				}
+			};
+		expect(broken("se-contracts-candidate", named("2.000"))).toEqual([]);
+		expect(broken("se-contracts-candidate", named("1.313"))).toHaveLength(6);
+	});
+
+	const relaunched: [Edit, string][] = [
+		[["answers.t1.b.info.rows", 30], "b.t1.grid: 80x24, then 80x30"],
+		[["answers.t0.b.info.cols", 90], "b.t1.grid: 90x24, then 80x24"],
+		[["answers.t1.b.info", null], "b.t1.grid: 80x24, then no answer"],
+		[
+			["launches.1.restored_state", false],
+			"run.t1.restored: launch 2 did not restore the windows",
+		],
+		[
+			["launches.0.restored_state", true],
+			"run.t0.restored: launch 1 restored windows of no earlier launch",
+		],
+		[
+			["looks.g1.sessions.b.records.tty", "absent"],
+			"b.g1.files: socket socket, records file file absent",
+		],
+		[
+			["looks.t1.sessions.b.socket", "absent"],
+			"b.t1.files: socket absent, records file file file",
+		],
+		[
+			["answers.t0.b.screen.xtversion", versionReply("1.0.312")],
+			`b.t0.reply: alternate screen ${SET}, version ${versionReply("1.0.312")}`,
+		],
+		[
+			["answers.t1.b.screen.alt", "none"],
+			"b.t1.reply: alternate screen none, version its own",
+		],
+		[
+			[
+				"a session only the sweep brought back",
+				(r: SessionCaseRecord) => {
+					const w = watch(r, "t1");
+					const seenAt = must(r.launches[1]).t + 31;
+					const mine = (e: string) => / b daemon=1 client=[1-9]/.test(e);
+					w.events = w.events.map((e) =>
+						mine(e) ? e.replace(/^[\d.]+/, seenAt.toFixed(2)) : e,
+					);
+				},
+			],
+			"b.t1.first-client: from the first sweep, not by the window restore",
+		],
+	];
+	for (const run of ["se-relaunch-candidate", "se-upgrade-killone"])
+		test(`what ${run} must keep over a relaunch`, () => {
+			for (const [change, finding] of relaunched)
+				expect([
+					change[0],
+					broken(run, (r) => edit(r, change)).includes(finding),
+				]).toEqual([change[0], true]);
+		});
+
+	test("the files of a repaired session, and of one an interrupted recovery left", () => {
+		const gone: Change = (r) => {
+			look(r, "t2").sessions.missing = {
+				...seen(r, "t2", "missing"),
+				records: { zmx: "file", owner: "absent", tty: "file" },
+			};
+		};
+		expect(broken("se-faults-candidate", gone)).toEqual([
+			"missing.t2.files: socket socket, records file absent file",
+		]);
+		const lost: Change = (r) => {
+			seen(r, "g2", "r2").records.tty = "absent";
+		};
+		expect(broken("se-interrupt-candidate", lost)).toEqual([
+			"r2.g2.files: socket socket, records file file absent",
+		]);
+	});
+
+	/** The part of a control's record each rule reads, taken from the run that keeps the contract. */
+	const healed: [string, string, Change][] = [
+		[
+			"se-contracts-control",
+			"variables",
+			(r) => {
+				r.environment = structuredClone(
+					from("se-contracts-candidate"),
+				).environment;
+			},
+		],
+		[
+			"se-relaunch-control",
+			"grid",
+			(r) => {
+				for (const stage of ["t0", "t1"])
+					for (const a of Object.values(must(r.answers[stage])))
+						a.info = {
+							...must(from("se-relaunch-candidate").answers.t0?.a?.info),
+							...a.info,
+							cols: 80,
+							rows: 24,
+						};
+			},
+		],
+		[
+			"se-relaunch-control",
+			"restored",
+			(r) => {
+				must(r.launches[1]).restored_state = true;
+			},
+		],
+		[
+			"se-relaunch-control",
+			"files",
+			(r) => {
+				for (const l of Object.values(r.looks))
+					for (const s of Object.values(l.sessions)) {
+						s.socket = "socket";
+						s.records = { zmx: "file", owner: "file", tty: "file" };
+					}
+			},
+		],
+		[
+			"se-relaunch-control",
+			"reply",
+			(r) => {
+				for (const answers of Object.values(r.answers))
+					for (const a of Object.values(answers))
+						a.screen = { alt: SET, xtversion: versionReply("1.0.313") };
+			},
+		],
+		[
+			"se-relaunch-control",
+			"first-client",
+			(r) => {
+				r.watches.t1 = {
+					...watch(r, "t1"),
+					events: watch(r, "t1").events.flatMap((e) =>
+						/ (daemon|client)=/.test(e) ? [] : [e],
+					),
+				};
+				const at = (must(r.launches[1]).t + 2).toFixed(2);
+				watch(r, "t1").events.splice(
+					1,
+					0,
+					...["a", "b", "c", "d"].map((l) => `${at} ${l} daemon=1 client=1`),
+				);
+			},
+		],
+	];
+	const from = (run: string) =>
+		JSON.parse(must(good.get(run))) as SessionCaseRecord;
+	test("a control that keeps one of them proves nothing", () => {
+		for (const [control, rule, change] of healed)
+			expect([rule, broken(control, change)]).toEqual([
+				rule,
+				expect.arrayContaining([`the control does not fail the rule ${rule}`]),
+			]);
+	});
+
+	test("no run but a control tests 1.313 alone", () => {
+		const alone = Object.entries(SESSION_RUNS)
+			.filter(([, p]) => !p.control && !usesCandidate(p))
+			.map(([name]) => name);
+		expect(alone).toEqual([]);
 	});
 });
 

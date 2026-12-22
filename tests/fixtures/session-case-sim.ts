@@ -82,6 +82,36 @@ interface Session {
 const UNDO_SECONDS = 5;
 const CLOSE_GRACE_SECONDS = 2;
 const SOCKET_LIMIT = 103;
+/** What a pane of the candidate has (`_docs/12-commands.md` → Shell integration, `_docs/01-architecture.md` → Persistent sessions). */
+const CANDIDATE_PANE: Record<string, string> = {
+	COLORTERM: "truecolor",
+	PATH: "/usr/bin:/bin:/Applications/YEN.app/Contents/Resources/bin",
+	TERM: "xterm-yen",
+	TERMINFO: "/Applications/YEN.app/Contents/Resources/terminfo",
+	TERM_PROGRAM: "yen",
+	TERM_PROGRAM_VERSION: "1.313",
+	YEN_BIN_DIR: "/Applications/YEN.app/Contents/Resources/bin",
+	YEN_RESOURCES_DIR: "/Applications/YEN.app/Contents/Resources/yen",
+	YEN_SHELL_FEATURES: "path,title",
+	YEN_SURFACE_ID: "<uuid>",
+	YEN_VERSION: "1.313",
+	ZMX_DIR: "<home>/.local/state/yen/zmx",
+	ZMX_DIR_MODE: "0700",
+	ZMX_NO_DETACH_KEY: "1",
+	ZMX_SESSION: "<uuid>",
+};
+/** What 1.313 gives a pane in place of that: the control's app. */
+const { ZMX_NO_DETACH_KEY: _, ...SHARED_PANE } = CANDIDATE_PANE;
+const RELEASE_PANE: Record<string, string> = {
+	...SHARED_PANE,
+	YEN_BIN_DIR: "/Applications/YEN.app/Contents/MacOS",
+	YEN_IDE_LAST_STATUS: "0",
+	YEN_SHELL_FEATURES: "cursor:blink,path,title",
+	YEN_WELCOME_SHOWN: "1",
+};
+const digests = (values: Record<string, string>) =>
+	Object.fromEntries(Object.entries(values).map(([n, v]) => [n, sha256(v)]));
+
 /** The bytes `<home>/.local/state/yen/zmx/<UUID>` adds to the home. */
 const SOCKET_TAIL = 58;
 
@@ -978,7 +1008,9 @@ class SimulatedClone implements Steps {
 			};
 			if (this.plan.family === "contracts")
 				this.seen.environment[s.label] = {
-					TERM: sha256("xterm-yen"),
+					...digests(
+						this.installed === "candidate" ? CANDIDATE_PANE : RELEASE_PANE,
+					),
 					...(s.marked ? { YEN_SE_MARK: sha256(INHERITED) } : {}),
 				};
 		}
