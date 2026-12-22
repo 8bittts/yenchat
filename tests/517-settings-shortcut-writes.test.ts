@@ -46,6 +46,10 @@ try MainActor.assumeIsolated {
         let parts = step.split(separator: " ").map(String.init)
         switch parts[0] {
         case "open": store.load()
+        case "list":
+            for entry in KeybindRegistry.defaults where entry.isEditable {
+                print("\\(entry.action)\\t\\(entry.defaultTrigger.configString)")
+            }
         case "record":
             guard store.update(stableId: id(parts[1]), trigger: KeybindRegistry.parseTrigger(parts[2])!) == .recorded
             else { fatalError(step) }
@@ -109,24 +113,117 @@ function drive(config: string, ...steps: string[]): string {
 	return readFileSync(path, "utf8");
 }
 
-const defaults: Record<string, string> = {
-	"super+d": "new_split:right",
-	"shift+super+d": "new_split:down",
-	"super+t": "new_tab",
-	"super+n": "new_window",
-	"ctrl+backquote": "toggle_quick_terminal",
+/** Key names the engine still accepts for another key. */
+const engineAliases: Record<string, string> = {
+	left_bracket: "<bracket_left>",
+	right_bracket: "<bracket_right>",
+	up: "<arrow_up>",
+	down: "<arrow_down>",
+	left: "<arrow_left>",
+	right: "<arrow_right>",
+	plus: "+",
+	apostrophe: "'",
 };
+
+/** One trigger as the engine tells it apart: `=` is a character, `<equal>` a key. */
+function engineTrigger(modifiers: string[], key: string): string {
+	const named =
+		key.length === 1 || key.startsWith("<")
+			? key
+			: (engineAliases[key] ?? `<${key}>`);
+	return [...[...modifiers].sort(), named].join("+");
+}
+
+function trigger(spelled: string): string {
+	const parts = spelled.endsWith("+")
+		? [...spelled.slice(0, -2).split("+"), "+"]
+		: spelled.split("+");
+	return engineTrigger(parts.slice(0, -1), parts.at(-1) ?? "");
+}
+
+/** The engine omits a default parameter where the list names it, and the other way. */
+const bare = (action: string) => action.replace(/(:mixed|:this|,plain)$/, "");
+
+/** The shortcuts the vendored engine source binds on macOS. */
+function engineDefaults(): Map<string, string> {
+	const source = readFileSync(
+		join(process.cwd(), "yen-terminal/ghostty/src/config/Config.zig"),
+		"utf8",
+	);
+	const body = source
+		.slice(source.indexOf("pub const Keybinds = struct"))
+		.replace(
+			/\n {8}if \(comptime !builtin\.target\.os\.tag\.isDarwin\(\)\) \{[\s\S]*?\n {8}\}/,
+			"",
+		);
+	const bound = new Map<string, string>();
+	const entry =
+		/\.\{ \.key = \.\{ \.(unicode|physical) = (?:'(\\?.)'|\.(\w+)) \}(?:, \.mods = (inputpkg\.ctrlOrSuper\()?(?:\.\{([^}]*)\}|(mods))\)?)? \},\s*(?:\.\{ \.(\w+) = (.*?) \}|\.(\w+)),\n/g;
+	for (const [
+		,
+		,
+		char,
+		name,
+		isSuper,
+		mods,
+		isMods,
+		tagged,
+		raw,
+		plain,
+	] of body.matchAll(entry)) {
+		const modifiers = [...(mods ?? "").matchAll(/\.(\w+) = true/g)].map(
+			(m) => m[1] ?? "",
+		);
+		// The copy and paste entries share a constant that is Command on macOS.
+		if (isSuper || isMods) modifiers.push("super");
+		const action = tagged ?? plain ?? "";
+		const value = (raw ?? "")
+			.replace(/^\.?\{ ?\}?|\}$/g, "")
+			.replaceAll("\\\\", "\\")
+			.replace(/[". ]/g, "");
+		bound.set(
+			engineTrigger(modifiers, char?.at(-1) ?? `<${name}>`),
+			bare(value ? `${action}:${value}` : action),
+		);
+	}
+	for (let tab = 1; tab <= 8; tab++) {
+		bound.set(`super+${tab}`, `goto_tab:${tab}`);
+		bound.set(`super+<digit_${tab}>`, `goto_tab:${tab}`);
+	}
+	bound.set("super+9", "last_tab");
+	return bound;
+}
+
+/** What the engine binds after it reads `config`. */
+function bindings(config: string): Map<string, string> {
+	const bound = engineDefaults();
+	for (const line of config.split("\n")) {
+		const match = /^keybind = (?:global:)?(.+?)=(?![=+])(\S+)$/.exec(line);
+		if (!match?.[1] || !match[2]) continue;
+		if (match[2] === "unbind") bound.delete(trigger(match[1]));
+		else bound.set(trigger(match[1]), bare(match[2]));
+	}
+	return bound;
+}
 
 /** The triggers the engine binds to `action` after it reads `config`. */
 function triggers(config: string, action: string): string[] {
-	const bound = new Map(Object.entries(defaults));
-	for (const line of config.split("\n")) {
-		const match = /^keybind = (?:global:)?(\S+?)=(\S+)$/.exec(line);
-		if (!match?.[1] || !match[2]) continue;
-		if (match[2] === "unbind") bound.delete(match[1]);
-		else bound.set(match[1], match[2]);
-	}
-	return [...bound].filter(([, a]) => a === action).map(([t]) => t);
+	return [...bindings(config)].filter(([, a]) => a === action).map(([t]) => t);
+}
+
+/** Each shortcut the user can change: its action and its default as written. */
+function editableRows(): { action: string; spelled: string }[] {
+	const ran = spawnSync(binary, [join(root, "none.yen"), "list"], {
+		encoding: "utf8",
+	});
+	expect(ran.status, ran.stderr).toBe(0);
+	return ran.stdout
+		.split("\n")
+		.filter((line) => line.includes("\t"))
+		.map((line) => {
+			const [action = "", spelled = ""] = line.split("\t");
+			return { action, spelled };
+		});
 }
 
 describe("a Settings write and the shortcut lines", () => {
@@ -238,5 +335,60 @@ describe("a Settings write and the shortcut lines", () => {
 		expect(drive(on, "open", "global toggle_quick_terminal off", "save")).toBe(
 			"",
 		);
+	});
+
+	test("every shown default is the shortcut the engine uses", () => {
+		const engine = engineDefaults();
+		const rows = editableRows();
+		expect(rows.length).toBeGreaterThan(50);
+		const wrong = rows.filter(
+			({ action, spelled }) => engine.get(trigger(spelled)) !== bare(action),
+		);
+		expect(wrong).toEqual([]);
+	});
+
+	test("changing a shortcut frees the old one, and a reset restores the file", () => {
+		const stillBound: string[] = [];
+		for (const { action, spelled } of editableRows()) {
+			const saved = drive(
+				"",
+				"open",
+				`record ${action} ctrl+alt+super+f12`,
+				"save",
+			);
+			const bound = bindings(saved);
+			expect(bound.get("alt+ctrl+super+<f12>")).toBe(bare(action));
+			const old = [
+				trigger(spelled),
+				trigger(spelled).replace(/\+(\d)$/, "+<digit_$1>"),
+			];
+			if (old.some((t) => bound.get(t) === bare(action)))
+				stillBound.push(spelled);
+			expect(drive(saved, "open", `reset ${action}`, "save")).toBe("");
+		}
+		expect(stillBound).toEqual([]);
+	}, 60_000);
+
+	test("a number recorded for another action wins over the tab shortcut", () => {
+		const saved = drive("", "open", "record new_tab super+5", "save");
+		// The engine looks up the physical key before the character.
+		expect(bindings(saved).get("super+<digit_5>") ?? "new_tab").toBe("new_tab");
+		expect(bindings(saved).get("super+5")).toBe("new_tab");
+		expect(drive(saved, "open", "reset new_tab", "save")).toBe("");
+	});
+
+	test("a recorded punctuation key is written as its character", () => {
+		for (const [recorded, written] of [
+			["super+u", "super+u"],
+			["ctrl+super+minus", "ctrl+super+-"],
+			["ctrl+super+slash", "ctrl+super+/"],
+			["ctrl+super+left_bracket", "ctrl+super+["],
+			["alt+super+equal", "alt+super+="],
+		]) {
+			const saved = drive("", "open", `record new_tab ${recorded}`, "save");
+			expect(saved).toContain(`keybind = ${written}=new_tab`);
+			expect(drive(saved, "open", "save")).toBe(saved);
+			expect(drive(saved, "open", "reset new_tab", "save")).toBe("");
+		}
 	});
 });
