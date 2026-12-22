@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 
@@ -28,12 +28,29 @@ describe("runtime capture fixture probe", () => {
 				),
 				"utf8",
 			);
-			expect(config).toContain(
-				"shell-integration-features = cursor:blink,path,title,sudo",
-			);
+			// The engine's own default list plus sudo. A value it does not know,
+			// such as cursor:blink, makes it ignore the whole line.
+			expect(config).toContain("shell-integration-features = sudo\n");
 			expect(zshrc).toContain("yen_y_fn=");
 			expect(zshrc).toContain("fake-resources/bin/browse");
 			expect(zshrc).toContain("pane cwd");
+		} finally {
+			rmSync(fixture.home, { recursive: true, force: true });
+		}
+	});
+
+	test("the shell features come from the engine: no fixture file sets them", () => {
+		const fixture = makeFixture();
+		try {
+			const files = readdirSync(fixture.home, {
+				recursive: true,
+				withFileTypes: true,
+			}).filter((e) => e.isFile());
+			expect(files.length).toBeGreaterThan(0);
+			for (const file of files)
+				expect(
+					readFileSync(join(file.parentPath, file.name), "utf8"),
+				).not.toMatch(/YEN_SHELL_FEATURES=/);
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}

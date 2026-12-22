@@ -425,9 +425,7 @@ describe("record text going forward", () => {
 					v.split(fixture.home).join("<fixture-home>"),
 				);
 				expect(lines).toContain("macos-applescript = true");
-				expect(lines).toContain(
-					"shell-integration-features = cursor:blink,path,title,sudo",
-				);
+				expect(lines).toContain("shell-integration-features = sudo");
 				expect(lines.some((l) => l.startsWith("#") || l === "")).toBe(false);
 				expect(lines.join("\n")).not.toContain(fixture.home);
 				if (entryShell === "bash")
