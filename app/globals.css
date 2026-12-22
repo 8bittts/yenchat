@@ -140,7 +140,7 @@
 		font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 		@apply antialiased;
 		min-height: 100dvh;
-		overflow-x: hidden;
+		overflow-x: clip;
 		max-width: 100%;
 	}
 
