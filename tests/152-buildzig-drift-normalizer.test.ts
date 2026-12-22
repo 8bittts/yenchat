@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const repoRoot = join(import.meta.dir, "..");
@@ -54,11 +53,11 @@ const overlay = [
 ].join("\n");
 
 function normalize(text: string): string {
-	const dir = mkdtempSync(join(tmpdir(), "yen-buildzig-"));
-	const file = join(dir, "build.zig");
-	writeFileSync(file, text);
-	const res = spawnSync("python3", [normalizer, file], { encoding: "utf8" });
-	expect(res.status).toBe(0);
+	const res = spawnSync("python3", [normalizer, "/dev/stdin"], {
+		encoding: "utf8",
+		input: text,
+	});
+	expect(res.status, res.stderr).toBe(0);
 	return res.stdout;
 }
 
@@ -70,26 +69,12 @@ function blankless(text: string): string {
 }
 
 describe("[3a/5] build.zig drift normalizer", () => {
-	test("reverses every documented YEN customization", () => {
-		expect(blankless(normalize(overlay))).toBe(blankless(upstream));
-	});
-
-	test("still surfaces upstream drift (fails closed)", () => {
-		const drifted = upstream.replace(
-			"macos_app.install();",
-			"macos_app.install();\n            new_upstream_step();",
-		);
-		expect(blankless(normalize(overlay))).not.toBe(blankless(drifted));
-	});
-
-	test("does not hide non-YEN comments or code", () => {
-		const extra = overlay.replace(
-			"macos_app.install();",
-			"macos_app.install();\n            // unrelated comment\n            extra();",
-		);
-		const out = normalize(extra);
-		expect(out).toContain("// unrelated comment");
-		expect(out).toContain("extra();");
+	test("reverses every documented YEN customization and nothing else", () => {
+		const step = "macos_app.install();";
+		for (const lines of [step, `${step}\n// unrelated comment\nextra();`]) {
+			const own = normalize(overlay.replace(step, lines));
+			expect(blankless(own)).toBe(blankless(upstream.replace(step, lines)));
+		}
 	});
 
 	test("the real overlay normalizes to an unbranded build.zig", () => {
@@ -97,14 +82,13 @@ describe("[3a/5] build.zig drift normalizer", () => {
 		expect(out).not.toMatch(/yen/i);
 	});
 
-	test("10-update-ghostty.sh uses the normalizer and keeps the fail-closed exit", () => {
-		const src = readFileSync(updateScript, "utf8");
-		expect(src).toContain("scripts/lib/normalize-overlay-buildzig.py");
-		expect(src).toContain(
-			"ERROR: upstream build.zig changed outside the documented YEN customizations.",
-		);
-		expect(src).toContain(
-			"build.zig: only YEN customization diverges (no upstream drift).",
+	// tests/692 runs the whole script, but no case there has drift in build.zig.
+	test("10-update-ghostty.sh stops on what the normalizer leaves", () => {
+		const phase = readFileSync(updateScript, "utf8").split(
+			'normalize-overlay-buildzig.py" overlays/build.zig',
+		)[1];
+		expect(phase).toMatch(
+			/ERROR: upstream build\.zig changed outside[\s\S]*?exit 1/,
 		);
 	});
 });
