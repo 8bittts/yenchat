@@ -954,3 +954,267 @@ rounds("no-title-bar", [.borderless, .resizable])
 		),
 	);
 }, 300_000);
+
+/** The other names the Quick Terminal's appearance code uses. */
+const appearanceNeighbors = `
+import AppKit
+import Combine
+import SwiftUI
+
+enum YENDesignTokens { static let terminalFacingCornerRadius: CGFloat = 10 }
+enum QuickTerminalPosition { case top, bottom, left, right, center }
+struct TerminalConfig {
+    struct Blur { let isGlassStyle: Bool }
+    var backgroundColor = Color(red: 0, green: 0, blue: 1), backgroundOpacity = 1.0, backgroundBlur = Blur(isGlassStyle: false)
+}
+final class Pane {
+    @Published var title = ""
+    @Published var bell = false
+    @Published var backgroundColor: Color?
+    @Published var derivedConfig = TerminalConfig()
+}
+func == (a: Pane?, b: Pane) -> Bool { a === b }
+/// A stack of panes, the first one at the top.
+struct Tree {
+    struct Spatial {
+        let first: Pane
+        func doesBorder(side: Side, from pane: Pane) -> Bool { pane === first }
+    }
+    enum Side { case up }
+    var panes: [Pane] = []
+    var isEmpty: Bool { panes.isEmpty }
+    var root: Tree? { isEmpty ? nil : self }
+    func node(view: Pane) -> Pane? { panes.first { $0 === view } }
+    func spatial() -> Spatial { Spatial(first: panes[0]) }
+    func leftmostLeaf() -> Pane { panes[0] }
+    func contains(_ pane: Pane) -> Bool { node(view: pane) != nil }
+}
+final class Container {
+    var glass: NSColor?
+    func yenConfigDidChange(_ config: TerminalConfig, preferredBackgroundColor: NSColor?) { glass = preferredBackgroundColor }
+}
+struct Behavior { let collectionBehavior: NSWindow.CollectionBehavior = [] }
+struct App { let app: Int? = 1; var config = TerminalConfig() }
+struct Style { var isFullscreen = false }
+func yen_set_window_background_blur(_ app: Int, _ window: UnsafeMutableRawPointer) { blurred += 1 }
+var blurred = 0
+extension Double {
+    func clamped(to range: ClosedRange<Double>) -> Double { min(max(self, range.lowerBound), range.upperBound) }
+}
+`;
+
+test("the space around the Quick Terminal's panes has the terminal's color", () => {
+	const quick = `${quickTerminal}/QuickTerminalController.swift`;
+	const colors = `${terminal}/Window Styles/TerminalWindow.swift`;
+	const base = read(`${terminal}/BaseTerminalController.swift`);
+	const output = run(
+		"surround",
+		[
+			`import Combine
+import SwiftUI
+enum YEN { typealias SurfaceView = Pane; typealias Config = TerminalConfig }
+extension Notification.Name { static let YENConfigChangeKey = "config" }
+enum RemotePanes { static func tabTitle(_ title: String, for: Pane?, in: Any) -> String { title } }`,
+			read(`${overlay}/Features/QuickTerminal/QuickTerminalWindow.swift`),
+			`class Base: NSObject {
+    var terminalController: Base? { self }
+    var window: NSWindow?, surfaceTree = Tree(), focusedSurface: Pane?
+    var derivedConfig: (backgroundColor: NSColor, backgroundOpacity: Double) { (.magenta, 1) }
+    var focusedSurfaceCancellables: Set<AnyCancellable> = []
+    func syncAppearance() {}
+    func computeTitle(title: String, bell: Bool) -> String { title }
+    func titleDidChange(to: String) {}
+${declaration(`${terminal}/BaseTerminalController.swift`, "func focusedSurfaceDidChange(")}
+${base.match(/^ {4}private func syncAppearanceOnPropertyChange\([\s\S]*?^ {4}\}$/m)?.[0] ?? ""}
+${declaration(colors, "var preferredBackgroundColor: NSColor?")}
+}
+final class QuickTerminalController: Base {
+    struct Settings {
+        let quickTerminalSpaceBehavior = Behavior(), backgroundBlur: YEN.Config.Blur
+        var backgroundOpacity: Double
+        init(_ config: YEN.Config) { (backgroundOpacity, backgroundBlur) = (config.backgroundOpacity, config.backgroundBlur) }
+    }
+    var settings = Settings(YEN.Config()), yen = App(), isBackgroundOpaque = false, fullscreenStyle: Style?
+    let position: QuickTerminalPosition
+    let terminalViewContainer: Container? = Container()
+    init(_ position: QuickTerminalPosition) { self.position = position }
+    func updateColorSchemeForSurfaceTree() {}
+${declaration(quick, "override func syncAppearance()").replaceAll("derivedConfig.", "settings.")}
+${declaration(quick, "@objc private func yenConfigDidChange(").replace("@objc private ", "").replace("self.derivedConfig = DerivedConfig(", "self.settings = Settings(")}
+}`,
+		],
+		`
+_ = NSApplication.shared
+final class Window: QuickTerminalWindow {
+    var shown = false
+    override var isVisible: Bool { shown }
+}
+let content = NSRect(x: 0, y: 0, width: 80, height: 60)
+func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+func make(_ position: QuickTerminalPosition) -> (QuickTerminalController, Window) {
+    let window = Window(contentRect: content, styleMask: [.borderless], backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let controller = QuickTerminalController(position)
+    controller.window = window
+    controller.surfaceTree.panes = [Pane(), Pane()]
+    controller.focusedSurfaceDidChange(to: controller.surfaceTree.panes[0])
+    return (controller, window)
+}
+/// The color of the window where no pane covers it, in 0 to 9 steps. A corner the
+/// content view rounds off shows the window behind it.
+func seen(_ window: NSWindow, corner: CACornerMask? = nil) -> String {
+    let layer = window.contentView?.layer
+    let cut = corner.map { layer?.masksToBounds == true && layer!.cornerRadius > 0 && layer!.maskedCorners.contains($0) } ?? false
+    let fill = cut ? nil : layer?.backgroundColor.flatMap { NSColor(cgColor: $0) }
+    let color = (fill ?? window.backgroundColor).usingColorSpace(.sRGB)!
+    let parts = [color.redComponent, color.greenComponent, color.blueComponent].map { $0 * color.alphaComponent }
+    return (parts + [color.alphaComponent]).map { String(Int(($0 * 9).rounded())) }.joined()
+}
+func say(_ name: String, _ window: NSWindow) {
+    let corners: [CACornerMask] = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+    print(name, "edge", seen(window), "corners", corners.map { seen(window, corner: $0) }.joined(separator: " "))
+}
+
+for (name, position) in [("top", QuickTerminalPosition.top), ("bottom", .bottom), ("left", .left), ("right", .right), ("center", .center)] {
+    let (controller, window) = make(position)
+    controller.syncAppearance()
+    say(name + "-before-the-slide", window)
+    window.shown = true
+    controller.syncAppearance()
+    say(name + "-open", window)
+}
+let (controller, window) = make(.top)
+window.shown = true
+let panes = controller.surfaceTree.panes
+panes[0].backgroundColor = .init(red: 1, green: 0, blue: 0)
+panes[1].backgroundColor = .init(red: 0, green: 1, blue: 0)
+turn()
+say("the-program-set-its-color", window)
+print("glass", controller.terminalViewContainer?.glass?.redComponent ?? -1)
+controller.focusedSurfaceDidChange(to: panes[1])
+say("focus-below", window)
+blurred = 0
+controller.settings.backgroundOpacity = 0.5
+controller.syncAppearance()
+say("see-through", window)
+print("blur", blurred)
+controller.isBackgroundOpaque = true
+controller.syncAppearance()
+say("made-opaque", window)
+controller.fullscreenStyle = Style(isFullscreen: true)
+controller.syncAppearance()
+say("full-screen", window)
+controller.fullscreenStyle = nil
+var config = TerminalConfig()
+config.backgroundColor = .init(red: 1, green: 1, blue: 0)
+for pane in panes { pane.backgroundColor = nil }
+controller.yenConfigDidChange(Notification(name: .init("change"), userInfo: ["config": config]))
+for pane in panes { pane.derivedConfig = config }
+turn()
+say("reloaded", window)
+print("glass", controller.terminalViewContainer?.glass?.greenComponent ?? -1)
+`,
+		"",
+		appearanceNeighbors,
+	);
+	const [blue, red, yellow, clear] = ["0099", "9009", "9909", "0000"];
+	const corners = {
+		top: [clear, clear, blue, blue],
+		bottom: [blue, blue, clear, clear],
+		left: [blue, clear, blue, clear],
+		right: [clear, blue, clear, blue],
+		center: [clear, clear, clear, clear],
+	};
+	expect(output).toEqual([
+		...Object.entries(corners).flatMap(([name, shown]) =>
+			["before-the-slide", "open"].map(
+				(step) => `${name}-${step} edge ${blue} corners ${shown.join(" ")}`,
+			),
+		),
+		`the-program-set-its-color edge ${red} corners ${clear} ${clear} ${red} ${red}`,
+		"glass 1.0",
+		`focus-below edge ${red} corners ${clear} ${clear} ${red} ${red}`,
+		`see-through edge ${clear} corners ${clear} ${clear} ${clear} ${clear}`,
+		"blur 1",
+		`made-opaque edge ${red} corners ${clear} ${clear} ${red} ${red}`,
+		`full-screen edge ${red} corners ${red} ${red} ${red} ${red}`,
+		`reloaded edge ${yellow} corners ${clear} ${clear} ${yellow} ${yellow}`,
+		"glass 1.0",
+	]);
+}, 300_000);
+
+test("the Quick Terminal has its color before it slides in", () => {
+	const output = run(
+		"slide-color",
+		[
+			`enum SlidingUtilityPanel {
+    enum Direction { case entering }
+    static func animationDuration(configuredDuration: Double) -> Double { configuredDuration }
+    static func transition(_: Direction, duration: Double, changes: () -> Void, completion: @escaping () -> Void) { print("slide") }
+}
+struct QuickTerminalPosition {
+    func setInitial(in: NSWindow, on: NSScreen, terminalSize: Int, closedFrame: NSRect?) {}
+    func setFinal(in: NSWindow, on: NSScreen, terminalSize: Int, closedFrame: NSRect?) {}
+    func conflictsWithDock(on: NSScreen) -> Bool { false }
+}
+final class HiddenDock { func hide() {} }
+extension NSWindow {
+    enum Level { case popUpMenu, floating }
+    var level: Level { get { .floating } set {} }
+    func animator() -> NSWindow { self }
+    func makeKeyAndOrderFront(_ sender: Any?) { print("shown") }
+    var isKeyWindow: Bool { true }
+}
+final class Controller {
+    struct Cache { func frame(for: NSScreen) -> NSRect? { nil } }
+    let screenStateCache = Cache(), derivedConfig = (quickTerminalSize: 1, quickTerminalAnimationDuration: 0.2)
+    var hiddenDock: HiddenDock?, visible = true
+    func syncAppearance() { print("color") }
+    func makeWindowKey(_ window: NSWindow, retries: Int = 0) {}
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "private func animateWindowIn(").replace("private ", "")}
+}`,
+		],
+		`
+Controller().animateWindowIn(window: NSWindow(laptop.frame), from: QuickTerminalPosition(), on: laptop)
+RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+`,
+	);
+	expect(output).toEqual(["color", "slide", "shown"]);
+}, 300_000);
+
+test("panes leave a gap at the top of a window without a title bar", () => {
+	const view = read(`${overlay}/Features/Terminal/TerminalView.swift`);
+	const aligned = view.match(/alignsWithTabBar: (.*),\n/)?.[1];
+	const output = run(
+		"top-gap",
+		[
+			`enum Style { case tabs, transparent }
+extension NSWindow {
+    struct Mask { let titled: Bool; func contains(_ part: Part) -> Bool { titled } }
+    enum Part { case titled }
+    var styleMask: Mask { Mask(titled: frame.minX == 0) }
+}
+struct View {
+    let yen: (config: (macosTitlebarStyle: Style, Int), Int), borderWindow: NSWindow?, windowIsFullscreen: Bool
+${view.match(/^ {4}private var hasTitleBar: Bool \{[\s\S]*?^ {4}\}$/m)?.[0] ?? ""}
+    var meetsTheTop: Bool { ${aligned} }
+}`,
+		],
+		`
+func say(_ name: String, _ style: Style, _ window: NSWindow?, _ full: Bool = false) {
+    print(name, View(yen: ((style, 0), 0), borderWindow: window, windowIsFullscreen: full).meetsTheTop)
+}
+let titled = NSWindow(NSRect(x: 0, y: 0, width: 800, height: 600)), borderless = NSWindow(NSRect(x: 1, y: 0, width: 800, height: 600))
+say("tabs", .tabs, titled)
+say("tabs-full-screen", .tabs, titled, true)
+say("other-style", .transparent, titled)
+say("quick-terminal", .tabs, borderless)
+`,
+	);
+	expect(output).toEqual([
+		"tabs true",
+		"tabs-full-screen false",
+		"other-style false",
+		"quick-terminal false",
+	]);
+}, 300_000);
