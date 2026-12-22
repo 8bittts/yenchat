@@ -370,6 +370,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 
                 // If we have a tree size, resize the window's content to match
                 if let treeSize, treeSize.width > 0, treeSize.height > 0 {
+                    // The size of a pane has no room for the docked sidebar.
+                    c.terminalViewContainer?.dockedSidebarWindowExpansion = nil
                     window.setContentSize(treeSize)
                     window.constrainToScreen(target)
                 }
@@ -1037,6 +1039,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     /// The state that we require to recreate a TerminalController from an undo.
     struct UndoState {
         let frame: NSRect
+        let dockedSidebarExpansion: DockedSidebarWindowExpansion?
         let surfaceTree: SplitTree<YEN.SurfaceView>
         let focusedSurface: UUID?
         let tabIndex: Int?
@@ -1064,6 +1067,9 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         titleOverride = undoState.titleOverride
         showWindow(nil)
         if let window {
+            // A tab takes the room for the docked sidebar from the tabs it goes back to.
+            let isTab = undoState.tabGroup?.windows.isEmpty == false
+            terminalViewContainer?.dockedSidebarWindowExpansion = isTab ? nil : undoState.dockedSidebarExpansion
             window.setFrame(YENGeometryClamp.reachable(undoState.frame), display: true)
             if let terminalWindow = window as? TerminalWindow {
                 terminalWindow.tabColor = undoState.tabColor
@@ -1107,6 +1113,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         guard !surfaceTree.isEmpty else { return nil }
         return .init(
             frame: window.frame,
+            dockedSidebarExpansion: terminalViewContainer?.dockedSidebarWindowExpansion,
             surfaceTree: surfaceTree,
             focusedSurface: focusedSurface?.id,
             tabIndex: window.tabGroup?.windows.firstIndex(of: window),

@@ -53,6 +53,8 @@ class TerminalRestorableState: TerminalRestorable {
     let splitPaneLabels: [String: String]?
     /// Remote panes by UUID; restore reattaches each to its session.
     let remotePanes: RemotePanes.SavedIdentities?
+    /// The part of the frame macOS restores that is room for the docked sidebar.
+    let dockedSidebarExpansion: DockedSidebarWindowExpansion?
 
     enum CodingKeys: String, CodingKey {
         case focusedSurface
@@ -62,6 +64,7 @@ class TerminalRestorableState: TerminalRestorable {
         case titleOverride
         case splitPaneLabels
         case remotePanes
+        case dockedSidebarExpansion
     }
 
     init(from controller: TerminalController) {
@@ -73,6 +76,7 @@ class TerminalRestorableState: TerminalRestorable {
         let labels = SplitPaneLabelPersistence.snapshot(for: controller.surfaceTree)
         self.splitPaneLabels = labels.isEmpty ? nil : labels
         self.remotePanes = RemotePanes.snapshot(for: controller.surfaceTree).map(RemotePanes.SavedIdentities.init)
+        self.dockedSidebarExpansion = controller.terminalViewContainer?.dockedSidebarWindowExpansion
     }
 
     required init(copy other: TerminalRestorableState) {
@@ -83,6 +87,7 @@ class TerminalRestorableState: TerminalRestorable {
         self.titleOverride = other.titleOverride
         self.splitPaneLabels = other.splitPaneLabels
         self.remotePanes = other.remotePanes
+        self.dockedSidebarExpansion = other.dockedSidebarExpansion
     }
 
     required init(from decoder: Decoder) throws {
@@ -99,6 +104,8 @@ class TerminalRestorableState: TerminalRestorable {
         self.tabColor = try container.decode(TerminalTabColor.self, forKey: .tabColor)
         self.titleOverride = try container.decodeIfPresent(String.self, forKey: .titleOverride)
         self.splitPaneLabels = try container.decodeIfPresent([String: String].self, forKey: .splitPaneLabels)
+        self.dockedSidebarExpansion = try container.decodeIfPresent(
+            DockedSidebarWindowExpansion.self, forKey: .dockedSidebarExpansion)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -110,6 +117,7 @@ class TerminalRestorableState: TerminalRestorable {
         try container.encodeIfPresent(titleOverride, forKey: .titleOverride)
         try container.encodeIfPresent(splitPaneLabels, forKey: .splitPaneLabels)
         try container.encodeIfPresent(remotePanes, forKey: .remotePanes)
+        try container.encodeIfPresent(dockedSidebarExpansion, forKey: .dockedSidebarExpansion)
     }
 }
 
@@ -173,6 +181,8 @@ class TerminalWindowRestoration: NSObject, NSWindowRestoration {
 
         // Restore the tab title override
         c.titleOverride = state.titleOverride
+
+        c.terminalViewContainer?.dockedSidebarWindowExpansion = state.dockedSidebarExpansion
 
         SplitPaneLabelPersistence.restore(state.splitPaneLabels ?? [:], to: c.surfaceTree)
 

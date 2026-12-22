@@ -366,6 +366,8 @@ The fullscreen rail uses the available window width and does not write the windo
 - The transient panel orders out when a non-terminal window becomes key and resumes when a terminal regains key; on terminal close it rebuilds from the explicit replacement window.
 - The window makes room for the docked sidebar once, when the sidebar opens, and gives it back when the sidebar closes; it never moves after the user drags or resizes it.
   The tabs of a window share that room: a new tab takes none, and any tab can give it back.
+  A saved frame carries its room, so a launch, a new window or an undone close adds none, and closing the sidebar still gives back what was taken.
+  Two saves hold it: `NSWindowLastPosition` for each window YEN opens, and `TerminalRestorableState` for each window macOS brings back; YEN never applies `NSWindowLastPosition` to a window macOS brings back.
 - `TerminalViewContainer` installs the docked host before publishing state, coalesces activation to the next run-loop turn, adjusts the window frame through `DockedSidebarGeometry`, and tears down the model and timer with the host.
 - Rows switch on single click; rename uses the inline editor when docked and the native title editor when floating (the panel stays non-key).
   A no-op edit must not pin the current title as an override, and Escape yields to an active field first.

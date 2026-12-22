@@ -1,15 +1,45 @@
 --- a/macos/Sources/Helpers/LastWindowPosition.swift
 +++ b/macos/Sources/Helpers/LastWindowPosition.swift
-@@ -18 +18 @@
+@@ -17,2 +17,6 @@
+-        let rect = [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height]
 -        UserDefaults.ghostty.set(rect, forKey: positionKey)
++        var rect = [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height]
++        if !window.yenIsEffectivelyFullscreen,
++           let room = (window.contentView as? TerminalViewContainer)?.dockedSidebarWindowExpansion {
++            rect += [room.widthDelta, room.originShift]
++        }
 +        UserDefaults.yen.set(rect, forKey: positionKey)
-@@ -35 +35 @@
+@@ -35 +39 @@
 -        guard let values = UserDefaults.ghostty.array(forKey: positionKey) as? [Double],
 +        guard let values = UserDefaults.yen.array(forKey: positionKey) as? [Double],
-@@ -40 +40,5 @@
+@@ -40 +44,5 @@
 -        guard let screen = window.screen ?? NSScreen.main else { return false }
 +        // The window is not shown yet, so its own display is not the one it was
 +        // last on.
 +        let savedSize = values.count >= 4 ? NSSize(width: values[2], height: values[3]) : window.frame.size
 +        let savedScreen = restoreOrigin ? NSScreen.holding(NSRect(origin: lastPosition, size: savedSize)) : nil
 +        guard let screen = savedScreen ?? window.screen ?? NSScreen.main else { return false }
+@@ -43,4 +51,4 @@
+-        var newFrame = window.frame
+-        if restoreOrigin {
+-            newFrame.origin = lastPosition
+-        }
++        // The room for the docked sidebar stays with the saved position. Without
++        // that position the window makes its own room, so its size comes without it.
++        let container = window.contentView as? TerminalViewContainer
++        let room = values.count >= 6 && container?.ownsWindowFrame == true ? values[4] : nil
+@@ -47,0 +56 @@
++        var newFrame = window.frame
+@@ -49 +58 @@
+-            newFrame.size.width = min(values[2], visibleFrame.width)
++            newFrame.size.width = min(values[2] - (room ?? 0), visibleFrame.width)
+@@ -52,0 +62,9 @@
++        if restoreOrigin {
++            newFrame.origin = lastPosition
++            if let room {
++                let taken = max(0, min(room, visibleFrame.width - newFrame.width))
++                newFrame.size.width += taken
++                container?.dockedSidebarWindowExpansion = .init(widthDelta: taken, originShift: min(values[5], taken))
++            }
++        }
++

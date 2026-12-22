@@ -125,6 +125,24 @@ struct TerminalRestorableVersionTests {
         #expect(decoded?.titleOverride == "Build Logs")
     }
 
+    @Test func terminalRestorableStateCapturesTheRoomForTheDockedSidebar() throws {
+        guard let appDelegate = NSApp.delegate as? AppDelegate else {
+            Issue.record("Expected AppDelegate-backed test host.")
+            return
+        }
+
+        let controller = TerminalController(appDelegate.yen)
+        Self.retainedControllers.append(controller)
+        let room = DockedSidebarWindowExpansion(widthDelta: 300, originShift: 120)
+
+        try #require(controller.terminalViewContainer).dockedSidebarWindowExpansion = room
+
+        let payload = TerminalRestorableState(from: controller)
+        let decoded = decode(payload, codedVersion: TerminalRestorableState.version)
+
+        #expect(decoded?.dockedSidebarExpansion == room)
+    }
+
     private func decode<Restorable: TerminalRestorable>(
         _ payload: Restorable,
         codedVersion: Int

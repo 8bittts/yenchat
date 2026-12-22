@@ -14,7 +14,11 @@ class LastWindowPosition {
         // e.g. adding a toolbar affects the window's frame.
         guard let window, window.isVisible else { return false }
         let frame = window.frame
-        let rect = [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height]
+        var rect = [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height]
+        if !window.yenIsEffectivelyFullscreen,
+           let room = (window.contentView as? TerminalViewContainer)?.dockedSidebarWindowExpansion {
+            rect += [room.widthDelta, room.originShift]
+        }
         UserDefaults.yen.set(rect, forKey: positionKey)
         return true
     }
@@ -44,14 +48,24 @@ class LastWindowPosition {
         guard let screen = savedScreen ?? window.screen ?? NSScreen.main else { return false }
         let visibleFrame = screen.visibleFrame
 
+        // The room for the docked sidebar stays with the saved position. Without
+        // that position the window makes its own room, so its size comes without it.
+        let container = window.contentView as? TerminalViewContainer
+        let room = values.count >= 6 && container?.ownsWindowFrame == true ? values[4] : nil
+
         var newFrame = window.frame
-        if restoreOrigin {
-            newFrame.origin = lastPosition
+        if restoreSize, values.count >= 4 {
+            newFrame.size.width = min(values[2] - (room ?? 0), visibleFrame.width)
+            newFrame.size.height = min(values[3], visibleFrame.height)
         }
 
-        if restoreSize, values.count >= 4 {
-            newFrame.size.width = min(values[2], visibleFrame.width)
-            newFrame.size.height = min(values[3], visibleFrame.height)
+        if restoreOrigin {
+            newFrame.origin = lastPosition
+            if let room {
+                let taken = max(0, min(room, visibleFrame.width - newFrame.width))
+                newFrame.size.width += taken
+                container?.dockedSidebarWindowExpansion = .init(widthDelta: taken, originShift: min(values[5], taken))
+            }
         }
 
         // If the new frame is not constrained to the visible screen,
