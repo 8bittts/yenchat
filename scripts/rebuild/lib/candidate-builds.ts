@@ -8,12 +8,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { CANDIDATE_DIR } from "./candidate-root";
+import { CANDIDATE_AUDIT } from "./candidate-root-audit";
 import { type BundleEntry, CANDIDATE_RECORD } from "./candidate-root-build";
 import type { HostInputs } from "./host-inputs";
 
 const APP_EXECUTABLE = "Contents/MacOS/yen";
 const DIGEST = /^[0-9a-f]{64}$/;
-const AUDIT = `${CANDIDATE_DIR}/audit.json`;
 
 /** The record of the archive `86 --pack` made: its digests and file count. */
 export const PACK_RECORD = `${CANDIDATE_DIR}/pack.json`;
@@ -108,6 +108,21 @@ function readJson<T>(root: string, path: string): T {
 	return JSON.parse(readFileSync(full, "utf8")) as T;
 }
 
+/**
+ * Throws unless `87` audited the bundle with this digest. A candidate whose
+ * audit was skipped would else be judged by the Mach-O list of the one before.
+ */
+export function requireAudited(root: string, manifestSha256: string): void {
+	const audit = readJson<{ bundle_manifest_sha256?: string }>(
+		root,
+		CANDIDATE_AUDIT,
+	);
+	if (audit.bundle_manifest_sha256 !== manifestSha256)
+		throw new Error(
+			`${CANDIDATE_AUDIT} is of another bundle than the archive: run 87-candidate-audit.ts on the candidate's root`,
+		);
+}
+
 /** The candidate's build. Throws when a record is missing or is of another build. */
 export function readBuild(root: string): CandidateBuild {
 	const build: CandidateBuild = {
@@ -115,7 +130,7 @@ export function readBuild(root: string): CandidateBuild {
 		pack: readJson(root, PACK_RECORD),
 		machos: readJson<{ link_map: { path: string }[] }>(
 			root,
-			AUDIT,
+			CANDIDATE_AUDIT,
 		).link_map.map((m) => m.path),
 	};
 	const findings = buildFindings(build);

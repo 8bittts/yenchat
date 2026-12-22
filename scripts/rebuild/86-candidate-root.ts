@@ -93,6 +93,7 @@ import {
 	type StructureRecord,
 } from "./lib/candidate-root";
 import {
+	bundleDigest,
 	bundleManifest,
 	CANDIDATE_DEVIATIONS,
 	CANDIDATE_HOST_TOOLS,
@@ -808,10 +809,7 @@ export function packBundle(
 	keep: string,
 	record: PackReceipt,
 ): string[] {
-	if (
-		sha256(canonicalJson(bundleManifest(bundle))) !==
-		record.bundle.manifest_sha256
-	)
+	if (bundleDigest(bundle) !== record.bundle.manifest_sha256)
 		throw new Error("the bundle in the root is not the recorded bundle");
 	const symbols = bundleSymbols(bundle);
 	mkdirSync(keep, { recursive: true });

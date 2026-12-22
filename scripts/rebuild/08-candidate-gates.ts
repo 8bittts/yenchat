@@ -45,6 +45,7 @@ import {
 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
 import { diskFreeKb } from "./lib/build-steps";
+import { requireAudited } from "./lib/candidate-builds";
 import {
 	type CandidateArchive,
 	type ControlRun,
@@ -72,7 +73,7 @@ import {
 	sandboxed,
 } from "./lib/candidate-gates-run";
 import { stripCopy } from "./lib/candidate-gates-strip";
-import { bundleManifest } from "./lib/candidate-root-build";
+import { bundleDigest } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";
@@ -81,9 +82,6 @@ import { hostInputs } from "./lib/host-inputs";
 const DISK_FLOOR_KB = 12 * 1024 * 1024;
 const ENGINE = "yen-terminal/ghostty";
 const ARTIFACT = "macos/YENKit.xcframework";
-
-const digestOf = (dir: string): string =>
-	sha256(canonicalJson(bundleManifest(dir)));
 
 /** An APFS clone: no data is copied, and a change to one side stays there. */
 function clone(from: string, to: string): void {
@@ -113,7 +111,7 @@ export function stageInputs(dir: string): void {
 	clone(join(REPO_ROOT, ENGINE, ARTIFACT), join(dir, ENGINE, ARTIFACT));
 }
 
-/** The candidate's archive, refused before any gate runs when it is of other host inputs than the tree. */
+/** The candidate's archive, refused before any gate runs when it is of other host inputs than the tree, or was not audited. */
 export function currentArchive(
 	root: string,
 	inputs = hostInputs(root).sha256,
@@ -123,6 +121,7 @@ export function currentArchive(
 		throw new Error(
 			"the candidate was built from other host inputs than this tree holds: run the gates in a checkout of the candidate's commit",
 		);
+	requireAudited(root, archive.manifest_sha256);
 	return archive;
 }
 
@@ -139,7 +138,7 @@ export function unpack(
 	const app = join(dir, "YEN.app");
 	if (readdirSync(dir).join() !== "YEN.app")
 		throw new Error("the archive holds more than YEN.app");
-	if (digestOf(app) !== archive.manifest_sha256)
+	if (bundleDigest(app) !== archive.manifest_sha256)
 		throw new Error("the unpacked bundle is not the one the receipt names");
 	return app;
 }
@@ -191,7 +190,7 @@ function runControl(control: Control, stage: Stage): ControlRun {
 	const allowlist = control.apply(dir, ctx) ?? ctx.allowlist;
 	const changed =
 		allowlist !== ctx.allowlist ||
-		digestOf(dir) !== stage.digest[control.subject];
+		bundleDigest(dir) !== stage.digest[control.subject];
 	if (!changed) throw new Error(`${control.id} changed nothing`);
 	const runs = runGates({ ...ctx, allowlist }, control.subject);
 	undo(control, dir, stage.pristine[control.subject]);
@@ -200,7 +199,7 @@ function runControl(control: Control, stage: Stage): ControlRun {
 		id: control.id,
 		ran: Object.keys(runs).sort(),
 		failed: Object.fromEntries(failed.map(([id, r]) => [id, r.issues])),
-		restored: digestOf(dir) === stage.digest[control.subject],
+		restored: bundleDigest(dir) === stage.digest[control.subject],
 		// Measured from the file as built, never from the scanner under test.
 		...(control.measured
 			? { expected: unstrippedFingerprints(ctx.built, control.measured) }
@@ -246,8 +245,8 @@ function openStage(work: string, tar: string): Opened {
 	const strip = stripCopy(REPO_ROOT, scratch, ctx.app);
 	clone(ctx.app, pristine.bundle);
 	const digest = {
-		bundle: digestOf(ctx.app),
-		inputs: digestOf(ctx.inputs),
+		bundle: bundleDigest(ctx.app),
+		inputs: bundleDigest(ctx.inputs),
 	};
 	return { archive, stage: { ctx, pristine, digest }, strip };
 }

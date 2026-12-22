@@ -135,7 +135,7 @@ The candidate is the build that the guest runs judge before a release.
 |--------|--------|--------|
 | `86` | The commit, the inputs, the toolchain and the engine's admission | `root.json`, `pack.json` |
 | `87` | The built root: no path of a checkout, the home folder or another root, no symlink out, no undeclared source, header, library or stale output | `audit.json`, and `controls.json` from `--controls` |
-| `88` | The committed records of `86` and `87`, offline | None |
+| `88` | The committed records of `86` and `87`, which must name the same bundle, offline | None |
 
 A record is evidence only for the host inputs it names, so an edit of the host makes each candidate record stale until the next candidate is built.
 The `sha256` field of `public/stable/version.json` is the one exception: packaging writes it after the build.
@@ -144,6 +144,7 @@ The `sha256` field of `public/stable/version.json` is the one exception: packagi
 
 Run every step in one checkout, and change no host input in it until the last step is done.
 `86` and `08` refuse a checkout whose host inputs are not the candidate's.
+`08` and `09` refuse an archive whose bundle `87` did not audit.
 `08` also records the digest of each script and list that its gates read (`sourceFiles` in `lib/candidate-gates.ts`), so a later change to one of them needs `08` again.
 The checkout needs the engine mirror, the vendored binaries of its baselines and a clean tree.
 `<work>`, `<capture>`, `<gates>` and `<sign>` are empty folders under `/private/var/tmp` that you make first, `<inputs>` holds the engine archive alone, and `<pack>` is a kept folder outside every checkout.

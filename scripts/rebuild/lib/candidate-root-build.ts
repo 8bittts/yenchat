@@ -12,7 +12,7 @@ import {
 	realpathSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { sha256 } from "../../lib/rebuild-data";
+import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import {
 	fileDigest,
 	HOMEBREW_BIN,
@@ -172,6 +172,10 @@ export function bundleManifest(bundle: string): BundleEntry[] {
 	if (out.length === 0) throw new Error(`${bundle}: an empty bundle`);
 	return out.sort((a, b) => a.path.localeCompare(b.path));
 }
+
+/** The one digest over every path of a bundle, which each candidate record names. */
+export const bundleDigest = (bundle: string): string =>
+	sha256(canonicalJson(bundleManifest(bundle)));
 
 /**
  * Occurrences of each labeled path in a file. A path under /private/tmp or

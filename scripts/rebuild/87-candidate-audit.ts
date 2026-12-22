@@ -82,6 +82,7 @@ import {
 	sourceListFindings,
 } from "./lib/candidate-root-audit";
 import {
+	bundleDigest,
 	canonicalCheckout,
 	HOST_BUNDLE,
 	HOST_WORK,
@@ -259,6 +260,7 @@ function runAudit(root: string, scope: Scope): Audit {
 		findings,
 		record: {
 			build_descriptions: buildDescriptions(root, files).length,
+			bundle_manifest_sha256: bundleDigest(join(root, HOST_BUNDLE)),
 			bundle_paths: bundlePaths(join(root, HOST_BUNDLE)).length,
 			compiled_swift_sources: compiled.length,
 			debug_map: debugMapFacts(
@@ -522,6 +524,7 @@ function controlsMode(root: string, others: string[]): void {
 				canonicalJson({
 					after_reasons: after,
 					baseline_reasons: baseline,
+					bundle_manifest_sha256: bundleDigest(join(root, HOST_BUNDLE)),
 					controls: results,
 					evidence: "executed",
 					rule: "Each control must fail the whole audit for its expected reason and no other, and the audit must pass again once the control is undone.",

@@ -38,7 +38,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
 import { diskFreeKb } from "./lib/build-steps";
-import { identityOf } from "./lib/candidate-builds";
+import { identityOf, requireAudited } from "./lib/candidate-builds";
 import { stripCopy } from "./lib/candidate-gates-strip";
 import { codeItems, readBundle } from "./lib/code-signatures";
 import { writeOrCheck } from "./lib/exit-data";
@@ -94,6 +94,7 @@ function sourceOf(tar: string) {
 	const build = buildOfTar(REPO_ROOT, digest);
 	if (build.receipt.host_inputs.sha256 !== hostInputs(REPO_ROOT).sha256)
 		throw new Error("the archive is of other host inputs than this tree holds");
+	requireAudited(REPO_ROOT, build.receipt.bundle.manifest_sha256);
 	return build;
 }
 

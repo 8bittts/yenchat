@@ -27,7 +27,18 @@ export interface CandidateRecord {
 	isolation_failures: string[];
 }
 
+/** What the audit record holds that the judge reads. */
+export interface CandidateAudit {
+	/** `bundleDigest` of the bundle the audit read. */
+	bundle_manifest_sha256?: string;
+	findings: unknown[];
+	bundle_paths: number;
+	vendored_copies?: PinnedCopy[];
+}
+
 export interface CandidateControls {
+	/** `bundleDigest` of the bundle in the root once every control was undone. */
+	bundle_manifest_sha256?: string;
 	baseline_reasons: string[];
 	after_reasons: string[];
 	controls: { name: string; expected: string; reasons: string[] }[];
@@ -217,16 +228,12 @@ export function vendoredFindings(
 
 /**
  * Why the committed records are no evidence for this tree: a receipt that is
- * none (`rootFindings`), an audit finding, or a control that did not fail for
- * its reason alone.
+ * none (`rootFindings`), an audit or controls of another bundle, an audit
+ * finding, or a control that did not fail for its reason alone.
  */
 export function recordFindings(input: {
 	record: CandidateRecord;
-	audit: {
-		findings: unknown[];
-		bundle_paths: number;
-		vendored_copies?: PinnedCopy[];
-	};
+	audit: CandidateAudit;
 	controls: CandidateControls;
 	current: HostInputs;
 	decl: EngineDecl;
@@ -236,8 +243,10 @@ export function recordFindings(input: {
 	const { record: r, audit, controls, current, decl, pins } = input;
 	const out = rootFindings(r, current, decl, vendoredPinsSha256(pins));
 	if (audit.findings.length > 0) out.push("the audit holds findings");
-	if (audit.bundle_paths !== r.bundle.files)
+	if (audit.bundle_manifest_sha256 !== r.bundle.manifest_sha256)
 		out.push("the audit read another bundle than the receipt");
+	if (controls.bundle_manifest_sha256 !== r.bundle.manifest_sha256)
+		out.push("the controls ran on another bundle than the receipt");
 	out.push(...vendoredFindings(pins, audit.vendored_copies ?? []));
 	out.push(...controlFindings(controls));
 	return out;
