@@ -45,7 +45,7 @@ require_rehearsal() {
 # The release tag names the commit the app was built from, so GitHub must have it.
 require_commit_on_github() {
     local answer
-    if ! answer=$(gh api "repos/$GITHUB_RELEASES_REPO/commits/$1" --jq .sha 2>&1); then
+    if ! answer=$(gh api "repos/$GITHUB_RELEASES_REPO/commits/$1" --jq .sha 2>&1) || [ "$answer" != "$1" ]; then
         echo "  ERROR: commit $1 is not on GitHub, so the release cannot name it: $answer"
         return 1
     fi

@@ -393,7 +393,7 @@ sequence=${index + 1}
 echo "phase=${name}"
 VERSION=1.260
 DMG_FILENAME=fixture.dmg
-RELEASE_DIR="$REPO_ROOT/scripts"
+RELEASE_DIR="$REPO_ROOT/scripts"; STABLE_DIR="$RELEASE_DIR"
 DMG_PATH="$REPO_ROOT/release.dmg"
 printf fixture > "$DMG_PATH"
 `,

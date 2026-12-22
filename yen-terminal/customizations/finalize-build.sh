@@ -263,6 +263,10 @@ if [ -n "$FINALIZE_NO_UPLOAD" ]; then
     exit 0
 fi
 
+if [ "$RELEASE_DIR" != "$STABLE_DIR" ]; then
+    echo "ERROR: the release files did not move to public/stable" >&2
+    exit 1
+fi
 DMG_SIZE=$(du -sh "$DMG_PATH" | awk '{print $1}')
 zip_notify "Release complete" "v$VERSION $DMG_FILENAME ($DMG_SIZE) uploaded; appcast published"
 echo ""
