@@ -356,13 +356,6 @@ final class DictationOverlay {
         )
     }
 
-    static func recenterNotificationNames() -> [NSNotification.Name] {
-        [
-            NSApplication.didChangeScreenParametersNotification,
-            NSWorkspace.activeSpaceDidChangeNotification,
-        ]
-    }
-
     static func presentation(for rawText: String) -> Presentation {
         let resolvedText = rawText.isEmpty ? DictationCopy.overlayListeningLine : rawText
         guard !isStatusText(resolvedText) else {

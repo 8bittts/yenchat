@@ -17,7 +17,6 @@
         let isDisconnected: Bool
 
         var id: String { identifier }
-        var isSystemDefault: Bool { identifier == Self.systemDefaultIdentifier }
     }
 
     enum DictationInputDeviceOptionsBuilder {

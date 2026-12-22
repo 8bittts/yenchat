@@ -33,7 +33,7 @@ struct DictationInputDeviceOptionsTests {
             defaultDeviceName: nil
         )
         #expect(options.count == 1)
-        #expect(options[0].isSystemDefault)
+        #expect(options[0].identifier == DictationInputDeviceOption.systemDefaultIdentifier)
     }
 
     // MARK: - System Default labelling

@@ -116,7 +116,7 @@ struct DictationAudioEngineTapConfigurationTests {
             alreadyRecordingFrom: chosen.objectID + 1,
             defaults: defaults
         )
-        #expect(moved.didFallBack)
+        #expect(moved.fallbackReason != nil)
     }
 
     /// The press ended while an earlier start still waited for the headset.
@@ -214,7 +214,7 @@ struct DictationAudioEngineTapConfigurationTests {
         let session = try await openWithoutHardware(engine, defaults: defaults, defaultDevice: { chosen.objectID + 1 }) {}
         defer { DictationMicrophone.close(session.tap) }
 
-        #expect(session.binding.didFallBack)
+        #expect(session.binding.fallbackReason != nil)
         #expect(session.binding.deviceName == nil)
         #expect(session.binding.followsSystemDefault)
         #expect(session.tap.defaultInputMonitor != nil)

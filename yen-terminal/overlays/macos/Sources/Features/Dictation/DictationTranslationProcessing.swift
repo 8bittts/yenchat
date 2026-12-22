@@ -175,9 +175,8 @@ final class DictationTranslationPostProcessor {
         let sourceText: String
         let normalizedSourceLocaleIdentifier: String?
         let normalizedTargetLanguageIdentifier: String?
+        /// `nil` when the text must be translated.
         let immediateResult: DictationTranslationResult?
-
-        var requiresTranslation: Bool { immediateResult == nil }
     }
 
     private let engine: DictationTranslationEngine

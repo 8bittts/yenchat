@@ -73,20 +73,6 @@ struct DictationAudioDeviceTests {
         #expect(DictationAudioDeviceStore.selectedUID(defaults: defaults) == nil)
     }
 
-    // MARK: - Errors
-
-    /// The HAL returns `noErr` with `kAudioObjectUnknown` (0) for a UID it does not
-    /// recognize — measured, not assumed. So the explicit zero check is the only
-    /// thing standing between a disconnected microphone and a device ID of 0 being
-    /// handed to `setDeviceID`. Assert the exact case: a generic
-    /// `DictationAudioDeviceError` match would also pass if this became a
-    /// `propertyReadFailed`, which would hide that the zero guard had stopped working.
-    @Test func unknownUIDTranslatesToDeviceNotFoundSpecifically() {
-        #expect(throws: DictationAudioDeviceError.deviceNotFound(uid: "yen-nonexistent-device-uid")) {
-            _ = try DictationAudioDeviceResolver.objectID(forUID: "yen-nonexistent-device-uid")
-        }
-    }
-
     // MARK: - Engine binding
 
     @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))
@@ -98,7 +84,6 @@ struct DictationAudioDeviceTests {
         let binding = DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
 
         #expect(binding == .systemDefault)
-        #expect(!binding.didFallBack)
         #expect(binding.deviceName == nil)
         // "System Default" must not pin the unit to a device ID, otherwise it would
         // stop tracking the system default as the user changes it.
@@ -140,12 +125,5 @@ struct DictationAudioDeviceTests {
 
         let uids = devices.map(\.uid)
         #expect(Set(uids).count == uids.count)
-    }
-
-    @Test func enumeratedDeviceUIDsTranslateBackToTheSameObjectID() throws {
-        for device in try DictationAudioDeviceResolver.inputDevices() {
-            let resolved = try DictationAudioDeviceResolver.objectID(forUID: device.uid)
-            #expect(resolved == device.objectID)
-        }
     }
 }

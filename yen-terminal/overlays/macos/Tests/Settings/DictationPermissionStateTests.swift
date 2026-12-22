@@ -797,12 +797,6 @@ struct DictationPermissionStateTests {
                 workspaceReduceTransparencyEnabled: true
             ) == true
         )
-        #expect(
-            DictationOverlay.recenterNotificationNames() == [
-                NSApplication.didChangeScreenParametersNotification,
-                NSWorkspace.activeSpaceDidChangeNotification,
-            ]
-        )
     }
 
     @Test func dictationOverlayHideCompletionOnlyDismissesMatchingGeneration() {
@@ -1678,111 +1672,37 @@ struct DictationPermissionStateTests {
         )
     }
 
-    @Test func activeCaptureSessionDetectionMatchesLifecycleFlags() {
-        #expect(
-            DictationController.hasActiveCaptureSession(
-                pendingStart: false,
-                isListening: false,
-                isStopping: false
-            ) == false
+    @Test func activeCaptureSessionDetectionMatchesLifecycleFlags() throws {
+        var session = DictationCaptureSessionCoordinator()
+        #expect(!session.isActive)
+        session.pendingStart = true
+        #expect(session.isActive)
+        session.beginListening(sessionID: UUID())
+        #expect(!session.pendingStart)
+        #expect(session.isActive)
+        let request = session.beginStop(trigger: .hotkeyRelease, now: 0)
+        let stop = try #require(request)
+        session.isListening = false
+        #expect(session.isActive)
+        _ = session.completeStop(
+            token: stop.token,
+            stopResult: DictationRecognizerStopResult(finalText: nil, fallbackText: nil, stopMarkedAsFailure: false),
+            fallbackTranscript: nil,
+            hotkeyStillPressed: false
         )
-        #expect(
-            DictationController.hasActiveCaptureSession(
-                pendingStart: true,
-                isListening: false,
-                isStopping: false
-            ) == true
-        )
-        #expect(
-            DictationController.hasActiveCaptureSession(
-                pendingStart: false,
-                isListening: true,
-                isStopping: false
-            ) == true
-        )
-        #expect(
-            DictationController.hasActiveCaptureSession(
-                pendingStart: false,
-                isListening: false,
-                isStopping: true
-            ) == true
-        )
+        #expect(!session.isActive)
     }
 
-    @Test func revocationNoticeOnlyTriggersForActiveGrantedToBlockedTransition() {
-        #expect(
-            DictationController.shouldShowRevocationNotice(
-                previous: nil,
-                current: [.microphone],
-                hasActiveCaptureSession: true
-            ) == false
-        )
-        #expect(
-            DictationController.shouldShowRevocationNotice(
-                previous: [],
-                current: [],
-                hasActiveCaptureSession: true
-            ) == false
-        )
-        #expect(
-            DictationController.shouldShowRevocationNotice(
-                previous: [],
-                current: [.microphone],
-                hasActiveCaptureSession: false
-            ) == false
-        )
-        #expect(
-            DictationController.shouldShowRevocationNotice(
-                previous: [],
-                current: [.microphone],
-                hasActiveCaptureSession: true
-            ) == true
-        )
-        #expect(
-            DictationController.shouldShowRevocationNotice(
-                previous: [.microphone],
-                current: [.microphone],
-                hasActiveCaptureSession: true
-            ) == false
-        )
-        #expect(
-            DictationController.shouldShowRevocationNotice(
-                previous: [.microphone],
-                current: [],
-                hasActiveCaptureSession: true
-            ) == false
-        )
-    }
-
-    @Test func permissionRevocationHardTeardownRequiresActiveCaptureOrStopPhase() {
-        #expect(
-            DictationController.shouldHardTeardownForPermissionRevocation(
-                previous: nil,
-                current: [.microphone],
-                hasActiveCaptureSession: true
-            ) == false
-        )
-        #expect(
-            DictationController.shouldHardTeardownForPermissionRevocation(
-                previous: [],
-                current: [],
-                hasActiveCaptureSession: true
-            ) == false
-        )
-        #expect(
-            DictationController.shouldHardTeardownForPermissionRevocation(
-                previous: [],
-                current: [.microphone],
-                hasActiveCaptureSession: false
-            ) == false
-        )
-        #expect(
-            DictationController.shouldHardTeardownForPermissionRevocation(
-                previous: [],
-                current: [.microphone],
-                hasActiveCaptureSession: true
-            ) == true
-        )
+    /// A revocation ends a session that started with every permission, and only that.
+    @Test func aLostPermissionEndsOnlyAnActiveSessionThatHadAllOfThem() {
+        let idle = DictationCaptureSessionCoordinator()
+        let active = DictationCaptureSessionCoordinator(isListening: true)
+        #expect(active.losesPermission(previousMissing: [], currentMissing: [.microphone]))
+        #expect(!idle.losesPermission(previousMissing: [], currentMissing: [.microphone]))
+        #expect(!active.losesPermission(previousMissing: nil, currentMissing: [.microphone]))
+        #expect(!active.losesPermission(previousMissing: [], currentMissing: []))
+        #expect(!active.losesPermission(previousMissing: [.microphone], currentMissing: [.microphone]))
+        #expect(!active.losesPermission(previousMissing: [.microphone], currentMissing: []))
     }
 
     @Test func transcriptFallbackIsAllowedWhenRecognizerMarksNormalStopAsFailed() {
@@ -1906,31 +1826,6 @@ struct DictationPermissionStateTests {
         #expect(coordinator.stopSession?.stopCause == .hotkeyRelease)
         #expect(coordinator.markWatchdogTriggered(token: token) == true)
         #expect(coordinator.stopSession?.stopCause == .watchdog)
-    }
-
-    @Test func captureSessionCoordinatorPermissionRefreshDistinguishesActiveAndIdleStates() {
-        let currentMissing: [DictationController.PrivacyDestination] = [.microphone]
-        let idleCoordinator = DictationCaptureSessionCoordinator()
-        let activeCoordinator = DictationCaptureSessionCoordinator(
-            activeSessionID: UUID(),
-            pendingStart: false,
-            isListening: true,
-            stopSession: nil
-        )
-
-        let idleOutcome = idleCoordinator.permissionRefreshOutcome(
-            previousMissing: [],
-            currentMissing: currentMissing
-        )
-        let activeOutcome = activeCoordinator.permissionRefreshOutcome(
-            previousMissing: [],
-            currentMissing: currentMissing
-        )
-
-        #expect(idleOutcome.shouldHardTeardown == false)
-        #expect(idleOutcome.shouldShowRevocationNotice == false)
-        #expect(activeOutcome.shouldHardTeardown == true)
-        #expect(activeOutcome.shouldShowRevocationNotice == true)
     }
 
     @Test func headlessControllerPassthroughInsertionCompletesWithoutQueueDrain() {
@@ -3842,7 +3737,6 @@ struct DictationPermissionStateTests {
             sourceLocaleIdentifier: "en-US"
         )
 
-        #expect(plan.requiresTranslation == true)
         #expect(plan.immediateResult == nil)
         #expect(plan.normalizedSourceLocaleIdentifier == "en")
         #expect(plan.normalizedTargetLanguageIdentifier == "es")

@@ -506,11 +506,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     /// Drops the session in progress and everything an earlier one left to do.
     func discardSessionWork() {
         clearQueuedRestartAfterStop()
-        if sessionState != .idle || Self.hasActiveCaptureSession(
-            pendingStart: pendingStart,
-            isListening: isListening,
-            isStopping: isStopping
-        ) {
+        if sessionState != .idle || captureSession.isActive {
             forceStopAndResetSession(reason: "dictation-turned-off")
         }
         // An earlier phrase can still be in translation while the controller is idle.
@@ -605,13 +601,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     ///   one, so a microphone connected or a language changed since the last
     ///   check unblocks the start.
     private func refreshStartReadinessWhileIdle() {
-        guard !Self.hasActiveCaptureSession(
-            pendingStart: pendingStart,
-            isListening: isListening,
-            isStopping: isStopping
-        ) else {
-            return
-        }
+        guard !captureSession.isActive else { return }
         recheckLocalServiceIssueReplacingPersisted()
         _ = permissions.refreshSnapshot()
     }
@@ -1268,10 +1258,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         )
     }
 
-    private func forceStopForPermissionRevocation() {
-        forceStopAndResetSession(reason: "permission-revoked")
-    }
-
     private func transitionSessionState(
         to newState: SessionState,
         reason: String,
@@ -1457,36 +1443,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         case ignore
     }
 
-    nonisolated static func hasActiveCaptureSession(
-        pendingStart: Bool,
-        isListening: Bool,
-        isStopping: Bool
-    ) -> Bool {
-        pendingStart || isListening || isStopping
-    }
-
-    nonisolated static func shouldShowRevocationNotice(
-        previous: [PrivacyDestination]?,
-        current: [PrivacyDestination],
-        hasActiveCaptureSession: Bool
-    ) -> Bool {
-        guard hasActiveCaptureSession else { return false }
-        guard let previous else { return false }
-        return previous.isEmpty && !current.isEmpty
-    }
-
-    nonisolated static func shouldHardTeardownForPermissionRevocation(
-        previous: [PrivacyDestination]?,
-        current: [PrivacyDestination],
-        hasActiveCaptureSession: Bool
-    ) -> Bool {
-        shouldShowRevocationNotice(
-            previous: previous,
-            current: current,
-            hasActiveCaptureSession: hasActiveCaptureSession
-        )
-    }
-
     static func shouldForceStopWatchdog(
         isStopping: Bool,
         stopTokenMatches: Bool
@@ -1499,13 +1455,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         callbackSessionID: UUID
     ) -> Bool {
         activeSessionID == callbackSessionID
-    }
-
-    static func shouldAcceptStopCompletion(
-        activeStopToken: UUID?,
-        completionToken: UUID
-    ) -> Bool {
-        activeStopToken == completionToken
     }
 
     static func shouldRenderLiveTranscriptPreview(
@@ -1707,13 +1656,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     /// needs no system call. The menu refreshes itself when it opens, and each
     /// dictation start checks permissions before it captures.
     private func permissionMonitorTick() {
-        guard Self.hasActiveCaptureSession(
-            pendingStart: pendingStart,
-            isListening: isListening,
-            isStopping: isStopping
-        ) else {
-            return
-        }
+        guard captureSession.isActive else { return }
         refreshPermissionState(showRevocationNotice: true)
     }
 
@@ -1722,16 +1665,12 @@ final class DictationController: NSObject, NSMenuDelegate {
         let (previous, snapshot) = permissions.refreshSnapshot()
         updateMenuState(missing: snapshot.missing)
 
-        let outcome = captureSession.permissionRefreshOutcome(
+        guard captureSession.losesPermission(
             previousMissing: previous?.missing,
             currentMissing: snapshot.missing
-        )
-        if outcome.shouldHardTeardown {
-            forceStopForPermissionRevocation()
-        }
-
-        if showRevocationNotice,
-           outcome.shouldShowRevocationNotice {
+        ) else { return }
+        forceStopAndResetSession(reason: "permission-revoked")
+        if showRevocationNotice {
             showPermissionRevokedNotice(missing: snapshot.missing)
         }
     }

@@ -113,7 +113,7 @@ struct DictationTwoDeviceSwitchTests {
         // Bind the aggregate. This is a real move away from the default device.
         DictationAudioDeviceStore.setSelectedUID(aggregate.uid, defaults: defaults)
         let toAggregate = DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
-        #expect(!toAggregate.didFallBack)
+        #expect(toAggregate.fallbackReason == nil)
         #expect(toAggregate.deviceName == aggregate.name)
         #expect(!toAggregate.followsSystemDefault)
         #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == aggregate.objectID)
@@ -123,7 +123,7 @@ struct DictationTwoDeviceSwitchTests {
         // every single-device test and fails here.
         DictationAudioDeviceStore.setSelectedUID(builtIn.uid, defaults: defaults)
         let toBuiltIn = DictationInputDeviceBinder.apply(to: engine, defaults: defaults)
-        #expect(!toBuiltIn.didFallBack)
+        #expect(toBuiltIn.fallbackReason == nil)
         #expect(toBuiltIn.deviceName == builtIn.name)
         #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) == builtIn.objectID)
         #expect(DictationInputDeviceBinder.boundDeviceID(of: engine) != aggregate.objectID)
@@ -174,7 +174,7 @@ struct DictationTwoDeviceSwitchTests {
         #expect(after == .unavailable(uid: Self.aggregateUID))
 
         let binding = DictationInputDeviceBinder.apply(to: AVAudioEngine(), defaults: defaults)
-        #expect(binding.didFallBack)
+        #expect(binding.fallbackReason != nil)
         let reason = try #require(binding.fallbackReason)
         #expect(reason.contains("not connected"))
 

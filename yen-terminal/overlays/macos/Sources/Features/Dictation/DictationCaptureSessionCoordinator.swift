@@ -29,17 +29,13 @@ struct DictationCaptureSessionCoordinator {
         let shouldRestart: Bool
     }
 
-    struct PermissionRefreshOutcome: Equatable {
-        let shouldHardTeardown: Bool
-        let shouldShowRevocationNotice: Bool
-    }
-
     var activeSessionID: UUID?
     var pendingStart = false
     var isListening = false
     var stopSession: StopSession?
 
     var isStopping: Bool { stopSession != nil }
+    var isActive: Bool { pendingStart || isListening || isStopping }
 
     mutating func beginStartRequest() -> StartAction {
         switch DictationController.hotkeyDownAction(
@@ -169,28 +165,11 @@ struct DictationCaptureSessionCoordinator {
         activeSessionID = nil
     }
 
-    func permissionRefreshOutcome(
+    /// Whether a permission that this session started with is gone.
+    func losesPermission(
         previousMissing: [DictationController.PrivacyDestination]?,
         currentMissing: [DictationController.PrivacyDestination]
-    ) -> PermissionRefreshOutcome {
-        let hasActiveCaptureSession = DictationController.hasActiveCaptureSession(
-            pendingStart: pendingStart,
-            isListening: isListening,
-            isStopping: isStopping
-        )
-        let shouldHardTeardown = DictationController.shouldHardTeardownForPermissionRevocation(
-            previous: previousMissing,
-            current: currentMissing,
-            hasActiveCaptureSession: hasActiveCaptureSession
-        )
-        let shouldShowRevocationNotice = DictationController.shouldShowRevocationNotice(
-            previous: previousMissing,
-            current: currentMissing,
-            hasActiveCaptureSession: hasActiveCaptureSession
-        )
-        return PermissionRefreshOutcome(
-            shouldHardTeardown: shouldHardTeardown,
-            shouldShowRevocationNotice: shouldShowRevocationNotice
-        )
+    ) -> Bool {
+        isActive && previousMissing?.isEmpty == true && !currentMissing.isEmpty
     }
 }

@@ -15,8 +15,8 @@
         let uid: String
         /// Human-readable name for the Settings picker.
         let name: String
-        /// [CRITICAL] Not stable across reboots or reconnects. Never persist this;
-        /// always re-resolve it from `uid` at the point of use.
+        /// Not stable across reboots or reconnects. Never persist this; read the
+        /// device list again and find it by `uid`.
         let objectID: AudioObjectID
 
         var id: String { uid }
@@ -24,14 +24,11 @@
 
     enum DictationAudioDeviceError: Error, Equatable {
         case propertyReadFailed(selector: String, status: OSStatus)
-        case deviceNotFound(uid: String)
 
         var message: String {
             switch self {
             case let .propertyReadFailed(selector, status):
                 return "Audio device query failed (\(selector), status \(status))"
-            case let .deviceNotFound(uid):
-                return "Saved microphone is not connected (\(uid))"
             }
         }
     }
@@ -103,8 +100,6 @@
         var followsSystemDefault = true
 
         static let systemDefault = Self(deviceName: nil, fallbackReason: nil)
-
-        var didFallBack: Bool { fallbackReason != nil }
     }
 
     /// Applies the saved microphone choice to an engine's input node.
@@ -206,43 +201,6 @@
                     let name = stringProperty(kAudioObjectPropertyName, on: objectID) ?? uid
                     return DictationAudioDevice(uid: uid, name: name, objectID: objectID)
                 }
-        }
-
-        /// Translate a persisted UID back to a live `AudioObjectID`.
-        ///
-        /// Returns a typed error rather than `kAudioObjectUnknown`, so a caller can
-        /// never mistake "not connected" for a usable device ID of zero.
-        static func objectID(forUID uid: String) throws -> AudioObjectID {
-            var address = AudioObjectPropertyAddress(
-                mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
-                mScope: kAudioObjectPropertyScopeGlobal,
-                mElement: kAudioObjectPropertyElementMain
-            )
-            var cfUID = uid as CFString
-            var objectID = AudioObjectID(kAudioObjectUnknown)
-            var size = UInt32(MemoryLayout<AudioObjectID>.size)
-
-            let status = withUnsafeMutablePointer(to: &cfUID) { qualifier in
-                AudioObjectGetPropertyData(
-                    systemObject,
-                    &address,
-                    UInt32(MemoryLayout<CFString>.size),
-                    qualifier,
-                    &size,
-                    &objectID
-                )
-            }
-
-            guard status == noErr else {
-                throw DictationAudioDeviceError.propertyReadFailed(
-                    selector: "TranslateUIDToDevice",
-                    status: status
-                )
-            }
-            guard objectID != AudioObjectID(kAudioObjectUnknown) else {
-                throw DictationAudioDeviceError.deviceNotFound(uid: uid)
-            }
-            return objectID
         }
 
         /// The device `AVAudioInputNode` would bind to on its own. Used to label the
