@@ -1,0 +1,116 @@
+import AppKit
+import Testing
+@testable import YEN
+
+/// A closed pane keeps its terminal open for as long as something holds its
+/// view. Once the pane can no longer be undone, nothing may.
+@MainActor
+@Suite(.serialized)
+struct ClosedPaneReleaseTests {
+    // Closing a live window in a test can restart the test host.
+    private static var retainedControllers: [TerminalController] = []
+
+    /// One window with 3 panes side by side, focused on the first.
+    private func threePanes() throws -> (controller: TerminalController, panes: [YEN.SurfaceView]) {
+        let app = try #require(NSApp.delegate as? AppDelegate)
+        let engine = try #require(app.yen.app)
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 600"
+        let controller = TerminalController(app.yen, withBaseConfig: config)
+        Self.retainedControllers.append(controller)
+
+        let first = try #require(controller.surfaceTree.first)
+        let second = YEN.SurfaceView(engine, baseConfig: config)
+        let third = YEN.SurfaceView(engine, baseConfig: config)
+        controller.surfaceTree = try controller.surfaceTree
+            .inserting(view: second, at: first, direction: .right)
+            .inserting(view: third, at: second, direction: .right)
+        controller.focusedSurface = first
+        return (controller, [first, second, third])
+    }
+
+    @Test func focusMovesToAPaneThatStaysWhenTwoPanesCloseTogether() throws {
+        let (controller, panes) = try threePanes()
+
+        controller.closeSurface(panes[0], withConfirmation: false)
+        #expect(controller.focusedSurface === panes[1])
+        controller.closeSurface(panes[1], withConfirmation: false)
+        #expect(controller.focusedSurface === panes[2])
+    }
+
+    @Test func aClosedPaneDoesNotStayFocused() throws {
+        let (controller, panes) = try threePanes()
+        panes[0].focusDidChange(true)
+        try #require(panes[0].focused)
+
+        controller.closeSurface(panes[0], withConfirmation: false)
+
+        #expect(!panes[0].focused)
+    }
+
+    @Test func undoBringsThePanesBackWithFocusInTheTree() throws {
+        let (controller, panes) = try threePanes()
+        controller.closeSurface(panes[0], withConfirmation: false)
+        controller.closeSurface(panes[1], withConfirmation: false)
+
+        try #require(controller.undoManager).undo()
+
+        #expect(controller.surfaceTree.map(\.id) == panes.map(\.id))
+        let focused = try #require(controller.focusedSurface)
+        #expect(controller.surfaceTree.contains(focused))
+    }
+
+    @Test func savedStateNamesOnlyPanesThatStay() throws {
+        let (controller, panes) = try threePanes()
+        controller.closeSurface(panes[0], withConfirmation: false)
+        controller.closeSurface(panes[1], withConfirmation: false)
+
+        let state = TerminalRestorableState(from: controller)
+
+        #expect(state.surfaceTree.map(\.id) == [panes[2].id])
+        #expect(state.focusedSurface == panes[2].id.uuidString)
+    }
+
+    /// AppKit saves each responder on its own flag, and the window's delegate
+    /// writes the pane tree, so a tree change has to mark the window itself.
+    @Test func aTreeChangeMarksTheWindowForSaving() throws {
+        let (controller, _) = try threePanes()
+        let window = try #require(controller.window)
+        let read = NSSelectorFromString("_hasInvalidRestorableState")
+        let write = NSSelectorFromString("_setHasInvalidRestorableState:")
+        try #require(window.responds(to: read) && window.responds(to: write))
+        typealias Write = @convention(c) (NSObject, Selector, Bool) -> Void
+        unsafeBitCast(window.method(for: write), to: Write.self)(window, write, false)
+        try #require(window.value(forKey: "_hasInvalidRestorableState") as? Bool == false)
+
+        controller.surfaceTree = controller.surfaceTree.equalized()
+
+        #expect(window.value(forKey: "_hasInvalidRestorableState") as? Bool == true)
+    }
+
+    @Test func closedPanesAreReleasedOnceTheyCannotBeUndone() throws {
+        let controller = try threePanes().controller
+        let window = try #require(controller.window)
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        RemoteContractFixtures.spin()
+
+        let closed = try closeFirstTwoPanes(of: controller)
+        RemoteContractFixtures.spin()
+        try #require(controller.undoManager).removeAllActions(withTarget: controller)
+        RemoteContractFixtures.waitUntil { closed.allSatisfy { $0.value == nil } }
+
+        #expect(closed.map { $0.value == nil } == [true, true])
+        #expect(window.firstResponder === controller.surfaceTree.first)
+    }
+
+    private func closeFirstTwoPanes(of controller: TerminalController) throws -> [Weak<YEN.SurfaceView>] {
+        try autoreleasepool {
+            let panes = Array(controller.surfaceTree.prefix(2))
+            try #require(panes.count == 2)
+            controller.focusedSurface = panes[0]
+            for pane in panes { controller.closeSurface(pane, withConfirmation: false) }
+            return panes.map { Weak($0) }
+        }
+    }
+}
