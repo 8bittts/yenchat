@@ -180,6 +180,8 @@ No file carries another `personal-information.*` entitlement; upstream's do, so 
 | `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` | Required for dictation prompts |
 | `NSPhotoLibraryUsageDescription` | Required for the Shuffle from Photos prompt |
 | `NSScreenCaptureUsageDescription` | Must stay absent; YEN records no screen |
+| `NSContactsUsageDescription`, `NSLocation*` | Must stay absent; macOS needs an entitlement for each that YEN does not carry, so it refuses without a prompt, also for a program in a pane (`tests/611`) |
+| `NSRemindersUsageDescription` | Must stay; macOS names no entitlement for reminders, so this text is what lets a program in a pane ask |
 
 `YEN-Info.plist` owns the three usage strings above.
 Never add the matching `INFOPLIST_KEY_*` build setting, because a build setting overrides the file and ships upstream's generic prompt text.
