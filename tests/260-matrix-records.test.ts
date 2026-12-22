@@ -13,7 +13,7 @@ import {
 	readMatrixRecords,
 	recordFindingsOf,
 } from "../scripts/rebuild/lib/matrix-records";
-import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
+import { RUNTIME_CAPTURE_JUDGES } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 // The matrix rows that a record of the candidate answers (_docs/16-rebuild.md →
 // Offline rows): each judge finds the contract in the committed
@@ -163,7 +163,7 @@ describe("the rows the records judge", () => {
 		]);
 		for (const id of written) expect(RECORD_JUDGES[id]).toBeDefined();
 		for (const other of [
-			RUNTIME_CAPTURE_ROW_SETS,
+			RUNTIME_CAPTURE_JUDGES,
 			PANE_EPV_JUDGES,
 			EPV_JUDGES,
 			WATCH_JUDGES,

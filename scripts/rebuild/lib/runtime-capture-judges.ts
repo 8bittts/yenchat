@@ -25,7 +25,7 @@ export interface RuntimeCapture {
 	/** A guest record's runner block (`102-guest-runtime-capture.ts`). */
 	guest?: {
 		cleanup?: { deleted?: boolean | undefined };
-		copy?: { exe_sha256?: string };
+		copy?: { commit?: string; exe_sha256?: string };
 	};
 	process: { descendants?: string[] };
 	shell: {
@@ -73,6 +73,7 @@ const VERIFY = "com.yenchat.yenverify";
 const GUEST_OFF = "rebuild/captures/guest/candidate-runtime.json";
 const GUEST_ON = "rebuild/captures/guest/candidate-runtime-sessions-on.json";
 const GUEST_BASH = "rebuild/captures/guest/candidate-runtime-bash.json";
+export const CAPTURE_FILES = [GUEST_OFF, GUEST_ON, GUEST_BASH];
 const YEN_BASH_INJECT_VARS = [
 	"YEN_BASH_INJECT",
 	"YEN_BASH_ENV",
@@ -90,10 +91,7 @@ function descendants(r: RuntimeCapture): string[] {
 }
 
 function treeNames(tree: string[], needle: string): boolean {
-	return tree.some(
-		(name) =>
-			name === needle || name.includes(needle) || name.includes(`(${needle})`),
-	);
+	return tree.some((name) => name.includes(needle));
 }
 
 export const loadRuntimeCapture = (
@@ -117,6 +115,8 @@ function captureHygiene(r: RuntimeCapture): string[] {
 	if (r.copy.bundle_identifier !== VERIFY)
 		out.push(`bundle_identifier is ${r.copy.bundle_identifier}, not ${VERIFY}`);
 	if (r.launch.probe_completed !== true) out.push("the probe did not complete");
+	if (r.shell.environment_names.length === 0)
+		out.push("the shell environment was not read");
 	if (r.cleanup.descendants_left !== 0)
 		out.push(`descendants_left is ${r.cleanup.descendants_left}`);
 	if (r.cleanup.yenverify_left !== 0)
@@ -132,7 +132,7 @@ function captureHygiene(r: RuntimeCapture): string[] {
 
 function captureOkOff(r: RuntimeCapture): string[] {
 	const out = captureHygiene(r);
-	if (!String(r.fixture.persistent_sessions).includes("off"))
+	if (!r.fixture.persistent_sessions.startsWith("off:"))
 		out.push("persistent sessions were not off");
 	return out;
 }
@@ -153,7 +153,7 @@ function yenBashInjectVarsAbsent(r: RuntimeCapture): string[] {
 
 function captureOkOn(r: RuntimeCapture): string[] {
 	const out = captureHygiene(r);
-	if (!String(r.fixture.persistent_sessions).includes("on"))
+	if (!r.fixture.persistent_sessions.startsWith("on:"))
 		out.push("persistent sessions were not on");
 	const tree = descendants(r);
 	if (!treeNames(tree, "zmx")) out.push("process tree has no zmx");
@@ -484,8 +484,10 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 			out.push(
 				`credential_names_seen is ${String(r.shell.credential_names_seen)}, not 0`,
 			);
-		if (r.shell.harness_canary_seen === true)
-			out.push("the harness canary is visible in the shell environment");
+		if (r.shell.harness_canary_seen !== false)
+			out.push(
+				`harness_canary_seen is ${String(r.shell.harness_canary_seen)}, not false`,
+			);
 		return out;
 	},
 	"EID-no-other-yen-variables": (r) => {
@@ -622,73 +624,12 @@ export const RUNTIME_CAPTURE_JUDGES: Record<
 	},
 };
 
-/** Matrix row id → capture file that backs its judge. */
-export const RUNTIME_CAPTURE_EVIDENCE: Record<string, string> = {
-	"ESS-default-off-in-other-identities": GUEST_OFF,
-	"ESS-marker-never-reaches-shell": GUEST_ON,
+/** The judges that another capture than the one with sessions off backs. */
+const OTHER_CAPTURE: Record<string, string> = {
 	"ECA-shell-entry-bash": GUEST_BASH,
-	"ECA-shell-entry-zsh": GUEST_OFF,
-	"ECA-feature-cursor": GUEST_OFF,
-	"ECA-feature-title": GUEST_OFF,
-	"ECA-hook-osc133": GUEST_OFF,
-	"ECA-hook-report-pwd": GUEST_OFF,
-	"ECA-reload": GUEST_OFF,
-	"ECA-feature-sudo": GUEST_OFF,
-	"ECA-y-cd-on-quit": GUEST_OFF,
-	"ECA-pane-report-applied": GUEST_OFF,
-	"ECA-feature-path": GUEST_OFF,
 	"ESS-login-shell-under-zmx": GUEST_ON,
+	"ESS-marker-never-reaches-shell": GUEST_ON,
 	"ESS-surface-id-is-uuid": GUEST_ON,
-	"EID-no-credentials-in-env": GUEST_OFF,
-	"EID-no-other-yen-variables": GUEST_OFF,
-	"EID-colorterm": GUEST_OFF,
-	"EID-da1": GUEST_OFF,
-	"EID-da2": GUEST_OFF,
-	"EID-login-shell-chain": GUEST_OFF,
-	"EID-term": GUEST_OFF,
-	"EID-term-program": GUEST_OFF,
-	"EID-term-program-version": GUEST_OFF,
-	"EID-terminfo": GUEST_OFF,
-	"EID-xtversion": GUEST_OFF,
-	"EID-yen-bin-dir": GUEST_OFF,
-	"EID-yen-resources-dir": GUEST_OFF,
-	"EID-yen-shell-features": GUEST_OFF,
-	"EID-yen-surface-id": GUEST_OFF,
-	"EID-yen-version": GUEST_OFF,
-};
-
-export const RUNTIME_CAPTURE_ROW_SETS: Record<string, string> = {
-	"ESS-default-off-in-other-identities": "entry-sessions",
-	"ESS-marker-never-reaches-shell": "entry-sessions",
-	"ECA-shell-entry-bash": "entry-shell-cli",
-	"ECA-shell-entry-zsh": "entry-shell-cli",
-	"ECA-feature-cursor": "entry-shell-cli",
-	"ECA-feature-title": "entry-shell-cli",
-	"ECA-hook-osc133": "entry-shell-cli",
-	"ECA-hook-report-pwd": "entry-shell-cli",
-	"ECA-reload": "entry-shell-cli",
-	"ECA-feature-sudo": "entry-shell-cli",
-	"ECA-y-cd-on-quit": "entry-shell-cli",
-	"ECA-pane-report-applied": "entry-shell-cli",
-	"ECA-feature-path": "entry-shell-cli",
-	"ESS-login-shell-under-zmx": "entry-sessions",
-	"ESS-surface-id-is-uuid": "entry-sessions",
-	"EID-no-credentials-in-env": "entry-identity",
-	"EID-no-other-yen-variables": "entry-identity",
-	"EID-colorterm": "entry-identity",
-	"EID-da1": "entry-identity",
-	"EID-da2": "entry-identity",
-	"EID-login-shell-chain": "entry-identity",
-	"EID-term": "entry-identity",
-	"EID-term-program": "entry-identity",
-	"EID-term-program-version": "entry-identity",
-	"EID-terminfo": "entry-identity",
-	"EID-xtversion": "entry-identity",
-	"EID-yen-bin-dir": "entry-identity",
-	"EID-yen-resources-dir": "entry-identity",
-	"EID-yen-shell-features": "entry-identity",
-	"EID-yen-surface-id": "entry-identity",
-	"EID-yen-version": "entry-identity",
 };
 
 export function runtimeCaptureFindings(
@@ -703,9 +644,9 @@ export function runtimeCaptureFindings(
 }
 
 export function runtimeCaptureJudgeIdsForFile(path: string): string[] {
-	return Object.entries(RUNTIME_CAPTURE_EVIDENCE)
-		.filter(([, p]) => p === path)
-		.map(([id]) => id);
+	return Object.keys(RUNTIME_CAPTURE_JUDGES).filter(
+		(id) => (OTHER_CAPTURE[id] ?? GUEST_OFF) === path,
+	);
 }
 
 export const PROVISIONAL_NOTE_GUEST =

@@ -18,23 +18,16 @@ import {
 	readRegistry,
 	validateRebuildData,
 } from "../lib/rebuild-data";
+import { signedCommit } from "./104-guest-pane-contracts";
 import { REPO_ROOT } from "./lib/host";
 import {
+	CAPTURE_FILES,
 	loadRuntimeCapture,
 	PROVISIONAL_NOTE_GUEST,
 	RUNTIME_CAPTURE_APPLY_SLICE_NOTES,
-	RUNTIME_CAPTURE_EVIDENCE,
-	RUNTIME_CAPTURE_JUDGES,
-	RUNTIME_CAPTURE_ROW_SETS,
 	runtimeCaptureFindings,
 	runtimeCaptureJudgeIdsForFile,
 } from "./lib/runtime-capture-judges";
-
-export const CAPTURE_FILES = [
-	"rebuild/captures/guest/candidate-runtime.json",
-	"rebuild/captures/guest/candidate-runtime-sessions-on.json",
-	"rebuild/captures/guest/candidate-runtime-bash.json",
-] as const;
 
 const GUEST_REFERENCE = "rebuild/captures/guest/reference-runtime.json";
 
@@ -46,33 +39,44 @@ export interface JudgedRow {
 	provisional?: boolean | undefined;
 }
 
+/** Every judge's findings. A missing record and a record of another build than the signed candidate fail each row they back. */
 export function judgedRows(root: string): JudgedRow[] {
-	const out: JudgedRow[] = [];
-	for (const path of CAPTURE_FILES) {
-		if (!existsSync(join(root, path))) continue;
-		const judgeIds = runtimeCaptureJudgeIdsForFile(path);
-		if (judgeIds.length === 0) continue;
-		const capture = loadRuntimeCapture(root, path);
-		for (const { id, findings } of runtimeCaptureFindings(capture, judgeIds)) {
-			const provisional = capture.capture?.provisional !== false;
-			out.push({ id, findings, evidencePath: path, provisional });
-		}
-	}
-	return out;
+	const commit = signedCommit(root);
+	return CAPTURE_FILES.flatMap((evidencePath) => {
+		const ids = runtimeCaptureJudgeIdsForFile(evidencePath);
+		if (!existsSync(join(root, evidencePath)))
+			return ids.map((id) => ({
+				id,
+				findings: [`${evidencePath} does not exist`],
+				evidencePath,
+			}));
+		const capture = loadRuntimeCapture(root, evidencePath);
+		const made = capture.guest?.copy?.commit;
+		const other =
+			made === commit ? [] : [`the copy carries commit ${made}, not ${commit}`];
+		const provisional = capture.capture?.provisional !== false;
+		return runtimeCaptureFindings(capture, ids).map(({ id, findings }) => ({
+			id,
+			findings: [...findings, ...other],
+			evidencePath,
+			provisional,
+		}));
+	});
 }
+
+const SET_OF: Record<string, string> = {
+	ECA: "entry-shell-cli",
+	EID: "entry-identity",
+	ESS: "entry-sessions",
+};
+const setOf = (id: string): string => SET_OF[id.slice(0, 3)] ?? "";
 
 function checkOneRow(judged: JudgedRow, sets: Map<string, Row[]>): string[] {
 	const { id, findings, evidencePath } = judged;
-	const setName = RUNTIME_CAPTURE_ROW_SETS[id];
-	if (!setName) return [`${id}: not listed in RUNTIME_CAPTURE_ROW_SETS`];
-	const row = sets.get(setName)?.find((r) => r.id === id);
-	if (!row) return [`${id}: missing from ${setName}`];
+	const row = sets.get(setOf(id))?.find((r) => r.id === id);
+	if (!row) return [`${id}: no row of ${setOf(id)}`];
 	if (row.check !== "signed-app")
 		return [`${id}: check is ${String(row.check)}, not signed-app`];
-	const expectedPath = RUNTIME_CAPTURE_EVIDENCE[id];
-	if (expectedPath !== evidencePath) {
-		return [`${id}: judged against ${evidencePath}, expected ${expectedPath}`];
-	}
 	const out: string[] = [];
 	const ok = findings.length === 0;
 	if (row.status === "pending" && ok)
@@ -190,8 +194,7 @@ function reconcilePass(
 	sets: Map<string, Row[]>,
 	dirty: Set<string>,
 ): boolean {
-	const setName = RUNTIME_CAPTURE_ROW_SETS[judged.id];
-	if (!setName) return false;
+	const setName = setOf(judged.id);
 	const rows = sets.get(setName);
 	const index = rows?.findIndex((r) => r.id === judged.id) ?? -1;
 	if (!rows || index < 0) return false;
@@ -239,7 +242,7 @@ function main(): void {
 			process.exit(1);
 		}
 		console.log(
-			`RAN|runtime-capture-rows|apply updated=${n} judged=${Object.keys(RUNTIME_CAPTURE_JUDGES).length}`,
+			`RAN|runtime-capture-rows|apply updated=${n} judged=${judged.length}`,
 		);
 		return;
 	}

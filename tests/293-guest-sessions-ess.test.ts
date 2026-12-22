@@ -17,7 +17,7 @@ import {
 	GT_JUDGES,
 } from "../scripts/rebuild/lib/guest-tests";
 import { RULINGS } from "../scripts/rebuild/lib/row-waits";
-import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
+import { RUNTIME_CAPTURE_JUDGES } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 // The entry-sessions (ESS) rows that the session-case records judge
 // (`_docs/16-rebuild.md` → Session contracts and faults in the guest).
@@ -42,9 +42,9 @@ const essRows = (): EssRow[] =>
 // runtime captures do not, or what the row waits for (`_docs/16-rebuild.md`
 // → Session contracts and faults in the guest).
 
-const CAPTURED = Object.entries(RUNTIME_CAPTURE_ROW_SETS)
-	.filter(([, set]) => set === "entry-sessions")
-	.map(([id]) => id);
+const CAPTURED = Object.keys(RUNTIME_CAPTURE_JUDGES).filter((id) =>
+	id.startsWith("ESS-"),
+);
 // The rows the guest run of the reference tests judges (`119-guest-tests.ts`).
 const GUEST_TESTED = Object.keys(GT_JUDGES[GT_ESS_FILE] ?? {});
 // The rows a test of this checkout or a native suite proves (`124-row-waits.ts`).

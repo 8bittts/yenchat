@@ -4,10 +4,9 @@ import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { factsDigest } from "../scripts/rebuild/lib/capture-digest";
 import {
+	CAPTURE_FILES,
 	loadRuntimeCapture,
-	RUNTIME_CAPTURE_EVIDENCE,
 	RUNTIME_CAPTURE_JUDGES,
-	RUNTIME_CAPTURE_ROW_SETS,
 	type RuntimeCapture,
 	runtimeCaptureFindings,
 	runtimeCaptureJudgeIdsForFile,
@@ -130,11 +129,10 @@ describe("runtime capture judges", () => {
 		).toHaveLength(1);
 	});
 
-	test("every judge id has evidence path and set metadata", () => {
-		for (const id of Object.keys(RUNTIME_CAPTURE_JUDGES)) {
-			expect(RUNTIME_CAPTURE_EVIDENCE[id]).toBeString();
-			expect(RUNTIME_CAPTURE_ROW_SETS[id]).toBeString();
-		}
+	test("every judge reads one record", () => {
+		expect(CAPTURE_FILES.flatMap(runtimeCaptureJudgeIdsForFile).sort()).toEqual(
+			Object.keys(RUNTIME_CAPTURE_JUDGES).sort(),
+		);
 	});
 
 	function sudoFindings(calls: string[][]): string[] {

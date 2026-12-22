@@ -39,7 +39,7 @@ import {
 	ZSHRC,
 } from "../scripts/rebuild/lib/guest-pane-contracts";
 import { ECA_JUDGES } from "../scripts/rebuild/lib/guest-sessions-eca";
-import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
+import { RUNTIME_CAPTURE_JUDGES } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { CliBundle } from "./fixtures/cli-bundle";
 import { installShellIntegration } from "./fixtures/engine-shell";
 
@@ -241,7 +241,7 @@ describe("the ECA rows of the pane runs", () => {
 	test("share no row with the CLI run's table or the runtime captures", () => {
 		for (const id of Object.keys(PANE_JUDGES)) {
 			expect(ECA_JUDGES[id]).toBeUndefined();
-			expect(RUNTIME_CAPTURE_ROW_SETS[id]).toBeUndefined();
+			expect(RUNTIME_CAPTURE_JUDGES[id]).toBeUndefined();
 		}
 	});
 

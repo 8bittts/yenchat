@@ -20,7 +20,7 @@ import {
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import { requireUnchangedSince } from "../scripts/rebuild/lib/pre-quiet";
 import { appCommandScript } from "../scripts/rebuild/lib/run-guard-script";
-import { RUNTIME_CAPTURE_EVIDENCE } from "../scripts/rebuild/lib/runtime-capture-judges";
+import { CAPTURE_FILES } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { sudoCalls } from "../scripts/rebuild/lib/sudo-stub";
 import { timedWait } from "../scripts/rebuild/lib/timed-wait";
 
@@ -56,8 +56,8 @@ describe("the runtime capture reads the shell of an app that has no browser", ()
 	}, 30000);
 
 	test("every judged row reads a guest record", () => {
-		expect(Object.keys(RUNTIME_CAPTURE_EVIDENCE).length).toBeGreaterThan(0);
-		for (const path of Object.values(RUNTIME_CAPTURE_EVIDENCE))
+		expect(CAPTURE_FILES.length).toBeGreaterThan(0);
+		for (const path of CAPTURE_FILES)
 			expect(path).toStartWith("rebuild/captures/guest/");
 	});
 });

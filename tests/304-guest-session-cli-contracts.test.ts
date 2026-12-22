@@ -40,7 +40,7 @@ import {
 	SESSIONS_DIR,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
-import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
+import { RUNTIME_CAPTURE_JUDGES } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { CliBundle } from "./fixtures/cli-bundle";
 import { installShellIntegration } from "./fixtures/engine-shell";
 import { simulatedRecord } from "./fixtures/session-case-sim";
@@ -342,9 +342,9 @@ describe("the rows the CLI contract runs judge", () => {
 	});
 
 	test("leave the rows the runtime captures own alone", () => {
-		const captured = Object.entries(RUNTIME_CAPTURE_ROW_SETS)
-			.filter(([, set]) => set === "entry-shell-cli")
-			.map(([id]) => id);
+		const captured = Object.keys(RUNTIME_CAPTURE_JUDGES).filter((id) =>
+			id.startsWith("ECA-"),
+		);
 		expect(captured.length).toBeGreaterThan(0);
 		for (const id of captured) expect(ECA_JUDGES[id]).toBeUndefined();
 	});

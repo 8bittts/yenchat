@@ -370,6 +370,7 @@ bun scripts/rebuild/13-runtime-capture-rows.ts --check
 ```
 
 `13-runtime-capture-rows.ts --apply` writes the rows that these records judge.
+A record that is missing, or that another build than the signed candidate wrote, fails each row it backs.
 
 ### Ghostty feature baseline
 

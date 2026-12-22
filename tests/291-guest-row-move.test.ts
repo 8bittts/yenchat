@@ -12,17 +12,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	CAPTURE_FILES,
 	judgedRows,
 	reconcileRow,
 } from "../scripts/rebuild/13-runtime-capture-rows";
 import {
-	loadRuntimeCapture,
+	CAPTURE_FILES,
 	PROVISIONAL_NOTE_GUEST,
 	RUNTIME_CAPTURE_APPLY_SLICE_NOTES,
-	RUNTIME_CAPTURE_EVIDENCE,
-	runtimeCaptureFindings,
-	runtimeCaptureJudgeIdsForFile,
+	RUNTIME_CAPTURE_JUDGES,
 } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 const root = join(import.meta.dir, "..");
@@ -30,12 +27,6 @@ const GUEST_OFF = "rebuild/captures/guest/candidate-runtime.json";
 const GUEST_REF = "rebuild/captures/guest/reference-runtime.json";
 
 describe("the rows and their records", () => {
-	test("the generator reads every record a row cites", () => {
-		expect([...CAPTURE_FILES].sort() as string[]).toEqual(
-			[...new Set(Object.values(RUNTIME_CAPTURE_EVIDENCE))].sort(),
-		);
-	});
-
 	test("a row passes exactly when its committed record satisfies its judge", () => {
 		const status = new Map(
 			["entry-identity", "entry-sessions", "entry-shell-cli"].flatMap((set) =>
@@ -46,18 +37,13 @@ describe("the rows and their records", () => {
 					.map((row) => [row.id, row.status] as const),
 			),
 		);
-		for (const path of CAPTURE_FILES) {
-			const capture = loadRuntimeCapture(root, path);
-			expect(capture.capture?.provisional).toBe(false);
-			for (const { id, findings } of runtimeCaptureFindings(
-				capture,
-				runtimeCaptureJudgeIdsForFile(path),
-			))
-				expect(`${id}: ${status.get(id)} ${findings.join("; ")}`).toBe(
-					findings.length === 0
-						? `${id}: pass `
-						: `${id}: pending ${findings.join("; ")}`,
-				);
+		for (const { id, findings, provisional } of judgedRows(root)) {
+			expect(provisional).toBe(false);
+			expect(`${id}: ${status.get(id)} ${findings.join("; ")}`).toBe(
+				findings.length === 0
+					? `${id}: pass `
+					: `${id}: pending ${findings.join("; ")}`,
+			);
 		}
 	});
 });
@@ -78,7 +64,7 @@ describe("a record that is not the candidate's", () => {
 			rmSync(copy, { recursive: true, force: true });
 		}
 	}
-	const ids = Object.keys(RUNTIME_CAPTURE_EVIDENCE).sort();
+	const ids = Object.keys(RUNTIME_CAPTURE_JUDGES).sort();
 
 	test("the kept records judge every row, and find nothing", () => {
 		const kept = judged();
