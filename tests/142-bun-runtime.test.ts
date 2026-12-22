@@ -2,7 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
+	constants,
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -161,4 +163,45 @@ describe("pinned Bun deployment", () => {
 		);
 		expect(result.status).toBe(23);
 	});
+
+	test("a downloaded runtime named bun.exe owns nested bun calls", () => {
+		const f = fixture();
+		const executable = join(f.root, "bun.exe");
+		copyFileSync(process.execPath, executable, constants.COPYFILE_FICLONE);
+		chmodSync(executable, 0o755);
+		writeFileSync(
+			join(f.root, "package.json"),
+			JSON.stringify({
+				packageManager: `bun@${process.versions.bun}`,
+				scripts: { build: "bun --version" },
+			}),
+		);
+		writeFileSync(join(f.root, "bin/bun"), "#!/bin/sh\nexit 97\n");
+		chmodSync(join(f.root, "bin/bun"), 0o755);
+		const result = spawnSync(
+			executable,
+			["scripts/run-pinned-bun.cjs", "build"],
+			{ cwd: f.root, env: f.env, encoding: "utf8" },
+		);
+		expect(result.status).toBe(0);
+		expect(result.stdout).toContain(
+			`required=${process.versions.bun} running=${process.versions.bun}`,
+		);
+		expect(result.stdout.trim().split("\n").at(-1)).toBe(process.versions.bun);
+	});
+});
+
+test("no package.json script runs a file that is not in the tree", () => {
+	const pkg = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")) as {
+		scripts: Record<string, string>;
+	};
+	const missing: string[] = [];
+	for (const [name, line] of Object.entries(pkg.scripts))
+		for (const m of line.matchAll(
+			/(?:^|[\s=])((?:\.\/)?(?:scripts|tests)\/[^\s;&|"']+)/g,
+		)) {
+			const path = (m[1] ?? "").replace(/^\.\//, "");
+			if (!existsSync(join(repo, path))) missing.push(`${name}: ${path}`);
+		}
+	expect(missing).toEqual([]);
 });
