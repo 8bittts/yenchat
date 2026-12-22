@@ -47,6 +47,7 @@ import {
 import { writeChecked } from "./lib/checked-write";
 import { bootGuest, instanceStatus, stopGuest } from "./lib/guest-boot";
 import {
+	cloneFindings,
 	homeScripts,
 	type Inputs,
 	logsScript,
@@ -279,6 +280,7 @@ function runRehearsal(run: string, folder: string, forbid: string[]): void {
 	});
 	const problems = [
 		...result.findings,
+		...cloneFindings(after),
 		...privateTokenFindings(record, {
 			privacy: machinePrivacyContext(),
 			forbid: [...forbid, result.user, result.host].filter(Boolean),

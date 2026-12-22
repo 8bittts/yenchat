@@ -732,6 +732,7 @@ export interface RehearsalRecord {
 	kind: typeof REHEARSAL_KIND;
 	run: string;
 	inputs: Inputs;
+	cleanup: { deleted?: unknown };
 	steps: { name: string; markers: Markers }[];
 }
 
@@ -748,14 +749,19 @@ export function stepFindings(step: RehearsalStep, seen: Seen): string[] {
 	});
 }
 
+/** A clone that stays holds its disk and memory on the guest's host. */
+export const cloneFindings = (cleanup: { deleted?: unknown }): string[] =>
+	cleanup?.deleted === true ? [] : ["the clone was not deleted"];
+
 /** Why a record does not show that the run did what it must, or an empty list. */
 export function rehearsalFindings(r: RehearsalRecord): string[] {
 	const seen: Seen = Object.fromEntries(
 		r.steps.map((s) => [s.name, s.markers]),
 	);
-	return rehearsalSteps(r.run, r.inputs)
-		.flatMap((s) => stepFindings(s, seen))
-		.map((f) => `${r.run}: ${f}`);
+	return [
+		...rehearsalSteps(r.run, r.inputs).flatMap((s) => stepFindings(s, seen)),
+		...cloneFindings(r.cleanup),
+	].map((f) => `${r.run}: ${f}`);
 }
 
 export interface Player {
