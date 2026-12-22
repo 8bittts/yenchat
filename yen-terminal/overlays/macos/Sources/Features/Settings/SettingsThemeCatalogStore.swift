@@ -10,14 +10,6 @@ protocol SettingsThemeCatalogHost: AnyObject {
     func themeCatalogDidChangePresentation()
 }
 
-/// Where the theme catalog reads its themes from.
-struct ThemeCatalogPaths: Sendable {
-    let userThemesDirectory: String
-    let themesDirectory: String
-    let bundledThemeManifestPath: String
-    let bundledThemeTagsPath: String
-}
-
 /// The theme catalog Settings shows: the themes on disk, the load that builds
 /// them off the main thread, and the theme the selected name resolves to.
 @MainActor
@@ -54,14 +46,7 @@ final class SettingsThemeCatalogStore {
             return testPathsOverride
         }
 #endif
-        let resourcePath = Bundle.main.resourcePath ?? ""
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return ThemeCatalogPaths(
-            userThemesDirectory: "\(home)/.config/yen/themes",
-            themesDirectory: "\(resourcePath)/yen/themes",
-            bundledThemeManifestPath: "\(resourcePath)/yen/theme-curated-manifest.txt",
-            bundledThemeTagsPath: "\(resourcePath)/yen/theme-curated-tags.txt"
-        )
+        return .live()
     }
 
     /// The theme the selected name stands for: its catalog entry, or the theme

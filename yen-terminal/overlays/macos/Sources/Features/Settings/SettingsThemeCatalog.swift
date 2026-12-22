@@ -1,5 +1,26 @@
 import Foundation
 
+/// Where the theme catalog reads its themes from.
+struct ThemeCatalogPaths: Sendable {
+    let userThemesDirectory: String
+    let themesDirectory: String
+    let bundledThemeManifestPath: String
+    let bundledThemeTagsPath: String
+
+    static func live(
+        processEnvironment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        resourcePath: String = Bundle.main.resourcePath ?? ""
+    ) -> ThemeCatalogPaths {
+        ThemeCatalogPaths(
+            userThemesDirectory: "\(homeDirectory)/.config/yen/themes",
+            themesDirectory: "\(resourcePath)/yen/themes",
+            bundledThemeManifestPath: "\(resourcePath)/yen/theme-curated-manifest.txt",
+            bundledThemeTagsPath: "\(resourcePath)/yen/theme-curated-tags.txt"
+        )
+    }
+}
+
 struct ThemeCatalogDirectoryState: Sendable, Equatable {
     struct Metadata: Sendable, Equatable {
         let exists: Bool

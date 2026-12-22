@@ -481,6 +481,34 @@ repair("theme = ${ENGINE_THEME}", ["YEN"])
 	}, 180_000);
 });
 
+describe("the folder of the user's own themes", () => {
+	// The engine opens a named theme from $XDG_CONFIG_HOME/yen/themes first, and
+	// from ~/.config/yen/themes when the variable is unset or empty (xdg.zig).
+	test("is the one the engine opens a named theme from", () => {
+		const root = mkdtempSync(join(tmpdir(), "yen-theme-folder-"));
+		try {
+			const lines = runThemes(
+				root,
+				`
+for value in [nil, "", "/xdg"] as [String?] {
+    let environment = value.map { ["XDG_CONFIG_HOME": $0] } ?? [:]
+    print(ThemeCatalogPaths.live(
+        processEnvironment: environment, homeDirectory: "/home", resourcePath: "/app"
+    ).userThemesDirectory)
+}
+`,
+			);
+			expect(lines).toEqual([
+				"/home/.config/yen/themes",
+				"/home/.config/yen/themes",
+				"/xdg/yen/themes",
+			]);
+		} finally {
+			rmSync(root, { force: true, recursive: true });
+		}
+	}, 180_000);
+});
+
 describe("an accented theme name in either spelling", () => {
 	test("finds, selects and previews the theme, and the config keeps it", () => {
 		const root = mkdtempSync(join(tmpdir(), "yen-theme-spelling-"));
