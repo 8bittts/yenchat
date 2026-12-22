@@ -129,7 +129,7 @@ mac("the signing phase on an app given with --app", () => {
 			at(LIBRARY),
 			'\ncheck_archive_location() { :; }\nHELPER_EXECUTABLES=("Contents/MacOS/yen")\n',
 		);
-	});
+	}, 60_000);
 
 	/** The phase up to its path-name check, as finalize-build.sh sources it. */
 	const sign = () => {

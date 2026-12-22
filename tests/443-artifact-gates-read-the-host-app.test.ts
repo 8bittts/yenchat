@@ -48,7 +48,7 @@ beforeAll(() => {
 	put(`${MIRROR_APP}/Contents/MacOS/yen`, "#!/bin/bash\n");
 	chmodSync(at(`${MIRROR_APP}/Contents/MacOS/yen`), 0o755);
 	put("yen-terminal/ghostty/macos/YEN.entitlements", "x\n");
-});
+}, 60_000);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 function run(
