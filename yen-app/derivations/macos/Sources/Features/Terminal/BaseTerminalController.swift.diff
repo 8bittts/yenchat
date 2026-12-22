@@ -162,7 +162,7 @@
 -    func surfaceTreeDidChange(from: SplitTree<Ghostty.SurfaceView>, to: SplitTree<Ghostty.SurfaceView>) {
 +    func surfaceTreeDidChange(from: SplitTree<YEN.SurfaceView>, to: SplitTree<YEN.SurfaceView>) {
 @@ -338,0 +335,10 @@
-+            PersistentSessions.paneLeftTree(surfaceView.id, undoExpiration: undoExpiration)
++            PersistentSessions.paneLeftTree(surfaceView.id, clientEnded: surfaceView.processExited, undoExpiration: undoExpiration)
 +
 +            // Focus syncs only over the tree, so a closed pane would keep its
 +            // secure input. The engine can be inside a key callback of this
@@ -554,7 +554,7 @@
 +        }
 +
 @@ -1236,0 +1281 @@
-+        PersistentSessions.panesLeftClosingWindow(surfaceTree.map(\.id), undoExpiration: undoExpiration)
++        PersistentSessions.panesLeftClosingWindow(surfaceTree.map { ($0.id, $0.processExited) }, undoExpiration: undoExpiration)
 @@ -1255 +1300,6 @@
 -        window.undoManager?.removeAllActions(withTarget: self)
 +        // Removal inside this event's open undo group leaves canUndo true

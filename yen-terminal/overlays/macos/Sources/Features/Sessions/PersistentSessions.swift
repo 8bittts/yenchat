@@ -31,8 +31,8 @@ enum PersistentSessions {
     static let socketDirectoryEnvironmentKey = "ZMX_DIR"
     static let socketDirectoryModeEnvironmentKey = "ZMX_DIR_MODE"
     static let socketDirectoryMode = "0700"
-    /// zmx takes Ctrl+\ as its own detach key unless this is set. A detached
-    /// client ends the pane, and closing the pane ends its session.
+    /// zmx takes Ctrl+\ as its own detach key unless this is set, and a
+    /// detached client closes the pane.
     static let noDetachKeyEnvironmentKey = "ZMX_NO_DETACH_KEY"
     /// The zmx build that attaches this pane's session (yen_session.zig).
     static let binaryEnvironmentKey = "YEN_PERSISTENT_SESSION_ZMX"
@@ -526,9 +526,12 @@ enum PersistentSessions {
 
     /// A pane left its split tree or its window closed. Once undo can no longer
     /// bring it back, end its session unless a terminal window holds it again
-    /// (an undone close, or a pane moved to another window).
+    /// (an undone close, or a pane moved to another window). When the pane's
+    /// client ended first, nobody closed the pane, so a session that outlived
+    /// its client keeps running.
     static func paneLeftTree(
         _ paneID: UUID,
+        clientEnded: Bool = false,
         undoExpiration: Duration,
         socketDirectory: String = socketDirectory(),
         isStillPresent: @escaping @MainActor (UUID) -> Bool = paneIsInAnyTerminalWindow,
@@ -536,7 +539,7 @@ enum PersistentSessions {
     ) {
         // A remote pane has no local session; forget its identity once gone.
         RemotePanes.paneLeftTree(paneID, after: undoExpiration + closeGrace, isStillPresent: isStillPresent)
-        guard hasSession(paneID, socketDirectory: socketDirectory) else { return }
+        guard !clientEnded, hasSession(paneID, socketDirectory: socketDirectory) else { return }
         departedLock.withLock { _ = departed.insert(paneID) }
         let delay = seconds(undoExpiration + closeGrace)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
@@ -564,9 +567,9 @@ enum PersistentSessions {
 
     /// A terminal window is closing; each of its panes is judged like a pane
     /// that left its tree, because undo can reopen the window.
-    static func panesLeftClosingWindow(_ paneIDs: [UUID], undoExpiration: Duration) {
-        for paneID in paneIDs {
-            paneLeftTree(paneID, undoExpiration: undoExpiration)
+    static func panesLeftClosingWindow(_ panes: [(id: UUID, clientEnded: Bool)], undoExpiration: Duration) {
+        for pane in panes {
+            paneLeftTree(pane.id, clientEnded: pane.clientEnded, undoExpiration: undoExpiration)
         }
     }
 

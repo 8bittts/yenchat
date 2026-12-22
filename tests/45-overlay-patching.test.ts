@@ -231,14 +231,16 @@ describe("the host's own copies of upstream app files", () => {
 		expect(route).toBeGreaterThan(0);
 		expect(prepare).toBeGreaterThan(route);
 		expect(pane.indexOf("surface_cfg.withCValue")).toBeGreaterThan(prepare);
-		expect(pane).toContain("PersistentSessions.paneDidClose(self.id)");
+		expect(pane).toContain(
+			"if !processExited { PersistentSessions.paneDidClose(self.id) }",
+		);
 	});
 
 	test("a closed pane or window releases its sessions after the undo time", () => {
 		const controller = host("Features/Terminal/BaseTerminalController.swift");
 		for (const line of [
-			"PersistentSessions.paneLeftTree(surfaceView.id, undoExpiration: undoExpiration)",
-			"PersistentSessions.panesLeftClosingWindow(surfaceTree.map(\\.id), undoExpiration: undoExpiration)",
+			"PersistentSessions.paneLeftTree(surfaceView.id, clientEnded: surfaceView.processExited, undoExpiration: undoExpiration)",
+			"PersistentSessions.panesLeftClosingWindow(surfaceTree.map { ($0.id, $0.processExited) }, undoExpiration: undoExpiration)",
 			"closingUndo?.removeAllActions(withTarget: self)",
 			"NSApp.invalidateRestorableState()",
 			"window?.invalidateRestorableState()",

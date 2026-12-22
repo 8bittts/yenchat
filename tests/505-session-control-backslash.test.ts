@@ -8,9 +8,9 @@ import { RemoteHarness, sessionID } from "./fixtures/sessions-remote-harness";
 
 // Ctrl+\ belongs to the program in the pane (SIGQUIT, or vim's Ctrl+\ Ctrl+N).
 // zmx takes it as its own detach key unless ZMX_NO_DETACH_KEY is set, and a
-// detached client ends the pane's process, so the pane closes and its session
-// is ended with it. A pane the app opens must never lose the key; a hand-typed
-// `yen sessions attach --host` in another terminal keeps it as its way out.
+// detached client ends the pane's process, so the pane closes. A pane the app
+// opens must never lose the key; a hand-typed `yen sessions attach --host` in
+// another terminal keeps it as its way out.
 
 const root = join(import.meta.dir, "..");
 const zmx = join(root, "yen-terminal/customizations/vendor/zmx/zmx");

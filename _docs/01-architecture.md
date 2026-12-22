@@ -67,7 +67,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   `PersistentSessions.prepare` sets `YEN_PERSISTENT_SESSION=<pane UUID>`, `ZMX_DIR=~/.local/state/yen/zmx` and `ZMX_DIR_MODE=0700`, and always overwrites or removes a marker in the pane's own variables, because a split or tab inherits its parent's.
   The engine starts each pane from the app's process environment, so the app removes `YEN_PERSISTENT_SESSION` and `YEN_PERSISTENT_SESSION_ZMX` from it before `main` (`YENMinimumSystemVersion.m`), and a marker the app was started with reaches no pane.
   It removes `ZMX_SESSION_PREFIX` there too, and `yen sessions` unsets it, because zmx puts that prefix in front of every session name and YEN finds, ends and reaps a session by its pane's UUID alone (`tests/506-session-name-prefix.test.ts`).
-  `prepare` also sets `ZMX_NO_DETACH_KEY=1`: without it zmx takes Ctrl+\ as its detach key, the client ends, and the pane closes with the work in it (`tests/505-session-control-backslash.test.ts`).
+  `prepare` also sets `ZMX_NO_DETACH_KEY=1`: without it zmx takes Ctrl+\ as its detach key, the client ends, and the pane closes (`tests/505-session-control-backslash.test.ts`).
 - The engine wraps the final command in `src/termio/yen_session.zig` after shell integration, as `zmx attach <UUID> /bin/bash --noprofile --norc -c 'exec -l <shell>'`, so integration and login semantics apply to the shell zmx starts; the marker never reaches the child.
   The engine also drops an inherited `ZMX_SESSION` from every pane, because an app launched from a persistent pane inherits that pane's value and zmx refuses an attach under it as nested.
 - A restored pane keeps its UUID, so restore reattaches to the same session and zmx replays the screen and scrollback.
@@ -78,6 +78,8 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   An existing directory loses group and other access when the app claims a pane or sweeps, and when `yen sessions` runs; each of the three is changed only when it is a real directory the user owns, never through a symlink, nothing is ever made more open, and a failed repair never stops a session.
 - Closing a pane ends its session: `paneLeftTree` checks once undo can no longer bring the pane back and kills the session unless a terminal window holds it again.
   Ghostty can keep a closed pane alive long after that, so `SurfaceView.deinit` is only the fast path.
+  A pane that closes because its zmx client ended alone (a crash or a stray kill) keeps its session, because nobody closed it and nobody was asked (`tests/649-session-outlives-its-client.test.ts`).
+  `yen sessions` lists that session, the next launch reopens it, and the reaper treats it as an orphan until then.
 - Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes whose session answers (`quitKillsProcess`, `tests/497-quit-asks-about-a-dead-session.test.ts`).
   Review Windows asks for each window and closes none, because a closed window ends the sessions of its panes (`tests/503-quit-review-keeps-other-sessions.test.ts`).
   A pane closed inside the undo window before the quit is the exception: `endDepartedPanes` ends its session first, because the delayed check never runs after a quit and the session would reopen in a window at the next launch.

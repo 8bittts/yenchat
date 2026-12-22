@@ -332,7 +332,7 @@ class BaseTerminalController: NSWindowController,
     func surfaceTreeDidChange(from: SplitTree<YEN.SurfaceView>, to: SplitTree<YEN.SurfaceView>) {
         for surfaceView in from where !to.contains(surfaceView) {
             cancelPendingClipboardConfirmation(for: surfaceView)
-            PersistentSessions.paneLeftTree(surfaceView.id, undoExpiration: undoExpiration)
+            PersistentSessions.paneLeftTree(surfaceView.id, clientEnded: surfaceView.processExited, undoExpiration: undoExpiration)
 
             // Focus syncs only over the tree, so a closed pane would keep its
             // secure input. The engine can be inside a key callback of this
@@ -1278,7 +1278,7 @@ class BaseTerminalController: NSWindowController,
         for surfaceView in surfaceTree {
             cancelPendingClipboardConfirmation(for: surfaceView)
         }
-        PersistentSessions.panesLeftClosingWindow(surfaceTree.map(\.id), undoExpiration: undoExpiration)
+        PersistentSessions.panesLeftClosingWindow(surfaceTree.map { ($0.id, $0.processExited) }, undoExpiration: undoExpiration)
 
         // Emit a final bell-state transition so any observers can clear state
         // without separately tracking NSWindow lifecycle events.
