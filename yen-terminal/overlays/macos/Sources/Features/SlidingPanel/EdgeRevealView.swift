@@ -159,14 +159,17 @@ enum EdgeRevealPanelGeometry {
         return mask
     }
 
+    /// The radius AppKit gives the window now, 0 for square corners, or nil when AppKit does not expose it.
+    @MainActor
+    static func liveCornerRadius(of window: NSWindow) -> CGFloat? {
+        guard window.responds(to: Selector(("_cornerRadius"))) else { return nil }
+        return window.value(forKey: "_cornerRadius") as? CGFloat
+    }
+
     @MainActor
     static func windowCornerRadius(of window: NSWindow) -> CGFloat {
-        if window.responds(to: Selector(("_cornerRadius"))),
-           let radius = window.value(forKey: "_cornerRadius") as? CGFloat,
-           radius > 0 {
-            return radius
-        }
-        return fallbackWindowCornerRadius
+        guard let radius = liveCornerRadius(of: window), radius > 0 else { return fallbackWindowCornerRadius }
+        return radius
     }
 
     /// Positions `panel` at rest inside `window` against its left edge, and rounds the corners

@@ -500,7 +500,7 @@ Whoever can set the app's environment, write its preferences or saved state, or 
 - Discovery runs `tailscale status --json` and, for each online peer, one `yen sessions list --host` only while a Hosts surface is visible: in the command palette, that means while the query has Hosts intent (`RemoteHostsIntent`), refreshed when it appears and every 30 seconds while it stays (`RemoteHostsStore.surfaceDidAppear`).
   Opening the palette for anything else starts nothing.
 - The tab sidebar's Hosts section is the second Hosts surface.
-  It starts collapsed in every new sidebar, and counts as visible only while it is expanded and its sidebar is on screen (`TabSidebarHostsSection.wantsDiscovery`, `TabSidebarController.transientPanelShowsHosts`, `DockedTabSidebarModel.isShowing`): the transient panel while it is on screen and YEN is active, or a docked or fullscreen rail while its window is on screen.
+  It starts collapsed in every new sidebar, and counts as visible only while it is expanded and its sidebar is on screen (`TabSidebarHostsSection.wantsDiscovery`, `TabSidebarController.transientPanelShowsHosts`, `DockedTabSidebarModel.followScreen`): the transient panel while it is on screen and YEN is active, or a docked or fullscreen rail while its window is on screen.
   An open sidebar alone starts nothing.
 - An explicit refresh (`Hosts: Refresh Remote Sessions`, or `Refresh Remote Sessions` in the sidebar) runs once at once.
 - Selecting a session row in either surface opens a pane that runs `yen sessions attach --host` (`RemotePanes.open`).

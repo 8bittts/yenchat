@@ -8,7 +8,7 @@ struct TabSidebarMetadataTests {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled], backing: .buffered, defer: false)
         let model = DockedTabSidebarModel(isOnScreen: { _ in true })
-        defer { model.setVisible(false); window.orderOut(nil); TabSidebarController.testingResetMetadataCache() }
+        defer { model.attach(to: nil); window.orderOut(nil); TabSidebarController.testingResetMetadataCache() }
         TabSidebarController.testingResetMetadataCache()
         model.attach(to: window)
         let initialCount = TabSidebarController.testingMetadataCacheBuildCount
@@ -22,7 +22,7 @@ struct TabSidebarMetadataTests {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled], backing: .buffered, defer: false)
         let model = DockedTabSidebarModel(isOnScreen: { _ in true })
-        defer { model.setVisible(false); window.orderOut(nil); TabSidebarController.testingResetMetadataCache() }
+        defer { model.attach(to: nil); window.orderOut(nil); TabSidebarController.testingResetMetadataCache() }
         model.attach(to: window)
         let scans = model.testingMetadataScanCount
         window.title = "Updated title"
@@ -83,7 +83,7 @@ struct TabSidebarMetadataTests {
         window.title = "First"
         var onScreen = false
         let model = DockedTabSidebarModel(isOnScreen: { _ in onScreen })
-        defer { model.setVisible(false); window.orderOut(nil) }
+        defer { model.attach(to: nil); window.orderOut(nil) }
         func show(_ shown: Bool) {
             onScreen = shown
             NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
@@ -91,24 +91,32 @@ struct TabSidebarMetadataTests {
         // A new rail has its rows before its window appears.
         model.attach(to: window)
         #expect(model.tabs.map(\.title) == ["First"])
+        #expect(!model.hostsSection.isShowing)
         let scans = model.testingMetadataScanCount
         window.title = "Second"
         try await Task.sleep(for: .milliseconds(2600))
         #expect(model.testingMetadataScanCount == scans)
 
         show(true)
+        #expect(model.hostsSection.isShowing)
         #expect(model.tabs.map(\.title) == ["Second"])
         window.title = "Third"
         for _ in 0..<200 where model.tabs.first?.title != "Third" { try await Task.sleep(for: .milliseconds(20)) }
         #expect(model.tabs.map(\.title) == ["Third"])
 
         show(false)
+        #expect(!model.hostsSection.isShowing)
         let hidden = model.testingMetadataScanCount
         window.title = "Fourth"
         try await Task.sleep(for: .milliseconds(2600))
         #expect(model.testingMetadataScanCount == hidden)
         // The rows stay, so a rail that comes back is never empty.
         #expect(model.tabs.map(\.title) == ["Third"])
+
+        show(true)
+        model.attach(to: nil)
+        #expect(!model.hostsSection.isShowing)
+        #expect(model.tabs.isEmpty)
     }
 
     @Test func aRowDoesNotKeepAClosedWindow() throws {

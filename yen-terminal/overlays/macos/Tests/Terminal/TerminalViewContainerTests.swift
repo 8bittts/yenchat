@@ -12,14 +12,8 @@ import Testing
 
 @MainActor
 final class MockTerminalViewContainer: TerminalViewContainer {
-    var _windowCornerRadius: CGFloat?
-
     override var windowThemeFrameView: NSView? {
         NSView()
-    }
-
-    override var windowCornerRadius: CGFloat? {
-        _windowCornerRadius
     }
 }
 
@@ -104,6 +98,40 @@ struct TerminalViewContainerTests {
             NotificationCenter.default.post(name: name, object: window)
         }
         #expect(stateChanges.count == names.count)
+    }
+
+    @Test(arguments: [
+        (NSWindow.didBecomeKeyNotification, true),
+        (NSWindow.didResignKeyNotification, true),
+        (NSWindow.didEnterFullScreenNotification, true),
+        (NSWindow.didExitFullScreenNotification, true),
+        (NSWindow.didMiniaturizeNotification, true),
+        (NSWindow.didDeminiaturizeNotification, true),
+        (.yenNativeFullscreenTransitionDidChange, true),
+        (NSWindow.didBecomeMainNotification, false),
+        (NSWindow.didResignMainNotification, false),
+        (NSWindow.didChangeOcclusionStateNotification, false),
+    ]) func aWindowEventAsksOnceAboutTheSidebar(name: Notification.Name, asks: Bool) async {
+        var asked = 0
+        let container = TerminalViewContainer(terminalContentView: NSView(), dockedSidebarVisibility: { _ in
+            asked += 1
+            return false
+        })
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.contentView = nil; window.orderOut(nil) }
+        window.contentView = container
+        await mainQueueTurn()
+
+        asked = 0
+        NotificationCenter.default.post(name: name, object: window)
+        await mainQueueTurn()
+        #expect(asked == (asks ? 1 : 0))
+    }
+
+    private func mainQueueTurn() async {
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
     }
 
     @Test func glassAvailability() async throws {

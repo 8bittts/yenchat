@@ -2,8 +2,6 @@ import AppKit
 import Testing
 @testable import YEN
 
-private final class TerminalAuxiliaryAnchorTestIdentity {}
-
 @MainActor
 struct ScratchpadControllerTests {
     @Test func terminateFlushPreservesUnreadableExistingFile() throws {
@@ -224,50 +222,6 @@ struct ScratchpadControllerTests {
         ))
         #expect(!controller.handleScratchpadCommandKey(event, in: panel))
         #expect(textView.selectedRange().length == 0)
-    }
-
-    @Test func auxiliaryAnchorPolicySkipsIneligiblePreferredWindowsBeforeFallback() {
-        let helperPanel = TerminalAuxiliaryAnchorTestIdentity()
-        let staleTerminal = TerminalAuxiliaryAnchorTestIdentity()
-        let visibleTerminal = TerminalAuxiliaryAnchorTestIdentity()
-
-        let selected = TerminalAuxiliaryAnchorPolicy.firstEligible(in: [
-            TerminalAuxiliaryAnchorPolicy.Candidate(
-                identity: ObjectIdentifier(helperPanel),
-                window: "helper-panel",
-                isEligible: TerminalAuxiliaryAnchorPolicy.canAnchor(
-                    windowControllerIsTerminal: false,
-                    isQuickTerminal: false,
-                    isFullscreen: false,
-                    isMiniaturized: false,
-                    isVisible: true
-                )
-            ),
-            TerminalAuxiliaryAnchorPolicy.Candidate(
-                identity: ObjectIdentifier(staleTerminal),
-                window: "stale-terminal",
-                isEligible: TerminalAuxiliaryAnchorPolicy.canAnchor(
-                    windowControllerIsTerminal: true,
-                    isQuickTerminal: false,
-                    isFullscreen: false,
-                    isMiniaturized: false,
-                    isVisible: false
-                )
-            ),
-            TerminalAuxiliaryAnchorPolicy.Candidate(
-                identity: ObjectIdentifier(visibleTerminal),
-                window: "visible-terminal",
-                isEligible: TerminalAuxiliaryAnchorPolicy.canAnchor(
-                    windowControllerIsTerminal: true,
-                    isQuickTerminal: false,
-                    isFullscreen: false,
-                    isMiniaturized: false,
-                    isVisible: true
-                )
-            ),
-        ])
-
-        #expect(selected == "visible-terminal")
     }
 
     @Test func auxiliaryAnchorPolicyRejectsQuickTerminalFullscreenAndMiniaturizedWindows() {

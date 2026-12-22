@@ -70,11 +70,6 @@ struct TabSidebarHostsSectionTests {
         #expect(TabSidebarHostsSection.wantsDiscovery(expanded: true, showing: true))
         #expect(!TabSidebarHostsSection.wantsDiscovery(expanded: true, showing: false))
         #expect(!TabSidebarHostsSection.wantsDiscovery(expanded: false, showing: true))
-        // A docked rail counts only while its window is on screen.
-        #expect(DockedTabSidebarModel.isShowing(railVisible: true, hasWindow: true, windowOnScreen: true))
-        #expect(!DockedTabSidebarModel.isShowing(railVisible: true, hasWindow: true, windowOnScreen: false))
-        #expect(!DockedTabSidebarModel.isShowing(railVisible: false, hasWindow: true, windowOnScreen: true))
-        #expect(!DockedTabSidebarModel.isShowing(railVisible: true, hasWindow: false, windowOnScreen: true))
         // The transient panel stays open while it is hidden.
         #expect(TabSidebarController.transientPanelShowsHosts(onScreen: true, appIsActive: true))
         #expect(!TabSidebarController.transientPanelShowsHosts(onScreen: true, appIsActive: false))

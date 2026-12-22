@@ -757,7 +757,9 @@ final class TerminalController: BaseTerminalController {}
 @MainActor final class DockedTabSidebarModel: ObservableObject {
     nonisolated init() {}
     func attach(to window: NSWindow?) {}
-    func setVisible(_ visible: Bool) {}
+}
+enum EdgeRevealPanelGeometry {
+    @MainActor static func liveCornerRadius(of window: NSWindow) -> CGFloat? { nil }
 }
 final class TabSidebarController {
     static let shared = TabSidebarController()

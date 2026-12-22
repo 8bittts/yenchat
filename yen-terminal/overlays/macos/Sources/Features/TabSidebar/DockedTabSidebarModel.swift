@@ -10,7 +10,6 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
         self?.refreshTabs(rescan: false)
     }
     private var refreshTimer: Timer?
-    private var railVisible = true
     private var occlusionObserver: NSObjectProtocol?
     #if DEBUG
     var testingMetadataScanCount: Int { observationSession.testingMetadataScanCount }
@@ -27,29 +26,14 @@ final class DockedTabSidebarModel: TabSidebarDataSource {
         refreshTabs()
     }
 
-    func setVisible(_ visible: Bool) {
-        railVisible = visible
-        followScreen()
-        if visible { refreshTabs() } else { updateTabsIfNeeded([]) }
-    }
-
     override var commandTargetWindow: NSWindow? { hostWindow }
 
-    /// A rail is showing only while its window is on screen: a background
-    /// tab, a minimized window or one on another Space is not.
-    nonisolated static func isShowing(railVisible: Bool, hasWindow: Bool, windowOnScreen: Bool) -> Bool {
-        railVisible && hasWindow && windowOnScreen
-    }
-
     /// Every tab of a docked window has its own rail, so a rail follows the
-    /// tabs only while it shows. A hidden one keeps its last rows, and the
-    /// session reads them again when it attaches.
+    /// tabs only while its window is on screen: a background tab, a minimized
+    /// window or one on another Space is not. A hidden rail keeps its last rows,
+    /// and the session reads them again when it attaches.
     private func followScreen() {
-        let showing = Self.isShowing(
-            railVisible: railVisible,
-            hasWindow: hostWindow != nil,
-            windowOnScreen: hostWindow.map(isOnScreen) ?? false
-        )
+        let showing = hostWindow.map(isOnScreen) ?? false
         hostsSection.setShowing(showing)
         stopRefreshTimer()
         guard showing else {

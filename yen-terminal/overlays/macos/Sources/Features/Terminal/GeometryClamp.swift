@@ -80,32 +80,3 @@ extension NSScreen {
         screens.first { NSMouseInRect(point, $0.frame, false) }
     }
 }
-
-enum TerminalAuxiliaryAnchorPolicy {
-    struct Candidate<Window> {
-        let identity: ObjectIdentifier
-        let window: Window
-        let isEligible: Bool
-    }
-
-    nonisolated static func canAnchor(
-        windowControllerIsTerminal: Bool,
-        isQuickTerminal: Bool,
-        isFullscreen: Bool,
-        isMiniaturized: Bool,
-        isVisible: Bool
-    ) -> Bool {
-        windowControllerIsTerminal && !isQuickTerminal && !isFullscreen && !isMiniaturized && isVisible
-    }
-
-    static func firstEligible<Window>(in candidates: [Candidate<Window>]) -> Window? {
-        var seenCandidateIDs = Set<ObjectIdentifier>()
-        for candidate in candidates {
-            guard seenCandidateIDs.insert(candidate.identity).inserted else { continue }
-            guard candidate.isEligible else { continue }
-            return candidate.window
-        }
-
-        return nil
-    }
-}

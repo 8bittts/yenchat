@@ -4,8 +4,6 @@ import SwiftUI
 import Testing
 @testable import YEN
 
-private final class TerminalAuxiliaryAnchorTestIdentity {}
-
 @MainActor
 @Suite(.serialized)
 struct TabSidebarBehaviorTests {
@@ -540,10 +538,7 @@ struct TabSidebarBehaviorTests {
 		)
 		let model = DockedTabSidebarModel()
 
-		defer {
-			model.setVisible(false)
-			model.attach(to: nil)
-		}
+		defer { model.attach(to: nil) }
 
 		model.attach(to: window)
 		#expect(model.tabs.count == 1)
@@ -604,31 +599,6 @@ struct TabSidebarBehaviorTests {
 				reduceMotion: true
 			) == 0
 		)
-	}
-
-	@Test func auxiliaryAnchorPolicyDeduplicatesIneligibleCandidatesBeforeFallback() {
-		let first = TerminalAuxiliaryAnchorTestIdentity()
-		let second = TerminalAuxiliaryAnchorTestIdentity()
-
-		let selected = TerminalAuxiliaryAnchorPolicy.firstEligible(in: [
-			TerminalAuxiliaryAnchorPolicy.Candidate(
-				identity: ObjectIdentifier(first),
-				window: "first-ineligible",
-				isEligible: false
-			),
-			TerminalAuxiliaryAnchorPolicy.Candidate(
-				identity: ObjectIdentifier(first),
-				window: "first-later-eligible",
-				isEligible: true
-			),
-			TerminalAuxiliaryAnchorPolicy.Candidate(
-				identity: ObjectIdentifier(second),
-				window: "second",
-				isEligible: true
-			),
-		])
-
-		#expect(selected == "second")
 	}
 
 	@Test func expandedFramePrefersGrowingIntoLeftMarginFirst() {

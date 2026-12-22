@@ -90,7 +90,6 @@ class TerminalViewContainer: NSView {
 	private let shouldShowDockedSidebarInWindow: (NSWindow?) -> Bool
 	private let makeDockedSidebarHostingView: (DockedTabSidebarModel) -> NSView
 	private var terminalLeadingConstraint: NSLayoutConstraint?
-	private var terminalBottomConstraint: NSLayoutConstraint?
 	private var dockedSidebarWidthConstraint: NSLayoutConstraint?
 	private var dockedSidebarHostingView: NSView?
 	private var fullscreenControls: FullscreenWorkspaceControls?
@@ -115,14 +114,6 @@ class TerminalViewContainer: NSView {
 
 	var windowThemeFrameView: NSView? {
 		window?.contentView?.superview
-	}
-
-	var windowCornerRadius: CGFloat? {
-		guard let window, window.responds(to: Selector(("_cornerRadius"))) else {
-			return nil
-		}
-
-		return window.value(forKey: "_cornerRadius") as? CGFloat
 	}
 
 	convenience init<Root: View>(
@@ -171,9 +162,7 @@ class TerminalViewContainer: NSView {
 	}
 
 	deinit {
-		reverseDockedSidebarWindowCompensationIfNeeded()
 		MainActor.assumeIsolated {
-			dockedSidebarModel?.setVisible(false)
 			dockedSidebarModel?.attach(to: nil)
 		}
 		let center = NotificationCenter.default
@@ -214,13 +203,11 @@ class TerminalViewContainer: NSView {
 		terminalView.translatesAutoresizingMaskIntoConstraints = false
 		let leading = terminalView.leadingAnchor.constraint(equalTo: leadingAnchor)
 		terminalLeadingConstraint = leading
-		let bottom = terminalView.bottomAnchor.constraint(equalTo: bottomAnchor)
-		terminalBottomConstraint = bottom
 
 		NSLayoutConstraint.activate([
 			terminalView.topAnchor.constraint(equalTo: topAnchor),
 			leading,
-			bottom,
+			terminalView.bottomAnchor.constraint(equalTo: bottomAnchor),
 			terminalView.trailingAnchor.constraint(equalTo: trailingAnchor),
 		])
 	}
@@ -243,59 +230,50 @@ class TerminalViewContainer: NSView {
 	private func installWindowScopedObservers(for window: NSWindow) {
 		removeWindowScopedObservers()
 		observedWindow = window
-		let center = NotificationCenter.default
 
-		let scheduleNames: [Notification.Name] = [
-			NSWindow.didBecomeKeyNotification,
-			NSWindow.didResignKeyNotification,
-			.yenNativeFullscreenTransitionDidChange,
+		observe([
 			NSWindow.didEnterFullScreenNotification,
 			NSWindow.didExitFullScreenNotification,
 			NSWindow.didMiniaturizeNotification,
 			NSWindow.didDeminiaturizeNotification,
-		]
-		for name in scheduleNames {
-			windowScopedObservers.append(
-				center.addObserver(
-					forName: name,
-					object: window,
-					queue: .main
-				) { [weak self] _ in
-					self?.scheduleDockedSidebarUpdate()
-				}
-			)
+		], of: window) { container, _ in
+			container.scheduleDockedSidebarUpdate()
 		}
-
-		let windowStateNames: [Notification.Name] = [
-			NSWindow.didBecomeKeyNotification,
-			NSWindow.didResignKeyNotification,
+		observe([.yenNativeFullscreenTransitionDidChange], of: window) { container, window in
+			container.scheduleDockedSidebarUpdate()
+			container.windowEvents.send(.fullscreenTransition(window))
+		}
+		observe([NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification], of: window) { container, window in
+			container.scheduleDockedSidebarUpdate()
+			container.windowStateDidChange(window)
+		}
+		observe([
 			NSWindow.didBecomeMainNotification,
 			NSWindow.didResignMainNotification,
 			NSWindow.didChangeOcclusionStateNotification,
-		]
-		for name in windowStateNames {
+		], of: window) { container, window in
+			container.windowStateDidChange(window)
+		}
+	}
+
+	private func observe(
+		_ names: [Notification.Name],
+		of window: NSWindow,
+		_ handle: @escaping (TerminalViewContainer, NSWindow) -> Void
+	) {
+		for name in names {
 			windowScopedObservers.append(
-				center.addObserver(
-					forName: name,
-					object: window,
-					queue: .main
-				) { [weak self] notification in
-					guard let window = notification.object as? NSWindow else { return }
-					self?.makeRoomForDockedSidebarIfNeeded()
-					self?.windowEvents.send(.stateChanged(window))
+				NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] notification in
+					guard let self, let window = notification.object as? NSWindow else { return }
+					handle(self, window)
 				}
 			)
 		}
-		windowScopedObservers.append(
-			center.addObserver(
-				forName: .yenNativeFullscreenTransitionDidChange,
-				object: window,
-				queue: .main
-			) { [weak self] notification in
-				guard let window = notification.object as? NSWindow else { return }
-				self?.windowEvents.send(.fullscreenTransition(window))
-			}
-		)
+	}
+
+	private func windowStateDidChange(_ window: NSWindow) {
+		makeRoomForDockedSidebarIfNeeded()
+		windowEvents.send(.stateChanged(window))
 	}
 
 	private func removeWindowScopedObservers() {
@@ -338,7 +316,7 @@ class TerminalViewContainer: NSView {
 	}
 
 	func yenConfigDidChange(_ config: YEN.Config, preferredBackgroundColor: NSColor?) {
-		let newValue = DerivedConfig(config: config, preferredBackgroundColor: preferredBackgroundColor, cornerRadius: windowCornerRadius)
+		let newValue = DerivedConfig(config: config, preferredBackgroundColor: preferredBackgroundColor, cornerRadius: window.flatMap(EdgeRevealPanelGeometry.liveCornerRadius(of:)))
 		guard newValue != derivedConfig else { return }
 		derivedConfig = newValue
 
@@ -406,16 +384,10 @@ class TerminalViewContainer: NSView {
 	private func removeDockedSidebarIfNeeded() {
 		// A saved frame can hold room for a sidebar that closed before this window opened.
 		reverseDockedSidebarWindowCompensationIfNeeded()
-		guard dockedSidebarHostingView != nil else {
-			dockedSidebarModel?.setVisible(false)
-			dockedSidebarModel?.attach(to: nil)
-			dockedSidebarModel = nil
-			return
-		}
-
-		dockedSidebarModel?.setVisible(false)
 		dockedSidebarModel?.attach(to: nil)
 		dockedSidebarModel = nil
+		guard dockedSidebarHostingView != nil else { return }
+
 		dockedSidebarHostingView?.removeFromSuperview()
 		dockedSidebarHostingView = nil
 		dockedSidebarWidthConstraint?.isActive = false
