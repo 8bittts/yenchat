@@ -150,6 +150,13 @@ test("a commit that GitHub does not have stops the run before it signs", () => {
 		0o755,
 	);
 	expect(stops("is not on GitHub")).not.toContain("Computing checksum");
+	// An answer that names no commit is no proof either.
+	put(
+		"bin/gh",
+		gh.replace('[ "$1" = api ] && {', '[ "$1" = api ] && { exit 0;'),
+		0o755,
+	);
+	stops("is not on GitHub");
 	expect(finalize("--no-upload", at(OUT)).status).toBe(0);
 });
 
@@ -193,6 +200,12 @@ describe("a phase that returns early", () => {
 		expect(r.out).toContain(reason);
 		expect(r.out).not.toContain("RAN|finalize-build");
 		expect(r.status).toBe(1);
+	});
+
+	test("07-upload.sh leaves no receipt of an upload", () => {
+		put(`${PHASES}/07-upload.sh`, "return 0\n");
+		stops("did not move to public/stable");
+		expect(finalize().out).not.toContain("RAN|finalize-build");
 	});
 });
 

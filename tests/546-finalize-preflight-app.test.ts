@@ -124,7 +124,7 @@ beforeEach(() => {
 	put("scripts/release/check-feed.ts", "");
 	put(
 		"bin/gh",
-		'#!/bin/bash\n[ "$1" = api ] && exit 0\necho "release not found" >&2; exit 1\n',
+		'#!/bin/bash\ncase "$2" in */commits/*) echo "${2##*/}"; exit 0 ;; esac\n[ "$1" = api ] && exit 0\necho "release not found" >&2; exit 1\n',
 		0o755,
 	);
 	put("bin/xcrun", "#!/bin/bash\necho history\n", 0o755);
