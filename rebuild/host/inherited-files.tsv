@@ -36,7 +36,6 @@ macos/Sources/App/CommandLineOpenFileFilter.swift	89e7eb79d3c66499e50c7437f1c0ce
 macos/Sources/App/MainMenu.xib	aab8f1f092d084e37a57f43fe55f8f25536f610c	yen-terminal/overlays/macos/Sources/App/MainMenu.xib
 macos/Sources/App/ghostty-bridging-header.h	44781cbe978e4c7b26f9a19e5c2392b32a52e2f9	yen-app/inherited/macos/Sources/App/yen-bridging-header.h
 macos/Sources/App/main.swift	ade9bf3f0508c9af90a84413fec51bb054ead935	yen-app/inherited/macos/Sources/App/main.swift
-macos/Sources/Features/About/About.xib	5803a32de7ef85ca59ffc5d554ae2a5c2ac10a4d	yen-app/inherited/macos/Sources/Features/About/About.xib
 macos/Sources/Features/About/AboutController.swift	ace92052c50b934e70101e2217106714786d2dc1	yen-terminal/overlays/macos/Sources/Features/About/AboutController.swift
 macos/Sources/Features/About/AboutView.swift	114379e2a286177dcf157caa7bb1472b8f070e12	yen-terminal/overlays/macos/Sources/Features/About/AboutView.swift
 macos/Sources/Features/App Intents/CloseTerminalIntent.swift	e8a6668271313e55398609aa7cd828046210d18e	yen-app/inherited/macos/Sources/Features/App Intents/CloseTerminalIntent.swift
