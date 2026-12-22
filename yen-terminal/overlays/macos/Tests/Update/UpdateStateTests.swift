@@ -322,9 +322,7 @@ struct UpdateStateTests {
         #expect(TerminalCommandPaletteView.updateActionCopy(
             for: .installing(.init(appcastItem: .empty(), retryTerminatingApplication: {})))?.action == .restart)
     }
-}
 
-struct UpdateCapsuleWidthTests {
     /// A failure's text comes from Sparkle or macOS and has no length limit. The capsule
     /// keeps the tabs' room; its tooltip and the Updates section carry the whole text.
     @MainActor @Test func aLongFailureLeavesRoomForTheTabs() {
