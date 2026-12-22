@@ -126,7 +126,8 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 
 #### Release rehearsal
 
-- [ ] `build` [Trust the rehearsal certificate](16-rebuild.md#trust-the-rehearsal-certificate) once in `yen-rh-base` by script: the operator approved lifting the guest's password check for trust settings, in that guest only, and putting it back before a rehearsal runs; `ur-update`, `ur-controls`, `ur-old` and `ur-click` wait for it.
+- [ ] `operator` [Trust the rehearsal certificate](16-rebuild.md#trust-the-rehearsal-certificate) once in `yen-rh-base`; `ur-update`, `ur-controls`, `ur-old` and `ur-click` wait for it.
+  A script cannot do it: with the guest's password check for trust settings lifted, macOS still refused, because its trust service asks a second time and needs a person at the window.
 - [ ] `signed` Run each [update rehearsal](16-rebuild.md#update-rehearsal) with the notarized archive and its real Sparkle signature: `ur-update`, `ur-controls`, `ur-old` and `ur-fresh`.
 - [ ] `operator` Run `ur-click`, because a person presses the update's button.
 - [ ] `signed` Delete `yen-rh-base` from the second Mac after the release.
