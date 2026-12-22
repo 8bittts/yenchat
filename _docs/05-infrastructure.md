@@ -131,7 +131,7 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
 
 Test the host app (`YEN_HOST_APP`), and never quit or kill `/Applications/YEN.app` during a build, test or release.
 The agent session and the running `/update-yen` are often hosted inside it, so killing it kills them (`exit 137`).
-`yen-terminal/customizations/clear-app-cache.sh` force-quits every YEN and deletes its preferences and state, so only the operator runs it, and never from inside YEN.
+`yen-terminal/customizations/clear-app-cache.sh` stops every process named `yen` and deletes YEN's preferences, data and caches, the Scratchpad text included, so only the operator runs it, and never from inside YEN.
 
 **Release-push ordering.** `vercel.json`'s `ignoreCommand` reads only the HEAD commit of a push, so push the `[deploy]` release-notes commit by itself.
 `07-stage-release.sh` does not stage baselines, `VENDOR_INFO.txt` or `_docs/04-security.md`; commit a vendor bump before `/update-yen` starts.

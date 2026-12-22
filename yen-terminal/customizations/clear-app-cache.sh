@@ -1,37 +1,34 @@
 #!/bin/bash
-# YEN Nuclear Cache Clear
+# Clear YEN's data on this Mac
 #
-# Comprehensive clearing of all YEN app data, caches, and state.
-# Use this for fresh install testing or when debugging persistent issues.
+# For a first-launch test, or when YEN keeps a bad state. It quits YEN and
+# removes the preferences, data and caches of the bundle identifier
+# com.yenchat.yen. Your Scratchpad text, installed sound packs and wallpaper
+# files are part of that data, and only config.yen and its background images
+# come back.
 #
-# WARNING: This is destructive! All app state is lost. config.yen is backed up and
-# restored automatically; every other setting (plist prefs, window state) is gone.
+# What it does:
+#   1. Quits every process named exactly `yen`, YEN test copies included
+#   2. Removes the quarantine flag of the installed YEN.app
+#   3. Refreshes the Launch Services entry of the installed YEN.app, and
+#      removes the entries of YEN.app copies in Xcode's DerivedData
+#   4. Removes the saved window state
+#   5. Removes the preferences
+#   6. Removes the Application Support folder, and ~/.config/yen when empty
+#   7. Removes the cache folder, which holds the update cache
+#   8. Removes the sandbox container
+#   9. Removes the HTTP storage
+#   10. Removes the WebKit data
+#   11. Removes the crash and diagnostic reports of YEN and its helpers
+#   12. Refreshes the dates of the installed YEN.app and its shell integration
 #
-# What gets cleared (20 categories):
-#   1. Running app instances (graceful quit + force kill)
-#   2. Quarantine attributes (Gatekeeper flags)
-#   3. Launch Services database (icon/app metadata)
-#   4. Dock icon cache
-#   5. Saved Application State (window positions)
-#   6. Application preferences (plist)
-#   7. Application Support + shared YEN state (config.yen)
-#   8. Caches directory
-#   9. Container sandbox data
-#   10. HTTPStorages
-#   11. WebKit data
-#   12. Sparkle update cache (ShipIt)
-#   13. Sparkle UserDefaults (update check times, last version)
-#   14. Sparkle cached appcast files
-#   15. Version-related UserDefaults
-#   16. Force app bundle refresh (re-read Info.plist)
-#   17. Crash reports
-#   18. Diagnostic reports
-#   19. Shell integration caches (zsh function cache, completion cache, bundled file refresh)
-#   20. Current-repo local build Launch Services cache (preserves the host build for testing)
+# What stays: the data of other bundle identifiers (YEN test copies and
+# Ghostty too), ~/.config/yen when it holds files, ~/.local/state/yen
+# (sessions and usage totals), ~/.cache/yen, and this checkout's host build.
 #
 # config.yen and the backgrounds/ directory it references are copied to
 # ~/Library/Application Support/yen-config-backups/<timestamp>/ before the wipe and
-# restored afterwards, so a debugging nuke does not cost the user their settings.
+# restored afterwards, so the clear does not cost the user their settings.
 # Pass --fresh to skip the restore and get a true first-launch state.
 # The newest 10 backups are kept; older ones are pruned.
 #
@@ -95,17 +92,11 @@ done
 
 echo ""
 echo "---------------"
-echo "YEN Nuclear Cache Clear"
-echo "Comprehensive clearing of all YEN app data, caches, and state"
+echo "Clear YEN's data on this Mac"
 echo "---------------"
 echo ""
 
-# Bundle IDs to clear (YEN + legacy Ghostty)
-BUNDLE_IDS=(
-    "com.yenchat.yen"
-    "com.mitchellh.yen"
-    "com.mitchellh.ghostty"
-)
+bundle="com.yenchat.yen"
 
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 REPO_ROOT="$(cd "$REPO_DIR/.." && pwd)"
@@ -163,7 +154,7 @@ SHELL_TYPE="$(detect_shell_type)"
 CLI_SCRIPT="$(primary_cli_script || true)"
 
 # Step 1: Kill running instances (detect and kill ALL instances)
-echo "[1/20] Detecting and terminating ALL running YEN instances..."
+echo "[1/12] Detecting and terminating ALL running YEN instances..."
 
 # Count running instances first
 YEN_PIDS=$(pgrep -x "yen" 2>/dev/null || true)
@@ -182,22 +173,11 @@ else
     echo "  No running YEN instances found"
 fi
 
-# Also check for any yen-related processes
-YEN_RELATED=$(pgrep -f "YEN.app" 2>/dev/null || true)
-if [ -n "$YEN_RELATED" ]; then
-    RELATED_COUNT=$(echo "$YEN_RELATED" | wc -l | tr -d ' ')
-    echo "  Found $RELATED_COUNT additional YEN.app-related process(es)"
-fi
-
 # Gracefully quit via AppleScript
-osascript -e 'tell application "YEN" to quit' 2>/dev/null || true
+osascript -e "tell application id \"$bundle\" to quit" 2>/dev/null || true
 sleep 2
 
-# Force kill any remaining instances
-pkill -f "/Applications/YEN.app" 2>/dev/null || true
-pkill -f "$HOME/Applications/YEN.app" 2>/dev/null || true
-pkill -f "$LOCAL_BUILD_APP" 2>/dev/null || true
-pkill -f "DerivedData/.*YEN.app" 2>/dev/null || true
+# Stop any remaining instance
 pkill -x "yen" 2>/dev/null || true
 sleep 1
 
@@ -226,7 +206,7 @@ fi
 # image into that directory and writes the copy's path into config.yen, so restoring
 # the config without the directory leaves `background-image` pointing at a file the
 # wipe deleted.
-echo "[1b/20] Backing up user config..."
+echo "[1b/12] Backing up user config..."
 if [ -f "$USER_CONFIG_PATH" ]; then
     CONFIG_BACKUP_PATH="$CONFIG_BACKUP_DIR/$(date +%Y%m%d-%H%M%S)"
     if mkdir -p "$CONFIG_BACKUP_PATH" 2>/dev/null &&
@@ -256,227 +236,92 @@ else
     echo "  • No existing config.yen to back up"
 fi
 
-# Step 2: Clear quarantine attributes
-echo "[2/20] Clearing quarantine attributes..."
+# Step 2: Clear the quarantine flag
+echo "[2/12] Clearing the quarantine flag..."
 if [ "${#INSTALLED_APP_PATHS[@]}" -gt 0 ]; then
     for app_path in "${INSTALLED_APP_PATHS[@]}"; do
-        xattr -cr "$app_path" 2>/dev/null || true
-        echo "  ✓ Cleared quarantine attributes: $app_path"
+        xattr -dr com.apple.quarantine "$app_path" 2>/dev/null || true
+        echo "  ✓ Cleared: $app_path"
     done
 else
     echo "  Skipped (no installed YEN.app found in /Applications or ~/Applications)"
 fi
 
-# Step 3: Rebuild Launch Services database
-echo "[3/20] Rebuilding Launch Services database..."
-# Contract: clear installed-app registrations plus known build artifacts, while
-# preserving the current repo's host build for local testing.
-echo "  Unregistering installed app copies and stale build artifacts..."
-for app_path in "${INSTALLED_APP_PATHS[@]}"; do
-    "$LSREGISTER" -u "$app_path" 2>/dev/null || true
-    echo "  ✓ Unregistered installed app: $app_path"
-done
-# Find and unregister Xcode DerivedData instances (old build artifacts)
+# Step 3: Refresh the Launch Services entries
+echo "[3/12] Refreshing the Launch Services entries..."
 find ~/Library/Developer/Xcode/DerivedData -name "YEN.app" -type d -print0 2>/dev/null | while IFS= read -r -d '' app_path; do
     "$LSREGISTER" -u "$app_path" 2>/dev/null || true
 done
-# Now rebuild the database
-"$LSREGISTER" -kill -r -domain local -domain system -domain user 2>/dev/null || true
-# Re-register the current repo's local build if it exists.
 if [ -d "$LOCAL_BUILD_APP" ]; then
-    "$LSREGISTER" "$LOCAL_BUILD_APP" 2>/dev/null || true
-    echo "  ✓ Re-registered current repo build: $LOCAL_BUILD_APP"
+    "$LSREGISTER" -f "$LOCAL_BUILD_APP" 2>/dev/null || true
+    echo "  ✓ Registered this checkout's host build: $LOCAL_BUILD_APP"
 fi
-echo "  ✓ Done (installed apps reset, current repo build preserved)"
-
-# Step 4: Clear Dock icon cache
-echo "[4/20] Clearing Dock icon cache..."
-rm -rf ~/Library/Caches/com.apple.dock.iconcache 2>/dev/null || true
-rm -rf ~/Library/Caches/com.apple.iconservices.store 2>/dev/null || true
-killall Dock 2>/dev/null || true
-sleep 2
-echo "  ✓ Done (Dock restarted)"
-
-# Step 5: Clear Saved Application State
-echo "[5/20] Clearing Saved Application State..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    rm -rf ~/Library/Saved\ Application\ State/${bundle}.savedState 2>/dev/null || true
+for app_path in "${INSTALLED_APP_PATHS[@]}"; do
+    "$LSREGISTER" -u "$app_path" 2>/dev/null || true
+    "$LSREGISTER" -f "$app_path" 2>/dev/null || true
+    echo "  ✓ Registered again: $app_path"
 done
 echo "  ✓ Done"
 
-# Step 6: Clear Application preferences
-echo "[6/20] Clearing Application preferences..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    rm -f ~/Library/Preferences/${bundle}.plist 2>/dev/null || true
-    defaults delete ${bundle} 2>/dev/null || true
-done
+# Step 4: Clear Saved Application State
+echo "[4/12] Clearing Saved Application State..."
+rm -rf ~/Library/Saved\ Application\ State/${bundle}.savedState 2>/dev/null || true
 echo "  ✓ Done"
 
-# Step 7: Clear Application Support + shared YEN state (includes config.yen)
-echo "[7/20] Clearing Application Support and shared YEN state..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    rm -rf ~/Library/Application\ Support/${bundle} 2>/dev/null || true
-done
-rm -rf ~/Library/Application\ Support/YEN 2>/dev/null || true
-rm -rf ~/Library/Application\ Support/Ghostty 2>/dev/null || true
+# Step 5: Clear Application preferences
+echo "[5/12] Clearing Application preferences..."
+rm -f ~/Library/Preferences/${bundle}.plist 2>/dev/null || true
+defaults delete ${bundle} 2>/dev/null || true
+echo "  ✓ Done"
+
+# Step 6: Clear Application Support (includes config.yen)
+echo "[6/12] Clearing Application Support..."
+rm -rf ~/Library/Application\ Support/${bundle} 2>/dev/null || true
 rmdir ~/.config/yen 2>/dev/null || true
 echo "  ✓ Done (config.yen removed)"
 
-# Step 8: Clear Caches directory
-echo "[8/20] Clearing Caches directory..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    rm -rf ~/Library/Caches/${bundle} 2>/dev/null || true
-done
-rm -rf ~/Library/Caches/YEN 2>/dev/null || true
-rm -rf ~/Library/Caches/Ghostty 2>/dev/null || true
+# Step 7: Clear Caches directory
+echo "[7/12] Clearing Caches directory..."
+rm -rf ~/Library/Caches/${bundle} 2>/dev/null || true
 echo "  ✓ Done"
 
-# Step 9: Clear Container sandbox data
-echo "[9/20] Clearing Container sandbox data..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    rm -rf ~/Library/Containers/${bundle} 2>/dev/null || true
-done
+# Step 8: Clear Container sandbox data
+echo "[8/12] Clearing Container sandbox data..."
+rm -rf ~/Library/Containers/${bundle} 2>/dev/null || true
 echo "  ✓ Done"
 
-# Step 10: Clear HTTPStorages
-echo "[10/20] Clearing HTTPStorages..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    rm -rf ~/Library/HTTPStorages/${bundle} 2>/dev/null || true
-done
+# Step 9: Clear HTTPStorages
+echo "[9/12] Clearing HTTPStorages..."
+rm -rf ~/Library/HTTPStorages/${bundle} 2>/dev/null || true
 echo "  ✓ Done"
 
-# Step 11: Clear WebKit data
-echo "[11/20] Clearing WebKit data..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    rm -rf ~/Library/WebKit/${bundle} 2>/dev/null || true
-done
+# Step 10: Clear WebKit data
+echo "[10/12] Clearing WebKit data..."
+rm -rf ~/Library/WebKit/${bundle} 2>/dev/null || true
 echo "  ✓ Done"
 
-# Step 12: Clear Sparkle update cache (ShipIt)
-echo "[12/20] Clearing Sparkle update cache (ShipIt)..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    rm -rf ~/Library/Caches/${bundle}.ShipIt 2>/dev/null || true
-done
+# Step 11: Clear crash and diagnostic reports, named <process>-<date> or <process>_<date>
+echo "[11/12] Clearing crash and diagnostic reports..."
+rm -rf ~/Library/Logs/DiagnosticReports/yen[-_]* 2>/dev/null || true
+rm -rf /Library/Logs/DiagnosticReports/yen[-_]* 2>/dev/null || true
 echo "  ✓ Done"
 
-# Step 13: Clear Sparkle UserDefaults (update check times, last version checked)
-echo "[13/20] Clearing Sparkle UserDefaults..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    # Clear Sparkle update check preferences
-    defaults delete ${bundle} SULastCheckTime 2>/dev/null || true
-    defaults delete ${bundle} SULastUpdateCheckDate 2>/dev/null || true
-    defaults delete ${bundle} SUSkippedVersion 2>/dev/null || true
-    defaults delete ${bundle} SUHasLaunchedBefore 2>/dev/null || true
-    defaults delete ${bundle} SUFeedURL 2>/dev/null || true
-    defaults delete ${bundle} SUEnableAutomaticChecks 2>/dev/null || true
-    defaults delete ${bundle} SUAutomaticallyUpdate 2>/dev/null || true
-    defaults delete ${bundle} SUAllowsAutomaticUpdates 2>/dev/null || true
-    defaults delete ${bundle} SUUpdateGroupIdentifier 2>/dev/null || true
-    defaults delete ${bundle} SULastProfileSubmissionDate 2>/dev/null || true
-done
-echo "  ✓ Done (Sparkle update preferences cleared)"
-
-# Step 14: Clear Sparkle cached appcast files
-echo "[14/20] Clearing Sparkle cached appcast files..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    # Sparkle caches appcast.xml in multiple locations:
-    # 1. Bundle-specific cache directory
-    rm -rf ~/Library/Caches/${bundle}/appcast* 2>/dev/null || true
-    rm -rf ~/Library/Caches/${bundle}/*appcast* 2>/dev/null || true
-    # 2. Application Support Sparkle directory
-    rm -rf ~/Library/Application\ Support/${bundle}/Sparkle/appcast* 2>/dev/null || true
-    rm -rf ~/Library/Application\ Support/${bundle}/Sparkle/*appcast* 2>/dev/null || true
-    # 3. Global Sparkle cache (org.sparkle-project.Sparkle)
-    rm -rf ~/Library/Caches/org.sparkle-project.Sparkle/${bundle}* 2>/dev/null || true
-    # 4. Find and remove any appcast files matching bundle ID
-    find "$HOME/Library/Caches" -type f -iname "*appcast*" -ipath "*${bundle}*" -print0 2>/dev/null | xargs -0 rm -f 2>/dev/null || true
-    find "$HOME/Library/Application Support" -type f -iname "*appcast*" -ipath "*${bundle}*" -print0 2>/dev/null | xargs -0 rm -f 2>/dev/null || true
-done
-# Also clear global Sparkle appcast cache if it exists
-rm -rf ~/Library/Caches/org.sparkle-project.Sparkle/*appcast* 2>/dev/null || true
-echo "  ✓ Done"
-
-# Step 15: Clear version-related UserDefaults
-echo "[15/20] Clearing version-related UserDefaults..."
-for bundle in "${BUNDLE_IDS[@]}"; do
-    # Clear any additional version-related keys (beyond Sparkle keys cleared in step 13)
-    # These are app-specific version tracking keys if they exist
-    defaults delete ${bundle} YENVersion 2>/dev/null || true
-    defaults delete ${bundle} YENBuild 2>/dev/null || true
-    defaults delete ${bundle} LastVersionCheck 2>/dev/null || true
-done
-echo "  ✓ Done"
-
-# Step 16: Force app bundle refresh (re-read Info.plist)
-echo "[16/20] Forcing app bundle refresh..."
+# Step 12: Make macOS and new shells read the installed app again
+echo "[12/12] Refreshing the installed app and its shell integration..."
 if [ "${#INSTALLED_APP_PATHS[@]}" -gt 0 ]; then
     for app_path in "${INSTALLED_APP_PATHS[@]}"; do
-        touch "$app_path" 2>/dev/null || true
-        touch "$app_path/Contents/Info.plist" 2>/dev/null || true
-        echo "  ✓ Refreshed bundle metadata: $app_path"
+        touch "$app_path" "$app_path/Contents/Info.plist" 2>/dev/null || true
+        touch_shell_integration_bundle "$app_path" || true
+        echo "  ✓ Refreshed: $app_path"
     done
 else
     echo "  Skipped (no installed YEN.app found in /Applications or ~/Applications)"
 fi
-
-# Step 17: Clear crash reports
-echo "[17/20] Clearing crash reports..."
-rm -rf ~/Library/Logs/DiagnosticReports/YEN* 2>/dev/null || true
-rm -rf ~/Library/Logs/DiagnosticReports/yen* 2>/dev/null || true
-rm -rf ~/Library/Logs/DiagnosticReports/Ghostty* 2>/dev/null || true
-echo "  ✓ Done"
-
-# Step 18: Clear diagnostic reports
-echo "[18/20] Clearing diagnostic reports..."
-rm -rf /Library/Logs/DiagnosticReports/YEN* 2>/dev/null || true
-rm -rf /Library/Logs/DiagnosticReports/yen* 2>/dev/null || true
-rm -rf /Library/Logs/DiagnosticReports/Ghostty* 2>/dev/null || true
-echo "  ✓ Done"
-
-# Step 19: Clear shell integration caches and stale function definitions
-echo "[19/20] Clearing shell integration caches and stale function definitions..."
-# Clear zsh function cache and completion cache
-rm -f ~/.zshcache 2>/dev/null || true
-rm -f ~/.zcompdump* 2>/dev/null || true
-# Clear any stale yen() function definitions from user's shell configs
-# Check if user has yen() function or alias in their shell configs
-if [ -f ~/.zshrc ]; then
-    # Flag stale manual wrappers so users can remove them if they no longer need
-    # external-shell access. YEN Terminal itself injects bundled integration.
-    if grep -q '^[[:space:]]*yen()' ~/.zshrc 2>/dev/null; then
-        echo "  ⚠ Found manual yen() function in ~/.zshrc - remove it unless you want YEN CLI in non-YEN shells"
-    fi
-fi
-if [ -f ~/.bashrc ]; then
-    if grep -q '^[[:space:]]*yen()' ~/.bashrc 2>/dev/null; then
-        echo "  ⚠ Found manual yen() function in ~/.bashrc - remove it unless you want YEN CLI in non-YEN shells"
-    fi
-fi
-# Force re-read of bundled shell integration files by touching installed app copies.
-TOUCHED_SHELL_INTEGRATION=0
-for app_path in "${INSTALLED_APP_PATHS[@]}"; do
-    if touch_shell_integration_bundle "$app_path"; then
-        echo "  ✓ Bundled shell integration files touched: $app_path"
-        TOUCHED_SHELL_INTEGRATION=1
+for shell_config in ~/.zshrc ~/.bashrc; do
+    if grep -q '^[[:space:]]*yen()' "$shell_config" 2>/dev/null; then
+        echo "  ⚠ Found manual yen() function in $shell_config - remove it unless you want YEN CLI in non-YEN shells"
     fi
 done
-if [ "$TOUCHED_SHELL_INTEGRATION" -eq 0 ]; then
-    echo "  Skipped (no installed app bundle with bundled shell integration found)"
-fi
-# Clear any cached function definitions in current shell session
-# Note: This only affects the current shell - new shells will read fresh files
-echo "  ✓ Shell integration caches cleared"
-echo "  INFO: Close and reopen terminal windows to reload shell integration files"
-echo "  INFO: YEN Terminal should not need a manual yen() wrapper in shell dotfiles"
-
-# Step 20: Clear current-repo local build Launch Services cache (preserve app bundle)
-echo "[20/20] Clearing current-repo local build Launch Services cache..."
-# Do NOT remove the current repo's host build; developers need it for testing.
-# The current repo build remains registered for local testing.
-if [ -d "$LOCAL_BUILD_APP" ]; then
-    echo "  ✓ Preserved current repo build: $LOCAL_BUILD_APP"
-fi
-echo "  ✓ Done (current-repo host build preserved)"
 
 # Restore config.yen unless --fresh was requested
 echo ""
@@ -525,49 +370,15 @@ fi
 
 # Summary
 echo ""
-echo ""
-echo "Cleared:"
-echo "  • Running instances"
-echo "  • Quarantine/Gatekeeper flags"
-echo "  • Launch Services (icon cache)"
-echo "  • Dock icon cache"
-echo "  • Saved Application State"
-echo "  • Preferences (plist)"
-echo "  • Application Support + shared YEN state (config.yen backed up first)"
-echo "  • Caches"
-echo "  • Container sandbox"
-echo "  • HTTPStorages"
-echo "  • WebKit data"
-echo "  • Sparkle cache (ShipIt)"
-echo "  • Sparkle UserDefaults (update check times, last version)"
-echo "  • Sparkle cached appcast files"
-echo "  • Version-related UserDefaults"
-echo "  • App bundle metadata (Info.plist will be re-read)"
-echo "  • Crash reports"
-echo "  • Diagnostic reports"
-echo "  • Shell integration caches (zsh function cache, bundled file refresh)"
-echo "  • Current-repo local build Launch Services cache"
-echo ""
 if [ "$RESTORE_CONFIG" -eq 1 ] && [ -n "$CONFIG_BACKUP_PATH" ]; then
     echo "Next launch keeps your config.yen; all other state returns to YEN defaults."
 else
     echo "Next launch will use bundled YEN defaults."
 fi
-echo "This tool clears user state plus installed-app metadata while preserving the current repo's host build for local testing."
 echo ""
 if [ -d "$LOCAL_BUILD_APP" ]; then
     echo "IMPORTANT: For local testing, use the current repo build directly:"
     echo "  open $LOCAL_BUILD_APP"
-    echo ""
-    echo "NOTE: $LOCAL_BUILD_APP is preserved (not cleared) for local testing after builds."
-    echo "  Launch Services cache for the current repo build is refreshed, not cleared."
-    echo ""
-fi
-if [ "${#INSTALLED_APP_PATHS[@]}" -gt 0 ]; then
-    echo "Installed app copies reset:"
-    for app_path in "${INSTALLED_APP_PATHS[@]}"; do
-        echo "  • $app_path"
-    done
     echo ""
 fi
 echo "If testing an installed app copy, ensure it matches the latest version."

@@ -24,8 +24,8 @@ describe("clear-app-cache contract", () => {
 
 		// The backup must run AFTER step 1 terminates the app: YEN flushes its
 		// debounced config writes on quit, so an earlier copy loses the last edit.
-		const backupIndex = script.indexOf("[1b/20] Backing up user config...");
-		const killIndex = script.indexOf("[1/20] Detecting and terminating");
+		const backupIndex = script.indexOf("[1b/12] Backing up user config...");
+		const killIndex = script.indexOf("[1/12] Detecting and terminating");
 		const wipeIndex = script.indexOf(
 			"rm -rf ~/Library/Application\\ Support/${bundle}",
 		);
