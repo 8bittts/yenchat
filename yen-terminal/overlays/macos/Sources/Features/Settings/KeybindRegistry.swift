@@ -12,7 +12,6 @@ enum KeybindCategory: String, CaseIterable {
     case font = "Font"
     case search = "Search"
     case custom = "Custom"
-
 }
 
 enum KeybindValidationError: Equatable {
@@ -302,7 +301,6 @@ enum KeybindRegistry {
         let displayKey: String?
     }
 
-
     /// All default keybinds for macOS, organized by category.
     static let defaults: [KeybindEntry] = buildDefaults()
 
@@ -310,12 +308,12 @@ enum KeybindRegistry {
 
     /// Fixed YEN shortcuts other than Dictation's, reserved always.
     private static let alwaysReservedFixedTriggers: Set<KeyTrigger> = Set(defaults.compactMap {
-        isReservedFixedEntry($0) && $0.action != dictationPushToTalkAction ? $0.defaultTrigger : nil
+        $0.isReservedFixed && $0.action != dictationPushToTalkAction ? $0.defaultTrigger : nil
     })
 
     /// Option + Space, whose event tap runs only while Dictation is on.
     private static let dictationPushToTalkTriggers: Set<KeyTrigger> = Set(defaults.compactMap {
-        isReservedFixedEntry($0) && $0.action == dictationPushToTalkAction ? $0.defaultTrigger : nil
+        $0.isReservedFixed && $0.action == dictationPushToTalkAction ? $0.defaultTrigger : nil
     })
 
     /// Fixed shortcuts that the recorder must not assign. Option + Space is
@@ -522,8 +520,7 @@ enum KeybindRegistry {
     private static func keybind(
         _ action: String, _ name: String, _ category: KeybindCategory,
         cmd: Bool = false, ctrl: Bool = false, option: Bool = false, shift: Bool = false,
-        key: String, editable: Bool = true, lockDescription: String? = nil, isReservedFixed: Bool = false,
-        isGlobal: Bool = false
+        key: String, editable: Bool = true, lockDescription: String? = nil, isReservedFixed: Bool = false
     ) -> KeybindEntry {
         keybind(
             action,
@@ -535,8 +532,7 @@ enum KeybindRegistry {
             ),
             editable: editable,
             lockDescription: lockDescription,
-            isReservedFixed: isReservedFixed,
-            isGlobal: isGlobal
+            isReservedFixed: isReservedFixed
         )
     }
 
@@ -547,8 +543,7 @@ enum KeybindRegistry {
         trigger: KeyTrigger,
         editable: Bool = true,
         lockDescription: String? = nil,
-        isReservedFixed: Bool = false,
-        isGlobal: Bool = false
+        isReservedFixed: Bool = false
     ) -> KeybindEntry {
         KeybindEntry(
             action: action,
@@ -557,8 +552,7 @@ enum KeybindRegistry {
             trigger: trigger,
             isEditable: editable,
             lockDescription: lockDescription,
-            isReservedFixed: isReservedFixed,
-            isGlobal: isGlobal
+            isReservedFixed: isReservedFixed
         )
     }
 
@@ -970,7 +964,4 @@ enum KeybindRegistry {
         return nil
     }
 
-    private static func isReservedFixedEntry(_ entry: KeybindEntry) -> Bool {
-        entry.isReservedFixed
-    }
 }

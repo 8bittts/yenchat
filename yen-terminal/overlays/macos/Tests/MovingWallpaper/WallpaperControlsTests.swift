@@ -95,8 +95,8 @@ struct WallpaperControlsTests {
         defer { cleanUp() }
         let requests = WallpaperRequestCoordinator()
         var started = false
-        let task = requests.start(for: .allDesktops) { _ in started = true }
-        requests.cancelAll()
+        let task = requests.start { _ in started = true }
+        requests.cancel()
         await task.value
         #expect(!started)
     }

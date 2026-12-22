@@ -9,7 +9,6 @@ import YENKit
 import Translation
 
 /// Native settings panel controller for YEN Terminal.
-/// Replaces the Go TUI with a SwiftUI panel triggered by Cmd+,.
 @MainActor
 @Observable
 final class SettingsController: PermissionRefreshing {

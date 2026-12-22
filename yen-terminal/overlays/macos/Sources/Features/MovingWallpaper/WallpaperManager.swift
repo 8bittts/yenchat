@@ -58,7 +58,7 @@ final class WallpaperManager {
 
     func tearDown() {
         isStopped = true
-        cancelAllRequests()
+        cancelRequest()
         tearDownWindows()
         if let screenObserver {
             NotificationCenter.default.removeObserver(screenObserver)
@@ -126,19 +126,9 @@ final class WallpaperManager {
 
     // MARK: - Request Cancellation
 
-    private func assignmentTarget(for displayID: CGDirectDisplayID?) -> WallpaperAssignmentTarget {
-        displayID.map { .desktop(desktopKey(for: $0)) } ?? .allDesktops
-    }
-
-    /// Cancel the in-flight request for one target and clear the state it showed.
-    private func cancelAssignment(for target: WallpaperAssignmentTarget) {
-        requestCoordinator.cancel(target)
-        setActivity(nil)
-    }
-
-    /// Cancel every in-flight request.
-    private func cancelAllRequests() {
-        requestCoordinator.cancelAll()
+    /// Cancel the in-flight request and clear the state it showed.
+    private func cancelRequest() {
+        requestCoordinator.cancel()
         setActivity(nil)
     }
 
@@ -168,7 +158,7 @@ final class WallpaperManager {
     // MARK: - Sources
 
     /// Open the file chooser as a sheet on `window` and assign the result.
-    func selectFile(sheetFor window: NSWindow, for displayID: CGDirectDisplayID? = nil) {
+    func selectFile(sheetFor window: NSWindow) {
         let panel = NSOpenPanel()
         // Exactly the types `WallpaperFileType` plays; `.movie` would admit
         // formats such as AVI that the app then rejects.
@@ -179,32 +169,30 @@ final class WallpaperManager {
 
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
-            self.setWallpaper(url: url, for: displayID)
+            self.setWallpaper(url: url)
         }
     }
 
-    /// Assign a wallpaper file: cancel the in-flight assignment for the target,
-    /// then apply the wallpaper synchronously on the current space.
-    func setWallpaper(url: URL, for displayID: CGDirectDisplayID? = nil) {
-        cancelAssignment(for: assignmentTarget(for: displayID))
-        applyWallpaper(url: url, for: displayID)
+    /// Assign a wallpaper file: cancel the in-flight request, then apply the
+    /// wallpaper synchronously on the current space.
+    func setWallpaper(url: URL) {
+        cancelRequest()
+        applyWallpaper(url: url)
     }
 
     /// Pick a random video from the entire Photos library and set it as wallpaper.
-    func shuffleFromPhotos(for displayID: CGDirectDisplayID? = nil) {
-        let target = assignmentTarget(for: displayID)
-        let originSpaceID = displayID.map { currentSpaceID(for: $0) }
+    func shuffleFromPhotos() {
         report(nil)
-        requestCoordinator.start(for: target) { [weak self] token in
+        requestCoordinator.start { [weak self] token in
             guard let self else { return }
             setActivity(.shufflingPhotos)
             let outcome = await PhotosService.shuffle()
-            guard requestCoordinator.isCurrent(token, for: target) else { return }
+            guard requestCoordinator.isCurrent(token) else { return }
             setActivity(nil)
 
             switch outcome {
             case .video(let url):
-                applyWallpaper(url: url, for: displayID, spaceID: originSpaceID)
+                applyWallpaper(url: url)
             case .failed(let failure):
                 report(.photos(failure), announce: true)
             }
@@ -213,37 +201,31 @@ final class WallpaperManager {
 
     /// Set a random demo clip other than the one showing. A clip downloads from
     /// yen.chat the first time it is picked and plays from the cache after that.
-    func playDemo(for displayID: CGDirectDisplayID? = nil) {
+    func playDemo() {
         var generator = SystemRandomNumberGenerator()
         let name = DemoWallpapers.next(after: currentFileName, using: &generator)
         if let cached = DemoWallpapers.cachedURL(name) {
-            setWallpaper(url: cached, for: displayID)
+            setWallpaper(url: cached)
             return
         }
-        let target = assignmentTarget(for: displayID)
-        let originSpaceID = displayID.map { currentSpaceID(for: $0) }
         report(nil)
-        requestCoordinator.start(for: target) { [weak self] token in
+        requestCoordinator.start { [weak self] token in
             guard let self else { return }
             setActivity(.loadingDemo)
             let outcome = await DemoWallpapers.download(name)
-            guard requestCoordinator.isCurrent(token, for: target) else { return }
+            guard requestCoordinator.isCurrent(token) else { return }
             setActivity(nil)
 
             switch outcome {
             case .video(let url):
-                applyWallpaper(url: url, for: displayID, spaceID: originSpaceID)
+                applyWallpaper(url: url)
             case .failed(let message):
                 report(.demoUnavailable(message), announce: true)
             }
         }
     }
 
-    private func applyWallpaper(
-        url: URL,
-        for displayID: CGDirectDisplayID?,
-        spaceID: UInt64? = nil
-    ) {
+    private func applyWallpaper(url: URL) {
         guard WallpaperFileType.detect(for: url) != nil else {
             report(.unsupportedFile, announce: true)
             return
@@ -254,8 +236,6 @@ final class WallpaperManager {
         state.assign(
             WallpaperEntry(localURL: url),
             mode: mode,
-            displayID: displayID,
-            spaceID: spaceID,
             connectedDisplayIDs: connectedDisplayIDs,
             currentSpaceID: { [self] displayID in currentSpaceID(for: displayID) }
         )
@@ -281,13 +261,10 @@ final class WallpaperManager {
             clearAllWallpapers()
             return
         }
-        // Settings starts one request for every display together. Cancel it
-        // before clearing individual desktops so a late result stays discarded.
-        cancelAssignment(for: .allDesktops)
+        cancelRequest()
         issue = nil
         for displayID in connectedDisplayIDs {
             let key = desktopKey(for: displayID)
-            requestCoordinator.cancel(.desktop(key))
             state.clearEntry(for: key)
             router.closeController(for: displayID)
         }
@@ -296,7 +273,7 @@ final class WallpaperManager {
 
     /// Remove all wallpapers.
     func clearAllWallpapers() {
-        cancelAllRequests()
+        cancelRequest()
         // Close the windows first: closing saves their playback positions,
         // which must not outlive the wallpapers they belong to.
         tearDownWindows()
@@ -308,7 +285,7 @@ final class WallpaperManager {
     /// Switch modes.
     func setMode(_ newMode: WallpaperMode) {
         guard newMode != mode else { return }
-        cancelAllRequests()
+        cancelRequest()
 
         switch newMode {
         case .allDesktops:
@@ -332,7 +309,7 @@ final class WallpaperManager {
     func togglePause() {
         isPaused.toggle()
         if isPaused {
-            cancelAllRequests()
+            cancelRequest()
             tearDownWindows()
         } else {
             rebuildAllWindows()

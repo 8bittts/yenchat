@@ -40,15 +40,15 @@ final class WallpaperControls {
     func playDemo() { wallpaperManager.playDemo() }
     func chooseFile(sheetFor window: NSWindow) { wallpaperManager.selectFile(sheetFor: window) }
     func shufflePhotos() { wallpaperManager.shuffleFromPhotos() }
-    func choosePhotos() { presentPhotosPicker(for: nil) }
+    func choosePhotos() { presentPhotosPicker() }
     func remove() { wallpaperManager.clearCurrentWallpaper() }
     func togglePause() { wallpaperManager.togglePause() }
     func toggleMute() { wallpaperManager.toggleMute() }
     func togglePerDesktop() { wallpaperManager.togglePerDesktop() }
 
-    /// Run the Photos picker and assign the pick (nil display = all).
+    /// Run the Photos picker and assign the pick.
     /// One picker at a time: a second request while one is open does nothing.
-    private func presentPhotosPicker(for displayID: CGDirectDisplayID?) {
+    private func presentPhotosPicker() {
         guard picker == nil, active else { return }
         let controller = PhotosPickerController()
         picker = controller
@@ -57,7 +57,7 @@ final class WallpaperControls {
             guard let self, self.active else { return }
             self.picker = nil
             guard let url else { return }
-            self.wallpaperManager.setWallpaper(url: url, for: displayID)
+            self.wallpaperManager.setWallpaper(url: url)
         }
     }
 }

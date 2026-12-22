@@ -1,7 +1,6 @@
 import AppKit
 import CoreGraphics
 
-
 /// Display identity that survives a restart. Apple: a `CGDirectDisplayID`
 /// "typically remains constant until the machine is restarted", so saved
 /// assignments carry the display's UUID and are mapped back to the current ID.
