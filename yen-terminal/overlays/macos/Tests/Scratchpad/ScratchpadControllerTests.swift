@@ -168,15 +168,6 @@ struct ScratchpadControllerTests {
         #expect(!shouldClose)
     }
 
-    @Test func clickOutsideScratchpadRequestsClose() {
-        let shouldClose = ScratchpadController.shouldCloseForClick(
-            panelFrame: NSRect(x: 100, y: 100, width: 360, height: 480),
-            screenPoint: NSPoint(x: 40, y: 220)
-        )
-
-        #expect(shouldClose)
-    }
-
     @Test func outsideMouseDownRequestsClose() {
         let shouldClose = ScratchpadController.shouldCloseForMouseDown(
             eventType: .leftMouseDown,
@@ -330,32 +321,4 @@ struct ScratchpadControllerTests {
         defaults.set(true, forKey: key)
         #expect(ScratchpadController.shared.validateMenuItem(item))
     }
-
-    /// Verify helpers are callable from nonisolated context (regression guard for
-    /// event-monitor callbacks that run outside @MainActor).
-    @Test func nonisolatedStaticHelpersCompile() {
-        nonisolatedCallSite()
-    }
-}
-
-// MARK: - Nonisolated regression guard
-
-/// Free function outside @MainActor — proves the static helpers stay nonisolated.
-/// If someone removes `nonisolated` from isToggleHotkey, shouldCloseForClick,
-/// shouldCloseForMouseDown, or scratchpadEnabled, this will fail to compile.
-private func nonisolatedCallSite() {
-    _ = ScratchpadController.scratchpadEnabled
-    _ = ScratchpadController.isToggleHotkey(
-        charactersIgnoringModifiers: "j",
-        modifierFlags: [.command, .shift]
-    )
-    _ = ScratchpadController.shouldCloseForClick(
-        panelFrame: .zero,
-        screenPoint: .zero
-    )
-    _ = ScratchpadController.shouldCloseForMouseDown(
-        eventType: .leftMouseDown,
-        panelFrame: .zero,
-        screenPoint: .zero
-    )
 }

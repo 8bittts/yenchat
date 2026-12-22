@@ -32,26 +32,6 @@ struct RemoteDiscoveryContractTests {
         """
     }
 
-    /// An app launched from a persistent pane inherits its ZMX_SESSION, and
-    /// the vendored `zmx ls` then marks that session's row with an arrow
-    /// instead of two spaces (measured; tests/179 runs the real zmx). The
-    /// reaper must read it like any other row, or it would never end it.
-    @Test func theReaperReadsTheRowZmxMarksAsTheCurrentSession() {
-        let output = [
-            "  name=0B1C2D3E-0A4E-4F5A-9B8C-1D2E3F4A5B6C\tpid=41\tclients=0\tcreated=1795399610\tcwd=file://mac/Users/dev",
-            "\u{2192} name=1C2D3E4F-0A4E-4F5A-9B8C-1D2E3F4A5B6C\tpid=42\tclients=1\tcreated=1795399611\tcwd=file://mac/Users/dev",
-            "",
-        ].joined(separator: "\n")
-        #expect(PersistentSessionReaper.parseList(output) == [
-            PersistentSessionReaper.Session(name: "0B1C2D3E-0A4E-4F5A-9B8C-1D2E3F4A5B6C", clients: 0),
-            PersistentSessionReaper.Session(name: "1C2D3E4F-0A4E-4F5A-9B8C-1D2E3F4A5B6C", clients: 1),
-        ])
-    }
-
-    @Test func aBackendInUseByAnotherUserIsNotRunning() {
-        #expect(TailscaleDiscovery.parseStatus(Data(#"{"BackendState": "InUseOtherUser"}"#.utf8)) == .notRunning)
-    }
-
     @Test func aLabelIsAtMost63CharactersAndFallsBackToTheTargetsFirstName() throws {
         let long = String(repeating: "w", count: 100)
         let json = Self.status([

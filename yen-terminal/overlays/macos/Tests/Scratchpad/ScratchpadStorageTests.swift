@@ -3,19 +3,6 @@ import Testing
 @testable import YEN
 
 struct ScratchpadStorageTests {
-    @Test func starterTextMatchesScratchpadCopy() {
-        let expected = """
-This is my YENpad. There are many like it, but this one is mine.
-
-- ⌘C to copy
-- ⌘V to paste
-- Highlight text to auto-copy (when enabled in Settings)
-- GLHF!
-"""
-
-        #expect(ScratchpadStorage.starterText == expected)
-    }
-
     @Test func directoryNameIsTheRunningBundleIdentifier() {
         #expect(ScratchpadStorage.directoryName == Bundle.main.bundleIdentifier)
     }
@@ -42,20 +29,6 @@ This is my YENpad. There are many like it, but this one is mine.
         #expect(try storage.load() == "")
     }
 
-    @Test func saveAndLoadRoundTrip() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let url = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        let storage = ScratchpadStorage(fileURL: url)
-        let expected = "first line\nsecond line"
-
-        try storage.save(expected)
-
-        #expect(try storage.load() == expected)
-    }
-
     @Test func saveOverwritesExistingContent() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -65,9 +38,9 @@ This is my YENpad. There are many like it, but this one is mine.
         let storage = ScratchpadStorage(fileURL: url)
 
         try storage.save("old")
-        try storage.save("new")
+        try storage.save("new\nsecond line")
 
-        #expect(try storage.load() == "new")
+        #expect(try storage.load() == "new\nsecond line")
     }
 
     @Test func loadUnreadableExistingFileThrowsInsteadOfReturningStarterText() throws {

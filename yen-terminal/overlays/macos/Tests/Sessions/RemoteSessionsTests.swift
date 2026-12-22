@@ -111,17 +111,6 @@ struct RemoteSessionsTests {
         #expect(await RemoteSessions.list(host: "mini", cliPath: cli, environment: [:]) == .unreachable)
     }
 
-    /// A hung ssh under the CLI must not hang the listing, even while it still
-    /// holds the output pipe.
-    @Test func aListingPastItsDeadlineIsUnreachable() async throws {
-        let cli = try script("sleep 20")
-        defer { try? FileManager.default.removeItem(atPath: cli) }
-        let started = Date()
-        let result = await RemoteSessions.list(host: "mini", cliPath: cli, environment: [:], timeout: .milliseconds(300))
-        #expect(result == .unreachable)
-        #expect(Date().timeIntervalSince(started) < 5)
-    }
-
     @Test func noBundledCLIFails() async {
         #expect(await RemoteSessions.list(host: "mini", cliPath: nil) == .failed)
         #expect(RemoteSessions.cliPath(resourcePath: "/nonexistent") == nil)

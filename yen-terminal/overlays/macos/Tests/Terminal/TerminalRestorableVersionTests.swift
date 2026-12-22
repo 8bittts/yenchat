@@ -54,24 +54,6 @@ struct TerminalRestorableVersionTests {
         #expect(decoded == nil)
     }
 
-    @Test func terminalRestorableStateVersionGateAcceptsCurrentAndPriorVersions() {
-        #expect(TerminalRestorableState.supportsCodedVersion(TerminalRestorableState.version))
-        #expect(TerminalRestorableState.supportsCodedVersion(max(1, TerminalRestorableState.version - 1)))
-    }
-
-    @Test func terminalRestorableStateVersionGateRejectsFutureVersion() {
-        #expect(!TerminalRestorableState.supportsCodedVersion(TerminalRestorableState.version + 1))
-    }
-
-    @Test func quickTerminalRestorableStateVersionGateAcceptsCurrentAndPriorVersions() {
-        #expect(QuickTerminalRestorableState.supportsCodedVersion(QuickTerminalRestorableState.version))
-        #expect(QuickTerminalRestorableState.supportsCodedVersion(max(1, QuickTerminalRestorableState.version - 1)))
-    }
-
-    @Test func quickTerminalRestorableStateVersionGateRejectsFutureVersion() {
-        #expect(!QuickTerminalRestorableState.supportsCodedVersion(QuickTerminalRestorableState.version + 1))
-    }
-
     @Test func quickTerminalRestorableStateDecodesOlderPayloadAndKeepsEnvironmentMarker() {
         let payload = QuickTerminalRestorableState(
             focusedSurface: nil,

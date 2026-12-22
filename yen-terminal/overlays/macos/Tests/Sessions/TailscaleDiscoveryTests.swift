@@ -115,6 +115,7 @@ struct TailscaleDiscoveryTests {
         #expect(parse(#"{"BackendState": "NeedsMachineAuth"}"#) == .needsLogin)
         #expect(parse(#"{"BackendState": "Starting"}"#) == .starting)
         #expect(parse(#"{"BackendState": "NoState"}"#) == .notRunning)
+        #expect(parse(#"{"BackendState": "InUseOtherUser"}"#) == .notRunning)
         #expect(parse(#"{"BackendState": "SomethingNew"}"#) == .unavailable)
     }
 
