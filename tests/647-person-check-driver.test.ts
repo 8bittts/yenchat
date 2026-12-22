@@ -493,6 +493,23 @@ test("the end of a group stops its sshd, which has another name by then", async 
 	}
 }, 30_000);
 
+test("a check that breaks at the end of a group still removes its folders", () => {
+	const home = mkdtempSync(join(scratch, "end-"));
+	const copies = mkdtempSync(join(scratch, "copy-"));
+	const copy = {
+		home,
+		bundle: join(copies, "YENVerify.app"),
+		own: [],
+		build: { domain: "none" },
+		ssh: new Map(),
+		user: home,
+		// Not a session, so the guard's look after the run throws.
+		guard: { token: "none" },
+	};
+	expect(() => Copy.prototype.end.call(copy)).toThrow();
+	expect([existsSync(home), existsSync(copies)]).toEqual([false, false]);
+}, 60_000);
+
 /** 2 displays by the names that the app stores; no real display has them. */
 const MAIN = "00000000-0000-4000-8000-000000000001";
 const OTHER = "00000000-0000-4000-8000-000000000002";
