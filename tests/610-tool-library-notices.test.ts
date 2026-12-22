@@ -185,6 +185,28 @@ describe("the libraries inside the shipped tools", () => {
 		);
 	});
 
+	// MPL-2.0 section 3.2: a binary must say where the source of that version is.
+	test("each MPL-2.0 library has its full text and the source of its exact version", () => {
+		const text = shipped();
+		const found = [
+			...text.matchAll(/^- (\S+) (\S+); MPL-2\.0; (.*)\n {2}(.*)$/gm),
+		];
+		expect(found.map(([, name]) => name)).toEqual(["option-ext"]);
+		expect(text.match(/; MPL-2\.0; /g)).toHaveLength(found.length);
+		for (const [, name, version, where, note] of found) {
+			expect(note).toContain(
+				`https://static.crates.io/crates/${name}/${name}-${version}.crate`,
+			);
+			const number = /^text (\d+)$/.exec(where ?? "")?.[1];
+			const start = text.indexOf(`\n=== Text ${number}\n`);
+			const body = text.slice(
+				start + 1,
+				text.indexOf("\n=== Text ", start + 1),
+			);
+			expect(matchesLicense(body, "MPL-2.0")).toBe(true);
+		}
+	});
+
 	test("the texts that a license requires by name are present", () => {
 		const required = [
 			"Copyright (C) 1994-2026 Lua.org, PUC-Rio.",

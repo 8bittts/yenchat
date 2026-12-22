@@ -272,7 +272,8 @@ Its text names the upstream project and copyright holder, as MIT requires, and t
 `bun scripts/gen-tool-library-notices.ts` writes it from the pinned sources: the crates `cargo` resolves from yazi's `Cargo.lock` for the release's features and target, the Rust and Zig standard libraries, and the engine libraries that zmx links, whose texts are in `ThirdPartyComponents.txt`.
 `yen-terminal/customizations/tool-libraries.json` holds only what those sources do not state, such as the license file of a crate that ships without one.
 The yazi list also names the syntax definitions its binary embeds, one per submodule of the `yazi-prebuilt` crate.
-A part with no permissive license, or with no text that matches its license, gets no text in the list, and the gate then fails with its name until the operator accepts it in `accepted`.
+A part with no permissive license, or with no text that matches its license, gets no text in the list, and the gate then fails with its name until the operator accepts that exact version in `accepted`.
+`option-ext` is MPL-2.0 and accepted: yazi uses the published crate unchanged, and its entry points to the source archive of that version.
 `third_party_tool_library_issues` fails when a listed library has no text, a baseline pin moved without the list, or a list is empty or shorter than its count; `03-verify-components.sh` and `05-detect-failures.sh` run it.
 `third_party_tool_binary_issues` reads the crate names and the compiler commit inside the app's `yazi` and fails on a crate outside the list; a Zig binary names no libraries, so `tests/610-tool-library-notices.test.ts` compares the zmx list with the engine's build files.
 The engine compiles libraries and fonts into the `yen` binary, its resources bundle third-party files such as `bash-preexec.sh`, and the app ships `Sparkle.framework`, so `ThirdPartyComponents.txt` carries their license texts.

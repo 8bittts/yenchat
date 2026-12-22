@@ -58,7 +58,7 @@ interface TextSource {
 	note?: string | undefined;
 }
 
-/** A part without a permissive license that the operator allowed. */
+/** A part without a permissive license that the operator allowed, at one version. */
 interface Accepted {
 	license: string;
 	note?: string | undefined;
@@ -644,7 +644,7 @@ async function zmxSection(): Promise<ToolSection> {
 
 /** Why a part cannot ship as it is, or null. Gives an accepted part its note and text. */
 function settle(part: ToolComponent): string | null {
-	const accepted = config.yazi.accepted[part.name];
+	const accepted = config.yazi.accepted[crateId(part.name, part.version)];
 	if (accepted?.license === part.license) {
 		part.note = accepted.note ?? part.note;
 		if (part.texts.length === 0 && accepted.statement) {
