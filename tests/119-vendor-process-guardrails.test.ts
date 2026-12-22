@@ -114,6 +114,45 @@ describe("vendor process guardrails", () => {
 		}
 	});
 
+	test.each([
+		["Xcode-beta.app", false],
+		["Xcode_27_beta_3.app", false],
+		["Xcode-27.0.0-Beta.3.app", false],
+		["Xcode-27.0.0-Release.Candidate.app", false],
+		["Xcode-27.0-RC.app", false],
+		["Xcode-27.0.0.app", true],
+		["Xcode_27.0.app", true],
+	])("an Xcode installed as %s is stable: %s", (name, stable) => {
+		const fakeBin = mkdtempSync(join(tmpdir(), "yen-xcode-policy-names-"));
+		try {
+			// A beta's version line does not say beta: the name is the only sign.
+			writeFileSync(
+				join(fakeBin, "xcodebuild"),
+				'#!/bin/bash\nprintf "Xcode 27.0\\nBuild version 27A5209h\\n"\n',
+				{ mode: 0o755 },
+			);
+			const { YEN_ALLOW_PRERELEASE_XCODE: _, ...env } = process.env;
+			const result = spawnSync(
+				"/bin/bash",
+				[
+					"-c",
+					`source ${JSON.stringify(xcodePolicyPath)}; validate_selected_xcode_release_policy`,
+				],
+				{
+					env: {
+						...env,
+						PATH: `${fakeBin}:${env.PATH}`,
+						DEVELOPER_DIR: `/Applications/${name}/Contents/Developer`,
+					},
+					encoding: "utf8",
+				},
+			);
+			expect(result.status === 0, result.stdout).toBe(stable);
+		} finally {
+			rmSync(fakeBin, { recursive: true, force: true });
+		}
+	});
+
 	test("vendor provenance uses provider digests and immutable source commits", () => {
 		const helper = readFileSync(vendorBinaryHelperPath, "utf8");
 		const ghostty = readFileSync(
