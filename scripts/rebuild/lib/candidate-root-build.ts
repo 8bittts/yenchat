@@ -1,11 +1,13 @@
 // The candidate root's build facts (`86-candidate-root.ts`): where the host
-// builds inside the root, the deviations from the release pipeline, the bundle manifest, and the
-// facts that explain how a rebuilt engine library differs from the declared one.
+// builds inside the root, the deviations from the release pipeline, the bundle
+// manifest and archive, and the facts that explain how a rebuilt engine library
+// differs from the declared one.
 
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	lstatSync,
+	mkdirSync,
 	readdirSync,
 	readFileSync,
 	readlinkSync,
@@ -259,4 +261,31 @@ export function sectionDifferences(
 ): ReturnType<typeof sectionSizeDifferences> & { members: number } {
 	const a = sizeOf(declared);
 	return { ...sectionSizeDifferences(a, sizeOf(rebuilt)), members: a.size };
+}
+
+const TAR_ENV = {
+	COPYFILE_DISABLE: "1",
+	NODE_ENV: "production" as const,
+	PATH: "/usr/bin:/bin",
+};
+
+/** Write a tar of `names` in `folder`, without the metadata a tar on macOS adds. */
+export function packTar(tar: string, folder: string, names: string[]): void {
+	mustRun(
+		"/usr/bin/tar",
+		["--no-mac-metadata", "--no-xattrs", "-cf", tar, "-C", folder, ...names],
+		{ env: TAR_ENV },
+	);
+}
+
+/** Unpack an archive that holds `YEN.app` alone into a new folder, with its file modes. */
+export function unpackApp(tar: string, dir: string): string {
+	mkdirSync(dir, { recursive: true });
+	if (readdirSync(dir).length > 0) throw new Error(`${dir} is not empty`);
+	mustRun("/usr/bin/tar", ["--no-mac-metadata", "-xpf", tar, "-C", dir], {
+		env: TAR_ENV,
+	});
+	if (readdirSync(dir).join() !== "YEN.app")
+		throw new Error("the archive holds more than YEN.app");
+	return join(dir, "YEN.app");
 }

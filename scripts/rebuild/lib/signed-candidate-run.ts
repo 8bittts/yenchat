@@ -13,7 +13,6 @@ import {
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
-	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -23,7 +22,11 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { sandboxProfile } from "./candidate-gates-run";
-import { type BundleEntry, bundleManifest } from "./candidate-root-build";
+import {
+	type BundleEntry,
+	bundleManifest,
+	unpackApp,
+} from "./candidate-root-build";
 import { mustRun, toolchainBin } from "./host";
 import {
 	type Call,
@@ -282,41 +285,6 @@ export function verifies(app: string): boolean {
 }
 
 // --------------------------------------------------------------- the archive
-
-const TAR_ENV = {
-	COPYFILE_DISABLE: "1",
-	NODE_ENV: "production" as const,
-	PATH: "/usr/bin:/bin",
-};
-
-/** Unpack an archive that holds `YEN.app` alone into a new folder, with its file modes. */
-export function unpackApp(tar: string, dir: string): string {
-	mkdirSync(dir, { recursive: true });
-	if (readdirSync(dir).length > 0) throw new Error(`${dir} is not empty`);
-	mustRun("/usr/bin/tar", ["--no-mac-metadata", "-xpf", tar, "-C", dir], {
-		env: TAR_ENV,
-	});
-	if (readdirSync(dir).join() !== "YEN.app")
-		throw new Error("the archive holds more than YEN.app");
-	return join(dir, "YEN.app");
-}
-
-/** Pack as `86-candidate-root.ts --pack` does. */
-export function packApp(app: string, tar: string): void {
-	mustRun(
-		"/usr/bin/tar",
-		[
-			"--no-mac-metadata",
-			"--no-xattrs",
-			"-cf",
-			tar,
-			"-C",
-			dirname(app),
-			"YEN.app",
-		],
-		{ env: TAR_ENV },
-	);
-}
 
 export interface Contents {
 	manifest: BundleEntry[];

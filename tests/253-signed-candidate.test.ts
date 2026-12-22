@@ -22,6 +22,10 @@ import {
 } from "../scripts/rebuild/lib/candidate-builds";
 import { RECORD_PATH } from "../scripts/rebuild/lib/candidate-gates";
 import { CANDIDATE_AUDIT } from "../scripts/rebuild/lib/candidate-root-audit";
+import {
+	packTar,
+	unpackApp,
+} from "../scripts/rebuild/lib/candidate-root-build";
 import { readBundle } from "../scripts/rebuild/lib/code-signatures";
 import { builtFromTar } from "../scripts/rebuild/lib/guest-built";
 import {
@@ -60,12 +64,10 @@ import {
 	contentsOf,
 	inSandbox,
 	isHfs,
-	packApp,
 	probeSandbox,
 	releaseIdentity,
 	type Stage,
 	secureTimestamps,
-	unpackApp,
 	verifies,
 	verifyArchive,
 	withoutIdentity,
@@ -312,7 +314,7 @@ describe("a fixture app signed ad hoc in the sandbox", () => {
 	test("the archive keeps the signature unpacked, on an HFS+ image and copied from it", () => {
 		const work = fresh("archive");
 		const tar = join(work, "copy.tar");
-		packApp(app, tar);
+		packTar(tar, dirname(app), ["YEN.app"]);
 		let calls = 0;
 		const want = contentsOf(app);
 		expect(want.modes_sha256).not.toBe(before.modes_sha256);
@@ -332,7 +334,7 @@ describe("a fixture app signed ad hoc in the sandbox", () => {
 		const want = contentsOf(app);
 		chmodSync(join(copy, "Contents/Info.plist"), 0o600);
 		const tar = join(work, "copy.tar");
-		packApp(copy, tar);
+		packTar(tar, dirname(copy), ["YEN.app"]);
 		expect(() => verifyArchive(tar, work, want, () => undefined)).toThrow(
 			"the archive does not hold the signed bundle",
 		);

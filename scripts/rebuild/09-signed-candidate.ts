@@ -39,6 +39,7 @@ import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
 import { identityOf, requireAudited } from "./lib/candidate-builds";
 import { stripCopy } from "./lib/candidate-gates-strip";
+import { packTar, unpackApp } from "./lib/candidate-root-build";
 import { codeItems, readBundle } from "./lib/code-signatures";
 import { diskFreeKb } from "./lib/disk-guard";
 import { writeOrCheck } from "./lib/exit-data";
@@ -62,13 +63,11 @@ import type { Signer } from "./lib/signed-candidate-phase";
 import {
 	CODESIGN_SECONDS,
 	contentsOf,
-	packApp,
 	probeSandbox,
 	requireIdentity,
 	type Stage,
 	secureTimestamps,
 	signApp,
-	unpackApp,
 	unsignedDigests,
 	verifies,
 	verifyArchive,
@@ -178,7 +177,7 @@ async function makeCopy(
 	const secure = secureTimestamps(app, paths);
 	const signatures = calls.filter((c) => c.signs);
 	const archive = join(work, "YEN-signed.tar");
-	packApp(app, archive);
+	packTar(archive, dirname(app), ["YEN.app"]);
 	let unregistered = unregisterUnder(work).length;
 	rmSync(stage.scratch, { recursive: true });
 	const verified = verifyArchive(archive, work, after, () => {

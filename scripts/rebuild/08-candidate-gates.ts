@@ -72,7 +72,7 @@ import {
 	sandboxed,
 } from "./lib/candidate-gates-run";
 import { stripCopy } from "./lib/candidate-gates-strip";
-import { bundleDigest } from "./lib/candidate-root-build";
+import { bundleDigest, unpackApp } from "./lib/candidate-root-build";
 import { diskFreeKb } from "./lib/disk-guard";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
@@ -133,11 +133,7 @@ export function unpack(
 ): string {
 	if (sha256(readFileSync(tar)) !== archive.sha256)
 		throw new Error("the archive is not the candidate the pack record names");
-	mkdirSync(dir, { recursive: true });
-	mustRun("/usr/bin/tar", ["--no-mac-metadata", "-xf", tar, "-C", dir]);
-	const app = join(dir, "YEN.app");
-	if (readdirSync(dir).join() !== "YEN.app")
-		throw new Error("the archive holds more than YEN.app");
+	const app = unpackApp(tar, dir);
 	if (bundleDigest(app) !== archive.manifest_sha256)
 		throw new Error("the unpacked bundle is not the one the receipt names");
 	return app;

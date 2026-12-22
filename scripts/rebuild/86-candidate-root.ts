@@ -99,6 +99,7 @@ import {
 	HOST_BUNDLE,
 	HOST_WORK,
 	movedHostTools,
+	packTar,
 	pathCounts,
 	sectionDifferences,
 } from "./lib/candidate-root-build";
@@ -768,17 +769,10 @@ export function packRecord(
 	};
 }
 
-/** Write a tar of `names` in `folder`, without the metadata a tar on macOS adds; returns its digest. */
+/** Pack `names` of `folder` and return the archive's digest. */
 function archive(tar: string, folder: string, names: string[]): string {
-	const r = spawnSync(
-		"/usr/bin/tar",
-		["--no-mac-metadata", "--no-xattrs", "-cf", tar, "-C", folder, ...names],
-		{ encoding: "utf8" },
-	);
-	if (r.status !== 0) throw new Error(`tar exited ${r.status}: ${r.stderr}`);
-	const digest = fileDigest(tar);
-	if (!digest) throw new Error(`the pack wrote no ${tar}`);
-	return digest;
+	packTar(tar, folder, names);
+	return sha256(readFileSync(tar));
 }
 
 /**
