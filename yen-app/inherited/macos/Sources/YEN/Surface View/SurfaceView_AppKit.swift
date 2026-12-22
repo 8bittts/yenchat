@@ -1328,16 +1328,16 @@ extension YEN {
 
         static func performableClipboardSelector(
             menuAction: Selector?,
-            standardClipboardHasContents: Bool,
-            selectionClipboardHasContents: Bool
+            standardClipboardHasContents: @autoclosure () -> Bool,
+            selectionClipboardHasContents: @autoclosure () -> Bool
         ) -> Selector? {
             if menuAction == #selector(YEN.SurfaceView.paste(_:)),
-               standardClipboardHasContents {
+               standardClipboardHasContents() {
                 return menuAction
             }
 
             if menuAction == #selector(YEN.SurfaceView.pasteSelection(_:)),
-               selectionClipboardHasContents {
+               selectionClipboardHasContents() {
                 return menuAction
             }
 

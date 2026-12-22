@@ -263,28 +263,6 @@ final class AppMenuShortcutController {
     }
 }
 
-private extension NSEvent.ModifierFlags {
-    init(keyModifiers: KeyModifiers) {
-        self = []
-        if keyModifiers.cmd { insert(.command) }
-        if keyModifiers.ctrl { insert(.control) }
-        if keyModifiers.option { insert(.option) }
-        if keyModifiers.shift { insert(.shift) }
-    }
-}
-
-private extension AppMenuShortcutController {
-    static func keyEquivalent(for key: String) -> String {
-        switch key.lowercased() {
-        case "backquote": return "`"
-        case "comma": return ","
-        case "minus": return "-"
-        case "equal": return "="
-        default: return key.lowercased()
-        }
-    }
-}
-
 extension AppMenuShortcutController {
     struct MenuShortcutKey: Hashable {
         static let shortcutModifiers: NSEvent.ModifierFlags = [.shift, .control, .option, .command]

@@ -427,6 +427,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                 action: { delegate?.performSplitAction($0) })
                 .environment(\.paneOutline, paneOutline)
                 .environmentObject(yen)
+                .yenLastFocusedSurface(lastFocusedSurface)
                 .focused($focused)
                 .onAppear {
                     self.focused = true
