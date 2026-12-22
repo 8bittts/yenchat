@@ -486,7 +486,7 @@ Use the base for nothing else, and delete it after the release; the certificate 
 - After the update, a YEN window at layers 1 to 23 or 101 fails, because an alert has layer 8 and the Configuration Errors window has 101; the record names the owner, layer and size of each.
 - The delta or the full image may deliver the update, and `delivered` says which; `delta-then-full` fails, because then the delta did not apply and each 1.313 user downloads the whole app.
 - A sheet is a plain window to macOS, so the record names the size of each YEN window and the `--work` folder keeps a picture for a person to read; in a clone of `yen-ref-base`, Setup Assistant covers that picture.
-- `ur-click` prints what the person must do and waits 25 minutes: finish Setup Assistant, choose Check for Updates… and press Install and Relaunch.
+- `ur-click` prints what the person must do and waits 25 minutes: choose Check for Updates… and press Install and Relaunch.
 - `--release <dir>` alone judges the release folder on this Mac: the files, sizes, version, minimum system and signatures of `appcast.xml`, against the public key of the app.
 - A run needs the notarized archive, because Gatekeeper must accept the installed app.
 - A run whose step failed writes no record; its markers, logs and pictures stay in the `--work` folder.
@@ -565,7 +565,7 @@ bun scripts/rebuild/18-guest-setup.ts --ssh <target> --instance <name> --kicksta
 - `limactl start` can time out on the boot scripts while the guest is fine; `18 --kickstart` finishes the boot.
 - Keep the template's display, because a guest without one never logs in.
 - The guest window comes to the front of the second Mac's screen when it starts.
-- Setup Assistant stays in front in the baseline, so a run that needs the desktop finishes it in its clone.
+- Setup Assistant stays in front in the baseline, because `MiniBuddyLaunch` in the user's `com.apple.loginwindow` preferences opens it at each login; `125 --base prepare` clears that key in `yen-rh-base` only.
 - `screencapture` fails in the guest without a grant; `limactl screenshot` captures it from the host.
 - Run one guest at a time on a Mac with little memory.
 
@@ -729,23 +729,26 @@ lima delete --tty=false --force yen-sitting
 
 ### Trust the rehearsal certificate
 
-The operator does this once, in about 4 minutes, before the runs of the [update rehearsal](#update-rehearsal) that serve a feed.
-`125 --base prepare` made the guest `yen-rh-base` and left it stopped.
+The operator does this once, in about 2 minutes, before the runs of the [update rehearsal](#update-rehearsal) that serve a feed.
+A script cannot do it: after `security` has its answer, `trustd` asks macOS a second time, and it has no window over SSH in which a person could answer.
+`125 --base prepare` made the guest `yen-rh-base`, which opens on its desktop, and left it stopped.
 
 ```bash
 lima() { ssh <target> /opt/homebrew/bin/limactl "$@"; }
 lima start --tty=false --timeout 2m yen-rh-base
 ```
 
-- Do: in the guest's window on the second Mac, choose Set Up Later for the Apple Account, then the least choice on each pane until the desktop shows.
-- Do: open the file `password` in the home folder, and keep it open.
+The command can end with a `fatal` line about the `running` status; go on when the guest's window on the second Mac shows the desktop.
+
+- Do: open the file `password` in the home folder with TextEdit.
 - Do: double-click "Trust YEN rehearsal.command" on the desktop.
 - See: a Terminal window, and a macOS dialog that asks for a password to change the Certificate Trust Settings.
 - Do: give that password and confirm; if macOS asks for the login keychain too, it is the same password.
 - See: `TRUSTED. Close this window.` in Terminal.
+- Do: quit TextEdit, because a guest that stops with the password open can show it again in each clone.
 - If you see `NOT TRUSTED` or another dialog, write it down, cancel, and stop here.
 
-`125 --base finish --ssh <target>` then checks the trust and stops the guest; it fails while macOS does not trust the certificate.
+`125 --base finish --ssh <target>` then checks the trust and stops the guest; it fails while macOS does not trust the certificate or TextEdit still runs.
 Delete the base after the release:
 
 ```bash

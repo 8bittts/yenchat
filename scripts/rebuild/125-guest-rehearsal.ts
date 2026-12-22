@@ -338,7 +338,7 @@ function prepareBase(target: string): void {
 	const got = step([], target, REHEARSAL_BASE, "rh-base", baseScript(), 120);
 	stopGuest(target, REHEARSAL_BASE);
 	console.log(
-		`RAN|guest-rehearsal|base=${REHEARSAL_BASE} root_key=${got.get("root_key")} trusted=no, a person does that`,
+		`RAN|guest-rehearsal|base=${REHEARSAL_BASE} root_key=${got.get("root_key")} setup_assistant=${got.get("setup_assistant")} trusted=no, a person does that`,
 	);
 }
 
@@ -355,9 +355,12 @@ function finishBase(target: string): void {
 		120,
 	);
 	stopGuest(target, REHEARSAL_BASE);
-	const ok = got.get("trusted") === "yes" && got.get("root_key") === "absent";
+	const ok =
+		got.get("trusted") === "yes" &&
+		got.get("root_key") === "absent" &&
+		got.get("password_window") === "closed";
 	console.log(
-		`${ok ? "RAN" : "FAIL"}|guest-rehearsal|base=${REHEARSAL_BASE} trusted=${got.get("trusted")} root_key=${got.get("root_key")}`,
+		`${ok ? "RAN" : "FAIL"}|guest-rehearsal|base=${REHEARSAL_BASE} trusted=${got.get("trusted")} root_key=${got.get("root_key")} password_window=${got.get("password_window")}`,
 	);
 	if (!ok) process.exit(1);
 }

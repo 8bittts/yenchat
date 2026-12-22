@@ -20,6 +20,12 @@ fi`;
 
 const ROOT_KEY = `echo "root_key=$([ -e "${REHEARSAL_CA}/root.key" ] && echo present || echo absent)"`;
 
+// loginwindow opens Setup Assistant at each login while this key is set, whatever
+// the `DidSee` keys of `18-guest-setup.ts` say.
+const DESKTOP = `defaults write com.apple.loginwindow MiniBuddyLaunch -bool false
+[ "$(defaults read com.apple.loginwindow MiniBuddyLaunch)" = 0 ] || { echo "setup_assistant=on"; exit 1; }
+echo "setup_assistant=off"`;
+
 /** Make the certificate, delete the root's key, and put the file on the desktop. */
 export function baseScript(): string {
 	return `set -e
@@ -32,15 +38,21 @@ ${TRUST_COMMAND}
 YEN_TRUST
 chmod 755 "$HOME/Desktop/${TRUST_FILE}"
 ${ROOT_KEY}
+${DESKTOP}
 echo "marker=rh-base"
 `;
 }
 
-/** Whether macOS accepts the certificate for `yen.chat` by its own trust settings. */
+/**
+ * Whether macOS accepts the certificate for `yen.chat` by its own trust settings.
+ * A TextEdit that still runs can reopen the password in each clone, whose
+ * pictures go to the host.
+ */
 export function baseCheckScript(): string {
 	return `set -e
 echo "trusted=$(security verify-cert -c "${REHEARSAL_CA}/cert.pem" -p ssl -s yen.chat > /dev/null 2>&1 && echo yes || echo no)"
 ${ROOT_KEY}
+echo "password_window=$(pgrep -x TextEdit > /dev/null && echo open || echo closed)"
 echo "marker=rh-base-check"
 `;
 }

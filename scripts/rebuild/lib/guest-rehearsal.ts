@@ -593,7 +593,7 @@ export const REHEARSALS: Record<string, RunSpec> = {
 const REFUSED = { staged: "no", signature_accepted: "0" };
 const STAGED = { staged: "yes", signature_accepted: some };
 
-const CLICKS = `In the guest's window: finish or quit Setup Assistant, bring YEN to the front, choose YEN > Check for Updates..., then press "Install and Relaunch". Answer no other dialog; note each one you see.`;
+const CLICKS = `In the guest's window: bring YEN to the front, choose YEN > Check for Updates..., then press "Install and Relaunch". Answer no other dialog; note each one you see.`;
 
 /** The steps of one run after the app it starts from is installed. */
 export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
