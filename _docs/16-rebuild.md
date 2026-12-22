@@ -424,9 +424,13 @@ bun scripts/rebuild/103-guest-upgrade.ts --check
 ### Update rehearsal
 
 `125` gives the archive that ships to an installed release through that release's own updater, in one clone per run.
-The clone resolves `yen.chat` to itself and trusts a certificate it made, so no build with another feed exists.
+The clone resolves `yen.chat` to itself and serves the feed there, because the update delegate of a released YEN returns that address in code and Sparkle reads it before any preference.
+So the runs do not prove the fetch from the real `https://yen.chat`; installed copies read that unchanged address today.
 The served feed is the shipped feed with only the address of its files changed.
-macOS 27 gives that trust only to a person at the screen, and `125` does not answer the prompt, so a run that serves a feed stops at `rh-server`; `ur-fresh` serves none.
+macOS 27 lets only a person trust a certificate, so the runs that serve a feed clone `yen-rh-base`, a copy of `yen-ref-base` in which the operator confirmed that trust [once](#trust-the-rehearsal-certificate).
+A run checks the trust, never sets it, and stops at `rh-server` without it; `ur-fresh` serves no feed and clones `yen-ref-base`.
+The base holds the certificate of `yen.chat` and its key; the key of its root is deleted as soon as it signed that one certificate.
+Use the base for nothing else, and delete it after the release; the certificate ends after 30 days.
 
 | Run | Starts from | What it proves |
 |-----|-------------|----------------|
@@ -438,7 +442,7 @@ macOS 27 gives that trust only to a person at the screen, and `125` does not ans
 
 - A script cannot press the button without an Accessibility grant, so the runs without a person set `auto-update = download` in the config, and the update installs at the next quit.
 - 1.313 opens the Accessibility prompt and the developer tools installer in a clean guest, and nothing answers them, so a run lists the dialogs after the old app's last quit and refuses only another owner or a new one after the update.
-- A sheet is a plain window to macOS, so the record names the size of each YEN window and the `--work` folder keeps a picture for a person to read.
+- A sheet is a plain window to macOS, so the record names the size of each YEN window and the `--work` folder keeps a picture for a person to read; in a clone of `yen-ref-base`, Setup Assistant covers that picture.
 - `ur-click` prints what the person must do and waits 25 minutes: finish Setup Assistant, choose Check for Updates… and press Install and Relaunch.
 - `--release <dir>` alone judges the release folder on this Mac: the files, sizes, version, minimum system and signatures of `appcast.xml`, against the public key of the app.
 - A run needs the notarized archive, because Gatekeeper must accept the installed app.
@@ -446,6 +450,7 @@ macOS 27 gives that trust only to a person at the screen, and `125` does not ans
 - `--check` compares the records with the digest in `public/stable/version.json`.
 
 ```bash
+bun scripts/rebuild/125-guest-rehearsal.ts --base prepare|finish --ssh <target>
 bun scripts/rebuild/125-guest-rehearsal.ts --release <dir>
 bun scripts/rebuild/125-guest-rehearsal.ts --run <ur-run> --release <dir> <guest arguments>
 bun scripts/rebuild/125-guest-rehearsal.ts --check
@@ -684,6 +689,31 @@ Delete the guest when the notes are complete:
 ```bash
 lima stop yen-sitting
 lima delete --tty=false --force yen-sitting
+```
+
+### Trust the rehearsal certificate
+
+The operator does this once, in about 4 minutes, before the runs of the [update rehearsal](#update-rehearsal) that serve a feed.
+`125 --base prepare` made the guest `yen-rh-base` and left it stopped.
+
+```bash
+lima() { ssh <target> /opt/homebrew/bin/limactl "$@"; }
+lima start --tty=false --timeout 2m yen-rh-base
+```
+
+- Do: in the guest's window on the second Mac, choose Set Up Later for the Apple Account, then the least choice on each pane until the desktop shows.
+- Do: open the file `password` in the home folder, and keep it open.
+- Do: double-click "Trust YEN rehearsal.command" on the desktop.
+- See: a Terminal window, and a macOS dialog that asks for a password to change the Certificate Trust Settings.
+- Do: give that password and confirm; if macOS asks for the login keychain too, it is the same password.
+- See: `TRUSTED. Close this window.` in Terminal.
+- If you see `NOT TRUSTED` or another dialog, write it down, cancel, and stop here.
+
+`125 --base finish --ssh <target>` then checks the trust and stops the guest; it fails while macOS does not trust the certificate.
+Delete the base after the release:
+
+```bash
+lima delete --tty=false --force yen-rh-base
 ```
 
 ### Config and CLI parity in the guest
