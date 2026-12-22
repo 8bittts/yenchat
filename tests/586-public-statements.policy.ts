@@ -189,4 +189,24 @@ describe("public statements against the 2.000 build", () => {
 			),
 		).toEqual([]);
 	});
+
+	test("the privacy text names the translation languages macOS downloads", () => {
+		const settings = read(
+			"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsController.swift",
+		);
+		expect(says(settings, "session.prepareTranslation()")).toBe(true);
+		const privacy = read("components/docs/legal-privacy-content.tsx").replace(
+			/\s+/g,
+			" ",
+		);
+		for (const phrase of [
+			"macOS downloads and manages the speech assets, and the translation languages if you turn on translation.",
+			"on-device speech recognition and translation, and language-asset management by macOS.",
+		]) {
+			expect({ phrase, said: says(privacy, phrase) }).toEqual({
+				phrase,
+				said: true,
+			});
+		}
+	});
 });
