@@ -125,7 +125,7 @@ class PermissionRequest {
     /// Retrieves a cached permission decision if it hasn't expired
     /// - Parameter key: The UserDefaults key to check
     /// - Returns: The cached decision, or nil if no valid cached decision exists
-    private static func getStoredResult(for key: String) -> Bool? {
+    static func getStoredResult(for key: String) -> Bool? {
         let userDefaults = UserDefaults.yen
         guard let data = userDefaults.data(forKey: key),
               let storedPermission = try? NSKeyedUnarchiver.unarchivedObject(
@@ -147,7 +147,7 @@ class PermissionRequest {
     ///   - result: The permission decision to store
     ///   - key: The UserDefaults key to store under
     ///   - duration: How long the decision should be cached
-    private static func storeResult(_ result: Bool, for key: String, duration: Duration) {
+    static func storeResult(_ result: Bool, for key: String, duration: Duration) {
         let expiryDate = Date().addingTimeInterval(duration.timeInterval)
         let storedPermission = StoredPermission(result: result, expiry: expiryDate)
         if let data = try? NSKeyedArchiver.archivedData(withRootObject: storedPermission, requiringSecureCoding: true) {

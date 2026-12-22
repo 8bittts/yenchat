@@ -1,3 +1,4 @@
+import AppIntents
 import AppKit
 import Testing
 import YENKit
@@ -30,8 +31,111 @@ private func makeAutomationCommand(
     )
 }
 
+@Suite(.serialized)
 @MainActor
 struct IntentPermissionTests {
+    /// Runs `body` with one open terminal, under a `macos-shortcuts` value and with or without
+    /// a current permission to read terminal details.
+    private func withTerminal(
+        policy: String,
+        readAllowed: Bool = false,
+        _ body: (YEN.SurfaceView) async throws -> Void
+    ) async throws {
+        let delegate = try #require(NSApp.delegate as? AppDelegate, "Expected AppDelegate-backed test host.")
+        let config = delegate.yen.config
+        let current = try #require(config.config)
+        let original = try #require(yen_config_clone(current))
+        defer { config.clone(config: original) }
+        let key = IntentPermissionScope.read.permissionKey
+        let storedPermission = UserDefaults.yen.data(forKey: key)
+        defer { UserDefaults.yen.set(storedPermission, forKey: key) }
+        UserDefaults.yen.removeObject(forKey: key)
+        if readAllowed {
+            PermissionRequest.storeResult(true, for: key, duration: .seconds(60))
+        }
+
+        var surfaceConfig = YEN.SurfaceConfiguration()
+        surfaceConfig.command = "/bin/sleep 60"
+        let controller = TerminalController(delegate.yen, withBaseConfig: surfaceConfig)
+        defer { controller.window?.close() }
+        _ = try #require(controller.window)
+        let surface = try #require(controller.surfaceTree.first)
+        surface.setTitle("secret-title")
+        for _ in 0..<100 where surface.title != "secret-title" {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(surface.title == "secret-title")
+        surface.pwd = "/secret-folder"
+
+        let policyConfig = try TemporaryConfig("macos-shortcuts = \(policy)")
+        let policyHandle = try #require(policyConfig.config)
+        config.clone(config: try #require(yen_config_clone(policyHandle)))
+        try #require(config.macosShortcuts.rawValue == policy)
+        try await body(surface)
+    }
+
+    /// Every answer Shortcuts can get about the terminals, the Find action's included.
+    private func answers(about surface: YEN.SurfaceView) async throws -> [String: [TerminalEntity]] {
+        let query = TerminalEntity.defaultQuery
+        return [
+            "by id": try await query.entities(for: [surface.id]),
+            "by text": try await query.entities(matching: "secret"),
+            "find": try await query.allEntities().filter { $0.id == surface.id },
+            "suggested": try await query.suggestedEntities().filter { $0.id == surface.id },
+        ]
+    }
+
+    @Test func deniedShortcutsLearnNothingFromAQuery() async throws {
+        try await withTerminal(policy: "deny", readAllowed: true) { surface in
+            for (question, entities) in try await answers(about: surface) {
+                #expect(entities.isEmpty, "\(question)")
+            }
+        }
+    }
+
+    @Test func aQueryWithoutReadPermissionGivesOnlyTheTitle() async throws {
+        try await withTerminal(policy: "ask") { surface in
+            // An intent asks for permission only after Shortcuts has resolved its terminal.
+            for (question, entities) in try await answers(about: surface) {
+                let entity = try #require(entities.first, "\(question)")
+                #expect(entity.id == surface.id)
+                #expect(entity.title == "secret-title", "\(question)")
+                #expect(entity.workingDirectory == nil, "\(question)")
+                #expect(entity.pid == nil, "\(question)")
+                #expect(entity.tty == nil, "\(question)")
+                #expect(entity.screenshot == nil, "\(question)")
+                #expect(entity.displayRepresentation.image == nil, "\(question)")
+            }
+        }
+    }
+
+    @Test(arguments: [("allow", false), ("ask", true)])
+    func aQueryWithReadPermissionGivesTheDetails(policy: String, readAllowed: Bool) async throws {
+        try await withTerminal(policy: policy, readAllowed: readAllowed) { surface in
+            for (question, entities) in try await answers(about: surface) {
+                let entity = try #require(entities.first, "\(question)")
+                #expect(entity.title == "secret-title", "\(question)")
+                #expect(entity.workingDirectory == "/secret-folder", "\(question)")
+                #expect(entity.screenshot != nil, "\(question)")
+            }
+        }
+    }
+
+    @Test func detailsReadAfterPermissionComeFromTheTerminal() async throws {
+        try await withTerminal(policy: "ask") { surface in
+            let resolved = try await TerminalEntity.defaultQuery.entities(for: [surface.id]).first
+            let intent = GetTerminalDetailsIntent()
+            intent.terminal = try #require(resolved)
+            PermissionRequest.storeResult(
+                true, for: IntentPermissionScope.read.permissionKey, duration: .seconds(60)
+            )
+            intent.detail = .title
+            #expect(try await intent.perform().value == "secret-title")
+            intent.detail = .workingDirectory
+            #expect(try await intent.perform().value == "/secret-folder")
+        }
+    }
+
     @Test func promptPlanUsesSheetWhenAWindowExistsAndAppIsFrontmost() {
         let window = NSWindow()
 

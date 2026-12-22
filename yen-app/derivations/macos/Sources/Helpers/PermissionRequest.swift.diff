@@ -1,8 +1,13 @@
 --- a/macos/Sources/Helpers/PermissionRequest.swift
 +++ b/macos/Sources/Helpers/PermissionRequest.swift
-@@ -129 +129 @@
+@@ -128,2 +128,2 @@
+-    private static func getStoredResult(for key: String) -> Bool? {
 -        let userDefaults = UserDefaults.ghostty
++    static func getStoredResult(for key: String) -> Bool? {
 +        let userDefaults = UserDefaults.yen
+@@ -150 +150 @@
+-    private static func storeResult(_ result: Bool, for key: String, duration: Duration) {
++    static func storeResult(_ result: Bool, for key: String, duration: Duration) {
 @@ -154 +154 @@
 -            let userDefaults = UserDefaults.ghostty
 +            let userDefaults = UserDefaults.yen
