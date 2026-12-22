@@ -401,6 +401,26 @@ test("a pid that now runs another process is left alone", () => {
 	}
 });
 
+test("the sshd of the test takes nothing from the account's own ssh folder", async () => {
+	const home = mkdtempSync(join(scratch, "peer-"));
+	const peer = new Peer({ home, bundle: "" } as unknown as Copy);
+	await peer.make("loop");
+	// `-T` prints the settings that this sshd would run with, and starts none.
+	const { stdout } = Bun.spawnSync([
+		"/usr/sbin/sshd",
+		"-T",
+		"-f",
+		join(home, "p/sshd_config"),
+	]);
+	const setting = (name: string) =>
+		new RegExp(`^${name} (.*)$`, "im").exec(stdout.toString())?.[1];
+	expect(setting("PermitUserRC")).toBe("no");
+	expect(setting("PermitUserEnvironment")).toBe("no");
+	expect(setting("AuthorizedKeysFile")).toBe(`${home}/p/authorized_keys`);
+	// The other Mac's commands work in the fixture, not in the account's home.
+	expect(setting("SetEnv")).toBe(`HOME=${home}/p`);
+});
+
 test("a link that is cut ends the sshd and what it serves, once", async () => {
 	const home = mkdtempSync(join(scratch, "peer-"));
 	let sshd = 0;
