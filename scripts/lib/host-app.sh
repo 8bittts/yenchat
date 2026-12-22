@@ -69,9 +69,7 @@ evaluate_gate_findings() {
 # would pass on it. An incremental build compiles only what changed.
 unread_log_finding() {
     local log_file="$1" step="$2" incremental="$3"
-    if [ ! -f "$log_file" ]; then
-        echo "build log missing: $log_file"
-    elif ! grep -q '^\*\* BUILD SUCCEEDED \*\*' "$log_file"; then
+    if ! grep -q '^\*\* BUILD SUCCEEDED \*\*' "$log_file"; then
         echo "build log does not end in a finished build: $log_file"
     elif [ "$incremental" != true ] && ! grep -q "^$step .*(in target 'YEN' " "$log_file"; then
         echo "build log shows no $step step of the app: $log_file"

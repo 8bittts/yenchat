@@ -45,12 +45,13 @@ const compiled =
 const extracted =
 	"ExtractAppIntentsMetadata (in target 'YEN' from project 'YEN')";
 const ended = "** BUILD SUCCEEDED **";
+const NO_END = "build log does not end in a finished build: ";
 
-/** A checkout with the host inputs and a `bun` stand-in that records its call, leaves this app log and prints what 54 prints. */
+/** A checkout with the host inputs and a `bun` stand-in that records its call, leaves this app log (null: none) and prints what 54 prints. */
 function checkout(
 	bunOutput: string,
 	bunStatus = 0,
-	log: string[] = [compiled, extracted, ended],
+	log: string[] | null = [compiled, extracted, ended],
 ): string {
 	const dir = mkdtempSync(join(tmpdir(), "yen-host-build-"));
 	dirs.push(dir);
@@ -58,7 +59,7 @@ function checkout(
 	put(join(dir, "yen-app/engine.json"), "{}\n");
 	put(join(dir, "yen-app/engine-share.json"), "{}\n");
 	put(join(dir, "scripts/lib/host-app.sh"), readFileSync(LIBRARY, "utf8"));
-	put(join(dir, "app.log"), log.map((line) => `${line}\n`).join(""));
+	if (log) put(join(dir, "app.log"), log.map((l) => `${l}\n`).join(""));
 	mkdirSync(
 		join(
 			dir,
@@ -68,7 +69,7 @@ function checkout(
 	);
 	put(
 		join(dir, "bin/bun"),
-		`#!/bin/bash\necho "$*" > "${dir}/bun-called"\nprintf '%s' "${bunOutput.replace(/"/g, '\\"')}"\nmkdir -p "${dir}/work/logs"\ncp "${dir}/app.log" "${dir}/work/logs/ReleaseLocal-build.log"\nexit ${bunStatus}\n`,
+		`#!/bin/bash\necho "$*" > "${dir}/bun-called"\nprintf '%s' "${bunOutput.replace(/"/g, '\\"')}"\nmkdir -p "${dir}/work/logs"\n[ ! -f "${dir}/app.log" ] || cp "${dir}/app.log" "${dir}/work/logs/ReleaseLocal-build.log"\nexit ${bunStatus}\n`,
 		0o755,
 	);
 	return dir;
@@ -91,6 +92,32 @@ function buildHost(dir: string, option = "--clean") {
 /** The host step of the candidate build (86), as 86 writes it. */
 const buildCandidate = (dir: string) =>
 	bash(dir, hostScript(dir, join(dir, "work"), ["--clean"]));
+
+/** The build phase of build-release.sh, with the engine step stubbed. */
+function buildRelease(dir: string) {
+	const intents = "yen-terminal/overlays/macos/Sources/Features/App Intents";
+	for (const name of ["KeybindIntent", "GetTerminalDetailsIntent"])
+		put(
+			join(dir, intents, `${name}.swift`),
+			readFileSync(join(root, intents, `${name}.swift`), "utf8"),
+		);
+	mkdirSync(join(dir, "yen-terminal/ghostty"), { recursive: true });
+	mkdirSync(join(dir, "yen-terminal/customizations"), { recursive: true });
+	return bash(
+		dir,
+		`set -eo pipefail
+REPO_ROOT="$1" YEN_HOST_WORK="$1/work" SCRIPT_DIR="$1/yen-terminal/customizations"
+LOCAL_BUILD=false VERSION=2.000 VERSION_SEMVER=2.0.0
+source "$1/scripts/lib/host-app.sh"
+zip_notify() { :; }
+setup_zig_sdk_workaround() { :; }
+teardown_zig_sdk_workaround() { :; }
+yen_build_engine() { :; }
+cd "$1/yen-terminal"
+source "${join(root, "scripts/lib/build-release-phases/04-build.sh")}"
+echo NEXT_PHASE`,
+	);
+}
 
 const RECEIPTS =
 	"RAN|tracked-build|ReleaseLocal build files=900 marker=** BUILD SUCCEEDED ** errors=0 YEN=1/1\nRAN|tracked-build|unregistered bundles=1\nRAN|tracked-build|stamped host inputs files=1200 scratch=none\n";
@@ -141,13 +168,14 @@ describe("the host build", () => {
 	});
 });
 
-describe("the compiler warnings of the host build", () => {
-	test("a candidate build goes on after a warning that the gates do not name", () => {
+describe.each([
+	["86-candidate-root.ts", buildCandidate],
+	["build-release.sh", buildRelease],
+])("the compiler warnings of the host build in %s", (_caller, build) => {
+	test("the build goes on after a warning that the gates do not name", () => {
 		const other =
 			"/src/A.swift:1:2: warning: 'onChange' was deprecated in macOS 14.0";
-		const r = buildCandidate(
-			checkout(RECEIPTS, 0, [compiled, other, extracted, ended]),
-		);
+		const r = build(checkout(RECEIPTS, 0, [compiled, other, extracted, ended]));
 		expect(r.stdout).toContain("macOS concurrency diagnostics gate passed");
 		expect(r.stdout).toContain("App Intents build diagnostics gate passed");
 		expect(r.status, r.stderr).toBe(0);
@@ -166,8 +194,8 @@ describe("the compiler warnings of the host build", () => {
 			"App Intents build diagnostics",
 			"/src/macos/Sources/Features/App Intents/KeybindIntent.swift:3:4: warning: 'title' is deprecated",
 		],
-	])("one warning stops the candidate build: %s: %s", (gate, warning) => {
-		const r = buildCandidate(
+	])("one warning stops the build: %s: %s", (gate, warning) => {
+		const r = build(
 			checkout(RECEIPTS, 0, [compiled, warning, extracted, ended]),
 		);
 		expect(r.stdout).toContain(`    ${warning}\n`);
@@ -175,14 +203,13 @@ describe("the compiler warnings of the host build", () => {
 		expect(r.status).toBe(1);
 	});
 
-	const noEnd = "build log does not end in a finished build: ";
 	test.each([
-		["empty", [], "macOS concurrency", noEnd],
+		["empty", [], "macOS concurrency", NO_END],
 		[
 			"cut off before its end",
 			[compiled, extracted],
 			"macOS concurrency",
-			noEnd,
+			NO_END,
 		],
 		[
 			"without a compile step of the app",
@@ -197,7 +224,7 @@ describe("the compiler warnings of the host build", () => {
 			"build log shows no ExtractAppIntentsMetadata step of the app: ",
 		],
 	])("an app log that is %s stops the build", (_, log, gate, finding) => {
-		const r = buildCandidate(checkout(RECEIPTS, 0, log));
+		const r = build(checkout(RECEIPTS, 0, log));
 		expect(r.stdout).toContain(`    ${finding}`);
 		expect(r.stdout).toContain(`ERROR: ${gate} diagnostics gate failed`);
 		expect(r.status).toBe(1);
@@ -207,14 +234,23 @@ describe("the compiler warnings of the host build", () => {
 		const dir = checkout(RECEIPTS);
 		const metadata = `${dir}/work/dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources/Metadata.appintents`;
 		rmSync(metadata, { recursive: true });
-		const r = buildCandidate(dir);
+		const r = build(dir);
 		expect(r.stdout).toContain(
 			`    App Intents metadata bundle missing: ${metadata}\n`,
 		);
 		expect(r.status).toBe(1);
 	});
 
-	test("an incremental build that had nothing to compile goes on, and still needs its end", () => {
+	test("a build that left no app log stops", () => {
+		const r = build(checkout(RECEIPTS, 0, null));
+		expect(r.stderr).toContain("54-tracked-build.ts left no xcodebuild log");
+		expect(r.stdout).not.toContain("NEXT_PHASE");
+		expect(r.status).toBe(1);
+	});
+});
+
+describe("an incremental host build", () => {
+	test("goes on when it had nothing to compile, and still needs the end of its log", () => {
 		const dir = checkout(RECEIPTS, 0, [ended]);
 		const unchanged = buildHost(dir, "--incremental");
 		expect(unchanged.status, unchanged.stderr).toBe(0);
@@ -222,11 +258,11 @@ describe("the compiler warnings of the host build", () => {
 			"--incremental",
 		);
 		const empty = buildHost(checkout(RECEIPTS, 0, []), "--incremental");
-		expect(empty.stdout).toContain(noEnd);
+		expect(empty.stdout).toContain(NO_END);
 		expect(empty.status).toBe(1);
 	});
 
-	test("no candidate build asks for an incremental one", () => {
+	test("is never what 86 asks for", () => {
 		for (const rel of [
 			"scripts/rebuild/86-candidate-root.ts",
 			"scripts/rebuild/lib/candidate-root-build.ts",
