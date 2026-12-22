@@ -1,135 +1,56 @@
-import AppKit
-import Foundation
 import SwiftUI
 import Testing
 @testable import YEN
 
 @Suite(.serialized)
 struct ThemePreviewCacheTests {
-    @Test func previewCacheOnlyStoresOneEntryForRepeatedLoadsOfSamePath() throws {
-        try withCleanPreviewCache {
-            let path = try makeTempThemeFile(contents: """
-            background = #111111
-            foreground = #EEEEEE
-            cursor-color = #FF5100
-            """)
-            defer { try? FileManager.default.removeItem(atPath: path) }
+    private static let theme = "background = #101820\nforeground = #F8F9FA\ncursor-color = #FFB703\npalette = 1=#ff0000\n"
 
-            for _ in 0..<5 {
-                _ = ThemeInfo(name: "unit-repeat", path: path)
-            }
-
-            #expect(ThemeInfo._testPreviewCacheContains(path: path))
+    @Test func aThemeFileIsParsedAgainOnlyAfterItWasSaved() throws {
+        try withThemeFile(Self.theme) { path, save in
+            let first = ThemeInfo(name: "unit", path: path)
+            let rescanned = ThemeInfo(name: "unit", path: path)
+            #expect(rescanned == first)
             #expect(ThemeInfo._testPreviewParseCount(for: path) == 1)
-        }
-    }
 
-    @Test func themeInfoEqualityAndIdentityFollowTheFile() throws {
-        try withCleanPreviewCache {
-            let path = try makeTempThemeFile(contents: """
-            background = #101820
-            foreground = #F8F9FA
-            cursor-color = #FFB703
-            """)
-            defer { try? FileManager.default.removeItem(atPath: path) }
-
-            let first = ThemeInfo(name: "unit-identity", path: path)
-            let rescanned = ThemeInfo(name: "unit-identity", path: path)
-            // A second scan of an unchanged file is the same theme.
-            #expect(first == rescanned)
-            #expect(first.id == rescanned.id)
-
-            try rewriteThemeFile(
-                at: path,
-                contents: """
-                background = #F5E0DC
-                foreground = #F8F9FA
-                cursor-color = #FFB703
-                """,
-                modificationDate: Date(timeIntervalSinceNow: 5)
-            )
-
-            // A recolor keeps the identity, so a list row is updated in place,
-            // and breaks equality, so observers are told.
-            let recolored = ThemeInfo(name: "unit-identity", path: path)
-            #expect(recolored != first)
-            #expect(recolored.id == first.id)
-        }
-    }
-
-    @Test func themeInfoStaysEqualWhenTheFileIsSavedWithoutAColorChange() throws {
-        try withCleanPreviewCache {
-            let contents = """
-            background = #101820
-            foreground = #F8F9FA
-            cursor-color = #FFB703
-            palette = 1=#ff0000
-            """
-            let path = try makeTempThemeFile(contents: contents)
-            defer { try? FileManager.default.removeItem(atPath: path) }
-
-            let first = ThemeInfo(name: "unit-touched", path: path)
-            try rewriteThemeFile(at: path, contents: contents, modificationDate: Date(timeIntervalSinceNow: 5))
-            let resaved = ThemeInfo(name: "unit-touched", path: path)
-
-            // The file was parsed again, and the result draws the same, so no
-            // observer republishes.
+            // Saved with the same colors: it draws the same, so no observer republishes.
+            try save(Self.theme)
+            let resaved = ThemeInfo(name: "unit", path: path)
             #expect(ThemeInfo._testPreviewParseCount(for: path) == 2)
             #expect(resaved == first)
             #expect(resaved.hashValue == first.hashValue)
         }
     }
 
-    @Test func studioPaletteFollowsAnInPlaceRecolor() throws {
-        try withCleanPreviewCache {
-            let path = try makeTempThemeFile(contents: """
-            background = #101820
-            palette = 1=#ff0000
-            """)
-            defer { try? FileManager.default.removeItem(atPath: path) }
+    @Test func aRecolorKeepsTheIdentityAndBreaksEquality() throws {
+        try withThemeFile(Self.theme) { path, save in
+            let first = ThemeInfo(name: "unit", path: path)
+            let firstStudio = SettingsStudioTheme(theme: first)
+            #expect(rgb(firstStudio.palette[0]) == [255, 0, 0])
 
-            let first = SettingsStudioTheme(theme: ThemeInfo(name: "unit-palette", path: path))
-            #expect(rgb(first.palette[0]) == [255, 0, 0])
+            try save(Self.theme.replacingOccurrences(of: "#ff0000", with: "#00ff00"))
 
-            try rewriteThemeFile(
-                at: path,
-                contents: """
-                background = #101820
-                palette = 1=#00ff00
-                """,
-                modificationDate: Date(timeIntervalSinceNow: 5)
-            )
-
-            let second = SettingsStudioTheme(theme: ThemeInfo(name: "unit-palette", path: path))
-            #expect(rgb(second.palette[0]) == [0, 255, 0])
-            #expect(second != first)
+            // A list row is updated in place, and its observers are told.
+            let recolored = ThemeInfo(name: "unit", path: path)
+            #expect(recolored.id == first.id)
+            #expect(recolored != first)
+            let recoloredStudio = SettingsStudioTheme(theme: recolored)
+            #expect(rgb(recoloredStudio.palette[0]) == [0, 255, 0])
+            #expect(recoloredStudio != firstStudio)
         }
     }
 
-    private func rgb(_ color: Color) -> [Int] {
-        guard let resolved = NSColor(color).usingColorSpace(.sRGB) else { return [] }
-        return [resolved.redComponent, resolved.greenComponent, resolved.blueComponent]
-            .map { Int(($0 * 255).rounded()) }
-    }
-
-    private func withCleanPreviewCache(_ operation: () throws -> Void) rethrows {
-        ThemeInfo._testResetPreviewCache()
-        defer { ThemeInfo._testResetPreviewCache() }
-        try operation()
-    }
-
-    private func makeTempThemeFile(contents: String) throws -> String {
-        let path = "\(NSTemporaryDirectory())/theme-preview-cache-\(UUID().uuidString).yentheme"
-        try contents.write(toFile: path, atomically: true, encoding: .utf8)
-        return path
-    }
-
-    private func rewriteThemeFile(
-        at path: String,
-        contents: String,
-        modificationDate: Date
+    private func withThemeFile(
+        _ contents: String, _ operation: (_ path: String, _ save: @escaping (String) throws -> Void) throws -> Void
     ) throws {
-        try contents.write(toFile: path, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.modificationDate: modificationDate], ofItemAtPath: path)
+        let path = "\(NSTemporaryDirectory())/theme-preview-cache-\(UUID().uuidString)"
+        let save = { (contents: String) in try contents.write(toFile: path, atomically: true, encoding: .utf8) }
+        ThemeInfo._testResetPreviewCache()
+        defer {
+            ThemeInfo._testResetPreviewCache()
+            try? FileManager.default.removeItem(atPath: path)
+        }
+        try save(contents)
+        try operation(path, save)
     }
 }

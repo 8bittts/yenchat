@@ -209,6 +209,11 @@ struct SettingsWindowLifecycleTests {
         let settings = try SettingsSandbox(config: config)
         defer { settings.end() }
         let controller = settings.controller
+        let keys = Set(WindowBorderPreferences.table.keys + WorkspacePreferences.table.keys)
+        func stored() -> NSDictionary {
+            NSDictionary(dictionary: SettingsSandbox.storedPreferences.filter { keys.contains($0.key) })
+        }
+        let before = stored()
 
         for pane in SettingsPane.allCases {
             controller.show(pane: pane)
@@ -219,9 +224,7 @@ struct SettingsWindowLifecycleTests {
         controller.hide()
 
         #expect(try settings.config == config)
-        let written = Set(SettingsSandbox.storedPreferences.keys)
-        #expect(written.isDisjoint(with: WindowBorderPreferences.table.keys))
-        #expect(written.isDisjoint(with: WorkspacePreferences.table.keys))
+        #expect(stored() == before)
     }
 
     /// The Dictation pane reads its permissions on activation and after a

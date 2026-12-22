@@ -54,18 +54,16 @@ final class SettingsSandbox {
             UserDefaults.standard.removeObject(forKey: key)
         }
         SettingsController._testSetConfigPathOverride(configURL.path)
-        controller._testSetThemeCatalogPaths(
-            userThemesDirectory: themePaths.userThemesDirectory,
-            themesDirectory: themePaths.themesDirectory,
-            bundledThemeManifestPath: themePaths.bundledThemeManifestPath,
-            bundledThemeTagsPath: themePaths.bundledThemeTagsPath
-        )
+        forgetThemes()
+        controller.loadThemes()
         readAgain()
     }
 
     func end() {
         closeSettings()
         SettingsController._testSetConfigPathOverride(nil)
+        // A load still in flight ignores theme clicks in the next test; this one ends it.
+        controller.loadThemes()
         controller._testClearThemeCatalogPaths()
         controller.dictationLiveTranscriptPreviewEnabled = hostDictation.preview
         if controller.translateOnDictateEnabled != hostDictation.translates {
@@ -77,6 +75,7 @@ final class SettingsSandbox {
         controller.dictationSelectedInputDeviceIdentifier = hostDictation.microphone
         UserDefaults.standard.setPersistentDomain(hostPreferences, forName: Self.domain)
         readAgain()
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -118,6 +117,21 @@ final class SettingsSandbox {
         return url
     }
 
+    /// Puts the theme list back to its state at launch, when no folder was read.
+    func forgetThemes() {
+        controller._testSetThemeCatalogPaths(
+            userThemesDirectory: themePaths.userThemesDirectory,
+            themesDirectory: themePaths.themesDirectory,
+            bundledThemeManifestPath: themePaths.bundledThemeManifestPath,
+            bundledThemeTagsPath: themePaths.bundledThemeTagsPath
+        )
+    }
+
+    /// Makes every save fail, as a folder without write access does.
+    func lockFolder() throws {
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
+    }
+
     /// Runs the refresh that fills an open window.
     func waitForRefresh() {
         let deadline = Date().addingTimeInterval(10)
@@ -128,6 +142,7 @@ final class SettingsSandbox {
 
     /// Closes the window, and drops its frame, its pane and every waiting job.
     private func closeSettings() {
+        controller.flushPendingRealTimeConfigSyncForApplicationTermination()
         controller.hide()
         drainMainRunLoop()
         controller._testResetWindowState()
