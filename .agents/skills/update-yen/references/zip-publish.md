@@ -88,7 +88,7 @@ Then `git ls-remote origin "refs/tags/v<version>"` must print `<commit>`.
 
 Run these steps of the ordinary release, in this order:
 
-1. Step 7 of `zip-verify.md`: stage the release files (VF-03) and verify them.
+1. Step 7 of `zip-verify.md`, in the checkout that ran VF-05: stage the release files (VF-03) and verify them.
 2. Steps 8a and 8b of `zip-release.md`: write and generate the release notes. Never edit `version.json`: the app holds a copy, and `version.sig` signs it.
 3. Step 8c with RL-05 in the place of RL-04.
 4. Step 8d: the `v<version>: … [deploy]` commit. It holds only the files that Step 7a staged, the 2 release-notes files and the CSP hashes. The app record of Step 5 is already committed.
@@ -102,6 +102,7 @@ Keep `<files>` and `<release>` until RL-06 passes.
 
 - Before VF-05 uploads, nothing is public. Fix the cause and start again at Step P1.
 - After a network failure in VF-05, run VF-05 again with the same folder. When the image was already public, the script prints a `--publish` command, and that one works too.
+- When an upload was cut off, GitHub can hold a broken file, and the script prints the command that deletes it. Ask the operator before you run it, because it removes a public file.
 - Once the image is public, no other files can go out under this version: the script refuses them.
 - After VF-05 passed, repair a failed gate of Step P5 with a commit after which `09-signed-candidate.ts --check` still passes, and go on from the failed step. The tag stays on `<commit>`.
 - When only a change to the app can repair it, ask the operator. No installed YEN is offered this release until Step 10, and the repair ships as the next version.

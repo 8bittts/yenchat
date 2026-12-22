@@ -55,6 +55,10 @@ The script must exit 0. Any failure blocks the release.
 ## Step 7: Stage Release
 
 ### 7a. Stage Release Files
+
+Run it in the checkout that published.
+It compares the lengths in the feed with the image and the deltas in `public/stable`, and Git carries neither to another checkout.
+
 ```bash
 bash $HOME/Documents/yenchat/scripts/07-stage-release.sh
 ```
