@@ -75,6 +75,17 @@ describe("a group starts only", () => {
 	});
 });
 
+test("the group that needs the clipboard starts only in a virtual Mac, also when it is allowed", async () => {
+	const real = new FakeMac({}, AWAY);
+	await expect(runGroup("5d", real, nothing)).rejects.toThrow("virtual Mac");
+	expect(real.calls).not.toContain("savePrefs");
+	const guest = { ...AWAY, virtual: true };
+	const made = await runGroup("5d", new FakeMac({}, guest), nothing);
+	expect(made.end.problems).toEqual([]);
+	// The other groups do not ask for one.
+	expect(startRefusal(AWAY, [])).toBe("");
+});
+
 describe("whatever ends the steps", () => {
 	test("a clean run quits, reads the names, restores and compares", async () => {
 		const mac = new FakeMac();

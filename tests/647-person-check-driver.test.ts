@@ -9,6 +9,7 @@ import {
 	type PersonRun,
 	GROUPS as PLAN,
 	rowReasons,
+	runReasons,
 	SIDEBAR_OFF,
 } from "../scripts/rebuild/lib/person-checks";
 import {
@@ -23,9 +24,15 @@ import {
 	writeUsage,
 } from "../scripts/rebuild/lib/person-groups";
 import { HOST_STEPS } from "../scripts/rebuild/lib/person-groups-hosts";
-import { MACS, tailscaleStatus } from "../scripts/rebuild/lib/person-peer";
+import {
+	MACS,
+	Peer,
+	tailscaleStatus,
+} from "../scripts/rebuild/lib/person-peer";
 import { Notes } from "../scripts/rebuild/lib/person-run";
+import { procInfo } from "../scripts/rebuild/lib/run-guard-proc";
 import { lintScript } from "../scripts/rebuild/lib/run-guard-script";
+import { readWindowFacts } from "../scripts/rebuild/lib/window-checks";
 
 // The driver of the person checks acts on the operator's Mac
 // (`_docs/16-rebuild.md` → Person checks). These cases hold its sources to the
@@ -88,11 +95,38 @@ describe("the driver acts only on the copy", () => {
 			.map(([, text]) => text)
 			.join("\n");
 		expect(others).not.toMatch(/osascript|"\/usr\/bin\/open"/);
-		// The stand-in ends only its own sshd.
-		expect(others.match(/process\.kill\(/g)).toHaveLength(1);
-		expect(code["scripts/rebuild/lib/person-peer.ts"]).toContain(
-			"for (const pid of [sshd, ...links, ...own])",
+		// Every other process ends through the driver, which knows it again first.
+		expect(others.match(/process\.kill\(/g)).toBeNull();
+	});
+
+	test("a line of AppleScript is refused while another copy of the same app runs", () => {
+		const copy = {
+			pid: 7,
+			bundle: "/private/tmp/none/YENVerify.app",
+			build: { process: "yenverify" },
+			target: {},
+			status: () => ({}),
+			running: () => [7, 8],
+		};
+		const close = () => Copy.prototype.tell.call(copy, "close window 1");
+		expect(close).toThrow("PATH-TELL");
+	});
+
+	test("a copy that ended by itself did not quit", async () => {
+		const copy = { pid: 7, target: {}, running: () => [] };
+		const stopped_by = await Copy.prototype.quit.call(copy);
+		const end = { stopped_by, problems: [] };
+		const run = { commit: "", end } as unknown as PersonRun;
+		expect(runReasons("1", run, readWindowFacts(ROOT))).toContain(
+			`the copy ended by ${stopped_by}`,
 		);
+	});
+
+	test("ssh and scp of the test itself never write to the operator's known hosts", () => {
+		const calls = all.match(/\("\/usr\/bin\/(?:ssh|scp)", \[[^\]]*/g) ?? [];
+		expect(calls).toHaveLength(3);
+		for (const call of calls) expect(call).toContain("...QUIET");
+		expect(all).toMatch(/QUIET = \[[^\]]*"UpdateHostKeys=no"/);
 	});
 
 	test("the operator's ssh files are read for the comparison and never named elsewhere", () => {
@@ -316,6 +350,32 @@ test("the usage of today is 1,500 tokens of 2 tools", () => {
 	).toBe(1500);
 	expect(claude.timestamp).toBe("2026-12-22T10:00:00.000Z");
 });
+
+test("the end of a group stops its sshd, which has another name by then", async () => {
+	const home = mkdtempSync(join(scratch, "peer-"));
+	const own: unknown[] = [];
+	const copy = {
+		home,
+		bundle: "/private/tmp/none/YENVerify.app",
+		own,
+		build: { domain: "none" },
+		ssh: new Map(),
+		guard: null,
+		keep: (pid: number) => Copy.prototype.keep.call(copy, pid),
+	};
+	const peer = new Peer(copy as unknown as Copy);
+	await peer.make("loop");
+	await peer.up();
+	const [{ pid }] = own as [{ pid: number }];
+	try {
+		expect(procInfo(pid)?.executable).toEndWith("/sshd");
+		// Its fixture stays: only the processes of the run are looked at here.
+		Copy.prototype.end.call({ ...copy, home: "", bundle: "" });
+		expect(procInfo(pid)).toBeNull();
+	} finally {
+		if (procInfo(pid)) process.kill(pid, "SIGTERM");
+	}
+}, 30_000);
 
 /** 2 displays by the names that the app stores; no real display has them. */
 const MAIN = "00000000-0000-4000-8000-000000000001";
