@@ -95,6 +95,30 @@ struct TabSidebarMetadataTests {
         #expect(TabSidebarController.testingMetadataCacheBuildCount > beforeExpiry)
     }
 
+    @Test func aGitReadingIsAnnouncedOnlyWhenItChangesTheRow() async throws {
+        let directory = "/repo-\(UUID().uuidString)"
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        let probe = SidebarSnapshotProbe(repeats: 2)
+        let git = TabSidebarGitContextCache(now: { clock }, resolve: { await probe.resolve($0) })
+        var announced = 0
+        let observer = NotificationCenter.default.addObserver(forName: .yenTabSidebarGitContextDidChange, object: nil, queue: nil) {
+            if $0.object as? String == directory { announced += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        func read(_ calls: Int) async throws {
+            _ = git.snapshot(forTrustedDirectory: directory)
+            while await probe.calls < calls { await Task.yield() }
+            try await Task.sleep(for: .milliseconds(20))
+            clock = clock.addingTimeInterval(16)
+        }
+        try await read(1)
+        #expect(announced == 1)
+        try await read(2)
+        #expect(announced == 1)
+        try await read(3)
+        #expect(announced == 2)
+    }
+
     @Test func entryBuiltOnALaterClockDoesNotOutliveAnEarlierReferenceDate() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled], backing: .buffered, defer: false)
@@ -273,8 +297,11 @@ private actor SidebarGitFixture: GitDrawerCommandRunning {
 
 private actor SidebarSnapshotProbe {
     private(set) var calls = 0
+    /// How many readings name one branch before the next.
+    private let repeats: Int
+    init(repeats: Int = 1) { self.repeats = repeats }
     func resolve(_ directory: String) -> TabSidebarGitSnapshot {
         calls += 1
-        return TabSidebarGitSnapshot(branch: "branch-\(calls)", dirty: false, ahead: 0, behind: 0)
+        return TabSidebarGitSnapshot(branch: "branch-\((calls + repeats - 1) / repeats)", dirty: false, ahead: 0, behind: 0)
     }
 }
