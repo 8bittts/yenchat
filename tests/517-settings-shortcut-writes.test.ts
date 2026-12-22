@@ -64,6 +64,12 @@ try MainActor.assumeIsolated {
             let line = step.dropFirst("outside ".count)
             let contents = try ManagedConfigFile.read(host.keybindConfigPath) ?? ""
             try ManagedConfigFile.write(contents + "\\n" + line, to: host.keybindConfigPath)
+        case "edit":
+            let change = step.dropFirst("edit ".count).components(separatedBy: " -> ")
+            let contents = try ManagedConfigFile.read(host.keybindConfigPath)!
+            guard contents.contains(change[0]) else { fatalError(step) }
+            try ManagedConfigFile.write(
+                contents.replacingOccurrences(of: change[0], with: change[1]), to: host.keybindConfigPath)
         default: fatalError(step)
         }
     }
@@ -287,6 +293,68 @@ describe("a Settings write and the shortcut lines", () => {
 			expect(triggers(saved, "new_split:right"), saved).toEqual(["super+t"]);
 			expect(triggers(saved, "new_tab"), saved).toEqual(["super+d"]);
 		}
+	});
+
+	describe("a remap edited by hand while Settings is open", () => {
+		const remap = "keybind = super+t=unbind\nkeybind = super+y=new_tab";
+		const other = ["record new_window super+u", "save"];
+
+		test("keeps its new keys when another shortcut changes", () => {
+			const edit = "edit super+y=new_tab -> super+k=new_tab";
+			const saved = drive(remap, "open", edit, ...other);
+			expect(triggers(saved, "new_tab"), saved).toEqual(["super+k"]);
+			expect(triggers(saved, "new_window")).toEqual(["super+u"]);
+			expect(
+				triggers(
+					drive(
+						remap,
+						"open",
+						edit,
+						...other,
+						"record close_tab:this super+j",
+						"save",
+					),
+					"new_tab",
+				),
+			).toEqual(["super+k"]);
+		});
+
+		test("stays removed when another shortcut changes", () => {
+			const saved = drive(remap, "open", `edit ${remap} -> # none`, ...other);
+			expect(triggers(saved, "new_tab"), saved).toEqual(["super+t"]);
+		});
+
+		test("moved off a number, does not unbind that number again", () => {
+			const saved = drive(
+				"",
+				"open",
+				"record new_tab super+5",
+				"save",
+				"edit super+5=new_tab -> super+k=new_tab",
+				"edit \nkeybind = super+digit_5=unbind -> ",
+				...other,
+			);
+			expect(triggers(saved, "new_tab"), saved).toEqual(["super+k"]);
+			expect(triggers(saved, "goto_tab:5"), saved).toContain("super+<digit_5>");
+		});
+	});
+
+	test("every hand-written shortcut of a remapped action survives another change", () => {
+		const lines = [
+			"keybind = super+t=unbind",
+			"keybind = super+y=new_tab",
+			"keybind = super+k=new_tab",
+			"keybind = ctrl+a>c=new_tab",
+		];
+		const saved = drive(
+			lines.join("\n"),
+			"open",
+			"record new_window super+u",
+			"save",
+		);
+		for (const line of lines) expect(saved.split("\n")).toContain(line);
+		expect(triggers(saved, "new_tab"), saved).toContain("super+y");
+		expect(triggers(saved, "new_tab"), saved).toContain("super+k");
 	});
 
 	test("resetting one of two swapped shortcuts keeps the other", () => {
