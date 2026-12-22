@@ -215,7 +215,6 @@ Source code: https://github.com/8bittts/yenchat
 This site contains documentation for a terminal emulator application.
 The documentation at https://yen.chat/#guide provides comprehensive technical reference including:
 - Installation instructions
-- Whitepaper PDF at /whitepaper.pdf is historical v1.000 context; https://yen.chat/#guide is the current product reference
 - Settings panel configuration (themes, fonts, cursor, background opacity, split layouts, dictation)
 - Speech-to-text setup and troubleshooting
 - Keyboard shortcuts and keybinding customization (Settings > Shortcuts, with conflict detection)

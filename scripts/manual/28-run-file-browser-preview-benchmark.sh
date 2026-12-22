@@ -22,7 +22,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 ARCHIVE_ENTRIES="${ARCHIVE_ENTRIES:-3000}"
 MAX_DIMENSION="${MAX_DIMENSION:-2000}"
-PDF_FIXTURE="${PDF_FIXTURE:-$REPO_ROOT/public/whitepaper.pdf}"
+PDF_FIXTURE="${PDF_FIXTURE:-$REPO_ROOT/public/bitcoin.pdf}"
 VIDEO_FIXTURE="${VIDEO_FIXTURE:-$REPO_ROOT/public/doc-images/yen-9-customize.mp4}"
 SVG_FIXTURE_COMPLEX="${SVG_FIXTURE_COMPLEX:-$REPO_ROOT/yen-svgthumb/fixtures/technical-network-diagram.svg}"
 SVG_FIXTURE_LARGE="${SVG_FIXTURE_LARGE:-$REPO_ROOT/yen-svgthumb/fixtures/huge-canvas.svg}"

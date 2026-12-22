@@ -209,6 +209,7 @@ describe("Production: Native browser public surface", () => {
 			"/alternatives/warp",
 			"/use-cases",
 			"/use-cases/terminal-with-native-browser-preview",
+			"/whitepaper.pdf",
 		]) {
 			const response = await fetch(new URL(`${path}?ref=bookmark`, PROD_URL), {
 				redirect: "manual",
