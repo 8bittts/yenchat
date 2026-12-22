@@ -454,6 +454,7 @@ Every guest run takes the same arguments, written `<guest arguments>` in this do
 - A record of another candidate than `signed.json` names does not count, so every candidate record is run again after a new signed build.
 - Each family has a control that breaks its facts on purpose, and a control that passes is a finding.
 - A record holds no host name, user name, home path, address or password, and its generator refuses one that does.
+  `119` replaces those that its test names quote, because the tests make them up.
 - A loaded host slows a guest, so repeat a failed run on a quiet host before you believe it.
 
 `28-guest-run.ts` is the plain run: it installs one app from a verified DMG, or a `54` build with `--built`, launches it on a fixture home, and records the files, keys, processes, sockets and windows it left.
@@ -463,6 +464,26 @@ Every guest run takes the same arguments, written `<guest arguments>` in this do
 bun scripts/rebuild/28-guest-run.ts <guest arguments> --run-id <id> --fixture fresh|current --sessions on|off
 bun scripts/rebuild/28-guest-run.ts <guest arguments> --run-id <id> --probe <name> [--built <54 work folder>]
 ```
+
+### One command for every guest record
+
+`123-guest-queue.ts` runs every step that a new signed candidate needs, in order, then judges the records and writes their rows.
+
+```bash
+nohup caffeinate -i -s bun scripts/rebuild/123-guest-queue.ts <guest arguments> --tar <dir>/YEN-signed.tar --verify <YENVerify.app> --release <YEN.app> > <dir>/queue.log 2>&1 &
+bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
+```
+
+- The order is `99`, `104`, `105`, `106`, `13`, `102`, `101`, `119`, `100`, `103`, then the judges; the run tables of the generators give the runs.
+- `--release` is the unpacked signed copy, which `101` needs beside the verify copy.
+- It refuses to start, before any ssh, when the tar is not the one in the committed `signed.json`, this tree's host inputs have changed, or a copy is of another commit.
+- Before each guest run it waits for 2 load readings in a row under 8, a minute apart, and stops after an hour without them.
+- A step is done when its generator exits 0, prints its receipt with the clone deleted and no findings, and leaves a new record that names the candidate.
+- At the first failing step it stops with that step's own words; run the same command again to go on from there.
+- The judges run again every time, because each depends on all the records.
+- To end it early, make a file named `stop` in the work folder; it finishes the step that runs.
+- After a run was killed, delete the clone it left on the guest's host, because the next run refuses a clone that exists.
+- When `se-cli-contracts` and its control have records, remove both from `AWAITING` in `lib/guest-sessions-plan.ts`, or `tests/320` fails.
 
 ### Session survival in the guest
 

@@ -240,7 +240,8 @@ class Replay implements Steps {
 const sameList = (a: string[], b: string[]) => a.join(",") === b.join(",");
 const sameSet = (a: string[], b: string[]) =>
 	sameList([...a].sort(), [...b].sort());
-const usesCandidate = (plan: SessionPlan) =>
+/** Whether a run starts or relaunches the candidate, so its record names it. */
+export const usesCandidate = (plan: SessionPlan) =>
 	[plan.start, ...plan.relaunches.map((r) => r.to)].includes("candidate");
 
 const sameFields = <T extends object>(got: T | null, want: T): boolean =>

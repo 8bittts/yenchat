@@ -205,11 +205,10 @@ function queue(name: string, says: Record<string, Say> = {}) {
 		three: good("three"),
 		local: { record: `{"tar":"${TAR}"}`, out: "RAN|stand-in|local findings=0" },
 		judge: { out: "RAN|stand-in|records=4 findings=0" },
-		...says,
 	};
 	const put = (next: Record<string, Say>) =>
 		writeFileSync(join(root, "says.json"), JSON.stringify(next));
-	put(all);
+	put({ ...all, ...says });
 	const step = (id: string, where: "guest" | "local"): QueueStep => ({
 		id,
 		argv: ["stand-in.ts", id],
@@ -339,7 +338,9 @@ describe("a queue run", () => {
 		const steps = q.run.steps.map((s) =>
 			s.record ? { ...s, names: other } : s,
 		);
-		expect(runQueue({ ...q.run, tar_sha256: other, steps })).toBe(0);
+		const next = { ...q.run, tar_sha256: other, steps };
+		expect(statusLines(next).at(-1)).toBe("done=0 failed=0 waiting=5 of 5");
+		expect(runQueue(next)).toBe(0);
 		expect(q.calls()).toHaveLength(5);
 	});
 
