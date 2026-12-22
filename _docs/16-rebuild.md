@@ -242,13 +242,14 @@ The ticket of an unused image does no harm: it names that image's digest alone.
 
 `tests/245`, `253` and `256` judge the committed records in the tree that `lib/record-tree.ts` gives them.
 
-- Until the candidate's version is public, that is this tree, so any change to a host input after the build fails them.
-  The version is not public while `public/stable/version.json` names it with an empty `sha256`.
-- After the release, or after a bump to another version, it is a scratch checkout of the commit that holds the records.
-  The commit that `root.json` names must then exist and hold the host inputs that `root.json` names, so a changed record still fails.
+- Until a commit releases the candidate's version, that is this tree, so any change to a host input after the build fails them.
+  A commit releases a version when `public/stable/version.json` names it with a `sha256`.
+- After that commit, it is a scratch checkout of the commit that holds the records.
+  The commit that `root.json` names and the release commit must both hold the host inputs that `root.json` names.
+  A changed record still fails, and so does a release from another tree.
 - `08`, `09` and `100` with `--check`, and `09 --shipped`, always judge this tree.
   They prove the build that a release publishes.
-  The tests cannot tell that a bumped version needs new records.
+  After a release, only they can tell that a later candidate version still has the old records.
 
 #### Candidate gates
 

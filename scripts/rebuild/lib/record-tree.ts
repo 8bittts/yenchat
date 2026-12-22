@@ -1,10 +1,11 @@
 // The tree that a candidate record is judged against
 // (`_docs/16-rebuild.md` → Records of a released candidate).
 //
-// Until the candidate's version is public, a record must be of this tree: a
-// change after the build makes it worthless. After the release the app goes on
-// changing, so the record is judged in the tree that it was committed with,
-// and the commit it names must hold the host inputs it names.
+// Until a commit releases the candidate's version, a record must be of this
+// tree: a change after the build makes it worthless. After the release the app
+// goes on changing, so the record is judged in the tree that it was committed
+// with. The commit it names and the release commit must both hold the host
+// inputs it names.
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -33,11 +34,27 @@ interface Release {
 	sha256: string;
 }
 
+const releaseAt = (root: string, commit: string) =>
+	JSON.parse(git(root, ["show", `${commit}:${VERSION_FILE}`])) as Release;
+
+/** The first commit after the build that gives its version a public image. */
+function releaseCommit(root: string, built: string): string | undefined {
+	const { version } = releaseAt(root, built);
+	const range = ["--reverse", "--format=%H", `${built}..HEAD`];
+	return git(root, ["log", ...range, "--", VERSION_FILE])
+		.split("\n")
+		.filter(Boolean)
+		.find((commit) => {
+			const at = releaseAt(root, commit);
+			return at.version === version && at.sha256 !== "";
+		});
+}
+
 /**
- * The tree to judge these record files in. It is `root` itself while the
- * candidate waits for its release, and else a scratch checkout that holds the
- * record files as `root` has them. Throws when the commit that the receipt
- * names is absent or has other host inputs.
+ * The tree to judge these record files in. It is `root` itself until a commit
+ * releases the candidate, and else a scratch checkout that holds the record
+ * files as `root` has them. Throws when the commit that the receipt names is
+ * absent, or when that commit or the release has other host inputs.
  */
 export function recordTree(
 	root: string,
@@ -46,24 +63,20 @@ export function recordTree(
 	const receipt = JSON.parse(
 		readFileSync(join(root, CANDIDATE_RECEIPT), "utf8"),
 	) as { commit: string; host_inputs: HostInputs };
-	const now = JSON.parse(
-		readFileSync(join(root, VERSION_FILE), "utf8"),
-	) as Release;
-	const built = JSON.parse(
-		git(root, ["show", `${receipt.commit}:${VERSION_FILE}`]),
-	) as Release;
-	if (now.sha256 === "" && now.version === built.version)
-		return { root, [Symbol.dispose]: () => undefined };
+	const released = releaseCommit(root, receipt.commit);
+	if (!released) return { root, [Symbol.dispose]: () => undefined };
 
 	const dir = mkdtempSync(join(tmpdir(), "yen-record-tree-"));
 	const dispose = () => rmSync(dir, { recursive: true, force: true });
 	try {
 		git(root, ["clone", "--shared", "--no-checkout", "--quiet", root, dir]);
-		git(dir, ["checkout", "--quiet", "--detach", receipt.commit]);
-		if (hostInputs(dir).sha256 !== receipt.host_inputs.sha256)
-			throw new Error(
-				`commit ${receipt.commit} has other host inputs than ${CANDIDATE_RECEIPT} names`,
-			);
+		for (const commit of [receipt.commit, released]) {
+			git(dir, ["checkout", "--quiet", "--detach", commit]);
+			if (hostInputs(dir).sha256 !== receipt.host_inputs.sha256)
+				throw new Error(
+					`commit ${commit} has other host inputs than ${CANDIDATE_RECEIPT} names`,
+				);
+		}
 		const paths = [...new Set([CANDIDATE_RECEIPT, ...records])];
 		const committed = git(root, ["log", "-1", "--format=%H", "--", ...paths]);
 		git(dir, ["checkout", "--quiet", "--detach", committed]);
