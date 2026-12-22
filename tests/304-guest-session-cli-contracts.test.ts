@@ -20,13 +20,11 @@ import {
 	cliContractsBody,
 	cliContractsScript,
 	terminalCommands,
-	wrapperSet,
 } from "../scripts/rebuild/lib/guest-sessions-cli";
 import {
 	ECA_FILE,
 	ECA_JUDGES,
 	ECA_REMARKS,
-	ECA_WAITS,
 	ecaFindings,
 	ecaText,
 } from "../scripts/rebuild/lib/guest-sessions-eca";
@@ -52,16 +50,18 @@ import {
 	CLI_FACTS,
 	CLI_JOINT_ROWS,
 	CLI_PRIVACY_ROWS,
-	CLI_WRAPPERS,
 	CODED,
 	CONTROL_FAILS,
 	FAMILY_FACTS,
+	INIT_WRAPPERS,
 	SESSION_RUNS,
 	SESSIONS_DIR,
 	type SessionPlan,
+	SHELL_FUNCTIONS,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
 import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { CliBundle } from "./fixtures/cli-bundle";
+import { installShellIntegration } from "./fixtures/engine-shell";
 import { simulatedRecord } from "./fixtures/session-case-sim";
 import { copyPins } from "./fixtures/signed-copy";
 
@@ -107,6 +107,16 @@ const expectOf = (fact: string, label: string) =>
 
 type Change = (r: SessionCaseRecord) => void;
 
+/** The candidate commit a committed record names, or `none` when there is no such record. */
+function commitIn(path: string): string {
+	if (!existsSync(join(ROOT, path))) return "none";
+	const record = JSON.parse(readFileSync(join(ROOT, path), "utf8")) as {
+		source?: { commit: string };
+		apps?: { candidate?: { commit?: string } };
+	};
+	return String(record.source?.commit ?? record.apps?.candidate?.commit);
+}
+
 describe("the CLI contract runs", () => {
 	test("run the candidate and a control of it, with no pane and no relaunch", () => {
 		expect(planOf(RUN)).toMatchObject({
@@ -126,14 +136,12 @@ describe("the CLI contract runs", () => {
 		}
 	});
 
-	test("have their committed records and no longer await one", () => {
-		for (const run of [RUN, CONTROL]) {
+	test("have their committed records, or await a run of the new signed candidate", () => {
+		for (const run of [RUN, CONTROL])
 			expect([
 				run,
 				existsSync(join(ROOT, SESSIONS_DIR, `${run}.json`)),
-			]).toEqual([run, true]);
-			expect(Object.keys(AWAITING)).not.toContain(run);
-		}
+			]).toEqual([run, !(run in AWAITING)]);
 	});
 
 	// A row passes only when its fact holds and its records stand, and is
@@ -153,17 +161,8 @@ describe("the CLI contract runs", () => {
 			!notStanding.has(CONTROL);
 		// The shared row also needs the session-directory run's half: its fact,
 		// both of its records standing, and the same candidate as the CLI record.
-		const json = (path: string) =>
-			JSON.parse(readFileSync(join(ROOT, path), "utf8")) as {
-				source?: { commit: string };
-				apps?: { candidate?: { commit?: string } };
-			};
-		const commit = String(
-			json("rebuild/build/candidate/signed.json").source?.commit,
-		).slice(0, 7);
-		const cliCommit = String(
-			json(`${SESSIONS_DIR}/${RUN}.json`).apps?.candidate?.commit,
-		);
+		const commit = commitIn("rebuild/build/candidate/signed.json").slice(0, 7);
+		const cliCommit = commitIn(`${SESSIONS_DIR}/${RUN}.json`);
 		const sd = readSessionDirRecords(ROOT);
 		const sdOf = (run: string) => sd.find((r) => r.id === run);
 		const sdHalf = () => {
@@ -181,18 +180,12 @@ describe("the CLI contract runs", () => {
 			);
 		};
 		const passing: string[] = [];
-		// The records hold one fact of the removed browser, whose row is deleted.
-		const rowless = "web-fail-closed";
-		expect(rows.some((r) => r.id === `ECA-${rowless}`)).toBe(false);
-		for (const fact of FAMILY_FACTS.cli.filter((f) => f !== rowless)) {
+		for (const fact of FAMILY_FACTS.cli) {
 			const id =
 				CLI_PRIVACY_ROWS[fact] ?? CLI_JOINT_ROWS[fact] ?? `ECA-${fact}`;
 			const row = rows.find((r) => r.id === id);
 			expect([fact, row?.check]).toEqual([fact, "automated"]);
-			const pass =
-				!(id in ECA_WAITS) &&
-				cliHalf(fact) &&
-				(!(fact in CLI_JOINT_ROWS) || sdHalf());
+			const pass = cliHalf(fact) && (!(fact in CLI_JOINT_ROWS) || sdHalf());
 			if (pass) passing.push(id);
 			expect([id, row?.status]).toEqual([id, pass ? "pass" : "pending"]);
 		}
@@ -201,15 +194,17 @@ describe("the CLI contract runs", () => {
 			expect(passing.length).toBeGreaterThan(0);
 	});
 
-	test("take the wrapper names from the CLI universe, not from the CLI", () => {
-		const universe = rowsOf("entry-cli.jsonl")
-			.map((r) => String(r.id))
-			.filter((id) => id.startsWith("ECL-init.wrapper."))
-			.map((id) => id.replace("ECL-init.wrapper.", ""))
-			.sort();
-		expect([...CLI_WRAPPERS].sort() as string[]).toEqual(universe);
-		expect(expectOf("init-zsh", "init-zsh.wrappers")).toBe(
-			String(universe.length),
+	test("take the shell's functions from the commands doc, not from the shell files", () => {
+		const doc = readFileSync(join(ROOT, "_docs/12-commands.md"), "utf8");
+		expect(doc).toContain(
+			`YEN shells define two functions, ${[...SHELL_FUNCTIONS]
+				.reverse()
+				.map((n) => `\`${n}\``)
+				.join(" and ")}, and no other name`,
+		);
+		// `y` changes the folder of the shell that runs it, so `yen init` prints none.
+		expect(INIT_WRAPPERS.map(String)).toEqual(
+			SHELL_FUNCTIONS.filter((n) => n !== "y"),
 		);
 	});
 
@@ -241,7 +236,6 @@ describe("the CLI contract runs", () => {
 		expect(expectOf("init-fish", "tcsh.exit")).toBe("1");
 		expect(expectOf("wrapper-browse", "zsh-unset.exit")).toBe("127");
 		expect(expectOf("wrapper-browse", "bash-unset.exit")).toBe("127");
-		expect(expectOf("macos-floor", "floor.exit")).toBe("1");
 		expect(expectOf("unknown-command", "unknown.exit")).toBe("1");
 		expect(expectOf("config-guidance", "config.forms")).toBe("6");
 		expect(expectOf("config-guidance", "config-bogus.exit")).toBe("1");
@@ -256,17 +250,6 @@ describe("the CLI contract runs", () => {
 		expect(expectOf("pane-clear-and-usage", "pane-mixed.exit")).toBe("2");
 		expect(expectOf("pane-clear-and-usage", "pane-unknown.exit")).toBe("2");
 		expect(expectOf("pane-clear-and-usage", "pane-help.exit")).toBe("0");
-	});
-
-	test("count the bios, lazygit and browse cases from the rows and test 258", () => {
-		// 258: six config and structure forms; thirteen logo-source flags, each bare and with `=value`.
-		expect(expectOf("bios-logo", "bios-layout.forms")).toBe("6");
-		expect(expectOf("bios-logo-passthrough", "bios-pass.exact")).toBe("26");
-		expect(expectOf("yengit-launch", "yengit-refused.exit")).toBe("1");
-		expect(expectOf("yengit-launch", "yengit-fallback.exit")).toBe("0");
-		// `yen browse`, `yen files` and `yen fm`.
-		expect(expectOf("browse-without-integration", "browse.routes")).toBe("3");
-		expect(CLI_TEXT.lazygitMissing).toBe("lazygit is not available.");
 	});
 
 	test("hold every fact on a record that keeps the contract", () => {
@@ -466,8 +449,6 @@ describe("the CLI contract script against the checkout's CLI", () => {
 	const runBody = (control: boolean) => {
 		const app = new CliBundle();
 		bundles.push(app);
-		app.script(join(app.resources, "bin/fastfetch"), 'echo "fastfetch 2.0"');
-		app.script(join(app.resources, "bin/btop"), 'echo "btop 1.4"');
 		// The browse launcher, with a stand-in for the file browser it starts.
 		cpSync(
 			join(ROOT, "yen-terminal/customizations/bin/browse"),
@@ -477,23 +458,8 @@ describe("the CLI contract script against the checkout's CLI", () => {
 		// The bundled zmx the session commands look for; the directory-mode
 		// checks run the digest-named stub each session record names.
 		app.script(join(app.resources, "bin/zmx"), "exit 0");
-		// The bundle names its executable, as the installed app does, so the
-		// web commands look for that process; none runs.
-		app.infoPlist({ CFBundleExecutable: "yen" });
-		app.script(join(app.contents, "MacOS/yen"), "exit 0");
 		mkdirSync(join(app.resources, "yazi-config"), { recursive: true });
-		const shells = join(app.resources, "yen/shell-integration");
-		mkdirSync(join(shells, "zsh"), { recursive: true });
-		mkdirSync(join(shells, "bash"), { recursive: true });
-		const overlay = join(ROOT, "yen-terminal/customizations/shell-integration");
-		cpSync(
-			join(overlay, "zsh/yen-integration.zsh"),
-			join(shells, "zsh/yen-integration"),
-		);
-		cpSync(
-			join(overlay, "bash/yen-integration.bash"),
-			join(shells, "bash/yen.bash"),
-		);
+		installShellIntegration(join(app.resources, "yen/shell-integration"));
 		const defaults = app.script(
 			join(app.root, "stub-defaults"),
 			[
@@ -512,11 +478,6 @@ describe("the CLI contract script against the checkout's CLI", () => {
 				app: join(app.root, "YEN.app"),
 				dir: join(app.root, "run"),
 				defaults,
-				// A name no app hears, so the sentinel reaches no app on this Mac.
-				// A distributed notification reaches every process of the user, so
-				// the name is this run's own: two checkouts running this file at
-				// once each heard the other's sentinel and counted 2.
-				web: `com.yenchat.yen.webCommand.desk-test-${process.pid}-${control ? "control" : "contract"}`,
 			},
 			COMMANDS,
 		);
@@ -593,7 +554,7 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		),
 	];
 
-	test("names exactly the 25 rows of the CLI facts that are not privacy or shared facts, each by its fact and the control", () => {
+	test("names the rows of the CLI facts that are not privacy or shared facts, each by its fact and the control", () => {
 		expect(ECA_FILE).toBe(ECA_PATH);
 		expect(Object.keys(ECA_JUDGES).sort()).toEqual(
 			Object.keys(CLI_FACTS)
@@ -601,19 +562,7 @@ describe("the ECA judge table of the CLI contract runs", () => {
 				.map((f) => `ECA-${f}`)
 				.sort(),
 		);
-		expect(Object.keys(ECA_JUDGES)).toHaveLength(25);
-		expect(Object.keys(ECA_WAITS)).toEqual(["ECA-init-wrapper-set"]);
 		for (const [id, j] of Object.entries(ECA_JUDGES)) {
-			if (id in ECA_WAITS) {
-				expect(j).toEqual({
-					by: [],
-					waits: {
-						for: "the candidate build that carries 2.000",
-						reason: expect.stringContaining("ide-removal"),
-					},
-				});
-				continue;
-			}
 			expect(j.by).toEqual([
 				{ run: RUN, facts: [id.replace(/^ECA-/, "")] },
 				{ run: CONTROL, facts: [] },
@@ -666,18 +615,18 @@ describe("the ECA judge table of the CLI contract runs", () => {
 
 	test("keeps a row pending, never fail, when its fact fails", () => {
 		const scfRows = allHold().map((r) =>
-			r.run === RUN && r.fact === "macos-floor"
-				? { ...r, result: "fails", observed: "macos-floor.exit 0" }
+			r.run === RUN && r.fact === "unknown-command"
+				? { ...r, result: "fails", observed: "unknown.exit 0" }
 				: r,
 		);
 		const got = essJudgment(
-			ECA_JUDGES["ECA-macos-floor"] as EssJudge,
+			ECA_JUDGES["ECA-unknown-command"] as EssJudge,
 			scfRows,
 			new Map(),
 		);
 		expect(got.status).toBe("pending");
 		expect(got.notes).toBe(
-			`Pending: ${RUN} cli.run.macos-floor fails (macos-floor.exit 0); a fail goes to the lead before it reaches this row.`,
+			`Pending: ${RUN} cli.run.unknown-command fails (unknown.exit 0); a fail goes to the lead before it reaches this row.`,
 		);
 	});
 
@@ -691,7 +640,7 @@ describe("the ECA judge table of the CLI contract runs", () => {
 		expect(got.notes).toContain(`${RUN} awaits its first record`);
 	});
 
-	test("changes only the 25 rows, and only their outcome fields", () => {
+	test("changes only the rows of the table, and only their outcome fields", () => {
 		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
 		const before = new Map(ecaRows().map((r) => [r.id, r]));
 		for (const line of ecaText(text, allHold(), new Map()).trim().split("\n")) {
@@ -726,164 +675,63 @@ describe("the ECA judge table of the CLI contract runs", () => {
 	});
 });
 
-// Ruling Q2: the wrapper rows state what the 1.313 integration does, which
-// the candidate keeps: each wrapper passes its own name to the YEN CLI, the
-// CLI routes the alias, and the in-app set adds yenide and yenwhy by name.
-// The CLI contract run judges them with four more facts.
-
-describe("the wrapper rows (ruling Q2)", () => {
-	const ZSH = readFileSync(
-		join(
-			ROOT,
-			"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh",
-		),
-		"utf8",
-	);
-	const BASH = readFileSync(
-		join(
-			ROOT,
-			"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
-		),
-		"utf8",
-	);
-	const CLI = readFileSync(join(ROOT, "yen-cli/bin/yen"), "utf8");
-	const row = (id: string) => {
-		const r = ECA.find((x) => x.id === `ECA-${id}`);
-		return `${r?.contract} ${r?.expected} ${r?.fixture}`;
-	};
-	const GROUPS = {
-		"wrapper-btop": { target: "btop", names: ["btop", "monitor", "resources"] },
-		"wrapper-fastfetch": {
-			target: "fastfetch",
-			names: ["fastfetch", "fetch", "fast"],
-		},
-		"wrapper-yengit": {
-			target: "lazygit",
-			names: ["yengit", "lazygit", "gitlazy", "gityen"],
-		},
-	} as const;
-	const NOT_FOUND =
-		"YEN CLI not found (YEN_BIN_DIR/YEN_RESOURCES_DIR unavailable)";
-
-	test("each wrapper passes its own name in both integrations, as the row says", () => {
-		for (const [id, g] of Object.entries(GROUPS)) {
-			const text = row(id);
-			for (const name of g.names) {
-				expect(ZSH).toContain(
-					`${name}() { _yen_run_app_command ${name} "$@"; }`,
-				);
-				expect(BASH).toContain(
-					`function ${name} { _yen_run_app_command ${name} "$@"; }`,
-				);
-				expect({ id, name, said: text.includes(`\`${name}\``) }).toEqual({
-					id,
-					name,
-					said: true,
-				});
-			}
-			expect(text).toContain("`yen <name> <args>`");
-			expect(text).toContain(`\`<name>: ${NOT_FOUND}\``);
-			expect(text).toContain(`bin/${g.target}`);
-			expect(text).not.toMatch(/\$YEN_BIN_DIR\/yen (btop|fastfetch|yengit) </);
-		}
-		expect(ZSH).toContain(`"\${app_cmd}: ${NOT_FOUND}"`);
-		expect(BASH).toContain(`"\${app_cmd}: ${NOT_FOUND}"`);
-	});
-
-	test("the CLI routes each alias, as the rows say", () => {
-		expect(CLI).toContain(
-			'monitor|resources)\n            # Alias: monitor/resources → btop\n            route_command "btop" "$@"',
-		);
-		expect(CLI).toContain(
-			'fetch|fast)\n            # Alias: fetch/fast → fastfetch\n            route_command "fastfetch" "$@"',
-		);
-		expect(CLI).toContain(
-			'gitlazy|gityen)\n            # Alias: gitlazy/gityen → yengit\n            route_command "yengit" "$@"',
-		);
-		expect(row("wrapper-btop")).toContain(
-			"routes `monitor` and `resources` to `btop`",
-		);
-		expect(row("wrapper-fastfetch")).toContain(
-			"routes `fetch` and `fast` to `fastfetch`",
-		);
-		expect(row("wrapper-yengit")).toContain(
-			"routes `lazygit`, `gitlazy` and `gityen` to `yengit`",
-		);
-	});
-
-	test("the wrapper set names the yenide and yenwhy stubs, and gives no count", () => {
-		const text = row("init-wrapper-set");
-		for (const name of [...CLI_WRAPPERS, "yenide", "yenwhy"])
-			expect({ name, said: text.includes(name) }).toEqual({ name, said: true });
-		expect(ZSH).toContain("yenide() { _yen_retired_command yenide; }");
-		expect(ZSH).toContain("yenwhy() { _yen_retired_command yenwhy; }");
-		expect(text).toContain(
-			"the in-app integrations also define yenide and yenwhy as stubs that print the retired-command line and return 127",
-		);
-		expect(wrapperSet(true)).toContain("yenide retired-command");
-		expect(wrapperSet(false)).not.toContain("yenide");
-		expect(text).not.toMatch(/\b\d+ (app )?wrappers\b/);
-		expect(text).not.toContain("equals the in-app wrapper list");
-	});
-
-	test("the CLI contract run judges the four rows", () => {
-		expect(CLI_FACTS["wrapper-btop"]?.map((c) => c.label)).toEqual([
-			"zsh-integration-btop.calls",
-			"bash-integration-btop.calls",
-			"zsh-init-btop.calls",
-			"bash-init-btop.calls",
-			"zsh-unset-btop.refused",
-			"bash-unset-btop.refused",
-			"monitor.exit",
-			"monitor.bundled",
-			"resources.exit",
-			"resources.bundled",
-		]);
-		expect(CLI_FACTS["wrapper-fastfetch"]?.map((c) => c.label)).toEqual([
-			"zsh-integration-fastfetch.calls",
-			"bash-integration-fastfetch.calls",
-			"zsh-init-fastfetch.calls",
-			"bash-init-fastfetch.calls",
-			"zsh-unset-fastfetch.refused",
-			"bash-unset-fastfetch.refused",
-			"fetch.exit",
-			"fetch.bundled",
-			"fast.exit",
-			"fast.bundled",
-		]);
-		expect(CLI_FACTS["wrapper-yengit"]?.map((c) => c.label)).toEqual([
-			"zsh-integration-yengit.calls",
-			"bash-integration-yengit.calls",
-			"zsh-init-yengit.calls",
-			"bash-init-yengit.calls",
-			"zsh-unset-yengit.refused",
-			"bash-unset-yengit.refused",
-			"lazygit-route.exit",
-			"lazygit-route.bundled",
-			"gitlazy-route.exit",
-			"gitlazy-route.bundled",
-			"gityen-route.exit",
-			"gityen-route.bundled",
-		]);
-		expect(CLI_FACTS["init-wrapper-set"]).toEqual([
-			{ label: "set.zsh-integration", expect: "yes" },
-			{ label: "set.bash-integration", expect: "yes" },
-			{ label: "set.zsh-init", expect: "yes" },
-			{ label: "set.bash-init", expect: "yes" },
-		]);
-		expect(expectOf("wrapper-btop", "zsh-unset-btop.refused")).toBe("3");
-		expect(expectOf("wrapper-yengit", "bash-unset-yengit.refused")).toBe("4");
-		expect(expectOf("wrapper-btop", "monitor.bundled")).toBe("yes");
-		expect(expectOf("wrapper-btop", "monitor.exit")).toBe("0");
+describe("the commands 2.000 removed", () => {
+	test("no fact and no step names one, and each judged row says what replaced them", () => {
+		const facts = JSON.stringify(CLI_FACTS);
+		const script = [false, true]
+			.map((c) => cliContractsScript(c, builtins, ["help (commands)"]))
+			.join("\n");
+		for (const gone of [
+			"bios",
+			"btop",
+			"fastfetch",
+			"lazygit",
+			"yengit",
+			"yenide",
+			"webCommand",
+			"sw_vers",
+			"calendar",
+		])
+			expect({
+				gone,
+				found: facts.includes(gone) || script.includes(gone),
+			}).toEqual({ gone, found: false });
+		const said = (id: string) => {
+			const row = ECA.find((x) => x.id === `ECA-${id}`);
+			return `${row?.contract} ${row?.expected}`;
+		};
+		expect(said("init-wrapper-set")).toContain("`y` and `browse`");
+		expect(said("resources-dir-only")).toContain("YEN_RESOURCES_DIR");
+		for (const id of Object.keys(ECA_JUDGES))
+			expect(said(id.replace(/^ECA-/, ""))).not.toMatch(
+				/bios|btop|fastfetch|lazygit|yengit|yenide|yen web|`files`|`fm`/,
+			);
 	});
 });
 
 // The lead's item 1 after S9l: help-and-usage from the Terminal Commands table
-// of the commands doc, usage-report with the synthetic report of tests/258,
-// and web-fail-closed with a listener, all in the CLI contract run.
+// of the commands doc, and usage-report with the synthetic report of tests/258.
 
-describe("the help, usage and web facts of the CLI run", () => {
+describe("the help and usage facts of the CLI run", () => {
 	test("take the listing from the Terminal Commands table, aliases as primary (alias1, alias2)", () => {
+		const doc = [
+			"",
+			"## Terminal Commands",
+			"",
+			"| Command | Description | Public |",
+			"|---------|-------------|--------|",
+			"| `help` (`commands`) | Listing | Yes |",
+			"| `y` | Browser; only in YEN-launched shells | Yes |",
+			"| `config` (`settings`, `prefs`), `config reset` | Config | Yes |",
+			"| `suggest` | Hidden | No |",
+			"",
+			"## Next",
+		].join("\n");
+		expect(terminalCommands(doc)).toEqual([
+			"help (commands)",
+			"config (settings, prefs)",
+			"config reset",
+		]);
 		expect(COMMANDS).toEqual([
 			"help (commands)",
 			"version",
@@ -926,21 +774,10 @@ describe("the help, usage and web facts of the CLI run", () => {
 			"usage-missing.text=yes",
 			"usage-bad.exit=2",
 		]);
-		expect(labels("web-fail-closed")).toEqual([
-			"web-down.count=5",
-			"web-script.exit=1",
-			"web-bad.count=6",
-			"web-help.exit=0",
-			"web-help.text=yes",
-			"web.posted=0",
-			"web.sentinel=1",
-		]);
 		const script = cliContractsScript(false, builtins, COMMANDS);
 		expect(script).toContain("Today: 5,001,234 tokens");
 		expect(script).toContain("1,234 tokens today in ~/work");
 		expect(script).toContain("Show Token Usage");
-		expect(script).toContain("YEN.app is not running");
-		expect(script).toContain("com.yenchat.yen.webCommand");
 	});
 });
 
