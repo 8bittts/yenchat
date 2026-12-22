@@ -68,9 +68,21 @@ enum GitRepositoryFilters {
         ), !output.wasTruncated else { return true }
         let fields = output.stdout.split(separator: "\0", omittingEmptySubsequences: false)
         return zip(fields, fields.dropFirst()).contains { scope, key in
-            (scope == "local" || scope == "worktree") && key.hasPrefix("filter.")
-                && (key.hasSuffix(".clean") || key.hasSuffix(".process"))
+            (scope == "local" || scope == "worktree") && mayNameProgram(key)
         }
+    }
+
+    /// git prints a key's section and name in lower case and keeps the filter's name as written.
+    /// Bytes are compared, because a name can join the dot beside it into one Character.
+    private static func mayNameProgram(_ key: Substring) -> Bool {
+        let key = key.utf8
+        if key.starts(with: "filter.".utf8) { return true }
+        guard key.starts(with: "lfs.".utf8) else { return false }
+        // The user's own Git LFS filter runs the program in lfs.extension.<name>.clean.
+        // Only the keys Git LFS itself writes to a repository are known to name none.
+        if key.elementsEqual("lfs.repositoryformatversion".utf8) { return false }
+        return !key.starts(with: "lfs.http".utf8)
+            || ![".access", ".locksverify"].contains { key.suffix($0.utf8.count).elementsEqual($0.utf8) }
     }
 }
 
