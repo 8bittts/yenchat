@@ -31,6 +31,7 @@ import {
 import { stageCandidateScript, stageReleaseScript } from "./lib/guest-survival";
 import type { Pins } from "./lib/guest-survival-check";
 import { REPO_ROOT } from "./lib/host";
+import { watchSignals } from "./lib/interrupt";
 import { buildFixture } from "./lib/upgrade-fixture";
 
 export const FIXTURES = ["fresh", "current"] as const;
@@ -153,8 +154,7 @@ export function step(
 	try {
 		output = inGuest(target, clone, script, timeout);
 	} catch (error) {
-		const why = error instanceof Error ? error.message : String(error);
-		throw new Error(`step ${name}: ${why}`);
+		throw new Error(`step ${name}: ${messageOf(error)}`);
 	}
 	const kv = keyValues(output);
 	if (kv.get("marker") !== name)
@@ -313,25 +313,43 @@ export function preflight(
 	return { ...host };
 }
 
+const messageOf = (error: unknown) =>
+	error instanceof Error ? error.message : String(error);
+
+/** Stop and delete the clone; a part that fails is noted and never ends the others or the run. */
 function cleanup(target: string, clone: string): Record<string, unknown> {
-	const out: Record<string, unknown> = {};
-	try {
+	const out: Record<string, unknown> = { deleted: false };
+	const part = (name: string, work: () => void) => {
+		try {
+			work();
+		} catch (error) {
+			out[`${name}_error`] = messageOf(error);
+		}
+	};
+	part("stop", () => {
 		out.stop_seconds = stopGuest(target, clone);
-	} catch (error) {
-		out.stop_error = String(error);
-	}
-	const del = ssh(
-		target,
-		`${LIMACTL} delete --tty=false --force ${clone}`,
-		undefined,
-		180,
-	);
-	out.deleted = del.status === 0 && instanceStatus(target, clone) === null;
-	out.host_after = hostMeasure(target);
+	});
+	for (let tries = 0; tries < 3 && out.deleted !== true; tries += 1)
+		part("delete", () => {
+			const del = ssh(
+				target,
+				`${LIMACTL} delete --tty=false --force ${clone}`,
+				undefined,
+				180,
+			);
+			out.deleted = del.status === 0 && instanceStatus(target, clone) === null;
+		});
+	part("host", () => {
+		out.host_after = hostMeasure(target);
+	});
 	return out;
 }
 
-/** Clone the baseline, boot it, run `part`, then always stop and delete the clone. */
+/**
+ * Clone the baseline, boot it, run `part`, then always stop and delete the
+ * clone. From here on Control-C ends the ssh command that runs, and not this
+ * process, so the clone is removed after an interrupt too.
+ */
 export function executeIn<T>(
 	target: string,
 	baseline: string,
@@ -339,27 +357,36 @@ export function executeIn<T>(
 	runId: string,
 	part: (steps: Step[]) => T,
 ): { result: T; boot: unknown; after: Record<string, unknown>; steps: Step[] } {
-	const cloned = ssh(
-		target,
-		`${LIMACTL} clone --tty=false ${baseline} ${clone}`,
-		undefined,
-		300,
-	);
-	if (cloned.status !== 0)
-		throw new Error(`limactl clone exited ${cloned.status}`);
-	const steps: Step[] = [
-		{ name: "clone", seconds: cloned.seconds, markers: {} },
-	];
+	watchSignals();
+	const steps: Step[] = [];
 	let result: T | null = null;
 	let boot: unknown = null;
 	let failure: string | null = null;
+	let ours = true;
 	try {
+		const cloned = ssh(
+			target,
+			`${LIMACTL} clone --tty=false ${baseline} ${clone}`,
+			undefined,
+			300,
+		);
+		// limactl's own words: another run made this clone after the preflight.
+		ours = !cloned.stderr.includes("already exists");
+		if (cloned.status !== 0)
+			throw new Error(
+				`limactl clone exited ${cloned.status}: ${cloned.stderr.trim().slice(-400)}`,
+			);
+		steps.push({ name: "clone", seconds: cloned.seconds, markers: {} });
 		boot = bootGuest(target, clone);
 		result = part(steps);
 	} catch (error) {
-		failure = error instanceof Error ? error.message : String(error);
+		failure = messageOf(error);
 	}
-	const after = cleanup(target, clone);
+	const after = ours ? cleanup(target, clone) : {};
+	if (ours && after.deleted !== true)
+		console.error(
+			`FAIL|guest-run|run=${runId} the clone ${clone} is still on the guest host: ${after.delete_error ?? "limactl delete failed"}`,
+		);
 	if (failure || !result) {
 		console.error(
 			`FAIL|guest-run|run=${runId} last_finished_step=${steps.at(-1)?.name ?? "none"} ${failure}`,

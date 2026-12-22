@@ -362,4 +362,29 @@ describe("a guest run always removes its clone", () => {
 		expect(r.output).toContain("Permission denied (publickey)");
 		expect(r.output).not.toMatch(/\bdev\b|build-host/);
 	}, 30_000);
+
+	// A guest that has just started can hold a shell without an answer. The boot
+	// waits ask again after a call that failed, so a call that hangs must be one.
+	test("and a remote command that never answers is a failed one, not the end of the run", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-208-ssh-"));
+		scratch.push(dir);
+		writeFileSync(join(dir, "ssh"), "#!/bin/sh\nexec /bin/sleep 30\n", {
+			mode: 0o755,
+		});
+		const lib = join(import.meta.dir, "../scripts/rebuild/lib/guest-remote.ts");
+		const child = Bun.spawn(
+			[
+				process.execPath,
+				"-e",
+				`const { ssh } = await import(${JSON.stringify(lib)}); const r = ssh("dev@build-host", "true", undefined, 1); console.log(r.status, r.stderr);`,
+			],
+			{
+				env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+				stderr: "pipe",
+			},
+		);
+		expect(await new Response(child.stdout).text()).toBe(
+			"null no answer in 1 s\n",
+		);
+	}, 30_000);
 });

@@ -5,6 +5,7 @@
 // built. The SSH target is an argument and is never stored.
 
 import { spawnSync } from "node:child_process";
+import { forbidFromArgs, withoutPrivateTokens } from "../17-guest-evaluation";
 import { REPO_ROOT } from "./host";
 
 export const LIMACTL = "/opt/homebrew/bin/limactl";
@@ -101,34 +102,68 @@ export function connectFailed(status: number | null, stderr: string): boolean {
 	);
 }
 
+interface RemoteBytes {
+	status: number | null;
+	stdout: Buffer;
+	stderr: string;
+}
+
+/**
+ * One ssh call. A command that outlives its limit gives status null, as a
+ * failed one gives its code, so a wait that asks again still can. An ssh that a
+ * signal ended throws: the operator stopped the run.
+ */
+function sshOnce(
+	target: string,
+	remote: string,
+	input: string | Buffer | undefined,
+	timeoutSeconds: number,
+): RemoteBytes {
+	const result = spawnSync("ssh", sshArgv(target, remote), {
+		cwd: REPO_ROOT,
+		input,
+		maxBuffer: 1024 * 1024 * 1024,
+		timeout: timeoutSeconds * 1000,
+	});
+	const stdout = result.stdout ?? Buffer.alloc(0);
+	// The error itself carries the ssh arguments, so only its code is passed on.
+	const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
+	if (code === "ETIMEDOUT")
+		return { status: null, stdout, stderr: `no answer in ${timeoutSeconds} s` };
+	if (result.error)
+		throw new Error(`ssh did not run: ${code ?? "unknown error"}`);
+	if (result.signal) throw new Error(`ssh was ended by ${result.signal}`);
+	return {
+		status: result.status,
+		stdout,
+		stderr: withoutNames(target, result.stderr?.toString("utf8") ?? ""),
+	};
+}
+
 /** Run one remote command with byte input and output; retries a failed connect up to four times. */
 export function sshBytes(
 	target: string,
 	remote: string,
 	input: string | Buffer | undefined,
 	timeoutSeconds = 900,
-): { status: number | null; stdout: Buffer; stderr: string; seconds: number } {
+): RemoteBytes & { seconds: number } {
 	const start = Date.now();
 	for (let attempt = 1; ; attempt += 1) {
-		const result = spawnSync("ssh", sshArgv(target, remote), {
-			cwd: REPO_ROOT,
-			input,
-			maxBuffer: 1024 * 1024 * 1024,
-			timeout: timeoutSeconds * 1000,
-		});
-		if (result.error) throw result.error;
-		const stderr = result.stderr?.toString("utf8") ?? "";
-		if (attempt < 5 && connectFailed(result.status, stderr)) {
+		const result = sshOnce(target, remote, input, timeoutSeconds);
+		if (attempt < 5 && connectFailed(result.status, result.stderr)) {
 			Bun.sleepSync(5000);
 			continue;
 		}
-		return {
-			status: result.status,
-			stdout: result.stdout ?? Buffer.alloc(0),
-			stderr,
-			seconds: Math.round((Date.now() - start) / 1000),
-		};
+		return { ...result, seconds: Math.round((Date.now() - start) / 1000) };
 	}
+}
+
+/** Text for an error or a log, without the guest host's names: the target's own and those of `--forbid`. */
+function withoutNames(target: string, text: string): string {
+	return withoutPrivateTokens(text, [
+		...forbidFromArgs(),
+		...target.split("@"),
+	]);
 }
 
 /** Run a script inside the guest; throws on a non-zero exit. */
@@ -146,7 +181,10 @@ export function inGuest(
 	);
 	if (result.status !== 0)
 		throw new Error(
-			guestExitMessage(result.status, result.stderr, result.stdout),
+			withoutNames(
+				target,
+				guestExitMessage(result.status, result.stderr, result.stdout),
+			),
 		);
 	return result.stdout;
 }
