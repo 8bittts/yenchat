@@ -51,6 +51,10 @@ enum ManagedConfigFile {
     static func write(_ contents: String, to path: String) throws {
         // An atomic write replaces a link with a plain file.
         let target = (path as NSString).resolvingSymlinksInPath
+        // It would also replace a file the user made read-only.
+        guard !exists(target) || FileManager.default.isWritableFile(atPath: target) else {
+            throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: target])
+        }
         try FileManager.default.createDirectory(
             atPath: (target as NSString).deletingLastPathComponent,
             withIntermediateDirectories: true,
