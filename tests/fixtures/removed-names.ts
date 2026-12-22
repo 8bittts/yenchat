@@ -25,8 +25,8 @@ export const REMOVED: [name: string, pattern: RegExp][] = [
 	["yen bios", /\bbios\b/gi],
 	["yengit", /\b(?:yengit|gitlazy|gityen)\b/g],
 	["lazygit", /\blazygit\b/gi],
-	["btop", /\bbtop\b/gi],
-	["fastfetch", /\bfastfetch\b/gi],
+	["btop", /\bbtop\b|\byen (?:monitor|resources)\b/gi],
+	["fastfetch", /\bfastfetch\b|\byen (?:fetch|fast)\b/gi],
 	["yen files and yen fm", /[`>](?:files|fm)[`<]|\byen (?:files|fm)\b/g],
 	["ya", /[`>]ya[`<]/g],
 	["bundled fd", /\b(?:bundled|bundles|vendored) `?fd\b/gi],
@@ -118,6 +118,21 @@ export const ALLOWED: Allowed[] = [
 		path: "_docs/10-gtm.md",
 		text: "YouTube privacy-enhanced embeds on the website",
 		reason: "the video embeds on the website, not an app feature",
+	},
+	{
+		path: "app/docs/docs-client.tsx",
+		text: "https://www.youtube-nocookie.com/embed/",
+		reason: "the Dictation demo video embedded in the manual",
+	},
+	{
+		path: "app/docs/docs-client.tsx",
+		text: "without it the YouTube player never builds",
+		reason: "the reason beside the embedded player's sandbox value",
+	},
+	{
+		path: "components/docs/legal-privacy-content.tsx",
+		text: "pages with a video load YouTube&apos;s privacy-enhanced player from youtube-nocookie.com. YouTube receives your IP address",
+		reason: "the website's embedded videos, not an app feature",
 	},
 	{
 		path: ".agents/skills/update-yen/references/vendor-audit.md",

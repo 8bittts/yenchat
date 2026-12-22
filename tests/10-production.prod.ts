@@ -228,27 +228,28 @@ describe("Production: Native browser public surface", () => {
 		const html = await response.text();
 		expect(new URL(response.url).pathname).toBe("/");
 		expect(html).toContain('id="guide"');
-		expect(html).toContain("yen web");
-		expect(html).toContain("Browser Split");
+		expect(html).toContain('id="persistent-sessions"');
+		expect(html).toContain("yen sessions");
 	});
 
-	test("/llms.txt describes browser isolation and default-off link capture", async () => {
+	test("/llms.txt describes sessions, remote attach and on-device Dictation", async () => {
 		const response = await fetch(`${PROD_URL}/llms.txt`);
 		expect(response.status).toBe(200);
 
 		const text = await response.text();
-		expect(text).toContain("Native browser preview");
-		expect(text).toContain("`yen web`");
-		expect(text).toContain("optional split targeting");
-		expect(text).toContain("terminal link capture is default-off");
-		expect(text).toContain("no bundled browser runtime");
+		expect(text).toContain("Persistent sessions");
+		expect(text).toContain("`yen sessions kill <id>`");
+		expect(text).toContain("nothing is sent to YEN");
+		expect(text).toContain("YEN receives no dictation audio or transcripts");
 	});
 
-	test("/manifest.webmanifest includes native WebKit browser preview copy", async () => {
+	test("/manifest.webmanifest describes the terminal", async () => {
 		const response = await fetch(`${PROD_URL}/manifest.webmanifest`);
 		expect(response.status).toBe(200);
 
 		const manifest = await response.json();
-		expect(manifest.description).toContain("native WebKit browser preview");
+		expect(manifest.description).toContain(
+			"GPU-accelerated terminal for macOS",
+		);
 	});
 });
