@@ -440,6 +440,19 @@ struct IntentPermissionTests {
 
         #expect(resolved?.action == "goto_split:right")
     }
+
+    /// `text:G` and `text:g` type different keys, so a request for one must not run the other.
+    @Test func automationCommandIdentityTellsActionsApartByCase() {
+        let commands = ["text:G", "text:g"].map {
+            makeAutomationCommand(actionKey: "text", action: $0)
+        }
+
+        for command in commands {
+            #expect(
+                resolveAutomationCommandIdentity(command.action, commands: commands)?.action == command.action
+            )
+        }
+    }
 }
 
 struct CommandEntityIdentityTests {
