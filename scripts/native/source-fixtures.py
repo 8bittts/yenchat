@@ -12,10 +12,7 @@ OVERLAYS = "yen-terminal/overlays/macos/Sources"
 HOST_SOURCES = ("yen-app/inherited/macos/Sources", OVERLAYS)
 # The folder OverlayTokenLintTests scans for every source of the app.
 ALL_SOURCES = "yen-terminal/ghostty/macos/Sources"
-OTHER_INPUTS = (
-    "_docs/12-commands.md", "_docs/13-desktop-features.md",
-    "yen-terminal/ghostty/src/config/Config.zig",
-)
+OTHER_INPUTS = ("_docs/12-commands.md", "_docs/13-desktop-features.md")
 
 
 def inputs(root):
