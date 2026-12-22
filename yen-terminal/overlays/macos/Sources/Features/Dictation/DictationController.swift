@@ -545,7 +545,7 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     @objc private func openPrimaryRecoveryAction() {
         let missing = missingPrivacyDestinations()
-        let state = Self.menuState(
+        let state = DictationPermissionMenuPolicy.menuState(
             missing: missing,
             localServiceIssue: currentLocalServiceIssue,
             launchNeedsApproval: Self.launchAtLoginNeedsApproval
@@ -610,7 +610,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         let missing = missingPrivacyDestinations()
         if DictationController.backgroundModeActive {
             statusItem.button?.image = idleImage
-            let state = Self.menuState(
+            let state = DictationPermissionMenuPolicy.menuState(
                 missing: missing,
                 localServiceIssue: currentLocalServiceIssue,
                 launchNeedsApproval: Self.launchAtLoginNeedsApproval
@@ -1565,22 +1565,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
     }
 
-    static func localServiceRecoveryBody(for issue: LocalServiceIssue) -> String {
-        DictationPermissionMenuPolicy.localServiceRecoveryBody(for: issue)
-    }
-
-    static func menuState(
-        missing: [PrivacyDestination],
-        localServiceIssue: LocalServiceIssue?,
-        launchNeedsApproval: Bool
-    ) -> MenuState {
-        DictationPermissionMenuPolicy.menuState(
-            missing: missing,
-            localServiceIssue: localServiceIssue,
-            launchNeedsApproval: launchNeedsApproval
-        )
-    }
-
     /// The repeating permission check of a session. Its only effects are the
     /// revocation teardown and notice, so the insertion that follows the capture
     /// needs no system call. The menu refreshes itself when it opens, and each
@@ -1606,7 +1590,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     private func updateMenuState(missing: [PrivacyDestination]) {
-        let state = Self.menuState(
+        let state = DictationPermissionMenuPolicy.menuState(
             missing: missing,
             localServiceIssue: currentLocalServiceIssue,
             launchNeedsApproval: Self.launchAtLoginNeedsApproval
@@ -1674,7 +1658,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         permissions.deliverBackgroundRecoveryNotification(
             identifierPrefix: "yen.dictation.local-service",
             title: "YEN Dictation Needs Attention",
-            body: Self.localServiceRecoveryBody(for: issue),
+            body: DictationPermissionMenuPolicy.localServiceRecoveryBody(for: issue),
             logLabel: "Local-service notification"
         )
     }
@@ -1706,28 +1690,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         case openPrivacySettings
         case requestSpeechRecognitionAuthorization
         case requestMicrophoneAccess
-    }
-
-    static func permissionSettingsActionPlan(
-        for destination: PrivacyDestination,
-        speechStatus: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus(),
-        microphoneStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-    ) -> PermissionSettingsActionPlan {
-        DictationPermissionMenuPolicy.permissionSettingsActionPlan(
-            for: destination,
-            speechStatus: speechStatus,
-            microphoneStatus: microphoneStatus
-        )
-    }
-
-    static func shouldOpenPrivacySettingsAfterSpeechAuthorization(
-        _ status: SFSpeechRecognizerAuthorizationStatus
-    ) -> Bool {
-        DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterSpeechAuthorization(status)
-    }
-
-    static func shouldOpenPrivacySettingsAfterMicrophoneAuthorization(_ granted: Bool) -> Bool {
-        DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted)
     }
 
     /// Determine which privacy permissions are currently missing.
@@ -1798,7 +1760,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         NSApp.unhide(nil)
         NSApp.activate()
 
-        switch Self.permissionSettingsActionPlan(for: destination) {
+        switch DictationPermissionMenuPolicy.permissionSettingsActionPlan(for: destination) {
         case .promptAccessibilityThenOpenPrivacySettings:
             Self.requestAccessibilityThenOpenSettings()
 
@@ -1807,7 +1769,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 DispatchQueue.main.async {
                     self?.refreshPermissionState(showRevocationNotice: false)
                     onRequestFinished?()
-                    if Self.shouldOpenPrivacySettingsAfterSpeechAuthorization(status) {
+                    if DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterSpeechAuthorization(status) {
                         SystemSettingsOpener.open(destination.pane)
                     }
                 }
@@ -1818,7 +1780,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 DispatchQueue.main.async {
                     self?.refreshPermissionState(showRevocationNotice: false)
                     onRequestFinished?()
-                    if Self.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted) {
+                    if DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted) {
                         SystemSettingsOpener.open(destination.pane)
                     }
                 }

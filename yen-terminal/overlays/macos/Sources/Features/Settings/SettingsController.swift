@@ -784,7 +784,7 @@ final class SettingsController {
         for issue: DictationController.LocalServiceIssue?
     ) -> String {
         guard let issue else { return "" }
-        return DictationController.localServiceRecoveryBody(for: issue)
+        return DictationPermissionMenuPolicy.localServiceRecoveryBody(for: issue)
     }
 
     var notificationAuthorizationAllowsDelivery: Bool {
