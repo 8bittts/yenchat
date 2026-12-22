@@ -85,6 +85,7 @@ beforeAll(() => {
 			"-o",
 			binary,
 			join(settings, "ManagedConfigDocument.swift"),
+			join(settings, "SettingsThemeConfigText.swift"),
 			join(settings, "ThemeConfigRepair.swift"),
 			main,
 		],

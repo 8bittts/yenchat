@@ -74,7 +74,7 @@ enum ThemeConfigRepair {
         if let themeLineIndex {
             // `theme =` with no value is an explicit reset to the engine default.
             guard let entry = ManagedConfigDocument.entry(from: lines[themeLineIndex]) else { return nil }
-            let reference = unquoted(entry.value)
+            let reference = SettingsController.normalizedThemeName(entry.value)
             guard !reference.isEmpty else { return nil }
             // A `light:,dark:` pair and a theme given by path are left to the engine.
             if reference.contains(":") || reference.contains(",") { return nil }
@@ -106,7 +106,7 @@ enum ThemeConfigRepair {
     /// a `light:,dark:` pair. A user theme file with the Ghostty name wins.
     private static func pointedAtRenamedThemes(_ line: String, themeResolves: (String) -> Bool) -> String {
         guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "theme" else { return line }
-        let parts = unquoted(entry.value).components(separatedBy: ",")
+        let parts = SettingsController.normalizedThemeName(entry.value).components(separatedBy: ",")
         let renamed = parts.map { part -> String in
             let scheme = ["light:", "dark:"].first { part.trimmingCharacters(in: .whitespaces).hasPrefix($0) } ?? ""
             let name = part.trimmingCharacters(in: .whitespaces).dropFirst(scheme.count)
@@ -157,15 +157,5 @@ enum ThemeConfigRepair {
         } catch {
             return false
         }
-    }
-
-    private static func unquoted(_ value: String) -> String {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2 else { return trimmed }
-        if (trimmed.hasPrefix("\"") && trimmed.hasSuffix("\""))
-            || (trimmed.hasPrefix("'") && trimmed.hasSuffix("'")) {
-            return String(trimmed.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return trimmed
     }
 }
