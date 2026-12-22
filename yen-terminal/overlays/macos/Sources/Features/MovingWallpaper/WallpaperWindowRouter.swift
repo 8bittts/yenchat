@@ -55,6 +55,8 @@ final class WallpaperWindowRouter {
 
     private var controllers: [CGDirectDisplayID: WallpaperWindowController] = [:]
     private var isMuted = true
+    /// The connected displays in the system's order, the main display first.
+    private var displayOrder: [CGDirectDisplayID] = []
     var onPlaybackFailure: ((URL, String) -> Void)?
 
     /// Bring every connected screen in sync with its plan, creating/replacing
@@ -67,6 +69,7 @@ final class WallpaperWindowRouter {
             }
         )
         let plansByID = screensByID.compactMapValues(plan)
+        displayOrder = screens.compactMap(\.displayID)
         let existingURLs = controllers.compactMapValues { $0.currentURL }
 
         let actions = Self.reconcileActions(
@@ -96,12 +99,20 @@ final class WallpaperWindowRouter {
                 }
             }
         }
+        updateSound()
     }
 
     func setMuted(_ muted: Bool) {
         isMuted = muted
-        for controller in controllers.values {
-            controller.setMuted(muted)
+        updateSound()
+    }
+
+    /// Players on several displays are not in step, so only one is heard: the
+    /// main display's, or the first other one that has sound.
+    private func updateSound() {
+        let audible = isMuted ? nil : displayOrder.first { controllers[$0]?.hasSound == true }
+        for (id, controller) in controllers {
+            controller.setMuted(id != audible)
         }
     }
 
@@ -136,7 +147,7 @@ final class WallpaperWindowRouter {
         case .video:
             let videoView = VideoWallpaperView(frame: .zero)
             videoView.onFailure = onPlaybackFailure
-            videoView.isMuted = isMuted
+            videoView.onSilent = { [weak self] in self?.updateSound() }
             controller.show(videoView, url: plan.url)
             videoView.loadVideo(url: plan.url, resumeTime: plan.resumeTime)
         case .gif:

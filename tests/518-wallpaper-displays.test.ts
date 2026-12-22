@@ -82,6 +82,7 @@ final class GIFWallpaperView: Content { func loadGIF(url: URL) {} }
     var playbackTime: CMTime? { nil }
     init(screen: NSScreen) { frame = screen.frame; Self.open.append(self) }
     func show(_ view: any WallpaperContentView, url: URL) { content = view as? Content; currentURL = url }
+    var hasSound: Bool { (content as? VideoWallpaperView)?.hasSound ?? false }
     func setMuted(_ muted: Bool) { content?.isMuted = muted }
     func setPowerSuspended(_ suspended: Bool) { self.suspended = suspended }
     func reposition(to screen: NSScreen) { frame = screen.frame }

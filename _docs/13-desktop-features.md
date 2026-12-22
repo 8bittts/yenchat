@@ -252,6 +252,8 @@ The [architecture](01-architecture.md) owns the reader and cache boundaries.
 Turning on General → Experimental → Moving Wallpaper shows its controls as buttons in Settings: Demo, Choose File…, From Photos…, Shuffle Photos, Remove, Pause and Sound, plus a Wallpaper per Desktop switch.
 Demo plays a random sample other than the one showing; it downloads that sample from yen.chat/videos (`public/videos`) on first use and keeps it in the `Demo` cache (`DemoWallpapers`), and `tests/186-demo-wallpapers.test.ts` keeps the app's list equal to that folder.
 Playback starts muted.
+With the sound on, one display is heard: the main display, or, while its current desktop has no wallpaper with sound, the first other display in the system's order that has one (`WallpaperWindowRouter.updateSound`).
+The sound moves when a display leaves or the main display changes.
 In Per Desktop mode each source button and Remove act on the current desktop of every display (`WallpaperManager.clearCurrentWallpaper`); in All Desktops mode Remove clears every wallpaper.
 In Per Desktop mode, Showing names the first connected display’s current wallpaper, skipping displays whose current desktop has none.
 Remove is available when Showing names a file.

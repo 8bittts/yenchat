@@ -58,6 +58,10 @@ final class WallpaperWindowController {
         applyPlaybackState()
     }
 
+    var hasSound: Bool {
+        (contentView as? VideoWallpaperView)?.hasSound ?? false
+    }
+
     func setMuted(_ muted: Bool) {
         (contentView as? VideoWallpaperView)?.isMuted = muted
     }

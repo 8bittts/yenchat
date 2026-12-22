@@ -16,6 +16,10 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
     private var loadTask: Task<Void, Never>?
     private var pendingResumeTime: CMTime?
     var onFailure: ((URL, String) -> Void)?
+    /// True until the load shows that the file has no audio track or cannot play.
+    private(set) var hasSound = true
+    /// Runs when `hasSound` becomes false.
+    var onSilent: (() -> Void)?
 
     var isMuted = true {
         didSet { player?.isMuted = isMuted }
@@ -62,7 +66,7 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
     func loadVideo(url: URL, resumeTime: CMTime? = nil) {
         tearDownPlayback()
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
-            onFailure?(url, "The wallpaper file is missing.")
+            fail(url, "The wallpaper file is missing.")
             return
         }
 
@@ -74,15 +78,28 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
                 let (_, isPlayable) = try await asset.load(.duration, .isPlayable)
                 guard !Task.isCancelled else { return }
                 guard isPlayable else {
-                    self?.onFailure?(url, "The video couldn't be played.")
+                    self?.fail(url, "The video couldn't be played.")
                     return
                 }
+                let sound = try? await asset.loadTracks(withMediaType: .audio)
+                guard !Task.isCancelled else { return }
+                if sound?.isEmpty == true { self?.becomeSilent() }
                 self?.install(asset: asset, url: url, resumeTime: resumeTime)
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.onFailure?(url, error.localizedDescription)
+                self?.fail(url, error.localizedDescription)
             }
         }
+    }
+
+    private func fail(_ url: URL, _ message: String) {
+        becomeSilent()
+        onFailure?(url, message)
+    }
+
+    private func becomeSilent() {
+        hasSound = false
+        onSilent?()
     }
 
     private func install(asset: AVURLAsset, url: URL, resumeTime: CMTime?) {
@@ -120,7 +137,7 @@ final class VideoWallpaperView: NSView, WallpaperContentView {
                     self?.seekToPendingResumeTime()
                 case .failed:
                     let message = queuePlayer.error?.localizedDescription ?? "The video couldn't be played."
-                    self?.onFailure?(url, message)
+                    self?.fail(url, message)
                 default:
                     break
                 }
