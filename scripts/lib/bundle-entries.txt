@@ -1,8 +1,7 @@
 # Paths YEN.app may hold, checked by verify_bundle_entries
 # (scripts/lib/bundle-entries.sh): each entry at the top of Contents, MacOS,
 # Frameworks, Resources and Resources/bin, and each executable file. Add a line
-# only for a file YEN means to ship. The stapler writes Contents/CodeResources.
-Contents/CodeResources
+# only for a file YEN means to ship.
 Contents/Frameworks
 Contents/Frameworks/Sparkle.framework
 Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate

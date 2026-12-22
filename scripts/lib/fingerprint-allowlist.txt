@@ -14,12 +14,5 @@
 # Keep these path-scoped and category-scoped to avoid masking broader residue.
 ^binary:ghostty\|[^|]*Contents/Resources/bin/yazi:[0-9]+\|
 
-# Main yen binary contains "ghostty" as a compiled-in terminal type
-# identifier (Zig terminfo detection, not user-facing branding).
-# Also matches Swift debug source-path metadata embedded by the compiler
-# (paths contain "ghostty" because the build tree is at yen-terminal/ghostty/).
+# The app names the engine's default theme, Ghostty Default Style Dark.
 ^binary:ghostty\|[^|]*Contents/MacOS/yen:[0-9]+\|
-
-# Zig compiler embeds build cache path strings (.zig-global-cache)
-# in the binary. These are compile-time artifacts, not user-facing.
-^binary:zig_global_cache\|[^|]*Contents/MacOS/yen:[0-9]+\|
