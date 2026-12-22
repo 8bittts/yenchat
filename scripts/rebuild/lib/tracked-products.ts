@@ -3,8 +3,8 @@
 
 /**
  * The name of a source Xcode generated into a target's DerivedSources folder,
- * such as the asset-symbol file `actool` writes, so a host build and the
- * reference build name it alike; undefined for any other path.
+ * such as the asset-symbol file `actool` writes, without the build's own
+ * folder; undefined for any other path.
  */
 export function derivedName(abs: string): string | undefined {
 	const m = /\/DerivedSources\/([^/]+)$/.exec(abs);

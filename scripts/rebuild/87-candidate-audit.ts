@@ -1,10 +1,10 @@
 // Audit the candidate clean root and run its negative controls
 // (`_docs/16-rebuild.md` → Clean-root builds and maps → Candidate root).
 //
-// The audit reads a root that `86-candidate-root.ts` built: no path of a checkout, the home folder or a
-// reference root in products, logs, dependency files, module maps,
-// generated headers, the Xcode build description or Zig cache manifests; no
-// symlink out of the root; no path argument outside the root and the
+// The audit reads a root that `86-candidate-root.ts` built: no path of a
+// checkout, the home folder or another root in products, logs, dependency
+// files, module maps, generated headers, the Xcode build description or Zig
+// cache manifests; no symlink out of the root; no path argument outside the root and the
 // declared toolchain; every linked library macOS's own or in the bundle; no
 // output older than its inputs; no compiled source outside the host's plan;
 // and every engine header copy a byte copy of the engine's `include/` file.
@@ -112,7 +112,7 @@ function scopeOf(others: string[]): Scope {
 		forbidden: [
 			{ label: "the worktree", path: REPO_ROOT },
 			{ label: "the canonical checkout", path: canonicalCheckout() },
-			...others.map((path) => ({ label: "a reference root", path })),
+			...others.map((path) => ({ label: "another root", path })),
 			{ label: "the home folder", path: homedir() },
 		],
 		allowed: [zigDir, bunDir],
@@ -444,7 +444,7 @@ export function withClone(dir: string, keep: string, steps: () => void): void {
 }
 
 /**
- * An incremental host build with HEADER_SEARCH_PATHS in a reference root.
+ * An incremental host build with HEADER_SEARCH_PATHS in another root.
  * Xcode keeps the setting in build.db and rewrites the dependency-scan files,
  * so it runs inside `withClone` of the whole DerivedData folder; the control's
  * log goes to the work folder, outside the root the audit reads.
@@ -469,7 +469,7 @@ function settingControl(
 		{
 			name: "build-setting-names-other-root",
 			change:
-				"an incremental host build sets HEADER_SEARCH_PATHS to a folder in a reference root",
+				"an incremental host build sets HEADER_SEARCH_PATHS to a folder in another root",
 			// Xcode records the setting in the new build description and build.db
 			// (absolute-path) and passes it to the tasks as -I (search-path).
 			expected: "absolute-path,search-path",
