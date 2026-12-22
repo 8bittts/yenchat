@@ -97,10 +97,7 @@ export function HomeClient({ version }: { version: string }) {
 							</Link>
 						</div>
 						<p className="ph-requirements">
-							Free · macOS {Number.parseInt(stable.minOS, 10)}+ ·{" "}
-							{Number.parseInt(stable.minOS, 10) >= 27
-								? "Apple silicon"
-								: "Apple silicon and Intel"}
+							Free · macOS {Number.parseInt(stable.minOS, 10)}+ · Apple silicon
 						</p>
 					</div>
 					<Monitor />
