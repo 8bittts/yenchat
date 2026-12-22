@@ -214,8 +214,8 @@ struct TokenUsageIndex: Sendable {
         let scratch = fm.temporaryDirectory.appendingPathComponent("yen-token-history-" + UUID().uuidString + ".sqlite").path
         defer { for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: scratch + suffix) } }
         let db = try SQLiteDatabase(path: scratch)
-        // One pass over finished days needs no lookup by rank; only Codex corrections look rows up.
-        try prepareIndex(db, indexed: tool == .codex)
+        // One pass over finished days needs no lookup by rank.
+        try prepareIndex(db, indexed: false)
         _ = try count(tool, db: db, day: interval, changes: nil, live: false)
         let rows = try db.prepare("""
             SELECT day,hour,SUM(n) FROM (
@@ -230,7 +230,7 @@ struct TokenUsageIndex: Sendable {
 
     private func prepareIndex(_ db: SQLiteDatabase, indexed: Bool = true) throws {
         let version = try db.prepare("PRAGMA user_version")
-        guard try version.step(), version.int(0) != 5 else { return }
+        guard try version.step(), version.int(0) != 6 else { return }
         version.reset()
         // Only YEN's disposable cache is migrated. Re-read unchanged logs using the new counting rules.
         try db.transaction {
@@ -240,15 +240,12 @@ struct TokenUsageIndex: Sendable {
                 CREATE TABLE day(start INTEGER);
                 CREATE TABLE opencode(stamp TEXT PRIMARY KEY,count INTEGER,detail TEXT);
                 CREATE TABLE cursors(path TEXT PRIMARY KEY,inode INTEGER,size INTEGER,stamp REAL,offset INTEGER,state TEXT,tail TEXT,tool TEXT);
-                CREATE TABLE events(tool TEXT,path TEXT,id TEXT,n INTEGER,output INTEGER,input INTEGER,cached INTEGER,seq INTEGER,day INTEGER,
-                    hour INTEGER,project TEXT,session TEXT,PRIMARY KEY(tool,path,id)) WITHOUT ROWID;
-                PRAGMA user_version=5;
+                CREATE TABLE events(tool TEXT,path TEXT,id TEXT,n INTEGER,output INTEGER,day INTEGER,hour INTEGER,
+                    project TEXT,session TEXT,PRIMARY KEY(tool,path,id)) WITHOUT ROWID;
+                PRAGMA user_version=6;
                 """)
             if indexed {
-                try db.execute("""
-                    CREATE INDEX best ON events(tool,id,output DESC,n DESC);
-                    CREATE INDEX recent ON events(path,seq DESC);
-                    """)
+                try db.execute("CREATE INDEX best ON events(tool,id,output DESC,n DESC)")
             }
         }
     }
@@ -432,12 +429,14 @@ struct TokenUsageIndex: Sendable {
             let markers = requests ? ["\"shell.turn.inference_done\""] : tool.markers
             let end = try stream(handle, from: offset, through: size, containing: markers,
                                  limit: requests ? 64 * 1024 : tool.recordLimit) { bytes in
-                if tool == .codex && !requests {
-                    try codex.ingest(bytes, file: url.path, rollout: rollout, day: day, db: db)
-                    return
+                var entries: [TokenRecord]
+                if requests {
+                    entries = TokenRecord.grokRequest(bytes, day: day).map { [$0] } ?? []
+                } else if tool == .codex {
+                    entries = codex.record(bytes, rollout: rollout, day: day).map { [$0] } ?? []
+                } else {
+                    entries = TokenRecord.decode(bytes, tool: tool, day: day, source: source)
                 }
-                var entries = requests ? TokenRecord.grokRequest(bytes, day: day).map { [$0] } ?? []
-                    : TokenRecord.decode(bytes, tool: tool, day: day, source: source)
                 if requests {
                     // A turn in progress has no completed record yet, so its folder comes from the session folder.
                     for index in entries.indices {
