@@ -30,7 +30,7 @@ mock.module("next/link", () => ({
 		HTMLAnchorElement,
 		React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }
 	>(({ href, children, ...props }, ref) => (
-		<a ref={ref} href={href} {...props}>
+		<a ref={ref} href={href} data-router-link="" {...props}>
 			{children}
 		</a>
 	)),
@@ -266,6 +266,18 @@ describe("web client UI smoke", () => {
 			link.textContent?.includes("SHA256"),
 		);
 		expect(shaLink?.getAttribute("href")).toBe("/stable/yen-1032.dmg.sha256");
+	});
+
+	test("each download link on the homepage is a plain link", async () => {
+		// `/download` redirects to GitHub. The router would fetch it first, and
+		// the CSP blocks that fetch.
+		await render(<HomeClient version="2.000" />);
+
+		const links = Array.from(document.querySelectorAll('a[href="/download"]'));
+		expect(links.length).toBeGreaterThan(1);
+		expect(
+			links.filter((link) => link.hasAttribute("data-router-link")),
+		).toHaveLength(0);
 	});
 
 	test("Split preview draws Spark and Aura on the focused pane only, and each switch removes one", async () => {
