@@ -157,21 +157,9 @@ function copyControl(pair: FixturePair): Watched {
 	return watch("control", pair.control);
 }
 
-/** Copy each fixture to its control, place the canaries and take every snapshot. */
+/** Take every snapshot, then copy each fixture to its control and place the canaries: a snapshot that fails leaves no folder. */
 export function beforeWrites(options: WriteOptions): WriteState {
 	if (options.fixtures.length === 0) throw new Error("no fixture to control");
-	const controls = options.fixtures.map(copyControl);
-	const canaries: Watched[] = [];
-	for (const [label, parent] of Object.entries(options.canaryDirs)) {
-		const dir = join(
-			realpathSync(parent),
-			`yen-run-guard-canary-${options.token}`,
-		);
-		mkdirSync(dir);
-		writeFileSync(join(dir, "canary"), `${label} ${options.token}\n`);
-		canaries.push(watch(label, dir));
-	}
-	if (canaries.length === 0) throw new Error("no canary was placed");
 	if (options.sharedPaths.length === 0)
 		throw new Error("no shared path to watch");
 	const shared = options.sharedPaths.map((path) => ({
@@ -193,6 +181,18 @@ export function beforeWrites(options: WriteOptions): WriteState {
 				};
 	if (operator && operator.entries.length === 0)
 		throw new Error("the operator snapshot is empty");
+	const controls = options.fixtures.map(copyControl);
+	const canaries: Watched[] = [];
+	for (const [label, parent] of Object.entries(options.canaryDirs)) {
+		const dir = join(
+			realpathSync(parent),
+			`yen-run-guard-canary-${options.token}`,
+		);
+		mkdirSync(dir);
+		writeFileSync(join(dir, "canary"), `${label} ${options.token}\n`);
+		canaries.push(watch(label, dir));
+	}
+	if (canaries.length === 0) throw new Error("no canary was placed");
 	return { token: options.token, controls, canaries, shared, operator };
 }
 

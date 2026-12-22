@@ -1064,7 +1064,9 @@ async function oneRun(
 			problems.push(...guardProblems(guard));
 		});
 		rmSync(fixture.home, { recursive: true, force: true });
-		problems.push(...afterRun(ctx, before, left));
+		await attempt(() => {
+			problems.push(...afterRun(ctx, before, left));
+		});
 	});
 	if (problems.length > 0 || !observed)
 		throw new Error(`run ${i}: ${problems.join("; ")}`);
