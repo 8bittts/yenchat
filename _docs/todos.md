@@ -89,14 +89,11 @@ Never open the signed app or the image's app; macOS then marks it, and the final
 The approval of 2026-12-21 covers a repeat with a new build when a test finds a defect, and no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
 For a repeat, follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1, after the native lanes and 2 clean design walks.
 
-- [ ] `build` Close the publishing holes in `finalize-build.sh`, `05-detect-failures.sh` and `07-upload.sh`: a second publish, an unjudged file, a tag on another commit and a file changed after its check are each refused, and an independent attack on the result finds nothing.
-
 #### Runtime weight
 
 This work makes YEN worse if a removed poll hides a state change a user relies on, or if a reordered key path changes what a key does.
 No speed claim is made before the measurement. [Decisions](00-foundation.md#decisions)
 
-- [ ] `build` **Smoke the runtime runner** once with the operator away from the Mac: `83-app-runtime.ts --smoke` ([Acceptance budgets](16-rebuild.md#acceptance-budgets)).
 - [ ] `signed` **Measure** the signed build against stock Ghostty and `1.313` in one session on a quiet Mac, with every agent paused and the `/benchmark` rules: size, launch, idle CPU and wakeups, memory with 1 and 10 panes, key to screen (`83` times key to shell only), pane start to prompt, and scroll throughput.
   If sessions or the rounded pane clip is the limiter, test a `ReleaseFast` `zmx` and corner covers.
 - [ ] `signed` Prove in the guest session runs that a session's end is detected at once, because the session patch holds the inner tty open between ticks.
