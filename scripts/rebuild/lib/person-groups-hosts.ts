@@ -4,7 +4,7 @@
 
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { mustRun, run } from "./host";
 import { pause, waitFor } from "./interrupt";
 import type { Copy, LaunchOptions } from "./person-copy";
@@ -465,13 +465,25 @@ const SAFE_TARGET = /^[A-Za-z0-9._@:-]+$/;
 const QUIET = ["-o", "BatchMode=yes", "-o", "UpdateHostKeys=no"];
 const PIECES = ["bin/yen", "bin/zmx", "lib", "commands", "yen"];
 
+/**
+ * Run a command that reaches the second Mac and return its output. A group file
+ * keeps the reason of a failure, so the reason leaves the arguments and the
+ * program's words out: both can hold the address.
+ */
+export function onSecondMac(tool: string, args: string[]): string {
+	const r = run(tool, args);
+	if (r.status === 0) return r.stdout.trim();
+	console.error(r.stderr.trim());
+	throw new Error(`${basename(tool)} to the second Mac exited ${r.status}`);
+}
+
 const secondMac: Steps = async (notes) => {
 	const copy = theCopy();
 	const address = process.env.YEN_PERSON_PEER ?? "";
 	if (!SAFE_TARGET.test(address) || address.startsWith("-"))
 		throw new Error("YEN_PERSON_PEER names no second Mac");
 	const ssh = (command: string): string =>
-		mustRun("/usr/bin/ssh", [...QUIET, address, command]).trim();
+		onSecondMac("/usr/bin/ssh", [...QUIET, address, command]);
 	const stage = ssh("mktemp -d /tmp/yen-person.XXXXXXXX");
 	if (!STAGE.test(stage)) throw new Error("the second Mac made no folder");
 	const app = `${stage}/YEN.app`;
@@ -491,7 +503,12 @@ const secondMac: Steps = async (notes) => {
 				"Info.plist",
 				...parts,
 			]);
-			mustRun("/usr/bin/scp", ["-q", ...QUIET, tar, `${address}:${stage}/`]);
+			onSecondMac("/usr/bin/scp", [
+				"-q",
+				...QUIET,
+				tar,
+				`${address}:${stage}/`,
+			]);
 			// The staged CLI keeps its sessions in the staged folder, not in that user's.
 			const bin = `${app}/Contents/Resources/bin`;
 			ssh(

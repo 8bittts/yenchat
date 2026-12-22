@@ -7,7 +7,12 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, sha256 } from "../../lib/rebuild-data";
+import {
+	canonicalJson,
+	machinePrivacyContext,
+	sha256,
+} from "../../lib/rebuild-data";
+import { privateTokenFindings } from "../17-guest-evaluation";
 import type { Ends } from "./release-gates";
 import { copyMachos, type WindowFacts } from "./window-checks";
 
@@ -831,6 +836,10 @@ export function personFindings(
 		...(record.commit === facts.commit
 			? []
 			: ["the record is of another candidate"]),
+		...privateTokenFindings(canonicalJson(record), {
+			privacy: machinePrivacyContext(),
+			forbid: [],
+		}).map((f) => `it holds a private value: ${f.problem}`),
 		...Object.entries(record.groups).flatMap(([id, run]) => {
 			const group = GROUPS[id];
 			if (!group) return [`no group ${id}`];
