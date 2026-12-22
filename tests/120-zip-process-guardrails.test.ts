@@ -1,291 +1,237 @@
-import { describe, expect, test } from "bun:test";
+// The checks that a release passes on its way out must be able to refuse. Each
+// one runs here against a copy, a throwaway repository or a stand-in tool. The
+// release runs this file by its path (scripts/03-verify-components.sh).
+
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	chmodSync,
+	appendFileSync,
+	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-const repoRoot = process.cwd();
-const zipSkillPath = join(repoRoot, ".agents/skills/update-yen/SKILL.md");
-const zipPreflightRefPath = join(
-	repoRoot,
-	".agents/skills/update-yen/references/zip-preflight.md",
-);
-const zipBuildRefPath = join(
-	repoRoot,
-	".agents/skills/update-yen/references/zip-build.md",
-);
-const zipVerifyRefPath = join(
-	repoRoot,
-	".agents/skills/update-yen/references/zip-verify.md",
-);
+// Each case starts many shells; a loaded Mac needs more than 5 seconds.
+setDefaultTimeout(60_000);
 
-const zipAgentVerifierPath = join(
-	repoRoot,
-	".agents/skills/update-yen/scripts/verify-agent-work.sh",
-);
+const repoRoot = join(import.meta.dir, "..");
+const SKILL = ".agents/skills/update-yen";
+const AGENT_CHECK = `${SKILL}/scripts/verify-agent-work.sh`;
+const read = (path: string) => readFileSync(join(repoRoot, path), "utf8");
 
-const componentVerificationPath = join(
-	repoRoot,
-	"scripts/03-verify-components.sh",
-);
-const buildPreflightPath = join(
-	repoRoot,
-	"scripts/lib/build-release-phases/01-preflight.sh",
-);
-const buildPackagePath = join(
-	repoRoot,
-	"scripts/lib/build-release-phases/06-package.sh",
-);
-const finalizePreflightPath = join(
-	repoRoot,
-	"scripts/lib/finalize-build-phases/01-preflight.sh",
-);
-const releaseTargetVerifierPath = join(
-	repoRoot,
-	"scripts/01-verify-release-target.sh",
-);
+let dir = "";
+const at = (path: string) => join(dir, path);
+beforeEach(() => {
+	dir = realpathSync(mkdtempSync(join(tmpdir(), "yen-release-guard-")));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-describe("zip process guardrails", () => {
-	// Mirror-parity assertions prove the copies match each other, never that they
-	// match reality: `tests/53` stayed advertised across all four /update-yen surfaces
-	// for months after the file was deleted, and every parity test stayed green.
-	test("every tests/ path advertised by the zip surfaces resolves to a real file", () => {
-		const surfaces: Array<[string, string]> = [
-			[".agents/skills/update-yen/references/zip-build.md", zipBuildRefPath],
-			[".agents/skills/update-yen/SKILL.md", zipSkillPath],
-		];
-		const testFiles = readdirSync(join(repoRoot, "tests"));
+function put(path: string, text: string) {
+	mkdirSync(dirname(at(path)), { recursive: true });
+	writeFileSync(at(path), text, { mode: 0o755 });
+}
+function copy(path: string) {
+	mkdirSync(dirname(at(path)), { recursive: true });
+	cpSync(join(repoRoot, path), at(path), { recursive: true });
+}
+function run(
+	command: string[],
+	options: { cwd?: string; env?: Record<string, string> } = {},
+) {
+	const [name = "", ...args] = command;
+	const r = spawnSync(name, args, {
+		cwd: options.cwd ?? dir,
+		encoding: "utf8",
+		env: {
+			...process.env,
+			PATH: `${at("bin")}:${process.env.PATH}`,
+			...options.env,
+		},
+	});
+	return { out: `${r.stdout}${r.stderr}`, status: r.status };
+}
+function git(...args: string[]) {
+	const r = run(["git", ...args]);
+	if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.out}`);
+}
+/** A repository in the case folder. */
+function repository() {
+	git("init", "-q", "-b", "main", ".");
+	git("config", "user.email", "t@example.com");
+	git("config", "user.name", "t");
+}
+/** Commits everything and publishes it to a remote of its own. */
+function publish(subject: string) {
+	git("init", "-q", "--bare", at("remote.git"));
+	git("remote", "add", "origin", at("remote.git"));
+	put(".git/info/exclude", "/remote.git/\n/bin/\n/scripts/\n/tmp/\n");
+	git("add", "-A");
+	git("commit", "-qm", subject);
+	git("push", "-q", "origin", "HEAD:main");
+}
 
-		for (const [label, path] of surfaces) {
-			// Trailing `.` and `-` are stripped so a sentence-final reference like
-			// "pinned by tests/45-overlay-patching.test.ts." does not capture the
-			// period and fail with a confusing message.
-			const referenced = (
-				readFileSync(path, "utf8").match(/(?<![\w/-])tests\/[\w.-]+/g) ?? []
-			).map((ref) => ref.replace(/[.-]+$/, ""));
-
-			// Per-surface floor, not a global one: a single counter across all
-			// surfaces lets one file lose every reference while the others keep the
-			// total above zero -- the exact fail-open class this test exists to close.
-			expect(
-				referenced.length,
-				`${label} advertises no tests/ paths`,
-			).toBeGreaterThan(0);
-
-			for (const ref of referenced) {
-				const name = ref.slice("tests/".length);
-				// Surfaces cite both full filenames and numeric prefixes.
-				const resolved = testFiles.some(
-					(f) => f === name || f.startsWith(`${name}-`),
-				);
-				expect(resolved, `${label} references missing ${ref}`).toBe(true);
-			}
+describe("the steps that /update-yen follows", () => {
+	test("each test that they name exists", () => {
+		const files = readdirSync(join(repoRoot, "tests"));
+		for (const page of ["SKILL.md", "references/zip-build.md"]) {
+			const named = (
+				read(`${SKILL}/${page}`).match(/(?<![\w/-])tests\/[\w.-]+/g) ?? []
+			).map((path) => path.slice("tests/".length).replace(/[.-]+$/, ""));
+			expect(named.length, page).toBeGreaterThan(0);
+			const missing = named.filter(
+				(name) => !files.some((f) => f === name || f.startsWith(`${name}-`)),
+			);
+			expect(missing, page).toEqual([]);
 		}
 	});
 
-	test("Step 4 of a release forces the native slice", () => {
-		// `always` fails without the engine library and on zero executed tests
-		// (tests/139); the default can skip the slice and still pass.
-		const row = readFileSync(zipBuildRefPath, "utf8")
+	// Each of these rows is the command that the release runs. Without its option
+	// the command still passes, and proves less.
+	test.each([
+		["zip-preflight", "PF-04", "/scripts/14-vendor.sh --check --release`"],
+		// The default mode can skip the native slice.
+		["zip-build", "BD-02", "YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash "],
+		// A launch of the signed app itself can put an attribute on it that the
+		// release refuses, and shares the settings of the operator's own YEN.
+		["zip-verify", "VF-01", "/scripts/manual/18-make-verify-copy.sh && "],
+		["zip-verify", "VF-01", '-if-needed.sh --app "$V/YENVerify.app" 2>&1'],
+	])("%s %s keeps %s", (page, step, part) => {
+		const row = read(`${SKILL}/references/${page}.md`)
 			.split("\n")
-			.find((line) => line.startsWith("| BD-02 |"));
-		expect(row).toContain(
-			"YEN_COMPONENT_XCODE_REGRESSION_MODE=always bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1",
-		);
-	});
-
-	test("VF-01 launches a verify copy of the app and saves its receipt", () => {
-		// The release publishes the signed app after this check, and a launch can
-		// put an attribute on it that verify_bundle_modes refuses. The verifier
-		// refuses a copy that shares the settings of the operator's own YEN.
-		// eval-phase.sh deletes a passing check's log, so the receipt needs its
-		// own file.
-		const row = readFileSync(zipVerifyRefPath, "utf8")
-			.split("\n")
-			.find((line) => line.startsWith("| VF-01 |"));
-		expect(row).toContain(
-			'YEN_VERIFY_DIR="$V" bash $HOME/Documents/yenchat/scripts/manual/18-make-verify-copy.sh && ',
-		);
-		expect(row).toContain(
-			'16-verify-applescript-if-needed.sh --app "$V/YENVerify.app" 2>&1 \\| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out',
-		);
-	});
-
-	test("build-release vendor-gate guidance uses absolute script paths", () => {
-		const script = readFileSync(buildPreflightPath, "utf8");
-
-		expect(script).toContain('bash "$REPO_ROOT/scripts/14-vendor.sh" --check');
-		expect(script).toContain("Run: bash $REPO_ROOT/scripts/14-vendor.sh");
-		expect(script).not.toContain("Run: ./scripts/14-vendor.sh");
-	});
-
-	test("build-only verifies the ad hoc signature, without signing again, before advertising local test path", () => {
-		const script = readFileSync(buildPackagePath, "utf8");
-		const buildOnlyStart = script.indexOf('if [ "$BUILD_ONLY" = true ]; then');
-		const releaseStart = script.indexOf(
-			"bash customizations/finalize-build.sh",
-		);
-		const buildOnlyBranch = script.slice(buildOnlyStart, releaseStart);
-
-		expect(buildOnlyStart).toBeGreaterThan(-1);
-		expect(releaseStart).toBeGreaterThan(buildOnlyStart);
-		// Xcode signs the host app with its configuration's entitlements; an
-		// ad hoc signature made again here would carry none.
-		expect(buildOnlyBranch).not.toContain("codesign --force");
-		const verify =
-			'SIGNATURE_CHECK=$(codesign --verify --deep --strict "$BUILT_APP" 2>&1)';
-		expect(buildOnlyBranch).toContain(verify);
-		expect(buildOnlyBranch).toContain(
-			"Build-only mode — skipping release packaging/Developer ID signing/notarization/upload",
-		);
-		expect(buildOnlyBranch.indexOf(verify)).toBeLessThan(
-			buildOnlyBranch.indexOf('echo "Test locally: open $BUILT_APP"'),
-		);
-	});
-
-	test("shipping preflight proves notarization credentials with positive output", () => {
-		const build = readFileSync(buildPreflightPath, "utf8");
-		const finalize = readFileSync(finalizePreflightPath, "utf8");
-
-		for (const script of [build, finalize]) {
-			expect(script).toContain("notarytool history");
-			expect(script).toContain('if [ -z "$NOTARY_HISTORY" ]');
-			expect(script).not.toContain(
-				'notarytool history --keychain-profile "$NOTARIZATION_PROFILE" --keychain "$NOTARIZATION_KEYCHAIN" 2>/dev/null | head',
-			);
-		}
-		expect(build.indexOf("notarytool history")).toBeLessThan(
-			build.indexOf("[2/9]"),
-		);
+			.find((line) => line.startsWith(`| ${step} |`));
+		expect(row).toContain(part);
 	});
 });
 
-describe("GitHub release-target preflight", () => {
-	function sandbox(apiOutput: string, apiExit = 0) {
-		const root = mkdtempSync(join(tmpdir(), "yen-release-target-"));
-		mkdirSync(join(root, "scripts/lib"), { recursive: true });
-		mkdirSync(join(root, "fake-bin"), { recursive: true });
-		writeFileSync(
-			join(root, "scripts/01-verify-release-target.sh"),
-			readFileSync(releaseTargetVerifierPath, "utf8"),
-		);
-		writeFileSync(
-			join(root, "scripts/lib/release-constants.sh"),
-			'GITHUB_RELEASES_REPO="owner/expected"\n',
-		);
-		const fakeGh = join(root, "fake-bin/gh");
-		writeFileSync(
-			fakeGh,
-			`#!/bin/bash\nprintf '%b' '${apiOutput}'\nexit ${apiExit}\n`,
-		);
-		chmodSync(fakeGh, 0o755);
-		return root;
-	}
+describe("the first phase of a release build", () => {
+	const TOOLS = {
+		clang: "exit 0",
+		codesign: "exit 0",
+		xcrun: "echo history",
+	};
+	const STEPS = {
+		"customizations/validate-environment.sh": "exit 0",
+		"scripts/01-verify-release-target.sh": "exit 0",
+		"scripts/03-verify-components.sh": "exit 0",
+		"scripts/12-verify-vendor-audit.sh": "exit 0",
+		"scripts/14-vendor.sh": '[ "$*" = --check ]',
+		"scripts/lib/signing-constants.sh": "",
+		"scripts/lib/sparkle-tools.sh": "require_pinned_sparkle_tools() { :; }",
+		"tools/sparkle/bin/generate_keys": '[ "$*" = -p ]',
+	};
+	const preflight = (broken: Record<string, string> = {}) => {
+		for (const [name, body] of Object.entries(TOOLS))
+			put(`bin/${name}`, `#!/bin/bash\n${broken[name] ?? body}\n`);
+		for (const [path, body] of Object.entries(STEPS))
+			put(path, `#!/bin/bash\n${broken[path] ?? body}\n`);
+		return run([
+			"/bin/bash",
+			"-c",
+			'set -euo pipefail; REPO_ROOT="$PWD" BUILD_ONLY=false SKIP_VENDOR=false PREBUILD_COMPONENT_GATE_MODE=enforce NOTARIZATION_PROFILE=p NOTARIZATION_KEYCHAIN=k SIGNING_IDENTITY=i; source "$1"; echo PASSED',
+			"_",
+			join(repoRoot, "scripts/lib/build-release-phases/01-preflight.sh"),
+		]);
+	};
 
-	function run(root: string) {
-		return spawnSync(
-			"bash",
-			[join(root, "scripts/01-verify-release-target.sh")],
-			{
-				cwd: root,
-				encoding: "utf8",
-				env: {
-					...process.env,
-					PATH: `${join(root, "fake-bin")}:${process.env.PATH}`,
-				},
-			},
-		);
-	}
-
-	test("fails closed when the repository is unreachable", () => {
-		const root = sandbox("", 1);
-		try {
-			const result = run(root);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("not reachable");
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
+	test("passes when each check passes", () => {
+		expect(preflight()).toMatchObject({
+			out: expect.stringContaining("PASSED"),
+			status: 0,
+		});
 	});
 
-	test("fails closed for a private repository or a session without push", () => {
-		for (const [output, message] of [
-			["private\\ttrue\\n", "not public"],
-			["public\\tfalse\\n", "cannot push"],
-			["", "not public"],
-		] as const) {
-			const root = sandbox(output);
-			try {
-				const result = run(root);
-				expect(result.status).toBe(1);
-				expect(result.stderr).toContain(message);
-			} finally {
-				rmSync(root, { recursive: true, force: true });
-			}
-		}
-	});
-
-	test("prints a positive receipt only after visibility and push verification", () => {
-		const root = sandbox("public\\ttrue\\n");
-		try {
-			const result = run(root);
-			expect(result.status).toBe(0);
-			expect(result.stdout).toContain(
-				"RAN|github-release-target|repo=owner/expected visibility=public push=verified",
-			);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
+	test.each([
+		["customizations/validate-environment.sh", "exit 3", "Environment"],
+		["codesign", "exit 1", "signing certificate unavailable"],
+		["xcrun", "exit 1", "Notarization profile 'p' is unavailable"],
+		["xcrun", "exit 0", "returned no positive receipt"],
+		["scripts/01-verify-release-target.sh", "exit 1", "release credentials"],
+		["tools/sparkle/bin/generate_keys", "exit 1", "EdDSA private key"],
+		["scripts/14-vendor.sh", "exit 1", "Vendor hard gate failed"],
+		["scripts/12-verify-vendor-audit.sh", "exit 1", "audit doc check failed"],
+		["scripts/03-verify-components.sh", "exit 1", "component gate failed"],
+	])("stops when %s ends with %s", (name, body, reason) => {
+		const { out, status } = preflight({ [name]: body });
+		expect(out).toContain(reason);
+		expect(out).not.toContain("PASSED");
+		expect(status).toBe(1);
 	});
 });
 
-describe("the security gates of 05-detect-failures.sh", () => {
-	test("refuse to run downgraded without the acknowledgement", () => {
-		const run = (extra: Record<string, string>) => {
-			const { YEN_ALLOW_GATE_DOWNGRADE: _ack, ...env } = process.env;
-			const r = spawnSync(
-				"bash",
-				[join(repoRoot, "scripts/05-detect-failures.sh")],
-				{ cwd: repoRoot, encoding: "utf8", env: { ...env, ...extra } },
-			);
-			return { status: r.status, out: `${r.stdout}${r.stderr}` };
-		};
-		const modes = [
-			"YEN_ARTIFACT_URL_SCAN_GATE_MODE",
-			"YEN_FINGERPRINT_GATE_MODE",
-			"YEN_DMG_LAYOUT_GATE_MODE",
-		];
-		const down = run(Object.fromEntries(modes.map((m) => [m, "report"])));
-		expect(down.status).not.toBe(0);
-		for (const mode of modes)
-			expect(down.out).toContain(
-				`Security gate ${mode}=report is not 'enforce'. Refusing to run downgraded.`,
-			);
-		// The checkout holds no built app, so the control is the message.
-		expect(run({}).out).not.toContain("Refusing to run downgraded");
-	}, 60_000);
+test("a build that is not for release checks its signature and does not sign again", () => {
+	// Xcode signs the app with the entitlements of the configuration; a new ad
+	// hoc signature carries none.
+	put("bin/codesign", '#!/bin/bash\necho "$1" >> calls\nexit "$SIGNATURE"\n');
+	const build = (SIGNATURE: string) =>
+		run(
+			[
+				"/bin/bash",
+				"-c",
+				'set -e; BUILD_ONLY=true; LOCAL_BUILD=false; BUILT_APP=YEN.app; source "$1"',
+				"_",
+				join(repoRoot, "scripts/lib/build-release-phases/06-package.sh"),
+			],
+			{ env: { SIGNATURE } },
+		);
+	expect(build("0").out).toContain("BUILD COMPLETE (build-only)");
+	const broken = build("1");
+	expect(broken.out).not.toContain("BUILD COMPLETE");
+	expect(broken.status).toBe(1);
+	expect(readFileSync(at("calls"), "utf8")).toBe("--verify\n--verify\n");
 });
 
-// ---------------------------------------------------------------------------
-// The verify-phase agent check must be able to fail.
-//
-// check_verify used to call note_pass on BOTH branches: "version.json staged"
-// and "staging deferred (OK during verify)". A gate with no failing path is a
-// placebo — it cannot fail for the reason it claims to exist, which is exactly
-// the defect verify-audit-layers.sh's own header documents. The verify phase
-// ends with 07-stage-release.sh, so by the time this runs the staged set is
-// either present or the staging step did not happen.
-// ---------------------------------------------------------------------------
-describe("zip verify-phase agent check is falsifiable", () => {
-	const STAGED = [
+test.each([
+	["the repository cannot be reached", "", 1, "not reachable"],
+	["the answer is empty", "", 0, "not public"],
+	["the repository is private", "private\\ttrue\\n", 0, "not public"],
+	["the session cannot push", "public\\tfalse\\n", 0, "cannot push"],
+	["", "public\\ttrue\\n", 0, "visibility=public push=verified"],
+])("the release target is refused when %s", (fault, answer, exit, message) => {
+	copy("scripts/01-verify-release-target.sh");
+	put("scripts/lib/release-constants.sh", 'GITHUB_RELEASES_REPO="o/r"\n');
+	put("bin/gh", `#!/bin/bash\nprintf '%b' '${answer}'\nexit ${exit}\n`);
+	const r = run(["/bin/bash", "scripts/01-verify-release-target.sh"]);
+	expect(r.out).toContain(message);
+	expect(r.status).toBe(fault ? 1 : 0);
+});
+
+test("the security gates of 05-detect-failures.sh refuse to run downgraded", () => {
+	const gate = (env: Record<string, string>) =>
+		run(["/bin/bash", "scripts/05-detect-failures.sh"], {
+			cwd: repoRoot,
+			env: { YEN_ALLOW_GATE_DOWNGRADE: "", ...env },
+		});
+	const modes = [
+		"YEN_ARTIFACT_URL_SCAN_GATE_MODE",
+		"YEN_FINGERPRINT_GATE_MODE",
+		"YEN_DMG_LAYOUT_GATE_MODE",
+	];
+	const down = gate(Object.fromEntries(modes.map((m) => [m, "report"])));
+	expect(down.status).not.toBe(0);
+	for (const mode of modes)
+		expect(down.out).toContain(
+			`Security gate ${mode}=report is not 'enforce'. Refusing to run downgraded.`,
+		);
+	// The checkout holds no built app, so the control is the message.
+	expect(gate({}).out).not.toContain("Refusing to run downgraded");
+});
+
+test("the check of the staged release names each file that is missing", () => {
+	const RELEASE = [
 		"public/stable/version.json",
 		"public/stable/version.sig",
 		"public/stable/appcast.xml",
@@ -294,401 +240,221 @@ describe("zip verify-phase agent check is falsifiable", () => {
 		"rebuild/tracked/project-model.json",
 		"yen-app/YEN.xcodeproj/project.pbxproj",
 	];
+	repository();
+	copy(AGENT_CHECK);
+	for (const path of RELEASE) put(path, "new\n");
+	const check = () => run(["/bin/bash", AGENT_CHECK, "verify"]);
+	const none = check();
+	expect(none.out).toContain("[FAIL] nothing is staged");
+	expect(none.status).toBe(1);
 
-	function sandbox(stage: string[]): { root: string; script: string } {
-		const root = mkdtempSync(join(tmpdir(), "update-yenverify-"));
-		const scriptDir = join(root, ".agents/skills/update-yen/scripts");
-		mkdirSync(scriptDir, { recursive: true });
-		mkdirSync(join(root, "public/stable"), { recursive: true });
-		const script = join(scriptDir, "verify-agent-work.sh");
-		writeFileSync(script, readFileSync(zipAgentVerifierPath, "utf8"));
-		chmodSync(script, 0o755);
-		for (const f of STAGED) {
-			mkdirSync(dirname(join(root, f)), { recursive: true });
-			writeFileSync(join(root, f), '{"version":"1.160"}');
-		}
-		const git = (args: string[]) =>
-			spawnSync("git", args, { cwd: root, encoding: "utf8" });
-		git(["init", "-q", "."]);
-		git(["config", "user.email", "t@t"]);
-		git(["config", "user.name", "t"]);
-		if (stage.length > 0) git(["add", ...stage]);
-		return { root, script };
-	}
-
-	function runVerify(root: string, script: string) {
-		return spawnSync("bash", [script, "verify"], {
-			cwd: root,
-			encoding: "utf8",
-		});
-	}
-
-	test("the full staged release set passes", () => {
-		const { root, script } = sandbox(STAGED);
-		try {
-			const r = runVerify(root, script);
-			expect(r.stdout).toContain("all checks passed");
-			expect(r.status).toBe(0);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
+	git("add", "--", ...RELEASE);
+	expect(check()).toMatchObject({
+		out: expect.stringContaining("all checks passed"),
+		status: 0,
 	});
+	for (const path of RELEASE) {
+		git("rm", "-q", "--cached", "--", path);
+		const { out, status } = check();
+		const name = path.replace("YEN-1.160", "<release>");
+		expect(out.match(/\[FAIL\] not staged: \S+/g), path).toEqual([
+			`[FAIL] not staged: ${name}`,
+		]);
+		expect(status, path).toBe(1);
+		git("add", "--", path);
+	}
+});
 
-	test("nothing staged fails instead of excusing itself", () => {
-		const { root, script } = sandbox([]);
-		try {
-			const r = runVerify(root, script);
-			expect(r.stdout).toContain("[FAIL]");
-			expect(r.stdout).not.toContain("deferred");
-			expect(r.status).toBe(1);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
-	});
+/** The check after the release is pushed, with one change to a good release. */
+function published(change?: () => void) {
+	repository();
+	copy(AGENT_CHECK);
+	put("public/stable/version.json", '{\n  "version": "1.201"\n}\n');
+	publish("v1.201: Release [deploy]");
+	// A release runs from a worktree with a branch of its own.
+	git("branch", "-M", "release-worktree");
+	change?.();
+	return run(["/bin/bash", AGENT_CHECK, "release"]);
+}
 
-	test("each required artifact missing from the staged set fails", () => {
-		for (const omitted of STAGED) {
-			const { root, script } = sandbox(STAGED.filter((f) => f !== omitted));
-			try {
-				const r = runVerify(root, script);
-				expect(r.status).toBe(1);
-				expect(r.stdout).toContain("[FAIL]");
-			} finally {
-				rmSync(root, { recursive: true, force: true });
-			}
-		}
+test("a published release passes", () => {
+	expect(published()).toMatchObject({
+		out: expect.stringContaining("all checks passed"),
+		status: 0,
 	});
 });
 
-describe("zip release agent check supports isolated worktrees", () => {
-	function sandbox() {
-		const root = mkdtempSync(join(tmpdir(), "update-yenrelease-"));
-		const remote = mkdtempSync(join(tmpdir(), "update-yenrelease-remote-"));
-		const scriptDir = join(root, ".agents/skills/update-yen/scripts");
-		mkdirSync(scriptDir, { recursive: true });
-		const script = join(scriptDir, "verify-agent-work.sh");
-		writeFileSync(script, readFileSync(zipAgentVerifierPath, "utf8"));
-		chmodSync(script, 0o755);
-		const git = (args: string[], cwd = root) =>
-			spawnSync("git", args, { cwd, encoding: "utf8" });
-		git(["init", "--bare", "-q", remote], tmpdir());
-		git(["init", "-q", "."]);
-		git(["config", "user.email", "t@t"]);
-		git(["config", "user.name", "t"]);
-		mkdirSync(join(root, "public/stable"), { recursive: true });
-		writeFileSync(
-			join(root, "public/stable/version.json"),
-			'{\n  "version": "1.201",\n  "url": "x"\n}\n',
-		);
-		writeFileSync(join(root, "release.txt"), "release\n");
-		git(["add", "release.txt", "public/stable/version.json"]);
-		git(["commit", "-qm", "v1.201: Release [deploy]"]);
-		git(["branch", "-M", "codex/release-worktree"]);
-		git(["remote", "add", "origin", remote]);
-		git(["push", "-q", "origin", "HEAD:main"]);
-		return { root, remote, script, git };
-	}
-
-	test("passes when isolated-branch HEAD is published to remote main", () => {
-		const { root, remote, script } = sandbox();
-		try {
-			const result = spawnSync("bash", [script, "release"], {
-				cwd: root,
-				encoding: "utf8",
-			});
-			expect(result.status).toBe(0);
-			expect(result.stdout).toContain("Remote main matches HEAD");
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-
-	test("fails when local HEAD was not published", () => {
-		const { root, remote, script, git } = sandbox();
-		try {
-			writeFileSync(join(root, "later.txt"), "later\n");
-			git(["add", "later.txt"]);
-			git(["commit", "-qm", "docs: later"]);
-			const result = spawnSync("bash", [script, "release"], {
-				cwd: root,
-				encoding: "utf8",
-			});
-			expect(result.status).toBe(1);
-			expect(result.stdout).toContain("Remote main does not match HEAD");
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-
-	test("fails for a release commit that Vercel would not build", () => {
-		const { root, remote, script, git } = sandbox();
-		try {
-			git(["commit", "-q", "--amend", "-m", "v1.201: Release"]);
-			git(["push", "-qf", "origin", "HEAD:main"]);
-			const result = spawnSync("bash", [script, "release"], {
-				cwd: root,
-				encoding: "utf8",
-			});
-			expect(result.status).toBe(1);
-			expect(result.stdout).toContain("Remote main matches HEAD");
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-
-	test("fails when the newest release commit is for an older version than version.json", () => {
-		// `git log --grep` finds the newest release commit in ALL of history, so
-		// a repo that ever shipped always has one. Without the version binding
-		// this check could not fail for a release whose commit was never made.
-		const { root, remote, script, git } = sandbox();
-		try {
-			writeFileSync(
-				join(root, "public/stable/version.json"),
-				'{\n  "version": "1.202",\n  "url": "x"\n}\n',
-			);
-			git(["add", "public/stable/version.json"]);
-			git(["commit", "-qm", "chore: bump without a release commit"]);
-			git(["push", "-q", "origin", "HEAD:main"]);
-			const result = spawnSync("bash", [script, "release"], {
-				cwd: root,
-				encoding: "utf8",
-			});
-			expect(result.status).toBe(1);
-			expect(result.stdout).toContain("Remote main matches HEAD");
-			expect(result.stdout).toContain(
-				"Newest release commit is v1.201 but version.json says 1.202",
-			);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-});
-
-describe("release vendor window is falsifiable", () => {
-	const libPath = join(repoRoot, "scripts/lib/release-vendor-window.sh");
-
-	// A sandbox repo with a bare origin: the baseline commit is a `vendor:`
-	// commit pushed to main, so the default case is accepted and each test
-	// breaks exactly one of the four conditions.
-	function sandbox() {
-		const root = mkdtempSync(join(tmpdir(), "yen-relwin-"));
-		const remote = mkdtempSync(join(tmpdir(), "yen-relwin-remote-"));
-		const git = (args: string[], env: Record<string, string> = {}) =>
-			spawnSync("git", args, {
-				cwd: root,
-				encoding: "utf8",
-				env: { ...process.env, ...env },
-			});
-		spawnSync("git", ["init", "--bare", "-q", remote], { encoding: "utf8" });
-		git(["init", "-q", "."]);
-		git(["config", "user.email", "t@t"]);
-		git(["config", "user.name", "t"]);
-		mkdirSync(join(root, "yen-terminal/overlays"), { recursive: true });
-		mkdirSync(join(root, "_docs"), { recursive: true });
-		writeFileSync(
-			join(root, "yen-terminal/.ghostty-baseline"),
-			"upstream_commit=abc\n",
-		);
-		writeFileSync(join(root, "yen-terminal/VENDOR_INFO.txt"), "ghostty abc\n");
-		writeFileSync(
-			join(root, "yen-terminal/.overlay-upstream-pairs.txt"),
-			"# pairs\n",
-		);
-		writeFileSync(join(root, "yen-terminal/overlays/keep"), "x\n");
-		writeFileSync(join(root, "_docs/04-security.md"), "# audit\n");
-		git(["add", "-A"]);
-		git(["commit", "-qm", "vendor: update ghostty to abc"]);
-		git(["branch", "-M", "main"]);
-		git(["remote", "add", "origin", remote]);
-		git(["push", "-q", "origin", "main"]);
-		return { root, remote, git };
-	}
-
-	function evaluate(root: string) {
-		const r = spawnSync(
-			"bash",
-			[
-				"-c",
-				`source "${libPath}"; if release_vendor_window_accepts_ghostty "${root}"; then echo "ACCEPT $RELEASE_VENDOR_WINDOW_EVIDENCE"; else echo "REFUSE $RELEASE_VENDOR_WINDOW_REASON"; exit 1; fi`,
-			],
-			{ encoding: "utf8" },
-		);
-		return r;
-	}
-
-	test("accepts a clean, recent, published vendor: baseline", () => {
-		const { root, remote } = sandbox();
-		try {
-			const r = evaluate(root);
-			expect(r.status).toBe(0);
-			expect(r.stdout).toMatch(
-				/^ACCEPT baseline_commit=[0-9a-f]{12} age_hours=0 window_hours=24/,
-			);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-
-	test("refuses a vendor file modified in the working tree", () => {
-		const { root, remote } = sandbox();
-		try {
-			writeFileSync(
-				join(root, "yen-terminal/VENDOR_INFO.txt"),
-				"ghostty def\n",
-			);
-			const r = evaluate(root);
-			expect(r.status).toBe(1);
-			expect(r.stdout).toContain(
-				"REFUSE vendor files are modified in the working tree",
-			);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-
-	test("refuses a baseline whose newest commit is not a vendor: commit", () => {
-		const { root, remote, git } = sandbox();
-		try {
-			writeFileSync(
-				join(root, "yen-terminal/.ghostty-baseline"),
-				"upstream_commit=def\n",
-			);
-			git(["add", "yen-terminal/.ghostty-baseline"]);
-			git(["commit", "-qm", "wip: hand-edited baseline"]);
-			git(["push", "-q", "origin", "main"]);
-			const r = evaluate(root);
-			expect(r.status).toBe(1);
-			expect(r.stdout).toContain(
-				"is not a vendor: commit (wip: hand-edited baseline)",
-			);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-
-	test("refuses a vendor: baseline older than the window", () => {
-		const { root, remote, git } = sandbox();
-		try {
-			const old = new Date(Date.now() - 30 * 3600 * 1000).toISOString();
-			writeFileSync(
-				join(root, "yen-terminal/.ghostty-baseline"),
-				"upstream_commit=def\n",
-			);
-			git(["add", "yen-terminal/.ghostty-baseline"]);
-			git(["commit", "-qm", "vendor: update ghostty to def"], {
-				GIT_COMMITTER_DATE: old,
-				GIT_AUTHOR_DATE: old,
-			});
-			git(["push", "-q", "origin", "main"]);
-			const r = evaluate(root);
-			expect(r.status).toBe(1);
-			expect(r.stdout).toMatch(
-				/REFUSE baseline commit [0-9a-f]{12} is 30h old, outside the 24h release window/,
-			);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-
-	test("refuses a vendor: baseline that was never pushed", () => {
-		const { root, remote, git } = sandbox();
-		try {
-			writeFileSync(
-				join(root, "yen-terminal/.ghostty-baseline"),
-				"upstream_commit=def\n",
-			);
-			git(["add", "yen-terminal/.ghostty-baseline"]);
-			git(["commit", "-qm", "vendor: update ghostty to def"]);
-			const r = evaluate(root);
-			expect(r.status).toBe(1);
-			expect(r.stdout).toContain(
-				"is not on origin/main; push the vendor run first",
-			);
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-			rmSync(remote, { recursive: true, force: true });
-		}
-	});
-
-	test("the zip preflight asks for the release reading and the gate declares the unit", () => {
-		const preflight = readFileSync(zipPreflightRefPath, "utf8");
-		const units = readFileSync(
-			join(repoRoot, "scripts/lib/units/14-vendor.units"),
-			"utf8",
-		);
-		const vendorScript = readFileSync(
-			join(repoRoot, "scripts/14-vendor.sh"),
-			"utf8",
-		);
-		expect(preflight).toContain("| PF-04 |");
-		expect(preflight).toContain(
-			"bash $HOME/Documents/yenchat/scripts/14-vendor.sh --check --release",
-		);
-		expect(units.split("\n").map((l) => l.trim())).toContain("release-window");
-		expect(vendorScript).toContain(
-			'source "$REPO_ROOT/scripts/lib/release-vendor-window.sh"',
-		);
-		expect(vendorScript).toContain("--release requires --check");
-		// The window is a constant in the lib, never read from the environment.
-		const lib = readFileSync(libPath, "utf8");
-		expect(lib).toMatch(/^RELEASE_VENDOR_WINDOW_HOURS=24$/m);
-		expect(lib).not.toMatch(/RELEASE_VENDOR_WINDOW_HOURS="?\$\{/);
-	});
-});
-
-test("the component gate's slice-only mode declares and runs the native slice alone", () => {
-	const r = spawnSync(
-		"bash",
-		[componentVerificationPath, "--native-slice-only"],
-		{
-			cwd: repoRoot,
-			encoding: "utf8",
-			env: { ...process.env, YEN_COMPONENT_XCODE_REGRESSION_MODE: "off" },
+test.each([
+	[
+		"HEAD is not on the remote main",
+		() => git("commit", "-q", "--allow-empty", "-m", "docs: later"),
+		"Remote main does not match HEAD",
+	],
+	[
+		"Vercel would not build its commit",
+		() => {
+			git("commit", "-q", "--amend", "-m", "v1.201: Release");
+			git("push", "-q", "origin", "+HEAD:main");
 		},
-	);
-	const out = `${r.stdout}${r.stderr}`;
-	// With the slice switched off its one declared unit cannot run, so the
-	// receipt must fail closed instead of passing an empty run.
-	expect(r.status).not.toBe(0);
-	expect(out).toContain("SKIP|xcode-regression|");
+		"No release commit matches",
+	],
+	[
+		// Any repository that shipped once holds some release commit.
+		"the newest release commit is of an earlier version",
+		() => {
+			put("public/stable/version.json", '{\n  "version": "1.202"\n}\n');
+			git("commit", "-qam", "chore: next version");
+			git("push", "-q", "origin", "HEAD:main");
+		},
+		"Newest release commit is v1.201 but version.json says 1.202",
+	],
+	[
+		"a tracked file has an edit",
+		() => put("public/stable/version.json", '{ "version": "1.201" }\n'),
+		"Working tree dirty after commit",
+	],
+])("a published release is refused when %s", (_, change, message) => {
+	const { out, status } = published(change);
+	expect(out).toContain(message);
+	expect(status).toBe(1);
+});
+
+describe("a release while Ghostty has newer commits", () => {
+	const BASELINE = "yen-terminal/.ghostty-baseline";
+	const PROJECT = "yen-app/YEN.xcodeproj/project.pbxproj";
+	const project = (version: string, name = "YEN") =>
+		put(PROJECT, `MARKETING_VERSION = ${version};\nPRODUCT_NAME = ${name};\n`);
+	const commit = (subject: string, hoursAgo = 0) => {
+		const date = new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
+		appendFileSync(at(BASELINE), "\n");
+		const r = run(["git", "commit", "-qam", subject], {
+			env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+		});
+		if (r.status !== 0) throw new Error(r.out);
+	};
+	beforeEach(() => {
+		repository();
+		put(
+			BASELINE,
+			[
+				`upstream_commit=${"1".repeat(40)}`,
+				"upstream_version=main",
+				"last_sync=2026-12-01",
+				`source_archive_sha256=${"a".repeat(64)}`,
+				"provenance_verification=github-verified-commit",
+				"",
+			].join("\n"),
+		);
+		project("1.999");
+		publish("vendor: update ghostty");
+	});
+	const accepts = () =>
+		run([
+			"/bin/bash",
+			"-c",
+			'source "$1"; if release_vendor_window_accepts_ghostty "$PWD"; then echo "ACCEPT $RELEASE_VENDOR_WINDOW_EVIDENCE"; else echo "REFUSE $RELEASE_VENDOR_WINDOW_REASON"; fi',
+			"_",
+			join(repoRoot, "scripts/lib/release-vendor-window.sh"),
+		]).out;
+
+	test("ships a baseline that was audited and published today", () => {
+		expect(accepts()).toMatch(
+			/^ACCEPT baseline_commit=[0-9a-f]{12} age_hours=0 window_hours=24$/m,
+		);
+		// The release writes its version into the project before this check.
+		project("2.000");
+		expect(accepts()).toStartWith("ACCEPT ");
+	});
+
+	test.each([
+		[
+			"the baseline has an edit",
+			() => appendFileSync(at(BASELINE), "edited\n"),
+			"vendor files are modified in the working tree",
+		],
+		[
+			"the project has an edit beside its version",
+			() => project("2.000", "Other"),
+			"vendor files are modified in the working tree",
+		],
+		[
+			"no vendor run committed the baseline",
+			() => {
+				commit("wip: baseline by hand");
+				git("push", "-q", "origin", "HEAD:main");
+			},
+			"is not a vendor: commit (wip: baseline by hand)",
+		],
+		[
+			"the baseline is older than a day",
+			() => {
+				commit("vendor: update ghostty", 30);
+				git("push", "-q", "origin", "HEAD:main");
+			},
+			"is 30h old, outside the 24h release window",
+		],
+		[
+			"the baseline was never pushed",
+			() => commit("vendor: update ghostty"),
+			"is not on origin/main; push the vendor run first",
+		],
+	])("is refused when %s", (_, change, reason) => {
+		change();
+		expect(accepts()).toStartWith("REFUSE ");
+		expect(accepts()).toContain(reason);
+	});
+
+	test("needs the option --release, which only reads", () => {
+		cpSync(join(repoRoot, "scripts"), at("scripts"), { recursive: true });
+		put(
+			"bin/curl",
+			`#!/bin/bash\nprintf '%s\\n200' '{"total_commits": 3, "commits": []}'\n`,
+		);
+		mkdirSync(at("tmp"));
+		const vendor = (...options: string[]) =>
+			run(["/bin/bash", "scripts/14-vendor.sh", ...options, "ghostty"], {
+				env: { TMPDIR: at("tmp"), YEN_GITHUB_API_CACHE_TTL_SECONDS: "0" },
+			});
+		expect(vendor("--check").status).toBe(1);
+		const release = vendor("--check", "--release");
+		expect(release.out).toContain(
+			"RAN|release-window|accepted_behind_commits=3 ",
+		);
+		expect(release.status).toBe(0);
+		const update = vendor("--release");
+		expect(update.out).toContain("--release requires --check");
+		expect(update.status).toBe(1);
+	});
+});
+
+test("the native slice alone cannot pass when it is switched off", () => {
+	const gate = "scripts/03-verify-components.sh";
+	const { out, status } = run(["/bin/bash", gate, "--native-slice-only"], {
+		cwd: repoRoot,
+		env: { YEN_COMPONENT_XCODE_REGRESSION_MODE: "off" },
+	});
+	expect(status).not.toBe(0);
+	// One unit of the whole gate is declared, and no other runs.
+	expect(out.match(/^(RAN|SKIP)\|[^|]+/gm)).toEqual(["SKIP|xcode-regression"]);
 	expect(out).toContain(
 		"RECEIPT gate=03-verify-components-native-slice ran=0 skipped=1 declared=1 result=FAIL",
 	);
-	for (const unit of [
-		"shell-compat",
-		"regression-tests",
-		"overlay-recurrence",
-	]) {
-		expect(out).not.toContain(`|${unit}|`);
-	}
-
-	const usage = spawnSync("bash", [componentVerificationPath, "--bogus"], {
-		cwd: repoRoot,
-		encoding: "utf8",
-	});
-	expect(usage.status).toBe(2);
+	expect(run(["/bin/bash", gate, "--bogus"], { cwd: repoRoot }).status).toBe(2);
 });
 
-test("release metadata allows the release notes host and rejects other subdomains", () => {
-	const patterns = readFileSync(
-		join(repoRoot, "scripts/lib/artifact-url-domain-allowlist.txt"),
-		"utf8",
-	)
+test("release files may name the release notes host, and no other host of the site", () => {
+	const allowed = read("scripts/lib/artifact-url-domain-allowlist.txt")
 		.split("\n")
-		.filter((line) => line && !line.startsWith("#"));
-	const isAllowed = (host: string) =>
-		spawnSync("grep", ["-Eq", patterns.join("\n")], { input: host }).status ===
-		0;
-
-	expect(isAllowed("unlisted.yen.chat")).toBe(false);
-	expect(isAllowed("blog.yen.chat.example.org")).toBe(false);
-	expect(isAllowed("blog.yen.chat")).toBe(true);
+		.filter((line) => line && !line.startsWith("#"))
+		.join("\n");
+	const passes = (host: string) =>
+		spawnSync("grep", ["-Eq", allowed], { input: host }).status === 0;
+	expect(
+		[
+			"yen.chat",
+			"blog.yen.chat",
+			"unlisted.yen.chat",
+			"blog.yen.chat.example.org",
+		].filter(passes),
+	).toEqual(["yen.chat", "blog.yen.chat"]);
 });
