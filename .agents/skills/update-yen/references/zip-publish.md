@@ -101,7 +101,7 @@ Keep `<files>` and `<release>` until RL-06 passes.
 ## Stop and Restart
 
 - Before VF-05 uploads, nothing is public. Fix the cause and start again at Step P1.
-- After a network failure in VF-05, run VF-05 again with the same folder. When the image was already public, the script prints a `--publish` command, and that one works too.
+- After a network failure in VF-05, run VF-05 again with the same folder. A run that fails after it began to upload the image also prints a `--publish` command, and that one works too.
 - When an upload was cut off, GitHub can hold a broken file, and the script prints the command that deletes it. Ask the operator before you run it, because it removes a public file.
 - Once the image is public, no other files can go out under this version: the script refuses them.
 - After VF-05 passed, repair a failed gate of Step P5 with a commit after which `09-signed-candidate.ts --check` still passes, and go on from the failed step. The tag stays on `<commit>`.
