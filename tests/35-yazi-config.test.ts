@@ -272,6 +272,17 @@ ya = {
   preview_widget = function(_, shown) if shown then say("error", shown.err) end end,
   sleep = function() end,
 }
+-- Yazi runs each peek and each preload in a new Lua state, so what a plugin
+-- keeps in a table of its own is gone at the next one; seek runs in the main one.
+function load_plugin(path)
+  local function new(name)
+    return function(_, job)
+      local M = dofile(path)
+      return M[name](M, job)
+    end
+  end
+  return setmetatable({ peek = new("peek"), preload = new("preload") }, { __index = dofile(path) })
+end
 answer = function() return "" end
 Command = setmetatable({ PIPED = 1 }, { __call = function(_, name)
   local words = { name }
@@ -308,7 +319,7 @@ describe("a preview that a helper draws", () => {
 	const peeks = (name: string, path: string, before: string, skips = [0]) =>
 		lua(`${API}
 stats["${path}"] = { len = 1, mtime = 2, mode = 33188 }
-local M = dofile(${plugin(name)})
+local M = load_plugin(${plugin(name)})
 local function peek(skip)
   M:peek({ skip = skip, area = {}, file = { path = "${path}", url = "${path}" } })
 end
@@ -383,7 +394,7 @@ end`;
 	test("a failed SVG render returns the error type that Yazi reads from preload", () => {
 		const out = lua(`${API}
 answer = function() return "", "bad file\\n" end
-local ok, err = dofile(${plugin("svg-native")}):preload({ file = { path = "/x.svg" } })
+local ok, err = load_plugin(${plugin("svg-native")}):preload({ file = { path = "/x.svg" } })
 print(ok, type(err), err.err)`);
 		expect(out).toEndWith("false\ttable\tSVG preview unavailable: bad file\n");
 	});
@@ -521,7 +532,7 @@ end }
 ya.preview_widget = function(_, w) widget = w end
 require = function(name) return { peek = function() print("built-in " .. name) end } end
 stats["/x.js"] = { len = #source, mtime = 7, mode = 33188 }
-local M = dofile(${plugin("code-guard")})
+local M = load_plugin(${plugin("code-guard")})
 local function peek(width, height)
   M:peek({ skip = 0, area = { w = width, h = height }, file = { path = "/x.js", url = "/x.js" } })
 end
