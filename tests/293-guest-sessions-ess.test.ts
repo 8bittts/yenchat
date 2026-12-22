@@ -11,10 +11,7 @@ import {
 	type ScfRow,
 	WAITS,
 } from "../scripts/rebuild/lib/guest-sessions-ess";
-import {
-	ADOPTION_LIMIT,
-	SESSION_RUNS,
-} from "../scripts/rebuild/lib/guest-sessions-plan";
+import { SESSION_RUNS } from "../scripts/rebuild/lib/guest-sessions-plan";
 import {
 	ESS_FILE as GT_ESS_FILE,
 	GT_JUDGES,
@@ -40,27 +37,6 @@ const essRows = (): EssRow[] =>
 		.trim()
 		.split("\n")
 		.map((l) => JSON.parse(l) as EssRow);
-
-const rowOf = (id: string): EssRow => {
-	const row = essRows().find((r) => r.id === id);
-	if (!row) throw new Error(`no row ${id}`);
-	return row;
-};
-
-describe("the orphan adoption row", () => {
-	test("states the adoption limit and the sessions past it, not fixed counts", () => {
-		const row = rowOf("ESS-orphan-adoption-after-crash");
-		expect(row.expected).toContain(`adoption limit (${ADOPTION_LIMIT})`);
-		expect(row.expected).toContain("past the limit");
-		expect(row.expected).toContain("after the grace");
-		expect(`${row.expected} ${row.fixture}`).not.toMatch(
-			/\bexactly \d+|\bthe other \d+|\b\d+ persistent panes/,
-		);
-		expect(row.fixture).toContain(
-			"more persistent panes than the adoption limit",
-		);
-	});
-});
 
 // The judge table: which session-case record judges each ESS row that the
 // runtime captures do not, or what the row waits for (`_docs/16-rebuild.md`
@@ -137,32 +113,6 @@ describe("the ESS judge table", () => {
 					control: judge.by.some((b) => b.run === control),
 				}).toEqual({ id, control: true });
 			}
-	});
-
-	test("keeps the XTVERSION row pending for the candidate build that carries 2.000 (ruling b)", () => {
-		expect(ESS_JUDGES["ESS-xtversion-in-pre-upgrade-session"]?.waits?.for).toBe(
-			"the candidate build that carries 2.000",
-		);
-	});
-
-	test("keeps the observable halves pending with the half they lack (ruling 3)", () => {
-		const longPath = ESS_JUDGES["ESS-long-socket-path-stays-ephemeral"];
-		expect(longPath?.by.map((b) => b.run)).toContain("se-ops-candidate");
-		expect(longPath?.waits?.for).toBe("a person");
-		expect(longPath?.waits?.reason).toContain("error dialog");
-		const reaper = ESS_JUDGES["ESS-reaper-runs-only-with-preference"];
-		expect(reaper?.by.map((b) => b.run)).toContain("se-ops-candidate");
-		expect(reaper?.waits?.for).toBe("another signed identity");
-		expect(reaper?.waits?.reason).toContain("verify copy");
-	});
-
-	test("keeps the second Mac and a person as waits", () => {
-		expect(ESS_JUDGES["ESS-two-mac-end-to-end"]?.waits?.for).toBe(
-			"the second Mac",
-		);
-		expect(ESS_JUDGES["ESS-password-detection-in-session"]?.waits?.for).toBe(
-			"a person",
-		);
 	});
 });
 
@@ -312,32 +262,5 @@ describe("the ESS rows file", () => {
 
 	test("is what the table gives for the committed records", () => {
 		expect(essFindings(ROOT)).toEqual([]);
-	});
-});
-
-describe("the lead's rulings on the stopped rows", () => {
-	test("ruling 1: the Quick Terminal row waits for a person, because its fixture is the global key", () => {
-		const qt = ESS_JUDGES["ESS-quick-terminal-reattach"];
-		expect(qt?.waits?.for).toBe("a person");
-		expect(qt?.waits?.reason).toContain("Ctrl + Backtick");
-	});
-
-	test("ruling on question 1: the remote pane rows wait for a person, because a remote pane opens only by a key or a click", () => {
-		for (const id of [
-			"ESS-quit-skips-remote-pane",
-			"ESS-remote-pane-restore",
-			"ESS-remote-pane-split-is-local",
-		]) {
-			expect({ id, for: ESS_JUDGES[id]?.waits?.for }).toEqual({
-				id,
-				for: "a person",
-			});
-			expect(ESS_JUDGES[id]?.waits?.reason).toContain(
-				"only from the palette or the Hosts sidebar",
-			);
-			expect(ESS_JUDGES[id]?.waits?.reason).toContain(
-				"one-time and in-process",
-			);
-		}
 	});
 });

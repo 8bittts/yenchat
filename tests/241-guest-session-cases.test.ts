@@ -70,6 +70,14 @@ import {
 	SESSIONS_ROWS,
 	type SessionPlan,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
+import {
+	type Change,
+	type Edit,
+	edit,
+	missedEdits,
+	must,
+	planOf,
+} from "./fixtures/session-case-edit";
 import { simulatedRecord } from "./fixtures/session-case-sim";
 import { copyPins, putPins } from "./fixtures/signed-copy";
 
@@ -85,22 +93,6 @@ const good = new Map(
 		canonicalJson(simulatedRecord(n, pins)),
 	]),
 );
-const planOf = (run: string) => SESSION_RUNS[run] as SessionPlan;
-
-type Change = (r: SessionCaseRecord) => void;
-/** One change: a path the record holds and its new value, or a name and what changes the record. */
-type Edit = [string, unknown];
-
-function edit(r: SessionCaseRecord, [path, value]: Edit): void {
-	if (typeof value === "function") return void value(r);
-	const keys = path.split(".");
-	const last = must(keys.pop());
-	let at = r as unknown as Record<string, unknown>;
-	for (const key of keys) at = must(at[key]) as Record<string, unknown>;
-	if (!(last in at)) throw new Error(`the record holds no ${path}`);
-	at[last] = value;
-}
-
 /** The good records with one of them changed; its facts are judged again unless the change is to the claim itself. */
 function changed(run: string, change: Change, claim = false): CaseFile[] {
 	return [...good].map(([name, text]) => {
@@ -127,10 +119,6 @@ const broken = (run: string, change: Change, claim = false) =>
 		f.replace(`${SESSIONS_DIR}/${run}.json: `, ""),
 	);
 
-const must = <T>(value: T | null | undefined): T => {
-	if (value === null || value === undefined) throw new Error("no value");
-	return value;
-};
 const look = (r: SessionCaseRecord, stage: string) => must(r.looks[stage]);
 const seen = (r: SessionCaseRecord, stage: string, label: string) =>
 	must(look(r, stage).sessions[label]);
@@ -1119,20 +1107,8 @@ describe("each condition of each fact", () => {
 		},
 	};
 	test.each(Object.entries(conditions))("%s", (run, facts) => {
-		const missed: string[] = [];
-		for (const [fact, edits] of Object.entries(facts))
-			for (const change of edits) {
-				const r = JSON.parse(must(good.get(run))) as SessionCaseRecord;
-				const holds = () =>
-					judge(r, planOf(run)).find(
-						(f) => `${f.session}.${f.stage}.${f.fact}` === fact,
-					)?.holds;
-				const before = holds();
-				edit(r, change);
-				if (before !== true || holds() !== false)
-					missed.push(`${fact}: ${change[0]}`);
-			}
-		expect(missed).toEqual([]);
+		const record = () => JSON.parse(must(good.get(run))) as SessionCaseRecord;
+		expect(missedEdits(run, record, facts)).toEqual([]);
 	});
 });
 
