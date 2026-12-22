@@ -455,7 +455,6 @@ class AppDelegate: NSObject,
 #if DEBUG
         SettingsMemoryBenchmark.maybeStart()
         MemoryFixesBenchmark.maybeStart()
-        SettingsHitchBenchmark.maybeStart()
 #endif
     }
 
