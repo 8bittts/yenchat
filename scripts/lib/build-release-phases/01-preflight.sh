@@ -53,16 +53,9 @@ if [ "$BUILD_ONLY" != true ]; then
     echo ""
     echo "  Verifying release credentials (saves a full build+notarize on failure)..."
     bash "$REPO_ROOT/scripts/01-verify-release-target.sh" || exit 1
-    SPARKLE_SIGN_TOOL="$REPO_ROOT/tools/sparkle/bin/sign_update"
+    source "$REPO_ROOT/scripts/lib/sparkle-tools.sh"
+    require_pinned_sparkle_tools "$REPO_ROOT" || exit 1
     SPARKLE_KEY_TOOL="$REPO_ROOT/tools/sparkle/bin/generate_keys"
-    if [ ! -x "$SPARKLE_SIGN_TOOL" ]; then
-        echo "  ERROR: Sparkle sign_update tool not found or not executable: $SPARKLE_SIGN_TOOL"
-        exit 1
-    fi
-    if [ ! -x "$SPARKLE_KEY_TOOL" ]; then
-        echo "  ERROR: Sparkle generate_keys tool not found or not executable: $SPARKLE_KEY_TOOL"
-        exit 1
-    fi
     if ! "$SPARKLE_KEY_TOOL" -p >/dev/null 2>&1; then
         echo "  ERROR: Sparkle EdDSA private key not found in keychain (required for signed version metadata)"
         echo "  Without this, finalize-build.sh would fail AFTER notarization — re-import the Sparkle key."

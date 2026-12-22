@@ -1,30 +1,12 @@
-# Sparkle vendored-framework pin
-#
-# Reference pin for the vendored tools/sparkle/ tree. It records what was
-# vendored so a bump is detectable; nothing reads it at build time yet, so it
-# is documentation, not an enforced gate. Do not cite it as one.
-# Update every field whenever Sparkle is re-vendored.
+# The Sparkle command-line tools in bin/, from the release archive below.
+# scripts/lib/sparkle-tools.sh stops a release whose tools have other digests.
 
 sparkle_version=2.10.1
 sparkle_build=2065
 sparkle_source=https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-2.10.1.tar.xz
 
-# SHA-256 of the main framework Mach-O. Stable per Sparkle release.
-sparkle_binary_sha256=9c78b2046e7637efeb8ca505d63170bc1557651925dbbfd45ac236845732b05a
-
-# Required helpers that must be present after vendoring. Missing any of these
-# breaks in-app updates at runtime (the 0.014/0.015 regression that lost
-# Updater.app shipped because nothing checked).
-required_paths=(
-    "Sparkle.framework/Versions/B/Sparkle"
-    "Sparkle.framework/Versions/B/Autoupdate"
-    "Sparkle.framework/Versions/B/Updater.app"
-    "Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
-    "Sparkle.framework/Versions/B/XPCServices/Downloader.xpc"
-    # Top-level symlink that NSBundle.URLForAuxiliaryExecutable() walks to
-    # find Updater.app. Without it Sparkle's installer launcher returns nil
-    # for "Updater.app" and aborts with "Cannot retrieve path for auxiliary
-    # tool" -- the symptom that bit 0.014-0.020. Symlink target:
-    # Versions/Current/Updater.app
-    "Sparkle.framework/Updater.app"
-)
+# SHA-256 of each tool, as `shasum -a 256` prints it
+020adbe773efb0e53e4146d805e37a72e9ceee25c993b7ff6c86c4bb4f9f90b3  BinaryDelta
+cdc53c1da293c5f89648929678df2072f72a9f18d91744a06fcb8cc0e12a3219  generate_appcast
+c37679f98d9121981cf7b2d18592fdc8b44931bffa604acf10c9e11791b6222e  generate_keys
+43c249771bafc3aa581228abae00731a012d324691b8292860896635050be76b  sign_update

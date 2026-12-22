@@ -412,7 +412,7 @@ The check fails on a changed byte, a missing slice, data between or after the sl
 The framework's other files, such as its nibs and translations, have no pin.
 
 When the project resolves another Sparkle, `tests/251-release-app-contents.test.ts` fails until `bun scripts/gen-sparkle-pins.ts` renews the pins in the same change; the audit's error names the same command.
-The tools in `tools/sparkle/` are a separate download, and these pins do not cover them.
+The tools in `tools/sparkle/` are a separate download with their own pins in `tools/sparkle/VERSION`, because they read the signing key: `scripts/lib/sparkle-tools.sh` stops the build and the finalizer before either runs a tool with another SHA-256 (`tests/695-sparkle-tool-pins.test.ts`).
 
 ## Remote Attach Threat Model
 

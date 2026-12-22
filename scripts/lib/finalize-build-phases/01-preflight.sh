@@ -49,6 +49,9 @@ if [ -z "$NOTARY_HISTORY" ]; then
     exit 1
 fi
 
+require_finalize_source "$REPO_ROOT/scripts/lib/sparkle-tools.sh"
+source "$REPO_ROOT/scripts/lib/sparkle-tools.sh"
+require_pinned_sparkle_tools "$REPO_ROOT" || exit 1
 SPARKLE_SIGN_TOOL="$REPO_ROOT/tools/sparkle/bin/sign_update"
 SPARKLE_KEY_TOOL="$REPO_ROOT/tools/sparkle/bin/generate_keys"
 

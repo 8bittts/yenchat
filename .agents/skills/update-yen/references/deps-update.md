@@ -84,10 +84,10 @@ bun install
 **Sparkle tools, 2.x patch or minor.**
 They sign the feed and make the deltas; the app does not link them.
 
-1. Download `Sparkle-<version>.tar.xz` from the GitHub release, never a SwiftPM artifact.
-2. Replace `tools/sparkle/Sparkle.framework` and `tools/sparkle/bin/`. Copy the whole `Versions/B/` tree, including `Updater.app`, `Autoupdate` and both `XPCServices/*.xpc`, and restore the top-level framework symlinks onto `Versions/Current/<name>`.
-3. Refresh every field in `tools/sparkle/VERSION`; `sparkle_binary_sha256` is `shasum -a 256 tools/sparkle/Sparkle.framework/Versions/B/Sparkle`.
-4. Confirm each `required_paths` entry in `VERSION` exists.
+1. Download `Sparkle-<version>.tar.xz` from the GitHub release, never a SwiftPM artifact, and compare its SHA-256 with the `digest` of that asset in `gh api repos/sparkle-project/Sparkle/releases/tags/<version>`.
+2. Replace the 4 tools in `tools/sparkle/bin/` (`BinaryDelta`, `generate_appcast`, `generate_keys`, `sign_update`) and `LICENSE` with the archive's. No tool loads the archive's framework, so copy nothing else.
+3. Refresh every field in `tools/sparkle/VERSION`: `sparkle_build` is the `CFBundleVersion` of the archive's `Sparkle.framework`, and the last 4 lines are what `shasum -a 256 *` prints in `tools/sparkle/bin/`.
+4. Run `bun test tests/695-sparkle-tool-pins.test.ts`.
 
 **The app's Sparkle package, 2.x patch or minor.**
 

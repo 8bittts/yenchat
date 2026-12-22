@@ -26,7 +26,7 @@ Libghostty and bundled vendor tools can target earlier systems.
 | Zig | Must equal `.minimum_zig_version` in `ghostty/build.zig.zon`; `build-release.sh` fails fast with a `zigup fetch <version>` hint |
 | Xcode | Release on stable Xcode 27.x, which links the macOS 27 SDK. Gates reject beta and RC selections by install path and the `xcodebuild -version` line, never by a trailing letter in `ProductBuildVersion` (GM builds such as `27A266a` end in one). `YEN_ALLOW_PRERELEASE_XCODE=1` is for experiments only |
 | Sparkle runtime | Upstream pins the SPM package exactly; `scripts/lib/sparkle-runtime-floor.sh` asserts it stays at or above `SPARKLE_RUNTIME_FLOOR` at vendor time and in the branding gate. Raise the floor and `tests/123` together |
-| Sparkle CLI tools | `sign_update`, `generate_appcast`, `BinaryDelta`, `generate_keys` live in `tools/sparkle/`. Refresh on any security release after checking the release-asset SHA-256, and rewrite all four fields of `tools/sparkle/VERSION`, which is a recorded pin and not a gate |
+| Sparkle CLI tools | `sign_update`, `generate_appcast`, `BinaryDelta`, `generate_keys` live in `tools/sparkle/`. Refresh on any security release after checking the release-asset SHA-256. `tools/sparkle/VERSION` names the SHA-256 of each tool, and a release stops before it runs a tool that is missing or another one (`scripts/lib/sparkle-tools.sh`) |
 | gettext | `msgfmt` and `msgunfmt` rebrand locale catalogs during bundling |
 
 XcodeBuildMCP (needs Node; it bundles its own AXe, so no Homebrew `axe` is needed) is optional for deeper native automation; `scripts/native/01-macos-smoke.sh` stays the default build entry point.
