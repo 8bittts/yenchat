@@ -465,6 +465,7 @@ export const GATES: Gate[] = [
 		reads: [
 			RECEIPT,
 			`${LIB}/build-paths.sh`,
+			`${LIB}/host-app.sh`,
 			`${LIB}/units/13-scan-artifact-fingerprints.units`,
 			`${LIB}/version-utils.sh`,
 			`${LIB}/upstream.sh`,
