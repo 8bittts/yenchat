@@ -1,5 +1,6 @@
 # Resource paths YEN.app must hold, checked by verify_bundle_required_resources
-# (scripts/lib/bundle-required-resources.sh) in scripts/05-detect-failures.sh.
+# (scripts/lib/bundle-required-resources.sh) in the first finalize phase, before
+# the app is signed, and in scripts/05-detect-failures.sh.
 #
 # Each line: <class> <kind> <bundle-relative path> [<minimum files>]
 #   file  the path is a regular file
@@ -53,3 +54,11 @@ cli-resources   dir  Contents/Resources/commands 5
 cli-resources   dir  Contents/Resources/lib 6
 
 locales         dir  Contents/Resources/locale 34
+
+bundled-tools   file Contents/Resources/bin/yazi
+bundled-tools   file Contents/Resources/bin/zmx
+
+updater         file Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate
+updater         file Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle
+updater         file Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater
+updater         file Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer

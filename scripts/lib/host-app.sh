@@ -79,3 +79,17 @@ yen_app_commit_matches() {
     fi
     echo "RAN|host-app-commit|commit=$stamped"
 }
+
+# yen_app_version_matches <app> <version>: the app's version and build number
+# are those of the release version.json names. Needs version-utils.sh.
+yen_app_version_matches() {
+    local plist="$1/Contents/Info.plist" version build expected
+    expected=$(get_version_int "$2")
+    version=$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$plist" 2>/dev/null) || version=""
+    build=$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$plist" 2>/dev/null) || build=""
+    if [ -z "$expected" ] || [ "$version" != "$2" ] || [ "$build" != "$expected" ]; then
+        echo "ERROR: $1 is version ${version:-unknown} (${build:-unknown}), not $2 (${expected:-unknown})" >&2
+        return 1
+    fi
+    echo "RAN|host-app-version|version=$version build=$build"
+}

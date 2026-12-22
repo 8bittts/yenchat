@@ -77,11 +77,26 @@ if [ ! -x "$BUILD_PATH/Contents/Resources/bin/yen" ]; then
     exit 1
 fi
 
+# The upload comes before 05-detect-failures.sh, so an app that lacks a part
+# stops here.
+require_finalize_source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
+source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
+verify_bundle_required_resources "$BUILD_PATH" || exit 1
+
 # Get version using shared utilities
 if [ ! -f "$VERSION_JSON" ]; then
     echo "  ERROR: version.json not found"
     exit 1
 fi
 VERSION=$(get_version "$VERSION_JSON")
+yen_app_version_matches "$BUILD_PATH" "$VERSION" || exit 1
+
+# Installed copies refuse an update whose key does not sign the feed.
+APP_UPDATE_KEY=$(/usr/bin/plutil -extract SUPublicEDKey raw -o - "$BUILD_PATH/Contents/Info.plist" 2>/dev/null) || APP_UPDATE_KEY=""
+SIGNING_UPDATE_KEY=$("$SPARKLE_KEY_TOOL" -p 2>/dev/null | tr -d '[:space:]') || SIGNING_UPDATE_KEY=""
+if [ -z "$APP_UPDATE_KEY" ] || [ "$APP_UPDATE_KEY" != "$SIGNING_UPDATE_KEY" ]; then
+    echo "  ERROR: the app's SUPublicEDKey is not the public key of the signing key in the keychain"
+    exit 1
+fi
 VERSION_FILENAME=$(get_version_filename "$VERSION")
 VERSION_SIGNATURE_PATH="$RELEASE_DIR/$VERSION_SIGNATURE_FILENAME"

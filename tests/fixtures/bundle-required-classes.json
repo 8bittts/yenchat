@@ -3,6 +3,10 @@
 		"dirs": [],
 		"files": ["Contents/Resources/YEN.sdef"]
 	},
+	"bundled-tools": {
+		"dirs": [],
+		"files": ["Contents/Resources/bin/yazi", "Contents/Resources/bin/zmx"]
+	},
 	"cli-resources": {
 		"dirs": [],
 		"files": [
@@ -195,6 +199,15 @@
 		"files": [
 			"Contents/Resources/terminfo/78/xterm-yen",
 			"Contents/Resources/terminfo/79/yen"
+		]
+	},
+	"updater": {
+		"dirs": [],
+		"files": [
+			"Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater",
+			"Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer"
 		]
 	}
 }
