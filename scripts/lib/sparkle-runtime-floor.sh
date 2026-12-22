@@ -1,26 +1,12 @@
 #!/bin/bash
-# Sparkle runtime security floor.
+# Sparkle runtime security floor, for scripts/04-verify-branding.sh.
 #
-# Used by scripts/04-verify-branding.sh (release gate, build-release.sh step 7).
+# The host project pins the version of the Sparkle package that YEN links. The
+# pin must be at least SPARKLE_RUNTIME_FLOOR. A branch or a revision has no
+# version to compare, and a missing project or package reference is a failure.
 #
-# WHY THIS EXISTS
-# The Sparkle updater linked into YEN comes from SPM, pinned by the
-# `XCRemoteSwiftPackageReference "Sparkle"` block in project.pbxproj. Upstream
-# Ghostty used to declare `upToNextMajorVersion` from a 2.5.1 floor, which let a
-# gitignored Package.resolved keep an older vulnerable runtime indefinitely.
-#
-# Upstream e8aa0986 (ghostty-org/ghostty#14082) pins `exactVersion 2.9.6`. A
-# content patch would only fight that pin, so the floor is now an ASSERTION:
-# whatever requirement upstream ships must resolve to at least
-# SPARKLE_RUNTIME_FLOOR, or the caller fails closed. That catches upstream
-# loosening back to a broad floor, downgrading, or switching to a branch or
-# revision pin that carries no comparable version. It never skips: a missing
-# project file or a missing Sparkle block is a failure, not a clean result.
-#
-# Raise SPARKLE_RUNTIME_FLOOR and tests/123-release-script-hardening.test.ts in
-# the same change whenever a Sparkle security release is audited. 2.9.5 and
-# 2.9.6 were both security fixes (delta symlink hardening; root privilege
-# escalation in the installer path).
+# Raise the floor and tests/123-release-script-hardening.test.ts in one change
+# when a Sparkle security release is audited.
 
 SPARKLE_RUNTIME_FLOOR="2.9.6"
 
@@ -56,19 +42,11 @@ assert_sparkle_runtime_floor() {
         return 1
     fi
 
-    # The reference DEFINITION opens with `= {`. The product-dependency entry
-    # also names `XCRemoteSwiftPackageReference "Sparkle"` but ends in `;`, so
-    # it must not start the capture. Print from the definition through the
-    # first `};`, which closes its `requirement = { ... };` block.
+    # The package reference is found by its class and repository; Xcode writes a
+    # name comment beside the identifier, and a rendered project has none. Print
+    # it up to the first `};`, which closes its requirement.
     block="$(awk '
-        /XCRemoteSwiftPackageReference "Sparkle" \*\/ = [{]/ { in_block = 1 }
-        in_block { print }
-        in_block && /^[[:space:]]*[}];[[:space:]]*$/ { exit }
-    ' "$pbxproj")"
-    # yen-app/YEN.xcodeproj is rendered without Xcode's name comments, so its
-    # reference is found by its class and repository.
-    [ -n "$block" ] || block="$(awk '
-        /^[[:space:]]*[0-9A-F]+ = [{]/ { object = ""; reference = 0; sparkle = 0 }
+        /^[[:space:]]*[0-9A-F]+ (\/\*.*\*\/ )?= [{]/ { object = ""; reference = 0; sparkle = 0 }
         { object = object $0 "\n" }
         /isa = XCRemoteSwiftPackageReference;/ { reference = 1 }
         /repositoryURL = "https:\/\/github\.com\/sparkle-project\/Sparkle";/ { sparkle = 1 }
@@ -76,7 +54,6 @@ assert_sparkle_runtime_floor() {
     ' "$pbxproj")"
     if [ -z "$block" ]; then
         echo "  ERROR: Sparkle runtime floor — no XCRemoteSwiftPackageReference \"Sparkle\" block in $pbxproj"
-        echo "         Upstream moved or removed the Sparkle package reference; re-anchor this assertion."
         return 1
     fi
 
@@ -99,8 +76,6 @@ assert_sparkle_runtime_floor() {
     fi
     if ! version_ge "$version" "$floor"; then
         echo "  ERROR: Sparkle runtime floor — $pbxproj resolves Sparkle $kind $version, below the audited floor $floor"
-        echo "         Upstream loosened or downgraded its Sparkle pin, so a gitignored Package.resolved"
-        echo "         could keep a vulnerable runtime. Port upstream's pin forward, or raise the floor deliberately."
         return 1
     fi
 
