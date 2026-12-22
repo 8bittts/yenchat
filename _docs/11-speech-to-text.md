@@ -30,6 +30,7 @@ States: `idle -> starting -> listening -> stopping -> inserting -> idle`, with e
 
 - `onReady` is the only entry to `listening`: locale and model work, `prepareToAnalyze(in:)`, tap installation and `AVAudioEngine.start()` all finish first.
   Releasing the key during startup cancels the pending start, and the overlay never appears.
+  The overlay with `Listening…` is the only sign that Dictation hears the user, so words spoken before it are lost.
 - A normal stop (key release) inserts only the recognizer's final result.
   Partial text is used only for failure stops (recognizer error, watchdog) or a `SpeechAnalyzer` stop that finalized with an error.
 - Recognizers return an explicit stop payload with separate `finalText` and `fallbackText`; the controller never infers "final" from the last preview string.
@@ -49,6 +50,13 @@ Model prepare times out at 20s and install at 180s; when the locale reservation 
 A microphone conversion failure stops the session through the recoverable error path and keeps the last partial.
 Result-stream errors surface through recognizer error callbacks, never only the console.
 There is no eager init-time warm-up; it front-loads launch latency and shows "listening" before capture is live.
+The warm start after a session prepares only the speech model and never opens the microphone.
+
+**The microphone opens off the main thread.** `DictationMicrophone` creates, binds, starts and closes every audio engine on one serial queue.
+AVFAudio can hold the first use of an engine's input node for 3 seconds while a Bluetooth headset is already in call mode.
+The hotkey event tap runs on the main run loop, so on the main thread that wait makes macOS turn the tap off, cancel the press and send the held keys to the focused app.
+A start that was cancelled while it waited opens no microphone.
+A microphone that does not start reports `DictationRecognizerError.microphoneFailed`, never a speech service failure.
 
 **Measured, left alone.** The converter uses `primeMethod = .none`, and a stop-path measurement found no frames after the first pass, so there is no drain loop.
 
@@ -119,8 +127,11 @@ Any failure, timeout, missing asset or unsupported pair inserts the original tra
 YEN enumerates Core Audio HAL input devices (aggregate and virtual included, no permission needed) and persists the choice as a device UID in `com.yenchat.yen.dictationSelectedInputDeviceUID`; no value means System Default.
 `AudioObjectID` is never persisted.
 `DictationInputDeviceBinder.apply(to:)` sets the device before the engine's format is read and confirms it by reading `deviceID` back; System Default skips the call so macOS keeps tracking the default.
+The tap and the converter use `inputNode.inputFormat(forBus: 0)`, the format of the bound hardware.
+`outputFormat(forBus: 0)` keeps the default microphone's sample rate after a bind, and AVFAudio refuses a tap with that rate.
 A missing or rejected device falls back to the default and records `fallbackReason`, which the recognizer protocol exposes.
 A device change mid-session stops with `DictationRecognizerError.audioDeviceChanged` instead of splicing in another microphone; a picker change applies to the next session.
+The engine posts `AVAudioEngineConfigurationChange` for the bind as well, about 100 ms later, so only a change that stopped the engine counts.
 
 `SettingsController.dictationInputDeviceOptions` is seeded eagerly by `makeDictationInputDeviceOptions()`.
 Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
@@ -133,7 +144,7 @@ Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
 - **No voice activity detection.** Hold-to-talk stays the default for an explicit privacy boundary; `SpeechDetector` would need an opt-in setting, debounce, and false-trigger measurement first.
 - **Audio tap API.** `DictationAudioEngineTap` installs the tap with `installAudioTap(onBus:bufferSize:format:tapProvider:)`; `installTap(onBus:bufferSize:format:block:)` is deprecated in macOS 27.
   The tap provider is `@Sendable` and receives a read-only buffer, so the tap hands the recognizer its own copy (`AVAudioPCMBuffer(copying:)`) and keeps its level throttle behind a lock.
-  `install` throws when the node rejects the format, and the recognizer treats that as a failed start.
+  `install` throws when the node rejects the format, and the recognizer reports that as `microphoneFailed`.
   `DictationInputDeviceBinder` reaches the input unit through `withAUAudioUnit`, never the deprecated `auAudioUnit` property.
   The test host has no microphone permission, so the tests that need a live tap are skipped there; a change to the tap needs the live matrix in [09-quality.md](09-quality.md) before it ships.
 
@@ -149,6 +160,7 @@ Run it from Terminal.app or iTerm2 with `/Applications/YEN.app` quit, because tw
 |---------|-----|
 | Option + Space does nothing | Turn on Settings > Dictation > Dictation, grant each permission that its rows show as missing, and look for a conflict in Settings > Shortcuts; with Open YEN at Login on, the menu bar item also names what blocks Dictation |
 | No microphone or speech prompt, or YEN missing from the list | Use Grant to trigger the native prompt; in a release build verify entitlements with `codesign -d --entitlements -` |
+| "Dictation could not start the microphone" | Hold Option + Space again; if it repeats, choose another microphone in Settings > Dictation |
 | Dictation shows a local speech warning | Follow the detail under Settings > Dictation > Permissions; the status refreshes when the pane opens and when YEN becomes active |
 | Open YEN at Login stays pending | Approve YEN in System Settings > General > Login Items |
 | Says Dictation is not available on this Mac | No on-device model serves the language; choose a supported language in System Settings > General > Language & Region; the next Option + Space checks again, as does Re-check Local Speech Service in the menu bar item, which shows only with Open YEN at Login on |

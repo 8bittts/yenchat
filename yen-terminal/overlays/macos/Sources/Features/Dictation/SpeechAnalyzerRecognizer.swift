@@ -72,21 +72,12 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         let transcriber: DictationTranscriber
         let analyzer: SpeechAnalyzer
         let analyzerFormat: AVAudioFormat
-        let microphoneSampleRate: Double
-        let microphoneChannelCount: AVAudioChannelCount
-        let microphoneCommonFormat: AVAudioCommonFormat
-
-        func matches(localeIdentifier: String, microphoneFormat: AVAudioFormat) -> Bool {
-            self.localeIdentifier == localeIdentifier
-                && microphoneSampleRate == microphoneFormat.sampleRate
-                && microphoneChannelCount == microphoneFormat.channelCount
-                && microphoneCommonFormat == microphoneFormat.commonFormat
-        }
+        let microphoneSampleRate: Double?
     }
 
     // MARK: - State
 
-    private let audioTap = DictationAudioEngineTap()
+    private var audioTap: DictationAudioEngineTap?
 
     private var analyzer: SpeechAnalyzer?
     private var audioContinuation: AsyncStream<AnalyzerInput>.Continuation?
@@ -208,7 +199,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         guard !isStopping else { return }
 
         let stopPath = Self.stopListeningPath(
-            hasActiveAudioPipeline: resultsTask != nil || audioContinuation != nil || audioTap.isActive,
+            hasActiveAudioPipeline: resultsTask != nil || audioContinuation != nil || audioTap != nil,
             resultsTaskCompleted: resultsTaskCompleted
         )
 
@@ -233,7 +224,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
         // Stop feeding audio
         audioContinuation?.finish()
-        audioTap.teardown()
+        closeMicrophone()
 
         if stopPath == .completedResultsReadyForImmediateDelivery {
             // If the results stream already ended (short utterances finish before
@@ -347,93 +338,46 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         guard !Task.isCancelled else { return }
         activeSessionLocaleIdentifier = locale.identifier
 
-        // Bind the selected microphone before reading the format below: the format
-        // belongs to the bound device, so reading first would build the converter
-        // and tap for the wrong one.
-        let audioEngine = AVAudioEngine()
-        inputDeviceBinding = DictationInputDeviceBinder.apply(to: audioEngine)
-        let micFormat = DictationMicrophone.captureFormat(of: audioEngine)
-
-        guard micFormat.sampleRate > 0 else {
-            reportError(.noAudioInput)
-            return
-        }
-
-        let resources = try await startResources(
-            locale: locale,
-            microphoneFormat: micFormat
-        )
+        let resources = try await startResources(locale: locale)
         guard !Task.isCancelled, !isStopping else { return }
 
         let transcriber = resources.transcriber
         let analyzer = resources.analyzer
-        let analyzerFormat = resources.analyzerFormat
-        self.analyzer = analyzer
-
-        guard let converter = AVAudioConverter(from: micFormat, to: analyzerFormat) else {
-            reportError(.taskFailed)
-            return
-        }
-        converter.primeMethod = AVAudioConverterPrimeMethod.none
-
-        // Create AsyncStream for AnalyzerInput
         let (audioStream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
-        self.audioContinuation = continuation
 
-        // Install audio tap — converts mic format to analyzer format, wraps in AnalyzerInput.
-        // Capture converter as a local constant to avoid accessing self from the realtime audio thread.
-        let tapConverter = converter
-        try audioTap.install(
-            engine: audioEngine,
-            bufferSize: 4096,
-            format: micFormat,
+        let microphone = try await DictationMicrophone.open(
             onAudioLevel: { [weak self] level in
                 Task { @MainActor [weak self] in
                     self?.onAudioLevel?(level)
                 }
-            }
-        ) { [weak self] buffer, _ in
-            let ratio = analyzerFormat.sampleRate / micFormat.sampleRate
-            let outputCapacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 1
-            guard let output = AVAudioPCMBuffer(
-                pcmFormat: analyzerFormat,
-                frameCapacity: outputCapacity
-            ) else {
-                Task { @MainActor [weak self] in
-                    self?.reportAudioConversionFailure()
+            },
+            makeBlock: Self.analyzerInputBlock(
+                format: resources.analyzerFormat,
+                continuation: continuation,
+                onFailure: { [weak self] in
+                    Task { @MainActor [weak self] in
+                        self?.reportAudioConversionFailure()
+                    }
                 }
-                return
-            }
-
-            var error: NSError?
-            var consumed = false
-            let status = tapConverter.convert(to: output, error: &error) { _, outStatus in
-                if consumed {
-                    outStatus.pointee = .noDataNow
-                    return nil
-                }
-                consumed = true
-                outStatus.pointee = .haveData
-                return buffer
-            }
-
-            if Self.didAudioConversionFail(status: status) {
-                Task { @MainActor [weak self] in
-                    self?.reportAudioConversionFailure()
-                }
-                return
-            }
-            if output.frameLength > 0 {
-                continuation.yield(AnalyzerInput(buffer: output))
-            }
+            )
+        )
+        guard !Task.isCancelled, !isStopping else {
+            DictationMicrophone.close(microphone.tap)
+            return
         }
+        self.analyzer = analyzer
+        self.audioContinuation = continuation
+        audioTap = microphone.tap
+        inputDeviceBinding = microphone.binding
 
-        audioTap.observeConfigurationChanges { [weak self] in
+        microphone.tap.observeConfigurationChanges { [weak self] in
             self?.reportError(.audioDeviceChanged)
         }
-
-        audioEngine.prepare()
-        try audioEngine.start()
+        // A device change before the observer above was in place stopped the engine
+        // with no report, and nothing was recorded yet.
+        guard microphone.tap.engine?.isRunning == true else {
+            throw DictationRecognizerError.microphoneFailed
+        }
 
         print("SpeechAnalyzerRecognizer: started (locale: \(activeSessionLocaleIdentifier))")
 
@@ -503,13 +447,13 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
     @MainActor
     private func startResources(
-        locale: Locale,
-        microphoneFormat: AVAudioFormat
+        locale: Locale
     ) async throws -> (transcriber: DictationTranscriber, analyzer: SpeechAnalyzer, analyzerFormat: AVAudioFormat) {
+        let microphoneSampleRate = DictationAudioDeviceResolver.selectedInputSampleRate()
         let resources: (transcriber: DictationTranscriber, analyzer: SpeechAnalyzer, analyzerFormat: AVAudioFormat)
         if let warmStartContext = takeWarmStartContextIfAvailable(
             localeIdentifier: locale.identifier,
-            microphoneFormat: microphoneFormat
+            microphoneSampleRate: microphoneSampleRate
         ) {
             resources = (
                 transcriber: warmStartContext.transcriber,
@@ -519,7 +463,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         } else {
             resources = try await makeColdStartResources(
                 locale: locale,
-                microphoneFormat: microphoneFormat
+                microphoneSampleRate: microphoneSampleRate
             )
         }
 
@@ -530,7 +474,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     @MainActor
     private func makeColdStartResources(
         locale: Locale,
-        microphoneFormat: AVAudioFormat
+        microphoneSampleRate: Double?
     ) async throws -> (transcriber: DictationTranscriber, analyzer: SpeechAnalyzer, analyzerFormat: AVAudioFormat) {
         let transcriber = DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
 
@@ -547,7 +491,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
         guard let analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(
             compatibleWith: [transcriber],
-            considering: microphoneFormat
+            considering: microphoneSampleRate.flatMap { AVAudioFormat(standardFormatWithSampleRate: $0, channels: 1) }
         ) else {
             throw DictationRecognizerError.taskFailed
         }
@@ -673,7 +617,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         guard warmStartContext == nil else { return }
         guard warmStartTask == nil else { return }
         guard analyzer == nil else { return }
-        guard !audioTap.isActive else { return }
+        guard audioTap == nil else { return }
         guard resultsTask == nil else { return }
         guard !isStopping else { return }
 
@@ -690,32 +634,21 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     private func prepareWarmStartContext() async {
         guard AVCaptureDevice.default(for: .audio) != nil else { return }
         guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale.current) else { return }
-        guard !Task.isCancelled, analyzer == nil, !audioTap.isActive, resultsTask == nil, !isStopping else { return }
+        guard !Task.isCancelled, analyzer == nil, audioTap == nil, resultsTask == nil, !isStopping else { return }
 
-        // Probe the device the real session will bind, not the system default.
-        // `WarmStartContext.matches` compares sample rate, channel count, and common
-        // format, so probing the wrong device cannot corrupt a session — it just
-        // guarantees a miss. With an external microphone selected the warm start
-        // would be discarded every time and the latency win would silently vanish.
-        let probeEngine = AVAudioEngine()
-        DictationInputDeviceBinder.apply(to: probeEngine)
-        let microphoneFormat = probeEngine.inputNode.outputFormat(forBus: 0)
-        guard microphoneFormat.sampleRate > 0 else { return }
-
+        let microphoneSampleRate = DictationAudioDeviceResolver.selectedInputSampleRate()
         do {
             let resources = try await makeColdStartResources(
                 locale: locale,
-                microphoneFormat: microphoneFormat
+                microphoneSampleRate: microphoneSampleRate
             )
-            guard !Task.isCancelled, analyzer == nil, !audioTap.isActive, resultsTask == nil, !isStopping else { return }
+            guard !Task.isCancelled, analyzer == nil, audioTap == nil, resultsTask == nil, !isStopping else { return }
             warmStartContext = WarmStartContext(
                 localeIdentifier: locale.identifier,
                 transcriber: resources.transcriber,
                 analyzer: resources.analyzer,
                 analyzerFormat: resources.analyzerFormat,
-                microphoneSampleRate: microphoneFormat.sampleRate,
-                microphoneChannelCount: microphoneFormat.channelCount,
-                microphoneCommonFormat: microphoneFormat.commonFormat
+                microphoneSampleRate: microphoneSampleRate
             )
         } catch is CancellationError {
             return
@@ -727,19 +660,13 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     @MainActor
     private func takeWarmStartContextIfAvailable(
         localeIdentifier: String,
-        microphoneFormat: AVAudioFormat
+        microphoneSampleRate: Double?
     ) -> WarmStartContext? {
-        guard let warmStartContext else { return nil }
-        if warmStartContext.matches(
-            localeIdentifier: localeIdentifier,
-            microphoneFormat: microphoneFormat
-        ) {
-            self.warmStartContext = nil
-            return warmStartContext
-        }
-
-        self.warmStartContext = nil
-        return nil
+        defer { warmStartContext = nil }
+        guard let warmStartContext,
+              warmStartContext.localeIdentifier == localeIdentifier,
+              warmStartContext.microphoneSampleRate == microphoneSampleRate else { return nil }
+        return warmStartContext
     }
 
     nonisolated
@@ -814,6 +741,12 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         completion(stopResult)
     }
 
+    private func closeMicrophone() {
+        guard let audioTap else { return }
+        self.audioTap = nil
+        DictationMicrophone.close(audioTap)
+    }
+
     private func reset() {
         isStopping = false
         resultsTaskCompleted = false
@@ -829,8 +762,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         resultsTask?.cancel()
         analyzeTask = nil
         resultsTask = nil
-        audioTap.teardown()
-        audioTap.clear()
+        closeMicrophone()
         analyzer = nil
         audioContinuation = nil
         onReady = nil
@@ -860,7 +792,49 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     }
 
     nonisolated static func recognizerError(for error: any Error) -> DictationRecognizerError {
-        .taskFailed
+        if error is DictationMicrophone.StartError { return .microphoneFailed }
+        return error as? DictationRecognizerError ?? .taskFailed
+    }
+
+    /// Converts each microphone buffer to `format` and feeds the analyzer.
+    nonisolated private static func analyzerInputBlock(
+        format: AVAudioFormat,
+        continuation: AsyncStream<AnalyzerInput>.Continuation,
+        onFailure: @escaping @Sendable () -> Void
+    ) -> @Sendable (AVAudioFormat) throws -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
+        { microphoneFormat in
+            guard let converter = AVAudioConverter(from: microphoneFormat, to: format) else {
+                throw DictationRecognizerError.microphoneFailed
+            }
+            converter.primeMethod = AVAudioConverterPrimeMethod.none
+            let ratio = format.sampleRate / microphoneFormat.sampleRate
+
+            return { buffer, _ in
+                let outputCapacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 1
+                guard let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: outputCapacity) else {
+                    onFailure()
+                    return
+                }
+
+                var error: NSError?
+                var consumed = false
+                let status = converter.convert(to: output, error: &error) { _, outStatus in
+                    if consumed {
+                        outStatus.pointee = .noDataNow
+                        return nil
+                    }
+                    consumed = true
+                    outStatus.pointee = .haveData
+                    return buffer
+                }
+
+                if didAudioConversionFail(status: status) {
+                    onFailure()
+                } else if output.frameLength > 0 {
+                    continuation.yield(AnalyzerInput(buffer: output))
+                }
+            }
+        }
     }
 
     nonisolated static func didAudioConversionFail(

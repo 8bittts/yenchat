@@ -105,9 +105,8 @@
 
     /// Applies the saved microphone choice to an engine's input node.
     ///
-    /// [CRITICAL] Call this before reading `inputNode.outputFormat(forBus:)` and
-    /// before installing a tap. The format is a property of the bound device, so a
-    /// tap installed with the previous device's format records silence or fails.
+    /// Call this before `DictationMicrophone.captureFormat(of:)`: the format belongs to
+    /// the bound device, and AVFAudio refuses a tap that has another device's format.
     enum DictationInputDeviceBinder {
         private static let genericFallback = "Could not read audio devices. Using the system default microphone."
 
@@ -248,6 +247,29 @@
                 )
             }
             return objectID
+        }
+
+        /// The nominal rate of the microphone the next session records from. This only
+        /// reads a property: it starts no audio engine, so it cannot wait for a headset.
+        static func selectedInputSampleRate(defaults: UserDefaults = .standard) -> Double? {
+            let selected: AudioObjectID?
+            if case let .device(device)? = try? currentSelection(defaults: defaults) {
+                selected = device.objectID
+            } else {
+                selected = try? defaultInputDeviceID()
+            }
+            guard let selected else { return nil }
+
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyNominalSampleRate,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            var rate = Float64(0)
+            var size = UInt32(MemoryLayout<Float64>.size)
+            guard AudioObjectGetPropertyData(selected, &address, 0, nil, &size, &rate) == noErr,
+                  rate > 0 else { return nil }
+            return rate
         }
 
         /// Resolve the saved preference against the devices present right now.

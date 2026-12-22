@@ -276,19 +276,15 @@ describe("Dictation off", () => {
 		).toContain("func turnOff()");
 	});
 	test("a cancelled start opens no microphone and downloads no model", () => {
-		for (const signature of [
-			"private func prepareWarmStartContext() async",
+		const start = body(
+			recognizer,
 			"private func startAnalyzerPipeline() async throws",
-		]) {
-			const text = body(recognizer, signature);
-			const engine = text.indexOf("AVAudioEngine()");
-			const locale = text.indexOf("await DictationTranscriber.supportedLocale");
-			expect(locale).toBeGreaterThanOrEqual(0);
-			expect(engine).toBeGreaterThan(locale);
-			expect(text.slice(locale, engine), signature).toContain(
-				"!Task.isCancelled",
-			);
-		}
+		);
+		const resources = start.indexOf("await startResources(");
+		const opened = start.indexOf("await DictationMicrophone.open(");
+		expect(resources).toBeGreaterThanOrEqual(0);
+		expect(opened).toBeGreaterThan(resources);
+		expect(start.slice(resources, opened)).toContain("!Task.isCancelled");
 		const model = body(recognizer, "private func ensureSpeechModelReady(");
 		const download = model.indexOf(
 			"downloadSpeechModelWithReservationRecovery(",
@@ -298,6 +294,20 @@ describe("Dictation off", () => {
 		expect(model.slice(request, download)).toContain(
 			"try Task.checkCancellation()",
 		);
+	});
+	test("only a session opens the microphone, and never on the main thread", () => {
+		expect(recognizer.includes("AVAudioEngine()")).toBe(false);
+		expect(recognizer.match(/DictationMicrophone\.open\(/g) ?? []).toHaveLength(
+			1,
+		);
+		const microphone = read("Features/Dictation/DictationMicrophone.swift");
+		const open = body(microphone, "    static func open(");
+		const queued = open.indexOf("try await run {");
+		expect(queued).toBeGreaterThanOrEqual(0);
+		for (const call of ["AVAudioEngine()", ".prepare()", ".start()"]) {
+			expect(open.indexOf(call), call).toBeGreaterThan(queued);
+			expect(microphone.split(call), call).toHaveLength(2);
+		}
 	});
 	test("a late blink adds no menu bar item", () => {
 		const blink = body(read(controllerPath), "private func toggleIndicator()");

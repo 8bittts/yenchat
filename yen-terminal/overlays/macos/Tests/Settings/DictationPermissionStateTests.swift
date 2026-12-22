@@ -3626,6 +3626,7 @@ struct DictationPermissionStateTests {
     @Test(arguments: [
         DictationController.LocalServiceIssue.recognizerUnavailable,
         .noAudioInput,
+        .microphoneFailed,
         .foregroundInstallRequired,
         .runtimeFailure,
     ])

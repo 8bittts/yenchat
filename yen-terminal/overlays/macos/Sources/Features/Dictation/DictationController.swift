@@ -242,6 +242,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         case recognizerUnavailable
 
         case noAudioInput
+        case microphoneFailed
         case foregroundInstallRequired
         case runtimeFailure
 
@@ -251,6 +252,8 @@ final class DictationController: NSObject, NSMenuDelegate {
                 return DictationCopy.localRecognizerUnavailableDetail
             case .noAudioInput:
                 return DictationCopy.localNoAudioInputDetail
+            case .microphoneFailed:
+                return DictationCopy.localMicrophoneFailedDetail
             case .foregroundInstallRequired:
                 return DictationCopy.localForegroundInstallRequiredDetail
             case .runtimeFailure:
@@ -264,7 +267,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 return DictationCopy.openLanguageSettingsTitle
             case .runtimeFailure:
                 return DictationCopy.openSpeechRecognitionSettingsTitle
-            case .noAudioInput:
+            case .noAudioInput, .microphoneFailed:
                 return DictationCopy.openSoundInputSettingsTitle
             case .foregroundInstallRequired:
                 return DictationCopy.activateYENTitle
@@ -277,7 +280,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 return .openLanguageSettings
             case .runtimeFailure:
                 return .openSpeechRecognitionSettings
-            case .noAudioInput:
+            case .noAudioInput, .microphoneFailed:
                 return .openSoundInputSettings
             case .foregroundInstallRequired:
                 return .activateYEN
@@ -1737,6 +1740,8 @@ final class DictationController: NSObject, NSMenuDelegate {
             return .noAudioInput
         case .foregroundActivationRequired:
             return .foregroundInstallRequired
+        case .microphoneFailed:
+            return .microphoneFailed
         case .taskFailed:
             return .runtimeFailure
         case .audioDeviceChanged:
@@ -1753,8 +1758,10 @@ final class DictationController: NSObject, NSMenuDelegate {
         startupIssue: LocalServiceIssue?
     ) -> LocalServiceIssue? {
         guard let persistedIssue else { return startupIssue }
-        guard persistedIssue == .runtimeFailure else { return persistedIssue }
-        return startupIssue
+        switch persistedIssue {
+        case .microphoneFailed, .runtimeFailure: return startupIssue
+        case .recognizerUnavailable, .noAudioInput, .foregroundInstallRequired: return persistedIssue
+        }
     }
 
     static func localServiceRecoveryBody(for issue: LocalServiceIssue) -> String {

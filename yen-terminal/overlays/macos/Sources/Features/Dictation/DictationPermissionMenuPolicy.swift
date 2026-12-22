@@ -45,6 +45,8 @@ enum DictationPermissionMenuPolicy {
             return "Dictation is not available on this Mac for your language. Choose a supported language in System Settings > General > Language & Region."
         case .noAudioInput:
             return "No audio input device detected. Select a microphone in System Settings > Sound > Input, then try \(DictationCopy.fixedHotkey) again."
+        case .microphoneFailed:
+            return "The microphone did not start. Try \(DictationCopy.fixedHotkey) again, or choose another microphone in Settings > Dictation."
         case .foregroundInstallRequired:
             return "Bring YEN to the foreground so macOS can finish installing the local speech model, then try \(DictationCopy.fixedHotkey) again."
         case .runtimeFailure:
@@ -286,6 +288,8 @@ enum DictationRecoveryToastPolicy {
             return "Dictation is not available on this Mac for your language — \(seeSettings)"
         case .noAudioInput:
             return "Dictation found no audio input device — \(seeSettings)"
+        case .microphoneFailed:
+            return "Dictation could not start the microphone — \(seeSettings)"
         case .foregroundInstallRequired:
             return "Dictation needs YEN in front to finish installing local speech — \(seeSettings)"
         case .runtimeFailure:

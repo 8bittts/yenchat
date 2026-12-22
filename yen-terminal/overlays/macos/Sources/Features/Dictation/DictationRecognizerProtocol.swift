@@ -5,6 +5,8 @@ enum DictationRecognizerError: Error, Equatable {
     case noAudioInput
     case foregroundActivationRequired
     case taskFailed
+    /// macOS did not start the selected microphone.
+    case microphoneFailed
     /// The bound microphone or its format changed mid-session, so the installed
     /// tap no longer matches the hardware.
     case audioDeviceChanged
@@ -15,6 +17,7 @@ enum DictationRecognizerError: Error, Equatable {
         case .noAudioInput: return "No audio input device available"
         case .foregroundActivationRequired: return "Speech model install requires YEN in the foreground"
         case .taskFailed: return "Speech recognition task failed"
+        case .microphoneFailed: return "Microphone did not start"
         case .audioDeviceChanged: return "Microphone changed during dictation"
         }
     }

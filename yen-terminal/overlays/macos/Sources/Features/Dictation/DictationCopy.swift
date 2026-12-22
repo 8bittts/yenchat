@@ -12,6 +12,7 @@ enum DictationCopy {
     static let localRecognizerUnavailableDetail = "Blocked: Dictation is not available on this Mac for your language"
     static let localNoAudioInputDetail = "Blocked: no audio input device detected"
     static let localForegroundInstallRequiredDetail = "Blocked: bring YEN to the foreground to finish installing local speech"
+    static let localMicrophoneFailedDetail = "Blocked: the microphone did not start"
     static let localRuntimeFailureDetail = "Blocked: local speech service failed"
 
     static let turnOffActionTitle = "Turn Off Dictation"

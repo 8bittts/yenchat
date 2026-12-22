@@ -6,7 +6,10 @@
     /// teardown (remove-tap-if-installed + stop-if-running), the
     /// `hasInstalledTap` bookkeeping, and the engine storage. The tap body
     /// stays with the recognizer and is passed in via `install`.
-    final class DictationAudioEngineTap {
+    ///
+    /// `DictationMicrophone` hands one instance from its queue to the recognizer and
+    /// takes it back to close it, so 2 threads never use it at once.
+    final class DictationAudioEngineTap: @unchecked Sendable {
         private static let levelUpdateInterval: CFTimeInterval = 1.0 / 15.0
         private(set) var engine: AVAudioEngine?
         private var hasInstalledTap = false
@@ -85,6 +88,10 @@
         /// transcript would silently change the audio source mid-sentence, which is
         /// the failure this feature exists to remove, not a recovery from it.
         ///
+        /// The engine stops itself before it posts a real change. It also posts one
+        /// about 100 ms after a microphone is bound, and by then this engine can
+        /// already record from that microphone: a running engine changed nothing.
+        ///
         /// Call after `install`. `teardown()` removes the observer.
         func observeConfigurationChanges(_ handler: @escaping @MainActor @Sendable () -> Void) {
             guard let engine, configurationObserver == nil else { return }
@@ -92,7 +99,8 @@
                 forName: .AVAudioEngineConfigurationChange,
                 object: engine,
                 queue: .main
-            ) { _ in
+            ) { [weak engine] _ in
+                guard engine?.isRunning != true else { return }
                 Task { @MainActor in handler() }
             }
         }

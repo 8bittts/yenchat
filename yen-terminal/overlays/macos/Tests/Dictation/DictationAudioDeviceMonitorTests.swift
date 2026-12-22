@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreAudio
 import Foundation
+import os
 import Testing
 @testable import YEN
 
@@ -91,6 +92,51 @@ struct DictationAudioEngineTapConfigurationTests {
             object: engine
         )
         #expect(fired == 0)
+    }
+
+    /// The press ended while an earlier start still waited for the headset.
+    @Test func aCancelledStartNeverOpensTheMicrophone() async throws {
+        let headset = DispatchSemaphore(value: 0)
+        let opened = OSAllocatedUnfairLock(initialState: false)
+        let first = Task { try await DictationMicrophone.run { _ in headset.wait() } }
+        let second = Task { try await DictationMicrophone.run { _ in opened.withLock { $0 = true } } }
+        second.cancel()
+        headset.signal()
+
+        try await first.value
+        await #expect(throws: CancellationError.self) { try await second.value }
+        #expect(!opened.withLock { $0 })
+    }
+
+    /// AVFAudio posts the change that YEN made itself, a bind to the chosen
+    /// microphone, when the session can already record. It posts a real change only
+    /// after it stopped the engine.
+    @Test func onlyAStoppedEngineReportsADeviceChange() async throws {
+        let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+        let tap = DictationAudioEngineTap()
+        try tap.install(
+            engine: engine,
+            bufferSize: 1024,
+            format: DictationMicrophone.captureFormat(of: engine)
+        ) { _, _ in }
+        defer { tap.teardown() }
+        var changes = 0
+        tap.observeConfigurationChanges { changes += 1 }
+
+        try engine.start()
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+        await settleMainActor()
+        #expect(changes == 0)
+
+        engine.stop()
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+        await settleMainActor()
+        #expect(changes == 1)
+    }
+
+    /// Lets the main-actor tasks that are already queued run.
+    private func settleMainActor() async {
+        for _ in 0..<10 { await Task.yield() }
     }
 
     /// The tap is the only audio source for both recognizers, so prove buffers
