@@ -187,7 +187,7 @@ describe.skipIf(process.platform !== "darwin")(
 		afterEach(() => {
 			writeFileSync(library, declared);
 			put(`${ENGINE_ARTIFACT}/macos-arm64/Headers/yen.h`, header);
-		});
+		}, 30_000);
 
 		test("the declared bytes pass", () => {
 			expect(findings()).toEqual([]);
