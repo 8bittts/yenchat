@@ -152,7 +152,7 @@ The last line is a `SUMMARY` with the counts; `tests/181-zmx-daemon-shutdown.tes
 `scripts/manual/35-verify-remote-attach-loopback.sh [--old-cli <yen>] [--control]` stands in for a second Mac when testing remote attach (`01-architecture.md` → Remote attach).
 It needs no Tailscale, no `sudo` and no change to `~/.ssh` or the system sshd.
 - An unprivileged `/usr/sbin/sshd -f <config>` listens on 127.0.0.1 at a random high port with a temporary host key, `UsePAM no`, `StrictModes no` and a temporary `authorized_keys`.
-  Its `environment="HOME=..."` option, allowed by `PermitUserEnvironment yes`, gives the login a throwaway home, because sshd otherwise uses the real one.
+  `SetEnv HOME=...` gives the login a throwaway home, because sshd otherwise uses the real one, and `PermitUserRC no` keeps it from running `~/.ssh/rc` (`tests/295-loopback-probe.test.ts`).
 - The throwaway home holds `Applications/YEN.app/Contents/Resources/bin/yen`, a wrapper that execs this checkout's CLI; a symlink would make the CLI look for its resources beside the link.
   `YEN_REMOTE_APP` points the remote command at it, because `/Applications/YEN.app` on the test Mac is the real install.
 - `YEN_SSH_BIN` is a wrapper that adds `-F <config>`, one config per failure class: empty known hosts, a changed host key, an unauthorized key, and a closed port.

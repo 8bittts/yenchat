@@ -9,8 +9,9 @@
 # with the vendored zmx. It measures each failure class through the real ssh,
 # lists the session, then attaches through a pty, cuts the link twice (sshd
 # child killed, then stopped until keepalives fire) and requires the same
-# session to come back. Nothing outside the temporary directory changes: no
-# ~/.ssh, no system sshd, no Tailscale. Exits 0 only when every check passes.
+# session to come back. Nothing outside the temporary directory changes, the
+# sshd reads nothing in ~/.ssh, and neither the system sshd nor Tailscale is
+# used. Exits 0 only when every check passes.
 #
 # YEN_LOOPBACK_CLI and YEN_LOOPBACK_ZMX name another CLI and zmx, such as an
 # installed app's bundled copies; the checkout's are the default. --control
@@ -68,7 +69,7 @@ check() {
 ssh-keygen -q -t ed25519 -N '' -f "$base/host_key"
 ssh-keygen -q -t ed25519 -N '' -f "$base/client_key"
 ssh-keygen -q -t ed25519 -N '' -f "$base/other_key"
-printf 'environment="HOME=%s" %s\n' "$home" "$(cat "$base/client_key.pub")" > "$base/authorized_keys"
+cp "$base/client_key.pub" "$base/authorized_keys"
 mkdir -p "$home/Applications/YEN.app/Contents/Resources/bin" "$home/.local/state/yen/zmx" "$home/Applications/Old.app/Contents/Resources/bin"
 chmod 700 "$home/.local/state/yen/zmx"
 # A wrapper, not a symlink: bin/yen finds its resources next to its real path.
@@ -88,7 +89,8 @@ UsePAM no
 StrictModes no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-PermitUserEnvironment yes
+PermitUserRC no
+SetEnv HOME=$home
 EOF
     if /usr/sbin/sshd -f "$base/sshd_config" -E "$base/sshd.log"; then
         sleep 0.5
