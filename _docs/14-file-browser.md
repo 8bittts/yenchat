@@ -43,14 +43,15 @@ For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-sele
 
 | Plugin | Role | Bounds and failure behavior |
 |--------|------|-----------------------------|
-| `code-guard.yazi` | Wraps upstream `code` preview | Files over 1 MB or minified fall back to plain wrapped text (64 KB sample, decision cache by path+length+mtime, 64-entry line cache) |
-| `archive-native.yazi` | Archive listing through macOS `bsdtar` | 128-entry cache, 5000 indexed entries, visible slice only; renders `(empty archive)` or an error widget |
+| `code-guard.yazi` | Wraps upstream `code` preview | Files over 1 MB or minified fall back to plain text cut to the pane width between characters (64 KB sample, decision cache by path+length+mtime, 64-entry line cache) |
+| `archive-native.yazi` | Archive listing through macOS `bsdtar` | 128-entry cache, stops reading `bsdtar` at 5000 entries, omits `__MACOSX`, visible slice only; renders `(empty archive)` or an error widget |
 | `search-guard.yazi` | The `s` and `S` search keys, through the user's own `fd` and `rg` | Asks for the query itself and emits `search_do`, because Yazi drops the query of a `search` that a plugin emits; without the tool it shows one notice and starts nothing |
 | `video-native.yazi`, `pdf-native.yazi` | Thumbnails through `yen-vidthumb` and `yen-pdfthumb` | 512-entry metadata caches, preload-owned rendering, honors `image_delay` and preview bounds; a helper failure never breaks the session |
-| `svg-native.yazi` | SVG thumbnails through `yen-svgthumb`, which inflates `.svgz` itself (64 MB cap) | A failed render logs `ya.err` and shows an error widget |
+| `svg-native.yazi` | SVG thumbnails through `yen-svgthumb`, which inflates `.svgz` itself (64 MB cap) | A failed render logs `ya.err` and returns an `Err` from `preload`; any other value there leaves a failed task, and `q` then asks before it quits |
 
 Extraction is not a plugin: Yazi runs an opener only as a shell command, so the `extract` opener runs the bundled `yen-yazi-extract`.
 It extracts beside the archive with macOS `bsdtar` in a temporary folder, drops `__MACOSX`, never overwrites a name in use, and fails on an encrypted archive instead of waiting for a passphrase.
+Each folder keeps the mode the archive gives it, a read-only one included, and a failure leaves no work folder behind (`tests/538-extract-folder-modes.test.ts`).
 
 Each plugin keeps upstream's `peek`/`preload`/`seek` shape and changes only its backend; `image_quality` is unapplied because the helpers emit PNG.
 The SVG rules sit above the archive rules in `prepend_previewers`, because a `.svgz` file has the mime type `application/gzip` and the first matching rule wins.
@@ -63,6 +64,8 @@ The archive plugin intentionally omits upstream's compressed-tar re-entry and si
 - The Trash view offers no Restore or Empty; use Finder.
 - HEIC, AVIF, JPEG XL and font files show the `file` description, because Yazi previews them with ImageMagick, which macOS lacks.
 - `qlmanage` can abort on audio and video, so `yen-quicklook` sends `public.movie`, `public.video` and `public.audio` to `open`.
+- macOS types `.ts` and `.mts` as an MPEG transport stream, so `yen-quicklook` reads the content and previews source text through a temporary `.txt` copy.
+- When `qlmanage` fails, `yen-quicklook` shows the file in Finder and never opens it, because opening could run it.
 
 ## Verification
 

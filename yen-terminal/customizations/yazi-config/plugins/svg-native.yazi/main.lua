@@ -20,7 +20,7 @@ local function summarize_stderr(child, fallback)
         return fallback
     end
 
-    local stderr = (child.stderr or ""):gsub("[\r\n]+$", "")
+    local stderr = (child.stderr or ""):gsub("[\r\n]+$", ""):gsub("[\r\n]+", " ")
     if stderr == "" then
         return fallback
     end
@@ -61,7 +61,7 @@ local function ensure_rendered(path, out_path)
         return true, nil
     end
 
-    return false, string.format("SVG preview unavailable\n%s", native_err)
+    return false, string.format("SVG preview unavailable: %s", native_err)
 end
 
 function M:peek(job)
@@ -93,7 +93,7 @@ function M:preload(job)
     local ok, err = ensure_rendered(path, cache_path)
     if not ok and err then
         ya.err(err)
-        return false, ui.Text({ err }):area(job.area)
+        return false, Err("%s", err)
     end
     return ok, err
 end

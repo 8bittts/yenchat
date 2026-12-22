@@ -7,7 +7,6 @@ local M = {}
 local MAX_CODE_BYTES = 1024 * 1024
 local SAMPLE_BYTES = 64 * 1024
 local MAX_PLAIN_BYTES = 256 * 1024
-local MAX_WRAP_COLUMNS = 220
 local MAX_TOTAL_LINES = 2200
 local MINIFIED_LINE_THRESHOLD = 1200
 local MINIFIED_NEWLINE_LIMIT = 12
@@ -166,7 +165,9 @@ local function should_use_plain(path, cha)
     return false, "", size
 end
 
-local function append_wrapped(lines, value, limit)
+-- The pane does not wrap, so a line is cut at `width` bytes: a character never
+-- takes more columns than bytes. A cut moves back to the start of a character.
+local function append_wrapped(lines, value, limit, width)
     local text = value or ""
     if text == "" then
         lines[#lines + 1] = ""
@@ -175,18 +176,27 @@ local function append_wrapped(lines, value, limit)
 
     local i = 1
     while i <= #text do
-        lines[#lines + 1] = text:sub(i, i + MAX_WRAP_COLUMNS - 1)
+        local stop = i + width
+        for back = 0, 3 do
+            local b = text:byte(stop - back)
+            if stop - back > i and (not b or b < 0x80 or b > 0xBF) then
+                stop = stop - back
+                break
+            end
+        end
+        lines[#lines + 1] = text:sub(i, stop - 1)
         if #lines >= limit then
             return false
         end
-        i = i + MAX_WRAP_COLUMNS
+        i = stop
     end
     return true
 end
 
-local function build_plain_lines(path, reason, size, cha)
+local function build_plain_lines(path, reason, size, cha, width)
     local stamp = cache_stamp(path, cha)
     if stamp then
+        stamp = stamp .. "|" .. width
         local cached_lines = plain_cache_get(path, stamp)
         if cached_lines ~= nil then
             return cached_lines
@@ -213,7 +223,7 @@ local function build_plain_lines(path, reason, size, cha)
     for i = 1, #data do
         local b = data:byte(i)
         if b == 10 then
-            if not append_wrapped(lines, table.concat(line), limit) then
+            if not append_wrapped(lines, table.concat(line), limit, width) then
                 break
             end
             line = {}
@@ -227,7 +237,7 @@ local function build_plain_lines(path, reason, size, cha)
     end
 
     if #line > 0 and #lines < limit then
-        append_wrapped(lines, table.concat(line), limit)
+        append_wrapped(lines, table.concat(line), limit, width)
     end
 
     if has_more and #lines < limit then
@@ -243,7 +253,8 @@ local function build_plain_lines(path, reason, size, cha)
 end
 
 local function render_plain(job, reason, size)
-    local lines = build_plain_lines(tostring(job.file.path), reason, size, job.file and job.file.cha or nil)
+    local cha = job.file and job.file.cha or nil
+    local lines = build_plain_lines(tostring(job.file.path), reason, size, cha, math.max(1, job.area.w))
 
     if job.skip > 0 and #lines < job.skip + job.area.h then
         ya.emit("peek", { math.max(0, #lines - job.area.h), only_if = job.file.url, upper_bound = true })

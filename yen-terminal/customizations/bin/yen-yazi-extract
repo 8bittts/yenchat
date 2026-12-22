@@ -66,11 +66,25 @@ reserve_file() {
     printf '%s' "$candidate"
 }
 
-# Moves every entry of folder $1 into the empty folder $2.
+# Removes the tree $1. A folder that the archive made read-only holds its files
+# until it is writable; find follows no link out of the tree.
+discard() {
+    find "$1" -type d ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null
+    rm -rf -- "$1"
+}
+
+# Moves every entry of folder $1 into the empty folder $2. A folder moves only
+# while it is writable, so a read-only one gets its mode back after the move.
 move_children() {
     for child in "$1"/* "$1"/.[!.]* "$1"/..?*; do
         [ -e "$child" ] || [ -L "$child" ] || continue
+        mode=""
+        if [ -d "$child" ] && [ ! -L "$child" ] && [ ! -w "$child" ]; then
+            mode=$(/usr/bin/stat -f %Lp "$child") || return 1
+            chmod u+w "$child" || return 1
+        fi
         mv -- "$child" "$2/" || return 1
+        [ -z "$mode" ] || chmod "$mode" "$2/${child##*/}" || return 1
     done
 }
 
@@ -89,7 +103,7 @@ extract_one() {
     fi
 
     if ! err=$(bsdtar -xf "$archive" -C "$tmp" 2>&1 >/dev/null </dev/null); then
-        rm -rf -- "$tmp"
+        discard "$tmp"
         case $err in
             *[Pp]assphrase* | *[Ee]ncrypt* | *[Pp]assword*)
                 report "$name" "encrypted archives are not supported" ;;
@@ -98,7 +112,9 @@ extract_one() {
         esac
         return 1
     fi
-    rm -rf -- "$tmp/__MACOSX"
+    # An archive's own "." entry can take the write permission of this folder.
+    chmod u+rwx "$tmp"
+    [ ! -e "$tmp/__MACOSX" ] || discard "$tmp/__MACOSX"
 
     count=0
     only=""
@@ -110,7 +126,7 @@ extract_one() {
     done
 
     if [ "$count" -eq 0 ]; then
-        rm -rf -- "$tmp"
+        discard "$tmp"
         report "$name" "no files extracted"
         return 1
     fi
@@ -118,7 +134,7 @@ extract_one() {
     target=""
     if [ "$count" -eq 1 ] && { [ -L "$only" ] || [ ! -d "$only" ]; }; then
         if target=$(reserve_file "$dir/$(basename -- "$only")") && mv -f -- "$only" "$target"; then
-            rm -rf -- "$tmp"
+            discard "$tmp"
             printf 'Extracted %s to %s\n' "$name" "$target"
             return 0
         fi
@@ -126,20 +142,24 @@ extract_one() {
     else
         if [ "$count" -eq 1 ]; then
             from=$only
+            from_mode=$(/usr/bin/stat -f %Lp "$only")
+            chmod u+rwx "$only"
             target_name=$(basename -- "$only")
         else
             from=$tmp
+            from_mode=""
             target_name=$(trim_archive_extensions "$name")
         fi
         if target=$(reserve_dir "$dir/$target_name") && move_children "$from" "$target"; then
-            rm -rf -- "$tmp"
+            [ -z "$from_mode" ] || chmod "$from_mode" "$target"
+            discard "$tmp"
             printf 'Extracted %s to %s\n' "$name" "$target"
             return 0
         fi
         [ -z "$target" ] || rmdir -- "$target" 2>/dev/null
     fi
 
-    rm -rf -- "$tmp"
+    discard "$tmp"
     report "$name" "cannot move the extracted files into $dir"
     return 1
 }

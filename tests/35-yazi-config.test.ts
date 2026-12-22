@@ -1051,8 +1051,8 @@ io = {
   end,
 }
 
-local first = plugin.__test.build_plain_lines("/tmp/large.log", "large file", 2 * 1024 * 1024)
-local second = plugin.__test.build_plain_lines("/tmp/large.log", "large file", 2 * 1024 * 1024)
+local first = plugin.__test.build_plain_lines("/tmp/large.log", "large file", 2 * 1024 * 1024, nil, 80)
+local second = plugin.__test.build_plain_lines("/tmp/large.log", "large file", 2 * 1024 * 1024, nil, 80)
 
 if open_count ~= 1 then
   error("expected one file open for cached plain preview, got " .. tostring(open_count))
@@ -1062,6 +1062,11 @@ if #first ~= #second then
 end
 if first[1] ~= second[1] then
   error("expected cached preview header to match")
+end
+
+local narrow = plugin.__test.build_plain_lines("/tmp/large.log", "large file", 2 * 1024 * 1024, nil, 40)
+if open_count ~= 2 or #narrow <= #first then
+  error("expected another pane width to cut the lines again")
 end
 `),
 			);

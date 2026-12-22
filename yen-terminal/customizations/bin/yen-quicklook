@@ -3,7 +3,7 @@
 #
 # qlmanage can crash on some AV media payloads on current macOS builds.
 # Route likely AV media through `open` directly, and use qlmanage for all
-# other types with an automatic fallback.
+# other types. When qlmanage fails, show the file in Finder.
 
 set -u
 
@@ -15,6 +15,21 @@ fi
 if [ ! -e "$target" ]; then
     exit 1
 fi
+
+# macOS gives TypeScript's .ts and .mts the type of an MPEG transport stream.
+# Source text gets a preview through a copy with a text extension.
+case "$target" in
+    *.[Tt][Ss]|*.[Mm][Tt][Ss])
+        if [ -f "$target" ] && { [ ! -s "$target" ] || LC_ALL=C grep -Iq '' "$target"; }; then
+            copy_dir="$(mktemp -d "${TMPDIR:-/tmp}/yen-quicklook.XXXXXX")" || exit 1
+            trap 'rm -rf -- "$copy_dir"' EXIT
+            trap 'exit 1' HUP INT TERM
+            copy="$copy_dir/$(basename -- "$target").txt"
+            cp -- "$target" "$copy" && qlmanage -p -- "$copy" >/dev/null 2>&1
+            exit 0
+        fi
+        ;;
+esac
 
 # Fast path for common AV extensions to avoid qlmanage crash paths.
 case "${target##*.}" in
@@ -35,7 +50,8 @@ fi
 qlmanage -p -- "$target" >/dev/null 2>&1
 status=$?
 if [ "$status" -ne 0 ]; then
-    open -- "$target" >/dev/null 2>&1 || true
+    # Opening the file could run it.
+    open -R -- "$target" >/dev/null 2>&1 || true
 fi
 
 exit 0

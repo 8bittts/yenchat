@@ -191,22 +191,15 @@ editor_handoff_normalize_path() {
     EDITOR_HANDOFF_ABSOLUTE_PATH="$result"
 }
 
-# Resolves the target $1 against the working folder, then the anchor folder $2,
-# and requires it to exist.
+# Resolves the target $1 against the working folder and requires it to exist.
 editor_handoff_parse_target() {
     local raw_target="$1"
-    local anchor_root="${2:-$PWD}"
-    local candidate=""
+    local candidate="$1"
 
     [ -n "${raw_target}" ] || return 1
     case "${raw_target}" in
-        /*) candidate="${raw_target}" ;;
-        *)
-            candidate="${PWD}/${raw_target}"
-            if [ ! -e "${candidate}" ]; then
-                candidate="${anchor_root}/${raw_target}"
-            fi
-            ;;
+        /*) ;;
+        *) candidate="${PWD}/${raw_target}" ;;
     esac
     editor_handoff_normalize_path "${candidate}"
     if [ ! -e "${EDITOR_HANDOFF_ABSOLUTE_PATH}" ]; then
@@ -223,14 +216,13 @@ editor_handoff_has_running_neovim_server() {
 
 editor_handoff_build_plan() {
     local raw_target="$1"
-    local anchor_root="$2"
-    local editor_override="$3"
+    local editor_override="$2"
     local family=""
     local path=""
     local -a plan=()
 
     editor_handoff_reset_state
-    editor_handoff_parse_target "${raw_target}" "${anchor_root}" || return 1
+    editor_handoff_parse_target "${raw_target}" || return 1
     editor_handoff_parse_editor_argv "${editor_override}" || return 1
 
     if [ "${EDITOR_HANDOFF_EDITOR_NAME}" = "nvr" ] && ! editor_handoff_has_running_neovim_server; then

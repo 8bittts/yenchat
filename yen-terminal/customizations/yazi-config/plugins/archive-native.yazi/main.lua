@@ -20,7 +20,7 @@ local function normalize_entry(raw)
     end
 
     path = path:gsub("^%./", "")
-    if path == "__MACOSX" or path:find("^__MACOSX/", 1, true) then
+    if path == "__MACOSX" or path:sub(1, 9) == "__MACOSX/" then
         return nil
     end
 
@@ -96,9 +96,6 @@ function M.list_archive(path)
     while true do
         local next, event = child:read_line()
         if event == 0 then
-            if indexed_limit_reached then
-                goto continue
-            end
             local entry, is_dir = normalize_entry(next)
             if entry then
                 local existing = indexed[entry]
@@ -128,7 +125,9 @@ function M.list_archive(path)
         else
             break
         end
-        ::continue::
+        if indexed_limit_reached then
+            break
+        end
     end
 
     child:start_kill()
