@@ -291,6 +291,63 @@ struct IntentPermissionTests {
         #expect(!promptPresented)
     }
 
+    /// The permissions Shortcuts is asked for when it invokes `action`. Every request is refused,
+    /// so the action never runs.
+    private func scopesAsked(for action: String, on surface: YEN.SurfaceView) async -> [IntentPermissionScope] {
+        let terminal = TerminalEntity(withoutDetailsOf: surface)
+        let command = CommandEntity(
+            makeAutomationCommand(actionKey: action, action: action),
+            for: terminal
+        )
+        var asked: [IntentPermissionScope] = []
+        await #expect(throws: YENIntentError.self) {
+            try await performAllowlistedControlAction(terminal: terminal, command: command) { scope in
+                asked.append(scope)
+                return false
+            }
+        }
+        return asked
+    }
+
+    @Test func anActionAsksForThePermissionThatNamesWhatItDoes() async throws {
+        let expected: [(String, IntentPermissionScope)] = [
+            ("copy_to_clipboard:plain", .read),
+            ("copy_title_to_clipboard", .read),
+            ("copy_url_to_clipboard", .read),
+            ("write_screen_file:copy,plain", .read),
+            ("write_scrollback_file:open,vt", .read),
+            ("write_selection_file:copy,html", .read),
+            (" WRITE_SCREEN_FILE:COPY,PLAIN ", .read),
+            ("paste_from_clipboard", .input),
+            ("paste_from_selection", .input),
+            ("write_screen_file:paste,plain", .input),
+            ("text:ls\\n", .input),
+            ("csi:A", .input),
+            ("esc:b", .input),
+            ("new_tab", .control),
+            ("close_surface", .control),
+            ("select_all", .control),
+        ]
+        try await withTerminal(policy: "ask") { surface in
+            for (action, scope) in expected {
+                #expect(await scopesAsked(for: action, on: surface) == [scope], "\(action)")
+            }
+        }
+    }
+
+    @Test func noCopyOrPasteCommandPassesAsControl() async throws {
+        let commands = try TemporaryConfig("").commandPaletteEntries.filter {
+            $0.title.contains("Copy") || $0.title.contains("Paste")
+        }
+        #expect(commands.count > 20)
+        try await withTerminal(policy: "ask") { surface in
+            for command in commands {
+                let asked = await scopesAsked(for: command.action, on: surface)
+                #expect(asked == [.read] || asked == [.input], "\(command.action)")
+            }
+        }
+    }
+
     @Test func automationCommandIdentityResolvesCanonicalActionStrings() {
         let command = makeAutomationCommand(
             actionKey: "new_tab",

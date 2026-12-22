@@ -329,8 +329,12 @@ func currentTerminalQueryAccess() -> TerminalQueryAccess {
 /// resolved action was performed; throws `YENIntentError` on permission, surface, or
 /// allowlist failure.
 @MainActor
-func performAllowlistedControlAction(terminal: TerminalEntity, command: CommandEntity) async throws -> Bool {
-    guard await requestIntentPermission(scope: .control) else {
+func performAllowlistedControlAction(
+    terminal: TerminalEntity,
+    command: CommandEntity,
+    requestPermission: (IntentPermissionScope) async -> Bool = { await requestIntentPermission(scope: $0) }
+) async throws -> Bool {
+    guard await requestPermission(.control) else {
         throw YENIntentError.permissionDenied
     }
 
