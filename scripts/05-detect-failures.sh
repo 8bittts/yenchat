@@ -174,6 +174,9 @@ bundle_credential_files() {
     [ "$status" -le 1 ]
 }
 
+# Each finding names the kind, the file and the place, never the value: the gate
+# prints the findings, and a release log is kept. A file that could not be read
+# as text is a finding too.
 run_artifact_credential_url_scan() {
     local findings_file="$1"
     local allowlist_file="$2"
@@ -192,56 +195,57 @@ run_artifact_credential_url_scan() {
     local mime_type=""
     local urls=""
     local url=""
+    local authority=""
     local domain=""
-    local credentials_in_url=""
-    local sensitive_query=""
-    local credential_hits=""
+    local line_number=""
 
     for artifact_file in "${files[@]}"; do
-        [ -f "$artifact_file" ] || continue
+        artifact_rel=$(repo_relative_path "$artifact_file")
+        if [ ! -f "$artifact_file" ]; then
+            echo "unread-artifact|$artifact_rel|absent" >> "$findings_file"
+            continue
+        fi
 
         mime_type=$(file -b --mime-type "$artifact_file" 2>/dev/null || echo "")
         case "$mime_type" in
             text/*|application/json|application/xml|application/x-plist|application/x-empty)
                 ;;
             *)
+                echo "unread-artifact|$artifact_rel|type ${mime_type:-unknown}" >> "$findings_file"
                 continue
                 ;;
         esac
 
-        artifact_rel=$(repo_relative_path "$artifact_file")
         urls=$(extract_urls_from_text_artifact "$artifact_file")
         if [ -n "$urls" ]; then
             while IFS= read -r url; do
                 [ -n "$url" ] || continue
-                domain=$(echo "$url" | sed -E 's#^[A-Za-z][A-Za-z0-9+.-]*://([^/?#:]+).*#\1#')
-                domain=$(to_lowercase "$domain")
+                authority="${url#*://}"
+                authority="${authority%%[/?#]*}"
+                domain="${authority##*@}"
+                domain=$(to_lowercase "${domain%%:*}")
 
                 if ! is_domain_allowlisted "$domain" "$allowlist_file"; then
-                    echo "unexpected-url-domain|$artifact_rel|$domain|$url" >> "$findings_file"
+                    echo "unexpected-url-domain|$artifact_rel|$domain" >> "$findings_file"
                 fi
-
-                credentials_in_url=$(echo "$url" | sed -nE 's#^[A-Za-z][A-Za-z0-9+.-]*://([^/]+).*$#\1#p' | grep '@' || true)
-                [ -n "$credentials_in_url" ] && echo "url-contains-userinfo|$artifact_rel|$url" >> "$findings_file"
-
-                sensitive_query=$(echo "$url" | grep -Eio '[?&](token|access_token|apikey|api_key|signature|sig|key)=' || true)
-                [ -n "$sensitive_query" ] && echo "url-contains-sensitive-query|$artifact_rel|$url" >> "$findings_file"
+                if [ "$authority" != "${authority##*@}" ]; then
+                    echo "url-contains-userinfo|$artifact_rel|$domain" >> "$findings_file"
+                fi
+                if grep -Eiq '[?&](token|access_token|apikey|api_key|signature|sig|key)=' <<< "$url"; then
+                    echo "url-contains-sensitive-query|$artifact_rel|$domain" >> "$findings_file"
+                fi
             done <<< "$urls"
         fi
 
-        credential_hits=$(grep -En \
+        while IFS= read -r line_number; do
+            echo "credential-pattern|$artifact_rel|line $line_number" >> "$findings_file"
+        done < <(grep -En \
             -e 'gh[pousr]_[A-Za-z0-9]{36,}' \
             -e 'github_pat_[A-Za-z0-9_]{40,}' \
             -e 'AKIA[0-9A-Z]{16}' \
             -e 'xox[baprs]-[A-Za-z0-9-]{10,}' \
             -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' \
-            "$artifact_file" 2>/dev/null || true)
-        if [ -n "$credential_hits" ]; then
-            while IFS= read -r hit; do
-                [ -n "$hit" ] || continue
-                echo "credential-pattern|$artifact_rel|$hit" >> "$findings_file"
-            done <<< "$credential_hits"
-        fi
+            "$artifact_file" | cut -d: -f1)
     done
 
     return 0
@@ -283,7 +287,7 @@ apply_parallel_gate_result() {
     fi
 
     case "$PARALLEL_GATE_OUTCOME" in
-        pass|"")
+        pass)
             ;;
         detail)
             DETAILS="$DETAILS\n    ! $PARALLEL_GATE_MESSAGE"
@@ -302,6 +306,7 @@ run_artifact_url_scan_gate() {
     local findings_file=""
     local artifact_scan_findings_count=""
     local artifact_scan_summary=""
+    local artifact_files=("$VERSION_JSON" "$APPCAST_XML" "$INFO_PLIST")
 
     if [ "$ARTIFACT_URL_SCAN_GATE_MODE" = "off" ]; then
         write_parallel_gate_result "$result_file" "detail" "Artifact credential/URL scan skipped (YEN_ARTIFACT_URL_SCAN_GATE_MODE=off)" || true
@@ -315,7 +320,7 @@ run_artifact_url_scan_gate() {
     fi
 
     if ! run_artifact_credential_url_scan "$findings_file" "$ARTIFACT_URL_ALLOWLIST_FILE" \
-        "$VERSION_JSON" "$APPCAST_XML" "$INFO_PLIST"; then
+        "${artifact_files[@]}"; then
         rm -f "$findings_file"
         write_parallel_gate_result "$result_file" "fail" "Artifact credential/URL scan failed to execute" || true
         return 0
@@ -334,7 +339,7 @@ run_artifact_url_scan_gate() {
     fi
 
     rm -f "$findings_file"
-    write_parallel_gate_result "$result_file" "pass" "" || true
+    write_parallel_gate_result "$result_file" "pass" "files=${#artifact_files[@]}" || true
     return 0
 }
 
@@ -1224,9 +1229,11 @@ wait "$FINGERPRINT_GATE_PID"
 set -e
 
 apply_parallel_gate_result "$ARTIFACT_URL_RESULT_FILE"
-gate_unit_ran url-scan-gate "outcome=${PARALLEL_GATE_OUTCOME:-pass} mode=${YEN_ARTIFACT_URL_SCAN_GATE_MODE:-enforce}"
+URL_SCAN_RECEIPT="outcome=${PARALLEL_GATE_OUTCOME:-none} mode=$ARTIFACT_URL_SCAN_GATE_MODE"
+[ "$PARALLEL_GATE_OUTCOME" = pass ] && URL_SCAN_RECEIPT="$URL_SCAN_RECEIPT $PARALLEL_GATE_MESSAGE"
+gate_unit_ran url-scan-gate "$URL_SCAN_RECEIPT"
 apply_parallel_gate_result "$FINGERPRINT_RESULT_FILE"
-FINGERPRINT_RECEIPT="outcome=${PARALLEL_GATE_OUTCOME:-pass} mode=${YEN_FINGERPRINT_GATE_MODE:-enforce}"
+FINGERPRINT_RECEIPT="outcome=${PARALLEL_GATE_OUTCOME:-none} mode=$FINGERPRINT_GATE_MODE"
 [ "$PARALLEL_GATE_OUTCOME" = pass ] && FINGERPRINT_RECEIPT="$FINGERPRINT_RECEIPT $PARALLEL_GATE_MESSAGE"
 gate_unit_ran fingerprint-gate "$FINGERPRINT_RECEIPT"
 
