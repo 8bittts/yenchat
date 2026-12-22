@@ -9,6 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJsonl, type Row } from "../../lib/rebuild-data";
+import { CANDIDATE_AUDIT } from "./candidate-root-audit";
 import { setPath, setRows } from "./exit-data";
 import { RELEASE_SIGNATURES } from "./signed-candidate-check";
 
@@ -50,7 +51,6 @@ export interface MatrixRecords {
 
 const AUTOMATION = "rebuild/guest/automation";
 const AU_CANDIDATE = /^au-shell-candidate-\d+\.json$/;
-const AUDIT = "rebuild/build/candidate/audit.json";
 const ROOT_RECORD = "rebuild/build/candidate/root.json";
 const SIGNED = "rebuild/build/candidate/signed.json";
 const GATES = "rebuild/rows/candidate-gates.jsonl";
@@ -74,7 +74,7 @@ export function readMatrixRecords(root: string): MatrixRecords {
 		archExempt: [...(list?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(
 			(m) => m[1] as string,
 		),
-		machos: json<{ link_map: Macho[] }>(AUDIT).link_map,
+		machos: json<{ link_map: Macho[] }>(CANDIDATE_AUDIT).link_map,
 		gates: lines(GATES),
 		manifest: json<{ bundle_manifest: { path: string; type: string }[] }>(
 			ROOT_RECORD,
@@ -243,7 +243,7 @@ export const RECORD_ROWS: Record<string, RecordRow> = {
 	},
 	"IAC-bundle-arm64-only": {
 		set: "inventory-acceptance",
-		records: fixed(AUDIT, ARCH_POLICY),
+		records: fixed(CANDIDATE_AUDIT, ARCH_POLICY),
 	},
 	"IAC-bundle-entitlements": {
 		set: "inventory-acceptance",

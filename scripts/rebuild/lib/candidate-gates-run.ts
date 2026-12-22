@@ -272,7 +272,8 @@ function plistUrls(ctx: GateContext): GateRun {
 		].join("\n"),
 	);
 	const r = bash(ctx, program, DETAIL);
-	// The scan prints the whole line that holds a credential; a record must not.
+	// The place of a credential-shaped value moves with the build, so the record
+	// holds this text for it.
 	const issues = r.issues.map((l) =>
 		l.replace(/^(credential-pattern\|[^|]+\|).*$/, "$1<line with the value>"),
 	);

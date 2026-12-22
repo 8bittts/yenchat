@@ -11,9 +11,9 @@ import {
 	canonicalJsonl,
 	machinePrivacyContext,
 	type Row,
-	readRegistry,
 } from "../../lib/rebuild-data";
 import { privateTokenFindings } from "../17-guest-evaluation";
+import { setPath, setRows } from "./exit-data";
 import {
 	CONFIG_FIXTURES,
 	CONFIG_KIND,
@@ -212,13 +212,8 @@ function judged(
 export function rowFiles(root: string, forbid: string[]): [string, string][] {
 	const sound = judgeRecord(root, forbid).findings.length === 0;
 	return Object.entries(CONFIG_JUDGES).map(([id, judge]) => {
-		const spec = readRegistry(root).sets.find((s) => s.name === judge.set);
-		if (!spec) throw new Error(`set ${judge.set} is not registered`);
-		const path = `rebuild/${spec.file}`;
-		const rows = readFileSync(join(root, path), "utf8")
-			.split("\n")
-			.filter(Boolean)
-			.map((l) => JSON.parse(l) as Row);
+		const path = setPath(root, judge.set);
+		const rows = setRows(root, judge.set);
 		if (!rows.some((r) => r.id === id))
 			throw new Error(`${id}: no row in ${path}`);
 		return [
