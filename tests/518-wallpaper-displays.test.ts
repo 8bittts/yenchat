@@ -307,6 +307,7 @@ beforeAll(() => {
 			"-o",
 			binary,
 			...sources,
+			join(macos, "Helpers/SystemSettingsOpener.swift"),
 			join(
 				process.cwd(),
 				"yen-app/inherited/macos/Sources/Helpers/Private/CGS.swift",
