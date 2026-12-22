@@ -717,6 +717,7 @@ Every guest run takes the same arguments, written `<guest arguments>` in this do
 - A loaded host slows a guest, so repeat a failed run on a quiet host before you believe it.
 
 `28-guest-run.ts` holds the steps that the guest runs share, such as the clone, the pushes, the install and the deletion, and it has no command of its own.
+A run removes its clone after a failure or Control-C too, and a `FAIL|guest-run` line names a clone that it could not delete.
 
 ### One command for every guest record
 
