@@ -3,7 +3,7 @@
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 
 export const REPO_ROOT = realpathSync(join(import.meta.dir, "../../.."));
@@ -109,4 +109,22 @@ export function download(
 export function argValue(name: string): string | undefined {
 	const index = process.argv.indexOf(name);
 	return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+/** Every value of a flag that may repeat; a flag without a value throws. */
+export function argValues(name: string): string[] {
+	return process.argv.flatMap((arg, i, all) => {
+		if (arg !== name) return [];
+		const value = all[i + 1];
+		if (!value) throw new Error(`${name} needs a value`);
+		return [value];
+	});
+}
+
+let toolchain: string | null = null;
+
+/** The folder the `/usr/bin` shims of lipo, strings and vtool resolve to, so a run does not resolve each call again. */
+export function toolchainBin(): string {
+	toolchain ??= dirname(mustRun("/usr/bin/xcrun", ["-f", "lipo"]).trim());
+	return toolchain;
 }

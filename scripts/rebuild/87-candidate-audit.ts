@@ -86,22 +86,12 @@ import {
 	HOST_WORK,
 } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
-import { argValue, mustRun, REPO_ROOT } from "./lib/host";
+import { argValue, argValues, mustRun, REPO_ROOT } from "./lib/host";
 import { expectedSwift, trackedSources } from "./lib/tracked-host";
 
 const ENGINE_TREE = "src/yen-terminal/ghostty";
 const RESOLVED =
 	"src/yen-app/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
-
-/** Every value of a repeated flag. */
-function argValues(flag: string): string[] {
-	const out: string[] = [];
-	process.argv.forEach((a, i) => {
-		const v = process.argv[i + 1];
-		if (a === flag && v) out.push(v);
-	});
-	return out;
-}
 
 interface Scope {
 	forbidden: Forbidden[];

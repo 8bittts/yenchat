@@ -15,8 +15,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeChecked } from "./lib/checked-write";
-import { argValue, REPO_ROOT } from "./lib/host";
-import { listTree, resolveCommit } from "./lib/host-git";
+import { argValue, argValues, REPO_ROOT } from "./lib/host";
+import { listTree, resolveCommit, upstreamPin } from "./lib/host-git";
 import {
 	editEntries,
 	HOST_SCOPE,
@@ -27,17 +27,6 @@ import {
 	renderManifestTsv,
 } from "./lib/host-inherited";
 import { REF_TREE } from "./lib/tracked-host";
-
-function argValues(flag: string): string[] {
-	return process.argv.flatMap((a, i, all) =>
-		a === flag ? [all[i + 1] ?? ""] : [],
-	);
-}
-
-function enginePin(): string {
-	const text = readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8");
-	return (JSON.parse(text) as { engine: { commit: string } }).engine.commit;
-}
 
 function fail(findings: string[]): void {
 	if (findings.length === 0) return;
@@ -51,7 +40,7 @@ function main(): void {
 		throw new Error(
 			"--ghostty-repo <clone of ghostty-org/ghostty> is required",
 		);
-	const pin = resolveCommit(repo, enginePin());
+	const pin = resolveCommit(repo, upstreamPin(REPO_ROOT));
 	const tree = listTree(repo, pin, HOST_SCOPE);
 	const committed = readFileSync(join(REPO_ROOT, MANIFEST_TSV), "utf8");
 	const { entries, findings } = refreshManifest(

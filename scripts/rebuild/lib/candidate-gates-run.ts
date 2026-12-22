@@ -12,7 +12,7 @@
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import {
 	baselinePath,
 	commitVendorPins,
@@ -23,7 +23,7 @@ import {
 } from "./build-root";
 import { admitEngine, ENGINE_STRUCTURE } from "./candidate-root";
 import { CANDIDATE_RECORD } from "./candidate-root-build";
-import { REPO_ROOT } from "./host";
+import { REPO_ROOT, toolchainBin } from "./host";
 import { ENGINE_FILE } from "./tracked-host";
 
 const DETECT = "scripts/05-detect-failures.sh";
@@ -89,18 +89,6 @@ export function sandboxProfile(scratch: string, rule: ExecRule): string {
 export interface Spawned {
 	status: number | null;
 	out: string;
-}
-
-let toolchain: string | null = null;
-
-/** The folder the `/usr/bin` shims of lipo, strings and vtool resolve to, so a run does not resolve each call again. */
-function toolchainBin(): string {
-	if (toolchain === null) {
-		const r = spawnSync("/usr/bin/xcrun", ["-f", "lipo"], { encoding: "utf8" });
-		if (r.status !== 0) throw new Error(`xcrun -f lipo: ${r.stderr}`);
-		toolchain = dirname(r.stdout.trim());
-	}
-	return toolchain;
 }
 
 /** Run a command under the sandbox with an environment of its own. */

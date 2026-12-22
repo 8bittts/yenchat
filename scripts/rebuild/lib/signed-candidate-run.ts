@@ -24,7 +24,7 @@ import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { sandboxProfile } from "./candidate-gates-run";
 import { type BundleEntry, bundleManifest } from "./candidate-root-build";
-import { mustRun } from "./host";
+import { mustRun, toolchainBin } from "./host";
 import {
 	type Call,
 	codesignWrapper,
@@ -69,12 +69,6 @@ export function signingProfile(scratch: string): string {
 		`(deny file-write* (require-all (subpath "/private/var/folders") (require-not (subpath "${scratch}"))))`,
 		'(deny mach-lookup (xpc-service-name "com.apple.security.XPCTimeStampingService"))',
 	].join("\n");
-}
-
-let toolchain: string | null = null;
-function toolchainBin(): string {
-	toolchain ??= dirname(mustRun("/usr/bin/xcrun", ["-f", "lipo"]).trim());
-	return toolchain;
 }
 
 /**

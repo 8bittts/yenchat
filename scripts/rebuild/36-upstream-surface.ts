@@ -25,7 +25,13 @@ import {
 } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, REPO_ROOT } from "./lib/host";
-import { blobSha256, listTree, readBlobs, resolveCommit } from "./lib/host-git";
+import {
+	blobSha256,
+	listTree,
+	readBlobs,
+	resolveCommit,
+	upstreamPin,
+} from "./lib/host-git";
 import {
 	diffSurface,
 	extractSurface,
@@ -140,15 +146,8 @@ function counts(items: SurfaceItem[]): Record<string, number> {
 	return out;
 }
 
-function referencePin(): string {
-	const reference = JSON.parse(
-		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
-	) as { engine: { commit: string } };
-	return reference.engine.commit;
-}
-
 function generate(repo: string, check: boolean): number {
-	const rev = surfaceAt(repo, referencePin());
+	const rev = surfaceAt(repo, upstreamPin(REPO_ROOT));
 	const rows = surfaceRows(rev);
 	const outputs: [string, string][] = [
 		[`rebuild/${USF_SET_FILE}`, canonicalJsonl(rows)],
@@ -233,7 +232,7 @@ function main(): void {
 		if (argValue("--from")) throw new Error("--from needs --to");
 		process.exit(generate(repo, process.argv.includes("--check")));
 	}
-	const from = argValue("--from") ?? referencePin();
+	const from = argValue("--from") ?? upstreamPin(REPO_ROOT);
 	const file = argValue("--dispositions") ?? SURFACE_DISPOSITIONS;
 	process.exit(
 		runGate({

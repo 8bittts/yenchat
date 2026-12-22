@@ -7,7 +7,7 @@
 // with no blob or a blob git cannot produce throws.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 import { git } from "./host";
@@ -153,4 +153,10 @@ export function detectRenames(
 		if (wanted.has(a)) pairs.push({ from: a, to: b });
 	}
 	return pairs;
+}
+
+/** The upstream commit the engine is pinned to (`rebuild/reference.json`). */
+export function upstreamPin(root: string): string {
+	const text = readFileSync(join(root, "rebuild/reference.json"), "utf8");
+	return (JSON.parse(text) as { engine: { commit: string } }).engine.commit;
 }
