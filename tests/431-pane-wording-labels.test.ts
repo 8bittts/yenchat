@@ -154,18 +154,10 @@ describe("Pane names the thing in every label", () => {
 	});
 
 	test("each Shortcuts row with a menu item uses that item's title", () => {
-		const outletOf = new Map(
-			Array.from(
-				read("App/AppDelegate.swift").matchAll(/^\s*(\w+): (menu\w+),?$/gm),
-				(m) => [m[1] ?? "", m[2] ?? ""] as const,
-			),
-		);
 		const outlets = new Map(
 			Array.from(
-				read("App/AppMenuShortcutController.swift").matchAll(
-					/syncMenuShortcut\(config, action: "([^"]+)", menuItem: menuItems\.(\w+)\)/g,
-				),
-				(m) => [m[1] ?? "", outletOf.get(m[2] ?? "") ?? ""] as const,
+				read("App/AppDelegate.swift").matchAll(/^\s*"([^"]+)": (menu\w+),$/gm),
+				(m) => [m[1] ?? "", m[2] ?? ""] as const,
 			),
 		);
 		// Menu items whose shortcut the menu file or macOS holds.

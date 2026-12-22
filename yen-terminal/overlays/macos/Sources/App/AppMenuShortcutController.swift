@@ -7,123 +7,18 @@ import YENKit
 /// anyway, so main-actor isolation is where it already belonged.
 @MainActor
 final class AppMenuShortcutController {
-    struct MenuItems {
-        let checkForUpdates: NSMenuItem?
-        let openConfig: NSMenuItem?
-        let reloadConfig: NSMenuItem?
-        let quit: NSMenuItem?
-        let newWindow: NSMenuItem?
-        let newTab: NSMenuItem?
-        let close: NSMenuItem?
-        let closeTab: NSMenuItem?
-        let closeWindow: NSMenuItem?
-        let closeAllWindows: NSMenuItem?
-        let splitRight: NSMenuItem?
-        let splitLeft: NSMenuItem?
-        let splitDown: NSMenuItem?
-        let splitUp: NSMenuItem?
-        let undo: NSMenuItem?
-        let redo: NSMenuItem?
-        let copy: NSMenuItem?
-        let paste: NSMenuItem?
-        let pasteSelection: NSMenuItem?
-        let selectAll: NSMenuItem?
-        let find: NSMenuItem?
-        let selectionForFind: NSMenuItem?
-        let scrollToSelection: NSMenuItem?
-        let findNext: NSMenuItem?
-        let findPrevious: NSMenuItem?
-        let zoomSplit: NSMenuItem?
-        let previousSplit: NSMenuItem?
-        let nextSplit: NSMenuItem?
-        let selectSplitAbove: NSMenuItem?
-        let selectSplitBelow: NSMenuItem?
-        let selectSplitLeft: NSMenuItem?
-        let selectSplitRight: NSMenuItem?
-        let moveSplitDividerUp: NSMenuItem?
-        let moveSplitDividerDown: NSMenuItem?
-        let moveSplitDividerLeft: NSMenuItem?
-        let moveSplitDividerRight: NSMenuItem?
-        let equalizeSplits: NSMenuItem?
-        let returnToDefaultSize: NSMenuItem?
-        let increaseFontSize: NSMenuItem?
-        let decreaseFontSize: NSMenuItem?
-        let resetFontSize: NSMenuItem?
-        let changeTitle: NSMenuItem?
-        let changeTabTitle: NSMenuItem?
-        let quickTerminal: NSMenuItem?
-        let toggleVisibility: NSMenuItem?
-        let floatOnTop: NSMenuItem?
-        let terminalInspector: NSMenuItem?
-        let commandPalette: NSMenuItem?
-        let secureInput: NSMenuItem?
-        let settings: NSMenuItem?
-    }
-
     private var menuItemsByShortcut: [MenuShortcutKey: Weak<NSMenuItem>] = [:]
     /// The modifier sets of every key indexed since the last sync, a superset of the live keys.
     private var indexedModifierMasks: Set<UInt> = []
 
-    func sync(config: YEN.Config, menuItems: MenuItems) {
+    func sync(config: YEN.Config, items: KeyValuePairs<String, NSMenuItem?>, settingsItem: NSMenuItem?) {
         menuItemsByShortcut.removeAll(keepingCapacity: true)
         indexedModifierMasks.removeAll(keepingCapacity: true)
 
-        syncMenuShortcut(config, action: "check_for_updates", menuItem: menuItems.checkForUpdates)
-        syncMenuShortcut(config, action: "open_config", menuItem: menuItems.openConfig)
-        syncMenuShortcut(config, action: "reload_config", menuItem: menuItems.reloadConfig)
-        syncMenuShortcut(config, action: "quit", menuItem: menuItems.quit)
-
-        syncMenuShortcut(config, action: "new_window", menuItem: menuItems.newWindow)
-        syncMenuShortcut(config, action: "new_tab", menuItem: menuItems.newTab)
-        syncMenuShortcut(config, action: "close_surface", menuItem: menuItems.close)
-        syncMenuShortcut(config, action: "close_tab", menuItem: menuItems.closeTab)
-        syncMenuShortcut(config, action: "close_window", menuItem: menuItems.closeWindow)
-        syncMenuShortcut(config, action: "close_all_windows", menuItem: menuItems.closeAllWindows)
-        syncMenuShortcut(config, action: "new_split:right", menuItem: menuItems.splitRight)
-        syncMenuShortcut(config, action: "new_split:left", menuItem: menuItems.splitLeft)
-        syncMenuShortcut(config, action: "new_split:down", menuItem: menuItems.splitDown)
-        syncMenuShortcut(config, action: "new_split:up", menuItem: menuItems.splitUp)
-
-        syncMenuShortcut(config, action: "undo", menuItem: menuItems.undo)
-        syncMenuShortcut(config, action: "redo", menuItem: menuItems.redo)
-        syncMenuShortcut(config, action: "copy_to_clipboard", menuItem: menuItems.copy)
-        syncMenuShortcut(config, action: "paste_from_clipboard", menuItem: menuItems.paste)
-        syncMenuShortcut(config, action: "paste_from_selection", menuItem: menuItems.pasteSelection)
-        syncMenuShortcut(config, action: "select_all", menuItem: menuItems.selectAll)
-        syncMenuShortcut(config, action: "start_search", menuItem: menuItems.find)
-        syncMenuShortcut(config, action: "search_selection", menuItem: menuItems.selectionForFind)
-        syncMenuShortcut(config, action: "scroll_to_selection", menuItem: menuItems.scrollToSelection)
-        syncMenuShortcut(config, action: "navigate_search:next", menuItem: menuItems.findNext)
-        syncMenuShortcut(config, action: "navigate_search:previous", menuItem: menuItems.findPrevious)
-
-        syncMenuShortcut(config, action: "toggle_split_zoom", menuItem: menuItems.zoomSplit)
-        syncMenuShortcut(config, action: "goto_split:previous", menuItem: menuItems.previousSplit)
-        syncMenuShortcut(config, action: "goto_split:next", menuItem: menuItems.nextSplit)
-        syncMenuShortcut(config, action: "goto_split:up", menuItem: menuItems.selectSplitAbove)
-        syncMenuShortcut(config, action: "goto_split:down", menuItem: menuItems.selectSplitBelow)
-        syncMenuShortcut(config, action: "goto_split:left", menuItem: menuItems.selectSplitLeft)
-        syncMenuShortcut(config, action: "goto_split:right", menuItem: menuItems.selectSplitRight)
-        syncMenuShortcut(config, action: "resize_split:up,10", menuItem: menuItems.moveSplitDividerUp)
-        syncMenuShortcut(config, action: "resize_split:down,10", menuItem: menuItems.moveSplitDividerDown)
-        syncMenuShortcut(config, action: "resize_split:right,10", menuItem: menuItems.moveSplitDividerRight)
-        syncMenuShortcut(config, action: "resize_split:left,10", menuItem: menuItems.moveSplitDividerLeft)
-        syncMenuShortcut(config, action: "equalize_splits", menuItem: menuItems.equalizeSplits)
-        syncMenuShortcut(config, action: "reset_window_size", menuItem: menuItems.returnToDefaultSize)
-
-        syncMenuShortcut(config, action: "increase_font_size:1", menuItem: menuItems.increaseFontSize)
-        syncMenuShortcut(config, action: "decrease_font_size:1", menuItem: menuItems.decreaseFontSize)
-        syncMenuShortcut(config, action: "reset_font_size", menuItem: menuItems.resetFontSize)
-        syncMenuShortcut(config, action: "prompt_surface_title", menuItem: menuItems.changeTitle)
-        syncMenuShortcut(config, action: "prompt_tab_title", menuItem: menuItems.changeTabTitle)
-        syncMenuShortcut(config, action: "toggle_quick_terminal", menuItem: menuItems.quickTerminal)
-        syncMenuShortcut(config, action: "toggle_visibility", menuItem: menuItems.toggleVisibility)
-        syncMenuShortcut(config, action: "toggle_window_float_on_top", menuItem: menuItems.floatOnTop)
-        syncMenuShortcut(config, action: "inspector:toggle", menuItem: menuItems.terminalInspector)
-        syncMenuShortcut(config, action: "toggle_command_palette", menuItem: menuItems.commandPalette)
-
-        syncMenuShortcut(config, action: "toggle_secure_input", menuItem: menuItems.secureInput)
-
-        indexReservedSettingsShortcut(menuItems.settings)
+        for (action, item) in items {
+            syncMenuShortcut(config, action: action, menuItem: item)
+        }
+        indexReservedSettingsShortcut(settingsItem)
         clearConflictingBuiltInShortcuts(in: NSApp.mainMenu)
     }
 

@@ -821,78 +821,70 @@ class AppDelegate: NSObject,
     @MainActor private func syncMenuShortcuts(_ config: YEN.Config) {
         guard yen.readiness == .ready else { return }
 
-        menuShortcutController.sync(
-            config: config,
-            menuItems: menuShortcutItems
-        )
+        menuShortcutController.sync(config: config, items: menuShortcutItems, settingsItem: menuSettings)
 
         // Dock menu
         reloadDockMenu()
     }
 
-    private var menuShortcutItems: AppMenuShortcutController.MenuItems {
-        AppMenuShortcutController.MenuItems(
-            checkForUpdates: menuCheckForUpdates,
-            openConfig: menuOpenConfig,
-            reloadConfig: menuReloadConfig,
-            quit: menuQuit,
-            newWindow: menuNewWindow,
-            newTab: menuNewTab,
-            close: menuClose,
-            closeTab: menuCloseTab,
-            closeWindow: menuCloseWindow,
-            closeAllWindows: menuCloseAllWindows,
-            splitRight: menuSplitRight,
-            splitLeft: menuSplitLeft,
-            splitDown: menuSplitDown,
-            splitUp: menuSplitUp,
-            undo: menuUndo,
-            redo: menuRedo,
-            copy: menuCopy,
-            paste: menuPaste,
-            pasteSelection: menuPasteSelection,
-            selectAll: menuSelectAll,
-            find: menuFind,
-            selectionForFind: menuSelectionForFind,
-            scrollToSelection: menuScrollToSelection,
-            findNext: menuFindNext,
-            findPrevious: menuFindPrevious,
-            zoomSplit: menuZoomSplit,
-            previousSplit: menuPreviousSplit,
-            nextSplit: menuNextSplit,
-            selectSplitAbove: menuSelectSplitAbove,
-            selectSplitBelow: menuSelectSplitBelow,
-            selectSplitLeft: menuSelectSplitLeft,
-            selectSplitRight: menuSelectSplitRight,
-            moveSplitDividerUp: menuMoveSplitDividerUp,
-            moveSplitDividerDown: menuMoveSplitDividerDown,
-            moveSplitDividerLeft: menuMoveSplitDividerLeft,
-            moveSplitDividerRight: menuMoveSplitDividerRight,
-            equalizeSplits: menuEqualizeSplits,
-            returnToDefaultSize: menuReturnToDefaultSize,
-            increaseFontSize: menuIncreaseFontSize,
-            decreaseFontSize: menuDecreaseFontSize,
-            resetFontSize: menuResetFontSize,
-            changeTitle: menuChangeTitle,
-            changeTabTitle: menuChangeTabTitle,
-            quickTerminal: menuQuickTerminal,
-            toggleVisibility: menuToggleVisibility,
-            floatOnTop: menuFloatOnTop,
-            terminalInspector: menuTerminalInspector,
-            commandPalette: menuCommandPalette,
-            secureInput: menuSecureInput,
-            settings: menuSettings
-        )
-    }
+    /// The menu item of each engine action. When 2 actions have one shortcut, the later item gets it.
+    private var menuShortcutItems: KeyValuePairs<String, NSMenuItem?> {
+        [
+            "check_for_updates": menuCheckForUpdates,
+            "open_config": menuOpenConfig,
+            "reload_config": menuReloadConfig,
+            "quit": menuQuit,
 
-    nonisolated static func isReservedSettingsShortcut(
-        keyEquivalent: String,
-        modifiers: NSEvent.ModifierFlags
-    ) -> Bool {
-        AppMenuShortcutController.isReservedSettingsShortcut(
-            keyEquivalent: keyEquivalent,
-            modifiers: modifiers
-        )
+            "new_window": menuNewWindow,
+            "new_tab": menuNewTab,
+            "close_surface": menuClose,
+            "close_tab": menuCloseTab,
+            "close_window": menuCloseWindow,
+            "close_all_windows": menuCloseAllWindows,
+            "new_split:right": menuSplitRight,
+            "new_split:left": menuSplitLeft,
+            "new_split:down": menuSplitDown,
+            "new_split:up": menuSplitUp,
+
+            "undo": menuUndo,
+            "redo": menuRedo,
+            "copy_to_clipboard": menuCopy,
+            "paste_from_clipboard": menuPaste,
+            "paste_from_selection": menuPasteSelection,
+            "select_all": menuSelectAll,
+            "start_search": menuFind,
+            "search_selection": menuSelectionForFind,
+            "scroll_to_selection": menuScrollToSelection,
+            "navigate_search:next": menuFindNext,
+            "navigate_search:previous": menuFindPrevious,
+
+            "toggle_split_zoom": menuZoomSplit,
+            "goto_split:previous": menuPreviousSplit,
+            "goto_split:next": menuNextSplit,
+            "goto_split:up": menuSelectSplitAbove,
+            "goto_split:down": menuSelectSplitBelow,
+            "goto_split:left": menuSelectSplitLeft,
+            "goto_split:right": menuSelectSplitRight,
+            "resize_split:up,10": menuMoveSplitDividerUp,
+            "resize_split:down,10": menuMoveSplitDividerDown,
+            "resize_split:right,10": menuMoveSplitDividerRight,
+            "resize_split:left,10": menuMoveSplitDividerLeft,
+            "equalize_splits": menuEqualizeSplits,
+            "reset_window_size": menuReturnToDefaultSize,
+
+            "increase_font_size:1": menuIncreaseFontSize,
+            "decrease_font_size:1": menuDecreaseFontSize,
+            "reset_font_size": menuResetFontSize,
+            "prompt_surface_title": menuChangeTitle,
+            "prompt_tab_title": menuChangeTabTitle,
+            "toggle_quick_terminal": menuQuickTerminal,
+            "toggle_visibility": menuToggleVisibility,
+            "toggle_window_float_on_top": menuFloatOnTop,
+            "inspector:toggle": menuTerminalInspector,
+            "toggle_command_palette": menuCommandPalette,
+
+            "toggle_secure_input": menuSecureInput,
+        ]
     }
 
     @MainActor private func matchedYENMenuItem(for event: NSEvent) -> NSMenuItem? {

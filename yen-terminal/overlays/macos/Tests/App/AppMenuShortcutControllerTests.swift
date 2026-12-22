@@ -23,10 +23,7 @@ struct AppMenuShortcutControllerTests {
         let config = try TemporaryConfig("keybind=super+h=goto_split:left")
         let controller = AppMenuShortcutController()
 
-        controller.sync(
-            config: config,
-            menuItems: .testItems(selectSplitLeft: selectSplitLeft)
-        )
+        controller.sync(config: config, items: ["goto_split:left": selectSplitLeft], settingsItem: nil)
 
         #expect(hideItem.keyEquivalent.isEmpty)
         #expect(hideItem.keyEquivalentModifierMask.isEmpty)
@@ -56,10 +53,7 @@ struct AppMenuShortcutControllerTests {
         let config = try TemporaryConfig("keybind=super+plus=increase_font_size:1")
         let controller = AppMenuShortcutController()
 
-        controller.sync(
-            config: config,
-            menuItems: .testItems(increaseFontSize: increaseFont)
-        )
+        controller.sync(config: config, items: ["increase_font_size:1": increaseFont], settingsItem: nil)
 
         // Both "Cmd +" (engine binding, no Shift) and the real US keypress (with Shift)
         // resolve to the same menu item.
@@ -107,10 +101,7 @@ struct AppMenuShortcutControllerTests {
         let controller = AppMenuShortcutController()
         #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "h", flags: [.command])) == nil)
 
-        controller.sync(
-            config: config,
-            menuItems: .testItems(selectSplitLeft: selectSplitLeft)
-        )
+        controller.sync(config: config, items: ["goto_split:left": selectSplitLeft], settingsItem: nil)
 
         #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "h", flags: [])) == nil)
         #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "h", flags: [.shift])) == nil)
@@ -134,65 +125,5 @@ struct AppMenuShortcutControllerTests {
             isARepeat: false,
             keyCode: 24
         )!
-    }
-}
-
-private extension AppMenuShortcutController.MenuItems {
-    static func testItems(
-        selectSplitLeft: NSMenuItem? = nil,
-        increaseFontSize: NSMenuItem? = nil
-    ) -> Self {
-        Self(
-            checkForUpdates: nil,
-            openConfig: nil,
-            reloadConfig: nil,
-            quit: nil,
-            newWindow: nil,
-            newTab: nil,
-            close: nil,
-            closeTab: nil,
-            closeWindow: nil,
-            closeAllWindows: nil,
-            splitRight: nil,
-            splitLeft: nil,
-            splitDown: nil,
-            splitUp: nil,
-            undo: nil,
-            redo: nil,
-            copy: nil,
-            paste: nil,
-            pasteSelection: nil,
-            selectAll: nil,
-            find: nil,
-            selectionForFind: nil,
-            scrollToSelection: nil,
-            findNext: nil,
-            findPrevious: nil,
-            zoomSplit: nil,
-            previousSplit: nil,
-            nextSplit: nil,
-            selectSplitAbove: nil,
-            selectSplitBelow: nil,
-            selectSplitLeft: selectSplitLeft,
-            selectSplitRight: nil,
-            moveSplitDividerUp: nil,
-            moveSplitDividerDown: nil,
-            moveSplitDividerLeft: nil,
-            moveSplitDividerRight: nil,
-            equalizeSplits: nil,
-            returnToDefaultSize: nil,
-            increaseFontSize: increaseFontSize,
-            decreaseFontSize: nil,
-            resetFontSize: nil,
-            changeTitle: nil,
-            changeTabTitle: nil,
-            quickTerminal: nil,
-            toggleVisibility: nil,
-            floatOnTop: nil,
-            terminalInspector: nil,
-            commandPalette: nil,
-            secureInput: nil,
-            settings: nil
-        )
     }
 }

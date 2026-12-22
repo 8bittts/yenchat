@@ -4,10 +4,10 @@ import Testing
 
 struct SettingsMenuShortcutTests {
     @Test func commandCommaRemainsReservedForSettings() {
-        #expect(AppDelegate.isReservedSettingsShortcut(keyEquivalent: ",", modifiers: [.command]))
-        #expect(!AppDelegate.isReservedSettingsShortcut(keyEquivalent: ",", modifiers: [.command, .shift]))
-        #expect(!AppDelegate.isReservedSettingsShortcut(keyEquivalent: ",", modifiers: [.command, .option]))
-        #expect(!AppDelegate.isReservedSettingsShortcut(keyEquivalent: ".", modifiers: [.command]))
+        #expect(AppMenuShortcutController.isReservedSettingsShortcut(keyEquivalent: ",", modifiers: [.command]))
+        #expect(!AppMenuShortcutController.isReservedSettingsShortcut(keyEquivalent: ",", modifiers: [.command, .shift]))
+        #expect(!AppMenuShortcutController.isReservedSettingsShortcut(keyEquivalent: ",", modifiers: [.command, .option]))
+        #expect(!AppMenuShortcutController.isReservedSettingsShortcut(keyEquivalent: ".", modifiers: [.command]))
     }
 
     @MainActor @Test func applicationMenuOffersTheGhosttyKeyboardAndDefaultTerminalItems() throws {
