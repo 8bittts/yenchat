@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	existsSync,
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
@@ -144,6 +143,33 @@ describe("scratchpad notes file", () => {
 		expect(notes(dir)).toBe("from an editor");
 	});
 
+	test("an edit after an outside change keeps the text it replaces", () => {
+		const dir = folder("old");
+		drive(
+			dir,
+			"open",
+			"type=mine",
+			"close",
+			"outside=from a second copy",
+			"type=mine again",
+			"close",
+			"type=mine at last",
+			"quit",
+		);
+		expect(notes(dir)).toBe("mine at last");
+		const kept = readdirSync(dir).filter((name) => name !== "scratchpad.txt");
+		expect(kept).toEqual(["scratchpad-changed.txt"]);
+		expect(readFileSync(join(dir, kept[0] ?? ""), "utf8")).toBe(
+			"from a second copy",
+		);
+	});
+
+	test("an outside change that cannot be kept is not replaced", () => {
+		const dir = folder("old");
+		drive(dir, "open", "outside=theirs", "type=mine", "lock", "quit", "unlock");
+		expect(notes(dir)).toBe("theirs");
+	});
+
 	test("a failed save is tried again", () => {
 		const dir = folder("old");
 		drive(dir, "open", "type=new", "lock", "close", "unlock", "quit");
@@ -194,6 +220,6 @@ describe("scratchpad notes file", () => {
 	test("a readable file is never copied aside", () => {
 		const dir = folder("old");
 		drive(dir, "open", "type=new", "quit");
-		expect(existsSync(join(dir, "scratchpad-unreadable.txt"))).toBe(false);
+		expect(readdirSync(dir)).toEqual(["scratchpad.txt"]);
 	});
 });
