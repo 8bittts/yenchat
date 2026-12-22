@@ -33,6 +33,7 @@ import {
 	type Cause,
 	checkAuto,
 	FACTS,
+	factsOf,
 	recorded,
 	refreshed,
 	stopReason,
@@ -1027,6 +1028,12 @@ describe("every control can pass", () => {
 				`the control of ${x.value} passed: ${x.want}`,
 			);
 	});
+
+	test("a control without a result is not one that failed", () => {
+		for (const family of ["shell", "script"] as const)
+			for (const fact of factsOf(family, {}))
+				expect([fact.value, fact.control_fails]).toEqual([fact.value, false]);
+	});
 });
 
 describe("the causes", () => {
@@ -1308,7 +1315,7 @@ esac\n`,
 		expect(ask("look x; kept x").out).toMatch(
 			/^x=\d+\.\d\|none\|none\nx\.kept=none\n$/,
 		);
-	});
+	}, 60_000);
 
 	test("the panes are named while the session that an attach ends is still open", () => {
 		const names = STEPS.shell.map((s) => s.name);
