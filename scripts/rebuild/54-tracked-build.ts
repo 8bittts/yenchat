@@ -36,6 +36,7 @@ import {
 	lstatSync,
 	mkdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -319,9 +320,7 @@ export function projectProblem(
 		: `${PBXPROJ} is stale; run 53-tracked-host.ts --write before the build`;
 }
 
-function preflight(work: string, model: ProjectModel): void {
-	if (resolve(work).startsWith(`${REPO_ROOT}/`))
-		throw new Error("--work must lie outside the repository");
+function preflight(model: ProjectModel): void {
 	if (
 		!requireGeneratedPath(
 			join(REPO_ROOT, REF_TREE),
@@ -407,31 +406,39 @@ function buildOne(
 export const WORK_MARKER = ".tracked-build-work";
 
 /**
- * Remove the work folder's DerivedData, only when the folder is provably this
- * script's: outside the repository, not a symbolic link, holding the marker.
+ * Remove the work folder's DerivedData. A folder without the marker is another
+ * tool's or person's, so its DerivedData stays and the run ends.
  */
-export function cleanDerivedData(work: string): void {
+function cleanDerivedData(work: string): void {
 	const dd = join(work, "dd");
-	if (resolve(work).startsWith(`${REPO_ROOT}/`))
-		throw new Error("refusing to clean inside the repository");
-	if (lstatSync(work).isSymbolicLink() || !existsSync(join(work, WORK_MARKER)))
+	if (!lstatSync(dd, { throwIfNoEntry: false })) return;
+	if (!existsSync(join(work, WORK_MARKER)))
 		throw new Error(`refusing to clean ${work}: not a marked work folder`);
-	if (existsSync(dd)) {
-		if (lstatSync(dd).isSymbolicLink())
-			throw new Error("refusing to clean a symbolic link");
-		rmSync(dd, { recursive: true });
-	}
+	if (lstatSync(dd).isSymbolicLink())
+		throw new Error("refusing to clean a symbolic link");
+	rmSync(dd, { recursive: true });
 }
 
-/** Create and mark the work folder; refuse a symbolic link. */
+/** Whether a path, once made, lies in the repository, whatever links lead to it. */
+function inRepository(path: string): boolean {
+	let there = resolve(path);
+	while (!existsSync(there)) there = dirname(there);
+	const real = join(realpathSync(there), relative(there, resolve(path)));
+	return real === REPO_ROOT || real.startsWith(`${REPO_ROOT}/`);
+}
+
+/** Create and mark the work folder; refuse a symbolic link and any folder of the repository. */
 export function prepareWork(work: string | undefined, clean: boolean): string {
 	if (!work) throw new Error("--work <scratch folder> is required");
+	if (inRepository(work))
+		throw new Error("--work must lie outside the repository");
 	mkdirSync(work, { recursive: true });
 	if (lstatSync(work).isSymbolicLink())
 		throw new Error("--work must not be a symbolic link");
+	// Before the marker is written, which would make any folder look like this script's.
+	if (clean) cleanDerivedData(work);
 	if (!existsSync(join(work, WORK_MARKER)))
 		writeFileSync(join(work, WORK_MARKER), "54-tracked-build\n");
-	if (clean) cleanDerivedData(work);
 	return work;
 }
 
@@ -479,7 +486,7 @@ function main(): void {
 	const action = argValue("--action") ?? "build-for-testing";
 	const trace = traceFolder();
 	const { model } = loadPlan(REPO_ROOT);
-	preflight(work, model);
+	preflight(model);
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);
