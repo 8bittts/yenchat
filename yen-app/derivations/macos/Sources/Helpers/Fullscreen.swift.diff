@@ -11,9 +11,9 @@
 +            YEN.logger.debug("fullscreen: ignoring NativeFullscreen.enter while phase=\(self.window.yenNativeFullscreenTransitionPhase.rawValue)")
 +            return
 +        }
-@@ -108,0 +113,2 @@
-+        window.yenNativeFullscreenTransitionPhase = .entering
+@@ -107,0 +112,2 @@
 +
++        window.yenNativeFullscreenTransitionPhase = .entering
 @@ -117,0 +124,4 @@
 +        guard !window.yenIsNativeFullscreenTransitioning else {
 +            YEN.logger.debug("fullscreen: ignoring NativeFullscreen.exit while phase=\(self.window.yenNativeFullscreenTransitionPhase.rawValue)")
@@ -28,10 +28,27 @@
 @@ -236 +248 @@
 -        // https://github.com/ghostty-org/ghostty/issues/1996
 +        // https://github.com/yen-org/yen/issues/1996
-@@ -340 +352 @@
+@@ -270 +282,3 @@
+-        window.setFrame(window.frameRect(forContentRect: savedState.contentFrame), display: true)
++        window.setFrame(
++            YENGeometryClamp.reachable(window.frameRect(forContentRect: savedState.contentFrame)),
++            display: true)
+@@ -323,0 +338,11 @@
++    /// Fill the display again after it changed, or leave when it is gone.
++    func refill() {
++        guard let savedState else { return }
++        guard let screen = window.screen ?? NSScreen.main else { return }
++        guard savedState.screenID == screen.displayID else {
++            exit()
++            return
++        }
++        window.setFrame(fullscreenFrame(screen), display: true)
++    }
++
+@@ -340 +365 @@
 -            // if a bug is reported to Ghostty we can just advise the user to
 +            // if a bug is reported to YEN we can just advise the user to
-@@ -456,2 +468,2 @@
+@@ -456,2 +481,2 @@
 -    static let fullscreenDidEnter = Notification.Name("com.mitchellh.fullscreenDidEnter")
 -    static let fullscreenDidExit = Notification.Name("com.mitchellh.fullscreenDidExit")
 +    static let fullscreenDidEnter = Notification.Name("com.yenchat.fullscreenDidEnter")

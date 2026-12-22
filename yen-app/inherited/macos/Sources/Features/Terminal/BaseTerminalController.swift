@@ -79,9 +79,6 @@ class BaseTerminalController: NSWindowController,
     /// Event monitor (see individual events for why)
     private var eventMonitor: Any?
 
-    /// The previous frame information from the window
-    private var savedFrame: SavedFrame?
-
     /// Cache previously applied appearance to avoid unnecessary updates
     private var appliedColorScheme: yen_color_scheme_e?
 
@@ -132,11 +129,6 @@ class BaseTerminalController: NSWindowController,
         }
 
         return nil
-    }
-
-    struct SavedFrame {
-        let window: NSRect
-        let screen: NSRect
     }
 
     required init?(coder: NSCoder) {
@@ -399,15 +391,6 @@ class BaseTerminalController: NSWindowController,
         }
     }
 
-    // Call this whenever the frame changes
-    private func windowFrameDidChange() {
-        // We need to update our saved frame information in case of monitor
-        // changes (see didChangeScreenParameters notification).
-        savedFrame = nil
-        guard let window, let screen = window.screen else { return }
-        savedFrame = .init(window: window.frame, screen: screen.visibleFrame)
-    }
-
     func confirmCloseAsync(
         messageText: String,
         informativeText: String,
@@ -619,48 +602,21 @@ class BaseTerminalController: NSWindowController,
 
     // MARK: Notifications
 
-    @objc private func didChangeScreenParametersNotification(_ notification: Notification) {
-        // If we have a window that is visible and it is outside the bounds of the
-        // screen then we clamp it back to within the screen.
-        guard let window else { return }
-        guard window.isVisible else { return }
+    /// A display came, went or changed its size.
+    @objc func didChangeScreenParametersNotification(_ notification: Notification) {
+        guard let window, window.isVisible else { return }
 
         // We ignore fullscreen windows because macOS automatically resizes
         // those back to the fullscreen bounds.
         guard !window.yenIsEffectivelyFullscreen else { return }
 
-        guard let screen = window.screen else { return }
-        let visibleFrame = screen.visibleFrame
-        var newFrame = window.frame
-
-        // Clamp width/height
-        if newFrame.size.width > visibleFrame.size.width {
-            newFrame.size.width = visibleFrame.size.width
-        }
-        if newFrame.size.height > visibleFrame.size.height {
-            newFrame.size.height = visibleFrame.size.height
+        if let style = fullscreenStyle as? NonNativeFullscreen, style.isFullscreen {
+            style.refill()
+            return
         }
 
-        // Ensure the window is on-screen. We only do this if the previous frame
-        // was also on screen. If a user explicitly wanted their window off screen
-        // then we let it stay that way.
-        x: if newFrame.origin.x < visibleFrame.origin.x {
-            if let savedFrame, savedFrame.window.origin.x < savedFrame.screen.origin.x {
-                break x
-            }
-
-            newFrame.origin.x = visibleFrame.origin.x
-        }
-        y: if newFrame.origin.y < visibleFrame.origin.y {
-            if let savedFrame, savedFrame.window.origin.y < savedFrame.screen.origin.y {
-                break y
-            }
-
-            newFrame.origin.y = visibleFrame.origin.y
-        }
-
-        // Apply the new window frame
-        window.setFrame(newFrame, display: true)
+        let frame = YENGeometryClamp.reachable(window.frame)
+        if frame != window.frame { window.setFrame(frame, display: true) }
     }
 
     @objc private func yenConfigDidChangeBase(_ notification: Notification) {
@@ -1347,13 +1303,9 @@ class BaseTerminalController: NSWindowController,
         )
     }
 
-    func windowDidResize(_ notification: Notification) {
-        windowFrameDidChange()
-    }
+    func windowDidResize(_ notification: Notification) {}
 
-    func windowDidMove(_ notification: Notification) {
-        windowFrameDidChange()
-    }
+    func windowDidMove(_ notification: Notification) {}
 
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
         guard let appDelegate = NSApplication.shared.delegate as? AppDelegate else { return nil }

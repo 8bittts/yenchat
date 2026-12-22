@@ -292,6 +292,9 @@
 +    /// Show a window restored by undo once AppKit will leave it as a window.
 +    private func finishUndoneWindow(_ undoState: UndoState) {
 +        titleOverride = undoState.titleOverride
+@@ -1057 +1059 @@
+-            window.setFrame(undoState.frame, display: true)
++            window.setFrame(YENGeometryClamp.reachable(undoState.frame), display: true)
 @@ -1081 +1083 @@
 -                    Ghostty.moveFocus(to: focusTarget, from: nil)
 +                    YEN.moveFocus(to: focusTarget, from: nil)

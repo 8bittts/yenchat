@@ -442,7 +442,7 @@ final class QuickTerminalController: BaseTerminalController {
         super.init(NSWindow(frame))
     }
 ${declaration(`${quickTerminal}/QuickTerminalController.swift`, `override ${change}`)}
-${declaration(`${quickTerminal}/QuickTerminalController.swift`, "func returnToEdge()")}
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "private func returnToEdge()")}
 }`,
 		],
 		`

@@ -248,6 +248,32 @@ class QuickTerminalController: BaseTerminalController {
 
     // MARK: Base Controller Overrides
 
+    override func didChangeScreenParametersNotification(_ notification: Notification) {
+        guard visible else { return }
+        super.didChangeScreenParametersNotification(notification)
+        returnToEdge()
+    }
+
+    override func fullscreenDidChange() {
+        super.fullscreenDidChange()
+        returnToEdge()
+    }
+
+    /// A display change can take the window off its edge, also while it is full screen.
+    private func returnToEdge() {
+        guard visible, fullscreenStyle?.isFullscreen != true else { return }
+        guard let window, let screen = window.screen ?? NSScreen.main else { return }
+        let size = window.frame.size
+        let room = screen.visibleFrame.size
+        let fits = size.width <= room.width && size.height <= room.height
+        if fits, window.frame.origin == position.finalOrigin(for: size, on: screen) { return }
+        position.setFinal(
+            in: window,
+            on: screen,
+            terminalSize: derivedConfig.quickTerminalSize,
+            closedFrame: screenStateCache.frame(for: screen))
+    }
+
     override func focusSurface(_ view: YEN.SurfaceView) {
         if visible {
             // If we're visible, we just focus the surface as normal.

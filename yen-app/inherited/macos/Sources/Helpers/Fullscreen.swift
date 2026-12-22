@@ -279,7 +279,9 @@ class NonNativeFullscreen: FullscreenBase, FullscreenStyle {
 
         // Restore our saved state
         window.styleMask = savedState.styleMask
-        window.setFrame(window.frameRect(forContentRect: savedState.contentFrame), display: true)
+        window.setFrame(
+            YENGeometryClamp.reachable(window.frameRect(forContentRect: savedState.contentFrame)),
+            display: true)
 
         // Removing the "titled" style also derefs all our accessory view controllers
         // so we need to restore those.
@@ -331,6 +333,17 @@ class NonNativeFullscreen: FullscreenBase, FullscreenStyle {
         // Notify the delegate
         NotificationCenter.default.post(name: .fullscreenDidExit, object: self)
         self.delegate?.fullscreenDidChange()
+    }
+
+    /// Fill the display again after it changed, or leave when it is gone.
+    func refill() {
+        guard let savedState else { return }
+        guard let screen = window.screen ?? NSScreen.main else { return }
+        guard savedState.screenID == screen.displayID else {
+            exit()
+            return
+        }
+        window.setFrame(fullscreenFrame(screen), display: true)
     }
 
     private func fullscreenFrame(_ screen: NSScreen) -> NSRect {

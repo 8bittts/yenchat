@@ -1056,7 +1056,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         titleOverride = undoState.titleOverride
         showWindow(nil)
         if let window {
-            window.setFrame(undoState.frame, display: true)
+            window.setFrame(YENGeometryClamp.reachable(undoState.frame), display: true)
             if let terminalWindow = window as? TerminalWindow {
                 terminalWindow.tabColor = undoState.tabColor
             }

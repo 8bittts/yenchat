@@ -45,6 +45,23 @@ enum YENGeometryClamp {
         }
         return sanitize(frame: last, visibleFrame: visibleFrame)
     }
+
+    /// The frame itself while the user can grab its title bar, or else the frame
+    /// moved inside the display that holds most of it. A frame larger than its only
+    /// display is cut to that display.
+    static func reachable(_ frame: NSRect) -> NSRect {
+        let titleBar = NSRect(x: frame.minX, y: frame.maxY - 28, width: frame.width, height: 28)
+        let grab = min(100, frame.width)
+        let inReach = NSScreen.screens.contains {
+            let part = $0.visibleFrame.intersection(titleBar)
+            return part.height == titleBar.height && part.width >= grab
+        }
+        guard let visible = (NSScreen.holding(frame) ?? NSScreen.main)?.visibleFrame else { return frame }
+        let fits = frame.width <= visible.width && frame.height <= visible.height
+        let displays = NSScreen.screens.filter { $0.frame.intersects(frame) }.count
+        if inReach, fits || displays > 1 { return frame }
+        return sanitize(frame: frame, visibleFrame: visible)
+    }
 }
 
 extension NSScreen {
