@@ -34,6 +34,7 @@ final class NSScreen: Equatable {
     static var screens: [NSScreen] = [laptop, desk]
     static var main: NSScreen? { screens.first }
     let frame: NSRect, visibleFrame: NSRect, displayID: UInt32?
+    let safeAreaInsets = NSEdgeInsets()
     init(_ frame: NSRect, menuBar: CGFloat, id: UInt32) {
         self.frame = frame
         visibleFrame = NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height - menuBar)
@@ -326,5 +327,144 @@ start("under-top", .top, laptop)
 		"above-bottom-to 0,1169,1920,400",
 		"under-top-from 0,730,1800,400",
 		"under-top-to 0,730,1800,400",
+	]);
+}, 300_000);
+
+const terminal = `${inherited}/Features/Terminal`;
+const change = "func didChangeScreenParametersNotification(";
+
+/** The shipped answer to a display change, with a full screen style to refill. */
+const displayChange = () => `
+extension NSWindow { var yenIsEffectivelyFullscreen: Bool { false } }
+struct SavedState { let screenID: UInt32? }
+final class NonNativeFullscreen {
+    struct Properties { var paddedNotch = false }
+    let properties = Properties(), window: NSWindow
+    var savedState: SavedState?, left = false
+    var isFullscreen: Bool { savedState != nil }
+    init(_ window: NSWindow) { self.window = window }
+    func exit() { savedState = nil; left = true }
+${declaration(`${inherited}/Helpers/Fullscreen.swift`, "func refill()")}
+${declaration(`${inherited}/Helpers/Fullscreen.swift`, "private func fullscreenFrame(")}
+}
+class BaseTerminalController {
+    var window: NSWindow?, fullscreenStyle: NonNativeFullscreen?
+    init(_ window: NSWindow) { self.window = window }
+${declaration(`${terminal}/BaseTerminalController.swift`, change)}
+}
+let change = Notification(name: NSApplication.didChangeScreenParametersNotification)
+`;
+
+test("a display change leaves each window where the user can reach it", () => {
+	const lines = run(
+		"change",
+		[placement(), displayChange()],
+		`
+func after(_ name: String, _ x: Double, _ y: Double, _ width: Double, _ height: Double) {
+    let controller = BaseTerminalController(NSWindow(NSRect(x: x, y: y, width: width, height: height)))
+    controller.didChangeScreenParametersNotification(change)
+    say(name, controller.window!.frame)
+}
+after("inside", 100, 100, 800, 600)
+after("half-over-the-edge", -400, 200, 800, 600)
+after("on-both-displays", -900, 200, 1850, 700)
+after("over-the-right-edge", 1400, 200, 800, 600)
+after("only-a-corner-left", 1750, 200, 800, 600)
+after("title-above-the-top", 300, 700, 800, 600)
+after("title-below-the-bottom", 300, -590, 800, 600)
+NSScreen.screens = [laptop]
+after("display-gone", -1900, 100, 800, 600)
+after("larger-than-the-display", 40, -20, 1900, 1140)
+NSScreen.screens = []
+after("no-display", -1900, 100, 800, 600)
+`,
+	);
+	expect(lines).toEqual([
+		"inside 100,100,800,600",
+		"half-over-the-edge -400,200,800,600",
+		"on-both-displays -900,200,1850,700",
+		"over-the-right-edge 1400,200,800,600",
+		"only-a-corner-left 1000,200,800,600",
+		"title-above-the-top 300,530,800,600",
+		"title-below-the-bottom 300,0,800,600",
+		"display-gone 0,100,800,600",
+		"larger-than-the-display 0,0,1800,1130",
+		"no-display -1900,100,800,600",
+	]);
+}, 300_000);
+
+test("non-native full screen fills its display again after a display change", () => {
+	const lines = run(
+		"refill",
+		[placement(), displayChange()],
+		`
+_ = NSApplication.shared
+let window = NSWindow(laptop.frame)
+let controller = BaseTerminalController(window)
+let style = NonNativeFullscreen(window)
+style.savedState = SavedState(screenID: 1)
+controller.fullscreenStyle = style
+controller.didChangeScreenParametersNotification(change)
+say("same-size", window.frame)
+NSScreen.screens = [NSScreen(NSRect(x: 0, y: 0, width: 1512, height: 982), menuBar: 39, id: 1)]
+controller.didChangeScreenParametersNotification(change)
+say("smaller", window.frame)
+print("left", style.left)
+NSScreen.screens = [desk]
+controller.didChangeScreenParametersNotification(change)
+print("left-when-its-display-is-gone", style.left)
+`,
+	);
+	expect(lines).toEqual([
+		"same-size 0,0,1800,1169",
+		"smaller 0,0,1512,982",
+		"left false",
+		"left-when-its-display-is-gone true",
+	]);
+}, 300_000);
+
+test("Quick Terminal goes back to its edge after a display change", () => {
+	const lines = run(
+		"edge",
+		[
+			placement(),
+			displayChange(),
+			quickTerminalSize(),
+			read(`${quickTerminal}/QuickTerminalPosition.swift`),
+			dock,
+			`final class Cache { func frame(for screen: NSScreen) -> NSRect? { nil } }
+final class QuickTerminalController: BaseTerminalController {
+    struct Config { let quickTerminalSize = QuickTerminalSize() }
+    let derivedConfig = Config(), screenStateCache = Cache(), position: QuickTerminalPosition
+    var visible = true
+    init(_ position: QuickTerminalPosition, _ frame: NSRect) {
+        self.position = position
+        super.init(NSWindow(frame))
+    }
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, `override ${change}`)}
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "func returnToEdge()")}
+}`,
+		],
+		`
+func after(_ name: String, _ position: QuickTerminalPosition, _ frame: NSRect, shown: Bool = true) {
+    let controller = QuickTerminalController(position, frame)
+    controller.visible = shown
+    controller.didChangeScreenParametersNotification(change)
+    say(name, controller.window!.frame)
+}
+after("resized-by-hand", .top, NSRect(x: 400, y: 630, width: 1000, height: 500))
+after("display-grew", .top, NSRect(x: -1860, y: 604, width: 1800, height: 400))
+after("hidden", .top, NSRect(x: 0, y: 1130, width: 1800, height: 400), shown: false)
+NSScreen.screens = [laptop]
+after("display-gone", .top, NSRect(x: -1920, y: 704, width: 1920, height: 400))
+after("right-edge", .right, NSRect(x: 900, y: 0, width: 400, height: 1050))
+`,
+	);
+	expect(lines).toEqual([
+		"resized-by-hand 400,630,1000,500",
+		"display-grew -1920,704,1920,400",
+		"hidden 0,1130,1800,400",
+		"display-gone 0,730,1800,400",
+		"right-edge 1400,0,400,1130",
 	]);
 }, 300_000);
