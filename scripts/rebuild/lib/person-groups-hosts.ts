@@ -98,6 +98,66 @@ const discovery: Steps = async (notes) => {
 	});
 };
 
+/**
+ * When the Hosts section of a sidebar looks for Macs. `wait` is the clock, so a
+ * test can run these minutes in no time.
+ */
+export async function sectionLooks(
+	notes: Notes,
+	copy: Copy,
+	peer: Pick<Peer, "runs">,
+	kind: "section" | "floating",
+	wait: (ms: number) => Promise<void> = pause,
+): Promise<void> {
+	const see = (key: string, value: string | number) =>
+		notes.see(`${kind}.${key}`, value);
+	const runs = () => peer.runs().length;
+	const state = () => `${section(copy)}, ${count(runs(), "run")}`;
+	const until = async (check: () => boolean, ms: number, every = 100) => {
+		for (let left = ms; left > 0 && !check(); left -= every) await wait(every);
+	};
+	/** More than one refresh long, so an open section would run once more. */
+	const quiet = async () => {
+		await wait(1000);
+		const before = runs();
+		await wait(35_000);
+		return `${count(runs() - before, "run")} in 35 s`;
+	};
+	await copy.find("AXButton", CLOSED);
+	await wait(2000);
+	see("new", state());
+	await copy.press("AXButton", CLOSED);
+	await until(() => runs() > 0, 3000);
+	await wait(1000);
+	see("expanded", state());
+	copy.tell("make new tab in window 1");
+	await copy.ready();
+	see("background", await quiet());
+	copy.tell("select tab (tab 1 of window 1)");
+	await wait(1000);
+	const { title } = copy.window();
+	copy.ax("minimize", title, "on");
+	see("minimized", await quiet());
+	copy.ax("minimize", title, "off");
+	await wait(1500);
+	copy.tell("make new window");
+	await copy.ready();
+	// The new window hides the first one behind its own Space.
+	const other = copy.window().title;
+	copy.ax("full", other, "on");
+	await until(() => copy.windows().some((w) => w.full), 5000, 200);
+	see("space", await quiet());
+	const full = copy.windows().find((w) => w.full);
+	if (!full) throw new Error("no window is in full screen");
+	copy.ax("full", full.title, "off");
+	await until(() => !copy.windows().some((w) => w.full), 5000, 200);
+	await wait(1500);
+	copy.tell("close window 1");
+	const before = runs();
+	await until(() => runs() > before, 36_000, 500);
+	see("back", runs() - before);
+}
+
 const sectionRow: Steps = async (notes) => {
 	const copy = theCopy();
 	const peer = new Peer(copy);
@@ -106,47 +166,7 @@ const sectionRow: Steps = async (notes) => {
 	await peer.up();
 	await notes.row("ESS-hosts-sidebar-section", async () => {
 		await open(copy, peer);
-		await copy.find("AXButton", CLOSED);
-		await pause(2000);
-		const state = () => `${section(copy)}, ${count(peer.runs().length, "run")}`;
-		notes.see("section.new", state());
-		await copy.press("AXButton", CLOSED);
-		await waitFor(() => peer.runs().length > 0, 3000);
-		await pause(1000);
-		notes.see("section.expanded", state());
-		/** More than one refresh long, so an open section would run once more. */
-		const quiet = async () => {
-			await pause(1000);
-			const before = peer.runs().length;
-			await pause(35_000);
-			return `${count(peer.runs().length - before, "run")} in 35 s`;
-		};
-		copy.tell("make new tab in window 1");
-		await copy.ready();
-		notes.see("section.background", await quiet());
-		copy.tell("select tab (tab 1 of window 1)");
-		await pause(1000);
-		const { title } = copy.window();
-		copy.ax("minimize", title, "on");
-		notes.see("section.minimized", await quiet());
-		copy.ax("minimize", title, "off");
-		await pause(1500);
-		copy.tell("make new window");
-		await copy.ready();
-		// The new window hides the first one behind its own Space.
-		const other = copy.window().title;
-		copy.ax("full", other, "on");
-		await waitFor(() => copy.windows().some((w) => w.full), 5000, 200);
-		notes.see("section.space", await quiet());
-		const full = copy.windows().find((w) => w.full);
-		if (!full) throw new Error("no window is in full screen");
-		copy.ax("full", full.title, "off");
-		await waitFor(() => !copy.windows().some((w) => w.full), 5000, 200);
-		await pause(1500);
-		copy.tell("close window 1");
-		const before = peer.runs().length;
-		await waitFor(() => peer.runs().length > before, 36_000, 500);
-		notes.see("section.back", peer.runs().length - before);
+		await sectionLooks(notes, copy, peer, "section");
 	});
 };
 
