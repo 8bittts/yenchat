@@ -87,6 +87,7 @@ import { CANDIDATE_AUDIT } from "../scripts/rebuild/lib/candidate-root-audit";
 import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
+import { ENGINE_MARKERS } from "../scripts/rebuild/lib/linked-engines";
 import { recordTree } from "../scripts/rebuild/lib/record-tree";
 import { engineOnDisk } from "../scripts/rebuild/lib/tracked-host";
 
@@ -532,6 +533,98 @@ describe.skipIf(process.platform !== "darwin")("bundle credentials", () => {
 	});
 });
 
+// ------------------------------------------------------- linked engines
+
+describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
+	const APP = "Contents/MacOS/yen";
+	const ZMX = "Contents/Resources/bin/zmx";
+	const HELPER = "Contents/Resources/bin/yen-vidthumb";
+	let stubs: Record<string, string> = {};
+	beforeAll(() => {
+		const dir = tempDir("engines");
+		const compile = (name: string, source: string) => {
+			const out = join(dir, name);
+			must("xcrun", ["clang", "-arch", "arm64", "-xc", "-", "-o", out], source);
+			return out;
+		};
+		const strings = ENGINE_MARKERS.map((m) => `puts(${JSON.stringify(m)});`);
+		stubs = {
+			[APP]: compile(
+				"app",
+				"void yen_app_new(void) {}\nint main(void) { yen_app_new(); return 0; }\n",
+			),
+			[ZMX]: compile(
+				"zmx",
+				`#include <stdio.h>\nint main(void) { ${strings.join(" ")} return 0; }\n`,
+			),
+			[HELPER]: compile("helper", "int main(void) { return 0; }\n"),
+		};
+	});
+
+	/** An app executable with the engine, a zmx with its own copy, and a helper with none. */
+	function engineBundle(): GateContext {
+		const dir = tempDir("engine-app");
+		const app = join(dir, "YEN.app");
+		for (const [rel, stub] of Object.entries(stubs)) {
+			mkdirSync(dirname(join(app, rel)), { recursive: true });
+			copyFileSync(stub, join(app, rel));
+		}
+		put(
+			join(app, "Contents/Info.plist"),
+			'<plist version="1.0"><dict><key>CFBundleExecutable</key><string>yen</string></dict></plist>',
+		);
+		return contextFor(dir, app);
+	}
+
+	const changed = (id: string): string[] => {
+		const ctx = engineBundle();
+		const control = CONTROLS.find((c) => c.id === id);
+		expect(control?.paths).toHaveLength(1);
+		control?.apply(ctx.app, ctx);
+		const issues = runGate("linked-engines", ctx);
+		expect(issues).toEqual(control?.expect["linked-engines"] ?? []);
+		return issues;
+	};
+
+	test("pass with one engine in the app and one in zmx", () => {
+		expect(runGate("linked-engines", engineBundle())).toEqual([]);
+	});
+
+	test("fail on two engines in one executable", () => {
+		expect(changed("second-engine")).toEqual([
+			`${APP}: two engines in one executable: internal-framework, release-dynamic`,
+		]);
+	});
+
+	test.each(["undeclared-tool", "undeclared-macho"])(
+		"fail on an engine in another executable (%s)",
+		(id) => {
+			const [path] = CONTROLS.find((c) => c.id === id)?.paths ?? [];
+			expect(changed(id)).toEqual([
+				`${path}: duplicate engine outside the app and zmx: zig-module`,
+			]);
+		},
+	);
+
+	test("fail on an app or a zmx without an engine", () => {
+		for (const rel of [APP, ZMX]) {
+			const ctx = engineBundle();
+			copyFileSync(stubs[HELPER] as string, join(ctx.app, rel));
+			expect(runGate("linked-engines", ctx)).toEqual([
+				`${rel}: missing engine`,
+			]);
+		}
+	});
+
+	test("fail when the bundle cannot be judged", () => {
+		const ctx = engineBundle();
+		rmSync(join(ctx.app, "Contents/Info.plist"));
+		expect(runGate("linked-engines", ctx)).toEqual([
+			"the gate returned 1 and gave no reason",
+		]);
+	});
+});
+
 // ------------------------------------------------------------- the runner
 
 describe("the gate runner", () => {
@@ -684,6 +777,7 @@ describe("the authored tables", () => {
 		"fingerprints",
 		"hardened-runtime",
 		"helper-inventory",
+		"linked-engines",
 		"macos-floor",
 		"nested-signatures",
 		"notarization",
