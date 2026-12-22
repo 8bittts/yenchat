@@ -69,7 +69,7 @@ Default behavior:
 Read a non-zero exit from the `Summary` block, because three different states produce it:
 - `Behind: 1` for Ghostty with a `Release Window` block reading `Refused: <reason>` means upstream moved after the vendor phase ran and the baseline did not qualify: the reason names the dirty file, the non-`vendor:` subject, the age past the window, or the unpushed commit. Fix that condition or run the vendor phase again; there is no env override.
 - `Unknown:` above zero is a GitHub API or token failure (`gh auth status`), not a vendor state; fix it and rerun the check.
-- `ERROR: Another workflow is running` is the shared `yen-workflow` lock held by a live `14-vendor.sh`, `build-release.sh` or `finalize-build.sh`; wait for that PID, never remove a live lock.
+- `ERROR: Another workflow is running` is the shared `yen-workflow` lock held by a live `14-vendor.sh`, `10-update-ghostty.sh`, `build-release.sh` or `finalize-build.sh`; wait for that PID, never remove a live lock.
 
 Pinned-by-rollback exception:
 - If a vendor is reported behind and the current baseline commit matches `_docs/04-security.md` -> `Ghostty Rollback History`, the pin is deliberate and `/update-yen` may proceed from that materialized baseline. The ledger table is empty while no range is pinned, so the exception is dormant until a row exists; do not read an ordinary upstream-moved `Behind: 1` as this case.

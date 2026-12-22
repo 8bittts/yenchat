@@ -1,6 +1,18 @@
 # Vendor Commit (Step V4)
 
-Commit after Step V3 passed: VA-01 to VA-04. The vendor phase runs no build and no project gates of its own. Release Step 5 compiles this commit minutes later, and Step 8 runs the `AGENTS.md` Required Gates on the tree that holds it before anything ships. The commit must exist and be pushed first, because Step 1's release window accepts a Ghostty baseline behind upstream only from a clean, pushed `vendor:` commit.
+Commit after Step V3 passed: VA-01 to VA-04. The vendor phase runs no app build and no project gates of its own. Release Step 5 compiles this commit minutes later, and Step 8 runs the `AGENTS.md` Required Gates on the tree that holds it before anything ships. The commit must exist and be pushed first, because Step 1's release window accepts a Ghostty baseline behind upstream only from a clean, pushed `vendor:` commit.
+
+## Record the Engine
+
+After a Ghostty bump, or a change to a patch or a Zig overlay, the app build refuses the engine until its record is renewed (`_docs/16-rebuild.md` → Engine).
+Run these last, after every port and repair of Step V3, and stage what they write:
+
+```bash
+cd $HOME/Documents/yenchat && bun scripts/rebuild/86-candidate-root.ts --engine-build
+bun scripts/rebuild/53-tracked-host.ts --write
+bun scripts/rebuild/86-candidate-root.ts --engine-structure
+bun scripts/rebuild/53-tracked-host.ts --check
+```
 
 ## Stage Explicitly
 
@@ -8,7 +20,7 @@ Stage what changed, by name. Baselines are the run's output; overlays, the pair 
 
 ```bash
 git -C $HOME/Documents/yenchat status --porcelain
-git -C $HOME/Documents/yenchat add -- ':(glob)yen-terminal/.*-baseline' yen-terminal/VENDOR_INFO.txt yen-terminal/.overlay-upstream-pairs.txt yen-terminal/overlays yen-terminal/customizations/notices/ThirdPartyComponents.txt _docs/04-security.md
+git -C $HOME/Documents/yenchat add -- ':(glob)yen-terminal/.*-baseline' yen-terminal/VENDOR_INFO.txt yen-terminal/.overlay-upstream-pairs.txt yen-terminal/overlays yen-terminal/customizations/notices/ThirdPartyComponents.txt _docs/04-security.md yen-app rebuild/host rebuild/tracked rebuild/build/candidate/engine-structure.json
 # plus every file a repair touched (yen-terminal/prepare-engine.sh, scripts/lib/engine-prep/, tests/, docs)
 git -C $HOME/Documents/yenchat diff --cached --name-status
 ```
