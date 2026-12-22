@@ -895,7 +895,7 @@ export function rowWaitFindings(rows: Row[], root: string): string[] {
 		if (waits.length === 0) out.push(`${id}: pending and waits for nothing`);
 		else if (
 			row.check === "automated" &&
-			waits.every((w) => w.startsWith("person"))
+			(RULINGS[id]?.waits ?? waits).every((w) => w.startsWith("person"))
 		)
 			out.push(`${id}: automated, but only a person can judge it`);
 		for (const w of waits)
