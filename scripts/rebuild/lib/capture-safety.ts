@@ -62,7 +62,7 @@ export function domainExportState(
 	xml: string,
 ): "present" | "absent" | "failed" {
 	if (status !== 0) return "failed";
-	if (/<dict\s*\/>/.test(xml)) return "absent";
+	if (/<plist[^>]*>\s*<dict\s*\/>\s*<\/plist>/.test(xml)) return "absent";
 	if (xml.includes("<dict>")) return "present";
 	return "failed";
 }
@@ -153,7 +153,8 @@ export function exportDomainState(
 
 /**
  * Put the verify domain, or another copy's, back as the export before the run found it, and say
- * whether a new export now matches: absent again, or equal to the backup.
+ * whether a new export now matches: absent again, or equal to the backup. After false, the
+ * backup is the only copy of the domain.
  */
 export function restoreVerifyDomain(
 	backup: string,
@@ -161,11 +162,11 @@ export function restoreVerifyDomain(
 	domain: string = VERIFY_DOMAIN,
 ): boolean {
 	spawnSync("defaults", ["delete", domain]);
-	if (existed === "present") {
-		const imported = spawnSync("defaults", ["import", domain, backup]);
-		if (imported.status !== 0)
-			throw new Error(`defaults import exited ${String(imported.status)}`);
-	}
+	if (
+		existed === "present" &&
+		spawnSync("defaults", ["import", domain, backup]).status !== 0
+	)
+		return false;
 	const check = `${backup}.after`;
 	const now = exportDomainState(check, domain);
 	if (existed === "absent") return now === "absent";
