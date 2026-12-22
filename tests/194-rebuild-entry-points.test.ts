@@ -178,8 +178,8 @@ describe("entry-point acceptance coverage", () => {
 		}
 		for (const row of identity) {
 			expect(String(row.notes)).not.toContain("Provisional");
-			expect(row.reference_evidence).toBe(
-				"rebuild/captures/guest/reference-runtime.json",
+			expect(row.candidate_evidence).toBe(
+				"rebuild/captures/guest/candidate-runtime.json",
 			);
 		}
 	});

@@ -24,7 +24,6 @@ import {
 
 const root = join(import.meta.dir, "..");
 const GUEST_OFF = "rebuild/captures/guest/candidate-runtime.json";
-const GUEST_REF = "rebuild/captures/guest/reference-runtime.json";
 
 describe("the rows and their records", () => {
 	test("a row passes exactly when its committed record satisfies its judge", () => {
@@ -112,11 +111,10 @@ describe("a judged row", () => {
 		provisional: false,
 	};
 
-	test("cites the guest record and the guest reference, with no provisional note and its method note once", () => {
+	test("cites the guest record, with no provisional note and its method note once", () => {
 		const next = reconcileRow(pending(), clean);
 		expect(next?.status).toBe("pass");
 		expect(next?.candidate_evidence).toBe(GUEST_OFF);
-		expect(next?.reference_evidence).toBe(GUEST_REF);
 		const notes = String(next?.notes);
 		expect(notes).not.toContain("Provisional:");
 		expect(notes.split(SLICE).length - 1).toBe(1);

@@ -29,8 +29,6 @@ import {
 	runtimeCaptureJudgeIdsForFile,
 } from "./lib/runtime-capture-judges";
 
-const GUEST_REFERENCE = "rebuild/captures/guest/reference-runtime.json";
-
 export interface JudgedRow {
 	id: string;
 	findings: string[];
@@ -121,7 +119,6 @@ function passRow(row: Row, judged: JudgedRow): Row {
 		status: "pass",
 		evidence: "executed",
 		candidate_evidence: evidencePath,
-		reference_evidence: row.reference_evidence ?? GUEST_REFERENCE,
 		notes,
 	};
 }
@@ -152,7 +149,6 @@ function pendingRow(row: Row, judged: JudgedRow): Row {
 		status: "pending",
 		evidence: "executed",
 		candidate_evidence: judged.evidencePath,
-		reference_evidence: row.reference_evidence ?? GUEST_REFERENCE,
 		notes:
 			`${pendingPrefix(judged.evidencePath)} Not observed: ${judged.findings.join("; ")}. ${method}`
 				.replace(/\s+/g, " ")

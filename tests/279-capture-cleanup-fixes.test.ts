@@ -35,13 +35,11 @@ import { pidIn } from "./fixtures/pid";
 
 describe("the generator moves a row the capture no longer satisfies back to pending", () => {
 	const RECORD = "rebuild/captures/guest/candidate-runtime.json";
-	const REFERENCE = "rebuild/captures/guest/reference-runtime.json";
 	const row = (over: Record<string, unknown> = {}) => ({
 		id: "ECA-reload",
 		status: "pass",
 		evidence: "executed",
 		candidate_evidence: RECORD,
-		reference_evidence: REFERENCE,
 		notes: "old notes",
 		check: "signed-app",
 		...over,
@@ -62,13 +60,9 @@ describe("the generator moves a row the capture no longer satisfies back to pend
 		);
 	});
 
-	test("a pending row the capture satisfies passes and cites the guest reference", () => {
-		const next = reconcileRow(
-			row({ status: "pending", reference_evidence: null }),
-			judged([]),
-		);
+	test("a pending row the capture satisfies passes", () => {
+		const next = reconcileRow(row({ status: "pending" }), judged([]));
 		expect(next?.status).toBe("pass");
-		expect(next?.reference_evidence).toBe(REFERENCE);
 	});
 
 	test("a generated pending row is renewed and a hand-written one is not", () => {
