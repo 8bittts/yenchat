@@ -77,11 +77,14 @@ if [ ! -x "$BUILD_PATH/Contents/Resources/bin/yen" ]; then
     exit 1
 fi
 
-# The upload comes before 05-detect-failures.sh, so an app that lacks a part
-# stops here.
+# The upload comes before 05-detect-failures.sh, so an app that lacks a part or
+# holds an undeclared one stops here.
 require_finalize_source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 verify_bundle_required_resources "$BUILD_PATH" || exit 1
+require_finalize_source "$REPO_ROOT/scripts/lib/bundle-entries.sh"
+source "$REPO_ROOT/scripts/lib/bundle-entries.sh"
+verify_bundle_entries "$BUILD_PATH" || exit 1
 # build-release.sh runs this audit too, but an app given with --app skips that.
 bash "$REPO_ROOT/scripts/12-verify-vendor-audit.sh" --app "$BUILD_PATH" || exit 1
 
