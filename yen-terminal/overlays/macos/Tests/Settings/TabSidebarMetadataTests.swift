@@ -278,6 +278,21 @@ struct TabSidebarMetadataTests {
         #expect(readsAfter(window, at: now.addingTimeInterval(-60)) == 3)
     }
 
+    @Test func theSidebarTrustsOnlyAnAbsoluteFolderThatExists() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("yen-path-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let spaced = root.appendingPathComponent("with space ")
+        try FileManager.default.createDirectory(at: spaced, withIntermediateDirectories: true)
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: spaced)
+
+        #expect(TabSidebarController.trustedWorkingDirectory(from: link.path) == spaced.resolvingSymlinksInPath().path)
+        #expect(TabSidebarController.trustedWorkingDirectory(from: "  \(root.path)  ") == root.resolvingSymlinksInPath().path)
+        for path in [nil, "", ".", "relative/path", spaced.path, root.appendingPathComponent("missing").path] {
+            #expect(TabSidebarController.trustedWorkingDirectory(from: path) == nil, "\(path ?? "nil")")
+        }
+    }
+
     @Test func sharedGitResolverPreservesSidebarStatusAndDetachedFallback() async {
         let runner = SidebarGitFixture(responses: [
             "status --porcelain=v2 -z --branch --untracked-files=no --ignore-submodules=dirty":

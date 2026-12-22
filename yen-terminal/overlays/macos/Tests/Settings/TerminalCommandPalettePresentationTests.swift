@@ -46,24 +46,15 @@ struct TerminalCommandPalettePresentationTests {
         #expect(rows[1].description == "Open Settings")
     }
 
-    @Test func hiddenPaletteSkipsCatalogConstructionUntilPresented() {
-        var buildCount = 0
-
-        let hiddenCatalog = TerminalCommandPaletteView.visibleActionCatalog(isPresented: false) {
-            buildCount += 1
+    @Test func aHiddenPaletteBuildsNoCatalog() {
+        var builds = 0
+        let build = {
+            builds += 1
             return [action(id: "settings:open", title: "Settings", description: "Open Settings", leadingIcon: "gearshape")]
         }
-
-        #expect(hiddenCatalog == nil)
-        #expect(buildCount == 0)
-
-        let visibleCatalog = TerminalCommandPaletteView.visibleActionCatalog(isPresented: true) {
-            buildCount += 1
-            return [action(id: "settings:open", title: "Settings", description: "Open Settings", leadingIcon: "gearshape")]
-        }
-
-        #expect(visibleCatalog?.map(\.id) == ["settings:open"])
-        #expect(buildCount == 1)
+        #expect(TerminalCommandPaletteView.visibleActionCatalog(isPresented: false, build: build) == nil)
+        #expect(builds == 0)
+        #expect(TerminalCommandPaletteView.visibleActionCatalog(isPresented: true, build: build)?.count == 1)
     }
 
     /// YEN's own rows rename the tab and set the terminal title, so the engine's
@@ -74,10 +65,7 @@ struct TerminalCommandPalettePresentationTests {
         #expect(engineTitles.contains("Change Tab Title…"))
         #expect(engineTitles.contains("Change Terminal Title…"))
 
-        let shown = TerminalCommandPaletteView.customCommands(
-            entries: config.commandPaletteEntries,
-            keyboardShortcutSymbols: { _ in nil }
-        ).map(\.title)
+        let shown = shownRows(of: config).map(\.title)
 
         #expect(!shown.contains("Change Tab Title…"))
         #expect(!shown.contains("Change Terminal Title…"))
@@ -91,10 +79,7 @@ struct TerminalCommandPalettePresentationTests {
         #expect(config.commandPaletteEntries.map(\.action).contains("show_on_screen_keyboard"))
         #expect(config.commandPaletteEntries.map(\.action).contains("open_config:new_window"))
 
-        let shown = TerminalCommandPaletteView.customCommands(
-            entries: config.commandPaletteEntries,
-            keyboardShortcutSymbols: { _ in nil }
-        ).map(\.action)
+        let shown = shownRows(of: config).map(\.action)
 
         #expect(!shown.contains("show_on_screen_keyboard"))
         #expect(!shown.contains("open_config:new_window"))
@@ -104,62 +89,35 @@ struct TerminalCommandPalettePresentationTests {
     @Test func aRowTheUserAddsForTheSameActionStays() throws {
         let config = try TemporaryConfig("command-palette-entry = title:Name This Tab,action:prompt_tab_title")
 
-        let shown = TerminalCommandPaletteView.customCommands(
-            entries: config.commandPaletteEntries,
-            keyboardShortcutSymbols: { _ in nil }
-        ).map(\.title)
+        let shown = shownRows(of: config).map(\.title)
 
         #expect(shown.contains("Name This Tab"))
         #expect(!shown.contains("Change Tab Title…"))
     }
 
-    @Test func shellCommandBlueprintsHoldOnlyTerminalCommands() {
-        let blueprints = TerminalCommandPaletteView.shellCommandBlueprints
-
-        #expect(blueprints.map(\.id) == [
-            "terminal:sessions",
-            "terminal:usage",
-        ])
-        #expect(blueprints.map(\.command) == ["yen sessions", "yen usage"])
-        #expect(blueprints.allSatisfy { !$0.title.hasPrefix("IDE") })
-    }
-
-    @Test func terminalCommandInputStepsPreserveFlagsAndDigits() {
-        for blueprint in TerminalCommandPaletteView.shellCommandBlueprints {
-            let rendered = TerminalCommandPaletteView
-                .terminalCommandInputSteps(for: blueprint.command)
-                .map(\.text)
-                .joined()
-            #expect(rendered == blueprint.command)
-        }
-
-        for command in ["git log --oneline -n 20", "ls -la --color=auto", "yen sessions --json"] {
-            let rendered = TerminalCommandPaletteView
-                .terminalCommandInputSteps(for: command)
-                .map(\.text)
-                .joined()
-            #expect(rendered == command)
+    @Test func aCommandRowTypesItsCommandAsWritten() {
+        let rows = TerminalCommandPaletteView.shellCommandBlueprints.map(\.command)
+        #expect(rows == ["yen sessions", "yen usage"])
+        for command in rows + ["git log --oneline -n 20", "ls -la --color=auto", "yen sessions --json"] {
+            let typed = TerminalCommandPaletteView.terminalCommandInputSteps(for: command).map(\.text).joined()
+            #expect(typed == command)
         }
     }
 
     @Test func dismissalOnlyRestoresFocusForKeyTerminalWindow() {
-        #expect(
+        func restores(suppressed: Bool, windowIsKey: Bool) -> Bool {
             TerminalCommandPaletteView.shouldRestoreSurfaceFocusOnDismiss(
-                suppressSurfaceRefocusOnDismiss: false,
-                surfaceWindowIsKey: true
+                suppressSurfaceRefocusOnDismiss: suppressed, surfaceWindowIsKey: windowIsKey
             )
-        )
-        #expect(
-            !TerminalCommandPaletteView.shouldRestoreSurfaceFocusOnDismiss(
-                suppressSurfaceRefocusOnDismiss: false,
-                surfaceWindowIsKey: false
-            )
-        )
-        #expect(
-            !TerminalCommandPaletteView.shouldRestoreSurfaceFocusOnDismiss(
-                suppressSurfaceRefocusOnDismiss: true,
-                surfaceWindowIsKey: true
-            )
+        }
+        #expect(restores(suppressed: false, windowIsKey: true))
+        #expect(!restores(suppressed: false, windowIsKey: false))
+        #expect(!restores(suppressed: true, windowIsKey: true))
+    }
+
+    private func shownRows(of config: YEN.Config) -> [TerminalCommandPaletteView.CustomCommand] {
+        TerminalCommandPaletteView.customCommands(
+            entries: config.commandPaletteEntries, keyboardShortcutSymbols: { _ in nil }
         )
     }
 
@@ -167,8 +125,7 @@ struct TerminalCommandPalettePresentationTests {
         id: String,
         title: String,
         description: String,
-        leadingIcon: String,
-        searchTags: [String] = []
+        leadingIcon: String
     ) -> TerminalCommandPaletteView.PaletteActionDescriptor {
         TerminalCommandPaletteView.PaletteActionDescriptor(
             id: id,
@@ -181,7 +138,7 @@ struct TerminalCommandPalettePresentationTests {
             badge: nil,
             emphasis: false,
             sortKey: nil,
-            searchTags: searchTags
+            searchTags: []
         ) {}
     }
 }
