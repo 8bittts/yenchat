@@ -103,7 +103,7 @@ final class TokenUsageMenu: NSObject {
         refreshAll()
     }
 
-    func stop() {
+    func stop(quitting: Bool = false) {
         active = false
         watcher?.stop()
         watcher = nil

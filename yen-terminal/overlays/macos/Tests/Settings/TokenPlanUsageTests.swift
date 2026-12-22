@@ -162,6 +162,20 @@ struct TokenPlanUsageTests {
         }
     }
 
+    /// A terminal can outlive YEN, so `yen usage` still prints the last reading after a quit
+    /// (`_docs/04-security.md`). Only the switch removes it.
+    @MainActor @Test func theReportStaysWhenYENQuits() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let report = home.appendingPathComponent("state/token-usage.json")
+        let menu = TokenUsageMenu(index: TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache")),
+                                  alert: nil, report: report, fetchUsage: nil)
+        for _ in 0..<500 where !FileManager.default.fileExists(atPath: report.path) { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(FileManager.default.fileExists(atPath: report.path))
+        menu.stop(quitting: true)
+        #expect(FileManager.default.fileExists(atPath: report.path))
+    }
+
     @MainActor @Test func aMenuWithoutACursorKeyAsksNoOne() async throws {
         let asked = OSAllocatedUnfairLock(initialState: 0)
         let client = TokenPlanClient { _ in
