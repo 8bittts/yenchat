@@ -570,10 +570,10 @@ NESTED_IDS
     # Tiered CLI action policy checks
     if [ -x "$MAIN_BINARY" ]; then
         HELP_OUTPUT=$("$MAIN_BINARY" +help 2>/dev/null || true)
-        echo "$HELP_OUTPUT" | grep -q '+show-config' && fail "+show-config should be hidden from default +help output"
-        echo "$HELP_OUTPUT" | grep -q '+crash-report' && fail "+crash-report should be hidden from default +help output"
-        echo "$HELP_OUTPUT" | grep -q '+boo' && fail "+boo should be hidden from default +help output"
-        echo "$HELP_OUTPUT" | grep -q '+ssh-cache' || fail "+ssh-cache should remain visible in default +help output"
+        grep -q '+show-config' <<< "$HELP_OUTPUT" && fail "+show-config should be hidden from default +help output"
+        grep -q '+crash-report' <<< "$HELP_OUTPUT" && fail "+crash-report should be hidden from default +help output"
+        grep -q '+boo' <<< "$HELP_OUTPUT" && fail "+boo should be hidden from default +help output"
+        grep -q '+ssh-cache' <<< "$HELP_OUTPUT" || fail "+ssh-cache should remain visible in default +help output"
 
         POLICY_OUTPUT="$(mktemp)"
         if "$MAIN_BINARY" +show-config --help >"$POLICY_OUTPUT" 2>&1; then
@@ -632,7 +632,7 @@ NESTED_IDS
             fail "Yazi baseline missing upstream_version (expected in yen-terminal/.yazi-baseline)"
         else
             YAZI_EXPECTED_VERSION_DISPLAY="${YAZI_EXPECTED_VERSION#v}"
-            echo "$YAZI_VERSION_OUTPUT" | grep -q "Yazi" && echo "$YAZI_VERSION_OUTPUT" | grep -q "$YAZI_EXPECTED_VERSION_DISPLAY" || \
+            grep -q "Yazi" <<< "$YAZI_VERSION_OUTPUT" && grep -q "$YAZI_EXPECTED_VERSION_DISPLAY" <<< "$YAZI_VERSION_OUTPUT" || \
                 fail "Yazi version drifted from baseline (expected $YAZI_EXPECTED_VERSION_DISPLAY from .yazi-baseline; got: $YAZI_VERSION_OUTPUT)"
         fi
     fi
@@ -896,15 +896,15 @@ NESTED_IDS
 
     # CLI init commands work
     INIT_ZSH=$("$RESOURCES/bin/yen" init zsh 2>&1 || echo "")
-    echo "$INIT_ZSH" | grep -q "yen()" || fail "CLI init zsh broken"
-    echo "$INIT_ZSH" | grep -q "browse()" || fail "CLI init zsh missing browse shell wrapper"
+    grep -q "yen()" <<< "$INIT_ZSH" || fail "CLI init zsh broken"
+    grep -q "browse()" <<< "$INIT_ZSH" || fail "CLI init zsh missing browse shell wrapper"
 
     CLI_HELP=$("$RESOURCES/bin/yen" help 2>&1 || echo "")
-    echo "$CLI_HELP" | grep -qE "^  sessions " || fail "CLI help missing sessions command"
+    grep -qE "^  sessions " <<< "$CLI_HELP" || fail "CLI help missing sessions command"
     # 2.000 removed these names; neither the init output nor the help may offer one.
     for removed_name in bios btop monitor resources fastfetch fetch fast yengit lazygit gitlazy gityen web update files fm chat mail email calendar; do
-        echo "$INIT_ZSH" | grep -q "^${removed_name}()" && fail "CLI init zsh still defines removed name: $removed_name"
-        echo "$CLI_HELP" | grep -qE "^  ${removed_name}( |\$)" && fail "CLI help still lists removed command: $removed_name"
+        grep -q "^${removed_name}()" <<< "$INIT_ZSH" && fail "CLI init zsh still defines removed name: $removed_name"
+        grep -qE "^  ${removed_name}( |\$)" <<< "$CLI_HELP" && fail "CLI help still lists removed command: $removed_name"
     done
 
     # Canonical vendor audit doc must match bundled inventory + baselines.
@@ -1030,7 +1030,7 @@ fi
 # Notarization
 if [ -d "$BUILT_APP" ]; then
     STAPLE_OUTPUT=$(stapler validate "$BUILT_APP" 2>&1 || true)
-    if ! echo "$STAPLE_OUTPUT" | grep -q "worked"; then
+    if ! grep -q "worked" <<< "$STAPLE_OUTPUT"; then
         DETAILS="$DETAILS\n    ! App not stapled (expected — DMG notarization covers distribution)"
     fi
 fi
@@ -1043,12 +1043,12 @@ gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(comma
 
 if [ -d "$BUILT_APP" ]; then
     CODESIGN_OUTPUT=$(codesign -d --verbose=2 "$BUILT_APP" 2>&1 || echo "")
-    echo "$CODESIGN_OUTPUT" | grep -q "flags=.*runtime" || fail "Hardened runtime not enabled"
-    echo "$CODESIGN_OUTPUT" | grep -q "Timestamp=" || fail "No timestamp on signature"
+    grep -q "flags=.*runtime" <<< "$CODESIGN_OUTPUT" || fail "Hardened runtime not enabled"
+    grep -q "Timestamp=" <<< "$CODESIGN_OUTPUT" || fail "No timestamp on signature"
 
     # Verify entitlements (required for microphone, speech recognition)
     ENTITLEMENTS_OUTPUT=$(codesign -d --entitlements - "$BUILT_APP" 2>&1 || echo "")
-    echo "$ENTITLEMENTS_OUTPUT" | grep -q "audio-input" || fail "Missing audio-input entitlement"
+    grep -q "audio-input" <<< "$ENTITLEMENTS_OUTPUT" || fail "Missing audio-input entitlement"
 
     # A bare `if [ -d ]` with no else reported "Sparkle signed" for a bundle that
     # has no Sparkle at all — an app that cannot auto-update, and one that fails

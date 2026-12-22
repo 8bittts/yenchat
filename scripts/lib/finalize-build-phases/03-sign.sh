@@ -137,20 +137,20 @@ if [ -z "$ENT_DUMP" ]; then
     echo "  ERROR: codesign returned empty entitlements — app may not be signed"
     exit 1
 fi
-if ! printf '%s\n' "$ENT_DUMP" | grep -q "com.apple.security.device.audio-input"; then
+if ! grep -q "com.apple.security.device.audio-input" <<< "$ENT_DUMP"; then
     echo "  ERROR: Audio input entitlement not embedded — dictation will not work"
     echo "  Verify YEN.entitlements exists and --entitlements flag is correct"
     exit 1
 fi
-if ! printf '%s\n' "$ENT_DUMP" | grep -q "com.apple.security.personal-information.speech-recognition"; then
+if ! grep -q "com.apple.security.personal-information.speech-recognition" <<< "$ENT_DUMP"; then
     echo "  ERROR: Speech recognition entitlement not embedded — speech permission prompt may not appear"
     exit 1
 fi
-if ! printf '%s\n' "$ENT_DUMP" | grep -q "com.apple.security.personal-information.photos-library"; then
+if ! grep -q "com.apple.security.personal-information.photos-library" <<< "$ENT_DUMP"; then
     echo "  ERROR: Photos library entitlement not embedded — Shuffle from Photos is denied without a prompt"
     exit 1
 fi
-if ! printf '%s\n' "$ENT_DUMP" | grep -q "com.apple.security.automation.apple-events"; then
+if ! grep -q "com.apple.security.automation.apple-events" <<< "$ENT_DUMP"; then
     echo "  ERROR: Apple events entitlement not embedded — osascript IPC will not work"
     exit 1
 fi
@@ -161,11 +161,11 @@ for SPARKLE_HELPER in "$BUILD_PATH/Contents/Frameworks/Sparkle.framework/Version
     if [ -d "$SPARKLE_HELPER" ]; then
         HELPER_NAME=$(basename "$SPARKLE_HELPER")
         HELPER_SIG=$(codesign -dvv "$SPARKLE_HELPER" 2>&1)
-        if echo "$HELPER_SIG" | grep -q "Signature=adhoc"; then
+        if grep -q "Signature=adhoc" <<< "$HELPER_SIG"; then
             echo "  ERROR: Sparkle helper $HELPER_NAME has ad-hoc signature"
             exit 1
         fi
-        if ! echo "$HELPER_SIG" | grep -q "TeamIdentifier=$TEAM_ID"; then
+        if ! grep -q "TeamIdentifier=$TEAM_ID" <<< "$HELPER_SIG"; then
             echo "  ERROR: Sparkle helper $HELPER_NAME not signed with team $TEAM_ID"
             exit 1
         fi

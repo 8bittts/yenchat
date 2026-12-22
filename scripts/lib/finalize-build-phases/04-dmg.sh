@@ -79,7 +79,7 @@ for _create_attempt in 1 2 3; do
         DMG_CREATE_OK=1
         break
     fi
-    if echo "$HDIUTIL_CREATE_OUTPUT" | /usr/bin/grep -q "Resource busy"; then
+    if grep -q "Resource busy" <<< "$HDIUTIL_CREATE_OUTPUT"; then
         echo "  hdiutil create: Resource busy (attempt $_create_attempt/3), retrying in 3s..."
         sleep 3
     else
@@ -298,7 +298,7 @@ else
 fi
 
 # Verify notarization was actually accepted (notarytool can exit 0 with Invalid status)
-if ! echo "$NOTARIZE_DMG_OUTPUT" | command grep -q "status: Accepted"; then
+if ! grep -q "status: Accepted" <<< "$NOTARIZE_DMG_OUTPUT"; then
     echo "  ERROR: DMG notarization did not return 'Accepted' status"
     echo "$NOTARIZE_DMG_OUTPUT"
     exit 1

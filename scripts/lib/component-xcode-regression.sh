@@ -201,7 +201,7 @@ run_component_xcode_regression() {
                 fail "Workspace macOS regression build failed (targeted xcodebuild build-for-testing)"
             else
                 SETTINGS_TEST_OUT=$(xcodebuild "${XCODE_TEST_ARGS[@]}" test-without-building 2>&1) || true
-                if ! printf '%s\n' "$SETTINGS_TEST_OUT" | grep -q "TEST EXECUTE SUCCEEDED"; then
+                if ! grep -q "TEST EXECUTE SUCCEEDED" <<< "$SETTINGS_TEST_OUT"; then
                     fail "Workspace macOS regression tests failed (targeted xcodebuild test-without-building)"
                     DETAILS="$DETAILS\n$(printf '%s\n' "$SETTINGS_TEST_OUT" | grep -E 'Failing tests|error:' | head -10)"
                 else

@@ -31,7 +31,7 @@ sign_with_retry() {
             fi
         fi
         # Only retry on timestamp-related errors; fail fast on everything else
-        if ! printf '%s\n' "$sign_stderr" | grep -qi "timestamp"; then
+        if ! grep -qi "timestamp" <<< "$sign_stderr"; then
             echo "  codesign error (not timestamp-related): $sign_stderr" >&2
             return 1
         fi
@@ -151,7 +151,7 @@ ensure_github_release() {
 
     if view_output=$(gh release view "$tag" --repo "$GITHUB_RELEASES_REPO" --json tagName --jq .tagName 2>&1); then
         [ "$view_output" = "$tag" ] && return 0
-    elif ! printf '%s\n' "$view_output" | grep -qi "release not found"; then
+    elif ! grep -qi "release not found" <<< "$view_output"; then
         echo "  ERROR: Could not read GitHub Release $tag"
         echo "  $view_output"
         return 1
@@ -185,7 +185,7 @@ upload_github_release_asset_retry() {
             return 0
         fi
 
-        if echo "$upload_output" | grep -Eiq "timed out|timeout|connection (reset|refused)|EOF|50[0234]|tls handshake"; then
+        if grep -Eiq "timed out|timeout|connection (reset|refused)|EOF|50[0234]|tls handshake" <<< "$upload_output"; then
             if [ "$attempt" -lt "$max_attempts" ]; then
                 echo "    WARNING: ${label} network error (attempt $attempt/$max_attempts) — retrying..."
                 sleep $((attempt * 2))

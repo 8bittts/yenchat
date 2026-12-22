@@ -296,7 +296,7 @@ if [ "$MOUNTED" -eq 1 ]; then
     if [ -f "$MOUNT_DIR/.DS_Store" ]; then
         pass ".DS_Store present"
         DS_STRINGS=$(strings "$MOUNT_DIR/.DS_Store" 2>/dev/null || true)
-        if echo "$DS_STRINGS" | grep -q ".background"; then
+        if grep -q ".background" <<< "$DS_STRINGS"; then
             pass ".DS_Store references .background"
         else
             fail ".DS_Store missing .background reference"
@@ -306,12 +306,12 @@ if [ "$MOUNTED" -eq 1 ]; then
         # default white background even though the asset files are present.
         # RGBA PNGs cause Finder to silently write color metadata instead of
         # an image alias — backgrounds must be opaque RGB to persist reliably.
-        if echo "$DS_STRINGS" | grep -q "background.png"; then
+        if grep -q "background.png" <<< "$DS_STRINGS"; then
             pass ".DS_Store references background.png"
         else
             fail ".DS_Store missing background.png reference"
         fi
-        if echo "$DS_STRINGS" | grep -q "Applications"; then
+        if grep -q "Applications" <<< "$DS_STRINGS"; then
             pass ".DS_Store references Applications item"
         else
             warn ".DS_Store missing explicit Applications string (non-fatal)"
