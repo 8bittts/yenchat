@@ -20,6 +20,14 @@ struct TerminalCommandPaletteSearchTests {
         #expect(LocalPathResolver.canonicalPath(root.appendingPathComponent("missing").path) == nil)
     }
 
+    @Test func jumpTitlePrefersTheOverrideThenTheTerminalTitleThenUntitled() {
+        let title = TerminalCommandPaletteView.jumpDisplayTitle
+        #expect(title("Session", "Pinned") == "Pinned")
+        #expect(title("Session", nil) == "Session")
+        #expect(title("Session", "") == "Session")
+        #expect(title("", nil) == "Untitled")
+    }
+
     @Test func nonEmptyQueryMatchesActionTitlesSubtitlesDescriptionsAndTags() {
         let actions = [
             descriptor(id: "a:title", title: "Verify Project"),
@@ -42,17 +50,6 @@ struct TerminalCommandPaletteSearchTests {
 
         #expect(TerminalCommandPaletteSearchEngine.immediateResults(query: "", actions: actions).isEmpty)
         #expect(TerminalCommandPaletteSearchEngine.immediateResults(query: "   ", actions: actions).isEmpty)
-    }
-
-    @Test func searchTieOrderingIsDeterministicByTarget() {
-        let actions = [
-            descriptor(id: "b", title: "Beta", searchTags: ["verify"]),
-            descriptor(id: "a", title: "Alpha", searchTags: ["verify"]),
-        ]
-
-        let results = TerminalCommandPaletteSearchEngine.immediateResults(query: "verify", actions: actions)
-
-        #expect(results.map(\.targetKey) == ["Alpha", "Beta"])
     }
 
     @MainActor

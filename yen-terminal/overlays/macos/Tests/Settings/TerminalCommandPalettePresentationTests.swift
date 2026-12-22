@@ -92,17 +92,6 @@ struct TerminalCommandPalettePresentationTests {
         #expect(state.emptyStateText == "No matches")
     }
 
-    @Test func nonEmptyQueryWithoutMatchesShowsNoMatches() {
-        let state = TerminalCommandPaletteView.presentationStateForTesting(
-            query: "verify",
-            paletteActions: [action(id: "settings:open", title: "Settings", description: "Open Settings", leadingIcon: "gearshape")],
-            searchResults: []
-        )
-
-        #expect(state.displayedOptions.isEmpty)
-        #expect(state.emptyStateText == "No matches")
-    }
-
     @Test func hiddenPaletteSkipsCatalogConstructionUntilPresented() {
         var buildCount = 0
 

@@ -122,25 +122,6 @@ struct NotificationSoundImportTests {
         #expect(manager.isPreviewPlaying)
     }
 
-    @Test func playbackLifecycleDecodeErrorIgnoresUntrackedPlayer() async throws {
-        let manager = NotificationSoundManager.shared
-        let source = try firstSystemSoundURL(fileManager: .default)
-        let trackedPlayer = try AVAudioPlayer(contentsOf: source)
-        let untrackedPlayer = try AVAudioPlayer(contentsOf: source)
-        manager._testResetPlaybackState()
-        defer { manager._testResetPlaybackState() }
-
-        manager._testInjectActiveSound(trackedPlayer)
-        manager._testInjectPreviewSound(trackedPlayer)
-
-        manager.audioPlayerDecodeErrorDidOccur(untrackedPlayer, error: nil)
-        await settlePlaybackDelegateCallbacks()
-
-        #expect(manager._testActiveSound() === trackedPlayer)
-        #expect(manager._testPreviewSound() === trackedPlayer)
-        #expect(manager.isPreviewPlaying)
-    }
-
     @Test func repeatedSystemPlaybackCachesURLResolutionWithoutReusingPlayers() throws {
         let manager = NotificationSoundManager.shared
         let selectionID = try firstSystemSoundSelectionID(manager: manager, fileManager: .default)

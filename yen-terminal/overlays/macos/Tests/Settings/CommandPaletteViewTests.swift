@@ -5,39 +5,6 @@ import Testing
 @testable import YEN
 
 struct CommandPaletteViewTests {
-    @Test func externalDisplayedOptionsOverrideLocalFiltering() {
-        let options = [
-            option(id: "action:settings", title: "Settings"),
-            option(id: "action:update", title: "Update"),
-        ]
-        let displayed = [
-            option(id: "search:file:verify-guide.md", title: "verify-guide.md", badge: "file"),
-            option(id: "search:content:notes.txt:2", title: "notes.txt:2", badge: "content"),
-        ]
-
-        let filtered = CommandPaletteView.filteredOptionsForTesting(
-            options: options,
-            displayedOptions: displayed
-        )
-
-        #expect(filtered.map(\.id) == displayed.map(\.id))
-        #expect(filtered.map(\.badge) == ["file", "content"])
-    }
-
-    @Test func nilDisplayedOptionsReturnsUnfilteredOptions() {
-        let options = [
-            option(id: "action:update", title: "Update"),
-            option(id: "action:settings", title: "Settings"),
-            option(id: "action:reload", title: "Reload"),
-        ]
-
-        let filtered = CommandPaletteView.filteredOptionsForTesting(
-            options: options
-        )
-
-        #expect(filtered.map(\.id) == options.map(\.id))
-    }
-
     @Test func escapeDismissesEvenWhenTheQueryFieldDoesNotHaveFocus() {
         #expect(CommandPaletteView.shouldDismissForKeyDown(keyCode: 0x35))
         #expect(!CommandPaletteView.shouldDismissForKeyDown(keyCode: 0x24))

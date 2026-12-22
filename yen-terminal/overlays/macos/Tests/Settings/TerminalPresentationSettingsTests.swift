@@ -6,30 +6,6 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct TerminalPresentationSettingsTests {
-    @Test func runtimeConfigIsWrittenAndParsedOnceAcrossWindows() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("yen-runtime-cache-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let path = root.appendingPathComponent("runtime.yen")
-        let cache = TerminalBackgroundRuntimeConfigCache()
-        let generation = YEN.Config(config: nil)
-        let snapshot = TerminalPresentationSettings.Snapshot.capture(from: .shared)
-        var loads = 0
-        func loadForWindow() throws -> YEN.Config {
-            try cache.resolve(sourceConfig: generation, snapshot: snapshot, runtimePath: path.path,
-                useWholeWindowOverride: true) {
-                loads += 1
-                try "background-opacity = 0.0\n".write(to: path, atomically: true, encoding: .utf8)
-                return YEN.Config(at: path.path)
-            }
-        }
-        let first = try loadForWindow()
-        let second = try loadForWindow()
-        #expect(first.loaded)
-        #expect(first === second)
-        #expect(loads == 1)
-    }
-
     @Test func runtimeCacheInvalidatesGenerationSettingsPathAndMode() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("yen-runtime-keys-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

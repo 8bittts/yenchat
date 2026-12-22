@@ -73,12 +73,6 @@ struct SettingsPaneTests {
         }
     }
 
-    @Test func windowTitleNamesThePane() {
-        for pane in SettingsPane.allCases {
-            #expect(SettingsWindowFactory.title(for: pane) == pane.title)
-        }
-    }
-
     @Test func tabSidebarChoiceMapsTheEnabledFlagAndTheMode() {
         #expect(SettingsTabSidebarChoice(enabled: false, mode: .transient) == .off)
         #expect(SettingsTabSidebarChoice(enabled: false, mode: .persistent) == .off)

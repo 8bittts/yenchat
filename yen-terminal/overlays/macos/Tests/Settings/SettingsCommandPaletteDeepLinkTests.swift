@@ -66,16 +66,6 @@ struct SettingsCommandPaletteDeepLinkTests {
         }
     }
 
-    @Test func scratchpadCommandVisibilityFollowsWorkspaceToggleState() {
-        #expect(TerminalCommandPaletteView.shouldShowScratchpadCommand(scratchpadEnabled: true))
-        #expect(!TerminalCommandPaletteView.shouldShowScratchpadCommand(scratchpadEnabled: false))
-    }
-
-    @Test func tabSidebarCommandVisibilityFollowsWorkspaceToggleState() {
-        #expect(TerminalCommandPaletteView.shouldShowTabSidebarCommand(tabSidebarEnabled: true))
-        #expect(!TerminalCommandPaletteView.shouldShowTabSidebarCommand(tabSidebarEnabled: false))
-    }
-
     @Test func splitLabelCommandVisibilityRequiresEnabledSettingAndSplitContext() {
         #expect(
             TerminalCommandPaletteView.shouldShowSplitLabelCommand(

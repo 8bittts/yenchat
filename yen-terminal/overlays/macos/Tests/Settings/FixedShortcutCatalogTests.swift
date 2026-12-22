@@ -21,6 +21,7 @@ struct FixedShortcutCatalogTests {
         #expect(TabSidebarController.shortcutLabel(for: 8, totalTabs: 12) == nil)
         #expect(TabSidebarController.shortcutLabel(for: 11, totalTabs: 12) == "9")
         #expect(TabSidebarController.shortcutLabel(for: 12, totalTabs: 12) == nil)
+        #expect(TabSidebarController.shortcutLabel(for: -1, totalTabs: 12) == nil)
     }
 
     @Test func yenFixedShortcutsArePresentAndLocked() {

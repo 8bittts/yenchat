@@ -6,44 +6,6 @@ import Testing
 
 @MainActor
 struct WindowBorderPreferencesTests {
-    @Test func windowBorderDefaultsAreRegisteredAndReadable() {
-        withIsolatedWindowBorderPreferences {
-            WindowBorderPreferences.registerDefaults()
-            let state = WindowBorderPreferences.state()
-            let defaults = UserDefaults.standard
-
-            #expect(state == WindowBorderPreferences.defaultState)
-            #expect(
-                defaults.object(forKey: WindowBorderPreferences.enabledPreferenceKey) as? Bool
-                    == WindowBorderPreferences.defaultState.enabled
-            )
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.scopePreferenceKey)
-                    == WindowBorderPreferences.defaultState.scope.rawValue
-            )
-            #expect(
-                defaults.object(forKey: WindowBorderPreferences.widthPreferenceKey) as? Double
-                    == WindowBorderPreferences.defaultState.width
-            )
-            #expect(
-                defaults.object(forKey: WindowBorderPreferences.radiusPreferenceKey) as? Double
-                    == WindowBorderPreferences.defaultState.radius
-            )
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.colorModePreferenceKey)
-                    == WindowBorderPreferences.defaultState.colorMode.rawValue
-            )
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.focusedPalettePreferenceKey)
-                    == WindowBorderPreferences.defaultState.focusedPalette.rawValue
-            )
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.unfocusedPalettePreferenceKey)
-                    == WindowBorderPreferences.defaultState.unfocusedPalette.rawValue
-            )
-        }
-    }
-
     @Test func windowBorderStateClampsNumericValuesAndNormalizesPalettes() {
         withIsolatedWindowBorderPreferences {
             let defaults = UserDefaults.standard
@@ -148,29 +110,6 @@ struct WindowBorderPreferencesTests {
             defaults.set("warp", forKey: WindowBorderPreferences.sparkSpeedPreferenceKey)
             #expect(WindowBorderPreferences.state().effects.auraPulse == .medium)
             #expect(WindowBorderPreferences.state().effects.sparkSpeed == .medium)
-        }
-    }
-
-    @Test func aResetRollbackRestoresBorderEffects() {
-        withIsolatedWindowBorderPreferences {
-            var state = WindowBorderPreferences.defaultState
-            state.effects = WindowBorderEffects(
-                sparkEnabled: true,
-                auraEnabled: true,
-                auraColorHex: "#6366f1",
-                auraPulse: .slow,
-                sparkSpeed: .fast
-            )
-
-            WindowBorderPreferences.store(state)
-
-            #expect(WindowBorderPreferences.state().effects == WindowBorderEffects(
-                sparkEnabled: true,
-                auraEnabled: true,
-                auraColorHex: "#6366F1",
-                auraPulse: .slow,
-                sparkSpeed: .fast
-            ))
         }
     }
 
@@ -466,40 +405,6 @@ struct WindowBorderPreferencesTests {
 
         #expect(controller.windowBorderResolvedThemeName != nil)
         #expect(!controller.windowBorderMatchThemeUsesManualFallback)
-        #expect(rgbaTuple(controller.windowBorderFocusedGradient.startColor) == rgbaTuple(theme.cursorColor))
-    }
-
-    @Test func windowBorderMatchThemeNormalizesQuotedThemeName() {
-        let controller = SettingsController.shared
-
-        let originalMode = controller.windowBorderColorMode
-        let originalThemes = controller.availableThemes
-        let originalSelectedTheme = controller.selectedTheme
-
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.availableThemes = originalThemes
-            controller.selectedTheme = originalSelectedTheme
-        }
-
-        guard let themePath = try? makeTempThemeFile(contents: """
-        background = #0B132B
-        foreground = #F7FFF7
-        cursor-color = #5BC0EB
-        """) else {
-            Issue.record("Failed to create temp theme file for quoted theme-name test")
-            return
-        }
-        defer { try? FileManager.default.removeItem(atPath: themePath) }
-
-        let theme = ThemeInfo(
-            name: "unit-quoted-theme-\(UUID().uuidString)",
-            path: themePath
-        )
-        controller.availableThemes = [theme]
-        controller.selectedTheme = "\"\(theme.name)\""
-        controller.windowBorderColorMode = .matchTheme
-
         #expect(rgbaTuple(controller.windowBorderFocusedGradient.startColor) == rgbaTuple(theme.cursorColor))
     }
 

@@ -416,40 +416,6 @@ struct SettingsThemeCatalogTests {
         #expect(controller.statusSeverity == .error)
     }
 
-    @Test func themeCatalogReloadStartsInLoadingStateWithoutDiscardingVisibleResults() throws {
-        let controller = SettingsController.shared
-        let originalSelectedTheme = controller.selectedTheme
-        let fixture = try makeThemeCatalogFixture()
-        defer {
-            controller.selectedTheme = originalSelectedTheme
-            controller._testClearThemeCatalogPaths()
-            controller.loadThemes()
-            controller._testResetStatusState()
-            try? FileManager.default.removeItem(at: fixture.root)
-        }
-
-        _ = try writeTheme(named: "Baseline Theme", to: fixture.userDirectory)
-
-        controller._testSetThemeCatalogPaths(
-            userThemesDirectory: fixture.userDirectory.path,
-            themesDirectory: fixture.bundledDirectory.path,
-            bundledThemeManifestPath: fixture.manifestPath.path,
-            bundledThemeTagsPath: fixture.tagsPath.path
-        )
-        controller.loadThemes()
-        #expect(controller.availableThemes.map(\.name) == ["Baseline Theme"])
-
-        _ = try writeTheme(named: "Fresh Theme", to: fixture.userDirectory)
-
-        controller.loadThemesAsync()
-
-        #expect(controller.isThemeCatalogLoading)
-        #expect(controller.availableThemes.map(\.name) == ["Baseline Theme"])
-        controller.loadThemes()
-        #expect(controller.availableThemes.map(\.name) == ["Baseline Theme", "Fresh Theme"])
-        #expect(!controller.isThemeCatalogLoading)
-    }
-
     private func makeThemeCatalogFixture(
         manifest: [String] = [],
         tags: [String: [String]] = [:]

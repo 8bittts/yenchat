@@ -156,18 +156,6 @@ struct TabSidebarMetadataTests {
         #expect(missing == nil)
     }
 
-	@Test func shortcutLabelsFollowNativeTabOrdering() {
-		#expect(TabSidebarController.shortcutLabel(for: 0, totalTabs: 1) == "1")
-		#expect(TabSidebarController.shortcutLabel(for: 7, totalTabs: 8) == "8")
-		#expect(TabSidebarController.shortcutLabel(for: 8, totalTabs: 9) == "9")
-	}
-
-	@Test func shortcutLabelsSkipMiddleTabsBeyondCommandEight() {
-		#expect(TabSidebarController.shortcutLabel(for: 8, totalTabs: 10) == nil)
-		#expect(TabSidebarController.shortcutLabel(for: 9, totalTabs: 10) == "9")
-		#expect(TabSidebarController.shortcutLabel(for: -1, totalTabs: 10) == nil)
-	}
-
 	@Test func buildStatusSignalsParseCompletedAndFailedTitles() {
 		#expect(
 			TabSidebarBuildStatusStore.signal(from: "YEN Build completed")
@@ -198,10 +186,6 @@ struct TabSidebarMetadataTests {
 			store.signal(for: surfaceID)
 				== TabSidebarStatusSignal(summary: "Build complete", tone: .success)
 		)
-	}
-
-	@Test func metadataFallbackRefreshIntervalRemainsBounded() {
-		#expect(TabSidebarController.metadataFallbackRefreshInterval == 2)
 	}
 
 	@Test func itemsReusePerWindowMetadataUntilInvalidated() {

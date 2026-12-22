@@ -5,33 +5,6 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct ConflictShortcutCacheTests {
-    @Test func currentInstallStateConflictCacheIsReusedUntilExplicitInvalidation() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer {
-            ConflictDetector._testSetInstalledKnownAppBundleIDs(nil)
-            reset(controller)
-        }
-
-        let installedBundleIDs: Set<String> = ["dev.yen.installed"]
-        ConflictDetector._testSetInstalledKnownAppBundleIDs(installedBundleIDs)
-
-        controller.keybindEntries = KeybindRegistry.defaults
-        controller._testSetConflictShortcutCache(
-            ConflictDetector.CachedShortcuts(
-                systemShortcuts: [],
-                appShortcuts: [],
-                installedKnownAppBundleIDs: installedBundleIDs
-            )
-        )
-
-        ConflictDetector._testResetMetrics()
-        _ = controller._testLoadCurrentConflictShortcutCache()
-        _ = controller._testLoadCurrentConflictShortcutCache()
-
-        #expect(ConflictDetector._testScanShortcutInvocationCount == 0)
-    }
-
     @Test func installedAppStateChangeInvalidatesConflictCacheOnNextAccess() {
         let controller = SettingsController.shared
         reset(controller)

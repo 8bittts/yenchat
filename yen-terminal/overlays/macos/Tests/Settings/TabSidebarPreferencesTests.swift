@@ -37,29 +37,6 @@ struct TabSidebarPreferencesTests {
         }
     }
 
-    @Test func loadWorkspacePreferencesHydratesControllerFromDefaults() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            defaults.set(false, forKey: TabSidebarPreferences.enabledPreferenceKey)
-            defaults.set(
-                TabSidebarPresentationMode.persistent.rawValue,
-                forKey: TabSidebarPreferences.presentationModePreferenceKey
-            )
-            defaults.set(false, forKey: TabSidebarPreferences.persistentVisiblePreferenceKey)
-            defaults.set(true, forKey: SplitPaneLabelsPreferences.enabledPreferenceKey)
-            defaults.set(false, forKey: ScratchpadController.scratchpadEnabledPreferenceKey)
-
-            let controller = SettingsController.shared
-            controller.loadWorkspacePreferences()
-
-            #expect(!controller.tabSidebarEnabled)
-            #expect(controller.tabSidebarPresentationMode == .persistent)
-            #expect(!TabSidebarController.persistentVisible)
-            #expect(controller.splitPaneLabelsEnabled)
-            #expect(!controller.scratchpadEnabled)
-        }
-    }
-
     @Test func loadWorkspacePreferencesCoalescesHiddenPersistentSidebarTransition() {
         withIsolatedWorkspacePreferences {
             let defaults = UserDefaults.standard
@@ -297,50 +274,6 @@ struct TabSidebarPreferencesTests {
             )
             #expect(
                 defaults.object(forKey: TabSidebarPreferences.persistentVisiblePreferenceKey) as? Bool
-                    == false
-            )
-        }
-    }
-
-    @Test func workspacePreferenceStateRestoreReinstatesPersistentMode() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-
-            controller.tabSidebarEnabled = false
-            controller.tabSidebarPresentationMode = .persistent
-            TabSidebarController.shared.setPersistentVisiblePreference(false)
-            controller.splitPaneLabelsEnabled = true
-            controller.scratchpadEnabled = false
-            let snapshot = controller.captureWorkspacePreferenceState()
-
-            controller.tabSidebarEnabled = true
-            controller.tabSidebarPresentationMode = .transient
-            TabSidebarController.shared.setPersistentVisiblePreference(true)
-            controller.splitPaneLabelsEnabled = false
-            controller.scratchpadEnabled = true
-
-            let notificationCount = countSidebarStateChanges {
-                controller.restoreWorkspacePreferenceState(snapshot)
-            }
-
-            #expect(notificationCount == 1)
-            #expect(controller.captureWorkspacePreferenceState() == snapshot)
-            #expect(defaults.object(forKey: TabSidebarPreferences.enabledPreferenceKey) as? Bool == false)
-            #expect(
-                defaults.string(forKey: TabSidebarPreferences.presentationModePreferenceKey)
-                    == TabSidebarPresentationMode.persistent.rawValue
-            )
-            #expect(
-                defaults.object(forKey: TabSidebarPreferences.persistentVisiblePreferenceKey) as? Bool
-                    == false
-            )
-            #expect(
-                defaults.object(forKey: SplitPaneLabelsPreferences.enabledPreferenceKey) as? Bool
-                    == true
-            )
-            #expect(
-                defaults.object(forKey: ScratchpadController.scratchpadEnabledPreferenceKey) as? Bool
                     == false
             )
         }

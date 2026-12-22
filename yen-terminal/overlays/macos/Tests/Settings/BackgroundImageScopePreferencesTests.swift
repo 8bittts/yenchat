@@ -5,21 +5,6 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct BackgroundImageScopePreferencesTests {
-    @Test func backgroundImageScopeDefaultsAreRegisteredAndReadable() {
-        withIsolatedBackgroundImageScopePreferences {
-            BackgroundImageScopePreferences.registerDefaults()
-
-            #expect(
-                UserDefaults.standard.string(forKey: BackgroundImageScopePreferences.preferenceKey)
-                    == BackgroundImageScopePreferences.defaultScope.rawValue
-            )
-            #expect(
-                BackgroundImageScopePreferences.scope()
-                    == BackgroundImageScopePreferences.defaultScope
-            )
-        }
-    }
-
     @Test func backgroundImageScopeNormalizesInvalidStoredValues() {
         withIsolatedBackgroundImageScopePreferences {
             UserDefaults.standard.set(

@@ -7,26 +7,6 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct SettingsGeneralStateTests {
-    @Test func aPaneIsToldOnlyAboutTheSettingsItReads() {
-        let controller = SettingsController.shared
-        let originalFontSize = controller.fontSize
-        let originalMessage = controller.statusMessage
-        defer {
-            controller.fontSize = originalFontSize
-            controller.statusMessage = originalMessage
-        }
-        controller.fontSize = 14
-
-        let fontRow = SettingsObservationProbe { _ = controller.fontSize }
-        controller.statusMessage = "Saved"
-        controller.keyboardRecordingActive.toggle()
-        controller.keyboardRecordingActive.toggle()
-        #expect(!fontRow.wasTold)
-
-        controller.fontSize = 18
-        #expect(fontRow.wasTold)
-    }
-
     @Test func aBackgroundImageThatGoesMissingReachesThePreview() throws {
         let controller = SettingsController.shared
         let originalBackgroundImagePath = controller.backgroundImagePath

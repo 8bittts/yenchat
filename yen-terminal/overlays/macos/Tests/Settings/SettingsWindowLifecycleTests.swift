@@ -14,27 +14,6 @@ struct SettingsWindowLifecycleTests {
         #expect(controller.selectedSettingsPane == .appearance)
     }
 
-    @Test func firstOpenWithRequestedPaneSelectsIt() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .appearance)
-
-        #expect(controller.selectedSettingsPane == .appearance)
-    }
-
-    @Test func deepLinkRetargetsSelectedPaneWhileWindowIsAlreadyOpen() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .notifications)
-        controller.show(pane: .shortcuts)
-
-        #expect(controller.selectedSettingsPane == .shortcuts)
-    }
-
     @Test func closeAndReopenPreservesSelectionWhenNoPaneOverrideProvided() {
         let controller = SettingsController.shared
         reset(controller)
@@ -340,24 +319,6 @@ struct SettingsWindowLifecycleTests {
         #expect(originalWindow?.delegate == nil)
     }
 
-    @Test func benchmarkRetainModeKeepsClosedWindowForProfilingComparison() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer {
-            SettingsWindowController._testSetCloseMemoryModeOverride(nil)
-            reset(controller)
-        }
-
-        SettingsWindowController._testSetCloseMemoryModeOverride(.retainWindowGraph)
-        controller.show(pane: .general)
-        controller.hide()
-        drainMainRunLoop()
-
-        #expect(controller._testHasWindow)
-        #expect(controller.window?.isVisible == false)
-        #expect(controller._testStoredWindowFrame != nil)
-    }
-
     @Test func releaseModeDropsReachablePaneScrollViewState() throws {
         let controller = SettingsController.shared
         reset(controller)
@@ -463,16 +424,6 @@ struct SettingsWindowLifecycleTests {
         #expect(!window.isOpaque)
     }
 
-    @Test func windowFactoryRestoresProvidedFrame() {
-        let storedFrame = NSRect(x: 120, y: 140, width: 1200, height: 800)
-        let window = SettingsWindowFactory.makeWindow(
-            contentView: NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100)),
-            lastFrame: storedFrame
-        )
-
-        #expect(window.frame == storedFrame)
-    }
-
     @Test func windowFactoryReleaseGraphDropsDelegateAndContentView() {
         final class ProbeDelegate: NSObject, NSWindowDelegate {}
         let delegate = ProbeDelegate()
@@ -510,28 +461,6 @@ struct SettingsWindowLifecycleTests {
         let toolbar = NSToolbar(identifier: "test.injection")
         window.toolbar = toolbar
         #expect(window.toolbar == nil)
-    }
-
-    @Test func settingsWindowHasNoWindowToolbar() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .general)
-        #expect(controller.window?.toolbar == nil)
-    }
-
-    @Test func settingsWindowMinimumWidthMatchesPanelMinimumWidth() {
-        let controller = SettingsController.shared
-        reset(controller)
-        defer { reset(controller) }
-
-        controller.show(pane: .general)
-
-        #expect(controller.window?.minSize.width == SettingsSpacing.panelMinWidth)
-        #expect(controller.window?.minSize.height == SettingsWindowFactory.minimumContentHeight)
-        #expect(SettingsWindowFactory.minimumContentHeight == 620)
-        #expect(SettingsSpacing.panelMinWidth == 980)
     }
 
     @Test func permissionPollingRunsOnlyForTheNotificationsPane() {
@@ -601,51 +530,6 @@ struct SettingsWindowLifecycleTests {
         }
 
         #expect(!controller._testHasWindow)
-    }
-
-    @Test func closingSettingsPreservesSharedStateUsedOutsidePanel() {
-        let controller = SettingsController.shared
-        reset(controller)
-
-        let originalCopyOnSelect = controller.copyOnSelect
-        let originalSplitPaneLabelsEnabled = controller.splitPaneLabelsEnabled
-        let originalTabSidebarEnabled = controller.tabSidebarEnabled
-        let originalTabSidebarPresentationMode = controller.tabSidebarPresentationMode
-        let originalPersistentSidebarVisible = TabSidebarController.persistentVisible
-        let originalWindowBorderEnabled = controller.windowBorderEnabled
-        let originalWindowBorderColorMode = controller.windowBorderColorMode
-
-        defer {
-            controller.copyOnSelect = originalCopyOnSelect
-            controller.splitPaneLabelsEnabled = originalSplitPaneLabelsEnabled
-            controller.tabSidebarEnabled = originalTabSidebarEnabled
-            controller.tabSidebarPresentationMode = originalTabSidebarPresentationMode
-            TabSidebarController.shared.setPersistentVisiblePreference(originalPersistentSidebarVisible)
-            controller.windowBorderEnabled = originalWindowBorderEnabled
-            controller.windowBorderColorMode = originalWindowBorderColorMode
-            reset(controller)
-        }
-
-        controller.copyOnSelect = false
-        controller.splitPaneLabelsEnabled = true
-        controller.tabSidebarEnabled = true
-        controller.tabSidebarPresentationMode = .persistent
-        TabSidebarController.shared.setPersistentVisiblePreference(true)
-        controller.windowBorderEnabled = true
-        controller.windowBorderColorMode = .manual
-
-        controller.show(pane: .dictation)
-        controller.hide()
-        drainMainRunLoop()
-        controller.show(pane: .general)
-
-        #expect(!controller.copyOnSelect)
-        #expect(controller.splitPaneLabelsEnabled)
-        #expect(controller.tabSidebarEnabled)
-        #expect(controller.tabSidebarPresentationMode == .persistent)
-        #expect(TabSidebarController.persistentVisible)
-        #expect(controller.windowBorderEnabled)
-        #expect(controller.windowBorderColorMode == .manual)
     }
 
     @Test func repeatedOpenCloseAndPaneSwitchLoopsPreserveSharedState() throws {

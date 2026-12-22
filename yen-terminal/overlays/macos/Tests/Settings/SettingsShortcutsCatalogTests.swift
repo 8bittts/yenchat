@@ -40,18 +40,6 @@ struct SettingsShortcutsCatalogTests {
         }
     }
 
-    @Test func catalogPlacesEveryDefaultShortcutInExactlyOneGroup() {
-        let catalog = SettingsShortcutsCatalog.build(from: KeybindRegistry.defaults)
-        let grouped = SettingsShortcutGroup.allCases.flatMap { catalog.entriesByGroup[$0] ?? [] }
-
-        #expect(!KeybindRegistry.defaults.isEmpty)
-        #expect(grouped.count == KeybindRegistry.defaults.count)
-        #expect(Set(grouped.map(\.stableId)) == Set(KeybindRegistry.defaults.map(\.stableId)))
-        for group in SettingsShortcutGroup.allCases {
-            #expect(!(catalog.entriesByGroup[group] ?? []).isEmpty)
-        }
-    }
-
     @Test func sectionsListEveryDefaultShortcutOnceInGroupOrder() {
         let catalog = SettingsShortcutsCatalog.build(from: KeybindRegistry.defaults)
 

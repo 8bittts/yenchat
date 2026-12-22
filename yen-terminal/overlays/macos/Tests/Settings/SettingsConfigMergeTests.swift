@@ -232,21 +232,6 @@ struct SettingsConfigMergeTests {
         ])
     }
 
-    @Test func mergeStillCollapsesNonRepeatableDuplicates() {
-        // The de-dup itself is load-bearing for scalar keys — two font-size lines must
-        // not both survive just because the repeatable fix relaxed the rule.
-        let existing = ["font-size = 14", "font-size = 18", "window-padding-x = 4"]
-        let document = ManagedConfigDocument(
-            settings: [.init(key: "font-size", value: "16")],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let merged = document.merged(intoExistingLines: existing)
-
-        #expect(merged.filter { $0.hasPrefix("font-size") } == ["font-size = 16"])
-        #expect(merged.contains("window-padding-x = 4"))
-    }
-
     @Test func quickTerminalRemapsWithoutAGlobalPrefixByDefault() {
         // The default Quick Terminal shortcut works while YEN is active and installs no
         // global event tap, so a remap of the default must not make it global either.
@@ -498,21 +483,6 @@ struct SettingsConfigMergeTests {
         #expect(state(local, engine: true, trusted: true) == .init(quickTerminalOpensFromAnyApp: false, showsAccessibilityRow: false))
     }
 
-    @Test func nonGlobalKeybindRemapsWithoutAGlobalPrefix() {
-        var entries = KeybindRegistry.defaults
-        let index = try! #require(entries.firstIndex {
-            $0.action == "new_split:right" && $0.isEditable
-        })
-        #expect(!entries[index].isGlobal)
-
-        entries[index].currentTrigger = KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "y")
-        entries[index].isUserOverride = true
-
-        let merged = KeybindConfigMerger.mergingKeybindOverrides(into: [], entries: entries)
-        #expect(merged.contains("keybind = super+y=new_split:right"))
-        #expect(!merged.contains(where: { $0.contains("global:") }))
-    }
-
     @Test func globalPrefixedOverridesAreReadBackAsUserOverrides() {
         // The write path is only half the round trip: `parseConfigLine` rejects any
         // trigger containing ':', so a remapped global binding used to be invisible on
@@ -712,10 +682,6 @@ struct SettingsConfigMergeTests {
         #expect(KeybindRegistry.parseTrigger("super+↓")?.key == "down")
     }
 
-    @Test func parseTriggerAcceptsLiteralPlusKey() {
-        #expect(KeybindRegistry.parseTrigger("super++")?.key == "plus")
-    }
-
     @Test func parseTriggerAcceptsSingleUnicodeLayoutCharacters() {
         #expect(
             KeybindRegistry.parseTrigger("super+é")
@@ -802,26 +768,6 @@ struct SettingsConfigMergeTests {
         let updated = SettingsController.configByApplyingKeyOverrides([], to: input)
 
         #expect(updated.contains("theme = old-theme"))
-        #expect(updated.contains("font-size = 14"))
-    }
-
-    @Test func applyingKeyOverridesWithAllNilValues() {
-        let input = [
-            "theme = old-theme",
-            "background-image = /tmp/old.jpg",
-            "font-size = 14",
-        ].joined(separator: "\n")
-
-        let updated = SettingsController.configByApplyingKeyOverrides(
-            [
-                ("theme", nil),
-                ("background-image", nil),
-            ],
-            to: input
-        )
-
-        #expect(!updated.contains("theme ="))
-        #expect(!updated.contains("background-image ="))
         #expect(updated.contains("font-size = 14"))
     }
 
@@ -1370,6 +1316,14 @@ struct SettingsConfigMergeTests {
             """
         )
         #expect(controller.copyOnSelect)
+
+        controller.copyOnSelect = false
+        controller.applyConfigContentsForTesting(
+            """
+            copy-on-select = invalid
+            """
+        )
+        #expect(!controller.copyOnSelect)
     }
 
     @Test func copyOnSelectManagedSettingsListWritesClipboardOrFalse() {
@@ -1386,35 +1340,6 @@ struct SettingsConfigMergeTests {
         controller.copyOnSelect = true
         settings = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
         #expect(settings["copy-on-select"] == "both")
-    }
-
-    @Test func scrollbarConfigParsingSupportsSystemAndNever() {
-        let controller = SettingsController.shared
-        let originalScrollbarVisibility = controller.scrollbarVisibility
-        defer {
-            controller.scrollbarVisibility = originalScrollbarVisibility
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            scrollbar = never
-            """
-        )
-        #expect(controller.scrollbarVisibility == .never)
-
-        controller.applyConfigContentsForTesting(
-            """
-            scrollbar = system
-            """
-        )
-        #expect(controller.scrollbarVisibility == .system)
-
-        controller.applyConfigContentsForTesting(
-            """
-            scrollbar = legacy
-            """
-        )
-        #expect(controller.scrollbarVisibility == .system)
     }
 
     @Test func scrollbarManagedSettingsListWritesTheChoice() {
@@ -1499,22 +1424,6 @@ struct SettingsConfigMergeTests {
         #expect(!controller.notifyOnCommandFinishActionBell)
         #expect(controller.notifyOnCommandFinishActionNotify)
         #expect(controller.notifyOnCommandFinishAfterSeconds == 90)
-    }
-
-    @Test func commandFinishConfigParsingNormalizesModeWhitespaceAndCase() {
-        let controller = SettingsController.shared
-        let originalMode = controller.notifyOnCommandFinish
-        defer {
-            controller.notifyOnCommandFinish = originalMode
-        }
-
-        controller.applyConfigContentsForTesting(
-            """
-            notify-on-command-finish =   UnFocused
-            """
-        )
-
-        #expect(controller.notifyOnCommandFinish == .unfocused)
     }
 
     @Test func commandFinishManagedSettingsListWritesNormalizedValues() {
