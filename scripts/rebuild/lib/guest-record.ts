@@ -2,10 +2,8 @@
 // written: a run without the names, or a guest that does not say its own, ends
 // before there is a record, and a record that holds one stays in scratch.
 
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { machinePrivacyContext } from "../../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "../17-guest-evaluation";
+import { forbidFromArgs, refusePrivate } from "../17-guest-evaluation";
 import { writeChecked } from "./checked-write";
 
 /** The guest host's user and name, which a run needs from the command line. */
@@ -33,15 +31,6 @@ export function writeGuestRecord(
 	names: string[],
 	scratch: string,
 ): void {
-	const findings = privateTokenFindings(text, {
-		privacy: machinePrivacyContext(),
-		forbid: names,
-	});
-	if (findings.length > 0) {
-		writeFileSync(join(scratch, "rejected.json"), text);
-		throw new Error(
-			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
+	refusePrivate(text, names, join(scratch, "rejected.json"));
 	writeChecked(path, text);
 }
