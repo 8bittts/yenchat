@@ -279,9 +279,6 @@ class NonNativeFullscreen: FullscreenBase, FullscreenStyle {
 
         // Restore our saved state
         window.styleMask = savedState.styleMask
-        window.setFrame(
-            YENGeometryClamp.reachable(window.frameRect(forContentRect: savedState.contentFrame)),
-            display: true)
 
         // Removing the "titled" style also derefs all our accessory view controllers
         // so we need to restore those.
@@ -300,6 +297,9 @@ class NonNativeFullscreen: FullscreenBase, FullscreenStyle {
         // Removing "titled" also clears our toolbar
         window.toolbar = savedState.toolbar
         window.toolbarStyle = savedState.toolbarStyle
+
+        // The accessories and the toolbar change the frame, so it comes after them.
+        window.setFrame(YENGeometryClamp.reachable(savedState.frame), display: true)
 
         // If the window was previously in a tab group that isn't empty now,
         // we re-add it. We have to do this because our process of doing non-native
@@ -418,7 +418,7 @@ class NonNativeFullscreen: FullscreenBase, FullscreenStyle {
         let screenID: UInt32?
         let tabGroup: NSWindowTabGroup?
         let tabGroupIndex: Int?
-        let contentFrame: NSRect
+        let frame: NSRect
         let styleMask: NSWindow.StyleMask
         let toolbar: NSToolbar?
         let toolbarStyle: NSWindow.ToolbarStyle
@@ -427,12 +427,12 @@ class NonNativeFullscreen: FullscreenBase, FullscreenStyle {
         let menu: Bool
 
         init?(_ window: NSWindow) {
-            guard let contentView = window.contentView else { return nil }
+            guard window.contentView != nil else { return nil }
 
             self.screenID = window.screen?.displayID
             self.tabGroup = window.tabGroup
             self.tabGroupIndex = window.tabGroup?.windows.firstIndex(of: window)
-            self.contentFrame = window.convertToScreen(contentView.frame)
+            self.frame = window.frame
             self.styleMask = window.styleMask
             self.toolbar = window.toolbar
             self.toolbarStyle = window.toolbarStyle
