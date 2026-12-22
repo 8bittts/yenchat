@@ -384,6 +384,17 @@ const lineOf = (label: string) =>
 	`uuid=$(awk '$1=="${label}"{print $2}' "${SE_DIR}/sessions.txt"); shell=$(awk '$1=="${label}"{print $3}' "${SE_DIR}/sessions.txt"); daemon=$(awk '$1=="${label}"{print $4}' "${SE_DIR}/sessions.txt")
 test -n "$uuid" && test -n "$shell" && test -n "$daemon"`;
 
+/** Wait until an ending session has lost its daemon and its socket, for at most 20 s; one that goes on takes the whole wait. */
+export function endedScript(label: string): string {
+	need(LABEL.test(label), "label");
+	return `set -e
+${lineOf(label)}
+i=0
+while { kill -0 "$daemon" 2> /dev/null || [ -S "$HOME/${ZMX_STATE}/$uuid" ]; } && [ $i -lt 80 ]; do sleep 0.25; i=$((i+1)); done
+echo "marker=se-ended-${label}"
+`;
+}
+
 /** A check that the recorded shell still is a zsh that ran the fragment. */
 const IS_SHELL = `is_shell() { case "$(ps -o comm= -p "$1" 2> /dev/null)" in -*zsh|*/zsh|zsh) test -f "${SE_DIR}/p/$1/set.txt" ;; *) return 1 ;; esac; }`;
 
@@ -439,7 +450,7 @@ echo "marker=se-ask-${tag}"
  * of the socket and of the records beside it. Each marker starts with the
  * session's label.
  */
-export function sampleSessionsScript(tag: string, ask = true): string {
+export function sampleSessionsScript(tag: string): string {
 	need(LABEL.test(tag), "tag");
 	return `set -e
 ${IS_SHELL}
@@ -474,7 +485,7 @@ while read -r label uuid shell daemon; do
   echo "$label.owner_pid=$(sed -n 3p "$Z/$uuid.owner" 2> /dev/null | grep -Ex '[0-9]+' || echo none)"
   echo "$label.tty_path=$(cat "$Z/$uuid.tty" 2> /dev/null | grep -Ex '/dev/tty[a-z0-9]+' || echo none)"
   A="${SE_DIR}/p/$shell/answers.txt"
-  if ${ask ? 'is_shell "$shell"' : "false"}; then
+  if is_shell "$shell"; then
     n0=$( [ -f "$A" ] && wc -l < "$A" || echo 0 )
     kill -USR1 "$shell"
     i=0
@@ -574,19 +585,17 @@ export function watchScript(
 	tag: string,
 	seconds: number,
 	mode: WatchMode,
-	at = 1,
 ): string {
 	need(LABEL.test(tag), "tag");
 	need(
 		Number.isInteger(seconds) && seconds > 0 && seconds <= 900,
 		"watch length",
 	);
-	need(Number.isInteger(at) && at >= 1 && at <= 20, "client count");
 	return `set -e
 ${IN_PLACE}
 app=$(cat "${SV_DIR}/app-pid.txt")
 ${mode === "kill" ? `test "$(ps -o comm= -p "$app")" = "${APP_EXECUTABLE}"` : ":"}
-perl "${SE_DIR}/watch.pl" "${SE_DIR}/sessions.txt" "$app" "$(cat "${SV_DIR}/t0.txt")" ${seconds} ${mode === "kill" ? "0.02" : "0.5"} ${mode} ${at} > "${SE_DIR}/watch-${tag}.txt"
+perl "${SE_DIR}/watch.pl" "${SE_DIR}/sessions.txt" "$app" "$(cat "${SV_DIR}/t0.txt")" ${seconds} ${mode === "kill" ? "0.02" : "0.5"} ${mode} 1 > "${SE_DIR}/watch-${tag}.txt"
 awk '{ printf "w_%d=%s\\n", NR, $0 } END { printf "w_count=%d\\n", NR }' "${SE_DIR}/watch-${tag}.txt"
 echo "marker=se-watch-${tag}"
 `;
@@ -774,11 +783,6 @@ echo "marker=se-repair-${label}"
 export const OPS_ACTIONS = ["new_split:right", "new_tab", "undo"] as const;
 export type OpsAction = (typeof OPS_ACTIONS)[number];
 
-/**
- * Write the AppleScript a pane runs to ask the app for one action on a pane,
- * named by its UUID: a split or a tab made from that pane, as Command-D and
- * Command-T do, or undo, which then returns the app's panes.
- */
 /** The step name of a kill: the marker `killSessionScript` prints for it. */
 export function killStep(stage: string, label: string): string {
 	need(LABEL.test(stage), "stage");
@@ -803,6 +807,11 @@ export function actionStep(name: string): string {
 	return `se-action-${name}`;
 }
 
+/**
+ * Write the AppleScript a pane runs to ask the app for one action on a pane,
+ * named by its UUID: a split or a tab made from that pane, as Command-D and
+ * Command-T do, or undo, which then returns the app's panes.
+ */
 export function actionFileScript(
 	name: string,
 	from: string,

@@ -690,7 +690,7 @@ class SimulatedClone implements Steps {
 		};
 	}
 
-	pause(): void {
+	waitEnded(): void {
 		this.advance(4);
 	}
 

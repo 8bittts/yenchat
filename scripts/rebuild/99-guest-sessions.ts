@@ -57,6 +57,7 @@ import {
 	closeFileScript,
 	collectSessionsScript,
 	copiesScript,
+	endedScript,
 	ephemeralScript,
 	type Fault,
 	fakeHomeScript,
@@ -225,8 +226,8 @@ class CaseRun implements Steps {
 		this.g("sessions", sessionsScript(on));
 	}
 
-	pause(): void {
-		this.g("se-pause", `sleep 4\necho "marker=se-pause"\n`);
+	waitEnded(label: string): void {
+		this.g(`se-ended-${label}`, endedScript(label));
 	}
 
 	backup(): void {

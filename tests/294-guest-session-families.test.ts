@@ -55,7 +55,6 @@ import {
 } from "../scripts/rebuild/lib/guest-sessions-parse";
 import {
 	AWAITING,
-	CODED,
 	KILLED_CAUSE,
 	LONG_HOME,
 	LOOPBACK_FACTS,
@@ -649,7 +648,9 @@ describe("runs awaiting their first record", () => {
 		for (const f of some) put(f.path, f.text);
 		put(SESSIONS_ROWS, caseRows(some, []));
 		const all = texts.size;
-		const listed = checkCases(root, [], [], { [OPS]: CODED });
+		const listed = checkCases(root, [], [], {
+			[OPS]: "waits for its first guest run",
+		});
 		expect(listed.errors).toEqual([]);
 		expect(listed.receipt).toContain(`records=${all - 1} of ${all} awaiting=1`);
 		expect(checkCases(root, [], [], {}).errors).toEqual([

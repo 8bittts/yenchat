@@ -165,7 +165,7 @@ class Replay implements Steps {
 	ephemeral(): void {
 		// The explicit command's fact reads its one observation.
 	}
-	pause(): void {
+	waitEnded(): void {
 		// No observation.
 	}
 	backup(): void {

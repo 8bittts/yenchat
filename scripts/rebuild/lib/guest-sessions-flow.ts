@@ -44,7 +44,8 @@ export interface Steps {
 	watch(stage: string, seconds: number, mode: WatchMode): boolean;
 	fault(label: string, fault: Fault): void;
 	ephemeral(stage: "open" | "live" | "gone", control?: boolean): void;
-	pause(): void;
+	/** Wait until pane `label`'s session has ended, or as long as an ending may take. */
+	waitEnded(label: string): void;
 	backup(): void;
 	repair(label: string): void;
 	/** Ask the app, from pane `from`, for a split or a tab made from it, and find the new shell as `label`. */
@@ -116,7 +117,7 @@ const contractsFlow: Flow = (run, plan) => {
 	run.look("open");
 	run.ephemeral("live");
 	if (!plan.control) run.ask("b", "exit", "end");
-	run.pause();
+	run.waitEnded("b");
 	run.look("ended");
 	run.fault("a", "aged-records");
 	run.fault("b", "aged-records");
@@ -126,15 +127,15 @@ const contractsFlow: Flow = (run, plan) => {
 	run.ephemeral("gone");
 };
 
+/** The relaunch family's own control, which breaks pane `c` while no app runs. */
+const relaunchControl = (plan: SessionPlan) =>
+	plan.control && plan.family === "relaunch";
+
 /**
  * Ask every pane for its folder, its full-screen program's replies and the
  * text its daemon holds. After a relaunch the killed session's shell is gone,
  * so its pane is found as the fresh shell in its folder instead.
  */
-/** The relaunch family's own control, which breaks pane `c` while no app runs. */
-const relaunchControl = (plan: SessionPlan) =>
-	plan.control && plan.family === "relaunch";
-
 const askAll = (run: Steps, plan: SessionPlan, stage: string) => {
 	for (const p of plan.panes) {
 		if (stage !== "t0" && p.label === plan.killed) {

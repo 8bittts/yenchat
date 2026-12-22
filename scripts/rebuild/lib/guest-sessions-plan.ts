@@ -623,8 +623,6 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
  * may be listed, and the list is empty when the slice that added the runs
  * closes.
  */
-export const CODED =
-	"coded and tested in the desk slice; waits for its first guest run";
 export const AWAITING: Record<string, string> = {};
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */

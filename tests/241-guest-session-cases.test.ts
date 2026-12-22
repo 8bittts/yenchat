@@ -16,6 +16,7 @@ import {
 	backupRecordsScript,
 	collectSessionsScript,
 	ENV_PL,
+	endedScript,
 	ephemeralScript,
 	FAULTS,
 	faultScript,
@@ -1347,6 +1348,7 @@ describe("the guest scripts", () => {
 		home: sessionHomeScript(["window-save-state = never"], { interval: 10 }),
 		launch: launchSessionsScript(1, "a", { YEN_SE_MARK: "inherited" }),
 		open: openPaneScript("a", true),
+		ended: endedScript("a"),
 		sample: sampleSessionsScript("t0"),
 		watch: watchScript("t1", 10, "kill"),
 		history: historyScript("a", "t0"),
@@ -1373,6 +1375,39 @@ describe("the guest scripts", () => {
 	test("parse as sh, and the fragment as zsh", () => {
 		for (const text of Object.values(scripts)) parses("/bin/sh", ["-n"], text);
 		parses("/bin/zsh", ["-n"], sessionsRcFragment());
+	});
+
+	/** The wait run here on a folder of its own, with its limit cut to 2 turns. */
+	const runHere = (text: string, dir: string) =>
+		spawnSync("/bin/sh", ["-s"], {
+			input: text.replaceAll(SE_DIR, dir).replaceAll(" -lt 80 ]", " -lt 2 ]"),
+			encoding: "utf8",
+			env: { HOME: dir, NODE_ENV: "test", PATH: "/usr/bin:/bin" },
+			timeout: 20_000,
+		});
+
+	test("the wait for an ended session goes on while its daemon or its socket is there, and no longer than its limit", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-241-"));
+		const state = join(dir, ".local/state/yen/zmx");
+		mkdirSync(state, { recursive: true });
+		const gone = spawnSync("/usr/bin/true").pid;
+		const script = endedScript("b");
+		expect(script).toContain(" -lt 80 ]");
+		const turns = (daemon: number) => {
+			writeFileSync(join(dir, "sessions.txt"), `b ${UUID} 1 ${daemon}\n`);
+			const r = runHere(`${script}echo "turns=$i"\n`, dir);
+			expect(r.stdout).toContain("marker=se-ended-b\n");
+			return r.stdout.match(/turns=(\d+)/)?.[1];
+		};
+		expect(turns(gone)).toBe("0");
+		expect(turns(process.pid)).toBe("2");
+		const socket = Bun.listen({
+			unix: join(state, UUID),
+			socket: { data: () => undefined },
+		});
+		expect(turns(gone)).toBe("2");
+		socket.stop(true);
+		rmSync(dir, { recursive: true, force: true });
 	});
 
 	// macOS names the daemon's process `-/…/zmx-<hex>`, as for a login shell.
@@ -1419,7 +1454,7 @@ describe("the guest scripts", () => {
 			() => faultScript("a", "other" as "aged-records"),
 			() => watchScript(bad, 1, "watch"),
 			() => watchScript("a", 901, "watch"),
-			() => watchScript("a", 1, "watch", 0),
+			() => endedScript(bad),
 			() => historyScript(bad, "t0"),
 			() => historyScript("a", bad),
 			() => splitFileScript(bad, UUID, "right"),
