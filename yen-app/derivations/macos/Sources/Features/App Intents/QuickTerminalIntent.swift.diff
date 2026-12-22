@@ -11,3 +11,20 @@
 @@ -20 +17 @@
 -            throw GhosttyIntentError.appUnavailable
 +            throw YENIntentError.appUnavailable
+@@ -30 +27,8 @@
+-        // Grab all our terminals
++        return .result(value: await Self.entities(
++            of: c.surfaceTree.root?.leaves() ?? [],
++            wasInitialized: wasInitialized
++        ))
++    }
++
++    @MainActor
++    static func entities(of views: [YEN.SurfaceView], wasInitialized: Bool) async -> [TerminalEntity] {
+@@ -32 +36 @@
+-        for view in c.surfaceTree.root?.leaves() ?? [] {
++        for view in views {
+@@ -39,2 +43 @@
+-
+-        return .result(value: terminals)
++        return terminals

@@ -121,6 +121,34 @@ struct IntentPermissionTests {
         }
     }
 
+    /// The Quick Terminal can hold panes from before the shortcut ran, open or restored.
+    @Test(arguments: [true, false])
+    func theQuickTerminalIntentWithoutReadPermissionGivesOnlyTheTitle(wasInitialized: Bool) async throws {
+        try await withTerminal(policy: "ask") { surface in
+            let entity = try #require(
+                await QuickTerminalIntent.entities(of: [surface], wasInitialized: wasInitialized).first
+            )
+            #expect(entity.id == surface.id)
+            #expect(entity.title == "secret-title")
+            #expect(entity.workingDirectory == nil)
+            #expect(entity.pid == nil)
+            #expect(entity.tty == nil)
+            #expect(entity.screenshot == nil)
+        }
+    }
+
+    @Test(arguments: [("allow", false), ("ask", true)])
+    func theQuickTerminalIntentWithReadPermissionGivesTheDetails(policy: String, readAllowed: Bool) async throws {
+        try await withTerminal(policy: policy, readAllowed: readAllowed) { surface in
+            let entity = try #require(
+                await QuickTerminalIntent.entities(of: [surface], wasInitialized: true).first
+            )
+            #expect(entity.title == "secret-title")
+            #expect(entity.workingDirectory == "/secret-folder")
+            #expect(entity.screenshot != nil)
+        }
+    }
+
     @Test func detailsReadAfterPermissionComeFromTheTerminal() async throws {
         try await withTerminal(policy: "ask") { surface in
             let resolved = try await TerminalEntity.defaultQuery.entities(for: [surface.id]).first

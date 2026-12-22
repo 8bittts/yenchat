@@ -24,16 +24,22 @@ struct QuickTerminalIntent: AppIntent {
 
         c.animateIn()
 
-        // Grab all our terminals
+        return .result(value: await Self.entities(
+            of: c.surfaceTree.root?.leaves() ?? [],
+            wasInitialized: wasInitialized
+        ))
+    }
+
+    @MainActor
+    static func entities(of views: [YEN.SurfaceView], wasInitialized: Bool) async -> [TerminalEntity] {
         var terminals: [TerminalEntity] = []
-        for view in c.surfaceTree.root?.leaves() ?? [] {
+        for view in views {
             if wasInitialized {
                 terminals.append(TerminalEntity(view))
             } else {
                 terminals.append(await TerminalEntity(view: view))
             }
         }
-
-        return .result(value: terminals)
+        return terminals
     }
 }
