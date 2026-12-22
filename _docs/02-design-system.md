@@ -87,6 +87,7 @@ An unresolvable theme name is rewritten to `YEN`.
 - Removing a theme from the manifest is safe for configs that name it only because of that repair; keep both in the same release.
 - Chrome beside the terminal reads `TerminalChromeAppearance`, which republishes the app-level config background.
   Never re-derive a chrome color from the catalog by theme name.
+  Chrome that draws that background takes its light or dark text from it with `ColorScheme(on:)`, because the window can have the other appearance, and paints no system window color on it.
 
 The `YEN` theme keeps `cursor-color` and `selection-background` at `#ff5100` with `cursor-text` and `selection-foreground` at `#1e2029`, which keeps the brand accent readable at WCAG AA in full-screen TUIs.
 The clean-checkout contrast test covers every tracked custom theme, and the bundler validates the curated catalog; the other upstream themes keep their own colors.

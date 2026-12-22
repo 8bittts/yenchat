@@ -261,7 +261,6 @@ struct PaneActivityIcon: View {
                     .font(YENTypography.caption.weight(.semibold))
                     .foregroundStyle(style.tint)
                     .frame(width: 20, height: 16)
-                    .background(Color(nsColor: .windowBackgroundColor), in: badge)
                     .overlay {
                         badge.strokeBorder(style.tint.opacity(0.45))
                     }

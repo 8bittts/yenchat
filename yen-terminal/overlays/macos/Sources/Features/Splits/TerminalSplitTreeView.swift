@@ -528,6 +528,7 @@ private struct SplitPaneLabelView: View {
                     yen.config.unfocusedSplitFill.opacity(yen.config.unfocusedSplitOpacity)
                 }
             }
+            .environment(\.colorScheme, ColorScheme(on: Color(nsColor: baseBackgroundColor)))
         }
         .task(id: worktreeWatchDirectory) { [worktreeWatchDirectory] in
             await worktreeLabels.watch(workingDirectory: worktreeWatchDirectory)
