@@ -504,6 +504,114 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 - After a run was killed, delete the clone it left on the guest's host, because the next run refuses a clone that exists.
 - When `se-cli-contracts` and its control have records, remove both from `AWAITING` in `lib/guest-sessions-plan.ts`, or `tests/320` fails.
 
+### One sitting at the guest's screen
+
+These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
+Allow about 50 minutes, in this order, because later steps use what the earlier ones left.
+
+Prepare the guest from a shell on this Mac, with the [signed copy](#signed-copy) and a verify copy of the same commit:
+
+```bash
+lima() { ssh <target> /opt/homebrew/bin/limactl "$@"; }
+lima clone --tty=false yen-ref-base yen-sitting
+lima start --tty=false --timeout 2m yen-sitting
+lima shell --workdir / yen-sitting /usr/bin/tar -xpf - -C /Applications < <dir>/YEN-signed.tar
+COPYFILE_DISABLE=1 tar -cf - -C <folder of the copy> YENVerify.app | lima shell --workdir / yen-sitting /usr/bin/tar -xpf - -C /Applications
+```
+
+If `start` times out, run `18-guest-setup.ts --ssh <target> --instance yen-sitting --kickstart`.
+The guest's window is on the second Mac's screen.
+Its password is in the file `password` in the guest's home folder; read it there, and never copy it to another Mac.
+Write "pass" or what you saw beside each number.
+A step that shows something else is a finding: take a picture of the guest's window, and do not repair the guest before the next step.
+
+**1. Setup Assistant (3 minutes).**
+
+- Do: choose Set Up Later for the Apple Account, then the least choice on each pane until the desktop shows.
+- See: the desktop with the Dock, and no Setup Assistant window.
+
+**2. First launch (4 minutes).**
+
+- Do: open YEN from Applications, and wait 30 seconds.
+- See: one window with a prompt that takes typing, and no dialog from macOS: no Accessibility, notification or developer tools prompt.
+- Do: type `ls ~/Documents` and choose Don't Allow in the prompt.
+- See: the prompt names YEN, `ls` prints `Operation not permitted`, and the pane still takes typing.
+- Do: turn on Documents for YEN in System Settings > Privacy & Security > Files & Folders, let macOS quit YEN if it asks, open YEN again, and type `ls ~/Documents`.
+- See: no prompt and no error.
+
+**3. Links in the terminal (4 minutes).**
+
+- Do: type `echo https://example.com`, hold Command, move the pointer over the address, and click it.
+- See: an underline and a hand while Command is down, then the page in Safari; a click without Command opens nothing.
+- Do: type `printf '\e]8;;https://example.com\e\\good\e]8;;\e\\ \e]8;;file:///bin/ls\e\\bad\e]8;;\e\\\n'`, then Command-click each word.
+- See: "good" opens Safari; "bad" shows "YEN Blocked This Link" and starts nothing.
+
+**4. Hosts, once (2 minutes).**
+
+- Do: press Command + Shift + P, type `hosts`, and choose "Hosts: Show Sessions on Your Other Macs".
+- See: the row "Hosts: Tailscale Is Not Installed" and the step to take; no prompt, no error and no wait longer than a few seconds.
+- Do: press Escape and type in the pane.
+- See: the pane takes typing.
+
+**5. Dictation with a real voice (10 minutes).**
+
+- Do: hold Option + Space in a pane before you turn Dictation on.
+- See: no overlay, no prompt and no Dictation item in the menu bar.
+- Do: turn on Settings > Dictation > Dictation, then give each of the 3 permissions from its row.
+- See: one macOS prompt for each of Microphone and Speech Recognition, System Settings for Accessibility, and 3 rows that turn to Allowed.
+- Do: click in a pane, hold Option + Space, say "the quick brown fox", and release.
+- See: `Listening…` with a wave that follows your voice, then `Processing…`, then the words once at the prompt, not run as a command.
+- Do: say another sentence into a new TextEdit document.
+- See: the words once at the cursor.
+- Do: turn Dictation off, and hold Option + Space again.
+- See: no overlay, and the menu bar item is gone.
+- If the guest has no microphone, the Microphone list shows only System Default and the wave stays flat.
+  Then record the 2 spoken sentences as not tested here, and run the [live matrix](09-quality.md#matrix-cases-fill-in-observed--verdict) on a Mac with a microphone.
+
+**6. The Keychain decoy (6 minutes).**
+
+- Do: quit YEN, open the guest's Terminal, and plant an item under the name YEN uses:
+
+  ```bash
+  security add-generic-password -s com.yenchat.yen.token-usage -a cursor-plan -w decoy
+  ```
+
+- Do: open YENVerify, turn on Settings > General > Experimental > Show Token Usage, open the token menu, choose the link button, type `not-a-key`, and choose Connect.
+- See: "Cursor rejected the key. Check it and reconnect.", and no Keychain prompt.
+- Do: in Terminal, run `security find-generic-password -s com.yenchat.yen.token-usage -a cursor-plan -w`.
+- See: `decoy`, so the verify copy left the release app's item alone.
+- Do: quit YENVerify, run `defaults write com.yenchat.yen com.yenchat.yen.tokenUsage.cursorPlan -bool true`, open YEN, and turn on Show Token Usage.
+- See: macOS asks whether YEN may use the item, which proves that the decoy would have shown a read; choose Deny, and YEN keeps running.
+
+**7. Sleep and wake (6 minutes).**
+
+- Do: in Terminal, run `launchctl bootout gui/$(id -u)/yen.rebuild.caffeinate`, because it keeps the display awake.
+- Do: in a YEN pane, run `while :; do date; sleep 5; done`, open a second tab, and choose Apple menu > Sleep.
+- Do: wait 2 minutes, wake the guest with a key, and give the password.
+- See: both tabs where they were, the first one printing new times, the second one taking typing, and no dialog and no blank or torn window.
+- If the guest does not sleep, lock the screen with Control + Command + Q, wait, and unlock; then record sleep as not tested here.
+
+**8. A second account (10 minutes).**
+
+- Do: in the first account, copy the word `first` from a YEN pane, and leave YEN open with a session running.
+- Do: add a standard account in System Settings > Users & Groups, switch to it with the first one still signed in, finish its Setup Assistant, and open YEN.
+- See: a new window with a prompt in the second account's own home, and no prompt or error about a file of the first account.
+- Do: press Command + V in the pane.
+- See: nothing from the first account.
+- Do: type `yen sessions list`.
+- See: only the second account's sessions.
+- Do: turn on Dictation and read its permission rows.
+- See: Microphone and Speech Recognition not allowed yet; write down what Accessibility shows, because macOS keeps that grant for the whole Mac.
+- Do: switch back to the first account.
+- See: its window and its running session as you left them.
+
+Delete the guest when the notes are complete:
+
+```bash
+lima stop yen-sitting
+lima delete --tty=false --force yen-sitting
+```
+
 ### Config and CLI parity in the guest
 
 `98` gives 2 apps the same commands, config files and preferences in one clone, and compares exit statuses, output digests, state files and crash records.

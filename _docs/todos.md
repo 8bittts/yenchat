@@ -58,7 +58,7 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 
 `2.000` ships without the IDE features, and their code is removed on the rebuild branch. [Decisions](00-foundation.md#decisions)
 
-- [ ] `build` Remove the `yen ide` facts from the guest harness: `17-guest-evaluation.ts`, `guest-cli.ts`, `guest-cli-check.ts`, `guest-sessions-plan.ts`, `guest-sessions-parse.ts`, `guest-pane-contracts.ts` and `isolation-data.ts`.
+- [ ] `build` Remove the `yen ide` commands from `guest-cli.ts` and `guest-cli-check.ts`, which goes with the decision whether the 1.313 comparison of `98` stays, because its records name those commands.
 - [ ] `operator` Propose wording for each tagline a removal makes inaccurate, and change one only after the operator's pick. The README line is picked and changed.
 
 #### 2.000 trim
@@ -125,7 +125,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `signed` Run it with the notarized archive and its real Sparkle signature on a feed that only the guest reaches, then a fresh install with no checkout, developer tools or development `PATH`, and an update from an install older than the upgrade floor.
 - [ ] `signed` Confirm in the running app each update state, one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
-- [ ] `operator` **One sitting at the guest's screen**, from a written checklist: Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
+- [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
 - [ ] `operator` **Decide the release.** The operator starts it by typing `/update-yen`; stop on a skipped step, an empty receipt or an unexplained warning.
   Keep the previous signed artifact available, because a bad release is replaced by shipping the last good code with a higher build number.
   Halt the rollout on data loss, permission drift or a regression against the `1.313` measurements that the operator has not accepted.
