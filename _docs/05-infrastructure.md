@@ -298,7 +298,7 @@ Before shipping, open the DMG on Retina and non-Retina displays, check both labe
 Judge it by `RAN|verifier|` versus `SKIP|verifier|`, never by the exit code; a clean pass on a clean tree advances the stamp.
 It verifies absolute-path launch, `new window`, `new tab`, `split`, `YEN_SURFACE_ID` against the AppleScript terminal `id`, working directories, counts, and the `perform action` allowlist.
 `--keep-open` leaves the split scenario up for the physical `Cmd + Option + 2` check; scripted keys and computer-use input cannot reach the app-wide layout-shortcut monitor.
-The verifier refuses to run while another YEN process holds an older config.
+The verifier refuses to run while the app it checks is already running, because that process holds an older config.
 
 #### Validating the local build without quitting your own YEN.app
 
@@ -319,7 +319,8 @@ The builder checks for a running `yenverify` and for processes using the destina
 Wait for the session that owns the running copy.
 When two sessions verify at once, give each its own folder with `YEN_VERIFY_DIR`: the grant follows the identifier and Team ID, not the path, while one shared path lets a later build replace an earlier session's copy in the middle of its test.
 Identify the scripted window by its scratch-directory tab titles and confirm it with `lsappinfo`.
-The verifier overwrites both `config.yen` locations and restores them on exit from a backup inside its temp directory, so copy any live config first.
+For a verify copy, the verifier writes over only the `config.yen` in that copy's own Application Support folder; for `com.yenchat.yen` it writes over both of the user's locations.
+It puts each file back at the end, also after Ctrl-C, and keeps the copies and names their folder when it cannot; only a killed run or a power cut leaves its file in place.
 
 For a manual or scripted UI pass, launch the same copy with a scratch config instead of running the verifier:
 

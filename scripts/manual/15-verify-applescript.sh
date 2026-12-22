@@ -49,10 +49,7 @@ APP_PLIST_PATH=""
 APP_EXECUTABLE_NAME=""
 APP_BUNDLE_IDENTIFIER=""
 
-CONFIG_PATHS=(
-    "$HOME/.config/yen/config.yen"
-    "$HOME/Library/Application Support/com.yenchat.yen/config.yen"
-)
+CONFIG_PATHS=()
 CONFIGS_SAVED=0
 
 usage() {
@@ -81,13 +78,9 @@ warn() {
 }
 
 list_running_yen_instances() {
-    if [ -z "$APP_EXECUTABLE_NAME" ]; then
-        return 0
-    fi
-
     ps ax -o pid= -o command= \
-        | /usr/bin/awk -v executable="$APP_EXECUTABLE_NAME" '
-            index($0, "/YEN.app/Contents/MacOS/" executable) {
+        | /usr/bin/awk -v bundle="/${APP_PATH##*/}" -v program="/Contents/MacOS/$APP_EXECUTABLE_NAME" '
+            index($0, "/YEN.app" program) || index($0, bundle program) {
                 pid = $1
                 $1 = ""
                 sub(/^[[:space:]]+/, "", $0)
@@ -105,10 +98,10 @@ require_no_running_yen_instances() {
         return 0
     fi
 
-    echo "ERROR: Close running YEN.app instances before using this verifier."
+    echo "ERROR: Close the running YEN app before using this verifier."
     echo "The verifier writes a temporary config with macos-applescript pinned on, and an already-running"
     echo "YEN process will keep using its existing config instead."
-    echo "Detected YEN.app processes:"
+    echo "Detected processes:"
     while IFS=$'\t' read -r pid command_path; do
         [ -z "$pid" ] && continue
         echo "  - PID $pid ($command_path)"
@@ -116,10 +109,8 @@ require_no_running_yen_instances() {
 $running_instances
 EOF
 
-    if [ -n "$APP_BUNDLE_IDENTIFIER" ]; then
-        echo "Hint: quit the blocking YEN app(s), then rerun."
-        echo "Bundle identifier: $APP_BUNDLE_IDENTIFIER"
-    fi
+    echo "Hint: quit the blocking app, then rerun."
+    echo "Bundle identifier: $APP_BUNDLE_IDENTIFIER"
     exit 1
 }
 
@@ -174,7 +165,7 @@ while [ "$#" -gt 0 ]; do
                 echo "ERROR: --app requires a path"
                 exit 1
             fi
-            APP_PATH="$1"
+            APP_PATH="${1%/}"
             ;;
         --keep-open)
             KEEP_OPEN=1
@@ -209,6 +200,18 @@ APP_BUNDLE_IDENTIFIER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "
 if [ -z "$APP_EXECUTABLE_NAME" ]; then
     echo "ERROR: Could not read CFBundleExecutable from $APP_PLIST_PATH"
     exit 1
+fi
+if [ -z "$APP_BUNDLE_IDENTIFIER" ]; then
+    echo "ERROR: Could not read CFBundleIdentifier from $APP_PLIST_PATH"
+    exit 1
+fi
+
+# The files that this app reads. Any app but the release's own reads one file, in
+# the folder of its identifier (AppDelegate.init), so a verify copy leaves the
+# settings of the user's YEN alone.
+CONFIG_PATHS=("$HOME/Library/Application Support/$APP_BUNDLE_IDENTIFIER/config.yen")
+if [ "$APP_BUNDLE_IDENTIFIER" = "com.yenchat.yen" ]; then
+    CONFIG_PATHS+=("$HOME/.config/yen/config.yen")
 fi
 
 if ! command -v /usr/bin/osascript >/dev/null 2>&1; then
