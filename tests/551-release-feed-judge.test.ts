@@ -92,6 +92,51 @@ const WRONG: [string, (feed: string) => string, string][] = [
 		"the folder has no YEN9001-8999.delta",
 	],
 	[
+		"a channel",
+		(f) =>
+			f.replace("</item>", "<sparkle:channel>beta</sparkle:channel></item>"),
+		"unexpected sparkle:channel",
+	],
+	[
+		"a maximum system",
+		(f) =>
+			f.replace(
+				"</item>",
+				"<sparkle:maximumSystemVersion>26.0</sparkle:maximumSystemVersion></item>",
+			),
+		"unexpected sparkle:maximumSystemVersion",
+	],
+	[
+		"an image for another system",
+		(f) => f.replace("<enclosure", '<enclosure sparkle:os="windows"'),
+		"unexpected sparkle:os",
+	],
+	[
+		"a second image in another form",
+		(f) =>
+			f.replace(
+				"</item>",
+				'<enclosure url="https://example.test/x.dmg"></enclosure></item>',
+			),
+		"an enclosure that the judge did not read",
+	],
+	[
+		"a second item with an attribute",
+		(f) => f.replace("</item>", '</item><item x="1"></item>'),
+		"not exactly one item",
+	],
+	[
+		"an item in a comment",
+		(f) => f.replace("<item>", "<!-- <item>").replace("</item>", "</item> -->"),
+		"a comment",
+	],
+	[
+		"a delta from another build",
+		(f) => f.replace(/deltaFrom="\d+"/, 'deltaFrom="8888"'),
+		"is not from build 8888",
+	],
+	["a cut end", (f) => f.slice(0, f.indexOf("</channel>")), "is no whole XML"],
+	[
 		"a second item",
 		(f) => f.replace("</item>", "</item><item></item>"),
 		"not exactly one item",
@@ -124,6 +169,40 @@ describe("the judge of a feed", () => {
 			expect(r.status).toBe(1);
 		}
 	});
+
+	test.each([
+		["minOS", '"minOS": "27.0"', '"minOS": "99.0"', "minimum system 99.0"],
+		[
+			"address",
+			"github.com/8bittts",
+			"example.test/8bittts",
+			"another address",
+		],
+		["date", /"releaseDate": "[^"]*"/, '"releaseDate": ""', "no release date"],
+	] as const)(
+		"refuses a signed version.json with another %s",
+		(_, from, to, reason) => {
+			const signature = readFileSync(at(`${OUT}/version.sig`), "utf8");
+			const r = changed(
+				`${OUT}/version.json`,
+				(t) => t.replace(from, to),
+				() => {
+					const made = run([
+						at("tools/sparkle/bin/sign_update"),
+						at(`${OUT}/version.json`),
+					]).out;
+					writeFileSync(
+						at(`${OUT}/version.sig`),
+						/edSignature="([^"]*)"/.exec(made)?.[1] ?? "",
+					);
+					return judge();
+				},
+			);
+			writeFileSync(at(`${OUT}/version.sig`), signature);
+			expect(r.out).toContain(reason);
+			expect(r.status).toBe(1);
+		},
+	);
 
 	test("refuses a delta or an image with changed bytes", () => {
 		for (const name of [DELTA, "yen-9001.dmg"]) {

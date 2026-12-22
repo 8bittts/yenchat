@@ -75,6 +75,7 @@ describe("a run with --no-upload", () => {
 		expect(version.url).toBe(`${base}/yen-9001.dmg`);
 		expect(version.sha256).toBe(file("yen-9001.dmg.sha256").trim());
 		expect(version.minOS).toBe("27.0");
+		expect(version.releaseDate).toMatch(/^\d{4}-\d\d-\d\d$/);
 	});
 
 	test("refuses to publish even when a phase asks for it", () => {

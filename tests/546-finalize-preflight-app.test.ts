@@ -122,7 +122,11 @@ beforeEach(() => {
 	put("scripts/12-verify-vendor-audit.sh", 'echo "audited $1 $2"\n');
 	// tests/551 judges the files; the stand-in phases make none.
 	put("scripts/release/check-feed.ts", "");
-	put("bin/gh", '#!/bin/bash\n[ "$1" = api ] && exit 0\nexit 9\n', 0o755);
+	put(
+		"bin/gh",
+		'#!/bin/bash\n[ "$1" = api ] && exit 0\necho "release not found" >&2; exit 1\n',
+		0o755,
+	);
 	put("bin/xcrun", "#!/bin/bash\necho history\n", 0o755);
 	put("tools/sparkle/bin/generate_keys", `#!/bin/bash\necho '${KEY}'\n`, 0o755);
 	put("tools/sparkle/bin/sign_update", "#!/bin/bash\nexit 9\n", 0o755);

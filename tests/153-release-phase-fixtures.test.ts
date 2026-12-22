@@ -367,6 +367,7 @@ function installFinalizer(root: string) {
 	copy(root, "yen-terminal/customizations/finalize-build.sh");
 	copy(root, "yen-terminal/customizations/generate-appcast.sh");
 	copy(root, "scripts/lib/finalize-cleanup.sh");
+	copy(root, "scripts/lib/release-files.sh");
 	write(join(root, "scripts/release/check-feed.ts"), "");
 	write(join(root, "package.json"), "{}\n");
 	write(
@@ -538,111 +539,94 @@ sign_with_retry fixture.app
 			expect(result.stderr).toContain("certificate missing");
 			expect(result.stdout).not.toContain("UNEXPECTED_RETRY");
 		}));
+	// tests/552 runs both functions against a release that exists.
+	const upload = (gh: string, file: string) =>
+		`
+source "$2"
+source "$1"
+CALLS="$PWD/calls"; RELEASE_DIR=files; EXPECTED_COMMIT=built
+JUDGED_FILES=$(release_file_digests files)
+gh() {
+ case "$1 $2" in
+  "release view") echo 'release not found' >&2; return 1 ;;
+  "release upload") ${gh} ;;
+ esac
+}
+sleep() { :; }
+upload_github_release_asset_retry "delta (fixture)" files/${file} v1.000 && echo UPLOADED
+`;
+	const libraries = [
+		join(finalizeRoot, "02-services.sh"),
+		join(repoRoot, "scripts/lib/release-files.sh"),
+	];
 	test("release asset upload retries a transient network error", () =>
 		fixture((root) => {
 			write(join(root, "calls"), "0");
-			write(join(root, "fixture.delta"), "delta");
+			write(join(root, "files/a.delta"), "delta");
 			const result = shell(
 				root,
-				`
-source "$1"
-CALLS="$2/calls"
-GITHUB_RELEASES_REPO=owner/repo
-gh() {
- [ "$2" = upload ] || return 0
- count=$(cat "$CALLS"); count=$((count+1)); printf '%s' "$count" > "$CALLS"
- if [ "$count" = 1 ]; then
-  echo 'Post "https://uploads.github.com/...": net/http: TLS handshake timeout'
-  return 1
- fi
- return 0
-}
-sleep() { :; }
-upload_github_release_asset_retry "delta (fixture)" fixture.delta v1.000
-echo "UPLOADED"
-`,
-				[join(finalizeRoot, "02-services.sh"), root],
+				upload(
+					`count=$(($(cat "$CALLS")+1)); echo $count > "$CALLS"
+  [ "$count" = 1 ] && { echo 'net/http: TLS handshake timeout'; return 1; }; return 0`,
+					"a.delta",
+				),
+				libraries,
 			);
 			expect(result.status, result.stderr).toBe(0);
-			expect(readFileSync(join(root, "calls"), "utf8")).toBe("2");
+			expect(readFileSync(join(root, "calls"), "utf8")).toBe("2\n");
 			expect(result.stdout).toContain("network error (attempt 1/5)");
 			expect(result.stdout).toContain("UPLOADED");
 		}));
 	test("release asset upload fails at once on a non-transient error", () =>
 		fixture((root) => {
-			write(join(root, "fixture.dmg"), "dmg");
+			write(join(root, "files/a.dmg"), "dmg");
 			const result = shell(
 				root,
-				`
-source "$1"
-GITHUB_RELEASES_REPO=owner/repo
-gh() { [ "$2" = upload ] || return 0; echo 'HTTP 403: Resource not accessible by integration'; return 1; }
-sleep() { :; }
-upload_github_release_asset_retry "dmg" fixture.dmg v1.000
-`,
-				[join(finalizeRoot, "02-services.sh")],
+				upload("echo 'HTTP 403: Resource not accessible'; return 1", "a.dmg"),
+				libraries,
 			);
 			expect(result.status).not.toBe(0);
-			expect(result.stdout).toContain("Failed to upload dmg");
+			expect(result.stdout).toContain("Failed to upload delta");
 			expect(result.stdout).not.toContain("retrying");
 		}));
 	test("release asset upload fails closed on a missing file", () =>
 		fixture((root) => {
+			write(join(root, "files/a.dmg"), "dmg");
 			const result = shell(
 				root,
-				`
-source "$1"
-gh() { echo UNEXPECTED_UPLOAD; return 0; }
-upload_github_release_asset_retry "dmg" missing.dmg v1.000
-`,
-				[join(finalizeRoot, "02-services.sh")],
+				upload("echo UNEXPECTED_UPLOAD; return 0", "missing.dmg"),
+				libraries,
 			);
 			expect(result.status).not.toBe(0);
-			expect(result.stdout).toContain("dmg not found");
+			expect(result.stdout).toContain("not found");
 			expect(result.stdout).not.toContain("UNEXPECTED_UPLOAD");
 		}));
-	test("release creation reuses an existing release and fails closed on read errors", () =>
-		fixture((root) => {
-			const existing = shell(
-				root,
-				`
+	test.each(["release view", "api"])(
+		"release creation fails closed when GitHub does not answer: %s",
+		(call) =>
+			fixture((root) => {
+				const result = shell(
+					root,
+					`
+source "$2"
 source "$1"
-GITHUB_RELEASES_REPO=owner/repo
-gh() { if [ "$2" = view ]; then echo v1.000; return 0; fi; echo UNEXPECTED_CREATE; return 1; }
-ensure_github_release v1.000 "YEN 1.000" notes && echo REUSED
-`,
-				[join(finalizeRoot, "02-services.sh")],
-			);
-			expect(existing.status, existing.stderr).toBe(0);
-			expect(existing.stdout).toContain("REUSED");
-			expect(existing.stdout).not.toContain("UNEXPECTED_CREATE");
-
-			const created = shell(
-				root,
-				`
-source "$1"
-GITHUB_RELEASES_REPO=owner/repo
-gh() { if [ "$2" = view ]; then echo 'release not found' >&2; return 1; fi; [ "$2" = create ] && echo CREATED; }
+RELEASE_DIR=.; EXPECTED_COMMIT=built
+gh() {
+ case "$1 $2" in
+  "${call}"*) echo 'HTTP 401: Bad credentials' >&2; return 1 ;;
+  "release view") echo 'release not found' >&2; return 1 ;;
+  "release create") echo UNEXPECTED_CREATE ;;
+ esac
+}
 ensure_github_release v1.000 "YEN 1.000" notes
 `,
-				[join(finalizeRoot, "02-services.sh")],
-			);
-			expect(created.status, created.stderr).toBe(0);
-
-			const broken = shell(
-				root,
-				`
-source "$1"
-GITHUB_RELEASES_REPO=owner/repo
-gh() { if [ "$2" = view ]; then echo 'HTTP 401: Bad credentials' >&2; return 1; fi; echo UNEXPECTED_CREATE; }
-ensure_github_release v1.000 "YEN 1.000" notes
-`,
-				[join(finalizeRoot, "02-services.sh")],
-			);
-			expect(broken.status).not.toBe(0);
-			expect(broken.stdout).toContain("Could not read GitHub Release v1.000");
-			expect(broken.stdout).not.toContain("UNEXPECTED_CREATE");
-		}));
+					libraries,
+				);
+				expect(result.status).not.toBe(0);
+				expect(result.stdout).toContain("HTTP 401");
+				expect(result.stdout).not.toContain("UNEXPECTED_CREATE");
+			}),
+	);
 	test.each([
 		["200", 0],
 		["503", 1],

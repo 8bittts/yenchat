@@ -77,6 +77,16 @@ function putTools() {
 	tool(
 		"bin/gh",
 		`echo "$*" >> '${at("calls")}'
+G='${at("github")}'
+case "$1 $2" in
+	api\\ */matching-refs/*) [ ! -f "$G/tag" ] || echo "refs/tags/\${2##*/}"; exit 0 ;;
+	api\\ */commits/v*) cat "$G/tag"; exit 0 ;;
+	release\\ view) [ ! -d "$G/assets" ] || { cd "$G/assets"; for f in *; do [ ! -f "$f" ] || printf '%s\\tsha256:%s\\n' "$f" "$(shasum -a 256 < "$f" | cut -c1-64)"; done; exit 0; } ;;
+	release\\ create) mkdir -p "$G/assets"; [ -f "$G/tag" ] || echo '${commit}' > "$G/tag" ;;
+	release\\ upload)
+		[ ! -f "$G/assets/$(basename "$4")" ] || case "$*" in *--clobber*) ;; *) echo "asset under the same name already exists" >&2; exit 1 ;; esac
+		cp "$4" "$G/assets/" ;;
+esac
 [ "$1" = api ] && { echo "\${2##*/}"; exit 0; }
 case "$2" in
 	view) echo "release not found" >&2; exit 1 ;;
@@ -176,6 +186,17 @@ printf '${IMAGE.trim()}\\n' > "$DMG_PATH"
 	put(`${APP}/Contents/Resources/bin/yen`, "#!/bin/bash\n", 0o755);
 	put(`${APP}/Contents/Info.plist`, infoPlist());
 	put("volume/YEN/YEN.app/Contents/Info.plist", infoPlist());
+	// The records of the guest rehearsals; tests/552 has some that do not stand.
+	put(
+		"scripts/rebuild/125-guest-rehearsal.ts",
+		`import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+const [check, release, folder] = process.argv.slice(2);
+if (check !== "--check" || release !== "--release") process.exit(2);
+const image = readFileSync(\`\${folder}/yen-9001.dmg\`);
+console.log(\`RAN|guest-rehearsal|runs=5 archive=\${createHash("sha256").update(image).digest("hex")} findings=0\`);
+`,
+	);
 	put(
 		"rebuild/build/candidate/pack.json",
 		`${JSON.stringify({ commit, manifest_sha256: manifestSha256(at(APP)) })}\n`,
@@ -203,12 +224,20 @@ export const environment = (extra: Record<string, string> = {}) => ({
 });
 export const finalize = (...args: string[]) => finalizeWith({}, ...args);
 /** A run whose caller exported these variables. */
-export function finalizeWith(env: Record<string, string>, ...args: string[]) {
-	const r = spawnSync(
-		"/bin/bash",
-		[at(FINALIZE), "--app", at(APP), "--commit", commit, ...args],
-		{ cwd: root, encoding: "utf8", env: environment(env) },
-	);
+export const finalizeWith = (env: Record<string, string>, ...args: string[]) =>
+	finalizeAloneWith(env, "--app", at(APP), "--commit", commit, ...args);
+/** A run with these arguments alone. */
+export const finalizeAlone = (...args: string[]) =>
+	finalizeAloneWith({}, ...args);
+export function finalizeAloneWith(
+	env: Record<string, string>,
+	...args: string[]
+) {
+	const r = spawnSync("/bin/bash", [at(FINALIZE), ...args], {
+		cwd: root,
+		encoding: "utf8",
+		env: environment(env),
+	});
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
 export const calls = () =>

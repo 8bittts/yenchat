@@ -10,14 +10,24 @@ import {
 	setDefaultTimeout,
 	test,
 } from "bun:test";
-import { readFileSync } from "node:fs";
 import {
+	cpSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+} from "node:fs";
+import {
+	APP,
 	at,
 	calls,
 	commit,
 	contents,
 	DELTA,
 	finalize,
+	finalizeAlone,
+	finalizeAloneWith,
 	makeRelease,
 	OUT,
 	put,
@@ -38,6 +48,14 @@ beforeEach(() => {
 	for (const name of ["sign_update", "generate_appcast"])
 		tool(`tools/sparkle/bin/${name}`, `echo "${name}" >> '${at("calls")}'`);
 });
+
+/** The gate judges the files as it does in a release, and nothing else. */
+const judgesTheFeed = () =>
+	tool(
+		GATE,
+		`while [ $# -gt 1 ]; do [ "$1" = --app ] && app="$2"; [ "$1" = --release-dir ] && d="$2"; shift; done
+exec bun '${at("scripts/release/check-feed.ts")}' "$d" "$app"`,
+	);
 
 /** The run fails for the reason, uploads nothing and leaves the live files. */
 function refuses(reason: string, ...args: string[]) {
@@ -90,6 +108,63 @@ describe("finalize-build.sh --publish", () => {
 		refuses("holds no version.json", "--publish", at("home"));
 	});
 
+	test("needs the app and its commit, and gives both to the gate", () => {
+		for (const args of [[], ["--commit", commit]]) {
+			const r = finalizeAlone("--publish", at(OUT), ...args);
+			expect(r.out).toContain("--publish needs --app and --commit");
+			expect(r.status).toBe(1);
+		}
+		expect(calls()).toBe("");
+	});
+
+	test.each([
+		["a stray file", "notes.txt"],
+		["a hidden file", ".hidden"],
+		["a delta that the feed does not name", "YEN9001-8000.delta"],
+		["the image of another version", "yen-8000.dmg"],
+	])("publishes no folder with %s", (_, name) => {
+		judgesTheFeed();
+		put(`${OUT}/${name}`, "x\n");
+		refuses(`${name} is no file of this release`, "--publish", at(OUT));
+	});
+
+	test("publishes no folder with a folder or a link in it", () => {
+		judgesTheFeed();
+		mkdirSync(at(`${OUT}/more`));
+		refuses("more is no file of this release", "--publish", at(OUT));
+		rmSync(at(`${OUT}/more`), { recursive: true });
+		renameSync(at(`${OUT}/version.sig`), at("../version.sig"));
+		symlinkSync(at("../version.sig"), at(`${OUT}/version.sig`));
+		refuses("version.sig is no file of this release", "--publish", at(OUT));
+	});
+
+	test("publishes no file that changed after the judge read it", () => {
+		const change = 'echo x >> "$d/yen-9001.dmg"';
+		tool(
+			GATE,
+			`while [ $# -gt 1 ]; do [ "$1" = --release-dir ] && d="$2"; shift; done\n${change}`,
+		);
+		refuses("not the ones that were judged", "--publish", at(OUT));
+	});
+
+	test("stops when a file changes between 2 uploads", () => {
+		const gh = readFileSync(at("bin/gh"), "utf8");
+		put(
+			"bin/gh",
+			gh.replace(
+				'cp "$4" "$G/assets/" ;;',
+				'cp "$4" "$G/assets/"; echo x >> "$(dirname "$4")/version.json" ;;',
+			),
+			0o755,
+		);
+		const live = contents("public/stable");
+		const r = finalize("--publish", at(OUT));
+		expect(r.out).toContain("not the ones that were judged");
+		expect(r.status).toBe(1);
+		expect(calls().match(/^release upload/gm)).toHaveLength(1);
+		expect(contents("public/stable")).toEqual(live);
+	});
+
 	test("does not run with --no-upload", () => {
 		refuses(
 			"--publish and --no-upload",
@@ -98,5 +173,85 @@ describe("finalize-build.sh --publish", () => {
 			"--no-upload",
 			at("other"),
 		);
+	});
+});
+
+describe("a version that GitHub holds already", () => {
+	const again = () => finalize("--publish", at(OUT));
+	const uploads = () => calls().match(/^release upload/gm)?.length ?? 0;
+
+	test("with the same files gets no upload, and the checkout gets the set", () => {
+		expect(again().status).toBe(0);
+		put("calls", "");
+		put("public/stable/appcast.xml", "old\n");
+		const r = again();
+		expect(r.status, r.out).toBe(0);
+		expect(calls()).not.toMatch(/^release (create|upload)/m);
+		expect(contents("public/stable")).toEqual(contents(OUT));
+	});
+
+	test("gets the files it lacks and no other", () => {
+		expect(again().status).toBe(0);
+		rmSync(at(`github/assets/${DELTA}`));
+		put("calls", "");
+		expect(again().status).toBe(0);
+		expect(uploads()).toBe(1);
+		expect(calls()).not.toContain("--clobber");
+	});
+
+	test("with another image is refused, on the same commit too", () => {
+		put("github/tag", `${commit}\n`);
+		put("github/assets/yen-9001.dmg", "another image\n");
+		refuses("already holds another yen-9001.dmg", "--publish", at(OUT));
+		// Signed again, the image is another one, so the run stops before it signs.
+		put("calls", "");
+		const r = finalize();
+		expect(r.out).toContain("already holds another yen-9001.dmg");
+		expect(r.out).not.toContain("Computing checksum");
+		expect(uploads()).toBe(0);
+	});
+
+	test("on another commit is refused, with a release or a tag alone", () => {
+		put("github/tag", `${"1".repeat(40)}\n`);
+		refuses("the tag v9.001 is on commit 1111111", "--publish", at(OUT));
+		mkdirSync(at("github/assets"));
+		refuses("the tag v9.001 is on commit 1111111", "--publish", at(OUT));
+	});
+
+	test("without a tag is refused", () => {
+		mkdirSync(at("github/assets"), { recursive: true });
+		refuses("a release v9.001 without a tag", "--publish", at(OUT));
+	});
+});
+
+describe("the guest rehearsals", () => {
+	const RECORDS = "scripts/rebuild/125-guest-rehearsal.ts";
+
+	test.each([
+		["absent", "console.error('no record'); process.exit(1);"],
+		[
+			"of another image",
+			`console.log("RAN|guest-rehearsal|runs=5 archive=${"1".repeat(64)} findings=0");`,
+		],
+		["not checked at all", ""],
+	])("a candidate whose records are %s is not published", (_, body) => {
+		put(RECORDS, `${body}\n`);
+		refuses("no guest rehearsal", "--publish", at(OUT));
+	});
+
+	test("the host build of an ordinary release needs none", () => {
+		put(RECORDS, "process.exit(1);\n");
+		const host = "host/dd/Build/Products/ReleaseLocal/YEN.app";
+		cpSync(at(APP), at(host), { recursive: true });
+		const r = finalizeAloneWith(
+			{ YEN_HOST_WORK: at("host") },
+			"--app",
+			at(host),
+			"--commit",
+			commit,
+			"--publish",
+			at(OUT),
+		);
+		expect(r.status, r.out).toBe(0);
 	});
 });
