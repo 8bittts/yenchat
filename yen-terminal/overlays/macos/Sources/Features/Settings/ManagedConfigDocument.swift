@@ -163,8 +163,51 @@ struct ManagedConfigDocument: Equatable {
     }
 
     /// Merge the managed settings into existing config lines, preserving comments
-    /// and unknown keys.
-    func merged(intoExistingLines existingLines: [String]) -> [String] {
+    /// and unknown keys. `earlierContents` is the text the engine reads first.
+    func merged(intoExistingLines existingLines: [String], after earlierContents: String = "") -> [String] {
+        var existingLines = existingLines
+        for setting in settings
+        where Self.repeatableKeys.contains(setting.key) && !unchangedKeys.contains(setting.key) {
+            existingLines = Self.replacingFirstValue(with: setting, in: existingLines, after: earlierContents)
+        }
+        return mergedSingleValues(intoExistingLines: existingLines)
+    }
+
+    /// The engine adds each value of a repeatable key to one list across all
+    /// files, and an empty value clears it. Only the first value is replaced, so
+    /// a `font-family` fallback chain survives.
+    private static func replacingFirstValue(
+        with setting: Entry, in lines: [String], after earlierContents: String
+    ) -> [String] {
+        func values(_ lines: [String]) -> [(index: Int, value: String)] {
+            lines.enumerated().compactMap { index, line in
+                guard let entry = entry(from: line), entry.key == setting.key else { return nil }
+                return (index, entry.value)
+            }
+        }
+        let own = values(lines)
+        let earlier = values(earlierContents.components(separatedBy: .newlines)).map(\.value)
+            .split(separator: "", omittingEmptySubsequences: false).last ?? []
+        let newLine = "\(setting.key) = \(setting.value)"
+        var result = lines
+
+        if let clearing = own.last(where: \.value.isEmpty) {
+            if let first = own.first(where: { $0.index > clearing.index }) {
+                result[first.index] = newLine
+            } else {
+                result.insert(newLine, at: clearing.index + 1)
+            }
+        } else if earlier.isEmpty {
+            guard let first = own.first else { return lines + [newLine] }
+            result[first.index] = newLine
+        } else {
+            let list = ["\(setting.key) = \"\"", newLine] + earlier.dropFirst().map { "\(setting.key) = \($0)" }
+            result.insert(contentsOf: list, at: own.first?.index ?? lines.endIndex)
+        }
+        return result
+    }
+
+    private func mergedSingleValues(intoExistingLines existingLines: [String]) -> [String] {
         var existingKeys: Set<String> = []
         for line in existingLines {
             guard let key = Self.key(from: line) else { continue }
@@ -200,12 +243,8 @@ struct ManagedConfigDocument: Equatable {
             if Self.backgroundImageManagedKeys.contains(key) && !hasBackgroundImage { continue }
             if hasSelectedTheme && Self.themeColorKeys.contains(key) { continue }
 
-            // A managed value replaces only the FIRST occurrence of a repeatable key;
-            // later occurrences pass through untouched. Rewriting all of them would
-            // collapse a user's `font-family` fallback chain into N copies of the
-            // picker's primary family.
-            let alreadyReplaced = writtenKeys.contains(key)
-            if !alreadyReplaced, let setting = settings.first(where: { $0.key == key }) {
+            // `replacingFirstValue` already placed a repeatable key's value.
+            if !Self.repeatableKeys.contains(key), let setting = settings.first(where: { $0.key == key }) {
                 newLines.append("\(setting.key) = \(setting.value)")
             } else {
                 newLines.append(line)

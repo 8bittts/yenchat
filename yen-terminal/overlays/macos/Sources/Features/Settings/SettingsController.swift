@@ -2476,13 +2476,16 @@ final class SettingsController: PermissionRefreshing {
     /// The config file contents Settings would write now: what the panel changed
     /// and the shortcut overrides, merged into the lines already on disk.
     private func currentManagedConfigContents() throws -> String {
-        managedConfigContents(mergedInto: try ManagedConfigFile.read(configPath) ?? "")
+        managedConfigContents(
+            mergedInto: try ManagedConfigFile.read(configPath) ?? "",
+            after: otherConfigContents.joined(separator: "\n")
+        )
     }
 
-    private func managedConfigContents(mergedInto contents: String) -> String {
+    private func managedConfigContents(mergedInto contents: String, after earlierContents: String = "") -> String {
         let managedLines = managedConfigDocument(
             unchangedKeys: ManagedConfigDocument.unchangedKeys(since: savedManagedValues, now: managedValues())
-        ).merged(intoExistingLines: contents.components(separatedBy: .newlines))
+        ).merged(intoExistingLines: contents.components(separatedBy: .newlines), after: earlierContents)
         return keybinds.merged(into: managedLines).joined(separator: "\n")
     }
 

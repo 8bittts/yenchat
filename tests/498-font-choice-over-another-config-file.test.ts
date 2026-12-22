@@ -25,8 +25,7 @@ let document = ManagedConfigDocument(
     hasSelectedTheme: false,
     hasBackgroundImage: false
 )
-_ = earlier
-print(document.merged(intoExistingLines: own.components(separatedBy: "\\n")).joined(separator: "\\n"))
+print(document.merged(intoExistingLines: own.components(separatedBy: "\\n"), after: earlier).joined(separator: "\\n"))
 `;
 
 beforeAll(() => {

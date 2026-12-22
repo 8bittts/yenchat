@@ -104,7 +104,8 @@ The runtime reads only `~/.config/yen/config(.yen)` and that Application Support
 When `YEN_CONFIG_PATH` names a file, every build, Release included, has the engine load that one file instead of the default files, and Settings reads and writes the same file (`AppDelegate`, `SettingsController.resolveConfigPath`).
 A copy with another bundle identifier uses its own identifier's folder in place of `com.yenchat.yen`.
 The engine and the bundled CLI take an identifier only when it is a plain one (`[A-Za-z0-9.-]+`, not `.` or `..`) and use `com.yenchat.yen` otherwise, so they always name the same folder.
-`ManagedConfigDocument.merged(intoExistingLines:)` deduplicates non-repeatable keys; for keys in `repeatableKeys` a managed value replaces only the first occurrence, so a `font-family` fallback chain survives.
+`ManagedConfigDocument.merged(intoExistingLines:)` deduplicates non-repeatable keys; for keys in `repeatableKeys` a managed value replaces only the first one the engine keeps, so a `font-family` fallback chain survives.
+The engine adds the `font-family` lines of every config file to one list, so when another file names a font, a font chosen in Settings is written after an empty `font-family` line that clears the list, followed by the other file's fallback fonts (`tests/498-font-choice-over-another-config-file.test.ts`).
 Settings neither reads nor writes `shell-integration-features`; the chosen cursor holds at the prompt because YEN's engine default for the `cursor` feature is off ([12-commands.md](12-commands.md#shell-integration)).
 `SettingsController.managedConfigSettings` declares each managed key once, in write order: its default, reader, writer and reset (`ManagedConfigSetting`); `ManagedConfigCodec` holds the defaults, ranges and text forms as pure functions.
 A new config-backed setting is one stored property and one row there.
