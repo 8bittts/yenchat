@@ -95,14 +95,9 @@ export default function RootLayout({
 	return (
 		<html lang="en" className="scroll-smooth" suppressHydrationWarning>
 			<head>
-				<meta charSet="utf-8" />
-				{/* apple-mobile-web-app-* is emitted by metadata.appleWebApp; the
-				    obsolete X-UA-Compatible (IE-only) meta was removed. */}
 				{/* The header and footer are dark in every theme, so the browser
 				    chrome stays dark too. */}
 				<meta name="theme-color" content={COLORS.chrome} />
-				<meta name="msapplication-TileColor" content={COLORS.chrome} />
-				<link rel="manifest" href="/manifest.webmanifest" />
 				<link rel="sitemap" type="application/xml" href="/sitemap.xml" />
 				<link rel="author" href="/llms.txt" />
 				{/* JSON-LD Structured Data for SEO and LLMs. Content is static JSON.stringify output, no user input. */}
