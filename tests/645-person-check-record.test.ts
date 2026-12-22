@@ -350,7 +350,7 @@ describe("a row that lost a clause once", () => {
 	test("asks for the indicator in both panes and for none in the control", () => {
 		const { expected } = row("ESS-password-detection-in-session");
 		expect(expected).toMatch(
-			/^Both panes show the engine's password-input indicator .* while `read -s` waits/,
+			/^Both panes show the engine's password-input indicator while `read -s` waits/,
 		);
 		expect(expected).toMatch(
 			/removing <UUID>\.tty makes the persistent pane stop showing it/,

@@ -14,6 +14,7 @@ import type { Notes, Steps } from "./person-run";
 import { pidsWithToken } from "./run-guard-leftover";
 import { pidPath } from "./run-guard-proc";
 
+const B = 11;
 const D = 2;
 const U = 32;
 const CLOSED = "=Hosts";
@@ -22,9 +23,10 @@ async function open(
 	copy: Copy,
 	peer: Peer,
 	options: LaunchOptions = {},
+	mode: "persistent" | "transient" = "persistent",
 ): Promise<void> {
 	copy.setPref("tabSidebarEnabled", "-bool", "true");
-	copy.setPref("tabSidebarPresentationMode", "persistent");
+	copy.setPref("tabSidebarPresentationMode", mode);
 	copy.setPref("tabSidebarPersistentVisible", "-bool", "true");
 	await copy.launch({ ...options, env: peer.launchEnv() });
 }
@@ -71,7 +73,7 @@ function attachCommand(copy: Copy): string {
 	return found?.replace(/^.*bin\/yen /, "yen ").trim() ?? "none";
 }
 
-// Group 5a and 5e.
+// Groups 5a, 5e and 5f.
 
 const discovery: Steps = async (notes) => {
 	const copy = theCopy();
@@ -123,6 +125,13 @@ export async function sectionLooks(
 		await wait(35_000);
 		return `${count(runs() - before, "run")} in 35 s`;
 	};
+	const floating = kind === "floating";
+	if (floating) {
+		// The floating panel opens only when it is asked for.
+		await copy.front();
+		copy.key(B, "command", "shift");
+		await wait(1000);
+	}
 	await copy.find("AXButton", CLOSED);
 	await wait(2000);
 	see("new", state());
@@ -132,7 +141,19 @@ export async function sectionLooks(
 	see("expanded", state());
 	copy.tell("make new tab in window 1");
 	await copy.ready();
-	see("background", await quiet());
+	if (floating) {
+		// The app has 1 floating panel, and it goes with the front tab.
+		const looked = await quiet();
+		const sections = copy.tree("AXButton", CLOSED).length;
+		see("tab", `${count(sections, "section")}, ${looked}`);
+		copy.ax("hide", "on");
+		await until(() => !copy.status().front, 4000);
+		if (copy.status().front) throw new Error("the copy did not go behind");
+		see("background", await quiet());
+		copy.ax("hide", "off");
+		await copy.front();
+		await wait(1000);
+	} else see("background", await quiet());
 	copy.tell("select tab (tab 1 of window 1)");
 	await wait(1000);
 	const { title } = copy.window();
@@ -158,17 +179,20 @@ export async function sectionLooks(
 	see("back", runs() - before);
 }
 
-const sectionRow: Steps = async (notes) => {
-	const copy = theCopy();
-	const peer = new Peer(copy);
-	copy.config();
-	await peer.make("loop");
-	await peer.up();
-	await notes.row("ESS-hosts-sidebar-section", async () => {
-		await open(copy, peer);
-		await sectionLooks(notes, copy, peer, "section");
-	});
-};
+const sectionRow =
+	(kind: "section" | "floating"): Steps =>
+	async (notes) => {
+		const copy = theCopy();
+		const peer = new Peer(copy);
+		copy.config();
+		await peer.make("loop");
+		await peer.up();
+		await notes.row("ESS-hosts-sidebar-section", async () => {
+			const mode = kind === "floating" ? "transient" : "persistent";
+			await open(copy, peer, {}, mode);
+			await sectionLooks(notes, copy, peer, kind);
+		});
+	};
 
 // Group 5b.
 
@@ -493,6 +517,7 @@ export const HOST_STEPS: Record<string, Steps> = {
 	"5b": remotePane,
 	"5c": quitAndRestore,
 	"5d": typedRows,
-	"5e": sectionRow,
+	"5e": sectionRow("section"),
+	"5f": sectionRow("floating"),
 	"7": secondMac,
 };

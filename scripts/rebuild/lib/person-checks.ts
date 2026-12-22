@@ -80,6 +80,23 @@ const steady = (value: string): boolean => {
 		third - second <= rise(idle)
 	);
 };
+/** The percent of the upper and of the lower half of a cell that a block cursor fills. */
+const block = (upper = 0, lower = 0): boolean => upper >= 95 && lower >= 95;
+/**
+ * The same 2 numbers for a block, then for the engine's lock in its place. The
+ * lock fills 12 to 45 and 67 to 88 percent at 12 to 15 pt; every other cursor
+ * fills both halves alike, or the upper one not at all.
+ */
+const lock = relation(
+	4,
+	(u, l, upper, lower) =>
+		block(u, l) &&
+		upper >= 5 &&
+		upper <= 60 &&
+		lower >= 55 &&
+		lower <= 95 &&
+		lower - upper >= 20,
+);
 const near = (a: number, b: number, by = 4): boolean => Math.abs(a - b) <= by;
 
 export const PANES = [
@@ -106,6 +123,7 @@ export const KEY_GROUPS = [
 	"5b",
 	"5c",
 	"5e",
+	"5f",
 ];
 
 export const GROUPS: Record<string, Group> = {
@@ -372,7 +390,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"3c": {
 		title: "File browser, password mark, inspector and right click",
-		seconds: 60,
+		seconds: 75,
 		app: "verify",
 		rows: {
 			"EWS-file-browser-open": [
@@ -384,6 +402,16 @@ export const GROUPS: Record<string, Group> = {
 				f("password.ephemeral", "no > yes > no", "secure input in a pane"),
 				f("password.session", "no > yes", "secure input in a session"),
 				f("password.control", "no", "the session without its tty file"),
+				f("password.ephemeral_mark", lock, "the cursor of the pane"),
+				f("password.session_mark", lock, "the cursor of the session"),
+				f(
+					"password.control_mark",
+					relation(
+						4,
+						(u, l, upper, lower) => block(u, l) && block(upper, lower),
+					),
+					"the cursor of the session without its tty file",
+				),
 			],
 			"IAC-terminal-inspector": [
 				f(
@@ -463,7 +491,7 @@ export const GROUPS: Record<string, Group> = {
 		},
 	},
 	"5e": {
-		title: "Hosts: when the section of the sidebar looks",
+		title: "Hosts: when the section of the docked sidebar looks",
 		seconds: 170,
 		app: "verify",
 		rows: {
@@ -475,6 +503,38 @@ export const GROUPS: Record<string, Group> = {
 				f("section.space", "0 runs in 35 s", "behind a full screen window"),
 				f(
 					"section.back",
+					relation(1, (n) => n > 0),
+					"the control: the runs once it shows again",
+				),
+			],
+		},
+	},
+	"5f": {
+		title: "Hosts: when the section of the floating sidebar looks",
+		seconds: 215,
+		app: "verify",
+		rows: {
+			"ESS-hosts-sidebar-section": [
+				f("floating.new", "Collapsed, 0 runs", "a new sidebar"),
+				f("floating.expanded", "Expanded, 1 run", "after one press"),
+				f(
+					"floating.tab",
+					relation(
+						3,
+						(sections, runs, seconds) =>
+							sections === 1 && runs >= 1 && runs <= 1 + seconds / 30,
+					),
+					"with a background tab: the 1 section, which goes with the front tab, and its runs",
+				),
+				f(
+					"floating.background",
+					"0 runs in 35 s",
+					"with YEN in the background",
+				),
+				f("floating.minimized", "0 runs in 35 s", "in a minimized window"),
+				f("floating.space", "0 runs in 35 s", "behind a full screen window"),
+				f(
+					"floating.back",
 					relation(1, (n) => n > 0),
 					"the control: the runs once it shows again",
 				),

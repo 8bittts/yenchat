@@ -228,13 +228,7 @@ const SESSIONS: Record<string, Ruling> = {
 		"RemoteHostsStoreContractTests",
 		"RemoteHostsStoreTests",
 	),
-	"ESS-hosts-sidebar-section": {
-		...drive("ESS-hosts-sidebar-section"),
-		text: {
-			fixture:
-				"A docked sidebar; fake Tailscale CLI counting runs; a background tab, a minimized window and another Space",
-		},
-	},
+	"ESS-hosts-sidebar-section": drive("ESS-hosts-sidebar-section"),
 	"ESS-inherited-zmx-session-dropped": {
 		tests: {
 			"tests/179-cli-sessions-inherited-zmx-session.test.ts": [
@@ -257,7 +251,7 @@ const SESSIONS: Record<string, Ruling> = {
 			fixture:
 				"Verify copy; run `read -rs` in an ephemeral pane, and in a persistent pane with Keep Sessions Running on",
 			expected:
-				"The engine turns on secure input for the copy while `read -s` waits in each pane; with <UUID>.tty removed the persistent pane leaves it off (negative control).",
+				"Both panes show the engine's password-input indicator while `read -s` waits, and the engine turns on secure input for the copy; removing <UUID>.tty makes the persistent pane stop showing it and leaves secure input off (negative control).",
 		},
 	},
 	"ESS-quit-skips-remote-pane": drive("ESS-quit-skips-remote-pane"),

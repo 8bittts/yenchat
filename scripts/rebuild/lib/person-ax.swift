@@ -110,12 +110,16 @@ func pictures(_ a: [String]) {
             stop(2, "image look <png> <x> <y> <w> <h>")
         }
         let p = Picture(a[1])
-        var alpha = 0, red = 0, green = 0, blue = 0, warm = 0, n = 0, ink = 0, top = p.height, first: [Int]?
+        var alpha = 0, red = 0, green = 0, blue = 0, warm = 0, n = 0, ink = 0, first: [Int]?
+        var left = p.width, top = p.height, right = -1, bottom = -1
         for py in Int(y * Double(p.height))..<min(p.height, Int((y + h) * Double(p.height))) {
             for px in Int(x * Double(p.width))..<min(p.width, Int((x + w) * Double(p.width))) {
                 let c = p.at(px, py)
                 n += 1; alpha += c[3]; red += c[0]; green += c[1]; blue += c[2]
-                if c[0] > 170, c[0] - c[2] > 80 { warm += 1; top = min(top, py) }
+                if c[0] > 170, c[0] - c[2] > 80 {
+                    warm += 1
+                    left = min(left, px); top = min(top, py); right = max(right, px); bottom = max(bottom, py)
+                }
                 first = first ?? c
                 if zip(c, first!).contains(where: { abs($0 - $1) > 40 }) { ink += 1 }
             }
@@ -124,7 +128,7 @@ func pictures(_ a: [String]) {
         let mean = { (sum: Int) in (Double(sum) / Double(n) * 10).rounded() / 10 }
         out(["alpha": mean(alpha), "red": mean(red), "green": mean(green), "blue": mean(blue), "warm": warm,
              // The highest warm pixel, and the pixels unlike the first one.
-             "warm_top": top, "ink": ink,
+             "warm_top": top, "ink": ink, "warm_box": warm > 0 ? [left, top, right - left + 1, bottom - top + 1] : [0, 0, 0, 0],
              "width": p.width, "height": p.height])
     case "halves":
         guard a.count == 2, let to = CGImageDestinationCreateWithURL(URL(fileURLWithPath: a[1]) as CFURL, "public.png" as CFString, 1, nil)
@@ -334,6 +338,9 @@ case "close":
     guard let button = get(window(args.first ?? ""), kAXCloseButtonAttribute) else { stop(1, "no close button") }
     act(kAXPressAction, button as! AXUIElement)
 case "raise": done(AXUIElementPerformAction(window(args.first ?? ""), kAXRaiseAction as CFString), "raise")
+case "hide":
+    // The copy goes behind the other apps, as with Command + H; `front` brings it back.
+    done(AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, (args.first == "on") as CFBoolean), "hide")
 case "minimize", "full":
     guard args.count == 2 else { stop(2, "\(command) <window> on|off") }
     let key = command == "full" ? "AXFullScreen" : kAXMinimizedAttribute

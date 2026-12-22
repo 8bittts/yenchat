@@ -85,6 +85,8 @@ interface Look {
 	blue: number;
 	warm: number;
 	warm_top: number;
+	/** Where the warm pixels are: x, y, width and height. */
+	warm_box: Frame;
 	ink: number;
 	width: number;
 	height: number;
@@ -872,22 +874,78 @@ async function fileBrowser(notes: Notes, copy: Copy): Promise<void> {
 	);
 }
 
+/** A red block that does not blink, so that a picture shows the cursor alone in warm pixels. */
+const RED_CURSOR = [
+	"cursor-color = ff0000",
+	"cursor-opacity = 1",
+	"cursor-style = block",
+	"cursor-style-blink = false",
+	"shell-integration-features = no-cursor",
+];
+
+interface Cursor extends Look {
+	png: string;
+}
+
+/** The pane's cursor. The app's badge of secure input is warm too, at the right edge, so only the left half counts. */
+async function cursorOf(copy: Copy, name: string): Promise<Cursor> {
+	await pause(500);
+	const { png, window } = shoot(copy, name);
+	const pane = copy.terminals()[0];
+	if (!pane) throw new Error("no pane");
+	const [x, y, w, h] = pane.frame;
+	return { png, ...lookAt(copy, png, window.frame, [x, y, w / 2, h]) };
+}
+
+/** How much of the upper and of the lower half of the block's cell the cursor fills, in percent. */
+function fill(copy: Copy, cursor: Cursor, block: Cursor): string {
+	const [x, y, w, h] = block.warm_box;
+	if (block.warm === 0 || h < 2) throw new Error("the pane shows no cursor");
+	const upper = Math.floor(h / 2);
+	const share = (from: number, rows: number) => {
+		const { warm } = copy.image<Look>(
+			"look",
+			cursor.png,
+			// Half a pixel in, so that no rounding reaches the row or column before.
+			String((x + 0.5) / cursor.width),
+			String((from + 0.5) / cursor.height),
+			String(w / cursor.width),
+			String(rows / cursor.height),
+		);
+		return Math.round((100 * warm) / (w * rows));
+	};
+	return `${share(y, upper)}/${share(y + upper, h - upper)}`;
+}
+
 async function passwords(notes: Notes, copy: Copy): Promise<void> {
 	const secure = async (want: boolean) => {
 		await waitFor(() => copy.status().secure_input === want, 3000, 150);
 		return copy.status().secure_input ? "yes" : "no";
 	};
+	const enter = (id: string) =>
+		copy.tell(`send key "enter" to terminal id "${id}"`);
+	/** The cursor while a line is read that shows: the same screen, with no password. */
+	const block = async (id: string, name: string) => {
+		copy.type(id, "clear; read -r plain");
+		const seen = await cursorOf(copy, name);
+		enter(id);
+		return seen;
+	};
 	const ask = async (id: string, want: boolean) => {
-		copy.type(id, "read -rs secret");
+		copy.type(id, "clear; read -rs secret");
 		if (!want) await pause(2500);
 		return secure(want);
 	};
+	const mark = async (name: string, was: Cursor) =>
+		`${fill(copy, was, was)} > ${fill(copy, await cursorOf(copy, name), was)}`;
 	await copy.launch();
 	await copy.front();
 	const plain = copy.focused();
+	const shown = await block(plain, "line-pane");
 	const before = await secure(false);
 	const waits = await ask(plain, true);
-	copy.tell(`send key "enter" to terminal id "${plain}"`);
+	notes.see("password.ephemeral_mark", await mark("password-pane", shown));
+	enter(plain);
 	notes.see(
 		"password.ephemeral",
 		`${before} > ${waits} > ${await secure(false)}`,
@@ -899,15 +957,18 @@ async function passwords(notes: Notes, copy: Copy): Promise<void> {
 	const pane = copy.focused();
 	if (copy.shell(pane).session === "none")
 		throw new Error("the pane has no session");
+	const line = await block(pane, "line-session");
 	const idle = await secure(false);
 	notes.see("password.session", `${idle} > ${await ask(pane, true)}`);
-	copy.tell(`send key "enter" to terminal id "${pane}"`);
+	notes.see("password.session_mark", await mark("password-session", line));
+	enter(pane);
 	await secure(false);
 	const record = join(copy.home, `.local/state/yen/zmx/${pane}.tty`);
 	if (!existsSync(record)) throw new Error("the session has no tty file");
 	rmSync(record);
 	notes.see("password.control", await ask(pane, false));
-	copy.tell(`send key "enter" to terminal id "${pane}"`);
+	notes.see("password.control_mark", await mark("password-control", line));
+	enter(pane);
 	await copy.close();
 	copy.setPref("persistentSessions", "-bool", "false");
 }
@@ -966,11 +1027,12 @@ async function rightClick(notes: Notes, copy: Copy): Promise<void> {
 
 const inPane: Steps = async (notes) => {
 	const copy = theCopy();
-	copy.config();
+	copy.config(...RED_CURSOR);
 	await notes.row("ESS-password-detection-in-session", () =>
 		passwords(notes, copy),
 	);
 	if (copy.pid) await copy.close();
+	copy.config();
 	for (const [id, steps] of [
 		["EWS-file-browser-open", fileBrowser],
 		["IAC-terminal-inspector", inspector],
