@@ -50,6 +50,15 @@ struct ConfigTests {
         #expect(config.scrollbar == .never)
     }
 
+    @Test(arguments: [
+        ("", Duration.milliseconds(250)),
+        ("abnormal-command-exit-runtime = 2500", .milliseconds(2500)),
+        ("abnormal-command-exit-runtime = 0", .zero),
+    ])
+    func abnormalCommandExitRuntimeFollowsTheConfiguration(config: String, expected: Duration) throws {
+        #expect(try TemporaryConfig(config).abnormalCommandExitRuntime == expected)
+    }
+
     @Test func backgroundOpacitySetToCustom() throws {
         let config = try TemporaryConfig("background-opacity = 0.5")
         #expect(config.backgroundOpacity == 0.5)
