@@ -8,6 +8,9 @@ final class DictationHotKey {
     var onHotkeyDown: (() -> Void)?
     var onHotkeyUp: (() -> Void)?
     private(set) var isPressed = false
+    /// The Space key that began a press belongs to the hotkey until it is up again,
+    /// also when Option was released first.
+    private var ownsSpace = false
 
     private let isSpaceDown: () -> Bool
     private let isSecureInputOn: () -> Bool
@@ -36,7 +39,9 @@ final class DictationHotKey {
     func start() {
         if healthTimer == nil {
             let timer = Timer(timeInterval: Self.healthCheckInterval, repeats: true) { [weak self] _ in
-                self?.checkTap()
+                guard let self else { return }
+                checkTap()
+                if isPressed, isSecureInputOn() { endPressIfKeyUpWasLost() }
             }
             timer.tolerance = 0.25
             // Common mode, so the checks keep running during tracking loops.
@@ -52,6 +57,7 @@ final class DictationHotKey {
         healthTimer?.invalidate()
         healthTimer = nil
         isPressed = false
+        ownsSpace = false
         stopTapResources()
     }
 
@@ -122,11 +128,17 @@ final class DictationHotKey {
         case .flagsChanged where modifiers != .maskAlternate:
             endPress(reason: "modifier-flags-changed")
         case .keyDown where isSpace && modifiers == .maskAlternate:
+            ownsSpace = true
             beginPress()
             return true
-        case .keyUp where isSpace && modifiers == .maskAlternate && isPressed:
+        case .keyDown where isSpace:
+            // A new press proves that the tap missed the key-up of the last one.
+            if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { ownsSpace = false }
+            return ownsSpace
+        case .keyUp where isSpace:
+            defer { ownsSpace = false }
             endPress(reason: "space-key-up")
-            return true
+            return ownsSpace
         default:
             break
         }
@@ -142,8 +154,9 @@ final class DictationHotKey {
     }
 
     /// The tap gets no event while macOS has it turned off, so Space can be up already.
+    /// While Secure Input is on it gets none at all, so the release never comes.
     func endPressIfKeyUpWasLost() {
-        if isPressed, !isSpaceDown() { endPress(reason: "key-up-lost") }
+        if isPressed, isSecureInputOn() || !isSpaceDown() { endPress(reason: "key-up-lost") }
     }
 
     private func endPress(reason: String) {
