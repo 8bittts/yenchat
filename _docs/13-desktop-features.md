@@ -11,6 +11,8 @@ Overlay-owned utility windows follow AppKit defaults; About does, and Settings i
 - A standard titled `NSWindow` with `titlebarAppearsTransparent = false` and a visible title; never `.hidden` with the `.preference` toolbar style, which leaves an empty title row.
 - Create singleton utility windows programmatically, release them on close, and recreate them on reopen.
   A controller clears the window's `delegate` and `contentView` before dropping it.
+- Settings and About open on the display of the key window, inside its visible frame (`YENGeometryClamp`).
+  Settings keeps its last frame when it was on that display, and with no key window it stays on the display it was last on.
 - No `NSTitlebarAccessoryViewController` and no manual traffic-light placement.
 - `NSPanel` is only for auxiliary non-activating surfaces.
 

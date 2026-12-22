@@ -38,6 +38,15 @@ MainActor.assumeIsolated {
     print("stored for the next step", settings.storedFrame == far)
     let same = NSRect(x: visible.minX + 40, y: visible.minY + 40, width: 900, height: 700)
     print("on the same display", reopen(same) == same)
+    // The 2 displays of a Mac with an external one on its left.
+    let builtIn = NSRect(x: 0, y: 0, width: 1800, height: 1130)
+    let external = NSRect(x: -1920, y: 54, width: 1920, height: 1050)
+    let last = NSRect(x: 300, y: 200, width: 900, height: 700)
+    print("key window on its display", YENGeometryClamp.reopened(last, on: builtIn) == last)
+    print("key window on the other", YENGeometryClamp.reopened(last, on: external))
+    print("half below the screen", YENGeometryClamp.reopened(NSRect(x: 300, y: -300, width: 900, height: 700), on: builtIn))
+    print("larger than the display", YENGeometryClamp.reopened(NSRect(x: 0, y: 0, width: 2600, height: 1400), on: external))
+    print("About", YENGeometryClamp.centered(size: NSSize(width: 300, height: 204), on: external))
     print("windows on screen", NSApp.windows.filter(\\.isVisible).count)
 }
 `,
@@ -68,6 +77,11 @@ MainActor.assumeIsolated {
 		"after its display left true true",
 		"stored for the next step true",
 		"on the same display true",
+		"key window on its display true",
+		"key window on the other (-1410.0, 317.0, 900.0, 700.0)",
+		"half below the screen (300.0, 0.0, 900.0, 700.0)",
+		"larger than the display (-1920.0, 54.0, 1920.0, 1050.0)",
+		"About (-1110.0, 689.0, 300.0, 204.0)",
 		"windows on screen 0",
 	]);
 }, 300_000);

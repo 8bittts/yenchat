@@ -59,10 +59,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         NSApp.activate()
     }
 
+    /// The window opens on the display of the key window. With no key window it
+    /// stays on the display it was last on, if that is still connected.
     private func createWindow() {
+        let lastScreen = storedFrame.flatMap { last in
+            NSScreen.screens.first { $0.frame.contains(NSPoint(x: last.midX, y: last.midY)) }
+        }
+        let visibleFrame = (NSApp.keyWindow?.screen ?? lastScreen ?? NSScreen.main)?.visibleFrame
+        if let storedFrame, let visibleFrame {
+            self.storedFrame = YENGeometryClamp.reopened(storedFrame, on: visibleFrame)
+        }
         let window = SettingsWindowFactory.makeWindow(
             contentView: makeContentView(),
-            lastFrame: storedFrame
+            lastFrame: storedFrame,
+            visibleFrame: visibleFrame
         )
         // `NSHostingView` does not forward `NSWindowDelegate` to SwiftUI, so
         // this controller is the delegate and handles the close.

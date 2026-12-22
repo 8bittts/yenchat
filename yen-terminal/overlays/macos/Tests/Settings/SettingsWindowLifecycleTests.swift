@@ -403,7 +403,8 @@ struct SettingsWindowLifecycleTests {
     @Test func windowFactoryConfiguresTitleMinSizeAndChrome() {
         let window = SettingsWindowFactory.makeWindow(
             contentView: NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100)),
-            lastFrame: nil
+            lastFrame: nil,
+            visibleFrame: nil
         )
 
         #expect(window.title == "YEN Settings")
@@ -429,7 +430,8 @@ struct SettingsWindowLifecycleTests {
         let delegate = ProbeDelegate()
         let window = SettingsWindowFactory.makeWindow(
             contentView: NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100)),
-            lastFrame: nil
+            lastFrame: nil,
+            visibleFrame: nil
         )
         window.delegate = delegate
         #expect(window.contentView != nil)

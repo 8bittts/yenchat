@@ -46,7 +46,9 @@ final class AboutController: NSWindowController, NSWindowDelegate {
         )
         window.title = "About YEN"
         window.contentView = NSHostingView(rootView: AboutView())
-        window.center()
+        if let visibleFrame = (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame {
+            window.setFrame(YENGeometryClamp.centered(size: window.frame.size, on: visibleFrame), display: false)
+        }
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.titlebarAppearsTransparent = false

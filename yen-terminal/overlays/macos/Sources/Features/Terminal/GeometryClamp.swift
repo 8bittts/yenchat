@@ -22,6 +22,29 @@ enum YENGeometryClamp {
 
         return NSRect(x: x, y: y, width: width, height: height)
     }
+
+    /// Where `NSWindow.center()` puts a window, on any display: `center()`
+    /// takes the main display for a window that is not shown yet.
+    static func centered(size: NSSize, on visibleFrame: NSRect) -> NSRect {
+        sanitize(
+            frame: NSRect(
+                x: (visibleFrame.midX - size.width / 2).rounded(),
+                y: (visibleFrame.minY + (visibleFrame.height - size.height) * 0.75).rounded(),
+                width: size.width,
+                height: size.height
+            ),
+            visibleFrame: visibleFrame
+        )
+    }
+
+    /// The frame for a window that opens again: its last one, or centered when
+    /// that was on another display.
+    static func reopened(_ last: NSRect, on visibleFrame: NSRect) -> NSRect {
+        guard visibleFrame.contains(NSPoint(x: last.midX, y: last.midY)) else {
+            return centered(size: last.size, on: visibleFrame)
+        }
+        return sanitize(frame: last, visibleFrame: visibleFrame)
+    }
 }
 
 enum TerminalAuxiliaryAnchorPolicy {

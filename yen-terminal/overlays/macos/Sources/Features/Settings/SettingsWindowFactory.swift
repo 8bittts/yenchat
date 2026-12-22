@@ -27,8 +27,9 @@ enum SettingsWindowFactory {
     }
 
     /// Construct a fully chrome-configured Settings window hosting `contentView`.
-    /// Restores `lastFrame` when provided, otherwise centers the window.
-    static func makeWindow(contentView: NSView, lastFrame: NSRect?) -> SettingsWindow {
+    /// Restores `lastFrame` when provided, otherwise centers the window on
+    /// `visibleFrame`.
+    static func makeWindow(contentView: NSView, lastFrame: NSRect?, visibleFrame: NSRect?) -> SettingsWindow {
         let window = SettingsWindow(
             contentRect: NSRect(origin: .zero, size: defaultContentSize),
             // No `.miniaturizable`: the HIG dims a settings window's minimize and zoom
@@ -45,8 +46,8 @@ enum SettingsWindowFactory {
         window.contentView = contentView
         if let lastFrame {
             window.setFrame(lastFrame, display: false)
-        } else {
-            window.center()
+        } else if let visibleFrame {
+            window.setFrame(YENGeometryClamp.centered(size: window.frame.size, on: visibleFrame), display: false)
         }
         window.isReleasedWhenClosed = false
         window.toolbar = nil
