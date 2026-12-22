@@ -92,14 +92,12 @@ resource_root() {
 
 # The executable of the app this CLI belongs to. The bundle it runs from names
 # its own executable, whatever the bundle is called, so a renamed or
-# duplicated install names itself; a development checkout names its zig-out
-# build. Status 1: no app to name. Status 2: the CLI is inside a bundle that
-# cannot name its executable.
+# duplicated install names itself. Status 1: the CLI is not inside a bundle.
+# Status 2: the CLI is inside a bundle that cannot name its executable.
 yen_own_executable_path() {
     local root=""
     local app_path=""
     local candidate=""
-    local repo_root=""
     local executable=""
 
     root=$(resource_root) || return 1
@@ -113,12 +111,6 @@ yen_own_executable_path() {
             return 2
             ;;
     esac
-
-    if [[ "$(basename "${root}")" == "yen-cli" ]]; then
-        repo_root=$(cd "${root}/.." 2>/dev/null && pwd -P) || return 1
-        candidate="${repo_root}/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen"
-        canonical_executable_path "${candidate}" && return 0
-    fi
 
     return 1
 }

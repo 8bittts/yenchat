@@ -9,12 +9,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
 
 DOC_PATH="$REPO_ROOT/_docs/02-design-system.md"
 SETTINGS_THEME_CATALOG_PATH="$REPO_ROOT/yen-terminal/overlays/macos/Sources/Features/Settings/SettingsThemeCatalog.swift"
 CUSTOM_THEMES_DIR="$REPO_ROOT/yen-terminal/customizations/themes"
 BUNDLED_THEMES_DIR="$REPO_ROOT/yen-terminal/ghostty/zig-out/share/yen/themes"
-BUNDLED_THEMES_DIR_FALLBACK="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app/Contents/Resources/yen/themes"
+BUNDLED_THEMES_DIR_FALLBACK="$YEN_HOST_APP/Contents/Resources/yen/themes"
 CURATED_THEME_MANIFEST="$REPO_ROOT/yen-terminal/customizations/theme-curated-manifest.txt"
 
 print_usage() {

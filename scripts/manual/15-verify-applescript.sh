@@ -18,7 +18,7 @@
 #   from 2 terminals to 4. AppleScript key injection does not exercise the app-wide
 #   local key monitor path that owns the workspace layout shortcuts.
 #
-# [CRITICAL] --app does NOT let you keep another YEN running. zig-out/YEN.app and
+# [CRITICAL] --app does NOT let you keep another YEN running. The host app and
 # /Applications/YEN.app both declare com.yenchat.yen, so LaunchServices activates
 # the already-running installed app and every check below then passes against the
 # wrong binary -- a false PASS that looks identical to a real one on screen. The
@@ -38,9 +38,9 @@ set -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-DEFAULT_APP_PATH="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
 
-APP_PATH="$DEFAULT_APP_PATH"
+APP_PATH="$YEN_HOST_APP"
 KEEP_OPEN=0
 FAILURES=0
 TMP_DIR=""

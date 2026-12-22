@@ -8,8 +8,8 @@
 # Source from a customizations/ script (which defines REPO_DIR = yen-terminal/):
 #   source "$REPO_DIR/../scripts/lib/yen-cli-resolve.sh"
 #
-# resolve_cli_script reads the caller-set $REPO_DIR global (yen-terminal/) to
-# probe the local zig-out build; every other function is self-contained.
+# The caller-set $REPO_DIR global (yen-terminal/) locates host-app.sh, which
+# names the local build that resolve_cli_script probes.
 #
 # Public functions:
 #   is_yen_shell                    - true inside a YEN-launched shell
@@ -18,6 +18,9 @@
 #   derive_cli_from_command_path P  - map an on-PATH `yen` to its CLI script
 #   resolve_cli_script              - first working bundled/installed CLI script
 #   detect_runtime_command_path     - `type -P yen` (or empty)
+
+REPO_ROOT="$(cd "$REPO_DIR/.." && pwd)"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
 
 is_yen_shell() {
     [[ "${TERM_PROGRAM:-}" == "yen" || -n "${YEN_RESOURCES_DIR:-}" || -n "${YEN_BIN_DIR:-}" ]]
@@ -85,7 +88,7 @@ resolve_cli_script() {
         [[ -n "$candidate" ]] && { echo "$candidate"; return 0; }
     fi
 
-    candidate="$REPO_DIR/ghostty/zig-out/YEN.app/Contents/Resources/bin/yen"
+    candidate="$YEN_HOST_APP/Contents/Resources/bin/yen"
     [[ -x "$candidate" ]] && { echo "$candidate"; return 0; }
 
     candidate="/Applications/YEN.app/Contents/Resources/bin/yen"

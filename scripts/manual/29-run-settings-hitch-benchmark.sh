@@ -1,14 +1,16 @@
 #!/bin/bash
-# Run the canonical Settings Animation Hitches benchmark against zig-out/YEN.app.
+# Run the canonical Settings Animation Hitches benchmark against the host app
+# (YEN_HOST_APP, scripts/lib/host-app.sh).
 
 set -e
 set -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-APP_PATH="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
+APP_PATH="$YEN_HOST_APP"
 EXECUTABLE="$APP_PATH/Contents/MacOS/yen"
-OUTPUT_DIR="$REPO_ROOT/tmp/perf/settings-hitches/$(date +%F)-zigout-launch"
+OUTPUT_DIR="$REPO_ROOT/tmp/perf/settings-hitches/$(date +%F)-host-launch"
 PAUSE_MS=120
 SKIP_BUILD=0
 START_DELAY_SECONDS=3
@@ -32,7 +34,7 @@ Usage: $0 [options]
 Options:
   --output-dir PATH    Directory for .trace, XML, process, and summary artifacts
   --pause-ms N         In-app pause between scenario steps in milliseconds (default: 120)
-  --skip-build         Reuse the existing zig-out/YEN.app instead of building first
+  --skip-build         Reuse the existing host app instead of building first
   --cooldown-sec N     Settle time between scenarios in seconds (default: 20, 0 disables)
   --max-load N         Abort if 1-min load average exceeds N (default: 4.0, 0 disables)
   --prune-traces       Delete each .trace bundle after its XML export succeeds

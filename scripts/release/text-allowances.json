@@ -11,16 +11,6 @@
 			"same_as": "yen-terminal/customizations/notices/ThirdPartyComponents.txt"
 		},
 		{
-			"path": "Contents/Resources/lib/common.sh",
-			"reason": "The path of a local build in a YEN checkout.",
-			"holds": [
-				{
-					"text": "/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen\"",
-					"count": 1
-				}
-			]
-		},
-		{
 			"path": "Contents/Resources/yen/shell-integration/bash/bash-preexec.sh",
 			"reason": "A comment in third-party code marks the engine project's change to it.",
 			"holds": [

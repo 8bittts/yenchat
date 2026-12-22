@@ -24,7 +24,7 @@ if [[ ${status} -eq 2 ]]; then
     exit 1
 fi
 if [[ ${status} -ne 0 ]]; then
-    yen_error "yen reload: this CLI is not inside an app bundle and has no development build to name, so no signal was sent"
+    yen_error "yen reload: this CLI is not inside an app bundle, so no signal was sent"
     exit 1
 fi
 

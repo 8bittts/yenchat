@@ -18,7 +18,7 @@
 #   bash scripts/native/02-dictation-live-matrix.sh report [<logfile>]
 #   bash scripts/native/02-dictation-live-matrix.sh --help
 #
-# capture (default): preflight, launch zig-out/YEN.app as the SOLE instance,
+# capture (default): preflight, launch the host app as the SOLE instance,
 #   stream the filtered Dictation* lines live while writing the full stdout to a
 #   persistent log. Ctrl-C to stop; then run `report` on the saved log.
 # report: parse a captured log into the per-session evidence table with
@@ -27,7 +27,8 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-LOCAL_APP="$REPO_ROOT/yen-terminal/ghostty/zig-out/YEN.app"
+source "$REPO_ROOT/scripts/lib/host-app.sh"
+LOCAL_APP="$YEN_HOST_APP"
 LOCAL_APP_BIN="$LOCAL_APP/Contents/MacOS/yen"
 LOG_DIR="$HOME/.yen-dictation-matrix"
 DICTATION_FILTER='(DictationController|DictationHotKey|SpeechAnalyzerRecognizer):'
@@ -42,7 +43,7 @@ Usage:
   bash scripts/native/02-dictation-live-matrix.sh --help
 
 capture (default):
-  Preflight, then launch zig-out/YEN.app as the sole instance and stream the
+  Preflight, then launch the host app as the sole instance and stream the
   filtered Dictation* stdout live while saving the full log under $LOG_DIR.
   Ctrl-C to stop capture (kills the launched test instance).
 
