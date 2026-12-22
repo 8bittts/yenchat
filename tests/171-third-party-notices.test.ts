@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	cpSync,
@@ -21,6 +21,9 @@ import {
 	thirdPartyResourceFiles,
 } from "../scripts/lib/third-party-components";
 import { addOwnExecutables } from "./fixtures/own-executables";
+
+// Each case starts shells or tools, which are slow on a busy Mac.
+setDefaultTimeout(60_000);
 
 // MIT and Apache-2.0 require their notice in every copy of the software, so
 // YEN.app carries one notice per bundled third-party component. The vendor

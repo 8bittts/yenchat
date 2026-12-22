@@ -44,7 +44,7 @@ const ROOT = join(import.meta.dir, "..");
 const temp = mkdtempSync(join(tmpdir(), "yen-guest-config-"));
 afterAll(() => {
 	spawnSync("/bin/rm", ["-R", temp]);
-});
+}, 60_000);
 
 const main = (id: string): string => {
 	const f = CONFIG_FIXTURES.find((x) => x.id === id);

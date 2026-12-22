@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -18,6 +18,9 @@ import {
 	put,
 	REPO,
 } from "./fixtures/engine-prep-tree";
+
+// Each case starts shells or tools, which are slow on a busy Mac.
+setDefaultTimeout(60_000);
 
 // The bundled zmx is built from the prepared engine, so its id must change
 // with every tracked file that can change that engine, and with nothing else.

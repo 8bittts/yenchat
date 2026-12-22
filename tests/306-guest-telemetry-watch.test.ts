@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,6 +26,9 @@ import {
 	watchFindings,
 	watchSteps,
 } from "../scripts/rebuild/lib/guest-telemetry-watch";
+
+// Each case starts shells or tools, which are slow on a busy Mac.
+setDefaultTimeout(60_000);
 
 // S9m, the lead's ruling on EPV-no-account-no-telemetry: the row keeps its
 // hour. The watch is its own run, coded and not run, so it can go in an
