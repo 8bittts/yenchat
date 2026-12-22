@@ -41,6 +41,8 @@ final class TokenUsageMenu: NSObject {
     private let alert: (@MainActor ([TokenLimitAlerts.Alert]) -> Void)?
     /// Where `yen usage` reads today's numbers; none in the test host.
     private let report: URL?
+    /// Writes happen in order, so the removal in `stop` comes after the last of them.
+    nonisolated private static let reportQueue = DispatchQueue(label: "com.yenchat.yen.token-usage-report", qos: .utility)
 
     /// Reads the user's records into the app's cache folder.
     nonisolated static var standardIndex: TokenUsageIndex {
@@ -118,7 +120,7 @@ final class TokenUsageMenu: NSObject {
         closePanel()
         NSStatusBar.system.removeStatusItem(item)
         if report != nil { TokenProjectUsage.shared.clear() }
-        if let report { TokenUsageReport.remove(at: report) }
+        if let report { Self.reportQueue.sync { TokenUsageReport.remove(at: report) } }
     }
 
     /// Alerts and the report belong to the app; the test host gets neither.
@@ -291,7 +293,7 @@ final class TokenUsageMenu: NSObject {
             await TokenClaudeUsage.refresh(home: home, lastRun: last, minimum: minimum, run: fetchUsage)
         }
         usageRun = Task { [weak self] in
-            let outcome = await run.value
+            let outcome = await withTaskCancellationHandler { await run.value } onCancel: { run.cancel() }
             guard let self, self.active else { return }
             self.usageRun = nil
             guard outcome != .notDue else { return }
@@ -388,7 +390,7 @@ final class TokenUsageMenu: NSObject {
         guard let report else { return }
         TokenProjectUsage.shared.update(projects)
         let file = TokenUsageReport.make(counts: counts, plans: plans, projects: projects, now: Date())
-        Task.detached(priority: .utility) { try? TokenUsageReport.write(file, to: report) }
+        Self.reportQueue.async { try? TokenUsageReport.write(file, to: report) }
     }
 
     /// The analytics view asks for the finished days once; the first read of a large history takes

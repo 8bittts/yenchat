@@ -4,7 +4,8 @@ import Foundation
 /// usage fetch) off the main thread with a deadline.
 ///
 /// The blocking work runs on a global dispatch queue, so awaiting `run` never
-/// blocks the caller's actor, even when the caller is the main actor.
+/// blocks the caller's actor, even when the caller is the main actor. Cancelling
+/// the caller's task ends the helper.
 enum SessionsProcess {
     struct Outcome: Equatable, Sendable {
         /// The exit status, or nil when the process did not start or was stopped
@@ -34,10 +35,36 @@ enum SessionsProcess {
         input: Data? = nil,
         timeout: Duration
     ) async -> Outcome {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .utility).async {
-                continuation.resume(returning: runBlocking(path, arguments, environment: environment,
-                                                           directory: directory, input: input, timeout: timeout))
+        let helper = Helper()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .utility).async {
+                    continuation.resume(returning: runBlocking(helper, path, arguments, environment: environment,
+                                                               directory: directory, input: input, timeout: timeout))
+                }
+            }
+        } onCancel: {
+            helper.cancel()
+        }
+    }
+
+    /// The child process, and whether its caller was cancelled, which can come before it starts.
+    nonisolated private final class Helper: @unchecked Sendable {
+        let process = Process()
+        private let lock = NSLock()
+        private var cancelled = false
+
+        func start() throws {
+            try lock.withLock {
+                guard !cancelled else { throw CancellationError() }
+                try process.run()
+            }
+        }
+
+        func cancel() {
+            lock.withLock {
+                cancelled = true
+                if process.isRunning { process.terminate() }
             }
         }
     }
@@ -60,6 +87,7 @@ enum SessionsProcess {
     }
 
     nonisolated private static func runBlocking(
+        _ helper: Helper,
         _ path: String,
         _ arguments: [String],
         environment: [String: String],
@@ -67,7 +95,7 @@ enum SessionsProcess {
         input: Data?,
         timeout: Duration
     ) -> Outcome {
-        let process = Process()
+        let process = helper.process
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.environment = environment
@@ -82,7 +110,7 @@ enum SessionsProcess {
         let exited = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in exited.signal() }
         do {
-            try process.run()
+            try helper.start()
         } catch {
             return Outcome(status: nil, stdout: Data(), timedOut: false)
         }
