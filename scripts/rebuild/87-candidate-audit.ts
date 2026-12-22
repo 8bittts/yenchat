@@ -445,15 +445,16 @@ function fileControls(
  */
 export function withClone(dir: string, keep: string, steps: () => void): void {
 	if (existsSync(keep)) throw new Error(`${keep} exists from an earlier run`);
+	const cp = spawnSync("/bin/cp", ["-cRp", dir, keep]);
+	if (cp.status !== 0) {
+		rmSync(keep, { recursive: true, force: true });
+		throw new Error(`cp -cRp exited ${cp.status}`);
+	}
 	try {
-		const cp = spawnSync("/bin/cp", ["-cRp", dir, keep]);
-		if (cp.status !== 0) throw new Error(`cp -cRp exited ${cp.status}`);
 		steps();
 	} finally {
-		if (existsSync(keep)) {
-			rmSync(dir, { recursive: true, force: true });
-			renameSync(keep, dir);
-		}
+		rmSync(dir, { recursive: true, force: true });
+		renameSync(keep, dir);
 	}
 }
 
