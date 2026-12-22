@@ -32,18 +32,23 @@ final class WallpaperManager {
     private let persistenceStore: WallpaperPersistenceStore
     /// The system's Spaces per display; tests hand in their own.
     private let spacesSnapshot: @MainActor () -> ManagedDisplaySpacesSnapshot
+    /// The screen that shows the Settings window, if it is open.
+    private let settingsScreen: @MainActor () -> NSScreen?
     private var powerMonitor: PowerStateMonitor?
     private var screenObserver: Any?
     private var spaceObserver: Any?
+    private var windowObserver: Any?
     /// Called after anything the Settings controls show may have changed.
     var onChange: (() -> Void)?
 
     init(
         persistenceStore: WallpaperPersistenceStore = WallpaperPersistenceStore(),
-        spacesSnapshot: @escaping @MainActor () -> ManagedDisplaySpacesSnapshot = { ManagedDisplaySpacesSnapshot.current() }
+        spacesSnapshot: @escaping @MainActor () -> ManagedDisplaySpacesSnapshot = { ManagedDisplaySpacesSnapshot.current() },
+        settingsScreen: @escaping @MainActor () -> NSScreen? = { nil }
     ) {
         self.persistenceStore = persistenceStore
         self.spacesSnapshot = spacesSnapshot
+        self.settingsScreen = settingsScreen
         router.onPlaybackFailure = { [weak self] url, message in
             self?.handlePlaybackFailure(url: url, message: message)
         }
@@ -51,6 +56,7 @@ final class WallpaperManager {
         restoreState()
         observeScreenChanges()
         observeSpaceChanges()
+        observeWindowMoves()
         observePowerState()
     }
 
@@ -64,7 +70,11 @@ final class WallpaperManager {
         if let spaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
         }
+        if let windowObserver {
+            NotificationCenter.default.removeObserver(windowObserver)
+        }
         screenObserver = nil
+        windowObserver = nil
         spaceObserver = nil
         powerMonitor?.stop()
         powerMonitor = nil
@@ -81,6 +91,12 @@ final class WallpaperManager {
     /// (`WallpaperState.followSpaces`). Returns whether there is something to save.
     private func followLiveSpaces() -> Bool {
         state.followSpaces(spaces.orderedSpaces) { [self] display in currentSpaceID(for: display) }
+    }
+
+    /// The display whose current desktop the controls name and change in Per
+    /// Desktop mode: the one that shows Settings, or the main display.
+    var controlsDisplay: UUID? {
+        (settingsScreen() ?? NSScreen.screens.first)?.displayUUID
     }
 
     private func currentSpaceID(for display: UUID) -> UInt64 {
@@ -105,7 +121,7 @@ final class WallpaperManager {
             isMuted: isMuted,
             isPaused: isPaused,
             hasAnyWallpaper: !state.isEmpty,
-            fileName: currentFileName,
+            fileName: currentEntry?.localURL.lastPathComponent,
             activity: activity,
             issue: issue
         )
@@ -141,11 +157,10 @@ final class WallpaperManager {
         onChange?()
     }
 
-    /// A file that Remove would clear. A secondary display can have the only
-    /// wallpaper on its current desktop.
-    private var currentFileName: String? {
-        if mode == .allDesktops { return state.sharedLocalURL?.lastPathComponent }
-        return state.firstEntry(on: connectedDisplays.map(desktopKey(for:)))?.localURL.lastPathComponent
+    /// The wallpaper that the controls replace and Remove clears.
+    private var currentEntry: WallpaperEntry? {
+        if mode == .allDesktops { return state.canonicalEntry }
+        return controlsDisplay.flatMap { state.entries[desktopKey(for: $0)] }
     }
 
     // MARK: - Sources
@@ -167,15 +182,17 @@ final class WallpaperManager {
     }
 
     /// Assign a wallpaper file: cancel the in-flight request, then apply the
-    /// wallpaper synchronously on the current space.
-    func setWallpaper(url: URL) {
+    /// wallpaper synchronously. `display` is the `controlsDisplay` of the time
+    /// the user asked, for a choice that took a while.
+    func setWallpaper(url: URL, on display: UUID? = nil) {
         cancelRequest()
-        applyWallpaper(url: url)
+        applyWallpaper(url: url, on: display)
     }
 
     /// Pick a random video from the entire Photos library and set it as wallpaper.
     func shuffleFromPhotos() {
         report(nil)
+        let display = controlsDisplay
         requestCoordinator.start { [weak self] token in
             guard let self else { return }
             setActivity(.shufflingPhotos)
@@ -185,7 +202,7 @@ final class WallpaperManager {
 
             switch outcome {
             case .video(let url):
-                applyWallpaper(url: url)
+                applyWallpaper(url: url, on: display)
             case .failed(let failure):
                 report(.photos(failure), announce: true)
             }
@@ -196,12 +213,13 @@ final class WallpaperManager {
     /// yen.chat the first time it is picked and plays from the cache after that.
     func playDemo() {
         var generator = SystemRandomNumberGenerator()
-        let name = DemoWallpapers.next(after: currentFileName, using: &generator)
+        let name = DemoWallpapers.next(after: currentEntry?.localURL.lastPathComponent, using: &generator)
         if let cached = DemoWallpapers.cachedURL(name) {
             setWallpaper(url: cached)
             return
         }
         report(nil)
+        let display = controlsDisplay
         requestCoordinator.start { [weak self] token in
             guard let self else { return }
             setActivity(.loadingDemo)
@@ -211,14 +229,14 @@ final class WallpaperManager {
 
             switch outcome {
             case .video(let url):
-                applyWallpaper(url: url)
+                applyWallpaper(url: url, on: display)
             case .failed(let message):
                 report(.demoUnavailable(message), announce: true)
             }
         }
     }
 
-    private func applyWallpaper(url: URL) {
+    private func applyWallpaper(url: URL, on display: UUID?) {
         guard WallpaperFileType.detect(for: url) != nil else {
             report(.unsupportedFile, announce: true)
             return
@@ -226,12 +244,16 @@ final class WallpaperManager {
 
         isPaused = false
         issue = nil
-        state.assign(
-            WallpaperEntry(localURL: url),
-            mode: mode,
-            connectedDisplays: connectedDisplays,
-            currentSpaceID: { [self] display in currentSpaceID(for: display) }
-        )
+        let entry = WallpaperEntry(localURL: url)
+        switch mode {
+        case .allDesktops:
+            state.applyShared(entry: entry, across: connectedDisplays)
+        case .perDesktop:
+            // The display can leave while the request runs.
+            if let target = connectedDisplays.first(where: { $0 == display }) ?? controlsDisplay {
+                state.setEntry(entry, for: desktopKey(for: target))
+            }
+        }
         _ = followLiveSpaces()
 
         saveState()
@@ -248,7 +270,7 @@ final class WallpaperManager {
     // MARK: - Removal, Mode, Playback
 
     /// Remove what the controls show: every wallpaper in All Desktops mode, or
-    /// the current desktop's wallpaper on each display in Per Desktop mode.
+    /// the wallpaper beside the Settings window in Per Desktop mode.
     func clearCurrentWallpaper() {
         guard mode == .perDesktop else {
             clearAllWallpapers()
@@ -256,9 +278,7 @@ final class WallpaperManager {
         }
         cancelRequest()
         issue = nil
-        for display in connectedDisplays {
-            state.clearEntry(for: desktopKey(for: display))
-        }
+        if let controlsDisplay { state.clearEntry(for: desktopKey(for: controlsDisplay)) }
         saveState()
         rebuildAllWindows()
     }
@@ -281,7 +301,7 @@ final class WallpaperManager {
 
         switch newMode {
         case .allDesktops:
-            if let shared = state.firstEntry(on: connectedDisplays.map(desktopKey(for:))) ?? state.canonicalEntry {
+            if let shared = currentEntry ?? state.canonicalEntry {
                 state.applyShared(entry: shared, across: connectedDisplays)
             }
         case .perDesktop:
@@ -418,6 +438,19 @@ final class WallpaperManager {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.handleSpaceChange()
+            }
+        }
+    }
+
+    /// The Settings window can move to a display with another wallpaper.
+    private func observeWindowMoves() {
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeScreenNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.onChange?()
             }
         }
     }

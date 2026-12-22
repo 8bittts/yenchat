@@ -8,7 +8,10 @@ final class WallpaperControls {
     private var cleanup: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
-        wallpaperManager = WallpaperManager(persistenceStore: WallpaperPersistenceStore(userDefaults: defaults))
+        wallpaperManager = WallpaperManager(
+            persistenceStore: WallpaperPersistenceStore(userDefaults: defaults),
+            settingsScreen: { NSApp.windows.first { $0 is SettingsWindow && $0.isVisible }?.screen }
+        )
         let protected = wallpaperManager.referencedLocalPaths
         let start = Date()
         cleanup = Task.detached(priority: .background) {
@@ -34,8 +37,8 @@ final class WallpaperControls {
 
     // MARK: - Actions
 
-    // Each source applies to the current desktop of every display in Per
-    // Desktop mode, and to every desktop otherwise.
+    // Each source applies to the current desktop of the display that shows
+    // Settings in Per Desktop mode, and to every desktop otherwise.
 
     func playDemo() { wallpaperManager.playDemo() }
     func chooseFile(sheetFor window: NSWindow) { wallpaperManager.selectFile(sheetFor: window) }
@@ -50,6 +53,7 @@ final class WallpaperControls {
     /// One picker at a time: a second request while one is open does nothing.
     private func presentPhotosPicker() {
         guard picker == nil, active else { return }
+        let display = wallpaperManager.controlsDisplay
         let controller = PhotosPickerController()
         picker = controller
         Task { [weak self] in
@@ -57,7 +61,7 @@ final class WallpaperControls {
             guard let self, self.active else { return }
             self.picker = nil
             guard let url else { return }
-            self.wallpaperManager.setWallpaper(url: url)
+            self.wallpaperManager.setWallpaper(url: url, on: display)
         }
     }
 }

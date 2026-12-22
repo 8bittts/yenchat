@@ -122,7 +122,8 @@ let folder = URL(filePath: CommandLine.arguments[2])
     func launch() {
         manager = WallpaperManager(
             persistenceStore: WallpaperPersistenceStore(userDefaults: UserDefaults(suiteName: suite)!),
-            spacesSnapshot: { World.snapshot() }
+            spacesSnapshot: { World.snapshot() },
+            settingsScreen: { World.displays.first { $0.name == World.settings }.map(NSScreen.init) }
         )
     }
     func quit() { manager.tearDown(); manager = nil }

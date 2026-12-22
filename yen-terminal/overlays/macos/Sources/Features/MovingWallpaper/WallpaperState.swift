@@ -19,11 +19,6 @@ struct WallpaperState: Equatable {
 
     func localURL(for key: DesktopKey) -> URL? { entries[key]?.localURL }
 
-    /// The first assignment among the desktops currently on screen.
-    func firstEntry(on desktops: [DesktopKey]) -> WallpaperEntry? {
-        desktops.lazy.compactMap { entries[$0] }.first
-    }
-
     /// The entry with the smallest `DesktopKey`, chosen deterministically so that
     /// collapsing differing per-desktop assignments to one shared wallpaper always
     /// picks the same one (dictionary order is otherwise arbitrary). In
@@ -64,26 +59,6 @@ struct WallpaperState: Equatable {
         playbackPositions = playbackPositions.filter { keys.contains($0.key) }
         for key in keys {
             setEntry(entry, for: key)
-        }
-    }
-
-    /// Apply one wallpaper choice according to the current mode.
-    ///
-    /// - allDesktops: pin the entry on every connected display (sentinel space 0).
-    /// - perDesktop: assign every connected display's current Space.
-    mutating func assign(
-        _ entry: WallpaperEntry,
-        mode: WallpaperMode,
-        connectedDisplays: [UUID],
-        currentSpaceID: (UUID) -> UInt64
-    ) {
-        switch mode {
-        case .allDesktops:
-            applyShared(entry: entry, across: connectedDisplays)
-        case .perDesktop:
-            for display in connectedDisplays {
-                setEntry(entry, for: DesktopKey(display: display, spaceID: currentSpaceID(display)))
-            }
         }
     }
 

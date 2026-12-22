@@ -1289,6 +1289,7 @@ final class SettingsController: PermissionRefreshing {
         loadWorkspacePreferences()
         loadWindowBorderPreferences()
         refreshThemeDependentPresentationState()
+        DesktopExtras.shared.refreshWallpaperState()
 
         if selectedSettingsPane == .appearance || availableFonts.isEmpty {
             scheduleFontCatalogLoadIfNeeded()

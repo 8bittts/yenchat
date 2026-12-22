@@ -6,16 +6,6 @@ import Testing
 struct WallpaperStateTests {
     private let entry = WallpaperEntry(localURL: URL(filePath: "/Users/dev/Movies/loop.mp4"))
 
-    @Test func visibleFileIncludesASecondaryDisplayAndSkipsInactiveDesktops() {
-        let main = DesktopKey(display: .display(1), spaceID: 10)
-        let secondary = DesktopKey(display: .display(2), spaceID: 20)
-        var state = WallpaperState()
-        state.setEntry(entry, for: DesktopKey(display: .display(1), spaceID: 11))
-        #expect(state.firstEntry(on: [main, secondary]) == nil)
-        state.setEntry(entry, for: secondary)
-        #expect(state.firstEntry(on: [main, secondary]) == entry)
-    }
-
     /// A wallpaper saved while only an external display was connected must
     /// appear on the built-in display when that is the one connected now.
     @Test func allDesktopsWallpaperFollowsTheConnectedDisplays() {

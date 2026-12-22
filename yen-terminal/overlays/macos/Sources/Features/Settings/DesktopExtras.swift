@@ -48,7 +48,7 @@ final class DesktopExtras: ObservableObject {
         refreshWallpaperState()
     }
 
-    private func refreshWallpaperState() {
+    func refreshWallpaperState() {
         guard let state = wallpaper?.state, state != wallpaperState else { return }
         wallpaperState = state
     }
