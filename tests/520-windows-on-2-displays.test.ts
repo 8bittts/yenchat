@@ -283,6 +283,84 @@ print("laptop", controller.visible, controller.animated)
 	expect(lines).toEqual(["no-display false 0", "laptop true 1"]);
 }, 300_000);
 
+test("Quick Terminal keeps the keyboard only when its own display changed Space", () => {
+	const lines = run(
+		"space",
+		[
+			`import SwiftUI
+extension Notification.Name { static let quickTerminalDidChangeVisibility = Notification.Name("visibility") }
+extension NSWindow {
+    typealias CollectionBehavior = AppKit.NSWindow.CollectionBehavior
+    var attachedSheet: NSWindow? { nil }
+    func makeKeyAndOrderFront(_ sender: Any?) { shown += 1 }
+}
+struct CGSSpace: Equatable { static func active() -> CGSSpace { CGSSpace(id: activeSpace) }; let id: UInt64 }
+struct ManagedDisplaySpacesSnapshot {
+    let activeSpaceByDisplayID: [CGDirectDisplayID: UInt64]
+    static func current() -> ManagedDisplaySpacesSnapshot { .init(activeSpaceByDisplayID: spaces) }
+}
+struct Style { let isFullscreen = false; func exit() {} }
+struct Dock { func restore() {} }
+class Base { func windowDidResignKey(_ notification: Notification) {} }`,
+			read(`${quickTerminal}/QuickTerminalSpaceBehavior.swift`),
+			`final class Controller: Base {
+    struct Screen { let screen: NSScreen? = laptop }
+    struct Config {
+        let quickTerminalScreen = Screen(), quickTerminalAutoHide = true
+        let quickTerminalSpaceBehavior: QuickTerminalSpaceBehavior
+    }
+    let derivedConfig: Config, position = "top", hiddenDock: Dock? = nil, fullscreenStyle: Style? = nil
+    let window: NSWindow? = NSWindow(laptop.frame)
+    var visible = false, previousApp: NSRunningApplication?
+    init(_ behavior: QuickTerminalSpaceBehavior) { derivedConfig = Config(quickTerminalSpaceBehavior: behavior) }
+    func onToggleFullscreen() {}
+    func animateWindowIn(window: NSWindow, from: String, on: NSScreen) {}
+    func animateOut() { visible = false }
+${read(`${quickTerminal}/QuickTerminalController.swift`).match(/^ {4}private var previous\w*Space.*$/m)?.[0]}
+${declaration(
+	`${quickTerminal}/QuickTerminalController.swift`,
+	"func animateIn()",
+)
+	.replace(
+		/ {8}\/\/ If our surface tree is empty then[\s\S]*?(?= {8}\/\/ Animate the window in)/,
+		"",
+	)
+	.replace("restorationState = nil", "")}
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "override func windowDidResignKey(")}
+}`,
+		],
+		`
+_ = NSApplication.shared
+func loseKey(_ name: String, _ behavior: QuickTerminalSpaceBehavior = .move, times: Int = 1, _ change: () -> Void) {
+    (activeSpace, spaces, shown) = (1, [1: 1, 5: 716], 0)
+    let controller = Controller(behavior)
+    controller.animateIn()
+    change()
+    for _ in 1...times {
+        controller.windowDidResignKey(Notification(name: AppKit.NSWindow.didResignKeyNotification))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
+    print(name, controller.visible ? "open" : "closed", shown)
+}
+loseKey("click-on-the-same-display") {}
+loseKey("click-on-the-other-display") { activeSpace = 716 }
+loseKey("the-other-display-changed-space") { activeSpace = 722; spaces[5] = 722 }
+loseKey("its-display-changed-space") { activeSpace = 3; spaces[1] = 3 }
+loseKey("then-a-click-there", times: 2) { activeSpace = 3; spaces[1] = 3 }
+loseKey("remain", .remain) { activeSpace = 3; spaces[1] = 3 }
+`,
+		"var activeSpace: UInt64 = 1, spaces: [CGDirectDisplayID: UInt64] = [:], shown = 0",
+	);
+	expect(lines).toEqual([
+		"click-on-the-same-display closed 0",
+		"click-on-the-other-display closed 0",
+		"the-other-display-changed-space closed 0",
+		"its-display-changed-space open 1",
+		"then-a-click-there closed 1",
+		"remain closed 0",
+	]);
+}, 300_000);
+
 const quickTerminalSize = () =>
 	read(`${quickTerminal}/QuickTerminalSize.swift`)
 		.replace("import YENKit", "")
