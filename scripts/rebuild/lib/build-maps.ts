@@ -95,11 +95,12 @@ export function vendoredCopies(
 			.map((x) => `${x.arch} ${x.uuid}`)
 			.sort()
 			.join(", ");
+	const machoAt = new Map(machos.map((m) => [m.path, m]));
 	for (const [path, pin] of pins) {
 		const where = `Contents/Resources/bin/${basename(path)}`;
 		const finding = (detail: string) =>
 			findings.push({ reason: "link-map-uuid", where, detail });
-		const built = machos.find((m) => m.path === where);
+		const built = machoAt.get(where);
 		const input = copy(path);
 		if (!input) finding(`the root holds no input copy of vendored ${path}`);
 		else if (input.sha256 !== pin)

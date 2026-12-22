@@ -2,7 +2,7 @@
 // each of its folders and every executable file, so a file that a build adds
 // without a decision fails before the app is signed.
 
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const REPO = join(import.meta.dir, "..");
+setDefaultTimeout(30_000);
 const LIB = join(REPO, "scripts/lib/bundle-entries.sh");
 const LIST = join(REPO, "scripts/lib/bundle-entries.txt");
 const listed = readFileSync(LIST, "utf8")

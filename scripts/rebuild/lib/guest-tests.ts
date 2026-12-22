@@ -771,9 +771,11 @@ function productFindings(record: GtRecord, expect: GtExpect): string[] {
 function controlFindings(record: GtRecord): string[] {
 	if (!record.control) return [];
 	const all = record.files.flatMap((f) => f.tests);
+	// Reversed, so that the first test of a name wins.
+	const byName = new Map(all.toReversed().map((t) => [t.name, t]));
 	const out: string[] = [];
 	for (const name of CONTROL_FAILS) {
-		const t = all.find((x) => x.name === name);
+		const t = byName.get(name);
 		if (t?.result !== "failed")
 			out.push(
 				`the control's test "${name}" ${t ? t.result : "did not run"}, so the control proves nothing`,
@@ -870,8 +872,9 @@ export function gtNotStanding(
 	expect: GtExpect,
 ): Map<string, string> {
 	const out = new Map<string, string>();
+	const byId = new Map<string, GtRecord>(records.map((r) => [r.id, r]));
 	for (const run of Object.keys(GT_RUNS)) {
-		const r = records.find((x) => x.id === run);
+		const r = byId.get(run);
 		if (!r) {
 			out.set(run, `awaits its first record: ${GT_AWAITS}`);
 			continue;
