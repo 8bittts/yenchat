@@ -319,7 +319,7 @@ describe("the end of a run", () => {
 			state: "present" as const,
 		}));
 		const seen: string[] = [];
-		const lost = putBack(saved, (_backup, _state, domain) => {
+		const lost = putBack(saved, (_backup, _state, domain = "") => {
 			seen.push(domain);
 			if (domain === "one") throw new Error("defaults import exited 1");
 			return domain !== "two";

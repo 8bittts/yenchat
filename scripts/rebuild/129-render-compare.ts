@@ -53,6 +53,7 @@ import {
 	ROWS,
 	readPng,
 } from "./lib/render-compare";
+import { type ProcInfo, procInfo, userProcesses } from "./lib/run-guard-proc";
 import { recordTarget } from "./lib/run-guard-target";
 
 const IDENTIFIERS = {
@@ -200,7 +201,7 @@ interface Ctx {
 async function windowOf(
 	ctx: Ctx,
 	app: string,
-	open: () => void,
+	open: () => Promise<void>,
 ): Promise<string> {
 	const probe = spawn(ctx.probe, ["window", app, "30000"], {
 		env: { NODE_ENV: "production" },
@@ -211,7 +212,7 @@ async function windowOf(
 	});
 	if (!(await waitFor(() => out.includes("ready"), 5000)))
 		throw new Error("the window probe did not start");
-	open();
+	await open();
 	await waitFor(() => probe.exitCode !== null, 35_000);
 	const id = / id=(\d+)/.exec(out)?.[1];
 	if (!id) throw new Error(`${app} opened no window in 30 s`);
@@ -237,49 +238,65 @@ async function capture(
 		launchConfig(ctx.theme, program, lines),
 	);
 	mkdirSync(join(home, "zdot"), { recursive: true });
-	const environment = isolatedOpenEnv(SHARED_MAC_ENV, home, {});
+	let own: ProcInfo | undefined;
 	try {
-		const id = await windowOf(ctx, app, () =>
-			mustRun("/usr/bin/env", [
-				"-i",
-				"PATH=/usr/bin:/bin:/usr/sbin:/sbin",
-				"LANG=en_US.UTF-8",
-				"/usr/bin/open",
-				"-n",
-				"-a",
-				app,
-				...environment,
-			]),
-		);
+		const id = await windowOf(ctx, app, async () => {
+			own = await start(app, home);
+		});
 		await captureWindow(id, pngPath(ctx.work, name));
 	} finally {
-		await uninterrupted(() => stopApp(app));
+		await uninterrupted(async () => {
+			if (own) await stopApp(app, own);
+		});
 		rmSync(home, { recursive: true, force: true });
 	}
 	console.log(`CAPTURED|${name}`);
 }
 
-/** The processes that run this app's main executable. */
-function processesOf(app: string): number[] {
-	const executable = join(
-		app,
-		"Contents/MacOS",
-		plist(app, "CFBundleExecutable"),
-	);
-	const found = run("/usr/bin/pgrep", ["-f", `^${executable}`]);
-	if (found.status !== 0 && found.status !== 1)
-		throw new Error(`pgrep could not look for ${app}`);
-	return found.stdout.split("\n").filter(Boolean).map(Number);
+/** The processes of this user that run this app's main executable. */
+function processesOf(app: string): ProcInfo[] {
+	const main = join(app, "Contents/MacOS", plist(app, "CFBundleExecutable"));
+	return userProcesses().filter((p) => p.executable === main);
 }
 
-/** End what this launch started: nothing ran this app when the run began. */
-async function stopApp(app: string): Promise<void> {
-	for (const pid of processesOf(app)) {
-		recordTarget(pid, app, { sharedMac: true });
-		process.kill(pid, "SIGTERM");
-	}
-	if (!(await waitFor(() => processesOf(app).length === 0, 10_000)))
-		throw new Error(`${app} still runs: ${processesOf(app).join(", ")}`);
+function refuseRunning(app: string): void {
+	const pids = processesOf(app).map((p) => p.pid);
+	if (pids.length > 0)
+		throw new Error(`${app} already runs: pid ${pids.join(", ")}`);
+}
+
+/** Open the app and return its process, which is the only one that the run may end. */
+async function start(app: string, home: string): Promise<ProcInfo> {
+	refuseRunning(app);
+	mustRun("/usr/bin/env", [
+		"-i",
+		"PATH=/usr/bin:/bin:/usr/sbin:/sbin",
+		"LANG=en_US.UTF-8",
+		"/usr/bin/open",
+		"-n",
+		"-a",
+		app,
+		...isolatedOpenEnv(SHARED_MAC_ENV, home, {}),
+	]);
+	let own: ProcInfo | undefined;
+	const runs = () => {
+		own = processesOf(app)[0];
+		return own !== undefined;
+	};
+	// Not ended by a signal: a process that nobody recorded would stay.
+	await uninterrupted(() => waitFor(runs, 15_000));
+	if (!own) throw new Error(`${app} did not start`);
+	return own;
+}
+
+/** End the process that this launch started, while its pid is still that process. */
+export async function stopApp(app: string, own: ProcInfo): Promise<void> {
+	const gone = () => procInfo(own.pid)?.start !== own.start;
+	if (gone()) return;
+	recordTarget(own.pid, app, { sharedMac: true });
+	process.kill(own.pid, "SIGTERM");
+	if (!(await waitFor(gone, 10_000)))
+		throw new Error(`${app} still runs: pid ${own.pid}`);
 }
 
 function plist(app: string, key: string): string {
@@ -300,9 +317,7 @@ function appArgument(kind: Kind, flag: string): string {
 	const app = realpathSync(given);
 	const refused = refusedApp(kind, plist(app, "CFBundleIdentifier"));
 	if (refused) throw new Error(refused);
-	const running = processesOf(app);
-	if (running.length > 0)
-		throw new Error(`${app} already runs: pid ${running.join(", ")}`);
+	refuseRunning(app);
 	return app;
 }
 
@@ -310,6 +325,28 @@ function requireUnlocked(): void {
 	const root = mustRun("/usr/sbin/ioreg", ["-n", "Root", "-d1", "-a"]);
 	if (/CGSSessionScreenIsLocked<\/key>\s*<true\/>/.test(root))
 		throw new Error("the screen is locked, so no window would draw");
+}
+
+interface Saved {
+	domain: string;
+	backup: string;
+	state: "present" | "absent";
+}
+
+/** Put the preferences of every domain back; returns the domains that did not come back. */
+export function putBack(
+	saved: Saved[],
+	restore: typeof restoreVerifyDomain = restoreVerifyDomain,
+): string[] {
+	return saved
+		.filter(({ domain, backup, state }) => {
+			try {
+				return !restore(backup, state, domain);
+			} catch {
+				return true;
+			}
+		})
+		.map(({ domain }) => domain);
 }
 
 async function main(): Promise<number> {
@@ -332,13 +369,14 @@ async function main(): Promise<number> {
 		join(apps.candidate, "Contents/Resources/yen/themes/YEN"),
 		"utf8",
 	);
-	const domains = Object.values(IDENTIFIERS).map((domain) => {
+	const domains = Object.values(IDENTIFIERS).map((domain): Saved => {
 		const backup = join(work, `${domain}.plist`);
 		const state = exportDomainState(backup, domain);
 		if (state === "failed")
 			throw new Error(`the preferences of ${domain} could not be saved`);
 		return { domain, backup, state };
 	});
+	let lost: string[] = [];
 	try {
 		for (const { domain } of domains) run("defaults", ["delete", domain]);
 		for (const launch of LAUNCHES) {
@@ -346,13 +384,16 @@ async function main(): Promise<number> {
 			await capture({ work, probe, theme, apps }, launch);
 		}
 	} finally {
-		for (const { domain, backup, state } of domains)
-			if (!restoreVerifyDomain(backup, state, domain))
-				console.error(`FAIL: the preferences of ${domain} did not come back`);
+		lost = putBack(domains);
+		for (const domain of lost)
+			console.error(
+				`FAIL: the preferences of ${domain} did not come back from ${work}`,
+			);
 		// `open` registered the reference, and no document may ever open in it.
 		unregisterUnder(dirname(apps.reference));
 	}
-	return judge(work);
+	const different = judge(work);
+	return lost.length > 0 ? 1 : different;
 }
 
 if (import.meta.main)
