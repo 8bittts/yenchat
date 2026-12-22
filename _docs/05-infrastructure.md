@@ -388,7 +388,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 - Quit the copy by its process identifier (`osascript -l JavaScript -e 'Application(<pid>).quit()'`), never with a signal sent by name.
   A quit by path is `tell application "$APP" to if it is running then quit`; the run-guard lint refuses a path tell without the running check ([Run guards](16-rebuild.md#run-guards)).
   Every session's copy shares the bundle identifier, so `tell application id` also reaches a copy another session is running.
-- A scripted pass passes the target guard before every Apple Event, quit and signal, and its script text passes the run-guard lint ([Run guards](16-rebuild.md#run-guards)).
+- A scripted pass passes the target guard before every Apple Event, quit and signal, and a command to the app's own dictionary passes the run-guard lint ([Run guards](16-rebuild.md#run-guards)).
 - Identify the pid of a copy with `proc_pidpath`, never with `ps -o comm=`, which reports argv[0] after an exec ([Run guards](16-rebuild.md#run-guards)).
 - The operator's live YEN writes its `~/.local/state/yen/zmx` folder and its preference file while the operator works, so a change there during a pass may not be the pass's own ([Run guards](16-rebuild.md#run-guards)).
 - Run `scripts/rebuild/15-run-guard.ts before --quiet <seconds>` before a pass on a shared Mac, so it starts only after the operator's roots stay unchanged for that long ([Run guards](16-rebuild.md#run-guards)).

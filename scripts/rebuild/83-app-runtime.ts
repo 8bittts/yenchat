@@ -548,10 +548,6 @@ export function wakeupRate(
 	return delta / seconds;
 }
 
-function scriptTarget(target: TargetIdentity): ScriptTarget {
-	return { pid: target.pid, bundle: target.bundle };
-}
-
 /**
  * The key sender's AppleScript: the copy's path, guarded by `if it is
  * running then`, through the run-guard lint (`_docs/16-rebuild.md` → Run
@@ -596,12 +592,7 @@ async function stopCopy(state: RunState, app: string): Promise<string> {
 	const first = refusal(state, app);
 	if (first || !state.target) return `refused: ${first}`;
 	if (state.mayScript) {
-		run("osascript", [
-			"-l",
-			"JavaScript",
-			"-e",
-			jxaQuitScript(scriptTarget(state.target)),
-		]);
+		run("osascript", ["-l", "JavaScript", "-e", jxaQuitScript(state.target)]);
 		if (await waitFor(() => !alive(pid), 20000))
 			return "apple-event-quit-by-pid";
 	}
@@ -726,7 +717,7 @@ async function keyStep(
 	const at = nowMs();
 	const sender = mustRun(ctx.probe, [
 		"keys",
-		keyScript(scriptTarget(state.target)),
+		keyScript(state.target),
 		String(KEYS),
 		String(KEY_INTERVAL_MS),
 		String(ANSWER_LIMIT_MS),
@@ -787,7 +778,7 @@ async function splitStep(
 		const refused = refusal(state, ctx.app);
 		if (refused || !state.target)
 			throw new Error(`target guard before a split: ${refused}`);
-		const script = appCommandScript(scriptTarget(state.target), split);
+		const script = appCommandScript(state.target, split);
 		const sent = mustRun(ctx.probe, [
 			"keys",
 			script,

@@ -656,8 +656,8 @@ bun scripts/rebuild/15-run-guard.ts after --state <file> [--harness-pid <pid>] [
 - **Target.** Before each event, quit or signal, the recorded pid must still run the main executable of the intended bundle, with the same identifier, signature, inode and start time.
   The guard refuses `/Applications/YEN.app`, `~/Applications/YEN.app` and, on a shared Mac, any bundle with the release identifier.
   It reads the image with `proc_pidpath`, because `ps -o comm=` reports argv[0] after an exec.
-- **Script.** An AppleScript names an app by its exact path and only as `if it is running then <command>`, and a JXA script only as `Application(<pid>)`.
-  `lintScript` and `lintJxa` refuse every other address, and each verb that acts on the frontmost app.
+- **Script.** An AppleScript is one command to the exact path of the copy, `tell application "<path>" to if it is running then <command>`, and the quit is `Application(<pid>).quit()` in JavaScript.
+  `lintScript` refuses every other form, System Events with it, and each verb that acts on the frontmost app.
 - **Write.** `before` hashes the operator's roots, copies the fixture and plants canaries; `after` fails on any difference and names the path.
   The operator's live app writes its session folder and its preference file, so use `--quiet`, which starts only after every root stays unchanged for that long.
 - **Leftover.** After a run no process, socket or held lock of the run may remain.

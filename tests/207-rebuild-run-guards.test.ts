@@ -45,7 +45,6 @@ import { pidPath, procInfo } from "../scripts/rebuild/lib/run-guard-proc";
 import {
 	appCommandScript,
 	jxaQuitScript,
-	lintJxa,
 	lintScript,
 } from "../scripts/rebuild/lib/run-guard-script";
 import { compileStub, stubApp } from "../scripts/rebuild/lib/run-guard-stub";
@@ -296,127 +295,81 @@ describe("the target guard refuses every process but the recorded copy", () => {
 	});
 });
 
-describe("scripts address only the recorded pid", () => {
+describe("a script is one command to the guarded copy", () => {
 	const target = { pid: 4242, bundle: "/Users/dev/verify/YENVerify.app" };
-	const ref = "(first process whose unix id is 4242)";
+	const to = `tell application "${target.bundle}" to if it is running then `;
 
-	function refused(text: string, reason: string): void {
-		expect(lintScript(text, target)).not.toEqual([]);
-		expect(lintScript(text, target).join("; ")).toContain(reason);
-	}
-
-	test("every built script addresses the target alone and passes the lint", () => {
+	test("every built script addresses the copy alone and passes the lint", () => {
 		expect(jxaQuitScript(target)).toBe("Application(4242).quit()");
-		expect(lintJxa(jxaQuitScript(target), target)).toEqual([]);
+		expect(() => jxaQuitScript({ ...target, pid: 0 })).toThrow("bad pid 0");
 		const quit = appCommandScript(target, "quit");
-		expect(quit).toBe(
-			`tell application "${target.bundle}" to if it is running then quit`,
-		);
+		expect(quit).toBe(`${to}quit`);
 		expect(lintScript(quit, target)).toEqual([]);
-		expect(
-			lintScript(`-- process "yen" is never named\n${quit}`, target),
-		).toEqual([]);
 	});
 
-	test("refuses a process addressed by name or by another filter", () => {
-		const reason =
-			"addresses a process by name or by a filter other than its unix id";
-		refused(
-			'tell application "System Events" to click button 1 of window 1 of process "yen"',
-			reason,
-		);
-		refused(
-			'tell application "System Events" to click button 1 of window 1 of application process "YEN"',
-			reason,
-		);
-		refused(
-			'tell application "System Events" to get every process whose name is "yen"',
-			reason,
-		);
-		refused(
-			'tell application "System Events" to get first process whose bundle identifier is "com.yenchat.yen"',
-			reason,
-		);
+	test("a word of a string addresses nothing", () => {
+		const text = `${to}input text "tell me # -- \\"application\\"" to terminal 1 of window 1`;
+		expect(lintScript(text, target)).toEqual([]);
 	});
 
-	test("refuses an application addressed by name", () => {
-		refused(
-			'tell application "YEN" to quit',
-			'addresses the application "YEN" by name',
-		);
-		refused(
-			'tell app "yenverify" to quit',
-			'addresses the application "yenverify" by name',
-		);
-	});
-
-	test("refuses an application addressed by bundle identifier", () => {
-		refused(
-			'tell application id "com.yenchat.yenverify" to quit',
-			"addresses an application by bundle identifier",
-		);
-	});
-
-	test("refuses a process reference stored in a variable", () => {
-		refused(
-			`tell application "System Events"\n\tset p to ${ref}\n\tclick button 1 of window 1 of p\nend tell`,
-			"stores a process reference in a variable with `set`",
-		);
-		refused(
-			`tell application "System Events"\n\tcopy ${ref} to p\nend tell`,
-			"stores a process reference in a variable with `copy`",
-		);
-		refused(
-			`tell application "System Events"\n\tget a reference to window 1 of ${ref}\nend tell`,
-			"stores a reference with `a reference to`",
-		);
-	});
-
-	test("refuses a tell block on the process reference", () => {
-		refused(
-			`tell application "System Events"\n\ttell ${ref}\n\t\tclick button 1 of window 1\n\tend tell\nend tell`,
-			"tells a process reference as a block",
-		);
-	});
-
-	test("refuses a script that names another pid", () => {
-		refused(
-			'tell application "System Events" to click button 1 of window 1 of (first process whose unix id is 999)',
-			"addresses pid 999, not the target pid 4242",
-		);
-	});
-
-	test("refuses a process filter that also matches another process", () => {
-		refused(
-			'tell application "System Events" to click button 1 of window 1 of (first process whose unix id is 4242 or name is "yen")',
-			"",
-		);
-	});
-
-	test("refuses an application path other than the guarded bundle", () => {
-		refused(
-			'tell application "/Users/dev/other/YENVerify.app" to quit',
-			"addresses the application at /Users/dev/other/YENVerify.app, not the guarded bundle",
-		);
-		refused(
-			'tell application "/Applications/YEN.app" to quit',
-			"addresses the application at /Applications/YEN.app, not the guarded bundle",
-		);
-	});
-
-	test("refuses a JXA application addressed by name or identifier", () => {
-		expect(lintJxa("Application(4242).quit()", target)).toEqual([]);
-		expect(lintJxa("Application('YEN').quit()", target)).toEqual([
-			"addresses Application('YEN'), not the target pid",
+	const process = 'tell application "System Events" to get window 1 of ';
+	test.each([
+		// Another application, or the copy by something other than its path.
+		'tell application "YEN" to quit',
+		'tell app "yenverify" to quit',
+		'tell application id "com.yenchat.yenverify" to quit',
+		'tell application "/Users/dev/other/YENVerify.app" to quit',
+		'tell application "/Applications/YEN.app" to quit',
+		'set n to "YEN"\ntell application n to quit',
+		"tell application (path to frontmost application as text) to quit",
+		"tell n to quit",
+		"tell current application to quit",
+		"tell me to quit",
+		'do shell script "true"',
+		// System Events can resolve a process by its name, which is the operator's too.
+		`${process}process "yen"`,
+		`${process}application process "YEN"`,
+		`${process}(first process whose bundle identifier is "com.yenchat.yen")`,
+		`${process}(first process whose unix id is 999)`,
+		`${process}(first process whose unix id is 4242)`,
+		`${process}(first process whose unix id is 4242 or name is "yen")`,
+		'tell application "System Events" to keystroke "a"',
+		// A tell of the copy that would start it when it is gone.
+		`tell application "${target.bundle}" to quit`,
+		`tell application "${target.bundle}"\n\tquit\nend tell`,
+	])("refuses %j", (text) => {
+		expect(lintScript(text, target)).toEqual([
+			"is not a command to the guarded bundle through `if it is running then`",
 		]);
-		expect(
-			lintJxa('Application("com.yenchat.yenverify").quit()', target),
-		).toEqual([
-			'addresses Application("com.yenchat.yenverify"), not the target pid',
-		]);
-		expect(lintJxa("Application(999).quit()", target)).toEqual([
-			"addresses Application(999), not the target pid",
-		]);
+	});
+
+	test.each([
+		'tell application "YEN" to quit',
+		'quit application "YEN"',
+		'quit app "YEN"',
+		"get every process",
+		"set x to path to me",
+		"launch",
+		'keystroke "a"',
+		"key code 53",
+		"key down shift",
+		"key up shift",
+		"click at {10, 10}",
+		'do shell script "true"',
+		'run script "1"',
+		'load script "/Users/dev/x.scpt"',
+		'open location "https://example.com"',
+		"«event aevtquit»",
+		'quit\nquit application "YEN"',
+		"quit ¬\n",
+		"quit -- a comment",
+		"quit (* a comment *)",
+		"",
+	])("refuses the command %j", (command) => {
+		expect(lintScript(`${to}${command}`, target)).not.toEqual([]);
+		expect(() => appCommandScript(target, command)).toThrow(
+			"refusing script: it ",
+		);
 	});
 });
 
@@ -1074,11 +1027,11 @@ describe("83-app-runtime.ts runs through the guards", () => {
 		inOrder("async function keyStep", [
 			'onlyCopy(ctx, pid, "before the keys")',
 			"const refused = refusal(state, ctx.app);",
-			"keyScript(scriptTarget(state.target))",
+			"keyScript(state.target)",
 		]);
 		inOrder("async function splitStep", [
 			"const refused = refusal(state, ctx.app);",
-			"appCommandScript(scriptTarget(state.target), split)",
+			"appCommandScript(state.target, split)",
 			"mustRun(ctx.probe",
 		]);
 		const main = source.slice(source.indexOf("async function main"));
@@ -1090,7 +1043,7 @@ describe("83-app-runtime.ts runs through the guards", () => {
 		expect(stop.indexOf("const second = refusal(state, app);")).toBeLessThan(
 			stop.indexOf('process.kill(pid, "SIGTERM")'),
 		);
-		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
+		expect(source).toContain("jxaQuitScript(state.target)");
 		expect(source).not.toMatch(/Application\(\$\{pid\}\)/);
 		expect(source).toContain('onlyCopy(ctx, pid, "before the keys")');
 	});
@@ -1104,7 +1057,7 @@ describe("83-app-runtime.ts runs through the guards", () => {
 		expect(lintScript(script, target)).toEqual([]);
 		expect(() =>
 			keyScript({ ...target, bundle: '/Users/dev/a"b.app' }),
-		).toThrow("a bundle path with a quote cannot be addressed");
+		).toThrow("refusing script: ");
 		const report = (problems: string[]) =>
 			({ passed: problems.length === 0, problems }) as unknown as Parameters<
 				typeof guardProblems
@@ -1120,106 +1073,6 @@ describe("83-app-runtime.ts runs through the guards", () => {
 			"run guard: operator root changed: $HOME/.config/yen/config.yen",
 			"run guard: canary (fixed-paths) changed: /x/canary",
 		]);
-	});
-});
-
-describe("the script lint is an allow-list", () => {
-	const target = { pid: 4242, bundle: "/Users/dev/verify/YENVerify.app" };
-	const se = 'tell application "System Events" to ';
-
-	function refused(text: string, reason: string): void {
-		expect(lintScript(text, target).join("; ")).toContain(reason);
-	}
-
-	test("refuses keystrokes and key codes sent to the frontmost app", () => {
-		refused(`${se}keystroke "a"`, "uses the global verb `keystroke`");
-		refused(`${se}key code 53`, "uses the global verb `key code`");
-		refused(`${se}key down shift`, "uses the global verb `key down`");
-		refused(`${se}key up shift`, "uses the global verb `key up`");
-	});
-
-	test("refuses a click at screen coordinates", () => {
-		refused(`${se}click at {10, 10}`, "uses the global verb `click at`");
-	});
-
-	test("refuses shell, script, URL and raw event escapes", () => {
-		refused('do shell script "true"', "uses the global verb `do shell script`");
-		refused('run script "1"', "uses the global verb `run script`");
-		refused(
-			'load script "/Users/dev/x.scpt"',
-			"uses the global verb `load script`",
-		);
-		refused(
-			'open location "https://example.com"',
-			"uses the global verb `open location`",
-		);
-		refused(`${se}«event aevtquit»`, "uses a raw Apple Event code");
-	});
-
-	test("refuses launch", () => {
-		refused(
-			`tell application "${target.bundle}" to launch`,
-			"uses the global verb `launch`",
-		);
-	});
-
-	test("refuses an application named by a variable or an expression", () => {
-		const reason = "addresses an application by a variable or an expression";
-		refused('set n to "YEN"\ntell application n to quit', reason);
-		refused(
-			"tell application (path to frontmost application as text) to quit",
-			reason,
-		);
-		refused(
-			"tell n to quit",
-			"tells something other than an application named by a literal",
-		);
-	});
-
-	test("refuses current application and me", () => {
-		refused(
-			"tell current application to quit",
-			"addresses `current application`",
-		);
-		refused("tell me to quit", "addresses `me`");
-	});
-
-	test("refuses a path tell that does not check that the copy is running", () => {
-		const reason = "tells the guarded bundle without `if it is running then`";
-		refused(`tell application "${target.bundle}" to quit`, reason);
-		refused(`tell application "${target.bundle}"\n\tquit\nend tell`, reason);
-		expect(
-			lintScript(
-				`tell application "${target.bundle}" to if it is running then quit`,
-				target,
-			),
-		).toEqual([]);
-	});
-
-	test("refuses a JXA Application alias, currentApplication, doShellScript and ObjC", () => {
-		expect(
-			lintJxa(
-				"const A = Application; A('YEN').quit(); Application(4242)",
-				target,
-			),
-		).toEqual(["uses Application without the target pid"]);
-		expect(
-			lintJxa("Application.currentApplication().quit()", target),
-		).toContain("uses `currentApplication`");
-		const app = "Application(4242)";
-		expect(lintJxa(`${app}.doShellScript("true")`, target)).toEqual([
-			"uses `doShellScript`",
-		]);
-		expect(lintJxa(`ObjC.import("AppKit"); ${app}.quit()`, target)).toEqual([
-			"uses `ObjC`",
-		]);
-		// Text assembled at run time hides every token the lint reads.
-		expect(
-			lintJxa(`eval('Applic' + 'ation("YEN").quit()'); ${app}`, target),
-		).toEqual(["uses `eval`"]);
-		expect(
-			lintJxa(`new Function("return 1")(); ${app}.quit()`, target),
-		).toEqual(["uses `Function`"]);
 	});
 });
 

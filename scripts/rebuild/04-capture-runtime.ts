@@ -103,7 +103,7 @@ import {
 } from "./lib/run-guard";
 import { TOKEN_VARIABLE } from "./lib/run-guard-leftover";
 import type { RunPlan } from "./lib/run-guard-plan";
-import { appWindowCountScript } from "./lib/run-guard-script";
+import { appCommandScript } from "./lib/run-guard-script";
 import {
 	guardTarget,
 	recordTarget,
@@ -895,10 +895,7 @@ function copyWindowCount(state: RunState): number {
 	const result = askCopy(
 		state.target.pid,
 		state.fixture.out,
-		appWindowCountScript({
-			pid: state.target.pid,
-			bundle: state.target.bundle,
-		}),
+		appCommandScript(state.target, "count windows"),
 	);
 	const n = Number(result.stdout.trim());
 	return result.status === 0 && Number.isInteger(n) ? n : -1;

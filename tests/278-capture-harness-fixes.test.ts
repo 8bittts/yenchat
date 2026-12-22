@@ -19,7 +19,7 @@ import {
 } from "../scripts/rebuild/lib/capture-input";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import { requireUnchangedSince } from "../scripts/rebuild/lib/pre-quiet";
-import { appWindowCountScript } from "../scripts/rebuild/lib/run-guard-script";
+import { appCommandScript } from "../scripts/rebuild/lib/run-guard-script";
 import { RUNTIME_CAPTURE_EVIDENCE } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { sudoCalls } from "../scripts/rebuild/lib/sudo-stub";
 import { timedWait } from "../scripts/rebuild/lib/timed-wait";
@@ -175,7 +175,7 @@ describe("the facts digest", () => {
 describe("exactly one probe window, and the probe waits for the harness's go", () => {
 	test("the window count asks the copy's own path for its terminal windows", () => {
 		const target = { bundle: "/tmp/w/YENVerify.app", pid: 42 } as never;
-		expect(appWindowCountScript(target)).toBe(
+		expect(appCommandScript(target, "count windows")).toBe(
 			'tell application "/tmp/w/YENVerify.app" to if it is running then count windows',
 		);
 	});
