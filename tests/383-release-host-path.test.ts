@@ -5,9 +5,21 @@
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { engineScript, hostScript } from "../scripts/rebuild/86-candidate-root";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+	buildDeclaredEngine,
+	engineScript,
+	hostScript,
+} from "../scripts/rebuild/86-candidate-root";
 import {
 	HOST_BUNDLE,
 	HOST_WORK,
@@ -224,5 +236,44 @@ describe("one engine line and one host build", () => {
 		expect(code(read("scripts/rebuild/86-candidate-root.ts"))).not.toContain(
 			'"--through"',
 		);
+	});
+
+	test("86 --engine-build prepares and builds the engine with the release's version and a cache in the tree", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-383-engine-"));
+		const put = (rel: string, text: string) => {
+			mkdirSync(dirname(join(dir, rel)), { recursive: true });
+			writeFileSync(join(dir, rel), text, { mode: 0o755 });
+		};
+		const library =
+			"yen-terminal/ghostty/macos/YENKit.xcframework/macos-arm64/libyen-internal.a";
+		try {
+			put("public/stable/version.json", '{ "version": "3.141" }\n');
+			put("scripts/lib/version-utils.sh", read("scripts/lib/version-utils.sh"));
+			put(
+				"scripts/lib/zig-sdk-workaround.sh",
+				"setup_zig_sdk_workaround() { :; }\nteardown_zig_sdk_workaround() { :; }\n",
+			);
+			put(
+				"scripts/lib/host-app.sh",
+				`yen_build_engine() { [ -f prepared ] || return 3; printf '%s|%s|%s' "$1" "$ZIG_GLOBAL_CACHE_DIR" "\${ZIG_LOCAL_CACHE_DIR:-unset}" > "$REPO_ROOT/${library}"; }\n`,
+			);
+			put(library, "stale");
+			put(
+				"yen-terminal/prepare-engine.sh",
+				'#!/bin/bash\ntouch "$(dirname "$0")/ghostty/prepared"\n',
+			);
+			const built = buildDeclaredEngine(dir, {
+				...process.env,
+				ZIG_LOCAL_CACHE_DIR: "/elsewhere",
+			});
+			expect(readFileSync(join(dir, library), "utf8")).toBe(
+				`3.0.141|${dir}/yen-terminal/ghostty/.yen-zig-global-cache|unset`,
+			);
+			expect(built.version).toBe("3.0.141");
+			put("yen-terminal/prepare-engine.sh", "#!/bin/bash\nexit 4\n");
+			expect(() => buildDeclaredEngine(dir)).toThrow("exited 4");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
