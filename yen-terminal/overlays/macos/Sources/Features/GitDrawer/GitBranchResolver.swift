@@ -49,6 +49,31 @@ enum GitBranchResolver {
     }
 }
 
+/// `git status` runs the clean and process filters it is configured with. The sidebar reads
+/// a folder as soon as a pane is in it, so a filter the repository brings must not run; one
+/// from the user's own configuration, such as Git LFS, may.
+enum GitRepositoryFilters {
+    static let arguments = ["config", "--list", "--show-scope", "--name-only", "-z"]
+
+    /// True as well when git cannot answer.
+    static func mayRun<Runner: GitDrawerCommandRunning>(
+        in workingDirectory: String, runner: Runner
+    ) async -> Bool {
+        guard let output = try? await runner.run(
+            GitDrawerGitCommand(arguments: arguments),
+            currentDirectory: workingDirectory,
+            timeout: GitDrawerShellClient.defaultTimeout,
+            stdoutLimit: GitDrawerShellClient.defaultStdoutLimit,
+            stderrLimit: GitDrawerShellClient.defaultStderrLimit
+        ), !output.wasTruncated else { return true }
+        let fields = output.stdout.split(separator: "\0", omittingEmptySubsequences: false)
+        return zip(fields, fields.dropFirst()).contains { scope, key in
+            (scope == "local" || scope == "worktree") && key.hasPrefix("filter.")
+                && (key.hasSuffix(".clean") || key.hasSuffix(".process"))
+        }
+    }
+}
+
 /// One NUL-delimited status response supplies branch metadata and changed-file state.
 struct GitStatusPorcelainV2: Sendable {
     struct Entry: Sendable {

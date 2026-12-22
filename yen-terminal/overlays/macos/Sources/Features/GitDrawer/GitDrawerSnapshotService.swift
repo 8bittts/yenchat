@@ -86,7 +86,8 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
             group.addTask {
                 let output = try await BlockingProcessRunner.run(
                     executableURL: executableURL,
-                    arguments: ["-C", currentDirectory] + command.arguments,
+                    // A file system monitor is a command the repository can name.
+                    arguments: ["-C", currentDirectory, "-c", "core.fsmonitor=false"] + command.arguments,
                     currentDirectory: currentDirectory,
                     environment: nonInteractiveGitEnvironment(),
                     allowedExitCodes: allowedExitCodes,
@@ -115,6 +116,8 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
     private func nonInteractiveGitEnvironment() -> [String: String] {
         var environment = ProcessInfo.processInfo.environment
         environment["GIT_TERMINAL_PROMPT"] = "0"
+        // A fetch would run the repository's own ssh command.
+        environment["GIT_NO_LAZY_FETCH"] = "1"
         if disableOptionalLocks { environment["GIT_OPTIONAL_LOCKS"] = "0" }
         return environment
     }

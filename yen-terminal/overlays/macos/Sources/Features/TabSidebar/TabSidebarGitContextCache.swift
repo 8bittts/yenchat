@@ -44,8 +44,10 @@ enum TabSidebarGitContextCachePolicy {
 
 @MainActor
 enum TabSidebarGitStatusSemantics {
+    /// git reads a submodule's changed files with that submodule's own configuration,
+    /// so they are left out.
     nonisolated static var trackedOnlyStatusArguments: [String] {
-        GitStatusPorcelainV2.arguments + ["--untracked-files=no"]
+        GitStatusPorcelainV2.arguments + ["--untracked-files=no", "--ignore-submodules=dirty"]
     }
 }
 
@@ -124,6 +126,10 @@ enum TabSidebarGitSnapshotResolver {
         workingDirectory: String,
         runner: Runner
     ) async -> TabSidebarGitSnapshot? {
+        guard await !GitRepositoryFilters.mayRun(in: workingDirectory, runner: runner) else {
+            return await GitBranchResolver.resolve(in: workingDirectory, runner: runner)
+                .map { TabSidebarGitSnapshot(branch: $0, dirty: false, ahead: 0, behind: 0) }
+        }
         guard let output = try? await runner.run(
             GitDrawerGitCommand(arguments: TabSidebarGitStatusSemantics.trackedOnlyStatusArguments),
             currentDirectory: workingDirectory, timeout: 2,
