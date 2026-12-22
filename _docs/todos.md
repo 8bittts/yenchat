@@ -41,15 +41,15 @@ No item below may add migration code, a compatibility path or a stub for an earl
 5. Two design walks in a row find nothing, and the operator has done one sitting at the guest's screen.
 6. The size and speed measurements are recorded, and the public pages describe the app that ships.
 
-The committed candidate records still name app commit `89092a06`, which holds the removed features, so only the records of the next signed build count.
+The build and release-gate records name the signed app `e96bf385`; a guest record counts only when it names that app too.
 
 #### Batch order
 
-1. **Before the build.** Every item marked `build` below. They are independent, so work them in parallel, and review each before it lands.
-2. **The build.** Freeze the app's inputs, build the candidate from a clean root, run the release gate, sign that one build and renew every record against it once.
-3. **The release.** Rehearse the update, take the operator's sitting, then ship on the operator's word.
+1. **On the signed build.** Renew every guest record, rehearse the update, and measure size and speed.
+2. **Beside it.** The items marked `build` below change no host input; review each before it lands.
+3. **The release.** The operator's sitting, then ship on the operator's word.
 
-An item marked `signed` waits for batch 2, and one marked `operator` waits for a person.
+An item marked `signed` needs the signed build, and one marked `operator` waits for a person.
 For each item, trace the changed contracts to their source commits, tests and raw evidence, and repeat the affected runs after any input change.
 A missing result, an empty suite or an unexplained skip keeps the item open.
 Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite) for anything on the screen, and only while the operator is away from the Mac.
@@ -76,11 +76,6 @@ This work makes YEN worse if a consolidated view hides a step the system require
 Use only the tokens and shared components of the [design system](02-design-system.md) and the [desktop surfaces](13-desktop-features.md).
 
 - [ ] `operator` **Remove the Speech Recognition row.** Apple's documents and the SDK say on-device recognition needs only the microphone, and the removal is written; land it after one live check with a real microphone, in a guest where the app was never granted that permission.
-- [ ] `build` **Walk the running app until 2 walks in a row find nothing.**
-  Cover every pane, menu and palette group at the default and the smallest window size, in light and dark, with reduced motion and increased contrast, and with the keyboard alone.
-  Check the split outline with Spark and Aura first, because the operator treats it as the product's signature.
-  Judge there: the swatch ring, the rename ring, the sidebar pin and the drop zone, which use the raw system accent and are below 3:1 on white for 4 of the system accents; the inline pane rename; the session pane's activity icon; the context menus; and each toast's placement.
-  Check the five features taken from Ghostty: load a bundled theme outside the curated 20; hear `bell-features = audio` with its file and volume; hear the macOS alert with `bell-features = system`; make YEN the default terminal from the menu and open a `.command` file; and switch Secure Keyboard Entry on and off.
 
 #### Acceptance matrix
 
@@ -91,27 +86,16 @@ This work makes YEN worse if a retired row hides a defect in a feature that ship
 - [ ] `signed` Renew every guest and build record once, with [one command](16-rebuild.md#one-command-for-every-guest-record): the sessions (`99`), pane contracts (`104`), telemetry watch (`105`), session directory (`106`), automation (`13`), runtime capture (`102`), isolation (`101`), tests (`119`), offline matrix (`100`), upgrade (`103`) and privacy (`12`).
   `tests/245`, `252`, `253` and `256` fail only on these records.
 
-#### The candidate
+#### The build that ships
 
 This work makes YEN worse if the signed build comes from another path than the tested one, or if a gate keeps passing on files that no longer ship.
-No commit may touch the app, the CLI, the overlays or `scripts/lib/` between the build and the release gate.
-After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --write`, then `--check`.
-
-- [ ] `build` Merge `main` into the rebuild branch before the app's inputs freeze, and recheck what it changes.
-- [ ] `signed` Run every declared gate and the native lanes on the final tip, build the candidate, run the release gate, and sign the build.
-  Follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1: the engine that `yen-app/engine.json` declares was built before the version became `2.000`.
-  The operator approved signing, notarizing and signing the update archive with the Sparkle key on 2026-12-21, and a repeat with a new build when a test finds a defect.
-  The approval covers no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
-  Sign only after the native lanes and 2 clean design walks.
-
-#### The next build
-
-The operator decided on 2026-12-21 that `2.000` ships from a new build, because nothing was signed yet.
-The license notices, the removed Contacts and Location texts, the question of Restart to Update and the native test cut are in it.
-The Reminders and Audio Capture texts stay, because without them macOS cannot ask for a program in a pane.
+`2.000` is app commit `e96bf385`, signed and notarized; its records are in `rebuild/build/candidate/`.
+Until it is published, change no host input: the app, the CLI, the overlays, the customizations or the resource scripts in `scripts/lib/`.
+Never open the signed app or the image's app; macOS then marks it, and the finalizer refuses it.
+The approval of 2026-12-21 covers a repeat with a new build when a test finds a defect, and no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
+For a repeat, follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1, after the native lanes and 2 clean design walks.
 
 - [ ] `build` Close the publishing holes in `finalize-build.sh`, `05-detect-failures.sh` and `07-upload.sh`: a second publish, an unjudged file, a tag on another commit and a file changed after its check are each refused, and an independent attack on the result finds nothing.
-- [ ] `build` Freeze one commit, build it, and run the native lanes and the release checks on it.
 
 #### Runtime weight
 
@@ -137,14 +121,6 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `operator` **Decide the release.** The operator starts it by typing `/update-yen publish`; stop on a skipped step, an empty receipt or an unexplained warning.
   Keep the previous signed artifact available, because a bad release is replaced by shipping the last good code with a higher build number.
   Halt the rollout on data loss, permission drift or a regression against the `1.313` measurements that the operator has not accepted.
-
-#### Tests and the update workflow
-
-This work makes YEN worse if a deleted test was the only one that caught a break, or if `/update-yen` ships a build that nobody tested.
-
-- [ ] `build` **Review `/update-yen` against the rebuilt app:** walk each phase, a Ghostty bump first, and remove steps with no purpose.
-- [ ] `build` Add `/update-yen publish`: it takes the signed and rehearsed build, checks that it is that build, and publishes it with no update and no new build.
-  The operator chose this for `2.000` on 2026-12-21; the plain command stays the route for routine releases.
 
 #### Public surfaces and documentation
 

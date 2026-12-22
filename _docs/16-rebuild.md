@@ -638,7 +638,7 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ### One sitting at the guest's screen
 
 These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
-Allow about 50 minutes, in this order, because later steps use what the earlier ones left.
+Allow about 65 minutes, in this order, because later steps use what the earlier ones left.
 
 Prepare the guest from a shell on this Mac, with the [signed copy](#signed-copy) and a verify copy of the same commit:
 
@@ -735,6 +735,25 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: Microphone and Speech Recognition not allowed yet; write down what Accessibility shows, because macOS keeps that grant for the whole Mac.
 - Do: switch back to the first account.
 - See: its window and its running session as you left them.
+
+**9. The windows that no script could look at (15 minutes).**
+
+- Do: add `focus-follows-mouse = true` to `config.yen`, choose YEN > Reload Configuration, split a pane, choose "Rename Pane…", and move the pointer over the other pane; then do the same with the find bar open (Command + F).
+- See: the text field keeps the keyboard until you press Return or Escape.
+- Do: replace that line with `macos-non-native-fullscreen = true`, reload, choose View > Toggle Full Screen, and press Command + T.
+- See: the message about the new tab in that window; its button works and closes it.
+- Do: in Settings > Appearance, choose another font, choose a background image, then choose Remove.
+- See: the pane follows each choice, and the image is gone.
+- Do: turn on Reduce Motion and Increase Contrast in System Settings > Accessibility, and look at a split window with Settings > Appearance > Border on, with Spark and Aura.
+- See: no movement in the outline, and every line and label readable.
+- Do: choose YEN > Make YEN the Default Terminal, then open a `.command` file in Finder.
+- See: YEN opens it.
+- Do: choose YEN > Secure Keyboard Entry twice.
+- See: a mark in the pane while it is on, and none after.
+- Do: add `bell-features = system`, reload, and type `printf '\a'`.
+- See: hear the macOS alert once.
+- Do: right-click a tab in the sidebar whose program is busy, and choose Close Tab twice.
+- See: the tab stays until you answer.
 
 Delete the guest when the notes are complete:
 
