@@ -130,6 +130,50 @@ upstream_file_content main build.zig.zon
 	expect(result.stdout).not.toContain("ref=main");
 });
 
+// Another account on the Mac can read the argument list of every process.
+test("no GitHub request holds the token in its argument list", () => {
+	const vendorPath = join(import.meta.dir, "../scripts/lib/vendor-binary.sh");
+	const token = ["fixture", "token", "value"].join("-");
+	const result = spawnSync(
+		"/bin/bash",
+		[
+			"-c",
+			`
+source "$1"
+source "$2"
+exec 3>&1
+curl() {
+	echo "request" >&3
+	while [ $# -gt 0 ]; do
+		echo "argument $1" >&3
+		if [ "$1" = "--config" ]; then echo "config $(cat "$2")" >&3; fi
+		shift
+	done
+	return 22
+}
+sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+upstream_file_content "$sha" build.zig.zon
+upstream_verified_commit_sha main
+upstream_newest_verified_commit_sha main
+vendor_fetch_latest_release_tag owner/tool
+vendor_release_published_date owner/tool v1
+vendor_release_asset_sha256 owner/tool v1 tool.zip
+vendor_resolve_tag_commit owner/tool v1
+`,
+			"fixture",
+			libPath,
+			vendorPath,
+		],
+		{ encoding: "utf8", env: { ...process.env, GITHUB_TOKEN: token } },
+	);
+	const lines = result.stdout.split("\n");
+	const holds = (kind: string) =>
+		lines.filter((l) => l.startsWith(kind) && l.includes(token)).length;
+	expect(lines.filter((l) => l === "request")).toHaveLength(7);
+	expect(holds("argument ")).toBe(0);
+	expect(holds("config ")).toBe(7);
+});
+
 // Ghostty maintainers rebase-merge pull requests, and a rebase merge drops
 // GitHub's signature, so main's head can be unsigned for hours while older
 // commits on the same branch are signed. The vendor gate must take the newest
