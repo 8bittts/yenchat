@@ -11,7 +11,9 @@ import { underScript, zshrc } from "./fixtures/scripted-pane";
 // when an ssh feature is on, and YEN_BIN_DIR is Resources/bin, where the YEN
 // CLI lives. The `+ssh` and `+ssh-cache` actions belong to the app
 // executable, so the CLI hands them over with every argument unchanged: it
-// adds no ssh option and changes none.
+// adds no ssh option and changes none. Every other engine action, such as
+// `yen +list-themes`, belongs to the app executable as well, and the engine
+// decides which actions exist and which are hidden.
 
 const ROOT = join(import.meta.dir, "..");
 const bundles: CliBundle[] = [];
@@ -51,7 +53,7 @@ describe("yen +ssh and +ssh-cache", () => {
 		expect(app.calls()).toEqual([]);
 	});
 
-	test("are listed on the privileged-action surface baseline", () => {
+	test("and every other action are the privileged-action surface baseline", () => {
 		const out = join(mkdtempSync(join(bundle().root, "surface-")), "s.txt");
 		const r = spawnSync(
 			"/bin/bash",
@@ -70,18 +72,65 @@ describe("yen +ssh and +ssh-cache", () => {
 			{ encoding: "utf8" },
 		);
 		expect(r.status, r.stderr).toBe(0);
-		const snapshot = readFileSync(out, "utf8").split("\n");
+		const snapshot = readFileSync(out, "utf8");
 		const baseline = readFileSync(
 			join(ROOT, "scripts/lib/privileged-action-surface-baseline.txt"),
 			"utf8",
-		).split("\n");
-		for (const line of [
-			"cli-case:+ssh->app-action",
-			"cli-case:+ssh-cache->app-action",
+		).replace(/^(#.*)?\n/gm, "");
+		expect(snapshot).toContain("cli-case:+*->app-action\n");
+		expect(snapshot).toBe(baseline);
+	});
+});
+
+describe("every engine action", () => {
+	for (const args of [
+		["+list-themes", "--plain"],
+		["+list-fonts", "--family=JetBrains Mono"],
+		["+list-keybinds", "--default", "--plain"],
+		["+list-colors"],
+		["+list-actions", "--docs"],
+		["+edit-config"],
+		["+validate-config", "--config-file=/tmp/a b\n$(id).yen"],
+		["+show-face", "--string=é 漢"],
+		["+help"],
+		["+not-an-action", "", "+list-fonts"],
+	])
+		test(`${args[0]} goes to the app executable unchanged`, () => {
+			const app = bundle();
+			const r = app.run(args);
+			expect(r.status).toBe(7);
+			expect(app.calls()).toEqual([["app", ...args]]);
+		});
+
+	test("keeps standard input, output and error", () => {
+		const app = bundle();
+		app.script(
+			join(app.contents, "MacOS/yen"),
+			"cat; echo problem >&2; exit 3",
+		);
+		const r = app.run(["+list-colors"], { input: "a\0b\n" });
+		expect([r.status, r.stdout, r.stderr]).toEqual([3, "a\0b\n", "problem\n"]);
+	});
+
+	test("is a plus sign and a name of lowercase letters and hyphens", () => {
+		const app = bundle();
+		for (const word of [
+			"+",
+			"+-",
+			"+List-Themes",
+			"+LIST",
+			"+list_themes",
+			"+list themes",
+			"+list-themes\n",
+			"+../yen",
+			"+é",
+			"++list-themes",
 		]) {
-			expect(snapshot).toContain(line);
-			expect(baseline).toContain(line);
+			const r = app.run([word]);
+			expect([word, r.status]).toEqual([word, 1]);
+			expect(r.stdout).toContain("Unknown command:");
 		}
+		expect(app.calls()).toEqual([]);
 	});
 });
 
