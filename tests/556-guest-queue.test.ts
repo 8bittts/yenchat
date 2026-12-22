@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	hostLoad,
 	LOAD_LIMIT,
 	type QueueRun,
 	type QueueStep,
@@ -71,6 +72,7 @@ describe("the steps of a candidate", () => {
 			"100-offline-matrix.ts",
 			"12-guest-privacy.ts",
 			"103-guest-upgrade.ts",
+			"12-guest-privacy.ts",
 		]);
 	});
 
@@ -118,6 +120,57 @@ describe("the steps of a candidate", () => {
 		for (const script of new Set(runs.map((s) => s.argv[0]?.slice(16))))
 			expect(judged).toContain(script);
 		expect(judged).toContain("13-runtime-capture-rows.ts");
+	});
+
+	test("a judge waits for every run whose record it reads", () => {
+		const reads = (judge: string) =>
+			steps.find((s) => s.id === judge)?.reads ?? [];
+		const ids = (script: string) => of(script).map((s) => s.id);
+		for (const [judge, script] of [
+			["judge-99-guest-sessions", "99-guest-sessions.ts"],
+			["judge-104-guest-pane-contracts", "104-guest-pane-contracts.ts"],
+			["judge-105-guest-telemetry-watch", "105-guest-telemetry-watch.ts"],
+			["judge-13-guest-automation", "13-guest-automation.ts"],
+			["judge-101-guest-isolation-check", "101-guest-isolation.ts"],
+			["judge-119-guest-tests", "119-guest-tests.ts"],
+			["judge-103-guest-upgrade-check", "103-guest-upgrade.ts"],
+			["judge-12-guest-privacy-check", "12-guest-privacy.ts"],
+		] as const)
+			expect([judge, reads(judge)]).toEqual([judge, ids(script)]);
+		// The session folder's rows also read the CLI session run and its control.
+		expect(reads("judge-106-guest-session-dir")).toEqual([
+			...ids("106-guest-session-dir.ts"),
+			"se-cli-contracts",
+			"se-cli-contracts-control",
+		]);
+		// The mark of a runtime capture comes from the isolation record.
+		for (const judge of [
+			"judge-102-guest-runtime-capture-mark",
+			"judge-102-guest-runtime-capture-check",
+			"judge-13-runtime-capture-rows-apply",
+			"judge-13-runtime-capture-rows-check",
+		])
+			expect([judge, reads(judge)]).toEqual([
+				judge,
+				[...ids("102-guest-runtime-capture.ts"), "isolation"],
+			]);
+		// The matrix rows read the automation records.
+		expect(reads("judge-100-offline-matrix")).toEqual([
+			"offline-matrix",
+			...ids("13-guest-automation.ts"),
+		]);
+		const judged = steps.filter((s) => !s.record).flatMap((s) => s.reads ?? []);
+		expect([...new Set(judged)].sort()).toEqual(runs.map((s) => s.id).sort());
+	});
+
+	test("marks the runtime captures again after the last run", () => {
+		const at = (id: string) => steps.findIndex((s) => s.id === id);
+		expect(at("judge-102-guest-runtime-capture-mark")).toBeGreaterThan(
+			at("isolation"),
+		);
+		expect(at("judge-102-guest-runtime-capture-check")).toBe(
+			at("judge-102-guest-runtime-capture-mark") + 1,
+		);
 	});
 
 	test("are runs the generators accept: each refuses only the missing app", () => {
@@ -214,7 +267,9 @@ function queue(name: string, says: Record<string, Say> = {}) {
 		id,
 		argv: ["stand-in.ts", id],
 		where,
-		...(id === "judge" ? {} : { record: `${id}.json`, names: TAR }),
+		...(id === "judge"
+			? { reads: ["one", "two"] }
+			: { record: `${id}.json`, names: TAR }),
 	});
 	const said: string[] = [];
 	const naps: number[] = [];
@@ -230,6 +285,7 @@ function queue(name: string, says: Record<string, Say> = {}) {
 			step("local", "local"),
 			step("judge", "local"),
 		],
+		keepGoing: false,
 		names: ["guestuser", "guest-mac"],
 		readLoad: () => (loads.length > 0 ? (loads.shift() as number | null) : 1),
 		sleep: (seconds) => {
@@ -403,6 +459,78 @@ describe("a queue run", () => {
 	});
 });
 
+describe("a queue run with --keep-going", () => {
+	const failedLines = (said: string[]) =>
+		said.filter((l) => /^(?:FAILED|SKIPPED|STOPPED)\|/.test(l));
+
+	test("goes on past a failed run, holds back the judge that reads its record, and lists both", () => {
+		const q = queue("keep", { two: { exit: 1, err: "error: busy" } });
+		q.run.keepGoing = true;
+		expect(runQueue(q.run)).toBe(1);
+		expect(q.calls()).toEqual([
+			"one in-work",
+			"two in-work",
+			"three in-work",
+			"local in-work",
+		]);
+		expect(q.said).toContain("error: busy");
+		expect(q.said.slice(-3)).toEqual([
+			"FAILED|guest-queue|step=two exit 1",
+			"SKIPPED|guest-queue|step=judge waits for two",
+			"FAIL|guest-queue|steps=5 done=3 failed=1 skipped=1",
+		]);
+		q.say({});
+		expect(runQueue(q.run)).toBe(0);
+		expect(q.calls()).toEqual(["two in-work", "judge"]);
+	});
+
+	test("runs a judge whose records are all there beside a failed run", () => {
+		const q = queue("keep-judge", { three: { exit: 1 } });
+		q.run.keepGoing = true;
+		expect(runQueue(q.run)).toBe(1);
+		expect(q.calls()).toContain("judge");
+		expect(failedLines(q.said)).toEqual([
+			"FAILED|guest-queue|step=three exit 1",
+		]);
+	});
+
+	test("lists a failed judge", () => {
+		const q = queue("keep-bad-judge", { judge: { exit: 1 } });
+		q.run.keepGoing = true;
+		expect(runQueue(q.run)).toBe(1);
+		expect(failedLines(q.said)).toEqual([
+			"FAILED|guest-queue|step=judge exit 1",
+		]);
+	});
+
+	test("goes on to the next run after an hour without a calm host", () => {
+		const q = queue("keep-load");
+		q.run.keepGoing = true;
+		q.loads.push(...Array.from({ length: 61 }, () => LOAD_LIMIT));
+		expect(runQueue(q.run)).toBe(1);
+		expect(q.calls()).toEqual([
+			"two in-work",
+			"three in-work",
+			"local in-work",
+		]);
+		expect(failedLines(q.said)[0]).toStartWith(
+			"FAILED|guest-queue|step=one the guest host's load",
+		);
+	});
+
+	test("still ends at the stop file, with the failures before it", () => {
+		const q = queue("keep-stop", { one: { exit: 1 } });
+		q.run.keepGoing = true;
+		q.run.sleep = () => writeFileSync(join(q.run.work, "stop"), "");
+		expect(runQueue(q.run)).toBe(1);
+		expect(q.calls()).toEqual(["one in-work"]);
+		expect(failedLines(q.said)).toEqual([
+			"FAILED|guest-queue|step=one exit 1",
+			"STOPPED|guest-queue|step=two the stop file is present",
+		]);
+	});
+});
+
 describe("the load gate", () => {
 	test("opens on two readings in a row under the limit, before each guest run only", () => {
 		const q = queue("gate");
@@ -428,6 +556,27 @@ describe("the load gate", () => {
 			`the guest host's load stayed at or above ${LOAD_LIMIT} for 60 minutes; last reading ${LOAD_LIMIT + 4}`,
 		);
 	});
+});
+
+describe("the load reading", () => {
+	const read = (name: string, body: string) => {
+		const bin = fakeSsh(name);
+		writeFileSync(join(bin.dir, "ssh"), `#!/bin/sh\n${body}\n`);
+		const code = `const { hostLoad } = await import(${JSON.stringify(SCRIPT)}); console.log(JSON.stringify(hostLoad("guest-mac", 1)));`;
+		const r = spawnSync(process.execPath, ["-e", code], {
+			encoding: "utf8",
+			env: { ...process.env, PATH: `${bin.dir}:${process.env.PATH}` },
+		});
+		return [r.status, r.stdout.trim()];
+	};
+
+	test("is the 1-minute load, and nothing when ssh fails or hangs", () => {
+		expect(hostLoad).toBeFunction();
+		expect(read("load-ok", "echo '{ 3.21 4.00 5.00 }'")).toEqual([0, "3.21"]);
+		expect(read("load-odd", "echo hello")).toEqual([0, "null"]);
+		expect(read("load-refused", "exit 1")).toEqual([0, "null"]);
+		expect(read("load-hang", "exec sleep 5")).toEqual([0, "null"]);
+	}, 30_000);
 });
 
 describe("the command", () => {
