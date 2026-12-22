@@ -243,16 +243,18 @@ describe("a build's stamp proves only the tree it was built from", () => {
 		expect(hostInputs(root)).toEqual(now);
 	});
 
-	test("the archive digest that packaging writes into version.json is no host input", () => {
+	test("the archive digest and the release day that packaging writes into version.json are no host input", () => {
 		const built = {
 			version: "2.000",
 			url: "https://x.invalid/yen-2000.dmg",
 			sha256: "",
+			releaseDate: "",
 		};
 		const text = (edit: object) =>
 			JSON.stringify({ ...built, ...edit }, null, 2);
 		const digest = (edit: object) => inputDigest(VERSION_FILE, text(edit));
 		expect(digest({ sha256: "a".repeat(64) })).toBe(digest({}));
+		expect(digest({ releaseDate: "2026-12-22" })).toBe(digest({}));
 		expect(digest({ version: "2.001" })).not.toBe(digest({}));
 		expect(digest({ url: "https://x.invalid/other.dmg" })).not.toBe(digest({}));
 		// No other file loses a field, and a file that is no JSON has no digest.
@@ -263,10 +265,15 @@ describe("a build's stamp proves only the tree it was built from", () => {
 	});
 
 	test("a version file that names a packaged archive builds no candidate", () => {
-		expect(packagedFindings('{"sha256":""}')).toEqual([]);
-		for (const text of ['{"sha256":"abc"}', "{}"])
+		expect(packagedFindings('{"sha256":"","releaseDate":""}')).toEqual([]);
+		for (const text of [
+			'{"sha256":"abc","releaseDate":""}',
+			'{"sha256":"","releaseDate":"2026-12-22"}',
+			'{"sha256":""}',
+			"{}",
+		])
 			expect(packagedFindings(text)).toEqual([
-				`${VERSION_FILE} must hold an empty sha256, because the app ships this file: restore public/stable from the candidate's commit`,
+				`${VERSION_FILE} must hold an empty sha256 and releaseDate, because the app ships this file: restore public/stable from the candidate's commit`,
 			]);
 		const build = readFileSync(
 			join(root, "scripts/rebuild/86-candidate-root.ts"),

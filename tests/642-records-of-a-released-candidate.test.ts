@@ -26,8 +26,9 @@ afterEach(() => {
 	for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 });
 
+/** Packaging writes the image's digest and the day of the release into the file. */
 const version = (v: string, sha256 = "") =>
-	JSON.stringify({ version: v, sha256 });
+	JSON.stringify({ version: v, sha256, releaseDate: sha256 && "2026-12-22" });
 
 /** A repository whose first commit is a candidate, and whose second holds its record. */
 function candidate() {
