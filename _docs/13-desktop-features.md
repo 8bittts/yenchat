@@ -356,7 +356,7 @@ Both presentations retain the two-second fallback tick without clearing every ca
 Every tab of a docked window has its own rail; one whose window is off screen (a background tab, a minimized window or another Space) keeps its last rows and does no work until it shows again.
 Canonical paths expire after 15 seconds; Git refreshes and build-status expiry remain independent of that cache.
 Surface publishers coalesce on the main run loop, and observer callbacks render without repeating the metadata scan.
-Sidebar Git reads use `GitDrawerShellClient` with optional locks disabled, a two-second timeout, and forced termination after a 200 ms grace period.
+Sidebar Git reads use `GitClient` with optional locks disabled, a two-second timeout, and forced termination after a 200 ms grace period.
 Sidebar status reads branch metadata through `GitStatusPorcelainV2`; detached names use the shared `GitBranchResolver` helper.
 A read must not run a command that the repository's own configuration names, because it starts as soon as a pane is in the folder: every read turns off `core.fsmonitor` and lazy fetches, changed files inside a submodule do not count as changes, and a repository that configures its own filter, or a Git LFS setting other than the ones Git LFS writes by itself, shows its branch without the changed mark or the ahead and behind counts (`tests/507-sidebar-git-untrusted-repository.test.ts`).
 Split-pane labels resolve a branch only when the worktree folder cannot supply an informative name.

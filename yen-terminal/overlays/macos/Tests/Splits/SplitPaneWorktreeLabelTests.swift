@@ -163,7 +163,7 @@ struct SplitPaneWorktreeLabelRulesTests {
 }
 
 /// Records every command so a test can assert which git calls a directory actually costs.
-private actor FakeWorktreeGitRunner: GitDrawerCommandRunning {
+private actor FakeWorktreeGitRunner: GitRunning {
     private let outputs: [String: String]
     private let failures: Set<String>
     private var recorded: [String] = []
@@ -178,18 +178,18 @@ private actor FakeWorktreeGitRunner: GitDrawerCommandRunning {
     }
 
     func run(
-        _ command: GitDrawerGitCommand,
+        _ command: GitCommand,
         currentDirectory: String,
         timeout: TimeInterval,
         stdoutLimit: Int,
         stderrLimit: Int
-    ) async throws -> GitDrawerCommandOutput {
+    ) async throws -> GitOutput {
         let key = command.arguments.joined(separator: " ")
         recorded.append(key)
         if failures.contains(key) {
-            throw GitDrawerShellError.commandFailed(key)
+            throw GitError.commandFailed(key)
         }
-        return GitDrawerCommandOutput(
+        return GitOutput(
             stdout: outputs[key] ?? "",
             stderr: "",
             wasTruncated: false

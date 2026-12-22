@@ -375,17 +375,17 @@ struct TabSidebarMetadataTests {
 	}
 }
 
-private actor SidebarGitFixture: GitDrawerCommandRunning {
+private actor SidebarGitFixture: GitRunning {
     let responses: [String: String]
     var commands: [String] = []
     init(responses: [String: String]) { self.responses = responses }
-    func run(_ command: GitDrawerGitCommand, currentDirectory: String, timeout: TimeInterval,
-             stdoutLimit: Int, stderrLimit: Int) async throws -> GitDrawerCommandOutput {
+    func run(_ command: GitCommand, currentDirectory: String, timeout: TimeInterval,
+             stdoutLimit: Int, stderrLimit: Int) async throws -> GitOutput {
         #expect(timeout == 2)
         let key = command.arguments.joined(separator: " ")
         commands.append(key)
-        guard let response = responses[key] else { throw GitDrawerShellError.commandFailed(key) }
-        return GitDrawerCommandOutput(stdout: response, stderr: "", wasTruncated: false)
+        guard let response = responses[key] else { throw GitError.commandFailed(key) }
+        return GitOutput(stdout: response, stderr: "", wasTruncated: false)
     }
 }
 

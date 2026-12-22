@@ -102,7 +102,7 @@ beforeAll(() => {
 			block("enum TabSidebarGitStatusSemantics"),
 			block("enum TabSidebarGitSnapshotResolver"),
 			"@main struct Driver { static func main() async {",
-			"let runner = GitDrawerShellClient(disableOptionalLocks: true, terminationGracePeriod: 0.2)",
+			"let runner = GitClient(disableOptionalLocks: true, terminationGracePeriod: 0.2)",
 			"let snapshot = await TabSidebarGitSnapshotResolver.resolve(workingDirectory: CommandLine.arguments[1], runner: runner)",
 			'print(snapshot?.summary ?? "nil")',
 			"guard CommandLine.arguments.count > 2 else { return }",
@@ -118,11 +118,9 @@ beforeAll(() => {
 		[
 			...["swiftc", "-parse-as-library", "-swift-version", "6"],
 			...["-module-cache-path", join(work, "modules"), "-o", binary, driver],
-			...[
-				"BlockingProcessRunner",
-				"GitBranchResolver",
-				"GitDrawerSnapshotService",
-			].map((name) => join(features, `GitDrawer/${name}.swift`)),
+			...["BlockingProcessRunner", "GitBranchResolver", "GitClient"].map(
+				(name) => join(features, `Git/${name}.swift`),
+			),
 		],
 		{ encoding: "utf8" },
 	);

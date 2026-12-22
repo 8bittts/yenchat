@@ -182,7 +182,7 @@ case "$MODE" in
                 -only-testing:YENTests/CopyOnSelectClipboardTests
                 -only-testing:YENTests/DictationTranslationPreferencesTests
                 -only-testing:YENTests/FixedShortcutCatalogTests
-                -only-testing:YENTests/GitDrawerSnapshotParserTests
+                -only-testing:YENTests/GitClientTests
                 -only-testing:YENTests/KeyRecorderBehaviorTests
                 -only-testing:YENTests/LaunchWindowLifecycleTests
                 -only-testing:YENTests/LayoutPresetTests

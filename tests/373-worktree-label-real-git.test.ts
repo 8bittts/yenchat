@@ -22,9 +22,9 @@ const sources = "yen-terminal/overlays/macos/Sources";
 
 const STORE_SOURCES = [
 	"Helpers/LocalPathResolver.swift",
-	"Features/GitDrawer/BlockingProcessRunner.swift",
-	"Features/GitDrawer/GitBranchResolver.swift",
-	"Features/GitDrawer/GitDrawerSnapshotService.swift",
+	"Features/Git/BlockingProcessRunner.swift",
+	"Features/Git/GitBranchResolver.swift",
+	"Features/Git/GitClient.swift",
 	"Features/Splits/SplitPaneWorktreeLabel.swift",
 ];
 
@@ -100,7 +100,7 @@ struct Driver {
         let calls = Counter()
         let store = SplitPaneWorktreeLabelStore(resolve: { directory in
             calls.increment()
-            return await SplitPaneWorktreeLabelResolver.resolve(workingDirectory: directory, runner: GitDrawerShellClient())
+            return await SplitPaneWorktreeLabelResolver.resolve(workingDirectory: directory, runner: GitClient())
         })
         func label(_ directory: String) -> String? { store.label(forWorkingDirectory: directory) }
 

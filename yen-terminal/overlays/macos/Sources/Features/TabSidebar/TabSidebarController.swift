@@ -595,7 +595,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         }
     }
 
-    /// The sidebar and git drawer describe an agent's reported worktree while it runs, then the
+    /// The sidebar describes an agent's reported worktree while it runs, then the
     /// shell's `pwd` again; see `AgentWorkingDirectory.swift`.
     static func trustedWorkingDirectory(for surface: YEN.SurfaceView?) -> String? {
         trustedWorkingDirectory(from: surface?.effectiveWorkingDirectory)

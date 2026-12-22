@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import YEN
 
-struct GitDrawerSnapshotParserTests {
+struct GitClientTests {
     @Test func porcelainV2ReadsTheBranchPastUnusualPaths() throws {
         let status = try #require(GitStatusPorcelainV2(joinedNul([
             "# branch.oid abc1234", "# branch.head main", "# branch.upstream origin/main",
@@ -39,16 +39,16 @@ struct GitDrawerSnapshotParserTests {
         try "#!/bin/sh\n: > '\(marker.path)'\nprintf 'false\\n'\n"
             .write(to: recorder, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: recorder.path)
-        let command = GitDrawerGitCommand(arguments: ["rev-parse", "--is-bare-repository"])
+        let command = GitCommand(arguments: ["rev-parse", "--is-bare-repository"])
 
-        let absent = GitDrawerShellClient(developerToolsInstalled: { false }, executableURL: recorder)
-        await #expect(throws: GitDrawerShellError.missingGit) {
+        let absent = GitClient(developerToolsInstalled: { false }, executableURL: recorder)
+        await #expect(throws: GitError.missingGit) {
             try await absent.run(command, currentDirectory: directory.path, timeout: 10,
                 stdoutLimit: 1024, stderrLimit: 1024)
         }
         #expect(!FileManager.default.fileExists(atPath: marker.path))
 
-        let present = GitDrawerShellClient(developerToolsInstalled: { true }, executableURL: recorder)
+        let present = GitClient(developerToolsInstalled: { true }, executableURL: recorder)
         let output = try await present.run(command, currentDirectory: directory.path, timeout: 10,
             stdoutLimit: 1024, stderrLimit: 1024)
         #expect(output.stdout == "false\n")

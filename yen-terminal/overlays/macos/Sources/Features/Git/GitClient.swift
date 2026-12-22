@@ -1,32 +1,32 @@
 import Foundation
 
-struct GitDrawerGitCommand: Equatable, Sendable {
+struct GitCommand: Equatable, Sendable {
     let arguments: [String]
 }
 
-struct GitDrawerCommandOutput: Equatable, Sendable {
+struct GitOutput: Equatable, Sendable {
     let stdout: String
     let stderr: String
     let wasTruncated: Bool
 }
 
-enum GitDrawerShellError: Error, Equatable {
+enum GitError: Error, Equatable {
     case missingGit
     case commandFailed(String)
     case timedOut
 }
 
-protocol GitDrawerCommandRunning: Sendable {
+protocol GitRunning: Sendable {
     func run(
-        _ command: GitDrawerGitCommand,
+        _ command: GitCommand,
         currentDirectory: String,
         timeout: TimeInterval,
         stdoutLimit: Int,
         stderrLimit: Int
-    ) async throws -> GitDrawerCommandOutput
+    ) async throws -> GitOutput
 }
 
-struct GitDrawerShellClient: GitDrawerCommandRunning {
+struct GitClient: GitRunning {
     var disableOptionalLocks = false
     var terminationGracePeriod: TimeInterval? = nil
     /// Checked before every run: on a Mac without the developer tools, `/usr/bin/git` is a shim
@@ -40,18 +40,18 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
     nonisolated static let gitExecutableURL = URL(fileURLWithPath: "/usr/bin/git")
 
     func run(
-        _ command: GitDrawerGitCommand,
+        _ command: GitCommand,
         currentDirectory: String,
         timeout: TimeInterval = Self.defaultTimeout,
         stdoutLimit: Int = Self.defaultStdoutLimit,
         stderrLimit: Int = Self.defaultStderrLimit
-    ) async throws -> GitDrawerCommandOutput {
+    ) async throws -> GitOutput {
         guard developerToolsInstalled(),
               FileManager.default.isExecutableFile(atPath: executableURL.path) else {
-            throw GitDrawerShellError.missingGit
+            throw GitError.missingGit
         }
 
-        return try await withThrowingTaskGroup(of: GitDrawerCommandOutput.self) { group in
+        return try await withThrowingTaskGroup(of: GitOutput.self) { group in
             group.addTask {
                 let output = try await BlockingProcessRunner.run(
                     executableURL: executableURL,
@@ -62,22 +62,22 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
                     terminationGracePeriod: terminationGracePeriod,
                     stdoutLimit: stdoutLimit,
                     stderrLimit: stderrLimit,
-                    toolUnavailable: GitDrawerShellError.missingGit,
-                    commandFailed: { GitDrawerShellError.commandFailed($0) }
+                    toolUnavailable: GitError.missingGit,
+                    commandFailed: { GitError.commandFailed($0) }
                 )
-                return GitDrawerCommandOutput(
+                return GitOutput(
                     stdout: output.stdout, stderr: output.stderr,
                     wasTruncated: output.wasTruncated
                 )
             }
             group.addTask {
                 try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                throw GitDrawerShellError.timedOut
+                throw GitError.timedOut
             }
 
             let result = try await group.next()
             group.cancelAll()
-            return result ?? GitDrawerCommandOutput(stdout: "", stderr: "", wasTruncated: false)
+            return result ?? GitOutput(stdout: "", stderr: "", wasTruncated: false)
         }
     }
 
@@ -95,7 +95,7 @@ struct GitDrawerShellClient: GitDrawerCommandRunning {
 ///
 /// On a Mac without the Command Line Tools, `/usr/bin/git` is a shim: running it opens the
 /// system dialog that offers to install them. The tab sidebar and the split labels run git
-/// without the user asking, so `GitDrawerShellClient` asks here before it starts a process.
+/// without the user asking, so `GitClient` asks here before it starts a process.
 ///
 /// The answer comes from file tests only. When `/var/db/xcode_select_link` exists, its target
 /// is the active developer directory; otherwise the Command Line Tools, then Xcode. Nothing is

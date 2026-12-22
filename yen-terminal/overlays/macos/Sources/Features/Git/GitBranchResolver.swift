@@ -1,7 +1,7 @@
 import Foundation
 
 enum GitBranchResolver {
-    static func resolve<Runner: GitDrawerCommandRunning>(
+    static func resolve<Runner: GitRunning>(
         in workingDirectory: String,
         runner: Runner
     ) async -> String? {
@@ -11,20 +11,20 @@ enum GitBranchResolver {
         return await detached(in: workingDirectory, runner: runner)
     }
 
-    static func detached<Runner: GitDrawerCommandRunning>(
+    static func detached<Runner: GitRunning>(
         in workingDirectory: String, runner: Runner
     ) async -> String? {
         await runner.line(["rev-parse", "--short", "HEAD"], in: workingDirectory).map { "detached@\($0)" }
     }
 }
 
-extension GitDrawerCommandRunning {
+extension GitRunning {
     /// The one line a short git query prints, or nil when it fails or prints nothing.
     func line(_ arguments: [String], in workingDirectory: String) async -> String? {
         let output = try? await run(
-            GitDrawerGitCommand(arguments: arguments),
+            GitCommand(arguments: arguments),
             currentDirectory: workingDirectory,
-            timeout: GitDrawerShellClient.defaultTimeout,
+            timeout: GitClient.defaultTimeout,
             stdoutLimit: 8 * 1024,
             stderrLimit: 4 * 1024
         )
@@ -40,15 +40,15 @@ enum GitRepositoryFilters {
     static let arguments = ["config", "--list", "--show-scope", "--name-only", "-z"]
 
     /// True as well when git cannot answer.
-    static func mayRun<Runner: GitDrawerCommandRunning>(
+    static func mayRun<Runner: GitRunning>(
         in workingDirectory: String, runner: Runner
     ) async -> Bool {
         guard let output = try? await runner.run(
-            GitDrawerGitCommand(arguments: arguments),
+            GitCommand(arguments: arguments),
             currentDirectory: workingDirectory,
-            timeout: GitDrawerShellClient.defaultTimeout,
-            stdoutLimit: GitDrawerShellClient.defaultStdoutLimit,
-            stderrLimit: GitDrawerShellClient.defaultStderrLimit
+            timeout: GitClient.defaultTimeout,
+            stdoutLimit: GitClient.defaultStdoutLimit,
+            stderrLimit: GitClient.defaultStderrLimit
         ), !output.wasTruncated else { return true }
         let fields = output.stdout.split(separator: "\0", omittingEmptySubsequences: false)
         return zip(fields, fields.dropFirst()).contains { scope, key in

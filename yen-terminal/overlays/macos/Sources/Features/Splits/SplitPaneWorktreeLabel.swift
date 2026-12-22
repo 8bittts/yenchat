@@ -90,7 +90,7 @@ enum SplitPaneWorktreeLabelResolver {
     /// Read the git directory first: the label watches it, and a folder outside a repository costs
     /// that one call. Read the root next, and a branch only when the root's folder name says
     /// nothing or the repository is bare.
-    static func resolve<Runner: GitDrawerCommandRunning>(
+    static func resolve<Runner: GitRunning>(
         workingDirectory: String,
         runner: Runner
     ) async -> SplitPaneWorktreeContext? {
@@ -205,7 +205,7 @@ final class SplitPaneWorktreeLabelStore: ObservableObject {
         resolve: @escaping @Sendable (String) async -> SplitPaneWorktreeContext? = { directory in
             await SplitPaneWorktreeLabelResolver.resolve(
                 workingDirectory: directory,
-                runner: GitDrawerShellClient()
+                runner: GitClient()
             )
         }
     ) {
