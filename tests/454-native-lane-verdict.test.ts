@@ -15,19 +15,60 @@ import {
 	TEST_HOST_CONFIG,
 	testsFromResults,
 } from "../scripts/rebuild/50-native-lanes";
+import { LANES, treeInvocations } from "../scripts/rebuild/lib/native-lanes";
 
 // 50-native-lanes.ts is the one judge of a native lane, so its exit status must
 // say whether the tests passed. `--recapture` reads saved results and launches
 // nothing, so it stands in for a run here.
 
 const ROOT = join(import.meta.dir, "..");
+const INPUTS = `sha256:${"d".repeat(64)}`;
 const work = mkdtempSync(join(tmpdir(), "yen-454-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
-function judge(name: string, results: [test: string, result: string][]) {
+const LISTED = LANES.filter((lane) => lane.name === "native-fast")
+	.flatMap((lane) =>
+		treeInvocations(lane, (path) => readFileSync(join(ROOT, path), "utf8")),
+	)
+	.flatMap((inv) => inv.only_testing)
+	.map((id) => id.split("/")[1] as string);
+
+interface Run {
+	exit?: number | null;
+	changed?: string[];
+	receipt?: boolean;
+	/** The suites of the lane that ran, beside the one with `results`. */
+	suites?: string[];
+}
+
+/** `--recapture` over the saved results of a run, and the capture it leaves. */
+function judge(
+	name: string,
+	results: [test: string, result: string][],
+	{ exit = 0, changed = [], receipt = true, suites = LISTED }: Run = {},
+) {
 	const dir = join(work, name);
 	mkdirSync(join(dir, "dd/Build/Products"), { recursive: true });
 	mkdirSync(join(dir, "lanes/native-fast"), { recursive: true });
+	if (receipt)
+		writeFileSync(
+			join(dir, "lanes/native-fast/receipt.json"),
+			JSON.stringify({
+				lane: "native-fast",
+				host_inputs: INPUTS,
+				invocations: [{ array: "XCODE_TEST_ARGS", exit }],
+				operator_state: { changed },
+			}),
+		);
+	const suite = (name: string, tests: [test: string, result: string][]) => ({
+		nodeType: "Test Suite",
+		name,
+		children: tests.map(([test, result]) => ({
+			nodeType: "Test Case",
+			name: test,
+			result,
+		})),
+	});
 	writeFileSync(
 		join(dir, "lanes/native-fast/XCODE_TEST_ARGS.tests.json"),
 		JSON.stringify({
@@ -36,15 +77,8 @@ function judge(name: string, results: [test: string, result: string][]) {
 					nodeType: "Unit test bundle",
 					name: "YENTests",
 					children: [
-						{
-							nodeType: "Test Suite",
-							name: "Suite",
-							children: results.map(([test, result]) => ({
-								nodeType: "Test Case",
-								name: test,
-								result,
-							})),
-						},
+						suite("Suite", results),
+						...suites.map((s) => suite(s, [["listed()", "Passed"]])),
 					],
 				},
 			],
@@ -59,14 +93,22 @@ function judge(name: string, results: [test: string, result: string][]) {
 		],
 		{ encoding: "utf8" },
 	);
-	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+	const capture = join(dir, "lanes/native-fast/capture.json");
+	return {
+		status: r.status,
+		out: `${r.stdout}${r.stderr}`,
+		capture: existsSync(capture)
+			? JSON.parse(readFileSync(capture, "utf8"))
+			: null,
+	};
 }
 
 describe("the verdict of a native lane", () => {
 	test("a lane whose tests all pass succeeds", () => {
 		const r = judge("pass", [["a()", "Passed"]]);
 		expect(r).toMatchObject({ status: 0 });
-		expect(r.out).toContain("tests=1");
+		expect(r.out).toContain(`tests=${LISTED.length + 1}`);
+		expect(r.capture).toMatchObject({ host_inputs: INPUTS, failures: [] });
 	});
 
 	test("one failed test fails the lane and is named", () => {
@@ -88,8 +130,41 @@ describe("the verdict of a native lane", () => {
 	});
 
 	test("a lane that passed no test fails", () => {
-		expect(judge("empty", []).status).toBe(1);
-		expect(judge("only-skips", [["c()", "Skipped"]]).status).toBe(1);
+		const none = { suites: [] };
+		expect(judge("empty", [], none).status).toBe(1);
+		expect(judge("only-skips", [["c()", "Skipped"]], none).status).toBe(1);
+	});
+
+	const PASS: [string, string][] = [["a()", "Passed"]];
+
+	test("a lane whose xcodebuild failed, or was stopped, fails and its capture says so", () => {
+		for (const exit of [65, null]) {
+			const r = judge(`exit-${exit}`, PASS, { exit });
+			expect(r.status).toBe(1);
+			expect(r.capture?.failures).toEqual([
+				`XCODE_TEST_ARGS: xcodebuild exited ${exit}`,
+			]);
+		}
+	});
+
+	test("a lane that changed the operator's state fails and its capture says so", () => {
+		const r = judge("changed", PASS, { changed: ["Library/x"] });
+		expect(r.status).toBe(1);
+		expect(r.capture?.failures).toEqual(["operator state changed: Library/x"]);
+	});
+
+	test("a run that was cut off before its receipt leaves no capture", () => {
+		expect(judge("cut", PASS, { receipt: false })).toMatchObject({
+			status: 1,
+			capture: null,
+		});
+	});
+
+	test("a listed suite that ran no test fails the lane and is named", () => {
+		const [first = "", ...suites] = LISTED;
+		const r = judge("missing", PASS, { suites });
+		expect(r.status).toBe(1);
+		expect(r.out).toContain(`FAIL ${first} ran no test`);
 	});
 });
 

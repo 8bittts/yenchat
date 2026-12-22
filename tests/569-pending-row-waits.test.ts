@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
 import {
@@ -47,6 +56,46 @@ describe("the committed rows", () => {
 		expect(
 			rows.filter((r) => r.status !== "pending" && "waits_for" in r),
 		).toEqual([]);
+	});
+});
+
+describe("the lane record of other sources than the candidate's", () => {
+	const LANES = "native-lanes.json";
+
+	/** The rows of a tree that differs from this one in its lane record only. */
+	function rowsWith(change: (record: { host_inputs: string }) => void): Row[] {
+		const tree = mkdtempSync(join(tmpdir(), "yen-569-"));
+		const link = (dir: string, skip: string) => {
+			mkdirSync(join(tree, dir), { recursive: true });
+			for (const name of readdirSync(join(root, dir)))
+				if (name !== skip && !name.startsWith(".env"))
+					symlinkSync(join(root, dir, name), join(tree, dir, name));
+		};
+		try {
+			link("", "rebuild");
+			link("rebuild", LANES);
+			const record = JSON.parse(
+				readFileSync(join(root, "rebuild", LANES), "utf8"),
+			);
+			change(record);
+			writeFileSync(join(tree, "rebuild", LANES), JSON.stringify(record));
+			return waitWrites(tree).flatMap((w) => w.rows);
+		} finally {
+			rmSync(tree, { recursive: true, force: true });
+		}
+	}
+	const proved = (all: Row[]) =>
+		all.filter((r) => String(r.candidate_evidence).includes(LANES)).length;
+
+	test("proves no row", () => {
+		expect(proved(rowsWith(() => undefined))).toBeGreaterThan(0);
+		expect(
+			proved(
+				rowsWith((record) => {
+					record.host_inputs = `sha256:${"0".repeat(64)}`;
+				}),
+			),
+		).toBe(0);
 	});
 });
 
