@@ -172,7 +172,7 @@ Article text and weekly release entries share the field guide’s theme-aware re
 Public pages do not include AI-summary buttons or links that send page URLs to external assistants.
 Page titles use the shared sans family.
 Terminal output, commands, and instrument labels use the shared monospace family.
-Code examples use `TerminalCodeBlock` (`wrap` for prose-style blocks); framed tables and embeds use `TerminalPanel` (`components/docs/terminal-panel.tsx`).
+Code examples use `TerminalCodeBlock` (`wrap` for prose-style blocks); framed tables use `TerminalPanel` (`components/docs/terminal-panel.tsx`).
 The product manual uses `text-body` for paragraphs, lists, tables, and disclosure summaries; subsection headings use semantic `h3` elements with `text-heading-sm`.
 Do not shrink ordinary instructions or use muted text as a second body style.
 `inline-code-brand` inherits its surrounding font size; code blocks retain their shared monospace treatment.

@@ -213,7 +213,7 @@ function ClipboardSection() {
 				handled.
 			</p>
 
-			<TerminalPanel className="mb-6">
+			<TerminalPanel>
 				<table className="w-full min-w-[36rem] text-body table-fixed">
 					<thead>
 						<tr className="border-b border-border bg-card-header">
@@ -971,7 +971,7 @@ function FileBrowserSection() {
 				app.
 			</p>
 			{/* File browser features table */}
-			<TerminalPanel className="mb-6">
+			<TerminalPanel>
 				<table className="w-full min-w-[36rem] text-body table-fixed">
 					<thead>
 						<tr className="border-b border-border bg-card-header">
@@ -1086,7 +1086,7 @@ function AutomationSection() {
 				Target YEN by absolute bundle path when scripting a specific build.
 			</p>
 
-			<TerminalPanel className="mb-6">
+			<TerminalPanel>
 				<table className="w-full min-w-[36rem] text-body table-fixed">
 					<thead>
 						<tr className="border-b border-border bg-card-header">
@@ -1204,7 +1204,7 @@ function CommandsSection() {
 				Settings &gt; Shortcuts.
 			</p>
 			<h3 className="text-heading-sm mb-3">Keyboard shortcuts:</h3>
-			<TerminalPanel className="mb-6">
+			<TerminalPanel>
 				<table className="w-full min-w-[36rem] text-body table-fixed">
 					<thead>
 						<tr className="border-b border-border bg-card-header">
@@ -1400,7 +1400,7 @@ function CommandsSection() {
 				.
 			</p>
 
-			<TerminalPanel className="mb-6">
+			<TerminalPanel>
 				<table className="w-full min-w-[36rem] text-body table-fixed">
 					<thead>
 						<tr className="border-b border-border bg-card-header">
