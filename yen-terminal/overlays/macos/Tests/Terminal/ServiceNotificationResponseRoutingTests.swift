@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 import UserNotifications
 @testable import YEN
@@ -85,5 +85,20 @@ struct ServiceNotificationResponseRoutingTests {
             ]
         )
         #expect(decision == .noop)
+    }
+
+    /// Focus and close remove the notifications a pane has recorded, as in Ghostty.
+    @MainActor
+    @Test func aPaneRecordsItsNotificationUntilItGainsFocus() throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 60"
+        let pane = YEN.SurfaceView(app, baseConfig: config)
+
+        YEN.App.showDesktopNotification(pane, title: "Build", body: "Done")
+        #expect(pane.notificationIdentifiers.count == 1)
+
+        pane.focusDidChange(true)
+        #expect(pane.notificationIdentifiers.isEmpty)
     }
 }

@@ -1600,11 +1600,12 @@ extension YEN {
             }
         }
 
-        private static func showDesktopNotification(
+        static func showDesktopNotification(
             _ surfaceView: SurfaceView,
             title: String,
             body: String,
             requireFocus: Bool = true) {
+            guard !isRunningUnderXCTest() else { return }
             AppDelegate.deliverManagedSurfaceNotification(
                 surfaceView: surfaceView,
                 service: .general,
