@@ -493,7 +493,7 @@ nohup caffeinate -i -s bun scripts/rebuild/123-guest-queue.ts <guest arguments> 
 bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ```
 
-- The order is `99`, `104`, `105`, `106`, `13`, `102`, `101`, `119`, `100`, `103`, then the judges; the run tables of the generators give the runs.
+- The order is `99`, `104`, `105`, `106`, `13`, `102`, `101`, `119`, `100`, `12`, `103`, then the judges; the run tables of the generators give the runs.
 - `--release` is the unpacked signed copy, which `101` needs beside the verify copy.
 - It refuses to start, before any ssh, when the tar is not the one in the committed `signed.json`, this tree's host inputs have changed, or a copy is of another commit.
 - Before each guest run it waits for 2 load readings in a row under 8, a minute apart, and stops after an hour without them.
@@ -664,15 +664,15 @@ bun scripts/rebuild/119-guest-tests.ts --check
 
 ### Privacy and reliability in the guest
 
-- `12` watches the sockets, files and processes of each app through launches, an offline launch and repeated restarts, and runs a remote attach against an unknown and a changed host key.
-  A listener, a remote end that is not Apple's, loopback or the update host, a process left behind or a written host key is a broken rule.
+- `12` watches the sockets, files and processes of the candidate through launches, an offline launch and repeated restarts, and runs a remote attach against an unknown and a changed host key.
+  A listener, a remote end that is not Apple's, loopback or the update host, a process or temporary file left behind, a prompt to install developer tools or a written host key is a broken rule.
 - `105` watches the candidate for an hour with a stand-in for the Tailscale program: no unexpected remote end, and no discovery that nobody asked for.
 - `106` plants a session folder that other users can read, and requires the app to repair it.
 
 The sampler misses a connection shorter than about a second, and no run covers sleep, wake, the clipboard or an opt-in feature in use.
 
 ```bash
-bun scripts/rebuild/12-guest-privacy.ts --run [--reverse] <guest arguments> --tar <dir>/YEN-signed.tar
+bun scripts/rebuild/12-guest-privacy.ts --run [--smoke] <guest arguments> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/12-guest-privacy.ts --check
 bun scripts/rebuild/105-guest-telemetry-watch.ts --run tw-candidate|tw-control <guest arguments> --verify <YENVerify.app>
 bun scripts/rebuild/106-guest-session-dir.ts --run sd-candidate|sd-control <guest arguments> --verify <YENVerify.app>
