@@ -28,13 +28,14 @@ enum QuickTerminalPosition: String {
         // Invisible
         window.alphaValue = 0
 
-        // Position depends
-        window.setFrame(.init(
-            origin: initialOrigin(for: window, on: screen),
-            size: closedFrame?.size ?? configuredFrameSize(
-                on: screen,
-                terminalSize: terminalSize)
-        ), display: false)
+        let size = closedFrame?.size ?? configuredFrameSize(on: screen, terminalSize: terminalSize)
+        let start = NSRect(origin: initialOrigin(for: size, on: screen), size: size)
+
+        // Another display would show the slide, so there the window only fades.
+        let crosses = NSScreen.screens.contains { $0 != screen && $0.frame.intersects(start) }
+        window.setFrame(
+            crosses ? NSRect(origin: finalOrigin(for: size, on: screen), size: size) : start,
+            display: false)
     }
 
     /// Set the final state for a window in this position.
@@ -48,12 +49,8 @@ enum QuickTerminalPosition: String {
         window.alphaValue = 1
 
         // Position depends
-        window.setFrame(.init(
-            origin: finalOrigin(for: window, on: screen),
-            size: closedFrame?.size ?? configuredFrameSize(
-                on: screen,
-                terminalSize: terminalSize)
-        ), display: true)
+        let size = closedFrame?.size ?? configuredFrameSize(on: screen, terminalSize: terminalSize)
+        window.setFrame(.init(origin: finalOrigin(for: size, on: screen), size: size), display: true)
     }
 
     /// Get the configured frame size for initial positioning and animations.
@@ -63,58 +60,58 @@ enum QuickTerminalPosition: String {
     }
 
     /// The initial point origin for this position.
-    func initialOrigin(for window: NSWindow, on screen: NSScreen) -> CGPoint {
+    func initialOrigin(for size: NSSize, on screen: NSScreen) -> CGPoint {
         switch self {
         case .top:
             return .init(
-                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2),
+                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2),
                 y: screen.visibleFrame.maxY)
 
         case .bottom:
             return .init(
-                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2),
-                y: -window.frame.height)
+                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2),
+                y: screen.visibleFrame.minY - size.height)
 
         case .left:
             return .init(
-                x: screen.visibleFrame.minX-window.frame.width,
-                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
+                x: screen.visibleFrame.minX-size.width,
+                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
 
         case .right:
             return .init(
                 x: screen.visibleFrame.maxX,
-                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
+                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
 
         case .center:
-            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2), y: screen.visibleFrame.height - window.frame.width)
+            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2), y: screen.visibleFrame.maxY - size.height)
         }
     }
 
     /// The final point origin for this position.
-    func finalOrigin(for window: NSWindow, on screen: NSScreen) -> CGPoint {
+    func finalOrigin(for size: NSSize, on screen: NSScreen) -> CGPoint {
         switch self {
         case .top:
             return .init(
-                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2),
-                y: screen.visibleFrame.maxY - window.frame.height)
+                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2),
+                y: screen.visibleFrame.maxY - size.height)
 
         case .bottom:
             return .init(
-                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2),
+                x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2),
                 y: screen.visibleFrame.minY)
 
         case .left:
             return .init(
                 x: screen.visibleFrame.minX,
-                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
+                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
 
         case .right:
             return .init(
-                x: screen.visibleFrame.maxX - window.frame.width,
-                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
+                x: screen.visibleFrame.maxX - size.width,
+                y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
 
         case .center:
-            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - window.frame.width) / 2), y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - window.frame.height) / 2))
+            return .init(x: round(screen.visibleFrame.origin.x + (screen.visibleFrame.width - size.width) / 2), y: round(screen.visibleFrame.origin.y + (screen.visibleFrame.height - size.height) / 2))
         }
     }
 
