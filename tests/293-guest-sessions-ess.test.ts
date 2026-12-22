@@ -5,10 +5,10 @@ import {
 	ESS_JUDGES,
 	ESS_FILE as ESS_PATH,
 	type EssJudge,
-	essFindings,
 	essJudgment,
-	essText,
+	judgedText,
 	type ScfRow,
+	staleSessionRows,
 	WAITS,
 } from "../scripts/rebuild/lib/guest-sessions-ess";
 import { SESSION_RUNS } from "../scripts/rebuild/lib/guest-sessions-plan";
@@ -240,7 +240,7 @@ describe("the ESS judgment of one row", () => {
 describe("the ESS rows file", () => {
 	test("changes only the judged rows, and only their outcome fields", () => {
 		const text = readFileSync(join(ROOT, ESS_FILE), "utf8");
-		const next = essText(text, [], new Map());
+		const next = judgedText(text, ESS_JUDGES, [], new Map());
 		const before = new Map(essRows().map((r) => [r.id, r]));
 		for (const line of next.trim().split("\n")) {
 			const row = JSON.parse(line) as EssRow;
@@ -261,6 +261,8 @@ describe("the ESS rows file", () => {
 	});
 
 	test("is what the table gives for the committed records", () => {
-		expect(essFindings(ROOT)).toEqual([]);
+		expect(
+			staleSessionRows(ROOT, { file: ESS_PATH, judges: ESS_JUDGES }),
+		).toEqual([]);
 	});
 });

@@ -18,16 +18,16 @@ import {
 import {
 	ECA_FILE,
 	ECA_JUDGES,
-	ecaFindings,
-	ecaText,
 } from "../scripts/rebuild/lib/guest-sessions-eca";
 import {
 	EPV_FILE,
 	EPV_JUDGES,
-	epvFindings,
-	epvText,
 } from "../scripts/rebuild/lib/guest-sessions-epv";
-import type { ScfRow } from "../scripts/rebuild/lib/guest-sessions-ess";
+import {
+	judgedText,
+	type ScfRow,
+	staleSessionRows,
+} from "../scripts/rebuild/lib/guest-sessions-ess";
 import {
 	judge,
 	type SessionCaseRecord,
@@ -306,8 +306,8 @@ describe("the CLI contract script against the checkout's CLI", () => {
 
 describe("the rows the CLI contract runs judge", () => {
 	const tables = [
-		{ file: ECA_FILE, judges: ECA_JUDGES, write: ecaText },
-		{ file: EPV_FILE, judges: EPV_JUDGES, write: epvText },
+		{ file: ECA_FILE, judges: ECA_JUDGES },
+		{ file: EPV_FILE, judges: EPV_JUDGES },
 	];
 	const allHold = Object.keys(CLI_FACTS).flatMap((fact) =>
 		[RUN, CONTROL].map(
@@ -325,10 +325,12 @@ describe("the rows the CLI contract runs judge", () => {
 	);
 
 	test("pass when each fact holds and both records stand, and the other rows stay", () => {
-		for (const { file, judges, write } of tables) {
+		for (const { file, judges } of tables) {
 			const text = readFileSync(join(ROOT, file), "utf8");
 			const old = text.trim().split("\n");
-			const now = write(text, allHold, new Map()).trim().split("\n");
+			const now = judgedText(text, judges, allHold, new Map())
+				.trim()
+				.split("\n");
 			expect(now).toHaveLength(old.length);
 			let judged = 0;
 			for (const [i, line] of now.entries()) {
@@ -350,7 +352,7 @@ describe("the rows the CLI contract runs judge", () => {
 	});
 
 	test("are what the tables give for the committed records", () => {
-		expect([ecaFindings(ROOT), epvFindings(ROOT)]).toEqual([[], []]);
+		expect(tables.flatMap((rows) => staleSessionRows(ROOT, rows))).toEqual([]);
 	});
 });
 

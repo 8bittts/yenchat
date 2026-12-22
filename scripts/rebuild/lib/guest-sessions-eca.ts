@@ -10,14 +10,7 @@
 // judges, nor the facts whose EPV row another run's generator judges
 // (`CLI_JOINT_ROWS`).
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import {
-	type EssJudge,
-	judgedInputs,
-	judgedText,
-	type ScfRow,
-} from "./guest-sessions-ess";
+import type { EssJudge } from "./guest-sessions-ess";
 import {
 	CLI_FACTS,
 	CLI_JOINT_ROWS,
@@ -55,26 +48,3 @@ export const ECA_JUDGES: Record<string, EssJudge> = Object.fromEntries(
 			return [id, judge];
 		}),
 );
-
-/** The ECA rows file with the table's rows judged from the SCF rows. */
-export function ecaText(
-	text: string,
-	scf: ScfRow[],
-	notStanding: Map<string, string>,
-): string {
-	return judgedText(text, ECA_JUDGES, scf, notStanding);
-}
-
-/** The ECA rows file that the committed session records give. */
-export function ecaFor(root: string): string {
-	const { scf, notStanding } = judgedInputs(root);
-	return ecaText(readFileSync(join(root, ECA_FILE), "utf8"), scf, notStanding);
-}
-
-/** A finding when the committed ECA rows differ from what the table gives. */
-export function ecaFindings(root: string): string[] {
-	const text = readFileSync(join(root, ECA_FILE), "utf8");
-	return text === ecaFor(root)
-		? []
-		: [`${ECA_FILE} is stale: run bun scripts/rebuild/99-guest-sessions.ts`];
-}

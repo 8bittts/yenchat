@@ -44,6 +44,12 @@ export interface EssJudge {
 	remark?: string;
 }
 
+/** A rows file and the table that judges some of its rows from the session records. */
+export interface SessionRows {
+	file: string;
+	judges: Record<string, EssJudge>;
+}
+
 /** One row of the session-case rows (SCF) as the judgment reads it. */
 export interface ScfRow {
 	run: string;
@@ -287,15 +293,6 @@ function outcome(
 	};
 }
 
-/** The ESS rows file with every judged row's outcome fields from the table. */
-export function essText(
-	text: string,
-	scf: ScfRow[],
-	notStanding: Map<string, string>,
-): string {
-	return judgedText(text, ESS_JUDGES, scf, notStanding);
-}
-
 /** A rows file with the outcome fields of every row a judge table names; the other rows stay as they are. */
 export function judgedText(
 	text: string,
@@ -356,16 +353,24 @@ export function judgedInputs(root: string): {
 	return { scf, notStanding: notStandingOf(ids, findings) };
 }
 
-/** The ESS rows file that the committed session records give. */
-export function essFor(root: string): string {
+/** A rows file as its judge table and the committed session records give it. */
+export function sessionRowsText(
+	root: string,
+	{ file, judges }: SessionRows,
+): string {
 	const { scf, notStanding } = judgedInputs(root);
-	return essText(readFileSync(join(root, ESS_FILE), "utf8"), scf, notStanding);
+	return judgedText(
+		readFileSync(join(root, file), "utf8"),
+		judges,
+		scf,
+		notStanding,
+	);
 }
 
-/** A finding when the committed ESS rows differ from what the table gives. */
-export function essFindings(root: string): string[] {
-	const text = readFileSync(join(root, ESS_FILE), "utf8");
-	return text === essFor(root)
+/** A finding when a committed rows file differs from what its table gives. */
+export function staleSessionRows(root: string, rows: SessionRows): string[] {
+	const { file } = rows;
+	return readFileSync(join(root, file), "utf8") === sessionRowsText(root, rows)
 		? []
-		: [`${ESS_FILE} is stale: run bun scripts/rebuild/99-guest-sessions.ts`];
+		: [`${file} is stale: run bun scripts/rebuild/99-guest-sessions.ts`];
 }

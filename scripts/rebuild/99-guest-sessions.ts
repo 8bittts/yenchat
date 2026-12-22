@@ -91,9 +91,15 @@ import {
 	cliContractsScript,
 	terminalCommands,
 } from "./lib/guest-sessions-cli";
-import { ECA_FILE, ecaFindings, ecaFor } from "./lib/guest-sessions-eca";
-import { EPV_FILE, epvFindings, epvFor } from "./lib/guest-sessions-epv";
-import { ESS_FILE, essFindings, essFor } from "./lib/guest-sessions-ess";
+import { ECA_FILE, ECA_JUDGES } from "./lib/guest-sessions-eca";
+import { EPV_FILE, EPV_JUDGES } from "./lib/guest-sessions-epv";
+import {
+	ESS_FILE,
+	ESS_JUDGES,
+	type SessionRows,
+	sessionRowsText,
+	staleSessionRows,
+} from "./lib/guest-sessions-ess";
 import { FLOWS, type Steps } from "./lib/guest-sessions-flow";
 import {
 	type Answer,
@@ -711,24 +717,35 @@ function runCase(): void {
 	);
 }
 
-/** Judge the committed records offline; without `--check`, write their rows and the judged ESS rows first. */
+/** The rows files that take outcomes from the session records, by their name in the receipt. */
+const JUDGED_ROWS: Record<string, SessionRows> = {
+	ess: { file: ESS_FILE, judges: ESS_JUDGES },
+	eca: { file: ECA_FILE, judges: ECA_JUDGES },
+	epv: { file: EPV_FILE, judges: EPV_JUDGES },
+};
+
+/** Judge the committed records offline; without `--check`, write their rows and the rows they judge first. */
 function check(forbid: string[], write: boolean): void {
 	if (write) {
 		writeChecked(SESSIONS_ROWS, caseRows(readCases(REPO_ROOT)));
-		writeChecked(ESS_FILE, essFor(REPO_ROOT));
-		writeChecked(ECA_FILE, ecaFor(REPO_ROOT));
-		writeChecked(EPV_FILE, epvFor(REPO_ROOT));
+		for (const rows of Object.values(JUDGED_ROWS))
+			writeChecked(rows.file, sessionRowsText(REPO_ROOT, rows));
 	}
 	const report = checkCases(REPO_ROOT, forbid);
-	const ess = essFindings(REPO_ROOT);
-	const eca = ecaFindings(REPO_ROOT);
-	const epv = epvFindings(REPO_ROOT);
+	const stale = Object.entries(JUDGED_ROWS).map(
+		([name, rows]) => [name, staleSessionRows(REPO_ROOT, rows)] as const,
+	);
 	const errors = [
 		...report.errors,
-		...[...ess, ...eca, ...epv].map((f) => `FAIL ${f}`),
+		...stale.flatMap(([, found]) => found.map((f) => `FAIL ${f}`)),
 	];
 	const status = errors.length > 0 ? 1 : 0;
-	const receipt = `${report.receipt} ess=${ess.length === 0 ? "current" : "stale"} eca=${eca.length === 0 ? "current" : "stale"} epv=${epv.length === 0 ? "current" : "stale"}`;
+	const receipt = [
+		report.receipt,
+		...stale.map(
+			([name, found]) => `${name}=${found.length === 0 ? "current" : "stale"}`,
+		),
+	].join(" ");
 	for (const line of errors) console.error(line);
 	if (status === 0) console.log(receipt);
 	else console.error(receipt.replace(/^RAN\|/, "FAIL|"));
