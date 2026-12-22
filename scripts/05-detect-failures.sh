@@ -336,6 +336,7 @@ run_fingerprint_gate() {
     local fp_status=0
     local fp_summary=""
     local fp_remaining=0
+    local fp_text_files=""
 
     if [ "$FINGERPRINT_GATE_MODE" = "off" ]; then
         write_parallel_gate_result "$result_file" "detail" "Artifact fingerprint gate skipped (YEN_FINGERPRINT_GATE_MODE=off)" || true
@@ -374,7 +375,13 @@ run_fingerprint_gate() {
         return 0
     fi
 
-    write_parallel_gate_result "$result_file" "pass" "" || true
+    fp_text_files=$(grep -Eo 'text_files=[1-9][0-9]*' <<< "$fp_output") || fp_text_files=""
+    if [ -z "$fp_text_files" ]; then
+        write_parallel_gate_result "$result_file" "fail" "the fingerprint scan counted no text file" || true
+        return 0
+    fi
+
+    write_parallel_gate_result "$result_file" "pass" "$fp_text_files" || true
     return 0
 }
 
@@ -948,6 +955,8 @@ NESTED_IDS
     if [ -f "$REPO_ROOT/scripts/12-verify-vendor-audit.sh" ]; then
         VENDOR_AUDIT_OUTPUT=$(bash "$REPO_ROOT/scripts/12-verify-vendor-audit.sh" --app "$BUILT_APP" 2>&1) || \
             fail "Vendor audit doc drift: $VENDOR_AUDIT_OUTPUT"
+        SPARKLE_RECEIPT=$(grep -Eo 'sparkle_files=[1-9][0-9]* sparkle_slices=[1-9][0-9]*' <<< "$VENDOR_AUDIT_OUTPUT") || \
+            fail "the vendor audit counted no Sparkle file"
     else
         fail "scripts/12-verify-vendor-audit.sh missing"
     fi
@@ -1079,7 +1088,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked}"
 
 # Check 2: Security
 # ============================================================================
@@ -1202,7 +1211,9 @@ set -e
 apply_parallel_gate_result "$ARTIFACT_URL_RESULT_FILE"
 gate_unit_ran url-scan-gate "outcome=${PARALLEL_GATE_OUTCOME:-pass} mode=${YEN_ARTIFACT_URL_SCAN_GATE_MODE:-enforce}"
 apply_parallel_gate_result "$FINGERPRINT_RESULT_FILE"
-gate_unit_ran fingerprint-gate "outcome=${PARALLEL_GATE_OUTCOME:-pass} mode=${YEN_FINGERPRINT_GATE_MODE:-enforce}"
+FINGERPRINT_RECEIPT="outcome=${PARALLEL_GATE_OUTCOME:-pass} mode=${YEN_FINGERPRINT_GATE_MODE:-enforce}"
+[ "$PARALLEL_GATE_OUTCOME" = pass ] && FINGERPRINT_RECEIPT="$FINGERPRINT_RECEIPT $PARALLEL_GATE_MESSAGE"
+gate_unit_ran fingerprint-gate "$FINGERPRINT_RECEIPT"
 
 # ============================================================================
 # Check 7: Git State

@@ -82,6 +82,8 @@ fi
 require_finalize_source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 verify_bundle_required_resources "$BUILD_PATH" || exit 1
+# build-release.sh runs this audit too, but an app given with --app skips that.
+bash "$REPO_ROOT/scripts/12-verify-vendor-audit.sh" --app "$BUILD_PATH" || exit 1
 
 # Get version using shared utilities
 if [ ! -f "$VERSION_JSON" ]; then
