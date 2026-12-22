@@ -190,11 +190,14 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         open && appIsActive
     }
 
+    /// Replaced in tests: a test host is not always the active app.
+    var appIsActive: @MainActor () -> Bool = { NSApp.isActive }
+
     private func syncHostsShowing() {
         // In persistent mode `visible` describes the docked rails, which
         // carry their own sections; this one lives only in the floating panel.
         let panelOpen = visible && currentMode == .transient
-        hostsSection.setShowing(Self.transientPanelShowsHosts(open: panelOpen, appIsActive: NSApp.isActive))
+        hostsSection.setShowing(Self.transientPanelShowsHosts(open: panelOpen, appIsActive: appIsActive()))
     }
     private weak var fullscreenSidebarWindow: NSWindow?
     private weak var fullscreenSidebarGroup: NSWindowTabGroup?

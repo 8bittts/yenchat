@@ -1134,6 +1134,100 @@ struct TabSidebarBehaviorTests {
 		}
 	}
 
+	/// The Hosts section asks Tailscale and each Mac every 30 seconds while it
+	/// counts as showing, so a panel that left the screen must stop it, also
+	/// while the sidebar stays open logically.
+	@MainActor
+	@Test func hostsCountAsShowingOnlyWhileTheFloatingPanelIsOnScreen() async throws {
+		try await withIsolatedDockedSidebarPreferences {
+			let defaults = UserDefaults.standard
+			defaults.set(true, forKey: TabSidebarPreferences.enabledPreferenceKey)
+			defaults.set(
+				TabSidebarPresentationMode.transient.rawValue,
+				forKey: TabSidebarPreferences.presentationModePreferenceKey
+			)
+			SettingsController.shared.loadWorkspacePreferences()
+
+			let sidebar = TabSidebarController.shared
+			let hosts = sidebar.hostsSection
+			let panel = ReportedPanel()
+			var active = true
+			sidebar.appIsActive = { active }
+			sidebar.testingConfigureFloatingPanel(panel, visible: false)
+			let settingsWindow = NSWindow(
+				contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
+				styleMask: [.titled],
+				backing: .buffered,
+				defer: true
+			)
+			let terminalController = makeTerminalBackedController(title: "Hosts")
+			let replacementController = makeTerminalBackedController(title: "Replacement")
+			let terminalWindow = try #require(terminalController.window)
+			let replacementWindow = try #require(replacementController.window)
+			defer {
+				closeTerminalController(terminalController)
+				closeTerminalController(replacementController)
+				sidebar.testingResetState()
+				sidebar.appIsActive = { NSApp.isActive }
+			}
+			func report(onScreen: Bool) {
+				panel.onScreen = onScreen
+				NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: panel)
+			}
+			// Expanded, the section would start a real lookup.
+			#expect(!hosts.isExpanded)
+
+			// macOS reports the panel on screen some time after it is ordered in.
+			terminalWindow.orderFront(nil)
+			sidebar.toggle(in: terminalWindow)
+			#expect(panel.isVisible)
+			#expect(!hosts.isShowing)
+			report(onScreen: true)
+			#expect(hosts.isShowing)
+
+			sidebar.testingHandleWindowDidBecomeKey(terminalWindow)
+			sidebar.testingHandleWindowDidMiniaturize(terminalWindow)
+			#expect(sidebar.visible)
+			#expect(!hosts.isShowing)
+			sidebar.testingHandleWindowDidBecomeKey(terminalWindow)
+			#expect(hosts.isShowing)
+
+			sidebar.testingHandleWindowDidBecomeKey(settingsWindow)
+			#expect(sidebar.visible)
+			#expect(!hosts.isShowing)
+			sidebar.testingHandleWindowDidBecomeKey(terminalWindow)
+			#expect(hosts.isShowing)
+
+			terminalWindow.yenNativeFullscreenTransitionPhase = .entering
+			sidebar.testingHandleNativeFullscreenStateChange(terminalWindow)
+			#expect(!hosts.isShowing)
+			// The window the panel is over closes while the panel is hidden.
+			sidebar.testingHandleClosingWindow(terminalWindow, replacementWindow: replacementWindow)
+			#expect(hosts.isShowing)
+			terminalWindow.yenNativeFullscreenTransitionPhase = .none
+			sidebar.testingHandleNativeFullscreenStateChange(terminalWindow)
+
+			// Another Space, and back.
+			report(onScreen: false)
+			#expect(panel.isVisible)
+			#expect(!hosts.isShowing)
+			report(onScreen: true)
+			#expect(hosts.isShowing)
+
+			// Another app, and back.
+			active = false
+			sidebar.testingHandleWindowDidBecomeKey(terminalWindow)
+			#expect(!hosts.isShowing)
+			active = true
+			sidebar.testingHandleWindowDidBecomeKey(terminalWindow)
+			#expect(hosts.isShowing)
+
+			sidebar.toggle(in: terminalWindow)
+			#expect(!sidebar.visible)
+			#expect(!hosts.isShowing)
+		}
+	}
+
 	@MainActor
 	@Test func transientFloatingPanelHandsOffToReplacementTerminalOnClose() async {
 		await withIsolatedDockedSidebarPreferences {
@@ -1297,6 +1391,17 @@ struct TabSidebarBehaviorTests {
 	private func closeTerminalController(_ controller: TerminalController) {
 		controller.window?.close()
 		RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+	}
+
+	/// A sidebar panel that never reaches the screen and reports what a test sets.
+	private final class ReportedPanel: TabSidebarPanel {
+		var onScreen = false
+		private var orderedIn = false
+
+		override var isVisible: Bool { orderedIn }
+		override var occlusionState: NSWindow.OcclusionState { onScreen ? .visible : [] }
+		override func orderFront(_ sender: Any?) { orderedIn = true }
+		override func orderOut(_ sender: Any?) { orderedIn = false }
 	}
 
 	private final class FixedIntrinsicSizeView: NSView {
