@@ -1,4 +1,4 @@
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -13,226 +13,142 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/**
- * The AppleScript/workspace gate's trigger baseline.
- *
- * The gate decides whether to run scripts/manual/15-verify-applescript.sh. It
- * originally read only the working tree -- `git diff HEAD`, `git diff --cached`,
- * and untracked files -- so COMMITTING a change to a tripwire path disarmed the
- * tripwire meant to catch it. It then printed a checkmark and exited 0, and
- * because it emitted no receipt, the vendor VB-04 and release VF-01 evals scored
- * that skip as a pass.
- *
- * `zip-verify.md` mandates committing a vendor bump BEFORE starting /update-yen, so in
- * the documented order the gate could never fire for a vendor-introduced change.
- * Measured on 2c3a40580: the same TerminalViewContainer.swift edit triggered the
- * gate while dirty and reported "no changes detected" once committed.
- *
- * These tests drive the real script against a throwaway git repo, so they pin
- * the BEHAVIOR rather than the source text of the current implementation.
- */
+// The gate runs scripts/manual/15-verify-applescript.sh when a file that the
+// scripting support is built from changed since the last verified commit. A
+// commit of such a file must not hide the change. The real gate runs here in a
+// repository of its own, with a stand-in for the verifier, which opens an app.
 
 const repoRoot = join(import.meta.dir, "..");
 // Each case starts several shells; a loaded Mac needs more than 5 seconds.
 setDefaultTimeout(60_000);
-const TRIPWIRE =
+const GATE = "scripts/manual/16-verify-applescript-if-needed.sh";
+const VERIFIER = "scripts/manual/15-verify-applescript.sh";
+const CONTAINER =
 	"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalViewContainer.swift";
+const SCRIPTING =
+	"yen-app/inherited/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift";
+/** Of this file, only a line about scripting counts. */
+const PLIST = "yen-app/inherited/macos/YEN-Info.plist";
 
-/** Host files the dictionary and the scripting classes are built from. */
-const HOST_TRIPWIRES = [
-	"yen-app/inherited/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift",
-];
+test("each path that the gate watches is a tracked file or folder", () => {
+	const paths = [
+		...readFileSync(join(repoRoot, GATE), "utf8").matchAll(
+			/^ {4}"([\w./ +-]+)"$/gm,
+		),
+	].map((m) => m[1] ?? "");
+	expect(paths).toContain(PLIST);
+	expect(paths.length).toBeGreaterThan(5);
+	const tracked = (path: string) =>
+		spawnSync("git", ["ls-files", "--", path], { cwd: repoRoot }).stdout.length;
+	expect(paths.filter((path) => tracked(path) === 0)).toEqual([]);
+});
 
-function git(cwd: string, ...args: string[]) {
-	const r = spawnSync("git", args, { cwd, encoding: "utf8" });
-	if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
-	return r.stdout.trim();
-}
+describe("the gate of the AppleScript verifier", () => {
+	let dir = "";
+	afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-/** A minimal repo carrying the gate, its library, its units, and the tripwire. */
-function withFixture(run: (dir: string) => void) {
-	const dir = mkdtempSync(join(tmpdir(), "yen-applescript-gate-"));
-	try {
-		for (const d of [
-			"scripts/manual",
-			"scripts/lib/units",
-			join(TRIPWIRE, "..").replaceAll("\\", "/"),
-			"yen-terminal",
-		]) {
-			mkdirSync(join(dir, d), { recursive: true });
-		}
+	const put = (path: string, text: string) => {
+		mkdirSync(join(dir, path, ".."), { recursive: true });
+		writeFileSync(join(dir, path), text);
+	};
+	const git = (...args: string[]) => {
+		const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+		if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+		return r.stdout.trim();
+	};
+	const commit = () => {
+		git("add", "-A");
+		git("commit", "-qm", "fixture");
+		return git("rev-parse", "HEAD");
+	};
+	const stamp = (sha: string) =>
+		put("yen-terminal/.applescript-verified", `verified_commit=${sha}\n`);
+	const stamped = () =>
+		/verified_commit=(\w+)/.exec(
+			readFileSync(join(dir, "yen-terminal/.applescript-verified"), "utf8"),
+		)?.[1];
+	const gate = () => {
+		const r = spawnSync("/bin/bash", [join(dir, GATE)], {
+			cwd: dir,
+			encoding: "utf8",
+		});
+		return { out: r.stdout, status: r.status };
+	};
 
-		for (const f of [
-			"scripts/manual/16-verify-applescript-if-needed.sh",
+	/** A repository with the gate and what it watches; the result is its commit. */
+	function fixture(verifierExit = 0) {
+		dir = mkdtempSync(join(tmpdir(), "yen-applescript-gate-"));
+		for (const path of [
+			GATE,
 			"scripts/lib/gate-receipt.sh",
 			"scripts/lib/units/16-verify-applescript-if-needed.units",
-		]) {
-			writeFileSync(join(dir, f), readFileSync(join(repoRoot, f), "utf8"));
-		}
-
-		// Stub the real verifier: it launches an app bundle, which no test may do.
-		const stub = join(dir, "scripts/manual/15-verify-applescript.sh");
-		writeFileSync(stub, "#!/bin/bash\necho 'STUB_VERIFIER_RAN'\nexit 0\n");
-		spawnSync("chmod", ["+x", stub]);
-
-		// The other declared tripwire paths must exist and be tracked, or the
-		// gate's own path list is a dead letter.
-		for (const p of [
-			"yen-terminal/overlays/macos/YEN.sdef",
-			"yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift",
-			"scripts/04-verify-branding.sh",
-			"yen-app/YEN.xcodeproj/project.pbxproj",
-			"yen-app/inherited/macos/YEN-Info.plist",
-			...HOST_TRIPWIRES,
-		]) {
-			mkdirSync(join(dir, p, ".."), { recursive: true });
-			writeFileSync(join(dir, p), "placeholder\n");
-		}
-		writeFileSync(join(dir, TRIPWIRE), "let original = 1\n");
-
-		git(dir, "init", "-q");
-		git(dir, "config", "user.email", "t@example.com");
-		git(dir, "config", "user.name", "t");
-		git(dir, "add", "-A");
-		git(dir, "commit", "-q", "-m", "base");
-
-		run(dir);
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
+		])
+			put(path, readFileSync(join(repoRoot, path), "utf8"));
+		put(VERIFIER, `echo VERIFIER_RAN\nexit ${verifierExit}\n`);
+		chmodSync(join(dir, VERIFIER), 0o755);
+		for (const path of [CONTAINER, SCRIPTING, PLIST]) put(path, "original\n");
+		git("init", "-q");
+		git("config", "user.email", "t@example.com");
+		git("config", "user.name", "t");
+		return commit();
 	}
-}
 
-function runGate(dir: string) {
-	return spawnSync(
-		"bash",
-		[join(dir, "scripts/manual/16-verify-applescript-if-needed.sh")],
-		{ cwd: dir, encoding: "utf8" },
-	);
-}
+	test("a committed change is verified once", () => {
+		stamp(fixture());
+		put(CONTAINER, "changed\n");
+		const head = commit();
+		const first = gate();
+		expect(first.out).toContain("VERIFIER_RAN");
+		expect(first.out).toContain(CONTAINER);
+		expect(first.status).toBe(0);
+		expect(stamped()).toBe(head);
 
-function stamp(dir: string, sha: string) {
-	writeFileSync(
-		join(dir, "yen-terminal/.applescript-verified"),
-		`verified_commit=${sha}\n`,
-	);
-}
-
-describe("AppleScript gate trigger baseline", () => {
-	test.each(HOST_TRIPWIRES)(
-		"a changed scripting source of the host triggers verification: %s",
-		(path) => {
-			withFixture((dir) => {
-				stamp(dir, git(dir, "rev-parse", "HEAD"));
-				writeFileSync(join(dir, path), "// changed\n");
-				const result = runGate(dir);
-				expect(result.stdout).toContain("STUB_VERIFIER_RAN");
-				expect(result.status).toBe(0);
-			});
-		},
-	);
-
-	test("a COMMITTED change to a tripwire path still triggers the verifier", () => {
-		withFixture((dir) => {
-			const base = git(dir, "rev-parse", "HEAD");
-			stamp(dir, base);
-
-			// Edit and COMMIT -- the exact move that used to disarm the gate.
-			writeFileSync(join(dir, TRIPWIRE), "let changed = 2\n");
-			git(dir, "add", "-A");
-			git(dir, "commit", "-q", "-m", "change tripwire");
-
-			const r = runGate(dir);
-			expect(r.stdout).toContain("STUB_VERIFIER_RAN");
-			expect(r.stdout).toContain(TRIPWIRE);
-			expect(r.status).toBe(0);
-		});
+		const second = gate();
+		expect(second.out).not.toContain("VERIFIER_RAN");
+		expect(second.out).toContain("SKIP|verifier|");
+		expect(second.out).toContain(
+			"RECEIPT gate=16-verify-applescript-if-needed ran=1 skipped=1 declared=2 result=PASS",
+		);
+		expect(second.status).toBe(0);
 	});
 
-	test("a missing verified stamp runs the verifier instead of reporting clean", () => {
-		withFixture((dir) => {
-			// No stamp is written: the committed range cannot be examined at all.
-			// An unexamined gate is not a clean one.
-			const r = runGate(dir);
-			expect(r.stdout).toContain("STUB_VERIFIER_RAN");
-			expect(r.status).toBe(0);
-		});
+	test("a change that no commit holds is verified, and stays unstamped", () => {
+		const base = fixture();
+		stamp(base);
+		put(SCRIPTING, "changed\n");
+		const { out, status } = gate();
+		expect(out).toContain("VERIFIER_RAN");
+		expect(out).toContain("Stamp not advanced");
+		expect(status).toBe(0);
+		expect(stamped()).toBe(base);
 	});
 
-	test("a stamp naming an unresolvable commit fails closed", () => {
-		withFixture((dir) => {
-			stamp(dir, "0".repeat(40));
-			const r = runGate(dir);
-			expect(r.stdout).toContain("STUB_VERIFIER_RAN");
-			expect(r.status).toBe(0);
-		});
+	test("in a file with other content, only a line about scripting counts", () => {
+		stamp(fixture());
+		put(PLIST, "original\n<key>SUFeedURL</key>\n");
+		commit();
+		expect(gate().out).toContain("SKIP|verifier|");
+		put(PLIST, "original\n<key>OSAScriptingDefinition</key> YEN.sdef\n");
+		commit();
+		expect(gate().out).toContain("VERIFIER_RAN");
 	});
 
-	test("a genuinely unchanged tree skips, and SAYS it skipped in the receipt", () => {
-		withFixture((dir) => {
-			stamp(dir, git(dir, "rev-parse", "HEAD"));
-			const r = runGate(dir);
-
-			expect(r.stdout).not.toContain("STUB_VERIFIER_RAN");
-			// The whole point: a skip must be distinguishable from a pass by a
-			// POSITIVE field, not by the absence of an error.
-			expect(r.stdout).toContain("SKIP|verifier|");
-			expect(r.stdout).toMatch(
-				/RECEIPT gate=16-verify-applescript-if-needed ran=1 skipped=1 declared=2 result=PASS/,
-			);
-			expect(r.status).toBe(0);
-		});
+	test("without a stamp of a known commit it verifies", () => {
+		fixture();
+		expect(gate().out).toContain("VERIFIER_RAN");
+		stamp("0".repeat(40));
+		expect(gate().out).toContain("VERIFIER_RAN");
 	});
 
-	test("a passing run on a clean tree advances the stamp to HEAD", () => {
-		withFixture((dir) => {
-			const base = git(dir, "rev-parse", "HEAD");
-			stamp(dir, base);
-			writeFileSync(join(dir, TRIPWIRE), "let changed = 4\n");
-			git(dir, "add", "-A");
-			git(dir, "commit", "-q", "-m", "change tripwire");
-			const head = git(dir, "rev-parse", "HEAD");
-
-			expect(runGate(dir).stdout).toContain("STUB_VERIFIER_RAN");
-			const written = readFileSync(
-				join(dir, "yen-terminal/.applescript-verified"),
-				"utf8",
-			);
-			expect(written).toContain(`verified_commit=${head}`);
-
-			// Re-running now skips, because the range it covers is empty.
-			expect(runGate(dir).stdout).toContain("SKIP|verifier|");
-		});
-	});
-
-	test("a dirty verification does NOT advance the stamp", () => {
-		withFixture((dir) => {
-			const base = git(dir, "rev-parse", "HEAD");
-			stamp(dir, base);
-			writeFileSync(join(dir, TRIPWIRE), "let dirty = 5\n");
-
-			const r = runGate(dir);
-			expect(r.stdout).toContain("STUB_VERIFIER_RAN");
-			expect(r.stdout).toContain("Stamp not advanced");
-			// Stamping HEAD here would claim coverage for content no commit holds.
-			expect(
-				readFileSync(join(dir, "yen-terminal/.applescript-verified"), "utf8"),
-			).toContain(`verified_commit=${base}`);
-		});
-	});
-
-	test("a failing verifier fails the gate", () => {
-		withFixture((dir) => {
-			stamp(dir, git(dir, "rev-parse", "HEAD"));
-			writeFileSync(
-				join(dir, "scripts/manual/15-verify-applescript.sh"),
-				"#!/bin/bash\necho 'STUB_VERIFIER_RAN'\nexit 3\n",
-			);
-			writeFileSync(join(dir, TRIPWIRE), "let dirty = 6\n");
-
-			const r = runGate(dir);
-			expect(r.status).toBe(3);
-			expect(r.stdout).toContain("result=FAIL");
-		});
+	test("a failed verification fails the gate and stamps nothing", () => {
+		const base = fixture(3);
+		stamp(base);
+		put(CONTAINER, "changed\n");
+		commit();
+		const { out, status } = gate();
+		expect(out).toContain("result=FAIL");
+		expect(status).toBe(3);
+		expect(stamped()).toBe(base);
 	});
 });
 
@@ -246,7 +162,6 @@ describe("AppleScript gate trigger baseline", () => {
  * of its own and an app whose executable name no running process has.
  */
 describe("the AppleScript verifier leaves the user's settings as they were", () => {
-	const VERIFIER = "scripts/manual/15-verify-applescript.sh";
 	const EXECUTABLE = `yen-stand-in-${process.pid}`;
 	const COPY = "com.yenchat.yenverify";
 	/** The 2 files of the user's YEN, then the one of a verify copy. */
