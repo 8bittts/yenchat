@@ -34,6 +34,7 @@ beforeAll(() => {
 	expect(r.status, r.out).toBe(0);
 });
 
+const DATE = /"releaseDate": "[^"]*"/;
 const FEED = `${OUT}/appcast.xml`;
 function changed<T>(
 	path: string,
@@ -60,7 +61,7 @@ function run(command: string[]) {
 const judge = () =>
 	run([
 		process.execPath,
-		join(repoRoot, "scripts/release/check-feed.ts"),
+		at("scripts/release/check-feed.ts"),
 		at(OUT),
 		at(APP),
 	]);
@@ -135,6 +136,73 @@ const WRONG: [string, (feed: string) => string, string][] = [
 		(f) => f.replace(/deltaFrom="\d+"/, 'deltaFrom="8888"'),
 		"is not from build 8888",
 	],
+	[
+		"the image in a processing instruction",
+		(f) => f.replace(/<enclosure[^>]*?\/>/, (e) => `<?x ${e} ?>`),
+		"in its place",
+	],
+	[
+		"the image outside the item",
+		(f) => {
+			const image = /<enclosure[^>]*?\/>/.exec(f)?.[0] ?? "";
+			return f.replace(image, "").replace("<item>", `${image}<item>`);
+		},
+		"in its place",
+	],
+	[
+		"the image inside the deltas",
+		(f) => {
+			const image = /<enclosure[^>]*?\/>/.exec(f)?.[0] ?? "";
+			return f
+				.replace(image, "")
+				.replace("</sparkle:deltas>", `${image}</sparkle:deltas>`);
+		},
+		"in its place",
+	],
+	[
+		"a delta outside the deltas",
+		(f) => f.replace(/<sparkle:deltas[^>]*>|<\/sparkle:deltas>/g, ""),
+		"in its place",
+	],
+	[
+		"a delta twice",
+		(f) =>
+			f.replace(
+				/(<sparkle:deltas[^>]*>)(<enclosure[^>]*?\/>)/,
+				(_, open, e) => `${open}${e}${e}`,
+			),
+		"more than once",
+	],
+	[
+		"the version outside the item",
+		(f) => {
+			const v = "<sparkle:version>9001</sparkle:version>";
+			return f.replace(v, "").replace("<item>", `${v}<item>`);
+		},
+		"in its place",
+	],
+	[
+		"the minimum system in the title",
+		(f) => {
+			const v = /<sparkle:minimumSystemVersion>.*?<\/[^>]*>/.exec(f)?.[0] ?? "";
+			return f.replace(v, "").replace("</title>", `${v}</title>`);
+		},
+		"in its place",
+	],
+	[
+		"the item outside the channel",
+		(f) =>
+			f
+				.replace("<item>", "</channel><item>")
+				.replace("</item>", "</item><channel>")
+				.replace(/<channel>\s*<\/channel>/, ""),
+		"in its place",
+	],
+	[
+		"another address for the namespace",
+		(f) => f.replaceAll("xml-namespaces/sparkle", "xml-namespaces/other"),
+		"in its place",
+	],
 	["a cut end", (f) => f.slice(0, f.indexOf("</channel>")), "is no whole XML"],
 	[
 		"a second item",
@@ -178,7 +246,11 @@ describe("the judge of a feed", () => {
 			"example.test/8bittts",
 			"another address",
 		],
-		["date", /"releaseDate": "[^"]*"/, '"releaseDate": ""', "no release date"],
+		["date", DATE, '"releaseDate": ""', "no release date"],
+		["day", DATE, '"releaseDate": "2026-99-99"', "no release date"],
+		["list", DATE, '"releaseDate": ["2026-12-21"]', "no release date"],
+		["future", DATE, '"releaseDate": "2199-01-01"', "is not from"],
+		["past", DATE, '"releaseDate": "2020-01-01"', "is not from"],
 	] as const)(
 		"refuses a signed version.json with another %s",
 		(_, from, to, reason) => {

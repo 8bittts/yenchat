@@ -99,8 +99,8 @@ exit 0`,
 		"bin/curl",
 		`echo "curl $*" >> '${at("calls")}'
 case "$*" in
-	*http_code*) printf 200 ;;
-	*-sIL*) echo "content-length: $(stat -f%z "$(find '${at("tmp")}' -name "$(basename "$2")" | head -1)")" ;;
+	*http_code*) for url; do :; done; [ -f '${at("github/assets")}'/"$(basename "$url")" ] && printf 200 || printf 404 ;;
+	*-sIL*) echo "content-length: $(stat -f%z '${at("github/assets")}'/"$(basename "$2")")" ;;
 esac`,
 	);
 	tool("bin/xcrun", "echo history");
@@ -161,7 +161,10 @@ export function makeRelease() {
 	const git = (...args: string[]) =>
 		spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout.trim();
 	git("init", "-q");
-	git("add", "package.json");
+	// The commit of the pack record holds an older version, so this release is an
+	// ordinary one; candidate() makes it the release of the pack.
+	put("public/stable/version.json", '{ "version": "9.000" }\n');
+	git("add", "package.json", "public/stable/version.json");
 	git("commit", "-qm", "fixture");
 	commit = git("rev-parse", "HEAD");
 	putTools();
@@ -219,12 +222,29 @@ console.log(\`RAN|guest-rehearsal|runs=5 archive=\${createHash("sha256").update(
 		put(`public/stable/${name}`, `live ${name}\n`);
 }
 
+/** The pack record names a commit that holds the version of this release. */
+export function candidate() {
+	const git = (...args: string[]) =>
+		spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout.trim();
+	git("commit", "-qam", "version");
+	const pack = "rebuild/build/candidate/pack.json";
+	const record = JSON.parse(readFileSync(at(pack), "utf8"));
+	put(pack, JSON.stringify({ ...record, commit: git("rev-parse", "HEAD") }));
+}
+
+/** Gate 05 with only its judge of the release files, and its receipts. */
+export const GATE_05 = `while [ $# -gt 1 ]; do [ "$1" = --app ] && app="$2"; [ "$1" = --release-dir ] && d="$2"; shift; done
+feed=$(bun "$(dirname "$0")/release/check-feed.ts" "$d" "$app") || { echo "$feed"; exit 1; }
+echo "RAN|consistency|download_links+appcast_xml checked=2 feed_files=\${feed##*files=}"
+echo "RECEIPT gate=05-detect-failures ran=7 skipped=0 declared=7 result=PASS"`;
+
 export const environment = (extra: Record<string, string> = {}) => ({
 	...process.env,
 	HOME: at("home"),
 	TMPDIR: `${root}/tmp/`,
 	PATH: `${at("bin")}:${dirname(process.execPath)}:${process.env.PATH}`,
 	YEN_ZIP_NOTIFY: "off",
+	YEN_RELEASE_URL_VERIFY_ATTEMPTS: "1",
 	...extra,
 });
 export const finalize = (...args: string[]) => finalizeWith({}, ...args);

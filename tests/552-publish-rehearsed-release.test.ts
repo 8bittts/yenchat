@@ -10,6 +10,7 @@ import {
 	setDefaultTimeout,
 	test,
 } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
 	cpSync,
 	mkdirSync,
@@ -22,12 +23,14 @@ import {
 	APP,
 	at,
 	calls,
+	candidate,
 	commit,
 	contents,
 	DELTA,
 	finalize,
 	finalizeAlone,
 	finalizeAloneWith,
+	GATE_05,
 	makeRelease,
 	OUT,
 	put,
@@ -43,19 +46,26 @@ beforeEach(() => {
 	makeRelease();
 	const r = finalize("--no-upload", at(OUT));
 	expect(r.status, r.out).toBe(0);
-	tool(GATE, `echo "gate $*" >> '${at("calls")}'`);
+	tool(GATE, `echo "gate $*" >> '${at("calls")}'\n${GATE_05}`);
 	put("calls", "");
 	for (const name of ["sign_update", "generate_appcast"])
 		tool(`tools/sparkle/bin/${name}`, `echo "${name}" >> '${at("calls")}'`);
 });
 
-/** The gate judges the files as it does in a release, and nothing else. */
-const judgesTheFeed = () =>
-	tool(
-		GATE,
-		`while [ $# -gt 1 ]; do [ "$1" = --app ] && app="$2"; [ "$1" = --release-dir ] && d="$2"; shift; done
-exec bun '${at("scripts/release/check-feed.ts")}' "$d" "$app"`,
+/** `gh` that also does `body` when it uploads the file whose name ends so. */
+function whenUploaded(end: string, body: string) {
+	const gh = readFileSync(at("bin/gh"), "utf8");
+	const stored = 'cp "$4" "$G/assets/" ;;';
+	expect(gh).toContain(stored);
+	put(
+		"bin/gh",
+		gh.replace(
+			stored,
+			`case "$4" in *${end}) ${body} ;; *) cp "$4" "$G/assets/" ;; esac ;;`,
+		),
+		0o755,
 	);
+}
 
 /** The run fails for the reason, uploads nothing and leaves the live files. */
 function refuses(reason: string, ...args: string[]) {
@@ -123,13 +133,11 @@ describe("finalize-build.sh --publish", () => {
 		["a delta that the feed does not name", "YEN9001-8000.delta"],
 		["the image of another version", "yen-8000.dmg"],
 	])("publishes no folder with %s", (_, name) => {
-		judgesTheFeed();
 		put(`${OUT}/${name}`, "x\n");
 		refuses(`${name} is no file of this release`, "--publish", at(OUT));
 	});
 
 	test("publishes no folder with a folder or a link in it", () => {
-		judgesTheFeed();
 		mkdirSync(at(`${OUT}/more`));
 		refuses("more is no file of this release", "--publish", at(OUT));
 		rmSync(at(`${OUT}/more`), { recursive: true });
@@ -139,23 +147,34 @@ describe("finalize-build.sh --publish", () => {
 	});
 
 	test("publishes no file that changed after the judge read it", () => {
-		const change = 'echo x >> "$d/yen-9001.dmg"';
-		tool(
-			GATE,
-			`while [ $# -gt 1 ]; do [ "$1" = --release-dir ] && d="$2"; shift; done\n${change}`,
-		);
+		tool(GATE, `${GATE_05}\necho x >> "$d/yen-9001.dmg"`);
 		refuses("not the ones that were judged", "--publish", at(OUT));
 	});
 
+	test.each([
+		["prints nothing", ""],
+		["reached no result", GATE_05.replace(/\n.*result=PASS"/, "")],
+		["did not judge the feed", GATE_05.replace("feed_files=", "none=")],
+	])("publishes nothing when the gate exits 0 and %s", (_, body) => {
+		tool(GATE, body);
+		refuses("left no receipt", "--publish", at(OUT));
+	});
+
+	test("keeps a file that joins the copy out of public/stable", () => {
+		whenUploaded(
+			".delta",
+			'cp "$4" "$G/assets/"; echo x > "$(dirname "$4")/notes.txt"',
+		);
+		const r = finalize("--publish", at(OUT));
+		expect(r.status, r.out).toBe(0);
+		expect(contents("public/stable")).toEqual(contents(OUT));
+		expect(r.out).toContain("uploaded=yes files=6 ");
+	});
+
 	test("stops when a file changes between 2 uploads", () => {
-		const gh = readFileSync(at("bin/gh"), "utf8");
-		put(
-			"bin/gh",
-			gh.replace(
-				'cp "$4" "$G/assets/" ;;',
-				'cp "$4" "$G/assets/"; echo x >> "$(dirname "$4")/version.json" ;;',
-			),
-			0o755,
+		whenUploaded(
+			".dmg",
+			'cp "$4" "$G/assets/"; echo x >> "$(dirname "$4")/version.json"',
 		);
 		const live = contents("public/stable");
 		const r = finalize("--publish", at(OUT));
@@ -224,7 +243,134 @@ describe("a version that GitHub holds already", () => {
 	});
 });
 
+describe("what GitHub holds after the last upload", () => {
+	/** The run fails, says no upload is done and leaves the live files. */
+	function fails(reason: string) {
+		const live = contents("public/stable");
+		const r = finalize("--publish", at(OUT));
+		expect(r.out).toContain(reason);
+		expect(r.out).not.toContain("uploaded=yes");
+		expect(r.status).toBe(1);
+		expect(contents("public/stable")).toEqual(live);
+		return r.out;
+	}
+
+	test("must be the judged image, checksum and deltas", () => {
+		for (const end of ["yen-9001.dmg", "yen-9001.dmg.sha256", DELTA]) {
+			rmSync(at("github"), { recursive: true, force: true });
+			whenUploaded(end, 'tr a-z A-Z < "$4" > "$G/assets/$(basename "$4")"');
+			const out = fails(`holds another ${end}`);
+			expect(out).toContain("gh release delete-asset v9.001");
+			whenRestored();
+		}
+	});
+
+	test("must hold the image and its checksum", () => {
+		for (const end of ["yen-9001.dmg", "yen-9001.dmg.sha256"]) {
+			rmSync(at("github"), { recursive: true, force: true });
+			whenUploaded(end, ":");
+			const out = fails(`holds no ${end}`);
+			if (end === "yen-9001.dmg")
+				expect(out).not.toContain("is already public");
+			whenRestored();
+		}
+	});
+
+	test("must have its tag on the built commit", () => {
+		const gh = readFileSync(at("bin/gh"), "utf8");
+		put(
+			"bin/gh",
+			gh.replace(
+				`echo '${commit}' > "$G/tag"`,
+				`echo ${"1".repeat(40)} > "$G/tag"`,
+			),
+			0o755,
+		);
+		fails("the tag v9.001 is on commit 1111111");
+	});
+
+	test("may lack a delta, and the run says so", () => {
+		whenUploaded(DELTA, ":");
+		const r = finalize("--publish", at(OUT));
+		expect(r.status, r.out).toBe(0);
+		expect(r.out).toContain(`WARNING: GitHub holds no ${DELTA}`);
+		expect(r.out).not.toContain(`Uploaded: ${DELTA}`);
+	});
+
+	/** The `gh` of the fixture again. */
+	let gh = "";
+	beforeEach(() => {
+		gh = readFileSync(at("bin/gh"), "utf8");
+	});
+	const whenRestored = () => put("bin/gh", gh, 0o755);
+});
+
+describe("the version of the candidate pack", () => {
+	const PACK = "rebuild/build/candidate/pack.json";
+	beforeEach(candidate);
+
+	test("is not published by a run that makes its files", () => {
+		for (const args of [[], ["--app", at(APP), "--commit", commit]]) {
+			const live = contents("public/stable");
+			// Without --app the run takes the host build.
+			cpSync(at(APP), at("host/dd/Build/Products/ReleaseLocal/YEN.app"), {
+				recursive: true,
+			});
+			const git = ["-C", at("."), "reset", "-q", "--soft", commit];
+			expect(spawnSync("git", git).status).toBe(0);
+			const r = finalizeAloneWith({ YEN_HOST_WORK: at("host") }, ...args);
+			expect(r.out).toContain("v9.001 is the candidate");
+			expect(r.out).toContain("--no-upload <folder>");
+			expect(r.out).toContain("--publish <folder>");
+			expect(r.out).not.toContain("Computing checksum");
+			expect(r.status).toBe(1);
+			expect(calls()).not.toMatch(/^(release|sign_update)/m);
+			expect(contents("public/stable")).toEqual(live);
+		}
+	});
+
+	test("needs the rehearsals at the host build path too", () => {
+		put("scripts/rebuild/125-guest-rehearsal.ts", "process.exit(1);\n");
+		const host = "host/dd/Build/Products/ReleaseLocal/YEN.app";
+		cpSync(at(APP), at(host), { recursive: true });
+		const r = finalizeAloneWith(
+			{ YEN_HOST_WORK: at("host") },
+			"--app",
+			at(host),
+			"--commit",
+			commit,
+			"--publish",
+			at(OUT),
+		);
+		expect(r.out).toContain("no guest rehearsal");
+		expect(r.status).toBe(1);
+		expect(calls()).not.toMatch(/^release (create|upload)/m);
+	});
+
+	test("is published with its rehearsals", () => {
+		const r = finalize("--publish", at(OUT));
+		expect(r.status, r.out).toBe(0);
+	});
+
+	test.each([
+		["unreadable", "{"],
+		["without a commit", "{}"],
+		["of an unknown commit", JSON.stringify({ commit: "1".repeat(40) })],
+	])(
+		"stays unknown with a record that is %s, which stops the run",
+		(_, text) => {
+			put(PACK, text);
+			refuses(
+				"does not say which version is the candidate",
+				"--publish",
+				at(OUT),
+			);
+		},
+	);
+});
+
 describe("the guest rehearsals", () => {
+	beforeEach(candidate);
 	const RECORDS = "scripts/rebuild/125-guest-rehearsal.ts";
 
 	test.each([
@@ -239,19 +385,11 @@ describe("the guest rehearsals", () => {
 		refuses("no guest rehearsal", "--publish", at(OUT));
 	});
 
-	test("the host build of an ordinary release needs none", () => {
+	test("an ordinary release, of another version than the pack's, needs none", () => {
 		put(RECORDS, "process.exit(1);\n");
-		const host = "host/dd/Build/Products/ReleaseLocal/YEN.app";
-		cpSync(at(APP), at(host), { recursive: true });
-		const r = finalizeAloneWith(
-			{ YEN_HOST_WORK: at("host") },
-			"--app",
-			at(host),
-			"--commit",
-			commit,
-			"--publish",
-			at(OUT),
-		);
+		const pack = "rebuild/build/candidate/pack.json";
+		put(pack, JSON.stringify({ commit }));
+		const r = finalize("--publish", at(OUT));
 		expect(r.status, r.out).toBe(0);
 	});
 });

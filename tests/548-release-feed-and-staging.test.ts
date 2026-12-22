@@ -11,6 +11,7 @@ import {
 	test,
 } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
 import {
 	chmodSync,
 	cpSync,
@@ -179,10 +180,29 @@ describe("the release commit", () => {
 		expect(r.status, r.stderr).toBe(0);
 		return r.stdout.trim().split("\n");
 	};
+	const key = generateKeyPairSync("ed25519");
+	const signVersion = () =>
+		put(
+			"public/stable/version.sig",
+			`${sign(null, readFileSync(at("public/stable/version.json")), key.privateKey).toString("base64")}\n`,
+		);
 	const releaseFiles = () => {
-		for (const name of ["version.sig", "yen-9001.dmg.sha256"])
-			put(`public/stable/${name}`, "x\n");
-		put("public/stable/appcast.xml", "yen-9001.dmg\n");
+		const update = key.publicKey
+			.export({ type: "spki", format: "der" })
+			.subarray(-32)
+			.toString("base64");
+		put(
+			"yen-app/inherited/macos/YEN-Info.plist",
+			`<?xml version="1.0"?><plist version="1.0"><dict><key>SUPublicEDKey</key><string>${update}</string></dict></plist>\n`,
+		);
+		put("public/stable/yen-9001.dmg", "image\n");
+		put("public/stable/YEN9001-9000.delta", "delta");
+		signVersion();
+		put("public/stable/yen-9001.dmg.sha256", "x\n");
+		put(
+			"public/stable/appcast.xml",
+			'<enclosure\n  url="https://example.test/yen-9001.dmg"\n  length="6" />\n<enclosure url="https://example.test/YEN9001-9000.delta" length="5" />\n',
+		);
 		published("x");
 	};
 	/** GitHub serves this text as the checksum of the image. */
@@ -237,6 +257,26 @@ describe("the release commit", () => {
 		rmSync(at("public/stable/yen-9001.dmg.sha256"));
 		expect(run("scripts/07-stage-release.sh").status).toBe(1);
 		expect(git("diff", "--cached", "--name-only")).toEqual([""]);
+	});
+
+	test("is not staged with a signature of another version file, or another length in the feed", () => {
+		const wrong: [string, string, string, string][] = [
+			["version.json", "Short line", "Other line", "version.sig"],
+			["appcast.xml", 'length="6"', 'length="7"', "yen-9001.dmg"],
+			["appcast.xml", 'length="5"', 'length="9"', "YEN9001-9000.delta"],
+			["appcast.xml", "enclosure", "other", "names no file"],
+		];
+		for (const [name, from, to, reason] of wrong) {
+			releaseFiles();
+			const path = `public/stable/${name}`;
+			const text = readFileSync(at(path), "utf8");
+			put(path, text.replaceAll(from, to));
+			const r = run("scripts/07-stage-release.sh");
+			expect(r.out).toContain(reason);
+			expect(r.status, reason).toBe(1);
+			expect(git("diff", "--cached", "--name-only")).toEqual([""]);
+			put(path, text);
+		}
 	});
 
 	test("needs no version file that an earlier commit holds", () => {

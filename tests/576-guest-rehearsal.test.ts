@@ -60,7 +60,7 @@ const SHA = "a".repeat(64);
 const INPUTS: Inputs = {
 	version: "2.000",
 	archive: { name: "yen-2000.dmg", sha256: SHA },
-	deltas: ["1313", "1312"],
+	deltas: { "1312": "c".repeat(64), "1313": "d".repeat(64) },
 	tools: { sha256: SHA, feed_bytes: 100 },
 };
 const RUNS = Object.keys(REHEARSALS);
@@ -382,6 +382,20 @@ describe("the judge", () => {
 		expect(checkFindings(root, "b".repeat(64))).toEqual(
 			RUNS.map((r) => `${r}: the record is of another archive; run again`),
 		);
+		// A release folder also has its deltas compared, in any order.
+		const { "1312": first = "", "1313": second = "" } = INPUTS.deltas;
+		const folder = (deltas: Record<string, string>) =>
+			checkFindings(root, SHA, deltas);
+		expect(folder({ "1313": second, "1312": first })).toEqual([]);
+		for (const other of [
+			{},
+			{ "1313": second },
+			{ "1312": first, "1313": "e".repeat(64) },
+			{ ...INPUTS.deltas, "1311": first },
+		])
+			expect(folder(other)).toEqual(
+				RUNS.map((r) => `${r}: the record is of other deltas; run again`),
+			);
 	});
 });
 

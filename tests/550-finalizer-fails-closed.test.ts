@@ -19,6 +19,7 @@ import {
 	DELTA,
 	environment,
 	finalize,
+	GATE_05,
 	GENERATOR,
 	makeRelease,
 	OUT,
@@ -189,6 +190,11 @@ describe("a script that does not parse stops the run", () => {
 	});
 });
 
+test("a judge of the feed that does nothing stops the run", () => {
+	put("scripts/release/check-feed.ts", "");
+	stops("left no receipt");
+});
+
 describe("a phase that returns early", () => {
 	test.each([
 		["05-metadata.sh", "ERROR: Appcast generation failed"],
@@ -215,7 +221,7 @@ describe("a stop while the live files are replaced", () => {
 		tool(
 			`bin/${name}`,
 			`case "$*" in
-	*/stable\\ *|*/stable) echo x >> '${at("count")}'; [ "$(wc -l < '${at("count")}')" -eq ${n} ] && { ${body}; } ;;
+	*/stable\\ *|*/stable|*/stable.*/new/) echo x >> '${at("count")}'; [ "$(wc -l < '${at("count")}')" -eq ${n} ] && { ${body}; } ;;
 esac
 exec /bin/${name} "$@"`,
 		);
@@ -236,7 +242,7 @@ exec /bin/${name} "$@"`,
 			// The files are kept, and the message names the run that ends the release.
 			const kept = /--publish (\S+)/.exec(r.out)?.[1] ?? "";
 			rmSync(at(`bin/${name}`));
-			tool("scripts/05-detect-failures.sh", "exit 0");
+			tool("scripts/05-detect-failures.sh", GATE_05);
 			const again = finalize("--publish", kept);
 			expect(again.status, again.out).toBe(0);
 			expect(Object.keys(contents("public/stable"))).toContain(DELTA);
