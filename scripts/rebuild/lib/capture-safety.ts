@@ -1,8 +1,7 @@
 // Checks the runtime capture harness makes before it acts on anything outside
 // its own process (`_docs/16-rebuild.md` → Captures): the work folder, the
-// copy's preference domain, which process a path tell reaches, whether a
-// recorded pid is still the process it recorded, and whether a process
-// belongs to this run.
+// copy's preference domain, which process a dictionary question reaches, and
+// whether a recorded pid is still the process it recorded.
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync } from "node:fs";
@@ -132,32 +131,6 @@ export function stopRecorded(
 		}
 	}
 	return signaled;
-}
-
-/**
- * The pid's arguments and environment as `ps` shows them, or null when it
- * does not run. macOS shows no environment for a platform binary, so such a
- * process never proves anything.
- */
-export function readEnvironment(pid: number): string | null {
-	const r = spawnSync("ps", ["eww", "-o", "command=", "-p", String(pid)], {
-		encoding: "utf8",
-	});
-	const text = r.status === 0 ? r.stdout.trim() : "";
-	return text.length > 0 ? text : null;
-}
-
-/**
- * Whether a process belongs to this run: its environment holds this run's
- * fixture home as CFFIXED_USER_HOME. An unreadable environment is not proof.
- */
-export function ownedByEnvironment(
-	environment: string | null,
-	homes: string[],
-): boolean {
-	if (!environment) return false;
-	const tokens = new Set(environment.split(/\s+/));
-	return homes.some((home) => tokens.has(`CFFIXED_USER_HOME=${home}`));
 }
 
 /** The verify copy's preference domain, the only one the capture writes. */

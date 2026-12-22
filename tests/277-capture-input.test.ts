@@ -1,15 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
-import type { CandidateIdentity } from "../scripts/rebuild/lib/candidate-builds";
-import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import {
 	assertVerifyCopy,
 	guardedOpen,
-	unpackSignedTar,
 	VERIFY_IDENTIFIER,
 } from "../scripts/rebuild/lib/capture-input";
 
@@ -85,91 +80,6 @@ describe("the capture launches only a verify copy", () => {
 	});
 });
 
-describe("the signed tar is the copy the receipt names", () => {
-	function tarOf(app: string, dir: string): string {
-		const tar = join(dir, "YEN-signed.tar");
-		const r = spawnSync("/usr/bin/tar", [
-			"-cf",
-			tar,
-			"-C",
-			join(app, ".."),
-			"YEN.app",
-		]);
-		expect(r.status).toBe(0);
-		return tar;
-	}
-	function build(
-		app: string,
-		tar: string,
-		over: Partial<CandidateIdentity> = {},
-	): CandidateIdentity {
-		return {
-			tar_sha256: sha256(readFileSync(tar)),
-			manifest_sha256: sha256(canonicalJson(bundleManifest(app))),
-			executable_sha256: "",
-			commit: "abc1234ffffffffffffffffffffffffffffffff",
-			host_inputs: { files: 3, sha256: "sha256:aa" },
-			info_commit: "abc1234",
-			...over,
-		};
-	}
-	const inputs = { files: 3, sha256: "sha256:aa" };
-
-	test("a matching tar unpacks and names its digests and commit", () => {
-		const dir = scratch();
-		const app = fixtureApp(join(dir, "src"), "com.yenchat.yen", "yen");
-		const tar = tarOf(app, dir);
-		const b = build(app, tar);
-		const out = unpackSignedTar(tar, join(dir, "work"), b, inputs);
-		expect(
-			readFileSync(join(out.app, "Contents/Info.plist"), "utf8"),
-		).toContain("abc1234");
-		expect(out.source).toEqual({
-			kind: "signed-tar",
-			manifest_sha256: b.manifest_sha256,
-			tar_sha256: b.tar_sha256,
-			yen_commit: "abc1234",
-		});
-	});
-
-	test("another tar, other host inputs, another bundle or another commit is refused", () => {
-		const dir = scratch();
-		const app = fixtureApp(join(dir, "src"), "com.yenchat.yen", "yen");
-		const tar = tarOf(app, dir);
-		const work = join(dir, "work");
-		expect(() =>
-			unpackSignedTar(
-				tar,
-				work,
-				build(app, tar, { tar_sha256: "0".repeat(64) }),
-				inputs,
-			),
-		).toThrow("receipt");
-		expect(() =>
-			unpackSignedTar(tar, work, build(app, tar), {
-				files: 3,
-				sha256: "sha256:bb",
-			}),
-		).toThrow("host inputs");
-		expect(() =>
-			unpackSignedTar(
-				tar,
-				work,
-				build(app, tar, { manifest_sha256: "0".repeat(64) }),
-				inputs,
-			),
-		).toThrow("bundle");
-		expect(() =>
-			unpackSignedTar(
-				tar,
-				work,
-				build(app, tar, { info_commit: "fffffff" }),
-				inputs,
-			),
-		).toThrow("YENCommit");
-	});
-});
-
 describe("04-capture-runtime.ts", () => {
 	const source = readFileSync(
 		join(root, "scripts/rebuild/04-capture-runtime.ts"),
@@ -182,12 +92,12 @@ describe("04-capture-runtime.ts", () => {
 	);
 	const launch = source.slice(
 		source.indexOf("function launch("),
-		source.indexOf("function frontApp("),
+		source.indexOf("function processTable("),
 	);
 
-	test("main always makes the verify copy, with or without --app or --tar", () => {
-		expect(capture).toContain("makeVerifyCopy(work, zigOutApp,");
-		expect(source).not.toMatch(/\?\s*realpathSync\(zigOutApp\)/);
+	test("the capture runs the pushed copy only, and names its own bundle as the source", () => {
+		expect(capture).toContain("const app = pushedCopy();");
+		expect(capture).toContain("const source = appSource(app);");
 		expect(main).toContain("captureRun(work)");
 	});
 

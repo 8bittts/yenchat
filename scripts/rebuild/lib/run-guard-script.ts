@@ -342,69 +342,6 @@ export function appWindowCountScript(target: ScriptTarget): string {
 	);
 }
 
-/** Focus the first terminal surface through the guarded bundle's dictionary. */
-export function appTerminalFocusScript(target: ScriptTarget): string {
-	if (target.bundle.includes('"'))
-		throw new Error("a bundle path with a quote cannot be addressed");
-	return mustLint(
-		`tell application "${target.bundle}" to if it is running then focus terminal 1 of window 1`,
-		target,
-	);
-}
-
-/** Paste text into terminal 1 through the guarded bundle's dictionary. */
-export function appTerminalInputTextScript(
-	target: ScriptTarget,
-	text: string,
-): string {
-	if (target.bundle.includes('"'))
-		throw new Error("a bundle path with a quote cannot be addressed");
-	const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-	return mustLint(
-		`tell application "${target.bundle}" to if it is running then input text "${escaped}" to terminal 1 of window 1`,
-		target,
-	);
-}
-
-/**
- * Cmd-click a point of terminal 1 with upstream commands only: `send mouse
- * position`, then `send mouse button` press and release. `x` and `y` are
- * points in the terminal view, as the engine's mouse events use.
- */
-export function appTerminalLinkClickScripts(
-	target: ScriptTarget,
-	x: number,
-	y: number,
-	command: boolean,
-): [string, string, string] {
-	if (target.bundle.includes('"'))
-		throw new Error("a bundle path with a quote cannot be addressed");
-	for (const [name, value] of [
-		["x", x],
-		["y", y],
-	] as const) {
-		if (!Number.isInteger(value) || value < 0 || value > 4096)
-			throw new Error(`bad link click ${name} ${value}`);
-	}
-	const mods = command ? ' modifiers "command"' : "";
-	const dest = "terminal 1 of window 1";
-	const prefix = `tell application "${target.bundle}" to if it is running then `;
-	return [
-		mustLint(
-			`${prefix}send mouse position x ${x} y ${y}${mods} to ${dest}`,
-			target,
-		),
-		mustLint(
-			`${prefix}send mouse button left button action press${mods} to ${dest}`,
-			target,
-		),
-		mustLint(
-			`${prefix}send mouse button left button action release${mods} to ${dest}`,
-			target,
-		),
-	];
-}
-
 /**
  * A quit sent to the recorded pid with JavaScript for Automation
  * (`osascript -l JavaScript -e <text>`). `_docs/05-infrastructure.md` prefers

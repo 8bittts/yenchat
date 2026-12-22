@@ -53,7 +53,6 @@ import { pidPath, procInfo } from "../scripts/rebuild/lib/run-guard-proc";
 import { RULES } from "../scripts/rebuild/lib/run-guard-rules";
 import {
 	appCommandScript,
-	appTerminalLinkClickScripts,
 	jxaQuitScript,
 	lintJxa,
 	lintScript,
@@ -992,22 +991,23 @@ describe("one entry point runs every guard", () => {
 			source.indexOf("function main()"),
 		);
 		const finish = source.slice(
-			source.indexOf("function commitCaptureRun"),
+			source.indexOf("function writeCapture("),
 			source.indexOf("function main"),
 		);
 		const launchOrder = [
 			"launch(session, state.app, state.fixture, state.runDir)",
 			"recordTarget(state.pid, state.app, TARGET_OPTIONS)",
-			"operate(state, session)",
+			"operate(state)",
 			"function captureRun(",
 			"beforeRun(REPO_ROOT, capturePlan(app, fixture)",
 			"launchAndOperate(state, session)",
 			"const guard = afterRun(session)",
-			"commitCaptureRun(state, fixture, changed, guard, after)",
+			"writeCapture(state, changed, guard, after)",
 		];
 		const finishOrder = [
 			"runProblems(\n\t\trecord,\n\t\tchanged,\n\t\tguard,",
-			"writeCapture(\n\t\tguard,\n\t\tproblems,\n\t\ttext,\n\t\tstate.persistentSessions,\n\t\tstate.entryShell,\n\t)",
+			"capture: guestCaptureBlock(problems, captureRole())",
+			"if (problems.length > 0)\n\t\tthrow new Error(",
 		];
 		expect(main).toContain("afterRun(session)");
 		const launchPos = launchOrder.map((needle) => main.indexOf(needle));
@@ -1017,27 +1017,9 @@ describe("one entry point runs every guard", () => {
 		expect([...launchPos].sort((a, b) => a - b)).toEqual(launchPos);
 		expect([...finishPos].sort((a, b) => a - b)).toEqual(finishPos);
 		expect(source).toContain("function launch(\n\tsession: GuardSession,");
-		expect(
-			source.match(/writeFileSync\(join\(REPO_ROOT, OUTPUT\)/g),
-		).toHaveLength(1);
-		expect(source).toMatch(
-			/function writeCapture\([^)]*\): void \{\n\tif \(!guard\.passed \|\| problems\.length > 0\)\n\t\tthrow/,
-		);
+		expect(source).not.toMatch(/writeFileSync\(join\(REPO_ROOT/);
 		expect(source).not.toMatch(/tell application "\$\{/);
-		expect(
-			source.match(/run\("osascript"/g)?.length ?? 0,
-		).toBeGreaterThanOrEqual(2);
-		expect(
-			source.match(/appCommandScript\(/g)?.length ?? 0,
-		).toBeGreaterThanOrEqual(1);
-		expect(source).toContain("appTerminalLinkClickScripts(");
-		// The link click uses the upstream dictionary only; the retired YEN
-		// grid-cell click command must not come back.
-		expect(source).not.toMatch(/hyperlink\s+cell/);
-		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
-		expect(source).not.toMatch(/appCommandScript\([^)]*\), "quit"\)/);
-		// stopCopy's own signal; a hand-off pid is signaled only after
-		// endHandoffs checks again that it holds files under the fixture home.
+		expect(source).not.toContain("osascript");
 		const stop = source.indexOf("function stopCopy");
 		const kill = source.indexOf('process.kill(pid, "SIGTERM")', stop);
 		expect(kill).toBeGreaterThan(stop);
@@ -1090,38 +1072,6 @@ describe("83-app-runtime.ts runs through the guards", () => {
 		expect(source).toContain("jxaQuitScript(scriptTarget(state.target))");
 		expect(source).not.toMatch(/Application\(\$\{pid\}\)/);
 		expect(source).toContain('onlyCopy(ctx, pid, "before the keys")');
-	});
-
-	test("the terminal link click is three upstream mouse commands that pass run-guard lint", () => {
-		const target = { pid: 4242, bundle: "/Users/dev/work/YENVerify.app" };
-		const tell =
-			'tell application "/Users/dev/work/YENVerify.app" to if it is running then ';
-		const scripts = appTerminalLinkClickScripts(target, 12, 24, true);
-		expect(scripts).toEqual([
-			`${tell}send mouse position x 12 y 24 modifiers "command" to terminal 1 of window 1`,
-			`${tell}send mouse button left button action press modifiers "command" to terminal 1 of window 1`,
-			`${tell}send mouse button left button action release modifiers "command" to terminal 1 of window 1`,
-		]);
-		for (const script of scripts)
-			expect(lintScript(script, target)).toEqual([]);
-		for (const [x, y] of [
-			[-1, 12],
-			[12, 4097],
-			[1.5, 12],
-			[Number.NaN, 12],
-		]) {
-			expect(() =>
-				appTerminalLinkClickScripts(target, x as number, y as number, true),
-			).toThrow("bad link click");
-		}
-		expect(() =>
-			appTerminalLinkClickScripts(
-				{ ...target, bundle: '/Users/dev/a"b.app' },
-				12,
-				12,
-				true,
-			),
-		).toThrow("a bundle path with a quote cannot be addressed");
 	});
 
 	test("the key sender's script is the guarded path tell, and a run guard problem fails the run", () => {

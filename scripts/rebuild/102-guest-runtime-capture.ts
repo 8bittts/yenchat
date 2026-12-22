@@ -6,14 +6,12 @@
 // `04-capture-runtime.ts --guest` inside the clone. The guest harness sends no
 // Apple event: the probe pane, the copy's first, runs the copy's own
 // dictionary script for the window count, and the copy ends by SIGTERM to its
-// recorded pid. No web, split or link phase runs, and nothing puts a python3
-// on the fixture PATH. A last step keeps the Accessibility requests from the
+// recorded pid. A last step keeps the Accessibility requests from the
 // TCC log, the copy's reload log lines and any Command Line Tools installer,
 // as raw lines in the evidence. The stand-in release domain is read before the
 // launch and after the run, so the record holds the facts the
 // dock-tile-release-domain cause (`lib/runtime-capture-judges.ts`) needs.
-// The record goes to `rebuild/captures/guest/` (`lib/guest-capture.ts`), apart
-// from the host records. Its `capture.provisional` mark comes from its own
+// The record goes to `rebuild/captures/guest/` (`lib/guest-capture.ts`). Its `capture.provisional` mark comes from its own
 // facts (`withGuestMark`): false only when the clone was deleted and the cause
 // explains every run problem, which stay in the record. `--mark` derives the
 // mark again for the committed records from their facts, without a run.

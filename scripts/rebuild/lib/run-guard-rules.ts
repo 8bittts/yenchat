@@ -474,7 +474,7 @@ export const RULES: GuardRule[] = [
 	{
 		key: "entry.capture-routed",
 		guard: "entry",
-		rule: "04-capture-runtime.ts cannot launch without the session before returns, sends no Apple Event or signal without the target guard, and cannot write its capture without a passing after.",
+		rule: "04-capture-runtime.ts cannot launch without the session before returns, sends no Apple Event, asks the copy nothing and signals nothing without the target guard, and writes every problem the after guard finds into its capture and fails.",
 		mistake: "A capture that skips a guard.",
 		test: "04-capture-runtime.ts cannot launch without before or report without after",
 		iso_rule: null,

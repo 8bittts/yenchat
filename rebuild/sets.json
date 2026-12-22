@@ -223,7 +223,7 @@
 			"name": "entry-privacy"
 		},
 		{
-			"description": "Authored entry-point acceptance rows; each cites universe items (cites) and states one contract; Phase 5 area terminal identity, from rebuild/captures/reference-runtime.json; provisional.",
+			"description": "Authored entry-point acceptance rows; each cites universe items (cites) and states one contract; terminal identity, judged on rebuild/captures/guest/.",
 			"fields": [
 				"cites",
 				"contract"

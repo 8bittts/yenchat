@@ -1,5 +1,5 @@
 // The runtime capture in a guest clone (`_docs/16-rebuild.md` → Captures):
-// the fixture's guest mode, the pane relay that carries the copy's own
+// the fixture's probe, the pane relay that carries the copy's own
 // dictionary from its first pane, the guest record's place and marker, and
 // the runner's steps, which send no Apple event over SSH and run no python3.
 
@@ -23,14 +23,13 @@ import {
 } from "../scripts/rebuild/102-guest-runtime-capture";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import {
+	captureArgsRefusal,
 	GUEST_CAPTURE_DIR,
-	guestArgsRefusal,
 	guestCaptureBlock,
 	guestCapturePath,
 	parseRelayAnswer,
 	RELAY_ANSWER,
 	RELAY_REQUEST,
-	withoutWebFacts,
 } from "../scripts/rebuild/lib/guest-capture";
 
 const FAKE_YEN = `#!/bin/sh
@@ -57,17 +56,16 @@ function waitForFile(path: string, ms: number): boolean {
 }
 
 /** Run the fixture's zsh probe against a fake yen; return what the fake saw. */
-function runProbe(
-	guest: boolean,
-	beforeGo?: (out: string) => void,
-): { calls: string[]; shell: string } {
-	const fixture = makeFixture({ guest });
+function runProbe(beforeGo?: (out: string) => void): {
+	calls: string[];
+	shell: string;
+} {
+	const fixture = makeFixture();
 	const bin = mkdtempSync(join(tmpdir(), "p289-bin-"));
 	const log = join(bin, "calls.log");
 	writeFileSync(join(bin, "yen"), FAKE_YEN);
 	chmodSync(join(bin, "yen"), 0o755);
 	writeFileSync(log, "");
-	writeFileSync(join(fixture.out, "web-target"), "/fake/yenverify\n");
 	writeFileSync(join(fixture.out, "tree-snapshot"), "");
 	// setsid drops the controlling terminal, so the probe's /dev/tty queries
 	// fail at once instead of writing to the terminal that runs the tests.
@@ -101,32 +99,22 @@ function runProbe(
 }
 
 describe("guest fixture", () => {
-	test("guest mode keeps the configured first window and writes the guest flag", () => {
-		const guest = makeFixture({ guest: true });
-		const host = makeFixture();
+	test("the fixture carries the pane's relay program", () => {
+		const fixture = makeFixture();
 		try {
-			const config = (home: string) =>
-				readFileSync(
-					join(home, "Library/Application Support/com.yenchat.yen/config.yen"),
-					"utf8",
-				);
-			expect(config(guest.home)).not.toContain("initial-window = false");
-			expect(existsSync(join(guest.out, "guest"))).toBe(true);
-			expect(readFileSync(join(guest.out, "relay"), "utf8")).toContain(
+			expect(readFileSync(join(fixture.out, "relay"), "utf8")).toContain(
 				'/usr/bin/osascript "$P1_OUT/relay-req"',
 			);
-			expect(existsSync(join(host.out, "relay"))).toBe(false);
-			expect(config(host.home)).toContain("initial-window = false");
-			expect(existsSync(join(host.out, "guest"))).toBe(false);
 		} finally {
-			rmSync(guest.home, { recursive: true, force: true });
-			rmSync(host.home, { recursive: true, force: true });
+			rmSync(fixture.home, { recursive: true, force: true });
 		}
 	});
 
-	test("the guest probe sends no web command and runs yen reload from the pane", () => {
-		const { calls, shell } = runProbe(true);
-		expect(calls.filter((c) => / web /.test(` ${c} `))).toEqual([]);
+	test("the probe runs yen reload as another terminal and from the pane, and yen pane cwd", () => {
+		const { calls, shell } = runProbe();
+		expect(
+			calls.filter((c) => !/ (version|reload|pane cwd .*)$/.test(c)),
+		).toEqual([]);
 		expect(calls).toContain("TERM_PROGRAM=other reload");
 		expect(calls).toContain("TERM_PROGRAM=yen reload");
 		expect(calls.some((c) => c.startsWith("TERM_PROGRAM=yen pane cwd "))).toBe(
@@ -135,34 +123,20 @@ describe("guest fixture", () => {
 		expect(shell).toContain("yen_reload_own_exit=0");
 	}, 60000);
 
-	test("the host probe keeps its web sequence and never signals with yen reload", () => {
-		const { calls, shell } = runProbe(false);
-		expect(calls.some((c) => / web /.test(` ${c} `))).toBe(true);
-		expect(calls).toContain("TERM_PROGRAM=other reload");
-		expect(calls).not.toContain("TERM_PROGRAM=yen reload");
-		expect(shell).not.toContain("yen_reload_own_exit=");
-	}, 60000);
-
-	test("the pane relay answers a request before the go, only in guest mode", () => {
+	test("the pane relay answers a request before the go", () => {
 		let answer = "";
-		runProbe(true, (out) => {
+		runProbe((out) => {
 			writeFileSync(join(out, `${RELAY_REQUEST}.part`), "return 7\n");
 			renameSync(join(out, `${RELAY_REQUEST}.part`), join(out, RELAY_REQUEST));
 			expect(waitForFile(join(out, RELAY_ANSWER), 20000)).toBe(true);
 			answer = readFileSync(join(out, RELAY_ANSWER), "utf8");
 		});
 		expect(parseRelayAnswer(answer)).toEqual({ status: 0, stdout: "7" });
-		let hostAnswered = true;
-		runProbe(false, (out) => {
-			writeFileSync(join(out, RELAY_REQUEST), "return 7\n");
-			hostAnswered = waitForFile(join(out, RELAY_ANSWER), 3000);
-		});
-		expect(hostAnswered).toBe(false);
 	}, 120000);
 });
 
 describe("guest capture helpers", () => {
-	test("a guest record lives apart from the host records", () => {
+	test("each run has its own record", () => {
 		expect(GUEST_CAPTURE_DIR).toBe("rebuild/captures/guest");
 		expect(guestCapturePath("reference", false, "zsh")).toBe(
 			"rebuild/captures/guest/reference-runtime.json",
@@ -191,18 +165,6 @@ describe("guest capture helpers", () => {
 		expect(failed.run_problems).toEqual(["the probe did not finish"]);
 	});
 
-	test("web and link facts never reach a guest record", () => {
-		expect(
-			withoutWebFacts({
-				yen_web_status: {},
-				yen_web_open_exit: 0,
-				yen_terminal_link_defaults_off: true,
-				yen_reload_other_exit: 1,
-				yen_pane_cwd_exit: 0,
-			}),
-		).toEqual({ yen_reload_other_exit: 1, yen_pane_cwd_exit: 0 });
-	});
-
 	test("a relay answer without its exit line is unread", () => {
 		expect(parseRelayAnswer("1\nrelay_exit=0\n")).toEqual({
 			status: 0,
@@ -215,26 +177,17 @@ describe("guest capture helpers", () => {
 		expect(parseRelayAnswer("1\n").status).toBeNull();
 	});
 
-	test("--guest takes a pushed copy and refuses every host source and mode", () => {
+	test("a capture needs --guest, a pushed copy and a role", () => {
 		const base = ["--guest", "--role", "candidate", "--copy", "/x/Y.app"];
-		expect(guestArgsRefusal(base)).toBeNull();
-		expect(guestArgsRefusal(["--work", "/w"])).toBeNull();
-		expect(guestArgsRefusal(["--guest", "--role", "candidate"])).toContain(
+		expect(captureArgsRefusal(base)).toBeNull();
+		expect(captureArgsRefusal(base.slice(1))).toContain("--guest");
+		expect(captureArgsRefusal(["--work", "/w"])).toContain("--guest");
+		expect(captureArgsRefusal(["--guest", "--role", "candidate"])).toContain(
 			"--copy",
 		);
-		expect(guestArgsRefusal(["--guest", "--copy", "/x/Y.app"])).toContain(
+		expect(captureArgsRefusal(["--guest", "--copy", "/x/Y.app"])).toContain(
 			"--role",
 		);
-		const extras: [string, string][] = [
-			["--tar", "/t"],
-			["--app", "/a"],
-			["--dmg", "/d"],
-			["--diagnose", "P1"],
-			["--control", "5"],
-		];
-		for (const [flag, value] of extras)
-			expect(guestArgsRefusal([...base, flag, value])).toContain(flag);
-		expect(guestArgsRefusal(["--copy", "/x/Y.app"])).toContain("--guest");
 	});
 });
 

@@ -27,10 +27,10 @@ import {
 } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 const root = join(import.meta.dir, "..");
-const HOST_OFF = "rebuild/captures/candidate-runtime.json";
-const hostOff = JSON.parse(
-	readFileSync(join(root, HOST_OFF), "utf8"),
-) as RuntimeCapture;
+const { guest_isolation: _judged, ...committed } = loadRuntimeCapture(
+	root,
+	"rebuild/captures/guest/candidate-runtime.json",
+);
 
 type Facts = {
 	state: "present" | "absent" | null;
@@ -60,9 +60,9 @@ function guestRecord(
 	if (before) domain.before = before;
 	if (after) domain.after = after;
 	return {
-		...hostOff,
+		...committed,
 		capture: {
-			...((hostOff as unknown as { capture: object }).capture ?? {}),
+			...committed.capture,
 			host: over.host ?? "guest",
 			isolation_record: "rebuild/guest/isolation/candidate.json",
 			run_problems: over.problems ?? [...GUEST_RUN_GUARD_LINES],
@@ -178,11 +178,6 @@ describe("dock-tile-release-domain", () => {
 			findings.some((f) => f.startsWith(`${DOCK_TILE_RELEASE_DOMAIN} `)),
 		).toBe(true);
 	});
-
-	test("the committed host capture is judged as before", () => {
-		expect(hostOff.operator_state.changed_paths).toBe(0);
-		expect(zsh(hostOff)).toEqual([]);
-	});
 });
 
 describe("the facts the cause reads", () => {
@@ -201,7 +196,7 @@ describe("the facts the cause reads", () => {
 		mkdirSync(join(dir, "rebuild/captures/guest"), { recursive: true });
 		const record = (role: string) =>
 			JSON.stringify({
-				...hostOff,
+				...committed,
 				capture: {
 					host: "guest",
 					isolation_record: `rebuild/guest/isolation/${role}.json`,
@@ -225,7 +220,7 @@ describe("the facts the cause reads", () => {
 		);
 		writeFileSync(
 			join(dir, "rebuild/captures/h.json"),
-			JSON.stringify(hostOff),
+			JSON.stringify({ ...committed, capture: undefined }),
 		);
 		expect(
 			loadRuntimeCapture(dir, "rebuild/captures/guest/c.json").guest_isolation,
@@ -301,8 +296,8 @@ describe("the facts the cause reads", () => {
 			"utf8",
 		);
 		const commit = harness.slice(
-			harness.indexOf("function commitGuestCapture("),
-			harness.indexOf("function checkModes("),
+			harness.indexOf("function writeCapture("),
+			harness.indexOf("function launchAndOperate("),
 		);
 		expect(commit).toContain("withChangedPaths(record, changed)");
 		const runner = readFileSync(

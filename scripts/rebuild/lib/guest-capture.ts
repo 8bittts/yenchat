@@ -1,16 +1,11 @@
-// The runtime capture's guest mode (`04-capture-runtime.ts --guest`, run by
-// `102-guest-runtime-capture.ts` in a disposable guest clone): where its
-// records live, how they are marked apart from the host records, the pane
-// relay that carries the copy's own dictionary from its first pane, and the
-// facts a guest run never holds.
+// The runtime capture in a disposable guest clone (`04-capture-runtime.ts
+// --guest`, run by `102-guest-runtime-capture.ts`): where its records live,
+// what marks them, and the pane relay that carries the copy's own dictionary
+// from its first pane.
 
 export type CaptureRole = "reference" | "candidate";
 
-/** Guest records; a host record never lives here, and no row reads both kinds for one fact. */
 export const GUEST_CAPTURE_DIR = "rebuild/captures/guest";
-
-/** The fixture file that switches the probe to guest mode. */
-export const GUEST_FLAG = "guest";
 
 /** The harness writes a dictionary script here; the probe pane runs it before its go. */
 export const RELAY_REQUEST = "relay-req";
@@ -103,17 +98,6 @@ export function withChangedPaths(
 	return { ...record, operator_state: { ...state, changed: [...changed] } };
 }
 
-/** Web and terminal-link facts: a guest run sends no web command and clicks no link. */
-export function withoutWebFacts(
-	facts: Record<string, unknown>,
-): Record<string, unknown> {
-	return Object.fromEntries(
-		Object.entries(facts).filter(
-			([key]) => !/^yen_(web|terminal_link)_/.test(key),
-		),
-	);
-}
-
 /** The pane's answer: the status from its last line, null when the line is missing. */
 export function parseRelayAnswer(text: string): {
 	status: number | null;
@@ -128,20 +112,17 @@ export function parseRelayAnswer(text: string): {
 	};
 }
 
-const HOST_ONLY = ["--tar", "--app", "--dmg", "--diagnose", "--control"];
-
-/** Why these arguments cannot run a guest capture; null when they can, or when no guest flag is given. */
-export function guestArgsRefusal(argv: string[]): string | null {
-	const guest = argv.includes("--guest");
-	if (!guest) return argv.includes("--copy") ? "--copy needs --guest" : null;
+/** Why these arguments cannot run a capture; null when they can. */
+export function captureArgsRefusal(argv: string[]): string | null {
+	if (!argv.includes("--guest"))
+		return "a capture runs only in a guest clone: --guest (102-guest-runtime-capture.ts)";
 	const value = (name: string) => {
 		const at = argv.indexOf(name);
 		return at >= 0 ? argv[at + 1] : undefined;
 	};
 	if (!value("--copy")) return "--guest needs --copy <YENVerify.app>";
 	const role = value("--role");
-	if (role !== "reference" && role !== "candidate")
-		return "--guest needs --role reference|candidate";
-	const extra = HOST_ONLY.find((flag) => argv.includes(flag));
-	return extra ? `--guest refuses ${extra}` : null;
+	return role === "reference" || role === "candidate"
+		? null
+		: "--guest needs --role reference|candidate";
 }

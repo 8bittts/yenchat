@@ -32,9 +32,7 @@ import { isFixtureHome } from "./fixture-shell";
 
 /** The order of the normal path: the copy stops before its domain is restored. */
 export const CLEANUP_ORDER = [
-	"end-handoffs",
 	"stop-copy",
-	"end-sampler",
 	"restore-domain",
 	"remove-fixture-home",
 	"unregister",
@@ -263,15 +261,14 @@ export function endLeftovers(
 	};
 }
 
-/** What remove-fixture-home needs; `keep` holds it for an unowned holder. */
+/** What remove-fixture-home needs. */
 export interface FixtureHomeData {
 	home: string;
 	out: string;
 	runDir: string;
-	keep: boolean;
 }
 
-/** Copy the probe output beside the run, then remove the fixture home unless held. */
+/** Copy the probe output beside the run, then remove the fixture home. */
 export function removeFixtureHome(d: FixtureHomeData): void {
 	const kept = join(d.runDir, "fixture-out");
 	if (existsSync(d.out) && !existsSync(kept)) {
@@ -281,10 +278,6 @@ export function removeFixtureHome(d: FixtureHomeData): void {
 				`ditto of the probe output exited ${String(copied.status)}`,
 			);
 	}
-	if (d.keep)
-		throw new Error(
-			`the fixture home ${d.home} is kept: a process the run does not own held its files`,
-		);
 	if (!isFixtureHome(d.home))
 		throw new Error(`${d.home} is not a fixture home; nothing removed`);
 	rmSync(d.home, { recursive: true, force: true });
@@ -293,13 +286,6 @@ export function removeFixtureHome(d: FixtureHomeData): void {
 /** The supervisor's steps for the runtime capture; each checks pids first. */
 export function captureExecutors(): Executors {
 	return {
-		"end-handoffs": (d: { owned: RecordedProc[] }) => {
-			const left = endRecorded(d.owned, 30000);
-			if (left.length > 0)
-				throw new Error(
-					`hand-off pids ${left.map((e) => e.pid).join(", ")} still run`,
-				);
-		},
 		"stop-copy": (d: { copy: RecordedProc | null; trees: RecordedProc[] }) => {
 			// The copy's tree now, read before the copy goes: a run stopped
 			// before its probe snapshot has recorded only the copy.
@@ -313,10 +299,6 @@ export function captureExecutors(): Executors {
 				throw new Error(
 					`copy pids ${left.map((e) => e.pid).join(", ")} still run`,
 				);
-		},
-		"end-sampler": (d: { sampler: RecordedProc | null }) => {
-			if (d.sampler && endRecorded([d.sampler], 3000).length > 0)
-				throw new Error(`sampler pid ${d.sampler.pid} still runs`);
 		},
 		"restore-domain": (d: {
 			backup: string;
