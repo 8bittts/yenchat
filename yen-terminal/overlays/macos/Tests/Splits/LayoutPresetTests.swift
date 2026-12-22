@@ -72,8 +72,10 @@ struct LayoutPresetTests {
         #expect(!routes(modal: true))
         #expect(!routes(keySheet: true))
         #expect(!routes(paneHasFocus: false))
+        #expect(routes(mainSheet: true))
 
         #expect(routes(key: false))
+        #expect(!routes(key: false, modal: true))
         #expect(!routes(key: false, mainSheet: true))
         #expect(!routes(key: false, mainIsTerminal: false))
     }
