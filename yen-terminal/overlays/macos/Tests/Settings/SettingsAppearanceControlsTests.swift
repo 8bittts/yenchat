@@ -211,17 +211,13 @@ struct SettingsAppearanceControlsTests {
             let controller = SettingsController.shared
             let originalFontFamily = controller.fontFamily
             let originalFontSize = controller.fontSize
-            let originalAvailableFonts = controller.availableFonts
-
             defer {
                 controller.fontFamily = originalFontFamily
                 controller.fontSize = originalFontSize
-                controller.availableFonts = originalAvailableFonts
-                SettingsController._testSetCachedMonospaceFonts(nil)
+                controller._testSetMonospaceFonts([])
             }
 
-            SettingsController._testSetCachedMonospaceFonts(["Menlo", "SF Mono"])
-            controller.availableFonts = ["Menlo", "SF Mono"]
+            controller._testSetMonospaceFonts(["Menlo", "SF Mono"])
 
             controller.applyConfigContentsForTesting(
                 """
@@ -250,20 +246,17 @@ struct SettingsAppearanceControlsTests {
     @Test func aFontReadWhileTheCatalogLoadsIsInThePicker() throws {
         let controller = SettingsController.shared
         let originalFontFamily = controller.fontFamily
-        let originalAvailableFonts = controller.availableFonts
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("yen-font-catalog-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
         try "font-family = Menlo\n".write(to: configURL, atomically: true, encoding: .utf8)
         SettingsController._testSetConfigPathOverride(configURL.path)
-        SettingsController._testSetCachedMonospaceFonts(nil)
-        controller.availableFonts = []
+        controller._testSetMonospaceFonts([])
         defer {
             controller.hide()
             SettingsController._testSetConfigPathOverride(nil)
             controller.fontFamily = originalFontFamily
-            controller.availableFonts = originalAvailableFonts
             try? FileManager.default.removeItem(at: tempRoot)
         }
 

@@ -13,7 +13,6 @@ import Translation
 @Observable
 final class SettingsController: PermissionRefreshing {
     static let shared = SettingsController()
-    private static var cachedMonospaceFonts: [String]?
     nonisolated private static let commonTerminalFonts = [
         "JetBrains Mono",
         "SF Mono",
@@ -160,8 +159,6 @@ final class SettingsController: PermissionRefreshing {
 
     var fontFamily: String = ManagedConfigCodec.defaultFontFamily {
         didSet {
-            guard fontFamily != oldValue else { return }
-            refreshAvailableFontsForCurrentSelectionIfNeeded()
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: fontFamily)
         }
     }
@@ -325,7 +322,16 @@ final class SettingsController: PermissionRefreshing {
             scheduleRealTimeConfigSyncIfNeeded(oldValue: oldValue, newValue: windowPaddingY)
         }
     }
-    var availableFonts: [String] = []
+    /// The installed monospace families, scanned once when Settings first opens.
+    private var monospaceFonts: [String] = []
+    /// The font picker's rows: the catalog, and the current font when it is not
+    /// in it. Empty until the catalog is there.
+    var availableFonts: [String] {
+        guard !monospaceFonts.isEmpty, !fontFamily.isEmpty, !monospaceFonts.contains(fontFamily) else {
+            return monospaceFonts
+        }
+        return [fontFamily] + monospaceFonts
+    }
     var hasBackgroundImage: Bool {
         !backgroundImagePath.isEmpty
     }
@@ -1287,9 +1293,7 @@ final class SettingsController: PermissionRefreshing {
         refreshThemeDependentPresentationState()
         DesktopExtras.shared.refreshWallpaperState()
 
-        if selectedSettingsPane == .appearance || availableFonts.isEmpty {
-            scheduleFontCatalogLoadIfNeeded()
-        }
+        scheduleFontCatalogLoadIfNeeded()
 
         if Self.permissionPanes.contains(selectedSettingsPane) {
             ensureNotificationSoundStateLoadedForVisibleSession()
@@ -1330,19 +1334,10 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func scheduleFontCatalogLoadIfNeeded() {
-        deferredFontLoadTask.cancel()
-        if let cached = Self.cachedMonospaceFonts {
-            availableFonts = Self.fontCatalogIncludingCurrentFont(
-                cached,
-                currentFontFamily: fontFamily
-            )
-            return
-        }
+        guard monospaceFonts.isEmpty, !deferredFontLoadTask.isScheduled else { return }
         deferredFontLoadTask.run(
             shouldProceed: { [weak self] in self?.window?.isVisible == true }
         ) { [weak self] isStillCurrent in
-            guard let self else { return }
-            let currentFontFamily = self.fontFamily
             let fontSnapshotTask = Task.detached(priority: .utility) {
                 Self.buildMonospaceFontCatalog()
             }
@@ -1353,12 +1348,7 @@ final class SettingsController: PermissionRefreshing {
             })
 
             guard isStillCurrent() else { return }
-
-            Self.cachedMonospaceFonts = fonts
-            self.availableFonts = Self.fontCatalogIncludingCurrentFont(
-                fonts,
-                currentFontFamily: currentFontFamily
-            )
+            self?.monospaceFonts = fonts
         }
     }
 
@@ -2359,27 +2349,6 @@ final class SettingsController: PermissionRefreshing {
         return palettes[nextIndex]
     }
 
-    private func refreshAvailableFontsForCurrentSelectionIfNeeded() {
-        guard !availableFonts.isEmpty || Self.cachedMonospaceFonts != nil else { return }
-        loadAvailableFonts()
-    }
-
-    private func loadAvailableFonts() {
-        if let cached = Self.cachedMonospaceFonts {
-            availableFonts = Self.fontCatalogIncludingCurrentFont(
-                cached,
-                currentFontFamily: fontFamily
-            )
-        } else {
-            let fonts = Self.buildMonospaceFontCatalog()
-            Self.cachedMonospaceFonts = fonts
-            availableFonts = Self.fontCatalogIncludingCurrentFont(
-                fonts,
-                currentFontFamily: fontFamily
-            )
-        }
-    }
-
     // MARK: - Config Helpers
 
     private func scheduleRealTimeConfigSyncIfNeeded<T: Equatable>(oldValue: T, newValue: T) {
@@ -2608,17 +2577,6 @@ final class SettingsController: PermissionRefreshing {
         }
 
         return fonts.sorted()
-    }
-
-    private nonisolated static func fontCatalogIncludingCurrentFont(
-        _ fonts: [String],
-        currentFontFamily: String
-    ) -> [String] {
-        guard !currentFontFamily.isEmpty else { return fonts }
-        if fonts.contains(currentFontFamily) {
-            return fonts
-        }
-        return [currentFontFamily] + fonts
     }
 
     private func withCoalescedSettingsNotifications(_ operation: () -> Void) {
@@ -3076,8 +3034,8 @@ extension SettingsController {
         themeCatalog._testSetPaths(nil)
     }
 
-    static func _testSetCachedMonospaceFonts(_ fonts: [String]?) {
-        cachedMonospaceFonts = fonts
+    func _testSetMonospaceFonts(_ fonts: [String]) {
+        monospaceFonts = fonts
     }
 
     func commitPendingThemeSelectionForTesting() {
