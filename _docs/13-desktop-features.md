@@ -221,9 +221,8 @@ Each bar shows the last reported percentage for its named plan pool: Claude Week
 A connected Cursor key adds the Cursor billing-cycle pools and Grok Bot weekly to Grok’s row, after its own reading.
 OpenCode appears after it records tokens today.
 The analytics table includes tools with recorded tokens during its 90-day range.
-Claude Plan Limits, below Show Token Usage, adds a marked block to the Claude Code statusline script so Claude's bars follow every turn ([01-architecture.md](01-architecture.md) → token menu); it is off by default and disabled when the script does not read its input into a variable.
-Claude Code sends its limits to the statusline only after a reply, so Claude's bars appear after the first reply that ends with the switch on.
-The statusline carries no per-model limit, so while the switch is on the menu also asks Claude Code for usage in the background, about every 15 minutes while Claude Code is in use, to keep a bar such as Fable weekly current (`TokenClaudeUsage`).
+Claude Plan Limits, below Show Token Usage, keeps Claude's bars current: while it is on, the menu asks Claude Code for usage in the background, about every 15 minutes while Claude Code is in use (`TokenClaudeUsage`).
+It is off by default, and the bars then show what Claude Code last fetched for itself, such as on `/usage`.
 A plan reading stays until its reset time.
 Only the provider name links to its dashboard and changes color on hover.
 The tint is the system accent, moved toward black on a light panel or toward white on a dark one until small text keeps 4.5:1 (`Color.selectionAccentText`).
@@ -238,7 +237,7 @@ Bars use darker tones on a light theme so each stays at 3:1 contrast against the
 The menu bar button in the header cycles the menu bar through total tokens, the leading provider, rotating limits and the YEN icon (`TokenMenuDisplay`).
 Rotating limits shows today's total and one current plan reading, the next every 5 seconds, such as `514M · Claude 64%`; the rotating caption uses the same pools as the overview, skips a pool at 0%, and shows the total alone when none is left.
 A Cursor key’s pools take their owner’s name there, such as `Cursor 30%` and `Grok Bot 81%`.
-Plan readings come from records the four tools write on the Mac and the file YEN's statusline block saves; the menu reads no other app’s data.
+Plan readings come from records the four tools write on the Mac; the menu reads no other app’s data.
 The link button in the header opens the Cursor connection: paste a personal Cursor API key, and YEN keeps it in the Keychain and sends it only to api2.cursor.sh to read the Cursor and Grok Bot pools; Disconnect there removes the key (`TokenPlanConnection`).
 Without a key the menu makes no network request.
 An asterisk marks partial coverage.
@@ -274,7 +273,7 @@ Turning it off reveals the system wallpaper and keeps assignments for the next e
 A wallpaper that plays with the switch off belongs to another app or to another YEN process.
 Open YEN at Login remains the single startup control.
 Both features default to off and a successful Reset All Settings switches both off.
-Reset All Settings also removes the saved Cursor key (`TokenPlanConnection.reset`), YEN’s block in the Claude Code statusline script (`ClaudePlanLimitsPreference.reset`), and the token menu’s layout and display choices (`TokenMenuDisplay.reset`), and it turns Limit Alerts back on with no alerted windows (`TokenLimitAlerts.reset`).
+Reset All Settings also removes the saved Cursor key (`TokenPlanConnection.reset`) and the token menu’s layout and display choices (`TokenMenuDisplay.reset`), turns Claude Plan Limits off, and turns Limit Alerts back on with no alerted windows (`TokenLimitAlerts.reset`).
 
 ## Keyboard Shortcut Settings
 

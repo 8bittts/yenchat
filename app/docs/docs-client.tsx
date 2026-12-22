@@ -425,11 +425,9 @@ function AgentTokenUsageSection() {
 					<strong>Plan bars:</strong> show the percentage used in each named
 					pool when a local reading is available: Weekly and Fable weekly for
 					Claude, Weekly for Codex, and the subscription pool for Grok Build.
-					Claude Code shares its limits only with its statusline, so turn on
-					Claude Plan Limits to add a marked block to your statusline script.
-					While it is on, YEN also asks Claude Code for your usage in the
-					background to keep the Fable weekly bar current. Turning it off
-					removes the block.
+					Claude Code updates its limits only when it fetches them, so turn on
+					Claude Plan Limits to have YEN ask Claude Code for them in the
+					background, about every 15 minutes while you use it.
 				</li>
 				<li>
 					<strong>Cursor and Grok Bot:</strong> click the link button in the

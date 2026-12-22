@@ -343,14 +343,9 @@ No task awaits a read, because awaiting raises it to the priority of the task th
 A read runs on one core at utility priority, costs about 2 seconds of CPU time for each gigabyte of records, measured on a busy Mac, and peaks near 60 MB; with every day saved it takes a few milliseconds.
 The menu reads Claude’s account-matched usage cache, Codex’s account limits in token-count events and Grok Build’s latest billing log reading.
 Claude Code writes `cachedUsageUtilization` in `~/.claude.json` only when it fetches usage, such as on `/usage`, so a cached window can expire while the official one is current.
-Claude Code passes its current limits (`rate_limits`) only to the statusline command, so the opt-in Claude Plan Limits switch adds a marked block to the user's statusline script (`TokenClaudeLimits`).
-The block reuses the variable the script already read its input into, because reading standard input again would leave the statusline empty, and it writes only `~/.local/state/yen/claude-limits.json`; a script with no such variable cannot take it.
-Where the saved file and the usage cache both name a window, the newer reading wins, because Claude Code also runs without a statusline (`TokenClaudeLimits.meters`).
-A turn without limits writes nothing.
-Two sessions can save at the same moment and leave the end of the longer line in the file, so the menu reads only its first line and the block never reads the file before it writes.
-Turning the switch off removes the block byte for byte and deletes the saved file; the script, not a preference, records whether it is on.
-Since Claude Code 2.1.325 the statusline carries the plan-wide windows only, so a per-model window such as Fable reaches the Mac through that usage cache alone.
-While the switch is on and the block has saved limits at least once, the menu starts the installed Claude Code in `~/.local/state/yen`, sends it one `get_usage` control request on standard input (`TokenClaudeUsage.request`), and reads the cache again.
+That cache holds the plan-wide windows and the per-model ones, such as Fable, and it is the only source of Claude's limits: YEN never writes to the user's Claude Code status line script.
+While the opt-in Claude Plan Limits switch is on, the menu starts the installed Claude Code in `~/.local/state/yen`, sends it one `get_usage` control request on standard input (`TokenClaudeUsage.request`), and reads the cache again.
+With the switch off, the menu shows what Claude Code last fetched for itself.
 It runs when Claude Code wrote records since the last fetch and neither YEN's last run nor the cache is newer than 15 minutes; Refresh lowers that floor to one minute.
 The run carries no prompt, as an argument or on standard input, so no Claude Code version can answer it with a model request: a print-mode run of a slash command the installed version did not know cost one model turn, and a version that does not know the control request answers with an error at no cost (2.1.100 answers `Unsupported control request subtype`, 2.0.77 prints nothing, and 2.1.250 already answers the request).
 A run counts as a fetch only when the output holds the success answer to that request (`TokenClaudeUsage.answered`), because both cases exit 0.
