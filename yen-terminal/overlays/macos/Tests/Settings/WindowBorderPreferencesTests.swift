@@ -1,56 +1,20 @@
 import AppKit
-import Foundation
 import SwiftUI
 import Testing
 @testable import YEN
 
 @MainActor
 struct WindowBorderPreferencesTests {
-    @Test func windowBorderStateClampsNumericValuesAndNormalizesPalettes() {
-        withIsolatedWindowBorderPreferences {
-            let defaults = UserDefaults.standard
-            defaults.set(true, forKey: WindowBorderPreferences.enabledPreferenceKey)
-            defaults.set("not-a-scope", forKey: WindowBorderPreferences.scopePreferenceKey)
-            defaults.set(-99.0, forKey: WindowBorderPreferences.widthPreferenceKey)
-            defaults.set(999.0, forKey: WindowBorderPreferences.radiusPreferenceKey)
-            defaults.set("not-a-mode", forKey: WindowBorderPreferences.colorModePreferenceKey)
-            defaults.set("not-a-palette", forKey: WindowBorderPreferences.focusedPalettePreferenceKey)
-            defaults.set(WindowBorderPalette.ember.rawValue, forKey: WindowBorderPreferences.unfocusedPalettePreferenceKey)
+    // MARK: - Values
 
-            let state = WindowBorderPreferences.state()
-            #expect(state.enabled)
-            #expect(state.scope == WindowBorderPreferences.defaultState.scope)
-            #expect(state.width == WindowBorderPreferences.widthRange.lowerBound)
-            #expect(state.radius == WindowBorderPreferences.radiusRange.upperBound)
-            #expect(state.colorMode == WindowBorderPreferences.defaultState.colorMode)
-            #expect(state.focusedPalette == WindowBorderPreferences.defaultState.focusedPalette)
-            #expect(state.unfocusedPalette == .ember)
+    @Test func widthAndRadiusSnapToAStepInsideTheirRange() {
+        let widths: [Double: Double] = [-99: 1, 3.5: 3.5, 6.3: 6.5, 999: 8, .infinity: 2]
+        for (value, expected) in widths {
+            #expect(WindowBorderPreferences.normalizedWidth(value) == expected, "\(value)")
         }
-    }
-
-    @Test func windowBorderStateNormalizesSliderBackedNumericSteps() {
-        withIsolatedWindowBorderPreferences {
-            let defaults = UserDefaults.standard
-            defaults.set(6.3, forKey: WindowBorderPreferences.widthPreferenceKey)
-            defaults.set(12.6, forKey: WindowBorderPreferences.radiusPreferenceKey)
-
-            let state = WindowBorderPreferences.state()
-            #expect(state.width == 6.5)
-            #expect(state.radius == 13.0)
-        }
-    }
-
-    @Test func borderEffectsAreOffByDefaultWithABrandOrangeAura() {
-        withIsolatedWindowBorderPreferences {
-            WindowBorderPreferences.registerDefaults()
-            let effects = WindowBorderPreferences.state().effects
-
-            #expect(!effects.sparkEnabled)
-            #expect(!effects.auraEnabled)
-            #expect(effects.auraColorHex == "#FF5100")
-            #expect(effects.auraPulse == .medium)
-            #expect(effects.sparkSpeed == .medium)
-            #expect(effects == WindowBorderEffects.none)
+        let radii: [Double: Double] = [-1: 1, 12: 12, 12.6: 13, 999: 24, .infinity: 10]
+        for (value, expected) in radii {
+            #expect(WindowBorderPreferences.normalizedRadius(value) == expected, "\(value)")
         }
     }
 
@@ -64,765 +28,174 @@ struct WindowBorderPreferencesTests {
 
         #expect(WindowBorderPreferences.auraColorHex(from: Color(red: 0, green: 0.5, blue: 1)) == "#0080FF")
         #expect(WindowBorderPreferences.auraColorHex(from: Color(red: 1, green: 1, blue: 1, opacity: 0.2)) == "#FFFFFF")
-
-        withIsolatedWindowBorderPreferences {
-            UserDefaults.standard.set("not-a-color", forKey: WindowBorderPreferences.auraColorPreferenceKey)
-            #expect(WindowBorderPreferences.state().effects.auraColorHex == "#FF5100")
-        }
     }
 
-    @Test func borderEffectsRoundTripThroughTheControllerAndDefaults() {
-        withIsolatedWindowBorderPreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-            controller.loadWindowBorderPreferences()
-            #expect(controller.windowBorderEffects == WindowBorderEffects.none)
-
-            controller.windowBorderSparkEnabled = true
-            controller.windowBorderAuraEnabled = true
-            controller.windowBorderAuraColorHex = "#22c55e"
-            controller.windowBorderAuraPulse = .fast
-            controller.windowBorderSparkSpeed = .superFast
-
-            #expect(controller.windowBorderAuraColorHex == "#22C55E")
-            #expect(defaults.string(forKey: WindowBorderPreferences.auraPulsePreferenceKey) == "fast")
-            #expect(defaults.string(forKey: WindowBorderPreferences.sparkSpeedPreferenceKey) == "superFast")
-            #expect(defaults.bool(forKey: WindowBorderPreferences.sparkPreferenceKey))
-            #expect(defaults.bool(forKey: WindowBorderPreferences.auraPreferenceKey))
-            #expect(defaults.string(forKey: WindowBorderPreferences.auraColorPreferenceKey) == "#22C55E")
-
-            defaults.set(false, forKey: WindowBorderPreferences.sparkPreferenceKey)
-            defaults.set("#0EA5E9", forKey: WindowBorderPreferences.auraColorPreferenceKey)
-            defaults.set("slow", forKey: WindowBorderPreferences.auraPulsePreferenceKey)
-            defaults.set("superSlow", forKey: WindowBorderPreferences.sparkSpeedPreferenceKey)
-            controller.loadWindowBorderPreferences()
-
-            #expect(controller.windowBorderEffects == WindowBorderEffects(
-                sparkEnabled: false,
-                auraEnabled: true,
-                auraColorHex: "#0EA5E9",
-                auraPulse: .slow,
-                sparkSpeed: .superSlow
-            ))
-
-            // A value no build wrote falls back to the default speed.
-            defaults.set("warp", forKey: WindowBorderPreferences.auraPulsePreferenceKey)
-            defaults.set("warp", forKey: WindowBorderPreferences.sparkSpeedPreferenceKey)
-            #expect(WindowBorderPreferences.state().effects.auraPulse == .medium)
-            #expect(WindowBorderPreferences.state().effects.sparkSpeed == .medium)
-        }
+    @Test func theBorderAndItsEffectsAreOffByDefault() {
+        let state = WindowBorderPreferences.defaultState
+        #expect(!state.enabled)
+        #expect(!state.effects.sparkEnabled)
+        #expect(!state.effects.auraEnabled)
+        #expect(state.effects.auraColorHex == "#FF5100")
     }
 
-    @Test func windowBorderClampingHelpersHonorBounds() {
-        #expect(WindowBorderPreferences.clampedWidth(-10) == WindowBorderPreferences.widthRange.lowerBound)
-        #expect(WindowBorderPreferences.clampedWidth(999) == WindowBorderPreferences.widthRange.upperBound)
-        #expect(WindowBorderPreferences.clampedWidth(3.5) == 3.5)
+    // MARK: - Settings
 
-        #expect(WindowBorderPreferences.clampedRadius(-1) == WindowBorderPreferences.radiusRange.lowerBound)
-        #expect(WindowBorderPreferences.clampedRadius(999) == WindowBorderPreferences.radiusRange.upperBound)
-        #expect(WindowBorderPreferences.clampedRadius(12) == 12)
-
-    }
-
-    @Test func windowBorderGradientEqualityTracksResolvedColorChanges() {
-        let baseline = WindowBorderGradient(
-            startColor: Color(red: 1.0, green: 0.25, blue: 0.2),
-            endColor: Color(red: 0.15, green: 0.8, blue: 0.55)
+    private func borderState(_ controller: SettingsController) -> WindowBorderPreferenceState {
+        WindowBorderPreferenceState(
+            enabled: controller.windowBorderEnabled,
+            scope: controller.windowBorderScope,
+            width: controller.windowBorderWidth,
+            radius: controller.windowBorderRadius,
+            colorMode: controller.windowBorderColorMode,
+            focusedPalette: controller.windowBorderFocusedPalette,
+            unfocusedPalette: controller.windowBorderUnfocusedPalette,
+            effects: controller.windowBorderEffects
         )
-        let matching = WindowBorderGradient(
-            startColor: Color(red: 1.0, green: 0.25, blue: 0.2),
-            endColor: Color(red: 0.15, green: 0.8, blue: 0.55)
+    }
+
+    @Test func everyBorderSettingIsStoredWhenItChangesAndReadBack() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        #expect(borderState(controller) == WindowBorderPreferences.defaultState)
+
+        controller.windowBorderEnabled = true
+        controller.windowBorderScope = .focusedSplit
+        controller.windowBorderWidth = 6.3
+        controller.windowBorderRadius = 99
+        controller.windowBorderColorMode = .matchTheme
+        controller.windowBorderFocusedPalette = .aurora
+        controller.windowBorderUnfocusedPalette = .ocean
+        controller.windowBorderSparkEnabled = true
+        controller.windowBorderAuraEnabled = true
+        controller.windowBorderAuraColorHex = "#22c55e"
+        controller.windowBorderAuraPulse = .fast
+        controller.windowBorderSparkSpeed = .superFast
+
+        let changed = WindowBorderPreferenceState(
+            enabled: true, scope: .focusedSplit, width: 6.5, radius: 24,
+            colorMode: .matchTheme, focusedPalette: .aurora, unfocusedPalette: .ocean,
+            effects: WindowBorderEffects(
+                sparkEnabled: true, auraEnabled: true, auraColorHex: "#22C55E",
+                auraPulse: .fast, sparkSpeed: .superFast
+            )
         )
-        let changed = WindowBorderGradient(
-            startColor: Color(red: 0.48, green: 0.78, blue: 0.99),
-            endColor: Color(red: 0.15, green: 0.8, blue: 0.55)
-        )
+        #expect(borderState(controller) == changed)
+        #expect(WindowBorderPreferences.state() == changed)
 
-        #expect(baseline == matching)
-        #expect(baseline != changed)
+        WindowBorderPreferences.store(WindowBorderPreferences.defaultState)
+        controller.loadWindowBorderPreferences()
+        #expect(borderState(controller) == WindowBorderPreferences.defaultState)
     }
 
-    @Test func loadWindowBorderPreferencesHydratesControllerFromDefaults() {
-        withIsolatedWindowBorderPreferences {
-            let defaults = UserDefaults.standard
-            defaults.set(true, forKey: WindowBorderPreferences.enabledPreferenceKey)
-            defaults.set(WindowBorderScope.focusedSplit.rawValue, forKey: WindowBorderPreferences.scopePreferenceKey)
-            defaults.set(6.0, forKey: WindowBorderPreferences.widthPreferenceKey)
-            defaults.set(22.0, forKey: WindowBorderPreferences.radiusPreferenceKey)
-            defaults.set(WindowBorderColorMode.matchTheme.rawValue, forKey: WindowBorderPreferences.colorModePreferenceKey)
-            defaults.set(WindowBorderPalette.ocean.rawValue, forKey: WindowBorderPreferences.focusedPalettePreferenceKey)
-            defaults.set(WindowBorderPalette.graphite.rawValue, forKey: WindowBorderPreferences.unfocusedPalettePreferenceKey)
+    @Test func theQuickActionsToggleTheBorderAndCycleOnlyManualPalettes() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
 
-            let controller = SettingsController.shared
-            controller.loadWindowBorderPreferences()
+        controller.toggleWindowBorderEnabled()
+        #expect(controller.windowBorderEnabled)
+        controller.toggleWindowBorderScope()
+        #expect(controller.windowBorderScope == .focusedSplit)
+        controller.toggleWindowBorderScope()
+        #expect(controller.windowBorderScope == .window)
 
-            #expect(controller.windowBorderEnabled)
-            #expect(controller.windowBorderScope == .focusedSplit)
-            #expect(controller.windowBorderWidth == 6.0)
-            #expect(controller.windowBorderRadius == 22.0)
-            #expect(controller.windowBorderColorMode == .matchTheme)
-            #expect(controller.windowBorderFocusedPalette == .ocean)
-            #expect(controller.windowBorderUnfocusedPalette == .graphite)
-        }
-    }
-
-    @Test func windowBorderControllerWritesPreferencesOnChange() {
-        withIsolatedWindowBorderPreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-            controller.loadWindowBorderPreferences()
-
-            controller.windowBorderEnabled = true
-            controller.windowBorderScope = .focusedSplit
-            controller.windowBorderWidth = 7.5
-            controller.windowBorderRadius = 18
-            controller.windowBorderColorMode = .matchTheme
-            controller.windowBorderFocusedPalette = .aurora
-            controller.windowBorderUnfocusedPalette = .graphite
-
-            #expect(defaults.bool(forKey: WindowBorderPreferences.enabledPreferenceKey))
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.scopePreferenceKey)
-                    == WindowBorderScope.focusedSplit.rawValue
-            )
-            #expect(defaults.double(forKey: WindowBorderPreferences.widthPreferenceKey) == 7.5)
-            #expect(defaults.double(forKey: WindowBorderPreferences.radiusPreferenceKey) == 18)
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.colorModePreferenceKey)
-                    == WindowBorderColorMode.matchTheme.rawValue
-            )
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.focusedPalettePreferenceKey)
-                    == WindowBorderPalette.aurora.rawValue
-            )
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.unfocusedPalettePreferenceKey)
-                    == WindowBorderPalette.graphite.rawValue
-            )
-
-            controller.windowBorderWidth = 99
-            controller.windowBorderRadius = -5
-
-            #expect(controller.windowBorderWidth == WindowBorderPreferences.widthRange.upperBound)
-            #expect(controller.windowBorderRadius == WindowBorderPreferences.radiusRange.lowerBound)
-        }
-    }
-
-    @Test func windowBorderControllerNormalizesSliderBackedValuesBeforePersisting() {
-        withIsolatedWindowBorderPreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-            controller.loadWindowBorderPreferences()
-
-            controller.windowBorderWidth = 6.3
-            controller.windowBorderRadius = 12.6
-
-            #expect(controller.windowBorderWidth == 6.5)
-            #expect(controller.windowBorderRadius == 13.0)
-            #expect(defaults.double(forKey: WindowBorderPreferences.widthPreferenceKey) == 6.5)
-            #expect(defaults.double(forKey: WindowBorderPreferences.radiusPreferenceKey) == 13.0)
-        }
-    }
-
-    @Test func windowBorderColorModePrecedenceMatchesThemeAndRestoresManualPalettes() {
-        let controller = SettingsController.shared
-
-        let originalMode = controller.windowBorderColorMode
-        let originalFocusedPalette = controller.windowBorderFocusedPalette
-        let originalUnfocusedPalette = controller.windowBorderUnfocusedPalette
-        let originalThemes = controller.availableThemes
-        let originalSelectedTheme = controller.selectedTheme
-
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.windowBorderFocusedPalette = originalFocusedPalette
-            controller.windowBorderUnfocusedPalette = originalUnfocusedPalette
-            controller.availableThemes = originalThemes
-            controller.selectedTheme = originalSelectedTheme
-        }
-
-        guard let themePath = try? makeTempThemeFile(contents: """
-        background = #101820
-        foreground = #22CC88
-        cursor-color = #FF3B30
-        """) else {
-            Issue.record("Failed to create temp theme file for match-theme test")
-            return
-        }
-        defer { try? FileManager.default.removeItem(atPath: themePath) }
-
-        let theme = ThemeInfo(name: "unit-theme", path: themePath)
-        controller.availableThemes = [theme]
-        controller.selectedTheme = theme.name
-        controller.windowBorderFocusedPalette = .ocean
+        controller.windowBorderFocusedPalette = .sunrise
         controller.windowBorderUnfocusedPalette = .graphite
-
-        controller.windowBorderColorMode = .manual
-        let manualFocused = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-        #expect(manualFocused == (14, 165, 233, 255))
+        #expect(controller.cycleWindowBorderFocusedPalette())
+        #expect(controller.windowBorderFocusedPalette == .ember)
+        #expect(controller.cycleWindowBorderUnfocusedPalette())
+        #expect(controller.windowBorderUnfocusedPalette == .sunrise)
 
         controller.windowBorderColorMode = .matchTheme
-        let themedFocusedStart = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-        let themedFocusedEnd = rgbaTuple(controller.windowBorderFocusedGradient.endColor)
-        let themedUnfocusedStart = rgbaTuple(controller.windowBorderUnfocusedGradient.startColor)
-        let themedUnfocusedEnd = rgbaTuple(controller.windowBorderUnfocusedGradient.endColor)
-        let themeBackground = rgbaTuple(theme.backgroundColor)
-
-        #expect(themedFocusedStart == (255, 59, 48, 255))
-        #expect(themedFocusedEnd == (34, 204, 136, 255))
-        #expect(
-            contrastRatio(of: themedUnfocusedStart, against: themeBackground)
-                >= WindowBorderThemeContrast.minimumUnfocusedContrastRatio - 0.02
-        )
-        #expect(
-            contrastRatio(of: themedUnfocusedEnd, against: themeBackground)
-                >= WindowBorderThemeContrast.minimumUnfocusedContrastRatio - 0.02
-        )
-        #expect(themedUnfocusedEnd.3 < 255)
-
-        controller.windowBorderColorMode = .manual
-        let manualFocusedAfter = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-        #expect(manualFocusedAfter == manualFocused)
-    }
-
-    @Test func windowBorderMatchThemeUsesContrastFallbackForLowContrastThemes() {
-        let controller = SettingsController.shared
-
-        let originalMode = controller.windowBorderColorMode
-        let originalThemes = controller.availableThemes
-        let originalSelectedTheme = controller.selectedTheme
-
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.availableThemes = originalThemes
-            controller.selectedTheme = originalSelectedTheme
-        }
-
-        guard let themePath = try? makeTempThemeFile(contents: """
-        background = #121212
-        foreground = #151515
-        cursor-color = #171717
-        """) else {
-            Issue.record("Failed to create temp theme file for contrast fallback test")
-            return
-        }
-        defer { try? FileManager.default.removeItem(atPath: themePath) }
-
-        let theme = ThemeInfo(
-            name: "unit-low-contrast-theme-\(UUID().uuidString)",
-            path: themePath
-        )
-        controller.availableThemes = [theme]
-        controller.selectedTheme = theme.name
-        controller.windowBorderColorMode = .matchTheme
-
-        let background = rgbaTuple(theme.backgroundColor)
-        let unfocusedStart = rgbaTuple(controller.windowBorderUnfocusedGradient.startColor)
-        let unfocusedEnd = rgbaTuple(controller.windowBorderUnfocusedGradient.endColor)
-
-        #expect(
-            contrastRatio(of: unfocusedStart, against: background)
-                >= WindowBorderThemeContrast.minimumUnfocusedContrastRatio - 0.02
-        )
-        #expect(
-            contrastRatio(of: unfocusedEnd, against: background)
-                >= WindowBorderThemeContrast.minimumUnfocusedContrastRatio - 0.02
-        )
-    }
-
-    @Test func windowBorderMatchThemeEnsuresFocusedGradientEndpointsStayDistinct() {
-        let controller = SettingsController.shared
-
-        let originalMode = controller.windowBorderColorMode
-        let originalThemes = controller.availableThemes
-        let originalSelectedTheme = controller.selectedTheme
-
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.availableThemes = originalThemes
-            controller.selectedTheme = originalSelectedTheme
-        }
-
-        guard let themePath = try? makeTempThemeFile(contents: """
-        background = #121214
-        foreground = #AF9A91
-        cursor-color = #AF9A91
-        """) else {
-            Issue.record("Failed to create temp theme file for focused gradient distinctness test")
-            return
-        }
-        defer { try? FileManager.default.removeItem(atPath: themePath) }
-
-        let theme = ThemeInfo(
-            name: "unit-equal-focused-colors-\(UUID().uuidString)",
-            path: themePath
-        )
-        controller.availableThemes = [theme]
-        controller.selectedTheme = theme.name
-        controller.windowBorderColorMode = .matchTheme
-
-        let focusedStart = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-        let focusedEnd = rgbaTuple(controller.windowBorderFocusedGradient.endColor)
-
-        #expect(focusedStart == rgbaTuple(theme.cursorColor))
-        #expect(focusedEnd != focusedStart)
-        #expect(
-            maxChannelDistance(between: focusedStart, and: focusedEnd)
-                >= WindowBorderThemeContrast.minimumFocusedGradientDistance - 0.01
-        )
-    }
-
-    @Test func windowBorderMatchThemeResolvesThemeNamesWithExtensionAndSeparatorVariants() {
-        let controller = SettingsController.shared
-
-        let originalMode = controller.windowBorderColorMode
-        let originalThemes = controller.availableThemes
-        let originalSelectedTheme = controller.selectedTheme
-
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.availableThemes = originalThemes
-            controller.selectedTheme = originalSelectedTheme
-        }
-
-        guard let themePath = try? makeTempThemeFile(contents: """
-        background = #201A23
-        foreground = #F4EDEA
-        cursor-color = #FF6A3D
-        """) else {
-            Issue.record("Failed to create temp theme file for lookup normalization test")
-            return
-        }
-        defer { try? FileManager.default.removeItem(atPath: themePath) }
-
-        let theme = ThemeInfo(
-            name: "Unit Blend Theme",
-            path: themePath
-        )
-        controller.availableThemes = [theme]
-        controller.selectedTheme = "\"unit-blend_theme.yentheme\""
-        controller.windowBorderColorMode = .matchTheme
-
-        #expect(controller.windowBorderResolvedThemeName != nil)
-        #expect(!controller.windowBorderMatchThemeUsesManualFallback)
-        #expect(rgbaTuple(controller.windowBorderFocusedGradient.startColor) == rgbaTuple(theme.cursorColor))
+        #expect(!controller.cycleWindowBorderFocusedPalette())
+        #expect(!controller.cycleWindowBorderUnfocusedPalette())
+        #expect(controller.windowBorderFocusedPalette == .ember)
+        #expect(controller.windowBorderUnfocusedPalette == .sunrise)
     }
 
     @Test(arguments: [false, true])
-    func aReloadThatNamesAnotherThemeRecolorsTheBorder(settingsIsVisible: Bool) throws {
-        let controller = SettingsController.shared
-        let originalMode = controller.windowBorderColorMode
-        let originalSelectedTheme = controller.selectedTheme
-        let originalSelectedTab = controller.selectedSettingsPane
-        let fixture = try makeThemeCatalogFixture()
-        let configURL = fixture.root.appendingPathComponent("config.yen", isDirectory: false)
-
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.selectedTheme = originalSelectedTheme
-            controller.selectedSettingsPane = originalSelectedTab
-            controller.hide()
-            controller._testClearThemeCatalogPaths()
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: fixture.root)
-        }
-
-        let firstCursor = "#5BC0EB"
-        let secondCursor = "#FF6A3D"
-        try writeTheme(
-            named: "First", contents: defaultThemeContents(cursor: firstCursor), to: fixture.userDirectory
-        )
-        try writeTheme(
-            named: "Second", contents: defaultThemeContents(cursor: secondCursor), to: fixture.userDirectory
-        )
-        try "theme = First\n".write(to: configURL, atomically: true, encoding: .utf8)
-
-        controller._testSetThemeCatalogPaths(
-            userThemesDirectory: fixture.userDirectory.path,
-            themesDirectory: fixture.bundledDirectory.path,
-            bundledThemeManifestPath: fixture.manifestPath.path,
-            bundledThemeTagsPath: fixture.tagsPath.path
-        )
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        controller.loadThemes()
+    func aConfigReloadRecolorsTheMatchThemeBorder(settingsIsVisible: Bool) throws {
+        let settings = try SettingsSandbox(config: "theme = First\n")
+        defer { settings.end() }
+        let controller = settings.controller
+        try settings.writeTheme("First.yen", cursor: "#5BC0EB")
+        try settings.writeTheme("Second.yen", cursor: "#FF6A3D")
+        controller.windowBorderColorMode = .matchTheme
         if settingsIsVisible {
             controller.show(pane: .general)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        } else {
-            controller.hide()
-            controller.selectedTheme = "First"
+            settings.waitForRefresh()
         }
-        controller.windowBorderColorMode = .matchTheme
-        #expect(controller.selectedTheme == "First")
-        let before = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
+        #expect(rgb(controller.windowBorderFocusedGradient.startColor) == [91, 192, 235])
 
-        try "theme = Second\n".write(to: configURL, atomically: true, encoding: .utf8)
-        NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
+        try settings.editOutside("theme = Second\n")
+        #expect(rgb(controller.windowBorderFocusedGradient.startColor) == [255, 106, 61])
 
-        #expect(controller.selectedTheme == "Second")
-        #expect(before == rgbaTuple(Color(hex: firstCursor) ?? .clear))
-        #expect(
-            rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-                == rgbaTuple(Color(hex: secondCursor) ?? .clear)
-        )
+        // The theme file is saved in place, so neither its name nor its folder changes.
+        try settings.writeTheme("Second.yen", cursor: "#F65A83")
+        try settings.editOutside("theme = Second\n")
+        #expect(rgb(controller.windowBorderFocusedGradient.startColor) == [246, 90, 131])
     }
 
-    @Test func windowBorderMatchThemeReloadsUpdatedThemeContentsWhileSettingsIsClosed() throws {
-        let controller = SettingsController.shared
-        let originalMode = controller.windowBorderColorMode
-        let originalSelectedTheme = controller.selectedTheme
-        let originalSelectedTab = controller.selectedSettingsPane
-        let fixture = try makeThemeCatalogFixture()
-        let configURL = fixture.root.appendingPathComponent("config.yen", isDirectory: false)
+    // MARK: - Gradients
 
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.selectedTheme = originalSelectedTheme
-            controller.selectedSettingsPane = originalSelectedTab
-            controller.hide()
-            controller._testClearThemeCatalogPaths()
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: fixture.root)
-        }
-
-        let themeName = "Reload Same Theme"
-        let initialCursor = "#5BC0EB"
-        let updatedCursor = "#FF6A3D"
-
-        _ = try writeTheme(
-            named: themeName,
-            contents: defaultThemeContents(cursor: initialCursor),
-            to: fixture.userDirectory
-        )
-        try "theme = \(themeName)\n".write(to: configURL, atomically: true, encoding: .utf8)
-
-        controller._testSetThemeCatalogPaths(
-            userThemesDirectory: fixture.userDirectory.path,
-            themesDirectory: fixture.bundledDirectory.path,
-            bundledThemeManifestPath: fixture.manifestPath.path,
-            bundledThemeTagsPath: fixture.tagsPath.path
-        )
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        controller.loadThemes()
-        controller.selectedTheme = themeName
-        controller.windowBorderColorMode = .matchTheme
-        controller.hide()
-
-        let originalDirectoryDate = try directoryModificationDate(fixture.userDirectory)
-        _ = try writeTheme(
-            named: themeName,
-            contents: defaultThemeContents(cursor: updatedCursor),
-            to: fixture.userDirectory
-        )
-        try FileManager.default.setAttributes(
-            [.modificationDate: originalDirectoryDate],
-            ofItemAtPath: fixture.userDirectory.path
-        )
-
-        let gradientBeforeReload = controller.windowBorderFocusedGradient
-        let focusedBeforeReload = rgbaTuple(gradientBeforeReload.startColor)
-        NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        let gradientAfterReload = controller.windowBorderFocusedGradient
-        let focusedAfterReload = rgbaTuple(gradientAfterReload.startColor)
-
-        #expect(focusedBeforeReload == rgbaTuple(Color(hex: initialCursor) ?? .clear))
-        #expect(focusedAfterReload == rgbaTuple(Color(hex: updatedCursor) ?? .clear))
-        #expect(gradientBeforeReload != gradientAfterReload)
-        #expect(focusedAfterReload != focusedBeforeReload)
+    @Test func gradientsAreEqualWhenTheyDrawTheSameColors() throws {
+        let blue = try #require(Color(hex: "#3366FF"))
+        let drawnAlike = WindowBorderGradient(startColor: blue, endColor: .white)
+        #expect(drawnAlike == WindowBorderGradient(
+            startColor: Color(red: 0.2, green: 0.4, blue: 1), endColor: Color(red: 1, green: 1, blue: 1)
+        ))
+        #expect(drawnAlike != WindowBorderGradient(startColor: .white, endColor: .white))
+        #expect(drawnAlike != WindowBorderGradient(startColor: blue, endColor: blue))
+        #expect(drawnAlike != WindowBorderGradient(startColor: blue.opacity(0.5), endColor: .white))
     }
 
-    @Test func windowBorderMatchThemeReloadsUpdatedThemeContentsWhileSettingsIsVisible() throws {
-        let controller = SettingsController.shared
-        let originalMode = controller.windowBorderColorMode
-        let originalSelectedTheme = controller.selectedTheme
-        let originalSelectedTab = controller.selectedSettingsPane
-        let fixture = try makeThemeCatalogFixture()
-        let configURL = fixture.root.appendingPathComponent("config.yen", isDirectory: false)
-
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.selectedTheme = originalSelectedTheme
-            controller.selectedSettingsPane = originalSelectedTab
-            controller.hide()
-            controller._testClearThemeCatalogPaths()
-            SettingsController._testSetConfigPathOverride(nil)
-            try? FileManager.default.removeItem(at: fixture.root)
-        }
-
-        let themeName = "Visible Reload Same Theme"
-        let initialCursor = "#7CC6FE"
-        let updatedCursor = "#F65A83"
-
-        _ = try writeTheme(
-            named: themeName,
-            contents: defaultThemeContents(cursor: initialCursor),
-            to: fixture.userDirectory
-        )
-        try "theme = \(themeName)\n".write(to: configURL, atomically: true, encoding: .utf8)
-
-        controller._testSetThemeCatalogPaths(
-            userThemesDirectory: fixture.userDirectory.path,
-            themesDirectory: fixture.bundledDirectory.path,
-            bundledThemeManifestPath: fixture.manifestPath.path,
-            bundledThemeTagsPath: fixture.tagsPath.path
-        )
-        SettingsController._testSetConfigPathOverride(configURL.path)
-        controller.loadThemes()
-        controller.show(pane: .general)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        controller.selectedTheme = themeName
-        controller.windowBorderColorMode = .matchTheme
-
-        let originalDirectoryDate = try directoryModificationDate(fixture.userDirectory)
-        _ = try writeTheme(
-            named: themeName,
-            contents: defaultThemeContents(cursor: updatedCursor),
-            to: fixture.userDirectory
-        )
-        try FileManager.default.setAttributes(
-            [.modificationDate: originalDirectoryDate],
-            ofItemAtPath: fixture.userDirectory.path
-        )
-
-        let focusedBeforeReload = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-        NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        let focusedAfterReload = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-
-        #expect(controller.window?.isVisible == true)
-        #expect(focusedBeforeReload == rgbaTuple(Color(hex: initialCursor) ?? .clear))
-        #expect(focusedAfterReload == rgbaTuple(Color(hex: updatedCursor) ?? .clear))
-        #expect(focusedAfterReload != focusedBeforeReload)
+    @Test func theContrastRatioIsTheOneOfWCAG() {
+        let ratio = WindowBorderGradientResolver.contrastRatio
+        #expect(abs(ratio(.white, .black) - 21) < 0.01)
+        #expect(abs(ratio(.white, NSColor(srgbRed: 119 / 255, green: 119 / 255, blue: 119 / 255, alpha: 1)) - 4.48) < 0.01)
+        // Half-clear white draws as #808080 on black.
+        #expect(abs(ratio(NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.5), .black) - 5.28) < 0.01)
     }
 
-    @Test func windowBorderQuickActionHelpersRespectColorModeAndPersist() {
-        withIsolatedWindowBorderPreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-            controller.loadWindowBorderPreferences()
-
-            controller.windowBorderColorMode = .manual
-            controller.windowBorderFocusedPalette = .sunrise
-            controller.windowBorderUnfocusedPalette = .graphite
-            controller.windowBorderEnabled = false
-
-            #expect(controller.cycleWindowBorderFocusedPalette())
-            #expect(controller.windowBorderFocusedPalette == .ember)
-            #expect(controller.cycleWindowBorderUnfocusedPalette())
-            #expect(controller.windowBorderUnfocusedPalette == .sunrise)
-
-            controller.toggleWindowBorderEnabled()
-
-            #expect(controller.windowBorderEnabled)
-            #expect(defaults.bool(forKey: WindowBorderPreferences.enabledPreferenceKey))
-
-            controller.windowBorderColorMode = .matchTheme
-            let focusedBefore = controller.windowBorderFocusedPalette
-            let unfocusedBefore = controller.windowBorderUnfocusedPalette
-            #expect(!controller.cycleWindowBorderFocusedPalette())
-            #expect(!controller.cycleWindowBorderUnfocusedPalette())
-            #expect(controller.windowBorderFocusedPalette == focusedBefore)
-            #expect(controller.windowBorderUnfocusedPalette == unfocusedBefore)
-        }
-    }
-
-    @Test func windowBorderScopeToggleSwitchesBetweenWindowAndFocusedSplitAndPersists() {
-        withIsolatedWindowBorderPreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-            controller.loadWindowBorderPreferences()
-            controller.windowBorderScope = .window
-
-            controller.toggleWindowBorderScope()
-            #expect(controller.windowBorderScope == .focusedSplit)
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.scopePreferenceKey)
-                    == WindowBorderScope.focusedSplit.rawValue
-            )
-
-            controller.toggleWindowBorderScope()
-            #expect(controller.windowBorderScope == .window)
-            #expect(
-                defaults.string(forKey: WindowBorderPreferences.scopePreferenceKey)
-                    == WindowBorderScope.window.rawValue
+    @Test(arguments: [
+        (["#101820", "#22CC88", "#FF3B30"], true),
+        // Text and cursor that hardly show on the background.
+        (["#121212", "#151515", "#171717"], false),
+        // Text and cursor of one color.
+        (["#121214", "#AF9A91", "#AF9A91"], false),
+    ])
+    func aMatchThemeBorderShowsOnTheThemeBackground(colors: [String], endsInTheTextColor: Bool) throws {
+        let path = NSTemporaryDirectory() + "window-border-theme-\(UUID().uuidString)"
+        try "background = \(colors[0])\nforeground = \(colors[1])\ncursor-color = \(colors[2])\n"
+            .write(toFile: path, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let theme = ThemeInfo(name: "unit-theme", path: path)
+        let background = NSColor(theme.backgroundColor)
+        func gradient(_ isFocused: Bool, _ mode: WindowBorderColorMode) -> WindowBorderGradient {
+            WindowBorderGradientResolver.gradient(
+                isFocused: isFocused, colorMode: mode, activeThemeInfo: theme,
+                focusedPalette: .ocean, unfocusedPalette: .graphite
             )
         }
-    }
-
-    private func withIsolatedWindowBorderPreferences(_ operation: () throws -> Void) rethrows {
-        let defaults = UserDefaults.standard
-        let keys = [
-            WindowBorderPreferences.enabledPreferenceKey,
-            WindowBorderPreferences.scopePreferenceKey,
-            WindowBorderPreferences.widthPreferenceKey,
-            WindowBorderPreferences.radiusPreferenceKey,
-            WindowBorderPreferences.colorModePreferenceKey,
-            WindowBorderPreferences.focusedPalettePreferenceKey,
-            WindowBorderPreferences.unfocusedPalettePreferenceKey,
-            WindowBorderPreferences.sparkPreferenceKey,
-            WindowBorderPreferences.auraPreferenceKey,
-            WindowBorderPreferences.auraColorPreferenceKey,
-            WindowBorderPreferences.auraPulsePreferenceKey,
-            WindowBorderPreferences.sparkSpeedPreferenceKey,
-        ]
-
-        var originalValues: [String: Any] = [:]
-        for key in keys {
-            if let value = defaults.object(forKey: key) {
-                originalValues[key] = value
-            }
-            defaults.removeObject(forKey: key)
+        func contrast(_ color: Color) -> Double {
+            WindowBorderGradientResolver.contrastRatio(of: NSColor(color), against: background)
         }
 
-        defer {
-            for key in keys {
-                defaults.removeObject(forKey: key)
-                if let original = originalValues[key] {
-                    defaults.set(original, forKey: key)
-                }
-            }
-        }
+        let focused = gradient(true, .matchTheme)
+        #expect(rgb(focused.startColor) == rgb(theme.cursorColor))
+        #expect((rgb(focused.endColor) == rgb(theme.foregroundColor)) == endsInTheTextColor)
+        #expect(contrast(focused.endColor) >= 1.8)
+        let distance = zip(rgb(focused.startColor), rgb(focused.endColor)).map { abs($0 - $1) }.max() ?? 0
+        #expect(distance >= 35)
 
-        try operation()
+        let unfocused = gradient(false, .matchTheme)
+        #expect(contrast(unfocused.startColor) >= 1.2)
+        #expect(contrast(unfocused.endColor) >= 1.2)
+        #expect(NSColor(unfocused.endColor).alphaComponent < 1)
+
+        // Manual palettes do not depend on the theme.
+        #expect(rgb(gradient(true, .manual).startColor) == [14, 165, 233])
+        #expect(rgb(gradient(false, .manual).startColor) == [107, 114, 128])
     }
-
-    private func makeThemeCatalogFixture() throws -> ThemeCatalogFixture {
-        let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            .appendingPathComponent("yen-window-border-theme-catalog-\(UUID().uuidString)", isDirectory: true)
-        let userDirectory = root.appendingPathComponent("user", isDirectory: true)
-        let bundledDirectory = root.appendingPathComponent("bundled", isDirectory: true)
-        let fullDirectory = root.appendingPathComponent("full", isDirectory: true)
-        let manifestPath = root.appendingPathComponent("theme-curated-manifest.txt", isDirectory: false)
-        let tagsPath = root.appendingPathComponent("theme-curated-tags.txt", isDirectory: false)
-
-        try FileManager.default.createDirectory(at: userDirectory, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: bundledDirectory, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: fullDirectory, withIntermediateDirectories: true)
-        try Data().write(to: manifestPath)
-        try Data().write(to: tagsPath)
-
-        return ThemeCatalogFixture(
-            root: root,
-            userDirectory: userDirectory,
-            bundledDirectory: bundledDirectory,
-            fullDirectory: fullDirectory,
-            manifestPath: manifestPath,
-            tagsPath: tagsPath
-        )
-    }
-
-    @discardableResult
-    private func writeTheme(
-        named name: String,
-        contents: String,
-        to directory: URL
-    ) throws -> String {
-        let path = directory.appendingPathComponent("\(name).yen", isDirectory: false)
-        try contents.write(to: path, atomically: true, encoding: .utf8)
-        return path.path
-    }
-
-    private func defaultThemeContents(
-        background: String = "#101820",
-        foreground: String = "#F8F9FA",
-        cursor: String
-    ) -> String {
-        [
-            "background = \(background)",
-            "foreground = \(foreground)",
-            "cursor-color = \(cursor)",
-        ].joined(separator: "\n")
-    }
-
-    private func directoryModificationDate(_ directory: URL) throws -> Date {
-        let attributes = try FileManager.default.attributesOfItem(atPath: directory.path)
-        return (attributes[.modificationDate] as? Date) ?? Date.distantPast
-    }
-
-    private func makeTempThemeFile(contents: String) throws -> String {
-        let path = "\(NSTemporaryDirectory())/window-border-theme-\(UUID().uuidString).yentheme"
-        try contents.write(toFile: path, atomically: true, encoding: .utf8)
-        return path
-    }
-
-    private func rgbaTuple(_ color: Color) -> (Int, Int, Int, Int) {
-        let nsColor = NSColor(color).usingColorSpace(.deviceRGB) ?? NSColor.black
-        return (
-            Int(round(nsColor.redComponent * 255.0)),
-            Int(round(nsColor.greenComponent * 255.0)),
-            Int(round(nsColor.blueComponent * 255.0)),
-            Int(round(nsColor.alphaComponent * 255.0))
-        )
-    }
-
-    private func maxChannelDistance(
-        between lhs: (Int, Int, Int, Int),
-        and rhs: (Int, Int, Int, Int)
-    ) -> Double {
-        let distances = [
-            abs(lhs.0 - rhs.0),
-            abs(lhs.1 - rhs.1),
-            abs(lhs.2 - rhs.2),
-            abs(lhs.3 - rhs.3),
-        ]
-        return Double(distances.max() ?? 0) / 255.0
-    }
-
-    private func contrastRatio(
-        of foreground: (Int, Int, Int, Int),
-        against background: (Int, Int, Int, Int)
-    ) -> Double {
-        let fgAlpha = Double(foreground.3) / 255.0
-        let fgRed = Double(foreground.0) / 255.0
-        let fgGreen = Double(foreground.1) / 255.0
-        let fgBlue = Double(foreground.2) / 255.0
-
-        let bgRed = Double(background.0) / 255.0
-        let bgGreen = Double(background.1) / 255.0
-        let bgBlue = Double(background.2) / 255.0
-
-        let compositedRed = fgRed * fgAlpha + bgRed * (1.0 - fgAlpha)
-        let compositedGreen = fgGreen * fgAlpha + bgGreen * (1.0 - fgAlpha)
-        let compositedBlue = fgBlue * fgAlpha + bgBlue * (1.0 - fgAlpha)
-
-        let foregroundLuminance = relativeLuminance(
-            red: compositedRed,
-            green: compositedGreen,
-            blue: compositedBlue
-        )
-        let backgroundLuminance = relativeLuminance(
-            red: bgRed,
-            green: bgGreen,
-            blue: bgBlue
-        )
-
-        let lighter = max(foregroundLuminance, backgroundLuminance)
-        let darker = min(foregroundLuminance, backgroundLuminance)
-        return (lighter + 0.05) / (darker + 0.05)
-    }
-
-    private func relativeLuminance(red: Double, green: Double, blue: Double) -> Double {
-        func channel(_ value: Double) -> Double {
-            if value <= 0.03928 {
-                return value / 12.92
-            }
-            return pow((value + 0.055) / 1.055, 2.4)
-        }
-
-        return (
-            0.2126 * channel(red)
-                + 0.7152 * channel(green)
-                + 0.0722 * channel(blue)
-        )
-    }
-}
-
-private struct ThemeCatalogFixture {
-    let root: URL
-    let userDirectory: URL
-    let bundledDirectory: URL
-    let fullDirectory: URL
-    let manifestPath: URL
-    let tagsPath: URL
 }

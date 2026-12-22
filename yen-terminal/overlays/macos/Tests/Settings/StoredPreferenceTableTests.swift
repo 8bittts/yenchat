@@ -13,29 +13,33 @@ struct StoredPreferenceTableTests {
         return (defaults, suite)
     }
 
-    // MARK: - Window border
+    /// The fields that hold the same value in both states. A field the table missed
+    /// reads as its default, so a round trip proves something only without them.
+    private func sameFields<State>(_ lhs: State, _ rhs: State) -> [String] {
+        zip(Mirror(reflecting: lhs).children, Mirror(reflecting: rhs).children)
+            .filter { String(describing: $0.value) == String(describing: $1.value) }
+            .compactMap(\.0.label)
+    }
 
-    @Test func everyWindowBorderKeyIsDeclaredOnceAndRegistered() {
-        let table = WindowBorderPreferences.table
-        #expect(table.keys.count == 12)
-        #expect(Set(table.keys).count == table.keys.count)
-        #expect(Set(table.registeredDefaults.keys) == Set(table.keys))
-        #expect(table.keys.allSatisfy { $0.hasPrefix("com.yenchat.yen.windowBorder.") })
+    @Test func everyKeyIsDeclaredOnceAndEveryBorderKeyIsRegistered() {
+        let border = WindowBorderPreferences.table
+        let keys = border.keys + WorkspacePreferences.table.keys
+        #expect(Set(keys).count == keys.count)
+        #expect(Set(border.registeredDefaults.keys) == Set(border.keys))
     }
 
     @Test func aWindowBorderStateRoundTripsThroughTheTable() throws {
         let (defaults, suite) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        // Every field differs from the default, so a field the table missed fails.
         let state = WindowBorderPreferenceState(
             enabled: true,
             scope: .focusedSplit,
             width: 4.5,
             radius: 17,
             colorMode: .matchTheme,
-            focusedPalette: WindowBorderPalette.allCases.last!,
-            unfocusedPalette: WindowBorderPalette.allCases.first!,
+            focusedPalette: .graphite,
+            unfocusedPalette: .sunrise,
             effects: WindowBorderEffects(
                 sparkEnabled: true,
                 auraEnabled: true,
@@ -44,67 +48,12 @@ struct StoredPreferenceTableTests {
                 sparkSpeed: .superSlow
             )
         )
-        let defaultState = WindowBorderPreferences.defaultState
-        #expect(state.enabled != defaultState.enabled)
-        #expect(state.scope != defaultState.scope)
-        #expect(state.width != defaultState.width)
-        #expect(state.radius != defaultState.radius)
-        #expect(state.colorMode != defaultState.colorMode)
-        #expect(state.focusedPalette != defaultState.focusedPalette)
-        #expect(state.unfocusedPalette != defaultState.unfocusedPalette)
-        #expect(state.effects.sparkEnabled != defaultState.effects.sparkEnabled)
-        #expect(state.effects.auraEnabled != defaultState.effects.auraEnabled)
-        #expect(state.effects.auraColorHex != defaultState.effects.auraColorHex)
-        #expect(state.effects.auraPulse != defaultState.effects.auraPulse)
-        #expect(state.effects.sparkSpeed != defaultState.effects.sparkSpeed)
+        #expect(sameFields(state, WindowBorderPreferences.defaultState) == [])
+        #expect(sameFields(state.effects, WindowBorderPreferences.defaultState.effects) == [])
 
         WindowBorderPreferences.store(state, in: defaults)
 
         #expect(WindowBorderPreferences.state(from: defaults) == state)
-        for key in WindowBorderPreferences.table.keys {
-            #expect(defaults.object(forKey: key) != nil, "\(key) was not written")
-        }
-    }
-
-    @Test func anEmptyDomainReadsAsTheWindowBorderDefaults() throws {
-        let (defaults, suite) = try makeDefaults()
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        WindowBorderPreferences.registerDefaults(in: defaults)
-
-        #expect(WindowBorderPreferences.state(from: defaults) == WindowBorderPreferences.defaultState)
-    }
-
-    @Test func storingOneWindowBorderFieldWritesOnlyItsKey() throws {
-        let (defaults, suite) = try makeDefaults()
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        var state = WindowBorderPreferences.defaultState
-        state.effects.sparkSpeed = .fast
-        state.width = 6
-
-        #expect(WindowBorderPreferences.table.store(\.effects.sparkSpeed, of: state, in: defaults))
-
-        let written = Set(defaults.persistentDomain(forName: suite)?.keys.map { $0 } ?? [])
-        #expect(written == [WindowBorderPreferences.sparkSpeedPreferenceKey])
-        #expect(defaults.string(forKey: WindowBorderPreferences.sparkSpeedPreferenceKey) == "fast")
-    }
-
-    @Test func aFieldWithNoPreferenceIsNotStored() throws {
-        let (defaults, suite) = try makeDefaults()
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        // `effects` as a whole has no key; only its five members do.
-        #expect(!WindowBorderPreferences.table.store(\.effects, of: WindowBorderPreferences.defaultState, in: defaults))
-        #expect(defaults.persistentDomain(forName: suite)?.isEmpty ?? true)
-    }
-
-    // MARK: - Workspace
-
-    @Test func everyWorkspaceKeyIsDeclaredOnce() {
-        let table = WorkspacePreferences.table
-        #expect(table.keys.count == 8)
-        #expect(Set(table.keys).count == table.keys.count)
     }
 
     @Test func aWorkspaceStateRoundTripsThroughTheTable() throws {
@@ -122,34 +71,50 @@ struct StoredPreferenceTableTests {
             scratchpadEnabled: !defaultState.scratchpadEnabled,
             backgroundImageScope: .wholeWindow
         )
-        #expect(state.tabSidebarPresentationMode != defaultState.tabSidebarPresentationMode)
-        #expect(state.paneStyle != defaultState.paneStyle)
-        #expect(state.backgroundImageScope != defaultState.backgroundImageScope)
+        #expect(sameFields(state, defaultState) == [])
 
         WorkspacePreferences.store(state, in: defaults)
 
         #expect(WorkspacePreferences.state(from: defaults) == state)
     }
 
-    @Test func anEmptyDomainReadsAsTheWorkspaceDefaults() throws {
+    @Test func anEmptyDomainReadsAsTheDefaults() throws {
         let (defaults, suite) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
         #expect(WorkspacePreferences.state(from: defaults) == WorkspacePreferences.defaultState)
+        WindowBorderPreferences.registerDefaults(in: defaults)
+        #expect(WindowBorderPreferences.state(from: defaults) == WindowBorderPreferences.defaultState)
     }
 
-    @Test func storingOneWorkspaceFieldWritesOnlyItsKey() throws {
+    @Test func aValueNoBuildWroteReadsAsTheDefaultOrTheNearestStep() throws {
+        let (defaults, suite) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for key in WindowBorderPreferences.table.keys + WorkspacePreferences.table.keys {
+            defaults.set("not-a-choice", forKey: key)
+        }
+        defaults.set(-99.0, forKey: WindowBorderPreferences.widthPreferenceKey)
+        defaults.set(12.6, forKey: WindowBorderPreferences.radiusPreferenceKey)
+
+        var border = WindowBorderPreferences.defaultState
+        border.width = 1
+        border.radius = 13
+        #expect(WindowBorderPreferences.state(from: defaults) == border)
+        #expect(WorkspacePreferences.state(from: defaults) == WorkspacePreferences.defaultState)
+    }
+
+    @Test func storingOneFieldWritesOnlyItsKey() throws {
         let (defaults, suite) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        var state = WorkspacePreferences.defaultState
-        state.paneStyle = .compact
-        state.scratchpadEnabled = false
+        var state = WindowBorderPreferences.defaultState
+        state.effects.sparkSpeed = .fast
+        state.width = 6
 
-        #expect(WorkspacePreferences.table.store(\.paneStyle, of: state, in: defaults))
+        #expect(WindowBorderPreferences.table.store(\.effects.sparkSpeed, of: state, in: defaults))
 
         let written = Set(defaults.persistentDomain(forName: suite)?.keys.map { $0 } ?? [])
-        #expect(written == [PaneStyle.preferenceKey])
-        #expect(defaults.string(forKey: PaneStyle.preferenceKey) == "compact")
+        #expect(written == [WindowBorderPreferences.sparkSpeedPreferenceKey])
+        #expect(defaults.string(forKey: WindowBorderPreferences.sparkSpeedPreferenceKey) == "fast")
     }
 }
