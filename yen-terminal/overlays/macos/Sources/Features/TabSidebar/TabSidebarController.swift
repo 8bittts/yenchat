@@ -223,6 +223,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         }
     }
     private var hasSetup = false
+    private(set) weak var menuItem: NSMenuItem?
     private var observingWindows = false
     private var refreshTimer: Timer?
     private var escapeMonitor: Any?
@@ -262,8 +263,8 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             )
             item.keyEquivalentModifierMask = [.command, .shift]
             item.target = self
-            item.setImageIfDesired(systemSymbolName: "sidebar.left")
             viewMenu.addItem(item)
+            menuItem = item
         }
     }
 

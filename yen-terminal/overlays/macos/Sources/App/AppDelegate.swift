@@ -742,7 +742,7 @@ class AppDelegate: NSObject,
     }
 
     /// Setup all the images for our menu items, once.
-    @objc private func setupMenuImages() {
+    @MainActor @objc private func setupMenuImages() {
         NotificationCenter.default.removeObserver(self, name: NSMenu.didBeginTrackingNotification, object: nil)
 
         // Note: This COULD Be done all in the xib file, but I find it easier to
@@ -806,6 +806,12 @@ class AppDelegate: NSObject,
         // YEN's "Float on Top" already use that shape in this same menu.
         self.menuBringAllToFront?.setImageIfDesired(systemSymbolName: "square.3.layers.3d.top.filled")
         self.menuFindParent?.setImageIfDesired(systemSymbolName: "text.page.badge.magnifyingglass")
+
+        TabSidebarController.shared.menuItem?.setImageIfDesired(systemSymbolName: "sidebar.left")
+        ScratchpadController.shared.menuItem?.setImageIfDesired(systemSymbolName: "square.and.pencil")
+        for item in LayoutShortcutController.shared.menuItems {
+            item.setImageIfDesired(systemSymbolName: LayoutTemplate.allCases[item.tag].commandPaletteIconName)
+        }
     }
 
     /// Sync all of our menu item keyboard shortcuts with the YEN configuration.

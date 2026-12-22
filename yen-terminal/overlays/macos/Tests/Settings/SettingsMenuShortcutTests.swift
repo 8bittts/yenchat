@@ -16,6 +16,16 @@ struct SettingsMenuShortcutTests {
         NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: mainMenu)
         defer { NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: mainMenu) }
         #expect(secure.image != nil)
+
+        // YEN adds these items in code, so no outlet names them.
+        let view = try #require(mainMenu.item(withTitle: "View")?.submenu)
+        let file = try #require(mainMenu.item(withTitle: "File")?.submenu)
+        for title in ["Toggle Tab Sidebar", "Toggle Scratchpad"] {
+            #expect(view.item(withTitle: title)?.image != nil, "\(title)")
+        }
+        for layout in LayoutTemplate.allCases {
+            #expect(file.item(withTitle: layout.displayName)?.image != nil, "\(layout.displayName)")
+        }
     }
 
     @MainActor @Test func applicationMenuOffersTheGhosttyKeyboardAndDefaultTerminalItems() throws {

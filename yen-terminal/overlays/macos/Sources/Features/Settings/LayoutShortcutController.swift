@@ -6,6 +6,7 @@ import Cocoa
 final class LayoutShortcutController: NSObject, NSMenuItemValidation {
     static let shared = LayoutShortcutController()
     private var hasSetup = false
+    private(set) var menuItems: [NSMenuItem] = []
     private var localKeyMonitor: Any?
 
     private override init() { super.init() }
@@ -31,10 +32,8 @@ final class LayoutShortcutController: NSObject, NSMenuItemValidation {
             item.keyEquivalentModifierMask = [.command, .option]
             item.tag = offset
             item.target = self
-            // Same glyph the command palette shows for this layout, so the two
-            // surfaces cannot drift apart.
-            item.setImageIfDesired(systemSymbolName: layout.commandPaletteIconName)
             fileMenu.insertItem(item, at: insertIndex + 1 + offset)
+            menuItems.append(item)
         }
 
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in

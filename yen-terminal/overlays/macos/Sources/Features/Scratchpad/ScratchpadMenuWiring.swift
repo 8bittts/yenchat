@@ -12,8 +12,8 @@ extension ScratchpadController {
         )
         item.keyEquivalentModifierMask = [.command, .shift]
         item.target = self
-        item.setImageIfDesired(systemSymbolName: "square.and.pencil")
         viewMenu.addItem(item)
+        menuItem = item
     }
 
     @objc func toggleAction(_ sender: Any?) {

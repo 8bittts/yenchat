@@ -45,6 +45,7 @@ final class ScratchpadController: NSObject, ObservableObject, NSMenuItemValidati
     weak var textView: NSTextView?
     weak var anchorWindow: NSWindow?
     private var hasSetup = false
+    weak var menuItem: NSMenuItem?
     var escapeMonitor: Any?
     var saveWorkItem: DispatchWorkItem?
     var isLoadingPersistedText = false
