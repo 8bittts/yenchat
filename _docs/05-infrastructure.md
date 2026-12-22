@@ -65,6 +65,7 @@ Xcode signs both builds ad hoc, so the host app (`YEN_HOST_APP` in `scripts/lib/
 `14-vendor.sh --check --release` is the `/update-yen` Step 1 form: `scripts/lib/release-vendor-window.sh` accepts a Ghostty `behind` when the committed baseline was pushed by a `vendor:` commit within 24h, the vendor, engine and app files hold no uncommitted work besides the version numbers of the release, and the commit is on `origin/main`; nothing else that is behind, unknown, or missing is accepted, and the window is a constant rather than an env override.
 `scripts/lib/zig-toolchain.sh` is the one comparison of `zig version` against `.minimum_zig_version`; `14-vendor.sh` and `validate-environment.sh` both call it with their own bypass variables.
 `YEN_PREBUILD_COMPONENT_GATE_MODE=off|report|enforce` controls the pre-build `03-verify-components.sh` run; turn it off only when the caller already ran it.
+The build stops on a concurrency or App Intents warning in the app's build log, and no variable turns that off: fix the warning in the source.
 `YEN_VERBOSE_OVERLAYS=1` shows every line of `prepare-engine.sh`.
 
 A fresh git worktree has no `yen-terminal/ghostty/`, because it is gitignored and regenerated.

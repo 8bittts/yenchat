@@ -46,19 +46,6 @@ clear_zig_build_caches() {
     rm -rf zig-cache .zig-cache .yen-zig-global-cache
 }
 
-validate_gate_mode() {
-    local mode="$1"
-    case "$mode" in
-        off|report|enforce)
-            return 0
-            ;;
-        *)
-            echo "  ERROR: invalid diagnostics gate mode: $mode (expected off|report|enforce)"
-            return 1
-            ;;
-    esac
-}
-
 append_finding() {
     local existing="$1"
     local message="$2"
@@ -71,38 +58,22 @@ append_finding() {
 
 evaluate_gate_findings() {
     local gate_name="$1"
-    local mode="$2"
-    local findings="$3"
-
-    if [ "$mode" = "off" ]; then
-        echo "  $gate_name gate: off"
-        return 0
-    fi
+    local findings="$2"
 
     if [ -n "$findings" ]; then
-        echo "  $gate_name gate findings (${mode} mode):"
+        echo "  $gate_name gate findings:"
         echo "$findings" | sed 's/^/    /'
-        if [ "$mode" = "enforce" ]; then
-            echo "  ERROR: $gate_name gate failed in enforce mode"
-            return 1
-        fi
-        return 0
+        echo "  ERROR: $gate_name gate failed"
+        return 1
     fi
 
-    echo "  $gate_name gate passed (${mode} mode)"
-    return 0
+    echo "  $gate_name gate passed"
 }
 
 run_app_intents_source_guardrails() {
-    local mode="$1"
     local findings=""
     local keybind_file="overlays/macos/Sources/Features/App Intents/KeybindIntent.swift"
     local details_file="overlays/macos/Sources/Features/App Intents/GetTerminalDetailsIntent.swift"
-
-    if [ "$mode" = "off" ]; then
-        evaluate_gate_findings "App Intents source-compatibility" "$mode" ""
-        return 0
-    fi
 
     if [ ! -f "$keybind_file" ]; then
         findings=$(append_finding "$findings" "missing file: $keybind_file")
@@ -114,45 +85,33 @@ run_app_intents_source_guardrails() {
         findings=$(append_finding "$findings" "GetTerminalDetailsIntent parameterSummary drift detected")
     fi
 
-    evaluate_gate_findings "App Intents source-compatibility" "$mode" "$findings"
+    evaluate_gate_findings "App Intents source-compatibility" "$findings"
 }
 
 run_concurrency_log_gate() {
-    local mode="$1"
-    local log_file="$2"
+    local log_file="$1"
     local findings=""
-
-    if [ "$mode" = "off" ]; then
-        evaluate_gate_findings "macOS concurrency diagnostics" "$mode" ""
-        return 0
-    fi
 
     if [ ! -f "$log_file" ]; then
         findings=$(append_finding "$findings" "build log missing: $log_file")
-        evaluate_gate_findings "macOS concurrency diagnostics" "$mode" "$findings"
+        evaluate_gate_findings "macOS concurrency diagnostics" "$findings"
         return $?
     fi
 
     findings=$(grep -E "warning:.*(main actor-isolated|nonisolated context|Sendable|global actor|asynchronous alternative function)" "$log_file" || true)
 
-    evaluate_gate_findings "macOS concurrency diagnostics" "$mode" "$findings"
+    evaluate_gate_findings "macOS concurrency diagnostics" "$findings"
 }
 
 run_app_intents_log_gate() {
-    local mode="$1"
-    local log_file="$2"
+    local log_file="$1"
     local findings=""
     local app_intents_warnings=""
     local metadata_dir="$YEN_HOST_APP/Contents/Resources/Metadata.appintents"
 
-    if [ "$mode" = "off" ]; then
-        evaluate_gate_findings "App Intents build diagnostics" "$mode" ""
-        return 0
-    fi
-
     if [ ! -f "$log_file" ]; then
         findings=$(append_finding "$findings" "build log missing: $log_file")
-        evaluate_gate_findings "App Intents build diagnostics" "$mode" "$findings"
+        evaluate_gate_findings "App Intents build diagnostics" "$findings"
         return $?
     fi
 
@@ -165,13 +124,11 @@ run_app_intents_log_gate() {
         findings=$(append_finding "$findings" "$app_intents_warnings")
     fi
 
-    evaluate_gate_findings "App Intents build diagnostics" "$mode" "$findings"
+    evaluate_gate_findings "App Intents build diagnostics" "$findings"
 }
 
-validate_gate_mode "$CONCURRENCY_GATE_MODE" || exit 1
-validate_gate_mode "$APP_INTENTS_GATE_MODE" || exit 1
 echo "  Running App Intents source guardrails..."
-if ! run_app_intents_source_guardrails "$APP_INTENTS_GATE_MODE"; then
+if ! run_app_intents_source_guardrails; then
     exit 1
 fi
 
@@ -248,10 +205,10 @@ if ! yen_build_host "$YEN_HOST_WORK" "${HOST_BUILD_OPTIONS[@]}"; then
 fi
 
 echo "  Running post-build diagnostics preflight..."
-if ! run_concurrency_log_gate "$CONCURRENCY_GATE_MODE" "$YEN_HOST_BUILD_LOG"; then
+if ! run_concurrency_log_gate "$YEN_HOST_BUILD_LOG"; then
     exit 1
 fi
-if ! run_app_intents_log_gate "$APP_INTENTS_GATE_MODE" "$YEN_HOST_BUILD_LOG"; then
+if ! run_app_intents_log_gate "$YEN_HOST_BUILD_LOG"; then
     exit 1
 fi
 

@@ -77,8 +77,6 @@ export ZIG_GLOBAL_CACHE_DIR
 LOCK_KEY=$(printf '%s\n' "$REPO_ROOT" | cksum | awk '{print $1}')
 BUILD_LOCK_DIR="${TMPDIR:-/tmp}/yen-build-release-${LOCK_KEY}.lock"
 BUILD_LOCK_ACQUIRED=false
-CONCURRENCY_GATE_MODE="${YEN_CONCURRENCY_GATE_MODE:-report}"
-APP_INTENTS_GATE_MODE="${YEN_APP_INTENTS_GATE_MODE:-report}"
 PREBUILD_COMPONENT_GATE_MODE="${YEN_PREBUILD_COMPONENT_GATE_MODE:-enforce}"
 
 release_build_lock() {

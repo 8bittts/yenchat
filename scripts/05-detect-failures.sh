@@ -504,8 +504,7 @@ else
 
     cmp -s "$REPO_ROOT/yen-terminal/customizations/icons/Yen.icns" "$RESOURCES/YEN.icns" || fail "The app's icon file is not Yen.icns"
 
-    # App Intents metadata. The build phase only reports its absence unless
-    # YEN_APP_INTENTS_GATE_MODE=enforce, so the post-build gate requires it.
+    # App Intents metadata
     [ -d "$RESOURCES/Metadata.appintents" ] || fail "App Intents metadata bundle missing (Contents/Resources/Metadata.appintents)"
 
     # Info.plist checks
