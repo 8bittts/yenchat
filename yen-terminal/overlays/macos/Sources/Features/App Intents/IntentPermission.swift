@@ -324,6 +324,22 @@ func currentTerminalQueryAccess() -> TerminalQueryAccess {
     }
 }
 
+/// The permission an action needs. An action that copies terminal text out, or types into a
+/// terminal, must not pass as `control`, or that one answer would also give `read` and `input`.
+func intentPermissionScope(forAction action: String) -> IntentPermissionScope {
+    let parts = normalizedAutomationAction(action).split(separator: ":", maxSplits: 1)
+    switch parts.first {
+    case "copy_to_clipboard", "copy_url_to_clipboard", "copy_title_to_clipboard":
+        return .read
+    case "write_screen_file", "write_scrollback_file", "write_selection_file":
+        return parts.last?.hasPrefix("paste") == true ? .input : .read
+    case "paste_from_clipboard", "paste_from_selection", "text", "csi", "esc", "cursor_key":
+        return .input
+    default:
+        return .control
+    }
+}
+
 /// Shared body for the allowlisted control-action App Intents (`CommandPaletteIntent`,
 /// `KeybindIntent`), whose `perform()` bodies were byte-identical. Returns whether the
 /// resolved action was performed; throws `YENIntentError` on permission, surface, or
@@ -334,7 +350,7 @@ func performAllowlistedControlAction(
     command: CommandEntity,
     requestPermission: (IntentPermissionScope) async -> Bool = { await requestIntentPermission(scope: $0) }
 ) async throws -> Bool {
-    guard await requestPermission(.control) else {
+    guard await requestPermission(intentPermissionScope(forAction: command.action)) else {
         throw YENIntentError.permissionDenied
     }
 
