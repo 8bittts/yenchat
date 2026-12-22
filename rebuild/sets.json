@@ -484,51 +484,6 @@
 			"name": "guest-cli"
 		},
 		{
-			"description": "One row per launch, restart set, file set and host-key case of each app in the privacy runs (scripts/rebuild/12-guest-privacy.ts).",
-			"enums": {
-				"agrees": [
-					"no",
-					"yes"
-				],
-				"app": [
-					"candidate",
-					"release"
-				],
-				"kind": [
-					"cycles",
-					"files",
-					"launch",
-					"ssh"
-				],
-				"subject": [
-					"attach-changed",
-					"attach-unknown",
-					"default",
-					"detect",
-					"list-changed",
-					"list-trusted",
-					"list-unknown",
-					"offline",
-					"restart-under-load",
-					"sessions"
-				]
-			},
-			"fields": [
-				"agrees",
-				"app",
-				"cause",
-				"detail",
-				"kind",
-				"record",
-				"result",
-				"subject"
-			],
-			"file": "rows/guest-privacy.jsonl",
-			"id_prefix": "GPV",
-			"kind": "record",
-			"name": "guest-privacy"
-		},
-		{
 			"description": "One row per property of the Phase 6 release-candidate box, per change the gates must refuse or do not see, and per release check that is not run (scripts/rebuild/08-candidate-gates.ts).",
 			"enums": {
 				"kind": [

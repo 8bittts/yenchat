@@ -10,9 +10,8 @@
 // command of a fixed list inside the shell. No key, mouse or clipboard event
 // is ever sent: the harness signals only shells whose PID it recorded.
 
-import { BUNDLED_CLI } from "./guest-cli";
 import { paneWake } from "./guest-pane-wake";
-import { APP_PATH, RUN_DIR } from "./guest-run";
+import { APP_PATH, BUNDLED_CLI, RUN_DIR } from "./guest-run";
 import {
 	APP_EXECUTABLE,
 	STAGE_DIR,

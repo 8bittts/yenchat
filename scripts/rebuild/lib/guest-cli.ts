@@ -12,13 +12,12 @@
 
 import { createHash } from "node:crypto";
 import { canonicalJson } from "../../lib/rebuild-data";
-import { APP_PATH, RUN_DIR } from "./guest-run";
+import { APP_PATH, BUNDLED_CLI, RUN_DIR } from "./guest-run";
 
 export const CLI_KIND = "guest-cli";
 export const CLI_DIR = `${RUN_DIR}/cli`;
 export const FIXTURE_DIR = `${CLI_DIR}/fx`;
 export const APP_EXE = `${APP_PATH}/Contents/MacOS/yen`;
-export const BUNDLED_CLI = `${APP_PATH}/Contents/Resources/bin/yen`;
 export const APPS = ["release", "candidate"] as const;
 export type App = (typeof APPS)[number];
 

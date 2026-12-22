@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, readRegistry } from "../scripts/lib/rebuild-data";
-import { BUNDLED_CLI } from "../scripts/rebuild/lib/guest-cli";
+import { BUNDLED_CLI } from "../scripts/rebuild/lib/guest-run";
 import {
 	buildUseScript,
 	copiesScript,

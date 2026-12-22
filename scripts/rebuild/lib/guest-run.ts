@@ -7,6 +7,8 @@ import { SNAPSHOT_PL, WINDOWS_JS } from "./guest-collect";
 
 export const RUN_DIR = "/Users/Shared/yen-run";
 export const APP_PATH = "/Applications/YEN.app";
+/** The CLI the installed app bundles. */
+export const BUNDLED_CLI = `${APP_PATH}/Contents/Resources/bin/yen`;
 
 const write = (path: string, text: string, tag: string) =>
 	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;

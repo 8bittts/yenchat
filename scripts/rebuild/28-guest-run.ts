@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
 import { blockSwift } from "./62-fixture-home";
 import { bootGuest, instanceStatus, stopGuest } from "./lib/guest-boot";
+import { type builtFromTar, checkBuiltInstall } from "./lib/guest-built";
 import {
 	HOST_DISK_FLOOR_GIB,
 	hostMeasure,
@@ -27,6 +28,8 @@ import {
 	installPushedScript,
 	RUN_DIR,
 } from "./lib/guest-run";
+import { stageCandidateScript, stageReleaseScript } from "./lib/guest-survival";
+import type { Pins } from "./lib/guest-survival-check";
 import { REPO_ROOT } from "./lib/host";
 import { buildFixture } from "./lib/upgrade-fixture";
 
@@ -438,4 +441,26 @@ export function pullScratch(
 		300,
 	);
 	if (result.status === 0) writeFileSync(dest, result.stdout);
+}
+
+/** Install the pinned release, keep a copy of it, and unpack the candidate beside it. */
+export function stageCandidate(
+	go: (name: string, script: string) => Map<string, string>,
+	ctx: Context,
+	built: ReturnType<typeof builtFromTar>,
+	pins: Pins,
+): Map<string, string> {
+	install(ctx);
+	const release = go("sv-stage-release", stageReleaseScript());
+	if (release.get("executable_sha256") !== pins.release.executable_sha256)
+		throw new Error("the installed release is not the pinned executable");
+	push(ctx.target, ctx.clone, built.archive, "app.tgz");
+	const candidate = go(
+		"sv-stage-candidate",
+		stageCandidateScript(built.record.archive_sha256),
+	);
+	checkBuiltInstall(candidate, built.record);
+	if (candidate.get("executable_sha256") !== pins.candidate.executable_sha256)
+		throw new Error("the staged candidate is not the pinned executable");
+	return candidate;
 }

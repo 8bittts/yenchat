@@ -1,9 +1,9 @@
 // The plan and the guest side of the privacy and reliability run
 // (`_docs/16-rebuild.md` → Privacy and reliability in the guest). One clone
-// holds the pinned 1.313 release and the candidate; each goes through the same
-// launches, file snapshot, SSH host-key cases and restart cycles. Each script
-// runs inside the guest through `limactl shell ... /bin/sh -s` and prints
-// `key=value` markers.
+// holds the candidate, which goes through three watched launches, a file
+// snapshot, the SSH host-key cases and restart cycles. Each script runs inside
+// the guest through `limactl shell ... /bin/sh -s` and prints `key=value`
+// markers.
 //
 // The plan is data, and its digest is in the record, so a record of another
 // plan is refused.
@@ -11,22 +11,15 @@
 import { createHash } from "node:crypto";
 import { canonicalJson } from "../../lib/rebuild-data";
 import {
-	APP_EXE,
-	APPS,
-	type App,
-	BUNDLED_CLI,
-	normalizePath,
-} from "./guest-cli";
-import {
 	CONTROL_PL,
 	FILES_PL,
 	LEFT_PL,
 	LOAD_PL,
 	TRACK_PL,
 } from "./guest-privacy-tools";
-import { APP_PATH, RUN_DIR } from "./guest-run";
+import { APP_PATH, BUNDLED_CLI, RUN_DIR } from "./guest-run";
+import { APP_EXECUTABLE } from "./guest-survival";
 
-export { APPS, type App };
 export const PRIVACY_KIND = "guest-privacy";
 export const PV_DIR = `${RUN_DIR}/pv`;
 
@@ -105,7 +98,6 @@ export function planSha256(): string {
 	return createHash("sha256")
 		.update(
 			canonicalJson({
-				apps: APPS,
 				control: [CONTROL_SECONDS, MIN_CONTROL_SAMPLES],
 				cycle: [CYCLES, CYCLE_SECONDS, MIN_CYCLE_SAMPLES, LEFT_GRACE_SECONDS],
 				cycle_ends: CYCLE_IDS.map((_, i) => cycleEnd(i + 1)),
@@ -127,8 +119,6 @@ export function planSha256(): string {
 function need(ok: boolean, what: string): void {
 	if (!ok) throw new Error(`unsafe ${what}`);
 }
-const needApp = (app: App) =>
-	need((APPS as readonly string[]).includes(app), "app");
 
 const write = (path: string, text: string, tag: string) =>
 	`cat > "${path}" <<'${tag}'\n${text}\n${tag}\n`;
@@ -163,22 +153,15 @@ const RESOLVE = `{ dscacheutil -q host -a name ${UPDATE_HOST} | sed -n 's/^ip.*_
 /** The folders only this app's processes run from. */
 const OWN = `"${APP_PATH}/" "$HOME/.local/state/yen/"`;
 
-/** Install the programs, the checkout's CLI wrapper and the pane fragment, and resolve the update host for the sampler's classes. */
+/** Install the programs and the pane fragment, and resolve the update host for the sampler's classes. */
 export function toolsScript(): string {
 	return `set -e
-test -x "${RUN_DIR}/cli/yen-cli/bin/yen"
-mkdir -p "${PV_DIR}/clibin" "${PV_DIR}/out"
+mkdir -p "${PV_DIR}/out"
 ${write(`${PV_DIR}/track.pl`, TRACK_PL, "YEN_PL")}
 ${write(`${PV_DIR}/left.pl`, LEFT_PL, "YEN_PL")}
 ${write(`${PV_DIR}/files.pl`, FILES_PL, "YEN_PL")}
 ${write(`${PV_DIR}/control.pl`, CONTROL_PL, "YEN_PL")}
 ${write(`${PV_DIR}/load.pl`, LOAD_PL, "YEN_PL")}
-cat > "${PV_DIR}/clibin/yen" <<'YEN_WRAP'
-#!/bin/sh
-exec "${RUN_DIR}/cli/yen-cli/bin/yen" "$@"
-YEN_WRAP
-chmod 755 "${PV_DIR}/clibin/yen"
-printf '%s\\n' 'export YEN_BIN_DIR="${PV_DIR}/clibin"' >> "$HOME/.zshrc"
 cat >> "$HOME/.zshrc" <<'YEN_RC'
 ${privacyRcFragment()}YEN_RC
 : > "${PV_DIR}/classes.txt"
@@ -192,9 +175,8 @@ echo "marker=pv-tools"
 }
 
 /** The positive controls, sampled by the same tracker as the apps; only the recorded processes are ended. */
-export function controlScript(app: App): string {
-	needApp(app);
-	const O = `${PV_DIR}/out/control-${app}`;
+export function controlScript(): string {
+	const O = `${PV_DIR}/out/control`;
 	return `set -e
 test ! -e "${O}.sock"
 perl "${PV_DIR}/control.pl" "${O}.sock" ${PROBE_HOST} > "${O}.ready" 2> /dev/null < /dev/null &
@@ -203,7 +185,7 @@ i=0; while ! grep -q ready "${O}.ready" && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1
 grep -q ready "${O}.ready"
 perl "${PV_DIR}/track.pl" "$ctl" ${CONTROL_SECONDS} ${SAMPLE_EVERY_SECONDS} "${O}" "${PV_DIR}/classes.txt"
 perl "${PV_DIR}/left.pl" "${O}.tree" end
-echo "marker=pv-control-${app}"
+echo "marker=pv-control"
 `;
 }
 
@@ -221,8 +203,7 @@ const kindOf = (id: string): LaunchKind =>
 	CYCLE_IDS.includes(id) ? "cycle" : (id as LaunchId);
 
 /** Remove the state of earlier launches in this clone and write the launch's preferences. The cycles take one reset, before the first, so what each one leaves adds up. */
-export function resetScript(app: App, id: string): string {
-	needApp(app);
+export function resetScript(id: string): string {
 	const prefs = LAUNCH_PREFS[kindOf(id)];
 	need(prefs !== undefined, "launch");
 	return `set -e
@@ -235,7 +216,7 @@ defaults delete com.yenchat.yen > /dev/null 2>&1 || true
 ${prefs.map(([k, v]) => `defaults write com.yenchat.yen ${k} -bool ${v}`).join("\n")}
 echo "pref_keys=$(defaults read com.yenchat.yen 2> /dev/null | grep -c ' = ' | tr -d ' ')"
 echo "temp_files=$(find "$DARWIN/T" /private/tmp -maxdepth 1 -name 'yen*' | wc -l | tr -d ' ')"
-echo "marker=pv-reset-${app}-${id}"
+echo "marker=pv-reset-${id}"
 `;
 }
 
@@ -269,8 +250,7 @@ else echo "load_points=0"; fi`;
  * what it left behind. The processes left behind are ended by their recorded
  * PID and start, so the next launch starts with none of them.
  */
-export function launchScript(app: App, id: string): string {
-	needApp(app);
+export function launchScript(id: string): string {
 	const kind = kindOf(id);
 	need(kind in LAUNCH_PREFS, "launch");
 	const cycle = kind === "cycle";
@@ -280,14 +260,14 @@ export function launchScript(app: App, id: string): string {
 if pgrep -x yen > /dev/null; then echo "app_running=yes"; exit 1; fi
 ${DARWIN}
 ${CRASHES}
-O="${PV_DIR}/out/${app}-${id}"; label="${app}-${id}"
+O="${PV_DIR}/out/${id}"; label="${id}"
 echo "$label" > "${PV_DIR}/label"
 ${cycle ? `: > "${PV_DIR}/load"` : `test ! -e "${PV_DIR}/load" || /bin/rm "${PV_DIR}/load"`}
 : > "$O.marker"; sleep 1
 ${id === "offline" ? "" : RESOLVE}
 echo "own_before=$(ps -axww -o comm= | grep -c -e "^${APP_PATH}/" -e "^$HOME/.local/state/yen/" || true)"
 c0=$(crashes); i0=$(ips); d0=$(installers)
-echo "exe_sha256=$(shasum -a 256 "${APP_EXE}" | cut -d' ' -f1)"
+echo "exe_sha256=$(shasum -a 256 "${APP_EXECUTABLE}" | cut -d' ' -f1)"
 t0=$(${NOW})
 open -a "${APP_PATH}" 2> "$O.open-err.txt" && echo "open_exit=0" || echo "open_exit=$?"
 pid=""; i=0
@@ -295,14 +275,14 @@ while [ -z "$pid" ] && [ $i -lt 150 ]; do pid=$(pgrep -x yen | head -1 || true);
 if [ -z "$pid" ]; then echo "pid_found=no"; else
 echo "pid_found=yes"
 echo "app_count=$(pgrep -x yen | wc -l | tr -d ' ')"
-echo "from_installed=$( [ "$(ps -o comm= -p "$pid")" = "${APP_EXE}" ] && echo yes || echo no)"
+echo "from_installed=$( [ "$(ps -o comm= -p "$pid")" = "${APP_EXECUTABLE}" ] && echo yes || echo no)"
 perl "${PV_DIR}/track.pl" "$pid" ${seconds} ${SAMPLE_EVERY_SECONDS} "$O" "${PV_DIR}/classes.txt" ${OWN}
 watched=$(${NOW})
 echo "rss_kib=$(ps -o rss= -p "$pid" | tr -d ' ' || true)"
 awk -v l="$label" -v t="$t0" '$1 == l && !n++ { printf "prompt_seconds=%.1f\\n", $3 - t } END { print "prompts=" n + 0 }' "${PV_DIR}/prompts.txt" 2> /dev/null || echo "prompts=0"
 ${cycle ? LOAD_FACTS : ""}
 ${id === "sessions" ? SNAPSHOT : ""}
-if [ "$(ps -o comm= -p "$pid" || true)" = "${APP_EXE}" ]; then
+if [ "$(ps -o comm= -p "$pid" || true)" = "${APP_EXECUTABLE}" ]; then
   kill -${end === "term" ? "TERM" : "KILL"} "$pid"
   i=0; while kill -0 "$pid" 2> /dev/null && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1)); done
   if kill -0 "$pid" 2> /dev/null; then kill -KILL "$pid"; echo "ended_by=${end}-timeout"; else echo "ended_by=${end}"; fi
@@ -315,7 +295,7 @@ fi
 echo "crash_new=$(( $(crashes) - c0 ))"
 echo "ips_new=$(( $(ips) - i0 ))"
 echo "installer_new=$(( $(installers) - d0 ))"
-echo "marker=pv-launch-${app}-${id}"
+echo "marker=pv-launch-${id}"
 `;
 }
 
@@ -329,12 +309,11 @@ const PROBE = (key: string) =>
  * asks again, runs the launch, asks again, and always puts the route back.
  * `networkOff` and `networkOn` change only the guest's own network service.
  */
-export function offlineStartScript(app: App): string {
-	needApp(app);
-	const F = `${PV_DIR}/offline-${app}`;
+export function offlineStartScript(): string {
+	const F = `${PV_DIR}/offline`;
 	return `set -e
 test ! -e "${F}.txt"
-${write(`${F}-launch.sh`, launchScript(app, "offline"), "YEN_LAUNCH")}
+${write(`${F}-launch.sh`, launchScript("offline"), "YEN_LAUNCH")}
 cat > "${F}.sh" <<'YEN_OFFLINE'
 svc=$(networksetup -listallnetworkservices | sed -n 2p)
 ifc=$(route -n get default | awk '/interface:/ { print $2 }')
@@ -359,19 +338,18 @@ ${PROBE("probe_after")}
 echo "offline_done=yes"
 YEN_OFFLINE
 nohup /bin/sh "${F}.sh" > "${F}.txt" 2> "${F}.err" < /dev/null &
-echo "marker=pv-offline-start-${app}"
+echo "marker=pv-offline-start"
 `;
 }
 
 /** Wait for the detached offline launch and print its markers. */
-export function offlineResultScript(app: App): string {
-	needApp(app);
-	const F = `${PV_DIR}/offline-${app}.txt`;
+export function offlineResultScript(): string {
+	const F = `${PV_DIR}/offline.txt`;
 	return `set -e
 i=0; while ! grep -q '^offline_done=yes' "${F}" && [ $i -lt 240 ]; do sleep 1; i=$((i+1)); done
 grep -q '^offline_done=yes' "${F}"
 cat "${F}"
-echo "marker=pv-launch-${app}-offline"
+echo "marker=pv-launch-offline"
 `;
 }
 
@@ -412,8 +390,7 @@ echo "marker=pv-ssh-server"
  * logged during the case, whether a trust question was printed, and which of
  * the CLI's two refusals it printed.
  */
-export function sshCasesScript(app: App): string {
-	needApp(app);
+export function sshCasesScript(): string {
 	const S = `${PV_DIR}/ssh`;
 	const cases = SSH_CASES.map((c) => {
 		const args =
@@ -425,7 +402,7 @@ export function sshCasesScript(app: App): string {
 	return `set -e
 K="$HOME/.ssh/known_hosts"; port=$(cat "${S}/port")
 kill -0 "$(cat "${S}/pid")"
-echo "exe_sha256=$(shasum -a 256 "${APP_EXE}" | cut -d' ' -f1)"
+echo "exe_sha256=$(shasum -a 256 "${APP_EXECUTABLE}" | cut -d' ' -f1)"
 echo "terminal=$( (: < /dev/tty) 2> /dev/null && echo yes || echo no)"
 count() { grep -c "$1" "${S}/log" || true; }
 run() {
@@ -446,7 +423,7 @@ run() {
   echo "ssh_$id=$s|$same|$(( $(count 'Connection from') - c0 ))|$(( $(count 'Accepted publickey') - a0 ))|$asked|$said"
 }
 ${cases.join("\n")}
-echo "marker=pv-ssh-${app}"
+echo "marker=pv-ssh"
 `;
 }
 
@@ -509,7 +486,7 @@ export interface Launch extends Watch {
 	left_after_end: number;
 	/** The app's entries in the two temporary folders, normalized and counted as found. */
 	temp: string[];
-	/** The app's resident memory at the end of the watch: a fact, never compared. */
+	/** The app's resident memory at the end of the watch: a fact no rule reads. */
 	rss_kib: number | null;
 }
 
@@ -528,14 +505,6 @@ export interface FileFact {
 	read: boolean;
 	write: boolean;
 	acl: boolean;
-}
-
-export interface DetectFacts {
-	first_name: string;
-	first_folder: string;
-	first_mode: string;
-	second_name: string;
-	second_mode: string;
 }
 
 export interface SshResult {
@@ -580,12 +549,13 @@ function fields(line: string, count: number): string[] {
 	return [...p.slice(0, count - 1), p.slice(count - 1).join("|")];
 }
 
-/** A run's path with its PIDs, digests and UUIDs made general; a process id in a detect name is one too. */
+/** A run's path with its UUIDs, digests, long digit runs and random suffixes made general. */
 export const generalPath = (path: string) =>
-	normalizePath(path)
-		.replace(/(yen-ide-detect-)\d+/, "$1<n>")
-		.replace(/(yen-detect-)\d+/, "$1<n>")
-		.replace(/(yen-(?:ls|remote|web-command)\.)[A-Za-z0-9]+/, "$1<r>");
+	path
+		.replace(/[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/g, "<uuid>")
+		.replace(/[0-9a-f]{16,}/g, "<hex>")
+		.replace(/[0-9]{4,}/g, "<n>")
+		.replace(/(yen-(?:ls|remote)\.)[A-Za-z0-9]+/, "$1<r>");
 
 const unique = (list: string[]) => [...new Set(list)].sort();
 

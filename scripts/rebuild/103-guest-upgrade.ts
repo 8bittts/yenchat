@@ -22,16 +22,15 @@ import {
 	type Context,
 	cloneName,
 	executeIn,
-	install,
 	parseParams,
 	preflight,
-	push,
 	pushFixture,
+	stageCandidate,
 	step,
 	waitIdle,
 } from "./28-guest-run";
 import { writeChecked } from "./lib/checked-write";
-import { builtFromTar, checkBuiltInstall } from "./lib/guest-built";
+import { builtFromTar } from "./lib/guest-built";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, sessionsScript, toolsScript } from "./lib/guest-run";
 import {
@@ -39,8 +38,6 @@ import {
 	dwellScript,
 	launchAppScript,
 	replaceScript,
-	stageCandidateScript,
-	stageReleaseScript,
 	survivalToolsScript,
 } from "./lib/guest-survival";
 import { type Pins, readPins } from "./lib/guest-survival-check";
@@ -68,27 +65,6 @@ type Go = (
 	script: string,
 	timeout?: number,
 ) => Map<string, string>;
-
-/** Install the release, keep a copy of it, and unpack the candidate beside it. */
-function stage(
-	go: Go,
-	ctx: Context,
-	built: ReturnType<typeof builtFromTar>,
-	pins: Pins,
-): void {
-	install(ctx);
-	const release = go("sv-stage-release", stageReleaseScript());
-	if (release.get("executable_sha256") !== pins.release.executable_sha256)
-		throw new Error("the installed release is not the pinned executable");
-	push(ctx.target, ctx.clone, built.archive, "app.tgz");
-	const candidate = go(
-		"sv-stage-candidate",
-		stageCandidateScript(built.record.archive_sha256),
-	);
-	checkBuiltInstall(candidate, built.record);
-	if (candidate.get("executable_sha256") !== pins.candidate.executable_sha256)
-		throw new Error("the staged candidate is not the pinned executable");
-}
 
 /** Launch the installed app, wait for a new pane's prompt, let it run, and quit it. */
 function launch(
@@ -120,7 +96,7 @@ function guestPart(
 	go("sv-tools", survivalToolsScript());
 	pushFixture(ctx);
 	go("up-home", upHomeScript());
-	stage(go, ctx, built, pins);
+	stageCandidate(go, ctx, built, pins);
 	go("sessions", sessionsScript(false));
 	const crashes = (label: string) =>
 		Number(

@@ -1,6 +1,5 @@
-// The first prompt's detect file that stays after the shell ends: one fact,
-// judged by the CLI records (`guest-cli-check.ts`) and the privacy records
-// (`guest-privacy-check.ts`) with this one definition.
+// The first prompt's detect file that stays after the shell ends, judged by the
+// CLI records (`guest-cli-check.ts`).
 
 type App = "release" | "candidate";
 const APPS: readonly App[] = ["release", "candidate"];

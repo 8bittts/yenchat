@@ -26,10 +26,9 @@ import {
 	type Context,
 	cloneName,
 	executeIn,
-	install,
 	parseParams,
 	preflight,
-	push,
+	stageCandidate,
 	step,
 	waitIdle,
 } from "./28-guest-run";
@@ -56,15 +55,10 @@ import {
 	stopReason,
 	valuesOf,
 } from "./lib/guest-auto-check";
-import { builtFromTar, checkBuiltInstall } from "./lib/guest-built";
+import { builtFromTar } from "./lib/guest-built";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript } from "./lib/guest-run";
-import {
-	replaceScript,
-	stageCandidateScript,
-	stageReleaseScript,
-	survivalToolsScript,
-} from "./lib/guest-survival";
+import { replaceScript, survivalToolsScript } from "./lib/guest-survival";
 import { expectedExe, type Pins, readPins } from "./lib/guest-survival-check";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 
@@ -93,16 +87,8 @@ function guestStep(
 
 /** Install the pinned release and put the candidate in its place. */
 function putInPlace(ctx: Context, built: Built, pins: Pins): void {
-	install(ctx);
 	const g = (name: string, script: string) => guestStep(ctx, name, script);
-	const release = g("sv-stage-release", stageReleaseScript());
-	if (release.get("executable_sha256") !== pins.release.executable_sha256)
-		throw new Error("the installed release is not the pinned executable");
-	push(ctx.target, ctx.clone, built.archive, "app.tgz");
-	checkBuiltInstall(
-		g("sv-stage-candidate", stageCandidateScript(built.record.archive_sha256)),
-		built.record,
-	);
+	stageCandidate(g, ctx, built, pins);
 	const r = g("sv-replace-candidate", replaceScript("candidate"));
 	if (
 		r.get("installed_exe_sha256") !== expectedExe(pins, "candidate") ||

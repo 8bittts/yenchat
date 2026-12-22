@@ -17,13 +17,6 @@ import { dirname, join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { checkReport } from "../scripts/rebuild/12-guest-privacy";
 import {
-	DETECT_FILE,
-	DETECT_LEFT_FACT,
-} from "../scripts/rebuild/lib/detect-file-left";
-import { CLI_CAUSES } from "../scripts/rebuild/lib/guest-cli-check";
-import {
-	APPS,
-	type App,
 	CYCLE_IDS,
 	CYCLE_SECONDS,
 	type Cycle,
@@ -35,7 +28,6 @@ import {
 	generalPath,
 	LAUNCHES,
 	type Launch,
-	type LaunchId,
 	LEFT_OPEN,
 	launchOf,
 	launchScript,
@@ -60,21 +52,11 @@ import {
 	watchOf,
 } from "../scripts/rebuild/lib/guest-privacy";
 import {
-	type Break,
-	type Cause,
 	checkFindings,
-	type Difference,
-	PRIVACY_CAUSES,
 	PRIVACY_RECORD,
-	PRIVACY_REVERSE,
-	PRIVACY_ROWS,
 	type PrivacyRecord,
-	privacyRows,
-	resultSteps,
+	RESULT_STEPS,
 	sessionsOn,
-	TABLES,
-	type Tables,
-	withNames,
 } from "../scripts/rebuild/lib/guest-privacy-check";
 import {
 	CONTROL_PL,
@@ -321,7 +303,7 @@ test("the load's progress stops when nothing reads its output", async () => {
 	child.kill("SIGKILL");
 }, 20_000);
 
-describe("the pane shell's fragment records the first prompt and runs no IDE detect (decision ide-removal)", () => {
+describe("the pane shell's fragment records the first prompt", () => {
 	function zshRun(body: string): void {
 		const r = spawnSync("/bin/zsh", ["-f", "-c", body], {
 			encoding: "utf8",
@@ -333,36 +315,15 @@ describe("the pane shell's fragment records the first prompt and runs no IDE det
 	test("one prompt per shell, whatever the number of prompts it draws", () => {
 		const dir = join(temp, "pane");
 		mkdirSync(dir);
-		writeFileSync(join(dir, "label"), "release-sessions\n");
+		writeFileSync(join(dir, "label"), "sessions\n");
 		zshRun(`umask 022
 ${privacyRcFragment(dir)}
 for f in $precmd_functions; do $f; done
 for f in $precmd_functions; do $f; done`);
 		expect(readFileSync(join(dir, "prompts.txt"), "utf8")).toMatch(
-			/^release-sessions \d+ \d+\.\d+\n$/,
+			/^sessions \d+ \d+\.\d+\n$/,
 		);
 		expect(readdirSync(dir).sort()).toEqual(["label", "prompts.txt"]);
-	});
-
-	test("neither the fragment nor a launch asks the pane's shell for a detect step", () => {
-		expect(privacyRcFragment()).not.toMatch(/detect|_yen_ide_|TRAPUSR1|sched/);
-		for (const app of APPS)
-			for (const id of LAUNCHES) {
-				const script = launchScript(app, id);
-				expect([id, /kill -USR1|detect/.test(script)]).toEqual([id, false]);
-			}
-	});
-
-	test("a record without detect facts holds every planned result", () => {
-		expect(
-			after(
-				(r) => {
-					Reflect.deleteProperty(r, "detect");
-				},
-				NONE,
-				false,
-			),
-		).toEqual([]);
 	});
 });
 
@@ -370,14 +331,12 @@ describe("the guest scripts", () => {
 	const scripts = [
 		toolsScript(),
 		sshServerScript(),
-		...APPS.flatMap((a) => [
-			controlScript(a),
-			offlineStartScript(a),
-			sshCasesScript(a),
-			...[...LAUNCHES, "cycle-01", "cycle-02"].flatMap((l) => [
-				resetScript(a, l),
-				launchScript(a, l),
-			]),
+		controlScript(),
+		offlineStartScript(),
+		sshCasesScript(),
+		...[...LAUNCHES, "cycle-01", "cycle-02"].flatMap((l) => [
+			resetScript(l),
+			launchScript(l),
 		]),
 	];
 	test("each one parses as sh", () => {
@@ -393,21 +352,13 @@ describe("the guest scripts", () => {
 			);
 	});
 	test("a launch the plan does not hold is refused", () => {
-		expect(() => resetScript("release", "cycle-99")).toThrow();
-		expect(() => launchScript("release", "cycle-99")).toThrow();
+		expect(() => resetScript("cycle-99")).toThrow();
+		expect(() => launchScript("cycle-99")).toThrow();
 	});
 	test("a PID, a digest and a random suffix in a path become general", () => {
-		expect(generalPath("DARWIN/T/yen-ide-detect-17-1.XXXXXX.env")).toBe(
-			"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-		);
-		for (const random of ["aB3dE6gH", "a1234567", "012345678901234"])
-			expect(generalPath(`DARWIN/T/yen-ide-detect-17-1.${random}`)).toBe(
-				"DARWIN/T/yen-ide-detect-<n>-1.<r>",
-			);
-		// A run of X that nothing filled is no random part.
-		expect(generalPath("DARWIN/T/yen-ide-detect-17-1.XXXXXXXX")).toBe(
-			"DARWIN/T/yen-ide-detect-<n>-1.XXXXXXXX",
-		);
+		expect(
+			generalPath("zmx/0f8fad5b-d9cb-469f-a165-70867728950e.log-12345"),
+		).toBe("zmx/<uuid>.log-<n>");
 		expect(generalPath("HOME/zmx/bin/zmx-a712610bc4cd166f")).toBe(
 			"HOME/zmx/bin/zmx-<hex>",
 		);
@@ -419,45 +370,61 @@ describe("the guest scripts", () => {
 
 const ROOT = join(import.meta.dir, "..");
 const pins = copyPins(ROOT);
+const EXE = pins.candidate.executable_sha256;
 const D = (n: number) => n.toString(16).padStart(64, "0");
-const both = <T>(make: (app: App) => T) =>
-	Object.fromEntries(APPS.map((a) => [a, make(a)])) as Record<App, T>;
 
-function launch(app: App, seconds = WATCH_SECONDS): Launch {
+const proc = (name: string, at_end: number, owner = "self") => ({
+	name,
+	owner,
+	sampled: owner === "self" && at_end > 0,
+	at_end,
+});
+
+/** A launch with persistent sessions on, in which every rule holds. */
+function launch(): Launch {
 	return {
-		alive_seconds: seconds,
+		alive_seconds: WATCH_SECONDS,
 		alive_at_end: true,
 		samples: 30,
 		processes: [
-			{ name: "login", owner: "root", sampled: false, at_end: 1 },
-			{ name: "sh", owner: "self", sampled: false, at_end: 0 },
-			{ name: "yen", owner: "self", sampled: true, at_end: 1 },
-			{ name: "zsh", owner: "self", sampled: true, at_end: 1 },
+			proc("login", 1, "root"),
+			proc("sh", 0),
+			proc("yen", 1),
+			proc("zmx-<hex>", 2),
+			proc("zsh", 1),
 		],
 		listeners: [],
 		remotes: [{ name: "yen", proto: "TCP", class: "update-host" }],
 		unix: ["yen|/var/run/example"],
 		own_before: 0,
 		pid_found: true,
-		exe_sha256: pins[app].executable_sha256,
+		exe_sha256: EXE,
 		from_installed: true,
 		prompt_seconds: 2.5,
 		ended_by: "term",
 		crash_new: 0,
 		ips_new: 0,
 		installer_new: 0,
-		left: [],
+		left: ["zmx-<hex>|1", "zsh|1"],
 		left_after_end: 0,
-		temp: ["DARWIN/T/yen-detect-<n>.env"],
+		temp: [],
 		rss_kib: 100_000,
 	};
 }
 
-function cycle(app: App, i: number): Cycle {
+function cycle(i: number): Cycle {
 	const end = cycleEnd(i + 1);
 	return {
-		...launch(app, CYCLE_SECONDS),
+		...launch(),
+		alive_seconds: CYCLE_SECONDS,
 		samples: MIN_CYCLE_SAMPLES,
+		processes: [
+			proc("login", 1, "root"),
+			proc("perl", 1),
+			proc("yen", 1),
+			proc("zsh", 1),
+		],
+		left: [],
 		ended_by: end,
 		end,
 		load: { points: 10, lines: 9000, age_seconds: 0.4 },
@@ -488,25 +455,8 @@ function sshResult(c: SshCase): SshResult {
 	};
 }
 
-function runSteps(first: App) {
-	const order = [first, ...APPS.filter((a) => a !== first)];
-	return [
-		{ name: "pv-ssh-server", markers: { server_owner: "self" } },
-		...order.flatMap((a) => [
-			{
-				name: `sv-replace-${a}`,
-				markers: {
-					codesign: "verified",
-					installed_exe_sha256: pins[a].executable_sha256,
-				},
-			},
-			...resultSteps(a).map((name) => ({ name, markers: {} })),
-		]),
-	];
-}
-
-/** A complete record in which both apps keep every rule and agree; `first` ran first in the clone. */
-function record(first: App = "release"): PrivacyRecord {
+/** A complete record in which the candidate keeps every rule. */
+function record(): PrivacyRecord {
 	const ok = { exit: 0, status: 200 };
 	const no = { exit: 6, status: 0 };
 	return {
@@ -516,22 +466,26 @@ function record(first: App = "release"): PrivacyRecord {
 		finished: true,
 		generator: "scripts/rebuild/12-guest-privacy.ts --run",
 		plan_sha256: planSha256(),
-		apps: {
-			release: { ...pins.release },
-			candidate: {
-				...pins.candidate,
-				archive_sha256: D(5),
-				codesign: "verified",
-				gatekeeper: "accepted",
-				signature: "other",
-			},
+		candidate: {
+			...pins.candidate,
+			archive_sha256: D(5),
+			codesign: "verified",
+			gatekeeper: "accepted",
+			signature: "other",
 		},
 		boot: {},
 		cleanup: { deleted: true },
 		host_before: {},
 		idle_wait_seconds: 0,
-		steps: runSteps(first),
-		controls: both((app) => ({
+		steps: [
+			{ name: "pv-ssh-server", markers: { server_owner: "self" } },
+			{
+				name: "sv-replace-candidate",
+				markers: { codesign: "verified", installed_exe_sha256: EXE },
+			},
+			...RESULT_STEPS.map((name) => ({ name, markers: {} })),
+		],
+		control: {
 			alive_seconds: 6,
 			alive_at_end: true,
 			samples: MIN_CONTROL_SAMPLES,
@@ -541,161 +495,99 @@ function record(first: App = "release"): PrivacyRecord {
 				{ name: "perl", proto: "UDP", scope: "loopback" },
 			],
 			remotes: [{ name: "perl", proto: "TCP", class: "apple" }],
-			unix: [`perl|/Users/Shared/yen-run/pv/out/control-${app}.sock`],
+			unix: ["perl|/Users/Shared/yen-run/pv/out/control.sock"],
 			left_after_end: 0,
-		})),
-		launches: Object.fromEntries(
-			LAUNCHES.map((id) => [id, both((app) => launch(app))]),
-		) as PrivacyRecord["launches"],
-		cycles: Object.fromEntries(
-			CYCLE_IDS.map((id, i) => [id, both((app) => cycle(app, i))]),
-		),
-		files: both(() => [
+		},
+		launches: { default: launch(), sessions: launch(), offline: launch() },
+		cycles: Object.fromEntries(CYCLE_IDS.map((id, i) => [id, cycle(i)])),
+		files: [
 			file(ZMX, "folder", "0700"),
 			file(`${ZMX}/<uuid>`, "socket", "0755"),
 			file(`${ZMX}/<uuid>.owner`, "file", "0644"),
 			file(`${ZMX}/<uuid>.tty`, "file", "0600"),
 			file(`${ZMX}/<uuid>.zmx`, "file", "0644"),
 			file(`${ZMX}/logs`, "folder", "0700"),
-		]),
-		file_control: both(() => ({
-			...file(FILE_CONTROL_PATH, "file", "0644"),
-			read: true,
-		})),
-		detect: both(() => ({
-			first_name: "yen-ide-detect-<n>-1.XXXXXX.env",
-			first_folder: "per-user",
-			first_mode: "0600",
-			second_name: "yen-ide-detect-<n>-2.env",
-			second_mode: "0644",
-		})),
-		ssh: both((app) => ({
-			exe_sha256: pins[app].executable_sha256,
+		],
+		file_control: { ...file(FILE_CONTROL_PATH, "file", "0644"), read: true },
+		ssh: {
+			exe_sha256: EXE,
 			terminal: "no",
 			cases: Object.fromEntries(SSH_CASES.map((c) => [c.id, sshResult(c)])),
-		})),
-		offline: both(() => ({
+		},
+		offline: {
 			route: { before: "yes", during: "no", end: "no", after: "yes" },
 			probes: { before: ok, during: no, end: no, after: ok },
-		})),
+		},
 		left_open: { ...LEFT_OPEN },
-		breaks: [],
-		differences: [],
 	};
 }
 
-const NONE: Tables = { causes: [], breaks: [] };
-
 let trees = 0;
-function put(root: string, path: string, text: string): void {
-	mkdirSync(dirname(join(root, path)), { recursive: true });
-	writeFileSync(join(root, path), text);
-}
-/** The committed inputs with the two records and their rows. */
-function tree(
-	rec: PrivacyRecord | null,
-	reverse: PrivacyRecord | null = record("candidate"),
-): string {
+/** A tree with the pins and, when given, the record. */
+function tree(rec: PrivacyRecord | null): string {
 	const root = join(temp, `t${trees++}`);
 	putPins(ROOT, root);
-	if (rec) put(root, PRIVACY_RECORD, canonicalJson(rec));
-	if (reverse) put(root, PRIVACY_REVERSE, canonicalJson(reverse));
-	put(
-		root,
-		PRIVACY_ROWS,
-		privacyRows({ [PRIVACY_RECORD]: rec, [PRIVACY_REVERSE]: reverse }),
-	);
+	if (rec) {
+		const path = join(root, PRIVACY_RECORD);
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, canonicalJson(rec));
+	}
 	return root;
 }
-const findings = (
-	rec: PrivacyRecord | null,
-	tables = NONE,
-	reverse?: PrivacyRecord | null,
-	forbid: string[] = [],
-) => checkFindings(tree(rec, reverse), forbid, tables).findings;
-
-/** The findings of a record after one edit; its breaks and differences are stated as the run would state them. */
-function after(
-	edit: (r: PrivacyRecord) => void,
-	tables = NONE,
-	restate = true,
-): string[] {
-	const r = record();
-	edit(r);
-	return findings(restate ? withNames(r, tables) : r, tables);
-}
-const only = (text: string) => [`${PRIVACY_RECORD}: ${text}`];
+const findings = (rec: PrivacyRecord | null, forbid: string[] = []) =>
+	checkFindings(tree(rec), forbid).findings;
 
 type Edit = (r: PrivacyRecord) => void;
-/** The detect facts of a record made before decision ide-removal, as the fixture still holds them. */
-function detectOf(r: PrivacyRecord): NonNullable<PrivacyRecord["detect"]> {
-	if (!r.detect) throw new Error("no detect facts");
-	return r.detect;
+/** The findings of the complete record after one edit. */
+function after(edit: Edit): string[] {
+	const r = record();
+	edit(r);
+	return findings(r);
 }
-function cycleAt(r: PrivacyRecord, id: string, app: App): Cycle {
-	const c = r.cycles[id]?.[app];
+const only = (...texts: string[]) =>
+	texts.map((text) => `${PRIVACY_RECORD}: ${text}`);
+
+function cycleAt(r: PrivacyRecord, id: string): Cycle {
+	const c = r.cycles[id];
 	if (!c) throw new Error(`no ${id}`);
 	return c;
 }
 
-describe("a complete record in which both apps keep the rules stands", () => {
+describe("a complete record in which the candidate keeps the rules stands", () => {
 	test("no finding, and the receipt counts what was judged", () => {
-		expect(findings(record())).toEqual([]);
-		const r = checkReport(tree(record()), [], NONE);
-		expect(r.status).toBe(0);
-		expect(r.receipt).toBe(
-			"RAN|guest-privacy|records=2 launches=12 cycles=80 ssh=20 breaks=0 differences=0 rows=44 stale=0 findings=0",
-		);
+		expect(checkReport(tree(record()), [])).toEqual({
+			status: 0,
+			errors: [],
+			receipt:
+				"RAN|guest-privacy|records=1 launches=3 cycles=20 files=6 ssh=5 findings=0",
+		});
 	});
-	test("a missing record, stale rows and a finding fail the report", () => {
-		expect(findings(null)).toEqual(only("no committed record"));
-		expect(findings(record(), NONE, null)).toEqual([
-			`${PRIVACY_REVERSE}: no committed record`,
-		]);
-		const root = tree(record());
-		put(root, PRIVACY_ROWS, "");
-		const r = checkReport(root, [], NONE);
-		expect(r.status).toBe(1);
-		expect(r.errors).toEqual([`FAIL ${PRIVACY_ROWS} is stale`]);
-		expect(r.receipt).toMatch(/^FAIL\|guest-privacy\|.* findings=1$/);
+	test("a missing record fails the report", () => {
+		const why = only("no committed record");
+		expect(checkReport(tree(null), [])).toEqual({
+			status: 1,
+			errors: why.map((f) => `FAIL ${f}`),
+			receipt:
+				"FAIL|guest-privacy|records=0 launches=0 cycles=0 files=0 ssh=0 findings=1",
+		});
+	});
+	test("the committed record", () => {
+		expect(checkFindings(ROOT, []).findings).toEqual([]);
 	});
 });
 
-describe("a record of another app, plan or order, or an unfinished one, is refused", () => {
+describe("a record of another app or plan, or an unfinished one, is refused", () => {
 	const cases: [string, Edit, string][] = [
-		[
-			"DMG",
-			(r) => (r.apps.release.dmg_sha256 = D(1)),
-			"not the pinned release",
-		],
-		[
-			"version",
-			(r) => (r.apps.release.version = "1"),
-			"not the pinned release",
-		],
-		[
-			"release executable",
-			(r) => (r.apps.release.executable_sha256 = D(1)),
-			"not the pinned release",
-		],
-		[
-			"tar",
-			(r) => (r.apps.candidate.tar_sha256 = D(1)),
-			"not the pinned candidate",
-		],
+		["tar", (r) => (r.candidate.tar_sha256 = D(1)), "not the pinned candidate"],
 		[
 			"manifest",
-			(r) => (r.apps.candidate.manifest_sha256 = D(1)),
+			(r) => (r.candidate.manifest_sha256 = D(1)),
 			"not the pinned candidate",
 		],
-		[
-			"commit",
-			(r) => (r.apps.candidate.commit = "0"),
-			"not the pinned candidate",
-		],
+		["commit", (r) => (r.candidate.commit = "0"), "not the pinned candidate"],
 		[
 			"candidate executable",
-			(r) => (r.apps.candidate.executable_sha256 = D(1)),
+			(r) => (r.candidate.executable_sha256 = D(1)),
 			"not the pinned candidate",
 		],
 		["kind", (r) => (r.kind = "guest-cli"), "the record's kind is guest-cli"],
@@ -721,11 +613,6 @@ describe("a record of another app, plan or order, or an unfinished one, is refus
 			"the open clauses are not the plan's",
 		],
 		[
-			"order",
-			(r) => (r.steps = runSteps("candidate")),
-			"the run did not put the release first",
-		],
-		[
 			"server owner",
 			(r) => {
 				const s = r.steps.find((x) => x.name === "pv-ssh-server");
@@ -741,388 +628,63 @@ describe("a record of another app, plan or order, or an unfinished one, is refus
 		r.boot = { note: "10.1.2.3" };
 		expect(findings(r)).toEqual(only("IP address"));
 		r.boot = { note: "guesthost" };
-		expect(findings(r, NONE, undefined, ["guesthost"])).toEqual(
-			only("forbidden name"),
-		);
+		expect(findings(r, ["guesthost"])).toEqual(only("forbidden name"));
 	});
 });
 
 describe("a planned result that is missing is named", () => {
-	const gone = <T extends object>(by: T, app: string) =>
-		delete (by as Record<string, unknown>)[app];
 	const cases: [string, Edit][] = [
-		["control", (r) => gone(r.controls, "candidate")],
-		["launch default", (r) => gone(r.launches.default, "candidate")],
-		["cycle cycle-20", (r) => gone(r.cycles["cycle-20"] ?? {}, "candidate")],
-		["file snapshot", (r) => gone(r.files, "candidate")],
-		["ssh list-changed", (r) => gone(r.ssh.candidate.cases, "list-changed")],
-		["offline proof", (r) => gone(r.offline, "candidate")],
+		["control", (r) => Reflect.deleteProperty(r, "control")],
+		["launch default", (r) => Reflect.deleteProperty(r.launches, "default")],
+		["cycle cycle-20", (r) => Reflect.deleteProperty(r.cycles, "cycle-20")],
+		["file snapshot", (r) => Reflect.deleteProperty(r, "files")],
+		[
+			"ssh list-changed",
+			(r) => Reflect.deleteProperty(r.ssh.cases, "list-changed"),
+		],
+		["offline proof", (r) => Reflect.deleteProperty(r, "offline")],
 	];
 	for (const [name, edit] of cases)
-		test(name, () =>
-			expect(after(edit, NONE, false)).toEqual(
-				only(`${name}: no result for the candidate`),
-			),
-		);
+		test(name, () => expect(after(edit)).toEqual(only(`${name}: no result`)));
 });
 
-describe("a record counts only for the signed copy", () => {
-	const FIELDS = [
-		"tar_sha256",
-		"manifest_sha256",
-		"executable_sha256",
-	] as const;
-	/** Write another archive's digests for the copy's. */
-	const swap =
-		(fields: readonly (typeof FIELDS)[number][]): Edit =>
-		(r) => {
-			let text = JSON.stringify(r);
-			for (const f of fields)
-				text = text.replaceAll(pins.candidate[f], "d".repeat(64));
-			return Object.assign(r, JSON.parse(text));
-		};
-	test("a run of another archive fails", () => {
-		expect(after(swap(FIELDS)).join("\n")).toContain(
-			"not the pinned candidate",
-		);
-	});
-	for (const f of FIELDS)
-		test(`another archive's ${f} in a run of the copy`, () => {
-			expect(after(swap([f])).join("\n")).toContain("not the pinned candidate");
-		});
-});
-
-describe("a process that has ended is not one at the end", () => {
-	const proc = (name: string, at_end: number, sampled = true) => ({
-		name,
-		owner: "self",
-		sampled,
-		at_end,
-	});
-	/** Add processes to the candidate's cycle 18; `zsh` is the number of shells at the end. */
-	const cycle18 = (
-		more: ReturnType<typeof proc>[],
-		zsh = 1,
-		left: string[] = [],
-	) =>
-		after((r) => {
-			const c = cycleAt(r, "cycle-18", "candidate");
-			c.processes = [
-				...c.processes.map((p) =>
-					p.name === "zsh" ? { ...p, at_end: zsh } : p,
-				),
-				...more,
-			];
-			c.left = left;
-		});
-	const named = only(
-		"cycle:cycle-18 processes: a difference with no named cause",
+describe("each result came while the pinned candidate was in place", () => {
+	const replaced = (r: PrivacyRecord) =>
+		r.steps.find((s) => s.name === "sv-replace-candidate")?.markers ?? {};
+	const all = only(
+		...RESULT_STEPS.map(
+			(s) => `${s} ran without the pinned candidate in place`,
+		),
 	);
-
-	// macOS writes the name of an ended process in parentheses.
-	test("it is not compared and needs no sample", () => {
-		expect(cycle18([proc("(mv)", 1, false)])).toEqual([]);
-		expect(cycle18([proc("mv", 1)])).toEqual(named);
-		expect(cycle18([proc("mv", 1, false)])).toContain(
-			`${PRIVACY_RECORD}: cycle:cycle-18 (candidate): no sample of mv`,
-		);
-		expect(cycle18([proc("(half", 1)])).toEqual(named);
-	});
-
-	// The detect runs in a subshell of the pane's zsh, whose one program is the
-	// CLI, a bash script: that bash just ended, and nothing stayed.
-	test("the detect's subshell counts with its ended command only", () => {
-		expect(cycle18([proc("(bash)", 1), proc("(mv)", 1, false)], 2)).toEqual([]);
-		expect(cycle18([], 2)).toEqual(named);
-		expect(cycle18([proc("(mv)", 1, false)], 2)).toEqual(named);
-		expect(cycle18([proc("(bash)", 1)], 3)).toEqual(named);
-		expect(cycle18([proc("(bash)", 1)], 2, ["zsh|1"]).join("\n")).toContain(
-			"cycle:cycle-18 processes: a difference with no named cause",
-		);
-		expect(
-			after((r) => {
-				const l = r.launches.default.candidate;
-				l.processes = [
-					...l.processes.map((p) =>
-						p.name === "zsh" ? { ...p, at_end: 2 } : p,
-					),
-					proc("(perl)", 1),
-				];
-			}),
-		).toEqual(
-			only("launch:default processes: a difference with no named cause"),
-		);
-	});
-});
-
-describe("a detect file that stays is named and nothing beside it", () => {
-	const T = "DARWIN/T/yen-ide-detect-<n>";
-	const OWN = { release: `${T}-1.XXXXXX.env`, candidate: `${T}-1.<r>` };
-	const CACHE = "DARWIN/T/yen-detect-<n>.env";
-	const PRIVATE =
-		"file 0600 owner self group staff read false write false acl false";
-	const causes = (
-		subject: string,
-		field: string,
-		release: string,
-		candidate: string,
-	) =>
-		PRIVACY_CAUSES.filter((c) =>
-			c.explains({ subject, field, release, candidate }, "release"),
-		).map((c) => c.id);
-	const list = (...names: string[]) => [CACHE, ...names].sort().join(",");
-	const temp = (cycle: string, release: string[], candidate: string[]) =>
-		causes(`cycle:${cycle}`, "temp", list(...release), list(...candidate));
-	const times = (name: string, n: number) => Array<string>(n).fill(name);
-	const LEFT = ["detect-file-left"];
-
-	test("1.313's own file in a cycle, at most one for each cycle so far, and never a candidate's", () => {
-		expect(temp("cycle-11", [OWN.release], [])).toEqual(LEFT);
-		expect(temp("cycle-03", times(OWN.release, 3), [])).toEqual(LEFT);
-		expect(temp("cycle-03", times(OWN.release, 4), [])).toEqual([]);
-		expect(temp("cycle-08", [], [OWN.candidate])).toEqual([]);
-		expect(temp("cycle-18", [OWN.release], times(OWN.candidate, 4))).toEqual(
-			[],
-		);
-		expect(temp("cycle-03", [], times(OWN.candidate, 3))).toEqual([]);
-		expect(temp("cycle-08", times(OWN.release, 2), [OWN.release])).toEqual([]);
-	});
-
-	test("not the other app's name, a later detect, another file or another launch", () => {
-		expect(temp("cycle-08", [], [OWN.release])).toEqual([]);
-		expect(temp("cycle-08", [OWN.candidate], [])).toEqual([]);
-		expect(temp("cycle-08", [], [`${T}-2.<r>`])).toEqual([]);
-		expect(temp("cycle-08", [], [`${T}-1.XXXXXXXX`])).toEqual([]);
-		expect(temp("cycle-08", [], [OWN.candidate, "DARWIN/T/yen-new"])).toEqual(
-			[],
-		);
-		expect(
-			causes("launch:default", "temp", list(), list(OWN.candidate)),
-		).toEqual([]);
-		expect(
-			causes("cycle:cycle-08", "left", list(), list(OWN.candidate)),
-		).toEqual([]);
-	});
-
-	test("in the snapshot, each app's own name with owner-only access", () => {
-		const NAMED = ["detect-file-private"];
-		expect(causes("files", OWN.release, PRIVATE, "absent")).toEqual(NAMED);
-		expect(causes("files", OWN.candidate, "absent", PRIVATE)).toEqual(NAMED);
-		expect(causes("files", OWN.release, "absent", PRIVATE)).toEqual([]);
-		expect(causes("files", OWN.candidate, PRIVATE, "absent")).toEqual([]);
-		expect(
-			causes("files", OWN.candidate, "absent", PRIVATE.replace("0600", "0644")),
-		).toEqual([]);
-		expect(
-			causes("files", OWN.release, PRIVATE.replace("0600", "0644"), "absent"),
-		).toEqual([]);
-		expect(causes("files", `${T}-1.new`, "absent", PRIVATE)).toEqual([]);
-	});
-});
-
-/** The tables with only the named causes and known breaks, so an entry the test is not about names nothing unused. */
-const some = (...ids: string[]): Tables => ({
-	causes: TABLES.causes.filter((c) => ids.includes(c.id)),
-	breaks: TABLES.breaks.filter((b) => ids.includes(b.id)),
-});
-
-describe("1.313's detect file is its defect, and the fixed candidate never leaves one", () => {
-	const OWN = DETECT_FILE;
-	const LEFT = some("detect-file-left");
-	const BOTH = some("detect-file-left", "detect-file-private");
-	const filed =
-		(app: App, cycles: string[], name = OWN[app]): Edit =>
-		(r) => {
-			for (const id of cycles) cycleAt(r, id, app).temp.push(name);
-		};
-	const refuted = (cycle: string) =>
-		`${PRIVACY_RECORD}: cause detect-file-left does not hold: cycle:${cycle}: the candidate left its detect file`;
-
-	test("a file 1.313 left stands, from its cycle on", () => {
-		expect(after(filed("release", CYCLE_IDS.slice(1)), LEFT)).toEqual([]);
-	});
-
-	test("a file the candidate left after its shell ended is a finding, under either name and beside 1.313's own", () => {
-		expect(after(filed("candidate", ["cycle-08"]), LEFT)).toContain(
-			refuted("cycle-08"),
-		);
-		expect(
-			after(filed("candidate", ["cycle-08"], OWN.release), LEFT),
-		).toContain(refuted("cycle-08"));
-		const both: Edit = (r) => {
-			filed("release", ["cycle-08"])(r);
-			filed("candidate", ["cycle-08"])(r);
-		};
-		expect(after(both, BOTH)).toContain(refuted("cycle-08"));
-	});
-
-	test("the file of a launch's live shell, which its kept session holds, is no finding", () => {
-		const live: Edit = (r) => {
-			for (const a of APPS) r.launches.default[a].temp.push(OWN[a]);
-			filed("release", ["cycle-20"])(r);
-		};
-		expect(after(live, BOTH)).toEqual([]);
-	});
-
-	test("the CLI records and the privacy records judge the fact by one definition", () => {
-		const fact = (causes: { id: string; fact: string }[]) =>
-			causes.find((c) => c.id === "detect-file-left")?.fact;
-		expect(fact(PRIVACY_CAUSES)).toBe(DETECT_LEFT_FACT);
-		expect(fact(CLI_CAUSES)).toBe(DETECT_LEFT_FACT);
-	});
-});
-
-describe("no cause or known break excuses a zsh left after a cycle", () => {
-	// The renewed records hold no process after any cycle of either app, so
-	// the tables name none, and a zsh that one cycle leaves is a finding.
-	const RETIRED = "release-zsh-left-at-kill";
-	const zsh =
-		(app: App, cycle = "cycle-02", value = "zsh|1"): Edit =>
-		(r) => {
-			cycleAt(r, cycle, app).left = [value];
-		};
-	const broken = (path: string, app: App, value = "zsh|1") =>
-		`${path}: ${app} cycle:cycle-02 left-behind: a broken rule no entry names (${value})`;
-	const unnamed = `${PRIVACY_RECORD}: cycle:cycle-02 left: a difference with no named cause`;
-
-	test("the committed records show no process left after any cycle", () => {
-		for (const path of [PRIVACY_RECORD, PRIVACY_REVERSE]) {
-			const text = readFileSync(join(ROOT, path), "utf8");
-			const r = JSON.parse(text) as PrivacyRecord;
-			for (const id of CYCLE_IDS)
-				for (const a of APPS) expect(cycleAt(r, id, a).left).toEqual([]);
-		}
-	});
-
-	test("the tables name neither the retired cause nor its known break", () => {
-		expect(TABLES.causes.map((c) => c.id)).not.toContain(RETIRED);
-		expect(TABLES.breaks.map((b) => b.id)).not.toContain(RETIRED);
-	});
-
-	test("1.313's zsh at the kill end of cycle-02, in the run that puts it first, is a finding", () => {
-		expect(cycleEnd(2)).toBe("kill");
-		const found = after(zsh("release"), TABLES);
-		expect(found).toContain(broken(PRIVACY_RECORD, "release"));
-		expect(found).toContain(unnamed);
-	});
-
-	test("the same zsh on the candidate, with another value or in the other run, is a finding", () => {
-		const found = after(zsh("candidate"), TABLES);
-		expect(found).toContain(broken(PRIVACY_RECORD, "candidate"));
-		expect(found).toContain(unnamed);
-		expect(after(zsh("release", "cycle-02", "zsh|2"), TABLES)).toContain(
-			broken(PRIVACY_RECORD, "release", "zsh|2"),
-		);
-		const reverse = record("candidate");
-		zsh("release")(reverse);
-		expect(
-			findings(withNames(record(), TABLES), TABLES, withNames(reverse, TABLES)),
-		).toContain(broken(PRIVACY_REVERSE, "release"));
-	});
-});
-
-describe("the private detect file is the one named cause", () => {
-	const T = "DARWIN/T/yen-ide-detect-<n>";
-	const explains = (d: Partial<Parameters<Cause["explains"]>[0]>) =>
-		PRIVACY_CAUSES.filter((c) =>
-			c.explains(
-				{ subject: "detect", field: "", release: "", candidate: "", ...d },
-				null,
-			),
-		).map((c) => c.id);
-	const NAMED = ["detect-file-private"];
-	const name = {
-		field: "first_name",
-		release: "yen-ide-detect-<n>-1.XXXXXX.env",
-		candidate: "yen-ide-detect-<n>-1.<r>",
-	};
-	const mode = { field: "second_mode", release: "0644", candidate: "0600" };
-	const temp = {
-		subject: "launch:default",
-		field: "temp",
-		release: `DARWIN/T/yen-detect-<n>.env,${T}-1.XXXXXX.env`,
-		candidate: `DARWIN/T/yen-detect-<n>.env,${T}-1.<r>`,
-	};
-
-	test("a whole record with 1.313's and the candidate's values stands", () => {
-		const r = record();
-		const candidate = {
-			first_name: "yen-ide-detect-<n>-1.<r>",
-			first_folder: "per-user",
-			first_mode: "0600",
-			second_name: "yen-ide-detect-<n>-2.<r>",
-			second_mode: "0600",
-		};
-		detectOf(r).candidate = candidate;
-		cycleAt(r, "cycle-08", "release").temp.push(
-			"DARWIN/T/yen-ide-detect-<n>-1.XXXXXX.env",
-		);
-		const other = record("candidate");
-		detectOf(other).candidate = { ...candidate };
-		const DETECT = some("detect-file-private", "detect-file-left");
-		expect(
-			findings(withNames(r, DETECT), DETECT, withNames(other, DETECT)),
-		).toEqual([]);
-	});
-
-	test("it names the new name and mode, and the same files under each app's name", () => {
-		expect(explains(name)).toEqual(NAMED);
-		expect(explains(mode)).toEqual(NAMED);
-		expect(explains(temp)).toEqual(NAMED);
-		expect(explains({ ...temp, subject: "cycle:cycle-03" })).toEqual(NAMED);
-	});
-
-	test("it names nothing else", () => {
-		const others = [
-			{ ...name, candidate: "yen-ide-detect-<n>-1.XXXXXXXX" },
-			{ ...name, release: name.candidate, candidate: name.release },
-			{ ...mode, candidate: "0644" },
-			{ ...mode, field: "first_mode" },
-			{ ...mode, subject: "files" },
-			{ field: "first_folder", release: "per-user", candidate: "other" },
-			{ ...temp, candidate: "DARWIN/T/yen-detect-<n>.env" },
-			{ ...temp, candidate: `${temp.candidate},DARWIN/T/yen-new` },
-			{ ...temp, candidate: `${temp.candidate},${T}-1.<r>` },
-			{ ...temp, release: temp.candidate, candidate: temp.release },
-			{ ...temp, field: "left" },
-		];
-		for (const d of others) expect(explains(d)).toEqual([]);
-	});
-});
-
-describe("each result came while its own pinned bundle was in place", () => {
-	const replace = (r: PrivacyRecord, app: App) =>
-		r.steps.find((s) => s.name === `sv-replace-${app}`)?.markers ?? {};
 	test("another executable, a failed signature and a missing step", () => {
-		const all = resultSteps("candidate").map(
-			(s) =>
-				`${PRIVACY_RECORD}: ${s} ran without the pinned candidate in place`,
-		);
 		expect(
 			after((r) => {
-				replace(r, "candidate").installed_exe_sha256 =
-					pins.release.executable_sha256;
+				replaced(r).installed_exe_sha256 = pins.release.executable_sha256;
 			}),
 		).toEqual(all);
 		expect(
 			after((r) => {
-				replace(r, "candidate").codesign = "failed";
+				replaced(r).codesign = "failed";
 			}),
 		).toEqual(all);
 		expect(
 			after((r) => {
-				r.steps = r.steps.filter((s) => s.name !== "pv-ssh-release");
+				r.steps = r.steps.filter((s) => s.name !== "pv-ssh");
 			}),
-		).toEqual(only("no step pv-ssh-release"));
+		).toEqual(only("no step pv-ssh"));
 	});
 	test("the last bundle put in place before the step counts", () => {
 		expect(
 			after((r) => {
-				const i = r.steps.findIndex((s) => s.name === "pv-ssh-release");
-				const [moved] = r.steps.splice(i, 1);
-				if (moved) r.steps.push(moved);
+				r.steps.splice(r.steps.length - 1, 0, {
+					name: "sv-replace-release",
+					markers: {
+						codesign: "verified",
+						installed_exe_sha256: pins.release.executable_sha256,
+					},
+				});
 			}),
-		).toEqual(only("pv-ssh-release ran without the pinned release in place"));
+		).toEqual(only("pv-ssh ran without the pinned candidate in place"));
 	});
 });
 
@@ -1130,57 +692,52 @@ describe("a run that proves nothing fails", () => {
 	const control: [string, Edit, string][] = [
 		[
 			"too few control samples",
-			(r) => (r.controls.release.samples = MIN_CONTROL_SAMPLES - 1),
+			(r) => (r.control.samples = MIN_CONTROL_SAMPLES - 1),
 			`${MIN_CONTROL_SAMPLES - 1} samples`,
 		],
 		[
 			"no TCP control",
-			(r) => r.controls.release.listeners.splice(0, 1),
+			(r) => r.control.listeners.splice(0, 1),
 			"the TCP listener was not found",
 		],
 		[
 			"no UDP control",
-			(r) => r.controls.release.listeners.splice(1, 1),
+			(r) => r.control.listeners.splice(1, 1),
 			"the UDP socket was not found",
 		],
 		[
 			"no Unix control",
-			(r) => (r.controls.release.unix = []),
+			(r) => (r.control.unix = []),
 			"the Unix socket was not found",
 		],
 		[
 			"no remote control",
-			(r) => (r.controls.release.remotes = []),
+			(r) => (r.control.remotes = []),
 			"the remote end was not found",
 		],
 		[
 			"a TCP control outside loopback",
-			(r) =>
-				Object.assign(r.controls.release.listeners[0] ?? {}, { scope: "any" }),
+			(r) => Object.assign(r.control.listeners[0] ?? {}, { scope: "any" }),
 			"the TCP listener was not found",
 		],
 		[
 			"a remote control of another class",
-			(r) =>
-				Object.assign(r.controls.release.remotes[0] ?? {}, { class: "other" }),
+			(r) => Object.assign(r.control.remotes[0] ?? {}, { class: "other" }),
 			"the remote end was not found",
 		],
 		[
 			"a remote control of another protocol",
-			(r) =>
-				Object.assign(r.controls.release.remotes[0] ?? {}, { proto: "UDP" }),
+			(r) => Object.assign(r.control.remotes[0] ?? {}, { proto: "UDP" }),
 			"the remote end was not found",
 		],
 		[
 			"a control process that stayed",
-			(r) => (r.controls.release.left_after_end = 1),
+			(r) => (r.control.left_after_end = 1),
 			"a control process stayed",
 		],
 	];
 	for (const [name, edit, why] of control)
-		test(name, () =>
-			expect(after(edit)).toEqual(only(`control (release): ${why}`)),
-		);
+		test(name, () => expect(after(edit)).toEqual(only(`control: ${why}`)));
 
 	const runs: [string, (l: Launch) => void, string][] = [
 		["no process", (l) => (l.pid_found = false), "no app process"],
@@ -1223,93 +780,70 @@ describe("a run that proves nothing fails", () => {
 		],
 	];
 	for (const [name, edit, why] of runs)
-		test(`${name}, in a launch and in a cycle of both apps`, () => {
-			const found = after((r) => {
-				for (const app of APPS) {
-					edit(r.launches.offline[app]);
-					edit(cycleAt(r, "cycle-02", app));
-				}
-			});
-			expect(found.length).toBe(4);
-			for (const [i, at] of [
-				"launch offline (release)",
-				"cycle:cycle-02 (release)",
-				"launch offline (candidate)",
-				"cycle:cycle-02 (candidate)",
-			].entries())
-				expect(found[i]).toStartWith(`${PRIVACY_RECORD}: ${at}: ${why}`);
+		test(`${name}, in a launch and in a cycle`, () => {
+			for (const [at, pick] of [
+				["launch offline", (r: PrivacyRecord) => r.launches.offline],
+				["cycle cycle-02", (r: PrivacyRecord) => cycleAt(r, "cycle-02")],
+			] as const)
+				expect(after((r) => edit(pick(r)))[0]).toStartWith(
+					`${PRIVACY_RECORD}: ${at}: ${why}`,
+				);
 		});
-	test("a launch that lived less than the declared time", () => {
-		const short = (r: PrivacyRecord, at: Launch[]) => {
-			for (const l of at) l.alive_seconds -= 1;
-			return r;
-		};
-		expect(after((r) => void short(r, [r.launches.default.candidate]))).toEqual(
-			only(
-				"launch default (candidate): lived 59 s of 60, running at the end true",
-			),
-		);
+	test("a launch that lived less than the declared time, or not to its end", () => {
 		expect(
-			after((r) => void short(r, [cycleAt(r, "cycle-07", "candidate")])),
+			after((r) => {
+				r.launches.default.alive_seconds -= 1;
+			}),
 		).toEqual(
-			only(
-				"cycle:cycle-07 (candidate): lived 7 s of 8, running at the end true",
-			),
+			only("launch default: lived 59 s of 60, running at the end true"),
 		);
 		expect(
 			after((r) => {
-				for (const app of APPS) r.launches.default[app].alive_at_end = false;
+				cycleAt(r, "cycle-07").alive_seconds -= 1;
 			}),
-		).toEqual([
-			...only(
-				"launch default (release): lived 60 s of 60, running at the end false",
-			),
-			...only(
-				"launch default (candidate): lived 60 s of 60, running at the end false",
-			),
-		]);
+		).toEqual(only("cycle cycle-07: lived 7 s of 8, running at the end true"));
+		expect(
+			after((r) => {
+				r.launches.default.alive_at_end = false;
+			}),
+		).toEqual(
+			only("launch default: lived 60 s of 60, running at the end false"),
+		);
 	});
 	test("a long launch needs more samples than a cycle", () => {
 		expect(
 			after((r) => {
-				r.launches.default.release.samples = MIN_SAMPLES - 1;
+				r.launches.default.samples = MIN_SAMPLES - 1;
 			}),
 		).toEqual(
-			only(
-				`launch default (release): ${MIN_SAMPLES - 1} samples of ${MIN_SAMPLES}`,
-			),
+			only(`launch default: ${MIN_SAMPLES - 1} samples of ${MIN_SAMPLES}`),
 		);
 	});
 	for (const field of ["points", "lines"] as const)
 		test(`a cycle whose load has no ${field}`, () =>
 			expect(
 				after((r) => {
-					cycleAt(r, "cycle-03", "release").load[field] = 0;
+					cycleAt(r, "cycle-03").load[field] = 0;
 				}),
-			).toEqual(only("cycle:cycle-03 (release): no output load ran")));
+			).toEqual(only("cycle cycle-03: no output load ran")));
 
 	test("a snapshot without a session file or without its readable control", () => {
 		for (let i = 0; i < 6; i++)
 			expect(
 				after((r) => {
-					for (const app of APPS) r.files[app].splice(i, 1);
+					r.files.splice(i, 1);
 				}).map((f) => f.replace(/: no (folder|socket|file) .*/, ": gone")),
-			).toEqual([
-				...only("files (release): gone"),
-				...only("files (candidate): gone"),
-			]);
-		const why = only(
-			"files (release): the control file was not found readable",
-		);
-		expect(after((r) => (r.file_control.release = null))).toEqual(why);
+			).toEqual(only("files: gone"));
+		const why = only("files: the control file was not found readable");
+		expect(after((r) => (r.file_control = null))).toEqual(why);
 		expect(
 			after((r) => {
-				(r.file_control.release as FileFact).read = false;
+				(r.file_control as FileFact).read = false;
 			}),
 		).toEqual(why);
 		expect(
 			after((r) => {
-				(r.file_control.release as FileFact).path = "TMP/yen-other";
+				(r.file_control as FileFact).path = "TMP/yen-other";
 			}),
 		).toEqual(why);
 	});
@@ -1358,218 +892,192 @@ describe("a run that proves nothing fails", () => {
 	];
 	for (const [name, edit, why] of offline)
 		test(`offline: ${name}`, () =>
-			expect(after((r) => edit(r.offline.candidate))).toEqual(
-				only(`offline (candidate): ${why}`),
-			));
+			expect(after((r) => edit(r.offline))).toEqual(only(`offline: ${why}`)));
 
 	test("an SSH case that never started, never reached the server or could ask", () => {
-		const ssh = (r: PrivacyRecord, id: string) =>
-			r.ssh.release.cases[id] as SshResult;
+		const ssh = (r: PrivacyRecord, id: string) => r.ssh.cases[id] as SshResult;
 		for (const exit of [126, 127])
 			expect(
 				after((r) => {
 					ssh(r, "list-unknown").exit = exit;
 				}),
-			).toContain(
-				`${PRIVACY_RECORD}: ssh list-unknown (release): did not start`,
-			);
+			).toContain(`${PRIVACY_RECORD}: ssh list-unknown: did not start`);
 		expect(
 			after((r) => {
 				ssh(r, "list-unknown").connections = 0;
 			}),
 		).toContain(
-			`${PRIVACY_RECORD}: ssh list-unknown (release): never reached the server`,
+			`${PRIVACY_RECORD}: ssh list-unknown: never reached the server`,
 		);
 		expect(
 			after((r) => {
 				ssh(r, "list-trusted").sign_ins = 0;
 			}),
 		).toContain(
-			`${PRIVACY_RECORD}: ssh list-trusted (release): the trusted control did not sign in`,
+			`${PRIVACY_RECORD}: ssh list-trusted: the trusted control did not sign in`,
 		);
-		expect(after((r) => (r.ssh.release.terminal = "yes"))).toEqual(
-			only("ssh (release): the command had a terminal to ask on"),
+		expect(after((r) => (r.ssh.terminal = "yes"))).toEqual(
+			only("ssh: the command had a terminal to ask on"),
 		);
-		expect(after((r) => (r.ssh.release.exe_sha256 = D(1)))).toEqual(
-			only("ssh (release): another executable was in place"),
+		expect(after((r) => (r.ssh.exe_sha256 = D(1)))).toEqual(
+			only("ssh: another executable was in place"),
 		);
 	});
 });
 
-/** One edit per broken rule, made on one app's facts. */
-const BREAKS: [string, string, (r: PrivacyRecord, app: App) => void][] = [
+/** One edit per broken rule and what the check says of it. */
+const BREAKS: [string, Edit, string][] = [
 	[
-		"listener",
-		"launch:default",
-		(r, a) =>
-			r.launches.default[a].listeners.push({
+		"a listener",
+		(r) =>
+			r.launches.default.listeners.push({
 				name: "yen",
 				proto: "TCP",
 				scope: "loopback",
 			}),
+		"launch default: listens: yen TCP loopback",
 	],
-	...["other", "private"].map(
-		(cls): [string, string, (r: PrivacyRecord, app: App) => void] => [
-			"remote",
-			"launch:sessions",
-			(r, a) =>
-				r.launches.sessions[a].remotes.push({
-					name: "yen",
-					proto: "TCP",
-					class: cls,
-				}),
-		],
-	),
+	...["other", "private"].map((cls): [string, Edit, string] => [
+		`a remote end of class ${cls}`,
+		(r) =>
+			r.launches.sessions.remotes.push({
+				name: "yen",
+				proto: "TCP",
+				class: cls,
+			}),
+		`launch sessions: another remote end: yen TCP ${cls}`,
+	]),
 	[
-		"crash-record",
-		"launch:offline",
-		(r, a) => (r.launches.offline[a].crash_new = 1),
-	],
-	[
-		"crash-record",
-		"launch:offline",
-		(r, a) => (r.launches.offline[a].ips_new = 1),
+		"a YEN crash record",
+		(r) => (r.launches.offline.crash_new = 1),
+		"launch offline: 1 crash records",
 	],
 	[
-		"no-prompt",
-		"launch:offline",
-		(r, a) => (r.launches.offline[a].prompt_seconds = null),
+		"a system crash report",
+		(r) => (cycleAt(r, "cycle-11").ips_new = 1),
+		"cycle cycle-11: 1 crash records",
 	],
 	[
-		"end",
-		"launch:default",
-		(r, a) => (r.launches.default[a].ended_by = "term-timeout"),
+		"no prompt",
+		(r) => (r.launches.offline.prompt_seconds = null),
+		"launch offline: no prompt",
 	],
 	[
-		"end",
-		"cycle:cycle-02",
-		(r, a) => (cycleAt(r, "cycle-02", a).ended_by = "term"),
+		"an app that hung at its end",
+		(r) => (r.launches.default.ended_by = "term-timeout"),
+		"launch default: ended by term-timeout, not term",
 	],
 	[
-		"left-behind",
-		"launch:default",
-		(r, a) => (r.launches.default[a].left = ["zsh|1"]),
+		"a cycle that did not end as the plan says, whatever the record says it planned",
+		(r) =>
+			Object.assign(cycleAt(r, "cycle-02"), { end: "term", ended_by: "term" }),
+		"cycle cycle-02: ended by term, not kill",
 	],
 	[
-		"left-behind",
-		"cycle:cycle-20",
-		(r, a) => (cycleAt(r, "cycle-20", a).left = ["perl|1"]),
+		"a request for developer tools",
+		(r) => (r.launches.default.installer_new = 1),
+		"launch default: asked to install developer tools",
 	],
 	[
-		"load-stalled",
-		"cycle:cycle-04",
-		(r, a) => (cycleAt(r, "cycle-04", a).load.age_seconds = 2.1),
+		"a temporary file",
+		(r) => (cycleAt(r, "cycle-09").temp = ["DARWIN/T/yen-x"]),
+		"cycle cycle-09: left temporary files: DARWIN/T/yen-x",
 	],
-	...(["read", "write", "acl"] as const).map(
-		(k): [string, string, (r: PrivacyRecord, app: App) => void] => [
-			"file-exposed",
-			ZMX,
-			(r, a) => ((r.files[a][0] as FileFact)[k] = true),
-		],
-	),
 	[
-		"file-exposed",
-		ZMX,
-		(r, a) => ((r.files[a][0] as FileFact).owner = "other"),
+		"a stalled load",
+		(r) => (cycleAt(r, "cycle-04").load.age_seconds = 2.1),
+		"cycle cycle-04: the output load stood still for 2.1 s",
 	],
 	...(
 		[
-			["ssh-exit", { exit: 0 }],
-			["known-hosts-written", { known_hosts_same: false }],
-			["ssh-asked", { asked: true }],
-			["host-key-taken", { sign_ins: 1 }],
-			["ssh-message", { said: "none" }],
-		] as [string, Partial<SshResult>][]
-	).map(
-		([rule, over]): [string, string, (r: PrivacyRecord, app: App) => void] => [
-			rule,
-			"ssh:attach-changed",
-			(r, a) =>
-				Object.assign(r.ssh[a].cases["attach-changed"] as SshResult, over),
-		],
-	),
+			["read", { read: true }, "read"],
+			["write", { write: true }, "write"],
+			["acl", { acl: true }, "access list"],
+			["owner", { owner: "other" }, "owner other"],
+		] as [string, Partial<FileFact>, string][]
+	).map(([name, over, why]): [string, Edit, string] => [
+		`a file open by ${name}`,
+		(r) => Object.assign(r.files[0] ?? {}, over),
+		`files: ${ZMX} is open to another user: ${why}`,
+	]),
+	...(
+		[
+			["exit", { exit: 0 }, "exit 0, not 15"],
+			["known hosts", { known_hosts_same: false }, "known_hosts changed"],
+			["question", { asked: true }, "asked whether to trust the key"],
+			["sign-in", { sign_ins: 1 }, "signed in past the host key"],
+			["message", { said: "none" }, "said none, not changed"],
+		] as [string, Partial<SshResult>, string][]
+	).map(([name, over, why]): [string, Edit, string] => [
+		`an SSH ${name}`,
+		(r) => Object.assign(r.ssh.cases["attach-changed"] ?? {}, over),
+		`ssh attach-changed: ${why}`,
+	]),
 ];
 
-describe("a broken rule is a finding for its app, even when both apps share it", () => {
-	const explain: Tables = {
-		causes: [{ id: "t", fact: "a test cause", explains: () => true }],
-		breaks: [{ id: "k", fact: "a test entry", names: () => true }],
-	};
-	for (const [i, [rule, subject, edit]] of BREAKS.entries())
-		test(`${rule} at ${subject} (${i})`, () => {
-			const name = (a: App) => `${PRIVACY_RECORD}: ${a} ${subject} ${rule}`;
-			const shared = after((r) => {
-				for (const a of APPS) edit(r, a);
-			});
-			expect(shared.length).toBe(2);
-			for (const [n, a] of APPS.entries())
-				expect(shared[n]).toStartWith(
-					`${name(a)}: a broken rule no entry names`,
-				);
-			// Named in the table, only the candidate's own break stays a finding.
-			const mine = after((r) => edit(r, "candidate"), explain);
-			expect(mine).toContain(
-				`${name("candidate")}: the candidate breaks a rule 1.313 keeps`,
-			);
-			expect(after((r) => edit(r, "release"), explain)).toEqual([]);
-		});
-	test("a cycle must end as the plan says, not as the record says it planned", () => {
-		expect(
-			after((r) => {
-				for (const a of APPS)
-					Object.assign(cycleAt(r, "cycle-02", a), {
-						end: "term",
-						ended_by: "term",
-					});
-			}),
-		).toEqual(
-			APPS.flatMap((a) =>
-				only(`${a} cycle:cycle-02 end: a broken rule no entry names (term)`),
-			),
-		);
-	});
+describe("a broken rule is a finding", () => {
+	for (const [name, edit, why] of BREAKS)
+		test(name, () => expect(after(edit)).toEqual(only(why)));
+
 	test("Apple, loopback and the update host are allowed remote ends", () => {
 		expect(
 			after((r) => {
-				for (const a of APPS)
-					r.launches.default[a].remotes = [
-						"apple",
-						"loopback",
-						"update-host",
-					].map((c) => ({ name: "yen", proto: "TCP", class: c }));
+				r.launches.default.remotes = ["apple", "loopback", "update-host"].map(
+					(c) => ({ name: "yen", proto: "TCP", class: c }),
+				);
 			}),
 		).toEqual([]);
 	});
-	test("another broken rule of 1.313 does not excuse the candidate's", () => {
-		expect(
-			after((r) => {
-				r.launches.default.release.ips_new = 1;
-				r.launches.offline.candidate.ips_new = 1;
-			}, explain),
-		).toEqual(
-			only(
-				"candidate launch:offline crash-record: the candidate breaks a rule 1.313 keeps",
-			),
-		);
+
+	describe("a pane runs its own processes and no other", () => {
+		const PANES: [string, (r: PrivacyRecord) => Launch, string][] = [
+			[
+				"launch default",
+				(r) => r.launches.default,
+				"login|root|1,yen|self|1,zmx-<hex>|self|2,zsh|self|1",
+			],
+			[
+				"cycle cycle-18",
+				(r) => cycleAt(r, "cycle-18"),
+				"login|root|1,perl|self|1,yen|self|1,zsh|self|1",
+			],
+		];
+		for (const [at, pick, pane] of PANES)
+			test(at, () => {
+				expect(after((r) => pick(r).processes.push(proc("mv", 1)))).toEqual(
+					only(
+						`${at}: ran ${[...pane.split(","), "mv|self|1"].sort().join(",")}, not ${pane}`,
+					),
+				);
+				const second = after((r) => {
+					for (const p of pick(r).processes) if (p.name === "zsh") p.at_end = 2;
+				});
+				expect(second).toEqual(
+					only(`${at}: ran ${pane.replace(/1$/, "2")}, not ${pane}`),
+				);
+				// A command that had ended before the last sample does not count, and
+				// macOS writes the name of one that is ending in parentheses.
+				expect(
+					after((r) =>
+						pick(r).processes.push(proc("mv", 0), {
+							...proc("(mv)", 1),
+							sampled: false,
+						}),
+					),
+				).toEqual([]);
+			});
 	});
+
 	describe("a launch with sessions on keeps one daemon and its one shell", () => {
 		const SESSION = ["zmx-<hex>|1", "zsh|1"];
-		const leaves = (id: LaunchId, left: string[]) =>
-			after((r) => {
-				for (const a of APPS) r.launches[id][a].left = left;
-			});
-		const broken = (subject: string, left: string[]) =>
-			APPS.flatMap((a) =>
-				only(
-					`${a} ${subject} left-behind: a broken rule no entry names (${left.join(",")})`,
-				),
-			);
-
-		// The release identity keeps sessions with no preference set, and each
-		// watched launch has no preference or one that says yes.
 		for (const id of LAUNCHES)
-			test(`launch:${id}`, () => {
-				expect(leaves(id, SESSION)).toEqual([]);
+			test(`launch ${id}`, () => {
+				const leaves = (left: string[]) =>
+					after((r) => {
+						r.launches[id].left = left;
+					});
+				expect(leaves(SESSION)).toEqual([]);
+				expect(leaves([])).toEqual([]);
 				for (const more of [
 					["zmx-<hex>|2", "zsh|1"],
 					["zmx-<hex>|1", "zsh|2"],
@@ -1578,15 +1086,19 @@ describe("a broken rule is a finding for its app, even when both apps share it",
 					["zsh|1"],
 					["zmx|1", "zsh|1"],
 				])
-					expect(leaves(id, more)).toEqual(broken(`launch:${id}`, more));
+					expect(leaves(more)).toEqual(
+						only(`launch ${id}: left processes behind: ${more.join(",")}`),
+					);
 			});
 
 		test("a cycle turns sessions off and keeps nothing", () => {
 			expect(
 				after((r) => {
-					for (const a of APPS) cycleAt(r, "cycle-05", a).left = SESSION;
+					cycleAt(r, "cycle-05").left = SESSION;
 				}),
-			).toEqual(broken("cycle:cycle-05", SESSION));
+			).toEqual(
+				only(`cycle cycle-05: left processes behind: ${SESSION.join(",")}`),
+			);
 		});
 
 		test("the preference decides, and without one the release identity's default", () => {
@@ -1608,195 +1120,6 @@ describe("a broken rule is a finding for its app, even when both apps share it",
 				"return bundleIdentifier == releaseBundleIdentifier",
 			);
 		});
-	});
-	test("a break the record does not state, states with another value, or that no fact shows", () => {
-		const edit: Edit = (r) => {
-			for (const a of APPS) r.launches.default[a].left = ["zsh|1"];
-		};
-		const tables = { causes: [], breaks: explain.breaks };
-		expect(after(edit, tables)).toEqual([]);
-		const r = record();
-		edit(r);
-		expect(findings(r, tables)).toEqual(
-			APPS.flatMap((a) =>
-				only(
-					`${a} launch:default left-behind: a broken rule the record does not state`,
-				),
-			),
-		);
-		const s = withNames(r, tables);
-		(s.breaks[0] as Break).value = "zsh|2";
-		expect(findings(s, tables)).toEqual([
-			...only(
-				"release launch:default left-behind: a broken rule the record does not state",
-			),
-			...only(
-				"release launch:default left-behind: a stated broken rule the facts do not show",
-			),
-		]);
-	});
-	test("an entry that names no broken rule", () => {
-		expect(findings(record(), { causes: [], breaks: explain.breaks })).toEqual([
-			"known break k names no broken rule",
-		]);
-	});
-});
-
-/** One edit per field the two apps are compared by, on the candidate only. */
-const FIELDS: [string, string, Edit][] = [
-	...(
-		[
-			["alive_at_end", { alive_at_end: false }],
-			["prompt", { prompt_seconds: null }],
-			["ended_by", { ended_by: "died" }],
-			["crash_new", { crash_new: 1 }],
-			["ips_new", { ips_new: 1 }],
-			["installer_new", { installer_new: 1 }],
-			["listeners", { listeners: [{ name: "a", proto: "TCP", scope: "any" }] }],
-			["remotes", { remotes: [] }],
-			["unix", { unix: [] }],
-			["left", { left: ["zsh|1"] }],
-			["temp", { temp: [] }],
-		] as [string, Partial<Launch>][]
-	).flatMap(([field, over]): [string, string, Edit][] => [
-		[
-			"launch:sessions",
-			field,
-			(r) => Object.assign(r.launches.sessions.candidate, over),
-		],
-		[
-			"cycle:cycle-09",
-			field,
-			(r) => Object.assign(cycleAt(r, "cycle-09", "candidate"), over),
-		],
-	]),
-	[
-		"cycle:cycle-09",
-		"load",
-		(r) => (cycleAt(r, "cycle-09", "candidate").load.age_seconds = 3),
-	],
-	...(["name", "owner", "at_end"] as const).map((k): [string, string, Edit] => [
-		"launch:default",
-		"processes",
-		(r) =>
-			Object.assign(r.launches.default.candidate.processes[0] ?? {}, {
-				[k]: k === "at_end" ? 2 : "x",
-			}),
-	]),
-	...(["type", "mode", "owner", "group", "read", "write", "acl"] as const).map(
-		(k): [string, string, Edit] => [
-			"files",
-			`${ZMX}/logs`,
-			(r) =>
-				Object.assign(r.files.candidate[5] as FileFact, {
-					[k]: ["read", "write", "acl"].includes(k) ? true : "x",
-				}),
-		],
-	),
-	...(
-		[
-			"first_name",
-			"first_folder",
-			"first_mode",
-			"second_name",
-			"second_mode",
-		] as const
-	).map((k): [string, string, Edit] => [
-		"detect",
-		k,
-		(r) => Object.assign(detectOf(r).candidate ?? {}, { [k]: "x" }),
-	]),
-	...(
-		[
-			["exit", 1],
-			["known_hosts_same", false],
-			["connections", 2],
-			["sign_ins", 1],
-			["asked", true],
-			["said", "x"],
-		] as [string, unknown][]
-	).map(([k, v]): [string, string, Edit] => [
-		"ssh:list-unknown",
-		k,
-		(r) =>
-			Object.assign(r.ssh.candidate.cases["list-unknown"] ?? {}, { [k]: v }),
-	]),
-];
-
-describe("each field the two apps are compared by", () => {
-	for (const [i, [subject, field, edit]] of FIELDS.entries())
-		test(`${subject} ${field} (${i})`, () => {
-			expect(after(edit)).toContain(
-				`${PRIVACY_RECORD}: ${subject} ${field}: a difference with no named cause`,
-			);
-		});
-	test("a file only one app made is a difference", () => {
-		expect(
-			after((r) => {
-				r.files.candidate.push(file("HOME/.cache/yen", "folder", "0700"));
-			}),
-		).toEqual(only("files HOME/.cache/yen: a difference with no named cause"));
-	});
-	test("a short-lived process and the memory are facts, not differences", () => {
-		expect(
-			after((r) => {
-				r.launches.default.candidate.processes.splice(1, 1);
-				r.launches.default.candidate.rss_kib = 5;
-				r.launches.default.candidate.prompt_seconds = 9;
-			}),
-		).toEqual([]);
-	});
-});
-
-describe("a difference stands only as the facts show it and with a cause", () => {
-	const edit: Edit = (r) => {
-		r.launches.default.candidate.temp = [];
-	};
-	const cause = (over: Partial<Cause> = {}): Tables => ({
-		causes: [
-			{
-				id: "t",
-				fact: "a test cause",
-				explains: (d) => d.field === "temp" && d.candidate === "",
-				...over,
-			},
-		],
-		breaks: [],
-	});
-	test("named and stated", () => expect(after(edit, cause())).toEqual([]));
-	for (const field of ["release", "candidate", "cause"] as const)
-		test(`another stated ${field}`, () => {
-			const r = record();
-			edit(r);
-			const s = withNames(r, cause());
-			(s.differences[0] as Difference)[field] = "x";
-			expect(findings(s, cause())).toEqual([
-				...only("launch:default temp: a difference the record does not state"),
-				...only(
-					"launch:default temp: a stated difference the facts do not show",
-				),
-			]);
-		});
-	test("a cause that explains nothing", () => {
-		expect(findings(record(), cause())).toEqual([
-			"cause t explains no difference",
-		]);
-	});
-	test("a cause that follows the run order must show in both runs, on the app that ran first", () => {
-		const order = cause({
-			order: true,
-			explains: (d, first) => first !== null && d[first] === "",
-		});
-		const r = record();
-		r.launches.default.release.temp = [];
-		const v = record("candidate");
-		v.launches.default.candidate.temp = [];
-		expect(findings(withNames(r, order), order, withNames(v, order))).toEqual(
-			[],
-		);
-		expect(findings(withNames(r, order), order)).toEqual([
-			`${PRIVACY_REVERSE}: cause t follows the run order, and this run does not show it`,
-		]);
 	});
 });
 

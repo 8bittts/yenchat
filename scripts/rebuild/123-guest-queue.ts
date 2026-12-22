@@ -31,6 +31,7 @@ import { RECORDS } from "./lib/guest-auto";
 import { AUTO_DIR } from "./lib/guest-auto-check";
 import { guestCapturePath } from "./lib/guest-capture";
 import { PC_RECORDS, PC_RUNS } from "./lib/guest-pane-contracts";
+import { PRIVACY_RECORD } from "./lib/guest-privacy-check";
 import { ssh, validSshTarget } from "./lib/guest-remote";
 import { SD_RECORDS, SD_RUNS } from "./lib/guest-session-dir";
 import { usesCandidate } from "./lib/guest-sessions-check";
@@ -202,6 +203,12 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 			names: c.commit,
 		},
 		guest(
+			"privacy",
+			["12-guest-privacy.ts", "--run", ...tar],
+			PRIVACY_RECORD,
+			c.tar_sha256,
+		),
+		guest(
 			"upgrade",
 			["103-guest-upgrade.ts", "--run", ...tar],
 			"rebuild/guest/upgrade/up-install.json",
@@ -218,6 +225,7 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 		judge("101-guest-isolation.ts", "--check"),
 		judge("119-guest-tests.ts"),
 		judge("100-offline-matrix.ts"),
+		judge("12-guest-privacy.ts", "--check"),
 		judge("103-guest-upgrade.ts", "--check"),
 	];
 }
