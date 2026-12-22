@@ -265,3 +265,66 @@ print("laptop", controller.visible, controller.animated)
 	);
 	expect(lines).toEqual(["no-display false 0", "laptop true 1"]);
 }, 300_000);
+
+const quickTerminalSize = () =>
+	read(`${quickTerminal}/QuickTerminalSize.swift`)
+		.replace("import YENKit", "")
+		.replace(/ {4}init\(from cStruct: yen_config_quick[\s\S]*?\n {4}\}\n/, "")
+		.replace(/ {8}init\?\(from cStruct: yen_quick[\s\S]*?\n {8}\}\n/, "");
+const dock = `enum Dock { enum Edge { case top, bottom, left, right }; static let orientation: Edge? = nil }
+extension NSScreen { var hasDock: Bool { false } }`;
+
+test("Quick Terminal never starts on the display beside its own", () => {
+	const lines = run(
+		"slide",
+		[
+			placement(),
+			quickTerminalSize(),
+			read(`${quickTerminal}/QuickTerminalPosition.swift`),
+			dock,
+		],
+		`
+func start(_ name: String, _ position: QuickTerminalPosition, _ screen: NSScreen) {
+    let window = NSWindow(NSRect(x: 0, y: 0, width: 500, height: 300))
+    position.setInitial(in: window, on: screen, terminalSize: QuickTerminalSize())
+    let from = window.frame
+    print(name, "hidden", window.alphaValue == 0)
+    position.setFinal(in: window, on: screen, terminalSize: QuickTerminalSize())
+    say(name + "-from", from)
+    say(name + "-to", window.frame)
+}
+start("desk-top", .top, desk)
+start("desk-bottom", .bottom, desk)
+start("desk-left", .left, desk)
+start("desk-right", .right, desk)
+start("desk-center", .center, desk)
+start("laptop-left", .left, laptop)
+start("laptop-right", .right, laptop)
+let above = NSScreen(NSRect(x: 0, y: 1169, width: 1920, height: 1080), menuBar: 30, id: 6)
+NSScreen.screens = [laptop, above]
+start("above-bottom", .bottom, above)
+start("under-top", .top, laptop)
+`,
+	).filter((line) => !line.endsWith("hidden true"));
+	expect(lines).toEqual([
+		"desk-top-from -1920,1104,1920,400",
+		"desk-top-to -1920,704,1920,400",
+		"desk-bottom-from -1920,-346,1920,400",
+		"desk-bottom-to -1920,54,1920,400",
+		"desk-left-from -2320,54,400,1050",
+		"desk-left-to -1920,54,400,1050",
+		// Its slide would start on the laptop, so it only fades in.
+		"desk-right-from -400,54,400,1050",
+		"desk-right-to -400,54,400,1050",
+		"desk-center-from -1360,704,800,400",
+		"desk-center-to -1360,379,800,400",
+		"laptop-left-from 0,0,400,1130",
+		"laptop-left-to 0,0,400,1130",
+		"laptop-right-from 1800,0,400,1130",
+		"laptop-right-to 1400,0,400,1130",
+		"above-bottom-from 0,1169,1920,400",
+		"above-bottom-to 0,1169,1920,400",
+		"under-top-from 0,730,1800,400",
+		"under-top-to 0,730,1800,400",
+	]);
+}, 300_000);
