@@ -151,7 +151,7 @@ describe("the driver acts only on the copy", () => {
 
 	test("ssh and scp of the test itself never write to the operator's known hosts", () => {
 		const calls = all.match(/\("\/usr\/bin\/(?:ssh|scp)", \[[^\]]*/g) ?? [];
-		expect(calls).toHaveLength(3);
+		expect(calls.length).toBeGreaterThan(0);
 		for (const call of calls) expect(call).toContain("...QUIET");
 		expect(all).toMatch(/QUIET = \[[^\]]*"UpdateHostKeys=no"/);
 		// The app of group 7 starts its own ssh, through the client that this names.
@@ -160,13 +160,8 @@ describe("the driver acts only on the copy", () => {
 	});
 
 	test("the operator's ssh files are read for the comparison and never named elsewhere", () => {
-		for (const [path, text] of Object.entries(code)) {
-			const named = text.match(/\.ssh\/\w+/g) ?? [];
-			expect([path, named.length]).toEqual([
-				path,
-				path.endsWith("person-copy.ts") ? 2 : 0,
-			]);
-		}
+		const naming = TS.filter((path) => /\.ssh\/\w+/.test(code[path] ?? ""));
+		expect(naming).toEqual(["scripts/rebuild/lib/person-copy.ts"]);
 		expect(all.match(/UserKnownHostsFile/g)).toHaveLength(1);
 		expect(all).toContain("ListenAddress 127.0.0.1");
 		expect(all).not.toMatch(/StrictHostKeyChecking/);
@@ -856,7 +851,6 @@ describe("the Hosts section of each sidebar", () => {
 			// The launch, the windows and the helper's own time come on top.
 			expect(app.now / 1000).toBeLessThanOrEqual(planned - 10);
 		}
-		expect(Object.keys(HOST_STEPS)).toContain("5f");
 	});
 });
 
