@@ -19,6 +19,15 @@ struct RemoteHostsPaletteRowsTests {
         return RemoteHostsPaletteRows.entries(snapshot: snapshot, isOpenHere: { openHere.contains($0.sessionID) }, now: now)
     }
 
+    /// The rows for the peers of a tailnet, without the Refresh row.
+    private func peerRows(_ state: RemoteHostsStore.PeerState, openHere: Set<UUID> = []) -> [RemoteHostsPaletteEntry] {
+        rows(.running(peers: [mini]), [mini.id: state], openHere: openHere).filter { $0.id != "hosts:refresh" }
+    }
+
+    private func peer(_ name: String) -> TailscalePeer {
+        TailscalePeer(id: "n\(name)", displayName: name, sshTarget: "\(name.lowercased()).example.ts.net", isOnline: true)
+    }
+
     private func only(_ status: TailscaleStatus?, _ states: [String: RemoteHostsStore.PeerState] = [:]) throws -> RemoteHostsPaletteEntry {
         let all = rows(status, states).filter { $0.id != "hosts:refresh" }
         try #require(all.count == 1)
@@ -58,6 +67,8 @@ struct RemoteHostsPaletteRowsTests {
             (.listed(.yenNotInstalled), "Hosts: YEN Is Not Installed on Mini", "Install YEN in the Applications folder on Mini, then select to check again", .refresh),
             (.listed(.yenTooOld), "Hosts: Update YEN on Mini", "Mini runs a YEN without remote sessions; update it there, then select to check again", .refresh),
             (.listed(.failed), "Hosts: Could Not List Sessions on Mini", "Run yen sessions list --host mini.example.ts.net in a terminal on this Mac to see the error; select to type the command", .insertCommand("yen sessions list --host mini.example.ts.net")),
+            // A YEN there without its session program prints a header, no session and an error.
+            (.listed(.sessions([], complete: false)), "Hosts: Could Not List Sessions on Mini", "Run yen sessions list --host mini.example.ts.net in a terminal on this Mac to see the error; select to type the command", .insertCommand("yen sessions list --host mini.example.ts.net")),
             (.listed(.sessions([], complete: true)), "Hosts: No Sessions on Mini", "Turn on Keep Sessions Running in YEN on Mini and open a terminal there, then select to check again", .refresh),
         ]
         for (state, title, description, action) in expected {
@@ -74,7 +85,16 @@ struct RemoteHostsPaletteRowsTests {
         #expect(all.last?.id == "hosts:refresh")
         #expect(all.last?.title == "Hosts: Refresh Remote Sessions")
         #expect(all.last?.action == .refresh)
+        #expect(all.last?.subtitle == nil)
         #expect(rows(.stopped).allSatisfy { $0.id != "hosts:refresh" })
+        #expect(rows(nil).map(\.subtitle) == ["Checking Tailscale"])
+
+        var refreshing = RemoteHostsStore.Snapshot()
+        refreshing.status = .running(peers: [mini])
+        refreshing.isRefreshing = true
+        let last = RemoteHostsPaletteRows.entries(snapshot: refreshing, isOpenHere: { _ in false }).last
+        #expect(last?.id == "hosts:refresh")
+        #expect(last?.subtitle == "Refreshing")
     }
 
     @Test func sessionRowsAttachOrFocusThePaneAlreadyShowingThem() throws {
@@ -88,7 +108,7 @@ struct RemoteHostsPaletteRowsTests {
         #expect(attach.leadingIcon == "network")
         #expect(attach.action == .attach(identity))
 
-        let open = rows(.running(peers: [mini]), [mini.id: list], openHere: [detached.id]).first
+        let open = peerRows(list, openHere: [detached.id]).first
         #expect(open?.subtitle == "Open in YEN · started 2 hours ago")
         #expect(open?.description == "Focus the tab attached to this session on Mini")
         #expect(open?.action == .attach(identity))
@@ -97,8 +117,7 @@ struct RemoteHostsPaletteRowsTests {
     @Test func otherSessionStatesAndAnIncompleteListing() {
         let attachedElsewhere = RemoteSession(id: UUID(uuidString: "11111111-0000-4000-8000-000000000001")!, state: .attached, started: nil, directory: nil)
         let broken = RemoteSession(id: UUID(uuidString: "22222222-0000-4000-8000-000000000002")!, state: .unreachable, started: nil, directory: "/opt/work")
-        let all = rows(.running(peers: [mini]), [mini.id: .listed(.sessions([attachedElsewhere, broken], complete: false))])
-            .filter { $0.id != "hosts:refresh" }
+        let all = peerRows(.listed(.sessions([attachedElsewhere, broken], complete: false)))
 
         #expect(all.map(\.title) == [
             "Hosts: Session \(attachedElsewhere.id.uuidString.prefix(8)) on Mini",
@@ -135,28 +154,28 @@ struct RemoteHostsPaletteRowsTests {
         }
     }
 
-    @Test func withoutHostsIntentThePaletteShowsOnlyTheStaticRow() {
-        var never = RemoteHostsStore.Snapshot()
-        never.status = nil
-        #expect(RemoteHostsPaletteRows.catalogEntries(query: "", snapshot: never, isOpenHere: { _ in false }, now: now) == [RemoteHostsPaletteRows.staticRow])
-        #expect(RemoteHostsPaletteRows.catalogEntries(query: "btop", snapshot: never, isOpenHere: { _ in false }, now: now) == [RemoteHostsPaletteRows.staticRow])
-
-        // An empty query shows only the static row even after a discovery.
-        var known = RemoteHostsStore.Snapshot()
-        known.status = .running(peers: [mini])
-        known.peerStates = [mini.id: .listed(.sessions([detached], complete: true))]
-        #expect(RemoteHostsPaletteRows.catalogEntries(query: "", snapshot: known, isOpenHere: { _ in false }, now: now) == [RemoteHostsPaletteRows.staticRow])
-        #expect(RemoteHostsPaletteRows.staticRow.action == .showHosts)
-        #expect(RemoteHostsPaletteRows.staticRow.title == "Hosts: Show Sessions on Your Other Macs")
+    /// What the palette shows for `query` after `status` was read.
+    private func catalog(_ query: String, _ status: TailscaleStatus?) -> [RemoteHostsPaletteEntry] {
+        var snapshot = RemoteHostsStore.Snapshot()
+        snapshot.status = status
+        snapshot.peerStates = [mini.id: .listed(.sessions([detached], complete: true))]
+        return RemoteHostsPaletteRows.catalogEntries(query: query, snapshot: snapshot, isOpenHere: { _ in false }, now: now)
     }
 
-    @Test func aPeerNameFindsTheLastSnapshotWithoutHostsIntent() {
-        var known = RemoteHostsStore.Snapshot()
-        known.status = .running(peers: [mini])
-        known.peerStates = [mini.id: .listed(.sessions([detached], complete: true))]
-        let rows = RemoteHostsPaletteRows.catalogEntries(query: "mini", snapshot: known, isOpenHere: { _ in false }, now: now)
-        #expect(rows.first == RemoteHostsPaletteRows.staticRow)
-        #expect(rows.contains { $0.title == "Hosts: ~/src/app on Mini" })
+    @Test func thePaletteShowsHostsRowsOnlyForAHostsQueryOrAPeerName() {
+        let fixed = RemoteHostsPaletteRows.staticRow
+        #expect(fixed.title == "Hosts: Show Sessions on Your Other Macs")
+        #expect(fixed.action == .showHosts)
+
+        #expect(catalog("", nil) == [fixed])
+        #expect(catalog("btop", nil) == [fixed])
+        // An empty query shows only that row even after a discovery.
+        #expect(catalog("", .running(peers: [mini])) == [fixed])
+        #expect(catalog("hosts", .stopped).map(\.title) == ["Hosts: Tailscale Is Turned Off"])
+
+        let named = catalog("mini", .running(peers: [mini]))
+        #expect(named.first == fixed)
+        #expect(named.contains { $0.title == "Hosts: ~/src/app on Mini" })
     }
 
     // MARK: Order
@@ -176,17 +195,12 @@ struct RemoteHostsPaletteRowsTests {
         let newA = session("0A000000-0000-4000-8000-000000000000", minutesAgo: 5, directory: "/Users/dev/a")
         let unknown = session("C0000000-0000-4000-8000-000000000000", minutesAgo: nil, directory: "/Users/dev/unknown")
         for listed in [[old, newB, unknown, newA], [unknown, newA, old, newB], [newB, newA, unknown, old]] {
-            let titles = rows(.running(peers: [mini]), [mini.id: .listed(.sessions(listed, complete: true))])
-                .filter { $0.id != "hosts:refresh" }
-                .map(\.title)
+            let titles = peerRows(.listed(.sessions(listed, complete: true))).map(\.title)
             #expect(titles == ["Hosts: ~/a on Mini", "Hosts: ~/b on Mini", "Hosts: ~/old on Mini", "Hosts: ~/unknown on Mini"])
         }
     }
 
     @Test func sessionsComeFirstThenThingsToDoThenProblemsThenRefresh() {
-        func peer(_ name: String) -> TailscalePeer {
-            TailscalePeer(id: "n\(name)", displayName: name, sshTarget: "\(name.lowercased()).example.ts.net", isOnline: true)
-        }
         let air = peer("Air"), box = peer("Box"), cube = peer("Cube"), desk = peer("Desk"), edge = peer("Edge"), fold = peer("Fold"), gate = peer("Gate"), hub = peer("Hub")
         let one = session("A0000000-0000-4000-8000-000000000000", minutesAgo: 10, directory: "/Users/dev/one")
         let two = session("B0000000-0000-4000-8000-000000000000", minutesAgo: 10, directory: "/Users/dev/two")
@@ -217,8 +231,7 @@ struct RemoteHostsPaletteRowsTests {
         let first = session("77F56127-69FA-4B5D-80EC-1DAF6F3F6179", minutesAgo: 35)
         let second = session("B398DB9C-E86E-472B-B59B-BDEF46CBC06D", minutesAgo: 35.5)
         let other = session("C0000000-0000-4000-8000-000000000000", minutesAgo: 90, directory: "/Users/dev/src")
-        let all = rows(.running(peers: [mini]), [mini.id: .listed(.sessions([first, second, other], complete: true))])
-            .filter { $0.id != "hosts:refresh" }
+        let all = peerRows(.listed(.sessions([first, second, other], complete: true)))
         #expect(all.map(\.title) == ["Hosts: ~ on Mini", "Hosts: ~ on Mini", "Hosts: ~/src on Mini"])
         #expect(all.map(\.subtitle) == [
             "Detached · started 35 minutes ago · 77F56127",
@@ -228,9 +241,6 @@ struct RemoteHostsPaletteRowsTests {
     }
 
     @Test func thePaletteKeepsTheHostsOrderAndEveryOtherRowKeepsItsRank() {
-        func peer(_ name: String) -> TailscalePeer {
-            TailscalePeer(id: "n\(name)", displayName: name, sshTarget: "\(name.lowercased()).example.ts.net", isOnline: true)
-        }
         let air = peer("Air"), mac = peer("Mac")
         let one = session("A0000000-0000-4000-8000-000000000000", minutesAgo: 10, directory: "/Users/dev/one")
         let hosts = rows(.running(peers: [air, mac]), [air.id: .listed(.unreachable), mac.id: .listed(.sessions([one], complete: true))])
@@ -258,12 +268,5 @@ struct RemoteHostsPaletteRowsTests {
         #expect(ids.first == "a")
         #expect(ids.last == "z")
         #expect(ids.firstIndex(of: "h")! < ids.firstIndex(where: { $0.hasPrefix("hosts:") })!)
-    }
-
-    @Test func hostsIntentShowsTheFullRowsInsteadOfTheStaticRow() {
-        var known = RemoteHostsStore.Snapshot()
-        known.status = .stopped
-        let rows = RemoteHostsPaletteRows.catalogEntries(query: "hosts", snapshot: known, isOpenHere: { _ in false }, now: now)
-        #expect(rows.map(\.title) == ["Hosts: Tailscale Is Turned Off"])
     }
 }
