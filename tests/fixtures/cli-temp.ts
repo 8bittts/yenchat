@@ -5,22 +5,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
- * Limits for a test file that launches the real CLI.
+ * The limit for a test file that launches the real CLI.
  *
  * Each such test starts the CLI, so a busy machine slows it: under generated
  * CPU and disk load these tests ran up to 3.6 times slower than idle, and Bun's
- * 5-second default failed healthy ones. Both limits leave about twice that
- * margin and stay finite, so a CLI call that hangs still fails its test.
- *
- * - `CLI_TEST_TIMEOUT_MS` is the default for a test and for the cleanup
- *   hooks. It fits a test that takes up to about 4 seconds on an idle machine.
- * - `CLI_SLOW_TEST_TIMEOUT_MS` is for a test that chains many CLI calls or
- *   waits on a daemon, up to about 16 seconds idle. Pass it as the test's
- *   `timeout` in place of a number; `tests/170-cli-test-limits.test.ts`
- *   refuses a numeric limit in these files.
+ * 5-second default failed healthy ones. The limit leaves about twice that
+ * margin and stays finite, so a CLI call that hangs still fails its test. It is
+ * the default for a test and for the cleanup hooks, and fits a test that takes
+ * up to about 4 seconds on an idle machine.
  */
 export const CLI_TEST_TIMEOUT_MS = 30_000;
-export const CLI_SLOW_TEST_TIMEOUT_MS = 120_000;
 
 /**
  * Per-file temp tracker for tests that launch the CLI.
@@ -31,7 +25,7 @@ export const CLI_SLOW_TEST_TIMEOUT_MS = 120_000;
  * each other's directories. afterEach removes what that file created.
  * Processes whose argv contains a tracked path are torn down first.
  *
- * The call also applies the limits above to the calling file: Bun scopes
+ * The call also applies the limit above to the calling file: Bun scopes
  * `setDefaultTimeout` to one file, and a hook keeps Bun's 5-second default
  * unless it is given its own limit.
  */
