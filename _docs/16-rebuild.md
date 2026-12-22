@@ -204,13 +204,13 @@ They hold no threshold; `rebuild/measurements/1.313.json` keeps the numbers of t
 The site build does not read the folder.
 
 - `rebuild/sets.json` lists each row set with its file, kind, `id_prefix`, own fields and allowed values; `rebuild/rows/<set>.jsonl` holds one row per line.
-- A set's kind is `acceptance` (a contract with a `fixture`, an `expected` value, a `check` and a `status`), `inventory` (a required `disposition`) or `record` (its own fields only).
+- A set's kind is `acceptance` (a contract with a `fixture`, an `expected` value, a `check` and a `status`) or `record` (its own fields only).
 - Every row has an `id`, an `owner` document and an `evidence` label: `executed`, `source-inspected` or `unverified`.
 - An acceptance `status` is `pending`, `pass`, `fail`, `blocked` or `not-applicable`; a `pass` or `fail` names its `candidate_evidence`.
 - `check` is `automated`, `signed-app`, `hardware` or `human`.
 - An ID is the set's prefix and a key that never moves, and a retired ID is never used again.
 - Every file is canonical: sorted keys and sorted rows, so equal data has equal bytes.
-- A generated row changes only through its generator; an authored set changes by hand, and `41 --format` or `70 --format` puts it back in canonical form.
+- A generated row changes only through its generator; an authored set changes by hand, and `41 --format` puts it back in canonical form.
 
 `rebuild/reference.json` pins the release, commits, engine, vendored tools and toolchain that the records compare with.
 It changes on purpose (`01`, then `02`), never as part of a vendor bump, and each digest in it needs a new `.gitleaksignore` entry.
@@ -231,12 +231,11 @@ A product decision can remove a surface that rows cover.
 `rebuild/decisions.json` holds each such decision once: its id, its date, its record in [00-foundation.md](00-foundation.md#decisions), a reason, and the row IDs it retires per set.
 
 - A row that a decision lists is never deleted; it becomes `not-applicable` with the decision's reason and id in `retirement`.
-- An inventory group has no status, so it becomes a `retire` group with `retire_reason` `product-decision`.
 - A generator keeps retired rows through `carryRetiredRows`, and fails when the tree still has a surface that a decision removed.
 - A new contract for a changed surface takes the id `<old id>.after-<decision>`.
 - A retired row is evidence for nothing: `41` counts none of its citations, and `100` leaves it out.
 
-`tests/374` to `tests/379` hold these rules.
+`tests/374` and `tests/375` hold these rules.
 
 ## Reference facts
 
@@ -262,30 +261,12 @@ bun scripts/rebuild/13-runtime-capture-rows.ts --check
 
 `13-runtime-capture-rows.ts --apply` writes the rows that these records judge.
 
-### Source inventory
-
-`05` explains each file the reference build read: the `source-files`, `source-dependencies` and `change-inputs` sets.
-It replays the reference's own overlay pipeline at `app.commit` with a line trace, and reads the Xcode and Zig build records of the tree that `--mirror` names.
-Both spellings of a build root count, because Xcode records it as given and Zig with its links resolved.
-The replay is cached outside the repository, and each use checks it against the digest of its whole tree (`lib/reference-replay.ts`, `tests/268-reference-replay.test.ts`).
-A fact about the reference is read from that replay, never from the live mirror, whose `macos/` folder is upstream's.
-
-```bash
-bun scripts/rebuild/lib/reference-replay.ts --engine-archive <verified engine archive>
-```
-
-### Bundle inventory
-
-`06` traces each path, `Info.plist` key and entitlement of the released bundle to the step that made it: the `bundle-paths`, `bundle-info-plist` and `bundle-entitlements` sets.
-It holds a digest of each value and never the value.
-`tests/191` checks both inventories offline against git objects at `app.commit` and the captures.
-
 ### Ghostty feature baseline
 
 The comparison of YEN with a pristine Ghostty at the reference engine pin.
 The baseline rule and the opt-out table are in [04-security.md](04-security.md#ghostty-feature-baseline).
 
-- `20` lists the surfaces of both apps from the built bundles, and `38` adds the config keys that the engine's own dump omits.
+- `20` lists the surfaces of both apps from the built bundles.
 - `22` writes one `GFB` row for each Ghostty item that YEN lacks, hides or changes.
 - `23-baseline-judgments.ts` holds the reviewed effect, recommendation and `decision` for each gap, and a gap with no judgment fails `22`.
 - Write the operator's answer there, run `22`, and edit the backlog in the same change, because `tests/192` fails when a row and its backlog line disagree.
@@ -309,27 +290,16 @@ The authored acceptance sets `entry-sessions`, `entry-workspace`, `entry-shell-c
 `41` fails unless each item is cited by a row or exempt in `entry-exemptions` as `no-contract` with a reason.
 After a source change run `40`, then cite or exempt each new item (`tests/194-rebuild-entry-points.test.ts`).
 
-### Authored inventory
-
-`rebuild/rows/inventory-groups.jsonl` puts each row of the source and bundle inventories in exactly one group, with a behavior, a caller, an owner, a disposition and the acceptance rows that prove it.
-A rule is `{"set", "where", "except"}`: `*` matches within a path segment, `**` matches any characters, and a list matches when one entry does.
-`70` fails on a row with no group or 2, a group that matches nothing, and a group with neither an acceptance row nor a `drop` reason; `--write` writes the summary (`tests/197-rebuild-inventory.test.ts`).
-
 ### Native test record
 
-The record holds each native test identifier that the reference lanes ran, and each declared test that no lane ran.
-`lib/native-lanes.ts` names the lanes and the script that defines each one, and the lanes build and test the tracked host.
-
-- `50` runs one lane on a prebuilt test bundle and reads the identifiers from the result bundle, never from the log; `--listing` launches nothing.
-- `52 --lane` fails when a recorded identifier is missing, skipped, failed or ran fewer cases, and when a new test fails or skips.
-- `52 --dispositions` fails unless each test that no lane ran has one route: a lane, a prerequisite or a retirement.
-- A lane opens windows in the Debug test host, so it needs `--dedicated-session` and the operator's screen.
-- The reference record is a pin: `51` writes it only while the lane scripts equal those of the reference commit.
+`lib/native-lanes.ts` names the native test lanes and the script that defines each one, and the lanes build and test the tracked host.
+`50` runs one lane on a prebuilt test bundle and reads each test's result from the result bundle, never from the log.
+It fails when a test fails, when no test passes, or when `xcodebuild` exits with an error, and it names each skipped test.
+A lane opens windows in the Debug test host, so it needs `--dedicated-session` and the operator's screen; `--listing` launches nothing.
 
 ```bash
 bun scripts/rebuild/54-tracked-build.ts --work <dir> --config Debug --action build-for-testing
 bun scripts/rebuild/50-native-lanes.ts --work <dir 2> --derived-data <dir>/dd --lane native-fast --dedicated-session
-bun scripts/rebuild/52-compare-native-lane.ts --lane native-fast --result <dir 2>/lanes/native-fast/capture.json
 ```
 
 ### zmx and linked engines

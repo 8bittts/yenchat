@@ -206,9 +206,8 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
   Verify callback order, thread ownership and lifetime against the linked arm64 engine.
   Include the bundle path patch alongside cursor modifiers and background images when comparing the engine with 1.313.
 - [ ] Run the 74 native tests routed to a lane and settle the 32 that need a prerequisite.
-  Each of the 106 tests outside the executed reference set has one disposition (`52-compare-native-lane.ts --dispositions`).
+  `rebuild/rows/native-test-dispositions.jsonl` at commit `88690ec8` names each of them with its lane or its prerequisite.
   Add the 68 upstream unit tests to the `native-fast` allowlist and capture the lane; this needs the Mac's screen.
-  The browser suite and its 6 isolated cases went with the browser, so give each a retired disposition.
   Run the 22 UI cases by hand in a disposable guest user, because two suites change the system appearance and clear the pasteboard.
   Run the 9 microphone cases as a hardware check, and keep `BenchmarkTests` as upstream's disabled profile case.
   Require every reference identifier and newly added invocation.
