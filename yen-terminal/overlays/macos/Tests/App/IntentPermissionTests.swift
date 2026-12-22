@@ -323,6 +323,25 @@ struct IntentPermissionTests {
         #expect(presentedScopes == [.control])
     }
 
+    @Test func requestIntentPermissionHonorsAllowConfigWithoutPrompting() async {
+        var preparedApp = false
+        var promptPresented = false
+
+        let allowed = await requestIntentPermission(
+            scope: .input,
+            configResolver: { .allow },
+            appPreparer: { preparedApp = true },
+            promptPresenter: { _, _, completion in
+                promptPresented = true
+                completion(false)
+            }
+        )
+
+        #expect(allowed)
+        #expect(!preparedApp)
+        #expect(!promptPresented)
+    }
+
     @Test func requestIntentPermissionHonorsDenyConfigWithoutPrompting() async {
         var preparedApp = false
         var promptPresented = false
@@ -401,31 +420,47 @@ struct IntentPermissionTests {
             (nil, [], .control),
             ("", [], .control),
         ]
-        let scopes: [IntentPermissionScope] = [.control, .input]
-        let stored = scopes.map { UserDefaults.yen.data(forKey: $0.permissionKey) }
-        defer {
-            for (scope, data) in zip(scopes, stored) {
-                UserDefaults.yen.set(data, forKey: scope.permissionKey)
-            }
-        }
-
         try await withTerminal(policy: "ask") { _ in
             for (command, environment, expected) in cases {
                 // Only the expected permission is refused, in advance. So the intent fails when it
                 // asks for that one, without a question on the screen or a new terminal.
-                for scope in scopes {
-                    PermissionRequest.storeResult(
-                        scope != expected, for: scope.permissionKey, duration: .seconds(60)
-                    )
+                await withStoredAnswers([.control: expected != .control, .input: expected != .input]) {
+                    let intent = NewTerminalIntent()
+                    intent.command = command
+                    intent.env = environment
+                    await #expect(
+                        throws: YENIntentError.permissionDenied,
+                        "\(command ?? "no command") \(environment) asks for \(expected.rawValue)"
+                    ) {
+                        _ = try await intent.perform()
+                    }
                 }
-                let intent = NewTerminalIntent()
-                intent.command = command
-                intent.env = environment
-                await #expect(
-                    throws: YENIntentError.permissionDenied,
-                    "\(command ?? "no command") \(environment) asks for \(expected.rawValue)"
-                ) {
-                    _ = try await intent.perform()
+            }
+        }
+    }
+
+    /// Runs `body` with these answers to earlier questions, then puts the user's own back.
+    private func withStoredAnswers(
+        _ answers: [IntentPermissionScope: Bool],
+        _ body: () async -> Void
+    ) async {
+        let stored = answers.keys.map { ($0.permissionKey, UserDefaults.yen.data(forKey: $0.permissionKey)) }
+        defer { for (key, data) in stored { UserDefaults.yen.set(data, forKey: key) } }
+        for (scope, answer) in answers {
+            PermissionRequest.storeResult(answer, for: scope.permissionKey, duration: .seconds(60))
+        }
+        await body()
+    }
+
+    @Test func newTerminalDoesNothingUnderDenyWhateverWasAllowedBefore() async throws {
+        try await withTerminal(policy: "deny") { _ in
+            await withStoredAnswers([.control: true, .input: true]) {
+                for command in ["true", nil] {
+                    let intent = NewTerminalIntent()
+                    intent.command = command
+                    await #expect(throws: YENIntentError.permissionDenied) {
+                        _ = try await intent.perform()
+                    }
                 }
             }
         }
