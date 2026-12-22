@@ -95,6 +95,22 @@ struct TokenPlanUsageTests {
         #expect(connection.meters.isEmpty)
     }
 
+    /// The menu reads the saved key while YEN starts, and the Keychain can stop to ask for a password.
+    @MainActor @Test func theKeychainNeverHoldsTheMainThread() async throws {
+        let onMain = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+        let connection = TokenPlanConnection(client: Self.cursorClient(period: #"{"planUsage":{"totalPercentUsed":12}}"#),
+                                             savedKey: { onMain.withLock { $0 = Thread.isMainThread }; return "fixture-key" }, connected: true)
+        connection.refresh()
+        while connection.loading { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(onMain.withLock { $0 } == false)
+        #expect(connection.meters.map(\.label).contains("Cursor included"))
+
+        let locked = TokenPlanConnection(client: TokenPlanClient { _ in throw URLError(.badURL) }, savedKey: { nil }, connected: true)
+        locked.refresh()
+        while locked.loading { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(locked.message == "Unlock the Keychain or reconnect to Cursor.")
+    }
+
     @Test func cursorPoolsFollowGroksOwnReadingInItsRow() throws {
         let now = Date()
         func meter(_ label: String, _ percent: Double) throws -> TokenPlanMeter {
