@@ -5,29 +5,61 @@
 // Nothing here launches an app: the pane shells run in a pty of this test.
 
 import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { appSizes } from "../scripts/rebuild/80-app-size";
-import { openArguments } from "../scripts/rebuild/83-app-runtime";
+import {
+	alive,
+	footprintMiB,
+	measuredApp,
+	onlyCopyProblem,
+	openArguments,
+	parseUsage,
+	promptLatency,
+	RUNTIME_CONFIG,
+	runtimeOpenEnv,
+	wakeupRate,
+	writeRuntimeConfig,
+} from "../scripts/rebuild/83-app-runtime";
+import { integrationOf, timeShell } from "../scripts/rebuild/84-shell-startup";
+import {
+	DISK_FLOOR_EXIT,
+	DISK_WATCHDOG,
+} from "../scripts/rebuild/lib/disk-guard";
+import {
+	type Fixture,
+	makeFixture,
+} from "../scripts/rebuild/lib/fixture-shell";
+import {
+	fixtureEnvironment,
+	SHARED_MAC_ENV,
+} from "../scripts/rebuild/lib/isolated-launch";
 import {
 	compare,
 	cpuLimiter,
 	type MeasuredRun,
 	notAMeasurement,
+	parseOptions,
 	rotation,
 	runFile,
 	type Subject,
+	summaryOf,
 } from "../scripts/rebuild/lib/measure";
-import { SPLITS } from "../scripts/rebuild/lib/run-guard-script";
+import {
+	appCommandScript,
+	SPLITS,
+} from "../scripts/rebuild/lib/run-guard-script";
 import {
 	BASHRC,
 	focusProblem,
@@ -471,5 +503,417 @@ describe("the size runner's input", () => {
 		expect(appSizes(link)).toEqual(appSizes(app));
 		rmSync(join(app, "Contents/MacOS/yen"));
 		expect(() => appSizes(app)).toThrow("executable");
+	});
+});
+
+// The measurement runners take app paths (`80-app-size.ts`,
+// `83-app-runtime.ts`) and write one run file each: every run's values, the
+// host load beside it and the run count. They replay no reference and hold no
+// budget; the numbers of 1.313 are one committed record to compare with.
+// Nothing here launches an app.
+describe("the size and runtime runners", () => {
+	const root = join(import.meta.dir, "..");
+	const scratch = mkdtempSync(join(tmpdir(), "yen-595-size-"));
+	afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+	function put(path: string, bytes: number | string): void {
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, typeof bytes === "string" ? bytes : "x".repeat(bytes));
+	}
+
+	/** A bundle with an Info.plist that names its executable and identifier. */
+	function bundle(
+		name: string,
+		executable: string,
+		identifier: string,
+	): string {
+		const app = join(scratch, name);
+		put(
+			join(app, "Contents/Info.plist"),
+			`<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>${executable}</string><key>CFBundleIdentifier</key><string>${identifier}</string><key>CFBundleShortVersionString</key><string>9.9</string></dict></plist>\n`,
+		);
+		put(join(app, "Contents/MacOS", executable), 1000);
+		return app;
+	}
+
+	describe("the size runner", () => {
+		test("sums an app with bundled tools, each tool and the app without them", () => {
+			const app = bundle("Tools.app", "yen", "com.yenchat.yen");
+			put(join(app, "Contents/Frameworks/F.framework/F"), 200);
+			put(join(app, "Contents/PlugIns/P.plugin/P"), 30);
+			put(join(app, "Contents/Resources/terminfo"), 4);
+			put(join(app, "Contents/Resources/bin/yen"), 5);
+			put(join(app, "Contents/Resources/bin/zmx"), 7);
+			const plist = readFileSync(join(app, "Contents/Info.plist")).length;
+			expect(appSizes(app)).toEqual({
+				"size-app": 1000 + 200 + 30 + 4 + 5 + 7 + plist,
+				"size-app-executable": 1000,
+				"size-app-without-tools": 1000 + 200 + 30 + 4 + plist,
+				"size-frameworks": 200,
+				"size-plugins": 30,
+				"size-resources-other": 4,
+				"size-tool-yen": 5,
+				"size-tool-zmx": 7,
+			});
+		});
+
+		test("measures an app that bundles no tools, plug-ins or frameworks", () => {
+			const app = bundle("Plain.app", "ghostty", "com.mitchellh.ghostty");
+			put(join(app, "Contents/Resources/terminfo"), 4);
+			const sizes = appSizes(app);
+			expect(sizes["size-frameworks"]).toBe(0);
+			expect(sizes["size-plugins"]).toBe(0);
+			expect(sizes["size-app"]).toBe(sizes["size-app-without-tools"] as number);
+		});
+
+		test("a path that is not an app bundle is refused", () => {
+			mkdirSync(join(scratch, "Empty.app"), { recursive: true });
+			expect(() => appSizes(join(scratch, "Empty.app"))).toThrow(
+				"has no Contents/Info.plist",
+			);
+		});
+	});
+
+	const run = (index: number, value: number, reported = true): MeasuredRun => ({
+		index,
+		reported,
+		load_before: [index + 1, 1, 1],
+		load_after: [index + 2, 1, 1],
+		busy_cores: [0.5],
+		cores: {},
+		values: { metric: value },
+		receipt: "",
+	});
+
+	describe("a run file", () => {
+		test("holds every run with its load, the run count, and the median and range of the reported runs", () => {
+			const runs = [run(0, 900, false), run(1, 3), run(2, 1), run(3, 2)];
+			const file = runFile({
+				kind: "runtime",
+				script: "scripts/rebuild/83-app-runtime.ts",
+				smoke: false,
+				maxBusy: 2,
+				subjects: [
+					{
+						name: "yen",
+						app: bundle("Run.app", "yen", "com.yenchat.yen"),
+						runs,
+						limiters: {},
+					},
+				],
+				notes: [],
+			});
+			const app = file.subjects.yen;
+			expect(app?.runs).toEqual(runs);
+			expect(app?.summary).toEqual({
+				metric: { median: 2, range: [1, 3], runs: 3 },
+			});
+			expect(app?.host_load).toEqual({ one_minute_max: 5, one_minute_min: 2 });
+			expect(app?.app).toMatchObject({
+				executable: "yen",
+				identifier: "com.yenchat.yen",
+				version: "9.9",
+			});
+			expect(JSON.stringify(file)).not.toContain(scratch);
+		});
+
+		test("a value that one reported run lacks fails", () => {
+			const short = { ...run(2, 1), values: {} };
+			expect(() => summaryOf([run(1, 1), short])).toThrow("metric");
+			expect(() => summaryOf([run(0, 1, false)])).toThrow("no reported run");
+		});
+
+		test("a measured run needs five runs, and a smoke run says so in the file", () => {
+			expect(() => parseOptions(["--runs", "4"], "/w")).toThrow("--runs 5");
+			expect(parseOptions(["--runs", "1", "--smoke"], "/w").smoke).toBe(true);
+		});
+	});
+
+	describe("the runtime runner's app", () => {
+		test("a YEN app runs as the verify copy and a stock Ghostty as itself", () => {
+			expect(measuredApp(bundle("Y.app", "yen", "com.yenchat.yen"))).toEqual({
+				process: "yenverify",
+				domain: "com.yenchat.yenverify",
+				copy: "verify",
+			});
+			expect(
+				measuredApp(bundle("G.app", "ghostty", "com.mitchellh.ghostty")),
+			).toEqual({
+				process: "ghostty",
+				domain: "com.mitchellh.ghostty",
+				copy: "as-is",
+			});
+		});
+
+		test("any other app is refused", () => {
+			expect(() =>
+				measuredApp(bundle("O.app", "other", "com.example.other")),
+			).toThrow("neither a YEN app nor a stock Ghostty");
+		});
+
+		test("the key step refuses when another copy of the app runs", () => {
+			expect(onlyCopyProblem("ghostty", 4242, [4242])).toBe("");
+			expect(onlyCopyProblem("ghostty", 4242, [4242, 5151])).toContain("5151");
+			expect(onlyCopyProblem("ghostty", 4242, [])).toContain("none");
+		});
+	});
+
+	describe("the first prompt, the idle readings and the panes", () => {
+		test("a prompt before the process start, or no start time, fails", () => {
+			expect(promptLatency(1_250, 1_000_000)).toBe(250);
+			expect(() => promptLatency(10_000, 11_000_000)).toThrow("first prompt");
+			expect(() => promptLatency(10_000, Number.NaN)).toThrow("first prompt");
+			expect(() => promptLatency(10_000, 0)).toThrow("first prompt");
+		});
+
+		test("the wakeup rate is the counter's difference over the window", () => {
+			expect(wakeupRate(100, 160, 30)).toBe(2);
+			expect(() => wakeupRate(Number.NaN, 1, 30)).toThrow("wakeups");
+			expect(() => wakeupRate(9, 1, 30)).toThrow("wakeups");
+			expect(() => wakeupRate(1, 9, 0)).toThrow("wakeups");
+		});
+
+		test("the usage and footprint of a process that gave none fail", () => {
+			const text =
+				"pid=12 cpu_us=2500000 wakeups=7\npid=13 cpu_us=1 wakeups=0\n";
+			expect(parseUsage(text, [13, 12])).toEqual([
+				{ cpuSeconds: 0.000001, wakeups: 0 },
+				{ cpuSeconds: 2.5, wakeups: 7 },
+			]);
+			expect(() => parseUsage(text, [14])).toThrow("pid 14");
+			expect(() => parseUsage("no usage for pid 12\n", [12])).toThrow("pid 12");
+			expect(footprintMiB("yen [12]: 64-bit    Footprint: 2097152 B (x)")).toBe(
+				2,
+			);
+			expect(() => footprintMiB("footprint: no process")).toThrow("footprint");
+		});
+
+		test("a process of root counts as running", () => {
+			expect(alive(1)).toBe(true);
+			expect(alive(process.pid)).toBe(true);
+			expect(alive(2 ** 30)).toBe(false);
+		});
+
+		test("the splits make 10 panes, each through the guarded copy", () => {
+			expect(SPLITS.length).toBe(9);
+			const target = { pid: 4242, bundle: "/tmp/w/Measured.app" };
+			for (const split of SPLITS)
+				expect(appCommandScript(target, split)).toMatch(
+					/ then split terminal \d of window 1 direction (right|down)$/,
+				);
+		});
+	});
+
+	describe("the runtime runner's launch isolation", () => {
+		const template = SHARED_MAC_ENV;
+		const extras = { BUD_OUT: "", BUD_KEYS: "40" };
+
+		function withFixture(body: (fixture: Fixture) => void): void {
+			const fixture = makeFixture();
+			try {
+				writeRuntimeConfig(template, fixture.home);
+				body(fixture);
+			} finally {
+				rmSync(fixture.home, { recursive: true, force: true });
+			}
+		}
+
+		test("both apps read the same config inside the fixture home", () => {
+			withFixture((fixture) => {
+				const env = fixtureEnvironment(template, fixture.home);
+				const stock = join(env.XDG_CONFIG_HOME as string, "ghostty/config");
+				for (const path of [env.YEN_CONFIG_PATH as string, stock]) {
+					expect(path.startsWith(`${fixture.home}/`)).toBe(true);
+					expect(readFileSync(path, "utf8")).toBe(RUNTIME_CONFIG);
+				}
+			});
+		});
+
+		test("a launch carries every listed variable inside the fixture home", () => {
+			withFixture((fixture) => {
+				const args = runtimeOpenEnv(template, fixture, {
+					...extras,
+					BUD_OUT: fixture.out,
+				});
+				const env = new Map(
+					args
+						.filter((a) => a !== "--env")
+						.map((a) => [
+							a.slice(0, a.indexOf("=")),
+							a.slice(a.indexOf("=") + 1),
+						]),
+				);
+				expect(Object.keys(template).length).toBeGreaterThan(0);
+				for (const name of Object.keys(template)) {
+					const value = env.get(name) as string;
+					expect(
+						value === fixture.home || value.startsWith(`${fixture.home}/`),
+					).toBe(true);
+				}
+				expect(env.get("BUD_KEYS")).toBe("40");
+			});
+		});
+
+		test("a home outside the fixture folder is refused", () => {
+			withFixture((fixture) => {
+				expect(() =>
+					runtimeOpenEnv(template, { ...fixture, home: "/Users/dev" }, extras),
+				).toThrow("is not a fixture home");
+			});
+		});
+
+		test("one variable overridden to a path outside is refused", () => {
+			withFixture((fixture) => {
+				expect(() =>
+					runtimeOpenEnv(template, fixture, {
+						...extras,
+						XDG_CACHE_HOME: "/Users/dev/Library/Caches",
+					}),
+				).toThrow("XDG_CACHE_HOME points outside the fixture home");
+			});
+		});
+
+		test("a missing config, or one that leaves the update check on, is refused", () => {
+			withFixture((fixture) => {
+				const config = fixtureEnvironment(template, fixture.home)
+					.YEN_CONFIG_PATH as string;
+				writeFileSync(config, "window-save-state = never\n");
+				expect(() => runtimeOpenEnv(template, fixture, extras)).toThrow(
+					"auto-update = off",
+				);
+				rmSync(config);
+				expect(() => runtimeOpenEnv(template, fixture, extras)).toThrow(
+					"YEN_CONFIG_PATH names no file",
+				);
+			});
+		});
+	});
+
+	describe("the disk watchdog of a long build", () => {
+		test("stops a step below the floor and passes the status of one above it", () => {
+			const env: NodeJS.ProcessEnv = {
+				NODE_ENV: "test",
+				PATH: "/usr/bin:/bin",
+			};
+			const watch = (floorKb: number, ...cmd: string[]) =>
+				spawnSync(
+					"/bin/bash",
+					["-c", DISK_WATCHDOG, "watchdog", String(floorKb), ...cmd],
+					{ env, encoding: "utf8" },
+				);
+			const started = Date.now();
+			const stopped = watch(Number.MAX_SAFE_INTEGER, "/bin/sleep", "30");
+			expect(stopped.status).toBe(DISK_FLOOR_EXIT);
+			expect(stopped.stderr).toContain("DISK_FLOOR");
+			expect(Date.now() - started).toBeLessThan(10000);
+			expect(watch(1, "/bin/sh", "-c", "exit 3").status).toBe(3);
+			expect(watch(1, "/usr/bin/true").status).toBe(0);
+		});
+	});
+
+	describe("the numbers of 1.313", () => {
+		test("the record holds sizes and runtime rows, each with its run count and a median inside its range", () => {
+			const path = join(root, "rebuild/measurements/1.313.json");
+			expect(existsSync(path)).toBe(true);
+			const record = JSON.parse(readFileSync(path, "utf8")) as {
+				release: { dmg_sha256: string; version: string };
+				metrics: Record<
+					string,
+					{
+						median: number;
+						range: [number, number];
+						runs: number;
+						unit: string;
+					}
+				>;
+			};
+			const reference = JSON.parse(
+				readFileSync(join(root, "rebuild/reference.json"), "utf8"),
+			) as { release: { sha256: string } };
+			expect(record.release.version).toBe("1.313");
+			expect(record.release.dmg_sha256).toBe(reference.release.sha256);
+			for (const key of [
+				"size-app",
+				"size-dmg",
+				"launch-first-window",
+				"memory-after-workload",
+				"idle-cpu",
+			])
+				expect(Object.keys(record.metrics)).toContain(key);
+			for (const [key, m] of Object.entries(record.metrics)) {
+				expect(m.runs, key).toBeGreaterThan(0);
+				expect(m.unit.length, key).toBeGreaterThan(0);
+				expect(m.median, key).toBeGreaterThanOrEqual(m.range[0]);
+				expect(m.median, key).toBeLessThanOrEqual(m.range[1]);
+			}
+		});
+	});
+});
+
+// The shell startup runner times a real first prompt, with the app's shell
+// integration and without it. It must see a slow integration script, and give
+// no number when the integration did not load or the shell showed no prompt.
+describe("the shell startup runner", () => {
+	const scratch = mkdtempSync(join(tmpdir(), "yen-595-shell-"));
+	afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+	/** An app whose integration runs `body` in each shell, as the engine's loader would. */
+	function app(name: string, body: string): string {
+		const root = join(scratch, `${name}.app`);
+		const scripts = join(root, "Contents/Resources/yen/shell-integration");
+		for (const shell of ["zsh", "bash"])
+			mkdirSync(join(scripts, shell), { recursive: true });
+		writeFileSync(
+			join(scripts, "zsh/.zshenv"),
+			`export ZDOTDIR="$YEN_ZSH_ZDOTDIR"\n${body}\n`,
+		);
+		writeFileSync(join(scripts, "bash/yen.bash"), `${body}\n`);
+		return root;
+	}
+
+	const LOADED = "_yen_bundled() { :; }";
+	const work = () => mkdtempSync(join(scratch, "work-"));
+
+	describe("the time to a shell's first prompt", () => {
+		for (const shell of ["zsh", "bash"] as const) {
+			test(`${shell} waits for the integration, and a plain one does not run it`, async () => {
+				const marker = join(scratch, `ran-${shell}`);
+				const slow = integrationOf(
+					app(`slow-${shell}`, `${LOADED}\n: > ${marker}\n/bin/sleep 0.4`),
+				);
+				const dir = work();
+				const plain = await timeShell(dir, shell, null);
+				expect(plain.ms).toBeGreaterThan(0);
+				expect(existsSync(marker)).toBe(false);
+				const added = await timeShell(dir, shell, slow);
+				expect(existsSync(marker)).toBe(true);
+				expect(added.ms).toBeGreaterThanOrEqual(400);
+				expect(added.cores).toBeGreaterThan(0);
+				expect(readdirSync(dir)).toEqual([]);
+			}, 30_000);
+
+			test(`${shell} gives no number when the integration did not load`, async () => {
+				const silent = integrationOf(app(`silent-${shell}`, ":"));
+				await expect(timeShell(work(), shell, silent)).rejects.toThrow(
+					"without an integration",
+				);
+			}, 30_000);
+
+			test(`${shell} gives no number when it shows no prompt`, async () => {
+				const broken = integrationOf(app(`broken-${shell}`, "exit 3"));
+				await expect(timeShell(work(), shell, broken)).rejects.toThrow(
+					"reached no prompt",
+				);
+			}, 30_000);
+		}
+
+		test("an app with no shell integration is refused", () => {
+			mkdirSync(join(scratch, "Bare.app/Contents/Resources"), {
+				recursive: true,
+			});
+			expect(() => integrationOf(join(scratch, "Bare.app"))).toThrow(
+				"no shell integration",
+			);
+		});
 	});
 });

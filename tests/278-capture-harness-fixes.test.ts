@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
@@ -11,6 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { factsDigest } from "../scripts/rebuild/lib/capture-digest";
+import {
+	assertVerifyCopy,
+	guardedOpen,
+	VERIFY_IDENTIFIER,
+} from "../scripts/rebuild/lib/capture-input";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import { requireUnchangedSince } from "../scripts/rebuild/lib/pre-quiet";
 import { appWindowCountScript } from "../scripts/rebuild/lib/run-guard-script";
@@ -262,5 +268,150 @@ describe("each timed wait is logged with its limit", () => {
 		expect(r.line).toContain("label=probe limit_ms=1000");
 		expect(r.line.endsWith("met=false")).toBe(true);
 		expect(calls).toBe(4);
+	});
+});
+
+describe("the app the capture may open", () => {
+	function fixtureApp(
+		dir: string,
+		identifier: string,
+		executable: string,
+		commit = "abc1234",
+	): string {
+		const app = join(dir, "YEN.app");
+		mkdirSync(join(app, "Contents/MacOS"), { recursive: true });
+		writeFileSync(join(app, "Contents/MacOS", executable), "#!/bin/sh\n");
+		writeFileSync(
+			join(app, "Contents/Info.plist"),
+			`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>${identifier}</string>
+<key>CFBundleExecutable</key><string>${executable}</string>
+<key>YENCommit</key><string>${commit}</string>
+</dict></plist>
+`,
+		);
+		return app;
+	}
+
+	function scratch(): string {
+		return mkdtempSync(join(tmpdir(), "t278-app-"));
+	}
+
+	describe("the capture launches only a verify copy", () => {
+		test("a bundle with the release identifier is refused", () => {
+			const app = fixtureApp(scratch(), "com.yenchat.yen", "yen");
+			expect(() => assertVerifyCopy(app)).toThrow("com.yenchat.yen");
+		});
+
+		test("a verify identifier without the renamed executable is refused", () => {
+			const app = fixtureApp(scratch(), VERIFY_IDENTIFIER, "yen");
+			expect(() => assertVerifyCopy(app)).toThrow("yenverify");
+		});
+
+		test("a verify copy passes", () => {
+			const app = fixtureApp(scratch(), VERIFY_IDENTIFIER, "yenverify");
+			expect(() => assertVerifyCopy(app)).not.toThrow();
+		});
+
+		test("a release-identifier bundle is refused before any open runs", () => {
+			const app = fixtureApp(scratch(), "com.yenchat.yen", "yen");
+			const calls: string[][] = [];
+			expect(() =>
+				guardedOpen(app, ["/usr/bin/open", "-g", "-n", "-a", app], (argv) =>
+					calls.push(argv),
+				),
+			).toThrow();
+			expect(calls).toEqual([]);
+		});
+
+		test("open runs once for a verify copy, and only when -a names that copy", () => {
+			const app = fixtureApp(scratch(), VERIFY_IDENTIFIER, "yenverify");
+			const other = fixtureApp(scratch(), "com.yenchat.yen", "yen");
+			const calls: string[][] = [];
+			const argv = ["/usr/bin/open", "-g", "-n", "-a", app, "--env", "A=1"];
+			guardedOpen(app, argv, (a) => calls.push(a));
+			expect(calls).toEqual([argv]);
+			expect(() =>
+				guardedOpen(app, ["/usr/bin/open", "-g", "-a", other], (a) =>
+					calls.push(a),
+				),
+			).toThrow("-a");
+			expect(calls.length).toBe(1);
+		});
+	});
+});
+
+describe("the fixture shell's probe", () => {
+	const ADDENDUM = join(
+		import.meta.dir,
+		"../yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh",
+	);
+
+	/** The text from the line `start` to the first later line `end`, both included. */
+	function block(text: string, start: string, end: string): string {
+		const lines = text.split("\n");
+		const from = lines.indexOf(start);
+		const to = lines.indexOf(end, from);
+		expect(from).toBeGreaterThanOrEqual(0);
+		expect(to).toBeGreaterThan(from);
+		return lines.slice(from, to + 1).join("\n");
+	}
+
+	describe("runtime capture fixture probe", () => {
+		test("the probe's y runs the stub, never the app's own file browser", () => {
+			const fixture = makeFixture();
+			try {
+				const zshrc = readFileSync(join(fixture.zdotdir, ".zshrc"), "utf8");
+				const addendum = readFileSync(ADDENDUM, "utf8");
+				const app = join(fixture.home, "app/Contents/Resources");
+				const opened = join(fixture.home, "file-browser-opened");
+				mkdirSync(join(app, "bin"), { recursive: true });
+				writeFileSync(join(app, "bin/browse"), `#!/bin/sh\n: > "${opened}"\n`, {
+					mode: 0o755,
+				});
+				const script = [
+					block(addendum, "_yen_bundled() {", "}"),
+					block(addendum, "function y() {", "}"),
+					block(zshrc, "  if (( ${+functions[y]} )); then", "  fi"),
+				].join("\n");
+				const r = spawnSync("/bin/zsh", ["-f", "-c", script], {
+					encoding: "utf8",
+					env: {
+						NODE_ENV: "test",
+						PATH: "/usr/bin:/bin",
+						TMPDIR: fixture.home,
+						P1_OUT: fixture.out,
+						YEN_BIN_DIR: join(app, "bin"),
+						YEN_RESOURCES_DIR: join(app, "yen"),
+					},
+				});
+				expect(r.stderr).toBe("");
+				expect(existsSync(opened)).toBe(false);
+				expect(readFileSync(join(fixture.out, "shell.txt"), "utf8")).toBe(
+					`yen_y_cd_pwd=${join(fixture.out, "tree/a/b")}\n`,
+				);
+			} finally {
+				rmSync(fixture.home, { recursive: true, force: true });
+			}
+		});
+
+		test("the shell features come from the engine: no fixture file sets them", () => {
+			const fixture = makeFixture();
+			try {
+				const files = readdirSync(fixture.home, {
+					recursive: true,
+					withFileTypes: true,
+				}).filter((e) => e.isFile());
+				expect(files.length).toBeGreaterThan(0);
+				for (const file of files)
+					expect(
+						readFileSync(join(file.parentPath, file.name), "utf8"),
+					).not.toMatch(/YEN_SHELL_FEATURES=/);
+			} finally {
+				rmSync(fixture.home, { recursive: true, force: true });
+			}
+		});
 	});
 });
