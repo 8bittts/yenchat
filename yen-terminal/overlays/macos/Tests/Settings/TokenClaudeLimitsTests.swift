@@ -213,7 +213,7 @@ struct TokenClaudeLimitsTests {
         return url.path
     }
 
-    @Test func aUsageFetchIsDueOnlyWithPlanLimitsOnSavedLimitsAndAnOldCache() throws {
+    @Test func aUsageFetchIsDueOnceTheLastRunAndTheCacheAreOld() throws {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
         let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -221,16 +221,10 @@ struct TokenClaudeLimitsTests {
         func due(lastRun: Date? = nil, minimum: TimeInterval = TokenClaudeUsage.interval) -> Bool {
             TokenClaudeUsage.isDue(home: home, now: now, lastRun: lastRun, minimum: minimum)
         }
-        try writeUsageCache(home, fetched: now.addingTimeInterval(-11 * 86_400), reset: week)
-        try writeSavedLimits(home, reset: week)
-        // Claude Plan Limits is the opt-in: without YEN's block, YEN starts nothing.
-        #expect(!due())
-        try TokenClaudeLimits.install(home: home)
+        // Claude Code has fetched no usage on this Mac yet, so there is no reading to wait for.
         #expect(due())
-        // An account without plan limits never saved any, so there is nothing to fetch.
-        try FileManager.default.removeItem(at: TokenClaudeLimits.capture(home: home))
-        #expect(!due())
-        try writeSavedLimits(home, reset: week)
+        try writeUsageCache(home, fetched: now.addingTimeInterval(-11 * 86_400), reset: week)
+        #expect(due())
         // A run YEN started inside the interval is not repeated, whatever it achieved.
         #expect(!due(lastRun: now.addingTimeInterval(-899)))
         #expect(due(lastRun: now.addingTimeInterval(-900)))
@@ -249,18 +243,15 @@ struct TokenClaudeLimitsTests {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let week = now.addingTimeInterval(5 * 86_400)
         let runs = OSAllocatedUnfairLock(initialState: [String]())
-        func refresh(_ succeeds: Bool, environment: [String: String] = [:]) async -> TokenClaudeUsage.Outcome {
-            await TokenClaudeUsage.refresh(home: home, now: now, lastRun: nil, environment: environment) { executable, _ in
+        func refresh(_ succeeds: Bool, lastRun: Date? = nil, environment: [String: String] = [:]) async -> TokenClaudeUsage.Outcome {
+            await TokenClaudeUsage.refresh(home: home, now: now, lastRun: lastRun, environment: environment) { executable, _ in
                 runs.withLock { $0.append(executable) }
                 return succeeds
             }
         }
-        // Plan Limits is off: nothing is looked up and nothing runs.
-        #expect(await refresh(true) == .notDue)
-        try TokenClaudeLimits.install(home: home)
-        try writeSavedLimits(home, reset: week)
+        // The last run is recent: nothing is looked up and nothing runs.
+        #expect(await refresh(true, lastRun: now) == .notDue)
         #expect(await refresh(true) == .unavailable)
         #expect(runs.withLock { $0 }.isEmpty)
         let cli = try installCLI(home)
@@ -276,7 +267,7 @@ struct TokenClaudeLimitsTests {
     @Test func theRunSendsOneUsageRequestAndNoPromptFromYENsOwnFolder() async throws {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
-        try writeSavedLimits(home, reset: Date().addingTimeInterval(86_400))
+        // YEN's state folder does not exist yet, and the run must not fail for that.
         let log = home.appendingPathComponent("run.txt"), received = home.appendingPathComponent("stdin.txt")
         // A stand-in that records what it was given, then answers as Claude Code does.
         func cli(answer: String, status: Int = 0) throws -> String {
