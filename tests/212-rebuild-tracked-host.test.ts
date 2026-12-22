@@ -42,7 +42,6 @@ import {
 	compiledSwift,
 	projectProblem,
 	targetFindings,
-	throughProblem,
 } from "../scripts/rebuild/54-tracked-build";
 import { registeredUnder } from "../scripts/rebuild/lib/app-registration";
 import {
@@ -1101,21 +1100,11 @@ describe("the list of files taken from upstream", () => {
 		});
 	});
 
-	describe("the build takes the whole host or nothing", () => {
-		test("--through accepts all, or no flag", () => {
-			expect(throughProblem(undefined)).toBeNull();
-			expect(throughProblem("all")).toBeNull();
-		});
-
+	describe("the build takes the committed project or nothing", () => {
 		test("a project that is not the model's render stops the build", () => {
 			const { model } = loadPlan(root);
 			expect(projectProblem(read(PBXPROJ), model)).toBeNull();
 			expect(projectProblem(`${read(PBXPROJ)}\n`, model)).toContain("is stale");
-		});
-
-		test("--through refuses a step number", () => {
-			for (const raw of ["0", "67", "1,all", ""])
-				expect(throughProblem(raw)).toContain("--through");
 		});
 	});
 

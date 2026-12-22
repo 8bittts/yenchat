@@ -52,7 +52,7 @@ yen_build_host() {
     yen_require_host_inputs || return 1
     mkdir -p "$work" || return 1
     out="$work/tracked-build.out"
-    bun "$REPO_ROOT/scripts/rebuild/54-tracked-build.ts" --work "$work" --through all --config ReleaseLocal --action build --admit-rebuilt-engine "$@" 2>&1 | tee "$out" || status=$?
+    bun "$REPO_ROOT/scripts/rebuild/54-tracked-build.ts" --work "$work" --config ReleaseLocal --action build --admit-rebuilt-engine "$@" 2>&1 | tee "$out" || status=$?
     if [ "$status" -ne 0 ]; then
         echo "ERROR: the host build failed (54-tracked-build.ts exited $status)" >&2
         return 1

@@ -3,12 +3,10 @@
 // Swift file list with git's tracked files.
 //
 // Usage: bun scripts/rebuild/54-tracked-build.ts --work <scratch folder>
-//          [--through all] [--config Debug|ReleaseLocal]
+//          [--config Debug|ReleaseLocal]
 //          [--action build|build-for-testing] [--clean]
 //          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
 //          [--trace-tools <folder>]
-//
-// The build always takes the whole host; --through accepts only `all`.
 //
 // The build's PATH holds a wrapper for each host tool the candidate's trace
 // pinned (lib/candidate-root-build.ts, candidateHostTools), and fails when one
@@ -47,14 +45,9 @@ import { unregisterUnder } from "./lib/app-registration";
 import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
 import { type Admission, admitEngine } from "./lib/candidate-root";
 import { candidateHostTools, movedHostTools } from "./lib/candidate-root-build";
-import {
-	DISK_FLOOR_KB,
-	DISK_WATCHDOG,
-	diskFreeKb,
-	mustSpawn,
-} from "./lib/disk-guard";
+import { DISK_FLOOR_KB, DISK_WATCHDOG, diskFreeKb } from "./lib/disk-guard";
 import { requireGeneratedPath } from "./lib/generated-tree";
-import { argValue, REPO_ROOT } from "./lib/host";
+import { argValue, REPO_ROOT, run } from "./lib/host";
 import {
 	type HostInputs,
 	hostInputs,
@@ -153,13 +146,6 @@ function traceFolder(): string | undefined {
 	if (!existsSync(trace))
 		throw new Error(`--trace-tools: ${trace} does not exist`);
 	return trace;
-}
-
-/** Why a `--through` value cannot run, or null: the build takes the whole host. */
-export function throughProblem(raw: string | undefined): string | null {
-	return raw === undefined || raw === "all"
-		? null
-		: `--through ${raw}: the build takes the whole host; the only value is all`;
 }
 
 export function xcodebuildArgs(
@@ -363,7 +349,7 @@ function buildOne(
 		);
 	const log = join(work, "logs", `${config}-${action}.log`);
 	mkdirSync(dirname(log), { recursive: true });
-	const r = mustSpawn(
+	const r = run(
 		"/bin/bash",
 		[
 			"-c",
@@ -474,8 +460,6 @@ function stampWork(
 }
 
 function main(): void {
-	const problem = throughProblem(argValue("--through"));
-	if (problem) throw new Error(problem);
 	const work = prepareWork(
 		argValue("--work"),
 		process.argv.includes("--clean"),

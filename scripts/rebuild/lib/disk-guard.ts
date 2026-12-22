@@ -1,7 +1,6 @@
 // The disk floor of a long build: a watchdog that ends a step before the disk
 // fills, and the free-space reading a script takes before it starts.
 
-import { spawnSync } from "node:child_process";
 import { run } from "./host";
 
 /** Free space under a path in KiB, from df. */
@@ -52,22 +51,3 @@ if [ -s "$flag" ]; then /bin/rm -f "$flag"; exit ${DISK_FLOOR_EXIT}; fi
 /bin/rm -f "$flag"
 exit "$status"
 `;
-
-export function mustSpawn(
-	cmd: string,
-	args: string[],
-	opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
-): { status: number | null; stdout: string; stderr: string } {
-	const result = spawnSync(cmd, args, {
-		cwd: opts.cwd,
-		env: opts.env,
-		encoding: "utf8",
-		maxBuffer: 512 * 1024 * 1024,
-	});
-	if (result.error) throw result.error;
-	return {
-		status: result.status,
-		stdout: result.stdout ?? "",
-		stderr: result.stderr ?? "",
-	};
-}

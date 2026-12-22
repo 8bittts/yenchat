@@ -80,7 +80,7 @@ describe("the host build", () => {
 		const r = buildHost(dir);
 		expect(r.status, r.stderr).toBe(0);
 		expect(readFileSync(join(dir, "bun-called"), "utf8").trim()).toBe(
-			`${dir}/scripts/rebuild/54-tracked-build.ts --work ${dir}/work --through all --config ReleaseLocal --action build --admit-rebuilt-engine --clean`,
+			`${dir}/scripts/rebuild/54-tracked-build.ts --work ${dir}/work --config ReleaseLocal --action build --admit-rebuilt-engine --clean`,
 		);
 		expect(r.stdout).toContain(`LOG=${dir}/work/logs/ReleaseLocal-build.log`);
 	});
@@ -370,7 +370,7 @@ describe("the host app the release scripts name", () => {
 		test("the library builds the host through 54-tracked-build.ts, ReleaseLocal, on the engine it built", () => {
 			const lib = code(read(LIBRARY));
 			expect(lib).toContain(
-				'bun "$REPO_ROOT/scripts/rebuild/54-tracked-build.ts" --work "$work" --through all --config ReleaseLocal --action build --admit-rebuilt-engine "$@"',
+				'bun "$REPO_ROOT/scripts/rebuild/54-tracked-build.ts" --work "$work" --config ReleaseLocal --action build --admit-rebuilt-engine "$@"',
 			);
 			expect(read(`${BUILD_PHASES}/04-build.sh`)).toMatch(
 				/yen_build_host "\$YEN_HOST_WORK"/,
@@ -390,9 +390,6 @@ describe("the host app the release scripts name", () => {
 			expect(host).toContain('source "/root/src/scripts/lib/host-app.sh"');
 			expect(host).toContain(
 				"yen_build_host '/root/host' '--clean' '--disk-margin-gib' '3'",
-			);
-			expect(code(read("scripts/rebuild/86-candidate-root.ts"))).not.toContain(
-				'"--through"',
 			);
 		});
 
