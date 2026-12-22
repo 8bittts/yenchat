@@ -261,6 +261,7 @@ export function queueSteps(c: Candidate, given: Given): QueueStep[] {
 		),
 		own("12-guest-privacy.ts", "--check"),
 		own("103-guest-upgrade.ts", "--check"),
+		judge([], "124-row-waits.ts"),
 	];
 }
 

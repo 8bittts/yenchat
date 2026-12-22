@@ -53,7 +53,6 @@ export const VT_RULES: VtRule[] = [
 		ids: [
 			"IAC-clipboard-confirmation",
 			"IAC-config-file-compat",
-			"IAC-engine-build-graph",
 			"IAC-engine-shell-resources",
 			"IAC-locale-palette",
 			"IAC-renderer-text",

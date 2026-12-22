@@ -17,9 +17,8 @@ import {
 import { simulated } from "./fixtures/guest-tests-record";
 
 // The rows the reference-test run judges (`_docs/16-rebuild.md` → Reference
-// tests in the guest): the rows that waited for the tools base only because a
-// CLI reference test needed a guest, and whose every reference test runs in a
-// guest without developer tools.
+// tests in the guest): the rows whose every reference
+// test is a CLI test that runs in a guest without developer tools.
 
 const ROOT = join(import.meta.dir, "..");
 const EXPECT = expectOf(ROOT);
@@ -86,22 +85,6 @@ describe("the rows table of the reference-test run", () => {
 			expect(ESS_JUDGES[id]).toBeUndefined();
 	});
 
-	test("leaves the rows whose reference tests need developer tools or the app waiting for the tools base", () => {
-		for (const id of [
-			"ESS-cli-kill-local",
-			"ESS-cli-porcelain",
-			"ESS-inherited-zmx-session-dropped",
-			"ESS-remote-exit-0",
-			"ESS-remote-exit-1",
-			"ESS-zmx-daemon-clean-exit",
-			"ESS-tailscale-states",
-		])
-			expect({ id, waits: ESS_JUDGES[id]?.waits?.for }).toEqual({
-				id,
-				waits: "the tools base",
-			});
-	});
-
 	test("the committed rows are what the table gives, and wait for the run while it has no record", () => {
 		expect(gtRowsFindingsOf(ROOT, EXPECT)).toEqual([]);
 		for (const [file, judges] of Object.entries(GT_JUDGES))
@@ -111,7 +94,6 @@ describe("the rows table of the reference-test run", () => {
 				expect(row.notes).toBe(
 					`Pending: gt-candidate awaits its first record: ${GT_AWAITS}.`,
 				);
-				expect(row.notes).not.toContain("tools base");
 			}
 	});
 });

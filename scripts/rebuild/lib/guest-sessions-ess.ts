@@ -23,7 +23,6 @@ export const ESS_FILE = "rebuild/rows/entry-sessions.jsonl";
 /** What a row that no record can judge yet waits for. */
 export const WAITS = [
 	"a person",
-	"the tools base",
 	"the second Mac",
 	"another signed identity",
 	"the candidate build that carries 2.000",
@@ -85,17 +84,6 @@ const waits = (w: Wait, reason: string, by: EssBy[] = []): EssJudge => ({
 	waits: { for: w, reason },
 });
 
-const TOOLS =
-	"The row runs a test of this checkout against the candidate bundle, which needs the guest base with the developer tools.";
-const MAPPING =
-	"The app's RemoteSessionList mapping is checked by the native tests, which need the guest base with the developer tools.";
-const toolsWith = (by: EssBy[]) =>
-	waits(
-		"the tools base",
-		`${MAPPING} The run observes the real exit status through OpenSSH.`,
-		by,
-	);
-const tools = (what: string) => waits("the tools base", `${TOOLS} ${what}`);
 /** RemotePanes.open is called only from the palette and the Hosts sidebar, and RemotePanes.prepare honors only a token issued in the process. */
 const REMOTE_PANE =
 	"A remote pane opens only from the palette or the Hosts sidebar, by a key or a click, and the pane token is one-time and in-process, so no Apple event, action or loopback run opens one.";
@@ -142,13 +130,6 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 	},
 	"ESS-remote-attach-never-creates": { by: loop("attach-never-creates") },
 	"ESS-stale-socket-parity": { by: loop("stale-parity", "stale-not-live") },
-	"ESS-remote-exit-0": toolsWith(loop("list-detached")),
-	"ESS-remote-exit-10": toolsWith(loop("failure-classes")),
-	"ESS-remote-exit-11": toolsWith(loop("failure-classes")),
-	"ESS-remote-exit-12": toolsWith(loop("failure-classes")),
-	"ESS-remote-exit-14": toolsWith(loop("attach-never-creates")),
-	"ESS-remote-exit-15": toolsWith(loop("failure-classes")),
-	"ESS-remote-exit-16": toolsWith(loop("failure-classes")),
 	// Judged by the reaper runs, at the interval and grace scaled by ruling 2.
 	"ESS-reaper-ends-orphans-after-grace": {
 		by: [{ run: REAPER, facts: ["restarted", "long-quit"] }, REAPER_CONTROL],
@@ -257,37 +238,8 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 			{ run: "se-zmx-build-control", facts: [] },
 		],
 	},
-	// The tools base. The 10 rows whose every reference test runs in a guest
-	// without developer tools are judged by `119-guest-tests.ts` (`GT_JUDGES`).
-	"ESS-cli-attach-local": tools("tests/165 runs against the bundle's CLI."),
-	"ESS-cli-kill-local": tools("tests/165 runs against the bundle's CLI."),
-	"ESS-cli-list": tools("tests/165 runs against the bundle's CLI."),
-	"ESS-cli-porcelain": tools("tests/165 runs against the bundle's CLI."),
-	"ESS-hosts-intent-only": tools("The native palette tests run it."),
-	"ESS-hosts-palette-rows": tools("The native palette tests run it."),
-	"ESS-hosts-refresh-cadence": tools("The native store tests run it."),
-	"ESS-inherited-zmx-session-dropped": tools(
-		"The CLI half runs from a synthetic environment.",
-	),
-	"ESS-remote-close-no-confirmation": tools("The native tests run it."),
-	"ESS-remote-exit-1": tools("The fake ssh drives it."),
-	"ESS-remote-exit-13": tools("The fake ssh drives it."),
-	"ESS-remote-exit-17": tools("The fake ssh drives it."),
-	"ESS-remote-exit-2": tools("The fake ssh drives it."),
-	"ESS-remote-pane-labels": tools("The native tests run it."),
-	"ESS-remote-pane-wrapper-exit": tools("A fake CLI drives the wrapper."),
-	"ESS-tab-session-state": tools("The native tests run it."),
-	"ESS-tailscale-peer-filter": tools("A synthetic Tailscale status drives it."),
-	"ESS-tailscale-states": tools("Fake Tailscale CLIs drive it."),
-	"ESS-tailscale-target-resolution": tools(
-		"A synthetic status and resolver drive it.",
-	),
-	"ESS-unusable-record-unreachable": tools(
-		"A synthetic session directory drives it.",
-	),
-	"ESS-zmx-daemon-clean-exit": tools(
-		"scripts/manual/36-check-zmx-shutdown.sh runs it.",
-	),
+	// `119-guest-tests.ts` judges 10 more rows (`GT_JUDGES`), and `lib/row-waits.ts`
+	// the rows that a test of this checkout or a native suite proves.
 };
 
 const recordOf = (run: string) => `${SESSIONS_DIR}/${run}.json`;

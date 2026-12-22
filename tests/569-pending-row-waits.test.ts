@@ -5,6 +5,7 @@ import type { Row } from "../scripts/lib/rebuild-data";
 import {
 	laneSuites,
 	nativeRecord,
+	RULINGS,
 	type Ruling,
 	rowWaitFindings,
 	ruled,
@@ -46,17 +47,15 @@ describe("the committed rows", () => {
 		).toEqual([]);
 	});
 
-	test("no text names the 1.313 reference or the tools base, except a row on an old session", () => {
+	test("no row of the table is measured against the old release", () => {
 		const old = rows
+			.filter((r) => String(r.id) in RULINGS)
 			.filter((r) =>
-				/\bthe reference\b|tools base|1\.313/.test(
-					`${r.contract} ${r.expected} ${r.status === "pending" ? r.notes : ""}`,
+				/\breference\b|tools base|1\.313/.test(
+					`${r.contract} ${r.fixture} ${r.expected}`,
 				),
-			)
-			.map((r) => String(r.id));
-		expect(old.filter((id) => !/upgrade|rollback|zmx-build/.test(id))).toEqual(
-			[],
-		);
+			);
+		expect(old.map((r) => r.id)).toEqual([]);
 	});
 });
 

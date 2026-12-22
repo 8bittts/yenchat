@@ -119,6 +119,8 @@ describe("the steps of a candidate", () => {
 		for (const script of new Set(runs.map((s) => s.argv[0]?.slice(16))))
 			expect(judged).toContain(script);
 		expect(judged).toContain("13-runtime-capture-rows.ts");
+		// It reads the status that every other generator wrote.
+		expect(judged.at(-1)).toBe("124-row-waits.ts");
 	});
 
 	test("a judge waits for every run whose record it reads", () => {

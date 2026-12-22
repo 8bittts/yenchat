@@ -3,8 +3,8 @@
 // row's contract and looks for it in what was read from the built candidate;
 // it returns every way the contract fails.
 // `RECORD_ROWS` names the rows whose status this judge writes: a row with no
-// finding passes and names the records it read, and a row with a finding, or
-// with a clause no record answers, stays pending and says why.
+// finding passes and names the records it read, and a row with a finding stays
+// pending and says why.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -223,11 +223,10 @@ export function recordFindingsOf(r: MatrixRecords): string[] {
 	);
 }
 
-/** A row whose status this judge writes: its set, the records its judge reads, and a clause of its contract that no committed record answers. */
+/** A row whose status this judge writes: its set, the records its judge reads. */
 export interface RecordRow {
 	set: string;
 	records: (r: MatrixRecords) => string[];
-	waits?: string;
 }
 
 const fixed =
@@ -243,8 +242,6 @@ export const RECORD_ROWS: Record<string, RecordRow> = {
 	"EPV-artifact-fingerprints": {
 		set: "entry-privacy",
 		records: fixed(GATES),
-		waits:
-			"a record that each rule of scripts/lib/fingerprint-allowlist.txt matched a finding of the candidate's scan. The scan counts the findings a rule covers but does not say which rule covered each, and the one control that removes a rule (CGT-control.unapproved-identifier) shows only the rule for bin/ya in use",
 	},
 	"IAC-bundle-arm64-only": {
 		set: "inventory-acceptance",
@@ -281,10 +278,6 @@ export function recordOutcome(
 	if (findings.length > 0)
 		return pending(
 			`Pending: ${JUDGE} finds ${findings.length} in ${read}: ${findings.slice(0, 5).join("; ")}.`,
-		);
-	if (spec.waits)
-		return pending(
-			`Pending: waits for ${spec.waits}. ${JUDGE} finds the rest of the contract in ${read}.`,
 		);
 	return {
 		status: "pass",

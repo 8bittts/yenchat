@@ -19,6 +19,7 @@ import {
 	ESS_FILE as GT_ESS_FILE,
 	GT_JUDGES,
 } from "../scripts/rebuild/lib/guest-tests";
+import { RULINGS } from "../scripts/rebuild/lib/row-waits";
 import { RUNTIME_CAPTURE_ROW_SETS } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 // The entry-sessions (ESS) rows that the session-case records judge
@@ -70,6 +71,8 @@ const CAPTURED = Object.entries(RUNTIME_CAPTURE_ROW_SETS)
 	.map(([id]) => id);
 // The rows the guest run of the reference tests judges (`119-guest-tests.ts`).
 const GUEST_TESTED = Object.keys(GT_JUDGES[GT_ESS_FILE] ?? {});
+// The rows a test of this checkout or a native suite proves (`124-row-waits.ts`).
+const RULED = Object.keys(RULINGS).filter((id) => id.startsWith("ESS-"));
 const SCF_FACTS = (
 	JSON.parse(readFileSync(join(ROOT, "rebuild/sets.json"), "utf8")) as {
 		sets: { name: string; enums?: Record<string, string[]> }[];
@@ -77,14 +80,19 @@ const SCF_FACTS = (
 ).sets.find((s) => s.name === "session-cases")?.enums?.fact as string[];
 
 describe("the ESS judge table", () => {
-	test("covers every ESS row the runtime captures and the guest test run do not, once", () => {
+	test("covers every ESS row that no other table judges, once", () => {
 		expect(ESS_PATH).toBe(ESS_FILE);
 		expect(GT_ESS_FILE).toBe(ESS_FILE);
 		const ids = essRows().map((r) => r.id);
 		expect(
-			[...Object.keys(ESS_JUDGES), ...CAPTURED, ...GUEST_TESTED].sort(),
+			[
+				...Object.keys(ESS_JUDGES),
+				...CAPTURED,
+				...GUEST_TESTED,
+				...RULED,
+			].sort(),
 		).toEqual([...ids].sort());
-		for (const id of [...CAPTURED, ...GUEST_TESTED])
+		for (const id of [...CAPTURED, ...GUEST_TESTED, ...RULED])
 			expect(ESS_JUDGES[id]).toBeUndefined();
 	});
 
@@ -148,14 +156,13 @@ describe("the ESS judge table", () => {
 		expect(reaper?.waits?.reason).toContain("verify copy");
 	});
 
-	test("keeps the second Mac, a person and the tools base as waits", () => {
+	test("keeps the second Mac and a person as waits", () => {
 		expect(ESS_JUDGES["ESS-two-mac-end-to-end"]?.waits?.for).toBe(
 			"the second Mac",
 		);
 		expect(ESS_JUDGES["ESS-password-detection-in-session"]?.waits?.for).toBe(
 			"a person",
 		);
-		expect(ESS_JUDGES["ESS-cli-kill-local"]?.waits?.for).toBe("the tools base");
 	});
 });
 

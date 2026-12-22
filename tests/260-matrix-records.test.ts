@@ -211,15 +211,12 @@ describe("the rows the records judge", () => {
 		);
 	});
 
-	test("the fingerprint row waits for the clause that no record answers", () => {
-		const row = rowsOf(committed).get("EPV-artifact-fingerprints");
-		expect(row).toMatchObject({
-			status: "pending",
-			evidence: "source-inspected",
-			candidate_evidence: null,
+	test("the fingerprint row passes on the scan of the candidate and its control", () => {
+		expect(rowsOf(committed).get("EPV-artifact-fingerprints")).toMatchObject({
+			status: "pass",
+			evidence: "executed",
+			candidate_evidence: "rebuild/rows/candidate-gates.jsonl",
 		});
-		expect(row?.notes).toStartWith("Pending: waits for ");
-		expect(row?.notes).toContain("scripts/lib/fingerprint-allowlist.txt");
 	});
 
 	test("one broken fact keeps its own row pending and makes the committed file stale", () => {

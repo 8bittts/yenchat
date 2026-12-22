@@ -334,6 +334,21 @@ The authored acceptance sets `entry-sessions`, `entry-workspace`, `entry-shell-c
 `41` fails unless each item is cited by a row or exempt in `entry-exemptions` as `no-contract` with a reason.
 After a source change run `40`, then cite or exempt each new item (`tests/194-rebuild-entry-points.test.ts`).
 
+### What a row waits for
+
+`124` gives each pending row of the entry sets and `inventory-acceptance` its `waits_for`: a run by script and argument, a native suite of a lane, or a person.
+A person does the row's fixture, or the step that the wait names, and sees the row's expected result.
+`lib/row-waits.ts` holds the table, and it passes a row when the tests it cites prove the whole contract.
+A cited test title that is gone, a suite in no lane and a run that does not exist are findings (`tests/569`).
+Run `124` after every other generator that writes one of these sets.
+
+After a lane run on the build that ships, give `124` the captures: each suite that passed ends its waits.
+
+```bash
+bun scripts/rebuild/124-row-waits.ts --native <dir>/capture.json --commit <sha>
+bun scripts/rebuild/124-row-waits.ts --check
+```
+
 ### Native test record
 
 `lib/native-lanes.ts` names the native test lanes and the script that defines each one, and the lanes build and test the tracked host.

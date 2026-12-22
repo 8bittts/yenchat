@@ -86,9 +86,8 @@ Use only the tokens and shared components of the [design system](02-design-syste
 
 This work makes YEN worse if a retired row hides a defect in a feature that ships, or if a kept row forces code for a promise the reset dropped.
 
-- [ ] `build` **Rule on every pending row.** Class it `product`, `release` or `reference` and keep it, or `continuity` or `removed-feature` and retire it.
-  Retire by a decision table in the generator that owns the set, never by hand in a row file, and delete a script or test that produces only retired rows.
-  Each kept row names the run, the test or the person it waits for.
+- [ ] `signed` Run both native lanes on the build that ships, and give `124` the captures ([16-rebuild.md](16-rebuild.md#what-a-row-waits-for)).
+- [ ] `signed` Do each step that a pending row leaves to a person: the rows whose `waits_for` in `rebuild/rows/` names `person` or a script.
 - [ ] `signed` Renew every guest and build record once, with [one command](16-rebuild.md#one-command-for-every-guest-record): the sessions (`99`), pane contracts (`104`), telemetry watch (`105`), session directory (`106`), automation (`13`), runtime capture (`102`), isolation (`101`), tests (`119`), offline matrix (`100`), upgrade (`103`) and privacy (`12`).
   `tests/245`, `252`, `253` and `256` fail only on these records.
 
