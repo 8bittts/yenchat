@@ -1482,7 +1482,12 @@ describe("the archive the gates judge comes from generated records", () => {
 		manifest_sha256: "2".repeat(64),
 		tar_sha256: "3".repeat(64),
 	};
-	function rootWith(records: { pack?: object; receipt?: object }): string {
+	const audit = { bundle_manifest_sha256: "2".repeat(64) };
+	function rootWith(records: {
+		pack?: object;
+		receipt?: object;
+		audit?: object;
+	}): string {
 		const dir = mkdtempSync(join(tmpdir(), "yen-245-pack-"));
 		const write = (path: string, value: object) => {
 			mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -1490,6 +1495,7 @@ describe("the archive the gates judge comes from generated records", () => {
 		};
 		if (records.pack) write(PACK_RECORD, records.pack);
 		if (records.receipt) write(RECEIPT, records.receipt);
+		if (records.audit) write(CANDIDATE_AUDIT, records.audit);
 		return dir;
 	}
 
@@ -1506,8 +1512,26 @@ describe("the archive the gates judge comes from generated records", () => {
 		}
 	});
 
+	test("08 refuses an archive whose bundle 87 did not audit", () => {
+		for (const [other, message] of [
+			[
+				{ audit: { bundle_manifest_sha256: "4".repeat(64) } },
+				"of another bundle",
+			],
+			[{ audit: {} }, "of another bundle"],
+			[{}, `${CANDIDATE_AUDIT} is missing`],
+		] as const) {
+			const dir = rootWith({ pack, receipt, ...other });
+			try {
+				expect(() => currentArchive(dir, pack.host_inputs)).toThrow(message);
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
+		}
+	});
+
 	test("08 refuses a candidate of other host inputs before it runs a gate", () => {
-		const dir = rootWith({ pack, receipt });
+		const dir = rootWith({ pack, receipt, audit });
 		try {
 			expect(currentArchive(dir, pack.host_inputs).sha256).toBe(
 				pack.tar_sha256,

@@ -884,6 +884,7 @@ describe("record judge", () => {
 		isolation_failures: [],
 	});
 	const controls = (): CandidateControls => ({
+		bundle_manifest_sha256: "m",
 		baseline_reasons: [],
 		after_reasons: [],
 		controls: Object.entries(REQUIRED_CONTROLS).map(([name, expected]) => ({
@@ -896,10 +897,11 @@ describe("record judge", () => {
 		r = record(),
 		c = controls(),
 		current = inputs,
-		audit: { findings: unknown[]; bundle_paths: number } = {
-			findings: [],
-			bundle_paths: 484,
-		},
+		audit: {
+			findings: unknown[];
+			bundle_paths: number;
+			bundle_manifest_sha256?: string;
+		} = { findings: [], bundle_paths: 484, bundle_manifest_sha256: "m" },
 	) =>
 		recordFindings({
 			record: r,
@@ -939,6 +941,7 @@ describe("record judge", () => {
 				audit: {
 					findings: [],
 					bundle_paths: 484,
+					bundle_manifest_sha256: "m",
 					vendored_copies: copies(commit),
 				},
 				controls: controls(),
@@ -1113,7 +1116,7 @@ describe("record judge", () => {
 		]);
 	});
 
-	test("a record left in LaunchServices, an audit finding or another bundle fails", () => {
+	test("a record left in LaunchServices or an audit finding fails", () => {
 		const r = record();
 		r.unregistered = "unregistered=2 remaining=1";
 		expect(judge(r)).toEqual(["the LaunchServices cleanup left a record"]);
@@ -1121,11 +1124,25 @@ describe("record judge", () => {
 			judge(record(), controls(), inputs, {
 				findings: [{}],
 				bundle_paths: 484,
+				bundle_manifest_sha256: "m",
 			}),
 		).toEqual(["the audit holds findings"]);
-		expect(
-			judge(record(), controls(), inputs, { findings: [], bundle_paths: 485 }),
-		).toEqual(["the audit read another bundle than the receipt"]);
+	});
+
+	test("an audit or controls of another bundle fail, and so do records that name none", () => {
+		for (const named of [{ bundle_manifest_sha256: "other" }, {}]) {
+			expect(
+				judge(record(), controls(), inputs, {
+					findings: [],
+					bundle_paths: 484,
+					...named,
+				}),
+			).toEqual(["the audit read another bundle than the receipt"]);
+			const { bundle_manifest_sha256: _gone, ...bare } = controls();
+			expect(judge(record(), { ...bare, ...named })).toEqual([
+				"the controls ran on another bundle than the receipt",
+			]);
+		}
 	});
 
 	test("a control that fails for another reason too, or did not run, fails", () => {
