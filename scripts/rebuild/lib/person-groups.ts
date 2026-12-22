@@ -17,7 +17,7 @@ import { basename, join } from "node:path";
 import { run } from "./host";
 import { pause, waitFor } from "./interrupt";
 import { PANES, SIDEBAR_OFF } from "./person-checks";
-import type { AxWindow, Copy } from "./person-copy";
+import { APP_MENU, type AxWindow, type Copy } from "./person-copy";
 import type { Notes, Steps } from "./person-run";
 import { procInfo } from "./run-guard-proc";
 
@@ -265,8 +265,6 @@ async function blinking(
 	copy.tell("make new window");
 	await copy.ready();
 	await copy.front();
-	const pane = copy.terminals()[0];
-	if (!pane) throw new Error("no pane");
 	const id = copy.windowId(copy.window().frame);
 	await pause(700);
 	const shots: string[] = [];
@@ -1211,7 +1209,7 @@ async function openAndClose(copy: Copy): Promise<void> {
 		copy.key(KEY.b, "command", "shift");
 		await until(`sidebar with ${want}`, () => rail(copy) === want);
 	}
-	copy.item("YEN", "Settings…");
+	copy.item(APP_MENU, "Settings…");
 	await until("Settings", () => copy.settingsTitle() !== "");
 	copy.ax("close", copy.settingsTitle());
 	await until("closed Settings", () => copy.settingsTitle() === "");

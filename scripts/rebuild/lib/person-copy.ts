@@ -63,6 +63,8 @@ const TARGET = { sharedMac: true };
 const SCRIPT_SECONDS = 15;
 const SSH_FILES = [".ssh/config", ".ssh/known_hosts"];
 const PREF = "com.yenchat.yen.";
+/** macOS titles this menu with the name of the app: YEN, YENVerify, or the Debug build's own. */
+export const APP_MENU = "YEN*";
 
 /** The app that a group runs, always as a copy in the work folder. */
 export interface Build {
@@ -187,6 +189,10 @@ export interface LaunchOptions {
 	windowless?: boolean;
 }
 
+type Box = [number, number, number, number];
+const holds = ([x, y, w]: Box, [px, py, pw]: Box): boolean =>
+	x <= px && y <= py && x + w >= px + pw - 2;
+
 const quoted = (text: string): string =>
 	`"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
@@ -283,7 +289,6 @@ export class Copy implements Host {
 		this.keepState(this.savedState, join(this.work, "state"));
 		if (this.domain === "present")
 			mustRun("/usr/bin/defaults", ["delete", this.build.domain]);
-		this.setPref("hasCompletedSetup", "-bool", "true");
 	}
 
 	private keepState(from: string, to: string): void {
@@ -453,7 +458,7 @@ export class Copy implements Host {
 		else {
 			by = "quit by the test";
 			// Refused while the operator is back; the signal below then ends it.
-			run(this.helper, [...this.helperGuard(), "item", "YEN", "Quit YEN"]);
+			run(this.helper, [...this.helperGuard(), "item", APP_MENU, "Quit YEN"]);
 		}
 		if (!(await waitFor(gone, 15_000))) {
 			guardTarget(target, this.bundle, TARGET);
@@ -741,7 +746,7 @@ export class Copy implements Host {
 
 	/** Open Settings, tall enough that the lazy form builds every row. */
 	async settings(pane?: string): Promise<void> {
-		this.item("YEN*", "Settings…");
+		this.item(APP_MENU, "Settings…");
 		const title = () => this.settingsTitle();
 		if (!(await waitFor(() => title() !== "", 6000, 150)))
 			throw new Error("Settings did not open");
@@ -860,17 +865,14 @@ export class Copy implements Host {
 		return found.id;
 	}
 
-	/** The front terminal window. */
+	/** The front terminal window: the main one, or the first of the list while Settings is main. */
 	window(): AxWindow {
-		const [pane] = this.terminals();
-		const found = this.windows().find(
-			(w) =>
-				pane &&
-				w.frame[0] <= pane.frame[0] &&
-				w.frame[1] <= pane.frame[1] &&
-				w.frame[0] + w.frame[2] >= pane.frame[0] + pane.frame[2] - 2 &&
-				this.settingsTitle() !== w.title,
-		);
+		const panes = this.terminals().map((pane) => pane.frame);
+		const settings = this.settingsTitle();
+		const found = this.windows()
+			.filter((w) => !settings || w.title !== settings)
+			.filter((w) => panes.some((pane) => holds(w.frame, pane)))
+			.sort((a, b) => Number(b.main) - Number(a.main))[0];
 		if (!found) throw new Error("no terminal window");
 		return found;
 	}

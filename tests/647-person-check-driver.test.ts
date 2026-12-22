@@ -12,6 +12,7 @@ import {
 	SIDEBAR_OFF,
 } from "../scripts/rebuild/lib/person-checks";
 import {
+	APP_MENU,
 	Copy,
 	type LaunchOptions,
 	zshrc,
@@ -202,9 +203,8 @@ test("a step finds each menu under the name that the app under test gives it", (
 	// macOS titles the first menu with the name of the app, and these are 3 apps.
 	const names = ["YEN", copy ?? "", "YEN[DEBUG]"];
 	expect(copy).toBe("YENVerify");
-	const used = [...all.matchAll(/(?:\.item\(|"item",)\s*"([^"]+)"/g)].map(
-		(m) => m[1] ?? "",
-	);
+	const literal = /(?:\.item\(|"item",)\s*"([^"]+)"/g;
+	const used = [APP_MENU, ...[...all.matchAll(literal)].map((m) => m[1] ?? "")];
 	expect(used.length).toBeGreaterThan(8);
 	const finds = (path: string, title: string) =>
 		path.endsWith("*") ? title.startsWith(path.slice(0, -1)) : path === title;
