@@ -36,6 +36,8 @@ beforeAll(() => {
 
 const DATE = /"releaseDate": "[^"]*"/;
 const FEED = `${OUT}/appcast.xml`;
+/** Another text than `c`: a digest or a signature may start with any character. */
+const otherThan = (c: string) => (c === "0" ? "1" : "0");
 function changed<T>(
 	path: string,
 	change: (text: string) => string,
@@ -232,7 +234,11 @@ describe("the judge of a feed", () => {
 		] as const;
 		for (const [name, reason] of cases) {
 			const other = name === "version.json" ? "Short line" : /^./;
-			const r = changed(`${OUT}/${name}`, (t) => t.replace(other, "0"), judge);
+			const r = changed(
+				`${OUT}/${name}`,
+				(t) => t.replace(other, otherThan),
+				judge,
+			);
 			expect(r.out, name).toContain(reason);
 			expect(r.status).toBe(1);
 		}
