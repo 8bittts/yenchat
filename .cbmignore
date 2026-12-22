@@ -40,7 +40,6 @@ yen-svgthumb/fixtures/
 yen-terminal/customizations/icons/
 yen-terminal/customizations/dmg-resources/
 
-# Build/cache artifacts and debug symbols
-tools/sparkle/Symbols/
+# Build and cache artifacts
 yen-terminal/overlays/.zig-cache/
 .zig-cache/
