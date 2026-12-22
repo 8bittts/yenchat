@@ -8,7 +8,7 @@ import { join } from "node:path";
 // grid has no YouTube button, a saved YouTube wallpaper loads as no wallpaper,
 // no code names or deletes the files 1.313 left, and the reference pipeline
 // deletes the stale copies. A Bun scan cannot run the decoder, so
-// WallpaperRetiredYouTubeTests proves the decode natively; this file checks that
+// WallpaperStateTests proves the decode natively; this file checks that
 // it exists and runs.
 
 const repoRoot = process.cwd();
@@ -134,17 +134,15 @@ describe("Moving wallpaper: the YouTube source is removed", () => {
 		expect(decoder).toContain("Set(plistObject.keys).isSubset(of: Self.keys)");
 		expect(store).not.toMatch(/"youtubeURL"/);
 
-		const rel = "Tests/MovingWallpaper/WallpaperRetiredYouTubeTests.swift";
+		const rel = "Tests/MovingWallpaper/WallpaperStateTests.swift";
 		expect(existsSync(join(macos, rel))).toBe(true);
 		const swiftTest = readFileSync(join(macos, rel), "utf8");
-		expect(swiftTest).toContain("struct WallpaperRetiredYouTubeTests {");
+		expect(swiftTest).toContain("struct WallpaperStateTests {");
 		expect(swiftTest).toContain(
-			"func aSavedYouTubeWallpaperLoadsAsNoWallpaper(",
+			"func aRecordWithAKeyTheStoreDoesNotWriteLoadsAsNoWallpaper(",
 		);
 		const smoke = read("scripts/native/01-macos-smoke.sh");
-		expect(smoke).toContain(
-			"-only-testing:YENTests/WallpaperRetiredYouTubeTests",
-		);
+		expect(smoke).toContain("-only-testing:YENTests/WallpaperStateTests");
 		expect(smoke).not.toContain("YouTubeDownloaderTests");
 	});
 
