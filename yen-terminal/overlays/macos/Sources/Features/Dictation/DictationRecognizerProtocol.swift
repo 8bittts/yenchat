@@ -69,6 +69,10 @@ protocol DictationRecognizerProtocol: AnyObject {
     /// Cancel current recognition without returning results.
     func cancel()
 
+    /// Dictation is off: end every task and release what the next session would reuse.
+    /// `cancel()` instead prepares the next session, so it is not enough here.
+    func turnOff()
+
     /// Fast local readiness probe — returns the issue preventing startup, or nil if ready.
     func startupIssue() -> DictationRecognizerError?
 }

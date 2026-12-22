@@ -10,6 +10,7 @@ Code is in `yen-terminal/overlays/macos/Sources/Features/Dictation/`; `Dictation
 While it is off, YEN starts no event tap, timer or menu bar item, asks for no permission, and leaves `Option + Space` to other apps and to the user's own shortcuts.
 While it is on, launch starts the hotkey and the menu bar item, and Settings shows the permission rows.
 Turn Off Dictation in the menu, the Settings switch and Reset All Settings turn it off again.
+Turning it off drops the phrase in progress and any phrase still in translation, ends the recognizer's warm start for the next phrase, and releases the speech models (`DictationRecognizerProtocol.turnOff()`).
 
 ## Platform Policy
 

@@ -528,6 +528,9 @@ final class DictationController: NSObject, NSMenuDelegate {
         ) {
             forceStopAndResetSession(reason: "dictation-turned-off")
         }
+        // An earlier phrase can still be in translation while the controller is idle.
+        resetQueuedInsertions()
+        recognizer.turnOff()
     }
 
     /// Turns Dictation on or off in the running app and stores the choice.
@@ -2132,7 +2135,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     /// Toggle the recording indicator visibility (blink effect via alpha).
     private func toggleIndicator() {
         indicatorVisible.toggle()
-        statusItem.button?.alphaValue = indicatorVisible ? 1.0 : 0.0
+        statusItemStorage?.button?.alphaValue = indicatorVisible ? 1.0 : 0.0
     }
 
     /// A press found a permission missing.

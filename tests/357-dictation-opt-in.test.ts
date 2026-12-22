@@ -110,11 +110,19 @@ describe("dictation opt-in", () => {
 		for (const call of [
 			"DictationHotKey.shared.stop()",
 			"permissions.stopMonitoring()",
-			"forceStopAndResetSession(",
+			"discardSessionWork()",
 			"stopBlinkTimer()",
 			"removeStatusItem()",
 		]) {
 			expect(stop).toContain(call);
+		}
+		const discard = body(controller, "    func discardSessionWork()");
+		for (const call of [
+			"forceStopAndResetSession(",
+			"resetQueuedInsertions()",
+			"recognizer.turnOff()",
+		]) {
+			expect(discard).toContain(call);
 		}
 		const remove = body(controller, "private func removeStatusItem()");
 		expect(remove).toContain("NSStatusBar.system.removeStatusItem(");

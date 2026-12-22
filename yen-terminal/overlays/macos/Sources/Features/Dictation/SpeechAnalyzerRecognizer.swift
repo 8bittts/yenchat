@@ -115,6 +115,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     private var stopMarkedAsFailure = false
     private var warmStartContext: WarmStartContext?
     private var warmStartTask: Task<Void, Never>?
+    private var cancelTask: Task<Void, Never>?
 
     private let modelInstallTimeout: Duration = .seconds(180)
     private let modelPrepareTimeout: Duration = .seconds(20)
@@ -268,8 +269,8 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             // has *consumed* them yet. Calling deliverFinalResult() here
             // races with resultsTask — reset() cancels the task and
             // destroys buffered-but-unprocessed final segments (clipping).
-            // Delivery comes from: (1) resultsTask completion (line ~357),
-            // (2) short-utterance fast-path (line ~151), or (3) safety timeout.
+            // Delivery comes from: (1) resultsTask completion,
+            // (2) the short-utterance fast path above, or (3) the safety timeout.
         }
 
         // Safety timeout — if results never arrive, deliver what we have after 5 seconds
@@ -288,7 +289,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         // Capture analyzer before reset() nils it, so cancelAndFinishNow()
         // actually executes against the live instance.
         let analyzerToCancel = analyzer
-        Task {
+        cancelTask = Task {
             await analyzerToCancel?.cancelAndFinishNow()
         }
 
@@ -296,6 +297,19 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         resultsTask?.cancel()
         reset()
         scheduleWarmStartIfPossible()
+    }
+
+    func turnOff() {
+        warmStartTask?.cancel()
+        let endingTasks = [cancelTask, warmStartTask]
+        cancelTask = nil
+        warmStartTask = nil
+        warmStartContext = nil
+        Task {
+            // A model is released only after the analyzer that uses it has finished.
+            for task in endingTasks { await task?.value }
+            await SpeechModels.endRetention()
+        }
     }
 
     func startupIssue() -> DictationRecognizerError? {
@@ -330,12 +344,12 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             reportError(.recognizerIsUnavailable)
             return
         }
+        guard !Task.isCancelled else { return }
         activeSessionLocaleIdentifier = locale.identifier
 
-        // Set up audio engine and format conversion.
-        // [CRITICAL] Bind the selected microphone before reading the format below —
-        // the format belongs to the bound device, so reading first would build the
-        // converter and tap for the wrong one.
+        // Bind the selected microphone before reading the format below: the format
+        // belongs to the bound device, so reading first would build the converter
+        // and tap for the wrong one.
         let audioEngine = AVAudioEngine()
         inputDeviceBinding = DictationInputDeviceBinder.apply(to: audioEngine)
         let inputNode = audioEngine.inputNode
@@ -573,6 +587,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             )
             return
         }
+        try Task.checkCancellation()
 
         try await downloadSpeechModelWithReservationRecovery(
             installRequest,
@@ -665,7 +680,8 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
         warmStartTask = Task { @MainActor [weak self] in
             defer {
-                self?.warmStartTask = nil
+                // turnOff() already dropped a cancelled task, and a newer one may be in its place.
+                if !Task.isCancelled { self?.warmStartTask = nil }
             }
             await self?.prepareWarmStartContext()
         }
@@ -675,7 +691,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     private func prepareWarmStartContext() async {
         guard AVCaptureDevice.default(for: .audio) != nil else { return }
         guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale.current) else { return }
-        guard analyzer == nil, !audioTap.isActive, resultsTask == nil, !isStopping else { return }
+        guard !Task.isCancelled, analyzer == nil, !audioTap.isActive, resultsTask == nil, !isStopping else { return }
 
         // Probe the device the real session will bind, not the system default.
         // `WarmStartContext.matches` compares sample rate, channel count, and common
@@ -692,7 +708,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
                 locale: locale,
                 microphoneFormat: microphoneFormat
             )
-            guard analyzer == nil, !audioTap.isActive, resultsTask == nil, !isStopping else { return }
+            guard !Task.isCancelled, analyzer == nil, !audioTap.isActive, resultsTask == nil, !isStopping else { return }
             warmStartContext = WarmStartContext(
                 localeIdentifier: locale.identifier,
                 transcriber: resources.transcriber,
