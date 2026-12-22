@@ -47,6 +47,17 @@ enum YENGeometryClamp {
     }
 }
 
+extension NSScreen {
+    /// The display that holds the largest part of the frame, or nil when none holds any of it.
+    static func holding(_ frame: NSRect) -> NSScreen? {
+        screens
+            .map { (screen: $0, part: $0.frame.intersection(frame)) }
+            .filter { !$0.part.isEmpty }
+            .max { $0.part.width * $0.part.height < $1.part.width * $1.part.height }?
+            .screen
+    }
+}
+
 enum TerminalAuxiliaryAnchorPolicy {
     struct Candidate<Window> {
         let identity: ObjectIdentifier

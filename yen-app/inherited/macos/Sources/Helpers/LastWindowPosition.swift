@@ -37,7 +37,11 @@ class LastWindowPosition {
 
         let lastPosition = CGPoint(x: values[0], y: values[1])
 
-        guard let screen = window.screen ?? NSScreen.main else { return false }
+        // The window is not shown yet, so its own display is not the one it was
+        // last on.
+        let savedSize = values.count >= 4 ? NSSize(width: values[2], height: values[3]) : window.frame.size
+        let savedScreen = restoreOrigin ? NSScreen.holding(NSRect(origin: lastPosition, size: savedSize)) : nil
+        guard let screen = savedScreen ?? window.screen ?? NSScreen.main else { return false }
         let visibleFrame = screen.visibleFrame
 
         var newFrame = window.frame
