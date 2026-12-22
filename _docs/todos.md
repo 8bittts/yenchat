@@ -79,7 +79,6 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
 - [ ] **Vendor `zmx` once.** The browser and session patches and the one-step preparation changed its input id, so vendor `zmx` again from the merged tree after the last engine input change and renew its build input id.
 - [ ] **Rows, documentation and public pages.** Apply the [matrix ruling](#acceptance-matrix--prove-what-2000-ships) to each affected row.
   Keep the public pages on the rebuild branch until the release.
-  The `pending` entries in `tests/fixtures/removed-names.ts` name the lines that change with the engine preparation; correct each line and delete its entry.
   Set `LEGAL_LAST_UPDATED` when the privacy change ships.
   The release note names: Dictation must be turned on once and runs on the Mac only; the file browser's Trash view offers no Restore or Empty and refuses encrypted archives; alerts use one sound; the custom Dock icon is gone; a YouTube wallpaper is dropped; the Quick Terminal shortcut is local until the user makes it global; and updates never download without a press.
 - [ ] **Exit.** Every declared gate passes, the merged tree compiles, and the native lanes pass on the main Mac.
@@ -110,7 +109,7 @@ This work makes YEN worse if the signed build comes from another path than the t
 Every deletion lands before the commit of the next candidate, because the host inputs digest covers `scripts/lib/` and `yen-terminal/overlays/`, and the `zmx` input id hashes `yen-terminal/prepare-engine.sh`, `scripts/lib/engine-prep/` and the Zig overlays.
 Compile only with `54-tracked-build.ts`, and add no row to `retired-paths.tsv`.
 On the rebuild branch: the inherited copies under `yen-app/inherited/` are the source and the patch lock is gone; the release scripts build `yen-app` through `scripts/lib/host-app.sh`; `finalize-build.sh --app --commit` signs an admitted candidate in place; and `02-sync-versions.sh` carries `public/stable/version.json` into the host.
-After a merge that adds or deletes a host Swift file, run `55-tracked-order.ts`, `53-tracked-host.ts --write` and `48-two-pipelines.ts`, then each with `--check`.
+After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --write`, then `--check`.
 
 - [ ] **Build the merged tip.** A clean-root `build-release.sh --build-only` compiled the tree with 0 errors at an earlier commit and as `2.000`, build 2000; the merged tip has not been built.
   Run it again through phases 05 and 06, and record the commit, the app size and the `Resources/bin` listing.
@@ -225,7 +224,7 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
 - [ ] Close `HEX-matrix-non-vt-rows`, the remaining host exit row out of 15.
   Repeat the two signed bundle comparisons, native lanes and outstanding manual and hardware checks on current inputs.
   Keep one authoritative source per file, inherited hashes, license notices and a disposition for every upstream addition.
-  Check admission, target membership, menu and source removal, path guards and build duties when their inputs change.
+  Check target membership, menu and source removal and path guards when their inputs change.
   Require negative controls for a missing test file and a removed plist key.
   Align the architecture, build and quality docs and rerun the gates.
 

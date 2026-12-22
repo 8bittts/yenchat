@@ -101,7 +101,6 @@ On that report, read the upstream change and keep the YEN change below.
 | Clipboard image bridge + paste routing | `NSPasteboard+Extension.swift` + `performKeyEquivalent(with:)` | MEDIUM | Images go to a private pruned temp root; `Cmd + V` routes through the resolved menu action |
 | Surface route env | `SurfaceConfiguration` init block | MEDIUM | Stamps `YEN_SURFACE_ID` for notification routing |
 | Command-finish managed delivery | `Ghostty.App.swift` notification helper | MEDIUM | Routes through `AppDelegate.deliverManagedSurfaceNotification(...)` |
-| Terminal browser-link routing | `Ghostty.App.swift` hyperlink helper | MEDIUM | Keeps link decisions in YEN's browser-link policy |
 | Notification callback cleanup | `SurfaceView_AppKit.swift` notification scheduling | MEDIUM | Captures `self` weakly |
 | Native config ownership | `Ghostty.Config.swift` deinitializer | LOW | Retire when upstream frees the final native config directly |
 | Tab title restore invalidation | `titleOverride` didSet in `BaseTerminalController.swift` | MEDIUM | Retire if upstream dirties restorable state on rename |
