@@ -57,10 +57,6 @@ ensure_exec() {
     fi
 }
 
-float_to_int() {
-    awk -v value="$1" 'BEGIN { printf "%d", int(value + 0) }'
-}
-
 record_command() {
     local case_id="$1"
     shift
@@ -150,77 +146,28 @@ awk 'BEGIN {
 }' >"$MINIFIED_FIXTURE"
 
 cat >"$CODE_GUARD_RUNNER" <<'LUA_EOF'
-local plugin_path = assert(arg[1], "missing plugin path")
-local target_path = assert(arg[2], "missing target path")
-
-local function read_all(path)
-  local handle = assert(io.open(path, "r"))
-  local data = assert(handle:read("*a"))
-  handle:close()
-  return data
-end
-
-local source = read_all(plugin_path)
-source = source:gsub(
-  "return M",
-  "return { __test = { build_plain_lines = build_plain_lines } }",
-  1
-)
-
-local attrs = { len = 0, mtime = 7, mode = 33188 }
-do
-  local handle = assert(io.open(target_path, "rb"))
-  attrs.len = assert(handle:seek("end")) or 0
-  handle:close()
-end
-
-local open_count = 0
-local real_io_open = io.open
-io.open = function(...)
-  open_count = open_count + 1
-  return real_io_open(...)
-end
-
+-- One peek at the top of the file and one far down, as Yazi asks for them.
+local path = assert(arg[2], "missing target path")
+local shown
 ya = {
   emit = function() end,
-  preview_widget = function() end,
+  preview_widget = function(_, widget) shown = widget.lines end,
 }
 ui = {
-  Text = function(items)
-    return {
-      items = items,
-      area = function(self, _)
-        return self
-      end,
-    }
+  Text = function(lines)
+    return { lines = lines, area = function(self) return self end }
   end,
 }
-fs = {
-  cha = function(_)
-    return attrs
-  end,
-}
-cx = {
-  active = {
-    preview = { skip = 0 },
-  },
-}
 
-local plugin = assert(load(source, "@code-guard.yazi"))()
-
-local start = os.clock()
-local first = plugin.__test.build_plain_lines(target_path, "minified content", attrs.len)
-local first_ms = (os.clock() - start) * 1000
-
-start = os.clock()
-local second = plugin.__test.build_plain_lines(target_path, "minified content", attrs.len)
-local second_ms = (os.clock() - start) * 1000
-
-print(string.format("first_ms=%.3f", first_ms))
-print(string.format("second_ms=%.3f", second_ms))
-print(string.format("open_count=%d", open_count))
-print(string.format("first_lines=%d", #first))
-print(string.format("second_lines=%d", #second))
+local plugin = dofile(assert(arg[1], "missing plugin path"))
+for _, case in ipairs({ { "first", 0 }, { "scroll", 2000 } }) do
+  shown = nil
+  local start = os.clock()
+  plugin:peek({ skip = case[2], area = { w = 80, h = 50 }, file = { path = path, url = path } })
+  local ms = (os.clock() - start) * 1000
+  assert(shown and #shown > 0, "code-guard drew no plain preview")
+  print(string.format("code-guard-%s,0,%.3f,0", case[1], ms))
+end
 LUA_EOF
 
 PDF_PAGES="$("$YEN_PDFTHUMB" "$PDF_FIXTURE" --pages | tr -d '\r')"
@@ -245,14 +192,7 @@ record_command "archive-first" /usr/bin/bsdtar -tf "$ARCHIVE_FIXTURE"
 record_command "archive-repeat" /usr/bin/bsdtar -tf "$ARCHIVE_FIXTURE"
 
 echo "Running code-guard benchmark..."
-CODE_GUARD_OUTPUT="$("$LUA_BIN" "$CODE_GUARD_RUNNER" "$CODE_GUARD_PLUGIN" "$MINIFIED_FIXTURE")"
-CODE_GUARD_FIRST_MS="$(echo "$CODE_GUARD_OUTPUT" | awk -F= '/^first_ms=/ {print $2; exit}')"
-CODE_GUARD_SECOND_MS="$(echo "$CODE_GUARD_OUTPUT" | awk -F= '/^second_ms=/ {print $2; exit}')"
-CODE_GUARD_OPEN_COUNT="$(echo "$CODE_GUARD_OUTPUT" | awk -F= '/^open_count=/ {print $2; exit}')"
-CODE_GUARD_FIRST_LINES="$(echo "$CODE_GUARD_OUTPUT" | awk -F= '/^first_lines=/ {print $2; exit}')"
-CODE_GUARD_SECOND_LINES="$(echo "$CODE_GUARD_OUTPUT" | awk -F= '/^second_lines=/ {print $2; exit}')"
-echo "code-guard-first,0,$CODE_GUARD_FIRST_MS,0" >>"$RESULTS_CSV"
-echo "code-guard-repeat,0,$CODE_GUARD_SECOND_MS,0" >>"$RESULTS_CSV"
+"$LUA_BIN" "$CODE_GUARD_RUNNER" "$CODE_GUARD_PLUGIN" "$MINIFIED_FIXTURE" >>"$RESULTS_CSV"
 
 echo "Running PDF benchmarks..."
 record_command "pdf-first" "$YEN_PDFTHUMB" "$PDF_FIXTURE" "$PDF_OUT_DIR/page-first.png" --page 0 --max-width "$MAX_DIMENSION" --max-height "$MAX_DIMENSION"
@@ -278,13 +218,6 @@ record_command "svg-large-repeat" "$YEN_SVGTHUMB" "$SVG_FIXTURE_LARGE" "$SVG_OUT
     echo "Video fixture: $VIDEO_FIXTURE (duration_s=$VIDEO_DURATION mid_seek=$VIDEO_MID_SEEK)"
     echo "SVG fixtures: $SVG_FIXTURE_COMPLEX ; $SVG_FIXTURE_LARGE"
     echo "Max dimension: $MAX_DIMENSION"
-    echo
-    echo "Code-guard cache check:"
-    echo "  first_ms=$CODE_GUARD_FIRST_MS"
-    echo "  second_ms=$CODE_GUARD_SECOND_MS"
-    echo "  open_count=$CODE_GUARD_OPEN_COUNT"
-    echo "  first_lines=$CODE_GUARD_FIRST_LINES"
-    echo "  second_lines=$CODE_GUARD_SECOND_LINES"
     echo
     echo "Results CSV: $RESULTS_CSV"
     cat "$RESULTS_CSV"
