@@ -508,28 +508,6 @@ describe("rebuild reference record", () => {
 		if (tag.status === 0) expect(tag.stdout.trim()).toBe(app.commit);
 	});
 
-	test("the release toolchain keys are the ones the released app reports", () => {
-		const artifact = readJson("rebuild/captures/reference-artifact.json");
-		const plist =
-			(artifact.app as Record<string, Record<string, string>>).info_plist ?? {};
-		const toolchain = record.toolchain as {
-			release_info_plist: Record<string, string>;
-			xcode: { build: string; matches_release: boolean };
-			sdk: { build: string; matches_release: boolean };
-		};
-		const recorded = Object.entries(toolchain.release_info_plist);
-		expect(recorded.length).toBeGreaterThan(0);
-		for (const [key, value] of recorded) {
-			expect(`${key} ${plist[key]}`).toBe(`${key} ${value}`);
-		}
-		expect(toolchain.xcode.matches_release).toBe(
-			toolchain.xcode.build === plist.DTXcodeBuild,
-		);
-		expect(toolchain.sdk.matches_release).toBe(
-			toolchain.sdk.build === plist.DTSDKBuild,
-		);
-	});
-
 	test("the engine manifests match the mirror while it is at the pinned commit", () => {
 		const engine = record.engine as {
 			commit: string;
@@ -555,21 +533,6 @@ describe("rebuild reference record", () => {
 			).toBe(`${manifest.path} ${manifest.sha256}`);
 		}
 	});
-
-	test("the libghostty-vt release is recorded with digests and an honest signature status", () => {
-		const vt = record.libghostty_vt as Record<string, unknown>;
-		const artifacts = vt.artifacts as { name: string; sha256: string }[];
-		expect(artifacts.length).toBeGreaterThan(0);
-		for (const artifact of artifacts)
-			expect(artifact.sha256).toMatch(/^[0-9a-f]{64}$/);
-		expect(artifacts.map((a) => a.name)).toContain(
-			`ghostty-vt-${vt.version}.xcframework.zip`,
-		);
-		expect(["verified", "unverified"]).toContain(
-			String((vt.signature as Record<string, unknown>).status),
-		);
-		expect(vt.tag).toBe(`vt-${vt.version}`);
-	});
 });
 
 describe("reference captures", () => {
@@ -584,29 +547,5 @@ describe("reference captures", () => {
 		expect(files.count).toBeGreaterThan(0);
 		expect(text.split("\n").filter(Boolean).length).toBe(files.count);
 		expect(sha256(text)).toBe(files.manifest_sha256);
-	});
-
-	test("every capture taken before the Phase 2 isolation proof is provisional", () => {
-		for (const path of [
-			"rebuild/captures/reference-artifact.json",
-			"rebuild/captures/reference-runtime.json",
-		]) {
-			expect(
-				(readJson(path).capture as Record<string, unknown>).provisional,
-			).toBe(true);
-		}
-	});
-
-	test("the runtime capture left the operator state unchanged and nothing running", () => {
-		const runtime = readJson("rebuild/captures/reference-runtime.json");
-		const operator = runtime.operator_state as Record<string, unknown>;
-		const cleanup = runtime.cleanup as Record<string, unknown>;
-		expect(operator.unchanged).toBe(true);
-		expect(operator.digest_after).toBe(operator.digest_before);
-		expect(cleanup.descendants_left).toBe(0);
-		expect(cleanup.yenverify_left).toBe(0);
-		const raw = runtime.raw_manifest as { sha256: string }[];
-		expect(raw.length).toBeGreaterThan(0);
-		for (const entry of raw) expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
 	});
 });

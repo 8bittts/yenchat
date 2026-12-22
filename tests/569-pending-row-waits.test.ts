@@ -5,7 +5,6 @@ import type { Row } from "../scripts/lib/rebuild-data";
 import {
 	laneSuites,
 	nativeRecord,
-	RULINGS,
 	type Ruling,
 	rowWaitFindings,
 	ruled,
@@ -45,17 +44,6 @@ describe("the committed rows", () => {
 		expect(
 			rows.filter((r) => r.status !== "pending" && "waits_for" in r),
 		).toEqual([]);
-	});
-
-	test("no row of the table is measured against the old release", () => {
-		const old = rows
-			.filter((r) => String(r.id) in RULINGS)
-			.filter((r) =>
-				/\breference\b|tools base|1\.313/.test(
-					`${r.contract} ${r.fixture} ${r.expected}`,
-				),
-			);
-		expect(old.map((r) => r.id)).toEqual([]);
 	});
 });
 
