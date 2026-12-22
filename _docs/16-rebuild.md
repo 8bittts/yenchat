@@ -680,13 +680,13 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
 Allow about 65 minutes, in this order, because later steps use what the earlier ones left.
 
-Prepare the guest from a shell on this Mac, with the [signed copy](#signed-copy) and a verify copy of the same commit:
+Prepare the guest from a shell on this Mac, with the notarized image and a verify copy of the same commit:
 
 ```bash
 lima() { ssh <target> /opt/homebrew/bin/limactl "$@"; }
 lima clone --tty=false yen-ref-base yen-sitting
 lima start --tty=false --timeout 2m yen-sitting
-lima shell --workdir / yen-sitting /usr/bin/tar -xpf - -C /Applications < <dir>/YEN-signed.tar
+lima shell --workdir / yen-sitting /bin/sh -c 'cat > ~/yen-2000.dmg' < <dir>/yen-2000.dmg
 COPYFILE_DISABLE=1 tar -cf - -C <folder of the copy> YENVerify.app | lima shell --workdir / yen-sitting /usr/bin/tar -xpf - -C /Applications
 ```
 
@@ -701,8 +701,10 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: choose Set Up Later for the Apple Account, then the least choice on each pane until the desktop shows.
 - See: the desktop with the Dock, and no Setup Assistant window.
 
-**2. First launch (4 minutes).**
+**2. Install and first launch (5 minutes).**
 
+- Do: open `yen-2000.dmg` in the home folder, drag YEN onto Applications, and eject the image.
+- See: a window with YEN above Applications and both labels readable, and YEN in the Applications folder.
 - Do: open YEN from Applications, and wait 30 seconds.
 - See: one window with a prompt that takes typing, and no dialog from macOS: no Accessibility, notification or developer tools prompt.
 - Do: type `ls ~/Documents` and choose Don't Allow in the prompt.
