@@ -1678,6 +1678,44 @@ struct DictationPermissionStateTests {
         #expect(recognizer.isCurrentLocaleSupported() == false)
     }
 
+    /// Starts 2 sessions, the second while `first` still runs, and returns every error.
+    private func errorsOfARestart(
+        _ first: @escaping @MainActor (SpeechAnalyzerRecognizer) async throws -> Void
+    ) async -> (recognizer: SpeechAnalyzerRecognizer, errors: [DictationRecognizerError]) {
+        var starts = 0
+        let recognizer = SpeechAnalyzerRecognizer(startPipeline: { recognizer in
+            starts += 1
+            if starts == 1 { try await first(recognizer) }
+        })
+        var errors: [DictationRecognizerError] = []
+        for _ in 1...2 {
+            recognizer.startListening(onReady: nil, onAudioLevel: { _ in }, onPartialResult: { _ in }) { errors.append($0) }
+            for _ in 0..<20 { await Task.yield() }
+        }
+        #expect(starts == 2)
+        return (recognizer, errors)
+    }
+
+    /// A headset can hold a start for 3 seconds. The user releases the keys and presses
+    /// them again; the first start then fails, and the second session is not at fault.
+    @Test func aCancelledStartReportsNothingToTheNextSession() async {
+        let headset = AsyncStream<Void>.makeStream()
+        let restart = await errorsOfARestart { _ in
+            for await _ in headset.stream {}
+            throw DictationMicrophone.StartError(underlying: CocoaError(.featureUnsupported))
+        }
+        #expect(restart.errors.isEmpty)
+    }
+
+    /// The results of a cancelled session end after the next session started. That end
+    /// must not mark the new session as finished, or its last words are never finalized.
+    @Test func theResultsOfACancelledSessionDoNotEndTheNextOne() async {
+        let results = AsyncThrowingStream<DictationTranscriber.Result, any Error>.makeStream()
+        let restart = await errorsOfARestart { await $0.consumeResults(results.stream) }
+        #expect(!restart.recognizer.resultsTaskCompleted)
+        #expect(restart.errors.isEmpty)
+    }
+
     @Test func speechAnalyzerResultErrorsAreSuppressedOnlyForStopOrCancellation() {
         #expect(
             SpeechAnalyzerRecognizer.shouldSurfaceResultStreamError(
