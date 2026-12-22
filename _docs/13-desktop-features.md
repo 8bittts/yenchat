@@ -310,7 +310,7 @@ Every notification plays one alert sound:
 
 `NotificationSoundManager` is the only owner of persistence, normalization, discovery and playback.
 `Helpers/NotificationPolicies.swift` owns authorization, presentation, recovery, and response-routing decisions; `AppDelegate+NotificationSound.swift` owns delivery and AppKit integration.
-`NotificationSoundStore` forwards edits to the manager; bulk hydration reads the stored choices without writing them back.
+Settings keeps no copy: its 3 sound properties read and write the manager, and tell their rows about each change.
 `SettingsController.previewSound` debounces one preview, and closing Settings stops it.
 Stored ids are `none`, `system:<encodedName>` or `yen:jp-the-cat`; any other `yen:` id is `none`.
 `NotificationSoundManager.canonicalSoundSelectionID` maps a system sound missing on this Mac and any other id to `none`; it is the single choke point behind lookup, display and playback.

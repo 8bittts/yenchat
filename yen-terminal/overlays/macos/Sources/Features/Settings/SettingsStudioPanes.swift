@@ -833,33 +833,26 @@ struct SettingsNotificationsPane: View {
     }
 
     @ViewBuilder
-    private func soundPicker(sounds: [NotificationSoundOption]) -> some View {
-        let silent = NotificationSoundManager.silentSelectionID
+    private var soundPicker: some View {
         let selected = controller.notificationSoundSelection
         Picker(
             "Sound",
             selection: Binding(get: { selected }, set: { chooseSound($0) })
         ) {
-            Text("None").tag(silent)
+            Text("None").tag(NotificationSoundManager.silentSelectionID)
             Divider()
             ForEach(NotificationSoundManager.builtInSounds) { sound in
                 Text(sound.name).tag(sound.id)
             }
             Divider()
-            ForEach(sounds) { sound in
+            ForEach(NotificationSoundManager.shared.systemSounds) { sound in
                 Text(sound.name).tag(sound.id)
-            }
-            // A stored sound this Mac no longer lists stays visible.
-            if selected != silent, !sounds.contains(where: { $0.id == selected }),
-               !NotificationSoundManager.builtInSounds.contains(where: { $0.id == selected }) {
-                Text(controller.displaySoundSelection(selected)).tag(selected)
             }
         }
         .accessibilityLabel("Alert Sound")
     }
 
     var body: some View {
-        let sounds = controller.availableSystemSounds
         let notifies = controller.notifyOnCommandFinish != .never
 
         SettingsStudioForm {
@@ -880,7 +873,7 @@ struct SettingsNotificationsPane: View {
                 }
                 .help(controller.notificationAuthorizationDetailLine)
 
-                soundPicker(sounds: sounds)
+                soundPicker
             }
 
             Section("When a Command Finishes") {

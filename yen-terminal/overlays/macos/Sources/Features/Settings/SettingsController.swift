@@ -584,39 +584,47 @@ final class SettingsController: PermissionRefreshing {
         }
     }
 
-    // MARK: - Notification Sounds (stored in UserDefaults, not config.yen)
+    // MARK: - Notification Sounds (`NotificationSoundManager` stores them)
 
     /// The alert sound every notification and the bell play.
-    var notificationSoundSelection: String = NotificationSoundManager.shared.soundName() {
-        didSet {
-            soundStore.syncSoundNamePreference(notificationSoundSelection, oldValue: oldValue)
+    var notificationSoundSelection: String {
+        get {
+            access(keyPath: \.notificationSoundSelection)
+            return NotificationSoundManager.shared.soundName()
+        }
+        set {
+            guard newValue != NotificationSoundManager.shared.soundName() else { return }
+            withMutation(keyPath: \.notificationSoundSelection) {
+                NotificationSoundManager.shared.setSoundName(newValue)
+            }
         }
     }
 
-    var soundWhenFocused: Bool = NotificationSoundManager.shared.soundWhenFocused {
-        didSet {
-            soundStore.syncSoundFocusBehaviorPreference(
-                soundWhenFocused,
-                oldValue: oldValue,
-                keyPath: \.soundWhenFocused
-            )
+    var soundWhenFocused: Bool {
+        get {
+            access(keyPath: \.soundWhenFocused)
+            return NotificationSoundManager.shared.soundWhenFocused
+        }
+        set {
+            guard newValue != NotificationSoundManager.shared.soundWhenFocused else { return }
+            withMutation(keyPath: \.soundWhenFocused) {
+                NotificationSoundManager.shared.soundWhenFocused = newValue
+            }
         }
     }
 
-    var bannerWhenFocused: Bool = NotificationSoundManager.shared.bannerWhenFocused {
-        didSet {
-            soundStore.syncSoundFocusBehaviorPreference(
-                bannerWhenFocused,
-                oldValue: oldValue,
-                keyPath: \.bannerWhenFocused
-            )
+    var bannerWhenFocused: Bool {
+        get {
+            access(keyPath: \.bannerWhenFocused)
+            return NotificationSoundManager.shared.bannerWhenFocused
+        }
+        set {
+            guard newValue != NotificationSoundManager.shared.bannerWhenFocused else { return }
+            withMutation(keyPath: \.bannerWhenFocused) {
+                NotificationSoundManager.shared.bannerWhenFocused = newValue
+            }
         }
     }
-
-    var availableSystemSounds: [NotificationSoundOption] = []
-
-    /// Mirrors alert sound and focus-toggle changes into `NotificationSoundManager`.
-    private let soundStore = NotificationSoundStore()
 
     private func windowBorderGradient(isFocused: Bool) -> WindowBorderGradient {
         WindowBorderGradientResolver.gradient(
@@ -1258,7 +1266,6 @@ final class SettingsController: PermissionRefreshing {
 
         scheduleFontCatalogLoadIfNeeded()
 
-        loadNotificationSoundState()
         keybinds.beginVisibleSession()
         refreshShownPane()
     }
@@ -1712,8 +1719,9 @@ final class SettingsController: PermissionRefreshing {
                     DictationTranslationPreferences.preferredTargetLanguageIdentifier
                 )
                 dictationSelectedInputDeviceIdentifier = ""
-                resetNotificationPreferencesToDefaults()
-                loadNotificationSoundState()
+                notificationSoundSelection = NotificationSoundManager.silentSelectionID
+                soundWhenFocused = true
+                bannerWhenFocused = false
             }
         }
     }
@@ -1758,10 +1766,6 @@ final class SettingsController: PermissionRefreshing {
         loadWindowBorderPreferences()
     }
 
-    private func resetNotificationPreferencesToDefaults() {
-        SettingsConfigurationReset.resetNotificationPreferencesToDefaults()
-    }
-
     private var rollbackDictationState: SettingsConfigurationRollbackState.DictationState {
         .init(
             liveTranscriptPreviewEnabled: dictationLiveTranscriptPreviewEnabled,
@@ -1792,6 +1796,9 @@ final class SettingsController: PermissionRefreshing {
                 dictationSelectedInputDeviceIdentifier = dictation.inputDeviceIdentifier
             }
         )
+        notificationSoundSelection = rollback.notificationSoundSelectionID
+        soundWhenFocused = rollback.soundWhenFocused
+        bannerWhenFocused = rollback.bannerWhenFocused
         suppressRealTimeConfigSync = true
         reloadSettingsAfterRollback()
         suppressRealTimeConfigSync = false
@@ -1804,7 +1811,6 @@ final class SettingsController: PermissionRefreshing {
         loadConfig()
         loadThemes()
         loadWindowBorderPreferences()
-        loadNotificationSoundState()
         keybinds.load()
         keybinds.isRecording = false
     }
@@ -2727,19 +2733,6 @@ final class SettingsController: PermissionRefreshing {
 
     // MARK: - Notification Sounds
 
-    private func loadNotificationSoundState() {
-        let manager = NotificationSoundManager.shared
-        soundStore.suppressSoundManagerSync = true
-        defer { soundStore.suppressSoundManagerSync = false }
-        availableSystemSounds = manager.systemSounds
-
-        notificationSoundSelection = manager.soundName()
-
-        // Load focus behavior toggles
-        soundWhenFocused = manager.soundWhenFocused
-        bannerWhenFocused = manager.bannerWhenFocused
-    }
-
     func previewSound(_ name: String) {
         guard name != NotificationSoundManager.silentSelectionID else {
             stopSoundPreview()
@@ -2755,9 +2748,6 @@ final class SettingsController: PermissionRefreshing {
         NotificationSoundManager.shared.stopPreview()
     }
 
-    func displaySoundSelection(_ selectionID: String) -> String {
-        NotificationSoundManager.shared.displayName(for: selectionID)
-    }
 
     // MARK: - Keybind Management
 

@@ -86,11 +86,6 @@ enum SettingsConfigurationReset {
         storePersistentSessionsPreference(rollback.persistentSessionsPreference)
 
         restoreDictation(rollback.dictation)
-
-        let manager = NotificationSoundManager.shared
-        manager.soundWhenFocused = rollback.soundWhenFocused
-        manager.bannerWhenFocused = rollback.bannerWhenFocused
-        manager.setSoundName(rollback.notificationSoundSelectionID)
     }
 
     /// The stored Keep Sessions Running choice, or nil when none is stored and
@@ -106,12 +101,5 @@ enum SettingsConfigurationReset {
         } else {
             defaults.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
         }
-    }
-
-    static func resetNotificationPreferencesToDefaults() {
-        let manager = NotificationSoundManager.shared
-        manager.setSoundName(NotificationSoundManager.silentSelectionID)
-        manager.soundWhenFocused = true
-        manager.bannerWhenFocused = false
     }
 }

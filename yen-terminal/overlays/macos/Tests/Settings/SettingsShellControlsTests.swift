@@ -28,7 +28,12 @@ struct SettingsShellControlsTests {
             #expect(NotificationSoundManager.shared.bannerWhenFocused)
 
             let theme = resetThemeSelection(controller)
+            // The model keeps no copy of the 2 toggles, so each row must be told.
+            let soundsRow = SettingsObservationProbe { _ = controller.soundWhenFocused }
+            let bannersRow = SettingsObservationProbe { _ = controller.bannerWhenFocused }
             controller.resetAllSettingsToDefaultsForTesting()
+            #expect(soundsRow.wasTold)
+            #expect(bannersRow.wasTold)
 
             #expect(controller.selectedTheme == theme)
             #expect(controller.backgroundOpacity == 1.0)

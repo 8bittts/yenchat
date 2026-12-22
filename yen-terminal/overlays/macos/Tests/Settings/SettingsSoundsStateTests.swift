@@ -71,8 +71,8 @@ struct SettingsSoundsStateTests {
         controller.notificationSoundSelection = "none"
 
         let selection = SettingsObservationProbe { _ = controller.notificationSoundSelection }
-        controller.notificationSoundSelection = "system:hero"
+        controller.notificationSoundSelection = NotificationSoundManager.jpTheCatSelectionID
         #expect(selection.wasTold)
-        #expect(controller.notificationSoundSelection == "system:hero")
+        #expect(controller.notificationSoundSelection == NotificationSoundManager.jpTheCatSelectionID)
     }
 }
