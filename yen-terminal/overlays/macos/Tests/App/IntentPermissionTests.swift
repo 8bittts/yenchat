@@ -31,6 +31,17 @@ private func makeAutomationCommand(
     )
 }
 
+/// A window that reports itself as on the screen without appearing there.
+private class VisibleWindow: NSWindow {
+    override var isVisible: Bool { true }
+    override var canBecomeKey: Bool { true }
+}
+
+/// The menu bar icon, the wallpaper and the sidebar are windows of this kind.
+private final class VisibleWindowWithoutKeyFocus: VisibleWindow {
+    override var canBecomeKey: Bool { false }
+}
+
 @Suite(.serialized)
 @MainActor
 struct IntentPermissionTests {
@@ -164,8 +175,8 @@ struct IntentPermissionTests {
         }
     }
 
-    @Test func promptPlanUsesSheetWhenAWindowExistsAndAppIsFrontmost() {
-        let window = NSWindow()
+    @Test func promptPlanUsesSheetWhenAWindowIsVisibleAndAppIsFrontmost() {
+        let window = VisibleWindow()
 
         let plan = resolveIntentPermissionPromptPlan(
             keyWindow: nil,
@@ -179,6 +190,24 @@ struct IntentPermissionTests {
 
         #expect(plan.presentation == .sheet)
         #expect(!plan.requiresActivation)
+    }
+
+    /// A closed Settings window and a hidden Quick Terminal are still windows of the app, and a
+    /// question on one of them, or on a menu bar icon, never reaches the user.
+    @Test func promptPlanIsAppModalWhenNoWindowCanShowTheQuestion() {
+        for window in [NSWindow(), VisibleWindowWithoutKeyFocus()] {
+            let plan = resolveIntentPermissionPromptPlan(
+                keyWindow: nil,
+                mainWindow: nil,
+                orderedWindows: [window],
+                windows: [window],
+                isActive: true,
+                isHidden: false,
+                isFrontmost: true
+            )
+
+            #expect(plan.presentation == .appModal, "visible: \(window.isVisible)")
+        }
     }
 
     @Test func promptPlanFallsBackToAppModalWhenNoWindowsExist() {
