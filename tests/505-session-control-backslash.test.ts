@@ -37,7 +37,7 @@ afterAll(() => {
 	}
 	rmSync(directory, { recursive: true, force: true });
 	rmSync(harness.root, { recursive: true, force: true });
-});
+}, 30_000);
 
 /** The variables `PersistentSessions.prepare` gives every persistent pane as a constant. */
 function paneConstants(): Record<string, string> {

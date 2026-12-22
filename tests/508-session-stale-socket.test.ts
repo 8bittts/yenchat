@@ -148,7 +148,7 @@ afterAll(() => {
 	}
 	rmSync(directory, { recursive: true, force: true });
 	rmSync(work, { recursive: true, force: true });
-});
+}, 30_000);
 
 describe("a restored pane whose session socket is still on disk", () => {
 	test("the vendored zmx is present", () => {

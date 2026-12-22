@@ -48,7 +48,7 @@ const sockets = () =>
 afterAll(() => {
 	if (vendored) for (const name of sockets()) zmxRun(["kill", name]);
 	rmSync(directory, { recursive: true, force: true });
-});
+}, 30_000);
 
 describe("yen sessions under an exported ZMX_SESSION_PREFIX", () => {
 	test("the vendored zmx is present", () => {
