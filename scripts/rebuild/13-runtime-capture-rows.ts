@@ -46,7 +46,7 @@ export interface JudgedRow {
 	provisional?: boolean | undefined;
 }
 
-function allJudged(root: string): JudgedRow[] {
+export function judgedRows(root: string): JudgedRow[] {
 	const out: JudgedRow[] = [];
 	for (const path of CAPTURE_FILES) {
 		if (!existsSync(join(root, path))) continue;
@@ -222,7 +222,7 @@ function apply(sets: Map<string, Row[]>, judged: JudgedRow[]): number {
 }
 
 function main(): void {
-	const judged = allJudged(REPO_ROOT);
+	const judged = judgedRows(REPO_ROOT);
 	const { sets, findings } = validateRebuildData(REPO_ROOT);
 	if (findings.length > 0) {
 		for (const f of findings)

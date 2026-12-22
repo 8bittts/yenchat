@@ -91,6 +91,45 @@ describe("runtime capture judges", () => {
 		expect(row?.findings).toContain("process tree lists zmx");
 	});
 
+	const findingsOf = (id: string, capture: RuntimeCapture) =>
+		runtimeCaptureFindings(capture, [id])[0]?.findings;
+
+	test("a sessions-on judge refuses a run with sessions off", () => {
+		const on = loadRuntimeCapture(
+			root,
+			"rebuild/captures/guest/candidate-runtime-sessions-on.json",
+		);
+		expect(findingsOf("ESS-login-shell-under-zmx", on)).toEqual([]);
+		expect(
+			findingsOf("ESS-login-shell-under-zmx", {
+				...on,
+				fixture: captureOff.fixture,
+			}),
+		).toContain("persistent sessions were not on");
+	});
+
+	test("a variable is absent only from an environment that was read", () => {
+		const bash = loadRuntimeCapture(
+			root,
+			"rebuild/captures/guest/candidate-runtime-bash.json",
+		);
+		expect(findingsOf("ECA-shell-entry-bash", bash)).toEqual([]);
+		expect(
+			findingsOf("ECA-shell-entry-bash", {
+				...bash,
+				shell: { ...bash.shell, environment_names: [] },
+			}),
+		).toEqual(["the shell environment was not read"]);
+	});
+
+	test("no credential in the shell needs a run that looked for the canary", () => {
+		const { harness_canary_seen: _, ...shell } = captureOff.shell;
+		expect(findingsOf("EID-no-credentials-in-env", captureOff)).toEqual([]);
+		expect(
+			findingsOf("EID-no-credentials-in-env", { ...captureOff, shell }),
+		).toHaveLength(1);
+	});
+
 	test("every judge id has evidence path and set metadata", () => {
 		for (const id of Object.keys(RUNTIME_CAPTURE_JUDGES)) {
 			expect(RUNTIME_CAPTURE_EVIDENCE[id]).toBeString();

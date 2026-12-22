@@ -2,10 +2,18 @@
 // row generator writes.
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import {
+	cpSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	CAPTURE_FILES,
+	judgedRows,
 	reconcileRow,
 } from "../scripts/rebuild/13-runtime-capture-rows";
 import {
@@ -51,6 +59,51 @@ describe("the rows and their records", () => {
 						: `${id}: pending ${findings.join("; ")}`,
 				);
 		}
+	});
+});
+
+describe("a record that is not the candidate's", () => {
+	const SIGNED = "rebuild/build/candidate/signed.json";
+	const BASH = "rebuild/captures/guest/candidate-runtime-bash.json";
+
+	/** The judgments of the rows, over a copy of the records that `change` edits. */
+	function judged(change?: (root: string) => void): Map<string, string[]> {
+		const copy = mkdtempSync(join(tmpdir(), "yen-291-"));
+		try {
+			for (const path of [...CAPTURE_FILES, SIGNED])
+				cpSync(join(root, path), join(copy, path), { recursive: true });
+			change?.(copy);
+			return new Map(judgedRows(copy).map((j) => [j.id, j.findings]));
+		} finally {
+			rmSync(copy, { recursive: true, force: true });
+		}
+	}
+	const ids = Object.keys(RUNTIME_CAPTURE_EVIDENCE).sort();
+
+	test("the kept records judge every row, and find nothing", () => {
+		const kept = judged();
+		expect([...kept.keys()].sort()).toEqual(ids);
+		expect([...kept.values()].flat()).toEqual([]);
+	});
+
+	test("a record that is not there fails its rows, and no row is left out", () => {
+		const kept = judged((copy) => rmSync(join(copy, BASH)));
+		expect([...kept.keys()].sort()).toEqual(ids);
+		expect(kept.get("ECA-shell-entry-bash")).toEqual([
+			`${BASH} does not exist`,
+		]);
+	});
+
+	test("a record of another build fails its rows", () => {
+		const kept = judged((copy) => {
+			const signed = JSON.parse(readFileSync(join(copy, SIGNED), "utf8"));
+			signed.source.commit = "f".repeat(40);
+			writeFileSync(join(copy, SIGNED), JSON.stringify(signed));
+		});
+		for (const id of ids)
+			expect(kept.get(id)?.join()).toMatch(
+				/the copy carries commit \w{7}, not fffffff$/,
+			);
 	});
 });
 
