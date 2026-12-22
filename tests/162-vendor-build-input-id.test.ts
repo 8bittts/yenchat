@@ -559,6 +559,14 @@ describe("48-vendor-zmx.sh build step", () => {
 		expect(judge("zmx_build_name_free", "absent")).not.toBe(0);
 	});
 
+	test("the build stops when a string gate finds a leak in the new binary", () => {
+		const build = fn("build_zmx");
+		for (const gate of ["zmx_build_name_free", "zmx_build_path_free"])
+			expect(build).toMatch(
+				new RegExp(`^\\s*${gate} "\\$arm64" \\|\\| \\{ .*return 1; \\}$`, "m"),
+			);
+	});
+
 	test.skipIf(!hasClang)(
 		"the string gates read the symbol table, not only the sections",
 		() => {

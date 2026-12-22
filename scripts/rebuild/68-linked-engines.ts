@@ -47,8 +47,9 @@ import {
 	type Surfaces,
 	type Verdict,
 } from "./lib/linked-engines";
-import { OWNER_DOC, VENDORED_ZMX } from "./lib/zmx-source";
 
+const OWNER_DOC = "_docs/16-rebuild.md";
+const VENDORED_ZMX = "yen-terminal/customizations/vendor/zmx/zmx";
 export const LNK_ROWS = "rebuild/rows/linked-engines.jsonl";
 export const LNK_RECORD = "rebuild/zmx/linked-engines.json";
 const CAPTURE = "rebuild/captures/reference-artifact.json";

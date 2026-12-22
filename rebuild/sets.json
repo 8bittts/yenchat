@@ -741,33 +741,6 @@
 			"name": "run-guards"
 		},
 		{
-			"description": "One row per step of the shipped zmx build: the pinned archive, each source edit of scripts/48-vendor-zmx.sh, the engine module, the engine input id and each file it hashes, the toolchain, the build flags, the vendored binary, its bundle row and each gate that checks it (scripts/rebuild/65-zmx-trace.ts).",
-			"enums": {
-				"step": [
-					"archive",
-					"build",
-					"bundle",
-					"edit",
-					"engine",
-					"gate",
-					"input",
-					"input-id",
-					"output",
-					"toolchain"
-				]
-			},
-			"fields": [
-				"basis",
-				"facts",
-				"step",
-				"subject"
-			],
-			"file": "rows/zmx-trace.jsonl",
-			"id_prefix": "ZBT",
-			"kind": "record",
-			"name": "zmx-trace"
-		},
-		{
 			"description": "One row per Mach-O file of the verified reference bundle and the vendored zmx: which terminal engine it contains or links, and the verdict of each linked-engine rule (scripts/rebuild/68-linked-engines.ts).",
 			"enums": {
 				"verdict": [

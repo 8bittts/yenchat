@@ -1,8 +1,15 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, readdirSync, rmSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+	appendFileSync,
+	cpSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+} from "node:fs";
 import { join } from "node:path";
-import { inputFiles } from "../scripts/rebuild/lib/zmx-trace";
 import {
 	DRIVER,
 	engineTree,
@@ -40,6 +47,27 @@ function id(root: string): string {
 	return out;
 }
 
+const digest = (data: string | Uint8Array) =>
+	createHash("sha256").update(data).digest("hex");
+
+/** The id of exactly these files: the engine pin, then each path and its digest. */
+function idOf(files: string[]): string {
+	const pin = readFileSync(
+		join(REPO, "yen-terminal/.ghostty-baseline"),
+		"utf8",
+	);
+	const value = (key: string) =>
+		pin.match(new RegExp(`^${key}=(.+)$`, "m"))?.[1] ?? "";
+	const commit = value("upstream_commit");
+	const lines = files.map(
+		(rel) => `${rel}\0${digest(readFileSync(join(REPO, rel)))}\n`,
+	);
+	const sum = digest(
+		`${commit}\n${value("source_archive_sha256")}\n${lines.join("")}`,
+	);
+	return `engine-${commit.slice(0, 12)}-${sum.slice(0, 16)}`;
+}
+
 const filesUnder = (dir: string) =>
 	(readdirSync(join(REPO, dir), { recursive: true }) as string[])
 		.map((rel) => join(dir, rel))
@@ -56,7 +84,8 @@ describe("the zmx engine input id", () => {
 			RECIPE,
 		].sort();
 		expect(expected.length).toBeGreaterThan(100);
-		expect(inputFiles(REPO)).toEqual(expected);
+		expect(id(REPO)).toBe(idOf(expected));
+		expect(id(REPO)).not.toBe(idOf(expected.slice(1)));
 	});
 
 	test("changes with each kind of input", () => {
