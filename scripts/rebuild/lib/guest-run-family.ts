@@ -87,8 +87,9 @@ export function factInputs<R extends CopyRecord>(
 		})),
 	);
 	const notStanding = new Map<string, string>();
+	const byId = new Map(records.map((r) => [r.id, r]));
 	for (const run of Object.keys(f.runs)) {
-		const r = records.find((x) => x.id === run);
+		const r = byId.get(run);
 		if (!r) {
 			notStanding.set(run, "awaits its first record");
 			continue;
