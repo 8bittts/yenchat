@@ -284,11 +284,11 @@ bun scripts/rebuild/113-guest-web-fix.ts --check
 
 `05-source-inventory.ts` explains every file of the generated tree (`yen-terminal/ghostty`) by replaying the overlay pipeline, not by reading a directory.
 It extracts the verified engine archive twice, once as the pristine upstream tree and once into a scratch copy of the pipeline at `app.commit` with `version.json` from `release.record_commit`.
-`scripts/rebuild/lib/trace-overlays.sh` then runs the vendor step that removes upstream agent files, `apply-overlays.sh` and `02-sync-versions.sh` from an empty environment, with a bash `DEBUG` trap that snapshots the tree after each top-level line of a phase file.
-The replay must equal the generated tree byte for byte outside its build outputs (`.zig-cache`, `.yen-zig-global-cache`, `macos/build`, `macos/YENKit.xcframework`, `zig-out`, `zig-pkg`), or the generator fails.
+`scripts/rebuild/lib/trace-overlays.sh` then runs the vendor step that removes upstream agent files, that commit's overlay driver and `02-sync-versions.sh` from an empty environment, with a bash `DEBUG` trap that snapshots the tree after each top-level line of a phase file.
+The replay must equal the tree that `--mirror` names, which that driver generated, byte for byte outside its build outputs (`.zig-cache`, `.yen-zig-global-cache`, `macos/build`, `macos/YENKit.xcframework`, `zig-out`, `zig-pkg`), or the generator fails.
 
-The generated tree follows the overlays: `apply-overlays.sh` copies each YEN-owned file into it, so a shipping fix after `app.commit` changes the tree's copy of that file.
-A fact about the reference is read from the reference tree, never from the generated tree, which follows later patches.
+The live mirror (`yen-terminal/ghostty`) holds only prepared engine sources, and its `macos/` folder is upstream's.
+A fact about the reference is read from the replayed reference tree, never from the live mirror.
 `scripts/rebuild/lib/reference-replay.ts` holds the replay `05` runs and a copy of its result outside the repository, keyed by `app.commit` and the engine archive digest.
 Before each use the copy is checked against the digest of its whole tree and of `trace-overlays.sh`, and each file a reader takes must carry its `source-files` digest (`tests/268-reference-replay.test.ts`).
 `37-admission-order.ts`, `60-persisted-state.ts`, `61-below-floor.ts`, `72-baseline-defects.ts` and `14-state-isolation.ts` read the reference's generated-tree files only from that copy; without it they fail with `reference replay unavailable`, and nothing falls back to the live tree.
@@ -683,7 +683,7 @@ Preferences follow the running copy's identifier.
 In 1.313 the engine's Application Support and Caches folders do not: `build_config.bundle_id` is the constant `com.yenchat.yen`, and Settings, the Scratchpad and the CLI hard-code the same name, so a Debug or verify copy reads and writes the release copy's `config.yen` and `scratchpad.txt` (`BDF-app.copies-share-release-folder`).
 The candidate fixes that in every part of a copy, with one behavior in every build.
 The Scratchpad, the Settings config path and the background-image folder follow the running copy's identifier, and a copy other than `com.yenchat.yen` hands the engine its own config file, which the engine then loads alone.
-The bundled CLI reads `CFBundleIdentifier` from its own bundle's `Info.plist` (`yen_app_support_dir` in `yen-cli/lib/common.sh`), and the engine joins the main bundle's identifier instead of `build_config.bundle_id` for its whole Application Support and Caches folder (`scripts/lib/patches/app-support-main-bundle.new`).
+The bundled CLI reads `CFBundleIdentifier` from its own bundle's `Info.plist` (`yen_app_support_dir` in `yen-cli/lib/common.sh`), and the engine joins the main bundle's identifier instead of `build_config.bundle_id` for its whole Application Support and Caches folder (`scripts/lib/engine-prep/patches/app-support-main-bundle.new`).
 Both take the identifier only when it is a plain one (`[A-Za-z0-9.-]+`, not `.` or `..`) and `com.yenchat.yen` otherwise (`usableBundleId`), so they name the same folder for any `Info.plist`.
 For a copy with another identifier, these paths move from the `com.yenchat.yen` folder to the copy's own:
 
@@ -809,7 +809,7 @@ An upgrade surface is a `UPS` or `UPF` row that a `UPG` row cites.
 `surfaceMap` builds the map from the committed rows: each `UPS` reader and writer, each file in a `UPS` row's `runs`, and each `UPF` source file maps to its row.
 `runs` is what `60` derives from the CLI's own lines for a row's `yen-cli/` readers and writers (`cliRuns` in `scripts/rebuild/lib/upgrade-state.ts`): a path under `$YEN_LIB`, `yen_require`, the IDE router's `ide_require_module` names, a helper an IDE module prints beside itself, and a command under `$YEN_CMD_DIR/core`, followed to the end (`tests/285-upgrade-surface-reach.test.ts`).
 A name built from a variable is not followed, so the dispatch of `bin/yen` adds no command to `UPS-home.install-location`.
-A commit reaches a file through its own paths, through the mirror copy of an overlay file (`06-copy.sh` copies `overlays/*` over `ghostty/`), through a patch file whose plan entry targets it, through a plan entry that changed, and through a `python3 "$REPO_ROOT/scripts/lib/<name>.py" "$VAR"` patcher line in `07-patches.sh`.
+A commit reaches a file through its own paths, or, for a commit of the old overlay pipeline, through the mirror copy of an overlay file, a patch payload whose plan entry targets the file, a plan entry that changed, or a Python patcher that a patch phase called on the file.
 Each surface a commit touches must be cited by a row the decision names or listed in the decision's `unchanged` field with the reason its contract does not move.
 `64` fails on an uncovered surface, on an `unchanged` id that is no surface or that the commit does not touch, and on an `unchanged` id with no reason.
 The map sees only the files the rows name and run.
@@ -948,14 +948,14 @@ The offline rebuild from the dependency tarball passes with the network denied (
 `11-gate-predicates.ts` writes one `GTP` row per gate predicate that tests a path in `yen-terminal/ghostty/` or `yen-terminal/customizations/vendor/`, and `rebuild/artifact/gate-predicates.json`.
 `47-path-gates.ts` runs the predicates that are one test of one path, `tests/203` runs the required-path manifest and the shared helper, and `tests/255-generated-path-absence.test.ts` runs the others with their path gone.
 The two that check the products of a budget build in `82-budget-build.ts` run only inside such a build.
-`scripts/rebuild/lib/gate-predicates.ts` re-finds the predicates on every run, in tracked `.ts`, `.tsx`, `.sh` and `.py` files under `scripts/`, `tests/`, `.agents/skills/update-yen/scripts/` and `yen-terminal/customizations/`, and in `yen-terminal/apply-overlays.sh`.
+`scripts/rebuild/lib/gate-predicates.ts` re-finds the predicates on every run, in tracked `.ts`, `.tsx`, `.sh` and `.py` files under `scripts/`, `tests/`, `.agents/skills/update-yen/scripts/` and `yen-terminal/customizations/`, and in `yen-terminal/prepare-engine.sh`.
 A predicate is an existence test (`existsSync`, `skipIf`, `[ -d ... ]`, `test -f`, `os.path.exists`, `requireGeneratedPath` and similar) on a statement that names a tree path or a variable assigned from one, in the same file or through an exported constant.
 In a shell file, a call to a function whose body tests one of its arguments, such as `subject_present f "ghostty/..."` in `04-verify-branding.sh`, is a predicate on that argument.
 A shell path may be relative to the working folder: `ghostty/...` from `yen-terminal/`, or `macos/...` after `cd ghostty`.
 `scripts/rebuild/lib/shell-cwd.ts` knows a line's working folder from three sources only.
 - A top-level `cd` line whose target resolves, such as `cd "$REPO_ROOT/yen-terminal"` in `04-verify-branding.sh`.
-- A phase driver: `apply-overlays.sh`, `build-release.sh`, `finalize-build.sh` and `bundle-yen-resources.sh` source their phases in order in one shell, so each phase starts in the folder where the driver's source line runs, or where the previous phase ended.
-- A function body runs in the folder of its call sites, when every call site with a known folder agrees, as `verify_overlay_renames` does from `02-renames.sh`.
+- A phase driver: `build-release.sh`, `finalize-build.sh` and `bundle-yen-resources.sh` source their phases in order in one shell, so each phase starts in the folder where the driver's source line runs, or where the previous phase ended.
+- A function body runs in the folder of its call sites, when every call site with a known folder agrees.
 
 A relative tree path on a line whose working folder is unknown fails the generator, instead of being resolved or dropped.
 A path built any other way, such as a string assembled at run time, a path passed to a function in another file, or a relative path in a `.ts` or `.py` file, is not found.
@@ -1634,11 +1634,7 @@ The reference pipeline produces every public release until the Phase 6 release d
 For each input class (YEN-owned source, inherited upstream file, patched file, resource, vendored tool, version and identity values) the record names the path both pipelines read, or the check that must fail when two copies differ, and whether that check exists today.
 It lists the steps by which a vendor bump and a shipping fix reach both pipelines in one commit.
 Both lists hold the step that records the tracked host again when the commit changes a host input ([Recorded builds](#recorded-builds)).
-Two classes hold on checks that run on every 48 run, in `scripts/rebuild/lib/duty-holds.ts`.
-- Patched files: `rebuild/duties/patch-lock.json` holds the digest of each patch pipeline input (the overlay driver, every file in the phase, overlay-data, patch and customization icon folders, each `scripts/lib` file those name, followed through the files they add, and the engine pin) and of each `inherited-patched` copy.
-  The run fails when an input or a copy differs from the lock, so a patch that changes without the host's copy, or a copy edited without its patch, fails until the lock is written again.
-  `--lock` writes the lock only when every copy equals the file the reference pipeline generated, and a lock whose text is not what `--lock` writes fails the run.
-  `--lock` compares the copies with the generated tree and cannot tell a tree generated before an input changed, so the vendor bump and shipping fix steps generate the tree again first.
+One class holds on a check that runs on every 48 run, in `scripts/rebuild/lib/duty-holds.ts`.
 - Version and identity: the run derives the version and build number from `public/stable/version.json` with the repository's `version-utils.sh`, as `02-sync-versions.sh` does, and fails when a `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` or `INFOPLIST_KEY_` version setting of the host project differs.
   It also fails when the host's `YEN-Info.plist` holds a literal version, or when the host's bundle phase does not link `public/stable/version.json` and `.git` at the paths the reference driver reads, from which both bundles get the version, build and commit stamped into `Info.plist`.
 Every citation must resolve to one line of a tracked file, and a statement about the tracked project is marked `depends_on_tracked_host` and states what the ledger requires rather than a layout.
@@ -2889,7 +2885,7 @@ On the 1.313 reference all 18 Mach-O files match the artifact manifest and pass;
 ## Tracked host
 
 The tracked host is the app's Xcode project as a tracked file: it builds YEN from tracked sources with no overlay step and links the pinned engine artifact without rebuilding it.
-The reference pipeline (`apply-overlays.sh`, the overlay phases, the patch plan and the release scripts) keeps producing every public release until cutover; the host is a candidate and ships nothing.
+The release scripts build the app from the host and take only the engine library, its header and `zig-out/share` from the mirror that `yen-terminal/prepare-engine.sh` prepares.
 
 ### Host layout
 
@@ -2915,13 +2911,13 @@ Each admitted file of `host-admission` has exactly one class and one host path:
 - Inherited unchanged: a copy under `yen-app/inherited/` whose git blob equals the `host-inherited` row's `upstream_blob`.
 - Inherited patched (branding, rename, emoji, project or patch-plan steps): a copy of the final text under `yen-app/inherited/`, with the row's `via` steps and a derivation diff; reversing the diff on the copy must give the pinned upstream blob.
 - Engine header (`include/yen.h`, `include/module.modulemap`): read from the engine artifact, whose headers must equal the generated tree's `include/` files.
-- Alias: the two `06-copy.sh` symlinks (`YEN.ConfigTypes.swift`, `YENPackageMeta.swift`) that no target compiles; the host leaves them out.
+- Alias: the reference's two symlinks (`YEN.ConfigTypes.swift`, `YENPackageMeta.swift`) that no target compiles; the host leaves them out.
 - Deferred: a resource that only bundling needs (asset catalogs, the icon, the `zig-out/share` folders, the Dock tile plug-in's assets); the build-responsibilities slice admits it.
 - Retired: a file whose inventory label is retire; never present.
 
 The agreement check fails when an overlay differs from its generated-tree file, when an inherited copy differs from the file the reference pipeline generated at the same pin, when a derivation no longer reverses to the pin, when one generated-tree path has two host paths, and when a retired file is in the host.
 A vendor bump or a shipping fix that changes an inherited file therefore fails `53 --check` until `53 --write` refreshes the copy and its diff in the same commit, so the fix reaches both pipelines together.
-A shipping fix that changes a YEN-owned overlay file fails `53 --check` until `yen-terminal/apply-overlays.sh` copies the file into the generated tree, and fails `55 --check` until `55` rewrites the deviations when the names the file reads or declares change.
+A shipping fix that changes a YEN-owned overlay file fails `55 --check` until `55` rewrites the deviations when the names the file reads or declares change.
 Each of these changes also changes the host inputs, so the bundle and signature rows of the Phase 3 exit check turn open until the host is built and recorded again ([Recorded builds](#recorded-builds)).
 
 ### Engine
@@ -2976,7 +2972,7 @@ The only generated-tree files it reads are the engine artifact: `macos/YENKit.xc
 | `app-target`, `test-host-unit`, `test-host-ui` | `zig build` (`scripts/lib/build-release-phases/04-build.sh:246`) runs the generated project's ReleaseLocal build (`yen-terminal/overlays/build.zig:337`) | The same targets compiled from tracked sources ([Admission](#admission)) |
 | `dock-tile-plugin` | The same build and the `Copy DockTilePlugin` phase | The same target and copy phase |
 | `app-intents-metadata`, `interface-nibs` | Xcode's metadata extraction and `CompileXIB` on the synchronized `Sources` group | The same tasks on the overlay `Sources` group |
-| `applescript-dictionary` | Resources phase on `macos/YEN.sdef` (`scripts/lib/overlay-phases/02-renames.sh:96`) | Resources phase on `yen-terminal/overlays/macos/YEN.sdef` |
+| `applescript-dictionary` | Resources phase on `macos/YEN.sdef` (the reference's rename phase) | Resources phase on `yen-terminal/overlays/macos/YEN.sdef` |
 | `icons-asset-catalogs` | `actool` on the catalog and the icon; `01-themes.sh:6` copies `Yen.icns`; `02-cli-resources.sh:33` copies the menu mark | `actool` on the composed folders; the driver copies `customizations/icons/Yen.icns` through the view and the menu mark |
 | `info-plist-version` | `ProcessInfoPlistFile`, then `02-cli-resources.sh:29` writes the version and commit keys | The same task with the model's settings, then the same driver lines; the proposal's build-time read of `version.json` is not taken, because the driver already does it |
 | `sparkle-framework` | The Sparkle package at `Package.resolved`, embedded by Xcode | The same package and resolved file |
@@ -2984,7 +2980,7 @@ The only generated-tree files it reads are the engine artifact: `macos/YENKit.xc
 | `engine-share-resources`, `terminfo` | Resources phase folders `../zig-out/share/<name>` | The same folders, read from the engine artifact |
 | `locales`, `shell-integration`, `themes` | The `share` folders, then `06-locales.sh:19`, `05-shell-integration.sh:30` and `01-themes.sh:207` | The same folders, then the same driver |
 | `cli-resources`, `bundled-tools`, `file-browser`, `notices`, `thumbnailers` | `02-cli-resources.sh`, `03-binaries.sh`, `04-yazi.sh` | The same driver through the view; the view holds each thumbnailer folder as a real folder of links, so `build.sh` writes its binary into the build folder, never into the checkout |
-| `entitlements` | `02-renames.sh:91`, then `03-sign.sh:100` | `CODE_SIGN_ENTITLEMENTS` names the inherited copy ([Host layout](#host-layout)) |
+| `entitlements` | The reference's rename phase, then `03-sign.sh:100` | `CODE_SIGN_ENTITLEMENTS` names the inherited copy ([Host layout](#host-layout)) |
 | `code-signing` | `03-sign.sh` with the Developer ID identity | Xcode's ad-hoc signature; the Developer ID signing is release-only |
 | `dmg`, `notarization`, `sparkle-update-feed` | `04-dmg.sh`, `05-metadata.sh`, `07-appcast.sh` | Release-only; not in the host build |
 | `arch-gate`, `fingerprint-gate` | Release gates on the built product | Release gates; the host bundle passes the required-resources gate (`57`) |

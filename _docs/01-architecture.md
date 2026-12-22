@@ -12,13 +12,15 @@ Each component builds and ships independently; never mix concerns between them.
 |-----------|----------|------|------------|
 | Web | `app/`, `components/`, `lib/`, `public/`, `proxy.ts` | Next.js site on Vercel, `/download`, release metadata hosting | `10-gtm`, `08-growth`, `05-infrastructure` |
 | Upstream engine | `yen-terminal/ghostty/` | Generated upstream mirror: rendering, input, config system | `04-security`, `05-infrastructure` |
-| Native customizations | `yen-terminal/overlays/`, `yen-terminal/customizations/`, `scripts/lib/patches/` | Branding, overlays, source patches, shell integration, bundled resources | `13-desktop-features`, `05-infrastructure` |
+| Native customizations | `yen-terminal/overlays/`, `yen-terminal/customizations/`, `scripts/lib/engine-prep/` | Branding, overlays, engine patches, shell integration, bundled resources | `13-desktop-features`, `05-infrastructure` |
 | CLI | `yen-cli/` | The `yen` command, bundled at `Contents/Resources/bin/yen` | `12-commands` |
 | Native helpers | `yen-vidthumb/`, `yen-pdfthumb/`, `yen-svgthumb/`, `yen-thumbcommon/` | arm64 Swift thumbnailers built from source for file-browser previews | `14-file-browser` |
 
 Hard boundaries:
 
-- Never edit `yen-terminal/ghostty/`; change it through overlays, `apply-overlays.sh` patches, or branding automation.
+- Never edit `yen-terminal/ghostty/`; change it through the Zig overlays or the plan that `yen-terminal/prepare-engine.sh` applies.
+- The app takes three things from the mirror: the engine library, its header and `zig-out/share`.
+  Its sources are `yen-app/` and `yen-terminal/overlays/macos/`, so nothing may read the mirror's `macos/` or `images/` folder as YEN's app.
 - Never put CLI behavior in upstream source, and never bundle web code into the desktop app.
 - The bundled shell CLI at `Contents/Resources/bin/yen` stays inside the release artifact fingerprint scan even though it is not Mach-O.
 - Every user-facing binary in `Resources/bin/` is registered in the CLI; the checklist is `_docs/12-commands.md` → Adding New Commands.
@@ -36,8 +38,8 @@ The route records nothing and sends no email.
 The site has no database and Vercel functions run in `pdx1`.
 
 **Engine to customizations.**
-`apply-overlays.sh` brands upstream text, copies overlays, and applies the patch plan, so the result survives a vendor bump.
-Each patch fails closed when its anchor drifts or when its already-applied marker matches a file the patch has not changed ([04-security.md](04-security.md) → Source Patches).
+`yen-terminal/prepare-engine.sh` brands the engine sources, copies YEN's Zig sources over them, and applies the patch plan, so the result survives a vendor bump.
+A patch fails closed when its anchor drifts or when its target is half patched ([04-security.md](04-security.md) → Engine Patches).
 `build-release.sh` assembles `ghostty/zig-out/YEN.app` and bundles the CLI, helpers and vendored binaries.
 `yen-app/` holds the tracked host of the libghostty rebuild, the app's Xcode project as tracked files; it builds candidates and ships nothing, and the pipeline above produces every public release until cutover ([Tracked host](16-rebuild.md#tracked-host)).
 It compiles each overlay source in place and each inherited upstream file from a byte copy under `yen-app/inherited/`, with no overlay step, and links the engine artifact that `yen-app/engine.json` declares without rebuilding it ([One path per file](16-rebuild.md#one-path-per-file)).

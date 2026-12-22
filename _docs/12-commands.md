@@ -10,7 +10,7 @@ Feature behavior behind a command lives in its owner doc.
 - Default keybinds: `yen-terminal/ghostty/src/config/Config.zig`, exported by `yen +list-keybinds --default --plain`
 - Settings catalog: `yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift`
 - Palette catalog: `TerminalCommandPaletteCatalog.swift`
-- `+action` tiers: `src/cli/yen.zig` (patched by `apply-overlays.sh`)
+- `+action` tiers: `src/cli/yen.zig` (patched by `yen-terminal/prepare-engine.sh`)
 
 **Sync rule.** A command or default shortcut change updates this file, `KeybindRegistry`, `app/docs/docs-client.tsx` and `public/llms.txt` in the same change when the row is public.
 

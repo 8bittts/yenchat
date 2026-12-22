@@ -8,10 +8,10 @@ Web deploys follow Public Web Release Practice below and never need `/update-yen
 ## Sources of truth
 
 - `yen-terminal/customizations/build-release.sh`, `finalize-build.sh`, `generate-appcast.sh`, `bundle-yen-resources.sh`
-- `yen-terminal/apply-overlays.sh`
+- `yen-terminal/prepare-engine.sh`, `scripts/lib/engine-prep/`
 - `scripts/lib/build-paths.sh`, `version-utils.sh`, `signing-constants.sh`, `release-constants.sh`, `sparkle-runtime-floor.sh`
 - `public/stable/version.json`
-- `ghostty/macos/YEN-Info.plist` and `ghostty/macos/YEN*.entitlements`, both written by `apply-overlays.sh`
+- `yen-app/inherited/macos/YEN-Info.plist` and `yen-app/inherited/macos/YEN*.entitlements`
 
 ## Requirements and Toolchain
 
@@ -81,33 +81,25 @@ The release scripts above produce every public release until cutover; the tracke
 A vendor bump or a shipping fix reaches both pipelines in one commit: `scripts/rebuild/48-two-pipelines.ts` lists the steps, and `53-tracked-host.ts --check` and `48-two-pipelines.ts --check` fail until the host copies, their derivations and the patch lock are written again ([Two pipelines](16-rebuild.md#two-pipelines)).
 `scripts/rebuild/46-build-duties.ts` gives each build responsibility its host mechanism and check; Developer ID signing, notarization, the DMG, the Sparkle feed and the arch and fingerprint gates stay release-only, and the host signs ad hoc ([Build responsibilities](16-rebuild.md#build-responsibilities), [Bundle](16-rebuild.md#bundle)).
 
-## Overlay Rules
+## Engine Preparation and Overlay Rules
 
-`apply-overlays.sh` runs eight ordered shell phases under `scripts/lib/overlay-phases/` in one shell.
-The phase order preserves branding, renames, project settings, icons, emoji removal, copying, patching, and verification.
-`overlay-data/` declares bulk URL substitutions, required hooks, and retired files; fixtures exercise each reader and its failure cases.
-Native change detection and shell recurrence checks include the extracted phases and helpers.
-AppleScript verification watches the extracted branding, rename, copy, and verification paths.
-`overlay-plist.sh` owns plist add/set/delete operations, and `overlay-rename-preflight.sh` checks the renamed layout and AppleScript resources.
-Fixture tests call those helpers directly.
-`overlay-branding.sh` owns bulk rewrite filtering, URL restoration, and project-file configuration.
-`overlay-verification.sh` owns wrapper conformance removal, Shift+Enter payload checks, and AppDelegate hook and method checks.
-`overlay-patch-plan.json` declares each patch target and its arguments.
-The patch phases call named operations in their required order, and `overlay-patch-plan.py` loads those arguments into the existing patch utility without a second subprocess.
-`overlay-patch-runtime.sh` owns patch execution and applied/skipped tallies for both the orchestrator and fixture tests.
-`overlay-patch-targets.txt` lists required post-branding targets; `overlay-patch-preflight.sh` validates every target and rejects missing or empty manifests and duplicate entries.
+`yen-terminal/prepare-engine.sh` changes the engine sources of a fresh mirror in one script: it brands them, renames the branded files, copies `yen-terminal/overlays/build.zig` and `yen-terminal/overlays/src/` over them, and applies `scripts/lib/engine-prep/patch-plan.json`.
+It leaves the mirror's `macos/` and `images/` folders as upstream ships them, because the app takes only the engine library, its header and `zig-out/share` from the mirror.
+Each step fails when upstream moved what it changes, and a second run leaves a prepared mirror as it is (`tests/475-engine-preparation.test.ts`).
+`scripts/lib/engine-prep/brand-urls.sed` corrects the hosts that branding made up, and `patch-plan.py` checks every patch before it writes a file.
+The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` folder, the Zig overlays and the recipe `scripts/48-vendor-zmx.sh` (`tests/476-zmx-engine-input-id.test.ts`).
 
-- Edit only `yen-terminal/overlays/` and `yen-terminal/customizations/`; `yen-terminal/ghostty/` is regenerated.
+- Edit `yen-terminal/overlays/`, `yen-terminal/customizations/`, the inherited copies in `yen-app/inherited/` or the engine patch plan; `yen-terminal/ghostty/` is regenerated.
 - New overlay `.swift` files compile without a pbxproj edit, because `macos/Sources` is a synchronized root group.
   The tracked host compiles the same folders, and `58-host-exit.ts --check` fails on a file there that no `host-admission` entry names, so admit a new overlay file before the host builds ([Unplanned files](16-rebuild.md#unplanned-files)).
-- Never delete an overlay file mid-refactor: `cp -Rp` only adds and overwrites, so the deletion never reaches the build tree.
-  When the deletion is the change, remove the copy under `yen-terminal/ghostty/macos/` in the same pass, and again in every other checkout once it has the commit: each checkout's build tree is separate and untracked, and a stale copy keeps compiling.
+- `cp -Rp` only adds and overwrites, so a deleted Zig overlay stays in a mirror that was prepared before.
+  When the deletion is the change, remove the copy under `yen-terminal/ghostty/src/` in the same pass, and again in every other checkout once it has the commit: each checkout's mirror is separate and untracked, and a stale copy keeps compiling.
 - Code behind `#if DEBUG` also needs a `--build-only` Release compile.
-- The four bulk `sed` passes in the overlay phases run through `rewrite_files_containing`, because an unconditional `sed -i ''` bumps every mtime and turns each `--fast` run into a full recompile.
-  Its filter must stay the exact union of that pass's `sed` left-hand sides, the list must stay NUL-delimited with `--null` (BSD `grep` ignores `-Z`), and an empty candidate list fails.
+- The two bulk `sed` passes in `prepare-engine.sh` run through `rewrite_sources`, which edits only the files that hold a token, because an unconditional `sed -i ''` bumps every mtime and turns each engine build into a full recompile.
+  Its token pattern must name every left-hand side of that pass's rules, the list must stay NUL-delimited with `--null` (BSD `grep` ignores `-Z`), and an empty candidate list fails.
 - Branding and URL scans exclude `.zig-cache/` and `zig-pkg/` so incremental builds cannot rewrite cached or fetched dependencies.
 - Branding never touches `build.zig.zon` (its `.name = .ghostty` builds dependency paths) or `build.zig.zon.json` (pinned upstream URLs); branding them fails the build with `yen/pkg/zlib: FileNotFound`.
-- A cross-file parity guard fails overlay apply when a non-`AppDelegate` file calls an `appDelegate` method the `AppDelegate*.swift` overlays no longer define.
+- `04-verify-branding.sh` fails when a non-`AppDelegate` file calls an `appDelegate` method the `AppDelegate*.swift` overlays no longer define.
 - A helper in `Resources/bin/` with a sibling `<binary>.entitlements` file is signed with those entitlements.
 
 ## Build Ownership and Toolchain Guardrails
@@ -168,7 +160,7 @@ It runs `scripts/01-verify-release-target.sh`, which fails when `gh` is missing,
 **Entitlements.** `YEN.entitlements` (Release), `YENDebug.entitlements` and `YENReleaseLocal.entitlements` carry `com.apple.security.device.audio-input`, `com.apple.security.personal-information.speech-recognition`, `com.apple.security.personal-information.photos-library` and `com.apple.security.automation.apple-events`.
 The hardened runtime denies a protected resource without its entitlement and shows no prompt, so Shuffle from Photos needs the Photos entry.
 The Debug and ReleaseLocal files also carry `com.apple.security.cs.disable-library-validation`; the Release file does not.
-`apply-overlays.sh` strips every other `personal-information.*` entitlement.
+No file carries another `personal-information.*` entitlement; upstream's do, so do not copy one in at a vendor bump.
 
 **Info.plist.**
 

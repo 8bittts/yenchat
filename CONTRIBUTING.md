@@ -8,7 +8,7 @@ Contributions are welcome: bug reports, crash reports, fixes, and pull requests.
   It is the enforceable contract for this repository, and its rules name the tests that guard them.
 - YEN is in maintenance mode: bug, crash, security, and build fixes are in scope.
   Open an issue before a feature or a large change, so the approach can be agreed before you write it.
-- Put desktop changes in `yen-terminal/overlays/`, `yen-terminal/customizations/`, or the patch pipeline.
+- Put desktop changes in `yen-terminal/overlays/`, `yen-terminal/customizations/`, or the engine patch plan (`scripts/lib/engine-prep/`).
   `yen-terminal/ghostty/` is a generated upstream mirror and is never edited by hand.
 - For any visual change, read [`_docs/02-design-system.md`](_docs/02-design-system.md) and use the existing design.
 

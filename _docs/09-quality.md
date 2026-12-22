@@ -86,7 +86,7 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
 
 **Capture tests never request permissions.** A prompt is modal and steals focus from every suite.
 - Engine-bound dictation tests use `.enabled(if: DictationTestPermissions.microphoneGranted)`; never `Issue.record`, which marks the test failed.
-- `YEN.xctestplan` sets `YEN_CONFIG_PATH=/tmp/YEN/testing_config.yen` with `working-directory = /tmp/YEN`, so terminal startup does not open a working directory under `~/Documents`.
+- `YEN.xctestplan` sets `YEN_CONFIG_PATH=/tmp/YEN/testing_config.yen` with `working-directory = /tmp/YEN`, so terminal startup does not open a working directory under `~/Documents`; create that file before `xcodebuild test`.
 - Onboarding and the upstream window preferences read `UserDefaults.yen`, which honors `YEN_USER_DEFAULTS_SUITE` in Debug builds only, so a suite keeps onboarding off in the test host.
   The session, tab sidebar, token, wallpaper and notification preferences read `UserDefaults.standard`; no suite isolates them, in any build.
   Two worktrees that run the native lane at the same time therefore write the same `com.yenchat.yen.debug` values, and a test can read back the other host's write (`SettingsWindowLifecycleTests` once read another run's `tabSidebarPresentationMode`); rerun the lane alone before debugging such a read.
@@ -129,12 +129,12 @@ Singleton- and `UserDefaults`-backed Settings suites run serially.
 If `build-for-testing` reports missing branded files such as `YEN.Error.swift`, use a fresh `-derivedDataPath` before suspecting overlays.
 
 **YENUITests is retired.** It needs an exclusive desktop and runner grants and its failures vary per run, so it can never gate.
-It stays in the mirror because removing upstream code would need pbxproj surgery on every fetch; `apply-overlays.sh` disables it in `YEN.xctestplan`, renames the folder, and renames seven harness-measuring cases to `yenDisabled_*`.
+It stays in the host as inherited files: `YEN.xctestplan` disables it, and the host's copy renames seven harness-measuring cases to `yenDisabled_*`.
 Run it by hand only with `TEST_RUNNER_IDE_DISABLED_OS_ACTIVITY_DT_MODE=1`; without it the suite self-skips with `Executed 0 tests`.
 
 **Known-warning baseline: 0.** A clean native run records no test warning, so any warning is a signal.
 Build warnings outside `appintentsmetadataprocessor` extraction, the `YENKit` umbrella header, the arm64 `ext.o` ImGui symbols, and upstream's `@Test` macro warning on the non-Sendable `Any?` parameter in `ScriptKeyEventCommandTests` require investigation.
-The overlays compile with no deprecation warning at the macOS 27 deployment target; the ones Xcode still reports are in upstream files (`UpdatePill.swift`, `InspectorView.swift`, `SurfaceView.swift`), which only the patch pipeline may change.
+The overlays compile with no deprecation warning at the macOS 27 deployment target; the ones Xcode still reports are in upstream files (`UpdatePill.swift`, `InspectorView.swift`, `SurfaceView.swift`), which the host carries as inherited copies.
 `tests/127-overlay-recurrence-gates.test.ts` fails when an overlay view uses the one-parameter `onChange` closure, which runs with the view's values from before the change.
 See [11-speech-to-text.md](11-speech-to-text.md) for the audio tap contract.
 

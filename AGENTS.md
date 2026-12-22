@@ -48,7 +48,7 @@ Then read the affected surface owner from `_docs/00-docs-map.md`, with `_docs/02
 ## Architecture
 
 - Treat `yen-terminal/ghostty/` as a generated upstream mirror.
-- Put YEN changes in `yen-terminal/overlays/`, `yen-terminal/customizations/`, or the patch pipeline.
+- Put YEN changes in `yen-terminal/overlays/`, `yen-terminal/customizations/`, the app's inherited copies in `yen-app/inherited/`, or the engine patch plan.
 - Keep the bundled shell CLI at `Contents/Resources/bin/yen` in the release fingerprint scan.
 - Prefer native macOS frameworks before adding a bundled binary.
 - Every Mach-O file in the bundle is arm64-only, because YEN requires macOS 27; the one exemption is Sparkle's five universal files, which YEN does not rebuild or thin ([_docs/04-security.md](_docs/04-security.md) → Bundled Binary Inventory).
@@ -112,7 +112,7 @@ Infisical `prod` and `dev` hold no web key today; a future key lives in `prod` a
 
 | Rule | Enforced by |
 |------|-------------|
-| Never edit `yen-terminal/ghostty/`; change it through overlays or patches | `.gitignore` (the mirror is untracked, so a direct edit cannot be committed) and `scripts/lib/overlay-phases/07-patches.sh` (fail-closed anchors) |
+| Never edit `yen-terminal/ghostty/`; change it through overlays or the engine patch plan | `.gitignore` (the mirror is untracked, so a direct edit cannot be committed) and `scripts/lib/engine-prep/patch-plan.py` (fail-closed anchors) |
 | No AI attribution in commits | `.githooks/commit-msg`, proven by `tests/156-commit-msg-hook.test.ts` |
 | Never push the pre-open-source history | `pre-push` hook from `scripts/setup-hooks.ts`, proven by `tests/157-pre-push-hook.test.ts` |
 | Vercel builds only a `[deploy]` subject | `vercel.json` `ignoreCommand` |

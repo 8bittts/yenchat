@@ -510,9 +510,7 @@ Focused Pane falls back to the window when the focused pane and its frame are un
   Spark measures the resized path once and keeps its place on the outline.
   A color change updates the spark and its glow while the current lap continues.
 
-**Permission onboarding.** First activation shows live status for Accessibility, Microphone and Speech Recognition with Grant buttons.
-"Skip for Now" or closing is stored as dismissal and "Get Started" as completion; recovery stays in Settings > Dictation > Permissions.
-`apply-overlays.sh` injects `showOnboardingIfNeeded()` after `DictationController.shared.setup()` and fails if it cannot.
+**Permissions.** Settings > Dictation holds a row with live status for each permission; there is no onboarding window.
 
 **Welcome banner.** Shown once per shell session tree, suppressed through `YEN_WELCOME_SHOWN`.
 

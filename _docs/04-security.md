@@ -10,7 +10,7 @@ Yazi runtime and plugin behavior live in `_docs/14-file-browser.md`.
 - `scripts/lib/vendor-manifest.sh` — the single vendor roster.
 - `yen-terminal/.*-baseline` — pinned versions and integrity fields; written by the vendor scripts, never by hand.
 - `scripts/lib/upstream.sh` — every Ghostty upstream URL.
-- `yen-terminal/apply-overlays.sh`, `scripts/lib/patch-file.py`, `scripts/lib/patches/` — source patches.
+- `yen-terminal/prepare-engine.sh`, `scripts/lib/engine-prep/` — the engine's branding and patches.
 - `yen-terminal/.overlay-upstream-pairs.txt` — upstream SHA-256 of every file a whole-file overlay replaces.
 - `scripts/lib/fingerprint-allowlist.txt` — accepted artifact residues.
 - `scripts/release/text-allowances.json` — where the upstream name may stand in an app file that is not Mach-O.
@@ -75,13 +75,12 @@ Per-bump assessments live in the vendor commit messages, not here.
 | Quick Terminal keybind | `Ctrl + Backtick` (global) | none | [WATCH] Conflicts if upstream adds a default `toggle_quick_terminal` bind |
 | Shift + Enter | sends `\r` | raw escape sequence | [WATCH] Remove the injection if upstream adds first-class behavior |
 
-### Source Patches (apply-overlays.sh anchors)
+### Engine Patches
 
-Exact block replacements use `scripts/lib/patch-file.py` with payloads in `scripts/lib/patches/`.
-Structural patches use named helpers in `scripts/lib/`, never inline heredocs.
-`scripts/42-lint-overlay-recurrence-gates.sh` fails if an inline `python3 - <<` heredoc returns to `apply-overlays.sh`; its allowlist stays empty.
+`scripts/lib/engine-prep/patch-plan.json` holds each patch once: its target, its reason and the number of places each edit changes.
+The text before and after an edit is `scripts/lib/engine-prep/patches/<edit>.old` and `.new`.
+Each `.new` file holds the end state, and no patch may change text that another patch wrote (`tests/475`).
 Every anchor fails closed on drift.
-`patch-file.py` also fails when an already-applied marker matches while the patch's old block is still present and its new block is absent, so a marker that the unpatched file already holds cannot skip a patch.
 Retire a patch with the checklist in `.agents/skills/update-yen/references/vendor-audit.md`.
 
 | Patch | Anchor | Risk | Retire or watch condition |
@@ -90,7 +89,18 @@ Retire a patch with the checklist in `.agents/skills/update-yen/references/vendo
 | Cursor style reload | `changeConfig()` in `stream_handler.zig` appends `terminal.setCursorStyle(.default)` | LOW | Keep permanently; upstream moved this guard three times |
 | Runtime padding reload | `self.config = derived;` in `Surface.updateConfig()` | MEDIUM | Uses enum `WindowPaddingBalance` (`!= .false`) and 2-arg `balancePadding` |
 | Selection repaint on release | copy-on-select release block in `Surface.mouseButtonCallback()` | MEDIUM | Retire if upstream adds an equivalent render wakeup |
-| Right-click context-menu selection | `.@"context-menu"` right-click branch | MEDIUM | Self-contained, with a stale-block self-heal |
+| Right-click context-menu selection | `.@"context-menu"` right-click branch | MEDIUM | Self-contained |
+| Tiered CLI action policy | `src/cli/yen.zig` policy block + `src/cli/help.zig` filter | MEDIUM | Fails closed on block-shape drift |
+| Extra resource provenance URLs | `src/extra/vim.zig`, `src/extra/bash.zig` | LOW | [SAFE] |
+
+### App Changes to Upstream Files
+
+These changes are in the app's own copies of upstream files under `yen-app/inherited/macos/`, so no script applies them.
+`scripts/rebuild/35-inherited-bump.ts` reports each copy whose upstream file changed, moved or went away, and fails until the change has a disposition.
+On that report, read the upstream change and keep the YEN change below.
+
+| Change | Place | Risk | Retire or watch condition |
+|--------|-------|------|---------------------------|
 | Split-focus hit testing | `SurfaceView_AppKit.localEventLeftMouseDown()` + `SplitFocusClickHitTesting` | MEDIUM | Upstream adopted the coordinate conversion; retire when it accepts descendant hits (`isDescendant(of:)`) |
 | Clipboard image bridge + paste routing | `NSPasteboard+Extension.swift` + `performKeyEquivalent(with:)` | MEDIUM | Images go to a private pruned temp root; `Cmd + V` routes through the resolved menu action |
 | Surface route env | `SurfaceConfiguration` init block | MEDIUM | Stamps `YEN_SURFACE_ID` for notification routing |
@@ -105,9 +115,6 @@ Retire a patch with the checklist in `.agents/skills/update-yen/references/vendo
 | Horizontal titlebar tabs | Native tab accessory in `TerminalWindow.swift` and track geometry in `TitlebarTabsTahoeTerminalWindow.swift` | MEDIUM | On an AppKit update, verify selection, close and drag after resizing; the pane count and the Command reveal live in the tab accessory and find the engine's shortcut label as its only text field, so check both after an engine update. The accessory also relies on AppKit's private tab layout: the `_titleContainerView` and `_closeButton` identifiers, a tab stack that keeps a hidden view's slot (so the close button is detached by visibility priority), and a tab label drawn from `NSWindowTab.attributedTitle`; `WorkspaceTabPillTests` fails when any of these moves |
 | Native fullscreen transition guard | `Fullscreen.swift`, `TerminalController`, `BaseTerminalController` delegates | MEDIUM | Also refuses `resizeWindow` while `window.yenIsEffectivelyFullscreen`; `NativeFullscreenTransitionTests` |
 | MenuShortcutKey test access | `modifiersRawValue` in `Ghostty.MenuShortcutManager.swift` | LOW | Test-only; retire when upstream widens access |
-| Tiered CLI action policy | `src/cli/yen.zig` policy block + `src/cli/help.zig` filter | MEDIUM | Fails closed on block-shape drift |
-| Extra resource provenance URLs | `src/extra/vim.zig`, `src/extra/bash.zig` | LOW | [SAFE] |
-| Transient file exclusions | `find` sweeps in `apply-overlays.sh` | LOW | [SAFE] Skips `.!*` and `._*` |
 | `INFOPLIST_PREPROCESS` | pbxproj key | LOW | [SAFE] |
 | Sparkle runtime floor | `XCRemoteSwiftPackageReference "Sparkle"`, parsed by `scripts/lib/sparkle-runtime-floor.sh` | LOW | Assertion only; fails closed below `SPARKLE_RUNTIME_FLOOR` |
 | AppDelegate method parity | non-`AppDelegate` `appDelegate.method()` call sites | LOW | Fails if the method left `AppDelegate*.swift` |
@@ -121,9 +128,7 @@ Overlays call these upstream interfaces directly; a signature change breaks the 
 | `appDelegate.yen.reloadConfig()` | `SettingsController.swift` | `Ghostty.App.reloadConfig(soft:)` changes |
 | `surfaceModel?.sendKeyEvent()`, `YEN.Input.KeyEvent` | `AppDelegate+FileBrowser.swift` | The `KeyEvent` struct or `SurfaceView` model API changes |
 | `MainMenu.xib` outlets | `MainMenu.xib` overlay | Upstream adds `@IBOutlet` menu items |
-| `showOnboardingIfNeeded()` injection | `apply-overlays.sh` → `AppDelegate.swift` | `applicationDidFinishLaunching` or its `setupMenuImages()` chain moves |
 | Window border hooks | `TerminalView.swift`, `TerminalViewBackgroundRuntime.swift` | Terminal view layering, window ownership, or key/fullscreen notification flow changes |
-| Structural helpers | `scripts/lib/{apple-script-action-policy,native-fullscreen-helper,remove-wrapper-sendable,rewrite-pbxproj-membership-exclusions}.py` | An accepted source shape changes; each helper must fail closed, never skip |
 
 ### Swift Overlay Features vs Upstream
 
@@ -132,7 +137,7 @@ Upstream's only border behavior is per-surface `bell-features = border`, so the 
 
 | Feature | Upstream | Watch |
 |---------|----------|-------|
-| Settings | `ConfigurationErrors` only | `apply-overlays.sh` rewrites the synchronized Xcode member list and emits the `YEN.ConfigTypes.swift` and `YENPackageMeta.swift` aliases DockTilePlugin needs |
+| Settings | `ConfigurationErrors` only | The host project compiles each Settings source from the overlays; a new file needs no project edit |
 | Command Palette | base palette | Whole-file `CommandPalette.swift` must keep symbols upstream tests reference (`CommandOptionMatch`, `filteredAndSorted`, `String.matchedIndices`) even though YEN never renders them; dropping them breaks only the test target |
 | About window | upstream window | Overridden UI |
 
@@ -272,7 +277,7 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 
 - **Targets.** YEN is macOS-only; upstream deleted the iOS target.
   DockTilePlugin is the only embedded target; a new upstream target needs signing in `finalize-build.sh`.
-- **Anchor discipline.** Keep `apply-overlays.sh` on canonical upstream anchor shapes; never add compatibility branches for older shapes.
+- **Anchor discipline.** Keep each payload in `scripts/lib/engine-prep/patches/` on the canonical upstream shape; never add compatibility branches for older shapes.
 - **Whole-file overlays.** They are the most fragile overlays.
   The pairs tripwire catches upstream edits; port drift from the forge compare range, never from a local diff.
 - **Build path.** `build-release.sh` owns `YENKit.xcframework` recreation and the Zig/Xcode workarounds.
@@ -286,7 +291,6 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 - **Disposable guest.** The rebuild's reference and candidate runs launch the app under test in a Lima macOS guest with no host folder mounted, because a shared Mac does not isolate the keychain item, system privacy grants, the clipboard or ssh configuration ([16-rebuild.md](16-rebuild.md#state-isolation)).
   The guest's generated password stays inside the guest: only the guest-side commands of `18-guest-setup.ts` read it, and no command prints it, copies it to the host or logs it ([16-rebuild.md](16-rebuild.md#log-in-without-a-person)).
   A committed guest record holds no host name, user name, home path, address or password, and its generator refuses one that does ([16-rebuild.md](16-rebuild.md#reference-runs-in-the-guest)).
-- **pbxproj exception sets.** Branding renames `Ghostty*` paths in exception sets while files keep the `Ghostty` prefix; `apply-overlays.sh` restores them and needs new patterns when upstream adds files.
 - **Shell integration resources.** Bundled scripts read `YEN_RESOURCES_DIR` only and fail closed without it; never restore `GHOSTTY_RESOURCES_DIR`.
   Judge branding from the built `Contents/Resources/yen/shell-integration/`, not the gitignored source.
 - **Ghostty updates.** The vendor check compares the pinned commit with upstream `main`.
@@ -295,7 +299,7 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
   Command palette border actions do not switch scope.
 - **Theme discovery.** Runtime themes come from `~/.config/yen/themes` and bundled `Resources/yen/themes`, which holds the whole upstream collection ([02-design-system.md](02-design-system.md) → Bundling); never restore migration from `~/.yen/themes`.
 - **Stale verifier.** When a check fails after a bump, confirm the checked symbol did not just move in a YEN refactor before blaming upstream.
-- **zmx builds against the vendored engine.** `scripts/48-vendor-zmx.sh` points zmx's engine dependency at a clone of `yen-terminal/ghostty`, records the engine commit plus a digest of the tracked YEN inputs that shape engine Zig sources (Zig overlays, engine-source patch blocks, the branding phases) as `build_input_id`, and builds stripped from one fixed path so the output pin reproduces; an engine bump rebuilds zmx and re-records the pin.
+- **zmx builds against the vendored engine.** `scripts/48-vendor-zmx.sh` points zmx's engine dependency at a clone of `yen-terminal/ghostty`, records the engine commit plus a digest of the tracked YEN inputs that shape the engine sources (`prepare-engine.sh`, `scripts/lib/engine-prep/`, the Zig overlays and the recipe itself) as `build_input_id`, and builds stripped from one fixed path so the output pin reproduces; an engine bump rebuilds zmx and re-records the pin.
   The script also patches zmx to record each session's pty path in `<UUID>.tty` (password detection) and to send soft-wrapped rows unwrapped in its attach snapshot, so a new pane can reflow early output; `tests/164-zmx-snapshot-unwrap.test.ts` runs the vendored binary and fails if a zmx bump undoes the second.
   zmx v1.0.1 freed the caller-owned socket path with the daemon's post-fork C allocator, so every session daemon aborted with SIGABRT at shutdown; upstream f5d604e (#316) fixed it in v1.0.2.
   `tests/181-zmx-daemon-shutdown.test.ts` ends real sessions of the vendored binary and fails unless every daemon exits 0.
@@ -321,9 +325,9 @@ Contracts the receipts do not cover by themselves:
 | `10-update-ghostty.sh` | Runs `04-verify-branding.sh` before the baseline write, aborts if the verifier is missing, and restores `ghostty.backup` on failure. The `[3a/5]` structural diff runs only on a freshly downloaded tree | `tests/119` |
 | `03-verify-components.sh` | Check 10 runs the process and gate guardrail suites (`tests/46`, `47`, `119`, `120`, `123`, `124`, `127`, `145`), so they execute on a release path | Check 10 itself |
 | `40-vendor-parity-snapshot.sh` | Captures the real exit status and requires the Summary banner plus one header per manifest vendor | `tests/119` |
-| `build.zig` drift | Hard fail after `scripts/lib/normalize-overlay-buildzig.py` reverses only the documented YEN customizations (`YENCustomResources`, `// YEN:` comments, branded `libyen-vt` / `include/yen` / `<yen/vt.h>` literals); bypass `YEN_VENDOR_SKIP_BUILDZIG_DRIFT=1` | `tests/45`, `tests/152` |
+| `build.zig` drift | Hard fail after `scripts/lib/normalize-overlay-buildzig.py` reverses only the documented YEN customizations (`// YEN:` comments, branded `libyen-vt` / `include/yen` / `<yen/vt.h>` literals); bypass `YEN_VENDOR_SKIP_BUILDZIG_DRIFT=1` | `tests/45`, `tests/152` |
 | Overlay pairs tripwire | `.overlay-upstream-pairs.txt` is generated from a pristine upstream tarball, never from `yen-terminal/ghostty/`. A renamed overlay names its upstream path in a third field. `overlay_pairs_check` (`scripts/lib/overlay-upstream-pairs.sh`) walks it. A missing path is not waivable; a changed hash is, with `YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1` after review. Every overlay recorded as replacing an upstream file needs a row | `tests/45`, `tests/200` |
-| `patch_file` | Fails on a missing target; `--optional` is the only opt-out. `verify_overlay_patch_targets` (`scripts/lib/overlay-patch-preflight.sh`) checks every target in `scripts/lib/overlay-patch-targets.txt` before any patch applies and reports all missing ones in one run | `tests/45` |
+| `scripts/lib/engine-prep/patch-plan.py` | Each edit must match exactly the number of places its plan entry gives, or already hold its end state in all of them. A missing target, a moved anchor and a half-patched file are reported together in one run, and then no file is written | `tests/475` |
 | `scripts/lib/ghostty-paths.sh` | Declares every upstream path the branding gate guards, literal or indirect; an empty manifest returns non-zero | `tests/123` |
 | arm64-only binaries | `assert_arm64_only_binary` requires `lipo -archs` to print exactly `arm64`, before any baseline write and for every required bundled binary in `05` and `12`; `file \| grep arm64` passes a fat binary. `05` also runs `verify_bundle_arm64_only` over every Mach-O file in the bundle, with Sparkle's universal files exempt ([Bundled Binary Inventory](#bundled-binary-inventory-resourcesbin)) | `tests/123`, `tests/162` |
 | `14-vendor.sh` | UNKNOWN upstream status is its own non-zero outcome; override `YEN_VENDOR_ALLOW_UNKNOWN_STATUS=1` | `tests/119` |
@@ -336,7 +340,7 @@ Contracts the receipts do not cover by themselves:
 | `scripts/lib/bundle-required-resources.sh` | `05` fails when a path in `bundle-required-resources.txt` is missing or a listed folder holds fewer files than its minimum, and on an empty or malformed list | `tests/218` |
 | `scripts/lib/third-party-notices.sh` | Fails when it finds no vendor baseline or no tracked notice, and when a notice is missing, empty or altered in the bundle | `tests/171` |
 | Appcast | `sparkle:edSignature` is verified against the DMG; a missing `Sparkle.framework` fails | `tests/123` |
-| `apply-overlays.sh` | Prints `Overlays applied (N patched, M idempotent skips)` from one tally; `build-release.sh` fails if the line is absent | `tests/45` |
+| `prepare-engine.sh` | Ends with `Engine patches: N applied, M already in place` and `Engine prepared`; `build-release.sh` fails if either line is absent | `tests/475`, `tests/123` |
 | Source-built no-op | `vendor-binary.sh` prints `Output digest revalidated against baseline pin` before `Already current` | `tests/119` |
 | `verify-audit-layers.sh` | Requires the audit log and one finding per required layer | `tests/119`, `tests/120` |
 | `eval-phase.sh` | `begin` opens a run; `summary` counts only that run; JSONL uses `json_escape` | `tests/119` |

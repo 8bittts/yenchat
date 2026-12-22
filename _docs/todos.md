@@ -91,7 +91,7 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
   Delete `NSApplicationActivationCompat.swift` once its last 2 Dictation callers call `NSApp.activate()`.
 - [ ] **Remove the code below the macOS 27 floor from the inherited host.** The Ventura titlebar window style, `Backport.swift` and the other paths below the floor under `yen-app/inherited/`, with the overlay casts that exist only for them.
   Then remove the `#if os(macOS)` wrapper from the 52 overlay files that still carry one.
-- [ ] **Vendor `zmx` once.** The patch plan changed with the browser patches and the session patch, so vendor `zmx` again from the merged tree after the last engine input change and renew its build input id.
+- [ ] **Vendor `zmx` once.** The browser and session patches and the one-step preparation changed its input id, so vendor `zmx` again from the merged tree after the last engine input change and renew its build input id.
 - [ ] **Rows, documentation and public pages.** Apply the [matrix ruling](#acceptance-matrix--prove-what-2000-ships) to each affected row.
   [04-security.md](04-security.md), [12-commands.md](12-commands.md), [13-desktop-features.md](13-desktop-features.md), `AGENTS.md`, the manual and `public/llms.txt` still describe the browser preview, `yen web` and the removed tools; align them in one pass and keep the public pages on the rebuild branch until the release.
   Set `LEGAL_LAST_UPDATED` when the privacy change ships.
@@ -123,7 +123,7 @@ On the rebuild branch, in code that no running app has shown yet: the Dictation 
 #### Pipeline retirement — one build path before the candidate is built
 
 This work makes YEN worse if the signed build comes from another path than the tested one, if a rewritten engine step changes the engine library, or if a gate keeps passing on files that are no longer shipped.
-Every deletion lands before the commit of the next candidate, because the host inputs digest covers `scripts/lib/` and `yen-terminal/overlays/`, and the `zmx` input id hashes the patch plan and 5 pipeline scripts.
+Every deletion lands before the commit of the next candidate, because the host inputs digest covers `scripts/lib/` and `yen-terminal/overlays/`, and the `zmx` input id hashes `yen-terminal/prepare-engine.sh`, `scripts/lib/engine-prep/` and the Zig overlays.
 Compile only with `54-tracked-build.ts`, and add no row to `retired-paths.tsv`.
 On the rebuild branch: the inherited copies under `yen-app/inherited/` are the source and the patch lock is gone; the release scripts build `yen-app` through `scripts/lib/host-app.sh`; `finalize-build.sh --app --commit` signs an admitted candidate in place; and `02-sync-versions.sh` carries `public/stable/version.json` into the host.
 After a merge that adds or deletes a host Swift file, run `55-tracked-order.ts`, `53-tracked-host.ts --write` and `48-two-pipelines.ts`, then each with `--check`.
@@ -134,10 +134,7 @@ After a merge that adds or deletes a host Swift file, run `55-tracked-order.ts`,
 - [ ] **Carry the dSYMs in the pack.** `86 --pack` adds a second archive and a `symbols_sha256` line, and `03-sign` verifies it before use.
 - [ ] **Set the version at the candidate cut.** Bump `public/stable/version.json` to `2.000` in the shape the `/update-yen` build reference gives, run `02-sync-versions.sh`, and add the `2.000` entry to `lib/release-notes/release-notes-copy.ts` in the same change, because `tests/121` requires an entry for the current version.
 - [ ] **The gates read the host.** `03`, `04`, `05`, `13`, `42`, native test discovery, the verify copy script and `verify-audit-layers.sh` inspect the host's sources and bundle, each with a control that fails when its input is removed.
-- [ ] **One engine and `zmx` step.** Delete every step, patch, pair and helper that changes only `ghostty/macos`; rename what is left to `yen-terminal/prepare-engine.sh` and `scripts/lib/engine-prep/`; define the `zmx` id over the engine inputs only.
-  Prove that the engine sources did not change with a `diff -r` of two prepared mirrors outside `macos/`, with a file count above 0.
-  Narrow the bundle view from all of `scripts/lib` to the files the resource driver reads.
-- [ ] **Records, tests and documents.** Delete the two-pipeline records (`46`, `47`, `48`, the duty files, `tests/213`, `222`, `223`), regenerate the records that cite pipeline lines, split `tests/45` into its engine part, and rewrite the build sections of [05-infrastructure.md](05-infrastructure.md), [16-rebuild.md](16-rebuild.md), `AGENTS.md` and the `/update-yen` procedure, which still name the `zig-out` app.
+- [ ] **Records, tests and documents.** Delete the two-pipeline records (`46`, `47`, `48`, the duty files, `tests/213`, `222`, `223`), regenerate the records that cite pipeline lines, and rewrite the build sections of [05-infrastructure.md](05-infrastructure.md), [16-rebuild.md](16-rebuild.md), `AGENTS.md` and the `/update-yen` procedure, which still name the `zig-out` app.
   Search the tree for each retired identifier and require zero references.
 - [ ] **Exit.** A clean-root build through `build-release.sh --build-only` gives the host app with the HEAD commit, and every gate prints a passing receipt on it.
 
@@ -420,6 +417,13 @@ Verify them in a running signed copy before closing their [baseline rows](../reb
 
 ---
 ## POSSIBLE LATER
+
+### Inherited copies at an engine bump
+
+Build this after `2.000` ships and before the first engine bump.
+
+- [ ] **Merge each inherited copy three ways.** `53-tracked-host.ts --write --to <revision>` builds the new copy from the current copy, the branded old upstream file and the branded new upstream file, with the brand rules of `yen-terminal/prepare-engine.sh`.
+  A conflict stops the run and names the file, and `35-inherited-bump.ts` still asks for a disposition of each change.
 
 A change here is not active work, has no checkbox and holds no phase of the rebuild.
 The operator moves it to ACTIVE or removes it.
