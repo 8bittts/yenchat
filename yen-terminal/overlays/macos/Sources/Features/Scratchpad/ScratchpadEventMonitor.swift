@@ -52,12 +52,10 @@ extension ScratchpadController {
     }
 
     func handleScratchpadCommandKey(_ event: NSEvent, in panel: NSPanel) -> Bool {
-        guard let textView else { return false }
-        let scratchpadHasFocus = Self.shouldHandleCommandKey(
-            panelFirstResponderIsTextView: panel.firstResponder === textView,
-            windowFirstResponderIsTextView: textView.window?.firstResponder === textView
-        )
-        guard scratchpadHasFocus else { return false }
+        guard let textView, Self.shouldHandleCommandKey(
+            eventWindowIsPanel: event.window === panel,
+            editorIsFirstResponder: panel.firstResponder === textView
+        ) else { return false }
 
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         guard modifiers == [.command] else { return false }
@@ -81,15 +79,10 @@ extension ScratchpadController {
         }
     }
 
-    nonisolated static func shouldHandleCommandKey(
-        panelFirstResponderIsTextView: Bool,
-        windowFirstResponderIsTextView: Bool
-    ) -> Bool {
-        panelFirstResponderIsTextView || windowFirstResponderIsTextView
-    }
-
-    nonisolated static func shouldCloseForClick(panelFrame: NSRect, screenPoint: NSPoint) -> Bool {
-        !panelFrame.contains(screenPoint)
+    /// The panel keeps its first responder while another window, such as
+    /// Settings, is key, so the key must also be the panel's own.
+    nonisolated static func shouldHandleCommandKey(eventWindowIsPanel: Bool, editorIsFirstResponder: Bool) -> Bool {
+        eventWindowIsPanel && editorIsFirstResponder
     }
 
     nonisolated static func shouldCloseForMouseDown(
@@ -99,7 +92,7 @@ extension ScratchpadController {
     ) -> Bool {
         switch eventType {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-            return shouldCloseForClick(panelFrame: panelFrame, screenPoint: screenPoint)
+            return !panelFrame.contains(screenPoint)
         default:
             return false
         }

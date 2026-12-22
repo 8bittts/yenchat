@@ -109,22 +109,10 @@ struct ScratchpadControllerTests {
         #expect(controller.windowObservers.isEmpty)
     }
 
-    @Test func shouldHandleCommandKeyWhenPanelHasTextViewResponder() {
-        let shouldHandle = ScratchpadController.shouldHandleCommandKey(
-            panelFirstResponderIsTextView: true,
-            windowFirstResponderIsTextView: false
-        )
-
-        #expect(shouldHandle)
-    }
-
-    @Test func shouldHandleCommandKeyWhenWindowHasTextViewResponder() {
-        let shouldHandle = ScratchpadController.shouldHandleCommandKey(
-            panelFirstResponderIsTextView: false,
-            windowFirstResponderIsTextView: true
-        )
-
-        #expect(shouldHandle)
+    @Test func commandKeysBelongToTheFocusedEditorOfTheKeyPanel() {
+        #expect(ScratchpadController.shouldHandleCommandKey(eventWindowIsPanel: true, editorIsFirstResponder: true))
+        #expect(!ScratchpadController.shouldHandleCommandKey(eventWindowIsPanel: true, editorIsFirstResponder: false))
+        #expect(!ScratchpadController.shouldHandleCommandKey(eventWindowIsPanel: false, editorIsFirstResponder: true))
     }
 
     @Test func escapeGoesToAFieldEditorInAnotherWindowFirst() {
@@ -150,17 +138,9 @@ struct ScratchpadControllerTests {
         ))
     }
 
-    @Test func shouldIgnoreCommandKeyWhenScratchpadIsNotResponder() {
-        let shouldHandle = ScratchpadController.shouldHandleCommandKey(
-            panelFirstResponderIsTextView: false,
-            windowFirstResponderIsTextView: false
-        )
-
-        #expect(!shouldHandle)
-    }
-
     @Test func clickInsideScratchpadDoesNotRequestClose() {
-        let shouldClose = ScratchpadController.shouldCloseForClick(
+        let shouldClose = ScratchpadController.shouldCloseForMouseDown(
+            eventType: .leftMouseDown,
             panelFrame: NSRect(x: 100, y: 100, width: 360, height: 480),
             screenPoint: NSPoint(x: 180, y: 220)
         )
