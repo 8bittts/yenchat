@@ -269,8 +269,8 @@ function ClipboardSection() {
 								Right-click in a terminal
 							</td>
 							<td className="align-top py-2 pr-4 text-left">
-								Native macOS context menu with Copy / Paste / Paste as Plain
-								Text / Paste from Selection.
+								Opens a native macOS menu with Copy, Paste, Split Right, Split
+								Down, Close Pane, and Rename Tab.
 							</td>
 						</tr>
 					</tbody>
