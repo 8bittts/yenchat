@@ -887,15 +887,15 @@ final class SettingsController: PermissionRefreshing {
             } catch {
                 refreshLoginItemStatus(afterWrite: true)
                 YEN.logger.error("SettingsController: Launch at login failed: \(error)")
-                showStatus("Launch at Login failed: \(error.localizedDescription)", severity: .error, duration: 4)
+                showStatus("Open YEN at Login failed: \(error.localizedDescription)", severity: .error, duration: 4)
                 return
             }
             refreshLoginItemStatus(afterWrite: true)
 
             if newValue && launchAtLoginNeedsApproval {
-                showStatus("Approve Launch at Login in System Settings", severity: .warning, duration: 4)
+                showStatus("Open YEN at Login needs approval in System Settings", severity: .warning, duration: 4)
             } else if !newValue && launchAtLogin {
-                showStatus("Launch at Login still active in System Settings", severity: .warning, duration: 4)
+                showStatus("Open YEN at Login is still active in System Settings", severity: .warning, duration: 4)
             }
         }
     }

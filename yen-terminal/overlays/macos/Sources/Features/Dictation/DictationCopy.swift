@@ -6,7 +6,7 @@ enum DictationCopy {
 
     static let enabledSummary = "Speech-to-Text is enabled"
     static let blockedSummary = "Speech-to-Text is blocked"
-    static let launchAtLoginPendingSummary = "Launch at Login is pending approval"
+    static let launchAtLoginPendingSummary = "Open YEN at Login is pending approval"
 
     static let enabledDetail = "Hold \(fixedHotkey) to dictate (fixed)"
     static let localRecognizerUnavailableDetail = "Blocked: Dictation is not available on this Mac for your language"
@@ -41,17 +41,17 @@ enum DictationCopy {
 
     static func enabledToolTip(launchNeedsApproval: Bool) -> String {
         launchNeedsApproval
-            ? "YEN — Launch at Login pending approval in System Settings"
+            ? "YEN — Open YEN at Login pending approval in System Settings"
             : "YEN — \(fixedHotkey) to dictate"
     }
 
     static func blockedPermissionsToolTip(names: String, launchNeedsApproval: Bool) -> String {
-        let suffix = launchNeedsApproval ? "; Launch at Login pending approval" : ""
+        let suffix = launchNeedsApproval ? "; Open YEN at Login pending approval" : ""
         return "YEN — Dictation blocked (\(names)\(suffix))"
     }
 
     static func blockedLocalServiceToolTip(detail: String, launchNeedsApproval: Bool) -> String {
-        let suffix = launchNeedsApproval ? "; Launch at Login pending approval" : ""
+        let suffix = launchNeedsApproval ? "; Open YEN at Login pending approval" : ""
         return "YEN — Dictation blocked (\(detail)\(suffix))"
     }
 }

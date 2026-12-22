@@ -90,7 +90,7 @@ VoiceOver sees one updating `Dictation` element.
 A generation counter stops a late fade-out from hiding a new session.
 Startup and local-speech failures never show the overlay; recovery lives in the menu, the recovery toast and notifications.
 
-The menu bar item blinks `record.circle` while recording (not a microphone, which macOS already shows) and is a template `waveform` when idle under Launch at Login.
+The menu bar item blinks `record.circle` while recording (not a microphone, which macOS already shows) and is a template `waveform` when idle with Open YEN at Login on.
 Its menu shows the state (`enabled`, `blocked`, pending login approval), the fixed shortcut, Turn Off Dictation, and recovery actions for each permission, sound input, the language, and the local speech service.
 
 ## Permissions
@@ -150,6 +150,6 @@ Run it from Terminal.app or iTerm2 with `/Applications/YEN.app` quit, because tw
 | Option + Space does nothing | Turn on Settings > Dictation > Dictation, grant each permission that its rows show as missing, and look for a conflict in Settings > Shortcuts; with Open YEN at Login on, the menu bar item also names what blocks Dictation |
 | No microphone or speech prompt, or YEN missing from the list | Use Grant to trigger the native prompt; in a release build verify entitlements with `codesign -d --entitlements -` |
 | Dictation shows a local speech warning | Follow the detail under Settings > Dictation > Permissions; the status refreshes when the pane opens and when YEN becomes active |
-| Launch at Login stays pending | Approve YEN in System Settings > General > Login Items |
+| Open YEN at Login stays pending | Approve YEN in System Settings > General > Login Items |
 | Says Dictation is not available on this Mac | No on-device model serves the language; choose a supported language in System Settings > General > Language & Region; the next Option + Space checks again, as does Re-check Local Speech Service in the menu bar item, which shows only with Open YEN at Login on |
 | Bell rings while holding the key | The hotkey is not running, so the key reaches the pane: grant Accessibility under Settings > Dictation > Permissions |
