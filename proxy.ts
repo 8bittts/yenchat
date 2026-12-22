@@ -97,18 +97,6 @@ function continueWithCSP(
 	return response;
 }
 
-function getRequestHost(request: NextRequest): {
-	hasConflict: boolean;
-	host: string;
-} {
-	return resolveRequestHostSignals({
-		nextUrlHost: request.nextUrl.host,
-		requestUrl: request.url,
-		hostHeader: request.headers.get("host"),
-		forwardedHostHeader: request.headers.get("x-forwarded-host"),
-	});
-}
-
 function shouldBypassSecurityHeaders(pathname: string): boolean {
 	if (HEADER_BYPASS_EXACT.has(pathname)) {
 		return true;
@@ -181,7 +169,12 @@ function routeBlogHost(request: NextRequest): NextResponse | null {
 }
 
 export function proxy(request: NextRequest) {
-	const { hasConflict, host } = getRequestHost(request);
+	const { hasConflict, host } = resolveRequestHostSignals({
+		nextUrlHost: request.nextUrl.host,
+		requestUrl: request.url,
+		hostHeader: request.headers.get("host"),
+		forwardedHostHeader: request.headers.get("x-forwarded-host"),
+	});
 	const pathname = request.nextUrl.pathname;
 
 	if (hasConflict) {

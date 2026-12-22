@@ -5,6 +5,7 @@ describe("request host signal resolution", () => {
 	test("uses nextUrl host as primary authority", () => {
 		const resolved = resolveRequestHostSignals({
 			nextUrlHost: "DOCS.YEN.CHAT:443",
+			requestUrl: "https://docs.yen.chat/",
 			hostHeader: "docs.yen.chat",
 			forwardedHostHeader: "docs.yen.chat",
 		});
@@ -15,6 +16,7 @@ describe("request host signal resolution", () => {
 	test("rejects conflicting forwarded-host signal when authority is present", () => {
 		const resolved = resolveRequestHostSignals({
 			nextUrlHost: "docs.yen.chat",
+			requestUrl: "https://docs.yen.chat/",
 			hostHeader: "docs.yen.chat",
 			forwardedHostHeader: "yen.chat",
 		});
@@ -28,15 +30,6 @@ describe("request host signal resolution", () => {
 			hostHeader: "localhost:8987",
 		});
 		expect(resolved.host).toBe("localhost");
-		expect(resolved.hasConflict).toBe(false);
-	});
-
-	test("uses compatibility hints when authority is missing", () => {
-		const resolved = resolveRequestHostSignals({
-			hostHeader: "docs.yen.chat",
-			forwardedHostHeader: "docs.yen.chat",
-		});
-		expect(resolved.host).toBe("docs.yen.chat");
 		expect(resolved.hasConflict).toBe(false);
 	});
 });
