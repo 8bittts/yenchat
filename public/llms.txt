@@ -197,7 +197,6 @@ Configuration commands:
 Advanced commands:
 - yen +show-face — Show which font renders a codepoint
 - yen +ssh-cache — Manage SSH terminfo cache
-- yen +new-window — Open new window via IPC
 
 ## Technical Stack
 YEN is a GPU-accelerated terminal built on Ghostty with Zig, Metal, and Swift.
