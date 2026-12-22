@@ -184,7 +184,6 @@ Build this after `2.000` ships, because it changes the zmx binary and its input 
 Each one changes a build input, so build them after `2.000` ships.
 
 - **Remove `updateOverlayIsVisible`** from `BaseTerminalController.swift`: 3 lines set it and none reads it.
-- **Correct the check commands** in the READMEs of `yen-pdfthumb`, `yen-svgthumb` and `yen-vidthumb`: after `cd yen-<name>thumb`, `./scripts/…` names no file.
 
 ### Direct `libghostty-vt` backend
 

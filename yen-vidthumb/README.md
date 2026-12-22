@@ -23,7 +23,7 @@ cd yen-vidthumb
 ## Evaluate
 
 ```bash
-./scripts/38-eval-vidthumb.sh
+../scripts/38-eval-vidthumb.sh
 ```
 
 There is no reference renderer, so the eval is

@@ -20,7 +20,7 @@ cd yen-svgthumb
 ## Evaluate
 
 ```bash
-./scripts/30-eval-svgthumb.sh
+../scripts/30-eval-svgthumb.sh
 ```
 
 The eval is self-validating; there is no reference renderer.
@@ -37,7 +37,7 @@ A fixture missing from the manifest fails the eval.
 ## Soak (latency + memory)
 
 ```bash
-./scripts/31-soak-svgthumb.sh
+../scripts/31-soak-svgthumb.sh
 ```
 
 Soak outputs:

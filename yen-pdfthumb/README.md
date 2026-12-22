@@ -22,7 +22,7 @@ cd yen-pdfthumb
 ## Evaluate
 
 ```bash
-./scripts/36-eval-pdfthumb.sh
+../scripts/36-eval-pdfthumb.sh
 ```
 
 There is no reference renderer, so the eval is
