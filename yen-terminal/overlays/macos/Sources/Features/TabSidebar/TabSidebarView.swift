@@ -311,10 +311,15 @@ enum TabSidebarRenameInteraction: Equatable {
 		}
 	}
 
-	/// The window to make key before a tab's title is edited.
+	/// The window to make key before a tab's title is edited. A docked rail
+	/// edits the row in place, and each tab has its own rail, so the selected
+	/// tab stays in front: a switch would leave the field in a hidden rail.
 	@MainActor
 	static func window(renaming tab: NSWindow?, style: TabSidebarStyle) -> NSWindow? {
-		tab
+		switch resolve(for: style) {
+		case .sidebarInline: tab?.tabGroup?.selectedWindow ?? tab
+		case .nativeWindow: tab
+		}
 	}
 }
 
@@ -577,32 +582,18 @@ private struct TabSidebarRow: View {
 	}
 
 	private func beginRenameInteraction() {
-		guard controller != nil else { return }
+		guard let controller else { return }
 		TabSidebarRenameInteraction.window(renaming: tab.window, style: style)?.makeKeyAndOrderFront(nil)
 		switch TabSidebarRenameInteraction.resolve(for: style) {
 		case .sidebarInline:
-			beginInlineRename()
+			let startingTitle = controller.titleOverride ?? tab.title
+			draftTitle = startingTitle
+			initialDraftTitle = startingTitle
+			isEditingTitle = true
 		case .nativeWindow:
-			beginNativeWindowRename()
-		}
-	}
-
-	private func beginInlineRename() {
-		guard let controller else {
-			return
-		}
-		let startingTitle = controller.titleOverride ?? tab.title
-		draftTitle = startingTitle
-		initialDraftTitle = startingTitle
-		isEditingTitle = true
-	}
-
-	private func beginNativeWindowRename() {
-		guard let controller else {
-			return
-		}
-		DispatchQueue.main.async {
-			controller.changeTabTitle(self.tab.window as Any)
+			DispatchQueue.main.async {
+				controller.changeTabTitle(self)
+			}
 		}
 	}
 

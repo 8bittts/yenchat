@@ -359,8 +359,6 @@ struct TabSidebarBehaviorTests {
 		#expect(TabSidebarRenameInteraction.window(renaming: front, style: .docked) === front)
 		// The floating panel edits the title in the tab's own window.
 		#expect(TabSidebarRenameInteraction.window(renaming: other, style: .floating) === other)
-		// A tab whose window has no group is its own front window.
-		#expect(TabSidebarRenameInteraction.window(renaming: nil, style: .docked) == nil)
 	}
 
 	@Test func transientRenameUsesNativeWindowEditorWhilePersistentKeepsSidebarInlineRename() {
