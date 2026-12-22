@@ -138,7 +138,7 @@ The candidate is the build that the guest runs judge before a release.
 | `88` | The committed records of `86` and `87`, which must name the same bundle, offline | None |
 
 A record is evidence only for the host inputs it names, so an edit of the host makes each candidate record stale until the next candidate is built.
-The `sha256` field of `public/stable/version.json` is the one exception: packaging writes it after the build.
+The `sha256` and `releaseDate` fields of `public/stable/version.json` are the one exception: packaging writes them after the build.
 
 #### From a commit to a candidate ready for signing
 
