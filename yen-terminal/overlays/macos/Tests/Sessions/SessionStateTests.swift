@@ -58,8 +58,8 @@ struct SessionStateTests {
         #expect(PaneSessionState.of(paneID: live) == .live)
         #expect(PaneSessionState.of(paneID: ephemeral) == .local)
         #expect(PaneSessionState.of(paneID: remote) == .remote(studio))
-        #expect(TabSessionState.of(paneIDs: [live, remote]) == .remote(hosts: ["Studio"]))
-        #expect(TabSessionState.of(paneIDs: [live, ephemeral]) == nil)
+        #expect(TabSessionState.of([live, remote].map { .of(paneID: $0) }) == .remote(hosts: ["Studio"]))
+        #expect(TabSessionState.of([live, ephemeral].map { .of(paneID: $0) }) == nil)
 
         // Created again as an ordinary pane, the same UUID is no longer live.
         var again = YEN.SurfaceConfiguration()

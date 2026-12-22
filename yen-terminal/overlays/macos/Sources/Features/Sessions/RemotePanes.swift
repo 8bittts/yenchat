@@ -119,7 +119,7 @@ enum RemotePanes {
 
     /// Register `identity` for the next pane created with the returned token
     /// in `markerEnvironmentKey`. The token is random and works once.
-    nonisolated static func marker(for identity: RemotePaneIdentity) -> String? {
+    nonisolated static func marker(for identity: RemotePaneIdentity) -> String {
         let token = UUID().uuidString + UUID().uuidString
         registry.withLock { $0.pendingOpen[token] = identity }
         return token
@@ -401,7 +401,7 @@ enum RemotePanes {
             guard let yen = AppDelegate.shared?.yen else { return .failed }
             createTab = { TerminalController.newTab(yen, from: window, withBaseConfig: $0) != nil }
         }
-        guard let marker = marker(for: identity) else { return .failed }
+        let marker = Self.marker(for: identity)
         var config = YEN.SurfaceConfiguration()
         config.environmentVariables[markerEnvironmentKey] = marker
         let opened = createTab(config)

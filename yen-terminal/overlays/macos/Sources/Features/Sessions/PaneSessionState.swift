@@ -30,13 +30,9 @@ enum PaneSessionState: Equatable, Sendable {
     /// A remote pane whose client waits to reconnect to the other Mac.
     case reconnecting(RemotePaneIdentity)
 
-    nonisolated static func of(paneID: UUID) -> PaneSessionState {
-        of(paneID: paneID, report: nil)
-    }
-
     /// `report` is the pane's published progress report; only a remote pane
     /// reads it, and only the CLI's mark means reconnecting.
-    nonisolated static func of(paneID: UUID, report: YEN.Action.ProgressReport?) -> PaneSessionState {
+    nonisolated static func of(paneID: UUID, report: YEN.Action.ProgressReport? = nil) -> PaneSessionState {
         if let identity = RemotePanes.identity(for: paneID) {
             return RemotePanes.isReconnectReport(report) ? .reconnecting(identity) : .remote(identity)
         }
@@ -93,10 +89,6 @@ enum TabSessionState: Equatable, Sendable {
         if !hosts.isEmpty { return .remote(hosts: hosts) }
         if !panes.isEmpty, panes.allSatisfy({ $0 == .live }) { return .live }
         return nil
-    }
-
-    nonisolated static func of(paneIDs: [UUID]) -> TabSessionState? {
-        of(paneIDs.map(PaneSessionState.of(paneID:)))
     }
 
     @MainActor
