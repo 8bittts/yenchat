@@ -66,7 +66,8 @@ The retired yen.chat `/release` 308s there, and each week keeps its `w-<iso>` an
 
 blog.yen.chat is the self-hosted Digital Onigiri blog; Substack no longer serves it.
 The 53 posts imported from the Substack export live in `content/blog/posts/<slug>.json`, and their media in `public/blog-media/`, served same-origin.
-`scripts/47-import-substack-blog.ts` wrote both: it sanitizes each body to a small HTML subset, maps Substack post links to `/<slug>`, drops subscribe widgets, keeps the 848px and 1456px webp copies Substack served (GIFs and videos as originals), and fails closed on an unknown component, link or media type.
+The import is finished and its script is removed: edit a note in its JSON file.
+An imported body holds a small HTML subset, and an image has the 848px and 1456px webp copies Substack served; GIFs and videos are originals.
 
 - Routing lives in `proxy.ts` through `lib/http/blog-host.ts`, never in a `next.config.ts` host rewrite.
   The proxy picks a page's static CSP by path before rewrites run, so only the proxy can give `blog.yen.chat/<slug>` the hashes of the prerendered `/blog/<slug>`.

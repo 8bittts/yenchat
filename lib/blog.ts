@@ -2,9 +2,8 @@
  * blog.yen.chat — the self-hosted Digital Onigiri blog.
  *
  * Notes are static JSON files in `content/blog/posts/`: the creator's posts,
- * written once by `scripts/47-import-substack-blog.ts` from the Substack
- * export, and notes written for the site since. Their media
- * lives in `public/blog-media/` and is served same-origin. Every blog route is
+ * imported once from the Substack export, and notes written for the site
+ * since. Their media lives in `public/blog-media/` and is served same-origin. Every blog route is
  * prerendered at build time, so these reads never run at request time; the
  * node:fs import keeps this module out of client bundles.
  *

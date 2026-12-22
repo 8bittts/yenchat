@@ -514,4 +514,4 @@ Never delete a `public/` asset because nothing references it.
 Nothing on the site links to it on purpose, and the `/yeni` page path is a retired route, so never delete the folder as unused.
 No gate reports it today, because `knip` reads only `.ts` and `.tsx` files and no test lists that folder; a media sweep that reports it as unreferenced does not justify removal.
 Keep the `public/mascot/*.mp4` entry in `outputFileTracingExcludes` and `/mascot` in `HEADER_BYPASS_PREFIXES`; they keep that media out of the serverless bundle.
-`public/blog-media/` holds every blog.yen.chat image and video, has the same tracing exclude and bypass entry, and is rewritten only by `scripts/47-import-substack-blog.ts` ([10-gtm.md](10-gtm.md#blog-blogyenchat)).
+`public/blog-media/` holds every blog.yen.chat image and video, and has the same tracing exclude and bypass entry ([10-gtm.md](10-gtm.md#blog-blogyenchat)).
