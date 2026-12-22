@@ -1355,6 +1355,239 @@ RunLoop.main.run(until: Date().addingTimeInterval(0.05))
 	expect(output).toEqual(["color", "slide", "shown"]);
 }, 300_000);
 
+/** The shipped slides, with an animation that ends when the test says so. */
+const slides = () => [
+	placement(),
+	quickTerminalSize(),
+	read(`${quickTerminal}/QuickTerminalPosition.swift`),
+	dock,
+	`struct App {
+    let delegate: Any? = AppDelegate(), isActive = true
+    func hide(_ sender: Any?) { print("app-hidden") }
+    func activate(ignoringOtherApps: Bool) {}
+}
+let NSApp = App()
+final class AppDelegate { let hiddenState: Int? = 1 }
+/// Moves like the window server: a running slide sets its own frame at the end.
+enum SlidingUtilityPanel {
+    enum Phase { case entering, exiting }
+    nonisolated(unsafe) static var running: [() -> Void] = []
+    static func animationDuration(configuredDuration: Double) -> Double { configuredDuration }
+    static func transition(_ phase: Phase, duration: Double, changes: () -> Void, completion: @escaping () -> Void) {
+        changes()
+        running.append(completion)
+    }
+    static func finish() {
+        running.removeFirst()()
+        turn()
+    }
+}
+func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+final class HiddenDock { func hide() {} }
+final class SlidingWindow: NSWindow {
+    enum Level { case popUpMenu, floating }
+    var level = Level.floating, shown = false
+    let isOnActiveSpace = true, isKeyWindow = true, target = NSWindow(.zero)
+    var resized: () -> Void = {}
+    override func setFrame(_ frame: NSRect, display: Bool) {
+        let old = self.frame.size
+        super.setFrame(frame, display: display)
+        if old != frame.size { resized() }
+    }
+    func animator() -> NSWindow { target }
+    func makeKeyAndOrderFront(_ sender: Any?) { shown = true }
+    func orderOut(_ sender: Any?) {
+        shown = false
+        print("window-hidden")
+    }
+}
+class Base {
+    var window: NSWindow?, fullscreenStyle: (isFullscreen: Bool, Int)?
+    func windowDidResize(_ notification: Notification) {}
+    func didChangeScreenParametersNotification(_ notification: Notification) {}
+}
+final class Controller: Base {
+    struct Cache { func frame(for: NSScreen) -> NSRect? { nil } }
+    let screenStateCache = Cache(), position: QuickTerminalPosition
+    let derivedConfig = (quickTerminalSize: QuickTerminalSize(), quickTerminalAnimationDuration: 0.2)
+    var hiddenDock: HiddenDock?, previousApp: NSRunningApplication?, visible = false, isHandlingResize = false
+    init(_ position: QuickTerminalPosition, _ window: SlidingWindow) {
+        self.position = position
+        super.init()
+        self.window = window
+        window.resized = { [unowned self] in windowDidResize(Notification(name: .init("resize"), object: window)) }
+    }
+    func syncAppearance() {}
+    func saveScreenState(exitFullscreen: Bool) {}
+    func makeWindowKey(_ window: SlidingWindow, retries: Int = 0) { if visible { window.shown = true } }
+    func open(on screen: NSScreen) {
+        visible = true
+        animateWindowIn(window: window as! SlidingWindow, from: position, on: screen)
+    }
+    func close() {
+        visible = false
+        animateWindowOut(window: window as! SlidingWindow, to: position)
+    }
+${[
+	"private func animateWindowIn(",
+	"private func animateWindowOut(",
+	"override func windowDidResize(",
+	`override ${change}`,
+	"private func returnToEdge()",
+]
+	.map((head) =>
+		declaration(`${quickTerminal}/QuickTerminalController.swift`, head).replace(
+			"window: NSWindow, ",
+			"window: SlidingWindow, ",
+		),
+	)
+	.join("\n")}
+}`,
+];
+
+test("a Quick Terminal called back while it slides out stays open", () => {
+	const output = run(
+		"called-back",
+		slides(),
+		`
+let window = SlidingWindow(NSRect(x: 0, y: 730, width: 1800, height: 400))
+let controller = Controller(.top, window)
+controller.open(on: laptop)
+SlidingUtilityPanel.finish()
+print("open", window.shown)
+controller.close()
+controller.open(on: laptop)
+SlidingUtilityPanel.finish()
+print("called-back", window.shown)
+SlidingUtilityPanel.finish()
+print("at-rest", window.shown)
+controller.close()
+SlidingUtilityPanel.finish()
+print("closed", window.shown)
+`,
+	);
+	expect(output).toEqual([
+		"open true",
+		"called-back true",
+		"at-rest true",
+		"window-hidden",
+		"app-hidden",
+		"closed false",
+	]);
+}, 300_000);
+
+test("the Quick Terminal starts its slide on the display it opens on", () => {
+	const output = run(
+		"slide-start",
+		slides(),
+		`
+for (name, position) in [("bottom", QuickTerminalPosition.bottom), ("left", .left)] {
+    // Its size is the one it had on the laptop.
+    let window = SlidingWindow(NSRect(x: 0, y: 0, width: 700, height: 300))
+    Controller(position, window).open(on: desk)
+    say(name, window.frame)
+}
+`,
+	);
+	expect(output).toEqual([
+		"bottom -1920,-346,1920,400",
+		"left -2320,54,400,1050",
+	]);
+}, 300_000);
+
+test("the Quick Terminal reaches an edge when its display goes away during the slide", () => {
+	const output = run(
+		"slide-display-gone",
+		slides(),
+		`
+let window = SlidingWindow(NSRect(x: 0, y: 0, width: 700, height: 300))
+let controller = Controller(.top, window)
+controller.open(on: desk)
+turn()
+NSScreen.screens = [laptop]
+controller.didChangeScreenParametersNotification(Notification(name: .init("change")))
+window.setFrame(window.target.frame, display: true)
+SlidingUtilityPanel.finish()
+say("at-rest", window.frame)
+`,
+	);
+	expect(output).toEqual(["at-rest 0,730,1800,400"]);
+}, 300_000);
+
+test("macOS storing the app's state leaves the Quick Terminal in full screen", () => {
+	const output = run(
+		"stored-state",
+		[
+			`struct App { let isFrontmost = true }
+let NSApp = App()
+extension NSScreen { var hasNotch: Bool { true } }
+enum FullscreenMode { case nonNative, nonNativePaddedNotch, nonNativeVisibleMenu }
+final class Style {
+    let window: NSWindow, before: NSRect
+    var isFullscreen = true
+    init(_ window: NSWindow) {
+        (self.window, before) = (window, window.frame)
+        window.frame = laptop.frame
+    }
+    func exit() {
+        isFullscreen = false
+        window.frame = before
+    }
+}
+final class Cache {
+    var stateByDisplay: [UUID: NSRect] = [:]
+    func save(frame: NSRect, for screen: NSScreen) { stateByDisplay[screen.displayUUID!] = frame }
+}
+final class QuickTerminalController {
+    let window: NSWindow?, screenStateCache = Cache(), surfaceTree = [1], focusedSurface: (id: UUID, Int)? = nil
+    var fullscreenStyle: Style?
+    init(_ window: NSWindow) { self.window = window }
+    func toggleFullscreen(mode: FullscreenMode) {
+        if let fullscreenStyle, fullscreenStyle.isFullscreen { fullscreenStyle.exit() } else { fullscreenStyle = Style(window!) }
+    }
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "func saveScreenState(")}
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "private func onToggleFullscreen()").replace("private ", "")}
+}
+enum SplitPaneLabelPersistence { static func snapshot(for: [Int]) -> [String: String] { [:] } }
+enum RemotePanes {
+    struct SavedIdentities { init(_ panes: Int) {} }
+    static func snapshot(for: [Int]) -> Int? { nil }
+}
+struct StoredState {
+    let frames: [UUID: NSRect]
+    init(focusedSurface: String?, surfaceTree: [Int], screenStateEntries: [UUID: NSRect],
+         splitPaneLabels: [String: String]?, remotePanes: RemotePanes.SavedIdentities?) { frames = screenStateEntries }
+${declaration(`${overlay}/Features/QuickTerminal/QuickTerminalRestorableState.swift`, "init(from controller: QuickTerminalController)")}
+}`,
+		],
+		`
+let window = NSWindow(NSRect(x: 200, y: 630, width: 1400, height: 500))
+let controller = QuickTerminalController(window)
+func store(_ name: String) {
+    let state = StoredState(from: controller)
+    say(name, state.frames[laptop.displayUUID!]!)
+    print(name, "full screen", controller.fullscreenStyle?.isFullscreen ?? false)
+}
+store("open")
+window.frame = NSRect(x: 300, y: 730, width: 1200, height: 400)
+controller.onToggleFullscreen()
+store("in-full-screen")
+say("window", window.frame)
+controller.onToggleFullscreen()
+store("back")
+`,
+	);
+	expect(output).toEqual([
+		"open 200,630,1400,500",
+		"open full screen false",
+		"in-full-screen 300,730,1200,400",
+		"in-full-screen full screen true",
+		"window 0,0,1800,1169",
+		"back 300,730,1200,400",
+		"back full screen false",
+	]);
+}, 300_000);
+
 test("panes leave a gap at the top of a window without a title bar", () => {
 	const view = read(`${overlay}/Features/Terminal/TerminalView.swift`);
 	const aligned = view.match(/alignsWithTabBar: (.*),\n/)?.[1];
