@@ -1591,7 +1591,7 @@ function TroubleshootingSection() {
 					Security. Dictation listens to exact{" "}
 					<code className="inline-code-brand">Option + Space</code> only (no
 					Cmd/Ctrl/Shift). The permission status in Settings &gt; Dictation
-					refreshes while the pane is open. With Open YEN at Login on, a
+					refreshes when you return to YEN. With Open YEN at Login on, a
 					waveform icon stays in the menu bar; click it to see what blocks
 					Dictation.
 				</li>
