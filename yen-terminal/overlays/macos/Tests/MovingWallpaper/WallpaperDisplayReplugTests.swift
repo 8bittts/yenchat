@@ -1,162 +1,58 @@
 import AppKit
-import Foundation
 import Testing
 @testable import YEN
 
 /// macOS gives a display new Space ids when it is plugged in again, and when
 /// the app starts after that happened. A Per Desktop wallpaper must follow its
-/// desktop onto the new ids instead of being lost.
+/// desktop onto the new ids instead of being lost. `WallpaperStateTests` holds
+/// the rules, and `tests/518-wallpaper-displays.test.ts` holds 2 displays.
 @MainActor
 struct WallpaperDisplayReplugTests {
-    private let defaults = WallpaperMemoryDefaults()
-    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    private let wallpaper: URL
-    private let otherWallpaper: URL
+    private let fixture: WallpaperFixture
+    private let display: UUID
 
     init() throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        // One-pixel GIFs: real files the engine accepts, with no video decode.
-        let gif = try #require(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"))
-        wallpaper = folder.appendingPathComponent("loop.gif")
-        otherWallpaper = folder.appendingPathComponent("other.gif")
-        try gif.write(to: wallpaper)
-        try gif.write(to: otherWallpaper)
+        fixture = try WallpaperFixture()
+        display = try #require(NSScreen.screens.first?.displayUUID)
     }
 
-    private var store: WallpaperPersistenceStore { WallpaperPersistenceStore(userDefaults: defaults) }
+    private func desktop(_ space: UInt64) -> DesktopKey { DesktopKey(display: display, spaceID: space) }
 
-    private func cleanUp() {
-        try? FileManager.default.removeItem(at: folder)
+    private func snapshot(_ spaces: [UInt64], current: UInt64) -> ManagedDisplaySpacesSnapshot {
+        WallpaperFixture.snapshot(display: display, spaces: spaces, current: current)
     }
 
-    /// What one display shows: its visible wallpaper panels, and the file the
-    /// manager assigns to the display's current Space (All Desktops: its slot).
-    private func shown(on display: UUID, by manager: WallpaperManager) -> (panels: Int, file: String?) {
-        let frame = NSScreen.screens.first { $0.displayUUID == display }?.frame
-        let panels = NSApp.windows.filter { $0 is WallpaperPanel && $0.isVisible && $0.frame == frame }.count
-        return (panels, manager.controlsState.fileName)
+    /// The wallpaper panels that cover the display.
+    private var panels: Int {
+        let frame = NSScreen.screens.first?.frame
+        return NSApp.windows.filter { $0 is WallpaperPanel && $0.isVisible && $0.frame == frame }.count
     }
 
-    /// The managed-spaces snapshot macOS would report: the display's Spaces in
-    /// Mission Control order, the first one current.
-    private static func snapshot(
-        display: UUID,
-        spaces: [UInt64],
-        current: UInt64? = nil
-    ) -> ManagedDisplaySpacesSnapshot {
-        ManagedDisplaySpacesSnapshot(rawEntries: [[
-            "Display Identifier": display.uuidString,
-            "Current Space": ["id64": NSNumber(value: current ?? spaces[0])],
-            "Spaces": spaces.map { ["id64": NSNumber(value: $0)] },
-        ]])
-    }
+    /// Each desktop lands on the new Space at its old position, whatever Space is current.
+    @Test func eachDesktopKeepsItsWallpaperAcrossAReplug() {
+        fixture.save([desktop(1501): fixture.wallpaper, desktop(1502): fixture.otherWallpaper])
+        var live = snapshot([1501, 1502], current: 1501)
+        let manager = WallpaperManager(persistenceStore: fixture.store, spacesSnapshot: { live })
+        defer { manager.tearDown() }
+        #expect(manager.controlsState.fileName == "loop.gif")
 
-    private func savedEntries() -> [DesktopKey: String] {
-        store.load().state.entries.mapValues(\.localURL.lastPathComponent)
-    }
-
-    /// Screen-change observers run from the main queue.
-    private func postScreenChange() async {
+        live = snapshot([2198, 2199], current: 2199)
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
-        for _ in 0..<20 { await Task.yield() }
-    }
 
-    @Test func perDesktopWallpaperFollowsItsDisplayAcrossAReplug() async throws {
-        defer { cleanUp() }
-        let display = try #require(NSScreen.screens.first?.displayUUID)
-        var saved = WallpaperState()
-        saved.entries[DesktopKey(display: display, spaceID: 1501)] = WallpaperEntry(localURL: wallpaper)
-        store.save(mode: .perDesktop, isMuted: true, state: saved)
-
-        var live = Self.snapshot(display: display, spaces: [1501])
-        let manager = WallpaperManager(persistenceStore: store, spacesSnapshot: { live })
-        defer { manager.tearDown() }
-        try #require(shown(on: display, by: manager) == (1, "loop.gif"))
-
-        // Plugged back in: same display, every Space id new.
-        live = Self.snapshot(display: display, spaces: [2198])
-        await postScreenChange()
-
-        #expect(shown(on: display, by: manager) == (1, "loop.gif"))
-        #expect(savedEntries() == [DesktopKey(display: display, spaceID: 2198): "loop.gif"])
-    }
-
-    /// Two desktops keep their own wallpapers: each lands on the new Space at
-    /// its old position, whatever Space is current.
-    @Test func eachDesktopKeepsItsPositionAcrossAReplug() async throws {
-        defer { cleanUp() }
-        let display = try #require(NSScreen.screens.first?.displayUUID)
-        var saved = WallpaperState()
-        saved.entries[DesktopKey(display: display, spaceID: 1501)] = WallpaperEntry(localURL: wallpaper)
-        saved.entries[DesktopKey(display: display, spaceID: 1502)] = WallpaperEntry(localURL: otherWallpaper)
-        store.save(mode: .perDesktop, isMuted: true, state: saved)
-
-        var live = Self.snapshot(display: display, spaces: [1501, 1502])
-        let manager = WallpaperManager(persistenceStore: store, spacesSnapshot: { live })
-        defer { manager.tearDown() }
-
-        live = Self.snapshot(display: display, spaces: [2198, 2199], current: 2199)
-        await postScreenChange()
-
-        #expect(shown(on: display, by: manager) == (1, "other.gif"))
-        #expect(savedEntries() == [
-            DesktopKey(display: display, spaceID: 2198): "loop.gif",
-            DesktopKey(display: display, spaceID: 2199): "other.gif",
-        ])
+        #expect(manager.controlsState.fileName == "other.gif")
+        #expect(panels == 1)
+        #expect(fixture.saved == [desktop(2198): "loop.gif", desktop(2199): "other.gif"])
     }
 
     /// The app was not running when the display came back with new Space ids.
-    @Test func perDesktopWallpaperFollowsItsDisplayAcrossARestart() throws {
-        defer { cleanUp() }
-        let display = try #require(NSScreen.screens.first?.displayUUID)
-        var saved = WallpaperState()
-        saved.entries[DesktopKey(display: display, spaceID: 1501)] = WallpaperEntry(localURL: wallpaper)
-        store.save(mode: .perDesktop, isMuted: true, state: saved)
-
-        let live = Self.snapshot(display: display, spaces: [2198])
-        let manager = WallpaperManager(persistenceStore: store, spacesSnapshot: { live })
+    @Test func aWallpaperKeepsItsDesktopAcrossARestart() {
+        fixture.save([desktop(1501): fixture.wallpaper])
+        let live = snapshot([2198], current: 2198)
+        let manager = WallpaperManager(persistenceStore: fixture.store, spacesSnapshot: { live })
         defer { manager.tearDown() }
 
-        #expect(shown(on: display, by: manager) == (1, "loop.gif"))
-        #expect(savedEntries() == [DesktopKey(display: display, spaceID: 2198): "loop.gif"])
-    }
-
-    /// A wallpaper the user set on a live Space is never replaced by one that
-    /// lost its Space.
-    @Test func aWallpaperOnALiveSpaceIsNeverOverwritten() throws {
-        defer { cleanUp() }
-        let display = try #require(NSScreen.screens.first?.displayUUID)
-        var saved = WallpaperState()
-        saved.entries[DesktopKey(display: display, spaceID: 1501)] = WallpaperEntry(localURL: wallpaper)
-        saved.entries[DesktopKey(display: display, spaceID: 2198)] = WallpaperEntry(localURL: otherWallpaper)
-        store.save(mode: .perDesktop, isMuted: true, state: saved)
-
-        let live = Self.snapshot(display: display, spaces: [2198])
-        let manager = WallpaperManager(persistenceStore: store, spacesSnapshot: { live })
-        defer { manager.tearDown() }
-
-        #expect(shown(on: display, by: manager) == (1, "other.gif"))
-        #expect(savedEntries()[DesktopKey(display: display, spaceID: 2198)] == "other.gif")
-    }
-
-    /// All Desktops pins one wallpaper per display, not per Space, so new
-    /// Space ids change nothing.
-    @Test func allDesktopsWallpaperStaysAcrossAReplug() async throws {
-        defer { cleanUp() }
-        let display = try #require(NSScreen.screens.first?.displayUUID)
-        var saved = WallpaperState()
-        saved.entries[DesktopKey(display: display)] = WallpaperEntry(localURL: wallpaper)
-        store.save(mode: .allDesktops, isMuted: true, state: saved)
-
-        var live = Self.snapshot(display: display, spaces: [1501])
-        let manager = WallpaperManager(persistenceStore: store, spacesSnapshot: { live })
-        defer { manager.tearDown() }
-        try #require(shown(on: display, by: manager) == (1, "loop.gif"))
-
-        live = Self.snapshot(display: display, spaces: [2198])
-        await postScreenChange()
-
-        #expect(shown(on: display, by: manager) == (1, "loop.gif"))
-        #expect(savedEntries()[DesktopKey(display: display)] == "loop.gif")
+        #expect(manager.controlsState.fileName == "loop.gif")
+        #expect(panels == 1)
+        #expect(fixture.saved == [desktop(2198): "loop.gif"])
     }
 }

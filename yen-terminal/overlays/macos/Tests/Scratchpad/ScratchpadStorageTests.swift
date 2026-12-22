@@ -2,59 +2,28 @@ import Foundation
 import Testing
 @testable import YEN
 
+/// `tests/515-scratchpad-notes-safety.test.ts` drives every way to lose the notes.
 struct ScratchpadStorageTests {
-    @Test func directoryNameIsTheRunningBundleIdentifier() {
-        #expect(ScratchpadStorage.directoryName == Bundle.main.bundleIdentifier)
+    private let folder: TemporaryFolder
+
+    init() throws {
+        folder = try TemporaryFolder()
     }
 
-    @Test func loadMissingFileReturnsStarterText() throws {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-            .appendingPathComponent("scratchpad.txt", isDirectory: false)
-        let storage = ScratchpadStorage(fileURL: url)
-
+    @Test func theFirstNotesAreTheStarterTextAndEmptyNotesStayEmpty() throws {
+        let storage = ScratchpadStorage(fileURL: folder.url.appendingPathComponent("new/scratchpad.txt"))
         #expect(try storage.load() == ScratchpadStorage.starterText)
-    }
-
-    @Test func loadExistingEmptyFileReturnsEmptyString() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let url = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        let storage = ScratchpadStorage(fileURL: url)
 
         try storage.save("")
-
         #expect(try storage.load() == "")
     }
 
-    @Test func saveOverwritesExistingContent() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+    /// A Debug or verify copy must never open the notes of the installed app.
+    @Test func eachCopyOfTheAppHasItsOwnNotes() throws {
+        let identifier = try #require(Bundle.main.bundleIdentifier)
+        try #require(identifier != "com.yenchat.yen", "the test host is a copy with an identifier of its own")
 
-        let url = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        let storage = ScratchpadStorage(fileURL: url)
-
-        try storage.save("old")
-        try storage.save("new\nsecond line")
-
-        #expect(try storage.load() == "new\nsecond line")
-    }
-
-    @Test func loadUnreadableExistingFileThrowsInsteadOfReturningStarterText() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let url = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        try Data([0xFF, 0xFE]).write(to: url)
-
-        let storage = ScratchpadStorage(fileURL: url)
-        #expect(throws: ScratchpadStorageError.self) {
-            try storage.load()
-        }
+        let file = ScratchpadStorage.defaultStorage().fileURL
+        #expect(file.path.hasSuffix("/Library/Application Support/\(identifier)/scratchpad.txt"))
     }
 }

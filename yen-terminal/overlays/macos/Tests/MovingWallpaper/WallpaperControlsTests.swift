@@ -1,5 +1,4 @@
 import AppKit
-import Foundation
 import Testing
 @testable import YEN
 
@@ -8,58 +7,36 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct WallpaperControlsTests {
-    private let defaults = WallpaperMemoryDefaults()
-    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    private let wallpaper: URL
-    private let otherWallpaper: URL
+    private let fixture: WallpaperFixture
+    private let unsupported = URL(filePath: "/tmp/notes.txt")
 
     init() throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        // One-pixel GIFs: real files the engine accepts, with no video decode.
-        let gif = try #require(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"))
-        wallpaper = folder.appendingPathComponent("loop.gif")
-        otherWallpaper = folder.appendingPathComponent("other.gif")
-        try gif.write(to: wallpaper)
-        try gif.write(to: otherWallpaper)
+        fixture = try WallpaperFixture()
+        try #require(!NSScreen.screens.isEmpty)
     }
 
-    private var store: WallpaperPersistenceStore { WallpaperPersistenceStore(userDefaults: defaults) }
-
-    private func cleanUp() {
-        try? FileManager.default.removeItem(at: folder)
-    }
-
-    private static func snapshot(display: UUID, spaces: [UInt64], current: UInt64) -> ManagedDisplaySpacesSnapshot {
-        ManagedDisplaySpacesSnapshot(rawEntries: [[
-            "Display Identifier": display.uuidString,
-            "Current Space": ["id64": NSNumber(value: current)],
-            "Spaces": spaces.map { ["id64": NSNumber(value: $0)] },
-        ]])
+    /// A manager and the number of times it told the Settings row to look again.
+    private func manager(_ body: (WallpaperManager, () -> Int) throws -> Void) rethrows {
+        let manager = WallpaperManager(persistenceStore: fixture.store)
+        defer { manager.tearDown() }
+        var changes = 0
+        manager.onChange = { changes += 1 }
+        try body(manager) { changes }
     }
 
     // MARK: - Demo
 
-    @Test func demoAlwaysPicksAnotherClipAndReachesEveryOther() {
+    @Test func demoPicksEveryOtherClipAndNeverTheSameAgain() {
         var generator = SystemRandomNumberGenerator()
         for current in DemoWallpapers.fileNames {
-            var seen = Set<String>()
-            for _ in 0..<500 {
-                seen.insert(DemoWallpapers.next(after: current, using: &generator))
-            }
-            #expect(!seen.contains(current), "\(current) repeated itself")
+            let seen = Set((0..<500).map { _ in DemoWallpapers.next(after: current, using: &generator) })
             #expect(seen == Set(DemoWallpapers.fileNames).subtracting([current]))
-        }
-    }
-
-    @Test func demoClipsAreFilesTheEnginePlays() {
-        for name in DemoWallpapers.fileNames {
-            #expect(WallpaperFileType.detect(for: URL(filePath: "/tmp/\(name)")) != nil, "\(name)")
+            #expect(WallpaperFileType.detect(for: URL(filePath: "/tmp/\(current)")) != nil, "\(current)")
         }
     }
 
     @Test func aDownloadedClipLandsInTheCache() async throws {
-        defer { cleanUp() }
-        let cache = folder.appendingPathComponent("Demo")
+        let cache = fixture.folder.url.appendingPathComponent("Demo")
         let body = Data("clip".utf8)
         let session = DemoStubProtocol.session(status: 200, body: body)
 
@@ -73,8 +50,7 @@ struct WallpaperControlsTests {
     }
 
     @Test func aFailedDownloadLeavesNothingBehind() async {
-        defer { cleanUp() }
-        let cache = folder.appendingPathComponent("Demo")
+        let cache = fixture.folder.url.appendingPathComponent("Demo")
         let session = DemoStubProtocol.session(status: 404, body: Data("Not Found".utf8))
 
         let outcome = await DemoWallpapers.download("test-02.mp4", into: cache, session: session)
@@ -87,7 +63,6 @@ struct WallpaperControlsTests {
     }
 
     @Test func aCancelledRequestNeverStarts() async {
-        defer { cleanUp() }
         let requests = WallpaperRequestCoordinator()
         var started = false
         let task = requests.start { _ in started = true }
@@ -96,27 +71,35 @@ struct WallpaperControlsTests {
         #expect(!started)
     }
 
+    @Test func theCacheKeepsEveryFileAWallpaperUsesAndEveryNewOne() throws {
+        let cache = fixture.folder.url
+        let removed = CacheJanitor.pruneUnreferenced(
+            directory: cache,
+            referencedPaths: [cache.resolvingSymlinksInPath().appendingPathComponent("loop.gif").path],
+            modifiedBefore: .distantFuture
+        )
+        #expect(removed == 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: cache.path) == ["loop.gif"])
+
+        // An export that ends after the engine started is not in use yet.
+        #expect(CacheJanitor.pruneUnreferenced(directory: cache, referencedPaths: [], modifiedBefore: .distantPast) == 0)
+    }
+
     // MARK: - The row's caution and hint
 
-    @Test func eachIssueMapsToItsCautionAndAction() {
-        let issues: [WallpaperIssue] = [
-            .photos(.accessDenied),
-            .photos(.noVideos),
-            .photos(.exportFailed),
-            .demoUnavailable("The demo video could not be downloaded."),
-            .unsupportedFile,
-            .playbackFailed(fileName: "loop.mp4", reason: "The wallpaper file is missing."),
-        ]
-        for issue in issues {
-            #expect(!issue.text.isEmpty, "\(issue)")
+    @Test func everyFailureHasItsCautionAndOnlyPhotosAccessHasAButton() {
+        let photos: [WallpaperIssue] = [.photos(.noVideos), .photos(.exportFailed), .photos(.accessDenied)]
+        #expect(photos.allSatisfy { !$0.text.isEmpty })
+        #expect(photos.compactMap(\.action?.pane) == [.privacyPhotos])
+        #expect(WallpaperIssue.photos(.accessDenied).action != nil)
+        for (issue, text) in [
+            (.playbackFailed(fileName: "loop.mp4", reason: "The wallpaper file is missing."), "loop.mp4 did not play. The wallpaper file is missing."),
+            (.demoUnavailable("Try again later."), "Try again later."),
+            (.unsupportedFile, "That file is not one YEN plays. Choose a .gif, .mp4, .mov or .m4v file."),
+        ] as [(WallpaperIssue, String)] {
+            #expect(issue.text == text)
+            #expect(issue.action == nil)
         }
-        // Only missing Photos access has a fix outside the row's own buttons.
-        #expect(issues.compactMap(\.action) == [.openPhotosSettings])
-        #expect(WallpaperIssueAction.openPhotosSettings.title == "Open Settings")
-        #expect(WallpaperIssueAction.openPhotosSettings.pane == .privacyPhotos)
-        #expect(WallpaperIssue.playbackFailed(fileName: "loop.mp4", reason: "The wallpaper file is missing.").text
-            == "loop.mp4 did not play. The wallpaper file is missing.")
-        #expect(WallpaperIssue.demoUnavailable("Try again later.").text == "Try again later.")
     }
 
     @Test func theHintShowsTheLoadingStateWhileARequestRuns() {
@@ -132,93 +115,73 @@ struct WallpaperControlsTests {
         #expect(WallpaperRowStatus.hint(for: state) == WallpaperRowStatus.idleHint)
     }
 
-    /// A file the engine cannot play once raised a modal alert, which would
-    /// hang this test. It is now state the row shows, until the next source.
-    @Test func anUnsupportedFileIsTheRowsCautionAndNoAlert() throws {
-        defer { cleanUp() }
-        try #require(!NSScreen.screens.isEmpty)
-        let text = folder.appendingPathComponent("notes.txt")
-        try Data("not a video".utf8).write(to: text)
-        let manager = WallpaperManager(persistenceStore: store)
-        defer { manager.tearDown() }
-        var changes = 0
-        manager.onChange = { changes += 1 }
+    /// A modal alert would hang this test.
+    @Test func anUnsupportedFileIsTheRowsCautionAndNoAlert() {
+        manager { manager, changes in
+            manager.setWallpaper(url: unsupported)
+            #expect(manager.controlsState.issue == .unsupportedFile)
+            #expect(manager.controlsState.fileName == nil)
+            #expect(changes() > 0, "the Settings row must hear about the failure")
 
-        manager.setWallpaper(url: text)
+            manager.setWallpaper(url: fixture.wallpaper)
+            #expect(manager.controlsState.issue == nil)
+            #expect(manager.controlsState.fileName == "loop.gif")
 
-        #expect(manager.controlsState.issue == .unsupportedFile)
-        #expect(manager.controlsState.fileName == nil)
-        #expect(changes > 0, "the Settings row must hear about the failure")
-
-        manager.setWallpaper(url: wallpaper)
-        #expect(manager.controlsState.issue == nil)
-        #expect(manager.controlsState.fileName == "loop.gif")
-
-        manager.setWallpaper(url: text)
-        manager.clearCurrentWallpaper()
-        #expect(manager.controlsState.issue == nil, "Remove clears the caution")
+            manager.setWallpaper(url: unsupported)
+            manager.clearCurrentWallpaper()
+            #expect(manager.controlsState.issue == nil, "Remove clears the caution")
+        }
     }
 
-    // MARK: - Remove and state
+    // MARK: - Remove and playback
 
     @Test func removeInPerDesktopModeClearsOnlyTheCurrentDesktop() throws {
-        defer { cleanUp() }
         let display = try #require(NSScreen.screens.first?.displayUUID)
-        var saved = WallpaperState()
-        saved.entries[DesktopKey(display: display, spaceID: 1501)] = WallpaperEntry(localURL: wallpaper)
-        saved.entries[DesktopKey(display: display, spaceID: 1502)] = WallpaperEntry(localURL: otherWallpaper)
-        store.save(mode: .perDesktop, isMuted: true, state: saved)
-        let live = Self.snapshot(display: display, spaces: [1501, 1502], current: 1502)
-        let manager = WallpaperManager(persistenceStore: store, spacesSnapshot: { live })
+        let (first, second) = (DesktopKey(display: display, spaceID: 1501), DesktopKey(display: display, spaceID: 1502))
+        fixture.save([first: fixture.wallpaper, second: fixture.otherWallpaper])
+        let live = WallpaperFixture.snapshot(display: display, spaces: [1501, 1502], current: 1502)
+        let manager = WallpaperManager(persistenceStore: fixture.store, spacesSnapshot: { live })
         defer { manager.tearDown() }
-
-        let before = manager.controlsState
-        #expect(before.perDesktop)
-        #expect(before.fileName == "other.gif")
-
-        manager.clearCurrentWallpaper()
-
-        #expect(store.load().state.entries.mapValues(\.localURL.lastPathComponent)
-            == [DesktopKey(display: display, spaceID: 1501): "loop.gif"])
-        let after = manager.controlsState
-        #expect(after.fileName == nil)
-        #expect(after.hasAnyWallpaper)
-    }
-
-    @Test func removeInAllDesktopsModeClearsEverythingAndReportsIt() throws {
-        defer { cleanUp() }
-        try #require(!NSScreen.screens.isEmpty)
-        let manager = WallpaperManager(persistenceStore: store)
-        defer { manager.tearDown() }
-        manager.setWallpaper(url: wallpaper)
-        #expect(manager.controlsState.fileName == "loop.gif")
-
-        var changes = 0
-        manager.onChange = { changes += 1 }
-        manager.clearCurrentWallpaper()
-
-        let state = manager.controlsState
-        #expect(state.fileName == nil)
-        #expect(!state.hasAnyWallpaper)
-        #expect(changes > 0, "the Settings row must hear about the removal")
-    }
-
-    @Test func playbackButtonsReportTheirState() throws {
-        defer { cleanUp() }
-        try #require(!NSScreen.screens.isEmpty)
-        let manager = WallpaperManager(persistenceStore: store)
-        defer { manager.tearDown() }
-        manager.setWallpaper(url: wallpaper)
-        var changes = 0
-        manager.onChange = { changes += 1 }
-
-        manager.togglePause()
-        #expect(manager.controlsState.isPaused)
-        manager.toggleMute()
-        #expect(!manager.controlsState.isMuted)
-        manager.togglePerDesktop()
         #expect(manager.controlsState.perDesktop)
-        #expect(changes >= 3)
+        #expect(manager.controlsState.fileName == "other.gif")
+        manager.setWallpaper(url: unsupported)
+
+        manager.clearCurrentWallpaper()
+
+        #expect(manager.controlsState.issue == nil)
+        #expect(fixture.saved == [first: "loop.gif"])
+        #expect(manager.controlsState.fileName == nil)
+        #expect(manager.controlsState.hasAnyWallpaper)
+    }
+
+    @Test func removeInAllDesktopsModeClearsEverythingAndReportsIt() {
+        manager { manager, changes in
+            manager.setWallpaper(url: fixture.wallpaper)
+            #expect(!fixture.saved.isEmpty)
+            let before = changes()
+
+            manager.clearCurrentWallpaper()
+
+            #expect(manager.controlsState == WallpaperControlsState())
+            #expect(fixture.saved.isEmpty)
+            #expect(changes() > before, "the Settings row must hear about the removal")
+        }
+    }
+
+    @Test func eachPlaybackButtonGoesOnAndOffAndReportsIt() {
+        manager { manager, changes in
+            manager.setWallpaper(url: fixture.wallpaper)
+            for (press, shows) in [
+                (manager.togglePause, \.isPaused), (manager.toggleMute, \.isMuted), (manager.togglePerDesktop, \.perDesktop),
+            ] as [(() -> Void, KeyPath<WallpaperControlsState, Bool>)] {
+                let (before, heard) = (manager.controlsState[keyPath: shows], changes())
+                press()
+                #expect(manager.controlsState[keyPath: shows] != before, "\(shows)")
+                #expect(changes() > heard, "\(shows)")
+                press()
+                #expect(manager.controlsState[keyPath: shows] == before, "\(shows)")
+            }
+        }
     }
 }
 

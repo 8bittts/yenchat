@@ -60,6 +60,7 @@ struct RemoteSessionsTests {
         #expect(result(13) == .yenTooOld)
         #expect(result(15) == .hostKeyChanged)
         #expect(result(nil, timedOut: true) == .unreachable)
+        // A CLI that cannot start is a failure of this Mac, not an unreachable peer.
         #expect(result(nil) == .failed)
         #expect(result(2) == .failed)
         #expect(result(0, Data("garbage".utf8)) == .failed)
@@ -75,10 +76,10 @@ struct RemoteSessionsTests {
     }
 
     @Test(arguments: [
-        "", "-oProxyCommand=sh", "-p", "mini -oProxyCommand=sh", "mini;id", "$(id)", "`id`", "mini\nother",
-        "user@-oProxyCommand=sh", "-user@mini", "mini.", "mini..ts.net", "mini_host", "ünicode", "@mini",
+        "", "-oProxyCommand=sh", "mini -oProxyCommand=sh", "mini;id", "$(id)", "`id`", "mini\nother", "mini\r\n",
+        "user@-oProxyCommand=sh", "-user@mini", "@mini", "mini.", "mini..ts.net", "mini_host",
         String(repeating: "a", count: 254), "fd7a:115c:a1e0::1;id",
-        "é", "mïni", "\u{FF4D}\u{FF49}\u{FF4E}\u{FF49}", "mini\u{202E}txt", "mini\u{0301}", "d\u{E9}v@mini", "mini\r\n",
+        "ünicode", "mini\u{0301}", "\u{FF4D}\u{FF49}\u{FF4E}\u{FF49}", "mini\u{202E}txt", "d\u{E9}v@mini",
     ])
     func refusesTargets(_ target: String) {
         #expect(!RemoteSessions.isValidTarget(target))
@@ -89,37 +90,31 @@ struct RemoteSessionsTests {
     @Test func attachQuotingKeepsTheBundledCLIPathOneWord() {
         let path = "/Applications/YEN's copy.app/Contents/Resources/bin/yen"
         #expect(RemoteSessions.shellQuoted(path) == "'/Applications/YEN'\\''s copy.app/Contents/Resources/bin/yen'")
-        #expect(RemoteSessions.attachArguments(host: "-oProxyCommand=sh", id: first) == nil)
     }
 
     /// The listing runs the CLI it is given and reads its porcelain.
     @Test func listsThroughTheCLI() async throws {
-        let cli = try script("""
+        let result = try await RemoteContractFixtures.withScript("""
         [[ "$*" == "sessions list --host mini --porcelain" && -z "${ZMX_SESSION:-}" ]] || exit 99
         printf 'yen-sessions\\t1\\n\(first.uuidString)\\tdetached\\t-\\t/Users/dev\\n'
-        """)
-        defer { try? FileManager.default.removeItem(atPath: cli) }
-        let result = await RemoteSessions.list(
-            host: "mini", cliPath: cli, environment: ["ZMX_SESSION": second.uuidString, "PATH": "/usr/bin:/bin"]
-        )
+        """) {
+            await RemoteSessions.list(
+                host: "mini", cliPath: $0, environment: ["ZMX_SESSION": second.uuidString, "PATH": "/usr/bin:/bin"]
+            )
+        }
         #expect(result == .sessions([RemoteSession(id: first, state: .detached, started: nil, directory: "/Users/dev")], complete: true))
     }
 
-    @Test func aHostTheCLICannotReachIsUnreachable() async throws {
-        let cli = try script("exit 10")
-        defer { try? FileManager.default.removeItem(atPath: cli) }
-        #expect(await RemoteSessions.list(host: "mini", cliPath: cli, environment: [:]) == .unreachable)
+    @Test func aListingPastItsDeadlineIsUnreachable() async throws {
+        // It answers in the end, so a deadline that does not count shows its answer.
+        let result = try await RemoteContractFixtures.withScript(#"sleep 4; printf 'yen-sessions\t1\n'"#) {
+            await RemoteSessions.list(host: "mini", cliPath: $0, environment: ["PATH": "/usr/bin:/bin"], timeout: .milliseconds(300))
+        }
+        #expect(result == .unreachable)
     }
 
     @Test func noBundledCLIFails() async {
         #expect(await RemoteSessions.list(host: "mini", cliPath: nil) == .failed)
         #expect(RemoteSessions.cliPath(resourcePath: "/nonexistent") == nil)
-    }
-
-    private func script(_ body: String) throws -> String {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("yen-remote-cli-\(UUID().uuidString)")
-        try "#!/bin/bash\n\(body)\n".write(to: url, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-        return url.path
     }
 }

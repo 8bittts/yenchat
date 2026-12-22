@@ -4,61 +4,34 @@ import Testing
 
 @MainActor
 struct CopyOnSelectClipboardTests {
-    private func scratchPasteboard() -> NSPasteboard {
-        NSPasteboard(name: .init("yen.copy-on-select.\(UUID().uuidString)"))
+    /// What another app can paste after this selection in the Scratchpad.
+    private func clipboard(afterSelecting range: NSRange, enabled: Bool = true) -> [String?] {
+        let pasteboard = NSPasteboard(name: .init("com.yenchat.yen.tests.copyOnSelect"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.setString("earlier", forType: .string)
+        pasteboard.setString("<b>earlier</b>", forType: .html)
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 80))
+        textView.string = "hello 👋🏽 world"
+        textView.setSelectedRange(range)
+        CopyOnSelectClipboard.copyIfEnabled(textView, enabled: enabled, to: pasteboard)
+        return [pasteboard.string(forType: .string), pasteboard.string(forType: .html)]
     }
 
-    @Test func copySelectedPlainTextRejectsOutOfRangeSelection() {
-        let pasteboard = scratchPasteboard()
-        pasteboard.setString("unchanged", forType: .string)
+    @Test func onlyASelectionWithTextReplacesTheClipboard() {
+        #expect(clipboard(afterSelecting: NSRange(location: 0, length: 10)) == ["hello 👋🏽", nil])
+        // A click ends the selection, and the copy of before must stay.
+        let earlier = ["earlier", "<b>earlier</b>"]
+        #expect(clipboard(afterSelecting: NSRange(location: 3, length: 0)) == earlier)
+        #expect(clipboard(afterSelecting: NSRange(location: 0, length: 5), enabled: false) == earlier)
+    }
 
-        let didCopy = CopyOnSelectClipboard.copySelectedPlainText(
-            string: "alpha",
-            selection: NSRange(location: 20, length: 4),
-            to: pasteboard
+    @Test func aSelectionPastTheEndOfTheTextCopiesNothing() {
+        let pasteboard = NSPasteboard(name: .init("com.yenchat.yen.tests.copyOnSelect.range"))
+        defer { pasteboard.releaseGlobally() }
+        let copied = CopyOnSelectClipboard.copySelectedPlainText(
+            string: "alpha", selection: NSRange(location: 20, length: 4), to: pasteboard
         )
-
-        #expect(!didCopy)
-        #expect(pasteboard.string(forType: .string) == "unchanged")
-    }
-
-    // Drives a real NSTextView selection through the public copy hook — the path
-    // the live surfaces use — rather than only the pure range helper.
-    @Test func copyIfEnabledCopiesRealTextViewSelection() {
-        let pasteboard = scratchPasteboard()
-        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 80))
-        textView.string = "hello world"
-        textView.setSelectedRange(NSRange(location: 6, length: 5))
-
-        let didCopy = CopyOnSelectClipboard.copyIfEnabled(textView, enabled: true, to: pasteboard)
-
-        #expect(didCopy)
-        #expect(pasteboard.string(forType: .string) == "world")
-    }
-
-    @Test func copyIfEnabledRespectsDisabledFlag() {
-        let pasteboard = scratchPasteboard()
-        pasteboard.setString("unchanged", forType: .string)
-        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 80))
-        textView.string = "hello world"
-        textView.setSelectedRange(NSRange(location: 0, length: 5))
-
-        let didCopy = CopyOnSelectClipboard.copyIfEnabled(textView, enabled: false, to: pasteboard)
-
-        #expect(!didCopy)
-        #expect(pasteboard.string(forType: .string) == "unchanged")
-    }
-
-    @Test func copyIfEnabledSkipsEmptyTextViewSelection() {
-        let pasteboard = scratchPasteboard()
-        pasteboard.setString("unchanged", forType: .string)
-        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 80))
-        textView.string = "hello world"
-        textView.setSelectedRange(NSRange(location: 3, length: 0))
-
-        let didCopy = CopyOnSelectClipboard.copyIfEnabled(textView, enabled: true, to: pasteboard)
-
-        #expect(!didCopy)
-        #expect(pasteboard.string(forType: .string) == "unchanged")
+        #expect(!copied)
     }
 }

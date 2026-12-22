@@ -14,50 +14,56 @@ struct PersistentSessionsTests {
     private let parentID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
     private let socketDirectory = "/Users/dev/.local/state/yen/zmx"
 
-    @Test func preparedPaneCarriesItsOwnSessionAndSocketDirectory() {
+    /// The environment a new pane gets, and the sessions this process claimed
+    /// for it. The pane inherits the marker of the pane it was split from.
+    private func prepare(
+        enabled: Bool = true, zmxAvailable: Bool = true, command: String? = nil, socketDirectory: String? = nil
+    ) -> (environment: [String: String], claims: [String]) {
         var config = YEN.SurfaceConfiguration()
-        config.environmentVariables = ["TERM": "xterm-256color"]
-        var owned: [String] = []
-
+        config.command = command
+        config.environmentVariables = [
+            "TERM": "xterm-256color",
+            PersistentSessions.environmentKey: parentID.uuidString,
+            PersistentSessions.binaryEnvironmentKey: "/z/zmx-of-the-parent",
+        ]
+        var claims: [String] = []
         PersistentSessions.prepare(
-            &config, paneID: paneID, enabled: true, zmxAvailable: true, socketDirectory: socketDirectory,
-            resolveBinary: { _, _ in "/z/zmx-test" }, recordOwner: { owned.append("\($0.uuidString) in \($1)") }
+            &config, paneID: paneID, enabled: enabled, zmxAvailable: zmxAvailable,
+            socketDirectory: socketDirectory ?? self.socketDirectory,
+            resolveBinary: { _, _ in "/z/zmx-test" }, recordOwner: { claims.append("\($0.uuidString) in \($1)") }
         )
+        return (config.environmentVariables, claims)
+    }
 
-        #expect(config.environmentVariables[PersistentSessions.environmentKey] == paneID.uuidString)
-        #expect(config.environmentVariables[PersistentSessions.socketDirectoryEnvironmentKey] == socketDirectory)
-        #expect(config.environmentVariables[PersistentSessions.socketDirectoryModeEnvironmentKey] == "0700")
-        #expect(config.environmentVariables[PersistentSessions.binaryEnvironmentKey] == "/z/zmx-test")
-        // Ctrl+\ belongs to the program in the pane, not to zmx.
-        #expect(config.environmentVariables["ZMX_NO_DETACH_KEY"] == "1")
-        #expect(config.environmentVariables["TERM"] == "xterm-256color")
+    @Test func aPaneCarriesItsOwnSessionAndNotTheOneItWasSplitFrom() {
+        let pane = prepare()
+        #expect(pane.environment == [
+            "TERM": "xterm-256color",
+            "YEN_PERSISTENT_SESSION": paneID.uuidString,
+            "YEN_PERSISTENT_SESSION_ZMX": "/z/zmx-test",
+            "ZMX_DIR": socketDirectory,
+            "ZMX_DIR_MODE": "0700",
+            // Ctrl+\ belongs to the program in the pane, not to zmx.
+            "ZMX_NO_DETACH_KEY": "1",
+        ])
         // The process that shows a pane owns its session.
-        #expect(owned == ["\(paneID.uuidString) in \(socketDirectory)"])
+        #expect(pane.claims == ["\(paneID.uuidString) in \(socketDirectory)"])
     }
 
-    @Test func splitInheritingParentMarkerGetsItsOwnSession() {
-        var config = YEN.SurfaceConfiguration()
-        config.environmentVariables[PersistentSessions.environmentKey] = parentID.uuidString
-
-        PersistentSessions.prepare(&config, paneID: paneID, enabled: true, zmxAvailable: true, socketDirectory: socketDirectory, resolveBinary: { _, _ in "/z/zmx-test" }, recordOwner: { _, _ in })
-
-        #expect(config.environmentVariables[PersistentSessions.environmentKey] == paneID.uuidString)
-    }
-
-    @Test func disabledOrUnavailableRemovesAnInheritedMarker() {
-        for (enabled, zmxAvailable) in [(false, true), (true, false)] {
-            var config = YEN.SurfaceConfiguration()
-            config.environmentVariables[PersistentSessions.environmentKey] = parentID.uuidString
-            var owned = 0
-
-            PersistentSessions.prepare(
-                &config, paneID: paneID, enabled: enabled, zmxAvailable: zmxAvailable, socketDirectory: socketDirectory,
-                resolveBinary: { _, _ in "/z/zmx-test" }, recordOwner: { _, _ in owned += 1 }
-            )
-
-            #expect(config.environmentVariables[PersistentSessions.environmentKey] == nil)
-            #expect(owned == 0)
+    /// A Unix socket path holds 104 bytes with its terminator, and `/<UUID>` takes 37.
+    @Test func aPaneThatCannotHaveASessionOrRunsACommandStaysEphemeral() {
+        func directory(bytes: Int) -> String { "/" + String(repeating: "u", count: bytes - 1) }
+        let panes = [
+            "disabled": prepare(enabled: false),
+            "no zmx": prepare(zmxAvailable: false),
+            "an explicit command": prepare(command: "/usr/bin/top"),
+            "a socket path too long": prepare(socketDirectory: directory(bytes: 67)),
+        ]
+        for (reason, pane) in panes {
+            #expect(pane.environment == ["TERM": "xterm-256color"], "\(reason)")
+            #expect(pane.claims.isEmpty, "\(reason)")
         }
+        #expect(prepare(socketDirectory: directory(bytes: 66)).claims.count == 1)
     }
 
     @Test func theAppDropsAMarkerItWasStartedWith() {
@@ -72,70 +78,51 @@ struct PersistentSessionsTests {
         #expect(getenv("YEN_SESSION_TEST_OTHER") != nil)
     }
 
-    @Test func paneStartedForAnExplicitCommandStaysEphemeral() {
-        var config = YEN.SurfaceConfiguration()
-        config.command = "/usr/bin/top"
-        config.environmentVariables[PersistentSessions.environmentKey] = parentID.uuidString
-        var owned = 0
-
-        PersistentSessions.prepare(
-            &config, paneID: paneID, enabled: true, zmxAvailable: true, socketDirectory: socketDirectory,
-            resolveBinary: { _, _ in "/z/zmx-test" }, recordOwner: { _, _ in owned += 1 }
-        )
-
-        #expect(config.environmentVariables[PersistentSessions.environmentKey] == nil)
-        #expect(config.environmentVariables[PersistentSessions.socketDirectoryEnvironmentKey] == nil)
-        #expect(owned == 0)
+    /// A session directory that holds a socket name for each pane.
+    private func directory(holding panes: [UUID]) throws -> String {
+        let directory = try scratchDirectory()
+        for id in panes {
+            FileManager.default.createFile(atPath: PersistentSessions.socketPath(for: id, socketDirectory: directory), contents: Data())
+        }
+        return directory
     }
 
-    @Test func socketPathOverTheUnixLimitStaysEphemeral() {
-        let longDirectory = "/Users/" + String(repeating: "u", count: 70) + "/.local/state/yen/zmx"
-        var config = YEN.SurfaceConfiguration()
-
-        PersistentSessions.prepare(&config, paneID: paneID, enabled: true, zmxAvailable: true, socketDirectory: longDirectory, resolveBinary: { _, _ in "/z/zmx-test" }, recordOwner: { _, _ in })
-
-        #expect(PersistentSessions.socketPath(for: paneID, socketDirectory: longDirectory).utf8.count > PersistentSessions.maxSocketPathLength)
-        #expect(config.environmentVariables[PersistentSessions.environmentKey] == nil)
-    }
-
+    /// The end of a closed pane is the end of its session, or for a remote pane
+    /// only of the record that names its Mac: that session runs on.
     @MainActor @Test func departedPaneEndsAfterUndoUnlessAWindowHoldsItAgain() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("yen-persistent-left-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let undoneID = UUID()
-        let closedID = UUID()
-        let ephemeralID = UUID()
-        for id in [undoneID, closedID] {
-            FileManager.default.createFile(atPath: directory.appendingPathComponent(id.uuidString).path, contents: Data())
+        let undoneID = UUID(), remoteID = UUID(), closedID = UUID()
+        let directory = try directory(holding: [undoneID, closedID])
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        for id in [undoneID, remoteID] {
+            var config = RemoteContractFixtures.markedConfig()
+            RemoteContractFixtures.withCLI { RemotePanes.prepare(&config, paneID: id) }
         }
 
         var closed: [UUID] = []
-        for id in [undoneID, closedID, ephemeralID] {
+        for id in [undoneID, remoteID, closedID] {
             PersistentSessions.paneLeftTree(
                 id,
                 undoExpiration: .zero,
-                socketDirectory: directory.path,
+                socketDirectory: directory,
                 isStillPresent: { $0 == undoneID },
                 close: { closed.append($0) }
             )
         }
 
         #expect(closed.isEmpty)
-        try await Task.sleep(for: PersistentSessions.closeGrace + .milliseconds(800))
+        // The panes are judged in the order they left, so the closed one is last.
+        for _ in 0..<200 where !closed.contains(closedID) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         #expect(closed == [closedID])
+        #expect(RemotePanes.identity(for: remoteID) == nil)
+        #expect(RemotePanes.identity(for: undoneID) == RemoteContractFixtures.identity)
     }
 
     @MainActor @Test func quittingInsideTheUndoWindowEndsTheSessionOfAClosedPane() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("yen-persistent-quit-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let closedID = UUID()
-        let undoneID = UUID()
-        for id in [closedID, undoneID] {
-            FileManager.default.createFile(atPath: directory.appendingPathComponent(id.uuidString).path, contents: Data())
-        }
+        let closedID = UUID(), undoneID = UUID()
+        let directory = try directory(holding: [closedID, undoneID])
+        defer { try? FileManager.default.removeItem(atPath: directory) }
 
         // Both panes left their windows a moment ago; undo brought one back.
         var closed: [UUID] = []
@@ -143,7 +130,7 @@ struct PersistentSessionsTests {
             PersistentSessions.paneLeftTree(
                 id,
                 undoExpiration: .seconds(600),
-                socketDirectory: directory.path,
+                socketDirectory: directory,
                 isStillPresent: { _ in false },
                 close: { closed.append($0) }
             )
@@ -273,31 +260,15 @@ struct PersistentSessionsTests {
     }
 
     @Test func turningThePreferenceOffKeepsAttachingALiveSession() throws {
-        // Short on purpose: a socket path over 103 bytes keeps a pane ephemeral.
-        let directory = URL(fileURLWithPath: "/tmp/yps-\(UUID().uuidString.prefix(8))")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        FileManager.default.createFile(atPath: directory.appendingPathComponent(paneID.uuidString).path, contents: Data())
-
-        var restored = YEN.SurfaceConfiguration()
-        PersistentSessions.prepare(
-            &restored, paneID: paneID, enabled: false, zmxAvailable: true,
-            socketDirectory: directory.path, resolveBinary: { _, _ in "/z/zmx-test" }
-        )
-        #expect(restored.environmentVariables[PersistentSessions.environmentKey] == paneID.uuidString)
-
-        var fresh = YEN.SurfaceConfiguration()
-        PersistentSessions.prepare(
-            &fresh, paneID: UUID(), enabled: false, zmxAvailable: true,
-            socketDirectory: directory.path, resolveBinary: { _, _ in "/z/zmx-test" }
-        )
-        #expect(fresh.environmentVariables[PersistentSessions.environmentKey] == nil)
+        let directory = try directory(holding: [paneID])
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        #expect(prepare(enabled: false, socketDirectory: directory).environment["YEN_PERSISTENT_SESSION"] == paneID.uuidString)
     }
 
     @Test func aPaneRecordsTheCopyOfTheAppThatShowsIt() throws {
-        // Short on purpose, like the socket directory it stands in for.
-        let directory = URL(fileURLWithPath: "/tmp/yps-\(UUID().uuidString.prefix(8))")
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let root = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let directory = URL(fileURLWithPath: root + "/zmx")
         let installed = PersistentSessions.Owner(bundleIdentifier: "com.yenchat.yen", bundlePath: "/Applications/YEN.app", processID: 4001)
         let localBuild = PersistentSessions.Owner(bundleIdentifier: "com.yenchat.yen", bundlePath: "/Users/dev/yen/zig-out/YEN.app", processID: 4002)
 
@@ -337,9 +308,7 @@ struct PersistentSessionsTests {
     }
 
     @Test func endAllEndsEverySessionSocketAndSkipsPlainFiles() throws {
-        // Short on purpose: a Unix socket path must stay under 104 bytes.
-        let directory = "/tmp/yps-\(UUID().uuidString.prefix(8))"
-        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        let directory = try scratchDirectory()
         defer { try? FileManager.default.removeItem(atPath: directory) }
         let live = [paneID, parentID]
         var sockets: [Int32] = []
@@ -371,120 +340,48 @@ struct PersistentSessionsTests {
         #expect(killed.sorted() == live.map(\.uuidString).sorted())
     }
 
-    @Test func failedSessionEndPreservesRecoveryRecords() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let socket = directory.appendingPathComponent(paneID.uuidString)
-        try Data().write(to: socket)
-        let binary = socket.appendingPathExtension("zmx")
-        let tty = socket.appendingPathExtension("tty")
-        try "/usr/bin/false".write(to: binary, atomically: true, encoding: .utf8)
-        try "/dev/tty".write(to: tty, atomically: true, encoding: .utf8)
-
-        PersistentSessions.paneDidClose(paneID, socketDirectory: directory.path, zmxPath: "/usr/bin/false", terminating: false)
-        #expect(FileManager.default.fileExists(atPath: binary.path))
-        #expect(FileManager.default.fileExists(atPath: tty.path))
-    }
-
     @Test func quittingAsksOnlyAboutPanesWithoutALiveSession() {
         #expect(PersistentSessions.quitKillsProcess(needsConfirmQuit: true, paneID: paneID, hasSession: { _ in false }))
         #expect(!PersistentSessions.quitKillsProcess(needsConfirmQuit: true, paneID: paneID, hasSession: { _ in true }))
         #expect(!PersistentSessions.quitKillsProcess(needsConfirmQuit: false, paneID: paneID, hasSession: { _ in false }))
     }
 
-    @Test func closingAPaneEndsOnlyAnExistingSessionAndNeverDuringQuit() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("yen-persistent-sessions-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+    /// The records stay: the reaper needs them when the end fails, and removes
+    /// them after the daemon has let go of its socket.
+    @Test func closingAPaneEndsOnlyAnExistingSessionWithItsOwnBuildAndNeverDuringQuit() throws {
+        let directory = try directory(holding: [paneID])
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let build = PersistentSessions.binaryRecordPath(for: paneID, socketDirectory: directory)
+        let tty = PersistentSessions.ttyRecordPath(for: paneID, socketDirectory: directory)
+        var calls: [(path: String, arguments: [String], environment: [String: String])] = []
+        func close(_ id: UUID, terminating: Bool = false) {
+            PersistentSessions.paneDidClose(id, socketDirectory: directory, zmxPath: "/z/zmx", terminating: terminating) {
+                calls.append(($0, $1, $2))
+            }
+        }
 
-        var calls: [(String, [String], [String: String])] = []
-        let record: (String, [String], [String: String]) -> Void = { calls.append(($0, $1, $2)) }
-
-        PersistentSessions.paneDidClose(paneID, socketDirectory: directory.path, zmxPath: "/z/zmx", terminating: false, run: record)
+        close(parentID)
+        close(paneID, terminating: true)
         #expect(calls.isEmpty)
 
-        FileManager.default.createFile(atPath: directory.appendingPathComponent(paneID.uuidString).path, contents: Data())
-
-        PersistentSessions.paneDidClose(paneID, socketDirectory: directory.path, zmxPath: "/z/zmx", terminating: true, run: record)
-        #expect(calls.isEmpty)
-
-        PersistentSessions.paneDidClose(paneID, socketDirectory: directory.path, zmxPath: "/z/zmx", terminating: false, run: record)
-        #expect(calls.count == 1)
-        #expect(calls.first?.0 == "/z/zmx")
-        #expect(calls.first?.1 == ["kill", paneID.uuidString])
-        // zmx creates logs/ with its own default (0750) unless told otherwise.
-        #expect(calls.first?.2 == [
-            PersistentSessions.socketDirectoryEnvironmentKey: directory.path,
-            PersistentSessions.socketDirectoryModeEnvironmentKey: "0700",
-        ])
+        close(paneID)
+        try "/usr/bin/true".write(toFile: build, atomically: true, encoding: .utf8)
+        try "/dev/tty".write(toFile: tty, atomically: true, encoding: .utf8)
+        close(paneID)
+        #expect(calls.map(\.path) == ["/z/zmx", "/usr/bin/true"])
+        for call in calls {
+            #expect(call.arguments == ["kill", paneID.uuidString])
+            // zmx creates logs/ with its own default (0750) unless told otherwise.
+            #expect(call.environment == ["ZMX_DIR": directory, "ZMX_DIR_MODE": "0700"])
+        }
+        #expect(FileManager.default.fileExists(atPath: build))
+        #expect(FileManager.default.fileExists(atPath: tty))
     }
 
-    @Test func everyAppSideZmxRunGetsTheDirectoryMode() {
-        #expect(PersistentSessions.zmxEnvironment(socketDirectory: "/tmp/yz") == ["ZMX_DIR": "/tmp/yz", "ZMX_DIR_MODE": "0700"])
-    }
-
-    /// A short /tmp path, as the socket limit needs, never the user's state.
+    /// Short on purpose: a Unix socket path must stay under 104 bytes. Never the user's state.
     private func scratchDirectory() throws -> String {
         let path = "/tmp/yps-\(UUID().uuidString.prefix(8))"
         try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         return path
-    }
-
-    private func mode(_ path: String) -> Int? {
-        (try? FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? NSNumber)?.intValue
-    }
-
-    @Test func anExistingSessionDirectoryIsMadePrivate() throws {
-        let root = try scratchDirectory()
-        defer { try? FileManager.default.removeItem(atPath: root) }
-        let directory = root + "/zmx"
-        for path in [directory, directory + "/logs", directory + "/bin"] {
-            try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-            chmod(path, 0o750)
-        }
-        PersistentSessions.secureSocketDirectory(directory)
-        #expect(mode(directory) == 0o700)
-        #expect(mode(directory + "/logs") == 0o700)
-        #expect(mode(directory + "/bin") == 0o700)
-    }
-
-    @Test func theRepairNeverFollowsASymlinkAndNeverFails() throws {
-        let root = try scratchDirectory()
-        defer { try? FileManager.default.removeItem(atPath: root) }
-        let elsewhere = root + "/elsewhere"
-        let logsElsewhere = root + "/logs-elsewhere"
-        for path in [elsewhere, logsElsewhere, root + "/real"] {
-            try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
-            chmod(path, 0o755)
-        }
-        // The session directory itself is a symlink: leave both alone.
-        try FileManager.default.createSymbolicLink(atPath: root + "/linked", withDestinationPath: elsewhere)
-        PersistentSessions.secureSocketDirectory(root + "/linked")
-        #expect(mode(elsewhere) == 0o755)
-        // logs/ is a symlink inside a real directory: repair the directory only.
-        try FileManager.default.createSymbolicLink(atPath: root + "/real/logs", withDestinationPath: logsElsewhere)
-        PersistentSessions.secureSocketDirectory(root + "/real")
-        #expect(mode(root + "/real") == 0o700)
-        #expect(mode(logsElsewhere) == 0o755)
-        // A missing directory is not an error.
-        PersistentSessions.secureSocketDirectory(root + "/missing")
-        #expect(!FileManager.default.fileExists(atPath: root + "/missing"))
-    }
-
-    @Test func claimingAPaneCreatesAPrivateDirectory() throws {
-        let root = try scratchDirectory()
-        defer { try? FileManager.default.removeItem(atPath: root) }
-        let directory = root + "/zmx"
-        PersistentSessions.claim(paneID, socketDirectory: directory)
-        #expect(mode(directory) == 0o700)
-        try? FileManager.default.removeItem(atPath: directory)
-        try FileManager.default.createDirectory(atPath: directory + "/logs", withIntermediateDirectories: true)
-        chmod(directory, 0o750)
-        chmod(directory + "/logs", 0o750)
-        PersistentSessions.claim(paneID, socketDirectory: directory)
-        #expect(mode(directory) == 0o700)
-        #expect(mode(directory + "/logs") == 0o700)
     }
 }

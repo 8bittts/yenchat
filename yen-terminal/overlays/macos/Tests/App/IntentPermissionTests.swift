@@ -4,31 +4,13 @@ import Testing
 import YENKit
 @testable import YEN
 
-private func makeAutomationCommand(
-    actionKey: String,
-    action: String,
-    title: String = "Test Command",
-    description: String = "Test Description"
-) -> YEN.Command {
-    let actionKeyPointer = strdup(actionKey)!
-    let actionPointer = strdup(action)!
-    let titlePointer = strdup(title)!
-    let descriptionPointer = strdup(description)!
-    defer {
-        free(actionKeyPointer)
-        free(actionPointer)
-        free(titlePointer)
-        free(descriptionPointer)
+private func makeAutomationCommand(_ action: String) -> YEN.Command {
+    let key = String(action.prefix { $0 != ":" })
+    return key.withCString { key in
+        action.withCString { action in
+            YEN.Command(cValue: .init(action_key: key, action: action, title: action, description: action))
+        }
     }
-
-    return YEN.Command(
-        cValue: .init(
-            action_key: UnsafePointer(actionKeyPointer),
-            action: UnsafePointer(actionPointer),
-            title: UnsafePointer(titlePointer),
-            description: UnsafePointer(descriptionPointer)
-        )
-    )
 }
 
 /// A window that reports itself as on the screen without appearing there.
@@ -112,6 +94,15 @@ struct IntentPermissionTests {
         ]
     }
 
+    /// Those answers and the ones of the Quick Terminal intent. It can hold panes from before the
+    /// shortcut ran, open or restored.
+    private func allAnswers(about surface: YEN.SurfaceView) async throws -> [String: [TerminalEntity]] {
+        var all = try await answers(about: surface)
+        all["quick terminal, open"] = await QuickTerminalIntent.entities(of: [surface], wasInitialized: true)
+        all["quick terminal, restored"] = await QuickTerminalIntent.entities(of: [surface], wasInitialized: false)
+        return all
+    }
+
     @Test func deniedShortcutsLearnNothingFromAQuery() async throws {
         try await withTerminal(policy: "deny", readAllowed: true) { surface in
             for (question, entities) in try await answers(about: surface) {
@@ -120,10 +111,10 @@ struct IntentPermissionTests {
         }
     }
 
-    @Test func aQueryWithoutReadPermissionGivesOnlyTheTitle() async throws {
+    @Test func withoutReadPermissionShortcutsGetOnlyTheTitle() async throws {
         try await withTerminal(policy: "ask") { surface in
             // An intent asks for permission only after Shortcuts has resolved its terminal.
-            for (question, entities) in try await answers(about: surface) {
+            for (question, entities) in try await allAnswers(about: surface) {
                 let entity = try #require(entities.first, "\(question)")
                 #expect(entity.id == surface.id)
                 #expect(entity.title == "secret-title", "\(question)")
@@ -137,42 +128,14 @@ struct IntentPermissionTests {
     }
 
     @Test(arguments: [("allow", false), ("ask", true)])
-    func aQueryWithReadPermissionGivesTheDetails(policy: String, readAllowed: Bool) async throws {
+    func withReadPermissionShortcutsGetTheDetails(policy: String, readAllowed: Bool) async throws {
         try await withTerminal(policy: policy, readAllowed: readAllowed) { surface in
-            for (question, entities) in try await answers(about: surface) {
+            for (question, entities) in try await allAnswers(about: surface) {
                 let entity = try #require(entities.first, "\(question)")
                 #expect(entity.title == "secret-title", "\(question)")
                 #expect(entity.workingDirectory == "/secret-folder", "\(question)")
                 #expect(entity.screenshot != nil, "\(question)")
             }
-        }
-    }
-
-    /// The Quick Terminal can hold panes from before the shortcut ran, open or restored.
-    @Test(arguments: [true, false])
-    func theQuickTerminalIntentWithoutReadPermissionGivesOnlyTheTitle(wasInitialized: Bool) async throws {
-        try await withTerminal(policy: "ask") { surface in
-            let entity = try #require(
-                await QuickTerminalIntent.entities(of: [surface], wasInitialized: wasInitialized).first
-            )
-            #expect(entity.id == surface.id)
-            #expect(entity.title == "secret-title")
-            #expect(entity.workingDirectory == nil)
-            #expect(entity.pid == nil)
-            #expect(entity.tty == nil)
-            #expect(entity.screenshot == nil)
-        }
-    }
-
-    @Test(arguments: [("allow", false), ("ask", true)])
-    func theQuickTerminalIntentWithReadPermissionGivesTheDetails(policy: String, readAllowed: Bool) async throws {
-        try await withTerminal(policy: policy, readAllowed: readAllowed) { surface in
-            let entity = try #require(
-                await QuickTerminalIntent.entities(of: [surface], wasInitialized: true).first
-            )
-            #expect(entity.title == "secret-title")
-            #expect(entity.workingDirectory == "/secret-folder")
-            #expect(entity.screenshot != nil)
         }
     }
 
@@ -191,196 +154,79 @@ struct IntentPermissionTests {
         }
     }
 
-    @Test func promptPlanUsesSheetWhenAWindowIsVisibleAndAppIsFrontmost() {
-        let window = VisibleWindow()
-
-        let plan = resolveIntentPermissionPromptPlan(
-            keyWindow: nil,
-            mainWindow: nil,
-            orderedWindows: [window],
-            windows: [window],
-            isActive: true,
-            isHidden: false,
-            isFrontmost: true
-        )
-
-        #expect(plan.presentation == .sheet)
-        #expect(!plan.requiresActivation)
-    }
-
     /// A closed Settings window and a hidden Quick Terminal are still windows of the app, and a
     /// question on one of them, or on a menu bar icon, never reaches the user.
-    @Test func promptPlanIsAppModalWhenNoWindowCanShowTheQuestion() {
-        for window in [NSWindow(), VisibleWindowWithoutKeyFocus()] {
-            let plan = resolveIntentPermissionPromptPlan(
+    @Test func theQuestionIsASheetOnlyOnAWindowThatCanShowIt() {
+        func plan(
+            _ windows: [NSWindow],
+            isActive: Bool = true,
+            isHidden: Bool = false,
+            isFrontmost: Bool = true
+        ) -> IntentPermissionPromptPlan {
+            resolveIntentPermissionPromptPlan(
                 keyWindow: nil,
                 mainWindow: nil,
-                orderedWindows: [window],
-                windows: [window],
-                isActive: true,
-                isHidden: false,
-                isFrontmost: true
+                orderedWindows: windows,
+                windows: windows,
+                isActive: isActive,
+                isHidden: isHidden,
+                isFrontmost: isFrontmost
             )
+        }
+        let terminal = VisibleWindow()
 
-            #expect(plan.presentation == .appModal, "visible: \(window.isVisible)")
+        #expect(plan([NSWindow(), terminal]) == .init(presentation: .sheet, requiresActivation: false))
+        for windows in [[], [NSWindow()], [VisibleWindowWithoutKeyFocus()]] {
+            #expect(plan(windows) == .init(presentation: .appModal, requiresActivation: false), "\(windows)")
+        }
+        for background in [
+            plan([terminal], isActive: false), plan([terminal], isHidden: true), plan([terminal], isFrontmost: false),
+        ] {
+            #expect(background == .init(presentation: .sheet, requiresActivation: true))
         }
     }
 
-    @Test func promptPlanFallsBackToAppModalWhenNoWindowsExist() {
-        let plan = resolveIntentPermissionPromptPlan(
-            keyWindow: nil,
-            mainWindow: nil,
-            orderedWindows: [],
-            windows: [],
-            isActive: false,
-            isHidden: true,
-            isFrontmost: false
-        )
-
-        #expect(plan.presentation == .appModal)
-        #expect(plan.requiresActivation)
-    }
-
-    @Test func requestIntentPermissionUsesExistingWindowWithoutForegrounding() async {
-        let window = NSWindow()
-        var preparedApp = false
-        var capturedWindow: NSWindow?
-        var presentedScopes: [IntentPermissionScope] = []
-
+    /// One request with these answers. `activations` counts how often YEN came to the front, and
+    /// `questions` holds the window of each question, nil for one of the whole app.
+    private func request(
+        _ policy: YEN.Config.MacShortcuts?,
+        plan: IntentPermissionPromptPlan = .init(presentation: .appModal, requiresActivation: true),
+        window: NSWindow? = nil,
+        answer: Bool = true
+    ) async -> (allowed: Bool, activations: Int, questions: [NSWindow?]) {
+        var activations = 0
+        var questions: [NSWindow?] = []
         let allowed = await requestIntentPermission(
-            scope: .control,
-            configResolver: { .ask },
-            planResolver: {
-                IntentPermissionPromptPlan(
-                    presentation: .sheet,
-                    requiresActivation: false
-                )
-            },
+            scope: .input,
+            configResolver: { policy },
+            planResolver: { plan },
             promptWindowResolver: { window },
-            appPreparer: { preparedApp = true },
-            promptPresenter: { scope, resolvedWindow, completion in
-                presentedScopes.append(scope)
-                capturedWindow = resolvedWindow
-                completion(true)
+            appPreparer: { activations += 1 },
+            promptPresenter: { scope, window, completion in
+                #expect(scope == .input)
+                questions.append(window)
+                completion(answer)
             }
         )
-
-        #expect(allowed)
-        #expect(!preparedApp)
-        #expect(capturedWindow === window)
-        #expect(presentedScopes == [.control])
+        return (allowed, activations, questions)
     }
 
-    @Test func requestIntentPermissionForegroundsAppAndUsesAppModalFallback() async {
-        var prepareCount = 0
-        var promptWindowResolved = false
-        var capturedWindow: NSWindow?
-        var presentedScopes: [IntentPermissionScope] = []
-
-        let allowed = await requestIntentPermission(
-            scope: .input,
-            configResolver: { .ask },
-            planResolver: {
-                IntentPermissionPromptPlan(
-                    presentation: .appModal,
-                    requiresActivation: true
-                )
-            },
-            promptWindowResolver: {
-                promptWindowResolved = true
-                return NSWindow()
-            },
-            appPreparer: { prepareCount += 1 },
-            promptPresenter: { scope, resolvedWindow, completion in
-                presentedScopes.append(scope)
-                capturedWindow = resolvedWindow
-                completion(true)
-            }
-        )
-
-        #expect(allowed)
-        #expect(prepareCount == 1)
-        #expect(!promptWindowResolved)
-        #expect(capturedWindow == nil)
-        #expect(presentedScopes == [.input])
+    @Test func aRequestUnderAskIsAnsweredByTheUser() async {
+        let window = NSWindow()
+        let sheet = IntentPermissionPromptPlan(presentation: .sheet, requiresActivation: false)
+        for answer in [true, false] {
+            let onAWindow = await request(.ask, plan: sheet, window: window, answer: answer)
+            #expect(onAWindow == (answer, 0, [window]))
+        }
+        // The window of the plan can be gone when the question comes.
+        #expect(await request(.ask, plan: sheet, window: nil) == (true, 0, [nil]))
+        #expect(await request(.ask, window: window) == (true, 1, [nil]))
     }
 
-    @Test func requestIntentPermissionFallsBackToAppModalWhenSheetWindowDisappears() async {
-        var preparedApp = false
-        var promptWindowResolved = false
-        var capturedWindow: NSWindow?
-        var presentedScopes: [IntentPermissionScope] = []
-
-        let allowed = await requestIntentPermission(
-            scope: .control,
-            configResolver: { .ask },
-            planResolver: {
-                IntentPermissionPromptPlan(
-                    presentation: .sheet,
-                    requiresActivation: false
-                )
-            },
-            promptWindowResolver: {
-                promptWindowResolved = true
-                return nil
-            },
-            appPreparer: { preparedApp = true },
-            promptPresenter: { scope, resolvedWindow, completion in
-                presentedScopes.append(scope)
-                capturedWindow = resolvedWindow
-                completion(true)
-            }
-        )
-
-        #expect(allowed)
-        #expect(!preparedApp)
-        #expect(promptWindowResolved)
-        #expect(capturedWindow == nil)
-        #expect(presentedScopes == [.control])
-    }
-
-    @Test func requestIntentPermissionHonorsAllowConfigWithoutPrompting() async {
-        var preparedApp = false
-        var promptPresented = false
-
-        let allowed = await requestIntentPermission(
-            scope: .input,
-            configResolver: { .allow },
-            appPreparer: { preparedApp = true },
-            promptPresenter: { _, _, completion in
-                promptPresented = true
-                completion(false)
-            }
-        )
-
-        #expect(allowed)
-        #expect(!preparedApp)
-        #expect(!promptPresented)
-    }
-
-    @Test func requestIntentPermissionHonorsDenyConfigWithoutPrompting() async {
-        var preparedApp = false
-        var promptPresented = false
-
-        let allowed = await requestIntentPermission(
-            scope: .read,
-            configResolver: { .deny },
-            planResolver: {
-                IntentPermissionPromptPlan(
-                    presentation: .appModal,
-                    requiresActivation: true
-                )
-            },
-            appPreparer: { preparedApp = true },
-            promptPresenter: { _, _, completion in
-                promptPresented = true
-                completion(true)
-            }
-        )
-
-        #expect(!allowed)
-        #expect(!preparedApp)
-        #expect(!promptPresented)
+    @Test func aRequestUnderAllowOrDenyOrWithoutAConfigAsksNothing() async {
+        #expect(await request(.allow, answer: false) == (true, 0, []))
+        #expect(await request(.deny) == (false, 0, []))
+        #expect(await request(nil) == (false, 0, []))
     }
 
     /// The permissions Shortcuts is asked for when it invokes `action`. Every request is refused,
@@ -388,7 +234,7 @@ struct IntentPermissionTests {
     private func scopesAsked(for action: String, on surface: YEN.SurfaceView) async -> [IntentPermissionScope] {
         let terminal = TerminalEntity(withoutDetailsOf: surface)
         let command = CommandEntity(
-            makeAutomationCommand(actionKey: action, action: action),
+            makeAutomationCommand(action),
             for: terminal
         )
         var asked: [IntentPermissionScope] = []
@@ -495,76 +341,25 @@ struct IntentPermissionTests {
         }
     }
 
-    @Test func automationCommandIdentityResolvesCanonicalActionStrings() {
-        let command = makeAutomationCommand(
-            actionKey: "new_tab",
-            action: "new_tab"
-        )
-
-        let resolved = resolveAutomationCommandIdentity(
-            "  NEW_TAB  ",
-            commands: [command]
-        )
-
-        #expect(resolved?.action == "new_tab")
-    }
-
-    @Test func automationCommandIdentityRejectsTriggerPrefixesAndUnsupportedCommands() {
-        let unsupported = makeAutomationCommand(
-            actionKey: "toggle_window_decorations",
-            action: "toggle_window_decorations"
-        )
-        let allowed = makeAutomationCommand(
-            actionKey: "new_tab",
-            action: "new_tab"
-        )
-
-        #expect(resolveAutomationCommandIdentity("+new_tab", commands: [allowed]) == nil)
-        #expect(
-            resolveAutomationCommandIdentity(
-                "toggle_window_decorations",
-                commands: [unsupported]
-            ) == nil
-        )
-    }
-
-    @Test func automationCommandIdentityIgnoresABareActionKey() {
-        let splitLeft = makeAutomationCommand(
-            actionKey: "goto_split",
-            action: "goto_split:left"
-        )
-
-        #expect(resolveAutomationCommandIdentity("goto_split", commands: [splitLeft]) == nil)
-    }
-
-    @Test func automationCommandIdentityPicksTheExactActionAmongSharedActionKeys() {
-        let splitLeft = makeAutomationCommand(
-            actionKey: "goto_split",
-            action: "goto_split:left"
-        )
-        let splitRight = makeAutomationCommand(
-            actionKey: "goto_split",
-            action: "goto_split:right"
-        )
-
-        let resolved = resolveAutomationCommandIdentity(
-            "goto_split:right",
-            commands: [splitLeft, splitRight]
-        )
-
-        #expect(resolved?.action == "goto_split:right")
-    }
-
     /// `text:G` and `text:g` type different keys, so a request for one must not run the other.
-    @Test func automationCommandIdentityTellsActionsApartByCase() {
-        let commands = ["text:G", "text:g"].map {
-            makeAutomationCommand(actionKey: "text", action: $0)
-        }
-
-        for command in commands {
-            #expect(
-                resolveAutomationCommandIdentity(command.action, commands: commands)?.action == command.action
-            )
+    @Test func aRequestRunsOnlyTheCommandItNamesInFull() {
+        let commands = [
+            "new_tab", "goto_split:left", "goto_split:right", "text:G", "text:g",
+            // YEN does not support this one.
+            "toggle_window_decorations",
+        ].map(makeAutomationCommand)
+        let requests: [(String, runs: String?)] = [
+            ("  NEW_TAB  ", "new_tab"),
+            ("goto_split:right", "goto_split:right"),
+            ("text:G", "text:G"),
+            ("text:g", "text:g"),
+            ("goto_split", nil),
+            ("+new_tab", nil),
+            ("", nil),
+            ("toggle_window_decorations", nil),
+        ]
+        for (request, runs) in requests {
+            #expect(resolveAutomationCommandIdentity(request, commands: commands)?.action == runs, "\(request)")
         }
     }
 
@@ -609,7 +404,7 @@ struct IntentPermissionTests {
                 )
 
                 let command = CommandEntity(
-                    makeAutomationCommand(actionKey: action, action: action),
+                    makeAutomationCommand(action),
                     for: terminal
                 )
                 let ran: Bool?
@@ -625,16 +420,9 @@ struct IntentPermissionTests {
 }
 
 struct CommandEntityIdentityTests {
-    @Test func commandEntityIDRoundTripsFullActionIdentity() {
-        let terminalID = UUID()
-        let identity = CommandEntity.ID(
-            terminalId: terminalID,
-            actionIdentity: "goto_split:right"
-        )
-
-        let roundTripped = CommandEntity.ID(rawValue: identity.rawValue)
-
-        #expect(roundTripped?.terminalId == terminalID)
-        #expect(roundTripped?.actionIdentity == "goto_split:right")
+    /// Shortcuts stores the text, and the action after the first colon has colons of its own.
+    @Test func aStoredCommandNamesItsTerminalAndItsWholeAction() {
+        let identity = CommandEntity.ID(terminalId: UUID(), actionIdentity: "goto_split:right")
+        #expect(CommandEntity.ID(rawValue: identity.rawValue) == identity)
     }
 }

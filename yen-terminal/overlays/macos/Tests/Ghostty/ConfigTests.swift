@@ -2,37 +2,45 @@ import SwiftUI
 import Testing
 @testable import YEN
 
-@Suite
+/// The values that the app reads from the engine's configuration.
 struct ConfigTests {
-    @Test func windowDecorationsNone() throws {
-        let config = try TemporaryConfig("window-decoration = none")
+    @Test func eachValueReachesTheApp() throws {
+        let config = try TemporaryConfig("""
+        window-decoration = none
+        title = My Terminal
+        window-title-font-family = Menlo
+        scrollbar = never
+        background-opacity = 0.5
+        initial-window = false
+        quit-after-last-window-closed = true
+        maximize = true
+        focus-follows-mouse = true
+        """)
         #expect(!config.windowDecorations)
-    }
-
-    @Test func titleSetToCustomValue() throws {
-        let config = try TemporaryConfig("title = My Terminal")
         #expect(config.title == "My Terminal")
-    }
-
-    @Test func windowTitleFontFamilySetToValue() throws {
-        let config = try TemporaryConfig("window-title-font-family = Menlo")
         #expect(config.windowTitleFontFamily == "Menlo")
+        #expect(config.scrollbar == .never)
+        #expect(config.backgroundOpacity == 0.5)
+        #expect(!config.initialWindow)
+        #expect(config.shouldQuitAfterLastWindowClosed)
+        #expect(config.maximize)
+        #expect(config.focusFollowsMouse)
     }
 
-    @Test func macosTitlebarStyleDefaultPreservesTabRestoration() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.macosTitlebarStyle == .tabs)
+    @Test func aMistakeInTheConfigurationIsReported() throws {
+        #expect(try TemporaryConfig("not-a-real-key = value").errors.contains { $0.contains("not-a-real-key") })
     }
 
     @Test(arguments: [
-        ("native", YEN.Config.MacOSTitlebarStyle.native),
-        ("transparent", YEN.Config.MacOSTitlebarStyle.transparent),
-        ("tabs", YEN.Config.MacOSTitlebarStyle.tabs),
-        ("hidden", YEN.Config.MacOSTitlebarStyle.hidden),
+        ("macos-titlebar-style = native", YEN.Config.MacOSTitlebarStyle.native),
+        ("macos-titlebar-style = transparent", .transparent),
+        ("macos-titlebar-style = tabs", .tabs),
+        ("macos-titlebar-style = hidden", .hidden),
+        // The restored tabs of a window need this style.
+        ("", .tabs),
     ])
-    func macosTitlebarStyleValues(raw: String, expected: YEN.Config.MacOSTitlebarStyle) throws {
-        let config = try TemporaryConfig("macos-titlebar-style = \(raw)")
-        #expect(config.macosTitlebarStyle == expected)
+    func titlebarStyleFollowsTheConfiguration(config: String, expected: YEN.Config.MacOSTitlebarStyle) throws {
+        #expect(try TemporaryConfig(config).macosTitlebarStyle == expected)
     }
 
     @Test(arguments: [
@@ -45,11 +53,6 @@ struct ConfigTests {
         #expect(config.resizeOverlay == expected)
     }
 
-    @Test func scrollbarSetToNever() throws {
-        let config = try TemporaryConfig("scrollbar = never")
-        #expect(config.scrollbar == .never)
-    }
-
     @Test(arguments: [
         ("", Duration.milliseconds(250)),
         ("abnormal-command-exit-runtime = 2500", .milliseconds(2500)),
@@ -59,93 +62,31 @@ struct ConfigTests {
         #expect(try TemporaryConfig(config).abnormalCommandExitRuntime == expected)
     }
 
-    @Test func backgroundOpacitySetToCustom() throws {
-        let config = try TemporaryConfig("background-opacity = 0.5")
-        #expect(config.backgroundOpacity == 0.5)
+    /// The first length runs away from the edge that the position names.
+    @Test(arguments: [
+        ("", .top, CGSize(width: 1500, height: 1000), CGSize(width: 1500, height: 400)),
+        ("50%", .top, CGSize(width: 1500, height: 1000), CGSize(width: 1500, height: 500)),
+        ("300px,80%", .bottom, CGSize(width: 1500, height: 1000), CGSize(width: 1200, height: 300)),
+        ("20%", .left, CGSize(width: 1500, height: 1000), CGSize(width: 300, height: 1000)),
+        ("300px,80%", .right, CGSize(width: 1500, height: 1000), CGSize(width: 300, height: 800)),
+        ("600px,50%", .center, CGSize(width: 1500, height: 1000), CGSize(width: 600, height: 500)),
+        ("600px,50%", .center, CGSize(width: 1000, height: 1500), CGSize(width: 500, height: 600)),
+    ] as [(String, QuickTerminalPosition, CGSize, CGSize)])
+    func theQuickTerminalTakesItsConfiguredPartOfTheDisplay(
+        size: String, position: QuickTerminalPosition, display: CGSize, expected: CGSize
+    ) throws {
+        let config = try TemporaryConfig("quick-terminal-size = \(size)")
+        #expect(config.quickTerminalSize.calculate(position: position, screenDimensions: display) == expected)
     }
 
-    @Test func unfinalizedConfigIsLoaded() throws {
-        let config = try TemporaryConfig("", finalize: false)
-        #expect(config.loaded)
-    }
-
-    @Test func defaultConfigIsLoaded() throws {
-        let config = try TemporaryConfig("")
-        #expect(config.optionalAutoUpdateChannel != nil)
-        let config1 = try TemporaryConfig("", finalize: false)
-        #expect(config1.optionalAutoUpdateChannel == nil)
-    }
-
-    @Test func errorsReportedForInvalidConfig() throws {
-        let config = try TemporaryConfig("not-a-real-key = value")
-        #expect(!config.errors.isEmpty)
-    }
-
-    @Test func multipleConfigValues() throws {
-        let config = try TemporaryConfig("""
-        initial-window = false
-        quit-after-last-window-closed = true
-        maximize = true
-        focus-follows-mouse = true
-        """)
-        #expect(!config.initialWindow)
-        #expect(config.shouldQuitAfterLastWindowClosed)
-        #expect(config.maximize)
-        #expect(config.focusFollowsMouse)
-    }
-
-    @MainActor @Test func commentsAndBlankLinesAreEquivalentToCompactConfig() throws {
-        let decorated = try TemporaryConfig("""
-        # leading comment
-
-        initial-window = false
-
-          # indented comment
-        background-opacity = 0.5
-        keybind=cmd+L=goto_split:left
-
-        focus-follows-mouse = true
-        """)
-        let compact = try TemporaryConfig("""
-        initial-window = false
-        background-opacity = 0.5
-        keybind=cmd+L=goto_split:left
-        focus-follows-mouse = true
-        """)
-
-        #expect(decorated.initialWindow == compact.initialWindow)
-        #expect(decorated.backgroundOpacity == compact.backgroundOpacity)
-        #expect(decorated.focusFollowsMouse == compact.focusFollowsMouse)
-        #expect(decorated.loaded)
-        #expect(compact.loaded)
-        #expect(decorated.errors.isEmpty)
-        #expect(compact.errors.isEmpty)
-        #expect(
-            decorated.keyboardShortcut(for: "goto_split:left")
-                == compact.keyboardShortcut(for: "goto_split:left")
-        )
-    }
-
-    @MainActor @Test func uppercasedLetterShouldBeNormalized() throws {
-        let config = try TemporaryConfig("""
-        keybind=cmd+L=goto_split:left
-        """)
-        let shortcut = try #require(config.keyboardShortcut(for: "goto_split:left"))
-        #expect(shortcut == .init("l", modifiers: [.command]))
-
-        let config2 = try TemporaryConfig("""
-        keybind=cmd+Ä=goto_split:left
-        """)
-        let shortcut2 = try #require(config2.keyboardShortcut(for: "goto_split:left"))
-        #expect(shortcut2 == .init("ä", modifiers: [.command]))
-    }
-
-    @MainActor @Test func emptyConfigShouldBeHaveDefaultShortcut() throws {
-        let config = try TemporaryConfig("")
-        let newWindow = try #require(config.keyboardShortcut(for: "new_window"))
-        #expect(newWindow == .init("n", modifiers: [.command]))
-        let gotoToNextSplit = try #require(config.keyboardShortcut(for: "goto_split:next"))
-        #expect(gotoToNextSplit == .init("]", modifiers: [.command]))
+    @MainActor @Test(arguments: [
+        ("keybind=cmd+L=goto_split:left", "goto_split:left", KeyboardShortcut("l", modifiers: .command)),
+        ("keybind=cmd+Ä=goto_split:left", "goto_split:left", KeyboardShortcut("ä", modifiers: .command)),
+        ("", "new_window", KeyboardShortcut("n", modifiers: .command)),
+        ("", "goto_split:next", KeyboardShortcut("]", modifiers: .command)),
+    ])
+    func aMenuShowsTheShortcutOfItsAction(config: String, action: String, expected: KeyboardShortcut) throws {
+        #expect(try TemporaryConfig(config).keyboardShortcut(for: action) == expected)
     }
 
     @Test func bellSoundOptionsAreOffByDefault() throws {

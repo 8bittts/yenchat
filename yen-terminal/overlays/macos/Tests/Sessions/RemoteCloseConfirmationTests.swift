@@ -4,6 +4,8 @@ import Testing
 import YENKit
 @testable import YEN
 
+private typealias Fixtures = RemoteContractFixtures
+
 /// Closing a remote pane ends only the local client; the session keeps
 /// running on the other Mac, so no close path may warn that a process will be
 /// killed. A local pane with a running process still asks. That question
@@ -12,51 +14,11 @@ import YENKit
 @MainActor
 @Suite(.serialized)
 struct RemoteCloseConfirmationTests {
-    private static var retainedControllers: [TerminalController] = []
-
-    /// A client that keeps running, so the remote pane has a live process.
-    private static let liveCLI: String = {
-        let path = NSTemporaryDirectory() + "yen-remote-close-cli-\(getpid()).sh"
-        try? "#!/bin/sh\nsleep 600\n".write(toFile: path, atomically: true, encoding: .utf8)
-        chmod(path, 0o755)
-        return path
-    }()
-
-    private let identity = RemotePaneIdentity(
-        displayName: "Studio",
-        sshTarget: "studio.example.invalid",
-        sessionID: UUID(uuidString: "0A1B2C3D-4E5F-4061-8273-94A5B6C7D8E9")!
-    )!
-
-    private func remoteConfig() -> YEN.SurfaceConfiguration {
-        var config = YEN.SurfaceConfiguration()
-        config.environmentVariables[RemotePanes.markerEnvironmentKey] = RemotePanes.marker(for: identity)
-        return config
-    }
-
-    /// A local pane whose command keeps running.
-    private func busyLocalConfig() -> YEN.SurfaceConfiguration {
+    /// A local pane whose command keeps running, beside a remote pane.
+    private func busyMixedTab() throws -> (controller: TerminalController, local: YEN.SurfaceView, remote: YEN.SurfaceView) {
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sh -c 'sleep 600; :'"
-        return config
-    }
-
-    private func controller(_ config: YEN.SurfaceConfiguration) throws -> TerminalController {
-        let appDelegate = try #require(NSApp.delegate as? AppDelegate, "Expected AppDelegate-backed test host.")
-        RemotePanes._testSetCLIPath(Self.liveCLI)
-        defer { RemotePanes._testSetCLIPath(nil) }
-        let controller = TerminalController(appDelegate.yen, withBaseConfig: config)
-        Self.retainedControllers.append(controller)
-        _ = controller.window
-        return controller
-    }
-
-    private func remoteSurface() throws -> YEN.SurfaceView {
-        let appDelegate = try #require(NSApp.delegate as? AppDelegate)
-        let app = try #require(appDelegate.yen.app)
-        RemotePanes._testSetCLIPath(Self.liveCLI)
-        defer { RemotePanes._testSetCLIPath(nil) }
-        return YEN.SurfaceView(app, baseConfig: remoteConfig())
+        return try Fixtures.mixedTab(local: config)
     }
 
     /// The engine's own answer, before YEN's close rule.
@@ -71,18 +33,9 @@ struct RemoteCloseConfirmationTests {
         }
     }
 
-    @Test func theRuleAsksOnlyForALocalPaneTheEngineAsksFor() throws {
-        let remote = try remoteSurface()
-        #expect(!RemotePanes.closeNeedsConfirmation(paneID: remote.id, engineNeedsConfirm: true))
-        #expect(!RemotePanes.closeNeedsConfirmation(paneID: remote.id, engineNeedsConfirm: false))
-        #expect(RemotePanes.closeNeedsConfirmation(paneID: UUID(), engineNeedsConfirm: true))
-        #expect(!RemotePanes.closeNeedsConfirmation(paneID: UUID(), engineNeedsConfirm: false))
-    }
-
     @Test func aRemoteTabClosesWithoutAsking() async throws {
-        let controller = try controller(remoteConfig())
+        let controller = try Fixtures.controller(Fixtures.markedConfig())
         let surface = try #require(controller.surfaceTree.first)
-        #expect(surface.remotePaneIdentity == identity)
         await waitUntil { engineNeedsConfirm(surface) }
         // The engine sees a running process; YEN knows the session survives.
         #expect(engineNeedsConfirm(surface))
@@ -91,30 +44,26 @@ struct RemoteCloseConfirmationTests {
     }
 
     @Test func aMixedTabStillAsksForItsLocalProcess() async throws {
-        let controller = try controller(busyLocalConfig())
-        let local = try #require(controller.surfaceTree.first)
-        let remote = try remoteSurface()
-        controller.surfaceTree = try controller.surfaceTree.inserting(view: remote, at: local, direction: .right)
+        let (controller, local, remote) = try busyMixedTab()
         await waitUntil { local.needsConfirmQuit && engineNeedsConfirm(remote) }
 
         #expect(local.needsConfirmQuit)
         #expect(engineNeedsConfirm(remote))
         #expect(!remote.needsConfirmQuit)
-        #expect(controller.surfaceTree.contains(where: { $0.needsConfirmQuit }))
         #expect(!controller.windowCanBeClosedWithoutConfirmation())
+        // A local pane with nothing running does not ask.
+        #expect(!RemotePanes.closeNeedsConfirmation(paneID: local.id, engineNeedsConfirm: false))
     }
 
     @Test func closingARemotePaneDoesNotAskAndALocalBusyPaneDoes() async throws {
-        let controller = try controller(busyLocalConfig())
-        let local = try #require(controller.surfaceTree.first)
-        let remote = try remoteSurface()
-        controller.surfaceTree = try controller.surfaceTree.inserting(view: remote, at: local, direction: .right)
+        let (controller, local, remote) = try busyMixedTab()
+        let window = try #require(controller.window)
         await waitUntil { local.needsConfirmQuit }
 
         // The engine reports a live process for both; the remote pane goes at once.
         NotificationCenter.default.post(name: YEN.Notification.yenCloseSurface, object: remote, userInfo: ["process_alive": true])
         #expect(!controller.surfaceTree.contains(remote))
-        #expect(controller.window?.attachedSheet == nil)
+        #expect(window.attachedSheet == nil)
 
         // The local pane raises the "Close Terminal?" alert and stays until
         // the user answers.
@@ -156,37 +105,27 @@ struct RemoteCloseConfirmationTests {
         }
     }
 
-    /// How often one close request closes when its question ends with `answer`.
-    private func closes(after answer: NSApplication.ModalResponse?) async throws -> Int {
+    @Test func onlyAYesCloses() async throws {
         let app = try #require(NSApp.delegate as? AppDelegate)
-        let controller = AnsweredController(app.yen, surfaceTree: .init())
-        controller.answer = answer
-        var closes = 0
-        controller.confirmClose(messageText: "Close Tab?", informativeText: "") { closes += 1 }
+        let answers: [(answer: NSApplication.ModalResponse?, closes: Int, meaning: Comment)] = [
+            (.alertFirstButtonReturn, 1, "Close"),
+            (.OK, 1, "no window to ask in"),
+            (.alertSecondButtonReturn, 0, "Cancel"),
+            (nil, 0, "the question of another close is open"),
+        ]
+        for (answer, expected, meaning) in answers {
+            let controller = AnsweredController(app.yen, surfaceTree: .init())
+            controller.answer = answer
+            var closes = 0
+            controller.confirmClose(messageText: "Close Tab?", informativeText: "") { closes += 1 }
 
-        for _ in 0..<80 where controller.questions == 0 {
-            try await Task.sleep(for: .milliseconds(50))
+            for _ in 0..<80 where controller.questions == 0 {
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            try #require(controller.questions == 1, meaning)
+            // The close runs after the answer; leave it time to run when it should not.
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(closes == expected, meaning)
         }
-        try #require(controller.questions == 1)
-        // The close runs after the answer; leave it time to run when it should not.
-        try await Task.sleep(for: .milliseconds(100))
-        return closes
-    }
-
-    @Test func aCloseWhileTheQuestionIsOpenDoesNotClose() async throws {
-        #expect(try await closes(after: nil) == 0)
-    }
-
-    @Test func theCloseButtonCloses() async throws {
-        #expect(try await closes(after: .alertFirstButtonReturn) == 1)
-    }
-
-    @Test func theCancelButtonDoesNotClose() async throws {
-        #expect(try await closes(after: .alertSecondButtonReturn) == 0)
-    }
-
-    /// The controller answers OK itself when it has no window to ask in.
-    @Test func aCloseWithNoWindowToAskInCloses() async throws {
-        #expect(try await closes(after: .OK) == 1)
     }
 }

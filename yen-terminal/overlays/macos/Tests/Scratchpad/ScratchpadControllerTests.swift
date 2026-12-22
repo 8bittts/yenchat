@@ -4,279 +4,165 @@ import Testing
 
 @MainActor
 struct ScratchpadControllerTests {
-    @Test func terminateFlushPreservesUnreadableExistingFile() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+    private let folder: TemporaryFolder
+    private let notes: URL
+    private let controller: ScratchpadController
 
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let fileURL = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        let originalData = Data([0xFF, 0xFE])
-        try originalData.write(to: fileURL)
-
-        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
-        controller.loadPersistedText()
-        controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
-
-        #expect(try Data(contentsOf: fileURL) == originalData)
+    init() throws {
+        folder = try TemporaryFolder()
+        notes = folder.url.appendingPathComponent("scratchpad.txt")
+        controller = ScratchpadController(storage: ScratchpadStorage(fileURL: notes))
     }
 
-    @Test func editingAfterLoadFailureAllowsReplacementToPersist() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+    private func quit() {
+        controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+    }
 
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let fileURL = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        try Data([0xFF, 0xFE]).write(to: fileURL)
-
-        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
+    @Test func aQuitKeepsNotesItCannotReadAndSavesAnEditMadeOverThem() throws {
+        let unreadable = Data([0xFF, 0xFE])
+        try unreadable.write(to: notes)
         controller.loadPersistedText()
+        quit()
+        #expect(try Data(contentsOf: notes) == unreadable)
+
         controller.text = "replacement"
-        controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
-
-        #expect(try String(contentsOf: fileURL, encoding: .utf8) == "replacement")
-        let kept = root.appendingPathComponent("scratchpad-unreadable.txt", isDirectory: false)
-        #expect(try Data(contentsOf: kept) == Data([0xFF, 0xFE]))
+        quit()
+        #expect(try String(contentsOf: notes, encoding: .utf8) == "replacement")
+        #expect(try Data(contentsOf: folder.url.appendingPathComponent("scratchpad-unreadable.txt")) == unreadable)
     }
 
-    @Test func notesLoadWhenThePanelIsFirstBuilt() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let fileURL = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        try "my notes".write(to: fileURL, atomically: true, encoding: .utf8)
-
-        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
+    @Test func theFirstLayoutShowsTheNotesWithoutTakingTheFocus() throws {
+        try "my notes".write(to: notes, atomically: true, encoding: .utf8)
         #expect(controller.text.isEmpty)
+        controller.visible = true
 
         let panel = controller.ensurePanel()
-        defer { panel.orderOut(nil) }
-        #expect(controller.text == "my notes")
-    }
-
-    @Test func quitBeforeTheFirstOpenLeavesTheNotesFileUntouched() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let fileURL = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        try "my notes".write(to: fileURL, atomically: true, encoding: .utf8)
-
-        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
-        controller.flushPendingSave()
-        controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
-
-        #expect(try String(contentsOf: fileURL, encoding: .utf8) == "my notes")
-    }
-
-    @Test func closingWithoutAnEditKeepsAnOutsideChange() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let fileURL = root.appendingPathComponent("scratchpad.txt", isDirectory: false)
-        try "my notes".write(to: fileURL, atomically: true, encoding: .utf8)
-
-        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
-        controller.loadPersistedText()
-        try "from an editor".write(to: fileURL, atomically: true, encoding: .utf8)
-        controller.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
-
-        #expect(try String(contentsOf: fileURL, encoding: .utf8) == "from an editor")
-    }
-
-    @Test func windowObserversExistOnlyWhileShown() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let controller = ScratchpadController(
-            storage: ScratchpadStorage(fileURL: root.appendingPathComponent("scratchpad.txt"))
-        )
-        #expect(controller.windowObservers.isEmpty)
-
-        controller.visible = true
-        controller.registerScratchpadObservers()
-        let shownCount = controller.windowObservers.count
-        #expect(shownCount > 0)
-        controller.registerScratchpadObservers()
-        #expect(controller.windowObservers.count == shownCount)
-
-        controller.dismiss(restoringFocus: false)
-        #expect(controller.windowObservers.isEmpty)
-    }
-
-    @Test func commandKeysBelongToTheFocusedEditorOfTheKeyPanel() {
-        #expect(ScratchpadController.shouldHandleCommandKey(eventWindowIsPanel: true, editorIsFirstResponder: true))
-        #expect(!ScratchpadController.shouldHandleCommandKey(eventWindowIsPanel: true, editorIsFirstResponder: false))
-        #expect(!ScratchpadController.shouldHandleCommandKey(eventWindowIsPanel: false, editorIsFirstResponder: true))
-    }
-
-    @Test func escapeGoesToAFieldEditorInAnotherWindowFirst() {
-        let fieldEditor = NSTextView()
-        fieldEditor.isFieldEditor = true
-        let scratchpadText = NSTextView()
-
-        #expect(!ScratchpadController.shouldDismissForEscape(
-            eventWindowIsPanel: false,
-            eventWindowFirstResponder: fieldEditor
-        ))
-        #expect(ScratchpadController.shouldDismissForEscape(
-            eventWindowIsPanel: true,
-            eventWindowFirstResponder: scratchpadText
-        ))
-        #expect(ScratchpadController.shouldDismissForEscape(
-            eventWindowIsPanel: false,
-            eventWindowFirstResponder: NSView()
-        ))
-        #expect(ScratchpadController.shouldDismissForEscape(
-            eventWindowIsPanel: false,
-            eventWindowFirstResponder: nil
-        ))
-    }
-
-    @Test func clickInsideScratchpadDoesNotRequestClose() {
-        let shouldClose = ScratchpadController.shouldCloseForMouseDown(
-            eventType: .leftMouseDown,
-            panelFrame: NSRect(x: 100, y: 100, width: 360, height: 480),
-            screenPoint: NSPoint(x: 180, y: 220)
-        )
-
-        #expect(!shouldClose)
-    }
-
-    @Test func outsideMouseDownRequestsClose() {
-        let shouldClose = ScratchpadController.shouldCloseForMouseDown(
-            eventType: .leftMouseDown,
-            panelFrame: NSRect(x: 100, y: 100, width: 360, height: 480),
-            screenPoint: NSPoint(x: 40, y: 220)
-        )
-
-        #expect(shouldClose)
-    }
-
-    @Test func outsideMouseUpDoesNotRequestClose() {
-        let shouldClose = ScratchpadController.shouldCloseForMouseDown(
-            eventType: .leftMouseUp,
-            panelFrame: NSRect(x: 100, y: 100, width: 360, height: 480),
-            screenPoint: NSPoint(x: 40, y: 220)
-        )
-
-        #expect(!shouldClose)
-    }
-
-    @Test func floatingPanelCentersAndFitsTheAvailableWindow() {
-        let bounds = CGRect(x: 30, y: 60, width: 900, height: 600)
-        let center = CGPoint(x: 0.5, y: 0.5)
-        let frame = ScratchpadController.panelFrame(in: bounds, preferred: nil, center: center)
-        #expect(abs(frame.midX - bounds.midX) <= 1)
-        #expect(abs(frame.midY - bounds.midY) <= 1)
-        let custom = CGSize(width: 450, height: 290)
-        #expect(ScratchpadController.panelFrame(in: bounds, preferred: custom, center: center).size == custom)
-        let tiny = CGRect(x: 0, y: 0, width: 180, height: 140)
-        #expect(tiny.contains(ScratchpadController.panelFrame(in: tiny, preferred: custom, center: center)))
-    }
-
-    @Test func firstLayoutRegistersEditorWithoutChangingFocus() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let controller = ScratchpadController(
-            storage: ScratchpadStorage(fileURL: root.appendingPathComponent("scratchpad.txt"))
-        )
-
-        controller.visible = true
-        defer { controller.visible = false }
-        let panel = controller.ensurePanel()
-        defer { panel.orderOut(nil) }
         panel.setFrame(NSRect(x: 0, y: 0, width: 520, height: 480), display: false)
         panel.contentView?.layoutSubtreeIfNeeded()
 
-        let textView = try #require(controller.textView)
+        let editor = try #require(controller.textView)
+        #expect(editor.string == "my notes")
         #expect(!panel.isVisible)
-        #expect(!panel.isKeyWindow)
-        #expect(panel.firstResponder !== textView)
+        #expect(panel.firstResponder !== editor)
     }
 
-    @Test func aCommandKeyInAnotherWindowLeavesTheNotesAlone() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let fileURL = root.appendingPathComponent("scratchpad.txt")
-        try "my notes".write(to: fileURL, atomically: true, encoding: .utf8)
-        let controller = ScratchpadController(storage: ScratchpadStorage(fileURL: fileURL))
+    @Test func theCloseButtonHidesThePanelAndStopsFollowingWindows() {
         let panel = controller.ensurePanel()
-        defer { panel.orderOut(nil) }
-        panel.contentView?.layoutSubtreeIfNeeded()
-        let textView = try #require(controller.textView)
-        // The panel keeps its first responder while Settings or another window is key.
-        #expect(panel.makeFirstResponder(textView))
-        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        controller.visible = true
+        controller.registerScratchpadObservers()
+        let observers = controller.windowObservers.map(ObjectIdentifier.init)
+        #expect(!observers.isEmpty)
+        controller.registerScratchpadObservers()
+        #expect(controller.windowObservers.map(ObjectIdentifier.init) == observers, "a second set would outlive the panel")
 
-        let event = try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
-            context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0
-        ))
-        #expect(!controller.handleScratchpadCommandKey(event, in: panel))
-        #expect(textView.selectedRange().length == 0)
-    }
+        #expect(!controller.windowShouldClose(panel))
 
-    @Test func auxiliaryAnchorPolicyRejectsQuickTerminalFullscreenAndMiniaturizedWindows() {
-        #expect(!TerminalAuxiliaryAnchorPolicy.canAnchor(
-            windowControllerIsTerminal: true,
-            isQuickTerminal: true,
-            isFullscreen: false,
-            isMiniaturized: false,
-            isVisible: true
-        ))
-        #expect(!TerminalAuxiliaryAnchorPolicy.canAnchor(
-            windowControllerIsTerminal: true,
-            isQuickTerminal: false,
-            isFullscreen: true,
-            isMiniaturized: false,
-            isVisible: true
-        ))
-        #expect(!TerminalAuxiliaryAnchorPolicy.canAnchor(
-            windowControllerIsTerminal: true,
-            isQuickTerminal: false,
-            isFullscreen: false,
-            isMiniaturized: true,
-            isVisible: true
-        ))
-    }
-
-    @Test func scratchpadPanelStaysRetainedAfterClose() {
-        let panel = ScratchpadPanel()
-
+        #expect(!controller.visible)
+        #expect(controller.windowObservers.isEmpty)
+        #expect(controller.ensurePanel() === panel)
         #expect(!panel.isReleasedWhenClosed)
     }
 
-    @Test func validatesToggleMenuItemAgainstScratchpadPreference() {
-        let key = ScratchpadController.scratchpadEnabledPreferenceKey
-        let defaults = UserDefaults.standard
-        let originalValue = defaults.object(forKey: key)
-        defer {
-            if let originalValue {
-                defaults.set(originalValue, forKey: key)
-            } else {
-                defaults.removeObject(forKey: key)
-            }
+    /// The panel keeps its first responder while Settings or another window is
+    /// key, so a shortcut typed there must not reach the notes.
+    @Test func aCommandKeyIsForTheFocusedEditorOfItsOwnPanel() throws {
+        let (panel, other) = (Self.panel(), Self.panel())
+        let editor = NSTextView()
+        editor.string = "my notes"
+        panel.contentView?.addSubview(editor)
+        controller.registerTextView(editor)
+
+        func selectsAll(_ modifiers: NSEvent.ModifierFlags = .command, in window: NSPanel) throws -> Bool {
+            editor.setSelectedRange(NSRange(location: 0, length: 0))
+            let event = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0
+            ))
+            try #require(event.window === window)
+            let handled = controller.handleScratchpadCommandKey(event, in: panel)
+            #expect(handled == (editor.selectedRange().length > 0))
+            return handled
         }
 
-        let item = NSMenuItem(
-            title: "Toggle Scratchpad",
-            action: #selector(ScratchpadController.toggleAction(_:)),
-            keyEquivalent: "j"
-        )
-        item.target = ScratchpadController.shared
+        #expect(try !selectsAll(in: panel), "nothing has the focus")
+        #expect(panel.makeFirstResponder(editor))
+        #expect(try selectsAll(in: panel))
+        #expect(try !selectsAll([.command, .shift], in: panel))
+        #expect(try !selectsAll(in: other))
+    }
 
-        defaults.set(false, forKey: key)
-        #expect(!ScratchpadController.shared.validateMenuItem(item))
+    private static func panel() -> NSPanel {
+        NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: .titled, backing: .buffered, defer: false)
+    }
 
-        defaults.set(true, forKey: key)
-        #expect(ScratchpadController.shared.validateMenuItem(item))
+    /// An inline rename in another window ends with Escape and leaves the panel open.
+    @Test func escapeClosesThePanelUnlessAnotherWindowEditsAName() {
+        let rename = NSTextView()
+        rename.isFieldEditor = true
+        for (inPanel, responder, closes) in [
+            (true, NSTextView(), true), (true, rename, true), (false, rename, false), (false, NSView(), true), (false, nil, true),
+        ] as [(Bool, NSResponder?, Bool)] {
+            #expect(ScratchpadController.shouldDismissForEscape(
+                eventWindowIsPanel: inPanel, eventWindowFirstResponder: responder
+            ) == closes, "in the panel: \(inPanel), \(String(describing: responder))")
+        }
+    }
+
+    @Test func onlyAPressOutsideThePanelClosesIt() {
+        let frame = NSRect(x: 100, y: 100, width: 360, height: 480)
+        let (inside, outside) = (NSPoint(x: 180, y: 220), NSPoint(x: 40, y: 220))
+        for (event, point, closes) in [
+            (.leftMouseDown, outside, true), (.rightMouseDown, outside, true), (.otherMouseDown, outside, true),
+            (.leftMouseDown, inside, false), (.leftMouseUp, outside, false), (.keyDown, outside, false),
+        ] as [(NSEvent.EventType, NSPoint, Bool)] {
+            #expect(ScratchpadController.shouldCloseForMouseDown(eventType: event, panelFrame: frame, screenPoint: point) == closes, "\(event) at \(point)")
+        }
+    }
+
+    @Test func thePanelStaysInsideItsWindow() {
+        let window = CGRect(x: 30, y: 60, width: 900, height: 600)
+        let saved = CGSize(width: 450, height: 290)
+        let center = CGPoint(x: 0.5, y: 0.5)
+
+        let first = ScratchpadController.panelFrame(in: window, preferred: nil, center: center)
+        #expect(abs(first.midX - window.midX) <= 1)
+        #expect(abs(first.midY - window.midY) <= 1)
+        #expect(window.contains(first))
+        // The user dragged it to a corner, or made the window small.
+        for corner in [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1)] {
+            let moved = ScratchpadController.panelFrame(in: window, preferred: saved, center: corner)
+            #expect(moved.size == saved)
+            #expect(window.contains(moved))
+        }
+        let small = CGRect(x: 0, y: 0, width: 180, height: 140)
+        #expect(small.contains(ScratchpadController.panelFrame(in: small, preferred: saved, center: center)))
+    }
+
+    @Test func itOpensOnlyOverATerminalWindowOnTheDesktop() {
+        func opens(terminal: Bool = true, quick: Bool = false, full: Bool = false, minimized: Bool = false, visible: Bool = true) -> Bool {
+            TerminalAuxiliaryAnchorPolicy.canAnchor(
+                windowControllerIsTerminal: terminal, isQuickTerminal: quick, isFullscreen: full, isMiniaturized: minimized, isVisible: visible
+            )
+        }
+        #expect(opens())
+        #expect(!opens(terminal: false))
+        #expect(!opens(quick: true))
+        #expect(!opens(full: true))
+        #expect(!opens(minimized: true))
+        #expect(!opens(visible: false))
+    }
+
+    @Test func theMenuItemFollowsTheScratchpadSwitch() {
+        // A launch argument wins over the saved preference, which stays as it is.
+        let defaults = UserDefaults.standard
+        let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer { defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain) }
+        let item = NSMenuItem(title: "", action: #selector(ScratchpadController.toggleAction(_:)), keyEquivalent: "")
+
+        for enabled in [false, true] {
+            let key = ScratchpadController.scratchpadEnabledPreferenceKey
+            defaults.setVolatileDomain(arguments.merging([key: enabled]) { $1 }, forName: UserDefaults.argumentDomain)
+            #expect(controller.validateMenuItem(item) == enabled)
+        }
     }
 }
