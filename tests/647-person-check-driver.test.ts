@@ -34,6 +34,7 @@ import {
 } from "../scripts/rebuild/lib/person-groups";
 import {
 	HOST_STEPS,
+	onSecondMac,
 	sectionLooks,
 } from "../scripts/rebuild/lib/person-groups-hosts";
 import {
@@ -399,6 +400,22 @@ test("a pid that now runs another process is left alone", () => {
 	} finally {
 		other.kill();
 	}
+});
+
+test("a failed call to the second Mac says why without its address", () => {
+	const address = "somebody@second-mac";
+	const call = () =>
+		onSecondMac("/bin/sh", [
+			"-c",
+			`echo "no route to ${address}" >&2; exit 255`,
+		]);
+	expect(call).toThrow("exited 255");
+	expect(call).not.toThrow(address);
+	expect(onSecondMac("/bin/echo", ["done"])).toBe("done");
+	// Every call of group 7 goes through it.
+	expect(code["scripts/rebuild/lib/person-groups-hosts.ts"]).not.toMatch(
+		/mustRun\("\/usr\/bin\/(?:ssh|scp)"/,
+	);
 });
 
 test("the sshd of the test takes nothing from the account's own ssh folder", async () => {

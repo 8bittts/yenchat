@@ -401,6 +401,22 @@ describe("a run proves nothing", () => {
 		).toEqual({});
 	});
 
+	test("while it names a computer of the operator's network", () => {
+		const row = "EPV-untrusted-config";
+		for (const why of [
+			"ssh somebody@second-mac ls exited 255",
+			"no answer from 100.64.0.9",
+			"no answer from second-mac.example.ts.net",
+		]) {
+			const found = personFindings(
+				record("1", { faults: { [row]: why } }),
+				facts,
+			);
+			expect([why, found.length > 0]).toEqual([why, true]);
+			expect(found.join()).not.toContain(why);
+		}
+	});
+
 	test("for another candidate, an unknown group, value or row", () => {
 		expect(personFindings({ ...record("1"), commit: "x" }, facts)[0]).toContain(
 			"another candidate",
