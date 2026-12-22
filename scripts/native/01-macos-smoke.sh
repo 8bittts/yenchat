@@ -1,6 +1,6 @@
 #!/bin/bash
 # macOS-native validation loop for YEN.
-# Default mode is the narrowest trustworthy check for Codex/local iteration.
+# The default mode is the narrowest check.
 
 set -euo pipefail
 
@@ -14,7 +14,7 @@ SKIP_VENDOR=true
 
 usage() {
     cat <<'EOF'
-Usage: bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh [--fast|--local|--build-only] [--vendor]
+Usage: bash scripts/native/01-macos-smoke.sh [--fast|--local|--build-only] [--vendor]
 
 Modes:
   --fast          Targeted xcodebuild regression loop for the YEN macOS scheme (default)
@@ -34,7 +34,7 @@ Notes:
   - A native UI change is verified only in a running build you have identified:
     the host build and /Applications/YEN.app share com.yenchat.yen, and finding a
     string in the binary proves nothing. A view that does not render is usually its
-    own data dependency, not a stale incremental build. See _docs/05-infrastructure.md
+    own data dependency, not a stale incremental build. See _docs/09-quality.md
     -> Native Test Suite.
 EOF
 }
@@ -108,7 +108,7 @@ case "$MODE" in
 
         if ! xcframework_ready; then
             echo "ERROR: YENKit.xcframework is missing or incomplete." >&2
-            echo "Run: bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --local" >&2
+            echo "Run: bash $REPO_ROOT/scripts/native/01-macos-smoke.sh --local" >&2
             exit 1
         fi
 
@@ -262,19 +262,15 @@ case "$MODE" in
             echo "YEN macOS fast smoke"
             xcodebuild "${XCODE_TEST_ARGS[@]}" build-for-testing
 
-            # [CRITICAL] Fail closed on a run that executed nothing.
+            # xcodebuild exits 0 for a run that executed no test, so the result is
+            # read from the count that it prints.
             #
-            # xcodebuild prints "** TEST EXECUTE SUCCEEDED **" and exits 0 for a run
-            # that executed ZERO cases -- an empty target, a suite that self-skips,
-            # or an -only-testing filter matching nothing all produce that. A green
-            # exit code is therefore not evidence that any test ran. Assert a
-            # POSITIVE executed count instead.
             # Native source assertions read byte-verified copies, so a fresh test
             # host never needs Documents access just to inspect its own source.
             NATIVE_SOURCE_FIXTURES=$(mktemp -d "${TMPDIR:-/tmp}/yen-native-source.XXXXXX")
-            trap 'rm -rf "$NATIVE_SOURCE_FIXTURES"' EXIT
-            python3 "$REPO_ROOT/scripts/native/source-fixtures.py" prepare "$REPO_ROOT" "$NATIVE_SOURCE_FIXTURES"
             FAST_TEST_LOG="${TMPDIR:-/tmp}/yen-fast-test.$$.log"
+            trap 'rm -rf "$NATIVE_SOURCE_FIXTURES"; rm -f "$FAST_TEST_LOG"' EXIT
+            python3 "$REPO_ROOT/scripts/native/source-fixtures.py" prepare "$REPO_ROOT" "$NATIVE_SOURCE_FIXTURES"
             set +e
             TEST_RUNNER_YEN_NATIVE_TEST_SOURCE_ROOT="$NATIVE_SOURCE_FIXTURES" xcodebuild "${XCODE_TEST_ARGS[@]}" test-without-building 2>&1 | tee "$FAST_TEST_LOG"
             FAST_TEST_STATUS=${PIPESTATUS[0]}
@@ -285,7 +281,6 @@ case "$MODE" in
 
             if [ "$FAST_TEST_STATUS" -ne 0 ]; then
                 echo "RECEIPT gate=native-fast executed=$FAST_TEST_COUNT result=FAIL"
-                rm -f "$FAST_TEST_LOG"
                 exit "$FAST_TEST_STATUS"
             fi
 
@@ -294,7 +289,6 @@ case "$MODE" in
                 echo "         An empty target, a self-skipping suite, or an -only-testing" >&2
                 echo "         filter matching nothing all look identical to a pass here." >&2
                 echo "RECEIPT gate=native-fast executed=0 result=FAIL"
-                rm -f "$FAST_TEST_LOG"
                 exit 1
             fi
 
@@ -302,7 +296,6 @@ case "$MODE" in
 
             echo "RAN|native-fast|executed=$FAST_TEST_COUNT"
             echo "RECEIPT gate=native-fast executed=$FAST_TEST_COUNT result=PASS"
-            rm -f "$FAST_TEST_LOG"
         ;;
     local|build-only)
         BUILD_ARGS=()
