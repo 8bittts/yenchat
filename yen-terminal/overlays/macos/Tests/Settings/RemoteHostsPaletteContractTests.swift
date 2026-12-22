@@ -132,6 +132,18 @@ struct RemoteHostsPaletteContractTests {
         #expect(complete.map(\.title) == ["Hosts: No Sessions on Mini"])
     }
 
+    /// The other Mac writes the listing. Two rows with one id would end YEN
+    /// when the palette looks a row up by id.
+    @Test func aSessionTheOtherMacListsTwiceIsOneRow() {
+        let session = RemoteSession(id: Fixtures.sessionID, state: .detached, started: nil, directory: "/Users/dev/src")
+        let again = RemoteSession(id: Fixtures.sessionID, state: .attached, started: Date(timeIntervalSince1970: 1), directory: "/Users/dev/other")
+        let rows = RemoteHostsPaletteRows.peerRows(
+            mini, state: .listed(.sessions([session, again], complete: true)), isOpenHere: { _ in false }, now: Date()
+        )
+        #expect(rows.count == 1)
+        #expect(Set(rows.map(\.id)).count == rows.count)
+    }
+
     /// The tab sidebar reads the same rows, so it inherits the rule.
     @Test func theSidebarShowsABrokenPeerAsAListingFailure() async {
         let fake = OnePeerServices(peer: mini, listing: .sessions([], complete: false))
