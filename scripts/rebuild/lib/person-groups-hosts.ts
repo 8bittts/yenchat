@@ -125,58 +125,110 @@ export async function sectionLooks(
 		await wait(35_000);
 		return `${count(runs() - before, "run")} in 35 s`;
 	};
-	const floating = kind === "floating";
-	if (floating) {
-		// The floating panel opens only when it is asked for.
-		await copy.front();
-		copy.key(B, "command", "shift");
+	/** Collapsed first, then open, then with a second tab in front. */
+	const start = async () => {
+		await copy.find("AXButton", CLOSED);
+		await wait(2000);
+		see("new", state());
+		await copy.press("AXButton", CLOSED);
+		await until(() => runs() > 0, 3000);
 		await wait(1000);
-	}
-	await copy.find("AXButton", CLOSED);
-	await wait(2000);
-	see("new", state());
-	await copy.press("AXButton", CLOSED);
-	await until(() => runs() > 0, 3000);
-	await wait(1000);
-	see("expanded", state());
-	copy.tell("make new tab in window 1");
-	await copy.ready();
-	if (floating) {
-		// The app has 1 floating panel, and it goes with the front tab.
-		const looked = await quiet();
-		const sections = copy.tree("AXButton", CLOSED).length;
-		see("tab", `${count(sections, "section")}, ${looked}`);
-		copy.ax("hide", "on");
-		await until(() => !copy.status().front, 4000);
-		if (copy.status().front) throw new Error("the copy did not go behind");
+		see("expanded", state());
+		copy.tell("make new tab in window 1");
+		await copy.ready();
+	};
+	const firstTab = async (): Promise<string> => {
+		copy.tell("select tab (tab 1 of window 1)");
+		await wait(1000);
+		return copy.window().title;
+	};
+	const minimize = async (title: string, to: "on" | "off") => {
+		copy.ax("minimize", title, to);
+		if (to === "off") await wait(1500);
+	};
+	/** A new window in full screen hides the first one behind its own Space. */
+	const cover = async () => {
+		copy.tell("make new window");
+		await copy.ready();
+		copy.ax("full", copy.window().title, "on");
+		await until(() => copy.windows().some((w) => w.full), 5000, 200);
+	};
+	const uncover = async () => {
+		const full = copy.windows().find((w) => w.full);
+		if (!full) throw new Error("no window is in full screen");
+		copy.ax("full", full.title, "off");
+		await until(() => !copy.windows().some((w) => w.full), 5000, 200);
+		await wait(1500);
+		copy.tell("close window 1");
+	};
+	if (kind === "section") {
+		await start();
 		see("background", await quiet());
-		copy.ax("hide", "off");
-		await copy.front();
-		await wait(1000);
-	} else see("background", await quiet());
-	copy.tell("select tab (tab 1 of window 1)");
+		const title = await firstTab();
+		await minimize(title, "on");
+		see("minimized", await quiet());
+		await minimize(title, "off");
+		await cover();
+		see("space", await quiet());
+		await uncover();
+		const before = runs();
+		await until(() => runs() > before, 36_000, 500);
+		see("back", runs() - before);
+		return;
+	}
+	/** The runs while the panel is out of sight, and those just after it is back. */
+	const away = async (
+		key: string,
+		leave: () => Promise<void>,
+		back: () => Promise<void>,
+	) => {
+		await leave();
+		const looked = await quiet();
+		const before = runs();
+		await back();
+		await until(() => runs() > before, 5000);
+		see(key, `${looked}, then ${count(runs() - before, "run")}`);
+	};
+	// The floating panel opens only when it is asked for.
+	await copy.front();
+	copy.key(B, "command", "shift");
 	await wait(1000);
-	const { title } = copy.window();
-	copy.ax("minimize", title, "on");
-	see("minimized", await quiet());
-	copy.ax("minimize", title, "off");
-	await wait(1500);
-	copy.tell("make new window");
-	await copy.ready();
-	// The new window hides the first one behind its own Space.
-	const other = copy.window().title;
-	copy.ax("full", other, "on");
-	await until(() => copy.windows().some((w) => w.full), 5000, 200);
-	see("space", await quiet());
-	const full = copy.windows().find((w) => w.full);
-	if (!full) throw new Error("no window is in full screen");
-	copy.ax("full", full.title, "off");
-	await until(() => !copy.windows().some((w) => w.full), 5000, 200);
-	await wait(1500);
-	copy.tell("close window 1");
-	const before = runs();
-	await until(() => runs() > before, 36_000, 500);
-	see("back", runs() - before);
+	await start();
+	// The app has 1 floating panel, and it goes with the front tab.
+	const looked = await quiet();
+	const sections = copy.tree("AXButton", CLOSED).length;
+	see("tab", `${count(sections, "section")}, ${looked}`);
+	await away(
+		"background",
+		async () => {
+			copy.ax("hide", "on");
+			await until(() => !copy.status().front, 4000);
+			if (copy.status().front) throw new Error("the copy did not go behind");
+		},
+		async () => {
+			copy.ax("hide", "off");
+			await copy.front();
+		},
+	);
+	const title = await firstTab();
+	await away(
+		"minimized",
+		() => minimize(title, "on"),
+		() => minimize(title, "off"),
+	);
+	await away(
+		"settings",
+		async () => {
+			await copy.settings();
+			const pane = copy.settingsTitle();
+			if (!copy.windows().some((w) => w.main && w.title === pane))
+				throw new Error("Settings is not the key window");
+		},
+		async () => {
+			copy.ax("close", copy.settingsTitle());
+		},
+	);
+	await away("space", cover, uncover);
 }
 
 const sectionRow =

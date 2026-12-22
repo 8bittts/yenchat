@@ -109,6 +109,9 @@ export const PANES = [
 export const SIDEBAR_OFF =
 	"Tab Sidebar is off — enable it in Settings › General";
 
+/** No look while the floating sidebar is out of sight, and 1 at once when it is back, because the data is old by then. */
+const AWAY = "0 runs in 35 s, then 1 run";
+
 /** The groups whose preference names `EPV-preferences-domain` needs. */
 export const KEY_GROUPS = [
 	"0",
@@ -511,7 +514,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"5f": {
 		title: "Hosts: when the section of the floating sidebar looks",
-		seconds: 215,
+		seconds: 225,
 		app: "verify",
 		rows: {
 			"ESS-hosts-sidebar-section": [
@@ -526,18 +529,14 @@ export const GROUPS: Record<string, Group> = {
 					),
 					"with a background tab: the 1 section, which goes with the front tab, and its runs",
 				),
+				f("floating.background", AWAY, "with YEN in the background, then back"),
+				f("floating.minimized", AWAY, "in a minimized window, then back"),
 				f(
-					"floating.background",
-					"0 runs in 35 s",
-					"with YEN in the background",
+					"floating.settings",
+					AWAY,
+					"with Settings as the key window, then back",
 				),
-				f("floating.minimized", "0 runs in 35 s", "in a minimized window"),
-				f("floating.space", "0 runs in 35 s", "behind a full screen window"),
-				f(
-					"floating.back",
-					relation(1, (n) => n > 0),
-					"the control: the runs once it shows again",
-				),
+				f("floating.space", AWAY, "behind a full screen window, then back"),
 			],
 		},
 	},

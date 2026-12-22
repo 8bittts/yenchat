@@ -483,6 +483,7 @@ bun scripts/rebuild/127-window-checks.ts --check
 - It signals a process only while the kernel gives the start time and file that were recorded, because `sshd` changes the name that `ps` shows.
 - The groups `5b` and `5c` start an `sshd` on 127.0.0.1 with keys and a known-hosts file in the scratch folder, and end it; they never read `~/.ssh`.
 - `5e` reads when the Hosts section of the docked sidebar looks for Macs, and `5f` when that of the floating one does.
+  The floating one is out of sight in 4 ways: YEN in the background, a minimized window, Settings as the key window, and another window in full screen.
   They are 2 groups because no group may outlast the 240 seconds for which a run keeps clear of the operator's session check.
 - `3c` sees the engine's password mark, a lock in the cursor's cell, in a picture of the pane, because Accessibility does not show it.
   It compares that cell with the one of a plain `read -r` on the same empty screen.

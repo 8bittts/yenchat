@@ -600,7 +600,7 @@ const open = (group: string, notes: Notes) =>
  */
 class SidebarCopy {
 	readonly looks: number[] = [];
-	private now = 0;
+	now = 0;
 	private due = 0;
 	private expanded = false;
 	private shown = false;
@@ -723,8 +723,11 @@ class SidebarCopy {
 }
 
 describe("the Hosts section of each sidebar", () => {
-	const looks = async (floating: boolean, follows = true) => {
-		const app = new SidebarCopy(floating, follows);
+	const looks = async (
+		floating: boolean,
+		follows = true,
+		app = new SidebarCopy(floating, follows),
+	) => {
 		const notes = new Notes();
 		const kind = floating ? "floating" : "section";
 		await notes.row("ESS-hosts-sidebar-section", () =>
@@ -755,9 +758,19 @@ describe("the Hosts section of each sidebar", () => {
 		]);
 	});
 
-	test("is proved by 2 groups, each short enough for the wait before the operator's session check", () => {
-		for (const id of ["5e", "5f"])
-			expect(PLAN[id]?.seconds).toBeLessThanOrEqual(240);
+	test("is proved by 2 groups, each short enough for the wait before the operator's session check", async () => {
+		for (const [id, floating, follows] of [
+			["5e", false, true],
+			["5f", true, true],
+			["5f", true, false],
+		] as const) {
+			const app = new SidebarCopy(floating, follows);
+			await looks(floating, follows, app);
+			const planned = PLAN[id]?.seconds ?? 0;
+			expect(planned).toBeLessThanOrEqual(240);
+			// The launch, the windows and the helper's own time come on top.
+			expect(app.now / 1000).toBeLessThanOrEqual(planned - 10);
+		}
 		expect(Object.keys(HOST_STEPS)).toContain("5f");
 	});
 });
