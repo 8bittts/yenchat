@@ -6,9 +6,6 @@
 #
 # Policy: any diff requires explicit policy/doc review before baseline refresh.
 
-app-intent-blocked-action:boo
-app-intent-blocked-action:crash-report
-app-intent-blocked-action:show-config
 app-intent-guard:deny-plus-prefix
 app-intent-scope:control
 app-intent-scope:input

@@ -96,16 +96,6 @@ snapshot_privileged_action_surface() {
                 sub(/[^a-zA-Z0-9_].*$/, "", scope)
                 print "app-intent-scope:" scope
             }
-            /let blockedActions: Set<String> = \[/ { in_blocked = 1; next }
-            in_blocked && /\]/ { in_blocked = 0; next }
-            in_blocked {
-                gsub(/"/, "", $0)
-                gsub(/,/, "", $0)
-                gsub(/^[[:space:]]+|[[:space:]]+$/, "", $0)
-                if ($0 != "") {
-                    print "app-intent-blocked-action:" $0
-                }
-            }
         ' "$app_intent_permission_path" >> "$output_file"
         if grep -Fq 'guard !normalized.hasPrefix("+")' "$app_intent_permission_path"; then
             echo "app-intent-guard:deny-plus-prefix" >> "$output_file"

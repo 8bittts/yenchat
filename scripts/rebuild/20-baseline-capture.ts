@@ -713,7 +713,7 @@ const BEHAVIOR_MARKERS: {
 	{
 		surface: "applescript",
 		name: "command perform action",
-		marker: /\bisAppleScriptActionAllowed\(/,
+		marker: /guard let resolvedCommand = resolveAutomationCommand\(action\)/,
 		label: "accepts only the automation allowlist",
 	},
 ];

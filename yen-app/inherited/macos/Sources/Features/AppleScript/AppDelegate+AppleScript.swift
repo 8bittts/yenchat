@@ -140,8 +140,7 @@ extension NSApplication {
             return nil
         }
 
-        guard isAppleScriptActionAllowed(action),
-              let resolvedCommand = resolveAutomationCommand(action) else {
+        guard let resolvedCommand = resolveAutomationCommand(action) else {
             logAutomationAudit(
                 source: .appleScript,
                 decision: "deny-action",

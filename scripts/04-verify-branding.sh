@@ -213,8 +213,8 @@ if subject_present f "overlays/macos/Sources/Features/App Intents/IntentPermissi
     grep -q "enum AutomationActionSource" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Automation action source enum missing"
     grep -q "enum IntentPermissionScope" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission scope enum missing"
     grep -q "allowDuration: .duration" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission should use bounded allowDuration TTL"
-    grep -q "func isAutomationActionAllowed" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation action allowlist helper missing"
-    grep -q "resolveAllowlistedAutomationActions" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation allowlist should resolve command palette entries"
+    grep -Fq 'let supportedCommands = commands.filter(\.isSupported)' "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation allowlist should drop unsupported command palette actions"
+    grep -Fq 'commands: AppDelegate.shared?.yen.config.commandPaletteEntries' "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation allowlist should resolve command palette entries"
     grep -q "logIntentAudit" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "IntentPermission audit logging hook missing"
     grep -q "logAutomationAudit" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" || add_issue "Shared automation audit logging hook missing"
     grep -q "allowDuration: .forever" "overlays/macos/Sources/Features/App Intents/IntentPermission.swift" && add_issue "IntentPermission still uses .forever (must be bounded)"
@@ -244,7 +244,7 @@ if subject_present f "$HOST_PROJECT"; then
 fi
 
 if subject_present f "$APPLE_SCRIPT_APP_DELEGATE"; then
-    grep -q "isAppleScriptActionAllowed" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action missing shared automation allowlist guard"
+    grep -Fq 'guard let resolvedCommand = resolveAutomationCommand(action) else {' "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action missing shared automation allowlist guard"
     grep -q "logAutomationAudit" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action missing automation audit logging"
     grep -q "not allowlisted in YEN" "$APPLE_SCRIPT_APP_DELEGATE" || add_issue "AppleScript perform action should fail closed with explicit allowlist error"
 fi

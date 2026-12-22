@@ -81,7 +81,7 @@ SCOPED_PATHS=(
 # Keywords that indicate an AppleScript-related change when present in a diff
 # line. Case-insensitive extended regex. Keep in sync with the AppleScript
 # checks in scripts/04-verify-branding.sh (checks 12e and 24b at time of writing).
-APPLESCRIPT_KEYWORDS='applescript|\.sdef|YENScript|macos-applescript|isAppleScriptActionAllowed|logAutomationAudit|AppDelegate\+AppleScript'
+APPLESCRIPT_KEYWORDS='applescript|\.sdef|YENScript|macos-applescript|resolveAutomationCommand|logAutomationAudit|AppDelegate\+AppleScript'
 
 unconditional_changes() {
     git -C "$REPO_ROOT" diff --name-only HEAD -- "${UNCONDITIONAL_PATHS[@]}" 2>/dev/null || true

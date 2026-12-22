@@ -192,6 +192,27 @@ describe("gate 04 fails when one checked string of the host changes", () => {
 			"AppleScript sdef / @objc class wiring mismatch",
 		],
 		[
+			"an AppleScript runs any action by its name",
+			`${INHERITED}/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift`,
+			swap(
+				"guard let resolvedCommand = resolveAutomationCommand(action) else {",
+				"guard let resolvedCommand = anyCommand(action) else {",
+			),
+			"AppleScript perform action missing shared automation allowlist guard",
+		],
+		[
+			"the automation allowlist stops reading the command palette",
+			"overlays/macos/Sources/Features/App Intents/IntentPermission.swift",
+			swap("config.commandPaletteEntries", "config.everyAction"),
+			"Shared automation allowlist should resolve command palette entries",
+		],
+		[
+			"the automation allowlist keeps an unsupported command",
+			"overlays/macos/Sources/Features/App Intents/IntentPermission.swift",
+			swap("commands.filter(\\.isSupported)", "commands"),
+			"Shared automation allowlist should drop unsupported command palette actions",
+		],
+		[
 			"the host project bundles no dictionary",
 			PROJECT,
 			swap("YEN.sdef", "Other.sdef"),

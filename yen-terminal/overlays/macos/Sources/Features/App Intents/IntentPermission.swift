@@ -76,29 +76,6 @@ private func normalizedAutomationAction(_ action: String) -> String {
         .lowercased()
 }
 
-private let blockedActions: Set<String> = [
-    "boo",
-    "show-config",
-    "crash-report",
-]
-
-private func isAutomationCommandBlocked(_ command: YEN.Command) -> Bool {
-    blockedActions.contains(normalizedAutomationAction(command.actionKey))
-}
-
-@MainActor
-private func resolveAllowlistedAutomationCommands() -> [YEN.Command] {
-    AppDelegate.shared?.yen.config.commandPaletteEntries.filter(\.isSupported) ?? []
-}
-
-@MainActor
-private func resolveAllowlistedAutomationActions() -> Set<String> {
-    Set(
-        resolveAllowlistedAutomationCommands()
-            .map { normalizedAutomationAction($0.action) }
-    )
-}
-
 func resolveAutomationCommandIdentity(
     _ identity: String,
     commands: [YEN.Command]
@@ -110,32 +87,16 @@ func resolveAutomationCommandIdentity(
     let supportedCommands = commands.filter(\.isSupported)
 
     // `text:G` and `text:g` are 2 commands, so the exact action wins.
-    let match = supportedCommands.first(where: { $0.action == identity })
+    return supportedCommands.first(where: { $0.action == identity })
         ?? supportedCommands.first(where: { normalizedAutomationAction($0.action) == normalized })
-    guard let match, !isAutomationCommandBlocked(match) else { return nil }
-    return match
 }
 
 @MainActor
 func resolveAutomationCommand(_ identity: String) -> YEN.Command? {
     resolveAutomationCommandIdentity(
         identity,
-        commands: resolveAllowlistedAutomationCommands()
+        commands: AppDelegate.shared?.yen.config.commandPaletteEntries ?? []
     )
-}
-
-@MainActor
-func isAutomationActionAllowed(_ action: String) -> Bool {
-    let normalized = normalizedAutomationAction(action)
-    guard !normalized.isEmpty else { return false }
-    guard !normalized.hasPrefix("+") else { return false }
-    guard !resolveAllowlistedAutomationActions().isEmpty else { return false }
-    return resolveAutomationCommand(action) != nil
-}
-
-@MainActor
-func isAppleScriptActionAllowed(_ action: String) -> Bool {
-    isAutomationActionAllowed(action)
 }
 
 @MainActor

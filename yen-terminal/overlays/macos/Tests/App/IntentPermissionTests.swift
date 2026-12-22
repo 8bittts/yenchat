@@ -509,11 +509,7 @@ struct IntentPermissionTests {
         #expect(resolved?.action == "new_tab")
     }
 
-    @Test func automationCommandIdentityRejectsTriggerPrefixesBlockedActionsAndUnsupportedCommands() {
-        let blocked = makeAutomationCommand(
-            actionKey: "crash-report",
-            action: "crash-report"
-        )
+    @Test func automationCommandIdentityRejectsTriggerPrefixesAndUnsupportedCommands() {
         let unsupported = makeAutomationCommand(
             actionKey: "toggle_window_decorations",
             action: "toggle_window_decorations"
@@ -524,7 +520,6 @@ struct IntentPermissionTests {
         )
 
         #expect(resolveAutomationCommandIdentity("+new_tab", commands: [allowed]) == nil)
-        #expect(resolveAutomationCommandIdentity("crash-report", commands: [blocked]) == nil)
         #expect(
             resolveAutomationCommandIdentity(
                 "toggle_window_decorations",
