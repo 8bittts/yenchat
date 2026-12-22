@@ -3,7 +3,7 @@ import { COLORS } from "./constants";
 
 export default function manifest(): MetadataRoute.Manifest {
 	return {
-		name: "YEN - Fast GPU-Accelerated Terminal for macOS",
+		name: "YEN - GPU-Accelerated Terminal for macOS",
 		short_name: "YEN",
 		description:
 			"GPU-accelerated terminal for macOS with sessions that keep running after you quit, a command palette, and a file browser. Metal rendering and native macOS controls.",

@@ -11,11 +11,11 @@ export const SEO_DESCRIPTION_MAX_LENGTH = 160;
 
 export const PUBLIC_PAGE_SEO = {
 	home: {
-		title: "YEN - Fast GPU-Accelerated Terminal for macOS",
+		title: "YEN - GPU-Accelerated Terminal for macOS",
 		description:
 			"Quit YEN and return to the same running shell. Explore focused split panes, agent token counts, and the field guide for this independent macOS terminal.",
 		url: SITE_URL,
-		imageAlt: "YEN Terminal - Fast GPU-Accelerated Terminal",
+		imageAlt: "YEN Terminal - GPU-Accelerated Terminal",
 	},
 	terms: {
 		title: "YEN Terms & Privacy",
