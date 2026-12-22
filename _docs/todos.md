@@ -25,19 +25,18 @@ Routine releases and vendor updates run through `/update-yen`.
 
 The target for `2.000` is one tracked macOS app on the pinned engine.
 The [rebuild guide](16-rebuild.md) holds the rules and the run commands for the items below.
-The candidate runs use the Developer ID signed copy of app commit `89092a06`, built on Xcode 27.3 (27C47), unless a row specifies an older build; `rebuild/build/candidate/signed.json` names it, and 1.313 stays recorded facts on Xcode 27B52.
-The shipping line remains on the [existing pipeline](../yen-terminal/overlays/build.zig) until cutover.
+The committed candidate records still name app commit `89092a06`, which holds the removed features, so only records of the next signed build count.
 A public release uses the existing release process and its own acceptance decision.
 
 `2.000` is a reset ([Decisions](00-foundation.md#decisions)): the product is judged as an app built from the ground up, and the only promise to a `1.313` user is that the update installs and the app runs.
 No item below may add migration code, a compatibility path or a stub for an earlier version, and an item that only proves continuity of `1.313` state, parity with `1.313` or a return to `1.313` is retired, not worked.
-The phases below predate this rule; the lead re-scopes each one against it before work starts on it, and records the result here.
+The phases below predate this rule, so re-scope each one against it before work starts on it.
 
 #### Batch order
 
-1. Finish what is left of the [IDE removal](#ide-removal--trim-the-product-before-the-candidate-is-built), the [2.000 trim](#2000-trim--remove-what-a-user-installs-in-one-command-and-what-is-not-terminal-work), the [one-view consolidation](#one-view--fold-separate-windows-into-the-place-the-user-already-is-then-review-the-design) and the [pipeline retirement](#pipeline-retirement--one-build-path-before-the-candidate-is-built); the removals themselves are on the rebuild branch, and no build of that tip or native test has run yet.
-2. Rule on the [acceptance matrix](#acceptance-matrix--prove-what-2000-ships), then re-scope Phases 1 to 7 against the ruling before work starts on any of them.
-3. Cut the candidate: vendor `zmx`, set the version, build the merged tip, run the declared gates and the native lanes, and walk the running app.
+1. Finish the running-app checks of the [one-view consolidation](#one-view--fold-separate-windows-into-the-place-the-user-already-is-then-review-the-design), and fix what they find.
+2. Finish the [acceptance matrix](#acceptance-matrix--prove-what-2000-ships), then re-scope Phases 1 to 7 against it.
+3. Build the candidate from a clean root and run every gate on it ([pipeline retirement](#pipeline-retirement--one-build-path-before-the-candidate-is-built)).
 4. Sign that one build, renew every guest and build record against it once, and take the [measurements](#runtime-weight--an-idle-yen-does-no-work-the-stock-engine-app-does-not-do).
 5. Reconcile the branches and rehearse the release in Phase 6, then complete Phase 7 against the accepted build and verify the published artifacts and pages.
 
@@ -56,14 +55,9 @@ The code is removed on the rebuild branch: the `yen ide` family and `yen agents`
 A removed command is an unknown command, `yen` routes only a plain command name, and the manual and `public/llms.txt` name none of these features.
 Do not build a new check for a row this removal retires.
 
-- [ ] **Retire the rows.** Apply the [matrix ruling](#acceptance-matrix--prove-what-2000-ships) to every row, script and test that names an IDE surface, in the generator that owns the row and never by hand in a row file; never reuse a retired id.
-  `40-entry-universe.ts` reads the universe from the checkout, so retire the rows that cite a vanished item in the same change, or `41-entry-coverage.ts` fails.
-  Rerun `validate.ts`, every `--check` and the source reconciliation, and require zero uncovered rows.
-- [ ] **Finish the documents.** Keep `/use-cases/terminal-ide-local-workflows` in the retired pages.
-  Name the removal in the `2.000` release entry in `lib/release-notes/release-notes-copy.ts`.
-  At the release, remove `public/whitepaper.pdf`, redirect its URL to the homepage and give `scripts/manual/28` another fixture.
-  The hero and taglines stay locked: propose wording for each one the removal makes inaccurate, and change one only after the operator picks.
-- [ ] **Exit.** A scan of the tracked tree for each removed path, command, variable and symbol finds zero references outside the decision record and the retired rows, and fails when its identifier list or its file set is empty.
+- [ ] **Retire the whitepaper at the release.** Remove `public/whitepaper.pdf`, redirect its URL to the homepage and give `scripts/manual/28` another fixture.
+- [ ] **Settle the hero and taglines.** They stay locked: propose wording for each one the removal makes inaccurate, and change one only after the operator picks.
+- [ ] **Exit.** Remove the `yen ide` facts from the guest harness (`guest-privacy-check.ts`, `guest-cli.ts`, `guest-auto-check.ts`, `detect-file-left.ts`, `isolation-data.ts`); the scans of the app, the CLI and the documents find none.
   Measure what the removal bought against `1.313` with the `/benchmark` rules: the size of the bundled CLI and of the app bundle, and the time from pane start to first prompt in zsh and in bash.
 
 #### 2.000 trim — remove what a user installs in one command, and what is not terminal work
@@ -75,12 +69,8 @@ Dictation is off until the user turns it on, and it runs on the Mac only.
 `yazi` and `zmx` are the only vendored tools, and no bundled script starts `python3`, `perl`, `ruby`, `ya`, `fd` or `rg`; the release checks fail on each.
 Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layouts, the tab sidebar, the Scratchpad, image paste, Settings, the bundled themes and the Build notification stream stay.
 
-- [ ] **Vendor `zmx` once.** The browser and session patches and the one-step preparation changed its input id, so vendor `zmx` again from the merged tree after the last engine input change and renew its build input id.
-- [ ] **Rows, documentation and public pages.** Apply the [matrix ruling](#acceptance-matrix--prove-what-2000-ships) to each affected row.
-  Keep the public pages on the rebuild branch until the release.
-  Set `LEGAL_LAST_UPDATED` when the privacy change ships.
-  The release note names: Dictation must be turned on once and runs on the Mac only; the file browser's Trash view offers no Restore or Empty and refuses encrypted archives; alerts use one sound; the custom Dock icon is gone; a YouTube wallpaper is dropped; the Quick Terminal shortcut is local until the user makes it global; and updates never download without a press.
-- [ ] **Exit.** Every declared gate passes, the merged tree compiles, and the native lanes pass on the main Mac.
+- [ ] **Public pages.** Keep them on the rebuild branch until the release, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
+- [ ] **Exit.** Every declared gate passes.
   The operator approved one Developer ID signing of that build, local only, and one sitting at the second Mac's guest after it.
   Then renew the guest and build records, and compare the app and DMG sizes from `80-app-size.ts` with `rebuild/measurements/1.313.json`.
 
@@ -88,19 +78,17 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
 
 This work makes YEN worse if a consolidated view hides a step the system requires, if a moved control loses its keyboard or VoiceOver path, or if a new layout is invented where a shared component already fits.
 The operator asked on 2026-12-21 for one view per task; use only the tokens and shared components of the [design system](02-design-system.md) and the [desktop surfaces](13-desktop-features.md).
-On the rebuild branch, in code that no running app has shown yet: the Dictation permissions are rows in Settings > Dictation and the onboarding window is gone; updates are one "Updates" section, first in Settings > General, with a titlebar capsule and a menu badge as the signal; the blocked-notifications, Dictation and default-terminal alerts are toasts; the wallpaper's alerts, loading panel and file chooser live in its Settings rows; a pane label is renamed inline in its header; selection follows the system accent from one definition; and labels say "Pane", "Rename Tab…" and "Rename Pane…".
+On the rebuild branch: the Dictation permissions are rows in Settings > Dictation and the onboarding window is gone; updates are one "Updates" section, first in Settings > General, with a titlebar capsule and a menu badge as the signal; the blocked-notifications, Dictation and default-terminal alerts are toasts; the wallpaper's alerts, loading panel and file chooser live in its Settings rows; a pane label is renamed inline in its header; selection follows the system accent from one definition; and labels say "Pane", "Rename Tab…" and "Rename Pane…".
 
 - [ ] **Prove the update flow.** Show each state in the verify copy with `YEN_UPDATE_FIXTURE` (`available`, `downloading`, `preparing`, `ready`, `error`, `current`): the section, the capsule, the menu badge, "Download" and "Restart to Update".
   Confirm that a window with native tabs shows one capsule, that a failed scheduled check stays quiet, and that a quit after "Download" installs the update.
   The real install path needs one run on the second Mac with a signed build below the released version.
-  The manual, the terms and `public/llms.txt` say that a new install asks yen.chat for the newest version at first launch, with no question first.
 - [ ] **Settle the Speech Recognition row.** Revoke that permission for the verify copy and dictate: if on-device recognition works without it, remove the row, its authorization calls, the entitlement and the usage string.
-- [ ] **Review every surface the removals touched.** Read each Settings pane, each menu, the command palette, the Shortcuts list, the tab sidebar and About for an empty group, an orphaned row, a lone separator, a label that names a removed feature, and a pane that no longer earns its own entry.
 - [ ] **Review the running app.** In the signed verify copy, on the main Mac's screen: walk every pane, menu and palette group at the default and the smallest window size, in light and dark, with reduced motion and increased contrast, and with the keyboard alone.
   Check the split outline with Spark and Aura first, because the operator treats it as the product's signature.
   Judge there: the swatch ring, the rename ring, the sidebar pin and the drop zone in the raw system accent, which is below 3:1 on white for 4 of the system accents; the inline pane rename; the session pane's activity icon; and each toast's placement.
   Record each finding with a capture, fix it, and repeat the walk until it finds nothing.
-- [ ] **Exit.** No YEN code presents a window or modal that the inventory did not keep, the design review finds nothing in two walks in a row, and the manual and `public/llms.txt` describe the consolidated views.
+- [ ] **Exit.** No YEN code presents a window or modal that the inventory did not keep, and the design review finds nothing in two walks in a row.
 
 #### Pipeline retirement — one build path before the candidate is built
 
@@ -110,27 +98,21 @@ Compile only with `54-tracked-build.ts`, and add no row to `retired-paths.tsv`.
 On the rebuild branch: the inherited copies under `yen-app/inherited/` are the source and the patch lock is gone; the release scripts build `yen-app` through `scripts/lib/host-app.sh`; `finalize-build.sh --app --commit` signs an admitted candidate in place; and `02-sync-versions.sh` carries `public/stable/version.json` into the host.
 After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --write`, then `--check`.
 
-- [ ] **Build the merged tip.** A clean-root `build-release.sh --build-only` compiled the tree with 0 errors at an earlier commit and as `2.000`, build 2000; the merged tip has not been built.
-  Run it again through phases 05 and 06, and record the commit, the app size and the `Resources/bin` listing.
-- [ ] **Check each host tool by its digest.** `rebuild/build/candidate/host-tools-trace.json` pins `node` at a Homebrew path that a revision bump moved; identify each tool by its sha256 at the path it resolves to today and fail closed on a mismatch.
-- [ ] **Carry the dSYMs in the pack.** `86 --pack` adds a second archive and a `symbols_sha256` line, and `03-sign` verifies it before use.
-- [ ] **Set the version at the candidate cut.** Bump `public/stable/version.json` to `2.000` in the shape the `/update-yen` build reference gives, run `02-sync-versions.sh`, and add the `2.000` entry to `lib/release-notes/release-notes-copy.ts` in the same change, because `tests/121` requires an entry for the current version.
-- [ ] **The gates read the host.** `03`, `04`, `05`, `13`, `42`, native test discovery, the verify copy script and `verify-audit-layers.sh` inspect the host's sources and bundle, each with a control that fails when its input is removed.
 - [ ] **Rename one heading.** [05-infrastructure.md](05-infrastructure.md) still has the heading "Validating the local `zig-out` build without quitting your own YEN.app", though the copy is made of the host app.
   Rename it with its citations in `AGENTS.md`, [09-quality.md](09-quality.md) and `scripts/manual/15-verify-applescript.sh`, and regenerate the entry rows that hold it.
   Search the tree for each retired identifier and require zero references.
-- [ ] **Exit.** A clean-root build through `build-release.sh --build-only` gives the host app with the HEAD commit, and every gate prints a passing receipt on it.
+- [ ] **Exit.** A clean-root build of the final tip through `build-release.sh --build-only` gives the host app with the HEAD commit, and every gate prints a passing receipt on it.
+  Record the commit, the app size and the `Resources/bin` listing.
 
 #### Runtime weight — an idle YEN does no work the stock engine app does not do
 
 This work makes YEN worse if a removed poll hides a state change a user relies on, or if a reordered key path changes what a key does.
-On the rebuild branch, by code reading and contract tests only: a default install adds no session-wide key tap and asks for no Accessibility grant, and Settings > Shortcuts has the switch that makes the Quick Terminal shortcut global; pane activity follows the engine's signals; the session patch keeps the inner tty open; the key path tests the key first; a tab reads window events from one observer; the Scratchpad, the tab sidebar and the theme catalog set up on first use; and the alternate icon images are gone.
+On the rebuild branch, by code reading and contract tests: a default install adds no session-wide key tap and asks for no Accessibility grant, and Settings > Shortcuts has the switch that makes the Quick Terminal shortcut global; pane activity follows the engine's signals; the session patch keeps the inner tty open; the key path tests the key first; a tab reads window events from one observer; the Scratchpad, the tab sidebar and the theme catalog set up on first use; and the alternate icon images are gone.
 No speed claim is made before the measurement. [Decisions](00-foundation.md#decisions)
 
 - [ ] **Confirm the kept session tty in the guest.** The session patch holds the inner tty descriptor between ticks; prove in the guest session runs on the new build that a session's end is still detected at once.
 - [ ] **Measure.** On the signed build, against stock Ghostty and `1.313`, with the `/benchmark` rules: launch to first prompt, idle wakeups and CPU, memory with 1 and 10 panes, key to screen, scroll throughput with sessions on and off and with both pane styles, and the app and DMG sizes.
   `80-app-size.ts` and `83-app-runtime.ts` give all of these except scroll throughput with sessions on and with each pane style ([16-rebuild.md](16-rebuild.md#acceptance-budgets)).
-  Confirm that the main executable links neither WebKit nor ScreenCaptureKit.
   Sessions and the rounded pane clip stay; if either is the limiter, test a `ReleaseFast` `zmx` and corner covers instead of a clip.
 
 - [ ] Closed pane kept open: after a pane closes and can no longer be undone, the app can keep that pane's terminal open until more panes open.
@@ -146,35 +128,29 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
 - [ ] **Rule on every row.** Class each acceptance row, with the script and the test that produce it, as `product` (a feature `2.000` ships), `release` (the build, the bundle and the update), `reference` (a fact about the engine or `1.313` that a kept row reads), `continuity` (state, parity or a return to `1.313`) or `removed-feature`.
   Keep the `product` and `release` rows and the `reference` rows a kept row reads.
   Retire the `continuity` and `removed-feature` rows by a decision table in the generator that owns them, never by hand in a row file, and delete a script or test that produces only retired rows.
-  No classing of the rows exists yet.
 - [ ] **Confirm the ship bar against that classing.** The declared gates and the native lanes pass on the trimmed tree.
   The guest runs of the kept features pass on the new signed build.
   One guest run replaces a populated `1.313` install with `2.000`, and the app launches and opens a pane.
   A fresh install works, and a Sparkle update from `1.313` works through staging.
   The release checks pass, and the operator does one sitting at the guest's screen.
   Then rewrite each item of Phases 1 to 7 below against the ruling: the upgrade rows, the rollback rehearsal, the kept-shell rows and the `1.313` parity comparisons are the first candidates to retire.
-- [ ] **Finish the row retirement for the other removals.** The IDE rows are retired by a product decision table (`41-entry-coverage.ts` reads 445 retired items and 112 retired rows, with no item uncovered), and `validate.ts` has no finding on 20,294 rows.
-  `40-entry-universe.ts` now gives 55 fewer CLI rows than the committed entry sets hold, for `bios`, `btop`, `fastfetch`, `yengit`, `yen files` and `yen update`; regenerate the sets, then rerun `41`, `validate.ts`, `tests/194` and `tests/375`.
-  `41` has 6 findings: `EPV-untrusted-config`, which cites a deleted browser test, rows of Screenshot, the wallpaper's YouTube source, the welcome banner and the update command, and `ECA-yengit-review`, which cites a deleted test.
-  The guest records that held IDE facts need a rerun on the new signed build: the two upgrade runs with the IDE state, the candidate runtime, the pane contracts, the 6 shell automation records, the CLI contracts and the candidate gates.
+- [ ] **Finish the row retirement for the other removals.** The IDE rows are retired; the committed entry sets still hold items of the removed tools, wrappers and greeting commands.
+  Regenerate the sets with `40-entry-universe.ts`, and retire the rows that cite a vanished item in the same change.
+  Then clear the findings of `41` for `EPV-untrusted-config`, `EWS-screenshot`, `EWS-wallpaper-youtube` and the other rows whose test is gone, and rerun `validate.ts`, `tests/194` and `tests/375`.
 - [ ] **Remove the harness of removed features.** Remove the web and link phases of `04-capture-runtime.ts` with their 5 judges in `lib/runtime-capture-judges.ts`; their rows are deleted, so `13-runtime-capture-rows.ts` no longer reads the host record.
   `tests/269` reads the `btop` vendor folder and passes only where an old vendored binary is still on disk; give it a tool that ships.
   `rebuild/rows/candidate-gates.jsonl` still names the prototype package until the next `08 --run`.
 - [ ] **Fix the guest harness faults.** `119-guest-tests.ts` refuses its own record because the captured output holds addresses and a host name; strip them at capture.
-  Give `105-guest-telemetry-watch.ts` a `--check`.
-  Confirm that the telemetry control, which holds 1 of its 2 facts, and the session-directory control, which holds 2 of 5, meet the control rule.
-- [ ] **Make the suite pass on the trimmed tree.** `bun run test` runs 5,994 tests there and 170 fail, in 25 files that check rebuild records or the guest harness; lint, types, the policy lane and every other test file pass.
-  One of the 25, `tests/162`, times out only under the parallel run and passes alone.
-  The `zmx` build input id drifted (`tests/119`, `216`); the one `zmx` vendor step clears it.
-  A record names the earlier candidate or its receipts (`tests/212`, `253`, `256`); it renews with the new signed build.
-  A generated row set or record differs from what the tracked sources give now (`tests/194`, `196`, `203`, `209`, `240`, `245`, `375`); regenerate each with its generator after the ruling, never by hand.
-  A test reads a removed file or expects a removed behavior (`tests/219`, `252`, `271`, `278`, `304`, `305`, `328`); retire or retarget each with the ruling, and name the changed requirement in the commit.
+  Rerun `105` on the new signed build, because `--check` finds no stand-in run count and no stand-in environment in its candidate record.
+- [ ] **Make the suite pass on the trimmed tree.** The files that fail check rebuild records or the guest harness.
+  A record names the earlier candidate or its removed tools (`tests/245`, `252`, `253`, `256`); it renews with the new signed build.
+  An entry set differs from the tracked sources (`tests/194`, `375`); the row retirement above clears it.
+  A test reads a removed file or expects a removed behavior (`tests/269`, `271`, `278`, `328`, `375`); retire or retarget each with the ruling, and name the changed requirement in the commit.
   Never loosen an assertion to clear one of these.
 
 #### Phase 1 — Establish the reference and the acceptance matrix
 
 - [ ] The full declared gates pass on the rebuild after the guest renewal; keep them passing.
-  Keep the source reconciliation at zero uncovered rows and review changes against the defect and prerequisite lists.
   The operator's [Phase 4 decision](#phase-4--prove-the-direct-vt-backend) settles the backend choice.
 
 #### Phase 2 — Isolate the build, dependencies and user state
