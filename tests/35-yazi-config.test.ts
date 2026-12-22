@@ -455,8 +455,9 @@ for _, f in ipairs(files) do print(tostring(f.path)) end`);
 	});
 
 	/** Each row of the listing as its depth and path. */
-	const tree = (entries: string[]) =>
-		lua(`${tar(`function(n) return (${JSON.stringify(entries).replace("[", "{").replace("]", "}")})[n] end`)}
+	const tree = (entries: string[], locale = "C") =>
+		lua(`assert(os.setlocale("${locale}"))
+${tar(`function(n) return (${JSON.stringify(entries).replace("[", "{").replace("]", "}")})[n] end`)}
 for _, f in ipairs(files) do print(f.depth .. " " .. tostring(f.path)) end`)
 			.trimEnd()
 			.split("\n");
@@ -478,6 +479,26 @@ for _, f in ipairs(files) do print(f.depth .. " " .. tostring(f.path)) end`)
 			"0 lib-old",
 			"1 lib-old/x",
 			"0 lib.rs",
+		]);
+	});
+
+	// macOS says that 2 kanji are equal in the order of a language, and Yazi runs
+	// in the user's language.
+	test("names each folder once when the language gives 2 names the same place", () => {
+		const user = "en_US.UTF-8";
+		expect(tree(["日本/1", "中国/1", "日本/2", "中国/2"], user)).toEqual([
+			"0 中国",
+			"1 中国/1",
+			"1 中国/2",
+			"0 日本",
+			"1 日本/1",
+			"1 日本/2",
+		]);
+		expect(tree(["Zoo", "ant/b", "ant/A"], user)).toEqual([
+			"0 ant",
+			"1 ant/A",
+			"1 ant/b",
+			"0 Zoo",
 		]);
 	});
 
