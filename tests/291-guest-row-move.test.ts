@@ -85,6 +85,19 @@ describe("a judged row", () => {
 		expect(next && reconcileRow(next, clean)).toBeNull();
 	});
 
+	test("drops the reason it was pending, also from a row that passed with it", () => {
+		const failed = reconcileRow(
+			{ ...pending(), status: "pass" },
+			{ ...clean, findings: ["operator state changed (1 paths)"] },
+		) as ReturnType<typeof pending>;
+		expect(failed.notes).toStartWith("Pending: ");
+		for (const status of ["pending", "pass"]) {
+			const next = reconcileRow({ ...failed, status }, clean);
+			expect(next).toMatchObject({ status: "pass", notes: SLICE });
+			expect(next && reconcileRow(next, clean)).toBeNull();
+		}
+	});
+
 	test("keeps a reference of its own", () => {
 		const next = reconcileRow(
 			pending({ reference_evidence: "tests/194-rebuild-entry-points.test.ts" }),

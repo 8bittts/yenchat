@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
 import {
+	laneEnds,
 	laneSuites,
 	nativeRecord,
 	type Ruling,
@@ -43,6 +44,45 @@ describe("the committed rows", () => {
 		expect(pending.filter((r) => !Array.isArray(r.waits_for))).toEqual([]);
 		expect(
 			rows.filter((r) => r.status !== "pending" && "waits_for" in r),
+		).toEqual([]);
+	});
+});
+
+describe("the rows of 2.000 that a record proves", () => {
+	const outcome = (id: string) => {
+		const found = rows.find((r) => r.id === id);
+		return [found?.status, found?.waits_for];
+	};
+	test.each([
+		"IAC-native-lanes",
+		"ESS-xtversion-in-pre-upgrade-session",
+		"EPV-macos-floor",
+		"EPV-third-party-notices",
+	])("%s passes", (id) => {
+		expect(outcome(id)).toEqual(["pass", undefined]);
+	});
+
+	test("the rows that need the published release or a person keep that wait only", () => {
+		expect(outcome("EPV-signing-notarization")).toEqual([
+			"pending",
+			["run scripts/06-verify-download-links.sh"],
+		]);
+		expect(outcome("EPV-download-route")).toEqual([
+			"pending",
+			["run tests/10-production.prod.ts"],
+		]);
+		expect(outcome("EWS-copy-on-select")).toEqual([
+			"pending",
+			[expect.stringMatching(/^person: /)],
+		]);
+	});
+
+	test("no row that passes says it is pending", () => {
+		expect(
+			rows
+				.filter((r) => r.status === "pass")
+				.filter((r) => String(r.notes ?? "").startsWith("Pending:"))
+				.map((r) => r.id),
 		).toEqual([]);
 	});
 });
@@ -115,12 +155,22 @@ describe("the outcome of a ruling", () => {
 		tests: { "tests/a.test.ts": ["it holds"] },
 		waits: ["suite ATests", "suite BTests"],
 	};
-	const capture = (result: "passed" | "failed") => ({
-		lane: "native-fast",
+	const INPUTS = `sha256:${"d".repeat(64)}`;
+	const ran = (
+		suite: string,
+		result: "passed" | "failed" | "skipped",
+		reason: string | null = null,
+	) => ({ suite, test: "holds()", result, reason });
+	const capture = (
+		result: "passed" | "failed" | "skipped",
+		lane = "native-fast",
+		reason: string | null = null,
+	) => ({
+		lane,
 		tests: [
-			{ suite: "ATests", result: "passed" as const },
-			{ suite: "BTests", result: "passed" as const },
-			{ suite: "BTests", result },
+			ran("ATests", "passed"),
+			ran("BTests", "passed"),
+			ran("BTests", result, reason),
 		],
 	});
 
@@ -130,13 +180,13 @@ describe("the outcome of a ruling", () => {
 			candidate_evidence: null,
 			waits_for: ["suite ATests", "suite BTests"],
 		});
-		const half = nativeRecord("a".repeat(40), [capture("failed")]);
+		const half = nativeRecord("a".repeat(40), INPUTS, [capture("failed")]);
 		expect(half.suites).toEqual({ ATests: 1 });
 		expect(ruled(row, ruling, half)).toMatchObject({
 			status: "pending",
 			waits_for: ["suite BTests"],
 		});
-		const all = nativeRecord("a".repeat(40), [capture("passed")]);
+		const all = nativeRecord("a".repeat(40), INPUTS, [capture("passed")]);
 		const passed = ruled({ ...row, waits_for: ["person"] }, ruling, all);
 		expect(passed).toMatchObject({
 			status: "pass",
@@ -147,10 +197,60 @@ describe("the outcome of a ruling", () => {
 
 	test("a person's half keeps the row pending after the suites passed", () => {
 		const both: Ruling = { waits: ["suite ATests", "person"] };
-		const all = nativeRecord("a".repeat(40), [capture("passed")]);
+		const all = nativeRecord("a".repeat(40), INPUTS, [capture("passed")]);
 		expect(ruled(row, both, all)).toMatchObject({
 			status: "pending",
 			waits_for: ["person"],
+		});
+	});
+
+	test("a run that a record proves ends its wait, and the row names the record", () => {
+		const gate = "run scripts/05-detect-failures.sh";
+		const both: Ruling = { waits: [gate, "person"] };
+		const ends = { [gate]: { file: "rebuild/gates.json", by: "05 at aaaa" } };
+		expect(ruled(row, both, null, ends)).toMatchObject({
+			status: "pending",
+			waits_for: ["person"],
+			notes: "Proved in part by rebuild/gates.json (05 at aaaa).",
+		});
+		expect(ruled(row, { waits: [gate] }, null, ends)).toMatchObject({
+			status: "pass",
+			candidate_evidence: "rebuild/gates.json",
+			notes: "Proved by rebuild/gates.json (05 at aaaa).",
+		});
+	});
+
+	describe("a lane's own wait", () => {
+		const LANE = "run scripts/rebuild/50-native-lanes.ts --lane native-fast";
+		const ends = (result: "failed" | "skipped", reason: string | null = null) =>
+			laneEnds(
+				nativeRecord("a".repeat(40), INPUTS, [
+					capture(result, "native-fast", reason),
+				]),
+				INPUTS,
+			);
+
+		test("ends when each test passed or says why it was skipped, and names those", () => {
+			const done = ends("skipped", "Microphone not granted");
+			expect(Object.keys(done)).toEqual([LANE]);
+			expect(done[LANE]?.by).toContain("2 passed");
+			expect(done[LANE]?.by).toContain("BTests/holds()");
+		});
+
+		test("does not end on a failure, an unexplained skip, other sources or no record", () => {
+			expect(ends("failed", "it broke")).toEqual({});
+			expect(ends("skipped")).toEqual({});
+			const passed = nativeRecord("a".repeat(40), INPUTS, [capture("passed")]);
+			expect(laneEnds(passed, "sha256:other")).toEqual({});
+			expect(laneEnds(null, INPUTS)).toEqual({});
+			expect(
+				laneEnds(
+					nativeRecord("a".repeat(40), INPUTS, [
+						{ lane: "native-fast", tests: [] },
+					]),
+					INPUTS,
+				),
+			).toEqual({});
 		});
 	});
 
