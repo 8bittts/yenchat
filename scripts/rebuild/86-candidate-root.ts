@@ -2,9 +2,8 @@
 // (`_docs/16-rebuild.md` → Clean-root builds and maps → Candidate root).
 //
 // The root is `<work>/root-c` outside every checkout, with its own HOME,
-// TMPDIR, Zig caches, DerivedData, Swift package and module caches, laid out
-// and isolated as `24-clean-root.ts` lays out a reference root. Its source is
-// a fetch of one commit of this repository with no alternates and no remote.
+// TMPDIR, Zig caches, DerivedData, Swift package and module caches. Its source
+// is a fetch of one commit of this repository with no alternates and no remote.
 // The engine mirror comes from the verified engine archive through the same
 // extract, agent-file, engine-preparation and version steps, and the release's own engine
 // and host steps (`scripts/lib/host-app.sh`) build the engine library without
@@ -18,17 +17,17 @@
 //   bun scripts/rebuild/86-candidate-root.ts --engine-structure [--check]
 //     Write (or compare) the declared library's member and symbol facts.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> [--commit <sha>]
-//     Build in <work>/root-c. The inputs folder holds exactly engine.tar.gz.
+//     Build in <work>/root-c. The inputs folder holds exactly
+//     engine.tar.gz, whose digest the commit's .ghostty-baseline pins.
 //     A root whose path the release scanner's HOME_FOLDER_REGEX matches is
 //     refused (lib/scanner-home.ts), so no root goes under /Users.
 //     This checkout must hold the engine library yen-app/engine.json declares:
 //     the root's library is compared with it byte by byte outside the debug
 //     sections, and a difference stops the build before the host.
-//     The root must have the candidate toolchain (CANDIDATE_TOOLCHAIN), not the
-//     reference toolchain that declared-inputs.json declares, and its PATH
-//     holds only the host tools the candidate pin lists (candidateHostTools).
+//     The root must have the candidate toolchain (CANDIDATE_TOOLCHAIN), and its
+//     PATH holds only the host tools the candidate pin lists (candidateHostTools).
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> --commit <sha> --trace-tools
-//     The same build with logging wrappers where Homebrew stood (24's trace);
+//     The same build with logging wrappers where Homebrew stood;
 //     writes the candidate pin rebuild/build/candidate/host-tools-trace.json,
 //     not the receipt. The commit must hold this 54, which takes the wrappers.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
@@ -51,17 +50,18 @@ import { dirname, join, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
 import {
+	archiveFindings,
+	commitEnginePin,
 	commitVendorPins,
 	createRoot,
-	DECLARED_INPUTS,
-	type DeclaredInputs,
 	digestTree,
+	ENGINE_ARCHIVE,
 	ENV_NAMES,
+	type EnginePin,
 	fileDigest,
 	HOMEBREW_BIN,
 	type HostTool,
 	hostToolFindings,
-	inputFindings,
 	layoutOf,
 	type RootLayout,
 	reachableFromHomebrew,
@@ -147,9 +147,10 @@ const STEP_MARGIN_KB = 3 * 1024 * 1024;
 interface Ctx {
 	layout: RootLayout;
 	env: NodeJS.ProcessEnv;
-	manifest: DeclaredInputs;
 	inputs: string;
 	commit: string;
+	/** The engine source's pin at `commit`. */
+	engine: EnginePin;
 	/** The vendored binaries' pins at `commit` (`commitVendorPins`). */
 	pins: [string, string][];
 	steps: StepRecord[];
@@ -272,7 +273,7 @@ function step(
 /**
  * The root's tools folder, which stands where Homebrew stood on PATH: in a
  * trace build a logging wrapper for every Homebrew tool and listed system
- * tool (24's trace); otherwise a wrapper for each tool the candidate pin
+ * tool; otherwise a wrapper for each tool the candidate pin
  * holds, after its digest matches, and a probe that no other Homebrew tool
  * resolves.
  */
@@ -344,10 +345,8 @@ function fetchSource(ctx: Ctx): void {
 }
 
 /**
- * The engine archive against the manifest, and the vendored tools against
- * the pins of the commit the root builds (its baseline files): a candidate
- * ships the vendored files its commit pins, which a vendor update may have
- * moved past the reference's. Nothing else is provided.
+ * The engine archive and the vendored tools, each against the pins of the
+ * commit the root builds (its baseline files). Nothing else is provided.
  */
 function placeInputs(ctx: Ctx): void {
 	const { src } = ctx.layout;
@@ -357,13 +356,9 @@ function placeInputs(ctx: Ctx): void {
 		join(src, VENDOR_DIR),
 	]);
 	const archives = digestTree(ctx.inputs);
-	const declared: DeclaredInputs = {
-		...ctx.manifest,
-		files: ctx.manifest.files.filter((f) => f.role === "engine-archive"),
-	};
 	const vendored = digestTree(join(src, VENDOR_DIR));
 	const findings = [
-		...inputFindings(declared, archives),
+		...archiveFindings(ctx.engine, archives),
 		...vendoredPinFindings(ctx.pins, vendored),
 	];
 	if (findings.length > 0) throw new Error(findings.join("; "));
@@ -386,8 +381,8 @@ function generateMirror(ctx: Ctx): void {
 		[
 			script,
 			ctx.layout.src,
-			join(ctx.inputs, "engine.tar.gz"),
-			ctx.manifest.engine.commit,
+			join(ctx.inputs, ENGINE_ARCHIVE),
+			ctx.engine.commit,
 		],
 		{ cwd: ctx.layout.src, marker: /^MIRROR_READY$/m },
 	);
@@ -638,10 +633,8 @@ function buildMode(): void {
 		"--verify",
 		`${argValue("--commit") ?? "HEAD"}^{commit}`,
 	]).trim();
-	const manifest = JSON.parse(
-		readFileSync(join(REPO_ROOT, DECLARED_INPUTS), "utf8"),
-	) as DeclaredInputs;
 	// Read before the root exists, so a commit without its pins builds nothing.
+	const engine = commitEnginePin(REPO_ROOT, commit);
 	const pins = commitVendorPins(REPO_ROOT, commit);
 	const packaged = packagedFindings(
 		mustRun("git", ["-C", REPO_ROOT, "show", `${commit}:${VERSION_FILE}`]),
@@ -662,7 +655,7 @@ function buildMode(): void {
 	const ctx: Ctx = {
 		layout,
 		env,
-		manifest,
+		engine,
 		inputs: realpathSync(inputs),
 		commit,
 		pins,
@@ -692,7 +685,7 @@ function buildMode(): void {
 	const record = {
 		...value,
 		commit,
-		declared_inputs_sha256: sha256(canonicalJson(manifest)),
+		engine_pin: engine,
 		vendored_pins_sha256: vendoredPinsSha256(pins),
 		deviations: CANDIDATE_DEVIATIONS,
 		disk: { root_kb: rootKb, steps: ctx.disk },

@@ -1,6 +1,6 @@
 // The clean-root builder's data (`_docs/16-rebuild.md` → Clean-root builds and
-// maps): the declared-inputs manifest, the check that refuses an undeclared
-// input, the root layout and its environment, and the listings of the
+// maps): the engine and vendored pins of a commit, the checks that refuse any
+// other input, the root layout and its environment, and the listings of the
 // operator's build caches taken before and after a build.
 //
 // A root is one folder outside every checkout with its own HOME, TMPDIR, Zig
@@ -22,113 +22,6 @@ import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { canonicalJson, type Row, sha256 } from "../../lib/rebuild-data";
 
-export const BUILD_DIR = "rebuild/build";
-export const DECLARED_INPUTS = `${BUILD_DIR}/declared-inputs.json`;
-
-/** One declared file input: what it is, where the build reads it, and its digest. */
-export interface DeclaredFile {
-	name: string;
-	role:
-		| "engine-archive"
-		| "zmx-archive"
-		| "release-record"
-		| "vendored"
-		| "sparkle-key";
-	sha256: string;
-}
-
-/** Everything a clean root may read besides the toolchains and the network fetches it names. */
-export interface DeclaredInputs {
-	schema: 1;
-	app_commit: string;
-	engine: { commit: string; archive_sha256: string };
-	zmx: { commit: string; archive_sha256: string; build_input_id: string };
-	release_record: { commit: string; path: string; sha256: string };
-	toolchain: { zig: string; xcode_build: string; sdk_build: string };
-	files: DeclaredFile[];
-	/** Host tools the build runs from PATH, from the trace build (`HOST_TOOLS_TRACE`). */
-	host_tools: HostTool[];
-	/** Packages the build fetches over the network, by their pinned hash. */
-	fetched: { zig_packages: string; swift_packages: string };
-}
-
-export interface ReferencePins {
-	app: { commit: string };
-	engine: { commit: string; source_archive_sha256: string };
-	release: { record_commit: string; record_path: string };
-	toolchain: {
-		zig: { version: string };
-		xcode: { build: string };
-		sdk: { build: string };
-	};
-	vendors: Record<string, Record<string, string>>;
-}
-
-/** The archive file names the builder looks for in its inputs folder. */
-export const ARCHIVE_NAMES = {
-	engine: "engine.tar.gz",
-	zmx: "zmx.tar.gz",
-} as const;
-
-/** The manifest from the reference pins and the release record's digest. */
-export function declaredInputsFrom(
-	ref: ReferencePins,
-	releaseRecordSha256: string,
-	sparkleKeySha256: string,
-	hostTools: HostTool[],
-): DeclaredInputs {
-	const zmx = ref.vendors.zmx ?? {};
-	const files: DeclaredFile[] = [
-		{
-			name: ARCHIVE_NAMES.engine,
-			role: "engine-archive",
-			sha256: ref.engine.source_archive_sha256,
-		},
-		{
-			name: ARCHIVE_NAMES.zmx,
-			role: "zmx-archive",
-			sha256: String(zmx.source_tarball_sha256),
-		},
-		{
-			name: ref.release.record_path,
-			role: "release-record",
-			sha256: releaseRecordSha256,
-		},
-		{ name: "SUPublicEDKey", role: "sparkle-key", sha256: sparkleKeySha256 },
-	];
-	return {
-		schema: 1,
-		app_commit: ref.app.commit,
-		engine: {
-			commit: ref.engine.commit,
-			archive_sha256: ref.engine.source_archive_sha256,
-		},
-		zmx: {
-			commit: String(zmx.source_commit),
-			archive_sha256: String(zmx.source_tarball_sha256),
-			build_input_id: String(zmx.build_input_id),
-		},
-		release_record: {
-			commit: ref.release.record_commit,
-			path: ref.release.record_path,
-			sha256: releaseRecordSha256,
-		},
-		toolchain: {
-			zig: ref.toolchain.zig.version,
-			xcode_build: ref.toolchain.xcode.build,
-			sdk_build: ref.toolchain.sdk.build,
-		},
-		files: files.sort((a, b) => a.name.localeCompare(b.name)),
-		host_tools: [...hostTools].sort((a, b) => a.name.localeCompare(b.name)),
-		fetched: {
-			zig_packages:
-				"the engine's build.zig.zon at the engine pin, each package by its hash (rebuild/reference.json engine.dependencies)",
-			swift_packages:
-				"Package.resolved at the app commit (Sparkle at the pinned revision)",
-		},
-	};
-}
-
 /** The vendor roster every release script reads. */
 export const VENDOR_ROSTER = "scripts/lib/vendor-manifest.sh";
 
@@ -145,26 +38,80 @@ export function rosterVendors(
 export const baselinePath = (tool: string): string =>
 	`yen-terminal/.${tool}-baseline`;
 
+/** Reads a file of a tree; null when the tree has none. */
+type ReadFile = (path: string) => string | null;
+
+function needed(read: ReadFile, path: string): string {
+	const text = read(path);
+	if (text === null) throw new Error(`the commit has no ${path}`);
+	return text;
+}
+
+/** The files of `commit`, read from the objects of the repository at `repo`. */
+const filesAt =
+	(repo: string, commit: string): ReadFile =>
+	(path) => {
+		const r = spawnSync("git", ["-C", repo, "show", `${commit}:${path}`], {
+			encoding: "utf8",
+		});
+		return r.status === 0 ? r.stdout : null;
+	};
+
+/** The engine source a tree pins: the upstream commit and the digest of its archive. */
+export interface EnginePin {
+	commit: string;
+	archive_sha256: string;
+}
+
+/** The engine pin of a tree's baseline, which every engine update moves. */
+export function enginePin(read: ReadFile): EnginePin {
+	const path = baselinePath("ghostty");
+	const text = needed(read, path);
+	const commit = /^upstream_commit=([0-9a-f]{40})$/m.exec(text)?.[1];
+	const digest = /^source_archive_sha256=([0-9a-f]{64})$/m.exec(text)?.[1];
+	if (!commit || !digest)
+		throw new Error(`${path} names no commit and archive digest`);
+	return { commit, archive_sha256: digest };
+}
+
+export const commitEnginePin = (repo: string, commit: string): EnginePin =>
+	enginePin(filesAt(repo, commit));
+
+/** The one file of a root's inputs folder. */
+export const ENGINE_ARCHIVE = "engine.tar.gz";
+
+/** Why the inputs folder does not hold the pinned engine archive alone. */
+export function archiveFindings(
+	pin: EnginePin,
+	provided: ProvidedInput[],
+): string[] {
+	const out = provided
+		.filter((p) => p.name !== ENGINE_ARCHIVE)
+		.map((p) => `undeclared input ${p.name}`);
+	const archive = provided.find((p) => p.name === ENGINE_ARCHIVE);
+	if (!archive) out.push(`input ${ENGINE_ARCHIVE} was not provided`);
+	else if (archive.sha256 !== pin.archive_sha256)
+		out.push(
+			`input ${ENGINE_ARCHIVE} has digest ${archive.sha256}, the commit pins ${pin.archive_sha256}`,
+		);
+	return out;
+}
+
 /**
  * The vendored binaries a tree pins, by path under the vendor folder: each
  * binary of the roster with the `output_sha256` of its tool's baseline file.
  * A missing file, or one without the digest, throws.
  */
-export function vendorPins(
-	read: (path: string) => string | null,
-): [string, string][] {
-	const need = (path: string): string => {
-		const text = read(path);
-		if (text === null) throw new Error(`the commit has no ${path}`);
-		return text;
-	};
-	const vendored = rosterVendors(need(VENDOR_ROSTER)).filter((v) => v.binary);
+export function vendorPins(read: ReadFile): [string, string][] {
+	const vendored = rosterVendors(needed(read, VENDOR_ROSTER)).filter(
+		(v) => v.binary,
+	);
 	if (vendored.length === 0)
 		throw new Error(`${VENDOR_ROSTER} names no vendored binary`);
 	return vendored.map(({ tool, binary }) => {
 		const path = `${tool}/${binary}`;
 		const digest = /^output_sha256=([0-9a-f]{64})$/m.exec(
-			need(baselinePath(tool)),
+			needed(read, baselinePath(tool)),
 		)?.[1];
 		if (!digest)
 			throw new Error(`${baselinePath(tool)} pins no digest for ${path}`);
@@ -215,56 +162,20 @@ export function rootVendoredMap(
 		.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** The vendor pins at `commit` of the repository at `repo`, read from its objects. */
-export function commitVendorPins(
+export const commitVendorPins = (
 	repo: string,
 	commit: string,
-): [string, string][] {
-	return vendorPins((path) => {
-		const r = spawnSync("git", ["-C", repo, "show", `${commit}:${path}`], {
-			encoding: "utf8",
-		});
-		return r.status === 0 ? r.stdout : null;
-	});
-}
+): [string, string][] => vendorPins(filesAt(repo, commit));
 
 /** The digest a root record holds for the pins it was checked against. */
 export function vendoredPinsSha256(pins: [string, string][]): string {
 	return sha256(canonicalJson(Object.fromEntries(pins)));
 }
 
-/** A provided input: a name in the manifest's terms and the digest of its bytes. */
+/** A file a root was given: its path in the folder and the digest of its bytes. */
 export interface ProvidedInput {
 	name: string;
 	sha256: string;
-}
-
-/**
- * Compare the inputs a root was given with the manifest. Every provided input
- * must be declared with the same digest, and every declared input must be
- * provided. Returns one sentence per finding; none means the set is exact.
- */
-export function inputFindings(
-	declared: DeclaredInputs,
-	provided: ProvidedInput[],
-): string[] {
-	const findings: string[] = [];
-	const byName = new Map(declared.files.map((f) => [f.name, f]));
-	const seen = new Set<string>();
-	for (const input of provided) {
-		seen.add(input.name);
-		const spec = byName.get(input.name);
-		if (!spec) findings.push(`undeclared input ${input.name}`);
-		else if (spec.sha256 !== input.sha256)
-			findings.push(
-				`input ${input.name} has digest ${input.sha256}, the manifest declares ${spec.sha256}`,
-			);
-	}
-	for (const name of byName.keys())
-		if (!seen.has(name))
-			findings.push(`declared input ${name} was not provided`);
-	if (provided.length === 0) findings.push("no input was provided");
-	return findings;
 }
 
 /** Every regular file under a folder, as a path relative to it and its digest. */
@@ -781,9 +692,6 @@ export const TRACED_SYSTEM_TOOLS = [
 	"/usr/bin/rsync",
 	"/usr/bin/ruby",
 ] as const;
-
-/** The trace build's record: which host tools the build ran from PATH. */
-export const HOST_TOOLS_TRACE = `${BUILD_DIR}/host-tools-trace.json`;
 
 /** A host tool the build runs from PATH, as declared: its PATH name, the file it resolves to, its version line and digest. */
 export interface HostTool {

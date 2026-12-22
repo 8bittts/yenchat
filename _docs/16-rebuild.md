@@ -122,7 +122,7 @@ The candidate is the build that the guest runs judge before a release.
 - The root is `<work>/root-c`, outside every checkout, with its own home, temporary folder and caches.
 - No root goes under `/Users`: an unstripped executable holds the root's path, and the release scanner would report it as a home folder.
   A root under `/private/var/tmp` stays across a restart, which clears `/private/tmp`.
-- The inputs folder holds exactly `engine.tar.gz`, whose digest `rebuild/build/declared-inputs.json` declares (`24`).
+- The inputs folder holds exactly `engine.tar.gz`, whose digest the commit's `yen-terminal/.ghostty-baseline` pins.
 - Each vendored tool must have the digest of the commit's `yen-terminal/.<tool>-baseline`.
 - `CANDIDATE_TOOLCHAIN` in `scripts/rebuild/lib/candidate-root-build.ts` pins Zig, Xcode and the SDK, and any other version builds nothing.
 - `rebuild/build/candidate/host-tools-trace.json` pins `git`, `msgfmt`, `msgunfmt`, `node` and `python3` by path, digest and version.

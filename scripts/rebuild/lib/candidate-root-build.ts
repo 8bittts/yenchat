@@ -37,10 +37,7 @@ export const CANDIDATE_RECORD = `${CANDIDATE_DIR}/root.json`;
 export const HOST_WORK = "host";
 export const HOST_BUNDLE = `${HOST_WORK}/dd/Build/Products/ReleaseLocal/YEN.app`;
 
-/**
- * The toolchain the candidate builds on. The reference keeps its own in
- * `declared-inputs.json`, which the 1.313 rollback records bind.
- */
+/** The toolchain the candidate builds on. */
 export const CANDIDATE_TOOLCHAIN = {
 	zig: "0.17.0",
 	xcode_build: "27C47",
@@ -57,11 +54,7 @@ export function checkCandidateToolchain(facts: Record<string, string>): void {
 	}
 }
 
-/**
- * The candidate's host tools: the record `86-candidate-root.ts --trace-tools`
- * writes from a trace build of the candidate on this Mac. The reference keeps
- * its own list in `declared-inputs.json`, which the 1.313 builds read.
- */
+/** The candidate's host tools, which `86-candidate-root.ts --trace-tools` pins from a trace build. */
 export const CANDIDATE_HOST_TOOLS = `${CANDIDATE_DIR}/host-tools-trace.json`;
 
 /** The host tools the candidate tree at `root` pins; throws when the pin is missing or empty. */
@@ -130,7 +123,7 @@ export function movedHostTools(root: string, tools: HostTool[]): string[] {
 }
 
 export const CANDIDATE_DEVIATIONS = [
-	"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update (24-clean-root.ts), not from 10-update-ghostty.sh, which is a vendor-update script.",
+	"The mirror comes from the verified engine archive through the extract, agent-file, engine-preparation and version steps of a vendor update, not from 10-update-ghostty.sh, which is a vendor-update script.",
 	"The engine library holds the root's paths, so it cannot carry the digest yen-app/engine.json declares; 54-tracked-build.ts --admit-rebuilt-engine admits it when its archive members and symbols equal the declared library's and every other artifact file is equal.",
 	"54-tracked-build.ts runs with --disk-margin-gib 3 instead of its 6 GiB default, because the root already holds its engine; its watchdog still stops the build at the 10 GiB floor.",
 	"The release record and the Sparkle key are not provided: the host reads public/stable/version.json from the fetched commit and signs ad hoc, and only the engine archive and the vendored tools are inputs besides the commit.",

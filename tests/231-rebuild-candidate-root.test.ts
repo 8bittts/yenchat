@@ -629,7 +629,7 @@ describe("the candidate toolchain pin", () => {
 
 describe("the candidate host-tools pin", () => {
 	const PIN = "rebuild/build/candidate/host-tools-trace.json";
-	/** A tree with a pinned tool, and a 1.313 list whose only tool is missing. */
+	/** A tree whose pin lists the given tools, or a tree without the pin. */
 	const tree = (tools?: (real: string, sha: string) => unknown[]) => {
 		const root = temp();
 		const real = join(root, "bin-real", "tool");
@@ -637,19 +637,6 @@ describe("the candidate host-tools pin", () => {
 		writeFileSync(real, "#!/bin/sh\necho tool 1.0\n", { mode: 0o755 });
 		const sha = sha256Of(real);
 		mkdirSync(join(root, "rebuild/build/candidate"), { recursive: true });
-		writeFileSync(
-			join(root, "rebuild/build/declared-inputs.json"),
-			JSON.stringify({
-				host_tools: [
-					{
-						name: "old",
-						path: join(root, "gone/old"),
-						sha256: "0".repeat(64),
-						version: "old 1",
-					},
-				],
-			}),
-		);
 		if (tools)
 			writeFileSync(
 				join(root, PIN),
@@ -667,7 +654,7 @@ describe("the candidate host-tools pin", () => {
 		version: "tool 1.0",
 	});
 
-	test("a build writes a wrapper for each pinned tool and never reads the 1.313 list", () => {
+	test("a build writes a wrapper for each pinned tool", () => {
 		const t = tree((real, sha) => [tool(real, sha)]);
 		expect(candidateHostTools(t.root)).toEqual([tool(t.real, t.sha)]);
 		const dir = toolsFolder(t.work, t.root);
@@ -679,21 +666,11 @@ describe("the candidate host-tools pin", () => {
 		);
 	});
 
-	test("without the candidate pin a build fails and does not fall back to the 1.313 list", () => {
+	test("without the candidate pin, or with an empty one, a build fails", () => {
 		const t = tree();
 		expect(() => toolsFolder(t.work, t.root)).toThrow(PIN);
 		const empty = tree(() => []);
 		expect(() => toolsFolder(empty.work, empty.root)).toThrow("no host tools");
-	});
-
-	test("54 and 86 read the candidate pin, not the declared host tools", () => {
-		const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
-		const host = read("scripts/rebuild/54-tracked-build.ts");
-		const root = read("scripts/rebuild/86-candidate-root.ts");
-		expect(host).not.toContain("declared-inputs.json");
-		expect(host).toContain("candidateHostTools(root, homebrew)");
-		expect(root).not.toContain("manifest.host_tools");
-		expect(root.match(/candidateHostTools\(\)/g)?.length).toBeGreaterThan(0);
 	});
 
 	test("the committed pin lists exactly the tools its trace ran, each with path, version and digest", () => {

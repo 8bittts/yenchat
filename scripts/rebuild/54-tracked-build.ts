@@ -131,8 +131,7 @@ export function buildEnv(work: string, tools: string): NodeJS.ProcessEnv {
 /**
  * Write the pinned-tools folder under the work folder: one wrapper per host
  * tool the candidate's trace pinned, after its digest matches
- * (`lib/build-root.ts`). 54 builds only the candidate tree, so it never reads
- * the 1.313 host-tools list.
+ * (`lib/build-root.ts`).
  */
 export function toolsFolder(
 	work: string,

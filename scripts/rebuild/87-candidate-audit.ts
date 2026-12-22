@@ -64,9 +64,8 @@ import {
 	zigPackages,
 } from "./lib/build-maps";
 import {
+	commitEnginePin,
 	commitVendorPins,
-	DECLARED_INPUTS,
-	type DeclaredInputs,
 	digestTree,
 	rootVendoredMap,
 	vendoredPinsSha256,
@@ -94,10 +93,6 @@ import { expectedSwift, trackedSources } from "./lib/tracked-host";
 const ENGINE_TREE = "src/yen-terminal/ghostty";
 const RESOLVED =
 	"src/yen-app/YEN.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
-
-function readJson<T>(path: string): T {
-	return JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8")) as T;
-}
 
 /** Every value of a repeated flag. */
 function argValues(flag: string): string[] {
@@ -153,10 +148,13 @@ interface Audit {
 const VENDOR_DIR = "yen-terminal/customizations/vendor";
 
 /**
- * The vendor pins of the commit the root built, read from git objects; the
+ * The commit the root built and its vendor pins, read from git objects; the
  * root's record must name the same pins, or the audit stops.
  */
-function rootVendorPins(root: string): [string, string][] {
+function rootPins(root: string): {
+	commit: string;
+	vendored: [string, string][];
+} {
 	const record = JSON.parse(readFileSync(join(root, "root.json"), "utf8")) as {
 		commit?: string;
 		vendored_pins_sha256?: string;
@@ -167,7 +165,7 @@ function rootVendorPins(root: string): [string, string][] {
 		throw new Error(
 			"the root's record names other vendored pins than its commit's baselines",
 		);
-	return pins;
+	return { commit: record.commit, vendored: pins };
 }
 
 /** The root's input copy of a vendored binary (path under the vendor folder), or null. */
@@ -199,7 +197,7 @@ function checksOf(
 		trackedSources(src),
 		catalogTargets(loadPlan(src).model),
 	);
-	const vendored = vendoredCopies(machos, rootVendorPins(root), (path) =>
+	const vendored = vendoredCopies(machos, rootPins(root).vendored, (path) =>
 		vendoredCopy(root, path),
 	);
 	return {
@@ -283,22 +281,13 @@ function runAudit(root: string, scope: Scope): Audit {
 
 /** The dependency map: Zig packages, Swift pins, vendored digests and the engine pin. */
 function dependencyMap(root: string): Row {
-	const manifest = readJson<DeclaredInputs>(DECLARED_INPUTS);
+	const pins = rootPins(root);
 	return {
-		engine: {
-			archive_sha256: manifest.engine.archive_sha256,
-			baseline: readFileSync(
-				join(root, "src/yen-terminal/.ghostty-baseline"),
-				"utf8",
-			)
-				.split("\n")
-				.find((l) => l.startsWith("upstream_commit=")),
-			commit: manifest.engine.commit,
-		},
+		engine: commitEnginePin(REPO_ROOT, pins.commit),
 		swift_packages: swiftPins(join(root, RESOLVED)),
-		// What the root shipped, proven against its commit's pins; not the manifest's reference pins.
+		// What the root shipped, proven against its commit's pins.
 		vendored: rootVendoredMap(
-			rootVendorPins(root),
+			pins.vendored,
 			digestTree(join(root, "src", VENDOR_DIR)),
 		),
 		zig_packages_engine: zigPackages(join(root, ENGINE_TREE)),
