@@ -10,6 +10,14 @@ struct SettingsMenuShortcutTests {
         #expect(!AppMenuShortcutController.isReservedSettingsShortcut(keyEquivalent: ".", modifiers: [.command]))
     }
 
+    @MainActor @Test func theMainMenuHasItsImagesWhenAMenuOpens() throws {
+        let mainMenu = try #require(NSApp.mainMenu)
+        let secure = try #require(mainMenu.items.first?.submenu?.item(withTitle: "Secure Keyboard Entry"))
+        NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: mainMenu)
+        defer { NotificationCenter.default.post(name: NSMenu.didEndTrackingNotification, object: mainMenu) }
+        #expect(secure.image != nil)
+    }
+
     @MainActor @Test func applicationMenuOffersTheGhosttyKeyboardAndDefaultTerminalItems() throws {
         let menu = try #require(NSApp.mainMenu?.items.first?.submenu)
         let secure = try #require(menu.item(withTitle: "Secure Keyboard Entry"))

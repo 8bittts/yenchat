@@ -386,8 +386,12 @@ class AppDelegate: NSObject,
             yen_app_set_color_scheme(app, scheme)
         }
 
-        // Setup our menu
-        setupMenuImages()
+        // Only an open menu shows its images, and the first lookup of each symbol is slow.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(setupMenuImages),
+            name: NSMenu.didBeginTrackingNotification,
+            object: NSApp.mainMenu)
 
         // Dictation is opt-in: its Option+Space tap and timers start only when it is on.
         if DictationEnablement.isEnabled {
@@ -739,8 +743,10 @@ class AppDelegate: NSObject,
         signals.append(sigusr2)
     }
 
-    /// Setup all the images for our menu items.
-    private func setupMenuImages() {
+    /// Setup all the images for our menu items, once.
+    @objc private func setupMenuImages() {
+        NotificationCenter.default.removeObserver(self, name: NSMenu.didBeginTrackingNotification, object: nil)
+
         // Note: This COULD Be done all in the xib file, but I find it easier to
         // modify this stuff as code.
         self.menuAbout?.setImageIfDesired(systemSymbolName: "info.circle")
