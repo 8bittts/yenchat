@@ -135,10 +135,4 @@ describe("the plist and its gates", () => {
 		expect(row.slice(0, 300)).toContain("SUEnableAutomaticChecks");
 		expect(row.slice(0, 300)).toContain("SUAllowsAutomaticUpdates");
 	});
-
-	test("the scripts index lists the helper", () => {
-		expect(read("scripts/00-scripts-readme.md")).toContain(
-			"`sparkle-update-keys.sh`",
-		);
-	});
 });

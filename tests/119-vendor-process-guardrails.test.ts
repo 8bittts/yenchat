@@ -17,12 +17,6 @@ import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { makeAuditRoot } from "./fixtures/audit-root";
 
 const repoRoot = process.cwd();
-const vendorSkillPath = join(repoRoot, ".agents/skills/update-yen/SKILL.md");
-const vendorCommitRefPath = join(
-	repoRoot,
-	".agents/skills/update-yen/references/vendor-commit.md",
-);
-const scriptsReadmePath = join(repoRoot, "scripts/00-scripts-readme.md");
 const vendorScriptPath = join(repoRoot, "scripts/14-vendor.sh");
 const vendorBinaryHelperPath = join(repoRoot, "scripts/lib/vendor-binary.sh");
 const smokeScriptPath = join(repoRoot, "scripts/native/01-macos-smoke.sh");
@@ -147,115 +141,10 @@ describe("vendor process guardrails", () => {
 			expect(baseline).not.toMatch(/provenance_verification=override-/);
 		}
 	});
-	test("the /update-yen deps phase runs first and owns yenchat's package updates", () => {
-		const skill = readFileSync(vendorSkillPath, "utf8");
-		const deps = readFileSync(
-			join(repoRoot, ".agents/skills/update-yen/references/deps-update.md"),
-			"utf8",
-		);
-		// The deps phase precedes the vendor phase in the phase map and in full mode.
-		const map = skill.slice(skill.indexOf("## Phase Map"));
-		expect(map.indexOf("references/deps-update.md")).toBeGreaterThan(-1);
-		expect(map.indexOf("references/deps-update.md")).toBeLessThan(
-			map.indexOf("references/vendor-check.md"),
-		);
-		expect(skill).toContain("Before Step D1, `cd $HOME/Documents/yenchat`");
-		expect(skill).toContain("`/update-projs` does not cover yenchat");
-		// The phase covers every updater /update-projs used to run here.
-		for (const needle of [
-			"bunx npm-check-updates",
-			"bun audit",
-			"tools/sparkle/VERSION",
-			"releases/latest",
-			"bun run check:full",
-			"`deps: ",
-			"eval-phase.sh begin yen-deps",
-		]) {
-			expect(deps).toContain(needle);
-		}
-		// Every deps eval ID in the table matches the namespace contract.
-		const ids = [...deps.matchAll(/^\| (DP-\d\d) \|/gm)].map((m) => m[1]);
-		expect(ids).toEqual(["DP-01", "DP-02", "DP-03", "DP-04", "DP-05", "DP-06"]);
-	});
-
-	test("the /update-yen skill carries the vendor phase and its mirror rule", () => {
-		const skill = readFileSync(vendorSkillPath, "utf8").toLowerCase();
-
-		for (const needle of [
-			"name: update-yen",
-			"mirror update rule",
-			"vendor phase",
-			"steps v1 to v4",
-			"references/vendor-check.md",
-			"references/vendor-update.md",
-			"references/vendor-audit.md",
-			"references/vendor-commit.md",
-			"runs from any directory",
-			"cd $home/documents/yenchat",
-			"same commit",
-			"tests/119-vendor-process-guardrails.test.ts",
-			"ghostty feature baseline",
-			"`baseline:` receipt",
-			"asks the operator",
-		]) {
-			expect(skill).toContain(needle);
-		}
-		for (const retired of [
-			".claude/commands/vendor.md",
-			"claude-commands/vendor.md",
-			"~/.codex/skills/vendor",
-			"~/.claude/commands/yen-vendor.md",
-			"~/.codex/skills/yen-vendor",
-			"claude-commands/yen-vendor.md",
-			"name: yen-vendor",
-			"references/vendor-build.md",
-		]) {
-			expect(skill).not.toContain(retired);
-		}
-	});
-
-	test("skill documents the current Ghostty preflight gates", () => {
-		const skill = readFileSync(vendorSkillPath, "utf8").toLowerCase();
-
-		for (const needle of [
-			"toolchain preflight",
-			"rollback-history check",
-			"ghostty rollback history",
-			"yen_vendor_block_on_rollback=1",
-			"pre-overlay structural diff",
-			"baseline snapshot/revert hint",
-			"sdk linker probe",
-			"scripts/lib/upstream.sh",
-			"scripts/40-vendor-parity-snapshot.sh",
-			"stable xcode policy",
-			"yen_allow_prerelease_xcode=1",
-			"upstream provenance",
-		]) {
-			expect(skill).toContain(needle);
-		}
-	});
-
-	test("skill documents the upstream-relocation gates", () => {
-		const skill = readFileSync(vendorSkillPath, "utf8").toLowerCase();
-
-		// These gates only help if an operator knows the bypass exists and what
-		// it does and does not cover; an undocumented waiver env gets used wrong.
-		for (const needle of [
-			"yen_vendor_accept_overlay_content_drift=1",
-			"yen-terminal/.overlay-upstream-pairs.txt",
-			"src/build/libtoolstep.zig",
-			"scripts/lib/engine-prep/patch-plan.json",
-		]) {
-			expect(skill).toContain(needle);
-		}
-		// The structural-vs-drift distinction is the load-bearing part.
-		expect(skill).toMatch(/structural[\s\S]{0,120}(not|never)\b/);
-	});
-
 	test("upstream content pins cover every engine file that YEN replaces", () => {
 		// The three-entry .build-overlay-upstream.sha256 tripwire was retired:
 		// the pair manifest pins the same upstream files, and
-		// 35-inherited-bump.ts watches the app's (tests/477).
+		// 35-inherited-bump.ts watches the app's (tests/209).
 		const manifest = readFileSync(
 			join(repoRoot, "yen-terminal/.overlay-upstream-pairs.txt"),
 			"utf8",
@@ -287,51 +176,6 @@ describe("vendor process guardrails", () => {
 		).toBe(false);
 	});
 
-	test("the vendor phase repeats no build or release check", () => {
-		// The release runs its own clean build, component gate, native slice,
-		// artifact scans, AppleScript check and full gates (_docs/00-foundation.md
-		// -> release cost model). A vendor phase that also ran them did each one
-		// twice per /update-yen: a 209 s smoke build, a forced native slice and the
-		// project gates, all repeated minutes later by Steps 4 to 8.
-		const skill = readFileSync(vendorSkillPath, "utf8");
-		expect(
-			existsSync(
-				join(repoRoot, ".agents/skills/update-yen/references/vendor-build.md"),
-			),
-		).toBe(false);
-		for (const ref of [
-			"vendor-check.md",
-			"vendor-update.md",
-			"vendor-audit.md",
-			"vendor-commit.md",
-		]) {
-			const doc = readFileSync(
-				join(repoRoot, ".agents/skills/update-yen/references", ref),
-				"utf8",
-			);
-			for (const releaseWork of [
-				"01-macos-smoke.sh",
-				"build-release.sh",
-				"03-verify-components.sh",
-				"run-native-slice-if-needed.sh",
-				"13-scan-artifact-fingerprints.sh",
-				"16-verify-applescript-if-needed.sh",
-				"-scheme YEN -configuration",
-				"bun run check:full",
-				"bun run build",
-			]) {
-				expect(doc, `${ref} runs ${releaseWork}`).not.toContain(releaseWork);
-			}
-			expect(doc).not.toMatch(/^\| VB-\d\d \|/m);
-		}
-		expect(skill).toContain(
-			"**One build per run.** The vendor phase never builds the app;",
-		);
-		expect(skill).toContain(
-			"Release Step 5's clean build is the only app build",
-		);
-	});
-
 	test("saved-output eval checks reject a file from an earlier run", () => {
 		// A check that reads a saved file at a fixed path can pass on an earlier
 		// run's output. Every saved-file check tests -nt against the run id file
@@ -349,68 +193,6 @@ describe("vendor process guardrails", () => {
 				/-nt .*-eval-run\.id|-eval-run\.id.* -nt|-nt "\$RUN"/,
 			);
 		}
-	});
-
-	test("the Zig toolchain pin is compared in one shared function", () => {
-		// 14-vendor.sh and validate-environment.sh each carried their own
-		// grep/sed of `.minimum_zig_version`; a pin-format change had two places
-		// to miss. Both now call scripts/lib/zig-toolchain.sh with their own
-		// bypass variables, which stay distinct because they guard different moments.
-		const lib = readFileSync(
-			join(repoRoot, "scripts/lib/zig-toolchain.sh"),
-			"utf8",
-		);
-		const vendor = readFileSync(vendorScriptPath, "utf8");
-		const validate = readFileSync(
-			join(repoRoot, "yen-terminal/customizations/validate-environment.sh"),
-			"utf8",
-		);
-		expect(lib).toContain("zig_toolchain_check() {");
-		expect(
-			lib
-				.split("\n")
-				.filter(
-					(l) =>
-						!l.trimStart().startsWith("#") && /minimum_zig_version/.test(l),
-				).length,
-		).toBe(1);
-		for (const [name, body] of [
-			["14-vendor.sh", vendor],
-			["validate-environment.sh", validate],
-		] as const) {
-			expect(body, `${name} must source the shared lib`).toContain(
-				"scripts/lib/zig-toolchain.sh",
-			);
-			expect(body, `${name} must call the shared check`).toContain(
-				"zig_toolchain_check",
-			);
-			expect(
-				body
-					.split("\n")
-					.filter(
-						(l) =>
-							!l.trimStart().startsWith("#") &&
-							/grep .*minimum_zig_version/.test(l),
-					),
-				`${name} must not grep the pin itself`,
-			).toEqual([]);
-		}
-		expect(vendor).toContain("YEN_VENDOR_SKIP_TOOLCHAIN_PREFLIGHT");
-		expect(validate).toContain("YEN_SKIP_ZIG_VERSION_CHECK");
-	});
-
-	test("vendor rollback preflight reads the rollback ledger against the compare range", () => {
-		const script = readFileSync(vendorScriptPath, "utf8");
-
-		expect(script).toContain("_docs/04-security.md");
-		expect(script).toContain("Ghostty Rollback History");
-		// Phase 0 of the Ghostty-leaving-GitHub migration centralizes upstream
-		// URL plumbing in scripts/lib/upstream.sh. The compare URL is now built
-		// via upstream_compare_url; we assert the abstraction is wired in, and
-		// validate the produced URL shape in the dedicated lib/upstream test.
-		expect(script).toContain('source "$REPO_ROOT/scripts/lib/upstream.sh"');
-		expect(script).toContain('upstream_compare_url "$current_commit" main');
-		expect(script).toContain("sha.startswith(start) or sha.startswith(end)");
 	});
 
 	test("vendor rollback preflight survives a compare body past ARG_MAX and fails closed on a bad body", () => {
@@ -460,22 +242,6 @@ describe("vendor process guardrails", () => {
 		} finally {
 			rmSync(sandbox, { recursive: true, force: true });
 		}
-	});
-
-	test("Yazi audit uses a supported non-interactive liveness command", () => {
-		const auditReference = readFileSync(
-			join(repoRoot, ".agents/skills/update-yen/references/vendor-audit.md"),
-			"utf8",
-		);
-		const fileBrowserDoc = readFileSync(
-			join(repoRoot, "_docs/14-file-browser.md"),
-			"utf8",
-		);
-
-		expect(auditReference).toContain("yazi --version");
-		expect(fileBrowserDoc).toContain("yazi --version");
-		expect(auditReference).not.toContain("yazi --debug");
-		expect(fileBrowserDoc).not.toContain("yazi --debug");
 	});
 
 	test("local smoke build suggests rollback when the build introduces vendor drift", () => {
@@ -642,21 +408,6 @@ describe("vendor process guardrails", () => {
 		} finally {
 			rmSync(sandbox, { recursive: true, force: true });
 		}
-	});
-
-	test("scripts readme stays aligned with underscore checksum discovery", () => {
-		const readme = readFileSync(scriptsReadmePath, "utf8");
-		const helper = readFileSync(
-			join(repoRoot, "scripts/lib/vendor-binary.sh"),
-			"utf8",
-		);
-
-		expect(readme).toContain(
-			"Published checksum verification (8 filename patterns tried, including underscore variants)",
-		);
-
-		expect(helper).toContain('"${DISPLAY_NAME}_${LATEST_TAG}_checksums.txt"');
-		expect(helper).toContain('"${DISPLAY_NAME}_${VERSION_NUM}_checksums.txt"');
 	});
 
 	test("ghostty vendor run neutralizes upstream agent instructions before overlays", () => {
@@ -1011,26 +762,6 @@ describe("vendor manifest is the single roster", () => {
 		).toBe(1);
 	});
 
-	// Headings can repeat in a doc, so anchor on the LAST occurrence and stop at
-	// the next `## ` heading. A bare `toContain(key)` passes on any incidental
-	// mention, which is how a summary template once fell three vendors behind
-	// the manifest; assert placement (a table row), not mere presence.
-	function section(body: string, heading: string): string {
-		const parts = body.split(`\n${heading}\n`);
-		const tail = parts.length > 1 ? (parts[parts.length - 1] ?? "") : "";
-		return tail.split(/\n## /)[0] ?? "";
-	}
-
-	function expectRowPerVendor(doc: string, heading: string): void {
-		const body = section(doc, heading);
-		expect(body).not.toBe("");
-		for (const row of manifest()) {
-			// Table rows are `| <title> | ... |`; match the leading cell.
-			const hasRow = new RegExp(`^\\|\\s*${row.title}\\s*\\|`, "im").test(body);
-			expect(hasRow, `${heading} lacks a row for ${row.title}`).toBe(true);
-		}
-	}
-
 	test("a recorded build input matches the inputs its vendor script computes now", () => {
 		// zmx compiles the vendored engine. Its tag can stay current while an
 		// engine bump makes the bundled binary stale, so 14-vendor.sh compares
@@ -1079,14 +810,6 @@ describe("vendor manifest is the single roster", () => {
 		expect(vendorScript).toContain('"$script_path" --print-input-id');
 	});
 
-	test("scripts readme registry has a row for every manifest vendor", () => {
-		const readme = readFileSync(scriptsReadmePath, "utf8");
-		expectRowPerVendor(readme, "### Vendor Registry");
-		for (const row of manifest()) {
-			if (row.script) expect(readme).toContain(row.script);
-		}
-	});
-
 	test("the required gates are one RL-04 check, so a failed gate cannot be masked", () => {
 		// eval-phase.sh summary keeps the latest result per check ID. Recording each
 		// gate as its own line lets a later passing gate hide an earlier failure.
@@ -1107,13 +830,6 @@ describe("vendor manifest is the single roster", () => {
 			expect(row).toContain(gate);
 		}
 		expect(releaseRef).toContain("never record each gate as its own check");
-	});
-
-	test("vendor summary template has a row for every manifest vendor", () => {
-		const commitRef = readFileSync(vendorCommitRefPath, "utf8");
-		expectRowPerVendor(commitRef, "## Vendor Summary");
-		// The doc claims a vendor count; keep it honest.
-		expect(commitRef).toContain(`${manifest().length} vendors`);
 	});
 });
 

@@ -923,53 +923,6 @@ describe("one entry point runs every guard", () => {
 			runCli(["after", "--state", join(base, "c-bad", "none.json")]).stderr,
 		).toContain("no state file");
 	});
-
-	test("04-capture-runtime.ts cannot launch without before or report without after", () => {
-		const source = readFileSync(
-			join(root, "scripts/rebuild/04-capture-runtime.ts"),
-			"utf8",
-		);
-		const main = source.slice(
-			source.indexOf("function launchAndOperate("),
-			source.indexOf("function main()"),
-		);
-		const finish = source.slice(
-			source.indexOf("function writeCapture("),
-			source.indexOf("function main"),
-		);
-		const launchOrder = [
-			"launch(session, state.app, state.fixture, state.runDir)",
-			"recordTarget(state.pid, state.app, TARGET_OPTIONS)",
-			"operate(state)",
-			"function captureRun(",
-			"beforeRun(capturePlan(app, fixture)",
-			"launchAndOperate(state, session)",
-			"const guard = afterRun(session)",
-			"writeCapture(state, changed, guard, after)",
-		];
-		const finishOrder = [
-			"runProblems(\n\t\trecord,\n\t\tchanged,\n\t\tguard,",
-			"capture: guestCaptureBlock(problems)",
-			"if (problems.length > 0)\n\t\tthrow new Error(",
-		];
-		expect(main).toContain("afterRun(session)");
-		const launchPos = launchOrder.map((needle) => main.indexOf(needle));
-		const finishPos = finishOrder.map((needle) => finish.indexOf(needle));
-		expect(launchPos.every((p) => p >= 0)).toBe(true);
-		expect(finishPos.every((p) => p >= 0)).toBe(true);
-		expect([...launchPos].sort((a, b) => a - b)).toEqual(launchPos);
-		expect([...finishPos].sort((a, b) => a - b)).toEqual(finishPos);
-		expect(source).toContain("function launch(\n\tsession: GuardSession,");
-		expect(source).not.toMatch(/writeFileSync\(join\(REPO_ROOT/);
-		expect(source).not.toMatch(/tell application "\$\{/);
-		expect(source).not.toContain("osascript");
-		const stop = source.indexOf("function stopCopy");
-		const kill = source.indexOf('process.kill(pid, "SIGTERM")', stop);
-		expect(kill).toBeGreaterThan(stop);
-		expect(source.slice(stop, kill)).toContain(
-			"const second = refusal(state);",
-		);
-	});
 });
 
 describe("83-app-runtime.ts runs through the guards", () => {

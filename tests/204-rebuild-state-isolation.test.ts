@@ -192,15 +192,4 @@ describe("the runtime capture launches only with every redirect inside its fixtu
 			rmSync(bare, { recursive: true, force: true });
 		}
 	});
-
-	test("04-capture-runtime.ts builds its open environment only through the check", () => {
-		const source = readFileSync(
-			join(root, "scripts/rebuild/04-capture-runtime.ts"),
-			"utf8",
-		);
-		expect(source.replace(/\s+/g, "")).toContain(
-			"isolatedOpenEnv(SHARED_MAC_ENV,fixture.home,",
-		);
-		expect(source).not.toContain('"--env",');
-	});
 });

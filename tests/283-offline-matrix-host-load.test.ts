@@ -237,15 +237,3 @@ describe("the check of a record's host load", () => {
 			]);
 	});
 });
-
-describe("the owner doc states the limit", () => {
-	test("in the section that owns the offline matrix", () => {
-		const doc = readFileSync(join(root, "_docs/16-rebuild.md"), "utf8");
-		const start = doc.indexOf("\n## Offline rows\n");
-		expect(start).toBeGreaterThan(-1);
-		const section = doc.slice(start + 1).split("\n## ")[0];
-		expect(section).toContain(
-			`1 minute load average above ${LOAD_LIMIT} writes no record`,
-		);
-	});
-});

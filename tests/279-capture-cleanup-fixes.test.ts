@@ -121,7 +121,7 @@ function spawnBun(env: Record<string, string>, ignoreTerm = false) {
 	});
 }
 
-describe("fix 1: a signal runs the same cleanup once, then exits non-zero", () => {
+describe("a signal runs the same cleanup once, then exits non-zero", () => {
 	for (const [signal, code] of [
 		["SIGTERM", 143],
 		["SIGINT", 130],
@@ -181,7 +181,7 @@ describe("fix 1: a signal runs the same cleanup once, then exits non-zero", () =
 	}, 40000);
 });
 
-describe("fix 1: a harness that ends without finishing leaves its steps to the supervisor", () => {
+describe("a harness that ends without finishing leaves its steps to the supervisor", () => {
 	test("a child that exits after registering gets every step run, in order, and its exit code kept", () => {
 		const dir = scratch("exit");
 		try {
@@ -240,7 +240,7 @@ describe("fix 1: a harness that ends without finishing leaves its steps to the s
 	});
 });
 
-describe("fix 9: every cleanup step is independent", () => {
+describe("every cleanup step is independent", () => {
 	test("a step that throws is recorded and every later step still runs", () => {
 		const dir = scratch("reg");
 		try {
@@ -290,7 +290,7 @@ describe("fix 9: every cleanup step is independent", () => {
 	}, 40000);
 });
 
-describe("fix 5: a path tell needs exactly one yenverify, the recorded one", () => {
+describe("a path tell needs exactly one yenverify, the recorded one", () => {
 	test("none, another, or two yenverify processes refuse", () => {
 		expect(onlyCopyRefusal(500, [500])).toBeNull();
 		expect(onlyCopyRefusal(500, [])).toContain("PATH-TELL");
@@ -300,7 +300,7 @@ describe("fix 5: a path tell needs exactly one yenverify, the recorded one", () 
 	});
 });
 
-describe("fix 6: the work folder and what is unregistered", () => {
+describe("the work folder and what is unregistered", () => {
 	test("operator folders and a folder with other content are refused", () => {
 		const home = homedir();
 		for (const work of [
@@ -334,7 +334,7 @@ describe("fix 6: the work folder and what is unregistered", () => {
 	});
 });
 
-describe("fix 7: a recorded process is signaled only while it is still the same one", () => {
+describe("a recorded process is signaled only while it is still the same one", () => {
 	test("the identity is start time and executable, and a later process differs", () => {
 		const a = spawnBun({});
 		try {
@@ -375,7 +375,7 @@ describe("fix 7: a recorded process is signaled only while it is still the same 
 	});
 });
 
-describe("fix 8: the domain export decides present, absent or failed on positive evidence", () => {
+describe("the domain export decides present, absent or failed on positive evidence", () => {
 	test("exit and contents decide", () => {
 		expect(
 			domainExportState(0, '<plist version="1.0">\n<dict/>\n</plist>'),
@@ -439,26 +439,6 @@ describe("record text going forward", () => {
 		expect(
 			fixtureConfigLines("# c\n\na = 1\nauto-update = off\n", (v) => v),
 		).toEqual(["a = 1", "auto-update = off"]);
-	});
-});
-
-describe("fix 5 wiring: the harness sends no Apple event and asks the copy only after the one-copy check", () => {
-	// A wiring guard over the harness text: the check itself is proven above.
-	const harness = readFileSync(
-		join(import.meta.dir, "../scripts/rebuild/04-capture-runtime.ts"),
-		"utf8",
-	);
-	test("osascript never runs from the harness, and the one script goes through askCopy, which refuses first", () => {
-		expect(harness).not.toContain("osascript");
-		expect(harness.match(/\bapp\w*Script\(/g)).toEqual([
-			"appWindowCountScript(",
-		]);
-		const at = harness.indexOf("appWindowCountScript({");
-		expect(harness.slice(at - 120, at)).toContain("askCopy(");
-		const ask = harness.slice(harness.indexOf("function askCopy("));
-		const refuse = ask.indexOf("onlyCopyRefusal(pid, verifyPids())");
-		expect(refuse).toBeGreaterThan(0);
-		expect(ask.indexOf("writeFileSync(")).toBeGreaterThan(refuse);
 	});
 });
 

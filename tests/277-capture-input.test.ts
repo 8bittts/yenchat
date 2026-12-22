@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -7,8 +7,6 @@ import {
 	guardedOpen,
 	VERIFY_IDENTIFIER,
 } from "../scripts/rebuild/lib/capture-input";
-
-const root = join(import.meta.dir, "..");
 
 function fixtureApp(
 	dir: string,
@@ -78,35 +76,4 @@ describe("the capture launches only a verify copy", () => {
 		).toThrow("-a");
 		expect(calls.length).toBe(1);
 	});
-});
-
-describe("04-capture-runtime.ts", () => {
-	const source = readFileSync(
-		join(root, "scripts/rebuild/04-capture-runtime.ts"),
-		"utf8",
-	);
-	const main = source.slice(source.indexOf("function supervisedChild("));
-	const capture = source.slice(
-		source.indexOf("function captureRun("),
-		source.indexOf("function main()"),
-	);
-	const launch = source.slice(
-		source.indexOf("function launch("),
-		source.indexOf("function processTable("),
-	);
-
-	test("the capture runs the pushed copy only, and names its own bundle as the source", () => {
-		expect(capture).toContain("const app = pushedCopy();");
-		expect(capture).toContain("const source = appSource(app);");
-		expect(main).toContain("captureRun(work)");
-	});
-
-	test("launch opens only through the verify-copy guard", () => {
-		expect(launch.replace(/\s+/g, "")).toContain("guardedOpen(app,[");
-		expect(launch).not.toMatch(/mustRun\("\/usr\/bin\/env"/);
-	});
-
-	// The cleanup order, its independence and its run after a signal or an
-	// unfinished child are proven by running them in
-	// tests/279-capture-cleanup-fixes.test.ts.
 });

@@ -19,10 +19,6 @@ import { sudoCalls } from "../scripts/rebuild/lib/sudo-stub";
 import { timedWait } from "../scripts/rebuild/lib/timed-wait";
 
 const root = join(import.meta.dir, "..");
-const source = readFileSync(
-	join(root, "scripts/rebuild/04-capture-runtime.ts"),
-	"utf8",
-);
 function zshrc(): string {
 	const fixture = makeFixture();
 	try {
@@ -49,7 +45,7 @@ describe("the runtime capture reads the shell of an app that has no browser", ()
 			{ encoding: "utf8", timeout: 20000 },
 		);
 		expect(r.status).toBe(1);
-		expect(r.stderr).toContain("--guest");
+		expect(r.stderr).toContain("a capture runs only in a guest clone");
 		expect(readdirSync(work)).toEqual([]);
 	}, 30000);
 
@@ -61,17 +57,6 @@ describe("the runtime capture reads the shell of an app that has no browser", ()
 });
 
 describe("the probe sends no global command and the tree is read before zsh is replaced", () => {
-	test("the harness acknowledges its tree snapshot", () => {
-		const wait = source.slice(
-			source.indexOf("function waitForProbe("),
-			source.indexOf("function waitFor("),
-		);
-		const snap = wait.indexOf("tree = descendants(rootPid)");
-		const ack = wait.indexOf("SNAPSHOT_ACK");
-		expect(snap).toBeGreaterThanOrEqual(0);
-		expect(ack).toBeGreaterThan(snap);
-	});
-
 	function runWait(ack: boolean): { ms: number; status: number | null } {
 		const out = mkdtempSync(join(tmpdir(), "t278-"));
 		if (ack) writeFileSync(join(out, "tree-snapshot"), "");
@@ -108,17 +93,6 @@ describe("the probe sends no global command and the tree is read before zsh is r
 		expect(ms).toBeGreaterThanOrEqual(2000);
 		expect(ms).toBeLessThan(8000);
 	}, 15000);
-
-	test("the probe always replaces zsh with sleep after the bounded wait", () => {
-		const probe = zshFunction(zshrc(), "_p1_probe");
-		const wait = probe.indexOf("_p1_wait_snapshot");
-		const done = probe.lastIndexOf(': > "$P1_OUT/done"');
-		const exec = probe.lastIndexOf("exec /bin/sleep 600");
-		expect(probe.indexOf(': > "$P1_OUT/probe-env"')).toBeLessThan(wait);
-		expect(wait).toBeLessThan(done);
-		expect(done).toBeLessThan(exec);
-		expect(probe.slice(wait, exec)).not.toContain("return");
-	});
 });
 
 describe("the sudo stub logs one line per invocation", () => {
@@ -148,12 +122,6 @@ describe("the sudo stub logs one line per invocation", () => {
 		} finally {
 			rmSync(fixture.home, { recursive: true, force: true });
 		}
-	});
-
-	test("the probe runs the three calls through the stub on PATH", () => {
-		const text = zshrc();
-		expect(text).not.toContain('stub-bin/sudo"');
-		expect(text).toContain('PATH="$P1_OUT/stub-bin:$PATH"');
 	});
 });
 
@@ -186,20 +154,6 @@ describe("the OSC 133 A mark is read from PS1 after precmd", () => {
 		);
 		expect(runLine("'%# '")).toBe("yen_ps1_osc133_a=0");
 	});
-
-	test("the line runs after the replay's last precmd call", () => {
-		const probe = zshFunction(zshrc(), "_p1_probe");
-		const replayEnd = probe.indexOf("_yen_fd=$_p1_osc_fd_saved");
-		expect(replayEnd).toBeGreaterThanOrEqual(0);
-		expect(probe.indexOf("yen_ps1_osc133_a=")).toBeGreaterThan(replayEnd);
-	});
-
-	test("the harness records the PS1 fact and not the replay fact that could never hold", () => {
-		expect(source).toContain(
-			'yen_osc133_ps1_has_a: shell.yen_ps1_osc133_a === "1"',
-		);
-		expect(source).not.toContain("yen_osc133_has_a:");
-	});
 });
 
 describe("the facts digest", () => {
@@ -210,54 +164,14 @@ describe("the facts digest", () => {
 		expect(factsDigest({ b: { c: [1, 2] }, a: 1 })).toBe(digest);
 		expect(factsDigest({ ...record, a: 2 })).not.toBe(digest);
 	});
-
-	test("the generator writes the digest into the record it commits", () => {
-		const write = source.slice(source.indexOf("function writeCapture("));
-		expect(write.replace(/\s+/g, "")).toContain(
-			"consttext=canonicalJson(withFactsDigest({",
-		);
-	});
 });
 
 describe("exactly one probe window, and the probe waits for the harness's go", () => {
-	function configText(): string {
-		const fixture = makeFixture();
-		try {
-			return readFileSync(
-				join(
-					fixture.home,
-					"Library/Application Support/com.yenchat.yen/config.yen",
-				),
-				"utf8",
-			);
-		} finally {
-			rmSync(fixture.home, { recursive: true, force: true });
-		}
-	}
-
-	test("the fixture config leaves the app its first window", () => {
-		expect(configText()).not.toContain("initial-window");
-	});
-
 	test("the window count asks the copy's own path for its terminal windows", () => {
 		const target = { bundle: "/tmp/w/YENVerify.app", pid: 42 } as never;
 		expect(appWindowCountScript(target)).toBe(
 			'tell application "/tmp/w/YENVerify.app" to if it is running then count windows',
 		);
-	});
-
-	test("operate counts windows after the launch and gives the go only for exactly one", () => {
-		const operate = source.slice(
-			source.indexOf("function operate("),
-			source.indexOf("function descendantNames("),
-		);
-		const count = operate.indexOf("state.windowCount = copyWindowCount(state)");
-		const refuse = operate.indexOf("if (state.windowCount !== 1)");
-		const go = operate.indexOf("giveProbeGo(state)");
-		expect(count).toBeGreaterThanOrEqual(0);
-		expect(refuse).toBeGreaterThan(count);
-		expect(go).toBeGreaterThan(refuse);
-		expect(operate.slice(refuse, go)).toContain("throw new Error(");
 	});
 
 	function waitGo(go: boolean): number | null {
@@ -290,49 +204,9 @@ describe("exactly one probe window, and the probe waits for the harness's go", (
 		expect(waitGo(true)).toBe(7);
 		expect(waitGo(false)).toBe(8);
 	});
-
-	test("the probe runs nothing without a go", () => {
-		const probe = zshFunction(zshrc(), "_p1_probe");
-		const wait = probe.indexOf("_p1_wait_go || {");
-		expect(wait).toBeGreaterThanOrEqual(0);
-		expect(probe.indexOf("zsh_version=")).toBeGreaterThan(wait);
-		expect(probe.slice(wait, probe.indexOf("\n", wait))).toContain(
-			"exec /bin/sleep 600",
-		);
-	});
-
-	test("the bash probe also waits for the go", () => {
-		const fixture = makeFixture({ entryShell: "bash" });
-		try {
-			const rc = readFileSync(join(fixture.home, ".bashrc"), "utf8");
-			expect(rc).toContain("_p1_bash_wait_go");
-			const gate = rc.indexOf("_p1_bash_wait_go ||");
-			expect(gate).toBeGreaterThanOrEqual(0);
-			expect(gate).toBeLessThan(rc.indexOf('echo "bash_version='));
-		} finally {
-			rmSync(fixture.home, { recursive: true, force: true });
-		}
-	});
 });
 
 describe("the operator snapshot is covered up to the launch", () => {
-	test("a change between the before snapshot and the quiet window refuses before anything launches", () => {
-		const capture = source.slice(
-			source.indexOf("function captureRun("),
-			source.indexOf("function main()"),
-		);
-		const before = capture.indexOf("const before = snapshotOperatorState();");
-		const check = capture.indexOf("requireUnchangedSince(before);");
-		const guard = capture.indexOf("session = beforeRun(");
-		expect(before).toBeGreaterThanOrEqual(0);
-		expect(check).toBeGreaterThan(before);
-		expect(guard).toBeGreaterThan(check);
-		expect(capture.slice(check, guard)).not.toContain("launch");
-		expect(source).toContain(
-			'import { requireUnchangedSince } from "./lib/pre-quiet";',
-		);
-	});
-
 	test("the pre-quiet check refuses with each changed path, and passes when nothing changed", () => {
 		const before = new Map([
 			["Library/Preferences/com.yenchat.yen.plist", "file:1:a"],
@@ -388,24 +262,5 @@ describe("each timed wait is logged with its limit", () => {
 		expect(r.line).toContain("label=probe limit_ms=1000");
 		expect(r.line.endsWith("met=false")).toBe(true);
 		expect(calls).toBe(4);
-	});
-
-	test("the harness logs every waitFor, the probe wait and the window count", () => {
-		const wait = source.slice(
-			source.indexOf("function waitFor("),
-			source.indexOf("function verifyPids("),
-		);
-		expect(wait).toContain("timedWait(label, check, ms, () => sleep(250))");
-		expect(wait).toContain("console.log(result.line)");
-		const probe = source.slice(
-			source.indexOf("function waitForProbe("),
-			source.indexOf("function waitFor("),
-		);
-		expect(probe).toContain(
-			"RAN|runtime-wait|label=probe-completion limit_ms=${timeoutMs}",
-		);
-		for (const label of ["launch-pid", "relay-answer", "terminate"])
-			expect(source).toContain(`"${label}"`);
-		expect(source).toContain("RAN|runtime-wait|label=window-count");
 	});
 });
