@@ -193,7 +193,6 @@ case "$MODE" in
                 -only-testing:YENTests/NativeFullscreenTransitionTests
                 -only-testing:YENTests/NormalizedMenuShortcutKeyTests
                 -only-testing:YENTests/NotificationSoundImportTests
-                -only-testing:YENTests/ReleaseNotesTests
                 -only-testing:YENTests/ServiceNotificationPayloadTests
                 -only-testing:YENTests/SettingsAppearanceControlsTests
                 -only-testing:YENTests/SettingsBackgroundImageControlsTests

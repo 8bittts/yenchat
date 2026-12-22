@@ -53,7 +53,6 @@ const FORMER_PAIRS = [
 	"macos/Tests/Splits/SplitTreeTests.swift",
 	"macos/Tests/Splits/TerminalSplitDropZoneTests.swift",
 	"macos/Tests/Terminal/TerminalViewContainerTests.swift",
-	"macos/Tests/Update/ReleaseNotesTests.swift",
 	"macos/Tests/Update/UpdateStateTests.swift",
 	"macos/Tests/Update/UpdateViewModelTests.swift",
 ];

@@ -76,35 +76,6 @@ class UpdateViewModel: ObservableObject {
         }
     }
 
-    /// A longer description for the current update state.
-    /// Used in contexts like the command palette where more detail is helpful.
-    var description: String {
-        switch state {
-        case .idle:
-            return ""
-        case .permissionRequest:
-            return "Configure automatic update preferences"
-        case .checking:
-            return "Please wait while we check for available updates"
-        case .updateAvailable(let update):
-            return update.releaseNotes?.label ?? "Download and install the latest version"
-        case .downloading:
-            return "Downloading the update package"
-        case .extracting:
-            return "Extracting and preparing the update"
-        case let .installing(install):
-            if let item = install.appcastItem {
-                return "The update is ready. Version: \(item.displayVersionString)"
-            } else {
-                return "Installing update and preparing to restart"
-            }
-        case .notFound:
-            return "You are running the latest version"
-        case .error:
-            return "An error occurred during the update process"
-        }
-    }
-
     /// A badge to display for the current update state.
     /// Returns version numbers, progress percentages, or nil.
     var badge: String? {
@@ -295,76 +266,6 @@ enum UpdateState: Equatable {
     struct UpdateAvailable {
         let appcastItem: SUAppcastItem
         let reply: @Sendable (SPUUserUpdateChoice) -> Void
-
-        var releaseNotes: ReleaseNotes? {
-            let currentCommit = Bundle.main.infoDictionary?["YENCommit"] as? String
-            return ReleaseNotes(displayVersionString: appcastItem.displayVersionString, currentCommit: currentCommit)
-        }
-    }
-
-    enum ReleaseNotes {
-        case commit(URL)
-        case compareTip(URL)
-        case tagged(URL)
-
-        init?(displayVersionString: String, currentCommit: String?) {
-            let version = displayVersionString
-
-            // Check for semantic version (x.y.z)
-            if let semver = Self.extractSemanticVersion(from: version) {
-                let slug = semver.replacingOccurrences(of: ".", with: "-")
-                if let url = URL(string: "https://yen.chat/docs/install/release-notes/\(slug)") {
-                    self = .tagged(url)
-                    return
-                }
-            }
-
-            // Fall back to git hash detection
-            guard let newHash = Self.extractGitHash(from: version) else {
-                return nil
-            }
-
-            if let currentHash = currentCommit, !currentHash.isEmpty,
-               let url = URL(string: "https://github.com/yen-org/yen/compare/\(currentHash)...\(newHash)") {
-                self = .compareTip(url)
-            } else if let url = URL(string: "https://github.com/yen-org/yen/commit/\(newHash)") {
-                self = .commit(url)
-            } else {
-                return nil
-            }
-        }
-
-        private static func extractSemanticVersion(from version: String) -> String? {
-            let pattern = #"^\d+\.\d+\.\d+$"#
-            if version.range(of: pattern, options: .regularExpression) != nil {
-                return version
-            }
-            return nil
-        }
-
-        private static func extractGitHash(from version: String) -> String? {
-            let pattern = #"[0-9a-f]{7,40}"#
-            if let range = version.range(of: pattern, options: .regularExpression) {
-                return String(version[range])
-            }
-            return nil
-        }
-
-        var url: URL {
-            switch self {
-            case .commit(let url): return url
-            case .compareTip(let url): return url
-            case .tagged(let url): return url
-            }
-        }
-
-        var label: String {
-            switch self {
-            case .commit: return "View GitHub Commit"
-            case .compareTip: return "Changes Since This Tip Release"
-            case .tagged: return "View Release Notes"
-            }
-        }
     }
 
     struct Error {
@@ -387,11 +288,5 @@ enum UpdateState: Equatable {
         /// Non-nil if this state is triggered by auto update
         var appcastItem: SUAppcastItem?
         let retryTerminatingApplication: () -> Void
-
-        var releaseNotes: ReleaseNotes? {
-            guard let appcastItem else { return nil }
-            let currentCommit = Bundle.main.infoDictionary?["YENCommit"] as? String
-            return ReleaseNotes(displayVersionString: appcastItem.displayVersionString, currentCommit: currentCommit)
-        }
     }
 }
