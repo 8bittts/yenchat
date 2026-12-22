@@ -1075,7 +1075,7 @@ struct SettingsConfigMergeTests {
                 """
             )
 
-            #expect(controller.fontSize == 14)
+            #expect(controller.fontSize == 13)
             #expect(controller.cursorStyle == .block)
             #expect(controller.copyOnSelect)
             #expect(controller.notifyOnCommandFinish == .never)
@@ -1169,7 +1169,9 @@ struct SettingsConfigMergeTests {
         #expect(SettingsController.configEntryForTesting("") == nil)
         #expect(SettingsController.configEntryForTesting("   # comment = ignored") == nil)
         #expect(SettingsController.configEntryForTesting("font-size") == nil)
-        #expect(SettingsController.configEntryForTesting("font-size = ") == nil)
+        // The engine reads an empty value as a return to its default.
+        #expect(SettingsController.configEntryForTesting("font-size = ")?.value == "")
+        #expect(SettingsController.configEntryForTesting("theme = \"Nord\"")?.value == "Nord")
         #expect(SettingsController.configKeyForTesting("font-size") == "font-size")
         #expect(SettingsController.configKeyForTesting("  FONT-SIZE = 20") == "FONT-SIZE")
         #expect(SettingsController.configKeyForTesting("  # comment") == nil)
@@ -1820,7 +1822,7 @@ struct SettingsConfigMergeTests {
     /// `Double("nan")` parses. A size that never normalizes to itself made the
     /// setter assign again without end, and the app aborted at launch.
     @Test func aFontSizeThatIsNotANumberNormalizesToTheDefault() {
-        #expect(ManagedConfigCodec.normalizedFontSize(.nan) == 14)
+        #expect(ManagedConfigCodec.normalizedFontSize(.nan) == 13)
         #expect(ManagedConfigCodec.normalizedFontSize(.infinity) == 32)
         #expect(ManagedConfigCodec.normalizedFontSize(-.infinity) == 8)
     }
@@ -1835,24 +1837,9 @@ struct SettingsConfigMergeTests {
             """
         )
 
-        #expect(controller.fontSize == 14)
+        #expect(controller.fontSize == 13)
         let written = Dictionary(uniqueKeysWithValues: controller.managedSettingsListForTesting())
-        #expect(written["font-size"] == "14")
-    }
-
-    @Test func theKeysKeptInTheFilesOwnSpellingAreTheParsedScalarKeys() {
-        #expect(SettingsController.rawPreservableConfigKeys == [
-            "font-size",
-            "cursor-style",
-            "cursor-style-blink",
-            "copy-on-select",
-            "scrollbar",
-            "notify-on-command-finish",
-            "notify-on-command-finish-action",
-            "background-opacity",
-            "window-padding-x",
-            "window-padding-y",
-        ])
+        #expect(written["font-size"] == "13")
     }
 
     @Test func theWriterEmitsEachManagedKeyOnceInAFixedOrderAndClampsFileValues() {
@@ -1888,7 +1875,6 @@ struct SettingsConfigMergeTests {
             "background-opacity",
             "window-padding-x",
             "window-padding-y",
-            "window-save-state",
         ])
 
         // An image and a theme add their keys after the fixed ones.
@@ -1900,7 +1886,7 @@ struct SettingsConfigMergeTests {
         )
 
         #expect(Array(controller.managedSettingsListForTesting().map(\.0).suffix(6)) == [
-            "window-save-state",
+            "window-padding-y",
             "background-image",
             "background-image-fit",
             "background-image-opacity",
@@ -2099,26 +2085,8 @@ struct SettingsConfigMergeTests {
         ])
     }
 
-    @Test func managedDocumentDropsLegacyTabSidebarAndKeepsSplitOpacity() {
-        let doc = ManagedConfigDocument(
-            settings: [],
-            hasSelectedTheme: false,
-            hasBackgroundImage: false
-        )
-        let merged = doc.merged(intoExistingLines: [
-            "tab-sidebar-enabled = true",
-            "unfocused-split-opacity = 0.7",
-            "font-size = 12",
-        ])
-        #expect(merged == [
-            "unfocused-split-opacity = 0.7",
-            "font-size = 12",
-        ])
-    }
-
-    // Every write emits the whole managed list. A hand-written value that the
-    // panel only normalized on load must survive an unrelated edit, and must
-    // still be replaced when the panel changes that setting or resets it.
+    // A write changes only what the panel changed. Every other line stays as the
+    // user wrote it, also when it names a key that Settings manages.
 
     @Test func unrelatedEditKeepsHandWrittenManagedValuesVerbatim() throws {
         let controller = SettingsController.shared
@@ -2132,15 +2100,88 @@ struct SettingsConfigMergeTests {
         controller.cursorBlink.toggle()
         let written = controller.currentManagedSurfaceConfigContentsForTesting()
 
-        #expect(written.contains("font-size = 13.5"))
-        #expect(written.contains("window-padding-x = 2,4"))
-        #expect(written.contains("cursor-style = block_hollow"))
-        #expect(written.contains("background-opacity = 0.93"))
-        #expect(written.contains("cursor-style-blink = \(controller.cursorBlink ? "true" : "false")"))
-        #expect(written.contains("# hand-written"))
-        // A forced constant is not a preserved value.
-        #expect(written.contains("window-save-state = always"))
-        #expect(!written.contains("window-save-state = never"))
+        #expect(
+            written == fixture.contents
+                + "\ncursor-style-blink = \(controller.cursorBlink ? "true" : "false")"
+        )
+    }
+
+    @Test func unrelatedEditKeepsColorsAndImageKeysTheUserAdded() throws {
+        let controller = SettingsController.shared
+        let fixture = try makeRawPreservationFixture(controller, contents: [
+            "theme = Nord",
+            "background = #000000",
+            "palette = 0=#111111",
+            "background-image = /tmp/yen-no-such-image.png",
+            "background-image-fit = contain",
+            "background-image-opacity = 0.4",
+        ].joined(separator: "\n"))
+        defer { fixture.restore() }
+
+        controller.cursorBlink.toggle()
+        let written = controller.currentManagedSurfaceConfigContentsForTesting()
+
+        #expect(written.hasPrefix(fixture.contents))
+    }
+
+    @Test func aConfigFileThatCannotBeReadIsNeverReplaced() throws {
+        let controller = SettingsController.shared
+        let fixture = try makeRawPreservationFixture(controller)
+        defer { fixture.restore() }
+        let latin = Data([0x23, 0xE9, 0x0A]) + Data("font-size = 12\n".utf8)
+        try latin.write(to: fixture.configURL)
+        controller._testResetStatusState()
+
+        controller.cursorBlink.toggle()
+
+        #expect(try Data(contentsOf: fixture.configURL) == latin)
+        #expect(controller.statusMessage.hasPrefix("Apply failed: Could not read config.yen"))
+        #expect(controller.statusSeverity == .error)
+        controller._testResetStatusState()
+    }
+
+    @Test func quotedValuesReadAsTheEngineReadsThem() {
+        let controller = SettingsController.shared
+        defer { controller.loadConfigForTesting() }
+
+        controller.applyConfigContentsForTesting(
+            """
+            font-family = ""
+            font-family = "Fira Code"
+            font-size = "18"
+            theme = "First"
+            theme = "Last"
+            """
+        )
+
+        #expect(controller.fontFamily == "Fira Code")
+        #expect(controller.fontSize == 18)
+        #expect(controller.selectedTheme == "Last")
+        #expect(SettingsController.extractThemeName(from: "theme = First\ntheme = Last") == "Last")
+        #expect(SettingsController.extractThemeName(from: "theme = First\ntheme =") == "")
+    }
+
+    /// The Scratchpad and the whole-window background read these values while
+    /// Settings is closed.
+    @Test func aReloadWhileSettingsIsClosedReadsTheConfigValues() throws {
+        let controller = SettingsController.shared
+        let originalHook = controller.testThemeNameOnConfigReload
+        controller.hide()
+        let fixture = try makeRawPreservationFixture(controller, contents: "copy-on-select = both\n")
+        defer {
+            controller.testThemeNameOnConfigReload = originalHook
+            fixture.restore()
+        }
+        controller.testThemeNameOnConfigReload = nil
+        #expect(controller.copyOnSelect)
+
+        let edited = "copy-on-select = false\nbackground-opacity = 0.5\n"
+        try edited.write(to: fixture.configURL, atomically: true, encoding: .utf8)
+        NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
+
+        #expect(!controller.copyOnSelect)
+        #expect(controller.backgroundOpacity == 0.5)
+        #expect(try String(contentsOf: fixture.configURL, encoding: .utf8) == edited)
     }
 
     @Test func editingASettingReplacesItsHandWrittenValue() throws {
@@ -2173,24 +2214,27 @@ struct SettingsConfigMergeTests {
         #expect(!withoutTheKey.contains("shell-integration-features"))
     }
 
-    @Test func aRepeatedManagedKeyIsNotPreserved() throws {
+    @Test func aRepeatedManagedKeyStaysUntilThePanelChangesIt() throws {
         let controller = SettingsController.shared
         let fixture = try makeRawPreservationFixture(
             controller,
-            contents: "font-size = 12.5\nfont-size = 13.5\n"
+            contents: "font-size = 12.5\nfont-size = 13.5"
         )
         defer { fixture.restore() }
 
         controller.cursorBlink.toggle()
-        let written = controller.currentManagedSurfaceConfigContentsForTesting()
-        let fontSizeLines = written.components(separatedBy: .newlines)
-            .filter { $0.hasPrefix("font-size =") }
+        #expect(controller.currentManagedSurfaceConfigContentsForTesting().hasPrefix(fixture.contents))
 
-        #expect(fontSizeLines == ["font-size = 14"])
+        controller.fontSize = 16
+        let fontSizeLines = controller.currentManagedSurfaceConfigContentsForTesting()
+            .components(separatedBy: .newlines)
+            .filter { $0.hasPrefix("font-size =") }
+        #expect(fontSizeLines == ["font-size = 16"])
     }
 
     private struct RawPreservationFixture {
         let contents: String
+        let configURL: URL
         let restore: () -> Void
     }
 
@@ -2219,7 +2263,7 @@ struct SettingsConfigMergeTests {
         SettingsController._testSetConfigPathOverride(configURL.path)
         controller.loadConfigForTesting()
 
-        return RawPreservationFixture(contents: contents) {
+        return RawPreservationFixture(contents: contents, configURL: configURL) {
             SettingsController._testSetConfigPathOverride(nil)
             controller.loadConfigForTesting()
             controller.fontSize = originalFontSize

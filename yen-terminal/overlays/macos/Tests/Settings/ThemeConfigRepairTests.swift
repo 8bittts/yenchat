@@ -51,6 +51,12 @@ struct ThemeConfigRepairTests {
         #expect(repaired("theme = YEN") == nil)
     }
 
+    @Test func theLastThemeLineDecidesAsInTheEngine() {
+        #expect(repaired("theme = Hot Dog Stand\ntheme = Dracula") == nil)
+        #expect(repaired("theme = Dracula\ntheme = Hot Dog Stand") == "theme = Dracula\ntheme = YEN")
+        #expect(repaired("theme = Hot Dog Stand\ntheme =") == nil)
+    }
+
     @Test func theGhosttyNameOfARenamedThemeIsPointedAtTheShippedFile() {
         let shipped: Set<String> = ["YEN", "Nord", "YEN Default Style Dark"]
         #expect(
@@ -123,6 +129,19 @@ struct ThemeConfigRepairTests {
         try "font-size = 15\ntheme = Hot Dog Stand\n".write(to: configURL, atomically: true, encoding: .utf8)
         #expect(ThemeConfigRepair.repairConfigFile(in: environment))
         #expect(try String(contentsOf: configURL, encoding: .utf8) == "font-size = 15\ntheme = YEN\n")
+
+        // A linked config stays a link; its target gets the repair.
+        let linkURL = root.appendingPathComponent("linked.yen")
+        try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: configURL)
+        try "theme = Hot Dog Stand\n".write(to: configURL, atomically: true, encoding: .utf8)
+        #expect(ThemeConfigRepair.repairConfigFile(in: ThemeConfigRepair.Environment(
+            configPath: linkURL.path,
+            userThemesDirectory: user.path,
+            bundledThemesDirectory: bundled.path,
+            otherConfigPaths: []
+        )))
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: linkURL.path) == configURL.path)
+        #expect(try String(contentsOf: configURL, encoding: .utf8) == "theme = YEN\n")
 
         try "theme = Mine.yen\n".write(to: configURL, atomically: true, encoding: .utf8)
         #expect(!ThemeConfigRepair.repairConfigFile(in: environment))

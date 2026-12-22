@@ -221,7 +221,7 @@ struct SettingsShellControlsTests {
             let captured = controller.captureSettingsStateForTesting()
 
             controller.resetAllSettingsToDefaultsForTesting()
-            #expect(controller.fontSize == 14)
+            #expect(controller.fontSize == 13)
             #expect(!controller.windowBorderEnabled)
 
             controller.restoreSettingsStateForTesting(captured)
