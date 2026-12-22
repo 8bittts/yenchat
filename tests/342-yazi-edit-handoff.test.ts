@@ -16,6 +16,7 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -368,9 +369,19 @@ describe("targets", () => {
 		expect(r.argv).toEqual([stub("vi"), "--", abs("-dash.txt")]);
 	});
 
-	test("dot and dot-dot parts are removed", () => {
-		const r = run(["./sub/../plain.txt"], "zed");
-		expect(r.argv).toEqual([stub("zed"), abs("plain.txt")]);
+	test("a path with dot-dot after a link opens the file that path names", () => {
+		// The parent of a linked folder is where the link leads, so removing the
+		// parts as text names another file.
+		mkdirSync(join(dir, "elsewhere/inner"), { recursive: true });
+		writeFileSync(join(dir, "elsewhere/beside.txt"), "x\n");
+		symlinkSync(join(dir, "elsewhere/inner"), join(work, "link"));
+		const path = `${work}/link/../beside.txt`;
+		expect(run([path], "zed")).toEqual({
+			status: 0,
+			stderr: "",
+			argv: [stub("zed"), path],
+			trapped: [],
+		});
 	});
 
 	test("a name that looks like a line number opens as itself", () => {
