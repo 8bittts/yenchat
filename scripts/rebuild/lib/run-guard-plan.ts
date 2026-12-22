@@ -150,12 +150,16 @@ function fixturePaths(backend: Backend): [string, string][] {
 function locationProblems(backend: Backend, plan: RunPlan): string[] {
 	const problems: string[] = [];
 	const home = resolveReal(plan.operator_home);
-	if (installedApps(plan.operator_home).includes(resolve(backend.bundle)))
+	if (
+		installedApps(plan.operator_home)
+			.map(resolveReal)
+			.includes(resolveReal(backend.bundle))
+	)
 		problems.push(`bundle ${backend.bundle} is the installed app`);
 	const root = resolveReal(backend.fixture_home);
-	if (within(home, root))
+	if (overlaps(home, root))
 		problems.push(
-			`fixture home ${backend.fixture_home} is inside the operator's home`,
+			`fixture home ${backend.fixture_home} and the operator's home overlap`,
 		);
 	for (const path of backend.provider_logs)
 		if (within(home, resolveReal(path)))
@@ -166,8 +170,12 @@ function locationProblems(backend: Backend, plan: RunPlan): string[] {
 	return problems;
 }
 
-/** The paths of a config's `config-file` lines as written: a leading `?` and surrounding quotes removed, an empty reset skipped. */
-function includePaths(text: string): string[] {
+/**
+ * The files that a config's `config-file` lines name: a leading `?` and
+ * surrounding quotes removed, an empty reset skipped. The engine resolves a
+ * path against the including file's folder and `~/` against HOME.
+ */
+function includePaths(file: string, text: string, home: string): string[] {
 	const out: string[] = [];
 	for (const raw of text.split("\n")) {
 		const line = raw.trim();
@@ -178,18 +186,35 @@ function includePaths(text: string): string[] {
 		if (value.startsWith("?")) value = value.slice(1);
 		if (value.length > 1 && value.startsWith('"') && value.endsWith('"'))
 			value = value.slice(1, -1);
-		if (value !== "") out.push(value);
+		if (value === "") continue;
+		out.push(
+			value.startsWith("~/")
+				? join(home, value.slice(2))
+				: resolve(dirname(file), value),
+		);
 	}
 	return out;
 }
 
+/** Each required key that an included config gives another value. */
+function changedKeys(text: string, needs: PlanRequirements): string[] {
+	const values = configValues(text);
+	return Object.entries(needs.configKeys)
+		.filter(([key, value]) => (values.get(key) ?? value) !== value)
+		.map(([key, value]) => `${key} = ${value}`);
+}
+
 /**
  * Every file the fixture config loads through `config-file`, followed into the
- * included files that exist, must stay inside the fixture home. The engine
- * resolves a path against the including file's folder and `~/` against HOME,
- * which is the operator's home when the plan does not set it.
+ * included files that exist, must stay inside the fixture home and keep each
+ * required key, because the engine loads it after the file that names it. HOME
+ * is the operator's home when the plan does not set it.
  */
-function includeProblems(backend: Backend, plan: RunPlan): string[] {
+function includeProblems(
+	backend: Backend,
+	plan: RunPlan,
+	needs: PlanRequirements,
+): string[] {
 	const root = resolveReal(backend.fixture_home);
 	const home = backend.env.HOME ?? plan.operator_home;
 	const problems: string[] = [];
@@ -198,16 +223,24 @@ function includeProblems(backend: Backend, plan: RunPlan): string[] {
 	for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
 		if (seen.has(file) || !existsSync(file)) continue;
 		seen.add(file);
-		for (const written of includePaths(readFileSync(file, "utf8"))) {
-			const path = written.startsWith("~/")
-				? join(home, written.slice(2))
-				: resolve(dirname(file), written);
-			if (within(root, resolveReal(path))) queue.push(path);
-			else
-				problems.push(
-					`config-file ${path} in ${file} resolves outside the fixture home`,
-				);
-		}
+		const text = readFileSync(file, "utf8");
+		if (file !== backend.config)
+			problems.push(
+				...changedKeys(text, needs).map(
+					(setting) => `config-file ${file} does not keep ${setting}`,
+				),
+			);
+		const named = includePaths(file, text, home);
+		const inside = named.filter((path) => within(root, resolveReal(path)));
+		queue.push(...inside);
+		problems.push(
+			...named
+				.filter((path) => !inside.includes(path))
+				.map(
+					(path) =>
+						`config-file ${path} in ${file} resolves outside the fixture home`,
+				),
+		);
 	}
 	return problems;
 }
@@ -241,7 +274,7 @@ function backendProblems(
 	return [
 		...locationProblems(backend, plan),
 		...configProblems(backend, needs),
-		...includeProblems(backend, plan),
+		...includeProblems(backend, plan, needs),
 		...envProblems,
 	].map((problem) => `${backend.name}: ${problem}`);
 }
