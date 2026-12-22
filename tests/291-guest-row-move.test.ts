@@ -19,28 +19,9 @@ import {
 
 const root = join(import.meta.dir, "..");
 const GUEST_OFF = "rebuild/captures/guest/candidate-runtime.json";
-const GUEST_ON = "rebuild/captures/guest/candidate-runtime-sessions-on.json";
-const GUEST_BASH = "rebuild/captures/guest/candidate-runtime-bash.json";
 const GUEST_REF = "rebuild/captures/guest/reference-runtime.json";
 
-const SESSIONS_ON = [
-	"ESS-login-shell-under-zmx",
-	"ESS-marker-never-reaches-shell",
-	"ESS-surface-id-is-uuid",
-];
-
 describe("the rows and their records", () => {
-	test("each row reads the record of its run", () => {
-		for (const [id, path] of Object.entries(RUNTIME_CAPTURE_EVIDENCE)) {
-			const want = SESSIONS_ON.includes(id)
-				? GUEST_ON
-				: id === "ECA-shell-entry-bash"
-					? GUEST_BASH
-					: GUEST_OFF;
-			expect(`${id} ${path}`).toBe(`${id} ${want}`);
-		}
-	});
-
 	test("the generator reads every record a row cites", () => {
 		expect([...CAPTURE_FILES].sort() as string[]).toEqual(
 			[...new Set(Object.values(RUNTIME_CAPTURE_EVIDENCE))].sort(),

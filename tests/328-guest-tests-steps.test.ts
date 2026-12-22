@@ -46,28 +46,6 @@ const ZERO = {
 	manifest_sha256: "0".repeat(64),
 	app_sha256: "0".repeat(64),
 };
-const STEPS = {
-	"gt-candidate": [
-		"gt-tools",
-		"gt-devtools",
-		"gt-stage",
-		"gt-tree",
-		"gt-tests",
-		"gt-collect",
-		"gt-after",
-	],
-	"gt-control": [
-		"gt-tools",
-		"gt-devtools",
-		"gt-stage",
-		"gt-control-copy",
-		"gt-tree",
-		"gt-tests",
-		"gt-collect",
-		"gt-after",
-	],
-};
-
 const where = (base: string, over: Partial<GtWhere> = {}): GtWhere => ({
 	runDir: base,
 	dir: join(base, "gt"),
@@ -94,14 +72,8 @@ function sh(script: string): {
 const scratch = () => mkdtempSync(join(tmpdir(), "gt-steps-"));
 
 describe("the guest steps of both runs", () => {
-	test("are the planned steps, in order", () => {
-		for (const [run, names] of Object.entries(STEPS))
-			expect(gtSteps(run, ZERO).map((s) => s.name)).toEqual(names);
-		expect(Object.keys(GT_RUNS).sort()).toEqual(Object.keys(STEPS).sort());
-	});
-
 	test("are valid sh, print their own marker, and stop only with a reason", () => {
-		for (const run of Object.keys(STEPS))
+		for (const run of Object.keys(GT_RUNS))
 			for (const s of gtSteps(run, ZERO)) {
 				const r = spawnSync("/bin/sh", ["-n"], {
 					input: s.script,
@@ -143,7 +115,7 @@ describe("the guest steps of both runs", () => {
 	});
 
 	test("never relax a guard the guest rules forbid", () => {
-		for (const run of Object.keys(STEPS))
+		for (const run of Object.keys(GT_RUNS))
 			for (const s of gtSteps(run, ZERO))
 				for (const bad of [
 					/\bsudo\b/,

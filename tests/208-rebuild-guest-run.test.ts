@@ -15,6 +15,7 @@ import { cloneName, parseParams } from "../scripts/rebuild/28-guest-run";
 import { blockSwift } from "../scripts/rebuild/62-fixture-home";
 import { parseSession } from "../scripts/rebuild/lib/guest-boot";
 import {
+	guestExitMessage,
 	guestShellCommand,
 	limactlCommand,
 	parseHostMeasure,
@@ -212,24 +213,15 @@ describe("committed guest records", () => {
 // script had printed its reason on standard output, and the error named only
 // the error stream.
 describe("the error of a failed guest script", () => {
-	test("names the end of the script's output beside its error stream", async () => {
-		const lib = (await import("../scripts/rebuild/lib/guest-remote")) as Record<
-			string,
-			unknown
-		>;
-		const message = lib.guestExitMessage as
-			| ((status: number | null, stderr: string, stdout: string) => string)
-			| undefined;
-		expect(typeof message).toBe("function");
-		if (!message) return;
-		expect(message(1, "", "app_running=yes\n")).toBe(
+	test("names the end of the script's output beside its error stream", () => {
+		expect(guestExitMessage(1, "", "app_running=yes\n")).toBe(
 			"guest script exited 1:  | output: app_running=yes",
 		);
-		expect(message(2, "rm: no such file\n", "")).toBe(
+		expect(guestExitMessage(2, "rm: no such file\n", "")).toBe(
 			"guest script exited 2: rm: no such file",
 		);
 		const long = `${"x".repeat(5000)}\nlast=1\n`;
-		const cut = message(1, "", long);
+		const cut = guestExitMessage(1, "", long);
 		expect(cut.endsWith("last=1")).toBe(true);
 		expect(cut.length).toBeLessThan(700);
 	});

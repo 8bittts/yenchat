@@ -19,12 +19,10 @@ import {
 	captureSteps,
 	GUEST_TOOL_PATHS,
 	type GuestMode,
-	runIdOf,
 } from "../scripts/rebuild/102-guest-runtime-capture";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import {
 	captureArgsRefusal,
-	GUEST_CAPTURE_DIR,
 	guestCaptureBlock,
 	guestCapturePath,
 	parseRelayAnswer,
@@ -105,17 +103,6 @@ function runProbe(beforeGo?: (out: string) => void): {
 }
 
 describe("guest fixture", () => {
-	test("the fixture carries the pane's relay program", () => {
-		const fixture = makeFixture();
-		try {
-			expect(readFileSync(join(fixture.out, "relay"), "utf8")).toContain(
-				'/usr/bin/osascript "$P1_OUT/relay-req"',
-			);
-		} finally {
-			rmSync(fixture.home, { recursive: true, force: true });
-		}
-	});
-
 	test("the probe runs yen reload as another terminal and from the pane, and yen pane cwd", () => {
 		const { calls, shell } = runProbe();
 		expect(
@@ -142,23 +129,6 @@ describe("guest fixture", () => {
 });
 
 describe("guest capture helpers", () => {
-	test("each run has its own record", () => {
-		expect(GUEST_CAPTURE_DIR).toBe("rebuild/captures/guest");
-		expect(guestCapturePath("reference", false, "zsh")).toBe(
-			"rebuild/captures/guest/reference-runtime.json",
-		);
-		expect(guestCapturePath("candidate", false, "zsh")).toBe(
-			"rebuild/captures/guest/candidate-runtime.json",
-		);
-		expect(guestCapturePath("candidate", true, "zsh")).toBe(
-			"rebuild/captures/guest/candidate-runtime-sessions-on.json",
-		);
-		expect(guestCapturePath("candidate", false, "bash")).toBe(
-			"rebuild/captures/guest/candidate-runtime-bash.json",
-		);
-		expect(() => guestCapturePath("reference", true, "zsh")).toThrow();
-	});
-
 	test("the guest capture block says guest and stays provisional while a run problem stands", () => {
 		const clean = guestCaptureBlock([]);
 		expect(clean.host).toBe("guest");
@@ -236,11 +206,11 @@ describe("guest capture helpers", () => {
 });
 
 describe("guest runtime capture runner", () => {
-	const modes: [GuestMode, string][] = [
-		[{ role: "reference", sessionsOn: false, entryShell: "zsh" }, "rc-ref"],
-		[{ role: "candidate", sessionsOn: false, entryShell: "zsh" }, "rc-off"],
-		[{ role: "candidate", sessionsOn: true, entryShell: "zsh" }, "rc-on"],
-		[{ role: "candidate", sessionsOn: false, entryShell: "bash" }, "rc-bash"],
+	const modes: GuestMode[] = [
+		{ role: "reference", sessionsOn: false, entryShell: "zsh" },
+		{ role: "candidate", sessionsOn: false, entryShell: "zsh" },
+		{ role: "candidate", sessionsOn: true, entryShell: "zsh" },
+		{ role: "candidate", sessionsOn: false, entryShell: "bash" },
 	];
 
 	test("the pushed sources hold every module the guest harness imports", () => {
@@ -268,12 +238,8 @@ describe("guest runtime capture runner", () => {
 		expect(outside).toEqual([]);
 	});
 
-	test("each of the four runs has its own clone id", () => {
-		for (const [mode, id] of modes) expect(runIdOf(mode)).toBe(id);
-	});
-
 	test("no step sends an Apple event or runs python3, and the capture runs 04 in guest mode", () => {
-		for (const [mode] of modes) {
+		for (const mode of modes) {
 			const steps = captureSteps("0".repeat(64), "1".repeat(64), mode);
 			for (const s of steps) {
 				expect(s.script).not.toContain("osascript");

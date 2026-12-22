@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expectOf } from "../scripts/rebuild/119-guest-tests";
+import {
+	expectOf,
+	gtRowsFindingsOf,
+	gtRowsText,
+} from "../scripts/rebuild/119-guest-tests";
 import {
 	CONTROL_FAILS,
 	CONTROL_FILE,
+	ESS_FILE,
 	GT_FILES,
+	GT_JUDGES,
+	GT_RECORDS,
 	type GtRecord,
 	gtFacts,
 	gtFindings,
@@ -200,5 +208,124 @@ describe("the judge of a simulated record", () => {
 		expect(facts.find((x) => x.fact === g.file)?.observed).toContain(
 			`failed: ${g.file} > one`,
 		);
+	});
+});
+
+// The rows whose every reference test is a CLI test that runs in a guest
+// without developer tools.
+
+type Row = Record<string, unknown> & {
+	id: string;
+	notes?: string;
+	status: string;
+};
+const rowsOf = (text: string): Row[] =>
+	text
+		.trim()
+		.split("\n")
+		.map((l) => JSON.parse(l) as Row);
+const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
+
+const fileOf = (n: string) =>
+	Object.keys(GT_FILES).find((f) => f.startsWith(`tests/${n}-`)) as string;
+
+describe("the rows table of the reference-test run", () => {
+	// The reconnect rows also hold a clause that only the client's test covers.
+	const CLIENT = [
+		"ESS-remote-reconnect-backoff",
+		"ESS-remote-signals-clean-up",
+		"ESS-retry-unreachable-flag",
+	];
+
+	// A row whose judge leaves out one of its tests would pass on the others.
+	test("judges each row by the test files its reference evidence names", () => {
+		for (const [file, judges] of Object.entries(GT_JUDGES)) {
+			const rows = rowsOf(read(file));
+			for (const [id, judge] of Object.entries(judges)) {
+				const facts = judge.by.find((b) => b.run === "gt-candidate")?.facts;
+				const refs = String(
+					rows.find((r) => r.id === id)?.reference_evidence,
+				).split(/,\s*/);
+				if (CLIENT.includes(id)) refs.push(fileOf("177"));
+				expect([id, facts]).toEqual([id, expect.arrayContaining(refs)]);
+			}
+		}
+	});
+
+	test("the committed rows are what the table gives", () => {
+		expect(gtRowsFindingsOf(ROOT, EXPECT)).toEqual([]);
+	});
+});
+
+describe("the rows judged from simulated records", () => {
+	const both = () => [
+		simulated("gt-candidate", EXPECT),
+		simulated("gt-control", EXPECT),
+	];
+
+	test("pass every row when both records stand and every named test passed", () => {
+		for (const [file, judges] of Object.entries(GT_JUDGES)) {
+			const rows = rowsOf(gtRowsText(file, read(file), both(), EXPECT));
+			for (const id of Object.keys(judges)) {
+				const row = rows.find((r) => r.id === id) as Row;
+				expect({ id, status: row.status, evidence: row.evidence }).toEqual({
+					id,
+					status: "pass",
+					evidence: "executed",
+				});
+				expect(row.candidate_evidence).toBe(
+					`${GT_RECORDS}/gt-candidate.json, ${GT_RECORDS}/gt-control.json`,
+				);
+			}
+		}
+	});
+
+	test("change no other row of either file", () => {
+		for (const [file, judges] of Object.entries(GT_JUDGES)) {
+			const before = rowsOf(read(file));
+			const after = rowsOf(gtRowsText(file, read(file), both(), EXPECT));
+			expect(after.map((r) => r.id)).toEqual(before.map((r) => r.id));
+			for (const [i, row] of after.entries())
+				if (!judges[row.id]) expect(row).toEqual(before[i] as Row);
+		}
+	});
+
+	test("keep a row pending when a test of one of its files failed", () => {
+		const [candidate, control] = both();
+		const f = candidate?.files.find((x) => x.file === fileOf("177"));
+		if (!f || !candidate || !control) throw new Error("no simulated file");
+		f.exit = 1;
+		(f.tests[0] as { result: string }).result = "failed";
+		const rows = rowsOf(
+			gtRowsText(ESS_FILE, read(ESS_FILE), [candidate, control], EXPECT),
+		);
+		const backoff = rows.find(
+			(r) => r.id === "ESS-remote-reconnect-backoff",
+		) as Row;
+		expect(backoff.status).toBe("pending");
+		expect(backoff.notes).toContain(
+			`gt-candidate tests.run.${fileOf("177")} fails`,
+		);
+		expect(
+			(rows.find((r) => r.id === "ESS-attach-exit-status") as Row).status,
+		).toBe("pass");
+	});
+
+	test("keep every row pending when the control does not stand", () => {
+		const [candidate, control] = both();
+		if (!candidate || !control) throw new Error("no simulated record");
+		for (const f of control.files) for (const t of f.tests) t.result = "passed";
+		for (const [file, judges] of Object.entries(GT_JUDGES)) {
+			const rows = rowsOf(
+				gtRowsText(file, read(file), [candidate, control], EXPECT),
+			);
+			for (const id of Object.keys(judges)) {
+				const row = rows.find((r) => r.id === id) as Row;
+				expect(row.status).toBe("pending");
+				expect(row.notes).toMatch(
+					/^Pending: gt-control has \d+ findings in 119-guest-tests\.ts --check\.$/,
+				);
+			}
+		}
 	});
 });

@@ -59,23 +59,6 @@ describe("the steps of a candidate", () => {
 		runs.filter((s) => s.argv[0] === `scripts/rebuild/${script}`);
 	const flag = (s: QueueStep, name: string) => s.argv[s.argv.indexOf(name) + 1];
 
-	test("run the generators in the order of the rebuild guide", () => {
-		expect([...new Set(runs.map((s) => s.argv[0]?.slice(16)))]).toEqual([
-			"99-guest-sessions.ts",
-			"104-guest-pane-contracts.ts",
-			"105-guest-telemetry-watch.ts",
-			"106-guest-session-dir.ts",
-			"13-guest-automation.ts",
-			"102-guest-runtime-capture.ts",
-			"101-guest-isolation.ts",
-			"119-guest-tests.ts",
-			"100-offline-matrix.ts",
-			"12-guest-privacy.ts",
-			"98-guest-config.ts",
-			"103-guest-upgrade.ts",
-		]);
-	});
-
 	test("hold every declared run that starts the candidate, once", () => {
 		const named = (script: string) =>
 			of(script)

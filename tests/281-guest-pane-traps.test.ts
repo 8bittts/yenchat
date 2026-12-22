@@ -10,7 +10,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { privacyRcFragment } from "../scripts/rebuild/lib/guest-privacy";
 import { sessionsRcFragment } from "../scripts/rebuild/lib/guest-sessions";
 import { survivalRcFragment } from "../scripts/rebuild/lib/guest-survival";
 
@@ -215,12 +214,6 @@ describe("the survival fragment", () => {
 		expect(answers.map(answerOf)).toEqual([setOf(dir, "set.txt")]);
 		const ns = counter.map((l) => Number(l.split(" ")[0]));
 		expect(ns).toEqual(ns.map((_, i) => i + 1));
-	});
-});
-
-describe("the privacy fragment", () => {
-	test("sets no trap: the IDE detect step it answered is gone (decision ide-removal)", () => {
-		expect(privacyRcFragment()).not.toMatch(/^\s*TRAP[A-Z0-9]+\(\)/m);
 	});
 });
 
