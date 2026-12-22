@@ -1,6 +1,6 @@
 # YEN Documentation Map
 
-Open-source (MIT) macOS terminal, in maintenance mode ([00-foundation.md](00-foundation.md) → Decisions), built on a vendored Ghostty mirror with YEN overlays, a file browser, optional on-device dictation, and the public website at `yen.chat` with its [public manual](https://yen.chat/#guide).
+Open-source (MIT) macOS terminal, in maintenance mode ([00-foundation.md](00-foundation.md) → Decisions), built as one tracked macOS app on the vendored Ghostty engine, with a file browser, optional on-device dictation, and the public website at `yen.chat` with its [public manual](https://yen.chat/#guide).
 Agent routing lives in `AGENTS.md`; this index follows the fleet documentation standard that `/docs` audits against.
 
 ## Owner docs

@@ -125,7 +125,7 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
   Override only with `YEN_ALLOW_RECENT_CRASHES=1` after triage.
 - Release cost model: the clean compile and notarization are irreducible.
   The shipping artifact never reuses a prior build, the SDK probe is never cached, and the release tree runs its own native slice in `/update-yen` Step 4 or Step 6a.
-  The vendor phase runs no build, slice or artifact scan of its own, so each runs once per `/update-yen`.
+  The vendor phase runs no app build, slice or artifact scan of its own, so each runs once per `/update-yen`.
 
 Test the host app (`YEN_HOST_APP`), and never quit or kill `/Applications/YEN.app` during a build, test or release.
 The agent session and the running `/update-yen` are often hosted inside it, so killing it kills them (`exit 137`).
