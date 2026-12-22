@@ -1,0 +1,213 @@
+{
+	"baseline": "yen-ref-base",
+	"boot": {
+		"kickstart": false,
+		"ready_seconds": 39,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		},
+		"start_exit": 0,
+		"start_seconds": 37
+	},
+	"cleanup": {
+		"deleted": true,
+		"host_after": {
+			"disk_free_gib": 76,
+			"memory_free_percent": 78,
+			"pressure_level": 1
+		},
+		"stop_seconds": 12
+	},
+	"evidence": "executed",
+	"feed_served_by": "none",
+	"generator": "scripts/rebuild/125-guest-rehearsal.ts --run",
+	"host_before": {
+		"disk_free_gib": 76,
+		"memory_free_percent": 80,
+		"pressure_level": 1
+	},
+	"idle_wait_seconds": 0,
+	"inputs": {
+		"archive": {
+			"name": "yen-2000.dmg",
+			"sha256": "785fbd709b14e8349ed7c0a799f0136fb90b20a9f6a0a9810cae5024f200cfc7"
+		},
+		"deltas": {
+			"1309": "0c8ebe7c5132c5314cc10f690b9a5cd7e665b7e925e2c8f3adaa8445e6b716dc",
+			"1310": "9805d13e44767bf01dc4de888f434110894c78cfbb520195161c647b45445652",
+			"1311": "70d9981fc92db81dafd3e1187eaf4367996380406cefae694ba6a0e8d7c6b2c0",
+			"1312": "506aee1ce1cfed7a3596ee870f8b92d8e5decdc40a0a3b3785094b8c5f4d6cf9",
+			"1313": "8153b90edc5c2d7a0d8138904b7ae7bb3e90b85f5bb87eaa38d661917a5b920c"
+		},
+		"tools": {
+			"feed_bytes": 3932,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		},
+		"version": "2.000"
+	},
+	"kind": "update-rehearsal",
+	"run": "ur-fresh",
+	"steps": [
+		{
+			"markers": {},
+			"name": "clone",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"build": "26B123",
+				"macos": "27.2",
+				"marker": "identify"
+			},
+			"name": "identify",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "tools"
+			},
+			"name": "tools",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"marker": "sv-tools"
+			},
+			"name": "sv-tools",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"marker": "up-home"
+			},
+			"name": "up-home",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "rh-home"
+			},
+			"name": "rh-home",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"bundle_id": "com.yenchat.yen",
+				"codesign": "verified",
+				"dmg_sha256": "verified",
+				"gatekeeper": "accepted",
+				"marker": "install",
+				"quarantine": "0",
+				"version": "2.000"
+			},
+			"name": "install",
+			"seconds": 13
+		},
+		{
+			"markers": {
+				"developer_tools": "absent",
+				"marker": "rh-devtools"
+			},
+			"name": "rh-devtools",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"crash_records": "0",
+				"marker": "up-crash-before"
+			},
+			"name": "up-crash-before",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"app_dialog_windows": "",
+				"app_dialogs": "0",
+				"app_window_sizes": "",
+				"app_windows": "0",
+				"dialogs": "",
+				"marker": "rh-windows-before",
+				"system_dialogs": "0",
+				"update_dialogs": "0"
+			},
+			"name": "rh-windows-before",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"app_before": "no",
+				"app_count": "1",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"app_pid": "902",
+				"marker": "sv-launch-1",
+				"open_exit": "0"
+			},
+			"name": "sv-launch-1",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "rh-pane-new",
+				"pane_command": "ran",
+				"pane_seconds": "3",
+				"pane_term": "xterm-yen",
+				"pane_version": "2.000"
+			},
+			"name": "rh-pane-new",
+			"seconds": 4
+		},
+		{
+			"markers": {
+				"marker": "sv-dwell-new"
+			},
+			"name": "sv-dwell-new",
+			"seconds": 41
+		},
+		{
+			"markers": {
+				"app_dialog_windows": "",
+				"app_dialogs": "0",
+				"app_window_sizes": "800x698",
+				"app_windows": "1",
+				"dialogs": "",
+				"marker": "rh-windows-new",
+				"new_dialogs": "0",
+				"system_dialogs": "0",
+				"update_dialogs": "0"
+			},
+			"name": "rh-windows-new",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "up-show-config",
+				"show_config_exit": "0",
+				"show_config_lines": "266"
+			},
+			"name": "up-show-config",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"ended_by": "quit",
+				"marker": "up-quit-new",
+				"quit_request": "sent",
+				"quit_seconds": "2"
+			},
+			"name": "up-quit-new",
+			"seconds": 6
+		},
+		{
+			"markers": {
+				"crash_records": "0",
+				"marker": "up-crash-after"
+			},
+			"name": "up-crash-after",
+			"seconds": 0
+		}
+	]
+}
