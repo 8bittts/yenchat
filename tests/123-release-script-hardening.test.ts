@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
 import {
 	copyFileSync,
 	mkdirSync,
@@ -128,6 +129,63 @@ builtin kill $OTHER`,
 			expect(readFileSync(join(repoRoot, path), "utf8"), path).toMatch(
 				/^\s*(?:if ! )?acquire_yen_process_lock \\$/m,
 			);
+	});
+});
+
+describe("the signature of version.json", () => {
+	const pair = generateKeyPairSync("ed25519");
+	const publicKey = pair.publicKey
+		.export({ type: "spki", format: "der" })
+		.subarray(-32)
+		.toString("base64");
+	const signature = sign(
+		null,
+		Buffer.from("signed\n"),
+		pair.privateKey,
+	).toString("base64");
+
+	function check(text: string, body: string, env = {}) {
+		const dir = mkdtempSync(join(tmpdir(), "yen-signature-"));
+		try {
+			writeFileSync(join(dir, "file"), text);
+			writeFileSync(join(dir, "file.sig"), body);
+			return spawnSync(
+				"/bin/bash",
+				[
+					join(repoRoot, "scripts/lib/verify-signed-file.sh"),
+					join(dir, "file"),
+					join(dir, "file.sig"),
+					publicKey,
+				],
+				{ encoding: "utf8", env: { ...process.env, ...env } },
+			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+
+	test("passes for the signed file alone, and a refusal states its reason", () => {
+		expect(check("signed\n", `${signature}\n`).status).toBe(0);
+		for (const [text, body, reason] of [
+			["changed\n", signature, "Verification Failure"],
+			["signed\n", "QUJD", "wrong length"],
+			["signed\n", "", "no base64 text"],
+		] as const) {
+			const r = check(text, body);
+			expect(r.status, reason).not.toBe(0);
+			expect(r.stderr).toContain(reason);
+		}
+	});
+
+	test("is not checked by a tool that cannot check it", () => {
+		for (const name of [
+			"YEN_SIGNATURE_OPENSSL_BIN",
+			"SIGNATURE_OPENSSL_BIN_CACHE",
+		])
+			expect(
+				check("changed\n", signature, { [name]: "/usr/bin/true" }).status,
+				name,
+			).not.toBe(0);
 	});
 });
 
