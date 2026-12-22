@@ -743,12 +743,27 @@ enum YEN {
         let backgroundBlur = Blur.disabled, backgroundColor = Color.black, backgroundOpacity = 1.0
     }
 }
+/// Tabs share 1 frame, and only the selected one is on screen.
+final class Tabs {
+    var all: [NSWindow] = [], front: NSWindow?, frame: NSRect?
+    let group = unsafeDowncast(class_createInstance(TabGroup.self, 0) as AnyObject, to: TabGroup.self)
+    init() { TabGroup.tabs[ObjectIdentifier(group)] = self }
+}
+/// AppKit refuses \`init\`, so this one has no storage of its own.
+final class TabGroup: NSWindowTabGroup {
+    static var tabs: [ObjectIdentifier: Tabs] = [:]
+    override var windows: [NSWindow] { Self.tabs[ObjectIdentifier(self)]!.all }
+    override var selectedWindow: NSWindow? { get { Self.tabs[ObjectIdentifier(self)]!.front } set {} }
+}
 /// Reports itself shown at the frame it was last given; it never is.
 final class Window: NSWindow {
-    var placed: NSRect?
-    override var isVisible: Bool { true }
-    override var frame: NSRect { placed ?? super.frame }
-    override func setFrame(_ frame: NSRect, display: Bool) { placed = frame }
+    var placed: NSRect?, tabs: Tabs?, minimized = false
+    override var tabGroup: NSWindowTabGroup? { tabs?.group }
+    override var isVisible: Bool { !minimized && (tabs == nil || tabs?.front === self) }
+    override var frame: NSRect { tabs?.frame ?? placed ?? super.frame }
+    override func setFrame(_ frame: NSRect, display: Bool) {
+        if tabs != nil { tabs!.frame = frame } else { placed = frame }
+    }
 }
 `;
 
@@ -798,6 +813,135 @@ say("closed-again")
 		"dragged -100 1000",
 		"resized 100 800",
 		"closed-again 300 500",
+	]);
+}, 300_000);
+
+test("the tabs of a window make room for the tab sidebar once", () => {
+	const output = run(
+		"sidebar-tabs",
+		[read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`)],
+		`
+_ = NSApplication.shared
+var open = false
+func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+func post(_ name: Notification.Name, _ window: NSWindow? = nil) { NotificationCenter.default.post(name: name, object: window); turn() }
+func toggle() { open.toggle(); post(.yenTabSidebarStateDidChange) }
+let edge = NSScreen.main!.visibleFrame.minX
+func make() -> Window {
+    let window = Window(contentRect: NSRect(x: edge + 200, y: 200, width: 700, height: 500), styleMask: [.borderless, .resizable], backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = TerminalViewContainer(
+        terminalContentView: NSView(), dockedSidebarVisibility: { open && ($0 as? Window)?.minimized == false }, dockedSidebarHostingViewFactory: { _ in NSView() })
+    return window
+}
+func select(_ window: Window) {
+    let before = window.tabs?.front
+    window.tabs?.front = window
+    if let before { post(NSWindow.didResignKeyNotification, before) }
+    post(NSWindow.didBecomeKeyNotification, window)
+}
+func join(_ window: Window, _ first: Window) {
+    let tabs = first.tabs ?? Tabs()
+    if first.tabs == nil { (tabs.all, tabs.front, tabs.frame) = ([first], first, first.frame); first.tabs = tabs }
+    tabs.all.append(window)
+    window.tabs = tabs
+}
+func leave(_ window: Window) {
+    let tabs = window.tabs!
+    window.placed = tabs.frame
+    window.tabs = nil
+    tabs.all.removeAll { $0 === window }
+    if tabs.front === window { select(tabs.all[0] as! Window) }
+}
+func say(_ name: String, _ window: NSWindow) { print(name, Int(window.frame.minX - edge), Int(window.frame.width)) }
+
+do {
+    let first = make()
+    toggle()
+    say("open", first)
+    let second = make()
+    join(second, first)
+    select(second)
+    say("new-tab", second)
+    toggle()
+    say("closed-from-the-new-tab", second)
+    toggle()
+    select(first)
+    say("open-again", first)
+    toggle()
+    say("closed-from-the-first-tab", first)
+}
+do {
+    let first = make()
+    toggle()
+    let second = make()
+    join(second, first)
+    select(second)
+    leave(first)
+    first.contentView = nil
+    say("first-tab-gone", second)
+    toggle()
+    say("closed-without-it", second)
+}
+do {
+    let first = make(), second = make()
+    join(second, first)
+    toggle()
+    leave(first)
+    first.contentView = nil
+    say("hidden-tab-stays", second)
+    toggle()
+    say("closed-by-it", second)
+}
+do {
+    let first = make(), second = make()
+    join(second, first)
+    toggle()
+    select(second)
+    second.minimized = true
+    post(NSWindow.didMiniaturizeNotification, second)
+    second.minimized = false
+    post(NSWindow.didDeminiaturizeNotification, second)
+    say("back-from-the-dock", second)
+    toggle()
+    say("closed-after-the-dock", second)
+}
+do {
+    let first = make(), second = make()
+    join(second, first)
+    toggle()
+    leave(second)
+    select(second)
+    say("dragged-out", second)
+    let own = make()
+    turn()
+    say("window-of-its-own", own)
+    toggle()
+    say("first-closed", first)
+    say("dragged-out-closed", second)
+    say("own-closed", own)
+}
+`,
+		"",
+		sidebarNeighbors,
+	);
+	expect(output).toEqual([
+		"open 0 1000",
+		"new-tab 0 1000",
+		"closed-from-the-new-tab 200 700",
+		"open-again 0 1000",
+		"closed-from-the-first-tab 200 700",
+		"first-tab-gone 0 1000",
+		"closed-without-it 200 700",
+		"hidden-tab-stays 0 1000",
+		"closed-by-it 200 700",
+		"back-from-the-dock 0 1000",
+		"closed-after-the-dock 200 700",
+		"dragged-out 0 1000",
+		"window-of-its-own 0 1000",
+		"first-closed 200 700",
+		"dragged-out-closed 200 700",
+		"own-closed 200 700",
 	]);
 }, 300_000);
 
