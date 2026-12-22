@@ -38,9 +38,17 @@ const NAV_ITEMS = (() => {
 	return items;
 })();
 
-/** Keeps "Dec 21" on one line when the narrow heading column wraps. */
-function unbrokenDates(label: string): string {
-	return label.replace(/([A-Z][a-z]{2}) (\d)/g, "$1\u00a0$2");
+/** "Week of Dec 21–27, 2026", with the days on one line in a narrow column. */
+function WeekTitle({ label }: { label: string }) {
+	const [, start, days, end] = label.match(/^(Week of )(.+?)(, \d{4})$/) ?? [];
+	if (!days) return label;
+	return (
+		<>
+			{start}
+			<span className="whitespace-nowrap">{days}</span>
+			{end}
+		</>
+	);
 }
 
 export default function ReleaseNotesPage() {
@@ -55,7 +63,7 @@ export default function ReleaseNotesPage() {
 						What changed in <em>YEN</em>
 					</h1>
 					<p className="ph-hero-lede">
-						The build log, one week at a time. Each Friday the week's changes
+						The build log, one week at a time. Each Friday the week’s changes
 						roll up into an issue of the journal.
 					</p>
 					<div className="ph-actions">
@@ -90,7 +98,7 @@ export default function ReleaseNotesPage() {
 							<DocSection
 								key={week.iso}
 								id={releaseWeekId(week)}
-								title={unbrokenDates(week.label)}
+								title={<WeekTitle label={week.label} />}
 							>
 								<p className="ed-label">{describeWeekBuilds(week)}</p>
 								{/* Weekly stories are authored as blank-line-separated paragraphs in
@@ -115,7 +123,7 @@ export default function ReleaseNotesPage() {
 											</Link>
 										</>
 									) : (
-										`This week's issue comes out Friday, ${formatBlogDate(`${addDays(week.iso, 4)}T17:00:00.000Z`)}.`
+										`This week’s issue comes out Friday, ${formatBlogDate(`${addDays(week.iso, 4)}T17:00:00.000Z`)}.`
 									)}
 								</p>
 							</DocSection>

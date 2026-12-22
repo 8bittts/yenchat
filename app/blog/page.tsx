@@ -73,7 +73,7 @@ export default function BlogIndexPage() {
 							<em>Onigiri</em>
 						</h1>
 						<p className="ph-hero-lede">
-							One issue every Friday from the engineer building YEN. The week's
+							One issue every Friday from the engineer building YEN. The week’s
 							technical updates come first. When I write something myself, it
 							follows as notes from the creator.
 						</p>
@@ -137,7 +137,7 @@ export default function BlogIndexPage() {
 					<p className="ed-legend">
 						<span className="ed-legend-personal">From the creator</span> issues
 						carry notes I wrote myself. <span>Weekly update</span> issues carry
-						the week's technical updates only.
+						the week’s technical updates only.
 					</p>
 					<details className="ed-index">
 						<summary>Jump to a month</summary>

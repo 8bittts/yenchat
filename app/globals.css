@@ -319,11 +319,10 @@
 	   Code Blocks
 	   --------------------------------------------------------------------------- */
 
-	/* A chip moves to the next line whole, so a flag never splits after its
-	   dashes; only a chip wider than the line wraps inside. Visible overflow
-	   keeps the chip's text on the baseline of its line. */
+	/* A label moves to the next line whole, so a flag never splits after its
+	   dashes. A label longer than a phone's line also needs whitespace-normal. */
 	.inline-code-brand {
-		@apply inline-block max-w-full overflow-visible px-1.5 py-0.5 -my-0.5 rounded-md font-mono;
+		@apply px-1.5 py-0.5 rounded-md font-mono whitespace-nowrap box-decoration-clone;
 		font-size: inherit;
 		background-color: hsl(var(--brand) / 0.1);
 		color: hsl(var(--text-primary));
@@ -494,7 +493,7 @@
 	}
 
 	.blog-prose code {
-		@apply px-1.5 py-0.5 rounded-md font-mono text-sm;
+		@apply px-1.5 py-0.5 rounded-md font-mono text-sm whitespace-nowrap;
 		background-color: hsl(var(--brand) / 0.1);
 		color: hsl(var(--text-primary));
 		overflow-wrap: break-word;
@@ -508,7 +507,7 @@
 
 	/* The focusable pre scrolls, not its code, so keyboard users can reach it. */
 	.blog-prose pre code {
-		@apply p-0;
+		@apply p-0 whitespace-pre;
 		background-color: transparent;
 		overflow-wrap: normal;
 		overflow-x: visible;
@@ -1323,7 +1322,7 @@
 	display: flex;
 	align-items: center;
 	gap: 13px;
-	padding: 18px 2px;
+	padding: 18px 0;
 	list-style: none;
 	cursor: pointer;
 	font-weight: 530;

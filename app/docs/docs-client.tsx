@@ -67,7 +67,7 @@ function Shot({
 				width={width}
 				height={height}
 				sizes={sizes}
-				className={className}
+				className={`media-border ${className}`}
 			/>
 			<figcaption className="media-caption">{caption}</figcaption>
 		</figure>
@@ -704,8 +704,9 @@ function TabSidebarSection() {
 				for that window, and the arrows beside it exit fullscreen. Quick
 				Terminal cannot dock the sidebar. The gear opens General settings, and
 				New Tab opens a tab. Tabs share the titlebar by default; set{" "}
-				<code className="inline-code-brand">
-					macos-titlebar-style = transparent
+				<code className="inline-code-brand whitespace-normal">
+					<span className="whitespace-nowrap">macos-titlebar-style</span> =
+					transparent
 				</code>{" "}
 				to put them below it.
 			</p>
@@ -1392,7 +1393,7 @@ function CommandsSection() {
 				<code className="inline-code-brand">~/.config/fish/config.fish</code>),
 				then restart the shell. The command does not edit those files. If yen is
 				not on PATH, invoke{" "}
-				<code className="inline-code-brand">
+				<code className="inline-code-brand whitespace-normal">
 					/Applications/YEN.app/Contents/
 					<wbr />
 					Resources/bin/yen
@@ -1575,7 +1576,7 @@ function TroubleshootingSection() {
 					<code className="inline-code-brand">browse</code> as bare commands
 					require bash or zsh. YEN cannot set up macOS&apos;s own{" "}
 					<code className="inline-code-brand">/bin/bash</code> for you: add{" "}
-					<code className="inline-code-brand">
+					<code className="inline-code-brand whitespace-normal">
 						{
 							'[ -n "$YEN_RESOURCES_DIR" ] && source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"'
 						}

@@ -367,6 +367,7 @@ section.ed-creator > h2 {
 }
 .ed-policy .inline-code-brand {
 	padding-inline: 0;
+	white-space: normal;
 	background: transparent;
 	color: var(--ph-ink);
 	font-family: var(--ph-mono);
@@ -396,6 +397,13 @@ section.ed-creator > h2 {
 	}
 	.ed-legal-nav a {
 		padding: 10px 0;
+	}
+}
+/* Phones: the four links sit in two aligned columns, as the homepage's do. */
+@media (max-width: 639px) {
+	.ed-legal-nav .ph-wrap {
+		display: grid;
+		grid-template-columns: repeat(2, max-content);
 	}
 }
 @media (prefers-reduced-motion: reduce) {

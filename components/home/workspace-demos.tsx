@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 export function SessionDemo() {
 	const [attached, setAttached] = useState(true);
@@ -198,7 +198,7 @@ export function SplitDemo({ version }: { version: string }) {
 	const effects = [
 		spark ? `Spark ${sparkSpeed}` : null,
 		aura ? `Aura ${auraPulse}` : null,
-	].filter(Boolean);
+	].filter((effect) => effect !== null);
 	return (
 		<div className="ph-demo">
 			<div className="ph-demo-bar">
@@ -305,7 +305,12 @@ export function SplitDemo({ version }: { version: string }) {
 				<span>Outline</span>
 				<span>
 					{weight}
-					{effects.length > 0 ? ` · ${effects.join(" · ")}` : ""}
+					{effects.map((effect) => (
+						<Fragment key={effect}>
+							{" · "}
+							<span className="whitespace-nowrap">{effect}</span>
+						</Fragment>
+					))}
 				</span>
 			</div>
 		</div>
