@@ -394,7 +394,7 @@ describe("a step that fails", () => {
 			.update(readFileSync(join(c.dir, "run/tools.tgz")))
 			.digest("hex");
 		const r = c.sh(serverScript(digest, 100));
-		expect([r.status, r.markers.server_step]).toEqual([255, "allow-trust"]);
+		expect([r.status, r.markers.server_step]).toEqual([255, "trust"]);
 		expect(r.stderr).toContain("NO (-60005)");
 		expect(r.markers.marker).toBeUndefined();
 		expect(existsSync(join(c.dir, "hosts"))).toBe(false);

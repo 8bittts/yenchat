@@ -102,7 +102,6 @@ const FETCH_JS = `ObjC.import("Foundation"); const d = $.NSData.dataWithContents
 export function serverScript(toolsSha256: string, feedBytes: number): string {
 	need(SHA.test(toolsSha256), "tools digest");
 	need(Number.isInteger(feedBytes) && feedBytes > 0, "feed size");
-	const auth = "com.apple.trust-settings.admin";
 	return `set -e
 echo "server_step=unpack"
 test "$(shasum -a 256 "${RUN_DIR}/tools.tgz" | cut -d' ' -f1)" = "${toolsSha256}"
@@ -110,13 +109,9 @@ tar -xzf "${RUN_DIR}/tools.tgz" -C "${RH_DIR}"
 echo "server_step=certificate"
 ${certificateScript()}echo "server_step=password"
 ${SUDO_FROM_FILE}
-echo "server_step=allow-trust"
-sudo security authorizationdb write ${auth} allow
 echo "server_step=trust"
-trust=0
-sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "${RH_DIR}/root.pem" || trust=$?
-sudo security authorizationdb remove ${auth}
-echo "trust_exit=$trust"
+perl -e 'alarm 60; exec @ARGV' sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "${RH_DIR}/root.pem"
+echo "trust_exit=$?"
 echo "server_step=redirect"
 printf '127.0.0.1 yen.chat\\n::1 yen.chat\\n' | sudo tee -a /etc/hosts > /dev/null
 sudo dscacheutil -flushcache
