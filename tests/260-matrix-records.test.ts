@@ -44,14 +44,14 @@ describe("the bundle", () => {
 		expect(
 			after((r) => {
 				code(r, "Contents/MacOS/yen").archs = ["arm64", "x86_64"];
-				code(r, "Contents/Resources/bin/rg").archs = ["x86_64"];
-				r.archExempt.push("Contents/Resources/bin/fd");
+				code(r, "Contents/Resources/bin/zmx").archs = ["x86_64"];
+				r.archExempt.push("Contents/Resources/bin/yazi");
 			}),
 		).toEqual([
-			"IAC-bundle-arm64-only: Contents/Resources/bin/rg has no arm64 code",
+			"IAC-bundle-arm64-only: Contents/Resources/bin/zmx has no arm64 code",
 			"IAC-bundle-arm64-only: Contents/MacOS/yen is not arm64-only and has no exemption",
-			"IAC-bundle-arm64-only: Contents/Resources/bin/rg is not arm64-only and has no exemption",
-			"IAC-bundle-arm64-only: Contents/Resources/bin/fd is exempt and needs no exemption",
+			"IAC-bundle-arm64-only: Contents/Resources/bin/zmx is not arm64-only and has no exemption",
+			"IAC-bundle-arm64-only: Contents/Resources/bin/yazi is exempt and needs no exemption",
 		]);
 	});
 
