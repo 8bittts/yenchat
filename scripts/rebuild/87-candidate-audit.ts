@@ -440,11 +440,28 @@ function fileControls(
 }
 
 /**
+ * Run `steps` with an APFS clone of `dir` at `keep`, and put the clone back in
+ * its place whether they return or throw.
+ */
+export function withClone(dir: string, keep: string, steps: () => void): void {
+	if (existsSync(keep)) throw new Error(`${keep} exists from an earlier run`);
+	try {
+		const cp = spawnSync("/bin/cp", ["-cRp", dir, keep]);
+		if (cp.status !== 0) throw new Error(`cp -cRp exited ${cp.status}`);
+		steps();
+	} finally {
+		if (existsSync(keep)) {
+			rmSync(dir, { recursive: true, force: true });
+			renameSync(keep, dir);
+		}
+	}
+}
+
+/**
  * An incremental host build with HEADER_SEARCH_PATHS in a reference root.
  * Xcode keeps the setting in build.db and rewrites the dependency-scan files,
- * so the undo puts back an APFS clone of the whole DerivedData folder taken
- * before the build; the control's log goes to the work folder, outside the
- * root the audit reads.
+ * so it runs inside `withClone` of the whole DerivedData folder; the control's
+ * log goes to the work folder, outside the root the audit reads.
  */
 function settingControl(
 	results: ControlResult[],
@@ -453,10 +470,7 @@ function settingControl(
 	audit: () => string[],
 ): void {
 	const work = join(root, HOST_WORK);
-	const dd = join(work, "dd");
 	const outside = dirname(root);
-	const keep = join(outside, "control-dd-keep");
-	if (existsSync(keep)) throw new Error(`${keep} exists from an earlier run`);
 	const args = xcodebuildArgs(work, "ReleaseLocal", "build");
 	args[args.indexOf("-project") + 1] = join(root, "src/yen-app/YEN.xcodeproj");
 	args.splice(
@@ -477,8 +491,6 @@ function settingControl(
 		audit,
 		() => {
 			mkdirSync(join(outside, "control-logs"), { recursive: true });
-			const cp = spawnSync("/bin/cp", ["-cRp", dd, keep]);
-			if (cp.status !== 0) throw new Error(`cp -cRp exited ${cp.status}`);
 			guardedStep("control-injected-setting", "/usr/bin/xcodebuild", args, {
 				cwd: work,
 				env: buildEnv(work, toolsFolder(work, join(root, "src"))),
@@ -486,15 +498,7 @@ function settingControl(
 				marker: /\*\* BUILD SUCCEEDED \*\*/,
 			});
 		},
-		() => {
-			unregisterUnder(root);
-			if (existsSync(keep)) {
-				rmSync(dd, { recursive: true, force: true });
-				renameSync(keep, dd);
-			}
-			unregisterUnder(root);
-			unregisterUnder(outside);
-		},
+		() => unregisterUnder(root),
 	);
 }
 
@@ -513,7 +517,16 @@ function controlsMode(root: string, others: string[]): void {
 	mkdirSync(join(root, "tmp"), { recursive: true });
 	const results: ControlResult[] = [];
 	fileControls(results, root, audit, vtHeader);
-	settingControl(results, root, other, audit);
+	try {
+		withClone(
+			join(root, HOST_WORK, "dd"),
+			join(dirname(root), "control-dd-keep"),
+			() => settingControl(results, root, other, audit),
+		);
+	} finally {
+		unregisterUnder(root);
+		unregisterUnder(dirname(root));
+	}
 	const after = audit();
 	const wrong = results.filter((r) => r.reasons.join(",") !== r.expected);
 	writeOrCheck(

@@ -32,6 +32,7 @@ import {
 	WORK_MARKER,
 } from "../scripts/rebuild/54-tracked-build";
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
+import { withClone } from "../scripts/rebuild/87-candidate-audit";
 import type { MachoFacts } from "../scripts/rebuild/lib/build-audit";
 import {
 	type VendoredCopy,
@@ -776,6 +777,44 @@ describe("audit checks the candidate adds", () => {
 			derivedOutside,
 			outside,
 		]);
+	});
+});
+
+describe("the clone that undoes the build-setting control", () => {
+	function folder(): { dir: string; keep: string } {
+		const work = temp();
+		const dir = join(work, "dd");
+		mkdirSync(dir);
+		for (const name of ["a", "b", "c"]) writeFileSync(join(dir, name), name);
+		return { dir, keep: join(work, "keep") };
+	}
+
+	test("goes back after steps that return and after steps that throw", () => {
+		const { dir, keep } = folder();
+		withClone(dir, keep, () => writeFileSync(join(dir, "a"), "changed"));
+		expect(readFileSync(join(dir, "a"), "utf8")).toBe("a");
+		expect(() =>
+			withClone(dir, keep, () => {
+				rmSync(join(dir, "b"));
+				throw new Error("the build failed");
+			}),
+		).toThrow("the build failed");
+		expect(readdirSync(dir).sort()).toEqual(["a", "b", "c"]);
+		expect(existsSync(keep)).toBe(false);
+	});
+
+	test("never replaces the folder when the clone is not complete", () => {
+		const { dir, keep } = folder();
+		chmodSync(join(dir, "b"), 0o000);
+		let ran = false;
+		expect(() =>
+			withClone(dir, keep, () => {
+				ran = true;
+			}),
+		).toThrow("cp -cRp exited 1");
+		expect(ran).toBe(false);
+		expect(readdirSync(dir).sort()).toEqual(["a", "b", "c"]);
+		expect(existsSync(keep)).toBe(false);
 	});
 });
 
