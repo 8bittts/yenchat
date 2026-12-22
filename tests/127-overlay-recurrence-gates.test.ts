@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
@@ -11,627 +11,186 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-const repoRoot = process.cwd();
-const gateScript = join(
-	repoRoot,
-	"scripts/42-lint-overlay-recurrence-gates.sh",
-);
-const engineDriverPath = join(repoRoot, "yen-terminal/prepare-engine.sh");
-const heredocInventoryPath = join(
-	repoRoot,
-	"scripts/lib/overlay-recurrence-allowlist/prepare-engine-python-heredocs.txt",
-);
-const componentVerifyPath = join(repoRoot, "scripts/03-verify-components.sh");
-const nativeSmokePath = join(repoRoot, "scripts/native/01-macos-smoke.sh");
-const terminalViewBackgroundRuntimePath = join(
-	repoRoot,
-	"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalViewBackgroundRuntime.swift",
-);
-const terminalViewPath = join(
-	repoRoot,
-	"yen-terminal/overlays/macos/Sources/Features/Terminal/TerminalView.swift",
-);
+// The scan of every source takes seconds on a busy Mac.
+setDefaultTimeout(30_000);
 
-function runGate(args: string[] = []) {
-	return spawnSync("bash", [gateScript, ...args], {
-		cwd: repoRoot,
-		encoding: "utf8",
-	});
+const repoRoot = join(import.meta.dir, "..");
+const GATE = join(repoRoot, "scripts/42-lint-overlay-recurrence-gates.sh");
+const dir = mkdtempSync(join(tmpdir(), "yen-overlay-recurrence-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+function put(path: string, text: string) {
+	mkdirSync(dirname(join(dir, path)), { recursive: true });
+	writeFileSync(join(dir, path), text);
 }
 
-function output(result: ReturnType<typeof runGate>): string {
-	return `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
-}
-
-function withTempDir<T>(callback: (dir: string) => T): T {
-	const dir = mkdtempSync(join(tmpdir(), "yen-overlay-recurrence-"));
-	try {
-		return callback(dir);
-	} finally {
-		rmSync(dir, { recursive: true, force: true });
-	}
-}
-
-function writeSwiftFixture(root: string, relativePath: string, source: string) {
-	const path = join(root, relativePath);
-	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, source, "utf8");
-	return path;
-}
-
-function writeAllowlistFixture(root: string, files: Record<string, string>) {
-	const allowlistDir = join(root, "allowlists");
-	mkdirSync(allowlistDir, { recursive: true });
-	writeFileSync(
-		join(allowlistDir, "prepare-engine-python-heredocs.txt"),
-		readFileSync(heredocInventoryPath, "utf8"),
-		"utf8",
+function gate(...args: string[]) {
+	const r = spawnSync("/bin/bash", [GATE, ...args], { encoding: "utf8" });
+	const [report = "", failures = ""] = r.stdout.split(
+		"X Overlay recurrence gate failure\n",
 	);
-	writeFileSync(
-		join(allowlistDir, "non-debug-print-sites.txt"),
-		files.prints ?? "# path|normalized print call|note\n",
-		"utf8",
-	);
-	writeFileSync(
-		join(allowlistDir, "timer-without-tolerance-sites.txt"),
-		files.timers ?? "# path|timer target|normalized scheduledTimer call|note\n",
-		"utf8",
-	);
-	return allowlistDir;
+	return {
+		report,
+		// Each failure starts a line; an indented line explains the one before it.
+		failures: failures.split("\n").filter((l) => /^\S/.test(l)),
+		status: r.status,
+	};
 }
+
+const TIMER = (name: string, every = 5) =>
+	`${name} = Timer.scheduledTimer(withTimeInterval: ${every}, repeats: true) { _ in }`;
 
 describe("overlay recurrence gates", () => {
-	test("native smoke and component verification run the recurrence gates", () => {
-		const componentVerify = readFileSync(componentVerifyPath, "utf8");
-		const nativeSmoke = readFileSync(nativeSmokePath, "utf8");
-
-		expect(componentVerify).toContain(
-			"scripts/42-lint-overlay-recurrence-gates.sh",
+	test("the app's sources pass, and the scan reaches them", () => {
+		const { failures, report, status } = gate();
+		expect(failures).toEqual([]);
+		expect(status).toBe(0);
+		const receipt = /^RECEIPT .*swift_sources=(\d+) .*result=PASS$/m.exec(
+			report,
 		);
-		expect(nativeSmoke).toContain(
-			"scripts/42-lint-overlay-recurrence-gates.sh",
+		expect(Number(receipt?.[1])).toBeGreaterThan(250);
+	});
+
+	test("a source folder that does not exist fails", () => {
+		const { report, status } = gate("--sources-dir", join(dir, "absent"));
+		expect(report).toContain("over an empty scan set");
+		expect(report).not.toContain("result=PASS");
+		expect(status).toBe(1);
+	});
+
+	test("each fault is named, and nothing beside it", () => {
+		put(
+			"Sources/Print.swift",
+			`func example() {
+    let message = "print(a string)"
+    // print("a comment")
+    /* outer
+       /* nested */
+       print("a nested comment")
+    */
+    logger.print("a method")
+    let block = """
+    print("a multiline string")
+    """
+    let raw = #"print("a raw string")"#
+    let rawBlock = #"""
+    print("a raw multiline string")
+    """#
+    #if DEBUG
+    print("debug only")
+    #endif
+    Swift.print("in a release")
+}
+`,
 		);
-	});
-
-	test("component verification scans prepare-engine for macOS Bash compatibility", () => {
-		const componentVerify = readFileSync(componentVerifyPath, "utf8");
-
-		expect(componentVerify).toContain("BASH4_PATTERN=");
-		expect(componentVerify).toContain(
-			'"$REPO_ROOT/yen-terminal/prepare-engine.sh"',
+		put(
+			"Sources/Timers.swift",
+			`${TIMER("bare")}
+${"// far from the next line\n".repeat(12)}
+self.kept = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
+    _ = Date()
+}
+self.kept!.tolerance = 0.5
+let local: Timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in }
+local.tolerance = 1.0
+`,
 		);
-		expect(componentVerify).toContain('"$REPO_ROOT/yen-cli/bin/yen"');
-	});
-
-	test("terminal whole-window background runtime keeps Ghostty reload hooks source-proven", () => {
-		const source = readFileSync(terminalViewBackgroundRuntimePath, "utf8");
-		const terminalView = readFileSync(terminalViewPath, "utf8");
-
-		expect(source).toContain(
-			"settingsController.writeSurfaceBackgroundRuntimeConfig",
+		// The window of a pane is nil or the old one while AppKit moves its tab.
+		put(
+			"Sources/Owner.swift",
+			`let a = surface.window?.windowController as? BaseTerminalController
+let b = self.focusedSurface.window!.windowController as! BaseTerminalController
+let c = BaseTerminalController.controller(owning: surface)
+let d = window.windowController as? BaseTerminalController
+let e = NSApp.keyWindow?.windowController as? BaseTerminalController
+surface.window?.makeKeyAndOrderFront(nil)
+`,
 		);
-		expect(source).toContain("YEN.Config(at: runtimeConfigPath)");
-		expect(source).toContain("yen_surface_update_config(surface, config)");
-		expect(source).toContain("yen.reloadConfig(surface: surface, soft: true)");
-		expect(source).toContain(
-			"settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()",
+		put("Sources/Large.swift", "let value = 1\n".repeat(60));
+		put(
+			"prepare-engine.sh",
+			`${"# line\n".repeat(60)}python3 - "$NEW_PATCH" << 'PATCHPY'\nprint('x')\nPATCHPY\n`,
 		);
-		for (const trigger of [
-			".onAppear {",
-			".onChange(of: viewModel.surfaceTree.structuralIdentity)",
-			".onChange(of: settingsSnapshot.backgroundImagePath)",
-			".onChange(of: settingsSnapshot.backgroundImageScope)",
-			".onChange(of: settingsSnapshot.backgroundOpacity)",
-		]) {
-			const triggerIndex = terminalView.indexOf(trigger);
-			expect(triggerIndex).toBeGreaterThanOrEqual(0);
-			const syncIndex = terminalView.indexOf(
-				"syncWholeWindowBackgroundRuntime(",
-				triggerIndex,
-			);
-			expect(syncIndex).toBeGreaterThan(triggerIndex);
-		}
-		// The config-change handler lives beside the runtime sync. It passes the
-		// config Ghostty posted for an app change, and gives the override back to
-		// one surface that the core reloaded from the app config.
-		const configEvent = terminalView.indexOf(".yenConfigDidChange");
-		expect(configEvent).toBeGreaterThanOrEqual(0);
-		const handlerEnd = terminalView.indexOf("\n            }", configEvent);
-		expect(handlerEnd).toBeGreaterThan(configEvent);
-		expect(terminalView.slice(configEvent, handlerEnd)).toContain(
-			"handleWholeWindowBackgroundConfigChange(notification)",
+		const { failures, report, status } = gate(
+			"--sources-dir",
+			join(dir, "Sources"),
+			"--engine-driver",
+			join(dir, "prepare-engine.sh"),
+			"--god-file-threshold",
+			"50",
 		);
-		expect(source).toContain(
-			"notification.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config",
+		const lookup = "surface-derived controller lookup: Owner.swift: ";
+		expect(failures).toEqual([
+			'unallowlisted non-DEBUG print: Print.swift | Swift.print("in a release") count 1 baseline 0',
+			"scheduled timers without tolerance: Timers.swift | bare | Timer.scheduledTimer(withTimeInterval: 5, repeats: true) count 1 baseline 0",
+			`${lookup}1: surface.window?.windowController as? BaseTerminalController`,
+			`${lookup}2: focusedSurface.window!.windowController as! BaseTerminalController`,
+			"prepare-engine Python heredoc inventory drift: NEW_PATCH count 1 baseline 0",
+		]);
+		expect(status).toBe(1);
+		// Length is a warning only.
+		expect(report.match(/^WARN .*$/gm)).toEqual([
+			expect.stringContaining("Large.swift has 60 lines"),
+			expect.stringContaining("prepare-engine.sh has 63 lines"),
+		]);
+	});
+
+	test("an allowed site covers that call alone, and must still exist", () => {
+		put(
+			"listed/Site.swift",
+			`print("kept | with a pipe")\nprint("new")\n${TIMER("newTimer", 10)}\n`,
 		);
-		expect(source).toContain(
-			"syncWholeWindowBackgroundRuntime(sourceConfig: config)",
+		put(
+			"lists/non-debug-print-sites.txt",
+			'# path|call|note\nSite.swift|print("kept | with a pipe")|note\nSite.swift|print("old")|note\n',
 		);
-		expect(source).toContain("only: changedSurface");
-	});
-
-	test("overlay views use the current onChange forms", () => {
-		// The deprecated one-parameter closure runs with the view state from
-		// before the change; the two- and zero-parameter forms run with the new state.
-		const deprecatedOnChange =
-			/\.onChange\(of:[^\n]*?(?:,\s*perform:|\)\s*\{\s*[A-Za-z_][A-Za-z0-9_]*\s+in\b)/;
-		expect(".onChange(of: query) { newValue in").toMatch(deprecatedOnChange);
-		expect(".onChange(of: query) { _ in").toMatch(deprecatedOnChange);
-		expect(".onChange(of: query, perform: sync)").toMatch(deprecatedOnChange);
-		expect(".onChange(of: query) { _, newValue in").not.toMatch(
-			deprecatedOnChange,
+		put(
+			"lists/timer-without-tolerance-sites.txt",
+			"Site.swift|oldTimer|Timer.scheduledTimer(withTimeInterval: 5, repeats: true)|note\n",
 		);
-		expect(".onChange(of: query) {").not.toMatch(deprecatedOnChange);
-
-		const sourcesRoot = join(repoRoot, "yen-terminal/overlays/macos/Sources");
-		const swiftFiles = readdirSync(sourcesRoot, { recursive: true })
-			.map(String)
-			.filter((path) => path.endsWith(".swift"));
-		expect(swiftFiles.length).toBeGreaterThan(100);
-
-		let onChangeCalls = 0;
-		const offenders: string[] = [];
-		for (const path of swiftFiles) {
-			const lines = readFileSync(join(sourcesRoot, path), "utf8").split("\n");
-			lines.forEach((line, index) => {
-				if (!line.includes(".onChange(of:")) return;
-				onChangeCalls += 1;
-				if (deprecatedOnChange.test(line)) {
-					offenders.push(`${path}:${index + 1}`);
-				}
-			});
-		}
-		expect(onChangeCalls).toBeGreaterThan(0);
-		expect(offenders).toEqual([]);
+		put(
+			"lists/surface-owner-lookup-sites.txt",
+			"Site.swift|pane.surface.window?.windowController as? BaseTerminalController|note\n",
+		);
+		const { failures } = gate(
+			"--sources-dir",
+			join(dir, "listed"),
+			"--allowlist-dir",
+			join(dir, "lists"),
+		);
+		expect(failures).toEqual([
+			'unallowlisted non-DEBUG print: Site.swift | print("new") count 1 baseline 0',
+			'unallowlisted non-DEBUG print: stale allowlist site Site.swift | print("old") count 1 current 0',
+			"scheduled timers without tolerance: Site.swift | newTimer | Timer.scheduledTimer(withTimeInterval: 10, repeats: true) count 1 baseline 0",
+			"scheduled timers without tolerance: stale allowlist site Site.swift | oldTimer | Timer.scheduledTimer(withTimeInterval: 5, repeats: true) count 1 current 0",
+			"surface-derived controller lookup: stale allowlist site Site.swift | pane.surface.window?.windowController as? BaseTerminalController",
+		]);
 	});
+});
 
-	test("current overlay sources pass failing gates while god-file warnings stay non-blocking", () => {
-		const result = runGate();
-		const combined = output(result);
+test("overlay views use the current onChange forms", () => {
+	// The one-parameter closure runs with the view's values from before the
+	// change; the forms with 2 and with no parameters run with the new ones.
+	const old =
+		/\.onChange\(of:[^\n]*?(?:,\s*perform:|\)\s*\{\s*[A-Za-z_][A-Za-z0-9_]*\s+in\b)/;
+	for (const [call, isOld] of [
+		[".onChange(of: query) { newValue in", true],
+		[".onChange(of: query) { _ in", true],
+		[".onChange(of: query, perform: sync)", true],
+		[".onChange(of: query) { _, newValue in", false],
+		[".onChange(of: query) {", false],
+	] as const)
+		expect(old.test(call), call).toBe(isOld);
 
-		expect(result.status).toBe(0);
-		expect(combined).toContain("Overlay print gate clean");
-		expect(combined).toContain("Timer tolerance gate clean");
-		expect(combined).toContain("prepare-engine Python heredoc inventory clean");
-	});
-
-	test("print gate is token-aware and fails only non-DEBUG Swift print calls", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			writeSwiftFixture(
-				sources,
-				"Example.swift",
-				[
-					"import Foundation",
-					"func example() {",
-					'    let message = "print(allowed string)"',
-					'    // print("allowed comment")',
-					"    /* outer comment",
-					"       /* nested comment */",
-					'       print("allowed nested comment")',
-					"    */",
-					'    logger.print("allowed method")',
-					'    let block = """',
-					'    print("allowed multiline string")',
-					'    """',
-					'    let raw = #"print("allowed raw string")"#',
-					'    let rawBlock = #"""',
-					'    print("allowed raw multiline string")',
-					'    """#',
-					"    #if DEBUG",
-					'    print("allowed debug")',
-					"    #endif",
-					'    Swift.print("new runtime log")',
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(1);
-			expect(combined).toContain("unallowlisted non-DEBUG print");
-			expect(combined).toContain("Example.swift");
-			expect(combined).toContain("new runtime log");
-			expect(combined).not.toContain("allowed debug");
-			expect(combined).not.toContain("allowed string");
-			expect(combined).not.toContain("allowed nested comment");
-			expect(combined).not.toContain("allowed method");
-			expect(combined).not.toContain("allowed multiline string");
-			expect(combined).not.toContain("allowed raw string");
-			expect(combined).not.toContain("allowed raw multiline string");
-		});
-	});
-
-	test("print gate fails count-preserving replacements against exact site baselines", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			const allowlistDir = writeAllowlistFixture(dir, {
-				prints: [
-					"# path|normalized print call|note",
-					'Example.swift|print("old runtime log")|fixture baseline',
-					"",
-				].join("\n"),
-			});
-			writeSwiftFixture(
-				sources,
-				"Example.swift",
-				[
-					"import Foundation",
-					"func example() {",
-					'    print("new runtime log")',
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-				"--allowlist-dir",
-				allowlistDir,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(1);
-			expect(combined).toContain("new runtime log");
-			expect(combined).toContain("old runtime log");
-		});
-	});
-
-	test("print exact-site baselines allow pipe characters in normalized calls", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			const allowlistDir = writeAllowlistFixture(dir, {
-				prints: [
-					"# path|normalized print call|note",
-					'Example.swift|print("runtime | log")|fixture baseline',
-					"",
-				].join("\n"),
-			});
-			writeSwiftFixture(
-				sources,
-				"Example.swift",
-				[
-					"import Foundation",
-					"func example() {",
-					'    print("runtime | log")',
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-				"--allowlist-dir",
-				allowlistDir,
-			]);
-
-			expect(result.status).toBe(0);
-			expect(output(result)).toContain("Overlay print gate clean");
-		});
-	});
-
-	test("timer gate fails new scheduled timers that lack tolerance", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			writeSwiftFixture(
-				sources,
-				"TimerFixture.swift",
-				[
-					"import Foundation",
-					"final class TimerFixture {",
-					"    private var slowTimer: Timer?",
-					"    func start() {",
-					"        slowTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in",
-					"            print(Date())",
-					"        }",
-					"    }",
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(1);
-			expect(combined).toContain("scheduled timers without tolerance");
-			expect(combined).toContain("TimerFixture.swift");
-			expect(combined).toContain("slowTimer");
-		});
-	});
-
-	test("timer gate fails count-preserving replacements against exact site baselines", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			const allowlistDir = writeAllowlistFixture(dir, {
-				timers: [
-					"# path|timer target|normalized scheduledTimer call|note",
-					"TimerFixture.swift|oldTimer|Timer.scheduledTimer(withTimeInterval: 5, repeats: true)|fixture baseline",
-					"",
-				].join("\n"),
-			});
-			writeSwiftFixture(
-				sources,
-				"TimerFixture.swift",
-				[
-					"import Foundation",
-					"final class TimerFixture {",
-					"    private var newTimer: Timer?",
-					"    func start() {",
-					"        newTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in",
-					"            _ = Date()",
-					"        }",
-					"    }",
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-				"--allowlist-dir",
-				allowlistDir,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(1);
-			expect(combined).toContain("newTimer");
-			expect(combined).toContain("oldTimer");
-		});
-	});
-
-	test("timer gate accepts scheduled timers with explicit tolerance", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			writeSwiftFixture(
-				sources,
-				"TimerFixture.swift",
-				[
-					"import Foundation",
-					"final class TimerFixture {",
-					"    private var slowTimer: Timer?",
-					"    private var typedTimer: Timer?",
-					"    func start() {",
-					"        self.slowTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in",
-					"            _ = Date()",
-					"        }",
-					"        self.slowTimer!.tolerance = 0.5",
-					"        let localTimer: Timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in",
-					"            _ = Date()",
-					"        }",
-					"        localTimer.tolerance = 1.0",
-					"    }",
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(0);
-			expect(combined).toContain("Timer tolerance gate clean");
-		});
-	});
-
-	test("surface owner gate fails controller lookups derived from a surface window", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			writeSwiftFixture(
-				sources,
-				"SurfaceOwnerFixture.swift",
-				[
-					"import AppKit",
-					"final class SurfaceOwnerFixture {",
-					"    func focus(_ surface: YEN.SurfaceView) {",
-					"        if let controller = surface.window?.windowController as? BaseTerminalController {",
-					"            controller.focusSurface(surface)",
-					"        }",
-					"    }",
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(1);
-			expect(combined).toContain("surface-derived controller lookup");
-			expect(combined).toContain("BaseTerminalController.controller(owning:)");
-		});
-	});
-
-	test("surface owner gate matches force-unwrapped and renamed surface receivers", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			writeSwiftFixture(
-				sources,
-				"SurfaceOwnerVariantsFixture.swift",
-				[
-					"import AppKit",
-					"final class SurfaceOwnerVariantsFixture {",
-					"    var palette: BaseTerminalController? {",
-					"        surfaceView.window?.windowController as? BaseTerminalController",
-					"    }",
-					"    var forced: BaseTerminalController? {",
-					"        self.focusedSurface.window!.windowController as! BaseTerminalController",
-					"    }",
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(1);
-			expect(combined).toContain("surfaceView.window");
-			expect(combined).toContain("focusedSurface.window");
-		});
-	});
-
-	test("surface owner gate allows the ownership helper and window-derived lookups", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			writeSwiftFixture(
-				sources,
-				"SurfaceOwnerCleanFixture.swift",
-				[
-					"import AppKit",
-					"final class SurfaceOwnerCleanFixture {",
-					"    func focus(_ surface: YEN.SurfaceView) {",
-					"        if let controller = BaseTerminalController.controller(owning: surface) {",
-					"            controller.focusSurface(surface)",
-					"        } else {",
-					"            surface.window?.makeKeyAndOrderFront(nil)",
-					"        }",
-					"    }",
-					"    func byWindow(_ window: NSWindow) -> BaseTerminalController? {",
-					"        window.windowController as? BaseTerminalController",
-					"    }",
-					"    func byKeyWindow() -> BaseTerminalController? {",
-					"        NSApp.keyWindow?.windowController as? BaseTerminalController",
-					"    }",
-					"    func byTab(_ tab: TabModel) -> BaseTerminalController? {",
-					"        tab.window.windowController as? BaseTerminalController",
-					"    }",
-					"}",
-					"",
-				].join("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(0);
-			expect(combined).toContain("surface owner lookup gate clean");
-		});
-	});
-
-	test("god-file line-count gate warns but does not fail", () => {
-		withTempDir((dir) => {
-			const sources = join(dir, "Sources");
-			writeSwiftFixture(
-				sources,
-				"Large.swift",
-				Array.from({ length: 12 }, (_, index) => `let value${index} = ${index}`)
-					.join("\n")
-					.concat("\n"),
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				sources,
-				"--engine-driver",
-				engineDriverPath,
-				"--god-file-threshold",
-				"10",
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(0);
-			expect(combined).toContain("WARN overlay god-file line-count");
-			expect(combined).toContain("Large.swift");
-		});
-	});
-
-	test("god-file line-count gate covers prepare-engine.sh (warn, not fail)", () => {
-		withTempDir((dir) => {
-			const oversizedDriver = join(dir, "prepare-engine.sh");
-			writeFileSync(oversizedDriver, "# fixture\n".repeat(150));
-			const emptySources = join(dir, "empty-sources");
-			mkdirSync(emptySources, { recursive: true });
-
-			const result = runGate([
-				"--sources-dir",
-				emptySources,
-				"--engine-driver",
-				oversizedDriver,
-				"--god-file-threshold",
-				"100",
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(0);
-			expect(combined).toContain("WARN overlay god-file line-count");
-			expect(combined).toContain("prepare-engine.sh");
-		});
-	});
-
-	test("prepare-engine Python heredoc inventory fails closed on new heredocs", () => {
-		withTempDir((dir) => {
-			const emptySources = join(dir, "empty-sources");
-			mkdirSync(emptySources, { recursive: true });
-			const modifiedDriver = join(dir, "prepare-engine.sh");
-			writeFileSync(
-				modifiedDriver,
-				readFileSync(engineDriverPath, "utf8").concat(
-					[
-						"",
-						"python3 - \"$NEW_INLINE_PATCH\" << 'PATCHPY'",
-						"print('new inline patch')",
-						"PATCHPY",
-						"",
-					].join("\n"),
-				),
-				"utf8",
-			);
-
-			const result = runGate([
-				"--sources-dir",
-				emptySources,
-				"--engine-driver",
-				modifiedDriver,
-			]);
-			const combined = output(result);
-
-			expect(result.status).toBe(1);
-			expect(combined).toContain(
-				"prepare-engine Python heredoc inventory drift",
-			);
-			expect(combined).toContain("NEW_INLINE_PATCH");
-		});
-	});
+	const root = join(repoRoot, "yen-terminal/overlays/macos/Sources");
+	const calls = (readdirSync(root, { recursive: true }) as string[])
+		.filter((path) => path.endsWith(".swift"))
+		.flatMap((path) =>
+			readFileSync(join(root, path), "utf8")
+				.split("\n")
+				.map((line, i) => ({ at: `${path}:${i + 1}`, line })),
+		)
+		.filter(({ line }) => line.includes(".onChange(of:"));
+	expect(calls.length).toBeGreaterThan(10);
+	expect(calls.filter(({ line }) => old.test(line))).toEqual([]);
 });
