@@ -21,7 +21,7 @@ Agent routing lives in `AGENTS.md`; this index follows the fleet documentation s
 | `12-commands.md`             | `yen` CLI, shell integration, shortcuts, palette actions, automation                                                    |
 | `13-desktop-features.md`     | Native desktop features: window rules, Settings, updates, sounds and notifications, workspace panels, terminal behavior |
 | `14-file-browser.md`         | Yazi file browser                                                                                                       |
-| `16-rebuild.md`              | The libghostty rebuild's acceptance data: the `rebuild/` layout, row schema, IDs, labels, reference record, captures and validation |
+| `16-rebuild.md`              | The tracked host in `yen-app/`, the engine it links and its upstream tracking, the candidate build, the guest runs, the measurement runners and the acceptance data under `rebuild/` |
 | `todos.md`                   | The only backlog; active work only                                                                                      |
 
 ## Not applicable

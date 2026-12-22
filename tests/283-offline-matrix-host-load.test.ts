@@ -242,8 +242,8 @@ describe("the owner doc states the limit", () => {
 	test("in the section that owns the offline matrix", () => {
 		const doc = readFileSync(join(root, "_docs/16-rebuild.md"), "utf8");
 		const section = doc.slice(
-			doc.indexOf("### Offline rows on both builds"),
-			doc.indexOf("### Matrix rows and the VT backend"),
+			doc.indexOf("## Offline rows\n"),
+			doc.indexOf("## VT core replay\n"),
 		);
 		expect(section).toContain(
 			`1 minute load average above ${LOAD_LIMIT} writes no record`,

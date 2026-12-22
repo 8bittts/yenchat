@@ -138,7 +138,7 @@ Manual utilities, outside the release and vendor gates:
 
 ## Rebuild
 
-Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance data; `_docs/16-rebuild.md` owns the schema and the run order.
+The tracked host, the candidate build, the guest runs, and the generators and validator of the acceptance data in `rebuild/`; `_docs/16-rebuild.md` owns the rules and the run commands.
 
 | Script                                                                  | Purpose                                                                                                                                                    |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -200,7 +200,7 @@ Generators and the validator for `rebuild/`, the libghostty rebuild's acceptance
 | `rebuild/117-theme-set.ts [--check]`                                    | Writes the GFB rows with the 1,226 adopted theme rows judged from the manifest, upstream and theme records; `--check` fails on a stale row or a finding    |
 | `rebuild/119-guest-tests.ts --run <gt-run> --ssh <t> --tar <tar>`       | Runs 8 CLI reference tests with a pushed `bun` on the signed candidate in a guest with no developer tools; writes `rebuild/guest/tests/<run>.json`         |
 | `rebuild/119-guest-tests.ts [--check]`                                  | Writes the 11 rows its table names; `--check` fails on a record that does not stand or a stale row, without writing (`tests/328` to `tests/330`)           |
-| `rebuild/122-baseline-judges.ts [--check]`                              | Judges the opted-out `GFB` rows and the `REC` rows for `22` and `71`, and writes three entry rows; `--check` fails on a stale row (`tests/336`)            |
+| `rebuild/122-baseline-judges.ts [--check]`                              | Judges the opted-out `GFB` rows for `22`, and writes three entry rows; `--check` fails on a stale row (`tests/336`)                                        |
 | `rebuild/12-guest-privacy.ts --run --ssh <t> --work <dir>`              | Watches sockets, files, an offline launch, 20 restarts and host-key refusal of 1.313 and the candidate in one guest clone; writes `rebuild/guest/privacy/` |
 | `rebuild/12-guest-privacy.ts [--check]`                                 | Writes the `GPV` rows; `--check` fails on a missing control, a short launch, an unnamed broken rule or a difference with no cause (`tests/242`)            |
 | `rebuild/13-guest-automation.ts --run <run> --ssh <t> --work <dir>`     | Runs shells, the pane report, resize, loopback attach and cycles, or AppleScript, undo-close and saved windows, of one app in a guest clone (`tests/252`)  |

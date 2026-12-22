@@ -70,8 +70,6 @@ A fresh git worktree has no `yen-terminal/ghostty/`, because it is gitignored an
 To run `xcodebuild` there without a Zig build, copy the canonical tree in as real files: `yen-terminal/ghostty/` without `.zig-cache`, `.yen-zig-global-cache`, `zig-out` and `macos/build`, then `zig-out/` without `YEN.app`.
 Without `zig-out/share`, the build fails on missing `terminfo`, `zsh` and `yen` folder references.
 The unit suite also needs the ignored `src/config/Config.zig`, `macos/YEN.xcodeproj`, each synchronized-group source folder, and the vendored `zmx` (`tests/164`, `tests/165`).
-`tests/203` also needs `minisign` on `PATH` (`brew install minisign`).
-`10-official-artifact.ts` fails when `minisign` is missing, instead of skipping the signature check of the official `libghostty-vt` release ([16-rebuild.md](16-rebuild.md#official-distribution-and-generated-tree-predicates)).
 Copy those prerequisites into a fresh worktree before starting the suite.
 
 The release scripts above build the app from the tracked host in `yen-app/` through `scripts/lib/host-app.sh`.
@@ -294,7 +292,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
 - Settings in the copy reads and writes only the scratch config, and its preferences live in the `com.yenchat.yenverify` domain.
   Restore that domain with `defaults delete` followed by `defaults import`, because import alone merges.
 - The copy keeps its Scratchpad, Settings config and background images under `com.yenchat.yenverify`.
-  A copy built from source that carries `app-support-main-bundle` keeps the engine's Application Support and Caches folders, and its bundled CLI's `update-seen-version` and `yen config reset`, there too ([Persisted state](16-rebuild.md#persisted-state)); an older copy still uses the compiled `com.yenchat.yen` for them.
+  A copy built from source that carries `app-support-main-bundle` keeps the engine's Application Support and Caches folders, and its bundled CLI's `yen config reset`, there too ([Persisted state](16-rebuild.md#persisted-state)); an older copy still uses the compiled `com.yenchat.yen` for them.
   Hash the installed `config.yen`, `backgrounds/` and `scratchpad.txt` before and after the pass.
 - Do not toggle Launch at Login, which registers the scratch bundle as a login item, or pick a notification sound, which plays aloud.
 - Every YEN process owns its own Moving Wallpaper switch: the installed app, each verify copy and the Debug test host read different preference domains.
@@ -304,7 +302,7 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   Tell the operator before the pass and keep activations few.
 - A launch can put a `UserNotificationCenter` alert and then System Settings in front of the copy.
   Neither shows in an app-filtered screenshot, so read `lsappinfo front` when input stops landing.
-- `18-make-verify-copy.sh` takes a Release `zig-out` app.
+- `18-make-verify-copy.sh` takes the Release host app, or another one with `--app`.
   A Debug build from `--fast` keeps `Contents/MacOS/yen.debug.dylib` under its old signature, and dyld aborts the copy at launch with "different Team IDs".
   To check a Debug build, launch that build itself: its identifier is already `com.yenchat.yen.debug`.
 - Address every System Events element through `first process whose unix id is <pid>` in the same expression.

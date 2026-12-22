@@ -283,7 +283,7 @@ It also fails on a missing scenario, missing column, non-numeric metric, missing
 Trace contamination rule:
 
 - A valid trace records the exact bundle path, executable, PID, signing identity and scenario.
-- Do not close, quit, or retarget any existing `/Applications/YEN.app` process; if the target cannot be isolated to one `zig-out` PID, stop.
+- Do not close, quit, or retarget any existing `/Applications/YEN.app` process; if the target cannot be isolated to one PID of the built app, stop.
 - Machine load is part of the trace: the run aborts above `--max-load` (default `4.0`) and records `conditions.txt` before and after each scenario.
   Five back-to-back runs once drove load from `3.23` to `9.94` and `rapid-tabs` max from `8.33` to `1266.67` with no code change, so keep `--cooldown-sec` and use `--prune-traces` for repeated sessions.
 - A video call (`avconferenced`, `cameracaptured`, `VTEncoderXPCService`) contends for the same GPU path and invalidates a run.

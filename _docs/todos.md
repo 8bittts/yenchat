@@ -24,7 +24,7 @@ Routine releases and vendor updates run through `/update-yen`.
 ### Build YEN directly on libghostty
 
 The target for `2.000` is one tracked macOS app on the pinned engine.
-The [rebuild guide](16-rebuild.md) holds the run instructions and the evidence for each item below.
+The [rebuild guide](16-rebuild.md) holds the rules and the run commands for the items below.
 The candidate runs use the Developer ID signed copy of app commit `89092a06`, built on Xcode 27.3 (27C47), unless a row specifies an older build; `rebuild/build/candidate/signed.json` names it, and 1.313 stays recorded facts on Xcode 27B52.
 The shipping line remains on the [existing pipeline](../yen-terminal/overlays/build.zig) until cutover.
 A public release uses the existing release process and its own acceptance decision.
@@ -42,7 +42,7 @@ The phases below predate this rule; the lead re-scopes each one against it befor
 5. Reconcile the branches and rehearse the release in Phase 6, then complete Phase 7 against the accepted build and verify the published artifacts and pages.
 
 For each batch, trace the changed contracts back to their source commits, tests and raw evidence.
-Check new shipping commits with `64-shipping-commits.ts --check` and repeat affected runs after any input change.
+Repeat the affected runs after any input change.
 Keep prior results tied to their exact artifact, harness and fixtures.
 A missing result, empty suite or unexplained skip keeps the affected item open.
 The declared gates do not launch the app, so each phase exit from Phase 3 on also runs the native lanes.
@@ -59,8 +59,7 @@ Do not build a new check for a row this removal retires.
 - [ ] **Retire the rows.** Apply the [matrix ruling](#acceptance-matrix--prove-what-2000-ships) to every row, script and test that names an IDE surface, in the generator that owns the row and never by hand in a row file; never reuse a retired id.
   `40-entry-universe.ts` reads the universe from the checkout, so retire the rows that cite a vanished item in the same change, or `41-entry-coverage.ts` fails.
   Rerun `validate.ts`, every `--check` and the source reconciliation, and require zero uncovered rows.
-- [ ] **Finish the documents.** [16-rebuild.md](16-rebuild.md) still names `yen ide` outside the decision record; remove each statement about a removed surface.
-  Keep `/use-cases/terminal-ide-local-workflows` in the retired pages.
+- [ ] **Finish the documents.** Keep `/use-cases/terminal-ide-local-workflows` in the retired pages.
   Name the removal in the `2.000` release entry in `lib/release-notes/release-notes-copy.ts`.
   At the release, remove `public/whitepaper.pdf`, redirect its URL to the homepage and give `scripts/manual/28` another fixture.
   The hero and taglines stay locked: propose wording for each one the removal makes inaccurate, and change one only after the operator picks.
@@ -117,7 +116,8 @@ After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --
 - [ ] **Carry the dSYMs in the pack.** `86 --pack` adds a second archive and a `symbols_sha256` line, and `03-sign` verifies it before use.
 - [ ] **Set the version at the candidate cut.** Bump `public/stable/version.json` to `2.000` in the shape the `/update-yen` build reference gives, run `02-sync-versions.sh`, and add the `2.000` entry to `lib/release-notes/release-notes-copy.ts` in the same change, because `tests/121` requires an entry for the current version.
 - [ ] **The gates read the host.** `03`, `04`, `05`, `13`, `42`, native test discovery, the verify copy script and `verify-audit-layers.sh` inspect the host's sources and bundle, each with a control that fails when its input is removed.
-- [ ] **Records, tests and documents.** Delete the two-pipeline records (`46`, `47`, `48`, the duty files, `tests/213`, `222`, `223`), regenerate the records that cite pipeline lines, and rewrite the build sections of [05-infrastructure.md](05-infrastructure.md), [16-rebuild.md](16-rebuild.md), `AGENTS.md` and the `/update-yen` procedure, which still name the `zig-out` app.
+- [ ] **Rename one heading.** [05-infrastructure.md](05-infrastructure.md) still has the heading "Validating the local `zig-out` build without quitting your own YEN.app", though the copy is made of the host app.
+  Rename it with its citations in `AGENTS.md`, [09-quality.md](09-quality.md) and `scripts/manual/15-verify-applescript.sh`, and regenerate the entry rows that hold it.
   Search the tree for each retired identifier and require zero references.
 - [ ] **Exit.** A clean-root build through `build-release.sh --build-only` gives the host app with the HEAD commit, and every gate prints a passing receipt on it.
 
@@ -156,7 +156,6 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
 - [ ] **Finish the row retirement for the other removals.** The IDE rows are retired by a product decision table (`41-entry-coverage.ts` reads 445 retired items and 112 retired rows, with no item uncovered), and `validate.ts` has no finding on 20,294 rows.
   `40-entry-universe.ts` now gives 55 fewer CLI rows than the committed entry sets hold, for `bios`, `btop`, `fastfetch`, `yengit`, `yen files` and `yen update`; regenerate the sets, then rerun `41`, `validate.ts`, `tests/194` and `tests/375`.
   `41` has 6 findings: `EPV-untrusted-config`, which cites a deleted browser test, rows of Screenshot, the wallpaper's YouTube source, the welcome banner and the update command, and `ECA-yengit-review`, which cites a deleted test.
-  `64-shipping-commits.ts` has 90 product commits with no upgrade decision.
   The guest records that held IDE facts need a rerun on the new signed build: the two upgrade runs with the IDE state, the candidate runtime, the pane contracts, the 6 shell automation records, the CLI contracts and the candidate gates.
 - [ ] **Remove the harness of removed features.** Remove the web and link phases of `04-capture-runtime.ts` with their 5 judges in `lib/runtime-capture-judges.ts`; their rows are deleted, so `13-runtime-capture-rows.ts` no longer reads the host record.
   `tests/269` reads the `btop` vendor folder and passes only where an old vendored binary is still on disk; give it a tool that ships.
@@ -167,8 +166,8 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
 - [ ] **Make the suite pass on the trimmed tree.** `bun run test` runs 5,994 tests there and 170 fail, in 25 files that check rebuild records or the guest harness; lint, types, the policy lane and every other test file pass.
   One of the 25, `tests/162`, times out only under the parallel run and passes alone.
   The `zmx` build input id drifted (`tests/119`, `216`); the one `zmx` vendor step clears it.
-  A record names the earlier candidate or its receipts (`tests/212`, `237`, `253`, `256`); it renews with the new signed build.
-  A generated row set or record differs from what the tracked sources give now (`tests/194`, `196`, `202`, `203`, `209`, `213`, `222`, `225`, `240`, `245`, `375`); regenerate each with its generator after the ruling, never by hand.
+  A record names the earlier candidate or its receipts (`tests/212`, `253`, `256`); it renews with the new signed build.
+  A generated row set or record differs from what the tracked sources give now (`tests/194`, `196`, `203`, `209`, `240`, `245`, `375`); regenerate each with its generator after the ruling, never by hand.
   A test reads a removed file or expects a removed behavior (`tests/219`, `252`, `271`, `278`, `304`, `305`, `328`); retire or retarget each with the ruling, and name the changed requirement in the commit.
   Never loosen an assertion to clear one of these.
 
@@ -184,15 +183,8 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
   Every coded guest run has its record against the candidate: the 31 session records of `99-guest-sessions.ts`, and both records of `104`, `105` and `106`.
   All four checks pass, and their rows are written: 21 of 76 session entry rows, 53 of 92 shell and CLI rows and 6 of 22 privacy rows pass, and no row fails.
   The next signed build carries every removal, so renew every record against it once, after that build.
-  The earlier guest records are renewed against the candidate; one build-toolchain cause covers the differences from the reference bundle, and [the rebuild guide](16-rebuild.md) lists its exact scope.
   A failed guest run prints `last_finished_step`, which names the step before the one that failed.
-  Keep the two-reading load gate between guest runs: with one reading, the 1.313 run `up-u2a` sampled before the Dock's icon plug-in had read, and `UPG-floor.pref.custom-icon-v1` failed until that run was repeated.
-- [ ] Decide whether a link-variant later build is admitted on Xcode 27.3.
-  Two builds of one commit at one path differ in 1,071 bytes of the main executable: 16 in `LC_UUID` and 1,055 stub loads of two GOT slots that both bind `_objc_msgSend`.
-  `sameBuildFindings` admits such a build only when both builds' bundle records hold equal link forms (`scripts/rebuild/lib/link-variant.ts`), and `107-link-variant.ts` admits the real pair.
-  The pinned candidate's `parity-bundle.json` holds no link forms, so no second build is admitted until `49 --bundle` records the first build again.
-  First test `-Xlinker -objc_stubs_small` in two builds of one commit at one path, with the build that carries the IDE removal; if the unsigned executables are byte-equal, prefer the setting and keep the proof as a guard.
-  A Homebrew upgrade of `node` or `python3` makes the candidate host-tools pin stale; renew it with `86 --trace-tools` before the next build.
+  Keep the two-reading load gate between guest runs, because with one reading a run sampled the app before the Dock's icon plug-in had read, and one row failed until the run was repeated.
 - [ ] Make the tools base for the guest rows that need developer tools.
   Mount the host's Xcode read-only into a guest clone and point `DEVELOPER_DIR` at it through a link named `Xcode.app`.
   A person runs `sudo xcodebuild -license accept` and `sudo xcodebuild -runFirstLaunch` once in that guest; without the accepted license every tool except `xcodebuild -version` exits 69.
@@ -221,8 +213,7 @@ The [reset](00-foundation.md#decisions) keeps one promise to a `1.313` user: the
   Run the 9 microphone cases as a hardware check, and keep `BenchmarkTests` as upstream's disabled profile case.
   Require every reference identifier and newly added invocation.
   Allow a reference skip only for its documented reason.
-- [ ] Close `HEX-matrix-non-vt-rows`, the remaining host exit row out of 15.
-  Repeat the two signed bundle comparisons, native lanes and outstanding manual and hardware checks on current inputs.
+- [ ] Run the native lanes and the outstanding manual and hardware checks on the signed build.
   Keep one authoritative source per file, inherited hashes, license notices and a disposition for every upstream addition.
   Check target membership, menu and source removal and path guards when their inputs change.
   Require negative controls for a missing test file and a removed plist key.
@@ -276,12 +267,8 @@ The operator decided that this version ships on the extracted host with the pinn
   `EPV-session-dir-modes` needs the records of both `se-cli-contracts` and `106`.
   `EPV-session-dir-private` stays pending for a person until its clause about a file owned by another user is judged, because that file needs root or a second account.
   The clipboard read with `clipboard-read = ask` opens a prompt, so it waits for a person; the deny case is a fact in the `104` record.
-- [ ] Close the 71 pending upgrade rows: 54 display rows, 12 checks with a person, three automated rows, one hardware row and one update transport row.
-  The other 29 of the 100 rows pass in the guest, where the signed candidate replaces 1.313 in place.
-  Walk `rebuild/upgrade/display-checklist.md` with a person at the guest's screen; the stored state of all 54 display rows already passes.
-  Run the three automated rows (agent state, IDE records and IDE trust) in the tools base.
-  Click a notification that 1.313 delivered after the update, and add a native test that decodes a legacy-only notification payload, because no test covers that route.
-  Phase 6 repeats every passing row with the update delivered through Sparkle and closes the transport row. [Upgrade runs in the guest](16-rebuild.md#upgrade-runs-in-the-guest)
+- [ ] Run the in-place upgrade of a populated 1.313 install on the new signed build with `103-guest-upgrade.ts`, which has no record yet.
+  Phase 6 repeats it with the update delivered through Sparkle. [Upgrade runs in the guest](16-rebuild.md#upgrade-runs-in-the-guest)
 - [ ] **Phase exit.** Reconcile new shipping changes, run automated parity on identical fixtures and complete manual acceptance in the signed verify copy.
   Confirm there that Bring All to Front raises every terminal window, because its opt-out depends on it.
   Require a passing candidate result for every product contract and retain evidence for both upgrade and downgrade.
@@ -417,15 +404,14 @@ What is proven:
 
 - **A prototype.** A package and a direct app ran one real `zsh` pane through the verified pinned release, in a real window in a guest clone, and a rehearsal exercised the library update from 1.0.1 to 1.0.2 by editing two pin files.
   The prototype and its records were removed for `2.000`; commit `74c1e731` is the last one that holds them.
-- **Byte replay.** `scripts/rebuild/76-vt-replay.ts` replays 39 synthetic streams at ten chunkings through the 1.313 engine's library target and the 1.0.2 release; every chunking agrees within each core, 36 streams are equal, and the three differences map to `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, where 1.0.2 panics.
-  `tests/226-rebuild-vt-replay.test.ts` fails on one changed cell, a style-only change, a missing reply, an extra reply byte, a dropped scrollback line and a chunking that differs inside a core, each by stream, position and kind, and on a change of each other field the comparison reads.
-  The generator fails on a record of another driver, release or reference commit, a difference with no cause, a cause of another count, and a compared field or mode that no stream leaves away from its default.
-  The key encoders agree on all 672 cells, and the option-as-alt flip changes the legacy bytes. [VT core replay](16-rebuild.md#vt-core-replay)
+- **Byte replay.** 39 synthetic streams ran at ten chunkings through the 1.313 engine's library target and the 1.0.2 release.
+  Every chunking agrees within each core, 36 streams are equal, and the three differences map to upstream commits: `VTC-b3210e27a30e`, `VTC-7e87c995ddfc` and `VTC-9f5ca91112c9`, where 1.0.2 panics.
+  The key encoders agree on all 672 cells, and the option-as-alt flip changes the legacy bytes.
+  The replay and its test were removed for `2.000`; commit `8ba80871` holds them.
 - **Query replies.** `scripts/rebuild/96-app-replies.ts` compares 27 query replies of 1.313 in the guest with sessions off and on; sessions on changes no reply. [App query replies](16-rebuild.md#app-query-replies)
 - **Linked engines.** `rebuild/rows/linked-engines.jsonl` judges the 18 Mach-O files of 1.313 with no problem, and the same bundle in direct mode fails on the internal framework in the main executable. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)
-- **zmx.** `rebuild/rows/zmx-trace.jsonl` traces the shipped zmx from the pinned archive through nine edit anchors and the input id over 79 inputs to the bundled binary.
-  `rebuild/rows/zmx-options.jsonl` recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
-  `rebuild/zmx/experiment.json` builds zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or generated tree, and `rebuild/zmx/replay.json` finds all seven replays byte-equal to the shipped zmx. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)
+- **zmx.** A comparison of its engine options, which commit `8ba80871` holds, recommends the release Zig module: 50 call sites stay as they are, while the C ABI lacks an equivalent for 3 of 18 needs.
+  An experiment built zmx from the signed 1.0.2 source with one module-name patch and no input from the checkout or the generated tree, and all seven replays were byte-equal to the shipped zmx; commit `fb0785b1` holds its scripts and records. [zmx and linked engines](16-rebuild.md#zmx-and-linked-engines)
 
 Why it waits:
 
@@ -442,7 +428,7 @@ Reasons not to do it:
 
 - YEN would own a renderer, font stack and configuration layer that can fall behind Ghostty.
 - Upstream plans public rendering and terminal-view libraries and has released neither, so prefer the pinned engine to a renderer YEN writes. [Upstream roadmap](https://mitchellh.com/writing/libghostty-is-coming)
-- `rebuild/adapter/tradeoff.json` counts 94,553 upstream lines for macOS that direct VT replaces and the extracted host keeps as upstream code, against the 97,163 lines YEN owns for the extracted host: 66,943 in capabilities whose recommended option is YEN-owned code and 27,610 in capabilities that build on a maintained component.
+- A count at commit `8ba80871` finds 94,553 upstream lines for macOS that direct VT replaces and the extracted host keeps as upstream code, against the 97,163 lines YEN owns for the extracted host: 66,943 in capabilities whose recommended option is YEN-owned code and 27,610 in capabilities that build on a maintained component.
   The count is the size of the code replaced, not of the code YEN would write; on owned code the numbers point to the extracted host.
 - The prototype provided 20 of the 98 adapter operations.
 
@@ -467,8 +453,8 @@ Rewrite only what the public library replaces. [Guides](https://lib.ghostty.org/
   Assign config parsing, defaults, aliases, keybindings, reload and error reporting explicitly.
   Record the tradeoff if direct VT requires more owned code than the extracted host.
   Open: 8 product files outside `macos/Sources/YEN/` call the engine directly, which costs work at each engine update and not only at a change of backend, because each update has to check every one of them.
-  `rebuild/rows/adapter-operations.jsonl` places each of the 299 used engine items in exactly one of 51 adapter operations across the 8 areas and excludes the 47 unused items with a reason.
-  Open: the 19 assignments in `rebuild/rows/capability-assignments.jsonl` are proposals, one for each of the 12 host-owned capabilities, the six configuration facets and accessibility, with an extracted-host fallback for each. [The adapter section](16-rebuild.md#terminal-adapter-and-capability-assignment)
+  The adapter records at commit `8ba80871` place each of the 299 used engine items in exactly one of 51 adapter operations across the 8 areas and exclude the 47 unused items with a reason.
+  Open: the 19 capability assignments at that commit are proposals, one for each of the 12 host-owned capabilities, the six configuration facets and accessibility, with an extracted-host fallback for each.
 - Build one real interactive pane using the pinned public library.
   Feed PTY output into VT, read render state and damage, draw to a native surface, and send encoded input and terminal replies back to the PTY.
   Cover local process launch, environment, resize, backpressure, signals, exit and teardown.
@@ -500,7 +486,7 @@ Rewrite only what the public library replaces. [Guides](https://lib.ghostty.org/
   Compare the bytes that reach the PTY for a key matrix across layouts, dead keys and one IME commit, and fail when the option-as-alt setting is flipped.
   Redraw a full-screen program under synchronized output, and fail when the render-hold callback is removed.
   Detect a password prompt in a local pane and a persistent pane, and fail when the session’s tty record is removed.
-  Open as `VRO` rows: frames, the host key matrix, synchronized-output redraw, password prompts and the app's query replies; the candidate links the engine through `YENKit` and gives 1.313's 27 replies, so `VRO-app-stream-handler` needs an app that links the released library.
+  Open: frames, the host key matrix, synchronized-output redraw, password prompts and the app's query replies; the candidate links the engine through `YENKit` and gives 1.313's 27 replies, so a comparison of the library's own replies needs an app that links it.
 - Verify which library each final executable links.
   The direct app must build with the internal framework, generated Ghostty app and overlay tree unavailable.
   Never set `YEN_ALLOW_MISSING_VENDOR_TREE` or `YEN_ALLOW_MISSING_ZIG` in a parity run; report the skipped-test count and require zero.
@@ -515,7 +501,7 @@ Rewrite only what the public library replaces. [Guides](https://lib.ghostty.org/
   Exercise an upstream library update without editing product features.
   Use upstream modules under their published names.
   Open: the zmx recipe's name check rejects a release-module zmx.
-  Open as `OFD-version.app-start`: the start comparison in an app that replaces this version.
+  Open: the start comparison in an app that replaces this version.
 - **Exit.** Compare correctness, maintenance work and the size and runtime measurements.
   Proceed only when every needed capability has an owner and tested implementation.
   If coverage or cost fails, keep the extracted host on the pinned engine and record the unresolved decision here.

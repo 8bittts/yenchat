@@ -61,7 +61,7 @@ The one or two `Executed 0 tests` lines `test-without-building` prints before Sw
 `--fast` links the prebuilt `YENKit.xcframework` and never rebuilds the engine, so a patch that changes a `Config.zig` default fails its Swift test until the engine is rebuilt (`--local` or `/update-yen`); compare the framework's modification time with the patch commit before treating that failure as a regression.
 
 **Verify UI in the app you think you are running.** Finding a string in the binary with `strings` proves nothing.
-Four stale layers have each produced a confident false result: an old `zig-out` bundle, a process started before the build (`open -a` only activates it), incremental `macos/build` state, and identity.
+Four stale layers have each produced a confident false result: an old app bundle, a process started before the build (`open -a` only activates it), incremental `macos/build` state, and identity.
 Identity survives every other check: the host app (`YEN_HOST_APP` in `scripts/lib/host-app.sh`) and `/Applications/YEN.app` both declare `com.yenchat.yen` and the same version, so opening the local build while the installed one runs hands you the installed one.
 Confirm with `ps -o pid,lstart`, the `txt` mapping from `lsof -p`, and `lsappinfo info -only bundlepath "$(lsappinfo front)"`; more than one `YEN` in `lsappinfo list` means two bundles are live.
 A view that does not render is usually its own data dependency (an option list populated only in `.onAppear`), not the build system.
@@ -138,8 +138,8 @@ The overlays compile with no deprecation warning at the macOS 27 deployment targ
 `tests/127-overlay-recurrence-gates.test.ts` fails when an overlay view uses the one-parameter `onChange` closure, which runs with the view's values from before the change.
 See [11-speech-to-text.md](11-speech-to-text.md) for the audio tap contract.
 
-The native lanes build and run the reference project in the generated tree ([Native test record](16-rebuild.md#native-test-record)).
-The tracked host builds its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug --action build-for-testing`, and running them starts the Debug test host, which opens windows, so a native run of the host needs a dedicated session on the operator's screen ([Matrix rows and the VT backend](16-rebuild.md#matrix-rows-and-the-vt-backend)).
+The native lanes build and test the tracked host, and `scripts/rebuild/50-native-lanes.ts` records what each lane ran ([Native test record](16-rebuild.md#native-test-record)).
+Build its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug --action build-for-testing`; running them starts the Debug test host, which opens windows, so a native run needs a dedicated session on the operator's screen.
 
 ## zmx Daemon Shutdown
 
