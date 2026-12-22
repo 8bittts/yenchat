@@ -45,7 +45,7 @@ export function writeOrCheck(
 		if (existsSync(full) && readFileSync(full, "utf8") === text) continue;
 		stale += 1;
 		if (check) console.error(`STALE ${path}`);
-		else writeChecked(path, text);
+		else writeChecked(path, text, root);
 	}
 	return stale;
 }
