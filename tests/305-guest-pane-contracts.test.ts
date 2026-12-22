@@ -130,6 +130,17 @@ describe("the pane contract runs", () => {
 		);
 	});
 
+	test("a control fails a fact by the value it broke, not by a check that never ran", () => {
+		const wrong = Object.fromEntries(
+			Object.keys(goodChecks()).map((label) => [label, "wrong"]),
+		);
+		expect(paneFindings(record("pc-control", wrong), COMMIT)).toEqual([]);
+		const { "clip.data": _, ...rest } = wrong;
+		expect(paneFindings(record("pc-control", rest), COMMIT)).toEqual([
+			"pc-control: the control has no clip.data",
+		]);
+	});
+
 	test("a copy of another commit, or a launch not ended by SIGTERM, does not stand", () => {
 		const r = record("pc-candidate", goodChecks());
 		r.copy.commit = "fffffff";

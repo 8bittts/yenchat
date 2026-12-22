@@ -1198,6 +1198,8 @@ describe("each condition of each fact", () => {
 				["ephemeral.found", false],
 				["ephemeral.session", PLANTED_SESSION],
 				["ephemeral.socket", "socket"],
+				// Without its own UUID the look for its socket finds the folder.
+				["ephemeral.surface", null],
 				["ephemeral.under_app", false],
 				["ephemeral.under_zmx", true],
 				["ephemeral.alive_after_app", true],

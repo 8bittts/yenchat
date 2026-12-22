@@ -42,10 +42,14 @@ import {
 } from "../scripts/rebuild/lib/guest-sessions-check";
 import {
 	judge,
+	type PaneRecord,
 	type SessionCaseRecord,
 } from "../scripts/rebuild/lib/guest-sessions-judge";
 import {
+	buildUseOf,
+	ephemeralOf,
 	foundOf,
+	lookOf,
 	loopbackOf,
 	staleOf,
 } from "../scripts/rebuild/lib/guest-sessions-parse";
@@ -513,6 +517,17 @@ describe("the check of the records", () => {
 				"the loopback was taken with another bundle than the candidate",
 			],
 			[LOOPBACK, ["loopback", null], "the loopback steps are not the plan's"],
+			// A check that no fact reads, and one whose label comes twice, show only here.
+			[
+				LOOPBACK,
+				["loopback.exit", 1],
+				"run.loopback.exit fails with no cause: exit 1",
+			],
+			[
+				LOOPBACK,
+				["loopback.exit", null],
+				"run.loopback.exit fails with no cause: exit none",
+			],
 			[BUILD, ["builds", {}], "the build steps are not the plan's"],
 			[BUILD, ["copies", {}], "the copy listings are not the plan's"],
 			[
@@ -660,6 +675,56 @@ describe("runs awaiting their first record", () => {
 
 describe("the markers of the steps", () => {
 	const kv = (o: Record<string, string>) => new Map(Object.entries(o));
+
+	test("a yes-or-no marker the guest did not print is an error and not a no", () => {
+		const found = {
+			found: "yes",
+			pid: "12",
+			under_app: "yes",
+			under_zmx: "no",
+			socket: "absent",
+		};
+		const live = {
+			eph_found: "yes",
+			eph_under_app: "yes",
+			eph_under_zmx: "no",
+		};
+		const used = {
+			same_as_current: "no",
+			daemon_after_attach: "alive",
+			said_ended: "yes",
+			daemon_after_kill: "gone",
+		};
+		const sample = {
+			sample_t: "1",
+			app_alive: "no",
+			"a.shell_alive": "no",
+			"a.daemon_alive": "no",
+			"a.client_count": "0",
+			"a.clients_under_app": "0",
+			"a.socket": "absent",
+			"a.trap_answered": "no",
+		};
+		const pane = { label: "a" } as PaneRecord;
+		const reads: [
+			Record<string, string>,
+			(m: Map<string, string>) => unknown,
+		][] = [
+			[found, foundOf],
+			[live, (m) => ephemeralOf(m, kv({ eph_alive: "no" }))],
+			[{ eph_alive: "no" }, (m) => ephemeralOf(kv(live), m)],
+			[used, buildUseOf],
+			[sample, (m) => lookOf(m, [pane])],
+		];
+		for (const [markers, read] of reads) {
+			expect(() => read(kv(markers))).not.toThrow();
+			for (const key of Object.keys(markers)) {
+				if (["pid", "socket"].includes(key)) continue;
+				const { [key]: _, ...rest } = markers;
+				expect(() => read(kv(rest)), key).toThrow(key.replace("a.", ""));
+			}
+		}
+	});
 
 	test("a found shell keeps no path, only the run's own folder", () => {
 		const at = (pwd: string) =>
