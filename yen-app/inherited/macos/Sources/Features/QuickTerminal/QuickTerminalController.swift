@@ -442,7 +442,8 @@ class QuickTerminalController: BaseTerminalController {
         if exitFullscreen, let fullscreenStyle, fullscreenStyle.isFullscreen {
             fullscreenStyle.exit()
         }
-        guard let window else { return }
+        // The frame in full screen is the display's, not the user's.
+        guard let window, fullscreenStyle?.isFullscreen != true else { return }
         // Save the current window frame before animating out. This preserves
         // the user's preferred window size and position for when the quick
         // terminal is reactivated with a new surface. Without this, SwiftUI
@@ -740,6 +741,7 @@ class QuickTerminalController: BaseTerminalController {
             mode = .nonNativeVisibleMenu
         }
 
+        saveScreenState(exitFullscreen: false)
         toggleFullscreen(mode: mode)
     }
 

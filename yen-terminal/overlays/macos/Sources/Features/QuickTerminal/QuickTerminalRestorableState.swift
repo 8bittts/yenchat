@@ -52,7 +52,8 @@ struct QuickTerminalRestorableState: TerminalRestorable {
     }
 
     init(from controller: QuickTerminalController) {
-        controller.saveScreenState(exitFullscreen: true)
+        // macOS stores the state while the app runs, so this changes nothing on screen.
+        controller.saveScreenState(exitFullscreen: false)
         let labels = SplitPaneLabelPersistence.snapshot(for: controller.surfaceTree)
         self.init(
             focusedSurface: controller.focusedSurface?.id.uuidString,
