@@ -130,7 +130,7 @@ struct TabSidebarMetadataTests {
 
     @Test func repositoryWithItsOwnFilterShowsOnlyItsBranch() async {
         for scope in ["local", "worktree"] {
-            for key in ["filter.x.clean", "filter.a.b.process"] {
+            for key in ["filter.x.clean", "filter.a.b.process", "filter.\u{301}x.clean", "lfs.extension.x.clean", "lfs.storage"] {
                 let runner = SidebarGitFixture(responses: [
                     "config --list --show-scope --name-only -z": "\(scope)\0\(key)\0",
                     "symbolic-ref --quiet --short HEAD": "main",
