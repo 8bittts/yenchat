@@ -28,9 +28,17 @@ describe("the Ghostty baseline is compared with this version of YEN", () => {
 	});
 
 	test("every difference has an answer, and none waits for a record", () => {
+		// An action that macOS does not have needs a reason and no record.
+		const notApplicable = (r: Row) =>
+			r.decision === "not-applicable" &&
+			r.status === "not-applicable" &&
+			Boolean(r.reason);
 		expect(gaps.length).toBeGreaterThan(0);
 		expect(
-			gaps.filter((r) => r.status !== "pass" && r.decision !== "open"),
+			gaps.filter(
+				(r) =>
+					r.status !== "pass" && r.decision !== "open" && !notApplicable(r),
+			),
 		).toEqual([]);
 	});
 

@@ -1,5 +1,6 @@
 {
 	"decisions": {
+		"not-applicable": 2,
 		"opted-out": 60
 	},
 	"per_surface": {
@@ -87,8 +88,8 @@
 			"branded": 1,
 			"changes": 0,
 			"ghostty": 98,
-			"hides": 0,
-			"identical": 96,
+			"hides": 2,
+			"identical": 94,
 			"lacks": 1,
 			"yen": 107,
 			"yen-only": 10
@@ -104,14 +105,14 @@
 			"yen-only": 3
 		}
 	},
-	"rows": 60,
+	"rows": 62,
 	"schema": 1,
 	"totals": {
 		"branded": 3,
 		"changes": 44,
 		"ghostty": 2114,
-		"hides": 9,
-		"identical": 2069,
+		"hides": 11,
+		"identical": 2067,
 		"lacks": 7,
 		"yen": 2144,
 		"yen-only": 19

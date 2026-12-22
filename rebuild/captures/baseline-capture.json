@@ -51,7 +51,7 @@
 	"schema": 2,
 	"sets": {
 		"rebuild/rows/baseline-ghostty.jsonl": "b1c96baf43b5c32681072dd8c1bcf886a3e807996e9e4a34c5236962a3545c9a",
-		"rebuild/rows/baseline-yen.jsonl": "4b5d86ff6ecb440a90c86645ab4eb93584bcf804421701e560ed2e4e4be97507"
+		"rebuild/rows/baseline-yen.jsonl": "c86298c4cd79640cbf3ed033c390c1486e0d9a1ac3b61e038c4f11464651fb9d"
 	},
 	"yen": {
 		"build": "A build of the tracked host of this checkout",
@@ -68,7 +68,7 @@
 			"theme": 1246
 		},
 		"inputs": {
-			"app_intents": "7a7c17bcb4e40aa0f35274594b11b437553f48fb7290fefd3b3134b28c01ba11",
+			"app_intents": "bb82ed60454d772b51855c0b6066375087280f5c94ab8f669666cf27161d291c",
 			"engine": "engine-9564c9eda70c-630c7d3b84e97031",
 			"main_menu": "7cfc6afe26237e401dc3c28fa25502b34a7bde5d0793a43cc35bc42f88d789ff",
 			"scripting_dictionary": "6f0d5444ed17f7c4370c55f1e96d0cd5401598c60392a3e70b8b1c4aa023a8e1",
@@ -103,7 +103,7 @@
 			"+version": {
 				"exit": 0,
 				"lines": 12,
-				"sha256": "2967a375b63ebe0899a91737ebd901f7cc272cdd33b1d8167318004dc88cce39"
+				"sha256": "4f24d3ef5acafa23433783d6b367b86b6bb86bb622654660d3527b71bbda9569"
 			},
 			"probe +boo": {
 				"exit": 2,
@@ -117,7 +117,7 @@
 				"exit": 2,
 				"stderr_sha256": "2283d6253daffdee7ba4d0fa5c03010d79827750c4183ab6082cb743b1086df9"
 			},
-			"version": "{app} 1.0.313"
+			"version": "{app} 2.0.0"
 		}
 	},
 	"yen_release": "1.313"
