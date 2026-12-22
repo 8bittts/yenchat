@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	copyCode,
@@ -139,6 +140,11 @@ const READ: Record<string, [good: string, bad: string]> = {
 	"password.ephemeral": ["no > yes > no", "no > no > no"],
 	"password.session": ["no > yes", "no > no"],
 	"password.control": ["no", "yes"],
+	// The upper and lower half of the cursor's cell: a block fills both, a lock
+	// the lower one more. The bad ones are a bar, an underline and a lock that stays.
+	"password.ephemeral_mark": ["100/100 > 29/81", "100/100 > 12/12"],
+	"password.session_mark": ["100/100 > 45/83", "100/100 > 0/12"],
+	"password.control_mark": ["100/100 > 100/100", "100/100 > 29/81"],
 	"inspector.height": ["600 > 300 > 600", "600 > 600 > 600"],
 	"inspector.crashes": ["0 records", "1 record"],
 	"click.before": ["nothing", "alpha"],
@@ -176,6 +182,13 @@ const READ: Record<string, [good: string, bad: string]> = {
 	"section.minimized": ["0 runs in 35 s", "2 runs in 35 s"],
 	"section.space": ["0 runs in 35 s", "1 run in 35 s"],
 	"section.back": ["1", "0"],
+	"floating.new": ["Collapsed, 0 runs", "Collapsed, 1 run"],
+	"floating.expanded": ["Expanded, 1 run", "Collapsed, 0 runs"],
+	"floating.tab": ["1 section, 1 run in 35 s", "2 sections, 1 run in 35 s"],
+	"floating.background": ["0 runs in 35 s", "1 run in 35 s"],
+	"floating.minimized": ["0 runs in 35 s", "1 run in 35 s"],
+	"floating.space": ["0 runs in 35 s", "1 run in 35 s"],
+	"floating.back": ["1", "0"],
 	"attach.first": ["1 tab > 2 tabs", "1 tab > 1 tab"],
 	"attach.command": [
 		`/bin/bash yen sessions attach --host 192.0.2.10 ${UUID}`,
@@ -217,7 +230,7 @@ const READ: Record<string, [good: string, bad: string]> = {
 		"900 940 920 930 925 > 1100 1300 1340",
 		"900 940 920 930 925 > 1100 1300 1341",
 	],
-	"keys.groups": ["0, 1, 2a, 2b, 3a, 3b, 3c, 4, 5a, 5b, 5c, 5e", "0, 1"],
+	"keys.groups": ["0, 1, 2a, 2b, 3a, 3b, 3c, 4, 5a, 5b, 5c, 5e, 5f", "0, 1"],
 	"keys.count": ["42", "0"],
 	"keys.other": ["none", "GhosttyWindow"],
 	"peer.commit": ["e96bf38", ""],
@@ -290,6 +303,59 @@ describe("each reading", () => {
 		expect(openRows(record("1", { values }), "1")).toEqual([
 			"EPV-crash-records-private",
 		]);
+	});
+});
+
+describe("a mark in the cursor's cell", () => {
+	const marks = (value: string) =>
+		openRows(
+			record("3c", {
+				values: run("3c", { "password.session_mark": value }).values,
+			}),
+			"3c",
+		);
+
+	test("is a lock at every size of the engine's symbol font, and no other cursor", () => {
+		// Measured from U+F023 of the font that the engine embeds, 12 to 15 pt, 1x and 2x.
+		for (const lock of ["12/69", "16/71", "23/87", "32/79", "45/83"])
+			expect(marks(`100/100 > ${lock}`)).toEqual([]);
+		// A block, a hollow block, a bar, an underline, and no cursor at all.
+		for (const other of ["100/100", "28/28", "12/12", "0/12", "0/0"])
+			expect(marks(`100/100 > ${other}`)).toEqual([
+				"ESS-password-detection-in-session",
+			]);
+		// Nothing is proved by a pane whose cursor was no block before.
+		expect(marks("28/28 > 29/81")).not.toEqual([]);
+	});
+});
+
+describe("a row that lost a clause once", () => {
+	const row = (id: string) => {
+		const path = join(ROOT, "rebuild/rows/entry-sessions.jsonl");
+		const found = readFileSync(path, "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line) as Record<string, unknown>)
+			.find((r) => r.id === id);
+		if (!found) throw new Error(`no row ${id}`);
+		return found;
+	};
+
+	test("asks for both sidebars, and waits for the group of each", () => {
+		const { fixture, waits_for } = row("ESS-hosts-sidebar-section");
+		expect(fixture).toStartWith("Transient and docked sidebars;");
+		expect(waits_for).toEqual([groupWait("5e"), groupWait("5f")]);
+	});
+
+	test("asks for the indicator in both panes and for none in the control", () => {
+		const { expected } = row("ESS-password-detection-in-session");
+		expect(expected).toMatch(
+			/^Both panes show the engine's password-input indicator .* while `read -s` waits/,
+		);
+		expect(expected).toMatch(
+			/removing <UUID>\.tty makes the persistent pane stop showing it/,
+		);
+		expect(expected).toContain("secure input");
 	});
 });
 

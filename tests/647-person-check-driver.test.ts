@@ -1,5 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Glob } from "bun";
@@ -25,7 +32,10 @@ import {
 	STEPS,
 	writeUsage,
 } from "../scripts/rebuild/lib/person-groups";
-import { HOST_STEPS } from "../scripts/rebuild/lib/person-groups-hosts";
+import {
+	HOST_STEPS,
+	sectionLooks,
+} from "../scripts/rebuild/lib/person-groups-hosts";
 import {
 	MACS,
 	Peer,
@@ -573,4 +583,280 @@ test("a preference that could not be written is named without its value", () => 
 		);
 	expect(write).toThrow("movingWallpaper.desktopFiles");
 	expect(write).not.toThrow(MAIN);
+});
+
+/** The rows of a group that its values leave open. */
+const open = (group: string, notes: Notes) =>
+	Object.entries(PLAN[group]?.rows ?? {}).flatMap(([row, facts]) =>
+		rowReasons(row, facts, notes as unknown as PersonRun).map(
+			(why) => `${row}: ${why}`,
+		),
+	);
+
+/**
+ * YEN with a tab sidebar, in virtual time. Every 30 s an expanded Hosts section
+ * looks for Macs while its sidebar is on screen; `follows` false is an app whose
+ * hidden floating panel goes on.
+ */
+class SidebarCopy {
+	readonly looks: number[] = [];
+	private now = 0;
+	private due = 0;
+	private expanded = false;
+	private shown = false;
+	private tab = 1;
+	private tabs = 1;
+	private minimized = false;
+	private hidden = false;
+	private second: "none" | "open" | "full" = "none";
+
+	constructor(
+		private readonly floating: boolean,
+		private readonly follows = true,
+	) {}
+
+	/** Whether the section with the open row is on screen. */
+	private get onScreen(): boolean {
+		if (this.floating) {
+			if (!this.shown || this.hidden) return false;
+			return !this.follows || !(this.minimized || this.second === "full");
+		}
+		return this.tab === 1 && !this.minimized && this.second !== "full";
+	}
+	private change(act: () => void): void {
+		const before = this.expanded && this.onScreen;
+		act();
+		if (before || !(this.expanded && this.onScreen)) return;
+		if (this.now - (this.looks.at(-1) ?? -30_000) >= 30_000) this.look();
+		this.due = this.now + 30_000;
+	}
+	private look(): void {
+		this.looks.push(this.now);
+	}
+	readonly wait = async (ms: number): Promise<void> => {
+		for (const end = this.now + ms; this.now < end; ) {
+			this.now += 100;
+			if (!(this.expanded && this.onScreen) || this.now < this.due) continue;
+			this.look();
+			this.due = this.now + 30_000;
+		}
+	};
+	runs(): number[] {
+		return [...this.looks];
+	}
+	key(code: number, ...modifiers: string[]): void {
+		if (code !== 11 || modifiers.join() !== "command,shift")
+			throw new Error("not the sidebar's keys");
+		if (this.floating)
+			this.change(() => {
+				this.shown = !this.shown;
+			});
+	}
+	async front(): Promise<void> {
+		this.change(() => {
+			this.hidden = false;
+		});
+	}
+	async ready(): Promise<void> {
+		await this.wait(200);
+	}
+	status() {
+		return { front: !this.hidden };
+	}
+	window() {
+		return { title: this.second === "none" ? "first" : "second" };
+	}
+	windows() {
+		return [{ title: "second", full: this.second === "full" }];
+	}
+	tree(role: string, text: string) {
+		if (role !== "AXButton" || text !== "=Hosts") throw new Error(text);
+		if (this.floating && !this.shown) return [];
+		const own = this.floating || this.tab === 1;
+		return [{ value: own && this.expanded ? "Expanded" : "Collapsed" }];
+	}
+	async find(role: string, text: string): Promise<void> {
+		if (this.tree(role, text).length === 0) throw new Error(`no ${text}`);
+	}
+	async press(role: string, text: string): Promise<void> {
+		await this.find(role, text);
+		this.change(() => {
+			this.expanded = !this.expanded;
+		});
+	}
+	ax(command: string, ...args: string[]): void {
+		const on = args.at(-1) === "on";
+		this.change(() => {
+			if (command === "minimize") this.minimized = on;
+			else if (command === "hide") this.hidden = on;
+			else if (command === "full") this.second = on ? "full" : "open";
+			else throw new Error(command);
+		});
+	}
+	tell(statement: string): void {
+		this.change(() => {
+			if (statement === "make new tab in window 1") {
+				this.tabs += 1;
+				this.tab = this.tabs;
+			} else if (statement === "select tab (tab 1 of window 1)") this.tab = 1;
+			else if (statement === "make new window") this.second = "open";
+			else if (statement === "close window 1") this.second = "none";
+			else throw new Error(statement);
+		});
+	}
+}
+
+describe("the Hosts section of each sidebar", () => {
+	const looks = async (floating: boolean, follows = true) => {
+		const app = new SidebarCopy(floating, follows);
+		const notes = new Notes();
+		const kind = floating ? "floating" : "section";
+		await notes.row("ESS-hosts-sidebar-section", () =>
+			sectionLooks(notes, app as unknown as Copy, app, kind, app.wait),
+		);
+		return notes;
+	};
+
+	test("looks only while it is open and on screen", async () => {
+		expect(open("5e", await looks(false))).toEqual([]);
+		const floating = await looks(true);
+		expect(open("5f", floating)).toEqual([]);
+		// The one panel goes with the front tab, so it goes on there.
+		expect(floating.values["floating.tab"]).toBe("1 section, 1 run in 35 s");
+	});
+
+	test("leaves the row open when a floating panel that is out of sight goes on", async () => {
+		const why = open("5f", await looks(true, false));
+		expect(why.map((w) => w.match(/floating\.\w+/)?.[0])).toEqual([
+			"floating.minimized",
+			"floating.space",
+		]);
+	});
+
+	test("is proved by 2 groups, each short enough for the wait before the operator's session check", () => {
+		for (const id of ["5e", "5f"])
+			expect(PLAN[id]?.seconds).toBeLessThanOrEqual(240);
+		expect(Object.keys(HOST_STEPS)).toContain("5f");
+	});
+});
+
+/** A pane whose cursor is red: a block, or a lock while it waits for a password that the engine sees. */
+class PromptCopy {
+	readonly home = mkdtempSync(join(scratch, "prompt-"));
+	readonly configs: string[][] = [];
+	pid = 0;
+	private session = false;
+	private waits: "" | "plain" | "secret" = "";
+	private readonly shots = new Map<string, string>();
+	private readonly pane = "PANE";
+
+	/** `marks` false is an engine that draws no lock. */
+	constructor(private readonly marks = true) {}
+
+	private get record(): string {
+		return join(this.home, ".local/state/yen/zmx", `${this.pane}.tty`);
+	}
+	private get seen(): boolean {
+		return (
+			this.waits === "secret" && (!this.session || existsSync(this.record))
+		);
+	}
+	config(...lines: string[]): void {
+		this.configs.push(lines);
+	}
+	setPref(name: string, ...value: string[]): void {
+		if (name === "persistentSessions") this.session = value.at(-1) === "true";
+	}
+	async launch(): Promise<void> {
+		this.pid = 7;
+		this.waits = "";
+		if (!this.session) return;
+		mkdirSync(join(this.home, ".local/state/yen/zmx"), { recursive: true });
+		writeFileSync(this.record, "/dev/ttys001");
+	}
+	async close(): Promise<void> {
+		this.pid = 0;
+	}
+	async front(): Promise<void> {
+		if (!this.pid) throw new Error("the copy does not run");
+	}
+	focused(): string {
+		return this.pane;
+	}
+	shell() {
+		return { session: this.session ? this.pane : "none" };
+	}
+	type(_id: string, line: string): void {
+		if (this.waits) throw new Error("the pane still waits for a line");
+		this.waits = line.endsWith("read -rs secret") ? "secret" : "plain";
+	}
+	tell(statement: string): void {
+		if (statement.startsWith('send key "enter"')) this.waits = "";
+	}
+	status() {
+		return { secure_input: this.seen, visible: [0, 0, 1440, 900], windows: [] };
+	}
+	window() {
+		return { title: "first", frame: [0, 0, 400, 300] };
+	}
+	windowId(): number {
+		return 1;
+	}
+	terminals() {
+		return [{ frame: [0, 28, 400, 272] }];
+	}
+	shot(_id: number, name: string): string {
+		this.shots.set(name, this.seen && this.marks ? "lock" : "block");
+		return name;
+	}
+	/** As the helper reads a picture of 800 x 600 whose cell of 16 x 34 starts at 8, 64. */
+	image(_look: string, png: string, ...part: string[]) {
+		const [x = 0, y = 0, w = 0, h = 0] = part.map(Number);
+		const lock = this.shots.get(png) === "lock";
+		const inked = (px: number, py: number) =>
+			px >= 8 &&
+			px < 24 &&
+			py >= 64 &&
+			py < 98 &&
+			(!lock || (py >= 80 ? px < 21 : py >= 72 && (px < 11 || px >= 18)));
+		const at: [number, number][] = [];
+		for (let py = Math.trunc(y * 600); py < Math.trunc((y + h) * 600); py += 1)
+			for (let px = Math.trunc(x * 800); px < Math.trunc((x + w) * 800); px++)
+				if (inked(px, py)) at.push([px, py]);
+		const xs = at.map(([px]) => px);
+		const ys = at.map(([, py]) => py);
+		const from = (all: number[]) => (all.length > 0 ? Math.min(...all) : 0);
+		const size = (all: number[]) =>
+			all.length > 0 ? Math.max(...all) - Math.min(...all) + 1 : 0;
+		return {
+			warm: at.length,
+			warm_box: [from(xs), from(ys), size(xs), size(ys)],
+			width: 800,
+			height: 600,
+		};
+	}
+}
+
+describe("the password mark", () => {
+	const prompts = async (app: PromptCopy) => {
+		driveCopy(app as unknown as Copy);
+		const notes = new Notes();
+		await STEPS["3c"]?.(notes);
+		return open("3c", notes).filter((why) => why.startsWith("ESS-password"));
+	};
+
+	test("is seen in both panes, and not in the session without its tty file", async () => {
+		const app = new PromptCopy();
+		expect(await prompts(app)).toEqual([]);
+		// The red block is for this row alone.
+		expect(app.configs[0]?.join()).toContain("cursor-color");
+		expect(app.configs.at(-1)).toEqual([]);
+	}, 60_000);
+
+	test("leaves the row open when the engine turns on secure input but shows nothing", async () => {
+		const why = await prompts(new PromptCopy(false));
+		expect(why).toHaveLength(2);
+		expect(why.join()).toContain("password.ephemeral_mark");
+		expect(why.join()).toContain("password.session_mark");
+	}, 60_000);
 });
